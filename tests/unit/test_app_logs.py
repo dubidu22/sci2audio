@@ -71,6 +71,32 @@ def test_the_reader_childs_lines_follow_the_same_choice(
     )
 
 
+@pytest.mark.every_pdf_read
+def test_a_frozen_builds_reader_child_prints_each_line_once(
+    capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A frozen build runs `main` again in each child, so the child set up the handler
+    before its own code ran; its lines still reach the person once, through the parent
+    (#1258)."""
+    import reader_targets
+
+    from sci2audio.extraction import isolate
+
+    monkeypatch.setattr(isolate, "_child", reader_targets.started_as_frozen)
+    own_warnings_only()
+    result = isolate.run(
+        reader_targets.logs_then_returns,
+        (5,),
+        memory=1024**3,
+        step_seconds=60,
+        readers=isolate.Readers(1),
+    )
+    assert result == 5
+    assert capfd.readouterr().err == (
+        "own warning in the reader child\nlibrary error in the reader child\n"
+    )
+
+
 def test_setting_it_up_twice_prints_each_line_once(capsys: pytest.CaptureFixture[str]) -> None:
     own_warnings_only()
     own_warnings_only()

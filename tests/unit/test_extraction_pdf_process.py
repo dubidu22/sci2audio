@@ -320,6 +320,52 @@ def test_what_the_child_logs_reaches_this_processs_logging(
     assert "in the reader child" not in capfd.readouterr().err  # the child prints nothing
 
 
+def test_records_logged_from_another_thread_never_break_the_childs_answers(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A record logged from a second thread of the child crosses the pipe beside the
+    steps and the result, never inside one of them (#1258)."""
+    import reader_targets
+
+    for _ in range(5):  # an interleaving is a race: each read gets its own chance at it
+        caplog.clear()
+        with caplog.at_level(logging.WARNING):
+            result = isolate.run(
+                reader_targets.logs_from_a_thread,
+                (300,),
+                memory=1024**3,
+                step_seconds=60,
+                readers=isolate.Readers(1),
+            )
+        assert result == "ü" * 200_000
+        assert len(caplog.records) == 300
+
+
+def test_a_record_that_cannot_cross_as_it_is_arrives_as_text(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An `extra` that cannot be pickled, or a format its arguments do not fit, still gives
+    the parent the record: its standard fields, the message made text (#1258)."""
+    import reader_targets
+
+    with caplog.at_level(logging.WARNING):
+        result = isolate.run(
+            reader_targets.logs_what_cannot_cross_as_it_is,
+            (),
+            memory=1024**3,
+            step_seconds=60,
+            readers=isolate.Readers(1),
+        )
+    assert result == 1
+    said = [r.getMessage() for r in caplog.records]
+    assert len(said) == 3, said
+    assert said[0] == "with a lock in extra"
+    assert said[1].startswith("an argument that cannot be pickled: <unlocked _thread.lock")
+    assert "a number: %d" in said[2]
+    assert "not a number" in said[2]
+    assert {r.name for r in caplog.records} == {"sci2audio.extraction.pdf"}
+
+
 def test_an_error_in_the_child_is_raised_here() -> None:
     with pytest.raises(ZeroDivisionError):
         isolate.run(
