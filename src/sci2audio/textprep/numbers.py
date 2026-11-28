@@ -79,12 +79,13 @@ _DASH_RANGE = re.compile(r"(?<=\d)(?P<dash>\s*[\u2013\u2012]\s*|\u2014)(?=[\u221
 # 10 to the power of 6 kelvin", as German reads it (#822); the power before it is read too
 _RAISED = "[⁰¹²³⁴⁵⁶⁷⁸⁹]"
 # PDF text often prints that dash as a hyphen-minus: unspaced between two powers of ten it is
-# the range too ("10⁴-10⁶ K", #1243), while "10⁴ - 10⁶" and "2²-1" may be a difference
+# the range too ("10⁴-10⁶ K", #1243), while "10⁴ - 10⁶" and "2²-1" may be a difference, and
+# "110⁴", "3.10⁴" or "x10⁴" is no power of ten
 _AFTER_A_POWER = "|".join(
     f"(?<=\\d{sign}{_RAISED}{{{n}}})" for sign in ("", "[⁺⁻]") for n in (1, 2)
 )
 _AFTER_A_POWER_OF_TEN = "|".join(
-    f"(?<=10{sign}{_RAISED}{{{n}}})" for sign in ("", "[⁺⁻]") for n in (1, 2)
+    f"(?<=(?<![\\w.,])10{sign}{_RAISED}{{{n}}})" for sign in ("", "[⁺⁻]") for n in (1, 2)
 )
 _POWER_RANGE = re.compile(
     f"(?P<dash>(?:{_AFTER_A_POWER})"
@@ -715,12 +716,13 @@ def _counted(text: str, end: int, before: str, value: int) -> bool:
 
 
 def _joined_forms(parts: list[str]) -> set[str]:
-    """Every word the line-end hyphen step may join `parts` into, each hyphen kept or not: a
-    count needs a plural whichever way it is joined."""
-    forms = {parts[0]}
-    for part in parts[1:]:
-        forms = {form + part for form in forms} | {form[:-1] + part for form in forms}
-    return forms
+    """The words the line-end hyphen step may join `parts` into that decide whether all of
+    them are a plural (`_plural`), each hyphen kept or not: a count needs a plural whichever
+    way it is joined. Two decide for all of them, so a word split at many line ends costs no
+    more than one (#1238): a word's ending changes only with its last hyphen, kept in the
+    first and dropped in the second, and only the second, with no hyphen, can be a listed
+    word; the listed plurals are looked for with every hyphen dropped either way."""
+    return {"".join(parts), "".join(part[:-1] for part in parts[:-1]) + parts[-1]}
 
 
 def _plural(word: str) -> bool:

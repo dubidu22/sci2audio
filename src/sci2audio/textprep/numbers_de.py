@@ -630,9 +630,10 @@ _AFTER_POWER = "|".join(
     f"(?<=\\d{sign}{_RAISED}{{{count}}})" for sign in ("", "[⁺⁻]") for count in (1, 2)
 )
 # a hyphen-minus, as PDF text often prints the dash, only unspaced between two powers of ten:
-# "10⁴-10⁶ K" (#1243), while "10⁴ - 10⁶" and "2²-1" may be a difference
+# "10⁴-10⁶ K" (#1243), while "10⁴ - 10⁶" and "2²-1" may be a difference, and "110⁴", "3,10⁴"
+# or "x10⁴" is no power of ten
 _AFTER_POWER_OF_TEN = "|".join(
-    f"(?<=10{sign}{_RAISED}{{{count}}})" for sign in ("", "[⁺⁻]") for count in (1, 2)
+    f"(?<=(?<![\\w.,])10{sign}{_RAISED}{{{count}}})" for sign in ("", "[⁺⁻]") for count in (1, 2)
 )
 _DASH_RANGE = re.compile(
     r"(?P<dash>(?:(?<=\d)|(?<=\bUhr)|"
