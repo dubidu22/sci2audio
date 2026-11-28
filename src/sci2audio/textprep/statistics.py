@@ -99,6 +99,7 @@ _OPERAND = re.compile(
 # a bracket after a comparison sign is compared, glued to it or not ("x >(a + b)"): it may
 # be a citation the citations step removes, which a second run no longer sees (#1233)
 _BRACKETS = "(["
+_LOOK_ANGLE = 200  # characters looked through for the other bracket of "<(…)>", a short pair
 _NEGATIONS = re.compile(r"(?:¬\s*)+")  # before an operand after an arrow: "⇒ ¬B", "⇒ ¬ ¬B"
 # a numeric citation ("[1]", "[2, 6, 16]", D-171): after a negation sign the citations step
 # removes it, so a second run sees nothing to negate there ("A ⇒ ¬.", #1246), unless a
@@ -447,6 +448,8 @@ def _operators(
             or _starts_number(plain, end)
         ):
             continue  # "a<b" or "<i>": not a comparison anyone reads aloud
+        if op in "<>" and _angle_pair(plain, start, op):
+            continue  # "<(1, 2)>", "Array<[string, number]>": angle brackets, no comparison
         span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop)
         taken, read_end = span_end, end
         words = said[op]
@@ -459,6 +462,32 @@ def _operators(
             )
         )
     return found
+
+
+def _angle_pair(plain: str, at: int, sign: str) -> bool:
+    """True if the "<" at `at` is glued to a bracket whose closing bracket a ">" follows, or
+    the ">" at `at` follows the closing bracket of one a "<" is glued to: a pair of angle
+    brackets around a bracket ("<(1, 2)>", "Array<[string, number]>"), whose two signs stay as
+    printed (#1233)."""
+    step, edge = (1, at + 1) if sign == "<" else (-1, at - 1)
+    if not 0 <= edge < len(plain):
+        return False
+    opening = plain[edge]
+    pairs = {"(": ")", "[": "]"} if sign == "<" else {")": "(", "]": "["}
+    if opening not in pairs:
+        return False
+    depth, position = 0, edge
+    while 0 <= position < len(plain) and abs(position - edge) <= _LOOK_ANGLE:
+        char = plain[position]
+        if char == opening:
+            depth += 1
+        elif char == pairs[opening]:
+            depth -= 1
+            if depth == 0:
+                beyond = position + step
+                return 0 <= beyond < len(plain) and plain[beyond] == (">" if sign == "<" else "<")
+        position += step
+    return False
 
 
 def _span(
