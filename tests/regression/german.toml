@@ -3614,7 +3614,7 @@ expected = [
 id = "de-a-lone-letter-after-a-dash-is-no-roman-numeral"
 audit = 0
 issue = 1231
-goal = "A lone I, V or X after a dash is a word, not the end of a range, where the dash cannot be a Bis-Strich or the letter is used as a word: the pair falls or stays level ('Kapitel II–I'), the letter is glued to a word or a formula ('X-Achse', 'X = 3'), or a spaced dash or an em dash, which may be a Gedankenstrich, is followed by the letter and a copula or defining verb ('X ist hier klein', 'V steht für', 'V bezeichnet'). Then the run ends before the dash: the numerals before it are read, the dash and the word stay as printed, with every dash alike (#1231; before, an en dash read 'Kapitel 2 bis 10 ist' and '2 bis 10-Achse'). 'In Kapitel I – V ist die Methode beschrieben' is the cost: a spaced dash before 'V ist' reads as a Gedankenstrich."
+goal = "A lone I, V or X after a dash is a word, not the end of a range, where the dash cannot be a Bis-Strich or the letter is used as a word: the pair falls or stays level ('Kapitel II–I'), the letter is glued to a word or a formula ('X-Achse', 'X = 3'), or a spaced dash or an em dash, which may be a Gedankenstrich, is followed by the letter and a possessive or a copula or defining verb ('X ist hier klein', 'V steht für', 'V bezeichnet'). Then the run ends before the dash: the numerals before it are read, the dash and the word stay as printed, with every dash alike (#1231; before, an en dash read 'Kapitel 2 bis 10 ist' and '2 bis 10-Achse'). 'In Kapitel I – V ist die Methode beschrieben' is the cost: a spaced dash before 'V ist' reads as a Gedankenstrich."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Siehe Kapitel II — X ist hier klein." },

@@ -703,7 +703,7 @@ expected = ["See Figure 2 and Experiment 3 in Section 4, but not the end. II"]
 id = "a-roman-range-joined-by-any-dash"
 audit = 0
 issue = 1231
-goal = "A hyphen, en dash or em dash, spaced or not, between two Roman numerals after a keyword is a range read whole ('Chapters 1 to 5'), never only the first numeral (#1013, #1231): a lone V or X at its end is a numeral too, at a sentence end, in brackets, before a list word, before 'we', and before a verb that is no copula or defining verb ('covers', 'are'). An unspaced hyphen or en dash is the range dash of both languages, so a copula after it joins too ('Section I–X is'). A falling pair ('Chapters III — II', 'III–II') is no range and stays as printed whole, as reading '3 — 2' would make a digit range on a second run; before #1231 'III–II' read '3 to 2'."
+goal = "A hyphen, en dash or em dash, spaced or not, between two Roman numerals after a keyword is a range read whole ('Chapters 1 to 5'), never only the first numeral (#1013, #1231): a lone V or X at its end is a numeral too, at a sentence end, in brackets, before a list word, before 'we', and before a verb that is no copula or defining verb ('covers', 'are'). An unspaced hyphen or en dash is the range dash of both languages, so a copula or a possessive after it joins too ('Section I–X is', 'Chapters I–V's themes'). A falling pair ('Chapters III — II', 'III–II') is no range and stays as printed whole, as reading '3 — 2' would make a digit range on a second run; before #1231 'III–II' read '3 to 2'."
 blocks = [
     { kind = "paragraph", text = "Chapters I — II follow." },
     { kind = "paragraph", text = "Chapters I—II follow." },
@@ -721,6 +721,7 @@ blocks = [
     { kind = "paragraph", text = "(Chapters I — V)" },
     { kind = "paragraph", text = "In Chapters I — V we argue this." },
     { kind = "paragraph", text = "Section I–X is devoted to it." },
+    { kind = "paragraph", text = "Chapters I–V's themes are old." },
     { kind = "heading", text = "Chapters I — V" },
     { kind = "paragraph", text = "Chapters III — II follow." },
     { kind = "paragraph", text = "Chapters III–II follow." },
@@ -742,6 +743,7 @@ expected = [
     "(Chapters 1 to 5)",
     "In Chapters 1 to 5 we argue this.",
     "Section 1 to 10 is devoted to it.",
+    "Chapters 1 to 5's themes are old.",
     "Chapters 1 to 5",
     "Chapters III — II follow.",
     "Chapters III–II follow.",
@@ -751,7 +753,7 @@ expected = [
 id = "a-lone-letter-after-a-dash-is-no-roman-numeral"
 audit = 0
 issue = 1231
-goal = "A lone I, V or X after a dash is a word, not the end of a range, where the dash cannot be a range dash or the letter is used as a word: the pair falls or stays level ('Chapter II — I argue', 'II–I': the pronoun), the letter is glued to a word or a formula ('X-rays', 'V's', 'X = 3'), or a spaced dash or an em dash, which may be a parenthetical dash in either language, is followed by the letter and a copula or defining verb ('X marks it', 'V denotes', 'V is short'). Then the run ends before the dash: the numerals before it are read, the dash and the word stay as printed, with every dash alike (#1231; before, an en dash or hyphen read 'Chapter 2 to 1 argue' and 'Chapter 1 to 10-rays'). 'Chapter I — V. Smith' reads as a range at a sentence end: the initial is the rarer reading there."
+goal = "A lone I, V or X after a dash is a word, not the end of a range, where the dash cannot be a range dash or the letter is used as a word: the pair falls or stays level ('Chapter II — I argue', 'II–I': the pronoun), the letter is glued to a word or a formula ('X-rays', 'X = 3'), or a spaced dash or an em dash, which may be a parenthetical dash in either language, is followed by the letter and a possessive, a copula or a defining verb ('V's role', 'X marks it', 'V denotes', 'V is short'). Then the run ends before the dash: the numerals before it are read, the dash and the word stay as printed, with every dash alike (#1231; before, an en dash or hyphen read 'Chapter 2 to 1 argue' and 'Chapter 1 to 10-rays'). 'Chapter I — V. Smith' reads as a range at a sentence end: the initial is the rarer reading there."
 blocks = [
     { kind = "paragraph", text = "In Chapter II — I argue that this holds." },
     { kind = "paragraph", text = "In Chapter II—I argue that." },

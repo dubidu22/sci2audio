@@ -26,7 +26,8 @@ The statistics step reads the comparison signs (statistics_de.py); units, %, ×,
 the units step's (#113). One reading of the units step's is proposed here, for English too
 (`tildes_read_after`, used by numbers.py): a "~" after a number this step reads in words, which
 the units step leaves after the printed digits and reads after the words ("1/2 ~ 2" is "ein
-halb etwa 2", #1234).
+halb etwa 2", #1234). The dashes of a run of Roman numerals are decided here for both languages
+too (`dash_run_read`, #1231), so one rule holds for every dash in each.
 
 Every rule decides the same on the printed text and on the script a run made of it, so a second
 run changes nothing. Where a reading would give another rule or step something new to read, the
@@ -1626,10 +1627,10 @@ _LIST_WORDS = r"und|oder|&|sowie|u\.|bzw\.|beziehungsweise"
 _CLOSE_JOINED_AFTER = re.compile(r"\s*[\u2013\u2014\u2012:/-]\s*[.,]?\d|[.,]?\d|[⁺⁻^⁰¹²³⁴⁵⁶⁷⁸⁹]")
 
 
-# an em dash joins two numerals only before one that is no lone letter: in prose a lone
-# "I", "V" or "X" after a parenthetical dash is a letter ("Kapitel II — X ist hier
-# klein", "X-Achse"); whether the pair rises is checked in code (#1231)
-_RUN_SEP = r"\s*[/\u2013-]\s*|\s*\u2014\s*(?![IVX](?![IVX]))"
+# a hyphen, an en dash or an em dash, spaced or not, joins two numerals alike: the extracted
+# text keeps the glyph a PDF had, not what a typographer meant by it; `dash_run_read` decides
+# in code which dash is a range and which a lone letter after it is a word (#1231)
+_RUN_SEP = r"\s*[/\u2013\u2014-]\s*"
 
 
 @cache
@@ -1676,25 +1677,76 @@ def _roman_run() -> re.Pattern[str]:
 _LIST_AFTER_STOP = re.compile(
     r"\.(?:,\s*|\s+(?:bis|" + _LIST_WORDS + r")\s+|\s*[/\u2013\u2014-]\s*)" + _ROMAN + r"(?!\w)"
 )
-# an em dash, spaced or not, joins a range as the en dash does: "Kapitel I — II" (#1231)
-_ROMAN_PART = re.compile(r"(?P<numeral>" + _ROMAN + r")|(?P<sep>\s*[/\u2013\u2014-]\s*)")
+_ROMAN_PART = re.compile(r"(?P<numeral>" + _ROMAN + r")|(?P<sep>" + _RUN_SEP + r")")
 _VALID_ROMAN = re.compile(r"\A(?P<tens>X{0,3})(?P<units>IX|IV|V?I{0,3})\Z")
 _UNITS = {"": 0, "I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9}
 
 
-def _em_dashes_rise(parts: list[re.Match[str]]) -> bool:
-    """True if each em dash in a run of Roman numerals stands between a numeral and a
-    larger one, as in a range ("Kapitel I — II"); any other em dash there is no range."""
-    previous, after_em_dash = 0, False
-    for part in parts:
+_DASHES = "-\u2013\u2014"
+# a lone letter used as a symbol or glued into a word, which no range's last numeral is: a
+# hyphen and a letter ("X-Achse", "X-rays"), a caret ("X^2"), or a maths or relation sign
+# ("X = 3", "V ∈ W")
+_LETTER_USED = re.compile(
+    r"-[^\W\d_]|\^|\s*[=\u2248\u2260\u2264\u2265<>+\u2212\u00b1\u00d7\u2208\u2209\u2192\u21a6\u221d]"
+)
+# a lone letter set off by a parenthetical dash: with a possessive ("V's role"; after a range
+# dash the range owns it, "Chapters I–V's themes") or as the subject of a copula or a verb
+# that defines a letter ("X ist hier klein", "V steht für", "X marks it", "V denotes"); a
+# range may be followed by any other verb ("Kapitel I — V behandeln", "Chapter I — V
+# covers the basics")
+_LETTER_SET_OFF = {
+    "de": re.compile(
+        r"['\u2019]|\s+(?:ist|war|sei|steht|bezeichnet|bedeutet|beschreibt|entspricht"
+        r"|kennzeichnet|markiert|heißt)\b"
+    ),
+    "en": re.compile(
+        r"['\u2019]|\s+(?:is|was|denotes|stands|marks|means|represents|equals|defines"
+        r"|describes|indicates|refers|corresponds)\b"
+    ),
+}
+
+
+def dash_run_read(parts: Sequence[re.Match[str]], text: str, end: int, language: str) -> int:
+    """How many of a Roman run's `parts` (its numerals and the dashes and slashes between
+    them, as `_ROMAN_PART` finds them; `end` is where the run ends in `text`) are read: all
+    of them for a range or a list, two fewer where the run's last numeral is a lone I, V or X
+    after a dash and a word there, none where a dash joins a pair that falls or stays level,
+    which is no range and stays as printed whole ("Kapitel III — II"; "3 — 2" would be a
+    digit range on a second run) (#1231).
+
+    Every dash, spaced or not, joins a rising range alike ("Chapters I—V", "Kapitel I – V",
+    "I-V"): the extracted text keeps the glyph a PDF had, not what the typographer meant. A
+    lone letter after a dash is a word where the dash cannot be a range dash (the pair falls:
+    "Chapter II — I argue", the pronoun), where it is used as a symbol or glued into a word
+    ("X-rays", "X = 3"), or where a dash that may be a parenthetical one in either language
+    (a spaced dash or an em dash; an unspaced hyphen or en dash is the range dash of both) is
+    followed by the letter and a possessive, a copula or a defining verb ("Phase I — X marks
+    it", "Kapitel II – V steht für", "Chapter I — V's role"). "Chapter I — V covers the basics"
+    is then a range, as a verb that is no predicate of a symbol follows; so are "Section I–X
+    is" and "Chapters I–V's themes". The run ends before that dash, and the dash and the word
+    stay as printed.
+    """
+    read = len(parts)
+    last, sep = parts[-1], parts[-2]["sep"] if len(parts) >= 3 else None
+    if sep and sep.strip() in _DASHES and last["numeral"] in ("I", "V", "X"):
+        falls = _roman_value(last["numeral"]) <= _roman_value(parts[-3]["numeral"])
+        parenthetical = sep.strip() == "\u2014" or (sep[0].isspace() and sep[-1].isspace())
+        if (
+            falls
+            or _LETTER_USED.match(text, end)
+            or (parenthetical and _LETTER_SET_OFF[language].match(text, end))
+        ):
+            read -= 2
+    previous, after_dash = 0, False
+    for part in parts[:read]:
         if part["numeral"]:
             value = _roman_value(part["numeral"])
-            if after_em_dash and value <= previous:
-                return False
-            previous, after_em_dash = value, False
+            if after_dash and value <= previous:
+                return 0
+            previous, after_dash = value, False
         else:
-            after_em_dash = "\u2014" in part["sep"]
-    return True
+            after_dash = part["sep"].strip() in _DASHES
+    return read
 
 
 def _roman_value(numeral: str) -> int:
@@ -1712,29 +1764,28 @@ def _roman_numerals(plain: str) -> list[Candidate]:
         if keyword.lower() not in known:
             continue
         keyword += match["dot"] or ""
-        if _CLOSE_JOINED_AFTER.match(plain, match.end("run")) or _X_AFTER.match(
-            plain, match.end("run")
-        ):
+        offset = match.start("run")
+        parts = list(_ROMAN_PART.finditer(match["run"]))
+        if not all(_roman_value(p["numeral"]) for p in parts if p["numeral"]):
+            continue  # "Typ IIX": not a numeral, so nothing in the run is read as one
+        read = dash_run_read(parts, plain, match.end("run"), "de")
+        if not read:
+            continue  # "Kapitel III — II": no range, so the run is left as printed whole
+        parts, stop = parts[:read], offset + parts[read - 1].end()
+        run = plain[offset:stop]
+        if _CLOSE_JOINED_AFTER.match(plain, stop) or _X_AFTER.match(plain, stop):
             continue  # "Kapitel I-3", "Kapitel I x1": "1-3" a range, "1 x1" "1 mal 1" next time
-        stop = match.end("run")
         glued_after_stop = plain[stop + 1 : stop + 2]
         if plain[stop : stop + 1] == "." and glued_after_stop and not glued_after_stop.isspace():
             sign = first_from(readings_of("statistics", plain, "de"), stop + 1)
             unit = first_from(readings_of("units", plain, "de"), stop + 1)
             if all(r is None or r.start != stop + 1 for r in (sign, unit)):
                 continue  # "Kapitel IV.==1": the sign stays as printed, so does the numeral
-        offset = match.start("run")
-        parts = list(_ROMAN_PART.finditer(match["run"]))
-        values = [_roman_value(p["numeral"]) for p in parts if p["numeral"]]
-        if not all(values):
-            continue  # "Typ IIX": not a numeral, so nothing in the run is read as one
-        if not _em_dashes_rise(parts):
-            continue  # "Kapitel III — II": no range, so the run is left as printed whole
-        if plain[match.end("run") : match.end("run") + 1] == "." and (
+        if plain[stop : stop + 1] == "." and (
             match["keyword"].lower() not in _PART_KEYWORDS
             or len(parts) > 1
-            or _LIST_AFTER_STOP.match(plain, match.end("run"))
-            or _ordinal_on_a_second_run(plain, *match.span("run"), str(_roman_value(match["run"])))
+            or _LIST_AFTER_STOP.match(plain, stop)
+            or _ordinal_on_a_second_run(plain, offset, stop, str(_roman_value(run)))
         ):
             continue  # "Typ I.", "Teil II und III.", "Kapitel I. und II.", "Kapitel I. Teil"
         for part in parts:

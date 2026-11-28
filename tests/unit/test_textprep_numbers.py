@@ -139,6 +139,8 @@ def read(text: str, kind: BlockKind = BlockKind.PARAGRAPH) -> str:
         ("Chapter I–X-rays", "Chapter 1–X-rays"),
         ("In Phase I – X marks it", "In Phase 1 – X marks it"),
         ("Chapter IV — V is short", "Chapter 4 — V is short"),
+        ("Parts X — V are short", "Parts 10 — V are short"),
+        ("Phases I and X, I–V's", "Phases 1 and 10, 1 to 5's"),  # no dash before the lone X
         ("Types I and II", "Types 1 and 2"),
         ("Chapter XII, Part IV", "Chapter 12, Part 4"),
         ("Studies XXXIX", "Studies 39"),
@@ -183,7 +185,7 @@ def test_numbers_read_as_said(printed: str, said: str) -> None:
         "Henry VIII and Pope John Paul II",
         "the part I think",
         "Type IIX",
-        "Chapters III–II and Parts X — V",  # a falling pair is no range (#1231)
+        "Chapters III–II and Parts IV — II",  # a falling pair is no range (#1231)
         "the end. II and Vol. II",  # a full stop after a word that is no short keyword
         "",
     ],

@@ -156,6 +156,8 @@ def test_say_decimal(number: str, words: str) -> None:
         ("Kapitel II–X-Achse", "Kapitel 2–X-Achse"),
         ("Kapitel II–I folgen", "Kapitel 2–I folgen"),
         ("Kapitel IV — V ist kurz", "Kapitel 4 — V ist kurz"),
+        ("Teile X — V sind kurz", "Teile 10 — V sind kurz"),
+        ("Phasen I und X", "Phasen 1 und 10"),  # no dash before the lone X
         ("Abb. II", "Abb. 2"),
     ],
 )  # fmt: skip
@@ -174,7 +176,7 @@ def test_german_numbers_read_as_said(printed: str, said: str) -> None:
         "Es waren 3. Die Studie",  # no article and no known noun
         "in 3. Auflage",  # a preposition alone does not tell the case
         "Ludwig XIV.",  # no keyword
-        "Kapitel III–II und Teile X — V",  # a falling pair is no range (#1231)
+        "Kapitel III–II und Teile IV — II",  # a falling pair is no range (#1231)
         "Typ IV.",  # a full stop after a keyword that numbers no part: left as printed (#976)
         "Kapitel IV. Teil",  # "4. Teil" would be an ordinal on a second run (#976)
         "31.2.2019",  # no such day
