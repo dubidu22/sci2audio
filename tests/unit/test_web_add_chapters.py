@@ -176,6 +176,28 @@ def test_the_listen_page_offers_a_deleted_chapter_again_and_the_tab_leads_there(
     assert 'class="tab-off"' not in head
 
 
+def test_with_the_read_along_file_deleted_nothing_is_offered_and_the_tab_reads_no_audio(
+    tmp_path: Path,
+) -> None:
+    """#1244: every chapter's MP3 still there but the read-along file gone: no chapter is
+    missing, so there is nothing to generate; the Listen page says to make the audiobook
+    again and the document page's tab reads "No audio yet", as before #1244 (#1069)."""
+    client, config, doc, _gate = project(tmp_path, [0, 1, 2])
+    for readalong in book_folder(config.output_folder).glob("*.readalong.json"):
+        readalong.unlink()
+    listen = client.get(f"/documents/{doc}/listen").text
+    problem = re.search(r'<p class="note" id="listen-problem">([^<]*)</p>', listen)
+    assert problem is not None
+    assert "Make the audiobook again" in problem[1]
+    assert 'class="sm generate"' not in listen
+    assert 'id="generate-rest"' not in listen
+    assert 'class="made-chapters"' not in listen
+    head = client.get(f"/documents/{doc}").text.split('<header class="paper-head">')[1]
+    head = head.split("</header>")[0]
+    assert '<span class="tab-off" id="tab-listen">' in head
+    assert "Listen · No audio yet" in head
+
+
 def test_with_every_chapter_mp3_deleted_the_project_has_no_audiobook(tmp_path: Path) -> None:
     """#770: with no chapter's files left, there is nothing to add to, as before."""
     client, config, doc, _gate = project(tmp_path, [0, 1])
