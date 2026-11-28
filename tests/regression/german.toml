@@ -3608,6 +3608,100 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-roman-range-joined-by-any-dash"
+audit = 0
+issue = 1231
+goal = "Any dash (hyphen, en or em dash, the Unicode hyphens, figure dash, horizontal bar and minus sign, as #1239 lists them for citations), spaced or not, between two Roman numerals after a keyword is a range read whole ('Kapitel 1 bis 5'), never only the first numeral (#1013, #1231): a lone V or X at its end is a numeral too, in brackets, in quotes, before a list word and before a verb that is no copula or letter-defining verb ('behandeln', 'wird'). An unspaced hyphen or en dash is the Bis-Strich, never a Gedankenstrich, so a copula, a sign, an arrow or a hyphenated compound after it joins too, as on main ('In Kapitel I–V ist', 'Phasen I–V →', 'Typ I–V-Kollagen', 'Kapitel II–X-Achse'). A run before a full stop stays as printed whole, as 'Kapitel I–V.' does (#996). A falling pair ('Kapitel III — II', 'III–II') is no range and stays as printed whole; before #1231 'III–II' read '3 bis 2'."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Kapitel I — II folgen." },
+    { kind = "paragraph", text = "Kapitel I—II folgen." },
+    { kind = "heading", text = "Teile II — IV" },
+    { kind = "paragraph", text = "Kapitel I — V behandeln die Grundlagen." },
+    { kind = "paragraph", text = "Kapitel I—V folgen." },
+    { kind = "paragraph", text = "Kapitel I-V folgen." },
+    { kind = "paragraph", text = "Teile I — X sind lang." },
+    { kind = "paragraph", text = "Kapitel I — V sowie VII folgen." },
+    { kind = "paragraph", text = "(Kapitel I — V)" },
+    { kind = "paragraph", text = "In Kapitel I – V wird die Methode erläutert." },
+    { kind = "paragraph", text = "In Kapitel I–V ist die Methode beschrieben." },
+    { kind = "paragraph", text = "Siehe 'Kapitel I – V' und ’Kapitel I – V’ dazu." },
+    { kind = "paragraph", text = "Siehe „Kapitel I — V“ dazu." },
+    { kind = "paragraph", text = "Phasen I–V → Phase VI." },
+    { kind = "paragraph", text = "Typ I–V-Kollagen wirkt." },
+    { kind = "paragraph", text = "Klassen I–V-Laser sind sicher." },
+    { kind = "paragraph", text = "Kapitel I–X + Anhang A folgen." },
+    { kind = "paragraph", text = "Siehe Kapitel II–X-Achse." },
+    { kind = "paragraph", text = "Kapitel I‐V, I‑V, I‒V, I―V und I−V folgen." },
+    { kind = "heading", text = "Kapitel I — V" },
+    { kind = "paragraph", text = "Siehe Kapitel I — V." },
+    { kind = "paragraph", text = "Kapitel III — II folgen." },
+    { kind = "paragraph", text = "Kapitel III–II folgen." },
+]
+expected = [
+    "Kapitel 1 bis 2 folgen.",
+    "Kapitel 1 bis 2 folgen.",
+    "Teile 2 bis 4",
+    "Kapitel 1 bis 5 behandeln die Grundlagen.",
+    "Kapitel 1 bis 5 folgen.",
+    "Kapitel 1 bis 5 folgen.",
+    "Teile 1 bis 10 sind lang.",
+    "Kapitel 1 bis 5 sowie 7 folgen.",
+    "(Kapitel 1 bis 5)",
+    "In Kapitel 1 bis 5 wird die Methode erläutert.",
+    "In Kapitel 1 bis 5 ist die Methode beschrieben.",
+    "Siehe 'Kapitel 1 bis 5' und ’Kapitel 1 bis 5’ dazu.",
+    "Siehe „Kapitel 1 bis 5“ dazu.",
+    "Phasen 1 bis 5 → Phase VI.",
+    "Typ 1 bis 5-Kollagen wirkt.",
+    "Klassen 1 bis 5-Laser sind sicher.",
+    "Kapitel 1 bis 10 + Anhang A folgen.",
+    "Siehe Kapitel 2 bis 10-Achse.",
+    "Kapitel 1 bis 5, 1 bis 5, 1 bis 5, 1 bis 5 und 1 bis 5 folgen.",
+    "Kapitel 1 bis 5",
+    "Siehe Kapitel I — V.",
+    "Kapitel III — II folgen.",
+    "Kapitel III–II folgen.",
+]
+
+[[case]]
+id = "de-a-lone-letter-after-a-dash-is-no-roman-numeral"
+audit = 0
+issue = 1231
+goal = "A lone I, V or X after a dash is a word, not the end of a range, where the dash cannot be a Bis-Strich or the letter is used as a word: the pair falls or stays level ('Kapitel II–I', any dash), or a spaced dash or an em dash, which may be a Gedankenstrich, is followed by the letter glued to a word or a formula ('X-Achse', 'X = 3'), or by the letter and a possessive, a copula or a letter-defining verb ('X ist hier klein', 'V steht für', 'V bezeichnet'). Then the run ends before the dash: the numerals before it are read, the dash and the word stay as printed (#1231; before, a spaced en dash read 'Kapitel 2 bis 10 ist' and '2 bis 10-Achse'). 'In Kapitel I – V ist die Methode beschrieben' is the cost: a spaced dash before 'V ist' reads as a Gedankenstrich."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Siehe Kapitel II — X ist hier klein." },
+    { kind = "paragraph", text = "Siehe Kapitel II – X ist hier klein." },
+    { kind = "paragraph", text = "Siehe Kapitel II — V steht für Volumen." },
+    { kind = "paragraph", text = "Siehe Kapitel II — X-Achse." },
+    { kind = "paragraph", text = "Siehe Kapitel II – X-Achse." },
+    { kind = "paragraph", text = "Siehe Kapitel II—X-Achse." },
+    { kind = "paragraph", text = "Siehe Kapitel II – X = 3 gilt." },
+    { kind = "paragraph", text = "Phase I — V bezeichnet das Volumen." },
+    { kind = "paragraph", text = "Kapitel IV — V ist kurz." },
+    { kind = "paragraph", text = "In Kapitel I – V ist die Methode beschrieben." },
+    { kind = "paragraph", text = "Kapitel II–I folgen." },
+    { kind = "paragraph", text = "Kapitel I — V. Müller zeigte es." },
+    { kind = "heading", text = "Kapitel I — Einleitung" },
+]
+expected = [
+    "Siehe Kapitel 2 — X ist hier klein.",
+    "Siehe Kapitel 2 – X ist hier klein.",
+    "Siehe Kapitel 2 — V steht für Volumen.",
+    "Siehe Kapitel 2 — X-Achse.",
+    "Siehe Kapitel 2 – X-Achse.",
+    "Siehe Kapitel 2—X-Achse.",
+    "Siehe Kapitel 2 – X gleich 3 gilt.",
+    "Phase 1 — V bezeichnet das Volumen.",
+    "Kapitel 4 — V ist kurz.",
+    "In Kapitel 1 – V ist die Methode beschrieben.",
+    "Kapitel 2–I folgen.",
+    "Kapitel I — V. Müller zeigte es.",
+    "Kapitel 1 — Einleitung",
+]
+
+[[case]]
 id = "de-a-sign-before-nx"
 audit = 0
 issue = 988
@@ -3668,6 +3762,27 @@ expected = [
     "Kapitel 4. ungefähr 1",
     "Also A gleich ‒3 und A gleich −3 hier.",
     "Also A etwa 0 Komma 5 und ein Prozent.452 hier.",
+]
+
+[[case]]
+id = "de-a-number-after-a-tilde-and-a-full-stop"
+audit = 0
+issue = 1235
+goal = "After '~' or '∼' and a glued full stop, which the units step reads 'etwa ' with a space, a fraction, a thousands number, a range, a ratio and a comma decimal stay as printed, as a second run reads them after 'etwa .' (D-577): the '.' starts a decimal there, no full stop glued to a word, as it is after 'Prozent' ('ein Prozent.3 Viertel'). The point decimal 'A~.5' is read, as before (#1220)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Also A~.3/4 und A~.1.234 hier." },
+    { kind = "paragraph", text = "Also A~.3-5 und A~.1:2 hier." },
+    { kind = "paragraph", text = "Also A∼.3,5 und A ~.3/4 hier." },
+    { kind = "heading", text = "Also A~.3/4" },
+    { kind = "paragraph", text = "Also A~.5 und 1 %.3/4 hier." },
+]
+expected = [
+    "Also A etwa .3/4 und A etwa .1.234 hier.",
+    "Also A etwa .3-5 und A etwa .1:2 hier.",
+    "Also A etwa .3,5 und A etwa .3/4 hier.",
+    "Also A etwa .3/4",
+    "Also A etwa 0 Komma 5 und ein Prozent.3 Viertel hier.",
 ]
 
 [[case]]
@@ -4199,6 +4314,27 @@ expected = [
     "Es sind 17/20 g",
     "Es ist um 13:30 N hier.",
     "Es sind 2 Komma 5 5 Meter hier.",
+]
+
+[[case]]
+id = "de-a-tilde-after-a-read-fraction-or-power-and-a-brace-full-stop"
+audit = 0
+issue = 1234
+goal = "A '~' after a fraction or power read in words is read as after those words, as a second run reads it: 'ein halb etwa 2', 'x Quadrat etwa 2' (#1083). After '}' and a glued full stop with no word read before it, a ratio, fraction or range stays as printed, since a second run reads '.451' as a decimal there; after a power the units step reads ('m^{2}.' as 'Quadratmeter.') it is read (#1083, #1234)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Also 1/2 ~ 2 und x^2 ~ 2 hier." },
+    { kind = "paragraph", text = "Also 1/2 ~ 1/3 und 3/4~2 hier." },
+    { kind = "heading", text = "Also 1/2 ~ 2" },
+    { kind = "paragraph", text = "Es ist }.451:1 und }.3/4 und }.3-5 hier." },
+    { kind = "paragraph", text = "Es ist 5 m^{2}.45:1 hier." },
+]
+expected = [
+    "Also ein halb etwa 2 und x Quadrat etwa 2 hier.",
+    "Also ein halb etwa ein Drittel und 3 Viertel etwa 2 hier.",
+    "Also ein halb etwa 2",
+    "Es ist }.451:1 und }.3/4 und }.3-5 hier.",
+    "Es ist 5 Quadratmeter.45 zu 1 hier.",
 ]
 
 [[case]]
