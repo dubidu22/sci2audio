@@ -130,6 +130,21 @@ def read(text: str, kind: BlockKind = BlockKind.PARAGRAPH) -> str:
         ("type II errors", "type 2 errors"),
         ("Phase I/II trial", "Phase 1 and 2 trial"),
         ("Stages I–III", "Stages 1 to 3"),
+        # every dash joins a rising range alike; a lone letter after a dash that falls, that
+        # is glued to a word or that a spaced dash and a copula set off is a word (#1231)
+        ("Chapters I — V", "Chapters 1 to 5"),
+        ("Chapters I-X and XII", "Chapters 1 to 10 and 12"),
+        ("Section I–X is devoted to it", "Section 1 to 10 is devoted to it"),
+        ("In Chapter II – I argue", "In Chapter 2 – I argue"),
+        ("Chapter I – X-rays", "Chapter 1 – X-rays"),
+        ("Chapter I–X-rays", "Chapter 1 to 10-rays"),  # an unspaced range dash, as on main
+        ("See 'Chapters I – V'", "See 'Chapters 1 to 5'"),  # a quote is no possessive
+        ("Chapters I–V-based, Parts I–X = 1", "Chapters 1 to 5-based, Parts 1 to 10 = 1"),
+        ("Parts I―V and I‒V", "Parts 1 to 5 and 1 to 5"),  # every dash of #1239's list
+        ("In Phase I – X marks it", "In Phase 1 – X marks it"),
+        ("Chapter IV — V is short", "Chapter 4 — V is short"),
+        ("Parts X — V are short", "Parts 10 — V are short"),
+        ("Phases I and X, I–V's", "Phases 1 and 10, 1 to 5's"),  # no dash before the lone X
         ("Types I and II", "Types 1 and 2"),
         ("Chapter XII, Part IV", "Chapter 12, Part 4"),
         ("Studies XXXIX", "Studies 39"),
@@ -174,6 +189,7 @@ def test_numbers_read_as_said(printed: str, said: str) -> None:
         "Henry VIII and Pope John Paul II",
         "the part I think",
         "Type IIX",
+        "Chapters III–II and Parts IV — II",  # a falling pair is no range (#1231)
         "the end. II and Vol. II",  # a full stop after a word that is no short keyword
         "",
     ],
@@ -254,8 +270,18 @@ def test_a_long_block_is_quick() -> None:
         (lambda n: "2^" * n, 50_000),
         (lambda n: "10⁶ 2.50 " * n, 10_000),
         (lambda n: "a" + " " * n + "1234 participants", 100_000),
+        # every way of joining a word split at many line ends is no list to go through (#1238)
+        (lambda n: "It holds 1234 " + "a-\n" * n + "bs here.", 4000),
     ],
-    ids=["reference-lines", "dashes", "roman-run", "carets", "powers-and-zeros", "long-space"],
+    ids=[
+        "reference-lines",
+        "dashes",
+        "roman-run",
+        "carets",
+        "powers-and-zeros",
+        "long-space",
+        "many-line-end-splits",
+    ],
 )
 def test_pathological_blocks_take_linear_time(sized: Callable[[int], str], size: int) -> None:
     assert_linear(
@@ -293,6 +319,15 @@ def test_characters_not_read_do_not_hide_a_number(printed: str, said: str) -> No
 @example(make_document([(BlockKind.PARAGRAPH, "from 2019-03-01\u20132019-03-05:3")]))  # #1053
 def test_the_step_keeps_the_contract_on_any_document(document: Document) -> None:
     check_text_step(STEP, [document], allow_ask=False)
+
+
+@pytest.mark.parametrize(
+    "printed",
+    ["It is }.451:1 here.", "It is }.3/4 and }.3-5 here.", "So 1/2 ~ 2 and x^2 ~ 2 here."],
+)
+def test_the_step_alone_keeps_the_contract_after_a_brace_or_before_a_tilde(printed: str) -> None:
+    # the English side of the German shapes (#1083, #1234)
+    check_text_step(STEP, [make_document([(BlockKind.PARAGRAPH, printed)])], allow_ask=False)
 
 
 def digits(text: str) -> str:
