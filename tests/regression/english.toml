@@ -4056,6 +4056,40 @@ expected = [
 ]
 
 [[case]]
+id = "a-citation-between-a-sign-and-what-it-compares"
+audit = 0
+issue = 1233
+goal = "A citation removed between a sign and what follows it, spaced or glued to the sign, alone or two in a row, leaves the sign read as a second run reads it with the citation gone: '3 times greater than 2 times', '3 greater than 2', 'p less than .05', 'equals', 'implies'; a bracket that is no citation after a sign is read after it, glued or not (#1233)."
+blocks = [
+    { kind = "paragraph", text = "It holds 3x > (Smith, 2019) 2x here." },
+    { kind = "paragraph", text = "It holds 3x >(Smith, 2019) 2x here." },
+    { kind = "paragraph", text = "It holds 3 > (Smith, 2019) 2 here." },
+    { kind = "paragraph", text = "It holds 3x < (Smith, 2019) 2x here." },
+    { kind = "paragraph", text = "It holds 3x (Smith, 2019) > (Jones, 2020) 2x here." },
+    { kind = "paragraph", text = "It holds 3x > (Smith, 2019)(Jones, 2020) 2x here." },
+    { kind = "heading", text = "When 3x > (Smith, 2019) 2x" },
+    { kind = "paragraph", text = "It holds p < (Smith, 2019) .05 here." },
+    { kind = "paragraph", text = "It holds 3 ≥ (Smith, 2019) 2 here." },
+    { kind = "paragraph", text = "So A = (Smith, 2019) 3 here." },
+    { kind = "paragraph", text = "So A ⇒ (Smith, 2019) B here." },
+    { kind = "paragraph", text = "So x > (a + b) and y >(a + b) here." },
+]
+expected = [
+    "It holds 3 times greater than 2 times here.",
+    "It holds 3 times greater than 2 times here.",
+    "It holds 3 greater than 2 here.",
+    "It holds 3 times less than 2 times here.",
+    "It holds 3 times greater than 2 times here.",
+    "It holds 3 times greater than 2 times here.",
+    "When 3 times greater than 2 times",
+    "It holds p less than .05 here.",
+    "It holds 3 greater than or equal to 2 here.",
+    "So A equals 3 here.",
+    "So A implies B here.",
+    "So x greater than (a + b) and y greater than (a + b) here.",
+]
+
+[[case]]
 id = "four-digit-count-before-a-spaced-or-capital-x"
 audit = 0
 issue = 870

@@ -3464,6 +3464,25 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-citation-between-a-sign-and-what-it-compares"
+audit = 0
+issue = 1233
+goal = "As in English: a citation removed between a sign and what follows it, spaced or glued to the sign, leaves the sign read as a second run reads it (#1233)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt 3x > (Müller, 2019) 2x hier." },
+    { kind = "paragraph", text = "Es gilt 3x >(Müller, 2019) 2x hier." },
+    { kind = "paragraph", text = "Es gilt 3 < (Müller 2019) 2 hier." },
+    { kind = "heading", text = "Es gilt 3 >(Müller, 2019) 2" },
+]
+expected = [
+    "Es gilt 3x größer als 2 mal hier.",
+    "Es gilt 3x größer als 2 mal hier.",
+    "Es gilt 3 kleiner als 2 hier.",
+    "Es gilt 3 größer als 2",
+]
+
+[[case]]
 id = "de-an-arrow-after-an-abbreviation"
 audit = 0
 issue = 924
