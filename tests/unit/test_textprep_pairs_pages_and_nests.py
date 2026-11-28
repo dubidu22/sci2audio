@@ -230,8 +230,9 @@ def test_no_two_full_stops_after_an_abbreviation(language: str, printed: str, sa
             "Wie in Quellen 1, 2 und 3 gezeigt, gilt es.",
         ),
         ("de", "[1], [2] und [3] zeigen es.", "Quellen 1, 2 und 3 zeigen es."),
-        # "or" joins a list as "and" does (#622): an aside one goes whole
-        ("en", "Between [1], [2] or [3] it lies.", "Between it lies."),
+        # "or" joins a list as "and" does (#622): an aside one goes whole, one after "between"
+        # is read (#1298)
+        ("en", "Between [1], [2] or [3] it lies.", "Between references 1, 2 or 3 it lies."),
         ("de", "Es gilt [1], [2] oder [3] hier.", "Es gilt hier."),
         ("en", "As shown in [1], [2] or [3].", "As shown in references 1, 2 or 3."),
         # what is no item: a page, a bracket glued to a word, a number glued after, maths

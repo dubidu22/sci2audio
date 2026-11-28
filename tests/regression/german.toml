@@ -2948,9 +2948,28 @@ expected = [
     "Es gilt hier.",
     "Es gilt hier.",
     "Es gilt hier.",
-    "Zwischen liegt es.",
+    "Zwischen Quellen 1, 2 oder 3 liegt es.",
     "Wie in Quellen 1, 2 und 3 oder 4 gezeigt.",
     "Wie in Quellen 1, 2 oder 3 gezeigt.",
+]
+
+[[case]]
+id = "de-citations-a-run-after-zwischen-is-read"
+audit = 0
+issue = 1298
+goal = "'Zwischen' braucht seine Quellenangaben wie 'in': eine Reihe von Zahlenklammern danach wird einmal gelesen ('Zwischen Quellen 1, 2 oder 3 liegt es.'), nicht als Einschub entfernt; eine Reihe nebenbei entfällt weiter ganz (#1298, #622)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Zwischen [1], [2] oder [3] liegt es." },
+    { kind = "paragraph", text = "Zwischen [1], [2] und [3] liegt es." },
+    { kind = "paragraph", text = "Es liegt zwischen [1], [2] und [3]." },
+    { kind = "paragraph", text = "Es gilt [1], [2] oder [3] hier." },
+]
+expected = [
+    "Zwischen Quellen 1, 2 oder 3 liegt es.",
+    "Zwischen Quellen 1, 2 und 3 liegt es.",
+    "Es liegt zwischen Quellen 1, 2 und 3.",
+    "Es gilt hier.",
 ]
 
 [[case]]
