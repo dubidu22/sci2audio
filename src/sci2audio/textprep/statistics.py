@@ -96,6 +96,10 @@ _OPERAND = re.compile(
     r"[\w(\[{|√+\-−⟨" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + r"]|\.\d"
     r"|[" + "".join(ACCENTS) + r"][^\W\d_]|\u2012(?=\.?\d)"
 )
+# a bracket after a comparison sign is compared, glued to it or not ("x >(a + b)"): it may
+# be a citation the citations step removes, which a second run no longer sees (#1233)
+_BRACKETS = "(["
+_LOOK_ANGLE = 200  # characters looked through for the other bracket of "<(…)>", a short pair
 _NEGATIONS = re.compile(r"(?:¬\s*)+")  # before an operand after an arrow: "⇒ ¬B", "⇒ ¬ ¬B"
 # a numeric citation ("[1]", "[2, 6, 16]", D-171): after a negation sign the citations step
 # removes it, so a second run sees nothing to negate there ("A ⇒ ¬.", #1246), unless a
@@ -403,7 +407,7 @@ def _operators(
             ):
                 continue  # "where ⇒ marks", "The arrow ⇒ denotes": the symbol itself
             words = arrows[_one_arrow(op)]
-            span_start, span_end = _span(left, start, end, right_start, taken, word_stop)
+            span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop)
             taken, read_end = span_end, end
             found.append(
                 Candidate(
@@ -439,10 +443,14 @@ def _operators(
         ):
             continue
         if op in "<>" and not (
-            after.isspace() or after in _SIGNS + _UNIT_SIGNS or _starts_number(plain, end)
+            after.isspace()
+            or after in _SIGNS + _UNIT_SIGNS + _BRACKETS
+            or _starts_number(plain, end)
         ):
             continue  # "a<b" or "<i>": not a comparison anyone reads aloud
-        span_start, span_end = _span(left, start, end, right_start, taken, word_stop)
+        if op in "<>" and _angle_pair(plain, start, op):
+            continue  # "<(1, 2)>", "Array<[string, number]>": angle brackets, no comparison
+        span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop)
         taken, read_end = span_end, end
         words = said[op]
         found.append(
@@ -456,19 +464,49 @@ def _operators(
     return found
 
 
+def _angle_pair(plain: str, at: int, sign: str) -> bool:
+    """True if the "<" at `at` is glued to a bracket whose closing bracket a ">" follows, or
+    the ">" at `at` follows the closing bracket of one a "<" is glued to: a pair of angle
+    brackets around a bracket ("<(1, 2)>", "Array<[string, number]>"), whose two signs stay as
+    printed (#1233)."""
+    step, edge = (1, at + 1) if sign == "<" else (-1, at - 1)
+    if not 0 <= edge < len(plain):
+        return False
+    opening = plain[edge]
+    pairs = {"(": ")", "[": "]"} if sign == "<" else {")": "(", "]": "["}
+    if opening not in pairs:
+        return False
+    depth, position = 0, edge
+    while 0 <= position < len(plain) and abs(position - edge) <= _LOOK_ANGLE:
+        char = plain[position]
+        if char == opening:
+            depth += 1
+        elif char == pairs[opening]:
+            depth -= 1
+            if depth == 0:
+                beyond = position + step
+                return 0 <= beyond < len(plain) and plain[beyond] == (">" if sign == "<" else "<")
+        position += step
+    return False
+
+
 def _span(
-    left: int, start: int, end: int, right_start: int, taken: int, word_stop: bool
+    plain: str, left: int, start: int, end: int, right_start: int, taken: int, word_stop: bool
 ) -> tuple[int, int]:
     """The span a sign's reading replaces: the sign and the white space around it. With
     `word_stop` (German) the white space next to the sign stays where it is: the step that
     removes a link, a citation or a sentence beside it may take that space along, and the
-    sign's reading must not be set aside for it (#101)."""
+    sign's reading must not be set aside for it (#101). In English the white space before a
+    bracket after the sign stays too, as the citations step takes it along with a citation
+    it removes there ("3x > (Smith, 2019) 2x", #1233)."""
     span_start, span_end = max(left, taken), right_start
     if word_stop:
         if left < start:
             span_start = max(start, taken)
         if right_start > end:
             span_end = end
+    elif plain[right_start : right_start + 1] in _BRACKETS:
+        span_end = end
     return span_start, span_end
 
 
