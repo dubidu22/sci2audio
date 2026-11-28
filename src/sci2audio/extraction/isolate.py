@@ -36,7 +36,6 @@ the child (multiprocessing would otherwise run it, and with it every other layer
 from __future__ import annotations
 
 import contextlib
-import copy
 import importlib.machinery
 import logging
 import multiprocessing
@@ -365,14 +364,17 @@ def _child(
     step_seconds: float,
 ) -> None:
     global _report, _step_started
+    answers = _Answers(send)
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl-C is the parent's to act on (D-628)
     if hasattr(signal, "pthread_sigmask"):  # a SIGINT held back since the start is dropped
         signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT})
     # The child answers through `send` alone: what it logs goes to the parent, whose
     # start-up chose what of it the person sees (#143, #1258); printed here, a library's
-    # line (pypdfium2 on a looped outline) would pass that choice by.
-    logging.getLogger().addHandler(_ToParent(send))
-    send.send(("step", "opening"))  # started: the parent's clock for the first step begins
+    # line (pypdfium2 on a looped outline) would pass that choice by. Its only handler:
+    # a frozen build runs the program's start-up again in each child, which would print
+    # each line here too.
+    logging.getLogger().handlers[:] = [_ToParent(answers.send)]
+    answers.send(("step", "opening"))  # started: the parent's clock for the first step begins
     _hard_limit(2 * memory)
     _step_started = time.monotonic()
     watch = threading.Thread(
@@ -383,7 +385,7 @@ def _child(
     def started(step: str) -> None:
         global _step_started
         _step_started = time.monotonic()
-        send.send(("step", step))
+        answers.send(("step", step))
 
     _report = started
     try:
@@ -393,16 +395,54 @@ def _child(
     except BaseException as error:
         if _out_of_memory(error):  # ... or one PDFium asked for, on Windows
             os._exit(MEMORY_EXIT)
-        send.send(("raised", _sendable(error)))
+        answers.send(("raised", _sendable(error)))
         return
-    send.send(("done", result))
+    answers.send(("done", result))
+
+
+class _Answers:
+    """The child's end of the pipe, one message at a time: a record a library logs from a
+    second thread would otherwise write its bytes into a step's or the result's, and the
+    parent would read neither (#1258). Re-entrant, since a record logged while a message is
+    pickled in the same thread must not wait for itself; the pickling is done before any
+    byte is written, so the inner message still crosses whole."""
+
+    def __init__(self, send: Connection) -> None:
+        self._send = send
+        self._lock = threading.RLock()
+
+    def send(self, message: tuple[str, Any]) -> None:
+        with self._lock:
+            self._send.send(message)
+
+
+# the fields every record has; an `extra=` of the caller's may not cross the pipe
+_RECORD_FIELDS = (
+    "name",
+    "levelno",
+    "levelname",
+    "pathname",
+    "filename",
+    "module",
+    "lineno",
+    "funcName",
+    "created",
+    "msecs",
+    "relativeCreated",
+    "thread",
+    "threadName",
+    "processName",
+    "process",
+    "taskName",
+)
 
 
 class _ToParent(logging.Handler):
-    """Sends each record to the parent, its message and any traceback made text first, so
-    it crosses the pipe whatever its arguments were."""
+    """Sends each record to the parent as a fresh record of the standard fields, its
+    message and any traceback made text first, so it crosses the pipe whatever its
+    arguments and extra fields were."""
 
-    def __init__(self, send: Connection) -> None:
+    def __init__(self, send: Callable[[tuple[str, Any]], None]) -> None:
         super().__init__()
         self._send = send
 
@@ -410,13 +450,18 @@ class _ToParent(logging.Handler):
         # a record that cannot be sent (the parent gone, the pipe closed) is not the
         # read's concern, and printing it here is what this handler is for not doing
         with contextlib.suppress(Exception):
-            plain = copy.copy(record)
-            plain.msg = self.format(record)
-            plain.args = None
-            plain.exc_info = None
-            plain.exc_text = None
-            plain.stack_info = None
-            self._send.send(("log", plain))
+            self._send(("log", self._plain(record)))
+
+    def _plain(self, record: logging.LogRecord) -> logging.LogRecord:
+        try:
+            text = self.format(record)
+        except Exception:  # a format its arguments do not fit: the person still sees it
+            try:
+                text = f"{record.msg} {record.args!r}"
+            except Exception:
+                text = f"a line of {record.name} that cannot be shown"
+        fields = {name: getattr(record, name, None) for name in _RECORD_FIELDS}
+        return logging.makeLogRecord({**fields, "msg": text, "args": None})
 
 
 # PDFium's allocator (PartitionAlloc) ends an allocation it cannot have with this Windows
