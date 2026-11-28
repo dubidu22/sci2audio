@@ -130,6 +130,15 @@ def read(text: str, kind: BlockKind = BlockKind.PARAGRAPH) -> str:
         ("type II errors", "type 2 errors"),
         ("Phase I/II trial", "Phase 1 and 2 trial"),
         ("Stages I–III", "Stages 1 to 3"),
+        # every dash joins a rising range alike; a lone letter after a dash that falls, that
+        # is glued to a word or that a spaced dash and a copula set off is a word (#1231)
+        ("Chapters I — V", "Chapters 1 to 5"),
+        ("Chapters I-X and XII", "Chapters 1 to 10 and 12"),
+        ("Section I–X is devoted to it", "Section 1 to 10 is devoted to it"),
+        ("In Chapter II – I argue", "In Chapter 2 – I argue"),
+        ("Chapter I–X-rays", "Chapter 1–X-rays"),
+        ("In Phase I – X marks it", "In Phase 1 – X marks it"),
+        ("Chapter IV — V is short", "Chapter 4 — V is short"),
         ("Types I and II", "Types 1 and 2"),
         ("Chapter XII, Part IV", "Chapter 12, Part 4"),
         ("Studies XXXIX", "Studies 39"),
@@ -174,6 +183,7 @@ def test_numbers_read_as_said(printed: str, said: str) -> None:
         "Henry VIII and Pope John Paul II",
         "the part I think",
         "Type IIX",
+        "Chapters III–II and Parts X — V",  # a falling pair is no range (#1231)
         "the end. II and Vol. II",  # a full stop after a word that is no short keyword
         "",
     ],
