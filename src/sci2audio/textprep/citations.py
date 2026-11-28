@@ -53,7 +53,12 @@ from sci2audio.textprep.links import (
     only_links_before,
     without_links,
 )
-from sci2audio.textprep.notation import Candidate, through_unread
+from sci2audio.textprep.notation import (
+    CITATION_ITEM,
+    CITATION_NUMBER,
+    Candidate,
+    through_unread,
+)
 from sci2audio.textprep.numbers_de import YEAR_WORDS
 from sci2audio.textprep.placeholders import read_as_prose
 from sci2audio.textprep.readings import ending_at, first_from, readings_of, words_of
@@ -101,6 +106,10 @@ class CitationWords:
     # a page after a numeric citation's source, and how it is read: "[12, p. 3]" (#257)
     page_lead: str = r"pp?\.|pages?"
     page_words: tuple[str, str] = ("page", "pages")
+    # a join word that reads twice when it stands before and after a removal (#628, #847):
+    # every word that joins as "and" and "or" do, "&" and "nor" too, whichever side of the
+    # citation a removed link stands on (#1248)
+    join_words: str = r"and|or|nor|&"
     # German writes every noun with a capital: a capital word before a year bracket names an
     # author only after one of these words (or at a sentence start), not after an article or
     # an inflected adjective ("die neue Studie (2019)", "Die Olympischen Spiele (2016)")
@@ -261,6 +270,7 @@ WORDS: dict[str, CitationWords] = {
         ),
         and_word="und",
         or_word="oder",
+        join_words=r"und|oder|sowie|bzw\.|bzw|&",
         page_lead=r"S\.|Seiten?|pp?\.",
         page_words=("Seite", "Seiten"),
         name_leads=frozenset((
@@ -284,8 +294,8 @@ WORDS: dict[str, CitationWords] = {
 }
 # fmt: on
 
-_NUMBER = r"[1-9]\d{0,3}(?:[a-z](?![\w-]))?"
-_ITEM = rf"{_NUMBER}(?:\s*[-–—]\s*{_NUMBER})?"
+_NUMBER = CITATION_NUMBER
+_ITEM = CITATION_ITEM
 _NUMERIC = re.compile(rf"\s*{_ITEM}(?:\s*[,;]\s*{_ITEM})*\s*\Z")
 _ITEMS = re.compile(rf"({_NUMBER})(?:\s*[-–—]\s*({_NUMBER}))?")
 # alphanumeric keys (alpha style "[Knu84]", "[GKL+19]"; LNI "[MH17]", "[Fa14]"; #254, D-646): a
@@ -319,6 +329,7 @@ _LOOK_BACK = 300  # characters looked at before a bracket, so a long block costs
 _GLUES = ".,0123456789"  # what a removal must not join to a digit after it (#308)
 _CLOSE_AHEAD = re.compile(r"\s*\)")
 _PLAIN_YEAR = re.compile(r"\s+(?:1[5-9]\d\d|20\d\d)\s*")  # a year alone, no comma or letter
+_COMMA_YEAR = re.compile(r"\s*,\s*(?:1[5-9]\d\d|20\d\d)\s*")  # ", 2019"
 _FULL_STOP_INSIDE = re.compile(r"[\d)]\s*\.\s*\Z")  # "(See Smith (2019).)", not "n.d."
 
 
@@ -499,7 +510,7 @@ class _Rules:
         self._following: dict[int, _Bracket] = {}  # the next bracket of a run, this look only
         self.pair_gap = re.compile(rf"\s+{words.and_word}\s+")
         # a join word before and after a removal, which would read side by side (#628)
-        either = rf"{words.and_word}|{words.or_word}"
+        either = words.join_words
         self.join_after = re.compile(rf"\s+(?:{either})(?!\w)", re.IGNORECASE)
         self.join_before = re.compile(rf"\s+({either})\s*\Z", re.IGNORECASE)
         self._paired: set[int] = set()  # the later brackets of lists, this look only
@@ -1282,9 +1293,8 @@ class _Rules:
         )
         if glued and (glued.isalnum() or glued in ")]"):
             return None
-        if _NUMBER_GLUED_AFTER.match(text, node.close + 1) and not self._said_as_a_word(
-            text, node.close + 1
-        ):
+        glued_number = _NUMBER_GLUED_AFTER.match(text, node.close + 1) is not None
+        if glued_number and not self._said_as_a_word(text, node.close + 1):
             return None  # "[1; 3],1": read "3,1" would be a decimal on a second run
         if self._decimal_interval(inside):
             return None  # "[1,2; 3,4]": two German decimals, an interval, not sources
@@ -1293,20 +1303,26 @@ class _Rules:
         if node.open in self._paired:
             return []  # a later bracket of a list: decided with the first (#257, #414)
         self._numbered.add(node.open)
+        window = max(0, node.open - _LOOK_BACK)
+        # judged on the words before it as a second run sees them, past the removals
+        before = text[window : min(edge, node.open)].rstrip()
+        previous = before.split()[-1] if before.split() else ""
+        at_ref_word = previous.lower() in self.words.refs or previous in self.words.ref_words
+        if glued_number and not at_ref_word:  # and so said as a word
+            # read, it would glue to the word ("und Quelle 2ein Kelvin"): it goes even where
+            # the sentence needs it, as the glued word starts what a second run reads (#1232)
+            what = "citation key" if keys else "numeric citation"
+            return [self._removed(text, node.open, node.close + 1, what)]
         # a list of brackets is one citation, decided here at its first: "[1], [2] and [3]"
         listed = self._list(node)
         end = node.close + 1
         if listed is not None:
             end = listed[-1].close + 1
             inside = self._insides[node.open]
-        window = max(0, node.open - _LOOK_BACK)
-        # judged on the words before it as a second run sees them, past the removals
-        before = text[window : min(edge, node.open)].rstrip()
-        previous = before.split()[-1] if before.split() else ""
         printed = _printed(text[node.open : end])
         word = re.sub(r"\A\W*\d*", "", previous).lower()  # "8See" -> "see", "(see" -> "see"
         start = node.open
-        if previous.lower() in self.words.refs or previous in self.words.ref_words:
+        if at_ref_word:
             start = window + len(before) - len(previous)
             if edge < node.open:
                 # "Ref. (see https://x.org) [3, 4]": the reading takes the place of "Ref." and
@@ -1355,6 +1371,9 @@ class _Rules:
         reason = f'citation "{printed}" is part of the sentence: read as "{spoken}" (TP-04)'
         if edge < node.open and not text[start - 1 : start].isspace():
             spoken = " " + spoken  # the removal before took the space: "and (Smith, 2019)[12]"
+        if glued_number:
+            # "Ref. [2]1 K" reads as "Ref. [2] 1 K" does: "Quelle 2 ein Kelvin" (#1232)
+            spoken += " "
         return [(start, end, EditKind.REPLACE, spoken, reason)]
 
     def _bracket_lists(self, text: str, roots: list[_Bracket]) -> dict[int, list[_Bracket]]:
@@ -1721,28 +1740,39 @@ class _Rules:
     ) -> bool:
         """True for a bracket that is only seasons, terms or the like and a year: "(Sommer
         2019)", "(Wintersemester 2019)", "(Ausgabe 2018)" (#483), "(Summer 2019)" (#588),
-        "(Frühjahr und Sommer 2019)", "(Herbst/Winter 2019)", "(Stand März 2020)" (#595)."""
+        "(Frühjahr und Sommer 2019)", "(Herbst/Winter 2019)", "(Stand März 2020)" (#595).
+        Several of them date something with a comma before the year too, as months alone do
+        ("(Spring and May, 2019)", "(Frühjahr und Sommer, 2019)", #1247); one alone with a
+        comma still cites, as a name ("(Sommer, 2019)", #483)."""
+        periods = self._periods(match["authors"])
+        after = match.end("authors")
         return (
-            self._only_periods(match["authors"])
+            periods > 0
             and not piece[: match.start("authors")].strip()
-            and _PLAIN_YEAR.fullmatch(piece, match.end("authors")) is not None
+            and (
+                _PLAIN_YEAR.fullmatch(piece, after) is not None
+                or (periods > 1 and _COMMA_YEAR.fullmatch(piece, after) is not None)
+            )
             and text[part[0] - 1 : part[0]] == "("
             and text[part[1] : part[1] + 1] == ")"
         )
 
-    def _only_periods(self, authors: str) -> bool:
-        """True when every word is a period word or a month, joined by `and_word` in any
-        case, "&", a slash, a hyphen, an en dash or a space: "Sommer", "Frühjahr und
-        Sommer", "Herbst/Winter", "Stand März" (#595), "Spring and May", "Spring & Summer",
-        "Fall-Winter" (#925). A name among them makes it a citation ("Summer & Lee")."""
+    def _periods(self, authors: str) -> int:
+        """How many words there are when every word is a period word or a month, joined by
+        `and_word` in any case, "&", a slash, a hyphen, an en dash or a space: "Sommer",
+        "Frühjahr und Sommer", "Herbst/Winter", "Stand März" (#595), "Spring and May",
+        "Spring & Summer", "Fall-Winter" (#925); 0 when a name is among them, which makes it a
+        citation ("Summer & Lee")."""
         joins = rf"(?i:\s+{re.escape(self.words.and_word)}\s+)|\s*&\s*|[ \t]+|/|[-\u2013]"
         words = [word for word in re.split(joins, authors) if word]
         if not words or not all(re.fullmatch(_WORD, word) for word in words):
-            return False
-        return all(
+            return 0
+        if all(
             word.lower() in self.words.periods or word.lower() in self.words.months
             for word in words
-        )
+        ):
+            return len(words)
+        return 0
 
     def _names_ok(self, authors: str, acronym: bool) -> bool:
         tokens = [
@@ -1968,9 +1998,18 @@ class _Rules:
         return found is not None and found.start == position and found.words[:1].isalpha()
 
     def _glued_word(self, text: str, position: int) -> bool:
-        """True if a word stands right at `position`, past the removed links that start there."""
+        """True if a word stands right at `position`, past the removed links that start there,
+        or past a square bracket glued to a number said as a word, which goes too:
+        "(Müller, 2019)[2]1 K" reads "ein Kelvin" after the space before it (#1232)."""
         while not self.links_read and position in self._link_ends:
             position = self._link_ends[position]
+        square = _SQUARE.match(text, position)
+        if (
+            square is not None
+            and _NUMBER_GLUED_AFTER.match(text, square.end())
+            and self._said_as_a_word(text, square.end())
+        ):
+            return True
         return text[position : position + 1].isalnum()
 
 

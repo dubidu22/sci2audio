@@ -699,6 +699,132 @@ goal = "A Roman numeral after a keyword printed short ('Fig.', 'Exp.', 'Sec.') i
 blocks = [{ kind = "paragraph", text = "See Fig. II and Exp. III in Sec. IV, but not the end. II" }]
 expected = ["See Figure 2 and Experiment 3 in Section 4, but not the end. II"]
 
+[[case]]
+id = "a-roman-range-joined-by-any-dash"
+audit = 0
+issue = 1231
+goal = "Any dash (hyphen, en or em dash, the Unicode hyphens, figure dash, horizontal bar and minus sign, as #1239 lists them for citations), spaced or not, between two Roman numerals after a keyword is a range read whole ('Chapters 1 to 5'), never only the first numeral (#1013, #1231): a lone V or X at its end is a numeral too, at a sentence end, in brackets, in quotes, before a list word, before 'we', and before a verb that is no copula or letter-defining verb ('covers', 'describes', 'are'). An unspaced hyphen or en dash is the range dash of both languages, never a parenthetical one, so a copula, a possessive, a sign, an arrow or a hyphenated compound after it joins too, as on main ('Section I–X is', 'Chapters I–V's themes', 'Phases I–V →', 'Chapters I–V-based', 'Chapter I–X-rays'). A falling pair ('Chapters III — II', 'III–II') is no range and stays as printed whole, as reading '3 — 2' would make a digit range on a second run; before #1231 'III–II' read '3 to 2'."
+blocks = [
+    { kind = "paragraph", text = "Chapters I — II follow." },
+    { kind = "paragraph", text = "Chapters I—II follow." },
+    { kind = "heading", text = "Phases II — IV" },
+    { kind = "paragraph", text = "Chapter I — V covers the basics." },
+    { kind = "paragraph", text = "See Chapter I — V." },
+    { kind = "paragraph", text = "Chapters I—V follow." },
+    { kind = "paragraph", text = "Chapters I –V follow." },
+    { kind = "paragraph", text = "Chapters I-V follow." },
+    { kind = "paragraph", text = "Parts I — X are long." },
+    { kind = "paragraph", text = "Chapters V — X follow." },
+    { kind = "paragraph", text = "Chapters I — III — V follow." },
+    { kind = "paragraph", text = "Chapters I — V and VII follow." },
+    { kind = "paragraph", text = "Chapters I — V, VII and IX follow." },
+    { kind = "paragraph", text = "(Chapters I — V)" },
+    { kind = "paragraph", text = "In Chapters I — V we argue this." },
+    { kind = "paragraph", text = "Section I–X is devoted to it." },
+    { kind = "paragraph", text = "Chapters I–V's themes are old." },
+    { kind = "paragraph", text = "See 'Chapters I – V' for details." },
+    { kind = "paragraph", text = "See ‘Chapters I - V’ and 'Chapters I — V' too." },
+    { kind = "paragraph", text = "The 'Phase I – X' trial." },
+    { kind = "paragraph", text = "Chapter I — V describes the method." },
+    { kind = "paragraph", text = "Phases I–V → Phase VI." },
+    { kind = "paragraph", text = "Chapters I–X + Appendix A follow." },
+    { kind = "paragraph", text = "Chapters I–V = Part One." },
+    { kind = "paragraph", text = "Stages I–X < 5 here." },
+    { kind = "paragraph", text = "Chapters I–V-based models." },
+    { kind = "paragraph", text = "Chapter I–X-rays are used." },
+    { kind = "paragraph", text = "Parts I‐V, I‑V, I‒V, I―V and I−V follow." },
+    { kind = "heading", text = "Chapters I — V" },
+    { kind = "paragraph", text = "Chapters III — II follow." },
+    { kind = "paragraph", text = "Chapters III–II follow." },
+]
+expected = [
+    "Chapters 1 to 2 follow.",
+    "Chapters 1 to 2 follow.",
+    "Phases 2 to 4",
+    "Chapter 1 to 5 covers the basics.",
+    "See Chapter 1 to 5.",
+    "Chapters 1 to 5 follow.",
+    "Chapters 1 to 5 follow.",
+    "Chapters 1 to 5 follow.",
+    "Parts 1 to 10 are long.",
+    "Chapters 5 to 10 follow.",
+    "Chapters 1 to 3 to 5 follow.",
+    "Chapters 1 to 5 and 7 follow.",
+    "Chapters 1 to 5, 7 and 9 follow.",
+    "(Chapters 1 to 5)",
+    "In Chapters 1 to 5 we argue this.",
+    "Section 1 to 10 is devoted to it.",
+    "Chapters 1 to 5's themes are old.",
+    "See 'Chapters 1 to 5' for details.",
+    "See ‘Chapters 1 to 5’ and 'Chapters 1 to 5' too.",
+    "The 'Phase 1 to 10' trial.",
+    "Chapter 1 to 5 describes the method.",
+    "Phases 1 to 5 → Phase 6.",
+    "Chapters 1 to 10 + Appendix A follow.",
+    "Chapters 1 to 5 equals Part One.",
+    "Stages 1 to 10 less than 5 here.",
+    "Chapters 1 to 5-based models.",
+    "Chapter 1 to 10-rays are used.",
+    "Parts 1 to 5, 1 to 5, 1 to 5, 1 to 5 and 1 to 5 follow.",
+    "Chapters 1 to 5",
+    "Chapters III — II follow.",
+    "Chapters III–II follow.",
+]
+
+[[case]]
+id = "a-lone-letter-after-a-dash-is-no-roman-numeral"
+audit = 0
+issue = 1231
+goal = "A lone I, V or X after a dash is a word, not the end of a range, where the dash cannot be a range dash or the letter is used as a word: the pair falls or stays level ('Chapter II — I argue', 'II–I': the pronoun, any dash), or a spaced dash or an em dash, which may be a parenthetical dash in either language, is followed by the letter glued to a word or a formula ('X-rays', 'X = 3'), or by the letter and a possessive, a copula or a letter-defining verb ('V's role', 'X marks it', 'V denotes', 'V is short'). Then the run ends before the dash: the numerals before it are read, the dash and the word stay as printed (#1231; before, an en dash or hyphen read 'Chapter 2 to 1 argue' and 'Chapter 1 to 10-rays' for the spaced dash). 'Chapter I — V. Smith' reads as a range at a sentence end: the initial is the rarer reading there."
+blocks = [
+    { kind = "paragraph", text = "In Chapter II — I argue that this holds." },
+    { kind = "paragraph", text = "In Chapter II—I argue that." },
+    { kind = "paragraph", text = "In Chapter II – I argue that this holds." },
+    { kind = "paragraph", text = "Chapter II-I argue that." },
+    { kind = "paragraph", text = "As shown in Part III — I think — the data fit." },
+    { kind = "paragraph", text = "Chapter V — I conclude." },
+    { kind = "paragraph", text = "In Phase I — X marks it." },
+    { kind = "paragraph", text = "In Phase I – X marks it." },
+    { kind = "paragraph", text = "In Phase I—X marks it." },
+    { kind = "paragraph", text = "In Phase I — V denotes the volume." },
+    { kind = "paragraph", text = "Chapter IV — V is short." },
+    { kind = "paragraph", text = "Chapter I — X-rays are used." },
+    { kind = "paragraph", text = "Chapter I – X-rays are used." },
+    { kind = "paragraph", text = "Chapter I—X-rays are used." },
+    { kind = "paragraph", text = "Chapter I — X = 3 holds." },
+    { kind = "paragraph", text = "Chapter I – X = 3 holds." },
+    { kind = "paragraph", text = "Chapter I — V's role is small." },
+    { kind = "paragraph", text = "Chapter I – V’s role is small." },
+    { kind = "paragraph", text = "Chapter I — V. Smith showed it." },
+    { kind = "heading", text = "Chapter I — Introduction" },
+    { kind = "heading", text = "Chapter I — Vectors and spaces" },
+    { kind = "paragraph", text = "Chapters I — V — I think — follow." },
+]
+expected = [
+    "In Chapter 2 — I argue that this holds.",
+    "In Chapter 2—I argue that.",
+    "In Chapter 2 – I argue that this holds.",
+    "Chapter 2-I argue that.",
+    "As shown in Part 3 — I think — the data fit.",
+    "Chapter 5 — I conclude.",
+    "In Phase 1 — X marks it.",
+    "In Phase 1 – X marks it.",
+    "In Phase 1—X marks it.",
+    "In Phase 1 — V denotes the volume.",
+    "Chapter 4 — V is short.",
+    "Chapter 1 — X-rays are used.",
+    "Chapter 1 – X-rays are used.",
+    "Chapter 1—X-rays are used.",
+    "Chapter 1 — X equals 3 holds.",
+    "Chapter 1 – X equals 3 holds.",
+    "Chapter 1 — V's role is small.",
+    "Chapter 1 – V’s role is small.",
+    "Chapter 1 to 5. Smith showed it.",
+    "Chapter 1 — Introduction",
+    "Chapter 1 — Vectors and spaces",
+    "Chapters 1 to 5 — I think — follow.",
+]
+
 # Issue #66: citations (TP-03, TP-04) and URLs, DOIs and e-mail addresses (TP-07), D-167 to D-175.
 
 [[case]]
@@ -2296,6 +2422,24 @@ expected = [
 ]
 
 [[case]]
+id = "links-no-two-join-words-nor-or-ampersand-around-a-citation"
+audit = 0
+issue = 1248
+goal = "'nor' and '&' before and after a removed citation, with or without a removed link after it, are read once, as 'and' and 'or' are (#628, #847, #1248)."
+blocks = [
+    { kind = "paragraph", text = "Then it & (Lee, 2019) https://x.org & more." },
+    { kind = "paragraph", text = "Then it nor (Lee, 2019) https://x.org nor more." },
+    { kind = "paragraph", text = "Then it & (Lee, 2019) & more." },
+    { kind = "paragraph", text = "Then it nor (Lee, 2019) nor more." },
+]
+expected = [
+    "Then it & more.",
+    "Then it nor more.",
+    "Then it & more.",
+    "Then it nor more.",
+]
+
+[[case]]
 id = "links-a-word-glued-after-a-removed-bracket-stays-a-word"
 audit = 0
 issue = 629
@@ -3094,6 +3238,74 @@ expected = [
 ]
 
 [[case]]
+id = "a-rate-after-a-slash-stays"
+audit = 0
+issue = 1237
+goal = "A rate after a slash stays as printed, as 'dollars/month' does: an abbreviated time word ('words/min', 'requests/sec') and a quantity after a number per anything ('3 dollars/user') (#653's exclusion of unit-like pairs; #1237)."
+blocks = [
+    { kind = "paragraph", text = "It reads 120 words/min and serves 50 requests/sec." },
+    { kind = "paragraph", text = "It costs 3 dollars/user." },
+    { kind = "paragraph", text = "The rate in words/min is the people/groups measure." },
+]
+expected = [
+    "It reads 120 words/min and serves 50 requests/sec.",
+    "It costs 3 dollars/user.",
+    "The rate in words/min is the people and groups measure.",
+]
+
+[[case]]
+id = "a-pair-after-a-number-that-is-no-quantity-reads-and"
+audit = 0
+issue = 1237
+goal = "Only a currency or measure word after a number makes a slash pair a rate ('3 dollars/user'); after a section number, a label's number, a year or a count of people the pair reads 'and', as #653 reads it ('2 Theory and Practice', 'Table 2 inputs and outputs', 'In 1990 East and West Germany', '30 parents and teachers'); 'max/min' is no rate (#1237)."
+blocks = [
+    { kind = "heading", text = "2 Theory/Practice" },
+    { kind = "heading", text = "3.2 Methods/Results" },
+    { kind = "heading", text = "Max/Min" },
+    { kind = "paragraph", text = "Chapter 3 theory/practice." },
+    { kind = "paragraph", text = "See Table 2 inputs/outputs here." },
+    { kind = "paragraph", text = "Version 2 inputs/outputs differ." },
+    { kind = "paragraph", text = "In 1990 East/West Germany." },
+    { kind = "paragraph", text = "From 2010 to 2019 schools/universities grew." },
+    { kind = "paragraph", text = "In 2019, teachers/students said it." },
+    { kind = "paragraph", text = "n = 20 men/women took part, 20 men/women/children too." },
+    { kind = "paragraph", text = "We asked 30 parents/teachers." },
+    { kind = "paragraph", text = "Use the max/min values." },
+]
+expected = [
+    "2 Theory and Practice",
+    "3.2 Methods and Results",
+    "Max and Min",
+    "Chapter 3 theory and practice.",
+    "See Table 2 inputs and outputs here.",
+    "Version 2 inputs and outputs differ.",
+    "In 1990 East and West Germany.",
+    "From 2010 to 2019 schools and universities grew.",
+    "In 2019, teachers and students said it.",
+    "n equals 20 men and women took part, 20 men, women and children too.",
+    "We asked 30 parents and teachers.",
+    "Use the max and min values.",
+]
+
+[[case]]
+id = "slash-joined-names-before-a-citation-bracket-read-the-same-twice"
+audit = 0
+issue = 1236
+goal = "Slash-joined names before a bracket the citations step takes as a narrative citation's ('(2019)', '(in press)', '(n.d.)', '(forthcoming)', after a possessive too) read the same on a second run (D-577): glued, the slash stays, as the citations step keeps the bracket of 'Smith/Jones' (#455); spaced, the name before the bracket is a name alone, so the bracket goes and the slash reads 'and' (#1236)."
+blocks = [
+    { kind = "paragraph", text = "As Smith/Jones (in press) show, it works." },
+    { kind = "paragraph", text = "As Smith/Jones (n.d.) and Lee/Park (forthcoming) show." },
+    { kind = "paragraph", text = "As Smith/Jones's (2019) work shows." },
+    { kind = "paragraph", text = "As Smith / Jones (2019) show it." },
+]
+expected = [
+    "As Smith/Jones (in press) show, it works.",
+    "As Smith/Jones (n.d.) and Lee/Park (forthcoming) show.",
+    "As Smith/Jones's (2019) work shows.",
+    "As Smith and Jones show it.",
+]
+
+[[case]]
 id = "hidden-runs-in-a-table-read-when-its-notice-is-off"
 audit = 0
 issue = 463
@@ -3454,6 +3666,28 @@ expected = [
 ]
 
 [[case]]
+id = "a-dating-bracket-of-several-period-words-with-a-comma-stays-read"
+audit = 0
+issue = 1247
+goal = "A dating bracket of two or more period words or months with a comma before the year stays as printed, as its months-only twin '(May and June, 2019)' and the comma-less '(Spring and May 2019)' do; one period word alone with a comma still cites ('(Summer, 2019)', #483), and so does a name among them ('(Summer & Lee, 2019)') (#1247)."
+blocks = [
+    { kind = "paragraph", text = "It grew (Spring and May, 2019) here." },
+    { kind = "paragraph", text = "It grew (Spring and Summer, 2019) here." },
+    { kind = "paragraph", text = "It grew (Spring & May, 2019) here." },
+    { kind = "paragraph", text = "It grew (May and June, 2019) here." },
+    { kind = "paragraph", text = "It grew (Summer, 2019) here." },
+    { kind = "paragraph", text = "It grew (Summer & Lee, 2019) here." },
+]
+expected = [
+    "It grew (Spring and May, 2019) here.",
+    "It grew (Spring and Summer, 2019) here.",
+    "It grew (Spring & May, 2019) here.",
+    "It grew (May and June, 2019) here.",
+    "It grew here.",
+    "It grew here.",
+]
+
+[[case]]
 id = "inline-code-is-read-as-printed"
 audit = 0
 issue = 854
@@ -3730,6 +3964,24 @@ expected = [
 ]
 
 [[case]]
+id = "a-tilde-after-a-read-fraction-or-power"
+audit = 0
+issue = 1234
+goal = "A '~' or '∼' after a fraction or power read in words is read 'about', as after those words on a second run: '1 half about 2', 'x squared about 2', glued or spaced, in a heading too (#1083, #1234). After a fraction read with its digits ('17 out of 20 ~ 2') it stays, as after any number ('5 ~ 10')."
+blocks = [
+    { kind = "paragraph", text = "So 1/2 ~ 2 and x^2 ~ 2 here." },
+    { kind = "paragraph", text = "So 1/2 ~ 1/3 and 3/4∼2 here." },
+    { kind = "heading", text = "So 1/2 ~ 2" },
+    { kind = "paragraph", text = "So 17/20 ~ 2 and 5 ~ 10 here." },
+]
+expected = [
+    "So 1 half about 2 and x squared about 2 here.",
+    "So 1 half about 1 third and 3 quarters about 2 here.",
+    "So 1 half about 2",
+    "So 17 out of 20 ~ 2 and 5 ~ 10 here.",
+]
+
+[[case]]
 id = "a-sign-after-a-removed-citation-at-the-block-start"
 audit = 0
 issue = 1010
@@ -3778,6 +4030,32 @@ expected = [
 ]
 
 [[case]]
+id = "a-citation-after-nx-before-a-bare-comparison"
+audit = 0
+issue = 1233
+goal = "A round citation removed right after 'Nx', or two in a row, is gone on a second run, so what stands past it decides whether the x reads 'times': before a bare '<' or '>' or a word it does ('3 times greater than 2 times', '3 times here'); before the words of a sign ('minus 2', 'greater than y', 'times 2') it stays a variable, as without the citation; each as a second run reads it; the mirror of #1032's citation before the sign (#1233)."
+blocks = [
+    { kind = "paragraph", text = "It holds 3x (Smith, 2019) > 2x here." },
+    { kind = "paragraph", text = "It holds 3x (Smith, 2019) < 2x here." },
+    { kind = "heading", text = "When 3x (Smith, 2019) > 2x" },
+    { kind = "paragraph", text = "It holds 3x (Smith, 2019) here." },
+    { kind = "paragraph", text = "It holds 3x (Smith, 2019) minus 2 here." },
+    { kind = "paragraph", text = "It holds 3x (Smith, 2019) greater than y and 3x (Smith, 2019) times 2 here." },
+    { kind = "heading", text = "When 3x (Smith, 2019) minus 2" },
+    { kind = "paragraph", text = "It holds 3x (Smith, 2019) (Jones, 2020) and 3x (Smith, 2019)(Jones, 2020) here." },
+]
+expected = [
+    "It holds 3 times greater than 2 times here.",
+    "It holds 3 times less than 2 times here.",
+    "When 3 times greater than 2 times",
+    "It holds 3 times here.",
+    "It holds 3x minus 2 here.",
+    "It holds 3x greater than y and 3x times 2 here.",
+    "When 3x minus 2",
+    "It holds 3 times and 3 times here.",
+]
+
+[[case]]
 id = "four-digit-count-before-a-spaced-or-capital-x"
 audit = 0
 issue = 870
@@ -3811,6 +4089,38 @@ expected = [
     "Some 1,234 x-s",
     "It holds 1,234 developments here.",
     "In 1234 x-ray light.",
+]
+
+[[case]]
+id = "four-digit-count-before-an-irregular-plural-split-at-a-line-end-hyphen"
+audit = 0
+issue = 1238
+goal = "A four-digit number before an irregular plural split at a line end ('chil-' and 'dren'), or before a word split twice ('x-', 's-', 'es'), is a count on both runs: '1,234 children', as a second run reads the joined word (D-577, #1218, #1238)."
+blocks = [
+    { kind = "paragraph", text = "It holds 1234 chil-\ndren here." },
+    { kind = "paragraph", text = "Some 1234 peo-\nple came." },
+    { kind = "heading", text = "Some 1234 wo-\nmen" },
+    { kind = "paragraph", text = "It holds 1234 x-\ns-\nes here." },
+]
+expected = [
+    "It holds 1,234 children here.",
+    "Some 1,234 people came.",
+    "Some 1,234 women",
+    "It holds 1,234 x-s-es here.",
+]
+
+[[case]]
+id = "four-digit-count-before-an-irregular-plural-with-a-hyphen"
+audit = 0
+issue = 1238
+goal = "A four-digit number before an irregular plural printed with a hyphen ('wo-men', 'chil-dren') is a count, as before the word without it: where the document prints the word so, the line-end hyphen step keeps that hyphen on the split word too ('chil-' and 'dren' is 'chil-dren' then), so the count must not hang on how it joins it (D-577, ruling of 2026-11-28, #1238)."
+blocks = [
+    { kind = "paragraph", text = "It holds 1234 wo-men and 1234 chil-dren here." },
+    { kind = "paragraph", text = "It holds 1234 chil-\ndren and 1234 wo-\nmen here." },
+]
+expected = [
+    "It holds 1,234 wo-men and 1,234 chil-dren here.",
+    "It holds 1,234 chil-dren and 1,234 wo-men here.",
 ]
 
 [[case]]
@@ -3972,6 +4282,28 @@ expected = [
 ]
 
 [[case]]
+id = "a-range-of-two-powers-of-ten-with-a-hyphen-is-read-whole"
+audit = 0
+issue = 1243
+goal = "A range of two powers of ten joined by a hyphen-minus with no space, as PDF text often prints the dash, reads whole as the en dash form does: '10⁴-10⁶ K' is '10 to the power of 4 to 10 to the power of 6 kelvin', not '10⁴-10 to the power of 6' (#822, #1243); split at a line end too, as a second run sees it joined. A number that only ends in 10 ('110⁴', '3.10⁴', 'x10⁴') is no power of ten, so its hyphen is no range: read as before."
+blocks = [
+    { kind = "paragraph", text = "It holds 10⁴-10⁶ K here." },
+    { kind = "paragraph", text = "It holds 10⁻⁴-10⁻⁶ K here." },
+    { kind = "heading", text = "From 10⁴-10⁶ K" },
+    { kind = "paragraph", text = "It holds 10⁴-\n10⁶ cells here." },
+    { kind = "paragraph", text = "The value 110⁴-10⁶ is odd, and so is 210⁴-10⁶." },
+    { kind = "paragraph", text = "It is 3.10⁴-10⁶, 3,10⁴-10⁶ and x10⁴-10⁶ here." },
+]
+expected = [
+    "It holds 10 to the power of 4 to 10 to the power of 6 kelvin here.",
+    "It holds 10 to the power of minus 4 to 10 to the power of minus 6 kelvin here.",
+    "From 10 to the power of 4 to 10 to the power of 6 kelvin",
+    "It holds 10 to the power of 4 to 10 to the power of 6 cells here.",
+    "The value 110⁴-10 to the power of 6 is odd, and so is 210⁴-10 to the power of 6.",
+    "It is 3.10⁴-10 to the power of 6, 3,10⁴-10 to the power of 6 and x10⁴-10 to the power of 6 here.",
+]
+
+[[case]]
 id = "links-the-marks-around-a-removed-link-go-with-it"
 audit = 0
 issue = 899
@@ -4008,6 +4340,42 @@ expected = [
 ]
 
 [[case]]
+id = "links-a-full-stop-before-a-pointer-phrase-ends-the-sentence"
+audit = 0
+issue = 1230
+goal = "A full stop after a link that a lower-case pointer phrase with its own link follows ends the sentence: the pointer phrase goes whole and the sentence keeps its end, 'The data are. Then more.' (#899's sentence end, #1230)."
+blocks = [
+    { kind = "paragraph", text = "The data are at https://a.org. see https://b.org. Then more." },
+    { kind = "paragraph", text = "The data are at https://a.org. see also https://b.org. Then more." },
+    { kind = "paragraph", text = "It is available at https://example.org/a. see the notes." },
+]
+expected = [
+    "The data are. Then more.",
+    "The data are. Then more.",
+    "It is available see the notes.",
+]
+
+[[case]]
+id = "links-quotes-around-a-link-go-when-they-hold-punctuation-or-are-spaced-guillemets"
+audit = 0
+issue = 1245
+goal = "Quotes that hold a removed link go with it when they also hold the sentence's punctuation ('\"https://a.org/code.\"', American style), which stays as the sentence's as after a bare link, and when they are spaced or single guillemets ('« https://… »', '‹https://…›') (#899, #1245)."
+blocks = [
+    { kind = "paragraph", text = "The code is at \"https://a.org/code.\" Then more." },
+    { kind = "paragraph", text = "The code is at \"https://a.org/code,\" then more." },
+    { kind = "paragraph", text = "The code is at \"https://a.org/code.\" for all." },
+    { kind = "paragraph", text = "The code is at « https://example.org/a » now." },
+    { kind = "paragraph", text = "The code is at ‹https://example.org/a› now." },
+]
+expected = [
+    "The code is. Then more.",
+    "The code is, then more.",
+    "The code is for all.",
+    "The code is now.",
+    "The code is now.",
+]
+
+[[case]]
 id = "an-arrow-before-a-lone-negation-sign-stays-as-printed"
 audit = 0
 issue = 853
@@ -4029,6 +4397,30 @@ expected = [
     "So A ⇔ ¬",
     "So A implies ¬B.",
     "So A implies ¬¬B.",
+]
+
+[[case]]
+id = "an-arrow-before-a-negation-sign-and-a-citation-stays-as-printed"
+audit = 0
+issue = 1246
+goal = "A numeric citation after a negation sign is no operand: the citations step removes it, so a second run sees 'A ⇒ ¬.' and the arrow stays as printed on both runs; a bracket of a letter is an operand ('A ⇒ ¬[B]' is read), and so is what follows the citation ('A ⇒ ¬[1]B' reads 'A implies ¬B') (#853, #1246)."
+blocks = [
+    { kind = "paragraph", text = "So A ⇒ ¬[1]." },
+    { kind = "paragraph", text = "So A ⇒ ¬ [1, 2]." },
+    { kind = "paragraph", text = "So A ⇔ ¬[3–5]." },
+    { kind = "paragraph", text = "So A ⇒ ¬[B]." },
+    { kind = "paragraph", text = "So A ⇒ ¬[1]B." },
+    { kind = "paragraph", text = "So A ⇒ ¬[1; 3],1." },
+    { kind = "paragraph", text = "So A ⇒ ¬[1a-2]." },
+]
+expected = [
+    "So A ⇒ ¬.",
+    "So A ⇒ ¬.",
+    "So A ⇔ ¬.",
+    "So A implies ¬[B].",
+    "So A implies ¬B.",
+    "So A implies ¬[1; 3],1.",
+    "So A implies ¬[1a-2].",
 ]
 
 [[case]]
