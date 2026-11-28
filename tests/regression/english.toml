@@ -2208,7 +2208,7 @@ expected = [
 id = "citations-a-list-of-numeric-citations-joined-by-or"
 audit = 0
 issue = 622
-goal = "A list or pair of numeric citation brackets joined by 'or' is one citation, as one joined by 'and' is (#414, D-791): an aside list goes whole, also after 'between' ('Between [1], [2] and [3] it lies.' is 'Between it lies.'), a needed one reads once ('references 1, 2 or 3'), and a pair is needed as an 'and' pair is ('references 1 or 3'); a run that mixes 'and' and 'or' is one citation too (#622, #1255)."
+goal = "A list or pair of numeric citation brackets joined by 'or' is one citation, as one joined by 'and' is (#414, D-791): an aside list goes whole, a needed one, also after 'between' (#1298), reads once ('references 1, 2 or 3'), and a pair is needed as an 'and' pair is ('references 1 or 3'); a run that mixes 'and' and 'or' is one citation too (#622, #1255)."
 blocks = [
     { kind = "paragraph", text = "It holds [1], [2] or [3] here." },
     { kind = "paragraph", text = "Between [1], [2] or [3] it lies." },
@@ -2219,11 +2219,37 @@ blocks = [
 ]
 expected = [
     "It holds here.",
-    "Between it lies.",
+    "Between references 1, 2 or 3 it lies.",
     "It holds references 1 or 3 here.",
     "As shown in references 1, 2 or 3.",
     "As shown in references 1 or 3.",
     "As shown in references 2 or 5",
+]
+
+[[case]]
+id = "citations-a-run-after-between-is-read"
+audit = 0
+issue = 1298
+goal = "'Between' needs its citations, as 'in' does: a run of numeric citation brackets after it is read once, whatever joins it ('Between references 1, 2 or 3 it lies.', 'Between references 1, 2 and 3 it lies.'), not removed as an aside, so the sentence stays whole; an aside run elsewhere still goes whole (#1298, #622)."
+blocks = [
+    { kind = "paragraph", text = "Between [1], [2] or [3] it lies." },
+    { kind = "paragraph", text = "Between [1], [2] and [3] it lies." },
+    { kind = "paragraph", text = "It lies between [1], [2] or [3]." },
+    { kind = "paragraph", text = "Between [1]–[3], [5] it lies." },
+    { kind = "paragraph", text = "It holds [1], [2] or [3] here." },
+    { kind = "paragraph", text = "It holds [1], [2] and [3] here." },
+    { kind = "heading", text = "Between [1], [2] and [3]" },
+    { kind = "paragraph", text = "Between [12] it lies." },
+]
+expected = [
+    "Between references 1, 2 or 3 it lies.",
+    "Between references 1, 2 and 3 it lies.",
+    "It lies between references 1, 2 or 3.",
+    "Between references 1 to 3 and 5 it lies.",
+    "It holds here.",
+    "It holds here.",
+    "Between references 1, 2 and 3",
+    "Between reference 12 it lies.",
 ]
 
 [[case]]
@@ -2326,7 +2352,7 @@ expected = [
 id = "citations-a-pair-of-numeric-citations-the-sentence-needs"
 audit = 0
 issue = 257
-goal = "An aside bracket joined by 'and' to a needed one is needed too: 'between [1] and [3]' reads 'between references 1 and 3', not 'between and reference 3' (D-668); a needed pair reads once over both: 'in [1] and [3]' reads 'in references 1 and 3' (#414, D-791); a pair joined by 'or' reads as one joined by 'and' does: 'It holds [1] or [3] here.' is 'It holds references 1 or 3 here.' (#622)."
+goal = "An aside bracket joined by 'and' to a needed one is needed too: 'noise [12] and [13]' reads 'noise references 12 and 13', not 'noise and reference 13' (D-668); 'between' needs its citations itself, so 'between [1] and [3]' reads 'between references 1 and 3' too (#1298); a needed pair reads once over both: 'in [1] and [3]' reads 'in references 1 and 3' (#414, D-791); a pair joined by 'or' reads as one joined by 'and' does: 'It holds [1] or [3] here.' is 'It holds references 1 or 3 here.' (#622)."
 blocks = [
     { kind = "paragraph", text = "Between [1] and [3] it lies." },
     { kind = "paragraph", text = "It lies between [1] and [3]." },
@@ -4053,6 +4079,56 @@ expected = [
     "It holds 3x greater than y and 3x times 2 here.",
     "When 3x minus 2",
     "It holds 3 times and 3 times here.",
+]
+
+[[case]]
+id = "a-citation-between-a-sign-and-what-it-compares"
+audit = 0
+issue = 1233
+goal = "A citation removed between a sign and what follows it, spaced or glued to the sign, alone or two in a row, leaves the sign read as a second run reads it with the citation gone: '3 times greater than 2 times', '3 greater than 2', 'p less than .05', 'equals', 'implies'; a bracket that is no citation after a sign is read after it, glued or not, except a bracket held in angle brackets ('<(1, 2)>', 'Array<[string, number]>'), whose two signs stay as printed (#1233)."
+blocks = [
+    { kind = "paragraph", text = "It holds 3x > (Smith, 2019) 2x here." },
+    { kind = "paragraph", text = "It holds 3x >(Smith, 2019) 2x here." },
+    { kind = "paragraph", text = "It holds 3 > (Smith, 2019) 2 here." },
+    { kind = "paragraph", text = "It holds 3x < (Smith, 2019) 2x here." },
+    { kind = "paragraph", text = "It holds 3x (Smith, 2019) > (Jones, 2020) 2x here." },
+    { kind = "paragraph", text = "It holds 3x > (Smith, 2019)(Jones, 2020) 2x here." },
+    { kind = "heading", text = "When 3x > (Smith, 2019) 2x" },
+    { kind = "paragraph", text = "It holds p < (Smith, 2019) .05 here." },
+    { kind = "paragraph", text = "It holds 3 ≥ (Smith, 2019) 2 here." },
+    { kind = "paragraph", text = "So A = (Smith, 2019) 3 here." },
+    { kind = "paragraph", text = "So A ⇒ (Smith, 2019) B here." },
+    { kind = "paragraph", text = "So x > (a + b) and y >(a + b) here." },
+    { kind = "paragraph", text = "The vector <(1, 2)>." },
+    { kind = "paragraph", text = "The pair <(a, b)>, then." },
+    { kind = "paragraph", text = "Use Array<[string, number]>." },
+    { kind = "heading", text = "Use Array<[string, number]>" },
+    { kind = "paragraph", text = "The vector <(1, 2)> here." },
+    { kind = "paragraph", text = "We write <[x, y]> for it." },
+    { kind = "paragraph", text = "Note <(sic)> here." },
+    { kind = "paragraph", text = "Map<(K, V)> m." },
+]
+expected = [
+    "It holds 3 times greater than 2 times here.",
+    "It holds 3 times greater than 2 times here.",
+    "It holds 3 greater than 2 here.",
+    "It holds 3 times less than 2 times here.",
+    "It holds 3 times greater than 2 times here.",
+    "It holds 3 times greater than 2 times here.",
+    "When 3 times greater than 2 times",
+    "It holds p less than .05 here.",
+    "It holds 3 greater than or equal to 2 here.",
+    "So A equals 3 here.",
+    "So A implies B here.",
+    "So x greater than (a + b) and y greater than (a + b) here.",
+    "The vector <(1, 2)>.",
+    "The pair <(a, b)>, then.",
+    "Use Array<[string, number]>.",
+    "Use Array<[string, number]>",
+    "The vector <(1, 2)> here.",
+    "We write <[x, y]> for it.",
+    "Note <(sic)> here.",
+    "Map<(K, V)> m.",
 ]
 
 [[case]]

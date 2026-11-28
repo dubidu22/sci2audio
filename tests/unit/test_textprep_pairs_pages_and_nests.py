@@ -47,15 +47,21 @@ def read_all(text: str, language: str = "en") -> str:
         # D-791; read "reference 1 and reference 3" before)
         ("en", "It was shown in [1] and [3].", "It was shown in references 1 and 3."),
         ("en", "[1] and [3] show it.", "References 1 and 3 show it."),
-        # a partner that is no citation, a number glued on, a German decimal interval
-        ("en", "Between [1] and [x] it lies.", "Between and [x] it lies."),
-        ("en", "Between [1] and [MH17] it lies.", "Between and [MH17] it lies."),
-        ("en", "Between [1] and [0.5, 1.5] it lies.", "Between and [0.5, 1.5] it lies."),
-        ("en", "Between [1] and [3]2 it lies.", "Between and [3]2 it lies."),
+        # a partner that is no citation, a number glued on, a German decimal interval: no
+        # pair, so the first is read alone, needed after "between" (#1298; read "Between and
+        # [x]" before, the first one lost)
+        ("en", "Between [1] and [x] it lies.", "Between reference 1 and [x] it lies."),
+        ("en", "Between [1] and [MH17] it lies.", "Between reference 1 and [MH17] it lies."),
+        (
+            "en",
+            "Between [1] and [0.5, 1.5] it lies.",
+            "Between reference 1 and [0.5, 1.5] it lies.",
+        ),
+        ("en", "Between [1] and [3]2 it lies.", "Between reference 1 and [3]2 it lies."),
         (
             "de",
             "Zwischen [1] und [1,5; 2,5] liegt es.",
-            "Zwischen und [1 Komma 5; 2 Komma 5] liegt es.",
+            "Zwischen Quelle 1 und [1 Komma 5; 2 Komma 5] liegt es.",
         ),
     ],
 )
@@ -67,8 +73,9 @@ def test_a_pair_of_citations_reads_as_one(language: str, printed: str, said: str
     ("printed", "said"),
     [
         ("Between [MH17] and [Fa14] it lies.", "Between references MH17 and Fa14 it lies."),
-        # a key and a number are no pair
-        ("Between [MH17] and [3] it lies.", "Between and reference 3 it lies."),
+        # a key and a number are no pair: each is read alone, the key needed after "between"
+        # (#1298)
+        ("Between [MH17] and [3] it lies.", "Between reference MH17 and reference 3 it lies."),
     ],
 )
 def test_a_pair_of_listed_keys_reads_as_one(printed: str, said: str) -> None:
@@ -230,8 +237,9 @@ def test_no_two_full_stops_after_an_abbreviation(language: str, printed: str, sa
             "Wie in Quellen 1, 2 und 3 gezeigt, gilt es.",
         ),
         ("de", "[1], [2] und [3] zeigen es.", "Quellen 1, 2 und 3 zeigen es."),
-        # "or" joins a list as "and" does (#622): an aside one goes whole
-        ("en", "Between [1], [2] or [3] it lies.", "Between it lies."),
+        # "or" joins a list as "and" does (#622): an aside one goes whole, one after "between"
+        # is read (#1298)
+        ("en", "Between [1], [2] or [3] it lies.", "Between references 1, 2 or 3 it lies."),
         ("de", "Es gilt [1], [2] oder [3] hier.", "Es gilt hier."),
         ("en", "As shown in [1], [2] or [3].", "As shown in references 1, 2 or 3."),
         # what is no item: a page, a bracket glued to a word, a number glued after, maths
@@ -263,7 +271,10 @@ def test_a_list_of_citation_brackets_is_one_citation(
     [
         ("It holds [1], [2] and [3] here.", 'list of numeric citations "[1], [2] and [3]"'),
         ("As shown in [1], [2] and [3], it holds.", 'citation "[1], [2] and [3]" is part of'),
-        ("Between [1] and [3] it lies.", 'citations "[1] and [3]" are part of'),
+        # needed after "between" itself, it is named as a needed list is (#1298)
+        ("Between [1] and [3] it lies.", 'citation "[1] and [3]" is part of'),
+        # an aside pair the "and" makes needed names both its brackets (D-668)
+        ("noise [12] and [13] here.", 'citations "[12] and [13]" are part of'),
     ],
 )
 def test_a_list_is_named_whole_in_its_reason(printed: str, named: str) -> None:
