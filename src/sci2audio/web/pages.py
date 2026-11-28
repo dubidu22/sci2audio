@@ -308,10 +308,16 @@ def _percent(part: float | None) -> int | None:
 
 
 def _state_of(
-    state: ServerState, document: StoredDocument, got: Heard | None = None, *, plays: bool = True
+    state: ServerState,
+    document: StoredDocument,
+    got: Heard | None = None,
+    *,
+    plays: bool = True,
+    chapters: tuple[int, int] | None = None,
 ) -> str:
     """The document's state for its chip; `plays` is False while the Listen page plays
-    nothing (`_playing`): a record whose files are gone is not ready (#1260)."""
+    nothing (`_playing`): a record whose files are gone is not ready (#1260), and partly
+    made while some of its chapters are still there (`chapters`, `_left_of`, #1304)."""
     current = state.board.current
     if current is not None and current.document == document.id:
         return "analysing" if current.kind is JobKind.SCRIPT else "making"
@@ -327,14 +333,32 @@ def _state_of(
         return "failed"
     if document.has_audio and plays:
         return "ready"
-    if got is not None and got.chapters is not None:
+    if (got is not None and got.chapters is not None) or chapters is not None:
         return "partly"
     return "analysed" if document.report_file.is_file() else "new"
 
 
-def _state_text(s: Strings, key: str, got: Heard | None) -> str:
-    if key == "partly" and got is not None and got.chapters is not None:
-        ready, planned = got.chapters
+def _left_of(
+    state: ServerState, document: StoredDocument, got: Heard | None
+) -> tuple[int, int] | None:
+    """The chapters still made of a finished book that plays nothing, and how many it has:
+    some of its chapter files were deleted (#1304). None for any other book, and for one
+    with every chapter or none of them still there."""
+    if got is not None or not document.has_audio:
+        return None
+    states = state.chapter_states(document.id)
+    if states is None or len(states.made) >= len(states.planned):
+        return None
+    return len(states.made), len(states.planned)
+
+
+def _state_text(
+    s: Strings, key: str, got: Heard | None, chapters: tuple[int, int] | None = None
+) -> str:
+    if chapters is None and got is not None:
+        chapters = got.chapters
+    if key == "partly" and chapters is not None:
+        ready, planned = chapters
         return s("library.state_partly", done=ready, n=planned)
     return s(f"library.state_{key}")
 
@@ -398,7 +422,8 @@ def _library_row(
     """One document as a row of the library's table."""
     about = read_about(document.folder)
     got = _playing(document.folder, document.id, _folders(state, document, saved))
-    key = _state_of(state, document, got, plays=got is not None)
+    left = _left_of(state, document, got)
+    key = _state_of(state, document, got, plays=got is not None, chapters=left)
     made = None
     if key in ("making", "analysing") and state.board.current is not None:
         made = _percent(progress_fraction(state.board.current.snapshot().get("progress")))
@@ -414,7 +439,7 @@ def _library_row(
         "href": f"/documents/{document.id}/listen" if got else f"/documents/{document.id}",
         "state": key,
         "chip": CHIPS[key],
-        "said": _state_text(s, key, got),
+        "said": _state_text(s, key, got, left),
         "audio": got is not None,
         "listened": None if got is None else _percent(got.fraction),
         "made": made,
@@ -498,12 +523,13 @@ def _shelf(
         if document.id in shown:
             continue
         got = _playing(document.folder, document.id, _folders(state, document, saved.output_folder))
-        key = _state_of(state, document, got, plays=got is not None)
+        left = _left_of(state, document, got)
+        key = _state_of(state, document, got, plays=got is not None, chapters=left)
         part = None if got is None else got.fraction
         if got is not None:
             text = s("library.listened", n=_percent(part)) if part else s("library.not_started")
         else:
-            text = s(f"library.state_{key}")
+            text = _state_text(s, key, got, left)
         recent.append(
             {
                 "id": document.id,
