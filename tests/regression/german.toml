@@ -3592,7 +3592,7 @@ expected = [
 id = "de-a-roman-range-joined-by-any-dash"
 audit = 0
 issue = 1231
-goal = "A hyphen, en dash or em dash, spaced or not, between two Roman numerals after a keyword is a range read whole ('Kapitel 1 bis 5'), never only the first numeral (#1013, #1231): a lone V or X at its end is a numeral too, in brackets, before a list word and before a verb that is no copula or defining verb ('behandeln', 'wird'). An unspaced hyphen or en dash is the Bis-Strich, so a copula after it joins too ('In Kapitel I–V ist'). A run before a full stop stays as printed whole, as 'Kapitel I–V.' does (#996). A falling pair ('Kapitel III — II', 'III–II') is no range and stays as printed whole; before #1231 'III–II' read '3 bis 2'."
+goal = "Any dash (hyphen, en or em dash, the Unicode hyphens, figure dash, horizontal bar and minus sign, as #1239 lists them for citations), spaced or not, between two Roman numerals after a keyword is a range read whole ('Kapitel 1 bis 5'), never only the first numeral (#1013, #1231): a lone V or X at its end is a numeral too, in brackets, in quotes, before a list word and before a verb that is no copula or letter-defining verb ('behandeln', 'wird'). An unspaced hyphen or en dash is the Bis-Strich, never a Gedankenstrich, so a copula, a sign, an arrow or a hyphenated compound after it joins too, as on main ('In Kapitel I–V ist', 'Phasen I–V →', 'Typ I–V-Kollagen', 'Kapitel II–X-Achse'). A run before a full stop stays as printed whole, as 'Kapitel I–V.' does (#996). A falling pair ('Kapitel III — II', 'III–II') is no range and stays as printed whole; before #1231 'III–II' read '3 bis 2'."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Kapitel I — II folgen." },
@@ -3606,6 +3606,14 @@ blocks = [
     { kind = "paragraph", text = "(Kapitel I — V)" },
     { kind = "paragraph", text = "In Kapitel I – V wird die Methode erläutert." },
     { kind = "paragraph", text = "In Kapitel I–V ist die Methode beschrieben." },
+    { kind = "paragraph", text = "Siehe 'Kapitel I – V' und ’Kapitel I – V’ dazu." },
+    { kind = "paragraph", text = "Siehe „Kapitel I — V“ dazu." },
+    { kind = "paragraph", text = "Phasen I–V → Phase VI." },
+    { kind = "paragraph", text = "Typ I–V-Kollagen wirkt." },
+    { kind = "paragraph", text = "Klassen I–V-Laser sind sicher." },
+    { kind = "paragraph", text = "Kapitel I–X + Anhang A folgen." },
+    { kind = "paragraph", text = "Siehe Kapitel II–X-Achse." },
+    { kind = "paragraph", text = "Kapitel I‐V, I‑V, I‒V, I―V und I−V folgen." },
     { kind = "heading", text = "Kapitel I — V" },
     { kind = "paragraph", text = "Siehe Kapitel I — V." },
     { kind = "paragraph", text = "Kapitel III — II folgen." },
@@ -3623,6 +3631,14 @@ expected = [
     "(Kapitel 1 bis 5)",
     "In Kapitel 1 bis 5 wird die Methode erläutert.",
     "In Kapitel 1 bis 5 ist die Methode beschrieben.",
+    "Siehe 'Kapitel 1 bis 5' und ’Kapitel 1 bis 5’ dazu.",
+    "Siehe „Kapitel 1 bis 5“ dazu.",
+    "Phasen 1 bis 5 → Phase VI.",
+    "Typ 1 bis 5-Kollagen wirkt.",
+    "Klassen 1 bis 5-Laser sind sicher.",
+    "Kapitel 1 bis 10 + Anhang A folgen.",
+    "Siehe Kapitel 2 bis 10-Achse.",
+    "Kapitel 1 bis 5, 1 bis 5, 1 bis 5, 1 bis 5 und 1 bis 5 folgen.",
     "Kapitel 1 bis 5",
     "Siehe Kapitel I — V.",
     "Kapitel III — II folgen.",
@@ -3633,7 +3649,7 @@ expected = [
 id = "de-a-lone-letter-after-a-dash-is-no-roman-numeral"
 audit = 0
 issue = 1231
-goal = "A lone I, V or X after a dash is a word, not the end of a range, where the dash cannot be a Bis-Strich or the letter is used as a word: the pair falls or stays level ('Kapitel II–I'), the letter is glued to a word or a formula ('X-Achse', 'X = 3'), or a spaced dash or an em dash, which may be a Gedankenstrich, is followed by the letter and a possessive or a copula or defining verb ('X ist hier klein', 'V steht für', 'V bezeichnet'). Then the run ends before the dash: the numerals before it are read, the dash and the word stay as printed, with every dash alike (#1231; before, an en dash read 'Kapitel 2 bis 10 ist' and '2 bis 10-Achse'). 'In Kapitel I – V ist die Methode beschrieben' is the cost: a spaced dash before 'V ist' reads as a Gedankenstrich."
+goal = "A lone I, V or X after a dash is a word, not the end of a range, where the dash cannot be a Bis-Strich or the letter is used as a word: the pair falls or stays level ('Kapitel II–I', any dash), or a spaced dash or an em dash, which may be a Gedankenstrich, is followed by the letter glued to a word or a formula ('X-Achse', 'X = 3'), or by the letter and a possessive, a copula or a letter-defining verb ('X ist hier klein', 'V steht für', 'V bezeichnet'). Then the run ends before the dash: the numerals before it are read, the dash and the word stay as printed (#1231; before, a spaced en dash read 'Kapitel 2 bis 10 ist' and '2 bis 10-Achse'). 'In Kapitel I – V ist die Methode beschrieben' is the cost: a spaced dash before 'V ist' reads as a Gedankenstrich."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Siehe Kapitel II — X ist hier klein." },
@@ -3641,7 +3657,7 @@ blocks = [
     { kind = "paragraph", text = "Siehe Kapitel II — V steht für Volumen." },
     { kind = "paragraph", text = "Siehe Kapitel II — X-Achse." },
     { kind = "paragraph", text = "Siehe Kapitel II – X-Achse." },
-    { kind = "paragraph", text = "Siehe Kapitel II–X-Achse." },
+    { kind = "paragraph", text = "Siehe Kapitel II—X-Achse." },
     { kind = "paragraph", text = "Siehe Kapitel II – X = 3 gilt." },
     { kind = "paragraph", text = "Phase I — V bezeichnet das Volumen." },
     { kind = "paragraph", text = "Kapitel IV — V ist kurz." },
@@ -3656,7 +3672,7 @@ expected = [
     "Siehe Kapitel 2 — V steht für Volumen.",
     "Siehe Kapitel 2 — X-Achse.",
     "Siehe Kapitel 2 – X-Achse.",
-    "Siehe Kapitel 2–X-Achse.",
+    "Siehe Kapitel 2—X-Achse.",
     "Siehe Kapitel 2 – X gleich 3 gilt.",
     "Phase 1 — V bezeichnet das Volumen.",
     "Kapitel 4 — V ist kurz.",

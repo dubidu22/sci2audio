@@ -153,7 +153,10 @@ def test_say_decimal(number: str, words: str) -> None:
         ("Kapitel I-X und XII", "Kapitel 1 bis 10 und 12"),
         ("In Kapitel I–V ist es", "In Kapitel 1 bis 5 ist es"),
         ("Siehe Kapitel II – X ist klein", "Siehe Kapitel 2 – X ist klein"),
-        ("Kapitel II–X-Achse", "Kapitel 2–X-Achse"),
+        ("Kapitel II – X-Achse", "Kapitel 2 – X-Achse"),
+        ("Kapitel II–X-Achse", "Kapitel 2 bis 10-Achse"),  # an unspaced Bis-Strich, as on main
+        ("Siehe 'Kapitel I – V' dazu", "Siehe 'Kapitel 1 bis 5' dazu"),  # a quote is no possessive
+        ("Kapitel I―V und I‒V", "Kapitel 1 bis 5 und 1 bis 5"),  # every dash of #1239's list
         ("Kapitel II–I folgen", "Kapitel 2–I folgen"),
         ("Kapitel IV — V ist kurz", "Kapitel 4 — V ist kurz"),
         ("Teile X — V sind kurz", "Teile 10 — V sind kurz"),
