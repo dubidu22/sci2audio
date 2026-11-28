@@ -4107,17 +4107,21 @@ expected = [
 id = "de-a-range-of-two-powers-of-ten-with-a-hyphen-is-read-whole"
 audit = 0
 issue = 1243
-goal = "A range of two powers of ten joined by a hyphen-minus with no space reads whole as the en dash form does: '10⁴-10⁶ K' is '10 hoch 4 bis 10 hoch 6 Kelvin', not '10⁴-10 hoch 6' (#822, #1243); split at a line end too."
+goal = "A range of two powers of ten joined by a hyphen-minus with no space reads whole as the en dash form does: '10⁴-10⁶ K' is '10 hoch 4 bis 10 hoch 6 Kelvin', not '10⁴-10 hoch 6' (#822, #1243); split at a line end too. A number that only ends in 10 ('110⁴', '3,10⁴') is no power of ten: read as before."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es hält 10⁴-10⁶ K hier." },
     { kind = "heading", text = "Von 10⁻⁴-10⁻⁶ K" },
     { kind = "paragraph", text = "Es hält 10⁴-\n10⁶ Zellen hier." },
+    { kind = "paragraph", text = "Der Wert 110⁴-10⁶ ist seltsam, 210⁴-10⁶ auch." },
+    { kind = "paragraph", text = "Es ist 3,10⁴-10⁶ und 3.10⁴-10⁶ hier." },
 ]
 expected = [
     "Es hält 10 hoch 4 bis 10 hoch 6 Kelvin hier.",
     "Von 10 hoch minus 4 bis 10 hoch minus 6 Kelvin",
     "Es hält 10 hoch 4 bis 10 hoch 6 Zellen hier.",
+    "Der Wert 110⁴-10 hoch 6 ist seltsam, 210⁴-10 hoch 6 auch.",
+    "Es ist 3,10⁴-10 hoch 6 und 3.10⁴-10 hoch 6 hier.",
 ]
 
 [[case]]

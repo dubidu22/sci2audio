@@ -254,8 +254,18 @@ def test_a_long_block_is_quick() -> None:
         (lambda n: "2^" * n, 50_000),
         (lambda n: "10⁶ 2.50 " * n, 10_000),
         (lambda n: "a" + " " * n + "1234 participants", 100_000),
+        # every way of joining a word split at many line ends is no list to go through (#1238)
+        (lambda n: "It holds 1234 " + "a-\n" * n + "bs here.", 4000),
     ],
-    ids=["reference-lines", "dashes", "roman-run", "carets", "powers-and-zeros", "long-space"],
+    ids=[
+        "reference-lines",
+        "dashes",
+        "roman-run",
+        "carets",
+        "powers-and-zeros",
+        "long-space",
+        "many-line-end-splits",
+    ],
 )
 def test_pathological_blocks_take_linear_time(sized: Callable[[int], str], size: int) -> None:
     assert_linear(

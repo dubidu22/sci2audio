@@ -3832,6 +3832,20 @@ expected = [
 ]
 
 [[case]]
+id = "four-digit-count-before-an-irregular-plural-with-a-hyphen"
+audit = 0
+issue = 1238
+goal = "A four-digit number before an irregular plural printed with a hyphen ('wo-men', 'chil-dren') is a count, as before the word without it: where the document prints the word so, the line-end hyphen step keeps that hyphen on the split word too ('chil-' and 'dren' is 'chil-dren' then), so the count must not hang on how it joins it (D-577, ruling of 2026-11-28, #1238)."
+blocks = [
+    { kind = "paragraph", text = "It holds 1234 wo-men and 1234 chil-dren here." },
+    { kind = "paragraph", text = "It holds 1234 chil-\ndren and 1234 wo-\nmen here." },
+]
+expected = [
+    "It holds 1,234 wo-men and 1,234 chil-dren here.",
+    "It holds 1,234 chil-dren and 1,234 wo-men here.",
+]
+
+[[case]]
 id = "four-digit-year-like-count-before-times"
 audit = 0
 issue = 871
@@ -3993,18 +4007,22 @@ expected = [
 id = "a-range-of-two-powers-of-ten-with-a-hyphen-is-read-whole"
 audit = 0
 issue = 1243
-goal = "A range of two powers of ten joined by a hyphen-minus with no space, as PDF text often prints the dash, reads whole as the en dash form does: '10⁴-10⁶ K' is '10 to the power of 4 to 10 to the power of 6 kelvin', not '10⁴-10 to the power of 6' (#822, #1243); split at a line end too, as a second run sees it joined."
+goal = "A range of two powers of ten joined by a hyphen-minus with no space, as PDF text often prints the dash, reads whole as the en dash form does: '10⁴-10⁶ K' is '10 to the power of 4 to 10 to the power of 6 kelvin', not '10⁴-10 to the power of 6' (#822, #1243); split at a line end too, as a second run sees it joined. A number that only ends in 10 ('110⁴', '3.10⁴', 'x10⁴') is no power of ten, so its hyphen is no range: read as before."
 blocks = [
     { kind = "paragraph", text = "It holds 10⁴-10⁶ K here." },
     { kind = "paragraph", text = "It holds 10⁻⁴-10⁻⁶ K here." },
     { kind = "heading", text = "From 10⁴-10⁶ K" },
     { kind = "paragraph", text = "It holds 10⁴-\n10⁶ cells here." },
+    { kind = "paragraph", text = "The value 110⁴-10⁶ is odd, and so is 210⁴-10⁶." },
+    { kind = "paragraph", text = "It is 3.10⁴-10⁶, 3,10⁴-10⁶ and x10⁴-10⁶ here." },
 ]
 expected = [
     "It holds 10 to the power of 4 to 10 to the power of 6 kelvin here.",
     "It holds 10 to the power of minus 4 to 10 to the power of minus 6 kelvin here.",
     "From 10 to the power of 4 to 10 to the power of 6 kelvin",
     "It holds 10 to the power of 4 to 10 to the power of 6 cells here.",
+    "The value 110⁴-10 to the power of 6 is odd, and so is 210⁴-10 to the power of 6.",
+    "It is 3.10⁴-10 to the power of 6, 3,10⁴-10 to the power of 6 and x10⁴-10 to the power of 6 here.",
 ]
 
 [[case]]
