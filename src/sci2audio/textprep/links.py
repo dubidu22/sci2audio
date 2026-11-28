@@ -404,9 +404,11 @@ _QUOTES = {
 }
 _GUILLEMETS = {"«": "»", "»": "«", "‹": "›", "›": "‹"}
 _OPENING_MARK = "|".join(re.escape(mark) for mark in _QUOTES)
+_MARKS = re.escape("".join(sorted({sign for pair in _QUOTES.items() for sign in "".join(pair)})))
+_CLOSING = ")]>" + "".join(sorted({sign for mark in _QUOTES.values() for sign in mark}))
 # a mark before a run, maybe set apart by a space, and after it the sentence's punctuation
 # and the closing mark: '"https://a.org/code."', "« https://a.org »" (#1245)
-_MARK_BEFORE = re.compile(rf"(?<![\w\"“”„*'‘’‚«»‹›])(?P<mark>{_OPENING_MARK})(?P<gap>\s*)")
+_MARK_BEFORE = re.compile(rf"(?<![\w{_MARKS}])(?P<mark>{_OPENING_MARK})(?P<gap>\s*)")
 _MARK_AFTER = re.compile(r"(?P<punctuation>[.,;:!?]*)(?P<gap>\s*)")
 _GAP_BEFORE_WORD = re.compile(r"\s+(?=[^\W\d_])")
 _SPACE = re.compile(r"\s+")
@@ -519,7 +521,7 @@ class LinkStep(TextStep):
                 glued = text[end : end + 1]
                 if (
                     text[start].isspace()
-                    and text[end - 1] in ")]>\"”“'’‘«»‹›*"
+                    and text[end - 1] in _CLOSING
                     and (glued in ("(", "[") or glued.isalnum())
                 ):
                     # "Text (see https://x.org)(more)" reads "Text (more)": the bracket glued
@@ -527,8 +529,10 @@ class LinkStep(TextStep):
                     # after it, "Text <https://a.org>Smith" reads "Text Smith" (#629), and
                     # after the single quotes, guillemets and emphasis marks of #899 and #837
                     start += 1
-            if closer and closer[0] < end:
-                end, closer = max(end, closer[1]), None  # the repair took the mark along
+            if closer and closer[0] <= end:
+                # the repair took the punctuation along ('"https://a.org/code." Then' at a
+                # sentence start goes whole), so the closing mark goes with it in one edit
+                end, closer = max(end, closer[1]), None
             noted = any(link.printed_end >= 0 for link in run)
             access = "; the access note after it goes too" if noted else ""
             edits.append(
@@ -953,7 +957,9 @@ class _Repair(NamedTuple):
 def _repair(
     text: str, run: list[_Link], words: LinkWords, claimed: int, sentence_at: int = -1
 ) -> _Repair:
-    """The span to remove for a run, and what the reason says about the repair."""
+    """The span to remove for a run, and what the reason says about the repair; where the
+    marks around the run also hold the sentence's punctuation, the closing mark the edit
+    leaves after it, which goes in a second edit so that the punctuation stays."""
     end = run[-1].end
     if text[end : end + 1] == "." and _sentence_goes_on(text, end + 1, words):
         end += 1
@@ -1057,9 +1063,13 @@ def _repair_span(
         ):
             # '"https://a.org/code." Then' reads "Then" after the sentence's own full stop,
             # as after a bare link, so the closing mark goes on its own (#1245)
-            found = _repair_span(text, opened_at, end, words, first_claimed, sentence_at, False)
+            found = _repair_span(
+                text, opened_at, end, words, first_claimed, sentence_at, marks=False
+            )
             return _Repair(found.start, found.end, note + found.note, (inside, closed_at))
-        found = _repair_span(text, opened_at, closed_at, words, first_claimed, sentence_at, False)
+        found = _repair_span(
+            text, opened_at, closed_at, words, first_claimed, sentence_at, marks=False
+        )
         return _Repair(found.start, found.end, note + found.note)
     # 2. a label before it, maybe with a pointer: "Code: https://...", "Code: see https://..."
     labels = "|".join(re.escape(label) for label in sorted(words.labels, key=len, reverse=True))
