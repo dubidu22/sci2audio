@@ -906,9 +906,12 @@ def _script_for_the_audiobook(
     """Write the script and report of the finished audiobook in place, which this run would
     make as it is: of the chapters it holds, with the settings they were made with."""
     source, settings, work = job
+    # the chosen numbers the document lacks stay, so the report warns of them as a whole
+    # run's does (#810); every other chosen one is among those the audiobook holds
+    lacking = tuple(i for i in settings.chapters or () if i not in held)
     if args.keep_settings:
         settings = kept_settings(work, settings)
-    settings = replace(settings, chapters=held)
+    settings = replace(settings, chapters=(*held, *lacking))
     try:
         # the files a run killed between their renames put in place are kept when they
         # hold just this script and report; any other is refused (#1253)

@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import json
 import threading
 import time
 import wave
@@ -960,19 +961,50 @@ def _speaks_as_recorded(
     if book_plan.order != record.planned:
         return False
     recorded = {c.index: c for c in record.chapters}
+    skipped = _skipped_keys(work, book_plan)
     for index in book_plan.order:
         chapter = recorded.get(index)
         if chapter is None or chapter.number != book_plan.number(index):
             return False
         if {f.name for f in chapter.files} != book_plan.chapter_files(out_folder, index):
             return False
+        # a sentence the voice could not speak is in no cache and not in the chapter's
+        # audio: the chapter is timed as it was made, without it
+        keys = {c.key for c in book_plan.chunks[index]} - skipped
         try:
-            spoken = book_plan.spoken(work, index, None)
+            spoken = book_plan.spoken(work, index, keys)
         except (OSError, EOFError, wave.Error):
             return False  # a chunk this run speaks is not in the cache: spoken again
         if book_plan.fingerprint(index, spoken) != chapter.fingerprint:
             return False
     return True
+
+
+def _skipped_keys(work: Path, plan: _BookPlan) -> set[str]:
+    """The keys of the planned chunks the finished audiobook's record lists as skipped
+    (D-162): the same chapter, span and text. None of them when the record can't be read, so
+    every chunk is then looked for in the cache."""
+    try:
+        data = json.loads((work / RECORD).read_text(encoding="utf-8"))
+        listed = {
+            (int(s["chapter"]), int(s["block"]), int(s["start"]), int(s["end"]), str(s["text"]))
+            for s in data.get("skipped", [])
+        }
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return set()
+    return {
+        chunk.key
+        for chunks in plan.chunks.values()
+        for chunk in chunks
+        if (
+            chunk.chapter,
+            chunk.utterance.span.block,
+            chunk.utterance.span.start,
+            chunk.utterance.span.end,
+            chunk.utterance.text,
+        )
+        in listed
+    }
 
 
 def _made(
