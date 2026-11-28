@@ -413,6 +413,42 @@ def test_with_script_refuses_the_audiobook_made_before_a_plugin_came(tmp_path: P
     assert times(out) == before
 
 
+def test_with_script_takes_an_audiobook_with_a_sentence_the_voice_could_not_speak(
+    tmp_path: Path, source: Path
+) -> None:
+    """A skipped sentence is never in the chunk cache: the chapter is timed without it, as
+    the audiobook holds it (#1252 review)."""
+    out = tmp_path / "b"
+    cli = Cli(tmp_path, voice=FakeVoice(fail_on=lambda text: "third" in text))
+    assert cli("convert", source, "-o", out, "-q").code == 0
+    before, spoken = times(out), list(cli.voice.spoken)
+    result = cli("convert", source, "-o", out, "-q", "--with-script")
+    assert result.code == 0, result.err
+    assert "only its script and report were written" in result.out
+    assert files_in(out) == sorted([*BOOK, *SCRIPT])
+    assert {name: time for name, time in times(out).items() if name in before} == before
+    assert cli.voice.spoken == spoken
+
+
+def test_with_script_on_the_finished_audiobook_keeps_the_chapters_the_file_lacks(
+    cli: Cli, source: Path, tmp_path: Path
+) -> None:
+    """`--chapters 1,9` on a one-chapter file: the script written beside the finished
+    audiobook warns of chapter 9 as a whole run does (#810, #1252 review)."""
+    out = tmp_path / "b"
+    assert cli("convert", source, "-o", out, "-q", "--chapters", "1,9").code == 0
+    result = cli("convert", source, "-o", out, "-q", "--with-script", "--chapters", "1,9")
+    assert result.code == 0, result.err
+    assert "there is no chapter 9" in result.err
+    fresh = tmp_path / "fresh" / "b"
+    whole = Cli(tmp_path / "fresh")(
+        "convert", source, "-o", fresh, "-q", "--with-script", "--chapters", "1,9"
+    )
+    assert whole.code == 0, whole.err
+    for name in SCRIPT:  # the files a whole run writes, byte for byte
+        assert (out / name).read_bytes() == (fresh / name).read_bytes(), name
+
+
 def test_plain_convert_still_refuses_the_finished_audiobook(
     cli: Cli, source: Path, tmp_path: Path
 ) -> None:
