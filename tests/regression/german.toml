@@ -2790,6 +2790,74 @@ expected = [
 ]
 
 [[case]]
+id = "de-gender-forms-with-a-capital-or-a-double-suffix-stay"
+audit = 0
+issue = 1250
+goal = "A gender form stays as printed with a capital suffix ('Lehrer/Innen', 'Mitarbeiter/In') and with a double one ('Kolleg/inn/en'), as 'Lehrer/innen' does (D-816, #1250)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Die Lehrer/Innen und Mitarbeiter/In." },
+    { kind = "paragraph", text = "Die Kolleg/inn/en." },
+]
+expected = [
+    "Die Lehrer/Innen und Mitarbeiter/In.",
+    "Die Kolleg/inn/en.",
+]
+
+[[case]]
+id = "de-a-rate-after-a-slash-stays"
+audit = 0
+issue = 1237
+goal = "A rate after a slash stays as printed, as 'Euro/Monat' does: an abbreviated time word ('Wörter/min', 'Meter/Sek.') and a quantity after a number per anything ('5 Euro/Nutzer') (#1237)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es liest 120 Wörter/min und läuft 3 Meter/Sek." },
+    { kind = "paragraph", text = "Es kostet 5 Euro/Nutzer und 3,5 Euro/Nutzer." },
+]
+expected = [
+    "Es liest 120 Wörter/min und läuft 3 Meter/Sek.",
+    "Es kostet 5 Euro/Nutzer und 3 Komma 5 Euro/Nutzer.",
+]
+
+[[case]]
+id = "de-a-pair-after-a-number-that-is-no-quantity-reads-und"
+audit = 0
+issue = 1237
+goal = "As in English: only a currency or measure word after a number makes a slash pair a rate ('5 Euro/Nutzer'); after a section number, a figure's number, a year or a count of people the pair reads 'und'; 'max/min' is no rate (#1237)."
+language = "de"
+blocks = [
+    { kind = "heading", text = "2 Theorie/Praxis" },
+    { kind = "heading", text = "3.1 Lehrer/Schüler" },
+    { kind = "paragraph", text = "Siehe Abb. 3 Lehrer/Schüler." },
+    { kind = "paragraph", text = "Im Jahr 2019 Lehrer/Schüler." },
+    { kind = "paragraph", text = "Es waren 20 Männer/Frauen." },
+    { kind = "paragraph", text = "Die max/min Werte." },
+]
+expected = [
+    "2 Theorie und Praxis",
+    "3.1 Lehrer und Schüler",
+    "Siehe Abbildung 3 Lehrer und Schüler.",
+    "Im Jahr 2019 Lehrer und Schüler.",
+    "Es waren 20 Männer und Frauen.",
+    "Die max und min Werte.",
+]
+
+[[case]]
+id = "de-slash-joined-names-before-a-citation-bracket-read-the-same-twice"
+audit = 0
+issue = 1236
+goal = "As in English: slash-joined names before an undated citation bracket ('(im Druck)', '(o. J.)') read the same on a second run; glued, the slash stays (#455, #1236)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Wie Heydorn/Koneffke (im Druck) zeigen." },
+    { kind = "paragraph", text = "Wie Heydorn/Koneffke (o. J.) zeigen." },
+]
+expected = [
+    "Wie Heydorn/Koneffke (im Druck) zeigen.",
+    "Wie Heydorn/Koneffke (o. J.) zeigen.",
+]
+
+[[case]]
 id = "de-a-dating-bracket-of-period-words-and-months-stays-read"
 audit = 0
 issue = 925
@@ -4408,6 +4476,40 @@ expected = [
 ]
 
 [[case]]
+id = "de-links-a-full-stop-before-a-pointer-phrase-ends-the-sentence"
+audit = 0
+issue = 1230
+goal = "As in English: a full stop after a link that a lower-case pointer phrase with its own link follows ends the sentence (#1230)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Die Daten liegen unter https://a.org. siehe https://b.org. Dann mehr." },
+    { kind = "paragraph", text = "Die Daten liegen unter https://a.org. vgl. https://b.org. Dann mehr." },
+]
+expected = [
+    "Die Daten liegen. Dann mehr.",
+    "Die Daten liegen. Dann mehr.",
+]
+
+[[case]]
+id = "de-links-quotes-around-a-link-go-when-they-hold-punctuation-or-are-spaced-guillemets"
+audit = 0
+issue = 1245
+goal = "As in English: quotes that hold a removed link and the sentence's punctuation go with it, the punctuation read as after a bare link; spaced and single guillemets in both orders go too (#1245)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Der Code ist unter „https://a.org/code.“ verfügbar." },
+    { kind = "paragraph", text = "Der Code ist unter „https://a.org/code.“ Dann mehr." },
+    { kind = "paragraph", text = "Der Code liegt unter » https://a.org/code « bereit." },
+    { kind = "paragraph", text = "Der Code liegt unter ›https://a.org/code‹ bereit." },
+]
+expected = [
+    "Der Code ist verfügbar.",
+    "Der Code ist. Dann mehr.",
+    "Der Code liegt bereit.",
+    "Der Code liegt bereit.",
+]
+
+[[case]]
 id = "de-an-arrow-before-a-lone-negation-sign-stays-as-printed"
 audit = 0
 issue = 853
@@ -4424,6 +4526,25 @@ expected = [
     "Also A ⇒ ¬.",
     "Also A ⇔ ¬.",
     "Also A daraus folgt ¬B.",
+]
+
+[[case]]
+id = "de-an-arrow-before-a-negation-sign-and-a-citation-stays-as-printed"
+audit = 0
+issue = 1246
+goal = "As in English: a numeric citation after a negation sign is no operand, so the arrow stays as printed on both runs (#1246)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Also A ⇒ ¬[1]." },
+    { kind = "paragraph", text = "Also A ⇒ ¬[B]." },
+    { kind = "paragraph", text = "Also A ⇒ ¬[1,2; 3,4]." },
+    { kind = "paragraph", text = "Also A ⇒ ¬[1; 3],1." },
+]
+expected = [
+    "Also A ⇒ ¬.",
+    "Also A daraus folgt ¬[B].",
+    "Also A daraus folgt ¬[1 Komma 2; 3 Komma 4].",
+    "Also A daraus folgt ¬[1; 3],1.",
 ]
 
 [[case]]
