@@ -1129,10 +1129,10 @@ def _prepare(
             # on disk open the tab when no job of this run says so (#1059)
             # ... and a finished book whose chapter files were deleted keeps its record but
             # plays nothing, so the tab is a link only when the Listen page plays (#1069)
-            # and one with only some chapter files gone leads to the Listen page, which lists
-            # the chapters made and offers the others again (#1244)
+            # and one with some chapter files gone leads to the Listen page, which lists the
+            # chapters made and offers those again; with none to offer it reads as before (#1244)
             has_audio=got is not None
-            or made is not None
+            or bool(made and made["missing"])
             or bool(card and card["playable"] and card["state"] == "running"),
             prepare=True,
         ),
@@ -1353,6 +1353,8 @@ def listen(request: Request, state: State, document_id: str) -> HTMLResponse:
         # a book with a chapter's files gone plays nothing (#1069), but the chapters still
         # made are listed and the others offered again, as on the project page (#1244)
         made = None if stored is None else _made_chapters(state, found.id, _chapters_of(stored))
+        if not (made and made["missing"]):
+            made = None  # nothing to generate (the read-along file gone): as before (#1069)
         problem = s(error.key, **error.values)
         if made and error.key == "listen.missing":
             problem = s("listen.chapters_missing", **error.values)
@@ -1435,7 +1437,9 @@ def _made_rows(stored: StoredDocument, made: dict[str, Any]) -> list[dict[str, A
         index = int(chapter["index"])
         now = made["states"].get(index)
         if now in ("generated", "generating") or index in made["missing"]:
-            rows.append({"index": index, "title": chapter.get("title", ""), "state": now})
+            # "missing" as the player's rows say it, so both draw with the same macro
+            state = "missing" if now == "not-generated" else now
+            rows.append({"index": index, "title": chapter.get("title", ""), "state": state})
     return rows
 
 
