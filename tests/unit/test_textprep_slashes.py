@@ -56,6 +56,13 @@ def edits(text: str, language: str = "en") -> list[Edit]:
         # as a second run reads "Smith and Jones" (#1236)
         ("en", "As Smith / Jones (2019) show it.", "As Smith and Jones show it."),
         ("en", "As Smith / Jones (in press) show it.", "As Smith and Jones show it."),
+        # a number before a pair that is no currency or measure word makes no rate (#1237)
+        ("en", "We asked 30 parents/teachers.", "We asked 30 parents and teachers."),
+        ("en", "In 1990 East/West Germany.", "In 1990 East and West Germany."),
+        ("de", "Es waren 20 Männer/Frauen.", "Es waren 20 Männer und Frauen."),
+        # ... and "min" after "max" is no rate's word
+        ("en", "Use the max/min values.", "Use the max and min values."),
+        ("de", "Die Max/Min Werte.", "Die Max und Min Werte."),
     ],
 )
 def test_a_slash_between_words_is_read(language: str, printed: str, said: str) -> None:

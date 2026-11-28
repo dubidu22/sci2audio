@@ -3110,6 +3110,40 @@ expected = [
 ]
 
 [[case]]
+id = "a-pair-after-a-number-that-is-no-quantity-reads-and"
+audit = 0
+issue = 1237
+goal = "Only a currency or measure word after a number makes a slash pair a rate ('3 dollars/user'); after a section number, a label's number, a year or a count of people the pair reads 'and', as #653 reads it ('2 Theory and Practice', 'Table 2 inputs and outputs', 'In 1990 East and West Germany', '30 parents and teachers'); 'max/min' is no rate (#1237)."
+blocks = [
+    { kind = "heading", text = "2 Theory/Practice" },
+    { kind = "heading", text = "3.2 Methods/Results" },
+    { kind = "heading", text = "Max/Min" },
+    { kind = "paragraph", text = "Chapter 3 theory/practice." },
+    { kind = "paragraph", text = "See Table 2 inputs/outputs here." },
+    { kind = "paragraph", text = "Version 2 inputs/outputs differ." },
+    { kind = "paragraph", text = "In 1990 East/West Germany." },
+    { kind = "paragraph", text = "From 2010 to 2019 schools/universities grew." },
+    { kind = "paragraph", text = "In 2019, teachers/students said it." },
+    { kind = "paragraph", text = "n = 20 men/women took part, 20 men/women/children too." },
+    { kind = "paragraph", text = "We asked 30 parents/teachers." },
+    { kind = "paragraph", text = "Use the max/min values." },
+]
+expected = [
+    "2 Theory and Practice",
+    "3.2 Methods and Results",
+    "Max and Min",
+    "Chapter 3 theory and practice.",
+    "See Table 2 inputs and outputs here.",
+    "Version 2 inputs and outputs differ.",
+    "In 1990 East and West Germany.",
+    "From 2010 to 2019 schools and universities grew.",
+    "In 2019, teachers and students said it.",
+    "n equals 20 men and women took part, 20 men, women and children too.",
+    "We asked 30 parents and teachers.",
+    "Use the max and min values.",
+]
+
+[[case]]
 id = "slash-joined-names-before-a-citation-bracket-read-the-same-twice"
 audit = 0
 issue = 1236

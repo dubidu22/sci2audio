@@ -2820,6 +2820,29 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-pair-after-a-number-that-is-no-quantity-reads-und"
+audit = 0
+issue = 1237
+goal = "As in English: only a currency or measure word after a number makes a slash pair a rate ('5 Euro/Nutzer'); after a section number, a figure's number, a year or a count of people the pair reads 'und'; 'max/min' is no rate (#1237)."
+language = "de"
+blocks = [
+    { kind = "heading", text = "2 Theorie/Praxis" },
+    { kind = "heading", text = "3.1 Lehrer/Schüler" },
+    { kind = "paragraph", text = "Siehe Abb. 3 Lehrer/Schüler." },
+    { kind = "paragraph", text = "Im Jahr 2019 Lehrer/Schüler." },
+    { kind = "paragraph", text = "Es waren 20 Männer/Frauen." },
+    { kind = "paragraph", text = "Die max/min Werte." },
+]
+expected = [
+    "2 Theorie und Praxis",
+    "3.1 Lehrer und Schüler",
+    "Siehe Abbildung 3 Lehrer und Schüler.",
+    "Im Jahr 2019 Lehrer und Schüler.",
+    "Es waren 20 Männer und Frauen.",
+    "Die max und min Werte.",
+]
+
+[[case]]
 id = "de-slash-joined-names-before-a-citation-bracket-read-the-same-twice"
 audit = 0
 issue = 1236
