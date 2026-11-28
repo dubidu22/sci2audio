@@ -13,6 +13,12 @@ cannot drift apart. Answers are cached by step, text and language. Readings assu
 default category switches, and plugins are never asked: the second-run guarantee covers the
 built-in steps only.
 
+A notice step asks one question more (#1117): how the built-in inline steps together read a
+name in its block, with the job's language and switches (`read_in_place`: a caption's label,
+a formula's notice, a figure's alt text). That answer is a reading of the whole inline set,
+not of one step, so it comes from a run of that set on a small document of the blocks asked
+about; asking here keeps the runner and the step table out of every step module.
+
 This module is internal to text preparation; it is no part of the public text-step interface
 (`sci2audio.textprep.api`).
 """
@@ -22,10 +28,11 @@ from __future__ import annotations
 import bisect
 import threading
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache, lru_cache
 
-from sci2audio.textprep.steps import Category
+from sci2audio.core import Block, Document, ScriptPiece
+from sci2audio.textprep.steps import Category, Stage, StepContext
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +110,87 @@ def words_of(step: str, language: str) -> Words:
     if step not in finders:
         raise ReadingsError(f'no built-in step "{step}" offers readings')
     return finders[step].words(language)
+
+
+def read_in_place(
+    document: Document,
+    context: StepContext,
+    wanted: Sequence[tuple[Block, str]],
+    *,
+    printed_if_left_out: bool = True,
+) -> list[str]:
+    """Each (block, name) with the name as the built-in inline steps read it in that block,
+    with the job's language and switches: a caption's label in its caption, as a second run
+    names the figure by the caption's reading (#374, #370), or a formula's name in its own
+    notice ("Formel 3 Punkt 2", #362). The blocks are read on their own, in a small document
+    of them (a caption with the placeholder it describes). A name a replacement runs past,
+    or one the steps leave out, keeps its printed form (D-707); with `printed_if_left_out`
+    False, one the steps leave out reads "" (a figure's alt text that is only a link, #464)."""
+    if not wanted:
+        return []
+    # the step table imports every step module, and those import this one
+    from sci2audio.textprep.registry import BUILT_IN_STEPS
+    from sci2audio.textprep.runner import run_steps
+
+    blocks: list[Block] = []
+    where = []
+    described: dict[int, int] = {}  # a described placeholder's index here, by its own
+    for block, _ in wanted:
+        if (target := block.describes) is not None:
+            if target not in described:
+                described[target] = len(blocks)
+                blocks.append(document.blocks[target])
+            block = replace(block, describes=described[target])
+        where.append(len(blocks))
+        blocks.append(block)
+    used = {part.item for block in blocks for part in block.parts}
+    pages = tuple(
+        replace(
+            page,
+            lines=tuple(line for line in page.lines if line.id in used),
+            pictures=tuple(picture for picture in page.pictures if picture.id in used),
+            drawings=tuple(drawing for drawing in page.drawings if drawing.id in used),
+            order=tuple(item for item in page.order if item in used),
+        )
+        for page in document.content.pages
+    )
+    content = replace(document.content, pages=pages, outline=())
+    small = replace(document, content=content, blocks=tuple(blocks), sections=())
+    inline = [step for step in BUILT_IN_STEPS if step.stage is Stage.INLINE]
+    script = run_steps(small, context, inline, context.switched_off).script()
+    read = []
+    for (block, name), position in zip(wanted, where, strict=True):
+        start = block.text.find(name)
+        own = [piece for piece in script if piece.span.block == position]
+        reading = read_over(block.text, own, start, start + len(name)) if start >= 0 else None
+        if reading is None:
+            read.append(name)
+        elif not printed_if_left_out and not any(char.isalnum() for char in reading):
+            read.append("")
+        else:
+            read.append(" ".join(reading.split()) or name)
+    return read
+
+
+def read_over(printed: str, script: Sequence[ScriptPiece], start: int, end: int) -> str | None:
+    """What the script of one block reads over characters `start` to `end` of its printed
+    text, or None if a replacement runs past either edge. Kept characters stay, and a
+    replacement lying inside the span stands for its part ("Abb. 1" spelled out reads
+    "Abbildung 1"). A pause adds nothing: it has no text and an empty span, so it reads as
+    kept and empty. The notice steps name a figure by it, and the second-run check
+    (`sci2audio.testing.rebuilt_from_script`) maps a caption's label by it (#324, D-707)."""
+    read = []
+    for piece in script:
+        span = piece.span
+        if span.end <= start or span.start >= end:
+            continue
+        if piece.text == printed[span.start : span.end]:  # kept as printed
+            read.append(printed[max(start, span.start) : min(end, span.end)])
+        elif start <= span.start and span.end <= end:
+            read.append(piece.text)
+        else:
+            return None
+    return "".join(read)
 
 
 def holding(found: Sequence[Reading], position: int) -> Reading | None:

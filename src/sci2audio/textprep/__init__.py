@@ -23,7 +23,6 @@ from sci2audio.textprep.placeholders import (
     FormulaNoticeStep,
     TableFigureNoticeStep,
     notice_read,
-    read_over,
 )
 from sci2audio.textprep.plugins import (
     PLUGIN_GROUP,
@@ -35,6 +34,7 @@ from sci2audio.textprep.plugins import (
     installed_steps,
     load_plugin_steps,
 )
+from sci2audio.textprep.readings import read_over
 from sci2audio.textprep.references import (
     GERMAN_REFERENCE_TITLES,
     REFERENCE_NAMES,
