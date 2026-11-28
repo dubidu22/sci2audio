@@ -147,6 +147,20 @@ def test_say_decimal(number: str, words: str) -> None:
         ("Kapitel IV", "Kapitel 4"),
         ("Kapitel IV.", "Kapitel 4."),  # a part's one numeral before a full stop too (#976)
         ("Phase II und III, Typ I–III", "Phase 2 und 3, Typ 1 bis 3"),
+        # every dash joins a rising range alike; a lone letter after a dash that falls, that
+        # is glued to a word or that a spaced dash and a copula set off is a word (#1231)
+        ("Kapitel I — V folgen", "Kapitel 1 bis 5 folgen"),
+        ("Kapitel I-X und XII", "Kapitel 1 bis 10 und 12"),
+        ("In Kapitel I–V ist es", "In Kapitel 1 bis 5 ist es"),
+        ("Siehe Kapitel II – X ist klein", "Siehe Kapitel 2 – X ist klein"),
+        ("Kapitel II – X-Achse", "Kapitel 2 – X-Achse"),
+        ("Kapitel II–X-Achse", "Kapitel 2 bis 10-Achse"),  # an unspaced Bis-Strich, as on main
+        ("Siehe 'Kapitel I – V' dazu", "Siehe 'Kapitel 1 bis 5' dazu"),  # a quote is no possessive
+        ("Kapitel I―V und I‒V", "Kapitel 1 bis 5 und 1 bis 5"),  # every dash of #1239's list
+        ("Kapitel II–I folgen", "Kapitel 2–I folgen"),
+        ("Kapitel IV — V ist kurz", "Kapitel 4 — V ist kurz"),
+        ("Teile X — V sind kurz", "Teile 10 — V sind kurz"),
+        ("Phasen I und X", "Phasen 1 und 10"),  # no dash before the lone X
         ("Abb. II", "Abb. 2"),
     ],
 )  # fmt: skip
@@ -165,6 +179,7 @@ def test_german_numbers_read_as_said(printed: str, said: str) -> None:
         "Es waren 3. Die Studie",  # no article and no known noun
         "in 3. Auflage",  # a preposition alone does not tell the case
         "Ludwig XIV.",  # no keyword
+        "Kapitel III–II und Teile IV — II",  # a falling pair is no range (#1231)
         "Typ IV.",  # a full stop after a keyword that numbers no part: left as printed (#976)
         "Kapitel IV. Teil",  # "4. Teil" would be an ordinal on a second run (#976)
         "31.2.2019",  # no such day
@@ -570,6 +585,23 @@ def test_the_units_step_skips_many_file_numbers_in_linear_time() -> None:
 def test_both_steps_keep_the_contract_on_any_german_document(document: Document) -> None:
     check_text_step(NUMBERS, [document], allow_ask=False)
     check_text_step(STATISTICS, [document], allow_ask=False)
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "Es ist }.451:1 hier.",  # #1083, #1234
+        "Es ist }.3/4 und }.3-5 hier.",
+        "Also A~.3/4 und A~.1.234 hier.",  # #1235
+        "Also A~.3-5 und A~.1:2 hier.",
+        "Es sind 1 %.3/4 und %.1.234 hier.",  # #1083
+        "Es sind 1 %.1.234 und 1 %.1:2 und 1 %.3-5 hier.",
+    ],
+)
+def test_the_numbers_step_alone_keeps_the_contract_after_a_glued_full_stop(printed: str) -> None:
+    check_text_step(
+        NUMBERS, [make_document([(BlockKind.PARAGRAPH, printed)], "de")], allow_ask=False
+    )
 
 
 @given(german_notation_documents())
