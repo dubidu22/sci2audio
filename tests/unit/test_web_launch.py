@@ -168,10 +168,29 @@ def test_a_new_start_page_takes_away_those_stopped_servers_left_behind(tmp_path:
         other.write_text("not a start page", encoding="utf-8")
     for path in [left, *others]:
         os.utime(path, (old, old))
+    # named as a page but no regular file: a folder, and a link to a file elsewhere
+    named = folder / "start-aaaaaaaaaaaaaaaa.html"
+    named.mkdir()
+    os.utime(named, (old, old))
+    elsewhere = tmp_path / "elsewhere.html"
+    elsewhere.write_text("the person's own file", encoding="utf-8")
+    os.utime(elsewhere, (old, old))
+    linked = folder / "start-bbbbbbbbbbbbbbbb.html"
+    links = True
+    try:
+        linked.symlink_to(elsewhere)
+    except OSError:  # Windows without the right to make links
+        links = False
+    if links and os.utime in os.supports_follow_symlinks:
+        os.utime(linked, (old, old), follow_symlinks=False)
     address = StartPage(folder).write("http://127.0.0.1:8000/start?token=" + TOKEN)
     assert not left.exists()
     assert fresh.exists()
     assert all(other.exists() for other in others)
+    assert named.is_dir()
+    assert elsewhere.read_text(encoding="utf-8") == "the person's own file"
+    if links:
+        assert linked.is_symlink()
     assert page_file(address).exists()
 
 
@@ -519,6 +538,30 @@ def test_a_signal_stops_the_server_as_ctrl_c_does(tmp_path: Path, stop: int) -> 
     assert list((tmp_path / "run").iterdir()) == []
     assert "sci2audio has stopped." in server.process.stdout.read()
     assert code == 0
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signal")
+def test_a_server_started_to_outlive_the_terminal_survives_its_closing(tmp_path: Path) -> None:
+    """`nohup sci2audio ui &` starts the server with SIGHUP ignored: the person chose to
+    outlive the terminal, so closing it stops nothing (#1251 review); Ctrl-C still does."""
+    ignoring = PAGED_SERVER.replace(
+        "import sys\n", "import signal, sys\nsignal.signal(signal.SIGHUP, signal.SIG_IGN)\n", 1
+    )
+    server = Running(tmp_path, script=ignoring)
+    assert server.process.stdout is not None
+    try:
+        opened = next(line for line in server.process.stdout if line.startswith("opened "))
+        page = page_file(opened.split(" ", 1)[1].strip())
+        server.process.send_signal(signal.SIGHUP)
+        with pytest.raises(subprocess.TimeoutExpired):
+            server.process.wait(3)
+        assert page.exists()
+        assert server.call("/api/v1/settings")[0] == 200
+        assert server.stop() == 0
+    finally:
+        if server.process.poll() is None:
+            server.kill()
+    assert not page.exists()
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signal")
