@@ -2,9 +2,11 @@
 # (minus signs, dashes and Greek letters are what these rules are about)
 """Statistics read as words (TP-11, #67): unit cases and properties of `StatisticsStep`."""
 
+import ast
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import pytest
 from hypothesis import given
@@ -13,7 +15,15 @@ from notation_texts import notation_documents
 
 from sci2audio.core import Block, BlockKind, Document, EditKind, Span, apply_edits
 from sci2audio.testing import check_text_step, make_document
-from sci2audio.textprep import StatisticsStep, StepContext, run_steps, spoken_text
+from sci2audio.textprep import (
+    StatisticsStep,
+    StepContext,
+    notation,
+    run_steps,
+    spoken_text,
+    statistics,
+    units,
+)
 from sci2audio.textprep.readings import readings_of
 from sci2audio.textprep.statistics import MAX_JOINED_INTERVALS
 
@@ -333,3 +343,94 @@ def test_a_minus_after_a_sign_is_a_negative_number_not_an_arrow() -> None:
     """ "<-2" compares with minus two; "<- b" is an arrow (mutation run, #80)."""
     assert read("x <-2 y") == "x less than -2 y"
     assert read("x <- y") == "x <- y"
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # the citations step removes a numeric citation after a negation sign, so it is no
+        # operand: a second run sees "A ⇒ ¬." (#1246)
+        ("So A ⇒ ¬[1].", "So A ⇒ ¬[1]."),
+        ("So A ⇒ ¬ [1, 2].", "So A ⇒ ¬ [1, 2]."),
+        ("So A ⇒ ¬[3–5a].", "So A ⇒ ¬[3–5a]."),
+        ("So A ⇒ ¬[1][2]", "So A ⇒ ¬[1][2]"),
+        # ... and what follows it is the operand, as a second run sees it
+        ("So A ⇒ ¬[1]B.", "So A implies ¬[1]B."),
+        # ... and a bracket the citations step keeps is an operand: a number glued after it,
+        # a letter that is no suffix of a number (#1246)
+        ("So A ⇒ ¬[1; 3],1.", "So A implies ¬[1; 3],1."),
+        ("So A ⇒ ¬[1a-2].", "So A implies ¬[1a-2]."),
+        ("So A ⇒¬¬[12; 14].", "So A ⇒¬¬[12; 14]."),
+        # ... while a bracket of a letter or a zero is an operand, as before
+        ("So A ⇒ ¬[B].", "So A implies ¬[B]."),
+        ("So A ⇒ ¬[0, 1].", "So A implies ¬[0, 1]."),
+    ],
+)
+def test_a_citation_after_a_negation_sign_is_no_operand(printed: str, said: str) -> None:
+    assert read(printed) == said
+
+
+def test_the_arrow_set_has_one_copy_the_steps_share() -> None:
+    """#1013: the statistics and units steps leave the same signs beside an arrow as printed,
+    so both use `notation.ARROW_JOINS`; no text step holds a copy of it (#1249)."""
+    assert statistics.ARROW_JOINS is notation.ARROW_JOINS
+    assert units.ARROW_JOINS is notation.ARROW_JOINS
+    copies = sorted(
+        {
+            f"{path.name}:{line}"
+            for path in sorted(Path(notation.__file__).parent.glob("*.py"))
+            for line, literal in _literals(ast.parse(path.read_text(encoding="utf-8")))
+            if _holds_the_arrow_set(literal)
+        }
+    )
+    found = [copy for copy in copies if not copy.startswith("notation.py:")]
+    assert found == [], f"share notation.ARROW_JOINS instead of a copy: {found}"
+    assert len(copies) == 1, f"the set itself is found once, in notation.py: {copies}"
+
+
+def _literals(tree: ast.AST) -> Iterator[tuple[int, str]]:
+    """Each string a module spells, with its line: a string constant, the strings of a set,
+    tuple or list together ({"<", ">", ...}) and those joined by "|" together
+    (frozenset("<>") | frozenset("=-"))."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            yield node.lineno, node.value
+        elif isinstance(node, (ast.Set, ast.Tuple, ast.List)) or (
+            isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr)
+        ):
+            strings = [
+                inner.value
+                for inner in ast.walk(node)
+                if isinstance(inner, ast.Constant) and isinstance(inner.value, str)
+            ]
+            yield node.lineno, "".join(strings)
+
+
+_ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})|x([0-9a-fA-F]{2}))")
+
+
+def _signs(literal: str) -> set[str]:
+    """The signs a literal spells, as a regular expression's character class means them: the
+    escapes of a raw string decoded ("\\u2212" is the minus sign, "\\-" is "-"), its classes ("\\s")
+    and brackets left out."""
+    decoded = _ESCAPE.sub(lambda m: chr(int(m[1] or m[2] or m[3], 16)), literal)
+    decoded = re.sub(r"\\[A-Za-z]", "", decoded).replace("\\", "")
+    return set(decoded) - set("[]^")
+
+
+def _holds_the_arrow_set(literal: str) -> bool:
+    """True for a literal most of whose signs are the arrow set's, holding most of them: a
+    copy, maybe reordered, split in two, one sign off, or a character class of it."""
+    signs = _signs(literal)
+    shared = signs & notation.ARROW_JOINS
+    return len(shared) >= len(notation.ARROW_JOINS) - 2 and len(shared) >= 0.75 * len(signs)
+
+
+def test_the_copy_check_finds_a_copy() -> None:
+    assert _holds_the_arrow_set("<>=-−!:~|⇐")
+    assert _holds_the_arrow_set("⇐|~:!−-=><")  # reordered
+    assert _holds_the_arrow_set("<>=-!:~|")  # one sign off
+    assert _holds_the_arrow_set(r"[<>=\-\u2212!:~|\u21d0]")  # a raw character class
+    assert _holds_the_arrow_set("[<>=\\-\u2212!:~|\u21d0\\s]")
+    assert not _holds_the_arrow_set("<>=")
+    assert not _holds_the_arrow_set(r"(?:<=>|=>)(?![<>=])")
