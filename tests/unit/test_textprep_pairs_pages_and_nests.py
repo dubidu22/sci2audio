@@ -273,6 +273,8 @@ def test_a_list_of_citation_brackets_is_one_citation(
         ("As shown in [1], [2] and [3], it holds.", 'citation "[1], [2] and [3]" is part of'),
         # needed after "between" itself, it is named as a needed list is (#1298)
         ("Between [1] and [3] it lies.", 'citation "[1] and [3]" is part of'),
+        # an aside pair the "and" makes needed names both its brackets (D-668)
+        ("noise [12] and [13] here.", 'citations "[12] and [13]" are part of'),
     ],
 )
 def test_a_list_is_named_whole_in_its_reason(printed: str, named: str) -> None:
