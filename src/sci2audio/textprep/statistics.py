@@ -40,6 +40,7 @@ from sci2audio.textprep.characters import ACCENTS
 from sci2audio.textprep.footnotes import unread_marks
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
+    CITATION_ITEM,
     DOUBLE_ARROW,
     LEFT_ARROW_TAIL,
     Candidate,
@@ -96,6 +97,13 @@ _OPERAND = re.compile(
     r"|[" + "".join(ACCENTS) + r"][^\W\d_]|\u2012(?=\.?\d)"
 )
 _NEGATIONS = re.compile(r"(?:¬\s*)+")  # before an operand after an arrow: "⇒ ¬B", "⇒ ¬ ¬B"
+# a numeric citation ("[1]", "[2, 6, 16]", D-171): after a negation sign the citations step
+# removes it, so a second run sees nothing to negate there ("A ⇒ ¬.", #1246), unless a
+# number is glued after it ("[1; 3],1") or it holds a German interval of decimals
+_NUMERIC_CITATION = re.compile(
+    rf"\[(?P<inside>\s*{CITATION_ITEM}(?:\s*[,;]\s*{CITATION_ITEM})*\s*)\](?![.,]?\d)"
+)
+_DECIMAL_COMMA = re.compile(r"\d,\d")
 _LEFT_OF_EQUALS = re.compile(
     r"[\w)\]}%'′|⟩" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + "]"
 )
@@ -380,8 +388,7 @@ def _operators(
                 continue  # "==>", ">=>": no arrow of logic
             # a negated operand too: "A ⇒ ¬B", but a negation sign with nothing to negate is
             # no operand ("A ⇒ ¬.", #853)
-            negated = _NEGATIONS.match(plain, right_start)
-            if not _OPERAND.match(plain, negated.end() if negated else right_start):
+            if not _OPERAND.match(plain, _past_negations(plain, right_start, language)):
                 continue
             # an abbreviation read as words ends an operand, as one prose word
             read_abbreviation = _LINE_BREAKS.isdisjoint(
@@ -551,6 +558,24 @@ def _prose_word(word: str) -> bool:
 
 def _greek(char: str) -> bool:
     return "\u0370" <= char <= "\u03ff" or "\u1f00" <= char <= "\u1fff"
+
+
+def _past_negations(plain: str, position: int, language: str) -> int:
+    """Where the operand after an arrow starts: past its negation signs ("⇒ ¬B", "⇒ ¬ ¬B"),
+    a negation sign counting only with an operand after it ("A ⇒ ¬.", #853), and past the
+    numeric citations beside them, which the citations step removes, so that a second run
+    sees what follows them ("A ⇒ ¬[1]." is "A ⇒ ¬.", "A ⇒ ¬[1]B" is "A ⇒ ¬B", #1246)."""
+    negated = _NEGATIONS.match(plain, position)
+    if negated is None:
+        return position
+    position = negated.end()
+    while (cited := _NUMERIC_CITATION.match(plain, position)) and not (
+        _is_german(language) and ";" in cited["inside"] and _DECIMAL_COMMA.search(cited["inside"])
+    ):
+        position = _SPACE.match(plain, cited.end()).end()  # type: ignore[union-attr]
+        if again := _NEGATIONS.match(plain, position):
+            position = again.end()
+    return position
 
 
 def _left_end(plain: str, start: int) -> int:

@@ -2790,6 +2790,74 @@ expected = [
 ]
 
 [[case]]
+id = "de-gender-forms-with-a-capital-or-a-double-suffix-stay"
+audit = 0
+issue = 1250
+goal = "A gender form stays as printed with a capital suffix ('Lehrer/Innen', 'Mitarbeiter/In') and with a double one ('Kolleg/inn/en'), as 'Lehrer/innen' does (D-816, #1250)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Die Lehrer/Innen und Mitarbeiter/In." },
+    { kind = "paragraph", text = "Die Kolleg/inn/en." },
+]
+expected = [
+    "Die Lehrer/Innen und Mitarbeiter/In.",
+    "Die Kolleg/inn/en.",
+]
+
+[[case]]
+id = "de-a-rate-after-a-slash-stays"
+audit = 0
+issue = 1237
+goal = "A rate after a slash stays as printed, as 'Euro/Monat' does: an abbreviated time word ('Wörter/min', 'Meter/Sek.') and a quantity after a number per anything ('5 Euro/Nutzer') (#1237)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es liest 120 Wörter/min und läuft 3 Meter/Sek." },
+    { kind = "paragraph", text = "Es kostet 5 Euro/Nutzer und 3,5 Euro/Nutzer." },
+]
+expected = [
+    "Es liest 120 Wörter/min und läuft 3 Meter/Sek.",
+    "Es kostet 5 Euro/Nutzer und 3 Komma 5 Euro/Nutzer.",
+]
+
+[[case]]
+id = "de-a-pair-after-a-number-that-is-no-quantity-reads-und"
+audit = 0
+issue = 1237
+goal = "As in English: only a currency or measure word after a number makes a slash pair a rate ('5 Euro/Nutzer'); after a section number, a figure's number, a year or a count of people the pair reads 'und'; 'max/min' is no rate (#1237)."
+language = "de"
+blocks = [
+    { kind = "heading", text = "2 Theorie/Praxis" },
+    { kind = "heading", text = "3.1 Lehrer/Schüler" },
+    { kind = "paragraph", text = "Siehe Abb. 3 Lehrer/Schüler." },
+    { kind = "paragraph", text = "Im Jahr 2019 Lehrer/Schüler." },
+    { kind = "paragraph", text = "Es waren 20 Männer/Frauen." },
+    { kind = "paragraph", text = "Die max/min Werte." },
+]
+expected = [
+    "2 Theorie und Praxis",
+    "3.1 Lehrer und Schüler",
+    "Siehe Abbildung 3 Lehrer und Schüler.",
+    "Im Jahr 2019 Lehrer und Schüler.",
+    "Es waren 20 Männer und Frauen.",
+    "Die max und min Werte.",
+]
+
+[[case]]
+id = "de-slash-joined-names-before-a-citation-bracket-read-the-same-twice"
+audit = 0
+issue = 1236
+goal = "As in English: slash-joined names before an undated citation bracket ('(im Druck)', '(o. J.)') read the same on a second run; glued, the slash stays (#455, #1236)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Wie Heydorn/Koneffke (im Druck) zeigen." },
+    { kind = "paragraph", text = "Wie Heydorn/Koneffke (o. J.) zeigen." },
+]
+expected = [
+    "Wie Heydorn/Koneffke (im Druck) zeigen.",
+    "Wie Heydorn/Koneffke (o. J.) zeigen.",
+]
+
+[[case]]
 id = "de-a-dating-bracket-of-period-words-and-months-stays-read"
 audit = 0
 issue = 925
@@ -2807,6 +2875,25 @@ expected = [
     "Es wuchs (Frühjahr und Mai 2019) hier.",
     "Es wuchs (Mai und Juni 2019) hier.",
     "Es wuchs (Herbst-Winter 2019) hier.",
+    "Es wuchs hier.",
+]
+
+[[case]]
+id = "de-a-dating-bracket-of-several-period-words-with-a-comma-stays-read"
+audit = 0
+issue = 1247
+goal = "Eine Datumsklammer aus zwei oder mehr Zeitwörtern oder Monaten mit Komma vor dem Jahr bleibt wie gedruckt, wie ohne Komma; ein Zeitwort allein mit Komma zitiert weiter ('(Sommer, 2019)', #483), ebenso ein Name darunter (#1247)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es wuchs (Frühjahr und Sommer, 2019) hier." },
+    { kind = "paragraph", text = "Es wuchs (Frühjahr und Mai, 2019) hier." },
+    { kind = "paragraph", text = "Es wuchs (Sommer, 2019) hier." },
+    { kind = "paragraph", text = "Es wuchs (Sommer & Lee, 2019) hier." },
+]
+expected = [
+    "Es wuchs (Frühjahr und Sommer, 2019) hier.",
+    "Es wuchs (Frühjahr und Mai, 2019) hier.",
+    "Es wuchs hier.",
     "Es wuchs hier.",
 ]
 
@@ -3230,6 +3317,27 @@ expected = [
 ]
 
 [[case]]
+id = "de-links-citations-no-two-join-words-bzw-or-sowie-side-by-side"
+audit = 0
+issue = 1248
+goal = "'bzw.', 'sowie' und '&' vor und nach einer entfernten Quellenangabe, mit oder ohne entfernten Link danach, werden einmal gelesen, wie in der umgekehrten Reihenfolge und wie 'und' (#628, #847, #1248)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Dann es bzw. (Müller, 2019) https://x.org bzw. mehr." },
+    { kind = "paragraph", text = "Dann es sowie (Müller, 2019) https://x.org sowie mehr." },
+    { kind = "paragraph", text = "Dann es bzw. https://x.org (Müller, 2019) bzw. mehr." },
+    { kind = "paragraph", text = "Dann es sowie (Müller, 2019) sowie mehr." },
+    { kind = "paragraph", text = "Dann es & (Müller, 2019) & mehr." },
+]
+expected = [
+    "Dann es beziehungsweise mehr.",
+    "Dann es sowie mehr.",
+    "Dann es beziehungsweise mehr.",
+    "Dann es sowie mehr.",
+    "Dann es & mehr.",
+]
+
+[[case]]
 id = "de-links-citations-no-word-glued-on-after-a-removal"
 audit = 0
 issue = 629
@@ -3334,6 +3442,25 @@ expected = [
     "Also 3 mal daraus folgt A und 3 mal daraus folgt A.",
     "Auch B genau dann, wenn 4 mal, B folgt aus 2 mal und C daraus folgt 5 mal.",
     "Es läuft 3 mal schneller, 3 mal 4 ist 12 und y gleich 2x + 1.",
+]
+
+[[case]]
+id = "de-a-citation-after-nx"
+audit = 0
+issue = 1233
+goal = "A round citation removed right after 'Nx', or two in a row, is gone on a second run, so what stands past it decides whether the x reads 'mal', as without the citation: '3 mal hier', '3 mal minus 2', and '3x größer als 2x' stays (#1233)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt 3x (Smith, 2019) hier." },
+    { kind = "paragraph", text = "Es gilt 3x (Smith, 2019) (Jones, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt 3x (Smith, 2019) minus 2 hier." },
+    { kind = "heading", text = "Es gilt 3x (Smith, 2019) > 2x" },
+]
+expected = [
+    "Es gilt 3 mal hier.",
+    "Es gilt 3 mal hier.",
+    "Es gilt 3 mal minus 2 hier.",
+    "Es gilt 3x größer als 2x",
 ]
 
 [[case]]
@@ -3530,6 +3657,100 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-roman-range-joined-by-any-dash"
+audit = 0
+issue = 1231
+goal = "Any dash (hyphen, en or em dash, the Unicode hyphens, figure dash, horizontal bar and minus sign, as #1239 lists them for citations), spaced or not, between two Roman numerals after a keyword is a range read whole ('Kapitel 1 bis 5'), never only the first numeral (#1013, #1231): a lone V or X at its end is a numeral too, in brackets, in quotes, before a list word and before a verb that is no copula or letter-defining verb ('behandeln', 'wird'). An unspaced hyphen or en dash is the Bis-Strich, never a Gedankenstrich, so a copula, a sign, an arrow or a hyphenated compound after it joins too, as on main ('In Kapitel I–V ist', 'Phasen I–V →', 'Typ I–V-Kollagen', 'Kapitel II–X-Achse'). A run before a full stop stays as printed whole, as 'Kapitel I–V.' does (#996). A falling pair ('Kapitel III — II', 'III–II') is no range and stays as printed whole; before #1231 'III–II' read '3 bis 2'."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Kapitel I — II folgen." },
+    { kind = "paragraph", text = "Kapitel I—II folgen." },
+    { kind = "heading", text = "Teile II — IV" },
+    { kind = "paragraph", text = "Kapitel I — V behandeln die Grundlagen." },
+    { kind = "paragraph", text = "Kapitel I—V folgen." },
+    { kind = "paragraph", text = "Kapitel I-V folgen." },
+    { kind = "paragraph", text = "Teile I — X sind lang." },
+    { kind = "paragraph", text = "Kapitel I — V sowie VII folgen." },
+    { kind = "paragraph", text = "(Kapitel I — V)" },
+    { kind = "paragraph", text = "In Kapitel I – V wird die Methode erläutert." },
+    { kind = "paragraph", text = "In Kapitel I–V ist die Methode beschrieben." },
+    { kind = "paragraph", text = "Siehe 'Kapitel I – V' und ’Kapitel I – V’ dazu." },
+    { kind = "paragraph", text = "Siehe „Kapitel I — V“ dazu." },
+    { kind = "paragraph", text = "Phasen I–V → Phase VI." },
+    { kind = "paragraph", text = "Typ I–V-Kollagen wirkt." },
+    { kind = "paragraph", text = "Klassen I–V-Laser sind sicher." },
+    { kind = "paragraph", text = "Kapitel I–X + Anhang A folgen." },
+    { kind = "paragraph", text = "Siehe Kapitel II–X-Achse." },
+    { kind = "paragraph", text = "Kapitel I‐V, I‑V, I‒V, I―V und I−V folgen." },
+    { kind = "heading", text = "Kapitel I — V" },
+    { kind = "paragraph", text = "Siehe Kapitel I — V." },
+    { kind = "paragraph", text = "Kapitel III — II folgen." },
+    { kind = "paragraph", text = "Kapitel III–II folgen." },
+]
+expected = [
+    "Kapitel 1 bis 2 folgen.",
+    "Kapitel 1 bis 2 folgen.",
+    "Teile 2 bis 4",
+    "Kapitel 1 bis 5 behandeln die Grundlagen.",
+    "Kapitel 1 bis 5 folgen.",
+    "Kapitel 1 bis 5 folgen.",
+    "Teile 1 bis 10 sind lang.",
+    "Kapitel 1 bis 5 sowie 7 folgen.",
+    "(Kapitel 1 bis 5)",
+    "In Kapitel 1 bis 5 wird die Methode erläutert.",
+    "In Kapitel 1 bis 5 ist die Methode beschrieben.",
+    "Siehe 'Kapitel 1 bis 5' und ’Kapitel 1 bis 5’ dazu.",
+    "Siehe „Kapitel 1 bis 5“ dazu.",
+    "Phasen 1 bis 5 → Phase VI.",
+    "Typ 1 bis 5-Kollagen wirkt.",
+    "Klassen 1 bis 5-Laser sind sicher.",
+    "Kapitel 1 bis 10 + Anhang A folgen.",
+    "Siehe Kapitel 2 bis 10-Achse.",
+    "Kapitel 1 bis 5, 1 bis 5, 1 bis 5, 1 bis 5 und 1 bis 5 folgen.",
+    "Kapitel 1 bis 5",
+    "Siehe Kapitel I — V.",
+    "Kapitel III — II folgen.",
+    "Kapitel III–II folgen.",
+]
+
+[[case]]
+id = "de-a-lone-letter-after-a-dash-is-no-roman-numeral"
+audit = 0
+issue = 1231
+goal = "A lone I, V or X after a dash is a word, not the end of a range, where the dash cannot be a Bis-Strich or the letter is used as a word: the pair falls or stays level ('Kapitel II–I', any dash), or a spaced dash or an em dash, which may be a Gedankenstrich, is followed by the letter glued to a word or a formula ('X-Achse', 'X = 3'), or by the letter and a possessive, a copula or a letter-defining verb ('X ist hier klein', 'V steht für', 'V bezeichnet'). Then the run ends before the dash: the numerals before it are read, the dash and the word stay as printed (#1231; before, a spaced en dash read 'Kapitel 2 bis 10 ist' and '2 bis 10-Achse'). 'In Kapitel I – V ist die Methode beschrieben' is the cost: a spaced dash before 'V ist' reads as a Gedankenstrich."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Siehe Kapitel II — X ist hier klein." },
+    { kind = "paragraph", text = "Siehe Kapitel II – X ist hier klein." },
+    { kind = "paragraph", text = "Siehe Kapitel II — V steht für Volumen." },
+    { kind = "paragraph", text = "Siehe Kapitel II — X-Achse." },
+    { kind = "paragraph", text = "Siehe Kapitel II – X-Achse." },
+    { kind = "paragraph", text = "Siehe Kapitel II—X-Achse." },
+    { kind = "paragraph", text = "Siehe Kapitel II – X = 3 gilt." },
+    { kind = "paragraph", text = "Phase I — V bezeichnet das Volumen." },
+    { kind = "paragraph", text = "Kapitel IV — V ist kurz." },
+    { kind = "paragraph", text = "In Kapitel I – V ist die Methode beschrieben." },
+    { kind = "paragraph", text = "Kapitel II–I folgen." },
+    { kind = "paragraph", text = "Kapitel I — V. Müller zeigte es." },
+    { kind = "heading", text = "Kapitel I — Einleitung" },
+]
+expected = [
+    "Siehe Kapitel 2 — X ist hier klein.",
+    "Siehe Kapitel 2 – X ist hier klein.",
+    "Siehe Kapitel 2 — V steht für Volumen.",
+    "Siehe Kapitel 2 — X-Achse.",
+    "Siehe Kapitel 2 – X-Achse.",
+    "Siehe Kapitel 2—X-Achse.",
+    "Siehe Kapitel 2 – X gleich 3 gilt.",
+    "Phase 1 — V bezeichnet das Volumen.",
+    "Kapitel 4 — V ist kurz.",
+    "In Kapitel 1 – V ist die Methode beschrieben.",
+    "Kapitel 2–I folgen.",
+    "Kapitel I — V. Müller zeigte es.",
+    "Kapitel 1 — Einleitung",
+]
+
+[[case]]
 id = "de-a-sign-before-nx"
 audit = 0
 issue = 988
@@ -3593,6 +3814,27 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-number-after-a-tilde-and-a-full-stop"
+audit = 0
+issue = 1235
+goal = "After '~' or '∼' and a glued full stop, which the units step reads 'etwa ' with a space, a fraction, a thousands number, a range, a ratio and a comma decimal stay as printed, as a second run reads them after 'etwa .' (D-577): the '.' starts a decimal there, no full stop glued to a word, as it is after 'Prozent' ('ein Prozent.3 Viertel'). The point decimal 'A~.5' is read, as before (#1220)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Also A~.3/4 und A~.1.234 hier." },
+    { kind = "paragraph", text = "Also A~.3-5 und A~.1:2 hier." },
+    { kind = "paragraph", text = "Also A∼.3,5 und A ~.3/4 hier." },
+    { kind = "heading", text = "Also A~.3/4" },
+    { kind = "paragraph", text = "Also A~.5 und 1 %.3/4 hier." },
+]
+expected = [
+    "Also A etwa .3/4 und A etwa .1.234 hier.",
+    "Also A etwa .3-5 und A etwa .1:2 hier.",
+    "Also A etwa .3,5 und A etwa .3/4 hier.",
+    "Also A etwa .3/4",
+    "Also A etwa 0 Komma 5 und ein Prozent.3 Viertel hier.",
+]
+
+[[case]]
 id = "de-a-range-of-part-numbers-in-roman-numerals"
 audit = 0
 issue = 1010
@@ -3651,6 +3893,50 @@ expected = [
     "Es misst ein Kelvin",
     "Es misst [1]2 Kelvin hier.",
     "Es ist 3 mal ‒2 hier.",
+]
+
+[[case]]
+id = "de-a-citation-glued-to-a-number-said-as-a-word-is-never-read"
+audit = 0
+issue = 1232
+goal = "A citation glued to a number the units step reads as a word ('[2]1 K', 'ein Kelvin') goes even where a join word or 'in' before it would make it needed: 'und [2]1 K' reads 'und ein Kelvin', not 'und Quelle 2ein Kelvin' (#1032, #1232)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es misst 3 K und [2]1 K hier." },
+    { kind = "paragraph", text = "Es misst 3 K und [2]1 kg hier." },
+    { kind = "paragraph", text = "Es misst 3 K sowie [2]1 K hier." },
+    { kind = "heading", text = "Es misst 3 K und [2]1 K" },
+    { kind = "paragraph", text = "Es misst 3 K und [2]2 K hier." },
+]
+expected = [
+    "Es misst 3 Kelvin und ein Kelvin hier.",
+    "Es misst 3 Kelvin und ein Kilogramm hier.",
+    "Es misst 3 Kelvin sowie ein Kelvin hier.",
+    "Es misst 3 Kelvin und ein Kelvin",
+    "Es misst 3 Kelvin und [2]2 Kelvin hier.",
+]
+
+[[case]]
+id = "de-a-citation-glued-to-a-said-number-after-a-reference-word-or-a-removal"
+audit = 0
+issue = 1232
+goal = "After a reference word ('Ref.', 'Lit.') the citation glued to a number said as a word is needed and reads as the spaced form does, 'Quelle 2 ein Kelvin', with the space; a removal right before it leaves a space before the said number, so no word is glued to it ('und ein Kelvin', not 'undein Kelvin') (#1232)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Wie in Ref. [2]1 K gezeigt." },
+    { kind = "paragraph", text = "Wie in Lit. [2]1 K gezeigt." },
+    { kind = "paragraph", text = "Wie in Ref. [2] 1 K gezeigt." },
+    { kind = "paragraph", text = "Es misst 3 K und (Müller, 2019)[2]1 K hier." },
+    { kind = "paragraph", text = "Es misst (Müller, 2019)[2]1 K hier." },
+    { kind = "paragraph", text = "Es misst (Müller, 2019)[2] 1 K hier." },
+]
+expected = [
+    "Wie in Quelle 2 ein Kelvin gezeigt.",
+    "Wie in Quelle 2 ein Kelvin gezeigt.",
+    "Wie in Quelle 2 ein Kelvin gezeigt.",
+    "Es misst 3 Kelvin und ein Kelvin hier.",
+    "Es misst ein Kelvin hier.",
+    "Es misst ein Kelvin hier.",
 ]
 
 [[case]]
@@ -4080,6 +4366,27 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-tilde-after-a-read-fraction-or-power-and-a-brace-full-stop"
+audit = 0
+issue = 1234
+goal = "A '~' after a fraction or power read in words is read as after those words, as a second run reads it: 'ein halb etwa 2', 'x Quadrat etwa 2' (#1083). After '}' and a glued full stop with no word read before it, a ratio, fraction or range stays as printed, since a second run reads '.451' as a decimal there; after a power the units step reads ('m^{2}.' as 'Quadratmeter.') it is read (#1083, #1234)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Also 1/2 ~ 2 und x^2 ~ 2 hier." },
+    { kind = "paragraph", text = "Also 1/2 ~ 1/3 und 3/4~2 hier." },
+    { kind = "heading", text = "Also 1/2 ~ 2" },
+    { kind = "paragraph", text = "Es ist }.451:1 und }.3/4 und }.3-5 hier." },
+    { kind = "paragraph", text = "Es ist 5 m^{2}.45:1 hier." },
+]
+expected = [
+    "Also ein halb etwa 2 und x Quadrat etwa 2 hier.",
+    "Also ein halb etwa ein Drittel und 3 Viertel etwa 2 hier.",
+    "Also ein halb etwa 2",
+    "Es ist }.451:1 und }.3/4 und }.3-5 hier.",
+    "Es ist 5 Quadratmeter.45 zu 1 hier.",
+]
+
+[[case]]
 id = "de-a-glued-size-keeps-mal"
 audit = 0
 issue = 1037
@@ -4101,6 +4408,27 @@ blocks = [
 expected = [
     "Es hält 10 hoch 4 bis 10 hoch 6 Kelvin hier.",
     "Es hält 10 hoch 4 bis 10 hoch 6 Zellen hier.",
+]
+
+[[case]]
+id = "de-a-range-of-two-powers-of-ten-with-a-hyphen-is-read-whole"
+audit = 0
+issue = 1243
+goal = "A range of two powers of ten joined by a hyphen-minus with no space reads whole as the en dash form does: '10⁴-10⁶ K' is '10 hoch 4 bis 10 hoch 6 Kelvin', not '10⁴-10 hoch 6' (#822, #1243); split at a line end too. A number that only ends in 10 ('110⁴', '3,10⁴') is no power of ten: read as before."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es hält 10⁴-10⁶ K hier." },
+    { kind = "heading", text = "Von 10⁻⁴-10⁻⁶ K" },
+    { kind = "paragraph", text = "Es hält 10⁴-\n10⁶ Zellen hier." },
+    { kind = "paragraph", text = "Der Wert 110⁴-10⁶ ist seltsam, 210⁴-10⁶ auch." },
+    { kind = "paragraph", text = "Es ist 3,10⁴-10⁶ und 3.10⁴-10⁶ hier." },
+]
+expected = [
+    "Es hält 10 hoch 4 bis 10 hoch 6 Kelvin hier.",
+    "Von 10 hoch minus 4 bis 10 hoch minus 6 Kelvin",
+    "Es hält 10 hoch 4 bis 10 hoch 6 Zellen hier.",
+    "Der Wert 110⁴-10 hoch 6 ist seltsam, 210⁴-10 hoch 6 auch.",
+    "Es ist 3,10⁴-10 hoch 6 und 3.10⁴-10 hoch 6 hier.",
 ]
 
 [[case]]
@@ -4127,6 +4455,40 @@ expected = [
 ]
 
 [[case]]
+id = "de-links-a-full-stop-before-a-pointer-phrase-ends-the-sentence"
+audit = 0
+issue = 1230
+goal = "As in English: a full stop after a link that a lower-case pointer phrase with its own link follows ends the sentence (#1230)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Die Daten liegen unter https://a.org. siehe https://b.org. Dann mehr." },
+    { kind = "paragraph", text = "Die Daten liegen unter https://a.org. vgl. https://b.org. Dann mehr." },
+]
+expected = [
+    "Die Daten liegen. Dann mehr.",
+    "Die Daten liegen. Dann mehr.",
+]
+
+[[case]]
+id = "de-links-quotes-around-a-link-go-when-they-hold-punctuation-or-are-spaced-guillemets"
+audit = 0
+issue = 1245
+goal = "As in English: quotes that hold a removed link and the sentence's punctuation go with it, the punctuation read as after a bare link; spaced and single guillemets in both orders go too (#1245)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Der Code ist unter „https://a.org/code.“ verfügbar." },
+    { kind = "paragraph", text = "Der Code ist unter „https://a.org/code.“ Dann mehr." },
+    { kind = "paragraph", text = "Der Code liegt unter » https://a.org/code « bereit." },
+    { kind = "paragraph", text = "Der Code liegt unter ›https://a.org/code‹ bereit." },
+]
+expected = [
+    "Der Code ist verfügbar.",
+    "Der Code ist. Dann mehr.",
+    "Der Code liegt bereit.",
+    "Der Code liegt bereit.",
+]
+
+[[case]]
 id = "de-an-arrow-before-a-lone-negation-sign-stays-as-printed"
 audit = 0
 issue = 853
@@ -4143,6 +4505,25 @@ expected = [
     "Also A ⇒ ¬.",
     "Also A ⇔ ¬.",
     "Also A daraus folgt ¬B.",
+]
+
+[[case]]
+id = "de-an-arrow-before-a-negation-sign-and-a-citation-stays-as-printed"
+audit = 0
+issue = 1246
+goal = "As in English: a numeric citation after a negation sign is no operand, so the arrow stays as printed on both runs (#1246)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Also A ⇒ ¬[1]." },
+    { kind = "paragraph", text = "Also A ⇒ ¬[B]." },
+    { kind = "paragraph", text = "Also A ⇒ ¬[1,2; 3,4]." },
+    { kind = "paragraph", text = "Also A ⇒ ¬[1; 3],1." },
+]
+expected = [
+    "Also A ⇒ ¬.",
+    "Also A daraus folgt ¬[B].",
+    "Also A daraus folgt ¬[1 Komma 2; 3 Komma 4].",
+    "Also A daraus folgt ¬[1; 3],1.",
 ]
 
 [[case]]
