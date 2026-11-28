@@ -34,12 +34,14 @@ import errno
 import hashlib
 import json
 import os
+import re
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 from sci2audio.app.files import write_texts
-from sci2audio.output.names import clean, cut, retried
+from sci2audio.output.names import book_name, chapter_file, clean, cut, retried
 
 PROJECT = "project.json"
 PROJECT_FORMAT = "sci2audio-web-project"
@@ -97,6 +99,85 @@ def _numbered(name: str, number: int) -> str:
     suffix = f" ({number})"
     short = cut(name, NAME_CHARS - len(suffix), NAME_BYTES - len(suffix))
     return clean(short, "audiobook") + suffix
+
+
+@dataclass(frozen=True)
+class Shortened:
+    """The audiobook folder's and files' names that are not the ones the project would get
+    (#1040): the disk refused those, so they were made again from their old characters, or
+    as `audiobook`. Empty when the original names were used."""
+
+    folder: str = ""
+    files: tuple[str, ...] = ()
+
+    def __bool__(self) -> bool:
+        return bool(self.folder or self.files)
+
+
+_NUMBER = re.compile(r" \((\d+)\)$")
+_CHAPTER_REST = re.compile(r"\d{2,} (.*)\.(?:mp3|srt|vtt)", re.S)
+
+
+def shortened_names(
+    project_name: str | None,
+    folder: Path,
+    title: str,
+    chapters: Sequence[str],
+    files: Iterable[str],
+) -> Shortened:
+    """The names in `folder` that a refused name made (#1040), worked out each time from
+    the names alone, so no record keeps them. `project_name` is None for a folder made
+    before projects had one (#469): its name is never judged. A file is named only when
+    its name is the retried form of the book's `title` or of one of `chapters`, never just
+    because it is not recognised: a page without the chapters' titles says nothing wrong."""
+    shortened_folder = ""
+    if project_name is not None and not _project_folder(folder.name, project_name):
+        shortened_folder = folder.name
+    book, again = book_name(title), retried(title, "audiobook")
+    found = tuple(name for name in files if _retried_file(name, book, again, chapters))
+    return Shortened(shortened_folder, found)
+
+
+def _project_folder(name: str, project_name: str) -> bool:
+    if name == project_name:
+        return True
+    numbered = _NUMBER.search(name)
+    return numbered is not None and name == _numbered(project_name, int(numbered.group(1)))
+
+
+def _retried_file(name: str, book: str, again: str, chapters: Sequence[str]) -> bool:
+    def whole(base: str) -> bool:  # the M4B, the book's MP3, the subtitles, the read-along
+        return name.startswith((f"{base}.", f"{base} (partial)."))
+
+    if whole(book):
+        return False
+    if again != book and whole(again):
+        return True
+    head = _in_chapter(book)
+    part = _chapter_part(name, head)
+    if part is None:
+        other = _in_chapter(again)
+        # the book's part of a chapter's name was retried
+        return other != head and _chapter_part(name, other) is not None
+    # cut to fit, a chapter's part of the name is the start of its cleaned title
+    return any(
+        retried(chapter, "chapter").startswith(part)
+        and not clean(chapter, "chapter").startswith(part)
+        for chapter in chapters
+    )
+
+
+def _in_chapter(book: str) -> str:
+    """The start a chapter's file name gets from the book's name: `names.chapter_file`
+    makes it, so it stays the one output writes."""
+    return chapter_file(book, 1, 1, "x").removesuffix(" - 01 x.mp3")
+
+
+def _chapter_part(name: str, head: str) -> str | None:
+    if not name.startswith(f"{head} - "):
+        return None
+    rest = _CHAPTER_REST.fullmatch(name, len(head) + 3)
+    return None if rest is None else rest.group(1)
 
 
 # ---- the record -------------------------------------------------------------------------

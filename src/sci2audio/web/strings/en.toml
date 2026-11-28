@@ -259,6 +259,11 @@ cancelled = "The job was cancelled."
 reused.one = "1 sentence reused from an earlier run."
 reused.other = "{n} sentences reused from an earlier run."
 
+[renamed]  # a name the disk refused, made again shorter (#1040)
+folder = "The disk refused the folder name the project would get, so the audiobook folder is named {name}."
+files.one = "The disk refused the original name of 1 file, so it got a shorter name:"
+files.other = "The disk refused the original names of {n} files, so they got shorter names:"
+
 [book]  # the whole audiobook as one file, built on request (#725)
 summary = "Download the audiobook…"
 summary_named = "Download {name} as one file…"

@@ -4,7 +4,9 @@ browser tests (`tests/browser/test_flow.py`, `test_prepare.py`) drive the same p
 
 from __future__ import annotations
 
+import errno
 import html
+import os
 import re
 import threading
 import time
@@ -14,6 +16,7 @@ from typing import Any
 import pytest
 from audio_fakes import FakeVoice
 from fastapi.testclient import TestClient
+from output_helpers import refuse_newer_names
 from web_helpers import (  # noqa: F401
     ORIGIN,
     book_folder,
@@ -803,3 +806,121 @@ def test_the_german_strings_of_the_confirm_and_the_kept_line() -> None:
     assert de("making.free_now") == "Sprachzwischenspeicher löschen"
     assert de("making.kept_replace").startswith("Die bisher gesprochenen Sätze bleiben erhalten.")
     assert "{size}" not in de("making.free_goes", size="2 MB")
+
+
+# --- a name the disk refused, told on the card and the page (#1040) ----------------------
+
+SHAKING = "\U0001fae8"  # Unicode 15.0: newer than an older Mac's table
+
+
+def refuse_folders(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An output disk that refuses a folder name holding the newer character (#584)."""
+    real = os.mkdir
+
+    def mkdir(path: Any, mode: int = 0o777, *args: Any, **kwargs: Any) -> None:
+        if SHAKING in os.path.basename(os.fspath(path)):
+            raise OSError(errno.EILSEQ, "Illegal byte sequence", os.fspath(path))
+        real(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(os, "mkdir", mkdir)
+
+
+def made(tmp_path: Path, name: str, language: str = "en") -> tuple[Any, TestClient, str]:
+    """A finished audiobook of the paper opened as `name`; the app, its client and the
+    document's id."""
+    app, client = server(tmp_path, FakeVoice())
+    client.cookies.set("sci2audio-language", language)
+    doc = upload(client, paper_bytes(), name)
+    assert wait(client, start(client, doc["id"]))["state"] == "done"
+    return app, client, str(doc["id"])
+
+
+def done_card(app: Any, document: str, language: str = "en") -> dict[str, Any]:
+    state = app.state.sci2audio
+    found = state.store.get(document)
+    job = pages._latest_audio(state, document)
+    assert found is not None
+    assert job is not None
+    return pages.making_card(state, strings(language), job, found)
+
+
+def notice(page: str) -> str:
+    found = re.search(r'<div class="callout[^"]*" id="renamed">.*?</div></div>', page, re.S)
+    assert found, "no notice on the page"
+    return words(html.unescape(found.group(0))).strip()
+
+
+def test_the_original_names_tell_nothing(tmp_path: Path) -> None:
+    app, client, doc = made(tmp_path, f"paper {SHAKING}.pdf")
+    assert not done_card(app, doc)["renamed"]
+    assert 'id="renamed"' not in client.get(f"/documents/{doc}").text
+
+
+@pytest.mark.parametrize(
+    ("language", "said"),
+    [
+        (
+            "en",
+            "The disk refused the folder name the project would get, so the audiobook "
+            "folder is named paper.",
+        ),
+        (
+            "de",
+            "Der Datenträger hat den Ordnernamen des Projekts abgelehnt, deshalb heißt der "
+            "Hörbuchordner paper.",
+        ),
+    ],
+)
+def test_a_folder_with_a_retried_name_is_named_on_the_card(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, language: str, said: str
+) -> None:
+    refuse_folders(monkeypatch)
+    app, client, doc = made(tmp_path, f"paper {SHAKING}.pdf", language)
+    renamed = done_card(app, doc, language)["renamed"]
+    assert (renamed.folder, renamed.files) == ("paper", ())
+    page = client.get(f"/documents/{doc}").text
+    assert notice(card(page)) == said
+    assert page.count('id="renamed"') == 1  # on the card, not again under it
+
+
+@pytest.mark.parametrize(
+    ("language", "said"),
+    [
+        ("en", "The disk refused the original names of {n} files, so they got shorter names:"),
+        (
+            "de",
+            "Der Datenträger hat die ursprünglichen Namen von {n} Dateien abgelehnt, "
+            "deshalb haben sie kürzere Namen:",
+        ),
+    ],
+)
+def test_files_with_retried_names_are_named_on_the_card(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, language: str, said: str
+) -> None:
+    refuse_newer_names(monkeypatch, SHAKING)
+    app, client, doc = made(tmp_path, f"paper {SHAKING}.pdf", language)
+    renamed = done_card(app, doc, language)["renamed"]
+    job = pages._latest_audio(app.state.sci2audio, doc)
+    assert job is not None
+    files = [f["name"] for f in job.snapshot()["files"]]
+    assert renamed.folder == ""
+    assert files
+    assert sorted(renamed.files) == sorted(files)
+    assert all(SHAKING not in name and name.startswith("paper") for name in files)
+    text = notice(card(client.get(f"/documents/{doc}").text))
+    assert text.startswith(said.format(n=len(files)))
+    assert all(name in text for name in files)
+
+
+def test_the_page_names_them_while_they_differ_after_a_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    refuse_folders(monkeypatch)
+    _, _, doc = made(tmp_path, f"paper {SHAKING}.pdf")
+    _, restarted = server(tmp_path, FakeVoice())  # the next run: no job, the record stays
+    page = restarted.get(f"/documents/{doc}").text
+    assert 'id="making"' not in page
+    assert notice(page).startswith("The disk refused the folder name")
+    # the folder moved away from where it was made: nothing to tell about it any more
+    (tmp_path / "out" / "paper").rename(tmp_path / "out" / f"paper {SHAKING}")
+    assert 'id="renamed"' not in restarted.get(f"/documents/{doc}").text

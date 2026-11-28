@@ -14,6 +14,7 @@ from typing import Any
 import platformdirs
 import pytest
 from audio_fakes import FakeVoice
+from output_helpers import refuse_newer_names
 from pdf_maker import Text, make_pdf
 from project_helpers import can_link
 from test_web_player import make, player_data, server, work_of
@@ -26,6 +27,7 @@ from web_helpers import (
     wait,
 )
 
+from sci2audio.output import OutputSettings, audiobook_targets
 from sci2audio.output.names import older
 from sci2audio.web import create_app, project
 from sci2audio.web.config import server_config
@@ -36,10 +38,12 @@ from sci2audio.web.project import (
     PROJECT,
     AudiobookFile,
     ProjectError,
+    Shortened,
     audiobook_folder,
     folder_name,
     read_project,
     record_files,
+    shortened_names,
 )
 
 pytestmark = pytest.mark.usefixtures("offline")
@@ -543,3 +547,79 @@ def test_r3_an_audiobook_made_before_its_own_folder_plays_and_stays(tmp_path: Pa
     assert sorted(p.name for p in book.iterdir()) == sorted(flat)
     assert {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()} == flat
     assert client.get(f"/documents/{doc}/listen").text.count('class="s"') > 0
+
+
+# ---- a name the disk refused, told to the person (#1040) ---------------------------------
+
+SHAKING = "\U0001fae8"  # Unicode 15.0: newer than an older Mac's table
+TITLE = f"Tones {SHAKING} study"
+CHAPTERS = ("Introduction", f"Results {SHAKING} here")
+ALL = OutputSettings(mp3=True, m4b=True, subtitles=True)
+
+
+def _written(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, refuse: bool) -> list[str]:
+    """The names output gives this book's files in a folder that accepts every name, or
+    in one whose file system refuses the newer character (#493)."""
+    folder = tmp_path / ("old" if refuse else "new")
+    folder.mkdir()
+    if refuse:
+        refuse_newer_names(monkeypatch, SHAKING)
+    named = audiobook_targets(folder, TITLE, CHAPTERS, ALL)
+    paths = [*named.mp3s, named.m4b, *named.subtitles, named.readalong]
+    return [path.name for path in paths if path is not None]
+
+
+def test_the_original_names_tell_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    files = _written(tmp_path, monkeypatch, refuse=False)
+    assert any(SHAKING in name for name in files)
+    folder = tmp_path / f"paper {SHAKING}"
+    found = shortened_names(f"paper {SHAKING}", folder, TITLE, CHAPTERS, files)
+    assert found == Shortened("", ())
+    assert not found
+
+
+def test_a_numbered_folder_of_the_project_s_name_is_its_own_name() -> None:
+    assert not shortened_names("paper", Path("/out/paper (2)"), "paper", (), ())
+    assert not shortened_names("paper (2)", Path("/out/paper (2)"), "paper", (), ())
+    long = "y" * NAME_CHARS
+    assert not shortened_names(long, Path(f"/out/{'y' * (NAME_CHARS - 4)} (2)"), long, (), ())
+
+
+@pytest.mark.parametrize("folder", ["paper", "paper (3)", "audiobook", "audiobook (2)"])
+def test_a_folder_with_a_retried_name_is_named(folder: str) -> None:
+    found = shortened_names(f"paper {SHAKING}", Path("/out") / folder, "paper", (), ())
+    assert found == Shortened(folder, ())
+
+
+def test_files_with_retried_names_are_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = _written(tmp_path, monkeypatch, refuse=False)
+    files = _written(tmp_path, monkeypatch, refuse=True)
+    assert not any(SHAKING in name for name in files)
+    found = shortened_names("Tones", tmp_path / "Tones", TITLE, CHAPTERS, files)
+    assert found.folder == ""
+    # every file holds the book's name, so every one was retried
+    assert set(found.files) == set(files) - set(original)
+    assert len(found.files) == len(files)
+
+
+def test_only_a_chapter_s_retried_files_are_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    title = "Tones study"
+    folder = tmp_path / "old"
+    folder.mkdir()
+    refuse_newer_names(monkeypatch, SHAKING)
+    named = audiobook_targets(folder, title, CHAPTERS, ALL)
+    files = [p.name for p in (*named.mp3s, named.m4b, *named.subtitles, named.readalong) if p]
+    found = shortened_names("Tones study", folder, title, CHAPTERS, files)
+    second = named.mp3s[1].name
+    assert second == "Tones study - 02 Results here.mp3"
+    assert found.files == (second, second.replace(".mp3", ".srt"), second.replace(".mp3", ".vtt"))
+
+
+def test_a_file_named_otherwise_is_never_said_to_be_retried() -> None:
+    # without the chapters' titles nothing can be told: nothing is said
+    assert not shortened_names("Tones", Path("/out/Tones"), "Tones", (), ["Tones - 01 x.mp3"])
+    assert not shortened_names("Tones", Path("/out/Tones"), "Tones", (), ["notes.txt"])

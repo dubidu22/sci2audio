@@ -11,10 +11,13 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from output_helpers import refuse_newer_names
 from pdf_maker import glyph_number_pdf, joined_pdf, twin_pdf
 from playwright.sync_api import Page, expect
 from test_flow import open_paper
 from test_shell import HIGHLIGHTED, axe_with_dark_chosen, scrolls_sideways
+from test_web_prepare import SHAKING, refuse_folders
+from web_helpers import paper_bytes
 
 from conftest import Hold, Live, axe_problems, check_axe, settled
 from sci2audio.web.i18n import COOKIE
@@ -196,3 +199,35 @@ def test_pages_read_from_letter_shapes_are_named_and_the_audiobook_can_be_made(
         "Fehler enthalten."
     )
     check_axe(page, "prepare, letters recognised from their shapes, German")
+
+
+def test_a_folder_and_files_with_names_the_disk_refused_are_named(
+    signed_in: Page, live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1040: the finished card names the folder and the files the disk gave shorter
+    names, light and dark, in English and German; axe finds nothing."""
+    page = signed_in
+    live.install_voice()
+    refuse_folders(monkeypatch)
+    refuse_newer_names(monkeypatch, SHAKING)
+    paper = {"name": f"paper {SHAKING}.pdf", "mimeType": "application/pdf", "buffer": paper_bytes()}
+    page.set_input_files("#file", files=[paper])
+    page.get_by_role("button", name="Open and analyse").click()
+    page.wait_for_url(re.compile(r"/documents/[0-9a-f]{16}"))
+    expect(page.locator("#summary")).to_be_visible()
+    settled(page)
+    expect(page.locator("#renamed")).to_have_count(0)  # nothing made yet: nothing to tell
+    page.get_by_role("button", name="Make the audiobook").click()
+    expect(page.locator("#making[data-state=done]")).to_have_count(1, timeout=60_000)
+    notice = page.locator("#making #renamed")
+    expect(notice).to_contain_text(
+        "The disk refused the folder name the project would get, so the audiobook folder is "
+        "named paper."
+    )
+    expect(notice).to_contain_text("so they got shorter names:")
+    expect(notice.locator("li").first).to_have_text(re.compile(r"^paper - 01 "))
+    check_axe(page, "prepare, a finished job with shortened names")
+    page.context.add_cookies([{"name": COOKIE, "value": "de", "url": live.url}])
+    page.reload()
+    expect(notice).to_contain_text("deshalb heißt der Hörbuchordner paper.")
+    check_axe(page, "prepare, a finished job with shortened names, German")
