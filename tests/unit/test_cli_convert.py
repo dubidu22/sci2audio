@@ -417,7 +417,7 @@ def test_with_script_takes_an_audiobook_with_a_sentence_the_voice_could_not_spea
     tmp_path: Path, source: Path
 ) -> None:
     """A skipped sentence is never in the chunk cache: the chapter is timed without it, as
-    the audiobook holds it (#1252 review)."""
+    the audiobook holds it (#1252)."""
     out = tmp_path / "b"
     cli = Cli(tmp_path, voice=FakeVoice(fail_on=lambda text: "third" in text))
     assert cli("convert", source, "-o", out, "-q").code == 0
@@ -434,7 +434,7 @@ def test_with_script_on_the_finished_audiobook_keeps_the_chapters_the_file_lacks
     cli: Cli, source: Path, tmp_path: Path
 ) -> None:
     """`--chapters 1,9` on a one-chapter file: the script written beside the finished
-    audiobook warns of chapter 9 as a whole run does (#810, #1252 review)."""
+    audiobook warns of chapter 9 as a whole run does (#810, #1252)."""
     out = tmp_path / "b"
     assert cli("convert", source, "-o", out, "-q", "--chapters", "1,9").code == 0
     result = cli("convert", source, "-o", out, "-q", "--with-script", "--chapters", "1,9")
