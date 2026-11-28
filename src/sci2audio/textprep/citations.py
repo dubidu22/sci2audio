@@ -102,7 +102,8 @@ class CitationWords:
     page_lead: str = r"pp?\.|pages?"
     page_words: tuple[str, str] = ("page", "pages")
     # a join word that reads twice when it stands before and after a removal (#628, #847):
-    # the links step's join words, so a link before or after the citation reads alike (#1248)
+    # every word that joins as "and" and "or" do, "&" and "nor" too, whichever side of the
+    # citation a removed link stands on (#1248)
     join_words: str = r"and|or|nor|&"
     # German writes every noun with a capital: a capital word before a year bracket names an
     # author only after one of these words (or at a sentence start), not after an article or
@@ -1297,7 +1298,12 @@ class _Rules:
         if node.open in self._paired:
             return []  # a later bracket of a list: decided with the first (#257, #414)
         self._numbered.add(node.open)
-        if glued_number:  # and so said as a word
+        window = max(0, node.open - _LOOK_BACK)
+        # judged on the words before it as a second run sees them, past the removals
+        before = text[window : min(edge, node.open)].rstrip()
+        previous = before.split()[-1] if before.split() else ""
+        at_ref_word = previous.lower() in self.words.refs or previous in self.words.ref_words
+        if glued_number and not at_ref_word:  # and so said as a word
             # read, it would glue to the word ("und Quelle 2ein Kelvin"): it goes even where
             # the sentence needs it, as the glued word starts what a second run reads (#1232)
             what = "citation key" if keys else "numeric citation"
@@ -1308,14 +1314,10 @@ class _Rules:
         if listed is not None:
             end = listed[-1].close + 1
             inside = self._insides[node.open]
-        window = max(0, node.open - _LOOK_BACK)
-        # judged on the words before it as a second run sees them, past the removals
-        before = text[window : min(edge, node.open)].rstrip()
-        previous = before.split()[-1] if before.split() else ""
         printed = _printed(text[node.open : end])
         word = re.sub(r"\A\W*\d*", "", previous).lower()  # "8See" -> "see", "(see" -> "see"
         start = node.open
-        if previous.lower() in self.words.refs or previous in self.words.ref_words:
+        if at_ref_word:
             start = window + len(before) - len(previous)
             if edge < node.open:
                 # "Ref. (see https://x.org) [3, 4]": the reading takes the place of "Ref." and
@@ -1364,6 +1366,9 @@ class _Rules:
         reason = f'citation "{printed}" is part of the sentence: read as "{spoken}" (TP-04)'
         if edge < node.open and not text[start - 1 : start].isspace():
             spoken = " " + spoken  # the removal before took the space: "and (Smith, 2019)[12]"
+        if glued_number:
+            # "Ref. [2]1 K" reads as "Ref. [2] 1 K" does: "Quelle 2 ein Kelvin" (#1232)
+            spoken += " "
         return [(start, end, EditKind.REPLACE, spoken, reason)]
 
     def _bracket_lists(self, text: str, roots: list[_Bracket]) -> dict[int, list[_Bracket]]:
@@ -1988,9 +1993,18 @@ class _Rules:
         return found is not None and found.start == position and found.words[:1].isalpha()
 
     def _glued_word(self, text: str, position: int) -> bool:
-        """True if a word stands right at `position`, past the removed links that start there."""
+        """True if a word stands right at `position`, past the removed links that start there,
+        or past a square bracket glued to a number said as a word, which goes too:
+        "(Müller, 2019)[2]1 K" reads "ein Kelvin" after the space before it (#1232)."""
         while not self.links_read and position in self._link_ends:
             position = self._link_ends[position]
+        square = _SQUARE.match(text, position)
+        if (
+            square is not None
+            and _NUMBER_GLUED_AFTER.match(text, square.end())
+            and self._said_as_a_word(text, square.end())
+        ):
+            return True
         return text[position : position + 1].isalnum()
 
 
