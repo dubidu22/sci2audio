@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 from audio_fakes import FakeVoice
+from test_web_library import rail_of, row_of
 from test_web_listen_growing import GATE_TEXT, TITLES, three_chapters
 from test_web_player import player_data, server, work_of
 from test_web_position import Waiting
@@ -174,6 +175,46 @@ def test_the_listen_page_offers_a_deleted_chapter_again_and_the_tab_leads_there(
     head = head.split("</header>")[0]
     assert f'<a href="/documents/{doc}/listen" id="tab-listen">' in head
     assert 'class="tab-off"' not in head
+
+
+@pytest.mark.parametrize(
+    ("language", "partly"),
+    [("en", "2 of 3 chapters ready"), ("de", "2 von 3 Kapiteln bereit")],
+)
+def test_a_finished_book_with_a_chapter_file_deleted_reads_partly_in_the_library(
+    tmp_path: Path, language: str, partly: str
+) -> None:
+    """#1304 (ruled by Colin): the library row and the rail's "Reading and recent" show the
+    "partly" chip of a part-made book (#1066), as the document page lists the chapters
+    still made; the row still leads to the document page, since nothing plays (#1260)."""
+    client, config, doc, _gate = project(tmp_path, [0, 1, 2])
+    client.cookies.set("sci2audio-language", language)
+    client.get(f"/documents/{doc}/listen")  # opened: on the shelf
+    (book_folder(config.output_folder) / "paper - 02 Methods.mp3").unlink()
+    page = client.get("/").text
+    row = row_of(page, doc)
+    assert '<span class="chip ready" data-state="partly">' in row
+    assert partly in row
+    assert f'href="/documents/{doc}/listen"' not in row
+    assert f'href="/documents/{doc}"' in row
+    shelf = rail_of(page)
+    assert partly in shelf
+    assert f'href="/documents/{doc}"' in shelf
+
+
+def test_a_finished_book_with_every_chapter_file_deleted_reads_as_analysed(
+    tmp_path: Path,
+) -> None:
+    """#1304: with every chapter's file gone nothing is made, so the #1260 reading stays."""
+    client, config, doc, _gate = project(tmp_path, [0, 1, 2])
+    client.get(f"/documents/{doc}/listen")
+    for mp3 in book_folder(config.output_folder).glob("*.mp3"):
+        mp3.unlink()
+    page = client.get("/").text
+    row = row_of(page, doc)
+    assert '<span class="chip idle" data-state="analysed">' in row
+    assert "chapters ready" not in row
+    assert "Checked, no audio yet" in rail_of(page)
 
 
 def test_with_the_read_along_file_deleted_nothing_is_offered_and_the_tab_reads_no_audio(

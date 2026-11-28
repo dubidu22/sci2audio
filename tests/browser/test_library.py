@@ -17,6 +17,7 @@ from urllib.parse import urlencode
 
 import pytest
 from playwright.sync_api import Page, Route, expect
+from test_add_chapters import first_chapter_only
 from test_keyboard import press_on
 from test_making_progress import PDF as THREE_CHAPTERS
 from test_making_progress import second_chapter_fails  # noqa: F401 - fixture
@@ -498,3 +499,30 @@ def test_after_a_restart_a_part_made_book_is_partly_listenable(
         expect(chip).to_have_text("1 von 3 Kapiteln bereit")
         check_axe(page, "de: library after a restart, chapter 1 of 3 playable")
         page.goto(f"{second.url}/language?language=en&back=/")
+
+
+def test_a_finished_book_with_a_chapter_file_deleted_is_partly_ready(
+    signed_in: Page, live: Live
+) -> None:
+    """#1304 (ruled by Colin): a finished book with one chapter's MP3 deleted shows the
+    "partly" chip in the library and on the shelf, in English and German; its row leads to
+    the document page, since the book does not play as a whole (#1260)."""
+    page = signed_in
+    document = first_chapter_only(page, live, left_out=())
+    (methods,) = Path(live.config.output_folder).rglob("* - 02 Methods.mp3")
+    methods.unlink()
+    page.goto(f"{live.url}/")
+    row = page.locator(f"#row-{document}")
+    chip = row.locator(".chip")
+    recent = page.locator(f'a.recent[href="/documents/{document}"]')
+    expect(chip).to_have_attribute("data-state", "partly")
+    expect(chip).to_have_text("2 of 3 chapters ready")
+    expect(chip.locator("svg")).to_have_count(1)  # an icon beside the words
+    expect(row.locator("a.title")).to_have_attribute("href", f"/documents/{document}")
+    expect(recent).to_contain_text("2 of 3 chapters ready")
+    check_axe(page, "library with a finished book's chapter file deleted")
+    page.goto(f"{live.url}/language?language=de&back=/")
+    expect(chip).to_have_text("2 von 3 Kapiteln bereit")
+    expect(recent).to_contain_text("2 von 3 Kapiteln bereit")
+    check_axe(page, "de: library with a finished book's chapter file deleted")
+    page.goto(f"{live.url}/language?language=en&back=/")

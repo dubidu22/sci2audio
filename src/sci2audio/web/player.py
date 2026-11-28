@@ -795,11 +795,12 @@ class ChapterStates:
     """Which of the document's chapters are made (#726): `made` those whose files the
     chapter record names and vouches for where the audiobook is, `coming` those the running
     audio job is still to speak, `folder` where the audiobook is (a chapter added later
-    goes there too)."""
+    goes there too), `planned` every chapter the record has made or was asked for."""
 
     made: frozenset[int]
     coming: frozenset[int]
     folder: Path
+    planned: frozenset[int] = frozenset()
 
     def of(self, index: int) -> str:
         """ "generated", "generating" or "not-generated"."""
@@ -835,7 +836,8 @@ def chapter_states(
     if not made:
         return None
     coming = frozenset(record.planned) - made if running else frozenset()
-    return ChapterStates(made, coming, folder)
+    planned = frozenset(c.index for c in record.chapters) | frozenset(record.planned)
+    return ChapterStates(made, coming, folder, planned)
 
 
 def _recorded_folder(record: ChapterRecord, folders: Iterable[Path | None]) -> Path | None:
