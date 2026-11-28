@@ -134,3 +134,54 @@ def cancel_once_ended(folder: Path, cancel: threading.Event) -> threading.Thread
     thread = threading.Thread(target=watch, daemon=True)
     thread.start()
     return thread
+
+
+def logs_then_returns(value: int) -> int:
+    """Log what a reader child logs (#1258): sci2audio's own warning, a library's warning
+    and a library's error, then give back `value`."""
+    import logging
+
+    logging.getLogger("sci2audio.extraction.pdf").warning("own warning in the reader child")
+    logging.getLogger("pypdfium2._helpers").warning("library warning in the reader child")
+    logging.getLogger("pypdfium2._helpers").error("library error in the reader child")
+    return value
+
+
+def started_as_frozen(
+    send: Any, target: Callable[..., Any], args: tuple[Any, ...], memory: int, step: float
+) -> None:
+    """In place of `isolate._child` (#1258): a frozen build runs the program's `main` again
+    in each child, which sets up the logging before the child's own code runs."""
+    from sci2audio.app import own_warnings_only
+
+    own_warnings_only()
+    isolate._child(send, target, args, memory, step)
+
+
+def logs_from_a_thread(count: int) -> str:
+    """Log `count` long errors from a second thread while this one reports steps, then
+    give back a large result: every message must cross the pipe whole (#1258)."""
+    import logging
+
+    def chatter() -> None:
+        for n in range(count):
+            logging.getLogger("pypdfium2").error("%d %s", n, "é" * 20_000)
+
+    thread = threading.Thread(target=chatter)
+    thread.start()
+    for n in range(count):
+        isolate.report(f"page {n} of {count}")
+    thread.join()
+    return "ü" * 200_000
+
+
+def logs_what_cannot_cross_as_it_is() -> int:
+    """Records that cannot be pickled as they are, and one whose format does not fit its
+    arguments (#1258)."""
+    import logging
+
+    log = logging.getLogger("sci2audio.extraction.pdf")
+    log.warning("with a lock in extra", extra={"lock": threading.Lock()})
+    log.warning("an argument that cannot be pickled: %s", threading.Lock())
+    log.warning("a number: %d", "not a number")
+    return 1
