@@ -2931,6 +2931,31 @@ utterances = [
 ]
 
 [[case]]
+id = "de-label-again-after-a-glued-bracket"
+audit = 0
+issue = 615
+goal = "Eine Klammer oder ein Anführungszeichen direkt vor dem Wort gehört nicht zum Wort: '(Absatz 2. Absatz 3)', '[Absatz 2. Absatz 3]', '„Absatz 2. Absatz 3“' und '(Abs. 2. Abs. 3)' enden nach '2.' wie ohne Klammer, beim ersten und beim zweiten Lauf."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt (Absatz 2. Absatz 3) hier. Es gilt [Absatz 2. Absatz 3] hier." },
+    { kind = "paragraph", text = "Es gilt „Absatz 2. Absatz 3“ hier. Es gilt (Abs. 2. Abs. 3) hier." },
+]
+expected = [
+    "Es gilt (Absatz 2. Absatz 3) hier. Es gilt [Absatz 2. Absatz 3] hier.",
+    "Es gilt „Absatz 2. Absatz 3“ hier. Es gilt (Absatz 2. Absatz 3) hier.",
+]
+utterances = [
+    "Es gilt (Absatz 2.",
+    "Absatz 3) hier.",
+    "Es gilt [Absatz 2.",
+    "Absatz 3] hier.",
+    "Es gilt „Absatz 2.",
+    "Absatz 3“ hier.",
+    "Es gilt (Absatz 2.",
+    "Absatz 3) hier.",
+]
+
+[[case]]
 id = "de-long-sentence-not-cut-inside-a-reading"
 audit = 0
 issue = 482

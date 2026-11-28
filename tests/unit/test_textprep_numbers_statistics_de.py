@@ -846,6 +846,14 @@ def test_a_dotted_date_glued_to_a_dash_reads_the_same_on_a_second_run(
         # the label is an abbreviation read first ("Kap." as "Kapitel", #478)
         ("Es gilt Satz 2. Satz 3 hier.", "Es gilt Satz 2. Satz 3 hier."),
         ("Siehe Kap. 2. Kap. 3 folgt.", "Siehe Kapitel 2. Kapitel 3 folgt."),
+        # ... and with a bracket or quote glued before the first label (#615)
+        ("Es gilt (Absatz 2. Absatz 3) hier.", "Es gilt (Absatz 2. Absatz 3) hier."),
+        ("Es gilt [Absatz 2. Absatz 3] hier.", "Es gilt [Absatz 2. Absatz 3] hier."),
+        (
+            "Es gilt \u201eAbsatz 2. Absatz 3\u201c hier.",
+            "Es gilt \u201eAbsatz 2. Absatz 3\u201c hier.",
+        ),
+        ("Es gilt (Abs. 2. Abs. 3) hier.", "Es gilt (Absatz 2. Absatz 3) hier."),
     ],
 )
 def test_german_ranges_and_dotted_numbers_read_the_same_on_a_second_run(
