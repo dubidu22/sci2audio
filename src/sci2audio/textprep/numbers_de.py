@@ -23,7 +23,11 @@ reason quotes the printed text (in English, as every reason in the report).
 - N-de-10: Roman numerals after a keyword ("Kapitel IV" is "Kapitel 4").
 
 The statistics step reads the comparison signs (statistics_de.py); units, %, ×, ≈ and µ are
-the units step's (#113).
+the units step's (#113). One reading of the units step's is proposed here, for English too
+(`tildes_read_after`, used by numbers.py): a "~" after a number this step reads in words, which
+the units step leaves after the printed digits and reads after the words ("1/2 ~ 2" is "ein
+halb etwa 2", #1234). The dashes of a run of Roman numerals are decided here for both languages
+too (`dash_run_read`, #1231), so one rule holds for every dash in each.
 
 Every rule decides the same on the printed text and on the script a run made of it, so a second
 run changes nothing. Where a reading would give another rule or step something new to read, the
@@ -37,7 +41,7 @@ from __future__ import annotations
 
 import calendar
 import re
-from collections.abc import Container
+from collections.abc import Container, Sequence
 from functools import cache
 
 from sci2audio.textprep.notation import (
@@ -249,9 +253,12 @@ _STOP = (
 )
 # ... or, for a comma decimal, a thousands number, a range, a fraction or a ratio, after a full
 # stop glued to a symbol the units step may read as a word: "1 %.452,5" is "ein Prozent.452,5"
-# after it, "1 %.3/4" "ein Prozent.3/4". The rules check that it does (`_AfterNumber.
-# unit_ends_at`, `_symbol_left`): "%.452,5", with no number before the "%", stays (#1082, #1083)
-_STOP_OR_SYMBOL = "(?:" + _STOP + r"|(?<=[^\w\s.]\.)(?P<symbol>))"
+# after it, "1 %.3/4" "ein Prozent.3/4". The rules check that it reads a word glued to the stop
+# (`_AfterNumber.word_ends_at`, `_symbol_left`): "%.452,5", with no number before the "%",
+# stays (#1082, #1083), and so does "A~.3/4", whose "~" is "etwa " with a space, before which
+# a second run sees a decimal point (#1235). The symbol is looked for first, so "}." after a
+# brace is asked too: "m^{2}." is "Quadratmeter.", a lone "}." stays (#1234)
+_STOP_OR_SYMBOL = r"(?:(?<=[^\w\s.]\.)(?P<symbol>)|" + _STOP + ")"
 
 
 @cache
@@ -342,7 +349,7 @@ def _decimals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         if _GLUED_MINUS.match(text, max(0, match.start() - 2), match.start()):
             continue  # "10−412,5": an exponent or a sum, not "minus 412 Komma 5" on its own
         if match["symbol"] is not None:
-            if not after.unit_ends_at(match.start() - 1):
+            if not after.word_ends_at(match.start() - 1):
                 continue  # "%.452,5": "452 Komma 5" would leave "%.452", a decimal next time
         elif _LEADING_POINT.search(text, max(0, match.start() - 2), match.start()):
             continue  # "}.452,5": "452 Komma 5" would leave ".452", a decimal on a second run
@@ -677,10 +684,11 @@ def _ranges(
 def _symbol_left(text: str, match: re.Match[str], after: _AfterNumber | None) -> bool:
     """True if `match` stands after a full stop glued to a symbol (`_STOP_OR_SYMBOL`) that the
     units step leaves as printed: "%.1.234" with no number before the "%" stays, while "1
-    %.1.234" is "ein Prozent.1234", as a second run reads "ein Prozent.1.234" (#1083)."""
+    %.1.234" is "ein Prozent.1234", as a second run reads "ein Prozent.1.234" (#1083). So does
+    one whose words end in a space ("A~.3/4" is "A etwa .3/4", #1235)."""
     if match["symbol"] is None:
         return False
-    return not (after or _AfterNumber(text)).unit_ends_at(match.start() - 1)
+    return not (after or _AfterNumber(text)).word_ends_at(match.start() - 1)
 
 
 _CARET_EXPONENT = re.compile(r"\^\d{1,2}\Z")
@@ -1629,12 +1637,22 @@ _LIST_WORDS = r"und|oder|&|sowie|u\.|bzw\.|beziehungsweise"
 _CLOSE_JOINED_AFTER = re.compile(r"\s*[\u2013\u2014\u2012:/-]\s*[.,]?\d|[.,]?\d|[⁺⁻^⁰¹²³⁴⁵⁶⁷⁸⁹]")
 
 
+# a hyphen, an en dash, an em dash or any other dash (the Unicode hyphens, the figure dash,
+# the horizontal bar and the minus sign, as #1239 lists them for citations), spaced or not,
+# joins two numerals alike: the extracted text keeps the glyph a PDF had, not what a
+# typographer meant by it; `dash_run_read` decides in code which dash is a range and which
+# lone letter after it is a word (#1231)
+_RUN_SEP = r"\s*[/\u2010-\u2015\u2212-]\s*"
+
+
 @cache
 def _roman_run() -> re.Pattern[str]:
     return re.compile(
         r"(?<![\w-])(?P<keyword>[^\W\d_]+)(?P<dot>\.)?(?(dot)\s*|\s+)(?P<run>"
         + _ROMAN
-        + r"(?:(?:\s*[/\u2013-]\s*|,\s*|\s+(?:"
+        + r"(?:(?:"
+        + _RUN_SEP
+        + r"|,\s*|\s+(?:"
         + _LIST_WORDS
         + r")\s+)"
         + _ROMAN
@@ -1652,7 +1670,9 @@ def _roman_run() -> re.Pattern[str]:
         + "|"
         + _UNIT_SIGN
         + r")|\s+%|\s+(?:Quadrat|hoch)\b"
-        + r"|(?:\s*[/\u2013-]\s*|,\s*|\s+(?:"
+        + r"|(?:"
+        + _RUN_SEP
+        + r"|,\s*|\s+(?:"
         + _LIST_WORDS
         + r")\s+)"
         + _ROMAN
@@ -1667,11 +1687,83 @@ def _roman_run() -> re.Pattern[str]:
 # III.", "Kapitel I. bzw. II.", "Kapitel I. — II."): the first numeral is no part number on
 # its own, so the list stays as printed as a whole, as "Teil II und III." does (#996, #1013)
 _LIST_AFTER_STOP = re.compile(
-    r"\.(?:,\s*|\s+(?:bis|" + _LIST_WORDS + r")\s+|\s*[/\u2013\u2014-]\s*)" + _ROMAN + r"(?!\w)"
+    r"\.(?:,\s*|\s+(?:bis|" + _LIST_WORDS + r")\s+|" + _RUN_SEP + r")" + _ROMAN + r"(?!\w)"
 )
-_ROMAN_PART = re.compile(r"(?P<numeral>" + _ROMAN + r")|(?P<sep>\s*[/\u2013-]\s*)")
+_ROMAN_PART = re.compile(r"(?P<numeral>" + _ROMAN + r")|(?P<sep>" + _RUN_SEP + r")")
 _VALID_ROMAN = re.compile(r"\A(?P<tens>X{0,3})(?P<units>IX|IV|V?I{0,3})\Z")
 _UNITS = {"": 0, "I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9}
+
+
+_DASHES = "-\u2010\u2011\u2012\u2013\u2014\u2015\u2212"
+# the dashes that are a parenthetical dash even unspaced: the em dash (American prose) and
+# the horizontal bar; a hyphen, an en dash or a minus sign is one only with a space on both
+# sides (the British and German parenthetical dash), unspaced it is the range dash of both
+# languages ("Chapters I–X + Appendix A", "Typ I–V-Kollagen", "Kapitel II–X-Achse" are ranges)
+_PARENTHETICAL = "\u2014\u2015"
+# a lone letter after a parenthetical dash that is a word, not a range's last numeral: glued
+# into a word or a symbol by a hyphen and a letter ("X-Achse", "X-rays") or a caret ("X^2"),
+# before a maths or relation sign ("X = 3", "V ∈ W"), or with a possessive ("V's role"; any
+# other apostrophe or closing quote ends a quoted range, "see 'Chapters I — V'")
+_LETTER_USED = re.compile(
+    r"-[^\W\d_]|\^|['\u2019]s\b"
+    r"|\s*[=\u2248\u2260\u2264\u2265<>+\u2212\u00b1\u00d7\u2208\u2209\u2192\u21a6\u221d]"
+)
+# a lone letter after a parenthetical dash as the subject of a copula or of a verb that
+# defines a letter ("X ist hier klein", "V steht für", "X marks it", "V denotes"); a range
+# may be followed by any other verb ("Kapitel I — V behandeln", "Chapter I — V covers the
+# basics", "Chapter I — V describes the method": a chapter describes, defines or represents as
+# naturally as a letter does, so those verbs tell nothing). German needs no such care:
+# "Kapitel I–V" takes a plural verb, a letter the singular
+_LETTER_PREDICATED = {
+    "de": re.compile(
+        r"\s+(?:ist|war|sei|steht|bezeichnet|bedeutet|beschreibt|entspricht"
+        r"|kennzeichnet|markiert|heißt)\b"
+    ),
+    "en": re.compile(r"\s+(?:is|was|denotes|stands|marks|means|equals)\b"),
+}
+
+
+def dash_run_read(parts: Sequence[re.Match[str]], text: str, end: int, language: str) -> int:
+    """How many of a Roman run's `parts` (its numerals and the dashes and slashes between
+    them, as `_ROMAN_PART` finds them; `end` is where the run ends in `text`) are read: all
+    of them for a range or a list, two fewer where the run's last numeral is a lone I, V or X
+    after a dash and a word there, none where a dash joins a pair that falls or stays level,
+    which is no range and stays as printed whole ("Kapitel III — II"; "3 — 2" would be a
+    digit range on a second run) (#1231).
+
+    Every dash, spaced or not, joins a rising range alike ("Chapters I—V", "Kapitel I – V",
+    "I-V", "I―V"): the extracted text keeps the glyph a PDF had, not what the typographer
+    meant. A lone letter after a dash is a word where the dash cannot be a range dash (the pair
+    falls: "Chapter II — I argue", the pronoun), or where a dash that may be a parenthetical one
+    in either language (`_PARENTHETICAL`, or any dash with a space on both sides; an unspaced
+    hyphen or en dash is the range dash of both and never parenthetical) is followed by the
+    letter used as a symbol or glued into a word ("Phase I — X = 3", "Kapitel II – X-Achse"), by a
+    possessive ("Chapter I — V's role"), or by a copula or a defining verb ("Phase I — X marks it",
+    "Kapitel II – V steht für"). "Chapter I — V covers the basics" is then a range, as a verb that
+    is no predicate of a symbol follows; so are "Section I–X is", "Chapters I–V's themes",
+    "Chapter I–X-rays" and "Kapitel II–X-Achse", as on main. The run ends before that dash, and
+    the dash and the word stay as printed.
+    """
+    read = len(parts)
+    last, sep = parts[-1], parts[-2]["sep"] if len(parts) >= 3 else None
+    if sep and sep.strip() in _DASHES and last["numeral"] in ("I", "V", "X"):
+        falls = _roman_value(last["numeral"]) <= _roman_value(parts[-3]["numeral"])
+        parenthetical = sep.strip() in _PARENTHETICAL or (sep[0].isspace() and sep[-1].isspace())
+        if falls or (
+            parenthetical
+            and (_LETTER_USED.match(text, end) or _LETTER_PREDICATED[language].match(text, end))
+        ):
+            read -= 2
+    previous, after_dash = 0, False
+    for part in parts[:read]:
+        if part["numeral"]:
+            value = _roman_value(part["numeral"])
+            if after_dash and value <= previous:
+                return 0
+            previous, after_dash = value, False
+        else:
+            after_dash = part["sep"].strip() in _DASHES
+    return read
 
 
 def _roman_value(numeral: str) -> int:
@@ -1689,26 +1781,28 @@ def _roman_numerals(plain: str) -> list[Candidate]:
         if keyword.lower() not in known:
             continue
         keyword += match["dot"] or ""
-        if _CLOSE_JOINED_AFTER.match(plain, match.end("run")) or _X_AFTER.match(
-            plain, match.end("run")
-        ):
+        offset = match.start("run")
+        parts = list(_ROMAN_PART.finditer(match["run"]))
+        if not all(_roman_value(p["numeral"]) for p in parts if p["numeral"]):
+            continue  # "Typ IIX": not a numeral, so nothing in the run is read as one
+        read = dash_run_read(parts, plain, match.end("run"), "de")
+        if not read:
+            continue  # "Kapitel III — II": no range, so the run is left as printed whole
+        parts, stop = parts[:read], offset + parts[read - 1].end()
+        run = plain[offset:stop]
+        if _CLOSE_JOINED_AFTER.match(plain, stop) or _X_AFTER.match(plain, stop):
             continue  # "Kapitel I-3", "Kapitel I x1": "1-3" a range, "1 x1" "1 mal 1" next time
-        stop = match.end("run")
         glued_after_stop = plain[stop + 1 : stop + 2]
         if plain[stop : stop + 1] == "." and glued_after_stop and not glued_after_stop.isspace():
             sign = first_from(readings_of("statistics", plain, "de"), stop + 1)
             unit = first_from(readings_of("units", plain, "de"), stop + 1)
             if all(r is None or r.start != stop + 1 for r in (sign, unit)):
                 continue  # "Kapitel IV.==1": the sign stays as printed, so does the numeral
-        offset = match.start("run")
-        parts = list(_ROMAN_PART.finditer(match["run"]))
-        if not all(_roman_value(p["numeral"]) for p in parts if p["numeral"]):
-            continue  # "Typ IIX": not a numeral, so nothing in the run is read as one
-        if plain[match.end("run") : match.end("run") + 1] == "." and (
+        if plain[stop : stop + 1] == "." and (
             match["keyword"].lower() not in _PART_KEYWORDS
             or len(parts) > 1
-            or _LIST_AFTER_STOP.match(plain, match.end("run"))
-            or _ordinal_on_a_second_run(plain, *match.span("run"), str(_roman_value(match["run"])))
+            or _LIST_AFTER_STOP.match(plain, stop)
+            or _ordinal_on_a_second_run(plain, offset, stop, str(_roman_value(run)))
         ):
             continue  # "Typ I.", "Teil II und III.", "Kapitel I. und II.", "Kapitel I. Teil"
         for part in parts:
@@ -1781,7 +1875,40 @@ def find_numbers_de(text: str) -> list[Candidate]:
     )
     # a label's run left as printed ("Abschnitt 2.5 und 2.612-1") is left whole: "2612" read
     # alone would make "2.5" a label's number on a second run
-    return _outside(found, kept)
+    found = _outside(found, kept)
+    return pick([*found, *tildes_read_after(after.printed, found, "de")])
+
+
+# a "~" or "∼" after a number, spaced or glued
+_TILDE_AFTER = re.compile(r"[ \u00a0]{0,2}(?P<tilde>[~\u223c])")
+
+
+def tildes_read_after(printed: str, found: Sequence[Candidate], language: str) -> list[Candidate]:
+    """The units step's reading of a "~" after a number this step reads in words, where the
+    units step leaves it after the printed digits ("5~10" stays): a second run sees the words
+    before it and reads it ("1/2 ~ 2" is "1 half about 2", "ein halb etwa 2"), so this run does
+    too, with the units step's words (#1083, #1234). Only a window after each reading is
+    looked at, so long blocks stay linear."""
+    tildes = []
+    units: Sequence[Reading] | None = None
+    for c in found:
+        tilde = _TILDE_AFTER.match(printed, c.end)
+        if tilde is None or not c.replacement[-1:].isalpha():
+            continue
+        at = tilde.start("tilde")
+        if units is None:
+            units = readings_of("units", printed, language)
+        if holding(units, at) is not None:
+            continue  # read by the units step already
+        around = c.replacement + printed[c.end : c.end + WINDOW]
+        shifted = len(c.replacement) + at - c.end
+        read = holding(readings_of("units", around, language), shifted)
+        if read is None or (read.start, read.end) != (shifted, shifted + 1):
+            continue
+        said = read.words.strip()
+        reason = f'"{printed[at]}" after a number read in words read as "{said}"'
+        tildes.append(Candidate(at, at + 1, read.words, reason))
+    return tildes
 
 
 # a court's file number ("VI ZR 8/14", "1 BvR 209/83", "Az. 3-10 O 86/12"): a chamber

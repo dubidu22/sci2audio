@@ -699,6 +699,132 @@ goal = "A Roman numeral after a keyword printed short ('Fig.', 'Exp.', 'Sec.') i
 blocks = [{ kind = "paragraph", text = "See Fig. II and Exp. III in Sec. IV, but not the end. II" }]
 expected = ["See Figure 2 and Experiment 3 in Section 4, but not the end. II"]
 
+[[case]]
+id = "a-roman-range-joined-by-any-dash"
+audit = 0
+issue = 1231
+goal = "Any dash (hyphen, en or em dash, the Unicode hyphens, figure dash, horizontal bar and minus sign, as #1239 lists them for citations), spaced or not, between two Roman numerals after a keyword is a range read whole ('Chapters 1 to 5'), never only the first numeral (#1013, #1231): a lone V or X at its end is a numeral too, at a sentence end, in brackets, in quotes, before a list word, before 'we', and before a verb that is no copula or letter-defining verb ('covers', 'describes', 'are'). An unspaced hyphen or en dash is the range dash of both languages, never a parenthetical one, so a copula, a possessive, a sign, an arrow or a hyphenated compound after it joins too, as on main ('Section I–X is', 'Chapters I–V's themes', 'Phases I–V →', 'Chapters I–V-based', 'Chapter I–X-rays'). A falling pair ('Chapters III — II', 'III–II') is no range and stays as printed whole, as reading '3 — 2' would make a digit range on a second run; before #1231 'III–II' read '3 to 2'."
+blocks = [
+    { kind = "paragraph", text = "Chapters I — II follow." },
+    { kind = "paragraph", text = "Chapters I—II follow." },
+    { kind = "heading", text = "Phases II — IV" },
+    { kind = "paragraph", text = "Chapter I — V covers the basics." },
+    { kind = "paragraph", text = "See Chapter I — V." },
+    { kind = "paragraph", text = "Chapters I—V follow." },
+    { kind = "paragraph", text = "Chapters I –V follow." },
+    { kind = "paragraph", text = "Chapters I-V follow." },
+    { kind = "paragraph", text = "Parts I — X are long." },
+    { kind = "paragraph", text = "Chapters V — X follow." },
+    { kind = "paragraph", text = "Chapters I — III — V follow." },
+    { kind = "paragraph", text = "Chapters I — V and VII follow." },
+    { kind = "paragraph", text = "Chapters I — V, VII and IX follow." },
+    { kind = "paragraph", text = "(Chapters I — V)" },
+    { kind = "paragraph", text = "In Chapters I — V we argue this." },
+    { kind = "paragraph", text = "Section I–X is devoted to it." },
+    { kind = "paragraph", text = "Chapters I–V's themes are old." },
+    { kind = "paragraph", text = "See 'Chapters I – V' for details." },
+    { kind = "paragraph", text = "See ‘Chapters I - V’ and 'Chapters I — V' too." },
+    { kind = "paragraph", text = "The 'Phase I – X' trial." },
+    { kind = "paragraph", text = "Chapter I — V describes the method." },
+    { kind = "paragraph", text = "Phases I–V → Phase VI." },
+    { kind = "paragraph", text = "Chapters I–X + Appendix A follow." },
+    { kind = "paragraph", text = "Chapters I–V = Part One." },
+    { kind = "paragraph", text = "Stages I–X < 5 here." },
+    { kind = "paragraph", text = "Chapters I–V-based models." },
+    { kind = "paragraph", text = "Chapter I–X-rays are used." },
+    { kind = "paragraph", text = "Parts I‐V, I‑V, I‒V, I―V and I−V follow." },
+    { kind = "heading", text = "Chapters I — V" },
+    { kind = "paragraph", text = "Chapters III — II follow." },
+    { kind = "paragraph", text = "Chapters III–II follow." },
+]
+expected = [
+    "Chapters 1 to 2 follow.",
+    "Chapters 1 to 2 follow.",
+    "Phases 2 to 4",
+    "Chapter 1 to 5 covers the basics.",
+    "See Chapter 1 to 5.",
+    "Chapters 1 to 5 follow.",
+    "Chapters 1 to 5 follow.",
+    "Chapters 1 to 5 follow.",
+    "Parts 1 to 10 are long.",
+    "Chapters 5 to 10 follow.",
+    "Chapters 1 to 3 to 5 follow.",
+    "Chapters 1 to 5 and 7 follow.",
+    "Chapters 1 to 5, 7 and 9 follow.",
+    "(Chapters 1 to 5)",
+    "In Chapters 1 to 5 we argue this.",
+    "Section 1 to 10 is devoted to it.",
+    "Chapters 1 to 5's themes are old.",
+    "See 'Chapters 1 to 5' for details.",
+    "See ‘Chapters 1 to 5’ and 'Chapters 1 to 5' too.",
+    "The 'Phase 1 to 10' trial.",
+    "Chapter 1 to 5 describes the method.",
+    "Phases 1 to 5 → Phase 6.",
+    "Chapters 1 to 10 + Appendix A follow.",
+    "Chapters 1 to 5 equals Part One.",
+    "Stages 1 to 10 less than 5 here.",
+    "Chapters 1 to 5-based models.",
+    "Chapter 1 to 10-rays are used.",
+    "Parts 1 to 5, 1 to 5, 1 to 5, 1 to 5 and 1 to 5 follow.",
+    "Chapters 1 to 5",
+    "Chapters III — II follow.",
+    "Chapters III–II follow.",
+]
+
+[[case]]
+id = "a-lone-letter-after-a-dash-is-no-roman-numeral"
+audit = 0
+issue = 1231
+goal = "A lone I, V or X after a dash is a word, not the end of a range, where the dash cannot be a range dash or the letter is used as a word: the pair falls or stays level ('Chapter II — I argue', 'II–I': the pronoun, any dash), or a spaced dash or an em dash, which may be a parenthetical dash in either language, is followed by the letter glued to a word or a formula ('X-rays', 'X = 3'), or by the letter and a possessive, a copula or a letter-defining verb ('V's role', 'X marks it', 'V denotes', 'V is short'). Then the run ends before the dash: the numerals before it are read, the dash and the word stay as printed (#1231; before, an en dash or hyphen read 'Chapter 2 to 1 argue' and 'Chapter 1 to 10-rays' for the spaced dash). 'Chapter I — V. Smith' reads as a range at a sentence end: the initial is the rarer reading there."
+blocks = [
+    { kind = "paragraph", text = "In Chapter II — I argue that this holds." },
+    { kind = "paragraph", text = "In Chapter II—I argue that." },
+    { kind = "paragraph", text = "In Chapter II – I argue that this holds." },
+    { kind = "paragraph", text = "Chapter II-I argue that." },
+    { kind = "paragraph", text = "As shown in Part III — I think — the data fit." },
+    { kind = "paragraph", text = "Chapter V — I conclude." },
+    { kind = "paragraph", text = "In Phase I — X marks it." },
+    { kind = "paragraph", text = "In Phase I – X marks it." },
+    { kind = "paragraph", text = "In Phase I—X marks it." },
+    { kind = "paragraph", text = "In Phase I — V denotes the volume." },
+    { kind = "paragraph", text = "Chapter IV — V is short." },
+    { kind = "paragraph", text = "Chapter I — X-rays are used." },
+    { kind = "paragraph", text = "Chapter I – X-rays are used." },
+    { kind = "paragraph", text = "Chapter I—X-rays are used." },
+    { kind = "paragraph", text = "Chapter I — X = 3 holds." },
+    { kind = "paragraph", text = "Chapter I – X = 3 holds." },
+    { kind = "paragraph", text = "Chapter I — V's role is small." },
+    { kind = "paragraph", text = "Chapter I – V’s role is small." },
+    { kind = "paragraph", text = "Chapter I — V. Smith showed it." },
+    { kind = "heading", text = "Chapter I — Introduction" },
+    { kind = "heading", text = "Chapter I — Vectors and spaces" },
+    { kind = "paragraph", text = "Chapters I — V — I think — follow." },
+]
+expected = [
+    "In Chapter 2 — I argue that this holds.",
+    "In Chapter 2—I argue that.",
+    "In Chapter 2 – I argue that this holds.",
+    "Chapter 2-I argue that.",
+    "As shown in Part 3 — I think — the data fit.",
+    "Chapter 5 — I conclude.",
+    "In Phase 1 — X marks it.",
+    "In Phase 1 – X marks it.",
+    "In Phase 1—X marks it.",
+    "In Phase 1 — V denotes the volume.",
+    "Chapter 4 — V is short.",
+    "Chapter 1 — X-rays are used.",
+    "Chapter 1 – X-rays are used.",
+    "Chapter 1—X-rays are used.",
+    "Chapter 1 — X equals 3 holds.",
+    "Chapter 1 – X equals 3 holds.",
+    "Chapter 1 — V's role is small.",
+    "Chapter 1 – V’s role is small.",
+    "Chapter 1 to 5. Smith showed it.",
+    "Chapter 1 — Introduction",
+    "Chapter 1 — Vectors and spaces",
+    "Chapters 1 to 5 — I think — follow.",
+]
+
 # Issue #66: citations (TP-03, TP-04) and URLs, DOIs and e-mail addresses (TP-07), D-167 to D-175.
 
 [[case]]
@@ -3767,6 +3893,24 @@ expected = [
     "When A equals minus 3",
     "It holds. less than 3 here.",
     "It is 3x minus 2 here.",
+]
+
+[[case]]
+id = "a-tilde-after-a-read-fraction-or-power"
+audit = 0
+issue = 1234
+goal = "A '~' or '∼' after a fraction or power read in words is read 'about', as after those words on a second run: '1 half about 2', 'x squared about 2', glued or spaced, in a heading too (#1083, #1234). After a fraction read with its digits ('17 out of 20 ~ 2') it stays, as after any number ('5 ~ 10')."
+blocks = [
+    { kind = "paragraph", text = "So 1/2 ~ 2 and x^2 ~ 2 here." },
+    { kind = "paragraph", text = "So 1/2 ~ 1/3 and 3/4∼2 here." },
+    { kind = "heading", text = "So 1/2 ~ 2" },
+    { kind = "paragraph", text = "So 17/20 ~ 2 and 5 ~ 10 here." },
+]
+expected = [
+    "So 1 half about 2 and x squared about 2 here.",
+    "So 1 half about 1 third and 3 quarters about 2 here.",
+    "So 1 half about 2",
+    "So 17 out of 20 ~ 2 and 5 ~ 10 here.",
 ]
 
 [[case]]
