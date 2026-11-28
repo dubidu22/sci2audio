@@ -6,8 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from sci2audio.app import JobSettings, default_config_file, load_settings, save_settings
+from sci2audio.app import (
+    EVERY_CHAPTER,
+    JobSettings,
+    default_config_file,
+    load_settings,
+    save_settings,
+)
 from sci2audio.app import config as config_module
+from sci2audio.app.settings import chapters_data
 from sci2audio.textprep import DEFAULT_SWITCHED_OFF, Category
 
 
@@ -303,3 +310,23 @@ def test_a_wrong_typed_setting_gives_its_default_and_a_warning(
     assert settings == JobSettings()
     assert len(warnings) == 1
     assert f"{key!r}" in warnings[0]
+
+
+def test_every_chapter_is_a_choice_of_its_own_and_never_kept(tmp_path: Path) -> None:
+    """#112, D-139: "every chapter" is one job's choice; the file neither keeps nor gives it."""
+    settings = JobSettings(chapters=EVERY_CHAPTER)
+    assert settings.chapters is EVERY_CHAPTER
+    file = tmp_path / "settings.json"
+    save_settings(settings, file)
+    assert "chapters" not in json.loads(file.read_text(encoding="utf-8"))
+    file.write_text(json.dumps({"version": 1, "chapters": "every"}), encoding="utf-8")
+    loaded, _ = load_settings(file)
+    assert loaded.chapters is None
+
+
+def test_every_chapter_unresolved_has_no_json_form() -> None:
+    """#112: a record or report keeps the document's indices, never the bare choice."""
+    assert chapters_data((2, 0)) == [2, 0]
+    assert chapters_data(None) is None
+    with pytest.raises(ValueError, match="indices"):
+        chapters_data(EVERY_CHAPTER)

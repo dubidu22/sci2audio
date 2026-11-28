@@ -24,6 +24,7 @@ from pathlib import Path, PurePath
 from typing import Any
 
 from sci2audio import __version__
+from sci2audio.app.chapters import resolved
 from sci2audio.app.files import write_text_atomically, write_texts
 from sci2audio.app.report import (
     Report,
@@ -33,7 +34,7 @@ from sci2audio.app.report import (
     script_text,
 )
 from sci2audio.app.script import ScriptResult, prepare_script
-from sci2audio.app.settings import JobSettings
+from sci2audio.app.settings import JobSettings, chapters_data
 from sci2audio.core import Content, Document
 from sci2audio.extraction import (
     Cover,
@@ -199,7 +200,7 @@ def settings_data(settings: JobSettings) -> dict[str, Any]:
     return {
         "language": settings.language,
         "switched_off": sorted(str(category) for category in settings.switched_off),
-        "chapters": None if settings.chapters is None else list(settings.chapters),
+        "chapters": chapters_data(settings.chapters),
         "voice": settings.voice,
         "speed": settings.speed,
         "letter_pace": settings.letter_pace,
@@ -243,6 +244,7 @@ def run_script_job(
         raise OutputExistsError(f"these files exist already: {names}; choose to replace them")
 
     document = read_document(source, settings, report, pages=pages)
+    settings = resolved(settings, document)
 
     report(Phase.TEXT_STEPS)
     result = prepare_script(document, settings, steps, max_chars)

@@ -35,6 +35,7 @@ from urllib.parse import urlsplit
 
 from sci2audio import __version__
 from sci2audio.app import (
+    EVERY_CHAPTER,
     AudioJob,
     AudioProgress,
     JobBusyError,
@@ -55,7 +56,6 @@ from sci2audio.app import (
     default_models_folder,
     encoding_warning,
     file_id,
-    find_chapters,
     kept_settings,
     kokoro_voice,
     language_warning,
@@ -64,7 +64,6 @@ from sci2audio.app import (
     script_files,
 )
 from sci2audio.app.chunks import CHUNKS, cache_size
-from sci2audio.app.job import read_document
 from sci2audio.app.projects import project_work_folder
 from sci2audio.app.readability import (
     picture_pages,
@@ -275,7 +274,7 @@ def _parser_class(env: CliEnv) -> type[_Parser]:
 
 
 def chapter_numbers(text: str) -> tuple[int, ...] | None:
-    """`--chapters`: "all" (None here, resolved once the chapters are known) or numbers
+    """`--chapters`: "all" (None here, EVERY_CHAPTER in the settings, #112) or numbers
     and ranges counted from 1 ("1,3-5"), as `JobSettings.chapters` indices from 0, in the
     order given (#119; a chapter named twice is read where it is first named)."""
     if text.strip().lower() == "all":
@@ -571,8 +570,8 @@ def _work_folder(args: argparse.Namespace, env: CliEnv, source: Path) -> Path:
 
 def _settings(args: argparse.Namespace, env: CliEnv) -> JobSettings:
     """The settings file's choices (D-213), with this run's options on top. `--chapters
-    all` is left empty here: the caller resolves it with `_all_chapters` once every check
-    that needs no reading is done (D-222)."""
+    all` is EVERY_CHAPTER: the job resolves it when it reads the file, so the file is read
+    once and only after every check that needs no reading (D-222, #112)."""
     base = JobSettings()
     if not args.ignore_settings:
         base, warnings = load_settings(env.config_file())
@@ -589,7 +588,7 @@ def _settings(args: argparse.Namespace, env: CliEnv) -> JobSettings:
     if args.language is not None:
         changes["language"] = args.language
     if hasattr(args, "chapters"):
-        changes["chapters"] = args.chapters if args.chapters is not None else ()
+        changes["chapters"] = EVERY_CHAPTER if args.chapters is None else args.chapters
     for name in ("voice", "speed", "letter_pace", "subtitles"):
         if getattr(args, name, None) is not None:
             changes[name] = getattr(args, name)
@@ -602,16 +601,9 @@ def _settings(args: argparse.Namespace, env: CliEnv) -> JobSettings:
     return settings
 
 
-def _every_chapter_asked(args: argparse.Namespace) -> bool:
-    return hasattr(args, "chapters") and args.chapters is None  # --chapters all
-
-
-def _all_chapters(source: Path, settings: JobSettings) -> JobSettings:
-    """`--chapters all`: the chapter count is only known once the file is read. (The job
-    reads it again; Issue #112 lets `JobSettings` say "every chapter" instead.)"""
-    document = read_document(source, settings, lambda phase: None)
-    chapters = tuple(chapter.index for chapter in find_chapters(document))
-    return replace(settings, chapters=chapters)
+def _listed(settings: JobSettings) -> tuple[int, ...]:
+    """The chapter numbers the person gave: every chapter names none the document lacks."""
+    return settings.chapters if isinstance(settings.chapters, tuple) else ()
 
 
 def _document_warnings(env: CliEnv, result: ScriptResult) -> None:
@@ -750,8 +742,6 @@ def _duration(seconds: float) -> str:
 def run_script_command(args: argparse.Namespace, env: CliEnv) -> Exit:
     source = _source(args.file)
     settings = _settings(args, env)
-    if _every_chapter_asked(args):
-        settings = _all_chapters(source, settings)
     work = _work_folder(args, env, source)
     progress = Progress(env, args.quiet)
     try:
@@ -819,8 +809,6 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
         raise CliError(
             f"there is no voice {voice_id!r}; `{PROG} voices` lists the voices", Exit.USAGE
         )
-    if _every_chapter_asked(args):
-        settings = _all_chapters(source, settings)
     work = _work_folder(args, env, source)
     output = OutputSettings(mp3=args.format != "m4b", m4b=args.format != "mp3")
     existing: list[str] = []
@@ -880,7 +868,7 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
                 # lacks stay, so the report still warns of them
                 held = tuple(c.chapter.index for c in job.result.chapters if c.selected)
                 known = {c.chapter.index for c in job.result.chapters}
-                lacking = tuple(i for i in settings.chapters or () if i not in known)
+                lacking = tuple(i for i in _listed(settings) if i not in known)
                 script_settings = replace(script_settings, chapters=(*held, *lacking))
             script = env.job_runner(script_settings).run_script(
                 source,
@@ -908,7 +896,7 @@ def _script_for_the_audiobook(
     source, settings, work = job
     # the chosen numbers the document lacks stay, so the report warns of them as a whole
     # run's does (#810); every other chosen one is among those the audiobook holds
-    lacking = tuple(i for i in settings.chapters or () if i not in held)
+    lacking = tuple(i for i in _listed(settings) if i not in held)
     if args.keep_settings:
         settings = kept_settings(work, settings)
     settings = replace(settings, chapters=(*held, *lacking))

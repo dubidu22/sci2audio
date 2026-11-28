@@ -48,7 +48,7 @@ from pathlib import Path
 from typing import Any
 
 from sci2audio import __version__
-from sci2audio.app.chapters import document_title, find_chapters, selected
+from sci2audio.app.chapters import document_title, find_chapters, resolved, selected
 from sci2audio.app.chunks import (
     cache_size,
     chunk_file,
@@ -620,6 +620,7 @@ def run_audio_job(
                 document = read(settings)
         elif keep_settings:
             _check_voice_name(settings, voice)
+        settings = resolved(settings, document)
         # the person's choice of subtitles is a job setting (D-606); output writes them
         output_settings = replace(output_settings or JOB_OUTPUT, subtitles=settings.subtitles)
         # the voice follows the job's language (D-469); its files must be there (D-468)
@@ -891,6 +892,7 @@ def finished_audiobook(
             settings, output_settings, steps = _kept(record, settings, output_settings, steps)
         out_folder = (settings.output_folder or source.absolute().parent).absolute()
         document = read_document(source, settings, progress)
+        settings = resolved(settings, document)
         book = book_info(document)
         if not _same_book(record, book, out_folder):
             return None

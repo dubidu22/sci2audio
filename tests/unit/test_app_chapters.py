@@ -9,6 +9,7 @@ from core_strategies import documents
 from hypothesis import given
 
 from sci2audio.app import (
+    EVERY_CHAPTER,
     REFERENCE_NAMES,
     Chapter,
     JobSettings,
@@ -133,6 +134,18 @@ def test_the_reference_list_is_deselected_by_default_and_appendices_stay() -> No
     chapters = find_chapters(document_with(blocks, sections))
     assert [c.references for c in chapters] == [False, True, False]
     assert default_selection(chapters) == {0, 2}
+
+
+def test_every_chapter_is_each_one_in_printed_order_the_reference_list_too() -> None:
+    """#112: "every chapter" is resolved against the document's own chapters."""
+    blocks = [(H, "1 Intro"), (H, "References"), (P, "[1] A."), (H, "A Appendix"), (P, "x")]
+    sections = (
+        Section("1 Intro", 1, 0, 1),
+        Section("References", 1, 1, 3),
+        Section("A Appendix", 1, 3, 5),
+    )
+    chapters = find_chapters(document_with(blocks, sections))
+    assert selected(chapters, EVERY_CHAPTER) == ((0, 1, 2), ())
 
 
 def test_a_chosen_selection_is_taken_as_given_and_unknown_indices_are_ignored() -> None:

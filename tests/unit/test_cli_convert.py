@@ -22,6 +22,7 @@ from test_cli_script import AMPERSAND
 
 from sci2audio import __version__
 from sci2audio import cli as cli_module
+from sci2audio.app import job as job_module
 from sci2audio.app.lock import work_folder_lock
 from sci2audio.textprep import installed_steps
 from sci2audio.voices import RemoteFile
@@ -303,20 +304,41 @@ def test_a_second_ctrl_c_stops_at_once(tmp_path: Path, source: Path) -> None:
 def test_an_unknown_voice_with_every_chapter_is_refused_before_reading(
     cli: Cli, source: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D-222: the voice is checked before the file is read, also with --chapters all."""
-    read: list[Path] = []
-    real = cli_module.read_document
+    """D-222: the voice is checked before the file is read, also with --chapters all; and
+    `all` reads and lays out the file once, in the job (#112)."""
+    laid_out: list[object] = []
+    real = job_module.build_document
 
-    def reading(path: Path, *args: object) -> object:
-        read.append(path)
-        return real(path, *args)  # type: ignore[arg-type]
+    def layout(*args: Any, **kwargs: Any) -> Any:
+        laid_out.append(args[0])
+        return real(*args, **kwargs)
 
-    monkeypatch.setattr(cli_module, "read_document", reading)
+    monkeypatch.setattr(job_module, "build_document", layout)
     result = cli("convert", source, "--voice", "zz_nobody", "--chapters", "all")
     assert result.code == 2
-    assert read == []
+    assert laid_out == []
     assert cli("convert", source, "-q", "--chapters", "all").code == 0
-    assert read == [source]  # `all` still reads the chapters, after the checks
+    assert len(laid_out) == 1
+    assert not hasattr(cli_module, "_all_chapters")
+
+
+def test_every_chapter_takes_up_a_run_made_with_each_chapter_listed(
+    cli: Cli, source: Path, tmp_path: Path
+) -> None:
+    """#112: in the records `all` is the list of every chapter, as it was before, so the
+    finished audiobook of a run made with the list is this run's: only the script is
+    written (#115), and it names the chapters as the list does."""
+    out = tmp_path / "b"
+    assert cli("convert", source, "-o", out, "-q", "--chapters", "1").code == 0
+    listed = audio_record(cli, source)
+    before, spoken = times(out), list(cli.voice.spoken)
+    result = cli("convert", source, "-o", out, "-q", "--chapters", "all", "--with-script")
+    assert result.code == 0, result.err
+    assert cli.voice.spoken == spoken
+    assert {name: times(out)[name] for name in before} == before
+    assert audio_record(cli, source) == listed
+    report = json.loads((out / "note.report.json").read_text(encoding="utf-8"))
+    assert report["settings"]["chapters"] == [0]
 
 
 SCRIPT = ["note.report.json", "note.report.md", "note.script.txt"]
