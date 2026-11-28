@@ -29,10 +29,11 @@ text unchanged. A formula the reading order already read across both columns of 
 from __future__ import annotations
 
 import re
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field, replace
 
 from sci2audio.core import Block, BlockKind, Box, Content, Page, Part, TextLine
-from sci2audio.layout.geometry import boxed, line_size, same_row, union
+from sci2audio.layout.geometry import VerticalIndex, boxed, line_size, union
 from sci2audio.layout.maths import math_letters, number_alone, number_at_end
 from sci2audio.layout.settings import LayoutSettings
 from sci2audio.layout.split import kept, read_rows
@@ -63,6 +64,58 @@ class _State:
 
     def kind(self, item: str) -> BlockKind:
         return self.blocks[self.owner[item]].kind
+
+
+@dataclass
+class _Column:
+    """A column's lines, looked up by height (#62)."""
+
+    members: list[TextLine]
+    index: VerticalIndex
+    bottoms: list[float]  # the members' bottoms, lowest last ...
+    by_bottom: list[int]  # ... and the members in that order, later ones first on a tie
+
+    @classmethod
+    def of(cls, members: list[TextLine]) -> _Column:
+        order = sorted(range(len(members)), key=lambda k: (boxed(members[k]).y1, -k))
+        bottoms = [boxed(members[k]).y1 for k in order]
+        return cls(members, VerticalIndex([boxed(li) for li in members]), bottoms, order)
+
+
+@dataclass
+class _Figure:
+    items: list[str]
+    box: Box
+
+
+@dataclass
+class _Graphics:
+    """The page's graphics a block holds, looked up by height (#62)."""
+
+    items: list[tuple[str, Box]]  # in page order, pictures first
+    index: VerticalIndex
+    figures: list[_Figure]  # figures no caption names, wholly on the page, by first graphic
+    figure_index: VerticalIndex
+
+    @classmethod
+    def of(cls, page: Page, state: _State) -> _Graphics:
+        items = [
+            (graphic.id, graphic.box)
+            for graphic in (*page.pictures, *page.drawings)
+            if graphic.box and graphic.id in state.owner
+        ]
+        held: dict[int, list[tuple[str, Box]]] = {}
+        for item, box in items:
+            if state.kind(item) is BlockKind.FIGURE:
+                held.setdefault(state.owner[item], []).append((item, box))
+        figures = [
+            _Figure([i for i, _ in found], union([b for _, b in found]))
+            for k, found in held.items()
+            if state.blocks[k].parts[0].item not in state.named
+            and len(found) == len(state.blocks[k].parts)
+        ]
+        boxes = VerticalIndex([box for _, box in items])
+        return cls(items, boxes, figures, VerticalIndex([f.box for f in figures]))
 
 
 def find_formulas(
@@ -110,13 +163,15 @@ def _on_page(page: Page, state: _State) -> list[_Formula]:
         if line.box and known and line.id not in state.taken:
             by_column.setdefault(state.columns[line.id], []).append(line)
     found: list[_Formula] = []
+    drawn = _Graphics.of(page, state)
     for edges, members in by_column.items():
         numbers = _numbers(members, edges, state)
-        for group in _grown(_chains(members, edges, numbers, state), page, edges, state):
-            graphics = _graphics(group, numbers, page, edges, state)
+        column = _Column.of(members)
+        for group in _grown(_chains(members, edges, numbers, state), drawn, edges, state):
+            graphics = _graphics(group, numbers, drawn, edges, state)
             formulas = [f for f in _split(group, graphics, numbers) if _holds_more(f)]
             if not formulas and not numbers.keys() & {li.id for li in group}:
-                alone = _unnumbered(group, members, state)
+                alone = _unnumbered(group, column, state)
                 formulas = [_Formula("", group, graphics)] if alone else []
             for formula in formulas:
                 state.taken |= {li.id for li in formula.lines} | {g for g, _ in formula.graphics}
@@ -155,13 +210,14 @@ def _chains(
     settings = state.settings
     indent, gap = settings.formula_indent * state.body, settings.float_gap * state.body
     slack = settings.fill_slack * state.body
-    heads = [line for line in members if line.id in numbers]
+    overlap = settings.row_overlap
+    heads = VerticalIndex([boxed(line) for line in members if line.id in numbers])
     paragraph = [line for line in members if state.kind(line.id) is BlockKind.PARAGRAPH]
     display = {
         line.id
         for line in paragraph
         if line.id in numbers
-        or any(same_row(boxed(line), boxed(head), settings.row_overlap) for head in heads)
+        or heads.on_row(boxed(line), overlap)
         or (boxed(line).x0 >= left + indent and boxed(line).x1 <= right - slack)
     }
     # the rest of a display line's row, unless it is running text: running text starts at
@@ -169,22 +225,22 @@ def _chains(
     # starts a formula's indent in is no running text even if it reaches the edge
     # (the second row of nowak's Eq. (14))
     start = settings.indent * state.body
-    shown = [line for line in paragraph if line.id in display]
+    shown = VerticalIndex([boxed(line) for line in paragraph if line.id in display])
     display |= {
         line.id
         for line in paragraph
         if boxed(line).x0 > left + start
         and (boxed(line).x1 <= right - slack or boxed(line).x0 >= left + indent)
-        and any(same_row(boxed(line), boxed(other), settings.row_overlap) for other in shown)
+        and shown.on_row(boxed(line), overlap)
     }
     # a piece on a row of running text is inline maths, never a display line
-    running = [li for li in paragraph if li.id not in display and boxed(li).x0 <= left + start]
+    running = VerticalIndex(
+        [boxed(li) for li in paragraph if li.id not in display and boxed(li).x0 <= left + start]
+    )
     display -= {
         line.id
         for line in paragraph
-        if line.id in display
-        and line.id not in numbers
-        and any(same_row(boxed(line), boxed(other), settings.row_overlap) for other in running)
+        if line.id in display and line.id not in numbers and running.on_row(boxed(line), overlap)
     }
     chains: list[list[TextLine]] = []
     current: list[TextLine] = []
@@ -204,7 +260,7 @@ def _chains(
 
 
 def _grown(
-    chains: list[list[TextLine]], page: Page, edges: Edges, state: _State
+    chains: list[list[TextLine]], drawn: _Graphics, edges: Edges, state: _State
 ) -> list[list[TextLine]]:
     """The chains, each grown by the loose graphics that reach into it (a diagram's arrows,
     arsiwalla Eq. (2)) and by the chains of maths those graphics reach in turn, until none
@@ -214,16 +270,15 @@ def _grown(
     gap = settings.float_gap * state.body
     width = settings.full_line * (edges[1] - edges[0])
     loose = [
-        graphic.box
-        for graphic in (*page.pictures, *page.drawings)
-        if graphic.box
-        and graphic.id in state.owner
-        and graphic.id not in state.taken
-        and state.kind(graphic.id) not in (BlockKind.FIGURE, BlockKind.TABLE)
-        and edges[0] - gap <= graphic.box.x0
-        and graphic.box.x1 <= edges[1] + gap
-        and graphic.box.x1 - graphic.box.x0 < width
+        box
+        for item, box in drawn.items
+        if item not in state.taken
+        and state.kind(item) not in (BlockKind.FIGURE, BlockKind.TABLE)
+        and edges[0] - gap <= box.x0
+        and box.x1 <= edges[1] + gap
+        and box.x1 - box.x0 < width
     ]
+    by_height = VerticalIndex(loose)
     small = (1 - settings.size_change) * state.body
     maths = [
         math_letters(chain, settings.math_fonts) >= settings.math_share
@@ -232,24 +287,36 @@ def _grown(
     ]
     out: list[list[TextLine]] = []
     rest = [union([boxed(li) for li in chain]) for chain in chains]
-    waiting = list(range(len(chains)))
-    while waiting:
-        group, area = list(chains[waiting[0]]), rest[waiting[0]]
-        waiting.pop(0)
-        unused = list(loose)
+    areas = VerticalIndex(rest)
+    waiting = set(range(len(chains)))
+    for first in range(len(chains)):
+        if first not in waiting:
+            continue
+        waiting.discard(first)
+        group, area = list(chains[first]), rest[first]
+        used: set[int] = set()  # each chain may take any loose graphic, as the chain before
         while True:
             near = _grow(area, gap)
-            reached = [box for box in unused if _meets(box, near)]
-            unused = [box for box in unused if not _meets(box, near)]
-            area = union([area, *reached])
+            reached = [
+                k
+                for k in by_height.meeting(near.y0, near.y1)
+                if k not in used and _meets(loose[k], near)
+            ]
+            used.update(reached)
+            area = union([area, *(loose[k] for k in reached)])
             near = _grow(area, gap)
-            joined = [k for k in waiting if maths[k] and _meets(rest[k], near)]
+            # in the chains' order, which the group's lines keep on a tie of their tops
+            joined = sorted(
+                k
+                for k in areas.meeting(near.y0, near.y1)
+                if k in waiting and maths[k] and _meets(rest[k], near)
+            )
             if not reached and not joined:
                 break
             for k in joined:
                 group += chains[k]
                 area = union([area, rest[k]])
-            waiting = [k for k in waiting if k not in joined]
+            waiting.difference_update(joined)
         out.append(sorted(group, key=lambda li: boxed(li).y0) if len(group) > 1 else group)
     return out
 
@@ -263,33 +330,34 @@ def _meets(a: Box, b: Box) -> bool:
 
 
 def _graphics(
-    group: list[TextLine], numbers: dict[str, str], page: Page, edges: Edges, state: _State
+    group: list[TextLine], numbers: dict[str, str], drawn: _Graphics, edges: Edges, state: _State
 ) -> list[tuple[str, Box]]:
     """The graphics a formula holds: those drawn inside it, from the blocks they joined, and
     a figure no caption names standing on one of its numbers' rows."""
     gap = state.settings.float_gap * state.body
     area = union([boxed(li) for li in group])
     area = Box(area.x0 - gap, area.y0 - gap, area.x1 + gap, area.y1 + gap)
-    heads = [li for li in group if li.id in numbers]
     found: list[tuple[str, Box]] = []
-    figures: dict[int, list[str]] = {}
-    for graphic in (*page.pictures, *page.drawings):
-        if not graphic.box or graphic.id not in state.owner or graphic.id in state.taken:
+    for k in sorted(drawn.index.meeting(area.y0, area.y1)):
+        item, box = drawn.items[k]
+        if item in state.taken or state.kind(item) in (BlockKind.FIGURE, BlockKind.TABLE):
             continue
-        kind = state.kind(graphic.id)
-        if kind is BlockKind.FIGURE:
-            figures.setdefault(state.owner[graphic.id], []).append(graphic.id)
-        elif kind is not BlockKind.TABLE and _inside(graphic.box, area):
-            found.append((graphic.id, graphic.box))
-    for k, items in figures.items():
-        block = state.blocks[k]
-        if block.parts[0].item in state.named or len(items) < len(block.parts):
+        if _inside(box, area):
+            found.append((item, box))
+    overlap = state.settings.row_overlap
+    heads = [boxed(li) for li in group if li.id in numbers]
+    near = set(drawn.figure_index.meeting(area.y0, area.y1))
+    for head in heads:
+        near.update(drawn.figure_index.row_mates(head, overlap))
+    by_height = VerticalIndex(heads)
+    for k in sorted(near):  # in the order of their first graphic on the page
+        figure = drawn.figures[k]
+        if any(item in state.taken for item in figure.items):
             continue
-        box = union([state.boxes[i] for i in items])
+        box = figure.box
         in_column = edges[0] - gap <= box.x0 and box.x1 <= edges[1] + gap
-        on_row = any(same_row(box, boxed(h), state.settings.row_overlap) for h in heads)
-        if in_column and (_inside(box, area) or on_row):
-            found += [(i, state.boxes[i]) for i in items]
+        if in_column and (_inside(box, area) or by_height.on_row(box, overlap)):
+            found += [(i, state.boxes[i]) for i in figure.items]
     return found
 
 
@@ -307,13 +375,21 @@ def _split(
     if not heads:
         return []
 
+    # the heads by their middles: the nearest stand beside a box's own middle, and on a
+    # tie the head read first takes the box
+    middles = sorted(((boxed(h).y0 + boxed(h).y1) / 2, n) for n, h in enumerate(heads))
+    keys = [m for m, _ in middles]
+
     def nearest(box: Box) -> _Formula:
         middle = (box.y0 + box.y1) / 2
-        k = min(
-            range(len(heads)),
-            key=lambda n: abs(middle - (boxed(heads[n]).y0 + boxed(heads[n]).y1) / 2),
-        )
-        return formulas[k]
+        at = bisect_left(keys, middle)
+        best = min(abs(middle - keys[j]) for j in (at - 1, at) if 0 <= j < len(keys))
+        low, high = at, at
+        while low > 0 and abs(middle - keys[low - 1]) == best:
+            low -= 1
+        while high < len(keys) and abs(middle - keys[high]) == best:
+            high += 1
+        return formulas[min(n for _, n in middles[low:high])]
 
     for line in lines:
         if line.id not in numbers:
@@ -323,7 +399,7 @@ def _split(
     return formulas
 
 
-def _unnumbered(group: list[TextLine], members: list[TextLine], state: _State) -> bool:
+def _unnumbered(group: list[TextLine], column: _Column, state: _State) -> bool:
     """True if the run is a display of mathematics: set in mathematics, not only in letters
     set smaller, alone on its rows, further in than the running text above it, and no list
     entry."""
@@ -337,12 +413,16 @@ def _unnumbered(group: list[TextLine], members: list[TextLine], state: _State) -
         return False
     box = union([boxed(line) for line in group])
     ids = {line.id for line in group}
-    others = [line for line in members if line.id not in ids]
-    if any(boxed(line).y0 < box.y1 and boxed(line).y1 > box.y0 for line in others):
-        return False  # inline: running text on its rows
-    above = [line for line in others if boxed(line).y1 <= box.y0]
-    if above:
-        last = max(above, key=lambda line: boxed(line).y1)
+    members = column.members
+    for k in column.index.meeting(box.y0, box.y1):
+        line = members[k]
+        if line.id not in ids and boxed(line).y0 < box.y1 and boxed(line).y1 > box.y0:
+            return False  # inline: running text on its rows
+    # the line above ending lowest, the first of those read on a tie
+    end = bisect_right(column.bottoms, box.y0)
+    above = (members[column.by_bottom[n]] for n in range(end - 1, -1, -1))
+    last = next((line for line in above if line.id not in ids), None)
+    if last is not None:
         return box.x0 >= boxed(last).x0 + settings.indent * state.body
     return True
 

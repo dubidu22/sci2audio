@@ -21,6 +21,7 @@ What sci2audio should manage. `scripts/speed.py` prints each line as met, not me
 | The time estimate within ±25 % of the real remaining speaking time, from the moment it is shown while a minute or more of speech is left | speed script, every machine | no |
 | Encoding (MP3s, M4B, read-along) at least 50 times faster than real time | speed script; `test_output_long.py` benchmark | no |
 | A page of 100,000 drawings (a stress case ten times the reader's limit of 10,000 per page and twice its 50,000 per file, #355) laid out in under 15 s; a page of drawings laid out in time about linear in the drawings (#354: 5 such pages took 198 s before, 18.5 s after on a 4-core cloud container; a drawing as tall as a PDF can make costs no more than a small one) | `test_layout_figure_speed.py`: benchmark (fails above 15 s) and the growth test in the fast suite | yes, nightly and on every PR |
+| A page of 2,000 numbered formulas (14,000 display lines, 42,000 marks beside them) searched for formulas in under 5 s; the formula step in time about linear in a page's formula rows, unnumbered formulas, aligned numbered rows and pictures on formula rows (#62: 82 s before, 0.3 s after on the M4; the corpus's formula step 38 to 52 ms before, 32 ms after) | `test_layout_formula_speed.py`: benchmark (fails above 5 s) and the growth tests in the fast suite | yes, nightly and on every PR |
 
 ## Speed script (#11, D-281 to D-287)
 
