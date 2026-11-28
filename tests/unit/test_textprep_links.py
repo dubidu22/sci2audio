@@ -529,6 +529,37 @@ def test_the_closing_mark_after_the_punctuation_goes_in_an_edit_of_its_own() -> 
     )
 
 
+@pytest.mark.parametrize(
+    ("text", "removed", "reason"),
+    [
+        # where the whole sentence goes, its punctuation goes too: one edit takes the closing
+        # mark along and its reason says nothing of punctuation that stays
+        (
+            '"https://a.org/code." Then more.',
+            '"https://a.org/code."',
+            'URL "https://a.org/code" is not read; the quotation marks around it go too (TP-07)',
+        ),
+        (
+            'Code: "https://a.org/code." Then more.',
+            'Code: "https://a.org/code."',
+            'URL "https://a.org/code" is not read; the quotation marks around it go too; with '
+            'the label "Code:" the whole sentence goes (TP-07)',
+        ),
+        (
+            'Text. "https://a.org/code." Then more.',
+            ' "https://a.org/code."',
+            'URL "https://a.org/code" is not read; the quotation marks around it go too (TP-07)',
+        ),
+    ],
+)
+def test_the_closing_mark_goes_with_a_sentence_that_goes_whole(
+    text: str, removed: str, reason: str
+) -> None:  # #1245
+    (edit,) = edits(text)
+    assert (text[edit.span.start : edit.span.end], edit.reason) == (removed, reason)
+    assert read(text) == ("Text. Then more." if text.startswith("Text.") else "Then more.")
+
+
 def test_a_long_block_of_join_words_around_links_takes_linear_time() -> None:  # #628
     found = assert_linear(edits, lambda n: "Then it and https://x.org and more. " * n, 3000)
     assert len(found) == 3000
