@@ -3715,6 +3715,29 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-citation-glued-to-a-said-number-after-a-reference-word-or-a-removal"
+audit = 0
+issue = 1232
+goal = "After a reference word ('Ref.', 'Lit.') the citation glued to a number said as a word is needed and reads as the spaced form does, 'Quelle 2 ein Kelvin', with the space; a removal right before it leaves a space before the said number, so no word is glued to it ('und ein Kelvin', not 'undein Kelvin') (#1232)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Wie in Ref. [2]1 K gezeigt." },
+    { kind = "paragraph", text = "Wie in Lit. [2]1 K gezeigt." },
+    { kind = "paragraph", text = "Wie in Ref. [2] 1 K gezeigt." },
+    { kind = "paragraph", text = "Es misst 3 K und (Müller, 2019)[2]1 K hier." },
+    { kind = "paragraph", text = "Es misst (Müller, 2019)[2]1 K hier." },
+    { kind = "paragraph", text = "Es misst (Müller, 2019)[2] 1 K hier." },
+]
+expected = [
+    "Wie in Quelle 2 ein Kelvin gezeigt.",
+    "Wie in Quelle 2 ein Kelvin gezeigt.",
+    "Wie in Quelle 2 ein Kelvin gezeigt.",
+    "Es misst 3 Kelvin und ein Kelvin hier.",
+    "Es misst ein Kelvin hier.",
+    "Es misst ein Kelvin hier.",
+]
+
+[[case]]
 id = "de-a-unit-power-before-a-unit-letter"
 audit = 0
 issue = 816
