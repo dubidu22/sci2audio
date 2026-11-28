@@ -972,11 +972,14 @@ function chosen(name) {
 // language is part of them: changing it needs a new analysis (#212)
 function controls(shown) {
   const language = document.getElementById("language");
+  // drawn only while a text-step plugin is loaded (#688)
+  const noPlugins = document.getElementById("no-plugins");
   return {
     switched_off: chosen("category").filter((c) => !c.checked).map((c) => c.value).sort(),
     // in the list's order: the order they are read in (#119)
     chapters: chosen("chapter").filter((c) => c.checked).map((c) => Number(c.value)),
     language: language ? language.value : shown.language,
+    plugins: noPlugins ? !noPlugins.checked : shown.plugins,
   };
 }
 
@@ -1054,6 +1057,8 @@ function documentPage() {
   }
   const languageChoice = document.getElementById("language");
   if (languageChoice) languageChoice.addEventListener("change", refresh);
+  const pluginChoice = document.getElementById("no-plugins");
+  if (pluginChoice) pluginChoice.addEventListener("change", refresh);
   const all = document.getElementById("choose-all");
   const none = document.getElementById("choose-none");
   chapterOrder(refresh);
@@ -1171,7 +1176,10 @@ function documentPage() {
         output_folder: folder,
       };
       const job = await send("/api/v1/jobs", json("POST", {
-        kind: "audio", document: id, settings: { ...settings, chapters: shown.chapters },
+        kind: "audio",
+        document: id,
+        // the plugins, like the chapters, belong to this job and are not saved (#688)
+        settings: { ...settings, chapters: shown.chapters, plugins: shown.plugins },
       }));
       // remembered for the next document once the audiobook has started (D-246); a start
       // refused as busy changes nothing; chapters stay with the document. The voice is

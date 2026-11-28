@@ -1130,10 +1130,16 @@ def _prepare(
     ordered, chosen = _chapter_order(chapters, report_settings.get("chapters"))
     made = _made_chapters(state, found.id, chapters)
     card = None if job is None else making_card(state, s, job, found)
-    shown = {
+    # the switch shows only while a plugin is loaded (#688, ruled at triage); like the
+    # language it starts from this document's report and is never saved (D-521). With no
+    # plugin loaded the page and its jobs leave it out and read as before
+    loaded = bool(getattr(state.runner.steps, "plugins", ()))
+    plugins = report_settings.get("plugins") is not False
+    shown: dict[str, Any] = {
         "switched_off": sorted(switched_off),
         "chapters": chosen,
         "language": language,
+        **({"plugins": plugins} if loaded else {}),
     }
     return _page(
         request,
@@ -1168,6 +1174,8 @@ def _prepare(
         text_language=_text_language(report),
         language_note=_language_note(report, s),
         language_options=_language_options(language, s),
+        plugin_switch=loaded,
+        without_plugins=loaded and not plugins,
         analysing=analysing,
         analysis_job=current.id if analysing and current is not None else None,
         failed=failed,

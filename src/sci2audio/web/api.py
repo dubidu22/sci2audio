@@ -1105,6 +1105,8 @@ def _merged(saved: JobSettings, given: models.JobSettingsIn) -> JobSettings:
         output_folder=saved.output_folder
         if given.output_folder is None
         else _folder(given.output_folder),
+        # one job's choice, like the chapters: the saved settings never hold it (#688)
+        plugins=given.plugins is not False,
     )
 
 
@@ -1118,6 +1120,9 @@ def _settings_data(settings: JobSettings) -> dict[str, Any]:
         "letter_pace": settings.letter_pace,
         "subtitles": settings.subtitles,
         "output_folder": None if settings.output_folder is None else str(settings.output_folder),
+        # only when off, as the job's record writes it (#667), so a job with them reads as
+        # before; Resume and Make it again send these back and so keep it (#688)
+        **({} if settings.plugins else {"plugins": False}),
     }
 
 
