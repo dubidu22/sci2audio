@@ -134,6 +134,7 @@ WORDS: dict[str, CitationWords] = {
             "in", "by", "of", "from", "to", "see", "also", "and", "or", "with", "following",
             "than", "like", "unlike", "on", "under", "via", "cf.", "e.g.", "e.g.,", "i.e.",
             "i.e.,", "per", "within", "into", "about", "against",
+            "between",  # its citations are its object, never an aside (#1298)
         )),
         refs=frozenset(["ref.", "refs."]),
         ref_words=frozenset(["Reference", "References"]),
@@ -199,6 +200,7 @@ WORDS: dict[str, CitationWords] = {
             "in", "bei", "von", "vom", "aus", "nach", "gemäß", "laut", "siehe", "auch", "und",
             "oder", "mit", "wie", "als", "durch", "auf", "über", "unter", "vgl.", "zu", "zur",
             "zum", "im", "beim", "seit", "gegenüber", "etwa", "bzw.", "sowie",
+            "zwischen",  # (#1298)
         )),
         refs=frozenset(["ref.", "refs.", "lit."]),
         ref_words=frozenset(["Quelle", "Quellen", "Referenz", "Referenzen", "Literatur"]),
@@ -1337,8 +1339,8 @@ class _Rules:
         ) and not self._is_subject(text, at, end):
             if listed is not None and self._needed_pair(node):
                 # an aside joined by "and" to a second bracket, which the "and" makes needed:
-                # both are needed, read as one ("between [1] and [3]" is "between references
-                # 1 and 3", #257, D-668); an aside starts no sentence
+                # both are needed, read as one ("noise [12] and [13]" is "noise references 12
+                # and 13", #257, D-668); an aside starts no sentence
                 spoken = self._spoken(inside)
                 reason = (
                     f'citations "{printed}" are part of the sentence: read as "{spoken}" (TP-04)'
