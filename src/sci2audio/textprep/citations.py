@@ -129,6 +129,7 @@ WORDS: dict[str, CitationWords] = {
             "in", "by", "of", "from", "to", "see", "also", "and", "or", "with", "following",
             "than", "like", "unlike", "on", "under", "via", "cf.", "e.g.", "e.g.,", "i.e.",
             "i.e.,", "per", "within", "into", "about", "against",
+            "between",  # its citations are its object, never an aside (#1298)
         )),
         refs=frozenset(["ref.", "refs."]),
         ref_words=frozenset(["Reference", "References"]),
@@ -194,6 +195,7 @@ WORDS: dict[str, CitationWords] = {
             "in", "bei", "von", "vom", "aus", "nach", "gemäß", "laut", "siehe", "auch", "und",
             "oder", "mit", "wie", "als", "durch", "auf", "über", "unter", "vgl.", "zu", "zur",
             "zum", "im", "beim", "seit", "gegenüber", "etwa", "bzw.", "sowie",
+            "zwischen",  # (#1298)
         )),
         refs=frozenset(["ref.", "refs.", "lit."]),
         ref_words=frozenset(["Quelle", "Quellen", "Referenz", "Referenzen", "Literatur"]),
