@@ -6,6 +6,7 @@ import math
 import re
 from collections.abc import Set
 from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 
 from sci2audio.textprep import DEFAULT_SWITCHED_OFF, Category
@@ -18,13 +19,32 @@ LETTER_PACES: dict[str, float] = {"normal": 1.0, "slower": 0.7, "slowest": 0.5}
 _LANGUAGE = re.compile(r"\A[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*\Z")
 
 
+class EveryChapter(Enum):
+    """The choice of every chapter, the reference list included, made before the chapter
+    count is known (#112): the job resolves it once it has read the file."""
+
+    EVERY = "every"
+
+
+EVERY_CHAPTER = EveryChapter.EVERY
+
+
+def chapters_data(chapters: tuple[int, ...] | EveryChapter | None) -> list[int] | None:
+    """The chapter choice as JSON keeps it. EVERY_CHAPTER has no form there: the job turns
+    it into the document's indices first, so a record reads as an explicit list does (#112)."""
+    if isinstance(chapters, EveryChapter):
+        raise ValueError("every chapter is kept as the document's chapter indices")
+    return None if chapters is None else list(chapters)
+
+
 @dataclass(frozen=True)
 class JobSettings:
     """What the person chose for one job.
 
     `chapters` are indices into the job's chapter list (`find_chapters`), in the order they
     are read (#119; a set given here, which has no order, is read in printed order); None
-    means the default choice: every chapter but the reference list (Q6). `voice` and `speed` are for
+    means the default choice: every chapter but the reference list (Q6); EVERY_CHAPTER every
+    one, which the job turns into their indices (#112). `voice` and `speed` are for
     the audio job (#71), `letter_pace` too: how fast the voice says letters it spells out,
     one of LETTER_PACES (#295). `subtitles` adds SRT and WebVTT files to the audiobook
     (#214, D-606). `plugins` false runs the built-in text steps only, without the
@@ -37,7 +57,7 @@ class JobSettings:
     language: str = ""
     # UC-02 switches; "Footnote texts" starts off (D-142), so notes are read by default
     switched_off: frozenset[Category] = DEFAULT_SWITCHED_OFF
-    chapters: tuple[int, ...] | None = None
+    chapters: tuple[int, ...] | EveryChapter | None = None
     voice: str = ""  # "" = the default voice (#71)
     speed: float = 1.0  # MIN_SPEED to MAX_SPEED (#71)
     letter_pace: str = "normal"  # a key of LETTER_PACES (#295)
@@ -52,7 +72,7 @@ class JobSettings:
         if not all(isinstance(category, Category) for category in switched_off):
             raise ValueError(f"switched_off must hold categories, got {sorted(switched_off)}")
         object.__setattr__(self, "switched_off", switched_off)
-        if self.chapters is not None:
+        if self.chapters is not None and not isinstance(self.chapters, EveryChapter):
             given = self.chapters
             if not all(isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in given):
                 raise ValueError(f"chapters must be indices >= 0, got {sorted(given, key=str)}")

@@ -23,9 +23,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import PurePath
 
+from sci2audio.app.settings import EveryChapter, JobSettings
 from sci2audio.core import Document
 from sci2audio.textprep import REFERENCE_NAMES
 
@@ -158,16 +159,26 @@ def default_selection(chapters: Collection[Chapter]) -> frozenset[int]:
 
 
 def selected(
-    chapters: Collection[Chapter], chosen: Sequence[int] | None
+    chapters: Collection[Chapter], chosen: Sequence[int] | EveryChapter | None
 ) -> tuple[tuple[int, ...], tuple[int, ...]]:
     """The chosen chapters in the order they are read (the default, in printed order, when
-    `chosen` is None; #119), and the chosen indices the document doesn't have, which are
-    ignored."""
+    `chosen` is None; #119; every one in printed order for EVERY_CHAPTER, #112), and the
+    chosen indices the document doesn't have, which are ignored."""
     if chosen is None:
         return tuple(sorted(default_selection(chapters))), ()
+    if isinstance(chosen, EveryChapter):
+        return tuple(sorted(chapter.index for chapter in chapters)), ()
     known = {chapter.index for chapter in chapters}
     order = tuple(dict.fromkeys(n for n in chosen if n in known))
     return order, tuple(sorted(set(chosen) - known))
+
+
+def resolved(settings: JobSettings, document: Document) -> JobSettings:
+    """The settings with EVERY_CHAPTER as the document's chapter indices (#112), so the
+    report, the records and resume see what an explicit list of every chapter gives."""
+    if not isinstance(settings.chapters, EveryChapter):
+        return settings
+    return replace(settings, chapters=selected(find_chapters(document), settings.chapters)[0])
 
 
 def _clean(text: str) -> str:

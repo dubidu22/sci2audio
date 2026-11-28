@@ -23,7 +23,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 
 from sci2audio.app import JobBusyError, JobSettings, clean_work_folder, load_settings, save_settings
 from sci2audio.app.capture_export import ExportFormat, PageFinder, export_captures, markdown_text
-from sci2audio.app.settings import MAX_SPEED, MIN_SPEED
+from sci2audio.app.settings import MAX_SPEED, MIN_SPEED, chapters_data
 from sci2audio.core import Anchor, Capture, CaptureType, Document, SourceFormat, Span, SpanError
 from sci2audio.output import BookKind
 from sci2audio.textprep import Category
@@ -1112,7 +1112,7 @@ def _settings_data(settings: JobSettings) -> dict[str, Any]:
     return {
         "language": settings.language,
         "switched_off": sorted(str(c) for c in settings.switched_off),
-        "chapters": None if settings.chapters is None else list(settings.chapters),
+        "chapters": chapters_data(settings.chapters),
         "voice": settings.voice,
         "speed": settings.speed,
         "letter_pace": settings.letter_pace,

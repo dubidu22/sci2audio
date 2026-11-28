@@ -72,10 +72,11 @@ from sci2audio.app.report import (
 )
 from sci2audio.app.runner import JobRunner
 from sci2audio.app.script import ChapterScript, ScriptResult, prepare_script, speakable
-from sci2audio.app.settings import JobSettings
+from sci2audio.app.settings import EVERY_CHAPTER, JobSettings
 from sci2audio.app.voice import VoiceSource, kokoro_voice
 
 __all__ = [
+    "EVERY_CHAPTER",
     "EXTRACTORS",
     "REFERENCE_NAMES",
     "AudioJob",
