@@ -161,7 +161,9 @@ def _stop_on_signals(server: uvicorn.Server) -> Iterator[None]:
     def stop(signum: int, frame: FrameType | None) -> None:
         server.should_exit = True
 
-    before = {sig: signal.signal(sig, stop) for sig in STOP_SIGNALS}
+    # an ignored one stays ignored: `nohup sci2audio ui &` chose to outlive the terminal
+    taken = [sig for sig in STOP_SIGNALS if signal.getsignal(sig) is not signal.SIG_IGN]
+    before = {sig: signal.signal(sig, stop) for sig in taken}
     try:
         yield
     finally:
