@@ -272,10 +272,12 @@ _ABBREVIATED_KEYWORDS = {
     "app": "appendix",
 }
 _ROMAN = r"[IVX]{1,6}"
-# a hyphen, an en dash or an em dash, spaced or not, joins two numerals alike: the extracted
-# text keeps the glyph a PDF had, not what a typographer meant by it; `dash_run_read` decides
-# in code which dash is a range and which a lone letter after it is a word (#1231)
-_RUN_SEP = r"\s*[/\u2013\u2014-]\s*"
+# a hyphen, an en dash, an em dash or any other dash (the Unicode hyphens, the figure dash,
+# the horizontal bar and the minus sign, as #1239 lists them for citations), spaced or not,
+# joins two numerals alike: the extracted text keeps the glyph a PDF had, not what a
+# typographer meant by it; `dash_run_read` decides in code which dash is a range and which
+# lone letter after it is a word (#1231)
+_RUN_SEP = r"\s*[/\u2010-\u2015\u2212-]\s*"
 _ROMAN_RUN = re.compile(
     r"\b(?P<keyword>[A-Za-z]+)(?P<dot>\.)?(?(dot)\s*|\s+)(?P<run>"
     + _ROMAN

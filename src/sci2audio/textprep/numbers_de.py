@@ -1627,10 +1627,12 @@ _LIST_WORDS = r"und|oder|&|sowie|u\.|bzw\.|beziehungsweise"
 _CLOSE_JOINED_AFTER = re.compile(r"\s*[\u2013\u2014\u2012:/-]\s*[.,]?\d|[.,]?\d|[⁺⁻^⁰¹²³⁴⁵⁶⁷⁸⁹]")
 
 
-# a hyphen, an en dash or an em dash, spaced or not, joins two numerals alike: the extracted
-# text keeps the glyph a PDF had, not what a typographer meant by it; `dash_run_read` decides
-# in code which dash is a range and which a lone letter after it is a word (#1231)
-_RUN_SEP = r"\s*[/\u2013\u2014-]\s*"
+# a hyphen, an en dash, an em dash or any other dash (the Unicode hyphens, the figure dash,
+# the horizontal bar and the minus sign, as #1239 lists them for citations), spaced or not,
+# joins two numerals alike: the extracted text keeps the glyph a PDF had, not what a
+# typographer meant by it; `dash_run_read` decides in code which dash is a range and which
+# lone letter after it is a word (#1231)
+_RUN_SEP = r"\s*[/\u2010-\u2015\u2212-]\s*"
 
 
 @cache
@@ -1675,34 +1677,39 @@ def _roman_run() -> re.Pattern[str]:
 # III.", "Kapitel I. bzw. II.", "Kapitel I. — II."): the first numeral is no part number on
 # its own, so the list stays as printed as a whole, as "Teil II und III." does (#996, #1013)
 _LIST_AFTER_STOP = re.compile(
-    r"\.(?:,\s*|\s+(?:bis|" + _LIST_WORDS + r")\s+|\s*[/\u2013\u2014-]\s*)" + _ROMAN + r"(?!\w)"
+    r"\.(?:,\s*|\s+(?:bis|" + _LIST_WORDS + r")\s+|" + _RUN_SEP + r")" + _ROMAN + r"(?!\w)"
 )
 _ROMAN_PART = re.compile(r"(?P<numeral>" + _ROMAN + r")|(?P<sep>" + _RUN_SEP + r")")
 _VALID_ROMAN = re.compile(r"\A(?P<tens>X{0,3})(?P<units>IX|IV|V?I{0,3})\Z")
 _UNITS = {"": 0, "I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9}
 
 
-_DASHES = "-\u2013\u2014"
-# a lone letter used as a symbol or glued into a word, which no range's last numeral is: a
-# hyphen and a letter ("X-Achse", "X-rays"), a caret ("X^2"), or a maths or relation sign
-# ("X = 3", "V ∈ W")
+_DASHES = "-\u2010\u2011\u2012\u2013\u2014\u2015\u2212"
+# the dashes that are a parenthetical dash even unspaced: the em dash (American prose) and
+# the horizontal bar; a hyphen, an en dash or a minus sign is one only with a space on both
+# sides (the British and German parenthetical dash), unspaced it is the range dash of both
+# languages ("Chapters I–X + Appendix A", "Typ I–V-Kollagen", "Kapitel II–X-Achse" are ranges)
+_PARENTHETICAL = "\u2014\u2015"
+# a lone letter after a parenthetical dash that is a word, not a range's last numeral: glued
+# into a word or a symbol by a hyphen and a letter ("X-Achse", "X-rays") or a caret ("X^2"),
+# before a maths or relation sign ("X = 3", "V ∈ W"), or with a possessive ("V's role"; any
+# other apostrophe or closing quote ends a quoted range, "see 'Chapters I — V'")
 _LETTER_USED = re.compile(
-    r"-[^\W\d_]|\^|\s*[=\u2248\u2260\u2264\u2265<>+\u2212\u00b1\u00d7\u2208\u2209\u2192\u21a6\u221d]"
+    r"-[^\W\d_]|\^|['\u2019]s\b"
+    r"|\s*[=\u2248\u2260\u2264\u2265<>+\u2212\u00b1\u00d7\u2208\u2209\u2192\u21a6\u221d]"
 )
-# a lone letter set off by a parenthetical dash: with a possessive ("V's role"; after a range
-# dash the range owns it, "Chapters I–V's themes") or as the subject of a copula or a verb
-# that defines a letter ("X ist hier klein", "V steht für", "X marks it", "V denotes"); a
-# range may be followed by any other verb ("Kapitel I — V behandeln", "Chapter I — V
-# covers the basics")
-_LETTER_SET_OFF = {
+# a lone letter after a parenthetical dash as the subject of a copula or of a verb that
+# defines a letter ("X ist hier klein", "V steht für", "X marks it", "V denotes"); a range
+# may be followed by any other verb ("Kapitel I — V behandeln", "Chapter I — V covers the
+# basics", "Chapter I — V describes the method": a chapter describes, defines or represents as
+# naturally as a letter does, so those verbs tell nothing). German needs no such care:
+# "Kapitel I–V" takes a plural verb, a letter the singular
+_LETTER_PREDICATED = {
     "de": re.compile(
-        r"['\u2019]|\s+(?:ist|war|sei|steht|bezeichnet|bedeutet|beschreibt|entspricht"
+        r"\s+(?:ist|war|sei|steht|bezeichnet|bedeutet|beschreibt|entspricht"
         r"|kennzeichnet|markiert|heißt)\b"
     ),
-    "en": re.compile(
-        r"['\u2019]|\s+(?:is|was|denotes|stands|marks|means|represents|equals|defines"
-        r"|describes|indicates|refers|corresponds)\b"
-    ),
+    "en": re.compile(r"\s+(?:is|was|denotes|stands|marks|means|equals)\b"),
 }
 
 
@@ -1715,26 +1722,26 @@ def dash_run_read(parts: Sequence[re.Match[str]], text: str, end: int, language:
     digit range on a second run) (#1231).
 
     Every dash, spaced or not, joins a rising range alike ("Chapters I—V", "Kapitel I – V",
-    "I-V"): the extracted text keeps the glyph a PDF had, not what the typographer meant. A
-    lone letter after a dash is a word where the dash cannot be a range dash (the pair falls:
-    "Chapter II — I argue", the pronoun), where it is used as a symbol or glued into a word
-    ("X-rays", "X = 3"), or where a dash that may be a parenthetical one in either language
-    (a spaced dash or an em dash; an unspaced hyphen or en dash is the range dash of both) is
-    followed by the letter and a possessive, a copula or a defining verb ("Phase I — X marks
-    it", "Kapitel II – V steht für", "Chapter I — V's role"). "Chapter I — V covers the basics"
-    is then a range, as a verb that is no predicate of a symbol follows; so are "Section I–X
-    is" and "Chapters I–V's themes". The run ends before that dash, and the dash and the word
-    stay as printed.
+    "I-V", "I―V"): the extracted text keeps the glyph a PDF had, not what the typographer
+    meant. A lone letter after a dash is a word where the dash cannot be a range dash (the pair
+    falls: "Chapter II — I argue", the pronoun), or where a dash that may be a parenthetical one
+    in either language (`_PARENTHETICAL`, or any dash with a space on both sides; an unspaced
+    hyphen or en dash is the range dash of both and never parenthetical) is followed by the
+    letter used as a symbol or glued into a word ("Phase I — X = 3", "Kapitel II – X-Achse"), by a
+    possessive ("Chapter I — V's role"), or by a copula or a defining verb ("Phase I — X marks it",
+    "Kapitel II – V steht für"). "Chapter I — V covers the basics" is then a range, as a verb that
+    is no predicate of a symbol follows; so are "Section I–X is", "Chapters I–V's themes",
+    "Chapter I–X-rays" and "Kapitel II–X-Achse", as on main. The run ends before that dash, and
+    the dash and the word stay as printed.
     """
     read = len(parts)
     last, sep = parts[-1], parts[-2]["sep"] if len(parts) >= 3 else None
     if sep and sep.strip() in _DASHES and last["numeral"] in ("I", "V", "X"):
         falls = _roman_value(last["numeral"]) <= _roman_value(parts[-3]["numeral"])
-        parenthetical = sep.strip() == "\u2014" or (sep[0].isspace() and sep[-1].isspace())
-        if (
-            falls
-            or _LETTER_USED.match(text, end)
-            or (parenthetical and _LETTER_SET_OFF[language].match(text, end))
+        parenthetical = sep.strip() in _PARENTHETICAL or (sep[0].isspace() and sep[-1].isspace())
+        if falls or (
+            parenthetical
+            and (_LETTER_USED.match(text, end) or _LETTER_PREDICATED[language].match(text, end))
         ):
             read -= 2
     previous, after_dash = 0, False

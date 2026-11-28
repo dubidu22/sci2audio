@@ -139,7 +139,7 @@ def read(text: str, kind: BlockKind = BlockKind.PARAGRAPH) -> str:
         ("Chapter I – X-rays", "Chapter 1 – X-rays"),
         ("Chapter I–X-rays", "Chapter 1 to 10-rays"),  # an unspaced range dash, as on main
         ("See 'Chapters I – V'", "See 'Chapters 1 to 5'"),  # a quote is no possessive
-        ("Chapters I–V-based, I–V = 1", "Chapters 1 to 5-based, 1 to 5 = 1"),
+        ("Chapters I–V-based, Parts I–X = 1", "Chapters 1 to 5-based, Parts 1 to 10 = 1"),
         ("Parts I―V and I‒V", "Parts 1 to 5 and 1 to 5"),  # every dash of #1239's list
         ("In Phase I – X marks it", "In Phase 1 – X marks it"),
         ("Chapter IV — V is short", "Chapter 4 — V is short"),
