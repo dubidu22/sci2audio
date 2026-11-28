@@ -2296,6 +2296,24 @@ expected = [
 ]
 
 [[case]]
+id = "links-no-two-join-words-nor-or-ampersand-around-a-citation"
+audit = 0
+issue = 1248
+goal = "'nor' and '&' before and after a removed citation, with or without a removed link after it, are read once, as 'and' and 'or' are (#628, #847, #1248)."
+blocks = [
+    { kind = "paragraph", text = "Then it & (Lee, 2019) https://x.org & more." },
+    { kind = "paragraph", text = "Then it nor (Lee, 2019) https://x.org nor more." },
+    { kind = "paragraph", text = "Then it & (Lee, 2019) & more." },
+    { kind = "paragraph", text = "Then it nor (Lee, 2019) nor more." },
+]
+expected = [
+    "Then it & more.",
+    "Then it nor more.",
+    "Then it & more.",
+    "Then it nor more.",
+]
+
+[[case]]
 id = "links-a-word-glued-after-a-removed-bracket-stays-a-word"
 audit = 0
 issue = 629
@@ -3454,6 +3472,28 @@ expected = [
 ]
 
 [[case]]
+id = "a-dating-bracket-of-several-period-words-with-a-comma-stays-read"
+audit = 0
+issue = 1247
+goal = "A dating bracket of two or more period words or months with a comma before the year stays as printed, as its months-only twin '(May and June, 2019)' and the comma-less '(Spring and May 2019)' do; one period word alone with a comma still cites ('(Summer, 2019)', #483), and so does a name among them ('(Summer & Lee, 2019)') (#1247)."
+blocks = [
+    { kind = "paragraph", text = "It grew (Spring and May, 2019) here." },
+    { kind = "paragraph", text = "It grew (Spring and Summer, 2019) here." },
+    { kind = "paragraph", text = "It grew (Spring & May, 2019) here." },
+    { kind = "paragraph", text = "It grew (May and June, 2019) here." },
+    { kind = "paragraph", text = "It grew (Summer, 2019) here." },
+    { kind = "paragraph", text = "It grew (Summer & Lee, 2019) here." },
+]
+expected = [
+    "It grew (Spring and May, 2019) here.",
+    "It grew (Spring and Summer, 2019) here.",
+    "It grew (Spring & May, 2019) here.",
+    "It grew (May and June, 2019) here.",
+    "It grew here.",
+    "It grew here.",
+]
+
+[[case]]
 id = "inline-code-is-read-as-printed"
 audit = 0
 issue = 854
@@ -3775,6 +3815,32 @@ expected = [
     "It weighs 10^2m here.",
     "It is 3x minus 2 here.",
     "It weighs 10 to the power of 2 kilograms and 10 to the power of minus 3 kilograms, and 10 to the power of 2 times 1 is more.",
+]
+
+[[case]]
+id = "a-citation-after-nx-before-a-bare-comparison"
+audit = 0
+issue = 1233
+goal = "A round citation removed right after 'Nx', or two in a row, is gone on a second run, so what stands past it decides whether the x reads 'times': before a bare '<' or '>' or a word it does ('3 times greater than 2 times', '3 times here'); before the words of a sign ('minus 2', 'greater than y', 'times 2') it stays a variable, as without the citation; each as a second run reads it; the mirror of #1032's citation before the sign (#1233)."
+blocks = [
+    { kind = "paragraph", text = "It holds 3x (Smith, 2019) > 2x here." },
+    { kind = "paragraph", text = "It holds 3x (Smith, 2019) < 2x here." },
+    { kind = "heading", text = "When 3x (Smith, 2019) > 2x" },
+    { kind = "paragraph", text = "It holds 3x (Smith, 2019) here." },
+    { kind = "paragraph", text = "It holds 3x (Smith, 2019) minus 2 here." },
+    { kind = "paragraph", text = "It holds 3x (Smith, 2019) greater than y and 3x (Smith, 2019) times 2 here." },
+    { kind = "heading", text = "When 3x (Smith, 2019) minus 2" },
+    { kind = "paragraph", text = "It holds 3x (Smith, 2019) (Jones, 2020) and 3x (Smith, 2019)(Jones, 2020) here." },
+]
+expected = [
+    "It holds 3 times greater than 2 times here.",
+    "It holds 3 times less than 2 times here.",
+    "When 3 times greater than 2 times",
+    "It holds 3 times here.",
+    "It holds 3x minus 2 here.",
+    "It holds 3x greater than y and 3x times 2 here.",
+    "When 3x minus 2",
+    "It holds 3 times and 3 times here.",
 ]
 
 [[case]]
