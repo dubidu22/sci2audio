@@ -32,7 +32,8 @@ import statistics
 import threading
 import time
 import unicodedata
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections import OrderedDict
+from collections.abc import Callable, Collection, Hashable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path, PurePath
@@ -54,6 +55,7 @@ from sci2audio.textprep import (
     CodeNoticeStep,
     FormulaNoticeStep,
     LineEndHyphenStep,
+    PluginInfo,
     Status,
     StepContext,
     StepRun,
@@ -998,9 +1000,15 @@ class PlayerView:
 def load_document(work: Path) -> Document:
     """The document the audio job read (D-165). PlayerError("listen.broken") if it can't
     be read."""
+    return _read_document(work)[0]
+
+
+def _read_document(work: Path) -> tuple[Document, str]:
+    """The document the audio job read, with the SHA-256 of its file."""
     try:
-        data = json.loads((work / DOCUMENT_RECORD).read_text(encoding="utf-8"))
-        return from_data(Document, data)
+        raw = (work / DOCUMENT_RECORD).read_bytes()
+        data = json.loads(raw.decode("utf-8"))
+        return from_data(Document, data), hashlib.sha256(raw).hexdigest()
     except (OSError, ValueError, TypeError, KeyError, RecursionError):
         raise PlayerError("listen.broken") from None
 
@@ -1012,6 +1020,7 @@ def build_view(
     steps: Sequence[TextStep] = BUILT_IN_STEPS,
     *,
     figures: bool = True,
+    run: StepRun | None = None,
 ) -> PlayerView:
     """The page for this audiobook (D-297, D-299). PlayerError("listen.mismatch") if a span
     points outside its block (the read-along file belongs to another document).
@@ -1022,7 +1031,8 @@ def build_view(
     read its notes where printed, and shows them there. `steps` are the steps the audiobook
     was made with: the server's runner's, plugins included (#666; tests pass others). With
     `figures`, a figure, table or formula read as its notice shows itself in its notice box
-    (#293)."""
+    (#293). `run` is the settled run of `steps` with the record's categories, when the caller
+    kept one (`StepRuns`, #443); else it is made here."""
     for chunk in readalong.chunks:
         try:
             document.check_span(chunk.span)
@@ -1033,7 +1043,8 @@ def build_view(
     for number, chunk in enumerate(readalong.chunks):
         by_block.setdefault(chunk.span.block, []).append(number)
     notices = _notices(document, record.switched_off)
-    run = _settled(document, record.switched_off, steps)
+    if run is None:
+        run = _settled(document, record.switched_off, steps)
     joined = _joins(run)
     # the steps that rebuild the run are the ones that made the audio only when the same
     # version of sci2audio made it: otherwise no mark is drawn (D-704b)
@@ -1380,6 +1391,63 @@ def _settled(
     return run_steps(document, StepContext(document.language), steps, off)
 
 
+# a run holds its document, so a few books' worth: enough to go back and forth between
+# books, small enough that a long session's memory stays flat (#443)
+STEP_RUNS = 4
+
+
+class StepRuns:
+    """The settled runs the Listen page made, kept in memory so the next load of the same
+    book reuses its run (#443), least recently used first out past `size`. One per server.
+
+    A run is kept under everything it depends on: `source` (the document's id, the hash of
+    its `document.json` and the audiobook's stamp), the switched-off categories, the steps
+    by id with each plugin's package and version, and the running sci2audio version."""
+
+    def __init__(self, size: int = STEP_RUNS) -> None:
+        self._size = size
+        self._runs: OrderedDict[Hashable, StepRun] = OrderedDict()
+        self._lock = threading.Lock()  # the server's pages run in threads
+
+    def __len__(self) -> int:
+        return len(self._runs)
+
+    def settled(
+        self,
+        source: tuple[str, ...],
+        document: Document,
+        switched_off: frozenset[str],
+        steps: Sequence[TextStep],
+    ) -> StepRun:
+        """The settled run of `steps` over `document`, the kept one if its key matches."""
+        key = (source, frozenset(switched_off), _steps_key(steps), __version__)
+        with self._lock:
+            if key in self._runs:
+                self._runs.move_to_end(key)
+                return self._runs[key]
+        # made outside the lock: a long book's run must not hold up another book's page
+        run = _settled(document, switched_off, steps)
+        with self._lock:
+            self._runs[key] = run
+            self._runs.move_to_end(key)
+            while len(self._runs) > self._size:
+                self._runs.popitem(last=False)
+        return run
+
+
+def _steps_key(steps: Sequence[TextStep]) -> tuple[tuple[str, str, str], ...]:
+    """The steps in run order; a plugin's by its package and version too, since an
+    upgrade keeps its id."""
+    key: list[tuple[str, str, str]] = []
+    for step in steps:
+        plugin = getattr(step, "plugin", None)
+        if isinstance(plugin, PluginInfo):
+            key.append((step.id, plugin.distribution, plugin.version))
+        else:
+            key.append((step.id, "", ""))
+    return tuple(key)
+
+
 def _joins(run: StepRun) -> dict[int, frozenset[int]]:
     found: dict[int, set[int]] = {}
     for edit in run.accepted:
@@ -1714,6 +1782,7 @@ def player_for(
     *,
     figures: bool = True,
     steps: Sequence[TextStep] = BUILT_IN_STEPS,
+    runs: StepRuns | None = None,
 ) -> tuple[PlayerView, Located, Document]:
     """Everything the listen page shows, or PlayerError saying why it can't, with the
     document it was made from (for the captures, #397). `folders` are the only folders the
@@ -1721,14 +1790,24 @@ def player_for(
     #154). Without `figures` no notice box shows its figure (a command-line job, #293).
     `steps` are the server's (its runner's, plugins included, #666); of their plugin steps
     only those the record names made the audiobook and are used (D-852), so a plugin
-    installed, upgraded or added since shows no edit the voice never said."""
+    installed, upgraded or added since shows no edit the voice never said. With `runs` the
+    settled run is kept there for the next call (#443)."""
     current = current_audiobook(work, document_id, folders)
     record, located = current.record, current.located
-    document = load_document(work)
+    document, digest = _read_document(work)
     steps = tuple(
         step for step in steps if getattr(step, "plugin", None) is None or step.id in record.plugins
     )
-    view = build_view(document, record, located.readalong, steps, figures=figures)
+    run = None
+    if runs is not None:
+        try:
+            stamp = located.stamp
+        except OSError:  # the read-along file went away since the checks: nothing to key on
+            stamp = None
+        if stamp is not None:
+            source = (document_id, digest, stamp)
+            run = runs.settled(source, document, record.switched_off, steps)
+    view = build_view(document, record, located.readalong, steps, figures=figures, run=run)
     if current.growing is not None:
         view.planned = planned_chapters(current.growing, document)
     return view, located, document

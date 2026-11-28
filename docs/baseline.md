@@ -88,13 +88,17 @@ German round trip (#211), 2026-11-14, same kind of machine: word error rate **0.
 
 ## The Listen page of a long book (#392)
 
-`uv run pytest tests/unit/test_web_listen.py -m benchmark --benchmark-only -p no:xdist`:
+`uv run pytest tests/unit/test_web_listen.py -m benchmark --benchmark-only -p no:xdist -k thousand_page`:
 `build_view` of a generated 1,000-page book (10 chapters, 3,000 paragraphs, 30,010 sentences,
-`tests/unit/long_book.py`) with the audiobook's marks, built-in steps, none switched off.
+`tests/unit/long_book.py`) with the audiobook's marks, built-in steps, none switched off. The
+first load makes the text steps' run (`test_benchmark_the_view_of_a_thousand_page_book`); a
+second load reuses the run the server kept (`StepRuns`, #443,
+`test_benchmark_a_second_view_of_a_thousand_page_book`).
 
 | Machine | Mean time | Date | Notes |
 |---|---|---|---|
 | Linux cloud container, x86_64, 4 cores | 3.92 s (3 rounds, 3.77 to 4.08 s) | 2026-11-16 | 3.1 s of it is the text steps' run that rebuilds the edits (`run_steps`, the same run Prepare makes); drawing the marks, chapters and Changes counts take about 0.25 s |
+| Apple M4, 10 cores, macOS | first load 2.30 s (3 rounds, 2.06 to 2.73 s); second load 0.18 s (3 rounds, 0.16 to 0.20 s) | 2026-11-29 | #443: the second load keeps the run of the first; a kept run of this book holds about 2 MB of outcomes and its 12.5 MB document, and the server keeps at most 4 (`STEP_RUNS`) |
 
 ## Script job: a paper to its listening script and report (#70)
 

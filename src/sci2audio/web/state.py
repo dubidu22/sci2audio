@@ -30,6 +30,7 @@ from sci2audio.web.jobs import JobBoard, JobKind, JobRecord, JobState
 from sci2audio.web.player import (
     ChapterStates,
     PositionSaves,
+    StepRuns,
     candidate_folders,
     chapter_states,
 )
@@ -115,6 +116,8 @@ class ServerState:
     figures: Figures = field(default_factory=Figures)  # the player's figures (#293)
     # every write of a listening position takes its turn here (#790)
     positions: PositionSaves = field(default_factory=PositionSaves)
+    # the Listen page's settled runs of the text steps, so a long book's next load is fast (#443)
+    step_runs: StepRuns = field(default_factory=StepRuns)
     # the app without a window (launched as "browser", #215): the rail's Quit item sets `quit`;
     # `seen` is when the server last answered an authorised request (time.monotonic)
     quit: threading.Event = field(default_factory=threading.Event)

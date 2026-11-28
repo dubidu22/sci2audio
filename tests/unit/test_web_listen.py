@@ -25,8 +25,24 @@ from web_helpers import (
 from sci2audio import __version__
 from sci2audio.core import Document, Edit, EditKind, Section, Span
 from sci2audio.testing.documents import make_document
-from sci2audio.textprep import BUILT_IN_STEPS, Category, Stage, StepContext, TextStep
-from sci2audio.web.player import ChangeView, Part, PlayerView, _shown, build_view, shown
+from sci2audio.textprep import (
+    BUILT_IN_STEPS,
+    Category,
+    PluginInfo,
+    Stage,
+    StepContext,
+    TextStep,
+)
+from sci2audio.web import player
+from sci2audio.web.player import (
+    ChangeView,
+    Part,
+    PlayerView,
+    StepRuns,
+    _shown,
+    build_view,
+    shown,
+)
 
 THIS = __version__
 
@@ -348,6 +364,145 @@ def test_benchmark_the_view_of_a_thousand_page_book(benchmark) -> None:  # type:
     assert sum(len(chapter.blocks) for chapter in view.chapters) == PAGES * PARAGRAPHS
 
 
+@pytest.mark.benchmark
+def test_benchmark_a_second_view_of_a_thousand_page_book(benchmark) -> None:  # type: ignore[no-untyped-def]
+    """`build_view` of the 1,000-page book again, with the settled run kept (#443)."""
+    document, data = long_book()
+    played = record(chunks=len(data.chunks), made_with=THIS, switched_off=frozenset())
+    runs = StepRuns()
+    source = ("book", "its document", "its audiobook")
+
+    def again() -> PlayerView:
+        run = runs.settled(source, document, played.switched_off, BUILT_IN_STEPS)
+        return build_view(document, played, data, list(BUILT_IN_STEPS), run=run)
+
+    first = again()
+    view = benchmark.pedantic(again, rounds=3, iterations=1)
+    assert view == first
+    assert len(view.chapters) == CHAPTERS
+
+
+# ---- the settled run kept between loads (#443) -----------------------------------------
+
+
+class _Counted(_Edits):
+    """A citation cut that counts the runs it took part in."""
+
+    def __init__(self, plugin: PluginInfo | None = None) -> None:
+        super().__init__(Category.CITATIONS, (*CITATION, EditKind.REMOVE, ""))
+        self.runs = 0
+        if plugin is not None:
+            self.plugin = plugin
+
+    def find(self, document: Document, context: StepContext) -> list[Edit]:
+        self.runs += 1
+        return super().find(document, context)
+
+
+SOURCE = ("doc-1", "its document.json", "its audiobook")
+
+
+def plugin(version: str) -> PluginInfo:
+    return PluginInfo("test-citations", Category.CITATIONS, "sci2audio-test", version, "t:s")
+
+
+def test_a_second_load_with_the_same_key_reuses_the_run() -> None:
+    counted = _Counted()
+    runs = StepRuns()
+    first = runs.settled(SOURCE, paper(), frozenset(), steps_with(counted))
+    assert runs.settled(SOURCE, paper(), frozenset(), steps_with(counted)) is first
+    assert counted.runs == 1
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        ("doc-2", *SOURCE[1:]),  # another document
+        (SOURCE[0], "document.json laid out again", SOURCE[2]),  # the document changed
+        (*SOURCE[:2], "a new audiobook"),  # its audiobook's stamp changed
+    ],
+)
+def test_the_run_is_made_again_when_the_document_or_its_audiobook_changes(
+    source: tuple[str, ...],
+) -> None:
+    counted = _Counted()
+    runs = StepRuns()
+    runs.settled(SOURCE, paper(), frozenset(), steps_with(counted))
+    runs.settled(source, paper(), frozenset(), steps_with(counted))
+    assert counted.runs == 2
+
+
+def test_the_run_is_made_again_when_the_switched_off_categories_change() -> None:
+    counted = _Counted()
+    runs = StepRuns()
+    runs.settled(SOURCE, paper(), frozenset(), steps_with(counted))
+    runs.settled(SOURCE, paper(), frozenset({"links"}), steps_with(counted))
+    assert counted.runs == 2
+
+
+def test_the_run_is_made_again_when_the_step_set_changes() -> None:
+    counted = _Counted()
+    runs = StepRuns()
+    runs.settled(SOURCE, paper(), frozenset(), steps_with(counted))
+    without = runs.settled(SOURCE, paper(), frozenset(), BUILT_IN_STEPS)
+    assert not any(edit.step == counted.id for edit in without.accepted)
+    runs.settled(SOURCE, paper(), frozenset(), steps_with(counted))
+    assert counted.runs == 1  # its own key is still kept
+
+
+def test_the_run_is_made_again_when_a_plugins_version_changes() -> None:
+    old, new = _Counted(plugin("1.0")), _Counted(plugin("1.1"))
+    runs = StepRuns()
+    runs.settled(SOURCE, paper(), frozenset(), steps_with(old))
+    runs.settled(SOURCE, paper(), frozenset(), steps_with(new))
+    assert (old.runs, new.runs) == (1, 1)
+
+
+def test_the_run_is_made_again_when_the_sci2audio_version_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    counted = _Counted()
+    runs = StepRuns()
+    runs.settled(SOURCE, paper(), frozenset(), steps_with(counted))
+    monkeypatch.setattr(player, "__version__", "99.0.0")
+    runs.settled(SOURCE, paper(), frozenset(), steps_with(counted))
+    assert counted.runs == 2
+
+
+def test_the_kept_runs_are_bounded_and_the_least_recently_used_goes_first() -> None:
+    counted = _Counted()
+    runs = StepRuns(size=2)
+    a, b, c = ("doc-a", "x", "y"), ("doc-b", "x", "y"), ("doc-c", "x", "y")
+    for source in (a, b, a, c):  # c pushes out b, the one used longest ago
+        runs.settled(source, paper(), frozenset(), steps_with(counted))
+    assert len(runs) == 2
+    assert counted.runs == 3
+    runs.settled(a, paper(), frozenset(), steps_with(counted))
+    assert counted.runs == 3
+    runs.settled(b, paper(), frozenset(), steps_with(counted))
+    assert counted.runs == 4
+
+
+def test_the_view_is_the_same_with_and_without_the_kept_run() -> None:
+    steps = steps_with(*citation_and_unit())
+    data = readalong([(0, 0, 9), (1, *FIRST), (1, *SECOND)])
+    played = record(chunks=3, made_with=THIS, switched_off=frozenset({"footnote-texts"}))
+    runs = StepRuns()
+    views = [
+        build_view(
+            paper(),
+            played,
+            data,
+            steps,
+            run=runs.settled(SOURCE, paper(), played.switched_off, steps),
+        )
+        for _ in range(2)
+    ]
+    assert len(runs) == 1
+    assert views[0] == views[1] == build_view(paper(), played, data, steps)
+    assert views[0].marked
+
+
 # ---- the page, after a real audio job ----------------------------------------------------
 
 pytestmark = pytest.mark.usefixtures("offline")
@@ -496,3 +651,34 @@ def test_the_marks_stay_in_the_audiobooks_language_after_a_new_analysis(tmp_path
         for start, end in (('id="text"', "</article>"), ('id="context"', "</main>")):
             assert again.split(start)[1].split(end)[0] == page.split(start)[1].split(end)[0]
         assert 'id="marks-note"' not in again
+
+
+def text_of(page: str) -> str:
+    return page.split('id="text"')[1].split("</article>")[0]
+
+
+def test_a_second_load_of_the_page_reuses_the_run_until_the_document_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#443: the run behind the marks is kept on the server between loads of the page."""
+    made: list[Document] = []
+    run_steps = player.run_steps
+
+    def counted(document: Document, *args: Any, **kwargs: Any) -> Any:
+        made.append(document)
+        return run_steps(document, *args, **kwargs)
+
+    monkeypatch.setattr(player, "run_steps", counted)
+    client, config = server(tmp_path)
+    with client:
+        doc = make(client)["doc"]["id"]
+        first = page_of(client, doc)
+        assert '<s class="cut"> (Smith, 2020)</s>' in first
+        assert len(made) == 1
+        assert text_of(page_of(client, doc)) == text_of(first)
+        assert len(made) == 1
+        # the same document written out anew (as a new audio job would) is read again
+        path = work_of(config, doc) / "document.json"
+        path.write_text(json.dumps(json.loads(path.read_text("utf-8")), indent=1), "utf-8")
+        assert text_of(page_of(client, doc)) == text_of(first)
+        assert len(made) == 2
