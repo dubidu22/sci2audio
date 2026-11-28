@@ -1021,6 +1021,11 @@ def test_an_english_initial_ends_a_sentence_only_before_a_sentence_opener(
             ["Es gilt \u201eAbsatz 2.", "Absatz 3\u201c hier."],
         ),
         ("Es gilt (Abs. 2. Abs. 3) hier.", ["Es gilt (Absatz 2.", "Absatz 3) hier."]),
+        # ... and a dash glued before it, as the numbers step takes the word before
+        (
+            "Es gilt Satz\u2013Absatz 2. Absatz 3 hier.",
+            ["Es gilt Satz\u2013Absatz 2.", "Absatz 3 hier."],
+        ),
     ],
 )
 def test_a_number_between_the_same_word_twice_ends_the_sentence(

@@ -513,9 +513,10 @@ def _label_again(text: str, start: int, end: int) -> bool:
     """True if the word right before the number at `start` comes again right after its full
     stop (`end`): "Es gilt Absatz 2. Absatz 3", "Art. 3. Art. 4" (#479). The number is that
     word's, no ordinal; the numbers step leaves it as printed for the same reason (D-719), and
-    the words are compared exactly, as it compares them. A bracket or quote glued before the
-    first word is no part of it, as for an abbreviation ("(Absatz 2. Absatz 3)", #615): the
-    numbers step's word before skips it too, so both steps still agree."""
+    the words are compared exactly, as it compares them. The first word is what follows the
+    last glued mark in it (a bracket, quote, dash or slash, as for an abbreviation), so
+    "(Absatz 2. Absatz 3)" and "Satz–Absatz 2. Absatz 3" count (#615): the numbers step takes
+    its word before the same way, so both steps still agree."""
     before = _WORD_BEFORE.search(text, max(0, start - 32), start)
     after = _NEXT_WORD.match(text, end)
     return (
