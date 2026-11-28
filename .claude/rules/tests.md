@@ -15,6 +15,14 @@ Testing strategy: D-58. One runner (pytest) for everything except the browser, w
 - Never weaken or delete a test to make CI green. If a test is wrong, say why in the PR.
 - No network in tests. Mock downloads.
 
+## Quarantine
+
+- A test that fails twice in CI without a code cause is quarantined the same day with a linked Issue (D-374). A test with a known code cause stays live and gets fixed (#161). Failures under local load (several worktrees running at once) do not count.
+- Mark it `@pytest.mark.quarantined(issue=N, reason="...")`; `platform="win32"` (a `sys.platform` value) limits the skip to one system, `browser="webkit"` to one browser of the browser tests. A marker without a positive issue number or a reason, with any other keyword, or with an unknown browser stops the run at collection.
+- `uv run pytest -m quarantined --collect-only -q` lists them; `--run-quarantined` runs them.
+- Run it alone 40 or more times (per browser for a browser test, through `.github/workflows/isolate.yml`) and record the result in its Issue (D-682).
+- Every quarantined test is fixed before the next release (D-739); the release checklist checks that none is left.
+
 ## Moving code in and changing text rules
 
 - Moving code in: first copy its existing tests, then add a characterisation golden file that pins today's output on a sample from `tests/corpus/`. The move is done when that output is identical, or the PR explains every difference.

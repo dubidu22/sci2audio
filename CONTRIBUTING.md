@@ -37,6 +37,14 @@ For a change to the server or the interface, the "ZAP baseline scan" workflow ru
 
 Install the pre-commit hooks once with `uv run pre-commit install`; they run ruff, the layer rules (`lint-imports`) and a secret scan before each commit.
 
+### Quarantine
+
+A test that fails twice in CI without a code cause is quarantined the same day, with an Issue that tracks its fix (D-374). A test whose failure has a known code cause stays live and gets fixed (#161). Failures under local load, such as several worktrees running tests at once, do not count; only CI failures do.
+
+Mark the test `@pytest.mark.quarantined(issue=N, reason="...")`. The optional `platform="win32"` (a `sys.platform` value) limits the skip to one system, and `browser="webkit"` to one browser of the browser tests. A marker without a positive issue number or a reason, with any other keyword, or with an unknown browser stops the run at collection. `uv run pytest -m quarantined --collect-only -q` lists the quarantined tests; `uv run pytest --run-quarantined` runs them too.
+
+Run the test alone 40 or more times (per browser for a browser test, with the "Isolation runs" workflow, `.github/workflows/isolate.yml`) and record the result in its Issue (D-682). Every quarantined test is fixed before the next release (D-739); `docs/release-checklist.md` checks that none is left.
+
 ## Rules that matter most
 
 - **Licences:** anything you add (a dependency, code, a model, a voice, a sample text) must have a compatible licence, listed in `THIRD_PARTY_LICENSES.md` or `tests/corpus/LICENSES.md`. See `.claude/rules/licences.md`.
