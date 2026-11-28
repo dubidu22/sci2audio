@@ -4059,7 +4059,7 @@ expected = [
 id = "a-citation-between-a-sign-and-what-it-compares"
 audit = 0
 issue = 1233
-goal = "A citation removed between a sign and what follows it, spaced or glued to the sign, alone or two in a row, leaves the sign read as a second run reads it with the citation gone: '3 times greater than 2 times', '3 greater than 2', 'p less than .05', 'equals', 'implies'; a bracket that is no citation after a sign is read after it, glued or not (#1233)."
+goal = "A citation removed between a sign and what follows it, spaced or glued to the sign, alone or two in a row, leaves the sign read as a second run reads it with the citation gone: '3 times greater than 2 times', '3 greater than 2', 'p less than .05', 'equals', 'implies'; a bracket that is no citation after a sign is read after it, glued or not, except a bracket held in angle brackets ('<(1, 2)>', 'Array<[string, number]>'), whose two signs stay as printed (#1233)."
 blocks = [
     { kind = "paragraph", text = "It holds 3x > (Smith, 2019) 2x here." },
     { kind = "paragraph", text = "It holds 3x >(Smith, 2019) 2x here." },
@@ -4073,6 +4073,14 @@ blocks = [
     { kind = "paragraph", text = "So A = (Smith, 2019) 3 here." },
     { kind = "paragraph", text = "So A ⇒ (Smith, 2019) B here." },
     { kind = "paragraph", text = "So x > (a + b) and y >(a + b) here." },
+    { kind = "paragraph", text = "The vector <(1, 2)>." },
+    { kind = "paragraph", text = "The pair <(a, b)>, then." },
+    { kind = "paragraph", text = "Use Array<[string, number]>." },
+    { kind = "heading", text = "Use Array<[string, number]>" },
+    { kind = "paragraph", text = "The vector <(1, 2)> here." },
+    { kind = "paragraph", text = "We write <[x, y]> for it." },
+    { kind = "paragraph", text = "Note <(sic)> here." },
+    { kind = "paragraph", text = "Map<(K, V)> m." },
 ]
 expected = [
     "It holds 3 times greater than 2 times here.",
@@ -4087,6 +4095,14 @@ expected = [
     "So A equals 3 here.",
     "So A implies B here.",
     "So x greater than (a + b) and y greater than (a + b) here.",
+    "The vector <(1, 2)>.",
+    "The pair <(a, b)>, then.",
+    "Use Array<[string, number]>.",
+    "Use Array<[string, number]>",
+    "The vector <(1, 2)> here.",
+    "We write <[x, y]> for it.",
+    "Note <(sic)> here.",
+    "Map<(K, V)> m.",
 ]
 
 [[case]]
