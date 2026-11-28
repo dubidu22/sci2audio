@@ -53,7 +53,12 @@ from sci2audio.textprep.links import (
     only_links_before,
     without_links,
 )
-from sci2audio.textprep.notation import Candidate, through_unread
+from sci2audio.textprep.notation import (
+    CITATION_ITEM,
+    CITATION_NUMBER,
+    Candidate,
+    through_unread,
+)
 from sci2audio.textprep.numbers_de import YEAR_WORDS
 from sci2audio.textprep.placeholders import read_as_prose
 from sci2audio.textprep.readings import ending_at, first_from, readings_of, words_of
@@ -289,8 +294,8 @@ WORDS: dict[str, CitationWords] = {
 }
 # fmt: on
 
-_NUMBER = r"[1-9]\d{0,3}(?:[a-z](?![\w-]))?"
-_ITEM = rf"{_NUMBER}(?:\s*[-–—]\s*{_NUMBER})?"
+_NUMBER = CITATION_NUMBER
+_ITEM = CITATION_ITEM
 _NUMERIC = re.compile(rf"\s*{_ITEM}(?:\s*[,;]\s*{_ITEM})*\s*\Z")
 _ITEMS = re.compile(rf"({_NUMBER})(?:\s*[-–—]\s*({_NUMBER}))?")
 # alphanumeric keys (alpha style "[Knu84]", "[GKL+19]"; LNI "[MH17]", "[Fa14]"; #254, D-646): a
