@@ -543,7 +543,7 @@ def test_a_signal_stops_the_server_as_ctrl_c_does(tmp_path: Path, stop: int) -> 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signal")
 def test_a_server_started_to_outlive_the_terminal_survives_its_closing(tmp_path: Path) -> None:
     """`nohup sci2audio ui &` starts the server with SIGHUP ignored: the person chose to
-    outlive the terminal, so closing it stops nothing (#1251 review); Ctrl-C still does."""
+    outlive the terminal, so closing it stops nothing (#1251); Ctrl-C still does."""
     ignoring = PAGED_SERVER.replace(
         "import sys\n", "import signal, sys\nsignal.signal(signal.SIGHUP, signal.SIG_IGN)\n", 1
     )
