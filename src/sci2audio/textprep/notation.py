@@ -1,4 +1,4 @@
-# ruff: noqa: RUF002, RUF003
+# ruff: noqa: RUF001, RUF002, RUF003
 # (minus signs, dashes, primes and math letters are what these rules are about)
 """Shared helpers for the number and statistics steps (#67): candidate edits and folding.
 
@@ -8,6 +8,12 @@ so a step never returns two edits on the same text (the conformance suite checks
 `fold` maps mathematical and letterlike letters to their plain letter without changing the
 length, so a rule written for "p < .05" also finds "𝑝 < .05"; the edit then covers the
 original characters.
+
+The English and German rules of both steps (numbers.py and numbers_de.py, statistics.py and
+statistics_de.py) share what is the same in both languages from here: the Roman numerals,
+the powers' superscripts and words, a range's reason, the squared statistics and the odds
+ratio (#1118), so a fix to one of them reaches both languages. What differs on purpose stays
+in each language's module, which says why.
 """
 
 from __future__ import annotations
@@ -15,7 +21,7 @@ from __future__ import annotations
 import bisect
 import re
 import unicodedata
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
 
@@ -366,3 +372,149 @@ def _unit_base(language: str) -> re.Pattern[str]:
 
 
 _NO_LETTER = "(?![^\\W\\d_\u2070\u00b9\u00b2\u00b3\u2074-\u2079])"
+
+
+# --- the twins of the English and German rules (#1118) ---------------------------------------
+# every look back before a match reads at most this many characters, so a long block takes
+# linear time (#132); what the rules look for before a number is a few words
+WINDOW = 64
+
+
+def text_before(text: str, at: int) -> str:
+    """The text just before `at`: at most `WINDOW` characters."""
+    return text[max(0, at - WINDOW) : at]
+
+
+# powers
+SUPERSCRIPTS = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+SUPER_DIGIT = {char: str(n) for n, char in enumerate(SUPERSCRIPTS)}
+# a power ends where its superscripts end: "10⁶⁻⁴" is no power the voice could say
+SUPER = f"[⁺⁻]?[{SUPERSCRIPTS}]+(?![⁺⁻^])"
+RAISED = "[⁰¹²³⁴⁵⁶⁷⁸⁹]"
+# right after a number's power, and right after a power of ten: "110⁴", "3.10⁴", "3,10⁴" or
+# "x10⁴" is no power of ten
+AFTER_A_POWER = "|".join(f"(?<=\\d{sign}{RAISED}{{{n}}})" for sign in ("", "[⁺⁻]") for n in (1, 2))
+AFTER_A_POWER_OF_TEN = "|".join(
+    f"(?<=(?<![\\w.,])10{sign}{RAISED}{{{n}}})" for sign in ("", "[⁺⁻]") for n in (1, 2)
+)
+# a signed power of a bracketed term, "(I − P)⁻¹" (an inverse), its raise printed or in its
+# run (#589, #815); not before a letter or digit, which may go on the power ("(x)⁻¹y")
+BRACKET_POWER = re.compile(
+    r"(?P<base>[)\]])(?P<exp>[⁺⁻][" + SUPERSCRIPTS + r"]+)(?![\w⁺⁻^" + SUPERSCRIPTS + "])"
+)
+# a minus sign glued to a number before a power's base joins the two ("10−4⁻⁴")
+GLUED_MINUS = re.compile(r"\d\u2212\Z")
+# the squared letters the statistics step reads ("R squared", "R Quadrat"), as no power
+SQUARED_STATISTICS = frozenset("Rrηωεχ")
+
+
+def exponent_words(exponent: str) -> str:
+    """An exponent's digits, superscript or not, after "minus " if it is negative: both
+    languages say "minus"."""
+    digits = "".join(SUPER_DIGIT.get(c, c) for c in exponent)
+    if digits[:1] in "⁻\u2212-":
+        return f"minus {digits[1:]}"
+    return digits[1:] if digits[:1] in "⁺+" else digits
+
+
+_LEFT_NUMBER = re.compile(r"[\d.,]*\d\Z")
+_RIGHT_NUMBER = re.compile(r"[\u2212-]?[\d.,]*\d")
+
+
+def range_reason(text: str, start: int, end: int, word: str) -> str:
+    """The reason for a range's dash from `start` to `end` read as `word` ("to", "bis"): it
+    quotes the range as printed, with the numbers on both sides."""
+    left = _LEFT_NUMBER.search(text_before(text, start))
+    right = _RIGHT_NUMBER.match(text, end)
+    printed = (left.group() if left else "") + text[start:end] + (right.group() if right else "")
+    return f'range "{" ".join(printed.split())}" read with "{word}"'
+
+
+# Roman numerals
+ROMAN = r"[IVX]{1,6}"
+# a hyphen, an en dash, an em dash or any other dash (the Unicode hyphens, the figure dash,
+# the horizontal bar and the minus sign, as #1239 lists them for citations), spaced or not,
+# joins two numerals alike: the extracted text keeps the glyph a PDF had, not what a
+# typographer meant by it; `numbers_de.dash_run_read` decides in code which dash is a range
+# and which lone letter after it is a word (#1231)
+RUN_SEP = r"\s*[/\u2010-\u2015\u2212-]\s*"
+ROMAN_PART = re.compile(r"(?P<numeral>" + ROMAN + r")|(?P<sep>" + RUN_SEP + r")")
+_VALID_ROMAN = re.compile(r"\A(?P<tens>X{0,3})(?P<units>IX|IV|V?I{0,3})\Z")
+_UNITS = {"": 0, "I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9}
+
+
+def roman_value(numeral: str) -> int:
+    """A Roman numeral's value, 1 to 39; 0 for none ("IIX", "")."""
+    match = _VALID_ROMAN.match(numeral)
+    if not match or not numeral:
+        return 0
+    return 10 * len(match["tens"]) + _UNITS[match["units"]]
+
+
+def roman_candidates(
+    parts: Sequence[re.Match[str]], offset: int, keyword: str, slash: str, dash: str
+) -> list[Candidate]:
+    """A run's numerals read as digits, a "/" between them read as `slash` and any other
+    separator as `dash`: the `ROMAN_PART`s of a run that starts at `offset` in the text,
+    after `keyword` as printed."""
+    found = []
+    for part in parts:
+        start, end = offset + part.start(), offset + part.end()
+        if part["numeral"]:
+            value = str(roman_value(part["numeral"]))
+            reason = f'Roman numeral "{part["numeral"]}" after "{keyword}" read as "{value}"'
+            found.append(Candidate(start, end, value, reason))
+        else:
+            sep = part["sep"].strip()
+            words = slash if sep == "/" else dash
+            reason = f'"{sep}" between Roman numerals read as "{words.strip()}"'
+            found.append(Candidate(start, end, words, reason))
+    return found
+
+
+# statistics: an operator the step reads, as a lookahead, which makes a plain "R2" or "OR" a
+# statistic; PDFs give "≠" as "=" and a combining long solidus, in either order
+OPERATOR_AHEAD = r"\s*(?:\u0338=|=\u0338|[=<>≤⩽≦≥⩾≧≠≪≫])"
+THEN_OPERATOR = f"(?={OPERATOR_AHEAD})"
+# a test statistic that a df bracket may follow ("t(34)", "χ2(1, N = 100)")
+TEST_STATISTIC = r"(?<![\w′'])(?:[tFrHUWzG]|χ[2²]?|X2)"
+# a Latin "X2" before a df bracket and "=" is a chi-square, as "χ2" is, in either language
+# (#1120)
+LATIN_CHI = re.compile(r"(?<![\w′'])X2(?= ?\(\s*\d[^()]*\)\s*=)")
+# the letter may carry a "p" for partial (ηp², η²p)
+_SQUARED = re.compile(
+    r"(?<![\w′'])(?P<name>[Rrηωεχ])(?P<p1>p)?(?:(?P<sup>²)|(?P<two>2))(?P<p2>p)?(?![\w²])"
+)
+_THEN_OPERATOR_OR_DF = re.compile(f"(?:{OPERATOR_AHEAD}|\\s*\\()")
+_ODDS_RATIO = re.compile(r"(?<![\w′'])OR(?![\w′'])" + THEN_OPERATOR)
+# a bracket, "=" or ":" after "CI" makes it a confidence interval
+BEFORE_CI_THING = re.compile(r"\s*[\[(=:]")
+MAX_JOINED_INTERVALS = 8  # intervals read after one "CIs", so a long list costs linear time
+
+
+def squared(text: str, plain: str, names: Mapping[str, str], partial: str) -> list[Candidate]:
+    """R², η², ηp², ω², ε² and χ² read with their `names`, a partial η² with `partial` before
+    its name; with a plain 2, as PDFs give it, only before an operator or a df bracket; and a
+    Latin "X2" before a df bracket read as χ²."""
+    found = [
+        Candidate(*m.span(), names["χ"], f'"{m.group()}" read as "{names["χ"]}"')
+        for m in LATIN_CHI.finditer(plain)
+    ]
+    for match in _SQUARED.finditer(plain):
+        if match["two"] and not _THEN_OPERATOR_OR_DF.match(plain, match.end()):
+            continue
+        is_partial = bool(match["p1"] or match["p2"])
+        if is_partial and match["name"] != "η":
+            continue
+        words = (partial if is_partial else "") + names[match["name"]]
+        start, end = match.span()
+        found.append(Candidate(start, end, words, f'"{text[start:end]}" read as "{words}"'))
+    return found
+
+
+def odds_ratios(plain: str, words: str) -> list[Candidate]:
+    """Each "OR" before an operator read as `words`; elsewhere it is the word "or"."""
+    return [
+        Candidate(m.start(), m.end(), words, f'"OR" read as "{words}"')
+        for m in _ODDS_RATIO.finditer(plain)
+    ]
