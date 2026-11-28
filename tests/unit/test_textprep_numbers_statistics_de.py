@@ -207,6 +207,43 @@ def test_each_german_edit_quotes_the_printed_text() -> None:
     ]
 
 
+# #606: the shapes the mutation run of the ordinal rule found no test for
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # the ends of the ordinal range
+        ("der 0. Platz", "der 0. Platz"),
+        ("der 999999. Platz", f"der {ordinal(999_999, 'e')} Platz"),
+        # a guard skips only its own number: a real ordinal after it is still read
+        ("der 0. Platz und am 3. Mai", "der 0. Platz und am dritten Mai"),
+        ("0 Komma 0 5. Jahr und am 3. Mai", "0 Komma 0 5. Jahr und am dritten Mai"),
+        ("am 3.4. 3. Mai und am 3. Mai", "am 3.4. 3. Mai und am dritten Mai"),
+        ("10 hoch minus 2. Jahr und am 3. Mai", "10 hoch minus 2. Jahr und am dritten Mai"),
+        ("1 Punkt 2 Punkt 3. Tag und am 3. Mai", "1 Punkt 2 Punkt 3. Tag und am dritten Mai"),
+        ("Quelle 12. Studie und am 3. Mai", "Quelle 12. Studie und am dritten Mai"),
+        ("März 2019. Auflage und am 3. Mai", "März 2019. Auflage und am dritten Mai"),
+        ("am 3. 5 und am 3. Mai", "am 3. 5 und am dritten Mai"),  # no word after "3."
+        ("Die 12. Dann am 3. Mai", "Die 12. Dann am dritten Mai"),  # a sentence opener
+        ("am 32. März und am 3. Mai", "am 32. März und am dritten Mai"),
+        # each guard's shape at the very start of a block
+        ("Komma 5. Jahr", "Komma 5. Jahr"),
+        ("3.4. 3. Mai", "3.4. 3. Mai"),
+        ("Uhr 30. Jahr", "Uhr 30. Jahr"),
+        ("19 hundert 98. Jahr", "19 hundert 98. Jahr"),
+        ("hoch 2. Jahr", "hoch 2. Jahr"),
+        ("1 Punkt 3. Tag", "1 Punkt 3. Tag"),
+        ("Quelle 12. Studie", "Quelle 12. Studie"),
+        # "Jh" names the century only with its full stop; a month's day is at most 31
+        ("5. Jh. kam", "fünftes Jh. kam"),
+        ("5. Jh kam", "5. Jh kam"),
+        ("31. März kam", "einunddreißigster März kam"),
+        ("32. März kam", "32. März kam"),
+    ],
+)
+def test_german_ordinal_guards_and_bounds(printed: str, said: str) -> None:
+    assert read(NUMBERS, printed) == said
+
+
 # ---- the statistics step -----------------------------------------------------------------------
 
 
