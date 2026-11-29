@@ -6,6 +6,7 @@ import codecs
 import shutil
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 import pytest
@@ -14,8 +15,10 @@ from sci2audio.voices import ModelLoadError, espeak
 from sci2audio.voices.espeak import (
     ESPEAK_PATH_LIMIT,
     check_espeak_data,
+    hand_espeak_data,
     wheel_data_path,
     windows_ansi_encoding,
+    windows_short_path,
 )
 
 SPEAK = (
@@ -150,9 +153,12 @@ def test_a_non_ascii_data_folder_is_refused_under_an_ansi_code_page(
     folder.mkdir()
     (folder / "phontab").write_bytes(b"")
     monkeypatch.setattr(espeak, "windows_ansi_encoding", lambda: "cp1252")
-    with pytest.raises(ModelLoadError, match=r"cp1252.*#744") as error:
-        check_espeak_data(folder)
-    assert str(folder) in str(error.value)
+    # 8.3 names turned off, or a short name that keeps the character (#755)
+    for short in (None, str(folder)):
+        monkeypatch.setattr(espeak, "windows_short_path", lambda path, s=short: s)
+        with pytest.raises(ModelLoadError, match=r"cp1252.*#744") as error:
+            check_espeak_data(folder)
+        assert str(folder) in str(error.value)
 
 
 def test_a_non_ascii_data_folder_passes_where_espeak_reads_utf8(
@@ -178,3 +184,134 @@ def test_windows_ansi_encoding_is_set_on_windows_only() -> None:
         codecs.lookup(encoding)
     else:
         assert encoding is None
+
+
+def phontab_folder(folder: Path) -> Path:
+    folder.mkdir(parents=True)
+    (folder / "phontab").write_bytes(b"")
+    return folder
+
+
+def test_a_non_ascii_data_folder_is_handed_as_its_ascii_short_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = phontab_folder(tmp_path.resolve() / "Jürgen")
+    short = phontab_folder(tmp_path.resolve() / "JRGEN~1")
+    monkeypatch.setattr(espeak, "windows_ansi_encoding", lambda: "cp1252")
+    asked: list[str] = []
+    monkeypatch.setattr(espeak, "windows_short_path", lambda path: asked.append(path) or str(short))
+    assert check_espeak_data(folder) == str(short)
+    assert asked == [str(folder)]
+
+
+def test_no_short_path_is_asked_for_where_espeak_reads_the_name_as_it_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = phontab_folder(tmp_path.resolve() / "Jürgen")
+    ascii_folder = phontab_folder(tmp_path.resolve() / "Juergen")
+
+    def no_call(path: str) -> str:
+        raise AssertionError(path)
+
+    monkeypatch.setattr(espeak, "windows_short_path", no_call)
+    for encoding in (None, "utf-8"):
+        monkeypatch.setattr(espeak, "windows_ansi_encoding", lambda e=encoding: e)
+        assert check_espeak_data(folder) == str(folder)
+    monkeypatch.setattr(espeak, "windows_ansi_encoding", lambda: "cp1252")
+    assert check_espeak_data(ascii_folder) == str(ascii_folder)
+
+
+def test_the_length_limit_is_checked_on_the_short_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = tmp_path.resolve()
+    long_folder = phontab_folder(base / ("ü" * ((ESPEAK_PATH_LIMIT - len(str(base))) // 2 + 1)))
+    assert len(str(long_folder).encode()) > ESPEAK_PATH_LIMIT
+    short = phontab_folder(base / "short")
+    monkeypatch.setattr(espeak, "windows_ansi_encoding", lambda: "cp1252")
+    monkeypatch.setattr(espeak, "windows_short_path", lambda path: str(short))
+    assert check_espeak_data(long_folder) == str(short)
+    (base / "over").mkdir()
+    over = linked_data(base / "over", ESPEAK_PATH_LIMIT + 1)
+    monkeypatch.setattr(espeak, "windows_short_path", lambda path: str(over))
+    with pytest.raises(ModelLoadError, match=rf"{ESPEAK_PATH_LIMIT + 1} bytes.*#663") as error:
+        check_espeak_data(phontab_folder(base / "Jürgen"))
+    assert str(over) in str(error.value)
+
+
+def test_windows_short_path_names_the_same_folder_on_windows_only(tmp_path: Path) -> None:
+    short = windows_short_path(str(tmp_path.resolve()))
+    if sys.platform == "win32":
+        assert short is not None
+        assert Path(short).samefile(tmp_path)
+    else:
+        assert short is None
+
+
+def test_espeak_gets_the_handed_path_unresolved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """phonemizer resolves the folder, and on Windows resolving expands a short name back
+    to the long one; a link stands in for the short name here."""
+    import misaki.espeak  # noqa: F401 - its import hands espeak-ng the wheel's folder
+    from phonemizer.backend.espeak.wrapper import EspeakWrapper
+
+    monkeypatch.setattr(EspeakWrapper, "_ESPEAK_DATA_PATH", EspeakWrapper._ESPEAK_DATA_PATH)
+    monkeypatch.setattr(EspeakWrapper, "data_path", EspeakWrapper.__dict__["data_path"])
+    link = tmp_path / "short"
+    link.symlink_to(Path(wheel_data_path()).resolve(), target_is_directory=True)
+    assert link.resolve() != link
+    monkeypatch.setattr(espeak, "check_espeak_data", lambda folder=None: str(link))
+    hand_espeak_data()
+    wrapper = EspeakWrapper()
+    assert wrapper.data_path == link
+    assert wrapper._espeak.info()[1].decode() == str(link)
+
+
+def test_espeak_keeps_the_resolved_wheel_folder_where_no_short_path_is_needed() -> None:
+    import misaki.espeak  # noqa: F401 - its import hands espeak-ng the wheel's folder
+    from phonemizer.backend.espeak.wrapper import EspeakWrapper
+
+    before = EspeakWrapper.__dict__["data_path"]
+    hand_espeak_data()
+    assert EspeakWrapper.__dict__["data_path"] is before
+    assert EspeakWrapper().data_path == Path(wheel_data_path()).resolve()
+
+
+SPEAK_THROUGH_CHECK = (
+    "import sys\n"
+    "sys.stdout.reconfigure(encoding='utf-8')\n"
+    "from sci2audio.voices import espeak\n"
+    "espeak.wheel_data_path = lambda: sys.argv[1]\n"
+    "g2p = espeak.espeak_g2p('de')\n"
+    "print(g2p('Brücke')[0])\n"
+    "print(g2p.backend._espeak._espeak.info()[1].decode())\n"
+)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows' code page and 8.3 names (#755)")
+def test_the_voice_speaks_below_a_non_ascii_folder_through_the_short_path(
+    tmp_path: Path,
+) -> None:
+    folder = non_ascii_data(tmp_path)
+    encoding = windows_ansi_encoding()
+    handed = check_espeak_data(folder)
+    # the runner's code page for the #755 record: a warning reaches the CI log from an xdist
+    # worker and from a passing test, where a print is captured and dropped
+    warnings.warn(f"ANSI code page {encoding}; espeak-ng was handed {handed}", stacklevel=1)
+    assert encoding is not None
+    if codecs.lookup(encoding).name != "utf-8":
+        assert handed.isascii(), handed
+        assert handed != str(folder)
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", SPEAK_THROUGH_CHECK, str(folder)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+        check=False,
+    )
+    assert result.returncode == 0, (encoding, result.stdout, result.stderr)
+    sounds, used = result.stdout.splitlines()
+    assert sounds == "bɾˈʏkə"  # noqa: RUF001 - IPA for "Brücke"
+    assert used == handed
