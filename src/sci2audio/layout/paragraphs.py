@@ -33,10 +33,14 @@ paragraph open there ends at the figure, its labels are read into its block (#93
 caption is a block of its own. If the row before the figure ends no sentence (an
 abbreviation's full stop ends none), its labels must lie on it, and its rows are the
 figure's only where the paragraph read before them would not be set aside to go on after
-them (#958); its labels are then read into its block all the same (#1017). The rows lying
-on a figure at a column's top (its labels, set in any size) neither go on with a paragraph
-nor it with them: they may interrupt it, and are read as blocks of their own after the
-figure (#932).
+them (#958); its labels are then read into its block all the same (#1017). A row of ticks
+just under it (pieces wide apart, within `float_gap`) and the axis's name under them are
+its labels too, whether or not the paragraph would be set aside: no sentence's line looks
+so, and they are read into its block between the columns, the paragraph ending there,
+unless its last line ends in a word or range split over the break, which the figure then
+follows (#1044). The rows lying on a figure at a column's top (its labels, set in any size)
+neither go on with a paragraph nor it with them: they may interrupt it, and are read as
+blocks of their own after the figure (#932).
 A listing starts a block of its own (#599): a line set wholly in a typewriter font, after a
 line of the paragraph that is not, with another such line right under it on the line
 pitch, ends the paragraph, so code printed right under a full line is not read as prose.
@@ -557,6 +561,8 @@ class Paragraphs:
         self.pending: dict[int, list[Row]] = {}
         # of those, the figure and its labels, read into its block if the run joins (#1017)
         self.late: dict[int, tuple[Held, list[Row]]] = {}
+        # of those, the runs whose labels are ticks under the figure, not on it (#1044)
+        self.under: set[int] = set()
         # the labels read into a figure's block, by the id of its unit (#932)
         self.labels: dict[int, list[Row]] = {}
         # figures in a gutter read between two paragraphs, by the id of their unit: the
@@ -572,11 +578,20 @@ class Paragraphs:
         """The figure's rows in a gutter waiting in `pending` from `row` on join `gutter` if
         `row`, read as any other, would set no paragraph aside (#958). Its labels are then
         read into its block, as after a sentence end, and the paragraph open there ends at
-        the figure, as it would at the first of them (#1017)."""
+        the figure, as it would at the first of them (#1017). Ticks under the figure (`under`)
+        join it even where they would set the paragraph aside: waiting for it, they and the
+        figure were read wherever it ended, in the middle of the next column (#1044). The
+        paragraph ends at the figure there too, as text under a caption in a column between
+        ends it (#966), unless its last row ends in a hyphen or an en dash (`_hyphen_end`):
+        then the figure waits for it with its ticks in its block (#61)."""
         run = self.pending.pop(id(row), None)
-        if run is None or self._sets_aside(row, self.figure and opens_caption(row.pieces[0])):
+        if run is None:
             return
         figure, labels = self.late.get(id(row), (None, []))
+        under = id(row) in self.under
+        split = under and bool(self.open) and _hyphen_end(self.open[-1])
+        if not under and self._sets_aside(row, self.figure and opens_caption(row.pieces[0])):
+            return
         folded = {id(label) for label in labels}
         self.gutter |= {id(r) for r in run if id(r) not in folded}
         if figure is None or not labels:
@@ -588,7 +603,8 @@ class Paragraphs:
         # the figure came before its labels, so it has gone out or waits already
         for blocks in (self.waiting, self.held, self.out):
             blocks[:] = [held if b is figure.block else b for b in blocks]
-        self._finish()
+        if not split:
+            self._finish()
 
     def _neighbours(self, rows: list[Row]) -> None:
         self.earlier = {id(b): a for a, b in itertools.pairwise(rows)}  # the row read before
@@ -644,6 +660,8 @@ class Paragraphs:
                 self.pending[id(rows[0])] = rows
                 if isinstance(unit, Held):
                     self.late[id(rows[0])] = (unit, labels)
+                if box is not None and any(not self._label(r, [box], 0.0) for r in labels):
+                    self.under.add(id(rows[0]))
         return found
 
     def _above(self, units: list[Unit], k: int) -> list[Row]:
@@ -675,15 +693,25 @@ class Paragraphs:
         its axis's name do: running text under a figure stands further off (#945). Ragged
         lines that go on with a sentence start in any case and after any last character (a
         German noun, a name, "im Jahr 2023"), so if the row read before the figure ends no
-        sentence (`_sentence_end`), each label must lie on the figure itself (#958). The
+        sentence (`_sentence_end`), each label must lie on the figure itself (#958), or be a
+        row of ticks (`_tick_line`) within `float_gap` of it, or lie within `float_gap` of
+        such a row (its axis's name): pieces wide apart are no sentence's line (#1044). The
         caption is a row that opens one and the rows that go on with it."""
         ended = _sentence_end(before)
-        reach = self.settings.float_gap * self.body if ended else 0.0
+        gap = self.settings.float_gap * self.body
         near = [figure] if figure is not None else []
+        ticks: list[Box] = []  # the rows of ticks among the labels, after a row ending none
         labels = 0
-        while labels < len(run) and self._label(run[labels], near, reach):
+        while labels < len(run):
+            row = run[labels]
             if ended:
-                near.append(run[labels].box)
+                if not self._label(row, near, gap):
+                    break
+                near.append(row.box)
+            elif self._tick_line(run, row) and self._label(row, near + ticks, gap):
+                ticks.append(row.box)
+            elif not (self._label(row, near, 0.0) or self._label(row, ticks, gap)):
+                break
             labels += 1
         caption = run[labels:]
         if above:
@@ -773,6 +801,14 @@ class Paragraphs:
             and b.y0 - reach < box.y1
             for b in near
         )
+
+    def _tick_line(self, rows: list[Row], row: Row) -> bool:
+        """True if the pieces of the rows on the row's line (`same_row`) are a plot's ticks
+        (`_ticks`): ticks under a figure may stand in line with the next row's, and come as
+        rows of their own (`split_cells`)."""
+        line = [r for r in rows if same_row(r.box, row.box, self.settings.row_overlap)]
+        pieces = sorted((piece for r in line for piece in r.pieces), key=lambda p: boxed(p).x0)
+        return self._ticks(replace(row, pieces=tuple(pieces)))
 
     def _ticks(self, row: Row) -> bool:
         """True if the row is two or more pieces, each apart from the next by white at least
