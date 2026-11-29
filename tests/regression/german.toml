@@ -4806,3 +4806,43 @@ expected = [
     "Um 13 Uhr 30 siehe unten hier.",
     "Es war 12 zu 30 siehe S. hier.",
 ]
+
+[[case]]
+id = "de-derivation-arrows-read-ergibt"
+audit = 0
+issue = 845
+goal = "As in English: in a document that names a derivation ('Ableitung'), an arrow ⇒ between two symbol strings reads 'ergibt' ('S ⇒ NP VP ⇒ Det N VP', 'αXγ ⇒ αβγ'), a starred one 'ergibt in mehreren Schritten' ('α ∗⇒ β'); between prose words it keeps 'daraus folgt', and an arrow the text names stays as printed; both runs read the same (#845)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Eine Ableitung ersetzt ein Nichtterminal nach dem anderen." },
+    { kind = "paragraph", text = "Dann gilt S ⇒ NP VP ⇒ Det N VP." },
+    { kind = "paragraph", text = "Ein Schritt lautet αXγ ⇒ αβγ." },
+    { kind = "paragraph", text = "In mehreren Schritten gilt α ∗⇒ β hier." },
+    { kind = "paragraph", text = "Wir schreiben ∗⇒ für den Abschluss." },
+    { kind = "paragraph", text = "Also regnet ⇒ nass." },
+]
+expected = [
+    "Eine Ableitung ersetzt ein Nichtterminal nach dem anderen.",
+    "Dann gilt S ergibt NP VP ergibt Det N VP.",
+    "Ein Schritt lautet αXγ ergibt αβγ.",
+    "In mehreren Schritten gilt α ergibt in mehreren Schritten β hier.",
+    "Wir schreiben ∗⇒ für den Abschluss.",
+    "Also regnet daraus folgt nass.",
+]
+
+[[case]]
+id = "de-implication-arrows-without-a-derivation"
+audit = 0
+issue = 845
+goal = "As in English: in a document that names no derivation, an arrow ⇒ between symbol strings is one of logic and keeps 'daraus folgt' ('p ⇒ q', 'S ⇒ NP VP'); a starred arrow there stays as printed, as before; both runs read the same (#845)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Wenn p ⇒ q gilt, dann auch q." },
+    { kind = "paragraph", text = "Dann gilt S ⇒ NP VP hier." },
+    { kind = "paragraph", text = "Also gilt α ∗⇒ β hier." },
+]
+expected = [
+    "Wenn p daraus folgt q gilt, dann auch q.",
+    "Dann gilt S daraus folgt NP VP hier.",
+    "Also gilt α ∗⇒ β hier.",
+]

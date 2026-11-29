@@ -3762,7 +3762,7 @@ blocks = [
     { kind = "paragraph", text = "In logic ⇒ stands for implication." },
 ]
 expected = [
-    "such that α implies β, where ⇒ marks a derivation step.",
+    "such that α derives β, where ⇒ marks a derivation step.",
     "We write ⇒ for implication.",
     "The arrow ⇒ denotes implication.",
     "Here ⇔ is the biconditional.",
@@ -4975,4 +4975,42 @@ expected = [
     "5 cubic metres˚ = 3",
     "5 metres y",
     "5 cubic metres here",
+]
+
+[[case]]
+id = "derivation-arrows-read-derives"
+audit = 0
+issue = 845
+goal = "In a document that names a derivation, an arrow ⇒ between two symbol strings is a derivation step and reads 'derives' ('S ⇒ NP VP ⇒ Det N VP', 'αXγ ⇒ αβγ'), a starred one 'derives in several steps' ('α ∗⇒ β'); an arrow there between prose words keeps 'implies', and an arrow the text names stays as printed; both runs read the same (#845)."
+blocks = [
+    { kind = "paragraph", text = "A derivation rewrites one non-terminal at a time." },
+    { kind = "paragraph", text = "Then S ⇒ NP VP ⇒ Det N VP." },
+    { kind = "paragraph", text = "One step reads αXγ ⇒ αβγ." },
+    { kind = "paragraph", text = "In several steps α ∗⇒ β holds." },
+    { kind = "paragraph", text = "We write ∗⇒ for the closure." },
+    { kind = "paragraph", text = "So training ⇒ inference." },
+]
+expected = [
+    "A derivation rewrites one non-terminal at a time.",
+    "Then S derives NP VP derives Det N VP.",
+    "One step reads αXγ derives αβγ.",
+    "In several steps α derives in several steps β holds.",
+    "We write ∗⇒ for the closure.",
+    "So training implies inference.",
+]
+
+[[case]]
+id = "implication-arrows-without-a-derivation"
+audit = 0
+issue = 845
+goal = "In a document that names no derivation, an arrow ⇒ between symbol strings is one of logic and keeps 'implies' ('p ⇒ q', 'S ⇒ NP VP'); a starred arrow there stays as printed, as before; both runs read the same (#845)."
+blocks = [
+    { kind = "paragraph", text = "If p ⇒ q and q ⇒ r, then p ⇒ r." },
+    { kind = "paragraph", text = "Then S ⇒ NP VP holds." },
+    { kind = "paragraph", text = "So α ∗⇒ β holds." },
+]
+expected = [
+    "If p implies q and q implies r, then p implies r.",
+    "Then S implies NP VP holds.",
+    "So α ∗⇒ β holds.",
 ]
