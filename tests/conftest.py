@@ -9,9 +9,10 @@ Hypothesis profiles (select with the HYPOTHESIS_PROFILE environment variable):
 import copy
 import hashlib
 import os
+import re
 import sys
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from pathlib import Path
 
 import pytest
@@ -46,6 +47,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         action="store_true",
         help="run the quarantined tests too (to fix them, D-374)",
     )
+    parser.addoption(
+        "--time-limit",
+        metavar="RULES",
+        help="fail an unmarked test over the limit and outside the exceptions RULES states "
+        "(.claude/rules/tests.md; Linux CI only, #1020)",
+    )
 
 
 BROWSERS = ("chromium", "firefox", "webkit")  # pytest-playwright's names
@@ -61,6 +68,63 @@ def _benchmarks_off(config: pytest.Config) -> str | None:
     ):
         return "no benchmark stats with --benchmark-disable"
     return None
+
+
+# --- time limit of a fast test (#1020) ------------------------------------------------------
+# The limit and its exceptions live in one place, the "Time limit" section of
+# .claude/rules/tests.md, so the rule a person reads is the rule CI applies. Only the Linux
+# shards pass --time-limit: the number was measured there, and a laptop under load or a
+# slower system would fail tests that are fine.
+
+_LIMIT = pytest.StashKey[tuple[float, frozenset[str]]]()
+_SPENT = pytest.StashKey[float]()
+
+
+def read_time_limit(rules: Path) -> tuple[float, frozenset[str]]:
+    """The seconds a fast test may take and the test ids exempt from it, from `rules`."""
+    text = rules.read_text(encoding="utf-8")
+    if "\n## Time limit\n" not in text:
+        raise pytest.UsageError(f"{rules}: no '## Time limit' section")
+    section = text.split("\n## Time limit\n", 1)[1].split("\n## ", 1)[0]
+    limit = re.search(r"at most \*\*(\d+(?:\.\d+)?) s\*\*", section)
+    if limit is None:
+        raise pytest.UsageError(f"{rules}: the Time limit section names no 'at most **N s**'")
+    exceptions = re.findall(r"^\s+- `([^`]+)`(.*)$", section, re.M)
+    for test_id, reason in exceptions:
+        if not re.match(r":\s*\S", reason):  # an exception is spared only with its reason
+            raise pytest.UsageError(f"{rules}: the exception {test_id} gives no reason")
+    return float(limit.group(1)), frozenset(test_id for test_id, _ in exceptions)
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    rules = config.getoption("--time-limit")
+    if rules:
+        config.stash[_LIMIT] = read_time_limit(Path(rules))
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(
+    item: pytest.Item, call: pytest.CallInfo[None]
+) -> Generator[None, pytest.TestReport, pytest.TestReport]:
+    report = yield
+    if _LIMIT not in item.config.stash:
+        return report
+    limit, exceptions = item.config.stash[_LIMIT]
+    spent = item.stash.get(_SPENT, 0.0) + report.duration  # its setup counts (fixtures, PDFs)
+    item.stash[_SPENT] = spent
+    if report.when != "teardown" or report.failed or spent <= limit:
+        return report
+    if item.get_closest_marker("slow") or item.get_closest_marker("benchmark"):
+        return report
+    if item.nodeid in exceptions or item.nodeid.split("[", 1)[0] in exceptions:
+        return report
+    report.outcome = "failed"
+    report.longrepr = (
+        f"{item.nodeid} took {spent:.2f} s, over the {limit:g} s limit of a fast test "
+        "(setup, call and teardown). Make it faster, mark it slow, or list it with its reason "
+        "under 'Time limit' in .claude/rules/tests.md (#1020)."
+    )
+    return report
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
