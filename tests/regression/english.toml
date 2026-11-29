@@ -4532,11 +4532,15 @@ blocks = [
     { kind = "paragraph", text = "Ana Marasovic´ Swabha" },
     { kind = "paragraph", text = "Ana Marasovic´, Swabha" },
     { kind = "paragraph", text = "Ana Marasovic` Swabha" },
+    { kind = "paragraph", text = "TeX ``quote'' and Marasovic` Swabha" },
+    { kind = "paragraph", text = "As Marasovic´ (2019) showed, it holds." },
 ]
 expected = [
     "Ana Marasovic Swabha",
     "Ana Marasovic, Swabha",
     "Ana Marasovic Swabha",
+    "TeX ``quote'' and Marasovic Swabha",
+    "As Marasovic showed, it holds.",
 ]
 
 [[case]]
@@ -4567,10 +4571,12 @@ goal = "A spacing accent after a letter another step reads as words ('00X¸', th
 blocks = [
     { kind = "paragraph", text = "00X¸" },
     { kind = "paragraph", text = "00X˘" },
+    { kind = "paragraph", text = "00X` y" },
     { kind = "paragraph", text = "ℓˇℓ" },
 ]
 expected = [
     "00 times",
     "00 times",
+    "00 times y",
     "lľ",
 ]

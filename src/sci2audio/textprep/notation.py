@@ -307,8 +307,9 @@ def _stray_accent(text: str, kept: list[int], n: int) -> bool:
     `characters._accent` does). A letter the units step reads as words (#550) is not looked
     into: units reads through this, and would ask for its own readings."""
     before = text[kept[n - 1]] if n else ""
+    earlier = text[kept[n - 2]] if n > 1 else ""
     after = text[kept[n + 1]] if n + 1 < len(kept) else ""
-    return is_stray(text, kept[n], before, after)
+    return is_stray(text, kept[n], before, after, earlier=earlier)
 
 
 # a German court's file number ("VI ZR 8/14", "1 BvR 209/83", "3-10 O 86/12"): a chamber

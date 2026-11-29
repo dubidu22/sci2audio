@@ -184,7 +184,7 @@ def test_a_stray_accent_is_not_read() -> None:
 
 
 @pytest.mark.parametrize("accent", ["\u00b4", "`"])
-@pytest.mark.parametrize("after", [" Swabha", ", Swabha", ""])
+@pytest.mark.parametrize("after", [" Swabha", ", Swabha", "", ") Swabha", "? Swabha"])
 def test_an_acute_or_grave_after_its_letter_is_not_read(accent: str, after: str) -> None:
     assert edits_of(f"Marasovic{accent}{after}") == [
         (Span(0, 9, 10), EditKind.REMOVE, "", f'accent mark "{accent}" without its letter not read')
@@ -207,10 +207,23 @@ def test_other_accents_after_a_letter_and_a_lone_grave_stay(printed: str) -> Non
     assert edits_of(printed) == []
 
 
+def test_a_tex_quote_earlier_in_the_block_is_closed_and_leaves_the_grave_stray() -> None:
+    assert read("TeX ``quote'' and Marasovic` Swabha") == "TeX ``quote'' and Marasovic Swabha"
+    assert read("use `ls` and x` y") == "use `ls` and x y"
+
+
+def test_an_acute_next_to_a_grave_is_judged_as_on_main() -> None:
+    # the grave is no accent this step composes, so it hides no stray acute ("a ´` b")
+    assert read("a \u00b4` b") == "a ` b"
+
+
 def test_an_accent_after_a_letter_the_units_step_reads_as_words_is_not_read() -> None:
     # "00X" and a cedilla read "00 times" and the cedilla else, which a second run drops (#550)
     assert edits_of("00X\u00b8") == [
         (Span(0, 3, 4), EditKind.REMOVE, "", 'accent mark "\u00b8" without its letter not read')
+    ]
+    assert edits_of("00X` y") == [
+        (Span(0, 3, 4), EditKind.REMOVE, "", 'accent mark "`" without its letter not read')
     ]
 
 

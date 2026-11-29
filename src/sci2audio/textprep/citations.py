@@ -45,7 +45,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN
+from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN, dropped_at
 from sci2audio.textprep.furniture import edits_around, hidden_removals, read_around
 from sci2audio.textprep.links import (
     link_removals,
@@ -1813,6 +1813,10 @@ class _Rules:
         # as read: a soft hyphen or zero-width space hides no name ("Ft\u00adt (1998)"), as
         # the Unicode step drops it and a second run sees "Ftt (1998)" (#253)
         bare = "".join(c for c in bare if c not in INVISIBLE and c != SOFT_HYPHEN)
+        # and a lone accent after the name ("Marasovic´ (2019)") hides none either (#127)
+        end = position - len(before) + found.end(2)
+        if bare and text[end - 1 : end] == bare[-1] and dropped_at(text, end - 1, self.language):
+            bare = bare[:-1]
         if not (_is_name(bare) or re.fullmatch(r"[A-Z]{2,6}", bare)):
             return ""
         if self.language == "de" and bare in self.read_words:
