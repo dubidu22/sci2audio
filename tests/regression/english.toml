@@ -3048,6 +3048,31 @@ blocks = [
 ]
 expected = ["Jane Roe", "AI Lab, Example City"]
 
+[[case]]
+id = "affiliation-marks-each-author-before-their-affiliation"
+audit = 0
+issue = 586
+goal = "When each author is followed by their own affiliation, the first author's line opens the affiliations: every author and affiliation mark goes."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab, Example City"] },
+    { kind = "paragraph", runs = ["Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", runs = [{ sup = "2" }, "Department of Physics, Example University"] },
+]
+expected = ["Jane Roe", "AI Lab, Example City", "Ann Lee", "Department of Physics, Example University"]
+
+[[case]]
+id = "affiliation-marks-single-author-before-a-correspondence-line"
+audit = 0
+issue = 586
+goal = "A single author's line, its affiliation and a later correspondence line with a mark after the name: the author line still opens at the first paragraph."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab, Example City"] },
+    { kind = "paragraph", runs = ["Correspondence to Jane Roe", { sup = "*" }] },
+]
+expected = ["Jane Roe", "AI Lab, Example City", "Correspondence to Jane Roe"]
+
 # Figure and table notices name the figure by its caption label as the caption reads it, on
 # both runs (#374, D-707): a range, a fraction, a power or a multiplier in the label is read
 # as in the caption. A formula notice keeps its printed number (#362: English unchanged).

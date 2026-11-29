@@ -459,7 +459,7 @@ class AffiliationMarkStep(TextStep):
                 if noted and noted[0][0] < start:
                     authors = True
                 if _after_name(block.text, start, end):
-                    # the title's note mark is removed as before but opens no author line (#586)
+                    # a title's note mark is no author's, so it opens no author line (#586)
                     authors = authors or (index, start) != title_note
                 elif not (
                     authors and _before_affiliation(block.text, start, end, start in line_starts)
@@ -504,7 +504,9 @@ def _title_note(
     """Where the title's note mark starts, as (block, offset): the one mark after a name in
     the title block's first paragraph, glued to its last word ("Taurus¹"), when a later
     paragraph holds a mark after a name, the author line. A first paragraph with no later
-    author mark is itself the author line ("Jane Roe¹" before "¹AI Lab", #586)."""
+    author mark is itself the author line ("Jane Roe¹" before "¹AI Lab", #586), and so is
+    one whose mark comes back before an affiliation ahead of that author mark ("Jane Roe¹",
+    "¹AI Lab", "Ann Lee²"): a title's note is no affiliation."""
     named = [
         _named_marks(document.blocks[i], items, footnote_marks.get(i, [])) for i in title_block
     ]
@@ -514,6 +516,19 @@ def _title_note(
     start, end = named[0][0]
     if not text[start - 1 : start].isalpha() or text[end:].strip():
         return None
+    mark = text[start:end].strip()
+    for index, marks in zip(title_block[1:], named[1:], strict=True):
+        if marks:
+            break
+        block = document.blocks[index]
+        taken = footnote_marks.get(index, [])
+        for s, e in _raised_marks(items, block, taken):
+            if (
+                not block.text[:s].strip()
+                and block.text[s:e].strip() == mark
+                and _before_affiliation(block.text, s, e, True)
+            ):
+                return None
     return title_block[0], start
 
 
