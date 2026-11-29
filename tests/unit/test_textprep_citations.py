@@ -16,11 +16,13 @@ from hypothesis import strategies as st
 from linear_time import assert_linear
 
 from sci2audio.core import Block, BlockKind, Edit, EditKind, Section, Span
-from sci2audio.testing import check_text_step, make_document
+from sci2audio.testing import check_text_step, make_document, rebuilt_from_script
 from sci2audio.testing.regression import render
 from sci2audio.textprep import (
+    DEFAULT_SWITCHED_OFF,
     Category,
     CitationStep,
+    NumbersStep,
     Stage,
     Status,
     StepContext,
@@ -1402,3 +1404,214 @@ def test_a_pair_after_a_rejected_head_names_both_its_brackets_in_the_reason() ->
 )
 def test_two_numeric_brackets_joined_by_a_dash(text: str, spoken: str) -> None:
     assert read_all(text) == spoken
+
+
+# ---- page references of two editions (#650, D-812) -------------------------------------------
+
+_SIGNAL = {"en": "Ruthard (1988/2019) describes it.", "de": "Ruthard (1988/2019) beschreibt es."}
+# a year pair at the end of a long aside whose citations go: the bracket is the same matched
+# bracket on both runs, so it signals on both
+_LONG = "It holds (in the text " + "[12] and more words that go on " * 12 + "1988/2019) here."
+
+
+def _runs(blocks: list[str], language: str, read_citations: bool) -> tuple[str, str]:
+    """The whole chain's first run and a second run over its script."""
+    off = DEFAULT_SWITCHED_OFF | ({Category.CITATIONS} if read_citations else set())
+    document = make_document([(BlockKind.PARAGRAPH, text) for text in blocks], language)
+    context = StepContext(language)
+    first = run_steps(document, context, switched_off=off, strict=True)
+    again = rebuilt_from_script(document, first.script())
+    second = run_steps(again, context, switched_off=off, strict=True)
+    return spoken_text(first.script()), spoken_text(second.script())
+
+
+@pytest.mark.parametrize(
+    ("text", "signal"),
+    [
+        ("Ruthard (1988/2019) describes it.", True),
+        ("It holds (Heydorn 1974/2004, S. 12).", True),
+        ("It holds [Heydorn 1974a/2004].", True),
+        ("Ruthard (1998/2019; 2001) disagrees.", True),
+        ("In the term (2019/2020) it held.", False),  # a term or a season (#481)
+        ("In 1988/2019 it held.", False),  # not in a bracket
+        ("It holds (153/150) here.", False),
+        ("It holds (2019/1988) here.", False),  # the later year first: no edition
+        ("It holds (12/1988/2019) here.", False),  # a date
+        ("In the war (1914/1918) it was so.", True),  # a period signals too (D-812)
+        (_LONG, True),
+        ("It holds (in the text " + "and more words " * 40 + ") 1988/2019 here.", False),
+    ],
+)
+def test_the_edition_signal_is_a_bracketed_year_pair(text: str, signal: bool) -> None:
+    assert citations.edition_signal(make_document([(BlockKind.PARAGRAPH, text)])) is signal
+
+
+@pytest.mark.parametrize(
+    ("inside", "reference"),
+    [
+        ("153/150", True),
+        ("88/80", True),
+        (" 145/150 ", True),  # a tenth above the first
+        ("1998, 195; 2019, 150", True),
+        ("1998, 195", True),
+        ("1998,195;2019,150", True),
+        ("12/15", False),  # more than a tenth above
+        ("120/80", False),  # more than a quarter below
+        ("1/2", False),
+        ("5/4", False),  # single digits are no pages here
+        ("1988/2019", False),  # years, the signal itself
+        ("2019/2018", False),
+        ("0153/150", False),
+        ("153/150/148", False),
+        ("153 / 150", False),
+        ("153/150 pages", False),
+        ("1998, 195, 2019, 150", False),
+        ("98, 195", False),
+    ],
+)
+def test_the_page_pair_test(inside: str, reference: bool) -> None:
+    assert citations.page_reference(inside) is reference
+
+
+def test_a_page_reference_goes_with_a_reason_that_names_it_as_printed() -> None:
+    document = make_document(
+        [(BlockKind.PARAGRAPH, _SIGNAL["en"]), (BlockKind.PARAGRAPH, "It holds (153/150) here.")]
+    )
+    found = [edit for edit in STEP.find(document, EN) if edit.span.block == 1]
+    assert [(edit.span.start, edit.span.end, edit.kind, edit.reason) for edit in found] == [
+        (8, 18, EditKind.REMOVE, 'page reference "(153/150)" is not read (TP-03)')
+    ]
+
+
+@pytest.mark.parametrize(
+    ("language", "text", "readings"),
+    [
+        ("en", "It holds (153/150) here.", [("153/150", "page 153, or 150")]),
+        ("de", "Es gilt (153/150) hier.", [("153/150", "Seite 153 beziehungsweise 150")]),
+        (
+            "en",
+            "It holds (1998, 195; 2019, 150).",
+            [("1998, 195; 2019, 150", "1998, page 195; 2019, page 150")],
+        ),
+        ("de", "Es gilt (1998,195).", [("1998,195", "1998, Seite 195")]),
+        ("en", "He says (153/150, https://x.org) so.", [("153/150", "page 153, or 150")]),
+        # a bracket of years stays as printed, as other citations do where they are read
+        ("en", "The versions (1974a/2004; 2001).", []),
+        ("de", "Die Fassung (1988/2019).", []),
+        ("en", "In the term (2019/2020).", []),
+        ("en", "It is f(153/150) and x = (153/150).", []),
+        ("en", "It is x × (153/150), y equals (88/80) and z + (47/45).", []),
+        ("de", "Es ist x ungefähr (153/150) und y mal (88/80).", []),
+    ],
+)
+def test_the_numbers_step_reads_page_references(
+    language: str, text: str, readings: list[tuple[str, str]]
+) -> None:
+    document = make_document(
+        [(BlockKind.PARAGRAPH, _SIGNAL[language]), (BlockKind.PARAGRAPH, text)], language
+    )
+    found = [
+        (text[edit.span.start : edit.span.end], edit.replacement)
+        for edit in NumbersStep().find(document, StepContext(language))
+        if edit.span.block == 1 and "D-812" in edit.reason
+    ]
+    assert found == readings
+
+
+def test_without_a_signal_nothing_is_read() -> None:
+    document = make_document([(BlockKind.PARAGRAPH, "It holds (153/150) and (1998, 195).")])
+    assert NumbersStep().find(document, EN) == []
+
+
+def test_a_page_reference_is_read_once_the_signal_is_gone() -> None:
+    """The first run removes the signal "Ruthard (1988/2019)" along with the page references:
+    a second run, which sees no signal, has nothing left to decide. Where citations are read,
+    the signal stays and the references are read in words."""
+    blocks = [_SIGNAL["en"], "It holds (153/150) and (1998, 195; 2019, 150) here."]
+    assert _runs(blocks, "en", False) == ("Ruthard describes it.It holds and here.",) * 2
+    read = "Ruthard (1988/2019) describes it.It holds (page 153, or 150) and (1998, page 195; "
+    assert _runs(blocks, "en", True) == (read + "2019, page 150) here.",) * 2
+
+
+_PAGES = st.integers(min_value=1, max_value=12_000)
+
+
+@given(
+    st.sampled_from(["", "signal", "long"]),
+    st.sampled_from(["en", "de"]),
+    st.booleans(),
+    st.lists(
+        st.one_of(
+            st.builds("({}/{})".format, _PAGES, _PAGES),
+            st.builds("({}, {})".format, st.integers(1490, 2110), _PAGES),
+            st.builds(
+                "({}, {}; {}, {})".format,
+                st.integers(1490, 2110),
+                _PAGES,
+                st.integers(1490, 2110),
+                _PAGES,
+            ),
+            st.builds("({}/{})".format, st.integers(1490, 2110), st.integers(1490, 2110)),
+            st.sampled_from(
+                [
+                    "(Smith, 2019)",
+                    "[3]",
+                    "(1998/2019; 2001)",
+                    "(n = 12/15)",
+                    "(153/150, https://x.org)",
+                    "(https://x.org 153/150)",
+                    "(1988/2019, https://x.org)",
+                ]
+            ),
+        ),
+        min_size=1,
+        max_size=3,
+    ),
+    st.sampled_from([" here.", ".", ": more.", ", then.", ")"]),
+    st.sampled_from(
+        ["It holds ", "“It holds” ", "x = ", "Smith ", "„So“ ", "", "x × ", "x ≈ ", "a + ", "x ~ "]
+    ),
+)
+def test_page_references_keep_the_contract_and_read_the_same_on_a_second_run(
+    signal: str,
+    language: str,
+    read_citations: bool,
+    pieces: list[str],
+    after: str,
+    before: str,
+) -> None:
+    """No crash, valid spans and nothing more to do on the step's own output for both steps
+    that see page references (D-710), balanced brackets, and the whole chain reading the same
+    on a second run, with the signal or without it, citations removed or read."""
+    text = before + " ".join(pieces) + after
+    given = {"": [], "signal": [_SIGNAL[language]], "long": [_LONG]}[signal]
+    blocks = [*given, text]
+    document = make_document([(BlockKind.PARAGRAPH, block) for block in blocks], language)
+    check_text_step(STEP, [document], allow_ask=False)
+    check_text_step(NumbersStep(), [document], allow_ask=False)
+    first, second = _runs(blocks, language, read_citations)
+    assert first.count("(") - first.count(")") == text.count("(") - text.count(")"), (blocks, first)
+    assert first == second, (blocks, first, second)
+
+
+def test_page_references_take_linear_time() -> None:
+    def found(text: str) -> list[Edit]:
+        document = make_document([(BlockKind.PARAGRAPH, text)])
+        return STEP.find(document, EN) + NumbersStep().find(document, EN)
+
+    assert_linear(found, lambda n: "Ruthard (1988/2019) said it (153/150) here. " * n, 2000)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("Lindqvist (1998/2019; 2001) disagrees.", "Lindqvist disagrees."),
+        ("Lindqvist (2001; 1998/2019) disagrees.", "Lindqvist disagrees."),
+        ("Smith (2019; 2021) shows it.", "Smith (2019; 2021) shows it."),  # as on main
+        ("Smith (2019/2020; 2021) shows it.", "Smith (2019/2020; 2021) shows it."),  # a term
+    ],
+)
+def test_years_joined_by_a_semicolon_after_a_name_go_where_one_is_an_edition_pair(
+    printed: str, said: str
+) -> None:
+    assert read(printed) == said
