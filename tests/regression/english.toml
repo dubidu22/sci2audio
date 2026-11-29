@@ -5063,7 +5063,7 @@ expected = [
 id = "citations-page-pairs-after-an-edition-signal-go"
 audit = 0
 issue = 650
-goal = "In a document with an edition pair ('(1988/2019)') a bare bracket holding a page pair ('(153/150)') or year-page groups ('(1998, 195; 2019, 150)') is a page reference that goes with the citations (D-812): mid-sentence, before '.', before ':' and after a closing quote. A year pair is read as years or goes as a citation, never as a fraction; the signal itself goes on the first run, and the second run reads the same."
+goal = "In a document with an edition pair ('(1988/2019)') a bare bracket holding a page pair ('(153/150)') or year-page groups ('(1998, 195; 2019, 150)') is a page reference that goes with the citations (D-812): mid-sentence, before '.', before ':' and after a closing quote. A year pair after a name goes as a citation's year, elsewhere it stays as printed; the signal itself goes on the first run, and the second run reads the same."
 blocks = [
     { kind = "paragraph", text = "Ruthard (1988/2019) describes the workshop as a place of learning." },
     { kind = "paragraph", text = "The workshop is a room for trying things (153/150), he writes. It remains an open offer (88/80). He names three tasks (201/195): listening, building and telling. He writes “mistakes are tools” (47/45) and goes on from there." },
@@ -5075,7 +5075,7 @@ expected = [
     "Ruthard describes the workshop as a place of learning.",
     "The workshop is a room for trying things, he writes. It remains an open offer. He names three tasks: listening, building and telling. He writes “mistakes are tools” and goes on from there.",
     "Both editions agree here, and only the early one puts it so.",
-    "The versions (1988, or 2019) and (1998, or 2019; 2001) were at hand.",
+    "The versions (1988/2019) and (1998/2019; 2001) were at hand.",
     "Lindqvist disagrees.",
 ]
 
@@ -5083,7 +5083,7 @@ expected = [
 id = "citations-page-pairs-after-an-edition-signal-read"
 audit = 0
 issue = 650
-goal = "With citations read, a page reference after an edition pair is spoken as a reference: 'page 153, or 150', '1998, page 195; 2019, page 150'; a year pair as '1988, or 2019' (D-812)."
+goal = "With citations read, a page reference after an edition pair is spoken as a reference: 'page 153, or 150', '1998, page 195; 2019, page 150'; a year pair stays as printed, as other citations read do (D-812)."
 switched_off = ["citations"]
 blocks = [
     { kind = "paragraph", text = "Ruthard (1988/2019) describes the workshop as a place of learning." },
@@ -5093,11 +5093,11 @@ blocks = [
     { kind = "paragraph", text = "Lindqvist (1998/2019; 2001) disagrees." },
 ]
 expected = [
-    "Ruthard (1988, or 2019) describes the workshop as a place of learning.",
+    "Ruthard (1988/2019) describes the workshop as a place of learning.",
     "The workshop is a room for trying things (page 153, or 150), he writes. It remains an open offer (page 88, or 80). He names three tasks (page 201, or 195): listening, building and telling. He writes “mistakes are tools” (page 47, or 45) and goes on from there.",
     "Both editions agree here (1998, page 195; 2019, page 150), and only the early one puts it so (1998, page 195).",
-    "The versions (1988, or 2019) and (1998, or 2019; 2001) were at hand.",
-    "Lindqvist (1998, or 2019; 2001) disagrees.",
+    "The versions (1988/2019) and (1998/2019; 2001) were at hand.",
+    "Lindqvist (1998/2019; 2001) disagrees.",
 ]
 
 [[case]]
@@ -5130,4 +5130,41 @@ blocks = [
 expected = [
     "The workshop is a room for trying things (153/150), he writes.",
     "Both agree here (1998, 195; 2019, 150).",
+]
+
+[[case]]
+id = "citations-page-pairs-after-signs-and-beside-links"
+audit = 0
+issue = 650
+goal = "After a maths sign ('×', '≈', '~', '+') or its word a page pair stays as printed, on the second run ('x times (153/150)') as on the first; a link inside the bracket does not count, the bracket is judged without it, as a second run sees it; a year pair with no name before it stays as printed and still signals ('(1914/1918)', D-812)."
+blocks = [
+    { kind = "paragraph", text = "In the war (1914/1918) it was so." },
+    { kind = "paragraph", text = "It holds x × (153/150) here, y ≈ (88/80), z ~ (47/45) and a + (47/45)." },
+    { kind = "paragraph", text = "He says (153/150, https://x.org) so." },
+    { kind = "paragraph", text = "The editions (1988/2019, https://x.org) were used." },
+]
+expected = [
+    "In the war (1914/1918) it was so.",
+    "It holds x times (153/150) here, y approximately (88/80), z ~ (47/45) and a + (47/45).",
+    "He says so.",
+    "The editions (1988/2019) were used.",
+]
+
+[[case]]
+id = "citations-page-pairs-after-signs-and-beside-links-read"
+audit = 0
+issue = 650
+goal = "The same rows with citations read: the page pair beside the link is read, as a second run without the link reads it (D-812)."
+switched_off = ["citations"]
+blocks = [
+    { kind = "paragraph", text = "In the war (1914/1918) it was so." },
+    { kind = "paragraph", text = "It holds x × (153/150) here, y ≈ (88/80), z ~ (47/45) and a + (47/45)." },
+    { kind = "paragraph", text = "He says (153/150, https://x.org) so." },
+    { kind = "paragraph", text = "The editions (1988/2019, https://x.org) were used." },
+]
+expected = [
+    "In the war (1914/1918) it was so.",
+    "It holds x times (153/150) here, y approximately (88/80), z ~ (47/45) and a + (47/45).",
+    "He says (page 153, or 150) so.",
+    "The editions (1988/2019) were used.",
 ]

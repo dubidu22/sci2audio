@@ -1409,6 +1409,9 @@ def test_two_numeric_brackets_joined_by_a_dash(text: str, spoken: str) -> None:
 # ---- page references of two editions (#650, D-812) -------------------------------------------
 
 _SIGNAL = {"en": "Ruthard (1988/2019) describes it.", "de": "Ruthard (1988/2019) beschreibt es."}
+# a year pair at the end of a long aside whose citations go: the bracket is the same matched
+# bracket on both runs, so it signals on both
+_LONG = "It holds (in the text " + "[12] and more words that go on " * 12 + "1988/2019) here."
 
 
 def _runs(blocks: list[str], language: str, read_citations: bool) -> tuple[str, str]:
@@ -1434,6 +1437,9 @@ def _runs(blocks: list[str], language: str, read_citations: bool) -> tuple[str, 
         ("It holds (153/150) here.", False),
         ("It holds (2019/1988) here.", False),  # the later year first: no edition
         ("It holds (12/1988/2019) here.", False),  # a date
+        ("In the war (1914/1918) it was so.", True),  # a period signals too (D-812)
+        (_LONG, True),
+        ("It holds (in the text " + "and more words " * 40 + ") 1988/2019 here.", False),
     ],
 )
 def test_the_edition_signal_is_a_bracketed_year_pair(text: str, signal: bool) -> None:
@@ -1488,13 +1494,17 @@ def test_a_page_reference_goes_with_a_reason_that_names_it_as_printed() -> None:
             [("1998, 195; 2019, 150", "1998, page 195; 2019, page 150")],
         ),
         ("de", "Es gilt (1998,195).", [("1998,195", "1998, Seite 195")]),
-        ("en", "The versions (1974a/2004; 2001).", [("1974a/2004", "1974a, or 2004")]),
-        ("de", "Die Fassung (1988/2019).", [("1988/2019", "1988 beziehungsweise 2019")]),
+        ("en", "He says (153/150, https://x.org) so.", [("153/150", "page 153, or 150")]),
+        # a bracket of years stays as printed, as other citations do where they are read
+        ("en", "The versions (1974a/2004; 2001).", []),
+        ("de", "Die Fassung (1988/2019).", []),
         ("en", "In the term (2019/2020).", []),
         ("en", "It is f(153/150) and x = (153/150).", []),
+        ("en", "It is x × (153/150), y equals (88/80) and z + (47/45).", []),
+        ("de", "Es ist x ungefähr (153/150) und y mal (88/80).", []),
     ],
 )
-def test_the_numbers_step_reads_edition_pairs_and_page_references(
+def test_the_numbers_step_reads_page_references(
     language: str, text: str, readings: list[tuple[str, str]]
 ) -> None:
     document = make_document(
@@ -1508,17 +1518,18 @@ def test_the_numbers_step_reads_edition_pairs_and_page_references(
     assert found == readings
 
 
-def test_without_a_signal_only_edition_years_are_read() -> None:
+def test_without_a_signal_nothing_is_read() -> None:
     document = make_document([(BlockKind.PARAGRAPH, "It holds (153/150) and (1998, 195).")])
     assert NumbersStep().find(document, EN) == []
 
 
 def test_a_page_reference_is_read_once_the_signal_is_gone() -> None:
-    """The first run removes the signal "Ruthard (1988/2019)" along with the page references,
-    or reads both in words: a second run, which sees no signal, has nothing left to decide."""
+    """The first run removes the signal "Ruthard (1988/2019)" along with the page references:
+    a second run, which sees no signal, has nothing left to decide. Where citations are read,
+    the signal stays and the references are read in words."""
     blocks = [_SIGNAL["en"], "It holds (153/150) and (1998, 195; 2019, 150) here."]
     assert _runs(blocks, "en", False) == ("Ruthard describes it.It holds and here.",) * 2
-    read = "Ruthard (1988, or 2019) describes it.It holds (page 153, or 150) and (1998, page 195; "
+    read = "Ruthard (1988/2019) describes it.It holds (page 153, or 150) and (1998, page 195; "
     assert _runs(blocks, "en", True) == (read + "2019, page 150) here.",) * 2
 
 
@@ -1526,7 +1537,7 @@ _PAGES = st.integers(min_value=1, max_value=12_000)
 
 
 @given(
-    st.booleans(),
+    st.sampled_from(["", "signal", "long"]),
     st.sampled_from(["en", "de"]),
     st.booleans(),
     st.lists(
@@ -1541,16 +1552,28 @@ _PAGES = st.integers(min_value=1, max_value=12_000)
                 _PAGES,
             ),
             st.builds("({}/{})".format, st.integers(1490, 2110), st.integers(1490, 2110)),
-            st.sampled_from(["(Smith, 2019)", "[3]", "(1998/2019; 2001)", "(n = 12/15)"]),
+            st.sampled_from(
+                [
+                    "(Smith, 2019)",
+                    "[3]",
+                    "(1998/2019; 2001)",
+                    "(n = 12/15)",
+                    "(153/150, https://x.org)",
+                    "(https://x.org 153/150)",
+                    "(1988/2019, https://x.org)",
+                ]
+            ),
         ),
         min_size=1,
         max_size=3,
     ),
     st.sampled_from([" here.", ".", ": more.", ", then.", ")"]),
-    st.sampled_from(["It holds ", "“It holds” ", "x = ", "Smith ", "„So“ ", ""]),
+    st.sampled_from(
+        ["It holds ", "“It holds” ", "x = ", "Smith ", "„So“ ", "", "x × ", "x ≈ ", "a + ", "x ~ "]
+    ),
 )
 def test_page_references_keep_the_contract_and_read_the_same_on_a_second_run(
-    signal: bool,
+    signal: str,
     language: str,
     read_citations: bool,
     pieces: list[str],
@@ -1561,7 +1584,8 @@ def test_page_references_keep_the_contract_and_read_the_same_on_a_second_run(
     that see page references (D-710), balanced brackets, and the whole chain reading the same
     on a second run, with the signal or without it, citations removed or read."""
     text = before + " ".join(pieces) + after
-    blocks = ([_SIGNAL[language]] if signal else []) + [text]
+    given = {"": [], "signal": [_SIGNAL[language]], "long": [_LONG]}[signal]
+    blocks = [*given, text]
     document = make_document([(BlockKind.PARAGRAPH, block) for block in blocks], language)
     check_text_step(STEP, [document], allow_ask=False)
     check_text_step(NumbersStep(), [document], allow_ask=False)

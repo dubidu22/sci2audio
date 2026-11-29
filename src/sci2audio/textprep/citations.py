@@ -34,9 +34,9 @@ bracket goes with them, and a bracket left with only lead words ("(see (527794))
 A text that cites two editions of a work ("Heydorn (1988/2019)", the edition signal) gives
 a passage's pages in both: a bare round bracket of a page pair ("(153/150)") or of year-page
 groups ("(1998, 195; 2019, 150)") is then a page reference, which goes like a citation; the
-numbers step reads it where citations are read ("page 153, or 150") and reads a bare bracket
-of edition years too ("(1988, or 2019)"). Without the signal a slash pair stays as printed, so
-fractions stay safe (#650, D-812).
+numbers step reads it where citations are read ("page 153, or 150"). A bare bracket of years
+stays as printed. Without the signal a slash pair stays as printed, so fractions stay safe
+(#650, D-812).
 
 Brackets are worked outermost first: a bracket that goes takes everything inside it along,
 and inside one that stays, its inner brackets are looked at in turn. "et al." stays as
@@ -384,27 +384,37 @@ _YEAR_PAGE = rf"(?P<year>{_EDITION_YEAR})\s*,\s*(?P<page>[1-9]\d{{0,3}})"
 _ANY_YEAR_PAGE = rf"{_EDITION_YEAR}\s*,\s*[1-9]\d{{0,3}}"
 _YEAR_PAGES = re.compile(rf"\s*{_ANY_YEAR_PAGE}(?:\s*;\s*{_ANY_YEAR_PAGE})*\s*\Z")
 _ONE_YEAR_PAGE = re.compile(_YEAR_PAGE)
-_YEAR_OR_PAIR = rf"{_EDITION_YEAR}(?:[a-z]?/{_EDITION_YEAR})?"
-_YEAR_PAIRS = re.compile(rf"\s*{_YEAR_OR_PAIR}(?:\s*[;,]\s*{_YEAR_OR_PAIR})*\s*\Z")
+# signs before which a bracket is maths, not a page reference, besides `_MATHS_SIGNS`
+_MORE_SIGNS = "+−·*/~≠"
 
 
 def edition_signal(document: Document) -> bool:
-    """True if the document cites two editions of a work somewhere: a bracket holding a
-    year, a slash and a year more than one year later ("(1988/2019)", "(Heydorn 1974/2004, S.
-    12)"). Only then is a bare pair of pages a page reference (D-812); "2019/2020" is a term
-    or a season (#481). The signal only ever goes on a second run, never comes, and every
-    reference it lets this run find is removed or read in words, so a second run without it
-    reads the same."""
+    """True if the document cites two editions of a work somewhere: a matched bracket
+    holding a year, a slash and a year more than one year later ("(1988/2019)", "(Heydorn
+    1974/2004, S. 12)", and a period such as "(1914/1918)" too). Only then is a bare pair of
+    pages a page reference (D-812); "2019/2020" is a term or a season (#481). Brackets are
+    matched over the whole block, so a removal inside a long bracket never brings a pair
+    into one on a second run: the signal may go then, never come, and every reference it
+    lets this run find is removed or read in words, so a second run without it reads the
+    same."""
     return any(_edition_pair_in_brackets(block.text) for block in document.blocks)
 
 
 def _edition_pair_in_brackets(text: str) -> bool:
-    for match in _EDITION_PAIR.finditer(text):
-        if int(match["later"]) - int(match["first"]) > 1:
-            before = text[max(0, match.start() - _LOOK_BACK) : match.start()]
-            opened = max(before.rfind("("), before.rfind("["))
-            if opened > max(before.rfind(")"), before.rfind("]")):
-                return True
+    pairs = [
+        match.start()
+        for match in _EDITION_PAIR.finditer(text)
+        if int(match["later"]) - int(match["first"]) > 1
+    ]
+    if not pairs:
+        return False
+    # the outermost matched brackets in text order: each pair is inside one of them or none
+    spans = [(node.open, node.close) for node in brackets(text)]
+    opens = [open_at for open_at, _ in spans]
+    for at in pairs:
+        found = bisect.bisect_right(opens, at) - 1
+        if found >= 0 and at < spans[found][1]:
+            return True
     return False
 
 
@@ -417,21 +427,28 @@ def _page_pair(first: int, second: int) -> bool:
 
 def _bare(text: str, open_at: int, language: str) -> bool:
     """True if the bracket at `open_at` stands on its own: not glued to a word or bracket
-    ("f(153/150)") and not after a maths sign ("x = (153/150)"), nor after the words the
-    statistics step reads one with, as a second run sees it ("x equals (153/150)")."""
+    ("f(153/150)") and not after a maths sign ("x = (153/150)", "x × (153/150)"), nor after
+    the words the statistics, units or numbers step reads one with, as a second run sees it
+    ("x equals (153/150)", "x times (153/150)", "x ungefähr (153/150)")."""
     if open_at and not text[open_at - 1].isspace() and text[open_at - 1] not in "„“”\"'’»«":
         return False
     before = text[max(0, open_at - _LOOK_BACK) : open_at].rstrip()
     if not before:
         return True
-    return before[-1] not in _MATHS_SIGNS and not _said_sign(language).search(before)
+    if before[-1] in _MATHS_SIGNS or before[-1] in _MORE_SIGNS:
+        return False
+    return not _said_sign(language).search(before)
 
 
 @cache
 def _said_sign(language: str) -> re.Pattern[str]:
-    said = words_of("statistics", language)
-    phrases = sorted(set(said.signs.values()), key=len, reverse=True)
-    return re.compile(rf"(?<!\w)(?:{'|'.join(map(re.escape, phrases))})\Z")
+    phrases = {
+        said
+        for step in ("statistics", "units", "numbers")
+        for said in words_of(step, language).signs.values()
+    }
+    ordered = sorted(phrases, key=len, reverse=True)
+    return re.compile(rf"(?<!\w)(?:{'|'.join(map(re.escape, ordered))})\Z", re.IGNORECASE)
 
 
 def page_reference(inside: str) -> bool:
@@ -447,42 +464,31 @@ def page_reference(inside: str) -> bool:
 
 
 def edition_readings(text: str, language: str, signal: bool) -> list[Candidate]:
-    """The readings of bare brackets of edition years ("(1988/2019)" as "(1988, or 2019)"),
-    and with the `signal`, of page references ("(153/150)" as "(page 153, or 150)",
-    "(1998, 195)" as "(1998, page 195)"), as the numbers step proposes them where citations
-    are read; with citations removed, the citation step's removal of a page reference wins
-    (#650, D-812). Never a fraction: "1988/2019" read by its numbers would be one."""
+    """With the `signal`, the readings of page references ("(153/150)" as "(page 153, or
+    150)", "(1998, 195)" as "(1998, page 195)"), as the numbers step proposes them where
+    citations are read; with citations removed, the citation step's removal wins (#650,
+    D-812). A bracket of years stays as printed, as other citations do where they are read."""
+    if not signal:
+        return []
     language = "de" if language.split("-", 1)[0].lower() == "de" else "en"
     words = WORDS[language]
     page, join = words.page_words[0], words.edition_join
     found = []
     for match in _ROUND.finditer(text):
         inside, offset = match[1], match.start(1)
-        if not _bare(text, match.start(), language):
+        if not page_reference(inside) or not _bare(text, match.start(), language):
             continue
         start = offset + len(inside) - len(inside.lstrip())
         end = offset + len(inside.rstrip())
-        printed = _printed(match.group())
-        if signal and page_reference(inside):
-            pair = _PAGE_PAIR.match(inside)
-            if pair is not None:
-                said = f"{page} {pair['first']}{join} {pair['second']}"
-            else:
-                said = "; ".join(
-                    f"{one['year']}, {page} {one['page']}"
-                    for one in _ONE_YEAR_PAGE.finditer(inside)
-                )
-            reason = f'page reference "{printed}" read as "{said}" (D-812)'
-            found.append(Candidate(start, end, said, reason))
-        elif _YEAR_PAIRS.match(inside):
-            pairs = list(_EDITION_PAIR.finditer(text, start, end))
-            if not pairs or any(int(p["later"]) - int(p["first"]) <= 1 for p in pairs):
-                continue  # "(2019/2020)": a term or a season (#481)
-            for one in pairs:
-                first, later = one.group().split("/")
-                said = f"{first}{join} {later}"
-                reason = f'edition years "{one.group()}" in "{printed}" read as "{said}" (D-812)'
-                found.append(Candidate(one.start(), one.end(), said, reason))
+        pair = _PAGE_PAIR.match(inside)
+        if pair is not None:
+            said = f"{page} {pair['first']}{join} {pair['second']}"
+        else:
+            said = "; ".join(
+                f"{one['year']}, {page} {one['page']}" for one in _ONE_YEAR_PAGE.finditer(inside)
+            )
+        reason = f'page reference "{_printed(match.group())}" read as "{said}" (D-812)'
+        found.append(Candidate(start, end, said, reason))
     return found
 
 

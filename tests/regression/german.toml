@@ -4883,7 +4883,7 @@ expected = [
 id = "de-citations-page-pairs-after-an-edition-signal-go"
 audit = 0
 issue = 650
-goal = "In einem Dokument mit einem Ausgabenpaar ('(1988/2019)') ist eine bloße Klammer mit einem Seitenpaar ('(153/150)') oder Jahr-Seite-Gruppen ('(1998, 195; 2019, 150)') ein Seitenverweis, der mit den Quellen geht (D-812): mitten im Satz, vor '.', vor ':' und nach einem schließenden Anführungszeichen. Ein Jahrespaar wird als Jahre gelesen oder geht als Quelle, nie als Bruch; das Signal selbst geht im ersten Lauf, der zweite liest gleich."
+goal = "In einem Dokument mit einem Ausgabenpaar ('(1988/2019)') ist eine bloße Klammer mit einem Seitenpaar ('(153/150)') oder Jahr-Seite-Gruppen ('(1998, 195; 2019, 150)') ein Seitenverweis, der mit den Quellen geht (D-812): mitten im Satz, vor '.', vor ':' und nach einem schließenden Anführungszeichen. Ein Jahrespaar geht nach einem Namen als Jahr einer Quelle, sonst bleibt es wie gedruckt; das Signal selbst geht im ersten Lauf, der zweite liest gleich."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Ruthard (1988/2019) beschreibt die Werkstatt als Lernort." },
@@ -4896,7 +4896,7 @@ expected = [
     "Ruthard beschreibt die Werkstatt als Lernort.",
     "Die Werkstatt sei ein Raum des Probierens, heißt es dort. Sie bleibt ein offenes Angebot. Drei Aufgaben nennt er: Hören, Bauen und Erzählen. Er schreibt „Fehler sind Werkzeuge“ und folgert daraus mehr.",
     "Beide Ausgaben stimmen hier überein, nur die frühe nennt es so.",
-    "Die Fassungen (1988 beziehungsweise 2019) und (1998 beziehungsweise 2019; 2001) lagen vor.",
+    "Die Fassungen (1988/2019) und (1998/2019; 2001) lagen vor.",
     "Lindqvist widerspricht dem.",
 ]
 
@@ -4904,7 +4904,7 @@ expected = [
 id = "de-citations-page-pairs-after-an-edition-signal-read"
 audit = 0
 issue = 650
-goal = "Mit gelesenen Quellen wird ein Seitenverweis nach einem Ausgabenpaar als Verweis gesprochen: 'Seite 153 beziehungsweise 150', '1998, Seite 195; 2019, Seite 150'; ein Jahrespaar als '1988 beziehungsweise 2019' (D-812)."
+goal = "Mit gelesenen Quellen wird ein Seitenverweis nach einem Ausgabenpaar als Verweis gesprochen: 'Seite 153 beziehungsweise 150', '1998, Seite 195; 2019, Seite 150'; ein Jahrespaar bleibt wie gedruckt, wie andere gelesene Quellen (D-812)."
 language = "de"
 switched_off = ["citations"]
 blocks = [
@@ -4915,11 +4915,11 @@ blocks = [
     { kind = "paragraph", text = "Lindqvist (1998/2019; 2001) widerspricht dem." },
 ]
 expected = [
-    "Ruthard (1988 beziehungsweise 2019) beschreibt die Werkstatt als Lernort.",
+    "Ruthard (1988/2019) beschreibt die Werkstatt als Lernort.",
     "Die Werkstatt sei ein Raum des Probierens (Seite 153 beziehungsweise 150), heißt es dort. Sie bleibt ein offenes Angebot (Seite 88 beziehungsweise 80). Drei Aufgaben nennt er (Seite 201 beziehungsweise 195): Hören, Bauen und Erzählen. Er schreibt „Fehler sind Werkzeuge“ (Seite 47 beziehungsweise 45) und folgert daraus mehr.",
     "Beide Ausgaben stimmen hier überein (1998, Seite 195; 2019, Seite 150), nur die frühe nennt es so (1998, Seite 195).",
-    "Die Fassungen (1988 beziehungsweise 2019) und (1998 beziehungsweise 2019; 2001) lagen vor.",
-    "Lindqvist (1998 beziehungsweise 2019; 2001) widerspricht dem.",
+    "Die Fassungen (1988/2019) und (1998/2019; 2001) lagen vor.",
+    "Lindqvist (1998/2019; 2001) widerspricht dem.",
 ]
 
 [[case]]
@@ -4954,4 +4954,43 @@ blocks = [
 expected = [
     "Die Werkstatt sei ein Raum des Probierens (153/150), heißt es dort.",
     "Beide stimmen hier überein (1998, 195; 2019, 150).",
+]
+
+[[case]]
+id = "de-citations-page-pairs-after-signs-and-beside-links"
+audit = 0
+issue = 650
+goal = "Nach einem Rechenzeichen ('×', '≈', '~', '+') oder dessen Wort bleibt ein Seitenpaar wie gedruckt, auf dem zweiten Lauf ('x mal (153/150)') wie auf dem ersten; ein Link in der Klammer zählt nicht, die Klammer wird ohne ihn beurteilt, wie ein zweiter Lauf sie sieht; ein Jahrespaar ohne Namen davor bleibt wie gedruckt und ist doch das Signal ('(1914/1918)', D-812)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Im Krieg (1914/1918) war es so." },
+    { kind = "paragraph", text = "Es gilt x × (153/150) hier, y ≈ (88/80) und z ~ (47/45) und a + (47/45)." },
+    { kind = "paragraph", text = "Er sagt (153/150, https://x.org) so." },
+    { kind = "paragraph", text = "Die Fassungen (1988/2019, https://x.org) galten." },
+]
+expected = [
+    "Im Krieg (1914/1918) war es so.",
+    "Es gilt x mal (153/150) hier, y ungefähr (88/80) und z ~ (47/45) und a + (47/45).",
+    "Er sagt so.",
+    "Die Fassungen (1988/2019) galten.",
+]
+
+[[case]]
+id = "de-citations-page-pairs-after-signs-and-beside-links-read"
+audit = 0
+issue = 650
+goal = "Dieselben Zeilen mit gelesenen Quellen: das Seitenpaar neben dem Link wird gelesen, wie ein zweiter Lauf ohne den Link es liest (D-812)."
+language = "de"
+switched_off = ["citations"]
+blocks = [
+    { kind = "paragraph", text = "Im Krieg (1914/1918) war es so." },
+    { kind = "paragraph", text = "Es gilt x × (153/150) hier, y ≈ (88/80) und z ~ (47/45) und a + (47/45)." },
+    { kind = "paragraph", text = "Er sagt (153/150, https://x.org) so." },
+    { kind = "paragraph", text = "Die Fassungen (1988/2019, https://x.org) galten." },
+]
+expected = [
+    "Im Krieg (1914/1918) war es so.",
+    "Es gilt x mal (153/150) hier, y ungefähr (88/80) und z ~ (47/45) und a + (47/45).",
+    "Er sagt (Seite 153 beziehungsweise 150) so.",
+    "Die Fassungen (1988/2019) galten.",
 ]
