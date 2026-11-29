@@ -58,6 +58,7 @@ class Words:
     # readings of more than one word the step says whole: "to the power of", "ein Drittel"
     joined: frozenset[str] = frozenset()
     months: tuple[str, ...] = ()  # the month names its dates are read with
+    labels: frozenset[str] = frozenset()  # words making a number after them a label: "fig."
     # of the units step: its readings of a unit after a number ("degrees Celsius", "Meter",
     # "square metres", "Quadratmeter") and the words it says for a "1" before one ("ein")
     measures: frozenset[str] = frozenset()

@@ -21,7 +21,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import replace
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, FurnitureRole, Span, TextLine
-from sci2audio.textprep.characters import dropped_accents
+from sci2audio.textprep.characters import unread_accents
 from sci2audio.textprep.placeholders import notice_read
 from sci2audio.textprep.steps import ANY_LANGUAGE, Category, Stage, StepContext, TextStep
 
@@ -159,13 +159,11 @@ def unread_spans(document: Document, context: StepContext) -> dict[int, list[tup
     so an accent after a name ("(Marasovic\u00b4, 2019)") or between two citations hides nothing
     that a second run finds. With "Characters" switched off the accents are read."""
     spans = hidden_removals(document, context)
-    if Category.CHARACTERS in context.switched_off:
-        return spans
     for index, block in enumerate(document.blocks):
         hidden = spans.get(index, [])
         accents = [
             (start, end)
-            for start, end in dropped_accents(block.text, context.language)
+            for start, end in unread_accents(block.text, context)
             if not any(skip_start <= start < skip_end for skip_start, skip_end in hidden)
         ]
         if accents:

@@ -50,10 +50,12 @@ def _both_runs(text: str, language: str, kind: BlockKind = BlockKind.PARAGRAPH) 
         # #924: an arrow after an abbreviation read with its full stop
         ("Jh.⇒1", "de", "Jahrhundert daraus folgt 1"),
         ("usw. => 1", "de", "und so weiter daraus folgt 1"),
-        ("Jh. ⇒ Das gilt.", "de", "Jahrhundert ⇒ Das gilt."),  # named between two words
-        # ... also where the abbreviation ends in one letter: it is one prose word
-        ("z. B. ⇒ Die Daten", "de", "zum Beispiel ⇒ Die Daten"),
-        ("d. h. ⇒ wir messen", "de", "das heißt ⇒ wir messen"),
+        # #867: between two words the arrow is read, unless a word names it ("mit ⇒")
+        ("Jh. ⇒ Das gilt.", "de", "Jahrhundert daraus folgt Das gilt."),
+        # ... also where the abbreviation ends in one letter: a second run sees its words
+        ("z. B. ⇒ Die Daten", "de", "zum Beispiel daraus folgt Die Daten"),
+        ("d. h. ⇒ wir messen", "de", "das heißt daraus folgt wir messen"),
+        ("d. h. ⇒ bezeichnet", "de", "das heißt ⇒ bezeichnet"),
         ("i. V. m. ⇒ dem Gesetz", "de", "in Verbindung mit ⇒ dem Gesetz"),
         ("z. B. ⇒ 2", "de", "zum Beispiel daraus folgt 2"),
         ("Ende. ⇒ 3 Teilnehmer", "de", "Ende. ⇒ 3 Teilnehmer"),  # no abbreviation: as before
@@ -79,7 +81,8 @@ def _both_runs(text: str, language: str, kind: BlockKind = BlockKind.PARAGRAPH) 
             "en",
             "See for example equals 1 and that is implies 2 here.",
         ),
-        ("e.g. ⇒ the data", "en", "for example ⇒ the data"),  # named between two words
+        ("e.g. ⇒ the data", "en", "for example implies the data"),  # read between words (#867)
+        ("e.g. ⇒ denotes", "en", "for example ⇒ denotes"),  # named by the verb after it
         ("End. = 1", "en", "End. = 1"),  # no abbreviation: as before
         # #984: the "=" after "⇐" or "⇐=" is a piece of that arrow, so "=>" there is no arrow
         # and ">" is a sign to both steps; before "<" it ends the pieced arrow ("⇐=<=>")

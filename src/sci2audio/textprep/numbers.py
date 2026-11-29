@@ -42,10 +42,9 @@ from types import MappingProxyType
 from sci2audio.core import Document, Edit
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents, unread_marks
 from sci2audio.textprep.notation import (
-    AFTER_A_POWER,
-    AFTER_A_POWER_OF_TEN,
     BRACKET_POWER,
     GLUED_MINUS,
+    POWER_RANGE,
     ROMAN,
     ROMAN_PART,
     RUN_SEP,
@@ -56,10 +55,11 @@ from sci2audio.textprep.notation import (
     WINDOW,
     Candidate,
     arrows,
+    english_ranges,
     exponent_words,
     fold,
     pick,
-    range_reason,
+    ratios,
     roman_candidates,
     roman_value,
     text_before,
@@ -88,8 +88,6 @@ from sci2audio.textprep.readings import (
 )
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 
-_UNSIGNED = r"\d+(?:\.\d+)?"
-
 # --- N1 minus sign ---------------------------------------------------------------------------
 # U+2212 minus, and U+2012 figure dash where no number stands before it (between two numbers
 # it is a range dash, N2); the ASCII hyphen-minus is read right by the voice
@@ -100,25 +98,7 @@ _UNSIGNED = r"\d+(?:\.\d+)?"
 # "←−0" is one arrow and a number (`arrows`, the first rule)
 _MINUS = re.compile(r"(?<![\w.,)\]}])(?:\u2212|(?<!\d)(?<!\d\s)\u2012)(?P<space> ?|\n)(?=\.?\d)")
 
-# --- N2 ranges ------------------------------------------------------------------------------
-# an en dash or figure dash, spaces allowed around it, or an em dash without spaces
-_DASH_RANGE = re.compile(r"(?<=\d)(?P<dash>\s*[\u2013\u2012]\s*|\u2014)(?=[\u2212-]?\.?\d)")
-# ... between a number's power and a power of ten: "10⁴–10⁶ K" is "10 to the power of 4 to
-# 10 to the power of 6 kelvin", as German reads it (#822); the power before it is read too
-# PDF text often prints that dash as a hyphen-minus: unspaced between two powers of ten it is
-# the range too ("10⁴-10⁶ K", #1243), while "10⁴ - 10⁶" and "2²-1" may be a difference, and
-# "110⁴", "3.10⁴" or "x10⁴" is no power of ten
-_POWER_RANGE = re.compile(
-    f"(?P<dash>(?:{AFTER_A_POWER})"
-    + r"(?:\s*[\u2013\u2012]\s*|\u2014)"
-    + f"|(?:{AFTER_A_POWER_OF_TEN})"
-    + r"-\n?)(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹])"
-)
-# a hyphen between two plain numbers that are not part of a longer chain
-_HYPHEN_RANGE = re.compile(
-    r"(?<![\w.,/:-])(?<!-\n)(?P<a>\d{1,4}(?:\.\d+)?)(?P<dash>-\n?)(?P<b>\d{1,4}(?:\.\d+)?)"
-    r"(?![\w/:-]|[.,]\d)"
-)
+# --- N2 ranges: `english_ranges` in notation, shared with the units step (#617) -------------
 
 # --- N3 four-digit counts -------------------------------------------------------------------
 # a glued "x" or "X" is let through, before a digit too: the units step may read it "times"
@@ -170,6 +150,31 @@ _TRAILING_ZERO = re.compile(
     r"(?<![\w.,/^])(?<![^\W\d_]:)(?<!\d[\u2212-])(?P<whole>\d{1,3}(?:,\d{3})*|\d+)\.(?P<fraction>\d{0,3}0)"
     r"(?![\w]|[.,/]\d)"
 )
+# a label's or a version's parts are whole numbers, its zeros too ("Section 3.10" is "3 point
+# 10", #150): after a structural label word of the units step or a software name, maybe in
+# brackets ("Eq. (2.10)"), or in a list of numbers after one. "level", "step" or "phase" in the
+# same label list are followed by values too ("level 0.050"), so only the words that name a
+# part of the text count, and a number with a whole part 0 or a fraction starting with 0 is a
+# value. A list goes on through "and", "or" and "&", and through a comma only between numbers
+# of one shape: "Section 2, 1.50 of the" holds a value. Software is told by a short written
+# list, with its capitals, since "3.10" has the shape of a decimal; "R" is left out, a
+# statistic's letter too.
+_LABEL_WORD = re.compile(r"(?<![\w.])(?P<word>[^\W\d_][\w.]*)\s+\(?\Z")
+_LISTED_AFTER = re.compile(
+    r"(?<![\w.])(?P<number>\d+(?:\.\d+)?)\)?"
+    r"(?:(?P<comma>\s*,\s*)|\s*&\s*|,?\s+(?:and|or)\s+)\(?\Z"
+)
+_STRUCTURAL = frozenset(
+    {"section", "sections", "sec.", "secs.", "chapter", "chapters", "figure", "figures"}
+    | {"fig.", "figs.", "table", "tables", "tab.", "tabs.", "equation", "equations", "eq."}
+    | {"eqs.", "appendix", "appendices", "theorem", "theorems", "lemma", "lemmas", "page"}
+    | {"pages", "part", "parts", "version", "versions"}
+)
+_SOFTWARE = frozenset(
+    {"Python", "MATLAB", "Matlab", "Stata", "SPSS", "SAS", "Julia", "Java", "Perl", "Ruby"}
+    | {"PHP", "Mplus", "JASP", "jamovi", "Octave", "Mathematica", "Ubuntu", "macOS"}
+)
+_LONGEST_LIST = 8  # numbers looked back over, so a long list stays quick
 
 # --- N5, N6 powers ---------------------------------------------------------------------------
 _POWER_OF_TEN = re.compile(r"(?<![\w.,^])(?P<base>10)(?P<exp>" + SUPER + ")")
@@ -209,16 +214,6 @@ _UNIT_CHAIN = re.compile(
 )
 
 # --- N7 ratios, N8 fractions -----------------------------------------------------------------
-# a ratio not after a hyphen: "10-23:3" is a hyphenated pair, left as printed
-_RATIO = re.compile(
-    r"(?<![\w.:/,-])(?<!-\n)(?P<a>" + _UNSIGNED + r"):(?P<b>" + _UNSIGNED + r")(?![\w:/^]|[.,]\d)"
-)
-_TIME_BEFORE = re.compile(
-    r"(?i:\b(?:at|from|until|till|by|before|after|around|between|and|to)\s+)\Z"
-)
-_TIME_AFTER = re.compile(r"\s*(?:[ap]\.?m\b\.?|h\b|hrs?\b|hours?\b|o'clock)", re.IGNORECASE)
-# a range after "8:64" makes it a volume and its pages; "to" is how this step reads that range
-_RANGE_AFTER = re.compile(r"\s*(?:[\u2013\u2012\u2014-]|\s+to\s)\s*\d")
 # not before a signed power, colon or hyphen ("3/3⁻⁴", "3/33:3", "3/33-53": no plain denominator);
 # after a minus sign only where N1 reads it "minus" ("−1/2", "x/−1/2", not "5−1/2" or
 # "(a)−1/2", #527), as a second run reads the fraction after "minus " (#304); after an arrow
@@ -395,12 +390,12 @@ def find_numbers(text: str) -> list[Candidate]:
             *_iso_dates(text),
             *_unjoined(text, _roman_numerals(plain, text)),
             *_grouped_digits(text),
-            *_unjoined(text, _powers(text, plain), _POWER_RANGE),
+            *_unjoined(text, _powers(text, plain), POWER_RANGE),
             *_minus_signs(text),
-            *_ranges(text),
+            *english_ranges(text),
             *_unjoined(text, _trailing_zeros(text)),
             *_counts(text),
-            *_ratios(text),
+            *ratios(text),
             *_fractions(text),
         ]
     )
@@ -454,10 +449,10 @@ def _iso_dates(text: str) -> list[Candidate]:
 
 
 def _ratio_after(words: str, text: str, end: int) -> bool:
-    """True if `_ratios` reads the colon at `end` once what ends there is read as `words`, as
+    """True if `ratios` reads the colon at `end` once what ends there is read as `words`, as
     a second run sees it. Only a window after `end` is looked at (linear on long blocks)."""
     around = words + text[end : end + WINDOW]
-    return any(c.start == len(words) for c in _ratios(around))
+    return any(c.start == len(words) for c in ratios(around))
 
 
 def _roman_numerals(plain: str, text: str) -> list[Candidate]:
@@ -531,6 +526,17 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         )
         if match["base"].isalpha() and unit_read_after_per(plain, match.start("base"), "en"):
             continue  # "per m^2": the units step's ("per square metre", #230)
+        unit = holding(readings_of("units", text, "en"), match.start("base"))
+        if (
+            match["base"].isalpha()
+            and unit is not None
+            and unit.end >= end
+            and not exponent.startswith("\u2212")
+        ):
+            # "2 m^2": the units step's, as "2 m²" is ("2 square metres", #379); not a power
+            # the units step reads apart from its letter ("2 m^5" is "2 metres" and "^5"), nor
+            # one after a minus sign U+2212, whose "minus" that step's reading loses to (#1363)
+            continue
         if match["unit"] is not None and not unit_glued(plain, match.end(), "en"):
             continue  # "10^2m": the letter may go on the power, so it is left as printed
         words = _letter_power(exponent) if match["base"].isalpha() else None
@@ -602,19 +608,6 @@ def _minus_signs(text: str) -> list[Candidate]:
         Candidate(m.start(), m.end(), "minus ", f'"{m[0].strip()}" before a number read as "minus"')
         for m in _MINUS.finditer(text)
     ]
-
-
-def _ranges(text: str) -> list[Candidate]:
-    found = []
-    for match in (*_DASH_RANGE.finditer(text), *_POWER_RANGE.finditer(text)):
-        start, end = match.span("dash")
-        found.append(Candidate(start, end, " to ", range_reason(text, start, end, "to")))
-    for match in _HYPHEN_RANGE.finditer(text):
-        if float(match["a"]) >= float(match["b"]):
-            continue  # "3-1" is a score or a code, not a range
-        start, end = match.span("dash")
-        found.append(Candidate(start, end, " to ", range_reason(text, start, end, "to")))
-    return found
 
 
 def _counts(text: str) -> list[Candidate]:
@@ -751,42 +744,49 @@ def _plural(word: str) -> bool:
 def _trailing_zeros(text: str) -> list[Candidate]:
     found = []
     for match in _TRAILING_ZERO.finditer(text):
-        words = f"{match['whole']} point {' '.join(match['fraction'])}"
-        found.append(
-            Candidate(
-                *match.span(),
-                words,
-                f'"{match.group()}" read with its trailing zeros as "{words}"',
+        if _labelled(text, match.start()):
+            words = f"{match['whole']} point {match['fraction']}"
+            reason = f'"{match.group()}" read as a label or version, "{words}"'
+        else:
+            words = f"{match['whole']} point {' '.join(match['fraction'])}"
+            reason = f'"{match.group()}" read with its trailing zeros as "{words}"'
+        found.append(Candidate(*match.span(), words, reason))
+    return found
+
+
+def _labelled(text: str, start: int) -> bool:
+    number = _NUMBER_AT.match(text, start)
+    if number is None or not _label_shaped(number.group()):
+        return False
+    for _ in range(_LONGEST_LIST):
+        # a list's joining word is no label word: "2 and" is looked past first
+        listed = _LISTED_AFTER.search(text, max(0, start - WINDOW), start)
+        if listed is None:
+            word = _LABEL_WORD.search(text, max(0, start - WINDOW), start)
+            return word is not None and (
+                word["word"] in _SOFTWARE or word["word"].lower() in _structural_labels()
             )
-        )
-    return found
+        if listed["comma"] and _shape(listed["number"]) != _shape(number.group()):
+            return False
+        start = listed.start()
+    return False
 
 
-def _ratios(text: str) -> list[Candidate]:
-    found = []
-    for match in _RATIO.finditer(text):
-        if _RANGE_AFTER.match(text, match.end()):
-            continue  # "8:64–77": a volume and its pages
-        if _is_time(text, match):
-            continue
-        start = match.start() + len(match["a"])
-        words = f"{match['a']} to {match['b']}"
-        found.append(
-            Candidate(start, start + 1, " to ", f'ratio "{match.group()}" read as "{words}"')
-        )
-    return found
+_NUMBER_AT = re.compile(r"\d+(?:\.\d+)?")
 
 
-def _is_time(text: str, match: re.Match[str]) -> bool:
-    hours, minutes = match["a"], match["b"]
-    if not (hours.isdigit() and minutes.isdigit() and len(minutes) == 2):
-        return False
-    if int(hours) > 24 or int(minutes) > 59:
-        return False
-    return bool(
-        _TIME_BEFORE.search(text_before(text, match.start()))
-        or _TIME_AFTER.match(text, match.end())
-    )
+def _label_shaped(number: str) -> bool:
+    whole, _, fraction = number.partition(".")
+    return int(whole) != 0 and (fraction == "0" or not fraction.startswith("0"))
+
+
+def _shape(number: str) -> str:
+    return re.sub(r"\d", "9", number)
+
+
+@cache
+def _structural_labels() -> frozenset[str]:
+    return _STRUCTURAL & words_of("units", "en").labels
 
 
 def _fractions(text: str) -> list[Candidate]:

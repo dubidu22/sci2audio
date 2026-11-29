@@ -6,15 +6,16 @@ from __future__ import annotations
 import struct
 import zipfile
 import zlib
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from epub_maker import Item, make_epub, pack
 from pdf_maker import Rect, Text, cropped, make_pdf, turned
+from test_extraction_cover import gif, webp_extended, webp_lossless, webp_lossy
 
 from sci2audio.core import Box
 from sci2audio.extraction import (
-    Cover,
     Region,
     extract_epub_picture,
     extract_pdf_regions,
@@ -23,7 +24,7 @@ from sci2audio.extraction import (
 )
 from sci2audio.extraction import epub as epub_module
 from sci2audio.extraction import pdf as pdf_module
-from sci2audio.extraction.cover import png
+from sci2audio.extraction.cover import PictureFile, png
 from sci2audio.extraction.pdf import region_scale
 
 pytestmark = pytest.mark.timeout(120)
@@ -231,9 +232,9 @@ JPEG = b"\xff\xd8\xff\xe0" + struct.pack(">H", 16) + b"JFIF\x00\x01\x01\x00\x00\
 JPEG += struct.pack(">BBHBHHB", 0xFF, 0xC0, 17, 8, 3, 4, 3) + b"\x01\x11\x00" * 3 + b"\xff\xd9"
 
 
-def book(tmp_path: Path, files: dict[str, bytes]) -> Path:
+def book(tmp_path: Path, files: dict[str, bytes], media: str = "image/png") -> Path:
     items = [
-        Item(f"i{n}", name, "image/png", content=data, in_spine=False)
+        Item(f"i{n}", name, media, content=data, in_spine=False)
         for n, (name, data) in enumerate(files.items())
     ]
     path = tmp_path / "book.epub"
@@ -251,8 +252,8 @@ def member(path: Path, name: str) -> str:
 
 def test_a_picture_is_read_by_its_ref(tmp_path: Path) -> None:
     path = book(tmp_path, {"images/fig1.png": PNG, "images/fig2.jpg": JPEG})
-    assert extract_epub_picture(path, member(path, "fig1.png")) == Cover(PNG, "image/png")
-    assert extract_epub_picture(path, member(path, "fig2.jpg")) == Cover(JPEG, "image/jpeg")
+    assert extract_epub_picture(path, member(path, "fig1.png")) == PictureFile(PNG, "image/png")
+    assert extract_epub_picture(path, member(path, "fig2.jpg")) == PictureFile(JPEG, "image/jpeg")
 
 
 @pytest.mark.parametrize(
@@ -284,9 +285,58 @@ def test_a_ref_that_is_not_a_clean_member_gives_none(tmp_path: Path, ref: str) -
         ),
     ],
 )
-def test_only_small_jpeg_and_png_pictures_are_given(tmp_path: Path, data: bytes) -> None:
+def test_only_small_pictures_of_a_known_type_are_given(tmp_path: Path, data: bytes) -> None:
     path = book(tmp_path, {"images/fig": data})
     assert extract_epub_picture(path, member(path, "images/fig")) is None
+
+
+@pytest.mark.parametrize(
+    ("make", "kind"),
+    [
+        pytest.param(gif, "image/gif", id="gif"),
+        pytest.param(webp_lossy, "image/webp", id="webp-lossy"),
+        pytest.param(webp_lossless, "image/webp", id="webp-lossless"),
+        pytest.param(webp_extended, "image/webp", id="webp-extended"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("width", "height", "shown"),
+    [(640, 480, True), (10_000, 2_500, True), (10_001, 100, False), (5_001, 5_000, False)],
+)
+def test_a_gif_or_webp_picture_within_the_limits_is_given(
+    tmp_path: Path,
+    make: Callable[[int, int], bytes],
+    kind: str,
+    width: int,
+    height: int,
+    shown: bool,
+) -> None:
+    image = make(width, height)
+    path = book(tmp_path, {"images/fig": image}, media=kind)
+    found = extract_epub_picture(path, member(path, "images/fig"))
+    assert found == (PictureFile(image, kind) if shown else None)
+
+
+def test_the_bytes_decide_the_pictures_type_not_the_manifest(tmp_path: Path) -> None:
+    path = book(tmp_path, {"images/fig.png": gif(30, 20), "images/note.png": b"not an image"})
+    assert extract_epub_picture(path, member(path, "fig.png")) == PictureFile(
+        gif(30, 20), "image/gif"
+    )
+    assert extract_epub_picture(path, member(path, "note.png")) is None
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        pytest.param(b'<svg xmlns="http://www.w3.org/2000/svg"><script>x</script></svg>', id="svg"),
+        pytest.param(b'<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"/>', id="xml"),
+        pytest.param(b"\xef\xbb\xbf<svg/>", id="bom"),
+    ],
+)
+def test_an_svg_picture_is_never_given(tmp_path: Path, data: bytes) -> None:
+    """An SVG served from the app's own address could run its script there (#581)."""
+    path = book(tmp_path, {"images/fig.svg": data}, media="image/svg+xml")
+    assert extract_epub_picture(path, member(path, "fig.svg")) is None
 
 
 def test_a_picture_over_the_limit_gives_none(

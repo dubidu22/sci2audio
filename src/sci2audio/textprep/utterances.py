@@ -53,9 +53,13 @@ highlight the original words (OU-02). The voice only ever gets the text, never a
   reading is one replacement, on a second run plain words, so finding it from the text keeps
   the cut where the first run made it. A place inside an open bracket or quote ranks after
   every place outside one (#481). A single word longer than the limit is cut where it
-  must be. Its limit: when every place near the even share lies inside a reading, a first
-  run moves its cut out of the replacement and a second run cannot (the script text is the
-  same, D-577).
+  must be. When every place near the even share lies inside a reading, the cut moves to the
+  nearer edge of the reading found from the text, on both runs alike; where the text shows
+  no edge within a reading's length (readings joined by their numbers, "um 13 Uhr 30 um 13
+  Uhr 30 ..."), it stays inside the reading on both runs, and a first run does not move it
+  out of its replacement either (#613). Its limit: a replacement of more than one word that
+  no list names as a reading ("Quadratmeter Millionen" of "m² Mio.") is still left whole on
+  a first run only.
   Every utterance after the first of a cut sentence is marked `continues` (D-157).
 - Spans: kept text (a piece whose text is the document's original text of its span) maps
   character by character, so a cut inside it is exact. A replacement is read as a whole
@@ -566,10 +570,14 @@ def _fitted(
             return out
         if left < 0:
             left = _counts(run.text[start:end])[-1]
-        cut = start + _cut_point(
+        place, joined = _place(
             run.text[start:stop], counts, max_chars, left, openers, pairs, readings
         )
-        cut = _outside_replacement(run, start, cut, counts, max_chars)
+        cut = start + place
+        if not joined:
+            # a cut left inside a reading stays there: a second run, where the reading is
+            # plain words, cannot move it out (#613)
+            cut = _outside_replacement(run, start, cut, counts, max_chars)
         out.append((start, cut))
         left = max(0, left - counts[min(cut - start, len(counts) - 1)] - 1)
         start = cut
@@ -627,7 +635,21 @@ def _cut_point(
     pairs: tuple[str, str] = ("", ""),
     readings: re.Pattern[str] | None = None,
 ) -> int:
-    """Where to cut a text whose spoken length is over max_chars (an index > 0).
+    """Where to cut a text whose spoken length is over max_chars (an index > 0); `_place`."""
+    return _place(text, counts, max_chars, left, openers, pairs, readings)[0]
+
+
+def _place(
+    text: str,
+    counts: list[int],
+    max_chars: int,
+    left: int | None = None,
+    openers: frozenset[str] = frozenset(),
+    pairs: tuple[str, str] = ("", ""),
+    readings: re.Pattern[str] | None = None,
+) -> tuple[int, bool]:
+    """Where to cut a text whose spoken length is over max_chars (an index > 0), and whether
+    that place is still white space inside a reading.
 
     Every place in the window that fits is ranked (`_rank`); the best rank wins, so a piece
     may be shorter than the limit to end at a clause boundary (#460). Within a rank the cut
@@ -636,7 +658,16 @@ def _cut_point(
     taken only when every cut does. White space inside a reading (`readings`, `_joined`)
     ranks 5, after every other white space (#482). A place inside an open bracket or quote
     (`pairs`) ranks after every place outside one, so "(for example, | producing …)" is cut
-    only when nothing outside fits."""
+    only when nothing outside fits.
+
+    When the best place lies inside a reading, the cut moves to the nearer edge of the
+    reading that still fits, found from the text (#613): the nearest place before or after
+    it that is not inside one, nor inside a bracket the reading is not in, no further than
+    `_LONGEST_READING` spoken characters away. A first run would move it out of its
+    replacement and a second run, where the reading is plain words, could not; found from
+    the text, both runs move it alike. Joined places further from any edge are several
+    readings joined by their numbers ("um 13 Uhr 30 um 13 Uhr 30 ..."), whose own edges the
+    text cannot tell: the cut stays where it is, inside a reading, on both runs."""
     # counts never decrease, and the first spoken character always fits (max_chars >= 1)
     last_fit = bisect_right(counts, max_chars) - 1
     inside = _inside(text, last_fit, pairs)
@@ -649,7 +680,7 @@ def _cut_point(
         if counts[i] > 0 and (rank := _rank(text, i, openers)) is not None
     ]
     if not places:
-        return last_fit
+        return last_fit, False
     left = counts[-1] if left is None else max(left, counts[-1])
     target = left / max(2, -(-left // max_chars))  # an even share over the parts it needs
     fair = [
@@ -659,7 +690,20 @@ def _cut_point(
     ]
     pool = fair or places
     best = min(rank for rank, _ in pool)
-    return min((i for rank, i in pool if rank == best), key=lambda i: (abs(counts[i] - target), -i))
+    pick = min((i for rank, i in pool if rank == best), key=lambda i: (abs(counts[i] - target), -i))
+    if best % 6 != 5:
+        return pick, False
+    near = [
+        (abs(counts[i] - counts[pick]), i)
+        for rank, i in places
+        if rank % 6 != 5
+        and rank // 6 <= best // 6  # never into a bracket the reading is not in
+        and abs(counts[i] - counts[pick]) <= _LONGEST_READING
+    ]
+    if not near:
+        return pick, True
+    # the edge before wins a tie, as `_outside_replacement` moves a cut to a replacement's start
+    return min(near)[1], False
 
 
 def _joined(text: str, last: int, readings: re.Pattern[str] | None) -> set[int]:

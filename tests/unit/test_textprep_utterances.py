@@ -1,5 +1,7 @@
 """The utterance cutter: sentences, the fallback cut for long ones, spans (#63, D-98, Q4)."""
 
+import os
+import random
 import re
 from bisect import bisect_right
 from functools import cache
@@ -1214,6 +1216,103 @@ def test_no_joined_place_is_past_the_last_place(text: str, last: int, joined: li
     returns no place after `last`."""
     found = _joined(text, last, _readings("de"))
     assert [f"{text[:i].split()[-1]} | {text[i:].split()[0]}" for i in sorted(found)] == joined
+
+
+# ---- a cut where every place near the even share lies inside a reading (#613) -------------
+
+
+@pytest.mark.parametrize("times", range(30, 40))
+def test_a_cut_among_readings_only_is_the_same_on_both_runs(times: int) -> None:
+    """#613: every place near the even share is inside a reading ("um 13 Uhr 30 um 13 Uhr 30
+    ...", joined by their numbers). A first run moved its cut out of the replacement it fell
+    in, a second run, where the readings are plain words, could not; now both cut alike."""
+    text = "Die Hörer hörten jeden Teil " + " ".join(["um 13:30 Uhr"] * times) + " im Raum."
+    first, second = _rebuilt_cuts(text, "de")
+    assert len(first) == 2, first
+    assert first == second, f"{text}\n{first}\n{second}"
+
+
+_LE = "aaaa " + "b" * 30 + " kleiner oder gleich " + "c" * 50 + " dd"
+
+
+@pytest.mark.parametrize(
+    ("text", "max_chars", "plain", "read"),
+    [
+        # the only places that fit and leave no short part are inside "kleiner oder gleich":
+        # the cut moves to the reading's nearer edge, though that leaves a short part
+        (_LE, 50, _LE[: _LE.index("oder")], _LE[: _LE.index("kleiner")]),
+        # ... and stays inside when no edge is within a reading's length
+        ("aa " + "3 Komma 5 Prozent " * 8 + "bb", 60, None, None),
+    ],
+)  # fmt: skip
+def test_a_cut_inside_a_reading_moves_to_its_nearer_edge(
+    text: str, max_chars: int, plain: str | None, read: str | None
+) -> None:
+    counts = _counts(text)
+    got = _cut_point(text, counts, max_chars, None, frozenset(), _PAIRS_DE, _readings("de"))
+    if read is None:
+        assert got in _joined(text, got, _readings("de")), text[:got]
+    else:
+        assert text[:got] == read
+        assert text[: _cut_point(text, counts, max_chars, None, frozenset(), _PAIRS_DE)] == plain
+
+
+# random long sentences dense with readings, units, operators and powers (#613, as the probe
+# of #482 made them)
+_DENSE = {
+    "de": (
+        "die Hörer", "hörten", "jeden Teil", "der Aufnahme", "im stillen Raum", "z. B.",
+        "3,5 %", "Abb. 2", "und", "dass", "weil", "d. h.", "i. V. m.", "e. V.", "ca. 20 min",
+        "Nr. 5", "oder", "die", "wie", "am 3. Mai 2019", "u. a.", "aber", "5 km/h", "10 mg/kg",
+        "um 13:30 Uhr", "im Jahr 1998", "p < 0,05", "10\u207b\u00b3", "2 bis 3", "x \u2264 5",
+        "S. 12 f.", "usw. und", "2,5 m\u00b2", "vgl. Kap. 3", "o. Ä.", "bzw.",
+        "1.234 Fälle", "Mio. Euro", "\u22125 \u00b0C", "um 10 Uhr",
+    ),
+    "en": (
+        "the listeners", "heard", "every part", "of the recording", "in the quiet room",
+        "e.g.", "3.5 %", "Fig. 2", "and", "which", "because", "i.e.", "approx. 20 min",
+        "No. 5", "or", "that", "while", "on 3 May 2019", "et al.", "but", "5 km/h", "10 mg/kg",
+        "at 13:30", "in 1998", "p < .05", "10\u207b\u00b3", "2 to 3", "x \u2264 5",
+        "cf. Sec. 3", "vs.", "1,234 cases", "\u22125 \u00b0C", "2.5 m\u00b2", "w.r.t.", "s.t.",
+        "\u00b12", "\u2265 3",
+    ),
+}  # fmt: skip
+
+
+@pytest.mark.deep
+@pytest.mark.parametrize("seed", [1, 2])
+@pytest.mark.parametrize("marks", [False, True], ids=["words", "commas-and-dashes"])
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_at_most_one_sentence_in_a_hundred_is_cut_differently_on_a_second_run(
+    language: str, marks: bool, seed: int
+) -> None:
+    """#613: of random long sentences dense with readings, without and with commas, ";" and
+    dashes, at most 1 % are cut differently on a second run among those whose script is the
+    same on both runs, and at most 1 % are cut differently from the same script cut as plain
+    words (the cutter alone). A script that differs is another rule's (D-577), not the cut's.
+    300 sentences per seed in the nightly run."""
+    rng = random.Random(seed)  # noqa: S311 (a fixed seed for a repeatable probe, not secrecy)
+    count = 300 if os.environ.get("HYPOTHESIS_PROFILE") == "nightly" else 6
+    pool = list(_DENSE[language]) + ([",", ";", "\u2013"] if marks else [])
+    context = StepContext(language)
+    same_script = cut_moves = plain_moves = 0
+    for _ in range(count):
+        words = " ".join(rng.choice(pool) for _ in range(rng.randint(40, 140)))
+        opener = "Wir " if language == "de" else "We "
+        text = opener + words.replace(" ,", ",").replace(" ;", ";") + "."
+        document = make_document([(BlockKind.PARAGRAPH, text)], language)
+        first = run_steps(document, context, strict=True)
+        rebuilt = rebuilt_from_script(document, first.script())
+        second = run_steps(rebuilt, context, strict=True)
+        cuts = [u.text for u in cut_utterances(first.document, first.script())]
+        again = [u.text for u in cut_utterances(second.document, second.script())]
+        plain = [u.text for u in cut_utterances(rebuilt, apply_edits(rebuilt, []))]
+        if spoken_text(first.script()) == spoken_text(second.script()):
+            same_script += 1
+            cut_moves += cuts != again
+        plain_moves += cuts != plain
+    assert cut_moves <= same_script // 100, f"{cut_moves} of {same_script}"
+    assert plain_moves <= count // 100, f"{plain_moves} of {count}"
 
 
 def test_a_comma_at_the_limit_before_a_clause_opener_is_a_clause_cut() -> None:
