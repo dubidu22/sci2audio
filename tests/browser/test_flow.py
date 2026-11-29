@@ -273,9 +273,6 @@ def test_pause_then_resume_speaks_only_what_is_missing(signed_in: Page, live: Li
     assert not set(again) & set(before), "Resume spoke a kept sentence again"
 
 
-@pytest.mark.quarantined(
-    issue=1173, reason="the resumed job's wait times out in the WebKit shard", browser="webkit"
-)
 def test_resume_of_a_paused_replace_never_asks_to_replace_again(
     signed_in: Page, live: Live
 ) -> None:
@@ -323,6 +320,9 @@ def test_resume_of_a_paused_replace_never_asks_to_replace_again(
     before = list(live.voice.texts[first:])
     assert 2 <= len(before) < 4, before
     live.voice.fail_on = lambda text: False
+    # the paused card is drawn by the page's reload when the run stopped, and a Resume
+    # clicked while that page's fonts still arrived sent nothing in the WebKit shard (#1173)
+    at_rest(page)
     with page.expect_request(re.compile(r"/api/v1/jobs$")) as started:
         page.get_by_role("button", name="Resume").click()
     assert started.value.post_data_json["overwrite"] is True

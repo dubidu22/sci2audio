@@ -263,10 +263,11 @@ def settled(page: Page) -> None:
     moment shows the summary and still reloads itself when the job ends, under a test's key
     presses (#138). The reloaded page has no `data-events` as soon as its first bytes are
     parsed, before app.css applies: a Tab then gets the browser's own 1 px focus ring, so
-    wait for the load event and the page's stylesheet too (#166)."""
+    wait for the load event and the page's stylesheet too (#166). Its fonts too: in the
+    WebKit shard a Make clicked while they still arrived did nothing (#1173, #1224)."""
     expect(page.locator("#document[data-events]")).to_have_count(0)
     page.wait_for_load_state("load")
-    expect(page.locator(".skip")).to_have_css("position", "absolute")  # app.css applies
+    at_rest(page)
 
 
 def check_axe(page: Page, where: str) -> None:
