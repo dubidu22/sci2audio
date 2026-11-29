@@ -4611,3 +4611,22 @@ expected = [
     "Es gilt t mit 34 Freiheitsgraden gleich 2 Komma 1 hier.",
     "Das X2 steigt hier.",
 ]
+
+[[case]]
+id = "de-an-accent-beside-text-another-step-rewrites-reads-the-same-twice"
+audit = 0
+issue = 1329
+goal = "As in English: a year bracket after a unit read as words is judged after those words, as a second run judges it ('5 m (2019)' reads 'Meter', a capital word after a number); an accent before an abbreviation another step reads is not read, as no letter is left for it ('´z.B.'); a name with an accent before its first letter is a name before its citation (#1329)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "5 m´ (2019)" },
+    { kind = "paragraph", text = "5 m (2019)" },
+    { kind = "paragraph", text = "´z.B." },
+    { kind = "paragraph", text = "´Marasovic (2019)" },
+]
+expected = [
+    "5 Meter",
+    "5 Meter",
+    "zum Beispiel",
+    "Ḿarasovic",
+]

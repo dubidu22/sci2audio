@@ -42,10 +42,15 @@ import bisect
 import itertools
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN, dropped_accents
+from sci2audio.textprep.characters import (
+    INVISIBLE,
+    SOFT_HYPHEN,
+    dropped_accents,
+    joined_accents,
+)
 from sci2audio.textprep.furniture import edits_around, read_around, unread_spans
 from sci2audio.textprep.links import (
     link_removals,
@@ -453,12 +458,17 @@ class CitationStep(TextStep):
         )
         # read as a second run reads: without hidden runs (#434) and dropped accents (#127)
         hidden = unread_spans(document, context)
+        characters_read = Category.CHARACTERS not in context.switched_off
         edits = []
         for index, block in enumerate(document.blocks):
             if not read_as_prose(block, context) or not block.text.strip():
                 continue
             unread = hidden.get(index, [])
-            text, kept = read_around(block.text, unread)
+            # ... and an accent joined to its letter as that one letter ("´Marasovic", #1329)
+            joined = (
+                _joined_outside(block.text, context.language, unread) if characters_read else []
+            )
+            text, kept = read_around(block.text, sorted([*unread, *joined]))
             links = link_removals(text, block.kind, block.label, language)
             found = []
             for start, end, kind, replacement, reason in rules.block(text, links):
@@ -466,11 +476,38 @@ class CitationStep(TextStep):
                     found.append(Edit(Span(index, start, end), kind, reason, self.id, replacement))
                 else:
                     found.append(Edit(Span(index, start, end), kind, reason, self.id))
-            edits += edits_around(found, kept, unread)
+            edits += _with_joined(edits_around(found, kept, unread), joined)
         return edits
 
 
 _Found = tuple[int, int, EditKind, str, str]  # start, end, kind, replacement, reason
+
+
+def _joined_outside(
+    text: str, language: str, unread: Sequence[tuple[int, int]]
+) -> list[tuple[int, int]]:
+    """The accents the Unicode step joins to their letter, but those in an unread span."""
+    return [
+        (start, end)
+        for start, end in joined_accents(text, language)
+        if not any(skip_start <= start < skip_end for skip_start, skip_end in unread)
+    ]
+
+
+def _with_joined(edits: list[Edit], joined: Sequence[tuple[int, int]]) -> list[Edit]:
+    """Edits that start at a letter whose accent was read as part of it start at the accent
+    instead: the accent goes with its letter, or the Unicode step's edit of the two would
+    leave it printed beside this one."""
+    accent_at = {end: start for start, end in joined}
+    moved = []
+    for edit in edits:
+        span = edit.span
+        if span.start in accent_at:
+            start = accent_at[span.start]
+            span = replace(span, start=start, end=span.end if span.end > span.start else start)
+            edit = replace(edit, span=span)
+        moved.append(edit)
+    return moved
 
 
 class _Rules:
@@ -482,9 +519,12 @@ class _Rules:
         language: str = "en",
         keys: frozenset[str] = frozenset(),
         links_read: bool = False,
+        units_read: bool = True,
     ) -> None:
         self.words = words
         self.links_read = links_read  # the links category is off: links stay in the script
+        # False where the units step asks this step, so this step must not ask it in turn
+        self.units_read = units_read
         self.keys = keys  # the keys the document's entries print (#254, #377)
         self.wording = wording
         self.abbreviations = abbreviations
@@ -1571,7 +1611,7 @@ class _Rules:
         ("Eq.") or a percentage, or where the statistics step reads a confidence interval
         joined on to one ("CIs [1, 3] and [2, 4]", #151): only a pair it reads, so "CI [1, 3]
         and [12]" still cites reference 12."""
-        before = text[max(0, position - _LOOK_BACK) : position].rstrip()
+        before = self._as_said(text, position).rstrip()
         previous = before.split()[-1] if before.split() else ""
         if self.said_sign.search(before):
             return True
@@ -1801,7 +1841,7 @@ class _Rules:
 
     def _names_before(self, text: str, position: int) -> str:
         """The name or "et al." right before a bracket of years, or "" if none."""
-        before = _before(text, position)
+        before = self._as_said(text, position)
         found = re.search(rf"({_LETTER}+-\n)?(\S+)\s*\Z", before)
         if not found:
             return ""
@@ -1834,6 +1874,21 @@ class _Rules:
         if self.words.name_leads is not None and not self._led_to_a_name(before[: found.start()]):
             return ""
         return joined
+
+    def _as_said(self, text: str, position: int) -> str:
+        """The text just before `position` (`_before`), with what the units step reads as
+        words right there in those words: a second run judges a bracket after "5 °C" or "4×"
+        after "5 degrees Celsius" or "4 times", where "Celsius" is a name and "times" no
+        maths sign, so this run does too (#1329)."""
+        before = _before(text, position)
+        if not self.units_read:
+            return before
+        end = position - (len(before) - len(before.rstrip()))
+        reading = ending_at(readings_of("units", text, self.language), end)
+        if reading is None or reading.start < position - len(before):
+            return before
+        said = f"{text[position - len(before) : reading.start]}{reading.words.strip()}"
+        return said + text[end:position]
 
     def _led_to_a_name(self, before: str) -> bool:
         """For a language that capitalises nouns: True if the words before a capital word
@@ -1996,7 +2051,10 @@ class _Rules:
     def _said_as_a_word(self, text: str, position: int) -> bool:
         """True if the units step reads the number at `position` as a word: German "[1]1 kg"
         is "[1]ein Kilogramm" after a first run, whose "[1]" a second run removes before the
-        glued word, so this run removes it too (#1032)."""
+        glued word, so this run removes it too (#1032). Asked by the units step, it cannot
+        ask that step back ("[2]3x(Smith, 2019)", #1329): there it is False."""
+        if not self.units_read:
+            return False
         found = first_from(readings_of("units", text, self.language), position)
         return found is not None and found.start == position and found.words[:1].isalpha()
 
@@ -2384,16 +2442,21 @@ def citation_removals(text: str, language: str = "en") -> list[tuple[int, int]]:
         ABBREVIATIONS.get(language, frozenset()) | words.abbreviations,
         language,
         frozenset(),
+        units_read=False,
     )
     # read without the lone accents the Unicode step drops, as `find` reads (#127); judged
     # without other steps' readings, which ask this in turn
-    read, kept = read_around(text, dropped_accents(text))
+    joined = joined_accents(text)
+    read, kept = read_around(text, sorted([*dropped_accents(text), *joined]))
     links = link_removals(read, BlockKind.PARAGRAPH, "", language)
-    return [
-        (kept[start], kept[end - 1] + 1 if end > start else kept[start])
-        for start, end, kind, *_ in rules.block(read, links)
-        if kind is EditKind.REMOVE
-    ]
+    accent_at = {end: start for start, end in joined}
+    removals = []
+    for start, end, kind, *_ in rules.block(read, links):
+        if kind is EditKind.REMOVE:
+            first = kept[start]
+            last = kept[end - 1] + 1 if end > start else first
+            removals.append((accent_at.get(first, first), last))
+    return removals
 
 
 def listed_keys(document: Document) -> frozenset[str]:

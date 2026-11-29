@@ -4630,3 +4630,39 @@ expected = [
     "00 times",
     "lľ",
 ]
+
+[[case]]
+id = "an-accent-beside-text-another-step-rewrites-reads-the-same-twice"
+audit = 0
+issue = 1329
+goal = "An accent next to text another step rewrites reads the same on both runs: an acute before a letter after an X read as times joins the letter, as after the space the reading leaves ('2X´s'); a year or numeric bracket after a unit or sign read as words is judged after those words, as a second run judges it ('5 °C (2019)', '4× [2]'); so '5 Pa (2019)' keeps its year after 'pascals'; an accent joined to its letter is that letter to the citations step ('´Marasovic (2019)', '(Garc´ıa, 2019)'); an accent before a citation glued to a word is not read, as a second run would join it to that word ('x¸(Smith, 2019)Lee')."
+blocks = [
+    { kind = "paragraph", text = "2X´s" },
+    { kind = "paragraph", text = "5 °C´ (2019)" },
+    { kind = "paragraph", text = "5 °C (2019)" },
+    { kind = "paragraph", text = "In 4×´ [2]" },
+    { kind = "paragraph", text = "In 4× [2]" },
+    { kind = "paragraph", text = "´Marasovic (2019)" },
+    { kind = "paragraph", text = "´z.B." },
+    { kind = "paragraph", text = "It was 5 kg (2019) here." },
+    { kind = "paragraph", text = "It was tested 3 times [2] here." },
+    { kind = "paragraph", text = "It is 5 Pa (2019) here." },
+    { kind = "paragraph", text = "It held (Garc´ıa, 2019) here." },
+    { kind = "paragraph", text = "As Garc´ıa (2019) showed." },
+    { kind = "paragraph", text = "It is x¸(Smith, 2019)Lee here." },
+]
+expected = [
+    "2 times ś",
+    "5 degrees Celsius",
+    "5 degrees Celsius",
+    "In 4 times",
+    "In 4 times",
+    "Ḿarasovic",
+    "ź.B.",
+    "It was 5 kilograms (2019) here.",
+    "It was tested 3 times here.",
+    "It is 5 pascals (2019) here.",
+    "It held here.",
+    "As García showed.",
+    "It is xLee here.",
+]
