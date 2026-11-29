@@ -252,6 +252,11 @@ def _both_runs(text: str, language: str, kind: BlockKind = BlockKind.PARAGRAPH) 
         ("In 2019 times were hard.", "en", "In 2019 times were hard."),
         ("Since 2019× more.", "en", "Since 2019 times more."),
         ("It grew 2000×.", "en", "It grew 2000 times."),
+        # #563: a glued letter makes a count only where the units step reads a unit
+        ("It weighs 2019kg here.", "en", "It weighs 2,019 kilograms here."),
+        ("It is 2019abc.", "en", "It is 2019abc."),
+        ("It is 2019a × 3.", "en", "It is 2019a times 3."),
+        ("It is 2019abc = 5.", "en", "It is 2019abc equals 5."),
         # #816: the number of "to the power of" is no unit's number
         ("So A⁻¹ K.", "en", "So A to the power of minus 1 K."),
         ("So A⁻² kg.", "en", "So A to the power of minus 2 kg."),
