@@ -80,6 +80,7 @@ from sci2audio.textprep.readings import (
     readings_of,
     words_of,
 )
+from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence
 
 # --- number words ----------------------------------------------------------------------------
@@ -1195,6 +1196,9 @@ _AFTER_PUNKT = re.compile(r"\d Punkt \Z")
 # ... nor a source number the citations step reads ("unter [12]. Studie" is "unter Quelle 12.
 # Studie" after the first run; the words are the German wording's, #212)
 _AFTER_SOURCE = re.compile(r"\bQuellen? (?:\d+(?:, | und | bis ))*\Z")
+# ... nor a note's number: the footnote step introduces a note "Fußnote 1." before its text,
+# which may start with a unit ("Fußnote 1. Grad Celsius", #566); printed alike
+_FOOTNOTE_WORD = wording_for("de").footnote.split()[0]
 
 
 _YEAR_LIKE = re.compile(r"1[1-9]\d\d|20\d\d")  # 1100 to 2099
@@ -1228,6 +1232,8 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         if _AFTER_SOURCE.search(text, max(0, match.start() - WINDOW), match.start()):
             continue  # "Quelle 12. Studie": a source's number ends the sentence
         previous = _PREVIOUS_WORD.search(text_before(text, match.start()))
+        if previous is not None and previous["word"] == _FOOTNOTE_WORD and not previous["dot"]:
+            continue  # "Fußnote 1. Grad": the note's number, not "erster Grad" (#566)
         if previous is not None and previous["word"] in _MONTH_FORMS:
             continue  # "März 2019. Auflage": a date's year (read from "12.03.2019. Auflage")
         following = _NEXT_WORD.match(text, match.end())
