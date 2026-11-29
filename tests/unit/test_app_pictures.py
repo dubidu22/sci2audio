@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from test_extraction_cover import gif, webp_lossy
 
 from sci2audio.app import pictures
 from sci2audio.app.pictures import (
@@ -146,6 +147,18 @@ def test_a_file_that_is_not_a_jpeg_or_png_is_refused(tmp_path: Path) -> None:
     (tmp_path / "in" / "anim.gif").write_bytes(b"GIF89a" + b"\x00" * 20)
     left = _left_out(tmp_path)
     assert left == (("chart.png", pictures.NOT_A_PICTURE), ("anim.gif", pictures.NOT_A_PICTURE))
+
+
+def test_a_well_formed_gif_or_webp_is_refused_though_an_epub_may_show_one(
+    tmp_path: Path,
+) -> None:
+    # The player shows an EPUB's GIF and WebP pictures (#581), but a Markdown file's copies
+    # stay JPEG or PNG (#579): the widened check must not reach the command line's copies.
+    paper(tmp_path / "in", "anim.gif", "photo.webp")
+    (tmp_path / "in" / "anim.gif").write_bytes(gif(30, 20))
+    (tmp_path / "in" / "photo.webp").write_bytes(webp_lossy(30, 20))
+    left = _left_out(tmp_path)
+    assert left == (("anim.gif", pictures.NOT_A_PICTURE), ("photo.webp", pictures.NOT_A_PICTURE))
 
 
 def test_a_picture_over_the_cover_limits_is_refused(tmp_path: Path) -> None:
