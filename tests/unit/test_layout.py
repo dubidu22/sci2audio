@@ -1495,18 +1495,111 @@ def test_a_note_under_a_caption_in_the_paragraph_s_own_columns_waits_for_it(wher
     assert read == [li.id for li in left + right] + ["fig", caption.id, note.id]
 
 
-def test_labels_under_a_gutter_figure_after_a_column_that_runs_on_wait_for_its_paragraph() -> None:
-    """#966, #958: on the #895 page with no caption, a row of labels 2 pt under the drawing
-    (not on it, so not taken for its labels after a left column that ends no sentence)
-    stands in the column between the left and the right one. It is no text under a
-    caption: the left column's paragraph goes on in the right column, and the labels
-    follow it, as an interruption that is not running text does (#61)."""
-    labels = [line(t, 244 + 28 * k, 262, 258 + 28 * k) for k, t in enumerate(("x", "10", "time"))]
+def test_labels_on_a_gutter_figure_that_set_a_running_paragraph_aside_wait_for_it() -> None:
+    """#966, #958: on the #895 page with no caption, a row of labels on the drawing, set in
+    from the gutter's edge by more than an indent, after a left column that ends no
+    sentence: read as any other row, it would set the left column's paragraph aside, so
+    it is not taken for the figure's (#958). It is no text under a caption either: the
+    paragraph goes on in the right column, and the labels follow it, as an interruption
+    that is not running text does (#61)."""
+    labels = [line(t, 244 + 28 * k, 200, 258 + 28 * k) for k, t in enumerate(("x", "10", "time"))]
     found, left, right = gutter_page("L29", labels)
     doc = build_document(found)
     assert right[0].id in {p.item for p in block_of(doc, left[-1].id).parts}
     read = [p.item for b in doc.blocks for p in b.parts]
     assert read.index(labels[0].id) > read.index(right[-1].id)
+
+
+def ticks_page(
+    end: str, gap: float, x0: float, captioned: bool = False, name: bool = False
+) -> tuple[Content, list[TextLine], list[TextLine], list[TextLine]]:
+    """The #895 page with a row of three ticks `gap` points under the drawing, the first
+    at `x0`, perhaps the axis's name under them and a caption under that; the left column
+    ends in the line `end`, and the right column's paragraph ends at its sixth line, which
+    ends short. Returns the page, the left and right columns, and the rows in the gutter."""
+    y = 260 + gap
+    middle = [line(t, x0 + 28 * k, y, x0 + 14 + 28 * k) for k, t in enumerate(("x", "10", "time"))]
+    if name:
+        middle.append(line("time (s)", 280, y + 12, 320))
+    if captioned:
+        middle.append(line("Figure 1: a thing", 240, y + (28 if name else 16), 356))
+    left = [line(end if k == 29 else f"L{k}", 70, 80 + 14 * k, 228) for k in range(30)]
+    right = [
+        line(f"R{k}{'.' if k in (5, 29) else ''}", 368, 80 + 14 * k, 450 if k == 5 else 526)
+        for k in range(30)
+    ]
+    drawing = Drawing("fig", Box(236, 190, 360, 260))
+    return content(left + right + middle, drawings=(drawing,)), left, right, middle
+
+
+@pytest.mark.parametrize("captioned", [False, True])
+@pytest.mark.parametrize("name", [False, True])
+@pytest.mark.parametrize("x0", [244.0, 240.0])
+@pytest.mark.parametrize("gap", [2.0, 9.0])
+@pytest.mark.parametrize("end", ["L29", "L29,", "L29 2023", "L29 et al.", "L29 z. B."])
+def test_ticks_just_under_a_gutter_figure_are_read_with_it_when_the_left_column_runs_on(
+    end: str, gap: float, x0: float, name: bool, captioned: bool
+) -> None:
+    """#1044 (the probe's gut seeds 225 and 391, gut-tight 212 and 225): on the #895 page a
+    row of ticks 2 to 9 pt under the drawing (within `float_gap`), perhaps the axis's name
+    under them and a caption under that, while the left column's last line fills it and
+    ends no sentence (a word, a comma, a number, an abbreviation), and the right column's
+    paragraph ends at its sixth line. Set in by more than an indent (x 244), the ticks would
+    set the left paragraph aside, and the figure and they were read after that paragraph,
+    in the middle of the right column; set in by less (x 240), they went on with it. A row
+    of pieces wide apart is no running text, so the ticks and the name under them are the
+    figure's labels: they are read into its FIGURE block, and the figure between the
+    columns, as labels lying on it are (#1017)."""
+    found, left, right, middle = ticks_page(end, gap, x0, captioned, name)
+    doc = build_document(found)
+    labels = middle[:4] if name else middle[:3]
+    assert holding(doc, BlockKind.FIGURE) == [["fig", *[li.id for li in labels]]]
+    assert unmixed(doc, left + right)
+    read = [p.item for b in doc.blocks for p in b.parts]
+    assert read == [li.id for li in left] + ["fig"] + [li.id for li in middle + right]
+
+
+@pytest.mark.parametrize("end", ["the measure-", "die Corona-", "cases from 1990\u2013"])
+def test_ticks_under_a_gutter_figure_wait_with_it_for_a_word_split_over_the_break(
+    end: str,
+) -> None:
+    """#1044, #966: as above, but the left column's last line ends in a hyphen or an en
+    dash right after a character: a word or a range broken over the column break, which
+    the steps that mend or read it join only inside one block. The paragraph goes on in the
+    right column, and the figure, its ticks in its block, follows it (#61)."""
+    found, left, right, middle = ticks_page(end, 2.0, 240.0)
+    doc = build_document(found)
+    assert holding(doc, BlockKind.FIGURE) == [["fig", *[li.id for li in middle]]]
+    assert right[0].id in {p.item for p in block_of(doc, left[-1].id).parts}
+    read = [p.item for b in doc.blocks for p in b.parts]
+    assert read.index("fig") == read.index(right[5].id) + 1
+
+
+@pytest.mark.parametrize("end", ["L29", "L29 et al."])
+def test_ticks_under_a_gutter_figure_split_into_cells_are_one_row_of_ticks(end: str) -> None:
+    """#1044: on the #895 page, two rows of ticks just under the drawing whose white lines
+    up from one to the other, so the upper one comes as two rows of its own (`split_cells`),
+    one of them a single tick. Taken together they are a row of ticks, and the figure holds
+    both rows, read between the columns, after a left column that runs on."""
+    upper = [line("10", 240, 263, 252), line("time", 270, 263, 294), line("a", 320, 263, 326)]
+    lower = [line("Zeit (s)", 240, 274, 274), line("x", 280, 274, 286), line("100", 320, 274, 338)]
+    found, left, right = gutter_page(end, upper + lower)
+    doc = build_document(found)
+    (figure,) = holding(doc, BlockKind.FIGURE)
+    assert set(figure) == {"fig", *[li.id for li in upper + lower]}
+    read = [p.item for b in doc.blocks for p in b.parts]
+    assert read[: len(left)] == [li.id for li in left]
+    assert read[len(left) + len(figure) :] == [li.id for li in right]
+
+
+def test_a_single_label_just_under_a_gutter_figure_is_no_tick() -> None:
+    """#1044, #945: one short row 2 pt under the drawing after a left column that ends in
+    an abbreviation may be a sentence's line going on under the figure, as under a middle
+    figure: it is not taken for the figure's label, and the page reads as before."""
+    label = line("time", 250, 262, 274)
+    found, _, _ = gutter_page("L29 z. B.", [label])
+    doc = build_document(found)
+    assert holding(doc, BlockKind.FIGURE) == [["fig"]]
 
 
 def middle_figure_page(
