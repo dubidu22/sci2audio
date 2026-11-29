@@ -31,7 +31,7 @@ Testing strategy: D-58. One runner (pytest) for everything except the browser, w
 - A test that fails twice in CI without a code cause is quarantined the same day with a linked Issue (D-374). A test with a known code cause stays live and gets fixed (#161). Failures under local load (several worktrees running at once) do not count.
 - Mark it `@pytest.mark.quarantined(issue=N, reason="...")`; `platform="win32"` (a `sys.platform` value) limits the skip to one system, `browser="webkit"` to one browser of the browser tests (on any other test it skips nothing). A marker without a positive issue number or a reason, with any other keyword, or with an unknown browser stops the run at collection.
 - `uv run pytest -m quarantined --collect-only -q` lists them; `--run-quarantined` runs them.
-- Run it alone 40 or more times (per browser for a browser test) and record the result in its Issue (D-682). `.github/workflows/isolate.yml` runs browser tests only; a unit test has no such workflow yet (#573) and needs a scratch branch.
+- Run it alone 40 or more times (per browser for a browser test) and record the result in its Issue (D-682). `.github/workflows/isolate.yml` runs it: a browser test per browser, any other test per system (`systems`); `source_ref`/`source_file` give the "fails without the fix" run (#573).
 - Every quarantined test is fixed before the next release (D-739); the release checklist checks that none is left.
 
 ## Moving code in and changing text rules
