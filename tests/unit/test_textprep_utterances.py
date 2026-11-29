@@ -1012,9 +1012,20 @@ def test_an_english_initial_ends_a_sentence_only_before_a_sentence_opener(
         ("Es gilt Az. 3. Az. 4 gilt auch.", ["Es gilt Az. 3.", "Az. 4 gilt auch."]),
         # ... another word after the full stop is no label again: as before
         ("Es gilt Absatz 2. Studien zeigen es.", ["Es gilt Absatz 2. Studien zeigen es."]),
-        # ... and the word must stand alone before the number: glued to a bracket it is not
-        # the same word, so the sentence stays whole, as before
-        ("Es gilt (Absatz 2. Absatz 3) hier.", ["Es gilt (Absatz 2. Absatz 3) hier."]),
+        # ... a bracket or quote glued before the label is no part of the word, as for an
+        # abbreviation (#615): the sentence ends as it does without the bracket
+        ("Es gilt (Absatz 2. Absatz 3) hier.", ["Es gilt (Absatz 2.", "Absatz 3) hier."]),
+        ("Es gilt [Absatz 2. Absatz 3] hier.", ["Es gilt [Absatz 2.", "Absatz 3] hier."]),
+        (
+            "Es gilt \u201eAbsatz 2. Absatz 3\u201c hier.",
+            ["Es gilt \u201eAbsatz 2.", "Absatz 3\u201c hier."],
+        ),
+        ("Es gilt (Abs. 2. Abs. 3) hier.", ["Es gilt (Absatz 2.", "Absatz 3) hier."]),
+        # ... and a dash glued before it, as the numbers step takes the word before
+        (
+            "Es gilt Satz\u2013Absatz 2. Absatz 3 hier.",
+            ["Es gilt Satz\u2013Absatz 2.", "Absatz 3 hier."],
+        ),
     ],
 )
 def test_a_number_between_the_same_word_twice_ends_the_sentence(
