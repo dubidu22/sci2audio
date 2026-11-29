@@ -28,6 +28,10 @@ quotes the printed text.
 - N9 (D-188): ISO dates read "12 March 2019".
 - N10 (D-189): digits grouped by thin or no-break spaces ("50 000") read as one number.
 - R1 (D-185): Roman numerals after "Phase", "Type", "War" and similar read as numbers.
+- E1 (D-812): a bare bracket of edition years read "(1988, or 2019)", and, in a document that
+  cites two editions, a page reference "(153/150)" read "(page 153, or 150)": the citation
+  step's shapes (`citations.edition_readings`), read here so that they are read where the
+  citations are; with citations removed, its removal wins.
 
 Units, %, ≈, ×, ° and µ are the units step's (#68, D-178).
 """
@@ -40,6 +44,7 @@ from functools import cache
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit
+from sci2audio.textprep.citations import edition_readings, edition_signal
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents, unread_marks
 from sci2audio.textprep.notation import (
     BRACKET_POWER,
@@ -309,7 +314,13 @@ class NumbersStep(TextStep):
 
     def find(self, document: Document, context: StepContext) -> list[Edit]:
         german = context.language.split("-", 1)[0].lower() == "de"
-        find = find_numbers_de if german else find_numbers  # German rules: numbers_de.py
+        base = find_numbers_de if german else find_numbers  # German rules: numbers_de.py
+        # a page pair is a page reference only where the document cites two editions (D-812)
+        signal = edition_signal(document)
+
+        def find(read: str) -> list[Candidate]:
+            return pick([*edition_readings(read, context.language, signal), *base(read)])
+
         marks = unread_marks(document, context)  # read as a second run reads, without them
         raised = raised_exponents(document)
         edits = []
@@ -357,6 +368,8 @@ def find_readings(text: str, language: str) -> list[Reading]:
     order (#1114): the English or German rules its edits come from, on the printed text."""
     german = language.split("-", 1)[0].lower() == "de"
     found = find_numbers_de(text) if german else find_numbers(text)
+    # without the document a page pair is not known to be one (D-812): only edition years
+    found = pick([*edition_readings(text, language, False), *found])
     return [Reading(c.start, c.end, c.replacement, NumbersStep.category) for c in found]
 
 

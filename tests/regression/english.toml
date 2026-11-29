@@ -5056,3 +5056,78 @@ expected = [
     "5 metres y",
     "5 cubic metres here",
 ]
+
+# ---- #650 page pairs and year-page groups after an edition signal (D-812) --------------------
+
+[[case]]
+id = "citations-page-pairs-after-an-edition-signal-go"
+audit = 0
+issue = 650
+goal = "In a document with an edition pair ('(1988/2019)') a bare bracket holding a page pair ('(153/150)') or year-page groups ('(1998, 195; 2019, 150)') is a page reference that goes with the citations (D-812): mid-sentence, before '.', before ':' and after a closing quote. A year pair is read as years or goes as a citation, never as a fraction; the signal itself goes on the first run, and the second run reads the same."
+blocks = [
+    { kind = "paragraph", text = "Ruthard (1988/2019) describes the workshop as a place of learning." },
+    { kind = "paragraph", text = "The workshop is a room for trying things (153/150), he writes. It remains an open offer (88/80). He names three tasks (201/195): listening, building and telling. He writes “mistakes are tools” (47/45) and goes on from there." },
+    { kind = "paragraph", text = "Both editions agree here (1998, 195; 2019, 150), and only the early one puts it so (1998, 195)." },
+    { kind = "paragraph", text = "The versions (1988/2019) and (1998/2019; 2001) were at hand." },
+    { kind = "paragraph", text = "Lindqvist (1998/2019; 2001) disagrees." },
+]
+expected = [
+    "Ruthard describes the workshop as a place of learning.",
+    "The workshop is a room for trying things, he writes. It remains an open offer. He names three tasks: listening, building and telling. He writes “mistakes are tools” and goes on from there.",
+    "Both editions agree here, and only the early one puts it so.",
+    "The versions (1988, or 2019) and (1998, or 2019; 2001) were at hand.",
+    "Lindqvist disagrees.",
+]
+
+[[case]]
+id = "citations-page-pairs-after-an-edition-signal-read"
+audit = 0
+issue = 650
+goal = "With citations read, a page reference after an edition pair is spoken as a reference: 'page 153, or 150', '1998, page 195; 2019, page 150'; a year pair as '1988, or 2019' (D-812)."
+switched_off = ["citations"]
+blocks = [
+    { kind = "paragraph", text = "Ruthard (1988/2019) describes the workshop as a place of learning." },
+    { kind = "paragraph", text = "The workshop is a room for trying things (153/150), he writes. It remains an open offer (88/80). He names three tasks (201/195): listening, building and telling. He writes “mistakes are tools” (47/45) and goes on from there." },
+    { kind = "paragraph", text = "Both editions agree here (1998, 195; 2019, 150), and only the early one puts it so (1998, 195)." },
+    { kind = "paragraph", text = "The versions (1988/2019) and (1998/2019; 2001) were at hand." },
+    { kind = "paragraph", text = "Lindqvist (1998/2019; 2001) disagrees." },
+]
+expected = [
+    "Ruthard (1988, or 2019) describes the workshop as a place of learning.",
+    "The workshop is a room for trying things (page 153, or 150), he writes. It remains an open offer (page 88, or 80). He names three tasks (page 201, or 195): listening, building and telling. He writes “mistakes are tools” (page 47, or 45) and goes on from there.",
+    "Both editions agree here (1998, page 195; 2019, page 150), and only the early one puts it so (1998, page 195).",
+    "The versions (1988, or 2019) and (1998, or 2019; 2001) were at hand.",
+    "Lindqvist (1998, or 2019; 2001) disagrees.",
+]
+
+[[case]]
+id = "citations-fractions-and-dates-stay-beside-an-edition-signal"
+audit = 0
+issue = 650
+goal = "Fractions, ratios, dates and pairs that fail the page-pair test stay as today, beside an edition pair too (D-812): '(1/2)', '(2/3 of the sample)', '(n = 12/15)', 'x = (a/b)', slash dates, '(12/15)', '(120/80)' and a season '(2019/2020)'."
+blocks = [
+    { kind = "paragraph", text = "Ruthard (1988/2019) describes the workshop as a place of learning." },
+    { kind = "paragraph", text = "One part (1/2) and a larger one (2/3 of the sample) came (n = 12/15)." },
+    { kind = "paragraph", text = "It holds x = (a/b) since 12/05/2019 and 3/4/2020." },
+    { kind = "paragraph", text = "Twelve came (12/15), the pressure was (120/80) in the season (2019/2020)." },
+]
+expected = [
+    "Ruthard describes the workshop as a place of learning.",
+    "One part (1 half) and a larger one (2 thirds of the sample) came (n equals 12 out of 15).",
+    "It holds x equals (a/b) since 12/05/2019 and 3/4/2020.",
+    "Twelve came (12 out of 15), the pressure was (120/80) in the season (2019/2020).",
+]
+
+[[case]]
+id = "citations-a-page-pair-without-an-edition-signal-stays"
+audit = 0
+issue = 650
+goal = "In a document with no edition pair a page-like pair stays as printed, and so does a year-page group (D-812)."
+blocks = [
+    { kind = "paragraph", text = "The workshop is a room for trying things (153/150), he writes." },
+    { kind = "paragraph", text = "Both agree here (1998, 195; 2019, 150)." },
+]
+expected = [
+    "The workshop is a room for trying things (153/150), he writes.",
+    "Both agree here (1998, 195; 2019, 150).",
+]

@@ -25,3 +25,7 @@ _Avoid_: prediction, interpretation
 **Second run**:
 The text steps run again over the listening script as if it were printed; a reading is stable when the second run speaks the same words.
 _Avoid_: idempotency run, re-run
+
+**Edition signal**:
+A bracketed pair of years, the later more than a year after the first ("(1988/2019)"), that shows a document cites two editions of a work; only then is a bare pair of pages ("(153/150)") a page reference (D-812).
+_Avoid_: reprint marker, edition hint

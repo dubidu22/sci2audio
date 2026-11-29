@@ -4876,3 +4876,82 @@ expected = [
     "Um 13 Uhr 30 siehe unten hier.",
     "Es war 12 zu 30 siehe S. hier.",
 ]
+
+# ---- #650 page pairs and year-page groups after an edition signal (D-812) --------------------
+
+[[case]]
+id = "de-citations-page-pairs-after-an-edition-signal-go"
+audit = 0
+issue = 650
+goal = "In einem Dokument mit einem Ausgabenpaar ('(1988/2019)') ist eine bloße Klammer mit einem Seitenpaar ('(153/150)') oder Jahr-Seite-Gruppen ('(1998, 195; 2019, 150)') ein Seitenverweis, der mit den Quellen geht (D-812): mitten im Satz, vor '.', vor ':' und nach einem schließenden Anführungszeichen. Ein Jahrespaar wird als Jahre gelesen oder geht als Quelle, nie als Bruch; das Signal selbst geht im ersten Lauf, der zweite liest gleich."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Ruthard (1988/2019) beschreibt die Werkstatt als Lernort." },
+    { kind = "paragraph", text = "Die Werkstatt sei ein Raum des Probierens (153/150), heißt es dort. Sie bleibt ein offenes Angebot (88/80). Drei Aufgaben nennt er (201/195): Hören, Bauen und Erzählen. Er schreibt „Fehler sind Werkzeuge“ (47/45) und folgert daraus mehr." },
+    { kind = "paragraph", text = "Beide Ausgaben stimmen hier überein (1998, 195; 2019, 150), nur die frühe nennt es so (1998, 195)." },
+    { kind = "paragraph", text = "Die Fassungen (1988/2019) und (1998/2019; 2001) lagen vor." },
+    { kind = "paragraph", text = "Lindqvist (1998/2019; 2001) widerspricht dem." },
+]
+expected = [
+    "Ruthard beschreibt die Werkstatt als Lernort.",
+    "Die Werkstatt sei ein Raum des Probierens, heißt es dort. Sie bleibt ein offenes Angebot. Drei Aufgaben nennt er: Hören, Bauen und Erzählen. Er schreibt „Fehler sind Werkzeuge“ und folgert daraus mehr.",
+    "Beide Ausgaben stimmen hier überein, nur die frühe nennt es so.",
+    "Die Fassungen (1988 beziehungsweise 2019) und (1998 beziehungsweise 2019; 2001) lagen vor.",
+    "Lindqvist widerspricht dem.",
+]
+
+[[case]]
+id = "de-citations-page-pairs-after-an-edition-signal-read"
+audit = 0
+issue = 650
+goal = "Mit gelesenen Quellen wird ein Seitenverweis nach einem Ausgabenpaar als Verweis gesprochen: 'Seite 153 beziehungsweise 150', '1998, Seite 195; 2019, Seite 150'; ein Jahrespaar als '1988 beziehungsweise 2019' (D-812)."
+language = "de"
+switched_off = ["citations"]
+blocks = [
+    { kind = "paragraph", text = "Ruthard (1988/2019) beschreibt die Werkstatt als Lernort." },
+    { kind = "paragraph", text = "Die Werkstatt sei ein Raum des Probierens (153/150), heißt es dort. Sie bleibt ein offenes Angebot (88/80). Drei Aufgaben nennt er (201/195): Hören, Bauen und Erzählen. Er schreibt „Fehler sind Werkzeuge“ (47/45) und folgert daraus mehr." },
+    { kind = "paragraph", text = "Beide Ausgaben stimmen hier überein (1998, 195; 2019, 150), nur die frühe nennt es so (1998, 195)." },
+    { kind = "paragraph", text = "Die Fassungen (1988/2019) und (1998/2019; 2001) lagen vor." },
+    { kind = "paragraph", text = "Lindqvist (1998/2019; 2001) widerspricht dem." },
+]
+expected = [
+    "Ruthard (1988 beziehungsweise 2019) beschreibt die Werkstatt als Lernort.",
+    "Die Werkstatt sei ein Raum des Probierens (Seite 153 beziehungsweise 150), heißt es dort. Sie bleibt ein offenes Angebot (Seite 88 beziehungsweise 80). Drei Aufgaben nennt er (Seite 201 beziehungsweise 195): Hören, Bauen und Erzählen. Er schreibt „Fehler sind Werkzeuge“ (Seite 47 beziehungsweise 45) und folgert daraus mehr.",
+    "Beide Ausgaben stimmen hier überein (1998, Seite 195; 2019, Seite 150), nur die frühe nennt es so (1998, Seite 195).",
+    "Die Fassungen (1988 beziehungsweise 2019) und (1998 beziehungsweise 2019; 2001) lagen vor.",
+    "Lindqvist (1998 beziehungsweise 2019; 2001) widerspricht dem.",
+]
+
+[[case]]
+id = "de-citations-fractions-and-dates-stay-beside-an-edition-signal"
+audit = 0
+issue = 650
+goal = "Brüche, Verhältnisse, Daten und Paare, die den Seitenpaartest nicht bestehen, bleiben wie heute, auch neben einem Ausgabenpaar (D-812): '(1/2)', '(3/4 der Befragten)', '(n = 12/15)', 'x = (a/b)', Schrägstrichdaten, '(12/15)', '(120/80)' und ein Semester '(2019/2020)'."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Ruthard (1988/2019) beschreibt die Werkstatt als Lernort." },
+    { kind = "paragraph", text = "Ein Teil (1/2) und ein größerer (3/4 der Befragten) kamen (n = 12/15)." },
+    { kind = "paragraph", text = "Es gilt x = (a/b) seit dem 12/05/2019 und dem 3/4/2020." },
+    { kind = "paragraph", text = "Zwölf kamen (12/15), der Druck lag bei (120/80) im Semester (2019/2020)." },
+]
+expected = [
+    "Ruthard beschreibt die Werkstatt als Lernort.",
+    "Ein Teil (ein halb) und ein größerer (3 Viertel der Befragten) kamen (n gleich 12 von 15).",
+    "Es gilt x gleich (a/b) seit dem 12/05/2019 und dem 3/4/2020.",
+    "Zwölf kamen (12 von 15), der Druck lag bei (120/80) im Semester (2019/2020).",
+]
+
+[[case]]
+id = "de-citations-a-page-pair-without-an-edition-signal-stays"
+audit = 0
+issue = 650
+goal = "Ohne Ausgabenpaar im Dokument bleibt ein seitenartiges Paar wie gedruckt, eine Jahr-Seite-Gruppe auch (D-812)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Die Werkstatt sei ein Raum des Probierens (153/150), heißt es dort." },
+    { kind = "paragraph", text = "Beide stimmen hier überein (1998, 195; 2019, 150)." },
+]
+expected = [
+    "Die Werkstatt sei ein Raum des Probierens (153/150), heißt es dort.",
+    "Beide stimmen hier überein (1998, 195; 2019, 150).",
+]
