@@ -121,11 +121,12 @@ _HYPHEN_RANGE = re.compile(
 
 # --- N3 four-digit counts -------------------------------------------------------------------
 # a glued "x" or "X" is let through, before a digit too: the units step may read it "times"
-# ("1234x larger", "1234x5", "1234X", #844, #870), and any glued letter, which counts only
-# where the units step reads a unit there ("2019kg", #563)
+# ("1234x larger", "1234x5", "1234X", #844, #870), and any glued letter: only a unit the units
+# step reads there makes a count of it ("2019kg", #563), since no word or sign follows the
+# number otherwise
 _FOUR_DIGITS = re.compile(
     r"(?<![\w.,/])[1-9]\d{3}"
-    r"(?:(?!(?![xX])\w|[xX](?!\d)\w|[.,]\d|\s+point\s+\d)|(?P<glued>(?=[^\W\d_])))"
+    r"(?:(?!(?![xX])\w|[xX](?!\d)\w|[.,]\d|\s+point\s+\d)|(?=[^\W\d_]))"
 )
 _AFTER_OPERATOR = re.compile(r"[=<>\u2264\u2265\u2248~]\s*\Z")
 # a sign after the number that the statistics step reads "equals", or that word as a second
@@ -601,8 +602,6 @@ def _counts(text: str) -> list[Candidate]:
         if value % 100 == 0:
             continue  # "1000", "1200": read right as a year and as a number
         before = text_before(text, match.start())
-        if match["glued"] is not None and not _unit_after(text, match.end(), glued=True):
-            continue  # "2019abc": no unit, so no number the voice reads apart
         if _size_by(text, match.end()):
             continue  # "1920x1080", "1024X768": a size, its digits read as printed (#1037)
         x_after = _X_AFTER.match(text, match.end())
@@ -670,11 +669,11 @@ def _counted_before_sign(
     )
 
 
-def _unit_after(text: str, end: int, *, glued: bool = False) -> Reading | None:
-    """The units step's reading of a unit right after the number ending at `end`, glued or,
-    unless `glued`, after a space or line break, or None."""
+def _unit_after(text: str, end: int) -> Reading | None:
+    """The units step's reading of a unit right after the number ending at `end`, glued or
+    after a space or line break, or None."""
     unit = first_from(readings_of("units", text, "en"), end)
-    if unit is None or (unit.start != end if glued else text[end : unit.start].strip()):
+    if unit is None or text[end : unit.start].strip():
         return None
     return unit
 
