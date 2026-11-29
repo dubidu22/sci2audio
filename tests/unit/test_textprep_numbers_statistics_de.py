@@ -662,18 +662,21 @@ def test_a_second_run_reads_nothing_new(printed: str, said: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "printed",
+    ("printed", "said"),
     [
-        "Es dauerte 2,5 d lang.",
-        "Es dauerte 10⁻³ d lang.",
-        "Es dauerte 12/20 d lang.",
-        "Wir warteten 2,5 d. Dann mehr.",
+        ("Es dauerte 2,5 d lang.", "Es dauerte 2,5 d lang."),
+        ("Es dauerte 10⁻³ d lang.", "Es dauerte 10⁻³ d lang."),
+        ("Es dauerte 12/20 d lang.", "Es dauerte 12/20 d lang."),
+        ("Wir warteten 2,5 d. Dann mehr.", "Wir warteten 2,5 d. Dann mehr."),
+        ("Es waren 3 mg/d, d. h. viel.", "Es waren 3 Milligramm pro Tag, das heißt viel."),
+        ("Es waren 3 g/d d. h. viel.", "Es waren 3 Gramm pro Tag das heißt viel."),
     ],
 )
-def test_a_number_before_the_day_unit_stays_as_printed(printed: str) -> None:
-    # the units step reads "d" only after "pro" or with a negative power, so the number before
-    # it stays as printed; only the "d" of "d. h." is no unit (#614)
-    assert read_all(printed) == printed
+def test_the_day_unit_after_a_number_keeps_its_reading(printed: str, said: str) -> None:
+    # the units step reads "d" only after "pro" or with a negative power, so a number before a
+    # bare "d" stays as printed; only the "d" of "d. h." is no unit (#614)
+    assert read_all(printed) == said
+    assert read_all(said) == said
 
 
 @pytest.mark.timeout(60)

@@ -4631,7 +4631,7 @@ expected = [
 id = "de-a-number-before-d-h-reads-on-the-first-run"
 audit = 0
 issue = 614
-goal = "A number the German numbers step reads is read before 'd. h.' (and 'd.h.') on the first run, as a second run reads it before 'das heißt': the 'd' of the abbreviation is no unit 'Tag' (#614, #540 row 1). A year, a date, a thousands point, a caret power, a ratio, a p value and the end of a range before it had the same cause."
+goal = "A number the German numbers step reads is read before 'd. h.' (and 'd.h.') on the first run, as a second run reads it before 'das heißt': the 'd' of the abbreviation is no unit 'Tag' (#614, #540 row 1). A year, a date, a thousands point, a caret power, a ratio, a p value and the end of a range before it had the same cause, as had a fraction, a date and a time before 's. u.', 's. o.' and 's. S.', whose 's' was taken for 'Sekunde'."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es gilt 10⁻³ d. h. mehr." },
@@ -4647,6 +4647,10 @@ blocks = [
     { kind = "paragraph", text = "Es war 12:30 d. h. früh." },
     { kind = "paragraph", text = "Es galt p < 0,05 d. h. viel." },
     { kind = "paragraph", text = "Es galt KI 1,2–2,3 d. h. viel." },
+    { kind = "paragraph", text = "Es waren 12/20 s. u. hier." },
+    { kind = "paragraph", text = "Am 3.4.2019 s. o. hier." },
+    { kind = "paragraph", text = "Um 13:30 Uhr s. u. hier." },
+    { kind = "paragraph", text = "Es war 12:30 s. S. hier." },
 ]
 expected = [
     "Es gilt 10 hoch minus 3 das heißt mehr.",
@@ -4662,4 +4666,8 @@ expected = [
     "Es war 12 zu 30 das heißt früh.",
     "Es galt p kleiner als 0 Komma 0 5 das heißt viel.",
     "Es galt KI 1 Komma 2 bis 2 Komma 3 das heißt viel.",
+    "Es waren 12 von 20 siehe unten hier.",
+    "Am dritten April 2019 siehe oben hier.",
+    "Um 13 Uhr 30 siehe unten hier.",
+    "Es war 12 zu 30 siehe S. hier.",
 ]
