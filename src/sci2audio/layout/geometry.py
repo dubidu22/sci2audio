@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import math
 import re
 from bisect import bisect_left, bisect_right
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from statistics import median
 
@@ -65,6 +66,56 @@ def same_row(a: Box, b: Box, overlap: float) -> bool:
     """True if the boxes overlap vertically by `overlap` of the lower one's height."""
     shared = min(a.y1, b.y1) - max(a.y0, b.y0)
     return shared > overlap * min(a.y1 - a.y0, b.y1 - b.y0)
+
+
+class VerticalIndex:
+    """Boxes looked up by height on the page, so a step that asks for each box which others
+    stand beside it reads only those near it rather than every box (#62).
+
+    The boxes are filed on shelves of like height (each a power of two apart), each shelf
+    sorted by top: a box meeting a span of heights starts at most its own height above it,
+    so a lookup reads on each shelf only the boxes starting within that shelf's tallest box
+    above the span. A few very tall boxes then cost no more than as many short ones (#645).
+    """
+
+    def __init__(self, boxes: Sequence[Box]) -> None:
+        self._boxes = list(boxes)
+        filed: dict[int | None, list[int]] = {}
+        for k, box in enumerate(self._boxes):
+            height = box.y1 - box.y0
+            filed.setdefault(math.frexp(height)[1] if height > 0 else None, []).append(k)
+        self._shelves: list[tuple[list[float], list[int], float]] = []
+        for members in filed.values():
+            members.sort(key=lambda k: self._boxes[k].y0)
+            tallest = max(self._boxes[k].y1 - self._boxes[k].y0 for k in members)
+            self._shelves.append(([self._boxes[k].y0 for k in members], members, tallest))
+
+    def _near(self, y0: float, y1: float) -> Iterator[int]:
+        """Every box meeting y0 to y1, and some close to it, in no order."""
+        for tops, members, tallest in self._shelves:
+            # the subtractions round: a margin far above their error keeps the bounds wide
+            margin = (abs(y0) + abs(y1) + tallest) * 2**-40
+            low = bisect_left(tops, y0 - tallest - margin)
+            yield from members[low : bisect_right(tops, y1 + margin)]
+
+    def meeting(self, y0: float, y1: float) -> Iterator[int]:
+        """The boxes (by their place in the list given) reaching from y0 to y1 or into it,
+        edges touching, in no order."""
+        return (
+            k for k in self._near(y0, y1) if self._boxes[k].y1 >= y0 and self._boxes[k].y0 <= y1
+        )
+
+    def row_mates(self, box: Box, overlap: float) -> Iterator[int]:
+        """The boxes on the box's row by `same_row`, in no order."""
+        # with a negative share, `same_row` takes boxes up to that share of the lower one's
+        # height apart, at most that share of this box's height
+        reach = max(0.0, -overlap) * (box.y1 - box.y0) * (1 + 2**-40)
+        near = self._near(box.y0 - reach, box.y1 + reach)
+        return (k for k in near if same_row(box, self._boxes[k], overlap))
+
+    def on_row(self, box: Box, overlap: float) -> bool:
+        """True if any box is on the box's row by `same_row`."""
+        return next(self.row_mates(box, overlap), None) is not None
 
 
 def rows(lines: list[TextLine], overlap: float) -> list[list[TextLine]]:
