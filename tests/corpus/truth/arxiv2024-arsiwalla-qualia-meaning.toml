@@ -6,6 +6,8 @@ title = "Qualia and the Formal Structure of Meaning"
 
 pages = 28
 columns = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+# No page column is cut again into columns inside it (#32, #982).
+nested_columns = []
 
 # The "Contents" page (page 2) is furniture, below. Run-in "Proposition 2.1.", "Remark 3.2."
 # and "Keywords:" are not headings.

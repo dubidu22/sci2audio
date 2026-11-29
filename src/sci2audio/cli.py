@@ -64,6 +64,7 @@ from sci2audio.app import (
     script_files,
 )
 from sci2audio.app.chunks import CHUNKS, cache_size
+from sci2audio.app.pictures import keep_pictures
 from sci2audio.app.projects import project_work_folder
 from sci2audio.app.readability import (
     picture_pages,
@@ -73,6 +74,7 @@ from sci2audio.app.readability import (
 )
 from sci2audio.app.report import PLUGINS_OFF, plugins_line, plugins_off
 from sci2audio.app.settings import LETTER_PACES, MAX_SPEED, MIN_SPEED
+from sci2audio.core import Document
 from sci2audio.output import OutputSettings
 from sci2audio.textprep import BUILT_IN_STEPS, Category
 from sci2audio.voices import (
@@ -755,8 +757,16 @@ def run_script_command(args: argparse.Namespace, env: CliEnv) -> Exit:
         )
     finally:
         progress.end()
+    _keep_pictures(env, source, job.result.document, work)
     _print_script(env, job)
     return Exit.OK
+
+
+def _keep_pictures(env: CliEnv, source: Path, document: Document, work: Path) -> None:
+    """Keep the pictures a Markdown file names for the player, once the job has read the
+    file and made its working folder (#579), and name each one left out."""
+    for ref, why in keep_pictures(source, document.content, work).left_out:
+        env.err.write(f"{PROG}: warning: the picture {ref!r} is left out of the player: {why}\n")
 
 
 def _print_script(env: CliEnv, job: ScriptJob) -> None:
@@ -880,6 +890,7 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
             )
     finally:
         progress.end()
+    _keep_pictures(env, source, job.result.document, work)
     _print_audio(env, job, script, work)
     return Exit.OK
 
@@ -908,6 +919,7 @@ def _script_for_the_audiobook(
         )
     finally:
         progress.end()
+    _keep_pictures(env, source, script.result.document, work)
     env.out.write(
         "The audiobook in place was made with these settings, so only its script and report "
         "were written.\n"

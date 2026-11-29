@@ -690,6 +690,24 @@ blocks = [{ kind = "paragraph", text = "The mean was 2.50 and the slope 1.00, co
 expected = ["The mean was 2 point 5 0 and the slope 1 point 0 0, compared with .050 before."]
 
 [[case]]
+id = "label-and-version-numbers"
+audit = 0
+issue = 150
+goal = "After a structural label word or a software name a number's parts read as whole numbers, trailing zeros too: 'Section 3 point 10', 'Python 3 point 10'; a plain decimal, a value after a label word ('level 0.050') and a value after a comma ('Section 2, 1.50') keep their trailing zeros (D-184)."
+blocks = [
+    { kind = "paragraph", text = "See Section 3.10, Figure 2.10, Table 3.10 and Eq. 2.10." },
+    { kind = "paragraph", text = "Figures 2.10 and 3.20 were run in Python 3.10 (version 1.10)." },
+    { kind = "paragraph", text = "The rod was 3.10 m long, a value of 3.10 in Section 2, and Python gave 2.50." },
+    { kind = "paragraph", text = "In Section 2, 1.50 of the runs used Eqs. (2.10) and (3.10) at a significance level 0.050." },
+]
+expected = [
+    "See Section 3 point 10, Figure 2 point 10, Table 3 point 10 and Equation 2 point 10.",
+    "Figures 2 point 10 and 3 point 20 were run in Python 3 point 10 (version 1 point 10).",
+    "The rod was 3 point 1 0 metres long, a value of 3 point 1 0 in Section 2, and Python gave 2 point 5 0.",
+    "In Section 2, 1 point 5 0 of the runs used Equations (2 point 10) and (3 point 10) at a significance level 0 point 0 5 0.",
+]
+
+[[case]]
 id = "powers"
 audit = 0
 issue = 67
@@ -704,6 +722,14 @@ issue = 67
 goal = "Ratios read 'to', simple fractions as fraction words, other fractions 'out of'; times left (TP-09, D-186)."
 blocks = [{ kind = "paragraph", text = "A 3:1 mix at 10:30 cut it to 1/10 the size, and 17/20 passed." }]
 expected = ["A 3 to 1 mix at 10:30 cut it to 1 tenth the size, and 17 out of 20 passed."]
+
+[[case]]
+id = "unit-after-a-ratio"
+audit = 0
+issue = 565
+goal = "A unit after a ratio is read on the first run, as after a range: main read '3 to 4 km/h', a second run '3 to 4 kilometres per hour'. A ratio without a unit and a range before a unit read as before (#565)."
+blocks = [{ kind = "paragraph", text = "The ratio 3:4 km/h here, the range 3–4 km/h, and the ratio 3:4 alone." }]
+expected = ["The ratio 3 to 4 kilometres per hour here, the range 3 to 4 kilometres per hour, and the ratio 3 to 4 alone."]
 
 [[case]]
 id = "grouped-digits"
@@ -1346,6 +1372,24 @@ blocks = [{ kind = "paragraph", text = "See Figure 2 A and Table 3 C; the lamp d
 expected = ["See Figure 2 A and Table 3 C; the lamp drew 5 amperes."]
 
 [[case]]
+id = "unit-after-a-label-range"
+audit = 0
+issue = 617
+goal = "A unit after a range that starts at a label's number is read on the first run, as a second run reads it after 'to': main read 'Section 3 to 2.5 m²', then 'square metres'. A label range without a unit reads as before (#617)."
+blocks = [
+    { kind = "paragraph", text = "We read Sec. 3 – 2.5 m² here." },
+    { kind = "paragraph", text = "We read Fig. 2 – 5 km/h here." },
+    { kind = "paragraph", text = "We read Section 3 – 2.5 m² here." },
+    { kind = "paragraph", text = "We read Sec. 3 – 5 here." },
+]
+expected = [
+    "We read Section 3 to 2.5 square metres here.",
+    "We read Figure 2 to 5 kilometres per hour here.",
+    "We read Section 3 to 2.5 square metres here.",
+    "We read Section 3 to 5 here.",
+]
+
+[[case]]
 id = "units-left-out"
 audit = 0
 issue = 68
@@ -1659,6 +1703,46 @@ issue = 253
 goal = "An x glued before a times sign stays a letter, as one after it does: '5x×' read '5x times', and a second run read '5 times times'."
 blocks = [{ kind = "paragraph", text = "The factor 5x× 3 is wrong." }]
 expected = ["The factor 5x times 3 is wrong."]
+
+[[case]]
+id = "units-a-caret-power-on-a-one-letter-unit"
+audit = 0
+issue = 379
+goal = "A caret power on a one-letter unit after a number is the units step's, as its superscript is ('2 m^2' as '2 m²'): the numbers step read 'm squared', and a second run 'metres squared'. A letter's power with no number before it, and a unit's power printed as words, keep their reading."
+blocks = [
+    { kind = "paragraph", text = "2 m^2 here." },
+    { kind = "paragraph", text = "A 2 m^2 area." },
+    { kind = "paragraph", text = "2 m²." },
+    { kind = "paragraph", text = "A 2 m² area." },
+    { kind = "paragraph", text = "2 × m²." },
+    { kind = "paragraph", text = "s⁻² m²." },
+    { kind = "paragraph", text = "2 m squared." },
+    { kind = "paragraph", text = "Take x^2 here." },
+    { kind = "paragraph", text = "2 m^5 here." },
+    { kind = "paragraph", text = "2 m^(2) here." },
+    { kind = "paragraph", text = "2 A^2 here." },
+]
+expected = [
+    "2 square metres here.",
+    "A 2 square metre area.",
+    "2 square metres.",
+    "A 2 square metre area.",
+    "2 times m squared.",
+    "s to the power of minus 2 m squared.",
+    "2 metres squared.",
+    "Take x squared here.",
+    "2 metres to the power of 5 here.",
+    "2 metres squared here.",
+    "2 amperes squared here.",
+]
+
+[[case]]
+id = "units-a-caret-power-after-a-true-minus"
+audit = 0
+issue = 379
+goal = "A caret power after a minus sign U+2212 on a one-letter unit keeps the numbers step's reading, as before #379: the units step reads 's^−1' as 'per second', but its edit loses to the minus rule. A second run reads 'seconds' there (#1363)."
+blocks = [{ kind = "paragraph", text = "2 s^−1 here." }]
+expected = ["2 s to the power of minus 1 here."]
 
 [[case]]
 id = "citations-after-a-read-abbreviation-keep-the-sentence-end"
@@ -2745,6 +2829,25 @@ goal = "A line break between a number and its unit: the unit is read as one ('sq
 blocks = [{ kind = "paragraph", text = "The plot was 5\nm² in size, and p < .05\nm² held." }]
 expected = ["The plot was 5 square metres in size, and p less than .05 square metres held."]
 
+[[case]]
+id = "statistic-cut-by-a-hidden-run-before-a-removed-link"
+audit = 0
+issue = 567
+goal = "A comparison a hidden run cuts in two, whose second piece overlaps the link's removal: the sign is left as printed, as in the text without the run ('less than' before #567)."
+blocks = [{ kind = "paragraph", runs = ["= Lab, < ", { text = "Jane", tags = ["p", "span", "hidden"] }, "\n", { text = "e.", tags = ["p", "span", "hidden"] }, "https://x.org"] }]
+expected = ["= Lab, <"]
+
+[[case]]
+id = "statistic-beside-a-hidden-run-before-a-removed-citation"
+audit = 0
+issue = 567
+goal = "A comparison next to a hidden run before a citation reads as in the text without the run, 'less than' (the #572 fuzz shape, which on main had already come to read so before #567)."
+blocks = [
+    { kind = "paragraph", runs = ["Abb. + ", { text = "N", tags = ["p", "span", "epub:pagebreak"] }, " + 10\n<", { text = "AI", tags = ["p", "span", "hidden"] }, " (Smith, 2019)"] },
+    { kind = "heading", text = "Abstract" },
+]
+expected = ["Abb. + + 10 less than", "Abstract"]
+
 # Affiliation marks in the title block (#93, D-692): the first page's paragraphs before the
 # first heading. A mark set small and raised (here tagged `sup`) of digits, commas and note
 # symbols, after a name or before an affiliation, is not read. Names and affiliations made
@@ -3043,6 +3146,55 @@ blocks = [
     { kind = "paragraph", runs = [{ sup = "2" }, "AI Lab, Example City"] },
 ]
 expected = ["Cold atoms in orbit", "Jane Roe, Ann Lee, and Bo Kim", "Department of Physics, Example University", "AI Lab, Example City"]
+
+[[case]]
+id = "affiliation-marks-title-note-mark-before-a-subtitle"
+audit = 0
+issue = 586
+goal = "A raised mark glued to the title's last word does not open the author line, so a subtitle's mass numbers are read; the author and affiliation marks after it go."
+blocks = [
+    { kind = "paragraph", runs = ["A Study of Taurus", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "13" }, "CO and C", { sup = "18" }, "O maps"] },
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab"] },
+]
+expected = ["A Study of Taurus", "13CO and C18O maps", "Jane Roe", "AI Lab"]
+
+[[case]]
+id = "affiliation-marks-single-author-line-first"
+audit = 0
+issue = 586
+goal = "A title block that opens with a single author's line ('Jane Roe' and a raised mark) and no later author mark still opens the affiliations there."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab, Example City"] },
+]
+expected = ["Jane Roe", "AI Lab, Example City"]
+
+[[case]]
+id = "affiliation-marks-each-author-before-their-affiliation"
+audit = 0
+issue = 586
+goal = "When each author is followed by their own affiliation, the first author's line opens the affiliations: every author and affiliation mark goes."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab, Example City"] },
+    { kind = "paragraph", runs = ["Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", runs = [{ sup = "2" }, "Department of Physics, Example University"] },
+]
+expected = ["Jane Roe", "AI Lab, Example City", "Ann Lee", "Department of Physics, Example University"]
+
+[[case]]
+id = "affiliation-marks-single-author-before-a-correspondence-line"
+audit = 0
+issue = 586
+goal = "A single author's line, its affiliation and a later correspondence line with a mark after the name: the author line still opens at the first paragraph."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab, Example City"] },
+    { kind = "paragraph", runs = ["Correspondence to Jane Roe", { sup = "*" }] },
+]
+expected = ["Jane Roe", "AI Lab, Example City", "Correspondence to Jane Roe"]
 
 # Figure and table notices name the figure by its caption label as the caption reads it, on
 # both runs (#374, D-707): a range, a fraction, a power or a multiplier in the label is read
@@ -4669,4 +4821,64 @@ expected = [
     "00 times",
     "00 times",
     "lľ",
+]
+
+[[case]]
+id = "an-accent-beside-text-another-step-rewrites-reads-the-same-twice"
+audit = 0
+issue = 1329
+goal = "An accent next to text another step rewrites reads the same on both runs: an acute before a letter after an X read as times joins the letter, as after the space the reading leaves ('2X´s'), but one after a unit read as words stays an apostrophe ('5 kg´s'); a year bracket after a measurement is content, not a citation, on both runs ('5 °C (2019)' keeps its year after 'degrees Celsius', as '5 Pa (2019)' after 'pascals'; D-57); a numeric bracket after a sign read as words is judged after those words, as a second run judges it ('4× [2]'); an accent joined to its letter is that letter to the citations step ('´Marasovic (2019)', '(Garc´ıa, 2019)'); an accent before a citation glued to a word is not read, as a second run would join it to that word ('x¸(Smith, 2019)Lee')."
+blocks = [
+    { kind = "paragraph", text = "2X´s" },
+    { kind = "paragraph", text = "5 °C´ (2019)" },
+    { kind = "paragraph", text = "5 °C (2019)" },
+    { kind = "paragraph", text = "In 4×´ [2]" },
+    { kind = "paragraph", text = "In 4× [2]" },
+    { kind = "paragraph", text = "´Marasovic (2019)" },
+    { kind = "paragraph", text = "´z.B." },
+    { kind = "paragraph", text = "It was 5 kg (2019) here." },
+    { kind = "paragraph", text = "It was tested 3 times [2] here." },
+    { kind = "paragraph", text = "It is 5 Pa (2019) here." },
+    { kind = "paragraph", text = "It held (Garc´ıa, 2019) here." },
+    { kind = "paragraph", text = "As Garc´ıa (2019) showed." },
+    { kind = "paragraph", text = "It is x¸(Smith, 2019)Lee here." },
+    { kind = "paragraph", text = "5 °F (2019)" },
+    { kind = "paragraph", text = "5 °C (2019a)" },
+    { kind = "paragraph", text = "5 °C (2019, 2020)" },
+    { kind = "paragraph", text = "5 Hz (2019)" },
+    { kind = "paragraph", text = "It was 5 degrees Celsius (2019) here." },
+    { kind = "paragraph", text = "As Celsius (1742) showed." },
+    { kind = "paragraph", text = "the 5 kg´s mass" },
+    { kind = "paragraph", text = "5 °C´s" },
+    { kind = "paragraph", text = "10 MB´s" },
+    { kind = "paragraph", text = "The 10 kHz´s band" },
+    { kind = "paragraph", text = "5°C (2019)" },
+    { kind = "paragraph", text = "a 5 m² (2019) area" },
+]
+expected = [
+    "2 times ś",
+    "5 degrees Celsius (2019)",
+    "5 degrees Celsius (2019)",
+    "In 4 times",
+    "In 4 times",
+    "Ḿarasovic",
+    "ź.B.",
+    "It was 5 kilograms (2019) here.",
+    "It was tested 3 times here.",
+    "It is 5 pascals (2019) here.",
+    "It held here.",
+    "As García showed.",
+    "It is xLee here.",
+    "5 degrees Fahrenheit (2019)",
+    "5 degrees Celsius (2019a)",
+    "5 degrees Celsius (2019, 2020)",
+    "5 hertz (2019)",
+    "It was 5 degrees Celsius (2019) here.",
+    "As Celsius showed.",
+    "the 5 kilograms´s mass",
+    "5 degrees Celsius´s",
+    "10 megabytes´s",
+    "The 10 kilohertz´s band",
+    "5 degrees Celsius (2019)",
+    "a 5 square metre (2019) area",
 ]

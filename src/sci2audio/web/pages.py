@@ -1421,6 +1421,7 @@ def listen(request: Request, state: State, document_id: str) -> HTMLResponse:
             found.document,
             found.folders,
             figures=_shows_figures(found),
+            pictures=found.work if found.outside else None,
             steps=state.runner.steps,
             runs=state.step_runs,
         )
@@ -1623,6 +1624,7 @@ def listen_chapter(request: Request, state: State, document_id: str, n: int) -> 
             found.document,
             found.folders,
             figures=_shows_figures(found),
+            pictures=found.work if found.outside else None,
             steps=state.runner.steps,
             runs=state.step_runs,
         )

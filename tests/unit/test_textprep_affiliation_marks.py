@@ -36,7 +36,7 @@ from sci2audio.textprep import (
     run_steps,
     spoken_text,
 )
-from sci2audio.textprep.footnotes import _after_name
+from sci2audio.textprep.footnotes import _after_name, _title_note
 
 EN = StepContext("en")
 STEP = "affiliation-marks"
@@ -238,6 +238,41 @@ def test_a_footnote_mark_after_a_name_starts_the_affiliations_too() -> None:
     # a footnote mark after no name (a title's note) shows no author line
     title = tagged(sup("Cold gas in clouds", (STAR,)), sup(("1",), "AI Lab"))
     assert AffiliationMarkStep().marks(title, {0: [(18, 19)]}) == []
+
+
+def title_note(*blocks: list) -> tuple[int, int] | None:
+    document = tagged(*blocks)
+    return _title_note(document, document.content.items(), list(range(len(blocks))), {})
+
+
+def test_a_mark_glued_to_the_title_before_an_author_line_is_the_title_note() -> None:
+    """#586: it opens no author line, so the subtitle's mass number is read."""
+    title, authors = sup("Cold Gas", ("1",)), sup("Ann Lee", ("1",))
+    assert title_note(title, sup(("13",), "CO maps"), authors) == (0, 8)
+    assert read(tagged(title, sup(("13",), "CO maps"), authors)) == [
+        "Cold Gas",
+        "13CO maps",
+        "Ann Lee",
+    ]
+
+
+@pytest.mark.parametrize(
+    "blocks",
+    [
+        # two marks after names: the first paragraph is the author line
+        [sup("Jane Roe", ("1",), " and Ann Lee", ("2",)), sup("Bo Kim", ("3",))],
+        # no later mark after a name: the first paragraph is the author line
+        [sup("Jane Roe", ("1",)), sup(("1",), "AI Lab")],
+        # not glued to the last word
+        [sup("Jane Roe ", ("1",)), sup("Ann Lee", ("2",))],
+        # not at the paragraph's end
+        [sup("Jane Roe", ("1",), " and Ann Lee"), sup("Bo Kim", ("2",))],
+        # the mark comes back before an affiliation ahead of the next author mark
+        [sup("Jane Roe", ("1",)), sup(("1",), "AI Lab"), sup("Ann Lee", ("2",))],
+    ],
+)
+def test_no_title_note(blocks: list) -> None:
+    assert title_note(*blocks) is None
 
 
 def test_a_footnote_mark_after_a_name_starts_the_affiliations_of_its_own_block() -> None:
