@@ -48,6 +48,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import BinaryIO
 
+from sci2audio.app.chunks import mark_cache
 from sci2audio.app.config import default_legacy_root, default_projects_root, file_id
 from sci2audio.app.job import JobBusyError, JobError
 from sci2audio.app.lock import LOCK_NAME, FolderLock, file_lock
@@ -171,7 +172,20 @@ def _migrate(legacy: Path, root: Path, project: str) -> Outcome:
     if outcome.moved in (Moved.COPIED, Moved.MERGED):
         with contextlib.suppress(OSError):
             _prune(old)  # with the lock let go, so its file can go too
+    if outcome.moved in (Moved.MOVED, Moved.COPIED, Moved.MERGED):
+        mark_cache(root / project)  # a copy loses the macOS attribute; an old cache has none
     return outcome
+
+
+def mark_project_caches(root: Path) -> None:
+    """Mark every project's speech cache for backups to skip (#531), making none: caches
+    from before the marks, or that lost them. Never raises."""
+    try:
+        found = [entry.name for entry in _scan(root) if PROJECT_ID.match(entry.name)]
+    except OSError:
+        return
+    for project in found:
+        mark_cache(root / project)
 
 
 def _move_locked(old: Path, root: Path, project: str, lock: FolderLock) -> Outcome:

@@ -50,7 +50,8 @@ def old_library(legacy: Path, count: int = 3, files: dict[str, bytes] | None = N
 
 def tree_digest(root: Path) -> dict[str, tuple[int, str]]:
     """Every regular file under `root` (links not followed): its path relative to `root`
-    with "/" and its size and SHA-256. The lock file is left out: it holds nothing."""
+    with "/" and its size and SHA-256. The lock file is left out: it holds nothing; so is
+    the speech cache's `CACHEDIR.TAG`, which every move adds (#531, its own tests)."""
     found: dict[str, tuple[int, str]] = {}
     if not root.exists():
         return found
@@ -58,6 +59,8 @@ def tree_digest(root: Path) -> dict[str, tuple[int, str]]:
         for name in names:
             path = Path(folder) / name
             if path.is_symlink() or name == "job.lock":
+                continue
+            if name == "CACHEDIR.TAG" and Path(folder).name == "chunks":
                 continue
             data = path.read_bytes()
             relative = path.relative_to(root).as_posix()

@@ -18,12 +18,14 @@ from project_helpers import V1_1, V1_3, can_link, old_folder, old_library, tree_
 
 from sci2audio.app import config as config_module
 from sci2audio.app import projects
+from sci2audio.app.chunks import CACHEDIR_TAG, CHUNKS
 from sci2audio.app.job import JobBusyError
 from sci2audio.app.lock import file_lock, work_folder_lock
 from sci2audio.app.projects import (
     EARLIER,
     MIGRATE_LOCK,
     Moved,
+    mark_project_caches,
     migrate_all,
     migrate_one,
     project_folder,
@@ -816,3 +818,62 @@ def test_a_linked_earlier_folder_is_never_compared_through(
     assert (legacy / ID / "position.json").read_bytes() == old
     assert tree_digest(outside) == before
     assert (new / "position.json").read_bytes() == b"new"
+
+
+# ---- the speech cache's backup marks (#531) ---------------------------------------------
+
+
+def test_a_moved_folder_s_speech_cache_is_marked(legacy: Path, root: Path) -> None:
+    ids = old_library(legacy, 2)
+    migrate_all(legacy, root)
+    for project in ids:
+        assert (root / project / CHUNKS / CACHEDIR_TAG).is_file()
+
+
+def test_a_folder_copied_across_file_systems_is_marked_after_the_copy(
+    legacy: Path, root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The copy has no tag and loses the macOS attribute; the move marks the copy."""
+    old_folder(legacy, ID)
+    across_file_systems(legacy, monkeypatch)
+    assert migrate_one(legacy, root, ID).moved is Moved.COPIED
+    assert (root / ID / CHUNKS / CACHEDIR_TAG).is_file()
+
+
+def test_a_merged_folder_is_marked(legacy: Path, root: Path) -> None:
+    old_folder(legacy, ID)
+    old_folder(root, ID)
+    assert migrate_one(legacy, root, ID).moved is Moved.MERGED
+    assert (root / ID / CHUNKS / CACHEDIR_TAG).is_file()
+
+
+def test_a_folder_that_is_not_moved_is_not_marked(legacy: Path, root: Path) -> None:
+    folder = old_folder(legacy, ID)
+    with work_folder_lock(folder):
+        assert migrate_one(legacy, root, ID).moved is Moved.SKIPPED
+    assert not (folder / CHUNKS / CACHEDIR_TAG).exists()
+
+
+def test_every_project_s_existing_speech_cache_is_marked_and_none_is_made(root: Path) -> None:
+    with_cache = old_folder(root, "00000000000000a1")
+    without = old_folder(root, "00000000000000a2", {"job.json": b"{}"})
+    other = old_folder(root, "preview")  # not a project: left as it is
+    mark_project_caches(root)
+    assert (with_cache / CHUNKS / CACHEDIR_TAG).is_file()
+    assert not (without / CHUNKS).exists()
+    assert not (other / CHUNKS / CACHEDIR_TAG).exists()
+
+
+def test_marking_the_caches_of_a_missing_or_unreadable_root_does_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mark_project_caches(tmp_path / "none")
+    assert not (tmp_path / "none").exists()
+
+    def refuse(path: Path) -> None:
+        raise OSError(13, "Permission denied")
+
+    monkeypatch.setattr(projects, "_scan", refuse)
+    old_folder(tmp_path / "projects", ID)
+    mark_project_caches(tmp_path / "projects")
+    assert not (tmp_path / "projects" / ID / CHUNKS / CACHEDIR_TAG).exists()

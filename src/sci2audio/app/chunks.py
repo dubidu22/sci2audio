@@ -24,6 +24,7 @@ import json
 import os
 import plistlib
 import shutil
+import stat
 import sys
 import wave
 from collections.abc import Callable
@@ -105,18 +106,15 @@ def remove_partials(work: Path) -> int:
     return removed
 
 
-def mark_cache(work: Path, *, make: bool = False) -> None:
-    """Mark the chunk cache for backup tools to skip, making its folder first if `make`.
+def mark_cache(work: Path) -> None:
+    """Mark the chunk cache for backup tools to skip, if there is one.
 
-    A folder that is not there is left so (`sci2audio clean` then still finds no cache).
-    Never raises: a mark that cannot be set only means a backup keeps the cache.
+    It never makes the folder, so `sci2audio clean` still finds no cache where no chunk was
+    spoken. Never raises: a mark that cannot be set only means a backup keeps the cache.
     """
     folder = work / CHUNKS
-    if make:
-        with contextlib.suppress(OSError):
-            folder.mkdir(parents=True, exist_ok=True)
-    if not folder.is_dir():
-        return
+    if not _real_folder(folder):
+        return  # nor through a link or a junction: the marks never reach outside the project
     with contextlib.suppress(OSError):
         _write_tag(folder)
     with contextlib.suppress(OSError):
@@ -125,10 +123,17 @@ def mark_cache(work: Path, *, make: bool = False) -> None:
 
 def _write_tag(folder: Path) -> None:
     tag = folder / CACHEDIR_TAG
-    with contextlib.suppress(OSError):
-        if tag.read_bytes() == _TAG:
-            return
-    tag.write_bytes(_TAG)
+    if tag.is_symlink():
+        return
+    if not (tag.is_file() and tag.read_bytes() == _TAG):
+        tag.write_bytes(_TAG)
+
+
+def _real_folder(path: Path) -> bool:
+    try:
+        return stat.S_ISDIR(path.lstat().st_mode) and not path.is_junction()
+    except OSError:
+        return False
 
 
 def _exclude_from_time_machine(folder: Path) -> None:
