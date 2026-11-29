@@ -8,6 +8,8 @@ title = "PyMedPhys: A community effort to develop an open, Python-based standard
 pages = 4
 # One text column. Page 1 also has the metadata sidebar on the left (furniture).
 columns = [1, 1, 1, 1]
+# No page column is cut again into columns inside it (#32, #982).
+nested_columns = []
 
 headings = [
   { level = 1, text = "Summary" },

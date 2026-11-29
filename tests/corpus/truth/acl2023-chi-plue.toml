@@ -8,6 +8,8 @@ pages = 14
 # Tables 2 and 3, page 9 with the "Supplementary Material" title, page 10 with Table 4.
 # Page 12 holds only Tables 5 and 6; pages 13-14 are the one-column ACL checklist.
 columns = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1]
+# No page column is cut again into columns inside it (#32, #982).
+nested_columns = []
 
 # Run-in paragraph heads ("Baselines", "License", "BERT", ...) are not headings.
 # The ACL checklist is printed in the paper, so it is read under its title. Its parts
