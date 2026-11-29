@@ -13,13 +13,12 @@ text wins, and writes plain text itself.
 
 from __future__ import annotations
 
-import bisect
 import re
 import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
 
-from sci2audio.core import Document, Edit, EditKind, Span
+from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
 from sci2audio.textprep.readings import ending_at, readings_of
 from sci2audio.textprep.steps import ANY_LANGUAGE, Category, Stage, StepContext, TextStep
 
@@ -54,17 +53,11 @@ ACCENTS = {
     "\u02c6": "\u0302",  # ˆ circumflex: only inside a word, a hat on a symbol is maths
 }
 _CIRCUMFLEX = "\u02c6"
-_GRAVE = "`"  # never composed: TeX quotes ("`word'") and code use it before a letter
-# after a letter only these are an accent without its letter: a diaeresis, tilde, circumflex
-# or macron there may decorate a symbol in maths ("x\u02dc", "i\u02c6"; ruled by Colin, #127)
-_STRAY_AFTER_LETTER = frozenset("\u00b4" + _GRAVE)
-_MARKS = frozenset(ACCENTS) | {_GRAVE}
-_MARK = re.compile("[" + re.escape("".join(sorted(_MARKS))) + "]")
+_ACUTE = "\u00b4"
 _SUPERSCRIPT_DIGITS = frozenset("\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079")
-# a grave with a letter or digit after it opens a code span or a TeX quote ("`ls`",
-# "``quote''"); a later grave after anything but white space, or an apostrophe, closes it
-_GRAVE_OPENS = re.compile(r"`(?=[^\W_])")
-_GRAVE_CLOSES = re.compile(r"(?<=\S)`|'")
+_ACCENT = re.compile("[" + re.escape("".join(sorted(ACCENTS))) + "]")
+# the steps whose readings an acute after a digit follows ("5 m3´" as "5 cubic metres´")
+_READING_STEPS = ("abbreviations", "units", "statistics", "numbers")
 _VOWELS = "aeiou"  # TeX sets a circumflex on these ("J´erˆome"); on others it is a maths hat
 _DOTLESS = {"\u0131": "i", "\u0237": "j"}  # TeX puts accents on ı and ȷ
 _LETTERLIKE_FIRST, _LETTERLIKE_LAST = "\u2100", "\u214f"  # the Letterlike Symbols block
@@ -74,70 +67,29 @@ _CONTRACTION = re.compile(r"(?:s|t|d|m|re|ve|ll)(?![^\W\d_])")
 
 _CANDIDATE = re.compile(
     "[\ufb00-\ufb06\U0001d400-\U0001d7ff\u2100-\u214f"
-    + re.escape(SOFT_HYPHEN + "".join(sorted(INVISIBLE)) + "".join(sorted(_MARKS)))
+    + re.escape(SOFT_HYPHEN + "".join(sorted(INVISIBLE)) + "".join(ACCENTS))
     + "]"
 )
 
 
-def is_stray(
-    text: str,
-    i: int,
-    before: str,
-    after: str,
-    *,
-    earlier: str = "",
-    later: str = "",
-    read_as_words: bool = False,
-    before_dropped: bool = False,
-) -> bool:
-    """Whether the spacing accent at `i` composes onto nothing, from what is read beside it:
-    `before` and `after` ("" at a text's edge), `earlier` before `before`, `later` after
-    `after`.
+def is_stray(text: str, i: int, before: str, after: str, *, read_as_words: bool = False) -> bool:
+    """Whether the spacing accent at `i` composes onto nothing, from what is read beside it
+    ("" at a text's edge).
 
     The other steps read through what this step leaves out (`notation.through_unread`), so a
     second run finds what they found (#67, #550): they ask this too, with the same neighbours.
-    Only this step knows `read_as_words`: the letter before is one the units step reads as
-    words ("00X¸" is "00 times"), and units itself reads through this; and so
-    `before_dropped`, that an accent before a grave goes for that reason ("5 m´`").
+    Only this step knows `read_as_words`: another step reads what is before the accent as
+    words ("00X¸" is "00 times"), and those steps read through this.
     """
-    accent = text[i]
-    if accent not in _MARKS:
+    if text[i] not in ACCENTS or before in ACCENTS or after in ACCENTS or after.isalnum():
         return False
-    if accent == _GRAVE:
-        before_goes = before_dropped or _set_apart(earlier, _GRAVE)
-        return _stray_grave(text, i, before, after, earlier, later, before_goes)
-    if before in ACCENTS or after in ACCENTS or after.isalnum():
-        return False
-    # set apart or next to a sign ("¯±0"), a grave included ("a`´"); a sign this or another
-    # step reads as words gets a space before it, and the accent must read the same (#67)
+    # set apart or next to a sign ("¯±0"); a sign this or another step reads as words gets a
+    # space before it, and the accent must read the same either way (#67)
     if not before.isalnum() or read_as_words:
         return True
-    if after == _GRAVE:
-        return False  # "x´`": the grave stays (an accent is before it), or a second run drops it
-    return _letter_like(before) and accent in _STRAY_AFTER_LETTER
-
-
-def _stray_grave(
-    text: str, i: int, before: str, after: str, earlier: str, later: str, before_goes: bool
-) -> bool:
-    """A grave is dropped after anything but white space ("Marasovic` Swabha", "i.e.` y"),
-    since another step may read what is before it as words, after which a second run finds
-    it after a letter; set apart, doubled or closing an open grave it is quotes or code. An
-    accent beside it that is dropped as set apart is looked past ("a`´ b")."""
-    if before in ACCENTS and before_goes:
-        before = earlier  # "(´` y", "5 m´`": the acute goes, so the grave follows "(", "m"
-    if after in ACCENTS and _set_apart(_GRAVE, later):
-        after = later  # "a`´ b": the acute goes, so the grave ends the word
-    if _GRAVE in (before, after) or before in ACCENTS or after in ACCENTS or after.isalnum():
-        return False
-    if not before or before.isspace():
-        return False
-    return not _grave_open(text, i)
-
-
-def _set_apart(before: str, after: str) -> bool:
-    """True if an accent between these two is dropped as set apart (`is_stray`)."""
-    return all(not c.isalnum() and c not in ACCENTS for c in (before, after))
+    # after a letter only the acute: a diaeresis, tilde, circumflex or macron there may
+    # decorate a symbol in maths ("x˜", "iˆ"; ruled by Colin, #127)
+    return _letter_like(before) and text[i] == _ACUTE
 
 
 def _letter_like(char: str) -> bool:
@@ -146,46 +98,24 @@ def _letter_like(char: str) -> bool:
     return char.isalpha() or char in _SUPERSCRIPT_DIGITS
 
 
-def dropped_at(text: str, i: int) -> bool:
+def dropped_at(text: str, i: int, language: str | None = None) -> bool:
     """True if this step drops the spacing accent at `i` as one without its letter: a step
     that reads a word must read it without that accent, as a second run does (#127).
 
-    Judged as `notation._stray_accent` judges it, without the units step's readings
-    (`read_as_words`): the steps that ask are asked by units in turn, and would make units
-    ask for its own readings. A name never ends in a letter units reads as words."""
-    if text[i : i + 1] not in _MARKS:
+    Without `language` it is judged as `notation._stray_accent` judges it, without other
+    steps' readings and removals: a step those readings ask must not ask them in turn."""
+    if text[i : i + 1] not in ACCENTS:
         return False
-    return _is_dropped(text, i, None)
+    return _is_dropped(text, i, language)
 
 
-def dropped_accents(text: str) -> list[tuple[int, int]]:
+def dropped_accents(text: str, language: str | None = None) -> list[tuple[int, int]]:
     """The spans of the lone accents this step drops from `text`, in order (`dropped_at`)."""
-    return [(at, at + 1) for at in _graves_and_accents(text) if dropped_at(text, at)]
-
-
-def _graves_and_accents(text: str) -> list[int]:
-    return [found.start() for found in _MARK.finditer(text)]
-
-
-def _grave_open(text: str, i: int) -> bool:
-    """True if the nearest grave that opens a code span or quote before `i` is not closed."""
-    opens, closes = _graves(text)
-    # an opening grave counts when the letter after it comes before `i`
-    n = bisect.bisect_left(opens, i - 1)
-    if n == 0:
-        return False
-    start = opens[n - 1] + 1
-    m = bisect.bisect_left(closes, start)
-    return m == len(closes) or closes[m] >= i
-
-
-@lru_cache(maxsize=256)
-def _graves(text: str) -> tuple[tuple[int, ...], tuple[int, ...]]:
-    """Where graves open and where graves or apostrophes close, in order: found once per
-    block, as every grave in it asks."""
-    opens = tuple(found.start() for found in _GRAVE_OPENS.finditer(text))
-    closes = tuple(found.start() for found in _GRAVE_CLOSES.finditer(text))
-    return opens, closes
+    return [
+        (found.start(), found.end())
+        for found in _ACCENT.finditer(text)
+        if dropped_at(text, found.start(), language)
+    ]
 
 
 @dataclass
@@ -237,10 +167,13 @@ def _runs(text: str, language: str) -> list[_Run]:
             continue
         position = unit.end
         last = runs[-1] if runs else None
-        # a soft hyphen that took its line break ends a run: what follows is the next line
+        # a soft hyphen that took its line break ends a run: what follows is the next line;
+        # lone accents stay one edit each, so one that another step's edit takes (an accent
+        # the links step takes into a URL) does not set aside the one after it
         if (
             last
             and last.kind == unit.kind
+            and unit.kind != "stray"
             and last.end == unit.start
             and text[last.end - 1] != "\n"
         ):
@@ -260,7 +193,7 @@ def _unit(text: str, i: int, language: str | None) -> _Run | None:
         return _Run("soft", i, end, "")
     if char in INVISIBLE:
         return _Run("invisible", i, i + 1, "")
-    if char in _MARKS:
+    if char in ACCENTS:
         return _accent(text, i, language)
     folded = unicodedata.normalize("NFKC", char)
     if "\ufb00" <= char <= "\ufb06":
@@ -284,15 +217,16 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     char = text[i]
     j = _skip_forward(text, i + 1)
     k = _skip_back(text, i - 1)
+    if language is not None and text[j : j + 1].strip() and char == _ACUTE:
+        # a link glued after it goes, after which a second run finds what follows the link
+        j = _past_link(text, j, language)
     after = text[j : j + 1]
     before = text[k : k + 1] if k >= 0 else ""
     # the letter as it will be read: a ligature or math letter after the accent is folded too
-    folded = _unit(text, j, language) if after and after not in _MARKS else None
+    folded = _unit(text, j, language) if after and after not in ACCENTS else None
     letters = folded.replacement if folded and folded.kind in ("ligature", "math") else after
     letter, rest = _DOTLESS.get(letters[:1], letters[:1]), letters[1:]
     if letter.isascii() and letter.isalpha():
-        if char == _GRAVE:
-            return None
         inside_word = before.isalpha()
         if char == _CIRCUMFLEX and not (inside_word and letter.lower() in _VOWELS):
             return None  # "ˆj", "vˆy": a hat in maths (#98)
@@ -302,25 +236,14 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
         if len(composed) == 1:
             return _Run("accent", i, j + 1, composed + rest)
         return None
-    e = _skip_back(text, k - 1) if k > 0 else -1
-    earlier = text[e] if e >= 0 else ""
-    later_at = _skip_forward(text, j + 1) if j < len(text) else len(text)
-    later = text[later_at : later_at + 1]
-    # only an accent after a letter asks how the units step reads it (#550); `language` is
-    # None where the asker is one of the steps units asks (`dropped_at`)
-    words = char != _GRAVE and language is not None and _read_as_words(text, k, language)
-    # a grave after an accent this step drops follows what is before that accent
-    dropped = char == _GRAVE and before in ACCENTS and _is_dropped(text, k, language)
-    if is_stray(
-        text,
-        i,
-        before,
-        after,
-        earlier=earlier,
-        later=later,
-        read_as_words=words,
-        before_dropped=dropped,
-    ):
+    # only an accent after a letter or digit asks how other steps read it (#550);
+    # `language` is None where the asker is one of the steps those readings ask
+    words = language is not None and (
+        _read_as_words(text, k, language)
+        # "5 m3´" reads "5 cubic metres´": after a digit read as words, as after a letter
+        or (before.isdigit() and _reads_as_letter(text, k, language))
+    )
+    if is_stray(text, i, before, after, read_as_words=words):
         return _Run("stray", i, i + 1, "")
     return None
 
@@ -339,6 +262,49 @@ def _read_as_words(text: str, k: int, language: str) -> bool:
     if k < 0 or not text[k].isalpha():
         return False
     return ending_at(readings_of("units", text, language), k + 1) is not None
+
+
+def _reads_as_letter(text: str, k: int, language: str) -> bool:
+    """True if what ends at `k` is read by another step as words that end in a letter, in
+    the text as those steps read it, without the accents this step drops."""
+    read, kept = _without_dropped(text)
+    if k not in kept:
+        return False
+    at = kept.index(k)
+    for step in _READING_STEPS:
+        reading = ending_at(readings_of(step, read, language), at + 1)
+        if reading is not None and reading.words.rstrip()[-1:].isalpha():
+            return True
+    return False
+
+
+@lru_cache(maxsize=256)
+def _without_dropped(text: str) -> tuple[str, tuple[int, ...]]:
+    """`text` without the lone accents this step drops, as `notation` judges them, and where
+    each of its characters stands in `text`."""
+    kept = tuple(at for at in range(len(text)) if not dropped_at(text, at))
+    return "".join(text[at] for at in kept), kept
+
+
+def _past_link(text: str, j: int, language: str) -> int:
+    """`j`, or the end of a link the links step removes from there ("Marasovic´https://…"),
+    past the accents this step drops right after it."""
+    for start, end in _links(text, language):
+        if start == j:
+            j = _skip_forward(text, end)
+            while text[j : j + 1] in ACCENTS and _is_dropped(text, j, None):
+                j = _skip_forward(text, j + 1)
+            return j
+    return j
+
+
+@lru_cache(maxsize=256)
+def _links(text: str, language: str) -> tuple[tuple[int, int], ...]:
+    """Where the links step removes text in a paragraph of `text` alone, in order."""
+    # the links step reads its text through this one's: the one local import of it here
+    from sci2audio.textprep.links import link_removals
+
+    return tuple(link_removals(text, BlockKind.PARAGRAPH, "", language))
 
 
 def _skip_forward(text: str, j: int) -> int:

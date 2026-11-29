@@ -183,11 +183,10 @@ def test_a_stray_accent_is_not_read() -> None:
     assert read("Noah A \u00b4\nSmith and \u02c7\nJ. Sinova") == "Noah A Smith and J. Sinova"
 
 
-@pytest.mark.parametrize("accent", ["\u00b4", "`"])
 @pytest.mark.parametrize("after", [" Swabha", ", Swabha", "", ") Swabha", "? Swabha"])
-def test_an_acute_or_grave_after_its_letter_is_not_read(accent: str, after: str) -> None:
-    assert edits_of(f"Marasovic{accent}{after}") == [
-        (Span(0, 9, 10), EditKind.REMOVE, "", f'accent mark "{accent}" without its letter not read')
+def test_an_acute_after_its_letter_is_not_read(after: str) -> None:
+    assert edits_of(f"Marasovic\u00b4{after}") == [
+        (Span(0, 9, 10), EditKind.REMOVE, "", 'accent mark "\u00b4" without its letter not read')
     ]
 
 
@@ -198,42 +197,45 @@ def test_an_acute_or_grave_after_its_letter_is_not_read(accent: str, after: str)
         "i\u02c6 acts",
         "x\u00af y",
         "Marasovic\u00a8 Swabha",
-        "a , ` b",  # a grave set apart stays: plain text uses it for quotes and code
-        "`word'",
-        "use `ls` and `cd` here",  # after an opening grave it may close a code span
+        "x\u2082\u00b4 y",  # a subscript digit is no superscript
     ],
 )
-def test_other_accents_after_a_letter_and_a_lone_grave_stay(printed: str) -> None:
+def test_other_accents_after_a_letter_stay(printed: str) -> None:
     assert edits_of(printed) == []
 
 
-def test_a_tex_quote_earlier_in_the_block_is_closed_and_leaves_the_grave_stray() -> None:
-    assert read("TeX ``quote'' and Marasovic` Swabha") == "TeX ``quote'' and Marasovic Swabha"
-    assert read("use `ls` and x` y") == "use `ls` and x y"
+_CODE = [
+    "$HOME", "-v", "~/bin", "./run.sh", ".git", "#include", "@user", "*args", "_private",
+    "<div>", "%d", "--help", "$ make", "(a, b)", "[x]", "{}", '"x"', "...", "!=", "==", ".",
+    "'", "don't", "it's", "print('hi')", "f('a')", "grep 'x' f",
+]  # fmt: skip
 
 
-def test_an_acute_next_to_a_grave_reads_the_same_on_a_second_run() -> None:
-    # the grave is no accent this step composes, so it hides no stray acute ("a ´` b")
+@pytest.mark.parametrize("language", ["en", "de"])
+@pytest.mark.parametrize(
+    "printed",
+    [
+        *(f"Set `{code}` first." for code in _CODE),
+        "Marasovic` Swabha", "Marasovic`, Swabha", "TeX ``quote'' and Marasovic` Swabha",
+        "i.e.` y", "5\u00b0` y", "f(x)` y", "5` y", "00X` y", "x (Smith, 2019)` y",
+        "see x`https://a.org/x", "a , ` b",
+    ],
+)  # fmt: skip
+def test_a_grave_is_read_as_on_main(printed: str, language: str) -> None:
+    # the grave half of #127 is split out: this step never drops a grave
+    document = make_document([(BlockKind.PARAGRAPH, printed)])
+    assert STEP.find(document, StepContext(language)) == []
+
+
+def test_an_acute_beside_a_grave_is_judged_as_beside_any_sign() -> None:
     assert read("a \u00b4` b") == "a ` b"
-    # an acute after a grave goes as on main, and the grave after its letter with it
-    assert read("a`\u00b4 b") == "a b"
-    assert read("(\u00b4` y") == "( y"
-    # but an acute between a letter and a grave stays, and so does the grave
-    assert read("x\u00b4` y") == "x\u00b4` y"
-    assert read("Smith\u00b4` said") == "Smith\u00b4` said"
+    assert read("a`\u00b4 b") == "a` b"
+    assert read("x\u00b4` y") == "x` y"
 
 
-@pytest.mark.parametrize("printed", ["i.e.` y", "5\u00b0` y", "50 %` y", "z.B.` y"])
-def test_a_grave_after_punctuation_or_a_sign_is_not_read(printed: str) -> None:
-    # another step reads what is before it as words ("that is"), and a second run finds
-    # the grave after a letter
-    assert read(printed) == printed.replace("`", "")
-
-
-def test_a_grave_after_a_subscript_digit_or_set_apart_stays() -> None:
-    assert read("x\u2082\u00b4 y") == "x\u2082\u00b4 y"  # a subscript is no superscript
-    assert read("a , ` b") == "a , ` b"
-    assert read("see `a (Smith, 2019)` and x` y") == "see `a (Smith, 2019)` and x y"
+def test_an_acute_glued_before_a_link_is_judged_as_after_the_link() -> None:
+    # the links step removes the link, after which a second run finds the acute at the end
+    assert read("Marasovic\u00b4https://a.org/x") == "Marasovichttps://a.org/x"
 
 
 def test_an_acute_after_a_superscript_digit_is_not_read() -> None:
@@ -242,13 +244,16 @@ def test_an_acute_after_a_superscript_digit_is_not_read() -> None:
     assert read("the m\u00b2\u00b4 here") == "the m\u00b2 here"
 
 
+def test_an_acute_after_a_digit_another_step_reads_as_words_is_not_read() -> None:
+    # "m3" is read "cubic metres", after which a second run finds the acute after a letter
+    assert read("It is 5 m3\u00b4 here.") == "It is 5 m3 here."
+    assert read("It is 3\u00b4 here.") == "It is 3\u00b4 here."
+
+
 def test_an_accent_after_a_letter_the_units_step_reads_as_words_is_not_read() -> None:
     # "00X" and a cedilla read "00 times" and the cedilla else, which a second run drops (#550)
     assert edits_of("00X\u00b8") == [
         (Span(0, 3, 4), EditKind.REMOVE, "", 'accent mark "\u00b8" without its letter not read')
-    ]
-    assert edits_of("00X` y") == [
-        (Span(0, 3, 4), EditKind.REMOVE, "", 'accent mark "`" without its letter not read')
     ]
 
 

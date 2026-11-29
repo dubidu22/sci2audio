@@ -4524,15 +4524,13 @@ expected = [
 ]
 
 [[case]]
-id = "an-acute-or-grave-after-its-letter-is-not-read"
+id = "an-acute-after-its-letter-is-not-read"
 audit = 0
 issue = 127
-goal = "A lone acute or grave right after a letter, with a space or punctuation after it, composes onto nothing and is not read (ruled by Colin, 26 Nov 2026: after a letter, only the acute and grave are dropped); a superscript digit counts as a letter ('R²´'), and an acute used as a prime before a bracket or a spaced sign goes too ('f´(x) = 2', 'x´ = 3'), as the ruling's 'white space or punctuation' reads."
+goal = "A lone acute right after a letter, with a space or punctuation after it, composes onto nothing and is not read (ruled by Colin, 26 Nov 2026); a superscript digit counts as a letter ('R²´'), and an acute used as a prime before a bracket or a spaced sign goes too ('f´(x) = 2', 'x´ = 3'), as the ruling's 'white space or punctuation' reads. The steps that read a name or a link beside it read it without the acute. A grave reads as on main: its half of the ruling is split out of this case."
 blocks = [
     { kind = "paragraph", text = "Ana Marasovic´ Swabha" },
     { kind = "paragraph", text = "Ana Marasovic´, Swabha" },
-    { kind = "paragraph", text = "Ana Marasovic` Swabha" },
-    { kind = "paragraph", text = "TeX ``quote'' and Marasovic` Swabha" },
     { kind = "paragraph", text = "As Marasovic´ (2019) showed, it holds." },
     { kind = "paragraph", text = "It is 3x (Smith, 2019) faster, as Marasovic´ (2019) showed." },
     { kind = "paragraph", text = "R²´ = 0.5" },
@@ -4540,13 +4538,14 @@ blocks = [
     { kind = "paragraph", text = "x´ = 3" },
     { kind = "paragraph", text = "As shown (Marasovic´, 2019), it holds." },
     { kind = "paragraph", text = "Smith´'s (2019) work holds." },
-    { kind = "paragraph", text = "It holds, i.e.` y and 3x`´ y." },
+    { kind = "paragraph", text = "See Marasovic´https://a.org/x here." },
+    { kind = "paragraph", text = "It is 5 m3´ here." },
+    { kind = "paragraph", text = "Ana Marasovic` Swabha, i.e.` y and 3x`´ y." },
+    { kind = "paragraph", text = "Set `$HOME` first, use `don't` and `print('hi')` here." },
 ]
 expected = [
     "Ana Marasovic Swabha",
     "Ana Marasovic, Swabha",
-    "Ana Marasovic Swabha",
-    "TeX ``quote'' and Marasovic Swabha",
     "As Marasovic showed, it holds.",
     "It is 3 times faster, as Marasovic showed.",
     "R squared equals 0.5",
@@ -4554,7 +4553,10 @@ expected = [
     "x equals 3",
     "As shown, it holds.",
     "Smith's work holds.",
-    "It holds, that is y and 3 times y.",
+    "See Marasovic here.",
+    "It is 5 cubic metres here.",
+    "Ana Marasovic` Swabha, that is` y and 3 times ` y.",
+    "Set `$HOME` first, use `don't` and `print('hi')` here.",
 ]
 
 [[case]]
@@ -4585,12 +4587,10 @@ goal = "A spacing accent after a letter another step reads as words ('00X¸', th
 blocks = [
     { kind = "paragraph", text = "00X¸" },
     { kind = "paragraph", text = "00X˘" },
-    { kind = "paragraph", text = "00X` y" },
     { kind = "paragraph", text = "ℓˇℓ" },
 ]
 expected = [
     "00 times",
     "00 times",
-    "00 times y",
     "lľ",
 ]
