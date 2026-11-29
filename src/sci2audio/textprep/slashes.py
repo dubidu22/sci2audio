@@ -18,7 +18,8 @@ then, so "Beispiel" and "unter"; "€/Monat" is "Euro/Monat"). German gender for
 printed, in any case and doubled ("Lehrer/innen", "Lehrer/Innen", "Kolleg/inn/en"; "ein/e"
 and "Lehrer/-innen" have no word after the slash). So are numbers, dates, units, links, paths
 and acronyms ("1998/2019", "km/h", "docs/kb", "TCP/IP"); the steps that read them run first
-and win where they edit.
+and win where they edit. A statistic read by name counts by its words as an abbreviation does:
+"Mai/χ²(1)=1" is "Mai und Chi-Quadrat …", as a second run reads "Mai/Chi-Quadrat" (#1328).
 Names glued to a slash before a bracket the citations step takes for a narrative citation's
 year stay as printed too ("Heydorn/Koneffke (1964)", "Smith/Jones (in press)", #455).
 """
@@ -214,9 +215,9 @@ def _spoken(parts: Sequence[str], said: Sequence[str]) -> str:
 
 
 class _View:
-    """The block's text with what the units and abbreviations steps read there put in, as a
-    second run sees it ("z. B./u. a." as "zum Beispiel/unter anderem"), and the way back to
-    the printed text."""
+    """The block's text with what the statistics, units and abbreviations steps read there put
+    in, as a second run sees it ("z. B./u. a." as "zum Beispiel/unter anderem"), and the way
+    back to the printed text."""
 
     def __init__(self, text: str, language: str) -> None:
         pieces: list[str] = []
@@ -258,16 +259,17 @@ class _View:
 
 
 def _readings(text: str, language: str) -> list[Reading]:
-    """The readings of the units and abbreviations steps, apart, the units step's where they
-    overlap, as it runs first."""
-    units = list(readings_of("units", text, language))
-    starts = [reading.start for reading in units]
-    taken = list(units)
-    for reading in readings_of("abbreviations", text, language):
-        at = bisect.bisect_right(starts, reading.start)
-        if (at and units[at - 1].end > reading.start) or (
-            at < len(units) and units[at].start < reading.end
-        ):
-            continue
-        taken.append(reading)
-    return sorted(taken, key=lambda reading: reading.start)
+    """The readings of the statistics, units and abbreviations steps, apart, the earlier
+    step's where they overlap, as the steps run in that order."""
+    taken: list[Reading] = []
+    starts: list[int] = []
+    for step in ("statistics", "units", "abbreviations"):
+        for reading in readings_of(step, text, language):
+            at = bisect.bisect_right(starts, reading.start)
+            if (at and taken[at - 1].end > reading.start) or (
+                at < len(taken) and taken[at].start < reading.end
+            ):
+                continue
+            taken.insert(at, reading)
+            starts.insert(at, reading.start)
+    return taken

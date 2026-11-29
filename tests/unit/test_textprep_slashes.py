@@ -63,6 +63,15 @@ def edits(text: str, language: str = "en") -> list[Edit]:
         # ... and "min" after "max" is no rate's word
         ("en", "Use the max/min values.", "Use the max and min values."),
         ("de", "Die Max/Min Werte.", "Die Max und Min Werte."),
+        # a statistic read by name counts by its words, as a second run reads it (#1328)
+        (
+            "de",
+            "am 3. Mai/\u03c7\u00b2(1)=1",
+            "am dritten Mai und Chi-Quadrat mit 1 Freiheitsgrad gleich 1",
+        ),
+        ("de", "Wert/\u03b7\u00b2=.10", "Wert und Eta-Quadrat gleich 0 Komma 1 0"),
+        ("en", "on 3 May/\u03c7\u00b2(1)=1", "on 3 May and chi-square of 1 equals 1"),
+        ("en", "value/\u03b7\u00b2=.10", "value and eta squared equals .10"),
     ],
 )
 def test_a_slash_between_words_is_read(language: str, printed: str, said: str) -> None:
