@@ -2002,6 +2002,37 @@ expected = [
 ]
 
 [[case]]
+id = "de-citations-a-numeric-list-that-holds-a-page"
+audit = 0
+issue = 625
+goal = "Eine Folge von Zahlenquellen, die eine Klammer mit Seite enthält, ist eine Liste (D-791): als Einschub geht sie ganz; wo der Satz sie braucht, werden ihre Glieder in gedruckter Folge gelesen, ein Glied mit Seite als 'Quelle 12, Seite 3' mit einem 'und' danach, damit die Seite nicht als Liste von Seiten klingt ('Quelle 12, Seite 3, und Quellen 4 und 5') (#625, D-668)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt [12, S. 3], [4] und [5] hier." },
+    { kind = "paragraph", text = "Es gilt [4], [12, S. 3] und [5] hier." },
+    { kind = "paragraph", text = "Es gilt [4], [5] und [12, S. 3] hier." },
+    { kind = "paragraph", text = "Es gilt [12, S. 3–5], [4] hier." },
+    { kind = "paragraph", text = "In [12, S. 3], [4] und [5] steht es." },
+    { kind = "paragraph", text = "In [4], [12, S. 3] und [5] steht es." },
+    { kind = "paragraph", text = "In [4], [5] und [12, S. 3] steht es." },
+    { kind = "paragraph", text = "In [12, S. 3], [4], [5] und [13, S. 7] steht es." },
+    { kind = "paragraph", text = "In [12, S. 3] und [4] steht es." },
+    { kind = "heading", text = "In [12, S. 3], [4] und [5]" },
+]
+expected = [
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "In Quelle 12, Seite 3, und Quellen 4 und 5 steht es.",
+    "In Quelle 4, Quelle 12, Seite 3, und Quelle 5 steht es.",
+    "In Quellen 4 und 5, und Quelle 12, Seite 3 steht es.",
+    "In Quelle 12, Seite 3, und Quellen 4 und 5, und Quelle 13, Seite 7 steht es.",
+    "In Quelle 12, Seite 3, und Quelle 4 steht es.",
+    "In Quelle 12, Seite 3, und Quellen 4 und 5",
+]
+
+[[case]]
 id = "de-links-a-join-word-after-a-removed-link"
 audit = 0
 issue = 257

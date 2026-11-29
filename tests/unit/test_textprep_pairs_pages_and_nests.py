@@ -264,11 +264,12 @@ def test_no_two_full_stops_after_an_abbreviation(language: str, printed: str, sa
         ("en", "Between [1], [2] or [3] it lies.", "Between references 1, 2 or 3 it lies."),
         ("de", "Es gilt [1], [2] oder [3] hier.", "Es gilt hier."),
         ("en", "As shown in [1], [2] or [3].", "As shown in references 1, 2 or 3."),
-        # what is no item: a page, a bracket glued to a word, a number glued after, maths; the
-        # brackets after it are an aside pair, which goes whole as an aside list of three
-        # after it does (#624 ruling; "references 4 and 5", "references 2 and 3" and
-        # "Quellen 5 und 6" were read before)
-        ("en", "It holds [12, p. 3], [4] and [5] here.", "It holds, here."),
+        # a numeric bracket with a page is an item: the aside list goes whole (#625; before, the
+        # page bracket went alone and "It holds, references 4 and 5 here." was left)
+        ("en", "It holds [12, p. 3], [4] and [5] here.", "It holds here."),
+        # what is no item: a bracket glued to a word, a number glued after, maths; the brackets
+        # after it are an aside pair, which goes whole as an aside list of three after it does
+        # (#624 ruling; "references 2 and 3" and "Quellen 5 und 6" were read before)
         # a letter glued after the list is read as its own word, as after one bracket ("[3]x",
         # #629); before #326 the pair read "3x" on run 1 and "3 times" on run 2
         ("en", "It holds [1], [2] and [3]x here.", "It holds x here."),
@@ -293,9 +294,37 @@ def test_a_list_of_citation_brackets_is_one_citation(
 
 
 @pytest.mark.parametrize(
+    ("language", "printed", "page", "not_a_reference"),
+    [
+        ("en", "Figure [2], [12, p. 3] and [4] show it.", "reference 12, page 3", "12, 3"),
+        ("en", "Figure [2], [4] and [12, p. 3] show it.", "reference 12, page 3", "12 and 3"),
+        ("de", "Abbildung [2], [12, S. 3] und [4] zeigen es.", "Quelle 12, Seite 3", "12, 3"),
+        ("de", "Abbildung [2], [4] und [12, S. 3] zeigen es.", "Quelle 12, Seite 3", "12 und 3"),
+    ],
+)
+def test_a_paged_bracket_read_as_a_pair_keeps_its_page(
+    language: str, printed: str, page: str, not_a_reference: str
+) -> None:
+    """A run whose first bracket is no citation reads its later brackets as D-668 pairs; a
+    paged one among them keeps its page word, so its page is never heard as a reference
+    (#625 review; what the whole run should read is #634)."""
+    said = read_all(printed, language)
+    assert page in said
+    assert not_a_reference not in said
+
+
+@pytest.mark.parametrize(
     ("printed", "named"),
     [
         ("It holds [1], [2] and [3] here.", 'list of numeric citations "[1], [2] and [3]"'),
+        (
+            "It holds [12, p. 3], [4] and [5] here.",
+            'list of numeric citations "[12, p. 3], [4] and [5]"',
+        ),
+        (
+            "As shown in [4], [12, p. 3] and [5].",
+            'citation "[4], [12, p. 3] and [5]" is part of',
+        ),
         ("As shown in [1], [2] and [3], it holds.", 'citation "[1], [2] and [3]" is part of'),
         # needed after "between" itself, it is named as a needed list is (#1298)
         ("Between [1] and [3] it lies.", 'citation "[1] and [3]" is part of'),

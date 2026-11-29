@@ -2542,6 +2542,38 @@ expected = [
 ]
 
 [[case]]
+id = "citations-a-numeric-list-that-holds-a-page"
+audit = 0
+issue = 625
+goal = "A run of numeric citation brackets that holds a bracket with a page is one list (D-791): as an aside it goes whole; where the sentence needs it, its items read in printed order, a paged item as 'reference 12, page 3' with an 'and' after it, so its page is not heard as a list of pages ('reference 12, page 3, and references 4 and 5') (#625, D-668)."
+blocks = [
+    { kind = "paragraph", text = "It holds [12, p. 3], [4] and [5] here." },
+    { kind = "paragraph", text = "It holds [4], [12, p. 3] and [5] here." },
+    { kind = "paragraph", text = "It holds [4], [5] and [12, p. 3] here." },
+    { kind = "paragraph", text = "It holds [12, pp. 3–5], [4] here." },
+    { kind = "paragraph", text = "As shown in [12, p. 3], [4] and [5]." },
+    { kind = "paragraph", text = "As shown in [4], [12, p. 3] and [5]." },
+    { kind = "paragraph", text = "As shown in [4], [5] and [12, p. 3]." },
+    { kind = "paragraph", text = "As shown in [12, p. 3], [4], [5] and [13, p. 7]." },
+    { kind = "paragraph", text = "As shown in [1, 2], [12, pp. 3–5]." },
+    { kind = "paragraph", text = "As shown in [12, p. 3] and [4]." },
+    { kind = "heading", text = "As shown in [12, p. 3], [4] and [5]" },
+]
+expected = [
+    "It holds here.",
+    "It holds here.",
+    "It holds here.",
+    "It holds here.",
+    "As shown in reference 12, page 3, and references 4 and 5.",
+    "As shown in reference 4, reference 12, page 3, and reference 5.",
+    "As shown in references 4 and 5, and reference 12, page 3.",
+    "As shown in reference 12, page 3, and references 4 and 5, and reference 13, page 7.",
+    "As shown in references 1 and 2, and reference 12, pages 3 to 5.",
+    "As shown in reference 12, page 3, and reference 4.",
+    "As shown in reference 12, page 3, and references 4 and 5",
+]
+
+[[case]]
 id = "links-a-join-word-after-a-removed-link"
 audit = 0
 issue = 257
