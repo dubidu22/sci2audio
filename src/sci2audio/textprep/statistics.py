@@ -31,15 +31,15 @@ from __future__ import annotations
 
 import bisect
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from functools import partial
 from types import MappingProxyType
 
-from sci2audio.core import Document, Edit, Span
+from sci2audio.core import Block, Document, Edit
 from sci2audio.textprep.characters import ACCENTS
-from sci2audio.textprep.citations import CitationStep
 from sci2audio.textprep.footnotes import unread_marks
-from sci2audio.textprep.links import LinkStep
+from sci2audio.textprep.furniture import hidden_removals, read_around
+from sci2audio.textprep.links import link_removals
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
     BEFORE_CI_THING,
@@ -194,47 +194,50 @@ class StatisticsStep(TextStep):
     def find(self, document: Document, context: StepContext) -> list[Edit]:
         find = partial(_found, language=context.language)
         marks = unread_marks(document, context)  # read as a second run reads, without them
-        claimed: dict[int, list[Span]] | None = None
+        hidden: dict[int, list[tuple[int, int]]] | None = None
         edits = []
         for index, block in enumerate(document.blocks):
             if not read_as_prose(block, context) or not block.text:
                 continue
             unread = marks.get(index, ())
             found: list[Candidate] = []
+            links: list[tuple[int, int]] | None = None
             for pieces in pieces_through_unread(block.text, find, unread):
-                # the runner settles each piece alone: one set aside beside a link or a
-                # citation would leave the others read, where the text without the hidden
-                # run, whose match is whole, has it all set aside (#567)
-                if len(pieces) > 1:
-                    if claimed is None:
-                        claimed = _claimed_before(document, context)
-                    if any(
-                        _claims(span, piece) for piece in pieces for span in claimed.get(index, ())
-                    ):
+                # the runner settles each piece alone: one set aside beside a link would
+                # leave the others read, where the text without the hidden run, whose match
+                # is whole, has it all set aside (#567)
+                if len(pieces) > 1 and Category.LINKS not in context.switched_off:
+                    if hidden is None:
+                        hidden = hidden_removals(document, context)
+                    if links is None:
+                        links = _link_spans(block, hidden.get(index, []), context.language)
+                    if any(_claims(span, piece) for piece in pieces for span in links):
                         continue
                 found += pieces
             edits += to_edits(index, found, self.id)
         return edits
 
 
-def _claimed_before(document: Document, context: StepContext) -> dict[int, list[Span]]:
-    """What the links and citations steps, which run before this one, claim, by block: an
-    edit of theirs wins over any of this step's that overlaps it. Their whole run is asked
-    for only once a hidden run cuts one of this step's readings in pieces, which is rare."""
-    claimed: dict[int, list[Span]] = {}
-    for step in (LinkStep(), CitationStep()):
-        if step.category in context.switched_off:
-            continue
-        for edit in step.find(document, context):
-            claimed.setdefault(edit.span.block, []).append(edit.span)
-    return claimed
+def _link_spans(
+    block: Block, hidden: Sequence[tuple[int, int]], language: str
+) -> list[tuple[int, int]]:
+    """Where the links step, which runs before this one and wins over it, removes text in
+    the block: its `link_removals`, asked of the text read around the hidden runs as that
+    step reads it, put back on the printed text. A dependency of this step on the links
+    step's rules, asked per block, only where a hidden run cuts a reading (#567)."""
+    text, kept = read_around(block.text, hidden)
+    return [
+        (kept[start], kept[end - 1] + 1 if end > start else kept[start])
+        for start, end in link_removals(text, block.kind, block.label, language)
+    ]
 
 
-def _claims(span: Span, piece: Candidate) -> bool:
-    """True if `span` and the piece claim the same text, as the runner decides it."""
-    if span.start == span.end == piece.start == piece.end:
+def _claims(span: tuple[int, int], piece: Candidate) -> bool:
+    """True if the span and the piece claim the same text, as the runner decides it."""
+    start, end = span
+    if start == end == piece.start == piece.end:
         return True
-    return span.start < piece.end and piece.start < span.end
+    return start < piece.end and piece.start < end
 
 
 def _is_german(language: str) -> bool:
