@@ -8,8 +8,10 @@ with enough on both sides to be a column; the items that do cross it cut the ban
 the same way. Inside each column found, the same cut into bands and columns is tried again,
 with "wide" now measured against that column, down to `column_depth` levels (#32, D-67): a
 block of two short columns of running text inside one column of the page is read one column
-after the other. A table's cells or a plot's labels inside a column leave a ragged edge and
-are not cut there. A column with no columns inside it is read from the top, row by row.
+after the other, justified or set ragged right (#865). A table's cells or a plot's labels
+inside a column leave a ragged edge and hold too few words a line, or too few words of
+letters, to be running text, and are not cut there. A column with no columns inside it is
+read from the top, row by row.
 
 A display formula set across both columns of a page leaves no white wide enough to cut it,
 so a gutter would run through it (#34). An equation number at the right edge of the text
@@ -23,6 +25,7 @@ from __future__ import annotations
 
 import bisect
 import math
+import re
 from dataclasses import dataclass
 
 from sci2audio.core import Box, Drawing, Picture, TextLine
@@ -608,18 +611,56 @@ def _read_column(
 
 
 def _running(band: list[Element], cuts: Cuts, size: float, settings: LayoutSettings) -> bool:
-    """True if each column the gutters (`cuts`) make in a band inside a column is running
-    text: `column_fill` of its letters in lines that start and end within `fill_slack` of
-    its edges (#32). The cells of a table, the labels of a plot and the words of one line
-    set apart leave a ragged edge, so they are still read row by row."""
+    """True if the columns the gutters (`cuts`) make in a band inside a column are running
+    text: each justified, `column_fill` of its letters in lines that start and end within
+    `fill_slack` of its edges (#32), or each set ragged right (#865). The cells of a table,
+    the labels of a plot and the words of one line set apart leave a ragged edge and hold
+    too few words a line, or too few words of letters, so they are still read row by row.
+    The columns of one block are set alike: a column of labels of even length is no
+    justified text beside a column of sentences (Hardt's Table 1)."""
     slack = settings.fill_slack * size
-    for column in _columns([e for e in band if e.line], cuts):
-        left = min((e.box.x0 for e in column), default=0.0)
-        right = max((e.box.x1 for e in column), default=0.0)
-        full = [e for e in column if e.box.x0 <= left + slack and e.box.x1 >= right - slack]
-        if not column or _text(full) < settings.column_fill * _text(column):
-            return False
-    return True
+    columns = _columns([e for e in band if e.line], cuts)
+    if not all(columns):
+        return False
+    edges = [(min(e.box.x0 for e in c), max(e.box.x1 for e in c)) for c in columns]
+    justified = all(
+        _text([e for e in c if e.box.x0 <= left + slack and e.box.x1 >= right - slack])
+        >= settings.column_fill * _text(c)
+        for c, (left, right) in zip(columns, edges, strict=True)
+    )
+    return justified or all(
+        _ragged(c, left, right, slack, settings)
+        for c, (left, right) in zip(columns, edges, strict=True)
+    )
+
+
+# a word of letters, as prose has: maybe in quotes or brackets, hyphenated or cut at the
+# line's end, followed by punctuation; not a number, a symbol or a piece of code
+_WORD = re.compile(
+    r"[(\"'\u2018\u201c\u201e]?[^\W\d_]+(?:[-'\u2019][^\W\d_]+)*-?[.,;:!?)\"'\u2019\u201c\u201d]*"
+)
+
+
+def _ragged(
+    column: list[Element], left: float, right: float, slack: float, settings: LayoutSettings
+) -> bool:
+    """True if the column's lines are running text set ragged right (#865): `column_fill`
+    of its letters in lines starting at its left edge, and as much in lines reaching
+    `full_line` of its width; `running_words` words a line on average, `running_letters`
+    of them words of letters. A table's cells start at one edge and may reach across, but
+    a label, a number or a line of code holds fewer words, or fewer words of letters."""
+    total = settings.column_fill * _text(column)
+    reach = left + settings.full_line * (right - left)
+    starts = [e for e in column if e.box.x0 <= left + slack]
+    long = [e for e in column if e.box.x1 >= reach]
+    words = [w for e in column if e.line for w in e.line.text.split()]
+    prose = [w for w in words if _WORD.fullmatch(w)]
+    return (
+        _text(starts) >= total
+        and _text(long) >= total
+        and len(words) >= settings.running_words * len(column)
+        and len(prose) >= settings.running_letters * len(words)
+    )
 
 
 def by_rows(elements: list[Element], overlap: float) -> list[Element]:

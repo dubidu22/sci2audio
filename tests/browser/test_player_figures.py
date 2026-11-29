@@ -5,8 +5,10 @@ axe passes in light, dark and German."""
 
 from __future__ import annotations
 
+import struct
 from pathlib import Path
 
+from epub_maker import Item, make_epub
 from pdf_maker import Rect, Text, make_pdf
 from playwright.sync_api import Page, Route, expect
 from test_player import listen_to
@@ -193,3 +195,64 @@ def test_an_image_that_failed_before_the_script_ran_is_hidden_too(
     expect(page.locator("#text .notice > p")).to_contain_text("Figure 1")
     page.unroute("**/static/player.js")
     page.unroute("**/figures/**")
+
+
+def lzw_gif(width: int, height: int, pixels: list[int]) -> bytes:
+    """A two-colour GIF the browser decodes: a clear code before each pixel keeps every LZW
+    code three bits wide, so no encoder is needed."""
+    codes = [code for pixel in pixels for code in (4, pixel)] + [5]
+    bits = sum(code << (3 * n) for n, code in enumerate(codes))
+    lzw = bits.to_bytes((3 * len(codes) + 7) // 8, "little")
+    screen = struct.pack("<HHBBB", width, height, 0x80, 0, 0) + b"\x00\x00\x00\xff\xff\xff"
+    frame = b"\x2c" + struct.pack("<HHHHB", 0, 0, width, height, 0)
+    return b"GIF89a" + screen + frame + b"\x02" + bytes([len(lzw)]) + lzw + b"\x00\x3b"
+
+
+# a 3 x 2 lossless WebP made here with cwebp from a PNG of six coloured pixels
+WEBP = bytes.fromhex(
+    "5249464638000000574542505650384c2b0000002f024000002f20102048576e43405074dd7202018274"
+    "e5e63f406c726c152848db80c5dd53b288fec7d50100"
+)
+
+
+def gif_and_webp_epub() -> bytes:
+    """Two figures whose pictures the manifest calls PNGs: a GIF of 3 x 2 and a WebP of 3 x 2."""
+    body = (
+        "<h1>One</h1><p>Text before the pictures.</p>"
+        '<figure><img src="images/a.png" alt="A chequered square"/>'
+        "<figcaption>Figure 1: A GIF.</figcaption></figure>"
+        "<p>Text between the pictures.</p>"
+        '<figure><img src="images/b.png" alt="Six coloured dots"/>'
+        "<figcaption>Figure 2: A WebP.</figcaption></figure><p>End.</p>"
+    )
+    items = [
+        Item("a", "images/a.png", "image/png", content=lzw_gif(3, 2, [0, 1] * 3), in_spine=False),
+        Item("b", "images/b.png", "image/png", content=WEBP, in_spine=False),
+    ]
+    return make_epub(
+        body, items=items, metadata="<dc:title>T</dc:title><dc:language>en</dc:language>"
+    )
+
+
+def test_a_gif_and_a_webp_picture_of_an_epub_show_in_their_notice_boxes(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#581: the browser gets each with the type its bytes have."""
+    page = signed_in
+    listen_to(page, live, tmp_path / "pictures.epub", gif_and_webp_epub())
+    at_rest(page)
+    figures = page.locator(FIGURE)
+    expect(figures).to_have_count(2)
+    shown = []
+    for n in range(2):
+        figures.nth(n).scroll_into_view_if_needed()
+        shown.append(
+            figures.nth(n).evaluate(
+                """async (i) => {
+                    if (!i.complete) await new Promise((r) => i.addEventListener('load', r));
+                    return [i.alt, i.naturalWidth, i.naturalHeight];
+                }"""
+            )
+        )
+    assert shown == [["A chequered square", 3, 2], ["Six coloured dots", 3, 2]]
+    assert not live.outside
