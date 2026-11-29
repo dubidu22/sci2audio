@@ -61,6 +61,10 @@ UNITS = Category.NUMBERS_AND_UNITS
         ("See Figure 2 A.", []),
         ("y = 2x + 1", []),
         ("The superm² rose.", []),
+        # #617: a range from a label's number ends the labels, as its "to" does on a second
+        # run; a panel letter glued after the range's end still belongs to the label
+        ("See Fig. 2 – 5 km here.", [(15, 17, "kilometres")]),
+        ("See Figures 2–3B.", []),
     ],
 )
 def test_english_units_readings(printed: str, said: list[tuple[int, int, str]]) -> None:

@@ -42,10 +42,9 @@ from types import MappingProxyType
 from sci2audio.core import Document, Edit
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents, unread_marks
 from sci2audio.textprep.notation import (
-    AFTER_A_POWER,
-    AFTER_A_POWER_OF_TEN,
     BRACKET_POWER,
     GLUED_MINUS,
+    POWER_RANGE,
     ROMAN,
     ROMAN_PART,
     RUN_SEP,
@@ -56,10 +55,10 @@ from sci2audio.textprep.notation import (
     WINDOW,
     Candidate,
     arrows,
+    english_ranges,
     exponent_words,
     fold,
     pick,
-    range_reason,
     roman_candidates,
     roman_value,
     text_before,
@@ -99,25 +98,7 @@ _UNSIGNED = r"\d+(?:\.\d+)?"
 # "←−0" is one arrow and a number (`arrows`, the first rule)
 _MINUS = re.compile(r"(?<![\w.,)\]}])(?:\u2212|(?<!\d)(?<!\d\s)\u2012)(?P<space> ?|\n)(?=\.?\d)")
 
-# --- N2 ranges ------------------------------------------------------------------------------
-# an en dash or figure dash, spaces allowed around it, or an em dash without spaces
-_DASH_RANGE = re.compile(r"(?<=\d)(?P<dash>\s*[\u2013\u2012]\s*|\u2014)(?=[\u2212-]?\.?\d)")
-# ... between a number's power and a power of ten: "10⁴–10⁶ K" is "10 to the power of 4 to
-# 10 to the power of 6 kelvin", as German reads it (#822); the power before it is read too
-# PDF text often prints that dash as a hyphen-minus: unspaced between two powers of ten it is
-# the range too ("10⁴-10⁶ K", #1243), while "10⁴ - 10⁶" and "2²-1" may be a difference, and
-# "110⁴", "3.10⁴" or "x10⁴" is no power of ten
-_POWER_RANGE = re.compile(
-    f"(?P<dash>(?:{AFTER_A_POWER})"
-    + r"(?:\s*[\u2013\u2012]\s*|\u2014)"
-    + f"|(?:{AFTER_A_POWER_OF_TEN})"
-    + r"-\n?)(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹])"
-)
-# a hyphen between two plain numbers that are not part of a longer chain
-_HYPHEN_RANGE = re.compile(
-    r"(?<![\w.,/:-])(?<!-\n)(?P<a>\d{1,4}(?:\.\d+)?)(?P<dash>-\n?)(?P<b>\d{1,4}(?:\.\d+)?)"
-    r"(?![\w/:-]|[.,]\d)"
-)
+# --- N2 ranges: `english_ranges` in notation, shared with the units step (#617) -------------
 
 # --- N3 four-digit counts -------------------------------------------------------------------
 # a glued "x" or "X" is let through, before a digit too: the units step may read it "times"
@@ -398,9 +379,9 @@ def find_numbers(text: str) -> list[Candidate]:
             *_iso_dates(text),
             *_unjoined(text, _roman_numerals(plain, text)),
             *_grouped_digits(text),
-            *_unjoined(text, _powers(text, plain), _POWER_RANGE),
+            *_unjoined(text, _powers(text, plain), POWER_RANGE),
             *_minus_signs(text),
-            *_ranges(text),
+            *english_ranges(text),
             *_unjoined(text, _trailing_zeros(text)),
             *_counts(text),
             *_ratios(text),
@@ -579,19 +560,6 @@ def _minus_signs(text: str) -> list[Candidate]:
         Candidate(m.start(), m.end(), "minus ", f'"{m[0].strip()}" before a number read as "minus"')
         for m in _MINUS.finditer(text)
     ]
-
-
-def _ranges(text: str) -> list[Candidate]:
-    found = []
-    for match in (*_DASH_RANGE.finditer(text), *_POWER_RANGE.finditer(text)):
-        start, end = match.span("dash")
-        found.append(Candidate(start, end, " to ", range_reason(text, start, end, "to")))
-    for match in _HYPHEN_RANGE.finditer(text):
-        if float(match["a"]) >= float(match["b"]):
-            continue  # "3-1" is a score or a code, not a range
-        start, end = match.span("dash")
-        found.append(Candidate(start, end, " to ", range_reason(text, start, end, "to")))
-    return found
 
 
 def _counts(text: str) -> list[Candidate]:
