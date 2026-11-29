@@ -596,6 +596,12 @@ class _Rules:
         self.signs_read_alone = frozenset({key[0] for key in said.signs} - {"=", "\u0338"})
         # the capital words of its names of squared statistics: never an author's name before
         # "(2019)" (#101)
+        # a unit's reading after a number: a year bracket after it is content, not a
+        # citation, before a second run too ("5 °C (2019)" as "5 degrees Celsius (2019)")
+        measured = words_of("units", "de" if language == "de" else "en")
+        self.measures = tuple(sorted(measured.measures, key=len, reverse=True))
+        ones = "|".join(map(re.escape, sorted(measured.ones, key=len, reverse=True)))
+        self.number_end = re.compile(rf"(?:\d|(?<!\w)(?:{ones}))\Z" if ones else r"\d\Z")
         self.read_words = frozenset(
             word for name in said.squared for word in name.split() if word[0].isupper()
         ) - {"R"}
@@ -1842,6 +1848,8 @@ class _Rules:
     def _names_before(self, text: str, position: int) -> str:
         """The name or "et al." right before a bracket of years, or "" if none."""
         before = self._as_said(text, position)
+        if self._after_a_measure(before):
+            return ""
         found = re.search(rf"({_LETTER}+-\n)?(\S+)\s*\Z", before)
         if not found:
             return ""
@@ -1874,6 +1882,21 @@ class _Rules:
         if self.words.name_leads is not None and not self._led_to_a_name(before[: found.start()]):
             return ""
         return joined
+
+    def _after_a_measure(self, before: str) -> bool:
+        """True if `before` ends with a unit as the units step reads it after a number ("5
+        degrees Celsius", "ein Kilogramm"): a bare year after a measurement is content
+        (D-57, #1329)."""
+        stripped = before.rstrip()
+        for measure in self.measures:
+            if not stripped.endswith(measure):
+                continue
+            head = stripped[: len(stripped) - len(measure)]
+            if head[-1:].isalpha():
+                continue  # "Smithmeter": part of a longer word; "5degrees" (of "5°C") is not
+            if self.number_end.search(head.rstrip()):
+                return True
+        return False
 
     def _as_said(self, text: str, position: int) -> str:
         """The text just before `position` (`_before`), with what the units step reads as

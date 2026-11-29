@@ -253,10 +253,11 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     letters = folded.replacement if folded and folded.kind in ("ligature", "math") else after
     letter, rest = _DOTLESS.get(letters[:1], letters[:1]), letters[1:]
     if letter.isascii() and letter.isalpha():
-        # after a letter another step reads as words ("2X´s" as "2 times ´s") the accent
-        # stands after the space those words leave, as a second run finds it (#1329)
+        # after a letter another step reads as words and a space ("2X´s" as "2 times ´s")
+        # the accent stands after that space, as a second run finds it (#1329); a unit's
+        # words end in its last letter ("5 kg´s" as "5 kilograms´s")
         inside_word = before.isalpha() and not (
-            language is not None and _read_as_words(text, k, language)
+            language is not None and _read_as_spaced_words(text, k, language)
         )
         if char == _CIRCUMFLEX and not (inside_word and letter.lower() in _VOWELS):
             return None  # "ˆj", "vˆy": a hat in maths (#98)
@@ -296,6 +297,15 @@ def _read_as_words(text: str, k: int, language: str) -> bool:
     if k < 0 or not text[k].isalpha():
         return False
     return ending_at(readings_of("units", text, language), k + 1) is not None
+
+
+def _read_as_spaced_words(text: str, k: int, language: str) -> bool:
+    """True if the letter at `k` is read by the units step as words with a space after
+    them ("X" as " times ")."""
+    if k < 0 or not text[k].isalpha():
+        return False
+    reading = ending_at(readings_of("units", text, language), k + 1)
+    return reading is not None and reading.words[-1:].isspace()
 
 
 def _read_by_another(text: str, i: int, j: int, language: str) -> bool:

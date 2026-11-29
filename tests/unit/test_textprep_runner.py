@@ -405,7 +405,7 @@ _ACCENT_PIECES = [
     "Smith\u00b4's (2019) ", "(2019) ", "et al.", "and", "said", "https://a.org/x",
     "TeX ``quote''", *_CODE_PIECES,
     # a unit or sign read as words before a bracket, and accents joined to a name (#1329)
-    "5 \u00b0C", "4\u00d7", "[2]", " [2]", "Garc\u00b4\u0131a", "s",
+    "5 \u00b0C", "4\u00d7", "[2]", " [2]", "Garc\u00b4\u0131a", "s", "5 kg", "10 kHz",
 ]  # fmt: skip
 _PIECES = st.lists(st.sampled_from(_ACCENT_PIECES), max_size=4).map("".join)
 # the accents dropped after a letter: the acute, and those after an X read as times
@@ -463,6 +463,8 @@ def _not_the_known_limit(case: tuple[str, str]) -> bool:
 @example(("\u00b4z.B.", "de"))  # #1329
 @example(("\u00b4Marasovic (2019)", "en"))  # #1329
 @example(("(Marasovic\u00b4, 2019)Lee", "en"))  # #1329: a citation glued to the next word
+@example(("the 5 kg\u00b4s mass", "en"))  # #1329: an apostrophe after a unit
+@example(("die 5 m\u00b4s", "de"))  # #1329
 def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str, str]):
     text, language = case
     first, second = _two_runs(text, language)
@@ -502,12 +504,41 @@ def test_an_accent_before_an_accent_and_a_letter_reads_the_same_twice(text: str)
     assert first == second
 
 
-@pytest.mark.parametrize(
-    ("text", "language"), [("[2]3x(Smith, 2019)", "en"), ("[2]3x(M\u00fcller, 2019)", "de")]
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "known limit (#1355): the units step judges a sign after a citation after a unit "
+        "from the printed unit, a second run from its words"
+    ),
 )
-def test_a_bracket_before_a_number_the_units_step_reads_never_fails(text: str, language: str):
+def test_a_sign_after_a_citation_after_a_unit_reads_the_same_twice():
+    first, second = _two_runs("It is 5 \u00b0C (Smith, 2019) > 3x here.", "en")
+    assert first == second
+
+
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [("It is 5 \u00b0C (2019) > 3x here.", "en"), ("Es sind 5 m (2019) > 3x hier.", "de")],
+)
+def test_a_sign_after_a_year_after_a_measurement_reads_the_same_twice(text: str, language: str):
+    # the year is content, kept on both runs, so both runs compare after it (#1329)
+    first, second = _two_runs(text, language)
+    assert first == second
+    assert "(2019)" in first[0]
+
+
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [
+        ("[2]3x(Smith, 2019)", "en"),
+        ("[2]3x(M\u00fcller, 2019)", "de"),
+        ("z.B.(M\u00fcller, 2019)00X(Smith, 2019) ", "de"),
+    ],
+)
+def test_the_citations_the_units_step_asks_about_never_fail(text: str, language: str):
     # the units step asks the citations step where a citation after "3x" goes, which must
-    # not ask the units step back about the "3" after "[2]" (#1329)
+    # not ask the units step back about the "3" after "[2]", and may ask whether "z.B."
+    # reads its full stop (#1329)
     first, second = _two_runs(text, language)
     assert first == second
 

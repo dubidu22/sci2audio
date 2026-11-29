@@ -4635,7 +4635,7 @@ expected = [
 id = "an-accent-beside-text-another-step-rewrites-reads-the-same-twice"
 audit = 0
 issue = 1329
-goal = "An accent next to text another step rewrites reads the same on both runs: an acute before a letter after an X read as times joins the letter, as after the space the reading leaves ('2X´s'); a year or numeric bracket after a unit or sign read as words is judged after those words, as a second run judges it ('5 °C (2019)', '4× [2]'); so '5 Pa (2019)' keeps its year after 'pascals'; an accent joined to its letter is that letter to the citations step ('´Marasovic (2019)', '(Garc´ıa, 2019)'); an accent before a citation glued to a word is not read, as a second run would join it to that word ('x¸(Smith, 2019)Lee')."
+goal = "An accent next to text another step rewrites reads the same on both runs: an acute before a letter after an X read as times joins the letter, as after the space the reading leaves ('2X´s'), but one after a unit read as words stays an apostrophe ('5 kg´s'); a year bracket after a measurement is content, not a citation, on both runs ('5 °C (2019)' keeps its year after 'degrees Celsius', as '5 Pa (2019)' after 'pascals'; D-57); a numeric bracket after a sign read as words is judged after those words, as a second run judges it ('4× [2]'); an accent joined to its letter is that letter to the citations step ('´Marasovic (2019)', '(Garc´ıa, 2019)'); an accent before a citation glued to a word is not read, as a second run would join it to that word ('x¸(Smith, 2019)Lee')."
 blocks = [
     { kind = "paragraph", text = "2X´s" },
     { kind = "paragraph", text = "5 °C´ (2019)" },
@@ -4650,11 +4650,23 @@ blocks = [
     { kind = "paragraph", text = "It held (Garc´ıa, 2019) here." },
     { kind = "paragraph", text = "As Garc´ıa (2019) showed." },
     { kind = "paragraph", text = "It is x¸(Smith, 2019)Lee here." },
+    { kind = "paragraph", text = "5 °F (2019)" },
+    { kind = "paragraph", text = "5 °C (2019a)" },
+    { kind = "paragraph", text = "5 °C (2019, 2020)" },
+    { kind = "paragraph", text = "5 Hz (2019)" },
+    { kind = "paragraph", text = "It was 5 degrees Celsius (2019) here." },
+    { kind = "paragraph", text = "As Celsius (1742) showed." },
+    { kind = "paragraph", text = "the 5 kg´s mass" },
+    { kind = "paragraph", text = "5 °C´s" },
+    { kind = "paragraph", text = "10 MB´s" },
+    { kind = "paragraph", text = "The 10 kHz´s band" },
+    { kind = "paragraph", text = "5°C (2019)" },
+    { kind = "paragraph", text = "a 5 m² (2019) area" },
 ]
 expected = [
     "2 times ś",
-    "5 degrees Celsius",
-    "5 degrees Celsius",
+    "5 degrees Celsius (2019)",
+    "5 degrees Celsius (2019)",
     "In 4 times",
     "In 4 times",
     "Ḿarasovic",
@@ -4665,4 +4677,16 @@ expected = [
     "It held here.",
     "As García showed.",
     "It is xLee here.",
+    "5 degrees Fahrenheit (2019)",
+    "5 degrees Celsius (2019a)",
+    "5 degrees Celsius (2019, 2020)",
+    "5 hertz (2019)",
+    "It was 5 degrees Celsius (2019) here.",
+    "As Celsius showed.",
+    "the 5 kilograms´s mass",
+    "5 degrees Celsius´s",
+    "10 megabytes´s",
+    "The 10 kilohertz´s band",
+    "5 degrees Celsius (2019)",
+    "a 5 square metre (2019) area",
 ]
