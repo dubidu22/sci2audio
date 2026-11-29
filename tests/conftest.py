@@ -78,6 +78,9 @@ def _benchmarks_off(config: pytest.Config) -> str | None:
 
 _LIMIT = pytest.StashKey[tuple[float, frozenset[str]]]()
 _SPENT = pytest.StashKey[float]()
+_FAILED = pytest.StashKey[bool]()
+# one bullet indented under "Exceptions"; [ \t] so a match never runs on past a blank line
+EXCEPTION = re.compile(r"^[ \t]+- `([^`]+)`(.*)$", re.M)
 
 
 def read_time_limit(rules: Path) -> tuple[float, frozenset[str]]:
@@ -89,7 +92,7 @@ def read_time_limit(rules: Path) -> tuple[float, frozenset[str]]:
     limit = re.search(r"at most \*\*(\d+(?:\.\d+)?) s\*\*", section)
     if limit is None:
         raise pytest.UsageError(f"{rules}: the Time limit section names no 'at most **N s**'")
-    exceptions = re.findall(r"^\s+- `([^`]+)`(.*)$", section, re.M)
+    exceptions = EXCEPTION.findall(section)
     for test_id, reason in exceptions:
         if not re.match(r":\s*\S", reason):  # an exception is spared only with its reason
             raise pytest.UsageError(f"{rules}: the exception {test_id} gives no reason")
@@ -112,7 +115,9 @@ def pytest_runtest_makereport(
     limit, exceptions = item.config.stash[_LIMIT]
     spent = item.stash.get(_SPENT, 0.0) + report.duration  # its setup counts (fixtures, PDFs)
     item.stash[_SPENT] = spent
-    if report.when != "teardown" or report.failed or spent <= limit:
+    if report.failed:  # a failed test is reported once, for its failure, not again for time
+        item.stash[_FAILED] = True
+    if report.when != "teardown" or item.stash.get(_FAILED, False) or spent <= limit:
         return report
     if item.get_closest_marker("slow") or item.get_closest_marker("benchmark"):
         return report

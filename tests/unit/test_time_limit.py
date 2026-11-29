@@ -6,8 +6,10 @@ slower system never fails on time."""
 
 from __future__ import annotations
 
+import importlib.util
 import re
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -67,6 +69,11 @@ def test_listed_cases(case):
     time.sleep(0.4)
 
 
+def test_over_and_failing():
+    time.sleep(0.4)
+    assert False
+
+
 @pytest.mark.slow
 def test_marked_slow():
     time.sleep(0.4)
@@ -76,6 +83,16 @@ def test_marked_slow():
 def test_marked_benchmark():
     time.sleep(0.4)
 """
+
+
+def conftest() -> ModuleType:
+    """tests/conftest.py as a module: tests/ is no package, so it is loaded from its file."""
+    spec = importlib.util.spec_from_file_location("conftest_of_tests", CONFTEST)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def made_up(pytester: pytest.Pytester, rules: str = MADE_UP_RULES) -> None:
@@ -90,7 +107,7 @@ def made_up(pytester: pytest.Pytester, rules: str = MADE_UP_RULES) -> None:
 def test_an_unmarked_test_over_the_limit_fails_the_run(pytester: pytest.Pytester) -> None:
     made_up(pytester)
     result = pytester.runpytest_subprocess("--time-limit", "tests.md")
-    result.assert_outcomes(passed=8, errors=2)
+    result.assert_outcomes(passed=8, failed=1, errors=2)
     result.stdout.fnmatch_lines(
         [
             "*ERROR at teardown of test_over *",
@@ -98,6 +115,8 @@ def test_an_unmarked_test_over_the_limit_fails_the_run(pytester: pytest.Pytester
             "*ERROR at teardown of test_over_with_its_setup *",
         ]
     )
+    # failed, and so reported once: no second report for its time
+    assert "ERROR at teardown of test_over_and_failing " not in result.stdout.str()
     for spared in ("test_fast", "test_listed", "test_marked_slow", "test_marked_benchmark"):
         assert f"ERROR at teardown of {spared} " not in result.stdout.str()
 
@@ -105,13 +124,13 @@ def test_an_unmarked_test_over_the_limit_fails_the_run(pytester: pytest.Pytester
 def test_without_the_option_nothing_is_timed(pytester: pytest.Pytester) -> None:
     made_up(pytester)
     result = pytester.runpytest_subprocess()
-    result.assert_outcomes(passed=8)
+    result.assert_outcomes(passed=8, failed=1)
 
 
 def test_the_limit_holds_under_xdist(pytester: pytest.Pytester) -> None:
     made_up(pytester)
     result = pytester.runpytest_subprocess("--time-limit", "tests.md", "-n", "2")
-    result.assert_outcomes(passed=8, errors=2)
+    result.assert_outcomes(passed=8, failed=1, errors=2)
 
 
 @pytest.mark.parametrize(
@@ -133,11 +152,17 @@ def test_rules_the_check_cannot_read_stop_the_run(pytester: pytest.Pytester, rul
 def test_every_exception_in_the_rules_names_a_test_that_exists() -> None:
     """A renamed or removed test would leave its exception behind, unseen, since a shard
     holds a third of the tests and an unknown name spares nothing."""
-    section = RULES.read_text(encoding="utf-8").split("\n## Time limit\n", 1)[1]
-    section = section.split("\n## ", 1)[0]
-    exceptions = re.findall(r"^\s+- `([^`]+)`: \S", section, re.M)
+    _, exceptions = conftest().read_time_limit(RULES)  # the check's own reading of the rules
     assert exceptions
     for exception in exceptions:
-        path, name = exception.split("::")
+        path, *scopes = exception.split("::")
         source = (ROOT / path).read_text(encoding="utf-8")
-        assert re.search(rf"^def {re.escape(name)}\(", source, re.M), exception
+        *classes, name = scopes
+        for scope in classes:
+            assert re.search(rf"^class {re.escape(scope)}\b", source, re.M), exception
+        assert re.search(rf"^\s*(async )?def {re.escape(name)}\(", source, re.M), exception
+
+
+def test_an_exception_bullet_never_runs_past_a_blank_line() -> None:
+    found = conftest().EXCEPTION.findall("- Exceptions:\n\n  - `a::b`: why\n")
+    assert found == [("a::b", ": why")]
