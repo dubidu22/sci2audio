@@ -36,7 +36,7 @@ from functools import partial
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit
-from sci2audio.textprep.characters import ACCENTS, dropped_accents
+from sci2audio.textprep.characters import ACCENTS, unread_accents
 from sci2audio.textprep.footnotes import unread_marks
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
@@ -196,19 +196,12 @@ class StatisticsStep(TextStep):
         for index, block in enumerate(document.blocks):
             if not read_as_prose(block, context) or not block.text:
                 continue
-            unread = [*marks.get(index, ()), *_dropped(block.text, context)]
+            # an accent dropped after a unit or a power read as words ("5 m\u00b8 = 3" as
+            # "5 metres = 3") is gone on a second run, so it hides no sign on the first
+            # (#1333); `through_unread` cannot judge it, as the units step reads through it
+            unread = [*marks.get(index, ()), *unread_accents(block.text, context)]
             edits += to_edits(index, through_unread(block.text, find, unread), self.id)
         return edits
-
-
-def _dropped(text: str, context: StepContext) -> list[tuple[int, int]]:
-    """The lone accents the characters step drops, judged with other steps' readings: one
-    after a unit or a power read as words ("5 m\u00b8 = 3" as "5 metres = 3", #1333) is
-    gone on a second run, so it hides no sign on the first. `through_unread` cannot judge
-    those, as the units step reads through it. With "Characters" switched off they are read."""
-    if Category.CHARACTERS in context.switched_off:
-        return []
-    return dropped_accents(text, context.language)
 
 
 def _is_german(language: str) -> bool:

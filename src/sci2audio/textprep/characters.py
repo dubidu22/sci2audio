@@ -118,6 +118,14 @@ def dropped_accents(text: str, language: str | None = None) -> list[tuple[int, i
     ]
 
 
+def unread_accents(text: str, context: StepContext) -> list[tuple[int, int]]:
+    """`dropped_accents` for a step that reads `text` as a second run does, without them
+    (#127, #1333); none while "Characters" is switched off, as the accents are then read."""
+    if UnicodeStep.category in context.switched_off:
+        return []
+    return dropped_accents(text, context.language)
+
+
 def joined_accents(text: str, language: str | None = None) -> list[tuple[int, int]]:
     """The spans of the spacing accents this step joins to the letter after them, in order:
     "Garc´ıa" reads "García", so a step that judges a word by its letters ("´Marasovic" a

@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 from core_strategies import documents, edits_on, overlaps, spans_in
-from hypothesis import example, given
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from sci2audio.core import (
@@ -450,6 +450,7 @@ def _not_the_known_limit(case: tuple[str, str]) -> bool:
 @example(("(Marasovic\u00b4, 2019)Lee", "en"))  # #1329: a citation glued to the next word
 @example(("the 5 kg\u00b4s mass", "en"))  # #1329: an apostrophe after a unit
 @example(("die 5 m\u00b4s", "de"))  # #1329
+@settings(deadline=None)  # two full runs of every step per example
 def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str, str]):
     text, language = case
     first, second = _two_runs(text, language)
@@ -498,6 +499,7 @@ _SIGNS = ["=", "<", ">", "\u2264", "\u2265", "\u2248", "\u00b1", "~", "\u00d7", 
     ).map("".join),
     st.sampled_from(["en", "de"]),
 )
+@settings(deadline=None)  # two full runs of every step per example
 def test_a_sign_after_a_dropped_accent_reads_the_same_twice(text: str, language: str):
     first, second = _two_runs(text, language)
     if first == second:
