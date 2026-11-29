@@ -9,6 +9,11 @@ view. Markdown and plain text show none: sci2audio keeps only the text file, not
 beside it (D-771 Q1). Nothing here takes a path from a request: the address names a block
 and an image by number, and everything else comes from the project's own records.
 
+A command-line job (`sci2audio listen`, #580) has no project and its folders are read-only
+to the server: its images come from the file `listen` was given, only while that file's
+SHA-256 still names the job's document, and each crop is rendered for its request and kept
+nowhere.
+
 Crops are kept in the project data folder's `figures/` (removed with the project, #470),
 under a name made from what they show, so a new analysis that moves a box never meets an old
 crop. A crop is written only while the project is still there (`DocumentStore.unchanged`,
@@ -30,6 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from sci2audio.app.config import file_id
 from sci2audio.core import BlockKind, Box, Document, Picture, SourceFormat
 from sci2audio.extraction import Region, extract_epub_picture, extract_pdf_regions
 
@@ -239,6 +245,42 @@ class Figures:
                             write_cached(folder, cache_name(document_id, region), data)
         data = rendered[0]
         return None if data is None else Image(data, PNG)
+
+    def outside_image(
+        self, document_id: str, document: Document, block: int, n: int, source: Path
+    ) -> Image | None:
+        """Image `n` of block `block` of a command-line job, or None (#580): `document` is
+        its working folder's record and `source` the file `listen` was given. Read only
+        while that file still is the one the record was made from, checked before and after
+        it is read (a file replaced meanwhile may have given another file's image), and
+        never kept: no folder of the job's is written, so there is no batch either."""
+        if document.content.source.sha256[:16] != document_id:
+            return None
+        found = [shown for shown in Catalog(document).images(block) if shown.n == n]
+        if not found:
+            return None
+        shown = found[0]
+        with self._lock(document_id):
+            if not source_matches(source, document_id):
+                return None
+            if shown.region is None:
+                picture = extract_epub_picture(source, shown.ref)
+                image = None if picture is None else Image(picture.data, picture.media_type)
+            else:
+                data = extract_pdf_regions(source, [shown.region])[0]
+                image = None if data is None else Image(data, PNG)
+            return image if source_matches(source, document_id) else None
+
+
+def source_matches(source: Path | None, document_id: str) -> bool:
+    """Whether `source` is still the file whose id is `document_id` (D-198): a file changed,
+    removed or unreadable since `listen` hashed it is not (#580)."""
+    if source is None:
+        return False
+    try:
+        return file_id(source) == document_id
+    except OSError:
+        return False
 
 
 def _following(catalog: Catalog, document_id: str, asked: Shown, folder: Path) -> list[Region]:

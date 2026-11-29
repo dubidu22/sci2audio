@@ -82,6 +82,7 @@ class Listening:
     work: Path
     folders: tuple[Path | None, ...]
     outside: bool
+    source: Path | None = None  # an outside job's file, for its figures only (#580)
 
 
 def move_old_folders(legacy: Path, root: Path) -> None:
@@ -228,7 +229,15 @@ class ServerState:
             job = next((j for j in self.config.outside if j.id == document_id), None)
             if job is None:
                 return None
-            return Listening(job.id, job.document, job.name, job.work, (job.folder,), outside=True)
+            return Listening(
+                job.id,
+                job.document,
+                job.name,
+                job.work,
+                (job.folder,),
+                outside=True,
+                source=job.source,
+            )
         found = self.store.get(document_id)
         if found is None:
             return None
