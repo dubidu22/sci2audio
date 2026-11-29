@@ -3024,6 +3024,30 @@ blocks = [
 ]
 expected = ["Cold atoms in orbit", "Jane Roe, Ann Lee, and Bo Kim", "Department of Physics, Example University", "AI Lab, Example City"]
 
+[[case]]
+id = "affiliation-marks-title-note-mark-before-a-subtitle"
+audit = 0
+issue = 586
+goal = "A raised mark glued to the title's last word does not open the author line, so a subtitle's mass numbers are read; the author and affiliation marks after it go."
+blocks = [
+    { kind = "paragraph", runs = ["A Study of Taurus", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "13" }, "CO and C", { sup = "18" }, "O maps"] },
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab"] },
+]
+expected = ["A Study of Taurus", "13CO and C18O maps", "Jane Roe", "AI Lab"]
+
+[[case]]
+id = "affiliation-marks-single-author-line-first"
+audit = 0
+issue = 586
+goal = "A title block that opens with a single author's line ('Jane Roe' and a raised mark) and no later author mark still opens the affiliations there."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab, Example City"] },
+]
+expected = ["Jane Roe", "AI Lab, Example City"]
+
 # Figure and table notices name the figure by its caption label as the caption reads it, on
 # both runs (#374, D-707): a range, a fraction, a power or a multiplier in the label is read
 # as in the caption. A formula notice keeps its printed number (#362: English unchanged).

@@ -42,7 +42,9 @@ rise the footnote marks use), that is no footnote mark, and that stands after a 
 before an affiliation (`_after_name`, `_before_affiliation`). A mark before an affiliation
 counts only after the author line: once a mark after a name (or a footnote mark after a
 name) has been seen in the title block, so a title's "¹³CO and C¹⁸O" keeps its mass
-numbers (#448). Numbers printed in the text's own size are
+numbers (#448). The title's note mark, the one mark after a name in the first paragraph and
+glued to its last word, opens no author line when a later paragraph holds an author mark, so
+a subtitle's "¹³CO" keeps its mass number (#586). Numbers printed in the text's own size are
 read ("1 Center for Neural Science"): nothing tells them from a number in the text.
 """
 
@@ -440,20 +442,25 @@ class AffiliationMarkStep(TextStep):
         items = document.content.items()
         edits = []
         authors = False  # affiliations follow the authors (#448)
-        for index in _title_block(document, items):
+        title_block = list(_title_block(document, items))
+        title_note = _title_note(document, items, title_block, footnote_marks)
+        for index in title_block:
             block = document.blocks[index]
             # a footnote mark stays with the footnotes step, which introduces its note
             taken = footnote_marks.get(index, [])
             line_starts = {offset for _, offset, _ in _lines(items, block)}
             # a footnote mark after a name (a corresponding author's) shows the author line too
             noted = sorted(
-                (start, end) for start, end in taken if _after_name(block.text, start, end)
+                (start, end)
+                for start, end in taken
+                if _after_name(block.text, start, end) and (index, start) != title_note
             )
             for start, end in _raised_marks(items, block, taken):
                 if noted and noted[0][0] < start:
                     authors = True
                 if _after_name(block.text, start, end):
-                    authors = True
+                    # the title's note mark is removed as before but opens no author line (#586)
+                    authors = authors or (index, start) != title_note
                 elif not (
                     authors and _before_affiliation(block.text, start, end, start in line_starts)
                 ):
@@ -486,6 +493,38 @@ def _title_block(document: Document, items: Mapping[str, tuple[Page, Item]]) -> 
             return
         if block.kind is BlockKind.PARAGRAPH:
             yield index
+
+
+def _title_note(
+    document: Document,
+    items: Mapping[str, tuple[Page, Item]],
+    title_block: list[int],
+    footnote_marks: Mapping[int, Collection[tuple[int, int]]],
+) -> tuple[int, int] | None:
+    """Where the title's note mark starts, as (block, offset): the one mark after a name in
+    the title block's first paragraph, glued to its last word ("Taurus¹"), when a later
+    paragraph holds a mark after a name, the author line. A first paragraph with no later
+    author mark is itself the author line ("Jane Roe¹" before "¹AI Lab", #586)."""
+    named = [
+        _named_marks(document.blocks[i], items, footnote_marks.get(i, [])) for i in title_block
+    ]
+    if not named or len(named[0]) != 1 or not any(named[1:]):
+        return None
+    text = document.blocks[title_block[0]].text
+    start, end = named[0][0]
+    if not text[start - 1 : start].isalpha() or text[end:].strip():
+        return None
+    return title_block[0], start
+
+
+def _named_marks(
+    block: Block, items: Mapping[str, tuple[Page, Item]], taken: Collection[tuple[int, int]]
+) -> list[tuple[int, int]]:
+    """The block's marks after a name, raised ones and footnote marks, in text order."""
+    raised = list(_raised_marks(items, block, taken))
+    return sorted(
+        (start, end) for start, end in [*taken, *raised] if _after_name(block.text, start, end)
+    )
 
 
 def _raised_marks(
