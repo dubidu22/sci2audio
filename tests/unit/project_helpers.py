@@ -6,6 +6,8 @@ import hashlib
 import os
 from pathlib import Path
 
+from sci2audio.app.chunks import CACHEDIR_TAG, CACHEDIR_TAG_TEXT, CHUNKS
+
 # The files of one working folder before #469. v1.1: the job's records, the copied file,
 # the analysis and the speech cache; v1.3 added the library's and the markers' records.
 V1_1 = {
@@ -74,3 +76,13 @@ def can_link(folder: Path) -> bool:
         return False
     probe.unlink()
     return True
+
+
+def marked(digest: dict[str, tuple[int, str]]) -> dict[str, tuple[int, str]]:
+    """`digest` of a project folder as a move leaves it: with the speech cache's
+    `CACHEDIR.TAG` (#531) when the folder has a speech cache. Only for the moved side;
+    a folder a move must leave alone is compared with `tree_digest` as it is."""
+    if not any(name.startswith(f"{CHUNKS}/") for name in digest):
+        return dict(digest)
+    tag = (len(CACHEDIR_TAG_TEXT), hashlib.sha256(CACHEDIR_TAG_TEXT).hexdigest())
+    return {**digest, f"{CHUNKS}/{CACHEDIR_TAG}": tag}

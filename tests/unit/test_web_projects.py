@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 
 import pytest
-from project_helpers import V1_3, can_link, old_folder, tree_digest
+from project_helpers import V1_3, can_link, marked, old_folder, tree_digest
 from web_helpers import (
     app_and_config,
     offline,  # noqa: F401 - fixture
@@ -46,7 +46,7 @@ def test_the_server_moves_the_old_folders_before_serving(tmp_path: Path) -> None
     app, config = app_and_config(tmp_path, legacy_root=legacy)
     listed = program(app, config).get("/api/v1/documents").json()
     assert [(d["id"], d["name"]) for d in listed] == [(project, "paper.pdf")]
-    assert tree_digest(config.work_root / project) == before
+    assert tree_digest(config.work_root / project) == marked(before)
     assert not legacy.exists()
 
 
@@ -164,3 +164,12 @@ def test_an_old_folder_that_is_a_link_is_never_listed_or_used(tmp_path: Path) ->
     stored = store.store("paper.pdf", io.BytesIO(data))
     assert stored.folder == root / project
     assert tree_digest(folder) == before
+
+
+def test_the_server_marks_every_project_s_speech_cache_at_start(tmp_path: Path) -> None:
+    """Caches from before #531 are marked for backups to skip before anything is served."""
+    _, config = app_and_config(tmp_path)
+    folder = old_folder(config.work_root, "00000000000000b1", V1_3)
+    assert not (folder / "chunks" / "CACHEDIR.TAG").exists()
+    app_and_config(tmp_path)
+    assert (folder / "chunks" / "CACHEDIR.TAG").is_file()

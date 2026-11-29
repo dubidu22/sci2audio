@@ -54,6 +54,7 @@ from sci2audio.app.chunks import (
     chunk_file,
     chunk_key,
     is_finished,
+    mark_cache,
     remove_partials,
 )
 from sci2audio.app.estimate import Estimate
@@ -469,6 +470,7 @@ class _Speech:
     durations: dict[str, float] = field(default_factory=dict)
     failed: dict[str, str] = field(default_factory=dict)
     failures_in_a_row: int = 0
+    marked: bool = False  # the cache's backup marks set after its first new chunk folder
 
     def speed(self) -> float | None:
         return self.estimate.speed()
@@ -1412,6 +1414,7 @@ def _speak(
                 needed[chunk.key] = len(chunk.utterance.text)
     except OSError as error:
         raise JobError(f"could not read the working folder: {error.strerror or error}") from error
+    mark_cache(work)  # a cache from before #531, or moved without its marks
     last_of_chapter = {chunk.chapter: index for index, chunk in enumerate(plan.chunks)}
     weights: Counter[int] = Counter()  # chapter -> its characters, cached chunks too
     for chunk in plan.chunks:
@@ -1508,6 +1511,9 @@ def _one(
     started = speech.clock()
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
+        if not speech.marked:
+            mark_cache(work)
+            speech.marked = True
         speed, letter_speed = speeds
         seconds = speak_to_wav(
             session, text, voice_id, path, speed=speed, letter_speed=letter_speed

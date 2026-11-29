@@ -14,16 +14,18 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from project_helpers import V1_1, V1_3, can_link, old_folder, old_library, tree_digest
+from project_helpers import V1_1, V1_3, can_link, marked, old_folder, old_library, tree_digest
 
 from sci2audio.app import config as config_module
 from sci2audio.app import projects
+from sci2audio.app.chunks import CACHEDIR_TAG, CHUNKS
 from sci2audio.app.job import JobBusyError
 from sci2audio.app.lock import file_lock, work_folder_lock
 from sci2audio.app.projects import (
     EARLIER,
     MIGRATE_LOCK,
     Moved,
+    mark_project_caches,
     migrate_all,
     migrate_one,
     project_folder,
@@ -58,7 +60,9 @@ def test_every_old_folder_moves_with_every_file(
     before = digests(legacy, ids)
     outcomes = migrate_all(legacy, root)
     assert [(o.id, o.moved) for o in outcomes] == [(i, Moved.MOVED) for i in ids]
-    assert {project: tree_digest(root / project) for project in ids} == before
+    assert {project: tree_digest(root / project) for project in ids} == {
+        project: marked(digest) for project, digest in before.items()
+    }
     assert not legacy.exists()  # the old root goes once it is empty
 
 
@@ -113,7 +117,7 @@ def test_a_busy_folder_stays_and_moves_next_time(legacy: Path, root: Path) -> No
     assert tree_digest(legacy / ID) == before
     assert project_folder(root, legacy, ID) == legacy / ID  # still used where it is
     assert migrate_one(legacy, root, ID).moved is Moved.MOVED
-    assert tree_digest(root / ID) == before
+    assert tree_digest(root / ID) == marked(before)
 
 
 def test_a_refused_rename_leaves_the_folder_where_it_is(
@@ -202,7 +206,7 @@ def test_across_file_systems_the_folder_is_copied_checked_then_removed(
     across_file_systems(legacy, monkeypatch)
     outcome = migrate_one(legacy, root, ID)
     assert outcome.moved is Moved.COPIED
-    assert tree_digest(root / ID) == before
+    assert tree_digest(root / ID) == marked(before)
     assert not (legacy / ID).exists()
     assert not (root / f"{projects.MOVING}{ID}").exists()
 
@@ -239,7 +243,7 @@ def test_the_same_files_already_there_are_removed_from_the_old_folder(
     before = tree_digest(root / ID)
     outcome = migrate_one(legacy, root, ID)
     assert outcome.moved is Moved.MERGED
-    assert tree_digest(root / ID) == before
+    assert tree_digest(root / ID) == marked(before)
     assert not (legacy / ID).exists()
 
 
@@ -402,7 +406,7 @@ def cut_run(folder: Path, case: str, count: int | None) -> int:
         after = tree_digest(root / ID)
         assert {name: after.get(name) for name in own} == own  # the new folder's own files
         if case in ("fast", "across"):
-            assert after == original  # nothing went to from-earlier-version
+            assert after == marked(original)  # nothing went to from-earlier-version
         return done[0]
 
 
@@ -439,7 +443,7 @@ def test_the_command_line_moves_its_file_s_old_folder_first(
     assert (
         work == tmp_path / "d" / "projects" / project == config_module.default_work_folder(source)
     )
-    assert tree_digest(work) == before
+    assert tree_digest(work) == marked(before)
     assert not (tmp_path / "c" / "jobs" / project).exists()
 
 
@@ -730,7 +734,7 @@ def test_r7_a_file_held_open_keeps_the_folder_where_it_is(legacy: Path, root: Pa
         assert tree_digest(old) == before
         assert project_folder(root, legacy, ID) == old
     assert migrate_one(legacy, root, ID).moved is Moved.MOVED
-    assert tree_digest(root / ID) == before
+    assert tree_digest(root / ID) == marked(before)
 
 
 def test_r8_the_terminal_says_how_many_projects_move(
@@ -786,7 +790,7 @@ def test_r11_a_copy_whose_commit_failed_is_thrown_away_next_time(
     monkeypatch.setattr(projects, "_rename", rename)
     assert migrate_one(legacy, root, ID).moved is Moved.MERGED
     assert not os.path.lexists(staging)
-    assert tree_digest(root / ID) == original
+    assert tree_digest(root / ID) == marked(original)
     assert not (legacy / ID).exists()
 
 
@@ -816,3 +820,105 @@ def test_a_linked_earlier_folder_is_never_compared_through(
     assert (legacy / ID / "position.json").read_bytes() == old
     assert tree_digest(outside) == before
     assert (new / "position.json").read_bytes() == b"new"
+
+
+# ---- the speech cache's backup marks (#531) ---------------------------------------------
+
+
+def test_a_moved_folder_s_speech_cache_is_marked(legacy: Path, root: Path) -> None:
+    ids = old_library(legacy, 2)
+    migrate_all(legacy, root)
+    for project in ids:
+        assert (root / project / CHUNKS / CACHEDIR_TAG).is_file()
+
+
+def test_a_folder_copied_across_file_systems_is_marked_after_the_copy(
+    legacy: Path, root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The copy has no tag and loses the macOS attribute; the move marks the copy."""
+    old_folder(legacy, ID)
+    across_file_systems(legacy, monkeypatch)
+    assert migrate_one(legacy, root, ID).moved is Moved.COPIED
+    assert (root / ID / CHUNKS / CACHEDIR_TAG).is_file()
+
+
+def test_a_merged_folder_is_marked(legacy: Path, root: Path) -> None:
+    old_folder(legacy, ID)
+    old_folder(root, ID)
+    assert migrate_one(legacy, root, ID).moved is Moved.MERGED
+    assert (root / ID / CHUNKS / CACHEDIR_TAG).is_file()
+
+
+def test_a_folder_that_is_not_moved_is_not_marked(legacy: Path, root: Path) -> None:
+    folder = old_folder(legacy, ID)
+    with work_folder_lock(folder):
+        assert migrate_one(legacy, root, ID).moved is Moved.SKIPPED
+    assert not (folder / CHUNKS / CACHEDIR_TAG).exists()
+
+
+def test_every_project_s_existing_speech_cache_is_marked_and_none_is_made(root: Path) -> None:
+    with_cache = old_folder(root, "00000000000000a1")
+    without = old_folder(root, "00000000000000a2", {"job.json": b"{}"})
+    other = old_folder(root, "preview")  # not a project: left as it is
+    mark_project_caches(root)
+    assert (with_cache / CHUNKS / CACHEDIR_TAG).is_file()
+    assert not (without / CHUNKS).exists()
+    assert not (other / CHUNKS / CACHEDIR_TAG).exists()
+
+
+def test_marking_the_caches_of_a_missing_or_unreadable_root_does_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mark_project_caches(tmp_path / "none")
+    assert not (tmp_path / "none").exists()
+
+    def refuse(path: Path) -> None:
+        raise OSError(13, "Permission denied")
+
+    monkeypatch.setattr(projects, "_scan", refuse)
+    old_folder(tmp_path / "projects", ID)
+    mark_project_caches(tmp_path / "projects")
+    assert not (tmp_path / "projects" / ID / CHUNKS / CACHEDIR_TAG).exists()
+
+
+def test_a_project_folder_that_is_a_link_is_never_marked_through(
+    root: Path, tmp_path: Path
+) -> None:
+    if not can_link(tmp_path):
+        pytest.skip("this user can't make links")
+    outside = old_folder(tmp_path / "outside", ID)
+    before = tree_digest(outside)
+    root.mkdir(parents=True)
+    os.symlink(outside, root / "00000000000000c1", target_is_directory=True)
+    mark_project_caches(root)
+    assert tree_digest(outside) == before
+    assert not (outside / CHUNKS / CACHEDIR_TAG).exists()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="junctions are a Windows thing")
+def test_a_project_folder_that_is_a_junction_is_never_marked_through(
+    root: Path, tmp_path: Path
+) -> None:
+    import _winapi  # type: ignore[import-not-found]
+
+    outside = old_folder(tmp_path / "outside", ID)
+    before = tree_digest(outside)
+    root.mkdir(parents=True)
+    _winapi.CreateJunction(str(outside), str(root / "00000000000000c1"))
+    mark_project_caches(root)
+    assert tree_digest(outside) == before
+    assert not (outside / CHUNKS / CACHEDIR_TAG).exists()
+
+
+def test_the_sweep_leaves_a_cache_holding_only_its_tag(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What a `sci2audio clean` running beside the sweep can leave: nothing to mark."""
+    emptied = old_folder(root, "00000000000000a3", {"job.json": b"{}"})
+    (emptied / CHUNKS).mkdir()
+    (emptied / CHUNKS / CACHEDIR_TAG).write_bytes(b"Signature: old")
+    full = old_folder(root, "00000000000000a4")
+    marked_folders: list[Path] = []
+    monkeypatch.setattr(projects, "mark_cache", marked_folders.append)
+    mark_project_caches(root)
+    assert marked_folders == [full]

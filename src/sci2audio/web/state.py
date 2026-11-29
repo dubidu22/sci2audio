@@ -19,7 +19,8 @@ import platformdirs
 from fastapi import Depends, Request
 
 from sci2audio.app import JobRunner, JobSettings, VoiceSource, kokoro_voice, load_settings
-from sci2audio.app.projects import Moved, migrate_all, real_folder
+from sci2audio.app.files import real_folder
+from sci2audio.app.projects import Moved, mark_project_caches, migrate_all
 from sci2audio.app.updates import STATE_NAME, UpdateCheck
 from sci2audio.output import BookKind, Ffmpeg
 from sci2audio.web.captures import CaptureBook
@@ -134,6 +135,7 @@ class ServerState:
     def __post_init__(self) -> None:
         if self.config.legacy_root is not None:
             move_old_folders(self.config.legacy_root, self.config.work_root)
+        mark_project_caches(self.config.work_root)
         self.store = DocumentStore(
             self.config.work_root,
             upload_limit=self.config.upload_limit,
