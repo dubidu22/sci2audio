@@ -1528,3 +1528,20 @@ def test_a_long_code_line_is_still_cut_to_fit_the_voice():
     assert " ".join(u.text for u in said) == f"{line} end()"
     assert said[-1].text == "end()"
     assert not said[-1].continues
+
+
+@pytest.mark.parametrize("brk", ["\r\n", "\r", "\n", "\u2028"])
+def test_a_code_block_is_cut_at_every_kind_of_line_break(brk):
+    text = f"a = 1{brk}b = 2{brk}{brk}c = 3"
+    document = make_document([(BlockKind.CODE, text)])
+    said = cut_utterances(document, apply_edits(document, []))
+    assert [u.text for u in said] == ["a = 1", "b = 2", "c = 3"]
+    assert [document.text_of(u.span) for u in said] == ["a = 1", "b = 2", "c = 3"]
+
+
+def test_a_line_break_inside_a_replacement_in_code_is_no_cut():
+    # a replacement is read whole (#292), as a sentence end inside one is no cut
+    document = make_document([(BlockKind.CODE, "a = f(x)\nb = 2")])
+    edit = Edit(Span(0, 4, 8), EditKind.REPLACE, "test", "test", replacement="f\nof x")
+    said = cut_utterances(document, apply_edits(document, [edit]))
+    assert [u.text for u in said] == ["a = f of x", "b = 2"]
