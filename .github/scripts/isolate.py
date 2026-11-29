@@ -130,9 +130,10 @@ def run() -> None:
         command = [
             sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q", "-rA",
             "-m", "browser", "--browser", browser, "--run-quarantined",
+            "--tracing", "retain-on-failure", "--screenshot", "only-on-failure",
             "--output", str(out / f"run-{number}"), f"--junitxml={junit}", *ids,
         ]  # fmt: skip
-        code = subprocess.run(command, check=False, env={**os.environ, "SHARD_PROBE": str(out / f"probe-{number}.txt")}).returncode  # noqa: S603 (no shell)
+        code = subprocess.run(command, check=False).returncode  # noqa: S603 (no shell)
         found = results(junit)
         done += 1
         for name, ending in found.items():
