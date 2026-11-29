@@ -772,8 +772,10 @@ def test_confidence_intervals_in_every_form_are_not_citations(text: str) -> None
 
 
 def test_a_bracket_joined_on_after_a_citation_is_still_a_citation() -> None:
-    # read as a pair since #257 (D-668), no longer "noise and reference 13 here."
-    assert read("noise [12] and [13] here.") == "noise references 12 and 13 here."
+    # an aside pair goes whole since #624 (read "noise references 12 and 13 here." since #257,
+    # D-668, and "noise and reference 13 here." before that); needed, both are read
+    assert read("noise [12] and [13] here.") == "noise here."
+    assert read("noise in [12] and [13] here.") == "noise in references 12 and 13 here."
 
 
 # ---- properties ------------------------------------------------------------------------------

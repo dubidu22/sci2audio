@@ -126,6 +126,9 @@ class CitationWords:
     # by `and_word`, a slash or nothing date something too: "(Frühjahr und Sommer 2019)",
     # "(Herbst/Winter 2019)", "(Stand März 2020)", "(Spring and Summer 2019)" (#588, #595)
     periods: frozenset[str] = frozenset()
+    # words that need two items: a run of citations after them is read even as an aside, as
+    # a pair after them is (#624 ruling, #111)
+    pair_words: frozenset[str] = frozenset()
 
 
 # a page: digits, or Roman numerals of the front matter ("S. XV", "pp. iv–vi", #455); no "d" or
@@ -185,6 +188,7 @@ WORDS: dict[str, CitationWords] = {
         periods=frozenset((
             "summer", "spring", "fall", "autumn", "winter", "semester", "term", "quarter",
         )),
+        pair_words=frozenset(["between", "both"]),
         joins=r"and|&",
         others=r"et\s+al\.",
         other_words=frozenset(["et", "al."]),
@@ -291,6 +295,7 @@ WORDS: dict[str, CitationWords] = {
             "haushaltsjahr", "geschäftsjahr", "berichtsjahr", "kalenderjahr", "schuljahr",
             "studienjahr",
         )),
+        pair_words=frozenset(["zwischen", "beide", "beiden"]),
         abbreviations=frozenset((
             "a.", "abb.", "abschn.", "al.", "aufl.", "b.", "bd.", "bspw.", "bzw.", "ca.", "d.",
             "d.h.", "dr.", "etc.", "evtl.", "f.", "ff.", "ggf.", "gl.", "h.", "hrsg.", "inkl.",
@@ -1384,10 +1389,10 @@ class _Rules:
             word not in self.words.before
             or any(before.lower().endswith(aside) for aside in self.words.asides)
         ) and not self._is_subject(text, at, end):
-            if listed is not None and self._needed_pair(node):
-                # an aside joined by "and" to a second bracket, which the "and" makes needed:
-                # both are needed, read as one ("noise [12] and [13]" is "noise references 12
-                # and 13", #257, D-668); an aside starts no sentence
+            if listed is not None and self._needed_pair(node, word, keys is not None):
+                # a pair after a word that needs two items ("both [1] and [3]", #624), or one
+                # that "or" or keys join, which "and" or "or" makes needed: both are needed,
+                # read as one (#257, D-668); an aside starts no sentence
                 spoken = self._spoken(inside)
                 reason = (
                     f'citations "{printed}" are part of the sentence: read as "{spoken}" (TP-04)'
@@ -1411,6 +1416,9 @@ class _Rules:
             if listed is not None:
                 # an aside list goes whole, as one bracket "[1–3]" does (#414, D-791)
                 what = "list of citation keys" if keys else "list of numeric citations"
+                if node.open in self._pair_joins:
+                    # one edit that names the pair as printed (#624 ruling, D-175)
+                    what = "pair of numeric citations"
             return [self._removed(text, node.open, end, what)]
         spoken = self._spoken(inside)
         if before.endswith("("):  # "( [53] discusses": no space after the bracket
@@ -1566,12 +1574,17 @@ class _Rules:
             return None
         return ahead
 
-    def _needed_pair(self, node: _Bracket) -> bool:
-        """True for a list of two items joined by "and", when "and" makes a citation after it
-        needed: then the first is needed too (#257, D-668); "or" as "and" does ("in [1] or
-        [3]", #622); an item may be a range of two brackets ("[1] or [3]–[5]", #1239)."""
+    def _needed_pair(self, node: _Bracket, word: str, keys: bool) -> bool:
+        """True for an aside list of two items joined by "or" ("[1] or [3]", #622) or of two
+        keys joined by "and" (#257, D-668), when the join word makes a citation after it
+        needed: then the first is needed too; an item may be a range of two brackets ("[1] or
+        [3]–[5]", #1239). Numbers joined by "and" are needed only after a `word` that needs
+        two items ("both [1] and [3]"); elsewhere they go whole, as an aside list of three
+        does (#624 ruling)."""
         join = self._pair_joins.get(node.open)
         if join is None:
+            return False
+        if join == "and" and not keys and word not in self.words.pair_words:
             return False
         word = self.words.and_word if join == "and" else self.words.or_word
         return word in self.words.before
