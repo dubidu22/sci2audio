@@ -1010,13 +1010,15 @@ expected = ["Er wurde im Lauf am Sonntag 3. Sieger.", "Fußnote 4. Laut Veransta
 id = "de-footnote-that-starts-with-a-unit"
 audit = 0
 issue = 566
-goal = "A note that starts with a unit keeps its introduction 'Fußnote 1.' on a second run: the number after 'Fußnote' is the note's, no ordinal before 'Grad' ('erster Grad'), printed or written by the footnote step; 'der 1. Grad' stays an ordinal (D-577)."
+goal = "A note that starts with a unit keeps its introduction 'Fußnote 1.' on a second run: the number after 'Fußnote' is the note's, no ordinal before 'Grad' ('erster Grad') or any other noun ('erster Teil'), printed or written by the footnote step; 'der 1. Grad' stays an ordinal (D-577)."
 language = "de"
 blocks = [
     { kind = "paragraph", runs = ["Es wurde warm.", { sup = "1" }, " Siehe Fußnote 2. Grad steht dort, der 1. Grad auch."] },
     { kind = "footnote", text = "1 °C reicht.", label = "1" },
+    { kind = "paragraph", runs = ["Es wurde gemessen.", { sup = "2" }] },
+    { kind = "footnote", text = "2 Teil der Daten.", label = "2" },
 ]
-expected = ["Es wurde warm.", "Fußnote 1. Grad Celsius reicht.", "Siehe Fußnote 2. Grad steht dort, der erste Grad auch."]
+expected = ["Es wurde warm.", "Fußnote 1. Grad Celsius reicht.", "Siehe Fußnote 2. Grad steht dort, der erste Grad auch.", "Es wurde gemessen.", "Fußnote 2. Teil der Daten."]
 
 # ---- #101 links and citations (TP-07, TP-03) ------------------------------------------------
 
