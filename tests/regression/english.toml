@@ -2551,6 +2551,7 @@ blocks = [
     { kind = "paragraph", text = "It holds [4], [12, p. 3] and [5] here." },
     { kind = "paragraph", text = "It holds [4], [5] and [12, p. 3] here." },
     { kind = "paragraph", text = "It holds [12, pp. 3–5], [4] here." },
+    { kind = "paragraph", text = "It holds [12, p. 3] and [4] here." },
     { kind = "paragraph", text = "As shown in [12, p. 3], [4] and [5]." },
     { kind = "paragraph", text = "As shown in [4], [12, p. 3] and [5]." },
     { kind = "paragraph", text = "As shown in [4], [5] and [12, p. 3]." },
@@ -2560,6 +2561,7 @@ blocks = [
     { kind = "heading", text = "As shown in [12, p. 3], [4] and [5]" },
 ]
 expected = [
+    "It holds here.",
     "It holds here.",
     "It holds here.",
     "It holds here.",

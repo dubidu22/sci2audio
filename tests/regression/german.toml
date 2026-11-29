@@ -2012,6 +2012,7 @@ blocks = [
     { kind = "paragraph", text = "Es gilt [4], [12, S. 3] und [5] hier." },
     { kind = "paragraph", text = "Es gilt [4], [5] und [12, S. 3] hier." },
     { kind = "paragraph", text = "Es gilt [12, S. 3–5], [4] hier." },
+    { kind = "paragraph", text = "Es gilt [12, S. 3] und [4] hier." },
     { kind = "paragraph", text = "In [12, S. 3], [4] und [5] steht es." },
     { kind = "paragraph", text = "In [4], [12, S. 3] und [5] steht es." },
     { kind = "paragraph", text = "In [4], [5] und [12, S. 3] steht es." },
@@ -2020,6 +2021,7 @@ blocks = [
     { kind = "heading", text = "In [12, S. 3], [4] und [5]" },
 ]
 expected = [
+    "Es gilt hier.",
     "Es gilt hier.",
     "Es gilt hier.",
     "Es gilt hier.",
