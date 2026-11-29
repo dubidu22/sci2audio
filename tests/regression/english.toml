@@ -1354,6 +1354,24 @@ blocks = [{ kind = "paragraph", text = "See Figure 2 A and Table 3 C; the lamp d
 expected = ["See Figure 2 A and Table 3 C; the lamp drew 5 amperes."]
 
 [[case]]
+id = "unit-after-a-label-range"
+audit = 0
+issue = 617
+goal = "A unit after a range that starts at a label's number is read on the first run, as a second run reads it after 'to': main read 'Section 3 to 2.5 m²', then 'square metres'. A label range without a unit reads as before (#617)."
+blocks = [
+    { kind = "paragraph", text = "We read Sec. 3 – 2.5 m² here." },
+    { kind = "paragraph", text = "We read Fig. 2 – 5 km/h here." },
+    { kind = "paragraph", text = "We read Section 3 – 2.5 m² here." },
+    { kind = "paragraph", text = "We read Sec. 3 – 5 here." },
+]
+expected = [
+    "We read Section 3 to 2.5 square metres here.",
+    "We read Figure 2 to 5 kilometres per hour here.",
+    "We read Section 3 to 2.5 square metres here.",
+    "We read Section 3 to 5 here.",
+]
+
+[[case]]
 id = "units-left-out"
 audit = 0
 issue = 68

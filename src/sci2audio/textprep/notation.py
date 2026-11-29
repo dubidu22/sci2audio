@@ -429,6 +429,43 @@ def range_reason(text: str, start: int, end: int, word: str) -> str:
     return f'range "{" ".join(printed.split())}" read with "{word}"'
 
 
+# --- English ranges (N2) -------------------------------------------------------------------
+# the numbers step reads the dash "to", and the units step ends a label list at it, as a
+# second run sees "to" there (#617): one rule for both
+# an en dash or figure dash, spaces allowed around it, or an em dash without spaces
+_DASH_RANGE = re.compile(r"(?<=\d)(?P<dash>\s*[–‒]\s*|—)(?=[−-]?\.?\d)")
+# ... between a number's power and a power of ten: "10⁴–10⁶ K" is "10 to the power of 4 to
+# 10 to the power of 6 kelvin", as German reads it (#822); the power before it is read too
+# PDF text often prints that dash as a hyphen-minus: unspaced between two powers of ten it is
+# the range too ("10⁴-10⁶ K", #1243), while "10⁴ - 10⁶" and "2²-1" may be a difference, and
+# "110⁴", "3.10⁴" or "x10⁴" is no power of ten
+POWER_RANGE = re.compile(
+    f"(?P<dash>(?:{AFTER_A_POWER})"
+    + r"(?:\s*[–‒]\s*|—)"
+    + f"|(?:{AFTER_A_POWER_OF_TEN})"
+    + r"-\n?)(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹])"
+)
+# a hyphen between two plain numbers that are not part of a longer chain
+_HYPHEN_RANGE = re.compile(
+    r"(?<![\w.,/:-])(?<!-\n)(?P<a>\d{1,4}(?:\.\d+)?)(?P<dash>-\n?)(?P<b>\d{1,4}(?:\.\d+)?)"
+    r"(?![\w/:-]|[.,]\d)"
+)
+
+
+def english_ranges(text: str) -> list[Candidate]:
+    """Each English range's dash read as " to " ("3–5" as "3 to 5")."""
+    found = []
+    for match in (*_DASH_RANGE.finditer(text), *POWER_RANGE.finditer(text)):
+        start, end = match.span("dash")
+        found.append(Candidate(start, end, " to ", range_reason(text, start, end, "to")))
+    for match in _HYPHEN_RANGE.finditer(text):
+        if float(match["a"]) >= float(match["b"]):
+            continue  # "3-1" is a score or a code, not a range
+        start, end = match.span("dash")
+        found.append(Candidate(start, end, " to ", range_reason(text, start, end, "to")))
+    return found
+
+
 # Roman numerals
 ROMAN = r"[IVX]{1,6}"
 # a hyphen, an en dash, an em dash or any other dash (the Unicode hyphens, the figure dash,
