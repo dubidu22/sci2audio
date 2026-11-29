@@ -351,6 +351,11 @@ def test_an_arrow_in_a_derivation_not_between_symbol_strings_keeps_its_logic_wor
         ("en", "so α∗ ⇒ β."),  # the star is α's
         ("en", "so (ab)∗ ⇒ β."),  # the group's
         ("de", "Wir schreiben ∗⇒ für den Abschluss."),
+        ("en", "the relation ∗⇒ holds."),
+        ("en", "let ∗⇒ be the closure."),
+        ("en", "training ∗⇒ inference."),
+        ("de", "sei ∗⇒ der Abschluss."),
+        ("de", "bezeichnet ∗⇒ den Abschluss."),
     ],
 )
 def test_a_named_starred_arrow_stays_as_printed(language: str, printed: str) -> None:
@@ -362,18 +367,19 @@ def test_a_named_starred_arrow_stays_as_printed(language: str, printed: str) -> 
 @pytest.mark.parametrize(
     ("language", "printed", "said"),
     [
-        ("en", "so the closure ∗⇒ the result.",
-         "so the closure derives in several steps the result."),
-        ("en", "So e.g. ∗⇒ x.", "So for example derives in several steps x."),
-        ("en", "So S ∗⇒[1] NP.", "So S derives in several steps NP."),
-        ("de", "Also z. B. ∗⇒ x hier.", "Also zum Beispiel ergibt in mehreren Schritten x hier."),
+        ("en", "so the closure ∗⇒ the result.", "so the closure ∗⇒ the result."),
+        ("en", "So e.g. ∗⇒ x.", "So for example ∗⇒ x."),  # "for example" is no symbol
+        ("en", "So S ∗⇒[1] NP.", "So S derives in several steps NP."),  # the citation goes
+        ("en", "In a derivation, S ∗⇒ aSb ⇒ aabb.",
+         "In a derivation, S derives in several steps aSb derives aabb."),  # a chain
+        ("de", "Also z. B. ∗⇒ x hier.", "Also zum Beispiel ∗⇒ x hier."),
     ],
 )  # fmt: skip
-def test_a_starred_arrow_in_a_derivation_derives_between_any_operands(
+def test_a_starred_arrow_is_judged_on_the_words_a_second_run_sees(
     language: str, printed: str, said: str
 ) -> None:
-    """The star alone makes the arrow a derivation's, so it is read under the
-    operand rules of every arrow, which a second run sees alike."""
+    """A starred arrow derives between symbol strings as a plain one does, judged on the words
+    a second run sees beside it; elsewhere it stays as printed on both runs."""
     first, second = runs_in_a_derivation(printed, language)
     assert first.endswith(said)
     assert second == first
@@ -465,7 +471,10 @@ def derivation_texts(draw: st.DrawFn) -> str:
 @given(derivation_texts(), st.sampled_from(["en", "de"]))
 @example("S ∗⇒ NP ⇒ aab", "en")
 @example("(S ∗⇒\u00adDet", "de")
-@example("A ∗⇒[1]∗⇒[1]A", "en")  # the second star follows a removed citation
+@example("A ∗⇒[1]∗⇒[1]A", "en")
+@example(
+    "In a derivation, S ∗⇒ aSb ⇒ aabb.", "en"
+)  # a starred arrow starts a chain  # the second star follows a removed citation
 @example("So e.g. ∗⇒ x.", "en")  # the abbreviation's words are an operand
 @example("So S ∗⇒[1] NP.", "en")  # the citation goes, NP is the operand
 @example("Also z. B. ∗⇒ x.", "de")
