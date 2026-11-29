@@ -429,6 +429,7 @@ def test_restore_writes_only_a_sealed_record_this_run_removed(listening: dict[st
     removed = client.delete(f"{url}/{listening['ids']['note']}").json()
     record = removed["record"]
     assert len(record["seal"]) == 64
+    flipped = "1" if record["seal"][-1] == "0" else "0"  # always another seal, never the same
     without = (work / CAPTURES).read_bytes()
     forged = {
         "type": "note",
@@ -446,7 +447,7 @@ def test_restore_writes_only_a_sealed_record_this_run_removed(listening: dict[st
         (removed["id"], {**record, "created": "yesterday"}),
         (removed["id"], {**record, "at": 2}),
         (removed["id"], {**record, "anchor": {**record["anchor"], "block": 999999}}),
-        (removed["id"], {**record, "seal": record["seal"][:-1] + "0"}),
+        (removed["id"], {**record, "seal": record["seal"][:-1] + flipped}),
         (listening["ids"]["mark"], record),  # another id
     ]
     for capture_id, body in refused:
@@ -457,7 +458,9 @@ def test_restore_writes_only_a_sealed_record_this_run_removed(listening: dict[st
     elsewhere = client.put(f"/api/v1/documents/{other}/captures/{removed['id']}", json=record)
     assert elsewhere.json()["error"] == "restore-unsealed"  # sealed for its own document
     huge = {**record, "anchor": {**record["anchor"], "text": "x" * 3_000_000}}
-    assert client.put(f"{url}/{removed['id']}", json=huge).status_code in (413, 422)
+    too_big = client.put(f"{url}/{removed['id']}", json=huge)
+    assert too_big.status_code in (413, 422)
+    assert too_big.json()["error"] in ("too-large", "invalid"), too_big.text
     assert client.put(f"{url}/{removed['id']}", json=record).status_code == 200
     assert (work / CAPTURES).read_bytes() == listening["bytes"]
 
