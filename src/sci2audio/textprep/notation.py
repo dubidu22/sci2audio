@@ -234,6 +234,16 @@ def through_unread(
     back onto the printed text, taking in the characters the Unicode step removes; a span with
     `unread` ranges inside is cut into the pieces beside them (`_around`), since an earlier
     step removes those ranges and a candidate over them would be set aside (#445)."""
+    return [piece for pieces in pieces_through_unread(text, rules, unread) for piece in pieces]
+
+
+def pieces_through_unread(
+    text: str,
+    rules: Callable[[str], list[Candidate]],
+    unread: Sequence[tuple[int, int]] = (),
+) -> list[tuple[Candidate, ...]]:
+    """`through_unread` with each candidate's pieces kept together, so a step can accept
+    or drop them as one (#567)."""
     skipped = {at for start, end in unread for at in range(start, end)}
     kept: list[int] = []
     at = 0
@@ -248,14 +258,14 @@ def through_unread(
             at += 1
     kept = [at for n, at in enumerate(kept) if not _stray_accent(text, kept, n)]
     if len(kept) == len(text):
-        return rules(text)
+        return [(candidate,) for candidate in rules(text)]
     read = "".join(text[i] for i in kept)
     kept.append(len(text))
     found = []
     for c in rules(read):
         start = kept[c.start]
         end = kept[c.end - 1] + 1 if c.end > c.start else kept[c.start]
-        found += _around(Candidate(start, end, c.replacement, c.reason), unread)
+        found.append(tuple(_around(Candidate(start, end, c.replacement, c.reason), unread)))
     return found
 
 
