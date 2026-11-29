@@ -8,15 +8,25 @@ finished when its WAV file is complete: the voice writes `<name>.part` and renam
 (`voices.write_wav`), so a run killed outright leaves at most a `.part` file, which the
 next run removes. Resuming is running the job again on the same working folder: every
 finished chunk is used again.
+
+The cache lives in the project folder in the user data folder, which backups include; it
+can always be made again, so every job marks it for backup tools to skip (#531): a
+`CACHEDIR.TAG` on every system, and on macOS the exclusion `tmutil addexclusion` sets.
 """
 
 from __future__ import annotations
 
 import contextlib
+import ctypes
+import functools
 import hashlib
 import json
+import os
+import plistlib
 import shutil
+import sys
 import wave
+from collections.abc import Callable
 from pathlib import Path
 
 from sci2audio.app.lock import work_folder_lock
@@ -24,6 +34,16 @@ from sci2audio.app.lock import work_folder_lock
 CHUNKS = "chunks"  # the cache's folder inside the working folder
 KEY_FORMAT = 1  # bump when anything else starts to change the sound
 _SAMPLE_WIDTH = 2  # 16-bit PCM (D-117)
+CACHEDIR_TAG = "CACHEDIR.TAG"  # https://bford.info/cachedir/
+_TAG = (
+    b"Signature: 8a477f597d28d172789f06886806bc55\n"
+    b"# This file is a cache directory tag created by sci2audio.\n"
+    b"# The speech cache can be made again; backups need not keep it.\n"
+    b"# For information about cache directory tags see https://bford.info/cachedir/\n"
+)
+# What `tmutil addexclusion` writes: a sticky exclusion that moves with the folder
+_EXCLUDE_NAME = b"com.apple.metadata:com_apple_backup_excludeItem"
+_EXCLUDE_VALUE = plistlib.dumps("com.apple.backupd", fmt=plistlib.FMT_BINARY)
 
 
 def chunk_key(
@@ -85,15 +105,74 @@ def remove_partials(work: Path) -> int:
     return removed
 
 
+def mark_cache(work: Path, *, make: bool = False) -> None:
+    """Mark the chunk cache for backup tools to skip, making its folder first if `make`.
+
+    A folder that is not there is left so (`sci2audio clean` then still finds no cache).
+    Never raises: a mark that cannot be set only means a backup keeps the cache.
+    """
+    folder = work / CHUNKS
+    if make:
+        with contextlib.suppress(OSError):
+            folder.mkdir(parents=True, exist_ok=True)
+    if not folder.is_dir():
+        return
+    with contextlib.suppress(OSError):
+        _write_tag(folder)
+    with contextlib.suppress(OSError):
+        _exclude_from_time_machine(folder)
+
+
+def _write_tag(folder: Path) -> None:
+    tag = folder / CACHEDIR_TAG
+    with contextlib.suppress(OSError):
+        if tag.read_bytes() == _TAG:
+            return
+    tag.write_bytes(_TAG)
+
+
+def _exclude_from_time_machine(folder: Path) -> None:
+    """OSError if macOS refuses; nothing on other systems (Windows has no general mark)."""
+    setxattr = _setxattr()
+    if setxattr is None:
+        return
+    name = os.fsencode(folder)
+    if setxattr(name, _EXCLUDE_NAME, _EXCLUDE_VALUE, len(_EXCLUDE_VALUE), 0, 0) != 0:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), str(folder))
+
+
+@functools.cache
+def _setxattr() -> Callable[..., int] | None:
+    """macOS's `setxattr(2)`; the standard library has `os.setxattr` on Linux only."""
+    if sys.platform != "darwin":
+        return None
+    try:
+        function = ctypes.CDLL(None, use_errno=True).setxattr
+    except (OSError, AttributeError):
+        return None
+    function.argtypes = [
+        ctypes.c_char_p,
+        ctypes.c_char_p,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_uint32,
+        ctypes.c_int,
+    ]
+    function.restype = ctypes.c_int
+    return function
+
+
 def cache_size(work: Path) -> int:
-    """The bytes the chunk cache takes (0 when there is none)."""
+    """The bytes the spoken chunks take (0 when there are none); the tag does not count."""
     folder = work / CHUNKS
     if not folder.is_dir():
         return 0
+    tag = folder / CACHEDIR_TAG
     total = 0
     for path in folder.rglob("*"):
         with contextlib.suppress(OSError):
-            if path.is_file():
+            if path.is_file() and path != tag:
                 total += path.stat().st_size
     return total
 

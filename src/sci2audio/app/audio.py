@@ -54,6 +54,7 @@ from sci2audio.app.chunks import (
     chunk_file,
     chunk_key,
     is_finished,
+    mark_cache,
     remove_partials,
 )
 from sci2audio.app.estimate import Estimate
@@ -1412,6 +1413,7 @@ def _speak(
                 needed[chunk.key] = len(chunk.utterance.text)
     except OSError as error:
         raise JobError(f"could not read the working folder: {error.strerror or error}") from error
+    mark_cache(work, make=bool(needed))
     last_of_chapter = {chunk.chapter: index for index, chunk in enumerate(plan.chunks)}
     weights: Counter[int] = Counter()  # chapter -> its characters, cached chunks too
     for chunk in plan.chunks:

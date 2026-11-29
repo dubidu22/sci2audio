@@ -62,6 +62,8 @@ The first time you make an audiobook, sci2audio asks to download the voices: the
 | The app's start-up log | `~/Library/Logs/sci2audio/app.log` | `%LOCALAPPDATA%\sci2audio\Logs\app.log` | `~/.local/state/sci2audio/log/app.log` |
 | Temporary job files | `~/Library/Caches/sci2audio` | `%LOCALAPPDATA%\sci2audio\Cache` | `~/.cache/sci2audio` |
 
+The speech cache (the spoken sentences kept for a quick rerun, often hundreds of MB per book) is the `chunks` folder in each document's folder, and sci2audio can always make it again, so each job marks it for backups to skip. On every system it holds a `CACHEDIR.TAG` file, the standard mark that backup tools such as Borg, restic (`--exclude-caches`) and Déjà Dup honour. On macOS it also gets the exclusion `tmutil addexclusion` sets, so Time Machine skips it. Windows has no comparable general mark, so there, exclude the folder in your backup tool if you want to. When a mark can't be set, the job goes on as usual.
+
 The privacy page in sci2audio lists the folders on your computer. Uninstalling removes the program only and keeps all of these; delete the folders by hand to remove them too.
 
 The start-up log holds when the app started and stopped, its version, whether it opened a window or the browser, and why it could not start. It holds no file names, no text and no requests. Attach it to a tester report if sci2audio does not start.
