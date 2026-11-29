@@ -24,7 +24,7 @@ from sci2audio.textprep import (
     spoken_text,
 )
 from sci2audio.textprep.abbreviations import _Removals
-from sci2audio.textprep.numbers_de import ordinal, year_words
+from sci2audio.textprep.numbers_de import _abbreviated_nouns, ordinal, year_words
 from sci2audio.textprep.statistics_de import say_decimal
 
 DE = StepContext("de")
@@ -242,6 +242,166 @@ def test_each_german_edit_quotes_the_printed_text() -> None:
 )
 def test_german_ordinal_guards_and_bounds(printed: str, said: str) -> None:
     assert read(NUMBERS, printed) == said
+
+
+# #1123: the shapes the mutation run of the German numbers rules found no test for. Each
+# guard is followed by a number it does not guard, which is still read; every text reads the
+# same on a second run of the whole chain
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # number words: ten and the teens in the thousands
+        ("am 10000. Tag", "am zehntausendsten Tag"),
+        # decimals
+        ("1−2,5", "1−2,5"),
+        ("10−412,5 und 1,5", "10−412,5 und 1 Komma 5"),
+        ("%.452,5 und 1,5", "%.452,5 und 1 Komma 5"),
+        ("Box.452,5 und 1,5", "Box.452,5 und 1 Komma 5"),
+        ("1-2,5- und 1,5", "1-2,5- und 1 Komma 5"),
+        ("1" + "0" * 23 + "-2,5", "1" + "0" * 23 + "-2 Komma 5"),
+        ("1:2,5: und 1,5", "1:2,5: und 1 Komma 5"),
+        ("1,0-1 und 1,5", "1,0-1 und 1 Komma 5"),
+        ("2,5:1: und 1,5", "2,5:1: und 1 Komma 5"),
+        ("Kapitel 1,500 m und 2,5 km", "Kapitel 1,500 m und 2 Komma 5 km"),
+        ("2,5µ", "2,5µ"),
+        ("2,5  m", "2 Komma 5 m"),
+        ("1.234abc und .45", "1.234abc und 0 Komma 4 5"),
+        ("1 %.1234 und .45", "1 %.1234 und 0 Komma 4 5"),
+        ("Es waren 2.5 und .45", "Es waren 2.5 und 0 Komma 4 5"),
+        ("1-\n.45 und = .5", "1- .45 und = 0 Komma 5"),
+        ("N = 0.123", "N = 0 Komma 1 2 3"),
+        ("N = 1.234 und = .5", "N = 1234 und = 0 Komma 5"),
+        # thousands, in round brackets with a space
+        ("1.234abc und 1.234", "1.234abc und 1234"),
+        ("%.1.234 und 1.234", "%.1.234 und 1234"),
+        ("Box.1.234 und 1.234", "Box.1.234 und 1234"),
+        ("M = 2.345 und 1.234", "M = 2 Komma 3 4 5 und 1234"),
+        ("(Projekt 12.345 (Müller, 2019))", "(Projekt 12 345 (Müller, 2019))"),
+        ("((a) 12.345)", "((a) 12 345)"),
+        ("((a)) 12.345)", "((a)) 12345)"),
+        ("(12.345 ((a))", "(12345 ((a))"),
+        ("12.345) (", "12345) ("),
+        ("(im Jahr 2.000)", "(im Jahr 2 000)"),
+        # years
+        ("im Jahr 1.100", "im Jahr 11 hundert"),
+        ("im Jahr 1.999", "im Jahr 19 hundert 99"),
+        ("x^2 bis 1.234", "x Quadrat bis 12 hundert 34"),
+        ("1 bis 1234", "1 bis 1234"),
+        ("die 1990er und im Jahr 1998", "die 19 hundert 90er und im Jahr 19 hundert 98"),
+        # ranges
+        ("N = 1-3", "N = 1 bis 3"),
+        ("3-1 und 1-3", "3-1 und 1 bis 3"),
+        ("1234-12.345", "1234 bis 12345"),
+        ("12 hundert 34-1234", "12 hundert 34-1234"),
+        ("12 hundert 34-1240", "12 hundert 34 bis 1240"),
+        ("12 hundert 345-1500", "12 hundert 345 bis 1500"),
+        ("x^2–1234 und 1–3", "x Quadrat–1234 und 1 bis 3"),
+        (
+            "15.12.1983 – 1 BvR 209/83, 1–3",
+            "fünfzehnter Dezember 19 hundert 83 – 1 BvR 209/83, 1 bis 3",
+        ),
+        # a label's points
+        ("bis 2.5 und Abbildung 1.2", "bis 2.5 und Abbildung 1 Punkt 2"),
+        (
+            "Kapitel 2.5 s und Abbildung 1.2-1.4",
+            "Kapitel 2.5 s und Abbildung 1 Punkt 2 bis 1 Punkt 4",
+        ),
+        # ordinals: the ending "v." asks for, a label's noun before a full stop
+        ("v. 5. Kapitel", "v. fünften Kapitel"),
+        ("vgl. 5. Kapitel.", "vgl. fünftes Kapitel."),
+        ("Kap 2. Kapitel", "Kap zweites Kapitel"),
+        ("am 3.=x", "am dritten=x"),
+        ("1.<x", "1.<x"),
+        # dates
+        ("2020-02-29", "neunundzwanzigster Februar 2020"),
+        ("2019-02-30 und 2019-03-12", "2019-02-30 und zwölfter März 2019"),
+        ("2019-03-12 x²", "2019-03-12 x²"),
+        ("am 12.03.2000", "am zwölften März 2000"),
+        ("am 29.2.", "am neunundzwanzigsten Februar"),
+        ("29.2.2019", "29.2.2019"),
+        ("am 31.4. und am 12.03.2019", "am 31.4. und am zwölften März 2019"),
+        ("seit 3.4.2019-5.4.2019", "seit 3.4.2019 bis fünften April 2019"),
+        ("seit 3.4.2019 - 5.4.2019", "seit 3.4.2019 - fünfter April 2019"),
+        ("3.-12.03.2019", "3.-12.03.2019"),
+        ("3–5.4. und am 3.4.", "3 bis 5.4. und am dritten April"),
+        ("1.–3.4.2020 und 12.03.2015", "1.–3.4.2020 und zwölfter März 2015"),
+        ("vom 3. – 5.4.2019 und am 3.5.2017", "vom 3. – 5.4.2019 und am dritten Mai 2017"),
+        ("3.4.2019-5.4. 1/12 und am 3.4.", "3.4.2019-5.4. 1 von 12 und am dritten April"),
+        ("am 3.4. 1/12 Tag und am 5.4.", "am 3.4. 1/12 Tag und am fünften April"),
+        ("%.3/4 und am 3.4. 1/2 Tag", "%.3/4 und am dritten April ein halb Tag"),
+        ("12.03.2019 1 und 2", "zwölfter März 2019 1 und 2"),
+        ("am 3.4. 1 und 2 und 12.03.2019", "am 3.4. 1 und 2 und zwölfter März 2019"),
+        ("am 3.4. ⇒ M und am 5.4.", "am 3.4. ⇒ M und am fünften April"),
+        ("am 3.4. ⇒ x = 1", "am 3.4. ⇒ x = 1"),
+        ("am 3.11. ⇒ M", "am 3.11. ⇒ M"),
+        (
+            "Kapitel I. Vom 3.4.2019-5.4. an.",
+            "Kapitel 1. Vom dritten April 2019 bis fünften April an.",
+        ),
+        # fractions
+        ("0/5", "0 von 5"),
+        ("5/5", "5 von 5"),
+        ("17/20 g und 1/2", "17/20 g und ein halb"),
+        ("2/3 m s⁻² und 1/2", "2/3 m s⁻² und ein halb"),
+        ("Az. 3/4", "Az. 3/4"),
+        # times and ratios: a clock time needs "Uhr" or a word such as "um" before it
+        ("1 bis 11:12", "1 bis 11 zu 12"),
+        ("1 und 11:12", "1 und 11 zu 12"),
+        ("dem und 13:30", "dem und 13 Uhr 30"),
+        ("10.45 und um 13:30 Uhr", "10.45 und um 13 Uhr 30"),
+        ("um 13:30 N und um 14:00 Uhr", "um 13:30 N und um 14 Uhr"),
+        ("um 13:30-1500 und um 14:00 Uhr", "um 13:30-1500 und um 14 Uhr"),
+        ("%.1:2 und 3:1", "%.1:2 und 3 zu 1"),
+        ("3:1 N und 2:1", "3:1 N und 2 zu 1"),
+        # powers
+        ("e^(−5)", "e hoch minus 5"),
+        ("1-310^2", "1 bis 310^2"),
+        ("1−10⁶", "1−10⁶"),
+        ("3 × 10−4⁻⁴", "3 × 10−4⁻⁴"),
+        ("2/3-x^2", "2/3-x Quadrat"),
+        ("10^2m und x^2", "10^2m und x Quadrat"),
+        ("5 m^2 und 2^10", "5 m^2 und 2 hoch 10"),
+        ("R² und x²", "R² und x Quadrat"),
+        ("pro m³ und x⁻¹", "pro m³ und x hoch minus 1"),
+        ("13:30 R^2", "13 zu 30 R Quadrat"),
+        ("13:30" + " " * 12 + "m^2", "13 zu 30 m Quadrat"),
+        ("13:30" + " " * 12 + "m²", "13 zu 30 m Quadrat"),
+        ("um 13:30 m^2 und x^2", "um 13:30 m^2 und x Quadrat"),
+        ("um 13:30 m² und x²", "um 13:30 m² und x Quadrat"),
+        # Roman numerals
+        ("Phase I/II", "Phase 1 und 2"),
+        ("x Abb. II", "x Abb. 2"),
+        ("Typ IIX und Kapitel IV", "Typ IIX und Kapitel 4"),
+        ("Kapitel I-3 und Kapitel IV", "Kapitel I-3 und Kapitel 4"),
+        ("Kapitel III — II und Kapitel IV", "Kapitel III — II und Kapitel 4"),
+        ("Kapitel IV.==1 und Kapitel V", "Kapitel IV.==1 und Kapitel 5"),
+        ("Kapitel I. Teil und Kapitel II", "Kapitel I. Teil und Kapitel 2"),
+        ("bis IV und Kapitel I – V", "bis IV und Kapitel 1 bis 5"),
+        ("Kapitel V – V", "Kapitel 5 – V"),
+        ("Kapitel II–II", "Kapitel II–II"),
+        ("Kapitel I– X = 3", "Kapitel 1 bis 10 = 3"),
+        # a "~" after a number read in words
+        ("1/2 ~ x und 3/4 ~ 2", "ein halb ~ x und 3 Viertel etwa 2"),
+        ("am 3. ~5 und 1/2 ~ 2", "am dritten ~5 und ein halb etwa 2"),
+        # court file numbers: more than one kept span
+        ("Az. 3-10 und Az. 4-11 und 1,5", "Az. 3-10 und Az. 4-11 und 1 Komma 5"),
+    ],
+)
+def test_german_number_rules_guards_and_bounds(printed: str, said: str) -> None:
+    assert read(NUMBERS, printed) == said
+
+
+def test_the_abbreviated_nouns_an_ordinal_reads_before() -> None:
+    # built once when the module loads, so a test of a reading cannot reach the function
+    assert _abbreviated_nouns() == {
+        "Aufl": "Auflage",
+        "Jh": "Jahrhundert",
+        "Jhd": "Jahrhundert",
+        "Jhdt": "Jahrhundert",
+        "Kap": "Kapitel",
+        "Abschn": "Abschnitt",
+        "Bd": "Band",
+    }
 
 
 # ---- the statistics step -----------------------------------------------------------------------
