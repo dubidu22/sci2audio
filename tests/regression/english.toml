@@ -1442,6 +1442,24 @@ blocks = [{ kind = "paragraph", text = "The 2x² term, 3x⁻² slope and 1x⁶ g
 expected = ["The 2x² term, 3x⁻² slope and 1x⁶ grew 3 times faster."]
 
 [[case]]
+id = "powers-after-an-abbreviation-or-a-unit"
+audit = 0
+issue = 564
+goal = "A letter's power after an abbreviation read as words ('e.g. x²') or after a unit the units step reads before it ('5 mg x²') is read on the first run, as a second run reads it after those words; a power the units step reads as part of a unit ('5 m²'), and one after a number ('e.g. 5 x²'), keep their reading."
+blocks = [
+    { kind = "paragraph", text = "Terms, e.g. x² and y." },
+    { kind = "paragraph", text = "We add 5 mg x² here." },
+    { kind = "paragraph", text = "Terms, e.g. 5 x² and y." },
+    { kind = "paragraph", text = "We add 5 m² here." },
+]
+expected = [
+    "Terms, for example x squared and y.",
+    "We add 5 milligrams x squared here.",
+    "Terms, for example 5 x² and y.",
+    "We add 5 square metres here.",
+]
+
+[[case]]
 id = "units-before-a-two-character-not-equal"
 audit = 0
 issue = 130
