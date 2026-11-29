@@ -4538,6 +4538,9 @@ blocks = [
     { kind = "paragraph", text = "R²´ = 0.5" },
     { kind = "paragraph", text = "f´(x) = 2" },
     { kind = "paragraph", text = "x´ = 3" },
+    { kind = "paragraph", text = "As shown (Marasovic´, 2019), it holds." },
+    { kind = "paragraph", text = "Smith´'s (2019) work holds." },
+    { kind = "paragraph", text = "It holds, i.e.` y and 3x`´ y." },
 ]
 expected = [
     "Ana Marasovic Swabha",
@@ -4549,6 +4552,9 @@ expected = [
     "R squared equals 0.5",
     "f(x) equals 2",
     "x equals 3",
+    "As shown, it holds.",
+    "Smith's work holds.",
+    "It holds, that is y and 3 times y.",
 ]
 
 [[case]]

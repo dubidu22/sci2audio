@@ -1,10 +1,11 @@
 """The step runner: which edits are accepted, set aside or switched off (#63, D-61, Q15)."""
 
+import re
 from dataclasses import replace
 
 import pytest
 from core_strategies import documents, edits_on, overlaps, spans_in
-from hypothesis import example, given
+from hypothesis import assume, example, given
 from hypothesis import strategies as st
 
 from sci2audio.core import (
@@ -385,6 +386,65 @@ def test_the_built_in_steps_never_fail_and_are_idempotent(document: Document) ->
     # a note read at its mark (#213) stays where the first run read it: its mark is gone
     # from the text the voice read, so the second run moves nothing (#307)
     assert [e for e in second.accepted if e.kind is EditKind.MOVE] == []
+
+
+# pieces around a lone acute or grave (#127, #550): what other steps read beside it (an X
+# read as times, abbreviations, units, citations, quotes and code) must see the text the
+# characters step leaves, or a second run reads differently
+_ACCENT_PIECES = [
+    "\u00b4", "`", "``", "''", "'", "'s", " ", " ", ",", ".", ";", "(", ")", "=", "<",
+    "x", "X", "3", "3x", "00X", "\u00b2", "R", "Marasovic", "Smith", "M\u00fcller", "MIT",
+    "i.e.", "e.g.", "cf.", "d.h.", "z.B.", "5\u00b0", "50 %", "5 \u20ac", "5 m",
+    # a citation with a space after it: one glued to the next word leaves what is before it
+    # glued to that word, as on main (an acute before such a citation then composes onto
+    # the next word's first letter on a second run)
+    "(Marasovic\u00b4, 2019) ", "(Smith`, 2019) ", "Marasovic\u00b4 (2019) ",
+    "Smith\u00b4's (2019) ", "(Smith, 2019) ", "(2019) ", "et al.", "and", "said",
+    "`ls`", "TeX ``quote''",
+]  # fmt: skip
+
+
+_PIECES = st.lists(st.sampled_from(_ACCENT_PIECES), max_size=4).map("".join)
+
+
+# the accents #127 and #550 drop: an acute or grave after a letter, a superscript digit or
+# an X read as times, and a grave after a sign or an abbreviation's full stop. One set apart
+# was dropped before them (#67), and one before a letter composes onto it (#1329's kind:
+# an acute before "z.B." stays before "zum Beispiel", then composes onto its "z")
+def _new_case(parts: tuple[str, str, str]) -> bool:
+    before, accent, after = parts
+    last = before[-1:]
+    if not last or last.isspace() or after[:1].isalnum():
+        return False
+    if re.search(r"\u00b4[^\W_]", before + accent + after):
+        return False  # an acute anywhere before a letter or digit composes onto it
+    return accent == "`" or last.isalpha() or last == "\u00b2"
+
+
+@given(
+    st.tuples(_PIECES, st.sampled_from(["\u00b4", "`"]), _PIECES).filter(_new_case).map("".join),
+    st.sampled_from(["en", "de"]),
+)
+@example("(Marasovic\u00b4, 2019)", "en")
+@example("i.e.` y", "en")
+@example("3x`\u00b4 y", "en")
+@example("see `a (Smith, 2019)` and x` y", "en")
+@example("Smith\u00b4's (2019) work", "en")
+def test_a_lone_accent_never_makes_a_second_run_read_differently(text: str, language: str):
+    if _reads_the_same_twice(text, language):
+        return
+    # a text that reads differently without its accents too ("5°(2019)") is no case of this
+    assume(_reads_the_same_twice(text.replace("\u00b4", "").replace("`", ""), language))
+    pytest.fail(f"{text!r} reads differently on a second run, and only with its accents")
+
+
+def _reads_the_same_twice(text: str, language: str) -> bool:
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    context = StepContext(language)
+    script = run_steps(document, context, strict=True).script()
+    rebuilt = rebuilt_from_script(document, script)
+    second = run_steps(rebuilt, context, strict=True)
+    return render_blocks(rebuilt, second.script()) == render_blocks(document, script)
 
 
 def render_blocks(document: Document, script) -> list[str]:

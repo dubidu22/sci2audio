@@ -212,13 +212,28 @@ def test_a_tex_quote_earlier_in_the_block_is_closed_and_leaves_the_grave_stray()
     assert read("use `ls` and x` y") == "use `ls` and x y"
 
 
-def test_an_acute_next_to_a_grave_is_judged_as_on_main() -> None:
+def test_an_acute_next_to_a_grave_reads_the_same_on_a_second_run() -> None:
     # the grave is no accent this step composes, so it hides no stray acute ("a ´` b")
     assert read("a \u00b4` b") == "a ` b"
-    # but beside a letter they keep each other, or a second run drops the one left
-    assert read("a`\u00b4 b") == "a`\u00b4 b"
+    # an acute after a grave goes as on main, and the grave after its letter with it
+    assert read("a`\u00b4 b") == "a b"
+    assert read("(\u00b4` y") == "( y"
+    # but an acute between a letter and a grave stays, and so does the grave
     assert read("x\u00b4` y") == "x\u00b4` y"
     assert read("Smith\u00b4` said") == "Smith\u00b4` said"
+
+
+@pytest.mark.parametrize("printed", ["i.e.` y", "5\u00b0` y", "50 %` y", "z.B.` y"])
+def test_a_grave_after_punctuation_or_a_sign_is_not_read(printed: str) -> None:
+    # another step reads what is before it as words ("that is"), and a second run finds
+    # the grave after a letter
+    assert read(printed) == printed.replace("`", "")
+
+
+def test_a_grave_after_a_subscript_digit_or_set_apart_stays() -> None:
+    assert read("x\u2082\u00b4 y") == "x\u2082\u00b4 y"  # a subscript is no superscript
+    assert read("a , ` b") == "a , ` b"
+    assert read("see `a (Smith, 2019)` and x` y") == "see `a (Smith, 2019)` and x y"
 
 
 def test_an_acute_after_a_superscript_digit_is_not_read() -> None:

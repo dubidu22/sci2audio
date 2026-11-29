@@ -21,6 +21,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import replace
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, FurnitureRole, Span, TextLine
+from sci2audio.textprep.characters import dropped_accents
 from sci2audio.textprep.placeholders import notice_read
 from sci2audio.textprep.steps import ANY_LANGUAGE, Category, Stage, StepContext, TextStep
 
@@ -150,6 +151,26 @@ def hidden_removals(document: Document, context: StepContext) -> dict[int, list[
     for edit in HiddenRunStep().find(document, context):
         removals.setdefault(edit.span.block, []).append((edit.span.start, edit.span.end))
     return removals
+
+
+def unread_spans(document: Document, context: StepContext) -> dict[int, list[tuple[int, int]]]:
+    """`hidden_removals`, and the lone accents the Unicode step drops (#127), by block, in
+    order: the links and citations steps read the text without them, as a second run does,
+    so an accent after a name ("(Marasovic\u00b4, 2019)") or between two citations hides nothing
+    that a second run finds. With "Characters" switched off the accents are read."""
+    spans = hidden_removals(document, context)
+    if Category.CHARACTERS in context.switched_off:
+        return spans
+    for index, block in enumerate(document.blocks):
+        hidden = spans.get(index, [])
+        accents = [
+            (start, end)
+            for start, end in dropped_accents(block.text)
+            if not any(skip_start <= start < skip_end for skip_start, skip_end in hidden)
+        ]
+        if accents:
+            spans[index] = sorted([*hidden, *accents])
+    return spans
 
 
 def read_around(text: str, unread: Sequence[tuple[int, int]]) -> tuple[str, list[int]]:

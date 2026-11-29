@@ -309,7 +309,8 @@ def _stray_accent(text: str, kept: list[int], n: int) -> bool:
     before = text[kept[n - 1]] if n else ""
     earlier = text[kept[n - 2]] if n > 1 else ""
     after = text[kept[n + 1]] if n + 1 < len(kept) else ""
-    return is_stray(text, kept[n], before, after, earlier=earlier)
+    later = text[kept[n + 2]] if n + 2 < len(kept) else ""
+    return is_stray(text, kept[n], before, after, earlier=earlier, later=later)
 
 
 # a German court's file number ("VI ZR 8/14", "1 BvR 209/83", "3-10 O 86/12"): a chamber
