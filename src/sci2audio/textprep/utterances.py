@@ -24,6 +24,11 @@ highlight the original words (OU-02). The voice only ever gets the text, never a
   item); with none after it, it leads nothing read with it and is left out, so a block of only
   "-" gives no utterance. A part of a cut sentence with nothing to say is left out too (its
   text stays inside the sentence's span on the page).
+- A code block read as printed (its notice switched off, #292): each printed line is a
+  sentence of its own, so it gets the sentence pause after it, and the prose rules above do
+  not cut inside a line. A line with nothing to say (empty, or only a bracket) gives no
+  utterance and leads no line after it. A code block read as its notice is one line, so
+  its notice reads as before.
 - A section number alone ("1.", "2.1.") starts the sentence of its title ("1. Introduction");
   its full stop ends nothing (D-719).
 - When a step removed printed text that ended the sentence, the sentence ends there even after
@@ -78,7 +83,7 @@ from dataclasses import dataclass, field
 from functools import cache
 from itertools import pairwise
 
-from sci2audio.core import Document, ScriptPiece, Span
+from sci2audio.core import BlockKind, Document, ScriptPiece, Span
 from sci2audio.textprep.readings import words_of
 from sci2audio.textprep.spoken import spoken_text, unspoken
 from sci2audio.textprep.wordlists import abbreviations, clause_openers, opens_sentence, units
@@ -283,7 +288,11 @@ def cut_utterances(
             utterances.append(Utterance("", run_or_pause.span, pause=True))
             continue
         run = run_or_pause
-        for start, end in _leading(run.text, _sentences(run, abbreviations, language)):
+        if document.blocks[run.block].kind is BlockKind.CODE:
+            sentences = _lines(run)
+        else:
+            sentences = _leading(run.text, _sentences(run, abbreviations, language))
+        for start, end in sentences:
             continues = False  # the sentence's first utterance starts it
             for a, b in _fitted(run, start, end, max_chars, openers, pairs, readings):
                 if unspoken(run.text[a:b]):
@@ -292,6 +301,22 @@ def cut_utterances(
                     utterances.append(utterance)
                     continues = True
     return tuple(utterances)
+
+
+# where a printed line ends: the boundaries `str.splitlines` knows, "\r\n" as one
+_LINE_BREAK = re.compile("\r\n|[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
+
+
+def _lines(run: _Run) -> list[tuple[int, int]]:
+    """Ranges of the run's text, one per printed line, each with its line break (#292). A
+    line break inside a replacement is no cut: the replacement is read whole, as a sentence
+    end inside one is no cut either."""
+    cuts = [0]
+    for match in _LINE_BREAK.finditer(run.text):
+        if run.inside_replacement(match.end()) is None:
+            cuts.append(match.end())
+    cuts.append(len(run.text))
+    return [(a, b) for a, b in pairwise(cuts) if a < b]
 
 
 def _leading(text: str, sentences: list[tuple[int, int]]) -> list[tuple[int, int]]:
