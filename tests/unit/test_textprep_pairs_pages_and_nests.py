@@ -45,6 +45,16 @@ def read_all(text: str, language: str = "en") -> str:
         ("en", "Both [1] and [3] show it.", "Both references 1 and 3 show it."),
         ("de", "Beide [1] und [3] zeigen es.", "Beide Quellen 1 und 3 zeigen es."),
         ("de", "Die beiden [1] und [3] zeigen es.", "Die beiden Quellen 1 und 3 zeigen es."),
+        # ... and after "as", "z. B." and "bspw." the sentence needs it: held read as before
+        # until #1396 settles a single bracket and a list there (#624 review; "As show, it
+        # holds." otherwise)
+        ("en", "As [1] and [3] show, it holds.", "As references 1 and 3 show, it holds."),
+        ("en", "It holds, as [1] and [3] show.", "It holds, as references 1 and 3 show."),
+        ("en", "Such as [1] and [3] here.", "Such as references 1 and 3 here."),
+        ("en", "It has [1] and [3] here.", "It has here."),
+        ("de", "Es gilt z. B. [1] und [3].", "Es gilt zum Beispiel Quellen 1 und 3."),
+        ("de", "Es gilt z.B. [1] und [3].", "Es gilt zum Beispiel Quellen 1 und 3."),
+        ("de", "Es gilt bspw. [1] und [3].", "Es gilt beispielsweise Quellen 1 und 3."),
         ("de", "Es liegt zwischen [1] und [3].", "Es liegt zwischen Quellen 1 und 3."),
         # a confidence interval and a citation are no pair: the citation reads as before (#151)
         ("en", "CI [1, 3] and [12] here.", "confidence interval 1 to 3 and reference 12 here."),
