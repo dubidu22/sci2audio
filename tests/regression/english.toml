@@ -4330,6 +4330,26 @@ expected = [
 ]
 
 [[case]]
+id = "four-digit-count-before-a-unit-symbol"
+audit = 0
+issue = 563
+goal = "A four-digit number before a unit symbol that the units step reads with a plural word is a count, read with its comma on both runs ('2,019 kilograms'), as it is before that word; spaced, glued or a unit chain. After a word that makes it a year ('In 2019 kg') or a capitalised word it is left as printed, and before a unit read as no plural ('2019 %') too (#563)."
+blocks = [
+    { kind = "paragraph", text = "It weighs 2019 kg here." },
+    { kind = "paragraph", text = "They walked 2019 km in total." },
+    { kind = "paragraph", text = "It weighs 1234 kg, 2019kg and 2019 kilograms." },
+    { kind = "paragraph", text = "It ran at 2019 m s⁻¹ and 2019 °C." },
+    { kind = "paragraph", text = "In 2019 kg were sold; in 2019 studies, Smith 2019 kg and 2019 % here." },
+]
+expected = [
+    "It weighs 2,019 kilograms here.",
+    "They walked 2,019 kilometres in total.",
+    "It weighs 1,234 kilograms, 2,019 kilograms and 2,019 kilograms.",
+    "It ran at 2,019 metres per second and 2,019 degrees Celsius.",
+    "In 2019 kilograms were sold; in 2019 studies, Smith 2019 kilograms and 2019 % here.",
+]
+
+[[case]]
 id = "iso-date-before-a-colon-and-a-digit-stays-as-printed"
 audit = 0
 issue = 1053

@@ -11,7 +11,8 @@ quotes the printed text.
 - N2 (D-183): ranges read "to": "3–5", "1.2–3.4", "2010–15", and "18-25" with a hyphen
   between plain numbers only.
 - N3 (D-182): misaki reads every bare four-digit number as a year; one that the context
-  marks as a count gets a thousands comma ("1234 participants" → "1,234"), and so does one
+  marks as a count gets a thousands comma ("1234 participants" → "1,234"), a unit the units
+  step reads with a plural word too ("2019 kg" → "2,019 kilograms", #563), and so does one
   before "=" or "equals" unless it is year-like (#844), and one before "×", the word "times"
   or an "x" the units step reads "times" (glued, spaced, capital, before a digit; #844, #870);
   a year-like one there too ("2,019 times", "2,019 times 3"), unless a number of three or more
@@ -80,6 +81,7 @@ from sci2audio.textprep.readings import (
     Reading,
     Words,
     ending_at,
+    first_from,
     holding,
     readings_of,
     words_of,
@@ -120,8 +122,13 @@ _HYPHEN_RANGE = re.compile(
 
 # --- N3 four-digit counts -------------------------------------------------------------------
 # a glued "x" or "X" is let through, before a digit too: the units step may read it "times"
-# ("1234x larger", "1234x5", "1234X", #844, #870)
-_FOUR_DIGITS = re.compile(r"(?<![\w.,/])[1-9]\d{3}(?!(?![xX])\w|[xX](?!\d)\w|[.,]\d|\s+point\s+\d)")
+# ("1234x larger", "1234x5", "1234X", #844, #870), and any glued letter: only a unit the units
+# step reads there makes a count of it ("2019kg", #563), since no word or sign follows the
+# number otherwise
+_FOUR_DIGITS = re.compile(
+    r"(?<![\w.,/])[1-9]\d{3}"
+    r"(?:(?!(?![xX])\w|[xX](?!\d)\w|[.,]\d|\s+point\s+\d)|(?=[^\W\d_]))"
+)
 _AFTER_OPERATOR = re.compile(r"[=<>\u2264\u2265\u2248~]\s*\Z")
 # a sign after the number that the statistics step reads "equals", or that word as a second
 # run sees it (#844); not "==" or "=\u21d2", which no step reads "equals"
@@ -689,13 +696,30 @@ def _counted_before_sign(
     )
 
 
+def _unit_after(text: str, end: int) -> Reading | None:
+    """The units step's reading of a unit right after the number ending at `end`, glued or
+    after a space or line break, or None."""
+    unit = first_from(readings_of("units", text, "en"), end)
+    if unit is None or text[end : unit.start].strip():
+        return None
+    return unit
+
+
 def _counted(text: str, end: int, before: str, value: int) -> bool:
-    """True if a plural word follows and no word before makes the number a year."""
-    following = _NEXT_WORD.match(text, end)
-    if not following:
-        return False
-    if not all(_plural(form) for form in _joined_forms(following["word"].split("\n"))):
-        return False
+    """True if a plural word follows and no word before makes the number a year. Where the
+    units step reads a unit after the number, its first word is the word that follows, since
+    a second run sees it there ("2019 kg" is "2019 kilograms", #563)."""
+    unit = _unit_after(text, end)
+    if unit is not None:
+        said = unit.words.split()
+        if not (said and _plural(said[0])):
+            return False
+    else:
+        following = _NEXT_WORD.match(text, end)
+        if not following:
+            return False
+        if not all(_plural(form) for form in _joined_forms(following["word"].split("\n"))):
+            return False
     if not 1500 <= value <= 2099:
         return True
     previous = _PREVIOUS_WORD.search(before)
