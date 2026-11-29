@@ -242,8 +242,10 @@ def test_no_two_full_stops_after_an_abbreviation(language: str, printed: str, sa
         ("en", "Between [1], [2] or [3] it lies.", "Between references 1, 2 or 3 it lies."),
         ("de", "Es gilt [1], [2] oder [3] hier.", "Es gilt hier."),
         ("en", "As shown in [1], [2] or [3].", "As shown in references 1, 2 or 3."),
-        # what is no item: a page, a bracket glued to a word, a number glued after, maths
-        ("en", "It holds [12, p. 3], [4] and [5] here.", "It holds, references 4 and 5 here."),
+        # a numeric bracket with a page is an item: the aside list goes whole (#625; before, the
+        # page bracket went alone and "It holds, references 4 and 5 here." was left)
+        ("en", "It holds [12, p. 3], [4] and [5] here.", "It holds here."),
+        # what is no item: a bracket glued to a word, a number glued after, maths
         # a letter glued after the list is read as its own word, as after one bracket ("[3]x",
         # #629); before #326 the pair read "3x" on run 1 and "3 times" on run 2
         ("en", "It holds [1], [2] and [3]x here.", "It holds x here."),
@@ -270,6 +272,14 @@ def test_a_list_of_citation_brackets_is_one_citation(
     ("printed", "named"),
     [
         ("It holds [1], [2] and [3] here.", 'list of numeric citations "[1], [2] and [3]"'),
+        (
+            "It holds [12, p. 3], [4] and [5] here.",
+            'list of numeric citations "[12, p. 3], [4] and [5]"',
+        ),
+        (
+            "As shown in [4], [12, p. 3] and [5].",
+            'citation "[4], [12, p. 3] and [5]" is part of',
+        ),
         ("As shown in [1], [2] and [3], it holds.", 'citation "[1], [2] and [3]" is part of'),
         # needed after "between" itself, it is named as a needed list is (#1298)
         ("Between [1] and [3] it lies.", 'citation "[1] and [3]" is part of'),

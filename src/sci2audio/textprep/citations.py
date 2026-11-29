@@ -547,7 +547,8 @@ class _Rules:
         self.or_gap = re.compile(rf"(?:\s*,)?\s+{words.or_word}\s+")
         self.or_after = re.compile(rf"(?:\s*,)?\s+{words.or_word}\s+\[")
         self._lists: dict[int, list[_Bracket]] = {}  # this look only
-        self._insides: dict[int, str] = {}  # what each list holds, as `_spoken` reads it
+        # what each list holds, as `_spoken` reads it
+        self._insides: dict[int, str | tuple[str, ...]] = {}
         # the join word ("and", "or") of each list of two items, a pair (#257, #622)
         self._pair_joins: dict[int, str] = {}
         self._following: dict[int, _Bracket] = {}  # the next bracket of a run, this look only
@@ -1365,9 +1366,10 @@ class _Rules:
         # a list of brackets is one citation, decided here at its first: "[1], [2] and [3]"
         listed = self._list(node)
         end = node.close + 1
+        held: str | tuple[str, ...] = inside
         if listed is not None:
             end = listed[-1].close + 1
-            inside = self._insides[node.open]
+            held = self._insides[node.open]
         printed = _printed(text[node.open : end])
         word = re.sub(r"\A\W*\d*", "", previous).lower()  # "8See" -> "see", "(see" -> "see"
         start = node.open
@@ -1377,7 +1379,7 @@ class _Rules:
                 # "Ref. (see https://x.org) [3, 4]": the reading takes the place of "Ref." and
                 # the bracket goes, so neither edit crosses the removal between them
                 return self._read_at_ref_word(
-                    text, node.open, end, inside, start, start + len(previous)
+                    text, node.open, end, held, start, start + len(previous)
                 )
             printed = _printed(text[start:end])
         elif (
@@ -1388,7 +1390,7 @@ class _Rules:
                 # an aside joined by "and" to a second bracket, which the "and" makes needed:
                 # both are needed, read as one ("noise [12] and [13]" is "noise references 12
                 # and 13", #257, D-668); an aside starts no sentence
-                spoken = self._spoken(inside)
+                spoken = self._spoken(held)
                 reason = (
                     f'citations "{printed}" are part of the sentence: read as "{spoken}" (TP-04)'
                 )
@@ -1412,7 +1414,7 @@ class _Rules:
                 # an aside list goes whole, as one bracket "[1–3]" does (#414, D-791)
                 what = "list of citation keys" if keys else "list of numeric citations"
             return [self._removed(text, node.open, end, what)]
-        spoken = self._spoken(inside)
+        spoken = self._spoken(held)
         if before.endswith("("):  # "( [53] discusses": no space after the bracket
             start = window + len(before)
         if self._starts_sentence(text, at if start == node.open else start):
@@ -1460,38 +1462,82 @@ class _Rules:
         first = 0
         while first < len(squares):
             head = squares[first]
-            kind = self._item_kind(text, head)
-            last = self._item_end(text, squares, first, kind)
-            items = [squares[first : last + 1]]
-            joins: list[str | None] = []  # the join word before each later item
-            while kind is not None and last + 1 < len(squares):
-                ahead = squares[last + 1]
-                gap = self.list_gap.fullmatch(text, squares[last].close + 1, ahead.open)
-                join = "and" if gap is not None and gap["join"] is not None else None
-                if gap is None and kind == "numbers":
-                    gap = self.or_gap.fullmatch(text, squares[last].close + 1, ahead.open)
-                    join = "or"
-                if (
-                    gap is None
-                    or self._item_kind(text, ahead) != kind
-                    or _NUMBER_GLUED_AFTER.match(text, ahead.close + 1)
-                ):
-                    break
-                self._following[squares[last].open] = ahead
-                end = self._item_end(text, squares, last + 1, kind)
-                items.append(squares[last + 1 : end + 1])
-                joins.append(join)
-                last = end
+            last, items, joins = self._run(text, squares, first, pages=True)
+            paged = [self._paged_item(text, item) for item in items]
+            if any(paged) and "or" in joins:
+                # a page in an "or" run is #622's question: its brackets read as before #625
+                last, items, joins = self._run(text, squares, first, pages=False)
+                paged = [False] * len(items)
             # a lone range has nothing after it to be joined on to
             if last > first and (
                 len(items) == 1 or not self.or_after.match(text, squares[last].close + 1)
             ):
                 lists[head.open] = squares[first + 1 : last + 1]
-                self._insides[head.open] = self._run_inside(text, items, joins)
+                self._insides[head.open] = (
+                    self._paged_groups(text, items, paged)
+                    if any(paged)
+                    else self._run_inside(text, items, joins)
+                )
                 if len(joins) == 1 and joins[0] is not None:
                     self._pair_joins[head.open] = joins[0]
             first = last + 1
         return lists
+
+    def _run(
+        self, text: str, squares: list[_Bracket], first: int, pages: bool
+    ) -> tuple[int, list[list[_Bracket]], list[str | None]]:
+        """The run of brackets that starts at `squares[first]`: the index of its last bracket,
+        its items and the join word before each later item; with `pages`, a numeric bracket
+        with a page is an item too ("[12, p. 3], [4] and [5]", #625)."""
+        kind = self._item_kind(text, squares[first], pages)
+        last = self._item_end(text, squares, first, kind)
+        items = [squares[first : last + 1]]
+        joins: list[str | None] = []
+        while kind is not None and last + 1 < len(squares):
+            ahead = squares[last + 1]
+            gap = self.list_gap.fullmatch(text, squares[last].close + 1, ahead.open)
+            join = "and" if gap is not None and gap["join"] is not None else None
+            if gap is None and kind == "numbers":
+                gap = self.or_gap.fullmatch(text, squares[last].close + 1, ahead.open)
+                join = "or"
+            if (
+                gap is None
+                or self._item_kind(text, ahead, pages) != kind
+                or _NUMBER_GLUED_AFTER.match(text, ahead.close + 1)
+            ):
+                break
+            self._following[squares[last].open] = ahead
+            end = self._item_end(text, squares, last + 1, kind)
+            items.append(squares[last + 1 : end + 1])
+            joins.append(join)
+            last = end
+        return last, items, joins
+
+    def _paged_item(self, text: str, item: list[_Bracket]) -> bool:
+        """True for an item of a run that is one numeric source with its page."""
+        node = item[0]
+        inside = text[node.open + 1 : node.close]
+        return len(item) == 1 and not _NUMERIC.match(inside) and self._paged(inside) is not None
+
+    def _paged_groups(
+        self, text: str, items: list[list[_Bracket]], paged: list[bool]
+    ) -> tuple[str, ...]:
+        """What a run that holds a page holds, as `_spoken` reads it: each paged item alone,
+        the items between them as one run ("12, p. 3", "4, 5"), so each reads with its own
+        noun and no page is heard as a list of pages (#625)."""
+        groups: list[str] = []
+        between: list[list[_Bracket]] = []
+        for item, has_page in zip(items, paged, strict=True):
+            if not has_page:
+                between.append(item)
+                continue
+            if between:
+                groups.append(self._run_inside(text, between, [None] * (len(between) - 1)))
+                between = []
+            groups.append(text[item[0].open + 1 : item[0].close].strip())
+        if between:
+            groups.append(self._run_inside(text, between, [None] * (len(between) - 1)))
+        return tuple(groups)
 
     @staticmethod
     def _item_end(text: str, squares: list[_Bracket], at: int, kind: str | None) -> int:
@@ -1534,14 +1580,18 @@ class _Rules:
             inside = f"{rest[0]} {self.words.or_word} {final}"
         return inside
 
-    def _item_kind(self, text: str, node: _Bracket) -> str | None:
-        """What a square bracket holds as an item of a list: "numbers", "keys" or None."""
+    def _item_kind(self, text: str, node: _Bracket, pages: bool = False) -> str | None:
+        """What a square bracket holds as an item of a list: "numbers", "keys" or None; with
+        `pages`, one numeric source with its page counts as "numbers" (#625)."""
         inside = text[node.open + 1 : node.close]
         if self._decimal_interval(inside):
             return None
         if _keys(inside, self.keys) is not None:
             return "keys"
-        return "numbers" if _NUMERIC.match(inside) else None
+        if _NUMERIC.match(inside):
+            return "numbers"
+        paged = self._paged(inside) if pages else None
+        return "numbers" if paged is not None and _NUMERIC.match(paged[0]) else None
 
     def _list(self, node: _Bracket) -> list[_Bracket] | None:
         """The list that starts at `node`, its later brackets now taken along, or None if it
@@ -1591,7 +1641,13 @@ class _Rules:
         return source, f"{page} {match['first']}"
 
     def _read_at_ref_word(
-        self, text: str, opening: int, closed: int, inside: str, start: int, end: int
+        self,
+        text: str,
+        opening: int,
+        closed: int,
+        inside: str | tuple[str, ...],
+        start: int,
+        end: int,
     ) -> list[_Found]:
         """A numeric citation (or a list of them, from `opening` to `closed`) after its
         reference word with a removal between them: the reading in place of the word, the
@@ -1649,9 +1705,21 @@ class _Rules:
             if read[r.start] == "["
         ]
 
-    def _spoken(self, inside: str) -> str:
+    def _spoken(self, inside: str | tuple[str, ...]) -> str:
         """The reading of a needed citation: "references 53 and 58", "Quelle MH17" (a key as
-        printed, D-646); with its page: "reference 12, page 3" (#257, D-668)."""
+        printed, D-646); with its page: "reference 12, page 3" (#257, D-668). A list that holds
+        a page reads its groups in printed order, with "and" after a paged one and before the
+        last, so no page is heard as a list of pages: "reference 12, page 3, and references 4
+        and 5" (#625)."""
+        if isinstance(inside, tuple):
+            said = [self._spoken(group) for group in inside]
+            paged = [self._paged(group) is not None for group in inside]
+            reading = said[0]
+            for number, group in enumerate(said[1:], 1):
+                joined = paged[number - 1] or number == len(said) - 1
+                reading += f", {self.words.and_word} " if joined else ", "
+                reading += group
+            return reading
         paged = self._paged(inside)
         if paged is not None:
             return f"{self._spoken(paged[0])}, {paged[1]}"
