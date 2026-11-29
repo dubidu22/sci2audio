@@ -12,6 +12,8 @@ pages = 13
 # One text column on every page. Page 3's figure sets its labels in three columns above the
 # caption; they are the figure's, not text columns (layout counts them, #238).
 columns = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+# No page column is cut again into columns inside it (#32, #982).
+nested_columns = []
 
 # The LaTeX \section headings and the bibliography. "Abstract:", "Keywords:" and the
 # \paragraph heads ("Implementation", "Anschaulichkeit und Handlungsempfehlungen",

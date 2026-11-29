@@ -143,3 +143,63 @@ def test_a_command_line_audiobooks_figure_shows_from_its_file_and_passes_axe(
         check_axe(page, "listen page of a command-line job with a figure")
         context.close()
         assert elsewhere == [], "the page tried to reach something outside its server"
+
+
+def test_a_command_line_markdown_files_picture_shows_with_its_alt_text_and_passes_axe(
+    signed_in: Page, live: Live, browser: Browser, tmp_path: Path
+) -> None:
+    """#579: the command line kept the picture the Markdown file names, so the notice box
+    shows it with its alt text; the page passes axe in light and dark."""
+    from sci2audio.app.pictures import keep_pictures
+    from sci2audio.extraction import extract_markdown
+    from sci2audio.extraction.cover import png
+
+    source = tmp_path / "paper.md"
+    text = (
+        "# Paper\n\nThings happen and the chart below shows them.\n\n"
+        "![A chart of things](chart.png)\n\nMore text follows the chart here.\n"
+    )
+    listen_to(signed_in, live, source, text.encode())
+    document = signed_in.url.split("/documents/")[1].split("/")[0]
+    stored = live.state.store.get(document)
+    assert stored is not None
+    at_rest(signed_in)
+    expect(signed_in.locator("#text .notice")).to_have_count(1)
+    expect(signed_in.locator(FIGURE)).to_have_count(0)  # an upload shows none (#579)
+    (tmp_path / "chart.png").write_bytes(png(40, 20, b"\x20\x60\xa0" * 800, 120))
+    kept = keep_pictures(source, extract_markdown(source), stored.folder)
+    assert kept.kept == ("chart.png",)
+    folder = recorded_folder(stored.folder, document)
+    assert folder is not None
+    job = OutsideJob(document, "paper.md", stored.folder, folder, source)
+    with listen_server(tmp_path / "listen", job, live) as (origin, start):
+        context = browser.new_context()
+        page = context.new_page()
+        elsewhere: list[str] = []
+
+        def fence(route: Route) -> None:
+            if inside(route.request.url, origin):
+                route.continue_()
+            else:
+                elsewhere.append(route.request.url)
+                route.abort()
+
+        page.route("**/*", fence)
+        page.set_default_timeout(15_000)
+        page.goto(start)
+        page.goto(f"{origin}/documents/{job.id}/listen")
+        at_rest(page)
+        figure = page.locator(FIGURE)
+        expect(figure).to_have_count(1)
+        expect(figure).to_have_attribute("alt", "A chart of things")
+        figure.scroll_into_view_if_needed()
+        page.wait_for_function(
+            "(s) => { const i = document.querySelector(s); return i.complete"
+            " && i.naturalWidth > 0; }",
+            arg=FIGURE,
+        )
+        assert page.evaluate("(s) => document.querySelector(s).naturalWidth", FIGURE) == 40
+        assert str(source.parent) not in page.content()
+        check_axe(page, "listen page of a command-line Markdown job with a picture")
+        context.close()
+        assert elsewhere == [], "the page tried to reach something outside its server"
