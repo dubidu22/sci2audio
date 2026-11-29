@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import asyncio
 import errno
+import hashlib
+import hmac
 import json
 import os
 import sys
@@ -59,6 +61,7 @@ from sci2audio.web.captures import (
     CaptureLimit,
     CaptureMissing,
     CapturesUnreadable,
+    CaptureThere,
     MarkersWaiting,
     NoteThere,
     TextRefused,
@@ -624,6 +627,7 @@ _CAPTURE_STATUS = {
     CapturesUnreadable: 409,
     MarkersWaiting: 409,
     CapturedAgain: 409,
+    CaptureThere: 409,
     NoteThere: 409,
     CaptureMissing: 404,
     CaptureUndoExpired: 410,
@@ -694,9 +698,21 @@ def _capturing[T](change: Callable[[], T]) -> T:
         ) from error
 
 
-def _held_out(book: _Book | None, capture: Capture, at: int) -> models.CaptureHeldOut:
-    """The capture as the page shows it, with the whole record and its place, which the
-    Captures page holds on to so that Restore can write it back (#704)."""
+def _seal(
+    state: ServerState, document_id: str, capture_id: str, record: models.CaptureRecord
+) -> str:
+    """An HMAC over the document, the id and every field of the record but its seal: the
+    page holds the record, so without it a PUT could write any capture it made up (#704)."""
+    fields = record.model_dump(exclude={"seal"})
+    message = json.dumps([document_id, capture_id, fields], sort_keys=True, ensure_ascii=False)
+    return hmac.new(state.seal_key, message.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _held_out(
+    state: ServerState, document_id: str, book: _Book | None, capture: Capture, at: int
+) -> models.CaptureHeldOut:
+    """The capture as the page shows it, with the whole record, its place and the seal,
+    which the Captures page holds on to so that Restore can write it back (#704)."""
     a = capture.anchor
     record = models.CaptureRecord(
         type=capture.type.value,
@@ -706,6 +722,7 @@ def _held_out(book: _Book | None, capture: Capture, at: int) -> models.CaptureHe
         text=capture.text,
         at=at,
     )
+    record.seal = _seal(state, document_id, capture.id, record)
     return models.CaptureHeldOut(**_capture_out(book, capture).model_dump(), record=record)
 
 
@@ -810,7 +827,7 @@ def remove_capture(
     capture, at = _capturing(
         lambda: state.captures.remove_at(listening.work, listening.document, capture_id)
     )
-    return _held_out(book, capture, at)
+    return _held_out(state, document_id, book, capture, at)
 
 
 @router.put(
@@ -821,12 +838,18 @@ def remove_capture(
 def write_capture_back(
     state: State, document_id: str, capture_id: _CAPTURE_ID, given: models.CaptureRecord
 ) -> models.CaptureHeldOut:
-    """The capture a removal answered, written back unchanged at its place in the file (or
-    last, if the file holds fewer now), however long ago it was removed: the page held it,
-    not this server (#704). The same capture there already changes nothing; 409
-    `captured-again` if its sentence has a capture of its type again, 422 for a record the
-    file can't hold, 503 if it could not be written (the file stays as it was)."""
+    """The capture a removal of this server run answered, written back unchanged at its
+    place in the file (or last, if the file holds fewer now), however long ago it was
+    removed: the page held it, not this server (#704). 422 `restore-unsealed` for a record
+    without this run's seal or changed since (one a page made up, or from an earlier run);
+    the same capture there already changes nothing; 409 `captured-again` if its sentence
+    has a capture of its type again, `capture-there` if its id holds another capture now;
+    503 if it could not be written (the file stays as it was)."""
     listening, book = _book_or_none(state, document_id)
+    if not hmac.compare_digest(given.seal, _seal(state, document_id, capture_id, given)):
+        raise ApiError(
+            422, "restore-unsealed", "only a capture this server removed can be written back"
+        )
     a = given.anchor
     try:
         capture = Capture(
@@ -844,7 +867,7 @@ def write_capture_back(
             listening.work, listening.document, capture, given.at, _clash_of(listening, book)
         )
     )
-    return _held_out(book, back, at)
+    return _held_out(state, document_id, book, back, at)
 
 
 @router.post(
@@ -865,7 +888,7 @@ def restore_capture(
             listening.work, listening.document, capture_id, _clash_of(listening, book)
         )
     )
-    return _held_out(book, capture, at)
+    return _held_out(state, document_id, book, capture, at)
 
 
 FULL_DISK = frozenset({errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)})

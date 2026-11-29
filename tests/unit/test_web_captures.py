@@ -26,6 +26,7 @@ from sci2audio.web.captures import (
     CaptureLimit,
     CaptureMissing,
     CapturesUnreadable,
+    CaptureThere,
     MarkersWaiting,
     TextRefused,
     UndoExpired,
@@ -365,7 +366,8 @@ def test_restore_writes_the_removed_capture_back_identical_in_its_place(work: Pa
     assert (work / CAPTURES).read_bytes() == before  # the same record, in its place
 
 
-def test_restore_works_after_a_restart_since_the_page_holds_the_capture(work: Path) -> None:
+def test_restore_asks_nothing_of_the_undo_store(work: Path) -> None:
+    """Another store, which never saw the removal: the page holds the capture."""
     book = CaptureBook(FakeClock())
     mark, _note, _quote = three(book, work)
     before = (work / CAPTURES).read_bytes()
@@ -396,8 +398,9 @@ def test_restore_is_refused_when_the_sentence_has_that_type_again(work: Path) ->
     with pytest.raises(CapturedAgain):
         book.write_back(work, DOC, gone, at, same_type_there)
     changed = Capture(again.id, QUOTE, one.created, one.changed, SECOND)  # its id, another record
-    with pytest.raises(CapturedAgain):
+    with pytest.raises(CaptureThere) as there:
         book.write_back(work, DOC, changed, 0, lambda capture, captures: False)
+    assert there.value.kind == "capture-there"
     assert (work / CAPTURES).read_bytes() == before
     empty = Capture("a" * 16, NOTE, "t", "t", SECOND)  # a note is removed, never left empty
     with pytest.raises(TextRefused):

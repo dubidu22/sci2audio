@@ -109,6 +109,12 @@ class CapturedAgain(CaptureError):
     kind = "captured-again"
 
 
+class CaptureThere(CaptureError):
+    """Restore found another capture under the removed one's id: never replaced (#704)."""
+
+    kind = "capture-there"
+
+
 def _now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -149,7 +155,7 @@ class CaptureBook:
         self._clock = clock
         self._guard = threading.Lock()
         self._locks: dict[str, threading.Lock] = {}
-        # each removed capture with when it was removed and where it stood in the file
+        # where each stood in the file, so Undo puts it back in its place (#704)
         self._removed: dict[str, dict[str, tuple[Capture, float, int]]] = {}
 
     def _lock(self, work: Path) -> threading.Lock:
@@ -312,10 +318,10 @@ class CaptureBook:
     ) -> tuple[Capture, int]:
         """Restore from the Captures page (#704): write back the removed capture the page
         held on to, exactly as it was, at its place `at` in the file (the end if the file
-        holds fewer now). The page may hold it for longer than Undo lasts, and over a
-        restart, so this asks nothing of what the server kept. A capture already there as
-        it is changes nothing; raises CapturedAgain if one of its id differs, or `clash`
-        says its sentence has a capture of its type again, and TextRefused for text the
+        holds fewer now). The page may hold it for longer than Undo lasts, so this asks
+        nothing of what the server kept. A capture already there as it is changes nothing;
+        raises CaptureThere if one of its id differs, CapturedAgain if `clash` says its
+        sentence has a capture of its type again, and TextRefused for text the
         file can't hold. Returns the capture and the place it has in the file now."""
         _check_text(capture.type, capture.text)
 
@@ -323,12 +329,14 @@ class CaptureBook:
             there = next((n for n, other in enumerate(captures) if other.id == capture.id), None)
             if there is not None and captures[there] == capture:
                 return None, (capture, there)
-            if there is not None or clash(capture, captures):
+            if there is not None:
+                raise CaptureThere(f"capture {capture.id} is there with other content")
+            if clash(capture, captures):
                 raise CapturedAgain(f"the sentence has a {capture.type} again")
             return _put(captures, capture, at), (capture, min(at, len(captures)))
 
         restored = self.change(work, document_id, edit)
-        with self._guard:  # put back: the toast's Undo has nothing left to do
+        with self._guard:  # else a later Undo would find it there and refuse as captured again
             self._removed.get(str(work), {}).pop(capture.id, None)
         return restored
 

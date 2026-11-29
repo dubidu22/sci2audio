@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
+from sci2audio.core.captures import TEXT_LIMIT
 from sci2audio.textprep import DEFAULT_SWITCHED_OFF, Category
 from sci2audio.voices import PREVIEW_TEXT
 
@@ -387,7 +388,7 @@ class AnchorRecord(Strict):
     block: int = Field(ge=0, strict=True, description="the sentence's block")
     start: int = Field(ge=0, strict=True, description="its first character in the block")
     end: int = Field(ge=0, strict=True, description="the character after its last")
-    text: str = Field(min_length=1, description="the sentence as printed")
+    text: str = Field(min_length=1, max_length=TEXT_LIMIT, description="the sentence as printed")
 
 
 class CaptureRecord(Strict):
@@ -404,6 +405,13 @@ class CaptureRecord(Strict):
     )
     at: int = Field(
         ge=0, le=6000, strict=True, description="its place in the file's order (0 is first)"
+    )
+    seal: str = Field(
+        default="",
+        max_length=64,
+        pattern=r"^[0-9a-f]*$",
+        description="the server's seal over the rest, as the removal answered it: Restore "
+        "writes back only a record this server run removed, unchanged",
     )
 
 

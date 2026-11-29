@@ -455,7 +455,7 @@ empty = "Noch nichts festgehalten. Drücken Sie beim Hören eines Hörbuchs N, Q
 listen = "Ab hier hören"
 restore = "Wiederherstellen"  # ein entferntes Fundstück, durchgestrichen, bis die Seite verlassen wird (#704)
 removed = "Entfernt. Wiederherstellen holt es zurück, solange diese Seite offen ist."
-no_audiobook ="Dieses Dokument hat gerade kein Hörbuch. Der Satz und was Sie geschrieben haben bleiben erhalten."
+no_audiobook = "Dieses Dokument hat gerade kein Hörbuch. Der Satz und was Sie geschrieben haben bleiben erhalten."
 unreadable = "Die Fundstücke dieses Dokuments ließen sich nicht lesen, daher wird keines gezeigt. Die Datei bleibt, wie sie ist: {file}"
 markers = "Die Markierungen dieses Dokuments aus einer früheren Version ließen sich nicht übernehmen, daher wird keine gezeigt. Die Datei bleibt, wie sie ist: {file}"
 unsaved = "Die Markierungen dieses Dokuments aus einer früheren Version ließen sich nicht als Fundstücke speichern, daher wird keine gezeigt. Die Datei der Markierungen bleibt unverändert: {file}"
@@ -571,6 +571,7 @@ done = "fertig"
 
 [error]  # eine pro Fehlerart; die Worte der App folgen als Details (D-291)
 note-exists = "Dieser Satz hat schon eine Notiz, vielleicht aus einem anderen Fenster. Ihr Text steht noch im Feld: Kopieren Sie ihn und laden Sie dann die Seite neu, um diese Notiz zu sehen."
+capture-there = "Ein anderes Fundstück hat jetzt seinen Platz, daher wurde dieses nicht zurückgeholt."
 captured-again = "Dieser Satz hat wieder ein Fundstück dieser Art, daher wurde dieses nicht zurückgeholt."
 captures-not-saved = "sci2audio konnte Ihre Fundstücke nicht speichern."
 captures-too-large = "Die Datei der Fundstücke ist voll. Entfernen Sie Fundstücke oder kürzen Sie Notizen."
@@ -591,6 +592,7 @@ export-file-held = "Die Datei ist wohl in einem anderen Programm geöffnet, dahe
 export-file-refused = "sci2audio darf diese Datei nicht ersetzen, daher bleibt sie, wie sie war. Sie ist vielleicht gesperrt oder schreibgeschützt: Prüfen Sie das, oder wählen Sie einen anderen Ordner."
 export-folder-refused = "sci2audio darf in diesen Ordner nicht schreiben. Wählen Sie einen anderen."
 export-name-is-folder = "In diesem Ordner liegt ein Ordner mit dem Namen der Datei, daher wurde nichts gespeichert. Benennen Sie diesen Ordner um oder wählen Sie einen anderen."
+restore-unsealed = "Dieses Fundstück lässt sich von dieser Seite nicht mehr wiederherstellen. Laden Sie die Seite neu."
 save-dialog-open = "Ein Speichern-Dialog ist schon offen. Schließen Sie ihn zuerst ab."
 save-dialog-unavailable = "Der Speichern-Dialog ließ sich nicht öffnen, daher wurde nichts gespeichert. Geben Sie einen Ordner ein und speichern Sie dort."
 export-name-too-long = "Der Pfad des Ordners und der Name der Datei sind zusammen zu lang für dieses System. Wählen Sie einen Ordner mit kürzerem Pfad."

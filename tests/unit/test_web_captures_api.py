@@ -387,13 +387,13 @@ def test_a_removal_answers_the_whole_capture_and_its_place_for_restore(
     removed = client.delete(f"/api/v1/documents/{doc}/captures/{note}").json()
     record = removed["record"]
     assert record["at"] == 1
-    assert {k: v for k, v in record.items() if k != "at"} == {
+    assert {k: v for k, v in record.items() if k not in ("at", "seal")} == {
         k: v for k, v in stored.items() if k != "id"
     }
     assert "Ask Sam." not in (work / CAPTURES).read_text(encoding="utf-8")
 
 
-def test_restore_writes_it_back_identical_long_after_undo_and_after_a_restart(
+def test_restore_writes_it_back_identical_long_after_undo_but_never_after_a_restart(
     listening: dict[str, Any],
 ) -> None:
     client, doc, clock = listening["client"], listening["doc"], listening["clock"]
@@ -408,12 +408,57 @@ def test_restore_writes_it_back_identical_long_after_undo_and_after_a_restart(
         assert (back.status_code, back.json()) == (200, removed)
         assert (work / CAPTURES).read_bytes() == listening["bytes"]
     removed = client.delete(f"{url}/{listening['ids']['quote']}").json()
+    without = (work / CAPTURES).read_bytes()
     again = program(create_app(config, clock=FakeClock()), config)  # a new server run
-    back = again.put(f"{url}/{removed['id']}", json=removed["record"])
+    late = again.put(f"{url}/{removed['id']}", json=removed["record"])
+    assert (late.status_code, late.json()["error"]) == (422, "restore-unsealed")  # its own key
+    assert (work / CAPTURES).read_bytes() == without
+    back = client.put(f"{url}/{removed['id']}", json=removed["record"])
     assert back.status_code == 200, back.text
-    assert (work / CAPTURES).read_bytes() == listening["bytes"]
-    twice = again.put(f"{url}/{removed['id']}", json=removed["record"])
+    twice = client.put(f"{url}/{removed['id']}", json=removed["record"])
     assert twice.status_code == 200  # there as it is: nothing changes
+    assert (work / CAPTURES).read_bytes() == listening["bytes"]
+
+
+def test_restore_writes_only_a_sealed_record_this_run_removed(listening: dict[str, Any]) -> None:
+    """The page holds the record, so the server seals it: a record a page made up, one
+    changed in any field, one for another id or document, or one without its seal is
+    refused, and the file is left as it is (#704)."""
+    client, doc, work = listening["client"], listening["doc"], listening["work"]
+    url = f"/api/v1/documents/{doc}/captures"
+    removed = client.delete(f"{url}/{listening['ids']['note']}").json()
+    record = removed["record"]
+    assert len(record["seal"]) == 64
+    without = (work / CAPTURES).read_bytes()
+    forged = {
+        "type": "note",
+        "created": "yesterday",
+        "changed": "yesterday",
+        "anchor": {"block": 999999, "start": 0, "end": 5, "text": "Never said."},
+        "text": "Invented.",
+        "at": 0,
+    }
+    refused = [
+        ("e" * 16, forged),  # a capture never removed
+        ("e" * 16, {**forged, "seal": "0" * 64}),
+        (removed["id"], {k: v for k, v in record.items() if k != "seal"}),
+        (removed["id"], {**record, "text": "Changed."}),
+        (removed["id"], {**record, "created": "yesterday"}),
+        (removed["id"], {**record, "at": 2}),
+        (removed["id"], {**record, "anchor": {**record["anchor"], "block": 999999}}),
+        (removed["id"], {**record, "seal": record["seal"][:-1] + "0"}),
+        (listening["ids"]["mark"], record),  # another id
+    ]
+    for capture_id, body in refused:
+        answer = client.put(f"{url}/{capture_id}", json=body)
+        assert (answer.status_code, answer.json()["error"]) == (422, "restore-unsealed"), body
+    assert (work / CAPTURES).read_bytes() == without
+    other = make(client, name="other.pdf")["doc"]["id"]
+    elsewhere = client.put(f"/api/v1/documents/{other}/captures/{removed['id']}", json=record)
+    assert elsewhere.json()["error"] == "restore-unsealed"  # sealed for its own document
+    huge = {**record, "anchor": {**record["anchor"], "text": "x" * 3_000_000}}
+    assert client.put(f"{url}/{removed['id']}", json=huge).status_code in (413, 422)
+    assert client.put(f"{url}/{removed['id']}", json=record).status_code == 200
     assert (work / CAPTURES).read_bytes() == listening["bytes"]
 
 

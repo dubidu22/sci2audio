@@ -345,12 +345,17 @@ def test_the_window_gives_the_server_its_save_dialog_and_the_page_no_bridge(
     ids=["text", "tuple", "none", "empty-text", "empty-tuple"],
 )
 def test_the_save_dialog_suggests_the_name_and_answers_the_path_or_none(
-    answer: Any, chosen: Path | None
+    answer: Any, chosen: Path | None, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """Nothing answered is Cancel, or on Windows a failure the engine swallowed: logged at
+    debug level, without a path."""
     win = DialogWindow("sci2audio", "http://127.0.0.1:1/", answer=answer)
     webview = FakeWebview()
     webview.FileDialog = FileDialog  # type: ignore[attr-defined]
-    assert window.NativeSaveDialog(webview, win).ask("Fundstücke.csv") == chosen
+    with caplog.at_level(logging.DEBUG, logger="sci2audio.app"):
+        assert window.NativeSaveDialog(webview, win).ask("Fundstücke.csv") == chosen
+    said = [r.getMessage() for r in caplog.records if r.name == "sci2audio.app"]
+    assert said == ([] if chosen else ["the save dialog answered nothing"])
     assert win.dialogs == [
         {
             "type": FileDialog.SAVE,
@@ -358,15 +363,6 @@ def test_the_save_dialog_suggests_the_name_and_answers_the_path_or_none(
             "file_types": ("CSV (*.csv)",),
         }
     ]
-
-
-def test_an_older_pywebview_names_the_save_dialog_by_its_constant() -> None:
-    win = DialogWindow("sci2audio", "http://127.0.0.1:1/", answer="/Users/me/x.ris")
-    webview = FakeWebview()
-    webview.SAVE_DIALOG = 30  # type: ignore[attr-defined]
-    assert window.NativeSaveDialog(webview, win).ask("Captures.ris") == Path("/Users/me/x.ris")
-    assert win.dialogs[0]["type"] == 30
-    assert win.dialogs[0]["file_types"] == ("RIS (*.ris)",)
 
 
 def test_save_as_in_the_window_opens_no_dialog_while_nothing_is_shown(folders: Path) -> None:

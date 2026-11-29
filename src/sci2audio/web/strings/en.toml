@@ -566,6 +566,7 @@ done = "done"
 
 [error]  # one per error kind the server or a job reports; the app's own words follow as details (D-291)
 note-exists = "That sentence has a note already, perhaps written in another window. Your text is still in the box: copy it, then reload the page to see that note."
+capture-there = "Another capture has this one’s place now, so this one was not put back."
 captured-again = "That sentence has this kind of capture again, so this one was not put back."
 captures-not-saved = "sci2audio could not save your captures."
 captures-too-large = "The captures file is full. Remove some captures or shorten their notes."
@@ -586,6 +587,7 @@ export-file-held = "The file is probably open in another program, so it was not 
 export-file-refused = "sci2audio may not replace that file, so it stays as it was. It may be locked or read-only: check it, or choose another folder."
 export-folder-refused = "sci2audio may not write into that folder. Choose another one."
 export-name-is-folder = "That folder holds a folder with the file’s name, so nothing was saved. Rename that folder or choose another one."
+restore-unsealed = "That capture can no longer be restored from this page. Reload the page."
 save-dialog-open = "A save dialog is open already. Finish it first."
 save-dialog-unavailable = "The save dialog could not be opened, so nothing was saved. Type a folder and save there instead."
 export-name-too-long = "The folder’s path and the file’s name are too long together for this system. Choose a folder with a shorter path."

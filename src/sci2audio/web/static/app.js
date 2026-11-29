@@ -175,7 +175,7 @@ async function answer(url, options) {
   }
 }
 
-// the server's refusal, with its kind and its own words, as `send` throws it
+// shared with the download, which reads a file, not JSON, when it is not refused
 function refusal(response, data) {
   const failure = new Error(data.message || response.statusText);
   failure.kind = data.error;
@@ -417,7 +417,7 @@ function capturesPage() {
   let undo = null; // what the toast's Undo does
   let back = null; // where the focus goes when the toast it is in goes away
   let toastTimer = 0;
-  const held = new Map(); // each removed row's capture, as the removal answered it (#704)
+  const held = new Map(); // the page, not the disk, keeps what was removed (#704)
 
   const rowsOf = (group) => [...group.querySelectorAll(".capture-row")];
   const kept = (row) => row.dataset.gone === undefined;
@@ -433,7 +433,8 @@ function capturesPage() {
       const rows = rowsOf(group).filter(kept);
       let visible = 0;
       for (const row of rowsOf(group)) {
-        row.hidden = !mine || (kind !== "all" && row.dataset.kind !== kind); // removed: in place
+        // a removed row stays where it was, so Restore is found where the capture was
+        row.hidden = !mine || (kind !== "all" && row.dataset.kind !== kind);
         if (!row.hidden) visible += 1;
       }
       if (mine) {
@@ -527,8 +528,7 @@ function capturesPage() {
     }
   }
 
-  // a removed row: struck through, its Restore in the place of Remove, no link to a capture
-  // that is no longer there
+  // no link: the capture it would play from is no longer saved
   function strike(row, gone) {
     row.classList.toggle("cancelled", gone);
     if (gone) row.dataset.gone = "";
@@ -550,7 +550,7 @@ function capturesPage() {
     back = row.querySelector("button[data-restore]");
     filter();
     tell(tr(`capture.removed_${gone.type}`), gone.type, () => restore(row));
-    // the button pressed made way for Restore: the focus stays in its place
+    // the row stays, so the focus stays where the button pressed was
     if (focused) back.focus();
   }
 
@@ -562,15 +562,14 @@ function capturesPage() {
     if (!row.hidden) row.querySelector("button[data-remove]").focus();
   }
 
-  // the toast's Undo: from what the server kept
+  // the toast's Undo asks the server, which keeps it only 10 minutes (D-723 ruling 1)
   async function restore(row) {
     if (kept(row)) return;
     const capture = await call(`${urlOf(row)}/restore`, { method: "POST" });
     if (capture) putBack(row, capture);
   }
 
-  // Restore: the capture the page held, written back as it was; a write that fails is said
-  // and the row stays struck through, to be tried again
+  // a write that fails leaves the row struck through, so Restore can be tried again
   async function writeBack(row) {
     if (kept(row) || !held.has(row)) return;
     const capture = await call(urlOf(row), json("PUT", held.get(row)));
@@ -700,7 +699,7 @@ function captureExport(current) {
       }
     }
 
-    // a file not saved: the file to close or check by name, as the server named it
+    // shared by Save and Save as…, so both name the file to close or check
     function failed(error) {
       const said = explain(error);
       let text = typeof said === "string" ? said : said.text;
@@ -715,7 +714,7 @@ function captureExport(current) {
       });
     }
 
-    // the browser saves the file the server answers, under the name it gives (#1049)
+    // fetched, not a link, so a refusal is said on the page instead of saved as a file
     async function download(wanted) {
       const query = new URLSearchParams({ format, type: wanted.type, document: wanted.document });
       const response = await answer(`/api/v1/captures/file?${query}`);
@@ -748,7 +747,7 @@ function captureExport(current) {
           if (saved.file) {
             tell("saved", "check", tr("export.saved", { file: saved.file, folder: saved.folder }));
           } else {
-            state.dataset.state = before.kind; // cancelled in the dialog: nothing happened
+            state.dataset.state = before.kind; // Cancel is no error: nothing to say
             state.replaceChildren(...before.children);
           }
         } else {

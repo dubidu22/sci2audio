@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import secrets
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -147,6 +148,9 @@ class ServerState:
     # the app window's save dialog (#1049), set by the window once it is open; one at a time
     save_dialog: SaveDialog | None = None
     dialog_open: threading.Lock = field(default_factory=threading.Lock)
+    # seals each removed capture the page holds for Restore (#704), so a PUT can only write
+    # back what this run removed, never a record a page made up; new on every run
+    seal_key: bytes = field(default_factory=lambda: secrets.token_bytes(32))
 
     def __post_init__(self) -> None:
         if self.config.legacy_root is not None:

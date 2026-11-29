@@ -179,24 +179,28 @@ FILE_TYPES = {"md": "Markdown", "csv": "CSV", "ris": "RIS"}
 
 class NativeSaveDialog:
     """The system's save dialog, opened through the window (pywebview's file dialog): the
-    `SaveDialog` the server asks for Save as… (#1049). Called from the server's request
-    thread, never the GUI thread (#631): pywebview hands it to the GUI thread and waits.
-    The dialog asks before an existing file is chosen (NSSavePanel on macOS, the Windows
-    save dialog's overwrite prompt)."""
+    `SaveDialog` the server asks for Save as… (#1049). It is called from the server's
+    request thread. On macOS pywebview hands the dialog to the GUI thread and waits for it;
+    on Windows its winforms engine shows the dialog on the calling thread and answers None
+    for any failure there, so a dialog that failed reads as Cancel (logged at debug level,
+    never with the path). The dialog asks before an existing file is chosen (NSSavePanel
+    on macOS, the Windows save dialog's overwrite prompt)."""
 
     def __init__(self, webview: Any, window: Any) -> None:
         self.webview = webview
         self.window = window
 
     def ask(self, name: str) -> Path | None:
-        kind = getattr(self.webview, "FileDialog", None)  # pywebview 5 and later
-        save = kind.SAVE if kind is not None else self.webview.SAVE_DIALOG
+        save = self.webview.FileDialog.SAVE
         extension = PurePath(name).suffix.lstrip(".")
         types = (f"{FILE_TYPES[extension]} (*.{extension})",) if extension in FILE_TYPES else ()
         chosen = self.window.create_file_dialog(save, save_filename=name, file_types=types)
         if isinstance(chosen, (list, tuple)):  # the engines answer a text or a sequence
             chosen = chosen[0] if chosen else None
-        return Path(chosen) if chosen else None
+        if not chosen:  # Cancel, or on Windows a failure the engine swallowed
+            log.debug("the save dialog answered nothing")
+            return None
+        return Path(chosen)
 
 
 class AppWindow:
