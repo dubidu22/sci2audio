@@ -30,7 +30,18 @@ from types import MappingProxyType
 
 from sci2audio.core import BlockKind
 from sci2audio.textprep.links import link_removals
-from sci2audio.textprep.notation import Candidate, padded, unit_follows
+from sci2audio.textprep.notation import (
+    BEFORE_CI_THING,
+    MAX_JOINED_INTERVALS,
+    TEST_STATISTIC,
+    THEN_OPERATOR,
+    WINDOW,
+    Candidate,
+    odds_ratios,
+    padded,
+    squared,
+    unit_follows,
+)
 from sci2audio.textprep.readings import Words
 
 OPERATORS_DE = {
@@ -55,8 +66,6 @@ OPERATORS_DE = {
 # S-de-6 (#796): the arrows of logic between two operands, which the voice does not read
 ARROWS_DE = {"⇒": "daraus folgt", "⇐": "folgt aus", "⇔": "genau dann, wenn"}
 
-_OPERATOR_AHEAD = r"\s*(?:̸=|≠|[=<>≤⩽≦≥⩾≧≠≪≫])"
-_THEN_OPERATOR = f"(?={_OPERATOR_AHEAD})"
 # a German number: a decimal comma or point, or a thousands point ("1.234")
 _NUMBER = r"\d+(?:[.,]\d+)*"
 # two numbers in a bracket are parted by ";" or by a comma and a space: "F(2, 57)"; "t(34,5)"
@@ -68,14 +77,9 @@ _DF_BRACKET = (
     r"(?P<paren>\(\s*(?P<a>" + _NUMBER + r")\s*"
     r"(?:" + _PAIR + r"(?:(?P<n>[Nn]\s*=\s*\d[\d.]*)|(?P<b>" + _NUMBER + r")))?\s*\))"
 )
-_DF = re.compile(r"(?<![\w′'])(?:[tFrHUWzG]|χ[2²]?|X2)" + _DF_BRACKET + _THEN_OPERATOR)
-# a Latin "X2" before a df bracket and "=" is a chi-square, as "χ2" is, in either language
-# (#1120)
-LATIN_CHI = re.compile(r"(?<![\w′'])X2(?= ?\(\s*\d[^()]*\)\s*=)")
+_DF = re.compile(TEST_STATISTIC + _DF_BRACKET + THEN_OPERATOR)
 # ... and set apart by a space, only before "=", as in English (#1120)
-_DF_SPACED = re.compile(
-    r"(?<![\w′'])(?:[tFrHUWzG]|χ[2²]?|X2)(?P<gap> )" + _DF_BRACKET + r"(?=\s*=)"
-)
+_DF_SPACED = re.compile(TEST_STATISTIC + r"(?P<gap> )" + _DF_BRACKET + r"(?=\s*=)")
 
 # S-de-3
 _SQUARED_NAMES = {
@@ -96,16 +100,10 @@ WORDS_DE = Words(
     names=_SQUARED_WORDS | {*_CI_WORDS, _ODDS_RATIO_WORDS},
     squared=_SQUARED_WORDS,
 )
-_SQUARED = re.compile(
-    r"(?<![\w′'])(?P<name>[Rrηωεχ])(?P<p1>p)?(?:(?P<sup>²)|(?P<two>2))(?P<p2>p)?(?![\w²])"
-)
-_THEN_OPERATOR_OR_DF = re.compile(f"(?:{_OPERATOR_AHEAD}|\\s*\\()")
 
 # S-de-4: confidence intervals; "95 %-KI" puts a hyphen between
 _CI = re.compile(r"(?<![\w′'])(?P<name>KI|CI)(?P<plural>s)?(?![\w′'])")
-_WINDOW = 64
 _AFTER_PERCENT = re.compile(r"[\d⁰¹²³⁴⁵⁶⁷⁸⁹][\])]?\s?%\s*-?\Z")
-_BEFORE_CI_THING = re.compile(r"\s*[\[(=:]")
 _SPACES = re.compile(r"\s*")
 _LINK_HINT = re.compile(r"https?://|www\.|@|doi|arxiv", re.IGNORECASE)
 _SIGNED = r"[−-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)"
@@ -114,13 +112,9 @@ _INTERVAL = re.compile(
     r"(?P<b>" + _SIGNED + r")(?P<close>\s*[\])])"
 )
 _JOIN = re.compile(r"\s*(?:,\s*)?(?:und|oder|bzw\.)(?=[\s\[(])|\s*[,;]")
-MAX_JOINED_INTERVALS = 8
 # and an x the units step may read "mal" ("[1; 2] x3")
 _FULL_STOP = re.compile(r"\.(?:\s|\Z)")  # a full stop that ends a sentence
 _JOINED_NUMBER = re.compile(r"\s*[\u2013\u2014\u2012:/-]\s*[\u2212-]?[.,]?\d|\s?[xX×]|[.,]\d")
-
-# S-de-5
-_ODDS_RATIO = re.compile(r"(?<![\w′'])OR(?![\w′'])" + _THEN_OPERATOR)
 
 
 def say_decimal(number: str) -> str:
@@ -137,9 +131,9 @@ def find_statistics_de(text: str, plain: str) -> list[Candidate]:
     """The German statistics rules but the comparison signs, most specific first."""
     return [
         *_degrees_of_freedom(text, plain),
-        *_squared(text, plain),
+        *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
         *_confidence_intervals(text, plain),
-        *_odds_ratios(plain),
+        *odds_ratios(plain, _ODDS_RATIO_WORDS),
     ]
 
 
@@ -179,29 +173,12 @@ def _degrees(number: str) -> str:
     return "Freiheitsgrad" if number == "1" else "Freiheitsgraden"
 
 
-def _squared(text: str, plain: str) -> list[Candidate]:
-    found = [
-        Candidate(*m.span(), _SQUARED_NAMES["χ"], f'"{m.group()}" read as "{_SQUARED_NAMES["χ"]}"')
-        for m in LATIN_CHI.finditer(plain)
-    ]
-    for match in _SQUARED.finditer(plain):
-        if match["two"] and not _THEN_OPERATOR_OR_DF.match(plain, match.end()):
-            continue
-        partial = bool(match["p1"] or match["p2"])
-        if partial and match["name"] != "η":
-            continue
-        words = (_PARTIAL if partial else "") + _SQUARED_NAMES[match["name"]]
-        start, end = match.span()
-        found.append(Candidate(start, end, words, f'"{text[start:end]}" read as "{words}"'))
-    return found
-
-
 def _confidence_intervals(text: str, plain: str) -> list[Candidate]:
     found = []
     for match, intervals in ci_runs_de(plain):
         start, end = match.span()
         if plain[start - 1 : start] == "-" and _AFTER_PERCENT.search(
-            plain, max(0, start - _WINDOW), start
+            plain, max(0, start - WINDOW), start
         ):
             start -= 1  # "95 %-KI" reads "95 % Konfidenzintervall"
         words = _CI_WORDS[1] if match["plural"] else _CI_WORDS[0]
@@ -223,9 +200,9 @@ def ci_runs_de(plain: str) -> Iterator[tuple[re.Match[str], list[re.Match[str]]]
     starts: list[int] = []
     for match in _CI.finditer(plain):
         start, end = match.span()
-        after_percent = bool(_AFTER_PERCENT.search(plain, max(0, start - _WINDOW), start))
+        after_percent = bool(_AFTER_PERCENT.search(plain, max(0, start - WINDOW), start))
         at = end
-        if not _BEFORE_CI_THING.match(plain, end):
+        if not BEFORE_CI_THING.match(plain, end):
             # "KI unter https://x.org [1; 2]": the links step removes what stands between, so
             # a second run sees the bracket right after "KI" (#101)
             if removed is None:
@@ -233,7 +210,7 @@ def ci_runs_de(plain: str) -> Iterator[tuple[re.Match[str], list[re.Match[str]]]
                 removed = link_removals(plain, BlockKind.PARAGRAPH, "", "de") if found else []
                 starts = [removal_start for removal_start, _ in removed]
             at = _past_removals(plain, end, removed, starts)
-        if not after_percent and not _BEFORE_CI_THING.match(plain, at):
+        if not after_percent and not BEFORE_CI_THING.match(plain, at):
             continue
         intervals = []
         interval = _INTERVAL.match(plain, at)
@@ -269,10 +246,3 @@ def _interval(text: str, interval: re.Match[str]) -> Candidate:
     return Candidate(
         start, end, reading, f'confidence interval "{text[start:end]}" read as "{words}"'
     )
-
-
-def _odds_ratios(plain: str) -> list[Candidate]:
-    return [
-        Candidate(m.start(), m.end(), _ODDS_RATIO_WORDS, f'"OR" read as "{_ODDS_RATIO_WORDS}"')
-        for m in _ODDS_RATIO.finditer(plain)
-    ]

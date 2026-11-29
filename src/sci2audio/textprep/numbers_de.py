@@ -45,13 +45,30 @@ from collections.abc import Container, Sequence
 from functools import cache
 
 from sci2audio.textprep.notation import (
+    AFTER_A_POWER,
+    AFTER_A_POWER_OF_TEN,
+    BRACKET_POWER,
     DOUBLE_ARROW,
     FILE_NUMBER_DE,
+    GLUED_MINUS,
+    ROMAN,
+    ROMAN_PART,
+    RUN_SEP,
+    SQUARED_STATISTICS,
+    SUPER,
+    SUPER_DIGIT,
+    SUPERSCRIPTS,
+    WINDOW,
     Candidate,
     arrows,
     as_one_arrow,
+    exponent_words,
     fold,
     pick,
+    range_reason,
+    roman_candidates,
+    roman_value,
+    text_before,
     unit_follows,
     unit_starts_at,
 )
@@ -64,9 +81,6 @@ from sci2audio.textprep.readings import (
     words_of,
 )
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence
-
-# every look back before a match reads at most this many characters (linear on long blocks)
-WINDOW = 64
 
 # --- number words ----------------------------------------------------------------------------
 _ONES = ("", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun")
@@ -193,16 +207,12 @@ _JOINED_NEXT = re.compile(
 )
 
 
-def _before(text: str, at: int) -> str:
-    return text[max(0, at - WINDOW) : at]
-
-
 def _is_year(
     text: str, start: int, end: int, years: list[tuple[int, int]], worded: Container[int] = ()
 ) -> bool:
     """True if the number at start:end is read as a year (N-de-3). `worded` are the ends of
     the caret powers whose exponent is read into a word (`_power_read_as_word`)."""
-    before = _before(text, start)
+    before = text_before(text, start)
     joined = [end_ for _, end_ in years if end_ <= start]
     if joined and _JOINED_YEAR.fullmatch(text, joined[-1], start):
         return True
@@ -346,7 +356,7 @@ def _decimals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     for match in _COMMA_DECIMAL.finditer(text):
         if _x_left_alone(text, match.end()) or _unit_left_alone(text, match.end()):
             continue
-        if _GLUED_MINUS.match(text, max(0, match.start() - 2), match.start()):
+        if GLUED_MINUS.match(text, max(0, match.start() - 2), match.start()):
             continue  # "10−412,5": an exponent or a sum, not "minus 412 Komma 5" on its own
         if match["symbol"] is not None:
             if not after.word_ends_at(match.start() - 1):
@@ -378,7 +388,7 @@ def _decimals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             # stays, as on a second run (#1082, #1083); after "~", which it reads "etwa " with
             # a space, a second run reads the decimal, so this run does too (#1034)
             continue
-        before = _before(text, match.start())
+        before = text_before(text, match.start())
         if whole and not _sign_before().search(before):
             continue  # "2.5" in running text: a decimal, a date or a version; left as printed
         if not whole and _LINE_END_HYPHEN.search(before):
@@ -459,7 +469,7 @@ def _hyphen_range_at(text: str, start: int) -> bool:
     match = _HYPHEN_RANGE.match(text, start)
     if match is None or _x_left_alone(text, match.end()):
         return False
-    if match["a"].count(".") == 1 and _sign_before().search(_before(text, start)):
+    if match["a"].count(".") == 1 and _sign_before().search(text_before(text, start)):
         return False  # "= 1.234-1998": a point decimal, left as printed with what joins it
     left = _value(match["a"])
     hundreds = _HUNDRED_BEFORE.search(text, max(0, start - 16), start)
@@ -567,7 +577,7 @@ def _thousands(
                 Candidate(*match.span(), words, f'"{number}" read as "{words}" after a year word')
             )
             continue
-        before = _before(text, match.start())
+        before = text_before(text, match.start())
         if (
             number.count(".") == 1
             and _sign_before().search(before)
@@ -632,21 +642,14 @@ _HYPHEN_YEAR = re.compile(r"-\n?(?P<year>1[1-9]\d\d)(?![\d_]|[⁺⁻^]|[.,:/]\d|
 # --- N-de-4 ranges ---------------------------------------------------------------------------
 # after a time too: "13:30 Uhr–15:00 Uhr" reads "13 Uhr 30 bis 15 Uhr"
 # after a number's power: "10⁶–10⁷" is "10 hoch 6 bis 10 hoch 7" ("x²–1" is a formula)
-_RAISED = "[⁰¹²³⁴⁵⁶⁷⁸⁹]"
-_AFTER_POWER = "|".join(
-    f"(?<=\\d{sign}{_RAISED}{{{count}}})" for sign in ("", "[⁺⁻]") for count in (1, 2)
-)
 # a hyphen-minus, as PDF text often prints the dash, only unspaced between two powers of ten:
 # "10⁴-10⁶ K" (#1243), while "10⁴ - 10⁶" and "2²-1" may be a difference, and "110⁴", "3,10⁴"
 # or "x10⁴" is no power of ten
-_AFTER_POWER_OF_TEN = "|".join(
-    f"(?<=(?<![\\w.,])10{sign}{_RAISED}{{{count}}})" for sign in ("", "[⁺⁻]") for count in (1, 2)
-)
 _DASH_RANGE = re.compile(
     r"(?P<dash>(?:(?<=\d)|(?<=\bUhr)|"
-    + _AFTER_POWER
+    + AFTER_A_POWER
     + r")(?:\s*[\u2013\u2012]\s*|\u2014)(?=[\u2212-]?[.,]?\d)|(?:"
-    + _AFTER_POWER_OF_TEN
+    + AFTER_A_POWER_OF_TEN
     + r")-\n?(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]))"
 )
 _HYPHEN_RANGE = re.compile(
@@ -656,8 +659,6 @@ _HYPHEN_RANGE = re.compile(
     r"(?P<b>\d{1,3}(?:\.\d{3})+|\d{1,4}(?:,\d+)?)"
     r"(?![^\WxX]|[/:-]|[.,]\d)"
 )
-_LEFT_NUMBER = re.compile(r"[\d.,]*\d\Z")
-_RIGHT_NUMBER = re.compile(r"[\u2212-]?[\d.,]*\d")
 
 
 def _ranges(
@@ -672,12 +673,12 @@ def _ranges(
             # "x^2–1234" is "x Quadrat bis 1234" after the first run, whose "1234" a second
             # run reads as a year; so the dash stays as printed, as after "x²" (#1082)
             continue
-        found.append(Candidate(start, end, " bis ", _range_reason(text, start, end)))
+        found.append(Candidate(start, end, " bis ", range_reason(text, start, end, "bis")))
     for match in _HYPHEN_RANGE.finditer(text):
         if not _hyphen_range_at(text, match.start()) or _symbol_left(text, match, after):
             continue  # "3-1" is a score or a code, not a range
         start, end = match.span("dash")
-        found.append(Candidate(start, end, " bis ", _range_reason(text, start, end)))
+        found.append(Candidate(start, end, " bis ", range_reason(text, start, end, "bis")))
     return found
 
 
@@ -722,13 +723,6 @@ class _WordedPowers:
 
 def _value(number: str) -> float:
     return float(number.replace(".", "").replace(",", "."))
-
-
-def _range_reason(text: str, start: int, end: int) -> str:
-    left = _LEFT_NUMBER.search(_before(text, start))
-    right = _RIGHT_NUMBER.match(text, end)
-    printed = (left.group() if left else "") + text[start:end] + (right.group() if right else "")
-    return f'range "{" ".join(printed.split())}" read with "bis"'
 
 
 # --- N-de-5, N-de-6 ordinals and dates ------------------------------------------------------
@@ -948,8 +942,8 @@ def _before_read(text: str, start: int) -> str:
     step reads right before is its reading ("i. V. m. 2." is "in Verbindung mit 2.")."""
     read = _read_before(text, start)
     if read is None:
-        return _before(text, start)
-    return _before(text, read[0]) + read[1] + " "
+        return text_before(text, start)
+    return text_before(text, read[0]) + read[1] + " "
 
 
 def _ending(text: str, start: int, *, day: bool = False) -> str | None:
@@ -1062,11 +1056,11 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
                 # "3.4.2019-5.4.2019", "3.4.–5.4.", "3.4. – 5.4.": the dash between two dates
                 # is read "bis"; an en dash or em dash after a year is the range rule's
                 # ("2019–5", "2019 – 5", N-de-4)
-                reason = _range_reason(text, sep.start(), match.start())
+                reason = range_reason(text, sep.start(), match.start(), "bis")
                 found.append(Candidate(sep.start(), match.start(), " bis ", reason))
             elif dash == "-" and not paired:
                 at = match.start() - 1
-                reason = _range_reason(text, at, match.start())
+                reason = range_reason(text, at, match.start(), "bis")
                 found.append(Candidate(at, match.start(), " bis ", reason))
     return found
 
@@ -1233,7 +1227,7 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             continue  # "1 Punkt 2 Punkt 3. Tag": a section number's last part (#349)
         if _AFTER_SOURCE.search(text, max(0, match.start() - WINDOW), match.start()):
             continue  # "Quelle 12. Studie": a source's number ends the sentence
-        previous = _PREVIOUS_WORD.search(_before(text, match.start()))
+        previous = _PREVIOUS_WORD.search(text_before(text, match.start()))
         if previous is not None and previous["word"] in _MONTH_FORMS:
             continue  # "März 2019. Auflage": a date's year (read from "12.03.2019. Auflage")
         following = _NEXT_WORD.match(text, match.end())
@@ -1408,7 +1402,7 @@ def _hyphen_range_after(words: str, text: str, end: int, digits: int) -> bool:
 def _time_before(text: str, match: re.Match[str]) -> bool:
     """True after "um", "ab", "bis" and the like; not after "bis" or "und" that join it to a
     number before ("1–11:12" reads "1 bis 11:12", and a second run must not see a time)."""
-    before = _before(text, match.start())
+    before = text_before(text, match.start())
     word = _TIME_BEFORE.search(before)
     if word is None:
         return False
@@ -1434,25 +1428,16 @@ def _ratios(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
 
 
 # --- N-de-9 powers --------------------------------------------------------------------------
-_SUPERSCRIPTS = "⁰¹²³⁴⁵⁶⁷⁸⁹"
-_SUPER_DIGIT = {char: str(n) for n, char in enumerate(_SUPERSCRIPTS)}
-_SUPER = f"[⁺⁻]?[{_SUPERSCRIPTS}]+(?![⁺⁻^])"
-_POWER_OF_TEN = re.compile(
-    r"(?<![^\WxX])(?<![,^])" + _STOP + r"(?P<base>10)(?P<exp>" + _SUPER + ")"
-)
+_POWER_OF_TEN = re.compile(r"(?<![^\WxX])(?<![,^])" + _STOP + r"(?P<base>10)(?P<exp>" + SUPER + ")")
 _SIGNED_POWER = re.compile(
-    r"(?<![^\WxX])(?<![,^])"
-    + _STOP
-    + r"(?P<base>\d+)(?P<exp>[⁺⁻]["
-    + _SUPERSCRIPTS
-    + "]+)(?![⁺⁻^])"
+    r"(?<![^\WxX])(?<![,^])" + _STOP + r"(?P<base>\d+)(?P<exp>[⁺⁻][" + SUPERSCRIPTS + "]+)(?![⁺⁻^])"
 )
 _CARET = re.compile(
     # after an x glued to a number too, which the units step reads "mal": "1x1^1"
     r"(?:(?<![\w,])|(?<=\d[xX])|(?<=\d [xX]))"
     + _STOP
     + r"(?P<base>\d+|[^\W\d_"
-    + _SUPERSCRIPTS
+    + SUPERSCRIPTS
     + r"])"
     r"(?P<exp>\^(?:\{(?P<braced>[+\u2212-]?\d+)\}|\((?P<paren>[+\u2212-]?\d+)\)|(?P<bare>[+\u2212-]?\d+)))"
     # but an x and a digit, which the units step may read "mal" ("10^2x1"; `_x_left_alone`
@@ -1460,28 +1445,22 @@ _CARET = re.compile(
     # units step reads a unit (`unit_glued`)
     r"(?:(?!(?![xX]\d)[\w.,⁺⁻])|(?P<unit>(?=[^\W\d_])))"
 )
-# a signed power of a bracketed term, "(I − P)⁻¹" (an inverse), its raise printed or in its
-# run (#815, as numbers.py for #589); not before a letter or digit, which may go on the power
-_BRACKET_POWER = re.compile(
-    r"(?P<base>[)\]])(?P<exp>[⁺⁻][" + _SUPERSCRIPTS + r"]+)(?![\w⁺⁻^" + _SUPERSCRIPTS + "])"
-)
 _TIMES_TEN = re.compile(r"(?<=\d)\s*[×x]\s*(?P<base>10)(?P<exp>[\u2212-]\d{1,3})(?![\w⁺⁻]|[.,]\d)")
 # not after a number and a space ("5 m²", the units step's), but after a time ("24:00 n²",
 # which reads "24 Uhr n²", #253)
 _LETTER_POWER = re.compile(
     r"(?<![\w/])(?<!(?<!\^)(?<!:\d)\d\s)(?<!,\s)(?P<base>[^\W\d_"
-    + _SUPERSCRIPTS
+    + SUPERSCRIPTS
     + r"])(?P<exp>"
-    + _SUPER
+    + SUPER
     + r")"
-    r"(?![\w" + _SUPERSCRIPTS + "])"
+    r"(?![\w" + SUPERSCRIPTS + "])"
 )
-_SQUARED_STATISTICS = frozenset("Rrηωεχ")  # the statistics step's ("R Quadrat")
 _UNIT_CHAIN = re.compile(
     r"(?<![\w^.,])\d+(?:,\d+)?\s*(?:[^\W\d_"
-    + _SUPERSCRIPTS
+    + SUPERSCRIPTS
     + r"]{1,3}["
-    + _SUPERSCRIPTS
+    + SUPERSCRIPTS
     + r"⁺⁻]*[\s·⋅]+)+\Z"
 )
 # a squared name the statistics step reads ("1 η² x⁶" is "1 Eta-Quadrat x⁶"), not a unit
@@ -1496,7 +1475,7 @@ def _unit_chain(plain: str, base: int) -> bool:
     s⁻¹"): the units step's. "x⁶" in "5 m² x⁶" is no unit, nor "η²" a unit before it."""
     if not unit_starts_at(plain, base, "de"):
         return False
-    chain = _UNIT_CHAIN.search(_before(plain, base))
+    chain = _UNIT_CHAIN.search(text_before(plain, base))
     return chain is not None and not _STATISTICS_SQUARE.search(chain.group())
 
 
@@ -1507,19 +1486,12 @@ _NUMBER_BEFORE = re.compile(r"(?<!\d)(?<![^\W\d_]\^)\d+ \Z")
 _JOINED_BEFORE = re.compile(
     r"(?:\d|\bhundert)\s*(?:[\u2013\u2014\u2012:/-]|\s(?:bis|zu|von)\s)\s*\Z"
 )
-_GLUED_MINUS = re.compile(r"\d\u2212\Z")
 # "x⁴–1" stays: read "x hoch 4–1", a second run would read "4–1" as a range
 _DASH_DIGIT = re.compile(r"\s*[\u2013\u2014\u2012]\s*[\u2212-]?[.,]?\d")
 
 
-def _exponent_words(exponent: str) -> str:
-    digits = "".join(_SUPER_DIGIT.get(c, c) for c in exponent)
-    if digits[:1] in "⁻\u2212-":
-        return f"minus {digits[1:]}"
-    return digits[1:] if digits[:1] in "⁺+" else digits
-
-
 def _letter_power(exponent: str) -> str | None:
+    # only the square has a word, "x Quadrat": German says "x hoch 3" where English says "cubed"
     return " Quadrat" if exponent == "2" else None
 
 
@@ -1531,17 +1503,17 @@ def _powers(text: str, plain: str) -> list[Candidate]:
     found: list[tuple[Candidate, int | None]] = []
     for pattern in (_POWER_OF_TEN, _SIGNED_POWER, _TIMES_TEN):
         for match in pattern.finditer(text):
-            words = f" hoch {_exponent_words(match['exp'])}"
+            words = f" hoch {exponent_words(match['exp'])}"
             found.append((_power(text, match, words), match.start("base")))
-    for match in _BRACKET_POWER.finditer(text):
-        words = f" hoch {_exponent_words(match['exp'])}"
+    for match in BRACKET_POWER.finditer(text):
+        words = f" hoch {exponent_words(match['exp'])}"
         found.append((_power(text, match, words), None))
     for match in _CARET.finditer(plain):
         exponent = match["braced"] or match["paren"] or match["bare"]
         if match["unit"] is not None and not unit_glued(plain, match.end(), "de"):
             continue  # "10^2m": the letter may go on the power, so it is left as printed
         letter = match["base"].isalpha()
-        before = _before(plain, match.start("base"))
+        before = text_before(plain, match.start("base"))
         # the minutes of a clock time are no number before it, as for a raised power: "um
         # 24:00 R^2" reads "24 Uhr R^2" on a first run, whose "R^2" a second run reads (#970)
         clock = letter and _CLOCK_BEFORE.search(plain, max(0, match.start() - 16), match.start())
@@ -1554,11 +1526,11 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         if clock and unit_starts_at(plain, match.start("base"), "de"):
             continue  # "um 13:30 m^2": a unit after a time is left as printed, as the time is
         words = (_letter_power(exponent) if letter else None) or (
-            f" hoch {_exponent_words(exponent)}"
+            f" hoch {exponent_words(exponent)}"
         )
         found.append((_power(text, match, words), None if letter else match.start("base")))
     for match in _LETTER_POWER.finditer(plain):
-        if match["base"] in _SQUARED_STATISTICS and match["exp"] == "²":
+        if match["base"] in SQUARED_STATISTICS and match["exp"] == "²":
             continue
         if _unit_chain(plain, match.start("base")) or unit_read_after_per(
             plain, match.start("base"), "de"
@@ -1568,8 +1540,8 @@ def _powers(text: str, plain: str) -> list[Candidate]:
             unit_starts_at(plain, match.start("base"), "de")
         ):
             continue  # "um 13:30 m²": a unit after a time is left as printed, as the time is
-        exponent = "".join(_SUPER_DIGIT.get(c, c) for c in match["exp"])
-        words = _letter_power(exponent) or f" hoch {_exponent_words(match['exp'])}"
+        exponent = "".join(SUPER_DIGIT.get(c, c) for c in match["exp"])
+        words = _letter_power(exponent) or f" hoch {exponent_words(match['exp'])}"
         found.append((_power(text, match, words), None))
     # as in English (numbers.py): a power joined to a number after it, or a number base joined
     # to a number before it, is left as printed
@@ -1601,7 +1573,7 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         and not (c.replacement[-1:].isdigit() and _x_left_alone(text, c.end))
         and (
             base is None
-            or not (_joined_before(text, base) or _GLUED_MINUS.match(text, max(0, base - 2), base))
+            or not (_joined_before(text, base) or GLUED_MINUS.match(text, max(0, base - 2), base))
         )
     ]
 
@@ -1627,7 +1599,6 @@ _PART_KEYWORDS = frozenset(
     {"kapitel", "teil", "teile", "abschnitt", "anhang", "band", "bände"}
     | {"kap", "abschn", "anh", "bd"}
 )
-_ROMAN = r"[IVX]{1,6}"
 # the words that join two numerals of a list; "bzw." is "beziehungsweise" once the
 # abbreviations step has read it (#1013)
 _LIST_WORDS = r"und|oder|&|sowie|u\.|bzw\.|beziehungsweise"
@@ -1637,25 +1608,17 @@ _LIST_WORDS = r"und|oder|&|sowie|u\.|bzw\.|beziehungsweise"
 _CLOSE_JOINED_AFTER = re.compile(r"\s*[\u2013\u2014\u2012:/-]\s*[.,]?\d|[.,]?\d|[⁺⁻^⁰¹²³⁴⁵⁶⁷⁸⁹]")
 
 
-# a hyphen, an en dash, an em dash or any other dash (the Unicode hyphens, the figure dash,
-# the horizontal bar and the minus sign, as #1239 lists them for citations), spaced or not,
-# joins two numerals alike: the extracted text keeps the glyph a PDF had, not what a
-# typographer meant by it; `dash_run_read` decides in code which dash is a range and which
-# lone letter after it is a word (#1231)
-_RUN_SEP = r"\s*[/\u2010-\u2015\u2212-]\s*"
-
-
 @cache
 def _roman_run() -> re.Pattern[str]:
     return re.compile(
         r"(?<![\w-])(?P<keyword>[^\W\d_]+)(?P<dot>\.)?(?(dot)\s*|\s+)(?P<run>"
-        + _ROMAN
+        + ROMAN
         + r"(?:(?:"
-        + _RUN_SEP
+        + RUN_SEP
         + r"|,\s*|\s+(?:"
         + _LIST_WORDS
         + r")\s+)"
-        + _ROMAN
+        + ROMAN
         # with a full stop glued on after it, it is left as printed ("Kapitel I.2"); before a
         # full stop and white space or the end, only one numeral after a part's keyword is
         # read (`_PART_KEYWORDS`)
@@ -1671,13 +1634,13 @@ def _roman_run() -> re.Pattern[str]:
         + _UNIT_SIGN
         + r")|\s+%|\s+(?:Quadrat|hoch)\b"
         + r"|(?:"
-        + _RUN_SEP
+        + RUN_SEP
         + r"|,\s*|\s+(?:"
         + _LIST_WORDS
         + r")\s+)"
-        + _ROMAN
+        + ROMAN
         + r"|\s+bis\s+"
-        + _ROMAN
+        + ROMAN
         + r"(?!\w)"
         + ")"
     )
@@ -1687,11 +1650,8 @@ def _roman_run() -> re.Pattern[str]:
 # III.", "Kapitel I. bzw. II.", "Kapitel I. — II."): the first numeral is no part number on
 # its own, so the list stays as printed as a whole, as "Teil II und III." does (#996, #1013)
 _LIST_AFTER_STOP = re.compile(
-    r"\.(?:,\s*|\s+(?:bis|" + _LIST_WORDS + r")\s+|" + _RUN_SEP + r")" + _ROMAN + r"(?!\w)"
+    r"\.(?:,\s*|\s+(?:bis|" + _LIST_WORDS + r")\s+|" + RUN_SEP + r")" + ROMAN + r"(?!\w)"
 )
-_ROMAN_PART = re.compile(r"(?P<numeral>" + _ROMAN + r")|(?P<sep>" + _RUN_SEP + r")")
-_VALID_ROMAN = re.compile(r"\A(?P<tens>X{0,3})(?P<units>IX|IV|V?I{0,3})\Z")
-_UNITS = {"": 0, "I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9}
 
 
 _DASHES = "-\u2010\u2011\u2012\u2013\u2014\u2015\u2212"
@@ -1725,7 +1685,7 @@ _LETTER_PREDICATED = {
 
 def dash_run_read(parts: Sequence[re.Match[str]], text: str, end: int, language: str) -> int:
     """How many of a Roman run's `parts` (its numerals and the dashes and slashes between
-    them, as `_ROMAN_PART` finds them; `end` is where the run ends in `text`) are read: all
+    them, as `ROMAN_PART` finds them; `end` is where the run ends in `text`) are read: all
     of them for a range or a list, two fewer where the run's last numeral is a lone I, V or X
     after a dash and a word there, none where a dash joins a pair that falls or stays level,
     which is no range and stays as printed whole ("Kapitel III — II"; "3 — 2" would be a
@@ -1747,7 +1707,7 @@ def dash_run_read(parts: Sequence[re.Match[str]], text: str, end: int, language:
     read = len(parts)
     last, sep = parts[-1], parts[-2]["sep"] if len(parts) >= 3 else None
     if sep and sep.strip() in _DASHES and last["numeral"] in ("I", "V", "X"):
-        falls = _roman_value(last["numeral"]) <= _roman_value(parts[-3]["numeral"])
+        falls = roman_value(last["numeral"]) <= roman_value(parts[-3]["numeral"])
         parenthetical = sep.strip() in _PARENTHETICAL or (sep[0].isspace() and sep[-1].isspace())
         if falls or (
             parenthetical
@@ -1757,20 +1717,13 @@ def dash_run_read(parts: Sequence[re.Match[str]], text: str, end: int, language:
     previous, after_dash = 0, False
     for part in parts[:read]:
         if part["numeral"]:
-            value = _roman_value(part["numeral"])
+            value = roman_value(part["numeral"])
             if after_dash and value <= previous:
                 return 0
             previous, after_dash = value, False
         else:
             after_dash = part["sep"].strip() in _DASHES
     return read
-
-
-def _roman_value(numeral: str) -> int:
-    match = _VALID_ROMAN.match(numeral)
-    if not match or not numeral:
-        return 0
-    return 10 * len(match["tens"]) + _UNITS[match["units"]]
 
 
 def _roman_numerals(plain: str) -> list[Candidate]:
@@ -1782,8 +1735,8 @@ def _roman_numerals(plain: str) -> list[Candidate]:
             continue
         keyword += match["dot"] or ""
         offset = match.start("run")
-        parts = list(_ROMAN_PART.finditer(match["run"]))
-        if not all(_roman_value(p["numeral"]) for p in parts if p["numeral"]):
+        parts = list(ROMAN_PART.finditer(match["run"]))
+        if not all(roman_value(p["numeral"]) for p in parts if p["numeral"]):
             continue  # "Typ IIX": not a numeral, so nothing in the run is read as one
         read = dash_run_read(parts, plain, match.end("run"), "de")
         if not read:
@@ -1802,20 +1755,10 @@ def _roman_numerals(plain: str) -> list[Candidate]:
             match["keyword"].lower() not in _PART_KEYWORDS
             or len(parts) > 1
             or _LIST_AFTER_STOP.match(plain, stop)
-            or _ordinal_on_a_second_run(plain, offset, stop, str(_roman_value(run)))
+            or _ordinal_on_a_second_run(plain, offset, stop, str(roman_value(run)))
         ):
             continue  # "Typ I.", "Teil II und III.", "Kapitel I. und II.", "Kapitel I. Teil"
-        for part in parts:
-            start, end = offset + part.start(), offset + part.end()
-            if part["numeral"]:
-                value = str(_roman_value(part["numeral"]))
-                reason = f'Roman numeral "{part["numeral"]}" after "{keyword}" read as "{value}"'
-                found.append(Candidate(start, end, value, reason))
-            else:
-                sep = part["sep"].strip()
-                words = " und " if sep == "/" else " bis "
-                reason = f'"{sep}" between Roman numerals read as "{words.strip()}"'
-                found.append(Candidate(start, end, words, reason))
+        found += roman_candidates(parts, offset, keyword, " und ", " bis ")
     return found
 
 

@@ -40,14 +40,21 @@ from sci2audio.textprep.characters import ACCENTS
 from sci2audio.textprep.footnotes import unread_marks
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
+    BEFORE_CI_THING,
     CITATION_ITEM,
     DOUBLE_ARROW,
     LEFT_ARROW_TAIL,
+    MAX_JOINED_INTERVALS,
+    TEST_STATISTIC,
+    THEN_OPERATOR,
+    WINDOW,
     Candidate,
     fold,
     in_ascii_run,
+    odds_ratios,
     padded,
     pick,
+    squared,
     through_unread,
     to_edits,
 )
@@ -55,7 +62,6 @@ from sci2audio.textprep.placeholders import read_as_prose
 from sci2audio.textprep.readings import Reading, Words, ending_at, readings_of
 from sci2audio.textprep.statistics_de import (
     ARROWS_DE,
-    LATIN_CHI,
     OPERATORS_DE,
     WORDS_DE,
     find_statistics_de,
@@ -132,25 +138,19 @@ _TAG = re.compile(r"</?[A-Za-z][\w-]*(?:\s[^<>]*)?>")
 _NUMBER = r"\d+(?:\.\d+)?"
 _SIGNED = r"[−-]?(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)"
 
-# an operator that S1 reads, as a lookahead: what makes a plain "R2" or "OR" a statistic
-_OPERATOR_AHEAD = r"\s*(?:\u0338=|=\u0338|[=<>≤⩽≦≥⩾≧≠≪≫])"
-_THEN_OPERATOR = f"(?={_OPERATOR_AHEAD})"
-
 # S2: a test statistic, its df in a parenthesis (two numbers at most, or a chi-square's
 # "1, N = 100"), then an operator
 _DF_BRACKET = (
     r"(?P<paren>\(\s*(?P<a>" + _NUMBER + r")\s*"
     r"(?:,\s*(?:(?P<n>[Nn]\s*=\s*\d[\d,]*)|(?P<b>" + _NUMBER + r")))?\s*\))"
 )
-_DF = re.compile(r"(?<![\w′'])(?:[tFrHUWzG]|χ[2²]?|X2)" + _DF_BRACKET + _THEN_OPERATOR)
+_DF = re.compile(TEST_STATISTIC + _DF_BRACKET + THEN_OPERATOR)
 # ... and set apart by a space, only before "=", so prose such as "t (34 s)" is not read
 # (#1120, ruled by Colin on 26 Nov 2026)
-_DF_SPACED = re.compile(
-    r"(?<![\w′'])(?:[tFrHUWzG]|χ[2²]?|X2)(?P<gap> )" + _DF_BRACKET + r"(?=\s*=)"
-)
+_DF_SPACED = re.compile(TEST_STATISTIC + r"(?P<gap> )" + _DF_BRACKET + r"(?=\s*=)")
 
 
-# S3: squared statistics; the letter may carry a "p" for partial (ηp², η²p)
+# S3: squared statistics
 _SQUARED_NAMES = {
     "R": "R squared",
     "r": "r squared",
@@ -169,27 +169,16 @@ _WORDS = Words(
     names=_SQUARED_WORDS | {*_CI_WORDS, _ODDS_RATIO_WORDS},
     squared=_SQUARED_WORDS,
 )
-_SQUARED = re.compile(
-    r"(?<![\w′'])(?P<name>[Rrηωεχ])(?P<p1>p)?(?:(?P<sup>²)|(?P<two>2))(?P<p2>p)?(?![\w²])"
-)
-_THEN_OPERATOR_OR_DF = re.compile(f"(?:{_OPERATOR_AHEAD}|\\s*\\()")
 
 # S4: confidence intervals
 _CI = re.compile(r"(?<![\w′'])CI(?P<plural>s)?(?![\w′'])")
 # a closing bracket may stand between: the interval rule removes it ("[1, 3]% CI")
-# a look back reads at most this many characters, so long blocks take linear time
-_WINDOW = 64
 _AFTER_PERCENT = re.compile(r"\d[\])]?\s?%\s*\Z")
-_BEFORE_CI_THING = re.compile(r"\s*[\[(=:]")
 _INTERVAL = re.compile(
     r"\s*(?:[=:]\s*)?(?P<open>[\[(]\s*)(?P<a>" + _SIGNED + r")(?P<sep>\s*[,;]\s*)"
     r"(?P<b>" + _SIGNED + r")(?P<close>\s*[\])])"
 )
 _JOIN = re.compile(r"\s*(?:,\s*)?(?:and|or)(?=[\s\[(])|\s*,")  # "[1, 3] and [2, 4]"
-MAX_JOINED_INTERVALS = 8  # intervals read after one "CIs", so a long list costs linear time
-
-# S5: odds ratio
-_ODDS_RATIO = re.compile(r"(?<![\w′'])OR(?![\w′'])" + _THEN_OPERATOR)
 
 
 class StatisticsStep(TextStep):
@@ -252,9 +241,9 @@ def _english(text: str) -> list[Candidate]:
     return pick(
         [
             *_degrees_of_freedom(text, plain),
-            *_squared(text, plain),
+            *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
             *_confidence_intervals(text, plain),
-            *_odds_ratios(text, plain),
+            *odds_ratios(plain, _ODDS_RATIO_WORDS),
             *_operators(text, plain),
         ]
     )
@@ -285,23 +274,6 @@ def _degrees_of_freedom(text: str, plain: str) -> list[Candidate]:
     return found
 
 
-def _squared(text: str, plain: str) -> list[Candidate]:
-    found = [
-        Candidate(*m.span(), _SQUARED_NAMES["χ"], f'"{m.group()}" read as "{_SQUARED_NAMES["χ"]}"')
-        for m in LATIN_CHI.finditer(plain)
-    ]
-    for match in _SQUARED.finditer(plain):
-        if match["two"] and not _THEN_OPERATOR_OR_DF.match(plain, match.end()):
-            continue
-        partial = bool(match["p1"] or match["p2"])
-        if partial and match["name"] != "η":
-            continue
-        words = (_PARTIAL if partial else "") + _SQUARED_NAMES[match["name"]]
-        start, end = match.span()
-        found.append(Candidate(start, end, words, f'"{text[start:end]}" read as "{words}"'))
-    return found
-
-
 def _confidence_intervals(text: str, plain: str) -> list[Candidate]:
     found = []
     for match, intervals in _ci_runs(plain):
@@ -324,8 +296,8 @@ def _ci_runs(plain: str) -> Iterator[tuple[re.Match[str], list[re.Match[str]]]]:
     #151, D-450), at most `MAX_JOINED_INTERVALS` in all."""
     for match in _CI.finditer(plain):
         start, end = match.span()
-        after_percent = bool(_AFTER_PERCENT.search(plain, max(0, start - _WINDOW), start))
-        if not after_percent and not _BEFORE_CI_THING.match(plain, end):
+        after_percent = bool(_AFTER_PERCENT.search(plain, max(0, start - WINDOW), start))
+        if not after_percent and not BEFORE_CI_THING.match(plain, end):
             continue
         intervals = []
         interval = _INTERVAL.match(plain, end)
@@ -348,13 +320,6 @@ def _interval(text: str, plain: str, interval: re.Match[str]) -> list[Candidate]
         Candidate(*interval.span("open"), "", f"{about}: bracket not read"),
         Candidate(sep_start, sep_end, " to ", f'{about}: "," read as "to"'),
         Candidate(close_start, close_end, " " if glued else "", f"{about}: bracket not read"),
-    ]
-
-
-def _odds_ratios(text: str, plain: str) -> list[Candidate]:
-    return [
-        Candidate(m.start(), m.end(), _ODDS_RATIO_WORDS, f'"OR" read as "{_ODDS_RATIO_WORDS}"')
-        for m in _ODDS_RATIO.finditer(plain)
     ]
 
 
