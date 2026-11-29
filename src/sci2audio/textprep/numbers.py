@@ -756,3 +756,10 @@ def _fractions(text: str) -> list[Candidate]:
             Candidate(start, match.end(), words, f'fraction "{match.group()}" read as "{n}{words}"')
         )
     return found
+
+
+def ratio_colons(text: str) -> list[int]:
+    """Where in `text` the English rules read a colon "to" (N7): the units step reads a unit
+    after the number behind it, as a second run reads it after "3 to 4" (#565). The units
+    step cannot ask this through the readings module, since this step's readings ask its."""
+    return [found.start for found in _ratios(text)]

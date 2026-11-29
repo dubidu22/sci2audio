@@ -67,6 +67,7 @@ from sci2audio.textprep.notation import (
     in_ascii_run,
     upright,
 )
+from sci2audio.textprep.numbers import ratio_colons
 from sci2audio.textprep.placeholders import read_as_prose
 from sci2audio.textprep.readings import Reading, Words, holding, readings_of, words_of
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
@@ -94,6 +95,8 @@ _NUMBER = re.compile(
 )
 # German (#113): a decimal comma and a thousands point ("2,5 km", "1.500 m"); a decimal point
 # too, as statistics in German texts often print it ("2.5 s")
+# the number after a ratio's colon, which `_NUMBER_START` leaves for a clock time ("10:30")
+_RATIO_SECOND = re.compile(r"\d+(?:\.\d+)?" + _EXPONENT)
 _NUMBER_DECIMAL_COMMA = re.compile(
     _NUMBER_START + r"(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?|[.,]\d+)" + _EXPONENT
 )
@@ -323,7 +326,13 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
     units_found: list[tuple[int, int]] = []
     kept = [found.span() for found in table.kept.finditer(text)]  # in order, apart
     k = 0
-    for match in table.number.finditer(text):
+    numbers = list(table.number.finditer(text))
+    if table.language == "en":
+        after_ratio = [_RATIO_SECOND.match(text, colon + 1) for colon in ratio_colons(text)]
+        numbers = sorted(
+            [*numbers, *(m for m in after_ratio if m is not None)], key=lambda m: m.start()
+        )
+    for match in numbers:
         while k < len(kept) and kept[k][1] <= match.start():
             k += 1  # numbers come in text order: one walk over the spans (linear)
         if k < len(kept) and kept[k][0] <= match.start():
