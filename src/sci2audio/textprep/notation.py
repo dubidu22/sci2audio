@@ -234,6 +234,16 @@ def through_unread(
     back onto the printed text, taking in the characters the Unicode step removes; a span with
     `unread` ranges inside is cut into the pieces beside them (`_around`), since an earlier
     step removes those ranges and a candidate over them would be set aside (#445)."""
+    return [piece for pieces in pieces_through_unread(text, rules, unread) for piece in pieces]
+
+
+def pieces_through_unread(
+    text: str,
+    rules: Callable[[str], list[Candidate]],
+    unread: Sequence[tuple[int, int]] = (),
+) -> list[tuple[Candidate, ...]]:
+    """`through_unread` with each candidate's pieces kept together, so a step can accept
+    or drop them as one (#567)."""
     skipped = {at for start, end in unread for at in range(start, end)}
     kept: list[int] = []
     at = 0
@@ -248,14 +258,14 @@ def through_unread(
             at += 1
     kept = [at for n, at in enumerate(kept) if not _stray_accent(text, kept, n)]
     if len(kept) == len(text):
-        return rules(text)
+        return [(candidate,) for candidate in rules(text)]
     read = "".join(text[i] for i in kept)
     kept.append(len(text))
     found = []
     for c in rules(read):
         start = kept[c.start]
         end = kept[c.end - 1] + 1 if c.end > c.start else kept[c.start]
-        found += _around(Candidate(start, end, c.replacement, c.reason), unread)
+        found.append(tuple(_around(Candidate(start, end, c.replacement, c.reason), unread)))
     return found
 
 
@@ -429,6 +439,43 @@ def range_reason(text: str, start: int, end: int, word: str) -> str:
     return f'range "{" ".join(printed.split())}" read with "{word}"'
 
 
+# --- English ranges (N2) -------------------------------------------------------------------
+# the numbers step reads the dash "to", and the units step ends a label list at it, as a
+# second run sees "to" there (#617): one rule for both
+# an en dash or figure dash, spaces allowed around it, or an em dash without spaces
+_DASH_RANGE = re.compile(r"(?<=\d)(?P<dash>\s*[–‒]\s*|—)(?=[−-]?\.?\d)")
+# ... between a number's power and a power of ten: "10⁴–10⁶ K" is "10 to the power of 4 to
+# 10 to the power of 6 kelvin", as German reads it (#822); the power before it is read too
+# PDF text often prints that dash as a hyphen-minus: unspaced between two powers of ten it is
+# the range too ("10⁴-10⁶ K", #1243), while "10⁴ - 10⁶" and "2²-1" may be a difference, and
+# "110⁴", "3.10⁴" or "x10⁴" is no power of ten
+POWER_RANGE = re.compile(
+    f"(?P<dash>(?:{AFTER_A_POWER})"
+    + r"(?:\s*[–‒]\s*|—)"
+    + f"|(?:{AFTER_A_POWER_OF_TEN})"
+    + r"-\n?)(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹])"
+)
+# a hyphen between two plain numbers that are not part of a longer chain
+_HYPHEN_RANGE = re.compile(
+    r"(?<![\w.,/:-])(?<!-\n)(?P<a>\d{1,4}(?:\.\d+)?)(?P<dash>-\n?)(?P<b>\d{1,4}(?:\.\d+)?)"
+    r"(?![\w/:-]|[.,]\d)"
+)
+
+
+def english_ranges(text: str) -> list[Candidate]:
+    """Each English range's dash read as " to " ("3–5" as "3 to 5")."""
+    found = []
+    for match in (*_DASH_RANGE.finditer(text), *POWER_RANGE.finditer(text)):
+        start, end = match.span("dash")
+        found.append(Candidate(start, end, " to ", range_reason(text, start, end, "to")))
+    for match in _HYPHEN_RANGE.finditer(text):
+        if float(match["a"]) >= float(match["b"]):
+            continue  # "3-1" is a score or a code, not a range
+        start, end = match.span("dash")
+        found.append(Candidate(start, end, " to ", range_reason(text, start, end, "to")))
+    return found
+
+
 # Roman numerals
 ROMAN = r"[IVX]{1,6}"
 # a hyphen, an en dash, an em dash or any other dash (the Unicode hyphens, the figure dash,
@@ -517,3 +564,48 @@ def odds_ratios(plain: str, words: str) -> list[Candidate]:
         Candidate(m.start(), m.end(), words, f'"OR" read as "{words}"')
         for m in _ODDS_RATIO.finditer(plain)
     ]
+
+
+# --- English ratios (N7, D-186) ----------------------------------------------------------
+# the numbers step reads the colon "to", and the units step reads a unit after the number
+# behind it, as a second run reads it after "3 to 4" (#565): one rule for both
+UNSIGNED = r"\d+(?:\.\d+)?"
+# a ratio not after a hyphen: "10-23:3" is a hyphenated pair, left as printed
+_RATIO = re.compile(
+    r"(?<![\w.:/,-])(?<!-\n)(?P<a>" + UNSIGNED + r"):(?P<b>" + UNSIGNED + r")(?![\w:/^]|[.,]\d)"
+)
+_TIME_BEFORE = re.compile(
+    r"(?i:\b(?:at|from|until|till|by|before|after|around|between|and|to)\s+)\Z"
+)
+_TIME_AFTER = re.compile(r"\s*(?:[ap]\.?m\b\.?|h\b|hrs?\b|hours?\b|o'clock)", re.IGNORECASE)
+# a range after "8:64" makes it a volume and its pages; "to" is how the numbers step reads
+# that range
+_RANGE_AFTER = re.compile(r"\s*(?:[\u2013\u2012\u2014-]|\s+to\s)\s*\d")
+
+
+def ratios(text: str) -> list[Candidate]:
+    """Each English ratio's colon read as " to " ("3:1" as "3 to 1")."""
+    found = []
+    for match in _RATIO.finditer(text):
+        if _RANGE_AFTER.match(text, match.end()):
+            continue  # "8:64–77": a volume and its pages
+        if _is_time(text, match):
+            continue
+        start = match.start() + len(match["a"])
+        words = f"{match['a']} to {match['b']}"
+        found.append(
+            Candidate(start, start + 1, " to ", f'ratio "{match.group()}" read as "{words}"')
+        )
+    return found
+
+
+def _is_time(text: str, match: re.Match[str]) -> bool:
+    hours, minutes = match["a"], match["b"]
+    if not (hours.isdigit() and minutes.isdigit() and len(minutes) == 2):
+        return False
+    if int(hours) > 24 or int(minutes) > 59:
+        return False
+    return bool(
+        _TIME_BEFORE.search(text_before(text, match.start()))
+        or _TIME_AFTER.match(text, match.end())
+    )

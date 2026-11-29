@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 from core_strategies import documents, edits_on, overlaps, spans_in
-from hypothesis import example, given
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from sci2audio.core import (
@@ -34,7 +34,7 @@ from sci2audio.textprep import (
     run_steps,
     spoken_text,
 )
-from sci2audio.textprep.characters import ACCENTS, dropped_at
+from sci2audio.textprep.characters import ACCENTS
 
 EN = StepContext("en")
 
@@ -377,6 +377,9 @@ def test_switching_a_category_off_is_like_leaving_its_steps_out(
 )  # #127
 @example(make_document([(BlockKind.PARAGRAPH, "R\u00b2\u00b4 = 0.5")], "en"))  # #127
 @example(make_document([(BlockKind.PARAGRAPH, "x\u00b4` y")], "en"))  # #127
+@example(make_document([(BlockKind.PARAGRAPH, "Sec. 3 \u2013 2.5 m\u00b2 here.")], "en"))  # #617
+@example(make_document([(BlockKind.PARAGRAPH, "We read Fig. 2 \u2013 5 km/h here.")], "en"))  # #617
+@example(make_document([(BlockKind.PARAGRAPH, "Section 3 \u2013 2.5 m\u00b2")], "en"))  # #617
 def test_the_built_in_steps_never_fail_and_are_idempotent(document: Document) -> None:
     context = StepContext(document.language)
     first = run_steps(document, context, strict=True)
@@ -406,6 +409,8 @@ _ACCENT_PIECES = [
     "TeX ``quote''", *_CODE_PIECES,
     # a unit or sign read as words before a bracket, and accents joined to a name (#1329)
     "5 \u00b0C", "4\u00d7", "[2]", " [2]", "Garc\u00b4\u0131a", "s", "5 kg", "10 kHz",
+    # a sign after a power or a unit read as words (#1333)
+    "x^2", "5 m3", " = ", "\u2264", "\u00b1",
 ]  # fmt: skip
 _PIECES = st.lists(st.sampled_from(_ACCENT_PIECES), max_size=4).map("".join)
 # the accents dropped after a letter: the acute, and those after an X read as times
@@ -423,26 +428,9 @@ _ACCENT_BEFORE_AN_ACCENT = re.compile(
 _BRACKET = re.compile(r" ?[(\[][^()\[\]]*[)\]]")
 
 
-# The one shape left out, a known limit (#1333): a sign another step reads ("=", "<"),
-# glued or spaced, after an accent this step drops only because another step reads what
-# is before it as words (a unit, an X read as times, a digit). The steps that read the
-# sign read around accents without asking those steps (`notation.through_unread`), so on
-# a first run the accent hides the sign from them and on a second run it is gone:
-# "5 m\u00b8=x" reads "5 metres=x", then "5 metres equals x"; "5 m3\u00b4 = 3" reads
-# "5 cubic metres = 3", then "5 cubic metres equals 3". Pinned below as strict expected
-# failures.
-_SIGN_AFTER = re.compile("[ \t]*[=<>~\u00b1\u2248\u2264\u2265\u00d7]")
-
-
 def _not_the_known_limit(case: tuple[str, str]) -> bool:
-    text, language = case
-    if _ACCENT_BEFORE_AN_ACCENT.search(_BRACKET.sub("", text)):
-        return False
-    return not any(
-        dropped_at(text, at, language) and not dropped_at(text, at)
-        for at in range(len(text))
-        if text[at] in ACCENTS and _SIGN_AFTER.match(text, at + 1)
-    )
+    text, _ = case
+    return not _ACCENT_BEFORE_AN_ACCENT.search(_BRACKET.sub("", text))
 
 
 @given(
@@ -465,6 +453,7 @@ def _not_the_known_limit(case: tuple[str, str]) -> bool:
 @example(("(Marasovic\u00b4, 2019)Lee", "en"))  # #1329: a citation glued to the next word
 @example(("the 5 kg\u00b4s mass", "en"))  # #1329: an apostrophe after a unit
 @example(("die 5 m\u00b4s", "de"))  # #1329
+@settings(deadline=None)  # two full runs of every step per example
 def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str, str]):
     text, language = case
     first, second = _two_runs(text, language)
@@ -477,18 +466,50 @@ def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str
     assert plain_first != plain_second, f"{text!r}: only its accents make the runs differ"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "known limit (#1333): a sign after an accent dropped after a unit, an X or a digit "
-        "read as words, glued or spaced, is hidden from the steps that read signs on a first "
-        "run only"
-    ),
-)
-@pytest.mark.parametrize("text", ["5 m\u00b8=x", "5 m3\u00b4=x", "5 m3\u00b4 = 3", "5 m\u00b8 = 3"])
+# the accent is dropped only because another step reads what is before it as words (a unit,
+# an X read as times, a digit read as a power), so the steps that read the sign after it must
+# read without it on a first run, as a second run does (#1333)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "5 m\u00b8=x", "5 m3\u00b4=x", "5 m3\u00b4 = 3", "5 m\u00b8 = 3", "x^2\u00b4 = 3",
+        "5 kg\u02d8 = 3", "See 5 m\u02d8 = 3", "5 m3\u02da = 3", "As shown (5 m3\u02d9 = 3)",
+        "The value x^2\u00b8 = 3", "00X\u00b8 = 3", "5 m\u00b8 < 3", "5 m\u00b8 \u2264 3",
+        "5 m\u00b8 \u2248 3",
+    ],
+)  # fmt: skip
 def test_a_sign_after_an_accent_dropped_after_a_unit_reads_the_same_twice(text: str):
     first, second = _two_runs(text, "en")
     assert first == second
+
+
+# the risky pieces together: what another step reads as words, any accent, a sign glued or
+# spaced, and what follows. A slash is left out, a known limit (#1390): "00X\u00a8/here" reads
+# its X as times only because of the accent, and the slash step judges the printed X.
+_READ_AS_WORDS = ["5 m", "5 m3", "x^2", "00X", "5 kg", "See 5 m", "5 \u00b0C", "4\u00d7", "R\u00b2",
+                  "5 m\u00b2", "(5 m3", "5 Pa", "Marasovic", "x", "3"]  # fmt: skip
+_SIGNS = ["=", "<", ">", "\u2264", "\u2265", "\u2248", "\u00b1", "~", "\u00d7", "-", ""]
+
+
+@given(
+    st.tuples(
+        st.sampled_from(_READ_AS_WORDS),
+        st.sampled_from(sorted(ACCENTS)),
+        st.sampled_from(["", " "]),
+        st.sampled_from(_SIGNS),
+        st.sampled_from(["", " "]),
+        st.sampled_from(["3", "x", "y", "here", ".05", "3)", "(2019)"]),
+    ).map("".join),
+    st.sampled_from(["en", "de"]),
+)
+@settings(deadline=None)  # two full runs of every step per example
+def test_a_sign_after_a_dropped_accent_reads_the_same_twice(text: str, language: str):
+    first, second = _two_runs(text, language)
+    if first == second:
+        return
+    plain = _LONE.sub("", text)
+    plain_first, plain_second = _two_runs(plain, language)
+    assert plain_first != plain_second, f"{text!r}: only its accents make the runs differ"
 
 
 @pytest.mark.xfail(

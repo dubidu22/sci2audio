@@ -35,7 +35,41 @@ def read_all(text: str, language: str = "en") -> str:
     [
         ("en", "Between [1] and [3] it lies.", "Between references 1 and 3 it lies."),
         ("en", "Between [1] and [3].", "Between references 1 and 3."),
-        ("en", "noise [12] and [13] here.", "noise references 12 and 13 here."),
+        # an aside pair goes whole, as an aside list of three does (#624 ruling; read "noise
+        # references 12 and 13 here." before, D-668) ...
+        ("en", "noise [12] and [13] here.", "noise here."),
+        ("en", "It holds [1, 2] and [3\u20135] here.", "It holds here."),
+        ("de", "Es gilt [1] und [3] hier.", "Es gilt hier."),
+        # ... but words that need two items need the pair (#624 ruling, #1298)
+        ("en", "It holds both [1] and [3] here.", "It holds both references 1 and 3 here."),
+        ("en", "Both [1] and [3] show it.", "Both references 1 and 3 show it."),
+        ("de", "Beide [1] und [3] zeigen es.", "Beide Quellen 1 und 3 zeigen es."),
+        ("de", "Die beiden [1] und [3] zeigen es.", "Die beiden Quellen 1 und 3 zeigen es."),
+        # ... and after "as", "z. B." and "bspw." the sentence needs it: held read as before
+        # until #1396 settles a single bracket and a list there (#624; "As show, it
+        # holds." otherwise)
+        ("en", "As [1] and [3] show, it holds.", "As references 1 and 3 show, it holds."),
+        ("en", "It holds, as [1] and [3] show.", "It holds, as references 1 and 3 show."),
+        ("en", "Such as [1] and [3] here.", "Such as references 1 and 3 here."),
+        ("en", "It has [1] and [3] here.", "It has here."),
+        ("de", "Es gilt z. B. [1] und [3].", "Es gilt zum Beispiel Quellen 1 und 3."),
+        ("de", "Es gilt z.B. [1] und [3].", "Es gilt zum Beispiel Quellen 1 und 3."),
+        ("de", "Es gilt bspw. [1] und [3].", "Es gilt beispielsweise Quellen 1 und 3."),
+        ("de", "Es liegt zwischen [1] und [3].", "Es liegt zwischen Quellen 1 und 3."),
+        # a needed "or" pair keeps its reading in a run with an author-year citation (#111)
+        (
+            "en",
+            "It holds [1] or [3] and (Smith, 2019) here.",
+            "It holds references 1 or 3 and Smith here.",
+        ),
+        (
+            "de",
+            "Es gilt [1] oder [3] und (Müller, 2019) hier.",
+            "Es gilt Quellen 1 oder 3 und Müller hier.",
+        ),
+        ("en", "It holds [1] and [3] and (Smith, 2019) here.", "It holds here."),
+        # a confidence interval and a citation are no pair: the citation reads as before (#151)
+        ("en", "CI [1, 3] and [12] here.", "confidence interval 1 to 3 and reference 12 here."),
         ("en", "Between [1] and [3, 4] it lies.", "Between references 1, 3 and 4 it lies."),
         ("en", "Between [1, 2] and [3] it lies.", "Between references 1, 2 and 3 it lies."),
         ("en", "Between [1] and [3\u20135] it lies.", "Between references 1 and 3 to 5 it lies."),
@@ -242,12 +276,17 @@ def test_no_two_full_stops_after_an_abbreviation(language: str, printed: str, sa
         ("en", "Between [1], [2] or [3] it lies.", "Between references 1, 2 or 3 it lies."),
         ("de", "Es gilt [1], [2] oder [3] hier.", "Es gilt hier."),
         ("en", "As shown in [1], [2] or [3].", "As shown in references 1, 2 or 3."),
-        # what is no item: a page, a bracket glued to a word, a number glued after, maths
-        ("en", "It holds [12, p. 3], [4] and [5] here.", "It holds, references 4 and 5 here."),
+        # a numeric bracket with a page is an item: the aside list goes whole (#625; before, the
+        # page bracket went alone and "It holds, references 4 and 5 here." was left)
+        ("en", "It holds [12, p. 3], [4] and [5] here.", "It holds here."),
+        # what is no item: a bracket glued to a word, a number glued after, maths; the brackets
+        # after it are an aside pair, which goes whole as an aside list of three after it does
+        # (#624 ruling; "references 2 and 3" and "Quellen 5 und 6" were read before)
         # a letter glued after the list is read as its own word, as after one bracket ("[3]x",
         # #629); before #326 the pair read "3x" on run 1 and "3 times" on run 2
         ("en", "It holds [1], [2] and [3]x here.", "It holds x here."),
-        ("en", "x \u2208 [0, 1], [2] and [3] here.", "x \u2208 [0, 1], references 2 and 3 here."),
+        ("en", "x \u2208 [0, 1], [2] and [3] here.", "x \u2208 [0, 1], here."),
+        ("en", "x \u2208 [0, 1], [2], [3] and [4] here.", "x \u2208 [0, 1], here."),
         (
             "en",
             "CIs [1, 3], [2, 4] and [5, 6] hold.",
@@ -256,7 +295,7 @@ def test_no_two_full_stops_after_an_abbreviation(language: str, printed: str, sa
         (
             "de",
             "Es gilt [1,2; 3,4], [5] und [6] hier.",
-            "Es gilt [1 Komma 2; 3 Komma 4], Quellen 5 und 6 hier.",
+            "Es gilt [1 Komma 2; 3 Komma 4], hier.",
         ),
     ],
 )
@@ -267,14 +306,44 @@ def test_a_list_of_citation_brackets_is_one_citation(
 
 
 @pytest.mark.parametrize(
+    ("language", "printed", "page", "not_a_reference"),
+    [
+        ("en", "Figure [2], [12, p. 3] and [4] show it.", "reference 12, page 3", "12, 3"),
+        ("en", "Figure [2], [4] and [12, p. 3] show it.", "reference 12, page 3", "12 and 3"),
+        ("de", "Abbildung [2], [12, S. 3] und [4] zeigen es.", "Quelle 12, Seite 3", "12, 3"),
+        ("de", "Abbildung [2], [4] und [12, S. 3] zeigen es.", "Quelle 12, Seite 3", "12 und 3"),
+    ],
+)
+def test_a_paged_bracket_read_as_a_pair_keeps_its_page(
+    language: str, printed: str, page: str, not_a_reference: str
+) -> None:
+    """A run whose first bracket is no citation reads its later brackets as D-668 pairs; a
+    paged one among them keeps its page word, so its page is never heard as a reference
+    (#625; what the whole run should read is #634)."""
+    said = read_all(printed, language)
+    assert page in said
+    assert not_a_reference not in said
+
+
+@pytest.mark.parametrize(
     ("printed", "named"),
     [
         ("It holds [1], [2] and [3] here.", 'list of numeric citations "[1], [2] and [3]"'),
+        (
+            "It holds [12, p. 3], [4] and [5] here.",
+            'list of numeric citations "[12, p. 3], [4] and [5]"',
+        ),
+        (
+            "As shown in [4], [12, p. 3] and [5].",
+            'citation "[4], [12, p. 3] and [5]" is part of',
+        ),
         ("As shown in [1], [2] and [3], it holds.", 'citation "[1], [2] and [3]" is part of'),
         # needed after "between" itself, it is named as a needed list is (#1298)
         ("Between [1] and [3] it lies.", 'citation "[1] and [3]" is part of'),
-        # an aside pair the "and" makes needed names both its brackets (D-668)
-        ("noise [12] and [13] here.", 'citations "[12] and [13]" are part of'),
+        # an aside pair goes in one edit that names the pair as printed (#624, D-175); it was
+        # 'citations "[12] and [13]" are part of' before (D-668)
+        ("noise [12] and [13] here.", 'pair of numeric citations "[12] and [13]" is not read'),
+        ("It holds both [1] and [3] here.", 'citations "[1] and [3]" are part of'),
     ],
 )
 def test_a_list_is_named_whole_in_its_reason(printed: str, named: str) -> None:
