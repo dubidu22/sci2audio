@@ -17,10 +17,13 @@ next line, the first rule that applies decides:
    ("development") or hyphenated ("pre-training"), wins; a tie keeps the hyphen.
 4. A compound by its look: *before* is one letter ("x-/axis"), ends in a capital ("PP-"),
    already holds a hyphen ("state-of-the-/art"), or *after* starts with a capital
-   ("non-/English"): keep the hyphen. German (#240): a hyphen already in *before* counts
-   before a lower-case *after* only when *before*'s last part is a chain word ("Ende-zu-",
-   "Peer-to-"); otherwise the word was split again ("Datenschutz-Grundverord-/nung") and the
-   rule goes on with that last part.
+   ("non-/English"): keep the hyphen. A hyphen already in *before* counts before a
+   lower-case *after* only when *before*'s last part is a chain word ("state-of-the-",
+   "end-to-", German "Ende-zu-", #240); otherwise the word was split again
+   ("non-differen-/tiable", "Datenschutz-Grundverord-/nung", #423) and the rule goes on with
+   that last part. English only: a last part that starts with a capital counts as a chain
+   word ("non-English-/speaking"), as English prints a capital in a word only for a name;
+   German capitalises every noun ("Online-An-/gebot").
 5. *before* is "self", or *after* is a word that mostly ends a compound (`SECOND_WORDS`):
    keep the hyphen. English only: German writes such compounds closed ("kontextabhängig").
    German only (#223): an adjective pair keeps the hyphen ("deutsch-/französischen"):
@@ -53,6 +56,10 @@ from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 HYPHENS = "-\u2010"  # hyphen-minus and HYPHEN
 SUSPENDED = frozenset({"and", "or", "nor"})  # "pre- and post-test"
 SELF = "self"
+# rule 4: the last part before the hyphen in "state-of-the-art", "end-to-end", "up-to-date",
+# "trial-and-error"; measured on the multi-hyphen compounds of web2a (#423). Not "in": a
+# split prefix ("semi-in-/finite") is far more often "in" than a chain is ("man-in-the-middle")
+CHAIN_WORDS_EN = frozenset({"to", "of", "the", "and", "on", "at", "by", "for", "or", "it"})
 SECOND_WORDS = frozenset(
     {
         "based", "related", "specific", "dependent", "independent", "driven", "oriented",
@@ -73,15 +80,23 @@ class HyphenWords:
     # rule 2: conjunctions that count only before a second word ("als" before "auch"; a bare
     # "als" is often the rest of a split word: "Materi-/als")
     paired: tuple[tuple[str, str], ...] = ()
-    # rule 4 (#240): a hyphenated *before* counts before a lower-case *after* only when its
-    # last part is one of these, as printed; with `split_again` off it always counts
+    # rule 4 (#240, #423): a hyphenated *before* counts before a lower-case *after* only when
+    # its last part is one of these, as printed; with `split_again` off it always counts
     split_again: bool = False
     chain_words: frozenset[str] = frozenset()
+    capital_chains: bool = False  # rule 4 (#423): a last part with a capital first counts too
     adjective_pairs: bool = False  # rule 5 (#223)
 
 
 WORDS: dict[str, HyphenWords] = {
-    "en": HyphenWords(SUSPENDED, frozenset({SELF}), SECOND_WORDS),
+    "en": HyphenWords(
+        SUSPENDED,
+        frozenset({SELF}),
+        SECOND_WORDS,
+        split_again=True,
+        chain_words=CHAIN_WORDS_EN,
+        capital_chains=True,
+    ),
     # "Kinder-/und Jugendhilfe", "Ein-/oder Ausgang", "Haus-/noch Gartenarbeit" (#96);
     # "Kinder-/u. Jugendhilfe", "Lehr-/vs. Lernprozesse", "sowohl Lehr-/als auch Lernprozesse"
     "de": HyphenWords(
@@ -97,7 +112,7 @@ WORDS: dict[str, HyphenWords] = {
         chain_words=frozenset(
             {"zu", "an", "in", "um", "auf", "bei", "für", "vor", "von", "aus", "mit", "nach"}
             | {"über", "und", "oder", "bis", "im", "am", "zum", "zur"}
-            | {"to", "of", "the", "and", "on", "at", "by", "for", "or", "it"}
+            | CHAIN_WORDS_EN
         ),
         adjective_pairs=True,
     ),
@@ -208,7 +223,10 @@ class LineEndHyphenStep(TextStep):
         last_part = re.split(f"[{HYPHENS}]", before)[-1]  # as printed
         chained = re.search(f"[{HYPHENS}]", before) is not None
         if chained and words.split_again:  # a capital after keeps it below anyway
-            chained = last_part in words.chain_words  # else split again (#240)
+            # else split again (#240, #423)
+            chained = last_part in words.chain_words or (
+                words.capital_chains and last_part[:1].isupper()
+            )
         if (
             len(last_before) == 1
             or last_before[-1:].isupper()

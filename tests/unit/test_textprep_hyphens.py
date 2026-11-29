@@ -404,11 +404,65 @@ def test_german_a_chain_word_counts_only_after_a_hyphen() -> None:
     assert read_de("Ver-\nbund") == ["Verbund"]
 
 
-def test_english_keeps_every_hyphen_after_a_hyphenated_word() -> None:
-    assert read("the non-differen-\ntiable loss") == ["the non-differen-tiable loss"]
-    assert read("the Datenschutz-Grundverord-\nnung") == ["the Datenschutz-Grundverord-nung"]
-    assert HYPHEN_WORDS["en"].chain_words == frozenset()
-    assert not HYPHEN_WORDS["en"].split_again
+# English: a word with a hyphen of its own split again at a line end (#423)
+
+
+@pytest.mark.parametrize(
+    ("printed", "spoken"),
+    [
+        ("the non-differen-\ntiable loss", "the non-differentiable loss"),
+        ("a semi-super-\nvised method", "a semi-supervised method"),
+        ("a pre-condi-\ntioned solver", "a pre-conditioned solver"),
+        # the accepted cost: a compound whose last part is no chain word joins
+        ("a follow-up-\nstudy", "a follow-upstudy"),
+    ],
+)
+def test_english_a_hyphenated_word_split_again_is_joined(printed: str, spoken: str) -> None:
+    assert read(printed) == [spoken]
+
+
+@pytest.mark.parametrize(
+    ("printed", "spoken"),
+    [
+        ("a state-of-the-\nart model", "a state-of-the-art model"),
+        ("trained end-to-\nend", "trained end-to-end"),
+        ("out-of-\ndistribution data", "out-of-distribution data"),
+        ("kept up-to-\ndate", "kept up-to-date"),
+        ("by trial-and-\nerror", "by trial-and-error"),
+        ("a follow-up-\nbased check", "a follow-up-based check"),  # a second word after
+        ("the non-English-\nspeaking", "the non-English-speaking"),  # a name before
+        ("a Gram-Schmidt-\northogonal basis", "a Gram-Schmidt-orthogonal basis"),  # a name
+        # the accepted cost: a split name keeps the hyphen, unless printed elsewhere joined
+        ("a non-Eng-\nlish corpus", "a non-Eng-lish corpus"),
+        ("the x-y-\nplane", "the x-y-plane"),  # one letter before
+        ("a GPU-CPU-\nbound job", "a GPU-CPU-bound job"),  # a capital at the end before
+        ("a non-pre-\nTrained model", "a non-pre-Trained model"),  # a capital after
+    ],
+)
+def test_english_a_hyphenated_word_keeps_these(printed: str, spoken: str) -> None:
+    assert read(printed) == [spoken]
+
+
+def test_the_english_chain_words_are_the_measured_ones() -> None:
+    assert HYPHEN_WORDS["en"].split_again
+    assert HYPHEN_WORDS["en"].chain_words == frozenset(
+        {"to", "of", "the", "and", "on", "at", "by", "for", "or", "it"}
+    )
+    assert HYPHEN_WORDS["en"].chain_words < HYPHEN_WORDS["de"].chain_words
+    assert HYPHEN_WORDS["en"].capital_chains
+    assert not HYPHEN_WORDS["de"].capital_chains
+
+
+@pytest.mark.parametrize("word", sorted(HYPHEN_WORDS["en"].chain_words))
+def test_english_each_chain_word_keeps_the_hyphen(word: str) -> None:
+    assert read(f"head-{word}-\nhead") == [f"head-{word}-head"]
+    assert read(f"head {word}-\nhead") == [f"head {word}head"]  # only after a hyphen
+
+
+def test_english_a_name_printed_elsewhere_joined_is_joined() -> None:
+    assert read("non-English data and a non-Eng-\nlish corpus") == [
+        "non-English data and a non-English corpus"
+    ]
 
 
 def test_german_split_again_reason() -> None:
