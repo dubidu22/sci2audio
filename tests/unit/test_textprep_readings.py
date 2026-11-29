@@ -3,6 +3,7 @@
 check the listening script through the runner."""
 # ruff: noqa: RUF001 (the rows hold the signs the units and statistics steps read)
 
+import ast
 import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -12,15 +13,17 @@ from hypothesis import assume, given
 from hypothesis import strategies as st
 
 from sci2audio import textprep
-from sci2audio.core import BlockKind
+from sci2audio.core import Block, BlockKind, Document
 from sci2audio.testing import make_document
 from sci2audio.textprep import (
+    DEFAULT_SWITCHED_OFF,
     AbbreviationStep,
     NumbersStep,
     StatisticsStep,
     StepContext,
     UnitStep,
     readings,
+    registry,
 )
 from sci2audio.textprep.footnotes import unread_marks
 from sci2audio.textprep.placeholders import read_as_prose
@@ -28,6 +31,7 @@ from sci2audio.textprep.readings import (
     Reading,
     ReadingsError,
     ReadingsLoopError,
+    read_in_place,
     readings_of,
     words_of,
 )
@@ -538,3 +542,73 @@ def test_a_repeated_question_is_answered_from_the_cache(table) -> None:
     readings_of("counted", "5 kg", "de")
     readings_of("counted", "6 kg", "en")
     assert asked == [("5 kg", "en"), ("5 kg", "de"), ("6 kg", "en")]
+
+
+# ---- a block read in place by the inline steps ------------------------------------------
+
+
+def test_no_text_step_imports_the_runner_or_the_registry() -> None:
+    """#1117: a step that needs the built-in set's reading of a text asks the readings module
+    and never runs the set itself, from inside a function or otherwise."""
+    forbidden = {"sci2audio.textprep.runner", "sci2audio.textprep.registry"}
+    modules = {
+        cls.__module__
+        for step in registry.BUILT_IN_STEPS
+        for cls in type(step).__mro__
+        if cls.__module__.startswith("sci2audio.textprep.")
+    }
+    assert "sci2audio.textprep.placeholders" in modules
+    found: dict[str, set[str]] = {}
+    for module in sorted(modules):
+        path = Path(textprep.__file__).parent / (module.rsplit(".", 1)[1] + ".py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names = {alias.name for alias in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                names = {node.module, *(f"{node.module}.{alias.name}" for alias in node.names)}
+            else:
+                continue
+            if names & forbidden:
+                found.setdefault(module, set()).update(names & forbidden)
+    assert found == {}
+
+
+@pytest.mark.parametrize(
+    ("label", "after", "off", "read_as"),
+    [
+        ("Abb. 3,1", ": Verlauf.", (), "Abbildung 3 Komma 1"),
+        ("Abbildung 1.2-1.4", ": Verlauf.", (), "Abbildung 1 Punkt 2 bis 1 Punkt 4"),
+        ("Abbildung 1.2-1.4", ": Verlauf.", (UNITS,), "Abbildung 1.2-1.4"),
+        # read in the caption's context: a fraction before ":" stays as printed (#368)
+        ("Abb. 3/4", ": Verlauf der Werte.", (), "Abbildung 3/4"),
+        ("Abb. 3/4", " Verlauf der Werte.", (), "Abbildung 3 Viertel"),
+    ],
+)
+def test_a_caption_s_label_is_read_in_place_with_the_job_s_switches(
+    label: str, after: str, off: tuple[Category, ...], read_as: str
+) -> None:
+    caption = Block(BlockKind.CAPTION, label + after, describes=0, label=label)
+    document = make_document([Block(BlockKind.FIGURE, "0 1"), caption], "de")
+    context = StepContext("de", switched_off=frozenset({*DEFAULT_SWITCHED_OFF, *off}))
+    assert read_in_place(document, context, [(caption, label)]) == [read_as]
+
+
+@pytest.mark.parametrize(
+    ("text", "printed_if_left_out", "read_as"),
+    [
+        ("Fig. 2 at 37 °C (Smith, 2019)", True, "Figure 2 at 37 degrees Celsius"),
+        ("https://x.org", True, "https://x.org"),
+        ("https://x.org", False, ""),
+        ("[3], [4]", False, ""),
+    ],
+)
+def test_a_free_text_is_read_in_place_as_a_paragraph(
+    text: str, printed_if_left_out: bool, read_as: str
+) -> None:
+    document: Document = make_document([(BlockKind.FIGURE, "")])
+    wanted = [(Block(BlockKind.PARAGRAPH, text), text)]
+    context = StepContext("en", switched_off=DEFAULT_SWITCHED_OFF)
+    assert read_in_place(document, context, wanted, printed_if_left_out=printed_if_left_out) == [
+        read_as
+    ]
+    assert read_in_place(document, context, []) == []
