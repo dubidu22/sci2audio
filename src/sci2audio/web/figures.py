@@ -5,9 +5,11 @@ A PDF placeholder is shown as a crop of its page: one region a page its parts li
 union of their boxes with a small margin, rendered by extraction in the PDF reader's child
 process (`extract_pdf_regions`). An EPUB picture is read from the book by its `ref`
 (`extract_epub_picture`, D-310); an EPUB table or formula without a picture keeps its text
-view. Markdown and plain text show none: sci2audio keeps only the text file, not the pictures
-beside it (D-771 Q1). Nothing here takes a path from a request: the address names a block
-and an image by number, and everything else comes from the project's own records.
+view. Plain text shows none, and nor does a Markdown file uploaded: sci2audio keeps only the
+text file, not the pictures beside it (D-771 Q1). A Markdown file the command line opened by
+its path has its pictures copied into its working folder (`app.pictures`, #579), and a
+command-line job shows those. Nothing here takes a path from a request: the address names a
+block and an image by number, and everything else comes from the project's own records.
 
 A command-line job (`sci2audio listen`, #580) has no project and its folders are read-only
 to the server: its images come from the file `listen` was given, only while that file's
@@ -36,6 +38,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sci2audio.app.config import file_id
+from sci2audio.app.pictures import has_picture, read_picture
 from sci2audio.core import BlockKind, Box, Document, Picture, SourceFormat
 from sci2audio.extraction import Region, extract_epub_picture, extract_pdf_regions
 
@@ -78,10 +81,13 @@ class _Item:
 
 
 class Catalog:
-    """Where a document's items lie, gathered once, for the images of all its blocks."""
+    """Where a document's items lie, gathered once, for the images of all its blocks.
+    `pictures` is the working folder of a command-line job, whose Markdown pictures the
+    command line kept there (#579); None for the web's own documents."""
 
-    def __init__(self, document: Document) -> None:
+    def __init__(self, document: Document, pictures: Path | None = None) -> None:
         self.document = document
+        self.pictures = pictures
         self.format = document.content.source.format
         self.items: dict[str, _Item] = {}
         self.pages: dict[int, tuple[float, float]] = {}
@@ -115,6 +121,17 @@ class Catalog:
         items = [self.items[part.item] for part in block.parts if part.item in self.items]
         if self.format is SourceFormat.PDF:
             return self._crops(index, items, caption or notice)
+        if self.format is SourceFormat.MARKDOWN and self.pictures is not None:
+            work, document_id = self.pictures, self.document.content.source.sha256[:16]
+            pictures = [
+                item.picture
+                for item in items
+                if item.picture and has_picture(work, document_id, item.picture.ref)
+            ]
+            return [
+                Shown(index, n, _fold(p.alt) or caption or notice, ref=p.ref)
+                for n, p in enumerate(_unique(pictures)[:MAX_IMAGES])
+            ]
         if self.format is SourceFormat.EPUB and block.kind is not BlockKind.TABLE:
             pictures = [item.picture for item in items if item.picture and item.picture.ref]
             return [
@@ -247,23 +264,34 @@ class Figures:
         return None if data is None else Image(data, PNG)
 
     def outside_image(
-        self, document_id: str, document: Document, block: int, n: int, source: Path
+        self,
+        document_id: str,
+        document: Document,
+        block: int,
+        n: int,
+        source: Path,
+        work: Path | None = None,
     ) -> Image | None:
         """Image `n` of block `block` of a command-line job, or None (#580): `document` is
         its working folder's record and `source` the file `listen` was given. Read only
         while that file still is the one the record was made from, checked before and after
         it is read (a file replaced meanwhile may have given another file's image), and
-        never kept: no folder of the job's is written, so there is no batch either."""
+        never kept: no folder of the job's is written, so there is no batch either. A
+        Markdown picture is the copy the command line kept in `work`, the job's working
+        folder (#579), read under the same checks."""
         if document.content.source.sha256[:16] != document_id:
             return None
-        found = [shown for shown in Catalog(document).images(block) if shown.n == n]
+        found = [shown for shown in Catalog(document, work).images(block) if shown.n == n]
         if not found:
             return None
         shown = found[0]
         with self._lock(document_id):
             if not source_matches(source, document_id):
                 return None
-            if shown.region is None:
+            if shown.region is None and document.content.source.format is SourceFormat.MARKDOWN:
+                kept = None if work is None else read_picture(work, document_id, shown.ref)
+                image = None if kept is None else Image(*kept)
+            elif shown.region is None:
                 picture = extract_epub_picture(source, shown.ref)
                 image = None if picture is None else Image(picture.data, picture.media_type)
             else:

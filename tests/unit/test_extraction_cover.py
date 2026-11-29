@@ -21,7 +21,14 @@ from pdf_maker import Text, make_pdf
 from sci2audio.extraction import Cover, extract_epub_cover, extract_pdf_cover
 from sci2audio.extraction import cover as cover_module
 from sci2audio.extraction import epub as epub_module
-from sci2audio.extraction.cover import media_type, pixel_size, png
+from sci2audio.extraction.cover import (
+    PictureFile,
+    media_type,
+    picture_type,
+    pixel_size,
+    png,
+    small_enough,
+)
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -353,3 +360,178 @@ def test_a_damaged_package_gives_a_cover_or_none(
     files = dict(COVERED.files(), **{"OEBPS/content.opf": package})
     cover = cover_outcome(tmp_path_factory.mktemp("damaged"), pack(files))
     assert cover is None or cover == Cover(JPEG, "image/jpeg")
+
+
+# ---- GIF and WebP pictures for the player (#581) ---------------------------------------------
+
+
+def gif(
+    width: int, height: int, frames: list[tuple[int, int, int, int]] | None = None, end: bool = True
+) -> bytes:
+    """A GIF89a of a `width` x `height` logical screen with a two-colour global table and
+    one image descriptor (left, top, width, height) a frame, each with one empty data
+    sub-block after its code size; no decoder runs on it."""
+    data = b"GIF89a" + struct.pack("<HHBBB", width, height, 0x80, 0, 0) + b"\x00" * 6
+    data += b"\x21\xf9\x04\x00\x00\x00\x00\x00"  # a graphic control extension
+    for left, top, w, h in [(0, 0, width, height)] if frames is None else frames:
+        data += b"\x2c" + struct.pack("<HHHHB", left, top, w, h, 0) + b"\x02\x01\x00\x00"
+    return data + (b"\x3b" if end else b"")
+
+
+def _riff(chunk: bytes, payload: bytes) -> bytes:
+    body = b"WEBP" + chunk + struct.pack("<I", len(payload)) + payload
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+def webp_lossy(width: int, height: int) -> bytes:
+    """A WebP of one VP8 key frame header (frame tag, start code, 14-bit sides)."""
+    return _riff(
+        b"VP8 ", b"\x10\x02\x00\x9d\x01\x2a" + struct.pack("<HH", width, height) + bytes(8)
+    )
+
+
+def webp_lossless(width: int, height: int) -> bytes:
+    """A WebP of one VP8L header: signature 0x2f, then width - 1 and height - 1 in 14 bits."""
+    bits = (width - 1) | (height - 1) << 14
+    return _riff(b"VP8L", b"\x2f" + struct.pack("<I", bits) + bytes(4))
+
+
+def webp_extended(width: int, height: int) -> bytes:
+    """A WebP with a VP8X header: flags, reserved, canvas width - 1 and height - 1 in 24 bits."""
+    canvas = (width - 1).to_bytes(3, "little") + (height - 1).to_bytes(3, "little")
+    return _riff(b"VP8X", b"\x10\x00\x00\x00" + canvas)
+
+
+def test_a_gif_or_webp_is_known_by_its_bytes_and_never_a_cover() -> None:
+    assert [
+        picture_type(d) for d in (JPEG, PNG, gif(1, 1), webp_lossy(2, 2), webp_lossless(1, 1))
+    ] == ["image/jpeg", "image/png", "image/gif", "image/webp", "image/webp"]
+    assert picture_type(b"GIF88a" + gif(1, 1)[6:]) is None
+    assert picture_type(b"RIFF\x00\x00\x00\x00WAVEfmt ") is None  # a sound, not a picture
+    assert picture_type(b'<svg xmlns="http://www.w3.org/2000/svg"/>') is None
+    assert (media_type(gif(1, 1)), media_type(webp_lossy(2, 2))) == (None, None)
+    assert PictureFile(gif(1, 1), "image/gif").media_type == "image/gif"
+    with pytest.raises(ValueError, match="JPEG, PNG, GIF or WebP"):
+        PictureFile(gif(1, 1), "image/png")  # the label must match the bytes
+    with pytest.raises(ValueError, match="JPEG, PNG, GIF or WebP"):
+        PictureFile(b"<svg/>", "image/svg+xml")
+    with pytest.raises(ValueError, match="JPEG or PNG"):
+        Cover(gif(1, 1), "image/gif")  # converting covers is #134
+
+
+@pytest.mark.parametrize(
+    ("data", "size"),
+    [
+        pytest.param(gif(640, 480), (640, 480), id="gif"),
+        pytest.param(gif(4, 3, [(0, 0, 4, 3), (2, 1, 2, 2)]), (4, 3), id="gif-two-frames"),
+        pytest.param(gif(4, 3, [(10, 0, 30, 3)]), (40, 3), id="gif-frame-past-the-screen"),
+        pytest.param(gif(0, 0, [(0, 0, 8, 6)]), (8, 6), id="gif-no-screen-size"),
+        pytest.param(gif(4, 3, end=False), (4, 3), id="gif-without-trailer"),
+        pytest.param(gif(4, 3, []), None, id="gif-no-frame"),
+        pytest.param(gif(4, 3)[:30], None, id="gif-frame-header-cut-off"),
+        pytest.param(gif(4, 3)[:9], None, id="gif-truncated"),
+        pytest.param(gif(0, 0, [(0, 0, 0, 0)]), None, id="gif-zero-size"),
+        pytest.param(gif(65_535, 65_535), (65_535, 65_535), id="gif-largest"),
+        pytest.param(webp_lossy(2560, 1600), (2560, 1600), id="webp-lossy"),
+        pytest.param(webp_lossy(0xC000 | 30, 0x4000 | 20), (30, 20), id="webp-lossy-scale-bits"),
+        pytest.param(webp_lossy(0, 5), None, id="webp-lossy-zero-width"),
+        pytest.param(webp_lossy(30, 20)[:28], None, id="webp-lossy-truncated"),
+        pytest.param(
+            webp_lossy(30, 20)[:23] + b"\x00" + webp_lossy(30, 20)[24:],
+            None,
+            id="webp-lossy-no-start-code",
+        ),
+        pytest.param(
+            webp_lossy(30, 20)[:20] + b"\x11" + webp_lossy(30, 20)[21:],
+            None,
+            id="webp-lossy-not-a-key-frame",
+        ),
+        pytest.param(webp_lossless(1, 1), (1, 1), id="webp-lossless-smallest"),
+        pytest.param(webp_lossless(16_384, 16_384), (16_384, 16_384), id="webp-lossless-largest"),
+        pytest.param(webp_lossless(30, 20)[:23], None, id="webp-lossless-truncated"),
+        pytest.param(
+            webp_lossless(30, 20)[:20] + b"\x2e" + webp_lossless(30, 20)[21:],
+            None,
+            id="webp-lossless-bad-signature",
+        ),
+        pytest.param(
+            _riff(b"VP8L", b"\x2f" + struct.pack("<I", 29 | 19 << 14 | 1 << 29) + bytes(4)),
+            None,
+            id="webp-lossless-unknown-version",
+        ),
+        pytest.param(webp_extended(2560, 1600), (2560, 1600), id="webp-extended"),
+        pytest.param(webp_extended(1 << 24, 1), (1 << 24, 1), id="webp-extended-largest"),
+        pytest.param(webp_extended(30, 20)[:28], None, id="webp-extended-truncated"),
+        pytest.param(b"RIFF\x00\x00\x00\x00WEBPVP8Z" + bytes(20), None, id="webp-unknown-chunk"),
+    ],
+)
+def test_a_gif_or_webp_size_comes_from_its_header(
+    data: bytes, size: tuple[int, int] | None
+) -> None:
+    assert pixel_size(data) == size
+
+
+@given(st.binary(max_size=200))
+def test_any_bytes_after_a_gif_or_webp_start_give_a_size_or_none(data: bytes) -> None:
+    for start in (
+        b"GIF89a",
+        b"GIF87a",
+        b"RIFF\x00\x00\x00\x00WEBPVP8 ",
+        b"RIFF1234WEBPVP8L",
+        b"RIFF1234WEBPVP8X",
+    ):
+        size = pixel_size(start + data)
+        assert size is None or (size[0] > 0 and size[1] > 0)
+
+
+@pytest.mark.parametrize(
+    "make", [gif, webp_lossy, webp_lossless, webp_extended], ids=lambda f: f.__name__
+)
+@pytest.mark.parametrize(
+    ("width", "height", "kept"),
+    [
+        (2560, 1600, True),
+        (10_000, 2_500, True),  # at both limits
+        (10_001, 100, False),
+        (100, 10_001, False),
+        (5_001, 5_000, False),  # just over 25 megapixels
+    ],
+)
+def test_a_gif_or_webp_is_held_to_the_cover_limits(
+    make: Callable[[int, int], bytes], width: int, height: int, kept: bool
+) -> None:
+    assert small_enough(make(width, height)) is kept
+
+
+def _gif_of(frames: int, sub_blocks: int) -> bytes:
+    """A 2 x 2 GIF of `frames` frames, the first with `sub_blocks` one-byte sub-blocks."""
+    head = gif(2, 2, [])[:-1]
+    frame = b"\x2c" + struct.pack("<HHHHB", 0, 0, 2, 2, 0) + b"\x02"
+    first = frame + b"\x01\x00" * sub_blocks + b"\x00"
+    return head + first + (frame + b"\x01\x00\x00") * (frames - 1) + b"\x3b"
+
+
+def test_a_gif_walk_stops_at_its_caps() -> None:
+    """A hostile GIF of one-byte sub-blocks must not cost a request seconds (#581)."""
+    blocks, sub_blocks = cover_module.MAX_GIF_BLOCKS, cover_module.MAX_GIF_SUB_BLOCKS
+    assert (blocks, sub_blocks) == (10_000, 100_000)
+    # the graphic control extension that `gif` writes is a block and a sub-block too
+    assert pixel_size(_gif_of(blocks - 1, 1)) == (2, 2)
+    assert pixel_size(_gif_of(blocks, 1)) is None
+    assert pixel_size(_gif_of(1, sub_blocks - 3)) == (2, 2)
+    assert pixel_size(_gif_of(1, sub_blocks - 2)) is None
+
+
+def test_a_gif_of_the_largest_size_in_full_sub_blocks_is_read_quickly() -> None:
+    """What encoders write: 255-byte sub-blocks, within the sub-block cap at `MAX_COVER`."""
+    count = epub_module.MAX_COVER // 256
+    assert count < cover_module.MAX_GIF_SUB_BLOCKS
+    head = gif(2, 2, [])[:-1] + b"\x2c" + struct.pack("<HHHHB", 0, 0, 2, 2, 0) + b"\x02"
+    data = head + (b"\xff" + bytes(255)) * count + b"\x00\x3b"
+    assert pixel_size(data) == (2, 2)
+
+
+def test_a_gif_or_webp_cover_is_still_no_cover(tmp_path: Path) -> None:
+    """The audiobook's cover stays JPEG or PNG until covers are converted (#134)."""
+    assert extract_epub_cover(epub_with(tmp_path, gif(30, 20), media="image/gif")) is None
+    assert extract_epub_cover(epub_with(tmp_path, webp_lossy(30, 20), media="image/webp")) is None
