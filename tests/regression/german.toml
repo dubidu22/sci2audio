@@ -4626,3 +4626,32 @@ expected = [
     "Es gilt t mit 34 Freiheitsgraden gleich 2 Komma 1 hier.",
     "Das X2 steigt hier.",
 ]
+
+[[case]]
+id = "de-an-accent-beside-text-another-step-rewrites-reads-the-same-twice"
+audit = 0
+issue = 1329
+goal = "As in English: a year bracket after a measurement is content, not a citation, on both runs ('5 m (2019)' keeps its year after 'Meter'; D-57); an acute after a unit read as words stays an apostrophe ('5 kg´s'); an accent before an abbreviation another step reads is not read, as no letter is left for it ('´z.B.'); a name with an accent before its first letter is a name before its citation (#1329)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "5 m´ (2019)" },
+    { kind = "paragraph", text = "5 m (2019)" },
+    { kind = "paragraph", text = "´z.B." },
+    { kind = "paragraph", text = "´Marasovic (2019)" },
+    { kind = "paragraph", text = "5 kg (2019)" },
+    { kind = "paragraph", text = "Es stieg um 5 m (2019) an." },
+    { kind = "paragraph", text = "Es stieg um 5 Grad Celsius (2019) an." },
+    { kind = "paragraph", text = "5 kg´s" },
+    { kind = "paragraph", text = "die 5 m´s" },
+]
+expected = [
+    "5 Meter (2019)",
+    "5 Meter (2019)",
+    "zum Beispiel",
+    "Ḿarasovic",
+    "5 Kilogramm (2019)",
+    "Es stieg um 5 Meter (2019) an.",
+    "Es stieg um 5 Grad Celsius (2019) an.",
+    "5 Kilogramm´s",
+    "die 5 Meter´s",
+]
