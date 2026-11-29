@@ -2769,6 +2769,25 @@ goal = "A line break between a number and its unit: the unit is read as one ('sq
 blocks = [{ kind = "paragraph", text = "The plot was 5\nm² in size, and p < .05\nm² held." }]
 expected = ["The plot was 5 square metres in size, and p less than .05 square metres held."]
 
+[[case]]
+id = "statistic-cut-by-a-hidden-run-before-a-removed-link"
+audit = 0
+issue = 567
+goal = "A comparison a hidden run cuts in two, whose second piece overlaps the link's removal: the sign is left as printed, as in the text without the run ('less than' before #567)."
+blocks = [{ kind = "paragraph", runs = ["= Lab, < ", { text = "Jane", tags = ["p", "span", "hidden"] }, "\n", { text = "e.", tags = ["p", "span", "hidden"] }, "https://x.org"] }]
+expected = ["= Lab, <"]
+
+[[case]]
+id = "statistic-beside-a-hidden-run-before-a-removed-citation"
+audit = 0
+issue = 567
+goal = "A comparison next to a hidden run before a citation reads as in the text without the run, 'less than' (the #572 fuzz shape, which on main had already come to read so before #567)."
+blocks = [
+    { kind = "paragraph", runs = ["Abb. + ", { text = "N", tags = ["p", "span", "epub:pagebreak"] }, " + 10\n<", { text = "AI", tags = ["p", "span", "hidden"] }, " (Smith, 2019)"] },
+    { kind = "heading", text = "Abstract" },
+]
+expected = ["Abb. + + 10 less than", "Abstract"]
+
 # Affiliation marks in the title block (#93, D-692): the first page's paragraphs before the
 # first heading. A mark set small and raised (here tagged `sup`) of digits, commas and note
 # symbols, after a name or before an affiliation, is not read. Names and affiliations made
