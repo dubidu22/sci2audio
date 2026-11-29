@@ -1402,8 +1402,11 @@ class _Rules:
                 # bracket is a D-668 pair (#621; what such a run should
                 # read is #634)
                 self._paired.add(pair.open)
-                inside = f"{inside}, {text[pair.open + 1 : pair.close]}"
-                spoken = self._spoken(inside)
+                other = text[pair.open + 1 : pair.close]
+                # a paged bracket reads alone, or its page is heard as a reference (#625)
+                both = (inside.strip(), other.strip())
+                paged = any(self._paged(part) is not None for part in both)
+                spoken = self._spoken(both if paged else f"{inside}, {other}")
                 printed = _printed(text[node.open : pair.close + 1])
                 reason = (
                     f'citations "{printed}" are part of the sentence: read as "{spoken}" (TP-04)'

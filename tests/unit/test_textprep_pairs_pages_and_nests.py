@@ -269,6 +269,26 @@ def test_a_list_of_citation_brackets_is_one_citation(
 
 
 @pytest.mark.parametrize(
+    ("language", "printed", "page", "not_a_reference"),
+    [
+        ("en", "Figure [2], [12, p. 3] and [4] show it.", "reference 12, page 3", "12, 3"),
+        ("en", "Figure [2], [4] and [12, p. 3] show it.", "reference 12, page 3", "12 and 3"),
+        ("de", "Abbildung [2], [12, S. 3] und [4] zeigen es.", "Quelle 12, Seite 3", "12, 3"),
+        ("de", "Abbildung [2], [4] und [12, S. 3] zeigen es.", "Quelle 12, Seite 3", "12 und 3"),
+    ],
+)
+def test_a_paged_bracket_read_as_a_pair_keeps_its_page(
+    language: str, printed: str, page: str, not_a_reference: str
+) -> None:
+    """A run whose first bracket is no citation reads its later brackets as D-668 pairs; a
+    paged one among them keeps its page word, so its page is never heard as a reference
+    (#625 review; what the whole run should read is #634)."""
+    said = read_all(printed, language)
+    assert page in said
+    assert not_a_reference not in said
+
+
+@pytest.mark.parametrize(
     ("printed", "named"),
     [
         ("It holds [1], [2] and [3] here.", 'list of numeric citations "[1], [2] and [3]"'),
