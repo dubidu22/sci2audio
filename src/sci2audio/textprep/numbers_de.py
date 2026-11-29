@@ -242,7 +242,7 @@ def _is_year(
         end = joined_next.end()
     if word == _PRINT_RUN:
         return _PHRASE_END.match(text, end) is not None
-    if unit_follows(text, end, "de"):
+    if _unit_follows(text, end):
         return False  # "seit 1998 %": the units step's ("1998 Prozent", a capital after it)
     following = _NEXT_WORD.match(text, end)
     # "seit 1998x" is "seit 1998 mal" after the units step, which a second run reads alike
@@ -410,7 +410,23 @@ def _unit_left_alone(text: str, end: int) -> bool:
     """True if a unit follows the number that the units step leaves as printed ("Kapitel
     2,55 m"): read "2 Komma 5 5 m", a second run would read "5 m" as "5 Meter". An "x" the
     units step reads after it is no such unit ("12,5x": the x is "mal")."""
-    return unit_follows(text, end, "de") and not _unit_read_after(text, end)
+    return _unit_follows(text, end) and not _unit_read_after(text, end)
+
+
+_SPACED = re.compile(r"\s{1,2}")
+
+
+def _unit_follows(text: str, end: int) -> bool:
+    """True if a unit follows the number that ends at `end` (`unit_follows`), but for an
+    abbreviation the abbreviations step reads that starts with a unit's letters: the "d" of
+    "d. h." is no "Tag", since a second run finds "das heißt" there (#614)."""
+    if not unit_follows(text, end, "de"):
+        return False
+    spaced = _SPACED.match(text, end)
+    if spaced is None:
+        return True
+    found = first_from(readings_of("abbreviations", text, "de"), spaced.end())
+    return found is None or found.start != spaced.end()
 
 
 def x_read_after(text: str, end: int, language: str) -> bool:

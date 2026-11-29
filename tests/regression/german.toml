@@ -4626,3 +4626,40 @@ expected = [
     "Es gilt t mit 34 Freiheitsgraden gleich 2 Komma 1 hier.",
     "Das X2 steigt hier.",
 ]
+
+[[case]]
+id = "de-a-number-before-d-h-reads-on-the-first-run"
+audit = 0
+issue = 614
+goal = "A number the German numbers step reads is read before 'd. h.' (and 'd.h.') on the first run, as a second run reads it before 'das heißt': the 'd' of the abbreviation is no unit 'Tag' (#614, #540 row 1). A year, a date, a thousands point, a caret power, a ratio, a p value and the end of a range before it had the same cause."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt 10⁻³ d. h. mehr." },
+    { kind = "paragraph", text = "Wir sahen 12/20 d. h. viel." },
+    { kind = "paragraph", text = "Wir sahen 0,05 d. h. viel." },
+    { kind = "paragraph", text = "Wir kamen um 13:30 Uhr d. h. spät." },
+    { kind = "paragraph", text = "Das Mittel 4,2 d. h. viel." },
+    { kind = "paragraph", text = "Wir sahen 0,05 d.h. viel." },
+    { kind = "paragraph", text = "Das war seit 1998 d. h. lange." },
+    { kind = "paragraph", text = "Am 3.4.2019 d. h. früh." },
+    { kind = "paragraph", text = "Es waren 1.234 d. h. viele." },
+    { kind = "paragraph", text = "Es waren 2^3 d. h. viele." },
+    { kind = "paragraph", text = "Es war 12:30 d. h. früh." },
+    { kind = "paragraph", text = "Es galt p < 0,05 d. h. viel." },
+    { kind = "paragraph", text = "Es galt KI 1,2–2,3 d. h. viel." },
+]
+expected = [
+    "Es gilt 10 hoch minus 3 das heißt mehr.",
+    "Wir sahen 12 von 20 das heißt viel.",
+    "Wir sahen 0 Komma 0 5 das heißt viel.",
+    "Wir kamen um 13 Uhr 30 das heißt spät.",
+    "Das Mittel 4 Komma 2 das heißt viel.",
+    "Wir sahen 0 Komma 0 5 das heißt viel.",
+    "Das war seit 19 hundert 98 das heißt lange.",
+    "Am dritten April 2019 das heißt früh.",
+    "Es waren 1234 das heißt viele.",
+    "Es waren 2 hoch 3 das heißt viele.",
+    "Es war 12 zu 30 das heißt früh.",
+    "Es galt p kleiner als 0 Komma 0 5 das heißt viel.",
+    "Es galt KI 1 Komma 2 bis 2 Komma 3 das heißt viel.",
+]

@@ -661,6 +661,21 @@ def test_a_second_run_reads_nothing_new(printed: str, said: str) -> None:
     assert read_all(said) == said
 
 
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "Es dauerte 2,5 d lang.",
+        "Es dauerte 10⁻³ d lang.",
+        "Es dauerte 12/20 d lang.",
+        "Wir warteten 2,5 d. Dann mehr.",
+    ],
+)
+def test_a_number_before_the_day_unit_stays_as_printed(printed: str) -> None:
+    # the units step reads "d" only after "pro" or with a negative power, so the number before
+    # it stays as printed; only the "d" of "d. h." is no unit (#614)
+    assert read_all(printed) == printed
+
+
 @pytest.mark.timeout(60)
 @pytest.mark.parametrize(
     ("sized", "size"),
@@ -841,6 +856,7 @@ def test_the_numbers_step_alone_keeps_the_contract_after_a_glued_full_stop(print
 @example(make_document([(BlockKind.PARAGRAPH, "1–1\nx^2–1234")], "de"))  # #1082
 @example(make_document([(BlockKind.HEADING, "am 3. 3.4.2019 und die 3. 12.03.2019")], "de"))
 @example(make_document([(BlockKind.PARAGRAPH, "am 3. Mai/\u03c7\u00b2(1)=1")], "de"))  # #1328
+@example(make_document([(BlockKind.PARAGRAPH, "10\u207b\u00b3 d. h. 12/20 d. h. 0,05 d.h.")], "de"))
 def test_a_german_job_reads_the_same_on_a_second_run(document: Document) -> None:
     context = StepContext(document.language)
     first = run_steps(document, context, strict=True)
