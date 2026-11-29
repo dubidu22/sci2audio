@@ -4981,7 +4981,7 @@ expected = [
 id = "derivation-arrows-read-derives"
 audit = 0
 issue = 845
-goal = "In a document that names a derivation, an arrow ⇒ between two symbol strings is a derivation step and reads 'derives' ('S ⇒ NP VP ⇒ Det N VP', 'αXγ ⇒ αβγ'), a starred one 'derives in several steps' ('α ∗⇒ β'); an arrow there between prose words keeps 'implies', and an arrow the text names stays as printed; both runs read the same (#845)."
+goal = "In a document that names a derivation, an arrow ⇒ between two symbol strings is a derivation step and reads 'derives' ('S ⇒ NP VP ⇒ Det N VP', 'αXγ ⇒ αβγ'), a starred one 'derives in several steps' ('α ∗⇒ β'); an arrow there with a prose word on one side keeps 'implies' ('training ⇒ inference', 'training ⇒ X'), and an arrow the text names stays as printed; both runs read the same (#845)."
 blocks = [
     { kind = "paragraph", text = "A derivation rewrites one non-terminal at a time." },
     { kind = "paragraph", text = "Then S ⇒ NP VP ⇒ Det N VP." },
@@ -4989,6 +4989,7 @@ blocks = [
     { kind = "paragraph", text = "In several steps α ∗⇒ β holds." },
     { kind = "paragraph", text = "We write ∗⇒ for the closure." },
     { kind = "paragraph", text = "So training ⇒ inference." },
+    { kind = "paragraph", text = "So training ⇒ X holds." },
 ]
 expected = [
     "A derivation rewrites one non-terminal at a time.",
@@ -4997,6 +4998,7 @@ expected = [
     "In several steps α derives in several steps β holds.",
     "We write ∗⇒ for the closure.",
     "So training implies inference.",
+    "So training implies X holds.",
 ]
 
 [[case]]

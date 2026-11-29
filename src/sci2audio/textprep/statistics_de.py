@@ -68,9 +68,10 @@ ARROWS_DE = {"⇒": "daraus folgt", "⇐": "folgt aus", "⇔": "genau dann, wenn
 # ... but a derivation step of a grammar where the document names a derivation (#845): "S ⇒
 # NP VP" ergibt, "α ∗⇒ β" ergibt in mehreren Schritten
 DERIVES_DE = {"⇒": "ergibt", "∗⇒": "ergibt in mehreren Schritten"}
-# what names a derivation: "Ableitung" and its compounds ("Ableitungsschritt",
-# "Linksableitung")
-DERIVATION_DE = re.compile(r"(?<!\w)\w*[Aa]bleitung\w*")
+# what names a derivation: "Ableitung" in any word and any case ("Ableitungsschritt",
+# "Linksableitung", "ABLEITUNGEN"); also a derivative or a heat sink ("Wärmeableitung"), a
+# limit of the signal
+DERIVATION_DE = re.compile("ableitung", re.IGNORECASE)
 # ... unless the text names the arrow (#867): after a word that introduces a symbol ("wobei
 # ⇒", "Der Pfeil ⇒", "Wir schreiben ⇒") or before a verb that says what it stands for ("⇒
 # bezeichnet", "⇒ steht für"). Lowercase

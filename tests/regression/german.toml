@@ -4811,7 +4811,7 @@ expected = [
 id = "de-derivation-arrows-read-ergibt"
 audit = 0
 issue = 845
-goal = "As in English: in a document that names a derivation ('Ableitung'), an arrow ⇒ between two symbol strings reads 'ergibt' ('S ⇒ NP VP ⇒ Det N VP', 'αXγ ⇒ αβγ'), a starred one 'ergibt in mehreren Schritten' ('α ∗⇒ β'); between prose words it keeps 'daraus folgt', and an arrow the text names stays as printed; both runs read the same (#845)."
+goal = "As in English: in a document that names a derivation ('Ableitung'), an arrow ⇒ between two symbol strings reads 'ergibt' ('S ⇒ NP VP ⇒ Det N VP', 'αXγ ⇒ αβγ'), a starred one 'ergibt in mehreren Schritten' ('α ∗⇒ β'); with a prose word on one side it keeps 'daraus folgt' ('regnet ⇒ nass', 'regnet ⇒ X'), and an arrow the text names stays as printed; both runs read the same (#845)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Eine Ableitung ersetzt ein Nichtterminal nach dem anderen." },
@@ -4820,6 +4820,7 @@ blocks = [
     { kind = "paragraph", text = "In mehreren Schritten gilt α ∗⇒ β hier." },
     { kind = "paragraph", text = "Wir schreiben ∗⇒ für den Abschluss." },
     { kind = "paragraph", text = "Also regnet ⇒ nass." },
+    { kind = "paragraph", text = "Also regnet ⇒ X hier." },
 ]
 expected = [
     "Eine Ableitung ersetzt ein Nichtterminal nach dem anderen.",
@@ -4828,6 +4829,7 @@ expected = [
     "In mehreren Schritten gilt α ergibt in mehreren Schritten β hier.",
     "Wir schreiben ∗⇒ für den Abschluss.",
     "Also regnet daraus folgt nass.",
+    "Also regnet daraus folgt X hier.",
 ]
 
 [[case]]
