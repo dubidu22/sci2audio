@@ -1507,3 +1507,24 @@ def test_no_utterance_is_only_unspoken_characters(
     document, script = case
     for utterance in cut_utterances(document, script, language, max_chars):
         assert utterance.pause or not unspoken(utterance.text), utterance
+
+
+def test_a_code_block_read_as_printed_is_cut_by_its_lines_only():
+    # #292: a code line is no sentence, so a full stop and a capital inside it cut nothing,
+    # and a line with nothing to say gives no utterance and leads no line after it
+    text = "x = obj.Run()\n}\n\n  y = 2. Z = 3\n"
+    document = make_document([(BlockKind.CODE, text)])
+    said = cut_utterances(document, apply_edits(document, []))
+    assert [u.text for u in said] == ["x = obj.Run()", "y = 2. Z = 3"]
+    assert [document.text_of(u.span) for u in said] == ["x = obj.Run()", "y = 2. Z = 3"]
+    assert not any(u.continues for u in said)
+
+
+def test_a_long_code_line_is_still_cut_to_fit_the_voice():
+    line = " ".join(f"v{n}" for n in range(60))
+    document = make_document([(BlockKind.CODE, f"{line}\nend()")])
+    said = cut_utterances(document, apply_edits(document, []), max_chars=100)
+    assert all(len(u.text) <= 100 for u in said)
+    assert " ".join(u.text for u in said) == f"{line} end()"
+    assert said[-1].text == "end()"
+    assert not said[-1].continues
