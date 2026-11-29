@@ -45,8 +45,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN
-from sci2audio.textprep.furniture import edits_around, hidden_removals, read_around
+from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN, dropped_accents
+from sci2audio.textprep.furniture import edits_around, read_around, unread_spans
 from sci2audio.textprep.links import (
     link_removals,
     only_links_after,
@@ -451,7 +451,8 @@ class CitationStep(TextStep):
             # with links switched off a link is read: no join word goes past it (#628)
             links_read=Category.LINKS in context.switched_off,
         )
-        hidden = hidden_removals(document, context)  # read as a second run reads (#434)
+        # read as a second run reads: without hidden runs (#434) and dropped accents (#127)
+        hidden = unread_spans(document, context)
         edits = []
         for index, block in enumerate(document.blocks):
             if not read_as_prose(block, context) or not block.text.strip():
@@ -2384,9 +2385,14 @@ def citation_removals(text: str, language: str = "en") -> list[tuple[int, int]]:
         language,
         frozenset(),
     )
-    links = link_removals(text, BlockKind.PARAGRAPH, "", language)
+    # read without the lone accents the Unicode step drops, as `find` reads (#127); judged
+    # without other steps' readings, which ask this in turn
+    read, kept = read_around(text, dropped_accents(text))
+    links = link_removals(read, BlockKind.PARAGRAPH, "", language)
     return [
-        (start, end) for start, end, kind, *_ in rules.block(text, links) if kind is EditKind.REMOVE
+        (kept[start], kept[end - 1] + 1 if end > start else kept[start])
+        for start, end, kind, *_ in rules.block(read, links)
+        if kind is EditKind.REMOVE
     ]
 
 

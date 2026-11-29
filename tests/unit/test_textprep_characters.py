@@ -183,6 +183,84 @@ def test_a_stray_accent_is_not_read() -> None:
     assert read("Noah A \u00b4\nSmith and \u02c7\nJ. Sinova") == "Noah A Smith and J. Sinova"
 
 
+@pytest.mark.parametrize("after", [" Swabha", ", Swabha", "", ") Swabha", "? Swabha"])
+def test_an_acute_after_its_letter_is_not_read(after: str) -> None:
+    assert edits_of(f"Marasovic\u00b4{after}") == [
+        (Span(0, 9, 10), EditKind.REMOVE, "", 'accent mark "\u00b4" without its letter not read')
+    ]
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "x\u02dc y",  # a tilde, a circumflex, a macron or a diaeresis may decorate a symbol
+        "i\u02c6 acts",
+        "x\u00af y",
+        "Marasovic\u00a8 Swabha",
+        "x\u2082\u00b4 y",  # a subscript digit is no superscript
+    ],
+)
+def test_other_accents_after_a_letter_stay(printed: str) -> None:
+    assert edits_of(printed) == []
+
+
+_CODE = [
+    "$HOME", "-v", "~/bin", "./run.sh", ".git", "#include", "@user", "*args", "_private",
+    "<div>", "%d", "--help", "$ make", "(a, b)", "[x]", "{}", '"x"', "...", "!=", "==", ".",
+    "'", "don't", "it's", "print('hi')", "f('a')", "grep 'x' f",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+@pytest.mark.parametrize(
+    "printed",
+    [
+        *(f"Set `{code}` first." for code in _CODE),
+        "Marasovic` Swabha", "Marasovic`, Swabha", "TeX ``quote'' and Marasovic` Swabha",
+        "i.e.` y", "5\u00b0` y", "f(x)` y", "5` y", "00X` y", "x (Smith, 2019)` y",
+        "see x`https://a.org/x", "a , ` b",
+    ],
+)  # fmt: skip
+def test_a_grave_is_never_dropped(printed: str, language: str) -> None:
+    # a grave composes onto nothing this step reads, and its lone form is #1332
+    document = make_document([(BlockKind.PARAGRAPH, printed)])
+    assert STEP.find(document, StepContext(language)) == []
+
+
+def test_an_acute_beside_a_grave_is_judged_as_beside_any_sign() -> None:
+    assert read("a \u00b4` b") == "a ` b"
+    assert read("a`\u00b4 b") == "a` b"
+    assert read("x\u00b4` y") == "x` y"
+
+
+def test_an_acute_glued_before_a_link_is_judged_as_after_the_link() -> None:
+    # the links step removes the link, after which a second run finds the acute at the end
+    assert read("Marasovic\u00b4https://a.org/x") == "Marasovichttps://a.org/x"
+
+
+def test_an_acute_after_a_superscript_digit_is_not_read() -> None:
+    # "²" is read "squared", after which a second run finds the acute after a letter
+    assert read("R\u00b2\u00b4 = 0.5") == "R\u00b2 = 0.5"
+    assert read("the m\u00b2\u00b4 here") == "the m\u00b2 here"
+
+
+def test_an_acute_after_a_digit_another_step_reads_as_words_is_not_read() -> None:
+    # "m3" is read "cubic metres", after which a second run finds the acute after a letter
+    assert read("It is 5 m3\u00b4 here.") == "It is 5 m3 here."
+    assert read("It is 3\u00b4 here.") == "It is 3\u00b4 here."
+    # only the acute: a tilde, diaeresis or macron there may decorate a symbol in maths
+    for accent in "\u02dc\u00a8\u00af":
+        assert read(f"x\u00b2{accent} y") == f"x\u00b2{accent} y"
+        assert read(f"It is 5 m3{accent} here.") == f"It is 5 m3{accent} here."
+
+
+def test_an_accent_after_a_letter_the_units_step_reads_as_words_is_not_read() -> None:
+    # "00X" and a cedilla read "00 times" and the cedilla else, which a second run drops (#550)
+    assert edits_of("00X\u00b8") == [
+        (Span(0, 3, 4), EditKind.REMOVE, "", 'accent mark "\u00b8" without its letter not read')
+    ]
+
+
 def test_an_apostrophe_accent_is_judged_as_the_text_will_be_read() -> None:
     """Found by Hypothesis: a soft hyphen after "it´s" hid that a letter follows."""
     assert edits_of("it\u00b4s\nnext") == []
