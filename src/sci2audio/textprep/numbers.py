@@ -149,6 +149,31 @@ _TRAILING_ZERO = re.compile(
     r"(?<![\w.,/^])(?<![^\W\d_]:)(?<!\d[\u2212-])(?P<whole>\d{1,3}(?:,\d{3})*|\d+)\.(?P<fraction>\d{0,3}0)"
     r"(?![\w]|[.,/]\d)"
 )
+# a label's or a version's parts are whole numbers, its zeros too ("Section 3.10" is "3 point
+# 10", #150): after a structural label word of the units step or a software name, maybe in
+# brackets ("Eq. (2.10)"), or in a list of numbers after one. "level", "step" or "phase" in the
+# same label list are followed by values too ("level 0.050"), so only the words that name a
+# part of the text count, and a number with a whole part 0 or a fraction starting with 0 is a
+# value. A list goes on through "and", "or" and "&", and through a comma only between numbers
+# of one shape: "Section 2, 1.50 of the" holds a value. Software is told by a short written
+# list, with its capitals, since "3.10" has the shape of a decimal; "R" is left out, a
+# statistic's letter too.
+_LABEL_WORD = re.compile(r"(?<![\w.])(?P<word>[^\W\d_][\w.]*)\s+\(?\Z")
+_LISTED_AFTER = re.compile(
+    r"(?<![\w.])(?P<number>\d+(?:\.\d+)?)\)?"
+    r"(?:(?P<comma>\s*,\s*)|\s*&\s*|,?\s+(?:and|or)\s+)\(?\Z"
+)
+_STRUCTURAL = frozenset(
+    {"section", "sections", "sec.", "secs.", "chapter", "chapters", "figure", "figures"}
+    | {"fig.", "figs.", "table", "tables", "tab.", "tabs.", "equation", "equations", "eq."}
+    | {"eqs.", "appendix", "appendices", "theorem", "theorems", "lemma", "lemmas", "page"}
+    | {"pages", "part", "parts", "version", "versions"}
+)
+_SOFTWARE = frozenset(
+    {"Python", "MATLAB", "Matlab", "Stata", "SPSS", "SAS", "Julia", "Java", "Perl", "Ruby"}
+    | {"PHP", "Mplus", "JASP", "jamovi", "Octave", "Mathematica", "Ubuntu", "macOS"}
+)
+_LONGEST_LIST = 8  # numbers looked back over, so a long list stays quick
 
 # --- N5, N6 powers ---------------------------------------------------------------------------
 _POWER_OF_TEN = re.compile(r"(?<![\w.,^])(?P<base>10)(?P<exp>" + SUPER + ")")
@@ -685,15 +710,49 @@ def _plural(word: str) -> bool:
 def _trailing_zeros(text: str) -> list[Candidate]:
     found = []
     for match in _TRAILING_ZERO.finditer(text):
-        words = f"{match['whole']} point {' '.join(match['fraction'])}"
-        found.append(
-            Candidate(
-                *match.span(),
-                words,
-                f'"{match.group()}" read with its trailing zeros as "{words}"',
-            )
-        )
+        if _labelled(text, match.start()):
+            words = f"{match['whole']} point {match['fraction']}"
+            reason = f'"{match.group()}" read as a label or version, "{words}"'
+        else:
+            words = f"{match['whole']} point {' '.join(match['fraction'])}"
+            reason = f'"{match.group()}" read with its trailing zeros as "{words}"'
+        found.append(Candidate(*match.span(), words, reason))
     return found
+
+
+def _labelled(text: str, start: int) -> bool:
+    number = _NUMBER_AT.match(text, start)
+    if number is None or not _label_shaped(number.group()):
+        return False
+    for _ in range(_LONGEST_LIST):
+        # a list's joining word is no label word: "2 and" is looked past first
+        listed = _LISTED_AFTER.search(text, max(0, start - WINDOW), start)
+        if listed is None:
+            word = _LABEL_WORD.search(text, max(0, start - WINDOW), start)
+            return word is not None and (
+                word["word"] in _SOFTWARE or word["word"].lower() in _structural_labels()
+            )
+        if listed["comma"] and _shape(listed["number"]) != _shape(number.group()):
+            return False
+        start = listed.start()
+    return False
+
+
+_NUMBER_AT = re.compile(r"\d+(?:\.\d+)?")
+
+
+def _label_shaped(number: str) -> bool:
+    whole, _, fraction = number.partition(".")
+    return int(whole) != 0 and (fraction == "0" or not fraction.startswith("0"))
+
+
+def _shape(number: str) -> str:
+    return re.sub(r"\d", "9", number)
+
+
+@cache
+def _structural_labels() -> frozenset[str]:
+    return _STRUCTURAL & words_of("units", "en").labels
 
 
 def _fractions(text: str) -> list[Candidate]:

@@ -522,7 +522,8 @@ def _compared_after_en() -> re.Pattern[str]:
 
 def words(language: str) -> Words:
     """The words the step says for its signs wherever it reads them (#1113): what a second
-    run finds where "×", "≈", "~" and "∼" were printed."""
+    run finds where "×", "≈", "~" and "∼" were printed; and its label words, after which a
+    number is a label (#150)."""
     listed = units(language)
     if listed is None:
         return Words()
@@ -535,7 +536,8 @@ def words(language: str) -> Words:
                 "~": said["about"],
                 "\u223c": said["about"],
             }
-        )
+        ),
+        labels=listed.labels,
     )
 
 

@@ -58,6 +58,7 @@ class Words:
     # readings of more than one word the step says whole: "to the power of", "ein Drittel"
     joined: frozenset[str] = frozenset()
     months: tuple[str, ...] = ()  # the month names its dates are read with
+    labels: frozenset[str] = frozenset()  # words making a number after them a label: "fig."
 
 
 @dataclass(frozen=True)
