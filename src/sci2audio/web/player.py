@@ -1020,6 +1020,7 @@ def build_view(
     steps: Sequence[TextStep] = BUILT_IN_STEPS,
     *,
     figures: bool = True,
+    pictures: Path | None = None,
     run: StepRun | None = None,
 ) -> PlayerView:
     """The page for this audiobook (D-297, D-299). PlayerError("listen.mismatch") if a span
@@ -1031,8 +1032,10 @@ def build_view(
     read its notes where printed, and shows them there. `steps` are the steps the audiobook
     was made with: the server's runner's, plugins included (#666; tests pass others). With
     `figures`, a figure, table or formula read as its notice shows itself in its notice box
-    (#293). `run` is the settled run of `steps` with the record's categories, when the caller
-    kept one (`StepRuns`, #443); else it is made here."""
+    (#293); a Markdown file's pictures only from `pictures`, the working folder of a
+    command-line job, where the command line kept them (#579). `run` is the settled run of
+    `steps` with the record's categories, when the caller kept one (`StepRuns`, #443); else
+    it is made here."""
     for chunk in readalong.chunks:
         try:
             document.check_span(chunk.span)
@@ -1056,7 +1059,7 @@ def build_view(
         moved_into.setdefault(target, []).append(block)
     levels = _heading_levels(document)
     pages = _page_starts(document, moved.keys())
-    catalog = Catalog(document) if figures else None
+    catalog = Catalog(document, pictures) if figures else None
     code_lines = _code_lines(document)
     code_pages = _code_pages(document, code_lines)
 
@@ -1781,6 +1784,7 @@ def player_for(
     folders: Sequence[Path | None],
     *,
     figures: bool = True,
+    pictures: Path | None = None,
     steps: Sequence[TextStep] = BUILT_IN_STEPS,
     runs: StepRuns | None = None,
 ) -> tuple[PlayerView, Located, Document]:
@@ -1788,10 +1792,11 @@ def player_for(
     document it was made from (for the captures, #397). `folders` are the only folders the
     audiobook may be in (`candidate_folders`, or the one folder a command-line job names,
     #154). Without `figures` no notice box shows its figure (a command-line job whose file
-    is gone or changed, #580). `steps` are the server's (its runner's, plugins included,
-    #666); of their plugin steps only those the record names made the audiobook and are
-    used (D-852), so a plugin installed, upgraded or added since shows no edit the voice
-    never said. With `runs` the settled run is kept there for the next call (#443)."""
+    is gone or changed, #580); `pictures` as for `build_view`. `steps` are the server's
+    (its runner's, plugins included, #666); of their plugin steps only those the record
+    names made the audiobook and are used (D-852), so a plugin installed, upgraded or added
+    since shows no edit the voice never said. With `runs` the settled run is kept there for
+    the next call (#443)."""
     current = current_audiobook(work, document_id, folders)
     record, located = current.record, current.located
     document, digest = _read_document(work)
@@ -1807,7 +1812,9 @@ def player_for(
         if stamp is not None:
             source = (document_id, digest, stamp)
             run = runs.settled(source, document, record.switched_off, steps)
-    view = build_view(document, record, located.readalong, steps, figures=figures, run=run)
+    view = build_view(
+        document, record, located.readalong, steps, figures=figures, pictures=pictures, run=run
+    )
     if current.growing is not None:
         view.planned = planned_chapters(current.growing, document)
     return view, located, document

@@ -7,6 +7,8 @@ title = "Dominance of extrinsic scattering mechanisms in the orbital Hall effect
 pages = 6
 # Two columns throughout; the title block and abstract on page 1 run across the full width.
 columns = [2, 2, 2, 2, 2, 2]
+# No page column is cut again into columns inside it (#32, #982).
+nested_columns = []
 
 # PRL style: no section headings and no "Abstract" or "References" heading. The paragraphs
 # open with italic run-in heads instead, in this order: "Introduction.", "Kinetic equation.",

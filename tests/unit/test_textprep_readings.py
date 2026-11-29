@@ -57,10 +57,15 @@ UNITS = Category.NUMBERS_AND_UNITS
         ("It took ~5 days.", [(8, 9, "about ")]),
         ("A 10x speedup.", [(4, 5, " times")]),
         ("The µ sign.", [(4, 5, "μ")]),
+        ("The ratio 3:4 km/h", [(14, 18, "kilometres per hour")]),  # #565
         # nothing read: a label before the number, a variable, no number or "per" before it
         ("See Figure 2 A.", []),
         ("y = 2x + 1", []),
         ("The superm² rose.", []),
+        # #617: a range from a label's number ends the labels, as its "to" does on a second
+        # run; a panel letter glued after the range's end still belongs to the label
+        ("See Fig. 2 – 5 km here.", [(15, 17, "kilometres")]),
+        ("See Figures 2–3B.", []),
     ],
 )
 def test_english_units_readings(printed: str, said: list[tuple[int, int, str]]) -> None:

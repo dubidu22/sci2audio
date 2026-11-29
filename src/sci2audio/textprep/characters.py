@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.textprep.readings import ending_at, readings_of
+from sci2audio.textprep.readings import ending_at, holding, readings_of
 from sci2audio.textprep.steps import ANY_LANGUAGE, Category, Stage, StepContext, TextStep
 
 SOFT_HYPHEN = "\u00ad"
@@ -116,6 +116,25 @@ def dropped_accents(text: str, language: str | None = None) -> list[tuple[int, i
         for found in _ACCENT.finditer(text)
         if dropped_at(text, found.start(), language)
     ]
+
+
+def joined_accents(text: str, language: str | None = None) -> list[tuple[int, int]]:
+    """The spans of the spacing accents this step joins to the letter after them, in order:
+    "Garc´ıa" reads "García", so a step that judges a word by its letters ("´Marasovic" a
+    name) reads it without them, as a second run finds one letter there (#1329)."""
+    joined = []
+    position = 0
+    for match in _CANDIDATE.finditer(text):
+        start = match.start()
+        if start < position:  # taken by the previous unit, as `_runs` takes it
+            continue
+        unit = _unit(text, start, language)
+        if unit is None:
+            continue
+        position = unit.end
+        if unit.kind == "accent":
+            joined.append((start, start + 1))
+    return joined
 
 
 @dataclass
@@ -220,6 +239,13 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     if language is not None and text[j : j + 1].strip() and char == _ACUTE:
         # a link glued after it goes, after which a second run finds what follows the link
         j = _past_link(text, j, language)
+    if language is not None and (past := _past_citations(text, j, language)) != j:
+        # a citation glued after it goes, and a second run finds the accent before what
+        # follows: joined to a letter there, which this run cannot do across the citation,
+        # so it is not read (#1329)
+        if text[past : past + 1].isalnum():
+            return _Run("stray", i, i + 1, "")
+        j = past
     after = text[j : j + 1]
     before = text[k : k + 1] if k >= 0 else ""
     # the letter as it will be read: a ligature or math letter after the accent is folded too
@@ -227,15 +253,24 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     letters = folded.replacement if folded and folded.kind in ("ligature", "math") else after
     letter, rest = _DOTLESS.get(letters[:1], letters[:1]), letters[1:]
     if letter.isascii() and letter.isalpha():
-        inside_word = before.isalpha()
+        # after a letter another step reads as words and a space ("2X´s" as "2 times ´s")
+        # the accent stands after that space, as a second run finds it (#1329); a unit's
+        # words end in its last letter ("5 kg´s" as "5 kilograms´s")
+        inside_word = before.isalpha() and not (
+            language is not None and _read_as_spaced_words(text, k, language)
+        )
         if char == _CIRCUMFLEX and not (inside_word and letter.lower() in _VOWELS):
             return None  # "ˆj", "vˆy": a hat in maths (#98)
         if char == "\u00b4" and inside_word and _CONTRACTION.match(_read_on(text, j)):
             return None  # "it´s": an apostrophe
         composed = unicodedata.normalize("NFC", letter + ACCENTS[char])
-        if len(composed) == 1:
-            return _Run("accent", i, j + 1, composed + rest)
-        return None
+        if len(composed) != 1:
+            return None
+        if language is not None and _read_by_another(text, i, j, language):
+            # "´z.B." reads "´zum Beispiel", which a second run would join: another step
+            # reads the letter, so none is left for the accent (#1329)
+            return _Run("stray", i, i + 1, "")
+        return _Run("accent", i, j + 1, composed + rest)
     # only an accent after a letter or digit asks how other steps read it (#550);
     # `language` is None where the asker is one of the steps those readings ask
     words = language is not None and (
@@ -262,6 +297,26 @@ def _read_as_words(text: str, k: int, language: str) -> bool:
     if k < 0 or not text[k].isalpha():
         return False
     return ending_at(readings_of("units", text, language), k + 1) is not None
+
+
+def _read_as_spaced_words(text: str, k: int, language: str) -> bool:
+    """True if the letter at `k` is read by the units step as words with a space after
+    them ("X" as " times ")."""
+    if k < 0 or not text[k].isalpha():
+        return False
+    reading = ending_at(readings_of("units", text, language), k + 1)
+    return reading is not None and reading.words[-1:].isspace()
+
+
+def _read_by_another(text: str, i: int, j: int, language: str) -> bool:
+    """True if another step's reading holds the letter at `j` but not the accent at `i`, so
+    its edit wins over this step's joining the two and leaves the accent printed. One that
+    holds both reads the accent too ("˚A" as "ångström")."""
+    for step in _READING_STEPS:
+        found = holding(readings_of(step, text, language), j)
+        if found is not None and found.start > i:
+            return True
+    return False
 
 
 def _reads_as_letter(text: str, k: int, language: str) -> bool:
@@ -305,6 +360,41 @@ def _links(text: str, language: str) -> tuple[tuple[int, int], ...]:
     from sci2audio.textprep.links import link_removals
 
     return tuple(link_removals(text, BlockKind.PARAGRAPH, "", language))
+
+
+def _past_citations(text: str, j: int, language: str) -> int:
+    """`j`, or the end of the citations the citations step removes whole one after another
+    from there ("(Smith, 2019)[2]"), the white space each takes before it included, past
+    the accents this step drops right after them. Not the end of a removal inside a
+    citation the accent is part of ("Marasovic\u00b4, 2019)")."""
+    removals = _citations(text, language)
+    start = j
+    while True:
+        end = next(
+            (end for at, end in removals if at == j and text[at:end].lstrip()[:1] in ("(", "[")),
+            None,
+        )
+        if end is None:
+            break
+        j = end
+    if j == start:
+        return j
+    # the white space after a citation at a block's start goes with it only when nothing is
+    # read before it, which the accent judged here decides: it is judged before that space
+    while text[j - 1].isspace():
+        j -= 1
+    while text[j : j + 1] in ACCENTS and _is_dropped(text, j, None):
+        j = _skip_forward(text, j + 1)
+    return j
+
+
+@lru_cache(maxsize=256)
+def _citations(text: str, language: str) -> tuple[tuple[int, int], ...]:
+    """Where the citations step removes text in a paragraph of `text` alone, in order."""
+    # a local import: the citations step imports this module
+    from sci2audio.textprep.citations import citation_removals
+
+    return tuple(citation_removals(text, language))
 
 
 def _skip_forward(text: str, j: int) -> int:
