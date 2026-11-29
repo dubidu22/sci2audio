@@ -46,7 +46,7 @@ def read_all(text: str, language: str = "en") -> str:
         ("de", "Beide [1] und [3] zeigen es.", "Beide Quellen 1 und 3 zeigen es."),
         ("de", "Die beiden [1] und [3] zeigen es.", "Die beiden Quellen 1 und 3 zeigen es."),
         # ... and after "as", "z. B." and "bspw." the sentence needs it: held read as before
-        # until #1396 settles a single bracket and a list there (#624 review; "As show, it
+        # until #1396 settles a single bracket and a list there (#624; "As show, it
         # holds." otherwise)
         ("en", "As [1] and [3] show, it holds.", "As references 1 and 3 show, it holds."),
         ("en", "It holds, as [1] and [3] show.", "It holds, as references 1 and 3 show."),
@@ -319,7 +319,7 @@ def test_a_paged_bracket_read_as_a_pair_keeps_its_page(
 ) -> None:
     """A run whose first bracket is no citation reads its later brackets as D-668 pairs; a
     paged one among them keeps its page word, so its page is never heard as a reference
-    (#625 review; what the whole run should read is #634)."""
+    (#625; what the whole run should read is #634)."""
     said = read_all(printed, language)
     assert page in said
     assert not_a_reference not in said

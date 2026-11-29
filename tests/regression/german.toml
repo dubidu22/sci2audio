@@ -1976,7 +1976,7 @@ expected = [
 id = "de-citations-a-pair-of-numeric-citations-the-sentence-needs"
 audit = 0
 issue = 257
-goal = "Ein Paar von Zahlenquellen mit 'und' als Einschub geht ganz, wie eine Liste von dreien: 'Es gilt [1] und [3] hier.' liest 'Es gilt hier.' (#624, vorher 'Quellen 1 und 3', D-668); Wörter, die zwei Glieder brauchen, brauchen das Paar: 'zwischen [1] und [3]' liest 'zwischen Quellen 1 und 3' (#1298), ebenso 'beide [1] und [3]' (#624); nach 'z. B.' und 'bspw.' bleibt ein Paar gelesen wie bisher, bis #1396 Einzelne und Listen dort klärt (#624, Review); mit 'oder' wie bisher: 'Quellen 1 oder 3' (#622)."
+goal = "Ein Paar von Zahlenquellen mit 'und' als Einschub geht ganz, wie eine Liste von dreien: 'Es gilt [1] und [3] hier.' liest 'Es gilt hier.' (#624, vorher 'Quellen 1 und 3', D-668); Wörter, die zwei Glieder brauchen, brauchen das Paar: 'zwischen [1] und [3]' liest 'zwischen Quellen 1 und 3' (#1298), ebenso 'beide [1] und [3]' (#624); nach 'z. B.' und 'bspw.' bleibt ein Paar gelesen wie bisher, bis #1396 Einzelne und Listen dort klärt (#624, #1396); mit 'oder' wie bisher: 'Quellen 1 oder 3' (#622)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es gilt [1] und [3] hier." },
