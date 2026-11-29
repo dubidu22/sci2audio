@@ -196,3 +196,61 @@ def test_a_linked_cache_folder_or_tag_is_never_written_through(tmp_path: Path) -
     os.symlink(target, folder / CACHEDIR_TAG)
     mark_cache(other)
     assert target.read_bytes() == b"not a tag"
+
+
+def test_a_job_whose_marks_cannot_be_set_finishes_and_prints_nothing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def refuse(folder: Path) -> None:
+        raise OSError(13, "Permission denied")
+
+    monkeypatch.setattr(chunks_module, "_write_tag", refuse)
+    monkeypatch.setattr(chunks_module, "_exclude_from_time_machine", refuse)
+    caplog.set_level(logging.WARNING)
+    job = run(tmp_path, FakeVoice())
+    assert job.spoken > 0  # type: ignore[attr-defined]
+    assert any((tmp_path / "out").glob("*.mp3"))
+    assert not (tmp_path / "work" / CHUNKS / CACHEDIR_TAG).exists()
+    assert capsys.readouterr() == ("", "")
+    assert caplog.records == []
+
+
+def test_a_tag_with_a_second_hard_link_is_replaced_not_written_through(tmp_path: Path) -> None:
+    folder = cache(tmp_path)
+    other = tmp_path / "other.txt"
+    other.write_bytes(b"Signa")  # a cut-off tag, with another name for the same file
+    try:
+        os.link(other, folder / CACHEDIR_TAG)
+    except OSError:
+        pytest.skip("no hard links here")
+    mark_cache(tmp_path)
+    assert other.read_bytes() == b"Signa"
+    assert (folder / CACHEDIR_TAG).read_bytes().startswith(SIGNATURE)
+    assert [p.name for p in folder.iterdir() if p.is_file()] == [CACHEDIR_TAG]  # no temp file
+
+
+@on_macos
+def test_on_macos_an_exclusion_already_set_is_not_written_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache(tmp_path)
+    mark_cache(tmp_path)
+
+    def never(*args: object) -> int:
+        raise AssertionError("setxattr called for an exclusion already set")
+
+    monkeypatch.setattr(chunks_module, "_setxattr", lambda: never)
+    mark_cache(tmp_path)
+
+
+@on_macos
+def test_on_macos_the_exclusion_never_follows_a_link(tmp_path: Path) -> None:
+    target = tmp_path / "target"
+    target.mkdir()
+    link = tmp_path / "link"
+    os.symlink(target, link, target_is_directory=True)
+    chunks_module._exclude_from_time_machine(link)  # pyright: ignore[reportPrivateUsage]
+    assert exclusion(target) is None

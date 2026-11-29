@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 
 import pytest
-from project_helpers import V1_3, can_link, old_folder, tree_digest
+from project_helpers import V1_3, can_link, marked, old_folder, tree_digest
 from web_helpers import (
     app_and_config,
     offline,  # noqa: F401 - fixture
@@ -46,7 +46,7 @@ def test_the_server_moves_the_old_folders_before_serving(tmp_path: Path) -> None
     app, config = app_and_config(tmp_path, legacy_root=legacy)
     listed = program(app, config).get("/api/v1/documents").json()
     assert [(d["id"], d["name"]) for d in listed] == [(project, "paper.pdf")]
-    assert tree_digest(config.work_root / project) == before
+    assert tree_digest(config.work_root / project) == marked(before)
     assert not legacy.exists()
 
 

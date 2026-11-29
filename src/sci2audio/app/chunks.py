@@ -24,19 +24,19 @@ import json
 import os
 import plistlib
 import shutil
-import stat
 import sys
 import wave
 from collections.abc import Callable
 from pathlib import Path
 
+from sci2audio.app.files import path_kind, real_folder, write_bytes_atomically
 from sci2audio.app.lock import work_folder_lock
 
 CHUNKS = "chunks"  # the cache's folder inside the working folder
 KEY_FORMAT = 1  # bump when anything else starts to change the sound
 _SAMPLE_WIDTH = 2  # 16-bit PCM (D-117)
 CACHEDIR_TAG = "CACHEDIR.TAG"  # https://bford.info/cachedir/
-_TAG = (
+CACHEDIR_TAG_TEXT = (
     b"Signature: 8a477f597d28d172789f06886806bc55\n"
     b"# This file is a cache directory tag created by sci2audio.\n"
     b"# The speech cache can be made again; backups need not keep it.\n"
@@ -45,6 +45,7 @@ _TAG = (
 # What `tmutil addexclusion` writes: a sticky exclusion that moves with the folder
 _EXCLUDE_NAME = b"com.apple.metadata:com_apple_backup_excludeItem"
 _EXCLUDE_VALUE = plistlib.dumps("com.apple.backupd", fmt=plistlib.FMT_BINARY)
+_XATTR_NOFOLLOW = 0x0001  # <sys/xattr.h>: the attribute of a link itself, never its target
 
 
 def chunk_key(
@@ -113,7 +114,7 @@ def mark_cache(work: Path) -> None:
     spoken. Never raises: a mark that cannot be set only means a backup keeps the cache.
     """
     folder = work / CHUNKS
-    if not _real_folder(folder):
+    if not real_folder(folder):
         return  # nor through a link or a junction: the marks never reach outside the project
     with contextlib.suppress(OSError):
         _write_tag(folder)
@@ -122,18 +123,12 @@ def mark_cache(work: Path) -> None:
 
 
 def _write_tag(folder: Path) -> None:
+    """Put the tag in place by a rename, never by writing into the file there: that may be
+    a link or have a second hard link."""
     tag = folder / CACHEDIR_TAG
-    if tag.is_symlink():
+    if path_kind(tag) == "file" and tag.read_bytes() == CACHEDIR_TAG_TEXT:
         return
-    if not (tag.is_file() and tag.read_bytes() == _TAG):
-        tag.write_bytes(_TAG)
-
-
-def _real_folder(path: Path) -> bool:
-    try:
-        return stat.S_ISDIR(path.lstat().st_mode) and not path.is_junction()
-    except OSError:
-        return False
+    write_bytes_atomically(tag, CACHEDIR_TAG_TEXT, overwrite=True)
 
 
 def _exclude_from_time_machine(folder: Path) -> None:
@@ -142,9 +137,21 @@ def _exclude_from_time_machine(folder: Path) -> None:
     if setxattr is None:
         return
     name = os.fsencode(folder)
-    if setxattr(name, _EXCLUDE_NAME, _EXCLUDE_VALUE, len(_EXCLUDE_VALUE), 0, 0) != 0:
+    if _excluded(name):
+        return  # set already: no metadata write per project on every start
+    size = len(_EXCLUDE_VALUE)
+    if setxattr(name, _EXCLUDE_NAME, _EXCLUDE_VALUE, size, 0, _XATTR_NOFOLLOW) != 0:
         code = ctypes.get_errno()
         raise OSError(code, os.strerror(code), str(folder))
+
+
+def _excluded(name: bytes) -> bool:
+    getxattr = _getxattr()
+    if getxattr is None:
+        return False
+    buffer = ctypes.create_string_buffer(len(_EXCLUDE_VALUE) + 1)
+    size = getxattr(name, _EXCLUDE_NAME, buffer, len(buffer), 0, _XATTR_NOFOLLOW)
+    return buffer.raw[: max(size, 0)] == _EXCLUDE_VALUE
 
 
 @functools.cache
@@ -165,6 +172,27 @@ def _setxattr() -> Callable[..., int] | None:
         ctypes.c_int,
     ]
     function.restype = ctypes.c_int
+    return function
+
+
+@functools.cache
+def _getxattr() -> Callable[..., int] | None:
+    """macOS's `getxattr(2)`, as `_setxattr`."""
+    if sys.platform != "darwin":
+        return None
+    try:
+        function = ctypes.CDLL(None, use_errno=True).getxattr
+    except (OSError, AttributeError):
+        return None
+    function.argtypes = [
+        ctypes.c_char_p,
+        ctypes.c_char_p,
+        ctypes.c_char_p,
+        ctypes.c_size_t,
+        ctypes.c_uint32,
+        ctypes.c_int,
+    ]
+    function.restype = ctypes.c_ssize_t
     return function
 
 
