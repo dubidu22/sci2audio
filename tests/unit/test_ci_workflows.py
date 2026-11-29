@@ -145,6 +145,17 @@ def test_a_pr_runs_the_linux_fast_suite_in_three_shards() -> None:
     assert "        if: matrix.shard == 1 || (!matrix.shard && !matrix.python)" in smoke
 
 
+def test_only_the_linux_shards_hold_a_fast_test_to_its_time_limit() -> None:
+    """#1020: the limit in tests.md was measured on the Linux shards; the whole-suite legs
+    (macOS, Windows, 3.13) and the nightly run slower and would fail tests that are fine."""
+    fast = block(
+        block(CI, "  tests:"), "      - name: Fast tests (unit, property-based, golden files)"
+    )
+    assert 'if [ -n "$SHARD" ]; then set -- "$@" --time-limit .claude/rules/tests.md; fi' in fast
+    assert fast.count("--time-limit") == 1
+    assert "--time-limit" not in NIGHTLY
+
+
 def test_a_full_run_keeps_macos_and_windows_whole_and_adds_python_3_13() -> None:
     """D-580 and #69: "tests (macos-latest)" and "tests (windows-latest)" keep their names
     and the whole fast suite. #1132 moves Python 3.13 (#792) off ordinary PRs to where a
@@ -1013,13 +1024,19 @@ def test_mutmut_copies_every_root_file_the_unit_tests_open() -> None:
     `.pre-commit-config.yaml` since #1177, #633)."""
     mutmut = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["mutmut"]
     copied = {path.rstrip("/") for path in mutmut["also_copy"]} | {"src", "tests"}
+    # the whole path, so a folder copied in part (.claude/rules, not .claude) is checked too
     opened = {
-        name
+        "/".join(re.findall(r'"([\w.-]+)"', chain))
         for path in (ROOT / "tests" / "unit").glob("*.py")
-        for name in re.findall(r'ROOT / "([\w.-]+)"', path.read_text(encoding="utf-8"))
+        for chain in re.findall(r'ROOT((?: / "[\w.-]+")+)', path.read_text(encoding="utf-8"))
     }
-    assert {".github", "pyproject.toml"} <= opened
-    assert sorted(opened - copied) == []
+    assert {".github/workflows", "pyproject.toml", ".claude/rules/tests.md"} <= opened
+    missing = [
+        name
+        for name in opened
+        if not any(name == root or name.startswith(root + "/") for root in copied)
+    ]
+    assert sorted(missing) == []
 
 
 def test_a_folder_that_is_no_checkout_of_its_own_is_told_apart(tmp_path: Path) -> None:
