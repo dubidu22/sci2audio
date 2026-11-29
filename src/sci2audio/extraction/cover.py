@@ -5,6 +5,10 @@ cover, to hand it to output. Each format has its own function (`extract_pdf_cove
 `extract_epub_cover`); both give None rather than fail, since a missing cover never stops a
 job. An EPUB's own cover is used only if its header gives a size within the pixel limits
 (`small_enough`, D-579); the PDF cover is rendered here at a fixed size.
+
+An EPUB's pictures, shown in the player (#293), pass the same checks but may also be GIF or
+WebP (`PictureFile`, #581): the browser decodes them, not ffmpeg. SVG never passes: served
+from the app's own address, its script would run there.
 """
 
 from __future__ import annotations
@@ -15,8 +19,12 @@ from dataclasses import dataclass
 
 JPEG = "image/jpeg"
 PNG = "image/png"
+GIF = "image/gif"
+WEBP = "image/webp"
+PICTURE_TYPES = (JPEG, PNG, GIF, WEBP)
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _JPEG_SIGNATURE = b"\xff\xd8\xff"
+_GIF_SIGNATURES = (b"GIF87a", b"GIF89a")
 # A cover's size, read from its header (#165, D-579): ffmpeg decodes the whole frame in each
 # run that opens the image, and a 2 MB PNG of 16,000 x 16,000 pixels costs it 2 GB. Four
 # times the largest store size (2,560 x 1,600); 16-bit RGBA at 25 megapixels is 200 MB.
@@ -44,6 +52,20 @@ class Cover:
         return ".jpg" if self.media_type == JPEG else ".png"
 
 
+@dataclass(frozen=True)
+class PictureFile:
+    """A picture's bytes and their media type, JPEG, PNG, GIF or WebP, for the player."""
+
+    data: bytes
+    media_type: str
+
+    def __post_init__(self) -> None:
+        if self.media_type not in PICTURE_TYPES or picture_type(self.data) != self.media_type:
+            raise ValueError(
+                f"a picture must be a JPEG, PNG, GIF or WebP image, got {self.media_type!r}"
+            )
+
+
 def media_type(data: bytes) -> str | None:
     """JPEG or PNG, from the image's first bytes (a file's own label is not trusted)."""
     if data.startswith(_JPEG_SIGNATURE):
@@ -53,10 +75,35 @@ def media_type(data: bytes) -> str | None:
     return None
 
 
+def picture_type(data: bytes) -> str | None:
+    """`media_type`, or GIF or WebP, from the image's first bytes; never SVG, which is text
+    and would run its script from the app's address."""
+    if data.startswith(_GIF_SIGNATURES):
+        return GIF
+    if _is_webp(data):
+        return WEBP
+    return media_type(data)
+
+
+def _is_webp(data: bytes) -> bool:
+    return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+
+
 def pixel_size(data: bytes) -> tuple[int, int] | None:
-    """Width and height in pixels from a PNG's IHDR chunk or a JPEG's frame header; None if
-    the header cannot be read (a decoder could not read the image either) or gives no size."""
-    if data.startswith(_PNG_SIGNATURE):
+    """Width and height in pixels from a PNG's IHDR chunk, a JPEG's frame header, a GIF's
+    screen and frames or a WebP's first chunk; None if the header cannot be read (a decoder
+    could not read the image either) or gives no size."""
+    if data.startswith(_GIF_SIGNATURES):
+        size = _gif_size(data)
+        if size is None:
+            return None
+        width, height = size
+    elif _is_webp(data):
+        size = _webp_size(data)
+        if size is None:
+            return None
+        width, height = size
+    elif data.startswith(_PNG_SIGNATURE):
         if data[12:16] != b"IHDR" or len(data) < 24:
             return None
         width, height = struct.unpack(">II", data[16:24])
@@ -95,6 +142,69 @@ def _jpeg_size(data: bytes) -> tuple[int, int] | None:
             height, width = struct.unpack(">HH", data[at + 5 : at + 9])
             return width, height
         at += 2 + length
+    return None
+
+
+def _gif_size(data: bytes) -> tuple[int, int] | None:
+    """The canvas the frames are drawn on: the logical screen, grown to every frame that
+    reaches past it (browsers grow it so); None without a whole first frame header. A
+    stream cut off after a frame gives what was read, as a browser shows that part."""
+    if len(data) < 13:
+        return None
+    width, height, flags = struct.unpack("<HHB", data[6:11])
+    at = 13 + (3 << ((flags & 7) + 1) if flags & 0x80 else 0)  # the global colour table
+    frames = 0
+    while at < len(data):
+        kind = data[at]
+        if kind == 0x3B:  # the trailer
+            break
+        if kind == 0x21:  # an extension: its label, then sub-blocks
+            at = _past_sub_blocks(data, at + 2)
+        elif kind == 0x2C:  # an image descriptor
+            if at + 10 > len(data):
+                break
+            left, top, w, h, local = struct.unpack("<HHHHB", data[at + 1 : at + 10])
+            width, height = max(width, left + w), max(height, top + h)
+            frames += 1
+            at += 10 + (3 << ((local & 7) + 1) if local & 0x80 else 0)
+            at = _past_sub_blocks(data, at + 1)  # after the LZW code size
+        else:
+            break
+        if at < 0:
+            break
+    return (width, height) if frames else None
+
+
+def _past_sub_blocks(data: bytes, at: int) -> int:
+    """Where the sub-blocks from `at` end, after their empty block; -1 if cut off first."""
+    while at < len(data):
+        size = data[at]
+        at += 1 + size
+        if size == 0:
+            return at
+    return -1
+
+
+def _webp_size(data: bytes) -> tuple[int, int] | None:
+    """The size in the first chunk: a lossy key frame's (VP8), a lossless image's (VP8L) or
+    the extended format's canvas (VP8X), which holds every frame of an animation."""
+    chunk, payload = data[12:16], data[20:]
+    if chunk == b"VP8 ":
+        if len(payload) < 10 or payload[0] & 1 or payload[3:6] != b"\x9d\x01\x2a":
+            return None  # not a key frame, or no start code
+        width, height = struct.unpack("<HH", payload[6:10])
+        return width & 0x3FFF, height & 0x3FFF  # the top two bits are the upscaling
+    if chunk == b"VP8L":
+        if len(payload) < 5 or payload[0] != 0x2F:
+            return None
+        (bits,) = struct.unpack("<I", payload[1:5])
+        return (bits & 0x3FFF) + 1, (bits >> 14 & 0x3FFF) + 1
+    if chunk == b"VP8X":
+        if len(payload) < 10:
+            return None
+        width = int.from_bytes(payload[4:7], "little") + 1
+        height = int.from_bytes(payload[7:10], "little") + 1
+        return width, height
     return None
 
 

@@ -431,7 +431,10 @@ def whole_audiobook(
     "/documents/{document_id}/figures/{block}/{image}",
     response_class=Response,
     responses={
-        200: {"content": {"image/png": {}, "image/jpeg": {}}, "description": "The image"},
+        200: {
+            "content": {"image/png": {}, "image/jpeg": {}, "image/gif": {}, "image/webp": {}},
+            "description": "The image",
+        },
         **_errors(404),
     },
     summary="A figure, table or formula as the file shows it, for the player",

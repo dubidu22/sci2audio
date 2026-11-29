@@ -20,6 +20,7 @@ import pytest
 from cli_helpers import Cli
 from epub_maker import Item, make_epub
 from pdf_maker import Rect, Text, make_pdf
+from test_extraction_cover import gif, webp_extended, webp_lossless, webp_lossy
 from test_web_player import make, server, work_of
 from web_helpers import (
     make_config,
@@ -62,7 +63,7 @@ def figure_pdf(*more: list[Text | Rect]) -> bytes:
     return make_pdf(first, *more)
 
 
-def figure_epub() -> bytes:
+def figure_epub(picture: bytes = PNG, media: str = "image/png") -> bytes:
     body = (
         "<h1>One</h1><p>Text before.</p>"
         '<figure><img src="images/fig.png" alt="A chart of things"/>'
@@ -71,7 +72,7 @@ def figure_epub() -> bytes:
         '<p><img src="images/eq.png" alt=""/></p><p>End.</p>'
     )
     items = [
-        Item("f", "images/fig.png", "image/png", content=PNG, in_spine=False),
+        Item("f", "images/fig.png", media, content=picture, in_spine=False),
         Item("e", "images/eq.png", "image/png", content=PNG, in_spine=False),
     ]
     return make_epub(
@@ -377,6 +378,49 @@ def test_an_epub_picture_is_served_from_the_book(tmp_path: Path) -> None:
     assert answer.status_code == 200, answer.text
     assert (answer.headers["content-type"], answer.content) == ("image/png", PNG)
     assert not (work_of(config, doc) / CACHE_FOLDER).exists()  # read from the book each time
+
+
+@pytest.mark.parametrize(
+    ("picture", "kind"),
+    [
+        pytest.param(gif(30, 20), "image/gif", id="gif"),
+        pytest.param(webp_lossy(30, 20), "image/webp", id="webp-lossy"),
+        pytest.param(webp_lossless(30, 20), "image/webp", id="webp-lossless"),
+        pytest.param(webp_extended(30, 20), "image/webp", id="webp-extended"),
+    ],
+)
+def test_a_gif_or_webp_picture_is_served_as_its_bytes_say(
+    tmp_path: Path, picture: bytes, kind: str
+) -> None:
+    """The manifest calls each of them a PNG; the route answers with the type the bytes
+    have (#581)."""
+    client, config, doc = _made(tmp_path, figure_epub(picture), "book.epub")
+    block = _figure_of(config, doc)
+    answer = client.get(f"/api/v1/documents/{doc}/figures/{block}/0")
+    assert answer.status_code == 200, answer.text
+    assert (answer.headers["content-type"], answer.content) == (kind, picture)
+    assert answer.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.parametrize(
+    ("picture", "media"),
+    [
+        pytest.param(gif(10_001, 100), "image/gif", id="gif-over-the-limits"),
+        pytest.param(webp_extended(5_001, 5_000), "image/webp", id="webp-over-the-limits"),
+        pytest.param(b"not an image at all", "image/png", id="mislabelled"),
+        pytest.param(
+            b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+            "image/svg+xml",
+            id="svg",
+        ),
+    ],
+)
+def test_a_picture_that_cannot_be_shown_is_not_served(
+    tmp_path: Path, picture: bytes, media: str
+) -> None:
+    client, config, doc = _made(tmp_path, figure_epub(picture, media), "book.epub")
+    block = _figure_of(config, doc)
+    assert client.get(f"/api/v1/documents/{doc}/figures/{block}/0").status_code == 404
 
 
 def _not_found(client: Any, address: str) -> None:
