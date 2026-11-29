@@ -314,7 +314,7 @@ def test_a_cover_whose_address_cannot_be_parsed_gives_none(tmp_path: Path) -> No
     assert extract_epub_cover(path) is None
 
 
-def cover_outcome(folder: Path, data: bytes) -> Cover | None:
+def cover_outcome(folder: Path, data: bytes) -> Cover | PictureFile | None:
     """`extract_epub_cover` on `data`; any exception fails the test (D-313: never raises)."""
     path = folder / "book.epub"
     path.write_bytes(data)

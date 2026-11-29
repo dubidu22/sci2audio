@@ -324,7 +324,7 @@ def test_a_converted_cover_is_the_same_png_each_run(tmp_path: Path) -> None:
         cover = audio_module.usable_cover(work / "cover.webp", find_ffmpeg())
         assert cover == work / "cover.png"
         assert sorted(p.name for p in work.iterdir()) == ["cover.png"]
-        made.append(cover.read_bytes())
+        made.append((work / "cover.png").read_bytes())
     assert made[0] == made[1]
 
 
@@ -341,3 +341,22 @@ def test_a_picture_or_half_made_png_from_an_earlier_run_is_removed(tmp_path: Pat
         (work / name).write_bytes(b"old")
     assert audio_module.write_cover(tmp_path / "notes.md", work) is None
     assert list(work.iterdir()) == []
+
+
+def test_a_converted_cover_over_the_size_limit_is_dropped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A PNG can be far larger than the GIF or WebP it came from; output and the player
+    hold covers to `MAX_COVER` bytes (#134)."""
+    (tmp_path / "cover.webp").write_bytes(WEBP_LOSSLESS)
+    converted = audio_module.usable_cover(tmp_path / "cover.webp", find_ffmpeg())
+    assert converted is not None
+    size = converted.stat().st_size
+    converted.unlink()  # as `write_cover` removes it before each run
+    (tmp_path / "cover.webp").write_bytes(WEBP_LOSSLESS)
+    monkeypatch.setattr(audio_module, "MAX_COVER", size - 1)
+    assert audio_module.usable_cover(tmp_path / "cover.webp", find_ffmpeg()) is None
+    assert list(tmp_path.iterdir()) == []
+    monkeypatch.setattr(audio_module, "MAX_COVER", size)
+    (tmp_path / "cover.webp").write_bytes(WEBP_LOSSLESS)
+    assert audio_module.usable_cover(tmp_path / "cover.webp", find_ffmpeg()) == converted

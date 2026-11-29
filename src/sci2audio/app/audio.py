@@ -92,6 +92,7 @@ from sci2audio.app.settings import JobSettings
 from sci2audio.app.voice import VoiceSource
 from sci2audio.core import AudioChunk, BlockKind, Document, Span
 from sci2audio.core.export import to_data
+from sci2audio.extraction.epub import MAX_COVER
 from sci2audio.output import (
     BookInfo,
     BookWriter,
@@ -408,6 +409,10 @@ def _converted_cover(picture: Path, exe: Path) -> Path | None:
                 str(partial),
             ]
         )
+        # a PNG can be far larger than the GIF or WebP it came from; covers stay within
+        # the byte limit extraction holds them to
+        if partial.stat().st_size > MAX_COVER:
+            return None
         partial.replace(target)
     except (FfmpegError, OSError):
         return None
