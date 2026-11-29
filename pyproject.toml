@@ -189,8 +189,10 @@ pytest_add_cli_args = [
 # hashes test_web_design.py checks (#549), and every other root file tests/unit reads
 # (the docs, the archived KB, the packaging files, the changelog, the licence and the
 # project file), so the whole of tests/unit runs there (#1093), and the pre-commit hooks
-# whose excludes test_ci_workflows.py checks (#176, #633).
+# whose excludes test_ci_workflows.py checks (#176, #633); the test rules whose time-limit
+# exceptions test_time_limit.py checks (#1020), not the rest of .claude.
 also_copy = [
+    ".claude/rules/",
     "scripts/",
     "README.md",
     ".github/",
