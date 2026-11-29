@@ -366,6 +366,135 @@ def test_a_table_inside_a_column_is_still_read_row_by_row() -> None:
     assert words == [li.text for li in [*above, *rows, *below, *right]]
 
 
+SIDEBAR_LEFT = (
+    "The survey ran for three weeks in the spring, and every household on the list was"
+    " asked the same twelve questions about how often they read and what they read most."
+)
+SIDEBAR_RIGHT = (
+    "Most answers came back by post, a few by telephone, and the last ones were collected"
+    " by hand at the town hall, where the forms were kept until the count was over."
+)
+CHAR = 5.0  # points: the width of one letter of the made-up text at 10 point
+
+
+def wrapped(text: str, x0: float, x1: float, top: float) -> list[TextLine]:
+    """The text set ragged right between x0 and x1: each line takes the words that fit."""
+    rows: list[str] = []
+    for word in text.split():
+        if rows and (len(rows[-1]) + 1 + len(word)) * CHAR <= x1 - x0:
+            rows[-1] += " " + word
+        else:
+            rows.append(word)
+    return [line(row, x0, top + 14 * k, x0 + len(row) * CHAR) for k, row in enumerate(rows)]
+
+
+def block_in_left_column(
+    block_left: Callable[[float, float, float], list[TextLine]],
+    block_right: Callable[[float, float, float], list[TextLine]],
+) -> tuple[list[TextLine], list[str], list[str]]:
+    """A two-column page whose left column holds, between running text above and below, a
+    block of two columns made by `block_left` and `block_right` (each given its x0, x1 and
+    top); the lines stored row by row across the page. Returns the lines, the page read
+    with the block cut into its columns, and read with the block row by row (#865)."""
+    lx1, rx0 = MIDDLE - GUTTER / 2, MIDDLE + GUTTER / 2
+    inner = (lx1 - LEFT - GUTTER) / 2
+    above = column("above-", LEFT, lx1, 100, 6)
+    top = 100 + 14 * 6
+    first = block_left(LEFT, LEFT + inner, top)
+    second = block_right(lx1 - inner, lx1, top)
+    tall = max(len(first), len(second))
+    below = column("below-", LEFT, lx1, top + 14 * tall, 6)
+    right = column("right-", rx0, RIGHT, 100, 12 + tall)
+    lines = sorted(
+        [*above, *first, *second, *below, *right],
+        key=lambda li: (li.box.y0, li.box.x0) if li.box else (0, 0),
+    )
+    rows = sorted([*first, *second], key=lambda li: (li.box.y0, li.box.x0) if li.box else (0, 0))
+    cut = [li.text for li in [*above, *first, *second, *below, *right]]
+    return lines, cut, [li.text for li in [*above, *rows, *below, *right]]
+
+
+def test_two_ragged_right_columns_inside_a_column_are_read_one_after_the_other() -> None:
+    """#865: a sidebar of two short columns of running text set ragged right, inside the
+    page's left column, is read one column after the other, as justified ones are (#32):
+    its lines start at the column's left edge, most of its letters are in lines reaching
+    `full_line` of its width, and they read as prose (`running_words` words a line, most of
+    them words of letters). The page keeps its two columns; three are read side by side."""
+    lines, cut, _ = block_in_left_column(
+        lambda x0, x1, top: wrapped(SIDEBAR_LEFT, x0, x1, top),
+        lambda x0, x1, top: wrapped(SIDEBAR_RIGHT, x0, x1, top),
+    )
+    assert len(set(cut)) == len(cut)
+    reading = read_lines(lines)
+    assert names(reading) == cut
+    assert (reading.columns, reading.nested) == (2, 3)
+
+
+def cells(texts: list[str]) -> Callable[[float, float, float], list[TextLine]]:
+    """One column of a table: a cell a row, each as wide as its text, from the left."""
+    return lambda x0, x1, top: [
+        line(text, x0, top + 14 * k, min(x1, x0 + len(text) * CHAR)) for k, text in enumerate(texts)
+    ]
+
+
+TABLES = {
+    "short labels": (
+        ["Batch size", "Learning rate", "Warm-up steps", "Dropout", "Epochs", "Seed"],
+        ["thirty-two", "one in ten thousand", "five hundred", "a tenth", "twenty", "fixed"],
+    ),
+    "numbers": (
+        ["75.3", "59.6", "74.0", "81.2", "66.7", "70.1"],
+        ["44.6 / 35.9 / 36.3", "55.1 / 27.7", "63.7 / 54.6", "48.0 / 31.2", "52.9", "60.3"],
+    ),
+    "labels and sentences": (  # as in Hardt's Table 1
+        ["Antecedent", "Subordinate", "VPE", "Comparative", "Pseudogapping", "Gapping"],
+        [
+            "John did.",
+            "William went running",
+            "after John did.",
+            "Mary read more than",
+            "Sue did, and so on.",
+            "Bill ate the rice.",
+        ],
+    ),
+    "even labels beside sentences": (  # as on Hardt's page: labels whose ends lie within
+        # `fill_slack` (a justified column) beside ragged cells of a few words of letters
+        ["Antecedent", "Subordinate", "Comparative", "Coordinate", "Gapping", "Sluicing"],
+        [
+            "John did and Sue",
+            "William went running",
+            "after he did.",
+            "Mary read more than",
+            "Sue did, and Bill",
+            "ate all the rice.",
+        ],
+    ),
+    "code": (
+        ["x = f(a, b)", "if x:", "    y = g(x)[0]", "else:", "    y = None", "print(y)"],
+        [
+            "def f(a, b):",
+            "    return a + b",
+            "def g(x):",
+            "    return [x, x]",
+            "xs = [1, 2]",
+            "z = 0",
+        ],
+    ),
+}
+
+
+@pytest.mark.parametrize("kind", TABLES)
+def test_a_table_of_short_cells_inside_a_column_is_still_read_row_by_row(kind: str) -> None:
+    """#865: two columns of short cells inside the page's left column (labels, numbers, a
+    label beside a short sentence, code) are a table: too few words a line, or too few of
+    them words of letters, for running text, so they are still read row by row."""
+    left, right = TABLES[kind]
+    lines, _, rows = block_in_left_column(cells(left), cells(right))
+    reading = read_lines(lines)
+    assert names(reading) == rows
+    assert (reading.columns, reading.nested) == (2, 2)
+
+
 def test_a_page_background_or_a_frame_does_not_cut_the_columns() -> None:
     for box in (Box(0, 0, 600, 800), Box(60, 90, 536, 520)):
         left, right = two_columns("a", 100, 30)
