@@ -195,6 +195,11 @@ class JobSettingsIn(Strict):
     letter_pace: LetterPace | None = Field(default=None, description=LETTER_PACE_HELP)
     subtitles: StrictBool | None = Field(default=None, description=SUBTITLES_HELP)
     output_folder: str | None = Field(default=None, max_length=4096)
+    plugins: StrictBool | None = Field(
+        default=None,
+        description="false: the built-in text steps only, without the loaded text-step "
+        "plugins (#688); never saved, so null is true",
+    )
 
 
 class JobIn(Strict):

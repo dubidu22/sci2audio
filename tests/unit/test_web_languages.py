@@ -752,6 +752,8 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
         assert sandbox in point
         # plugins load once, when sci2audio starts (#696)
         assert restart in point
+        # the check form's switch, by the name it has there (#688)
+        assert table["check.no_plugins"] in point
         assert "`" not in point  # the page shows no Markdown (#696)
     assert "started" in EN["privacy.plugins_installed"]
     assert "Start" in DE["privacy.plugins_installed"]

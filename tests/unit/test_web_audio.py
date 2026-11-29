@@ -485,3 +485,28 @@ def test_a_job_for_another_book_still_forgets_the_position(tmp_path: Path) -> No
     assert wait(client, other["id"])["state"] == "done"
     assert stamp() != first
     assert not (work / "position.json").exists()
+
+
+def test_an_audiobook_started_without_plugins_runs_the_built_in_steps_only(
+    tmp_path: Path,
+) -> None:
+    """The check form's switch (#688) reaches the audio job, and the job's settings carry
+    it, so Resume and Make it again keep it."""
+    from web_helpers import AMPERSAND_TEXT, plugin_steps
+
+    from sci2audio.app import JobRunner
+
+    config = make_config(tmp_path)
+    voice = FakeVoice()
+    runner = JobRunner(plugin_steps())
+    app = create_app(config, voice=lambda models_dir: voice.source(), runner=runner)
+    client = program(app, config)
+    doc = upload(client, make_pdf([Text(AMPERSAND_TEXT, 72, 100, size=11)]), "salt.pdf")["id"]
+    job = start_audio(client, doc, settings={"plugins": False})
+    assert job["settings"]["plugins"] is False
+    assert wait(client, job["id"])["state"] == "done"
+    work = config.work_root / doc
+    done = json.loads((work / "audio.json").read_text(encoding="utf-8"))
+    assert done["settings"]["plugins"] is False
+    assert not done.get("plugins")
+    assert "Salt & pepper" in " ".join(voice.texts)  # the plugin reads "Salt and pepper"

@@ -132,6 +132,15 @@
     {% endfor %}
     </ul>
   </fieldset>
+  {% if plugin_switch %}{#- #688: only while a text-step plugin is loaded #}
+  <div class="field">
+    <div class="cat-row">
+      <input type="checkbox" role="switch" class="switch" id="no-plugins" name="no-plugins"{% if without_plugins %} checked{% endif %} aria-describedby="no-plugins-hint">
+      <label for="no-plugins">{{ t('check.no_plugins') }}</label>
+      <span class="hint cn" id="no-plugins-hint">{{ t('check.no_plugins_hint') }}</span>
+    </div>
+  </div>
+  {% endif %}
   <div class="update-bar">
     <p id="changed" class="callout warn" hidden>{{ t('check.changed') }}</p>
     <p class="buttons"><button type="submit" id="update" disabled>{{ t('check.update') }}</button></p>

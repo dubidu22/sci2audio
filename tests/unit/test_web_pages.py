@@ -806,3 +806,92 @@ def test_the_document_page_says_when_plugins_were_off(
     assert "ampersand-and" not in page[page.index('id="plugins"') :].split("</div></div>", 1)[0]
     plain = client_of(server)  # no plugin installed: no plugin callout at all
     assert 'id="plugins"' not in plain.get(f"/documents/{analysed(plain)['id']}").text
+
+
+# ---- the check form's switch to run without the text-step plugins (#688) ----------------
+
+
+def analysed_salt_with(client: TestClient, settings: dict[str, Any]) -> tuple[str, Any]:
+    """A document whose text the example plugin changes, analysed with `settings`."""
+    from pdf_maker import Text, make_pdf
+    from web_helpers import AMPERSAND_TEXT
+
+    doc = upload(client, make_pdf([Text(AMPERSAND_TEXT, 72, 100, size=11)]), "salt.pdf")
+    body = {"kind": "script", "document": doc["id"], "settings": settings}
+    job = client.post("/api/v1/jobs", json=body).json()
+    assert wait(client, job["id"])["state"] == "done"
+    return str(doc["id"]), job
+
+
+def switch_of(page: str) -> str:
+    found = re.search(r'<input[^>]*id="no-plugins"[^>]*>', page)
+    assert found, "no plugin switch on the check form"
+    return found[0]
+
+
+def test_the_plugin_switch_shows_only_while_a_plugin_is_loaded(
+    tmp_path: Path, server: tuple[FastAPI, Any]
+) -> None:
+    """Ruled at triage (26 Nov 2026): no plugin loaded, no switch; off by default."""
+    client, _ = plugin_client(tmp_path)
+    doc, _ = analysed_salt_with(client, {})
+    page = client.get(f"/documents/{doc}").text
+    switch = switch_of(page)
+    assert 'role="switch"' in switch
+    assert "checked" not in switch
+    assert '<label for="no-plugins">Run without text-step plugins</label>' in page
+    assert shown_of(page)["plugins"] is True
+    client.cookies.set("sci2audio-language", "de")
+    german = client.get(f"/documents/{doc}").text
+    assert '<label for="no-plugins">Ohne Textschritt-Plugins ausführen</label>' in german
+    plain = client_of(server)
+    page = plain.get(f"/documents/{analysed(plain)['id']}").text
+    assert 'id="no-plugins"' not in page
+    assert "plugins" not in shown_of(page)  # its jobs send what they sent before
+
+
+def test_with_the_switch_on_the_analysis_runs_the_built_in_steps_only(tmp_path: Path) -> None:
+    from sci2audio.app.report import PLUGINS_OFF
+
+    client, config = plugin_client(tmp_path)
+    doc, job = analysed_salt_with(client, {"plugins": False})
+    assert job["settings"]["plugins"] is False  # what Resume and Make again send back
+    report_file = next((config.work_root / doc).rglob("*.report.json"))
+    data = json.loads(report_file.read_text(encoding="utf-8"))
+    assert data["settings"]["plugins"] is False
+    assert not data.get("plugins")
+    assert "ampersand-and" not in report_file.read_text(encoding="utf-8")
+    markdown = report_file.with_name(report_file.name.replace(".json", ".md"))
+    assert PLUGINS_OFF in markdown.read_text(encoding="utf-8")
+    page = client.get(f"/documents/{doc}").text
+    assert "Text-step plugins were switched off for this analysis." in page
+    assert " checked" in switch_of(page)  # the page keeps this document's choice
+    assert shown_of(page)["plugins"] is False
+
+
+def test_with_the_switch_off_the_job_runs_as_before(tmp_path: Path) -> None:
+    """Off sends `plugins: true`, which reads and writes exactly as leaving it out."""
+    client, config = plugin_client(tmp_path)
+    reports = []
+    for settings in ({}, {"plugins": True}):
+        doc, job = analysed_salt_with(client, settings)
+        assert "plugins" not in job["settings"]
+        report_file = next((config.work_root / doc).rglob("*.report.json"))
+        data = json.loads(report_file.read_text(encoding="utf-8"))
+        assert "plugins" not in data["settings"]
+        assert [p["step"] for p in data["plugins"]] == ["ampersand-and"]
+        markdown = report_file.with_name(report_file.name.replace(".json", ".md"))
+        reports.append(markdown.read_text(encoding="utf-8"))
+    assert reports[0] == reports[1]
+
+
+def test_the_plugin_switch_is_not_carried_over_to_another_document(tmp_path: Path) -> None:
+    """Like the text's language (D-521) it belongs to this document's jobs only."""
+    client, _ = plugin_client(tmp_path)
+    analysed_salt_with(client, {"plugins": False})
+    assert "plugins" not in client.get("/api/v1/settings").json()["settings"]
+    other, _ = analysed_salt_with(client, {})
+    page = client.get(f"/documents/{other}").text
+    assert "checked" not in switch_of(page)
+    assert shown_of(page)["plugins"] is True
+    assert "ampersand-and" in page[page.index('id="plugins"') :]
