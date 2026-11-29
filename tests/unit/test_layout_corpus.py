@@ -82,24 +82,28 @@ def page_of(doc: Document, block: Block) -> int:
     return items[block.parts[0].item][0].number
 
 
-@pytest.mark.parametrize("paper", PAPERS, ids=IDS)
-def test_columns_per_page(paper: Path) -> None:
+def expected_columns(paper: Path) -> list[int]:
+    """The truth's columns per page, with the counts layout gives today where not yet."""
     expected = list(truth(paper)["columns"])
     for (stem, page), (count, _issue) in NOT_YET_COLUMNS.items():
         if stem == paper.stem:
             expected[page - 1] = count
-    assert columns_per_page(document(paper).content) == expected
+    return expected
+
+
+@pytest.mark.parametrize("paper", PAPERS, ids=IDS)
+def test_columns_per_page(paper: Path) -> None:
+    assert columns_per_page(document(paper).content) == expected_columns(paper)
 
 
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)
 def test_nested_columns_per_page(paper: Path) -> None:
     """A page without a column cut again inside (#32) counts as many nested columns as
     plain ones; a page with one counts what the truth's `nested_columns` gives (#982)."""
-    content = document(paper).content
-    expected = columns_per_page(content)
+    expected = expected_columns(paper)
     for entry in truth(paper)["nested_columns"]:
         expected[entry["page"] - 1] = entry["count"]
-    assert columns_per_page(content, nested=True) == expected
+    assert columns_per_page(document(paper).content, nested=True) == expected
 
 
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)

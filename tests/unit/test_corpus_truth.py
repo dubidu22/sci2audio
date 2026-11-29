@@ -122,6 +122,21 @@ def check_page_groups(
     check_page_order(groups, key)
 
 
+def check_nested_columns(nested: object, columns: list[int], last_page: int) -> None:
+    """A list of { page, count }: only the pages whose nested count is more than `columns`."""
+    assert isinstance(nested, list), "nested_columns must be a list (empty if none)"
+    for entry in nested:
+        assert isinstance(entry, dict), f"nested_columns entries are {{ page, count }}: {entry!r}"
+        assert set(entry) == {"page", "count"}, f"nested_columns needs page, count: {entry}"
+        check_pages([entry["page"]], last_page, "nested_columns")
+        assert is_count(entry["count"]), f"nested_columns: count must be a whole number: {entry}"
+        # a page whose columns are not cut again inside has no entry: its count is `columns`
+        assert entry["count"] > columns[entry["page"] - 1], (
+            f"nested_columns: leave out pages without a nested cut: {entry}"
+        )
+    check_page_order(nested, "nested_columns")
+
+
 def footnote_marks(truth: dict[str, Any], page: int) -> set[str]:
     """The printed marks of the footnotes on a page, without the notes that have none."""
     return {
@@ -131,6 +146,12 @@ def footnote_marks(truth: dict[str, Any], page: int) -> set[str]:
         for mark in group["marks"]
         if mark
     }
+
+
+@pytest.mark.parametrize("entry", [3, [3], "3", {"page": 1}], ids=repr)
+def test_a_malformed_nested_columns_entry_fails_with_a_message(entry: object) -> None:
+    with pytest.raises(AssertionError, match="nested_columns"):
+        check_nested_columns([entry], [2, 2], 2)
 
 
 def test_a_footnote_mark_counts_only_as_a_whole_number() -> None:
@@ -203,17 +224,7 @@ def test_paper_truth_follows_format(path: Path) -> None:
     assert isinstance(columns, list), "columns must be a list"
     assert len(columns) == pages, "one columns entry per page"
     assert set(columns) <= {1, 2}, "columns per page must be 1 or 2"
-    nested = truth["nested_columns"]
-    assert isinstance(nested, list), "nested_columns must be a list (empty if none)"
-    for entry in nested:
-        assert set(entry) == {"page", "count"}, f"nested_columns needs page, count: {entry}"
-        check_pages([entry["page"]], pages, "nested_columns")
-        assert is_count(entry["count"]), "count must be a whole number"
-        # a page whose columns are not cut again inside has no entry: its count is `columns`
-        assert entry["count"] > columns[entry["page"] - 1], (
-            f"leave out pages without a nested cut: {entry}"
-        )
-    check_page_order(nested, "nested_columns")
+    check_nested_columns(truth["nested_columns"], columns, pages)
 
     headings = truth["headings"]
     assert isinstance(headings, list), "headings must be a list (empty if the paper has none)"
