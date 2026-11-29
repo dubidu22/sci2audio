@@ -6,7 +6,9 @@ Every change is one read, one change and one atomic write under a lock per worki
 web layer writes it only through `app.captures.write_captures`. A file this version can't
 read is never written, renamed or removed: capturing is off for that document until the
 person fixes or removes it. A removed capture leaves the file at once; the server keeps it
-in memory only, for the toast's Undo (ADR-008 2.1 item 6).
+in memory only, for the toast's Undo (ADR-008 2.1 item 6). The Captures page keeps it too,
+until it is left, and its Restore hands the capture back to be written where it was (#704):
+nothing removed is ever kept on disk.
 
 A sentence holds at most one capture of each type (ADR-008 2.2 B). The anchor is the
 sentence as printed, never its spoken form (D-57); where this audiobook reads it is worked
@@ -147,7 +149,8 @@ class CaptureBook:
         self._clock = clock
         self._guard = threading.Lock()
         self._locks: dict[str, threading.Lock] = {}
-        self._removed: dict[str, dict[str, tuple[Capture, float]]] = {}
+        # each removed capture with when it was removed and where it stood in the file
+        self._removed: dict[str, dict[str, tuple[Capture, float, int]]] = {}
 
     def _lock(self, work: Path) -> threading.Lock:
         with self._guard:
@@ -237,19 +240,23 @@ class CaptureBook:
 
     def remove(self, work: Path, document_id: str, capture_id: str) -> Capture:
         """Take the capture out of the file and keep it for Undo."""
+        return self.remove_at(work, document_id, capture_id)[0]
 
-        def edit(captures: list[Capture]) -> tuple[list[Capture] | None, Capture]:
-            gone = captures.pop(_index(captures, capture_id))
-            return captures, gone
+    def remove_at(self, work: Path, document_id: str, capture_id: str) -> tuple[Capture, int]:
+        """`remove`, and where the capture stood in the file: what Restore needs (#704)."""
 
-        gone = self.change(work, document_id, edit)
+        def edit(captures: list[Capture]) -> tuple[list[Capture] | None, tuple[Capture, int]]:
+            at = _index(captures, capture_id)
+            return captures, (captures.pop(at), at)
+
+        gone, at = self.change(work, document_id, edit)
         with self._guard:
             kept = self._removed.setdefault(str(work), {})
             kept.pop(gone.id, None)
-            kept[gone.id] = (gone, self._clock())
+            kept[gone.id] = (gone, self._clock(), at)
             while len(kept) > UNDO_KEPT:
                 del kept[next(iter(kept))]
-        return gone
+        return gone, at
 
     def restore(
         self,
@@ -261,6 +268,16 @@ class CaptureBook:
         """Put a removed capture back unchanged, through `change` like every write. Raises
         UndoExpired if it is no longer kept, CapturedAgain if `clash` says its sentence has a
         capture of its type again."""
+        return self.restore_at(work, document_id, capture_id, clash)[0]
+
+    def restore_at(
+        self,
+        work: Path,
+        document_id: str,
+        capture_id: str,
+        clash: Callable[[Capture, list[Capture]], bool],
+    ) -> tuple[Capture, int]:
+        """`restore`, and the place in the file it went back to: where it stood (#704)."""
         with self._guard:
             kept = self._removed.get(str(work), {})
             entry = kept.get(capture_id)
@@ -269,14 +286,12 @@ class CaptureBook:
                 entry = None
         if entry is None:
             raise UndoExpired("the capture can no longer be put back")
-        capture = entry[0]
+        capture, _, at = entry
 
-        def edit(captures: list[Capture]) -> tuple[list[Capture] | None, Capture]:
+        def edit(captures: list[Capture]) -> tuple[list[Capture] | None, tuple[Capture, int]]:
             if any(other.id == capture.id for other in captures) or clash(capture, captures):
                 raise CapturedAgain(f"the sentence has a {capture.type} again")
-            if len(captures) >= MAX_CAPTURES:
-                raise CaptureLimit(f"a document holds at most {MAX_CAPTURES} captures")
-            return [*captures, capture], capture
+            return _put(captures, capture, at), (capture, min(at, len(captures)))
 
         restored = self.change(work, document_id, edit)
         with self._guard:
@@ -286,6 +301,43 @@ class CaptureBook:
             if kept.get(capture_id) is entry:
                 del kept[capture_id]
         return restored
+
+    def write_back(
+        self,
+        work: Path,
+        document_id: str,
+        capture: Capture,
+        at: int,
+        clash: Callable[[Capture, list[Capture]], bool],
+    ) -> tuple[Capture, int]:
+        """Restore from the Captures page (#704): write back the removed capture the page
+        held on to, exactly as it was, at its place `at` in the file (the end if the file
+        holds fewer now). The page may hold it for longer than Undo lasts, and over a
+        restart, so this asks nothing of what the server kept. A capture already there as
+        it is changes nothing; raises CapturedAgain if one of its id differs, or `clash`
+        says its sentence has a capture of its type again, and TextRefused for text the
+        file can't hold. Returns the capture and the place it has in the file now."""
+        _check_text(capture.type, capture.text)
+
+        def edit(captures: list[Capture]) -> tuple[list[Capture] | None, tuple[Capture, int]]:
+            there = next((n for n, other in enumerate(captures) if other.id == capture.id), None)
+            if there is not None and captures[there] == capture:
+                return None, (capture, there)
+            if there is not None or clash(capture, captures):
+                raise CapturedAgain(f"the sentence has a {capture.type} again")
+            return _put(captures, capture, at), (capture, min(at, len(captures)))
+
+        restored = self.change(work, document_id, edit)
+        with self._guard:  # put back: the toast's Undo has nothing left to do
+            self._removed.get(str(work), {}).pop(capture.id, None)
+        return restored
+
+
+def _put(captures: list[Capture], capture: Capture, at: int) -> list[Capture]:
+    """`captures` with `capture` back at `at`, or last if there are fewer now."""
+    if len(captures) >= MAX_CAPTURES:
+        raise CaptureLimit(f"a document holds at most {MAX_CAPTURES} captures")
+    return [*captures[:at], capture, *captures[at:]]
 
 
 def _check_text(kind: CaptureType, text: str) -> None:

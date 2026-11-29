@@ -383,6 +383,36 @@ class CaptureOut(BaseModel):
     )
 
 
+class AnchorRecord(Strict):
+    block: int = Field(ge=0, strict=True, description="the sentence's block")
+    start: int = Field(ge=0, strict=True, description="its first character in the block")
+    end: int = Field(ge=0, strict=True, description="the character after its last")
+    text: str = Field(min_length=1, description="the sentence as printed")
+
+
+class CaptureRecord(Strict):
+    """A capture as its file holds it, but its id, and where it stood in the file: what a
+    removal answers, so the Captures page can hold it and Restore it later (#704). Nothing
+    removed is kept on disk; the page keeps it until it is left."""
+
+    type: Literal["mark", "note", "quote"] = Field(description="what was captured")
+    created: str = Field(max_length=40, description="when it was set, UTC")
+    changed: str = Field(max_length=40, description="when it last changed, UTC")
+    anchor: AnchorRecord = Field(description="the sentence, as stored")
+    text: str = Field(
+        max_length=4000, pattern=r"^[^\x00]*$", description='a note\'s text ("" for others)'
+    )
+    at: int = Field(
+        ge=0, le=6000, strict=True, description="its place in the file's order (0 is first)"
+    )
+
+
+class CaptureHeldOut(CaptureOut):
+    record: CaptureRecord = Field(
+        description="the whole capture and its place, to write it back with Restore (#704)"
+    )
+
+
 class CaptureExportIn(Strict):
     """Save the captures the Captures page shows as one file (#399, ADR-008 2.1 item 7)."""
 
@@ -409,6 +439,21 @@ class CaptureExportIn(Strict):
         max_length=300,
         description="with overwrite: the file the 409 answer named and the person said yes "
         "to replacing; a request that would write another file is refused again",
+    )
+
+
+class CaptureSaveAsIn(Strict):
+    """Save as… in the app window (#1049): what the page shows; the server's save dialog
+    chooses where, never the page."""
+
+    format: Literal["md", "ris", "csv"] = Field(
+        description="md: Markdown (Obsidian); ris: RIS (Zotero); csv: the table of captures"
+    )
+    type: Literal["all", "note", "quote", "mark"] = Field(
+        default="all", description="the page's type filter"
+    )
+    document: str = Field(
+        default="", max_length=200, description='the page\'s document filter ("" for all)'
     )
 
 

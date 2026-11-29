@@ -294,6 +294,103 @@ def test_a_server_that_cannot_start_ends_the_app_with_an_error(
     assert webview.windows == []
 
 
+# ---- Save as… through the window's own save dialog (#1049) ---------------------------------
+
+
+class DialogWindow(FakeWindow):
+    """A window whose save dialog answers `answer`, as pywebview's create_file_dialog does."""
+
+    def __init__(self, *args: Any, answer: Any = None, **options: Any) -> None:
+        super().__init__(*args, **options)
+        self.answer = answer
+        self.dialogs: list[dict[str, Any]] = []
+
+    def create_file_dialog(self, dialog_type: Any, **options: Any) -> Any:
+        self.dialogs.append({"type": dialog_type, **options})
+        return self.answer
+
+
+class FileDialog:
+    """pywebview's enum of dialog types (6.x)."""
+
+    OPEN, FOLDER, SAVE = 10, 20, 30
+
+
+def test_the_window_gives_the_server_its_save_dialog_and_the_page_no_bridge(
+    folders: Path,
+) -> None:
+    """The page asks the server; the server asks the window (#1049). No `js_api` is passed,
+    so no page script can call Python, and the page has no file dialog of its own."""
+    app_window, _ = make_window(folders)
+    webview = app_window.webview
+    webview.FileDialog = FileDialog
+    assert app_window.server.state.save_dialog is None  # not before the window is there
+    app_window.open()
+    (win,) = webview.windows
+    assert "js_api" not in win.options
+    dialog = app_window.server.state.save_dialog
+    assert isinstance(dialog, window.NativeSaveDialog)
+    assert dialog.window is win
+
+
+@pytest.mark.parametrize(
+    ("answer", "chosen"),
+    [
+        ("/Users/me/Notes/Captures.md", Path("/Users/me/Notes/Captures.md")),  # macOS: a text
+        (("C:/Users/me/Captures.md",), Path("C:/Users/me/Captures.md")),  # Windows: a tuple
+        (None, None),  # cancelled
+        ("", None),
+        ((), None),
+    ],
+    ids=["text", "tuple", "none", "empty-text", "empty-tuple"],
+)
+def test_the_save_dialog_suggests_the_name_and_answers_the_path_or_none(
+    answer: Any, chosen: Path | None
+) -> None:
+    win = DialogWindow("sci2audio", "http://127.0.0.1:1/", answer=answer)
+    webview = FakeWebview()
+    webview.FileDialog = FileDialog  # type: ignore[attr-defined]
+    assert window.NativeSaveDialog(webview, win).ask("Fundstücke.csv") == chosen
+    assert win.dialogs == [
+        {
+            "type": FileDialog.SAVE,
+            "save_filename": "Fundstücke.csv",
+            "file_types": ("CSV (*.csv)",),
+        }
+    ]
+
+
+def test_an_older_pywebview_names_the_save_dialog_by_its_constant() -> None:
+    win = DialogWindow("sci2audio", "http://127.0.0.1:1/", answer="/Users/me/x.ris")
+    webview = FakeWebview()
+    webview.SAVE_DIALOG = 30  # type: ignore[attr-defined]
+    assert window.NativeSaveDialog(webview, win).ask("Captures.ris") == Path("/Users/me/x.ris")
+    assert win.dialogs[0]["type"] == 30
+    assert win.dialogs[0]["file_types"] == ("RIS (*.ris)",)
+
+
+def test_save_as_in_the_window_opens_no_dialog_while_nothing_is_shown(folders: Path) -> None:
+    """Through the window's dialog, as the server holds it: the request names no path, and
+    a request with nothing to save never opens the dialog (the writes themselves are in
+    test_web_capture_export.py, with a stand-in dialog)."""
+    app_window, _ = make_window(folders)
+    chosen = folders / "chosen.md"
+    win = DialogWindow("sci2audio", app_window.config.start_url, answer=str(chosen))
+    webview = FakeWebview()
+    webview.FileDialog = FileDialog  # type: ignore[attr-defined]
+    app_window.server.state.save_dialog = window.NativeSaveDialog(webview, win)
+    config = app_window.config
+    client = TestClient(
+        app_window.server.app,
+        base_url=config.origin,
+        headers={"Authorization": f"Bearer {config.token}"},
+    )
+    answer = client.post("/api/v1/captures/save-as", json={"format": "md"})
+    assert (answer.status_code, answer.json()["error"]) == (422, "export-empty")  # none yet
+    assert win.dialogs == []  # no dialog for nothing to save
+    assert not chosen.exists()
+
+
 # ---- a quit by the Dock, Cmd-Q or an Apple Event on macOS (#717) ---------------------------
 
 

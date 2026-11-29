@@ -337,3 +337,119 @@ def test_every_write_goes_through_the_one_locked_change(
     book.remove(work, DOC, note.id)
     book.restore(work, DOC, note.id, same_type_there)
     assert calls == ["change"] * 4
+
+
+# ---- Restore from the Captures page (#704) -----------------------------------------------------
+# The page keeps a removed capture in its own memory until it is left; nothing removed stays on
+# disk, so Restore hands the capture back and the store writes it where it was.
+
+
+def three(book: CaptureBook, work: Path) -> list[Capture]:
+    mark, _ = book.add(work, DOC, MARK, FIRST, "", on(FIRST, MARK))
+    note, _ = book.add(work, DOC, NOTE, FIRST, "Ask Sam.", on(FIRST, NOTE))
+    quote, _ = book.add(work, DOC, QUOTE, SECOND, "", on(SECOND, QUOTE))
+    return [mark, note, quote]
+
+
+def test_restore_writes_the_removed_capture_back_identical_in_its_place(work: Path) -> None:
+    clock = FakeClock()
+    book = CaptureBook(clock)
+    mark, note, quote = three(book, work)
+    before = (work / CAPTURES).read_bytes()
+    gone, at = book.remove_at(work, DOC, note.id)
+    assert (gone, at) == (note, 1)
+    assert "Ask Sam." not in (work / CAPTURES).read_text(encoding="utf-8")  # never on disk
+    assert [c["id"] for c in file_of(work)["captures"]] == [mark.id, quote.id]
+    clock.advance(UNDO_SECONDS * 10)  # long after the toast's Undo
+    assert book.write_back(work, DOC, gone, at, same_type_there) == (note, 1)
+    assert (work / CAPTURES).read_bytes() == before  # the same record, in its place
+
+
+def test_restore_works_after_a_restart_since_the_page_holds_the_capture(work: Path) -> None:
+    book = CaptureBook(FakeClock())
+    mark, _note, _quote = three(book, work)
+    before = (work / CAPTURES).read_bytes()
+    gone, at = book.remove_at(work, DOC, mark.id)
+    assert at == 0
+    assert CaptureBook(FakeClock()).write_back(work, DOC, gone, at, same_type_there) == (mark, 0)
+    assert (work / CAPTURES).read_bytes() == before
+
+
+def test_restore_past_the_end_puts_it_last_and_twice_changes_nothing(work: Path) -> None:
+    book = CaptureBook(FakeClock())
+    mark, note, quote = three(book, work)
+    book.remove(work, DOC, quote.id)
+    book.remove(work, DOC, note.id)
+    assert book.write_back(work, DOC, quote, 2, same_type_there) == (quote, 1)  # one fewer
+    assert [c["id"] for c in file_of(work)["captures"]] == [mark.id, quote.id]
+    after = (work / CAPTURES).read_bytes()
+    assert book.write_back(work, DOC, quote, 2, same_type_there) == (quote, 1)  # as it is
+    assert (work / CAPTURES).read_bytes() == after
+
+
+def test_restore_is_refused_when_the_sentence_has_that_type_again(work: Path) -> None:
+    book = CaptureBook(FakeClock())
+    one, _ = book.add(work, DOC, QUOTE, FIRST, "", on(FIRST, QUOTE))
+    gone, at = book.remove_at(work, DOC, one.id)
+    again, _ = book.add(work, DOC, QUOTE, FIRST, "", on(FIRST, QUOTE))
+    before = (work / CAPTURES).read_bytes()
+    with pytest.raises(CapturedAgain):
+        book.write_back(work, DOC, gone, at, same_type_there)
+    changed = Capture(again.id, QUOTE, one.created, one.changed, SECOND)  # its id, another record
+    with pytest.raises(CapturedAgain):
+        book.write_back(work, DOC, changed, 0, lambda capture, captures: False)
+    assert (work / CAPTURES).read_bytes() == before
+    empty = Capture("a" * 16, NOTE, "t", "t", SECOND)  # a note is removed, never left empty
+    with pytest.raises(TextRefused):
+        book.write_back(work, DOC, empty, 0, same_type_there)
+    assert (work / CAPTURES).read_bytes() == before
+
+
+def test_a_restore_that_cannot_be_written_leaves_the_file_and_can_be_tried_again(
+    work: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fault injection: a full disk, and the document's folder removed meanwhile."""
+    book = CaptureBook(FakeClock())
+    _mark, note, _quote = three(book, work)
+    gone, at = book.remove_at(work, DOC, note.id)
+    without = (work / CAPTURES).read_bytes()
+
+    def full(texts: Any, *, overwrite: bool) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(app_captures, "write_texts", full)
+        with pytest.raises(OSError, match="No space"):
+            book.write_back(work, DOC, gone, at, same_type_there)
+    assert (work / CAPTURES).read_bytes() == without
+    assert [p.name for p in work.iterdir()] == [CAPTURES]  # no partial file
+    real = app_captures.write_texts
+
+    def folder_gone(texts: Any, *, overwrite: bool) -> None:
+        (work / CAPTURES).unlink()
+        work.rmdir()
+        real(texts, overwrite=overwrite)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(app_captures, "write_texts", folder_gone)
+        with pytest.raises(FileNotFoundError):
+            book.write_back(work, DOC, gone, at, same_type_there)
+    assert not work.exists()  # nothing made in its place
+
+
+def test_undo_also_puts_the_capture_back_in_its_place(work: Path) -> None:
+    book = CaptureBook(FakeClock())
+    mark, _note, _quote = three(book, work)
+    before = (work / CAPTURES).read_bytes()
+    book.remove(work, DOC, mark.id)
+    assert book.restore(work, DOC, mark.id, same_type_there) == mark
+    assert (work / CAPTURES).read_bytes() == before
+
+
+def test_restore_ends_the_undo_of_the_same_removal(work: Path) -> None:
+    book = CaptureBook(FakeClock())
+    mark, _ = book.add(work, DOC, MARK, FIRST, "", on(FIRST, MARK))
+    gone, at = book.remove_at(work, DOC, mark.id)
+    book.write_back(work, DOC, gone, at, same_type_there)
+    with pytest.raises(UndoExpired):
+        book.restore(work, DOC, mark.id, same_type_there)

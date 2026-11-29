@@ -15,16 +15,33 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal, cast
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, File, Query, Request, Response, UploadFile
 from fastapi import Path as Path_
 from fastapi.responses import FileResponse, StreamingResponse
 
 from sci2audio.app import JobBusyError, JobSettings, clean_work_folder, load_settings, save_settings
-from sci2audio.app.capture_export import ExportFormat, PageFinder, export_captures, markdown_text
+from sci2audio.app.capture_export import (
+    ExportedDocument,
+    ExportFormat,
+    PageFinder,
+    export_captures,
+    export_text,
+    markdown_text,
+    save_captures,
+)
 from sci2audio.app.settings import MAX_SPEED, MIN_SPEED, chapters_data
-from sci2audio.core import Anchor, Capture, CaptureType, Document, SourceFormat, Span, SpanError
+from sci2audio.core import (
+    Anchor,
+    Capture,
+    CaptureFormatError,
+    CaptureType,
+    Document,
+    SourceFormat,
+    Span,
+    SpanError,
+)
 from sci2audio.output import BookKind
 from sci2audio.textprep import Category
 from sci2audio.voices import (
@@ -52,6 +69,7 @@ from sci2audio.web.documents import DocumentBusyError, RemoveError, StoredDocume
 from sci2audio.web.i18n import (
     COOKIE_AGE,
     PLAYER_SPEED_COOKIE,
+    Strings,
     known_player_speed,
     player_speed_text,
     strings_of,
@@ -676,6 +694,37 @@ def _capturing[T](change: Callable[[], T]) -> T:
         ) from error
 
 
+def _held_out(book: _Book | None, capture: Capture, at: int) -> models.CaptureHeldOut:
+    """The capture as the page shows it, with the whole record and its place, which the
+    Captures page holds on to so that Restore can write it back (#704)."""
+    a = capture.anchor
+    record = models.CaptureRecord(
+        type=capture.type.value,
+        created=capture.created,
+        changed=capture.changed,
+        anchor=models.AnchorRecord(block=a.block, start=a.start, end=a.end, text=a.text),
+        text=capture.text,
+        at=at,
+    )
+    return models.CaptureHeldOut(**_capture_out(book, capture).model_dump(), record=record)
+
+
+def _clash_of(listening: Listening, book: _Book | None) -> Callable[[Capture, list[Capture]], bool]:
+    """Whether the capture's sentence has a capture of its type again: in this audiobook,
+    or with none, in the document."""
+
+    def clash(capture: Capture, captures: list[Capture]) -> bool:
+        if any(c.anchor == capture.anchor and c.type is capture.type for c in captures):
+            return True
+        if book is None:  # no audiobook to place it in: its sentence in the document
+            of_kind = [c.anchor for c in captures if c.type is capture.type]
+            return same_sentence(capture.anchor, of_kind, _document_or_none(listening))
+        chunk, _ = _capture_chunk(book, capture)
+        return _capture_on(book, chunk, capture.type, captures) is not None
+
+    return clash
+
+
 _CAPTURE_ID = Annotated[str, Path_(pattern=r"^[0-9a-f]{16}$", description="the capture's id")]
 
 
@@ -749,15 +798,53 @@ def write_capture_note(
     responses=_errors(404, 409, 503),
     summary="Remove a capture",
 )
-def remove_capture(state: State, document_id: str, capture_id: _CAPTURE_ID) -> models.CaptureOut:
+def remove_capture(
+    state: State, document_id: str, capture_id: _CAPTURE_ID
+) -> models.CaptureHeldOut:
     """It leaves the file at once; this server keeps it for 10 minutes (the last 20 of the
-    document) so the page's Undo can put it back (ADR-008 2.1 item 6). A document without
-    an audiobook now answers it with state `no-audiobook`."""
+    document) so the page's Undo can put it back (ADR-008 2.1 item 6). The answer holds the
+    whole capture and its place, which the Captures page keeps until it is left, for its
+    Restore (#704). A document without an audiobook now answers it with state
+    `no-audiobook`."""
     listening, book = _book_or_none(state, document_id)
-    capture = _capturing(
-        lambda: state.captures.remove(listening.work, listening.document, capture_id)
+    capture, at = _capturing(
+        lambda: state.captures.remove_at(listening.work, listening.document, capture_id)
     )
-    return _capture_out(book, capture)
+    return _held_out(book, capture, at)
+
+
+@router.put(
+    "/documents/{document_id}/captures/{capture_id}",
+    responses=_errors(404, 409, 503, *BODY),
+    summary="Write a removed capture back as it was (Restore on the Captures page)",
+)
+def write_capture_back(
+    state: State, document_id: str, capture_id: _CAPTURE_ID, given: models.CaptureRecord
+) -> models.CaptureHeldOut:
+    """The capture a removal answered, written back unchanged at its place in the file (or
+    last, if the file holds fewer now), however long ago it was removed: the page held it,
+    not this server (#704). The same capture there already changes nothing; 409
+    `captured-again` if its sentence has a capture of its type again, 422 for a record the
+    file can't hold, 503 if it could not be written (the file stays as it was)."""
+    listening, book = _book_or_none(state, document_id)
+    a = given.anchor
+    try:
+        capture = Capture(
+            capture_id,
+            CaptureType(given.type),
+            given.created,
+            given.changed,
+            Anchor(a.block, a.start, a.end, a.text),
+            given.text,
+        )
+    except CaptureFormatError as error:
+        raise ApiError(422, "invalid", str(error)) from error
+    back, at = _capturing(
+        lambda: state.captures.write_back(
+            listening.work, listening.document, capture, given.at, _clash_of(listening, book)
+        )
+    )
+    return _held_out(book, back, at)
 
 
 @router.post(
@@ -766,25 +853,19 @@ def remove_capture(state: State, document_id: str, capture_id: _CAPTURE_ID) -> m
     responses=_errors(404, 409, 410, 503),
     summary="Put back a capture removed in the last 10 minutes (Undo)",
 )
-def restore_capture(state: State, document_id: str, capture_id: _CAPTURE_ID) -> models.CaptureOut:
-    """The capture comes back unchanged, from what this server kept: 410 once it no longer
-    holds it (10 minutes, a restart, 20 later removals), 409 if its sentence has a capture of
-    its type again."""
+def restore_capture(
+    state: State, document_id: str, capture_id: _CAPTURE_ID
+) -> models.CaptureHeldOut:
+    """The capture comes back unchanged, at its place in the file, from what this server
+    kept: 410 once it no longer holds it (10 minutes, a restart, 20 later removals), 409 if
+    its sentence has a capture of its type again."""
     listening, book = _book_or_none(state, document_id)
-
-    def clash(capture: Capture, captures: list[Capture]) -> bool:
-        if any(c.anchor == capture.anchor and c.type is capture.type for c in captures):
-            return True
-        if book is None:  # no audiobook to place it in: its sentence in the document
-            of_kind = [c.anchor for c in captures if c.type is capture.type]
-            return same_sentence(capture.anchor, of_kind, _document_or_none(listening))
-        chunk, _ = _capture_chunk(book, capture)
-        return _capture_on(book, chunk, capture.type, captures) is not None
-
-    capture = _capturing(
-        lambda: state.captures.restore(listening.work, listening.document, capture_id, clash)
+    capture, at = _capturing(
+        lambda: state.captures.restore_at(
+            listening.work, listening.document, capture_id, _clash_of(listening, book)
+        )
     )
-    return _capture_out(book, capture)
+    return _held_out(book, capture, at)
 
 
 FULL_DISK = frozenset({errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)})
@@ -836,13 +917,7 @@ def export_captures_file(
     folder = Path(given.folder)
     if not given.folder or not folder.is_absolute():
         raise ApiError(422, "export-folder-needed", f"the folder must be a full path: {folder}")
-    if given.document and given.document not in exports.keys(state):
-        raise ApiError(404, "not-found", f"no document {given.document}")
-    documents = exports.exported(state, given.type, given.document)
-    count = sum(len(document.captures) for document in documents)
-    if not count:
-        raise ApiError(422, "export-empty", "no captures are shown, so there is nothing to save")
-    s = strings_of(request)
+    documents, count, s = _shown(request, state, given.type, given.document)
     form = ExportFormat(given.format)
     name = exports.stem(s, documents, bool(given.document))
     file = f"{name}.{form.value}"
@@ -868,45 +943,166 @@ def export_captures_file(
         )
     except FileExistsError as error:
         raise there from error
-    except IsADirectoryError as error:
-        raise ApiError(
-            422, "export-name-is-folder", f"{folder} holds a folder named {file}"
-        ) from error
-    except (NotADirectoryError, FileNotFoundError) as error:
-        raise ApiError(
-            422, "export-folder-missing", f"{folder} is not a folder: {error.strerror}"
-        ) from error
-    except PermissionError as error:
-        if overwrite and error.filename2 is not None:
+    except OSError as error:
+        raise _not_saved(error, file, folder, replacing=overwrite) from error
+    return models.CaptureExportOut(file=path.name, folder=str(folder), path=str(path), count=count)
+
+
+def _shown(
+    request: Request, state: ServerState, kind: str, document: str
+) -> tuple[list[ExportedDocument], int, Strings]:
+    """The documents with the captures the Captures page shows for its filters, how many
+    captures that is, and the page's strings; 404 for a document it does not list, 422
+    `export-empty` when none is shown."""
+    if document and document not in exports.keys(state):
+        raise ApiError(404, "not-found", f"no document {document}")
+    documents = exports.exported(state, kind, document)
+    count = sum(len(found.captures) for found in documents)
+    if not count:
+        raise ApiError(422, "export-empty", "no captures are shown, so there is nothing to save")
+    return documents, count, strings_of(request)
+
+
+def _not_saved(error: OSError, file: str, folder: Path, *, replacing: bool) -> ApiError:
+    """The answer to a write of `file` into `folder` that failed, for the folder export and
+    Save as… alike; `replacing`: the person said yes to replacing a file of that name."""
+    if isinstance(error, IsADirectoryError):
+        return ApiError(422, "export-name-is-folder", f"{folder} holds a folder named {file}")
+    if isinstance(error, (NotADirectoryError, FileNotFoundError)):
+        return ApiError(422, "export-folder-missing", f"{folder} is not a folder: {error.strerror}")
+    if isinstance(error, PermissionError):
+        if replacing and error.filename2 is not None:
             # the folder took the new file; only moving it into the old one's place was refused
             named = {"file": file, "folder": str(folder)}
             if _held_open(error, folder / file):
-                raise ApiError(
+                return ApiError(
                     423,
                     "export-file-held",
                     f"could not replace {file}, perhaps open in another program: {error.strerror}",
                     fields=named,
-                ) from error
-            raise ApiError(
+                )
+            return ApiError(
                 403,
                 "export-file-refused",
                 f"may not replace {file} in {folder}: {error.strerror}",
                 fields=named,
-            ) from error
-        raise ApiError(
+            )
+        return ApiError(
             403, "export-folder-refused", f"may not write into {folder}: {error.strerror}"
-        ) from error
-    except OSError as error:
-        if error.errno in FULL_DISK:
-            raise ApiError(507, "disk-full", f"could not save {file}: {error.strerror}") from error
-        if error.errno == errno.ENAMETOOLONG:
-            raise ApiError(
-                422, "export-name-too-long", f"{folder / file} is too long: {error.strerror}"
-            ) from error
+        )
+    if error.errno in FULL_DISK:
+        return ApiError(507, "disk-full", f"could not save {file}: {error.strerror}")
+    if error.errno == errno.ENAMETOOLONG:
+        return ApiError(
+            422, "export-name-too-long", f"{folder / file} is too long: {error.strerror}"
+        )
+    return ApiError(500, "export-failed", f"could not save {file}: {error.strerror or error}")
+
+
+@router.post(
+    "/captures/save-as",
+    status_code=201,
+    response_model=models.CaptureExportOut,
+    responses={
+        204: {"description": "cancelled in the save dialog: nothing was written"},
+        **_errors(404, 500, 503, 507, *BODY),
+        403: {
+            "model": models.ExportRefusedOut,
+            "description": "may not write into the folder, or not replace the file",
+        },
+        409: {
+            "model": models.ErrorOut,
+            "description": "no app window to open a save dialog in, or one is open already",
+        },
+        423: {"model": models.ExportHeldOut, "description": "another program holds the file"},
+    },
+    summary="Save the captures as a file chosen in the app window's save dialog",
+)
+def save_captures_as(request: Request, state: State, given: models.CaptureSaveAsIn) -> Any:
+    """Save as… in the app window (#1049): the server opens the system's save dialog through
+    the window it owns, suggesting the name the folder export gives, and writes the file
+    chosen there whole or not at all, with the folder export's bytes. The page names no
+    path and gets no power to pick one. The dialog asks before a file that is there is
+    chosen, which is the person's yes to replacing it. Cancel answers 204 and writes
+    nothing. `save-dialog-unavailable`: 409 without an app window (a plain browser
+    downloads `/captures/file` instead), 503 when the dialog fails; 409 `save-dialog-open`
+    while one is open; a file held open, a refused write, a full disk or a folder gone
+    answer as the folder export does. No network call."""
+    dialog = state.save_dialog
+    if dialog is None:
         raise ApiError(
-            500, "export-failed", f"could not save {file}: {error.strerror or error}"
+            409, "save-dialog-unavailable", "there is no app window to open a save dialog in"
+        )
+    documents, count, s = _shown(request, state, given.type, given.document)
+    form = ExportFormat(given.format)
+    name = f"{exports.stem(s, documents, bool(given.document))}.{form.value}"
+    if not state.dialog_open.acquire(blocking=False):
+        raise ApiError(409, "save-dialog-open", "a save dialog is open already")
+    try:
+        chosen = dialog.ask(name)
+    except Exception as error:  # the engine's own failure: said, and nothing is written
+        raise ApiError(
+            503, "save-dialog-unavailable", f"the save dialog failed: {error}"
         ) from error
-    return models.CaptureExportOut(file=path.name, folder=str(folder), path=str(path), count=count)
+    finally:
+        state.dialog_open.release()
+    if chosen is None:
+        return Response(status_code=204)
+    if not chosen.is_absolute():
+        raise ApiError(
+            503, "save-dialog-unavailable", f"the save dialog gave no full path: {chosen}"
+        )
+    try:
+        path = save_captures(chosen, form, documents, labels=exports.labels(s))
+    except OSError as error:
+        raise _not_saved(error, chosen.name, chosen.parent, replacing=True) from error
+    return models.CaptureExportOut(
+        file=path.name, folder=str(path.parent), path=str(path), count=count
+    )
+
+
+_EXPORT_MEDIA = {
+    ExportFormat.MARKDOWN: "text/markdown; charset=utf-8",
+    ExportFormat.CSV: "text/csv; charset=utf-8",
+    ExportFormat.RIS: "application/x-research-info-systems",
+}
+
+
+def _attachment(name: str) -> str:
+    """A Content-Disposition that saves the file as `name` (RFC 6266): the UTF-8 name, and
+    a plain one beside it for a reader that knows only that."""
+    plain = "".join(c if c.isascii() and c.isprintable() and c not in '"\\' else "_" for c in name)
+    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"
+
+
+@router.get(
+    "/captures/file",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {media: {} for media in _EXPORT_MEDIA.values()},
+            "description": "the file, as an attachment under the folder export's name",
+        },
+        **_errors(404),
+    },
+    summary="The file of the captures shown, to download (Save as… in a browser)",
+)
+def captures_file(
+    request: Request,
+    state: State,
+    format: Annotated[Literal["md", "ris", "csv"], Query()],
+    type: Annotated[Literal["all", "note", "quote", "mark"], Query()] = "all",
+    document: Annotated[str, Query(max_length=200)] = "",
+) -> Response:
+    """Save as… without an app window (#1049): the bytes the folder export writes, as a
+    download the browser saves under the same name. Reads only; no network call."""
+    documents, _, s = _shown(request, state, type, document)
+    form = ExportFormat(format)
+    name = f"{exports.stem(s, documents, bool(document))}.{form.value}"
+    data = export_text(form, documents, exports.labels(s))
+    return Response(
+        data, media_type=_EXPORT_MEDIA[form], headers={"Content-Disposition": _attachment(name)}
+    )
 
 
 @router.get(

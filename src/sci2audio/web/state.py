@@ -14,6 +14,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Protocol
 
 import platformdirs
 from fastapi import Depends, Request
@@ -102,6 +103,18 @@ def move_old_folders(legacy: Path, root: Path) -> None:
             logger.warning("left in the old working folder: %s", path)
 
 
+class SaveDialog(Protocol):
+    """The system's save dialog, which the app window opens for the server (#1049): the page
+    asks the server, never the window, so it gets no power to pick paths of its own. The
+    window module provides it; tests pass a stand-in. A plain browser has none."""
+
+    def ask(self, name: str) -> Path | None:
+        """The file the person chose, starting from the suggested `name`, or None when they
+        cancelled. The dialog itself asks before a file that is there is chosen, so a path
+        it answers may be replaced. Blocks until the dialog is closed."""
+        ...
+
+
 @dataclass
 class ServerState:
     config: ServerConfig
@@ -131,6 +144,9 @@ class ServerState:
     book_ffmpeg: Ffmpeg | None = None  # the whole-book build's ffmpeg (#725); tests pass one
     # the file the browser is opened at, so no command line holds the token (#117)
     start_page: StartPage = field(default_factory=StartPage)
+    # the app window's save dialog (#1049), set by the window once it is open; one at a time
+    save_dialog: SaveDialog | None = None
+    dialog_open: threading.Lock = field(default_factory=threading.Lock)
 
     def __post_init__(self) -> None:
         if self.config.legacy_root is not None:

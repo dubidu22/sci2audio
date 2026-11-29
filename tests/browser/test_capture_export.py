@@ -590,3 +590,142 @@ def test_copy_is_off_while_nothing_is_shown_and_works_by_keyboard(
     expect(state(page, "md")).to_have_text("Copied 2 captures.")
     expect(copy).to_be_focused()
     check_axe(page, "captures, copy by keyboard")  # light and dark
+
+
+# ---- Save as… (#1049) -----------------------------------------------------------------------
+
+
+class StandIn:
+    """The app window's save dialog (`SaveDialog`): no real dialog opens in a test."""
+
+    def __init__(self, answer: Path | None) -> None:
+        self.answer = answer
+        self.asked: list[str] = []
+
+    def ask(self, name: str) -> Path | None:
+        self.asked.append(name)
+        return self.answer
+
+
+def folder_export(page: Page, live: Live, form: str) -> bytes:
+    """The bytes the typed-folder export writes for what the page shows now."""
+    folder = folder_of(live) / f"by-folder-{form}"
+    folder.mkdir()
+    page.locator(f"#export-folder-{form}").fill(str(folder))
+    page.locator(f"#export-save-{form}").click()
+    expect(state(page, form)).to_have_attribute("data-state", "saved")
+    (written,) = folder.iterdir()
+    return written.read_bytes()
+
+
+def test_save_as_without_an_app_window_downloads_the_same_file(signed_in: Page, live: Live) -> None:
+    """A plain browser (Linux, or `sci2audio ui`): Save as… downloads the file under the
+    folder export's name, with its bytes, and writes nothing on its own."""
+    page = signed_in
+    made = captured(page, live)
+    open_captures(page)
+    expect(page.locator("#capture-export")).to_have_attribute("data-save-as", "download")
+    expect(page.locator("#export-save-as-hint")).to_have_text(
+        "Save as… downloads the file: your browser puts it in its downloads folder, or asks"
+        " you where."
+    )
+    for form, name in (("md", "Obsidian"), ("csv", "Table")):
+        button = page.locator(f"#export-save-as-{form}")
+        expect(button).to_have_accessible_name(f"Save as… {name}")
+        with page.expect_download() as saved:
+            button.click()
+        download = saved.value
+        assert download.suggested_filename == f"Captures.{form}"
+        got = Path(download.path()).read_bytes()
+        expect(state(page, form)).to_have_text(f"Downloaded as Captures.{form}.")
+        assert got == folder_export(page, live, form)
+    # the filters: the file of what is shown, named by its document
+    page.locator('.cap-kinds button[data-kind="quote"]').click()
+    page.locator("#capture-from").select_option(made["document"])
+    with page.expect_download() as saved:
+        page.locator("#export-save-as-md").click()
+    assert saved.value.suggested_filename not in ("Captures.md", "captures.md")
+    assert saved.value.suggested_filename.endswith(".md")
+    assert b"Ask Sam." not in Path(saved.value.path()).read_bytes()  # the note is not shown
+    page.locator("#capture-from").select_option("")
+    assert live.outside == []
+    page.set_extra_http_headers({"Accept-Language": "de"})
+    page.reload()
+    page.wait_for_load_state("load")
+    expect(page.locator("#export-save-as-csv")).to_be_enabled()
+    expect(page.locator("#export-save-as-csv")).to_have_text("Speichern unter …")
+    page.locator('.cap-kinds button[data-kind="all"]').click()
+    with page.expect_download() as saved:
+        page.locator("#export-save-as-csv").click()
+    assert saved.value.suggested_filename == "Fundstücke.csv"
+    expect(state(page, "csv")).to_have_text("Heruntergeladen als Fundstücke.csv.")
+    page.set_extra_http_headers({})
+
+
+def test_save_as_in_the_app_window_saves_where_the_dialog_chose_and_cancel_says_nothing(
+    signed_in: Page, live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = signed_in
+    captured(page, live)
+    chosen = folder_of(live) / "chosen"
+    chosen.mkdir()
+    dialog = StandIn(chosen / "My captures.md")
+    monkeypatch.setattr(live.state, "save_dialog", dialog)
+    open_captures(page)
+    expect(page.locator("#capture-export")).to_have_attribute("data-save-as", "dialog")
+    expect(page.locator("#export-save-as-hint")).to_have_text(
+        "Save as… lets you choose the folder and the name in your system’s save dialog."  # noqa: RUF001
+    )
+    button = page.locator("#export-save-as-md")
+    button.click()
+    expect(state(page, "md")).to_have_text(f"Saved as My captures.md in {chosen}.")
+    expect(button).to_be_focused()
+    assert dialog.asked == ["Captures.md"]
+    assert (chosen / "My captures.md").read_bytes() == folder_export(page, live, "md")
+    # Cancel in the dialog: nothing written, no error, the line as it was
+    dialog.answer = None
+    before = state(page, "md").inner_text()
+    button.click()
+    expect(state(page, "md")).not_to_have_attribute("data-state", "saving")
+    expect(state(page, "md")).to_have_text(before)
+    expect(state(page, "md")).not_to_have_attribute("data-state", "failed")
+    assert len(dialog.asked) == 2
+    assert sorted(p.name for p in chosen.iterdir()) == ["My captures.md"]
+    # a file another program holds open is named, as for the typed folder
+    dialog.answer = chosen / "My captures.md"
+    refuse_replace(monkeypatch, windows=True)
+    page.locator("#export-save-as-md").click()
+    expect(state(page, "md")).to_contain_text(
+        "Not saved. My captures.md is probably open in another program"
+    )
+    assert sorted(p.name for p in chosen.iterdir()) == ["My captures.md"]
+    check_axe(page, "captures, save as refused")  # light and dark
+
+
+def test_save_as_by_keyboard_after_copy_with_axe_in_both_modes(
+    signed_in: Page, live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = signed_in
+    captured(page, live)
+    open_captures(page)
+    key = tab_key(page)
+    page.locator("#export-copy-md").focus()
+    page.keyboard.press(key)
+    expect(page.locator("#export-save-as-md")).to_be_focused()
+    page.locator("#export-save-csv").focus()
+    page.keyboard.press(key)
+    expect(page.locator("#export-save-as-csv")).to_be_focused()
+    with page.expect_download():
+        page.keyboard.press("Enter")
+    expect(state(page, "csv")).to_have_text("Downloaded as Captures.csv.")
+    check_axe(page, "captures, save as in a browser")
+    chosen = folder_of(live) / "chosen"
+    chosen.mkdir()
+    monkeypatch.setattr(live.state, "save_dialog", StandIn(chosen / "Captures.csv"))
+    page.reload()
+    page.wait_for_load_state("load")
+    page.locator("#export-save-csv").focus()
+    page.keyboard.press(key)
+    page.keyboard.press("Enter")
+    expect(state(page, "csv")).to_have_text(f"Saved as Captures.csv in {chosen}.")
+    check_axe(page, "captures, save as in the window")
