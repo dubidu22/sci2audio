@@ -1006,6 +1006,20 @@ blocks = [
 ]
 expected = ["Er wurde im Lauf am Sonntag 3. Sieger.", "Fußnote 4. Laut Veranstalter.", "Danach ruhte er."]
 
+[[case]]
+id = "de-footnote-that-starts-with-a-unit"
+audit = 0
+issue = 566
+goal = "A note that starts with a unit keeps its introduction 'Fußnote 1.' on a second run: the number after 'Fußnote' is the note's, no ordinal before 'Grad' ('erster Grad') or any other noun ('erster Teil'), printed or written by the footnote step; 'der 1. Grad' stays an ordinal (D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Es wurde warm.", { sup = "1" }, " Siehe Fußnote 2. Grad steht dort, der 1. Grad auch."] },
+    { kind = "footnote", text = "1 °C reicht.", label = "1" },
+    { kind = "paragraph", runs = ["Es wurde gemessen.", { sup = "2" }] },
+    { kind = "footnote", text = "2 Teil der Daten.", label = "2" },
+]
+expected = ["Es wurde warm.", "Fußnote 1. Grad Celsius reicht.", "Siehe Fußnote 2. Grad steht dort, der erste Grad auch.", "Es wurde gemessen.", "Fußnote 2. Teil der Daten."]
+
 # ---- #101 links and citations (TP-07, TP-03) ------------------------------------------------
 
 [[case]]
@@ -4402,6 +4416,35 @@ expected = [
 ]
 
 [[case]]
+id = "de-an-ordinal-before-a-second-ordinal"
+audit = 0
+issue = 592
+goal = "An ordinal before a second ordinal the numbers step reads takes the second one's first word as its next word, as a second run sees it, as an ordinal before a date does (#1082): 'am 3. 3. Mai' is 'am dritten dritter Mai' on both runs, also with a line break between the two numbers, before a year and in a heading; the first number's ending comes from the word before it as before ('der', 'das'). Where the first number has no word that sets its ending it stays ('Es waren 3. 3. Mai'), and so does a number before two ordinals ('am 3. 3. 3. Mai', whose middle '3.' has no word before it). Real ordinals read as before (#592)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "am 3. 3. Mai" },
+    { kind = "paragraph", text = "der 98. 30. Jahr" },
+    { kind = "paragraph", text = "das 1998. 3. Mai" },
+    { kind = "paragraph", text = "am 3. 3. Mai 2019" },
+    { kind = "paragraph", text = "am 3.\n3. Mai" },
+    { kind = "heading", text = "am 3. 3. Mai" },
+    { kind = "paragraph", text = "Es waren 3. 3. Mai" },
+    { kind = "paragraph", text = "am 3. 3. 3. Mai" },
+    { kind = "paragraph", text = "am 3. Mai und das 98. Jahr" },
+]
+expected = [
+    "am dritten dritter Mai",
+    "der achtundneunzigste dreißigstes Jahr",
+    "das tausendneunhundertachtundneunzigste dritter Mai",
+    "am dritten dritter Mai 2019",
+    "am dritten dritter Mai",
+    "am dritten dritter Mai",
+    "Es waren 3. dritter Mai",
+    "am 3. 3. dritter Mai",
+    "am dritten Mai und das achtundneunzigste Jahr",
+]
+
+[[case]]
 id = "de-a-maths-italic-letter-after-a-number-is-no-unit"
 audit = 0
 issue = 1082
@@ -4625,4 +4668,78 @@ expected = [
     "Es gilt Chi-Quadrat mit 1 Freiheitsgrad gleich 3 Komma 8 4 hier.",
     "Es gilt t mit 34 Freiheitsgraden gleich 2 Komma 1 hier.",
     "Das X2 steigt hier.",
+]
+
+[[case]]
+id = "de-an-accent-beside-text-another-step-rewrites-reads-the-same-twice"
+audit = 0
+issue = 1329
+goal = "As in English: a year bracket after a measurement is content, not a citation, on both runs ('5 m (2019)' keeps its year after 'Meter'; D-57); an acute after a unit read as words stays an apostrophe ('5 kg´s'); an accent before an abbreviation another step reads is not read, as no letter is left for it ('´z.B.'); a name with an accent before its first letter is a name before its citation (#1329)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "5 m´ (2019)" },
+    { kind = "paragraph", text = "5 m (2019)" },
+    { kind = "paragraph", text = "´z.B." },
+    { kind = "paragraph", text = "´Marasovic (2019)" },
+    { kind = "paragraph", text = "5 kg (2019)" },
+    { kind = "paragraph", text = "Es stieg um 5 m (2019) an." },
+    { kind = "paragraph", text = "Es stieg um 5 Grad Celsius (2019) an." },
+    { kind = "paragraph", text = "5 kg´s" },
+    { kind = "paragraph", text = "die 5 m´s" },
+]
+expected = [
+    "5 Meter (2019)",
+    "5 Meter (2019)",
+    "zum Beispiel",
+    "Ḿarasovic",
+    "5 Kilogramm (2019)",
+    "Es stieg um 5 Meter (2019) an.",
+    "Es stieg um 5 Grad Celsius (2019) an.",
+    "5 Kilogramm´s",
+    "die 5 Meter´s",
+]
+
+[[case]]
+id = "de-a-number-before-d-h-reads-on-the-first-run"
+audit = 0
+issue = 614
+goal = "A number the German numbers step reads is read before 'd. h.' (and 'd.h.') on the first run, as a second run reads it before 'das heißt': the 'd' of the abbreviation is no unit 'Tag' (#614, #540 row 1). A year, a date, a thousands point, a caret power, a ratio, a p value and the end of a range before it had the same cause, as had a fraction, a date and a time before 's. u.', 's. o.' and 's. S.', whose 's' was taken for 'Sekunde'."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt 10⁻³ d. h. mehr." },
+    { kind = "paragraph", text = "Wir sahen 12/20 d. h. viel." },
+    { kind = "paragraph", text = "Wir sahen 0,05 d. h. viel." },
+    { kind = "paragraph", text = "Wir kamen um 13:30 Uhr d. h. spät." },
+    { kind = "paragraph", text = "Das Mittel 4,2 d. h. viel." },
+    { kind = "paragraph", text = "Wir sahen 0,05 d.h. viel." },
+    { kind = "paragraph", text = "Das war seit 1998 d. h. lange." },
+    { kind = "paragraph", text = "Am 3.4.2019 d. h. früh." },
+    { kind = "paragraph", text = "Es waren 1.234 d. h. viele." },
+    { kind = "paragraph", text = "Es waren 2^3 d. h. viele." },
+    { kind = "paragraph", text = "Es war 12:30 d. h. früh." },
+    { kind = "paragraph", text = "Es galt p < 0,05 d. h. viel." },
+    { kind = "paragraph", text = "Es galt KI 1,2–2,3 d. h. viel." },
+    { kind = "paragraph", text = "Es waren 12/20 s. u. hier." },
+    { kind = "paragraph", text = "Am 3.4.2019 s. o. hier." },
+    { kind = "paragraph", text = "Um 13:30 Uhr s. u. hier." },
+    { kind = "paragraph", text = "Es war 12:30 s. S. hier." },
+]
+expected = [
+    "Es gilt 10 hoch minus 3 das heißt mehr.",
+    "Wir sahen 12 von 20 das heißt viel.",
+    "Wir sahen 0 Komma 0 5 das heißt viel.",
+    "Wir kamen um 13 Uhr 30 das heißt spät.",
+    "Das Mittel 4 Komma 2 das heißt viel.",
+    "Wir sahen 0 Komma 0 5 das heißt viel.",
+    "Das war seit 19 hundert 98 das heißt lange.",
+    "Am dritten April 2019 das heißt früh.",
+    "Es waren 1234 das heißt viele.",
+    "Es waren 2 hoch 3 das heißt viele.",
+    "Es war 12 zu 30 das heißt früh.",
+    "Es galt p kleiner als 0 Komma 0 5 das heißt viel.",
+    "Es galt KI 1 Komma 2 bis 2 Komma 3 das heißt viel.",
+    "Es waren 12 von 20 siehe unten hier.",
+    "Am dritten April 2019 siehe oben hier.",
+    "Um 13 Uhr 30 siehe unten hier.",
+    "Es war 12 zu 30 siehe S. hier.",
 ]

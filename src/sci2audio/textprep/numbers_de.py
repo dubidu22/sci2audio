@@ -80,6 +80,7 @@ from sci2audio.textprep.readings import (
     readings_of,
     words_of,
 )
+from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import abbreviations, opens_sentence
 
 # --- number words ----------------------------------------------------------------------------
@@ -242,7 +243,7 @@ def _is_year(
         end = joined_next.end()
     if word == _PRINT_RUN:
         return _PHRASE_END.match(text, end) is not None
-    if unit_follows(text, end, "de"):
+    if _unit_follows(text, end):
         return False  # "seit 1998 %": the units step's ("1998 Prozent", a capital after it)
     following = _NEXT_WORD.match(text, end)
     # "seit 1998x" is "seit 1998 mal" after the units step, which a second run reads alike
@@ -410,7 +411,23 @@ def _unit_left_alone(text: str, end: int) -> bool:
     """True if a unit follows the number that the units step leaves as printed ("Kapitel
     2,55 m"): read "2 Komma 5 5 m", a second run would read "5 m" as "5 Meter". An "x" the
     units step reads after it is no such unit ("12,5x": the x is "mal")."""
-    return unit_follows(text, end, "de") and not _unit_read_after(text, end)
+    return _unit_follows(text, end) and not _unit_read_after(text, end)
+
+
+_SPACED = re.compile(r"\s{1,2}")
+
+
+def _unit_follows(text: str, end: int) -> bool:
+    """True if a unit follows the number that ends at `end` (`unit_follows`), but for an
+    abbreviation the abbreviations step reads that starts with a unit's letters: the "d" of
+    "d. h." is no "Tag", since a second run finds "das heißt" there (#614)."""
+    if not unit_follows(text, end, "de"):
+        return False
+    spaced = _SPACED.match(text, end)
+    if spaced is None:
+        return True
+    found = first_from(readings_of("abbreviations", text, "de"), spaced.end())
+    return found is None or found.start != spaced.end()
 
 
 def x_read_after(text: str, end: int, language: str) -> bool:
@@ -1195,6 +1212,9 @@ _AFTER_PUNKT = re.compile(r"\d Punkt \Z")
 # ... nor a source number the citations step reads ("unter [12]. Studie" is "unter Quelle 12.
 # Studie" after the first run; the words are the German wording's, #212)
 _AFTER_SOURCE = re.compile(r"\bQuellen? (?:\d+(?:, | und | bis ))*\Z")
+# ... nor a note's number: the footnote step introduces a note "Fußnote 1." before its text,
+# which may start with a unit ("Fußnote 1. Grad Celsius", #566); printed alike
+_FOOTNOTE_WORD = wording_for("de").footnote.split()[0]
 
 
 _YEAR_LIKE = re.compile(r"1[1-9]\d\d|20\d\d")  # 1100 to 2099
@@ -1206,7 +1226,10 @@ _AFTER_HUNDRED = re.compile(r"(?<![\d.,])1[1-9] hundert \Z")
 def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     found = []
     after = after or _AfterNumber(text)
-    for match in _ordinal().finditer(text):
+    # from the last one back: "am 3. 3. Mai" is "am 3. dritter Mai" after the first run, whose
+    # first "3." a second run reads "dritten", so the second ordinal's words decide it (#592)
+    read_at: dict[int, str] = {}
+    for match in reversed(list(_ordinal().finditer(text))):
         n = int(match["n"])
         if not 0 < n <= MAX_ORDINAL:
             continue
@@ -1228,6 +1251,8 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         if _AFTER_SOURCE.search(text, max(0, match.start() - WINDOW), match.start()):
             continue  # "Quelle 12. Studie": a source's number ends the sentence
         previous = _PREVIOUS_WORD.search(text_before(text, match.start()))
+        if previous is not None and previous["word"] == _FOOTNOTE_WORD and not previous["dot"]:
+            continue  # "Fußnote 1. Grad": the note's number, not "erster Grad" (#566)
         if previous is not None and previous["word"] in _MONTH_FORMS:
             continue  # "März 2019. Auflage": a date's year (read from "12.03.2019. Auflage")
         following = _NEXT_WORD.match(text, match.end())
@@ -1236,7 +1261,7 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         else:
             # "am 3. < 1" is "am 3. kleiner als 1" after the first run, whose "3." a second
             # run reads "dritten"; a sign the statistics step leaves is no word (#970)
-            said = after.word(text, match.end())
+            said = after.word(text, match.end()) or _ordinal_ahead(text, match.end(), read_at)
             if said is None:
                 continue
             noun, noun_dot = said, False
@@ -1268,10 +1293,17 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         if month and n > 31:
             continue
         words = ordinal(n, ending)
+        read_at[match.start("n")] = words
         found.append(
             Candidate(*match.span(), words, f'ordinal "{match.group()}" read as "{words}"')
         )
-    return found
+    return found[::-1]
+
+
+def _ordinal_ahead(text: str, end: int, read_at: dict[int, str]) -> str | None:
+    """The words of the ordinal read right after `end`, past white space, or None."""
+    digit = _DIGIT_AHEAD.match(text, end)
+    return read_at.get(digit.end()) if digit is not None and digit.end() > end else None
 
 
 # --- N-de-7 fractions, N-de-8 ratios and times ----------------------------------------------

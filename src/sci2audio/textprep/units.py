@@ -514,6 +514,11 @@ def words(language: str) -> Words:
     if listed is None:
         return Words()
     said = listed.words
+    read = {form for unit in listed.units for form in (unit.singular, unit.plural)}
+    powered = set()
+    for power in (said["square"], said["cubic"]):
+        for form in read:
+            powered.add(power + form.lower() if listed.joined_powers else f"{power} {form}")
     return Words(
         signs=MappingProxyType(
             {
@@ -522,7 +527,9 @@ def words(language: str) -> Words:
                 "~": said["about"],
                 "\u223c": said["about"],
             }
-        )
+        ),
+        measures=frozenset(read | powered),
+        ones=frozenset(word for by_gender in listed.ones.values() for word in by_gender.values()),
     )
 
 

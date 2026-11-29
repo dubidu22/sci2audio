@@ -58,6 +58,10 @@ class Words:
     # readings of more than one word the step says whole: "to the power of", "ein Drittel"
     joined: frozenset[str] = frozenset()
     months: tuple[str, ...] = ()  # the month names its dates are read with
+    # of the units step: its readings of a unit after a number ("degrees Celsius", "Meter",
+    # "square metres", "Quadratmeter") and the words it says for a "1" before one ("ein")
+    measures: frozenset[str] = frozenset()
+    ones: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -247,7 +251,11 @@ def _finders() -> dict[str, Finder]:
     from sci2audio.textprep import abbreviations, numbers, statistics, units
 
     return {
-        "units": Finder(units.find_readings, asks=("statistics",), words=units.words),
+        # the units step asks where citations go, which asks whether an abbreviation before
+        # one reads its full stop ("z.B.(Müller, 2019)00X", #1329)
+        "units": Finder(
+            units.find_readings, asks=("statistics", "abbreviations"), words=units.words
+        ),
         "statistics": Finder(
             statistics.find_readings, asks=("abbreviations",), words=statistics.words
         ),
