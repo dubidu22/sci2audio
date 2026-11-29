@@ -45,7 +45,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN
+from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN, dropped_accents
 from sci2audio.textprep.furniture import edits_around, read_around, unread_spans
 from sci2audio.textprep.links import (
     link_removals,
@@ -2377,6 +2377,13 @@ _KEY_ENTRY = re.compile(
 def citation_removals(text: str, language: str = "en") -> list[tuple[int, int]]:
     """Where this step removes text in a paragraph holding `text` alone, in order: what a
     second run no longer sees there. Keys are judged as if no reference list printed them."""
+    return [(start, end) for start, end, replacement in citation_edits(text, language)
+            if not replacement]  # fmt: skip
+
+
+def citation_edits(text: str, language: str = "en") -> list[tuple[int, int, str]]:
+    """This step's edits in a paragraph holding `text` alone, in order: each span and what is
+    read there instead ("" where it is removed), as `citation_removals` judges them."""
     words = WORDS.get(language, WORDS["en"])
     rules = _Rules(
         words,
@@ -2385,9 +2392,15 @@ def citation_removals(text: str, language: str = "en") -> list[tuple[int, int]]:
         language,
         frozenset(),
     )
-    links = link_removals(text, BlockKind.PARAGRAPH, "", language)
+    # read without the lone accents the Unicode step drops, as `find` reads (#127); judged
+    # without other steps' readings, which ask this in turn
+    read, kept = read_around(text, dropped_accents(text))
+    links = link_removals(read, BlockKind.PARAGRAPH, "", language)
     return [
-        (start, end) for start, end, kind, *_ in rules.block(text, links) if kind is EditKind.REMOVE
+        (kept[start], kept[end - 1] + 1 if end > start else kept[start], replacement)
+        for start, end, kind, replacement, _reason in rules.block(read, links)
+        if kind in (EditKind.REMOVE, EditKind.REPLACE)
+        for replacement in [replacement if kind is EditKind.REPLACE else ""]
     ]
 
 

@@ -217,23 +217,70 @@ def test_an_acute_next_to_a_grave_reads_the_same_on_a_second_run() -> None:
     assert read("a \u00b4` b") == "a ` b"
     # an acute after a grave goes as on main, and the grave after its letter with it
     assert read("a`\u00b4 b") == "a b"
-    assert read("(\u00b4` y") == "( y"
+    assert read("(\u00b4` y") == "(` y"  # as on main: after a bracket the grave stays
     # but an acute between a letter and a grave stays, and so does the grave
     assert read("x\u00b4` y") == "x\u00b4` y"
     assert read("Smith\u00b4` said") == "Smith\u00b4` said"
 
 
-@pytest.mark.parametrize("printed", ["i.e.` y", "5\u00b0` y", "50 %` y", "z.B.` y"])
-def test_a_grave_after_punctuation_or_a_sign_is_not_read(printed: str) -> None:
-    # another step reads what is before it as words ("that is"), and a second run finds
-    # the grave after a letter
-    assert read(printed) == printed.replace("`", "")
+@pytest.mark.parametrize(
+    ("printed", "language"),
+    [("i.e.` y", "en"), ("5\u00b0` y", "en"), ("50 %` y", "de"), ("d.h.` y", "de")],
+)
+def test_a_grave_after_what_another_step_reads_as_words_is_not_read(
+    printed: str, language: str
+) -> None:
+    # "i.e." reads "that is": a second run finds the grave after a letter
+    document = make_document([(BlockKind.PARAGRAPH, printed)])
+    edits = STEP.find(document, StepContext(language))
+    assert [printed[e.span.start : e.span.end] for e in edits] == ["`"]
+
+
+_CODE = [
+    "$HOME", "-v", "~/bin", "./run.sh", ".git", "#include", "@user", "*args", "_private",
+    "<div>", "%d", "--help", "$ make", "(a, b)", "[x]", "{}", '"x"', "...", "!=", "==", ".",
+    "'", "don't", "it's", "print('hi')", "f('a')", "grep 'x' f",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+@pytest.mark.parametrize("code", _CODE)
+def test_both_graves_of_inline_code_stay(code: str, language: str) -> None:
+    printed = f"Set `{code}` first." if language == "en" else f"Setze `{code}` zuerst."
+    document = make_document([(BlockKind.PARAGRAPH, printed)])
+    assert STEP.find(document, StepContext(language)) == []
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "f(x)` y", "x)` y", '"x"` y', "end.` Next", "a-` b", "5` y", "Value 3.5` here.",
+        "Version 2.0` is out.", "x+` y", "x=` y", "__init__` y",
+        "In LaTeX \\emph{word}` here.", "a/` b", "x]` y",
+    ],
+)  # fmt: skip
+def test_a_grave_after_a_sign_a_bracket_or_a_digit_stays_as_on_main(printed: str) -> None:
+    assert edits_of(printed) == []
 
 
 def test_a_grave_after_a_subscript_digit_or_set_apart_stays() -> None:
     assert read("x\u2082\u00b4 y") == "x\u2082\u00b4 y"  # a subscript is no superscript
     assert read("a , ` b") == "a , ` b"
     assert read("see `a (Smith, 2019)` and x` y") == "see `a (Smith, 2019)` and x y"
+    # an apostrophe closes a TeX quote only where no grave closes it first
+    assert read("`word' and Marasovic` Swabha") == "`word' and Marasovic` Swabha"
+    assert read("`word' and `x` and Marasovic` Swabha") == "`word' and `x` and Marasovic Swabha"
+
+
+def test_an_accent_glued_before_a_link_is_judged_as_after_the_link() -> None:
+    # the links step removes the link, after which a second run finds the accent at the end
+    assert read("Marasovic\u00b4https://a.org/x") == "Marasovichttps://a.org/x"
+    assert read("see x`https://a.org/x") == "see xhttps://a.org/x"
+    assert read("see `-v`https://a.org/x") == "see `-v`https://a.org/x"
+
+
+def test_a_grave_after_a_removed_citation_follows_what_is_before_it() -> None:
+    assert read("x (Smith, 2019)` y") == "x (Smith, 2019) y"
 
 
 def test_an_acute_after_a_superscript_digit_is_not_read() -> None:

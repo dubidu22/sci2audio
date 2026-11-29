@@ -155,7 +155,7 @@ def hidden_removals(document: Document, context: StepContext) -> dict[int, list[
 
 def unread_spans(document: Document, context: StepContext) -> dict[int, list[tuple[int, int]]]:
     """`hidden_removals`, and the lone accents the Unicode step drops (#127), by block, in
-    order: the links and citations steps read the text without them, as a second run does,
+    order: the citations step reads the text without them, as a second run does,
     so an accent after a name ("(Marasovic\u00b4, 2019)") or between two citations hides nothing
     that a second run finds. With "Characters" switched off the accents are read."""
     spans = hidden_removals(document, context)
@@ -165,7 +165,7 @@ def unread_spans(document: Document, context: StepContext) -> dict[int, list[tup
         hidden = spans.get(index, [])
         accents = [
             (start, end)
-            for start, end in dropped_accents(block.text)
+            for start, end in dropped_accents(block.text, context.language)
             if not any(skip_start <= start < skip_end for skip_start, skip_end in hidden)
         ]
         if accents:

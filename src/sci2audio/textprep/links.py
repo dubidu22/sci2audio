@@ -37,7 +37,7 @@ from functools import cache
 from typing import NamedTuple
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.textprep.furniture import edits_around, read_around, unread_spans
+from sci2audio.textprep.furniture import edits_around, hidden_removals, read_around
 from sci2audio.textprep.placeholders import read_as_prose
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import ABBREVIATIONS
@@ -439,8 +439,7 @@ class LinkStep(TextStep):
 
     def find(self, document: Document, context: StepContext) -> list[Edit]:
         words = WORDS[context.language.split("-", 1)[0].lower()]
-        # read as a second run reads: without hidden runs (#434) and dropped accents (#127)
-        hidden = unread_spans(document, context)
+        hidden = hidden_removals(document, context)  # read as a second run reads (#434)
         edits = []
         for index, block in enumerate(document.blocks):
             # furniture goes whole and a placeholder's notice covers it (D-128), unless a

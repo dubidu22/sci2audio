@@ -4541,6 +4541,10 @@ blocks = [
     { kind = "paragraph", text = "As shown (Marasovic´, 2019), it holds." },
     { kind = "paragraph", text = "Smith´'s (2019) work holds." },
     { kind = "paragraph", text = "It holds, i.e.` y and 3x`´ y." },
+    { kind = "paragraph", text = "Set `$HOME` first, use `don't` and `print('hi')` here." },
+    { kind = "paragraph", text = "Then f(x)` y and 5` y, as \\emph{word}` here." },
+    { kind = "paragraph", text = "It holds x (Smith, 2019)` y." },
+    { kind = "paragraph", text = "See Marasovic´https://a.org/x and `-v`https://a.org/x" },
 ]
 expected = [
     "Ana Marasovic Swabha",
@@ -4555,6 +4559,10 @@ expected = [
     "As shown, it holds.",
     "Smith's work holds.",
     "It holds, that is y and 3 times y.",
+    "Set `$HOME` first, use `don't` and `print('hi')` here.",
+    "Then f(x)` y and 5` y, as \\emph{word}` here.",
+    "It holds x y.",
+    "See Marasovic and `-v`",
 ]
 
 [[case]]
