@@ -6,13 +6,15 @@ failed job (tests.md: fault injection for file writing)."""
 from __future__ import annotations
 
 import errno
+import struct
+import subprocess
 import zipfile
 from pathlib import Path
 
 import pytest
 from audio_fakes import FakeVoice
 from epub_maker import Item, make_epub
-from output_helpers import streams
+from output_helpers import ffmpeg_exe, streams
 from pdf_maker import Text, make_pdf
 
 from sci2audio.app import JobSettings, run_audio_job
@@ -31,10 +33,10 @@ def cover_jpeg() -> bytes:
         return archive.read("epub/images/cover.jpg")
 
 
-def small_epub(folder: Path, cover: bytes | None = None) -> Path:
+def small_epub(folder: Path, cover: bytes | None = None, media: str = "image/jpeg") -> Path:
     items = []
     if cover is not None:
-        items.append(Item("cover", "cover.jpg", "image/jpeg", "cover-image", cover, False))
+        items.append(Item("cover", "cover.jpg", media, "cover-image", cover, False))
     path = folder / "book.epub"
     path.write_bytes(make_epub("<p>A short book.</p><p>It has two lines.</p>", items=items))
     return path
@@ -197,3 +199,164 @@ def test_bytes_are_written_whole_and_an_existing_file_only_when_asked(tmp_path: 
     files_module.write_bytes_atomically(target, b"new", overwrite=True)
     assert target.read_bytes() == b"new"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["data.bin"]
+
+
+# ---- GIF and WebP covers, converted to PNG (#134) -------------------------------------------
+
+
+def real_gif(width: int, height: int, frames: list[int]) -> bytes:
+    """A GIF that decoders read: a red and blue global table and a frame of one colour
+    index each. Every pixel's code follows a clear code, so the codes stay 3 bits."""
+    data = (
+        b"GIF89a" + struct.pack("<HHBBB", width, height, 0x80, 0, 0) + b"\xff\x00\x00\x00\x00\xff"
+    )
+    for index in frames:
+        bits = sum(((4 | index << 3) << (6 * n)) for n in range(width * height))
+        bits |= 5 << (6 * width * height)  # the end code
+        lzw = bits.to_bytes((6 * width * height + 3 + 7) // 8, "little")
+        blocks = b"".join(
+            bytes([len(lzw[at : at + 255])]) + lzw[at : at + 255] for at in range(0, len(lzw), 255)
+        )
+        data += b"\x21\xf9\x04\x00\x0a\x00\x00\x00"  # a tenth of a second a frame
+        data += b"\x2c" + struct.pack("<HHHHB", 0, 0, width, height, 0) + b"\x02" + blocks + b"\x00"
+    return data + b"\x3b"
+
+
+# made with the bundled ffmpeg and libwebp from a red 8 x 6 picture (the animation: red, then
+# blue), since no encoder for WebP comes with every ffmpeg build
+WEBP_LOSSLESS = bytes.fromhex(
+    "5249464620000000574542505650384c140000002f074001000710f58ffe070082f0bf6d22a2ff21"
+)
+WEBP_LOSSY = bytes.fromhex(
+    "52494646340000005745425056503820280000009001009d012a0800060007409625a00274ba0003"
+    "9800fee50af827a9728ffe378f02bc9763a00000"
+)
+WEBP_ANIMATION = bytes.fromhex(
+    "524946468c00000057454250565038580a00000002000000070000050000414e494d06000000ffff"
+    "ffff0000414e4d462c000000000000000000070000050000f40100025650384c140000002f074001"
+    "000710fd8ffe070082f0bf6d22a2ff21414e4d462c000000000000000000070000050000f4010000"
+    "5650384c140000002f074001000710d1fffe070082f0bf6d22a2ff21"
+)
+CONVERTED = [
+    pytest.param(real_gif(8, 6, [0]), "image/gif", id="gif"),
+    pytest.param(real_gif(8, 6, [0, 1, 1]), "image/gif", id="gif-animation"),
+    pytest.param(WEBP_LOSSLESS, "image/webp", id="webp-lossless"),
+    pytest.param(WEBP_LOSSY, "image/webp", id="webp-lossy"),
+    pytest.param(WEBP_ANIMATION, "image/webp", id="webp-animation"),
+]
+
+
+def first_pixel(png: Path) -> tuple[int, int, int]:
+    result = subprocess.run(
+        [ffmpeg_exe(), "-v", "error", "-i", str(png), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+        capture_output=True,
+        check=True,
+    )
+    red, green, blue = result.stdout[:3]
+    return red, green, blue
+
+
+def png_cover(path: Path) -> bool:
+    return any("attached pic" in line and "png" in line for line in streams(path))
+
+
+@pytest.mark.parametrize(("image", "media"), CONVERTED)
+def test_a_gif_or_webp_cover_goes_into_every_file_as_png(
+    tmp_path: Path, image: bytes, media: str
+) -> None:
+    job = run(small_epub(tmp_path, image, media), tmp_path)
+    assert covers(tmp_path) == ["cover.png"]  # the GIF or WebP itself is gone
+    cover = tmp_path / "work" / "cover.png"
+    assert cover.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+    red, green, blue = first_pixel(cover)
+    assert red > 200
+    assert green < 60
+    assert blue < 60
+    assert job.written.m4b is not None
+    assert png_cover(job.written.m4b)
+    assert job.written.mp3s
+    assert all(png_cover(mp3) for mp3 in job.written.mp3s)
+
+
+def _gif_with_a_bad_code_size() -> bytes:
+    """Whole blocks, so it passes extraction's checks, but a code size of 15 bits, which
+    no LZW decoder starts from: only ffmpeg finds the damage (#134)."""
+    good = real_gif(8, 6, [0])
+    at = 13 + 6 + 8 + 10  # header, table, extension, descriptor
+    return good[:at] + b"\x0f" + good[at + 1 :]
+
+
+def _gif_too_large() -> bytes:
+    good = real_gif(8, 6, [0])
+    return good[:6] + struct.pack("<HH", 5_001, 5_000) + good[10:]
+
+
+DAMAGED_PICTURES = [
+    pytest.param(_gif_with_a_bad_code_size(), id="gif-bad-code-size"),
+    pytest.param(real_gif(8, 6, [0])[:-12] + b"\x00\x3b", id="gif-data-cut-short"),
+    pytest.param(WEBP_LOSSLESS[:25] + b"\x55" * 15, id="webp-lossless-junk"),
+    pytest.param(WEBP_LOSSY[:40], id="webp-lossy-cut-short"),
+    pytest.param(WEBP_ANIMATION[:80], id="webp-animation-first-frame-cut-short"),
+    pytest.param(_gif_too_large(), id="gif-over-the-pixel-limit"),
+]
+
+
+@pytest.mark.parametrize("image", DAMAGED_PICTURES)
+def test_a_damaged_gif_or_webp_cover_gives_no_cover_and_a_finished_job(
+    tmp_path: Path, image: bytes
+) -> None:
+    job = run(small_epub(tmp_path, image, "image/gif"), tmp_path)
+    assert covers(tmp_path) == []  # neither the picture nor a half-made PNG
+    assert job.written.m4b is not None
+    assert not has_cover(job.written.m4b)
+    assert all(not has_cover(mp3) for mp3 in job.written.mp3s)
+    assert job.record.is_file()
+
+
+def test_a_converted_cover_is_the_same_png_each_run(tmp_path: Path) -> None:
+    """The cover's SHA-256 is in each chapter's fingerprint: a resumed job must find the
+    chapters it made, so the conversion must not vary."""
+    made = []
+    for run_number in range(2):
+        work = tmp_path / str(run_number)
+        work.mkdir()
+        (work / "cover.webp").write_bytes(WEBP_ANIMATION)
+        cover = audio_module.usable_cover(work / "cover.webp", find_ffmpeg())
+        assert cover == work / "cover.png"
+        assert sorted(p.name for p in work.iterdir()) == ["cover.png"]
+        made.append((work / "cover.png").read_bytes())
+    assert made[0] == made[1]
+
+
+def test_a_conversion_that_fails_leaves_nothing(tmp_path: Path) -> None:
+    (tmp_path / "cover.gif").write_bytes(real_gif(8, 6, [0]))
+    assert audio_module.usable_cover(tmp_path / "cover.gif", tmp_path / "no-ffmpeg") is None
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_picture_or_half_made_png_from_an_earlier_run_is_removed(tmp_path: Path) -> None:
+    work = tmp_path / "work"
+    work.mkdir()
+    for name in ("cover.gif", "cover.webp", ".cover.png.partial"):
+        (work / name).write_bytes(b"old")
+    assert audio_module.write_cover(tmp_path / "notes.md", work) is None
+    assert list(work.iterdir()) == []
+
+
+def test_a_converted_cover_over_the_size_limit_is_dropped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A PNG can be far larger than the GIF or WebP it came from; output and the player
+    hold covers to `MAX_COVER` bytes (#134)."""
+    (tmp_path / "cover.webp").write_bytes(WEBP_LOSSLESS)
+    converted = audio_module.usable_cover(tmp_path / "cover.webp", find_ffmpeg())
+    assert converted is not None
+    size = converted.stat().st_size
+    converted.unlink()  # as `write_cover` removes it before each run
+    (tmp_path / "cover.webp").write_bytes(WEBP_LOSSLESS)
+    monkeypatch.setattr(audio_module, "MAX_COVER", size - 1)
+    assert audio_module.usable_cover(tmp_path / "cover.webp", find_ffmpeg()) is None
+    assert list(tmp_path.iterdir()) == []
+    monkeypatch.setattr(audio_module, "MAX_COVER", size)
+    (tmp_path / "cover.webp").write_bytes(WEBP_LOSSLESS)
+    assert audio_module.usable_cover(tmp_path / "cover.webp", find_ffmpeg()) == converted
