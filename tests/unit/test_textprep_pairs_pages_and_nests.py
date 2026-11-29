@@ -56,6 +56,18 @@ def read_all(text: str, language: str = "en") -> str:
         ("de", "Es gilt z.B. [1] und [3].", "Es gilt zum Beispiel Quellen 1 und 3."),
         ("de", "Es gilt bspw. [1] und [3].", "Es gilt beispielsweise Quellen 1 und 3."),
         ("de", "Es liegt zwischen [1] und [3].", "Es liegt zwischen Quellen 1 und 3."),
+        # a needed "or" pair keeps its reading in a run with an author-year citation (#111)
+        (
+            "en",
+            "It holds [1] or [3] and (Smith, 2019) here.",
+            "It holds references 1 or 3 and Smith here.",
+        ),
+        (
+            "de",
+            "Es gilt [1] oder [3] und (Müller, 2019) hier.",
+            "Es gilt Quellen 1 oder 3 und Müller hier.",
+        ),
+        ("en", "It holds [1] and [3] and (Smith, 2019) here.", "It holds here."),
         # a confidence interval and a citation are no pair: the citation reads as before (#151)
         ("en", "CI [1, 3] and [12] here.", "confidence interval 1 to 3 and reference 12 here."),
         ("en", "Between [1] and [3, 4] it lies.", "Between references 1, 3 and 4 it lies."),

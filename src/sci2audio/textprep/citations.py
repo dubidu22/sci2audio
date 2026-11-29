@@ -413,6 +413,17 @@ class _Bracket:
     children: list[_Bracket] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class _RunItem:
+    """A citation as decided alone, which a run with citations of the other kind joins (#111)."""
+
+    start: int
+    end: int
+    needed: bool  # by its own rule: the run's first item decides the run
+    spoken: str = ""  # a numeric citation's reading
+    names: tuple[tuple[int, int], ...] = ()  # an author-year citation's names, spans of text
+
+
 # a code of letters and digits, maybe joined by "-" or "/", with a run of five digits or more:
 # "0801700", "DMS-1912345", "01IS18026A"; not "OPP-115", "COVID-19", "12,345" or "12 345"
 _IDENTIFIER = r"(?=[^\W_]*(?:[-/][^\W_]+)*?\d{5})[^\W_]+(?:[-/][^\W_]+)*"
@@ -565,6 +576,9 @@ class _Rules:
         self.pair_gap = re.compile(rf"\s+{words.and_word}\s+")
         held = "|".join(re.escape(lead) for lead in words.pair_held) or r"(?!)"
         self.pair_held = re.compile(rf"(?:\A|\s)(?:{held})\Z", re.IGNORECASE)
+        # what joins a numeric and an author-year citation into one run (#111)
+        self.run_gap = re.compile(rf"\s*[,;]\s*|(?:\s*,)?\s+{words.and_word}\s+")
+        self._run_items: dict[int, _RunItem] = {}  # this look only
         # a join word before and after a removal, which would read side by side (#628)
         either = words.join_words
         self.join_after = re.compile(rf"\s+(?:{either})(?!\w)", re.IGNORECASE)
@@ -712,10 +726,15 @@ class _Rules:
         self._paired, self._numbered = set(), set()
         self._link_starts = {end: start for start, end in links}  # for `_numeric`
         self._link_ends = {start: end for start, end in links}  # for `_glued_word`
+        self._run_items = {}
         roots = brackets(text)
         self._lists = self._bracket_lists(text, roots)
+        produced: dict[int, list[_Found]] = {}
         for node in roots:
+            first = len(found)
             self._visit(text, node, found, cuts)
+            produced[node.open] = found[first:]
+        found = self._runs_of_both_kinds(text, roots, produced)
         found.sort()
         settled = _settled(text, self._unhung(text, _settled(text, found), _pairs(roots)))
         tidied = self._joins_apart(text, _shells(text, self._tidied(text, settled)))
@@ -985,9 +1004,15 @@ class _Rules:
         if all(cited):
             end = self._glued_page(text, node.close + 1)
             names = [self._part_authors(text, part) for part in named]
-            if self._is_subject(text, node.open, end):
+            subject = self._is_subject(text, node.open, end)
+            noun = self._previous_word(text, node.open) in self.words.nouns
+            if not node.children:
+                self._run_items[node.open] = _RunItem(
+                    node.open, end, subject or noun, names=tuple(names)
+                )
+            if subject:
                 return self._subject(text, node, names, end, "is the subject of the sentence")
-            if self._previous_word(text, node.open) in self.words.nouns:
+            if noun:
                 return self._subject(text, node, names, end, "is part of the sentence")
             return [self._removed(text, node.open, end, "citation")]
         return self._mixed(text, node, parts, cited)
@@ -1403,6 +1428,9 @@ class _Rules:
                 # that "or" or keys join, which "and" or "or" makes needed: both are needed,
                 # read as one (#257, D-668); an aside starts no sentence
                 spoken = self._spoken(held)
+                # read, so needed in a run with an author-year citation: "[1] or [3] and
+                # (Smith, 2019)" keeps its pair (#111, #624)
+                self._run_item(node, edge, glued_number, node.open, end, True, spoken)
                 reason = (
                     f'citations "{printed}" are part of the sentence: read as "{spoken}" (TP-04)'
                 )
@@ -1431,12 +1459,15 @@ class _Rules:
                 if not keys and node.open in self._pair_joins:
                     # one edit that names the pair as printed (#624 ruling, D-175)
                     what = "pair of numeric citations"
+            spoken = self._spoken(held)
+            self._run_item(node, edge, glued_number, node.open, end, False, spoken)
             return [self._removed(text, node.open, end, what)]
         spoken = self._spoken(held)
         if before.endswith("("):  # "( [53] discusses": no space after the bracket
             start = window + len(before)
         if self._starts_sentence(text, at if start == node.open else start):
             spoken = spoken[0].upper() + spoken[1:]
+        self._run_item(node, edge, glued_number, start, end, True, spoken)
         reason = f'citation "{printed}" is part of the sentence: read as "{spoken}" (TP-04)'
         if edge < node.open and not text[start - 1 : start].isspace():
             spoken = " " + spoken  # the removal before took the space: "and (Smith, 2019)[12]"
@@ -1444,6 +1475,102 @@ class _Rules:
             # "Ref. [2]1 K" reads as "Ref. [2] 1 K" does: "Quelle 2 ein Kelvin" (#1232)
             spoken += " "
         return [(start, end, EditKind.REPLACE, spoken, reason)]
+
+    def _run_item(
+        self,
+        node: _Bracket,
+        edge: int,
+        glued_number: bool,
+        start: int,
+        end: int,
+        needed: bool,
+        spoken: str,
+    ) -> None:
+        """Keep a numeric citation's decision for `_runs_of_both_kinds`; one that a removal
+        before it moved or a number after it glues to stays alone, as before #111."""
+        if edge == node.open and not glued_number and not node.children:
+            self._run_items[node.open] = _RunItem(start, end, needed, spoken)
+
+    def _runs_of_both_kinds(
+        self, text: str, roots: list[_Bracket], produced: dict[int, list[_Found]]
+    ) -> list[_Found]:
+        """The edits, with every run of numeric and author-year citations joined by "and",
+        "," or ";" decided as one citation, as a run of numeric brackets is (D-791, #111): an
+        aside run goes whole, so no "and" is left behind; a run its first citation or a word
+        that needs two items ("between", "both"; #624 ruling) makes needed reads each
+        citation in printed order, the names kept (D-173). `produced` holds each root's
+        edits; one pass over the roots."""
+        heads = [node for node in roots if node.open not in self._paired]
+        runs: list[list[_Bracket]] = []
+        for node in heads:
+            item = self._run_items.get(node.open)
+            if runs and item is not None:
+                ahead = self._run_items.get(runs[-1][-1].open)
+                if (
+                    ahead is not None
+                    and item.start == node.open
+                    and self.run_gap.fullmatch(text, ahead.end, node.open)
+                ):
+                    runs[-1].append(node)
+                    continue
+            runs.append([node])
+        found: list[_Found] = []
+        for number, run in enumerate(runs):
+            # a bracket glued on after the run was judged after the edit there alone
+            # ("(Smith, 2019)[12]"): the run stays as decided bracket by bracket
+            mixed = len({text[node.open] for node in run}) > 1
+            if mixed and number + 1 < len(runs):
+                end = self._run_items[run[-1].open].end
+                mixed = not _adjacent(text, end, runs[number + 1][0].open)
+            if not mixed:
+                found += [edit for node in run for edit in produced[node.open]]
+                continue
+            found += self._run_read(text, [self._run_items[node.open] for node in run])
+        found += [
+            edit for node in roots if node.open in self._paired for edit in produced[node.open]
+        ]
+        return found
+
+    def _run_read(self, text: str, items: list[_RunItem]) -> list[_Found]:
+        """The edits of one run of citations of both kinds (#111): one removal for an aside,
+        else each citation read and the joins between them kept, under one reason."""
+        first, last = items[0], items[-1]
+        printed = _printed(text[first.start : last.end])
+        if not first.needed and self._previous_word(text, first.start) not in (
+            self.words.pair_words
+        ):
+            return [self._removed(text, first.start, last.end, "run of citations")]
+        said = []
+        for number, item in enumerate(items):
+            if number:
+                said.append(_SPACE.sub(" ", text[items[number - 1].end : item.start]))
+            said.append(self._names_said(text, item.names) if item.names else item.spoken)
+        spoken = "".join(said)
+        reason = f'citations "{printed}" are part of the sentence: read as "{spoken}" (TP-04)'
+        found: list[_Found] = []
+        for item in items:
+            if not item.names:
+                found.append((item.start, item.end, EditKind.REPLACE, item.spoken, reason))
+                continue
+            names = item.names
+            found.append((item.start, names[0][0], EditKind.REMOVE, "", reason))
+            for number in range(1, len(names)):
+                join = (
+                    self.wording.list_and if number == len(names) - 1 else self.wording.list_comma
+                )
+                found.append(
+                    (names[number - 1][1], names[number][0], EditKind.REPLACE, join, reason)
+                )
+            found.append((names[-1][1], item.end, EditKind.REMOVE, "", reason))
+        return [edit for edit in found if edit[0] < edit[1]]
+
+    def _names_said(self, text: str, names: tuple[tuple[int, int], ...]) -> str:
+        """An author-year citation's names as a reason quotes them, joined as `_subject`
+        joins them."""
+        said = [_printed(text[start:end]) for start, end in names]
+        if len(said) == 1:
+            return said[0]
+        return self.wording.list_comma.join(said[:-1]) + self.wording.list_and + said[-1]
 
     def _bracket_lists(self, text: str, roots: list[_Bracket]) -> dict[int, list[_Bracket]]:
         """The lists of square brackets in this look, each by its first bracket's opening: its

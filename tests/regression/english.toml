@@ -2179,6 +2179,34 @@ expected = [
 ]
 
 [[case]]
+id = "citations-a-numeric-and-an-author-year-citation-in-one-run"
+audit = 0
+issue = 111
+goal = "A numeric and an author-year citation joined by 'and', ',' or ';' are one citation run, as a run of numeric brackets is (D-791): an aside run goes whole, leaving no 'and' behind; a run the sentence needs reads the numbers and the names in printed order; after 'between' or 'both' the run is read, as the #624 ruling reads a pair there."
+blocks = [
+    { kind = "paragraph", text = "See [12, 13] and (Smith, 2020)." },
+    { kind = "paragraph", text = "It uses self-attention [12] and (Smith, 2019) here." },
+    { kind = "paragraph", text = "It holds [1] and (Smith, 2019) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019) and [1] here." },
+    { kind = "paragraph", text = "It holds [1], (Smith, 2019); [3] here." },
+    { kind = "paragraph", text = "It lies between [1] and (Smith, 2019)." },
+    { kind = "paragraph", text = "It holds for both [1] and (Smith, 2019)." },
+    { kind = "paragraph", text = "It was shown by (Smith, 2019) and [12]." },
+    { kind = "paragraph", text = "[12] and (Smith, 2019) show it." },
+]
+expected = [
+    "See references 12 and 13 and Smith.",
+    "It uses self-attention here.",
+    "It holds here.",
+    "It holds here.",
+    "It holds here.",
+    "It lies between reference 1 and Smith.",
+    "It holds for both reference 1 and Smith.",
+    "It was shown by Smith and reference 12.",
+    "Reference 12 and Smith show it.",
+]
+
+[[case]]
 id = "citations-a-nest-as-the-subject-keeps-its-first-names"
 audit = 0
 issue = 278

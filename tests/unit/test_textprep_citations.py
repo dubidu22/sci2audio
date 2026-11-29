@@ -303,6 +303,82 @@ def test_et_al_stays_for_the_abbreviation_step() -> None:
     assert "et al." in read("Smith et al. (2019) show it.")
 
 
+# ---- a numeric and an author-year citation in one run (#111) ---------------------------------
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("en", "See [12, 13] and (Smith, 2020).", "See references 12 and 13 and Smith."),
+        (
+            "en",
+            "It uses self-attention [12] and (Smith, 2019) here.",
+            "It uses self-attention here.",
+        ),
+        ("en", "It holds [1] and (Smith, 2019) here.", "It holds here."),
+        ("en", "It holds (Smith, 2019) and [1] here.", "It holds here."),
+        ("en", "It holds [1], (Smith, 2019) here.", "It holds here."),
+        ("en", "It holds [1]; (Smith, 2019) here.", "It holds here."),
+        ("en", "It holds [1], (Smith, 2019) and [3] here.", "It holds here."),
+        ("en", "It holds [1] and [2] and (Smith, 2019) here.", "It holds here."),
+        ("en", "See [1], (Smith, 2019) and [3].", "See reference 1, Smith and reference 3."),
+        ("en", "It lies between [1] and (Smith, 2019).", "It lies between reference 1 and Smith."),
+        (
+            "en",
+            "It holds for both [1] and (Smith, 2019).",
+            "It holds for both reference 1 and Smith.",
+        ),
+        (
+            "en",
+            "It was shown by (Smith, 2019) and [12].",
+            "It was shown by Smith and reference 12.",
+        ),
+        ("en", "[12] and (Smith, 2019) show it.", "Reference 12 and Smith show it."),
+        ("en", "(Smith, 2019) and [12] show it.", "Smith and reference 12 show it."),
+        (
+            "en",
+            "See [12] and (Smith & Lee, 2019; Jones, 2020).",
+            "See reference 12 and Smith & Lee and Jones.",
+        ),
+        ("en", "See [12] and (Smith et al., 2019).", "See reference 12 and Smith et al."),
+        ("de", "Siehe [12] und (Müller, 2020).", "Siehe Quelle 12 und Müller."),
+        ("de", "Es gilt [1] und (Müller, 2019) hier.", "Es gilt hier."),
+        (
+            "de",
+            "Es liegt zwischen [1] und (Müller, 2019).",
+            "Es liegt zwischen Quelle 1 und Müller.",
+        ),
+        (
+            "de",
+            "Es gilt für beide [1] und (Müller, 2019).",
+            "Es gilt für beide Quelle 1 und Müller.",
+        ),
+        # no run: a word between them, or a bracket that is no citation, keeps each as today
+        ("en", "It holds [1] as in (Smith, 2019) here.", "It holds as in Smith here."),
+        ("en", "It holds [x] and (Smith, 2019) here.", "It holds [x] and here."),
+    ],
+)
+def test_a_numeric_and_an_author_year_citation_are_one_run(
+    language: str, printed: str, said: str
+) -> None:
+    once = read_all(printed, language)
+    assert once == said
+    assert read_all(once, language) == once
+
+
+def test_a_run_of_citations_is_one_edit_named_as_printed() -> None:
+    (aside,) = edits("It holds [1] and (Smith, 2019) here.")
+    assert aside.kind is EditKind.REMOVE
+    assert aside.span == Span(0, 8, 30)
+    assert aside.reason == 'run of citations "[1] and (Smith, 2019)" is not read (TP-03)'
+    needed = edits("See [12, 13] and (Smith, 2020).")
+    assert {edit.reason for edit in needed} == {
+        'citations "[12, 13] and (Smith, 2020)" are part of the sentence: read as '
+        '"references 12 and 13 and Smith" (TP-04)'
+    }
+    assert [edit.replacement for edit in needed] == ["references 12 and 13", "", ""]
+
+
 def test_brackets_are_matched_as_a_tree() -> None:
     (outer,) = brackets("a (b [c] (d) e) f")
     assert (outer.open, outer.close) == (2, 14)
