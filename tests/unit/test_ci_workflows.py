@@ -1216,7 +1216,15 @@ def test_the_source_swap_puts_that_refs_copy_of_the_file_in_place(
     git(tmp_path, "clone", "-q", "--depth=1", origin.as_uri(), str(clone))
     isolation_env(monkeypatch, SOURCE_REF=old, SOURCE_FILE="src/pkg/rule.py")
     isolate_script().swap(clone)
-    assert (clone / "src" / "pkg" / "rule.py").read_bytes() == b"OLD = 1\r\n"
+    # The swap writes the blob as stored at that ref. Windows' git (core.autocrlf) stores
+    # the CRLF fixture with LF, so the expected bytes are read from the ref itself, never
+    # assumed from the platform.
+    stored = subprocess.run(
+        ["git", "cat-file", "blob", f"{old}:src/pkg/rule.py"],  # noqa: S607
+        cwd=origin, check=True, capture_output=True,
+    ).stdout  # fmt: skip
+    assert stored.rstrip(b"\r\n") == b"OLD = 1"
+    assert (clone / "src" / "pkg" / "rule.py").read_bytes() == stored
     assert (clone / "src" / "pkg" / "other.py").read_text(encoding="utf-8") == "A = 2\n"
     # a full clone, as on a developer's machine, stays full
     full = tmp_path / "full"
