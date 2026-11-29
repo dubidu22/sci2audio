@@ -1,14 +1,19 @@
-"""Runs named browser tests many times over several runners (isolate.yml, D-759, TST-08).
+"""Runs named tests many times over several runners (isolate.yml, D-759, TST-08, #573).
 
     python .github/scripts/isolate.py matrix   # job matrix and request key to $GITHUB_OUTPUT
+    python .github/scripts/isolate.py swap     # one source file as at another ref (AC-3)
     python .github/scripts/isolate.py run      # this runner's share of the runs
     python .github/scripts/isolate.py summary FOLDER  # adds up every runner's counts
 
 Every input comes from the environment (never from the workflow text, so no value is run
-as code): TESTS (node ids, one per line or space-separated, all under tests/browser/),
-BROWSERS (any of chromium firefox webkit), WEBKIT_MACOS (true/false), RUNS, RUNNERS,
-SLICE (1-based), BROWSER, RUNNER_LABEL (the runner's os label), MODE (`stop` ends at the
-first failure, `full` runs them all).
+as code): TESTS (node ids under tests/, one per line or space-separated; a browser test
+under tests/browser/, any other a single test, file::test), BROWSERS (any of chromium
+firefox webkit, for the browser tests), WEBKIT_MACOS (true/false), SYSTEMS (any of ubuntu
+macos windows, for the other tests), RUNS, RUNNERS, SLICE (1-based), BROWSER (a browser,
+or `unit` on a runner of the other tests), RUNNER_LABEL (the runner's os label), MODE
+(`stop` ends at the first failure, `full` runs them all), SOURCE_REF and SOURCE_FILE
+(both or neither: that ref's copy of one file under src/ replaces the branch's before the
+runs, for the "fails without the fix" proof).
 
 A run counts as passed only when pytest exits 0 and every test in it passed: a failure,
 an error, a skip (a quarantined test is run with --run-quarantined) or a missing test
@@ -20,6 +25,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -27,6 +33,11 @@ from collections import Counter
 from pathlib import Path
 
 BROWSERS = ("chromium", "firefox", "webkit")
+SYSTEMS = {"ubuntu": "ubuntu-latest", "macos": "macos-latest", "windows": "windows-latest"}
+UNIT = "unit"
+# One ref name that git fetch reads neither as an option nor as a refspec that writes a ref.
+REF = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./-]*")
+SHORT_COMMIT = re.compile(r"[0-9a-f]{4,39}")
 
 
 def env(name: str) -> str:
@@ -36,58 +47,163 @@ def env(name: str) -> str:
     return value
 
 
+def names(variable: str) -> list[str]:
+    return list(dict.fromkeys(os.environ.get(variable, "").replace(",", " ").split()))
+
+
+def browser_tests(ids: list[str]) -> list[str]:
+    return [node for node in ids if node.startswith("tests/browser/")]
+
+
+def unit_tests(ids: list[str]) -> list[str]:
+    return [node for node in ids if not node.startswith("tests/browser/")]
+
+
 def tests() -> list[str]:
     ids = env("TESTS").split()
     for node in ids:
-        if not node.startswith("tests/browser/") or node.startswith("-"):
-            sys.exit(f"not a browser test node id: {node!r}")
+        parts = node.split("::", 1)[0].split("/")
+        if (
+            node.startswith("-")
+            or "\\" in node
+            or parts[0] != "tests"
+            or len(parts) < 3
+            or any(part in ("", ".", "..") for part in parts)
+        ):
+            sys.exit(f"not a test node id under tests/: {node!r}")
+        # Running a whole file again and again is out of scope (#573); a browser file keeps
+        # the meaning it had before.
+        if unit_tests([node]) and "::" not in node:
+            sys.exit(f"name one test, file::test: {node!r}")
     return ids
 
 
+def source() -> tuple[str, str] | None:
+    """The ref and the file under src/ to swap in, or None when neither is asked."""
+    ref = os.environ.get("SOURCE_REF", "").strip()
+    file = os.environ.get("SOURCE_FILE", "").strip()
+    if not ref and not file:
+        return None
+    if not ref or not file:
+        sys.exit("SOURCE_REF and SOURCE_FILE are given together or not at all")
+    if not REF.fullmatch(ref) or ".." in ref or ref.endswith(("/", ".lock")):
+        sys.exit(f"not a git ref name: {ref!r}")
+    if SHORT_COMMIT.fullmatch(ref):
+        sys.exit(f"git fetch takes a commit only by its full 40-character id: {ref!r}")
+    parts = file.split("/")
+    if (
+        "\\" in file
+        or ":" in file
+        or parts[0] != "src"
+        or len(parts) < 2
+        or any(part in ("", ".", "..") for part in parts)
+    ):
+        sys.exit(f"not a file under src/: {file!r}")
+    return ref, file
+
+
 def plan() -> tuple[list[dict[str, object]], int, int]:
-    """The runners asked for (os, browser, slice), runs per browser and runners per browser."""
-    names = env("BROWSERS").replace(",", " ").split()
-    unknown = [n for n in names if n not in BROWSERS]
-    if unknown or not names:
-        sys.exit(f"browsers must be some of {', '.join(BROWSERS)}; got {names}")
+    """The runners asked for (os, browser or `unit`, slice), runs and runners per cell."""
+    ids = tests()
     runners = int(env("RUNNERS"))
     runs = int(env("RUNS"))
     if not 1 <= runners <= 4 or not runners <= runs <= 400:
         sys.exit(f"need 1 <= runners ({runners}) <= 4 and runners <= runs ({runs}) <= 400")
-    cells: list[dict[str, object]] = [
-        {"os": "ubuntu-latest", "browser": name, "slice": k}
-        for name in dict.fromkeys(names)
-        for k in range(1, runners + 1)
-    ]
-    if os.environ.get("WEBKIT_MACOS", "false") == "true":
+    cells: list[dict[str, object]] = []
+    if browser_tests(ids):
+        browsers = names("BROWSERS")
+        if not browsers or any(n not in BROWSERS for n in browsers):
+            sys.exit(f"browsers must be some of {', '.join(BROWSERS)}; got {browsers}")
         cells += [
-            {"os": "macos-latest", "browser": "webkit", "slice": k} for k in range(1, runners + 1)
+            {"os": "ubuntu-latest", "browser": name, "slice": k}
+            for name in browsers
+            for k in range(1, runners + 1)
+        ]
+        if os.environ.get("WEBKIT_MACOS", "false") == "true":
+            cells += [
+                {"os": "macos-latest", "browser": "webkit", "slice": k}
+                for k in range(1, runners + 1)
+            ]
+    if unit_tests(ids):
+        systems = names("SYSTEMS")
+        if not systems or any(n not in SYSTEMS for n in systems):
+            sys.exit(f"systems must be some of {', '.join(SYSTEMS)}; got {systems}")
+        cells += [
+            {"os": SYSTEMS[name], "browser": UNIT, "slice": k}
+            for name in systems
+            for k in range(1, runners + 1)
         ]
     return cells, runs, runners
 
 
-def request_key(tests: str, browsers: str, webkit_macos: str, runs: str, mode: str) -> str:
+def request_key(
+    tests: str,
+    browsers: str,
+    webkit_macos: str,
+    runs: str,
+    mode: str,
+    systems: str = "",
+    swap: str = "",
+) -> str:
     """A short name for one request, for its concurrency group: the test ids themselves grow
     past what GitHub accepts in a group name and the dispatch then starts no job (#1076)."""
-    parts = [tests.split(), browsers.replace(",", " ").split(), [webkit_macos, runs, mode]]
+    parts = [
+        tests.split(),
+        browsers.replace(",", " ").split(),
+        [webkit_macos, runs, mode],
+        systems.replace(",", " ").split(),
+        [swap],
+    ]
     request = "\0".join("\n".join(part) for part in parts)
     return hashlib.sha256(request.encode("utf-8")).hexdigest()[:16]
 
 
 def matrix() -> None:
     cells, runs, _ = plan()
-    tests()  # refuse bad ids before any runner starts
+    swapped = source()
     key = request_key(
         env("TESTS"),
-        env("BROWSERS"),
+        os.environ.get("BROWSERS", ""),
         os.environ.get("WEBKIT_MACOS", "false"),
         env("RUNS"),
         os.environ.get("MODE", "stop"),
+        os.environ.get("SYSTEMS", ""),
+        " ".join(swapped or ()),
     )
     with Path(env("GITHUB_OUTPUT")).open("a", encoding="utf-8") as out:
         out.write(f"matrix={json.dumps({'include': cells})}\n")
         out.write(f"key={key}\n")
-    print(f"{len(cells)} runners, {runs} runs per browser, tests: {' '.join(tests())}")
+    print(f"{len(cells)} runners, {runs} runs per browser or system, tests: {' '.join(tests())}")
+    if swapped:
+        print(f"{swapped[1]} as at {swapped[0]}")
+
+
+def swap(root: Path) -> None:
+    """Puts the ref's copy of the file in place. CI's checkout is shallow, so the ref is
+    fetched first; the repository is public, so no credential is needed or kept. A full
+    clone is fetched into without --depth, which would make it shallow."""
+    asked = source()
+    if asked is None:
+        sys.exit("SOURCE_REF and SOURCE_FILE are not set")
+    ref, file = asked
+    target = (root / file).resolve()
+    if not target.is_relative_to((root / "src").resolve()):
+        sys.exit(f"not a file under src/: {file!r}")
+    git = ["git", "-C", str(root)]
+    shallow = subprocess.run(  # noqa: S603
+        [*git, "rev-parse", "--is-shallow-repository"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+    depth = ["--depth=1"] if shallow == "true" else []
+    subprocess.run([*git, "fetch", "--no-tags", *depth, "origin", ref], check=True)  # noqa: S603 (no shell, checked ref)
+    content = subprocess.run(  # noqa: S603
+        [*git, "show", f"FETCH_HEAD:{file}"], check=True, capture_output=True
+    ).stdout
+    commit = subprocess.run(  # noqa: S603
+        [*git, "rev-parse", "FETCH_HEAD"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(content)
+    print(f"{file} is now its copy at {ref} ({commit})")
 
 
 def results(junit: Path) -> dict[str, str]:
@@ -106,8 +222,8 @@ def results(junit: Path) -> dict[str, str]:
 
 
 def run() -> None:
-    ids = tests()
     browser, mode, where = env("BROWSER"), env("MODE"), env("RUNNER_LABEL")
+    ids = unit_tests(tests()) if browser == UNIT else browser_tests(tests())
     runs, runners, share = int(env("RUNS")), int(env("RUNNERS")), int(env("SLICE"))
     out = Path(env("OUT"))
     out.mkdir(parents=True, exist_ok=True)
@@ -129,10 +245,15 @@ def run() -> None:
         print(f"=== run {number} of {runs} ({browser}, runner {share} of {runners})", flush=True)
         command = [
             sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q", "-rA",
-            "-m", "browser", "--browser", browser, "--run-quarantined",
-            "--tracing", "retain-on-failure", "--screenshot", "only-on-failure",
-            "--output", str(out / f"run-{number}"), f"--junitxml={junit}", *ids,
+            "--run-quarantined", f"--junitxml={junit}",
         ]  # fmt: skip
+        if browser != UNIT:
+            command += [
+                "-m", "browser", "--browser", browser,
+                "--tracing", "retain-on-failure", "--screenshot", "only-on-failure",
+                "--output", str(out / f"run-{number}"),
+            ]  # fmt: skip
+        command += ids
         code = subprocess.run(command, check=False).returncode  # noqa: S603 (no shell)
         found = results(junit)
         done += 1
@@ -156,6 +277,7 @@ def summary(folder: Path) -> None:
     reported, finished and found no red run (and in "full" mode ran every run asked)."""
     cells, runs_asked, runners = plan()
     mode = env("MODE")
+    swapped = source()
     reports: dict[tuple[str, str, int], dict] = {}
     for file in sorted(folder.rglob("counts.json")):
         data = json.loads(file.read_text(encoding="utf-8"))
@@ -184,9 +306,14 @@ def summary(folder: Path) -> None:
     lines = [
         "## Isolation runs (TST-08)",
         "",
-        f"Mode: {mode}; {runners} runners per browser.",
+        f"Mode: {mode}; {runners} runners per browser or system "
+        f"({UNIT}: the tests outside tests/browser/).",
+    ]
+    if swapped:
+        lines.append(f"Source swapped before the runs: `{swapped[1]}` as at `{swapped[0]}`.")
+    lines += [
         "",
-        "| browser | runs done / asked | red runs |",
+        "| browser or unit (system) | runs done / asked | red runs |",
         "|---|---|---|",
     ]
     for where in sorted(red):
@@ -201,7 +328,7 @@ def summary(folder: Path) -> None:
             problems.append(f"{where[0]}, {where[1]}: {done[where]} of {runs_asked} runs")
     lines += [
         "",
-        "| browser | test | passed | failed | error | skipped |",
+        "| browser or unit (system) | test | passed | failed | error | skipped |",
         "|---|---|---|---|---|---|",
     ]
     for (where_text, name), c in sorted(rows.items()):
@@ -224,6 +351,8 @@ def summary(folder: Path) -> None:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["matrix"]:
         matrix()
+    elif sys.argv[1:2] == ["swap"]:
+        swap(Path.cwd())
     elif sys.argv[1:2] == ["run"]:
         run()
     elif sys.argv[1:2] == ["summary"] and len(sys.argv) == 3:

@@ -1,35 +1,43 @@
 name: Isolation runs
 
-# Runs named browser tests many times, spread over several runners (D-759, TST-08), so a
-# flaky test's 40 runs need no edited copy of nightly.yml on a scratch branch. Started by
+# Runs named tests many times, spread over several runners (D-759, TST-08), so a flaky
+# test's 40 runs need no edited copy of a workflow on a scratch branch (#573). Started by
 # hand on the branch to check (Actions -> Isolation runs -> Run workflow, or gh workflow
-# run isolate.yml), two runners per browser unless asked for up to four. "stop" ends
+# run isolate.yml), two runners per browser or system unless asked for up to four. A
+# browser test (tests/browser/) runs per browser on Linux, WebKit on macOS if asked; any
+# other named test runs on each system asked, with no browser installed. "stop" ends
 # every runner at the first red run (a gating check); "full" runs them all, for the pass
-# counts TST-08 puts into the issue. The job summary holds the counts per browser and
-# test; traces of red runs are uploaded.
+# counts TST-08 puts into the issue. The job summary holds the counts per browser or
+# system and test; traces of red browser runs are uploaded.
+# For the "fails without the fix" proof, source_ref and source_file put that ref's copy of
+# one file under src/ in place of the branch's before the runs.
 # A run is red when pytest fails, errors, skips or misses a named test; quarantined tests
 # run (--run-quarantined). Inputs reach the scripts only through the environment.
 on:
   workflow_dispatch:
     inputs:
       tests:
-        description: Test node ids under tests/browser/, separated by spaces or new lines
+        description: Test node ids under tests/ (file::test outside tests/browser/), separated by spaces or new lines
         type: string
         required: true
       browsers:
-        description: Browsers on Linux (chromium firefox webkit)
+        description: Browsers on Linux for the browser tests (chromium firefox webkit)
         type: string
         default: chromium firefox webkit
       webkit_macos:
         description: WebKit on macOS too
         type: boolean
         default: false
+      systems:
+        description: Systems for the tests outside tests/browser/ (ubuntu macos windows)
+        type: string
+        default: ubuntu
       runs:
-        description: Runs per browser
+        description: Runs per browser or system
         type: number
         default: 40
       runners:
-        description: Runners per browser (1 to 4; each takes one of the account's 20 job slots)
+        description: Runners per browser or system (1 to 4; each takes one of the account's 20 job slots)
         type: number
         default: 2
       mode:
@@ -37,6 +45,14 @@ on:
         type: choice
         options: [stop, full]
         default: stop
+      source_ref:
+        description: A branch, tag or full commit id whose copy of source_file replaces the branch's (both or neither)
+        type: string
+        default: ""
+      source_file:
+        description: One file under src/ to take from source_ref
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -64,8 +80,11 @@ jobs:
           TESTS: ${{ inputs.tests }}
           BROWSERS: ${{ inputs.browsers }}
           WEBKIT_MACOS: ${{ inputs.webkit_macos }}
+          SYSTEMS: ${{ inputs.systems }}
           RUNS: ${{ inputs.runs }}
           MODE: ${{ inputs.mode }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+          SOURCE_FILE: ${{ inputs.source_file }}
         run: python3 .github/scripts/isolate.py matrix
 
   runs:
@@ -93,18 +112,30 @@ jobs:
           cache-python: true
           cache-suffix: py-${{ hashFiles('.python-version') }}
       - run: uv sync --locked
+      # After the sync, so the project's own install is the branch's; the package is
+      # installed editable, so the swapped file is the one the tests import.
+      - name: The source file as at source_ref (the "fails without the fix" proof)
+        if: inputs.source_ref != '' || inputs.source_file != ''
+        shell: bash
+        env:
+          SOURCE_REF: ${{ inputs.source_ref }}
+          SOURCE_FILE: ${{ inputs.source_file }}
+        run: uv run --no-sync python .github/scripts/isolate.py swap
       - name: Where the Playwright browsers go, and their version
         id: playwright
+        if: matrix.browser != 'unit'
         shell: bash
         run: |
           echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/ms-playwright" >> "$GITHUB_ENV"
           echo "version=$(uv run --no-sync python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
       # Read-only use of the nightly's browser cache key; this workflow publishes nothing.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # zizmor: ignore[cache-poisoning] v6.1.0
+        if: matrix.browser != 'unit'
         with:
           path: ${{ runner.temp }}/ms-playwright
           key: ms-playwright-${{ runner.os }}-${{ matrix.browser }}-${{ steps.playwright.outputs.version }}
       - name: Install the browser for Playwright
+        if: matrix.browser != 'unit'
         env:
           BROWSER: ${{ matrix.browser }}
         run: uv run playwright install --with-deps "$BROWSER"
@@ -149,12 +180,17 @@ jobs:
           pattern: isolate-*
       # Red by itself when a runner did not report, was cut short, found a red run, or (in
       # "full" mode) ran fewer runs than asked.
-      - name: Pass counts per browser and test (job summary)
+      # Every input the plan read, so the summary rebuilds the same runners.
+      - name: Pass counts per browser or system and test (job summary)
         env:
+          TESTS: ${{ inputs.tests }}
           BROWSERS: ${{ inputs.browsers }}
           WEBKIT_MACOS: ${{ inputs.webkit_macos }}
+          SYSTEMS: ${{ inputs.systems }}
           RUNS: ${{ inputs.runs }}
           MODE: ${{ inputs.mode }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+          SOURCE_FILE: ${{ inputs.source_file }}
         run: python3 .github/scripts/isolate.py summary "$RUNNER_TEMP/all"
       - name: Red if the runners' job did not succeed (a second check)
         if: always() && needs.runs.result != 'success'

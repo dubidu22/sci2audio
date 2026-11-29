@@ -1002,6 +1002,314 @@ def test_a_repeated_isolation_request_cancels_the_older_and_another_runs_beside_
             assert "inputs.tests" not in group, (workflow.name, group)
 
 
+UNIT_TEST = "tests/unit/test_core.py::test_a_span_keeps_its_text"
+BROWSER_TEST = "tests/browser/test_listen.py::test_the_player_starts"
+
+
+def isolation_env(monkeypatch: pytest.MonkeyPatch, **values: str) -> None:
+    """The plan's inputs as isolate.yml passes them, with `values` set over the defaults."""
+    defaults = {
+        "TESTS": UNIT_TEST,
+        "BROWSERS": "chromium firefox webkit",
+        "WEBKIT_MACOS": "false",
+        "SYSTEMS": "ubuntu",
+        "RUNS": "40",
+        "RUNNERS": "2",
+        "MODE": "stop",
+        "SOURCE_REF": "",
+        "SOURCE_FILE": "",
+    }
+    for name, value in {**defaults, **values}.items():
+        monkeypatch.setenv(name, value)
+
+
+def test_a_unit_test_is_isolated_on_each_system_asked_and_needs_no_browser(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#573: a unit test flaky on Windows had no path through the isolation workflow; the
+    browsers asked apply to browser tests only, the systems asked to unit tests only."""
+    isolation_env(monkeypatch, SYSTEMS="ubuntu windows,macos")
+    cells, runs, runners = isolate_script().plan()
+    assert (runs, runners) == (40, 2)
+    assert cells == [
+        {"os": system, "browser": "unit", "slice": k}
+        for system in ("ubuntu-latest", "windows-latest", "macos-latest")
+        for k in (1, 2)
+    ]
+    isolation_env(
+        monkeypatch, TESTS=f"{UNIT_TEST} {BROWSER_TEST}", BROWSERS="chromium", RUNNERS="1"
+    )
+    cells, _, _ = isolate_script().plan()
+    assert cells == [
+        {"os": "ubuntu-latest", "browser": "chromium", "slice": 1},
+        {"os": "ubuntu-latest", "browser": "unit", "slice": 1},
+    ]
+    isolation_env(
+        monkeypatch, TESTS=BROWSER_TEST, SYSTEMS="windows", WEBKIT_MACOS="true", RUNNERS="1"
+    )
+    cells, _, _ = isolate_script().plan()
+    assert [c["browser"] for c in cells] == ["chromium", "firefox", "webkit", "webkit"]
+    assert {c["os"] for c in cells} == {"ubuntu-latest", "macos-latest"}
+
+
+@pytest.mark.parametrize(
+    "systems", ["", "linux", "ubuntu-latest", "ubuntu windows-latest", "ubuntu; windows"]
+)
+def test_the_isolation_plan_refuses_a_system_it_does_not_know(
+    monkeypatch: pytest.MonkeyPatch, systems: str
+) -> None:
+    isolation_env(monkeypatch, SYSTEMS=systems)
+    with pytest.raises(SystemExit):
+        isolate_script().plan()
+
+
+@pytest.mark.parametrize(
+    "node",
+    [
+        "tests/unit/test_core.py",  # a whole file is out of scope (#573)
+        "tests/test_x.py",
+        "src/sci2audio/core.py::test_x",
+        "tests/../src/x.py::test_y",
+        "tests/unit/../../x.py::test_y",
+        "tests\\unit\\test_core.py::test_x",
+        "-ptests/unit/x.py::t",
+        "--pdb",
+        "/tests/unit/test_core.py::test_x",
+        "unit/test_core.py::test_x",
+    ],
+)
+def test_the_isolation_plan_refuses_anything_but_one_named_test_under_tests(
+    monkeypatch: pytest.MonkeyPatch, node: str
+) -> None:
+    isolation_env(monkeypatch, TESTS=f"{UNIT_TEST} {node}")
+    with pytest.raises(SystemExit):
+        isolate_script().tests()
+
+
+def test_the_isolation_plan_takes_unit_and_browser_node_ids_with_parameters(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ids = [
+        UNIT_TEST,
+        "tests/unit/test_textprep_regression.py::test_the_script_is_the_expected_one[a-b]",
+        "tests/unit/test_x.py::TestCase::test_y",
+        BROWSER_TEST,
+        "tests/browser/test_listen.py",  # a browser file stays allowed, as before #573
+    ]
+    isolation_env(monkeypatch, TESTS="\n".join(ids))
+    module = isolate_script()
+    assert module.tests() == ids
+    assert module.unit_tests(ids) == ids[:3]
+    assert module.browser_tests(ids) == ids[3:]
+
+
+@pytest.mark.parametrize(
+    ("ref", "file"),
+    [
+        ("main", ""),
+        ("", "src/sci2audio/core.py"),
+        ("-upload-pack=x", "src/sci2audio/core.py"),
+        ("main:refs/heads/x", "src/sci2audio/core.py"),
+        ("+main", "src/sci2audio/core.py"),
+        ("a..b", "src/sci2audio/core.py"),
+        ("main lol", "src/sci2audio/core.py"),
+        ("554fb44", "src/sci2audio/core.py"),  # git fetch takes no short commit id
+        ("main", "tests/unit/test_core.py"),
+        ("main", "src/../tests/unit/test_core.py"),
+        ("main", "src/sci2audio/../../pyproject.toml"),
+        ("main", "/src/sci2audio/core.py"),
+        ("main", "src"),
+        ("main", "src/"),
+        ("main", "src\\sci2audio\\core.py"),
+        ("main", "C:/src/sci2audio/core.py"),
+        ("main", "src//sci2audio/core.py"),
+        ("main", "-src/sci2audio/core.py"),
+    ],
+)
+def test_the_isolation_plan_refuses_a_source_swap_outside_src_or_half_given(
+    monkeypatch: pytest.MonkeyPatch, ref: str, file: str
+) -> None:
+    """AC-3 (#573): the swapped file is checked to lie under src/, and the ref is one name
+    that git fetch cannot read as an option or as a refspec that writes a ref."""
+    isolation_env(monkeypatch, SOURCE_REF=ref, SOURCE_FILE=file)
+    with pytest.raises(SystemExit):
+        isolate_script().source()
+
+
+def test_the_isolation_plan_takes_a_source_swap_under_src(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = isolate_script()
+    isolation_env(monkeypatch)
+    assert module.source() is None
+    full = "554fb44" + "0" * 33
+    for ref in ("main", full, "v0.1.0", "release/0.1", "refs/pull/1351/head"):
+        isolation_env(monkeypatch, SOURCE_REF=ref, SOURCE_FILE="src/sci2audio/textprep/numbers.py")
+        assert module.source() == (ref, "src/sci2audio/textprep/numbers.py")
+
+
+def git(cwd: Path, *args: str) -> str:
+    done = subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],  # noqa: S607
+        cwd=cwd, check=True, capture_output=True, text=True,
+    )  # fmt: skip
+    return done.stdout.strip()
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+def test_the_source_swap_puts_that_refs_copy_of_the_file_in_place(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The "fails without the fix" proof (AC-3): the checkout is shallow, so the ref is
+    fetched first; only the one file named changes, byte for byte."""
+    origin = tmp_path / "origin"
+    (origin / "src" / "pkg").mkdir(parents=True)
+    git(origin, "init", "-q", "-b", "main")
+    (origin / "src" / "pkg" / "rule.py").write_bytes(b"OLD = 1\r\n")
+    (origin / "src" / "pkg" / "other.py").write_text("A = 1\n", encoding="utf-8")
+    git(origin, "add", ".")
+    git(origin, "commit", "-q", "-m", "old")
+    old = git(origin, "rev-parse", "HEAD")
+    (origin / "src" / "pkg" / "rule.py").write_text("NEW = 2\n", encoding="utf-8")
+    (origin / "src" / "pkg" / "other.py").write_text("A = 2\n", encoding="utf-8")
+    git(origin, "commit", "-q", "-am", "new")
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "-q", "--depth=1", origin.as_uri(), str(clone))
+    isolation_env(monkeypatch, SOURCE_REF=old, SOURCE_FILE="src/pkg/rule.py")
+    isolate_script().swap(clone)
+    assert (clone / "src" / "pkg" / "rule.py").read_bytes() == b"OLD = 1\r\n"
+    assert (clone / "src" / "pkg" / "other.py").read_text(encoding="utf-8") == "A = 2\n"
+    # a full clone, as on a developer's machine, stays full
+    full = tmp_path / "full"
+    git(tmp_path, "clone", "-q", origin.as_uri(), str(full))
+    isolation_env(monkeypatch, SOURCE_REF="main", SOURCE_FILE="src/pkg/rule.py")
+    isolate_script().swap(full)
+    assert git(full, "rev-parse", "--is-shallow-repository") == "false"
+
+
+def test_a_unit_runner_runs_only_the_unit_tests_without_browser_options(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    module = isolate_script()
+    isolation_env(monkeypatch, TESTS=f"{UNIT_TEST} {BROWSER_TEST}", RUNS="3", RUNNERS="1")
+    for name, value in {"BROWSER": "unit", "SLICE": "1", "RUNNER_LABEL": "windows-latest"}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("OUT", str(tmp_path))
+    commands: list[list[str]] = []
+
+    def fake_run(command: list[str], check: bool) -> subprocess.CompletedProcess[str]:
+        commands.append(command)
+        junit = next(a for a in command if a.startswith("--junitxml="))[len("--junitxml=") :]
+        Path(junit).write_text(
+            '<testsuites><testsuite><testcase classname="tests.unit.test_core" '
+            'name="test_a_span_keeps_its_text"/></testsuite></testsuites>',
+            encoding="utf-8",
+        )
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(module.subprocess, "run", fake_run)
+    module.run()
+    assert len(commands) == 3
+    for command in commands:
+        assert command[-1] == UNIT_TEST
+        assert BROWSER_TEST not in command
+        assert "--run-quarantined" in command
+        assert command[1:3] == ["-m", "pytest"]
+        assert not {"-m", "browser", "--browser", "--tracing", "--screenshot"} & set(command[3:])
+    record = json.loads((tmp_path / "counts.json").read_text(encoding="utf-8"))
+    assert record["browser"] == "unit"
+    assert record["os"] == "windows-latest"
+    assert (record["runs"], record["red_runs"], record["finished"]) == (3, [], True)
+
+
+def test_the_isolation_summary_counts_unit_tests_per_system(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """AC-2 (#573): done/asked per system and test, as for browsers; a system that did not
+    report leaves the summary red."""
+    module = isolate_script()
+    isolation_env(monkeypatch, SYSTEMS="ubuntu windows", RUNS="3", RUNNERS="1", MODE="full")
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    name = "tests.unit.test_core::test_a_span_keeps_its_text"
+    report = {
+        "browser": "unit", "os": "windows-latest", "slice": 1, "runs": 3, "red_runs": [],
+        "finished": True, "counts": {f"{name}\tpassed": 3},
+    }  # fmt: skip
+    (tmp_path / "all" / "w").mkdir(parents=True)
+    (tmp_path / "all" / "w" / "counts.json").write_text(json.dumps(report), encoding="utf-8")
+    with pytest.raises(SystemExit):
+        module.summary(tmp_path / "all")
+    text = summary.read_text(encoding="utf-8")
+    assert "| unit (windows-latest) | 3 / 3 | 0: none |" in text
+    assert "| unit (ubuntu-latest) | 0 / 3 | 0: none |" in text
+    assert f"| unit (windows-latest) | `{name}` | 3 | 0 | 0 | 0 |" in text
+    assert "- unit, ubuntu-latest, runner 1: did not report" in text
+    (tmp_path / "all" / "u").mkdir()
+    report["os"] = "ubuntu-latest"
+    (tmp_path / "all" / "u" / "counts.json").write_text(json.dumps(report), encoding="utf-8")
+    summary.unlink()
+    module.summary(tmp_path / "all")
+    assert "**Green:**" in summary.read_text(encoding="utf-8")
+
+
+def test_the_isolation_summary_names_a_swapped_source_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    module = isolate_script()
+    isolation_env(
+        monkeypatch, RUNS="1", RUNNERS="1",
+        SOURCE_REF="release/0.1", SOURCE_FILE="src/sci2audio/textprep/numbers.py",
+    )  # fmt: skip
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    (tmp_path / "all").mkdir()
+    with pytest.raises(SystemExit):
+        module.summary(tmp_path / "all")
+    text = summary.read_text(encoding="utf-8")
+    assert "`src/sci2audio/textprep/numbers.py` as at `release/0.1`" in text
+
+
+def test_a_source_swap_or_system_choice_is_another_isolation_request() -> None:
+    key = isolate_script().request_key
+    base = (UNIT_TEST, "chromium", "false", "40", "stop")
+    assert key(*base, "ubuntu", "") != key(*base, "windows", "")
+    assert key(*base, "ubuntu windows", "") == key(*base, "ubuntu,windows", "")
+    assert key(*base, "ubuntu", "") != key(*base, "ubuntu", "main src/sci2audio/core.py")
+
+
+def test_unit_tests_reach_the_isolation_workflow_only_through_the_environment() -> None:
+    """AC-1, AC-4 (#573): systems and the source swap are inputs; no expression is written
+    into a script; the browser steps are left out on a unit runner; the summary sees every
+    input the plan saw, so it rebuilds the same runners."""
+    isolate = (WORKFLOWS / "isolate.yml").read_text(encoding="utf-8")
+    inputs = block(isolate, "    inputs:").splitlines()
+    for name in ("tests", "systems", "source_ref", "source_file"):
+        assert f"      {name}:" in inputs, name
+    for script in re.findall(r"^\s+run: (.+(?:\n\s{10,}.+)*)", isolate, re.M):
+        assert "${{" not in script, script
+    job = block(isolate, "  runs:")
+    for step in ("Install the browser for Playwright", "Where the Playwright browsers go"):
+        found = re.search(rf"- name: {step}.*\n(?:\s+id: \w+\n)?\s+if: (.+)", job)
+        assert found, step
+        assert "matrix.browser != 'unit'" in found[1], step
+    assert re.search(r"- uses: actions/cache@\S+ .*\n\s+if: matrix.browser != 'unit'", job)
+    swap = re.search(r"- name: (.*source file.*)\n((?:\s{8}.+\n)+)", job)
+    assert swap, "the source swap step"
+    assert "SOURCE_REF: ${{ inputs.source_ref }}" in swap[2]
+    assert "SOURCE_FILE: ${{ inputs.source_file }}" in swap[2]
+    assert "isolate.py swap" in swap[2]
+    assert job.index("isolate.py swap") < job.index("isolate.py run")
+    plan_step = block(block(isolate, "  plan:"), "      - id: matrix")
+    summary_job = block(isolate, "  summary:")
+    for name in ("TESTS", "BROWSERS", "WEBKIT_MACOS", "SYSTEMS", "RUNS", "MODE"):
+        assert f"{name}: ${{{{ inputs." in plan_step, name
+        assert f"{name}: ${{{{ inputs." in summary_job, name
+    for name in ("SOURCE_REF", "SOURCE_FILE"):
+        assert f"{name}: ${{{{ inputs." in plan_step, name
+        assert f"{name}: ${{{{ inputs." in summary_job, name
+
+
 def test_mutation_leaves_out_the_copied_html_parser_and_nothing_else() -> None:
     """#633: htmlparser.py is CPython's HTML parser copied verbatim (#175, D-777), never
     edited here, so its mutants only cost a run's time. mutmut matches `do_not_mutate`
