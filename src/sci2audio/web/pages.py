@@ -1382,6 +1382,7 @@ def listen(request: Request, state: State, document_id: str) -> HTMLResponse:
             found.folders,
             figures=not found.outside,
             steps=state.runner.steps,
+            runs=state.step_runs,
         )
     except PlayerError as error:
         # a book with a chapter's files gone plays nothing (#1069), but the chapters still
@@ -1583,6 +1584,7 @@ def listen_chapter(request: Request, state: State, document_id: str, n: int) -> 
             found.folders,
             figures=not found.outside,
             steps=state.runner.steps,
+            runs=state.step_runs,
         )
         stamp = located.stamp
     except (PlayerError, OSError):
