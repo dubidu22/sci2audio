@@ -372,7 +372,7 @@ def test_a_named_starred_arrow_stays_as_printed(language: str, printed: str) -> 
 def test_a_starred_arrow_in_a_derivation_derives_between_any_operands(
     language: str, printed: str, said: str
 ) -> None:
-    """Review of #1404: the star alone makes the arrow a derivation's, so it is read under the
+    """The star alone makes the arrow a derivation's, so it is read under the
     operand rules of every arrow, which a second run sees alike."""
     first, second = runs_in_a_derivation(printed, language)
     assert first.endswith(said)
@@ -466,7 +466,7 @@ def derivation_texts(draw: st.DrawFn) -> str:
 @example("S ∗⇒ NP ⇒ aab", "en")
 @example("(S ∗⇒\u00adDet", "de")
 @example("A ∗⇒[1]∗⇒[1]A", "en")  # the second star follows a removed citation
-@example("So e.g. ∗⇒ x.", "en")  # review of #1404: the abbreviation's words are an operand
+@example("So e.g. ∗⇒ x.", "en")  # the abbreviation's words are an operand
 @example("So S ∗⇒[1] NP.", "en")  # the citation goes, NP is the operand
 @example("Also z. B. ∗⇒ x.", "de")
 def test_arrows_in_a_derivation_read_the_same_on_a_second_run(text: str, language: str) -> None:
@@ -483,11 +483,11 @@ _NAMES = ["A derivation ends.", "A self-\nderivation ends.", "A deriv\u200bation
 
 
 @given(st.sampled_from(_NAMES), derivation_texts(), st.sampled_from(["en", "de"]))
-@example("A self-\nderivation ends.", "So S ∗⇒ NP.", "en")  # review of #1404
+@example("A self-\nderivation ends.", "So S ∗⇒ NP.", "en")  # the word split at a line end
 @example("A deriv\u200bation ends.", "So S ∗⇒ NP.", "en")
 @example("Eine Ablei\u200btung endet.", "Also S ∗⇒ NP.", "de")
 def test_the_signal_reads_the_same_on_a_second_run(names: str, text: str, language: str) -> None:
-    """Review of #1404: the signal is searched as a second run reads the block."""
+    """The signal is searched as a second run reads the block (#845)."""
     first, second = runs_in_a_derivation(text, language, names)
     assert second == first
 
