@@ -23,6 +23,7 @@ from sci2audio.extraction import cover as cover_module
 from sci2audio.extraction import epub as epub_module
 from sci2audio.extraction.cover import (
     PictureFile,
+    first_frame,
     media_type,
     picture_type,
     pixel_size,
@@ -416,7 +417,7 @@ def test_a_gif_or_webp_is_known_by_its_bytes_and_never_a_cover() -> None:
     with pytest.raises(ValueError, match="JPEG, PNG, GIF or WebP"):
         PictureFile(b"<svg/>", "image/svg+xml")
     with pytest.raises(ValueError, match="JPEG or PNG"):
-        Cover(gif(1, 1), "image/gif")  # converting covers is #134
+        Cover(gif(1, 1), "image/gif")  # output embeds only JPEG or PNG; the app converts (#134)
 
 
 @pytest.mark.parametrize(
@@ -531,7 +532,109 @@ def test_a_gif_of_the_largest_size_in_full_sub_blocks_is_read_quickly() -> None:
     assert pixel_size(data) == (2, 2)
 
 
-def test_a_gif_or_webp_cover_is_still_no_cover(tmp_path: Path) -> None:
-    """The audiobook's cover stays JPEG or PNG until covers are converted (#134)."""
-    assert extract_epub_cover(epub_with(tmp_path, gif(30, 20), media="image/gif")) is None
-    assert extract_epub_cover(epub_with(tmp_path, webp_lossy(30, 20), media="image/webp")) is None
+# ---- GIF and WebP covers, converted by the app (#134) -----------------------------------------
+
+
+def test_a_gif_or_webp_cover_is_a_picture_for_the_app_to_convert(tmp_path: Path) -> None:
+    """Output embeds only JPEG or PNG, so a GIF or WebP cover comes as a `PictureFile`."""
+    still = webp_lossy(30, 20)
+    assert extract_epub_cover(epub_with(tmp_path, still, media="image/webp")) == PictureFile(
+        still, "image/webp"
+    )
+    found = extract_epub_cover(epub_with(tmp_path, gif(30, 20), media="image/jpeg"))
+    assert found == PictureFile(gif(30, 20), "image/gif")  # the bytes decide
+    assert isinstance(found, PictureFile)
+    assert (found.suffix, Cover(JPEG, "image/jpeg").suffix) == (".gif", ".jpg")
+    assert PictureFile(webp_lossless(1, 1), "image/webp").suffix == ".webp"
+
+
+def test_a_gif_or_webp_cover_over_the_limits_or_unreadable_is_no_cover(tmp_path: Path) -> None:
+    assert extract_epub_cover(epub_with(tmp_path, gif(5_001, 5_000))) is None
+    assert extract_epub_cover(epub_with(tmp_path, webp_lossy(10_001, 2))) is None
+    assert extract_epub_cover(epub_with(tmp_path, gif(30, 20)[:30])) is None
+    assert extract_epub_cover(epub_with(tmp_path, webp_lossy(30, 20)[:28])) is None
+
+
+def _frames(data: bytes) -> int:
+    return data.count(b"\x2c" + struct.pack("<HH", 0, 0))
+
+
+def test_a_gif_cover_keeps_only_its_first_frame(tmp_path: Path) -> None:
+    """ffmpeg reads ahead of the frame it is asked for; a cover of thousands of frames at
+    the pixel limit would cost it a decoded canvas each (#581's note)."""
+    many = gif(4, 3, [(0, 0, 4, 3)] * 500)
+    found = extract_epub_cover(epub_with(tmp_path, many))
+    assert isinstance(found, PictureFile)
+    assert found.data == gif(4, 3)  # the header, the extension, one frame, the trailer
+    assert first_frame(gif(4, 3)) == gif(4, 3)
+    assert first_frame(gif(4, 3, end=False)) == gif(4, 3)
+    assert _frames(first_frame(many) or b"") == 1
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        pytest.param(gif(4, 3, []), id="no-frame"),
+        pytest.param(gif(4, 3)[:-3], id="first-frame-cut-off"),
+        pytest.param(gif(4, 3)[:-1][:-1] + b"\x01", id="first-frame-data-cut-off"),
+        pytest.param(gif(4, 3)[:19] + b"\x99" + gif(4, 3)[20:], id="unknown-block"),
+        pytest.param(b"GIF89a\x04", id="truncated"),
+    ],
+)
+def test_a_gif_without_a_whole_first_frame_has_none(data: bytes) -> None:
+    assert first_frame(data) is None
+
+
+def _chunk_of(kind: bytes, payload: bytes) -> bytes:
+    return kind + struct.pack("<I", len(payload)) + payload + b"\x00" * (len(payload) % 2)
+
+
+def _animation(frames: int, extra: bytes = b"") -> bytes:
+    """An animated WebP: VP8X with the animation flag, ANIM, `extra`, then `frames` ANMF
+    chunks of one VP8L header each, the first with an odd payload, so padded."""
+    canvas = (29).to_bytes(3, "little") + (19).to_bytes(3, "little")
+    head = _chunk_of(b"VP8X", b"\x02\x00\x00\x00" + canvas) + _chunk_of(b"ANIM", bytes(6))
+    frame = _chunk_of(b"ANMF", bytes(16) + _chunk_of(b"VP8L", b"\x2f" + bytes(8)))
+    odd = _chunk_of(b"ANMF", bytes(16) + b"\x01")
+    body = b"WEBP" + head + extra + (odd + frame * (frames - 1) if frames else b"")
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+def test_a_webp_animation_keeps_only_its_first_frame() -> None:
+    whole = _animation(300)
+    kept = first_frame(whole)
+    assert kept == _animation(1)
+    assert kept is not None
+    assert struct.unpack("<I", kept[4:8])[0] == len(kept) - 8
+    assert pixel_size(kept) == (30, 20)
+    with_exif = _animation(2, _chunk_of(b"EXIF", b"abc"))
+    assert first_frame(with_exif) == _animation(1, _chunk_of(b"EXIF", b"abc"))
+
+
+@pytest.mark.parametrize("data", [webp_lossy(30, 20), webp_lossless(5, 5), webp_extended(30, 20)])
+def test_a_still_webp_is_kept_as_it_is(data: bytes) -> None:
+    assert first_frame(data) == data
+    assert first_frame(JPEG) == JPEG
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        pytest.param(_animation(1)[:-5], id="first-frame-cut-off"),
+        pytest.param(_animation(0), id="no-frame"),
+        pytest.param(_animation(1)[:40], id="chunk-header-cut-off"),
+        pytest.param(
+            _animation(1, _chunk_of(b"JUNK", b"") * cover_module.MAX_WEBP_CHUNKS),
+            id="too-many-chunks",
+        ),
+    ],
+)
+def test_a_webp_animation_without_a_whole_first_frame_has_none(data: bytes) -> None:
+    assert first_frame(data) is None
+
+
+@given(st.binary(max_size=200))
+def test_any_bytes_give_a_first_frame_or_none(data: bytes) -> None:
+    for start in (b"GIF89a", b"RIFF\x00\x00\x00\x00WEBPVP8X"):
+        kept = first_frame(start + data)
+        assert kept is None or picture_type(kept) == picture_type(start + data)

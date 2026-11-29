@@ -29,7 +29,8 @@ final read-along file → the job's records.
   a full disk, a removed output folder, ffmpeg failing.
 - The cover (D-313): the file's own cover image, written to the working folder as
   `cover.jpg` or `cover.png` and decoded once by ffmpeg before any speech, goes into every
-  MP3 and the M4B. A file without one, or a cover that cannot be read, decoded or
+  MP3 and the M4B; a GIF or WebP cover's first frame is converted to `cover.png` then
+  (#134). A file without one, or a cover that cannot be read, decoded, converted or
   written, gives an audiobook without a cover, never a failed job.
 """
 
@@ -129,6 +130,10 @@ RECORD_FORMAT = "sci2audio-audio"
 RECORD_VERSION = 1
 DOCUMENT = "document.json"
 COVER_NAMES = ("cover.jpg", "cover.png")  # the cover in the working folder (D-313)
+# a GIF or WebP cover, written as `cover.gif` or `cover.webp` and converted to `cover.png`
+# before any speech (#134)
+CONVERTED_COVERS = (".gif", ".webp")
+CONVERTING_COVER = ".cover.png.partial"
 ESTIMATE_MIN_CHARACTERS = 1000  # measured before the first estimate (D-159, D-382)
 WARM_UP_CALLS = 4  # the voice's first calls are slower; they are not measured (D-381)
 FAILURES_IN_A_ROW = 5  # the voice is taken as broken after this many (D-162)
@@ -333,7 +338,7 @@ def write_cover(source: Path, work: Path) -> Path | None:
     read or written: a missing cover never stops a job. A cover left by an earlier run is
     removed first, so the audiobook never shows the cover of another file.
     """
-    for name in COVER_NAMES:
+    for name in (*COVER_NAMES, *(f"cover{s}" for s in CONVERTED_COVERS), CONVERTING_COVER):
         with contextlib.suppress(OSError):
             (work / name).unlink(missing_ok=True)
     find = COVERS.get(source.suffix.lower())
@@ -354,7 +359,8 @@ def write_cover(source: Path, work: Path) -> Path | None:
 
 
 def usable_cover(cover: Path | None, exe: Path) -> Path | None:
-    """`cover` if ffmpeg can decode it, else None and the file removed (D-313).
+    """`cover` if ffmpeg can decode it, else None and the file removed (D-313); a GIF or
+    WebP converted to `cover.png` (#134).
 
     `Cover` checks only the first bytes; a damaged image behind a good signature would make
     ffmpeg refuse the first MP3 after all the speech. Decoding its first frame now, before
@@ -362,6 +368,8 @@ def usable_cover(cover: Path | None, exe: Path) -> Path | None:
     """
     if cover is None:
         return None
+    if cover.suffix in CONVERTED_COVERS:
+        return _converted_cover(cover, exe)
     try:
         Ffmpeg(exe).run([*LOCAL_ONLY, "-i", str(cover), "-frames:v", "1", "-f", "null", "-"])
     except (FfmpegError, OSError):
@@ -369,6 +377,45 @@ def usable_cover(cover: Path | None, exe: Path) -> Path | None:
             cover.unlink(missing_ok=True)
         return None
     return cover
+
+
+def _converted_cover(picture: Path, exe: Path) -> Path | None:
+    """`cover.png` made from the GIF or WebP `picture`'s first frame, or None (#134); the
+    picture is removed either way.
+
+    Extraction cut the picture to its first frame and checked its pixel size, so ffmpeg
+    decodes one frame of at most `MAX_COVER_PIXELS`. The PNG is written under another name
+    first: a half-written `cover.png` would pass output's check of its first bytes."""
+    target = picture.with_name("cover.png")
+    partial = picture.with_name(CONVERTING_COVER)
+    try:
+        Ffmpeg(exe).run(
+            [
+                *LOCAL_ONLY,
+                "-i",
+                str(picture),
+                "-map",
+                "0:v:0",
+                "-frames:v",
+                "1",
+                "-c:v",
+                "png",
+                "-f",
+                "image2",
+                "-update",
+                "1",
+                "-y",
+                str(partial),
+            ]
+        )
+        partial.replace(target)
+    except (FfmpegError, OSError):
+        return None
+    finally:
+        for left in (picture, partial):
+            with contextlib.suppress(OSError):
+                left.unlink(missing_ok=True)
+    return target
 
 
 def audiobook_files(
