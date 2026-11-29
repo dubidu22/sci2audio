@@ -107,7 +107,7 @@ from sci2audio.web.player import (
     recorded_folder,
     sentence_starts,
 )
-from sci2audio.web.project import PROJECT, read_project
+from sci2audio.web.project import PROJECT, Shortened, read_project, shortened_names
 from sci2audio.web.state import ServerState, state_of
 from sci2audio.web.tasks import plan_digest
 
@@ -1054,11 +1054,42 @@ def making_card(
             segments=_segments(chapters, chapters + 1 if where == "writing" else number),
         )
     elif view["state"] == "done":
+        folder = view["files"][0]["folder"] if view["files"] else ""
         card.update(
             skipped=progress.get("skipped", []),
-            folder=view["files"][0]["folder"] if view["files"] else "",
+            folder=folder,
+            renamed=_renamed(document, _report(document), Path(folder), view["files"])
+            if folder
+            else Shortened(),
         )
     return card
+
+
+def _renamed(
+    document: StoredDocument,
+    report: Mapping[str, Any] | None,
+    folder: Path | None = None,
+    files: Iterable[Mapping[str, Any]] = (),
+) -> Shortened:
+    """The audiobook names the disk refused, so they were made shorter (#1040): those of
+    `folder` and `files` (a finished job's), else of the project's newest audiobook folder
+    still there and the files recorded in it that are still there, as the next run shows
+    them. Worked out from the names each time, never kept."""
+    project = read_project(document.folder, document.id)
+    names = [str(f.get("name") or "") for f in files]
+    if folder is None:
+        kept = [] if project is None else project.audiobooks
+        kept = [a for a in kept if not _linked(a.folder) and a.folder.is_dir()]
+        if not kept:
+            return Shortened()
+        folder = kept[-1].folder
+        names = [f.name for f in kept[-1].files if _file_size(folder / f.name) is not None]
+    own = project is not None and folder in project.folders()
+    about = read_about(document.folder)
+    title = about.title if about is not None else PurePath(document.name).stem
+    chapters = (report or {}).get("chapters", [])
+    titles = [str(c.get("title") or "") for c in chapters if isinstance(c, Mapping)]
+    return shortened_names(project.name if own and project else None, folder, title, titles, names)
 
 
 def _side(
@@ -1170,6 +1201,8 @@ def _prepare(
         ),
         side=_side(s, found, about, report),
         card=card,
+        # on the card once it is done, else under the folder field while the names differ
+        renamed=None if card and card["state"] == "done" else _renamed(found, report),
         report=report,
         text_language=_text_language(report),
         language_note=_language_note(report, s),

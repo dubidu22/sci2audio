@@ -266,6 +266,11 @@ cancelled = "Der Auftrag wurde abgebrochen."
 reused.one = "1 Satz aus einem früheren Lauf wiederverwendet."
 reused.other = "{n} Sätze aus einem früheren Lauf wiederverwendet."
 
+[renamed]  # a name the disk refused, made again shorter (#1040)
+folder = "Der Datenträger hat den Ordnernamen des Projekts abgelehnt, deshalb heißt der Hörbuchordner {name}."
+files.one = "Der Datenträger hat den ursprünglichen Namen einer Datei abgelehnt, deshalb hat sie einen kürzeren Namen:"
+files.other = "Der Datenträger hat die ursprünglichen Namen von {n} Dateien abgelehnt, deshalb haben sie kürzere Namen:"
+
 [book]  # the whole audiobook as one file, built on request (#725)
 summary = "Hörbuch herunterladen…"
 summary_named = "{name} als eine Datei herunterladen…"

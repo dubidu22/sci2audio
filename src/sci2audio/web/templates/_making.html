@@ -19,6 +19,14 @@
       </div>
     </details>{% endif %}
 {%- endmacro %}
+{#- The names the disk refused, so the audiobook folder or files got shorter ones (#1040) -#}
+{% macro renamed_notice(renamed) -%}
+{% if renamed %}<div class="callout" id="renamed">{{ icon('info', 'l') }}<div>
+    {% if renamed.folder %}<p>{{ t('renamed.folder', name=renamed.folder) }}</p>{% endif %}
+    {% if renamed.files %}<p>{{ t('renamed.files', n=renamed.files|length) }}</p>
+    <ul>{% for name in renamed.files %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
+  </div></div>{% endif %}
+{%- endmacro %}
 {% macro making(card, document) %}
 {% set job = card.job %}
 <section class="step making" id="making" aria-labelledby="making-title" tabindex="-1"
@@ -54,6 +62,7 @@
   <h3 id="result" tabindex="-1">{{ t('job.done_title') }}</h3>
   <p class="buttons"><a class="btn primary" id="listen-link" href="/documents/{{ document.id }}/listen">{{ icon('speaker', 's') }}<span>{{ t('listen.link') }}</span></a></p>
   {% if card.folder %}<p>{{ t('job.folder', folder=card.folder) }}</p>{% endif %}
+  {{ renamed_notice(card.renamed) }}
   <ul class="files">
     {% for file in job.files %}
     <li><a href="/api/v1/jobs/{{ job.id }}/files/{{ file.name | urlencode }}?download=true" download>{{ t('job.download', name=file.name, size=size_text(file.size)) }}</a></li>

@@ -2,7 +2,7 @@
 {% from "_speed.html" import speed_field with context %}
 {% from "_remove.html" import remove_box with context %}
 {% from "_paper.html" import paper_head with context %}
-{% from "_making.html" import making with context %}
+{% from "_making.html" import making, renamed_notice with context %}
 {% from "_icons.html" import icon %}
 {% block title %}{{ t('paper.prepare') }}: {{ head.title }} · {{ t('common.app') }}{% endblock %}
 {% block view_class %} wide{% endblock %}
@@ -208,6 +208,7 @@
     <p class="hint" id="folder-hint">{{ t('make.folder_hint') }}</p>
     <input id="output-folder" name="output_folder" value="{{ output_folder }}" aria-describedby="folder-hint" spellcheck="false" autocomplete="off">
   </div>
+  {{ renamed_notice(renamed) }}
   <div class="setting-switch">
     <input type="checkbox" id="subtitles" name="subtitles"{% if subtitles %} checked{% endif %} aria-describedby="subtitles-hint">
     <div><label for="subtitles">{{ t('make.subtitles') }}</label>
