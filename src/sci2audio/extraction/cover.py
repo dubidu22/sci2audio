@@ -8,7 +8,8 @@ job. An EPUB's own cover is used only if its header gives a size within the pixe
 
 An EPUB's pictures, shown in the player (#293), pass the same checks but may also be GIF or
 WebP (`PictureFile`, #581): the browser decodes them, not ffmpeg. SVG never passes: served
-from the app's own address, its script would run there.
+from the app's own address, its script would run there. A GIF or WebP cover comes as a
+`PictureFile` of its first frame only (`first_frame`, #134), which the app converts to PNG.
 """
 
 from __future__ import annotations
@@ -34,6 +35,9 @@ MAX_COVER_SIDE = 10_000
 # for a GIF of `MAX_COVER` bytes in full 255-byte sub-blocks, which encoders write
 MAX_GIF_BLOCKS = 10_000
 MAX_GIF_SUB_BLOCKS = 100_000
+# A WebP's chunks up to its first frame (#134): a VP8X header, a colour profile, the
+# animation settings and maybe metadata; far more is no picture an encoder wrote
+MAX_WEBP_CHUNKS = 1_000
 # JPEG frame headers SOF0 to SOF15; C4 (Huffman tables), C8 (reserved) and CC (arithmetic
 # coding conditions) share the range but are not frames
 _FRAMES = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
@@ -68,6 +72,14 @@ class PictureFile:
             raise ValueError(
                 f"a picture must be a JPEG, PNG, GIF or WebP image, got {self.media_type!r}"
             )
+
+    @property
+    def suffix(self) -> str:
+        """The file suffix for the image: ".jpg", ".png", ".gif" or ".webp"."""
+        return _SUFFIXES[self.media_type]
+
+
+_SUFFIXES = {JPEG: ".jpg", PNG: ".png", GIF: ".gif", WEBP: ".webp"}
 
 
 def media_type(data: bytes) -> str | None:
@@ -217,6 +229,80 @@ def _webp_size(data: bytes) -> tuple[int, int] | None:
         height = int.from_bytes(payload[7:10], "little") + 1
         return width, height
     return None
+
+
+def first_frame(data: bytes) -> bytes | None:
+    """A GIF or animated WebP cut after its first frame; any other image as it is; None
+    when the first frame is not whole (#134).
+
+    The size check (`small_enough`) does not bound the frames, and ffmpeg asked for one
+    frame still decodes a few ahead, each a canvas of up to `MAX_COVER_PIXELS`: a cover of
+    one frame costs one."""
+    if data.startswith(_GIF_SIGNATURES):
+        return _gif_first_frame(data)
+    if _is_webp(data) and data[12:16] == b"VP8X":
+        return _webp_first_frame(data)
+    return data
+
+
+def _gif_first_frame(data: bytes) -> bytes | None:
+    """The header, colour table and blocks up to the end of the first image's data, then
+    the trailer: the walk of `_gif_size`, stopped at the first frame, and refusing a frame
+    cut off inside its data, which a decoder would draw only in part."""
+    if len(data) < 13:
+        return None
+    flags = data[10]
+    at = 13 + (3 << ((flags & 7) + 1) if flags & 0x80 else 0)
+    blocks = sub_blocks = 0
+    while at < len(data):
+        blocks += 1
+        if blocks > MAX_GIF_BLOCKS:
+            return None
+        image = data[at] == 0x2C
+        if image:
+            if at + 10 > len(data):
+                return None
+            local = data[at + 9]
+            at += 11 + (3 << ((local & 7) + 1) if local & 0x80 else 0)
+        elif data[at] == 0x21:
+            at += 2
+        else:
+            return None  # the trailer, or no block at all, before any frame
+        while True:
+            sub_blocks += 1
+            if at >= len(data) or sub_blocks > MAX_GIF_SUB_BLOCKS:
+                return None
+            size = data[at]
+            at += 1 + size
+            if size == 0:
+                break
+        if at > len(data):
+            return None
+        if image:
+            return data[:at] + b"\x3b"
+    return None
+
+
+def _webp_first_frame(data: bytes) -> bytes | None:
+    """The chunks up to and including the first animation frame (ANMF), the RIFF size set
+    to fit; the image as it is when it holds no frame and its VP8X header does not say it
+    is animated (a still with alpha or metadata)."""
+    at = 12
+    for _ in range(MAX_WEBP_CHUNKS):
+        if at + 8 > len(data):
+            break
+        (size,) = struct.unpack("<I", data[at + 4 : at + 8])
+        if at + 8 + size > len(data):
+            return None
+        end = at + 8 + size + (size & 1)
+        if data[at : at + 4] == b"ANMF":
+            body = data[8:end]
+            return b"RIFF" + struct.pack("<I", len(body)) + body
+        at = end
+    else:
+        return None
+    animated = len(data) > 20 and data[20] & 0x02
+    return None if animated or at < len(data) else data
 
 
 def small_enough(data: bytes) -> bool:
