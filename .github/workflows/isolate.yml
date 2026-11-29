@@ -71,6 +71,7 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       key: ${{ steps.matrix.outputs.key }}
+      swap: ${{ steps.matrix.outputs.swap }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,11 +112,14 @@ jobs:
         with:
           cache-python: true
           cache-suffix: py-${{ hashFiles('.python-version') }}
+          # reads the caches CI saved; a run that swaps a source file publishes none
+          save-cache: false
       - run: uv sync --locked
       # After the sync, so the project's own install is the branch's; the package is
-      # installed editable, so the swapped file is the one the tests import.
+      # installed editable, so the swapped file is the one the tests import. The plan
+      # decides, so inputs of only whitespace start no swap.
       - name: The source file as at source_ref (the "fails without the fix" proof)
-        if: inputs.source_ref != '' || inputs.source_file != ''
+        if: needs.plan.outputs.swap == 'true'
         shell: bash
         env:
           SOURCE_REF: ${{ inputs.source_ref }}

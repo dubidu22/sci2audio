@@ -89,7 +89,13 @@ def source() -> tuple[str, str] | None:
     if not REF.fullmatch(ref) or ".." in ref or ref.endswith(("/", ".lock")):
         sys.exit(f"not a git ref name: {ref!r}")
     if SHORT_COMMIT.fullmatch(ref):
-        sys.exit(f"git fetch takes a commit only by its full 40-character id: {ref!r}")
+        sys.exit(
+            f"git fetch takes a commit only by its full 40-character id: {ref!r}; "
+            f"a branch or tag named like this one goes as refs/heads/{ref} or refs/tags/{ref}"
+        )
+    # A pull request's head can come from a fork; the swap is for this repository's refs.
+    if ref.startswith("refs/") and not ref.startswith(("refs/heads/", "refs/tags/")):
+        sys.exit(f"only a branch, tag or commit of this repository: {ref!r}")
     parts = file.split("/")
     if (
         "\\" in file
@@ -173,6 +179,7 @@ def matrix() -> None:
     with Path(env("GITHUB_OUTPUT")).open("a", encoding="utf-8") as out:
         out.write(f"matrix={json.dumps({'include': cells})}\n")
         out.write(f"key={key}\n")
+        out.write(f"swap={'true' if swapped else 'false'}\n")
     print(f"{len(cells)} runners, {runs} runs per browser or system, tests: {' '.join(tests())}")
     if swapped:
         print(f"{swapped[1]} as at {swapped[0]}")
@@ -195,8 +202,14 @@ def swap(root: Path) -> None:
     ).stdout.strip()
     depth = ["--depth=1"] if shallow == "true" else []
     subprocess.run([*git, "fetch", "--no-tags", *depth, "origin", ref], check=True)  # noqa: S603 (no shell, checked ref)
+    # A symlink's blob is its target path and a folder has none: only a file is written.
+    entry = subprocess.run(  # noqa: S603
+        [*git, "ls-tree", "FETCH_HEAD", "--", file], check=True, capture_output=True, text=True
+    ).stdout.split()
+    if not entry or entry[0] not in ("100644", "100755") or entry[1] != "blob":
+        sys.exit(f"not a regular file at {ref}: {file!r} ({' '.join(entry[:2]) or 'missing'})")
     content = subprocess.run(  # noqa: S603
-        [*git, "show", f"FETCH_HEAD:{file}"], check=True, capture_output=True
+        [*git, "cat-file", "blob", f"FETCH_HEAD:{file}"], check=True, capture_output=True
     ).stdout
     commit = subprocess.run(  # noqa: S603
         [*git, "rev-parse", "FETCH_HEAD"], check=True, capture_output=True, text=True

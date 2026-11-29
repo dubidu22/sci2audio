@@ -1114,6 +1114,10 @@ def test_the_isolation_plan_takes_unit_and_browser_node_ids_with_parameters(
         ("a..b", "src/sci2audio/core.py"),
         ("main lol", "src/sci2audio/core.py"),
         ("554fb44", "src/sci2audio/core.py"),  # git fetch takes no short commit id
+        # a pull request's head may come from a fork: the swap takes this repository's
+        # own branches, tags and commits only (#573)
+        ("refs/pull/1351/head", "src/sci2audio/core.py"),
+        ("refs/pull/1351/merge", "src/sci2audio/core.py"),
         ("main", "tests/unit/test_core.py"),
         ("main", "src/../tests/unit/test_core.py"),
         ("main", "src/sci2audio/../../pyproject.toml"),
@@ -1143,9 +1147,44 @@ def test_the_isolation_plan_takes_a_source_swap_under_src(
     isolation_env(monkeypatch)
     assert module.source() is None
     full = "554fb44" + "0" * 33
-    for ref in ("main", full, "v0.1.0", "release/0.1", "refs/pull/1351/head"):
+    for ref in ("main", full, "v0.1.0", "release/0.1", "refs/tags/v0.1.0"):
         isolation_env(monkeypatch, SOURCE_REF=ref, SOURCE_FILE="src/sci2audio/textprep/numbers.py")
         assert module.source() == (ref, "src/sci2audio/textprep/numbers.py")
+    # whitespace alone is no request, so the swap step does not run (#573)
+    isolation_env(monkeypatch, SOURCE_REF="  ", SOURCE_FILE=" \n")
+    assert module.source() is None
+
+
+def test_a_short_commit_id_is_refused_with_a_word_on_hex_named_branches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    isolation_env(monkeypatch, SOURCE_REF="cafe", SOURCE_FILE="src/sci2audio/core.py")
+    with pytest.raises(SystemExit) as stopped:
+        isolate_script().source()
+    message = str(stopped.value.code)
+    assert "full 40-character" in message
+    assert "refs/heads/cafe" in message
+
+
+@pytest.mark.parametrize(
+    ("ref", "file", "swap"),
+    [
+        ("", "", "false"),
+        ("  ", "\n ", "false"),
+        ("main", "src/sci2audio/core.py", "true"),
+    ],
+)
+def test_the_isolation_plan_says_whether_a_swap_was_asked(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, ref: str, file: str, swap: str
+) -> None:
+    """The swap step runs on the plan's word, not on the raw inputs, so inputs of only
+    whitespace start no swap (#573)."""
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    isolation_env(monkeypatch, SOURCE_REF=ref, SOURCE_FILE=file)
+    isolate_script().matrix()
+    lines = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
+    assert lines["swap"] == swap
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -1185,6 +1224,34 @@ def test_the_source_swap_puts_that_refs_copy_of_the_file_in_place(
     isolation_env(monkeypatch, SOURCE_REF="main", SOURCE_FILE="src/pkg/rule.py")
     isolate_script().swap(full)
     assert git(full, "rev-parse", "--is-shallow-repository") == "false"
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+@pytest.mark.parametrize("named", ["src/pkg/link.py", "src/pkg/folder"])
+def test_the_source_swap_writes_only_a_regular_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, named: str
+) -> None:
+    """A symlink at the ref would make the swap write its target path as the file, and a
+    folder has no content to write; both are refused before anything is written (#573).
+    """
+    origin = tmp_path / "origin"
+    (origin / "src" / "pkg" / "folder").mkdir(parents=True)
+    git(origin, "init", "-q", "-b", "main")
+    (origin / "src" / "pkg" / "folder" / "inner.py").write_text("B = 1\n", encoding="utf-8")
+    # a symlink stored by hand, so the test needs no symlink rights on Windows
+    blob = subprocess.run(
+        ["git", "hash-object", "-w", "--stdin"],  # noqa: S607
+        cwd=origin, input=b"../../pyproject.toml", check=True, capture_output=True,
+    ).stdout.decode().strip()  # fmt: skip
+    git(origin, "update-index", "--add", "--cacheinfo", f"120000,{blob},src/pkg/link.py")
+    git(origin, "add", "src")
+    git(origin, "commit", "-q", "-m", "shapes")
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "-q", "--no-checkout", origin.as_uri(), str(clone))
+    isolation_env(monkeypatch, SOURCE_REF="main", SOURCE_FILE=named)
+    with pytest.raises(SystemExit, match="not a regular file"):
+        isolate_script().swap(clone)
+    assert not (clone / named).exists()
 
 
 def test_a_unit_runner_runs_only_the_unit_tests_without_browser_options(
@@ -1296,6 +1363,12 @@ def test_unit_tests_reach_the_isolation_workflow_only_through_the_environment() 
     assert re.search(r"- uses: actions/cache@\S+ .*\n\s+if: matrix.browser != 'unit'", job)
     swap = re.search(r"- name: (.*source file.*)\n((?:\s{8}.+\n)+)", job)
     assert swap, "the source swap step"
+    assert "if: needs.plan.outputs.swap == 'true'" in swap[2]
+    assert "swap: ${{ steps.matrix.outputs.swap }}" in block(isolate, "  plan:")
+    # a run that swaps a source file must not publish its cache for other workflows
+    setup_uv = re.search(r"- uses: astral-sh/setup-uv@\S+ .*\n((?: {8,}.+\n)+)", job)
+    assert setup_uv, "setup-uv in the runs job"
+    assert "save-cache: false" in setup_uv[1]
     assert "SOURCE_REF: ${{ inputs.source_ref }}" in swap[2]
     assert "SOURCE_FILE: ${{ inputs.source_file }}" in swap[2]
     assert "isolate.py swap" in swap[2]
