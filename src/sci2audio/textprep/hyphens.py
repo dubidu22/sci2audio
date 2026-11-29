@@ -17,13 +17,14 @@ next line, the first rule that applies decides:
    ("development") or hyphenated ("pre-training"), wins; a tie keeps the hyphen.
 4. A compound by its look: *before* is one letter ("x-/axis"), ends in a capital ("PP-"),
    already holds a hyphen ("state-of-the-/art"), or *after* starts with a capital
-   ("non-/English"): keep the hyphen. A hyphen already in *before* counts before a
-   lower-case *after* only when *before*'s last part is a chain word ("state-of-the-",
-   "end-to-", German "Ende-zu-", #240); otherwise the word was split again
-   ("non-differen-/tiable", "Datenschutz-Grundverord-/nung", #423) and the rule goes on with
-   that last part. English only: a last part that starts with a capital counts as a chain
-   word ("non-English-/speaking"), as English prints a capital in a word only for a name;
-   German capitalises every noun ("Online-An-/gebot").
+   ("non-/English"): keep the hyphen. German (#240): a hyphen already in *before* counts
+   before a lower-case *after* only when *before*'s last part is a chain word ("Ende-zu-",
+   "Peer-to-"); otherwise the word was split again ("Datenschutz-Grundverord-/nung") and the
+   rule goes on with that last part. English (#423): the document's own spelling decides
+   instead; *before*'s last part, if no chain word, and a lower-case *after* are joined
+   only when the document prints them joined elsewhere, alone or inside a hyphenated word
+   ("non-differen-/tiable" when it prints "differentiable"), and not both as words of their
+   own; without that evidence the hyphen is kept ("root-mean-/square", "burn-in-/period").
 5. *before* is "self", or *after* is a word that mostly ends a compound (`SECOND_WORDS`):
    keep the hyphen. English only: German writes such compounds closed ("kontextabhängig").
    German only (#223): an adjective pair keeps the hyphen ("deutsch-/französischen"):
@@ -56,10 +57,10 @@ from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 HYPHENS = "-\u2010"  # hyphen-minus and HYPHEN
 SUSPENDED = frozenset({"and", "or", "nor"})  # "pre- and post-test"
 SELF = "self"
-# rule 4: the last part before the hyphen in "state-of-the-art", "end-to-end", "up-to-date",
-# "trial-and-error"; measured on the multi-hyphen compounds of web2a (#423). Not "in": a
-# split prefix ("semi-in-/finite") is far more often "in" than a chain is ("man-in-the-middle")
-CHAIN_WORDS_EN = frozenset({"to", "of", "the", "and", "on", "at", "by", "for", "or", "it"})
+# rule 4: the last part before the hyphen in "state-of-the-art", "end-to-end",
+# "man-in-the-middle"; never joined by the document's spelling ("semi-in-/finite" stays
+# hyphenated though the document prints "infinite", #423)
+CHAIN_WORDS_EN = frozenset({"to", "of", "the", "and", "on", "at", "by", "for", "or", "it", "in"})
 SECOND_WORDS = frozenset(
     {
         "based", "related", "specific", "dependent", "independent", "driven", "oriented",
@@ -84,7 +85,8 @@ class HyphenWords:
     # its last part is one of these, as printed; with `split_again` off it always counts
     split_again: bool = False
     chain_words: frozenset[str] = frozenset()
-    capital_chains: bool = False  # rule 4 (#423): a last part with a capital first counts too
+    # rule 4 (#423): a hyphenated *before* is joined only on the document's spelling
+    split_by_spelling: bool = False
     adjective_pairs: bool = False  # rule 5 (#223)
 
 
@@ -93,9 +95,8 @@ WORDS: dict[str, HyphenWords] = {
         SUSPENDED,
         frozenset({SELF}),
         SECOND_WORDS,
-        split_again=True,
         chain_words=CHAIN_WORDS_EN,
-        capital_chains=True,
+        split_by_spelling=True,
     ),
     # "Kinder-/und Jugendhilfe", "Ein-/oder Ausgang", "Haus-/noch Gartenarbeit" (#96);
     # "Kinder-/u. Jugendhilfe", "Lehr-/vs. Lernprozesse", "sowohl Lehr-/als auch Lernprozesse"
@@ -137,6 +138,9 @@ _BEFORE = re.compile(rf"{_CHAIN}\Z")
 _AFTER = re.compile(_CHAIN)
 _WORD = re.compile(rf"(?<![^\W\d_])(?<![{_ACCENT_CLASS}]){_CHAIN}")
 _MASKED_LINE_END = re.compile(rf"[{HYPHENS}\u00ad]\n")
+# a word split at a line end with what is glued to it ("non-differen-\ntiable"): none of its
+# parts is evidence ("differen" would be a part of its own, #423)
+_SPLIT_TOKEN = re.compile(rf"\S*[{HYPHENS}\u00ad]\n\S*")
 _TOKEN_BEFORE = re.compile(r"\S+\Z")
 _TOKEN_AFTER = re.compile(r"\S+")
 _LOOK_BACK = 200  # longest word looked at before a hyphen
@@ -154,12 +158,14 @@ class LineEndHyphenStep(TextStep):
         language = context.language.split("-", 1)[0].lower()
         words = WORDS[language]
         spelling: Counter[str] | None = None
+        parts: Counter[str] | None = None
         edits = []
         for index, block in enumerate(document.blocks):
             if block.kind in SKIPPED_KINDS or not _LINE_END.search(block.text):
                 continue
             if spelling is None:
                 spelling = printed_words(document)
+                parts = printed_parts(document) if words.split_by_spelling else None
             signs: frozenset[int] | None = None
             for match in _LINE_END.finditer(block.text):
                 sign_after = False
@@ -167,7 +173,9 @@ class LineEndHyphenStep(TextStep):
                     if signs is None:
                         signs = _signs_read(block.text)
                     sign_after = match.end() in signs
-                edit = self._decide(block.text, match.start(), index, spelling, words, sign_after)
+                edit = self._decide(
+                    block.text, match.start(), index, spelling, words, sign_after, parts
+                )
                 if edit is not None:
                     edits.append(edit)
         return edits
@@ -180,9 +188,11 @@ class LineEndHyphenStep(TextStep):
         spelling: Counter[str],
         words: HyphenWords,
         sign_after: bool = False,
+        parts: Counter[str] | None = None,
     ) -> Edit | None:
         """The edit for the hyphen at `hyphen` (a line break follows it), if any. With
-        `sign_after` a sign the German statistics step reads as words starts the next line."""
+        `sign_after` a sign the German statistics step reads as words starts the next line;
+        `parts` counts the parts of the printed words where rule 4 asks them (English)."""
         line_break = hyphen + 1
         previous = text[hyphen - 1 : hyphen]
         following = text[line_break + 1 : line_break + 2]
@@ -223,10 +233,11 @@ class LineEndHyphenStep(TextStep):
         last_part = re.split(f"[{HYPHENS}]", before)[-1]  # as printed
         chained = re.search(f"[{HYPHENS}]", before) is not None
         if chained and words.split_again:  # a capital after keeps it below anyway
-            # else split again (#240, #423)
-            chained = last_part in words.chain_words or (
-                words.capital_chains and last_part[:1].isupper()
-            )
+            chained = last_part in words.chain_words  # else split again (#240)
+        elif chained and parts is not None and last_part not in words.chain_words:
+            joined = _split_again_printed(last_before, first_after, parts)
+            if joined is not None:
+                return self._join(block, hyphen, before + after, f'the document prints "{joined}"')
         if (
             len(last_before) == 1
             or last_before[-1:].isupper()
@@ -316,6 +327,30 @@ def printed_words(document: Document) -> Counter[str]:
         text = _MASKED_LINE_END.sub("\x00", block.text)  # a split word is no evidence
         counts.update(_key(word) for word in _WORD.findall(text))
     return counts
+
+
+def printed_parts(document: Document) -> Counter[str]:
+    """How often each part of a printed word is printed, alone or inside a hyphenated word
+    ("non-differentiable" counts "non" and "differentiable"), outside words split at a line
+    end, keyed as `printed_words`."""
+    counts: Counter[str] = Counter()
+    for block in document.blocks:
+        text = _SPLIT_TOKEN.sub(" ", block.text)
+        for word in _WORD.findall(text):
+            counts.update(_key(word).split("-"))
+    return counts
+
+
+def _split_again_printed(last: str, first: str, parts: Counter[str]) -> str | None:
+    """The joined word if the document's spelling says `last` and `first` (around a line-end
+    hyphen after a hyphenated word) are one word split again (rule 4, English, #423): it
+    prints them joined and not both as words of their own."""
+    if len(last) < 2 or last[-1:].isupper() or not first[:1].islower():
+        return None
+    joined = _key(last + first)
+    if not parts[joined] or (parts[_key(last)] and parts[_key(first)]):
+        return None
+    return last + first
 
 
 def _key(word: str) -> str:
