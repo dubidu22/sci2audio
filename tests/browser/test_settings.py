@@ -7,7 +7,7 @@ from __future__ import annotations
 from playwright.sync_api import Page, expect
 from test_keyboard import press_on, tab_to
 
-from conftest import Live, check_axe, saving
+from conftest import Live, at_rest, check_axe, saving
 from sci2audio.app import JobSettings, load_settings, save_settings
 from sci2audio.textprep import Category
 from sci2audio.web.i18n import ANNOUNCE_COOKIE, COOKIE, KEYS_COOKIE, THEME_COOKIE
@@ -129,6 +129,8 @@ def test_the_keys_switch_saves_itself_and_every_page_carries_it(
     switch = page.get_by_role("switch", name="Keyboard shortcuts")
     expect(switch).to_be_checked()
     expect(page.locator("#keys-save-line")).to_be_hidden()
+    # a click while the page's fonts still arrived sent nothing in the WebKit shard (#1182)
+    at_rest(page)
     with saving(page, "/appearance"):
         switch.click()
     page.wait_for_url(live.url + "/settings")
@@ -140,6 +142,7 @@ def test_the_keys_switch_saves_itself_and_every_page_carries_it(
     page.keyboard.press("?")
     expect(page.locator("#keys")).to_be_hidden()
     page.goto(live.url + "/settings")
+    at_rest(page)
     with saving(page, "/appearance"):
         switch.click()
     page.wait_for_url(live.url + "/settings")
