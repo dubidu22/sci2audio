@@ -454,6 +454,11 @@ def test_a_gif_or_webp_is_known_by_its_bytes_and_never_a_cover() -> None:
             None,
             id="webp-lossless-bad-signature",
         ),
+        pytest.param(
+            _riff(b"VP8L", b"\x2f" + struct.pack("<I", 29 | 19 << 14 | 1 << 29) + bytes(4)),
+            None,
+            id="webp-lossless-unknown-version",
+        ),
         pytest.param(webp_extended(2560, 1600), (2560, 1600), id="webp-extended"),
         pytest.param(webp_extended(1 << 24, 1), (1 << 24, 1), id="webp-extended-largest"),
         pytest.param(webp_extended(30, 20)[:28], None, id="webp-extended-truncated"),
@@ -468,7 +473,13 @@ def test_a_gif_or_webp_size_comes_from_its_header(
 
 @given(st.binary(max_size=200))
 def test_any_bytes_after_a_gif_or_webp_start_give_a_size_or_none(data: bytes) -> None:
-    for start in (b"GIF89a", b"GIF87a", b"RIFF\x00\x00\x00\x00WEBPVP8 ", b"RIFF1234WEBPVP8L"):
+    for start in (
+        b"GIF89a",
+        b"GIF87a",
+        b"RIFF\x00\x00\x00\x00WEBPVP8 ",
+        b"RIFF1234WEBPVP8L",
+        b"RIFF1234WEBPVP8X",
+    ):
         size = pixel_size(start + data)
         assert size is None or (size[0] > 0 and size[1] > 0)
 
@@ -490,6 +501,34 @@ def test_a_gif_or_webp_is_held_to_the_cover_limits(
     make: Callable[[int, int], bytes], width: int, height: int, kept: bool
 ) -> None:
     assert small_enough(make(width, height)) is kept
+
+
+def _gif_of(frames: int, sub_blocks: int) -> bytes:
+    """A 2 x 2 GIF of `frames` frames, the first with `sub_blocks` one-byte sub-blocks."""
+    head = gif(2, 2, [])[:-1]
+    frame = b"\x2c" + struct.pack("<HHHHB", 0, 0, 2, 2, 0) + b"\x02"
+    first = frame + b"\x01\x00" * sub_blocks + b"\x00"
+    return head + first + (frame + b"\x01\x00\x00") * (frames - 1) + b"\x3b"
+
+
+def test_a_gif_walk_stops_at_its_caps() -> None:
+    """A hostile GIF of one-byte sub-blocks must not cost a request seconds (#581)."""
+    blocks, sub_blocks = cover_module.MAX_GIF_BLOCKS, cover_module.MAX_GIF_SUB_BLOCKS
+    assert (blocks, sub_blocks) == (10_000, 100_000)
+    # the graphic control extension that `gif` writes is a block and a sub-block too
+    assert pixel_size(_gif_of(blocks - 1, 1)) == (2, 2)
+    assert pixel_size(_gif_of(blocks, 1)) is None
+    assert pixel_size(_gif_of(1, sub_blocks - 3)) == (2, 2)
+    assert pixel_size(_gif_of(1, sub_blocks - 2)) is None
+
+
+def test_a_gif_of_the_largest_size_in_full_sub_blocks_is_read_quickly() -> None:
+    """What encoders write: 255-byte sub-blocks, within the sub-block cap at `MAX_COVER`."""
+    count = epub_module.MAX_COVER // 256
+    assert count < cover_module.MAX_GIF_SUB_BLOCKS
+    head = gif(2, 2, [])[:-1] + b"\x2c" + struct.pack("<HHHHB", 0, 0, 2, 2, 0) + b"\x02"
+    data = head + (b"\xff" + bytes(255)) * count + b"\x00\x3b"
+    assert pixel_size(data) == (2, 2)
 
 
 def test_a_gif_or_webp_cover_is_still_no_cover(tmp_path: Path) -> None:

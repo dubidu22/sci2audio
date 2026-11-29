@@ -30,6 +30,10 @@ _GIF_SIGNATURES = (b"GIF87a", b"GIF89a")
 # times the largest store size (2,560 x 1,600); 16-bit RGBA at 25 megapixels is 200 MB.
 MAX_COVER_PIXELS = 25_000_000
 MAX_COVER_SIDE = 10_000
+# A GIF's walk (#581): far more frames than an animated figure has, and enough sub-blocks
+# for a GIF of `MAX_COVER` bytes in full 255-byte sub-blocks, which encoders write
+MAX_GIF_BLOCKS = 10_000
+MAX_GIF_SUB_BLOCKS = 100_000
 # JPEG frame headers SOF0 to SOF15; C4 (Huffman tables), C8 (reserved) and CC (arithmetic
 # coding conditions) share the range but are not frames
 _FRAMES = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
@@ -148,41 +152,46 @@ def _jpeg_size(data: bytes) -> tuple[int, int] | None:
 def _gif_size(data: bytes) -> tuple[int, int] | None:
     """The canvas the frames are drawn on: the logical screen, grown to every frame that
     reaches past it (browsers grow it so); None without a whole first frame header. A
-    stream cut off after a frame gives what was read, as a browser shows that part."""
+    stream cut off after a frame gives what was read, as a browser shows that part.
+
+    Every frame must be read for its extent, so the walk follows the format: the 13-byte
+    header, an optional global colour table, then blocks until the trailer (0x3B): an
+    extension (0x21, a label, sub-blocks) or an image descriptor (0x2C, nine bytes, an
+    optional local colour table, the LZW code size, sub-blocks). Each sub-block is a length
+    byte and that many bytes, an empty one ends the run. A GIF of more than
+    `MAX_GIF_BLOCKS` blocks or `MAX_GIF_SUB_BLOCKS` sub-blocks gives None: a hostile file
+    of one-byte sub-blocks would otherwise cost each request seconds."""
     if len(data) < 13:
         return None
     width, height, flags = struct.unpack("<HHB", data[6:11])
-    at = 13 + (3 << ((flags & 7) + 1) if flags & 0x80 else 0)  # the global colour table
-    frames = 0
-    while at < len(data):
-        kind = data[at]
-        if kind == 0x3B:  # the trailer
-            break
-        if kind == 0x21:  # an extension: its label, then sub-blocks
-            at = _past_sub_blocks(data, at + 2)
-        elif kind == 0x2C:  # an image descriptor
+    at = 13 + (3 << ((flags & 7) + 1) if flags & 0x80 else 0)
+    frames = blocks = sub_blocks = 0
+    while 0 <= at < len(data) and data[at] != 0x3B:
+        blocks += 1
+        if blocks > MAX_GIF_BLOCKS:
+            return None
+        if data[at] == 0x21:
+            at += 2
+        elif data[at] == 0x2C:
             if at + 10 > len(data):
                 break
             left, top, w, h, local = struct.unpack("<HHHHB", data[at + 1 : at + 10])
             width, height = max(width, left + w), max(height, top + h)
             frames += 1
-            at += 10 + (3 << ((local & 7) + 1) if local & 0x80 else 0)
-            at = _past_sub_blocks(data, at + 1)  # after the LZW code size
+            at += 11 + (3 << ((local & 7) + 1) if local & 0x80 else 0)
         else:
             break
-        if at < 0:
-            break
+        while at < len(data):
+            sub_blocks += 1
+            if sub_blocks > MAX_GIF_SUB_BLOCKS:
+                return None
+            size = data[at]
+            at += 1 + size
+            if size == 0:
+                break
+        else:
+            break  # cut off inside the sub-blocks
     return (width, height) if frames else None
-
-
-def _past_sub_blocks(data: bytes, at: int) -> int:
-    """Where the sub-blocks from `at` end, after their empty block; -1 if cut off first."""
-    while at < len(data):
-        size = data[at]
-        at += 1 + size
-        if size == 0:
-            return at
-    return -1
 
 
 def _webp_size(data: bytes) -> tuple[int, int] | None:
@@ -198,6 +207,8 @@ def _webp_size(data: bytes) -> tuple[int, int] | None:
         if len(payload) < 5 or payload[0] != 0x2F:
             return None
         (bits,) = struct.unpack("<I", payload[1:5])
+        if bits >> 29:  # a version other than 0, which no decoder reads
+            return None
         return (bits & 0x3FFF) + 1, (bits >> 14 & 0x3FFF) + 1
     if chunk == b"VP8X":
         if len(payload) < 10:
