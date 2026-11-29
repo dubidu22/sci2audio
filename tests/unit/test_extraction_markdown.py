@@ -250,9 +250,12 @@ def test_notes_have_the_roles_an_epub_uses_and_marks_link_to_them() -> None:
     assert "↩" not in "".join(texts(content))  # no back-link arrow: it is not in the file
 
 
-def test_the_notes_close_with_lower_case_tags() -> None:
-    html = markdown_module._parser().render("Text.[^a]\n\n[^a]: First.\n")
-    assert html.endswith("</p>\n</li>\n</ol>\n</section>\n")
+def test_the_notes_close_and_nothing_is_read_after_them() -> None:
+    """Checked through the read, not the rendered HTML (#1047): the HTML parser lowercases
+    end tags, so how the renderer spells them does not matter, only that the note and the
+    notes end with nothing more to read."""
+    note = ("section", "role:doc-endnotes", "ol", "li", "#fn1", "role:doc-endnote", "p")
+    assert lines(read("Text.[^a]\n\n[^a]: First.\n")) == [("Text.1", ("p",)), ("First.", note)]
 
 
 def test_a_mark_without_a_note_stays_text() -> None:
