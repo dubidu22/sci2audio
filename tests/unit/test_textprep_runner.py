@@ -401,11 +401,11 @@ _ACCENT_PIECES = [
     "\u00b4", "\u00b8", "`", "``", "''", "'", "'s", " ", " ", ",", ".", ";", "(", ")", "=",
     "<", "-", "x", "X", "3", "3x", "00X", "\u00b2", "R", "Marasovic", "Smith", "M\u00fcller",
     "MIT", "i.e.", "e.g.", "cf.", "d.h.", "z.B.", "5\u00b0", "50 %", "5 \u20ac", "5 m",
-    # a citation with a space after it: one glued to the next word leaves an accent before
-    # it glued to that word, which composes onto it on a second run (#1329)
-    "(Marasovic\u00b4, 2019) ", "(Smith, 2019) ", "Marasovic\u00b4 (2019) ",
+    "(Marasovic\u00b4, 2019)", "(Smith, 2019) ", "Marasovic\u00b4 (2019) ",
     "Smith\u00b4's (2019) ", "(2019) ", "et al.", "and", "said", "https://a.org/x",
     "TeX ``quote''", *_CODE_PIECES,
+    # a unit or sign read as words before a bracket, and accents joined to a name (#1329)
+    "5 \u00b0C", "4\u00d7", "[2]", " [2]", "Garc\u00b4\u0131a", "s", "5 kg", "10 kHz",
 ]  # fmt: skip
 _PIECES = st.lists(st.sampled_from(_ACCENT_PIECES), max_size=4).map("".join)
 # the accents dropped after a letter: the acute, and those after an X read as times
@@ -413,10 +413,14 @@ _DROPPED = ["\u00b4", "\u00b8", "\u02d8", "\u00a8"]
 _LONE = re.compile("[" + "".join(ACCENTS) + "](?![^\\W_])")
 
 
-def _apart(text: str) -> str:
-    """An accent right before a letter or digit with a space between: it would compose onto
-    that letter, which is not this class (#1329), so the text keeps its other accents."""
-    return re.sub("([" + "".join(ACCENTS) + "])(?=[^\\W_])", "\\1 ", text)
+# A known limit (#1350): an accent right before another accent and a letter ("\u00b4\u00b8cf.",
+# "x =\u00a8\u00b4s"), or with a removed citation between ("\u00b4[2]\u00b8cf."), is judged
+# never stray, so it finds another neighbour on a second run once the accent after it is
+# dropped or joined to its letter. Pinned below as strict expected failures.
+_ACCENT_BEFORE_AN_ACCENT = re.compile(
+    "[" + "".join(ACCENTS) + "][" + "".join(ACCENTS) + "][^\\W\\d_]"
+)
+_BRACKET = re.compile(r" ?[(\[][^()\[\]]*[)\]]")
 
 
 # The one shape left out, a known limit (#1333): a sign another step reads ("=", "<"),
@@ -432,6 +436,8 @@ _SIGN_AFTER = re.compile("[ \t]*[=<>~\u00b1\u2248\u2264\u2265\u00d7]")
 
 def _not_the_known_limit(case: tuple[str, str]) -> bool:
     text, language = case
+    if _ACCENT_BEFORE_AN_ACCENT.search(_BRACKET.sub("", text)):
+        return False
     return not any(
         dropped_at(text, at, language) and not dropped_at(text, at)
         for at in range(len(text))
@@ -441,7 +447,7 @@ def _not_the_known_limit(case: tuple[str, str]) -> bool:
 
 @given(
     st.tuples(
-        st.tuples(_PIECES, st.sampled_from(_DROPPED), _PIECES).map("".join).map(_apart),
+        st.tuples(_PIECES, st.sampled_from(_DROPPED), _PIECES).map("".join),
         st.sampled_from(["en", "de"]),
     ).filter(_not_the_known_limit)
 )
@@ -450,6 +456,15 @@ def _not_the_known_limit(case: tuple[str, str]) -> bool:
 @example(("Marasovic\u00b4https://a.org/x", "en"))
 @example(("It is 5 m3\u00b4 here.", "en"))
 @example(("00X\u00b8 and Set `$HOME` first.", "en"))
+@example(("2X\u00b4s", "en"))  # #1329
+@example(("5 \u00b0C\u00b4 (2019)", "en"))  # #1329
+@example(("In 4\u00d7\u00b4 [2]", "en"))  # #1329
+@example(("5 m\u00b4 (2019)", "de"))  # #1329
+@example(("\u00b4z.B.", "de"))  # #1329
+@example(("\u00b4Marasovic (2019)", "en"))  # #1329
+@example(("(Marasovic\u00b4, 2019)Lee", "en"))  # #1329: a citation glued to the next word
+@example(("the 5 kg\u00b4s mass", "en"))  # #1329: an apostrophe after a unit
+@example(("die 5 m\u00b4s", "de"))  # #1329
 def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str, str]):
     text, language = case
     first, second = _two_runs(text, language)
@@ -473,6 +488,58 @@ def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str
 @pytest.mark.parametrize("text", ["5 m\u00b8=x", "5 m3\u00b4=x", "5 m3\u00b4 = 3", "5 m\u00b8 = 3"])
 def test_a_sign_after_an_accent_dropped_after_a_unit_reads_the_same_twice(text: str):
     first, second = _two_runs(text, "en")
+    assert first == second
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "known limit (#1350): an accent right before another accent and a letter is judged "
+        "never stray, so it finds another neighbour on a second run"
+    ),
+)
+@pytest.mark.parametrize("text", ["\u00b4\u00b8cf.-MIT", "x =\u00a8\u00b4s", "\u00b4[2]\u00b8cf."])
+def test_an_accent_before_an_accent_and_a_letter_reads_the_same_twice(text: str):
+    first, second = _two_runs(text, "en")
+    assert first == second
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "known limit (#1355): the units step judges a sign after a citation after a unit "
+        "from the printed unit, a second run from its words"
+    ),
+)
+def test_a_sign_after_a_citation_after_a_unit_reads_the_same_twice():
+    first, second = _two_runs("It is 5 \u00b0C (Smith, 2019) > 3x here.", "en")
+    assert first == second
+
+
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [("It is 5 \u00b0C (2019) > 3x here.", "en"), ("Es sind 5 m (2019) > 3x hier.", "de")],
+)
+def test_a_sign_after_a_year_after_a_measurement_reads_the_same_twice(text: str, language: str):
+    # the year is content, kept on both runs, so both runs compare after it (#1329)
+    first, second = _two_runs(text, language)
+    assert first == second
+    assert "(2019)" in first[0]
+
+
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [
+        ("[2]3x(Smith, 2019)", "en"),
+        ("[2]3x(M\u00fcller, 2019)", "de"),
+        ("z.B.(M\u00fcller, 2019)00X(Smith, 2019) ", "de"),
+    ],
+)
+def test_the_citations_the_units_step_asks_about_never_fail(text: str, language: str):
+    # the units step asks the citations step where a citation after "3x" goes, which must
+    # not ask the units step back about the "3" after "[2]", and may ask whether "z.B."
+    # reads its full stop (#1329)
+    first, second = _two_runs(text, language)
     assert first == second
 
 
