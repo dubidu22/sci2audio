@@ -65,6 +65,23 @@ OPERATORS_DE = {
 
 # S-de-6 (#796): the arrows of logic between two operands, which the voice does not read
 ARROWS_DE = {"⇒": "daraus folgt", "⇐": "folgt aus", "⇔": "genau dann, wenn"}
+# ... unless the text names the arrow (#867): after a word that introduces a symbol ("wobei
+# ⇒", "Der Pfeil ⇒", "Wir schreiben ⇒") or before a verb that says what it stands for ("⇒
+# bezeichnet", "⇒ steht für"). Lowercase
+NAMED_BEFORE_DE = frozenset(
+    {"wobei", "wo", "hier", "schreiben", "schreibt", "schreibe", "pfeil", "pfeile", "pfeils",
+     "symbol", "symbole", "symbols", "zeichen", "mit", "verwenden", "verwendet", "benutzen",
+     "benutzt"}
+)  # fmt: skip
+# an article before the arrow makes it a noun only before a capital ("das ⇒ Symbol"); before
+# a lowercase word it is a pronoun ending a clause ("Es regnet, das ⇒ nasse Straßen.")
+ARTICLES_DE = frozenset(
+    {"der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "eines"}
+)
+NAMED_AFTER_DE = frozenset(
+    {"bezeichnet", "bezeichnen", "markiert", "markieren", "steht", "stehen", "bedeutet",
+     "bedeuten", "ist", "meint", "kennzeichnet"}
+)  # fmt: skip
 
 # a German number: a decimal comma or point, or a thousands point ("1.234")
 _NUMBER = r"\d+(?:[.,]\d+)*"

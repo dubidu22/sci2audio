@@ -534,7 +534,10 @@ def test_angle_brackets_are_paired_within_their_reach(printed: str, said: str) -
     ("printed", "said"),
     [
         ("A\n⇒ B", "A ⇒ B"),  # a line start: a list bullet, even after a word
-        ("so ⇒ then", "so ⇒ then"),  # a prose word at the block start names the arrow
+        ("so ⇒ then", "so implies then"),  # between prose words too (#867)
+        ("where ⇒ marks", "where ⇒ marks"),  # a naming word at the block start
+        ("Here ⇒ is", "Here ⇒ is"),  # with a capital
+        ("so ⇒ den\u00adotes", "so ⇒ den\u00adotes"),  # a soft hyphen a second run drops
         ("foo_ab ⇒ marks", "foo_ab implies marks"),  # an identifier is no prose word
         ("aB ⇒ cd", "aB implies cd"),  # a capital after the first letter
         ("1ab ⇒ cd", "1ab implies cd"),  # a digit
@@ -597,9 +600,10 @@ def test_a_german_sign_leaves_the_space_beside_it() -> None:
         # a left arrow's tail is looked for 16 characters back
         ("←" + "−" * 15 + "= 3", "←" + "−" * 15 + " gleich 3"),
         ("←" + "−" * 16 + "= 3", "←" + "−" * 16 + "= 3"),
-        # a clock time is looked for 16 characters before "Uhr" (#970)
-        ("um 13:30 Uhr ⇒ Ende", "um 13:30 Uhr daraus folgt Ende"),
-        ("um 13:30" + " " * 13 + "Uhr ⇒ Ende", "um 13:30 Uhr ⇒ Ende"),
+        # a clock time is looked for 16 characters before "Uhr" (#970); past them "Uhr ⇒ ist"
+        # names the arrow (#867)
+        ("um 13:30 Uhr ⇒ ist", "um 13:30 Uhr daraus folgt ist"),
+        ("um 13:30" + " " * 13 + "Uhr ⇒ ist", "um 13:30 Uhr ⇒ ist"),
     ],
 )
 def test_german_signs_look_back_a_short_way(printed: str, said: str) -> None:
