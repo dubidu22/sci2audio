@@ -90,6 +90,17 @@ def read(text: str, kind: BlockKind = BlockKind.PARAGRAPH) -> str:
         ("1.00", "1 point 0 0"),
         ("CC BY 4.0", "CC BY 4 point 0"),
         ("1,234.50", "1,234 point 5 0"),
+        # ... but a label's or a version's parts are whole numbers (#150)
+        ("Section 3.10", "Section 3 point 10"),
+        ("Fig. 2.10", "Fig. 2 point 10"),
+        ("Sections 3.10, 3.20 and 4.10", "Sections 3 point 10, 3 point 20 and 4 point 10"),
+        ("Python 3.10", "Python 3 point 10"),
+        ("MATLAB 9.10 and SPSS 28.0", "MATLAB 9 point 10 and SPSS 28 point 0"),
+        ("section 3.10", "section 3 point 10"),
+        ("python 3.10", "python 3 point 1 0"),
+        ("a value of 3.10", "a value of 3 point 1 0"),
+        ("Python gave 2.50", "Python gave 2 point 5 0"),
+        ("Section 2 and 3.10", "Section 2 and 3 point 10"),
         # N5, N6 powers
         ("10⁶", "10 to the power of 6"),
         ("1.5 × 10⁻⁴", "1.5 × 10 to the power of minus 4"),

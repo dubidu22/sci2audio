@@ -169,6 +169,19 @@ _TRAILING_ZERO = re.compile(
     r"(?<![\w.,/^])(?<![^\W\d_]:)(?<!\d[\u2212-])(?P<whole>\d{1,3}(?:,\d{3})*|\d+)\.(?P<fraction>\d{0,3}0)"
     r"(?![\w]|[.,/]\d)"
 )
+# a label's or a version's parts are whole numbers, its zeros too ("Section 3.10" is "3 point
+# 10", #150): after a label word of the units step, alone or in a list of numbers after one
+# ("Sections 2 and 3.10"), or after a software name. Software is told by a short written list,
+# with its capitals, since "3.10" has the shape of a decimal; "R" is left out, a statistic's
+# letter too.
+_LABELLED = re.compile(
+    r"(?<![\w.])(?P<word>[^\W\d_][\w.]*)\s+"
+    r"(?:\d+(?:\.\d+)?(?:\s*,\s*|\s*&\s*|\s+(?:and|or)\s+|,\s*(?:and|or)\s+))*\Z"
+)
+_SOFTWARE = frozenset(
+    {"Python", "MATLAB", "Matlab", "Stata", "SPSS", "SAS", "Julia", "Java", "Perl", "Ruby"}
+    | {"PHP", "Mplus", "JASP", "jamovi", "Octave", "Mathematica", "Ubuntu", "macOS"}
+)
 
 # --- N5, N6 powers ---------------------------------------------------------------------------
 _POWER_OF_TEN = re.compile(r"(?<![\w.,^])(?P<base>10)(?P<exp>" + SUPER + ")")
@@ -728,15 +741,22 @@ def _plural(word: str) -> bool:
 def _trailing_zeros(text: str) -> list[Candidate]:
     found = []
     for match in _TRAILING_ZERO.finditer(text):
-        words = f"{match['whole']} point {' '.join(match['fraction'])}"
-        found.append(
-            Candidate(
-                *match.span(),
-                words,
-                f'"{match.group()}" read with its trailing zeros as "{words}"',
-            )
-        )
+        if _labelled(text, match.start()):
+            words = f"{match['whole']} point {match['fraction']}"
+            reason = f'"{match.group()}" read as a label or version, "{words}"'
+        else:
+            words = f"{match['whole']} point {' '.join(match['fraction'])}"
+            reason = f'"{match.group()}" read with its trailing zeros as "{words}"'
+        found.append(Candidate(*match.span(), words, reason))
     return found
+
+
+def _labelled(text: str, start: int) -> bool:
+    before = _LABELLED.search(text, max(0, start - WINDOW), start)
+    if before is None:
+        return False
+    word = before["word"]
+    return word in _SOFTWARE or word.lower() in words_of("units", "en").labels
 
 
 def _ratios(text: str) -> list[Candidate]:

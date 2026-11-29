@@ -690,6 +690,22 @@ blocks = [{ kind = "paragraph", text = "The mean was 2.50 and the slope 1.00, co
 expected = ["The mean was 2 point 5 0 and the slope 1 point 0 0, compared with .050 before."]
 
 [[case]]
+id = "label-and-version-numbers"
+audit = 0
+issue = 150
+goal = "After a label word or a software name a number's parts read as whole numbers, trailing zeros too: 'Section 3 point 10', 'Python 3 point 10'; a plain decimal keeps its trailing zeros (D-184)."
+blocks = [
+    { kind = "paragraph", text = "See Section 3.10, Figure 2.10, Table 3.10 and Eq. 2.10." },
+    { kind = "paragraph", text = "Figures 2.10 and 3.20 were run in Python 3.10 (version 1.10)." },
+    { kind = "paragraph", text = "The rod was 3.10 m long, a value of 3.10 in Section 2, and Python gave 2.50." },
+]
+expected = [
+    "See Section 3 point 10, Figure 2 point 10, Table 3 point 10 and Equation 2 point 10.",
+    "Figures 2 point 10 and 3 point 20 were run in Python 3 point 10 (version 1 point 10).",
+    "The rod was 3 point 1 0 metres long, a value of 3 point 1 0 in Section 2, and Python gave 2 point 5 0.",
+]
+
+[[case]]
 id = "powers"
 audit = 0
 issue = 67
