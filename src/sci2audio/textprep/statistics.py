@@ -64,6 +64,7 @@ from sci2audio.textprep.placeholders import read_as_prose
 from sci2audio.textprep.readings import Reading, Words, ending_at, readings_of
 from sci2audio.textprep.statistics_de import (
     ARROWS_DE,
+    ARTICLES_DE,
     NAMED_AFTER_DE,
     NAMED_BEFORE_DE,
     OPERATORS_DE,
@@ -128,12 +129,16 @@ ARROWS = {"⇒": "implies", "⇐": "is implied by", "⇔": "if and only if"}
 # ... whatever its operands are ("ab ⇒ ba", "sin ⇒ cos", "training ⇒ inference"), unless the
 # text names the arrow (#867): after a word that introduces a symbol ("where ⇒", "We write
 # ⇒", "The arrow ⇒") or before a verb that says what it stands for ("⇒ denotes", "⇒ is");
-# an article before it makes it a noun ("the ⇒"). Lowercase. A word list, not a test that
-# tells a symbol string from a word, as ruled for #867
+# an article before it makes it a noun ("the ⇒"), but "This ⇒ the claim" in a proof note
+# is "implies". Lowercase. A word list, not a test that tells a symbol string from a word,
+# as ruled for #867
 _NAMED_BEFORE = frozenset(
     {"where", "here", "write", "writes", "wrote", "written", "arrow", "arrows", "symbol",
-     "symbols", "sign", "signs", "notation", "denote", "denotes", "by", "the", "an", "this"}
+     "symbols", "sign", "signs", "notation", "denote", "denotes", "denoted", "by", "the", "an",
+     "use", "uses", "used", "using"}
 )  # fmt: skip
+# a second arrow named in one breath with the first ("The symbols ⇒ and ⇔ are used.")
+_NAMED_TOO = frozenset({"and", "or", "und", "oder"})
 _NAMED_AFTER = frozenset(
     {"denotes", "denote", "marks", "mark", "stands", "stand", "means", "represents",
      "indicates", "is"}
@@ -359,6 +364,7 @@ def _operators(
     tag_starts = [a for a, _ in tags]
     taken = 0  # where the last operator's span ended: two signs never share the space between
     read_end = -1  # where the last sign read as words ended: it is a word for the next sign
+    named_end = -1  # where the last arrow named in prose ended
     for match in _SIGN.finditer(plain):
         op = match.group()
         start, end = match.span()
@@ -387,8 +393,14 @@ def _operators(
             ):
                 continue  # a list bullet, an arrow at a line start: no sentence word
             if left != read_end and _named_in_prose(
-                plain, left, right_start, said_before=read_abbreviation, language=language
+                plain,
+                left,
+                right_start,
+                said_before=read_abbreviation,
+                language=language,
+                named_end=named_end,
             ):
+                named_end = end
                 continue  # "where ⇒ marks", "The arrow ⇒ denotes": the symbol itself
             words = arrows[_one_arrow(op)]
             span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop)
@@ -531,7 +543,13 @@ def _abbreviation_before(plain: str, left: int, language: str) -> str | None:
 
 
 def _named_in_prose(
-    plain: str, left: int, right_start: int, *, said_before: str | None = None, language: str = "en"
+    plain: str,
+    left: int,
+    right_start: int,
+    *,
+    said_before: str | None = None,
+    language: str = "en",
+    named_end: int = -1,
 ) -> bool:
     """True if an ordinary prose word ends at `left` and another starts at `right_start`
     and one of them names the arrow between them ("where ⇒ marks", "The arrow ⇒ denotes",
@@ -539,7 +557,9 @@ def _named_in_prose(
     ("A", "x", "α", "αXγ"). `said_before` is the words of an abbreviation read before the
     arrow, whose last word a second run sees there ("z. B. ⇒ Die" is "zum Beispiel ⇒ Die",
     #924). The "Uhr" of a German clock time with minutes is none: the numbers step reads
-    "13:30 Uhr" as "13 Uhr 30", so a second run sees the minutes before the arrow (#970)."""
+    "13:30 Uhr" as "13 Uhr 30", so a second run sees the minutes before the arrow (#970).
+    An arrow after "and" or "or" right after the arrow named before it, which ended at
+    `named_end`, is named with it ("The symbols ⇒ and ⇔ are used.")."""
     after = right_start
     while after < len(plain) and after - right_start < _PROSE_REACH and _in_word(plain[after]):
         after += 1
@@ -560,12 +580,22 @@ def _named_in_prose(
             and _CLOCK_WITH_MINUTES.search(plain, max(0, before - 16), before)
         ):
             return False
+        if (
+            0 <= named_end <= before
+            and _bare(word_before) in _NAMED_TOO
+            and plain[named_end:before].isspace()
+        ):
+            return True
     if not _prose_word(word_before):
         return False
+    german = _is_german(language)
     named_before, named_after = (
-        (NAMED_BEFORE_DE, NAMED_AFTER_DE) if _is_german(language) else (_NAMED_BEFORE, _NAMED_AFTER)
+        (NAMED_BEFORE_DE, NAMED_AFTER_DE) if german else (_NAMED_BEFORE, _NAMED_AFTER)
     )
-    return _bare(word_before) in named_before or _bare(word_after) in named_after
+    bare_before = _bare(word_before)
+    if german and bare_before in ARTICLES_DE and word_after[:1].isupper():
+        return True
+    return bare_before in named_before or _bare(word_after) in named_after
 
 
 def _bare(word: str) -> str:

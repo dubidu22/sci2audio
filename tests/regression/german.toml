@@ -3507,6 +3507,29 @@ expected = [
     "Das Symbol ⇐ ist die umgekehrte Implikation.",
 ]
 
+[[case]]
+id = "de-implication-arrows-named-by-use-in-pairs-and-after-articles"
+audit = 0
+issue = 867
+goal = "Ein Pfeil nach 'verwenden', 'verwendet', 'benutzen' oder 'benutzt' ist benannt und bleibt wie gedruckt, ebenso ein zweiter nach 'und' oder 'oder' direkt nach einem benannten ('Die Symbole ⇒ und ⇔ werden benutzt.'). Ein Artikel davor benennt ihn nur vor einem großgeschriebenen Wort ('das ⇒ Symbol'); vor einem kleingeschriebenen ist er ein Pronomen, und der Pfeil wird gelesen ('Es regnet, das ⇒ nasse Straßen.'). Beide Läufe stimmen überein (#867)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Wir verwenden ⇒ für die Implikation." },
+    { kind = "paragraph", text = "Hier wird benutzt ⇐ statt ⇒." },
+    { kind = "paragraph", text = "Die Symbole ⇒ und ⇔ werden benutzt." },
+    { kind = "paragraph", text = "Die Pfeile ⇒ oder ⇐ stehen hier." },
+    { kind = "paragraph", text = "Wir nennen das ⇒ Symbol der Implikation." },
+    { kind = "paragraph", text = "Es regnet, das ⇒ nasse Straßen." },
+]
+expected = [
+    "Wir verwenden ⇒ für die Implikation.",
+    "Hier wird benutzt ⇐ statt ⇒.",
+    "Die Symbole ⇒ und ⇔ werden benutzt.",
+    "Die Pfeile ⇒ oder ⇐ stehen hier.",
+    "Wir nennen das ⇒ Symbol der Implikation.",
+    "Es regnet, das daraus folgt nasse Straßen.",
+]
+
 # ---- #844 a four-digit number before a sign --------------------------------------------------
 
 [[case]]

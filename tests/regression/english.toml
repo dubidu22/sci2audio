@@ -3618,6 +3618,30 @@ expected = [
     "In logic ⇒ stands for implication.",
 ]
 
+[[case]]
+id = "implication-arrows-named-by-use-and-in-pairs"
+audit = 0
+issue = 867
+goal = "An arrow after a word of using a symbol ('use', 'uses', 'used', 'using', 'denoted') is named and stays as printed, and so is a second arrow after 'and' or 'or' right after a named one ('The symbols ⇒ and ⇔ are used.'). 'This' is no naming word: 'This ⇒ the claim' in a proof note reads 'implies'. Both runs agree (#867)."
+blocks = [
+    { kind = "paragraph", text = "We use ⇒ for implication." },
+    { kind = "paragraph", text = "It is denoted ⇒ here." },
+    { kind = "paragraph", text = "Using ⇐ we get it." },
+    { kind = "paragraph", text = "The symbols ⇒ and ⇔ are used." },
+    { kind = "paragraph", text = "The symbols ⇒ or ⇐ are used." },
+    { kind = "paragraph", text = "So A ⇒ B and ⇔ are." },
+    { kind = "paragraph", text = "This ⇒ the claim." },
+]
+expected = [
+    "We use ⇒ for implication.",
+    "It is denoted ⇒ here.",
+    "Using ⇐ we get it.",
+    "The symbols ⇒ and ⇔ are used.",
+    "The symbols ⇒ or ⇐ are used.",
+    "So A implies B and if and only if are.",
+    "This implies the claim.",
+]
+
 # ---- #652 nothing to speak: a lone dash, bullet, quote mark or bracket ------------------------
 
 [[case]]
