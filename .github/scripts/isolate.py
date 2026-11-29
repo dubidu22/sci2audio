@@ -132,7 +132,7 @@ def run() -> None:
             "-m", "browser", "--browser", browser, "--run-quarantined",
             "--output", str(out / f"run-{number}"), f"--junitxml={junit}", *ids,
         ]  # fmt: skip
-        code = subprocess.run(command, check=False).returncode  # noqa: S603 (no shell)
+        code = subprocess.run(command, check=False, env={**os.environ, "SHARD_PROBE": str(out / f"probe-{number}.txt")}).returncode  # noqa: S603 (no shell)
         found = results(junit)
         done += 1
         for name, ending in found.items():
