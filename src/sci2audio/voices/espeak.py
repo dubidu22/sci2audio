@@ -89,8 +89,10 @@ def check_espeak_data(folder: str | Path | None = None) -> str:
         handed = short
     size = len(os.fsencode(handed))
     if size > ESPEAK_PATH_LIMIT:
+        # the user knows the folder by its long name; the short one explains the byte count
+        named = str(path) if handed == str(path) else f"{path} (handed to espeak-ng as {handed})"
         raise ModelLoadError(
-            f"espeak-ng cannot use its data folder {handed}: the path is {size} bytes, "
+            f"espeak-ng cannot use its data folder {named}: the path is {size} bytes, "
             f"espeak-ng reads at most {ESPEAK_PATH_LIMIT} and would end the program (#663); "
             "install or check out sci2audio in a folder with a shorter path"
         )
