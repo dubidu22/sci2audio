@@ -30,6 +30,11 @@ SECOND_RUN_EXCEPTIONS: dict[str, str] = {
         "characters step makes it a plain letter, which a second run reads as a unit (as on "
         "main; the owner decides, #1082)"
     ),
+    "units-a-caret-power-after-a-true-minus": (
+        "the units step reads 's^-1' with a minus sign U+2212 as 'per second', but its edit "
+        "loses to the minus rule over that sign, so the numbers step reads the power on a "
+        "first run and the units step the letter on a second (as on main, #1363)"
+    ),
 }
 
 # cases whose utterances a second run cuts differently, each with the reason (#482). The

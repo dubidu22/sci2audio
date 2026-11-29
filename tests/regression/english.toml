@@ -1486,6 +1486,26 @@ blocks = [{ kind = "paragraph", text = "The 2x² term, 3x⁻² slope and 1x⁶ g
 expected = ["The 2x² term, 3x⁻² slope and 1x⁶ grew 3 times faster."]
 
 [[case]]
+id = "powers-after-an-abbreviation-or-a-unit"
+audit = 0
+issue = 564
+goal = "A letter's power after an abbreviation read as words ('e.g. x²') or after a unit the units step reads before it ('5 mg x²') is read on the first run, as a second run reads it after those words; a power the units step reads as part of a unit ('5 m²'), and one after a number ('e.g. 5 x²'), keep their reading; an 'x' read 'times' is no unit before a power ('The 2x m² here.' was '2 times m²', then '2 times m squared', #379's shape)."
+blocks = [
+    { kind = "paragraph", text = "Terms, e.g. x² and y." },
+    { kind = "paragraph", text = "We add 5 mg x² here." },
+    { kind = "paragraph", text = "Terms, e.g. 5 x² and y." },
+    { kind = "paragraph", text = "We add 5 m² here." },
+    { kind = "paragraph", text = "The 2x m² here." },
+]
+expected = [
+    "Terms, for example x squared and y.",
+    "We add 5 milligrams x squared here.",
+    "Terms, for example 5 x² and y.",
+    "We add 5 square metres here.",
+    "The 2 times m squared here.",
+]
+
+[[case]]
 id = "units-before-a-two-character-not-equal"
 audit = 0
 issue = 130
@@ -1683,6 +1703,46 @@ issue = 253
 goal = "An x glued before a times sign stays a letter, as one after it does: '5x×' read '5x times', and a second run read '5 times times'."
 blocks = [{ kind = "paragraph", text = "The factor 5x× 3 is wrong." }]
 expected = ["The factor 5x times 3 is wrong."]
+
+[[case]]
+id = "units-a-caret-power-on-a-one-letter-unit"
+audit = 0
+issue = 379
+goal = "A caret power on a one-letter unit after a number is the units step's, as its superscript is ('2 m^2' as '2 m²'): the numbers step read 'm squared', and a second run 'metres squared'. A letter's power with no number before it, and a unit's power printed as words, keep their reading."
+blocks = [
+    { kind = "paragraph", text = "2 m^2 here." },
+    { kind = "paragraph", text = "A 2 m^2 area." },
+    { kind = "paragraph", text = "2 m²." },
+    { kind = "paragraph", text = "A 2 m² area." },
+    { kind = "paragraph", text = "2 × m²." },
+    { kind = "paragraph", text = "s⁻² m²." },
+    { kind = "paragraph", text = "2 m squared." },
+    { kind = "paragraph", text = "Take x^2 here." },
+    { kind = "paragraph", text = "2 m^5 here." },
+    { kind = "paragraph", text = "2 m^(2) here." },
+    { kind = "paragraph", text = "2 A^2 here." },
+]
+expected = [
+    "2 square metres here.",
+    "A 2 square metre area.",
+    "2 square metres.",
+    "A 2 square metre area.",
+    "2 times m squared.",
+    "s to the power of minus 2 m squared.",
+    "2 metres squared.",
+    "Take x squared here.",
+    "2 metres to the power of 5 here.",
+    "2 metres squared here.",
+    "2 amperes squared here.",
+]
+
+[[case]]
+id = "units-a-caret-power-after-a-true-minus"
+audit = 0
+issue = 379
+goal = "A caret power after a minus sign U+2212 on a one-letter unit keeps the numbers step's reading, as before #379: the units step reads 's^−1' as 'per second', but its edit loses to the minus rule. A second run reads 'seconds' there (#1363)."
+blocks = [{ kind = "paragraph", text = "2 s^−1 here." }]
+expected = ["2 s to the power of minus 1 here."]
 
 [[case]]
 id = "citations-after-a-read-abbreviation-keep-the-sentence-end"

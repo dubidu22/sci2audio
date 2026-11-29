@@ -80,6 +80,7 @@ from sci2audio.textprep.placeholders import read_as_prose
 from sci2audio.textprep.readings import (
     Reading,
     Words,
+    ending_at,
     first_from,
     holding,
     readings_of,
@@ -196,14 +197,10 @@ _CARET = re.compile(
 _TIMES_TEN = re.compile(r"(?<=\d)\s*[×x]\s*(?P<base>10)(?P<exp>[\u2212-]\d{1,3})(?![\w.,⁺⁻^])")
 # not after a number and a space or line break ("5 m²", "5\nm²" are units, the units step's,
 # #445); a caret exponent before the space is no such number, since the caret rule may turn it
-# into a word ("x^2 x⁶"). After "." or "," only a space counts: "e.g.\nm²" is read as on
-# main, since its second run is #564's.
+# into a word ("x^2 x⁶"). After "." or "," and a space it is read only where a second run
+# finds no such sign there (`_after_sign`); a line break is no such space ("e.g.\nm²").
 _LETTER_POWER = re.compile(
-    r"(?<![\w/])(?<!(?<!\^)\d\s)(?<![.,] )(?P<base>[^\W\d_"
-    + SUPERSCRIPTS
-    + r"])(?P<exp>"
-    + SUPER
-    + r")"
+    r"(?<![\w/])(?<!(?<!\^)\d\s)(?P<base>[^\W\d_" + SUPERSCRIPTS + r"])(?P<exp>" + SUPER + r")"
     r"(?![\w" + SUPERSCRIPTS + "])"
 )
 # a unit chain after a number ("2 m s⁻¹", "3 W m⁻²"): the units step reads it (#68, D-178)
@@ -529,6 +526,17 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         )
         if match["base"].isalpha() and unit_read_after_per(plain, match.start("base"), "en"):
             continue  # "per m^2": the units step's ("per square metre", #230)
+        unit = holding(readings_of("units", text, "en"), match.start("base"))
+        if (
+            match["base"].isalpha()
+            and unit is not None
+            and unit.end >= end
+            and not exponent.startswith("\u2212")
+        ):
+            # "2 m^2": the units step's, as "2 m²" is ("2 square metres", #379); not a power
+            # the units step reads apart from its letter ("2 m^5" is "2 metres" and "^5"), nor
+            # one after a minus sign U+2212, whose "minus" that step's reading loses to (#1363)
+            continue
         if match["unit"] is not None and not unit_glued(plain, match.end(), "en"):
             continue  # "10^2m": the letter may go on the power, so it is left as printed
         words = _letter_power(exponent) if match["base"].isalpha() else None
@@ -538,8 +546,13 @@ def _powers(text: str, plain: str) -> list[Candidate]:
     for match in _LETTER_POWER.finditer(plain):
         if match["base"] in SQUARED_STATISTICS and match["exp"] == "²":
             continue
+        if _after_sign(text, match.start("base")):
+            continue
         before = text_before(plain, match.start("base"))
-        if _UNIT_CHAIN.search(before) or _UNIT_CHAIN_AFTER_FRACTION.search(before):
+        chain = _UNIT_CHAIN.search(before)
+        if chain and _unit_reads(text, match.start("base") - len(chain[0]), match.start("base")):
+            continue
+        if _UNIT_CHAIN_AFTER_FRACTION.search(before):
             continue
         if unit_read_after_per(plain, match.start("base"), "en"):
             continue  # "per m³": the units step's ("per cubic metre", #230)
@@ -557,6 +570,27 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         if base is None
         or not (_joined_before(text, base) or GLUED_MINUS.match(text, max(0, base - 2), base))
     ]
+
+
+def _after_sign(text: str, base: int) -> bool:
+    """True if a letter's power at `base` stands after "." or "," and a space that a second
+    run still finds there: an abbreviation read as words, such as "e.g." ("for example"),
+    leaves no full stop, so its power is read on both runs (#564)."""
+    if text[max(0, base - 2) : base] not in (". ", ", "):
+        return False
+    found = ending_at(readings_of("abbreviations", text, "en"), base - 1)
+    return found is None or found.words.rstrip()[-1:] in (".", ",")
+
+
+def _unit_reads(text: str, chain: int, base: int) -> bool:
+    """True if a letter's power at `base`, after the unit chain from `chain`, is left to the
+    units step: it reads the letter as a unit, or reads nothing in the chain, which a second
+    run then finds as printed. A chain whose units it reads as words without the letter
+    ("5 mg x²", "5 milligrams x²" next time) is none (#564)."""
+    found = readings_of("units", text, "en")
+    if holding(found, base) is not None:
+        return True
+    return not any(r.start < base and chain < r.end for r in found)
 
 
 def _letter_power(exponent: str) -> str | None:
