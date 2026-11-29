@@ -1955,14 +1955,30 @@ expected = [
 id = "de-citations-a-pair-of-numeric-citations-the-sentence-needs"
 audit = 0
 issue = 257
-goal = "Eine Klammer, die mit 'und' an eine gebrauchte gebunden ist, wird mitgelesen: 'Rauschen [12] und [13]' liest 'Rauschen Quellen 12 und 13' (D-668); 'zwischen' braucht seine Quellenangaben selbst, so liest 'zwischen [1] und [3]' 'zwischen Quellen 1 und 3' (#1298); mit 'oder' ebenso: 'Quellen 1 oder 3' (#622)."
+goal = "Ein Paar von Zahlenquellen mit 'und' als Einschub geht ganz, wie eine Liste von dreien: 'Es gilt [1] und [3] hier.' liest 'Es gilt hier.' (#624, vorher 'Quellen 1 und 3', D-668); Wörter, die zwei Glieder brauchen, brauchen das Paar: 'zwischen [1] und [3]' liest 'zwischen Quellen 1 und 3' (#1298), ebenso 'beide [1] und [3]' (#624); nach 'z. B.' und 'bspw.' bleibt ein Paar gelesen wie bisher, bis #1396 Einzelne und Listen dort klärt (#624, Review); mit 'oder' wie bisher: 'Quellen 1 oder 3' (#622)."
 language = "de"
 blocks = [
+    { kind = "paragraph", text = "Es gilt [1] und [3] hier." },
+    { kind = "paragraph", text = "Das Rauschen [12] und [13] ist gering." },
+    { kind = "paragraph", text = "Es gilt [1, 2] und [3] hier." },
+    { kind = "paragraph", text = "Beide [1] und [3] zeigen es." },
+    { kind = "paragraph", text = "Die beiden [1] und [3] zeigen es." },
+    { kind = "paragraph", text = "Es gilt z. B. [1] und [3]." },
+    { kind = "paragraph", text = "Es gilt bspw. [1] und [3]." },
+    { kind = "heading", text = "Es gilt [1] und [3]" },
     { kind = "paragraph", text = "Zwischen [1] und [3] liegt es." },
     { kind = "paragraph", text = "Es liegt zwischen [1] und [3]." },
     { kind = "paragraph", text = "Es gilt [1] oder [3] hier." },
 ]
 expected = [
+    "Es gilt hier.",
+    "Das Rauschen ist gering.",
+    "Es gilt hier.",
+    "Beide Quellen 1 und 3 zeigen es.",
+    "Die beiden Quellen 1 und 3 zeigen es.",
+    "Es gilt zum Beispiel Quellen 1 und 3.",
+    "Es gilt beispielsweise Quellen 1 und 3.",
+    "Es gilt",
     "Zwischen Quellen 1 und 3 liegt es.",
     "Es liegt zwischen Quellen 1 und 3.",
     "Es gilt Quellen 1 oder 3 hier.",
