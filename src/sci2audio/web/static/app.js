@@ -167,21 +167,27 @@ function say(said, focus) {
   if (focus) message.focus();
 }
 
-async function send(url, options) {
-  let response;
+async function answer(url, options) {
   try {
-    response = await fetch(url, Object.assign({ credentials: "same-origin" }, options));
+    return await fetch(url, Object.assign({ credentials: "same-origin" }, options));
   } catch (error) {
     throw new Error(tr("js.lost"));
   }
+}
+
+// shared with the download, which reads a file, not JSON, when it is not refused
+function refusal(response, data) {
+  const failure = new Error(data.message || response.statusText);
+  failure.kind = data.error;
+  failure.data = data;
+  failure.failure = failureOf(data.error, data.message || response.statusText);
+  return failure;
+}
+
+async function send(url, options) {
+  const response = await answer(url, options);
   const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const failure = new Error(data.message || response.statusText);
-    failure.kind = data.error;
-    failure.data = data;
-    failure.failure = failureOf(data.error, data.message || response.statusText);
-    throw failure;
-  }
+  if (!response.ok) throw refusal(response, data);
   return data;
 }
 
@@ -382,10 +388,13 @@ function librarySearch() {
 
 // ---- the Captures page (#398, ADR-008) ------------------------------------------------------
 // Filters the rows in place by type and document; the form itself still works (GET /captures).
-// Remove takes a capture out of its file at once and its row out of the page; the toast's
-// Undo puts it back (D-723 ruling 1): no struck-through row, no Restore. The changes go to
-// the server one at a time, in the order asked, as on the Listen page (#397), so an Undo
-// never runs before the removal it undoes has come back.
+// Remove takes a capture out of its file at once; the toast's Undo puts it back (D-723 ruling
+// 1). Its row stays in place, struck through, with Restore, until the page is left (#704):
+// the page holds the whole capture the removal answered, since nothing removed is kept on
+// disk, and Restore hands it back to be written where it was. A removed row is shown but not
+// counted, and no file holds it. The changes go to the server one at a time, in the order
+// asked, as on the Listen page (#397), so an Undo never runs before the removal it undoes
+// has come back.
 function capturesPage() {
   const root = document.getElementById("captures");
   const form = document.getElementById("capture-filters");
@@ -408,6 +417,7 @@ function capturesPage() {
   let undo = null; // what the toast's Undo does
   let back = null; // where the focus goes when the toast it is in goes away
   let toastTimer = 0;
+  const held = new Map(); // the page, not the disk, keeps what was removed (#704)
 
   const rowsOf = (group) => [...group.querySelectorAll(".capture-row")];
   const kept = (row) => row.dataset.gone === undefined;
@@ -423,7 +433,8 @@ function capturesPage() {
       const rows = rowsOf(group).filter(kept);
       let visible = 0;
       for (const row of rowsOf(group)) {
-        row.hidden = !kept(row) || !mine || (kind !== "all" && row.dataset.kind !== kind);
+        // a removed row stays where it was, so Restore is found where the capture was
+        row.hidden = !mine || (kind !== "all" && row.dataset.kind !== kind);
         if (!row.hidden) visible += 1;
       }
       if (mine) {
@@ -507,9 +518,9 @@ function capturesPage() {
   const urlOf = (row) =>
     `/api/v1/documents/${encodeURIComponent(row.dataset.document)}/captures/${row.dataset.capture}`;
 
-  async function call(url, method) {
+  async function call(url, options) {
     try {
-      return await send(url, { method });
+      return await send(url, options);
     } catch (error) {
       hideToast();
       say(explain(error), true);
@@ -517,42 +528,60 @@ function capturesPage() {
     }
   }
 
-  // the first action of the row shown after this one, or before it: where the focus goes
-  function neighbour(row) {
-    const shown = [...root.querySelectorAll(".capture-row")].filter((r) => !r.hidden && !r.closest("[hidden]"));
-    const at = shown.indexOf(row);
-    const next = shown[at + 1] || shown[at - 1];
-    return next ? next.querySelector("a, button") : null;
+  // no link: the capture it would play from is no longer saved
+  function strike(row, gone) {
+    row.classList.toggle("cancelled", gone);
+    if (gone) row.dataset.gone = "";
+    else delete row.dataset.gone;
+    row.querySelector(".cp-gone").hidden = !gone;
+    row.querySelector("button[data-remove]").hidden = gone;
+    row.querySelector("button[data-restore]").hidden = !gone;
+    const listen = row.querySelector(".cp-actions a");
+    if (listen) listen.hidden = gone;
   }
 
   async function remove(row) {
     if (!kept(row)) return;
-    const gone = await call(urlOf(row), "DELETE");
+    const gone = await call(urlOf(row), { method: "DELETE" });
     if (!gone) return;
     const focused = row.contains(document.activeElement);
-    back = neighbour(row);
-    row.dataset.gone = "";
+    held.set(row, gone.record);
+    strike(row, true);
+    back = row.querySelector("button[data-restore]");
     filter();
     tell(tr(`capture.removed_${gone.type}`), gone.type, () => restore(row));
-    // the button pressed went with its row: the focus goes to the Undo beside the words
-    if (focused) undoButton.focus();
+    // the row stays, so the focus stays where the button pressed was
+    if (focused) back.focus();
   }
 
-  async function restore(row) {
-    const capture = await call(`${urlOf(row)}/restore`, "POST");
-    if (!capture) return;
-    delete row.dataset.gone;
+  function putBack(row, capture) {
+    held.delete(row);
+    strike(row, false);
     filter();
     tell(tr("capture.restored"), capture.type);
     if (!row.hidden) row.querySelector("button[data-remove]").focus();
   }
 
+  // the toast's Undo asks the server, which keeps it only 10 minutes (D-723 ruling 1)
+  async function restore(row) {
+    if (kept(row)) return;
+    const capture = await call(`${urlOf(row)}/restore`, { method: "POST" });
+    if (capture) putBack(row, capture);
+  }
+
+  // a write that fails leaves the row struck through, so Restore can be tried again
+  async function writeBack(row) {
+    if (kept(row) || !held.has(row)) return;
+    const capture = await call(urlOf(row), json("PUT", held.get(row)));
+    if (capture) putBack(row, capture);
+  }
+
   root.addEventListener("click", (event) => {
-    const button = event.target.closest("button[data-remove]");
+    const button = event.target.closest("button[data-remove], button[data-restore]");
     if (!button) return;
     const row = button.closest(".capture-row");
     hideToast(); // the toast's Undo was for the change before this one
-    queue = queue.then(() => remove(row));
+    queue = queue.then(() => (button.dataset.remove ? remove(row) : writeBack(row)));
   });
   // drawn disabled: a click before this script ran would be lost (#350)
   for (const button of root.querySelectorAll("button[data-remove]")) button.disabled = false;
@@ -567,8 +596,11 @@ function capturesPage() {
 // changing the filters ends the question as kept. "Keep it" and Escape leave the file and
 // say so. A replace another program refused (it holds the file open, #990) names the file.
 // Copy beside the Markdown file puts that file's text on the clipboard (#1048) and leaves an
-// open question as it is (#1242); the page never reads the clipboard. Every state line has an icon and a word, and is a status line
-// for screen readers.
+// open question as it is (#1242); the page never reads the clipboard. Save as… (#1049) asks
+// the server, which opens the system's save dialog through the app window (the page names
+// no path: Cancel there leaves the state line as it was); in a plain browser it downloads
+// the same file under the same name. Every state line has an icon and a word, and is a
+// status line for screen readers.
 function captureExport(current) {
   const aside = document.getElementById("capture-export");
   const none = { shown() {} };
@@ -660,18 +692,70 @@ function captureExport(current) {
           ask.hidden = false;
           askTitle.focus();
         } else {
-          const said = explain(error);
-          let text = typeof said === "string" ? said : said.text;
-          if (error.kind === "export-file-held" && error.data && error.data.file) {
-            text = tr("export.held", { file: error.data.file }); // the one to close, by name
-          } else if (error.kind === "export-file-refused" && error.data && error.data.file) {
-            text = tr("export.refused", { file: error.data.file }); // the one to check (#1014)
-          }
-          tell("failed", "alert", {
-            text: `${tr("export.failed")} ${text}`,
-            details: typeof said === "string" ? "" : said.details,
-          });
+          failed(error);
         }
+      } finally {
+        busy = false;
+      }
+    }
+
+    // shared by Save and Save as…, so both name the file to close or check
+    function failed(error) {
+      const said = explain(error);
+      let text = typeof said === "string" ? said : said.text;
+      if (error.kind === "export-file-held" && error.data && error.data.file) {
+        text = tr("export.held", { file: error.data.file }); // the one to close, by name
+      } else if (error.kind === "export-file-refused" && error.data && error.data.file) {
+        text = tr("export.refused", { file: error.data.file }); // the one to check (#1014)
+      }
+      tell("failed", "alert", {
+        text: `${tr("export.failed")} ${text}`,
+        details: typeof said === "string" ? "" : said.details,
+      });
+    }
+
+    // fetched, not a link, so a refusal is said on the page instead of saved as a file
+    async function download(wanted) {
+      const query = new URLSearchParams({ format, type: wanted.type, document: wanted.document });
+      const response = await answer(`/api/v1/captures/file?${query}`);
+      if (!response.ok) throw refusal(response, await response.json().catch(() => ({})));
+      const named = /filename\*=UTF-8''([^;]+)/i.exec(response.headers.get("content-disposition") || "");
+      const file = named ? decodeURIComponent(named[1]) : `captures.${format}`;
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file;
+      link.hidden = true;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      return file;
+    }
+
+    async function saveAs() {
+      if (busy) return;
+      busy = true;
+      close();
+      const before = { kind: state.dataset.state, children: [...state.childNodes] };
+      tell("saving", "download", tr("export.saving"));
+      const wanted = current();
+      try {
+        if (aside.dataset.saveAs === "dialog") {
+          const body = { format, type: wanted.type, document: wanted.document };
+          const saved = await send("/api/v1/captures/save-as", json("POST", body));
+          if (saved.file) {
+            tell("saved", "check", tr("export.saved", { file: saved.file, folder: saved.folder }));
+          } else {
+            state.dataset.state = before.kind; // Cancel is no error: nothing to say
+            state.replaceChildren(...before.children);
+          }
+        } else {
+          const file = await download(wanted);
+          tell("saved", "check", tr("export.downloaded", { file }));
+        }
+      } catch (error) {
+        failed(error);
       } finally {
         busy = false;
       }
@@ -707,6 +791,9 @@ function captureExport(current) {
       save(null);
     });
     button.disabled = shownNow === 0; // drawn disabled: a click before this ran would be lost (#350)
+    const saveAsButton = document.getElementById(`export-save-as-${format}`);
+    saveAsButton.addEventListener("click", saveAs);
+    saveAsButton.disabled = shownNow === 0;
 
     const copy = document.getElementById(`export-copy-${format}`);
     if (!copy) continue;
@@ -763,7 +850,7 @@ function captureExport(current) {
       shownNow = n;
       shownFor = current();
       count.textContent = tr("export.count", { n });
-      for (const button of aside.querySelectorAll("button[data-export], button[data-copy]")) {
+      for (const button of aside.querySelectorAll("button[data-export], button[data-copy], button[data-save-as]")) {
         button.disabled = n === 0;
       }
     },

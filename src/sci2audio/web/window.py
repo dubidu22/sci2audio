@@ -11,6 +11,10 @@ Where there is no window engine (Linux, pywebview not installed, or WebView2 mis
 Windows) the app opens the interface in the default browser instead, launched as
 "browser": the rail gets a Quit item and the server stops by itself when idle (`Watch`).
 
+The window gives the server its save dialog (`NativeSaveDialog`, #1049): the Captures page's
+Save as… asks the server, which opens the system's dialog through this window. The page
+gets no bridge to Python (no `js_api`) and no dialog of its own.
+
 The app keeps a short start-up log (`config.app_log_file()`): when it started and stopped,
 its version, how it shows the interface and why it could not start. Nothing else is
 written to it: no requests, no start-up token, no file names (the privacy page says so).
@@ -37,7 +41,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Callable, MutableMapping, Sequence
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 import platformdirs
@@ -169,6 +173,36 @@ def close_strings(s: Strings) -> dict[str, str]:
     }
 
 
+FILE_TYPES = {"md": "Markdown", "csv": "CSV", "ris": "RIS"}
+"""The save dialog's file type for each export's extension, as pywebview writes one."""
+
+
+class NativeSaveDialog:
+    """The system's save dialog, opened through the window (pywebview's file dialog): the
+    `SaveDialog` the server asks for Save as… (#1049). It is called from the server's
+    request thread. On macOS pywebview hands the dialog to the GUI thread and waits for it;
+    on Windows its winforms engine shows the dialog on the calling thread and answers None
+    for any failure there, so a dialog that failed reads as Cancel (logged at debug level,
+    never with the path). The dialog asks before an existing file is chosen (NSSavePanel
+    on macOS, the Windows save dialog's overwrite prompt)."""
+
+    def __init__(self, webview: Any, window: Any) -> None:
+        self.webview = webview
+        self.window = window
+
+    def ask(self, name: str) -> Path | None:
+        save = self.webview.FileDialog.SAVE
+        extension = PurePath(name).suffix.lstrip(".")
+        types = (f"{FILE_TYPES[extension]} (*.{extension})",) if extension in FILE_TYPES else ()
+        chosen = self.window.create_file_dialog(save, save_filename=name, file_types=types)
+        if isinstance(chosen, (list, tuple)):  # the engines answer a text or a sequence
+            chosen = chosen[0] if chosen else None
+        if not chosen:  # Cancel, or on Windows a failure the engine swallowed
+            log.debug("the save dialog answered nothing")
+            return None
+        return Path(chosen)
+
+
 class AppWindow:
     """One window on one running server. `webview` is the pywebview module (tests pass a
     fake); `server` the `Background` server whose start link the window opens.
@@ -216,6 +250,7 @@ class AppWindow:
         )
         self.window.events.closing += self.closing
         self.window.events.loaded += self.loaded
+        self.server.state.save_dialog = NativeSaveDialog(self.webview, self.window)
         storage = webview_storage()
         storage.mkdir(parents=True, exist_ok=True)
         self.webview.start(private_mode=False, storage_path=str(storage))

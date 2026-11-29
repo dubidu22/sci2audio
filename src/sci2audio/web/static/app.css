@@ -447,6 +447,14 @@ button.play svg { fill: currentColor; stroke: none; }
 .capture-group .capture-row > .flag { top: 14px; }
 .capture-group .cp-text { font-size: 15.5px; }
 .capture-group .cp-actions a.btn { text-decoration: none; }
+/* a removed capture until the page is left (#704, DESIGN.md "Cancels"): in
+   place, struck through in pencil, its rule dashed ("not here"), with Restore beside it */
+.capture-group .capture-row.cancelled { border-bottom-style: dashed; border-bottom-color: var(--rule-strong); }
+.capture-row.cancelled .cp-text, .capture-row.cancelled .cp-note { text-decoration: line-through; color: var(--pencil); }
+.capture-row.cancelled > .flag { opacity: .55; }
+.view .capture-row .cp-gone { color: var(--pencil); font-size: 13px; margin: 6px 0 0; }
+.view .capture-row .cp-gone svg.i { vertical-align: -3px; margin-right: 4px; }
+.capture-row .cp-gone[hidden], .capture-row .cp-actions [hidden] { display: none; }
 /* the files (#399): the design's export column beside the list from 1280 px, under it
    below; each target a card, its state an icon and a word, never a highlighter colour */
 .capview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: start; }

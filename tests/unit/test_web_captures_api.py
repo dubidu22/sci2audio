@@ -373,3 +373,159 @@ def test_the_sounds_switch_is_on_until_switched_off(listening: dict[str, Any]) -
     assert 'data-sounds="on"' not in client.get(f"/documents/{doc}/listen").text
     client.get("/appearance", params={"sounds": "loud", "back": "/settings"})
     assert client.cookies.get("sci2audio-sounds") == "off"  # anything else is not kept
+
+
+# ---- Restore from the Captures page (#704) -----------------------------------------------------
+
+
+def test_a_removal_answers_the_whole_capture_and_its_place_for_restore(
+    listening: dict[str, Any],
+) -> None:
+    client, doc, work = listening["client"], listening["doc"], listening["work"]
+    note = listening["ids"]["note"]
+    stored = next(c for c in file_of(work)["captures"] if c["id"] == note)
+    removed = client.delete(f"/api/v1/documents/{doc}/captures/{note}").json()
+    record = removed["record"]
+    assert record["at"] == 1
+    assert {k: v for k, v in record.items() if k not in ("at", "seal")} == {
+        k: v for k, v in stored.items() if k != "id"
+    }
+    assert "Ask Sam." not in (work / CAPTURES).read_text(encoding="utf-8")
+
+
+def test_restore_writes_it_back_identical_long_after_undo_but_never_after_a_restart(
+    listening: dict[str, Any],
+) -> None:
+    client, doc, clock = listening["client"], listening["doc"], listening["clock"]
+    work, config = listening["work"], listening["config"]
+    url = f"/api/v1/documents/{doc}/captures"
+    for kind in ("note", "mark"):
+        removed = client.delete(f"{url}/{listening['ids'][kind]}").json()
+        clock.advance(UNDO_SECONDS * 3)  # the toast's Undo is long gone
+        late = client.post(f"{url}/{removed['id']}/restore")
+        assert late.json()["error"] == "undo-expired"
+        back = client.put(f"{url}/{removed['id']}", json=removed["record"])
+        assert (back.status_code, back.json()) == (200, removed)
+        assert (work / CAPTURES).read_bytes() == listening["bytes"]
+    removed = client.delete(f"{url}/{listening['ids']['quote']}").json()
+    without = (work / CAPTURES).read_bytes()
+    again = program(create_app(config, clock=FakeClock()), config)  # a new server run
+    late = again.put(f"{url}/{removed['id']}", json=removed["record"])
+    assert (late.status_code, late.json()["error"]) == (422, "restore-unsealed")  # its own key
+    assert (work / CAPTURES).read_bytes() == without
+    back = client.put(f"{url}/{removed['id']}", json=removed["record"])
+    assert back.status_code == 200, back.text
+    twice = client.put(f"{url}/{removed['id']}", json=removed["record"])
+    assert twice.status_code == 200  # there as it is: nothing changes
+    assert (work / CAPTURES).read_bytes() == listening["bytes"]
+
+
+def test_restore_writes_only_a_sealed_record_this_run_removed(listening: dict[str, Any]) -> None:
+    """The page holds the record, so the server seals it: a record a page made up, one
+    changed in any field, one for another id or document, or one without its seal is
+    refused, and the file is left as it is (#704)."""
+    client, doc, work = listening["client"], listening["doc"], listening["work"]
+    url = f"/api/v1/documents/{doc}/captures"
+    removed = client.delete(f"{url}/{listening['ids']['note']}").json()
+    record = removed["record"]
+    assert len(record["seal"]) == 64
+    flipped = "1" if record["seal"][-1] == "0" else "0"  # always another seal, never the same
+    without = (work / CAPTURES).read_bytes()
+    forged = {
+        "type": "note",
+        "created": "yesterday",
+        "changed": "yesterday",
+        "anchor": {"block": 999999, "start": 0, "end": 5, "text": "Never said."},
+        "text": "Invented.",
+        "at": 0,
+    }
+    refused = [
+        ("e" * 16, forged),  # a capture never removed
+        ("e" * 16, {**forged, "seal": "0" * 64}),
+        (removed["id"], {k: v for k, v in record.items() if k != "seal"}),
+        (removed["id"], {**record, "text": "Changed."}),
+        (removed["id"], {**record, "created": "yesterday"}),
+        (removed["id"], {**record, "at": 2}),
+        (removed["id"], {**record, "anchor": {**record["anchor"], "block": 999999}}),
+        (removed["id"], {**record, "seal": record["seal"][:-1] + flipped}),
+        (listening["ids"]["mark"], record),  # another id
+    ]
+    for capture_id, body in refused:
+        answer = client.put(f"{url}/{capture_id}", json=body)
+        assert (answer.status_code, answer.json()["error"]) == (422, "restore-unsealed"), body
+    assert (work / CAPTURES).read_bytes() == without
+    other = make(client, name="other.pdf")["doc"]["id"]
+    elsewhere = client.put(f"/api/v1/documents/{other}/captures/{removed['id']}", json=record)
+    assert elsewhere.json()["error"] == "restore-unsealed"  # sealed for its own document
+    huge = {**record, "anchor": {**record["anchor"], "text": "x" * 3_000_000}}
+    too_big = client.put(f"{url}/{removed['id']}", json=huge)
+    assert too_big.status_code in (413, 422)
+    assert too_big.json()["error"] in ("too-large", "invalid"), too_big.text
+    assert client.put(f"{url}/{removed['id']}", json=record).status_code == 200
+    assert (work / CAPTURES).read_bytes() == listening["bytes"]
+
+
+def test_restore_refuses_what_the_file_cannot_hold_and_a_sentence_captured_again(
+    listening: dict[str, Any],
+) -> None:
+    client, doc, data = listening["client"], listening["doc"], listening["data"]
+    work = listening["work"]
+    url = f"/api/v1/documents/{doc}/captures"
+    removed = client.delete(f"{url}/{listening['ids']['mark']}").json()
+    without = (work / CAPTURES).read_bytes()
+    record = removed["record"]
+    for wrong in (
+        {**record, "type": "card"},
+        {**record, "text": "x"},  # a mark holds no text
+        {**record, "anchor": {**record["anchor"], "start": 9, "end": 2}},
+        {**record, "anchor": {**record["anchor"], "text": ""}},
+        {**record, "created": "x" * 41},
+        {**record, "at": -1},
+        {**record, "extra": 1},
+    ):
+        answer = client.put(f"{url}/{removed['id']}", json=wrong)
+        assert answer.status_code == 422, (wrong, answer.text)
+    assert client.put(f"{url}/not-an-id", json=record).status_code == 422
+    assert (work / CAPTURES).read_bytes() == without
+    capture(client, doc, "mark", listening["chunks"][0], data["audiobook"])
+    clash = client.put(f"{url}/{removed['id']}", json=record)
+    assert (clash.status_code, clash.json()["error"]) == (409, "captured-again")
+
+
+def test_a_restore_that_cannot_be_written_says_so_and_leaves_the_file(
+    listening: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sci2audio.app import captures as app_captures
+
+    client, doc, work = listening["client"], listening["doc"], listening["work"]
+    url = f"/api/v1/documents/{doc}/captures"
+    removed = client.delete(f"{url}/{listening['ids']['quote']}").json()
+    without = (work / CAPTURES).read_bytes()
+
+    def full(texts: Any, *, overwrite: bool) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(app_captures, "write_texts", full)
+        failed = client.put(f"{url}/{removed['id']}", json=removed["record"])
+    assert (failed.status_code, failed.json()["error"]) == (503, "captures-not-saved")
+    assert (work / CAPTURES).read_bytes() == without
+    back = client.put(f"{url}/{removed['id']}", json=removed["record"])
+    assert back.status_code == 200
+    assert (work / CAPTURES).read_bytes() == listening["bytes"]
+
+
+def test_restore_needs_the_token_and_the_origin(listening: dict[str, Any]) -> None:
+    from fastapi.testclient import TestClient
+    from web_helpers import ORIGIN
+
+    app, config, doc = listening["app"], listening["config"], listening["doc"]
+    client = listening["client"]
+    url = f"/api/v1/documents/{doc}/captures/{listening['ids']['quote']}"
+    record = client.delete(url).json()["record"]
+    without = (listening["work"] / CAPTURES).read_bytes()
+    assert TestClient(app, base_url=ORIGIN).put(url, json=record).status_code == 401
+    foreign = browser(app, config).put(url, json=record, headers={"Origin": "http://evil.test"})
+    assert foreign.status_code == 403
+    assert browser(app, config).put(url, json=record).status_code == 403  # a cookie alone
+    assert (listening["work"] / CAPTURES).read_bytes() == without

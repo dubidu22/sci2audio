@@ -131,7 +131,9 @@ def rows(root: Node, shown: bool = True) -> list[dict[str, Any]]:
                 "at": at[0].text if at else "",
                 "state": state[0].text if state else "",
                 "listen": [a.attrs.get("href") for a in row.all(tag="a")],
-                "remove": [b.text for b in row.all(tag="button")],
+                # the buttons shown; Restore waits hidden until a removal (#704)
+                "remove": [b.text for b in row.all(tag="button") if "hidden" not in b.attrs],
+                "restore": [b.text for b in row.all(tag="button") if "hidden" in b.attrs],
             }
         )
     return found
@@ -499,6 +501,7 @@ def test_the_page_in_german(studied: dict[str, Any]) -> None:
     labels = {r["label"] for r in rows(root)}
     assert labels == {"Notiz", "Zitat zum Belegen", "Marke"}
     assert {b for r in rows(root) for b in r["remove"]} == {"Entfernen"}
+    assert {b for r in rows(root) for b in r["restore"]} == {"Wiederherstellen"}
     nav = root.by_id("nav-captures")
     assert nav is not None
     assert nav.text == "Fundstücke"

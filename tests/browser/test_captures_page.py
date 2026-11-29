@@ -1,14 +1,17 @@
 """The Captures page (#398, ADR-008): every document's captures as ruled rows with a hanging
-flag, the filters by type and document, Remove with Undo in the toast (no struck-through
-row), "Listen from here", "Not read in this audiobook" and "Not found", by keyboard, with
-axe in light, dark and German, reduced motion and the highlighter rule."""
+flag, the filters by type and document, Remove with Undo in the toast and the removed row
+struck through in place with Restore until the page is left (#704), "Listen from here",
+"Not read in this audiobook" and "Not found", by keyboard, with axe in light, dark and
+German, reduced motion and the highlighter rule."""
 
 from __future__ import annotations
 
+import errno
 import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from playwright.sync_api import Page, expect
 from test_player import make_audiobook, paused
 
@@ -104,12 +107,12 @@ def test_the_page_filters_removes_with_undo_and_opens_the_player_there(
     # by document
     page.locator("#capture-from").select_option(made["document"])
     expect(shown(page)).to_have_count(3)
-    # Remove takes the row out at once; the toast's Undo puts it back
+    # Remove takes the capture out of its file at once; its row stays, struck through, and
+    # the toast's Undo puts it back (#704 keeps D-723 ruling 1's toast)
     row = page.locator(f"#capture-{ids['quote']}")
     row.get_by_role("button", name="Remove").click()
-    expect(row).to_be_hidden()
-    struck = page.locator(".capture-row.cancelled, .capture-row s, .capture-row del")
-    expect(struck).to_have_count(0)  # no struck-through row (ADR-008 2.1 item 6)
+    expect(row).to_have_class("capture-row cancelled")
+    expect(row.get_by_role("button", name="Restore")).to_be_visible()
     expect(said(page)).to_have_text("Quote removed.")
     expect(page.locator("#message")).to_have_text("Quote removed.")  # for screen readers
     expect(page.locator("#capture-toast-flag")).to_have_class("flag f-quote")
@@ -119,7 +122,8 @@ def test_the_page_filters_removes_with_undo_and_opens_the_player_there(
     page.locator("#capture-undo").click()
     expect(said(page)).to_have_text("Put back.")
     expect(page.locator("#capture-undo")).to_be_hidden()
-    expect(row).to_be_visible()
+    expect(row).to_have_class("capture-row")
+    expect(row.get_by_role("button", name="Restore")).to_be_hidden()
     expect(page.locator('[data-count="quote"]')).to_have_text("1")
     assert ids["quote"] in stored(path)
     # Listen from here: the player opens at that sentence, paused
@@ -151,12 +155,20 @@ def test_the_page_by_keyboard(signed_in: Page, live: Live) -> None:
     page.keyboard.press(key)
     expect(note.get_by_role("button", name="Remove")).to_be_focused()
     page.keyboard.press("Enter")
-    expect(note).to_be_hidden()
-    undo = page.locator("#capture-undo")
-    expect(undo).to_be_focused()  # the button pressed went with its row
+    expect(note).to_have_class("capture-row cancelled")
+    restore = note.get_by_role("button", name="Restore")
+    expect(restore).to_be_focused()  # in the place of the button pressed (#704)
     page.keyboard.press("Enter")
-    expect(note).to_be_visible()
+    expect(note).to_have_class("capture-row")
     expect(note.get_by_role("button", name="Remove")).to_be_focused()
+    expect(said(page)).to_have_text("Put back.")
+    # the toast's Undo is reached by keyboard too
+    page.keyboard.press("Enter")
+    expect(restore).to_be_focused()
+    undo = page.locator("#capture-undo")
+    undo.focus()
+    page.keyboard.press("Enter")
+    expect(note).to_have_class("capture-row")
     expect(said(page)).to_have_text("Put back.")
 
 
@@ -257,6 +269,10 @@ def test_axe_in_light_dark_and_german_with_the_toast(signed_in: Page, live: Live
     row.get_by_role("button", name="Entfernen").click()
     expect(said(page)).to_have_text("Zitat entfernt.")
     expect(page.locator("#capture-undo")).to_have_text("Rückgängig")
+    expect(row.get_by_role("button", name="Wiederherstellen")).to_be_visible()
+    expect(row.locator(".cp-gone")).to_have_text(
+        "Entfernt. Wiederherstellen holt es zurück, solange diese Seite offen ist."
+    )
     check_axe(page, "captures, German")
     page.set_extra_http_headers({})
 
@@ -323,3 +339,138 @@ def test_at_1440_and_1280_px_and_narrower_nothing_scrolls_sideways(
     page.emulate_media(color_scheme="light")
     page.set_extra_http_headers({})
     page.set_viewport_size({"width": 1280, "height": 720})
+
+
+# ---- Restore (#704) ----------------------------------------------------------------------------
+
+
+def look(page: Page, capture_id: str) -> dict[str, str]:
+    """How the row's sentence and rule are drawn."""
+    found: dict[str, str] = page.evaluate(
+        """(id) => {
+            const row = document.getElementById(`capture-${id}`);
+            const text = getComputedStyle(row.querySelector('.cp-text'));
+            return {line: text.textDecorationLine, rule: getComputedStyle(row).borderBottomStyle};
+        }""",
+        capture_id,
+    )
+    return found
+
+
+def test_a_removed_capture_stays_struck_through_and_restore_writes_it_back(
+    signed_in: Page, live: Live
+) -> None:
+    """Removed from the file at once; shown in place, struck through with a dashed rule,
+    left out of the counts and the files; Restore writes it back as it was, in its place,
+    also long after the toast is gone, and a reload shows it (#704)."""
+    page = signed_in
+    made = captured(page, live)
+    ids, path = made["ids"], made["file"]
+    before = path.read_bytes()
+    open_captures(page)
+    note = page.locator(f"#capture-{ids['note']}")
+    assert look(page, ids["note"]) == {"line": "none", "rule": "solid"}
+    note.get_by_role("button", name="Remove").click()
+    expect(note).to_have_class("capture-row cancelled")
+    assert ids["note"] not in stored(path)  # nothing removed stays on disk
+    assert "Ask Sam." not in path.read_text(encoding="utf-8")
+    assert look(page, ids["note"]) == {"line": "line-through", "rule": "dashed"}
+    expect(note.locator(".cp-note")).to_have_text("Ask Sam.")  # shown as it was
+    expect(note.locator(".cp-gone")).to_have_text(
+        "Removed. Restore puts it back while this page is open."
+    )
+    expect(note.get_by_role("button", name="Remove")).to_be_hidden()
+    expect(note.get_by_role("link", name="Listen from here")).to_be_hidden()
+    expect(shown(page)).to_have_count(3)  # in place
+    expect(page.locator('[data-count="note"]')).to_have_text("0")  # but not counted
+    expect(page.locator('[data-count="all"]')).to_have_text("2")
+    expect(page.locator("#captures-summary")).to_have_text("2 captures from 1 document")
+    expect(page.locator("#export-count")).to_have_text("Saves the 2 captures shown.")
+    # by type: shown with its kind, still not counted
+    page.locator('.cap-kinds button[data-kind="note"]').click()
+    expect(shown(page)).to_have_count(1)
+    expect(page.locator("#export-save-md")).to_be_disabled()  # nothing to save
+    page.locator('.cap-kinds button[data-kind="all"]').click()
+    page.evaluate("() => document.getElementById('capture-toast').hidden = true")  # gone
+    note.get_by_role("button", name="Restore").click()
+    expect(note).to_have_class("capture-row")
+    expect(said(page)).to_have_text("Put back.")
+    assert path.read_bytes() == before  # the same record, in its place
+    expect(page.locator('[data-count="note"]')).to_have_text("1")
+    expect(page.locator("#export-count")).to_have_text("Saves the 3 captures shown.")
+    page.reload()
+    page.wait_for_load_state("load")
+    expect(page.locator(f"#capture-{ids['note']} .cp-note")).to_have_text("Ask Sam.")
+    expect(page.locator(".capture-row.cancelled")).to_have_count(0)
+
+
+def test_after_a_reload_a_removed_capture_is_gone_and_no_restore_is_offered(
+    signed_in: Page, live: Live
+) -> None:
+    page = signed_in
+    made = captured(page, live)
+    ids = made["ids"]
+    open_captures(page)
+    page.locator(f"#capture-{ids['mark']}").get_by_role("button", name="Remove").click()
+    expect(page.locator(f"#capture-{ids['mark']}")).to_have_class("capture-row cancelled")
+    page.reload()
+    page.wait_for_load_state("load")
+    expect(page.locator(f"#capture-{ids['mark']}")).to_have_count(0)
+    expect(page.get_by_role("button", name="Restore")).to_have_count(0)
+    expect(shown(page)).to_have_count(2)
+    page.locator("#nav-library").click()  # left and come back: the same
+    open_captures(page)
+    expect(page.locator(f"#capture-{ids['mark']}")).to_have_count(0)
+
+
+def test_a_restore_that_cannot_be_written_says_so_and_stays_struck_through(
+    signed_in: Page, live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fault injection (#704): a full disk; tried again, it is written."""
+    from sci2audio.app import captures as app_captures
+
+    page = signed_in
+    made = captured(page, live)
+    ids, path = made["ids"], made["file"]
+    open_captures(page)
+    quote = page.locator(f"#capture-{ids['quote']}")
+    quote.get_by_role("button", name="Remove").click()
+    expect(quote).to_have_class("capture-row cancelled")
+    without = path.read_bytes()
+
+    def full(texts: Any, *, overwrite: bool) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(app_captures, "write_texts", full)
+    quote.get_by_role("button", name="Restore").click()
+    expect(page.locator("#message")).to_contain_text("sci2audio could not save your captures.")
+    expect(quote).to_have_class("capture-row cancelled")
+    expect(quote.get_by_role("button", name="Restore")).to_be_visible()
+    assert path.read_bytes() == without
+    check_axe(page, "captures, a restore not saved")
+    monkeypatch.undo()
+    quote.get_by_role("button", name="Restore").click()
+    expect(quote).to_have_class("capture-row")
+    assert ids["quote"] in stored(path)
+
+
+def test_two_struck_through_in_light_and_dark_and_restore_by_keyboard(
+    signed_in: Page, live: Live
+) -> None:
+    page = signed_in
+    made = captured(page, live)
+    ids = made["ids"]
+    open_captures(page)
+    for kind in ("mark", "quote"):
+        page.locator(f"#capture-{ids[kind]}").get_by_role("button", name="Remove").click()
+        expect(page.locator(f"#capture-{ids[kind]}")).to_have_class("capture-row cancelled")
+    check_axe(page, "captures, two struck through")  # light and dark
+    key = tab_key(page)
+    mark = page.locator(f"#capture-{ids['mark']}")
+    quote = page.locator(f"#capture-{ids['quote']}")
+    mark.get_by_role("button", name="Restore").focus()
+    page.keyboard.press(key)  # the next row's Restore: nothing hidden is in between
+    expect(quote.get_by_role("button", name="Restore")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(quote).to_have_class("capture-row")
+    expect(quote.get_by_role("button", name="Remove")).to_be_focused()

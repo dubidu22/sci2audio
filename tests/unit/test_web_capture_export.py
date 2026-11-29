@@ -686,3 +686,306 @@ def test_the_export_in_german(studied: dict[str, Any]) -> None:
     state = aside.by_id("export-state-csv")
     assert state is not None
     assert state.text == "Noch nicht gespeichert"
+
+
+# ---- Save as… (#1049) -----------------------------------------------------------------------
+# In the app window the server asks the system's save dialog through the window it owns; the
+# page never gets a path-picking power of its own. Tests replace the dialog with a stand-in.
+
+SAVE_AS = "/api/v1/captures/save-as"
+FILE = "/api/v1/captures/file"
+
+
+class StandIn:
+    """The window's save dialog: answers `answer` (a path, or None for Cancel) or raises it."""
+
+    def __init__(self, answer: Path | Exception | None) -> None:
+        self.answer = answer
+        self.asked: list[str] = []
+
+    def ask(self, name: str) -> Path | None:
+        self.asked.append(name)
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
+def with_dialog(studied: dict[str, Any], answer: Path | Exception | None) -> StandIn:
+    dialog = StandIn(answer)
+    studied["app"].state.sci2audio.save_dialog = dialog
+    return dialog
+
+
+def save_as(client: Any, form: str, status: int = 201, **more: Any) -> Any:
+    answer = client.post(SAVE_AS, json={"format": form, **more})
+    assert answer.status_code == status, answer.text
+    return None if status == 204 else answer.json()
+
+
+@pytest.fixture
+def elsewhere(tmp_path: Path) -> Path:
+    folder = tmp_path / "chosen"
+    folder.mkdir()
+    return folder
+
+
+@pytest.mark.parametrize("form", ["md", "csv", "ris"])
+def test_save_as_writes_the_exact_export_bytes_where_the_dialog_chose(
+    studied: dict[str, Any], elsewhere: Path, form: str
+) -> None:
+    client, folder = studied["client"], studied["folder"]
+    export(client, folder, form)
+    chosen = elsewhere / f"My own name.{form}"
+    dialog = with_dialog(studied, chosen)
+    saved = save_as(client, form)
+    assert dialog.asked == [f"Captures.{form}"]  # the name the folder export gives
+    assert saved == {"file": chosen.name, "folder": str(elsewhere), "path": str(chosen), "count": 4}
+    assert chosen.read_bytes() == (folder / f"Captures.{form}").read_bytes()
+    assert sorted(p.name for p in elsewhere.iterdir()) == [chosen.name]  # no partial file
+
+
+def test_save_as_suggests_the_title_for_one_document_and_the_german_name(
+    studied: dict[str, Any], elsewhere: Path
+) -> None:
+    client = studied["client"]
+    dialog = with_dialog(studied, elsewhere / "x.md")
+    save_as(client, "md", document=studied["doc"], type="note")
+    client.cookies.set("sci2audio-language", "de")
+    save_as(client, "csv")
+    assert dialog.asked[1] == "Fundstücke.csv"
+    assert dialog.asked[0].endswith(".md")
+    assert dialog.asked[0] != "Captures.md"
+
+
+def test_cancel_writes_nothing_and_is_no_error(studied: dict[str, Any], elsewhere: Path) -> None:
+    dialog = with_dialog(studied, None)
+    answer = studied["client"].post(SAVE_AS, json={"format": "md"})
+    assert (answer.status_code, answer.content) == (204, b"")
+    assert dialog.asked == ["Captures.md"]
+    assert list(elsewhere.iterdir()) == []
+    assert list(studied["folder"].iterdir()) == []
+
+
+def test_the_dialogs_replace_question_is_the_yes_to_replace(
+    studied: dict[str, Any], elsewhere: Path
+) -> None:
+    """The system's dialog asked before it answered a file that is there; no second
+    question, no 409."""
+    chosen = elsewhere / "Captures.md"
+    chosen.write_bytes(b"mine")
+    with_dialog(studied, chosen)
+    save_as(studied["client"], "md")
+    assert chosen.read_bytes().startswith(b"# ")
+    assert sorted(p.name for p in elsewhere.iterdir()) == ["Captures.md"]
+
+
+@pytest.mark.parametrize(
+    ("windows", "winerror", "status", "kind"),
+    [(True, 32, 423, "export-file-held"), (False, None, 403, "export-file-refused")],
+    ids=["held-open", "refused"],
+)
+def test_a_held_or_refused_file_gives_the_folder_exports_errors(
+    studied: dict[str, Any],
+    elsewhere: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    windows: bool,
+    winerror: int | None,
+    status: int,
+    kind: str,
+) -> None:
+    chosen = elsewhere / "Captures.csv"
+    chosen.write_bytes(b"open in Excel")
+    with_dialog(studied, chosen)
+    refused_replace(monkeypatch, windows=windows, code=errno.EACCES, winerror=winerror)
+    answer = save_as(studied["client"], "csv", status)
+    assert answer["error"] == kind
+    assert (answer["file"], answer["folder"]) == ("Captures.csv", str(elsewhere))
+    assert chosen.read_bytes() == b"open in Excel"
+    assert sorted(p.name for p in elsewhere.iterdir()) == ["Captures.csv"]
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32" or os.geteuid() == 0, reason="POSIX permissions, not as root"
+)
+def test_a_folder_that_refuses_the_file_is_named(studied: dict[str, Any], elsewhere: Path) -> None:
+    with_dialog(studied, elsewhere / "Captures.md")
+    elsewhere.chmod(0o500)
+    try:
+        refused = save_as(studied["client"], "md", 403)
+    finally:
+        elsewhere.chmod(0o700)
+    assert refused["error"] == "export-folder-refused"
+    assert list(elsewhere.iterdir()) == []
+
+
+def test_a_full_disk_leaves_no_partial_file_and_the_old_one_as_it_was(
+    studied: dict[str, Any], elsewhere: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sci2audio.app import files
+
+    def full(partial: Path, content: str | bytes) -> None:
+        assert isinstance(content, bytes)
+        partial.write_bytes(content[: len(content) // 2])
+        raise OSError(errno.ENOSPC, "No space left on device", str(partial))
+
+    monkeypatch.setattr(files, "_write_partial", full)
+    with_dialog(studied, elsewhere / "Captures.md")
+    assert save_as(studied["client"], "md", 507)["error"] == "disk-full"
+    assert list(elsewhere.iterdir()) == []
+    (elsewhere / "Captures.md").write_bytes(b"old")
+    save_as(studied["client"], "md", 507)
+    assert (elsewhere / "Captures.md").read_bytes() == b"old"
+    assert sorted(p.name for p in elsewhere.iterdir()) == ["Captures.md"]
+
+
+def test_the_folder_removed_during_the_write_leaves_nothing(
+    studied: dict[str, Any], elsewhere: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = capture_export.write_bytes_atomically
+
+    def vanish(target: Path, data: bytes, *, overwrite: bool) -> None:
+        elsewhere.rmdir()
+        real(target, data, overwrite=overwrite)
+
+    monkeypatch.setattr(capture_export, "write_bytes_atomically", vanish)
+    with_dialog(studied, elsewhere / "Captures.md")
+    answer = save_as(studied["client"], "md", 422)
+    assert answer["error"] == "export-folder-missing"
+    assert not elsewhere.exists()
+
+
+def test_a_folder_chosen_as_the_file_is_never_replaced(
+    studied: dict[str, Any], elsewhere: Path
+) -> None:
+    (elsewhere / "Captures.md").mkdir()
+    with_dialog(studied, elsewhere / "Captures.md")
+    assert save_as(studied["client"], "md", 422)["error"] == "export-name-is-folder"
+    assert (elsewhere / "Captures.md").is_dir()
+
+
+def test_without_a_window_or_with_a_dialog_that_fails_nothing_is_written(
+    studied: dict[str, Any], elsewhere: Path
+) -> None:
+    client = studied["client"]
+    assert save_as(client, "md", 409)["error"] == "save-dialog-unavailable"  # a plain browser
+    with_dialog(studied, RuntimeError("the engine is gone"))
+    assert save_as(client, "md", 503)["error"] == "save-dialog-unavailable"
+    with_dialog(studied, Path("relative.md"))  # never a path the dialog would give
+    assert save_as(client, "md", 503)["error"] == "save-dialog-unavailable"
+    assert list(elsewhere.iterdir()) == []
+    assert not Path("relative.md").exists()
+
+
+def test_one_save_dialog_at_a_time(studied: dict[str, Any], elsewhere: Path) -> None:
+    import threading
+
+    gate, inside = threading.Event(), threading.Event()
+
+    class Slow(StandIn):
+        def ask(self, name: str) -> Path | None:
+            inside.set()
+            gate.wait(10)
+            return super().ask(name)
+
+    dialog = Slow(None)
+    studied["app"].state.sci2audio.save_dialog = dialog
+    client = studied["client"]
+    first = threading.Thread(target=save_as, args=(client, "md", 204))
+    first.start()
+    try:
+        assert inside.wait(10)
+        assert save_as(client, "csv", 409)["error"] == "save-dialog-open"
+    finally:
+        gate.set()
+        first.join(10)
+    assert dialog.asked == ["Captures.md"]
+    save_as(client, "csv", 204)  # once it closed, the next one opens
+
+
+def test_save_as_refuses_nothing_shown_and_needs_the_token_and_the_origin(
+    studied: dict[str, Any], elsewhere: Path
+) -> None:
+    app, config, client = studied["app"], studied["config"], studied["client"]
+    dialog = with_dialog(studied, elsewhere / "x.md")
+    assert save_as(client, "md", 404, document="f" * 16)["error"] == "not-found"
+    assert anonymous(app).post(SAVE_AS, json={"format": "md"}).status_code == 401
+    assert browser(app, config).post(SAVE_AS, json={"format": "md"}).status_code == 403
+    assert dialog.asked == []  # no dialog for a request refused
+    assert list(elsewhere.iterdir()) == []
+
+
+def test_without_captures_no_dialog_opens(tmp_path: Path) -> None:
+    config = make_config(tmp_path)
+    app = create_app(config)
+    dialog = StandIn(tmp_path / "x.md")
+    app.state.sci2audio.save_dialog = dialog
+    answer = program(app, config).post(SAVE_AS, json={"format": "md"})
+    assert (answer.status_code, answer.json()["error"]) == (422, "export-empty")
+    assert dialog.asked == []
+
+
+# ---- Save as… in a plain browser: a download (#1049) ------------------------------------------
+
+
+@pytest.mark.parametrize("form", ["md", "csv", "ris"])
+def test_the_download_is_the_folder_exports_bytes_under_its_name(
+    studied: dict[str, Any], form: str
+) -> None:
+    client, folder = studied["client"], studied["folder"]
+    export(client, folder, form, type="quote")
+    got = client.get(FILE, params={"format": form, "type": "quote"})
+    assert got.status_code == 200, got.text
+    assert got.content == (folder / f"Captures.{form}").read_bytes()
+    assert got.headers["content-disposition"] == (
+        f"attachment; filename=\"Captures.{form}\"; filename*=UTF-8''Captures.{form}"
+    )
+    assert got.headers["cache-control"] == "no-store"
+    assert list(folder.iterdir()) == [folder / f"Captures.{form}"]  # nothing else written
+
+
+def test_the_download_names_a_german_file_and_a_title(studied: dict[str, Any]) -> None:
+    client = studied["client"]
+    client.cookies.set("sci2audio-language", "de")
+    got = client.get(FILE, params={"format": "csv"})
+    assert got.headers["content-disposition"] == (
+        "attachment; filename=\"Fundst_cke.csv\"; filename*=UTF-8''Fundst%C3%BCcke.csv"
+    )
+    assert got.content.startswith(b"\xef\xbb\xbf")
+    one = client.get(FILE, params={"format": "md", "document": studied["doc"]})
+    assert one.status_code == 200
+    assert "Captures" not in one.headers["content-disposition"]
+
+
+def test_the_download_refuses_nothing_shown_and_needs_the_token(
+    studied: dict[str, Any], tmp_path: Path
+) -> None:
+    client, app = studied["client"], studied["app"]
+    assert client.get(FILE, params={"format": "md", "document": "f" * 16}).status_code == 404
+    assert client.get(FILE, params={"format": "pdf"}).status_code == 422
+    assert anonymous(app).get(FILE, params={"format": "md"}).status_code == 401
+    cookie = browser(app, studied["config"]).get(FILE, params={"format": "md"})
+    assert cookie.status_code == 200  # the page's own download, by its cookie
+    config = make_config(tmp_path / "empty")
+    empty = program(create_app(config), config).get(FILE, params={"format": "md"})
+    assert (empty.status_code, empty.json()["error"]) == (422, "export-empty")
+
+
+def test_the_page_says_how_save_as_saves(studied: dict[str, Any], elsewhere: Path) -> None:
+    client = studied["client"]
+    for mode, dialog in (("download", None), ("dialog", StandIn(None))):
+        studied["app"].state.sci2audio.save_dialog = dialog
+        aside = page(client).by_id("capture-export")
+        assert aside is not None
+        assert aside.attrs["data-save-as"] == mode
+        hint = aside.by_id("export-save-as-hint")
+        assert hint is not None
+        assert hint.text == strings("en")(f"export.save_as_{mode}")
+        for form in ("md", "csv"):
+            button = aside.by_id(f"export-save-as-{form}")
+            assert button is not None
+            assert button.text == "Save as…"
+            assert "disabled" in button.attrs  # until the script is in (#350)
+    client.cookies.set("sci2audio-language", "de")
+    button = page(client).by_id("export-save-as-md")
+    assert button is not None
+    assert button.text == "Speichern unter …"
