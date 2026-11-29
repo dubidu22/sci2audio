@@ -3467,6 +3467,46 @@ expected = [
     "Abbildung 2: ⇔",
 ]
 
+[[case]]
+id = "de-implication-arrows-between-lowercase-words"
+audit = 0
+issue = 867
+goal = "Ein Pfeil der Logik zwischen Operanden in Kleinbuchstaben wird gelesen wie zwischen anderen Operanden, was immer sie sind: Zeichenketten ('ab ⇒ ba', 'uv ⇔ vu'), Funktionsnamen ('sin ⇒ cos') und Wörter ('wenn es regnet ⇒ nasse Straßen', 'Training ⇒ Inferenz'), in beiden Läufen; die wörtliche Lesung des Zeichens (#867)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Also ab ⇒ ba und uv ⇔ vu." },
+    { kind = "paragraph", text = "Hier gilt sin ⇒ cos." },
+    { kind = "paragraph", text = "Wenn es regnet ⇒ nasse Straßen." },
+    { kind = "paragraph", text = "Training ⇐ Inferenz gilt." },
+]
+expected = [
+    "Also ab daraus folgt ba und uv genau dann, wenn vu.",
+    "Hier gilt sin daraus folgt cos.",
+    "Wenn es regnet daraus folgt nasse Straßen.",
+    "Training folgt aus Inferenz gilt.",
+]
+
+[[case]]
+id = "de-implication-arrows-named-in-prose"
+audit = 0
+issue = 867
+goal = "Ein im Text benannter Pfeil, nach einem Wort, das ein Zeichen einführt ('wobei', 'hier', 'schreiben', 'Pfeil', 'Symbol'), oder vor einem Verb, das sagt, wofür er steht ('bezeichnet', 'markiert', 'steht', 'bedeutet', 'ist'), ist das Zeichen selbst und bleibt in beiden Läufen wie gedruckt (#796, #867)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "wobei ⇒ einen Ableitungsschritt markiert." },
+    { kind = "paragraph", text = "Der Pfeil ⇔ steht für die Äquivalenz." },
+    { kind = "paragraph", text = "Wir schreiben ⇒ für die Implikation." },
+    { kind = "paragraph", text = "In der Logik ⇒ bezeichnet die Implikation." },
+    { kind = "paragraph", text = "Das Symbol ⇐ ist die umgekehrte Implikation." },
+]
+expected = [
+    "wobei ⇒ einen Ableitungsschritt markiert.",
+    "Der Pfeil ⇔ steht für die Äquivalenz.",
+    "Wir schreiben ⇒ für die Implikation.",
+    "In der Logik ⇒ bezeichnet die Implikation.",
+    "Das Symbol ⇐ ist die umgekehrte Implikation.",
+]
+
 # ---- #844 a four-digit number before a sign --------------------------------------------------
 
 [[case]]
@@ -3547,7 +3587,7 @@ expected = [
 id = "de-an-arrow-after-an-abbreviation"
 audit = 0
 issue = 924
-goal = "An arrow of logic after an abbreviation that is read with its full stop ('Jh.' as 'Jahrhundert') is read on the first run, as '=' is there (#130). A second run sees the word. Between two prose words the arrow is named and left as printed, on both runs (#924)."
+goal = "An arrow of logic after an abbreviation that is read with its full stop ('Jh.' as 'Jahrhundert') is read on the first run, as '=' is there (#130). A second run sees the word. Between two prose words it is read too, unless one of them names it, on both runs (#924, #867)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Jh.⇒1" },
@@ -3557,7 +3597,7 @@ blocks = [
 expected = [
     "Jahrhundert daraus folgt 1",
     "Im dritten Jahrhundert genau dann, wenn 10 und zum Beispiel folgt aus 2.",
-    "Jahrhundert ⇒ Das gilt.",
+    "Jahrhundert daraus folgt Das gilt.",
 ]
 
 # added in review round 1 of PR #971: an abbreviation read as words counts as one prose word,
@@ -3567,7 +3607,7 @@ expected = [
 id = "de-an-arrow-after-an-abbreviation-before-a-prose-word"
 audit = 0
 issue = 924
-goal = "An arrow between an abbreviation read as words and a prose word is named and left as printed on both runs, also where the abbreviation's last piece is one letter ('z. B.', 'd. h.'): the abbreviation is one prose word (#924)."
+goal = "An arrow between an abbreviation read as words and a prose word is read on both runs, as between any two words that do not name it, also where the abbreviation's last piece is one letter ('z. B.', 'd. h.'): a second run sees its words (#924, #867)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Die Werte steigen, z. B. ⇒ Die Daten zeigen es." },
@@ -3575,9 +3615,9 @@ blocks = [
     { kind = "paragraph", text = "Siehe dazu s. o. ⇒ die Tabelle." },
 ]
 expected = [
-    "Die Werte steigen, zum Beispiel ⇒ Die Daten zeigen es.",
-    "Das ist neu, das heißt ⇒ wir messen.",
-    "Siehe dazu siehe oben ⇒ die Tabelle.",
+    "Die Werte steigen, zum Beispiel daraus folgt Die Daten zeigen es.",
+    "Das ist neu, das heißt daraus folgt wir messen.",
+    "Siehe dazu siehe oben daraus folgt die Tabelle.",
 ]
 
 [[case]]
@@ -4061,7 +4101,7 @@ expected = [
 id = "de-a-clock-time-before-an-arrow"
 audit = 0
 issue = 970
-goal = "The 'Uhr' of a clock time with minutes is no prose word before an arrow, since the numbers step reads '13:30 Uhr' as '13 Uhr 30' and a second run sees the minutes there: the arrow is read on the first run too. A clock time on the full hour reads '13 Uhr', a prose word, on both runs, so the arrow between it and a prose word stays as printed (#970)."
+goal = "The 'Uhr' of a clock time with minutes is no prose word before an arrow, since the numbers step reads '13:30 Uhr' as '13 Uhr 30' and a second run sees the minutes there: the arrow is read on the first run too. A clock time on the full hour reads '13 Uhr' on both runs, and the arrow after it is read as between any two words that do not name it (#970, #867)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "13:30 Uhr ⇒ gibt" },
@@ -4075,7 +4115,7 @@ expected = [
     "1 Uhr 12 daraus folgt am dritten Mai",
     "1 bis 1um 13 Uhr 30 daraus folgt am dritten Mai",
     "13 Uhr 30 daraus folgt Platz",
-    "13 Uhr ⇒ gibt",
+    "13 Uhr daraus folgt gibt",
 ]
 
 [[case]]
@@ -4181,7 +4221,7 @@ blocks = [
     { kind = "paragraph", text = "Wert-\n= 3" },
 ]
 expected = [
-    "Jahr⇐ Abb.-ungleich χ2",
+    "Jahr folgt aus Abb.-ungleich χ2",
     "Abb.-ungleich χ2",
     "Wert-gleich 3",
 ]
@@ -4190,7 +4230,7 @@ expected = [
 id = "de-a-date-before-an-arrow-between-prose-words"
 audit = 0
 issue = 970
-goal = "A date without its year before an arrow is read where a second run leaves the arrow after the month too, as before a prose word ('am 3.4. ⇒ Mai' is 'am dritten April ⇒ Mai' on both runs, as on main); it stays as printed only where a second run would read the arrow after the month ('am 3.4. ⇒ M', #970)."
+goal = "A date without its year before an arrow stays as printed where a second run would read the arrow after the month: since #867 an arrow between two words is read unless one names it, so 'am 3.4. ⇒ Mai' is as 'am 3.4. ⇒ M' (#970, #867)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "am 3.4. ⇒ Mai" },
@@ -4198,8 +4238,8 @@ blocks = [
     { kind = "paragraph", text = "am 3.4. ⇒ M" },
 ]
 expected = [
-    "am dritten April ⇒ Mai",
-    "am dritten April ⇒ Die Studie",
+    "am 3.4. ⇒ Mai",
+    "am 3.4. ⇒ Die Studie",
     "am 3.4. ⇒ M",
 ]
 
