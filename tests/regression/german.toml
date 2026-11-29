@@ -1156,6 +1156,27 @@ expected = [
 ]
 
 [[case]]
+id = "de-citations-a-numeric-and-an-author-year-citation-in-one-run"
+audit = 0
+issue = 111
+goal = "A numeric and an author-year citation joined by 'und', ',' or ';' are one citation run (D-791): an aside run goes whole, leaving no 'und' behind; a needed run reads the numbers and the names in printed order; after 'zwischen' or 'beide' it is read (#624 ruling)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Siehe [12] und (Müller, 2020)." },
+    { kind = "paragraph", text = "Es gilt [1] und (Müller, 2019) hier." },
+    { kind = "paragraph", text = "Es gilt (Müller, 2019); [1] hier." },
+    { kind = "paragraph", text = "Es liegt zwischen [1] und (Müller, 2019)." },
+    { kind = "paragraph", text = "Es gilt für beide [1] und (Müller, 2019)." },
+]
+expected = [
+    "Siehe Quelle 12 und Müller.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Es liegt zwischen Quelle 1 und Müller.",
+    "Es gilt für beide Quelle 1 und Müller.",
+]
+
+[[case]]
 id = "de-citations-numeric"
 audit = 0
 issue = 101
