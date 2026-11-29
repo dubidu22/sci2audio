@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from functools import cache
 
 from sci2audio.core import Edit, EditKind, Span
-from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN
+from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN, is_stray
 from sci2audio.textprep.wordlists import units
 
 
@@ -303,13 +303,12 @@ def edits_through_unread(
 
 
 def _stray_accent(text: str, kept: list[int], n: int) -> bool:
-    """True for an accent the Unicode step drops: no letter, digit or accent on either side,
-    looking past unread characters (as `characters._accent` does)."""
-    if text[kept[n]] not in ACCENTS:
-        return False
+    """True for an accent the Unicode step drops, looking past unread characters (as
+    `characters._accent` does). A letter the units step reads as words (#550) is not looked
+    into: units reads through this, and would ask for its own readings."""
     before = text[kept[n - 1]] if n else ""
     after = text[kept[n + 1]] if n + 1 < len(kept) else ""
-    return all(not c.isalnum() and c not in ACCENTS for c in (before, after))
+    return is_stray(text, kept[n], before, after)
 
 
 # a German court's file number ("VI ZR 8/14", "1 BvR 209/83", "3-10 O 86/12"): a chamber

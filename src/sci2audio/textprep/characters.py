@@ -18,6 +18,7 @@ import unicodedata
 from dataclasses import dataclass
 
 from sci2audio.core import Document, Edit, EditKind, Span
+from sci2audio.textprep.readings import ending_at, readings_of
 from sci2audio.textprep.steps import ANY_LANGUAGE, Category, Stage, StepContext, TextStep
 
 SOFT_HYPHEN = "\u00ad"
@@ -51,6 +52,11 @@ ACCENTS = {
     "\u02c6": "\u0302",  # ˆ circumflex: only inside a word, a hat on a symbol is maths
 }
 _CIRCUMFLEX = "\u02c6"
+_GRAVE = "`"  # never composed: TeX quotes ("`word'") and code use it before a letter
+# after a letter only these are an accent without its letter: a diaeresis, tilde, circumflex
+# or macron there may decorate a symbol in maths ("x\u02dc", "i\u02c6"; ruled by Colin, #127)
+_STRAY_AFTER_LETTER = frozenset("\u00b4" + _GRAVE)
+_OPENING_GRAVE = re.compile(r"`(?=[^\W_])")  # "`ls`", "`word'"
 _VOWELS = "aeiou"  # TeX sets a circumflex on these ("J´erˆome"); on others it is a maths hat
 _DOTLESS = {"\u0131": "i", "\u0237": "j"}  # TeX puts accents on ı and ȷ
 _LETTERLIKE_FIRST, _LETTERLIKE_LAST = "\u2100", "\u214f"  # the Letterlike Symbols block
@@ -60,9 +66,26 @@ _CONTRACTION = re.compile(r"(?:s|t|d|m|re|ve|ll)(?![^\W\d_])")
 
 _CANDIDATE = re.compile(
     "[\ufb00-\ufb06\U0001d400-\U0001d7ff\u2100-\u214f"
-    + re.escape(SOFT_HYPHEN + "".join(sorted(INVISIBLE)) + "".join(ACCENTS))
+    + re.escape(SOFT_HYPHEN + "".join(sorted(INVISIBLE)) + "".join(ACCENTS) + _GRAVE)
     + "]"
 )
+
+
+def is_stray(text: str, i: int, before: str, after: str) -> bool:
+    """True for the spacing accent at `i` if this step drops it, from the characters read on
+    either side of it ("" at a text's edge): one that composes onto nothing."""
+    accent = text[i]
+    marks = (*ACCENTS, _GRAVE)
+    # an accent next to an accent stays: "ˆ" and "ˇ" are modifier letters to `isalpha`
+    if accent not in marks or before in marks or after in marks or after.isalnum():
+        return False
+    # set apart or next to a sign ("¯±0"); a sign this or another step reads as words gets a
+    # space before it, and the accent must read the same either way (#67)
+    if not before.isalnum():
+        return accent != _GRAVE
+    if accent == _GRAVE and _OPENING_GRAVE.search(text, 0, i):
+        return False  # it may close "`ls`" or a TeX quote, which this step never drops
+    return before.isalpha() and accent in _STRAY_AFTER_LETTER  # "Marasovic´ Swabha" (#127)
 
 
 @dataclass
@@ -86,7 +109,7 @@ class UnicodeStep(TextStep):
     def find(self, document: Document, context: StepContext) -> list[Edit]:
         edits = []
         for index, block in enumerate(document.blocks):
-            for run in _runs(block.text):
+            for run in _runs(block.text, context.language):
                 original = block.text[run.start : run.end]
                 kind = EditKind.REPLACE if run.replacement else EditKind.REMOVE
                 edits.append(
@@ -101,7 +124,7 @@ class UnicodeStep(TextStep):
         return edits
 
 
-def _runs(text: str) -> list[_Run]:
+def _runs(text: str, language: str) -> list[_Run]:
     """The runs to change in a block's text, in order and without overlap."""
     runs: list[_Run] = []
     position = 0
@@ -109,7 +132,7 @@ def _runs(text: str) -> list[_Run]:
         start = match.start()
         if start < position:  # taken by the previous unit (an accent and its letter)
             continue
-        unit = _unit(text, start)
+        unit = _unit(text, start, language)
         if unit is None:
             continue
         position = unit.end
@@ -128,7 +151,7 @@ def _runs(text: str) -> list[_Run]:
     return runs
 
 
-def _unit(text: str, i: int) -> _Run | None:
+def _unit(text: str, i: int, language: str) -> _Run | None:
     """What to do with the character at `i` (and the one after it, for an accent)."""
     char = text[i]
     if char == SOFT_HYPHEN:
@@ -137,8 +160,8 @@ def _unit(text: str, i: int) -> _Run | None:
         return _Run("soft", i, end, "")
     if char in INVISIBLE:
         return _Run("invisible", i, i + 1, "")
-    if char in ACCENTS:
-        return _accent(text, i)
+    if char in ACCENTS or char == _GRAVE:
+        return _accent(text, i, language)
     folded = unicodedata.normalize("NFKC", char)
     if "\ufb00" <= char <= "\ufb06":
         return _Run("ligature", i, i + 1, folded)
@@ -152,7 +175,7 @@ def _unit(text: str, i: int) -> _Run | None:
     return None
 
 
-def _accent(text: str, i: int) -> _Run | None:
+def _accent(text: str, i: int, language: str) -> _Run | None:
     """An accent before its letter becomes the accented letter; a stray one is dropped.
 
     Invisible characters and soft hyphens between the accent and its neighbours are looked
@@ -164,10 +187,13 @@ def _accent(text: str, i: int) -> _Run | None:
     after = text[j : j + 1]
     before = text[k : k + 1] if k >= 0 else ""
     # the letter as it will be read: a ligature or math letter after the accent is folded too
-    folded = _unit(text, j) if after and after not in ACCENTS else None
+    unread_after = after in ACCENTS or after == _GRAVE
+    folded = _unit(text, j, language) if after and not unread_after else None
     letters = folded.replacement if folded and folded.kind in ("ligature", "math") else after
     letter, rest = _DOTLESS.get(letters[:1], letters[:1]), letters[1:]
     if letter.isascii() and letter.isalpha():
+        if char == _GRAVE:
+            return None
         inside_word = before.isalpha()
         if char == _CIRCUMFLEX and not (inside_word and letter.lower() in _VOWELS):
             return None  # "ˆj", "vˆy": a hat in maths (#98)
@@ -177,12 +203,23 @@ def _accent(text: str, i: int) -> _Run | None:
         if len(composed) == 1:
             return _Run("accent", i, j + 1, composed + rest)
         return None
-    # stray: no letter or digit on either side, so set apart or next to a sign ("¯±0"); a
-    # sign this or another step reads as words gets a space before it, and the accent must
-    # read the same either way (#67)
-    if all(not c.isalnum() and c not in ACCENTS for c in (before, after)):
+    if is_stray(text, i, _read_before(text, k, language), after):
         return _Run("stray", i, i + 1, "")
     return None
+
+
+def _read_before(text: str, k: int, language: str) -> str:
+    """The character read at `k`: a letter the units step reads as words is the last of them.
+
+    "00X¸" reads "00 times ¸" on a first run, so a second run finds the cedilla after a space
+    (#550); asked of the readings module so the two runs see the same neighbour.
+    """
+    before = text[k : k + 1] if k >= 0 else ""
+    if before.isalpha():
+        reading = ending_at(readings_of("units", text, language), k + 1)
+        if reading is not None and reading.words:
+            return reading.words[-1]
+    return before
 
 
 def _skip_forward(text: str, j: int) -> int:

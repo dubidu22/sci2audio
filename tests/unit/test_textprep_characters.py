@@ -183,6 +183,37 @@ def test_a_stray_accent_is_not_read() -> None:
     assert read("Noah A \u00b4\nSmith and \u02c7\nJ. Sinova") == "Noah A Smith and J. Sinova"
 
 
+@pytest.mark.parametrize("accent", ["\u00b4", "`"])
+@pytest.mark.parametrize("after", [" Swabha", ", Swabha", ""])
+def test_an_acute_or_grave_after_its_letter_is_not_read(accent: str, after: str) -> None:
+    assert edits_of(f"Marasovic{accent}{after}") == [
+        (Span(0, 9, 10), EditKind.REMOVE, "", f'accent mark "{accent}" without its letter not read')
+    ]
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "x\u02dc y",  # a tilde, a circumflex, a macron or a diaeresis may decorate a symbol
+        "i\u02c6 acts",
+        "x\u00af y",
+        "Marasovic\u00a8 Swabha",
+        "a , ` b",  # a grave set apart stays: plain text uses it for quotes and code
+        "`word'",
+        "use `ls` and `cd` here",  # after an opening grave it may close a code span
+    ],
+)
+def test_other_accents_after_a_letter_and_a_lone_grave_stay(printed: str) -> None:
+    assert edits_of(printed) == []
+
+
+def test_an_accent_after_a_letter_the_units_step_reads_as_words_is_not_read() -> None:
+    # "00X" and a cedilla read "00 times" and the cedilla else, which a second run drops (#550)
+    assert edits_of("00X\u00b8") == [
+        (Span(0, 3, 4), EditKind.REMOVE, "", 'accent mark "\u00b8" without its letter not read')
+    ]
+
+
 def test_an_apostrophe_accent_is_judged_as_the_text_will_be_read() -> None:
     """Found by Hypothesis: a soft hyphen after "it´s" hid that a letter follows."""
     assert edits_of("it\u00b4s\nnext") == []

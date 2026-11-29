@@ -4522,3 +4522,55 @@ expected = [
     "It held, t of 34 equals 2.1, here.",
     "The X2 increases here.",
 ]
+
+[[case]]
+id = "an-acute-or-grave-after-its-letter-is-not-read"
+audit = 0
+issue = 127
+goal = "A lone acute or grave right after a letter, with a space or punctuation after it, composes onto nothing and is not read (ruled by Colin, 26 Nov 2026: after a letter, only the acute and grave are dropped)."
+blocks = [
+    { kind = "paragraph", text = "Ana Marasovic´ Swabha" },
+    { kind = "paragraph", text = "Ana Marasovic´, Swabha" },
+    { kind = "paragraph", text = "Ana Marasovic` Swabha" },
+]
+expected = [
+    "Ana Marasovic Swabha",
+    "Ana Marasovic, Swabha",
+    "Ana Marasovic Swabha",
+]
+
+[[case]]
+id = "an-apostrophe-a-hat-or-a-maths-mark-after-a-letter-stays"
+audit = 0
+issue = 127
+goal = "After a letter an acute used as an apostrophe ('it´s'), a hat in maths ('iˆ', as decided for #98) and a diaeresis, tilde, circumflex or macron that may decorate a symbol stay as printed."
+blocks = [
+    { kind = "paragraph", text = "it´s" },
+    { kind = "paragraph", text = "iˆ acts on ρˆ" },
+    { kind = "paragraph", text = "x˜ y" },
+    { kind = "paragraph", text = "Marasovic¨ Swabha" },
+    { kind = "paragraph", text = "x¯ y" },
+]
+expected = [
+    "it´s",
+    "iˆ acts on ρˆ",
+    "x˜ y",
+    "Marasovic¨ Swabha",
+    "x¯ y",
+]
+
+[[case]]
+id = "a-spacing-accent-after-an-x-read-as-times-is-not-read"
+audit = 0
+issue = 550
+goal = "A spacing accent after a letter another step reads as words ('00X¸', the X read 'times') is an accent without its letter and is not read on the first run either; an accent printed apart from its letter elsewhere reads as before ('ℓˇℓ')."
+blocks = [
+    { kind = "paragraph", text = "00X¸" },
+    { kind = "paragraph", text = "00X˘" },
+    { kind = "paragraph", text = "ℓˇℓ" },
+]
+expected = [
+    "00 times",
+    "00 times",
+    "lľ",
+]
