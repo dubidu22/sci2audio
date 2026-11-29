@@ -16,6 +16,7 @@ from notation_texts import notation_documents
 from sci2audio.core import Block, BlockKind, Document, EditKind, Span, apply_edits
 from sci2audio.testing import check_text_step, make_document
 from sci2audio.textprep import (
+    Category,
     StatisticsStep,
     StepContext,
     notation,
@@ -533,7 +534,10 @@ def test_angle_brackets_are_paired_within_their_reach(printed: str, said: str) -
     ("printed", "said"),
     [
         ("A\n⇒ B", "A ⇒ B"),  # a line start: a list bullet, even after a word
-        ("so ⇒ then", "so ⇒ then"),  # a prose word at the block start names the arrow
+        ("so ⇒ then", "so implies then"),  # between prose words too (#867)
+        ("where ⇒ marks", "where ⇒ marks"),  # a naming word at the block start
+        ("Here ⇒ is", "Here ⇒ is"),  # with a capital
+        ("so ⇒ den\u00adotes", "so ⇒ den\u00adotes"),  # a soft hyphen a second run drops
         ("foo_ab ⇒ marks", "foo_ab implies marks"),  # an identifier is no prose word
         ("aB ⇒ cd", "aB implies cd"),  # a capital after the first letter
         ("1ab ⇒ cd", "1ab implies cd"),  # a digit
@@ -596,10 +600,42 @@ def test_a_german_sign_leaves_the_space_beside_it() -> None:
         # a left arrow's tail is looked for 16 characters back
         ("←" + "−" * 15 + "= 3", "←" + "−" * 15 + " gleich 3"),
         ("←" + "−" * 16 + "= 3", "←" + "−" * 16 + "= 3"),
-        # a clock time is looked for 16 characters before "Uhr" (#970)
-        ("um 13:30 Uhr ⇒ Ende", "um 13:30 Uhr daraus folgt Ende"),
-        ("um 13:30" + " " * 13 + "Uhr ⇒ Ende", "um 13:30 Uhr ⇒ Ende"),
+        # a clock time is looked for 16 characters before "Uhr" (#970); past them "Uhr ⇒ ist"
+        # names the arrow (#867)
+        ("um 13:30 Uhr ⇒ ist", "um 13:30 Uhr daraus folgt ist"),
+        ("um 13:30" + " " * 13 + "Uhr ⇒ ist", "um 13:30 Uhr ⇒ ist"),
     ],
 )
 def test_german_signs_look_back_a_short_way(printed: str, said: str) -> None:
     assert read_de(printed) == said
+
+
+# "= Lab, < [Jane]\n[e.]https://x.org", the bracketed runs hidden: the comparison " <\n" is
+# cut around "Jane", and its second piece, the line break, is the links step's (#567)
+_CUT_BESIDE_A_LINK = "= Lab, < Jane\ne.https://x.org"
+_HIDDEN_RUNS = {0: [(9, 13, "hidden"), (14, 16, "hidden")]}
+
+
+def test_a_reading_cut_by_a_hidden_run_beside_a_link_is_proposed_in_no_piece() -> None:
+    document = make_document([(BlockKind.PARAGRAPH, _CUT_BESIDE_A_LINK)], tags=_HIDDEN_RUNS)
+    assert [edit for edit in STEP.find(document, EN) if edit.span.start < 9] == []
+    assert spoken_text(run_steps(document, EN).script()) == "= Lab, <"
+
+
+def test_a_reading_cut_by_a_hidden_run_is_proposed_whole_with_links_switched_off() -> None:
+    document = make_document([(BlockKind.PARAGRAPH, _CUT_BESIDE_A_LINK)], tags=_HIDDEN_RUNS)
+    context = StepContext("en", switched_off=frozenset({Category.LINKS}))
+    edits = [edit for edit in STEP.find(document, context) if edit.span.start < 14]
+    assert [(edit.span.start, edit.span.end, edit.replacement) for edit in edits] == [
+        (6, 8, " less than "),
+        (13, 14, ""),
+    ]
+
+
+def test_a_reading_cut_by_a_hidden_run_with_no_link_beside_it_is_still_read() -> None:
+    document = make_document(
+        [(BlockKind.PARAGRAPH, "It holds for x < Jane\n5 only.")], tags={0: [(17, 21, "hidden")]}
+    )
+    edits = STEP.find(document, EN)
+    assert [(edit.span.start, edit.span.end) for edit in edits] == [(14, 16), (21, 22)]
+    assert spoken_text(run_steps(document, EN).script()) == "It holds for x less than 5 only."

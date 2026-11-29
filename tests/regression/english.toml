@@ -690,6 +690,24 @@ blocks = [{ kind = "paragraph", text = "The mean was 2.50 and the slope 1.00, co
 expected = ["The mean was 2 point 5 0 and the slope 1 point 0 0, compared with .050 before."]
 
 [[case]]
+id = "label-and-version-numbers"
+audit = 0
+issue = 150
+goal = "After a structural label word or a software name a number's parts read as whole numbers, trailing zeros too: 'Section 3 point 10', 'Python 3 point 10'; a plain decimal, a value after a label word ('level 0.050') and a value after a comma ('Section 2, 1.50') keep their trailing zeros (D-184)."
+blocks = [
+    { kind = "paragraph", text = "See Section 3.10, Figure 2.10, Table 3.10 and Eq. 2.10." },
+    { kind = "paragraph", text = "Figures 2.10 and 3.20 were run in Python 3.10 (version 1.10)." },
+    { kind = "paragraph", text = "The rod was 3.10 m long, a value of 3.10 in Section 2, and Python gave 2.50." },
+    { kind = "paragraph", text = "In Section 2, 1.50 of the runs used Eqs. (2.10) and (3.10) at a significance level 0.050." },
+]
+expected = [
+    "See Section 3 point 10, Figure 2 point 10, Table 3 point 10 and Equation 2 point 10.",
+    "Figures 2 point 10 and 3 point 20 were run in Python 3 point 10 (version 1 point 10).",
+    "The rod was 3 point 1 0 metres long, a value of 3 point 1 0 in Section 2, and Python gave 2 point 5 0.",
+    "In Section 2, 1 point 5 0 of the runs used Equations (2 point 10) and (3 point 10) at a significance level 0 point 0 5 0.",
+]
+
+[[case]]
 id = "powers"
 audit = 0
 issue = 67
@@ -704,6 +722,14 @@ issue = 67
 goal = "Ratios read 'to', simple fractions as fraction words, other fractions 'out of'; times left (TP-09, D-186)."
 blocks = [{ kind = "paragraph", text = "A 3:1 mix at 10:30 cut it to 1/10 the size, and 17/20 passed." }]
 expected = ["A 3 to 1 mix at 10:30 cut it to 1 tenth the size, and 17 out of 20 passed."]
+
+[[case]]
+id = "unit-after-a-ratio"
+audit = 0
+issue = 565
+goal = "A unit after a ratio is read on the first run, as after a range: main read '3 to 4 km/h', a second run '3 to 4 kilometres per hour'. A ratio without a unit and a range before a unit read as before (#565)."
+blocks = [{ kind = "paragraph", text = "The ratio 3:4 km/h here, the range 3–4 km/h, and the ratio 3:4 alone." }]
+expected = ["The ratio 3 to 4 kilometres per hour here, the range 3 to 4 kilometres per hour, and the ratio 3 to 4 alone."]
 
 [[case]]
 id = "grouped-digits"
@@ -1346,6 +1372,24 @@ blocks = [{ kind = "paragraph", text = "See Figure 2 A and Table 3 C; the lamp d
 expected = ["See Figure 2 A and Table 3 C; the lamp drew 5 amperes."]
 
 [[case]]
+id = "unit-after-a-label-range"
+audit = 0
+issue = 617
+goal = "A unit after a range that starts at a label's number is read on the first run, as a second run reads it after 'to': main read 'Section 3 to 2.5 m²', then 'square metres'. A label range without a unit reads as before (#617)."
+blocks = [
+    { kind = "paragraph", text = "We read Sec. 3 – 2.5 m² here." },
+    { kind = "paragraph", text = "We read Fig. 2 – 5 km/h here." },
+    { kind = "paragraph", text = "We read Section 3 – 2.5 m² here." },
+    { kind = "paragraph", text = "We read Sec. 3 – 5 here." },
+]
+expected = [
+    "We read Section 3 to 2.5 square metres here.",
+    "We read Figure 2 to 5 kilometres per hour here.",
+    "We read Section 3 to 2.5 square metres here.",
+    "We read Section 3 to 5 here.",
+]
+
+[[case]]
 id = "units-left-out"
 audit = 0
 issue = 68
@@ -1659,6 +1703,46 @@ issue = 253
 goal = "An x glued before a times sign stays a letter, as one after it does: '5x×' read '5x times', and a second run read '5 times times'."
 blocks = [{ kind = "paragraph", text = "The factor 5x× 3 is wrong." }]
 expected = ["The factor 5x times 3 is wrong."]
+
+[[case]]
+id = "units-a-caret-power-on-a-one-letter-unit"
+audit = 0
+issue = 379
+goal = "A caret power on a one-letter unit after a number is the units step's, as its superscript is ('2 m^2' as '2 m²'): the numbers step read 'm squared', and a second run 'metres squared'. A letter's power with no number before it, and a unit's power printed as words, keep their reading."
+blocks = [
+    { kind = "paragraph", text = "2 m^2 here." },
+    { kind = "paragraph", text = "A 2 m^2 area." },
+    { kind = "paragraph", text = "2 m²." },
+    { kind = "paragraph", text = "A 2 m² area." },
+    { kind = "paragraph", text = "2 × m²." },
+    { kind = "paragraph", text = "s⁻² m²." },
+    { kind = "paragraph", text = "2 m squared." },
+    { kind = "paragraph", text = "Take x^2 here." },
+    { kind = "paragraph", text = "2 m^5 here." },
+    { kind = "paragraph", text = "2 m^(2) here." },
+    { kind = "paragraph", text = "2 A^2 here." },
+]
+expected = [
+    "2 square metres here.",
+    "A 2 square metre area.",
+    "2 square metres.",
+    "A 2 square metre area.",
+    "2 times m squared.",
+    "s to the power of minus 2 m squared.",
+    "2 metres squared.",
+    "Take x squared here.",
+    "2 metres to the power of 5 here.",
+    "2 metres squared here.",
+    "2 amperes squared here.",
+]
+
+[[case]]
+id = "units-a-caret-power-after-a-true-minus"
+audit = 0
+issue = 379
+goal = "A caret power after a minus sign U+2212 on a one-letter unit keeps the numbers step's reading, as before #379: the units step reads 's^−1' as 'per second', but its edit loses to the minus rule. A second run reads 'seconds' there (#1363)."
+blocks = [{ kind = "paragraph", text = "2 s^−1 here." }]
+expected = ["2 s to the power of minus 1 here."]
 
 [[case]]
 id = "citations-after-a-read-abbreviation-keep-the-sentence-end"
@@ -2773,6 +2857,25 @@ goal = "A line break between a number and its unit: the unit is read as one ('sq
 blocks = [{ kind = "paragraph", text = "The plot was 5\nm² in size, and p < .05\nm² held." }]
 expected = ["The plot was 5 square metres in size, and p less than .05 square metres held."]
 
+[[case]]
+id = "statistic-cut-by-a-hidden-run-before-a-removed-link"
+audit = 0
+issue = 567
+goal = "A comparison a hidden run cuts in two, whose second piece overlaps the link's removal: the sign is left as printed, as in the text without the run ('less than' before #567)."
+blocks = [{ kind = "paragraph", runs = ["= Lab, < ", { text = "Jane", tags = ["p", "span", "hidden"] }, "\n", { text = "e.", tags = ["p", "span", "hidden"] }, "https://x.org"] }]
+expected = ["= Lab, <"]
+
+[[case]]
+id = "statistic-beside-a-hidden-run-before-a-removed-citation"
+audit = 0
+issue = 567
+goal = "A comparison next to a hidden run before a citation reads as in the text without the run, 'less than' (the #572 fuzz shape, which on main had already come to read so before #567)."
+blocks = [
+    { kind = "paragraph", runs = ["Abb. + ", { text = "N", tags = ["p", "span", "epub:pagebreak"] }, " + 10\n<", { text = "AI", tags = ["p", "span", "hidden"] }, " (Smith, 2019)"] },
+    { kind = "heading", text = "Abstract" },
+]
+expected = ["Abb. + + 10 less than", "Abstract"]
+
 # Affiliation marks in the title block (#93, D-692): the first page's paragraphs before the
 # first heading. A mark set small and raised (here tagged `sup`) of digits, commas and note
 # symbols, after a name or before an affiliation, is not read. Names and affiliations made
@@ -3655,6 +3758,70 @@ expected = [
     "Figure 2: ⇔",
 ]
 
+[[case]]
+id = "implication-arrows-between-lowercase-words"
+audit = 0
+issue = 867
+goal = "An arrow of logic between lowercase operands is read as it is between other operands, whatever they are: symbol strings ('ab ⇒ ba', 'uv ⇔ vu'), function names ('sin ⇒ cos') and prose words ('training ⇒ inference', 'if it rains ⇒ wet streets'), on both runs. It is the literal reading of the symbol, not 'leads to' (#867)."
+blocks = [
+    { kind = "paragraph", text = "So ab ⇒ ba and uv ⇔ vu." },
+    { kind = "paragraph", text = "Here sin ⇒ cos holds." },
+    { kind = "paragraph", text = "So training ⇒ inference, and convex ⇐ smooth." },
+    { kind = "paragraph", text = "If it rains ⇒ wet streets." },
+]
+expected = [
+    "So ab implies ba and uv if and only if vu.",
+    "Here sin implies cos holds.",
+    "So training implies inference, and convex is implied by smooth.",
+    "If it rains implies wet streets.",
+]
+
+[[case]]
+id = "implication-arrows-named-in-prose"
+audit = 0
+issue = 867
+goal = "An arrow named in prose, after a word that introduces a symbol ('where', 'here', 'write', 'arrow', 'symbol') or before a verb that says what it stands for ('denotes', 'marks', 'stands', 'means', 'is'), is the symbol itself and stays as printed on both runs (#796, #867)."
+blocks = [
+    { kind = "paragraph", text = "such that α ⇒ β, where ⇒ marks a derivation step." },
+    { kind = "paragraph", text = "We write ⇒ for implication." },
+    { kind = "paragraph", text = "The arrow ⇒ denotes implication." },
+    { kind = "paragraph", text = "Here ⇔ is the biconditional." },
+    { kind = "paragraph", text = "The symbol ⇐ is read backwards." },
+    { kind = "paragraph", text = "In logic ⇒ stands for implication." },
+]
+expected = [
+    "such that α implies β, where ⇒ marks a derivation step.",
+    "We write ⇒ for implication.",
+    "The arrow ⇒ denotes implication.",
+    "Here ⇔ is the biconditional.",
+    "The symbol ⇐ is read backwards.",
+    "In logic ⇒ stands for implication.",
+]
+
+[[case]]
+id = "implication-arrows-named-by-use-and-in-pairs"
+audit = 0
+issue = 867
+goal = "An arrow after a word of using a symbol ('use', 'uses', 'used', 'using', 'denoted') is named and stays as printed, and so is a second arrow after 'and' or 'or' right after a named one ('The symbols ⇒ and ⇔ are used.'). 'This' is no naming word: 'This ⇒ the claim' in a proof note reads 'implies'. Both runs agree (#867)."
+blocks = [
+    { kind = "paragraph", text = "We use ⇒ for implication." },
+    { kind = "paragraph", text = "It is denoted ⇒ here." },
+    { kind = "paragraph", text = "Using ⇐ we get it." },
+    { kind = "paragraph", text = "The symbols ⇒ and ⇔ are used." },
+    { kind = "paragraph", text = "The symbols ⇒ or ⇐ are used." },
+    { kind = "paragraph", text = "So A ⇒ B and ⇔ are." },
+    { kind = "paragraph", text = "This ⇒ the claim." },
+]
+expected = [
+    "We use ⇒ for implication.",
+    "It is denoted ⇒ here.",
+    "Using ⇐ we get it.",
+    "The symbols ⇒ and ⇔ are used.",
+    "The symbols ⇒ or ⇐ are used.",
+    "So A implies B and if and only if are.",
+    "This implies the claim.",
+]
+
 # ---- #652 nothing to speak: a lone dash, bullet, quote mark or bracket ------------------------
 
 [[case]]
@@ -3914,14 +4081,14 @@ expected = [
 id = "an-arrow-after-an-abbreviation-before-a-prose-word"
 audit = 0
 issue = 924
-goal = "An arrow between an abbreviation read as words ('e.g.', 'i.e.') and a prose word is left as printed on both runs (#924)."
+goal = "An arrow between an abbreviation read as words ('e.g.', 'i.e.') and a prose word is read on both runs, as between any two words that do not name it (#924, #867)."
 blocks = [
     { kind = "paragraph", text = "Values rise, e.g. ⇒ the data show it." },
     { kind = "paragraph", text = "It is new, i.e. ⇒ we measure it." },
 ]
 expected = [
-    "Values rise, for example ⇒ the data show it.",
-    "It is new, that is ⇒ we measure it.",
+    "Values rise, for example implies the data show it.",
+    "It is new, that is implies we measure it.",
 ]
 
 [[case]]

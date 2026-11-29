@@ -7,7 +7,7 @@ pictures, for the player (#293). `legibility` measures how readable each page's
 text is, for the app to decide on (#442).
 """
 
-from sci2audio.extraction.cover import Cover
+from sci2audio.extraction.cover import Cover, PictureFile
 from sci2audio.extraction.epub import (
     extract_epub,
     extract_epub_cover,
@@ -30,6 +30,7 @@ __all__ = [
     "Cover",
     "ExtractionError",
     "PageLegibility",
+    "PictureFile",
     "ReadCancelled",
     "Region",
     "extract_epub",
