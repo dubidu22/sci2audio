@@ -366,14 +366,20 @@ def test_a_table_inside_a_column_is_still_read_row_by_row() -> None:
     assert words == [li.text for li in [*above, *rows, *below, *right]]
 
 
-SIDEBAR_LEFT = (
-    "The survey ran for three weeks in the spring, and every household on the list was"
-    " asked the same twelve questions about how often they read and what they read most."
-)
-SIDEBAR_RIGHT = (
-    "Most answers came back by post, a few by telephone, and the last ones were collected"
-    " by hand at the town hall, where the forms were kept until the count was over."
-)
+SIDEBARS = {
+    "en": (
+        "The survey ran for three weeks in the spring, and every household on the list was"
+        " asked the same twelve questions about how often they read and what they read most.",
+        "Most answers came back by post, a few by telephone, and the last ones were collected"
+        " by hand at the town hall, where the forms were kept until the count was over.",
+    ),
+    "de": (  # longer words: fewer of them a line
+        "Die Umfrage lief drei Wochen im Frühjahr, und jeder Haushalt auf der Liste bekam"
+        " dieselben zwölf Fragen dazu, wie oft und was er am liebsten liest.",
+        "Die meisten Antworten kamen per Post, einige per Telefon, und die letzten wurden im"
+        " Rathaus eingesammelt, wo die Bögen bis zum Ende der Zählung lagen.",
+    ),
+}
 CHAR = 5.0  # points: the width of one letter of the made-up text at 10 point
 
 
@@ -414,15 +420,19 @@ def block_in_left_column(
     return lines, cut, [li.text for li in [*above, *rows, *below, *right]]
 
 
-def test_two_ragged_right_columns_inside_a_column_are_read_one_after_the_other() -> None:
+@pytest.mark.parametrize("language", SIDEBARS)
+def test_two_ragged_right_columns_inside_a_column_are_read_one_after_the_other(
+    language: str,
+) -> None:
     """#865: a sidebar of two short columns of running text set ragged right, inside the
     page's left column, is read one column after the other, as justified ones are (#32):
     its lines start at the column's left edge, most of its letters are in lines reaching
     `full_line` of its width, and they read as prose (`running_words` words a line, most of
     them words of letters). The page keeps its two columns; three are read side by side."""
+    first, second = SIDEBARS[language]
     lines, cut, _ = block_in_left_column(
-        lambda x0, x1, top: wrapped(SIDEBAR_LEFT, x0, x1, top),
-        lambda x0, x1, top: wrapped(SIDEBAR_RIGHT, x0, x1, top),
+        lambda x0, x1, top: wrapped(first, x0, x1, top),
+        lambda x0, x1, top: wrapped(second, x0, x1, top),
     )
     assert len(set(cut)) == len(cut)
     reading = read_lines(lines)

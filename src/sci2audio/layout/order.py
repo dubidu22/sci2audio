@@ -8,8 +8,10 @@ with enough on both sides to be a column; the items that do cross it cut the ban
 the same way. Inside each column found, the same cut into bands and columns is tried again,
 with "wide" now measured against that column, down to `column_depth` levels (#32, D-67): a
 block of two short columns of running text inside one column of the page is read one column
-after the other. A table's cells or a plot's labels inside a column leave a ragged edge and
-are not cut there. A column with no columns inside it is read from the top, row by row.
+after the other, justified or set ragged right (#865). A table's cells or a plot's labels
+inside a column leave a ragged edge and hold too few words a line, or too few words of
+letters, to be running text, and are not cut there. A column with no columns inside it is
+read from the top, row by row.
 
 A display formula set across both columns of a page leaves no white wide enough to cut it,
 so a gutter would run through it (#34). An equation number at the right edge of the text
