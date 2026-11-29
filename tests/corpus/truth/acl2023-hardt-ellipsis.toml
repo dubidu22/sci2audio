@@ -7,6 +7,8 @@ pages = 9
 # Pages 1-7 two columns (page 7 holds Table 3 and A.2 in the left column only).
 # Pages 8-9 are the one-column ACL 2023 Responsible NLP Checklist.
 columns = [2, 2, 2, 2, 2, 2, 2, 1, 1]
+# No page column is cut again into columns inside it (#32, #982).
+nested_columns = []
 
 # "Single Sentence" and "Two Actions" in A.1 are bold labels over groups of examples, not
 # headings: they stay in the text as read, like run-in heads.

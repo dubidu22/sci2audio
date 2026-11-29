@@ -38,7 +38,13 @@ from sci2audio.core import (
     Source,
     SourceFormat,
 )
-from sci2audio.extraction.cover import Cover, media_type, small_enough
+from sci2audio.extraction.cover import (
+    Cover,
+    PictureFile,
+    media_type,
+    picture_type,
+    small_enough,
+)
 from sci2audio.extraction.errors import ExtractionError
 from sci2audio.extraction.language import stated_language
 from sci2audio.extraction.markup import (
@@ -122,13 +128,14 @@ def extract_epub_cover(path: Path) -> Cover | None:
     return Cover(image, kind) if image and kind and small_enough(image) else None
 
 
-def extract_epub_picture(path: Path, ref: str) -> Cover | None:
+def extract_epub_picture(path: Path, ref: str) -> PictureFile | None:
     """The picture the EPUB at `path` stores at `ref` (a `Picture.ref`, D-310), for the
-    player (#293), under the checks of `extract_epub_cover`: a JPEG or PNG of at most
-    `MAX_COVER` bytes whose header gives a size within the pixel limits. `ref` is the file's
-    own text, so it is used only as a name inside the zip: it must already be a clean path
-    there (no "..", no leading "/", no address) and name a member. None otherwise, or if the
-    file can't be read."""
+    player (#293), under the checks of `extract_epub_cover`, GIF and WebP allowed too
+    (#581): a JPEG, PNG, GIF or WebP by its bytes, whatever the manifest says, of at most
+    `MAX_COVER` bytes whose header gives a size within the pixel limits; never SVG. `ref`
+    is the file's own text, so it is used only as a name inside the zip: it must already be
+    a clean path there (no "..", no leading "/", no address) and name a member. None
+    otherwise, or if the file can't be read."""
     if not ref or clean_path(ref) != ref:
         return None
     try:
@@ -142,8 +149,8 @@ def extract_epub_picture(path: Path, ref: str) -> Cover | None:
         return None
     finally:
         book.close()
-    kind = media_type(image) if image else None
-    return Cover(image, kind) if image and kind and small_enough(image) else None
+    kind = picture_type(image) if image else None
+    return PictureFile(image, kind) if image and kind and small_enough(image) else None
 
 
 # ---- the zip -------------------------------------------------------------------------
