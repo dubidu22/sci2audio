@@ -4402,6 +4402,35 @@ expected = [
 ]
 
 [[case]]
+id = "de-an-ordinal-before-a-second-ordinal"
+audit = 0
+issue = 592
+goal = "An ordinal before a second ordinal the numbers step reads takes the second one's first word as its next word, as a second run sees it, as an ordinal before a date does (#1082): 'am 3. 3. Mai' is 'am dritten dritter Mai' on both runs, also with a line break between the two numbers, before a year and in a heading; the first number's ending comes from the word before it as before ('der', 'das'). Where the first number has no word that sets its ending it stays ('Es waren 3. 3. Mai'), and so does a number before two ordinals ('am 3. 3. 3. Mai', whose middle '3.' has no word before it). Real ordinals read as before (#592)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "am 3. 3. Mai" },
+    { kind = "paragraph", text = "der 98. 30. Jahr" },
+    { kind = "paragraph", text = "das 1998. 3. Mai" },
+    { kind = "paragraph", text = "am 3. 3. Mai 2019" },
+    { kind = "paragraph", text = "am 3.\n3. Mai" },
+    { kind = "heading", text = "am 3. 3. Mai" },
+    { kind = "paragraph", text = "Es waren 3. 3. Mai" },
+    { kind = "paragraph", text = "am 3. 3. 3. Mai" },
+    { kind = "paragraph", text = "am 3. Mai und das 98. Jahr" },
+]
+expected = [
+    "am dritten dritter Mai",
+    "der achtundneunzigste dreißigstes Jahr",
+    "das tausendneunhundertachtundneunzigste dritter Mai",
+    "am dritten dritter Mai 2019",
+    "am dritten dritter Mai",
+    "am dritten dritter Mai",
+    "Es waren 3. dritter Mai",
+    "am 3. 3. dritter Mai",
+    "am dritten Mai und das achtundneunzigste Jahr",
+]
+
+[[case]]
 id = "de-a-maths-italic-letter-after-a-number-is-no-unit"
 audit = 0
 issue = 1082

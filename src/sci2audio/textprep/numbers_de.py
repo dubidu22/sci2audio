@@ -1206,7 +1206,10 @@ _AFTER_HUNDRED = re.compile(r"(?<![\d.,])1[1-9] hundert \Z")
 def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     found = []
     after = after or _AfterNumber(text)
-    for match in _ordinal().finditer(text):
+    # from the last one back: "am 3. 3. Mai" is "am 3. dritter Mai" after the first run, whose
+    # first "3." a second run reads "dritten", so the second ordinal's words decide it (#592)
+    read_at: dict[int, str] = {}
+    for match in reversed(list(_ordinal().finditer(text))):
         n = int(match["n"])
         if not 0 < n <= MAX_ORDINAL:
             continue
@@ -1236,7 +1239,7 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         else:
             # "am 3. < 1" is "am 3. kleiner als 1" after the first run, whose "3." a second
             # run reads "dritten"; a sign the statistics step leaves is no word (#970)
-            said = after.word(text, match.end())
+            said = after.word(text, match.end()) or _ordinal_ahead(text, match.end(), read_at)
             if said is None:
                 continue
             noun, noun_dot = said, False
@@ -1268,10 +1271,17 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         if month and n > 31:
             continue
         words = ordinal(n, ending)
+        read_at[match.start("n")] = words
         found.append(
             Candidate(*match.span(), words, f'ordinal "{match.group()}" read as "{words}"')
         )
-    return found
+    return found[::-1]
+
+
+def _ordinal_ahead(text: str, end: int, read_at: dict[int, str]) -> str | None:
+    """The words of the ordinal read right after `end`, past white space, or None."""
+    digit = _DIGIT_AHEAD.match(text, end)
+    return read_at.get(digit.end()) if digit is not None and digit.end() > end else None
 
 
 # --- N-de-7 fractions, N-de-8 ratios and times ----------------------------------------------
