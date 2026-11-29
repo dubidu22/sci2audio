@@ -257,6 +257,9 @@ def _finders() -> dict[str, Finder]:
         "units": Finder(
             units.find_readings, asks=("statistics", "abbreviations"), words=units.words
         ),
+        # a finder sees one block's text, no document: in a document that names a derivation
+        # the statistics step's edits say "derives" where its readings say "implies", and
+        # read a starred arrow its readings leave as printed (#845)
         "statistics": Finder(
             statistics.find_readings, asks=("abbreviations",), words=statistics.words
         ),
