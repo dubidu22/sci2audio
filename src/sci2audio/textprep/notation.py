@@ -517,3 +517,48 @@ def odds_ratios(plain: str, words: str) -> list[Candidate]:
         Candidate(m.start(), m.end(), words, f'"OR" read as "{words}"')
         for m in _ODDS_RATIO.finditer(plain)
     ]
+
+
+# --- English ratios (N7, D-186) ----------------------------------------------------------
+# the numbers step reads the colon "to", and the units step reads a unit after the number
+# behind it, as a second run reads it after "3 to 4" (#565): one rule for both
+UNSIGNED = r"\d+(?:\.\d+)?"
+# a ratio not after a hyphen: "10-23:3" is a hyphenated pair, left as printed
+_RATIO = re.compile(
+    r"(?<![\w.:/,-])(?<!-\n)(?P<a>" + UNSIGNED + r"):(?P<b>" + UNSIGNED + r")(?![\w:/^]|[.,]\d)"
+)
+_TIME_BEFORE = re.compile(
+    r"(?i:\b(?:at|from|until|till|by|before|after|around|between|and|to)\s+)\Z"
+)
+_TIME_AFTER = re.compile(r"\s*(?:[ap]\.?m\b\.?|h\b|hrs?\b|hours?\b|o'clock)", re.IGNORECASE)
+# a range after "8:64" makes it a volume and its pages; "to" is how the numbers step reads
+# that range
+_RANGE_AFTER = re.compile(r"\s*(?:[\u2013\u2012\u2014-]|\s+to\s)\s*\d")
+
+
+def ratios(text: str) -> list[Candidate]:
+    """Each English ratio's colon read as " to " ("3:1" as "3 to 1")."""
+    found = []
+    for match in _RATIO.finditer(text):
+        if _RANGE_AFTER.match(text, match.end()):
+            continue  # "8:64–77": a volume and its pages
+        if _is_time(text, match):
+            continue
+        start = match.start() + len(match["a"])
+        words = f"{match['a']} to {match['b']}"
+        found.append(
+            Candidate(start, start + 1, " to ", f'ratio "{match.group()}" read as "{words}"')
+        )
+    return found
+
+
+def _is_time(text: str, match: re.Match[str]) -> bool:
+    hours, minutes = match["a"], match["b"]
+    if not (hours.isdigit() and minutes.isdigit() and len(minutes) == 2):
+        return False
+    if int(hours) > 24 or int(minutes) > 59:
+        return False
+    return bool(
+        _TIME_BEFORE.search(text_before(text, match.start()))
+        or _TIME_AFTER.match(text, match.end())
+    )

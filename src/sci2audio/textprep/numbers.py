@@ -60,6 +60,7 @@ from sci2audio.textprep.notation import (
     fold,
     pick,
     range_reason,
+    ratios,
     roman_candidates,
     roman_value,
     text_before,
@@ -86,8 +87,6 @@ from sci2audio.textprep.readings import (
     words_of,
 )
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
-
-_UNSIGNED = r"\d+(?:\.\d+)?"
 
 # --- N1 minus sign ---------------------------------------------------------------------------
 # U+2212 minus, and U+2012 figure dash where no number stands before it (between two numbers
@@ -212,16 +211,6 @@ _UNIT_CHAIN = re.compile(
 )
 
 # --- N7 ratios, N8 fractions -----------------------------------------------------------------
-# a ratio not after a hyphen: "10-23:3" is a hyphenated pair, left as printed
-_RATIO = re.compile(
-    r"(?<![\w.:/,-])(?<!-\n)(?P<a>" + _UNSIGNED + r"):(?P<b>" + _UNSIGNED + r")(?![\w:/^]|[.,]\d)"
-)
-_TIME_BEFORE = re.compile(
-    r"(?i:\b(?:at|from|until|till|by|before|after|around|between|and|to)\s+)\Z"
-)
-_TIME_AFTER = re.compile(r"\s*(?:[ap]\.?m\b\.?|h\b|hrs?\b|hours?\b|o'clock)", re.IGNORECASE)
-# a range after "8:64" makes it a volume and its pages; "to" is how this step reads that range
-_RANGE_AFTER = re.compile(r"\s*(?:[\u2013\u2012\u2014-]|\s+to\s)\s*\d")
 # not before a signed power, colon or hyphen ("3/3⁻⁴", "3/33:3", "3/33-53": no plain denominator);
 # after a minus sign only where N1 reads it "minus" ("−1/2", "x/−1/2", not "5−1/2" or
 # "(a)−1/2", #527), as a second run reads the fraction after "minus " (#304); after an arrow
@@ -403,7 +392,7 @@ def find_numbers(text: str) -> list[Candidate]:
             *_ranges(text),
             *_unjoined(text, _trailing_zeros(text)),
             *_counts(text),
-            *_ratios(text),
+            *ratios(text),
             *_fractions(text),
         ]
     )
@@ -457,10 +446,10 @@ def _iso_dates(text: str) -> list[Candidate]:
 
 
 def _ratio_after(words: str, text: str, end: int) -> bool:
-    """True if `_ratios` reads the colon at `end` once what ends there is read as `words`, as
+    """True if `ratios` reads the colon at `end` once what ends there is read as `words`, as
     a second run sees it. Only a window after `end` is looked at (linear on long blocks)."""
     around = words + text[end : end + WINDOW]
-    return any(c.start == len(words) for c in _ratios(around))
+    return any(c.start == len(words) for c in ratios(around))
 
 
 def _roman_numerals(plain: str, text: str) -> list[Candidate]:
@@ -737,33 +726,6 @@ def _trailing_zeros(text: str) -> list[Candidate]:
             )
         )
     return found
-
-
-def _ratios(text: str) -> list[Candidate]:
-    found = []
-    for match in _RATIO.finditer(text):
-        if _RANGE_AFTER.match(text, match.end()):
-            continue  # "8:64–77": a volume and its pages
-        if _is_time(text, match):
-            continue
-        start = match.start() + len(match["a"])
-        words = f"{match['a']} to {match['b']}"
-        found.append(
-            Candidate(start, start + 1, " to ", f'ratio "{match.group()}" read as "{words}"')
-        )
-    return found
-
-
-def _is_time(text: str, match: re.Match[str]) -> bool:
-    hours, minutes = match["a"], match["b"]
-    if not (hours.isdigit() and minutes.isdigit() and len(minutes) == 2):
-        return False
-    if int(hours) > 24 or int(minutes) > 59:
-        return False
-    return bool(
-        _TIME_BEFORE.search(text_before(text, match.start()))
-        or _TIME_AFTER.match(text, match.end())
-    )
 
 
 def _fractions(text: str) -> list[Candidate]:

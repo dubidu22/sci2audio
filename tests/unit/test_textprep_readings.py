@@ -57,6 +57,7 @@ UNITS = Category.NUMBERS_AND_UNITS
         ("It took ~5 days.", [(8, 9, "about ")]),
         ("A 10x speedup.", [(4, 5, " times")]),
         ("The µ sign.", [(4, 5, "μ")]),
+        ("The ratio 3:4 km/h", [(14, 18, "kilometres per hour")]),  # #565
         # nothing read: a label before the number, a variable, no number or "per" before it
         ("See Figure 2 A.", []),
         ("y = 2x + 1", []),

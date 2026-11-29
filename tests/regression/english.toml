@@ -706,6 +706,14 @@ blocks = [{ kind = "paragraph", text = "A 3:1 mix at 10:30 cut it to 1/10 the si
 expected = ["A 3 to 1 mix at 10:30 cut it to 1 tenth the size, and 17 out of 20 passed."]
 
 [[case]]
+id = "unit-after-a-ratio"
+audit = 0
+issue = 565
+goal = "A unit after a ratio is read on the first run, as after a range: main read '3 to 4 km/h', a second run '3 to 4 kilometres per hour'. A ratio without a unit and a range before a unit read as before (#565)."
+blocks = [{ kind = "paragraph", text = "The ratio 3:4 km/h here, the range 3–4 km/h, and the ratio 3:4 alone." }]
+expected = ["The ratio 3 to 4 kilometres per hour here, the range 3 to 4 kilometres per hour, and the ratio 3 to 4 alone."]
+
+[[case]]
 id = "grouped-digits"
 audit = 0
 issue = 67

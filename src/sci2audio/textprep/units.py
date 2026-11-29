@@ -63,8 +63,10 @@ from sci2audio.textprep.notation import (
     DOUBLE_ARROW,
     FILE_NUMBER_DE,
     LEFT_ARROW_TAIL,
+    UNSIGNED,
     edits_through_unread,
     in_ascii_run,
+    ratios,
     upright,
 )
 from sci2audio.textprep.placeholders import read_as_prose
@@ -97,6 +99,8 @@ _NUMBER = re.compile(
 _NUMBER_DECIMAL_COMMA = re.compile(
     _NUMBER_START + r"(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?|[.,]\d+)" + _EXPONENT
 )
+# the number after a ratio's colon, which `_NUMBER_START` leaves for a clock time ("10:30")
+_RATIO_SECOND = re.compile(UNSIGNED + _EXPONENT)
 _SIGNS = "+-\u2212\u00b1"  # a sign before "1": "-1 °C" is "minus 1", not "minus ein"
 _POWERS = {
     "\u00b2": 2,
@@ -323,7 +327,13 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
     units_found: list[tuple[int, int]] = []
     kept = [found.span() for found in table.kept.finditer(text)]  # in order, apart
     k = 0
-    for match in table.number.finditer(text):
+    numbers = list(table.number.finditer(text))
+    if table.language == "en":
+        after_ratio = [_RATIO_SECOND.match(text, found.end) for found in ratios(text)]
+        numbers = sorted(
+            [*numbers, *(m for m in after_ratio if m is not None)], key=lambda m: m.start()
+        )
+    for match in numbers:
         while k < len(kept) and kept[k][1] <= match.start():
             k += 1  # numbers come in text order: one walk over the spans (linear)
         if k < len(kept) and kept[k][0] <= match.start():
