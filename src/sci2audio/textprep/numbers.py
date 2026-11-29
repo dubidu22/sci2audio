@@ -524,6 +524,10 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         )
         if match["base"].isalpha() and unit_read_after_per(plain, match.start("base"), "en"):
             continue  # "per m^2": the units step's ("per square metre", #230)
+        if match["base"].isalpha() and holding(
+            readings_of("units", text, "en"), match.start("base")
+        ):
+            continue  # "2 m^2": the units step's, as "2 m²" is ("2 square metres", #379)
         if match["unit"] is not None and not unit_glued(plain, match.end(), "en"):
             continue  # "10^2m": the letter may go on the power, so it is left as printed
         words = _letter_power(exponent) if match["base"].isalpha() else None

@@ -1659,6 +1659,32 @@ blocks = [{ kind = "paragraph", text = "The factor 5x× 3 is wrong." }]
 expected = ["The factor 5x times 3 is wrong."]
 
 [[case]]
+id = "units-a-caret-power-on-a-one-letter-unit"
+audit = 0
+issue = 379
+goal = "A caret power on a one-letter unit after a number is the units step's, as its superscript is ('2 m^2' as '2 m²'): the numbers step read 'm squared', and a second run 'metres squared'. A letter's power with no number before it, and a unit's power printed as words, keep their reading."
+blocks = [
+    { kind = "paragraph", text = "2 m^2 here." },
+    { kind = "paragraph", text = "A 2 m^2 area." },
+    { kind = "paragraph", text = "2 m²." },
+    { kind = "paragraph", text = "A 2 m² area." },
+    { kind = "paragraph", text = "2 × m²." },
+    { kind = "paragraph", text = "s⁻² m²." },
+    { kind = "paragraph", text = "2 m squared." },
+    { kind = "paragraph", text = "Take x^2 here." },
+]
+expected = [
+    "2 square metres here.",
+    "A 2 square metre area.",
+    "2 square metres.",
+    "A 2 square metre area.",
+    "2 times m squared.",
+    "s to the power of minus 2 m squared.",
+    "2 metres squared.",
+    "Take x squared here.",
+]
+
+[[case]]
 id = "citations-after-a-read-abbreviation-keep-the-sentence-end"
 audit = 0
 issue = 227
