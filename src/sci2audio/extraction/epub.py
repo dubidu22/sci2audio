@@ -39,9 +39,11 @@ from sci2audio.core import (
     SourceFormat,
 )
 from sci2audio.extraction.cover import (
+    JPEG,
+    PNG,
     Cover,
     PictureFile,
-    media_type,
+    first_frame,
     picture_type,
     small_enough,
 )
@@ -105,10 +107,13 @@ def read_epub(data: bytes, name: str) -> Content:
     return Content(source=source, pages=pages, metadata=metadata, outline=outline)
 
 
-def extract_epub_cover(path: Path) -> Cover | None:
-    """The cover the EPUB declares, if it is a JPEG or PNG of at most `MAX_COVER` bytes
-    whose header gives a size within the pixel limits (`cover.small_enough`, D-579); None
-    otherwise or if the file can't be read (a missing cover never stops a job)."""
+def extract_epub_cover(path: Path) -> Cover | PictureFile | None:
+    """The cover the EPUB declares, if it is a JPEG, PNG, GIF or WebP by its bytes of at
+    most `MAX_COVER` bytes whose header gives a size within the pixel limits
+    (`cover.small_enough`, D-579); None otherwise or if the file can't be read (a missing
+    cover never stops a job). A GIF or WebP comes as a `PictureFile` of its first frame
+    (`cover.first_frame`), for the app to convert to PNG (#134): output embeds only JPEG
+    and PNG."""
     try:
         data = path.read_bytes()
         book = _open(data, path.name)
@@ -124,8 +129,13 @@ def extract_epub_cover(path: Path) -> Cover | None:
         return None
     finally:
         book.close()
-    kind = media_type(image) if image else None
-    return Cover(image, kind) if image and kind and small_enough(image) else None
+    kind = picture_type(image) if image else None
+    if not image or kind is None or not small_enough(image):
+        return None
+    if kind in (JPEG, PNG):
+        return Cover(image, kind)
+    still = first_frame(image)
+    return PictureFile(still, kind) if still else None
 
 
 def extract_epub_picture(path: Path, ref: str) -> PictureFile | None:
