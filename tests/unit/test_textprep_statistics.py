@@ -16,6 +16,7 @@ from notation_texts import notation_documents
 from sci2audio.core import Block, BlockKind, Document, EditKind, Span, apply_edits
 from sci2audio.testing import check_text_step, make_document
 from sci2audio.textprep import (
+    Category,
     StatisticsStep,
     StepContext,
     notation,
@@ -603,3 +604,34 @@ def test_a_german_sign_leaves_the_space_beside_it() -> None:
 )
 def test_german_signs_look_back_a_short_way(printed: str, said: str) -> None:
     assert read_de(printed) == said
+
+
+# "= Lab, < [Jane]\n[e.]https://x.org", the bracketed runs hidden: the comparison " <\n" is
+# cut around "Jane", and its second piece, the line break, is the links step's (#567)
+_CUT_BESIDE_A_LINK = "= Lab, < Jane\ne.https://x.org"
+_HIDDEN_RUNS = {0: [(9, 13, "hidden"), (14, 16, "hidden")]}
+
+
+def test_a_reading_cut_by_a_hidden_run_beside_a_link_is_proposed_in_no_piece() -> None:
+    document = make_document([(BlockKind.PARAGRAPH, _CUT_BESIDE_A_LINK)], tags=_HIDDEN_RUNS)
+    assert [edit for edit in STEP.find(document, EN) if edit.span.start < 9] == []
+    assert spoken_text(run_steps(document, EN).script()) == "= Lab, <"
+
+
+def test_a_reading_cut_by_a_hidden_run_is_proposed_whole_with_links_switched_off() -> None:
+    document = make_document([(BlockKind.PARAGRAPH, _CUT_BESIDE_A_LINK)], tags=_HIDDEN_RUNS)
+    context = StepContext("en", switched_off=frozenset({Category.LINKS}))
+    edits = [edit for edit in STEP.find(document, context) if edit.span.start < 14]
+    assert [(edit.span.start, edit.span.end, edit.replacement) for edit in edits] == [
+        (6, 8, " less than "),
+        (13, 14, ""),
+    ]
+
+
+def test_a_reading_cut_by_a_hidden_run_with_no_link_beside_it_is_still_read() -> None:
+    document = make_document(
+        [(BlockKind.PARAGRAPH, "It holds for x < Jane\n5 only.")], tags={0: [(17, 21, "hidden")]}
+    )
+    edits = STEP.find(document, EN)
+    assert [(edit.span.start, edit.span.end) for edit in edits] == [(14, 16), (21, 22)]
+    assert spoken_text(run_steps(document, EN).script()) == "It holds for x less than 5 only."
