@@ -201,7 +201,8 @@ def test_a_non_ascii_data_folder_is_handed_as_its_ascii_short_path(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = phontab_folder(tmp_path.resolve() / "Jürgen")
-    short = phontab_folder(tmp_path.resolve() / "JRGEN~1")
+    # not shaped like 8.3: Windows gives "Jürgen" a real short name, which would collide
+    short = phontab_folder(tmp_path.resolve() / "short-ascii")
     monkeypatch.setattr(espeak, "windows_ansi_encoding", lambda: "cp1252")
     asked: list[str] = []
     monkeypatch.setattr(espeak, "windows_short_path", lambda path: asked.append(path) or str(short))
