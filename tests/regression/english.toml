@@ -4946,3 +4946,33 @@ expected = [
     "5 degrees Celsius (2019)",
     "a 5 square metre (2019) area",
 ]
+
+[[case]]
+id = "a-sign-after-an-accent-dropped-after-a-unit-is-read-on-the-first-run"
+audit = 0
+issue = 1333
+goal = "A sign after an accent the characters step drops only because another step reads what is before it as words (a unit, a power, an X read as times), glued or spaced, is read on the first run as a second run reads it once the accent is gone ('5 m¸ = 3' reads '5 metres equals 3'); an accent kept after a digit keeps its sign as printed ('5 m3˚ = 3'), and a word after a dropped accent reads as before ('5 m¸ y')."
+blocks = [
+    { kind = "paragraph", text = "5 m¸=x" },
+    { kind = "paragraph", text = "5 m3´=x" },
+    { kind = "paragraph", text = "5 m3´ = 3" },
+    { kind = "paragraph", text = "5 m¸ = 3" },
+    { kind = "paragraph", text = "x^2´ = 3" },
+    { kind = "paragraph", text = "5 kg˘ = 3" },
+    { kind = "paragraph", text = "00X¸ = 3" },
+    { kind = "paragraph", text = "5 m3˚ = 3" },
+    { kind = "paragraph", text = "5 m¸ y" },
+    { kind = "paragraph", text = "5 m3´ here" },
+]
+expected = [
+    "5 metres equals x",
+    "5 cubic metres equals x",
+    "5 cubic metres equals 3",
+    "5 metres equals 3",
+    "x squared equals 3",
+    "5 kilograms equals 3",
+    "00 times equals 3",
+    "5 cubic metres˚ = 3",
+    "5 metres y",
+    "5 cubic metres here",
+]

@@ -38,7 +38,7 @@ from functools import partial
 from types import MappingProxyType
 
 from sci2audio.core import Block, Document, Edit
-from sci2audio.textprep.characters import ACCENTS
+from sci2audio.textprep.characters import ACCENTS, unread_accents
 from sci2audio.textprep.footnotes import unread_marks
 from sci2audio.textprep.furniture import hidden_removals, read_around
 from sci2audio.textprep.links import link_removals
@@ -221,7 +221,10 @@ class StatisticsStep(TextStep):
         for index, block in enumerate(document.blocks):
             if not read_as_prose(block, context) or not block.text:
                 continue
-            unread = marks.get(index, ())
+            # an accent dropped after a unit or a power read as words ("5 m\u00b8 = 3" as
+            # "5 metres = 3") is gone on a second run, so it hides no sign on the first
+            # (#1333); `through_unread` cannot judge it, as the units step reads through it
+            unread = [*marks.get(index, ()), *unread_accents(block.text, context)]
             found: list[Candidate] = []
             links: list[tuple[int, int]] | None = None
             for pieces in pieces_through_unread(block.text, find, unread):
