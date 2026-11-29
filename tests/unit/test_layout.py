@@ -1974,6 +1974,73 @@ def test_labels_on_a_single_picture_at_a_column_top_stay_with_it(end: str) -> No
         assert right[0].id in {p.item for p in block_of(doc, left[-1].id).parts}
 
 
+CHART_LABEL_ROWS = {
+    # each row's y and its pieces' x0 and x1
+    # the #932 labels: two pieces wide apart in a row, the rows 30 pt apart
+    "ticks, rows apart": ((120, ((320, 340), (420, 440))), (150, ((370, 390), (470, 490)))),
+    # ticks at the line spacing from one edge, the white between them not lined up (that
+    # would make them a table's cells, #856): the rows' places alone would be lines of
+    # text, their pieces wide apart are not
+    "ticks at the line spacing": (
+        (120, ((320, 400), (420, 440))),
+        (134, ((320, 340), (360, 380))),
+    ),
+    # a y axis's labels, one under the other from one edge, further apart than lines are
+    "one a row, rows apart": ((100, ((320, 340),)), (130, ((320, 340),))),
+    # labels at the line spacing, each over its own bar
+    "one a row, apart sideways": ((120, ((320, 340),)), (134, ((420, 440),))),
+}
+
+
+@pytest.mark.parametrize("shape", list(CHART_LABEL_ROWS))
+@pytest.mark.parametrize("end", ["L29", "L29."])
+def test_labels_on_a_chart_drawn_as_one_drawing_at_a_column_top_stay_with_it(
+    end: str, shape: str
+) -> None:
+    """#1043: the #932 page with its bar chart drawn as one path (a single drawing) at the
+    top of the right column, two rows of labels in the body size on it, and the left column
+    ending in a full line, whether it ends a sentence or runs on. One graphic holds all the
+    labels, as a shaded box holds its text (D-840), but the labels are no lines of text: a
+    row is pieces set wide apart, or the rows stand further apart than the line spacing or
+    start at places a column's lines do not. Each row is a block of its own right after the
+    FIGURE block, not in the left column's paragraph, which goes on in the right column if
+    its sentence does."""
+    left = [line(end if k == 29 else f"L{k}", 70, 80 + 14 * k, 290) for k in range(30)]
+    right = [line(f"R{k}{'.' if k == 19 else ''}", 306, 214 + 14 * k, 526) for k in range(20)]
+    rows = [[line(f"lab{y}x{a}", a, y, b) for a, b in xs] for y, xs in CHART_LABEL_ROWS[shape]]
+    labels = [li for row in rows for li in row]
+    chart = Drawing("chart", Box(310, 84, 520, 197))
+    doc = build_document(content(left + right + labels, drawings=(chart,)))
+    (figure,) = [k for k, b in enumerate(doc.blocks) if b.kind is BlockKind.FIGURE]
+    assert doc.blocks[figure].parts[0].item == "chart"
+    after = doc.blocks[figure + 1 : figure + 1 + len(rows)]
+    assert [[p.item for p in b.parts] for b in after] == [[li.id for li in r] for r in rows]
+    assert unmixed(doc, left + right)
+    if end == "L29":
+        assert right[0].id in {p.item for p in block_of(doc, left[-1].id).parts}
+
+
+@pytest.mark.parametrize("words", ["x{k} = {k}", "box line {k} of the note"])
+@pytest.mark.parametrize("end", ["L29", "L29."])
+def test_prose_on_a_shaded_box_drawn_as_a_picture_at_a_column_top_is_text(
+    end: str, words: str
+) -> None:
+    """#1046: the D-840 page (`test_body_text_next_to_or_under_a_figure_is_no_label`) with
+    the shaded box printed as a picture: four short lines in the body size on it, one under
+    the other at the line spacing from one left edge. They are lines of text, not a chart's
+    labels: the page is read in the same blocks as without the picture, left column, box,
+    right column."""
+    left = [line(end if k == 29 else f"L{k}", 70, 80 + 14 * k, 290) for k in range(30)]
+    shaded = [line(words.format(k=k), 312, 90 + 14 * k, 380 + 20 * k) for k in range(4)]
+    right = [line(f"R{k}", 306, 160 + 14 * k, 526) for k in range(20)]
+    text = left + shaded + right
+    shade = Picture("shade", Box(306, 84, 526, 148))
+    doc = build_document(content(text, pictures=(shade,)))
+    assert items_of(doc, text) == items_of(build_document(content(text)), text)
+    read = [p.item for b in doc.blocks for p in b.parts if p.item != "shade"]
+    assert read == [li.id for li in text]
+
+
 def three_columns(rows: tuple[int, int, int]) -> list[TextLine]:
     """Three columns of full lines, `rows` lines in each, from y 80 down."""
     width = (RIGHT - LEFT - 2 * GUTTER) / 3

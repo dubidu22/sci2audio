@@ -139,10 +139,9 @@ class Held:
     # counting as a figure, so the paragraph reads as it would without it (#163, D-439)
     inline: bool = False
     box: Box | None = None  # where a figure is drawn: its labels lie on it or by it (#945)
-    # each of its graphics' boxes: one that holds all the text on it is a background (D-840)
+    # each of its graphics' boxes: one that holds all the text on it, set as lines of text,
+    # is a background (D-840, #1043)
     graphics: tuple[Box, ...] = ()
-    # those of them that are pictures: an image is no fill set behind text (#1017)
-    pictures: tuple[Box, ...] = ()
 
 
 Unit = Row | Held
@@ -702,12 +701,14 @@ class Paragraphs:
         """The labels of each figure that opens its column, by id: the rows read right after
         it in the column under it that lie on it (`_label` with no reach). Not if the next
         row read in that column lies on it too (running text on a shaded box), a single
-        drawing of it holds them all (a background or a frame, D-840; a picture holding them
-        is a chart printed as an image, #1017) or it is lines or a mark only
-        (`geometry.minor`). Without this, the paragraph of the column before goes
-        on in them (#932). They stay text: without a caption, a figure at a column's top is
-        not told from a table with a shaded head, whose cells are read. A figure whose rows
-        the gutter's rule judged (`_gutter_figures`) is left as that rule has it."""
+        graphic of it holds them all and they are set as lines of text (`_lines_of_text`: a
+        background or a frame, drawn or printed as a picture, D-840, #1046), or it is lines
+        or a mark only (`geometry.minor`). A graphic holding rows that are no lines of text
+        is a chart, drawn as one path or printed as an image (#1017, #1043). Without this,
+        the paragraph of the column before goes on in them (#932). They stay text: without a
+        caption, a figure at a column's top is not told from a table with a shaded head,
+        whose cells are read. A figure whose rows the gutter's rule judged
+        (`_gutter_figures`) is left as that rule has it."""
         mark, thin = self.settings.mark_height * self.body, self.settings.line_width * self.body
         judged = self.gutter | {id(row) for rows in self.pending.values() for row in rows}
         found: set[int] = set()
@@ -740,10 +741,23 @@ class Paragraphs:
             rest = units[end] if end < len(units) else None
             if isinstance(rest, Row) and _column(rest) == column and _meets(rest.box, box):
                 continue
-            fills = [g for g in unit.graphics if g not in unit.pictures]
-            if not any(all(holds(g, r.box) for r in labels) for g in fills):
+            held = any(all(holds(g, r.box) for r in labels) for g in unit.graphics)
+            if not held or not self._lines_of_text(labels):
                 found |= {id(row) for row in labels}
         return found
+
+    def _lines_of_text(self, rows: list[Row]) -> bool:
+        """True if the rows are set as lines of text, as on a shaded box: no row is a plot's
+        ticks (`_ticks`), and each stands right under the one before at the line spacing
+        (`_stacked`), starting where it starts or an indent further in or out. A chart's
+        labels stand where their bars and axes are: pieces wide apart in one row, or rows
+        further apart than lines of text are (#1043). Whether the graphic is a drawing or a
+        picture tells nothing: a shaded box may be printed as an image (#1046)."""
+        reach = self.settings.indent * self.body
+        return not any(self._ticks(row) for row in rows) and all(
+            self._stacked(upper, lower) and abs(lower.box.x0 - upper.box.x0) <= reach
+            for upper, lower in itertools.pairwise(rows)
+        )
 
     def _label(self, row: Row, near: list[Box], reach: float) -> bool:
         """True if the row may be a label (`_figure_rows`): it does not fill its column,
