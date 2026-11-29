@@ -63,11 +63,12 @@ from sci2audio.textprep.notation import (
     DOUBLE_ARROW,
     FILE_NUMBER_DE,
     LEFT_ARROW_TAIL,
+    UNSIGNED,
     edits_through_unread,
     in_ascii_run,
+    ratios,
     upright,
 )
-from sci2audio.textprep.numbers import ratio_colons
 from sci2audio.textprep.placeholders import read_as_prose
 from sci2audio.textprep.readings import Reading, Words, holding, readings_of, words_of
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
@@ -95,11 +96,11 @@ _NUMBER = re.compile(
 )
 # German (#113): a decimal comma and a thousands point ("2,5 km", "1.500 m"); a decimal point
 # too, as statistics in German texts often print it ("2.5 s")
-# the number after a ratio's colon, which `_NUMBER_START` leaves for a clock time ("10:30")
-_RATIO_SECOND = re.compile(r"\d+(?:\.\d+)?" + _EXPONENT)
 _NUMBER_DECIMAL_COMMA = re.compile(
     _NUMBER_START + r"(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?|[.,]\d+)" + _EXPONENT
 )
+# the number after a ratio's colon, which `_NUMBER_START` leaves for a clock time ("10:30")
+_RATIO_SECOND = re.compile(UNSIGNED + _EXPONENT)
 _SIGNS = "+-\u2212\u00b1"  # a sign before "1": "-1 °C" is "minus 1", not "minus ein"
 _POWERS = {
     "\u00b2": 2,
@@ -328,7 +329,7 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
     k = 0
     numbers = list(table.number.finditer(text))
     if table.language == "en":
-        after_ratio = [_RATIO_SECOND.match(text, colon + 1) for colon in ratio_colons(text)]
+        after_ratio = [_RATIO_SECOND.match(text, found.end) for found in ratios(text)]
         numbers = sorted(
             [*numbers, *(m for m in after_ratio if m is not None)], key=lambda m: m.start()
         )
