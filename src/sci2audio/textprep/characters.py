@@ -241,7 +241,7 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     words = language is not None and (
         _read_as_words(text, k, language)
         # "5 m3´" reads "5 cubic metres´": after a digit read as words, as after a letter
-        or (before.isdigit() and _reads_as_letter(text, k, language))
+        or (char == _ACUTE and before.isdigit() and _reads_as_letter(text, k, language))
     )
     if is_stray(text, i, before, after, read_as_words=words):
         return _Run("stray", i, i + 1, "")
@@ -301,7 +301,7 @@ def _past_link(text: str, j: int, language: str) -> int:
 @lru_cache(maxsize=256)
 def _links(text: str, language: str) -> tuple[tuple[int, int], ...]:
     """Where the links step removes text in a paragraph of `text` alone, in order."""
-    # the links step reads its text through this one's: the one local import of it here
+    # a local import: links imports furniture, which imports this module
     from sci2audio.textprep.links import link_removals
 
     return tuple(link_removals(text, BlockKind.PARAGRAPH, "", language))

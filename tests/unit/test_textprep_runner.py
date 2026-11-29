@@ -368,7 +368,7 @@ def test_switching_a_category_off_is_like_leaving_its_steps_out(
 @example(make_document([(BlockKind.PARAGRAPH, "Kapitel I. und II.")], "de"))  # #996
 @example(make_document([(BlockKind.PARAGRAPH, "00X\u00b8")], "en"))  # #550
 @example(make_document([(BlockKind.PARAGRAPH, "00X\u02d8")], "en"))  # #550
-@example(make_document([(BlockKind.PARAGRAPH, "00X` y")], "en"))  # #550: a grave reads as on main
+@example(make_document([(BlockKind.PARAGRAPH, "00X` y")], "en"))  # #550: a grave is never dropped
 @example(
     make_document(
         [(BlockKind.PARAGRAPH, "It is 3x (Smith, 2019) faster, as Marasovic\u00b4 (2019) showed.")],
@@ -393,7 +393,7 @@ def test_the_built_in_steps_never_fail_and_are_idempotent(document: Document) ->
 # pieces around a lone acute (#127) or a spacing accent after an X read as times (#550):
 # what other steps read beside it (an X read as times, abbreviations, units, citations,
 # links, quotes and code) must see the text the characters step leaves, or a second run
-# reads differently. Graves read as on main (the grave half of #127 is split out).
+# reads differently. A grave is never dropped (#1332).
 _CODE_PIECES = [
     "`$HOME`", "`-v`", "`~/bin`", "`don't`", "`print('hi')`", "`(a, b)`", "`x`", "`.git`",
 ]  # fmt: skip
@@ -402,13 +402,13 @@ _ACCENT_PIECES = [
     "<", "-", "x", "X", "3", "3x", "00X", "\u00b2", "R", "Marasovic", "Smith", "M\u00fcller",
     "MIT", "i.e.", "e.g.", "cf.", "d.h.", "z.B.", "5\u00b0", "50 %", "5 \u20ac", "5 m",
     # a citation with a space after it: one glued to the next word leaves an accent before
-    # it glued to that word, which composes onto it on a second run, as on main (#1329)
+    # it glued to that word, which composes onto it on a second run (#1329)
     "(Marasovic\u00b4, 2019) ", "(Smith, 2019) ", "Marasovic\u00b4 (2019) ",
     "Smith\u00b4's (2019) ", "(2019) ", "et al.", "and", "said", "https://a.org/x",
     "TeX ``quote''", *_CODE_PIECES,
 ]  # fmt: skip
 _PIECES = st.lists(st.sampled_from(_ACCENT_PIECES), max_size=4).map("".join)
-# the accents this PR drops: the acute, and the spacing accents after an X read as times
+# the accents dropped after a letter: the acute, and those after an X read as times
 _DROPPED = ["\u00b4", "\u00b8", "\u02d8", "\u00a8"]
 _LONE = re.compile("[" + "".join(ACCENTS) + "](?![^\\W_])")
 
@@ -419,22 +419,23 @@ def _apart(text: str) -> str:
     return re.sub("([" + "".join(ACCENTS) + "])(?=[^\\W_])", "\\1 ", text)
 
 
-# The one shape left out, a known limit (#1333): a sign another step reads ("=", "<")
-# glued right after an accent this step drops only because another step reads what is
-# before it as words (a unit, an X read as times, a digit). The steps that read the sign
-# read around accents without asking those steps (`notation.through_unread`), so on a first
-# run the accent hides the sign from them and on a second run it is gone: "5 m\u00b8=x"
-# reads "5 metres=x", then "5 metres equals x"; "5 m3\u00b4=x" reads "5 cubic metres=x",
-# then "5 cubic metres equals x". Both are pinned below as strict expected failures.
-_SIGNS = frozenset("=<>~\u00b1\u2248\u2264\u2265\u00d7")
+# The one shape left out, a known limit (#1333): a sign another step reads ("=", "<"),
+# glued or spaced, after an accent this step drops only because another step reads what
+# is before it as words (a unit, an X read as times, a digit). The steps that read the
+# sign read around accents without asking those steps (`notation.through_unread`), so on
+# a first run the accent hides the sign from them and on a second run it is gone:
+# "5 m\u00b8=x" reads "5 metres=x", then "5 metres equals x"; "5 m3\u00b4 = 3" reads
+# "5 cubic metres = 3", then "5 cubic metres equals 3". Pinned below as strict expected
+# failures.
+_SIGN_AFTER = re.compile("[ \t]*[=<>~\u00b1\u2248\u2264\u2265\u00d7]")
 
 
 def _not_the_known_limit(case: tuple[str, str]) -> bool:
     text, language = case
     return not any(
         dropped_at(text, at, language) and not dropped_at(text, at)
-        for at in range(len(text) - 1)
-        if text[at] in ACCENTS and text[at + 1] in _SIGNS
+        for at in range(len(text))
+        if text[at] in ACCENTS and _SIGN_AFTER.match(text, at + 1)
     )
 
 
@@ -464,12 +465,13 @@ def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str
 @pytest.mark.xfail(
     strict=True,
     reason=(
-        "known limit (#1333): a sign glued after an accent dropped after a unit, an X or a "
-        "digit read as words is hidden from the steps that read signs on a first run only"
+        "known limit (#1333): a sign after an accent dropped after a unit, an X or a digit "
+        "read as words, glued or spaced, is hidden from the steps that read signs on a first "
+        "run only"
     ),
 )
-@pytest.mark.parametrize("text", ["5 m\u00b8=x", "5 m3\u00b4=x"])
-def test_a_sign_glued_after_an_accent_dropped_after_a_unit_reads_the_same_twice(text: str):
+@pytest.mark.parametrize("text", ["5 m\u00b8=x", "5 m3\u00b4=x", "5 m3\u00b4 = 3", "5 m\u00b8 = 3"])
+def test_a_sign_after_an_accent_dropped_after_a_unit_reads_the_same_twice(text: str):
     first, second = _two_runs(text, "en")
     assert first == second
 
@@ -483,7 +485,7 @@ def _two_runs(text: str, language: str) -> tuple[list[str], list[str]]:
     return render_blocks(document, script), render_blocks(rebuilt, second.script())
 
 
-# inline code: the step never drops one of its graves (graves read as on main, #127)
+# inline code: the step never drops one of its graves (#1332)
 _CODE_TEXT = st.text(
     st.characters(blacklist_categories=("Cs", "Cc", "Zs", "Zl", "Zp"), blacklist_characters="`"),
     min_size=1,

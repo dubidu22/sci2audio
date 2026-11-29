@@ -4527,7 +4527,7 @@ expected = [
 id = "an-acute-after-its-letter-is-not-read"
 audit = 0
 issue = 127
-goal = "A lone acute right after a letter, with a space or punctuation after it, composes onto nothing and is not read (ruled by Colin, 26 Nov 2026); a superscript digit counts as a letter ('R²´'), and an acute used as a prime before a bracket or a spaced sign goes too ('f´(x) = 2', 'x´ = 3'), as the ruling's 'white space or punctuation' reads. The steps that read a name or a link beside it read it without the acute. A grave reads as on main: its half of the ruling is split out of this case."
+goal = "A lone acute right after a letter, with a space or punctuation after it, composes onto nothing and is not read (ruled by Colin, 26 Nov 2026); a superscript digit counts as a letter ('R²´'), and an acute used as a prime before a bracket or a spaced sign goes too ('f´(x) = 2', 'x´ = 3'), as the ruling's 'white space or punctuation' reads. The steps that read a name, a link or a sign beside it read it without the acute ('00X´ = 3' reads '00X equals 3'); after a superscript digit a tilde stays ('x²˜ y'). A grave is never dropped (#1332)."
 blocks = [
     { kind = "paragraph", text = "Ana Marasovic´ Swabha" },
     { kind = "paragraph", text = "Ana Marasovic´, Swabha" },
@@ -4542,6 +4542,9 @@ blocks = [
     { kind = "paragraph", text = "It is 5 m3´ here." },
     { kind = "paragraph", text = "Ana Marasovic` Swabha, i.e.` y and 3x`´ y." },
     { kind = "paragraph", text = "Set `$HOME` first, use `don't` and `print('hi')` here." },
+    { kind = "paragraph", text = "x²˜ y" },
+    { kind = "paragraph", text = "00X´ = 3" },
+    { kind = "paragraph", text = "x´` y" },
 ]
 expected = [
     "Ana Marasovic Swabha",
@@ -4557,6 +4560,9 @@ expected = [
     "It is 5 cubic metres here.",
     "Ana Marasovic` Swabha, that is` y and 3 times ` y.",
     "Set `$HOME` first, use `don't` and `print('hi')` here.",
+    "x squared˜ y",
+    "00X equals 3",
+    "x` y",
 ]
 
 [[case]]

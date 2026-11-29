@@ -221,8 +221,8 @@ _CODE = [
         "see x`https://a.org/x", "a , ` b",
     ],
 )  # fmt: skip
-def test_a_grave_is_read_as_on_main(printed: str, language: str) -> None:
-    # the grave half of #127 is split out: this step never drops a grave
+def test_a_grave_is_never_dropped(printed: str, language: str) -> None:
+    # a grave composes onto nothing this step reads, and its lone form is #1332
     document = make_document([(BlockKind.PARAGRAPH, printed)])
     assert STEP.find(document, StepContext(language)) == []
 
@@ -248,6 +248,10 @@ def test_an_acute_after_a_digit_another_step_reads_as_words_is_not_read() -> Non
     # "m3" is read "cubic metres", after which a second run finds the acute after a letter
     assert read("It is 5 m3\u00b4 here.") == "It is 5 m3 here."
     assert read("It is 3\u00b4 here.") == "It is 3\u00b4 here."
+    # only the acute: a tilde, diaeresis or macron there may decorate a symbol in maths
+    for accent in "\u02dc\u00a8\u00af":
+        assert read(f"x\u00b2{accent} y") == f"x\u00b2{accent} y"
+        assert read(f"It is 5 m3{accent} here.") == f"It is 5 m3{accent} here."
 
 
 def test_an_accent_after_a_letter_the_units_step_reads_as_words_is_not_read() -> None:
