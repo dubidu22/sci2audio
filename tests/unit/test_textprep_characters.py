@@ -215,6 +215,16 @@ def test_a_tex_quote_earlier_in_the_block_is_closed_and_leaves_the_grave_stray()
 def test_an_acute_next_to_a_grave_is_judged_as_on_main() -> None:
     # the grave is no accent this step composes, so it hides no stray acute ("a ´` b")
     assert read("a \u00b4` b") == "a ` b"
+    # but beside a letter they keep each other, or a second run drops the one left
+    assert read("a`\u00b4 b") == "a`\u00b4 b"
+    assert read("x\u00b4` y") == "x\u00b4` y"
+    assert read("Smith\u00b4` said") == "Smith\u00b4` said"
+
+
+def test_an_acute_after_a_superscript_digit_is_not_read() -> None:
+    # "²" is read "squared", after which a second run finds the acute after a letter
+    assert read("R\u00b2\u00b4 = 0.5") == "R\u00b2 = 0.5"
+    assert read("the m\u00b2\u00b4 here") == "the m\u00b2 here"
 
 
 def test_an_accent_after_a_letter_the_units_step_reads_as_words_is_not_read() -> None:

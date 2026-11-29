@@ -13,9 +13,11 @@ text wins, and writes plain text itself.
 
 from __future__ import annotations
 
+import bisect
 import re
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
 from sci2audio.textprep.readings import ending_at, readings_of
@@ -91,7 +93,7 @@ def is_stray(
         return False
     if accent == _GRAVE:
         # "``" is a TeX quote; set apart, or after an open grave, it is part of quotes or code
-        if _GRAVE in (before, after) or not before.isalpha():
+        if _GRAVE in (before, after) or not _letter_like(before):
             return False
         return not _grave_open(text, i)
     if before == _GRAVE and earlier.isalnum():
@@ -100,22 +102,49 @@ def is_stray(
     # space before it, and the accent must read the same either way (#67)
     if not before.isalnum() or read_as_words:
         return True
-    return before.isalpha() and accent in _STRAY_AFTER_LETTER
+    if after == _GRAVE:
+        return False  # "x´`": the grave stays (an accent is before it), or a second run drops it
+    return _letter_like(before) and accent in _STRAY_AFTER_LETTER
 
 
-def dropped_at(text: str, i: int, language: str) -> bool:
+def _letter_like(char: str) -> bool:
+    """A letter, or a superscript digit: "R²´" reads "R squared´", where a second run finds
+    the accent after a letter."""
+    return char.isalpha() or (char.isdigit() and not char.isdecimal())
+
+
+def dropped_at(text: str, i: int) -> bool:
     """True if this step drops the spacing accent at `i` as one without its letter: a step
-    that reads a word must read it without that accent, as a second run does (#127)."""
+    that reads a word must read it without that accent, as a second run does (#127).
+
+    Judged as `notation._stray_accent` judges it, without the units step's readings
+    (`read_as_words`): the steps that ask are asked by units in turn, and would make units
+    ask for its own readings. A name never ends in a letter units reads as words."""
     if text[i : i + 1] not in _MARKS:
         return False
-    run = _accent(text, i, language)
+    run = _accent(text, i, None)
     return run is not None and run.kind == "stray"
 
 
 def _grave_open(text: str, i: int) -> bool:
     """True if the nearest grave that opens a code span or quote before `i` is not closed."""
-    starts = [found.end() for found in _GRAVE_OPENS.finditer(text, 0, i)]
-    return bool(starts) and not _GRAVE_CLOSES.search(text, starts[-1], i)
+    opens, closes = _graves(text)
+    # an opening grave counts when the letter after it comes before `i`
+    n = bisect.bisect_left(opens, i - 1)
+    if n == 0:
+        return False
+    start = opens[n - 1] + 1
+    m = bisect.bisect_left(closes, start)
+    return m == len(closes) or closes[m] >= i
+
+
+@lru_cache(maxsize=256)
+def _graves(text: str) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """Where graves open and where graves or apostrophes close, in order: found once per
+    block, as every grave in it asks."""
+    opens = tuple(found.start() for found in _GRAVE_OPENS.finditer(text))
+    closes = tuple(found.start() for found in _GRAVE_CLOSES.finditer(text))
+    return opens, closes
 
 
 @dataclass
@@ -181,7 +210,7 @@ def _runs(text: str, language: str) -> list[_Run]:
     return runs
 
 
-def _unit(text: str, i: int, language: str) -> _Run | None:
+def _unit(text: str, i: int, language: str | None) -> _Run | None:
     """What to do with the character at `i` (and the one after it, for an accent)."""
     char = text[i]
     if char == SOFT_HYPHEN:
@@ -205,7 +234,7 @@ def _unit(text: str, i: int, language: str) -> _Run | None:
     return None
 
 
-def _accent(text: str, i: int, language: str) -> _Run | None:
+def _accent(text: str, i: int, language: str | None) -> _Run | None:
     """An accent before its letter becomes the accented letter; a stray one is dropped.
 
     Invisible characters and soft hyphens between the accent and its neighbours are looked
@@ -234,9 +263,10 @@ def _accent(text: str, i: int, language: str) -> _Run | None:
         return None
     e = _skip_back(text, k - 1) if k > 0 else -1
     earlier = text[e] if e >= 0 else ""
-    if is_stray(
-        text, i, before, after, earlier=earlier, read_as_words=_read_as_words(text, k, language)
-    ):
+    # only an accent after a letter asks how the units step reads it (#550); `language` is
+    # None where the asker is one of the steps units asks (`dropped_at`)
+    words = char != _GRAVE and language is not None and _read_as_words(text, k, language)
+    if is_stray(text, i, before, after, earlier=earlier, read_as_words=words):
         return _Run("stray", i, i + 1, "")
     return None
 

@@ -4527,13 +4527,17 @@ expected = [
 id = "an-acute-or-grave-after-its-letter-is-not-read"
 audit = 0
 issue = 127
-goal = "A lone acute or grave right after a letter, with a space or punctuation after it, composes onto nothing and is not read (ruled by Colin, 26 Nov 2026: after a letter, only the acute and grave are dropped)."
+goal = "A lone acute or grave right after a letter, with a space or punctuation after it, composes onto nothing and is not read (ruled by Colin, 26 Nov 2026: after a letter, only the acute and grave are dropped); a superscript digit counts as a letter ('R²´'), and an acute used as a prime before a bracket or a spaced sign goes too ('f´(x) = 2', 'x´ = 3'), as the ruling's 'white space or punctuation' reads."
 blocks = [
     { kind = "paragraph", text = "Ana Marasovic´ Swabha" },
     { kind = "paragraph", text = "Ana Marasovic´, Swabha" },
     { kind = "paragraph", text = "Ana Marasovic` Swabha" },
     { kind = "paragraph", text = "TeX ``quote'' and Marasovic` Swabha" },
     { kind = "paragraph", text = "As Marasovic´ (2019) showed, it holds." },
+    { kind = "paragraph", text = "It is 3x (Smith, 2019) faster, as Marasovic´ (2019) showed." },
+    { kind = "paragraph", text = "R²´ = 0.5" },
+    { kind = "paragraph", text = "f´(x) = 2" },
+    { kind = "paragraph", text = "x´ = 3" },
 ]
 expected = [
     "Ana Marasovic Swabha",
@@ -4541,6 +4545,10 @@ expected = [
     "Ana Marasovic Swabha",
     "TeX ``quote'' and Marasovic Swabha",
     "As Marasovic showed, it holds.",
+    "It is 3 times faster, as Marasovic showed.",
+    "R squared equals 0.5",
+    "f(x) equals 2",
+    "x equals 3",
 ]
 
 [[case]]

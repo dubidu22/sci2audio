@@ -1815,7 +1815,7 @@ class _Rules:
         bare = "".join(c for c in bare if c not in INVISIBLE and c != SOFT_HYPHEN)
         # and a lone accent after the name ("Marasovic´ (2019)") hides none either (#127)
         end = position - len(before) + found.end(2)
-        if bare and text[end - 1 : end] == bare[-1] and dropped_at(text, end - 1, self.language):
+        if bare and text[end - 1 : end] == bare[-1] and dropped_at(text, end - 1):
             bare = bare[:-1]
         if not (_is_name(bare) or re.fullmatch(r"[A-Z]{2,6}", bare)):
             return ""
