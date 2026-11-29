@@ -369,6 +369,7 @@ blocks = [
     { kind = "paragraph", text = "Users call these functions directly." },
 ]
 expected = ["The following example creates a figure.", "A code block is skipped.", "Users call these functions directly."]
+utterances = ["The following example creates a figure.", "A code block is skipped.", "Users call these functions directly."]
 
 [[case]]
 id = "footnote-with-superscript-mark"
@@ -3668,6 +3669,30 @@ blocks = [
     { kind = "code", text = "x = 12  # m² e.g. https://example.org" },
 ]
 expected = ["a = 3.5 m² e.g. b < .05 (Smith, 2019)", "x = 12 # m² e.g. https://example.org"]
+
+[[case]]
+id = "each-code-line-is-an-utterance-when-code-is-off"
+audit = 0
+issue = 292
+goal = "With 'Code blocks' switched off, each non-empty printed line of a code block is its own utterance, with the sentence pause after it; an empty line gives none, and symbols in the lines read as printed (#292, D-545)."
+switched_off = ["code"]
+blocks = [
+    { kind = "paragraph", text = "The following example sets a theme." },
+    { kind = "code", text = "import seaborn as sns\n\nsns.set_theme(context=\"paper\")\ng = sns.relplot(data=fmri, kind=\"line\")" },
+    { kind = "paragraph", text = "Users call these functions directly." },
+]
+expected = [
+    "The following example sets a theme.",
+    "import seaborn as sns sns.set_theme(context=\"paper\") g = sns.relplot(data=fmri, kind=\"line\")",
+    "Users call these functions directly.",
+]
+utterances = [
+    "The following example sets a theme.",
+    "import seaborn as sns",
+    "sns.set_theme(context=\"paper\")",
+    "g = sns.relplot(data=fmri, kind=\"line\")",
+    "Users call these functions directly.",
+]
 
 [[case]]
 id = "hidden-runs-in-a-table-with-its-notice-on"
