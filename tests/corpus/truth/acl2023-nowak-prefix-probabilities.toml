@@ -7,6 +7,8 @@ pages = 11
 # Pages 1-7 two columns (page 5 opens with Eq. 16 across the full width; page 7 is the
 # end of the references, left column only). Pages 8-11 are the one-column appendix.
 columns = [2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1]
+# No page column is cut again into columns inside it (#32, #982).
+nested_columns = []
 
 headings = [
   { level = 1, text = "Abstract" },

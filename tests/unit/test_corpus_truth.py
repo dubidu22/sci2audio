@@ -48,6 +48,7 @@ COMMON_KEYS = {"file", "drafted_from", "title"}
 PAPER_KEYS = COMMON_KEYS | {
     "pages",
     "columns",
+    "nested_columns",
     "headings",
     "furniture",
     *PAGE_GROUPS,
@@ -202,6 +203,17 @@ def test_paper_truth_follows_format(path: Path) -> None:
     assert isinstance(columns, list), "columns must be a list"
     assert len(columns) == pages, "one columns entry per page"
     assert set(columns) <= {1, 2}, "columns per page must be 1 or 2"
+    nested = truth["nested_columns"]
+    assert isinstance(nested, list), "nested_columns must be a list (empty if none)"
+    for entry in nested:
+        assert set(entry) == {"page", "count"}, f"nested_columns needs page, count: {entry}"
+        check_pages([entry["page"]], pages, "nested_columns")
+        assert is_count(entry["count"]), "count must be a whole number"
+        # a page whose columns are not cut again inside has no entry: its count is `columns`
+        assert entry["count"] > columns[entry["page"] - 1], (
+            f"leave out pages without a nested cut: {entry}"
+        )
+    check_page_order(nested, "nested_columns")
 
     headings = truth["headings"]
     assert isinstance(headings, list), "headings must be a list (empty if the paper has none)"

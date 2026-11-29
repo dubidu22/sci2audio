@@ -55,6 +55,7 @@ step later leaves it out of the script (TP-05): the truth describes what layout 
 |---|---|---|
 | `pages` | integer | Number of pages |
 | `columns` | list of 1 or 2 | Text columns on each page, one entry per page. A page with a full-width float or formula above two columns counts as 2 |
+| `nested_columns` | list of `{ page, count }` | Pages where a column is cut again into columns inside it (#32), with the columns then read side by side at the page's widest, that column counting as the columns in it (#982). Only pages where that count is more than `columns`; every other page counts as `columns`. Empty, with a comment, when no page has such a cut |
 | `headings` | list of `{ level, text }` | Every heading in reading order, from "Abstract" to the last appendix heading. `level` 1 = section (also Abstract, References, unnumbered end sections, appendices), 2 = subsection, 3 = sub-subsection. When the appendices sit under a common title ("Supplementary Material: Appendices"), that title is level 1 and each appendix moves one level down. `text` includes the printed number, e.g. "2.1 Setup". Paragraph run-in heads ("Proof.", "Definition 1.", PRL-style "Introduction.") are not headings. Empty when the paper prints no headings, with a comment saying so |
 | `footnotes` | list of `{ page, marks }` | Notes printed at the foot of a page below a short rule, by page in reading order, with their marks as printed ("1", "∗"); `""` for a note without a mark. A reference list is not footnotes |
 | `tables` | list of `{ page, labels }` | Tables by page in reading order, with their caption labels ("Table 2"); `""` for a table without a caption |
@@ -67,7 +68,7 @@ step later leaves it out of the script (TP-05): the truth describes what layout 
 | `verbatim` | list of tables, 3 to 7 | Sentences that must come out word for word (see below) |
 | `furniture` | list of tables | Text that must not be read aloud (see below) |
 
-The lists from `footnotes` to `code_blocks` may be empty. Each names a page at most
+`nested_columns` and the lists from `footnotes` to `code_blocks` may be empty. Each names a page at most
 once, in page order.
 
 Each `[[verbatim]]` entry:

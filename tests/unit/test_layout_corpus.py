@@ -92,6 +92,17 @@ def test_columns_per_page(paper: Path) -> None:
 
 
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)
+def test_nested_columns_per_page(paper: Path) -> None:
+    """A page without a column cut again inside (#32) counts as many nested columns as
+    plain ones; a page with one counts what the truth's `nested_columns` gives (#982)."""
+    content = document(paper).content
+    expected = columns_per_page(content)
+    for entry in truth(paper)["nested_columns"]:
+        expected[entry["page"] - 1] = entry["count"]
+    assert columns_per_page(content, nested=True) == expected
+
+
+@pytest.mark.parametrize("paper", PAPERS, ids=IDS)
 def test_furniture_is_only_in_furniture_blocks(paper: Path) -> None:
     doc = document(paper)
     on_page: dict[tuple[int, bool], list[str]] = {}
