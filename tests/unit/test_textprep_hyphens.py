@@ -468,6 +468,23 @@ def test_english_a_chain_word_keeps_the_hyphen_though_the_joined_word_is_printed
     assert read("online; a learning-on-\nline step") == ["online; a learning-on-line step"]
 
 
+@pytest.mark.parametrize(
+    ("printed", "spoken"),
+    [
+        (
+            "An infinite strip. A Semi-In-\nfinite Strip.",
+            "An infinite strip. A Semi-In-finite Strip.",
+        ),
+        ("invariant; a Shift-In-\nvariant Map", "invariant; a Shift-In-variant Map"),
+        ("theoretic; a Game-The-\noretic View", "theoretic; a Game-The-oretic View"),
+    ],
+)
+def test_english_a_title_case_chain_word_keeps_the_hyphen_though_the_joined_word_is_printed(
+    printed: str, spoken: str
+) -> None:
+    assert read(printed) == [spoken]
+
+
 def test_the_english_chain_words_are_the_ruled_ones() -> None:
     assert HYPHEN_WORDS["en"].chain_words == frozenset(
         {"to", "of", "the", "and", "on", "at", "by", "for", "or", "it", "in"}

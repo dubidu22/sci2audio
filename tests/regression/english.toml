@@ -150,7 +150,7 @@ expected = ["We minimise the non-differen-tiable loss."]
 id = "hyphenated-compounds-kept-at-a-line-end"
 audit = 0
 issue = 423
-goal = "A compound with a hyphen of its own keeps the hyphen at a line end: after a chain word ('state-of-the-art', 'end-to-end', 'out-of-distribution', 'up-to-date', 'trial-and-error', 'man-in-the-middle'), before a word that mostly ends a compound ('follow-up-based'), after one letter ('x-y-plane'), and after a content word when the document prints the two parts joined nowhere ('root-mean-square', 'burn-in-period', 'three-year-old', 'follow-up-study', 'non-English-speaking') (ruled by Colin, 29 Nov 2026, #423)."
+goal = "A compound with a hyphen of its own keeps the hyphen at a line end: after a chain word ('state-of-the-art', 'end-to-end', 'out-of-distribution', 'up-to-date', 'trial-and-error', 'man-in-the-middle'), before a word that mostly ends a compound ('follow-up-based'), after one letter ('x-y-plane'), and after a content word when the document prints the two parts joined nowhere ('root-mean-/square', 'burn-in-/period', 'three-year-/old', 'follow-up-/study', 'non-English-/speaking' as tested here; Colin named 'root-mean-square, man-in-the-middle, burn-in period, three-year-old, follow-up study') (ruled by Colin, 29 Nov 2026, #423)."
 blocks = [
     { kind = "paragraph", text = "A state-of-the-\nart model is trained end-to-\nend on out-of-\ndistribution data, kept up-to-\ndate by trial-and-\nerror, with a follow-up-\nbased and an x-y-\nplane check for a non-English-\nspeaking audience." },
     { kind = "paragraph", text = "The root-mean-\nsquare error of a man-in-\nthe-middle attack after a burn-in-\nperiod, in a three-year-\nold follow-up-\nstudy, is small." },

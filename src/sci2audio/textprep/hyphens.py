@@ -234,7 +234,8 @@ class LineEndHyphenStep(TextStep):
         chained = re.search(f"[{HYPHENS}]", before) is not None
         if chained and words.split_again:  # a capital after keeps it below anyway
             chained = last_part in words.chain_words  # else split again (#240)
-        elif chained and parts is not None and last_part not in words.chain_words:
+        # any case: a title prints "Semi-In-finite" as it prints "semi-in-finite"
+        elif chained and parts is not None and last_part.casefold() not in words.chain_words:
             joined = _split_again_printed(last_before, first_after, parts)
             if joined is not None:
                 return self._join(block, hyphen, before + after, f'the document prints "{joined}"')
