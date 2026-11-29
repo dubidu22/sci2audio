@@ -4538,3 +4538,81 @@ expected = [
     "It held, t of 34 equals 2.1, here.",
     "The X2 increases here.",
 ]
+
+[[case]]
+id = "an-acute-after-its-letter-is-not-read"
+audit = 0
+issue = 127
+goal = "A lone acute right after a letter, with a space or punctuation after it, composes onto nothing and is not read (ruled by Colin, 26 Nov 2026); a superscript digit counts as a letter ('R²´'), and an acute used as a prime before a bracket or a spaced sign goes too ('f´(x) = 2', 'x´ = 3'), as the ruling's 'white space or punctuation' reads. The steps that read a name, a link or a sign beside it read it without the acute ('00X´ = 3' reads '00X equals 3'); after a superscript digit a tilde stays ('x²˜ y'). A grave is never dropped (#1332)."
+blocks = [
+    { kind = "paragraph", text = "Ana Marasovic´ Swabha" },
+    { kind = "paragraph", text = "Ana Marasovic´, Swabha" },
+    { kind = "paragraph", text = "As Marasovic´ (2019) showed, it holds." },
+    { kind = "paragraph", text = "It is 3x (Smith, 2019) faster, as Marasovic´ (2019) showed." },
+    { kind = "paragraph", text = "R²´ = 0.5" },
+    { kind = "paragraph", text = "f´(x) = 2" },
+    { kind = "paragraph", text = "x´ = 3" },
+    { kind = "paragraph", text = "As shown (Marasovic´, 2019), it holds." },
+    { kind = "paragraph", text = "Smith´'s (2019) work holds." },
+    { kind = "paragraph", text = "See Marasovic´https://a.org/x here." },
+    { kind = "paragraph", text = "It is 5 m3´ here." },
+    { kind = "paragraph", text = "Ana Marasovic` Swabha, i.e.` y and 3x`´ y." },
+    { kind = "paragraph", text = "Set `$HOME` first, use `don't` and `print('hi')` here." },
+    { kind = "paragraph", text = "x²˜ y" },
+    { kind = "paragraph", text = "00X´ = 3" },
+    { kind = "paragraph", text = "x´` y" },
+]
+expected = [
+    "Ana Marasovic Swabha",
+    "Ana Marasovic, Swabha",
+    "As Marasovic showed, it holds.",
+    "It is 3 times faster, as Marasovic showed.",
+    "R squared equals 0.5",
+    "f(x) equals 2",
+    "x equals 3",
+    "As shown, it holds.",
+    "Smith's work holds.",
+    "See Marasovic here.",
+    "It is 5 cubic metres here.",
+    "Ana Marasovic` Swabha, that is` y and 3 times ` y.",
+    "Set `$HOME` first, use `don't` and `print('hi')` here.",
+    "x squared˜ y",
+    "00X equals 3",
+    "x` y",
+]
+
+[[case]]
+id = "an-apostrophe-a-hat-or-a-maths-mark-after-a-letter-stays"
+audit = 0
+issue = 127
+goal = "After a letter an acute used as an apostrophe ('it´s'), a hat in maths ('iˆ', as decided for #98) and a diaeresis, tilde, circumflex or macron that may decorate a symbol stay as printed."
+blocks = [
+    { kind = "paragraph", text = "it´s" },
+    { kind = "paragraph", text = "iˆ acts on ρˆ" },
+    { kind = "paragraph", text = "x˜ y" },
+    { kind = "paragraph", text = "Marasovic¨ Swabha" },
+    { kind = "paragraph", text = "x¯ y" },
+]
+expected = [
+    "it´s",
+    "iˆ acts on ρˆ",
+    "x˜ y",
+    "Marasovic¨ Swabha",
+    "x¯ y",
+]
+
+[[case]]
+id = "a-spacing-accent-after-an-x-read-as-times-is-not-read"
+audit = 0
+issue = 550
+goal = "A spacing accent after a letter another step reads as words ('00X¸', the X read 'times') is an accent without its letter and is not read on the first run either; an accent printed apart from its letter elsewhere reads as before ('ℓˇℓ')."
+blocks = [
+    { kind = "paragraph", text = "00X¸" },
+    { kind = "paragraph", text = "00X˘" },
+    { kind = "paragraph", text = "ℓˇℓ" },
+]
+expected = [
+    "00 times",
+    "00 times",
+    "lľ",
+]

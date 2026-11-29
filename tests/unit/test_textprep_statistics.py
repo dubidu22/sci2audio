@@ -434,3 +434,172 @@ def test_the_copy_check_finds_a_copy() -> None:
     assert _holds_the_arrow_set("[<>=\\-\u2212!:~|\u21d0\\s]")
     assert not _holds_the_arrow_set("<>=")
     assert not _holds_the_arrow_set(r"(?:<=>|=>)(?![<>=])")
+
+
+# ---- what the 1.5.0 mutation run showed untested (#1125) -------------------------------------
+
+DE = StepContext("de")
+
+
+def read_de(text: str) -> str:
+    document = make_document([(BlockKind.PARAGRAPH, text)])
+    return spoken_text(apply_edits(document, STEP.find(document, DE)))
+
+
+@pytest.mark.parametrize(
+    ("printed", "language"),
+    [
+        ("n = 35, p < .05, t(34) = 2, F(2, 57) = 4.31", "en"),
+        ("p < .05 (95% CI [1.2, 3.4]), OR = 1.5, R2 = .45", "en"),
+        ("χ²(2, N = 1,200) = 9.1 and A ⇒ B", "en"),
+        ("x = 3 und y ≤ 4, A ⇒ B", "de"),
+    ],
+)
+def test_the_readings_are_the_step_edits(printed: str, language: str) -> None:
+    """Other steps learn of this step's readings (#1107), so they must be its edits. Asked
+    of `find_readings` itself: `readings_of` caches its answers by text (#1125)."""
+    document = make_document([(BlockKind.PARAGRAPH, printed)])
+    edits = STEP.find(document, StepContext(language))
+    readings = statistics.find_readings(printed, language)
+    assert edits
+    assert [(r.start, r.end, r.words) for r in readings] == [
+        (e.span.start, e.span.end, e.replacement) for e in edits
+    ]
+    assert {r.category for r in readings} == {StatisticsStep.category}
+
+
+def test_a_german_tag_with_more_subtags_reads_german() -> None:
+    """ "de-CH-1901" is German as "de" is: only the first subtag names the language."""
+    text = "p < .05 und A ⇒ B"
+    assert statistics.find_readings(text, "de-CH-1901") == statistics.find_readings(text, "de")
+    assert read(text) != read_de(text)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # a sign left as printed does not end the reading of the block: each later one is read
+        ("<i>x</i> and p < .05", "<i>x</i> and p less than .05"),  # markup
+        ("a >=> b and x = 3", "a >=> b and x equals 3"),  # an ASCII run
+        ("A ⇒ . and x = 3", "A ⇒ . and x equals 3"),  # no operand after the arrow
+        ("- ⇒ a and x = 3", "- ⇒ a and x equals 3"),  # a list bullet
+        ("x = . and y = 3", "x = . and y equals 3"),  # no operand after the sign
+        ("<(1, 2)> and x = 3", "<(1, 2)> and x equals 3"),  # angle brackets
+        ("=1 and x ⇒ y", "=1 and x implies y"),  # nothing before the "="
+        ("the CI of each and 95% CI [1, 2]", "the CI of each and 95% confidence interval 1 to 2"),
+        # a sign inside the block's first tag is markup too; one right after a tag is read
+        ("<a href=1> and x", "<a href=1> and x"),
+        ("<i>≤ 3", "<i> less than or equal to 3"),
+        # an "=" glued to a letter is no arrow ("=X" is no "=-")
+        ("a =X", "a equals X"),
+        # "<CI": glued to the sign, the reading starts without a space, so the sign stays
+        # glued to a letter on a second run too (#253)
+        ("x <CI = [1, 3]", "x <confidence interval equals 1 to 3"),
+        ("a >CI: [1, 3] b", "a >confidence interval: 1 to 3 b"),
+        # a percentage at the block start
+        ("5% CIs overlap", "5% confidence intervals overlap"),
+    ],
+)
+def test_signs_after_one_left_as_printed_are_still_read(printed: str, said: str) -> None:
+    assert read(printed) == said
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("> 3", "greater than 3"),  # a ">" at the block start has no bracket before it
+        ("x <(1 2", "x less than (1 2"),  # the bracket is never closed
+        ("x <(a)", "x less than (a)"),  # the block ends at the closing bracket
+        ("x <(a) y", "x less than (a) y"),  # no ">" after it
+        ("x <((a) b)> y", "x <((a) b)> y"),  # nested brackets, one pair around them
+        ("<(a)> b", "<(a)> b"),  # the "<" at the block start
+        ("a" * 300 + " x <(1, 2)> y", "a" * 300 + " x <(1, 2)> y"),  # far into a block
+        (
+            "x <(" + "a" * (statistics._LOOK_ANGLE - 1) + ")> y",
+            "x <(" + "a" * (statistics._LOOK_ANGLE - 1) + ")> y",
+        ),
+        (
+            "x <(" + "a" * statistics._LOOK_ANGLE + ")> y",
+            "x less than (" + "a" * statistics._LOOK_ANGLE + ") greater than y",
+        ),
+    ],
+)
+def test_angle_brackets_are_paired_within_their_reach(printed: str, said: str) -> None:
+    """#1233: "<(…)>" stays as printed; a pair is looked for `_LOOK_ANGLE` characters far."""
+    assert read(printed) == said
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("A\n⇒ B", "A ⇒ B"),  # a line start: a list bullet, even after a word
+        ("so ⇒ then", "so ⇒ then"),  # a prose word at the block start names the arrow
+        ("foo_ab ⇒ marks", "foo_ab implies marks"),  # an identifier is no prose word
+        ("aB ⇒ cd", "aB implies cd"),  # a capital after the first letter
+        ("1ab ⇒ cd", "1ab implies cd"),  # a digit
+        ("αβ ⇒ marks", "αβ implies marks"),  # Greek letters are symbols
+        ("Ͱa ⇒ marks", "Ͱa implies marks"),  # the ends of the Greek block
+        ("Ͽa ⇒ marks", "Ͽa implies marks"),
+        ("ἀa ⇒ marks", "ἀa implies marks"),  # and of Greek Extended
+        ("ἀἁ ⇒ marks", "ἀἁ implies marks"),
+        # a word as long as the reach is no prose word
+        (
+            "a" * statistics._PROSE_REACH + " ⇒ " + "b" * statistics._PROSE_REACH,
+            "a" * statistics._PROSE_REACH + " implies " + "b" * statistics._PROSE_REACH,
+        ),
+        # a numeric citation after a negation sign: only a German one with "," for decimals
+        # and ";" between numbers is kept (#1246)
+        ("So A ⇒ ¬[1,2].", "So A ⇒ ¬[1,2]."),
+        ("¬A and B ⇒ ¬[1].", "¬A and B ⇒ ¬[1]."),
+        ("So A ⇒ ¬[1] ¬B.", "So A implies ¬[1] ¬B."),
+    ],
+)
+def test_an_arrow_is_read_between_operands_and_named_between_prose_words(
+    printed: str, said: str
+) -> None:
+    assert read(printed) == said
+
+
+def test_a_soft_hyphen_is_part_of_a_prose_word_in_the_readings() -> None:
+    """Other steps ask for the readings of the printed text, soft hyphens and all: "a­b" is
+    the prose word "ab" there, as in the step's own edits, made without them."""
+    assert statistics.find_readings("Let a­b ⇒ marks", "en") == []
+    assert statistics.find_readings("Let wh­ere ⇒ marks", "en") == []
+    assert read("Let a­b ⇒ marks") == "Let a­b ⇒ marks"
+
+
+def test_no_more_than_the_joined_intervals_are_read() -> None:
+    text = "CIs " + ", ".join(f"[{n}, {n + 1}]" for n in range(MAX_JOINED_INTERVALS + 2))
+    said = ", ".join(f"{n} to {n + 1}" for n in range(MAX_JOINED_INTERVALS))
+    rest = ", ".join(
+        f"[{n}, {n + 1}]" for n in range(MAX_JOINED_INTERVALS, MAX_JOINED_INTERVALS + 2)
+    )
+    assert read(text) == f"confidence intervals {said}, {rest}"
+
+
+def test_a_spaced_degrees_of_freedom_reading_takes_the_space() -> None:
+    """ "t (34)" reads "t of 34" with one space: the edit starts at the space (#1120)."""
+    document = make_document([(BlockKind.PARAGRAPH, "t (34) = 2.45")])
+    edits = STEP.find(document, EN)
+    assert (edits[0].span.start, edits[0].span.end, edits[0].replacement) == (1, 6, " of 34")
+
+
+def test_a_german_sign_leaves_the_space_beside_it() -> None:
+    """#101: in German the white space next to a sign stays out of its reading's span."""
+    document = make_document([(BlockKind.PARAGRAPH, "A ⇒ B und x = 3")])
+    assert [(e.span.start, e.span.end) for e in STEP.find(document, DE)] == [(2, 3), (12, 13)]
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # a left arrow's tail is looked for 16 characters back
+        ("←" + "−" * 15 + "= 3", "←" + "−" * 15 + " gleich 3"),
+        ("←" + "−" * 16 + "= 3", "←" + "−" * 16 + "= 3"),
+        # a clock time is looked for 16 characters before "Uhr" (#970)
+        ("um 13:30 Uhr ⇒ Ende", "um 13:30 Uhr daraus folgt Ende"),
+        ("um 13:30" + " " * 13 + "Uhr ⇒ Ende", "um 13:30 Uhr ⇒ Ende"),
+    ],
+)
+def test_german_signs_look_back_a_short_way(printed: str, said: str) -> None:
+    assert read_de(printed) == said

@@ -56,12 +56,15 @@ class OutsideJob:
     (#154): the document's id (the first 16 hex digits of its SHA-256, D-198), its file
     name, and the two folders the person named as for `convert`: the job's working folder
     (its records) and the output folder (its audio). Read-only: the server serves these
-    files to the player and nothing else of the folders."""
+    files to the player and nothing else of the folders. `source` is the file `listen` was
+    given, read only for the player's figures while its SHA-256 still names `document`
+    (#580); it is never served or shown."""
 
     document: str
     name: str
     work: Path
     folder: Path
+    source: Path | None = None
 
     @property
     def id(self) -> str:

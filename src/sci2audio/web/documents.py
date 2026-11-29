@@ -38,7 +38,7 @@ from pathlib import Path, PurePath
 from typing import BinaryIO
 
 from sci2audio.app import EXTRACTORS, JobBusyError, JobError, JobSettings, ScriptFiles, script_files
-from sci2audio.app.chunks import CHUNKS
+from sci2audio.app.chunks import cache_size
 from sci2audio.app.lock import LOCK_NAME, work_folder_lock
 from sci2audio.output.names import clean, retried
 from sci2audio.web.removal import AudiobookRemoved, AudiobookRemoveError
@@ -126,12 +126,7 @@ class StoredDocument:
     @property
     def speech_cache_bytes(self) -> int:
         """Bytes of kept speech chunks (D-158); 0 when there are none."""
-        total = 0
-        for path in (self.folder / CHUNKS).rglob("*"):
-            with contextlib.suppress(OSError):
-                if path.is_file():
-                    total += path.stat().st_size
-        return total
+        return cache_size(self.folder)
 
     @property
     def size(self) -> int:

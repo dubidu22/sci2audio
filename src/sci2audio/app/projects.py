@@ -40,7 +40,6 @@ import hashlib
 import logging
 import os
 import re
-import stat
 import sys
 import time
 from dataclasses import dataclass
@@ -48,7 +47,10 @@ from enum import StrEnum
 from pathlib import Path
 from typing import BinaryIO
 
+from sci2audio.app.chunks import CACHEDIR_TAG, CHUNKS, mark_cache
 from sci2audio.app.config import default_legacy_root, default_projects_root, file_id
+from sci2audio.app.files import path_kind as _kind
+from sci2audio.app.files import real_folder
 from sci2audio.app.job import JobBusyError, JobError
 from sci2audio.app.lock import LOCK_NAME, FolderLock, file_lock
 
@@ -171,7 +173,32 @@ def _migrate(legacy: Path, root: Path, project: str) -> Outcome:
     if outcome.moved in (Moved.COPIED, Moved.MERGED):
         with contextlib.suppress(OSError):
             _prune(old)  # with the lock let go, so its file can go too
+    if outcome.moved in (Moved.MOVED, Moved.COPIED, Moved.MERGED):
+        mark_cache(root / project)  # a copy loses the macOS attribute; an old cache has none
     return outcome
+
+
+def mark_project_caches(root: Path) -> None:
+    """Mark every project's speech cache for backups to skip (#531), making none: caches
+    from before the marks, or that lost them. Never raises; never through a project folder
+    that is a link or a junction."""
+    try:
+        found = [entry.name for entry in _scan(root) if PROJECT_ID.match(entry.name)]
+    except OSError:
+        return
+    for project in found:
+        folder = root / project
+        if real_folder(folder) and _holds_chunks(folder / CHUNKS):
+            mark_cache(folder)
+
+
+def _holds_chunks(cache: Path) -> bool:
+    """A cache with more than its tag: one a `sci2audio clean` beside the sweep has just
+    emptied is left, rather than given back a folder holding only the tag."""
+    try:
+        return any(entry.name != CACHEDIR_TAG for entry in _scan(cache))
+    except OSError:
+        return False
 
 
 def _move_locked(old: Path, root: Path, project: str, lock: FolderLock) -> Outcome:
@@ -444,36 +471,6 @@ def _lexists(path: Path) -> bool:
     except OSError:
         return True  # there, but can't be looked at: never taken as free
     return True
-
-
-def _kind(path: Path) -> str | None:
-    """ "folder", "file", "other" (a link, a junction, a device…) or None if absent."""
-    try:
-        mode = path.lstat().st_mode
-    except FileNotFoundError:
-        return None
-    if stat.S_ISLNK(mode) or _is_junction(path):
-        return "other"
-    if stat.S_ISDIR(mode):
-        return "folder"
-    if stat.S_ISREG(mode):
-        return "file"
-    return "other"
-
-
-def _is_junction(path: Path) -> bool:
-    try:
-        return path.is_junction()
-    except OSError:
-        return False
-
-
-def real_folder(path: Path) -> bool:
-    """A folder itself: not a link, not a junction, not a file, and there."""
-    try:
-        return _kind(path) == "folder"
-    except OSError:
-        return False
 
 
 def _digest(path: Path) -> tuple[int, str]:

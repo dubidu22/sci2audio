@@ -20,6 +20,7 @@ import contextlib
 import os
 import re
 import secrets
+import stat
 import sys
 import time
 from collections.abc import Callable, Mapping
@@ -217,3 +218,38 @@ def _commit(partial: Path, target: Path, overwrite: bool) -> None:
             os.rename(partial, target)
         else:
             partial.unlink()
+
+
+# ---- what a path is, never through a link ------------------------------------------------
+# Shared by the project-folder move and the speech cache's marks (#531), so neither ever
+# works through a link or a Windows junction.
+
+
+def path_kind(path: Path) -> str | None:
+    """ "folder", "file", "other" (a link, a junction, a device…) or None if absent."""
+    try:
+        mode = path.lstat().st_mode
+    except FileNotFoundError:
+        return None
+    if stat.S_ISLNK(mode) or _is_junction(path):
+        return "other"
+    if stat.S_ISDIR(mode):
+        return "folder"
+    if stat.S_ISREG(mode):
+        return "file"
+    return "other"
+
+
+def _is_junction(path: Path) -> bool:
+    try:
+        return path.is_junction()
+    except OSError:
+        return False
+
+
+def real_folder(path: Path) -> bool:
+    """A folder itself: not a link, not a junction, not a file, and there."""
+    try:
+        return path_kind(path) == "folder"
+    except OSError:
+        return False

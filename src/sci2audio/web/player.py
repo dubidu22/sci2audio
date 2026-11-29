@@ -1787,11 +1787,11 @@ def player_for(
     """Everything the listen page shows, or PlayerError saying why it can't, with the
     document it was made from (for the captures, #397). `folders` are the only folders the
     audiobook may be in (`candidate_folders`, or the one folder a command-line job names,
-    #154). Without `figures` no notice box shows its figure (a command-line job, #293).
-    `steps` are the server's (its runner's, plugins included, #666); of their plugin steps
-    only those the record names made the audiobook and are used (D-852), so a plugin
-    installed, upgraded or added since shows no edit the voice never said. With `runs` the
-    settled run is kept there for the next call (#443)."""
+    #154). Without `figures` no notice box shows its figure (a command-line job whose file
+    is gone or changed, #580). `steps` are the server's (its runner's, plugins included,
+    #666); of their plugin steps only those the record names made the audiobook and are
+    used (D-852), so a plugin installed, upgraded or added since shows no edit the voice
+    never said. With `runs` the settled run is kept there for the next call (#443)."""
     current = current_audiobook(work, document_id, folders)
     record, located = current.record, current.located
     document, digest = _read_document(work)

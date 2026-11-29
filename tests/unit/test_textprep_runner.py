@@ -1,5 +1,6 @@
 """The step runner: which edits are accepted, set aside or switched off (#63, D-61, Q15)."""
 
+import re
 from dataclasses import replace
 
 import pytest
@@ -28,10 +29,12 @@ from sci2audio.textprep import (
     StepContext,
     StepError,
     TextStep,
+    UnicodeStep,
     overlap,
     run_steps,
     spoken_text,
 )
+from sci2audio.textprep.characters import ACCENTS, dropped_at
 
 EN = StepContext("en")
 
@@ -363,6 +366,17 @@ def test_switching_a_category_off_is_like_leaving_its_steps_out(
 @example(make_document([(BlockKind.PARAGRAPH, "So A > 3x and e.g. < 3x.")], "en"))  # #988
 @example(make_document([(BlockKind.PARAGRAPH, "So A = \u2212 3x.")], "en"))  # #997
 @example(make_document([(BlockKind.PARAGRAPH, "Kapitel I. und II.")], "de"))  # #996
+@example(make_document([(BlockKind.PARAGRAPH, "00X\u00b8")], "en"))  # #550
+@example(make_document([(BlockKind.PARAGRAPH, "00X\u02d8")], "en"))  # #550
+@example(make_document([(BlockKind.PARAGRAPH, "00X` y")], "en"))  # #550: a grave is never dropped
+@example(
+    make_document(
+        [(BlockKind.PARAGRAPH, "It is 3x (Smith, 2019) faster, as Marasovic\u00b4 (2019) showed.")],
+        "en",
+    )
+)  # #127
+@example(make_document([(BlockKind.PARAGRAPH, "R\u00b2\u00b4 = 0.5")], "en"))  # #127
+@example(make_document([(BlockKind.PARAGRAPH, "x\u00b4` y")], "en"))  # #127
 def test_the_built_in_steps_never_fail_and_are_idempotent(document: Document) -> None:
     context = StepContext(document.language)
     first = run_steps(document, context, strict=True)
@@ -374,6 +388,129 @@ def test_the_built_in_steps_never_fail_and_are_idempotent(document: Document) ->
     # a note read at its mark (#213) stays where the first run read it: its mark is gone
     # from the text the voice read, so the second run moves nothing (#307)
     assert [e for e in second.accepted if e.kind is EditKind.MOVE] == []
+
+
+# pieces around a lone acute (#127) or a spacing accent after an X read as times (#550):
+# what other steps read beside it (an X read as times, abbreviations, units, citations,
+# links, quotes and code) must see the text the characters step leaves, or a second run
+# reads differently. A grave is never dropped (#1332).
+_CODE_PIECES = [
+    "`$HOME`", "`-v`", "`~/bin`", "`don't`", "`print('hi')`", "`(a, b)`", "`x`", "`.git`",
+]  # fmt: skip
+_ACCENT_PIECES = [
+    "\u00b4", "\u00b8", "`", "``", "''", "'", "'s", " ", " ", ",", ".", ";", "(", ")", "=",
+    "<", "-", "x", "X", "3", "3x", "00X", "\u00b2", "R", "Marasovic", "Smith", "M\u00fcller",
+    "MIT", "i.e.", "e.g.", "cf.", "d.h.", "z.B.", "5\u00b0", "50 %", "5 \u20ac", "5 m",
+    # a citation with a space after it: one glued to the next word leaves an accent before
+    # it glued to that word, which composes onto it on a second run (#1329)
+    "(Marasovic\u00b4, 2019) ", "(Smith, 2019) ", "Marasovic\u00b4 (2019) ",
+    "Smith\u00b4's (2019) ", "(2019) ", "et al.", "and", "said", "https://a.org/x",
+    "TeX ``quote''", *_CODE_PIECES,
+]  # fmt: skip
+_PIECES = st.lists(st.sampled_from(_ACCENT_PIECES), max_size=4).map("".join)
+# the accents dropped after a letter: the acute, and those after an X read as times
+_DROPPED = ["\u00b4", "\u00b8", "\u02d8", "\u00a8"]
+_LONE = re.compile("[" + "".join(ACCENTS) + "](?![^\\W_])")
+
+
+def _apart(text: str) -> str:
+    """An accent right before a letter or digit with a space between: it would compose onto
+    that letter, which is not this class (#1329), so the text keeps its other accents."""
+    return re.sub("([" + "".join(ACCENTS) + "])(?=[^\\W_])", "\\1 ", text)
+
+
+# The one shape left out, a known limit (#1333): a sign another step reads ("=", "<"),
+# glued or spaced, after an accent this step drops only because another step reads what
+# is before it as words (a unit, an X read as times, a digit). The steps that read the
+# sign read around accents without asking those steps (`notation.through_unread`), so on
+# a first run the accent hides the sign from them and on a second run it is gone:
+# "5 m\u00b8=x" reads "5 metres=x", then "5 metres equals x"; "5 m3\u00b4 = 3" reads
+# "5 cubic metres = 3", then "5 cubic metres equals 3". Pinned below as strict expected
+# failures.
+_SIGN_AFTER = re.compile("[ \t]*[=<>~\u00b1\u2248\u2264\u2265\u00d7]")
+
+
+def _not_the_known_limit(case: tuple[str, str]) -> bool:
+    text, language = case
+    return not any(
+        dropped_at(text, at, language) and not dropped_at(text, at)
+        for at in range(len(text))
+        if text[at] in ACCENTS and _SIGN_AFTER.match(text, at + 1)
+    )
+
+
+@given(
+    st.tuples(
+        st.tuples(_PIECES, st.sampled_from(_DROPPED), _PIECES).map("".join).map(_apart),
+        st.sampled_from(["en", "de"]),
+    ).filter(_not_the_known_limit)
+)
+@example(("(Marasovic\u00b4, 2019)", "en"))
+@example(("Smith\u00b4's (2019) work", "en"))
+@example(("Marasovic\u00b4https://a.org/x", "en"))
+@example(("It is 5 m3\u00b4 here.", "en"))
+@example(("00X\u00b8 and Set `$HOME` first.", "en"))
+def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str, str]):
+    text, language = case
+    first, second = _two_runs(text, language)
+    if first == second:
+        return
+    # the accents add no difference of their own: the text reads differently without its
+    # lone accents too ("5°(2019)", no accent in it), not necessarily in the same way
+    plain = _LONE.sub("", text)
+    plain_first, plain_second = _two_runs(plain, language)
+    assert plain_first != plain_second, f"{text!r}: only its accents make the runs differ"
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "known limit (#1333): a sign after an accent dropped after a unit, an X or a digit "
+        "read as words, glued or spaced, is hidden from the steps that read signs on a first "
+        "run only"
+    ),
+)
+@pytest.mark.parametrize("text", ["5 m\u00b8=x", "5 m3\u00b4=x", "5 m3\u00b4 = 3", "5 m\u00b8 = 3"])
+def test_a_sign_after_an_accent_dropped_after_a_unit_reads_the_same_twice(text: str):
+    first, second = _two_runs(text, "en")
+    assert first == second
+
+
+def _two_runs(text: str, language: str) -> tuple[list[str], list[str]]:
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    context = StepContext(language)
+    script = run_steps(document, context, strict=True).script()
+    rebuilt = rebuilt_from_script(document, script)
+    second = run_steps(rebuilt, context, strict=True)
+    return render_blocks(document, script), render_blocks(rebuilt, second.script())
+
+
+# inline code: the step never drops one of its graves (#1332)
+_CODE_TEXT = st.text(
+    st.characters(blacklist_categories=("Cs", "Cc", "Zs", "Zl", "Zp"), blacklist_characters="`"),
+    min_size=1,
+    max_size=6,
+)
+
+
+@given(
+    st.sampled_from(["", "Set ", "Use (", "x ", '"', "see "]),
+    _CODE_TEXT,
+    st.sampled_from(["", " first.", ") here", ", and x", "\u00b4 y", "` y"]),
+    st.sampled_from(["en", "de"]),
+)
+@example("Use ", "don't", " here.", "en")
+@example("Setze ", "$HOME", " zuerst.", "de")
+def test_both_graves_of_inline_code_stay_together(
+    lead: str, code: str, tail: str, language: str
+) -> None:
+    text = f"{lead}`{code}`{tail}"
+    opening, closing = len(lead), len(lead) + len(code) + 1
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    edits = UnicodeStep().find(document, StepContext(language))
+    touched = {at for e in edits for at in range(e.span.start, e.span.end)}
+    assert opening not in touched, text
+    assert closing not in touched, text
 
 
 def render_blocks(document: Document, script) -> list[str]:
