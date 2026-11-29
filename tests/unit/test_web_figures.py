@@ -624,12 +624,18 @@ def test_a_switched_off_category_shows_no_figure(tmp_path: Path) -> None:
 
 
 def _outside(
-    tmp_path: Path, data: bytes, name: str = "paper.pdf", *, with_source: bool = True
+    tmp_path: Path,
+    data: bytes,
+    name: str = "paper.pdf",
+    *,
+    with_source: bool = True,
+    beside: Path | None = None,
 ) -> tuple[OutsideJob, Any, Path]:
-    """`convert` makes the audiobook; a server opens it as `sci2audio listen` does (#580)."""
+    """`convert` makes the audiobook; a server opens it as `sci2audio listen` does (#580).
+    `beside` is the file's folder, made already with the pictures it names (#579)."""
     cli = Cli(tmp_path / "cli")
-    source = tmp_path / "in" / name
-    source.parent.mkdir()
+    source = (beside or tmp_path / "in") / name
+    source.parent.mkdir(exist_ok=beside is not None)
     source.write_bytes(data)
     out = tmp_path / "book"
     assert cli("convert", source, "-o", out, "-q").code == 0
@@ -974,3 +980,80 @@ def test_an_epub_table_holding_a_picture_shows_none(tmp_path: Path) -> None:
     data["blocks"][stored]["kind"] = str(BlockKind.TABLE)
     record.write_text(json.dumps(data), encoding="utf-8")
     _not_found(client, address)
+
+
+# ---- a Markdown file's pictures, kept by the command line (#579) ----------------------------
+
+MARKDOWN = (
+    b"# Paper\n\nThings happen and the chart shows them.\n\n![A chart of things](chart.png)\n\n"
+    b"More text follows.\n\n![Not a picture](notes.png)\n\nThe end.\n"
+)
+
+
+def _outside_markdown(tmp_path: Path) -> tuple[OutsideJob, Any, Path]:
+    beside = tmp_path / "in"
+    beside.mkdir()
+    (beside / "chart.png").write_bytes(PNG)
+    (beside / "notes.png").write_bytes(b"plain text")
+    return _outside(tmp_path, MARKDOWN, "paper.md", beside=beside)
+
+
+def _markdown_figures(job: OutsideJob) -> list[int]:
+    data = json.loads((job.work / "document.json").read_text(encoding="utf-8"))
+    return [n for n, block in enumerate(data["blocks"]) if block["kind"] == "figure"]
+
+
+def test_a_command_line_markdown_files_picture_shows_with_its_alt_text(tmp_path: Path) -> None:
+    job, client, _source = _outside_markdown(tmp_path)
+    chart, notes = _markdown_figures(job)
+    page = client.get(f"/documents/{job.id}/listen").text
+    assert (
+        f'<img class="figure" src="/api/v1/documents/{job.id}/figures/{chart}/0"'
+        ' alt="A chart of things" loading="lazy" decoding="async">'
+    ) in page
+    assert f"/figures/{notes}/" not in page  # left out when it was copied: only its notice
+    answer = client.get(f"/api/v1/documents/{job.id}/figures/{chart}/0")
+    assert answer.status_code == 200, answer.text
+    assert (answer.headers["content-type"], answer.content) == ("image/png", PNG)
+    assert client.get(f"/api/v1/documents/{job.id}/figures/{notes}/0").status_code == 404
+
+
+def test_a_command_line_markdown_file_changed_since_shows_no_picture(tmp_path: Path) -> None:
+    job, client, source = _outside_markdown(tmp_path)
+    chart, _notes = _markdown_figures(job)
+    source.write_bytes(MARKDOWN + b"\nchanged\n")
+    assert '<img class="figure"' not in client.get(f"/documents/{job.id}/listen").text
+    assert client.get(f"/api/v1/documents/{job.id}/figures/{chart}/0").status_code == 404
+
+
+def test_opening_a_command_line_markdown_job_writes_nothing(tmp_path: Path) -> None:
+    job, client, source = _outside_markdown(tmp_path)
+    chart, _notes = _markdown_figures(job)
+
+    def snapshot() -> dict[str, tuple[int, int]]:
+        return {
+            p.relative_to(tmp_path).as_posix(): (p.stat().st_size, p.stat().st_mtime_ns)
+            for root in (job.work, job.folder, source.parent)
+            for p in [root, *sorted(root.rglob("*"))]
+        }
+
+    before = snapshot()
+    assert client.get(f"/documents/{job.id}/listen").status_code == 200
+    assert client.get(f"/api/v1/documents/{job.id}/figures/{chart}/0").status_code == 200
+    assert snapshot() == before
+
+
+def test_an_uploaded_markdown_file_shows_no_picture_even_where_a_copy_is_kept(
+    tmp_path: Path,
+) -> None:
+    """An upload carries no path (#579): its project shows none, as before, also when the
+    command line kept the same file's pictures in the same project folder."""
+    from sci2audio.app.pictures import PICTURES_FOLDER, picture_name
+
+    client, config, doc = _made(tmp_path, MARKDOWN, "paper.md")
+    work = work_of(config, doc)
+    (work / PICTURES_FOLDER).mkdir()
+    (work / PICTURES_FOLDER / picture_name(doc, "chart.png")).write_bytes(PNG)
+    block = _figure_of(config, doc)
+    assert '<img class="figure"' not in client.get(f"/documents/{doc}/listen").text
+    assert client.get(f"/api/v1/documents/{doc}/figures/{block}/0").status_code == 404

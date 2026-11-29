@@ -461,7 +461,7 @@ def figure(
             document = None
         if document is not None:
             found = state.figures.outside_image(
-                outside.document, document, block, image, outside.source
+                outside.document, document, block, image, outside.source, outside.work
             )
     if stored is not None:
         try:
