@@ -2769,6 +2769,21 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-slash-before-a-statistic-read-by-name-reads-und"
+audit = 0
+issue = 1328
+goal = "A statistic the statistics step reads by name counts by its words after a slash, as an abbreviation does: 'Mai/χ²(1)=1' reads 'Mai und Chi-Quadrat …' on the first run as on the second, where 'Mai/Chi-Quadrat' is a slash between words (#653, #1328)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Gemessen am 3. Mai/χ²(1)=1." },
+    { kind = "paragraph", text = "Der Wert/η²=.10 genügt." },
+]
+expected = [
+    "Gemessen am dritten Mai und Chi-Quadrat mit 1 Freiheitsgrad gleich 1.",
+    "Der Wert und Eta-Quadrat gleich 0 Komma 1 0 genügt.",
+]
+
+[[case]]
 id = "de-a-slash-the-slash-rule-leaves"
 audit = 0
 issue = 653
