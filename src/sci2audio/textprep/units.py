@@ -44,9 +44,10 @@ the other steps learn of it through the readings module (#1107).
 
 from __future__ import annotations
 
+import bisect
 import re
 import unicodedata
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass
 from functools import cache, lru_cache
 from types import MappingProxyType
@@ -63,8 +64,11 @@ from sci2audio.textprep.notation import (
     DOUBLE_ARROW,
     FILE_NUMBER_DE,
     LEFT_ARROW_TAIL,
+    UNSIGNED,
     edits_through_unread,
+    english_ranges,
     in_ascii_run,
+    ratios,
     upright,
 )
 from sci2audio.textprep.placeholders import read_as_prose
@@ -97,6 +101,8 @@ _NUMBER = re.compile(
 _NUMBER_DECIMAL_COMMA = re.compile(
     _NUMBER_START + r"(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?|[.,]\d+)" + _EXPONENT
 )
+# the number after a ratio's colon, which `_NUMBER_START` leaves for a clock time ("10:30")
+_RATIO_SECOND = re.compile(UNSIGNED + _EXPONENT)
 _SIGNS = "+-\u2212\u00b1"  # a sign before "1": "-1 °C" is "minus 1", not "minus ein"
 _POWERS = {
     "\u00b2": 2,
@@ -323,12 +329,19 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
     units_found: list[tuple[int, int]] = []
     kept = [found.span() for found in table.kept.finditer(text)]  # in order, apart
     k = 0
-    for match in table.number.finditer(text):
+    dashes = sorted(c.start for c in english_ranges(text)) if table.language == "en" else []
+    numbers = list(table.number.finditer(text))
+    if table.language == "en":
+        after_ratio = [_RATIO_SECOND.match(text, found.end) for found in ratios(text)]
+        numbers = sorted(
+            [*numbers, *(m for m in after_ratio if m is not None)], key=lambda m: m.start()
+        )
+    for match in numbers:
         while k < len(kept) and kept[k][1] <= match.start():
             k += 1  # numbers come in text order: one walk over the spans (linear)
         if k < len(kept) and kept[k][0] <= match.start():
             continue  # "Az. 13 W 17/12": a court's file number, no "13 Watt" (#243)
-        found = _unit_after(text, match, table)
+        found = _unit_after(text, match, table, dashes)
         if found is None:
             continue
         start, end, reads, gender = found
@@ -509,7 +522,8 @@ def _compared_after_en() -> re.Pattern[str]:
 
 def words(language: str) -> Words:
     """The words the step says for its signs wherever it reads them (#1113): what a second
-    run finds where "×", "≈", "~" and "∼" were printed."""
+    run finds where "×", "≈", "~" and "∼" were printed; and its label words, after which a
+    number is a label (#150)."""
     listed = units(language)
     if listed is None:
         return Words()
@@ -528,6 +542,7 @@ def words(language: str) -> Words:
                 "\u223c": said["about"],
             }
         ),
+        labels=listed.labels,
         measures=frozenset(read | powered),
         ones=frozenset(word for by_gender in listed.ones.values() for word in by_gender.values()),
     )
@@ -549,17 +564,22 @@ def _boundary(text: str, position: int) -> bool:
 
 
 def _unit_after(
-    text: str, number: re.Match[str], table: _Table
+    text: str, number: re.Match[str], table: _Table, dashes: Sequence[int] = ()
 ) -> tuple[int, int, str, str] | None:
     """The unit expression right after a number: its span and reading, and the gender of
-    the unit "1" is read with ("" if "1" stays as printed)."""
+    the unit "1" is read with ("" if "1" stays as printed). `dashes` are where the English
+    ranges' dashes start, in order."""
     end = number.end()
     gap = end
     while gap < len(text) and gap - end < 2 and text[gap] in _GAP:
         gap += 1
     hyphen = gap == end and text[end : end + 1] == "-"
     start = end + 1 if hyphen else gap
-    if _is_label(text, number.start(), table) or _in_name(text, number.start()):
+    # a panel letter glued to the end of a range ("Figures 2-3B") stays the label's
+    glued_letter = text[end : end + 1].isalpha()
+    if _is_label(text, number.start(), table, () if glued_letter else dashes):
+        return None
+    if _in_name(text, number.start()):
         return None
     out_of = _out_of(table.language)
     if out_of and out_of.search(text, max(0, number.start() - 16), number.start()):
@@ -690,10 +710,15 @@ def _single_letter(printed: str, unit: Unit) -> bool:
     )
 
 
-def _is_label(text: str, start: int, table: _Table) -> bool:
+def _is_label(text: str, start: int, table: _Table, dashes: Sequence[int] = ()) -> bool:
     """True for a number after a label word, or in a list of labels after one: "Fig. 3B",
-    "Figures 2B and 3B", "panels A, 2C or 3B"."""
+    "Figures 2B and 3B", "panels A, 2C or 3B". A range's dash in the list ends it ("Sec. 3 –
+    2.5 m²"): the numbers step reads it "to", which a second run finds there (#617)."""
     word = table.label_list.search(text, max(0, start - 64), start)
+    if word is not None and bisect.bisect_left(dashes, word.start()) < bisect.bisect_left(
+        dashes, start
+    ):
+        return False
     if word is None:
         word = _WORD_BEFORE.search(text, max(0, start - 24), start)
     if word is None:

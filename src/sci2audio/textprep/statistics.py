@@ -20,7 +20,9 @@ printed; the numbers themselves stay digits for the voice (D-176).
   operands: "⇒" "implies", "⇐" "is implied by", "⇔" "if and only if"; so are their pieced
   forms ("=⇒", "⇐=", "⇐=⇒", #590) and the ASCII "=>" and "<=>". An arrow without an operand
   on its line before it, or without one after it (a list bullet, a figure label), is left as
-  printed; code blocks are never read here.
+  printed, and so is one the text names ("where ⇒ marks", "The arrow ⇒ denotes", #867);
+  lowercase operands are read like any others ("ab ⇒ ba", "training ⇒ inference"); code
+  blocks are never read here.
 
 The step's edits and its readings (`find_readings`), which the other steps learn of it through
 the readings module (#1107), come from the same rules; so do the words it says for its signs
@@ -31,13 +33,15 @@ from __future__ import annotations
 
 import bisect
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from functools import partial
 from types import MappingProxyType
 
-from sci2audio.core import Document, Edit
+from sci2audio.core import Block, Document, Edit
 from sci2audio.textprep.characters import ACCENTS, unread_accents
 from sci2audio.textprep.footnotes import unread_marks
+from sci2audio.textprep.furniture import hidden_removals, read_around
+from sci2audio.textprep.links import link_removals
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
     BEFORE_CI_THING,
@@ -54,14 +58,17 @@ from sci2audio.textprep.notation import (
     odds_ratios,
     padded,
     pick,
+    pieces_through_unread,
     squared,
-    through_unread,
     to_edits,
 )
 from sci2audio.textprep.placeholders import read_as_prose
 from sci2audio.textprep.readings import Reading, Words, ending_at, readings_of
 from sci2audio.textprep.statistics_de import (
     ARROWS_DE,
+    ARTICLES_DE,
+    NAMED_AFTER_DE,
+    NAMED_BEFORE_DE,
     OPERATORS_DE,
     WORDS_DE,
     find_statistics_de,
@@ -121,6 +128,23 @@ _LEFT_OF_EQUALS = re.compile(
 # S6 (#796): the double arrows of logic (`DOUBLE_ARROW`); an ASCII one after "<", ">" or "="
 # ("==>", ">=>") is none (`in_ascii_run`)
 ARROWS = {"⇒": "implies", "⇐": "is implied by", "⇔": "if and only if"}
+# ... whatever its operands are ("ab ⇒ ba", "sin ⇒ cos", "training ⇒ inference"), unless the
+# text names the arrow (#867): after a word that introduces a symbol ("where ⇒", "We write
+# ⇒", "The arrow ⇒") or before a verb that says what it stands for ("⇒ denotes", "⇒ is");
+# an article before it makes it a noun ("the ⇒"), but "This ⇒ the claim" in a proof note
+# is "implies". Lowercase. A word list, not a test that tells a symbol string from a word,
+# as ruled for #867
+_NAMED_BEFORE = frozenset(
+    {"where", "here", "write", "writes", "wrote", "written", "arrow", "arrows", "symbol",
+     "symbols", "sign", "signs", "notation", "denote", "denotes", "denoted", "by", "the", "an",
+     "use", "uses", "used", "using"}
+)  # fmt: skip
+# a second arrow named in one breath with the first ("The symbols ⇒ and ⇔ are used.")
+_NAMED_TOO = frozenset({"and", "or", "und", "oder"})
+_NAMED_AFTER = frozenset(
+    {"denotes", "denote", "marks", "mark", "stands", "stand", "means", "represents",
+     "indicates", "is"}
+)  # fmt: skip
 # an arrow or an operator; the arrow first, so "=⇒" is one arrow and not "="
 _SIGN = re.compile(f"(?P<arrow>{DOUBLE_ARROW})|{_OPERATOR.pattern}")
 # what ends an operand before an arrow: not a sign this step reads, unless it was read (a sign
@@ -192,6 +216,7 @@ class StatisticsStep(TextStep):
     def find(self, document: Document, context: StepContext) -> list[Edit]:
         find = partial(_found, language=context.language)
         marks = unread_marks(document, context)  # read as a second run reads, without them
+        hidden: dict[int, list[tuple[int, int]]] | None = None
         edits = []
         for index, block in enumerate(document.blocks):
             if not read_as_prose(block, context) or not block.text:
@@ -200,8 +225,44 @@ class StatisticsStep(TextStep):
             # "5 metres = 3") is gone on a second run, so it hides no sign on the first
             # (#1333); `through_unread` cannot judge it, as the units step reads through it
             unread = [*marks.get(index, ()), *unread_accents(block.text, context)]
-            edits += to_edits(index, through_unread(block.text, find, unread), self.id)
+            found: list[Candidate] = []
+            links: list[tuple[int, int]] | None = None
+            for pieces in pieces_through_unread(block.text, find, unread):
+                # the runner settles each piece alone: one set aside beside a link would
+                # leave the others read, where the text without the hidden run, whose match
+                # is whole, has it all set aside (#567)
+                if len(pieces) > 1 and Category.LINKS not in context.switched_off:
+                    if hidden is None:
+                        hidden = hidden_removals(document, context)
+                    if links is None:
+                        links = _link_spans(block, hidden.get(index, []), context.language)
+                    if any(_claims(span, piece) for piece in pieces for span in links):
+                        continue
+                found += pieces
+            edits += to_edits(index, found, self.id)
         return edits
+
+
+def _link_spans(
+    block: Block, hidden: Sequence[tuple[int, int]], language: str
+) -> list[tuple[int, int]]:
+    """Where the links step, which runs before this one and wins over it, removes text in
+    the block: its `link_removals`, asked of the text read around the hidden runs as that
+    step reads it, put back on the printed text. A dependency of this step on the links
+    step's rules, asked per block, only where a hidden run cuts a reading (#567)."""
+    text, kept = read_around(block.text, hidden)
+    return [
+        (kept[start], kept[end - 1] + 1 if end > start else kept[start])
+        for start, end in link_removals(text, block.kind, block.label, language)
+    ]
+
+
+def _claims(span: tuple[int, int], piece: Candidate) -> bool:
+    """True if the span and the piece claim the same text, as the runner decides it."""
+    start, end = span
+    if start == end == piece.start == piece.end:
+        return True
+    return start < piece.end and piece.start < end
 
 
 def _is_german(language: str) -> bool:
@@ -345,6 +406,7 @@ def _operators(
     tag_starts = [a for a, _ in tags]
     taken = 0  # where the last operator's span ended: two signs never share the space between
     read_end = -1  # where the last sign read as words ended: it is a word for the next sign
+    named_end = -1  # where the last arrow named in prose ended
     for match in _SIGN.finditer(plain):
         op = match.group()
         start, end = match.span()
@@ -362,17 +424,25 @@ def _operators(
             # no operand ("A ⇒ ¬.", #853)
             if not _OPERAND.match(plain, _past_negations(plain, right_start, language)):
                 continue
-            # an abbreviation read as words ends an operand, as one prose word
-            read_abbreviation = _LINE_BREAKS.isdisjoint(
-                plain[left:start]
-            ) and _read_abbreviation_before(plain, left, language)
-            if not read_abbreviation and not _operand_before_arrow(
+            # an abbreviation read as words ends an operand: a second run sees its words
+            read_abbreviation = (
+                _abbreviation_before(plain, left, language)
+                if _LINE_BREAKS.isdisjoint(plain[left:start])
+                else None
+            )
+            if read_abbreviation is None and not _operand_before_arrow(
                 plain, left, start, read_end, word_stop
             ):
                 continue  # a list bullet, an arrow at a line start: no sentence word
             if left != read_end and _named_in_prose(
-                plain, left, right_start, prose_before=read_abbreviation, language=language
+                plain,
+                left,
+                right_start,
+                said_before=read_abbreviation,
+                language=language,
+                named_end=named_end,
             ):
+                named_end = end
                 continue  # "where ⇒ marks", "The arrow ⇒ denotes": the symbol itself
             words = arrows[_one_arrow(op)]
             span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop)
@@ -503,40 +573,77 @@ def _read_abbreviation_before(plain: str, left: int, language: str) -> bool:
     """True if an abbreviation the abbreviations step reads with its full stop ends at `left`:
     it is an operand before an arrow or "=", since a second run sees its words there ("Jh.⇒1"
     is "Jahrhundert⇒1" then, #924; "e.g.=1" is "for example=1", #972)."""
-    return (
-        left > 0
-        and plain[left - 1] == "."
-        and ending_at(readings_of("abbreviations", plain, language), left) is not None
-    )
+    return _abbreviation_before(plain, left, language) is not None
+
+
+def _abbreviation_before(plain: str, left: int, language: str) -> str | None:
+    """The words of the abbreviation `_read_abbreviation_before` finds, or None."""
+    if left <= 0 or plain[left - 1] != ".":
+        return None
+    reading = ending_at(readings_of("abbreviations", plain, language), left)
+    return reading.words if reading is not None else None
 
 
 def _named_in_prose(
-    plain: str, left: int, right_start: int, *, prose_before: bool = False, language: str = "en"
+    plain: str,
+    left: int,
+    right_start: int,
+    *,
+    said_before: str | None = None,
+    language: str = "en",
+    named_end: int = -1,
 ) -> bool:
     """True if an ordinary prose word ends at `left` and another starts at `right_start`
-    ("where ⇒ marks", "The arrow ⇒ denotes"): the arrow between them is named, not read as
-    a connective. A symbol is no prose word ("A", "x", "α", "αXγ"). With `prose_before` the
-    text before is an abbreviation read as words, one prose word whatever its last printed
-    piece ("z. B. ⇒ Die" is named as "zum Beispiel ⇒ Die" is on a second run, #924). The
-    "Uhr" of a German clock time with minutes is none: the numbers step reads "13:30 Uhr"
-    as "13 Uhr 30", so a second run sees the minutes before the arrow (#970)."""
+    and one of them names the arrow between them ("where ⇒ marks", "The arrow ⇒ denotes",
+    "We write ⇒ for"): it is the symbol, not a connective (#867). A symbol is no prose word
+    ("A", "x", "α", "αXγ"). `said_before` is the words of an abbreviation read before the
+    arrow, whose last word a second run sees there ("z. B. ⇒ Die" is "zum Beispiel ⇒ Die",
+    #924). The "Uhr" of a German clock time with minutes is none: the numbers step reads
+    "13:30 Uhr" as "13 Uhr 30", so a second run sees the minutes before the arrow (#970).
+    An arrow after "and" or "or" right after the arrow named before it, which ended at
+    `named_end`, is named with it ("The symbols ⇒ and ⇔ are used.")."""
     after = right_start
     while after < len(plain) and after - right_start < _PROSE_REACH and _in_word(plain[after]):
         after += 1
-    if not _prose_word(plain[right_start:after]):
+    word_after = plain[right_start:after]
+    if not _prose_word(word_after):
         return False
-    if prose_before:
+    if said_before is not None:
+        words = said_before.split()
+        word_before = words[-1] if words else ""
+    else:
+        before = left
+        while before > 0 and left - before < _PROSE_REACH and _in_word(plain[before - 1]):
+            before -= 1
+        word_before = plain[before:left]
+        if (
+            language == "de"
+            and word_before == "Uhr"
+            and _CLOCK_WITH_MINUTES.search(plain, max(0, before - 16), before)
+        ):
+            return False
+        if (
+            0 <= named_end <= before
+            and _bare(word_before) in _NAMED_TOO
+            and plain[named_end:before].isspace()
+        ):
+            return True
+    if not _prose_word(word_before):
+        return False
+    german = _is_german(language)
+    named_before, named_after = (
+        (NAMED_BEFORE_DE, NAMED_AFTER_DE) if german else (_NAMED_BEFORE, _NAMED_AFTER)
+    )
+    bare_before = _bare(word_before)
+    if german and bare_before in ARTICLES_DE and word_after[:1].isupper():
         return True
-    before = left
-    while before > 0 and left - before < _PROSE_REACH and _in_word(plain[before - 1]):
-        before -= 1
-    if (
-        language == "de"
-        and plain[before:left] == "Uhr"
-        and _CLOCK_WITH_MINUTES.search(plain, max(0, before - 16), before)
-    ):
-        return False
-    return _prose_word(plain[before:left])
+    return bare_before in named_before or _bare(word_after) in named_after
+
+
+def _bare(word: str) -> str:
+    """A word as the word lists hold it: lowercase, without soft hyphens, which a second run
+    no longer sees."""
+    return word.replace("\u00ad", "").lower()
 
 
 # a clock time whose reading ends in its minutes ("13 Uhr 30"); "13:00 Uhr" is "13 Uhr"
