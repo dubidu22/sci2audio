@@ -130,7 +130,6 @@ def run() -> None:
         command = [
             sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q", "-rA",
             "-m", "browser", "--browser", browser, "--run-quarantined",
-            "--tracing", "retain-on-failure", "--screenshot", "only-on-failure",
             "--output", str(out / f"run-{number}"), f"--junitxml={junit}", *ids,
         ]  # fmt: skip
         code = subprocess.run(command, check=False).returncode  # noqa: S603 (no shell)
