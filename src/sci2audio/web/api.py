@@ -47,6 +47,7 @@ from sci2audio.web.captures import (
     TextRefused,
 )
 from sci2audio.web.captures import UndoExpired as CaptureUndoExpired
+from sci2audio.web.config import OUTSIDE_PREFIX
 from sci2audio.web.documents import DocumentBusyError, RemoveError, StoredDocument, StoreError
 from sci2audio.web.i18n import (
     COOKIE_AGE,
@@ -445,9 +446,20 @@ def figure(
     rendered in the PDF reader's child process, or an EPUB picture read from the book by its
     `ref`. The address holds only numbers: the region or the picture comes from the
     project's own `document.json`, which must name this document, and the file from its own
-    copy. Not for a command-line job (its folders are read-only to the server, #154)."""
+    copy. A command-line job's come from the file `sci2audio listen` was given, under the same
+    checks, rendered for this request and kept nowhere (its folders are read-only, #580)."""
     stored = state.store.get(document_id)
     found = None
+    outside = state.listening(document_id) if document_id.startswith(OUTSIDE_PREFIX) else None
+    if outside is not None and outside.source is not None:
+        try:
+            document = load_document(outside.work)
+        except PlayerError:
+            document = None
+        if document is not None:
+            found = state.figures.outside_image(
+                outside.document, document, block, image, outside.source
+            )
     if stored is not None:
         try:
             document = load_document(stored.folder)

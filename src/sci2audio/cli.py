@@ -1164,7 +1164,8 @@ def run_listen_command(args: argparse.Namespace, env: CliEnv) -> Exit:
     """Open the audiobook `convert` made of FILE in the player (#154). The folders are
     named as for `convert`: `--work-folder` or the project folder, `-o` or the settings
     file's output folder or the file's own folder. Nothing is taken from a path written in
-    a file, and the server serves these two folders read-only (D-295)."""
+    a file, and the server serves these two folders read-only (D-295). FILE itself goes to
+    the server too, read only for the player's figures (#580)."""
     from sci2audio.web.player import PlayerError, check_outside
 
     source = _source(args.file)
@@ -1186,7 +1187,7 @@ def run_listen_command(args: argparse.Namespace, env: CliEnv) -> Exit:
         raise CliError(message.format(name=source.name, work=work, folder=folder), code) from None
     import sci2audio.web  # the web framework only for this command; `run` looked up late
 
-    job = sci2audio.web.OutsideJob(document, source.name, work, folder)
+    job = sci2audio.web.OutsideJob(document, source.name, work, folder, source.absolute())
     env.out.write(f"{source.name}: its audiobook is on the start page of the interface.\n")
     return Exit(sci2audio.web.run(open_browser=not args.no_browser, outside=(job,)))
 

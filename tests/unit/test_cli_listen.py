@@ -62,6 +62,7 @@ def test_listen_opens_the_job_convert_made(
     assert job.name == "note.pdf"
     assert job.work == cli.work(source).absolute()
     assert job.folder == out.absolute()
+    assert job.source == source.absolute()  # read for the figures only (#580)
     assert "note.pdf: its audiobook is on the start page" in result.out
 
 

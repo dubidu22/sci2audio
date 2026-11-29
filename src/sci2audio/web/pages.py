@@ -50,6 +50,7 @@ from sci2audio.web.api import REDIRECTS, plan_hosts
 from sci2audio.web.captures import CapturesUnreadable, CarryOverUnsaved, MarkersWaiting
 from sci2audio.web.config import UPLOAD_LIMIT, app_log_file
 from sci2audio.web.documents import StoredDocument, supported_suffixes
+from sci2audio.web.figures import source_matches
 from sci2audio.web.i18n import (
     ANNOUNCE_COOKIE,
     COOKIE,
@@ -108,7 +109,7 @@ from sci2audio.web.player import (
     sentence_starts,
 )
 from sci2audio.web.project import PROJECT, Shortened, read_project, shortened_names
-from sci2audio.web.state import ServerState, state_of
+from sci2audio.web.state import Listening, ServerState, state_of
 from sci2audio.web.tasks import plan_digest
 
 router = APIRouter(include_in_schema=False)
@@ -222,6 +223,12 @@ def _page(
     )
     state.language = s.language  # the app window asks before closing in it (#215)
     return templates.TemplateResponse(request, name, context, status_code=status)
+
+
+def _shows_figures(found: Listening) -> bool:
+    """A command-line job shows its figures only while the file `listen` was given is still
+    the one its audiobook was made from (#580); the web's own documents always do (#293)."""
+    return not found.outside or source_matches(found.source, found.document)
 
 
 def _not_found(request: Request, state: ServerState, s: Strings, what: str) -> HTMLResponse:
@@ -1413,7 +1420,7 @@ def listen(request: Request, state: State, document_id: str) -> HTMLResponse:
             found.work,
             found.document,
             found.folders,
-            figures=not found.outside,
+            figures=_shows_figures(found),
             steps=state.runner.steps,
             runs=state.step_runs,
         )
@@ -1615,7 +1622,7 @@ def listen_chapter(request: Request, state: State, document_id: str, n: int) -> 
             found.work,
             found.document,
             found.folders,
-            figures=not found.outside,
+            figures=_shows_figures(found),
             steps=state.runner.steps,
             runs=state.step_runs,
         )

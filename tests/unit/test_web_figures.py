@@ -579,26 +579,147 @@ def test_a_switched_off_category_shows_no_figure(tmp_path: Path) -> None:
     assert '<img class="figure"' not in client2.get(f"/documents/{doc2}/listen").text
 
 
-def test_a_command_line_job_shows_no_figure(tmp_path: Path) -> None:
-    """D-771 Q2: its folders are read-only to the server, so nothing could be kept."""
+def _outside(
+    tmp_path: Path, data: bytes, name: str = "paper.pdf", *, with_source: bool = True
+) -> tuple[OutsideJob, Any, Path]:
+    """`convert` makes the audiobook; a server opens it as `sci2audio listen` does (#580)."""
     cli = Cli(tmp_path / "cli")
-    source = tmp_path / "in" / "paper.pdf"
+    source = tmp_path / "in" / name
     source.parent.mkdir()
-    source.write_bytes(figure_pdf())
+    source.write_bytes(data)
     out = tmp_path / "book"
     assert cli("convert", source, "-o", out, "-q").code == 0
     job = OutsideJob(
-        document=hashlib.sha256(source.read_bytes()).hexdigest()[:16],
+        document=hashlib.sha256(data).hexdigest()[:16],
         name=source.name,
         work=cli.work(source).absolute(),
         folder=out.absolute(),
+        source=source.absolute() if with_source else None,
     )
     config = make_config(tmp_path / "server", outside=(job,))
-    client = program(create_app(config), config)
+    return job, program(create_app(config), config), source
+
+
+def _outside_figure(job: OutsideJob) -> int:
+    data = json.loads((job.work / "document.json").read_text(encoding="utf-8"))
+    return next(n for n, block in enumerate(data["blocks"]) if block["kind"] == "figure")
+
+
+def test_a_command_line_jobs_pdf_figure_is_shown_in_its_notice_box(tmp_path: Path) -> None:
+    """#580: `sci2audio listen` names the file, so its crop is rendered from it."""
+    job, client, _source = _outside(tmp_path, figure_pdf())
+    block = _outside_figure(job)
+    page = client.get(f"/documents/{job.id}/listen")
+    assert page.status_code == 200
+    box = re.search(rf'<div class="block notice s" id="b{block}".*?</div>', page.text, re.S)
+    assert box is not None
+    assert (
+        f'<img class="figure" src="/api/v1/documents/{job.id}/figures/{block}/0"'
+        ' alt="Figure 1: A chart of things." width="411" height="277"'
+    ) in box[0]
+    answer = client.get(f"/api/v1/documents/{job.id}/figures/{block}/0")
+    assert answer.status_code == 200, answer.text
+    assert answer.headers["content-type"] == "image/png"
+    width, height = struct.unpack(">II", answer.content[16:24])
+    assert (width, height) == (924, 624)
+
+
+def test_a_command_line_jobs_epub_picture_is_served_from_the_book(tmp_path: Path) -> None:
+    job, client, _source = _outside(tmp_path, figure_epub(), "book.epub")
+    block = _outside_figure(job)
+    page = client.get(f"/documents/{job.id}/listen").text
+    assert (
+        f'<img class="figure" src="/api/v1/documents/{job.id}/figures/{block}/0"'
+        ' alt="A chart of things" loading="lazy" decoding="async">'
+    ) in page
+    answer = client.get(f"/api/v1/documents/{job.id}/figures/{block}/0")
+    assert answer.status_code == 200, answer.text
+    assert (answer.headers["content-type"], answer.content) == ("image/png", PNG)
+
+
+def test_a_command_line_job_renders_each_crop_on_demand_and_keeps_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No crop is kept for an outside job, so each request renders only its own one."""
+    job, client, _source = _outside(tmp_path, figure_pdf(*_figure_pages()))
+    asked: list[int] = []
+    real = figures.extract_pdf_regions
+
+    def counted(path: Path, regions: list[Region]) -> list[bytes | None]:
+        asked.append(len(regions))
+        return real(path, regions)
+
+    monkeypatch.setattr(figures, "extract_pdf_regions", counted)
+    block = _outside_figure(job)
+    for _ in range(2):
+        assert client.get(f"/api/v1/documents/{job.id}/figures/{block}/0").status_code == 200
+    assert asked == [1, 1]
+    assert not list(tmp_path.rglob(CACHE_FOLDER))
+
+
+@pytest.mark.parametrize("kind", ["changed", "removed"])
+def test_a_command_line_job_whose_file_changed_or_went_serves_no_figure(
+    tmp_path: Path, kind: str
+) -> None:
+    job, client, source = _outside(tmp_path, figure_pdf())
+    block = _outside_figure(job)
+    if kind == "changed":
+        source.write_bytes(source.read_bytes() + b"\n% changed\n")
+    else:
+        source.unlink()
+    assert client.get(f"/api/v1/documents/{job.id}/figures/{block}/0").status_code == 404
+    page = client.get(f"/documents/{job.id}/listen")
+    assert page.status_code == 200
+    assert "player-data" in page.text
+    assert '<img class="figure"' not in page.text
+
+
+def test_a_command_line_job_without_its_file_shows_no_figure(tmp_path: Path) -> None:
+    """D-771 Q2: without the file there is nothing to render from."""
+    job, client, _source = _outside(tmp_path, figure_pdf(), with_source=False)
+    block = _outside_figure(job)
     page = client.get(f"/documents/{job.id}/listen")
     assert page.status_code == 200
     assert 'class="block notice s"' in page.text
     assert '<img class="figure"' not in page.text
+    assert client.get(f"/api/v1/documents/{job.id}/figures/{block}/0").status_code == 404
+
+
+@pytest.mark.parametrize(("data", "name"), [(figure_pdf(), "paper.pdf"), (figure_epub(), "b.epub")])
+def test_opening_an_outside_job_and_its_figures_writes_nothing_into_its_folders(
+    tmp_path: Path, data: bytes, name: str
+) -> None:
+    """#580: the job's two folders and the file's own stay exactly as they were."""
+    job, client, source = _outside(tmp_path, data, name)
+    block = _outside_figure(job)
+
+    def snapshot() -> dict[str, tuple[int, int]]:
+        return {
+            p.relative_to(tmp_path).as_posix(): (p.stat().st_size, p.stat().st_mtime_ns)
+            for root in (job.work, job.folder, source.parent)
+            for p in [root, *sorted(root.rglob("*"))]
+        }
+
+    before = snapshot()
+    assert client.get(f"/documents/{job.id}/listen").status_code == 200
+    for _ in range(2):
+        assert client.get(f"/api/v1/documents/{job.id}/figures/{block}/0").status_code == 200
+    assert snapshot() == before
+
+
+def test_the_source_path_never_leaves_the_server(tmp_path: Path) -> None:
+    job, client, source = _outside(tmp_path, figure_pdf())
+    block = _outside_figure(job)
+    pages = [
+        client.get(f"/documents/{job.id}/listen").text,
+        client.get("/").text,
+        client.get(f"/documents/{job.id}/listen/chapters/0").text,
+        client.get(f"/api/v1/documents/{job.id}/figures/{block}/0").headers.__repr__(),
+        client.get("/openapi.json").text,
+    ]
+    for shown in pages:
+        assert str(source.parent) not in shown
+        assert source.parent.as_posix() not in shown
 
 
 # ---- #582: lazy images, the EPUB reader, the crops ---------------------------------------
