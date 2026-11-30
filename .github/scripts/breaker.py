@@ -22,6 +22,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 
 WORKFLOW = "integration.yml"
@@ -33,6 +34,8 @@ NO_VERDICT = ("cancelled", "skipped")
 # are among these unless more than about one PR a minute merges for half an hour on end.
 LATEST = 50
 PASSED = ("success", "skipped", "neutral")
+TRIES = 3  # reads of the API before giving up
+WAIT = 5  # seconds between them
 TEST_JOBS = ("tests (", "browser (")  # how the names of the jobs that run tests start
 # Jobs that only act on the others' results. None of them opens the breaker: "CI passed" fails
 # whenever a test does, `report` talks to the GitHub API, and a failed `promote` leaves
@@ -46,16 +49,31 @@ Run = dict[str, object]
 Job = dict[str, object]
 
 
-def gh_api(*args: str) -> str:
+def call_gh(*args: str) -> tuple[int, str, str]:
     done = subprocess.run(  # noqa: S603 (gh of the runner, no shell)
         ["gh", "api", *args],  # noqa: S607
         check=False,
         capture_output=True,
         text=True,
     )
-    if done.returncode:
-        sys.exit(f"gh api {args[-1]} failed: {done.stderr.strip()}")
-    return done.stdout
+    return done.returncode, done.stdout, done.stderr
+
+
+def gh_api(
+    *args: str,
+    call: Callable[..., tuple[int, str, str]] = call_gh,
+    wait: Callable[[float], None] = time.sleep,
+) -> str:
+    """A read of the GitHub API, tried again when it fails: in the rehearsal (#1439) a
+    connection dropped mid-read, and in the gate that one drop would have failed a PR's check
+    until someone ran it again."""
+    for attempt in range(1, TRIES + 1):
+        code, out, err = call(*args)
+        if not code:
+            return out
+        if attempt < TRIES:
+            wait(WAIT)
+    sys.exit(f"gh api {args[-1]} failed {TRIES} times: {err.strip()}")
 
 
 def fetch_runs(repo: str) -> list[Run]:

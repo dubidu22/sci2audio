@@ -196,6 +196,27 @@ def test_outside_the_gate_the_script_only_says_the_state(monkeypatch, capsys) ->
     assert capsys.readouterr().out.startswith("open: ")
 
 
+def reads(*answers: tuple[int, str, str]):
+    """gh, answering in turn; and the waits between the tries."""
+    left = list(answers)
+    waits: list[float] = []
+    return (lambda *_args: left.pop(0)), waits
+
+
+def test_a_read_that_fails_once_is_tried_again() -> None:
+    """Found in the rehearsal (#1439): one dropped connection must not fail a PR's gate."""
+    call, waits = reads((1, "", "read tcp: connection reset"), (0, "{}", ""))
+    assert BREAKER.gh_api("repos/o/r", call=call, wait=waits.append) == "{}"
+    assert waits == [BREAKER.WAIT]
+
+
+def test_a_read_that_keeps_failing_ends_with_what_github_said() -> None:
+    call, waits = reads(*[(1, "", "HTTP 502")] * BREAKER.TRIES)
+    with pytest.raises(SystemExit, match="HTTP 502"):
+        BREAKER.gh_api("repos/o/r", call=call, wait=waits.append)
+    assert len(waits) == BREAKER.TRIES - 1
+
+
 def test_a_timed_out_job_outside_the_tests_is_a_broken_build() -> None:
     jobs = [job("types (pyright)", "timed_out")]
     assert state([run(1, "failure")], jobs)[0] is True
