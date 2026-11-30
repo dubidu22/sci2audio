@@ -715,11 +715,36 @@ def good_report() -> dict[str, object]:
             "host": "127.0.0.1:50123",
             "path": "/",
         },
+        "engine": {"reputation_checks": False},  # Windows only (#644)
     }
 
 
-def test_the_window_report_of_a_working_app_passes() -> None:
-    assert smoke.window_problems(good_report()) == []
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
+def test_the_window_report_of_a_working_app_passes(platform: str) -> None:
+    assert smoke.window_problems(good_report(), platform) == []
+    if platform != "win32":  # the app reports WebView2's settings on Windows only
+        report = {k: v for k, v in good_report().items() if k != "engine"}
+        assert smoke.window_problems(report, platform) == []
+
+
+@pytest.mark.parametrize(
+    ("engine", "found"),
+    [
+        (None, "None"),
+        ({}, "None"),
+        ({"reputation_checks": None}, "None"),  # the app could not set it
+        ({"reputation_checks": True}, "True"),
+    ],
+)
+def test_on_windows_the_report_must_read_webview2s_reputation_checks_back_off(
+    engine: dict[str, object] | None, found: str
+) -> None:
+    report = {k: v for k, v in good_report().items() if k != "engine"}
+    if engine is not None:
+        report["engine"] = engine
+    problem = f"WebView2's reputation checks read back {found}, not off"
+    assert smoke.window_problems(report, "win32") == [problem]
+    assert smoke.window_problems(report, "darwin") == []
 
 
 @pytest.mark.parametrize(
@@ -756,14 +781,19 @@ def test_each_wrong_thing_in_the_window_report_is_named(
     assert smoke.window_problems({**good_report(), **change}) == [problem]
 
 
-def test_the_report_written_by_the_app_passes_the_smoke_check(tmp_path: Path) -> None:
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
+def test_the_report_written_by_the_app_passes_the_smoke_check(
+    tmp_path: Path, platform: str
+) -> None:
     from sci2audio.web.config import server_config
     from sci2audio.web.window import write_report
 
     config = server_config(50123, launched_as="window")
-    write_report(tmp_path / "r.json", config, "window", good_report()["page"])  # type: ignore[arg-type]
+    engine = {"reputation_checks": False} if platform == "win32" else None
+    page = good_report()["page"]
+    write_report(tmp_path / "r.json", config, "window", page, engine=engine)  # type: ignore[arg-type]
     report = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
-    assert smoke.window_problems(report) == []
+    assert smoke.window_problems(report, platform) == []
 
 
 class Ran:
@@ -1105,13 +1135,44 @@ def test_every_action_in_the_installers_workflow_is_pinned_to_a_commit() -> None
 
 
 def test_nothing_is_published_unless_every_installer_passed() -> None:
-    assert "needs: [build, smoke, installers]" in RELEASE  # publish to PyPI
+    assert "needs: [build, smoke, pipx, installers]" in RELEASE  # publish to PyPI
     assert "needs: [publish, installers]" in RELEASE  # the GitHub release
     assert "uses: ./.github/workflows/installers.yml" in RELEASE
     assert "release: true" in RELEASE
     # the smoke job needs the build, the build needs the tested ffmpeg
     assert re.search(r"^  smoke:\n(    .*\n)*?    needs: build$", INSTALLERS, re.M)
     assert re.search(r"^  build:\n(    .*\n)*?    needs: ffmpeg$", INSTALLERS, re.M)
+
+
+def release_job(name: str) -> str:
+    """One job of the release workflow, up to the next one."""
+    start = RELEASE.index(f"\n  {name}:\n")
+    following = re.search(r"\n  [\w-]+:\n", RELEASE[start + 1 :])
+    return RELEASE[start : start + 1 + following.start()] if following else RELEASE[start:]
+
+
+def test_a_run_by_hand_publishes_nothing_and_skips_the_tag_checks() -> None:
+    assert re.search(r"^  workflow_dispatch:$", RELEASE, re.M)
+    on_a_tag = "if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"
+    for job in ("publish", "github-release", "from-pypi"):
+        assert f"    {on_a_tag}\n" in release_job(job), job
+    assert "    if: github.event_name == 'push'\n" in release_job("installers")
+    build = release_job("build")
+    for step in ("The tag names the package's version", "The changelog dates this version"):
+        assert f"- name: {step}\n        if: github.event_name == 'push'\n" in build, step
+
+
+def test_the_wheel_is_installed_with_pipx_on_python_312_as_the_readme_says() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "pipx install --python python3.12 sci2audio" in readme
+    job = release_job("pipx")
+    assert "needs: build" in job
+    assert "os: [ubuntu-latest, macos-latest, windows-latest]" in job
+    assert 'uvx --from pipx==1.18.16 pipx install --python "$python" "$wheel"' in job
+    assert "v[:2] == (3, 12) and v >= (3, 12, 16)" in job
+    assert "--torch-backend" not in job  # the README's plain pipx line, also on Linux
+    assert 'bash scripts/release_smoke.sh "$(sed' in job
+    assert '"$PIPX_BIN_DIR"' in job
 
 
 def test_a_release_build_reads_no_cache_of_the_ffmpeg_build() -> None:

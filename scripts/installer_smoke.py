@@ -13,7 +13,8 @@ that nothing outside the computer can be reached (the workflow runs it in a netw
 namespace without a network).
 
 `window` starts the app with `--selftest`: the window opens on 127.0.0.1, the interface
-loads, and the app writes what it saw to REPORT and quits (macOS, Windows).
+loads, and the app writes what it saw to REPORT and quits (macOS, Windows); on Windows the
+report also holds WebView2's reputation-check setting as the app read it back (#644).
 
 `browser` starts the app where it has no window (Linux): a stand-in browser (this script,
 named in BROWSER) gets the start link, opens the library, finds Quit, presses it and writes
@@ -145,10 +146,16 @@ def smoke_cli(program: Path, version: str, models: Path, work: Path, offline: bo
 # ---- window -------------------------------------------------------------------------------
 
 
-def window_problems(report: dict[str, Any]) -> list[str]:
+def window_problems(report: dict[str, Any], platform: str = sys.platform) -> list[str]:
     """What is wrong with the app's self-test report: empty when the window showed the
-    library, served from 127.0.0.1."""
+    library, served from 127.0.0.1, and on Windows WebView2's own settings read back with
+    its reputation checks off (#644: an elevated app ignores the environment switch)."""
     problems = []
+    if platform == "win32":
+        engine = report.get("engine") or {}
+        found = engine.get("reputation_checks")
+        if found is not False:
+            problems.append(f"WebView2's reputation checks read back {found!r}, not off")
     page = report.get("page") or {}
     if report.get("launched_as") != "window":
         problems.append(f"launched as {report.get('launched_as')!r}, not in a window")

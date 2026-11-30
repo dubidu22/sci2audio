@@ -47,6 +47,7 @@ class FakeEvents:
     def __init__(self) -> None:
         self.closing = FakeEvent()
         self.loaded = FakeEvent()
+        self.before_show = FakeEvent()
 
 
 class FakeWindow:
@@ -258,11 +259,15 @@ def test_the_self_test_reads_the_interface_writes_its_report_and_closes(
     assert win.destroyed
     found = json.loads(report.read_text(encoding="utf-8"))
     port = win.url.split(":")[2].split("/")[0]
+    # on Windows the report names WebView2's reputation checks: unknown here, as the fake
+    # window has no WebView2 control (#644; the tests below give it one)
+    engine = {"engine": {"reputation_checks": None}} if sys.platform == "win32" else {}
     assert found == {
         "version": __version__,
         "launched_as": "window",
         "origin": f"http://127.0.0.1:{port}",
         "page": {**library, "host": f"127.0.0.1:{port}"},
+        **engine,
     }
     assert win.url.split("token=")[1] not in report.read_text(encoding="utf-8")
 
@@ -521,6 +526,158 @@ def test_webview2_gets_smartscreen_switched_off_and_keeps_other_switches() -> No
         untouched: dict[str, str] = {}
         window.engine_settings(untouched, platform)
         assert untouched == {}
+
+
+class FakeSettings:
+    """`CoreWebView2.Settings` of a WebView2 runtime that has the setting (on by default)."""
+
+    def __init__(self) -> None:
+        self.IsReputationCheckingRequired = True
+
+
+class OldSettings:
+    """The settings of a runtime too old for it: setting an unknown name fails, as .NET does."""
+
+    __slots__ = ()
+
+
+class RefusingSettings:
+    @property
+    def IsReputationCheckingRequired(self) -> bool:
+        return True
+
+    @IsReputationCheckingRequired.setter
+    def IsReputationCheckingRequired(self, value: bool) -> None:
+        raise OSError("E_NOINTERFACE")  # a COM error from the engine
+
+
+class FakeControl:
+    """pywebview's `window.native.webview` on Windows: the WebView2 control, with its
+    .NET ready event (handlers get the control and the event's arguments)."""
+
+    def __init__(self, settings: Any) -> None:
+        self.CoreWebView2InitializationCompleted = DotNetEvent()
+        self.CoreWebView2 = type("CoreWebView2", (), {"Settings": settings})()
+
+    @property
+    def ready_handlers(self) -> list[Callable[[Any, Any], None]]:
+        return self.CoreWebView2InitializationCompleted.handlers
+
+    def ready(self, success: bool = True) -> None:
+        args = type("Args", (), {"IsSuccess": success})()
+        for handler in self.ready_handlers:
+            handler(self, args)
+
+
+class DotNetEvent:
+    def __init__(self) -> None:
+        self.handlers: list[Callable[[Any, Any], None]] = []
+
+    def __iadd__(self, handler: Callable[[Any, Any], None]) -> DotNetEvent:
+        self.handlers.append(handler)
+        return self
+
+
+def native_with(control: Any) -> Any:
+    return type("BrowserForm", (), {"webview": control})()
+
+
+@pytest.fixture
+def app_lines() -> Iterator[list[str]]:
+    """The app log's lines while the test runs."""
+    lines: list[str] = []
+    handler = logging.Handler()
+    handler.emit = lambda record: lines.append(record.getMessage())  # type: ignore[method-assign]
+    window.log.addHandler(handler)
+    yield lines
+    window.log.removeHandler(handler)
+
+
+def self_test_window(
+    folders: Path, platform: str, native: Any, *, success: bool = True
+) -> tuple[FakeWebview, dict[str, Any]]:
+    """The self test in a window whose engine makes `native` and gets ready, as pywebview
+    does: the window (`before_show`), the control ready, then the start link and the
+    library load."""
+    report = folders / "report.json"
+    sock = bind()
+    config = make_config(folders, port=sock.getsockname()[1], launched_as="window")
+    server = launch.Background(sock, config)
+    library = {"title": "Library · sci2audio", "lang": "en", "rail": True, "path": "/"}
+
+    def while_open(win: FakeWindow) -> None:
+        win.native = native  # type: ignore[attr-defined]
+        win.events.before_show.fire()
+        control = getattr(native, "webview", None)
+        if isinstance(control, FakeControl):
+            control.ready(success)
+        win.pages = [{"path": "/start"}, {**library, "host": config.origin[7:]}]
+        win.events.loaded.fire()
+        win.events.loaded.fire()
+
+    webview = FakeWebview(while_open)
+    try:
+        window.AppWindow(webview, server, config, selftest=report, platform=platform).open()
+    finally:
+        sock.close()
+    assert webview.windows[0].destroyed
+    return webview, json.loads(report.read_text(encoding="utf-8"))
+
+
+def test_on_windows_the_ready_control_gets_its_reputation_checks_switched_off(
+    folders: Path, app_lines: list[str]
+) -> None:
+    settings = FakeSettings()
+    _, report = self_test_window(folders, "win32", native_with(FakeControl(settings)))
+    assert settings.IsReputationCheckingRequired is False
+    assert report["engine"] == {"reputation_checks": False}  # read back for the smoke test
+    assert app_lines == []
+
+
+def test_off_windows_nothing_touches_the_engine_and_the_report_names_none(
+    folders: Path,
+) -> None:
+    for platform in ("darwin", "linux"):
+        settings = FakeSettings()
+        control = FakeControl(settings)
+        _, report = self_test_window(folders, platform, native_with(control))
+        assert control.ready_handlers == []
+        assert settings.IsReputationCheckingRequired is True
+        assert "engine" not in report
+
+
+@pytest.mark.parametrize(
+    ("native", "said"),
+    [
+        (None, "WebView2's reputation checks could not be reached: AttributeError"),
+        (native_with(None), "WebView2's reputation checks could not be reached: AttributeError"),
+        (object(), "WebView2's reputation checks could not be reached: AttributeError"),
+        (native_with(FakeControl(OldSettings())), "WebView2 has no IsReputationCheckingRequired"),
+        (
+            native_with(FakeControl(RefusingSettings())),
+            "WebView2's IsReputationCheckingRequired could not be set: OSError: E_NOINTERFACE",
+        ),
+    ],
+    ids=["no native object", "no control", "not WebView2", "old runtime", "refused"],
+)
+def test_a_window_without_the_setting_logs_it_and_opens_all_the_same(
+    folders: Path, app_lines: list[str], native: Any, said: str
+) -> None:
+    _, report = self_test_window(folders, "win32", native)
+    assert report["page"]["path"] == "/"  # the window opened the library
+    assert report["engine"] == {"reputation_checks": None}  # the smoke test fails on it
+    (line,) = app_lines
+    assert line.startswith(said)
+
+
+def test_a_control_that_failed_to_start_is_left_alone(folders: Path, app_lines: list[str]) -> None:
+    settings = FakeSettings()
+    _, report = self_test_window(
+        folders, "win32", native_with(FakeControl(settings)), success=False
+    )
+    assert settings.IsReputationCheckingRequired is True
+    assert report["engine"] == {"reputation_checks": None}
+    assert app_lines == []
 
 
 @pytest.mark.parametrize(
