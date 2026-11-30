@@ -91,6 +91,7 @@ def pages(draw: st.DrawFn, number: int, ids: Callable[[], str]) -> Page:
         width=size[0] if size else None,
         height=size[1] if size else None,
         order=tuple(draw(st.permutations(every))) if draw(st.booleans()) else (),
+        stated_label=draw(st.sampled_from(["", "iii", "A-1", " 7 "])),
     )
 
 

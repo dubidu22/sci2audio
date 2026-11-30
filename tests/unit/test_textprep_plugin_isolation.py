@@ -324,12 +324,119 @@ def test_a_finalizer_that_hangs_in_the_collection_after_the_call_is_given_up(
     assert problem.step == "hanging-finalizer"
     assert "not freed within 0.2 s after its call: the collection after it" in problem.message
     # the collector stays held by that finalizer, and so nothing is freed anywhere: a later
-    # plugin neither waits for it nor takes the blame
+    # plugin neither waits for it nor takes the blame, and its call is accepted although its
+    # cycle stays (#961, docs/decisions/2026-11-30-961.md)
     later = run_steps(paper(), EN, others)
     [problem] = later.problems
     assert problem.step == "cyclic-plant"
     assert "changed the document" in problem.message
     assert outside_the_guard(calls) == []
+
+
+def test_a_cycle_made_by_a_finalizer_in_the_worker_is_freed_in_the_worker(
+    calls, monkeypatch
+) -> None:
+    """The collection that runs the parent's finalizer does not free the child cycle that
+    finalizer makes; the worker collects again until it finds nothing new (#961)."""
+    steps = steps_of("FinalizerChildStep", timeout=5.0)
+    run = run_steps(paper(), EN, steps)
+    gc.collect()  # what the worker still left for the collector would die here, in this thread
+    assert outside_the_guard(calls) == []
+    # the parent and the child, in the call's worker (a loading worker may free what an
+    # earlier test left)
+    assert calls.count(("__del__", "text step finalizer-child")) == 2
+    assert run.problems == ()
+
+
+@pytest.fixture
+def breeding():
+    broken.BREED.clear()
+    yield
+    broken.BREED.set()
+
+
+def test_finalizers_that_keep_making_cycles_are_given_up(calls, breeding, monkeypatch) -> None:
+    steps = steps_of("BreedingStep", timeout=5.0)
+    monkeypatch.setattr(plugins, "PLUGIN_COLLECT_TIMEOUT", 0.2)
+    monkeypatch.setattr(plugins, "_hung_collection", None)
+    monkeypatch.setattr(plugins, "_breeding_failed", False, raising=False)
+    started = time.monotonic()
+    run = run_steps(paper(), EN, steps)
+    # clock-bound: the breeding never ends while the test runs; 3 s is 15 times the bound
+    assert time.monotonic() - started < 3
+    [problem] = run.problems
+    assert problem.step == "breeding"
+    assert problem.message.endswith(
+        "not freed within 0.2 s after its call: their finalizers kept making new reference cycles"
+    )
+    assert plugins._hung_collection is None  # its worker ended: later calls still wait
+
+
+def test_after_a_step_whose_finalizers_breed_failed_later_calls_are_accepted(
+    calls, breeding, monkeypatch
+) -> None:
+    """The breeder's leftover cycle breeds in every later collection, so no later call's
+    repeats ever find the canary alone; failing them would fail every unrelated plugin for
+    one plugin's finalizer, whose step has already failed (#961, as for a hung collector)."""
+    breeder = steps_of("BreedingStep", timeout=5.0)  # loaded within the default bound
+    monkeypatch.setattr(plugins, "PLUGIN_COLLECT_TIMEOUT", 0.2)
+    monkeypatch.setattr(plugins, "_hung_collection", None)
+    monkeypatch.setattr(plugins, "_breeding_failed", False, raising=False)
+    [problem] = run_steps(paper(), EN, breeder).problems
+    assert problem.step == "breeding"
+    assert problem.message.endswith(
+        "not freed within 0.2 s after its call: their finalizers kept making new reference cycles"
+    )
+    # the breeding never stops, so waiting out the limit would prove nothing: a later call is
+    # accepted after its full collection and one young one
+    monkeypatch.setattr(plugins, "PLUGIN_COLLECT_TIMEOUT", 5.0)
+    others = steps_of("ZetaStep", timeout=5.0)
+    for _ in range(3):
+        started = time.monotonic()
+        assert run_steps(paper(), EN, others).problems == ()
+        # clock-bound: well under the 4.5 s it would wait out; room for a slow full collection
+        assert time.monotonic() - started < 2
+
+
+@pytest.fixture
+def kept_alive():
+    yield broken.KEPT_ALIVE
+    broken.KEPT_ALIVE.clear()
+
+
+def test_a_cycle_made_by_a_resurrecting_finalizer_is_freed_in_the_worker(calls, kept_alive) -> None:
+    """The collection that runs the finalizer does not count the object it kept alive, so it
+    seems to have found the canary alone; the child cycle it made is still freed there."""
+    steps = steps_of("ResurrectingStep", timeout=5.0)
+    run = run_steps(paper(), EN, steps)
+    gc.collect()  # what the worker still left for the collector would die here, in this thread
+    assert outside_the_guard(calls) == []
+    assert calls.count(("__del__", "text step resurrecting")) == 2  # the parent and the child
+    assert len(kept_alive) == 1
+    assert run.problems == ()
+
+
+def test_another_threads_garbage_does_not_fail_a_plugin(calls) -> None:
+    """A thread that keeps dropping cycles, as a plugin left running past its limit may, puts
+    garbage in every full collection; the worker's repeat must not take it for its own."""
+    stop = threading.Event()
+
+    def drop_cycles() -> None:
+        while not stop.is_set():
+            cycle: list[object] = []
+            cycle.append(cycle)
+            del cycle
+            time.sleep(0.001)
+
+    dropper = threading.Thread(target=drop_cycles, name="cycle dropper", daemon=True)
+    dropper.start()
+    try:
+        steps = steps_of("ZetaStep", timeout=5.0)
+        run = run_steps(paper(), EN, steps)
+    finally:
+        stop.set()
+        dropper.join(10)
+    assert run.problems == ()
 
 
 def test_a_plugin_error_whose_str_blocks_is_given_up(hang) -> None:

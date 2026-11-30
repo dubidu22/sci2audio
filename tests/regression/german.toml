@@ -5036,3 +5036,101 @@ expected = [
     "Er sagt (Seite 153 beziehungsweise 150) so.",
     "Die Fassungen (1988/2019) galten.",
 ]
+
+[[case]]
+id = "de-citations-a-bracket-run-after-a-label-word-or-a-sign-reads-as-printed"
+audit = 0
+issue = 634
+goal = "Nach einem Bezeichnungswort, einem Zeichen oder an ein Wort geklebt sind die späteren Klammern einer Reihe von der Art der ersten: die ganze Reihe bleibt wie gedruckt; ein Statistikwort behält #151 (#634)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Siehe Tabelle [1], [2] und [3]." },
+    { kind = "paragraph", text = "Tabelle [1], [2], [3] und [4] zeigen es." },
+    { kind = "paragraph", text = "Es gilt x = [1], [2] und [3] hier." },
+    { kind = "paragraph", text = "x = [1], [2], [3] und [4] gelten." },
+    { kind = "paragraph", text = "Es gilt[1], [2] und [3] hier." },
+    { kind = "paragraph", text = "Das KI [1, 3] und [12] gilt." },
+]
+expected = [
+    "Siehe Tabelle [1], [2] und [3].",
+    "Tabelle [1], [2], [3] und [4] zeigen es.",
+    "Es gilt x gleich [1], [2] und [3] hier.",
+    "x gleich [1], [2], [3] und [4] gelten.",
+    "Es gilt[1], [2] und [3] hier.",
+    "Das Konfidenzintervall 1 bis 3 und Quelle 12 gilt.",
+]
+
+[[case]]
+id = "de-citations-a-nest-of-citations-is-decided-by-its-parts"
+audit = 0
+issue = 626
+goal = "Ein verschachteltes Zitat, dessen Teile alle Zitate sind, entscheiden seine Teile: als Subjekt nennt es jeden Namen in gedruckter Folge, nebenbei entfällt es ganz; eines mit einem Zitat im eigenen Text, das kein Bindewort abtrennt, bleibt wie gedruckt (#626)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "((((Müller, 2019)))) wird zitiert." },
+    { kind = "paragraph", text = "Es gilt (vgl. (Müller, 2019); (Weber, 2018)) hier." },
+    { kind = "paragraph", text = "Es gilt (vgl. (Müller, 2019); und (Weber, 2018)) hier." },
+    { kind = "paragraph", text = "((Müller, 2019) foo (Weber, 2018)) wird zitiert." },
+    { kind = "paragraph", text = "(Schmidt, 2020: (Müller, 2019)) wird zitiert." },
+    { kind = "paragraph", text = "(Schmidt, 2020 - (Müller, 2019)) wird zitiert." },
+    { kind = "paragraph", text = "((Müller, 2019) / (Weber, 2018)) wird zitiert." },
+    { kind = "paragraph", text = "(vgl. (Müller, 2019); Schmidt, 2020) wird zitiert." },
+    { kind = "paragraph", text = "(vgl. (Müller, 2019; Weber, 2020); Schmidt, 2020) wird zitiert." },
+    { kind = "paragraph", text = "(vgl. (Müller, 2019), Schmidt, 2020) wird zitiert." },
+    { kind = "paragraph", text = "((Müller, 2019) & (Weber, 2018)) wird zitiert." },
+    { kind = "paragraph", text = "((Müller, 2019) und (Weber, 2018)) wird zitiert." },
+    { kind = "paragraph", text = "((Müller, 2019) oder (Weber, 2018)) wird zitiert." },
+    { kind = "paragraph", text = "Es gilt ((((Müller, 2019)))) hier." },
+    { kind = "paragraph", text = "Es gilt ((Müller, 2019) / (Weber, 2018)) hier." },
+    { kind = "paragraph", text = "Es gilt ((Müller, 2019) oder (Weber, 2018)) hier." },
+]
+expected = [
+    "Müller wird zitiert.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "(Müller foo) wird zitiert.",
+    "(Schmidt, 2020: (Müller, 2019)) wird zitiert.",
+    "(Schmidt, 2020 - (Müller, 2019)) wird zitiert.",
+    "Müller und Weber wird zitiert.",
+    "Müller und Schmidt wird zitiert.",
+    "Müller, Weber und Schmidt wird zitiert.",
+    "Müller und Schmidt wird zitiert.",
+    "Müller und Weber wird zitiert.",
+    "Müller und Weber wird zitiert.",
+    "Müller oder Weber wird zitiert.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+]
+
+[[case]]
+id = "de-citations-a-kept-bracket-run-holds-whatever-a-later-step-reads"
+audit = 0
+issue = 634
+goal = "Eine wie gedruckt behaltene Reihe nach einem Bezeichnungswort, einem Zeichen oder einer Prozentangabe wird nur nach ihren Verbindungen beurteilt, so bleibt sie eine Reihe, auch wenn ein späterer Schritt eine Klammer liest ('[1–3]' als '[1 bis 3]'), und '50 %' zählt auch als 'Prozent' gelesen (#634)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Tabelle [1–3], [4] und [5] zeigen es." },
+    { kind = "paragraph", text = "Es gilt x = [1–3] und [4] hier." },
+    { kind = "paragraph", text = "Tabelle [1, S. 3-5] und [4] zeigen es." },
+    { kind = "paragraph", text = "Es stieg um 50 % [1], [2] und [3]." },
+]
+expected = [
+    "Tabelle [1 bis 3], [4] und [5] zeigen es.",
+    "Es gilt x gleich [1 bis 3] und [4] hier.",
+    "Tabelle [1, Seite 3 bis 5] und [4] zeigen es.",
+    "Es stieg um 50 Prozent [1], [2] und [3].",
+]
+
+[[case]]
+id = "de-citations-a-paged-pair-joined-on-by-oder-keeps-its-page"
+audit = 0
+issue = 625
+goal = "Eine Klammer mit Seite, mit 'und' an eine Klammer gebunden, an die 'oder' anschließt, liest als D-668-Paar mit ihrem Seitenwort (#625)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt [12, S. 3] und [4] oder [5] hier." },
+]
+expected = [
+    "Es gilt Quelle 12, Seite 3, und Quelle 4 oder Quelle 5 hier.",
+]
