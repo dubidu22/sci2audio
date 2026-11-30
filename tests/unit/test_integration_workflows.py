@@ -1,0 +1,261 @@
+"""The promises of the gate and of the full run on `integration` that a reader of the YAML can
+miss (docs/adr/0001): untrusted code meets no secret and no write token, the full run is never
+cancelled, the gate's checks are CI's own, and every name the tools read is the name the
+workflows give."""
+
+from __future__ import annotations
+
+import importlib.util
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOWS = ROOT / ".github" / "workflows"
+CI = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+GATE = (WORKFLOWS / "gate.yml").read_text(encoding="utf-8")
+FULL = (WORKFLOWS / "integration.yml").read_text(encoding="utf-8")
+
+
+def load(path: str, name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+BREAKER = load(".github/scripts/breaker.py", "sci2audio_breaker_for_workflows")
+MERGE = load("scripts/merge_pr.py", "sci2audio_merge_pr_for_workflows")
+
+
+def block(text: str, header: str) -> str:
+    """The lines under `header` (a line of the file) up to the next line indented as
+    little or less."""
+    lines = text.splitlines()
+    start = lines.index(header)
+    indent = len(header) - len(header.lstrip())
+    out = []
+    for line in lines[start + 1 :]:
+        if line.strip() and len(line) - len(line.lstrip()) <= indent:
+            break
+        out.append(line)
+    return "\n".join(out)
+
+
+def code(text: str) -> str:
+    """The YAML without its comments, which may name what the workflow must not do."""
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+
+
+# ---- the gate ------------------------------------------------------------------------------
+
+
+def test_the_gate_runs_on_prs_into_integration_only_and_on_no_label() -> None:
+    trigger = block(GATE, "on:")
+    assert trigger.split() == [
+        "pull_request:",
+        "branches:",
+        "[integration]",
+        "types:",
+        "[opened,",
+        "synchronize,",
+        "reopened]",
+    ]
+
+
+def test_code_from_a_fork_meets_no_secret_and_no_write_token() -> None:
+    """Both workflows: no `pull_request_target`; the gate, which a fork's PR starts, names no
+    secret and asks for no write permission."""
+    assert "pull_request_target" not in code(GATE)
+    assert "pull_request_target" not in code(FULL)
+    assert "secrets." not in code(GATE)
+    assert ": write" not in code(GATE)
+    assert block(GATE, "permissions:").split() == ["contents:", "read"]
+    assert "pull_request" not in block(FULL, "on:")
+
+
+def test_no_checkout_keeps_its_token() -> None:
+    for text in (GATE, FULL):
+        checkouts = text.count("uses: actions/checkout@")
+        assert checkouts
+        assert text.count("persist-credentials: false") == checkouts
+
+
+def test_a_newer_push_cancels_the_older_gate_run_of_its_pr() -> None:
+    concurrency = block(GATE, "concurrency:")
+    assert "group: gate-${{ github.event.pull_request.number }}" in concurrency
+    assert "cancel-in-progress: true" in concurrency
+
+
+def job_body(text: str, name: str) -> str:
+    """A job without the comment lines that introduce the job after it."""
+    lines = block(text, f"  {name}:").rstrip().splitlines()
+    while lines and (not lines[-1].strip() or lines[-1].startswith("  #")):
+        lines.pop()
+    return "\n".join(lines)
+
+
+def test_the_gates_quick_checks_are_cis_own_word_for_word() -> None:
+    """So the gate and the full run never disagree about lint, licences, security or types."""
+    for name in ("lint", "licences", "security", "types"):
+        assert job_body(GATE, name) == job_body(CI, name), name
+
+
+def test_the_gate_runs_no_test() -> None:
+    assert 'pytest -m "not slow' not in GATE
+    assert "playwright" not in GATE
+    assert "matrix" not in code(GATE)
+
+
+def test_the_gate_asks_the_breaker_with_the_prs_branch_and_labels() -> None:
+    breaker = block(GATE, "  breaker:")
+    assert "python3 .github/scripts/breaker.py" in breaker
+    assert "PR_HEAD: ${{ github.head_ref }}" in breaker
+    assert "PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}" in breaker
+    assert "actions: read" in breaker
+    # the base branch's script decides, never the copy a PR brings along
+    assert "ref: ${{ github.event.pull_request.base.sha }}" in breaker
+    # the branch name and the labels reach the script through the environment, not the shell
+    assert "${{" not in breaker.split("run:")[1]
+
+
+def test_gate_passed_needs_every_job_and_runs_whatever_they_did() -> None:
+    passed = block(GATE, "  gate-passed:")
+    assert "    needs: [lint, licences, security, types, breaker]" in passed
+    assert re.search(r"^    if: always\(\)$", passed, re.M)
+    for result in ("failure", "cancelled", "skipped"):
+        assert f"contains(needs.*.result, '{result}')" in passed
+
+
+def test_the_merge_script_reads_the_gate_by_the_names_the_workflow_gives() -> None:
+    assert GATE.splitlines()[0] == f"name: {MERGE.GATE_WORKFLOW}"
+    assert f"    name: {MERGE.GATE}" in block(GATE, "  gate-passed:")
+
+
+# ---- the full run ----------------------------------------------------------------------------
+
+
+def test_the_full_run_starts_on_a_push_to_integration_or_by_hand() -> None:
+    assert block(FULL, "on:").split() == [
+        "push:",
+        "branches:",
+        "[integration]",
+        "workflow_dispatch:",
+    ]
+    assert (WORKFLOWS / BREAKER.WORKFLOW).name == "integration.yml"
+
+
+def test_one_full_run_at_a_time_and_none_is_ever_cancelled() -> None:
+    concurrency = block(FULL, "concurrency:")
+    assert concurrency.split() == ["group:", "integration-ci", "cancel-in-progress:", "false"]
+    assert "${{" not in concurrency  # one group for every run, whatever started it
+
+
+def test_a_run_by_hand_on_another_branch_reports_and_promotes_nothing() -> None:
+    for name in ("full-run", "report", "promote"):
+        condition = re.search(r"^    if: (.+)$", block(FULL, f"  {name}:"), re.M)
+        assert condition, name
+        assert "github.ref == 'refs/heads/integration'" in condition[1], name
+
+
+def test_the_full_run_is_ci_itself_with_one_rerun() -> None:
+    full = block(FULL, "  full-run:")
+    assert "    uses: ./.github/workflows/ci.yml" in full
+    assert "      rerun: true" in full
+    call = block(CI, "  workflow_call:")
+    assert "rerun:" in call
+    assert "default: false" in call
+
+
+def test_ci_tries_a_test_again_only_when_it_is_called_with_rerun() -> None:
+    """The plugin is unloaded by default; a PR run, a push to main or a release branch and a
+    run by hand pass no `--reruns`, so a flake stays a failure there."""
+    lines = CI.splitlines()
+    asked = [n for n, line in enumerate(lines) if "--reruns" in line]
+    assert len(asked) == 2  # the fast tests and the browser tests
+    for n in asked:
+        assert lines[n - 1].strip() == 'if [ "$RERUN" = true ]; then', lines[n - 1]
+        assert "-p rerunfailures --reruns 1 --junitxml=" in lines[n]
+        assert '-o junit_suite_name="$LEG"' in lines[n]
+    assert CI.count("RERUN: ${{ inputs.rerun }}") == 2
+
+
+def test_each_leg_names_its_junit_file_after_its_own_job() -> None:
+    """The report matches a JUnit file to the job that wrote it by this name."""
+    for job in ("tests", "browser"):
+        body = block(CI, f"  {job}:")
+        name = re.search(r"^    name: (.+)$", body, re.M)
+        leg = re.search(r"^          LEG: (.+)$", body, re.M)
+        assert name, job
+        assert leg, job
+        assert leg[1] == name[1], job
+        assert BREAKER.is_test_job(name[1]), job
+
+
+def test_each_leg_uploads_its_junit_file_also_when_it_failed() -> None:
+    for job in ("tests", "browser"):
+        body = block(CI, f"  {job}:")
+        upload = body[body.index("The JUnit file of this leg") :]
+        assert "if: always() && inputs.rerun" in upload, job
+        assert "name: junit-" in upload, job
+        assert "if-no-files-found: ignore" in upload, job
+    assert "pattern: junit-*" in block(FULL, "  report:")
+
+
+def test_the_tools_know_the_jobs_that_only_follow_the_others() -> None:
+    names = {
+        re.search(r"^    name: (.+)$", block(FULL, f"  {job}:"), re.M)[1]  # type: ignore[index]
+        for job in ("full-run", "report", "promote")
+    }
+    assert names == {"full run", "report", "promote"}
+    assert names < set(BREAKER.AFTER)
+    assert "CI passed" in BREAKER.AFTER
+    assert "    name: CI passed" in block(CI, "  ci-passed:")
+
+
+def test_the_report_runs_for_a_red_run_but_not_for_a_cancelled_one() -> None:
+    report = block(FULL, "  report:")
+    assert "    needs: full-run" in report
+    assert "!cancelled()" in report
+    assert 'integration_report.py "$RUNNER_TEMP/junit"' in report
+    assert "fetch-depth: 0" in report  # the suspect window is read from the history
+
+
+def test_the_report_and_the_promotion_have_only_the_permissions_they_use() -> None:
+    assert block(FULL, "permissions:").split() == ["contents:", "read"]
+    wanted = {
+        "full-run": {"contents: read", "actions: read", "pull-requests: read"},
+        "report": {"contents: read", "actions: read", "issues: write", "pull-requests: write"},
+        "promote": {"contents: read", "issues: write"},
+    }
+    for job, permissions in wanted.items():
+        found = block(FULL, f"  {job}:")
+        granted = {
+            line.split("#")[0].strip() for line in block(found, "    permissions:").splitlines()
+        }
+        assert granted == permissions, job
+
+
+def test_promotion_follows_a_green_run_only_and_targets_the_commit_that_was_tested() -> None:
+    promote = block(FULL, "  promote:")
+    assert "    needs: full-run" in promote
+    assert "needs.full-run.result == 'success'" in promote
+    assert "always()" not in promote.split("steps:")[0]
+    assert 'git merge-base --is-ancestor origin/main "$SHA"' in promote
+    assert "SHA: ${{ github.sha }}" in promote
+
+
+def test_until_the_cutover_the_promotion_only_prints() -> None:
+    assert "  PROMOTE: dry-run" in block(FULL, "env:").splitlines()
+    assert "git push" not in code(FULL)
+    assert "secrets." not in code(FULL)
+
+
+def test_a_failed_promotion_asks_the_owner_once() -> None:
+    promote = block(FULL, "  promote:")
+    failed = promote[promote.index("Ask the owner to look") :]
+    assert "if: failure()" in failed
+    assert "integration_report.py --promotion failed" in failed

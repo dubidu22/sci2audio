@@ -120,6 +120,37 @@ def test_a_skipped_job_is_not_a_failure() -> None:
     assert state([run(2, "failure"), run(1, "success")], jobs)[0] is False
 
 
+def test_jobs_of_the_called_ci_workflow_are_known_by_their_own_names() -> None:
+    """GitHub lists them as "full run / job"; the caller itself only repeats their result."""
+    jobs = [
+        job("full run / tests (ubuntu-latest, 1/3)"),
+        job("full run / CI passed"),
+        job("full run"),
+        job("report"),
+    ]
+    assert BREAKER.failed_jobs(jobs) == ["tests (ubuntu-latest, 1/3)"]
+    assert state([run(2, "failure"), run(1, "success")], jobs)[0] is False
+    broken = [job("full run / lint and layers"), job("full run")]
+    assert state([run(1, "failure")], broken) == (
+        True,
+        "run 1 broke outside the tests: lint and layers",
+    )
+
+
+def test_the_gate_admits_every_pr_while_the_breaker_is_closed() -> None:
+    assert BREAKER.admits(False, [], "issue-7-something") is True
+
+
+def test_the_gate_admits_only_a_fix_while_the_breaker_is_open() -> None:
+    assert BREAKER.admits(True, ["chore"], "issue-7-something") is False
+    assert BREAKER.admits(True, ["integration-fix"], "issue-7-something") is True
+
+
+def test_a_fix_whose_label_has_not_arrived_is_known_by_its_branch() -> None:
+    assert BREAKER.admits(True, [], "integration-fix/41") is True
+    assert BREAKER.admits(True, [], "my-integration-fix/41") is False
+
+
 def test_a_timed_out_job_outside_the_tests_is_a_broken_build() -> None:
     jobs = [job("types (pyright)", "timed_out")]
     assert state([run(1, "failure")], jobs)[0] is True

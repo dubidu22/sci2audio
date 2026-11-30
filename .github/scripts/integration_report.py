@@ -1,6 +1,7 @@
 """Turns a finished full run on `integration` into issues a fix agent can pick up (docs/adr/0001).
 
     python3 .github/scripts/integration_report.py JUNIT_DIR
+    python3 .github/scripts/integration_report.py --promotion failed|done
 
 A red run opens one issue per failing test, the same test on three systems being one issue, or
 one umbrella issue when the run broke outside the tests, when a test job failed without naming a
@@ -13,6 +14,9 @@ the branch recovered. Tests that failed and then passed on their one rerun are n
 standing issue, which feeds the quarantine rule (D-374).
 
 JUNIT_DIR holds each leg's `--junitxml` file, its suite named after the leg's job. The report
+The second form is the promote job's: a promotion that failed opens one issue for the owner
+(`ready-for-human`), a later failure adds a comment to it, and a promotion that worked closes
+it; WHY says what failed. The report
 runs only for a run that was not cancelled: a cancelled run says nothing about the code. REPO,
 RUN_ID, SHA, RUN_URL and GH_TOKEN come from the environment. Standard library and gh only.
 """
@@ -41,6 +45,8 @@ READY = "ready-for-agent"
 UMBRELLA = "umbrella"
 MANY = 10  # more failing tests than this is one outage, not that many bugs
 FLAKES_MARK = "<!-- integration-flakes -->"
+PROMOTION_MARK = "<!-- integration-promotion -->"
+HUMAN = "ready-for-human"
 TITLE = 250  # GitHub takes 256 characters
 BODY = 60_000  # GitHub takes 65,536
 CUT = "\n\n(cut: too long for GitHub)"
@@ -208,6 +214,31 @@ def plan(
     return actions
 
 
+def promotion_plan(
+    issues: list[Issue], *, failed: bool, why: str, sha: str, run_url: str
+) -> list[Action]:
+    """What the promote job writes. `issues` are the open ones labelled HUMAN."""
+    number = find(issues, PROMOTION_MARK)
+    if not failed:
+        note = f"`main` moved to `{sha}` ([run]({run_url}))."
+        return [] if number is None else [Action("close", number, body=note)]
+    text = f"`main` could not be moved to `{sha}` ([run]({run_url})): {why}"
+    if number is not None:
+        return [Action("comment", number, body="Again. " + text)]
+    body = "\n".join(
+        [
+            PROMOTION_MARK,
+            text,
+            "",
+            "`integration` is as good as it was and merging goes on; the next green run tries",
+            "again and moves `main` past this commit. If `main` holds a commit `integration`",
+            "does not, no promotion can work until that is undone.",
+        ]
+    )
+    title = "integration: main could not be moved to a green commit"
+    return [Action("create", title=title, body=body, labels=(HUMAN,))]
+
+
 def gh(*args: str) -> str:
     done = subprocess.run(  # noqa: S603 (gh of the runner, no shell)
         ["gh", *args],  # noqa: S607
@@ -266,6 +297,18 @@ def settled_jobs(
 def main() -> None:
     env = os.environ
     repo, sha = env["REPO"], env["SHA"]
+    if sys.argv[1] == "--promotion":
+        actions = promotion_plan(
+            open_issues(repo, HUMAN),
+            failed=sys.argv[2] == "failed",
+            why=env.get("WHY", "see the run's log"),
+            sha=sha,
+            run_url=env["RUN_URL"],
+        )
+        for action in actions:
+            print(action.kind, action.number or "", action.title)
+            apply(action, repo)
+        return
     failed, flaky, red_legs = read_junit(sorted(Path(sys.argv[1]).rglob("*.xml")))
     jobs = breaker.failed_jobs(settled_jobs(repo, env["RUN_ID"]))
     log = subprocess.run(  # noqa: S603 (git of the runner, no shell)

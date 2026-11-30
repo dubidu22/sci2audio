@@ -2,6 +2,10 @@
 
     python3 .github/scripts/breaker.py
 
+In the gate, with PR_HEAD and PR_LABELS (a JSON list) in the environment, it fails while the
+breaker is open unless the PR is a fix: labelled `integration-fix` or from a branch named
+`integration-fix/...`.
+
 Open means: only a fix PR may merge into `integration`. The breaker opens when the latest full
 run there broke outside the tests (nothing can be trusted until it builds again) or when the
 latest two were red, and closes with the next green run. Nothing is stored: the state is read
@@ -32,7 +36,10 @@ TEST_JOBS = ("tests (", "browser (")  # how the names of the jobs that run tests
 # Jobs that only act on the others' results. None of them opens the breaker: "CI passed" fails
 # whenever a test does, `report` talks to the GitHub API, and a failed `promote` leaves
 # `integration` as good as it was (the promote job itself asks the owner to look, ADR 0001).
-AFTER = ("CI passed", "report", "promote")
+# "full run" is the job that calls the CI workflow; its result only repeats its jobs' results.
+AFTER = ("CI passed", "report", "promote", "full run")
+FIX = "integration-fix"
+PREFIX = "integration-fix/"
 
 Run = dict[str, object]
 Job = dict[str, object]
@@ -76,14 +83,21 @@ def counted(runs: list[Run]) -> list[Run]:
     return sorted(kept, key=lambda run: str(run["created_at"]), reverse=True)
 
 
+def leaf(name: object) -> str:
+    """A job's own name. GitHub lists a job of a called workflow as "caller / job"; the tools
+    and the JUnit files know it by the name it has in its own workflow."""
+    return str(name).rsplit(" / ", 1)[-1]
+
+
 def failed_jobs(jobs: list[Job]) -> list[str]:
-    """The jobs that did not pass. A cancelled job counts: a macOS leg that never got a runner
-    ends `cancelled` in a run that ends `failure`, and nothing was tested there. So does a job
-    that has not finished when it is read, whose result is not known to be good."""
+    """The jobs that did not pass, by their own names. A cancelled job counts: a macOS leg that
+    never got a runner ends `cancelled` in a run that ends `failure`, and nothing was tested
+    there. So does a job that has not finished when it is read, whose result is not known to
+    be good."""
     return [
-        str(job["name"])
+        leaf(job["name"])
         for job in jobs
-        if str(job["name"]) not in AFTER
+        if leaf(job["name"]) not in AFTER
         and (job["status"] != "completed" or job["conclusion"] not in PASSED)
     ]
 
@@ -133,9 +147,22 @@ def read(repo: str) -> tuple[bool, str]:
     return state(fetch_runs(repo), lambda run_id: fetch_jobs(repo, run_id))
 
 
+def admits(is_open: bool, labels: list[str], head: str) -> bool:
+    """May a PR with these labels and this branch pass the gate? A new PR's label can arrive
+    after the event that started the gate, so the branch name counts as well."""
+    return not is_open or FIX in labels or head.startswith(PREFIX)
+
+
 def main() -> None:
     is_open, why = read(os.environ["REPO"])
     print(f"{'open' if is_open else 'closed'}: {why}")
+    if "PR_HEAD" in os.environ:
+        labels = json.loads(os.environ.get("PR_LABELS") or "[]")
+        if not admits(is_open, labels, os.environ["PR_HEAD"]):
+            sys.exit(
+                f"The circuit breaker on {BRANCH} is open ({why}). Only a fix merges now: "
+                f"see the open integration-red issue and scripts/claim_fix.py."
+            )
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as file:

@@ -321,6 +321,24 @@ def test_ci_passed_does_not_wait_for_a_reported_only_job(
     assert run_ci_passed(monkeypatch, jobs) == []
 
 
+def test_ci_passed_knows_its_jobs_when_the_integration_workflow_calls_ci(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """docs/adr/0001: GitHub then lists each job as "full run / job", itself included, beside
+    the caller and the jobs that only start once "CI passed" has ended."""
+    jobs = [
+        job("full run / tests (ubuntu-latest, 1/3)"),
+        job("full run / CI passed", "in_progress", None),
+        job("full run", "in_progress", None),
+        job("report", "queued", None),
+        job("promote", "queued", None),
+    ]
+    assert run_ci_passed(monkeypatch, jobs) == []
+    red = [job("full run / tests (macos-latest)", conclusion="cancelled"), *jobs[1:]]
+    with pytest.raises(SystemExit, match="macos-latest"):
+        run_ci_passed(monkeypatch, *[red] * 3)
+
+
 WEB = [
     "src/sci2audio/web/static/app.js",
     "src/sci2audio/app/window.py",

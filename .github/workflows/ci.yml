@@ -13,6 +13,14 @@ on:
   push:
     branches: [main, "release/**"]
   workflow_dispatch:
+  # The full run on integration (integration.yml, docs/adr/0001) is this workflow, called, so
+  # it is the run a push to main gets and cannot drift from it.
+  workflow_call:
+    inputs:
+      rerun:
+        description: "a failed test is tried once more and each leg uploads its JUnit file"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -207,10 +215,25 @@ jobs:
         env:
           HYPOTHESIS_PROFILE: ci
           SHARD: ${{ matrix.shard }}
+          RERUN: ${{ inputs.rerun }}
+          # this job's name, as the report on a full run finds its JUnit file by it
+          LEG: tests (${{ matrix.os }}${{ matrix.shard && format(', {0}/3', matrix.shard) || '' }}${{ matrix.python && format(', py{0}', matrix.python) || '' }})
         run: |
           if [ -n "$SHARD" ]; then set -- "@$RUNNER_TEMP/shard.txt" --snapshot-warn-unused; fi
           if [ -n "$SHARD" ]; then set -- "$@" --time-limit .claude/rules/tests.md; fi
+          # Only the full run on integration tries a failed test again, inside pytest; the
+          # plugin is unloaded everywhere else, so a flake stays visible there (docs/adr/0001).
+          if [ "$RERUN" = true ]; then
+            set -- "$@" -p rerunfailures --reruns 1 --junitxml="$RUNNER_TEMP/junit/leg.xml" -o junit_suite_name="$LEG"
+          fi
           uv run pytest -m "not slow and not benchmark and not browser" -n auto --durations=25 "$@"
+      - name: The JUnit file of this leg, for the report on a full run
+        if: always() && inputs.rerun
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-tests-${{ matrix.os }}-${{ matrix.shard || 'whole' }}-py${{ matrix.python || '3.12' }}
+          path: ${{ runner.temp }}/junit/
+          if-no-files-found: ignore  # a leg that died before pytest wrote it; the report sees the job failed
       # PE-02 (D-224): the installed command on one corpus PDF, as a person runs it; once per
       # system on Python 3.12.
       - name: Smoke test (sci2audio script on a corpus PDF)
@@ -268,9 +291,23 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: uv run --no-sync python .github/scripts/shard.py browser "$SHARD" 3 "$RUNNER_TEMP/shard.txt" --browser chromium
       - name: Browser tests (main flow, keyboard, axe-core)
-        run: uv run pytest -m browser --browser chromium -rA "@$RUNNER_TEMP/shard.txt"
+        run: |
+          set --
+          if [ "$RERUN" = true ]; then
+            set -- -p rerunfailures --reruns 1 --junitxml="$RUNNER_TEMP/junit/leg.xml" -o junit_suite_name="$LEG"
+          fi
+          uv run pytest -m browser --browser chromium -rA "@$RUNNER_TEMP/shard.txt" "$@"
         env:
           HYPOTHESIS_PROFILE: ci
+          RERUN: ${{ inputs.rerun }}
+          LEG: browser (Linux, Chromium, ${{ matrix.shard }}/3)
+      - name: The JUnit file of this leg, for the report on a full run
+        if: always() && inputs.rerun
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-browser-chromium-${{ matrix.shard }}
+          path: ${{ runner.temp }}/junit/
+          if-no-files-found: ignore
 
   # Does this PR change the web interface or its browser tests (D-759, plan item 4)? Then
   # Firefox and WebKit on Linux run too. Not a PR (main, release/*, by hand): they run nightly.

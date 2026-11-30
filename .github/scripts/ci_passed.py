@@ -21,6 +21,15 @@ from collections.abc import Callable
 
 SELF = "CI passed"
 REPORTED = "reported only"  # in the name of a job "CI passed" does not wait for
+# When the integration workflow calls this one (docs/adr/0001), GitHub lists each job as
+# "full run / job", and the run also holds jobs that start only after "CI passed" has ended.
+AFTER = ("full run", "report", "promote")
+
+
+def own(job: Job) -> str:
+    return str(job["name"]).rsplit(" / ", 1)[-1]
+
+
 TRIES = 3  # a job that just ended can still read in_progress for a moment
 WAIT = 10  # seconds between tries
 
@@ -44,7 +53,11 @@ def fetch(repo: str, run_id: str) -> list[Job]:
 
 
 def others(jobs: list[Job]) -> list[Job]:
-    return [job for job in jobs if job["name"] != SELF and REPORTED not in str(job["name"])]
+    return [
+        job
+        for job in jobs
+        if own(job) != SELF and own(job) not in AFTER and REPORTED not in str(job["name"])
+    ]
 
 
 def not_succeeded(jobs: list[Job]) -> list[str]:
