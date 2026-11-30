@@ -115,6 +115,42 @@ def test_the_bundled_ffmpeg_is_lgpl_audio_only_and_reaches_no_network() -> None:
     assert {"mp3", "ipod", "null"} <= set(muxers)
 
 
+# What the bundled ffmpeg needs to read each picture the app converts to a PNG cover
+# (app/audio.py, #134): the fast tests that prove it run against this build only in the
+# installers workflow, which an ordinary PR does not start, so the list is checked here too.
+COVER_READERS = {
+    ".gif": [("demuxer", "gif"), ("decoder", "gif")],
+    # a still WebP and an animated one (VP8X with ANIM) each have their own demuxer and
+    # decoder; extraction cuts the animation to its first frame, still an animated WebP
+    ".webp": [
+        ("demuxer", "image_webp_pipe"),
+        ("decoder", "webp"),
+        ("demuxer", "webp_anim"),
+        ("decoder", "webp_anim"),
+    ],
+}
+
+
+def test_the_bundled_ffmpeg_reads_every_cover_the_app_converts() -> None:
+    from sci2audio.app import audio
+
+    script = (PACKAGING / "ffmpeg" / "build.sh").read_text(encoding="utf-8")
+    configure = script[script.index('cd "$work/ffmpeg-$FFMPEG_VERSION"') :]
+    configure = configure[: configure.index("make -j")]
+
+    def enabled(kind: str) -> set[str]:
+        return set(",".join(re.findall(rf"--enable-{kind}=(\S+)", configure)).split(","))
+
+    assert set(audio.CONVERTED_COVERS) == set(COVER_READERS)
+    for suffix in audio.CONVERTED_COVERS:
+        for kind, name in COVER_READERS[suffix]:
+            assert name in enabled(kind), (suffix, kind, name)
+    # and the PNG it writes, from a WebP's YUV pixels too
+    assert "png" in enabled("encoder")
+    assert "image2" in enabled("muxer")
+    assert "scale" in enabled("filter")
+
+
 def test_the_mac_app_asks_for_the_macos_its_libraries_were_built_for() -> None:
     """torch and onnxruntime publish macosx_14_0_arm64 wheels only (minos 14.0)."""
     spec = (PACKAGING / "sci2audio.spec").read_text(encoding="utf-8")
