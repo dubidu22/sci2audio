@@ -1,0 +1,15 @@
+Diskussion der Schallmessungen in Klassenräumen
+
+Dieser Abschnitt ist für die Stresstests von sci2audio erfunden; die Schulen, die Personen und die zitierten Arbeiten gibt es nicht.
+
+Die Messungen fanden in ungeheizten Klassenräumen statt, und die Temperatur wirkte stärker als erwartet. Sprache blieb bei 5 °C (Hagedorn 2019) > 3x über dem Grundrauschen verständlich, bei 2 °C [4] < 2x dagegen nicht. Die Mikrofone waren für −10 bis 40 °C (Brandt, 2018) ausgelegt, und wir hielten sie bei ca. 20 °C [3] im Lehrerzimmer. Lehrkräfte bzw.¹ Eltern füllten danach einen Fragebogen aus, wie ihn schon Okafor et al.² verwendet hatten.
+
+Der Einfluss der Temperatur auf die Verständlichkeit war deutlich, t(34) = 2,1, p < 0,05 (Brandt 2020), siehe https://example.org/daten für die Rohwerte. Die Effektstärke d = 0,5 [7] passt zu früheren Befunden, und das 95-%-KI [1,2; 3,4] [8] ist schmal, ebenso wie 90 % KI¹ [1,1; 2,9] für die Messungen im Freien. Ein breiteres Intervall fand Lindqvist (2021) mit 50 % (Okafor 2019) KI. Die Werte (M = 4,2; SD = 1,1) [9] stiegen im Winter um 12 %.
+
+Die Messreihe lief vom 3. [5] bis 5. Mai 2021 und erneut vom 3.–5. Mai [6] 2022. Eine zweite Reihe begann am 12.03. (Brandt 2020) bis 14.03.2022, eine dritte laut Hagedorn (2019) 12.03. bis 20.03.2023. Für den Aufbau siehe S. [12] 2021, für den Raumplan Abb. (2019). Danach folgt die Übersicht in [12] A. Brandts Notizen. Vgl. Kap. 3 (2019) für die Lage der Räume.
+
+Auch Schrägstriche trafen auf Quellen. Die Paare Lehrer/ [11] Schüler und Tabelle / [1] Tabelle stammen aus den Notizen. Eine Sprechrate von 120 Wörtern/min (Lindqvist 2021) war das Ziel, und die Lehrkräfte hielten sie innerhalb ± 5 % [3]. Kalte Räume ⇒ [10] kürzere Aufnahmen, und warm ⇒ ¬(Brandt 2020).
+
+Manche Sätze mischten alles. Laut Okafor (2019) 3,5 m vom Pult entfernt sank der Pegel, nach Hagedorn (2019, S. 4) 2,5 dB stärker als im Flur. Die Räume maßen 12 × 8 m (Okafor 2019), und 3 × 10⁴ Proben [9] wurden je Raum genommen. Im Jahr 2020 [1] maß das Team 3x[2] mehr Lärm in den Pausen. Müller, 2020 [1] gilt nur für Innenräume. Ein Lautsprecher mit 70 dB(A) [13] ist laut, z. B. 3.5 dB mehr als eine Stimme, und p = 0,003 (Okafor 2019; https://doi.org/10.1234/abcd) ist der Wert dazu. Die Anpassung lag bei R² = 0,87 [14], siehe auch www.example.org/fits, und die Steigung β = −0,21 (Brandt 2020) war innen steiler.
+
+Solche Überlagerungen sind in einer Diskussion üblich, wo ein Satz eine Zahl, ihre Einheit, ihre Quelle und einen Link tragen muss. Hörende sollen die Zahl und die Einheit hören und eine Quelle nur dort, wo der Satz sie braucht.

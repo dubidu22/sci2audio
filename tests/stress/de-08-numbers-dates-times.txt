@@ -1,0 +1,11 @@
+Datengrundlage und Erhebungszeitraum
+
+Dieser Abschnitt ist für die Stresstests von sci2audio erfunden; alle Zahlen, Daten und Namen sind frei ausgedacht.
+
+Die Hörprotokolle wurden in drei Stadtbibliotheken gesammelt. Die Hauptphase begann am 3. Mai 2019 und wurde am 12.03.2020 abgeschlossen, kurz vor den Schließungen im Frühjahr. Eine Vorstudie lief vom 1. bis 3. März 2019 in Kassel, ein zweiter Probelauf am 3.4.-5.4.2019 in Göttingen. Gruppensitzungen begannen um 13:30 Uhr, Einzelsitzungen bereits um 9.15 Uhr; ein Termin am 3. 4. Mai musste verschoben werden, ein anderer am 3. 3–4. Mai fiel ganz aus (Abgabe am 3.4. ⇒ Mai verlegt). Ein Bogen aus der Vorstudie trägt das Datum 03/04/2019, sodass offen bleibt, ob der dritte April oder der vierte März gemeint ist. Am 2019-06-14 lag die Rücklaufquote erst bei 1/12.
+
+Insgesamt gingen 1.234 Protokolle ein; im Archiv liegen weitere 1 234 Bögen aus der Pilotphase, die wir nicht auswerten. Im Jahr 1998 hatte Hagedorn eine ähnliche Sammlung angelegt, die 1998 Proben umfasste und überwiegend Hörbücher aus den 1990er Jahren betraf. Seit 2001 wird sie jährlich ergänzt, zuletzt im Wintersemester 2018/19. Der 21. Teilnehmer unserer Stichprobe war zugleich der älteste, und erst der 100. Bogen enthielt eine vollständige Angabe zum Hörort.
+
+Die mittlere Hördauer lag bei 2,45 Stunden pro Woche, die Korrelation zwischen Alter und Hördauer bei −0,32. Rund 5 % der Protokolle waren unvollständig, weitere 12,5 % wurden doppelt erfasst. Die längste Einzelsitzung (Max.452,5) übertraf den Median deutlich; Angaben wie z. B. 3.5 aus der englischsprachigen Vorlage wurden umgerechnet. Die Skala reicht von 0,0 bis 10,0, wobei 7,50 als Schwelle gilt.
+
+Die Förderung belief sich auf 5,5 Mio. Euro über drei Jahre; zum Vergleich geben die öffentlichen Bibliotheken bundesweit jährlich rund 1,2 Mrd. Euro für Medien aus. Die Verarbeitung der Daten stützt sich auf § 12 der Benutzungsordnung und auf §§ 3–5 des Landesbibliotheksgesetzes. Ausgewertet wurde mit R in Version 3.10; das Kodierschema folgt Okafor, dessen Handbuch in der 2. und 3. Auflage leicht voneinander abweicht. Wir zitieren nach der 3. Auflage, S. 112–118, und verweisen für die Jahre 2010–2015 auf Lindqvist.

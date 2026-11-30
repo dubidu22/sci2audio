@@ -1,0 +1,13 @@
+Versuchsbedingungen und Messgrößen
+
+Dieser Abschnitt ist für die Stresstests von sci2audio erfunden; Tiere, Geräte und Werte sind ausgedacht.
+
+Jedes Tier erhielt 3,5 mg/kg der Prüfsubstanz, eine zweite Gruppe 10 mg/kg. Die Haltung erfolgte bei 37 °C, die Raumluft wurde auf 22°C geregelt, bei einer relativen Luftfeuchte von 55 %. Die Infusionspumpe förderte 0,2 ml/h über 2 Std., die Kontrollmessung folgte nach 30 min und erneut nach 1 h. Der Salzgehalt des Puffers lag bei 5 ‰, die Partikel waren etwa 3 µm groß.
+
+Die spezifische Wärmekapazität des Gewebes betrug 3,6 J/(kg·K), die Strömungsgeschwindigkeit im Kanal 2,5 m s⁻¹ und die Beschleunigung der Zentrifuge 9,81 m/s². Die Dichte lag bei 1,05 g/cm³, der Druck bei 101,3 kPa, der Durchfluss bei 3 l/min. Die Zerfallsrate betrug 2 s^−1, und in einer fehlerhaften Eingabedatei stand die Fläche als 2 m^5 hier. Der Widerstand der Sonde maß 470 Ω bei Raumtemperatur und 2,2 kΩ im gekühlten Zustand.
+
+Das Labor verbrauchte im ersten Monat 2019 kWh, ein Transporter legte dabei 1.250 km zurück, im Mittel mit 80 km/h. Ein Messtag kostete 5 € pro Tier, insgesamt also rund 5 Euro mehr als geplant; die gesamte Förderung betrug 5 Mio. €. Für eine Probe von ca. 5 l rechneten wir mit ~5 Stunden Laufzeit und etwa 20 GB Speicher. Die neue Pumpe arbeitete 10-fach schneller als die alte, das Analyseprogramm lief auf der Grafikkarte 10x schneller. Ein 5-km-Kabel verband beide Gebäude, und eine 10-Sekunden-Pause trennte die Messreihen.
+
+Die Spannung betrug 3,3 V, der Strom 15 mA, die Abtastrate 44,1 kHz und die Drift des Sensors 0,5 ppm pro Tag. Eine Dosis von 1 mg galt als Minimum, 1,5 mg als üblich; nach 1 Stunde wurde erneut gemessen. Ein Winkel von 45° trennte die Strahlen, und der Druck lag bei ≈ 2 bar. Bei einer Masse von 5 𝑚 im Modell handelt es sich um eine Variable, und 2 n bezeichnet die doppelte Stichprobengröße. Die Temperatur im Außenlager fiel auf −12 °C, und das Isotop ⁴⁰K diente als Tracer.
+
+Der Schallpegel betrug 65 dB(A) am Fenster; das Gerät ist für 230 V ausgelegt und wiegt 85 kg. Eine Probenfläche von 2x m^2 wurde angenommen, und das Gerät lief 3 Tage lang ohne Pause.

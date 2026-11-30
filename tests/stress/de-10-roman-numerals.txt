@@ -1,0 +1,13 @@
+Zum Aufbau des Quellenkorpus
+
+Dieser Abschnitt ist für die Stresstests von sci2audio erfunden; die Bände, Kapitel und Namen sind ausgedacht.
+
+Das Korpus stützt sich auf eine Chronik in drei Bänden. Band II behandelt die Zeit unter Ludwig XIV., Band III die Regierung Friedrichs II. von Preußen; Band I gilt als verschollen. In Kapitel IV des zweiten Bandes beschreibt der Chronist die Hofbibliothek, in Kapitel I. die Herkunft der Handschriften. Die Überschrift „Kapitel 1 — II“ in der Druckfassung ist ein Satzfehler, den bereits Hagedorn bemerkte. Teil III des Anhangs enthält ein Register, Teil IV ein Glossar. Die Kapitel I. — II. bilden zusammen den ersten Teil der Chronik.
+
+Hagedorn gliedert seine Edition anders: Abschnitt II.3 entspricht unserem Kapitel V, und in der Fußnote zu Kap.I. Teil 2 verweist er auf eine verlorene Vorlage. Seine Zählung folgt dem Inventar unter Papst Johannes XXIII., in dem die Bände mit römischen Ziffern von I bis XII geführt werden. Auch Friedrich II. selbst ließ Abschriften anfertigen, die heute in Band II, Kapitel VI liegen.
+
+Die Auswertung verlief in drei Schritten. In Phase I wurden alle Einträge erfasst, in Phase II kodiert und in Phase III mit dem Register abgeglichen. Die Phasen I–III dauerten zusammen etwa ein Jahr. Bei der Kodierung prüften wir, wie oft ein Typ-I-Fehler auftrat, also ein Eintrag fälschlich einer Person zugeordnet wurde, und wie oft ein Fehler vom Typ II. Für die Fehler vom Typ I und Typ II ergaben sich ähnliche Raten.
+
+Die Nachnutzung regelt Art. III der Stiftungssatzung, die sich an Art. 5 Abs. 3 GG anlehnt; die Stiftung wird unter Karl V. erstmals erwähnt, die älteste Abschrift ihrer Satzung stammt aus dem XVIII. Jahrhundert. Manche Einträge datieren nach Regierungsjahren, etwa „im IV. Jahr Ludwigs XV.“, was wir in Jahreszahlen umrechnen. Die Restaurierung soll im III. Quartal beginnen.
+
+Nicht jede Folge von Großbuchstaben ist eine Zahl. Zu Phase I und X-Strahlen-Aufnahmen aus dieser Zeit gibt es wenig Material; ein Schreiber namens Vinzenz Ivo signierte mit „V. I.“, und das Kürzel CD bezeichnet bei uns die Bestandsgruppe der Codices. Die Signatur Hs. XLII dagegen meint die Handschrift mit der Nummer 42. Beim Vergleich von Stufe II und Stufe III der Restaurierung zeigte sich, dass die Bände der Reihe C stärker beschädigt sind als die der Reihe D. Die Leiter der Werkstatt, Okafor und Brandt, empfehlen für Band II eine neue Bindung, für die Bände I bis III eine Reinigung.

@@ -1,0 +1,15 @@
+Lesegewohnheiten in der Grundschule
+
+Dieser Abschnitt ist für die Stresstests von sci2audio erfunden; Schulen, Namen und Zahlen gibt es nicht, und der Text sieht aus, als sei er aus einem PDF-Betrachter herauskopiert worden.
+
+Die Erhebung folgt dem Vorgehen von G¨obel und Hagedorn, deren ¨Ubersicht zur Leseförderung inzwischen in der dritten Auﬂage vorliegt. Befragt wurden 412 Sch¨ulerinnen und Sch¨uler aus neun Grundschulen; die Universit¨at Nordheim stellte die Räume für die Auswertung. Der Einﬂuss des Elternhauses wurde getrennt erfasst, ebenso die Zahl der Bücher im Haushalt, die in ﬁnanziell schwächeren Familien deutlich ¨ofter unter zehn lag. ¨Arztinnen und ¨Arzte der Schuleingangsuntersuchung lieferten die Angaben zum Sehvermögen.
+
+Beim Kopieren gingen einige Zeichen verloren oder wurden ersetzt. So steht in der Vorlage „Strasse“ statt „Straße“ und „gross“ statt „groß“, wie es in Schweizer Texten üblich ist. An zwei Stellen hielt die Texterkennung das ß für ein griechisches Beta: Die Fuβnote zur Stichprobe und die Maβnahme im dritten Schuljahr sind genau so gedruckt. In einem Namen steht das Eszett als Großbuchstabe: Frau STRAẞER leitete die Schulbibliothek.
+
+Die Lesezeit 𝑡 wurde in Minuten gemessen, die Lesemenge 𝑚 in Seiten; das Modell 𝐲 = 𝐗𝛃 + 𝜀 schätzt den Einﬂuss beider Größen, und die Menge ℕ der Klassenstufen umfasst hier nur die Stufen 1 bis 4. Der Median stieg von 3,4 auf 3,9 Seiten je Tag. Die Ableitung f´(t) der Lesekurve ist im ersten Halbjahr positiv, im zweiten nahe null; der Hersteller des Fragebogens schreibt die Fehlerrate als 10˙−3 und eine Konstante als c`, beides genau so aus dem PDF übernommen.
+
+Unsichtbare Zeichen blieben ebenfalls zurück. Das Wort Lese​förderung enthält ein Leerzeichen ohne Breite, der Name Lind⁠qvist einen Wortverbinder, und der Lese­kompetenz­test trägt zwei weiche Trennstriche. Die Schulbibliotheken besitzen zusammen 12 000 Bücher, im Mittel also gut 1 300 je Schule. Der Schulweg ist im Mittel 1,8 km lang, und auf S. 14 der Vorlage steht z. B. der Hinweis, dass der Fragebogen in der Klasse ausgefüllt wurde.
+
+Auch die Ligaturen machen keinen Unterschied für das Ergebnis. Der Stoﬀ der Lesestunden war oﬀen gewählt, die Treﬀerquote beim Wortlesen lag bei 87 %, und das Leseproﬁl jedes Kindes wurde zweimal erhoben. In einigen Fassungen steht der Umlaut hinter seinem Buchstaben, etwa bei Mu¨ller und Scho¨nfeld, deren Klassen am Ende die höchsten Werte erreichten.
+
+Zusammengefasst ändert keines dieser Zeichen den Befund, solange jedes als der einfache Buchstabe gelesen wird, für den es steht. Brandt und Sch¨afer kamen mit einem anderen Fragebogen zum selben Schluss, was nahelegt, dass die Ergebnisse auch für weiterführende Schulen gelten könnten.
