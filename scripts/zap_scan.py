@@ -915,6 +915,21 @@ def _every_api_route(context: Any, origin: str, ids: Ids) -> None:
     for shown in ("", ids.paper):
         copied = call("GET", f"{api}/captures/markdown?type=all&document={shown}", 200).json()
         _check(copied["count"] > 0, f"the Markdown to copy for {shown or 'all'} is empty")
+    # Save as… (#1049): the scan's server has no app window, so the dialog route answers
+    # its own 409 and a browser downloads the file instead
+    call("POST", f"{api}/captures/save-as", 409, data={"format": "md"}, headers=same)
+    for form in ("md", "ris", "csv"):
+        call("GET", f"{api}/captures/file?format={form}&type=all&document={ids.paper}", 200)
+    # Restore (#704): a capture the walk made, removed and written back with the sealed
+    # record its removal answered, as the Captures page does
+    shown_page = call("GET", "/captures", 200).text()
+    kept = re.search(r'data-capture="([0-9a-f]{16})" data-kind="[a-z]+" data-document="'
+                     + ids.paper + '"', shown_page)  # fmt: skip
+    if kept is None:
+        raise WalkError("the Captures page shows no capture of the paper to restore")
+    one = f"{api}/documents/{ids.paper}/captures/{kept.group(1)}"
+    held = call("DELETE", one, 200, headers=same).json()
+    call("PUT", one, 200, data=held["record"], headers=same)
     call("GET", "/openapi.json", 200)
     # another site as the way back: the switch goes home instead (D-321)
     back = call("GET", "/language?language=en&back=https://elsewhere.example/", 303,

@@ -437,7 +437,42 @@ class _Answer:
             "file": "Captures.md",
             "text": "# Captures\n",
             "count": 3,
+            "record": {"type": "quote", "seal": "0" * 64},
         }
+
+    def text(self) -> str:
+        return (
+            '<li class="capture-row" id="capture-00000000000000aa" data-capture='
+            '"00000000000000aa" data-kind="quote" data-document="0123456789abcdef">'
+        )
+
+
+def test_the_api_walk_restores_a_capture_and_saves_as_as_the_captures_page_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1049 and #704 added routes only the Captures page's script calls, so the ZAP run
+    named them never scanned: the walk asks Save as… (409 without an app window), downloads
+    each format, and removes a capture of the paper and writes it back with its sealed
+    record."""
+    asked: list[tuple[str, str, object]] = []
+
+    class Request:
+        def fetch(self, url: str, method: str, **options: object) -> _Answer:
+            path = url.removeprefix("http://127.0.0.1:1")
+            asked.append((method, path, options.get("data")))
+            expected = 409 if url.endswith(("/cancel", "/save-as")) else 200
+            return _Answer(expected)
+
+    context = type("Context", (), {"request": Request()})()
+    monkeypatch.setattr(zap, "_check", lambda condition, message: None)
+    ids = zap.Ids("0123456789abcdef", "fedcba9876543210", "s-1", "a-1", "v-1")
+    zap._every_api_route(context, "http://127.0.0.1:1", ids)
+    one = "/api/v1/documents/0123456789abcdef/captures/00000000000000aa"
+    assert ("POST", "/api/v1/captures/save-as", {"format": "md"}) in asked
+    files = [path for method, path, _ in asked if path.startswith("/api/v1/captures/file")]
+    assert [path.split("format=")[1][:3] for path in files] == ["md&", "ris", "csv"]
+    removed = asked.index(("DELETE", one, None))
+    assert asked[removed + 1] == ("PUT", one, {"type": "quote", "seal": "0" * 64})
 
 
 def test_the_api_walk_asks_for_the_captures_markdown_as_copy_does(
