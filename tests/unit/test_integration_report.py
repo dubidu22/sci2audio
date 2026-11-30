@@ -1,0 +1,281 @@
+"""The report on a full run on `integration` (docs/adr/0001): a test that passed on its rerun is
+a flake and never a failure, a failure has one issue however often and wherever it recurs, an
+outage has one umbrella issue, and a green run closes the issues and the fix PRs left open."""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load(path: str, name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # a dataclass looks its module up there
+    spec.loader.exec_module(module)
+    return module
+
+
+REPORT = load(".github/scripts/integration_report.py", "sci2audio_integration_report")
+
+SAMPLE = """\
+from pathlib import Path
+
+import pytest
+
+SEEN = Path(__file__).with_name("seen")
+
+
+def test_passes():
+    pass
+
+
+def test_fails_once_then_passes():
+    if not SEEN.exists():
+        SEEN.write_text("1")
+        pytest.fail("first try")
+
+
+@pytest.mark.parametrize("n", [1])
+def test_always_fails(n):
+    assert n == 2
+"""
+
+
+@pytest.fixture(scope="module")
+def junit(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The JUnit file of a real run with one rerun, written by the installed pytest and
+    pytest-rerunfailures, so the reader is tested against what the plugin really writes."""
+    folder = tmp_path_factory.mktemp("rerun")
+    (folder / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")  # not the repo's settings
+    (folder / "test_sample.py").write_text(SAMPLE, encoding="utf-8")
+    ran = subprocess.run(  # our own interpreter on the three tests above
+        [sys.executable, "-m", "pytest", "--reruns", "1", "--junitxml=leg.xml", "-q"],
+        cwd=folder,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert "1 failed, 2 passed, 2 rerun" in ran.stdout, ran.stdout + ran.stderr
+    return folder / "leg.xml"
+
+
+def test_a_test_that_passed_on_its_rerun_is_a_flake_and_not_a_failure(junit: Path) -> None:
+    failed, flaky, red_legs = REPORT.read_junit([junit])
+    assert red_legs == 1
+    assert failed == {"test_sample::test_always_fails[1]"}
+    assert flaky == {"test_sample::test_fails_once_then_passes"}
+
+
+def case(name: str, failure: bool = False) -> str:
+    inner = '<failure message="no">trace</failure>' if failure else ""
+    return f'<testcase classname="tests.unit.test_a" name="{name}">{inner}</testcase>'
+
+
+def leg(tmp_path: Path, name: str, *cases: str) -> Path:
+    file = tmp_path / f"{name}.xml"
+    file.write_text(f"<testsuites><testsuite>{''.join(cases)}</testsuite></testsuites>", "utf-8")
+    return file
+
+
+def test_a_test_that_ran_once_on_each_of_three_systems_is_not_a_flake(tmp_path: Path) -> None:
+    files = [leg(tmp_path, system, case("test_x")) for system in ("linux", "macos", "windows")]
+    assert REPORT.read_junit(files) == (set(), set(), 0)
+
+
+def test_a_test_that_fails_on_one_system_and_flakes_on_another_is_a_failure(tmp_path: Path) -> None:
+    files = [
+        leg(tmp_path, "linux", case("test_x"), case("test_x")),
+        leg(tmp_path, "windows", case("test_x"), case("test_x", failure=True)),
+    ]
+    assert REPORT.read_junit(files) == ({"tests.unit.test_a::test_x"}, set(), 1)
+
+
+def test_an_error_in_a_fixture_counts_as_a_failure(tmp_path: Path) -> None:
+    broken = '<testcase classname="tests.unit.test_a" name="test_x"><error>setup</error></testcase>'
+    assert REPORT.read_junit([leg(tmp_path, "linux", broken)])[0] == {"tests.unit.test_a::test_x"}
+
+
+def plan(**changes: object) -> list:
+    given: dict[str, object] = {
+        "failed": set(),
+        "flaky": set(),
+        "failed_jobs": [],
+        "red_legs": None,
+        "issues": [],
+        "fix_prs": [],
+        "window": ["abc1234 textprep: a change (#7)", "def5678 web: another (#8)"],
+        "sha": "f" * 40,
+        "run_url": "https://example.test/run/1",
+    }
+    given |= changes
+    if given["red_legs"] is None:  # by default every failed job named its failing tests
+        given["red_legs"] = len(given["failed_jobs"]) if given["failed"] else 0  # type: ignore[arg-type]
+    return REPORT.plan(**given)
+
+
+TEST = "tests.unit.test_a::test_x"
+TESTS_JOB = ["tests (ubuntu-latest, 1/3)"]
+
+
+def issue(number: int, body: str, label: str = "integration-red") -> dict[str, object]:
+    return {"number": number, "body": body, "labels": [label]}
+
+
+def test_a_failing_test_opens_one_issue_with_the_suspect_window() -> None:
+    (action,) = plan(failed={TEST}, failed_jobs=TESTS_JOB)
+    assert action.kind == "create"
+    assert action.labels == ("integration-red", "ready-for-agent")
+    assert TEST in action.title
+    assert REPORT.mark(TEST) in action.body
+    assert "abc1234 textprep: a change (#7)" in action.body
+    assert "def5678 web: another (#8)" in action.body
+    assert "f" * 40 in action.body
+
+
+def test_a_failure_that_recurs_gets_a_comment_on_its_issue_and_no_twin() -> None:
+    (first,) = plan(failed={TEST}, failed_jobs=TESTS_JOB)
+    (again,) = plan(failed={TEST}, failed_jobs=TESTS_JOB, issues=[issue(41, first.body)])
+    assert (again.kind, again.number) == ("comment", 41)
+
+
+def test_two_failing_tests_get_an_issue_each() -> None:
+    other = "tests.unit.test_b::test_y"
+    actions = plan(
+        failed={TEST, other}, failed_jobs=TESTS_JOB, issues=[issue(41, REPORT.mark(TEST))]
+    )
+    assert sorted((a.kind, a.number) for a in actions) == [("comment", 41), ("create", None)]
+
+
+def test_a_test_id_with_any_character_still_finds_its_issue() -> None:
+    odd = "tests.unit.test_a::test_x[--> <!-- ]"
+    (first,) = plan(failed={odd}, failed_jobs=TESTS_JOB)
+    (again,) = plan(failed={odd}, failed_jobs=TESTS_JOB, issues=[issue(5, first.body)])
+    assert again.kind == "comment"
+    assert "-->" not in REPORT.mark(odd).removesuffix("-->")
+
+
+def test_more_failing_tests_than_the_limit_are_one_umbrella_issue() -> None:
+    failed = {f"tests.unit.test_a::test_{n}" for n in range(REPORT.MANY + 1)}
+    (action,) = plan(failed=failed, failed_jobs=TESTS_JOB)
+    assert action.kind == "create"
+    assert REPORT.mark(REPORT.UMBRELLA) in action.body
+    assert all(test in action.body for test in failed)
+    assert len(plan(failed=set(sorted(failed)[:-1]), failed_jobs=TESTS_JOB)) == REPORT.MANY
+
+
+def test_a_job_failing_outside_the_tests_is_one_umbrella_issue() -> None:
+    (action,) = plan(failed={TEST}, failed_jobs=["lint and layers", *TESTS_JOB])
+    assert REPORT.mark(REPORT.UMBRELLA) in action.body
+    assert "lint and layers" in action.body
+
+
+def test_a_test_job_that_failed_without_naming_a_test_is_one_umbrella_issue() -> None:
+    """A crashed or timed-out job writes no failure; the run is red all the same."""
+    (action,) = plan(failed_jobs=TESTS_JOB)
+    assert action.kind == "create"
+    assert REPORT.mark(REPORT.UMBRELLA) in action.body
+
+
+def test_a_leg_that_crashed_beside_a_leg_with_a_failing_test_is_an_umbrella_issue() -> None:
+    """Two test jobs failed but only one JUnit file names a failure: the other leg died before
+    pytest could say why (setup, import, collection, a timeout); a test issue would hide it."""
+    jobs = ["tests (ubuntu-latest, 1/3)", "tests (windows-latest)"]
+    (action,) = plan(failed={TEST}, failed_jobs=jobs, red_legs=1)
+    assert REPORT.mark(REPORT.UMBRELLA) in action.body
+    assert "tests (windows-latest)" in action.body
+    assert TEST in action.body
+
+
+def test_two_legs_that_both_name_their_failing_test_get_a_test_issue() -> None:
+    jobs = ["tests (ubuntu-latest, 1/3)", "tests (windows-latest)"]
+    (action,) = plan(failed={TEST}, failed_jobs=jobs, red_legs=2)
+    assert REPORT.mark(TEST) in action.body
+
+
+def test_a_test_listed_twice_in_one_leg_whose_last_try_failed_is_no_flake(tmp_path: Path) -> None:
+    file = leg(tmp_path, "linux", case("test_x"), case("test_x", failure=True))
+    assert REPORT.read_junit([file]) == ({"tests.unit.test_a::test_x"}, set(), 1)
+
+
+def test_a_recurring_outage_gets_a_comment_on_the_umbrella_issue() -> None:
+    open_one = [issue(9, REPORT.mark(REPORT.UMBRELLA))]
+    (action,) = plan(failed_jobs=["lint and layers"], issues=open_one)
+    assert (action.kind, action.number) == ("comment", 9)
+
+
+def test_a_green_run_closes_the_red_issues_and_the_open_fix_prs() -> None:
+    issues = [
+        issue(41, REPORT.mark(TEST)),
+        issue(9, REPORT.mark(REPORT.UMBRELLA)),
+        issue(3, REPORT.FLAKES_MARK, label="integration-flakes"),
+    ]
+    actions = plan(issues=issues, fix_prs=[52, 50])
+    assert [(a.kind, a.number) for a in actions] == [
+        ("close", 41),
+        ("close", 9),
+        ("close_pr", 50),
+        ("close_pr", 52),
+    ]
+    assert all("f" * 40 in a.body for a in actions)
+
+
+def test_a_red_run_closes_nothing() -> None:
+    actions = plan(failed={TEST}, failed_jobs=TESTS_JOB, issues=[issue(9, "other")], fix_prs=[50])
+    assert [a.kind for a in actions] == ["create"]
+
+
+def test_flakes_go_to_one_standing_issue_on_a_green_and_on_a_red_run() -> None:
+    (new,) = plan(flaky={TEST})
+    assert (new.kind, new.labels) == ("create", ("integration-flakes",))
+    assert REPORT.FLAKES_MARK in new.body
+    assert TEST in new.body
+    standing = [issue(3, new.body, label="integration-flakes")]
+    red = plan(
+        failed={"tests.unit.test_b::test_y"}, failed_jobs=TESTS_JOB, flaky={TEST}, issues=standing
+    )
+    assert [(a.kind, a.number) for a in red] == [("create", None), ("comment", 3)]
+    assert TEST in red[1].body
+
+
+def test_each_action_becomes_one_gh_call() -> None:
+    calls: list[tuple[str, ...]] = []
+
+    def record(*args: str) -> str:
+        calls.append(args)
+        return ""
+
+    for action in (
+        REPORT.Action("create", title="t", body="b", labels=("x", "y")),
+        REPORT.Action("comment", 4, body="b"),
+        REPORT.Action("close", 5, body="b"),
+        REPORT.Action("close_pr", 6, body="b"),
+    ):
+        REPORT.apply(action, "o/r", record)
+    assert calls == [
+        (
+            "issue",
+            "create",
+            "-R",
+            "o/r",
+            "--title",
+            "t",
+            "--body",
+            "b",
+            "--label",
+            "x",
+            "--label",
+            "y",
+        ),
+        ("issue", "comment", "4", "-R", "o/r", "--body", "b"),
+        ("issue", "close", "5", "-R", "o/r", "--comment", "b"),
+        ("pr", "close", "6", "-R", "o/r", "--comment", "b"),
+    ]

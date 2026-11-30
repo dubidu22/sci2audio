@@ -144,6 +144,7 @@ Fetched only when the user starts the voice download (`sci2audio.voices.download
 | [fontTools](https://github.com/fonttools/fonttools) 4.55.3, run by hand with `uv run --with fonttools==4.55.3` (not a dependency) | MIT | Makes those subsets (`scripts/letter_shapes.py fixtures`) |
 | [pyright for Python](https://github.com/RobertCraigie/pyright-python) 1.1.414 (dev group) with the [pyright](https://github.com/microsoft/pyright) 1.1.414 it bundles (MIT, © Microsoft Corporation), [nodeenv](https://github.com/ekalinin/nodeenv) 1.12.0 (BSD-3-Clause; unused while the Node.js wheel below is installed) and typing-extensions 4.16.0 (PSF-2.0) | MIT | Type check of `src/` in the `types` CI job (#1099). The bundled pyright runs, so nothing is fetched from npm |
 | [nodejs-wheel-binaries](https://github.com/njzjz/nodejs-wheel) 24.19.0 (dev group, through `pyright[nodejs]`) with the [Node.js](https://github.com/nodejs/node) 24.19.0 it bundles (MIT; its own third-party parts under the licences in Node.js's `LICENSE`), npm 11.17.0 (Artistic-2.0) and corepack 0.35.0 (MIT) | MIT | Runs pyright, so no Node.js is downloaded (#1099); npm and corepack come with Node.js and are not run |
+| [pytest-rerunfailures](https://github.com/pytest-dev/pytest-rerunfailures) 16.7 (dev group) | MPL-2.0 | Runs a failed test once more in the full run on `integration`, so a flake is noted and does not turn the run red (docs/adr/0001); used unmodified |
 
 ## External programs (installed by the user)
 

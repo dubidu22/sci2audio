@@ -1,0 +1,35 @@
+---
+status: accepted
+---
+
+# Agents merge into `integration`; `main` only moves to a commit the full run passed
+
+A PR waited about 12 minutes for CI at the median (30 Nov 2026: 5.5 to 25 minutes over 22 runs; the full three-system run on `main` took 13 to 26), while agents finish and review work faster than that and up to 112 PRs merged in a day. So PRs now target a branch `integration`, guarded only by a gate of the checks that take about a minute (lint, layers, types, licences, security). The full run (Linux, macOS, Windows, Python 3.13, Chromium) runs on `integration` one at a time, each run covering every PR merged since the last, and a green run fast-forwards `main` to the commit it tested. `main` is therefore the last known-good state and new work always branches from it. Decided by Colin on 30 Nov 2026.
+
+This replaces the merge rule of D-580 as narrowed on 29 Nov 2026 (`docs/decisions/2026-11-29-1131.md`, `-2.md`) and the rule that Colin merges every PR.
+
+## What was decided
+
+- **Who merges.** An agent always merges into `integration`, through one merge script and never a bare `gh pr merge`. Only the promotion moves `main`; it is a fast-forward by a GitHub App that is the sole bypass actor on `main`'s ruleset. Colin has no standing bypass: every agent acts as his GitHub user, so his bypass would be theirs.
+- **`risk:high`.** Such a PR gets the gate only, plus two reviews by reviewer agents that did not write it, recorded as comments naming the head commit; a new push voids them. On one GitHub account this proves the reviews were recorded for that commit, not who wrote them.
+- **Fork PRs** are reviewed, fixed and merged by Colin only. The gate runs on `pull_request`, never `pull_request_target`, with a read-only token and no secrets; the App's key lives in an environment limited to `integration`.
+- **Red `integration`.** Each failing test gets one issue (`integration-red`, `ready-for-agent`), found again on a later red run; an outage gets one umbrella issue. The outage cases are a failure outside the tests, more than 10 failing tests, or a test job that failed without naming a test. Each issue lists the suspect window, the commits since `main`. The remedy is to revert the commit found by bisecting; a fix forward only when a one-line fix is plain. A green run closes the issues and any open fix PR. These issues are the one case where `ready-for-agent` is set without Colin.
+- **One fix agent at a time.** The claim is a draft PR labelled `integration-fix`; a draft untouched for 60 minutes may be taken over, and of two claims made at once the higher-numbered gives way.
+- **Circuit breaker.** After a run that broke outside the tests, or two red runs in a row, only a fix PR linked to an open `integration-red` issue may merge, until the next green run. The state is read from the finished runs each time and stored nowhere, so it cannot stick open. The merge script reads it again at the moment of merging.
+- **Flakes.** In the full run a failed test is tried once more inside pytest (`pytest-rerunfailures`); a workflow run is never rerun, because a rerun turns a finished run back into a running one and the breaker reads finished runs. A test that passed on its second try is noted in one standing issue, which feeds the quarantine rule (D-374). Nothing else reruns tests, so flakes stay visible everywhere else.
+- **A failed `report` or `promote` job does not open the breaker.** Neither says anything about the code: `integration` is as good as it was. A failed promotion is retried by the next green run, which fast-forwards past it; the promote job opens a `ready-for-human` issue so Colin looks when `main` cannot be fast-forwarded.
+- **Releases.** `release/*` keeps its ruleset and steps R1 and R2. R3 becomes cherry-pick PRs into `integration`: under squash merging a forward-merge loses its merge parent, and later hotfixes would replay as conflicts.
+- **No moving tag, no second run.** `main` itself records the last green commit, and CI no longer runs on a push to `main`, which would repeat the run that just passed on the same commit. CodeQL still runs on pushes to `main`, so code scanning keeps its baseline on the default branch.
+
+## Considered options
+
+- **GitHub's merge queue**: not offered for a repository on a personal account.
+- **Keep PRs on `main` and speed the PR run up**: the Linux run was already sharded three ways; the wait is runner time, not waste.
+- **Rerun failed jobs in Actions for flakes**: rejected for the reason under Flakes.
+- **Store the breaker state in a repository variable**: needs a write token in the gate and can stick open.
+
+## Consequences
+
+- A failing test is found after its PR merged, not before. `main` is protected from it; `integration` is not, and the cost is a bisection over the suspect window.
+- A wrong golden file can reach `integration` on review alone. The full run and the corpus comparison still stand before `main`.
+- Going back means reverting the cutover PR and reopening `main`'s ruleset to PRs.
