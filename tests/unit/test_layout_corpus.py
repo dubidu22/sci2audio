@@ -189,7 +189,8 @@ def test_pages_carry_their_printed_page_numbers(paper: Path) -> None:
     """#31: the page numbers the truth lists are the pages' labels. A page without one is
     labelled with the number its running head prints at its start or end when that number
     is the page's number plus one offset on every page whose head has such a number (#535,
-    PrivacyScore: "2 Max Maass, ...", "PrivacyScore 3"); other pages have none."""
+    PrivacyScore: "2 Max Maass, ...", "PrivacyScore 3"); other pages take the label the
+    file's page-label table states for them, if any (#41: Liu's first page, "1")."""
     doc = document(paper)
     furniture = truth(paper)["furniture"]
     printed = {
@@ -208,7 +209,9 @@ def test_pages_carry_their_printed_page_numbers(paper: Path) -> None:
     heads = {page: str(found[0][0]) for page, found in in_heads.items() if found}
     if len(offsets) != 1 or len(heads) < 2:
         heads = {}
-    expected = [printed.get(p.number) or heads.get(p.number, "") for p in doc.content.pages]
+    expected = [
+        printed.get(p.number) or heads.get(p.number) or p.stated_label for p in doc.content.pages
+    ]
     assert list(doc.page_labels) == expected
 
 

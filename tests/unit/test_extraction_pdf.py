@@ -621,6 +621,66 @@ def test_a_file_without_bookmarks_has_an_empty_outline() -> None:
     assert read_pdf(make_pdf([Text("no outline", 50, 100)]), "m.pdf").outline == ()
 
 
+# The page-label table: each page's label as the file states it, undecided (#41, D-63).
+
+
+def stated(pages: int, labels: bytes) -> list[str]:
+    content = read_pdf(outlined_pdf(pages, (), labels=labels), "m.pdf")
+    return [page.stated_label for page in content.pages]
+
+
+def test_roman_then_arabic_page_labels_are_recorded_as_stated() -> None:
+    labels = b"<< /Nums [0 << /S /r >> 3 << /S /D >>] >>"
+    assert stated(5, labels) == ["i", "ii", "iii", "1", "2"]
+
+
+def test_a_file_without_a_page_label_table_states_no_labels() -> None:
+    assert stated(3, b"") == ["", "", ""]
+    assert read_pdf(make_pdf([Text("no labels", 50, 100)]), "m.pdf").pages[0].stated_label == ""
+
+
+@pytest.mark.parametrize(
+    ("labels", "expected"),
+    [
+        # a prefix with no numbering style: the prefix alone, on each page of the range
+        (b"<< /Nums [0 << /P (Cover) >> 1 << /S /D /St 5 >>] >>", ["Cover", "5", "6"]),
+        # a range with neither prefix nor style states an empty label
+        (b"<< /Nums [0 << >> 1 << /S /A /St 26 >>] >>", ["", "Z", "AA"]),
+        (b"<< /Nums [0 << /P (A-) /S /D >>] >>", ["A-1", "A-2", "A-3"]),
+        # a range starting past the last page labels nothing
+        (b"<< /Nums [0 << /S /R >> 7 << /S /r >>] >>", ["I", "II", "III"]),
+        (b"<< /Nums [0 << /P <FEFFD800> >>] >>", ["\ufffd"] * 3),  # a lone surrogate
+        (b"<< /Nums [0 << /S /X >>] >>", ["", "", ""]),  # an unknown style
+        (b"<< /Nums [0 << /S /r /St -3 >>] >>", ["", "", ""]),  # no numeral below 1
+        (b"(not a table)", ["", "", ""]),
+        # a label longer than any printed page label: 70 "M"s and more, or a long prefix
+        (b"<< /Nums [0 << /S /R /St 70000 >>] >>", ["", "", ""]),
+        (b"<< /Nums [0 << /P <%s> >>] >>" % (b"41" * 65), ["", "", ""]),
+        # pages no range covers: PDFium gives their position, as a viewer shows them
+        (b"<< /Nums [1 << /S /r >>] >>", ["1", "i", "ii"]),
+        (b"<< /Nums [] >>", ["1", "2", "3"]),
+    ],
+    ids=[
+        "prefix-only",
+        "no-style",
+        "prefixed",
+        "past-the-last-page",
+        "lone-surrogate",
+        "unknown-style",
+        "start-below-1",
+        "not-a-table",
+        "huge-start",
+        "long-prefix",
+        "first-page-uncovered",
+        "no-ranges",
+    ],
+)
+def test_an_odd_page_label_table_never_fails_the_file(labels: bytes, expected: list[str]) -> None:
+    """#41: whatever the table holds, the pages are read and each gets the label PDFium reads
+    from it, or none when that is longer than `MAX_LABEL_CHARS`."""
+    assert stated(3, labels) == expected
+
+
 def test_a_bookmark_loop_ends_and_the_pages_are_still_read() -> None:
     """A damaged outline gives what could be read and never fails the file (D-268)."""
     data = outlined_pdf(2, (Mark("a", 1, (Mark("b", 2),)), Mark("c", 2)), circular=True)

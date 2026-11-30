@@ -1,9 +1,10 @@
 """Record what a PDF holds as `Content`, with pypdfium2, deciding nothing (D-63, D-65).
 
 Characters become styled runs, runs become lines, and lines, pictures and drawings keep their
-boxes and the order the file stores them in. The bookmarks become the outline, as stored (#24).
-Reading order, headings and page furniture are the layout stage's work. Coordinates are points
-with the origin at the top left of the page as shown: its crop box, turned by its /Rotate.
+boxes and the order the file stores them in. The bookmarks become the outline, as stored (#24),
+and each page keeps the label the file's page-label table states for it (#41). Reading order,
+headings and page furniture are the layout stage's work. Coordinates are points with the
+origin at the top left of the page as shown: its crop box, turned by its /Rotate.
 
 PDFium crashes when two threads call it at once, even for different files, so every call goes
 through `_PDFIUM`: the one piece of global state this stage has (KB audit "PDFium thread-safety
@@ -130,6 +131,9 @@ _UNKNOWN = "\ufffd"  # a glyph PDFium can't map to Unicode: recorded, not droppe
 _SUBSET = re.compile(r"^[A-Z]{6}\+")
 _PDF_DATE = re.compile(r"^D:(\d{4})(\d{2})?(\d{2})?")
 OUTLINE_DEPTH = 15  # bookmark levels read; deeper ones are left out (D-267)
+# A stated page label longer than this is none: no printed label is (70 "M"s for a range that
+# starts at 70000, or a whole sentence as a prefix), and every page may repeat it (#41).
+MAX_LABEL_CHARS = 64
 # Limits against hostile files, checked before the per-character work (D-394): a 2 KB file of
 # shared page-tree nodes holds half a million pages, and a few KB of compressed text a million
 # characters on one page, while the corpus's densest page holds under 6,000.
@@ -291,6 +295,7 @@ def read_pdf(data: bytes, name: str) -> Content:
             isolate.report("outline")
             metadata = _metadata(document)
             outline = _outline(document, len(pages))
+            pages = _with_stated_labels(document, pages)
         except pdfium.PdfiumError as error:
             raise ExtractionError(f"{name}: the PDF is damaged ({error})") from error
         finally:
@@ -566,6 +571,28 @@ def _outline(document: pdfium.PdfDocument, pages: int) -> tuple[OutlineEntry, ..
         OutlineEntry(_title(bookmark.raw), bookmark.level + 1, _target(bookmark, pages))
         for bookmark in document.get_toc(max_depth=OUTLINE_DEPTH)
     )
+
+
+def _with_stated_labels(document: pdfium.PdfDocument, pages: tuple[Page, ...]) -> tuple[Page, ...]:
+    """The pages, each with the label the file's page-label table states for it (#41), as
+    PDFium reads the table. PDFium gives a page no range covers its position ("3"), as a
+    viewer shows it, and an unknown numbering style or a numeral below 1 no number; a label
+    longer than `MAX_LABEL_CHARS` is left out. A code PDFium can't decode becomes U+FFFD."""
+    labels = [_stated_label(document, page.number - 1) for page in pages]
+    if not any(labels):
+        return pages
+    return tuple(
+        replace(page, stated_label=label) for page, label in zip(pages, labels, strict=True)
+    )
+
+
+def _stated_label(document: pdfium.PdfDocument, index: int) -> str:
+    size = raw.FPDF_GetPageLabel(document.raw, index, None, 0)
+    if size <= 2 or size > 2 * (MAX_LABEL_CHARS + 1):  # nothing, or too long, with the zero
+        return ""
+    buffer = ctypes.create_string_buffer(size)
+    raw.FPDF_GetPageLabel(document.raw, index, buffer, size)
+    return buffer.raw[: size - 2].decode("utf-16-le", errors="replace")
 
 
 def _title(bookmark: object) -> str:

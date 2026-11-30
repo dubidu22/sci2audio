@@ -224,14 +224,19 @@ class Mark:
     loop: bool = False  # its /First and /Last point back at its parent, as in a damaged file
 
 
-def outlined_pdf(pages: int, marks: tuple[Mark, ...], *, circular: bool = False) -> bytes:
+def outlined_pdf(
+    pages: int, marks: tuple[Mark, ...], *, circular: bool = False, labels: bytes = b""
+) -> bytes:
     """A PDF written object by object, with `pages` pages of one Helvetica line each and the
     bookmarks `marks`; pypdfium2 cannot write bookmarks. With `circular`, the last top
-    bookmark's /Next points back at the first, as in a damaged file."""
+    bookmark's /Next points back at the first, as in a damaged file. `labels` is the
+    catalogue's /PageLabels entry as written ("<< /Nums [0 << /S /r >>] >>"), none if empty;
+    pypdfium2 cannot write page labels either."""
     objects: dict[int, bytes] = {}
     first_page = 4
     kids = " ".join(f"{first_page + 2 * i} 0 R" for i in range(pages))
-    objects[1] = b"<< /Type /Catalog /Pages 2 0 R /Outlines 3 0 R >>"
+    stated = b" /PageLabels " + labels if labels else b""
+    objects[1] = b"<< /Type /Catalog /Pages 2 0 R /Outlines 3 0 R%s >>" % stated
     objects[2] = f"<< /Type /Pages /Kids [{kids}] /Count {pages} >>".encode()
     font = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
     for i in range(pages):
