@@ -29,3 +29,7 @@ _Avoid_: idempotency run, re-run
 **Edition signal**:
 A bracketed pair of years, the later more than a year after the first ("(1988/2019)"), that shows a document cites two editions of a work; only then is a bare pair of pages ("(153/150)") a page reference (D-812).
 _Avoid_: reprint marker, edition hint
+
+**Stress text**:
+A made-up text written to exercise one family of hard reading shapes, listened to in order to find bad readings; it is neither a sample of the corpus nor checked against a golden file.
+_Avoid_: test text, torture text, stress test

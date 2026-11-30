@@ -1,0 +1,15 @@
+Results of the Pacing Study
+
+This section is made up for the sci2audio stress tests; the study, its tables and its numbers do not exist.
+
+Listeners heard each table at one of three speeds, i.e. slow, medium and fast, and answered questions about it afterwards. Recall fell with speed (Fig. 2a), and the fall was steeper for long tables than for short ones (Figs. 3–5). The fitted curve follows Eq. (8), and the two variants of it in Eqs. 9 and 10 give almost the same values; the derivation runs through Eqs. (3)–(5). Approx. two thirds of the listeners preferred the medium speed, which agrees with earlier pacing work, cf. Sect. 4.2 and the full counts in Tab. S3.
+
+Several factors were held fixed, e.g. the voice, the room and the headphones. Others varied between sessions, e.g., the time of day, the length of the break and the order of the tables, etc. The speed effect was approx. 12 per cent for long tables and ca. 4 per cent for short ones, resp. for the first and the second block. Okafor et al. report a similar gap, and so do Brandt et al., although both used spoken lists rather than tables.
+
+Effects were tested w.r.t. the medium speed. The difference between fast and slow was clear (p < 0.01), the difference between medium and slow was n.s. at the usual level, and the interaction of speed and length (Tab. 4, row 3) was n.s. The same test on the second block (Supp. Fig. 3) gave no clearer result. Fast vs. slow is the contrast that matters most for an audiobook, so we report it in the main text and leave the others to Suppl. Fig. 7 and App. B.
+
+A second experiment repeated the first with older listeners (Exp. 2), and a third (Expt. 3) used children; Prof. Okafor ran both. Its results are shown in Fig. 6 and summarised in Table 5. The pattern held, i.e., recall fell with speed, but the fall started earlier, viz. at the medium speed. In Thm. 1 we show that this follows from the model of Sec. III under mild conditions, s.t. the rate of forgetting stays below one.
+
+Sentences may also end on an abbreviation. Long tables, wide tables, tables with nested headers etc. Each of these needs its own pacing rule. The same holds for spoken figures, maps, charts, etc. A reader who hears "etc." twice in a row should still notice where one sentence ends and the next begins.
+
+Finally, some abbreviations sit inside brackets or after a slash: the speeds (approx. 140, 170 and 200 words per minute) were set by hand, and the scores of the slow/n.s. group were left out of Fig. 8.

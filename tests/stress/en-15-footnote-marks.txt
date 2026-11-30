@@ -1,0 +1,36 @@
+Seasonal Moulting in Captive Ravens
+
+Hanna Lindqvist¹,² and Tomas Okafor²*
+¹ Institute for Corvid Studies, Northvale
+² Department of Animal Behaviour, Eastmoor College
+* Corresponding author
+
+This section is made up for the sci2audio stress tests; the birds, the people and the institutes do not exist.
+
+Moulting in ravens follows the length of the day.¹ In captivity, where lamps lengthen the day, the moult starts earlier and lasts longer,² and some birds never finish it at all.³ Brandt and Montoya⁴ described the same effect in crows, but their aviary had windows, so the light was mixed.
+
+We fed each bird a diet labelled with ¹³C and followed the label into new feathers. The ratio of ¹³CO₂ to ¹²CO₂ in the breath rose within two days, which shows that the label was taken up quickly. A second group received ¹⁵N instead; its ratio rose more slowly. Neither label is a footnote mark, and neither should be dropped.
+
+The keepers described the moult as "a slow shedding that never quite stops."⁵ One keeper added that the birds "look ragged by midsummer"† and seemed less playful. A third remark, that moulting birds call less often*, could not be checked, because the calls were not recorded.
+
+Our confidence interval for the moult length, CI¹ [12, 19] days, is wide. It rests on eleven birds only,⁶ and two of them died before the moult ended.⁷ ⁸ We report their partial data separately.
+
+The effect of light was large (d = 1.4)⁹ and did not depend on the age of the bird.¹⁰ Older birds moulted as fast as young ones, a result that surprised the keepers. Feathers grew back at about 3 mm per day,¹¹ close to the rate reported for wild birds.
+
+Two caveats apply. The lamps were switched by hand, so the day length varied by up to twenty minutes;¹² and the scales were calibrated only once, at the start.¹³ Both limits are discussed in Section 5.
+
+¹ This holds for wild ravens as well as for captive ones.
+² The difference was about three weeks in our aviary.
+³ Two of the eleven birds were still moulting at the end of the study.
+⁴ Their study used twenty crows over two seasons.
+⁵ Interview with the head keeper, recorded in the second spring.
+⁶ A larger study is planned for the next winter.
+⁷ One bird died of an infection; its data end in week six.
+⁸ The other died of old age in week nine.
+⁹ Cohen's d, computed on the moult length in days.
+¹⁰ Age ranged from two to fourteen years.
+¹¹ Measured on the central tail feathers.
+¹² The keepers logged every switch by hand.
+¹³ The scales were checked against a reference weight.
+† Said in the first summer of the study.
+* A note by the second author.

@@ -1,0 +1,15 @@
+Data and Code Availability
+
+This section is made up for the sci2audio stress tests, and every address in it points to a host that holds nothing.
+
+All recordings are available at https://data.example.org/listening/v2/recordings.zip. The scoring scripts live in a public repository (https://code.example.com/okafor/tablespeak) and are mirrored at www.example.org/mirror/tablespeak, and the exact version used here can be fetched from https://code.example.com/okafor/tablespeak/archive?tag=v1.4&format=tar. Results of the pilot are archived under doi:10.1000/xyz123 and the main data set has its own identifier (DOI: 10.5555/tables.2026.0417). A permanent link to the main data set is https://doi.org/10.5555/tables.2026.0417, which resolves to the same record.
+
+The preprint of this paper is arXiv:2101.01234v2 and an earlier draft was posted as arXiv:2012.09876. The code that builds the figures was first described in a workshop note [https://notes.example.org/fig-build] and then in a longer report (see https://reports.example.com/2025/fig-build.pdf for details). See https://notes.example.org/proofs for the proof that every list of cells ends after a finite number of steps.
+
+Questions about the data go to the corresponding author, Okafor, at a.okafor@example.org, and questions about the code to {lindqvist,brandt}@example.com. Contact: data-desk@example.org. Requests for the raw audio, which is larger than the archive allows, may be sent to Brandt (brandt@example.org) before the end of the project.
+
+The German half of the materials was collected with a partner school whose page reads »https://schule.example.org/projekt«Haverkamp and lists the teachers by name. Neither the school nor https://partner.example.org nor the funder keeps a copy of the audio. The consent forms follow a template from https://forms.example.org/consent?id=42&lang=en, and the version used here is dated 3 March 2026.
+
+Some tools print a link inside quotation marks, as in "https://quotes.example.org/a." and "https://quotes.example.org/b." Then the sentence goes on. Others glue a link to a closing bracket (https://brackets.example.org/x)). A short address such as example.org/t may also stand alone at the end of a sentence, as here: example.com.
+
+None of these addresses should be spelled out letter by letter. A listener should hear that a link exists where the sentence needs it, and nothing at all where the link only repeats what the reference list already says. Where a sentence only points to a link, the rest of the paragraph must still be read.

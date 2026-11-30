@@ -1,0 +1,15 @@
+Results of the Pacing Experiment
+
+This section is made up for the sci2audio stress tests. The participants, the numbers and the authors named here do not exist.
+
+We recruited n = 1,024 listeners online and kept those who finished both sessions. Mean comprehension was M = 3.2, SD = 0.4 in the slow condition and M = 2.9, SD = 0.5 in the fast one. The difference was reliable, t(34) = 2.1, p < .05, and of moderate size, d = 0.5. A second sample, reported with a space as some journals print it, gave t (34) = 2.4, p = .003. Values below p ≤ .001 are reported as such, and p > .10 counts as no effect.
+
+A one-way analysis of the three pacing levels confirmed the pattern, F(2, 57) = 4.31, p = .018, η² = .13. Post hoc tests showed that only the slowest level differed from the others (all ps < .01). Pacing and prior knowledge together explained most of the variance, R² = .87, although a model with pacing alone reached R2 = .61 when the PDF lost its superscript. The adjusted value was R²adj = .85.
+
+Recall of the key terms depended on pacing as well, χ²(1) = 3.84, p = .05. The same test copied from an older file reads X2(1) = 3.84 because the Greek letter was lost. Listeners in the slow condition were more likely to recall the final term, OR = 2.1, 95% CI [1.2, 3.4], than those in the fast condition. The interval for the second term, 95% CI [0.8, 2.6], included one, so we make no claim about it. Both intervals together (CIs [1.2, 3.4] and [0.8, 2.6]) are shown in Figure 2.
+
+A regression of recall on speaking rate gave a negative slope, β = −0.21, SE = 0.07, p = .004, and the effect held with age as a covariate, β = −0.18, 90% CI [−0.30, −0.06]. Okafor and Lindqvist report a similar slope with a wider 90% (Okafor & Lindqvist, 2021) CI. Brandt (2020) found r = .32 between pacing and liking, r(48) = .29 in a replication, and the mean difference was 0.3 ± 0.1 points.
+
+Some effects were small. The interaction of pacing with listening device was F(2, 114) < 1, and the Bayes factor BF₁₀ = 0.4 favoured the null. Odds of dropping out were not higher for long chapters (OR 1.1; 95% CI 0.9–1.4), and the median time to drop out was Mdn = 41 min, IQR = 22. A minority of listeners (n = 12, 4.1%) skipped every figure, and N = 300 rated the voice at least once.
+
+Finally, the comparison 0.05 < p < 0.10 marks a trend in this field, and an effect with |d| ≥ 0.8 counts as large. We report every test with α = .05, two-sided, and correct for multiple comparisons where stated, with 1 − β = .80 as the target power.

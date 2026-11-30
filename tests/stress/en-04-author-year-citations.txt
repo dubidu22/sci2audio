@@ -1,0 +1,15 @@
+Prior Work on Spoken Tables
+
+This section is made up for the sci2audio stress tests. Every name and year in brackets points to a study that does not exist.
+
+Reading tables aloud has been tried in classrooms (Okafor et al., 2019; Lindqvist & Brandt, 2020) and in radio news (Okafor et al. 2019a, 2019b; Brandt, in press). Most of this work treats a table as a list of sentences (see also Brandt, 2020, p. 8), though some of it reads a table column by column (Haverkamp, in prep.). Recurrent models (RNNs; Okafor et al., 2016) were the first to learn the order from data.
+
+Okafor (2019) shows that listeners lose the row after three cells, and Lindqvist and Brandt (2020) repeat the finding with older listeners. Brandt (2019; 2021) reports the same effect in two languages. Here (Okafor, 2019) extends (Lindqvist, 2018), and the combined sample is larger than either alone. Okafor et al. (2019a) and Okafor et al. (2019b) differ only in the sample, and the second study is cited with its pages (Okafor et al., 2019b, pp. 12–14).
+
+(Okafor et al., 2019) note that the effect disappears when a table is short. A nested citation ((Okafor, 2019) Brandt, 2020) is sometimes printed by older reference tools, and a pair such as (Haverkamp, 2017) and (Lindqvist, 2018) may stand where a single citation would do. Some authors cite a reissued book with both years, as in Feldmann (1988/2019, 214/209), whose page numbers differ between the two editions.
+
+Not every bracket with a year is a citation. The trial ran in two waves (Summer 2019) and (Winter 2020), and the coverage of the Olympics (2016) is cited in the tables as an example of live sport. A table of results (2019 vs. 2020) compares the two seasons, and the budget (EUR 40,000 in 2018) covered both. When a value is compared against a citation, as in 3 > (Okafor, 2019) 2, the bracket should still go.
+
+A reader can also run into a citation after a word that is not a sentence start. The method of Brandt (2020, p. 12) is used throughout, and the scores in Table 2 (Okafor & Lindqvist, 2021) are taken from that study. As shown by Lindqvist et al. (2018, 2020), long tables need a summary line, and earlier reviews (e.g., Haverkamp, 2015; Feldmann, 2016) agree.
+
+Finally, citations may pile up at the end of a sentence (Okafor, 2019; Brandt, 2020; Lindqvist, 2021; Haverkamp & Feldmann, 2022). A listener should hear the names that the sentence needs and none of the brackets that only point to the reference list.

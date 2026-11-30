@@ -1,0 +1,18 @@
+Discussion of the Field Recordings
+
+This section is made up for the sci2audio stress tests. The sites, the authors and the citations are invented, and the citations point to no real work.
+
+The field recordings were made in cold rooms, and temperature mattered more than expected. Speech stayed clear at 5 °C (Okafor, 2019) > 3x the noise floor, while at 2 °C [4] < 2x the floor it did not. The microphones were rated for −10 to 40 °C (Brandt, 2018), and we kept them in the range 4–8 °C [5, 6] throughout. Okafor et al.¹ report the same drop, as do Lindqvist et al.² for wooden rooms.
+
+The effect of temperature on intelligibility was reliable, t(34) = 2.1, p < .05 (Brandt, 2020), see https://example.org/data for the raw scores. The size of the effect, d = 0.5 [7], matches earlier reports, and the interval 95% CI [1.2, 3.4] [8] is narrow, as is 90% CI¹ [1.1, 2.9] for the outdoor takes. A wider interval was reported by Lindqvist (2021), with 50% (Okafor, 2019) CI. We return to these numbers in Section 5.
+
+Several sources were cited in a way that sticks to abbreviations. See S. [12] 2021 for the original setup, Fig. 3 (2019) for the room plan, and the review in [12] A. Brandt's notes. The rooms measured 12 × 8 m (Okafor, 2019) and 3 × 10⁴ samples were taken per room [9]. Where xy < 2x held, the recording was discarded.
+
+Arrows and slashes met citations too. Cold rooms ⇒ [10] shorter takes, and warm ⇒ ¬(Brandt, 2020). The pairs people/ [11] groups and Table / [1] Table were copied from the notes. A rate of 120 words/min (Lindqvist, 2021) was the target, and the speakers kept to it within ± 5% [3].
+
+A few numbers were split at a line end by the layout. The quietest room had a noise floor of 25 dB and a reverberation time of 0.4 s, and the warmest one had 18 °C at an air flow of 2.5 m/s and a hum at 50 Hz. The longest take lasted 4,250 sec-
+onds, and the shortest 0.5 min (Okafor, 2019) [2].
+
+Some sentences mixed everything at once. In 2020 [1] the team measured 3x[2] more noise outdoors. Jones, 2020 [1] holds for indoor rooms only. A speaker at 70 dB (A) [13] is loud, and p = .003 (Okafor, 2019; https://doi.org/10.1234/abcd) is the value reported for it. The fit was R² = .87 [14], see also www.example.org/fits, and the slope β = −0.21 (Brandt, 2020) was steeper indoors.
+
+These overlaps are typical of a discussion section, where one sentence must carry a figure, its unit, its source and a link. A listener should hear the number and the unit, and hear a citation only where the sentence needs it.

@@ -1,0 +1,13 @@
+Scaling of Grain Growth in Annealed Films
+
+This section is made up for the sci2audio stress tests. The films, the furnace and the data are invented.
+
+Grain sizes in the annealed films span about four orders of magnitude, from 10² to 10⁶ grains per square millimetre. The diffusion coefficient fell to 3 × 10−4 at the lowest temperature, and the error tolerance of the solver was set to 10^-2 in the first runs and 10^-6 in the final ones. Furnace temperatures ranged over 10⁴–10⁶ K in the plasma stage, and in a second series over 10⁴−10⁶ K, which we report separately. The growth rate scaled as t^0.5 at early times and as t^(1/3) later, in line with Okafor's model.
+
+The transition matrix P was estimated from consecutive images, and the fundamental matrix (I − P)⁻¹ gives the expected number of steps before a grain disappears. Its largest entry was 2.4 × 10³. The area term grows as x² and the boundary term as x³, so their ratio falls as 1/x for large grains. We also used e^{-x} as a weight, following Lindqvist.
+
+The mixing ratio of the two precursors was 3:1 in the first batch and 1:2 in the second, and a ratio of 10:1 was tried once. Of the films, 17/20 survived the first anneal and 3/4 the second; roughly ½ of the failures cracked at the edge and ¼ at the centre, while ⅓ showed no visible cause. A score of 7/10 counted as a pass. The camera recorded at 1920x1080 pixels, and the cropped frames were 512x512.
+
+The odds of a crack were 2:1 against in thin films, and the hazard ratio for thick films was 1.8 (95% interval 1.2–2.7). Half-lives were near 2^10 seconds, and the activation energy, in units of 10^{-19} J, was 2.3. Brandt suggested that a tenfold change in thickness, from 10⁻⁷ to 10⁻⁶ m, shifts the transition by a factor of 10^3; our data support a factor nearer 5 × 10².
+
+Finally, the exponent fitted to the late-stage data was n = 0.31, close to the predicted 1/3, and the residual variance was 4.2 × 10⁻⁵. Grain counts per frame followed a power law with exponent −2.1 between 10³ and 10⁵ grains, and the cumulative fraction above size s fell as s^−1.1. In a 3:2 aspect frame the same law held. A volume of 2 m³ of gas was used per run, and the chamber pressure was 5 × 10^5 Pa.
