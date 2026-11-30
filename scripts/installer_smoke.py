@@ -16,8 +16,8 @@ namespace without a network).
 loads, and the app writes what it saw to REPORT and quits (macOS, Windows).
 
 `browser` starts the app where it has no window (Linux): a stand-in browser (this script,
-named in BROWSER) gets the start link, opens the library, finds Quit, presses it and writes
-REPORT; the app must then stop by itself.
+named in BROWSER) gets the start page, follows its start link, opens the library, finds
+Quit, presses it and writes REPORT; the app must then stop by itself.
 
 `launch` starts the macOS bundle as Finder does, through Launch Services (`open -a`, no
 program path, no arguments), waits for the app's start line "running in a window" in its
@@ -31,6 +31,7 @@ Only the standard library: it runs on the runner's Python, outside the installed
 from __future__ import annotations
 
 import argparse
+import html
 import http.cookiejar
 import json
 import os
@@ -41,6 +42,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Sequence
 from pathlib import Path
@@ -272,10 +274,27 @@ def smoke_launch(bundle: Path, log: Path, timeout: float = 30, poll: float = 0.5
 # ---- browser ------------------------------------------------------------------------------
 
 
+START_PAGE_LINK = re.compile(r'<meta http-equiv="refresh" content="0;url=([^"]*)">')
+
+
+def start_link(page: str) -> str:
+    """The start link inside the app's start page (sci2audio.web.startpage, #117): the app
+    opens the browser at that file, never at the link, which `ps` would show to everyone."""
+    found = START_PAGE_LINK.search(
+        Path(urllib.request.url2pathname(urllib.parse.urlparse(page).path)).read_text("utf-8")
+    )
+    check(found, "the start page holds no start link")
+    return html.unescape(found.group(1))  # type: ignore[union-attr]
+
+
 def visit(start: str, report: Path) -> None:
-    """The stand-in browser: open the start link, the library and Quit, as a person would."""
-    found: dict[str, Any] = {"start": start.split("?")[0]}  # never the token
+    """The stand-in browser: open the start page, the library and Quit, as a person would."""
+    found: dict[str, Any] = {}
     try:
+        if start.startswith("file:"):
+            found["start_page"] = True
+            start = start_link(start)
+        found["start"] = start.split("?")[0]  # never the token
         origin = re.match(r"^(http://127\.0\.0\.1:\d+)/", start)
         check(origin, "the start link is not on 127.0.0.1")
         origin_text = origin.group(1)  # type: ignore[union-attr]
@@ -292,7 +311,7 @@ def visit(start: str, report: Path) -> None:
         )
         with opener.open(ask, timeout=30) as answer:
             found["quit"] = answer.status
-    except (OSError, Failed, urllib.error.URLError) as error:
+    except (OSError, ValueError, Failed, urllib.error.URLError) as error:
         found["error"] = f"{type(error).__name__}: {error}"
     report.write_text(json.dumps(found, indent=2), encoding="utf-8")
 
@@ -303,7 +322,14 @@ def smoke_browser(app: Path, report: Path, timeout: float = 300) -> None:
     env = {**os.environ, "BROWSER": stand_in}
     say(f"$ BROWSER=<stand-in> {app}")
     started = time.monotonic()
-    done = subprocess.run([str(app)], env=env, timeout=timeout, check=False)
+    try:
+        done = subprocess.run([str(app)], env=env, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired as error:  # run() has killed the app
+        seen = report.read_text(encoding="utf-8") if report.is_file() else "nothing"
+        raise Failed(
+            f"the app was still running {timeout:.0f} s after it started;"
+            f" the stand-in browser saw: {seen}"
+        ) from error
     check(report.is_file(), f"the stand-in browser was never opened (exit code {done.returncode})")
     found = json.loads(report.read_text(encoding="utf-8"))
     print(json.dumps(found, indent=2), flush=True)

@@ -22,6 +22,7 @@ from types import ModuleType
 import pytest
 
 import sci2audio
+from sci2audio.web.startpage import StartPage
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGING = ROOT / "packaging"
@@ -888,6 +889,62 @@ def test_the_stand_in_browser_presses_quit_and_never_writes_the_token(tmp_path: 
         "quit_page": 200,
         "quit": 202,
     }
+
+
+def serve_app() -> ThreadingHTTPServer:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), App)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def test_the_stand_in_browser_follows_the_apps_start_page(tmp_path: Path) -> None:
+    """Since #117 the app opens the browser at a start page, a file holding the start link
+    (#1432: the stand-in refused it and never pressed Quit, so the app never stopped)."""
+    server = serve_app()
+    try:
+        port = server.server_address[1]
+        page = StartPage(tmp_path / "runtime").write(
+            f"http://127.0.0.1:{port}/start?token=secret-start-token"
+        )
+        report = tmp_path / "report.json"
+        smoke.visit(page, report)
+    finally:
+        server.shutdown()
+        server.server_close()
+    text = report.read_text(encoding="utf-8")
+    assert "secret-start-token" not in text
+    assert json.loads(text) == {
+        "start_page": True,
+        "start": f"http://127.0.0.1:{port}/start",
+        "library": "/",
+        "quit_in_rail": True,
+        "quit_page": 200,
+        "quit": 202,
+    }
+
+
+def test_a_start_page_leading_off_this_computer_is_refused(tmp_path: Path) -> None:
+    page = StartPage(tmp_path / "runtime").write("http://example.org/start?token=t")
+    report = tmp_path / "report.json"
+    smoke.visit(page, report)
+    found = json.loads(report.read_text(encoding="utf-8"))
+    assert found["error"] == "Failed: the start link is not on 127.0.0.1"
+    assert "quit" not in found
+
+
+def test_an_app_that_outlives_the_wait_fails_with_the_stand_ins_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A browser check that timed out names what the stand-in saw, not only the timeout."""
+    report = tmp_path / "report.json"
+
+    def app(command: list[str], **kwargs: object) -> Ran:
+        report.write_text(json.dumps({"error": "Failed: no link"}), encoding="utf-8")
+        raise subprocess.TimeoutExpired(command, 300)
+
+    monkeypatch.setattr(smoke.subprocess, "run", app)
+    with pytest.raises(smoke.Failed, match=r"still running 300 s after it started.*no link"):
+        smoke.smoke_browser(tmp_path / "sci2audio-app", report)
 
 
 def installed(version: str, *, mp3: bool) -> object:
