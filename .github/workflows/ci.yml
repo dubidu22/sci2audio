@@ -21,7 +21,7 @@ on:
     branches: ["release/**"]
   workflow_dispatch:
   # The full run on integration (integration.yml, docs/adr/0001) is this workflow, called, so
-  # it is the run a push to main gets and cannot drift from it.
+  # what moves main and what a release branch is tested with cannot drift apart.
   workflow_call:
     inputs:
       rerun:
@@ -38,7 +38,7 @@ env:
   UV_PYTHON_PREFERENCE: only-managed
 
 # A newer push to a PR cancels its older run, which tested an older commit. Every other run
-# (main, release/*, by hand) is a group of its own, so none is cancelled or held back (D-580).
+# (the full run on integration, release/*, by hand) is a group of its own, so none is cancelled or held back (D-580).
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -173,8 +173,8 @@ jobs:
 
   # Linux 3.12 in three shards on every run, a third of the tests each, so the fast suite no
   # longer sets a PR's wait (#1132): same job id, so "CI passed" needs every shard. macOS and
-  # Windows join with the label "ci:full", on every push to main and release/*, and on a run
-  # by hand (D-580); they run the suite whole under the names rules and the ruleset use.
+  # Windows join with the label "ci:full", in the full run on integration, on every push to
+  # release/*, and on a run by hand (D-580); they run the suite whole under the names rules and the ruleset use.
   # requires-python (>=3.12) lets people install on 3.13, where a chapter once lost its text
   # while 3.12 passed (#587, #792). Its leg runs where the full run goes, so a 3.13 break is
   # caught minutes after a merge and never reaches a release (#1132). As a leg it exists only

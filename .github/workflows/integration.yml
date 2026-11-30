@@ -1,7 +1,7 @@
 name: Integration
 
-# The full run on integration (docs/adr/0001): CI as a push to main gets it, on Linux, macOS
-# and Windows, for every PR merged since the last run. Then the report turns a red run into
+# The full run on integration (docs/adr/0001): all of CI, on Linux, macOS and Windows and on
+# Python 3.13, for every PR merged since the last run. Then the report turns a red run into
 # issues and a green one closes them, and a green run promotes: main moves to the commit that
 # was tested.
 on:
@@ -115,7 +115,9 @@ jobs:
           private-key: ${{ secrets.PROMOTE_APP_KEY }}
           permission-contents: write
           permission-workflows: write
-      # No force: main only ever moves forward, and GitHub refuses anything else.
+      # Never forced, so git itself refuses anything but a move forward; and main's rules
+      # against a forced push and a deletion stand for the App too (they are in a ruleset the
+      # App has no way past).
       - name: Move main to this commit
         if: env.PROMOTE == 'live'
         env:
@@ -123,14 +125,22 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
+          if [ "$(git rev-parse origin/main)" = "$SHA" ]; then
+            echo "main is at $SHA already: nothing to move." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if ! git push "https://x-access-token:${TOKEN}@github.com/${REPO}.git" "${SHA}:refs/heads/main" 2> push.txt; then
             sed "s/${TOKEN}/***/g" push.txt
-            echo "WHY=GitHub refused the push to main: $(sed "s/${TOKEN}/***/g" push.txt | tail -n 1)" >> "$GITHUB_ENV"
+            # what GitHub said, on one line: the last line alone is git's "failed to push"
+            said=$(sed "s/${TOKEN}/***/g" push.txt | grep '^remote:' | cut -c9- | tr '\n' ' ' | cut -c1-400)
+            echo "WHY=GitHub refused the push to main: ${said:-see the run's log}" >> "$GITHUB_ENV"
             exit 1
           fi
           echo "main moved to $SHA." | tee -a "$GITHUB_STEP_SUMMARY"
+      # main has moved by now: a hiccup while closing the issue must not read as a failed promotion
       - name: Close the owner's issue when a promotion worked
         if: env.PROMOTE == 'live'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

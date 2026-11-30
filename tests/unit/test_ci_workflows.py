@@ -527,6 +527,11 @@ def codeql_ignored() -> list[str]:
     return [line.strip()[2:] for line in block(config, "paths-ignore:").splitlines()]
 
 
+def code_of(text: str) -> str:
+    kept = [line.strip() for line in text.splitlines() if not line.strip().startswith("#")]
+    return "\n".join(kept).strip()
+
+
 def test_codeql_scans_the_languages_of_the_default_setup_with_the_config_file() -> None:
     """#664: only advanced setup takes paths-ignore; the categories keep the default setup's
     names, so the alert history and its dismissals carry over."""
@@ -537,7 +542,7 @@ def test_codeql_scans_the_languages_of_the_default_setup_with_the_config_file() 
     assert '          category: "/language:${{ matrix.language }}"' in codeql
     # main only moves by promotion (docs/adr/0001): the scan of each push there keeps the
     # default branch's alerts current, and PRs are scanned where they go
-    assert block(codeql, "  push:").strip() == "branches: [main]"
+    assert code_of(block(codeql, "  push:")) == "branches: [main, integration]"
     assert block(codeql, "  pull_request:").strip() == "branches: [integration]"
     assert "schedule:" in block(codeql, "on:")
 

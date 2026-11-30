@@ -239,27 +239,58 @@ run_wizard() {
 # again after a stop. The order matters: main is closed to all but the App first, then
 # integration is set back to main, which starts the first run that can promote.
 
-TOTAL_STAGES=6
+TOTAL_STAGES=7
 REPO="dubidu22/sci2audio"
 BRANCH="integration"
+KEPT="main"                      # main's ruleset: what holds for everyone, the App included
+PROMOTION="main: promotion only" # the second ruleset: nobody updates main but the App
 SAVED="$HOME/sci2audio-main-ruleset-before-cutover.json"   # for the way back
 
-exists() { gh api "$1" >/dev/null 2>&1; }
 ok()   { printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$1"; }
-ruleset_id() {  # ruleset_id NAME
-  gh api "repos/$REPO/rulesets" --jq ".[] | select(.name == \"$1\") | .id" 2>/dev/null | head -n1
+ruleset_id() {  # ruleset_id NAME; empty when there is none
+  local found
+  if found=$(gh api "repos/$REPO/rulesets" --jq ".[] | select(.name == \"$1\") | .id"); then
+    printf '%s' "$found" | head -n1
+  fi
 }
+# the part of a ruleset GitHub takes back in a PUT
+ruleset_body() { gh api "repos/$REPO/rulesets/$1" --jq '{name, target, enforcement, conditions, rules, bypass_actors}'; }
 sha_of() { gh api "repos/$REPO/git/ref/heads/$1" --jq .object.sha; }
-# only the App may move main: the rule is there and the App is the one way past it
-main_is_closed() {
-  local id; id=$(ruleset_id main)
+
+# Two rulesets, because a way past a ruleset is a way past every rule in it: the rules against
+# a forced push and a deletion must hold for the App too, so they stay in a ruleset with no
+# way past, and the App gets its way past "restrict updates" alone.
+promotion_app() {  # the one App that may update main, or nothing
+  local id; id=$(ruleset_id "$PROMOTION")
+  [[ -n "$id" ]] || return 0
+  gh api "repos/$REPO/rulesets/$id" --jq '
+    select(.enforcement == "active" and ([.rules[].type] == ["update"])
+           and (.bypass_actors | length) == 1 and .bypass_actors[0].actor_type == "Integration")
+    | .bypass_actors[0].actor_id' 2>/dev/null || true
+}
+kept_rules_hold() {  # for everyone: no forced push, no deletion, linear history, and no way past
+  local id; id=$(ruleset_id "$KEPT")
   [[ -n "$id" ]] || return 1
   [[ "$(gh api "repos/$REPO/rulesets/$id" --jq '
-    ([.rules[].type] | index("update") != null)
-    and ((.bypass_actors | length) == 1)
-    and (.bypass_actors[0].actor_type == "Integration")' 2>/dev/null)" == "true" ]]
+    (.enforcement == "active") and (.bypass_actors | length == 0)
+    and ([.rules[].type] | sort == ["deletion", "non_fast_forward", "required_linear_history"])' 2>/dev/null)" == "true" ]]
 }
+main_is_closed() { [[ -n "$(promotion_app)" ]] && kept_rules_hold; }
 branches_agree() { [[ "$(sha_of "$BRANCH")" == "$(sha_of main)" ]]; }
+integration_rules_hold() {  # switched on, with the rules stage 3 must not lose
+  local id; id=$(ruleset_id "$BRANCH")
+  [[ -n "$id" ]] || return 1
+  [[ "$(gh api "repos/$REPO/rulesets/$id" --jq '
+    (.enforcement == "active")
+    and ([.rules[].type] | (index("non_fast_forward") != null) and (index("pull_request") != null)
+         and (index("required_status_checks") != null))' 2>/dev/null)" == "true" ]]
+}
+# set_enforcement ID active|disabled: the whole ruleset is sent back with one field changed,
+# so that nothing else in it depends on how GitHub reads a partial body
+set_enforcement() {
+  ruleset_body "$1" | sed "s/\"enforcement\":\"[a-z]*\"/\"enforcement\":\"$2\"/" \
+    | gh api --method PUT "repos/$REPO/rulesets/$1" --input - >/dev/null
+}
 
 banner "sci2audio: cutover to the integration branch"
 
@@ -286,16 +317,21 @@ pause
 
 # ── 2 ─────────────────────────────────────────────────────────────────────
 stage "main: only the promotion moves it"
-say "main's ruleset gains the rule 'restrict updates', with the promotion App as"
-say "the only way past it. After this nobody merges a PR into main, you included;"
-say "your way in an emergency is to edit this ruleset."
+say "A second ruleset, '$PROMOTION', lets nobody update main but the promotion"
+say "App. main's own ruleset keeps what holds for everyone, the App included: no"
+say "forced push, no deletion, linear history. Its pull-request and status-check"
+say "rules go, since no PR merges into main any more. After this nobody merges"
+say "a PR into main, you included; your way in an emergency is these rulesets."
 if main_is_closed; then
-  note "main is closed to all but the App already: nothing to do."
+  note "main is closed to all but App $(promotion_app) already: nothing to do."
 elif confirm "Close main to everything but the promotion App?"; then
-  id=$(ruleset_id main)
-  if [[ ! -f "$SAVED" ]]; then
-    gh api "repos/$REPO/rulesets/$id" \
-      --jq '{name, target, enforcement, conditions, rules, bypass_actors}' > "$SAVED"
+  kept=$(ruleset_id "$KEPT")
+  [[ -n "$kept" ]] || { warn "no ruleset named '$KEPT' was found"; exit 1; }
+  # the copy for the way back is written whole or not at all, and never over an earlier one
+  if [[ ! -s "$SAVED" ]]; then
+    ruleset_body "$kept" > "$SAVED.new"
+    grep -q '"rules"' "$SAVED.new" || { warn "main's ruleset could not be read; nothing was changed"; exit 1; }
+    mv "$SAVED.new" "$SAVED"
     ok "main's ruleset as it is now is saved in $SAVED"
   else
     note "the copy from an earlier run is kept: $SAVED"
@@ -305,12 +341,29 @@ elif confirm "Close main to everything but the promotion App?"; then
   if [[ ! "$PROMOTE_APP_ID" =~ ^[0-9]+$ ]]; then
     warn "not done: the App ID must be digits only"
   else
-    gh api "repos/$REPO/rulesets/$id" --jq "{
-      name, target, enforcement, conditions,
-      rules: ((.rules | map(select(.type != \"update\"))) + [{type: \"update\"}]),
-      bypass_actors: [{actor_id: $PROMOTE_APP_ID, actor_type: \"Integration\", bypass_mode: \"always\"}]
-    }" | gh api --method PUT "repos/$REPO/rulesets/$id" --input - >/dev/null
-    if main_is_closed; then ok "main moves only by the App's push now"; else warn "the ruleset does not read as closed: look at it under Settings > Rules"; fi
+    body="{\"name\": \"$PROMOTION\", \"target\": \"branch\", \"enforcement\": \"active\",
+      \"conditions\": {\"ref_name\": {\"include\": [\"~DEFAULT_BRANCH\"], \"exclude\": []}},
+      \"rules\": [{\"type\": \"update\"}],
+      \"bypass_actors\": [{\"actor_id\": $PROMOTE_APP_ID, \"actor_type\": \"Integration\", \"bypass_mode\": \"always\"}]}"
+    # first the new ruleset, then the old one's PR rules: main is never open in between
+    id=$(ruleset_id "$PROMOTION")
+    if [[ -n "$id" ]]; then
+      printf '%s' "$body" | gh api --method PUT "repos/$REPO/rulesets/$id" --input - >/dev/null
+    else
+      printf '%s' "$body" | gh api --method POST "repos/$REPO/rulesets" --input - >/dev/null
+    fi
+    gh api "repos/$REPO/rulesets/$kept" --jq '{
+      name, target, enforcement, conditions, bypass_actors: [],
+      rules: [.rules[] | select(.type == "deletion" or .type == "non_fast_forward" or .type == "required_linear_history")]
+    }' | gh api --method PUT "repos/$REPO/rulesets/$kept" --input - >/dev/null
+    if main_is_closed && [[ "$(promotion_app)" == "$PROMOTE_APP_ID" ]]; then
+      ok "main is updated only by App $PROMOTE_APP_ID; nobody can force-push or delete it"
+      warn "A wrong App ID closes main to the promotion too. The first PR merged into"
+      say "  integration shows it: main moves about a quarter of an hour later, or an"
+      say "  issue for you says the push was refused."
+    else
+      warn "the rulesets do not read as closed: look at them under Settings > Rules"
+    fi
   fi
 else
   warn "not done: main is still open to PRs"
@@ -322,6 +375,14 @@ stage "integration: back to main"
 say "The branch still holds the rehearsal's commits. It is set to main's commit,"
 say "so the first promotion is a clean fast-forward. Its ruleset forbids that"
 say "move, so the ruleset is switched off for the moment and on again at once."
+id=$(ruleset_id "$BRANCH")
+if ! integration_rules_hold; then
+  warn "integration's ruleset is not switched on with its rules (a stop in an earlier run?)"
+  if confirm "Switch it on again?"; then
+    set_enforcement "$id" active
+    if integration_rules_hold; then ok "integration's ruleset is active with its rules"; else warn "it still does not read right: look under Settings > Rules (its rules are listed in #1438)"; fi
+  fi
+fi
 warn "Moving the branch is a push: a full run starts. It is green if main is, and its"
 say "promotion moves nothing, since main is already at that commit."
 if branches_agree; then
@@ -329,19 +390,25 @@ if branches_agree; then
 elif ! main_is_closed; then
   warn "not done: close main first (stage 2), or a merge into main could slip in between"
 else
-  ahead=$(gh api "repos/$REPO/compare/main...$BRANCH" --jq .ahead_by)
-  say "integration holds $ahead commit(s) that main does not; they are dropped."
-  open=$(gh pr list -R "$REPO" --state open --base "$BRANCH" --json number --jq length)
+  say "These commits are on integration and not on main; they are dropped:"
+  gh api "repos/$REPO/compare/main...$BRANCH" \
+    --jq '.commits[] | "    \(.sha[0:7]) \(.commit.message | split("\n")[0])"'
+  open=$(gh pr list -R "$REPO" --state open --base "$BRANCH" --limit 200 --json number --jq length)
   [[ "$open" != "0" ]] && warn "$open PR(s) into integration are open; they stay open and keep their changes"
+  running=$(gh run list -R "$REPO" --workflow integration.yml --status in_progress --json databaseId --jq length)
+  [[ "$running" != "0" ]] && warn "a full run is in progress; it finishes on the old commit and promotes nothing"
   if confirm "Set '$BRANCH' to main's commit now?"; then
-    id=$(ruleset_id "$BRANCH")
     # whatever happens in between, the rules come back
-    trap 'gh api --method PUT "repos/$REPO/rulesets/$id" -f enforcement=active >/dev/null 2>&1 || true' EXIT
-    gh api --method PUT "repos/$REPO/rulesets/$id" -f enforcement=disabled >/dev/null
+    trap 'set_enforcement "$id" active || true' EXIT
+    set_enforcement "$id" disabled
     gh api --method PATCH "repos/$REPO/git/refs/heads/$BRANCH" -f sha="$(sha_of main)" -F force=true >/dev/null
-    gh api --method PUT "repos/$REPO/rulesets/$id" -f enforcement=active >/dev/null
+    set_enforcement "$id" active
     trap - EXIT
-    if branches_agree; then ok "integration is at main's commit; its ruleset is active again"; fi
+    if branches_agree && integration_rules_hold; then
+      ok "integration is at main's commit; its ruleset is active with its rules"
+    else
+      warn "something is not as it should be: run this wizard again, it looks first"
+    fi
     note "the run: https://github.com/$REPO/actions/workflows/integration.yml"
   else
     warn "not done: integration still holds the rehearsal's commits"
@@ -350,14 +417,30 @@ fi
 pause
 
 # ── 4 ─────────────────────────────────────────────────────────────────────
+stage "Auto-merge off"
+say "With auto-merge, GitHub merges a PR by itself once its required check is"
+say "green: past the breaker, the reviews and your files. The merge command"
+say "does not use it."
+if [[ "$(gh api "repos/$REPO" --jq .allow_auto_merge)" != "true" ]]; then
+  note "Auto-merge is off already: nothing to do."
+elif confirm "Switch auto-merge off for this repository?"; then
+  gh api --method PATCH "repos/$REPO" -F allow_auto_merge=false >/dev/null
+  ok "auto-merge is off"
+else
+  warn "not done: auto-merge is still allowed"
+fi
+pause
+
+# ── 5 ─────────────────────────────────────────────────────────────────────
 stage "Open pull requests into main"
 say "A PR into main can no longer merge. Each is pointed at integration instead;"
-say "the gate runs on it then."
-numbers=$(gh pr list -R "$REPO" --state open --base main --json number --jq '.[].number')
+say "the gate runs on it then. Dependabot's security updates will keep opening"
+say "into main: point each at integration the same way when it appears."
+numbers=$(gh pr list -R "$REPO" --state open --base main --limit 200 --json number --jq '.[].number')
 if [[ -z "$numbers" ]]; then
   note "No PR into main is open: nothing to do."
 else
-  gh pr list -R "$REPO" --state open --base main --json number,title \
+  gh pr list -R "$REPO" --state open --base main --limit 200 --json number,title \
     --jq '.[] | "    #\(.number) \(.title)"'
   if confirm "Point these at integration?"; then
     for number in $numbers; do
@@ -369,48 +452,43 @@ else
 fi
 pause
 
-# ── 5 ─────────────────────────────────────────────────────────────────────
+# ── 6 ─────────────────────────────────────────────────────────────────────
 stage "The rehearsal's flakes issue"
-say "The standing flakes issue names the rehearsal's test, which is gone with the"
-say "rehearsal's commits. A real flake opens a new one."
-flakes=$(gh issue list -R "$REPO" --state open --label integration-flakes --json number --jq '.[].number')
-if [[ -z "$flakes" ]]; then
-  note "No flakes issue is open: nothing to do."
+say "Issue #1457 names the rehearsal's flaky test, which is gone with the"
+say "rehearsal's commits. A real flake opens a new issue."
+if [[ "$(gh issue view 1457 -R "$REPO" --json state --jq .state)" != "OPEN" ]]; then
+  note "It is closed already: nothing to do."
 elif ! branches_agree; then
   note "Left open: integration still holds the rehearsal's test (stage 3)."
-elif confirm "Close the rehearsal's flakes issue(s): $(echo $flakes)?"; then
-  for number in $flakes; do
-    gh issue close "$number" -R "$REPO" \
-      --comment "The rehearsal (#1439) is over and integration is back at main: its flaky test is gone." >/dev/null
-    ok "#$number closed"
-  done
+elif confirm "Close #1457?"; then
+  gh issue close 1457 -R "$REPO" \
+    --comment "The rehearsal (#1439) is over and integration is back at main: its flaky test is gone." >/dev/null
+  ok "#1457 closed"
 else
   note "Left open."
 fi
 pause
 
-# ── 6 ─────────────────────────────────────────────────────────────────────
+# ── 7 ─────────────────────────────────────────────────────────────────────
 stage "What exists now"
 say "Read back from GitHub; nothing is changed. Note this list in issue #1440."
 check() {  # check "what" have_fn
   if "$2"; then ok "$1"; else SKIPPED+=("$1"); warn "missing: $1"; fi
 }
-integration_rules_on() {
-  [[ "$(gh api "repos/$REPO/rulesets/$(ruleset_id "$BRANCH")" --jq .enforcement 2>/dev/null)" == "active" ]]
-}
 no_pr_into_main() {
-  [[ "$(gh pr list -R "$REPO" --state open --base main --json number --jq length)" == "0" ]]
+  [[ "$(gh pr list -R "$REPO" --state open --base main --limit 200 --json number --jq length)" == "0" ]]
 }
-check "main: 'restrict updates', the App its only way past" main_is_closed
+auto_merge_off() { [[ "$(gh api "repos/$REPO" --jq .allow_auto_merge)" != "true" ]]; }
+check "main: updated only by App $(promotion_app); no forced push or deletion for anyone" main_is_closed
 check "integration is at main's commit" branches_agree
-check "the ruleset integration is active" integration_rules_on
+check "integration's ruleset is active with its rules" integration_rules_hold
+check "auto-merge is off" auto_merge_off
 check "no open PR targets main" no_pr_into_main
+note "Compare that App number with the 'App ID' on the App's settings page."
 note "Not seen here: a promotion that moves main. The next PR merged into integration"
 note "shows it, about a quarter of an hour after the merge."
-note "The way back, should it be needed: put main's ruleset back with"
-note "  gh api --method PUT repos/$REPO/rulesets/$(ruleset_id main) --input $SAVED"
-note "then open a PR into main that reverts the cutover PR and give it the label ci:full,"
-note "which runs CI on it by hand: no other CI run starts for a PR into main any more."
+note "The way back, should it be needed, is in the cutover PR (#1440); main's ruleset as"
+note "it was is in $SAVED"
 pause
 
 finish

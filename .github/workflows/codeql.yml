@@ -3,7 +3,8 @@
 name: CodeQL
 on:
   push:
-    branches: [main]
+    # integration too: a PR's scan is compared with the scan of the branch it targets
+    branches: [main, integration]
   pull_request:
     branches: [integration]
   schedule:

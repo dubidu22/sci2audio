@@ -46,6 +46,13 @@ def test_a_merge_through_a_github_tool_is_stopped() -> None:
     assert "scripts/merge_pr.py" in done.stderr
 
 
+def test_turning_auto_merge_on_is_stopped_and_turning_it_off_is_not() -> None:
+    """Auto-merge would merge the PR when its required check is green, past every other check."""
+    assert hook("mcp__ccd_pr__set_auto_merge", enabled=True).returncode == 2
+    assert hook("mcp__ccd_pr__set_auto_merge").returncode == 2
+    assert hook("mcp__ccd_pr__set_auto_merge", enabled=False).returncode == 0
+
+
 @pytest.mark.parametrize(
     "command",
     [
@@ -64,5 +71,5 @@ def test_the_merge_command_and_everything_that_is_no_merge_pass(command: str) ->
 def test_the_hook_runs_on_every_shell_command_and_github_tool() -> None:
     settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
     (entry,) = settings["hooks"]["PreToolUse"]
-    assert entry["matcher"] == "Bash|mcp__.*[Gg]it[Hh]ub.*"
+    assert entry["matcher"] == "Bash|mcp__.*[Gg]it[Hh]ub.*|mcp__.*set_auto_merge"
     assert "owner-merge-guard.py" in entry["hooks"][0]["command"]

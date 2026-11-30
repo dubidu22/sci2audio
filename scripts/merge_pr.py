@@ -5,8 +5,10 @@
 It squashes the PR into `integration` when, read at this moment, all of these hold:
 
 - the PR comes from this repository, not a fork (the owner merges those);
-- it changes no file only the owner merges: `CLAUDE.md` and everything under `.claude/`, the
-  rules and hooks agents work under;
+- it changes no file only the owner merges: the rules and hooks agents work under (`CLAUDE.md`,
+  `.claude/`) and the files that decide what merges and what moves `main` (this script, the
+  breaker, the gate, the full run with its promotion, the labeler). A file moved away from
+  such a path counts too;
 - it targets `integration` and is not a draft;
 - the gate is green on its head commit;
 - the circuit breaker is closed, or the PR is a fix: labelled `integration-fix` and linked
@@ -50,13 +52,19 @@ FIX = "integration-fix"
 RED = "integration-red"
 RISK = "risk:high"
 REVIEWS = 2
-OWNER_ONLY = re.compile(r"CLAUDE\.md|\.claude/.*")  # the rules and hooks agents work under
+# What only the owner merges. The second group is here because a PR that could change these
+# files on the gate alone could take every other check away, this list included.
+OWNER_ONLY = re.compile(
+    r"CLAUDE\.md|\.claude/.*"
+    r"|scripts/merge_pr\.py|\.github/scripts/breaker\.py|\.github/labeler\.yml"
+    r"|\.github/workflows/(gate|integration)\.yml"
+)
+CLOSES = re.compile(r"\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?):? #(\d+)", re.IGNORECASE)
 GATE_WORKFLOW = "Gate"  # the workflow that owns that check; a like-named job elsewhere is not it
 LINK = re.compile(r"(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?):? #(\d+)\.?", re.IGNORECASE)
 REVIEW = re.compile(r"<!-- independent-review sha=([0-9a-f]{40}) reviewer=(\S+) -->")
 FIELDS = (
-    "number,isCrossRepository,isDraft,baseRefName,headRefOid,labels,body,comments,files,"
-    "statusCheckRollup"
+    "number,isCrossRepository,isDraft,baseRefName,headRefOid,labels,body,comments,statusCheckRollup"
 )
 
 PR = dict[str, object]
@@ -101,14 +109,14 @@ def linked(body: str) -> list[int]:
 
 
 def refusals(
-    pr: PR, breaker_state: tuple[bool, str], issue_of: Callable[[int], Issue]
+    pr: PR, paths: list[str], breaker_state: tuple[bool, str], issue_of: Callable[[int], Issue]
 ) -> list[str]:
-    """Every reason not to merge; empty means merge. `issue_of` reads an issue's state and
-    labels."""
+    """Every reason not to merge; empty means merge. `paths` are the PR's changed files, each
+    moved file under its old and its new path; `issue_of` reads an issue's state and labels."""
     why = []
     if pr["isCrossRepository"]:
         why.append("the PR comes from a fork: the owner merges those")
-    owners = [str(file["path"]) for file in pr["files"] if OWNER_ONLY.fullmatch(str(file["path"]))]  # type: ignore[union-attr]
+    owners = sorted({path for path in paths if OWNER_ONLY.fullmatch(path)})
     if owners:
         more = " and more" if len(owners) > 5 else ""
         why.append(
@@ -143,6 +151,14 @@ def refusals(
     return why
 
 
+def closing_lines(body: str) -> str:
+    """The squash commit's text: one "Closes #N" for each issue the PR body closes. GitHub
+    ignores the PR's own closing words when the PR targets a branch other than the default
+    one, but honours them in a commit that reaches it, so the issue closes when main moves."""
+    numbers = sorted({int(number) for number in CLOSES.findall(body)})
+    return "\n".join(f"Closes #{number}" for number in numbers)
+
+
 def gh(*args: str) -> str:
     done = subprocess.run(  # noqa: S603 (the user's gh, no shell)
         ["gh", *args],  # noqa: S607
@@ -165,14 +181,23 @@ def main(
     number = argv[0]
     pr = json.loads(run("pr", "view", number, "--json", FIELDS))
     repo = json.loads(run("repo", "view", "--json", "nameWithOwner"))["nameWithOwner"]
+    # every changed file, not the first hundred `gh pr view` gives, and a moved file's old path
+    files = run(
+        "api", "--paginate", f"repos/{repo}/pulls/{number}/files?per_page=100",
+        "--jq", ".[] | .filename, (.previous_filename // empty)",
+    )  # fmt: skip
     why = refusals(
         pr,
+        files.split(),
         read_breaker(repo),
         lambda issue: json.loads(run("issue", "view", str(issue), "--json", "state,labels")),
     )
     if why:
         sys.exit(f"PR {number} is not merged:\n" + "\n".join(f"- {reason}" for reason in why))
-    run("pr", "merge", number, "--squash", "--match-head-commit", str(pr["headRefOid"]))
+    run(
+        "pr", "merge", number, "--squash", "--match-head-commit", str(pr["headRefOid"]),
+        "--body", closing_lines(str(pr["body"])),
+    )  # fmt: skip
     print(f"PR {number} is merged into {BASE} at {pr['headRefOid']}.")
 
 

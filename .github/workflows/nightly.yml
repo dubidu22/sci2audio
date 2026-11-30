@@ -106,7 +106,7 @@ jobs:
           HYPOTHESIS_PROFILE: nightly
         run: uv run pytest -m "(hypothesis or deep) and not slow and not benchmark and not browser" -n auto
 
-  # CI tests 3.13 only on pushes to main and release/* and under ci:full (#1132), so a 3.13
+  # CI tests 3.13 only in the full run on integration, on pushes to release/* and under ci:full (#1132), so a 3.13
   # break from a dependency moving on a quiet day shows here within a day (#1138). Whole and
   # with CI's ci profile, as CI's 3.13 leg runs it: nobody waits on it, and the same tests
   # make a red night comparable with a red CI run.

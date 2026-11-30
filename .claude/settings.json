@@ -9,7 +9,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|mcp__.*[Gg]it[Hh]ub.*",
+        "matcher": "Bash|mcp__.*[Gg]it[Hh]ub.*|mcp__.*set_auto_merge",
         "hooks": [
           {
             "type": "command",

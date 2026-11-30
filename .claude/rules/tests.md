@@ -10,8 +10,8 @@ Testing strategy: D-58. One runner (pytest) for everything except the browser, w
 - A test that loops over sample documents may take a small fixed set, named where it is defined, under the `ci` and `dev` profiles and every sample under `nightly`; mark it `deep` so the nightly property job runs it. Golden files, the English regression cases and the conformance suite's default (every sample document) are never sampled (#1134).
 - Mark tests that need voices, models, audio or the full sample corpus with `@pytest.mark.slow`; speed measurements with `@pytest.mark.benchmark`. Both run nightly (`.github/workflows/nightly.yml`).
 - Browser tests live in `tests/browser/` and get the `browser` marker there: they run in their own CI job on Linux with Chromium in three shards in every full run on `integration` and on every PR into `release/*`, and with Chromium, Firefox and WebKit nightly (D-259). Run them with `uv run pytest -m browser` after `uv run playwright install chromium`. They fail on any request the page makes outside the test server.
-- Exception: a test that encodes or decodes only a few seconds of generated audio with ffmpeg may stay in the fast suite, so every three-system run (`ci:full`, `main`, `release/*`) proves the bundled ffmpeg works on all three systems (#69).
-- Hypothesis profiles: `dev` (local default), `ci` (every PR, deterministic), `nightly` (many examples). Set with `HYPOTHESIS_PROFILE`.
+- Exception: a test that encodes or decodes only a few seconds of generated audio with ffmpeg may stay in the fast suite, so every three-system run (the full run on `integration`, `ci:full`, `release/*`) proves the bundled ffmpeg works on all three systems (#69).
+- Hypothesis profiles: `dev` (local default), `ci` (every run of CI, deterministic), `nightly` (many examples). Set with `HYPOTHESIS_PROFILE`.
 - Golden files (syrupy): accept a wanted change with `uv run pytest --snapshot-update` and explain the diff in the PR.
 - Never weaken or delete a test to make CI green. If a test is wrong, say why in the PR.
 - No network in tests. Mock downloads.

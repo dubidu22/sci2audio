@@ -84,6 +84,8 @@ def merge_target(tool, args):
     """(pr, repo, reason) for a merge call, or None."""
     if tool.startswith("mcp__"):
         name = tool.lower()
+        if name.endswith("set_auto_merge"):  # the desktop app's tool: on would merge unchecked, off merges nothing
+            return None if args.get("enabled") is False else ("", "", "auto-merge would merge the PR without the merge command")
         if "github" not in name or "merge" not in name or "disable" in name:  # turning auto-merge off merges nothing
             return None
         pr = args.get("pullNumber") or args.get("pull_number") or args.get("number") or ""

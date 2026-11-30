@@ -65,7 +65,6 @@ def pr(*labels: str, **changes: object) -> dict[str, object]:
         "labels": [{"name": label} for label in labels],
         "body": "A change.",
         "comments": [],
-        "files": [{"path": "src/sci2audio/textprep/links.py"}, {"path": "docs/claude/notes.md"}],
         "statusCheckRollup": [gate()],
     } | changes
 
@@ -83,8 +82,13 @@ def issues(**known: tuple[str, str]):
 NO_ISSUES = issues()
 
 
-def refusals(item: dict[str, object], breaker=CLOSED, issue_of=NO_ISSUES) -> list[str]:
-    return MERGE.refusals(item, breaker, issue_of)
+ORDINARY = ["src/sci2audio/textprep/links.py", "docs/claude/notes.md"]
+
+
+def refusals(
+    item: dict[str, object], breaker=CLOSED, issue_of=NO_ISSUES, paths: list[str] | None = None
+) -> list[str]:
+    return MERGE.refusals(item, ORDINARY if paths is None else paths, breaker, issue_of)
 
 
 def test_an_ordinary_pr_with_a_green_gate_merges() -> None:
@@ -97,17 +101,65 @@ def test_a_pr_from_a_fork_is_refused() -> None:
 
 
 @pytest.mark.parametrize(
-    "path", ["CLAUDE.md", ".claude/rules/project.md", ".claude/hooks/owner-merge-guard.py"]
+    "path",
+    [
+        "CLAUDE.md",
+        ".claude/rules/project.md",
+        ".claude/hooks/owner-merge-guard.py",
+        "scripts/merge_pr.py",
+        ".github/scripts/breaker.py",
+        ".github/workflows/gate.yml",
+        ".github/workflows/integration.yml",
+        ".github/labeler.yml",
+    ],
 )
-def test_a_pr_that_changes_the_rules_agents_work_under_is_the_owners_to_merge(path: str) -> None:
-    (why,) = refusals(pr(files=[{"path": "README.md"}, {"path": path}]))
+def test_a_pr_that_changes_what_decides_a_merge_is_the_owners_to_merge(path: str) -> None:
+    """The rules and hooks agents work under, and the files that hold these very checks: a PR
+    that could change them on the gate alone could take every other check away."""
+    (why,) = refusals(pr(), paths=["README.md", path])
     assert path in why
     assert "only the owner merges" in why
 
 
 def test_files_that_only_look_like_the_owners_are_not() -> None:
-    files = [{"path": "docs/CLAUDE.md"}, {"path": "src/.claude/x"}, {"path": "CLAUDE.md.bak"}]
-    assert refusals(pr(files=files)) == []
+    paths = ["docs/CLAUDE.md", "src/.claude/x", "CLAUDE.md.bak", ".github/workflows/ci.yml"]
+    assert refusals(pr(), paths=paths) == []
+
+
+def test_the_changed_files_are_read_whole_and_a_moved_file_under_both_names() -> None:
+    """`gh pr view` gives the first hundred files and a moved file's new name only, so a
+    hook moved out of .claude/ or a 101st file would slip by."""
+    calls: list[tuple[str, ...]] = []
+    moved = "scripts/x.py\n.claude/hooks/owner-merge-guard.py\n"
+
+    def run(*args: str) -> str:
+        calls.append(args)
+        if args[0] == "api":
+            return moved
+        return gh_for(pr(), [])(*args)
+
+    with pytest.raises(SystemExit) as stopped:
+        MERGE.main(["7"], run, lambda _repo: CLOSED)
+    assert ".claude/hooks/owner-merge-guard.py" in str(stopped.value)
+    (listing,) = [call for call in calls if call[0] == "api"]
+    assert "--paginate" in listing
+    assert "repos/o/r/pulls/7/files?per_page=100" in listing
+    assert "previous_filename" in listing[-1]
+
+
+def test_the_squash_commit_names_the_issues_the_pr_closes() -> None:
+    """A PR into integration closes nothing by itself; the commit does when main moves."""
+    calls: list[tuple[str, ...]] = []
+    body = "Closes #1440. Part of #1435.\n\nSee #7; fixes #12 as well."
+    MERGE.main(["7"], gh_for(pr(body=body), calls), lambda _repo: CLOSED)
+    merge = calls[-1]
+    assert merge[merge.index("--body") + 1] == "Closes #12\nCloses #1440"
+
+
+def test_a_pr_that_closes_no_issue_gets_an_empty_commit_text() -> None:
+    calls: list[tuple[str, ...]] = []
+    MERGE.main(["7"], gh_for(pr(body="Part of #1435."), calls), lambda _repo: CLOSED)
+    assert calls[-1][calls[-1].index("--body") + 1] == ""
 
 
 def test_a_pr_into_main_is_refused() -> None:
@@ -184,7 +236,7 @@ def test_the_links_of_an_ordinary_pr_are_never_looked_up() -> None:
     def never(number: int) -> dict[str, object]:
         raise AssertionError(f"issue {number} was looked up")
 
-    assert MERGE.refusals(pr(body="Fixes #99999"), CLOSED, never) == []
+    assert MERGE.refusals(pr(body="Fixes #99999"), ORDINARY, CLOSED, never) == []
 
 
 def test_the_fix_label_alone_does_not_pass_an_open_breaker() -> None:
@@ -271,7 +323,7 @@ def test_the_merge_squashes_and_names_the_head_commit_that_was_checked() -> None
 
     MERGE.main(["7"], gh_for(pr(), calls), read_breaker)
     assert asked == ["o/r"]
-    assert calls[-1] == ("pr", "merge", "7", "--squash", "--match-head-commit", HEAD)
+    assert calls[-1][:6] == ("pr", "merge", "7", "--squash", "--match-head-commit", HEAD)
 
 
 def test_a_refused_pr_is_not_merged_and_the_script_fails() -> None:

@@ -339,6 +339,7 @@ def test_main_is_moved_forward_only_to_the_tested_commit() -> None:
     # the token reaches the shell through the environment, and a refusal goes to the owner
     assert "${{" not in push.split("run: |")[1]
     assert "WHY=" in push
+    assert "nothing to move" in push  # a run on main's own commit does not claim a move
     # the check that main can be fast-forwarded comes before the push
     assert promote.index("git merge-base --is-ancestor") < promote.index("Move main to this commit")
 
@@ -374,6 +375,8 @@ def test_a_live_promotion_that_worked_closes_the_owners_issue() -> None:
     done = promote[promote.index("Close the owner's issue") :].split("- name:")[0]
     assert "if: env.PROMOTE == 'live'" in done
     assert "integration_report.py --promotion done" in done
+    # main has moved by then: trouble here is not a promotion that failed
+    assert "continue-on-error: true" in done
 
 
 def test_a_failed_promotion_asks_the_owner_once() -> None:
