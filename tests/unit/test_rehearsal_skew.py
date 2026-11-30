@@ -36,3 +36,7 @@ def test_the_rehearsal_has_room_7() -> None:
 
 def test_the_rehearsal_has_room_8() -> None:
     assert True
+
+
+def test_the_rehearsal_twin() -> None:
+    assert True
