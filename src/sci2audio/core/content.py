@@ -4,8 +4,8 @@ Extraction reads a file into `Content` and decides nothing about it (D-63): no r
 no headings, nothing left out. Each page keeps its text lines (made of styled runs), pictures
 and drawings with their boxes, in the order the file stores them, which is only a hint. The
 file's own outline (PDF bookmarks, an EPUB's table of contents) is kept as it is stored, as a
-hint for headings (#24). The layout stage turns this into a `Document`; every item has an id
-the document points back to.
+hint for headings (#24), and so is each page's label in a PDF's page-label table (#41). The
+layout stage turns this into a `Document`; every item has an id the document points back to.
 """
 
 from __future__ import annotations
@@ -173,6 +173,11 @@ class Page:
     `recovered` counts those of the `unmapped` characters whose letters extraction
     recognised from the font's glyph shapes (#618): their text is the recognised letter,
     which may be wrong, so it is told apart from text the file gives. 0 everywhere else.
+
+    `stated_label` is the page label the file itself states for the page, apart from what
+    the page prints: in a PDF, the label its page-label table gives ("iii", "A-1"), as PDFium
+    reads it (#41). It is a hint for layout, which keeps a page number the page prints over
+    it. Empty where the file states none.
     """
 
     number: int  # 1 = first page
@@ -184,6 +189,7 @@ class Page:
     order: tuple[str, ...] = ()
     unmapped: int = 0
     recovered: int = 0
+    stated_label: str = ""
 
     def __post_init__(self) -> None:
         if self.number < 1:

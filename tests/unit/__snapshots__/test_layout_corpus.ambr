@@ -1147,7 +1147,7 @@
 # name: test_golden_file[arxiv2024-liu-orbital-hall]
   '''
   arxiv2024-liu-orbital-hall.pdf  language en  blocks 128
-  page labels  - 2 3 4 5 6
+  page labels  1 2 3 4 5 6
   0  p1  paragraph  [p1-l1..p1-l2 (2)]  Dominance of extrinsic scattering mechanisms in the orbital Hall effect: graphene,\ntransition metal dichalcogenides and topological antiferromagnets
   1  p1  paragraph  [p1-l3]  Hong Liu1 and Dimitrie Culcer1
   2  p1  paragraph  [p1-l4..p1-l5 (2)]  1School of Physics and Australian Research Council Centre of Excellence in Low-Energy Electronics Technologies,\nUNSW Node, The University of New South Wales, Sydney 2052, Australia
