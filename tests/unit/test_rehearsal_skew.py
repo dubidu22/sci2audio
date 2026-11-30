@@ -2,6 +2,10 @@
 break lint together. Removed with the cutover."""
 
 
+def test_the_rehearsal_twin() -> None:
+    assert True
+
+
 def test_the_rehearsal_has_room_1() -> None:
     assert True
 
