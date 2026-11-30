@@ -9,7 +9,8 @@ of this repository named `integration-fix/...`.
 Open means: only a fix PR may merge into `integration`. The breaker opens when the latest full
 run there broke outside the tests (nothing can be trusted until it builds again) or when the
 latest two were red, and closes with the next green run. Nothing is stored: the state is read
-from the finished runs each time, so it cannot stick open and needs no write permission.
+from the finished runs each time, so it cannot stick open and needs no write permission. A run
+whose only trouble is a job GitHub never started gives no verdict and is looked past.
 
 Counted are the finished runs of the full-run workflow on `integration` that a push or a run by
 hand started; a cancelled run says nothing about the code and is skipped. REPO and GH_TOKEN come
@@ -20,19 +21,25 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 
 WORKFLOW = "integration.yml"
 BRANCH = "integration"
 EVENTS = ("push", "workflow_dispatch")
 NO_VERDICT = ("cancelled", "skipped")
-# One page of the newest finished runs. Each push that arrives while another waits leaves a
-# cancelled run behind, but a full run takes a quarter of an hour, so two runs with a verdict
-# are among these unless more than about one PR a minute merges for half an hour on end.
-LATEST = 50
+# One page of the newest finished runs, the most GitHub gives at once. Runs cancelled while
+# they waited and runs without a verdict fill it without saying anything, so after a runner
+# outage of about a day with steady merging the last verdict falls off the page and the
+# breaker reads closed: accepted, since by then a person is looking at the outage.
+LATEST = 100
 PASSED = ("success", "skipped", "neutral")
+TRIES = 3  # reads of the API before giving up
+WAIT = 5  # seconds between them
+NO_USE = re.compile(r"HTTP 40[134]")  # not found, forbidden, unauthorised
 TEST_JOBS = ("tests (", "browser (")  # how the names of the jobs that run tests start
 # Jobs that only act on the others' results. None of them opens the breaker: "CI passed" fails
 # whenever a test does, `report` talks to the GitHub API, and a failed `promote` leaves
@@ -46,16 +53,33 @@ Run = dict[str, object]
 Job = dict[str, object]
 
 
-def gh_api(*args: str) -> str:
+def call_gh(*args: str) -> tuple[int, str, str]:
     done = subprocess.run(  # noqa: S603 (gh of the runner, no shell)
         ["gh", "api", *args],  # noqa: S607
         check=False,
         capture_output=True,
         text=True,
     )
-    if done.returncode:
-        sys.exit(f"gh api {args[-1]} failed: {done.stderr.strip()}")
-    return done.stdout
+    return done.returncode, done.stdout, done.stderr
+
+
+def gh_api(
+    *args: str,
+    call: Callable[..., tuple[int, str, str]] = call_gh,
+    wait: Callable[[float], None] = time.sleep,
+) -> str:
+    """A read of the GitHub API, tried again when it fails: in the rehearsal (#1439) a
+    connection dropped mid-read, and in the gate that one drop would have failed a PR's check
+    until someone ran it again."""
+    for attempt in range(1, TRIES + 1):
+        code, out, err = call(*args)
+        if not code:
+            return out
+        if NO_USE.search(err):  # GitHub answered, and would answer the same again
+            break
+        if attempt < TRIES:
+            wait(WAIT)
+    sys.exit(f"gh api {args[-1]} failed: {err.strip()}")
 
 
 def fetch_runs(repo: str) -> list[Run]:
@@ -90,15 +114,32 @@ def leaf(name: object) -> str:
     return str(name).rsplit(" / ", 1)[-1]
 
 
+def no_runner(job: Job) -> bool:
+    """GitHub gave the job up without ever starting it: "The job was not acquired by Runner".
+    It ends `cancelled`, on no runner and with no step. In the rehearsal (#1439) this happened
+    to the macOS leg of three runs out of seven.
+
+    A job cancelled before it started for another reason looks the same. In a full run that
+    cannot hide a failure: the legs do not stop each other (`fail-fast: false`, which a test
+    holds), a run cancelled as a whole is not counted at all, and a job that failed keeps the
+    run red whatever its neighbours read as."""
+    return job["conclusion"] == "cancelled" and not job.get("runner_id") and job.get("steps") == []
+
+
+def without_runner(jobs: list[Job]) -> list[str]:
+    """The jobs that never started for want of a runner, by their own names."""
+    return [leaf(job["name"]) for job in jobs if leaf(job["name"]) not in AFTER and no_runner(job)]
+
+
 def failed_jobs(jobs: list[Job]) -> list[str]:
-    """The jobs that did not pass, by their own names. A cancelled job counts: a macOS leg that
-    never got a runner ends `cancelled` in a run that ends `failure`, and nothing was tested
-    there. So does a job that has not finished when it is read, whose result is not known to
-    be good."""
+    """The jobs that did not pass, by their own names. A job cancelled while it ran counts, and
+    so does one that has not finished when it is read: its result is not known to be good. A
+    job that never got a runner does not: nothing ran, so nothing failed (`without_runner`)."""
     return [
         leaf(job["name"])
         for job in jobs
         if leaf(job["name"]) not in AFTER
+        and not no_runner(job)
         and (job["status"] != "completed" or job["conclusion"] not in PASSED)
     ]
 
@@ -108,12 +149,15 @@ def is_test_job(name: str) -> bool:
 
 
 def verdict(run: Run, jobs_of: Callable[[object], list[Job]]) -> tuple[str, list[str]]:
-    """green, red (tests failed) or broken (it failed outside the tests), and the jobs to blame.
+    """green, red (tests failed), broken (it failed outside the tests) or none, and the jobs
+    to blame.
 
     The run's own conclusion is not enough: it is also red when only `report` or `promote`
     failed, which says nothing about the code (a GitHub API blip, a promotion to look at), so
     such a run counts as green here. A red run that started no job at all, as with a workflow
-    file GitHub cannot read, is broken.
+    file GitHub cannot read, is broken. A run whose only trouble is a job that got no runner
+    gives no verdict: it was not fully tested, so it is not green and promotes nothing, and
+    nothing in the code failed, so it is not red either.
     """
     if run["conclusion"] == "success":
         return "green", []
@@ -124,23 +168,34 @@ def verdict(run: Run, jobs_of: Callable[[object], list[Job]]) -> tuple[str, list
     outside = [name for name in failed if not is_test_job(name)]
     if outside:
         return "broken", outside
-    return ("red", failed) if failed else ("green", [])
+    if failed:
+        return "red", failed
+    unstarted = without_runner(jobs)
+    return ("none", unstarted) if unstarted else ("green", [])
 
 
 def state(runs: list[Run], jobs_of: Callable[[object], list[Job]]) -> tuple[bool, str]:
     """(open, why). `jobs_of` gives the jobs of a run id; it is asked only for runs that did
-    not end in success, and for at most the latest two."""
-    verdicts = counted(runs)
-    if not verdicts:
-        return False, "no finished run on integration yet"
-    latest = verdicts[0]
-    kind, blamed = verdict(latest, jobs_of)
+    not end in success, newest first, until two runs with a verdict are found."""
+    judged: list[tuple[Run, str, list[str]]] = []
+    for run in counted(runs):
+        kind, blamed = verdict(run, jobs_of)
+        if kind == "none":
+            continue
+        judged.append((run, kind, blamed))
+        if kind != "red" or len(judged) == 2:
+            break
+    if not judged:
+        return False, "no finished run on integration says anything about the code yet"
+    latest, kind, blamed = judged[0]
+    newer = counted(runs).index(latest)
+    past = f" ({newer} newer without a verdict)" if newer else ""
     if kind == "green":
-        return False, f"run {latest['id']} is green"
+        return False, f"run {latest['id']} is green{past}"
     if kind == "broken":
-        return True, f"run {latest['id']} broke outside the tests: {', '.join(blamed)}"
-    if len(verdicts) > 1 and verdict(verdicts[1], jobs_of)[0] != "green":
-        return True, f"runs {verdicts[1]['id']} and {latest['id']} were both red"
+        return True, f"run {latest['id']} broke outside the tests: {', '.join(blamed)}{past}"
+    if len(judged) > 1 and judged[1][1] != "green":
+        return True, f"runs {judged[1][0]['id']} and {latest['id']} were both red"
     return False, f"run {latest['id']} is red; one red run does not open the breaker"
 
 

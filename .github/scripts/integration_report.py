@@ -8,7 +8,9 @@ one umbrella issue when the run broke outside the tests, when a test job failed 
 test (GitHub's job results are checked against the JUnit files), or when more than MANY tests
 failed: a broken build is one problem, not forty. An open issue for the same failure gets a
 comment instead of a twin. Each issue lists the suspect window, the commits between the last
-green state (`main`) and the red commit, one per merged PR. A green run closes every such issue
+green state (`main`) and the red commit, one per merged PR. A job GitHub never
+started for want of a runner is no failure of the code: the owner gets one issue for it, with
+no suspect window. A green run closes every such issue
 and every open fix PR, so a late revert cannot land after the branch recovered. Tests that
 failed and then passed on their one rerun are noted in one standing issue, which feeds the
 quarantine rule (D-374).
@@ -48,6 +50,7 @@ UMBRELLA = "umbrella"
 MANY = 10  # more failing tests than this is one outage, not that many bugs
 FLAKES_MARK = "<!-- integration-flakes -->"
 PROMOTION_MARK = "<!-- integration-promotion -->"
+NO_RUNNER_MARK = "<!-- integration-no-runner -->"
 HUMAN = "ready-for-human"
 TITLE = 250  # GitHub takes 256 characters
 BODY = 60_000  # GitHub takes 65,536
@@ -149,28 +152,39 @@ def plan(
     flaky: set[str],
     failed_jobs: list[str],
     red_legs: set[str],
+    no_runner: list[str],
     issues: list[Issue],
     fix_prs: list[int],
     window: list[str],
     sha: str,
     run_url: str,
 ) -> list[Action]:
-    """What to write to the tracker. `issues` are the open ones labelled RED or FLAKES.
+    """What to write to the tracker. `issues` are the open ones labelled RED, FLAKES or HUMAN.
 
     `failed_jobs` are the run's jobs that did not pass, as GitHub reports them, and `red_legs`
     the jobs whose JUnit file names a failure. A test job that failed without such a file (it
     crashed in setup, at import or collection, was cancelled, timed out, or failed in a later
     step) is a failure no test issue would show, so the run then gets the umbrella issue,
     whatever other legs reported.
+
+    `no_runner` are the jobs GitHub never started. They are no failure of the code: the owner
+    gets one issue with no suspect window, since there is nothing to bisect, and the run is
+    neither green (nothing is closed) nor, for these jobs, red.
     """
     actions: list[Action] = []
-    if not failed and not failed_jobs:
+    waiting = find(issues, NO_RUNNER_MARK)
+    every_waiting = [
+        int(str(issue["number"])) for issue in issues if NO_RUNNER_MARK in str(issue["body"])
+    ]
+    if not failed and not failed_jobs and not no_runner:
         note = f"`integration` is green again at `{sha}` ([run]({run_url}))."
         red = [i for i in issues if RED in i["labels"]]  # type: ignore[operator]
         actions += [Action("close", int(str(issue["number"])), body=note) for issue in red]
+        runners = note + " Every job got a runner."
+        actions += [Action("close", number, body=runners) for number in every_waiting]
         late = note + " A fix that lands now would undo a working state: closed unmerged."
         actions += [Action("close_pr", number, body=late) for number in sorted(fix_prs)]
-    else:
+    elif failed or failed_jobs:
         outside = [name for name in failed_jobs if not breaker.is_test_job(name)]
         silent = [n for n in failed_jobs if breaker.is_test_job(n) and n not in red_legs]
         if outside or silent or len(failed) > MANY:
@@ -202,6 +216,31 @@ def plan(
                 actions.append(Action("create", title=title, body=body, labels=(RED, READY)))
             else:
                 actions.append(Action("comment", number, body="Red again.\n\n" + body))
+    if no_runner:
+        text = "\n".join(
+            [
+                f"GitHub started no runner for these jobs of the full run at `{sha}`"
+                f" ([run]({run_url})):",
+                "",
+                listed(sorted(no_runner)),
+                "",
+                "Nothing was tested there, so `main` did not move.",
+                # the same run can also hold a real failure, which has its own issue
+                "Other jobs of this run failed as well; they have their own issue, and for"
+                " them the run counts as red."
+                if failed or failed_jobs
+                else "Nothing in the code failed: the run does not count toward the circuit"
+                " breaker and there is nothing to bisect.",
+                "The next merge starts a new run; to try at once, start the workflow"
+                " Integration by hand on the branch `integration`.",
+            ]
+        )
+        if waiting is None:
+            title = "integration: a job of the full run got no runner"
+            body = f"{NO_RUNNER_MARK}\n{text}"
+            actions.append(Action("create", title=title, body=body, labels=(HUMAN,)))
+        else:
+            actions.append(Action("comment", waiting, body="Again. " + text))
     if flaky:
         seen = f"Failed, then passed on the rerun, at `{sha}` ([run]({run_url})):\n\n"
         seen = clipped(seen + listed(sorted(flaky)), BODY - 1_000)
@@ -314,7 +353,8 @@ def main() -> None:
             apply(action, repo, gh)
         return
     failed, flaky, red_legs = read_junit(sorted(Path(sys.argv[1]).rglob("*.xml")))
-    jobs = breaker.failed_jobs(settled_jobs(repo, env["RUN_ID"]))
+    settled = settled_jobs(repo, env["RUN_ID"])
+    jobs = breaker.failed_jobs(settled)
     log = subprocess.run(  # noqa: S603 (git of the runner, no shell)
         ["git", "log", "--format=%h %s", f"origin/main..{sha}"],  # noqa: S607
         check=True,
@@ -324,13 +364,16 @@ def main() -> None:
     prs = gh("pr", "list", "-R", repo, "--state", "open", "--label", FIX, "--json", "number")
     # an issue carrying both labels is listed twice and must be acted on once
     issues = {
-        issue["number"]: issue for label in (RED, FLAKES) for issue in open_issues(repo, label)
+        issue["number"]: issue
+        for label in (RED, FLAKES, HUMAN)
+        for issue in open_issues(repo, label)
     }
     actions = plan(
         failed=failed,
         flaky=flaky,
         failed_jobs=jobs,
         red_legs=red_legs,
+        no_runner=breaker.without_runner(settled),
         issues=list(issues.values()),
         fix_prs=[pr["number"] for pr in json.loads(prs)],
         window=log.splitlines(),
