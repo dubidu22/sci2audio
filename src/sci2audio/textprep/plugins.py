@@ -26,12 +26,15 @@ what a call left in reference cycles is freed before the worker returns, in the 
 unless another thread's collection took it first, and never in the job's thread; so are the
 cycles its finalizers make, as after its full collection the worker makes young ones until
 a collection finds nothing new (#961); other threads' garbage cannot fail a call that way.
-If that cannot be made sure within `PLUGIN_COLLECT_TIMEOUT`, the call fails (#804). Two
+If that cannot be made sure within `PLUGIN_COLLECT_TIMEOUT`, the call fails (#804). Three
 exceptions. Accepted on purpose (#961): while a guard worker hangs inside its collection,
 the collector frees nothing in any thread, so later calls are accepted although their
 cycles stay; failing them would fail every plugin of the job for one plugin's finalizer,
 whose step has already failed. Should that finalizer ever return, those cycles are freed in
-whichever thread collects next, which may be the job's. And a collection does not count an
+whichever thread collects next, which may be the job's. Accepted on purpose too (#961):
+once a call has failed because its finalizers kept making new cycles, what it left breeds
+in every later collection, so a later call that cannot be made sure within the limit is
+accepted, for the same reason; its cycles may stay. And a collection does not count an
 object its finalizer keeps alive: when a finalizer that does so runs in one of the young
 collections, not in the full one, the cycles it makes stay. Not covered is what
 outlives a call: the plugin's step object lives as long as the job's steps, and what the
@@ -248,6 +251,9 @@ class _Failure:
 # inside that collection the collector frees nothing in any thread, the job's included, so
 # later calls do not wait for it. One per process, as the collector is (#804).
 _hung_collection: tuple[threading.Thread, dict[str, Any]] | None = None
+# A call has failed because finalizers kept making new cycles. What it left breeds in every
+# later collection, so later calls are accepted when their repeats run out (#961).
+_breeding_failed = False
 
 
 def _in_worker[T](call: Callable[[], T], timeout: float, name: str) -> T | _Failure:
@@ -342,8 +348,10 @@ def _cycles_left(limit: float, state: dict[str, Any]) -> str | None:
     threads keep dropping seldom fall into one and cannot fail a plugin's call. Two more
     collections of any kind ended elsewhere prove the young cycles freed as well. While a
     guard worker hangs inside its collection nothing is freed anywhere, so this does not
-    wait for it (#961: the call is accepted). It gives up a little before `limit`, so that
-    its reason, not the guard's limit, ends the call.
+    wait for it (#961: the call is accepted). Once a call has failed because its finalizers
+    kept making cycles, a later call that runs out of time here is accepted: what it left
+    breeds in every collection, this thread's or another's (#961). It gives up a little
+    before `limit`, so that its reason, not the guard's limit, ends the call.
     """
     deadline = time.monotonic() + limit - min(limit / 4, 0.5)
     full_before = _full_collections()
@@ -366,11 +374,21 @@ def _cycles_left(limit: float, state: dict[str, Any]) -> str | None:
         ):
             return None
         if time.monotonic() >= deadline:
+            if _breeding_failed:
+                # what the failed call left breeds in every collection, this thread's and
+                # any other's it meets: the run-out is not this call's
+                return None
             if found:
+                _remember_breeding()
                 return "their finalizers kept making new reference cycles"
             return "another thread kept the garbage collector busy"
         if not found:
             time.sleep(0.001)  # lets the thread that is collecting finish
+
+
+def _remember_breeding() -> None:
+    global _breeding_failed
+    _breeding_failed = True
 
 
 def _collections() -> int:

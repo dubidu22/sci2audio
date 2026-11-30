@@ -359,6 +359,7 @@ def test_finalizers_that_keep_making_cycles_are_given_up(calls, breeding, monkey
     steps = steps_of("BreedingStep", timeout=5.0)
     monkeypatch.setattr(plugins, "PLUGIN_COLLECT_TIMEOUT", 0.2)
     monkeypatch.setattr(plugins, "_hung_collection", None)
+    monkeypatch.setattr(plugins, "_breeding_failed", False, raising=False)
     started = time.monotonic()
     run = run_steps(paper(), EN, steps)
     # clock-bound: the breeding never ends while the test runs; 3 s is 15 times the bound
@@ -369,6 +370,26 @@ def test_finalizers_that_keep_making_cycles_are_given_up(calls, breeding, monkey
         "not freed within 0.2 s after its call: their finalizers kept making new reference cycles"
     )
     assert plugins._hung_collection is None  # its worker ended: later calls still wait
+
+
+def test_after_a_step_whose_finalizers_breed_failed_later_calls_are_accepted(
+    calls, breeding, monkeypatch
+) -> None:
+    """The breeder's leftover cycle breeds in every later collection, so no later call's
+    repeats ever find the canary alone; failing them would fail every unrelated plugin for
+    one plugin's finalizer, whose step has already failed (#961, as for a hung collector)."""
+    breeder = steps_of("BreedingStep", timeout=5.0)  # loaded within the default bound
+    monkeypatch.setattr(plugins, "PLUGIN_COLLECT_TIMEOUT", 0.2)
+    monkeypatch.setattr(plugins, "_hung_collection", None)
+    monkeypatch.setattr(plugins, "_breeding_failed", False, raising=False)
+    [problem] = run_steps(paper(), EN, breeder).problems
+    assert problem.step == "breeding"
+    assert problem.message.endswith(
+        "not freed within 0.2 s after its call: their finalizers kept making new reference cycles"
+    )
+    others = steps_of("ZetaStep", timeout=5.0)
+    for _ in range(3):
+        assert run_steps(paper(), EN, others).problems == ()
 
 
 @pytest.fixture
