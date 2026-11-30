@@ -136,6 +136,7 @@ def test_the_bundled_ffmpeg_reads_every_cover_the_app_converts() -> None:
 
     script = (PACKAGING / "ffmpeg" / "build.sh").read_text(encoding="utf-8")
     configure = script[script.index('cd "$work/ffmpeg-$FFMPEG_VERSION"') :]
+    configure = configure[: configure.index("make -j")]
 
     def enabled(kind: str) -> set[str]:
         return set(",".join(re.findall(rf"--enable-{kind}=(\S+)", configure)).split(","))
@@ -144,9 +145,10 @@ def test_the_bundled_ffmpeg_reads_every_cover_the_app_converts() -> None:
     for suffix in audio.CONVERTED_COVERS:
         for kind, name in COVER_READERS[suffix]:
             assert name in enabled(kind), (suffix, kind, name)
-    # and the PNG it writes
+    # and the PNG it writes, from a WebP's YUV pixels too
     assert "png" in enabled("encoder")
     assert "image2" in enabled("muxer")
+    assert "scale" in enabled("filter")
 
 
 def test_the_mac_app_asks_for_the_macos_its_libraries_were_built_for() -> None:
