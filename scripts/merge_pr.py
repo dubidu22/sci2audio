@@ -5,6 +5,8 @@
 It squashes the PR into `integration` when, read at this moment, all of these hold:
 
 - the PR comes from this repository, not a fork (the owner merges those);
+- it changes no file only the owner merges: `CLAUDE.md` and everything under `.claude/`, the
+  rules and hooks agents work under;
 - it targets `integration` and is not a draft;
 - the gate is green on its head commit;
 - the circuit breaker is closed, or the PR is a fix: labelled `integration-fix` and linked
@@ -48,11 +50,13 @@ FIX = "integration-fix"
 RED = "integration-red"
 RISK = "risk:high"
 REVIEWS = 2
+OWNER_ONLY = re.compile(r"CLAUDE\.md|\.claude/.*")  # the rules and hooks agents work under
 GATE_WORKFLOW = "Gate"  # the workflow that owns that check; a like-named job elsewhere is not it
 LINK = re.compile(r"(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?):? #(\d+)\.?", re.IGNORECASE)
 REVIEW = re.compile(r"<!-- independent-review sha=([0-9a-f]{40}) reviewer=(\S+) -->")
 FIELDS = (
-    "number,isCrossRepository,isDraft,baseRefName,headRefOid,labels,body,comments,statusCheckRollup"
+    "number,isCrossRepository,isDraft,baseRefName,headRefOid,labels,body,comments,files,"
+    "statusCheckRollup"
 )
 
 PR = dict[str, object]
@@ -104,6 +108,13 @@ def refusals(
     why = []
     if pr["isCrossRepository"]:
         why.append("the PR comes from a fork: the owner merges those")
+    owners = [str(file["path"]) for file in pr["files"] if OWNER_ONLY.fullmatch(str(file["path"]))]  # type: ignore[union-attr]
+    if owners:
+        more = " and more" if len(owners) > 5 else ""
+        why.append(
+            f"the PR changes {', '.join(owners[:5])}{more}, which only the owner merges:"
+            " tell the owner it is ready"
+        )
     if pr["baseRefName"] != BASE:
         why.append(f"the PR targets {pr['baseRefName']}, not {BASE}")
     if pr["isDraft"]:

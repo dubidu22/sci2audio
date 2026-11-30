@@ -132,9 +132,11 @@ def test_ci_runs_the_check_in_the_lint_job() -> None:
     assert re.search(r"needs: \[lint\b", passed)
 
 
-def test_ci_pushes_run_on_main_and_release_branches_only() -> None:
-    """Branch governance holds the working files, so CI must never run on its pushes."""
+def test_ci_pushes_run_on_release_branches_only() -> None:
+    """Branch governance holds the working files, so CI must never run on its pushes. Since
+    the cutover main gets no push run either: it only moves to a commit the full run on
+    integration passed (docs/adr/0001)."""
     on = CI[CI.index("\non:\n") : CI.index("\npermissions:\n")]
     push = on[on.index("  push:\n") :]
-    assert re.search(r'^    branches: \[main, "release/\*\*"\]$', push, re.M)
+    assert re.search(r'^    branches: \["release/\*\*"\]$', push, re.M)
     assert "governance" not in on

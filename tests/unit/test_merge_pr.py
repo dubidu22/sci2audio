@@ -65,6 +65,7 @@ def pr(*labels: str, **changes: object) -> dict[str, object]:
         "labels": [{"name": label} for label in labels],
         "body": "A change.",
         "comments": [],
+        "files": [{"path": "src/sci2audio/textprep/links.py"}, {"path": "docs/claude/notes.md"}],
         "statusCheckRollup": [gate()],
     } | changes
 
@@ -93,6 +94,20 @@ def test_an_ordinary_pr_with_a_green_gate_merges() -> None:
 def test_a_pr_from_a_fork_is_refused() -> None:
     (why,) = refusals(pr(isCrossRepository=True))
     assert "fork" in why
+
+
+@pytest.mark.parametrize(
+    "path", ["CLAUDE.md", ".claude/rules/project.md", ".claude/hooks/owner-merge-guard.py"]
+)
+def test_a_pr_that_changes_the_rules_agents_work_under_is_the_owners_to_merge(path: str) -> None:
+    (why,) = refusals(pr(files=[{"path": "README.md"}, {"path": path}]))
+    assert path in why
+    assert "only the owner merges" in why
+
+
+def test_files_that_only_look_like_the_owners_are_not() -> None:
+    files = [{"path": "docs/CLAUDE.md"}, {"path": "src/.claude/x"}, {"path": "CLAUDE.md.bak"}]
+    assert refusals(pr(files=files)) == []
 
 
 def test_a_pr_into_main_is_refused() -> None:

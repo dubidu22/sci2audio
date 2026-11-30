@@ -6,13 +6,15 @@ status: accepted
 
 A PR waited about 12 minutes for CI at the median (30 Nov 2026: 5.5 to 25 minutes over 22 runs; the full three-system run on `main` took 13 to 26), while agents finish and review work faster than that and up to 112 PRs merged in a day. So PRs now target a branch `integration`, guarded only by a gate of the checks that take about a minute (lint, layers, types, licences, security). The full run (Linux, macOS, Windows, Python 3.13, Chromium) runs on `integration` one at a time, each run covering every PR merged since the last, and a green run fast-forwards `main` to the commit it tested. `main` is therefore the last known-good state and new work always branches from it. Decided by Colin on 30 Nov 2026.
 
-It takes effect with the cutover (#1440). Until then `CLAUDE.md` and `.claude/rules/project.md` hold as written: PRs target `main` and Colin merges them.
+It took effect with the cutover (#1440).
 
 This replaces the merge rule of D-580 as narrowed on 29 Nov 2026 (`docs/decisions/2026-11-29-1131.md`, `-2.md`) and the rule that Colin merges every PR.
 
 ## What was decided
 
 - **Who merges.** An agent always merges into `integration`, through one merge script and never a bare `gh pr merge`. Only the promotion moves `main`; it is a fast-forward by a GitHub App that is the sole bypass actor on `main`'s ruleset. The App may write repository contents and workflow files and nothing else: without the second, GitHub refuses a push that changes a file under `.github/workflows`, and `main` could not move past a CI change. Colin has no standing bypass: every agent acts as his GitHub user, so his bypass would be theirs.
+- **What stays Colin's.** He merges into `release/*`, every PR from a fork, and every PR that changes `CLAUDE.md` or `.claude/`, the rules and hooks agents work under; the merge script refuses those, and a hook stops an agent's direct merge call and points to the script.
+- **CI on a PR.** A PR into `integration` gets the gate; all of CI runs on it only when it carries the label `ci:full`, a choice for a risky change and no merge condition. CI still runs on PRs and pushes for `release/*`.
 - **`risk:high`.** Such a PR gets the gate only, plus two reviews by reviewer agents that did not write it, recorded as comments by the owner's account that end with a marker naming the head commit, one review per comment; a new push voids them. On one GitHub account this proves the reviews were recorded for that commit, not who wrote them.
 - **Fork PRs** are reviewed, fixed and merged by Colin only. The gate runs on `pull_request`, never `pull_request_target`, with a read-only token and no secrets; the App's key lives in an environment limited to `integration`.
 - **Red `integration`.** Each failing test gets one issue (`integration-red`, `ready-for-agent`), found again on a later red run; an outage gets one umbrella issue. The outage cases are a failure outside the tests, more than 10 failing tests, or a test job that failed without naming a test. Each issue lists the suspect window, the commits since `main`. The remedy is to revert the commit found by bisecting; a fix forward only when a one-line fix is plain. A green run closes the issues and any open fix PR. These issues are the one case where `ready-for-agent` is set without Colin.

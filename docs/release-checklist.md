@@ -4,7 +4,7 @@ Copy this list into the release Issue and tick each item.
 
 ## Automatic (must be green)
 
-- [ ] CI on `main` is green (`CI passed`).
+- [ ] CI on the release branch is green (`CI passed`), and the last full run on `integration` is green, so `main` holds what was merged (ADR 0001).
 - [ ] Last nightly run is green: slow tests, property tests with many examples, benchmarks.
 - [ ] No open Dependabot security alert.
 - [ ] CI, nightly and release ran on a uv-managed Python 3.12.16 or newer (each job's log says `Using CPython 3.12.x`, never an interpreter at a runner path such as `/usr/local/bin` or `hostedtoolcache`) (D-378).

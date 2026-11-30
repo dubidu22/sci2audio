@@ -197,6 +197,9 @@ pytest_add_cli_args = [
 # exceptions test_time_limit.py checks (#1020), not the rest of .claude.
 also_copy = [
     ".claude/rules/",
+    # the merge hook and its registration, which test_merge_guard_hook.py runs and reads
+    ".claude/hooks/",
+    ".claude/settings.json",
     "scripts/",
     "README.md",
     ".github/",

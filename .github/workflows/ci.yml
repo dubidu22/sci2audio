@@ -1,17 +1,24 @@
 name: CI
 
-# PRs run everything on Linux but Python 3.13; macOS, Windows and Python 3.13 join with the
-# label "ci:full", on every push to main and release/*, and on a run by hand (D-580, #1132).
+# The whole of CI. Since the cutover to integration (docs/adr/0001) it runs:
+# - as the full run on integration, called by integration.yml, on Linux, macOS and Windows and
+#   on Python 3.13: main only moves to a commit this run passed, so a push to main starts none;
+# - on a PR into release/* and on every push there, where "CI passed" is the required check;
+# - by hand, which is how the label "ci:full" tests a PR into integration on all three systems
+#   before it merges (ci-full-label.yml, D-620). A PR into integration otherwise gets the gate
+#   only (gate.yml), and a push after the label was set starts no new run: set it again.
+# A PR runs everything on Linux but Python 3.13; macOS, Windows and Python 3.13 join with the
+# label "ci:full", on every push to release/*, and on a run by hand (D-580, #1132).
 # Tags need no run here: the release workflow installs and runs the built wheel on all three
 # systems first.
 # Labels start no run here: one would cancel the run of the same commit and leave its
-# "CI passed" red (#360). Adding "ci:full" starts a run by hand on the PR's branch
-# instead (ci-full-label.yml, D-620); a push to a PR with the label tests all three.
+# "CI passed" red (#360).
 on:
   pull_request:
+    branches: ["release/**"]
     types: [opened, synchronize, reopened]
   push:
-    branches: [main, "release/**"]
+    branches: ["release/**"]
   workflow_dispatch:
   # The full run on integration (integration.yml, docs/adr/0001) is this workflow, called, so
   # it is the run a push to main gets and cannot drift from it.

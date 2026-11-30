@@ -535,8 +535,10 @@ def test_codeql_scans_the_languages_of_the_default_setup_with_the_config_file() 
     assert "          build-mode: none" in codeql
     assert "          config-file: ./.github/codeql/codeql-config.yml" in codeql
     assert '          category: "/language:${{ matrix.language }}"' in codeql
+    # main only moves by promotion (docs/adr/0001): the scan of each push there keeps the
+    # default branch's alerts current, and PRs are scanned where they go
     assert block(codeql, "  push:").strip() == "branches: [main]"
-    assert block(codeql, "  pull_request:").strip() == "branches: [main]"
+    assert block(codeql, "  pull_request:").strip() == "branches: [integration]"
     assert "schedule:" in block(codeql, "on:")
 
 
