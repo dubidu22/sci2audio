@@ -235,9 +235,9 @@ def plan(
                 " failed: the run does not count toward the circuit breaker and there is"
                 " nothing to bisect."
                 if blocking
-                else "Every other job passed, so `main` moved without it: what moved has not"
-                " run on macOS. The next run that gets a macOS runner tests it, and closes"
-                " this issue.",
+                else "Every other job passed, so `main` moves without it (the promote job of"
+                " the same run says whether it did): what moves has not run on macOS. The"
+                " next run that gets a macOS runner tests it, and closes this issue.",
                 "The next merge starts a new run; to try at once, start the workflow"
                 " Integration by hand on the branch `integration`.",
             ]

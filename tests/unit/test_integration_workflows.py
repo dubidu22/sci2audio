@@ -226,6 +226,23 @@ def test_each_leg_uploads_its_junit_file_also_when_it_failed() -> None:
     assert "pattern: junit-*" in block(FULL, "  report:")
 
 
+def test_the_legs_a_promotion_must_see_are_the_jobs_ci_runs() -> None:
+    """A leg renamed or dropped in ci.yml would otherwise stop every promotion without macOS,
+    or, the other way round, go unnoticed."""
+    names = set()
+    for job_id in ("lint", "licences", "security", "types"):
+        names.add(re.search(r"^    name: (.+)$", block(CI, f"  {job_id}:"), re.M)[1])  # type: ignore[index]
+    names |= {f"tests (ubuntu-latest, {n}/3)" for n in (1, 2, 3)}
+    names |= {"tests (windows-latest)", "tests (ubuntu-latest, py3.13)"}
+    names |= {f"browser (Linux, Chromium, {n}/3)" for n in (1, 2, 3)}
+    assert set(BREAKER.MUST_RUN) == names
+    matrix = block(CI, "  tests:")
+    for leg in ('{"os":"ubuntu-latest","shard":3}', '{"os":"windows-latest"}', '"python":"3.13"'):
+        assert leg in matrix
+    assert BREAKER.SPARE == ("tests (macos-latest)",)
+    assert '{"os":"macos-latest"}' in matrix
+
+
 def test_the_tools_know_the_jobs_that_only_follow_the_others() -> None:
     names = {
         re.search(r"^    name: (.+)$", block(FULL, f"  {job}:"), re.M)[1]  # type: ignore[index]
@@ -307,11 +324,17 @@ def test_the_promote_job_asks_whether_this_run_may_move_main_and_every_step_foll
     steps = promote.split("      - name: ")[1:]
     assert steps[0].startswith("May this run move main")
     assert "id: allowed" in steps[0]
-    assert "python3 .github/scripts/breaker.py --may-promote" in steps[0]
+    assert "python3 -I .github/scripts/breaker.py --may-promote" in steps[0]
     assert "RUN_ID: ${{ github.run_id }}" in steps[0]
+    assert "RUN_ATTEMPT: ${{ github.run_attempt }}" in steps[0]
+    assert "continue-on-error" not in steps[0]
     for step in steps[1:]:
-        gated = "steps.allowed.outputs.promote == 'true'" in step
-        assert gated or "if: failure()" in step, step.splitlines()[0]
+        (condition,) = re.findall(r"^        if: (.+)$", step, re.M)
+        gated = condition.startswith("steps.allowed.outputs.promote == 'true' && ")
+        gated = gated or condition == "steps.allowed.outputs.promote == 'true'"
+        assert gated or condition == "failure()", step.splitlines()[0]
+        assert "||" not in condition
+        assert "always()" not in condition
     assert 'git merge-base --is-ancestor origin/main "$SHA"' in promote
     assert "SHA: ${{ github.sha }}" in promote
 
@@ -332,9 +355,13 @@ def test_every_script_of_the_flows_workflows_is_one_bash_can_read(workflow: str)
         script = "\n".join(line[len(indent) + 2 :] for line in body.splitlines())
         script = re.sub(r"\$\{\{.*?\}\}", "X", script)  # what GitHub fills in before bash sees it
         read = subprocess.run(  # bash only reads the script here, it runs nothing
-            [BASH, "-n"], input=script, capture_output=True, text=True, check=False
+            # as bytes: in text mode Windows would send each line end as CR LF, which bash refuses
+            [BASH, "-n"],
+            input=script.encode(),
+            capture_output=True,
+            check=False,
         )
-        assert read.returncode == 0, read.stderr + script
+        assert read.returncode == 0, read.stderr.decode() + script
 
 
 def test_the_promotion_is_live() -> None:

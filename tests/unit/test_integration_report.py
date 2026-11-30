@@ -240,7 +240,7 @@ def test_a_job_that_got_no_runner_asks_the_owner_and_blames_no_commit() -> None:
     assert "Nothing in the code failed" in action.body
 
 
-def test_a_run_that_lacked_only_the_macos_runner_is_green_and_says_main_moved_without_it() -> None:
+def test_a_run_that_lacked_only_the_macos_runner_is_green_and_says_main_moves_without_it() -> None:
     """Decided on 30 Nov 2026: main then moves on Linux and Windows. The red issues and fix
     PRs close as after any green run; the owner's issue says what was not tested."""
     open_ones = [issue(41, REPORT.mark(TEST))]
@@ -252,7 +252,7 @@ def test_a_run_that_lacked_only_the_macos_runner_is_green_and_says_main_moved_wi
     ]
     owner = actions[-1]
     assert owner.labels == ("ready-for-human",)
-    assert "`main` moved without it" in owner.body
+    assert "`main` moves without it" in owner.body
     assert "did not move" not in owner.body
 
 
