@@ -33,8 +33,9 @@ cycles stay; failing them would fail every plugin of the job for one plugin's fi
 whose step has already failed. Should that finalizer ever return, those cycles are freed in
 whichever thread collects next, which may be the job's. Accepted on purpose too (#961):
 once a call has failed because its finalizers kept making new cycles, what it left breeds
-in every later collection, so a later call that cannot be made sure within the limit is
-accepted, for the same reason; its cycles may stay. And a collection does not count an
+in every later collection and never stops, so a later call is accepted, for the same
+reason, as soon as one young collection after its full one still finds new cycles, or when
+it cannot be made sure within the limit; its cycles may stay. And a collection does not count an
 object its finalizer keeps alive: when a finalizer that does so runs in one of the young
 collections, not in the full one, the cycles it makes stay. Not covered is what
 outlives a call: the plugin's step object lives as long as the job's steps, and what the
@@ -349,8 +350,9 @@ def _cycles_left(limit: float, state: dict[str, Any]) -> str | None:
     collections of any kind ended elsewhere prove the young cycles freed as well. While a
     guard worker hangs inside its collection nothing is freed anywhere, so this does not
     wait for it (#961: the call is accepted). Once a call has failed because its finalizers
-    kept making cycles, a later call that runs out of time here is accepted: what it left
-    breeds in every collection, this thread's or another's (#961). It gives up a little
+    kept making cycles, what it left breeds in every collection, this thread's or another's,
+    and never stops: a later call is accepted once a young repeat still finds new cycles,
+    or when it runs out of time here (#961). It gives up a little
     before `limit`, so that its reason, not the guard's limit, ends the call.
     """
     deadline = time.monotonic() + limit - min(limit / 4, 0.5)
@@ -365,6 +367,10 @@ def _cycles_left(limit: float, state: dict[str, Any]) -> str | None:
         found = gc.collect(1) if young else gc.collect()
         state["collecting"] = False
         if found == _CANARY_SIZE and young:
+            return None
+        if found and young and _breeding_failed:
+            # what the failed call left breeds in every collection and never stops, so more
+            # repeats prove nothing: the cycles found are not this call's
             return None
         if found:  # an own collection, whose finalizers may have made new cycles
             young = True

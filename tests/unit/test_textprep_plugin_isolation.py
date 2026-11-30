@@ -387,9 +387,15 @@ def test_after_a_step_whose_finalizers_breed_failed_later_calls_are_accepted(
     assert problem.message.endswith(
         "not freed within 0.2 s after its call: their finalizers kept making new reference cycles"
     )
+    # the breeding never stops, so waiting out the limit would prove nothing: a later call is
+    # accepted after its full collection and one young one
+    monkeypatch.setattr(plugins, "PLUGIN_COLLECT_TIMEOUT", 5.0)
     others = steps_of("ZetaStep", timeout=5.0)
     for _ in range(3):
+        started = time.monotonic()
         assert run_steps(paper(), EN, others).problems == ()
+        # clock-bound: well under the 4.5 s it would wait out; room for a slow full collection
+        assert time.monotonic() - started < 2
 
 
 @pytest.fixture
