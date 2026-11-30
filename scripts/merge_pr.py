@@ -16,12 +16,18 @@ The breaker is read here again because the gate ran when the PR was pushed, whic
 the breaker opened. GitHub is told the head commit that was checked (`--match-head-commit`), so
 a push between the checks and the merge stops the merge.
 
-A review comment ends with the line a reviewer subagent writes:
+A review is a comment on the PR, by the owner's account, whose last line is the one a reviewer
+subagent writes:
 
     <!-- independent-review sha=<head commit, 40 hex> reviewer=<name> -->
 
-Every agent acts as the same GitHub user, so this proves two reviews were recorded for this
-commit, not who wrote them; a new push makes both void.
+One comment is one review, so a marker quoted inside another comment counts for nothing, and
+neither does a comment by another account or a hidden one. Every agent acts as the owner's
+GitHub user, so this proves two reviews were recorded for this commit, not who wrote them; a
+new push makes both void.
+
+A fix PR names its issue on a line of its own ("Fixes #41"), as `scripts/claim_fix.py` writes
+it; a sentence that merely mentions fixing an issue does not link it.
 """
 
 from __future__ import annotations
@@ -42,7 +48,8 @@ FIX = "integration-fix"
 RED = "integration-red"
 RISK = "risk:high"
 REVIEWS = 2
-LINK = re.compile(r"\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s+#(\d+)", re.IGNORECASE)
+GATE_WORKFLOW = "Gate"  # the workflow that owns that check; a like-named job elsewhere is not it
+LINK = re.compile(r"(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?):? #(\d+)\.?", re.IGNORECASE)
 REVIEW = re.compile(r"<!-- independent-review sha=([0-9a-f]{40}) reviewer=(\S+) -->")
 FIELDS = (
     "number,isCrossRepository,isDraft,baseRefName,headRefOid,labels,body,comments,statusCheckRollup"
@@ -57,18 +64,36 @@ def labels(item: dict[str, object]) -> set[str]:
 
 
 def gate_is_green(pr: PR) -> bool:
-    checks = [c for c in pr["statusCheckRollup"] if c.get("name") == GATE]  # type: ignore[union-attr]
-    return bool(checks) and all(check.get("conclusion") == "SUCCESS" for check in checks)
+    """The gate's latest run on the head commit succeeded. A commit can carry several runs of
+    one check (a second trigger, a cancelled older run): the latest is the verdict."""
+    runs = [
+        check
+        for check in pr["statusCheckRollup"]  # type: ignore[union-attr]
+        if check.get("name") == GATE and check.get("workflowName") == GATE_WORKFLOW
+    ]
+    if not runs:
+        return False
+    latest = max(runs, key=lambda check: str(check.get("startedAt") or ""))
+    return latest.get("conclusion") == "SUCCESS"
 
 
 def reviewers(pr: PR) -> set[str]:
-    """Who reviewed the head commit, by the marker in the PR's comments."""
+    """Who reviewed the head commit: one reviewer per comment, named on its last line."""
     found = set()
     for comment in pr["comments"]:  # type: ignore[union-attr]
-        for sha, reviewer in REVIEW.findall(str(comment["body"])):
-            if sha == pr["headRefOid"]:
-                found.add(reviewer)
+        if comment.get("authorAssociation") != "OWNER" or comment.get("isMinimized"):
+            continue
+        lines = str(comment["body"]).strip().splitlines()
+        marker = REVIEW.fullmatch(lines[-1].strip()) if lines else None
+        if marker and marker[1] == pr["headRefOid"]:
+            found.add(marker[2])
     return found
+
+
+def linked(body: str) -> list[int]:
+    """The issues the PR body names on a line of their own with a closing word."""
+    found = (LINK.fullmatch(line.strip()) for line in body.splitlines())
+    return [int(match[1]) for match in found if match]
 
 
 def refusals(
@@ -85,11 +110,14 @@ def refusals(
         why.append("the PR is a draft")
     if not gate_is_green(pr):
         why.append(f"the check {GATE!r} is not green on {pr['headRefOid']}")
-    linked = [issue_of(int(number)) for number in LINK.findall(str(pr["body"]))]
-    fixes_red = any(issue["state"] == "OPEN" and RED in labels(issue) for issue in linked)
     is_fix = FIX in labels(pr)
-    if is_fix and not fixes_red:
-        why.append(f"a {FIX} PR must link an open {RED} issue (Fixes #N); none is open")
+    if is_fix:  # only a fix PR's links are read: any other PR may mention what it likes
+        issues = [issue_of(number) for number in linked(str(pr["body"]))]
+        if not any(issue["state"] == "OPEN" and RED in labels(issue) for issue in issues):
+            why.append(
+                f"a {FIX} PR must link an open {RED} issue on a line of its own (Fixes #N);"
+                " none is open"
+            )
     is_open, reason = breaker_state
     if is_open and not is_fix:
         why.append(f"the circuit breaker is open ({reason}): only a {FIX} PR may merge")
@@ -105,12 +133,15 @@ def refusals(
 
 
 def gh(*args: str) -> str:
-    return subprocess.run(  # noqa: S603 (the user's gh, no shell)
+    done = subprocess.run(  # noqa: S603 (the user's gh, no shell)
         ["gh", *args],  # noqa: S607
-        check=True,
+        check=False,
         capture_output=True,
         text=True,
-    ).stdout
+    )
+    if done.returncode:  # gh's own words: a head that moved, a conflict, an unknown issue
+        sys.exit(f"gh {' '.join(args[:2])} failed: {done.stderr.strip()}")
+    return done.stdout
 
 
 def main(

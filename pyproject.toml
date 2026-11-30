@@ -159,7 +159,10 @@ typeCheckingMode = "standard"
 [tool.pytest.ini_options]
 minversion = "9.0"
 testpaths = ["tests"]
-addopts = ["-ra", "--strict-markers"]
+# pytest-rerunfailures stays unloaded unless a run asks for it with `-p rerunfailures`: loaded, it
+# opens a loopback socket in every xdist run, and only the full run on integration reruns a test
+# (docs/adr/0001).
+addopts = ["-ra", "--strict-markers", "-p", "no:rerunfailures"]
 markers = [
     "slow: needs models, audio or the full sample corpus; runs nightly, not on every PR",
     "benchmark: speed measurement with pytest-benchmark; runs nightly",

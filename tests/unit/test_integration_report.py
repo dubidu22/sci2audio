@@ -7,6 +7,7 @@ from __future__ import annotations
 import importlib.util
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -70,7 +71,7 @@ def junit(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def test_a_test_that_passed_on_its_rerun_is_a_flake_and_not_a_failure(junit: Path) -> None:
     failed, flaky, red_legs = REPORT.read_junit([junit])
-    assert red_legs == 1
+    assert red_legs == {"pytest"}
     assert failed == {"test_sample::test_always_fails[1]"}
     assert flaky == {"test_sample::test_fails_once_then_passes"}
 
@@ -82,13 +83,14 @@ def case(name: str, failure: bool = False) -> str:
 
 def leg(tmp_path: Path, name: str, *cases: str) -> Path:
     file = tmp_path / f"{name}.xml"
-    file.write_text(f"<testsuites><testsuite>{''.join(cases)}</testsuite></testsuites>", "utf-8")
+    suite = f'<testsuite name="{name}">{"".join(cases)}</testsuite>'
+    file.write_text(f"<testsuites>{suite}</testsuites>", "utf-8")
     return file
 
 
 def test_a_test_that_ran_once_on_each_of_three_systems_is_not_a_flake(tmp_path: Path) -> None:
     files = [leg(tmp_path, system, case("test_x")) for system in ("linux", "macos", "windows")]
-    assert REPORT.read_junit(files) == (set(), set(), 0)
+    assert REPORT.read_junit(files) == (set(), set(), set())
 
 
 def test_a_test_that_fails_on_one_system_and_flakes_on_another_is_a_failure(tmp_path: Path) -> None:
@@ -96,7 +98,7 @@ def test_a_test_that_fails_on_one_system_and_flakes_on_another_is_a_failure(tmp_
         leg(tmp_path, "linux", case("test_x"), case("test_x")),
         leg(tmp_path, "windows", case("test_x"), case("test_x", failure=True)),
     ]
-    assert REPORT.read_junit(files) == ({"tests.unit.test_a::test_x"}, set(), 1)
+    assert REPORT.read_junit(files) == ({"tests.unit.test_a::test_x"}, set(), {"windows"})
 
 
 def test_an_error_in_a_fixture_counts_as_a_failure(tmp_path: Path) -> None:
@@ -118,7 +120,8 @@ def plan(**changes: object) -> list:
     }
     given |= changes
     if given["red_legs"] is None:  # by default every failed job named its failing tests
-        given["red_legs"] = len(given["failed_jobs"]) if given["failed"] else 0  # type: ignore[arg-type]
+        named = set(given["failed_jobs"]) if given["failed"] else set()  # type: ignore[call-overload]
+        given["red_legs"] = named
     return REPORT.plan(**given)
 
 
@@ -189,21 +192,71 @@ def test_a_leg_that_crashed_beside_a_leg_with_a_failing_test_is_an_umbrella_issu
     """Two test jobs failed but only one JUnit file names a failure: the other leg died before
     pytest could say why (setup, import, collection, a timeout); a test issue would hide it."""
     jobs = ["tests (ubuntu-latest, 1/3)", "tests (windows-latest)"]
-    (action,) = plan(failed={TEST}, failed_jobs=jobs, red_legs=1)
+    (action,) = plan(failed={TEST}, failed_jobs=jobs, red_legs={jobs[0]})
     assert REPORT.mark(REPORT.UMBRELLA) in action.body
-    assert "tests (windows-latest)" in action.body
+    assert "failed without naming a test:\n\n- `tests (windows-latest)`" in action.body
     assert TEST in action.body
+
+
+def test_one_leg_with_two_failing_tests_does_not_hide_a_leg_that_crashed() -> None:
+    """Counting failures would call this even; the legs are matched by name."""
+    jobs = ["tests (ubuntu-latest, 1/3)", "tests (windows-latest)"]
+    failed = {TEST, "tests.unit.test_b::test_y"}
+    (action,) = plan(failed=failed, failed_jobs=jobs, red_legs={jobs[0]})
+    assert REPORT.mark(REPORT.UMBRELLA) in action.body
+
+
+def test_a_cancelled_or_unfinished_job_is_never_a_green_run() -> None:
+    """A macOS leg that got no runner ends `cancelled`: the run closes no issue and no fix PR."""
+    jobs = [
+        {"name": "tests (macos-latest)", "status": "completed", "conclusion": "cancelled"},
+        {"name": "tests (windows-latest)", "status": "in_progress", "conclusion": None},
+        {"name": "lint and layers", "status": "completed", "conclusion": "success"},
+        {"name": "report", "status": "in_progress", "conclusion": None},
+        {"name": "promote", "status": "queued", "conclusion": None},
+    ]
+    not_passed = REPORT.breaker.failed_jobs(jobs)
+    assert not_passed == ["tests (macos-latest)", "tests (windows-latest)"]
+    actions = plan(failed_jobs=not_passed, issues=[issue(9, "other")], fix_prs=[50])
+    assert [a.kind for a in actions] == ["create"]
+    assert REPORT.mark(REPORT.UMBRELLA) in actions[0].body
+
+
+def test_the_jobs_are_read_again_until_they_have_finished() -> None:
+    running = {"name": "tests (windows-latest)", "status": "in_progress", "conclusion": None}
+    done = running | {"status": "completed", "conclusion": "failure"}
+    report = {"name": "report", "status": "in_progress", "conclusion": None}
+    answers = [[running, report], [done, report]]
+    waits: list[float] = []
+    jobs = REPORT.settled_jobs("o/r", "1", lambda _repo, _run: answers.pop(0), waits.append)
+    assert jobs == [done, report]
+    assert waits == [REPORT.WAIT]
+
+
+def test_a_huge_outage_still_fits_a_github_issue_and_keeps_the_suspect_window() -> None:
+    failed = {f"tests.unit.test_a::test_{n:05d}[{'x' * 80}]" for n in range(2000)}
+    (action,) = plan(failed=failed, failed_jobs=TESTS_JOB)
+    assert len(action.body) < 65_536
+    assert "abc1234 textprep: a change (#7)" in action.body
+    assert "scripts/claim_fix.py" in action.body
+
+
+def test_a_very_long_test_id_still_fits_a_github_title() -> None:
+    long = "tests.unit.test_a::test_x[" + "y" * 400 + "]"
+    (action,) = plan(failed={long}, failed_jobs=TESTS_JOB)
+    assert len(action.title) <= 256
+    assert REPORT.mark(long) in action.body
 
 
 def test_two_legs_that_both_name_their_failing_test_get_a_test_issue() -> None:
     jobs = ["tests (ubuntu-latest, 1/3)", "tests (windows-latest)"]
-    (action,) = plan(failed={TEST}, failed_jobs=jobs, red_legs=2)
+    (action,) = plan(failed={TEST}, failed_jobs=jobs, red_legs=set(jobs))
     assert REPORT.mark(TEST) in action.body
 
 
 def test_a_test_listed_twice_in_one_leg_whose_last_try_failed_is_no_flake(tmp_path: Path) -> None:
     file = leg(tmp_path, "linux", case("test_x"), case("test_x", failure=True))
-    assert REPORT.read_junit([file]) == ({"tests.unit.test_a::test_x"}, set(), 1)
+    assert REPORT.read_junit([file]) == ({"tests.unit.test_a::test_x"}, set(), {"linux"})
 
 
 def test_a_recurring_outage_gets_a_comment_on_the_umbrella_issue() -> None:
@@ -279,3 +332,17 @@ def test_each_action_becomes_one_gh_call() -> None:
         ("issue", "close", "5", "-R", "o/r", "--comment", "b"),
         ("pr", "close", "6", "-R", "o/r", "--comment", "b"),
     ]
+
+
+def test_no_run_reruns_a_test_until_the_full_run_on_integration_asks_for_it() -> None:
+    """The plugin is installed but unloaded by default, so the precheck, the PR run, the
+    nightly and the isolate runs still show every flake (docs/adr/0001)."""
+    settings = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    addopts = settings["tool"]["pytest"]["ini_options"]["addopts"]
+    assert addopts[addopts.index("-p") + 1] == "no:rerunfailures"
+    asked = [
+        path.name
+        for path in [*(ROOT / ".github" / "workflows").glob("*.yml"), ROOT / "scripts/precheck.sh"]
+        if "--reruns" in path.read_text(encoding="utf-8") and path.name != "integration.yml"
+    ]
+    assert asked == []

@@ -17,13 +17,17 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from collections.abc import Callable
 
 WORKFLOW = "integration.yml"
 BRANCH = "integration"
 EVENTS = ("push", "workflow_dispatch")
 NO_VERDICT = ("cancelled", "skipped")
-FAILED = ("failure", "timed_out")
+# One page of the newest finished runs. The full run goes one at a time and waiting pushes fold
+# into one, so cancelled runs are rare and two runs with a verdict are always among these.
+LATEST = 50
+PASSED = ("success", "skipped", "neutral")
 TEST_JOBS = ("tests (", "browser (")  # how the names of the jobs that run tests start
 # Jobs that only act on the others' results. None of them opens the breaker: "CI passed" fails
 # whenever a test does, `report` talks to the GitHub API, and a failed `promote` leaves
@@ -34,24 +38,29 @@ Run = dict[str, object]
 Job = dict[str, object]
 
 
-def gh_api(path: str) -> str:
-    return subprocess.run(  # noqa: S603 (gh of the runner, no shell)
-        ["gh", "api", "--paginate", "--slurp", path],  # noqa: S607
-        check=True,
+def gh_api(*args: str) -> str:
+    done = subprocess.run(  # noqa: S603 (gh of the runner, no shell)
+        ["gh", "api", *args],  # noqa: S607
+        check=False,
         capture_output=True,
         text=True,
-    ).stdout
+    )
+    if done.returncode:
+        sys.exit(f"gh api {args[-1]} failed: {done.stderr.strip()}")
+    return done.stdout
 
 
 def fetch_runs(repo: str) -> list[Run]:
     path = f"repos/{repo}/actions/workflows/{WORKFLOW}/runs"
-    pages = json.loads(gh_api(f"{path}?branch={BRANCH}&status=completed&per_page=20"))
-    return pages[0]["workflow_runs"] if pages else []
+    found = gh_api(f"{path}?branch={BRANCH}&status=completed&per_page={LATEST}")
+    return json.loads(found)["workflow_runs"]
 
 
 def fetch_jobs(repo: str, run_id: object) -> list[Job]:
-    pages = gh_api(f"repos/{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=100")
-    return [job for page in json.loads(pages) for job in page["jobs"]]
+    path = f"repos/{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=100"
+    return [
+        job for page in json.loads(gh_api("--paginate", "--slurp", path)) for job in page["jobs"]
+    ]
 
 
 def counted(runs: list[Run]) -> list[Run]:
@@ -68,10 +77,14 @@ def counted(runs: list[Run]) -> list[Run]:
 
 
 def failed_jobs(jobs: list[Job]) -> list[str]:
+    """The jobs that did not pass. A cancelled job counts: a macOS leg that never got a runner
+    ends `cancelled` in a run that ends `failure`, and nothing was tested there. So does a job
+    that has not finished when it is read, whose result is not known to be good."""
     return [
         str(job["name"])
         for job in jobs
-        if job["conclusion"] in FAILED and str(job["name"]) not in AFTER
+        if str(job["name"]) not in AFTER
+        and (job["status"] != "completed" or job["conclusion"] not in PASSED)
     ]
 
 
@@ -113,7 +126,7 @@ def state(runs: list[Run], jobs_of: Callable[[object], list[Job]]) -> tuple[bool
         return True, f"run {latest['id']} broke outside the tests: {', '.join(blamed)}"
     if len(verdicts) > 1 and verdict(verdicts[1], jobs_of)[0] != "green":
         return True, f"runs {verdicts[1]['id']} and {latest['id']} were both red"
-    return False, f"run {latest['id']} is red, the one before it was green"
+    return False, f"run {latest['id']} is red; one red run does not open the breaker"
 
 
 def read(repo: str) -> tuple[bool, str]:

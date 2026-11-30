@@ -103,6 +103,23 @@ def test_a_red_run_that_started_no_job_is_a_broken_build() -> None:
     assert "no job started" in why
 
 
+def test_a_cancelled_test_job_makes_a_run_red() -> None:
+    """A leg that never got a runner ends `cancelled` while the run ends `failure`: nothing
+    was tested there, so two such runs open the breaker."""
+    jobs = [job("tests (macos-latest)", "cancelled"), job("lint and layers", "success")]
+    assert state([run(2, "failure"), run(1, "failure")], jobs)[0] is True
+    assert state([run(2, "failure"), run(1, "success")], jobs)[0] is False
+
+
+def test_a_cancelled_job_outside_the_tests_is_a_broken_build() -> None:
+    assert state([run(1, "failure")], [job("types (pyright)", "cancelled")])[0] is True
+
+
+def test_a_skipped_job_is_not_a_failure() -> None:
+    jobs = [job("web paths", "skipped"), *TEST_FAILURE]
+    assert state([run(2, "failure"), run(1, "success")], jobs)[0] is False
+
+
 def test_a_timed_out_job_outside_the_tests_is_a_broken_build() -> None:
     jobs = [job("types (pyright)", "timed_out")]
     assert state([run(1, "failure")], jobs)[0] is True

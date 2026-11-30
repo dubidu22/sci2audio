@@ -41,6 +41,8 @@ def pr(
     commit: int | None = None,
     comment: int | None = None,
     draft: bool = True,
+    head: str = "integration-fix/other",
+    labels: tuple[str, ...] = ("integration-fix",),
 ) -> dict[str, object]:
     """An open fix PR; the numbers are minutes ago."""
     return {
@@ -49,6 +51,8 @@ def pr(
         "createdAt": ago(created),
         "commits": [] if commit is None else [{"committedDate": ago(commit)}],
         "comments": [] if comment is None else [{"createdAt": ago(comment)}],
+        "headRefName": head,
+        "labels": [{"name": label} for label in labels],
     }
 
 
@@ -106,7 +110,7 @@ class Tracker:
 
 
 def claim(tracker: Tracker) -> None:
-    CLAIM.main(["41", "--head", "fix/red-41"], tracker, lambda: NOW)
+    CLAIM.main(["41", "--head", "integration-fix/41"], tracker, lambda: NOW)
 
 
 def test_a_free_claim_opens_a_draft_fix_pr_linked_to_the_issue(
@@ -117,7 +121,7 @@ def test_a_free_claim_opens_a_draft_fix_pr_linked_to_the_issue(
     (create,) = tracker.did("pr", "create")
     assert "--draft" in create
     assert create[create.index("--base") + 1] == "integration"
-    assert create[create.index("--head") + 1] == "fix/red-41"
+    assert create[create.index("--head") + 1] == "integration-fix/41"
     assert create[create.index("--label") + 1] == "integration-fix"
     assert create[create.index("--body") + 1] == "Fixes #41"
     assert not tracker.did("pr", "close")
@@ -145,6 +149,28 @@ def test_of_two_claims_made_at_once_the_higher_numbered_closes_its_own() -> None
         claim(tracker)
     assert "PR 59" in str(stopped.value)
     assert [call[2] for call in tracker.did("pr", "close")] == ["60"]
+
+
+def test_a_rival_whose_label_has_not_arrived_yet_is_still_seen() -> None:
+    """The label can reach a new PR after the PR exists; the branch name is there at once."""
+    tracker = Tracker([], rival=pr(59, created=0, labels=()))
+    with pytest.raises(SystemExit):
+        claim(tracker)
+    assert [call[2] for call in tracker.did("pr", "close")] == ["60"]
+
+
+def test_other_open_prs_into_integration_are_no_claim() -> None:
+    tracker = Tracker([pr(50, created=1, head="issue-7-something", labels=("chore",))])
+    claim(tracker)
+    assert len(tracker.did("pr", "create")) == 1
+
+
+def test_a_branch_without_the_fix_prefix_is_refused() -> None:
+    tracker = Tracker([])
+    with pytest.raises(SystemExit) as stopped:
+        CLAIM.main(["41", "--head", "fix/red-41"], tracker, lambda: NOW)
+    assert "integration-fix/" in str(stopped.value)
+    assert not tracker.calls
 
 
 def test_a_rival_that_opened_later_does_not_take_the_claim_away() -> None:

@@ -12,8 +12,9 @@ A green run closes every such issue and every open fix PR, so a late revert cann
 the branch recovered. Tests that failed and then passed on their one rerun are noted in one
 standing issue, which feeds the quarantine rule (D-374).
 
-JUNIT_DIR holds each leg's `--junitxml` file. REPO, RUN_ID, SHA, RUN_URL and GH_TOKEN come from
-the environment. Standard library and gh only.
+JUNIT_DIR holds each leg's `--junitxml` file, its suite named after the leg's job. The report
+runs only for a run that was not cancelled: a cancelled run says nothing about the code. REPO,
+RUN_ID, SHA, RUN_URL and GH_TOKEN come from the environment. Standard library and gh only.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 from collections import Counter
 from collections.abc import Callable, Iterable
@@ -39,6 +41,11 @@ READY = "ready-for-agent"
 UMBRELLA = "umbrella"
 MANY = 10  # more failing tests than this is one outage, not that many bugs
 FLAKES_MARK = "<!-- integration-flakes -->"
+TITLE = 250  # GitHub takes 256 characters
+BODY = 60_000  # GitHub takes 65,536
+CUT = "\n\n(cut: too long for GitHub)"
+TRIES = 3  # a job that just ended can still read in_progress for a moment
+WAIT = 10  # seconds between tries
 
 Issue = dict[str, object]
 
@@ -59,9 +66,10 @@ def mark(key: str) -> str:
     return f"<!-- integration-red: {digest} -->"
 
 
-def read_junit(files: Iterable[Path]) -> tuple[set[str], set[str], int]:
-    """(failed, flaky, legs with a failure) over every leg's file; a test is its class name
-    and its name.
+def read_junit(files: Iterable[Path]) -> tuple[set[str], set[str], set[str]]:
+    """(failed, flaky, legs with a failure) over every leg's file. A test is its class name and
+    its name; a leg is its <testsuite> name, which each job sets to its own job name
+    (`junit_suite_name`), so a file can be matched to the job that wrote it.
 
     pytest-rerunfailures writes a rerun test as a second <testcase> of the same name: both
     without <failure> when the rerun passed, the last with one when it failed again. So a test
@@ -72,19 +80,23 @@ def read_junit(files: Iterable[Path]) -> tuple[set[str], set[str], int]:
     """
     failed: set[str] = set()
     rerun: set[str] = set()
-    red_legs = 0
+    red_legs: set[str] = set()
     for file in files:
         tries: Counter[str] = Counter()
-        failed_here = False
-        for case in ET.parse(file).getroot().iter("testcase"):  # noqa: S314
-            test = f"{case.get('classname')}::{case.get('name')}"
-            tries[test] += 1
-            if case.find("failure") is not None or case.find("error") is not None:
-                failed.add(test)
-                failed_here = True
-        red_legs += failed_here
+        for suite in ET.parse(file).getroot().iter("testsuite"):  # noqa: S314
+            for case in suite.iter("testcase"):
+                test = f"{case.get('classname')}::{case.get('name')}"
+                tries[test] += 1
+                if case.find("failure") is not None or case.find("error") is not None:
+                    failed.add(test)
+                    red_legs.add(str(suite.get("name")))
         rerun |= {test for test, count in tries.items() if count > 1}
     return failed, rerun - failed, red_legs
+
+
+def clipped(text: str, limit: int) -> str:
+    """GitHub refuses a longer title or body, and a large outage is when the list is long."""
+    return text if len(text) <= limit else text[: limit - len(CUT)] + CUT
 
 
 def listed(items: Iterable[str]) -> str:
@@ -96,7 +108,9 @@ def red_body(key: str, what: str, window: list[str], sha: str, run_url: str) -> 
     return "\n".join(
         [
             mark(key),
-            what,
+            # the list of failures is the part that can grow without end; the window and the
+            # steps below it must survive the cut
+            clipped(what, BODY - 10_000),
             "",
             f"Red commit: `{sha}` ([run]({run_url}))",
             "",
@@ -126,7 +140,7 @@ def plan(
     failed: set[str],
     flaky: set[str],
     failed_jobs: list[str],
-    red_legs: int,
+    red_legs: set[str],
     issues: list[Issue],
     fix_prs: list[int],
     window: list[str],
@@ -135,10 +149,11 @@ def plan(
 ) -> list[Action]:
     """What to write to the tracker. `issues` are the open ones labelled RED or FLAKES.
 
-    `failed_jobs` are the run's failed jobs as GitHub reports them and `red_legs` the number of
-    JUnit files that name a failure. A test job that failed without such a file (it crashed in
-    setup, at import or collection, timed out, or failed in a later step) is a failure no test
-    issue would show, so the run then gets the umbrella issue, whatever other legs reported.
+    `failed_jobs` are the run's jobs that did not pass, as GitHub reports them, and `red_legs`
+    the jobs whose JUnit file names a failure. A test job that failed without such a file (it
+    crashed in setup, at import or collection, was cancelled, timed out, or failed in a later
+    step) is a failure no test issue would show, so the run then gets the umbrella issue,
+    whatever other legs reported.
     """
     actions: list[Action] = []
     if not failed and not failed_jobs:
@@ -149,13 +164,16 @@ def plan(
         actions += [Action("close_pr", number, body=late) for number in sorted(fix_prs)]
     else:
         outside = [name for name in failed_jobs if not breaker.is_test_job(name)]
-        silent = len(failed_jobs) - len(outside) > red_legs
+        silent = [n for n in failed_jobs if breaker.is_test_job(n) and n not in red_legs]
         if outside or silent or len(failed) > MANY:
             what = "\n\n".join(
                 part
                 for part in (
                     "The full run on `integration` is broken as a whole.",
                     "Failed jobs:\n\n" + listed(sorted(failed_jobs)) if failed_jobs else "",
+                    "Of these, failed without naming a test:\n\n" + listed(sorted(silent))
+                    if silent
+                    else "",
                     f"Failing tests ({len(failed)}):\n\n" + listed(sorted(failed))
                     if failed
                     else "",
@@ -172,12 +190,13 @@ def plan(
             body = red_body(key, what, window, sha, run_url)
             number = find(issues, mark(key))
             if number is None:
+                title = clipped(title, TITLE)
                 actions.append(Action("create", title=title, body=body, labels=(RED, READY)))
             else:
                 actions.append(Action("comment", number, body="Red again.\n\n" + body))
     if flaky:
         seen = f"Failed, then passed on the rerun, at `{sha}` ([run]({run_url})):\n\n"
-        seen += listed(sorted(flaky))
+        seen = clipped(seen + listed(sorted(flaky)), BODY - 1_000)
         number = find(issues, FLAKES_MARK)
         if number is None:
             intro = "Tests that failed once and passed on their rerun on `integration` (D-374)."
@@ -190,12 +209,15 @@ def plan(
 
 
 def gh(*args: str) -> str:
-    return subprocess.run(  # noqa: S603 (gh of the runner, no shell)
+    done = subprocess.run(  # noqa: S603 (gh of the runner, no shell)
         ["gh", *args],  # noqa: S607
-        check=True,
+        check=False,
         capture_output=True,
         text=True,
-    ).stdout
+    )
+    if done.returncode:
+        sys.exit(f"gh {' '.join(args[:2])} failed: {done.stderr.strip()}")
+    return done.stdout
 
 
 def apply(action: Action, repo: str, run: Callable[..., str] = gh) -> None:
@@ -224,11 +246,28 @@ def open_issues(repo: str, label: str) -> list[Issue]:
     ]
 
 
+def settled_jobs(
+    repo: str,
+    run_id: str,
+    get: Callable[[str, object], list[breaker.Job]] = breaker.fetch_jobs,
+    wait: Callable[[float], None] = time.sleep,
+) -> list[breaker.Job]:
+    """The run's jobs once every job this report waits for has finished. One still running
+    after the last try is left as it reads, and so counts as not passed."""
+    jobs = get(repo, run_id)
+    for _ in range(TRIES - 1):
+        if all(job["status"] == "completed" or job["name"] in breaker.AFTER for job in jobs):
+            break
+        wait(WAIT)
+        jobs = get(repo, run_id)
+    return jobs
+
+
 def main() -> None:
     env = os.environ
     repo, sha = env["REPO"], env["SHA"]
     failed, flaky, red_legs = read_junit(sorted(Path(sys.argv[1]).rglob("*.xml")))
-    jobs = breaker.failed_jobs(breaker.fetch_jobs(repo, env["RUN_ID"]))
+    jobs = breaker.failed_jobs(settled_jobs(repo, env["RUN_ID"]))
     log = subprocess.run(  # noqa: S603 (git of the runner, no shell)
         ["git", "log", "--format=%h %s", f"origin/main..{sha}"],  # noqa: S607
         check=True,
@@ -236,12 +275,16 @@ def main() -> None:
         text=True,
     ).stdout
     prs = gh("pr", "list", "-R", repo, "--state", "open", "--label", FIX, "--json", "number")
+    # an issue carrying both labels is listed twice and must be acted on once
+    issues = {
+        issue["number"]: issue for label in (RED, FLAKES) for issue in open_issues(repo, label)
+    }
     actions = plan(
         failed=failed,
         flaky=flaky,
         failed_jobs=jobs,
         red_legs=red_legs,
-        issues=open_issues(repo, RED) + open_issues(repo, FLAKES),
+        issues=list(issues.values()),
         fix_prs=[pr["number"] for pr in json.loads(prs)],
         window=log.splitlines(),
         sha=sha,

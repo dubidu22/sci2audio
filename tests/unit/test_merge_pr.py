@@ -32,8 +32,27 @@ CLOSED = (False, "run 1 is green")
 OPEN = (True, "runs 1 and 2 were both red")
 
 
-def review(reviewer: str, sha: str = HEAD) -> dict[str, object]:
-    return {"body": f"Looks right.\n\n<!-- independent-review sha={sha} reviewer={reviewer} -->"}
+def marker(reviewer: str, sha: str = HEAD) -> str:
+    return f"<!-- independent-review sha={sha} reviewer={reviewer} -->"
+
+
+def review(reviewer: str, sha: str = HEAD, **changes: object) -> dict[str, object]:
+    return {
+        "body": f"Looks right.\n\n{marker(reviewer, sha)}\n",
+        "authorAssociation": "OWNER",
+        "isMinimized": False,
+    } | changes
+
+
+def gate(
+    conclusion: str | None = "SUCCESS", started: str = "2026-12-01T10:00:00Z", **changes: object
+):
+    return {
+        "name": "gate passed",
+        "workflowName": "Gate",
+        "conclusion": conclusion,
+        "startedAt": started,
+    } | changes
 
 
 def pr(*labels: str, **changes: object) -> dict[str, object]:
@@ -46,7 +65,7 @@ def pr(*labels: str, **changes: object) -> dict[str, object]:
         "labels": [{"name": label} for label in labels],
         "body": "A change.",
         "comments": [],
-        "statusCheckRollup": [{"name": "gate passed", "conclusion": "SUCCESS"}],
+        "statusCheckRollup": [gate()],
     } | changes
 
 
@@ -89,9 +108,12 @@ def test_a_draft_is_refused() -> None:
     "checks",
     [
         [],
-        [{"name": "gate passed", "conclusion": "FAILURE"}],
-        [{"name": "gate passed", "conclusion": None, "status": "IN_PROGRESS"}],
-        [{"name": "CI passed", "conclusion": "SUCCESS"}],
+        [gate("FAILURE")],
+        [gate(None, status="IN_PROGRESS")],
+        [gate(name="CI passed")],
+        [gate(workflowName="Some other workflow")],
+        [gate("SUCCESS", "2026-12-01T10:00:00Z"), gate("FAILURE", "2026-12-01T10:05:00Z")],
+        [gate("SUCCESS", "2026-12-01T10:00:00Z"), gate(None, "2026-12-01T10:05:00Z")],
         [{"context": "some status", "state": "SUCCESS"}],
     ],
 )
@@ -99,6 +121,16 @@ def test_a_missing_red_or_running_gate_is_refused(checks: list[dict[str, object]
     (why,) = refusals(pr(statusCheckRollup=checks))
     assert "gate passed" in why
     assert HEAD in why
+
+
+def test_the_latest_run_of_the_gate_decides_when_a_commit_carries_several() -> None:
+    """A second trigger can leave a cancelled or skipped run of the same check behind."""
+    checks = [
+        gate("CANCELLED", "2026-12-01T10:00:00Z"),
+        gate("SUCCESS", "2026-12-01T10:05:00Z"),
+        gate("SKIPPED", "2026-12-01T09:00:00Z"),
+    ]
+    assert refusals(pr(statusCheckRollup=checks)) == []
 
 
 def test_an_ordinary_pr_is_refused_while_the_breaker_is_open() -> None:
@@ -115,6 +147,29 @@ def test_a_fix_for_an_open_red_issue_merges_while_the_breaker_is_open() -> None:
 def test_the_link_reads_every_closing_word(word: str) -> None:
     fix = pr("integration-fix", body=f"{word} #41")
     assert refusals(fix, OPEN, issues(n41=("OPEN", "integration-red"))) == []
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "This does not fix #41",
+        "Fixes #41 and more",
+        "See also: it never closes #41, sadly.",
+        "> Fixes #41 (quoted from the issue) and so on",
+    ],
+)
+def test_a_sentence_that_mentions_the_issue_is_no_link(body: str) -> None:
+    fix = pr("integration-fix", body=body)
+    assert len(refusals(fix, OPEN, issues(n41=("OPEN", "integration-red")))) == 1
+
+
+def test_the_links_of_an_ordinary_pr_are_never_looked_up() -> None:
+    """Its body may name any issue, also one that does not exist."""
+
+    def never(number: int) -> dict[str, object]:
+        raise AssertionError(f"issue {number} was looked up")
+
+    assert MERGE.refusals(pr(body="Fixes #99999"), CLOSED, never) == []
 
 
 def test_the_fix_label_alone_does_not_pass_an_open_breaker() -> None:
@@ -142,6 +197,27 @@ def test_a_risk_high_pr_needs_two_reviews_of_its_head_commit() -> None:
 def test_two_comments_by_one_reviewer_are_one_review() -> None:
     (why,) = refusals(pr("risk:high", comments=[review("one"), review("one")]))
     assert "found: one" in why
+
+
+def test_two_markers_in_one_comment_are_one_review_at_most() -> None:
+    both = {"body": f"> {marker('one')}\n\n`{marker('two')}`", "authorAssociation": "OWNER"}
+    assert len(refusals(pr("risk:high", comments=[both]))) == 1
+    last = {"body": f"{marker('one')}\n{marker('two')}", "authorAssociation": "OWNER"}
+    (why,) = refusals(pr("risk:high", comments=[last]))
+    assert "found: two" in why
+
+
+def test_a_marker_quoted_in_another_comment_is_no_review() -> None:
+    quoting = {"body": f"> {marker('two')}", "authorAssociation": "OWNER"}
+    replying = {"body": f"As {marker('two')} said, fine.", "authorAssociation": "OWNER"}
+    comments = [review("one"), quoting, replying]
+    assert len(refusals(pr("risk:high", comments=comments))) == 1
+
+
+def test_a_review_by_another_account_or_a_hidden_one_does_not_count() -> None:
+    stranger = review("two", authorAssociation="NONE")
+    hidden = review("two", isMinimized=True)
+    assert len(refusals(pr("risk:high", comments=[review("one"), stranger, hidden]))) == 1
 
 
 def test_a_review_of_an_older_commit_does_not_count() -> None:
