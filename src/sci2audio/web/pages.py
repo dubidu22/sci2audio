@@ -1773,6 +1773,8 @@ def captures_page(
         ],
         export_count=counts[kind],
         export_folder=str(saved.output_folder or state.config.output_folder),
+        # Save as… (#1049): the app window's save dialog, else a download in the browser
+        save_as="download" if state.save_dialog is None else "dialog",
         summary=s(
             "captures.summary",
             count=s("captures.count", n=total),

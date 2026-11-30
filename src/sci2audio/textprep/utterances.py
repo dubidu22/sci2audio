@@ -789,7 +789,7 @@ def _readings(language: str) -> re.Pattern[str] | None:
     for unit in listed.units if listed else ():
         phrases.update((unit.singular, unit.plural))
     phrases.update(statistics.signs.values(), statistics.arrows.values(), statistics.names)
-    phrases.update(numbers.joined)
+    phrases.update(numbers.joined, statistics.joined)
     # each a whole match, bounded by what is not a letter or digit
     whole = [re.escape(phrase) for phrase in phrases if " " in phrase]
     if out_of := numbers.signs.get("/"):

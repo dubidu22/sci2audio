@@ -20,7 +20,9 @@ is changes, and in a way a reader can undo:
   has its line breaks written as spaces.
 
 An existing file is never replaced unless the caller says so (`overwrite`): the interface
-asks the person first. The file is written whole or not at all (`files`).
+asks the person first. The file is written whole or not at all (`files`). A file the person
+chose in the system's save dialog (`save_captures`, #1049) is replaced, since that dialog
+asked them first.
 """
 
 from __future__ import annotations
@@ -302,4 +304,26 @@ def export_captures(
     if not overwrite and (target.exists() or target.is_symlink()):
         raise FileExistsError(errno.EEXIST, "the file is there already", str(target))
     write_bytes_atomically(target, export_text(form, list(documents), labels), overwrite=overwrite)
+    return target
+
+
+def save_captures(
+    target: Path,
+    form: ExportFormat,
+    documents: Iterable[ExportedDocument],
+    *,
+    labels: ExportLabels = ENGLISH,
+) -> Path:
+    """Write `documents` as `target`, the file the person chose in the system's save dialog
+    (#1049), the whole file or nothing, with the bytes `export_captures` writes. The dialog
+    asked before it answered a file that is there, so that file is replaced.
+
+    Raises IsADirectoryError if `target` is a folder (never replaced), NotADirectoryError
+    if its folder is not there, OSError if writing fails (no partial file is left, and a
+    file being replaced stays as it was)."""
+    if target.is_dir():
+        raise IsADirectoryError(errno.EISDIR, "a folder has the file's name", str(target))
+    if not target.parent.is_dir():
+        raise NotADirectoryError(errno.ENOTDIR, "not a folder", str(target.parent))
+    write_bytes_atomically(target, export_text(form, list(documents), labels), overwrite=True)
     return target

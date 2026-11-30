@@ -1,4 +1,4 @@
-# ruff: noqa: RUF001
+# ruff: noqa: RUF001, RUF003
 # (the minus sign is one of the signs next to the arrows)
 """A long double arrow printed as "=" and an arrow (#590): one arrow in both languages, on
 both runs. The voices read "=⇒" as "equals" ("gleich"), which flips the meaning. Between two
@@ -9,7 +9,7 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 
 from sci2audio.core import BlockKind, apply_edits
-from sci2audio.testing import make_document, rebuilt_from_script
+from sci2audio.testing import check_text_step, make_document, rebuilt_from_script
 from sci2audio.textprep import Category, StatisticsStep, StepContext, run_steps, spoken_text
 
 
@@ -278,3 +278,231 @@ def test_an_arrow_between_symbols_is_still_read(language: str, printed: str, sai
     first, second = first_and_second_run(printed, language)
     assert first == said
     assert second == first
+
+
+# ---- #845: a derivation step of a grammar ----------------------------------------------------
+
+_NAMES_EN = "A derivation rewrites one symbol at a time."
+_NAMES_DE = "Eine Ableitung ersetzt ein Symbol nach dem anderen."
+
+
+def runs_in_a_derivation(text: str, language: str, names: str | None = None) -> tuple[str, str]:
+    """`first_and_second_run` of `text` after a block that names a derivation."""
+    if names is None:
+        names = _NAMES_DE if language == "de" else _NAMES_EN
+    blocks = [(BlockKind.PARAGRAPH, names), (BlockKind.PARAGRAPH, text)]
+    document = make_document(blocks, language)
+    context = StepContext(language)
+    first = run_steps(document, context, strict=True)
+    assert not first.problems
+    second = run_steps(rebuilt_from_script(document, first.script()), context, strict=True)
+    return spoken_text(first.script()), spoken_text(second.script())
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("en", "Then S ⇒ NP VP ⇒ Det N VP.", "Then S derives NP VP derives Det N VP."),
+        ("en", "the rule p(αXγ ⇒ αβγ) applies", "the rule p(αXγ derives αβγ) applies"),
+        ("en", "So S ⇒ aSb ⇒ aabb.", "So S derives aSb derives aabb."),  # a chain
+        ("en", "So S =⇒ NP VP.", "So S derives NP VP."),  # a pieced arrow
+        ("en", "we seek p(S ∗⇒ w) here", "we seek p(S derives in several steps w) here"),
+        ("en", "So α *⇒ β.", "So α derives in several steps β."),
+        ("de", "Dann gilt S ⇒ NP VP ⇒ Det N VP.", "Dann gilt S ergibt NP VP ergibt Det N VP."),
+        ("de", "Also gilt α ∗⇒ β hier.", "Also gilt α ergibt in mehreren Schritten β hier."),
+    ],
+)  # fmt: skip
+def test_an_arrow_between_symbol_strings_in_a_derivation_derives(
+    language: str, printed: str, said: str
+) -> None:
+    first, second = runs_in_a_derivation(printed, language)
+    assert first.endswith(said)
+    assert second == first
+
+
+@pytest.mark.parametrize(
+    ("language", "printed"),
+    [
+        ("en", "So training ⇒ inference."),  # between prose words
+        ("en", "So training ⇒ X holds."),  # a symbol on one side only
+        ("en", "So e.g. ⇒ S."),  # an abbreviation read as words: "for example ⇒ S"
+        ("en", "If x > 0 ⇒ y holds."),  # beside a number
+        ("en", "So (a) ⇒ b."),  # beside a bracket
+        ("en", "So A ⇐ B and A ⇔ B."),  # other arrows (out of scope)
+        ("de", "Also regnet ⇒ nass."),
+        ("de", "Wenn x > 0 ⇒ y gilt."),
+    ],
+)
+def test_an_arrow_in_a_derivation_not_between_symbol_strings_keeps_its_logic_words(
+    language: str, printed: str
+) -> None:
+    with_names, _ = runs_in_a_derivation(printed, language)
+    without, _ = first_and_second_run(printed, language)
+    assert with_names.endswith(without)
+    assert "derives" not in without
+    assert "ergibt" not in without
+
+
+@pytest.mark.parametrize(
+    ("language", "printed"),
+    [
+        ("en", "We write ∗⇒ for the closure."),
+        ("en", "and ∗⇒ is the closure over steps."),
+        ("en", "so α∗ ⇒ β."),  # the star is α's
+        ("en", "so (ab)∗ ⇒ β."),  # the group's
+        ("de", "Wir schreiben ∗⇒ für den Abschluss."),
+        ("en", "the relation ∗⇒ holds."),
+        ("en", "let ∗⇒ be the closure."),
+        ("en", "training ∗⇒ inference."),
+        ("de", "sei ∗⇒ der Abschluss."),
+        ("de", "bezeichnet ∗⇒ den Abschluss."),
+    ],
+)
+def test_a_named_starred_arrow_stays_as_printed(language: str, printed: str) -> None:
+    first, second = runs_in_a_derivation(printed, language)
+    assert first.endswith(printed)
+    assert second == first
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("en", "so the closure ∗⇒ the result.", "so the closure ∗⇒ the result."),
+        ("en", "So e.g. ∗⇒ x.", "So for example ∗⇒ x."),  # "for example" is no symbol
+        ("en", "So S ∗⇒[1] NP.", "So S derives in several steps NP."),  # the citation goes
+        ("en", "In a derivation, S ∗⇒ aSb ⇒ aabb.",
+         "In a derivation, S derives in several steps aSb derives aabb."),  # a chain
+        ("de", "Also z. B. ∗⇒ x hier.", "Also zum Beispiel ∗⇒ x hier."),
+    ],
+)  # fmt: skip
+def test_a_starred_arrow_is_judged_on_the_words_a_second_run_sees(
+    language: str, printed: str, said: str
+) -> None:
+    """A starred arrow derives between symbol strings as a plain one does, judged on the words
+    a second run sees beside it; elsewhere it stays as printed on both runs."""
+    first, second = runs_in_a_derivation(printed, language)
+    assert first.endswith(said)
+    assert second == first
+
+
+@pytest.mark.parametrize(
+    ("language", "names"),
+    [
+        ("en", "We derived the bound."),  # "derived" names any result
+        ("en", "Its derivative is zero."),
+        ("en", "We derive it."),
+        ("en", "The name derives from Latin."),  # "derives" names an origin too
+        ("de", "Wir leiten es her."),
+    ],
+)
+def test_without_a_derivation_named_the_arrow_implies(language: str, names: str) -> None:
+    first, second = runs_in_a_derivation("Then S ⇒ NP VP.", language, names)
+    said = "daraus folgt" if language == "de" else "implies"
+    assert first.endswith(f"Then S {said} NP VP.")
+    assert second == first
+
+
+@pytest.mark.parametrize(
+    ("language", "names"),
+    [
+        ("en", "The derivations end."),
+        ("en", "Derivation"),  # a heading
+        ("en", "DERIVATIONS"),  # any case
+        ("en", "A self-\nderivation ends."),  # inside a word, split at a line end
+        ("en", "The CFG-\nderivations end."),
+        ("en", "A deriv\u200bation ends."),  # an invisible character the characters step drops
+        ("en", "A deriva-\ntion ends."),  # split at a line end, joined by the hyphens step
+        ("en", "A deriva\u00adtion ends."),
+        ("de", "Der Ableitungsschritt endet."),
+        ("de", "Eine Linksableitung endet."),
+        ("de", "ABLEITUNGEN"),
+        ("de", "Eine Ablei\u200btung endet."),
+    ],
+)
+def test_a_derivation_named_anywhere_in_the_document_is_the_signal(
+    language: str, names: str
+) -> None:
+    first, second = runs_in_a_derivation("Then S ⇒ NP VP.", language, names)
+    said = "ergibt" if language == "de" else "derives"
+    assert first.endswith(f"Then S {said} NP VP.")
+    assert second == first
+
+
+def test_a_derivation_named_only_in_furniture_is_no_signal() -> None:
+    document = make_document(
+        [(BlockKind.FURNITURE, "Derivation trees"), (BlockKind.PARAGRAPH, "Then S ⇒ NP VP.")]
+    )
+    edits = StatisticsStep().find(document, StepContext("en"))
+    assert [edit.replacement for edit in edits] == [" implies "]
+
+
+def test_a_starred_arrow_edit_quotes_the_star_with_the_arrow() -> None:
+    document = make_document(
+        [(BlockKind.PARAGRAPH, _NAMES_EN), (BlockKind.PARAGRAPH, "So α ∗⇒ β.")], "en"
+    )
+    [edit] = StatisticsStep().find(document, StepContext("en"))
+    assert document.text_of(edit.span) == " ∗⇒ "
+    assert edit.replacement == " derives in several steps "
+    assert edit.reason == '"∗⇒" read as "derives in several steps"'
+
+
+# an abbreviation read as words only before an arrow and a citation only after one: elsewhere
+# they meet signs that read differently on a second run, arrow or none (#1408, #1409)
+_DERIVATION_PIECES = [*_PIECES, "S", "NP", "VP", "Det", "αXγ", "aab", "X", "∗⇒", "*⇒", "∗", "(S",
+                      "e.g. ∗⇒", "z. B. ∗⇒", "e.g. ⇒", "∗⇒[1]", "∗⇒ [2, 3]", "⇒[1]"]  # fmt: skip
+
+
+# a soft hyphen at a line end before a citation the citations step removes reads differently
+# on a second run, arrow or none (#1407)
+_DERIVATION_GAPS = [gap for gap in _GAPS if gap != "\u00ad\n"]
+
+
+@st.composite
+def derivation_texts(draw: st.DrawFn) -> str:
+    parts = []
+    for _ in range(draw(st.integers(1, 10))):
+        parts += [
+            draw(st.sampled_from(_DERIVATION_PIECES)),
+            draw(st.sampled_from(_DERIVATION_GAPS)),
+        ]
+    return "".join(parts)
+
+
+@given(derivation_texts(), st.sampled_from(["en", "de"]))
+@example("S ∗⇒ NP ⇒ aab", "en")
+@example("(S ∗⇒\u00adDet", "de")
+@example("A ∗⇒[1]∗⇒[1]A", "en")
+@example(
+    "In a derivation, S ∗⇒ aSb ⇒ aabb.", "en"
+)  # a starred arrow starts a chain  # the second star follows a removed citation
+@example("So e.g. ∗⇒ x.", "en")  # the abbreviation's words are an operand
+@example("So S ∗⇒[1] NP.", "en")  # the citation goes, NP is the operand
+@example("Also z. B. ∗⇒ x.", "de")
+def test_arrows_in_a_derivation_read_the_same_on_a_second_run(text: str, language: str) -> None:
+    """D-577 for #845: the signal and the symbol strings depend on nothing a first run
+    changes."""
+    first, second = runs_in_a_derivation(text, language)
+    assert second == first
+
+
+_NAMES = ["A derivation ends.", "A self-\nderivation ends.", "A deriv\u200bation ends.",
+          "A deriva\u00adtion ends.", "A deriva-\ntion ends.", "DERIVATION", "It derives.",
+          "Eine Ablei\u200btung endet.", "Eine Ablei-\ntung endet.", "ABLEITUNG",
+          "Es endet."]  # fmt: skip
+
+
+@given(st.sampled_from(_NAMES), derivation_texts(), st.sampled_from(["en", "de"]))
+@example("A self-\nderivation ends.", "So S ∗⇒ NP.", "en")  # the word split at a line end
+@example("A deriv\u200bation ends.", "So S ∗⇒ NP.", "en")
+@example("Eine Ablei\u200btung endet.", "Also S ∗⇒ NP.", "de")
+def test_the_signal_reads_the_same_on_a_second_run(names: str, text: str, language: str) -> None:
+    """The signal is searched as a second run reads the block (#845)."""
+    first, second = runs_in_a_derivation(text, language, names)
+    assert second == first
+
+
+@given(derivation_texts(), st.sampled_from(["en", "de"]))
+def test_the_step_keeps_the_contract_in_a_derivation(text: str, language: str) -> None:
+    names = _NAMES_DE if language == "de" else _NAMES_EN
+    document = make_document([(BlockKind.PARAGRAPH, names), (BlockKind.PARAGRAPH, text)], language)
+    check_text_step(StatisticsStep(), [document], allow_ask=False)

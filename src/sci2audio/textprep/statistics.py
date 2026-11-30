@@ -1,4 +1,4 @@
-# ruff: noqa: RUF001, RUF002
+# ruff: noqa: RUF001, RUF002, RUF003
 # (minus signs, dashes, primes and math letters are what these rules are about)
 """Statistics read as words (TP-11, #67): operators, degrees of freedom, R², CI, OR.
 
@@ -22,7 +22,8 @@ printed; the numbers themselves stay digits for the voice (D-176).
   on its line before it, or without one after it (a list bullet, a figure label), is left as
   printed, and so is one the text names ("where ⇒ marks", "The arrow ⇒ denotes", #867);
   lowercase operands are read like any others ("ab ⇒ ba", "training ⇒ inference"); code
-  blocks are never read here.
+  blocks are never read here. In a document that names a derivation, "⇒" between symbol
+  strings reads "derives" and the starred "∗⇒" "derives in several steps" (#845).
 
 The step's edits and its readings (`find_readings`), which the other steps learn of it through
 the readings module (#1107), come from the same rules; so do the words it says for its signs
@@ -38,7 +39,7 @@ from functools import partial
 from types import MappingProxyType
 
 from sci2audio.core import Block, Document, Edit
-from sci2audio.textprep.characters import ACCENTS, unread_accents
+from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN, unread_accents
 from sci2audio.textprep.footnotes import unread_marks
 from sci2audio.textprep.furniture import hidden_removals, read_around
 from sci2audio.textprep.links import link_removals
@@ -67,6 +68,8 @@ from sci2audio.textprep.readings import Reading, Words, ending_at, readings_of
 from sci2audio.textprep.statistics_de import (
     ARROWS_DE,
     ARTICLES_DE,
+    DERIVATION_DE,
+    DERIVES_DE,
     NAMED_AFTER_DE,
     NAMED_BEFORE_DE,
     OPERATORS_DE,
@@ -145,6 +148,19 @@ _NAMED_AFTER = frozenset(
     {"denotes", "denote", "marks", "mark", "stands", "stand", "means", "represents",
      "indicates", "is"}
 )  # fmt: skip
+# ... but where the document names a derivation, "⇒" between two symbol strings is a
+# derivation step of a grammar (#845): "S ⇒ NP VP" derives, and the starred arrow, printed
+# before it ("α ∗⇒ β", its closure), derives in several steps; elsewhere it keeps "implies"
+DERIVES = {"⇒": "derives", "∗⇒": "derives in several steps"}
+# what names a derivation: "derivation" in any word and any case ("derivations",
+# "self-derivation", "DERIVATIONS"); not "derive", "derived" or "derives", which name any
+# result or origin ("we derive the bound", "the name derives from Latin")
+_DERIVATION = re.compile("derivation", re.IGNORECASE)
+# what splits a word that a second run sees whole: a line-end hyphen, which the hyphens step
+# joins or keeps, a soft hyphen and an invisible character, which the characters step drops
+_SPLIT = re.compile("-\n|[" + re.escape("".join(sorted({*INVISIBLE, SOFT_HYPHEN}))) + "]")
+_STARS = "∗*"  # the star of a starred arrow, glued before it
+_SYMBOL_REACH = 2  # the words looked at on each side of an arrow for a symbol
 # an arrow or an operator; the arrow first, so "=⇒" is one arrow and not "="
 _SIGN = re.compile(f"(?P<arrow>{DOUBLE_ARROW})|{_OPERATOR.pattern}")
 # what ends an operand before an arrow: not a sign this step reads, unless it was read (a sign
@@ -192,6 +208,7 @@ _WORDS = Words(
     arrows=MappingProxyType(ARROWS),
     names=_SQUARED_WORDS | {*_CI_WORDS, _ODDS_RATIO_WORDS},
     squared=_SQUARED_WORDS,
+    joined=frozenset(said for said in DERIVES.values() if " " in said),
 )
 
 # S4: confidence intervals
@@ -214,7 +231,9 @@ class StatisticsStep(TextStep):
     stage = Stage.INLINE
 
     def find(self, document: Document, context: StepContext) -> list[Edit]:
-        find = partial(_found, language=context.language)
+        find = partial(
+            _found, language=context.language, derivation=names_derivation(document, context)
+        )
         marks = unread_marks(document, context)  # read as a second run reads, without them
         hidden: dict[int, list[tuple[int, int]]] | None = None
         edits = []
@@ -269,6 +288,24 @@ def _is_german(language: str) -> bool:
     return language.split("-", 1)[0].lower() == "de"
 
 
+def names_derivation(document: Document, context: StepContext) -> bool:
+    """True if a block the step reads names a derivation ("derivation", "Ableitung", in any
+    word and any case): the signal, for the whole document, that "⇒" between symbol strings
+    is a derivation step (#845). The block is searched as a second run reads it: without the
+    hidden runs the furniture step removes, its maths letters plain, and a word split at a
+    line end, by a soft hyphen or an invisible character joined, so both runs see the same
+    signal."""
+    pattern = DERIVATION_DE if _is_german(context.language) else _DERIVATION
+    hidden = hidden_removals(document, context)
+    for index, block in enumerate(document.blocks):
+        if not read_as_prose(block, context):
+            continue
+        text, _ = read_around(block.text, hidden.get(index, []))
+        if pattern.search(_SPLIT.sub("", fold(text))):
+            return True
+    return False
+
+
 def find_readings(text: str, language: str) -> list[Reading]:
     """The step's readings in `text`, one per edit it makes there, in text order: the rules
     of this module, which the step's edits and every other step's questions both come from.
@@ -284,22 +321,35 @@ def words(language: str) -> Words:
     return WORDS_DE if _is_german(language) else _WORDS
 
 
-def _found(text: str, language: str) -> list[Candidate]:
-    return _german(text) if _is_german(language) else _english(text)
+def _found(text: str, language: str, derivation: bool = False) -> list[Candidate]:
+    """The step's edits for one block's text; with `derivation`, in a document that names a
+    derivation (`names_derivation`). Readings asked of the step (`find_readings`) know no
+    document and read every arrow as one of logic."""
+    if _is_german(language):
+        return _german(text, DERIVES_DE if derivation else None)
+    return _english(text, DERIVES if derivation else None)
 
 
-def _german(text: str) -> list[Candidate]:
+def _german(text: str, derives: Mapping[str, str] | None = None) -> list[Candidate]:
     """The German statistics edits (statistics_de.py, #130) for one block's text."""
     plain = fold(text)
     return pick(
         [
             *find_statistics_de(text, plain),
-            *_operators(text, plain, OPERATORS_DE, ARROWS_DE, word_stop=True, language="de"),
+            *_operators(
+                text,
+                plain,
+                OPERATORS_DE,
+                ARROWS_DE,
+                word_stop=True,
+                language="de",
+                derives=derives,
+            ),
         ]
     )
 
 
-def _english(text: str) -> list[Candidate]:
+def _english(text: str, derives: Mapping[str, str] | None = None) -> list[Candidate]:
     """The statistics edits for one block's text, without overlap, in text order."""
     plain = fold(text)
     return pick(
@@ -308,7 +358,7 @@ def _english(text: str) -> list[Candidate]:
             *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
             *_confidence_intervals(text, plain),
             *odds_ratios(plain, _ODDS_RATIO_WORDS),
-            *_operators(text, plain),
+            *_operators(text, plain, derives=derives),
         ]
     )
 
@@ -395,18 +445,22 @@ def _operators(
     *,
     word_stop: bool = False,
     language: str = "en",
+    derives: Mapping[str, str] | None = None,
 ) -> list[Candidate]:
     """The comparison signs and the arrows of logic (S6) read as words. With `word_stop`
     (German), "=" needs nothing on its left: after "Jh.=1" (#130), a footnote's "=1" (#212)
     or a removed link or citation (#101) a second run sees a word, a full stop or the block
     start there. In both languages an abbreviation the abbreviations step reads with its full
-    stop ends an operand, as its words do on a second run ("e.g.=1", "Jh.⇒1", #924, #972)."""
+    stop ends an operand, as its words do on a second run ("e.g.=1", "Jh.⇒1", #924, #972).
+    With `derives`, in a document that names a derivation, "⇒" and the starred "∗⇒"
+    between symbol strings read those words (#845)."""
     found = []
     tags = [m.span() for m in _TAG.finditer(plain)]  # in text order, never overlapping
     tag_starts = [a for a, _ in tags]
     taken = 0  # where the last operator's span ended: two signs never share the space between
     read_end = -1  # where the last sign read as words ended: it is a word for the next sign
     named_end = -1  # where the last arrow named in prose ended
+    derived_end = -1  # where the last arrow read as a derivation step ended
     for match in _SIGN.finditer(plain):
         op = match.group()
         start, end = match.span()
@@ -420,6 +474,13 @@ def _operators(
         if match["arrow"]:
             if in_ascii_run(plain, start, op):
                 continue  # "==>", ">=>": no arrow of logic
+            arrow = _one_arrow(op)
+            # in a derivation the star glued before "⇒" is the arrow's ("α ∗⇒ β"); elsewhere
+            # it ends no operand, and the arrow stays as printed
+            starred = derives is not None and arrow == "⇒" and _starred(plain, start)
+            if starred:
+                start -= 1
+                left = _left_end(plain, start)
             # a negated operand too: "A ⇒ ¬B", but a negation sign with nothing to negate is
             # no operand ("A ⇒ ¬.", #853)
             if not _OPERAND.match(plain, _past_negations(plain, right_start, language)):
@@ -444,7 +505,27 @@ def _operators(
             ):
                 named_end = end
                 continue  # "where ⇒ marks", "The arrow ⇒ denotes": the symbol itself
-            words = arrows[_one_arrow(op)]
+            words = arrows[arrow]
+            # the symbol strings are judged on the words a second run sees beside the arrow,
+            # so a starred arrow left as printed stays so then ("e.g. ∗⇒ x", "S ∗⇒[1] NP")
+            if (
+                derives is not None
+                and arrow == "⇒"
+                and _derivation_step(
+                    plain,
+                    left,
+                    start,
+                    right_start,
+                    derived_end,
+                    said_before=read_abbreviation,
+                    read_before=found[-1].start if found and left == read_end else None,
+                    language=language,
+                )
+            ):
+                words = derives["∗⇒" if starred else "⇒"]
+                derived_end = end
+            elif starred:
+                continue  # "the relation ∗⇒ holds", "let ∗⇒ be": as printed, as in any document
             span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop)
             taken, read_end = span_end, end
             found.append(
@@ -553,6 +634,130 @@ def _one_arrow(glyphs: str) -> str:
     if glyphs in ("⇔", "<=>") or (glyphs[0] == "⇐" and glyphs[-1] == "⇒"):
         return "⇔"
     return "⇒" if glyphs[-1] in "⇒>" else "⇐"
+
+
+def _starred(plain: str, start: int) -> bool:
+    """True if a star is glued before the arrow at `start` and not to a word before it ("α
+    ∗⇒ β", "p(S ∗⇒ w)", "∗⇒[1]∗⇒ w", whose citation a second run no longer sees); glued to
+    a word it is that word's ("α∗ ⇒")."""
+    return start >= 2 and plain[start - 1] in _STARS and not _symbol_char(plain[start - 2])
+
+
+def _derivation_step(
+    plain: str,
+    left: int,
+    start: int,
+    right_start: int,
+    derived_end: int,
+    *,
+    said_before: str | None = None,
+    read_before: int | None = None,
+    language: str = "en",
+) -> bool:
+    """True if the arrow from `start` stands between symbol strings, in a document that names
+    a derivation (#845): a word ends at `left` and another starts at `right_start`, neither
+    a number, and one of the two words on each side is a symbol, not a prose word ("S ⇒ NP
+    VP ⇒ Det N VP", "p(αXγ ⇒ αβγ)"); or a chain of words joins it to the arrow read as a
+    derivation step before it, which ended at `derived_end` ("S ⇒ aSb ⇒ aabb"). Between
+    prose words ("training ⇒ X", "If it rains ⇒ wet") or beside a number or a bracket ("x >
+    0 ⇒ y", "(a) ⇒ b") it is one of logic. The words are those a second run sees: an
+    abbreviation read before the arrow is its words (`said_before`), and a numeric citation
+    beside it, which the citations step removes, is passed over. A sign beside it, which a
+    second run may see as words, is passed over too: one read just before, whose span starts
+    at `read_before`, and one after it. Passing over finds more symbols than a second run, never
+    fewer, so an arrow left as printed is left so on a second run ("A ∗⇒[1]⇒A")."""
+    if said_before is not None:
+        before = said_before.split()[::-1][:_SYMBOL_REACH]
+    else:
+        end = left if read_before is None else _left_end(plain, read_before)
+        before = _words_beside(plain, _before_citations(plain, end, language), -1)
+    after = _words_beside(plain, _past_signs(plain, right_start, language), 1)
+    if not before or not after:
+        return False
+    if 0 <= derived_end <= left and _joined_by_words(plain, derived_end, start):
+        return True
+    return any(map(_symbol, before)) and any(map(_symbol, after))
+
+
+def _removed_citation(cited: re.Match[str] | None, language: str) -> bool:
+    """True if a numeric citation matched is one the citations step removes (#1246)."""
+    return cited is not None and not (
+        _is_german(language) and ";" in cited["inside"] and _DECIMAL_COMMA.search(cited["inside"])
+    )
+
+
+def _past_signs(plain: str, position: int, language: str) -> int:
+    """Where the words after `position` start past the numeric citations and the signs this
+    step may read there (a few, so the step stays linear)."""
+    for _ in range(_SYMBOL_REACH + 1):
+        position = _past_citations(plain, position, language)
+        sign = _SIGN.match(plain, position)
+        if sign is None:
+            break
+        position = _SPACE.match(plain, sign.end()).end()  # type: ignore[union-attr]
+    return position
+
+
+def _past_citations(plain: str, position: int, language: str) -> int:
+    """Where the text after `position` goes on past the numeric citations there."""
+    while _removed_citation(cited := _NUMERIC_CITATION.match(plain, position), language):
+        position = _SPACE.match(plain, cited.end()).end()  # type: ignore[union-attr]
+    return position
+
+
+def _before_citations(plain: str, end: int, language: str) -> int:
+    """Where the text before `end` ends without the numeric citations that end there."""
+    while end and plain[end - 1] == "]":
+        opening = plain.rfind("[", max(0, end - _PROSE_REACH), end)
+        cited = _NUMERIC_CITATION.match(plain, opening) if opening >= 0 else None
+        if cited is None or cited.end() != end or not _removed_citation(cited, language):
+            break
+        end = _left_end(plain, opening)
+    return end
+
+
+def _words_beside(plain: str, at: int, step: int) -> list[str]:
+    """Up to `_SYMBOL_REACH` words of symbol characters, one space apart, ending at `at`
+    (`step` -1) or starting there (`step` 1), the nearest first; none if the nearest is a
+    number or there is no word."""
+    found: list[str] = []
+    while len(found) < _SYMBOL_REACH:
+        edge = at
+        while (
+            0 <= (at - 1 if step < 0 else at) < len(plain)
+            and abs(at - edge) < _PROSE_REACH
+            and _symbol_char(plain[at - 1 if step < 0 else at])
+        ):
+            at += step
+        word = plain[at:edge] if step < 0 else plain[edge:at]
+        if not word or (not found and word[0].isdigit()):
+            return found
+        found.append(word)
+        gap = at - 1 if step < 0 else at
+        if not (0 <= gap < len(plain) and plain[gap] in " \t"):
+            return found
+        at = gap if step < 0 else gap + 1
+    return found
+
+
+def _joined_by_words(plain: str, end: int, start: int) -> bool:
+    """True if only words of symbol characters and spaces stand between `end` and `start`."""
+    between = plain[end:start]
+    return (
+        len(between) <= 2 * _PROSE_REACH
+        and between.strip(" \t") != ""
+        and all(char in " \t" or _symbol_char(char) for char in between)
+    )
+
+
+def _symbol_char(char: str) -> bool:
+    return char.isalnum() or char in "_′'\u00ad" or char in ACCENTS
+
+
+def _symbol(word: str) -> bool:
+    """True for a word of a symbol string: letters, perhaps with digits or primes after the
+    first, that is no prose word ("S", "NP", "αXγ", "w1"; not "the", "Det", "10")."""
+    return not word[0].isdigit() and any(c.isalpha() for c in word) and not _prose_word(word)
 
 
 def _operand_before_arrow(

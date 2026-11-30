@@ -65,6 +65,13 @@ OPERATORS_DE = {
 
 # S-de-6 (#796): the arrows of logic between two operands, which the voice does not read
 ARROWS_DE = {"⇒": "daraus folgt", "⇐": "folgt aus", "⇔": "genau dann, wenn"}
+# ... but a derivation step of a grammar where the document names a derivation (#845): "S ⇒
+# NP VP" ergibt, "α ∗⇒ β" ergibt in mehreren Schritten
+DERIVES_DE = {"⇒": "ergibt", "∗⇒": "ergibt in mehreren Schritten"}
+# what names a derivation: "Ableitung" in any word and any case ("Ableitungsschritt",
+# "Linksableitung", "ABLEITUNGEN"); also a derivative or a heat sink ("Wärmeableitung"), a
+# limit of the signal
+DERIVATION_DE = re.compile("ableitung", re.IGNORECASE)
 # ... unless the text names the arrow (#867): after a word that introduces a symbol ("wobei
 # ⇒", "Der Pfeil ⇒", "Wir schreiben ⇒") or before a verb that says what it stands for ("⇒
 # bezeichnet", "⇒ steht für"). Lowercase
@@ -116,6 +123,7 @@ WORDS_DE = Words(
     arrows=MappingProxyType(ARROWS_DE),
     names=_SQUARED_WORDS | {*_CI_WORDS, _ODDS_RATIO_WORDS},
     squared=_SQUARED_WORDS,
+    joined=frozenset(said for said in DERIVES_DE.values() if " " in said),
 )
 
 # S-de-4: confidence intervals; "95 %-KI" puts a hyphen between

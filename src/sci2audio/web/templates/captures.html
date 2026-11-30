@@ -2,8 +2,10 @@
 {% from "_icons.html" import icon %}
 {#- Captures (#398, ADR-008, DESIGN.md "Captures as marginalia"): every document's marks, notes
     and quotes as ruled rows with a hanging flag, by document and type. The filters are a GET
-    form that works without the script; app.js filters in place and takes a row out at once
-    on Remove, with Undo in the toast (D-723 ruling 1): no struck-through row, no Restore. -#}
+    form that works without the script; app.js filters in place. Remove takes the capture out
+    of its file at once, with Undo in the toast (D-723 ruling 1); its row stays in place,
+    struck through with a dashed rule and Restore, until the page is left (#704, DESIGN.md
+    "Cancels"): the page holds the capture, the disk never does. -#}
 {% block title %}{{ t('captures.title') }} · {{ t('common.app') }}{% endblock %}
 {% block main %}
 <div id="captures">
@@ -62,9 +64,11 @@
       {%- if row.text %}
       <p class="cp-note">{{ row.text }}</p>
       {%- endif %}
+      <p class="cp-gone" hidden>{{ icon('info', 's') }}<span>{{ t('captures.removed') }}</span></p>
       <p class="cp-actions">
         {%- if row.href %}<a class="btn sm quiet" href="{{ row.href }}">{{ icon('play', 's') }}<span>{{ t('captures.listen') }}</span></a>{% endif -%}
         <button type="button" class="sm quiet" data-remove="{{ row.id }}" disabled>{{ icon('x', 's') }}<span>{{ t('capture.remove') }}</span></button>
+        <button type="button" class="sm quiet" data-restore="{{ row.id }}" hidden>{{ icon('undo', 's') }}<span>{{ t('captures.restore') }}</span></button>
       </p>
     </li>
     {%- endfor %}
@@ -77,13 +81,16 @@
 {#- the files (#399, ADR-008 2.1 item 7, D-850): the design's export column, as files a
     person places, never a connection to a program. Each takes the captures the filters
     show, into the folder typed beside it; a file there is replaced only after the person
-    says yes to the question that comes up in its place. The buttons are drawn disabled
-    until app.js is in (#350). -#}
-<aside class="export" id="capture-export" aria-labelledby="export-title">
+    says yes to the question that comes up in its place. Save as… beside it (#1049) asks
+    the server, which opens the system's save dialog through the app window, or, in a plain
+    browser, downloads the same file. The buttons are drawn disabled until app.js is in
+    (#350). -#}
+<aside class="export" id="capture-export" aria-labelledby="export-title" data-save-as="{{ save_as }}">
   <h2 id="export-title">{{ t('export.title') }}</h2>
   <p class="hint">{{ t('export.hint') }}</p>
   <p class="export-count" id="export-count" data-n="{{ export_count }}">{{ t('export.count', n=export_count) }}</p>
   <p class="hint" id="export-folder-hint">{{ t('export.folder_hint') }}</p>
+  <p class="hint" id="export-save-as-hint">{{ t('export.save_as_dialog') if save_as == 'dialog' else t('export.save_as_download') }}</p>
   {%- for target in export_targets %}
   <section class="target" id="export-{{ target.id }}" data-format="{{ target.id }}" aria-labelledby="export-{{ target.id }}-name">
     <h3 id="export-{{ target.id }}-name">{{ icon(target.icon) }}<span>{{ target.name }}</span></h3>
@@ -91,7 +98,8 @@
     <label for="export-folder-{{ target.id }}" id="export-folder-{{ target.id }}-label">{{ t('export.folder') }}</label>
     <input id="export-folder-{{ target.id }}" value="{{ export_folder }}" aria-labelledby="export-folder-{{ target.id }}-label export-{{ target.id }}-name" aria-describedby="export-folder-hint" spellcheck="false" autocomplete="off">
     <p class="buttons"><button type="button" id="export-save-{{ target.id }}" data-export="{{ target.id }}" disabled>{{ icon('download', 's') }}<span>{{ target.save }}</span></button>
-      {%- if target.copy_button %} <button type="button" id="export-copy-{{ target.id }}" data-copy="{{ target.id }}" disabled>{{ icon('text', 's') }}<span>{{ target.copy_button }}</span></button>{% endif %}</p>
+      {%- if target.copy_button %} <button type="button" id="export-copy-{{ target.id }}" data-copy="{{ target.id }}" disabled>{{ icon('text', 's') }}<span>{{ target.copy_button }}</span></button>{% endif %}
+      <button type="button" id="export-save-as-{{ target.id }}" data-save-as="{{ target.id }}" aria-labelledby="export-save-as-{{ target.id }}-words export-{{ target.id }}-name" aria-describedby="export-save-as-hint" disabled>{{ icon('folder', 's') }}<span id="export-save-as-{{ target.id }}-words">{{ t('export.save_as') }}</span></button></p>
     <p class="export-state" id="export-state-{{ target.id }}" data-state="never" role="status">{{ icon('info', 's') }}<span>{{ t('export.never') }}</span></p>
     <div class="callout warn export-ask" id="export-ask-{{ target.id }}" hidden>{{ icon('alert', 'l') }}<div>
       <p class="ask-title" id="export-ask-{{ target.id }}-title" tabindex="-1"></p>
