@@ -21,7 +21,7 @@ import threading
 import time
 import tracemalloc
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
@@ -34,6 +34,7 @@ from sci2audio.extraction import (
     isolate,
     pdf,
     read_pdf,
+    read_pdf_labels,
 )
 
 pytestmark = [pytest.mark.timeout(120), pytest.mark.every_pdf_read]
@@ -826,4 +827,10 @@ def test_the_child_imports_only_extraction_and_core(tmp_path: Path) -> None:
 
 
 def test_a_paper_read_in_the_child_is_the_paper_read_here() -> None:
-    assert extract_pdf(PAPER) == read_pdf(PAPER.read_bytes(), PAPER.name)
+    """With the page labels its own child reads (#41): 39 to 47 for this paper."""
+    data = PAPER.read_bytes()
+    here = read_pdf(data, PAPER.name)
+    labels = read_pdf_labels(data)
+    assert labels[0] == "39"
+    pages = tuple(replace(page, stated_label=s) for page, s in zip(here.pages, labels, strict=True))
+    assert extract_pdf(PAPER) == replace(here, pages=pages)

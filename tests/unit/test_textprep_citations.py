@@ -1116,6 +1116,8 @@ def test_the_looks_stop_at_a_budget_and_leave_an_unsettled_nest_as_printed(
     monkeypatch.setattr(
         citations._Rules, "_cited_once_inner_citations_go", lambda self, text, node, decided: None
     )
+    # ... and without the reading by parts, which decides this nest inner first too (#626)
+    monkeypatch.setattr(citations._Rules, "_nest", lambda self, text, node, decided: None)
     nest = ("It holds (", "(Smith, 2019)", ", Lee, 2020)")
     assert _left(_nest(*nest, 4)) == "It holds found."  # a few levels: inside the budget
     assert_linear(_left, lambda n: _nest(*nest, n), 800)
@@ -1156,12 +1158,18 @@ def test_lists_of_inner_citations_take_linear_time(
     assert assert_linear(_left, sized, size) == left
 
 
-def test_a_subject_nest_of_nests_reads_as_before() -> None:
-    # an item that is itself a nest is not listed, so the bracket reads as before #372 (it
-    # loses its names), at any depth, on both runs
-    for levels in (2, 800):
+def test_a_subject_nest_of_nests_names_every_author_within_the_cap() -> None:
+    # a nest whose items are all citations, an inner nest among them, is decided by its parts
+    # and names them all (#626 ruling; read "is cited." before); one of more names than
+    # `_NEST_NAMES` reads as before, so each level costs constant time (D-599)
+    for levels, said in (
+        (2, "Smith, Lee and Lee is cited."),
+        (200, "Smith, " + "Lee, " * 198 + "Lee and Lee is cited."),
+        (800, "is cited."),
+    ):
         text = "(" * levels + "(Smith, 2019)" + "; (Lee, 2018))" * levels + " is cited."
-        assert _left(text) == "is cited."
+        assert _left(text) == said
+        assert _left(said) == said
 
 
 # ---- alphanumeric keys (#254, D-646) ---------------------------------------------------------
@@ -1354,11 +1362,8 @@ def test_with_links_switched_off_no_join_word_goes_past_a_link_that_is_read(
         ),
         # the join word in any case: "And" opens such a part too
         ("en", "(RNNGs; And Dyer et al., 2016) help.", "(RNNGs; And Dyer et al., 2016) help."),
-        (
-            "en",
-            "(see (Smith, 2019); And Jones, 2020) is cited.",
-            "(see Smith; And Jones, 2020) is cited.",
-        ),
+        # ... after "see" too, the nest decided by its parts (#626 ruling)
+        ("en", "(see (Smith, 2019); And Jones, 2020) is cited.", "Smith and Jones is cited."),
         ("de", "(RNNGs; Und Dyer et al., 2016) helfen.", "(RNNGs; Und Dyer et al., 2016) helfen."),
         # "&" after lead words joins as "and" does
         ("en", "(e.g. (Smith, 2019); & Jones, 2020) is cited.", "Smith and Jones is cited."),
@@ -1378,15 +1383,11 @@ def test_join_words_after_lead_words_in_any_case_and_as_an_ampersand(
     assert read_all(once, language) == once
 
 
-def test_a_pair_after_a_rejected_head_names_both_its_brackets_in_the_reason() -> None:
-    """#646: "Table [1]" is no citation, so "[2] and [3]" is a D-668 pair, read as one and
-    named whole in the reason."""
-    assert read("Table [1], [2] and [3] show it.") == "Table [1], references 2 and 3 show it."
-    [pair] = edits("Table [1], [2] and [3] show it.")
-    assert pair.replacement == "references 2 and 3"
-    assert pair.reason == (
-        'citations "[2] and [3]" are part of the sentence: read as "references 2 and 3" (TP-04)'
-    )
+def test_a_run_after_a_rejected_head_gets_no_edit() -> None:
+    """#634 ruling: "Table [1]" is no citation, so neither are "[2] and [3]" after it, which
+    are of its kind; read as a D-668 pair "references 2 and 3" before (#646)."""
+    assert read("Table [1], [2] and [3] show it.") == "Table [1], [2] and [3] show it."
+    assert edits("Table [1], [2] and [3] show it.") == []
 
 
 @pytest.mark.parametrize(
@@ -1395,8 +1396,9 @@ def test_a_pair_after_a_rejected_head_names_both_its_brackets_in_the_reason() ->
         # a range of two brackets is one citation, as one bracket holding the range is (#623)
         ("It holds [1]–[3] here.", "It holds here."),
         ("As shown in [1]–[3].", "As shown in references 1 to 3."),
-        # each as on main: no citation after a label word or a sign, or of intervals
-        ("Table [1]–[3] shows it.", "Table [1]– shows it."),
+        # no citation after a label word or a sign: the run stays as printed (#634; the
+        # second bracket was lost before), or of intervals, as on main
+        ("Table [1]–[3] shows it.", "Table [1]–[3] shows it."),
         ("It is in CI [1]–[3].", "It is in confidence interval [1]–."),
         ("CIs [1.2]–[3.4] hold.", "confidence intervals [1.2]–[3.4] hold."),
         ("It holds [1, 2]–[3] here.", "It holds– here."),

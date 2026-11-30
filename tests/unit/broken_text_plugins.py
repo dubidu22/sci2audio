@@ -500,3 +500,81 @@ class BlocksAfterGarbageStep(_Plugin):
             kept.append([])
         time.sleep(0.2)  # any blocking call: I/O, a lock, a subprocess
         return []
+
+
+_TracedObject = traced(object)
+
+
+class _Parent(_TracedObject):
+    """A cycle whose finalizer makes a new cycle, which the collection running that
+    finalizer does not free (#961)."""
+
+    def __init__(self) -> None:
+        self.me = self
+
+    def __del__(self) -> None:
+        super().__del__()
+        child = _TracedObject()
+        child.me = child
+
+
+class FinalizerChildStep(_Plugin):
+    """Leaves a cycle whose finalizer makes a child cycle."""
+
+    id = "finalizer-child"
+
+    def find(self, document: Document, context: StepContext) -> list[Edit]:
+        _Parent()
+        return []
+
+
+BREED = threading.Event()  # cleared by a test while it runs; set, a breeder makes no child
+
+
+class _Breeder(_TracedObject):
+    """A cycle whose finalizer makes another one like it, until `BREED` is set."""
+
+    def __init__(self) -> None:
+        self.me = self
+
+    def __del__(self) -> None:
+        super().__del__()
+        if not BREED.is_set():
+            _Breeder()
+
+
+class BreedingStep(_Plugin):
+    """Leaves a cycle whose finalizers keep making new cycles."""
+
+    id = "breeding"
+
+    def find(self, document: Document, context: StepContext) -> list[Edit]:
+        _Breeder()
+        return []
+
+
+KEPT_ALIVE: list[object] = []  # what a resurrecting finalizer stores; a test empties it
+
+
+class _Resurrecting(_TracedObject):
+    """A cycle whose finalizer keeps itself alive and makes a child cycle: the collection
+    does not count a resurrected object, so it seems to have found nothing (#961)."""
+
+    def __init__(self) -> None:
+        self.me = self
+
+    def __del__(self) -> None:
+        super().__del__()
+        KEPT_ALIVE.append(self)
+        child = _TracedObject()
+        child.me = child
+
+
+class ResurrectingStep(_Plugin):
+    """Leaves a cycle whose finalizer resurrects it and makes a child cycle."""
+
+    id = "resurrecting"
+
+    def find(self, document: Document, context: StepContext) -> list[Edit]:
+        _Resurrecting()
+        return []

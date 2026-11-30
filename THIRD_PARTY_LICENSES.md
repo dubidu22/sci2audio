@@ -71,7 +71,7 @@ The macOS, Windows and Linux installers bundle sci2audio with the run-time depen
 
 | Component | Licence | Why |
 |---|---|---|
-| [FFmpeg](https://ffmpeg.org) 9.0.2, built from the pinned source archive by `packaging/ffmpeg/build.sh` without `--enable-gpl` or `--enable-nonfree`: audio and the few formats sci2audio and its tests use (PCM, MP3, AAC in M4B, ffmetadata, JPEG/PNG covers, SRT/WebVTT read back), files and pipes only, no network protocol | LGPL-2.1-or-later | Writes the MP3 and M4B files (output); the installers point `IMAGEIO_FFMPEG_EXE` at it |
+| [FFmpeg](https://ffmpeg.org) 9.0.2, built from the pinned source archive by `packaging/ffmpeg/build.sh` without `--enable-gpl` or `--enable-nonfree`: audio and the few formats sci2audio and its tests use (PCM, MP3, AAC in M4B, ffmetadata, JPEG/PNG covers, GIF/WebP covers read and turned into PNG with its own decoders, SRT/WebVTT read back), files and pipes only, no network protocol | LGPL-2.1-or-later | Writes the MP3 and M4B files (output); the installers point `IMAGEIO_FFMPEG_EXE` at it |
 | [LAME](https://lame.sourceforge.io) 3.100, linked into that FFmpeg | LGPL-2.0-or-later | The MP3 encoder |
 | zlib (linked into FFmpeg for PNG covers; on Windows statically, with the MinGW-w64 GCC runtime and winpthreads) | Zlib; GCC runtime: GPL-3.0-or-later WITH GCC-exception-3.1; winpthreads: MIT and BSD-3-Clause | Built in, nothing to install |
 | [CPython](https://www.python.org) 3.12 (python-build-standalone, as uv installs it), frozen with the program | PSF-2.0 (with the licences of its bundled libraries, in Python's LICENSE.txt) | Runs sci2audio |

@@ -22,6 +22,7 @@ from types import ModuleType
 import pytest
 
 import sci2audio
+from sci2audio.web.startpage import StartPage
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGING = ROOT / "packaging"
@@ -113,6 +114,42 @@ def test_the_bundled_ffmpeg_is_lgpl_audio_only_and_reaches_no_network() -> None:
     muxers = ",".join(re.findall(r"--enable-muxer=(\S+)", configure)).split(",")
     assert {"libmp3lame", "aac", "wrapped_avframe"} <= set(encoders)
     assert {"mp3", "ipod", "null"} <= set(muxers)
+
+
+# What the bundled ffmpeg needs to read each picture the app converts to a PNG cover
+# (app/audio.py, #134): the fast tests that prove it run against this build only in the
+# installers workflow, which an ordinary PR does not start, so the list is checked here too.
+COVER_READERS = {
+    ".gif": [("demuxer", "gif"), ("decoder", "gif")],
+    # a still WebP and an animated one (VP8X with ANIM) each have their own demuxer and
+    # decoder; extraction cuts the animation to its first frame, still an animated WebP
+    ".webp": [
+        ("demuxer", "image_webp_pipe"),
+        ("decoder", "webp"),
+        ("demuxer", "webp_anim"),
+        ("decoder", "webp_anim"),
+    ],
+}
+
+
+def test_the_bundled_ffmpeg_reads_every_cover_the_app_converts() -> None:
+    from sci2audio.app import audio
+
+    script = (PACKAGING / "ffmpeg" / "build.sh").read_text(encoding="utf-8")
+    configure = script[script.index('cd "$work/ffmpeg-$FFMPEG_VERSION"') :]
+    configure = configure[: configure.index("make -j")]
+
+    def enabled(kind: str) -> set[str]:
+        return set(",".join(re.findall(rf"--enable-{kind}=(\S+)", configure)).split(","))
+
+    assert set(audio.CONVERTED_COVERS) == set(COVER_READERS)
+    for suffix in audio.CONVERTED_COVERS:
+        for kind, name in COVER_READERS[suffix]:
+            assert name in enabled(kind), (suffix, kind, name)
+    # and the PNG it writes, from a WebP's YUV pixels too
+    assert "png" in enabled("encoder")
+    assert "image2" in enabled("muxer")
+    assert "scale" in enabled("filter")
 
 
 def test_the_mac_app_asks_for_the_macos_its_libraries_were_built_for() -> None:
@@ -882,6 +919,62 @@ def test_the_stand_in_browser_presses_quit_and_never_writes_the_token(tmp_path: 
         "quit_page": 200,
         "quit": 202,
     }
+
+
+def serve_app() -> ThreadingHTTPServer:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), App)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def test_the_stand_in_browser_follows_the_apps_start_page(tmp_path: Path) -> None:
+    """Since #117 the app opens the browser at a start page, a file holding the start link
+    (#1432: the stand-in refused it and never pressed Quit, so the app never stopped)."""
+    server = serve_app()
+    try:
+        port = server.server_address[1]
+        page = StartPage(tmp_path / "runtime").write(
+            f"http://127.0.0.1:{port}/start?token=secret-start-token"
+        )
+        report = tmp_path / "report.json"
+        smoke.visit(page, report)
+    finally:
+        server.shutdown()
+        server.server_close()
+    text = report.read_text(encoding="utf-8")
+    assert "secret-start-token" not in text
+    assert json.loads(text) == {
+        "start_page": True,
+        "start": f"http://127.0.0.1:{port}/start",
+        "library": "/",
+        "quit_in_rail": True,
+        "quit_page": 200,
+        "quit": 202,
+    }
+
+
+def test_a_start_page_leading_off_this_computer_is_refused(tmp_path: Path) -> None:
+    page = StartPage(tmp_path / "runtime").write("http://example.org/start?token=t")
+    report = tmp_path / "report.json"
+    smoke.visit(page, report)
+    found = json.loads(report.read_text(encoding="utf-8"))
+    assert found["error"] == "Failed: the start link is not on 127.0.0.1"
+    assert "quit" not in found
+
+
+def test_an_app_that_outlives_the_wait_fails_with_the_stand_ins_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A browser check that timed out names what the stand-in saw, not only the timeout."""
+    report = tmp_path / "report.json"
+
+    def app(command: list[str], **kwargs: object) -> Ran:
+        report.write_text(json.dumps({"error": "Failed: no link"}), encoding="utf-8")
+        raise subprocess.TimeoutExpired(command, 300)
+
+    monkeypatch.setattr(smoke.subprocess, "run", app)
+    with pytest.raises(smoke.Failed, match=r"still running 300 s after it started.*no link"):
+        smoke.smoke_browser(tmp_path / "sci2audio-app", report)
 
 
 def installed(version: str, *, mp3: bool) -> object:

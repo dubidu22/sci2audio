@@ -1,5 +1,8 @@
-"""Contents pages with their page numbers at the left edge (#529) and page labels printed in a
-running head (#535), on made-up pages (600 x 800 points, body text in 10 point)."""
+"""Contents pages with their page numbers at the left edge (#529), page labels printed in a
+running head (#535) and page labels the file's page-label table states (#41), on made-up pages
+(600 x 800 points, body text in 10 point)."""
+
+from dataclasses import replace
 
 from test_layout import (
     LEFT,
@@ -250,3 +253,51 @@ def test_a_page_number_of_its_own_comes_before_the_one_in_the_head() -> None:
         )
     doc = build_document(Content(Source("test.pdf", SourceFormat.PDF), tuple(pages)))
     assert doc.page_labels == ("101", "102", "103")
+
+
+# ---- the page labels the file states in its page-label table (#41) --------------------
+
+
+def stated(doc_content: Content, *labels: str) -> Content:
+    """The content with each page's label as its file's page-label table states it."""
+    pages = tuple(
+        replace(p, stated_label=s) for p, s in zip(doc_content.pages, labels, strict=True)
+    )
+    return replace(doc_content, pages=pages)
+
+
+def numbered_pages(printed: list[str]) -> Content:
+    """A page of text per entry, with the entry printed alone at its foot as its page
+    number ("" prints none)."""
+    pages = []
+    for n, number in enumerate(printed, start=1):
+        body = column(f"p{n}-", LEFT, RIGHT, 100, 40)
+        body[-1] = short(body[-1])
+        foot = [line(number, 300, 770, 300 + 6 * len(number))] if number else []
+        pages.append([*body, *foot])
+    return content(*pages)
+
+
+def test_a_page_that_prints_no_number_takes_the_label_the_file_states() -> None:
+    printed = numbered_pages(["", "2", "3"])
+    assert build_document(printed).page_labels == ("", "2", "3")
+    doc = build_document(stated(printed, "1", "2", "3"))
+    assert doc.page_labels == ("1", "2", "3")
+
+
+def test_the_printed_number_wins_over_a_different_stated_label() -> None:
+    """The table says "iv" and "v", the pages print 2 and 3: the printed numbers stay (#41),
+    the stated label fills only the page that prints none."""
+    doc = build_document(stated(numbered_pages(["", "2", "3"]), "iii", "iv", "v"))
+    assert doc.page_labels == ("iii", "2", "3")
+
+
+def test_a_number_in_the_running_head_wins_over_the_stated_label() -> None:
+    doc = build_document(stated(journal(4), "a", "b", "c", "d"))
+    assert doc.page_labels == ("55", "56", "57", "58")
+
+
+def test_a_stated_label_is_taken_without_its_outer_white_space() -> None:
+    """A blank stated label is none; the table's own prefix inside a label stays."""
+    doc = build_document(stated(numbered_pages(["", "", ""]), " A-1 ", "  ", ""))
+    assert doc.page_labels == ("A-1", "", "")

@@ -8,9 +8,10 @@
 # and this script. It holds only what sci2audio's output layer runs (output/ffmpeg.py,
 # app/audio.py): 16-bit PCM from a pipe, encoded to MP3 (LAME) or AAC in an M4B (ipod),
 # chapters and tags from an ffmetadata file, a JPEG or PNG cover copied in and decoded
-# once to check it; and what the fast tests use to read the results back and to make
-# test covers (MP3, M4B, SRT and WebVTT in; raw PCM, ffmetadata, SRT and images out; the lavfi
-# colour source), so the same tests run against this build (D-798). Files and pipes only:
+# once to check it, a GIF or WebP cover's first frame (an animated WebP's too) turned into
+# a PNG; and what the fast tests use to read the results back and to make test covers
+# (MP3, M4B, SRT and WebVTT in; raw PCM, raw pixels, ffmetadata, SRT and JPEG out; the
+# lavfi colour source), so the same tests run against this build (D-798). Files and pipes only:
 # no network protocol is built in.
 # Runs on Linux and macOS, and on Windows in an MSYS2 MinGW64 shell.
 set -euo pipefail
@@ -72,10 +73,12 @@ tar -xJf "$downloads/ffmpeg-$FFMPEG_VERSION.tar.xz" -C "$work"
     --enable-encoder=libmp3lame,aac,wrapped_avframe \
     --enable-parser=mjpeg,png \
     --enable-filter=aresample,aformat,anull,null,format,scale \
+    --enable-demuxer=gif,image_webp_pipe,webp_anim --enable-decoder=gif,webp,webp_anim \
+    --enable-encoder=png --enable-muxer=image2 \
     --enable-demuxer=mov,mp3,srt,webvtt,wav \
-    --enable-muxer=pcm_s16le,ffmetadata,srt,image2,wav \
+    --enable-muxer=pcm_s16le,ffmetadata,srt,wav,rawvideo \
     --enable-decoder=aac,mp3float,subrip,webvtt,wrapped_avframe \
-    --enable-encoder=pcm_s16le,mjpeg,png,srt,subrip \
+    --enable-encoder=pcm_s16le,mjpeg,srt,subrip,rawvideo \
     --enable-parser=aac,mpegaudio \
     --enable-indev=lavfi --enable-filter=color,buffer,buffersink,abuffer,abuffersink \
     --enable-swresample --enable-swscale
