@@ -79,6 +79,9 @@ def test_after_a_claim_only_a_lower_numbered_live_pr_wins() -> None:
     assert CLAIM.holder(prs, NOW, mine=50) is None
 
 
+TOUCHED = ("commits", "comments")
+
+
 class Tracker:
     """gh, answering from a list of open fix PRs that `pr create` and `pr close` change."""
 
@@ -95,7 +98,10 @@ class Tracker:
         if args[:2] == ("issue", "view"):
             return json.dumps(self.issue)
         if args[:2] == ("pr", "list"):
-            return json.dumps(self.prs)
+            return json.dumps([{k: v for k, v in p.items() if k not in TOUCHED} for p in self.prs])
+        if args[:2] == ("pr", "view"):
+            (found,) = [p for p in self.prs if str(p["number"]) == args[2]]
+            return json.dumps({k: found[k] for k in TOUCHED})
         if args[:2] == ("pr", "close"):
             self.prs = [p for p in self.prs if str(p["number"]) != args[2]]
         if args[:2] == ("pr", "create"):
@@ -111,6 +117,19 @@ class Tracker:
 
 def claim(tracker: Tracker) -> None:
     CLAIM.main(["41", "--head", "integration-fix/41"], tracker, lambda: NOW)
+
+
+def test_commits_and_comments_are_read_for_the_fix_prs_only() -> None:
+    """Found in the rehearsal (#1439): asked for the commits and comments of every open PR at
+    once, GitHub refuses the query as too large, and no fix could be claimed."""
+    ordinary = pr(48, created=1, head="issue-7-something", labels=("chore",))
+    tracker = Tracker([ordinary, pr(50, created=20, commit=3)])
+    with pytest.raises(SystemExit):
+        claim(tracker)
+    for listing in tracker.did("pr", "list"):
+        fields = listing[listing.index("--json") + 1].split(",")
+        assert not set(fields) & set(TOUCHED)
+    assert [call[2] for call in tracker.did("pr", "view")] == ["50"]
 
 
 def test_a_free_claim_opens_a_draft_fix_pr_linked_to_the_issue(

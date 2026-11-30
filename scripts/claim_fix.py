@@ -31,7 +31,10 @@ FIX = "integration-fix"
 RED = "integration-red"
 TTL = timedelta(minutes=60)
 PREFIX = "integration-fix/"
-FIELDS = "number,isDraft,createdAt,commits,comments,labels,headRefName"
+# The open PRs are listed without their commits and comments, which are then read for the fix
+# PRs alone: asked for 200 PRs at once, GitHub refuses the query as too large.
+LISTED = "number,isDraft,createdAt,labels,headRefName"
+TOUCHED = "commits,comments"
 
 PR = dict[str, object]
 
@@ -87,9 +90,13 @@ def main(
 
     def open_fixes() -> list[PR]:
         found = run(
-            "pr", "list", "--state", "open", "--base", BASE, "--limit", "200", "--json", FIELDS
+            "pr", "list", "--state", "open", "--base", BASE, "--limit", "200", "--json", LISTED
         )  # fmt: skip
-        return [pr for pr in json.loads(found) if is_fix(pr)]
+        return [
+            pr | json.loads(run("pr", "view", str(pr["number"]), "--json", TOUCHED))
+            for pr in json.loads(found)
+            if is_fix(pr)
+        ]
 
     issue = json.loads(run("issue", "view", str(args.issue), "--json", "state,labels"))
     if issue["state"] != "OPEN" or RED not in {label["name"] for label in issue["labels"]}:
