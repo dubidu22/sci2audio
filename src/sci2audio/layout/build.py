@@ -188,11 +188,12 @@ class _Layout:
 
     def label(self, page: Page) -> str:
         """The page label the page prints in its page number, else in its running head
-        (#535), or "" if it prints none."""
+        (#535), else the one its file states (#41), or "" if there is none. What the page
+        prints wins: it is what a reader sees and cites, and a table may be stale."""
         numbers = [li for li in page.lines if self.furniture.get(li.id) == PAGE_NUMBER]
         if numbers:
             return page_label(numbers[0].text)
-        return self.head_labels.get(page.number, "")
+        return self.head_labels.get(page.number) or page.stated_label.strip()
 
     def in_one_half(self, page: Page) -> bool:
         """True if nearly all the page's text lies in one half of the text area."""

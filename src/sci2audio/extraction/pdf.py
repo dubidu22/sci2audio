@@ -1,9 +1,10 @@
 """Record what a PDF holds as `Content`, with pypdfium2, deciding nothing (D-63, D-65).
 
 Characters become styled runs, runs become lines, and lines, pictures and drawings keep their
-boxes and the order the file stores them in. The bookmarks become the outline, as stored (#24).
-Reading order, headings and page furniture are the layout stage's work. Coordinates are points
-with the origin at the top left of the page as shown: its crop box, turned by its /Rotate.
+boxes and the order the file stores them in. The bookmarks become the outline, as stored (#24),
+and each page keeps the label the file's page-label table states for it (#41). Reading order,
+headings and page furniture are the layout stage's work. Coordinates are points with the
+origin at the top left of the page as shown: its crop box, turned by its /Rotate.
 
 PDFium crashes when two threads call it at once, even for different files, so every call goes
 through `_PDFIUM`: the one piece of global state this stage has (KB audit "PDFium thread-safety
@@ -17,6 +18,10 @@ own process, so two reads no longer wait for each other's lock; at most `MAX_PDF
 children run at once. The child reports each page it starts ("page 3 of 400"), which
 `extract_pdf` hands on as progress (#343), and a cancelled read ends the child at once (#344).
 `read_pdf` reads bytes in this process, without those limits: it is the child's own work.
+
+The page labels a file states (#41) are read in a child of their own after the content, by
+`read_pdf_labels`: PDFium aborts on some page-label tables (a letters range from a negative
+start), and a crash or time-out there costs only the labels, never the file.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ import math
 import re
 import struct
 import threading
+import time
 import unicodedata
 from bisect import bisect_left, bisect_right
 from collections import Counter
@@ -130,6 +136,11 @@ _UNKNOWN = "\ufffd"  # a glyph PDFium can't map to Unicode: recorded, not droppe
 _SUBSET = re.compile(r"^[A-Z]{6}\+")
 _PDF_DATE = re.compile(r"^D:(\d{4})(\d{2})?(\d{2})?")
 OUTLINE_DEPTH = 15  # bookmark levels read; deeper ones are left out (D-267)
+# A stated page label longer than this is none: no printed label is (70 "M"s for a range that
+# starts at 70000, or a whole sentence as a prefix), and every page may repeat it (#41).
+# Reading labels stops at the first such label: see `read_pdf_labels`.
+MAX_LABEL_CHARS = 64
+LABEL_SECONDS = 10.0  # page labels never cost the file: past this, none is recorded (#41)
 # Limits against hostile files, checked before the per-character work (D-394): a 2 KB file of
 # shared page-tree nodes holds half a million pages, and a few KB of compressed text a million
 # characters on one page, while the corpus's densest page holds under 6,000.
@@ -175,7 +186,50 @@ def extract_pdf(
         raise _stopped(path.name, result)
     if not isinstance(result, Content):  # the child's result crosses the pipe untyped
         raise ExtractionError(f"{path.name}: cannot be read: its PDF reader returned no content")
-    return result
+    return _with_stated_labels(path, result, cancel)
+
+
+def _with_stated_labels(path: Path, content: Content, cancel: threading.Event | None) -> Content:
+    """The content with each page's stated label (#41), read in a child of its own: a child
+    that crashes, runs out of time or memory, or reads another file than the content's (the
+    file changed in between) gives no labels, and the content stays as read."""
+    try:
+        result = _isolated(
+            _labels_of_file, str(path), cancel=cancel, extra=(content.source.sha256,)
+        )
+    except ReadCancelled:
+        raise
+    # no child could start, or the child raised (isolate.run raises it again here): the
+    # labels are never worth failing the file for
+    except Exception:
+        return content
+    if isinstance(result, isolate.Stopped) and result.reason == "cancelled":
+        raise ReadCancelled(f"{path.name}: the read was cancelled")
+    pages = content.pages
+    if (
+        not isinstance(result, tuple)
+        or len(result) != len(pages)
+        or not all(isinstance(label, str) for label in result)
+        or not any(result)
+    ):
+        return content
+    labelled = tuple(
+        replace(page, stated_label=label) for page, label in zip(pages, result, strict=True)
+    )
+    return replace(content, pages=labelled)
+
+
+def _labels_of_file(path_text: str, limits: dict[str, int], sha256: str) -> tuple[str, ...]:
+    """The child's work for `_with_stated_labels`: no labels for a file other than the one
+    the content was read from."""
+    globals().update(limits)
+    try:
+        data = Path(path_text).read_bytes()
+    except OSError:
+        return ()
+    if hashlib.sha256(data).hexdigest() != sha256:
+        return ()
+    return read_pdf_labels(data)
 
 
 _PAGE_STEP = re.compile(r"page (\d+) of (\d+)")
@@ -226,6 +280,7 @@ _LIMITS = (
     "MAX_GRAPHICS",
     "MAX_DRAWN_GLYPHS",
     "OUTLINE_DEPTH",
+    "LABEL_SECONDS",
     "COVER_SIZE",
     "REGION_SIDE",
     "REGION_PIXELS",
@@ -566,6 +621,58 @@ def _outline(document: pdfium.PdfDocument, pages: int) -> tuple[OutlineEntry, ..
         OutlineEntry(_title(bookmark.raw), bookmark.level + 1, _target(bookmark, pages))
         for bookmark in document.get_toc(max_depth=OUTLINE_DEPTH)
     )
+
+
+def read_pdf_labels(data: bytes) -> tuple[str, ...]:
+    """The label the file's page-label table states for each page (#41), as PDFium reads the
+    table, in this process: the child's work for `extract_pdf`, never part of `read_pdf`.
+    Empty for a file PDFium can't open or with more than `MAX_PAGES` pages; "" for each page
+    when the file states no label. PDFium gives a page no range covers its position ("3"),
+    as a viewer shows it, and an unknown numbering style or a numeral below 1 no number. A
+    code PDFium can't decode becomes U+FFFD.
+
+    Reading stops at the first label longer than `MAX_LABEL_CHARS`: that page and every
+    later one get none. This keeps PDFium from the page whose letters label would pass
+    INT_MAX, where it aborts: PDFium sets ceil(n / 26) mod 1000 letters for number n, and a
+    range reaches INT_MAX within `MAX_PAGES` pages only if it starts at a number over
+    INT_MAX - 10,000, whose label has 141 to 525 letters. Past `LABEL_SECONDS` no page gets
+    a label: the time is checked between pages, and one call walks the table for one page,
+    at most its every range (100,000 ranges on 10,000 pages: 1 ms a page). A crash this
+    can't foresee (a letters range from a negative start) ends the child: no labels."""
+    with _PDFIUM:
+        try:
+            document = pdfium.PdfDocument(data)
+        except pdfium.PdfiumError:
+            return ()
+        try:
+            count = len(document)
+            if count > MAX_PAGES:
+                return ()
+            isolate.report("page labels")
+            deadline = time.monotonic() + LABEL_SECONDS
+            labels: list[str] = []
+            for index in range(count):
+                if time.monotonic() >= deadline:
+                    return ("",) * count
+                label = _stated_label(document, index)
+                if label is None:
+                    break
+                labels.append(label)
+            return (*labels, *[""] * (count - len(labels)))
+        finally:
+            document.close()
+
+
+def _stated_label(document: pdfium.PdfDocument, index: int) -> str | None:
+    """The page's stated label, "" if none, or None if it is longer than `MAX_LABEL_CHARS`."""
+    size = raw.FPDF_GetPageLabel(document.raw, index, None, 0)
+    if size > 2 * (MAX_LABEL_CHARS + 1):  # in UTF-16, with the terminating zero
+        return None
+    if size <= 2:
+        return ""
+    buffer = ctypes.create_string_buffer(size)
+    raw.FPDF_GetPageLabel(document.raw, index, buffer, size)
+    return buffer.raw[: size - 2].decode("utf-16-le", errors="replace")
 
 
 def _title(bookmark: object) -> str:
