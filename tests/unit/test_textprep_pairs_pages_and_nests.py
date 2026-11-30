@@ -863,3 +863,43 @@ def test_label_words_signs_runs_and_nests_read_the_same_on_a_second_run(
     # on main already ("Fig. ((Smith, 2019); Jones, 2020) Müller", #405)
     assume(not re.search(r"vgl\.\s+[(\[]", text))
     read_all(text, language)
+
+
+_HEADS = {
+    "en": ["Table", "Eq.", "x =", "x <", "x ≤", "y ∈", "50%", "It holds"],
+    "de": ["Tabelle", "Gl.", "x =", "x <", "x ≤", "y ∈", "50 %", "Es gilt"],
+}
+_JOINS = {
+    "en": [", ", " and ", ", and ", " or ", "\u2013"],
+    "de": [", ", " und ", ", und ", " oder ", "\u2013"],
+}
+_HELD = st.sampled_from(
+    ["1", "2", "12", "1-3", "2\u20134", "1, 2\u20134", "2x", "1, pp. 3-5", "1, 3", "MH17"]
+)
+
+
+@st.composite
+def _kept_runs(draw: st.DrawFn) -> tuple[str, str]:
+    """A head that makes its run no citation (a label word, a sign, a percentage, a word the
+    first bracket is glued to), then a run of brackets, some holding what a later step reads
+    ("1-3", "2x")."""
+    language = draw(st.sampled_from(["en", "de"]))
+    head = draw(st.sampled_from(_HEADS[language]))
+    held = draw(st.lists(_HELD, min_size=2, max_size=5))
+    joins = [draw(st.sampled_from(_JOINS[language])) for _ in held[1:]]
+    run = f"[{held[0]}]" + "".join(
+        f"{join}[{item}]" for join, item in zip(joins, held[1:], strict=True)
+    )
+    gap = "" if head in ("It holds", "Es gilt") else " "  # "holds[1]": glued to the word
+    return f"{head}{gap}{run} here.", language
+
+
+@given(_kept_runs())
+def test_a_kept_run_reads_the_same_on_a_second_run_whatever_its_brackets_hold(
+    case: tuple[str, str],
+) -> None:
+    """#634: a run kept as printed is judged on its joins alone, so a bracket another step
+    reads on the first run ("[1-3]" as "[1 to 3]") keeps the run on the second; the pieces
+    one by one in the property above missed that (c0c1844)."""
+    text, language = case
+    read_all(text, language)
