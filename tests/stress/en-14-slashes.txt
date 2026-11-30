@@ -1,0 +1,15 @@
+Survey Design for Classroom Listening
+
+This section is made up for the sci2audio stress tests. The schools, the teachers and the numbers in it are invented.
+
+We surveyed teachers about how audiobooks are used with people/groups of different sizes. Each item offered a yes/no answer and a free comment, and teachers could tick one and/or both of the columns for reading aloud and recorded speech. The design followed an input/output scheme: the input was the text a class heard, the output a short written summary by each student.
+
+The teacher/student ratio ranged from one to twelve in small schools to one to thirty in large ones. Recorded voices were played at 120 words/min on average, and a slower rate of 90 words/min was used with younger classes. Several schools had to stream audio over a weak TCP/IP link, so files were copied in advance. One school bus served as a listening room on trips at about 60 km/h, which a teacher called noisy but useful.
+
+Classes listened w/o a printed copy in the first week and with one in the second. About 1/3 of the classes heard every chapter, and a further 2/3 heard at least half. Comprehension was measured with a pre-/post-test design: the same twelve questions before and after the listening week. Each student was asked whether his/her attention drifted, and every answer was coded as on/off task by two raters.
+
+The teachers' comments fell into a few themes. Many found that listening/reading together helped weak readers, while some preferred a strict listen/read sequence. Others described the recordings as fast/slow depending on the voice, or as clear/unclear depending on the room. The parents/teachers group, 30 parents/teachers in all, met twice to discuss these comments, and the school/home link was named often.
+
+A few items used slashes in other ways. Lessons ran in 2021/2022 and in the autumn of 2023, and dates were written 12/03/2023 in the forms. The material cost 3 dollars/student and the reading time was about 20 min/day. The files lived in the folder audio/class4 on the school server, and the form asked for a name/ID pair. Teachers recorded the number of read/unread chapters each week, and one form listed true/false items, maths/science/history topics and Q/A sessions.
+
+Some answers did not fit the scheme. A teacher wrote "Table / [1] Table" when quoting our own form, and another wrote that the audio was on/ off most of the time. Lindqvist/Brandt (2022) used a similar form with nursery classes, and Okafor's group/team used one with adults. Students read about 1/2 of the chapters again at home, a ratio of 3/4 for the oldest class.

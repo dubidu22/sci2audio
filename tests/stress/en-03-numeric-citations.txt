@@ -1,0 +1,17 @@
+Related Work on Listening Fatigue
+
+This section is made up for the sci2audio stress tests. It cites nothing real, and every number in square brackets points into a reference list that does not exist.
+
+Listening fatigue has been studied in lecture halls [1], in cars [2, 3] and on long flights [4–7]. Earlier work [2–6, 16, 17] found that attention drops after about twenty minutes, and as shown in [26], the drop is steeper when sentences are long. See Refs. [53, 58] for two reviews; [12, p. 3] gives a short history of the term.
+
+Several groups measured recall rather than attention [8], [9], [11]. Their results disagree: [1]–[3], [5] report a small effect, whereas [10] reports none. Two of these studies [1, 2]–[3] used the same word lists, which makes the comparison harder than it looks. See references [1] or [3] for the lists themselves.
+
+A second line of work counts the cost of numbers. Listeners recalled values between [3] 5 and 7 K less well than values read as words [13]. Speakers who paused before a figure helped recall [14][15], while speakers who paused after it did not [16]. The authors of [17] go further and claim that every figure should be rounded; we return to this claim in Section 4.
+
+Some journals print citations as raised numbers instead of brackets. In that style a sentence ends like this.¹² A list of findings may end with two marks at once,³⁻⁵ and a mark may sit inside a clause¹⁸ before the clause goes on. Raised numbers also appear in other roles, so a reader must tell a citation mark from an exponent such as 10¹² or from an isotope such as ¹⁴C.
+
+Square brackets do not always hold citations. A probability p lies in [0, 1], an interval of days is written [7, 14], and the closed range x ∈ [0, 1], [2] and [3] mixes an interval with two citations in one breath. Bracketed author keys such as [MH17] and [Lee+20] also occur in computer science, and a bracket may hold an editorial insertion: "the effect [of pace] was small" [19].
+
+Finally, a citation may stand where a word is needed. In [20] the authors used forty listeners; [21] used twelve. As [22] notes, small samples were the rule. A sentence may even begin with a run of numbers: [23]–[25] all used headphones, and [26, 27] used loudspeakers.
+
+These shapes are common in real papers, and each is read differently by different readers. A listener should hear every claim and none of the bracket noise, unless the bracket carries the meaning of the sentence.

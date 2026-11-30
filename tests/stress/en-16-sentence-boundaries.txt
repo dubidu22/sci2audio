@@ -1,0 +1,17 @@
+Interviews with Listeners
+
+This section is made up for the sci2audio stress tests; the interviews, the people and the places in it are invented.
+
+We interviewed twelve listeners after the main study. Dr. Okafor led the first six interviews and J. R. R. Lindqvist the other six, with Prof. M. Brandt present at two of them. The interviews took place in Room No. 5 of the library and lasted about forty minutes each.
+
+The interview guide followed the one of Okafor et al. (2019). Results from these interviews are summarised below, and the full transcripts are in the appendix on pp. 12–14. The listeners came from the U.S. Army reading programme and from two schools in the U.K. Most were students. Similar interviews had been run in the U.S. Researchers there heard the same complaints. Three had worked as radio presenters, and one, a Mr. Haverkamp, had recorded audiobooks for many years before he joined the study.
+
+The mean rating was 4.2. The median was 4. Only one listener gave the lowest rating, and she explained it at length: "The voice never stopped where I would have stopped." Another said the pauses were "about right." A third asked whether the speed could be changed... and then answered her own question by finding the setting.
+
+Several listeners commented on sentence length. One complained that a sentence in the methods section went on for far too long, and when we checked we found that it described the recording set-up, the placement of the two microphones, the distance between the speaker and the listener, the type of headphones used in the second session, the software that played the files, the order in which the tables were presented, the length of the breaks between tables, and the questions asked after each one, all without a single full stop before the very end of the paragraph.
+
+Did the listeners notice the difference between the two voices? Most did not. Was the slower voice preferred? Yes! Two listeners even asked for it to be the default. The preference was strongest in set A. Then it faded in set B, where the tables were shorter.
+
+Some listeners also commented on what they called "the stops in the wrong places." In one table the reader paused after "approx." and before the number, and in another after "Fig." and before the figure's number. We asked them to mark such places in the read-along player, e.g. by pressing the capture key. Most marks fell in the second half of each session, i.e. after the break.
+
+Finally, a few listeners noticed that quoted speech changed the rhythm. A quotation such as 'the tables were too long. We stopped listening' was read as one sentence by one voice and as two by the other. We did not test this further.

@@ -1,0 +1,15 @@
+Calibration of the Drift Model
+
+This section is made up for the sci2audio stress tests; its methods, names and numbers were invented, and the text was set to look as if it had been copied out of a PDF viewer.
+
+The ﬁrst calibration run used the oﬀset table of Garc´ıa and G¨obel, which lists one coeﬃcient per sensor. We reﬂect the ﬂow of each channel through a linear map 𝐀𝐱 on ℝ³, where 𝑥 is the raw reading and 𝐀 is a 3 × 3 matrix ﬁtted by least squares. The eﬀect of the map is small but not negligible: it moved the median drift from 4.2 to 3.9 units.
+
+Two of the eleven sensors behaved diﬀerently. Sensor 7 reported values in bursts, and sensor 9 lost its clock twice. Brandt and Sch¨afer proposed a ﬁx that we adopted with one change: the window length 𝑛 is taken from the data, not ﬁxed in advance. With this change the cali­bration converges in fewer than ten passes, and the con­vergence is monotone in every run we observed.
+
+The drift term follows f´(x) = 2ax + b, so the slope f´ at zero is simply b. For the cooling stage we use the same form with a lone grave after the constant, a`, as printed in the vendor sheet. The vendor sheet also writes the cross-reference ´¸cf. Table 2 in front of the table, and a power as 3˙−3 where 10 to the minus three is meant; both came out of the PDF exactly like this.
+
+Copying from the viewer also left invisible characters behind. The word mea​surement holds a zero-width space, the name Lindq⁠vist holds a word joiner, and the figure 12 000 uses a no-break space between its thousands. The value 0.5 mm uses a thin space before its unit, as many journals print it.
+
+Finally, the bold vector 𝐯 and the italic scalar 𝜆 obey 𝐀𝐯 = 𝜆𝐯 in every channel, and the script letter ℒ names the loss we minimise. The double-struck ℕ stands for the natural numbers. Ligatures also turn up in rarer forms: the ﬄ in baﬄing and the ﬃ in eﬃcient, and the ﬆ that some fonts use in the word ﬆrong.
+
+In summary, the calibration is robust to every artefact listed above as long as each one is read as the plain letter it stands for. Montoya and ¸Celik reached the same conclusion with a diﬀerent sensor family, which suggests that the ﬁndings carry over.

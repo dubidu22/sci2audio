@@ -1,0 +1,15 @@
+Methods: Dosing and Thermal Measurements
+
+This section is made up for the sci2audio stress tests. The animals, the instruments and the values are invented.
+
+Each animal received 3.5 mg/kg of the test compound by mouth, and a second group 10 mg/kg. Body temperature was held at 37 °C, and the cage air at 22°C with a humidity of 55 %. The infusion pump delivered 0.2 mL/h, and the tracer, 5 µg in 2 µL of saline, was given once. Blood was drawn after 30 min and again after 2 h.
+
+Thermal conductivity was measured with a heated wire. The specific heat came to 4.2 J/(kg·K), and the wind speed over the samples was 2.5 m s⁻¹. A spaced reading such as 300 K marks the furnace temperature; the potassium isotope ⁴⁰K was used as a tracer in one batch. The decay rate was 2 s^−1, and the mesh area 2 m^5 in one faulty input file. A beam of 2x m^2 was assumed in the model of Brandt.
+
+The resistance of the probe was 470 Ω at room temperature and 2.2 kΩ when cold. The lab used 2019 kWh in its first month, at a cost of 5 € per day for the cooling alone. Particle sizes were near 3 µm, and the salt content of the buffer was 5 ‰. A 5-km cable linked the two buildings.
+
+The software side was larger. Our crawler indexed 441K apps and 2.3M reviews, about 1.2bn words, and a parallel version gave a 10x speedup over the serial one. A run took ~5 hours on 64 cores, ∼ 20 GB of memory and roughly 3 TB of disk. The voltage was 3.3 V, and the current 15 mA.
+
+Some letters after a number are not units. A mass of 5 𝑚 in the model is a variable, not five metres, and a value of 2 n is twice the sample size. The pressure in the chamber was 101.3 kPa, and the flow 3 L/min. The density, 1.05 g/cm³, matches that of water within 5%, and the acceleration, 9.81 m/s², is standard. In the US labs, temperatures were logged at 98.6 °F, and a cable of 12 m was entered as twelve meters, not metres; the British site used litres.
+
+The noise floor was −90 dBm, the sampling rate 44.1 kHz, and the sensor drift 0.5 ppm per day. A dose of 1 mg was the minimum, and 1.5 mg the usual. An angle of 45° separated the beams, and the pressure was ≈ 2 bar.

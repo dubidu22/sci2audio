@@ -1,0 +1,15 @@
+Background: Trial Phases and Error Types
+
+This section is made up for the sci2audio stress tests. The trials, the archive and the people in it are invented.
+
+The archive we studied begins in the years after World War II, when hospitals first kept trial records in a common form. A drug then passed through Phase I, Phase II and Phase III before approval, and a few went on to Phase IV surveillance. Our sample covers Phases I–III only; Phase IV records were too sparse. The archive itself is split into Volume II and Volume III, and Book IV holds the indexes.
+
+Chapter I. describes the archive and Chapter II. the coding rules; Chapters I. — II. together form the first part of the report. Section IV gives the statistical model, and Appendix III lists the variables. Table II summarises the trials by phase, and Figure III shows their dates. Readers who want the history should begin with Part I and skip Part II.
+
+Two kinds of mistake matter in any trial. A Type I error rejects a true null hypothesis, and a Type II error keeps a false one. Type I and Type II errors trade against each other: lowering one raises the other unless the sample grows. In Study II we set the first rate at five percent, and in Experiment III at one percent. Stage II tumours were excluded, as were Grade III lesions, while Class IV devices formed a separate stratum.
+
+Many of the oldest records came from a hospital founded under Louis XIV and refounded by a charity after the war. Its registrar, a man named Okafor, kept notes in a hand that I can still read with some effort, and I have transcribed them where they matter. In Phase I and X-rays the archive is thin: imaging was rare, and X-ray reports were filed apart from the trial forms. The notes for Trial II and Trial III are complete, and so is the ledger for Level IV wards.
+
+Some numerals stand without a keyword. The report of Lindqvist, issued as part III of a series, calls the second wave of trials Wave II, and a later memo speaks of Henry VIII as the model of a careless record keeper. Pope John XXIII appears once, in a letter about funding. Where a numeral follows a lowercase word, as in the part I think matters most, it is the pronoun and is read as such.
+
+The coding rules were revised twice, in Tier II and Tier III of the project. Each revision is listed in Sections II and III of the appendix, and a summary of Chapters III–V closes the report. We follow the archive's own numbering throughout, so that a reader can find every record in the boxes marked I to XII.
