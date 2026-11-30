@@ -338,8 +338,6 @@ def test_a_cycle_made_by_a_finalizer_in_the_worker_is_freed_in_the_worker(
 ) -> None:
     """The collection that runs the parent's finalizer does not free the child cycle that
     finalizer makes; the worker collects again until it finds nothing new (#961)."""
-    # up to 4 s per full collection on a loaded machine (#804), and this takes three
-    monkeypatch.setattr(plugins, "PLUGIN_COLLECT_TIMEOUT", 20.0)
     steps = steps_of("FinalizerChildStep", timeout=5.0)
     run = run_steps(paper(), EN, steps)
     gc.collect()  # what the worker still left for the collector would die here, in this thread
@@ -367,7 +365,51 @@ def test_finalizers_that_keep_making_cycles_are_given_up(calls, breeding, monkey
     assert time.monotonic() - started < 3
     [problem] = run.problems
     assert problem.step == "breeding"
-    assert "not freed within 0.2 s after its call" in problem.message
+    assert problem.message.endswith(
+        "not freed within 0.2 s after its call: their finalizers kept making new reference cycles"
+    )
+    assert plugins._hung_collection is None  # its worker ended: later calls still wait
+
+
+@pytest.fixture
+def kept_alive():
+    yield broken.KEPT_ALIVE
+    broken.KEPT_ALIVE.clear()
+
+
+def test_a_cycle_made_by_a_resurrecting_finalizer_is_freed_in_the_worker(calls, kept_alive) -> None:
+    """The collection that runs the finalizer does not count the object it kept alive, so it
+    seems to have found the canary alone; the child cycle it made is still freed there."""
+    steps = steps_of("ResurrectingStep", timeout=5.0)
+    run = run_steps(paper(), EN, steps)
+    gc.collect()  # what the worker still left for the collector would die here, in this thread
+    assert outside_the_guard(calls) == []
+    assert calls.count(("__del__", "text step resurrecting")) == 2  # the parent and the child
+    assert len(kept_alive) == 1
+    assert run.problems == ()
+
+
+def test_another_threads_garbage_does_not_fail_a_plugin(calls) -> None:
+    """A thread that keeps dropping cycles, as a plugin left running past its limit may, puts
+    garbage in every full collection; the worker's repeat must not take it for its own."""
+    stop = threading.Event()
+
+    def drop_cycles() -> None:
+        while not stop.is_set():
+            cycle: list[object] = []
+            cycle.append(cycle)
+            del cycle
+            time.sleep(0.001)
+
+    dropper = threading.Thread(target=drop_cycles, name="cycle dropper", daemon=True)
+    dropper.start()
+    try:
+        steps = steps_of("ZetaStep", timeout=5.0)
+        run = run_steps(paper(), EN, steps)
+    finally:
+        stop.set()
+        dropper.join(10)
+    assert run.problems == ()
 
 
 def test_a_plugin_error_whose_str_blocks_is_given_up(hang) -> None:

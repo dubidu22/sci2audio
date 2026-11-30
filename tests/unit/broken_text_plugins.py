@@ -551,3 +551,30 @@ class BreedingStep(_Plugin):
     def find(self, document: Document, context: StepContext) -> list[Edit]:
         _Breeder()
         return []
+
+
+KEPT_ALIVE: list[object] = []  # what a resurrecting finalizer stores; a test empties it
+
+
+class _Resurrecting(_TracedObject):
+    """A cycle whose finalizer keeps itself alive and makes a child cycle: the collection
+    does not count a resurrected object, so it seems to have found nothing (#961)."""
+
+    def __init__(self) -> None:
+        self.me = self
+
+    def __del__(self) -> None:
+        super().__del__()
+        KEPT_ALIVE.append(self)
+        child = _TracedObject()
+        child.me = child
+
+
+class ResurrectingStep(_Plugin):
+    """Leaves a cycle whose finalizer resurrects it and makes a child cycle."""
+
+    id = "resurrecting"
+
+    def find(self, document: Document, context: StepContext) -> list[Edit]:
+        _Resurrecting()
+        return []

@@ -24,13 +24,16 @@ worker hands back plain built-in values (copies of the id and languages, edits r
 plain ints and strs) or the text of a failure, never what the plugin returned or raised;
 what a call left in reference cycles is freed before the worker returns, in the worker
 unless another thread's collection took it first, and never in the job's thread; so are the
-cycles its finalizers make, as the worker collects again until a collection finds nothing
-new (#961). If that cannot be made sure within `PLUGIN_COLLECT_TIMEOUT`, the call fails
-(#804). One exception, accepted on purpose (#961): while a guard worker hangs inside its
-collection, the collector frees nothing in any thread, so later calls are accepted although
-their cycles stay; failing them would fail every plugin of the job for one plugin's
-finalizer, whose step has already failed. Should that finalizer ever return, those cycles
-are freed in whichever thread collects next, which may be the job's. Not covered is what
+cycles its finalizers make, as after its full collection the worker makes young ones until
+a collection finds nothing new (#961); other threads' garbage cannot fail a call that way.
+If that cannot be made sure within `PLUGIN_COLLECT_TIMEOUT`, the call fails (#804). Two
+exceptions. Accepted on purpose (#961): while a guard worker hangs inside its collection,
+the collector frees nothing in any thread, so later calls are accepted although their
+cycles stay; failing them would fail every plugin of the job for one plugin's finalizer,
+whose step has already failed. Should that finalizer ever return, those cycles are freed in
+whichever thread collects next, which may be the job's. And a collection does not count an
+object its finalizer keeps alive: when a finalizer that does so runs in one of the young
+collections, not in the full one, the cycles it makes stay. Not covered is what
 outlives a call: the plugin's step object lives as long as the job's steps, and what the
 plugin keeps on it or in its module's globals is freed wherever that is dropped, so a
 finalizer (`__del__`) of such an object may run in the job's thread.
@@ -319,8 +322,9 @@ def _in_worker[T](call: Callable[[], T], timeout: float, name: str) -> T | _Fail
 
 def _cycles_left(limit: float, state: dict[str, Any]) -> str | None:
     """None once every reference cycle that existed when this was called is freed, and
-    every cycle their finalizers made; else, after `limit` seconds, why that is not sure.
-    `state["collecting"]` is True while this thread is inside `gc.collect()`.
+    every cycle their finalizers made; else, shortly before `limit` seconds have passed, why
+    that is not sure. `state["collecting"]` is True while this thread is inside
+    `gc.collect()`.
 
     While another thread is inside a collection, `gc.collect()` returns 0 at once and frees
     nothing (#804), so only a call that found something was a collection of this thread's
@@ -331,26 +335,35 @@ def _cycles_left(limit: float, state: dict[str, Any]) -> str | None:
     second started after the first ended, so after this was called.
 
     A finalizer that runs in a collection can make new cycles, which that collection does
-    not free (#961). So after an own collection that found more than the canary this one
-    collects again, until one finds the canary alone; the finalizers of what it found then
-    ran in this thread and left no cycle. While a guard worker hangs inside its collection
-    nothing is freed anywhere, so this does not wait for it (#961: the call is accepted).
+    not free (#961). What a finalizer makes is young, so after its own full collection this
+    one makes young collections, each with a fresh canary, until one finds the canary
+    alone: at least one, as a finalizer that keeps its own object alive makes the full one
+    seem to have found nothing. A young collection takes microseconds, so the cycles other
+    threads keep dropping seldom fall into one and cannot fail a plugin's call. Two more
+    collections of any kind ended elsewhere prove the young cycles freed as well. While a
+    guard worker hangs inside its collection nothing is freed anywhere, so this does not
+    wait for it (#961: the call is accepted). It gives up a little before `limit`, so that
+    its reason, not the guard's limit, ends the call.
     """
+    deadline = time.monotonic() + limit - min(limit / 4, 0.5)
     full_before = _full_collections()
-    deadline = time.monotonic() + limit
     canary = _canary()
-    found = 0
+    young = False  # past this thread's own full collection
+    ended_before = 0  # collections of any kind ended at this thread's last own one
     while True:
-        if canary() is None:
+        if young or canary() is None:
             canary = _canary()
         state["collecting"] = True
-        found = gc.collect()
+        found = gc.collect(1) if young else gc.collect()
         state["collecting"] = False
-        if found == _CANARY_SIZE:
+        if found == _CANARY_SIZE and young:
             return None
         if found:  # an own collection, whose finalizers may have made new cycles
-            full_before = _full_collections()
-        elif _full_collections() >= full_before + 2 or _collector_held_by_a_hung_worker():
+            young = True
+            ended_before = _collections()
+        elif _collector_held_by_a_hung_worker() or (
+            _collections() >= ended_before + 2 if young else _full_collections() >= full_before + 2
+        ):
             return None
         if time.monotonic() >= deadline:
             if found:
@@ -358,6 +371,11 @@ def _cycles_left(limit: float, state: dict[str, Any]) -> str | None:
             return "another thread kept the garbage collector busy"
         if not found:
             time.sleep(0.001)  # lets the thread that is collecting finish
+
+
+def _collections() -> int:
+    """How many collections of any generation have ended."""
+    return sum(generation["collections"] for generation in gc.get_stats())
 
 
 def _full_collections() -> int:
