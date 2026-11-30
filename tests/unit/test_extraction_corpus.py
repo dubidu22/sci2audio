@@ -185,6 +185,28 @@ def test_each_outline_entry_names_a_truth_heading(paper: Path) -> None:
     ]
 
 
+# Each corpus paper's page-label table as stated (#41): the label of its first page, the rest
+# counting up in numerals; None where the file has no table. Read from the files by hand.
+STATED_LABELS: dict[str, int | None] = {
+    "acl2023-chi-plue": 352,
+    "acl2023-hardt-ellipsis": 39,
+    "acl2023-nowak-prefix-probabilities": 57,
+    "arxiv2017-maass-privacyscore": None,
+    "arxiv2024-arsiwalla-qualia-meaning": None,
+    "arxiv2024-liu-orbital-hall": 1,  # hyperref's table; the first page prints no number
+    "joss2021-waskom-seaborn": None,
+    "joss2022-biggs-pymedphys": None,
+}
+
+
+@pytest.mark.parametrize("paper", PAPERS, ids=IDS)
+def test_the_page_label_table_is_recorded_as_stated(paper: Path) -> None:
+    pages = content(paper).pages
+    first = STATED_LABELS[paper.stem]
+    expected = [""] * len(pages) if first is None else [str(first + k) for k in range(len(pages))]
+    assert [page.stated_label for page in pages] == expected
+
+
 def test_a_printed_number_is_taken_off_the_front_only() -> None:
     """#133: nothing in the middle of a heading looks like a number to strip."""
     assert PRINTED_NUMBER.sub("", "2.1 Setup", count=1) == "Setup"
@@ -195,6 +217,7 @@ def test_a_printed_number_is_taken_off_the_front_only() -> None:
 
 def test_outlines_named_here_are_the_corpus_papers() -> None:
     assert sorted(OUTLINES) == IDS
+    assert sorted(STATED_LABELS) == IDS
     assert all(stem in IDS for stem, _ in NOT_TRUTH_HEADINGS)
 
 

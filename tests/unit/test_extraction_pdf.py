@@ -30,7 +30,7 @@ from pdf_maker import (
 )
 
 from sci2audio.core import Content, Metadata, OutlineEntry, Page, SourceFormat
-from sci2audio.extraction import extract_pdf, read_pdf
+from sci2audio.extraction import extract_pdf, pdf, read_pdf
 from sci2audio.extraction.pdf import (
     _GENERATED,
     _SPACE,
@@ -679,6 +679,60 @@ def test_an_odd_page_label_table_never_fails_the_file(labels: bytes, expected: l
     """#41: whatever the table holds, the pages are read and each gets the label PDFium reads
     from it, or none when that is longer than `MAX_LABEL_CHARS`."""
     assert stated(3, labels) == expected
+
+
+INT_MAX = 2**31 - 1
+
+
+@pytest.mark.parametrize(
+    ("labels", "expected"),
+    [
+        # PDFium aborts on a letters label whose number passes INT_MAX: the first page of
+        # such a range is already longer than any label, and reading stops there
+        (b"<< /Nums [0 << /S /A /St %d >>] >>" % INT_MAX, [""] * 10),
+        (b"<< /Nums [0 << /S /a /St %d >>] >>" % (INT_MAX - 5), [""] * 10),
+        (b"<< /Nums [0 << /S /D >> 2 << /S /a /St %d >>] >>" % INT_MAX, ["1", "2", *[""] * 8]),
+        # numerals and roman numerals wrap past INT_MAX in PDFium without aborting
+        (
+            b"<< /Nums [0 << /S /D /St %d >>] >>" % INT_MAX,
+            [str(INT_MAX), *(str(-(2**31) + k) for k in range(9))],
+        ),
+        (b"<< /Nums [0 << /S /r /St %d >>] >>" % INT_MAX, [""] * 10),
+    ],
+    ids=[
+        "letters-at-int-max",
+        "letters-near-int-max",
+        "letters-after-a-range",
+        "numerals",
+        "roman",
+    ],
+)
+def test_a_label_number_past_int_max_never_fails_the_file(
+    tmp_path: Path, labels: bytes, expected: list[str]
+) -> None:
+    """#41: read in the child, as a user's file is, so a crash in PDFium would refuse it."""
+    path = tmp_path / "labels.pdf"
+    path.write_bytes(outlined_pdf(10, (), labels=labels))
+    content = extract_pdf(path)
+    assert [page.stated_label for page in content.pages] == expected
+    assert [page.lines[0].text for page in content.pages] == [f"Page {n}" for n in range(1, 11)]
+
+
+def test_page_labels_that_take_longer_than_their_budget_are_given_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#41: labels never cost the file. A junk table of ranges no page reaches makes PDFium
+    search down from each page for its range; past `LABEL_SECONDS` no page has a label, and
+    the file is read all the same."""
+    junk = b" ".join(b"-1 << /S /D >>" for _ in range(5000))
+    path = tmp_path / "junk.pdf"
+    path.write_bytes(outlined_pdf(20, (), labels=b"<< /Nums [%s 0 << /S /r >>] >>" % junk))
+    assert extract_pdf(path).pages[0].stated_label == "i"  # within the budget: read
+    monkeypatch.setattr(pdf, "LABEL_SECONDS", 0.0)
+    content = extract_pdf(path)
+    assert [page.stated_label for page in content.pages] == [""] * 20
+    assert len(content.pages) == 20
+    assert content.pages[19].lines[0].text == "Page 20"
 
 
 def test_a_bookmark_loop_ends_and_the_pages_are_still_read() -> None:

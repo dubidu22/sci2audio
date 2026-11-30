@@ -184,13 +184,20 @@ def _same_piece(block: str, item: str) -> bool:
     )
 
 
+# The pages that print no page number but take the label their file's page-label table
+# states (#41), by paper: page -> label. Every corpus table is pinned in
+# `test_extraction_corpus.STATED_LABELS`; on all other pages with a table label the page
+# prints its number.
+TABLE_LABELS: dict[str, dict[int, str]] = {"arxiv2024-liu-orbital-hall": {1: "1"}}
+
+
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)
 def test_pages_carry_their_printed_page_numbers(paper: Path) -> None:
     """#31: the page numbers the truth lists are the pages' labels. A page without one is
     labelled with the number its running head prints at its start or end when that number
     is the page's number plus one offset on every page whose head has such a number (#535,
-    PrivacyScore: "2 Max Maass, ...", "PrivacyScore 3"); other pages take the label the
-    file's page-label table states for them, if any (#41: Liu's first page, "1")."""
+    PrivacyScore: "2 Max Maass, ...", "PrivacyScore 3"); the pages in `TABLE_LABELS` take
+    the label their file's page-label table states (#41); other pages have none."""
     doc = document(paper)
     furniture = truth(paper)["furniture"]
     printed = {
@@ -209,8 +216,10 @@ def test_pages_carry_their_printed_page_numbers(paper: Path) -> None:
     heads = {page: str(found[0][0]) for page, found in in_heads.items() if found}
     if len(offsets) != 1 or len(heads) < 2:
         heads = {}
+    stated = TABLE_LABELS.get(paper.stem, {})
     expected = [
-        printed.get(p.number) or heads.get(p.number) or p.stated_label for p in doc.content.pages
+        printed.get(p.number) or heads.get(p.number) or stated.get(p.number, "")
+        for p in doc.content.pages
     ]
     assert list(doc.page_labels) == expected
 

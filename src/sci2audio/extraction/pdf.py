@@ -28,6 +28,7 @@ import math
 import re
 import struct
 import threading
+import time
 import unicodedata
 from bisect import bisect_left, bisect_right
 from collections import Counter
@@ -133,7 +134,9 @@ _PDF_DATE = re.compile(r"^D:(\d{4})(\d{2})?(\d{2})?")
 OUTLINE_DEPTH = 15  # bookmark levels read; deeper ones are left out (D-267)
 # A stated page label longer than this is none: no printed label is (70 "M"s for a range that
 # starts at 70000, or a whole sentence as a prefix), and every page may repeat it (#41).
+# Reading labels stops at the first such label: see `_with_stated_labels`.
 MAX_LABEL_CHARS = 64
+LABEL_SECONDS = 10.0  # page labels never cost the file: past this, none is recorded (#41)
 # Limits against hostile files, checked before the per-character work (D-394): a 2 KB file of
 # shared page-tree nodes holds half a million pages, and a few KB of compressed text a million
 # characters on one page, while the corpus's densest page holds under 6,000.
@@ -230,6 +233,7 @@ _LIMITS = (
     "MAX_GRAPHICS",
     "MAX_DRAWN_GLYPHS",
     "OUTLINE_DEPTH",
+    "LABEL_SECONDS",
     "COVER_SIZE",
     "REGION_SIDE",
     "REGION_PIXELS",
@@ -269,6 +273,8 @@ def _stopped(name: str, stopped: isolate.Stopped) -> ExtractionError:
             what = "opening it"
         elif stopped.step == "outline":
             what = "reading its outline"
+        elif stopped.step == "page labels":
+            what = "reading its page labels"
         else:  # "page 7 of 400" reads "reading page 7"
             what = f"reading {stopped.step.split(' of ')[0]}"
         return _too_large(name, f"{what} took more than {STEP_SECONDS:g} seconds")
@@ -295,6 +301,7 @@ def read_pdf(data: bytes, name: str) -> Content:
             isolate.report("outline")
             metadata = _metadata(document)
             outline = _outline(document, len(pages))
+            isolate.report("page labels")
             pages = _with_stated_labels(document, pages)
         except pdfium.PdfiumError as error:
             raise ExtractionError(f"{name}: the PDF is damaged ({error})") from error
@@ -576,19 +583,42 @@ def _outline(document: pdfium.PdfDocument, pages: int) -> tuple[OutlineEntry, ..
 def _with_stated_labels(document: pdfium.PdfDocument, pages: tuple[Page, ...]) -> tuple[Page, ...]:
     """The pages, each with the label the file's page-label table states for it (#41), as
     PDFium reads the table. PDFium gives a page no range covers its position ("3"), as a
-    viewer shows it, and an unknown numbering style or a numeral below 1 no number; a label
-    longer than `MAX_LABEL_CHARS` is left out. A code PDFium can't decode becomes U+FFFD."""
-    labels = [_stated_label(document, page.number - 1) for page in pages]
+    viewer shows it, and an unknown numbering style or a numeral below 1 no number. A code
+    PDFium can't decode becomes U+FFFD.
+
+    Labels never cost the file. Reading stops at the first label longer than
+    `MAX_LABEL_CHARS`: that page and every later one get none. This keeps PDFium from the
+    page whose letters label ("AA") would pass INT_MAX, where it aborts: PDFium sets
+    ceil(n / 26) mod 1000 letters for number n, and a range reaches INT_MAX within
+    `MAX_PAGES` pages only if it starts at a number over INT_MAX - 10,000, whose label has
+    141 to 525 letters. Numerals and roman numerals wrap past INT_MAX without aborting.
+    Past `LABEL_SECONDS` no page gets a label, and the file is read all the same. The time
+    is checked between pages: one call walks the table for one page, at most its every
+    range (100,000 ranges on 10,000 pages: 1 ms a page, given up after 10 s), so the step
+    ends close to the budget, far within `STEP_SECONDS`."""
+    deadline = time.monotonic() + LABEL_SECONDS
+    labels: list[str] = []
+    for page in pages:
+        if time.monotonic() >= deadline:
+            return pages
+        label = _stated_label(document, page.number - 1)
+        if label is None:
+            break
+        labels.append(label)
     if not any(labels):
         return pages
+    labels += [""] * (len(pages) - len(labels))
     return tuple(
         replace(page, stated_label=label) for page, label in zip(pages, labels, strict=True)
     )
 
 
-def _stated_label(document: pdfium.PdfDocument, index: int) -> str:
+def _stated_label(document: pdfium.PdfDocument, index: int) -> str | None:
+    """The page's stated label, "" if none, or None if it is longer than `MAX_LABEL_CHARS`."""
     size = raw.FPDF_GetPageLabel(document.raw, index, None, 0)
-    if size <= 2 or size > 2 * (MAX_LABEL_CHARS + 1):  # nothing, or too long, with the zero
+    if size > 2 * (MAX_LABEL_CHARS + 1):  # in UTF-16, with the terminating zero
+        return None
+    if size <= 2:
         return ""
     buffer = ctypes.create_string_buffer(size)
     raw.FPDF_GetPageLabel(document.raw, index, buffer, size)
