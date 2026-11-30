@@ -1,0 +1,162 @@
+"""The circuit breaker on `integration` (docs/adr/0001): open after a run that broke outside the
+tests or after two red runs, closed by the next green one, and read from the finished runs alone,
+so a cancelled run, a PR run or a run on another branch never opens or closes it."""
+
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load(path: str, name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+BREAKER = load(".github/scripts/breaker.py", "sci2audio_breaker")
+
+
+def run(number: int, conclusion: str, **changes: object) -> dict[str, object]:
+    """A finished run on integration; a higher number is a later run."""
+    return {
+        "id": number,
+        "head_branch": "integration",
+        "event": "push",
+        "status": "completed",
+        "conclusion": conclusion,
+        "created_at": f"2026-12-01T10:{number:02d}:00Z",
+    } | changes
+
+
+def job(name: str, conclusion: str = "failure") -> dict[str, object]:
+    return {"name": name, "status": "completed", "conclusion": conclusion}
+
+
+TEST_FAILURE = [job("tests (ubuntu-latest, 1/3)"), job("lint and layers", "success")]
+BROKEN_BUILD = [job("lint and layers"), job("tests (ubuntu-latest, 1/3)", "success")]
+
+
+def state(runs: list[dict[str, object]], jobs: list[dict[str, object]] = TEST_FAILURE):
+    return BREAKER.state(runs, lambda _run_id: jobs)
+
+
+def test_no_run_yet_leaves_the_breaker_closed() -> None:
+    assert state([])[0] is False
+
+
+def test_a_green_latest_run_closes_the_breaker_whatever_came_before() -> None:
+    runs = [run(3, "success"), run(2, "failure"), run(1, "failure")]
+    assert state(runs, BROKEN_BUILD)[0] is False
+
+
+def test_one_red_run_with_failing_tests_only_leaves_the_breaker_closed() -> None:
+    assert state([run(2, "failure"), run(1, "success")])[0] is False
+
+
+def test_two_red_runs_in_a_row_open_the_breaker() -> None:
+    is_open, why = state([run(2, "failure"), run(1, "failure")])
+    assert is_open is True
+    assert "1 and 2" in why
+
+
+def test_a_run_that_broke_outside_the_tests_opens_the_breaker_at_once() -> None:
+    is_open, why = state([run(2, "failure"), run(1, "success")], BROKEN_BUILD)
+    assert is_open is True
+    assert "lint and layers" in why
+
+
+def test_the_jobs_that_only_follow_the_others_never_count_as_a_broken_build() -> None:
+    """ "CI passed" fails whenever a test fails; alone it must not read as a broken build."""
+    jobs = [*TEST_FAILURE, job("CI passed"), job("report"), job("promote")]
+    assert state([run(2, "failure"), run(1, "success")], jobs)[0] is False
+
+
+def test_a_run_where_only_report_or_promote_failed_counts_as_green() -> None:
+    """A GitHub API blip in `report` or a promotion that needs a look says nothing about the
+    code: two such runs in a row leave the breaker closed."""
+    after = [job("tests (ubuntu-latest, 1/3)", "success"), job("report"), job("promote")]
+    assert state([run(2, "failure"), run(1, "failure")], after)[0] is False
+
+
+def test_a_failed_promotion_before_one_red_run_is_not_a_second_red_run() -> None:
+    jobs = {2: TEST_FAILURE, 1: [job("promote")]}
+    runs = [run(2, "failure"), run(1, "failure")]
+    assert BREAKER.state(runs, lambda run_id: jobs[run_id])[0] is False
+
+
+def test_a_broken_build_before_a_run_with_failing_tests_keeps_the_breaker_open() -> None:
+    jobs = {2: TEST_FAILURE, 1: BROKEN_BUILD}
+    runs = [run(2, "failure"), run(1, "failure")]
+    assert BREAKER.state(runs, lambda run_id: jobs[run_id])[0] is True
+
+
+def test_a_red_run_that_started_no_job_is_a_broken_build() -> None:
+    """A workflow file GitHub cannot read ends as a failure with no job."""
+    is_open, why = state([run(2, "startup_failure"), run(1, "success")], [])
+    assert is_open is True
+    assert "no job started" in why
+
+
+def test_a_cancelled_test_job_makes_a_run_red() -> None:
+    """A leg that never got a runner ends `cancelled` while the run ends `failure`: nothing
+    was tested there, so two such runs open the breaker."""
+    jobs = [job("tests (macos-latest)", "cancelled"), job("lint and layers", "success")]
+    assert state([run(2, "failure"), run(1, "failure")], jobs)[0] is True
+    assert state([run(2, "failure"), run(1, "success")], jobs)[0] is False
+
+
+def test_a_cancelled_job_outside_the_tests_is_a_broken_build() -> None:
+    assert state([run(1, "failure")], [job("types (pyright)", "cancelled")])[0] is True
+
+
+def test_a_skipped_job_is_not_a_failure() -> None:
+    jobs = [job("web paths", "skipped"), *TEST_FAILURE]
+    assert state([run(2, "failure"), run(1, "success")], jobs)[0] is False
+
+
+def test_a_timed_out_job_outside_the_tests_is_a_broken_build() -> None:
+    jobs = [job("types (pyright)", "timed_out")]
+    assert state([run(1, "failure")], jobs)[0] is True
+
+
+def test_a_cancelled_run_between_two_red_ones_is_skipped() -> None:
+    runs = [run(3, "failure"), run(2, "cancelled"), run(1, "failure")]
+    assert state(runs)[0] is True
+
+
+def test_a_cancelled_latest_run_does_not_hide_the_green_one_before_it() -> None:
+    assert state([run(2, "cancelled"), run(1, "success")], BROKEN_BUILD)[0] is False
+
+
+def test_runs_of_other_branches_events_and_unfinished_runs_are_not_counted() -> None:
+    runs = [
+        run(5, "failure", head_branch="main"),
+        run(4, "failure", event="pull_request"),
+        run(3, None, status="in_progress"),
+        run(2, "failure"),
+        run(1, "success"),
+    ]
+    assert [r["id"] for r in BREAKER.counted(runs)] == [2, 1]
+    assert state(runs)[0] is False
+
+
+def test_a_run_started_by_hand_counts() -> None:
+    runs = [run(2, "failure", event="workflow_dispatch"), run(1, "failure")]
+    assert state(runs)[0] is True
+
+
+def test_the_runs_are_read_newest_first_whatever_order_they_arrive_in() -> None:
+    assert state([run(1, "failure"), run(2, "failure"), run(3, "success")])[0] is False
+
+
+def test_the_jobs_are_only_asked_for_when_the_latest_run_is_red() -> None:
+    def never(_run_id: object) -> list[dict[str, object]]:
+        raise AssertionError("no jobs needed for a green run")
+
+    assert BREAKER.state([run(1, "success")], never)[0] is False
