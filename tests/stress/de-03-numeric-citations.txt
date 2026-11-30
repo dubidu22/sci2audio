@@ -1,0 +1,17 @@
+Forschungsstand zur Bodenverdichtung im Obstbau
+
+Dieser Abschnitt ist für die Stresstests von sci2audio erfunden; alle Zahlen in eckigen Klammern verweisen auf ein Literaturverzeichnis, das es nicht gibt.
+
+Die Verdichtung von Böden unter Obstplantagen wurde bisher vor allem in Hanglagen [1], auf Lössböden [2, 3] und in Versuchsgärten [4–7] untersucht. Frühere Arbeiten [2–6, 16, 17] zeigen, dass schwere Erntemaschinen den Porenraum dauerhaft verkleinern, und wie in [26] gezeigt, ist der Verlust in nassen Jahren größer. Zwei Übersichten finden sich in den Quellen [53, 58]; [12, S. 3] gibt einen kurzen Abriss der Begriffsgeschichte.
+
+Mehrere Arbeitsgruppen haben statt des Porenraums die Wurzeldichte gemessen [8], [9], [11]. Ihre Befunde widersprechen sich: [1]–[3], [5] berichten einen kleinen Effekt, während [10] keinen findet. Zwei dieser Studien [1, 2]–[3] nutzten dieselben Messstellen, was den Vergleich erschwert. Die Lagepläne der Messstellen stehen in den Quellen [1] oder [3].
+
+Eine zweite Forschungslinie befasst sich mit der Temperatur. Bei Bodentemperaturen zwischen [3] 5 und 7 K über dem Mittel wuchsen die Feinwurzeln langsamer [13]. Hagedorn bestätigte dies später (vgl. [14]), siehe [3] und [5] für die älteren Messreihen. Wie [22] zeigt, waren kleine Stichproben die Regel; [21] fand sogar nur zwölf Bäume pro Parzelle. Die Ergebnisse aus Quelle [4] lassen sich darauf nicht übertragen, da dort Kirschen statt Äpfel standen.
+
+Manche Zeitschriften setzen Zitate als hochgestellte Zahlen. In diesem Stil endet ein Satz so.¹² Eine Aufzählung kann mit zwei Marken zugleich enden,³⁻⁵ und eine Marke kann mitten im Satz¹⁸ stehen, bevor er weitergeht. Hochgestellte Ziffern haben aber auch andere Aufgaben: als Exponent in 10¹² oder in einem Isotop wie ¹⁴C.
+
+Eckige Klammern enthalten nicht immer Zitate. Ein Anteil liegt im Intervall [0, 1] oder, in deutscher Schreibweise, in [0; 1], ein Zeitraum in Tagen wird als [7, 14] geschrieben, Messwerte liegen in [0,5; 1,5], und der Abschnitt x ∈ [0, 1], [2] und [3] mischt ein Intervall mit zwei Zitaten. Kürzel wie [MH17] oder [Bra09] kommen in der Informatik vor; ohne ein Verzeichnis, das sie als Einträge führt, sind sie keine Zitate. Auch Einfügungen der Herausgeber stehen in eckigen Klammern: „die Verdichtung [des Unterbodens] blieb gering“ [19].
+
+Schließlich kann ein Zitat dort stehen, wo der Satz ein Wort braucht. In [20] wurden vierzig Parzellen beprobt, in S. [12] 2021 nur acht. Das stand schon in [12] A. Brandt griff es später auf. Ein Satz kann sogar mit Zahlen beginnen: [23]–[25] verwendeten Rammsonden, und [26, 27] arbeiteten mit Stechzylindern.
+
+Diese Formen sind in echten Aufsätzen häufig. Wer zuhört, soll jede Aussage hören und nichts vom Klammerrauschen, es sei denn, die Klammer trägt den Sinn des Satzes.

@@ -1,0 +1,69 @@
+Auswertung der Elternbefragung zur Schulverpflegung
+
+Dieser Abschnitt ist für die Stresstests von sci2audio erfunden. Die
+Schulen, die Befragung und die Werte gibt es nicht, und die Zeilen sind
+von Hand bei etwa siebzig Zeichen umbrochen, wie in Textdateien üblich.
+
+Die Antworten wurden in R ausgewertet. Im Skript steht die Zahl der
+Kinder je Haushalt in der Variablen `anzahl_kinder`, und das Alter wird
+mit `alter <- 3` auf drei Jahre gesetzt, bevor die Gewichte berechnet
+werden. Fehlende Werte erkennt der Ausdruck x != NA nicht; dafür gibt
+es die Funktion `is.na(x)`.
+
+Der Kern der Gewichtung umfasst nur wenige Zeilen:
+
+    gewicht <- 1 / anteil[schule]
+    gewicht[gewicht > 5] <- 5   # Ausreißer kappen
+    summe <- sum(gewicht * zufrieden, na.rm = TRUE)
+
+Okafor wollte die Kappung bei 5 durch eine glatte Funktion ersetzen,
+Hagedorn behielt sie, weil die Schulämter das Skript selbst anpassen
+und eine einzelne Zeile leichter zu ändern ist als eine Funktion. Die
+Gewichte gleichen aus, dass an manchen Schulen fast alle Eltern
+antworteten und an anderen nur ein Drittel.
+
+Tabelle 2 zeigt die Zufriedenheit nach Schulform.
+
++--------------+-----------+------------+
+| Schulform    | Antworten | Mittelwert |
++--------------+-----------+------------+
+| Grundschule  |       412 |        3,8 |
+| Gymnasium    |       287 |        3,1 |
+| Gesamtschule |       156 |        2,9 |
++--------------+-----------+------------+
+
+Die Gesamtschulen schnitten am schlechtesten ab, vor allem wegen der
+langen Wartezeiten an der Essensausgabe. Die Eltern nannten drei
+Gründe für ihre Unzufriedenheit:
+
+- zu wenig Auswahl an vegetarischen Gerichten,
+- zu kurze Mittagspausen,
+- zu hohe Preise für Geschwisterkinder.
+
+Lindqvist ergänzte zwei Punkte aus den freien Antworten, im
+gemeinsamen Protokoll mit Aufzählungszeichen notiert:
+
+• Lärm in der Mensa
+• fehlende Trinkwasserspender
+
+–
+
+Der Gedankenstrich auf der Zeile oben steht allein; er ist ein Rest
+des Protokolls und sagt nichts. Die rechtlichen Grundlagen nennt der
+Bericht ebenfalls als Liste:
+
+- § 5 Abs. 2 SchulG (Verpflegungsangebot),
+- §§ 12–14 der Verordnung über Zuschüsse,
+- Art. 6 Abs. 1 lit. a DSGVO für die Befragung selbst.
+
+Eine Tabelle ohne Rahmen stand ebenfalls im Protokoll:
+
+Schulform     Preis   Anteil
+Grundschule   3,20    0,64
+Gymnasium     4,10    0,48
+
+Der Preis je Essen liegt in den Grundschulen also fast einen Euro
+unter dem der Gymnasien, und der Anteil der Kinder, die regelmäßig
+mitessen, ist dort deutlich höher. Brandt schlägt vor, den Preis für
+Geschwisterkinder zu senken; ob das den Anteil hebt, prüfen wir im
+nächsten Schuljahr.

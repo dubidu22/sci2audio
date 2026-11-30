@@ -1,0 +1,36 @@
+Mehrsprachigkeit im Kita-Alltag
+
+Lena Hagedorn¹,² und Jonas Brandt²*
+¹ Institut für Frühpädagogik, Nordheim
+² Fachbereich Sozialwesen, Hochschule Ostweiler
+* Korrespondierender Autor
+
+Dieser Abschnitt ist für die Stresstests von sci2audio erfunden; die Kitas, die Personen und die Institute gibt es nicht.
+
+Mehrsprachige Kinder wechseln im Kita-Alltag oft zwischen ihren Sprachen.¹ Die Fachkräfte bewerten diesen Wechsel sehr unterschiedlich,² und manche halten ihn für ein Zeichen von Unsicherheit.³ Lindqvist und Okafor⁴ beschreiben dagegen, dass der Wechsel meist gezielt erfolgt, etwa beim Spielen bzw.¹ beim Erzählen.
+
+Eine Erzieherin sagte im Interview: „Die Kinder wissen genau, wann sie welche Sprache sprechen, ja.“² Eine andere meinte, die Kinder würden „schneller müde“† und spielten dann lieber allein. Eine dritte Bemerkung, dass mehrsprachige Kinder seltener singen*, ließ sich nicht prüfen, weil die Gesangsrunden nicht aufgezeichnet wurden.
+
+Für die Auswertung zählten wir jeden Wechsel, d. h.⁵ jede Äußerung, in der ein Kind mitten im Satz die Sprache wechselt. Begleitende Gesten, z.¹ B. Zeigen oder Nicken, wurden getrennt erfasst. Insgesamt beobachteten wir rund 1200 Kinder⁶ in 31 Einrichtungen, u. a. in drei Waldkitas.⁷ ⁸ Die Ergebnisse stehen in Tab. 3¹⁰ und werden in Abschnitt 5 diskutiert.
+
+Wechsel kamen beim Spielen deutlich häufiger vor als beim Essen (d = 0,8)⁹ und hingen nicht vom Alter ab. Das Konfidenzintervall der Wechselrate, KI¹ [0,12; 0,19], ist dennoch breit, weil nur elf Gruppen vollständig beobachtet wurden;¹¹ zwei weitere schieden vorzeitig aus.
+
+Ein Nebenbefund betrifft das Essen selbst: Die Kitas bezogen ihr Gemüse von einem Hof, dessen Böden mit ¹³C markiertem Dünger untersucht worden waren. Das Verhältnis von ¹³C zu ¹²C ist hier keine Fußnote, sondern eine Angabe zur Isotopenmarkierung, und darf nicht wegfallen.
+
+Zwei Einschränkungen gelten. Die Beobachtungszeiten wurden von Hand notiert, so dass sie um bis zu zehn Minuten schwanken;¹² und die Fachkräfte wussten, worauf wir achteten.¹³ Beide Punkte greifen wir in Abschnitt 6 auf.
+
+¹ Vgl. Lindqvist 2018, S. 44.
+² Wörtlich aus dem Interview mit Kita B, zweites Frühjahr.
+³ So etwa in vier der zwölf Gruppengespräche.
+⁴ Ihre Studie umfasste zwei Kitas über ein Jahr.
+⁵ Anm. d. Verf.: Einzelne Fremdwörter zählten nicht als Wechsel.
+⁶ Davon 214 unter drei Jahren.
+⁷ Die Waldkitas wurden nur im Sommer besucht.
+⁸ In einer davon fiel die Beobachtung zweimal aus.
+⁹ Cohens d, berechnet auf der Wechselrate je Stunde.
+¹⁰ Die Tabelle nennt die Raten je Einrichtung.
+¹¹ Die übrigen Gruppen wechselten während des Jahres die Leitung.
+¹² Die Uhrzeiten stammen aus den Tagesprotokollen.
+¹³ Ebd., S. 12 f.
+† Gesagt im ersten Sommer der Studie.
+* Eine Notiz des zweiten Autors.

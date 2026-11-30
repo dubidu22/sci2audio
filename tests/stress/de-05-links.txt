@@ -1,0 +1,17 @@
+Verfügbarkeit von Daten und Programmcode
+
+Dieser Abschnitt ist für die Stresstests von sci2audio erfunden; jede Adresse darin führt zu einem Rechner, auf dem nichts liegt.
+
+Alle Tonaufnahmen sind unter https://daten.example.org/lesepaten/v3/aufnahmen.zip verfügbar. Die Auswertungsskripte liegen in einem öffentlichen Archiv (https://code.example.com/hagedorn/lesepaten) und werden unter www.example.org/spiegel/lesepaten gespiegelt; die hier genutzte Fassung lässt sich von https://code.example.com/hagedorn/lesepaten/archiv?tag=v2.1&format=zip herunterladen. Die Daten der Vorstudie sind unter doi:10.1000/xyz123 archiviert, und der Hauptdatensatz hat eine eigene Kennung (DOI: 10.5555/lesen.2026.0311). Ein dauerhafter Verweis auf den Hauptdatensatz ist https://doi.org/10.5555/lesen.2026.0311, der auf denselben Eintrag führt.
+
+Die Satzungen der beteiligten Vereine finden sich auf https://beispiel-bücherei.example/satzung. und werden dort jährlich erneuert. Die Vorabfassung dieses Beitrags ist arXiv:2103.04567v2, eine frühere Fassung erschien als arXiv:2011.07654. Die Leitfäden der Schulen (https://schule.example.org/leitfaden.pdf [Zugriff am 12.03.2024]) und die Elternbriefe (https://eltern.example.org/briefe, abgerufen am 3. Mai 2024) wurden vollständig ausgewertet.
+
+Wer den Fragebogen nutzen möchte, wende sich an Vorname Nachname unter vorname.nachname@example.org oder an das Projektbüro (projekt@example.com). Kontakt: datenstelle@example.org. Fragen zum Code beantworten wir unter {hagedorn,brandt}@example.com.
+
+Ein Teil der Leselisten stammt aus einer Sammlung in „https://listen.example.org/klasse-3“ und wurde von Hand bereinigt. Die Projektseite »https://lesen.example.org/projekt«Müller und Brandt führt alle Schulen auf. Weder die Schule noch https://partner.example.org noch der Förderverein haben Einfluss auf die Auswertung genommen. Die Einwilligung beruhte auf einer Vorlage von https://formulare.example.org/einwilligung?id=42&sprache=de, die wir angepasst haben.
+
+Mehrere Zitate stammen aus Foren, etwa „https://forum.example.org/a.“ und „https://forum.example.org/b.“ Dann folgten Gespräche. Eine Kurzadresse wie example.org/l kann ebenfalls vorkommen, ebenso eine nackte Domain wie hier: example.com. Ein Blogbeitrag (siehe https://blog.example.org/2025/lesepaten.html für Einzelheiten) fasst die Vorstudie zusammen. Unter https://beweise.example.org/anhang steht der Nachweis, dass jede Leseliste endlich ist.
+
+Die Rechtsgrundlagen sind online verfügbar unter: https://recht.example.org/schulgesetz/§12. Das Schulamt veröffentlicht seine Statistik auf www.schulamt-münchen.example (letzter Zugriff: 01.02.2025), die Stadtbibliothek ihre Ausleihzahlen als Tabelle (URL: https://bibliothek.example.org/ausleihe.csv). Hinweise auf Fehler nehmen wir gern per E-Mail an fehler@lesepaten.example.org entgegen; wer lieber schreibt, findet die Anschrift auf der Seite https://lesepaten.example.org/impressum#anschrift. Eine Liste aller Schulen mit Ansprechpersonen steht im Anhang und unter https://lesepaten.example.org/schulen?bundesland=BY&jahr=2024, die Liste der Paten aus Datenschutzgründen nicht.
+
+Eine Klammer kann auch doppelt schließen (vgl. die Vorlage (https://klammer.example.org/x)). Wer zuhört, soll nie eine Adresse buchstabiert bekommen, und der Satz um eine entfernte Adresse soll vollständig bleiben.
