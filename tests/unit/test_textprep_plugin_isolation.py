@@ -324,12 +324,50 @@ def test_a_finalizer_that_hangs_in_the_collection_after_the_call_is_given_up(
     assert problem.step == "hanging-finalizer"
     assert "not freed within 0.2 s after its call: the collection after it" in problem.message
     # the collector stays held by that finalizer, and so nothing is freed anywhere: a later
-    # plugin neither waits for it nor takes the blame
+    # plugin neither waits for it nor takes the blame, and its call is accepted although its
+    # cycle stays (#961, docs/decisions/2026-11-30-961.md)
     later = run_steps(paper(), EN, others)
     [problem] = later.problems
     assert problem.step == "cyclic-plant"
     assert "changed the document" in problem.message
     assert outside_the_guard(calls) == []
+
+
+def test_a_cycle_made_by_a_finalizer_in_the_worker_is_freed_in_the_worker(
+    calls, monkeypatch
+) -> None:
+    """The collection that runs the parent's finalizer does not free the child cycle that
+    finalizer makes; the worker collects again until it finds nothing new (#961)."""
+    # up to 4 s per full collection on a loaded machine (#804), and this takes three
+    monkeypatch.setattr(plugins, "PLUGIN_COLLECT_TIMEOUT", 20.0)
+    steps = steps_of("FinalizerChildStep", timeout=5.0)
+    run = run_steps(paper(), EN, steps)
+    gc.collect()  # what the worker still left for the collector would die here, in this thread
+    assert outside_the_guard(calls) == []
+    # the parent and the child, in the call's worker (a loading worker may free what an
+    # earlier test left)
+    assert calls.count(("__del__", "text step finalizer-child")) == 2
+    assert run.problems == ()
+
+
+@pytest.fixture
+def breeding():
+    broken.BREED.clear()
+    yield
+    broken.BREED.set()
+
+
+def test_finalizers_that_keep_making_cycles_are_given_up(calls, breeding, monkeypatch) -> None:
+    steps = steps_of("BreedingStep", timeout=5.0)
+    monkeypatch.setattr(plugins, "PLUGIN_COLLECT_TIMEOUT", 0.2)
+    monkeypatch.setattr(plugins, "_hung_collection", None)
+    started = time.monotonic()
+    run = run_steps(paper(), EN, steps)
+    # clock-bound: the breeding never ends while the test runs; 3 s is 15 times the bound
+    assert time.monotonic() - started < 3
+    [problem] = run.problems
+    assert problem.step == "breeding"
+    assert "not freed within 0.2 s after its call" in problem.message
 
 
 def test_a_plugin_error_whose_str_blocks_is_given_up(hang) -> None:
