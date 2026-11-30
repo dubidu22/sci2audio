@@ -285,8 +285,14 @@ def test_no_two_full_stops_after_an_abbreviation(language: str, printed: str, sa
         # a letter glued after the list is read as its own word, as after one bracket ("[3]x",
         # #629); before #326 the pair read "3x" on run 1 and "3 times" on run 2
         ("en", "It holds [1], [2] and [3]x here.", "It holds x here."),
-        ("en", "x \u2208 [0, 1], [2] and [3] here.", "x \u2208 [0, 1], here."),
-        ("en", "x \u2208 [0, 1], [2], [3] and [4] here.", "x \u2208 [0, 1], here."),
+        # after a sign the run stays as printed whatever its first bracket holds, an interval
+        # with a 0 too (#634; went as an aside list before, #1425)
+        ("en", "x \u2208 [0, 1], [2] and [3] here.", "x \u2208 [0, 1], [2] and [3] here."),
+        (
+            "en",
+            "x \u2208 [0, 1], [2], [3] and [4] here.",
+            "x \u2208 [0, 1], [2], [3] and [4] here.",
+        ),
         (
             "en",
             "CIs [1, 3], [2, 4] and [5, 6] hold.",
@@ -772,6 +778,20 @@ def test_the_new_shapes_read_the_same_on_a_second_run(pieces: list[str], languag
             "((Smith, 2019); (Lee, 2018) or (Kim, 2017)) is cited.",
             "Smith, Lee or Kim is cited.",
         ),
+        # "and/or" reads as printed; a join word in any case joins
+        (
+            "en",
+            "((Smith, 2019) and/or (Lee, 2018)) is cited.",
+            "Smith and/or Lee is cited.",
+        ),
+        (
+            "de",
+            "((Müller, 2019) und/oder (Weber, 2018)) wird zitiert.",
+            "Müller und/oder Weber wird zitiert.",
+        ),
+        ("en", "((Smith, 2019) Or (Lee, 2018)) is cited.", "Smith or Lee is cited."),
+        # a join with no item after it makes no nest: read as on main (#1429)
+        ("en", "It holds ((Smith, 2019) and) here.", "It holds (Smith and) here."),
         # a flat part beside an inner bracket after lead words, as its flat form reads
         ("en", "(see (Smith, 2019); Jones, 2020) is cited.", "Smith and Jones is cited."),
         (
@@ -825,6 +845,10 @@ _RISKY = st.sampled_from(
         "((Smith, 2019))", "((((Smith, 2019))))", "((Smith, 2019) / (Lee, 2018))",
         "((Smith, 2019) or (Lee, 2018))", "(see (Smith, 2019); Jones, 2020)",
         "(Jones, 2020: (Smith, 2019))", "(see (Smith, 2019), Jones, 2020)", "(", ")",
+        # brackets a later step reads inside a kept run (#634)
+        # "[2x]" after a sign only: alone it reads "reference 2x", then "2 times" (#1429)
+        "[1\u20133]", "[1-3]", "x = [2x]", "[1, 2\u20134]", "[1, pp. 3-5]", "x \u2264", "50 %",
+        "((Smith, 2019) and/or (Lee, 2018))", "((Smith, 2019) Or (Lee, 2018))",
     ]
 )  # fmt: skip
 
@@ -837,5 +861,5 @@ def test_label_words_signs_runs_and_nests_read_the_same_on_a_second_run(
     text = " ".join(pieces) + "."
     # an abbreviation right before a citation that goes reads differently on a second run
     # on main already ("Fig. ((Smith, 2019); Jones, 2020) Müller", #405)
-    assume(not re.search(r"(?:Eq|vgl)\.\s+[(\[]", text))
+    assume(not re.search(r"vgl\.\s+[(\[]", text))
     read_all(text, language)

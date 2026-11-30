@@ -87,6 +87,7 @@ _EDITS_LOOKED_BACK = 16  # inner edits read back before a bracket of years (D-59
 _HUNG = 24  # characters read back for a separator a removal leaves hanging (#372)
 _LOOK_WORK = 8  # how many times its own length all looks at a block may read (D-599)
 _NEST_NAMES = 256  # names a nest read by its parts may hold, so a level costs constant time
+_NUMBER_BEFORE = re.compile(r"\d\s+\S+\Z")  # a word right after a number
 _HANGING_MARK = re.compile(r"[:\-–—]")  # left hanging beside a citation part in a nest (#626)
 
 
@@ -118,6 +119,8 @@ class CitationWords:
     funding: str = r"(?!)"
     and_word: str = "and"  # between two identifiers: "(0801700 and 527794)"
     or_word: str = "or"  # joins a list of numeric citation brackets as `and_word` does (#622)
+    # how the units step reads "%" after a number with a space, "" where it leaves it (#634)
+    percent_said: str = ""
     # a page after a numeric citation's source, and how it is read: "[12, p. 3]" (#257)
     page_lead: str = r"pp?\.|pages?"
     page_words: tuple[str, str] = ("page", "pages")
@@ -298,6 +301,7 @@ WORDS: dict[str, CitationWords] = {
         ),
         and_word="und",
         or_word="oder",
+        percent_said="Prozent",
         join_words=r"und|oder|sowie|bzw\.|bzw|&",
         page_lead=r"S\.|Seiten?|pp?\.",
         page_words=("Seite", "Seiten"),
@@ -566,11 +570,11 @@ class _NestScan:
     items: int = 0  # items read so far
     join: str = ""  # the join read since the last item: "or", "and" (a word, "&", "/"), ","
     last_child: bool = False  # the last item is an inner bracket
-    space_only: bool = False  # the stretch of own text just read is white space alone
 
     def joined(self, kind: str) -> None:
-        """Read a join of `kind`; a join word outweighs a mark, "or" outweighs "and"."""
-        order = ("", ",", "and", "or")
+        """Read a join of `kind`; a join word outweighs a mark, "or" outweighs "and", and
+        "and/or" both."""
+        order = ("", ",", "and", "or", "and/or")
         self.join = max(self.join, kind, key=order.index)
 
     def item(self, joins: list[str], *, child: bool) -> bool:
@@ -579,8 +583,10 @@ class _NestScan:
         if self.items:
             if self.join:
                 joins.append(self.join)
-            elif child and self.last_child and self.space_only:
-                joins.append(",")  # "((Smith, 2019) (Lee, 2018))" (#415)
+            elif child and self.last_child:
+                # white space alone, as any other own text between them is a join or an item
+                # that set `join`, or no nest: "((Smith, 2019) (Lee, 2018))" (#415)
+                joins.append(",")
             else:
                 return False
         self.items += 1
@@ -745,8 +751,13 @@ class _Rules:
         # the join word ("and", "or") of each list of two items, a pair (#257, #622)
         self._pair_joins: dict[int, str] = {}
         self._following: dict[int, _Bracket] = {}  # the next bracket of a run, this look only
-        # the later brackets of each run of two or more, by its first's opening (#634)
-        self._run_after: dict[int, list[_Bracket]] = {}
+        # every square bracket of this look in text order, and each one's place (#634)
+        self._squares: list[_Bracket] = []
+        self._square_at: dict[int, int] = {}
+        # what joins the brackets of a run kept as printed, whatever they hold (#634)
+        self.printed_gap = re.compile(
+            rf"\s*,\s*|(?:\s*,)?\s+(?:{words.and_word}|{words.or_word})\s+|\s*[-–—]\s*"
+        )
         self.pair_gap = re.compile(rf"\s+{words.and_word}\s+")
         held = "|".join(re.escape(lead) for lead in words.pair_held) or r"(?!)"
         self.pair_held = re.compile(rf"(?:\A|\s)(?:{held})\Z", re.IGNORECASE)
@@ -790,7 +801,9 @@ class _Rules:
         # the lead words that may open a nest, and what sets its items apart (#626)
         self.nest_lead = re.compile(rf"\s*(?:(?:{leads})(?!\w)[\s,;:]*)*", re.IGNORECASE)
         self.nest_join = re.compile(
-            rf"\s*(?:;|(?P<mark>[&/])|(?<!\w)(?P<word>{words.and_word}|{words.or_word})(?!\w))\s*"
+            rf"\s*(?:;|(?<!\w)(?P<both>{words.and_word}/{words.or_word})(?!\w)|(?P<mark>[&/])"
+            rf"|(?<!\w)(?P<word>{words.and_word}|{words.or_word})(?!\w))\s*",
+            re.IGNORECASE,
         )
         self._nest_names: dict[int, tuple[list[tuple[int, int]], list[str]]] = {}  # this look
         self._whole: set[int] = set()  # brackets decided with all inside them, this look only
@@ -1188,10 +1201,12 @@ class _Rules:
     def _joins_said(self, joins: list[str]) -> list[str]:
         """How a nest's names are joined: as a list ("A, B and C"), or with "or" before the
         last name where only "or" joins it (#622); where "and" and "or" both do, each join
-        word where it is printed and a comma elsewhere, as #1255 reads such a numeric run."""
+        word where it is printed and a comma elsewhere, as #1255 reads such a numeric run, and
+        so where "and/or" does, which reads as printed."""
         said = {",": self.wording.list_comma, "and": self.wording.list_and}
         said["or"] = f" {self.words.or_word} "
-        if "or" in joins and "and" in joins:
+        said["and/or"] = f" {self.words.and_word}/{self.words.or_word} "
+        if ("or" in joins and "and" in joins) or "and/or" in joins:
             return [said[join] for join in joins]
         last = said["or"] if "or" in joins else said["and"]
         return [said[","]] * (len(joins) - 1) + [last] if joins else []
@@ -1216,12 +1231,14 @@ class _Rules:
                 break
             if not state.items:
                 return False  # a join before any item: "(and (Smith, 2019))"
-            word = join.group("word")
-            state.joined(
-                "or" if word == self.words.or_word else "and" if word or join["mark"] else ","
-            )
+            word = (join["word"] or "").lower()
+            if join["both"]:
+                state.joined("and/or")  # "(Smith, 2019) and/or (Lee, 2018)": as printed
+            elif word == self.words.or_word:
+                state.joined("or")
+            else:
+                state.joined("and" if word or join["mark"] else ",")
             cursor = join.end()
-        state.space_only = not text[start:end].strip()
         return True
 
     def _nest_piece(
@@ -1750,13 +1767,6 @@ class _Rules:
         that this look removes are gone ("(Smith, 2019)[12][12] it" is "[12] it" then, which
         a second run reads as the subject, #308, D-577)."""
         at = node.open if at is None else at
-        keys = _keys(inside, self.keys)
-        if keys is None and not _NUMERIC.match(inside) and self._paged(inside) is None:
-            if self.page_only.match(inside) and re.search(
-                r"[\"”’']\s*\Z", _before(text, node.open)
-            ):
-                return [self._removed(text, node.open, node.close + 1, "page reference")]
-            return None
         # after removals that start with a space it stands where they stood, after that
         # space: "Lee (Smith, 2019)[12]" judges "[12]" as "Lee [12]" (#338, D-605)
         # ... and so it does after a removed link's bracket: "Text (see https://x.org)[12]"
@@ -1767,9 +1777,22 @@ class _Rules:
         glued = (
             "" if edge < node.open and text[edge : edge + 1].isspace() else text[edge - 1 : edge]
         )
-        if glued and (glued.isalnum() or glued in ")]"):
-            if glued.isalnum():
-                self._run_as_printed(node)  # "It holds[1], [2] and [3]" (#634)
+        if glued.isalnum() or self._after_label_or_sign(text, node.open):
+            # no citation, and the later brackets of its run are of its kind, a label's
+            # numbers or values, whatever they hold: "Table [1], [2] and [3]" and "It
+            # holds[1], [2] and [3]" lose none to a citation pair, and "Table [1 to 3] and
+            # [4]", a first run's "[1-3]", stays a run (#634); after a statistics word they
+            # are not, so "CI [1, 3] and [12]" cites 12 (#151)
+            self._run_as_printed(text, node)
+            return None
+        keys = _keys(inside, self.keys)
+        if keys is None and not _NUMERIC.match(inside) and self._paged(inside) is None:
+            if self.page_only.match(inside) and re.search(
+                r"[\"”’']\s*\Z", _before(text, node.open)
+            ):
+                return [self._removed(text, node.open, node.close + 1, "page reference")]
+            return None
+        if glued in (")", "]"):
             return None
         glued_number = _NUMBER_GLUED_AFTER.match(text, node.close + 1) is not None
         if glued_number and not self._said_as_a_word(text, node.close + 1):
@@ -1777,11 +1800,6 @@ class _Rules:
         if self._decimal_interval(inside):
             return None  # "[1,2; 3,4]": two German decimals, an interval, not sources
         if self._not_citations(text, node.open):
-            if self._after_label_or_sign(text, node.open):
-                # the later brackets of its run are of its kind, a label's numbers or values:
-                # "Table [1], [2] and [3]" loses none to a citation pair (#634); after a
-                # statistics word they are not, so "CI [1, 3] and [12]" cites 12 (#151)
-                self._run_as_printed(node)
             return None
         if node.open in self._paired:
             return []  # a later bracket of a list: decided with the first (#257, #414)
@@ -1983,12 +2001,12 @@ class _Rules:
         one in `_numeric`, as for one bracket: with only "," and "and" between them, a later
         bracket is an interval only after an interval ("CIs [1, 3], [2, 4]"). Where the first
         is no citation after a label word, a sign or glued to a word ("Table [1], [2] and
-        [3]"), its later brackets (`_run_after`) are of its kind and the whole run stays as
-        printed (#634); after a statistics word ("CI [1, 3] and [12]") they read one by one
-        (#151). A run of keys joined on by "or" to a further bracket is no list, so its
-        brackets read as before, an aside joined by "and" alone to the next as a D-668 pair
-        (`_pair`, from `_following`; #414). One pass over the
-        square brackets in text order, each gap read once, so a block of n brackets costs
+        [3]"), the brackets joined on to it are of its kind and the whole run stays as
+        printed, whatever they hold (`_run_as_printed`, #634); after a statistics word ("CI
+        [1, 3] and [12]") they read one by one (#151). A run of keys joined on by "or" to a
+        further bracket is no list, so its brackets read as before, an aside joined by "and"
+        alone to the next as a D-668 pair (`_pair`, from `_following`; #414). One pass over
+        the square brackets in text order, each gap read once, so a block of n brackets costs
         O(n)."""
         squares: list[_Bracket] = []
         stack = list(roots)
@@ -1999,7 +2017,8 @@ class _Rules:
             stack += node.children
         squares.sort(key=lambda node: node.open)
         lists: dict[int, list[_Bracket]] = {}
-        self._following, self._insides, self._pair_joins, self._run_after = {}, {}, {}, {}
+        self._following, self._insides, self._pair_joins = {}, {}, {}
+        self._squares, self._square_at = squares, {node.open: at for at, node in enumerate(squares)}
         first = 0
         while first < len(squares):
             head = squares[first]
@@ -2009,8 +2028,6 @@ class _Rules:
                 # a page in an "or" run is #622's question: its brackets read as before #625
                 last, items, joins = self._run(text, squares, first, pages=False)
                 paged = [False] * len(items)
-            if last > first:
-                self._run_after[head.open] = squares[first + 1 : last + 1]
             # a lone range has nothing after it to be joined on to
             if last > first and (
                 len(items) == 1 or not self.or_after.match(text, squares[last].close + 1)
@@ -2249,11 +2266,24 @@ class _Rules:
             previous[-1] in _MATHS_SIGNS
             or _is_label_word(previous.lstrip("(["), self.words.numbered)
             or previous.endswith("%")
+            # "50 %" is "50 Prozent" once read, so a second run decides the same
+            or (previous == self.words.percent_said and _NUMBER_BEFORE.search(before) is not None)
         )
 
-    def _run_as_printed(self, node: _Bracket) -> None:
-        """Keep the later brackets of the run that `node` starts as printed, as `node` is."""
-        self._paired.update(later.open for later in self._run_after.get(node.open, ()))
+    def _run_as_printed(self, text: str, node: _Bracket) -> None:
+        """Keep the later brackets of the run that `node` starts as printed, as `node` is: each
+        square bracket that only "," "and", "or" or a dash joins on, judged on the joins
+        alone, so a bracket a later step reads ("[1-3]" as "[1 to 3]", "[2x]" as "[2 times]")
+        keeps the run on a second run (#634). Each bracket is passed once per look."""
+        at = self._square_at.get(node.open)
+        while at is not None and at + 1 < len(self._squares):
+            here, ahead = self._squares[at], self._squares[at + 1]
+            if ahead.open in self._paired or not self.printed_gap.fullmatch(
+                text, here.close + 1, ahead.open
+            ):
+                return
+            self._paired.add(ahead.open)
+            at += 1
 
     def _intervals(self, text: str) -> frozenset[int]:
         """The square brackets that open a reading of the statistics step in this block: its

@@ -5102,3 +5102,35 @@ expected = [
     "Es gilt hier.",
     "Es gilt hier.",
 ]
+
+[[case]]
+id = "de-citations-a-kept-bracket-run-holds-whatever-a-later-step-reads"
+audit = 0
+issue = 634
+goal = "Eine wie gedruckt behaltene Reihe nach einem Bezeichnungswort, einem Zeichen oder einer Prozentangabe wird nur nach ihren Verbindungen beurteilt, so bleibt sie eine Reihe, auch wenn ein späterer Schritt eine Klammer liest ('[1–3]' als '[1 bis 3]'), und '50 %' zählt auch als 'Prozent' gelesen (#634)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Tabelle [1–3], [4] und [5] zeigen es." },
+    { kind = "paragraph", text = "Es gilt x = [1–3] und [4] hier." },
+    { kind = "paragraph", text = "Tabelle [1, S. 3-5] und [4] zeigen es." },
+    { kind = "paragraph", text = "Es stieg um 50 % [1], [2] und [3]." },
+]
+expected = [
+    "Tabelle [1 bis 3], [4] und [5] zeigen es.",
+    "Es gilt x gleich [1 bis 3] und [4] hier.",
+    "Tabelle [1, Seite 3 bis 5] und [4] zeigen es.",
+    "Es stieg um 50 Prozent [1], [2] und [3].",
+]
+
+[[case]]
+id = "de-citations-a-paged-pair-joined-on-by-oder-keeps-its-page"
+audit = 0
+issue = 625
+goal = "Eine Klammer mit Seite, mit 'und' an eine Klammer gebunden, an die 'oder' anschließt, liest als D-668-Paar mit ihrem Seitenwort (#625)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt [12, S. 3] und [4] oder [5] hier." },
+]
+expected = [
+    "Es gilt Quelle 12, Seite 3, und Quelle 4 oder Quelle 5 hier.",
+]
