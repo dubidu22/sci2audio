@@ -243,10 +243,53 @@ BRANCH="integration"
 ENVIRONMENT="integration"
 GATE="gate passed"          # the required check, as gate.yml and scripts/merge_pr.py name it
 ACTIONS_APP=15368           # GitHub Actions, the source of that check (as in main's ruleset)
+LABELS="integration-red integration-fix integration-flakes"
+SECRETS="PROMOTE_APP_ID PROMOTE_APP_CLIENT_ID PROMOTE_APP_KEY"
 
-# does API_PATH exist (read-only)
 exists() { gh api "$1" >/dev/null 2>&1; }
-skipped() { SKIPPED+=("$1"); warn "skipped: $1"; }
+ok()   { printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$1"; }
+
+# What is there, asked of GitHub each time: a stage that was declined or stopped halfway must
+# not count as done, and one declined on a second run must not count as missing.
+have_labels() {
+  local label
+  for label in $LABELS; do exists "repos/$REPO/labels/$label" || return 1; done
+}
+# the branch policies of the environment, as "a b c"; empty when there is none
+# (gh prints GitHub's error text on a failure, so only a success is passed on)
+policies() {
+  local found
+  if found=$(gh api "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies" \
+    --jq '[.branch_policies[].name] | join(" ")' 2>/dev/null); then
+    printf '%s' "$found"
+  fi
+}
+# only this branch may use the environment: one policy more would let another branch read the key
+have_environment() { [[ "$(policies)" == "$BRANCH" ]]; }
+have_secrets() {
+  local secret
+  for secret in $SECRETS; do
+    exists "repos/$REPO/environments/$ENVIRONMENT/secrets/$secret" || return 1
+  done
+}
+have_branch() { exists "repos/$REPO/git/ref/heads/$BRANCH"; }
+ruleset_id() {
+  gh api "repos/$REPO/rulesets" --jq ".[] | select(.name == \"$BRANCH\") | .id" 2>/dev/null | head -n1
+}
+# active, for this branch, with the gate as its required check
+have_ruleset() {
+  local id; id=$(ruleset_id)
+  [[ -n "$id" ]] || return 1
+  [[ "$(gh api "repos/$REPO/rulesets/$id" --jq "
+    (.enforcement == \"active\")
+    and (.conditions.ref_name.include == [\"refs/heads/$BRANCH\"])
+    and ([.rules[] | select(.type == \"required_status_checks\")
+          | .parameters.required_status_checks[].context] == [\"$GATE\"])" 2>/dev/null)" == "true" ]]
+}
+# declined "what" have_fn: after a "no", say whether that leaves something missing
+declined() {
+  if "$2"; then note "left as it is: $1"; else warn "not done: $1"; fi
+}
 
 banner "sci2audio: set up the integration branch"
 
@@ -263,8 +306,8 @@ for file in gate.yml integration.yml; do
     warn "main has no .github/workflows/$file yet: merge the workflows first (#1437)"; exit 1
   fi
 done
-printf '  %s✓%s gh is logged in as an administrator of %s\n' "$GREEN" "$RESET" "$REPO"
-printf '  %s✓%s main holds the gate and the full-run workflow\n' "$GREEN" "$RESET"
+ok "gh is logged in as an administrator of $REPO"
+ok "main holds the gate and the full-run workflow"
 pause
 
 # ── 2 ─────────────────────────────────────────────────────────────────────
@@ -278,9 +321,9 @@ if confirm "Create or update integration-red, integration-fix and integration-fl
     --description "A PR that fixes a red integration; the only kind that merges while the breaker is open" >/dev/null
   gh label create integration-flakes -R "$REPO" --force --color FBCA04 \
     --description "The standing issue of tests that passed on their rerun on integration" >/dev/null
-  printf '  %s✓%s the three labels exist\n' "$GREEN" "$RESET"
+  ok "the three labels exist"
 else
-  skipped "the labels integration-red, integration-fix, integration-flakes"
+  declined "the three labels" have_labels
 fi
 pause
 
@@ -289,25 +332,34 @@ stage "Environment"
 say "The environment '$ENVIRONMENT' will hold the promotion App's key. Only the"
 say "branch '$BRANCH' may use it, so no other branch's workflow can read the key."
 if confirm "Create the environment '$ENVIRONMENT', limited to the branch '$BRANCH'?"; then
-  printf '%s' '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' \
-    | gh api --method PUT "repos/$REPO/environments/$ENVIRONMENT" --input - >/dev/null
-  policies=$(gh api "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies" \
-    --jq '[.branch_policies[].name] | join(" ")')
-  if [[ " $policies " != *" $BRANCH "* ]]; then
+  # An environment that already chooses its branches is left as it is: writing it again
+  # would clear reviewers or a wait timer added by hand since.
+  custom=$(gh api "repos/$REPO/environments/$ENVIRONMENT" \
+    --jq '.deployment_branch_policy.custom_branch_policies' 2>/dev/null || true)
+  if [[ "$custom" != "true" ]]; then
+    printf '%s' '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' \
+      | gh api --method PUT "repos/$REPO/environments/$ENVIRONMENT" --input - >/dev/null
+  fi
+  if [[ " $(policies) " != *" $BRANCH "* ]]; then
     gh api --method POST "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies" \
       -f name="$BRANCH" -f type=branch >/dev/null
   fi
-  printf '  %s✓%s environment %s, usable from: %s\n' "$GREEN" "$RESET" "$ENVIRONMENT" \
-    "$(gh api "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies" --jq '[.branch_policies[].name] | join(", ")')"
+  if have_environment; then
+    ok "environment $ENVIRONMENT, usable only from the branch $BRANCH"
+  else
+    warn "the environment can be used from: $(policies)"
+    say "  Remove every entry but '$BRANCH' under Settings > Environments > $ENVIRONMENT."
+  fi
 else
-  skipped "the environment $ENVIRONMENT"
+  declined "the environment $ENVIRONMENT, limited to $BRANCH" have_environment
 fi
 pause
 
 # ── 4 ─────────────────────────────────────────────────────────────────────
 stage "GitHub App: create it"
 say "The App is what will move main at the cutover. It may write repository"
-say "contents and nothing else. GitHub's page may word things a little differently."
+say "contents and workflow files, and nothing else. GitHub's page may word things"
+say "a little differently."
 if confirm "Have you created this App already (running the wizard again)?"; then
   note "Good: nothing to do here."
 else
@@ -315,7 +367,11 @@ else
   step "GitHub App name: any free name, for example sci2audio-promote."
   step "Homepage URL: https://github.com/$REPO"
   step "Webhook: untick 'Active'."
-  step "Repository permissions > Contents: 'Read and write'. Leave everything else."
+  step "Repository permissions > Contents: 'Read and write'."
+  step "Repository permissions > Workflows: 'Read and write'."
+  note "  Without it GitHub refuses a push that changes a file under .github/workflows,"
+  note "  and every promotion that holds a CI change would fail."
+  step "Leave every other permission at 'No access'."
   step "Where can this GitHub App be installed: 'Only on this account'."
   step "Click 'Create GitHub App'."
   pause "Press Enter when the App exists and its settings page is open"
@@ -331,54 +387,66 @@ stage "GitHub App: store its IDs and key"
 say "They go into the environment '$ENVIRONMENT' as secrets. The key is read from"
 say "the file; it is never typed and never shown."
 if ! exists "repos/$REPO/environments/$ENVIRONMENT"; then
-  skipped "the App's secrets (the environment $ENVIRONMENT does not exist: run stage 3)"
+  warn "not done: the environment $ENVIRONMENT does not exist yet (stage 3)"
 elif confirm "Store the App's IDs and key now?"; then
   step "On the App's settings page ('General'), find 'App ID' and 'Client ID'."
   ask PROMOTE_APP_ID "App ID (digits):"
   ask PROMOTE_APP_CLIENT_ID "Client ID (starts with Iv):"
   newest=$(ls -t "$HOME"/Downloads/*.private-key.pem 2>/dev/null | head -n1 || true)
-  [[ -n "$newest" ]] && note "newest key in Downloads: $newest"
-  ask PEM_FILE "Path of the .pem file${newest:+ (Enter a path; the newest is shown above)}:"
+  if [[ -n "$newest" ]]; then
+    note "newest key in Downloads: $newest"
+    note "check that its name starts with this App's name"
+    ask PEM_FILE "Path of the .pem file (Enter takes the one above):"
+  else
+    ask PEM_FILE "Path of the .pem file:"
+  fi
   PEM_FILE="${PEM_FILE:-$newest}"
   PEM_FILE="${PEM_FILE/#\~/$HOME}"
+  # an empty value would make gh wait for input that nothing asks for
   if [[ ! "$PROMOTE_APP_ID" =~ ^[0-9]+$ ]]; then
-    skipped "the App's secrets (the App ID must be digits only)"
+    warn "not done: the App ID must be digits only"
+  elif [[ -z "$PROMOTE_APP_CLIENT_ID" || "$PROMOTE_APP_CLIENT_ID" == *[[:space:]]* ]]; then
+    warn "not done: the Client ID is empty or holds a space"
   elif [[ ! -f "$PEM_FILE" ]] || ! head -n1 "$PEM_FILE" | grep -q -- "-----BEGIN .*PRIVATE KEY-----"; then
-    skipped "the App's secrets (no private key file at '$PEM_FILE')"
+    warn "not done: no private key file at '$PEM_FILE'"
   else
     gh secret set PROMOTE_APP_ID -R "$REPO" --env "$ENVIRONMENT" --body "$PROMOTE_APP_ID" >/dev/null
     gh secret set PROMOTE_APP_CLIENT_ID -R "$REPO" --env "$ENVIRONMENT" --body "$PROMOTE_APP_CLIENT_ID" >/dev/null
     gh secret set PROMOTE_APP_KEY -R "$REPO" --env "$ENVIRONMENT" < "$PEM_FILE" >/dev/null
     WRITTEN_SECRET+=("PROMOTE_APP_ID" "PROMOTE_APP_CLIENT_ID" "PROMOTE_APP_KEY")
-    printf '  %s✓%s three secrets set in the environment %s\n' "$GREEN" "$RESET" "$ENVIRONMENT"
+    ok "three secrets set in the environment $ENVIRONMENT"
     say "GitHub keeps the key now; the file is a spare copy of a key that can move main."
     if confirm "Delete $PEM_FILE?"; then
-      rm -- "$PEM_FILE" && printf '  %s✓%s deleted\n' "$GREEN" "$RESET"
+      rm -- "$PEM_FILE" && ok "deleted"
     else
       warn "keep that file somewhere safe, or delete it yourself"
     fi
   fi
 else
-  skipped "the App's secrets PROMOTE_APP_ID, PROMOTE_APP_CLIENT_ID, PROMOTE_APP_KEY"
+  declined "the App's three secrets" have_secrets
 fi
 pause
 
 # ── 6 ─────────────────────────────────────────────────────────────────────
 stage "Branch"
 say "The branch '$BRANCH' starts at main's current commit."
-warn "Creating it is a push: the first full run starts at once, on Linux, macOS"
-say "  and Windows (about a quarter of an hour). Its promotion only prints."
-if exists "repos/$REPO/git/ref/heads/$BRANCH"; then
+warn "Creating it is a push: the first full run starts at once, on Linux, macOS and Windows."
+say "It takes about a quarter of an hour, and its promotion only prints."
+# The run needs the labels to open an issue, and would create a missing environment itself,
+# without its branch limit.
+if have_branch; then
   note "The branch exists already: nothing to do."
-elif ! exists "repos/$REPO/labels/integration-red"; then
-  skipped "the branch $BRANCH (the labels do not exist yet: run stage 2 first)"
+elif ! have_labels; then
+  warn "not done: the three labels do not all exist yet (stage 2)"
+elif ! have_environment; then
+  warn "not done: the environment is not limited to '$BRANCH' yet (stage 3)"
 elif confirm "Create '$BRANCH' from main now?"; then
   sha=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
   gh api --method POST "repos/$REPO/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$sha" >/dev/null
-  printf '  %s✓%s %s created at %s\n' "$GREEN" "$RESET" "$BRANCH" "$sha"
+  ok "$BRANCH created at $sha"
   note "the run: https://github.com/$REPO/actions/workflows/integration.yml"
 else
-  skipped "the branch $BRANCH"
+  warn "not done: the branch $BRANCH"
 fi
 pause
 
@@ -386,7 +454,10 @@ pause
 stage "Ruleset"
 say "The rules for '$BRANCH', as on main but with the gate as the required check:"
 say "a pull request, squash only, linear history, no force-push, no deletion."
-if confirm "Create or update the ruleset '$BRANCH'?"; then
+# With the rules in place first, creating the branch would itself need a pull request.
+if ! have_branch; then
+  warn "not done: the branch $BRANCH does not exist yet (stage 6)"
+elif confirm "Create or update the ruleset '$BRANCH'?"; then
   rules=$(cat <<JSON
 {
   "name": "$BRANCH",
@@ -413,42 +484,32 @@ if confirm "Create or update the ruleset '$BRANCH'?"; then
 }
 JSON
 )
-  id=$(gh api "repos/$REPO/rulesets" --jq ".[] | select(.name == \"$BRANCH\") | .id" | head -n1)
+  id=$(ruleset_id)
   if [[ -n "$id" ]]; then
     printf '%s' "$rules" | gh api --method PUT "repos/$REPO/rulesets/$id" --input - >/dev/null
   else
     printf '%s' "$rules" | gh api --method POST "repos/$REPO/rulesets" --input - >/dev/null
   fi
-  printf '  %s✓%s ruleset %s is active\n' "$GREEN" "$RESET" "$BRANCH"
+  ok "ruleset $BRANCH is active"
 else
-  skipped "the ruleset $BRANCH"
+  declined "the ruleset $BRANCH" have_ruleset
 fi
 pause
 
 # ── 8 ─────────────────────────────────────────────────────────────────────
 stage "What exists now"
-say "Read back from GitHub; nothing is changed."
-check() {  # check "what" API_PATH [JQ_FILTER that prints something when it is right]
-  local found
-  if found=$(gh api "$2" --jq "${3:-.}" 2>/dev/null) && [[ -n "$found" ]]; then
-    printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$1"
-  else
-    SKIPPED+=("$1"); warn "missing: $1"
-  fi
+say "Read back from GitHub; nothing is changed. Note this list in issue #1438."
+# the one place that says what is still to do, so nothing is listed twice or wrongly
+check() {  # check "what" have_fn
+  if "$2"; then ok "$1"; else SKIPPED+=("$1"); warn "missing: $1"; fi
 }
-for label in integration-red integration-fix integration-flakes; do
-  check "label $label" "repos/$REPO/labels/$label" .name
-done
-check "environment $ENVIRONMENT, limited to $BRANCH" \
-  "repos/$REPO/environments/$ENVIRONMENT/deployment-branch-policies" \
-  ".branch_policies[] | select(.name == \"$BRANCH\") | .name"
-for secret in PROMOTE_APP_ID PROMOTE_APP_CLIENT_ID PROMOTE_APP_KEY; do
-  check "secret $secret in $ENVIRONMENT" \
-    "repos/$REPO/environments/$ENVIRONMENT/secrets/$secret" .name
-done
-check "branch $BRANCH" "repos/$REPO/git/ref/heads/$BRANCH" .object.sha
-check "ruleset $BRANCH, active" "repos/$REPO/rulesets" \
-  ".[] | select(.name == \"$BRANCH\" and .enforcement == \"active\") | .name"
+check "the labels $LABELS" have_labels
+check "the environment $ENVIRONMENT, usable only from the branch $BRANCH" have_environment
+check "the secrets $SECRETS in $ENVIRONMENT" have_secrets
+check "the branch $BRANCH" have_branch
+check "the ruleset $BRANCH: active, for this branch, required check '$GATE'" have_ruleset
+note "Not checked here: that the App is installed on sci2audio only, with Contents and"
+note "Workflows 'Read and write' (github.com/settings/installations)."
 note "main and its ruleset were not touched."
 pause
 
