@@ -108,15 +108,27 @@ def leaf(name: object) -> str:
     return str(name).rsplit(" / ", 1)[-1]
 
 
+def no_runner(job: Job) -> bool:
+    """GitHub gave the job up without ever starting it: "The job was not acquired by Runner".
+    It ends `cancelled`, on no runner and with no step. In the rehearsal (#1439) this happened
+    to the macOS leg of two runs out of five."""
+    return job["conclusion"] == "cancelled" and not job.get("runner_id") and job.get("steps") == []
+
+
+def without_runner(jobs: list[Job]) -> list[str]:
+    """The jobs that never started for want of a runner, by their own names."""
+    return [leaf(job["name"]) for job in jobs if leaf(job["name"]) not in AFTER and no_runner(job)]
+
+
 def failed_jobs(jobs: list[Job]) -> list[str]:
-    """The jobs that did not pass, by their own names. A cancelled job counts: a macOS leg that
-    never got a runner ends `cancelled` in a run that ends `failure`, and nothing was tested
-    there. So does a job that has not finished when it is read, whose result is not known to
-    be good."""
+    """The jobs that did not pass, by their own names. A job cancelled while it ran counts, and
+    so does one that has not finished when it is read: its result is not known to be good. A
+    job that never got a runner does not: nothing ran, so nothing failed (`without_runner`)."""
     return [
         leaf(job["name"])
         for job in jobs
         if leaf(job["name"]) not in AFTER
+        and not no_runner(job)
         and (job["status"] != "completed" or job["conclusion"] not in PASSED)
     ]
 
@@ -126,12 +138,15 @@ def is_test_job(name: str) -> bool:
 
 
 def verdict(run: Run, jobs_of: Callable[[object], list[Job]]) -> tuple[str, list[str]]:
-    """green, red (tests failed) or broken (it failed outside the tests), and the jobs to blame.
+    """green, red (tests failed), broken (it failed outside the tests) or none, and the jobs
+    to blame.
 
     The run's own conclusion is not enough: it is also red when only `report` or `promote`
     failed, which says nothing about the code (a GitHub API blip, a promotion to look at), so
     such a run counts as green here. A red run that started no job at all, as with a workflow
-    file GitHub cannot read, is broken.
+    file GitHub cannot read, is broken. A run whose only trouble is a job that got no runner
+    gives no verdict: it was not fully tested, so it is not green and promotes nothing, and
+    nothing in the code failed, so it is not red either.
     """
     if run["conclusion"] == "success":
         return "green", []
@@ -142,23 +157,32 @@ def verdict(run: Run, jobs_of: Callable[[object], list[Job]]) -> tuple[str, list
     outside = [name for name in failed if not is_test_job(name)]
     if outside:
         return "broken", outside
-    return ("red", failed) if failed else ("green", [])
+    if failed:
+        return "red", failed
+    unstarted = without_runner(jobs)
+    return ("none", unstarted) if unstarted else ("green", [])
 
 
 def state(runs: list[Run], jobs_of: Callable[[object], list[Job]]) -> tuple[bool, str]:
     """(open, why). `jobs_of` gives the jobs of a run id; it is asked only for runs that did
-    not end in success, and for at most the latest two."""
-    verdicts = counted(runs)
-    if not verdicts:
-        return False, "no finished run on integration yet"
-    latest = verdicts[0]
-    kind, blamed = verdict(latest, jobs_of)
+    not end in success, newest first, until two runs with a verdict are found."""
+    judged: list[tuple[Run, str, list[str]]] = []
+    for run in counted(runs):
+        kind, blamed = verdict(run, jobs_of)
+        if kind == "none":
+            continue
+        judged.append((run, kind, blamed))
+        if kind != "red" or len(judged) == 2:
+            break
+    if not judged:
+        return False, "no finished run on integration says anything about the code yet"
+    latest, kind, blamed = judged[0]
     if kind == "green":
         return False, f"run {latest['id']} is green"
     if kind == "broken":
         return True, f"run {latest['id']} broke outside the tests: {', '.join(blamed)}"
-    if len(verdicts) > 1 and verdict(verdicts[1], jobs_of)[0] != "green":
-        return True, f"runs {verdicts[1]['id']} and {latest['id']} were both red"
+    if len(judged) > 1 and judged[1][1] != "green":
+        return True, f"runs {judged[1][0]['id']} and {latest['id']} were both red"
     return False, f"run {latest['id']} is red; one red run does not open the breaker"
 
 

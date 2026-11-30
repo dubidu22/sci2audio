@@ -113,6 +113,53 @@ def test_a_cancelled_test_job_makes_a_run_red() -> None:
     assert state([run(2, "failure"), run(1, "success")], jobs)[0] is False
 
 
+NO_RUNNER = {
+    "name": "full run / tests (macos-latest)",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "runner_id": 0,
+    "runner_name": "",
+    "steps": [],
+}  # as GitHub listed it in the rehearsal (#1439)
+
+
+def test_a_job_that_never_got_a_runner_is_no_failure() -> None:
+    jobs = [NO_RUNNER, job("full run / lint and layers", "success"), job("full run / CI passed")]
+    assert BREAKER.failed_jobs(jobs) == []
+    assert BREAKER.without_runner(jobs) == ["tests (macos-latest)"]
+
+
+def test_a_job_cancelled_while_it_ran_is_a_failure() -> None:
+    ran = NO_RUNNER | {"runner_id": 1000036346, "steps": [{"name": "Set up job"}]}
+    assert BREAKER.failed_jobs([ran]) == ["tests (macos-latest)"]
+    assert BREAKER.without_runner([ran]) == []
+
+
+def test_runs_that_only_lacked_a_runner_never_open_the_breaker() -> None:
+    """Two runner outages in a row would otherwise close integration with nothing to fix."""
+    only = [NO_RUNNER, job("full run / CI passed")]
+    assert state([run(3, "failure"), run(2, "failure"), run(1, "success")], only)[0] is False
+
+
+def test_a_run_that_lacked_a_runner_is_looked_past_for_the_two_red_runs() -> None:
+    jobs = {3: [NO_RUNNER], 2: TEST_FAILURE, 1: TEST_FAILURE}
+    runs = [run(3, "failure"), run(2, "failure"), run(1, "failure")]
+    is_open, why = BREAKER.state(runs, lambda run_id: jobs[run_id])
+    assert is_open is True
+    assert "1 and 2" in why
+
+
+def test_a_missing_runner_beside_a_failing_test_is_a_red_run() -> None:
+    jobs = [NO_RUNNER, *TEST_FAILURE]
+    assert state([run(2, "failure"), run(1, "failure")], jobs)[0] is True
+
+
+def test_only_runs_without_a_verdict_leave_the_breaker_closed() -> None:
+    is_open, why = state([run(1, "failure")], [NO_RUNNER])
+    assert is_open is False
+    assert "says anything" in why
+
+
 def test_a_cancelled_job_outside_the_tests_is_a_broken_build() -> None:
     assert state([run(1, "failure")], [job("types (pyright)", "cancelled")])[0] is True
 

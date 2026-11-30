@@ -112,6 +112,7 @@ def plan(**changes: object) -> list:
         "flaky": set(),
         "failed_jobs": [],
         "red_legs": None,
+        "no_runner": [],
         "issues": [],
         "fix_prs": [],
         "window": ["abc1234 textprep: a change (#7)", "def5678 web: another (#8)"],
@@ -220,6 +221,48 @@ def test_a_cancelled_or_unfinished_job_is_never_a_green_run() -> None:
     actions = plan(failed_jobs=not_passed, issues=[issue(9, "other")], fix_prs=[50])
     assert [a.kind for a in actions] == ["create"]
     assert REPORT.mark(REPORT.UMBRELLA) in actions[0].body
+
+
+MAC = "tests (macos-latest)"
+
+
+def test_a_job_that_got_no_runner_asks_the_owner_and_blames_no_commit() -> None:
+    """Seen twice in the rehearsal (#1439): nothing in the code failed, so no fix agent is
+    sent to bisect and nothing is closed as if the run were green."""
+    open_ones = [issue(41, REPORT.mark(TEST))]
+    (action,) = plan(no_runner=[MAC], issues=open_ones, fix_prs=[50])
+    assert (action.kind, action.labels) == ("create", ("ready-for-human",))
+    assert REPORT.NO_RUNNER_MARK in action.body
+    assert MAC in action.body
+    assert "Suspect window" not in action.body
+    assert "abc1234" not in action.body
+
+
+def test_a_second_run_without_a_runner_comments_on_the_one_issue() -> None:
+    (first,) = plan(no_runner=[MAC])
+    waiting = [issue(60, first.body, label="ready-for-human")]
+    (again,) = plan(no_runner=[MAC], issues=waiting)
+    assert (again.kind, again.number) == ("comment", 60)
+
+
+def test_a_failing_test_beside_a_job_without_a_runner_gets_its_own_issue() -> None:
+    """The missing runner is not a leg that failed without naming a test: no umbrella."""
+    actions = plan(failed={TEST}, failed_jobs=TESTS_JOB, no_runner=[MAC])
+    assert [(a.kind, a.labels) for a in actions] == [
+        ("create", ("integration-red", "ready-for-agent")),
+        ("create", ("ready-for-human",)),
+    ]
+    assert REPORT.mark(TEST) in actions[0].body
+
+
+def test_a_green_run_closes_the_no_runner_issue() -> None:
+    (first,) = plan(no_runner=[MAC])
+    (done,) = plan(issues=[issue(60, first.body, label="ready-for-human")])
+    assert (done.kind, done.number) == ("close", 60)
+
+
+def test_another_issue_for_the_owner_is_left_alone_by_a_green_run() -> None:
+    assert plan(issues=[issue(7, REPORT.PROMOTION_MARK, label="ready-for-human")]) == []
 
 
 def test_the_jobs_are_read_again_until_they_have_finished() -> None:
