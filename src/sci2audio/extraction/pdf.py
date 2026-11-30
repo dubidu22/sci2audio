@@ -197,7 +197,11 @@ def _with_stated_labels(path: Path, content: Content, cancel: threading.Event | 
         result = _isolated(
             _labels_of_file, str(path), cancel=cancel, extra=(content.source.sha256,)
         )
-    except ExtractionError:  # no child could start: the labels are not worth failing for
+    except ReadCancelled:
+        raise
+    # no child could start, or the child raised (isolate.run raises it again here): the
+    # labels are never worth failing the file for
+    except Exception:
         return content
     if isinstance(result, isolate.Stopped) and result.reason == "cancelled":
         raise ReadCancelled(f"{path.name}: the read was cancelled")

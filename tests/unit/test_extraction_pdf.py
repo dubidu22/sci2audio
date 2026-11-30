@@ -1059,3 +1059,20 @@ def test_labels_of_a_file_that_changed_after_its_content_was_read_are_none(
     path = tmp_path / "labels.pdf"
     path.write_bytes(outlined_pdf(2, (), labels=b"<< /Nums [0 << /S /r >>] >>"))
     assert pdf._labels_of_file(str(path), {}, "0" * 64) == ()
+
+
+def test_an_error_raised_in_the_labels_child_keeps_the_content(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#41: any failure while reading labels gives no labels; the file is read all the same."""
+    isolated = pdf._isolated
+
+    def failing(target: object, path: str, **options: object) -> object:
+        if target is pdf._labels_of_file:
+            raise RuntimeError("raised in the child")
+        return isolated(target, path, **options)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(pdf, "_isolated", failing)
+    content = extracted(tmp_path, 2, b"<< /Nums [0 << /S /r >>] >>")
+    assert [page.stated_label for page in content.pages] == ["", ""]
+    assert [page.lines[0].text for page in content.pages] == ["Page 1", "Page 2"]
