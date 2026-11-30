@@ -94,7 +94,8 @@ jobs:
   # The built wheel, installed with the README's pipx line (#1122): pipx on Python 3.12, the
   # 3.12.16 of .python-version (the README asks for 3.12.16 or newer), the plain command on
   # every system (on Linux that brings the PyTorch build with NVIDIA libraries, as the README
-  # says). pipx itself runs through uvx, pinned; the run is offline as the uv job's.
+  # says). pipx itself runs through uvx, pinned, and its own dependencies as PyPI had them on
+  # 8 Nov 2026 (THIRD_PARTY_LICENSES.md lists them); the run is offline as the uv job's.
   pipx:
     name: installed wheel with pipx (${{ matrix.os }})
     needs: build
@@ -128,7 +129,7 @@ jobs:
           uv python install "$version"
           python=$(uv python find "$version")
           "$python" -c 'import sys; v = sys.version_info; assert v[:2] == (3, 12) and v >= (3, 12, 16), v'
-          uvx --from pipx==1.18.16 pipx install --python "$python" "$wheel"
+          uvx --exclude-newer 2026-11-08T00:00:00Z --from pipx==1.18.16 pipx install --python "$python" "$wheel"
       - name: Run it on a corpus PDF
         shell: bash
         env:

@@ -1168,7 +1168,8 @@ def test_the_wheel_is_installed_with_pipx_on_python_312_as_the_readme_says() -> 
     job = release_job("pipx")
     assert "needs: build" in job
     assert "os: [ubuntu-latest, macos-latest, windows-latest]" in job
-    assert 'uvx --from pipx==1.18.16 pipx install --python "$python" "$wheel"' in job
+    pipx = "uvx --exclude-newer 2026-11-08T00:00:00Z --from pipx==1.18.16 pipx install --python"
+    assert f'{pipx} "$python" "$wheel"' in job  # pipx and its dependencies pinned
     assert "v[:2] == (3, 12) and v >= (3, 12, 16)" in job
     assert "--torch-backend" not in job  # the README's plain pipx line, also on Linux
     assert 'bash scripts/release_smoke.sh "$(sed' in job

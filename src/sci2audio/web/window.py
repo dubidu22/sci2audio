@@ -121,12 +121,10 @@ def engine_settings(environ: MutableMapping[str, str], platform: str | None = No
 def reputation_checks_off(settings: Any) -> bool | None:
     """Switch off WebView2's reputation checks (SmartScreen) in a ready control's settings
     (`CoreWebView2.Settings`) and answer the setting as read back: False once it is off,
-    None where it could not be set (a WebView2 runtime too old for it). Never raises: the
-    window opens all the same, with the environment switch alone."""
+    None where it could not be set. The bundled WebView2 assembly always has the setting; a
+    runtime too old for it raises from the setter. Never raises: the window opens all the
+    same, with the environment switch alone."""
     try:
-        if not hasattr(settings, REPUTATION_CHECKS):
-            log.warning("WebView2 has no %s setting", REPUTATION_CHECKS)
-            return None
         setattr(settings, REPUTATION_CHECKS, False)
         return bool(getattr(settings, REPUTATION_CHECKS))
     except Exception as error:  # a COM or .NET error from the engine
@@ -298,15 +296,25 @@ class AppWindow:
 
     def engine_ready(self, sender: Any, args: Any) -> None:
         """The WebView2 control is ready (after pywebview's own handler, which started
-        loading the start link): switch its reputation checks off."""
+        loading the start link): switch its reputation checks off. The setting holds from
+        the next navigation on, so once it is off the start link is opened again, and the
+        first page the person sees is loaded without the check too. The start token is not
+        single-use (`security.py`), so the second start link signs in as the first would."""
         try:
             if not args.IsSuccess:  # pywebview logs why; there is no control to set up
                 return
-            settings = sender.CoreWebView2.Settings
+            core = sender.CoreWebView2
+            settings = core.Settings
         except Exception as error:
             log.warning("WebView2's settings could not be read: %s", _reason(error))
             return
         self.reputation_checks = reputation_checks_off(settings)
+        if self.reputation_checks is not False:
+            return
+        try:
+            core.Navigate(self.config.start_url)
+        except Exception as error:  # the first navigation goes on as pywebview started it
+            log.warning("the start link could not be opened again: %s", _reason(error))
 
     def localize(self) -> None:
         """Put the close question in the current page's language. In place: the engines
@@ -325,8 +333,8 @@ class AppWindow:
 
     def loaded(self) -> None:
         """Each page load: the close question follows the page's language. In the self
-        test, once the interface (not the start link) has loaded: read it, write the
-        report and close."""
+        test, once the interface (not the start link, nor a load that ended on no page)
+        has loaded: read it, write the report and close."""
         self.localize()
         if self.selftest is None or self._checked.is_set():
             return
@@ -338,6 +346,10 @@ class AppWindow:
             log.exception("the self test could not read the page")
             found = {"error": f"{type(error).__name__}: {error}"}
         if found.get("path") == "/start":  # the start link, on its way to the library
+            return
+        if "error" not in found and not found.get("host"):
+            # about:blank: a load that ended before any page, as the first start link does
+            # when `engine_ready` opens it again (#644)
             return
         self._checked.set()
         engine = None
