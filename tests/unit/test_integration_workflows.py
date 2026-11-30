@@ -7,8 +7,12 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -282,7 +286,7 @@ def test_the_report_and_the_promotion_have_only_the_permissions_they_use() -> No
     wanted = {
         "full-run": {"contents: read", "actions: read", "pull-requests: read"},
         "report": {"contents: read", "actions: read", "issues: write", "pull-requests: write"},
-        "promote": {"contents: read", "issues: write"},
+        "promote": {"contents: read", "actions: read", "issues: write"},
     }
     for job, permissions in wanted.items():
         found = block(FULL, f"  {job}:")
@@ -292,13 +296,45 @@ def test_the_report_and_the_promotion_have_only_the_permissions_they_use() -> No
         assert granted == permissions, job
 
 
-def test_promotion_follows_a_green_run_only_and_targets_the_commit_that_was_tested() -> None:
+def test_the_promote_job_asks_whether_this_run_may_move_main_and_every_step_follows() -> None:
+    """A run that lacked nothing but the macOS runner ends as a failure and still promotes,
+    so the job cannot go by the run's result: its first step reads the run's jobs, and no
+    other step runs without its yes."""
     promote = block(FULL, "  promote:")
     assert "    needs: full-run" in promote
-    assert "needs.full-run.result == 'success'" in promote
-    assert "always()" not in promote.split("steps:")[0]
+    assert "!cancelled()" in promote.split("steps:")[0]
+    assert "needs.full-run.result" not in promote
+    steps = promote.split("      - name: ")[1:]
+    assert steps[0].startswith("May this run move main")
+    assert "id: allowed" in steps[0]
+    assert "python3 .github/scripts/breaker.py --may-promote" in steps[0]
+    assert "RUN_ID: ${{ github.run_id }}" in steps[0]
+    for step in steps[1:]:
+        gated = "steps.allowed.outputs.promote == 'true'" in step
+        assert gated or "if: failure()" in step, step.splitlines()[0]
     assert 'git merge-base --is-ancestor origin/main "$SHA"' in promote
     assert "SHA: ${{ github.sha }}" in promote
+
+
+BASH = shutil.which("bash") or ""
+
+
+@pytest.mark.skipif(not BASH, reason="needs bash to parse the scripts")
+@pytest.mark.parametrize("workflow", ["integration.yml", "gate.yml", "ci.yml"])
+def test_every_script_of_the_flows_workflows_is_one_bash_can_read(workflow: str) -> None:
+    """Found at the first live promotion (#1440): an apostrophe inside `${said:-...}` made
+    bash look for a second one to the end of the script, so the step that moves main died
+    before it pushed. Nothing had ever run that script; this at least reads each one."""
+    text = (WORKFLOWS / workflow).read_text(encoding="utf-8")
+    scripts = re.findall(r"^( +)run: \|\n((?:\1  .*\n|\n)+)", text, re.M)
+    assert scripts
+    for indent, body in scripts:
+        script = "\n".join(line[len(indent) + 2 :] for line in body.splitlines())
+        script = re.sub(r"\$\{\{.*?\}\}", "X", script)  # what GitHub fills in before bash sees it
+        read = subprocess.run(  # bash only reads the script here, it runs nothing
+            [BASH, "-n"], input=script, capture_output=True, text=True, check=False
+        )
+        assert read.returncode == 0, read.stderr + script
 
 
 def test_the_promotion_is_live() -> None:
@@ -320,7 +356,7 @@ def test_only_the_promote_job_holds_the_apps_key_and_pushes() -> None:
 def test_the_token_is_the_apps_for_this_job_and_writes_contents_and_workflows_only() -> None:
     promote = block(FULL, "  promote:")
     token = promote[promote.index("A token of the promotion App") :].split("- name:")[0]
-    assert "if: env.PROMOTE == 'live'" in token
+    assert "env.PROMOTE == 'live'" in token
     assert re.search(r"uses: actions/create-github-app-token@[0-9a-f]{40} # v", token)
     assert "client-id: ${{ secrets.PROMOTE_APP_CLIENT_ID }}" in token
     assert "private-key: ${{ secrets.PROMOTE_APP_KEY }}" in token
@@ -331,7 +367,7 @@ def test_the_token_is_the_apps_for_this_job_and_writes_contents_and_workflows_on
 def test_main_is_moved_forward_only_to_the_tested_commit() -> None:
     promote = block(FULL, "  promote:")
     push = promote[promote.index("Move main to this commit") :].split("- name:")[0]
-    assert "if: env.PROMOTE == 'live'" in push
+    assert "env.PROMOTE == 'live'" in push
     assert '"${SHA}:refs/heads/main"' in push
     assert "SHA: ${{ github.sha }}" in push
     assert "--force" not in push
@@ -380,7 +416,7 @@ def test_a_dry_run_says_when_main_could_not_be_fast_forwarded_and_passes() -> No
 def test_a_live_promotion_that_worked_closes_the_owners_issue() -> None:
     promote = block(FULL, "  promote:")
     done = promote[promote.index("Close the owner's issue") :].split("- name:")[0]
-    assert "if: env.PROMOTE == 'live'" in done
+    assert "env.PROMOTE == 'live'" in done
     assert "integration_report.py --promotion done" in done
     # main has moved by then: trouble here is not a promotion that failed
     assert "continue-on-error: true" in done
