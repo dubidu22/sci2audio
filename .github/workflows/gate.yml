@@ -1,0 +1,197 @@
+name: Gate
+
+# The checks a PR into integration needs before an agent merges it (docs/adr/0001): the ones
+# that take about a minute. The tests run after the merge, in the full run on integration
+# (integration.yml), so a PR does not wait for them.
+# Untrusted code runs here: a PR from a fork starts this workflow too. So it is `pull_request`,
+# never `pull_request_target`: the token is read-only and no secret is in reach.
+# Labels start no run, as in CI (#360): a fix PR is also known by its branch name.
+# "edited" is there for a PR whose base is changed to integration: no other event fires then,
+# and it would wait for a gate that never ran. A changed title or text runs the gate again too.
+on:
+  pull_request:
+    branches: [integration]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+env:
+  # as in CI: the Python of .python-version, as uv downloads it (D-378, #175)
+  UV_PYTHON_PREFERENCE: only-managed
+
+# A newer push to a PR cancels its older run, which checked an older commit.
+concurrency:
+  group: gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # The next four jobs are CI's own, word for word (a test compares them), so the gate and the
+  # full run never disagree about lint, licences, security or types.
+  lint:
+    name: lint and layers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          cache-python: true  # the uv-managed CPython of .python-version, not downloaded each run
+          cache-suffix: py-${{ hashFiles('.python-version') }}  # a new Python gets a new cache
+      - run: uv sync --locked
+      - name: Ruff lint (incl. security rules)
+        run: uv run ruff check --output-format=github
+      - name: Ruff format
+        run: uv run ruff format --check
+      - name: Layer rules (import-linter)
+        run: uv run lint-imports
+      - name: Dependencies (deptry)
+        run: uv run deptry src
+      - name: No working files on this branch (D-874)
+        run: python3 .github/scripts/working_files.py
+      # the hooks of .pre-commit-config.yaml on every file: conflict markers, large files,
+      # secrets, line ends (#1227); ruff and the layer rules run as their own steps above
+      - name: Pre-commit hooks (conflict markers, secrets, whitespace)
+        env:
+          SKIP: ruff-check,ruff-format,lint-imports
+        run: uv run pre-commit run --all-files --show-diff-on-failure
+      # D-374, D-739: a flaky test is skipped with a linked issue and fixed before the next release.
+      # A browser test quarantined in one browser is collected only with that browser, so
+      # the collection names every browser the nightly runs (#1241).
+      - name: Quarantined tests (listed in the job summary)
+        run: |
+          uv run pytest -m quarantined --collect-only -q -p no:cacheprovider --browser chromium --browser firefox --browser webkit | tee quarantined.txt
+          {
+            echo "## Quarantined tests (D-374)"
+            echo
+            echo "Each is skipped until its issue is fixed, and fixed before the next release (D-739)."
+            echo
+            echo '```'
+            grep -E '^ +#[0-9]+ ' quarantined.txt || echo "none"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  licences:
+    name: licences
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          cache-python: true  # the uv-managed CPython of .python-version, not downloaded each run
+          cache-suffix: py-${{ hashFiles('.python-version') }}  # a new Python gets a new cache
+      # Only the app's own run-time dependencies are checked, not the dev tools.
+      # espeakng-loader states no licence in its package metadata; it was checked by hand
+      # (loader MIT, bundled espeak-ng GPL-3.0-or-later) and is listed in THIRD_PARTY_LICENSES.md.
+      # with the app window's extra (#215), as the installers bundle it
+      - run: uv sync --locked --no-dev --extra window
+      - name: Refuse AGPL, non-commercial and unknown licences
+        run: >
+          uv run --no-sync --with pip-licenses pip-licenses
+          --ignore-packages sci2audio pip-licenses prettytable wcwidth espeakng-loader
+          --partial-match
+          --fail-on="Affero;AGPL;SSPL;Non-Commercial;NonCommercial;UNKNOWN"
+          --format=markdown
+
+  security:
+    name: security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          cache-python: true  # the uv-managed CPython of .python-version, not downloaded each run
+          cache-suffix: py-${{ hashFiles('.python-version') }}  # a new Python gets a new cache
+      - run: uv sync --locked
+      - name: Known vulnerabilities in run-time dependencies (pip-audit)
+        run: |
+          uv export --locked --no-dev --no-emit-project --format requirements.txt -o runtime-requirements.txt
+          uv run pip-audit --requirement runtime-requirements.txt --disable-pip --no-deps --progress-spinner off
+      - name: Workflow security (zizmor)
+        run: uv run zizmor --offline .github/workflows
+
+  types:
+    name: types (pyright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          cache-python: true  # the uv-managed CPython of .python-version, not downloaded each run
+          cache-suffix: py-${{ hashFiles('.python-version') }}  # a new Python gets a new cache
+      # with the app window's extra, or its pywebview imports read as missing (#215)
+      - run: uv sync --locked --extra window
+      - name: Type check (pyright)
+        env:
+          PYRIGHT_PYTHON_IGNORE_WARNINGS: "1"  # else it asks PyPI for a newer pyright
+        run: |
+          status=0
+          uv run --no-sync pyright > pyright.txt || status=$?
+          sed -i "s|$GITHUB_WORKSPACE/||" pyright.txt
+          cat pyright.txt
+          {
+            echo "## Type check (pyright)"
+            echo
+            # exit 1 is type errors; anything higher is pyright itself failing, said apart so
+            # it is not taken for an error in the code
+            if [ "$status" -gt 1 ]; then
+              echo "**pyright did not finish (exit $status): fix the check, not the code.**"
+            else
+              tail -n 1 pyright.txt
+            fi
+            echo
+            echo '```'
+            cat pyright.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  # While the circuit breaker is open only a fix merges: a PR labelled integration-fix or from
+  # a branch of this repository named integration-fix/... . The merge script reads the breaker again when it
+  # merges, since this job ran when the PR was pushed.
+  breaker:
+    name: breaker
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read  # the finished runs of the full run on integration, and their jobs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # the script of the branch the PR targets, never the PR's own copy of it
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: .github/scripts
+      - name: Is the circuit breaker open, and is this PR a fix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_HEAD: ${{ github.head_ref }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PR_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: python3 .github/scripts/breaker.py
+
+  # The only check required by the ruleset on integration, and the one scripts/merge_pr.py
+  # reads. Its name and this workflow's name must not change.
+  gate-passed:
+    name: gate passed
+    if: always()
+    needs: [lint, licences, security, types, breaker]
+    runs-on: ubuntu-latest
+    steps:
+      # no job here is a matrix, so each job's result is the whole truth (unlike "CI passed")
+      - name: Fail if any job did not succeed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "At least one job did not succeed: $RESULTS"
+          exit 1
+      - run: echo "The gate passed."

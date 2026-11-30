@@ -7,6 +7,8 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -118,6 +120,80 @@ def test_a_cancelled_job_outside_the_tests_is_a_broken_build() -> None:
 def test_a_skipped_job_is_not_a_failure() -> None:
     jobs = [job("web paths", "skipped"), *TEST_FAILURE]
     assert state([run(2, "failure"), run(1, "success")], jobs)[0] is False
+
+
+def test_jobs_of_the_called_ci_workflow_are_known_by_their_own_names() -> None:
+    """GitHub lists them as "full run / job"; the caller itself only repeats their result."""
+    jobs = [
+        job("full run / tests (ubuntu-latest, 1/3)"),
+        job("full run / CI passed"),
+        job("full run"),
+        job("report"),
+    ]
+    assert BREAKER.failed_jobs(jobs) == ["tests (ubuntu-latest, 1/3)"]
+    assert state([run(2, "failure"), run(1, "success")], jobs)[0] is False
+    broken = [job("full run / lint and layers"), job("full run")]
+    assert state([run(1, "failure")], broken) == (
+        True,
+        "run 1 broke outside the tests: lint and layers",
+    )
+
+
+def test_the_gate_admits_every_pr_while_the_breaker_is_closed() -> None:
+    assert BREAKER.admits(False, [], "issue-7-something", fork=False) is True
+    assert BREAKER.admits(False, [], "issue-7-something", fork=True) is True
+
+
+def test_the_gate_admits_only_a_fix_while_the_breaker_is_open() -> None:
+    assert BREAKER.admits(True, ["chore"], "issue-7-something", fork=False) is False
+    assert BREAKER.admits(True, ["integration-fix"], "issue-7-something", fork=False) is True
+
+
+def test_a_fix_whose_label_has_not_arrived_is_known_by_its_branch() -> None:
+    assert BREAKER.admits(True, [], "integration-fix/41", fork=False) is True
+    assert BREAKER.admits(True, [], "my-integration-fix/41", fork=False) is False
+
+
+def test_a_fork_cannot_name_its_branch_into_a_fix() -> None:
+    """Its branch name is its own choice; only the owner can label its PR."""
+    assert BREAKER.admits(True, [], "integration-fix/41", fork=True) is False
+    assert BREAKER.admits(True, ["integration-fix"], "anything", fork=True) is True
+
+
+def gate(monkeypatch, is_open: bool, **env: str) -> None:
+    """The script as the gate runs it, the breaker's state given."""
+    monkeypatch.setattr(BREAKER, "read", lambda _repo: (is_open, "runs 1 and 2 were both red"))
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    monkeypatch.setenv("REPO", "o/r")
+    for name in ("PR_HEAD", "PR_LABELS", "PR_FORK"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    BREAKER.main()
+
+
+def test_in_the_gate_an_open_breaker_fails_an_ordinary_pr(monkeypatch, capsys) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        gate(monkeypatch, True, PR_HEAD="issue-7-x", PR_LABELS='["chore"]', PR_FORK="false")
+    assert "runs 1 and 2 were both red" in str(stopped.value)
+    assert capsys.readouterr().out.startswith("open: ")
+
+
+def test_in_the_gate_a_fix_passes_an_open_breaker(monkeypatch) -> None:
+    gate(monkeypatch, True, PR_HEAD="x", PR_LABELS='["integration-fix"]', PR_FORK="false")
+    gate(monkeypatch, True, PR_HEAD="integration-fix/41", PR_LABELS="[]", PR_FORK="false")
+
+
+def test_in_the_gate_a_pr_whose_origin_is_not_stated_counts_as_a_fork(monkeypatch) -> None:
+    with pytest.raises(SystemExit):
+        gate(monkeypatch, True, PR_HEAD="integration-fix/41", PR_LABELS="[]")
+    with pytest.raises(SystemExit):
+        gate(monkeypatch, True, PR_HEAD="integration-fix/41", PR_LABELS="", PR_FORK="true")
+
+
+def test_outside_the_gate_the_script_only_says_the_state(monkeypatch, capsys) -> None:
+    gate(monkeypatch, True)
+    assert capsys.readouterr().out.startswith("open: ")
 
 
 def test_a_timed_out_job_outside_the_tests_is_a_broken_build() -> None:

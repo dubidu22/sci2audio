@@ -299,6 +299,64 @@ def test_flakes_go_to_one_standing_issue_on_a_green_and_on_a_red_run() -> None:
     assert TEST in red[1].body
 
 
+def promotion(failed: bool, issues: list[dict[str, object]]) -> list:
+    return REPORT.promotion_plan(
+        issues, failed=failed, why="main is not an ancestor", sha="f" * 40, run_url="https://x/1"
+    )
+
+
+def test_a_failed_promotion_opens_one_issue_for_the_owner() -> None:
+    (action,) = promotion(True, [issue(7, "something else", label="ready-for-human")])
+    assert (action.kind, action.labels) == ("create", ("ready-for-human",))
+    assert REPORT.PROMOTION_MARK in action.body
+    assert "main is not an ancestor" in action.body
+    assert "f" * 40 in action.body
+
+
+def test_promotions_that_fail_again_comment_on_the_one_open_issue() -> None:
+    (first,) = promotion(True, [])
+    open_one = [issue(12, first.body, label="ready-for-human")]
+    (again,) = promotion(True, open_one)
+    assert (again.kind, again.number) == ("comment", 12)
+
+
+def test_a_promotion_that_worked_closes_the_open_issue_and_writes_nothing_else() -> None:
+    (first,) = promotion(True, [])
+    (done,) = promotion(False, [issue(12, first.body, label="ready-for-human")])
+    assert (done.kind, done.number) == ("close", 12)
+    assert promotion(False, [issue(7, "something else", label="ready-for-human")]) == []
+
+
+def test_the_promote_job_reads_the_owners_open_issues_and_writes_one_action(monkeypatch) -> None:
+    calls: list[tuple[str, ...]] = []
+
+    def gh(*args: str) -> str:
+        calls.append(args)
+        return "[]"
+
+    monkeypatch.setattr(REPORT, "gh", gh)
+    monkeypatch.setenv("REPO", "o/r")
+    monkeypatch.setenv("SHA", "f" * 40)
+    monkeypatch.setenv("RUN_URL", "https://x/1")
+    monkeypatch.setenv("WHY", "main is not an ancestor")
+    monkeypatch.setattr(sys, "argv", ["integration_report.py", "--promotion", "failed"])
+    REPORT.main()
+    listing, create = calls
+    assert listing[:2] == ("issue", "list")
+    assert listing[listing.index("--label") + 1] == "ready-for-human"
+    assert create[:2] == ("issue", "create")
+    assert "main is not an ancestor" in create[create.index("--body") + 1]
+
+
+@pytest.mark.parametrize("words", [[], ["finished"], ["failed", "done"]])
+def test_the_promote_job_must_say_failed_or_done(monkeypatch, words: list[str]) -> None:
+    monkeypatch.setenv("REPO", "o/r")
+    monkeypatch.setenv("SHA", "f" * 40)
+    monkeypatch.setattr(sys, "argv", ["integration_report.py", "--promotion", *words])
+    with pytest.raises(SystemExit, match=r"failed\|done"):
+        REPORT.main()
+
+
 def test_each_action_becomes_one_gh_call() -> None:
     calls: list[tuple[str, ...]] = []
 
@@ -343,6 +401,7 @@ def test_no_run_reruns_a_test_until_the_full_run_on_integration_asks_for_it() ->
     asked = [
         path.name
         for path in [*(ROOT / ".github" / "workflows").glob("*.yml"), ROOT / "scripts/precheck.sh"]
-        if "--reruns" in path.read_text(encoding="utf-8") and path.name != "integration.yml"
+        # CI passes it only when the integration workflow calls it (test_integration_workflows)
+        if "--reruns" in path.read_text(encoding="utf-8") and path.name != "ci.yml"
     ]
     assert asked == []
