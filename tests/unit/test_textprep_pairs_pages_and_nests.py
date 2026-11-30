@@ -285,8 +285,14 @@ def test_no_two_full_stops_after_an_abbreviation(language: str, printed: str, sa
         # a letter glued after the list is read as its own word, as after one bracket ("[3]x",
         # #629); before #326 the pair read "3x" on run 1 and "3 times" on run 2
         ("en", "It holds [1], [2] and [3]x here.", "It holds x here."),
-        ("en", "x \u2208 [0, 1], [2] and [3] here.", "x \u2208 [0, 1], here."),
-        ("en", "x \u2208 [0, 1], [2], [3] and [4] here.", "x \u2208 [0, 1], here."),
+        # after a sign the run stays as printed whatever its first bracket holds, an interval
+        # with a 0 too (#634; went as an aside list before, #1425)
+        ("en", "x \u2208 [0, 1], [2] and [3] here.", "x \u2208 [0, 1], [2] and [3] here."),
+        (
+            "en",
+            "x \u2208 [0, 1], [2], [3] and [4] here.",
+            "x \u2208 [0, 1], [2], [3] and [4] here.",
+        ),
         (
             "en",
             "CIs [1, 3], [2, 4] and [5, 6] hold.",
@@ -306,23 +312,39 @@ def test_a_list_of_citation_brackets_is_one_citation(
 
 
 @pytest.mark.parametrize(
-    ("language", "printed", "page", "not_a_reference"),
+    ("language", "printed", "said"),
     [
-        ("en", "Figure [2], [12, p. 3] and [4] show it.", "reference 12, page 3", "12, 3"),
-        ("en", "Figure [2], [4] and [12, p. 3] show it.", "reference 12, page 3", "12 and 3"),
-        ("de", "Abbildung [2], [12, S. 3] und [4] zeigen es.", "Quelle 12, Seite 3", "12, 3"),
-        ("de", "Abbildung [2], [4] und [12, S. 3] zeigen es.", "Quelle 12, Seite 3", "12 und 3"),
+        (
+            "en",
+            "Figure [2], [12, p. 3] and [4] show it.",
+            "Figure [2], [12, p. 3] and [4] show it.",
+        ),
+        (
+            "en",
+            "Figure [2], [4] and [12, p. 3] show it.",
+            "Figure [2], [4] and [12, p. 3] show it.",
+        ),
+        (
+            "de",
+            "Abbildung [2], [12, S. 3] und [4] zeigen es.",
+            "Abbildung [2], [12, Seite 3] und [4] zeigen es.",
+        ),
+        (
+            "de",
+            "Abbildung [2], [4] und [12, S. 3] zeigen es.",
+            "Abbildung [2], [4] und [12, Seite 3] zeigen es.",
+        ),
     ],
 )
-def test_a_paged_bracket_read_as_a_pair_keeps_its_page(
-    language: str, printed: str, page: str, not_a_reference: str
+def test_a_paged_bracket_in_a_run_after_a_label_word_stays_as_printed(
+    language: str, printed: str, said: str
 ) -> None:
-    """A run whose first bracket is no citation reads its later brackets as D-668 pairs; a
-    paged one among them keeps its page word, so its page is never heard as a reference
-    (#625; what the whole run should read is #634)."""
-    said = read_all(printed, language)
-    assert page in said
-    assert not_a_reference not in said
+    """A run whose first bracket is no citation stays as printed whole, a paged bracket in it
+    too, so its page is never heard as a reference (#634 ruling; its later brackets read as
+    D-668 pairs before, the paged one with its page word, #625)."""
+    once = read_all(printed, language)
+    assert once == said
+    assert read_all(once, language) == once
 
 
 @pytest.mark.parametrize(
@@ -457,22 +479,22 @@ def test_a_subject_nest_keeps_every_name(language: str, printed: str, said: str)
 @pytest.mark.parametrize(
     ("language", "printed", "said"),
     [
-        # M1: an inner bracket read with its names after lead words stays in the rest, whose
-        # parts name it already: read as on main
+        # M1: an inner bracket after lead words with a flat part after it names them all as
+        # one list (#626 ruling; read "Smith and Lee, Lee" before)
         (
             "en",
             "(see (Smith, 2019; Lee, 2020), Lee, 2020) found it.",
-            "Smith and Lee, Lee found it.",
+            "Smith, Lee and Lee found it.",
         ),
         (
             "en",
             "(see (Smith, 2019; Lee, 2020), Jones, 2020) is cited.",
-            "Smith and Lee, Jones is cited.",
+            "Smith, Lee and Jones is cited.",
         ),
         (
             "de",
             "(vgl. (Müller, 2019; Lee, 2020), Jones, 2020) wird zitiert.",
-            "Müller und Lee, Jones wird zitiert.",
+            "Müller, Lee und Jones wird zitiert.",
         ),
         # M2: "; and" after an inner citation that lead words open reads as the flat form ...
         ("en", "(e.g. (Smith, 2019); and Jones, 2020) is cited.", "Smith and Jones is cited."),
@@ -486,21 +508,18 @@ def test_a_subject_nest_keeps_every_name(language: str, printed: str, said: str)
             "(z. B. (Müller, 2019); und Jones, 2020) wird zitiert.",
             "Müller und Jones wird zitiert.",
         ),
-        # ... and after "see"/"vgl.", whose inner citation stays read, as on main (#626)
-        (
-            "en",
-            "(see (Smith, 2019); and Jones, 2020) is cited.",
-            "(see Smith; and Jones, 2020) is cited.",
-        ),
+        # ... and after "see"/"vgl.": the nest is decided by its parts (#626 ruling; read
+        # "(see Smith; and Jones, 2020)" before)
+        ("en", "(see (Smith, 2019); and Jones, 2020) is cited.", "Smith and Jones is cited."),
         (
             "en",
             "(see (Smith, 2019; Lee, 2020); and Jones, 2020) is cited.",
-            "(see Smith and Lee; and Jones, 2020) is cited.",
+            "Smith, Lee and Jones is cited.",
         ),
         (
             "de",
             "(vgl. (Müller, 2019); und Jones, 2020) wird zitiert.",
-            "(vergleiche Müller; und Jones, 2020) wird zitiert.",
+            "Müller und Jones wird zitiert.",
         ),
     ],
 )
@@ -516,25 +535,37 @@ def test_a_lead_word_nest_with_a_flat_part_reads_its_names_once(
 @pytest.mark.parametrize(
     ("language", "printed", "said"),
     [
-        ("en", "Table [1], [2] and [3] show it.", "Table [1], references 2 and 3 show it."),
-        ("en", "Table [1], [2], [3] and [4] show it.", "Table [1], references 3 and 4 show it."),
+        ("en", "Table [1], [2] and [3] show it.", "Table [1], [2] and [3] show it."),
+        ("en", "Table [1], [2], [3] and [4] show it.", "Table [1], [2], [3] and [4] show it."),
         (
             "en",
             "The values x = [1], [2] and [3] hold.",
-            "The values x equals [1], references 2 and 3 hold.",
+            "The values x equals [1], [2] and [3] hold.",
         ),
-        ("en", "x = [1], [2], [3] and [4] hold.", "x equals [1], references 3 and 4 hold."),
-        ("en", "Eq. [1], [2] and [3] hold.", "Equation [1], references 2 and 3 hold."),
-        ("en", "It holds[1], [2] and [3] here.", "It holds[1], references 2 and 3 here."),
-        ("de", "Siehe Tabelle [1], [2] und [3].", "Siehe Tabelle [1], Quellen 2 und 3."),
-        ("de", "Es gilt x = [1], [2] und [3] hier.", "Es gilt x gleich [1], Quellen 2 und 3 hier."),
-        # only "and" alone makes a pair, as before
-        ("en", "Table [1], [2], and [3] show it.", "Table [1], and reference 3 show it."),
-        # after a label word a run that "or" ends reads as before too (#622, #1255)
+        ("en", "x = [1], [2], [3] and [4] hold.", "x equals [1], [2], [3] and [4] hold."),
+        ("en", "Eq. [1], [2] and [3] hold.", "Equation [1], [2] and [3] hold."),
+        ("en", "It holds[1], [2] and [3] here.", "It holds[1], [2] and [3] here."),
+        ("en", "50% [1], [2] and [3] hold.", "50% [1], [2] and [3] hold."),
+        ("de", "Siehe Tabelle [1], [2] und [3].", "Siehe Tabelle [1], [2] und [3]."),
+        (
+            "de",
+            "Tabelle [1], [2], [3] und [4] zeigen es.",
+            "Tabelle [1], [2], [3] und [4] zeigen es.",
+        ),
+        ("de", "Es gilt x = [1], [2] und [3] hier.", "Es gilt x gleich [1], [2] und [3] hier."),
+        ("de", "x = [1], [2], [3] und [4] gelten.", "x gleich [1], [2], [3] und [4] gelten."),
+        ("de", "Es gilt[1], [2] und [3] hier.", "Es gilt[1], [2] und [3] hier."),
+        # whatever joins the run: ", and", "or" (#622, #1255), a page (#625)
+        ("en", "Table [1], [2], and [3] show it.", "Table [1], [2], and [3] show it."),
         (
             "en",
             "Table [1], [2] and [3] or [4] show it.",
-            "Table [1], references 2 and 3 or reference 4 show it.",
+            "Table [1], [2] and [3] or [4] show it.",
+        ),
+        (
+            "en",
+            "Figure [2], [12, p. 3] and [4] show it.",
+            "Figure [2], [12, p. 3] and [4] show it.",
         ),
         # an interval first: the bracket after it reads as before (#151)
         (
@@ -542,15 +573,20 @@ def test_a_lead_word_nest_with_a_flat_part_reads_its_names_once(
             "CI [1, 3] and [12] show it.",
             "confidence interval 1 to 3 and reference 12 show it.",
         ),
+        (
+            "de",
+            "Das KI [1, 3] und [12] gilt.",
+            "Das Konfidenzintervall 1 bis 3 und Quelle 12 gilt.",
+        ),
     ],
 )
-def test_a_run_whose_first_bracket_is_no_citation_reads_as_before(
+def test_a_run_whose_first_bracket_is_no_citation_reads_as_printed(
     language: str, printed: str, said: str
 ) -> None:
-    """#621: after a label word, a sign or a glued word the later brackets
-    read one by one as before #414, an aside joined by "and" to the next as a D-668 pair.
-    What such a run should read is the ruling question #634; this pins only that B9 changes
-    nothing here."""
+    """#634 ruling: after a label word, a sign or glued to a word the later brackets of a run
+    are of the first one's kind, a label's numbers or values, so the whole run stays as
+    printed and loses no item (read one by one before, an aside "and" pair as references:
+    "Table [1], references 3 and 4", 2 lost). After a statistics word they are not (#151)."""
     once = read_all(printed, language)
     assert once == said
     assert read_all(once, language) == once
@@ -667,4 +703,203 @@ def test_the_new_shapes_read_the_same_on_a_second_run(pieces: list[str], languag
     # an abbreviation right before a citation that goes reads differently on a second run
     # on main already ("Fig. ((Smith, 2019); Jones, 2020) Müller", #405)
     assume(not re.search(r"(?:al|Fig|Abb|a|e\.g)\.\s+[(\[]", text))
+    read_all(text, language)
+
+
+# ---- #626 a nest decided by its parts; #634 a run after a label word or a sign --------------
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("en", "((((Smith, 2019)))) is cited.", "Smith is cited."),
+        ("de", "((((Müller, 2019)))) wird zitiert.", "Müller wird zitiert."),
+        ("en", "It holds ((((Smith, 2019)))) here.", "It holds here."),
+        ("de", "Es gilt ((((Müller, 2019)))) hier.", "Es gilt hier."),
+        ("en", "It holds (see (Smith, 2019); (Lee, 2018)) here.", "It holds here."),
+        ("de", "Es gilt (vgl. (Müller, 2019); (Weber, 2018)) hier.", "Es gilt hier."),
+        ("en", "It holds (see (Smith, 2019); and (Lee, 2018)) here.", "It holds here."),
+        ("de", "Es gilt (vgl. (Müller, 2019); und (Weber, 2018)) hier.", "Es gilt hier."),
+        # words of the bracket's own between them: no nest of citations, each inner one reads
+        # as it does in a sentence, the one at the bracket's end an aside
+        ("en", "((Smith, 2019) foo (Lee, 2018)) is cited.", "(Smith foo) is cited."),
+        ("de", "((Müller, 2019) foo (Weber, 2018)) wird zitiert.", "(Müller foo) wird zitiert."),
+        # a colon or a dash sets a citation part off: as printed, as the flat form is
+        ("en", "(Jones, 2020: (Smith, 2019)) is cited.", "(Jones, 2020: (Smith, 2019)) is cited."),
+        (
+            "en",
+            "(Jones, 2020 - (Smith, 2019)) is cited.",
+            "(Jones, 2020 - (Smith, 2019)) is cited.",
+        ),
+        (
+            "de",
+            "(Schmidt, 2020: (Müller, 2019)) wird zitiert.",
+            "(Schmidt, 2020: (Müller, 2019)) wird zitiert.",
+        ),
+        (
+            "de",
+            "(Schmidt, 2020 \u2013 (Müller, 2019)) wird zitiert.",
+            "(Schmidt, 2020 \u2013 (Müller, 2019)) wird zitiert.",
+        ),
+        # a slash reads "and" (D-815), "&" too
+        ("en", "((Smith, 2019) / (Lee, 2018)) is cited.", "Smith and Lee is cited."),
+        ("de", "((Müller, 2019) / (Weber, 2018)) wird zitiert.", "Müller und Weber wird zitiert."),
+        ("en", "It holds ((Smith, 2019) / (Lee, 2018)) here.", "It holds here."),
+        ("en", "((Smith, 2019) & (Lee, 2018)) is cited.", "Smith and Lee is cited."),
+        ("de", "((Müller, 2019) & (Weber, 2018)) wird zitiert.", "Müller und Weber wird zitiert."),
+        ("en", "((Smith, 2019) and (Lee, 2018)) is cited.", "Smith and Lee is cited."),
+        (
+            "de",
+            "((Müller, 2019) und (Weber, 2018)) wird zitiert.",
+            "Müller und Weber wird zitiert.",
+        ),
+        # "or" as #622 reads it: needed, once with its "or"; an aside goes whole
+        ("en", "((Smith, 2019) or (Lee, 2018)) is cited.", "Smith or Lee is cited."),
+        (
+            "de",
+            "((Müller, 2019) oder (Weber, 2018)) wird zitiert.",
+            "Müller oder Weber wird zitiert.",
+        ),
+        ("en", "It holds ((Smith, 2019) or (Lee, 2018)) here.", "It holds here."),
+        ("de", "Es gilt ((Müller, 2019) oder (Weber, 2018)) hier.", "Es gilt hier."),
+        # "and" and "or" mixed: each join word where it is printed, as #1255 reads numbers
+        (
+            "en",
+            "((Smith, 2019) and (Lee, 2018) or (Kim, 2017)) is cited.",
+            "Smith and Lee or Kim is cited.",
+        ),
+        (
+            "de",
+            "((Müller, 2019) und (Weber, 2018) oder (Kim, 2017)) wird zitiert.",
+            "Müller und Weber oder Kim wird zitiert.",
+        ),
+        (
+            "en",
+            "((Smith, 2019); (Lee, 2018) or (Kim, 2017)) is cited.",
+            "Smith, Lee or Kim is cited.",
+        ),
+        # "and/or" reads as printed; a join word in any case joins
+        (
+            "en",
+            "((Smith, 2019) and/or (Lee, 2018)) is cited.",
+            "Smith and/or Lee is cited.",
+        ),
+        (
+            "de",
+            "((Müller, 2019) und/oder (Weber, 2018)) wird zitiert.",
+            "Müller und/oder Weber wird zitiert.",
+        ),
+        ("en", "((Smith, 2019) Or (Lee, 2018)) is cited.", "Smith or Lee is cited."),
+        # a join with no item after it makes no nest: read as on main (#1429)
+        ("en", "It holds ((Smith, 2019) and) here.", "It holds (Smith and) here."),
+        # a flat part beside an inner bracket after lead words, as its flat form reads
+        ("en", "(see (Smith, 2019); Jones, 2020) is cited.", "Smith and Jones is cited."),
+        (
+            "de",
+            "(vgl. (Müller, 2019); Schmidt, 2020) wird zitiert.",
+            "Müller und Schmidt wird zitiert.",
+        ),
+        (
+            "en",
+            "(see (Smith, 2019; Lee, 2020); Jones, 2020) is cited.",
+            "Smith, Lee and Jones is cited.",
+        ),
+        (
+            "de",
+            "(vgl. (Müller, 2019; Weber, 2020); Schmidt, 2020) wird zitiert.",
+            "Müller, Weber und Schmidt wird zitiert.",
+        ),
+        ("en", "(see (Smith, 2019), Jones, 2020) is cited.", "Smith and Jones is cited."),
+        (
+            "de",
+            "(vgl. (Müller, 2019), Schmidt, 2020) wird zitiert.",
+            "Müller und Schmidt wird zitiert.",
+        ),
+        ("en", "It holds (see (Smith, 2019), Jones, 2020) here.", "It holds here."),
+        # a nest the sentence needs after "by"/"bei" names them too
+        ("en", "As shown by ((Smith, 2019) / (Lee, 2018)).", "As shown by Smith and Lee."),
+        (
+            "de",
+            "Wie bei ((Müller, 2019) und (Weber, 2018)) gezeigt.",
+            "Wie bei Müller und Weber gezeigt.",
+        ),
+    ],
+)
+def test_a_nest_of_citations_is_decided_by_its_parts(
+    language: str, printed: str, said: str
+) -> None:
+    """#626 ruling: where every item of a nest is a citation, the nest is decided by its
+    parts, not by its flat form; no half-read citation and no orphaned mark remains."""
+    assert read_all(printed, language) == said
+
+
+# no slash alone between words: "Table / [1] Table." reads "Table and Table." on a second run
+# on main already, once the bracket after the slash is gone (#1422)
+_RISKY = st.sampled_from(
+    [
+        "Table", "Tabelle", "Eq.", "x =", "x <", "y ∈", "50%", "CI [1, 3] and [12]",
+        "KI [1, 3] und [12]", "holds", "It",
+        "[1]", "[2]", "[3]", "[1, 3]", "[12]", "[1]\u2013[3]", "[12, p. 3]", "[MH17]", ",", "and",
+        "und", "or", "oder", "&", ";", ":", "-", "see", "vgl.", "foo", "is cited",
+        "wird zitiert", "here", "(Smith, 2019)", "(Müller, 2019)", "(Smith, 2019; Lee, 2020)",
+        "((Smith, 2019))", "((((Smith, 2019))))", "((Smith, 2019) / (Lee, 2018))",
+        "((Smith, 2019) or (Lee, 2018))", "(see (Smith, 2019); Jones, 2020)",
+        "(Jones, 2020: (Smith, 2019))", "(see (Smith, 2019), Jones, 2020)", "(", ")",
+        # brackets a later step reads inside a kept run (#634)
+        # "[2x]" after a sign only: alone it reads "reference 2x", then "2 times" (#1429)
+        "[1\u20133]", "[1-3]", "x = [2x]", "[1, 2\u20134]", "[1, pp. 3-5]", "x \u2264", "50 %",
+        "((Smith, 2019) and/or (Lee, 2018))", "((Smith, 2019) Or (Lee, 2018))",
+    ]
+)  # fmt: skip
+
+
+@given(st.lists(_RISKY, min_size=1, max_size=10), st.sampled_from(["en", "de"]))
+def test_label_words_signs_runs_and_nests_read_the_same_on_a_second_run(
+    pieces: list[str], language: str
+) -> None:
+    """#634, #626: the pieces of both rules side by side; `read_all` checks the second run."""
+    text = " ".join(pieces) + "."
+    # an abbreviation right before a citation that goes reads differently on a second run
+    # on main already ("Fig. ((Smith, 2019); Jones, 2020) Müller", #405)
+    assume(not re.search(r"vgl\.\s+[(\[]", text))
+    read_all(text, language)
+
+
+_HEADS = {
+    "en": ["Table", "Eq.", "x =", "x <", "x ≤", "y ∈", "50%", "It holds"],
+    "de": ["Tabelle", "Gl.", "x =", "x <", "x ≤", "y ∈", "50 %", "Es gilt"],
+}
+_JOINS = {
+    "en": [", ", " and ", ", and ", " or ", "\u2013"],
+    "de": [", ", " und ", ", und ", " oder ", "\u2013"],
+}
+_HELD = st.sampled_from(
+    ["1", "2", "12", "1-3", "2\u20134", "1, 2\u20134", "2x", "1, pp. 3-5", "1, 3", "MH17"]
+)
+
+
+@st.composite
+def _kept_runs(draw: st.DrawFn) -> tuple[str, str]:
+    """A head that makes its run no citation (a label word, a sign, a percentage, a word the
+    first bracket is glued to), then a run of brackets, some holding what a later step reads
+    ("1-3", "2x")."""
+    language = draw(st.sampled_from(["en", "de"]))
+    head = draw(st.sampled_from(_HEADS[language]))
+    held = draw(st.lists(_HELD, min_size=2, max_size=5))
+    joins = [draw(st.sampled_from(_JOINS[language])) for _ in held[1:]]
+    run = f"[{held[0]}]" + "".join(
+        f"{join}[{item}]" for join, item in zip(joins, held[1:], strict=True)
+    )
+    gap = "" if head in ("It holds", "Es gilt") else " "  # "holds[1]": glued to the word
+    return f"{head}{gap}{run} here.", language
+
+
+@given(_kept_runs())
+def test_a_kept_run_reads_the_same_on_a_second_run_whatever_its_brackets_hold(
+    case: tuple[str, str],
+) -> None:
+    """#634: a run kept as printed is judged on its joins alone, so a bracket another step
+    reads on the first run ("[1-3]" as "[1 to 3]") keeps the run on the second; the pieces
+    one by one in the property above missed that (c0c1844)."""
+    text, language = case
     read_all(text, language)

@@ -23,15 +23,24 @@ is compared, hashed, shown or dropped, and only the worker is under the time lim
 worker hands back plain built-in values (copies of the id and languages, edits rebuilt from
 plain ints and strs) or the text of a failure, never what the plugin returned or raised;
 what a call left in reference cycles is freed before the worker returns, in the worker
-unless another thread's collection took it first, and never in the job's thread; if that
-cannot be made sure within `PLUGIN_COLLECT_TIMEOUT`, the call fails (#804). Two
-exceptions: while a guard worker hangs inside its collection, later calls are accepted
-although their cycles stay, and should that finalizer ever return, they are freed in
-whichever thread collects next; and cycles a finalizer makes while the worker's own
-collection runs are left. Not covered is what outlives a call: the plugin's step object
-lives as long as the job's steps, and what the plugin keeps on it or in its module's
-globals is freed wherever that is dropped, so a finalizer (`__del__`) of such an object
-may run in the job's thread.
+unless another thread's collection took it first, and never in the job's thread; so are the
+cycles its finalizers make, as after its full collection the worker makes young ones until
+a collection finds nothing new (#961); other threads' garbage cannot fail a call that way.
+If that cannot be made sure within `PLUGIN_COLLECT_TIMEOUT`, the call fails (#804). Three
+exceptions. Accepted on purpose (#961): while a guard worker hangs inside its collection,
+the collector frees nothing in any thread, so later calls are accepted although their
+cycles stay; failing them would fail every plugin of the job for one plugin's finalizer,
+whose step has already failed. Should that finalizer ever return, those cycles are freed in
+whichever thread collects next, which may be the job's. Accepted on purpose too (#961):
+once a call has failed because its finalizers kept making new cycles, what it left breeds
+in every later collection and never stops, so a later call is accepted, for the same
+reason, as soon as one young collection after its full one still finds new cycles, or when
+it cannot be made sure within the limit; its cycles may stay. And a collection does not count an
+object its finalizer keeps alive: when a finalizer that does so runs in one of the young
+collections, not in the full one, the cycles it makes stay. Not covered is what
+outlives a call: the plugin's step object lives as long as the job's steps, and what the
+plugin keeps on it or in its module's globals is freed wherever that is dropped, so a
+finalizer (`__del__`) of such an object may run in the job's thread.
 """
 
 from __future__ import annotations
@@ -243,6 +252,9 @@ class _Failure:
 # inside that collection the collector frees nothing in any thread, the job's included, so
 # later calls do not wait for it. One per process, as the collector is (#804).
 _hung_collection: tuple[threading.Thread, dict[str, Any]] | None = None
+# A call has failed because finalizers kept making new cycles. What it left breeds in every
+# later collection, so later calls are accepted when their repeats run out (#961).
+_breeding_failed = False
 
 
 def _in_worker[T](call: Callable[[], T], timeout: float, name: str) -> T | _Failure:
@@ -256,7 +268,7 @@ def _in_worker[T](call: Callable[[], T], timeout: float, name: str) -> T | _Fail
     After the call the thread makes sure the garbage the call left in cycles is freed, and
     this thread sleeps until then, up to `PLUGIN_COLLECT_TIMEOUT` seconds more: the limit
     is for the plugin's code, and a full collection of a large program takes its own time.
-    If it is not sure by then, the result is a _Failure."""
+    If it is not sure by then, the result is a _Failure that says why."""
     global _hung_collection
     result: dict[str, Any] = {"collecting": False}
     called, collected = threading.Event(), threading.Event()
@@ -280,7 +292,7 @@ def _in_worker[T](call: Callable[[], T], timeout: float, name: str) -> T | _Fail
         called.set()
         # what the call left in reference cycles is freed only by the collector, which would
         # otherwise run its finalizers in whatever thread triggers it next: the job's
-        result["freed"] = _cycles_freed(limit, result)
+        result["left"] = _cycles_left(limit, result)
         collected.set()
 
     def watch() -> None:
@@ -309,18 +321,17 @@ def _in_worker[T](call: Callable[[], T], timeout: float, name: str) -> T | _Fail
             f"its objects were not freed within {limit:g} s after its call: the collection "
             f"after it did not end"
         )
-    if late or not result["freed"]:
-        return _Failure(
-            f"its objects were not freed within {limit:g} s after its call: another thread "
-            f"kept the garbage collector busy"
-        )
+    if late or result["left"]:
+        why = result.get("left") or "another thread kept the garbage collector busy"
+        return _Failure(f"its objects were not freed within {limit:g} s after its call: {why}")
     return result["value"]
 
 
-def _cycles_freed(limit: float, state: dict[str, Any]) -> bool:
-    """True once every reference cycle that existed when this was called is freed, False if
-    that cannot be made sure within `limit` seconds. `state["collecting"]` is True while
-    this thread is inside `gc.collect()`.
+def _cycles_left(limit: float, state: dict[str, Any]) -> str | None:
+    """None once every reference cycle that existed when this was called is freed, and
+    every cycle their finalizers made; else, shortly before `limit` seconds have passed, why
+    that is not sure. `state["collecting"]` is True while this thread is inside
+    `gc.collect()`.
 
     While another thread is inside a collection, `gc.collect()` returns 0 at once and frees
     nothing (#804), so only a call that found something was a collection of this thread's
@@ -328,25 +339,67 @@ def _cycles_freed(limit: float, state: dict[str, Any]) -> bool:
     is something to find. That the canary is gone proves nothing: a collection that is due
     runs in whichever thread checks for one, this one included, and is often a young one
     that leaves older cycles. Two more full collections ended anywhere prove it too: the
-    second started after the first ended, so after this was called. While a guard worker
-    hangs inside its collection nothing is freed anywhere, so this does not wait for it.
+    second started after the first ended, so after this was called.
+
+    A finalizer that runs in a collection can make new cycles, which that collection does
+    not free (#961). What a finalizer makes is young, so after its own full collection this
+    one makes young collections, each with a fresh canary, until one finds the canary
+    alone: at least one, as a finalizer that keeps its own object alive makes the full one
+    seem to have found nothing. A young collection takes microseconds, so the cycles other
+    threads keep dropping seldom fall into one and cannot fail a plugin's call. Two more
+    collections of any kind ended elsewhere prove the young cycles freed as well. While a
+    guard worker hangs inside its collection nothing is freed anywhere, so this does not
+    wait for it (#961: the call is accepted). Once a call has failed because its finalizers
+    kept making cycles, what it left breeds in every collection, this thread's or another's,
+    and never stops: a later call is accepted once a young repeat still finds new cycles,
+    or when it runs out of time here (#961). It gives up a little
+    before `limit`, so that its reason, not the guard's limit, ends the call.
     """
+    deadline = time.monotonic() + limit - min(limit / 4, 0.5)
     full_before = _full_collections()
-    deadline = time.monotonic() + limit
     canary = _canary()
+    young = False  # past this thread's own full collection
+    ended_before = 0  # collections of any kind ended at this thread's last own one
     while True:
-        if canary() is None:
+        if young or canary() is None:
             canary = _canary()
         state["collecting"] = True
-        found = gc.collect()
+        found = gc.collect(1) if young else gc.collect()
         state["collecting"] = False
-        if found or _full_collections() >= full_before + 2:
-            return True
-        if _collector_held_by_a_hung_worker():
-            return True
+        if found == _CANARY_SIZE and young:
+            return None
+        if found and young and _breeding_failed:
+            # what the failed call left breeds in every collection and never stops, so more
+            # repeats prove nothing: the cycles found are not this call's
+            return None
+        if found:  # an own collection, whose finalizers may have made new cycles
+            young = True
+            ended_before = _collections()
+        elif _collector_held_by_a_hung_worker() or (
+            _collections() >= ended_before + 2 if young else _full_collections() >= full_before + 2
+        ):
+            return None
         if time.monotonic() >= deadline:
-            return False
-        time.sleep(0.001)  # lets the thread that is collecting finish
+            if _breeding_failed:
+                # what the failed call left breeds in every collection, this thread's and
+                # any other's it meets: the run-out is not this call's
+                return None
+            if found:
+                _remember_breeding()
+                return "their finalizers kept making new reference cycles"
+            return "another thread kept the garbage collector busy"
+        if not found:
+            time.sleep(0.001)  # lets the thread that is collecting finish
+
+
+def _remember_breeding() -> None:
+    global _breeding_failed
+    _breeding_failed = True
+
+
+def _collections() -> int:
+    """How many collections of any generation have ended."""
+    return sum(generation["collections"] for generation in gc.get_stats())
 
 
 def _full_collections() -> int:
@@ -360,7 +413,11 @@ def _collector_held_by_a_hung_worker() -> bool:
 
 
 class _Canary:
+    __slots__ = ("__weakref__", "me")  # one object to the collector, whatever the version
     me: object
+
+
+_CANARY_SIZE = 1  # what `gc.collect()` counts for a canary
 
 
 def _canary() -> weakref.ref[_Canary]:
