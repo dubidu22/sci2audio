@@ -4,6 +4,9 @@ name: CI
 # - as the full run on integration, called by integration.yml, on Linux, macOS and Windows and
 #   on Python 3.13: main only moves to a commit this run passed, so a push to main starts none;
 # - on a PR into release/* and on every push there, where "CI passed" is the required check;
+# - on a PR into main, which after the cutover only exists on the way back from it: GitHub
+#   counts a required check only from a run the PR itself started, not from a run by hand on
+#   its branch, so without this trigger no PR into main could ever merge again;
 # - by hand, which is how the label "ci:full" tests a PR into integration on all three systems
 #   before it merges (ci-full-label.yml, D-620). A PR into integration otherwise gets the gate
 #   only (gate.yml), and a push after the label was set starts no new run: set it again.
@@ -15,7 +18,7 @@ name: CI
 # "CI passed" red (#360).
 on:
   pull_request:
-    branches: ["release/**"]
+    branches: [main, "release/**"]
     types: [opened, synchronize, reopened]
   push:
     branches: ["release/**"]

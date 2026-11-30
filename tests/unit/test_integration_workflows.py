@@ -344,15 +344,22 @@ def test_main_is_moved_forward_only_to_the_tested_commit() -> None:
     assert promote.index("git merge-base --is-ancestor") < promote.index("Move main to this commit")
 
 
-def test_ci_starts_no_run_for_main_and_none_for_a_pr_into_integration() -> None:
+def test_ci_starts_no_run_for_a_push_to_main_and_none_for_a_pr_into_integration() -> None:
     """main holds only commits the full run passed, so a push there needs no second run; a PR
     into integration gets the gate, and all of CI only through the label ci:full."""
     trigger = block(CI, "on:")
     assert block(trigger, "  push:").strip() == 'branches: ["release/**"]'
     pulls = block(trigger, "  pull_request:")
-    assert 'branches: ["release/**"]' in pulls
-    assert "main" not in code(trigger)
-    assert "workflow_dispatch:" in trigger  # how ci:full reaches a PR (ci-full-label.yml)
+    assert "integration" not in code(pulls)
+
+
+def test_a_pr_into_main_can_still_get_its_required_check() -> None:
+    """Seen on the cutover PR itself (#1440): GitHub did not count "CI passed" from a run by
+    hand on the PR's branch, so a PR into main with no run of its own could never merge, and
+    the way back from the cutover would be shut."""
+    trigger = block(CI, "on:")
+    assert 'branches: [main, "release/**"]' in block(trigger, "  pull_request:")
+    assert "workflow_dispatch:" in trigger  # how ci:full runs all of CI on a PR's branch
     assert "workflow_call:" in trigger  # how the full run on integration is this workflow
 
 

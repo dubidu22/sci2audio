@@ -7,7 +7,7 @@ How a change reaches `main` since the cutover (`docs/adr/0001-integration-branch
 - Branch from `main`, the last state the full run passed. Work that needs a change merged but not yet promoted may branch from `integration`; a fix of a red `integration` always does.
 - The PR targets `integration`. Write `Closes #N` in its body: the merge command carries it into the commit, and the issue closes when `main` moves, not at the merge.
 - It waits for the gate only (`gate passed`: lint, layers, types, licences, security, the circuit breaker), a few minutes. The tests run after the merge.
-- For a risky change, the label `ci:full` runs all of CI on the PR first. After a new push, remove the label and add it again: only adding it starts a run.
+- For a risky change, the label `ci:full` runs all of CI on the PR's branch first, as a run by hand: look at its result yourself, it is not among the PR's checks. After a new push, remove the label and add it again: only adding it starts a run.
 - Merge with `uv run python scripts/merge_pr.py PR`. When it refuses, it says why; fix that, or where the reason is "only the owner merges" or "from a fork", tell Colin the PR is ready, with its number. Never merge any other way.
 - A gate that is red only in its job `breaker` stays red after `integration` is green again: run that job again (`gh run rerun RUN --failed`), do not push an empty commit.
 - A Dependabot security update opens into `main`, where nothing can merge: point it at `integration` (`gh pr edit N --base integration`).
