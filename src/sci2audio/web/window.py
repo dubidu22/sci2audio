@@ -63,6 +63,9 @@ LOG_BYTES = 1_000_000
 # window opens to Microsoft for a reputation check (#215 AC-3, offline rule).
 WEBVIEW2_ARGUMENTS = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"
 NO_SMARTSCREEN = "--disable-features=msSmartScreenProtection"
+# An elevated process ignores that variable (Microsoft's WebView2 flags page), so once the
+# control is ready the app also switches the checks off in the control's own settings (#644).
+REPUTATION_CHECKS = "IsReputationCheckingRequired"
 
 # What the self test reads in the window: the page's title and language, whether the rail
 # is drawn and where the page is. JSON, so the window hands back one string. A plain
@@ -113,6 +116,24 @@ def engine_settings(environ: MutableMapping[str, str], platform: str | None = No
     present = environ.get(WEBVIEW2_ARGUMENTS, "").split()
     if NO_SMARTSCREEN not in present:
         environ[WEBVIEW2_ARGUMENTS] = " ".join([*present, NO_SMARTSCREEN])
+
+
+def reputation_checks_off(settings: Any) -> bool | None:
+    """Switch off WebView2's reputation checks (SmartScreen) in a ready control's settings
+    (`CoreWebView2.Settings`) and answer the setting as read back: False once it is off,
+    None where it could not be set. The bundled WebView2 assembly always has the setting; a
+    runtime too old for it raises from the setter. Never raises: the window opens all the
+    same, with the environment switch alone."""
+    try:
+        setattr(settings, REPUTATION_CHECKS, False)
+        return bool(getattr(settings, REPUTATION_CHECKS))
+    except Exception as error:  # a COM or .NET error from the engine
+        log.warning("WebView2's %s could not be set: %s", REPUTATION_CHECKS, _reason(error))
+        return None
+
+
+def _reason(error: BaseException) -> str:
+    return f"{type(error).__name__}: {error}"
 
 
 def webview_storage() -> Path:
@@ -219,13 +240,18 @@ class AppWindow:
         config: ServerConfig,
         *,
         selftest: Path | None = None,
+        platform: str | None = None,
     ) -> None:
         self.webview = webview
         self.server = server
         self.config = config
         self.selftest = selftest
+        self.platform = platform or sys.platform
         self._checked = threading.Event()
         self.window: Any = None
+        # WebView2's reputation checks as read back once the control was ready (#644), for
+        # the self test's report on Windows; None until then, or where they could not be set
+        self.reputation_checks: bool | None = None
 
     def strings(self) -> Strings:
         """The language of the page the window showed last, else the system's (#631)."""
@@ -250,10 +276,45 @@ class AppWindow:
         )
         self.window.events.closing += self.closing
         self.window.events.loaded += self.loaded
+        self.window.events.before_show += self.before_show
         self.server.state.save_dialog = NativeSaveDialog(self.webview, self.window)
         storage = webview_storage()
         storage.mkdir(parents=True, exist_ok=True)
         self.webview.start(private_mode=False, storage_path=str(storage))
+
+    def before_show(self) -> None:
+        """On Windows, once pywebview made the window and its WebView2 control, which is not
+        ready yet: watch for it to be ready. pywebview runs this on the GUI thread, and the
+        control's ready event too, which WebView2's settings require (pywebview's `loaded`
+        handlers run on threads of their own)."""
+        if self.platform != "win32":
+            return
+        try:
+            self.window.native.webview.CoreWebView2InitializationCompleted += self.engine_ready
+        except Exception as error:  # no native object, or not the WebView2 engine
+            log.warning("WebView2's reputation checks could not be reached: %s", _reason(error))
+
+    def engine_ready(self, sender: Any, args: Any) -> None:
+        """The WebView2 control is ready (after pywebview's own handler, which started
+        loading the start link): switch its reputation checks off. The setting holds from
+        the next navigation on, so once it is off the start link is opened again, and the
+        first page the person sees is loaded without the check too. The start token is not
+        single-use (`security.py`), so the second start link signs in as the first would."""
+        try:
+            if not args.IsSuccess:  # pywebview logs why; there is no control to set up
+                return
+            core = sender.CoreWebView2
+            settings = core.Settings
+        except Exception as error:
+            log.warning("WebView2's settings could not be read: %s", _reason(error))
+            return
+        self.reputation_checks = reputation_checks_off(settings)
+        if self.reputation_checks is not False:
+            return
+        try:
+            core.Navigate(self.config.start_url)
+        except Exception as error:  # the first navigation goes on as pywebview started it
+            log.warning("the start link could not be opened again: %s", _reason(error))
 
     def localize(self) -> None:
         """Put the close question in the current page's language. In place: the engines
@@ -272,8 +333,8 @@ class AppWindow:
 
     def loaded(self) -> None:
         """Each page load: the close question follows the page's language. In the self
-        test, once the interface (not the start link) has loaded: read it, write the
-        report and close."""
+        test, once the interface (not the start link, nor a load that ended on no page)
+        has loaded: read it, write the report and close."""
         self.localize()
         if self.selftest is None or self._checked.is_set():
             return
@@ -286,20 +347,37 @@ class AppWindow:
             found = {"error": f"{type(error).__name__}: {error}"}
         if found.get("path") == "/start":  # the start link, on its way to the library
             return
+        if "error" not in found and not found.get("host"):
+            # about:blank: a load that ended before any page, as the first start link does
+            # when `engine_ready` opens it again (#644)
+            return
         self._checked.set()
-        write_report(self.selftest, self.config, "window", found)
+        engine = None
+        if self.platform == "win32":
+            engine = {"reputation_checks": self.reputation_checks}
+        write_report(self.selftest, self.config, "window", found, engine=engine)
         self.window.destroy()
 
 
-def write_report(path: Path, config: ServerConfig, launched_as: str, page: dict[str, Any]) -> None:
-    """The self test's findings: the version, how it was launched, the server's origin and what the
-    page showed. Never the start-up token."""
-    report = {
+def write_report(
+    path: Path,
+    config: ServerConfig,
+    launched_as: str,
+    page: dict[str, Any],
+    *,
+    engine: dict[str, Any] | None = None,
+) -> None:
+    """The self test's findings: the version, how it was launched, the server's origin, what the
+    page showed and, on Windows, the engine's settings as read back (#644). Never the start-up
+    token."""
+    report: dict[str, Any] = {
         "version": __version__,
         "launched_as": launched_as,
         "origin": config.origin,
         "page": page,
     }
+    if engine is not None:
+        report["engine"] = engine
     path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
 

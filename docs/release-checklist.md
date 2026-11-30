@@ -30,6 +30,7 @@ For a tester release (as 1.4.0, D-797 q5) the listening test, the screen-reader 
 ## Release
 
 - [ ] `CHANGELOG.md` updated, and the version's heading carries the release date: `## [X.Y.Z] - YYYY-MM-DD` (the release workflow refuses a tag whose version has no dated heading); version bumped in `src/sci2audio/__init__.py`.
-- [ ] Tag `vX.Y.Z` pushed; the release workflow builds and tests the installers, publishes to PyPI after the `pypi` environment's approval, and makes the GitHub release with the wheel, sdist, installers, `sci2audio-X.Y.Z-sources.tar`, `SHA256SUMS.txt` and attestations.
+- [ ] Before the tag, the release workflow run by hand on the release branch (Actions → Release → Run workflow; it publishes nothing) is green: the built wheel installed with uv (`installed wheel`) and with the README's pipx line on Python 3.12 (`installed wheel with pipx`, #1122) on Linux, macOS and Windows, each run on a corpus PDF.
+- [ ] Tag `vX.Y.Z` pushed; the release workflow installs the built wheel with uv and with pipx again, builds and tests the installers, publishes to PyPI only when all of them passed and after the `pypi` environment's approval, and makes the GitHub release with the wheel, sdist, installers, `sci2audio-X.Y.Z-sources.tar`, `SHA256SUMS.txt` and attestations.
 - [ ] The release page's download table names the installers' sizes (from the release run's summary).
 - [ ] Learning note for the phase written in `docs/learning/`.
