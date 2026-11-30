@@ -52,6 +52,7 @@ def pr(
         "commits": [] if commit is None else [{"committedDate": ago(commit)}],
         "comments": [] if comment is None else [{"createdAt": ago(comment)}],
         "headRefName": head,
+        "state": "OPEN",
         "labels": [{"name": label} for label in labels],
     }
 
@@ -79,7 +80,7 @@ def test_after_a_claim_only_a_lower_numbered_live_pr_wins() -> None:
     assert CLAIM.holder(prs, NOW, mine=50) is None
 
 
-TOUCHED = ("commits", "comments")
+TOUCHED = ("commits", "comments", "state")
 
 
 class Tracker:
@@ -130,6 +131,13 @@ def test_commits_and_comments_are_read_for_the_fix_prs_only() -> None:
         fields = listing[listing.index("--json") + 1].split(",")
         assert not set(fields) & set(TOUCHED)
     assert [call[2] for call in tracker.did("pr", "view")] == ["50"]
+
+
+def test_a_fix_pr_that_closed_while_it_was_read_holds_no_claim() -> None:
+    tracker = Tracker([pr(50, created=20, commit=3) | {"state": "CLOSED"}])
+    claim(tracker)
+    assert len(tracker.did("pr", "create")) == 1
+    assert not tracker.did("pr", "close")
 
 
 def test_a_free_claim_opens_a_draft_fix_pr_linked_to_the_issue(

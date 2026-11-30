@@ -173,12 +173,15 @@ def plan(
     """
     actions: list[Action] = []
     waiting = find(issues, NO_RUNNER_MARK)
+    every_waiting = [
+        int(str(issue["number"])) for issue in issues if NO_RUNNER_MARK in str(issue["body"])
+    ]
     if not failed and not failed_jobs and not no_runner:
         note = f"`integration` is green again at `{sha}` ([run]({run_url}))."
         red = [i for i in issues if RED in i["labels"]]  # type: ignore[operator]
         actions += [Action("close", int(str(issue["number"])), body=note) for issue in red]
-        if waiting is not None:
-            actions.append(Action("close", waiting, body=note + " Every job got a runner."))
+        runners = note + " Every job got a runner."
+        actions += [Action("close", number, body=runners) for number in every_waiting]
         late = note + " A fix that lands now would undo a working state: closed unmerged."
         actions += [Action("close_pr", number, body=late) for number in sorted(fix_prs)]
     elif failed or failed_jobs:
@@ -221,10 +224,15 @@ def plan(
                 "",
                 listed(sorted(no_runner)),
                 "",
-                "Nothing was tested there, so `main` did not move. Nothing in the code failed:",
-                "the run does not count toward the circuit breaker and there is nothing to",
-                "bisect. The next merge starts a new run; to try at once, start the workflow",
-                "Integration by hand on the branch `integration`.",
+                "Nothing was tested there, so `main` did not move.",
+                # the same run can also hold a real failure, which has its own issue
+                "Other jobs of this run failed as well; they have their own issue, and for"
+                " them the run counts as red."
+                if failed or failed_jobs
+                else "Nothing in the code failed: the run does not count toward the circuit"
+                " breaker and there is nothing to bisect.",
+                "The next merge starts a new run; to try at once, start the workflow"
+                " Integration by hand on the branch `integration`.",
             ]
         )
         if waiting is None:

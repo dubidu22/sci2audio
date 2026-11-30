@@ -205,6 +205,13 @@ def test_each_leg_names_its_junit_file_after_its_own_job() -> None:
         assert BREAKER.is_test_job(name[1]), job
 
 
+def test_no_leg_of_the_full_run_stops_another() -> None:
+    """With fail-fast, GitHub would cancel the legs still waiting when one fails, and they
+    would read as jobs that got no runner."""
+    for job in ("tests", "browser"):
+        assert "      fail-fast: false" in block(CI, f"  {job}:"), job
+
+
 def test_each_leg_uploads_its_junit_file_also_when_it_failed() -> None:
     for job in ("tests", "browser"):
         body = block(CI, f"  {job}:")

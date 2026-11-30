@@ -154,6 +154,37 @@ def test_a_missing_runner_beside_a_failing_test_is_a_red_run() -> None:
     assert state([run(2, "failure"), run(1, "failure")], jobs)[0] is True
 
 
+def test_a_broken_build_stays_open_behind_runs_without_a_verdict() -> None:
+    jobs = {3: [NO_RUNNER], 2: [NO_RUNNER], 1: BROKEN_BUILD}
+    runs = [run(3, "failure"), run(2, "failure"), run(1, "failure")]
+    is_open, why = BREAKER.state(runs, lambda run_id: jobs[run_id])
+    assert is_open is True
+    assert "2 newer without a verdict" in why
+
+
+@pytest.mark.parametrize(
+    "unsure",
+    [
+        {"runner_id": None, "steps": None},
+        {"runner_id": 0},  # no list of steps given
+        {"runner_id": 0, "steps": [], "conclusion": "failure"},
+    ],
+)
+def test_a_job_that_only_looks_a_little_like_one_without_a_runner_is_a_failure(
+    unsure: dict[str, object],
+) -> None:
+    """When in doubt the job failed: the safe side."""
+    job_read = {"name": "tests (macos-latest)", "status": "completed", "conclusion": "cancelled"}
+    assert BREAKER.failed_jobs([job_read | unsure]) == ["tests (macos-latest)"]
+
+
+def test_an_answer_github_would_repeat_is_not_asked_for_again() -> None:
+    call, waits = reads((1, "", "gh: Not Found (HTTP 404)"))
+    with pytest.raises(SystemExit, match="HTTP 404"):
+        BREAKER.gh_api("repos/o/r", call=call, wait=waits.append)
+    assert waits == []
+
+
 def test_only_runs_without_a_verdict_leave_the_breaker_closed() -> None:
     is_open, why = state([run(1, "failure")], [NO_RUNNER])
     assert is_open is False

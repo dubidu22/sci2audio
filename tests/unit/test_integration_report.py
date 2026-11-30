@@ -227,7 +227,7 @@ MAC = "tests (macos-latest)"
 
 
 def test_a_job_that_got_no_runner_asks_the_owner_and_blames_no_commit() -> None:
-    """Seen twice in the rehearsal (#1439): nothing in the code failed, so no fix agent is
+    """Seen in three runs of the rehearsal (#1439): nothing in the code failed, so no fix agent is
     sent to bisect and nothing is closed as if the run were green."""
     open_ones = [issue(41, REPORT.mark(TEST))]
     (action,) = plan(no_runner=[MAC], issues=open_ones, fix_prs=[50])
@@ -236,6 +236,7 @@ def test_a_job_that_got_no_runner_asks_the_owner_and_blames_no_commit() -> None:
     assert MAC in action.body
     assert "Suspect window" not in action.body
     assert "abc1234" not in action.body
+    assert "Nothing in the code failed" in action.body
 
 
 def test_a_second_run_without_a_runner_comments_on_the_one_issue() -> None:
@@ -253,12 +254,15 @@ def test_a_failing_test_beside_a_job_without_a_runner_gets_its_own_issue() -> No
         ("create", ("ready-for-human",)),
     ]
     assert REPORT.mark(TEST) in actions[0].body
+    # the owner is not told that nothing failed when something did
+    assert "Nothing in the code failed" not in actions[1].body
+    assert "counts as red" in actions[1].body
 
 
-def test_a_green_run_closes_the_no_runner_issue() -> None:
+def test_a_green_run_closes_every_no_runner_issue() -> None:
     (first,) = plan(no_runner=[MAC])
-    (done,) = plan(issues=[issue(60, first.body, label="ready-for-human")])
-    assert (done.kind, done.number) == ("close", 60)
+    waiting = [issue(n, first.body, label="ready-for-human") for n in (60, 61)]
+    assert [(a.kind, a.number) for a in plan(issues=waiting)] == [("close", 60), ("close", 61)]
 
 
 def test_another_issue_for_the_owner_is_left_alone_by_a_green_run() -> None:
