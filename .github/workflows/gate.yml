@@ -6,10 +6,12 @@ name: Gate
 # Untrusted code runs here: a PR from a fork starts this workflow too. So it is `pull_request`,
 # never `pull_request_target`: the token is read-only and no secret is in reach.
 # Labels start no run, as in CI (#360): a fix PR is also known by its branch name.
+# "edited" is there for a PR whose base is changed to integration: no other event fires then,
+# and it would wait for a gate that never ran. A changed title or text runs the gate again too.
 on:
   pull_request:
     branches: [integration]
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -152,7 +154,7 @@ jobs:
           exit "$status"
 
   # While the circuit breaker is open only a fix merges: a PR labelled integration-fix or from
-  # a branch named integration-fix/... . The merge script reads the breaker again when it
+  # a branch of this repository named integration-fix/... . The merge script reads the breaker again when it
   # merges, since this job ran when the PR was pushed.
   breaker:
     name: breaker
@@ -173,6 +175,7 @@ jobs:
           REPO: ${{ github.repository }}
           PR_HEAD: ${{ github.head_ref }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PR_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: python3 .github/scripts/breaker.py
 
   # The only check required by the ruleset on integration, and the one scripts/merge_pr.py

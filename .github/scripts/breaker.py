@@ -2,9 +2,9 @@
 
     python3 .github/scripts/breaker.py
 
-In the gate, with PR_HEAD and PR_LABELS (a JSON list) in the environment, it fails while the
-breaker is open unless the PR is a fix: labelled `integration-fix` or from a branch named
-`integration-fix/...`.
+In the gate, with PR_HEAD, PR_LABELS (a JSON list) and PR_FORK in the environment, it fails
+while the breaker is open unless the PR is a fix: labelled `integration-fix`, or from a branch
+of this repository named `integration-fix/...`.
 
 Open means: only a fix PR may merge into `integration`. The breaker opens when the latest full
 run there broke outside the tests (nothing can be trusted until it builds again) or when the
@@ -28,8 +28,9 @@ WORKFLOW = "integration.yml"
 BRANCH = "integration"
 EVENTS = ("push", "workflow_dispatch")
 NO_VERDICT = ("cancelled", "skipped")
-# One page of the newest finished runs. The full run goes one at a time and waiting pushes fold
-# into one, so cancelled runs are rare and two runs with a verdict are always among these.
+# One page of the newest finished runs. Each push that arrives while another waits leaves a
+# cancelled run behind, but a full run takes a quarter of an hour, so two runs with a verdict
+# are among these unless more than about one PR a minute merges for half an hour on end.
 LATEST = 50
 PASSED = ("success", "skipped", "neutral")
 TEST_JOBS = ("tests (", "browser (")  # how the names of the jobs that run tests start
@@ -147,10 +148,12 @@ def read(repo: str) -> tuple[bool, str]:
     return state(fetch_runs(repo), lambda run_id: fetch_jobs(repo, run_id))
 
 
-def admits(is_open: bool, labels: list[str], head: str) -> bool:
+def admits(is_open: bool, labels: list[str], head: str, fork: bool) -> bool:
     """May a PR with these labels and this branch pass the gate? A new PR's label can arrive
-    after the event that started the gate, so the branch name counts as well."""
-    return not is_open or FIX in labels or head.startswith(PREFIX)
+    after the event that started the gate, and labels start no run, so a branch of this
+    repository named as a fix counts as well. A fork names its branches as it likes, and only
+    the owner can label its PR."""
+    return not is_open or FIX in labels or (head.startswith(PREFIX) and not fork)
 
 
 def main() -> None:
@@ -158,7 +161,8 @@ def main() -> None:
     print(f"{'open' if is_open else 'closed'}: {why}")
     if "PR_HEAD" in os.environ:
         labels = json.loads(os.environ.get("PR_LABELS") or "[]")
-        if not admits(is_open, labels, os.environ["PR_HEAD"]):
+        fork = os.environ.get("PR_FORK") != "false"  # anything but a plain no is a fork
+        if not admits(is_open, labels, os.environ["PR_HEAD"], fork):
             sys.exit(
                 f"The circuit breaker on {BRANCH} is open ({why}). Only a fix merges now: "
                 f"see the open integration-red issue and scripts/claim_fix.py."

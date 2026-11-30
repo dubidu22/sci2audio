@@ -7,18 +7,20 @@ A red run opens one issue per failing test, the same test on three systems being
 one umbrella issue when the run broke outside the tests, when a test job failed without naming a
 test (GitHub's job results are checked against the JUnit files), or when more than MANY tests
 failed: a broken build is one problem, not forty. An open issue for the same failure gets a
-comment instead of a twin. Each issue lists the suspect
-window, the commits between the last green state (`main`) and the red commit, one per merged PR.
-A green run closes every such issue and every open fix PR, so a late revert cannot land after
-the branch recovered. Tests that failed and then passed on their one rerun are noted in one
-standing issue, which feeds the quarantine rule (D-374).
+comment instead of a twin. Each issue lists the suspect window, the commits between the last
+green state (`main`) and the red commit, one per merged PR. A green run closes every such issue
+and every open fix PR, so a late revert cannot land after the branch recovered. Tests that
+failed and then passed on their one rerun are noted in one standing issue, which feeds the
+quarantine rule (D-374).
 
 JUNIT_DIR holds each leg's `--junitxml` file, its suite named after the leg's job. The report
+runs only for a run that was not cancelled: a cancelled run says nothing about the code.
+
 The second form is the promote job's: a promotion that failed opens one issue for the owner
 (`ready-for-human`), a later failure adds a comment to it, and a promotion that worked closes
-it; WHY says what failed. The report
-runs only for a run that was not cancelled: a cancelled run says nothing about the code. REPO,
-RUN_ID, SHA, RUN_URL and GH_TOKEN come from the environment. Standard library and gh only.
+it; WHY says what failed.
+
+REPO, RUN_ID, SHA, RUN_URL and GH_TOKEN come from the environment. Standard library and gh only.
 """
 
 from __future__ import annotations
@@ -298,6 +300,8 @@ def main() -> None:
     env = os.environ
     repo, sha = env["REPO"], env["SHA"]
     if sys.argv[1] == "--promotion":
+        if sys.argv[2:] not in (["failed"], ["done"]):
+            sys.exit("usage: integration_report.py --promotion failed|done")
         actions = promotion_plan(
             open_issues(repo, HUMAN),
             failed=sys.argv[2] == "failed",
@@ -307,7 +311,7 @@ def main() -> None:
         )
         for action in actions:
             print(action.kind, action.number or "", action.title)
-            apply(action, repo)
+            apply(action, repo, gh)
         return
     failed, flaky, red_legs = read_junit(sorted(Path(sys.argv[1]).rglob("*.xml")))
     jobs = breaker.failed_jobs(settled_jobs(repo, env["RUN_ID"]))
@@ -335,7 +339,7 @@ def main() -> None:
     )
     for action in actions:
         print(action.kind, action.number or "", action.title)
-        apply(action, repo)
+        apply(action, repo, gh)
 
 
 if __name__ == "__main__":

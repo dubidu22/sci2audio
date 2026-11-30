@@ -62,8 +62,14 @@ def test_the_gate_runs_on_prs_into_integration_only_and_on_no_label() -> None:
         "types:",
         "[opened,",
         "synchronize,",
-        "reopened]",
+        "reopened,",
+        "edited]",
     ]
+
+
+def test_a_pr_whose_base_is_changed_to_integration_gets_a_gate_run() -> None:
+    """Changing the base fires "edited" and nothing else; without it the PR has no gate."""
+    assert "edited" in block(GATE, "on:")
 
 
 def test_code_from_a_fork_meets_no_secret_and_no_write_token() -> None:
@@ -115,6 +121,8 @@ def test_the_gate_asks_the_breaker_with_the_prs_branch_and_labels() -> None:
     assert "python3 .github/scripts/breaker.py" in breaker
     assert "PR_HEAD: ${{ github.head_ref }}" in breaker
     assert "PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}" in breaker
+    fork = "github.event.pull_request.head.repo.full_name != github.repository"
+    assert f"PR_FORK: ${{{{ {fork} }}}}" in breaker
     assert "actions: read" in breaker
     # the base branch's script decides, never the copy a PR brings along
     assert "ref: ${{ github.event.pull_request.base.sha }}" in breaker
@@ -150,8 +158,10 @@ def test_the_full_run_starts_on_a_push_to_integration_or_by_hand() -> None:
 
 def test_one_full_run_at_a_time_and_none_is_ever_cancelled() -> None:
     concurrency = block(FULL, "concurrency:")
-    assert concurrency.split() == ["group:", "integration-ci", "cancel-in-progress:", "false"]
-    assert "${{" not in concurrency  # one group for every run, whatever started it
+    assert "cancel-in-progress: false" in concurrency
+    # one group for integration; a run by hand on another branch has its own, or it would
+    # take the place of the push that waits
+    assert "group: integration-ci-${{ github.ref }}" in concurrency
 
 
 def test_a_run_by_hand_on_another_branch_reports_and_promotes_nothing() -> None:
@@ -216,6 +226,42 @@ def test_the_tools_know_the_jobs_that_only_follow_the_others() -> None:
     assert "    name: CI passed" in block(CI, "  ci-passed:")
 
 
+CI_PASSED = load(".github/scripts/ci_passed.py", "sci2audio_ci_passed_for_workflows")
+
+
+def test_ci_passed_leaves_out_the_same_jobs_of_the_caller_as_the_breaker() -> None:
+    assert set(CI_PASSED.AFTER) == {"full run", "report", "promote"}
+    assert set(CI_PASSED.AFTER) | {CI_PASSED.SELF} == set(BREAKER.AFTER)
+
+
+def test_the_full_run_grants_every_permission_a_ci_job_asks_for() -> None:
+    """A called workflow may ask for less than its caller grants, never more: one permission
+    too many in ci.yml would stop every full run before its first job, and no PR run of CI
+    would show it."""
+    asked = set()
+    lines = CI.splitlines()
+    for n, line in enumerate(lines):
+        if line.strip() == "permissions:":
+            indent = len(line) - len(line.lstrip())
+            for entry in lines[n + 1 :]:
+                if not entry.strip() or len(entry) - len(entry.lstrip()) <= indent:
+                    break
+                asked.add(entry.split("#")[0].strip())
+    granted = block(block(FULL, "  full-run:"), "    permissions:")
+    assert asked <= {line.split("#")[0].strip() for line in granted.splitlines()}
+    assert "contents: read" in asked
+
+
+def test_the_full_run_has_no_job_that_is_reported_only() -> None:
+    """Firefox and WebKit run in CI for a PR that changes a web path; a full run is no PR, so
+    the job is skipped there and every job that ran counts."""
+    assert "    if: needs.web-paths.outputs.web == 'true'" in block(CI, "  browser-reported:")
+    paths = block(CI, "  web-paths:")
+    not_a_pr = paths[paths.index('if [ -z "$PR" ]; then') :]
+    assert not_a_pr.splitlines()[1].strip() == 'echo "web=false" >> "$GITHUB_OUTPUT"'
+    assert "pull_request" not in block(FULL, "on:")
+
+
 def test_the_report_runs_for_a_red_run_but_not_for_a_cancelled_one() -> None:
     report = block(FULL, "  report:")
     assert "    needs: full-run" in report
@@ -252,6 +298,21 @@ def test_until_the_cutover_the_promotion_only_prints() -> None:
     assert "  PROMOTE: dry-run" in block(FULL, "env:").splitlines()
     assert "git push" not in code(FULL)
     assert "secrets." not in code(FULL)
+
+
+def test_a_dry_run_says_when_main_could_not_be_fast_forwarded_and_passes() -> None:
+    """Until the cutover PRs still merge into main; a rehearsal run must not ask the owner."""
+    promote = block(FULL, "  promote:")
+    check = promote[promote.index("main can be fast-forwarded") :].split("- name:")[0]
+    assert 'elif [ "$PROMOTE" = dry-run ]; then' in check
+    assert check.index("elif") < check.index("exit 1")
+
+
+def test_a_live_promotion_that_worked_closes_the_owners_issue() -> None:
+    promote = block(FULL, "  promote:")
+    done = promote[promote.index("Close the owner's issue") :].split("- name:")[0]
+    assert "if: env.PROMOTE == 'live'" in done
+    assert "integration_report.py --promotion done" in done
 
 
 def test_a_failed_promotion_asks_the_owner_once() -> None:

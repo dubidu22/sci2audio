@@ -233,6 +233,7 @@ jobs:
         with:
           name: junit-tests-${{ matrix.os }}-${{ matrix.shard || 'whole' }}-py${{ matrix.python || '3.12' }}
           path: ${{ runner.temp }}/junit/
+          retention-days: 7  # read by the report of the same run
           if-no-files-found: ignore  # a leg that died before pytest wrote it; the report sees the job failed
       # PE-02 (D-224): the installed command on one corpus PDF, as a person runs it; once per
       # system on Python 3.12.
@@ -307,6 +308,7 @@ jobs:
         with:
           name: junit-browser-chromium-${{ matrix.shard }}
           path: ${{ runner.temp }}/junit/
+          retention-days: 7  # read by the report of the same run
           if-no-files-found: ignore
 
   # Does this PR change the web interface or its browser tests (D-759, plan item 4)? Then

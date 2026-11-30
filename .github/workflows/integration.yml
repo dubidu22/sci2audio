@@ -15,8 +15,10 @@ permissions:
 # One run at a time, and a run in progress is never cancelled: it would otherwise never finish
 # while PRs keep merging. A push that arrives meanwhile waits; of several waiting, GitHub keeps
 # the newest, whose commit holds the others, so one run covers them all.
+# The ref is part of the group: a run by hand on another branch does nothing (see the jobs),
+# and must not take the waiting place of a push to integration either.
 concurrency:
-  group: integration-ci
+  group: integration-ci-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -86,20 +88,31 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      # Until the cutover PRs still merge into main, so main soon holds commits integration
+      # does not: a dry run says so and passes, or every rehearsal run would ask the owner.
       - name: main can be fast-forwarded to this commit
         env:
           SHA: ${{ github.sha }}
         run: |
-          if ! git merge-base --is-ancestor origin/main "$SHA"; then
+          if git merge-base --is-ancestor origin/main "$SHA"; then
+            echo "main would move from $(git rev-parse origin/main) to $SHA." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ "$PROMOTE" = dry-run ]; then
+            echo "Dry run: main ($(git rev-parse origin/main)) holds a commit that $SHA does not; a live promotion would fail here." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
             echo "WHY=main ($(git rev-parse origin/main)) holds a commit that $SHA does not, so it cannot be fast-forwarded" >> "$GITHUB_ENV"
             exit 1
           fi
-          echo "main would move from $(git rev-parse origin/main) to $SHA."
-      - name: Promote (printed only until the cutover)
+      - name: Nothing is pushed until the cutover
         if: env.PROMOTE == 'dry-run'
+        run: echo "Dry run. Nothing was pushed." >> "$GITHUB_STEP_SUMMARY"
+      - name: Close the owner's issue when a promotion worked
+        if: env.PROMOTE == 'live'
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
-        run: echo "Dry run. Nothing was pushed; main stays at $(git rev-parse origin/main)." >> "$GITHUB_STEP_SUMMARY"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 .github/scripts/integration_report.py --promotion done
       - name: Ask the owner to look when the promotion failed
         if: failure()
         env:

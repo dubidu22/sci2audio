@@ -6,7 +6,8 @@
 for example a macOS leg that never got a runner. So this reads every job of the run back
 through the REST API (GH_TOKEN, REPO and RUN_ID from the environment; the latest attempt of
 each job) and fails unless each one but "CI passed" itself and the jobs named "reported only"
-(Firefox and WebKit on web PRs until #437 closes, D-759) ended `success`. It runs on the
+(Firefox and WebKit on web PRs until #437 closes, D-759) ended `success`. Called by the
+integration workflow, it also leaves out that workflow's own jobs (AFTER). It runs on the
 runner's own Python, with only the standard library and the gh CLI.
 """
 

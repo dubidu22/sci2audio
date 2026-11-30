@@ -327,6 +327,36 @@ def test_a_promotion_that_worked_closes_the_open_issue_and_writes_nothing_else()
     assert promotion(False, [issue(7, "something else", label="ready-for-human")]) == []
 
 
+def test_the_promote_job_reads_the_owners_open_issues_and_writes_one_action(monkeypatch) -> None:
+    calls: list[tuple[str, ...]] = []
+
+    def gh(*args: str) -> str:
+        calls.append(args)
+        return "[]"
+
+    monkeypatch.setattr(REPORT, "gh", gh)
+    monkeypatch.setenv("REPO", "o/r")
+    monkeypatch.setenv("SHA", "f" * 40)
+    monkeypatch.setenv("RUN_URL", "https://x/1")
+    monkeypatch.setenv("WHY", "main is not an ancestor")
+    monkeypatch.setattr(sys, "argv", ["integration_report.py", "--promotion", "failed"])
+    REPORT.main()
+    listing, create = calls
+    assert listing[:2] == ("issue", "list")
+    assert listing[listing.index("--label") + 1] == "ready-for-human"
+    assert create[:2] == ("issue", "create")
+    assert "main is not an ancestor" in create[create.index("--body") + 1]
+
+
+@pytest.mark.parametrize("words", [[], ["finished"], ["failed", "done"]])
+def test_the_promote_job_must_say_failed_or_done(monkeypatch, words: list[str]) -> None:
+    monkeypatch.setenv("REPO", "o/r")
+    monkeypatch.setenv("SHA", "f" * 40)
+    monkeypatch.setattr(sys, "argv", ["integration_report.py", "--promotion", *words])
+    with pytest.raises(SystemExit, match=r"failed\|done"):
+        REPORT.main()
+
+
 def test_each_action_becomes_one_gh_call() -> None:
     calls: list[tuple[str, ...]] = []
 
