@@ -2,11 +2,15 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    # PRs go where every PR goes; main only moves by promotion (docs/adr/0001)
+    target-branch: integration
     schedule:
       interval: weekly
     labels: [chore]
   - package-ecosystem: uv
     directory: /
+    # PRs go where every PR goes; main only moves by promotion (docs/adr/0001)
+    target-branch: integration
     schedule:
       interval: weekly
     labels: [chore]

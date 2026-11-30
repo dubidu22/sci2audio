@@ -301,10 +301,72 @@ def test_promotion_follows_a_green_run_only_and_targets_the_commit_that_was_test
     assert "SHA: ${{ github.sha }}" in promote
 
 
-def test_until_the_cutover_the_promotion_only_prints() -> None:
-    assert "  PROMOTE: dry-run" in block(FULL, "env:").splitlines()
-    assert "git push" not in code(FULL)
-    assert "secrets." not in code(FULL)
+def test_the_promotion_is_live() -> None:
+    assert "  PROMOTE: live" in block(FULL, "env:").splitlines()
+
+
+def test_only_the_promote_job_holds_the_apps_key_and_pushes() -> None:
+    """The key can move main: it is read in one job, behind the environment only the branch
+    integration may use, and nowhere else in the workflows."""
+    promote = block(FULL, "  promote:")
+    assert "    environment: integration" in promote
+    rest = code(FULL).replace(code(promote), "")
+    for text in (rest, code(GATE), code(CI)):
+        assert "PROMOTE_APP" not in text
+        assert "git push" not in text
+    assert code(promote).count("git push") == 1
+
+
+def test_the_token_is_the_apps_for_this_job_and_writes_contents_and_workflows_only() -> None:
+    promote = block(FULL, "  promote:")
+    token = promote[promote.index("A token of the promotion App") :].split("- name:")[0]
+    assert "if: env.PROMOTE == 'live'" in token
+    assert re.search(r"uses: actions/create-github-app-token@[0-9a-f]{40} # v", token)
+    assert "client-id: ${{ secrets.PROMOTE_APP_CLIENT_ID }}" in token
+    assert "private-key: ${{ secrets.PROMOTE_APP_KEY }}" in token
+    granted = sorted(re.findall(r"permission-([a-z-]+): (\w+)", token))
+    assert granted == [("contents", "write"), ("workflows", "write")]
+
+
+def test_main_is_moved_forward_only_to_the_tested_commit() -> None:
+    promote = block(FULL, "  promote:")
+    push = promote[promote.index("Move main to this commit") :].split("- name:")[0]
+    assert "if: env.PROMOTE == 'live'" in push
+    assert '"${SHA}:refs/heads/main"' in push
+    assert "SHA: ${{ github.sha }}" in push
+    assert "--force" not in push
+    assert "+${SHA}" not in push
+    # the token reaches the shell through the environment, and a refusal goes to the owner
+    assert "${{" not in push.split("run: |")[1]
+    assert "WHY=" in push
+    assert "nothing to move" in push  # a run on main's own commit does not claim a move
+    # the check that main can be fast-forwarded comes before the push
+    assert promote.index("git merge-base --is-ancestor") < promote.index("Move main to this commit")
+
+
+def test_ci_starts_no_run_for_a_push_to_main_and_none_for_a_pr_into_integration() -> None:
+    """main holds only commits the full run passed, so a push there needs no second run; a PR
+    into integration gets the gate, and all of CI only through the label ci:full."""
+    trigger = block(CI, "on:")
+    assert block(trigger, "  push:").strip() == 'branches: ["release/**"]'
+    pulls = block(trigger, "  pull_request:")
+    assert "integration" not in code(pulls)
+
+
+def test_a_pr_into_main_can_still_get_its_required_check() -> None:
+    """Seen on the cutover PR itself (#1440): GitHub did not count "CI passed" from a run by
+    hand on the PR's branch, so a PR into main with no run of its own could never merge, and
+    the way back from the cutover would be shut."""
+    trigger = block(CI, "on:")
+    assert 'branches: [main, "release/**"]' in block(trigger, "  pull_request:")
+    assert "workflow_dispatch:" in trigger  # how ci:full runs all of CI on a PR's branch
+    assert "workflow_call:" in trigger  # how the full run on integration is this workflow
+
+
+def test_dependabot_opens_its_prs_into_integration() -> None:
+    config = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    assert config.count("package-ecosystem:") == 2
+    assert config.count("    target-branch: integration") == 2
 
 
 def test_a_dry_run_says_when_main_could_not_be_fast_forwarded_and_passes() -> None:
@@ -320,6 +382,8 @@ def test_a_live_promotion_that_worked_closes_the_owners_issue() -> None:
     done = promote[promote.index("Close the owner's issue") :].split("- name:")[0]
     assert "if: env.PROMOTE == 'live'" in done
     assert "integration_report.py --promotion done" in done
+    # main has moved by then: trouble here is not a promotion that failed
+    assert "continue-on-error: true" in done
 
 
 def test_a_failed_promotion_asks_the_owner_once() -> None:

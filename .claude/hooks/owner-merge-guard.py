@@ -1,22 +1,20 @@
 #!/usr/bin/env python3
-"""Claude Code PreToolUse hook: stops a merge call on a pull request that only the owner merges.
+"""Claude Code PreToolUse hook: stops a direct merge call and points to the merge command.
 
-It recognises `gh pr merge`, `gh api .../pulls/N/merge`, a `gh api graphql` merge mutation and the GitHub
-MCP merge and auto-merge tools. It reads the PR's changed files with `gh`, or, where `gh` is missing or
-signed out (cloud sessions), with `git fetch origin pull/N/head`. It blocks the call (exit 2) when a file
-is the owner's to merge, or when the files cannot be read; the session then hands the PR to the owner.
-It stops accidents, not intent: a session that edits this file on its own branch runs the edited copy,
-and a merge inside `bash -c` or a script is not seen.
+Since the cutover to integration (docs/adr/0001) an agent merges only with
+`uv run python scripts/merge_pr.py PR`, which checks the PR at that moment: not from a fork, into
+integration, the gate green, the circuit breaker, the reviews of a risk:high PR, and no file only the
+owner merges. A direct call would skip all of that, so this hook stops it (exit 2): `gh pr merge`,
+`gh api .../pulls/N/merge`, a `gh api graphql` merge mutation and the GitHub MCP merge and auto-merge
+tools. It stops accidents, not intent: a session that edits this file on its own branch runs the edited
+copy, and a merge inside `bash -c` or a script is not seen, which is how the merge command itself passes.
 """
 import json
 import os
 import re
 import shlex
-import subprocess
 import sys
 
-OWNER_ONLY = [".claude/**", "CLAUDE.md"]
-DEFAULT_BRANCH = "main"
 OPERATORS = "();<>|&\n"  # a newline ends a command, as in the shell
 # words that can stand before the program of a simple command
 PREFIXES = {"env", "time", "timeout", "command", "exec", "nohup", "if", "then", "else", "elif", "do", "while", "until",
@@ -24,12 +22,8 @@ PREFIXES = {"env", "time", "timeout", "command", "exec", "nohup", "if", "then", 
 # gh flags that take a value, so the value is not mistaken for the PR
 VALUE_FLAGS = {"-R", "--repo", "-b", "--body", "-F", "--body-file", "-t", "--subject", "-A", "--author-email",
                "--match-head-commit", "-X", "--method", "-f", "--raw-field", "--field", "-H", "--header", "-q", "--jq"}
-HAND_OVER = "Do not merge it another way: tell the owner the PR is ready, with its number."
-
-
-def matches(glob, path):
-    rx = re.escape(glob).replace(r"\*\*/", "(?:.*/)?").replace(r"\*\*", ".*").replace(r"\*", "[^/]*").replace(r"\?", "[^/]")
-    return re.fullmatch(rx, path) is not None
+USE = ("Merge it with `uv run python scripts/merge_pr.py PR` (into integration only), or, where that refuses,"
+       " tell the owner the PR is ready, with its number. Do not merge it another way.")
 
 
 def simple_commands(command):
@@ -90,6 +84,8 @@ def merge_target(tool, args):
     """(pr, repo, reason) for a merge call, or None."""
     if tool.startswith("mcp__"):
         name = tool.lower()
+        if name.endswith("set_auto_merge"):  # the desktop app's tool: on would merge unchecked, off merges nothing
+            return None if args.get("enabled") is False else ("", "", "auto-merge would merge the PR without the merge command")
         if "github" not in name or "merge" not in name or "disable" in name:  # turning auto-merge off merges nothing
             return None
         pr = args.get("pullNumber") or args.get("pull_number") or args.get("number") or ""
@@ -106,52 +102,15 @@ def merge_target(tool, args):
     return None
 
 
-def run(cmd):
-    try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return res.stdout if res.returncode == 0 else None
-
-
-def origin_is(repo):
-    url = (run(["git", "remote", "get-url", "origin"]) or "").strip().lower()
-    return not repo or re.search(r"[/:]" + re.escape(repo.lower()) + r"(\.git)?/?$", url) is not None
-
-
-def pr_files(pr, repo):
-    """The PR's changed files, or None when they cannot be read."""
-    out = run(["gh", "pr", "view", *([pr] if pr else []), *(["-R", repo] if repo else []),
-               "--json", "files", "--jq", ".files[].path"])
-    if out is not None:
-        return out.splitlines()
-    if not pr.isdigit() or not origin_is(repo):
-        return None
-    if run(["git", "fetch", "-q", "origin", f"pull/{pr}/head", DEFAULT_BRANCH]) is None:
-        return None
-    # FETCH_HEAD is the PR, fetched first; --no-renames lists a moved file under its old path too
-    out = run(["git", "diff", "--name-only", "--no-renames", f"origin/{DEFAULT_BRANCH}...FETCH_HEAD"])
-    return out.splitlines() if out is not None else None
-
-
 def main():
     data = json.load(sys.stdin)
     target = merge_target(data.get("tool_name", ""), data.get("tool_input") or {})
     if target is None:
         return 0
-    pr, repo, reason = target
-    files = None if reason else pr_files(pr, repo)
-    if files is None:
-        why = reason or "its files could not be read (no signed-in gh, and no git fetch of the PR)"
-        print(f"Merge stopped: {why}. {HAND_OVER}", file=sys.stderr)
-        return 2
-    hits = [p for p in files if any(matches(g, p) for g in OWNER_ONLY)]
-    if hits:
-        more = " and more" if len(hits) > 5 else ""
-        print("Merge stopped: this PR changes " + ", ".join(hits[:5]) + more
-              + ", which only the owner merges (CLAUDE.md, rule 9). " + HAND_OVER, file=sys.stderr)
-        return 2
-    return 0
+    pr, _repo, reason = target
+    what = f"a direct merge of PR {pr}" if pr else "a direct merge"
+    print(f"Merge stopped: {reason or what} skips the checks of the merge command. {USE}", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":

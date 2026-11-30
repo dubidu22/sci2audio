@@ -4,7 +4,7 @@ Copy this list into the release Issue and tick each item.
 
 ## Automatic (must be green)
 
-- [ ] CI on `main` is green (`CI passed`).
+- [ ] CI on the release branch is green (`CI passed`), and the last full run on `integration` is green, so `main` holds what was merged (ADR 0001).
 - [ ] Last nightly run is green: slow tests, property tests with many examples, benchmarks.
 - [ ] No open Dependabot security alert.
 - [ ] CI, nightly and release ran on a uv-managed Python 3.12.16 or newer (each job's log says `Using CPython 3.12.x`, never an interpreter at a runner path such as `/usr/local/bin` or `hostedtoolcache`) (D-378).
@@ -34,3 +34,7 @@ For a tester release (as 1.4.0, D-797 q5) the listening test, the screen-reader 
 - [ ] Tag `vX.Y.Z` pushed; the release workflow installs the built wheel with uv and with pipx again, builds and tests the installers, publishes to PyPI only when all of them passed and after the `pypi` environment's approval, and makes the GitHub release with the wheel, sdist, installers, `sci2audio-X.Y.Z-sources.tar`, `SHA256SUMS.txt` and attestations.
 - [ ] The release page's download table names the installers' sizes (from the release run's summary).
 - [ ] Learning note for the phase written in `docs/learning/`.
+
+## After the tag
+
+- [ ] **R3:** what `release/X.Y` holds and `main` does not (the version, the changelog date, hotfixes) is brought back as cherry-pick PRs into `integration`, never as a forward-merge of the branch: under squash merging a forward-merge loses its merge parent, and later hotfixes would replay as conflicts (ADR 0001). `main` has them once the full run is green; then the milestone closes.

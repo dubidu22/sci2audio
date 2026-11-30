@@ -4,7 +4,7 @@
 
 Working files (plans, round reports, batch files, ledger entries, the state file and the pending
 decisions) live on branch governance only. Copies on main are never updated, so a thread that
-reads them reads stale state. CI runs on pull requests and on pushes to main and release/**,
+reads them reads stale state. CI runs for integration and release/** (docs/adr/0001),
 never on branch governance, which is how that branch stays exempt. Standard library and git only.
 """
 

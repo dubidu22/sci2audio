@@ -1,7 +1,7 @@
 name: Integration
 
-# The full run on integration (docs/adr/0001): CI as a push to main gets it, on Linux, macOS
-# and Windows, for every PR merged since the last run. Then the report turns a red run into
+# The full run on integration (docs/adr/0001): all of CI, on Linux, macOS and Windows and on
+# Python 3.13, for every PR merged since the last run. Then the report turns a red run into
 # issues and a green one closes them, and a green run promotes: main moves to the commit that
 # was tested.
 on:
@@ -22,8 +22,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # "dry-run" prints the promotion; "live" makes it. Live from the cutover on (#1440).
-  PROMOTE: dry-run
+  # "live" moves main; "dry-run" only prints what would move, as in the rehearsal (#1439).
+  PROMOTE: live
 
 jobs:
   # A run by hand can be started on any branch; only integration is ever reported or promoted.
@@ -71,9 +71,10 @@ jobs:
 
   # main moves to the commit this run tested, never to the branch's tip, which may be newer
   # and untested. A fast-forward only: if main holds a commit integration does not, nothing
-  # moves and the owner is asked to look. From the cutover on, the push is made with a token of
-  # the promotion App (secrets PROMOTE_APP_ID and PROMOTE_APP_KEY of the environment
-  # "integration", which only this branch may use); until then the job only prints.
+  # moves and the owner is asked to look. The push is made with a token of the promotion App,
+  # the only actor main's ruleset lets through; its key is in the environment "integration",
+  # which only this branch may use. The token lives for this job and can write contents and
+  # workflow files, as a push that carries a CI change needs.
   promote:
     name: promote
     needs: full-run
@@ -88,8 +89,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # Until the cutover PRs still merge into main, so main soon holds commits integration
-      # does not: a dry run says so and passes, or every rehearsal run would ask the owner.
+      # In a dry run main may hold commits integration does not (PRs still merged into main
+      # during the rehearsal): it says so and passes, and only a live promotion asks the owner.
       - name: main can be fast-forwarded to this commit
         env:
           SHA: ${{ github.sha }}
@@ -102,11 +103,44 @@ jobs:
             echo "WHY=main ($(git rev-parse origin/main)) holds a commit that $SHA does not, so it cannot be fast-forwarded" >> "$GITHUB_ENV"
             exit 1
           fi
-      - name: Nothing is pushed until the cutover
+      - name: Nothing is pushed in a dry run
         if: env.PROMOTE == 'dry-run'
         run: echo "Dry run. Nothing was pushed." >> "$GITHUB_STEP_SUMMARY"
+      - name: A token of the promotion App
+        if: env.PROMOTE == 'live'
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.PROMOTE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PROMOTE_APP_KEY }}
+          permission-contents: write
+          permission-workflows: write
+      # Never forced, so git itself refuses anything but a move forward; and main's rules
+      # against a forced push and a deletion stand for the App too (they are in a ruleset the
+      # App has no way past).
+      - name: Move main to this commit
+        if: env.PROMOTE == 'live'
+        env:
+          TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ "$(git rev-parse origin/main)" = "$SHA" ]; then
+            echo "main is at $SHA already: nothing to move." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! git push "https://x-access-token:${TOKEN}@github.com/${REPO}.git" "${SHA}:refs/heads/main" 2> push.txt; then
+            sed "s/${TOKEN}/***/g" push.txt
+            # what GitHub said, on one line: the last line alone is git's "failed to push"
+            said=$(sed "s/${TOKEN}/***/g" push.txt | grep '^remote:' | cut -c9- | tr '\n' ' ' | cut -c1-400)
+            echo "WHY=GitHub refused the push to main: ${said:-see the run's log}" >> "$GITHUB_ENV"
+            exit 1
+          fi
+          echo "main moved to $SHA." | tee -a "$GITHUB_STEP_SUMMARY"
+      # main has moved by now: a hiccup while closing the issue must not read as a failed promotion
       - name: Close the owner's issue when a promotion worked
         if: env.PROMOTE == 'live'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
