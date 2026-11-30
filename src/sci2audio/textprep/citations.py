@@ -86,6 +86,8 @@ _MAX_BRACKET = 4000  # characters; a longer bracket is not a citation and is not
 _EDITS_LOOKED_BACK = 16  # inner edits read back before a bracket of years (D-599)
 _HUNG = 24  # characters read back for a separator a removal leaves hanging (#372)
 _LOOK_WORK = 8  # how many times its own length all looks at a block may read (D-599)
+_NEST_NAMES = 256  # names a nest read by its parts may hold, so a level costs constant time
+_HANGING_MARK = re.compile(r"[:\-–—]")  # left hanging beside a citation part in a nest (#626)
 
 
 @dataclass(frozen=True)
@@ -557,6 +559,36 @@ class _RunItem:
     names: tuple[tuple[int, int], ...] = ()  # an author-year citation's names, spans of text
 
 
+@dataclass
+class _NestScan:
+    """Where a left-to-right read of a nest's items stands (`_Rules._nest`, #626)."""
+
+    items: int = 0  # items read so far
+    join: str = ""  # the join read since the last item: "or", "and" (a word, "&", "/"), ","
+    last_child: bool = False  # the last item is an inner bracket
+    space_only: bool = False  # the stretch of own text just read is white space alone
+
+    def joined(self, kind: str) -> None:
+        """Read a join of `kind`; a join word outweighs a mark, "or" outweighs "and"."""
+        order = ("", ",", "and", "or")
+        self.join = max(self.join, kind, key=order.index)
+
+    def item(self, joins: list[str], *, child: bool) -> bool:
+        """Read one item, the join before it into `joins`; False if nothing sets it apart
+        from the one before."""
+        if self.items:
+            if self.join:
+                joins.append(self.join)
+            elif child and self.last_child and self.space_only:
+                joins.append(",")  # "((Smith, 2019) (Lee, 2018))" (#415)
+            else:
+                return False
+        self.items += 1
+        self.join = ""
+        self.last_child = child
+        return True
+
+
 # a code of letters and digits, maybe joined by "-" or "/", with a run of five digits or more:
 # "0801700", "DMS-1912345", "01IS18026A"; not "OPP-115", "COVID-19", "12,345" or "12 345"
 _IDENTIFIER = r"(?=[^\W_]*(?:[-/][^\W_]+)*?\d{5})[^\W_]+(?:[-/][^\W_]+)*"
@@ -713,6 +745,8 @@ class _Rules:
         # the join word ("and", "or") of each list of two items, a pair (#257, #622)
         self._pair_joins: dict[int, str] = {}
         self._following: dict[int, _Bracket] = {}  # the next bracket of a run, this look only
+        # the later brackets of each run of two or more, by its first's opening (#634)
+        self._run_after: dict[int, list[_Bracket]] = {}
         self.pair_gap = re.compile(rf"\s+{words.and_word}\s+")
         held = "|".join(re.escape(lead) for lead in words.pair_held) or r"(?!)"
         self.pair_held = re.compile(rf"(?:\A|\s)(?:{held})\Z", re.IGNORECASE)
@@ -753,6 +787,13 @@ class _Rules:
         )
         self.item_separator = re.compile(rf"\s*(?:[;,]\s*)+(?:(?:{words.and_word}|&)\s+)?")
         self.item_before = re.compile(rf"[;,]\s*(?:(?:{words.and_word}|&)\s+)?\Z")
+        # the lead words that may open a nest, and what sets its items apart (#626)
+        self.nest_lead = re.compile(rf"\s*(?:(?:{leads})(?!\w)[\s,;:]*)*", re.IGNORECASE)
+        self.nest_join = re.compile(
+            rf"\s*(?:;|(?P<mark>[&/])|(?<!\w)(?P<word>{words.and_word}|{words.or_word})(?!\w))\s*"
+        )
+        self._nest_names: dict[int, tuple[list[tuple[int, int]], list[str]]] = {}  # this look
+        self._whole: set[int] = set()  # brackets decided with all inside them, this look only
         self._intervals_of: tuple[str | None, frozenset[int]] = (None, frozenset())
         # a sign as the statistics step reads it counts as the sign: "x equals [12]" is "x =
         # [12]" after the first run, so a second run decides the same (#101)
@@ -867,6 +908,7 @@ class _Rules:
         self._link_starts = {end: start for start, end in links}  # for `_numeric`
         self._link_ends = {start: end for start, end in links}  # for `_glued_word`
         self._run_items = {}
+        self._nest_names, self._whole = {}, set()
         roots = brackets(text)
         self._lists = self._bracket_lists(text, roots)
         produced: dict[int, list[_Found]] = {}
@@ -1053,6 +1095,8 @@ class _Rules:
                 pending += reversed(node.children)
                 continue
             found += handled
+            if node.open in self._whole:
+                continue  # its edits hold every inner bracket's (#626)
             pending += reversed(
                 [  # inner brackets of kept text are still looked at, unless this bracket's
                     # edits already hold theirs (a nest that keeps an inner citation's names)
@@ -1066,6 +1110,198 @@ class _Rules:
             )
 
     def _decide(
+        self,
+        text: str,
+        node: _Bracket,
+        decided: dict[int, list[_Found] | None],
+        cuts: Sequence[int] = (),
+        found: Sequence[_Found] = (),
+    ) -> list[_Found] | None:
+        nest = self._nest(text, node, decided)
+        if nest is not None:
+            # every item a citation: the nest is decided by its parts, not by its flat form,
+            # which the step may not parse ("((Smith, 2019) / (Lee, 2018))", #626 ruling)
+            names, joins = nest
+            self._nest_names[node.open] = nest
+            self._whole.add(node.open)
+            end = self._glued_page(text, node.close + 1)
+            subject = self._is_subject(text, node.open, end)
+            if subject or self._previous_word(text, node.open) in self.words.nouns:
+                role = "is the subject of the sentence" if subject else "is part of the sentence"
+                return self._subject(text, node, names, end, role, self._joins_said(joins))
+            only = node.children[0]
+            # a bracket around one citation is named as before #415: "Text ( (Smith, 2019))"
+            lead_only = len(node.children) == 1 and self._only_lead_left(
+                text[node.open + 1 : only.open] + text[only.close + 1 : node.close]
+            )
+            what = "bracket of lead words" if lead_only else "citation"
+            return [self._removed(text, node.open, end, what)]
+        decision = self._decided(text, node, decided, cuts, found)
+        if decision is None and self._citation_left_hanging(text, node, decided):
+            # "(Jones, 2020: (Smith, 2019))" would read "(Jones, 2020:)": its flat form stays
+            # as printed, and so does the nest, so no citation is half read (#626)
+            self._whole.add(node.open)
+            return []
+        return decision
+
+    def _nest(
+        self, text: str, node: _Bracket, decided: dict[int, list[_Found] | None]
+    ) -> tuple[list[tuple[int, int]], list[str]] | None:
+        """The names of a round bracket with inner brackets whose items are all citations,
+        in printed order, and the join before each later name (`_NestScan.join`); None if it
+        is no such nest. An item is an inner round bracket that is a citation as a whole (one
+        without brackets of its own whose parts are all citations, or a nest) or a part of
+        the bracket's own text that is a citation ("(see (Smith, 2019); Jones, 2020)"); lead
+        words may open the bracket, and ";", ",", "&", "/" (read "and", D-815), "and" or "or"
+        set the items apart, white space alone two inner brackets ("((Smith, 2019) (Lee,
+        2018))", #415). Only the bracket's own text is read and each inner bracket's names
+        are worked out once, at most `_NEST_NAMES` of them, so a deep nest costs linear time
+        (D-599)."""
+        children = node.children
+        if not children or text[node.open] != "(":
+            return None
+        names: list[tuple[int, int]] = []
+        joins: list[str] = []
+        state = _NestScan()
+        for number in range(len(children) + 1):
+            start = node.open + 1 if number == 0 else children[number - 1].close + 1
+            end = children[number].open if number < len(children) else node.close
+            if number == 0:
+                lead = self.nest_lead.match(text, start, end)
+                start = lead.end() if lead else start
+            if not self._nest_gap(text, start, end, state, names, joins):
+                return None
+            if number == len(children):
+                break
+            child = children[number]
+            item = self._item_names(text, child, decided)
+            if item is None or not state.item(joins, child=True):
+                return None
+            names += item[0]
+            joins += item[1]
+            if len(names) > _NEST_NAMES:
+                return None
+        if state.join or not names:
+            return None
+        return names, joins
+
+    def _joins_said(self, joins: list[str]) -> list[str]:
+        """How a nest's names are joined: as a list ("A, B and C"), or with "or" before the
+        last name where only "or" joins it (#622); where "and" and "or" both do, each join
+        word where it is printed and a comma elsewhere, as #1255 reads such a numeric run."""
+        said = {",": self.wording.list_comma, "and": self.wording.list_and}
+        said["or"] = f" {self.words.or_word} "
+        if "or" in joins and "and" in joins:
+            return [said[join] for join in joins]
+        last = said["or"] if "or" in joins else said["and"]
+        return [said[","]] * (len(joins) - 1) + [last] if joins else []
+
+    def _nest_gap(
+        self,
+        text: str,
+        start: int,
+        end: int,
+        state: _NestScan,
+        names: list[tuple[int, int]],
+        joins: list[str],
+    ) -> bool:
+        """Read one stretch of a nest's own text into `state`, its citation parts' names into
+        `names`; False if it holds anything but joins and citation parts."""
+        cursor = start
+        for join in itertools.chain(self.nest_join.finditer(text, start, end), [None]):
+            stop = join.start() if join else end
+            if not self._nest_piece(text, cursor, stop, state, names, joins):
+                return False
+            if join is None:
+                break
+            if not state.items:
+                return False  # a join before any item: "(and (Smith, 2019))"
+            word = join.group("word")
+            state.joined(
+                "or" if word == self.words.or_word else "and" if word or join["mark"] else ","
+            )
+            cursor = join.end()
+        state.space_only = not text[start:end].strip()
+        return True
+
+    def _nest_piece(
+        self,
+        text: str,
+        start: int,
+        end: int,
+        state: _NestScan,
+        names: list[tuple[int, int]],
+        joins: list[str],
+    ) -> bool:
+        """One piece of a nest's own text between joins: empty, or a citation part, a comma
+        before or after it setting it off from an inner bracket."""
+        piece = text[start:end]
+        core = piece.strip()
+        if core.startswith(","):
+            if not state.items:
+                return False
+            state.joined(",")
+            core = core[1:].strip()
+        trailing = core.endswith(",")
+        core = core.rstrip(",").strip()
+        if core:
+            first = start + piece.index(core)
+            part = (first, first + len(core))
+            if len(core) > _LOOK_BACK or not self._is_citation(text, part):
+                return False
+            if not state.item(joins, child=False):
+                return False
+            names.append(self._part_authors(text, part))
+            if len(names) > _NEST_NAMES:
+                return False
+        if trailing:
+            if not state.items:
+                return False
+            state.joined(",")
+        return True
+
+    def _item_names(
+        self, text: str, child: _Bracket, decided: dict[int, list[_Found] | None]
+    ) -> tuple[list[tuple[int, int]], list[str]] | None:
+        """The names of an inner bracket that is a citation as a whole and the joins between
+        them, or None."""
+        nest = self._nest_names.get(child.open)
+        if nest is not None:
+            return nest
+        if child.children or text[child.open] != "(" or not decided.get(child.open):
+            return None
+        parts = self._parts(text, child)
+        named = self._named(text, parts)
+        if not parts or len(named) != len(parts):
+            return None
+        return [self._part_authors(text, part) for part in named], [","] * (len(named) - 1)
+
+    def _citation_left_hanging(
+        self, text: str, node: _Bracket, decided: dict[int, list[_Found] | None]
+    ) -> bool:
+        """True if a bracket that is no citation has inner brackets that are all citations
+        and a citation part in its own text that a mark no join is sets off from them, a
+        colon or a dash: "(Jones, 2020: (Smith, 2019))". Only its own text is read
+        (D-599)."""
+        if not node.children or text[node.open] != "(" or len(node.children) > _NEST_NAMES:
+            return False
+        if any(self._item_names(text, child, decided) is None for child in node.children):
+            return False
+        bounds = [node.open, *(i for child in node.children for i in (child.open, child.close))]
+        bounds.append(node.close)
+        for start, end in itertools.batched(bounds, 2):
+            if end - start > _LOOK_BACK:
+                continue
+            for piece in text[start + 1 : end].split(";"):
+                core = piece.strip(" \t\n,;:.-–—/&")
+                if not core or not _HANGING_MARK.search(piece.replace(core, " ")):
+                    continue  # set off by joins only: the looks after decide it, as before
+                at = text.find(core, start + 1, end)
+                if self._is_citation(text, (at, at + len(core))):
+                    return True
+        return False
+
+    def _decided(
         self,
         text: str,
         node: _Bracket,
@@ -1532,6 +1768,8 @@ class _Rules:
             "" if edge < node.open and text[edge : edge + 1].isspace() else text[edge - 1 : edge]
         )
         if glued and (glued.isalnum() or glued in ")]"):
+            if glued.isalnum():
+                self._run_as_printed(node)  # "It holds[1], [2] and [3]" (#634)
             return None
         glued_number = _NUMBER_GLUED_AFTER.match(text, node.close + 1) is not None
         if glued_number and not self._said_as_a_word(text, node.close + 1):
@@ -1539,6 +1777,11 @@ class _Rules:
         if self._decimal_interval(inside):
             return None  # "[1,2; 3,4]": two German decimals, an interval, not sources
         if self._not_citations(text, node.open):
+            if self._after_label_or_sign(text, node.open):
+                # the later brackets of its run are of its kind, a label's numbers or values:
+                # "Table [1], [2] and [3]" loses none to a citation pair (#634); after a
+                # statistics word they are not, so "CI [1, 3] and [12]" cites 12 (#151)
+                self._run_as_printed(node)
             return None
         if node.open in self._paired:
             return []  # a later bracket of a list: decided with the first (#257, #414)
@@ -1590,10 +1833,9 @@ class _Rules:
                 return [(node.open, end, EditKind.REPLACE, spoken, reason)]
             pair = self._pair(text, node) if listed is None else None
             if pair is not None:
-                # a bracket of a run whose first is no citation ("Table [1], [2] and [3]") or
-                # that "or" ends reads as before #414: an aside joined by "and" to the next
-                # bracket is a D-668 pair (#621; what such a run should
-                # read is #634)
+                # a bracket of a run that "or" ends, which makes no list, reads as before
+                # #414: an aside joined by "and" to the next bracket is a D-668 pair (#621);
+                # a run whose first is no citation stays as printed whole (#634)
                 self._paired.add(pair.open)
                 other = text[pair.open + 1 : pair.close]
                 # a paged bracket reads alone, or its page is heard as a reference (#625)
@@ -1740,11 +1982,12 @@ class _Rules:
         brackets are citations at all (no interval, no label's number) is decided at the first
         one in `_numeric`, as for one bracket: with only "," and "and" between them, a later
         bracket is an interval only after an interval ("CIs [1, 3], [2, 4]"). Where the first
-        is no citation (after a label word, a sign or a glued word: "Table [1], [2] and [3]"),
-        the run makes no list and its later brackets read one by one as before, an aside
-        joined by "and" alone to the next as a D-668 pair (`_pair`, from `_following`); what
-        such a run should read is #634 (#621). A run of keys joined on by "or" to a further
-        bracket is no list either, so its brackets read as before (#414). One pass over the
+        is no citation after a label word, a sign or glued to a word ("Table [1], [2] and
+        [3]"), its later brackets (`_run_after`) are of its kind and the whole run stays as
+        printed (#634); after a statistics word ("CI [1, 3] and [12]") they read one by one
+        (#151). A run of keys joined on by "or" to a further bracket is no list, so its
+        brackets read as before, an aside joined by "and" alone to the next as a D-668 pair
+        (`_pair`, from `_following`; #414). One pass over the
         square brackets in text order, each gap read once, so a block of n brackets costs
         O(n)."""
         squares: list[_Bracket] = []
@@ -1756,7 +1999,7 @@ class _Rules:
             stack += node.children
         squares.sort(key=lambda node: node.open)
         lists: dict[int, list[_Bracket]] = {}
-        self._following, self._insides, self._pair_joins = {}, {}, {}
+        self._following, self._insides, self._pair_joins, self._run_after = {}, {}, {}, {}
         first = 0
         while first < len(squares):
             head = squares[first]
@@ -1766,6 +2009,8 @@ class _Rules:
                 # a page in an "or" run is #622's question: its brackets read as before #625
                 last, items, joins = self._run(text, squares, first, pages=False)
                 paged = [False] * len(items)
+            if last > first:
+                self._run_after[head.open] = squares[first + 1 : last + 1]
             # a lone range has nothing after it to be joined on to
             if last > first and (
                 len(items) == 1 or not self.or_after.match(text, squares[last].close + 1)
@@ -1981,20 +2226,34 @@ class _Rules:
         ("Eq.") or a percentage, or where the statistics step reads a confidence interval
         joined on to one ("CIs [1, 3] and [2, 4]", #151): only a pair it reads, so "CI [1, 3]
         and [12]" still cites reference 12."""
+        if self._after_label_or_sign(text, position):
+            return True
+        before = self._as_said(text, position).rstrip()
+        previous = before.split()[-1] if before.split() else ""
+        if previous and (
+            previous.lower().rstrip(":") in self.words.maths
+            # "95 %-KI [1; 3]": the word after a hyphen
+            or previous.lower().rstrip(":").rsplit("-", 1)[-1] in self.words.maths
+        ):
+            return True
+        return position in self._intervals(text)
+
+    def _after_label_or_sign(self, text: str, position: int) -> bool:
+        """True if the square bracket at `position` stands after a maths sign (as printed or
+        as the statistics step says it), a percentage or a label word ("Table", "Eq.")."""
         before = self._as_said(text, position).rstrip()
         previous = before.split()[-1] if before.split() else ""
         if self.said_sign.search(before):
             return True
-        if previous and (
+        return bool(previous) and (
             previous[-1] in _MATHS_SIGNS
-            or previous.lower().rstrip(":") in self.words.maths
-            # "95 %-KI [1; 3]": the word after a hyphen
-            or previous.lower().rstrip(":").rsplit("-", 1)[-1] in self.words.maths
             or _is_label_word(previous.lstrip("(["), self.words.numbered)
             or previous.endswith("%")
-        ):
-            return True
-        return position in self._intervals(text)
+        )
+
+    def _run_as_printed(self, node: _Bracket) -> None:
+        """Keep the later brackets of the run that `node` starts as printed, as `node` is."""
+        self._paired.update(later.open for later in self._run_after.get(node.open, ()))
 
     def _intervals(self, text: str) -> frozenset[int]:
         """The square brackets that open a reading of the statistics step in this block: its
@@ -2347,15 +2606,30 @@ class _Rules:
         return True
 
     def _subject(
-        self, text: str, node: _Bracket, names: list[tuple[int, int]], end: int, role: str
+        self,
+        text: str,
+        node: _Bracket,
+        names: list[tuple[int, int]],
+        end: int,
+        role: str,
+        joins: list[str] | None = None,
     ) -> list[_Found]:
         """A citation the sentence needs ("(Dasigi et al., 2019) note", "such as (Qin et al.,
-        2022) could"): keep its names (spans of `text`), remove the rest (TP-04)."""
-        printed = _printed(text[node.open : end])
+        2022) could"): keep its names (spans of `text`), remove the rest (TP-04); `joins`,
+        one before each later name, in place of the list's commas and "and"."""
+        if end - node.open > _MAX_BRACKET + 2:
+            # a deep nest, decided inner first (D-588): its ends name it (as in `_removed`)
+            printed = (
+                f"{_printed(text[node.open : node.open + 60])} … {_printed(text[end - 60 : end])}"
+            )
+        else:
+            printed = _printed(text[node.open : end])
         reason = f'citation "{printed}" {role}: only its names are read (TP-04)'
         found: list[_Found] = [(node.open, names[0][0], EditKind.REMOVE, "", reason)]
         for number in range(1, len(names)):
             join = self.wording.list_and if number == len(names) - 1 else self.wording.list_comma
+            if joins is not None:
+                join = joins[number - 1]
             found.append((names[number - 1][1], names[number][0], EditKind.REPLACE, join, reason))
         found.append((names[-1][1], end, EditKind.REMOVE, "", reason))
         return [item for item in found if item[0] < item[1]]

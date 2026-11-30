@@ -5233,3 +5233,67 @@ expected = [
     "He says (page 153, or 150) so.",
     "The editions (1988/2019) were used.",
 ]
+
+[[case]]
+id = "citations-a-bracket-run-after-a-label-word-or-a-sign-reads-as-printed"
+audit = 0
+issue = 634
+goal = "After a label word, a sign or glued to a word, the later brackets of a run are the same kind as the first, so the whole run reads as printed and no item is lost; a statistics word keeps #151 (#634)."
+blocks = [
+    { kind = "paragraph", text = "Table [1], [2] and [3] show it." },
+    { kind = "paragraph", text = "Table [1], [2], [3] and [4] show it." },
+    { kind = "paragraph", text = "The values x = [1], [2] and [3] hold." },
+    { kind = "paragraph", text = "x = [1], [2], [3] and [4] hold." },
+    { kind = "paragraph", text = "It holds[1], [2] and [3] here." },
+    { kind = "paragraph", text = "The CI [1, 3] and [12] holds." },
+]
+expected = [
+    "Table [1], [2] and [3] show it.",
+    "Table [1], [2], [3] and [4] show it.",
+    "The values x equals [1], [2] and [3] hold.",
+    "x equals [1], [2], [3] and [4] hold.",
+    "It holds[1], [2] and [3] here.",
+    "The confidence interval 1 to 3 and reference 12 holds.",
+]
+
+[[case]]
+id = "citations-a-nest-of-citations-is-decided-by-its-parts"
+audit = 0
+issue = 626
+goal = "A nest whose items are all citations is decided by its parts: as the subject it names every author in printed order, as an aside it goes whole; a nest whose own text holds a citation that no join sets off stays as printed, so no citation is half read (#626)."
+blocks = [
+    { kind = "paragraph", text = "((((Smith, 2019)))) is cited." },
+    { kind = "paragraph", text = "It holds (see (Smith, 2019); (Lee, 2018)) here." },
+    { kind = "paragraph", text = "It holds (see (Smith, 2019); and (Lee, 2018)) here." },
+    { kind = "paragraph", text = "((Smith, 2019) foo (Lee, 2018)) is cited." },
+    { kind = "paragraph", text = "(Jones, 2020: (Smith, 2019)) is cited." },
+    { kind = "paragraph", text = "(Jones, 2020 - (Smith, 2019)) is cited." },
+    { kind = "paragraph", text = "((Smith, 2019) / (Lee, 2018)) is cited." },
+    { kind = "paragraph", text = "(see (Smith, 2019); Jones, 2020) is cited." },
+    { kind = "paragraph", text = "(see (Smith, 2019; Lee, 2020); Jones, 2020) is cited." },
+    { kind = "paragraph", text = "(see (Smith, 2019), Jones, 2020) is cited." },
+    { kind = "paragraph", text = "((Smith, 2019) & (Lee, 2018)) is cited." },
+    { kind = "paragraph", text = "((Smith, 2019) and (Lee, 2018)) is cited." },
+    { kind = "paragraph", text = "((Smith, 2019) or (Lee, 2018)) is cited." },
+    { kind = "paragraph", text = "It holds ((((Smith, 2019)))) here." },
+    { kind = "paragraph", text = "It holds ((Smith, 2019) / (Lee, 2018)) here." },
+    { kind = "paragraph", text = "It holds ((Smith, 2019) or (Lee, 2018)) here." },
+]
+expected = [
+    "Smith is cited.",
+    "It holds here.",
+    "It holds here.",
+    "(Smith foo) is cited.",
+    "(Jones, 2020: (Smith, 2019)) is cited.",
+    "(Jones, 2020 - (Smith, 2019)) is cited.",
+    "Smith and Lee is cited.",
+    "Smith and Jones is cited.",
+    "Smith, Lee and Jones is cited.",
+    "Smith and Jones is cited.",
+    "Smith and Lee is cited.",
+    "Smith and Lee is cited.",
+    "Smith or Lee is cited.",
+    "It holds here.",
+    "It holds here.",
+    "It holds here.",
+]
