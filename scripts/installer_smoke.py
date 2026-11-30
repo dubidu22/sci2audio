@@ -311,7 +311,7 @@ def visit(start: str, report: Path) -> None:
         )
         with opener.open(ask, timeout=30) as answer:
             found["quit"] = answer.status
-    except (OSError, Failed, urllib.error.URLError) as error:
+    except (OSError, ValueError, Failed, urllib.error.URLError) as error:
         found["error"] = f"{type(error).__name__}: {error}"
     report.write_text(json.dumps(found, indent=2), encoding="utf-8")
 
