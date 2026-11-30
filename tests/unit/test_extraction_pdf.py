@@ -30,7 +30,7 @@ from pdf_maker import (
 )
 
 from sci2audio.core import Content, Metadata, OutlineEntry, Page, SourceFormat
-from sci2audio.extraction import extract_pdf, pdf, read_pdf
+from sci2audio.extraction import extract_pdf, pdf, read_pdf, read_pdf_labels
 from sci2audio.extraction.pdf import (
     _GENERATED,
     _SPACE,
@@ -625,18 +625,32 @@ def test_a_file_without_bookmarks_has_an_empty_outline() -> None:
 
 
 def stated(pages: int, labels: bytes) -> list[str]:
-    content = read_pdf(outlined_pdf(pages, (), labels=labels), "m.pdf")
-    return [page.stated_label for page in content.pages]
+    return list(read_pdf_labels(outlined_pdf(pages, (), labels=labels)))
 
 
-def test_roman_then_arabic_page_labels_are_recorded_as_stated() -> None:
-    labels = b"<< /Nums [0 << /S /r >> 3 << /S /D >>] >>"
-    assert stated(5, labels) == ["i", "ii", "iii", "1", "2"]
+def extracted(tmp_path: Path, pages: int, labels: bytes) -> Content:
+    path = tmp_path / "labels.pdf"
+    path.write_bytes(outlined_pdf(pages, (), labels=labels))
+    return extract_pdf(path)
+
+
+def test_roman_then_arabic_page_labels_are_recorded_as_stated(tmp_path: Path) -> None:
+    content = extracted(tmp_path, 5, b"<< /Nums [0 << /S /r >> 3 << /S /D >>] >>")
+    assert [page.stated_label for page in content.pages] == ["i", "ii", "iii", "1", "2"]
+
+
+def test_the_content_read_never_reads_page_labels() -> None:
+    """#41: PDFium may abort on a page-label table, so `read_pdf`, the content child's work,
+    never asks for labels; `extract_pdf` reads them in a child of their own."""
+    data = outlined_pdf(2, (), labels=b"<< /Nums [0 << /S /r >>] >>")
+    assert [page.stated_label for page in read_pdf(data, "m.pdf").pages] == ["", ""]
+    assert read_pdf_labels(data) == ("i", "ii")
 
 
 def test_a_file_without_a_page_label_table_states_no_labels() -> None:
     assert stated(3, b"") == ["", "", ""]
-    assert read_pdf(make_pdf([Text("no labels", 50, 100)]), "m.pdf").pages[0].stated_label == ""
+    assert read_pdf_labels(make_pdf([Text("no labels", 50, 100)])) == ("",)
+    assert read_pdf_labels(b"not a pdf") == ()
 
 
 @pytest.mark.parametrize(
@@ -687,8 +701,12 @@ INT_MAX = 2**31 - 1
 @pytest.mark.parametrize(
     ("labels", "expected"),
     [
-        # PDFium aborts on a letters label whose number passes INT_MAX: the first page of
-        # such a range is already longer than any label, and reading stops there
+        # PDFium aborts on a letters range from a negative start, on its first page: the
+        # labels' child ends, and no page has a label (the good range before it too)
+        (b"<< /Nums [0 << /S /A /St -52 >>] >>", [""] * 10),
+        (b"<< /Nums [0 << /S /D >> 3 << /S /a /St -100 >>] >>", [""] * 10),
+        # ... and on a letters label whose number passes INT_MAX: the first page of such a
+        # range is already longer than any label, and reading stops there, keeping the rest
         (b"<< /Nums [0 << /S /A /St %d >>] >>" % INT_MAX, [""] * 10),
         (b"<< /Nums [0 << /S /a /St %d >>] >>" % (INT_MAX - 5), [""] * 10),
         (b"<< /Nums [0 << /S /D >> 2 << /S /a /St %d >>] >>" % INT_MAX, ["1", "2", *[""] * 8]),
@@ -700,6 +718,8 @@ INT_MAX = 2**31 - 1
         (b"<< /Nums [0 << /S /r /St %d >>] >>" % INT_MAX, [""] * 10),
     ],
     ids=[
+        "letters-from-minus-52",
+        "letters-from-minus-100-after-a-range",
         "letters-at-int-max",
         "letters-near-int-max",
         "letters-after-a-range",
@@ -707,13 +727,12 @@ INT_MAX = 2**31 - 1
         "roman",
     ],
 )
-def test_a_label_number_past_int_max_never_fails_the_file(
+def test_a_table_pdfium_aborts_on_never_fails_the_file(
     tmp_path: Path, labels: bytes, expected: list[str]
 ) -> None:
-    """#41: read in the child, as a user's file is, so a crash in PDFium would refuse it."""
-    path = tmp_path / "labels.pdf"
-    path.write_bytes(outlined_pdf(10, (), labels=labels))
-    content = extract_pdf(path)
+    """#41: read as a user's file is, so a crash in PDFium would show; every page's content
+    is read all the same."""
+    content = extracted(tmp_path, 10, labels)
     assert [page.stated_label for page in content.pages] == expected
     assert [page.lines[0].text for page in content.pages] == [f"Page {n}" for n in range(1, 11)]
 
@@ -1030,3 +1049,13 @@ def test_two_accents_stacked_on_one_letter_both_go_onto_it() -> None:
         assert _accents_onto_letters(lines) == {1, 2}
         expected = "e" + "".join({"\u02c6": "\u0302", "\u00b4": "\u0301"}[m] for m in marks)
         assert lines[0].chars[4].text == unicodedata.normalize("NFC", expected)
+
+
+def test_labels_of_a_file_that_changed_after_its_content_was_read_are_none(
+    tmp_path: Path,
+) -> None:
+    """#41: the labels' child reads the file again; another file than the content's gives
+    none."""
+    path = tmp_path / "labels.pdf"
+    path.write_bytes(outlined_pdf(2, (), labels=b"<< /Nums [0 << /S /r >>] >>"))
+    assert pdf._labels_of_file(str(path), {}, "0" * 64) == ()

@@ -23,6 +23,7 @@ from sci2audio.extraction.pdf import (
     extract_pdf_cover,
     extract_pdf_regions,
     read_pdf,
+    read_pdf_labels,
 )
 from sci2audio.extraction.text import extract_text, read_text
 
@@ -45,5 +46,6 @@ __all__ = [
     "read_epub",
     "read_markdown",
     "read_pdf",
+    "read_pdf_labels",
     "read_text",
 ]

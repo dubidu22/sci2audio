@@ -21,7 +21,7 @@ import threading
 import time
 import tracemalloc
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
@@ -34,6 +34,7 @@ from sci2audio.extraction import (
     isolate,
     pdf,
     read_pdf,
+    read_pdf_labels,
 )
 
 pytestmark = [pytest.mark.timeout(120), pytest.mark.every_pdf_read]
@@ -577,13 +578,12 @@ def test_a_page_that_takes_longer_than_a_step_may_is_stopped(
 
 
 def test_a_read_reports_each_page_and_then_the_outline(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Each report starts a step's time anew; the outline is a step of its own (#345), and
-    so are the page labels (#41). A page step names the page count too, for the job's
-    progress (#343)."""
+    """Each report starts a step's time anew; the outline is a step of its own (#345).
+    A page step names the page count too, for the job's progress (#343)."""
     steps: list[str] = []
     monkeypatch.setattr(isolate, "_report", steps.append)
     read_pdf(pages_of_rectangles(2, 1), "a.pdf")
-    assert steps == ["page 1 of 2", "page 2 of 2", "outline", "page labels"]
+    assert steps == ["page 1 of 2", "page 2 of 2", "outline"]
 
 
 @pytest.mark.parametrize(
@@ -593,7 +593,6 @@ def test_a_read_reports_each_page_and_then_the_outline(monkeypatch: pytest.Monke
         ("page 7", "reading page 7 took more than 60 seconds"),
         ("page 7 of 400", "reading page 7 took more than 60 seconds"),
         ("outline", "reading its outline took more than 60 seconds"),
-        ("page labels", "reading its page labels took more than 60 seconds"),
     ],
 )
 def test_the_time_message_names_the_step(step: str, detail: str) -> None:
@@ -828,4 +827,10 @@ def test_the_child_imports_only_extraction_and_core(tmp_path: Path) -> None:
 
 
 def test_a_paper_read_in_the_child_is_the_paper_read_here() -> None:
-    assert extract_pdf(PAPER) == read_pdf(PAPER.read_bytes(), PAPER.name)
+    """With the page labels its own child reads (#41): 39 to 47 for this paper."""
+    data = PAPER.read_bytes()
+    here = read_pdf(data, PAPER.name)
+    labels = read_pdf_labels(data)
+    assert labels[0] == "39"
+    pages = tuple(replace(page, stated_label=s) for page, s in zip(here.pages, labels, strict=True))
+    assert extract_pdf(PAPER) == replace(here, pages=pages)
