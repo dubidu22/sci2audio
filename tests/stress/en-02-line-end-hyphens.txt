@@ -1,0 +1,49 @@
+Wear of Polishing Pads in Small Workshops
+
+This section is made up for the sci2audio stress tests. Its pads,
+workshops and numbers were invented, and its lines are wrapped by hand
+at about seventy characters, as plain-text files often are.
+
+The development of a simple wear model for polishing pads has been
+slow. Most workshops replace a pad by eye, and the few records that
+exist describe its develop-
+ment in vague terms. We asked eleven workshops to weigh each pad
+before and after use, in pre-
+and post-test sessions one week apart, and to note the pressure at
+which it was run. The pads were weighed on the same scale through-
+out, and every weighing was repeated three times.
+
+The loss curve is differentiable almost everywhere, but at the point
+where the top layer tears it becomes non-differen-
+tiable, and the slope on the x-
+axis jumps. Okafor called this the tear point; Lindqvist-
+Brandt preferred the term break point. Both agree that a state-of-the-
+art pad tears later than a cheap one, and that the tear is easy to
+hear: the pitch of the motor drops by about a semitone. A data-
+driven estimate of the tear point used the pitch alone.
+
+	New pads need a burn-
+in period of two days before their wear follows the model. During
+that period the self-
+hood of a pad, as one workshop owner put it, is still forming: its
+surface is rough, and its loss per hour is twice the later rate. We
+counted 1234 mi-
+ce in the dust traps of one workshop over the year, which shows how
+poorly some of the rooms were sealed.
+   
+The line above holds only spaces, and the paragraph before it starts
+with a tab. Readers of the raw file should hear both as plain
+breaks between paragraphs. A co-
+author of the workshop survey, Montoya, re-
+viewed every record by hand, and the passed-
+through records were entered again. Signals from domain-
+adaptive filters were set aside, because their settings changed from
+one week to the next. The pads were tested for age­
+ing as well, and the vendor described the same effect in its own
+sheet on age­
+[4]
+
+We draw three conclusions. First, wear is steady after the first two
+days and before the tear. Second, a pad's life can be predicted from
+its weight after the first week. Third, the pitch of the motor is a
+cheap and reliable signal of the tear, and it needs no scale at all.

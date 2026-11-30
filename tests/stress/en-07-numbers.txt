@@ -1,0 +1,15 @@
+Methods: Recruitment and Data Handling
+
+This section is made up for the sci2audio stress tests. The study, its sites and its numbers do not exist.
+
+The survey ran from 2010–15 at four sites and enrolled 1234 participants, of whom 1,180 completed every wave. Recruitment began on 2019-03-12 at the Okafor clinic, whose first patient had been seen in 1998; that clinic later contributed 1998 samples, the largest share. Ages ranged from 18-25 in the student arm to 3–5 decades older in the retiree arm, and the median household spent 2.50 per day on transport. In total the archive holds 50 000 records, roughly 12.5% of them incomplete.
+
+Scores were standardised before analysis. The correlation between baseline and follow-up anxiety was −.32, and the mean change was −0.47 points on a scale from 0 to 40. Brandt and Lindqvist ranked the sites; the 21st percentile of the third site was close to the 1st percentile of the second, and the 2nd and 3rd waves differed by under 4%. Some 2000 forms arrived after the deadline, and in 2000 the postal service had changed its rules.
+
+All analyses used Python 3.10 with our own package at version v2.1.3, pinned in the lock file as 2.1.3; an earlier draft used Python 3.9. Sections 3.10–3.20 of the protocol list every variable, and Figure 2.10 kg shows the weight distribution in the pilot. Participant identifiers such as ID 004417 were never stored with names, and the help line, 0800 555 0193, was staffed on weekdays.
+
+Dates in the paper forms follow the local habit. A form signed 03/04/2019 was read as the third of April at the British sites and as the fourth of March at the one American site, which is why we recoded 312 forms by hand. Of 1234 cases checked twice, 97.5 percent agreed.
+
+The budget came to 1,234,567 in local currency, about 0.8 million per year. Missing values were imputed 20 times, and the 2019 kg of returned paper was shredded in 2021. Over 2019 people answered the final question, a figure that surprised the team. Between 1990 and 1999 the region grew by 3.2%, and between 2001–2005 by 1.1%. Phone numbers ending in 7 were assigned to arm A, those ending in 8 to arm B; the seed was 42, and run number 17 of 20 failed.
+
+The 1990s saw the first such survey in the region, and the 2nd edition of its codebook appeared in the mid-2000s. Of the 120 questions, 0.5 on average were skipped per person, and the item with the most refusals asked about income above 100,000. We report every count as printed, so that a reader can check each one against Table 4.

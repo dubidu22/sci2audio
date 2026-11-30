@@ -1,0 +1,67 @@
+Scoring Rules for a Bird-Song Classifier
+
+This section is made up for the sci2audio stress tests. The classifier,
+the recordings and the scores were invented, and the lines are wrapped
+by hand at about seventy characters, as plain-text files often are.
+
+The classifier gives each recording a score between 0 and 1. In the
+scoring script a recording is kept when its score passes a threshold,
+written as the arrow function x => x > 0.8 in the configuration file,
+and each kept score is shifted by x => x + 1 before it is logged. The
+short form keeps the configuration readable for the field teams.
+
+The core of the scoring step is four lines long:
+
+    for rec in recordings:
+        s = model.score(rec)
+        if s > threshold:
+            kept.append((rec.id, s))
+
+Brandt wanted the loop replaced by a list comprehension, but Okafor
+kept it, because the field teams edit the file by hand and a loop is
+easier to change. The variable `kept` holds pairs of an id and a score.
+
+Table 2 gives the scores for the four sites.
+
++--------+-------+-----------+
+| Site   | Calls | Mean score|
++--------+-------+-----------+
+| Marsh  |   412 |      0.81 |
+| Forest |   290 |      0.77 |
+| Dune   |    57 |      0.64 |
++--------+-------+-----------+
+
+The dune site gave the lowest score, mostly because wind covers the
+quiet calls. The teams listed three causes of a low score:
+
+- wind on the microphone,
+- calls of two birds at once,
+- a recorder placed too close to water.
+
+Lindqvist added two causes of her own, written with bullets in the
+shared notes:
+
+• insects close to the microphone
+• rain on the recorder housing
+
+•
+
+The bullet on the line above stands alone; it is a leftover of the
+shared notes and says nothing. The same holds for the dash below.
+
+-
+
+A plain-text table without borders also appeared in the notes:
+
+Site    Night  Day
+Marsh   120    292
+Forest  88     202
+
+Night calls are rarer at every site, as expected. The ratio of night
+to day calls is about 0.4 at the marsh and 0.44 in the forest, a
+small difference that the teams did not discuss.
+
+In the configuration file every option sits on a line of its own, as
+in threshold = 0.8 or site_list = [marsh, forest, dune], and a hash
+sign starts a comment: # keep quiet calls. Montoya proposed to read
+the threshold from the data instead, a change we leave for later.

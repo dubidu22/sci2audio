@@ -1,0 +1,15 @@
+Formal Model of Turn Taking
+
+This section is made up for the sci2audio stress tests. The model, the theorem and the people named in it are invented.
+
+We model a conversation as a set of turns T and write t ∈ T for a single turn. A turn is complete when the speaker has stopped and the listener has replied, so complete(t) ⇒ replied(t) for every t. The converse fails: a reply may come before the turn ends, and then ¬complete(t) holds although the listener spoke. In the older notation of Brandt, the same rule reads A =⇒ B, and the two directions together are written A <=> B. Some authors print the reverse arrow in pieces, as in B ←− A, which is meant as "B follows from A".
+
+For every turn ∀t ∈ T, the gap g(t) between two speakers satisfies g(t) ≥ 0, and in our recordings g(t) ≤ 2 s held for 97% of turns. The mean gap was ≈ 200 ms, close to earlier estimates of 0.2 s, and the bounds g ≈ [6], [7] and [8] hold for adults. Turns with g(t) ≠ 0 were counted as clean; overlaps, with g(t) = 0, were counted apart. The grid of speakers and topics had 12 × 8 cells, and each cell held about 3 × 10⁴ samples.
+
+The matching step runs in O(n log n) time for n turns, which is fast enough for a long recording; a naive search would take O(n²). We index turns as x_i for the i-th turn and y_ij for the reply of speaker j to turn i, so the gap is g_i = y_i1 − x_i. Some of our notes were copied from a typeset draft, where the weight still reads $\alpha$ and the decay rate $\lambda = 0.3$; we kept them to show how such residue sounds.
+
+The weight α sets how strongly a long gap counts, β sets the decay, and γ is a small constant. The prior on the turn length follows a Gamma distribution with shape κ and rate θ, and we write μ and σ for its mean and spread. Speaker changes form a chain: listener → speaker → listener, and a change in topic → a longer gap in most turns.
+
+Two results hold. If the gap is short, the turn is smooth, short(g) ⇒ smooth(t), as Lindqvist argued. If a speaker interrupts, the gap is negative or zero, interrupt(t) ⇒ g(t) ≤ 0 [4]. A turn with a 2 𝑚 pause before a reply is rare. The relation ⇒ holds only for complete turns, and a lone arrow ⇐= [5] in the appendix marks the inverse.
+
+The model can be summed up as follows: smooth turns ⇔ short gaps, roughly, and long gaps ⇒ ¬smooth. A proof sketch for the second claim is given by Okafor: assume g > 2 s ∧ smooth(t), then a contradiction follows, so g > 2 s → ¬smooth(t).
