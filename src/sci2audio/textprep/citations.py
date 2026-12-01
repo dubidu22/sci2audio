@@ -59,6 +59,7 @@ from sci2audio.textprep.characters import (
     dropped_accents,
     joined_accents,
 )
+from sci2audio.textprep.footnotes import unread_marks
 from sci2audio.textprep.furniture import edits_around, read_around, unread_spans
 from sci2audio.textprep.links import (
     link_removals,
@@ -649,8 +650,11 @@ class CitationStep(TextStep):
             # with links switched off a link is read: no join word goes past it (#628)
             links_read=Category.LINKS in context.switched_off,
         )
-        # read as a second run reads: without hidden runs (#434) and dropped accents (#127)
+        # read as a second run reads: without hidden runs (#434), dropped accents (#127) and
+        # the footnote and affiliation marks later steps remove, so "CI¹ [1, 2]" stays an
+        # interval (#341)
         hidden = unread_spans(document, context)
+        marks = unread_marks(document, context)
         characters_read = Category.CHARACTERS not in context.switched_off
         edits = []
         for index, block in enumerate(document.blocks):
@@ -661,10 +665,21 @@ class CitationStep(TextStep):
             joined = (
                 _joined_outside(block.text, context.language, unread) if characters_read else []
             )
+            # the links step reads the marks, so its removals are found where it finds them,
+            # or a sentence it keeps would lose its full stop here ("See¹ https://x.org [3].")
+            with_marks, kept_marks = read_around(block.text, sorted([*unread, *joined]))
+            unread = _with_marks(unread, marks.get(index, []))
             text, kept = read_around(block.text, sorted([*unread, *joined]))
-            links = link_removals(text, block.kind, block.label, language)
+            links = _moved(
+                link_removals(with_marks, block.kind, block.label, language), kept_marks, kept
+            )
+            view = (
+                _LinksView(text, with_marks, kept, kept_marks, language)
+                if len(text) < len(with_marks)
+                else None
+            )
             found = []
-            for start, end, kind, replacement, reason in rules.block(text, links):
+            for start, end, kind, replacement, reason in rules.block(text, links, view):
                 if kind is EditKind.REPLACE:
                     found.append(Edit(Span(index, start, end), kind, reason, self.id, replacement))
                 else:
@@ -674,6 +689,63 @@ class CitationStep(TextStep):
 
 
 _Found = tuple[int, int, EditKind, str, str]  # start, end, kind, replacement, reason
+
+
+def _with_marks(
+    unread: Sequence[tuple[int, int]], marks: Sequence[tuple[int, int]]
+) -> list[tuple[int, int]]:
+    """The unread spans and the marks (`unread_marks`) outside them, in order: `edits_around`
+    puts edits back around spans that do not overlap, and a mark inside a hidden run, or the
+    hidden run `unread_marks` names again, goes with that run."""
+    outside = [
+        (start, end)
+        for start, end in marks
+        if not any(start < skip_end and skip_start < end for skip_start, skip_end in unread)
+    ]
+    return sorted([*unread, *outside])
+
+
+@dataclass(frozen=True)
+class _LinksView:
+    """A block's text as this step reads it (`read`, without the marks later steps remove)
+    and as the links step reads it (`marked`, with them), each with its printed positions
+    (`read_around`). Whether only links stand before or after a citation is asked of
+    `marked`: a mark makes "See¹ https://x.org" a sentence of its own, which the links step
+    keeps, so the citation after it leaves its full stop (#341)."""
+
+    read: str
+    marked: str
+    kept: Sequence[int]
+    kept_marked: Sequence[int]
+    language: str
+
+    def before(self, position: int) -> bool:
+        """`only_links_before` at `position` of `read`, the marks before it counted."""
+        at = bisect.bisect_left(self.kept_marked, self.kept[position])
+        return only_links_before(self.marked, at, self.language)
+
+    def after(self, position: int) -> bool:
+        """`only_links_after` at `position` of `read`, the marks after it counted."""
+        printed = self.kept[position - 1] + 1 if position else 0
+        at = bisect.bisect_left(self.kept_marked, printed)
+        return only_links_after(self.marked, at, self.language)
+
+
+def _moved(
+    spans: Sequence[tuple[int, int]], source: Sequence[int], target: Sequence[int]
+) -> list[tuple[int, int]]:
+    """Spans of one reading of a block (`read_around`, its positions `source`) in another
+    that leaves out more (`target`): each covers what it covers there but the characters
+    left out, and a span left with nothing goes."""
+    moved = []
+    for start, end in spans:
+        if end <= start:
+            continue
+        first = bisect.bisect_left(target, source[start])
+        last = bisect.bisect_left(target, source[end - 1] + 1)
+        if last > first:
+            moved.append((first, last))
+    return moved
 
 
 def _joined_outside(
@@ -827,9 +899,18 @@ class _Rules:
             word for name in said.squared for word in name.split() if word[0].isupper()
         ) - {"R"}
         self.language = language
+        # the links step reads past no mark, so whether only links stand around a citation
+        # is asked of the text it reads
+        self._view: _LinksView | None = None
 
-    def block(self, text: str, links: list[tuple[int, int]] | None = None) -> list[_Found]:
-        """The edits for one block's text; `links` are the spans the links step removes.
+    def block(
+        self,
+        text: str,
+        links: list[tuple[int, int]] | None = None,
+        view: _LinksView | None = None,
+    ) -> list[_Found]:
+        """The edits for one block's text; `links` are the spans the links step removes, and
+        `view` the text as it reads it, where that has marks this text leaves out.
 
         A second run sees the text without this step's removals and the links': "Lee (Smith,
         2019) (2019)" is "Lee (2019)" then, "(Smith, 2019, https://x.org)" is "(Smith, 2019)"
@@ -841,6 +922,7 @@ class _Rules:
         as printed, so no shape costs quadratic time (D-599).
         """
         links = sorted(links or [])
+        self._view = view
         found = self._once(text, links, ())
         looks = len(_LOOK_BRACKETS.findall(text))
         # the work all looks may do: a fixed multiple of the text, so no shape that needs a
@@ -2729,14 +2811,24 @@ class _Rules:
         after = _SPACE.match(text, end)
         return after is not None and text[after.end() : after.end() + 1] in self.signs_read_alone
 
+    def _only_links_before(self, text: str, position: int) -> bool:
+        if self._view is not None and text == self._view.read:
+            return self._view.before(position)
+        return only_links_before(text, position, self.language)
+
+    def _only_links_after(self, text: str, position: int) -> bool:
+        if self._view is not None and text == self._view.read:
+            return self._view.after(position)
+        return only_links_after(text, position, self.language)
+
     def _with_space_around(self, text: str, start: int, end: int) -> tuple[int, int]:
-        if self._starts_sentence(text, start) or only_links_before(text, start, self.language):
+        if self._starts_sentence(text, start) or self._only_links_before(text, start):
             punctuation = _AFTER_START.match(text, end)
-            if punctuation and only_links_after(text, end, self.language):
+            if punctuation and self._only_links_after(text, end):
                 return start, end  # the links' removal takes the punctuation before them
             if punctuation:
                 stop = punctuation.end()
-                if text[stop - 1].isspace() and only_links_after(text, stop, self.language):
+                if text[stop - 1].isspace() and self._only_links_after(text, stop):
                     # "(Müller, o. J.). https://x.org)": the link takes the space before it
                     stop = end + len(punctuation.group().rstrip())
                 return start, stop

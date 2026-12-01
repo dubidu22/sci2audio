@@ -1967,6 +1967,112 @@ expected = [
     "Then more.",
 ]
 
+[[case]]
+id = "footnote-mark-between-ci-and-its-interval"
+audit = 0
+issue = 341
+goal = "A footnote mark between 'CI' and its square bracket hides the interval from no step: the citations step reads the text without the mark, as a second run does, so '95% CI¹ [1, 2]' reads 'confidence interval 1 to 2' and the note is introduced after the sentence (D-577; ruled at triage, 26 Nov 2026)."
+blocks = [
+    { kind = "paragraph", runs = ["The effect was large (95% CI", { sup = "1" }, " [1, 2]). It held."] },
+    { kind = "footnote", text = "1 Bootstrapped.", label = "1" },
+]
+expected = [
+    "The effect was large (95% confidence interval 1 to 2).",
+    "Footnote 1. Bootstrapped.",
+    "It held.",
+]
+
+[[case]]
+id = "footnote-mark-before-a-removed-link-and-a-citation"
+audit = 0
+issue = 341
+goal = "A mark before a link the links step removes loses no full stop or comma: the citations step asks whether only links stand around a citation of the text as the links step reads it, with the mark, which keeps 'See¹' as a sentence of its own. The citation is judged without the mark, so after 'See' it is read, as 'See [3].' is (#341)."
+blocks = [
+    { kind = "paragraph", runs = ["See", { sup = "1" }, " https://example.org/a [3]. Then more."] },
+    { kind = "footnote", text = "1 A first note.", label = "1" },
+    { kind = "paragraph", runs = ["See", { sup = "2" }, " also https://example.org/a (Jones, 2020). Then more."] },
+    { kind = "footnote", text = "2 A second note.", label = "2" },
+    { kind = "paragraph", runs = ["Available online", { sup = "3" }, ": https://example.org/a [3]. Then more."] },
+    { kind = "footnote", text = "3 A third note.", label = "3" },
+    { kind = "paragraph", runs = ["See", { sup = "4" }, " https://example.org/a [3], which helps."] },
+    { kind = "footnote", text = "4 A fourth note.", label = "4" },
+]
+expected = [
+    "See reference 3.",
+    "Footnote 1. A first note.",
+    "Then more.",
+    "See also.",
+    "Footnote 2. A second note.",
+    "Then more.",
+    "Available online.",
+    "Footnote 3. A third note.",
+    "Then more.",
+    "See reference 3, which helps.",
+    "Footnote 4. A fourth note.",
+]
+
+[[case]]
+id = "affiliation-mark-between-ci-and-its-interval"
+audit = 0
+issue = 341
+goal = "A raised mark the affiliation-marks step removes from the title block hides no interval or citation either: the citations step reads without it, as a second run does (#341)."
+blocks = [
+    { kind = "paragraph", runs = ["Large (Jones", { sup = "1" }, ", 2020) and CI", { sup = "1" }, " [1, 2]. It held."] },
+]
+expected = ["Large and confidence interval 1 to 2. It held."]
+
+[[case]]
+id = "footnote-mark-around-a-numeric-citation"
+audit = 0
+issue = 341
+goal = "A mark right after a numeric citation or between a lead word and it is read around: 'shown [3]¹.' and 'As shown in¹ [4]' read as without the mark, on both runs (D-577, #341)."
+blocks = [
+    { kind = "paragraph", runs = ["It was shown [3]", { sup = "1" }, ". As shown in", { sup = "2" }, " [4], it holds."] },
+    { kind = "footnote", text = "1 A first note.", label = "1" },
+    { kind = "footnote", text = "2 A second note.", label = "2" },
+]
+expected = [
+    "It was shown.",
+    "Footnote 1. A first note.",
+    "As shown in reference 4, it holds.",
+    "Footnote 2. A second note.",
+]
+
+[[case]]
+id = "footnote-mark-inside-an-author-year-citation"
+audit = 0
+issue = 341
+goal = "The same reading without the mark reaches author-year citations: a mark after the name of a narrative citation or inside a bracketed one no longer keeps the citation on the first run only, so both runs read as a second run did before (D-577, #341)."
+blocks = [
+    { kind = "paragraph", runs = ["As Smith", { sup = "1" }, " (2019) showed, it holds (Jones", { sup = "2" }, ", 2020). Then more."] },
+    { kind = "footnote", text = "1 A first note.", label = "1" },
+    { kind = "footnote", text = "2 A second note.", label = "2" },
+]
+expected = [
+    "As Smith showed, it holds.",
+    "Footnote 1. A first note.",
+    "Footnote 2. A second note.",
+    "Then more.",
+]
+
+[[case]]
+id = "footnote-mark-in-i-e-and-before-a-citation"
+audit = 0
+issue = 341
+goal = "Pinned as they read since #436: a mark inside 'i. e.' hides the abbreviation from no step, and a numeric citation after a real footnote mark ('shown.¹ [3]') is still removed as a citation (#341)."
+blocks = [
+    { kind = "paragraph", runs = ["The groups differ, i.", { sup = "1" }, " e. in size. This was shown.", { sup = "2" }, " [3] Then more."] },
+    { kind = "footnote", text = "1 A first note.", label = "1" },
+    { kind = "footnote", text = "2 A second note.", label = "2" },
+]
+expected = [
+    "The groups differ, that is in size.",
+    "Footnote 1. A first note.",
+    "This was shown.",
+    "Footnote 2. A second note.",
+    "Then more.",
+]
+
 # ---- v1.2 second-run batch: numbers (D-577) -----------------------------------------------
 
 [[case]]

@@ -957,6 +957,53 @@ blocks = [
 expected = ["Der Effekt war klein.", "Fußnote 1. Gemessen mit der Kurzform.", "Er hielt in beiden Gruppen."]
 
 [[case]]
+id = "de-footnote-mark-between-ki-and-its-interval"
+audit = 0
+issue = 341
+goal = "A footnote mark between 'KI' and its square bracket hides the interval from no step: the citations step reads the text without the mark, as a second run does, so '95 % KI¹ [1; 2]' reads 'Konfidenzintervall 1 bis 2' and the note is introduced after the sentence (D-577; ruled at triage, 26 Nov 2026)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Der Effekt war groß (95 % KI", { sup = "1" }, " [1; 2]). Er hielt."] },
+    { kind = "footnote", text = "1 Mit Bootstrap geschätzt.", label = "1" },
+]
+expected = [
+    "Der Effekt war groß (95 Prozent Konfidenzintervall 1 bis 2).",
+    "Fußnote 1. Mit Bootstrap geschätzt.",
+    "Er hielt.",
+]
+
+[[case]]
+id = "de-footnote-mark-before-a-removed-link-and-a-citation"
+audit = 0
+issue = 341
+goal = "A mark before a link the links step removes loses no full stop: the citations step asks whether only links stand around a citation of the text as the links step reads it, with the mark. The citation is judged without the mark, so after 'Siehe' it is read, as 'Siehe [3].' is (#341)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Siehe", { sup = "1" }, " https://example.org/a [3]. Dann mehr."] },
+    { kind = "footnote", text = "1 Eine Anmerkung.", label = "1" },
+]
+expected = ["Siehe Quelle 3.", "Fußnote 1. Eine Anmerkung.", "Dann mehr."]
+
+[[case]]
+id = "de-footnote-mark-in-z-b-and-before-a-citation"
+audit = 0
+issue = 341
+goal = "Pinned as they read since #436: a mark inside 'z. B.' hides the abbreviation from no step, and a numeric citation after a real footnote mark ('gezeigt.¹ [3]') is still removed as a citation (#341)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Die Gruppen unterscheiden sich, z.", { sup = "1" }, " B. in der Größe. Das wurde gezeigt.", { sup = "2" }, " [3] Dann mehr."] },
+    { kind = "footnote", text = "1 Eine erste Anmerkung.", label = "1" },
+    { kind = "footnote", text = "2 Eine zweite Anmerkung.", label = "2" },
+]
+expected = [
+    "Die Gruppen unterscheiden sich, zum Beispiel in der Größe.",
+    "Fußnote 1. Eine erste Anmerkung.",
+    "Das wurde gezeigt.",
+    "Fußnote 2. Eine zweite Anmerkung.",
+    "Dann mehr.",
+]
+
+[[case]]
 id = "de-footnote-with-symbol-mark"
 audit = 0
 issue = 212
