@@ -762,7 +762,8 @@ def _walk_english(
     page.wait_for_load_state("load")
     expect(page.get_by_role("button", name="Update the analysis")).to_be_enabled()
     with page.expect_download():
-        page.locator("a[download], a[href*='download=']").first.click()
+        # the side card's link: the same link in a change table is inside a closed list (#1512)
+        page.locator(".side a[download]").first.click()
     # a switch off and back on: the update starts a script job
     page.get_by_role("switch", name=re.compile("^Citations")).uncheck()
     page.get_by_role("button", name="Update the analysis").click()
