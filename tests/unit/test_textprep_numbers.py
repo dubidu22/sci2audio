@@ -628,14 +628,83 @@ def test_a_slash_date_reads_by_the_region_of_the_tag(
     assert _both_runs(printed, language) == (said, said)
 
 
+# review of PR 1498: what a second run would read with the year, or a half-read range, leaves
+# the date as printed; when in doubt the date stays as printed
+@pytest.mark.parametrize(
+    ("printed", "language", "said"),
+    [
+        # a unit the units step would read after the year on a second run
+        *[
+            (f"On 03/12/2019 {unit}.", "en-GB", f"On 03/12/2019 {unit}.")
+            for unit in ("kg", "s", "min", "h", "ms", "mg", "°C", "μm")
+        ],
+        ("On 03/12/2019 Hz.", "en-US", "On 03/12/2019 Hz."),
+        ("On 03/12/2019 K.", "en-US", "On 03/12/2019 K."),
+        ("From 03/12/2019–05/12/2019 kg.", "en-GB", "From 03/12/2019 to 05/12/2019 kg."),
+        # a times sign or "x" and a number after it, under either region
+        ("It is 03/12/2019 x 3.", "en-GB", "It is 03/12/2019 x 3."),
+        ("It is 03/12/2019 × 3.", "en-GB", "It is 03/12/2019 times 3."),
+        ("It is 03/12/2019 x 3.", "en-US", "It is 03/12/2019 x 3."),
+        # a range of two slash dates reads both or neither
+        (
+            "From 03/12/2019–05/12/2019 patients.",
+            "en-US",
+            "From 03/12/2019 to 05/12/2019 patients.",
+        ),
+        ("From 03/12/2019 to 05/12/2019.", "en-US", "From March 12, 2019 to May 12, 2019."),
+        ("From 03/12/2019 to 05/12/2019.", "en-GB", "From 3 December 2019 to 5 December 2019."),
+        # a date joined by a dash or "to" to a number that is no slash date
+        ("From 03–05/12/2019.", "en-US", "From 03 to 05/12/2019."),
+        ("From 03–05/12/2019.", "en-GB", "From 03 to 05/12/2019."),
+        ("From 03/12–05/12/2019.", "en-US", "From 03 out of 12 to 05/12/2019."),
+        ("From 03/12–05/12/2019.", "en-GB", "From 03 out of 12 to 05/12/2019."),
+        (
+            "From 03/12/2019–5 and 5–03/12/2019.",
+            "en-GB",
+            "From 03/12/2019 to 5 and 5 to 03/12/2019.",
+        ),
+        # a comparison or equals sign, or its spoken word, after the date
+        ("It was 10/12/2000 = 0.0004.", "en-US", "It was 10/12/2000 equals 0.0004."),
+        (
+            "It was 10/12/2000 < 0.0004 and 10/12/2000 equals 3.",
+            "en-GB",
+            "It was 10/12/2000 less than 0.0004 and 10/12/2000 equals 3.",
+        ),
+        # accepted: a date after a word cannot be told from a date, and a minus sign is read
+        (
+            "Vol. 12/03/2019 and Version 01/02/2003.",
+            "en-GB",
+            "Vol. 12 March 2019 and Version 1 February 2003.",
+        ),
+        (
+            "Vol. 12/03/2019 and Version 01/02/2003.",
+            "en-US",
+            "Vol. December 3, 2019 and Version January 2, 2003.",
+        ),
+        ("It is −03/12/2019.", "en-GB", "It is minus 3 December 2019."),
+    ],
+)
+def test_a_slash_date_a_second_run_would_read_otherwise_stays_as_printed(
+    printed: str, language: str, said: str
+) -> None:
+    assert _both_runs(printed, language) == (said, said)
+
+
 _TAGS = st.sampled_from(["en-US", "en-GB", "en", "en-AU", "en-Latn-US", "de"])
 _BEFORE = st.sampled_from(
     ["On ", "(", "[", "", "x", "/", "-", "–", "p = ", "equals ", "~", "−", "1 ", ": ",
-     "Table ", "in ", "Smith, ", "\n"]
+     "Table ", "in ", "Smith, ", "\n",
+     # a unit, "x N", a sign or a dash-joined part before it (review of PR 1498)
+     "5 kg ", "3 x ", "3 × ", "3 times ", "≤ ", "less than ", "3–", "03–", "03/12–",
+     "03/12/2019–", "03/12/2019 to ", "13/13/2019–", "5 to ", "3 - ", "3 − ", "Vol. "]
 )  # fmt: skip
 _AFTER = st.sampled_from(
     [".", ",", ")", "", " patients", " is", ":3", ": x", "–3", "-1", "/x", "x", "¹",
-     " × 3", " = 3", ".5", " 2020", "–05/12/2019", "\n"]
+     " × 3", " = 3", ".5", " 2020", "–05/12/2019", "\n",
+     # a unit, "x N", a sign or a dash-joined part after it (review of PR 1498)
+     " kg", " s", " °C", " Hz", " K", " μm", "%", " x 3", " times 3", " = 0.5", " < 3",
+     " equals 3", " less than 3", " ≥ 2", "–5", " to 5", " - 5", " − 5", " to 05/12/2019",
+     "–05/12/2019 kg", "–05/12/2019 patients", "–13/13/2019", "–05/12/19", " x"]
 )  # fmt: skip
 
 
@@ -652,6 +721,10 @@ def _slash_dates(draw: st.DrawFn) -> Document:
 @given(_slash_dates())
 @example(make_document([(BlockKind.PARAGRAPH, "03/12/2019 patients")], "en-US"))
 @example(make_document([(BlockKind.PARAGRAPH, "(03/12/2019)")], "en-GB"))
+@example(make_document([(BlockKind.PARAGRAPH, "On 03/12/2019 kg.")], "en-GB"))
+@example(make_document([(BlockKind.PARAGRAPH, "03/12/2019 x 3")], "en-GB"))
+@example(make_document([(BlockKind.PARAGRAPH, "03–05/12/2019")], "en-US"))
+@example(make_document([(BlockKind.PARAGRAPH, "10/12/2000 = 0.0004")], "en-US"))
 def test_a_slash_date_keeps_the_contract_and_reads_the_same_on_a_second_run(
     document: Document,
 ) -> None:
