@@ -1062,13 +1062,18 @@ expected = ["It was shown before.1 Then more.", "It holds in rats.² Then more."
 id = "superscript-numbers-that-are-no-citations-stay"
 audit = 0
 issue = 100
-goal = "Next to a numbered reference list, a superscript that does not stand where a footnote mark could is read as before: an exponent after a number or a unit ('10²', 'm²', '5 cm³', '100 deg²', '5 Mpc³', '5 km' and a raised 2), after a variable or a closing bracket ('x²', 'N' and a raised 3, 'mc' and a raised 2, '(a+b)²'), before a maths sign or glued to a letter after it, an isotope or a charge ('¹⁴C', 'Ca²⁺'), an ordinal ('1ˢᵗ'), and one at a block's start or after an opening bracket (#100)."
+goal = "In a document that cites its numbered reference list by superscript, a superscript that does not stand where a footnote mark could is read as before: an exponent after a number or a unit symbol ('10²', 'm²', '5 cm³', '100 deg²', '5 Mpc³', '5 km' and a raised 2), after a unit's name in full ('5 metres²', '3 seconds³', a raised 2 after 'metres'), after a maths function or a spelled-out Greek letter ('log² n', 'sin² x', 'cos' and a raised 2, 'tanh' and a raised 2, 'chi²'), after a variable or a closing bracket ('x²', 'N' and a raised 3, 'mc' and a raised 2, '(a+b)²'), before a maths sign or glued to a letter after it, an isotope or a charge ('¹⁴C', 'Ca²⁺'), an ordinal ('1ˢᵗ'), and one at a block's start or after an opening bracket; the citation '¹⁻¹⁴' goes (#100)."
 blocks = [
     { kind = "paragraph", text = "The area is 10² m² or 5 cm³, and x² and (a+b)² grow; it spans 100 deg² and 5 Mpc³." },
     { kind = "paragraph", text = "The ¹⁴C and Ca²⁺ levels rose on the 1ˢᵗ day." },
     { kind = "paragraph", runs = [{ sup = "2" }, "Then the effect (", { sup = "3" }, ") was small."] },
     { kind = "paragraph", runs = ["It runs in time N", { sup = "3" }, ", grows as mc", { sup = "2" }, ", as 10", { sup = "4" }, " and as 5 km", { sup = "2" }, " in total."] },
     { kind = "paragraph", runs = ["It grows with size", { sup = "2" }, " + 1 and as time", { sup = "3" }, "x in total."] },
+    { kind = "paragraph", text = "It runs in O(n log² n) time; sin² x plus cos² x is one, as in a chi² test." },
+    { kind = "paragraph", runs = ["It holds for cos", { sup = "2" }, " θ and for tanh", { sup = "2" }, " x."] },
+    { kind = "paragraph", text = "It spans 5 metres² or 3 seconds³ and 2 m per sec² here." },
+    { kind = "paragraph", runs = ["It spans 5 metres", { sup = "2" }, " here."] },
+    { kind = "paragraph", text = "Noise matters.¹⁻¹⁴ Then more." },
     { kind = "heading", text = "References" },
     { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
     { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
@@ -1085,13 +1090,102 @@ blocks = [
     { kind = "paragraph", text = "13. Woe, W. A thirteenth study. J. Examples 13, 120–129 (2024)." },
     { kind = "paragraph", text = "14. Xoe, X. A fourteenth study. J. Examples 14, 130–139 (2024)." },
 ]
-sections = [{ title = "References", level = 1, start = 5, end = 20 }]
+sections = [{ title = "References", level = 1, start = 10, end = 25 }]
 expected = [
     "The area is 10 to the power of 2 m squared or 5 cubic centimetres, and x squared and (a+b)² grow; it spans 100 deg² and 5 Mpc³.",
     "The ¹⁴C and Ca²⁺ levels rose on the 1ˢᵗ day.",
     "2Then the effect (3) was small.",
     "It runs in time N3, grows as mc2, as 10 to the power of 4 and as 5 square kilometres in total.",
     "It grows with size2 + 1 and as time3x in total.",
+    "It runs in O(n log² n) time; sin² x plus cos² x is one, as in a chi² test.",
+    "It holds for cos2 θ and for tanh2 x.",
+    "It spans 5 metres² or 3 seconds³ and 2 metres per sec² here.",
+    "It spans 5 metres2 here.",
+    "Noise matters. Then more.",
+]
+
+[[case]]
+id = "superscript-citations-not-read-where-the-document-cites-otherwise"
+audit = 0
+issue = 100
+goal = "A document whose numbered list is cited with '[N]' gives no evidence that it cites by superscript: its superscripts name too few of the list's entries (fewer than half), so none is taken for a citation and every exponent after a word is read as before ('lux²', 'rate²', 'Carbon¹⁴', 'units²', 'sigma²', 'metres' and 'pixels' with a raised 2; decided by the lead session, 1 Dec 2026, #100)."
+blocks = [
+    { kind = "paragraph", text = "Results hold [1, 2]. The light in lux² and the rate² grew, as did Carbon¹⁴, the units² and sigma² [3]." },
+    { kind = "paragraph", runs = ["It spans 5 metres", { sup = "2" }, " and 9 pixels", { sup = "2" }, "."] },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "[1] Doe, J. Study one. 2020." },
+    { kind = "paragraph", text = "[2] Doe, J. Study two. 2020." },
+    { kind = "paragraph", text = "[3] Doe, J. Study three. 2020." },
+    { kind = "paragraph", text = "[4] Doe, J. Study four. 2020." },
+    { kind = "paragraph", text = "[5] Doe, J. Study five. 2020." },
+    { kind = "paragraph", text = "[6] Doe, J. Study six. 2020." },
+    { kind = "paragraph", text = "[7] Doe, J. Study seven. 2020." },
+    { kind = "paragraph", text = "[8] Doe, J. Study eight. 2020." },
+    { kind = "paragraph", text = "[9] Doe, J. Study nine. 2020." },
+    { kind = "paragraph", text = "[10] Doe, J. Study ten. 2020." },
+    { kind = "paragraph", text = "[11] Doe, J. Study eleven. 2020." },
+    { kind = "paragraph", text = "[12] Doe, J. Study twelve. 2020." },
+    { kind = "paragraph", text = "[13] Doe, J. Study thirteen. 2020." },
+    { kind = "paragraph", text = "[14] Doe, J. Study fourteen. 2020." },
+    { kind = "paragraph", text = "[15] Doe, J. Study fifteen. 2020." },
+    { kind = "paragraph", text = "[16] Doe, J. Study sixteen. 2020." },
+]
+sections = [{ title = "References", level = 1, start = 2, end = 19 }]
+expected = [
+    "Results hold. The light in lux² and the rate² grew, as did Carbon¹⁴, the units² and sigma².",
+    "It spans 5 metres2 and 9 pixels2.",
+]
+
+[[case]]
+id = "superscript-citations-read-where-the-document-cites-by-superscript"
+audit = 0
+issue = 100
+goal = "A document whose superscripts name at least half of its numbered list's entries cites by superscript: there they go, while exponents after a maths function or a unit's name stay ('log² n', 'sin² x', '5 metres²'; decided by the lead session, 1 Dec 2026, #100)."
+blocks = [
+    { kind = "paragraph", text = "Noise affects sleep.¹ It lasts for years.²⁻⁴ It grows as n log² n, sin² x and 5 metres²." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
+    { kind = "paragraph", text = "3. Poe, E. A third study. J. Examples 3, 20–29 (2022)." },
+    { kind = "paragraph", text = "4. Loe, L. A fourth study. J. Examples 4, 30–39 (2023)." },
+]
+sections = [{ title = "References", level = 1, start = 1, end = 6 }]
+expected = ["Noise affects sleep. It lasts for years. It grows as n log² n, sin² x and 5 metres²."]
+
+[[case]]
+id = "superscript-citations-keep-the-white-space-between-words"
+audit = 0
+issue = 100
+goal = "A raised citation that carries the only white space between two words takes none of it ('before.' and a raised '12 ' before 'Then' read 'before. Then', a raised ' 12 ' between 'before' and 'and' reads 'before and'); superscripts joined by a comma and a space are one list, all or nothing ('before¹, ²' and a raised '1', ', ' and a raised '2' go whole); a comma after a citation stays (decided by the lead session, 1 Dec 2026, #100)."
+blocks = [
+    { kind = "paragraph", runs = ["It was shown before.", { sup = "12 " }, "Then more."] },
+    { kind = "paragraph", runs = ["It was shown before", { sup = " 12 " }, "and more."] },
+    { kind = "paragraph", text = "It was shown before¹, ² and more." },
+    { kind = "paragraph", runs = ["It was shown before", { sup = "1" }, ", ", { sup = "2" }, " and more."] },
+    { kind = "paragraph", text = "It was shown before¹², and again." },
+    { kind = "paragraph", text = "Noise matters.¹⁻¹² Then more." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. Study one. 2020." },
+    { kind = "paragraph", text = "2. Doe, J. Study two. 2020." },
+    { kind = "paragraph", text = "3. Doe, J. Study three. 2020." },
+    { kind = "paragraph", text = "4. Doe, J. Study four. 2020." },
+    { kind = "paragraph", text = "5. Doe, J. Study five. 2020." },
+    { kind = "paragraph", text = "6. Doe, J. Study six. 2020." },
+    { kind = "paragraph", text = "7. Doe, J. Study seven. 2020." },
+    { kind = "paragraph", text = "8. Doe, J. Study eight. 2020." },
+    { kind = "paragraph", text = "9. Doe, J. Study nine. 2020." },
+    { kind = "paragraph", text = "10. Doe, J. Study ten. 2020." },
+    { kind = "paragraph", text = "11. Doe, J. Study eleven. 2020." },
+    { kind = "paragraph", text = "12. Doe, J. Study twelve. 2020." },
+]
+sections = [{ title = "References", level = 1, start = 6, end = 19 }]
+expected = [
+    "It was shown before. Then more.",
+    "It was shown before and more.",
+    "It was shown before and more.",
+    "It was shown before and more.",
+    "It was shown before, and again.",
+    "Noise matters. Then more.",
 ]
 
 [[case]]
@@ -1132,7 +1226,7 @@ blocks = [
     { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab, Example University"] },
     { kind = "paragraph", runs = [{ sup = "2" }, "Data Institute"] },
     { kind = "heading", text = "1 Introduction" },
-    { kind = "paragraph", runs = ["Noise affects sleep.", { sup = "1" }, " The scale has eight items", { sup = "3" }, " in all."] },
+    { kind = "paragraph", runs = ["Noise affects sleep.", { sup = "1" }, " It rose.", { sup = "2" }, " The scale has eight items", { sup = "3" }, " in all."] },
     { kind = "footnote", text = "3 Translated from the German original.", label = "3" },
     { kind = "heading", text = "References" },
     { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
@@ -1148,7 +1242,7 @@ expected = [
     "1AI Lab, Example University",
     "2Data Institute",
     "1 Introduction",
-    "Noise affects sleep. The scale has eight items3 in all.",
+    "Noise affects sleep. It rose. The scale has eight items3 in all.",
     "3 Translated from the German original.",
 ]
 

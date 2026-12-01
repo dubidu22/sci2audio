@@ -1294,6 +1294,60 @@ sections = [
 expected = ["1 Einleitung", "Das wurde schon gezeigt.1 Dann mehr.", "Es gilt bei Ratten.² Dann mehr."]
 
 [[case]]
+id = "de-superscript-citations-not-read-where-the-document-cites-otherwise"
+audit = 0
+issue = 100
+goal = "A document whose numbered list is cited with '[N]' takes no superscript for a citation: its superscripts name fewer than half of the entries, so 'Fläche²', 'sigma²' and 'Meter' with a raised 2 are read as before (decided by the lead session, 1 Dec 2026, #100)."
+language = "de"
+blocks = [
+    { kind = "heading", text = "1 Einleitung" },
+    { kind = "paragraph", text = "Die Ergebnisse gelten [1, 2]. Die Fläche² und die Varianz sigma² wuchsen [3]." },
+    { kind = "paragraph", runs = ["Sie misst 5 Meter", { sup = "2" }, "."] },
+    { kind = "heading", text = "Literatur" },
+    { kind = "paragraph", text = "[1] Doe, J. Studie eins. 2020." },
+    { kind = "paragraph", text = "[2] Doe, J. Studie zwei. 2020." },
+    { kind = "paragraph", text = "[3] Doe, J. Studie drei. 2020." },
+    { kind = "paragraph", text = "[4] Doe, J. Studie vier. 2020." },
+    { kind = "paragraph", text = "[5] Doe, J. Studie fünf. 2020." },
+    { kind = "paragraph", text = "[6] Doe, J. Studie sechs. 2020." },
+]
+sections = [
+    { title = "1 Einleitung", level = 1, start = 0, end = 3 },
+    { title = "Literatur", level = 1, start = 3, end = 10 },
+]
+expected = [
+    "1 Einleitung",
+    "Die Ergebnisse gelten. Die Fläche² und die Varianz sigma² wuchsen.",
+    "Sie misst 5 Meter2.",
+]
+
+[[case]]
+id = "de-superscript-exponents-stay-where-the-document-cites-by-superscript"
+audit = 0
+issue = 100
+goal = "In a document that cites its numbered list by superscript, an exponent after a unit's name or a maths function is read as before ('5 Meter²', 'sin² x', 'cos' and a raised 2), while the citation '¹⁻⁴' goes (decided by the lead session, 1 Dec 2026, #100)."
+language = "de"
+blocks = [
+    { kind = "heading", text = "1 Einleitung" },
+    { kind = "paragraph", text = "Lärm stört den Schlaf.¹⁻⁴ Die Fläche misst 5 Meter² und sin² x." },
+    { kind = "paragraph", runs = ["Sie gilt für cos", { sup = "2" }, " θ."] },
+    { kind = "heading", text = "Literatur" },
+    { kind = "paragraph", text = "1. Doe, J. Eine erste Studie. Z. Beispiele 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Roe, R. Eine zweite Studie. Z. Beispiele 2, 10–19 (2021)." },
+    { kind = "paragraph", text = "3. Poe, E. Eine dritte Studie. Z. Beispiele 3, 20–29 (2022)." },
+    { kind = "paragraph", text = "4. Loe, L. Eine vierte Studie. Z. Beispiele 4, 30–39 (2023)." },
+]
+sections = [
+    { title = "1 Einleitung", level = 1, start = 0, end = 3 },
+    { title = "Literatur", level = 1, start = 3, end = 8 },
+]
+expected = [
+    "1 Einleitung",
+    "Lärm stört den Schlaf. Die Fläche misst 5 Meter² und sin² x.",
+    "Sie gilt für cos2 θ.",
+]
+
+[[case]]
 id = "de-citations-no-citation-stays"
 audit = 0
 issue = 101

@@ -1628,20 +1628,33 @@ def test_years_joined_by_a_semicolon_after_a_name_go_where_one_is_an_edition_pai
 # ---- superscript citations (#100) ---------------------------------------------------------
 
 
+_RAISED = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
+
+
+def _citing_all(entries: int) -> str:
+    """A paragraph that cites every entry by superscript, so the document passes the gate."""
+    cited = "1" if entries == 1 else f"1-{entries}"
+    return f"Noise matters.{cited.translate(_RAISED).replace('-', '⁻')} Then more."
+
+
 def _with_list(
     blocks: list[Block | tuple[BlockKind, str]],
     entries: int | None,
     language: str = "en",
     tags: dict | None = None,
+    *,
+    backed: bool = True,
 ) -> Document:
     """The blocks, then a reference list: `entries` numbered entries, or author-year ones
-    when None."""
+    when None; `backed`, a paragraph before the list cites all of them by superscript."""
     heading = "References" if language == "en" else "Literatur"
     listed = (
         [f"{n}. Doe, J. Study {n}. J. Examples {n}, 1–9 (2020)." for n in range(1, entries + 1)]
         if entries is not None
         else ["Doe, J. (2020). A study. J. Examples 1, 1–9.", "Roe, R. (2021). A study."]
     )
+    if backed and entries:
+        blocks = [*blocks, (BlockKind.PARAGRAPH, _citing_all(entries))]
     every = [*blocks, (BlockKind.HEADING, heading), *((BlockKind.PARAGRAPH, e) for e in listed)]
     section = Section(heading, 1, len(blocks), len(every))
     return make_document(every, language, tags=tags or {}, sections=[section])
@@ -1695,6 +1708,17 @@ def test_a_superscript_citation_of_numbered_entries_goes_on_both_runs(
         "It grows with size² + 1, time³x and (a+b)² here.",
         "The ¹⁴C and Ca²⁺ levels rose on the 1ˢᵗ day.",
         "It grows¹²‚ here.",  # an odd mark after it
+        # maths functions and spelled-out Greek letters
+        "It runs in O(n log² n) time; sin² x plus cos² x is one.",
+        "It is tanh² x, arctan² x, Sinh² x, exp² x and erf² x.",
+        "A chi² test of sigma² and Sigma² and theta² here.",
+        "It is det² A, max² x and dim² V here.",
+        # a unit's name in full
+        "It spans 5 metres² or 3 seconds³ and 2 square metres² here.",
+        "It spans 5 meters² here.",
+        # superscripts joined by a comma and a space are one list: 13 is no entry
+        "It was shown before¹, ¹³ and more.",
+        "It was shown before¹, 12 and more.",  # joined to a plain number
     ],
 )
 def test_a_superscript_that_stands_as_no_citation_reads_as_without_a_list(printed: str) -> None:
@@ -1702,6 +1726,65 @@ def test_a_superscript_that_stands_as_no_citation_reads_as_without_a_list(printe
     unnumbered = _read_twice(_with_list([(BlockKind.PARAGRAPH, printed)], None))
     assert numbered == unnumbered
     assert numbered[0] == numbered[1]
+
+
+@pytest.mark.parametrize(
+    ("language", "printed"),
+    [
+        ("de", "Die Varianz sigma² und sin² x und 5 Meter² und 3 Sekunden³ hier."),
+        ("de", "Es gilt log² n und die Fläche misst 2 Quadratmeter² hier."),
+    ],
+)
+def test_a_german_exponent_after_a_function_or_a_unit_name_stays(
+    language: str, printed: str
+) -> None:
+    context = StepContext(language)
+    numbered = _read_twice(_with_list([(BlockKind.PARAGRAPH, printed)], 12, language), context)
+    unnumbered = _read_twice(_with_list([(BlockKind.PARAGRAPH, printed)], None, language), context)
+    assert numbered == unnumbered
+    assert numbered[0] == numbered[1]
+
+
+@pytest.mark.parametrize(
+    ("entries", "said"),
+    [
+        (5, "Shown before.¹ Then more, as in lux²."),  # 2 of 5 named: under half
+        (12, "Shown before.¹ Then more, as in lux²."),
+        (4, "Shown before. Then more, as in lux."),  # 2 of 4: the residual risk (#100)
+        (2, "Shown before. Then more, as in lux."),
+    ],
+)
+def test_superscripts_go_only_where_they_name_half_of_the_list_or_more(
+    entries: int, said: str
+) -> None:
+    printed = "Shown before.¹ Then more, as in lux²."
+    document = _with_list([(BlockKind.PARAGRAPH, printed)], entries, backed=False)
+    assert _read_twice(document) == (said, said)
+
+
+@pytest.mark.parametrize(
+    ("runs", "said"),
+    [
+        (["It was shown before.", "12 ", "Then more."], "It was shown before. Then more."),
+        (["It was shown before", " 12 ", "and more."], "It was shown before and more."),
+        (["It was shown before", " 12", " and more."], "It was shown before and more."),
+        (["It was shown before", " 12 ", ", and more."], "It was shown before, and more."),
+        (["It was shown in language", " 5", "."], "It was shown in language."),
+        (["It was shown before", "1", ", ", "2", " and more."], "It was shown before and more."),
+        (["It was seen then", "1", ", ", "13", " and more."], "It was seen then1, 13 and more."),
+    ],
+)  # fmt: skip
+def test_a_raised_citation_keeps_one_space_between_the_words_around_it(
+    runs: list[str], said: str
+) -> None:
+    text, tags, at = "", [], 0
+    for number, run in enumerate(runs):
+        if number % 2:
+            tags.append((at, at + len(run), "sup"))
+        text += run
+        at += len(run)
+    document = _with_list([(BlockKind.PARAGRAPH, text)], 12, tags={0: tags})
+    assert _read_twice(document) == (said, said)
 
 
 def test_a_superscript_citation_is_one_edit_whose_reason_names_it() -> None:
@@ -1732,6 +1815,7 @@ def test_a_raised_run_and_its_white_space_go_and_a_footnote_on_its_page_wins() -
 def test_a_note_on_another_page_leaves_the_citation_alone() -> None:
     blocks: list[Block | tuple[BlockKind, str]] = [
         (BlockKind.PARAGRAPH, "Noise matters.3 Then more."),
+        (BlockKind.PARAGRAPH, _citing_all(3)),
         Block(BlockKind.FOOTNOTE, "3 Translated.", label="3"),
         (BlockKind.HEADING, "References"),
         *((BlockKind.PARAGRAPH, f"{n}. Doe, J. Study. 2020.") for n in (1, 2, 3)),
@@ -1739,8 +1823,8 @@ def test_a_note_on_another_page_leaves_the_citation_alone() -> None:
     document = make_document(
         blocks,
         tags={0: [(14, 15, "sup")]},
-        sections=[Section("References", 1, 2, 6)],
-        pages={1: 2, 2: 2, 3: 2, 4: 2, 5: 2},
+        sections=[Section("References", 1, 3, 7)],
+        pages={2: 2, 3: 2, 4: 2, 5: 2, 6: 2},
     )
     assert _read_twice(document) == ("Noise matters. Then more.",) * 2
 
@@ -1754,7 +1838,7 @@ def test_superscript_citations_follow_the_citations_switch() -> None:
     off = DEFAULT_SWITCHED_OFF | {Category.CITATIONS}
     assert _read_twice(document, EN, off) == ("Shown before.¹² Then more.",) * 2
     assert superscript_citations(document, StepContext("en", switched_off=off)) == {}
-    assert superscript_citations(document, EN) == {0: [(13, 15)]}
+    assert superscript_citations(document, EN)[0] == [(13, 15)]
 
 
 @pytest.mark.parametrize(
@@ -1797,12 +1881,17 @@ def test_a_markdown_numbered_list_counts_and_its_superscripts_go(tmp_path: Path)
 
 
 _SUPERSCRIPTS = st.sampled_from(
-    ["¹", "¹²", "¹,³", "¹˒³", "²⁻⁴", "²–⁴", "¹⁴", "²⁺", "ˢᵗ", "³⁻¹", "¹,", "⁰", "¹²³⁴⁵"]
-)
+    ["¹", "¹²", "¹,³", "¹˒³", "²⁻⁴", "²–⁴", "¹⁴", "²⁺", "ˢᵗ", "³⁻¹", "¹,", "⁰", "¹²³⁴⁵", "¹, ²",
+     "², ¹³"]
+)  # fmt: skip
 _PIECES = st.sampled_from(
     ["noise", "matters", "et al.", "x", "10", "cm", "(", ")", "=", "+", ".", ",", "“", "”",
-     "Smith", "items", "5", "CI", "per", "Mpc"]
+     "Smith", "items", "5", "CI", "per", "Mpc", "rate", "lux", "log", "sin", "metres",
+     "Carbon", "sigma", "and", ", "]
 )  # fmt: skip
+_RAISED_RUNS = st.sampled_from(
+    ["1", "12", "1,3", "2–4", " 5", "3", "1-3,5", "2", " 12 ", "12 ", " 2", "1, 2", ", "]
+)
 
 
 @st.composite
@@ -1815,7 +1904,7 @@ def _superscript_texts(draw: st.DrawFn) -> tuple[str, list[tuple[int, int, str]]
         elif draw(st.booleans()):
             text += draw(_SUPERSCRIPTS)
         else:
-            run = draw(st.sampled_from(["1", "12", "1,3", "2–4", " 5", "3", "1-3,5"]))
+            run = draw(_RAISED_RUNS)
             tags.append((len(text), len(text) + len(run), "sup"))
             text += run
     return text, tags
@@ -1826,26 +1915,28 @@ def _superscript_texts(draw: st.DrawFn) -> tuple[str, list[tuple[int, int, str]]
     st.sampled_from([None, 0, 1, 4, 12]),
     st.sampled_from(["en", "de"]),
     st.booleans(),
+    st.booleans(),
 )
-@example(("It was shown before.¹² Then", []), 12, "en", False)
+@example(("It was shown before.¹² Then", []), 12, "en", False, True)
 # superscript digits joined by a comma to a raised run: one citation, which a second run, with
 # no run tags, would cut after the comma (found by this property under the nightly profile)
-@example((" noise¹,12", [(8, 10, "sup")]), 1, "en", False)
+@example((" noise¹,12", [(8, 10, "sup")]), 1, "en", False, True)
 def test_superscript_citations_keep_the_contract_and_read_the_same_on_a_second_run(
     case: tuple[str, list[tuple[int, int, str]]],
     entries: int | None,
     language: str,
     noted: bool,
+    backed: bool,
 ) -> None:
     """No crash, valid edit spans, nothing more to do on the step's own output, and the
-    whole chain reading the same on a second run, with a numbered list or none, and with a
-    note labelled 3 on the page or none."""
+    whole chain reading the same on a second run, with a numbered list or none, cited by
+    superscript elsewhere or not, and with a note labelled 3 on the page or none."""
     text, tags = case
     assume(text.strip())
     blocks: list[Block | tuple[BlockKind, str]] = [(BlockKind.PARAGRAPH, text)]
     if noted:
         blocks.append(Block(BlockKind.FOOTNOTE, "3 A note.", label="3"))
-    document = _with_list(blocks, entries, language, tags={0: tags})
+    document = _with_list(blocks, entries, language, tags={0: tags}, backed=backed)
     check_text_step(STEP, [document], allow_ask=False)
     first, second = _read_twice(document, StepContext(language))
     assert first == second, (text, tags, first, second)
