@@ -44,8 +44,13 @@ counts only after the author line: once a mark after a name (or a footnote mark 
 name) has been seen in the title block, so a title's "¹³CO and C¹⁸O" keeps its mass
 numbers (#448). The title's note mark, the one mark after a name in the first paragraph and
 glued to its last word, opens no author line when a later paragraph holds an author mark, so
-a subtitle's "¹³CO" keeps its mass number (#586). Numbers printed in the text's own size are
-read ("1 Center for Neural Science"): nothing tells them from a number in the text.
+a subtitle's "¹³CO" keeps its mass number (#586). Affiliation numbers printed in the text's
+own size (JOSS: "1 Center for Neural Science") go only where the author line vouches for
+them (#431): in the paragraphs right after a paragraph whose marks after names the step
+removed, a number opening the first of them, and each one after it that stands alone before
+a capitalised word (or at a paragraph's end, before a paragraph that opens with one), when
+those numbers are the marks' numbers, each once and in ascending order, the whole list
+found. Any other number in the title block ("2 participants") is read.
 """
 
 from __future__ import annotations
@@ -408,6 +413,10 @@ _NAME_END = re.compile(r"[^\W\d_]{2,}\Z")
 _AFTER_NAME = re.compile(r"\Z|[\s,;\u2217*\u2020\u2021\u00a7\u00b6]")
 # an affiliation after the mark: a capital, after at most one space ("¹Meta AI", "² Univ")
 _AFFILIATION = re.compile(r" ?([^\W\d_]{2,})")
+# an affiliation number in the text's own size stands alone between white space ("1 Center")
+_NUMBER_TOKEN = re.compile(r"(?<!\S)[0-9]{1,3}(?!\S)")
+# the word after it, past the white space, or opening the next paragraph
+_CAPITALISED = re.compile(r"\s*([^\W\d_]{2,})")
 # the chemical elements whose symbol has two letters: a raised number before one is its mass
 # number ("⁸⁷Rb", "³He"), not an affiliation's mark (#436, D-57); a symbol
 # of one letter ("¹H", "¹⁸F-FDG") is already too short for an affiliation
@@ -445,6 +454,7 @@ class AffiliationMarkStep(TextStep):
         authors = False  # affiliations follow the authors (#448)
         title_block = list(_title_block(document, items))
         title_note = _title_note(document, items, title_block, footnote_marks)
+        named: dict[int, list[str]] = {}  # author line -> the marks after names it removed
         for index in title_block:
             block = document.blocks[index]
             # a footnote mark stays with the footnotes step, which introduces its note
@@ -459,14 +469,16 @@ class AffiliationMarkStep(TextStep):
             for start, end in _raised_marks(items, block, taken):
                 if noted and noted[0][0] < start:
                     authors = True
+                mark = block.text[start:end].strip()
                 if _after_name(block.text, start, end):
                     # a title's note mark is no author's, so it opens no author line (#586)
-                    authors = authors or (index, start) != title_note
+                    if (index, start) != title_note:
+                        authors = True
+                        named.setdefault(index, []).append(mark)
                 elif not (
                     authors and _before_affiliation(block.text, start, end, start in line_starts)
                 ):
                     continue
-                mark = block.text[start:end].strip()
                 start, end = removed_span(block.text, start, end)
                 edits.append(
                     Edit(
@@ -477,6 +489,23 @@ class AffiliationMarkStep(TextStep):
                     )
                 )
             authors = authors or bool(noted)
+        for author_line, marks in named.items():
+            following = title_block[title_block.index(author_line) + 1 :]
+            numbers = sorted({int(n) for mark in marks for n in re.findall(r"[0-9]+", mark)})
+            for index, start, end in _affiliation_numbers(
+                document, items, following, numbers, footnote_marks
+            ):
+                text = document.blocks[index].text
+                number = text[start:end]
+                start, end = removed_span(text, start, end)
+                edits.append(
+                    Edit(
+                        Span(index, start, end),
+                        EditKind.REMOVE,
+                        reason=f'affiliation number "{number}" is not read',
+                        step=self.id,
+                    )
+                )
         return edits
 
 
@@ -673,6 +702,53 @@ def _before_affiliation(text: str, start: int, end: int, line_start: bool) -> bo
     if not at_start or affiliation is None or affiliation[1] in ELEMENTS:
         return False
     return affiliation[1][0].isupper()
+
+
+def _affiliation_numbers(
+    document: Document,
+    items: Mapping[str, tuple[Page, Item]],
+    following: list[int],
+    numbers: list[int],
+    footnote_marks: Mapping[int, Collection[tuple[int, int]]],
+) -> list[tuple[int, int, int]]:
+    """Where the affiliation numbers set in the text's own size stand, as (block, start, end),
+    in the title-block paragraphs `following` an author line whose marks hold `numbers`
+    (#431): the first opens the first paragraph, and each stands alone before a capitalised
+    word, or at a paragraph's end before a paragraph that opens with one ("Australia 3" and
+    "ELEKTA Pty Ltd"). None unless every number is found, in order, each paragraph holding
+    one, and no other number stands so, nor any raised or footnote mark: a number the author
+    line does not vouch for is read, as a number in a sentence is (D-57)."""
+    found: list[tuple[int, int, int]] = []
+    wanted = iter(numbers)
+    number = next(wanted, None)
+    for position, index in enumerate(following):
+        if number is None:
+            break
+        text = document.blocks[index].text
+        taken = footnote_marks.get(index, [])
+        marks = [*taken, *_raised_marks(items, document.blocks[index], taken)]
+        after = following[position + 1] if position + 1 < len(following) else None
+        opening = document.blocks[after].text if after is not None else ""
+        here = 0
+        for token in _NUMBER_TOKEN.finditer(text):
+            start, end = token.span()
+            if any(s < end and start < e for s, e in marks):
+                return []
+            word = _CAPITALISED.match(text, end)
+            if word is None and not text[end:].strip():
+                word = _CAPITALISED.match(opening)
+            if word is None or not word[1][0].isupper():
+                continue
+            if int(token[0]) != number or (not found and text[:start].strip()):
+                return []
+            found.append((index, start, end))
+            here += 1
+            number = next(wanted, None)
+            if number is None:
+                break
+        if not here:
+            return []
+    return found if number is None else []
 
 
 class FootnotePlaceStep(TextStep):
