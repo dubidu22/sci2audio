@@ -417,6 +417,17 @@ _AFFILIATION = re.compile(r" ?([^\W\d_]{2,})")
 _NUMBER_TOKEN = re.compile(r"(?<!\S)[0-9]{1,3}(?!\S)")
 # the word after it, past the white space, or opening the next paragraph
 _CAPITALISED = re.compile(r"\s*([^\W\d_]{2,})")
+# the word before a number that may be the real affiliation number after the list's end
+_LAST_WORD = re.compile(r"[^\W\d_]+\Z")
+# a number before a month is a date's day ("15 February 2022", "26. Mai"), English and German
+# fmt: off
+_MONTHS = frozenset({
+    "January", "February", "March", "April", "May", "June", "July", "August", "September",
+    "October", "November", "December", "Januar", "Februar", "März", "Juni", "Juli", "Mai",
+    "Oktober", "Dezember", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Sept",
+    "Oct", "Nov", "Dec", "Okt", "Dez",
+})
+# fmt: on
 # the chemical elements whose symbol has two letters: a raised number before one is its mass
 # number ("⁸⁷Rb", "³He"), not an affiliation's mark (#436, D-57); a symbol
 # of one letter ("¹H", "¹⁸F-FDG") is already too short for an affiliation
@@ -741,42 +752,47 @@ def _affiliation_numbers(
             here += 1
             number = next(wanted, None)
             if number is None:
-                return found if _list_ends(texts[position:], end) else []
+                return found if _list_ends(texts[position:], end, set(numbers)) else []
         if not here:
             return []
     return []
 
 
-def _stands(text: str, end: int, opening: str) -> bool:
-    """The number ending at `end` stands as an affiliation's: before a capitalised word, or
-    at the paragraph's end before a paragraph (`opening`) that opens with one."""
+def _word_after(text: str, end: int, opening: str) -> str | None:
+    """The capitalised word after the number ending at `end`, or opening the next paragraph
+    (`opening`) when the number ends its own; None when no such word follows."""
     word = _CAPITALISED.match(text, end)
     if word is None and not text[end:].strip():
         word = _CAPITALISED.match(opening)
-    return word is not None and word[1][0].isupper()
+    return word[1] if word is not None and word[1][0].isupper() else None
 
 
-def _list_ends(texts: list[str], end: int) -> bool:
-    """No number stands as an affiliation's after the list's last one, which ends at `end`
-    in `texts[0]`: not in the rest of its affiliation (the rest of its paragraph, and the
-    next paragraph too when that number ends its own), and not at the start of the paragraph
-    after it. Else a building number ("Building 2 Example Street") was taken for the last
-    affiliation's number, and the list is not the one the author line vouches for."""
-    rest = [(0, end)]
-    if not texts[0][end:].strip() and len(texts) > 1:
-        rest.append((1, 0))  # the last affiliation opens the next paragraph
-    for position, at in rest:
+def _stands(text: str, end: int, opening: str) -> bool:
+    """The number ending at `end` stands as an affiliation's: before a capitalised word, or
+    at the paragraph's end before a paragraph (`opening`) that opens with one."""
+    return _word_after(text, end, opening) is not None
+
+
+def _list_ends(texts: list[str], end: int, numbers: Collection[int]) -> bool:
+    """No number of the marks stands as an affiliation's anywhere after the list's last one,
+    which ends at `end` in `texts[0]`, up to the title block's end: at a paragraph's start,
+    or after a comma, a semicolon or a capitalised word, where the real affiliation number
+    stands when a building or house number ("Building 2 Example Street") was taken for it.
+    Then the list is not the one the author line vouches for. A number after a lower-case
+    word ("and 1 Panel") stands in a sentence, and one before a month in a date ("15
+    February 2022"), so neither counts."""
+    for position, text in enumerate(texts):
         opening = texts[position + 1] if position + 1 < len(texts) else ""
-        for token in _NUMBER_TOKEN.finditer(texts[position], at):
-            if _stands(texts[position], token.end(), opening):
+        for token in _NUMBER_TOKEN.finditer(text, end if position == 0 else 0):
+            if int(token[0]) not in numbers:
+                continue
+            word = _word_after(text, token.end(), opening)
+            if word is None or word in _MONTHS:
+                continue
+            before = text[: token.start()].rstrip()
+            last = _LAST_WORD.search(before)
+            if not before or before[-1] in ",;" or (last is not None and last[0][0].isupper()):
                 return False
-    after = len(rest)
-    if after < len(texts):
-        text = texts[after]
-        opening = texts[after + 1] if after + 1 < len(texts) else ""
-        token = _NUMBER_TOKEN.match(text, len(text) - len(text.lstrip()))
-        if token and _stands(text, token.end(), opening):
-            return False
     return True
 
 
