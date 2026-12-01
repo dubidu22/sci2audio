@@ -285,6 +285,10 @@ _DATE_JOIN = r"(?:\s*[‒–—−-]\s*|\s+(?:to|minus)\s+)"
 _DATES_JOINED = re.compile(_DATE_JOIN)
 _NUMBER_JOINED_BEFORE = re.compile(r"\d" + _DATE_JOIN + r"\Z")
 _NUMBER_JOINED_AFTER = re.compile(_DATE_JOIN + r"\.?\d")
+# a number right before a slash date: the rules read what it ends ("1/2" as "1 out of 2")
+# otherwise before a number than before a word, so whether the date reads would depend on
+# the run; in figures on both runs, it keeps the date as printed
+_NUMBER_BEFORE_DATE = re.compile(r"\d\s+\Z")
 
 # --- N10 grouped digits ----------------------------------------------------------------------
 _GROUPED = re.compile(
@@ -535,7 +539,10 @@ def _slash_date_words(text: str, match: re.Match[str], month_first: bool) -> str
     if not 1 <= month <= 12 or not 1 <= day <= calendar.monthrange(year, month)[1]:
         return None  # "13/13/2019", "29/02/2019": no date
     before, after = _signs_beside()
-    if before.search(text_before(text, match.start())) or after.match(text, match.end()):
+    window = text_before(text, match.start())
+    if before.search(window) or after.match(text, match.end()):
+        return None
+    if _NUMBER_BEFORE_DATE.search(window):
         return None
     name = calendar.month_name[month]
     words = f"{name} {day}, {year}" if month_first else f"{day} {name} {year}"
@@ -560,11 +567,13 @@ def _read_otherwise_before(words: str, text: str, start: int, end: int) -> bool:
 @cache
 def _signs_beside() -> tuple[re.Pattern[str], re.Pattern[str]]:
     """A comparison or equals sign, or the statistics step's word for one, right before and
-    right after a slash date."""
+    right after a slash date; before it a minus sign too, or this step's word for one, since
+    the minus rule reads "minus" there only before a number ("−03/12/2019")."""
     said = sorted(set(words_of("statistics", "en").signs.values()), key=len, reverse=True)
     spoken = "|".join(map(re.escape, said))
+    minus = re.escape(words("en").signs["−"])
     return (
-        re.compile(rf"(?:[{_SIGNS_BESIDE}]|(?<!\w)(?:{spoken}))\s*\Z", re.IGNORECASE),
+        re.compile(rf"(?:[{_SIGNS_BESIDE}−‒]|(?<!\w)(?:{spoken}|{minus}))\s*\Z", re.IGNORECASE),
         re.compile(rf"\s*(?:[{_SIGNS_BESIDE}]|(?:{spoken})(?!\w))", re.IGNORECASE),
     )
 
