@@ -2527,6 +2527,19 @@ blocks = [
 expected = ["Kalte Atome", "Jana Rot, Anna Lee, und Bo Kim", "Institut für Physik", "KI Labor"]
 
 [[case]]
+id = "de-affiliation-numbers-a-building-number-before-the-last-affiliation"
+audit = 0
+issue = 431
+goal = "A building number that would complete the list of affiliation numbers in the text's own size, with the real one after it, leaves every number read as printed (#1496 review round 1)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Jana Rot", { sup = "1" }, ", Anna Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Universität Hamburg, Gebäude 2 Raum 3" },
+    { kind = "paragraph", text = "2 Universität Bremen" },
+]
+expected = ["Jana Rot, Anna Lee", "1 Universität Hamburg, Gebäude 2 Raum 3", "2 Universität Bremen"]
+
+[[case]]
 id = "de-notice-label-read-as-its-caption"
 audit = 0
 issue = 370
