@@ -29,4 +29,4 @@ How a change reaches `main` since the cutover (`docs/adr/0001-integration-branch
 - Find the commit by bisecting over the window with the failing tests (`.github/workflows/isolate.yml` for one system). Revert it; fix forward only when a one-line fix is plain from the log.
 - Comment on the draft while you work: a draft with no commit or comment for 60 minutes may be taken over. Mark it ready (`gh pr ready`), wait for the gate, merge it with the merge command.
 - The circuit breaker is open after a run that broke outside the tests, or after two red runs: then only a fix PR merges (label `integration-fix`, a line of its own `Fixes #N` naming an open `integration-red` issue). Every other PR waits.
-- Not an agent's to fix: an issue labelled `ready-for-human` (a job got no runner; `main` could not be moved), and a red `integration` with no `integration-red` issue. Tell Colin.
+- Not an agent's to fix: an issue labelled `ready-for-human` (a job got no runner, which for the macOS leg alone does not stop `main` from moving; `main` could not be moved), and a red `integration` with no `integration-red` issue. Tell Colin.

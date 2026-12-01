@@ -1,6 +1,10 @@
 """Says whether the circuit breaker on `integration` is open (docs/adr/0001).
 
     python3 .github/scripts/breaker.py
+    python3 .github/scripts/breaker.py --may-promote
+
+The second form is the promote job's: with RUN_ID in the environment it says whether this run
+may move `main`, and writes `promote=true` or `promote=false` to GITHUB_OUTPUT.
 
 In the gate, with PR_HEAD, PR_LABELS (a JSON list) and PR_FORK in the environment, it fails
 while the breaker is open unless the PR is a fix: labelled `integration-fix`, or from a branch
@@ -10,7 +14,8 @@ Open means: only a fix PR may merge into `integration`. The breaker opens when t
 run there broke outside the tests (nothing can be trusted until it builds again) or when the
 latest two were red, and closes with the next green run. Nothing is stored: the state is read
 from the finished runs each time, so it cannot stick open and needs no write permission. A run
-whose only trouble is a job GitHub never started gives no verdict and is looked past.
+whose only trouble is a job GitHub never started gives no verdict and is looked past; when
+that job is the macOS leg alone, the run is green.
 
 Counted are the finished runs of the full-run workflow on `integration` that a push or a run by
 hand started; a cancelled run says nothing about the code and is skipped. REPO and GH_TOKEN come
@@ -37,6 +42,29 @@ NO_VERDICT = ("cancelled", "skipped")
 # breaker reads closed: accepted, since by then a person is looking at the outage.
 LATEST = 100
 PASSED = ("success", "skipped", "neutral")
+# The one job a full run can do without when GitHub gives it no runner. macOS runners were
+# missing in nine full runs out of twelve on 30 Nov 2026, and main stood still through both
+# runs after the cutover; Colin decided that day that main then moves on Linux and Windows,
+# and the next run with a macOS runner tests what moved.
+SPARE = ("tests (macos-latest)",)
+CI_PASSED = "CI passed"
+REPORTED = "reported only"  # as in ci_passed.py: Firefox and WebKit, skipped off a PR
+# The legs a promotion without macOS must still see, so that a short answer of the API, or a
+# leg dropped from the matrix, cannot pass for a run that tested less.
+MUST_RUN = (
+    "tests (ubuntu-latest, 1/3)",
+    "tests (ubuntu-latest, 2/3)",
+    "tests (ubuntu-latest, 3/3)",
+    "tests (windows-latest)",
+    "tests (ubuntu-latest, py3.13)",
+    "browser (Linux, Chromium, 1/3)",
+    "browser (Linux, Chromium, 2/3)",
+    "browser (Linux, Chromium, 3/3)",
+    "lint and layers",
+    "licences",
+    "security",
+    "types (pyright)",
+)
 TRIES = 3  # reads of the API before giving up
 WAIT = 5  # seconds between them
 NO_USE = re.compile(r"HTTP 40[134]")  # not found, forbidden, unauthorised
@@ -131,6 +159,46 @@ def without_runner(jobs: list[Job]) -> list[str]:
     return [leaf(job["name"]) for job in jobs if leaf(job["name"]) not in AFTER and no_runner(job)]
 
 
+def blocking_without_runner(jobs: list[Job]) -> list[str]:
+    """The jobs without a runner that a run cannot do without: all but the macOS leg."""
+    return [name for name in without_runner(jobs) if name not in SPARE]
+
+
+def may_promote(jobs: list[Job], attempt: int = 1) -> tuple[bool, str]:
+    """May a finished full run move `main`? This is the one barrier in front of `main`, so it
+    says yes only to what it can see whole.
+
+    Without the macOS exception it is the rule "CI passed" already holds: that job is there
+    and succeeded. With it, every job the run must have is there, each one but the macOS leg
+    succeeded, and that leg never got a runner; and it is the run's first attempt, since a
+    leg cancelled by a person while it waited looks the same and a rerun of this job alone
+    would then promote a cancelled run.
+    """
+    named = {leaf(job["name"]): job for job in jobs}
+    passed = named.get(CI_PASSED)
+    if passed is None or passed["status"] != "completed":
+        return False, f"the job {CI_PASSED!r} has not finished or is not listed"
+    missing = [name for name in MUST_RUN if name not in named]
+    if missing:
+        return False, f"these jobs are not listed: {', '.join(missing)}"
+    spared = [name for name in without_runner(jobs) if name in SPARE]
+    if not spared:
+        if passed["conclusion"] == "success":
+            return True, "every job passed"
+        return False, f"{CI_PASSED!r} did not succeed"
+    if attempt != 1:
+        return False, "a rerun does not promote without the macOS leg"
+    for name, job in named.items():
+        if name in AFTER or name in spared:
+            continue
+        skipped_by_design = job["conclusion"] == "skipped" and REPORTED in name
+        if job["status"] != "completed" or not (
+            job["conclusion"] == "success" or skipped_by_design
+        ):
+            return False, f"{name} did not pass: {job['status']}, {job['conclusion']}"
+    return True, f"every job passed but {', '.join(spared)}, which got no runner"
+
+
 def failed_jobs(jobs: list[Job]) -> list[str]:
     """The jobs that did not pass, by their own names. A job cancelled while it ran counts, and
     so does one that has not finished when it is read: its result is not known to be good. A
@@ -157,7 +225,8 @@ def verdict(run: Run, jobs_of: Callable[[object], list[Job]]) -> tuple[str, list
     such a run counts as green here. A red run that started no job at all, as with a workflow
     file GitHub cannot read, is broken. A run whose only trouble is a job that got no runner
     gives no verdict: it was not fully tested, so it is not green and promotes nothing, and
-    nothing in the code failed, so it is not red either.
+    nothing in the code failed, so it is not red either. The macOS leg is the exception
+    (SPARE): without it the run is green and moves `main`.
     """
     if run["conclusion"] == "success":
         return "green", []
@@ -170,7 +239,7 @@ def verdict(run: Run, jobs_of: Callable[[object], list[Job]]) -> tuple[str, list
         return "broken", outside
     if failed:
         return "red", failed
-    unstarted = without_runner(jobs)
+    unstarted = blocking_without_runner(jobs)
     return ("none", unstarted) if unstarted else ("green", [])
 
 
@@ -211,7 +280,32 @@ def admits(is_open: bool, labels: list[str], head: str, fork: bool) -> bool:
     return not is_open or FIX in labels or (head.startswith(PREFIX) and not fork)
 
 
+def promotion() -> None:
+    """For the promote job. It never fails the job for a run that may not promote: that is
+    no failure of the promotion, and the job's other steps look at the output. A job that
+    just ended can still read as running for a moment, so a no is asked again."""
+    repo, run_id = os.environ["REPO"], os.environ["RUN_ID"]
+    attempt = int(os.environ.get("RUN_ATTEMPT") or 1)
+    for tried in range(1, TRIES + 1):
+        allowed, why = may_promote(fetch_jobs(repo, run_id), attempt)
+        if allowed or tried == TRIES:
+            break
+        time.sleep(WAIT)
+    print(f"{'promote' if allowed else 'do not promote'}: {why}")
+    for name in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"):
+        path = os.environ.get(name)
+        if path:
+            with open(path, "a", encoding="utf-8") as file:
+                line = (
+                    f"promote={'true' if allowed else 'false'}" if name == "GITHUB_OUTPUT" else why
+                )
+                file.write(line + "\n")
+
+
 def main() -> None:
+    if sys.argv[1:] == ["--may-promote"]:
+        promotion()
+        return
     is_open, why = read(os.environ["REPO"])
     print(f"{'open' if is_open else 'closed'}: {why}")
     if "PR_HEAD" in os.environ:

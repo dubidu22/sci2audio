@@ -5,6 +5,7 @@ so a cancelled run, a PR run or a run on another branch never opens or closes it
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 
 import pytest
@@ -135,14 +136,171 @@ def test_a_job_cancelled_while_it_ran_is_a_failure() -> None:
     assert BREAKER.without_runner([ran]) == []
 
 
+WINDOWS_NO_RUNNER = NO_RUNNER | {"name": "full run / tests (windows-latest)"}
+ALL_PASSED = [job("full run / lint and layers", "success"), job("full run / CI passed")]
+
+
 def test_runs_that_only_lacked_a_runner_never_open_the_breaker() -> None:
     """Two runner outages in a row would otherwise close integration with nothing to fix."""
-    only = [NO_RUNNER, job("full run / CI passed")]
+    only = [WINDOWS_NO_RUNNER, job("full run / CI passed")]
     assert state([run(3, "failure"), run(2, "failure"), run(1, "success")], only)[0] is False
 
 
+def test_a_run_that_lacked_only_the_macos_runner_is_green() -> None:
+    """Decided on 30 Nov 2026: macOS runners were missing in most full runs that day, and
+    main stood still. Without that one leg the run still moves main and closes the breaker."""
+    jobs = [NO_RUNNER, *ALL_PASSED]
+    assert BREAKER.verdict(run(2, "failure"), lambda _id: jobs) == ("green", [])
+    is_open, why = state([run(2, "failure"), run(1, "failure")], jobs)
+    assert (is_open, why) == (False, "run 2 is green")
+
+
+def full_run(**changes: dict[str, object] | None) -> list[dict[str, object]]:
+    """The jobs of a green full run as GitHub lists them; `changes` replaces a job by its own
+    name, or drops it with None."""
+    names = [*BREAKER.MUST_RUN, "tests (macos-latest)", "web paths", "CI passed"]
+    jobs = {
+        name: job(f"full run / {name}", "success") | {"runner_id": 7, "steps": [{}]}
+        for name in names
+    }
+    jobs["reported"] = job("full run / browser (Linux, x, 1/2, reported only)", "skipped")
+    for name, change in changes.items():
+        if change is None:
+            del jobs[name]
+        else:
+            jobs[name] = jobs[name] | change
+    return [*jobs.values(), job("report", None) | {"status": "in_progress"}]
+
+
+MACOS = "tests (macos-latest)"
+NO_MACOS_RUNNER = {MACOS: NO_RUNNER, "CI passed": {"conclusion": "failure"}}
+
+
+def test_a_full_run_may_promote_when_every_job_passed() -> None:
+    assert BREAKER.may_promote(full_run()) == (True, "every job passed")
+
+
+def test_a_full_run_may_promote_without_the_macos_leg_when_it_got_no_runner() -> None:
+    allowed, why = BREAKER.may_promote(full_run(**NO_MACOS_RUNNER))
+    assert allowed is True
+    assert "tests (macos-latest), which got no runner" in why
+
+
+@pytest.mark.parametrize(
+    "jobs",
+    [
+        [],
+        [job("full run / CI passed", "failure"), job("report"), job("promote")],
+        [NO_RUNNER, job("full run / CI passed", "failure")],
+    ],
+)
+def test_a_run_whose_jobs_are_not_all_listed_never_promotes(jobs: list[dict[str, object]]) -> None:
+    """The barrier in front of main says yes only to what it can see whole: an empty or short
+    answer of the API is not a run in which every job passed."""
+    assert BREAKER.may_promote(jobs)[0] is False
+
+
+def test_ci_passed_must_have_finished_and_be_listed() -> None:
+    assert BREAKER.may_promote(full_run(**{"CI passed": None}))[0] is False
+    running = {"status": "in_progress", "conclusion": None}
+    assert BREAKER.may_promote(full_run(**{"CI passed": running}))[0] is False
+
+
+def test_without_the_macos_exception_the_answer_is_ci_passeds() -> None:
+    assert BREAKER.may_promote(full_run(**{"CI passed": {"conclusion": "failure"}}))[0] is False
+
+
+@pytest.mark.parametrize(
+    "name", ["tests (windows-latest)", "tests (ubuntu-latest, 2/3)", "licences"]
+)
+def test_a_missing_leg_stops_a_promotion_without_macos(name: str) -> None:
+    allowed, why = BREAKER.may_promote(full_run(**NO_MACOS_RUNNER, **{name: None}))
+    assert allowed is False
+    assert name in why
+
+
+@pytest.mark.parametrize(
+    "state_of",
+    [
+        {"conclusion": "failure"},
+        {"conclusion": "skipped"},
+        {"conclusion": "neutral"},
+        {"conclusion": "cancelled"},
+        {"status": "in_progress", "conclusion": None},
+    ],
+)
+def test_without_macos_every_other_job_must_have_succeeded(state_of: dict[str, object]) -> None:
+    jobs = full_run(**NO_MACOS_RUNNER, **{"tests (windows-latest)": state_of})
+    allowed, why = BREAKER.may_promote(jobs)
+    assert allowed is False
+    assert "tests (windows-latest)" in why
+
+
+def test_no_other_job_may_be_missing_a_runner_for_a_promotion() -> None:
+    windows = NO_RUNNER | {"name": "full run / tests (windows-latest)"}
+    jobs = full_run(**{"tests (windows-latest)": windows, "CI passed": {"conclusion": "failure"}})
+    assert BREAKER.may_promote(jobs)[0] is False
+
+
+def test_a_macos_leg_that_ran_and_failed_or_was_cancelled_stops_the_promotion() -> None:
+    for conclusion in ("failure", "cancelled"):
+        jobs = full_run(
+            **{MACOS: {"conclusion": conclusion}, "CI passed": {"conclusion": "failure"}}
+        )
+        assert BREAKER.may_promote(jobs)[0] is False
+
+
+def test_a_rerun_never_promotes_without_macos() -> None:
+    """A leg a person cancelled while it waited looks like one without a runner; rerunning
+    the promote job alone would then promote a cancelled run."""
+    jobs = full_run(**NO_MACOS_RUNNER)
+    assert BREAKER.may_promote(jobs, attempt=1)[0] is True
+    allowed, why = BREAKER.may_promote(jobs, attempt=2)
+    assert allowed is False
+    assert "rerun" in why
+    assert BREAKER.may_promote(full_run(), attempt=2)[0] is True
+
+
+def test_the_promote_job_is_told_through_its_output_and_never_fails_on_a_no(
+    monkeypatch, tmp_path, capsys
+) -> None:
+    output = tmp_path / "output"
+    monkeypatch.setenv("REPO", "o/r")
+    monkeypatch.setenv("RUN_ID", "9")
+    monkeypatch.setenv("RUN_ATTEMPT", "1")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(sys, "argv", ["breaker.py", "--may-promote"])
+    answers = [
+        full_run(
+            **{
+                "tests (windows-latest)": {"conclusion": "failure"},
+                "CI passed": {"conclusion": "failure"},
+            }
+        )
+    ]
+    reads: list[int] = []
+
+    def fetch(_repo: str, _run: str) -> list[dict[str, object]]:
+        reads.append(1)
+        return answers[0]
+
+    monkeypatch.setattr(BREAKER, "fetch_jobs", fetch)
+    monkeypatch.setattr(BREAKER.time, "sleep", lambda _seconds: None)
+    BREAKER.main()
+    assert output.read_text(encoding="utf-8") == "promote=false\n"
+    assert capsys.readouterr().out.startswith("do not promote: ")
+    assert len(reads) == BREAKER.TRIES  # a no is asked again: a job may still read as running
+    answers[0] = full_run(**NO_MACOS_RUNNER)
+    BREAKER.main()
+    assert output.read_text(encoding="utf-8").endswith("promote=true\n")
+    monkeypatch.setenv("RUN_ATTEMPT", "2")
+    BREAKER.main()
+    assert output.read_text(encoding="utf-8").endswith("promote=false\n")
+
+
 def test_a_run_that_lacked_a_runner_is_looked_past_for_the_two_red_runs() -> None:
-    jobs = {3: [NO_RUNNER], 2: TEST_FAILURE, 1: TEST_FAILURE}
+    jobs = {3: [WINDOWS_NO_RUNNER], 2: TEST_FAILURE, 1: TEST_FAILURE}
     runs = [run(3, "failure"), run(2, "failure"), run(1, "failure")]
     is_open, why = BREAKER.state(runs, lambda run_id: jobs[run_id])
     assert is_open is True
@@ -155,7 +313,7 @@ def test_a_missing_runner_beside_a_failing_test_is_a_red_run() -> None:
 
 
 def test_a_broken_build_stays_open_behind_runs_without_a_verdict() -> None:
-    jobs = {3: [NO_RUNNER], 2: [NO_RUNNER], 1: BROKEN_BUILD}
+    jobs = {3: [WINDOWS_NO_RUNNER], 2: [WINDOWS_NO_RUNNER], 1: BROKEN_BUILD}
     runs = [run(3, "failure"), run(2, "failure"), run(1, "failure")]
     is_open, why = BREAKER.state(runs, lambda run_id: jobs[run_id])
     assert is_open is True
@@ -186,7 +344,7 @@ def test_an_answer_github_would_repeat_is_not_asked_for_again() -> None:
 
 
 def test_only_runs_without_a_verdict_leave_the_breaker_closed() -> None:
-    is_open, why = state([run(1, "failure")], [NO_RUNNER])
+    is_open, why = state([run(1, "failure")], [WINDOWS_NO_RUNNER])
     assert is_open is False
     assert "says anything" in why
 

@@ -224,31 +224,57 @@ def test_a_cancelled_or_unfinished_job_is_never_a_green_run() -> None:
 
 
 MAC = "tests (macos-latest)"
+WINDOWS = "tests (windows-latest)"
 
 
 def test_a_job_that_got_no_runner_asks_the_owner_and_blames_no_commit() -> None:
     """Seen in three runs of the rehearsal (#1439): nothing in the code failed, so no fix agent is
     sent to bisect and nothing is closed as if the run were green."""
     open_ones = [issue(41, REPORT.mark(TEST))]
-    (action,) = plan(no_runner=[MAC], issues=open_ones, fix_prs=[50])
+    (action,) = plan(no_runner=[WINDOWS], issues=open_ones, fix_prs=[50])
     assert (action.kind, action.labels) == ("create", ("ready-for-human",))
     assert REPORT.NO_RUNNER_MARK in action.body
-    assert MAC in action.body
+    assert WINDOWS in action.body
     assert "Suspect window" not in action.body
     assert "abc1234" not in action.body
     assert "Nothing in the code failed" in action.body
 
 
-def test_a_second_run_without_a_runner_comments_on_the_one_issue() -> None:
+def test_a_run_that_lacked_only_the_macos_runner_is_green_and_says_main_moves_without_it() -> None:
+    """Decided on 30 Nov 2026: main then moves on Linux and Windows. The red issues and fix
+    PRs close as after any green run; the owner's issue says what was not tested."""
+    open_ones = [issue(41, REPORT.mark(TEST))]
+    actions = plan(no_runner=[MAC], issues=open_ones, fix_prs=[50])
+    assert [(a.kind, a.number) for a in actions] == [
+        ("close", 41),
+        ("close_pr", 50),
+        ("create", None),
+    ]
+    owner = actions[-1]
+    assert owner.labels == ("ready-for-human",)
+    assert "`main` moves without it" in owner.body
+    assert "did not move" not in owner.body
+
+
+def test_the_owners_issue_stays_open_until_a_run_had_every_runner() -> None:
     (first,) = plan(no_runner=[MAC])
     waiting = [issue(60, first.body, label="ready-for-human")]
     (again,) = plan(no_runner=[MAC], issues=waiting)
+    assert (again.kind, again.number) == ("comment", 60)
+    (done,) = plan(issues=waiting)
+    assert (done.kind, done.number) == ("close", 60)
+
+
+def test_a_second_run_without_a_runner_comments_on_the_one_issue() -> None:
+    (first,) = plan(no_runner=[WINDOWS])
+    waiting = [issue(60, first.body, label="ready-for-human")]
+    (again,) = plan(no_runner=[WINDOWS], issues=waiting)
     assert (again.kind, again.number) == ("comment", 60)
 
 
 def test_a_failing_test_beside_a_job_without_a_runner_gets_its_own_issue() -> None:
     """The missing runner is not a leg that failed without naming a test: no umbrella."""
-    actions = plan(failed={TEST}, failed_jobs=TESTS_JOB, no_runner=[MAC])
+    actions = plan(failed={TEST}, failed_jobs=TESTS_JOB, no_runner=[WINDOWS])
     assert [(a.kind, a.labels) for a in actions] == [
         ("create", ("integration-red", "ready-for-agent")),
         ("create", ("ready-for-human",)),
