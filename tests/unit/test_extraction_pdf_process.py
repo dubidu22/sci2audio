@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import operator
 import os
+import platform
 import signal
 import subprocess
 import sys
@@ -22,11 +23,13 @@ import time
 import tracemalloc
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from pdf_maker import dense_pdf, flate_bomb, one_page_pdf, raw_pdf, stream
 
+from sci2audio.core import Content
 from sci2audio.extraction import (
     ExtractionError,
     extract_pdf,
@@ -834,3 +837,107 @@ def test_a_paper_read_in_the_child_is_the_paper_read_here() -> None:
     assert labels[0] == "39"
     pages = tuple(replace(page, stated_label=s) for page, s in zip(here.pages, labels, strict=True))
     assert extract_pdf(PAPER) == replace(here, pages=pages)
+
+
+# ---- what a read costs (#356, docs/baseline.md) ----------------------------------------------
+
+ARSIWALLA = CORPUS / "arxiv2024-arsiwalla-qualia-meaning.pdf"
+COST_RUNS = 5  # after one warm-up, as the baseline's first row was measured
+
+
+def with_peak(work: Callable[..., object], *args: object) -> int:
+    """A child's work for the cost test: `work(*args)`, then the most memory the child held
+    meanwhile, as the watch reads it. On macOS the watch reads the resident memory of the
+    moment, so it is sampled here as often as the watch looks."""
+    peak = isolate.peak_memory()
+    done = threading.Event()
+
+    def sample() -> None:
+        nonlocal peak
+        while not done.wait(isolate._WATCH_SECONDS):
+            peak = max(peak, isolate.peak_memory())
+
+    sampler = threading.Thread(target=sample, daemon=True)
+    sampler.start()
+    try:
+        work(*args)
+    finally:
+        done.set()
+        sampler.join()
+    return max(peak, isolate.peak_memory())
+
+
+def timed(read: Callable[[], object]) -> tuple[object, list[float]]:
+    """The last result of `read` and the times of `COST_RUNS` runs after a warm-up (imports,
+    the disk cache, PDFium's first load)."""
+    result = read()
+    times = []
+    for _ in range(COST_RUNS):
+        start = time.perf_counter()
+        result = read()
+        times.append(time.perf_counter() - start)
+    return result, times
+
+
+def _mean(times: list[float]) -> float:
+    return sum(times) / len(times)
+
+
+def _spread(times: list[float]) -> str:
+    return f"{_mean(times):.2f} s ({min(times):.2f} to {max(times):.2f} s)"
+
+
+def _machine() -> str:
+    if sys.platform == "darwin":
+        system = f"macOS {platform.mac_ver()[0]}"
+    elif sys.platform == "win32":
+        system = f"Windows {platform.release()} ({platform.version()})"
+    else:
+        system = f"Linux {platform.release()}"
+    return f"{system}, {platform.machine()}, {os.cpu_count()} cores"
+
+
+@pytest.mark.slow
+@pytest.mark.timeout(900)
+def test_what_reading_a_paper_costs_here_and_in_the_child() -> None:
+    """Prints this machine's row of the baseline table "Reading a PDF in its own process",
+    ready to paste. Runners differ too much in speed to fail on a time, so only a read that
+    went wrong fails it. The child alone (`one child`) is timed too: since #41 `extract_pdf`
+    reads the page labels in a second child, which the table's first row did not have."""
+    data = ARSIWALLA.read_bytes()
+    here, here_times = timed(lambda: read_pdf(data, ARSIWALLA.name))
+    one, one_times = timed(lambda: pdf._isolated(pdf._read_file, str(ARSIWALLA)))
+    child, child_times = timed(lambda: extract_pdf(ARSIWALLA))
+    cover, cover_times = timed(lambda: extract_pdf_cover(ARSIWALLA))
+    limits = {name: getattr(pdf, name) for name in pdf._LIMITS}
+    peaks = [
+        isolate.run(
+            with_peak,
+            (work, str(ARSIWALLA), limits),
+            memory=pdf.MAX_MEMORY,
+            step_seconds=pdf.STEP_SECONDS,
+            readers=isolate.Readers(1),
+        )
+        for work in (pdf._read_file, pdf._cover_of_file)
+    ]
+    assert isinstance(here, Content)
+    assert one == here
+    assert isinstance(child, Content)
+    assert len(child.pages) == len(here.pages)
+    assert cover is not None
+    read_peak, cover_peak = peaks
+    assert isinstance(read_peak, int)
+    assert isinstance(cover_peak, int)
+
+    start = _mean(one_times) - _mean(here_times)
+    labels = _mean(child_times) - _mean(one_times)
+    commit = os.environ.get("GITHUB_SHA", "")[:12] or "this checkout"
+    print(
+        f"\n{ARSIWALLA.name}, {len(here.pages)} pages, mean of {COST_RUNS} runs after one"
+        f" warm-up; the child alone {_spread(one_times)}\n"
+        f"| {_machine()} | {_spread(here_times)} | {_spread(child_times)}, about {start:.2f} s"
+        f" to start the child and return the result and {labels:.2f} s for the page labels'"
+        f" child | {_mean(cover_times):.2f} s | {read_peak // MB} MB reading,"
+        f" {cover_peak // MB} MB for the cover | {datetime.now(UTC).date().isoformat()}"
+        f" | {commit} |"
+    )
