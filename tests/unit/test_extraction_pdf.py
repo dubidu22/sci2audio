@@ -4,7 +4,9 @@ Extraction records what the PDF holds and decides nothing; each test shows one t
 record faithfully. Broken and hostile PDFs are in `test_extraction_pdf_broken.py` (#5).
 """
 
+import ctypes
 import math
+import signal
 import threading
 import unicodedata
 from pathlib import Path
@@ -30,7 +32,7 @@ from pdf_maker import (
 )
 
 from sci2audio.core import Content, Metadata, OutlineEntry, Page, SourceFormat
-from sci2audio.extraction import extract_pdf, pdf, read_pdf, read_pdf_labels
+from sci2audio.extraction import extract_pdf, isolate, pdf, read_pdf, read_pdf_labels
 from sci2audio.extraction.pdf import (
     _GENERATED,
     _SPACE,
@@ -735,6 +737,43 @@ def test_a_table_pdfium_aborts_on_never_fails_the_file(
     content = extracted(tmp_path, 10, labels)
     assert [page.stated_label for page in content.pages] == expected
     assert [page.lines[0].text for page in content.pages] == [f"Page {n}" for n in range(1, 11)]
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGTRAP"), reason="Windows has no SIGTRAP")
+def test_a_pdfium_trap_ends_the_label_child_by_its_own_exit_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1442: a process that dies by PDFium's trap makes macOS open its crash reporter, on
+    every run of the suite and for a user who opens such a file. The label child leaves by
+    itself instead, with the signal's number as its exit code: the trap is SIGTRAP on arm64
+    and SIGILL on x86-64."""
+    codes: list[int | None] = []
+    exit_code = isolate._exit_code
+
+    def noted(child: object) -> int | None:
+        codes.append(exit_code(child))
+        return codes[-1]
+
+    monkeypatch.setattr(isolate, "_exit_code", noted)
+    content = extracted(tmp_path, 10, b"<< /Nums [0 << /S /A /St -52 >>] >>")
+    # killed by the signal, the code would be the signal's number below zero
+    assert codes in ([signal.SIGTRAP], [signal.SIGILL])
+    assert [page.stated_label for page in content.pages] == [""] * 10
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGTRAP"), reason="Windows has no SIGTRAP")
+def test_the_label_childs_work_called_here_leaves_a_trap_loud(tmp_path: Path) -> None:
+    """#1442: only a child of the runner leaves quietly. Where a test calls the child's work
+    itself, a trap in this process must still be seen."""
+    path = tmp_path / "labels.pdf"
+    path.write_bytes(outlined_pdf(2, (), labels=b"<< /Nums [0 << /S /r >>] >>"))
+    assert pdf._labels_of_file(str(path), {}, "0" * 64) == ()
+    isolate.leave_on_trap()
+    libc = ctypes.CDLL(None)
+    libc.signal.restype = ctypes.c_void_p
+    libc.signal.argtypes = [ctypes.c_int, ctypes.c_void_p]
+    # setting the default handler gives back the one that was set: None is the default
+    assert libc.signal(signal.SIGTRAP, None) is None
 
 
 def test_page_labels_that_take_longer_than_their_budget_are_given_up(

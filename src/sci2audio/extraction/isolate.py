@@ -400,6 +400,32 @@ def _child(
     answers.send(("done", result))
 
 
+def leave_on_trap() -> None:
+    """From here on this process leaves at once when code it calls traps (a check PDFium
+    fails: SIGTRAP on arm64, SIGILL on x86-64, where the same trap is an illegal
+    instruction), with the signal's number as its exit code, which is none of `_LIMITS`, so
+    the parent reads "ended". Killed by the trap, the process would make macOS write a
+    crash report and show "Python quit unexpectedly" (#1442). Set through the C library: a
+    handler set with `signal.signal` runs only between Python instructions, which the
+    trapped call never returns to. Nothing outside a child of `run` (a test that calls the
+    child's work itself must still die loudly) or where there is no SIGTRAP (Windows)."""
+    if _report is None or not hasattr(signal, "SIGTRAP"):
+        return
+    try:
+        import ctypes
+
+        libc = ctypes.CDLL(None)
+        libc.signal.restype = ctypes.c_void_p
+        libc.signal.argtypes = [ctypes.c_int, ctypes.c_void_p]
+        # `_exit` is safe inside a signal handler and takes the signal's number as its code
+        leave = ctypes.cast(libc._exit, ctypes.c_void_p)
+    except (OSError, AttributeError):
+        # a C library that can't be reached this way costs the quiet end, never the work
+        return
+    for trap in (signal.SIGTRAP, signal.SIGILL):
+        libc.signal(int(trap), leave)
+
+
 class _Answers:
     """The child's end of the pipe, one message at a time: a record a library logs from a
     second thread would otherwise write its bytes into a step's or the result's, and the
