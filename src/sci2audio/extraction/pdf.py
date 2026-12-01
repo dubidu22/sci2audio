@@ -221,8 +221,10 @@ def _with_stated_labels(path: Path, content: Content, cancel: threading.Event | 
 
 def _labels_of_file(path_text: str, limits: dict[str, int], sha256: str) -> tuple[str, ...]:
     """The child's work for `_with_stated_labels`: no labels for a file other than the one
-    the content was read from."""
+    the content was read from. A trap in PDFium ends this child without a crash report
+    (#1442): only here, so a crash while reading the content is still seen."""
     globals().update(limits)
+    isolate.leave_on_trap()
     try:
         data = Path(path_text).read_bytes()
     except OSError:
@@ -638,7 +640,8 @@ def read_pdf_labels(data: bytes) -> tuple[str, ...]:
     INT_MAX - 10,000, whose label has 141 to 525 letters. Past `LABEL_SECONDS` no page gets
     a label: the time is checked between pages, and one call walks the table for one page,
     at most its every range (100,000 ranges on 10,000 pages: 1 ms a page). A crash this
-    can't foresee (a letters range from a negative start) ends the child: no labels."""
+    can't foresee (a letters range from a negative start, where PDFium traps) ends the
+    child, which leaves by itself (`isolate.leave_on_trap`): no labels."""
     with _PDFIUM:
         try:
             document = pdfium.PdfDocument(data)
