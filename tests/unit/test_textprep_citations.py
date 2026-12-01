@@ -1921,6 +1921,11 @@ def _superscript_texts(draw: st.DrawFn) -> tuple[str, list[tuple[int, int, str]]
 # superscript digits joined by a comma to a raised run: one citation, which a second run, with
 # no run tags, would cut after the comma (found by this property under the nightly profile)
 @example((" noise¹,12", [(8, 10, "sup")]), 1, "en", False, True)
+# a raised run that starts with a space is no part of the superscripts glued before it (found
+# by this property under the nightly profile, review round 1)
+@example((" noise¹,³ 51111", [(9, 11, "sup"), (11, 15, "sup")]), 4, "en", False, False)
+# ... nor is a raised comma and space that holds no digit
+@example((" noise¹,³,  noise111", [(9, 11, "sup"), (17, 20, "sup")]), 4, "en", False, False)
 def test_superscript_citations_keep_the_contract_and_read_the_same_on_a_second_run(
     case: tuple[str, list[tuple[int, int, str]]],
     entries: int | None,

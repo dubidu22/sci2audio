@@ -123,8 +123,39 @@ _CITED_DASH = rf"[{_DASHES}-]"
 _CITED_ITEM = re.compile(rf"({_CITED_NUMBER})(?:\s*{_CITED_DASH}\s*({_CITED_NUMBER}))?")
 _ONE_ITEM = rf"{_CITED_NUMBER}(?:\s*{_CITED_DASH}\s*{_CITED_NUMBER})?"
 _CITED = re.compile(rf"{_ONE_ITEM}(?:\s*,\s*{_ONE_ITEM})*")
-# what may stand between two superscripts of one citation: nothing, a comma or a dash
+# what may stand between two superscripts of one citation: nothing, a comma or a dash, or a
+# comma and a space ("before¹, ²"): one list, all or nothing
 _JOINS = frozenset({"", ",", "˒", "-", *_DASHES})
+_LIST_GAP = re.compile(r"[,˒]\s")
+_ANY_DIGIT = re.compile(rf"[0-9{_DIGIT}]")
+_LOOKED_AT = 80  # characters read on each side of a superscript
+# a comma or dash that joins a superscript to a plain number: "¹,12", "12, ¹"
+_NUMBER_JOINED_AFTER = re.compile(rf"[,˒{_DASHES}-]\s?[0-9{_DIGIT}]")
+_NUMBER_JOINED_BEFORE = re.compile(rf"[0-9{_DIGIT}][,˒{_DASHES}-]\s?\Z")
+# a document cites by superscript when its candidates name at least this share of the list's
+# entries; below it a superscript after a word is more likely an exponent (#100)
+_CITED_SHARE = 0.5
+# maths functions and spelled-out Greek letters: a superscript after one is an exponent
+# ("log² n", "sin² x", "chi²", "sigma²"), in English and German text alike
+_GREEK = (
+    "alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu "
+    "xi omicron pi varpi rho varrho sigma varsigma tau upsilon phi varphi chi psi omega"
+)
+_TRIGONOMETRIC = ("sin", "cos", "tan", "cot", "sec", "csc")
+_FUNCTIONS = frozenset(
+    [
+        *_GREEK.split(),
+        *_TRIGONOMETRIC,
+        *(f"{name}h" for name in _TRIGONOMETRIC),
+        *(f"arc{name}" for name in _TRIGONOMETRIC),
+        *(f"arc{name}h" for name in _TRIGONOMETRIC),
+        *(f"ar{name}h" for name in _TRIGONOMETRIC),
+        *(f"a{name}" for name in _TRIGONOMETRIC),
+        *(f"a{name}h" for name in _TRIGONOMETRIC),
+        *("log", "ln", "lg", "lb", "exp", "erf", "erfc", "det", "tr"),
+        *("max", "min", "sup", "inf", "lim", "arg", "mod", "dim", "deg"),
+    ]
+)
 # a citation stands after closing punctuation, but not after a bracket: "(a+b)²" (#100)
 _CITATION_AFTER = _CLOSING - frozenset(")]}")
 _WORD_BEFORE = re.compile(r"[^\W\d_]+\Z")
@@ -178,24 +209,40 @@ def unread_marks(document: Document, context: StepContext) -> dict[int, list[tup
     switches leave out, and the superscript citations the citations step removes
     (`superscript_citations`, #100). So "Müller¹˒² m²" reads its unit as "Müller m²" does,
     "37 °C" before a hidden run as without it, and "et al.¹² Then" as "et al. Then"."""
+    return marks_and_citations(document, context)[0]
+
+
+def marks_and_citations(
+    document: Document, context: StepContext
+) -> tuple[dict[int, list[tuple[int, int]]], dict[int, list[tuple[int, int]]]]:
+    """`unread_marks` and, of them, the superscript citations (`superscript_citations`),
+    found once: the citations step needs both."""
     marks = found_marks(document, context)
     removed: dict[int, list[tuple[int, int]]] = {}
     for index, spans in marks.items():
         removed.setdefault(index, []).extend(spans)
     found: list[Edit] = []
-    if HiddenRunStep.category not in context.switched_off:
+    hidden = HiddenRunStep.category not in context.switched_off
+    if hidden:
         found += HiddenRunStep().find(document, context)
-    if AffiliationMarkStep.category not in context.switched_off:
+    affiliations = AffiliationMarkStep.category not in context.switched_off
+    if affiliations:
         found += AffiliationMarkStep().marks(document, marks)
     for edit in found:
         removed.setdefault(edit.span.block, []).append((edit.span.start, edit.span.end))
-    for index, spans in superscript_citations(document, context).items():
+    # with both switches on, what is removed already is what the citations must not overlap
+    # (the Footnotes switch holds the footnote and the affiliation marks)
+    taken = removed if hidden and affiliations else None
+    cited = superscript_citations(document, context, taken)
+    for index, spans in cited.items():
         removed.setdefault(index, []).extend(spans)
-    return removed
+    return removed, cited
 
 
 def superscript_citations(
-    document: Document, context: StepContext
+    document: Document,
+    context: StepContext,
+    taken: Mapping[int, Collection[tuple[int, int]]] | None = None,
 ) -> dict[int, list[tuple[int, int]]]:
     """Where the citations step removes a superscript citation, by block (#100, Nature
     style): a superscript number, or a list or range of them ("12", "1,3", "12-15"), that
@@ -204,8 +251,9 @@ def superscript_citations(
 
     A superscript is a run tagged `sup`, set small and raised, or raised in the text's own
     size (as a footnote mark is found), or superscript digits in the text ("before.¹²"; the
-    `^{12}` notation is no superscript). Runs side by side, or with one comma or dash between
-    them, are one. It is read as printed, as before, unless all of this holds:
+    `^{12}` notation is no superscript). Runs side by side, or with a comma or dash between
+    them (a comma and a space too: "before¹, ²"), are one. It is read as printed, as
+    before, unless all of this holds:
 
     - the Citations category is on and the job's language is English or German;
     - the list numbers its entries 1 to N without a gap, and every number cited is one of
@@ -215,14 +263,26 @@ def superscript_citations(
       hidden run, whatever the Footnotes switch says (the footnote wins);
     - it stands outside the reference list, in running text (`MARKED_KINDS`);
     - before it, with nothing between, closing punctuation other than a bracket, or a word
-      of three letters or more that is no unit ("cm³", "100 deg²") and is not glued to a
-      number or a maths sign; a word of up to four letters right after a number is taken
-      for a unit too. So exponents ("10²", "x²", "(a+b)²"), isotopes ("¹⁴C") and marks at
-      a block's start or after "(" are read;
+      of three letters or more that is no unit symbol ("cm³", "100 deg²"), no maths
+      function or spelled-out Greek letter ("log² n", "sin² x", "sigma²"), not a unit's
+      name in full before a "2" or "3" ("5 metres²"), and not glued to a number or a maths
+      sign; a word of up to four letters right after a number is taken for a unit too. So
+      exponents ("10²", "x²", "(a+b)²"), isotopes ("¹⁴C") and marks at a block's start or
+      after "(" are read;
     - after it the block ends, or white space or closing punctuation follows, and no maths
       sign (`_not_maths`): "Ca²⁺" and "size² + 1" are read;
     - no comma or dash joins it to a number before or after it, which a second run, seeing
-      no run tags, would cut off another way.
+      no run tags, would cut off another way;
+    - the document cites by superscript: the superscripts that pass all the above name,
+      their lists' and ranges' numbers counted, at least half of the list's entries
+      (`_CITED_SHARE`). A paper that cites its list as "[12]" or by author and year names
+      few of them, and every exponent after a word there is read as printed. Inside a
+      document that passes, an exponent after any other word ("rate²") is taken for a
+      citation: the accepted risk.
+
+    The white space a raised run carries goes with it unless it is the only space between
+    it and the word after it (`_removed_span`). `taken` is what the footnote and
+    affiliation marks and the hidden runs cover, when the caller found it already.
     """
     language = context.language.split("-", 1)[0].lower()
     if Category.CITATIONS in context.switched_off or language not in CITATION_LANGUAGES:
@@ -231,6 +291,42 @@ def superscript_citations(
     if not entries:
         return {}
     items = document.content.items()
+    labels = _note_labels(document, items)
+    candidates: list[tuple[int, int, int, set[int]]] = []  # block, start, end, numbers named
+    for index, block in enumerate(document.blocks):
+        if index in listed or block.kind not in MARKED_KINDS or not block.text.strip():
+            continue
+        text = block.text
+        for start, end in _superscripts(items, block):
+            cited = _cited(text[start:end], entries)
+            if (
+                cited is not None
+                and _stands_as_citation(text, start, end)
+                and not _labels_a_note(cited[1], _page_at(items, block, start), labels)
+            ):
+                candidates.append((index, start, end, cited[0]))
+    # the marks only take candidates away, so a document that fails on all of them fails
+    # anyway, and the marks need not be found for it
+    if not _cites_by_superscript(candidates, entries):
+        return {}
+    if taken is None:
+        taken = _taken(document, context)
+    kept = [
+        (index, start, end, named)
+        for index, start, end, named in candidates
+        if not any(s < end and start < e for s, e in taken.get(index, ()))
+    ]
+    if not _cites_by_superscript(kept, entries):
+        return {}
+    found: dict[int, list[tuple[int, int]]] = {}
+    for index, start, end, _ in kept:
+        found.setdefault(index, []).append(_removed_span(document.blocks[index].text, start, end))
+    return found
+
+
+def _taken(document: Document, context: StepContext) -> dict[int, list[tuple[int, int]]]:
+    """What the footnote marks, the affiliation marks and the hidden runs cover, by block,
+    whatever their switches say."""
     marks: dict[int, list[tuple[int, int]]] = {}
     for edit, _ in FootnoteStep().marked(document, context)[1]:
         marks.setdefault(edit.span.block, []).append((edit.span.start, edit.span.end))
@@ -241,27 +337,39 @@ def superscript_citations(
     ]
     for edit in others:
         taken.setdefault(edit.span.block, []).append((edit.span.start, edit.span.end))
-    labels = _note_labels(document, items)
-    found: dict[int, list[tuple[int, int]]] = {}
-    for index, block in enumerate(document.blocks):
-        if index in listed or block.kind not in MARKED_KINDS or not block.text.strip():
-            continue
-        text = block.text
-        for start, end in _superscripts(items, block):
-            numbers = _cited(text[start:end], entries)
-            if (
-                numbers is not None
-                and _stands_as_citation(text, start, end)
-                and not any(s < end and start < e for s, e in taken.get(index, ()))
-                and not _labels_a_note(numbers, _page_at(items, block, start), labels)
-            ):
-                found.setdefault(index, []).append((start, end))
-    return found
+    return taken
+
+
+def _cites_by_superscript(
+    candidates: Iterable[tuple[int, int, int, set[int]]], entries: int
+) -> bool:
+    """The candidates name at least `_CITED_SHARE` of the list's entries."""
+    named: set[int] = set()
+    for *_, numbers in candidates:
+        named |= numbers
+    return len(named) >= _CITED_SHARE * entries
+
+
+def _removed_span(text: str, start: int, end: int) -> tuple[int, int]:
+    """What a superscript citation's removal takes: the superscript with the white space its
+    run carries, but the space on its side when a word follows it right after the run
+    ("before." and a raised "12 " before "Then" keeps "before. Then")."""
+    printed = text[start:end]
+    first = start + len(printed) - len(printed.lstrip())
+    last = start + len(printed.rstrip())
+    following = text[end : end + 1]
+    if following and not following.isspace() and following not in _CLOSING:
+        if last < end:
+            return start, last
+        if first > start:
+            return first, end
+    return start, end
 
 
 def _superscripts(items: Mapping[str, tuple[Page, Item]], block: Block) -> list[tuple[int, int]]:
     """Where the block prints a superscript, in text order: raised runs (runs side by side
-    one) and superscript digits, and two of them with one comma or dash between as one."""
+    one) and superscript digits, and two of them with a comma or dash, or a comma and a
+    space, between as one."""
     lines = list(_lines(items, block))
     main = _main_size(run for _, _, line in lines for run in line.runs)
     spans: list[tuple[int, int]] = []
@@ -283,35 +391,50 @@ def _superscripts(items: Mapping[str, tuple[Page, Item]], block: Block) -> list[
                 else:
                     spans.append((offset, end))
             offset = end
+    # a raised comma or space alone is no superscript: it may only stand between two of them
+    spans = [(start, end) for start, end in spans if _ANY_DIGIT.search(block.text, start, end)]
     for digits in _SUPERSCRIPT_DIGITS.finditer(block.text):
         start, end = digits.span()
         if not any(s < end and start < e for s, e in spans):
             spans.append((start, end))
     joined: list[tuple[int, int]] = []
     for start, end in sorted(spans):
-        if joined and block.text[joined[-1][1] : start] in _JOINS:
+        # what stands between the two, white space at the runs' edges counted: a raised " 5"
+        # after "¹,³" is no part of that list, as a second run, with no run tags, reads it
+        gap = None
+        if joined:
+            before, after = block.text[joined[-1][0] : joined[-1][1]], block.text[start:end]
+            gap = (
+                before[len(before.rstrip()) :]
+                + block.text[joined[-1][1] : start]
+                + after[: len(after) - len(after.lstrip())]
+            )
+        if gap is not None and (gap in _JOINS or _LIST_GAP.fullmatch(gap)):
             joined[-1] = (joined[-1][0], end)
         else:
             joined.append((start, end))
     return joined
 
 
-def _cited(printed: str, entries: int) -> list[int] | None:
-    """The single numbers a superscript cites, its ranges left out ("1,3-5" → 1), or None if
-    it is no list of numbers and ascending ranges, or cites a number past the list's
-    `entries`. Only a single number can be a note's mark: no note is marked "2-4"."""
+def _cited(printed: str, entries: int) -> tuple[set[int], list[int]] | None:
+    """Every number a superscript names ("1,3-5" → 1, 3, 4, 5) and its single numbers, its
+    ranges left out (→ 1), or None if it is no list of numbers and ascending ranges, or
+    names a number past the list's `entries`. Only a single number can be a note's mark: no
+    note is marked "2-4"."""
     plain = printed.translate(_PLAIN_SUPERSCRIPT).strip()
     if not _CITED.fullmatch(plain):
         return None
+    named: set[int] = set()
     singles: list[int] = []
     for item in _CITED_ITEM.finditer(plain):
         first = int(item.group(1))
         last = int(item.group(2) or first)
         if (item.group(2) and last <= first) or last > entries:
             return None
+        named.update(range(first, last + 1))
         if not item.group(2):
             singles.append(first)
-    return singles
+    return named, singles
 
 
 def _stands_as_citation(text: str, start: int, end: int) -> bool:
@@ -320,20 +443,28 @@ def _stands_as_citation(text: str, start: int, end: int) -> bool:
     is no unit and not glued to a number or a maths sign, and before white space, closing
     punctuation or the block's end, with no maths sign after it (see
     `superscript_citations`)."""
-    before = text[:start]
+    # as much as the checks look at, so a long block costs linear time
+    before = text[max(0, start - _LOOKED_AT) : start]
     last = start + len(text[start:end].rstrip())
-    after = text[last:]
+    after = text[last : last + _LOOKED_AT]
     # a comma or dash between it and a number: part of a list a second run, which sees no
     # run tags, would cut elsewhere ("noise¹," before a raised "12")
-    if (before[-1:] in _JOINS and before[-2:-1].isdigit()) or (
-        after[:1] in _JOINS and after[1:2].isdigit()
-    ):
+    if _NUMBER_JOINED_BEFORE.search(before) or _NUMBER_JOINED_AFTER.match(after):
         return False
     if not before:
         return False
     if before[-1] not in _CITATION_AFTER:
         word = _WORD_BEFORE.search(before)
-        if word is None or len(word[0]) < _MIN_WORD or word[0] in _unit_symbols():
+        if (
+            word is None
+            or len(word[0]) < _MIN_WORD
+            or word[0] in _unit_symbols()
+            or word[0].lower() in _FUNCTIONS
+            or (
+                text[start:end].strip().translate(_PLAIN_SUPERSCRIPT) in ("2", "3")
+                and word[0].lower() in _unit_names()
+            )
+        ):
             return False
         ahead = before[: word.start()]
         if ahead[-1:] and (ahead[-1].isdigit() or ahead[-1] in _OPERATORS or ahead[-1] in _TIMES):
@@ -343,6 +474,24 @@ def _stands_as_citation(text: str, start: int, end: int) -> bool:
     if after and not (after[0].isspace() or after[0] in _CLOSING):
         return False
     return _not_maths(after)
+
+
+@cache
+def _unit_names() -> frozenset[str]:
+    """The units' names in full the units step reads, lower case, in English (both
+    spellings) and German, with the German powers joined to them ("quadratmeter")."""
+    names: set[str] = set()
+    for language in ("en", "en-US", "de"):
+        listed = units(language)
+        if listed is None:
+            continue
+        powers = (listed.words["square"], listed.words["cubic"])
+        for unit in listed.units:
+            for name in (unit.singular, unit.plural):
+                names.add(name.lower())
+                if listed.joined_powers:
+                    names.update(f"{power}{name}".lower() for power in powers)
+    return frozenset(names)
 
 
 @cache
