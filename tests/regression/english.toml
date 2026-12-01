@@ -1986,7 +1986,7 @@ expected = [
 id = "footnote-mark-before-a-removed-link-and-a-citation"
 audit = 0
 issue = 341
-goal = "A mark before a link the links step removes leaves the sentence repair as it was: the citations step judges the link's removal as the links step makes it, with the mark in the text, so no full stop or comma is lost (#341)."
+goal = "A mark before a link the links step removes loses no full stop or comma: the citations step asks whether only links stand around a citation of the text as the links step reads it, with the mark, which keeps 'See¹' as a sentence of its own. The citation is judged without the mark, so after 'See' it is read, as 'See [3].' is (#341)."
 blocks = [
     { kind = "paragraph", runs = ["See", { sup = "1" }, " https://example.org/a [3]. Then more."] },
     { kind = "footnote", text = "1 A first note.", label = "1" },
@@ -1998,7 +1998,7 @@ blocks = [
     { kind = "footnote", text = "4 A fourth note.", label = "4" },
 ]
 expected = [
-    "See.",
+    "See reference 3.",
     "Footnote 1. A first note.",
     "Then more.",
     "See also.",
@@ -2007,7 +2007,7 @@ expected = [
     "Available online.",
     "Footnote 3. A third note.",
     "Then more.",
-    "See, which helps.",
+    "See reference 3, which helps.",
     "Footnote 4. A fourth note.",
 ]
 
@@ -2020,6 +2020,23 @@ blocks = [
     { kind = "paragraph", runs = ["Large (Jones", { sup = "1" }, ", 2020) and CI", { sup = "1" }, " [1, 2]. It held."] },
 ]
 expected = ["Large and confidence interval 1 to 2. It held."]
+
+[[case]]
+id = "footnote-mark-around-a-numeric-citation"
+audit = 0
+issue = 341
+goal = "A mark right after a numeric citation or between a lead word and it is read around: 'shown [3]¹.' and 'As shown in¹ [4]' read as without the mark, on both runs (D-577, #341)."
+blocks = [
+    { kind = "paragraph", runs = ["It was shown [3]", { sup = "1" }, ". As shown in", { sup = "2" }, " [4], it holds."] },
+    { kind = "footnote", text = "1 A first note.", label = "1" },
+    { kind = "footnote", text = "2 A second note.", label = "2" },
+]
+expected = [
+    "It was shown.",
+    "Footnote 1. A first note.",
+    "As shown in reference 4, it holds.",
+    "Footnote 2. A second note.",
+]
 
 [[case]]
 id = "footnote-mark-inside-an-author-year-citation"
