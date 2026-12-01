@@ -1,0 +1,405 @@
+"""Every refusal the reuse of earlier chapters can raise, pinned word for word at the jobs'
+own interface, and the chapter record pinned byte for byte (#1524, #1526).
+
+Written against the code as it stood before the made-with record and the reuse judgements
+moved into one module, so the move is checked against what was, not against itself. A
+change to one of these messages, or to the record's bytes, is a change a person sees."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from audio_fakes import FakeVoice
+
+from sci2audio.app import (
+    JobError,
+    JobSettings,
+    OutputExistsError,
+    SettingsChangedError,
+    build_book,
+    kept_settings,
+    run_audio_job,
+)
+from sci2audio.app.audio import finished_audiobook
+from sci2audio.app.playable import RECORD, read_record, write_record
+
+TITLES = ("Alpha", "Beta", "Gamma")
+BOOK = "\n\n".join(f"# {t}\n\nThe chapter {t} starts here. It ends with {t}." for t in TITLES)
+
+EARLIER_VERSION = (
+    "the chapters made so far were made by an earlier version of sci2audio, which did not "
+    "keep their settings; choose to replace them"
+)
+UNREADABLE_SETTINGS = (
+    "the settings the chapters made so far were made with cannot be read; choose to replace them"
+)
+PRINTED_ORDER = (
+    "chapters are added only to an audiobook read in printed order, and this one is read in "
+    "the order chosen; choose to replace them"
+)
+BOOK_EARLIER_VERSION = (
+    "the chapters were made by an earlier version of sci2audio, which did not keep what the "
+    "whole audiobook is built from; make the chapters again"
+)
+BOOK_UNREADABLE = "the chapter record of this audiobook cannot be read; make the chapters again"
+BOOK_NOTHING_MADE = "no chapter of this audiobook is made yet; make its chapters first"
+
+# what the chapters of `run(folder, FakeVoice(), …)` are made with, as their record keeps it
+MADE: dict[str, Any] = {
+    "settings": {
+        "language": "",
+        "switched_off": ["footnote-texts"],
+        "voice": "",
+        "speed": 1.0,
+        "letter_pace": "normal",
+    },
+    "voice": ["fake", "fake-1", "af_heart"],
+    "output": {
+        "chapter_pause": 2.0,
+        "heading_pause": 1.0,
+        "paragraph_pause": 0.6,
+        "pause_edit": 0.5,
+        "clause_pause": 0.25,
+        "sentence_pause": 0.3,
+        "mp3": True,
+        "m4b": False,
+        "mp3_bitrate": "64k",
+        "aac_bitrate": "64k",
+        "subtitles": False,
+    },
+    "book": ["book", [], "en"],
+}
+MADE_SHA256 = "3397b32a22b49072d5186ca34dc2217c6c74ae5a8dd9ad0b97a19cf15e7b0422"
+
+
+def source(folder: Path) -> Path:
+    path = folder / "in" / "book.md"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(BOOK, encoding="utf-8", newline="\n")
+    return path
+
+
+def run(folder: Path, voice: FakeVoice, chapters: tuple[int, ...], **kwargs: Any) -> Any:
+    settings = JobSettings(
+        chapters=chapters, output_folder=folder / "out", **kwargs.pop("settings", {})
+    )
+    return run_audio_job(source(folder), settings, folder / "work", voice=voice.source(), **kwargs)
+
+
+def finished(folder: Path, chapters: tuple[int, ...], **kwargs: Any) -> tuple[int, ...] | None:
+    settings = JobSettings(chapters=chapters, output_folder=folder / "out")
+    return finished_audiobook(
+        source(folder), settings, folder / "work", voice=FakeVoice().source(), **kwargs
+    )
+
+
+def record_data(folder: Path) -> dict[str, Any]:
+    return json.loads((folder / "work" / RECORD).read_text(encoding="utf-8"))
+
+
+def change_record(folder: Path, change: Any) -> None:
+    """Change the stored record as `change(data)` does, as a hand or another program might."""
+    data = record_data(folder)
+    change(data)
+    (folder / "work" / RECORD).write_text(json.dumps(data), encoding="utf-8")
+
+
+def as_version_1(data: dict[str, Any]) -> None:
+    """The record as #723 (version 1) wrote it."""
+    for key in ("order", "made", "built"):
+        del data[key]
+    for chapter in data["chapters"]:
+        del chapter["spoken"]
+    data["version"] = 1
+
+
+def refusal(error: pytest.ExceptionInfo[BaseException]) -> tuple[type[BaseException], str]:
+    return type(error.value), str(error.value)
+
+
+# ---- the audio job ---------------------------------------------------------------------
+
+
+def test_a_finished_audiobook_is_refused_naming_its_files(tmp_path: Path) -> None:
+    run(tmp_path, FakeVoice(), (0, 1))
+    with pytest.raises(OutputExistsError) as raised:
+        run(tmp_path, FakeVoice(), (0, 1))
+    assert refusal(raised) == (
+        OutputExistsError,
+        "these files exist already: book - 01 Alpha.mp3, book - 02 Beta.mp3, "
+        "book.readalong.json; choose to replace them",
+    )
+
+
+def test_a_file_that_is_not_the_jobs_own_is_refused_naming_it(tmp_path: Path) -> None:
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "book - 02 Beta.mp3").write_bytes(b"the person's")
+    with pytest.raises(OutputExistsError) as raised:
+        run(tmp_path, FakeVoice(), (0, 1))
+    assert refusal(raised) == (
+        OutputExistsError,
+        "these files exist already: book - 02 Beta.mp3; choose to replace them",
+    )
+
+
+def test_other_settings_are_refused_with_both_made_with_records(tmp_path: Path) -> None:
+    run(tmp_path, FakeVoice(), (0,))
+    stored = record_data(tmp_path)["made"]
+    with pytest.raises(SettingsChangedError) as raised:
+        run(tmp_path, FakeVoice(), (1,), settings={"speed": 1.2})
+    assert refusal(raised) == (
+        SettingsChangedError,
+        "the chapters made so far were made with other settings (settings speed: 1.0, now "
+        "1.2); keep the settings they were made with, or choose to replace them all",
+    )
+    error = raised.value
+    assert isinstance(error, SettingsChangedError)
+    assert error.old == stored == MADE
+    assert error.new == {**MADE, "settings": {**MADE["settings"], "speed": 1.2}}
+    assert error.changes == ["settings speed: 1.0, now 1.2"]
+
+
+@pytest.mark.parametrize("keep", [False, True], ids=["plain", "keep-settings"])
+def test_a_version_1_record_is_refused_as_made_by_an_earlier_version(
+    tmp_path: Path, keep: bool
+) -> None:
+    run(tmp_path, FakeVoice(), (0,))
+    change_record(tmp_path, as_version_1)
+    with pytest.raises(OutputExistsError) as raised:
+        run(tmp_path, FakeVoice(), (1,), keep_settings=keep)
+    assert refusal(raised) == (OutputExistsError, EARLIER_VERSION)
+
+
+def test_keeping_settings_a_voice_update_cannot_bring_back_is_refused_naming_it(
+    tmp_path: Path,
+) -> None:
+    run(tmp_path, FakeVoice(), (0,))
+    with pytest.raises(OutputExistsError) as raised:
+        run(tmp_path, FakeVoice(version="fake-2"), (1,), keep_settings=True)
+    assert refusal(raised) == (
+        OutputExistsError,
+        "the chapters made so far cannot be matched: voice: fake, fake-1, af_heart, now "
+        "fake, fake-2, af_heart; choose to replace them",
+    )
+
+
+@pytest.mark.parametrize(
+    ("made", "chosen"),
+    [((2, 0), (1,)), ((0,), (2, 0))],
+    ids=["chosen-then-more", "book-then-chosen"],
+)
+def test_adding_outside_printed_order_is_refused(
+    tmp_path: Path, made: tuple[int, ...], chosen: tuple[int, ...]
+) -> None:
+    run(tmp_path, FakeVoice(), made)
+    with pytest.raises(OutputExistsError) as raised:
+        run(tmp_path, FakeVoice(), chosen)
+    assert refusal(raised) == (OutputExistsError, PRINTED_ORDER)
+
+
+def _unknown_output_field(data: dict[str, Any]) -> None:
+    data["made"]["output"]["bogus"] = 1
+
+
+def _no_speed(data: dict[str, Any]) -> None:
+    del data["made"]["settings"]["speed"]
+
+
+def _bad_category(data: dict[str, Any]) -> None:
+    data["made"]["settings"]["switched_off"] = ["no-such-category"]
+
+
+UNREADABLE = [_unknown_output_field, _no_speed, _bad_category]
+UNREADABLE_IDS = ["unknown-output-field", "no-speed", "unknown-category"]
+
+
+@pytest.mark.parametrize("change", UNREADABLE, ids=UNREADABLE_IDS)
+def test_keeping_settings_that_cannot_be_read_is_refused(tmp_path: Path, change: Any) -> None:
+    run(tmp_path, FakeVoice(), (0,))
+    change_record(tmp_path, change)
+    with pytest.raises(OutputExistsError) as raised:
+        run(tmp_path, FakeVoice(), (1,), keep_settings=True)
+    assert refusal(raised) == (OutputExistsError, UNREADABLE_SETTINGS)
+
+
+# ---- the kept settings the command line asks for -----------------------------------------
+
+
+def test_the_kept_settings_of_a_version_1_record_are_refused(tmp_path: Path) -> None:
+    run(tmp_path, FakeVoice(), (0,))
+    change_record(tmp_path, as_version_1)
+    with pytest.raises(OutputExistsError) as raised:
+        kept_settings(tmp_path / "work", JobSettings(chapters=(1,)))
+    assert refusal(raised) == (OutputExistsError, EARLIER_VERSION)
+
+
+@pytest.mark.parametrize("change", UNREADABLE, ids=UNREADABLE_IDS)
+def test_kept_settings_that_cannot_be_read_are_refused(tmp_path: Path, change: Any) -> None:
+    run(tmp_path, FakeVoice(), (0,))
+    change_record(tmp_path, change)
+    with pytest.raises(OutputExistsError) as raised:
+        kept_settings(tmp_path / "work", JobSettings(chapters=(1,)))
+    assert refusal(raised) == (OutputExistsError, UNREADABLE_SETTINGS)
+
+
+@pytest.mark.parametrize("part", ["settings", "output"])
+def test_a_made_with_record_missing_a_whole_part_fails_as_it_always_did(
+    tmp_path: Path, part: str
+) -> None:
+    # not a refusal but a KeyError, which the command line reports as a bug: kept as it
+    # is, since only a record changed by hand lacks a part (#1524 changes no behaviour)
+    run(tmp_path, FakeVoice(), (0,))
+    change_record(tmp_path, lambda data: data["made"].pop(part))
+    with pytest.raises(KeyError):
+        kept_settings(tmp_path / "work", JobSettings(chapters=(1,)))
+
+
+# ---- the finished check of `convert --with-script` ----------------------------------------
+
+
+@pytest.mark.parametrize("change", UNREADABLE, ids=UNREADABLE_IDS)
+def test_the_finished_check_keeping_settings_that_cannot_be_read_refuses(
+    tmp_path: Path, change: Any
+) -> None:
+    # a known quirk (#1524): the check refuses here instead of answering None
+    run(tmp_path, FakeVoice(), (0, 1))
+    assert finished(tmp_path, (0, 1), keep_settings=True) == (0, 1)
+    change_record(tmp_path, change)
+    with pytest.raises(OutputExistsError) as raised:
+        finished(tmp_path, (0, 1), keep_settings=True)
+    assert refusal(raised) == (OutputExistsError, UNREADABLE_SETTINGS)
+
+
+@pytest.mark.parametrize("keep", [False, True], ids=["plain", "keep-settings"])
+def test_the_finished_check_of_a_version_1_record_answers_none(tmp_path: Path, keep: bool) -> None:
+    run(tmp_path, FakeVoice(), (0, 1))
+    change_record(tmp_path, as_version_1)
+    assert finished(tmp_path, (0, 1), keep_settings=keep) is None
+
+
+# ---- the whole book built on request -----------------------------------------------------
+
+
+def test_building_the_book_with_nothing_made_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(JobError) as raised:
+        build_book(tmp_path / "work", tmp_path / "out")
+    assert refusal(raised) == (JobError, BOOK_NOTHING_MADE)
+
+
+def test_building_the_book_of_a_version_1_record_is_refused(tmp_path: Path) -> None:
+    run(tmp_path, FakeVoice(), (0,))
+    change_record(tmp_path, as_version_1)
+    with pytest.raises(JobError) as raised:
+        build_book(tmp_path / "work", tmp_path / "out")
+    assert refusal(raised) == (JobError, BOOK_EARLIER_VERSION)
+
+
+def _book_of_two(data: dict[str, Any]) -> None:
+    data["made"]["book"] = ["book", []]
+
+
+def _unknown_book_output_field(data: dict[str, Any]) -> None:
+    data["made"]["output"]["bogus"] = 1
+
+
+def _no_book(data: dict[str, Any]) -> None:
+    del data["made"]["book"]
+
+
+def _empty_title(data: dict[str, Any]) -> None:
+    data["made"]["book"][0] = " "
+
+
+@pytest.mark.parametrize(
+    "change",
+    [_book_of_two, _unknown_book_output_field, _no_book, _empty_title],
+    ids=["book-of-two", "unknown-output-field", "no-book", "empty-title"],
+)
+def test_building_the_book_from_a_record_that_cannot_be_read_is_refused(
+    tmp_path: Path, change: Any
+) -> None:
+    run(tmp_path, FakeVoice(), (0,))
+    change_record(tmp_path, change)
+    with pytest.raises(JobError) as raised:
+        build_book(tmp_path / "work", tmp_path / "out")
+    assert refusal(raised) == (JobError, BOOK_UNREADABLE)
+
+
+# ---- the chapter record, byte for byte ---------------------------------------------------
+
+
+def test_the_record_after_an_add_is_the_one_a_whole_run_writes(tmp_path: Path) -> None:
+    run(tmp_path / "added", FakeVoice(), (0,))
+    run(tmp_path / "added", FakeVoice(), (2,))
+    run(tmp_path / "whole", FakeVoice(), (0, 2))
+    added = (tmp_path / "added" / "work" / RECORD).read_bytes()
+    assert added == (tmp_path / "whole" / "work" / RECORD).read_bytes()
+    data = json.loads(added)
+    assert (data["version"], data["settings"], data["made"]) == (2, MADE_SHA256, MADE)
+    assert data["planned"] == [0, 2]
+
+
+def _version_1_unfinished(data: dict[str, Any]) -> None:
+    """A version 1 run stopped while its first chapters' files were still pending."""
+    as_version_1(data)
+    data["complete"] = False
+    data["pending"] = [f for c in data["chapters"] for f in c["files"]]
+    data["chapters"] = []
+
+
+def test_the_record_after_a_version_1_resume_is_the_one_a_whole_run_writes(
+    tmp_path: Path,
+) -> None:
+    run(tmp_path / "resumed", FakeVoice(), (0, 1))
+    change_record(tmp_path / "resumed", _version_1_unfinished)
+    voice = FakeVoice()
+    run(tmp_path / "resumed", voice, (0, 1))
+    assert voice.spoken == []  # every chunk from the cache
+    run(tmp_path / "whole", FakeVoice(), (0, 1))
+    resumed = (tmp_path / "resumed" / "work" / RECORD).read_bytes()
+    assert resumed == (tmp_path / "whole" / "work" / RECORD).read_bytes()
+    data = json.loads(resumed)
+    assert (data["version"], data["settings"], data["made"]) == (2, MADE_SHA256, MADE)
+
+
+def test_a_version_2_record_read_and_written_again_is_byte_identical(tmp_path: Path) -> None:
+    run(tmp_path, FakeVoice(), (0, 2))
+    stored = (tmp_path / "work" / RECORD).read_bytes()
+    record = read_record(tmp_path / "work")
+    assert record is not None
+    write_record(tmp_path / "work", record)
+    assert (tmp_path / "work" / RECORD).read_bytes() == stored
+
+
+def test_a_version_1_record_read_and_written_again_is_written_as_version_2_without_made_with(
+    tmp_path: Path,
+) -> None:
+    run(tmp_path, FakeVoice(), (0, 2))
+    change_record(tmp_path, as_version_1)
+    stored = record_data(tmp_path)
+    record = read_record(tmp_path / "work")
+    assert record is not None
+    write_record(tmp_path / "work", record)
+    expected = {
+        "format": "sci2audio-chapters",
+        "version": 2,
+        "complete": stored["complete"],
+        "settings": stored["settings"],
+        "planned": stored["planned"],
+        "chapters": [{**c, "spoken": ""} for c in stored["chapters"]],
+        "book": stored["book"],
+        "pending": stored["pending"],
+        "order": "book",
+        "made": None,
+        "built": [],
+    }
+    text = json.dumps(expected, ensure_ascii=False, indent=2) + "\n"
+    assert (tmp_path / "work" / RECORD).read_bytes() == text.encode("utf-8")
+    again = read_record(tmp_path / "work")
+    assert again is not None
+    write_record(tmp_path / "work", again)
+    assert (tmp_path / "work" / RECORD).read_bytes() == text.encode("utf-8")
