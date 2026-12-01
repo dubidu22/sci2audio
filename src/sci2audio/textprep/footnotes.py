@@ -716,28 +716,24 @@ def _affiliation_numbers(
     (#431): the first opens the first paragraph, and each stands alone before a capitalised
     word, or at a paragraph's end before a paragraph that opens with one ("Australia 3" and
     "ELEKTA Pty Ltd"). None unless every number is found, in order, each paragraph holding
-    one, and no other number stands so, nor any raised or footnote mark: a number the author
-    line does not vouch for is read, as a number in a sentence is (D-57)."""
+    one, and no other number stands so, nor any raised or footnote mark, up to the list's
+    end (`_list_ends`): a number the author line does not vouch for is read, as a number in
+    a sentence is (D-57)."""
     found: list[tuple[int, int, int]] = []
     wanted = iter(numbers)
     number = next(wanted, None)
+    texts = [document.blocks[index].text for index in following]
     for position, index in enumerate(following):
-        if number is None:
-            break
-        text = document.blocks[index].text
+        text = texts[position]
+        opening = texts[position + 1] if position + 1 < len(texts) else ""
         taken = footnote_marks.get(index, [])
         marks = [*taken, *_raised_marks(items, document.blocks[index], taken)]
-        after = following[position + 1] if position + 1 < len(following) else None
-        opening = document.blocks[after].text if after is not None else ""
         here = 0
         for token in _NUMBER_TOKEN.finditer(text):
             start, end = token.span()
             if any(s < end and start < e for s, e in marks):
                 return []
-            word = _CAPITALISED.match(text, end)
-            if word is None and not text[end:].strip():
-                word = _CAPITALISED.match(opening)
-            if word is None or not word[1][0].isupper():
+            if not _stands(text, end, opening):
                 continue
             if int(token[0]) != number or (not found and text[:start].strip()):
                 return []
@@ -745,10 +741,43 @@ def _affiliation_numbers(
             here += 1
             number = next(wanted, None)
             if number is None:
-                break
+                return found if _list_ends(texts[position:], end) else []
         if not here:
             return []
-    return found if number is None else []
+    return []
+
+
+def _stands(text: str, end: int, opening: str) -> bool:
+    """The number ending at `end` stands as an affiliation's: before a capitalised word, or
+    at the paragraph's end before a paragraph (`opening`) that opens with one."""
+    word = _CAPITALISED.match(text, end)
+    if word is None and not text[end:].strip():
+        word = _CAPITALISED.match(opening)
+    return word is not None and word[1][0].isupper()
+
+
+def _list_ends(texts: list[str], end: int) -> bool:
+    """No number stands as an affiliation's after the list's last one, which ends at `end`
+    in `texts[0]`: not in the rest of its affiliation (the rest of its paragraph, and the
+    next paragraph too when that number ends its own), and not at the start of the paragraph
+    after it. Else a building number ("Building 2 Example Street") was taken for the last
+    affiliation's number, and the list is not the one the author line vouches for."""
+    rest = [(0, end)]
+    if not texts[0][end:].strip() and len(texts) > 1:
+        rest.append((1, 0))  # the last affiliation opens the next paragraph
+    for position, at in rest:
+        opening = texts[position + 1] if position + 1 < len(texts) else ""
+        for token in _NUMBER_TOKEN.finditer(texts[position], at):
+            if _stands(texts[position], token.end(), opening):
+                return False
+    after = len(rest)
+    if after < len(texts):
+        text = texts[after]
+        opening = texts[after + 1] if after + 1 < len(texts) else ""
+        token = _NUMBER_TOKEN.match(text, len(text) - len(text.lstrip()))
+        if token and _stands(text, token.end(), opening):
+            return False
+    return True
 
 
 class FootnotePlaceStep(TextStep):
