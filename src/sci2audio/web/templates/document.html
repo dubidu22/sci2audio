@@ -122,15 +122,18 @@
         <details class="examples">
           <summary>{{ icon('chev', 's') }}<span>{{ t('check.category_changes', label=category.label, n=category.total) }}</span></summary>
           {% if category.total > category.rows|length %}<p class="hint">{{ t('check.more', shown=category.rows|length, total=category.total) }}</p>{% endif %}
+          {#- each step's reason is its own English sentence and mostly repeats the two text
+              columns: the report has it, the table names the report (#1512) #}
+          <p class="hint">{{ t('check.reasons') }}{% if side.files.md %} <a href="/api/v1/documents/{{ document.id }}/files/{{ side.files.md | urlencode }}?download=true" download>{{ t('check.reasons_link') }}</a>{% endif %}</p>
           <div class="scroll" role="region" aria-label="{{ t('check.category_changes', label=category.label, n=category.total) }}" tabindex="0">
           <table class="changes">
             <thead><tr>
-              <th scope="col">{{ t('check.printed') }}</th><th scope="col">{{ t('check.said') }}</th><th scope="col">{{ t('check.reason') }}</th>
+              <th scope="col">{{ t('check.printed') }}</th><th scope="col">{{ t('check.said') }}</th>
               <th scope="col">{{ t('check.page') }}</th><th scope="col">{{ t('check.chapter') }}</th><th scope="col">{{ t('check.status') }}</th>
             </tr></thead>
             <tbody>
             {% for row in category.rows %}
-              <tr><td class="text printed"{% if row.printed_is_text %} lang="{{ text_language }}"{% endif %}>{{ row.printed }}</td><td class="text read{% if not row.said_is_text %} gone{% endif %}"{% if row.said_is_text %} lang="{{ text_language }}"{% endif %}>{{ row.said }}</td><td lang="en">{{ row.reason }}</td><td class="where">{{ row.page }}</td><td lang="{{ text_language }}">{{ row.chapter }}</td><td>{{ row.status }}</td></tr>
+              <tr><td class="text printed"{% if row.printed_is_text %} lang="{{ text_language }}"{% endif %}>{{ row.printed }}</td><td class="text read{% if not row.said_is_text %} gone{% endif %}"{% if row.said_is_text %} lang="{{ text_language }}"{% endif %}>{{ row.said }}</td><td class="where">{{ row.page }}</td><td lang="{{ text_language }}">{{ row.chapter }}</td><td>{{ row.status }}</td></tr>
             {% endfor %}
             </tbody>
           </table>

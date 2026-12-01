@@ -727,6 +727,18 @@ def analysed_note(client: TestClient, doc: dict[str, Any], settings: dict[str, A
     return client.get(f"/documents/{doc['id']}").text
 
 
+def test_the_reports_notes_are_headed_as_the_reports(server: tuple[FastAPI, Any]) -> None:
+    """#1512: the notes are the report's own English words, and the German page says so."""
+    client = client_of(server)
+    doc = upload(client, "Ein Café für die Gäste.\n".encode("windows-1252"), "notiz.txt")
+    page = analysed_note(client, doc, {})
+    assert "<p>Notes from the report:</p>" in page
+    assert "is not saved as UTF-8" in page
+    client.cookies.set("sci2audio-language", "de")
+    german = client.get(f"/documents/{doc['id']}").text
+    assert "<p>Hinweise aus dem Bericht (auf Englisch):</p>" in german
+
+
 def shown_of(page: str) -> dict[str, Any]:
     found = re.search(r'data-shown="([^"]*)"', page)
     assert found

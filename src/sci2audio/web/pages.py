@@ -606,7 +606,6 @@ class EditRow:
     chapter: str
     printed: str
     said: str
-    reason: str
     status: str
     printed_is_text: bool  # the document's words, not the interface's
     said_is_text: bool
@@ -662,7 +661,6 @@ def _row(edit: Mapping[str, Any], chapters: Mapping[Any, Any], s: Strings) -> Ed
         chapter=str(chapters.get(edit.get("chapter"), "")),
         printed=shown_original(str(original)) if original else s("check.position"),
         said=said,
-        reason=str(edit.get("reason", "")),
         status=_status(edit, s),
         printed_is_text=bool(original),
         said_is_text=said_is_text,

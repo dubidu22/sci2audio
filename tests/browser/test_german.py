@@ -59,8 +59,11 @@ def test_the_main_flow_in_german(signed_in: Page, live: Live) -> None:
     expect(page.get_by_role("cell", name="(Smith, 2020)", exact=True)).to_have_attribute(
         "lang", "en"
     )  # the document's words keep their language (D-291)
-    reason = page.get_by_role("cell", name=re.compile(r"^citation .* is not read"))
-    expect(reason).to_have_attribute("lang", "en")  # the app's words, as written
+    # the step's English reason is in the report, which the table names, not in a column
+    # of the German page (#1512)
+    expect(page.get_by_role("columnheader", name="Warum")).to_have_count(0)
+    expect(page.get_by_role("cell", name=re.compile(r"is not read"))).to_have_count(0)
+    expect(page.get_by_role("link", name="Bericht zum Lesen herunterladen").first).to_be_visible()
     expect(page.get_by_role("cell", name="angewendet", exact=True)).to_be_visible()
     check_axe(page, "de: document with a list of changes open")
 
