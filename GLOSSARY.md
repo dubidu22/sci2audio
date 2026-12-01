@@ -33,3 +33,21 @@ _Avoid_: reprint marker, edition hint
 **Stress text**:
 A made-up text written to exercise one family of hard reading shapes, listened to in order to find bad readings; it is neither a sample of the corpus nor checked against a golden file.
 _Avoid_: test text, torture text, stress test
+
+### Making the audiobook
+
+**Working folder**:
+The job's own folder, holding the chunk cache and the records.
+_Avoid_: work dir, temp folder, cache folder
+
+**Chapter record**:
+What the working folder notes about the chapters made and the files put in place (`chapters.json`).
+_Avoid_: manifest, state file
+
+**Made-with**:
+The settings, voice, output and book details a project's chapters were made with, kept in the chapter record.
+_Avoid_: settings record, made record
+
+**Taken as it is**:
+A chapter of an earlier run that this run does not speak again, because its number, files and fingerprint match.
+_Avoid_: cached chapter, skipped chapter
