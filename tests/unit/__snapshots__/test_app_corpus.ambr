@@ -12138,7 +12138,7 @@
         'switched_off': 0,
       }),
       'footnotes': dict({
-        'applied': 1,
+        'applied': 2,
         'label': 'Footnotes',
         'not_spoken': 0,
         'set_aside': 0,
@@ -13239,6 +13239,22 @@
         'step': 'affiliation-marks',
       }),
       dict({
+        'block': 3,
+        'category': 'footnotes',
+        'chapter': 0,
+        'end': 1,
+        'kind': 'remove',
+        'original': '1',
+        'page': 1,
+        'printed_page': '1',
+        'reason': 'affiliation number "1" is not read',
+        'said': '',
+        'spoken': True,
+        'start': 0,
+        'status': 'accepted',
+        'step': 'affiliation-marks',
+      }),
+      dict({
         'block': 53,
         'category': 'numbers-and-units',
         'chapter': 6,
@@ -13675,7 +13691,7 @@
   |---|---|---|---|---|
   | Page furniture | 26 | 3 | 0 | 0 |
   | Characters and hyphenation | 11 | 0 | 0 | 0 |
-  | Footnotes | 1 | 0 | 0 | 0 |
+  | Footnotes | 2 | 0 | 0 | 0 |
   | Footnote texts | 0 | 0 | 0 | 0 |
   | Citations | 10 | 0 | 0 | 0 |
   | URLs, DOIs and e-mail addresses | 1 | 0 | 6 | 0 |
@@ -13732,9 +13748,10 @@
   - page 4, chapter 5, applied: “-↵” → left out. Reason: word split at a line end joined: "example" (the document prints it so). Step: line-end-hyphens.
   - page 4, chapter 6, applied: “-↵” → left out. Reason: word split at a line end joined: "contributing". Step: line-end-hyphens.
   
-  ## Footnotes (1)
+  ## Footnotes (2)
   
   - page 1, chapter 1, applied: “1” → left out. Reason: affiliation mark "1" is not read. Step: affiliation-marks.
+  - page 1, chapter 1, applied: “1” → left out. Reason: affiliation number "1" is not read. Step: affiliation-marks.
   
   ## Citations (10)
   
@@ -14607,7 +14624,7 @@
   
   Michael L. Waskom
   
-  1 Center for Neural Science, New York University
+  Center for Neural Science, New York University
   
   # 2. Summary
   

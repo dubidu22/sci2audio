@@ -3434,6 +3434,120 @@ blocks = [
 ]
 expected = ["Jane Roe", "AI Lab, Example City", "Correspondence to Jane Roe"]
 
+# Affiliation numbers set in the text's own size (JOSS: "1 Center for Neural Science") right
+# after the author line whose raised marks were left out, matching those marks in order, are
+# not read either (#431). Any other number in the title block is read.
+
+[[case]]
+id = "affiliation-numbers-in-the-texts-own-size"
+audit = 0
+issue = 431
+goal = "Run-on affiliations numbered in the text's own size after the author line read without their numbers."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University 2 Example Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "Example University Example Institute"]
+
+[[case]]
+id = "affiliation-numbers-one-per-line-and-across-blocks"
+audit = 0
+issue = 431
+goal = "Affiliation numbers at a line's start, and one at a block's end whose affiliation opens the next block, are not read."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1,2" }, ", Ann Lee", { sup = "3" }, " and Bo Kim", { sup = "1" }] },
+    { kind = "paragraph", text = "1 Example University, Example City\n2 Example Institute 3" },
+    { kind = "paragraph", text = "Example Lab, Example Town" },
+]
+expected = ["Jane Roe, Ann Lee and Bo Kim", "Example University, Example City Example Institute", "Example Lab, Example Town"]
+
+[[case]]
+id = "affiliation-numbers-that-do-not-match-the-marks-are-read"
+audit = 0
+issue = 431
+goal = "Numbers before affiliations that do not match the author line's marks in order are read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University 3 Example Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University 3 Example Institute"]
+
+[[case]]
+id = "affiliation-numbers-a-building-number-before-the-last-affiliation"
+audit = 0
+issue = 431
+goal = "A building number that would complete the list, with the real affiliation number after it, leaves every number read as printed: the list is not the one the author line vouches for."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street" },
+    { kind = "paragraph", text = "2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street", "2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-a-house-number-in-the-same-paragraph"
+audit = 0
+issue = 431
+goal = "A house number that would complete the list, with the real affiliation number later in the paragraph, leaves every number read as printed: the list is not the one the author line vouches for."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, 2 Example Road, Example City 2 Example Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, 2 Example Road, Example City 2 Example Institute"]
+
+[[case]]
+id = "affiliation-numbers-a-building-number-before-an-affiliation-later-in-the-next-paragraph"
+audit = 0
+issue = 431
+goal = "A building number that would complete the list, with the real affiliation number later in the next paragraph, leaves every number read as printed: the list is not the one the author line vouches for."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street" },
+    { kind = "paragraph", text = "Example City 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street", "Example City 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-a-building-number-before-an-affiliation-two-paragraphs-on"
+audit = 0
+issue = 431
+goal = "A building number that would complete the list, with the real affiliation number two paragraphs on, leaves every number read as printed: the list is not the one the author line vouches for."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street" },
+    { kind = "paragraph", text = "Example City" },
+    { kind = "paragraph", text = "2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street", "Example City", "2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-a-building-number-ending-its-paragraph"
+audit = 0
+issue = 431
+goal = "A building number ending its paragraph that would complete the list, with the real affiliation number three paragraphs on, leaves every number read as printed: the list is not the one the author line vouches for."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2" },
+    { kind = "paragraph", text = "Example Street" },
+    { kind = "paragraph", text = "Example City" },
+    { kind = "paragraph", text = "2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2", "Example Street", "Example City", "2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-not-a-number-in-a-title-block-sentence"
+audit = 0
+issue = 431
+goal = "A number in a title-block sentence is read, after the affiliations and right after the author line alike."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University 2 Example Institute" },
+    { kind = "paragraph", text = "We asked 2 participants and 1 Panel." },
+    { kind = "paragraph", runs = ["Bo Kim", { sup = "1" }] },
+    { kind = "paragraph", text = "1 participant listened." },
+]
+expected = ["Jane Roe, Ann Lee", "Example University Example Institute", "We asked 2 participants and 1 Panel.", "Bo Kim", "1 participant listened."]
+
 # Figure and table notices name the figure by its caption label as the caption reads it, on
 # both runs (#374, D-707): a range, a fraction, a power or a multiplier in the label is read
 # as in the caption. A formula notice keeps its printed number (#362: English unchanged).
