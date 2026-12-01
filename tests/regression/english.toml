@@ -3425,7 +3425,7 @@ expected = ["Jane Roe, Ann Lee", "1 Example University 3 Example Institute"]
 id = "affiliation-numbers-a-building-number-before-the-last-affiliation"
 audit = 0
 issue = 431
-goal = "A building number that would complete the list, with the real affiliation number after it, leaves every number read as printed (#1496 review round 1)."
+goal = "A building number that would complete the list, with the real affiliation number after it, leaves every number read as printed: the list is not the one the author line vouches for."
 blocks = [
     { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
     { kind = "paragraph", text = "1 Example University, Building 2 Example Street" },
@@ -3437,7 +3437,7 @@ expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Stree
 id = "affiliation-numbers-a-house-number-in-the-same-paragraph"
 audit = 0
 issue = 431
-goal = "A house number that would complete the list, with the real affiliation number later in the paragraph, leaves every number read as printed (#1496 review round 1)."
+goal = "A house number that would complete the list, with the real affiliation number later in the paragraph, leaves every number read as printed: the list is not the one the author line vouches for."
 blocks = [
     { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
     { kind = "paragraph", text = "1 Example University, 2 Example Road, Example City 2 Example Institute" },
