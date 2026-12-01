@@ -629,8 +629,9 @@ def test_a_slash_date_reads_by_the_region_of_the_tag(
     assert _both_runs(printed, language) == (said, said)
 
 
-# review of PR 1498: what a second run would read with the year, or a half-read range, leaves
-# the date as printed; when in doubt the date stays as printed
+# whether a date reads must come out the same on the printed text and on a first run's
+# script (#131): what a second run would read with the year, or a half-read range, leaves the
+# date as printed; when in doubt the date stays as printed
 @pytest.mark.parametrize(
     ("printed", "language", "said"),
     [
@@ -690,8 +691,8 @@ def test_a_slash_date_reads_by_the_region_of_the_tag(
             "en-US",
             "Vol. December 3, 2019 and Version January 2, 2003.",
         ),
-        # a minus sign or its word before it, as the other signs (review round 2 of PR 1498,
-        # which replaces the round-1 reading "minus 3 December 2019")
+        # a minus sign or its word before it, as the other signs: a first run reads the sign
+        # "minus", and the date must read the same after that word
         ("It is −03/12/2019.", "en-GB", "It is minus 03/12/2019."),
         ("−03/12/2019 was cold.", "en-US", "minus 03/12/2019 was cold."),
         ("−03/12/2019 was cold.", "en-GB", "minus 03/12/2019 was cold."),
@@ -739,17 +740,17 @@ _TAGS = st.sampled_from(["en-US", "en-GB", "en", "en-AU", "en-Latn-US", "de"])
 _BEFORE = st.sampled_from(
     ["On ", "(", "[", "", "x", "/", "-", "–", "p = ", "equals ", "~", "−", "1 ", ": ",
      "Table ", "in ", "Smith, ", "\n",
-     # a unit, "x N", a sign or a dash-joined part before it (review of PR 1498)
+     # a unit, "x N", a sign or a dash-joined part before it
      "5 kg ", "3 x ", "3 × ", "3 times ", "≤ ", "less than ", "3–", "03–", "03/12–",
      "03/12/2019–", "03/12/2019 to ", "13/13/2019–", "5 to ", "3 - ", "3 − ", "Vol. ",
-     # a fraction, a bare number or a minus sign before it (review round 2 of PR 1498)
+     # a fraction, a bare number or a minus sign before it, which a first run rewrites
      "1/2 ", "17/20 ", "3/4 ", "2 ", "0.5 ", "2.50 ", "1 out of 2 ", "− ", "−", "minus ",
      "x − ", "7 scored 1/2 ", "Phase I ", "10⁶ "]
 )  # fmt: skip
 _AFTER = st.sampled_from(
     [".", ",", ")", "", " patients", " is", ":3", ": x", "–3", "-1", "/x", "x", "¹",
      " × 3", " = 3", ".5", " 2020", "–05/12/2019", "\n",
-     # a unit, "x N", a sign or a dash-joined part after it (review of PR 1498)
+     # a unit, "x N", a sign or a dash-joined part after it
      " kg", " s", " °C", " Hz", " K", " μm", "%", " x 3", " times 3", " = 0.5", " < 3",
      " equals 3", " less than 3", " ≥ 2", "–5", " to 5", " - 5", " − 5", " to 05/12/2019",
      "–05/12/2019 kg", "–05/12/2019 patients", "–13/13/2019", "–05/12/19", " x"]
