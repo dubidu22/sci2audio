@@ -274,9 +274,17 @@ _SLASH_DATE = re.compile(
 )
 # the region whose order reads a slash date, and whether it puts the month first
 _SLASH_ORDER = MappingProxyType({"US": True, "GB": False})
-# a sign or its spoken word right before a slash date: "p = 03/12/2019" is no date to read,
-# and a second run sees "p equals 03/12/2019"
-_SIGNS_BEFORE = "=<>≤≥⩽⩾≦≧≠±∓≪≫"
+# a sign or its spoken word right before or after a slash date: "p = 03/12/2019" is no date
+# to read, and a second run sees "p equals 03/12/2019"
+_SIGNS_BESIDE = "=<>≤≥⩽⩾≦≧≠±∓≪≫"
+# a dash, or the word "to" or "minus" a range dash or a minus sign is read with, joining a
+# slash date to a number: a range, whose slash dates read all or none, so a second run never
+# finds one read and one printed ("03/12/2019–05/12/2019 patients"); joined to a number that
+# is no slash date ("03–05/12/2019", "03/12/2019–5") the date stays as printed
+_DATE_JOIN = r"(?:\s*[‒–—−-]\s*|\s+(?:to|minus)\s+)"
+_DATES_JOINED = re.compile(_DATE_JOIN)
+_NUMBER_JOINED_BEFORE = re.compile(r"\d" + _DATE_JOIN + r"\Z")
+_NUMBER_JOINED_AFTER = re.compile(_DATE_JOIN + r"\.?\d")
 
 # --- N10 grouped digits ----------------------------------------------------------------------
 _GROUPED = re.compile(
@@ -489,40 +497,101 @@ def _slash_dates(text: str, region: str) -> list[Candidate]:
     month_first = _SLASH_ORDER.get(region)
     if month_first is None or "/" not in text:
         return []  # plain "en", another region: the order is unknown, so as printed (D-188)
+    matches = list(_SLASH_DATE.finditer(text))
+    runs: list[list[re.Match[str]]] = []  # dates joined into a range, one run each
+    for match in matches:
+        if runs and _DATES_JOINED.fullmatch(text, runs[-1][-1].end(), match.start()):
+            runs[-1].append(match)
+        else:
+            runs.append([match])
     found = []
-    for match in _SLASH_DATE.finditer(text):
-        first, second, year = int(match["a"]), int(match["b"]), int(match["y"])
-        month, day = (first, second) if month_first else (second, first)
-        if not 1 <= month <= 12 or not 1 <= day <= calendar.monthrange(year, month)[1]:
-            continue  # "13/13/2019", "29/02/2019": no date, so as printed
-        if _sign_before().search(text_before(text, match.start())):
+    for run in runs:
+        start, end = run[0].start(), run[-1].end()
+        if _NUMBER_JOINED_BEFORE.search(text, max(0, start - WINDOW), start):
             continue
-        name = calendar.month_name[month]
-        words = f"{name} {day}, {year}" if month_first else f"{day} {name} {year}"
-        if _read_on_after(words, text, match.end()):
+        if _NUMBER_JOINED_AFTER.match(text, end):
+            continue
+        said = [_slash_date_words(text, match, month_first) for match in run]
+        if None in said:
+            continue
+        spoken = [str(words) for words in said]
+        # the run's first date only: a later one stands after a date and a join it reads with
+        if _read_otherwise_before(spoken[0], text, start, run[0].end()):
             continue
         order = "month" if month_first else "day"
-        reason = f'slash date "{match.group()}" read {order} first, as en-{region}, as "{words}"'
-        found.append(Candidate(*match.span(), words, reason))
+        for match, words in zip(run, spoken, strict=True):
+            reason = (
+                f'slash date "{match.group()}" read {order} first, as en-{region}, as "{words}"'
+            )
+            found.append(Candidate(*match.span(), words, reason))
     return found
 
 
+def _slash_date_words(text: str, match: re.Match[str], month_first: bool) -> str | None:
+    """The words a slash date reads as, or None where it stays as printed: no date in the
+    region's order, a sign beside it, or a year a second run would read on."""
+    first, second, year = int(match["a"]), int(match["b"]), int(match["y"])
+    month, day = (first, second) if month_first else (second, first)
+    if not 1 <= month <= 12 or not 1 <= day <= calendar.monthrange(year, month)[1]:
+        return None  # "13/13/2019", "29/02/2019": no date
+    before, after = _signs_beside()
+    if before.search(text_before(text, match.start())) or after.match(text, match.end()):
+        return None
+    name = calendar.month_name[month]
+    words = f"{name} {day}, {year}" if month_first else f"{day} {name} {year}"
+    return None if _read_on_after(words, text, match.end()) else words
+
+
+def _read_otherwise_before(words: str, text: str, start: int, end: int) -> bool:
+    """True if the rules here read what stands before the slash date otherwise once it reads
+    as `words`, as a second run sees it: a number or numeral before a number is joined to it
+    and left as printed, before a month name it is read ("Phase I 03/02/2019" would read
+    "Phase 1 March 2, 2019" next time). Only a window before `start` is read, by the rules
+    without slash dates, so the look never comes back here."""
+    before = text_before(text, start)
+
+    def read(after: str) -> list[tuple[int, int, str]]:
+        found = find_numbers(before + after, "en")
+        return [(c.start, c.end, c.replacement) for c in found if c.start < len(before)]
+
+    return read(text[start:end]) != read(words)
+
+
 @cache
-def _sign_before() -> re.Pattern[str]:
+def _signs_beside() -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """A comparison or equals sign, or the statistics step's word for one, right before and
+    right after a slash date."""
     said = sorted(set(words_of("statistics", "en").signs.values()), key=len, reverse=True)
     spoken = "|".join(map(re.escape, said))
-    return re.compile(rf"(?:[{_SIGNS_BEFORE}]|(?<!\w)(?:{spoken}))\s*\Z", re.IGNORECASE)
+    return (
+        re.compile(rf"(?:[{_SIGNS_BESIDE}]|(?<!\w)(?:{spoken}))\s*\Z", re.IGNORECASE),
+        re.compile(rf"\s*(?:[{_SIGNS_BESIDE}]|(?:{spoken})(?!\w))", re.IGNORECASE),
+    )
+
+
+@cache
+def _times_after() -> re.Pattern[str]:
+    # "x" too: the units step may read it "times" before a number on a second run
+    said = re.escape(words_of("units", "en").signs["\u00d7"])
+    return re.compile(rf"\s*(?:[xX\u00d7]|{said}\b)\s*\.?\d")
 
 
 def _read_on_after(words: str, text: str, end: int) -> bool:
     """True if a second run, seeing `words` where the slash date ending at `end` was, reads
     their year with what follows: as a count ("March 12, 2019 patients" would read
-    "2,019 patients") or a ratio ("3 December 2019:3"). Only a window after `end` is read."""
+    "2,019 patients"), before a unit the units step reads ("3 December 2019 kg" would read
+    "kilograms"), before a times sign or "x" and a number, or as a ratio ("3 December
+    2019:3"). Only a window after `end` is read."""
+    if _times_after().match(text, end):
+        return True
     year = len(words) - 4
     around = words + text[end : end + WINDOW]
-    return any(c.start == year for c in _counts(around)) or (
-        text[end : end + 1] == ":" and _ratio_after(words, text, end)
-    )
+    if any(c.start == year for c in _counts(around)):
+        return True
+    for unit in readings_of("units", around, "en"):
+        if unit.end > year and not around[len(words) : max(unit.start, len(words))].strip():
+            return True
+    return text[end : end + 1] == ":" and _ratio_after(words, text, end)
 
 
 def _ratio_after(words: str, text: str, end: int) -> bool:

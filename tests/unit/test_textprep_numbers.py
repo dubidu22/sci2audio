@@ -348,6 +348,7 @@ def test_characters_not_read_do_not_hide_a_number(printed: str, said: str) -> No
 @example(make_document([(BlockKind.PARAGRAPH, "1999-02-01:3 \u00d7 10\u22124")]))  # #1053
 @example(make_document([(BlockKind.HEADING, "1999-02-01:3")]))  # #1053
 @example(make_document([(BlockKind.PARAGRAPH, "from 2019-03-01\u20132019-03-05:3")]))  # #1053
+@example(make_document([(BlockKind.PARAGRAPH, "Phase I 03/02/2019 3\u201333\u20133")], "en-US"))
 def test_the_step_keeps_the_contract_on_any_document(document: Document) -> None:
     check_text_step(STEP, [document], allow_ask=False)
 
@@ -670,6 +671,14 @@ def test_a_slash_date_reads_by_the_region_of_the_tag(
             "en-GB",
             "It was 10/12/2000 less than 0.0004 and 10/12/2000 equals 3.",
         ),
+        # a number or numeral before it, which is joined to a number but read before a month
+        # name (the nightly property found it under en-US)
+        ("Phase I 03/02/2019 here.", "en-US", "Phase I 03/02/2019 here."),
+        ("Type II 03/02/2019 here.", "en-US", "Type II 03/02/2019 here."),
+        ("It is 2.50 03/02/2019 here.", "en-US", "It is 2.50 03/02/2019 here."),
+        ("It is 10⁶ 03/02/2019 here.", "en-US", "It is 10⁶ 03/02/2019 here."),
+        ("It is x^2 03/02/2019 here.", "en-US", "It is x^2 03/02/2019 here."),
+        ("Phase I 03/02/2019 here.", "en-GB", "Phase I 3 February 2019 here."),
         # accepted: a date after a word cannot be told from a date, and a minus sign is read
         (
             "Vol. 12/03/2019 and Version 01/02/2003.",
