@@ -1,6 +1,7 @@
 """No module of `src/sci2audio` outside `sci2audio.app` reaches into a private name (leading
-underscore) of `sci2audio.app.audio` (#783, #980): what another layer needs is exported by the
-package.
+underscore) of `sci2audio.app.audio` (#783, #980), or of `sci2audio.app.reuse`, where what a run
+can reuse of earlier chapters is read since #1526: what another layer needs is exported by the
+package. The forms below are shown on `app.audio` and hold for each module listed.
 
 Scanned: every `.py` file under `src/sci2audio` except `sci2audio/app/`; the tests are not scanned.
 A private name starts with one underscore or two without a closing pair; dunders (`__all__`,
@@ -28,7 +29,7 @@ from pathlib import Path
 import pytest
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "sci2audio"
-PRIVATE_MODULE = "sci2audio.app.audio"
+PRIVATE_MODULES = ("sci2audio.app.audio", "sci2audio.app.reuse")
 
 
 def _is_private(name: str) -> bool:
@@ -55,7 +56,7 @@ def _resolve(node: ast.expr, aliases: dict[str, str]) -> str | None:
 
 
 def private_names(source: str, package: str) -> list[str]:
-    """Private names of `PRIVATE_MODULE` that `source` (a module in `package`) reaches."""
+    """Private names of `PRIVATE_MODULES` that `source` (a module in `package`) reaches."""
     tree = ast.parse(source)
     found: list[str] = []
     aliases: dict[str, str] = {}
@@ -65,26 +66,26 @@ def private_names(source: str, package: str) -> list[str]:
             if module is None:
                 continue
             for a in node.names:
-                if module == PRIVATE_MODULE and (_is_private(a.name) or a.name == "*"):
+                if module in PRIVATE_MODULES and (_is_private(a.name) or a.name == "*"):
                     found.append(a.name)
                 aliases[a.asname or a.name] = f"{module}.{a.name}"
         elif isinstance(node, ast.Import):
             for a in node.names:
-                prefix = f"{PRIVATE_MODULE}."
-                if a.name.startswith(prefix) and _is_private(a.name[len(prefix) :].split(".")[0]):
-                    found.append(a.name)
+                for private in PRIVATE_MODULES:
+                    prefix = f"{private}."
+                    rest = a.name[len(prefix) :]
+                    if a.name.startswith(prefix) and _is_private(rest.split(".")[0]):
+                        found.append(a.name)
                 if a.asname:
                     aliases[a.asname] = a.name
                 else:
                     top = a.name.split(".")[0]
                     aliases[top] = top
     for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Attribute)
-            and _is_private(node.attr)
-            and _resolve(node.value, aliases) == PRIVATE_MODULE
-        ):
-            found.append(f"{PRIVATE_MODULE}.{node.attr}")
+        if isinstance(node, ast.Attribute) and _is_private(node.attr):
+            module = _resolve(node.value, aliases)
+            if module in PRIVATE_MODULES:
+                found.append(f"{module}.{node.attr}")
     return found
 
 
@@ -92,7 +93,7 @@ def _package_of(path: Path) -> str:
     return ".".join(path.relative_to(SRC.parent).parent.parts)
 
 
-def test_no_module_outside_app_reaches_a_private_name_of_app_audio() -> None:
+def test_no_module_outside_app_reaches_a_private_name_of_app_audio_or_reuse() -> None:
     outside = [p for p in sorted(SRC.rglob("*.py")) if "app" not in p.relative_to(SRC).parts[:1]]
     assert outside
     offenders = {
@@ -165,6 +166,13 @@ _DEEPER_WINS_FALSE_HIT_REORDERED = (
         (_DEEPER_WINS_FALSE_HIT_REORDERED, "sci2audio.web", _ATTR),
         ("from sci2audio.app.audio import *\n", "sci2audio.web", ["*"]),
         ("from ..app.audio import *\n", "sci2audio.web", ["*"]),
+        ("from sci2audio.app.reuse import _known\n", "sci2audio.web", ["_known"]),
+        ("import sci2audio.app.reuse._known\n", "sci2audio.web", ["sci2audio.app.reuse._known"]),
+        (
+            "from sci2audio.app import reuse\nreuse._known()\n",
+            "sci2audio.web",
+            ["sci2audio.app.reuse._known"],
+        ),
     ],
     ids=[
         "from-import",
@@ -191,6 +199,9 @@ _DEEPER_WINS_FALSE_HIT_REORDERED = (
         "nested-import-overrides-module-level-before-it",
         "star-import",
         "relative-star-import",
+        "reuse-from-import",
+        "reuse-dotted-import",
+        "reuse-attribute",
     ],
 )
 def test_the_scan_sees_each_form(source: str, package: str, expected: list[str]) -> None:
@@ -204,6 +215,7 @@ def test_the_scan_sees_each_form(source: str, package: str, expected: list[str])
         ("import sci2audio.app.audio as a\na.kept_settings()\n", "sci2audio.web"),
         ("import sci2audio.app.audio as a\nb = other._kept\n", "sci2audio.web"),
         ("from sci2audio.app import settings\nsettings._x\n", "sci2audio.web"),
+        ("from sci2audio.app.reuse import MadeWith\n", "sci2audio.web"),
         ("from ..core import _x\n", "sci2audio.web"),
         ("from ...app.audio import _kept\n", "sci2audio"),
         ("from sci2audio.app.audio import __all__\n", "sci2audio.web"),
@@ -221,6 +233,7 @@ def test_the_scan_sees_each_form(source: str, package: str, expected: list[str])
         "public-attribute",
         "unrelated-object",
         "other-module",
+        "reuse-public-name",
         "other-private-name",
         "relative-beyond-the-package",
         "dunder-from-import",
