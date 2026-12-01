@@ -19,6 +19,10 @@ A short block with a year between two entries ("(2020).") is an entry's last
 line; after the last entry it is not.
 Furniture, footnotes and placeholders between the entries are skipped; a note printed as an
 entry of the list (revtex "footinbib") goes with the list.
+
+`numbered_entries` tells the citations step how many entries the list numbers, so that a
+superscript number naming one is taken for a citation (#100): only a list numbered 1, 2, 3 …
+without a gap counts.
 """
 
 from __future__ import annotations
@@ -26,7 +30,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
-from sci2audio.core import Block, BlockKind, Document, Edit, EditKind, Section, Span
+from sci2audio.core import Block, BlockKind, Document, Edit, EditKind, Section, Span, TextLine
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 
 # the usual names of a reference list in English: D-83's two and the rest of D-132's English
@@ -102,6 +106,11 @@ _PASSED = _KEPT | {
     BlockKind.CAPTION,
 }
 _UNHEADED_REASON = "the reference list is not read (printed without a heading)"
+# a numbered entry's number at a line's start: "[12] ", "12. ", "12) ", or "12 " before a
+# letter, so a continued entry's "2019, 5-9." is no entry (#100)
+_NUMBERED = re.compile(r"\[([1-9]\d{0,3})\][ \t]|([1-9]\d{0,3})(?:[.)][ \t]|[ \t]+(?=[^\W\d_]))")
+# the blocks of a list that hold its entries; headings, notes and furniture between them do not
+_ENTRY_KINDS = frozenset({BlockKind.PARAGRAPH, BlockKind.LIST_ITEM})
 
 
 class ReferenceListStep(TextStep):
@@ -114,21 +123,80 @@ class ReferenceListStep(TextStep):
 
     def find(self, document: Document, context: StepContext) -> list[Edit]:
         edits = []
-        indexes: set[int] = set()
-        for section in _sections(document.sections):
-            if is_reference_title(section.title, context.language):
-                indexes.update(range(section.start, section.end))
-        reason = "the reference list is not read"
-        if not indexes:
-            indexes.update(unheaded_list(document.blocks, context.language))
-            reason = _UNHEADED_REASON
-        for index in sorted(indexes):
+        indexes, headed = _listed(document, context.language)
+        reason = "the reference list is not read" if headed else _UNHEADED_REASON
+        for index in indexes:
             block = document.blocks[index]
             if block.text and block.kind not in _KEPT:
                 edits.append(
                     Edit(Span(index, 0, len(block.text)), EditKind.REMOVE, reason, self.id)
                 )
         return edits
+
+
+def _listed(document: Document, language: str) -> tuple[list[int], bool]:
+    """The blocks of the document's reference list in order, and whether a heading names it:
+    its sections', or else the list printed without a heading."""
+    indexes: set[int] = set()
+    for section in _sections(document.sections):
+        if is_reference_title(section.title, language):
+            indexes.update(range(section.start, section.end))
+    if indexes:
+        return sorted(indexes), True
+    return sorted(unheaded_list(document.blocks, language)), False
+
+
+def numbered_entries(document: Document, language: str) -> tuple[int, frozenset[int]]:
+    """How many entries the document's reference list numbers, and its blocks; 0 entries when
+    the list is not numbered 1, 2, 3 … without a gap (#100).
+
+    An entry's number is printed at the start of its block, or of a line in it when layout
+    merged entries ("[1] ", "1. ", "1) ", or "1 " before a letter); the first text block
+    must open with 1, and every number a block opens with, or a line opens with past the
+    next one, must be the next one, or the list counts as unnumbered. A block opening with
+    no number continues the entry before it. A list printed as an HTML or Markdown numbered
+    list, which prints no numbers, counts 1 to N when every text block of it is an item of
+    one `ol` (its numbers are what a browser shows)."""
+    indexes, _ = _listed(document, language)
+    texts = [
+        index
+        for index in indexes
+        if document.blocks[index].kind in _ENTRY_KINDS and document.blocks[index].text.strip()
+    ]
+    if not texts:
+        return 0, frozenset(indexes)
+    last = 0
+    for index in texts:
+        for number, line in enumerate(document.blocks[index].text.split("\n")):
+            found = _NUMBERED.match(line.lstrip())
+            if found is None:
+                if number == 0 and last == 0:
+                    return _ordered(document, texts), frozenset(indexes)
+                continue
+            entry = int(found.group(1) or found.group(2))
+            if entry == last + 1:
+                last = entry
+            elif number == 0 or last + 1 < entry <= last + _MAX_STEP:
+                return 0, frozenset(indexes)  # a gap, or a list not counting from 1
+    return last, frozenset(indexes)
+
+
+def _ordered(document: Document, texts: list[int]) -> int:
+    """The number of entries of a list printed as one HTML or Markdown `ol`, whose numbers
+    are not in its text: every text block an item of it, none of a list inside an item; 0
+    otherwise."""
+    items = document.content.items()
+    for index in texts:
+        block = document.blocks[index]
+        if block.kind is not BlockKind.LIST_ITEM or not block.parts:
+            return 0
+        line = items[block.parts[0].item][1]
+        if not isinstance(line, TextLine) or not line.runs:
+            return 0
+        tags = line.runs[0].tags
+        if tags.count("ol") != 1 or "ul" in tags:
+            return 0
+    return len(texts)
 
 
 def unheaded_list(blocks: tuple[Block, ...], language: str = "en") -> list[int]:
