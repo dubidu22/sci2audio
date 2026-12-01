@@ -133,6 +133,11 @@ def test_the_limit_holds_under_xdist(pytester: pytest.Pytester) -> None:
     result.assert_outcomes(passed=8, failed=1, errors=2)
 
 
+# The two files below sleep for seconds, not tenths, under a limit of 2 s: a loaded runner
+# adds half a second to a test in parts (seen on macOS, #1477), which a limit of 0.3 s
+# cannot tell from the time counted twice.
+ROOMY_RULES = MADE_UP_RULES.replace("**0.3 s**", "**2 s**")
+
 SUBTESTS = """
 import time
 
@@ -140,7 +145,7 @@ import time
 def test_in_parts(subtests):
     for part in range(3):
         with subtests.test(part=part):
-            time.sleep(0.08)
+            time.sleep(0.4)
 """
 
 SECOND_TRIES = """
@@ -157,20 +162,20 @@ def first_try(name):
 
 
 def test_quick_twice():
-    time.sleep(0.2)
+    time.sleep(0.5)
     assert not first_try("quick")
 
 
 def test_slow_on_its_second_try():
     assert not first_try("slow")
-    time.sleep(0.4)
+    time.sleep(2.3)
 """
 
 
 def test_the_time_of_a_subtest_is_counted_once(pytester: pytest.Pytester) -> None:
     """Each subtest makes a report of its own for the call, and the test's own report of
     the call covers them all: summed, a test in parts would count twice (#1475)."""
-    made_up(pytester)
+    made_up(pytester, ROOMY_RULES)
     pytester.makepyfile(test_made_up=SUBTESTS)
     result = pytester.runpytest_subprocess("--time-limit", "tests.md")
     assert result.ret == pytest.ExitCode.OK
@@ -180,7 +185,7 @@ def test_the_time_of_a_subtest_is_counted_once(pytester: pytest.Pytester) -> Non
 def test_a_second_try_is_timed_on_its_own(pytester: pytest.Pytester) -> None:
     """The full run tries a failed test once more: the try that counts is judged by its
     own time, neither spared for the first one's failure nor charged its seconds."""
-    made_up(pytester)
+    made_up(pytester, ROOMY_RULES)
     pytester.makepyfile(test_made_up=SECOND_TRIES)
     result = pytester.runpytest_subprocess(
         "--time-limit", "tests.md", "-p", "rerunfailures", "--reruns", "1"
