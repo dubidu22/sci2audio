@@ -564,12 +564,16 @@ def test_the_documents_words_and_the_apps_words_are_marked(
 ) -> None:
     app, _ = server_
     page = pages_of(client_in(server_, "de"), app)["document"]
-    # a reason, then page, chapter and status (#391)
+    # page, chapter and status (#391); the step's reason, English as the step wrote it, is
+    # in the report and not on the page (#1512)
     assert re.search(
-        r'<td lang="en">[^<]+</td><td class="where">[^<]*</td><td lang="en">[^<]*</td>'
-        r"<td>angewendet</td>",
+        r'<td class="text read gone">nicht vorgelesen</td><td class="where">[^<]*</td>'
+        r'<td lang="en">[^<]*</td><td>angewendet</td>',
         page,
     )
+    assert '<th scope="col">Warum</th>' not in page
+    assert "Die Begründung jeder Änderung steht im Bericht, auf Englisch." in page
+    assert re.search(r'<a href="[^"]+report\.md\?download=true" download>Bericht zum Lesen', page)
     # as printed, on one line as the report quotes it (#118)
     assert '<td class="text printed" lang="en">(Smith, 2020)</td>' in page
     assert '<td class="text read gone">nicht vorgelesen</td>' in page  # the interface's words

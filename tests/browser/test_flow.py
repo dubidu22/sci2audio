@@ -911,7 +911,8 @@ def test_a_report_downloaded_while_the_page_loads_leaves_it_wired(
     live.install_voice()
     open_paper(page, live)
     release = reload_holding_back_app_js(page, live)
-    report = page.locator('a[href*="?download=true"]').first
+    # the side card's link: the same link in a change table is inside a closed list (#1512)
+    report = page.locator('.side a[href*="?download=true"]').first
     expect(report).to_be_attached()
     with page.expect_download() as download:
         report.click()
