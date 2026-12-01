@@ -87,6 +87,7 @@ from sci2audio.app.playable import (
 )
 from sci2audio.app.readability import stop_message, unreadable
 from sci2audio.app.report import Pages
+from sci2audio.app.reuse import MadeWith
 from sci2audio.app.script import ScriptResult, prepare_script, speakable
 from sci2audio.app.settings import JobSettings
 from sci2audio.app.voice import VoiceSource
@@ -917,6 +918,18 @@ def kept_settings(work: Path, settings: JobSettings) -> JobSettings:
         return settings
     kept, _, _ = _kept(record, settings, None, ())
     return kept
+
+
+def kept_settings_or_own(work: Path, settings: JobSettings) -> JobSettings:
+    """`settings` with the language, voice, categories switched off and plugins the
+    project's chapters were made with, as far as the working folder's record holds them;
+    never refuses (`MadeWith.kept_or_own`). What the web notes an audiobook is made with
+    before its job ends (#726); the job itself keeps the settings with `kept_settings`'
+    refusals."""
+    record = read_record(work)
+    if record is None or not record.chapters:
+        return settings
+    return MadeWith.of(record).kept_or_own(settings)
 
 
 def finished_audiobook(
