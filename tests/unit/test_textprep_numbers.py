@@ -2,17 +2,19 @@
 # (minus signs, dashes and Greek letters are what these rules are about)
 """Numbers the voice reads wrong (TP-09, TP-13, #67): unit cases and properties of `NumbersStep`."""
 
+import datetime
 import re
 import unicodedata
 from collections.abc import Callable
 
 import pytest
 from hypothesis import example, given
+from hypothesis import strategies as st
 from linear_time import assert_linear
 from notation_texts import notation_documents
 
 from sci2audio.core import Block, BlockKind, Document, EditKind, Span, apply_edits
-from sci2audio.testing import check_text_step, make_document
+from sci2audio.testing import check_text_step, make_document, rebuilt_from_script
 from sci2audio.textprep import NumbersStep, StepContext, run_steps, spoken_text
 
 EN = StepContext("en")
@@ -346,6 +348,7 @@ def test_characters_not_read_do_not_hide_a_number(printed: str, said: str) -> No
 @example(make_document([(BlockKind.PARAGRAPH, "1999-02-01:3 \u00d7 10\u22124")]))  # #1053
 @example(make_document([(BlockKind.HEADING, "1999-02-01:3")]))  # #1053
 @example(make_document([(BlockKind.PARAGRAPH, "from 2019-03-01\u20132019-03-05:3")]))  # #1053
+@example(make_document([(BlockKind.PARAGRAPH, "Phase I 03/02/2019 3\u201333\u20133")], "en-US"))
 def test_the_step_keeps_the_contract_on_any_document(document: Document) -> None:
     check_text_step(STEP, [document], allow_ask=False)
 
@@ -379,6 +382,11 @@ def test_the_step_keeps_every_digit_except_where_it_says_why(document: Document)
         elif edit.reason.startswith("date"):  # "2019-03-12": the same year and day, a month name
             year, _, day = printed.split("-")
             assert edit.replacement.startswith(f"{int(day)} ")
+            assert edit.replacement.endswith(f" {year}")
+        elif edit.reason.startswith("slash date"):  # "03/12/2019": the day and year, a month
+            first, second, year = printed.split("/")
+            day = first if edit.replacement[0].isdigit() else second
+            assert str(int(day)) in edit.replacement.split(",")[0].split()
             assert edit.replacement.endswith(f" {year}")
         else:
             assert digits(printed) == digits(edit.replacement), edit
@@ -544,3 +552,250 @@ def test_a_fraction_word_after_a_longer_number_is_no_fraction_reading() -> None:
     assert read("It is 1,003 halves s⁻¹ here.") == (
         "It is 1,003 halves s to the power of minus 1 here."
     )
+
+
+# ---- slash dates by the language tag (#131) ---------------------------------------------------
+
+
+def _both_runs(text: str, language: str) -> tuple[str, str]:
+    """The whole chain's first run of a paragraph in `language`, and a second run over it."""
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    context = StepContext(language)
+    first = run_steps(document, context, strict=True)
+    assert not first.problems
+    second = run_steps(rebuilt_from_script(document, first.script()), context, strict=True)
+    return spoken_text(first.script()), spoken_text(second.script())
+
+
+@pytest.mark.parametrize(
+    ("printed", "language", "said"),
+    [
+        # the region alone orders the date, in any letter case and after a script subtag
+        ("On 03/12/2019.", "en-US", "On March 12, 2019."),
+        ("On 03/12/2019.", "en-us", "On March 12, 2019."),
+        ("On 03/12/2019.", "en-Latn-US", "On March 12, 2019."),
+        ("On 03/12/2019.", "en-GB", "On 3 December 2019."),
+        ("On 03/12/2019.", "en-gb", "On 3 December 2019."),
+        ("On 03/12/2019.", "en", "On 03/12/2019."),
+        ("On 03/12/2019.", "en-AU", "On 03/12/2019."),
+        ("On 03/12/2019.", "en-CA", "On 03/12/2019."),
+        ("On 03/12/2019.", "en-IE", "On 03/12/2019."),
+        ("Am 03/12/2019 und 3/4 davon.", "de", "Am 03/12/2019 und 3 Viertel davon."),
+        ("Am 03/12/2019 und 3/4 davon.", "de-DE", "Am 03/12/2019 und 3 Viertel davon."),
+        # leap days, and a day the month lacks
+        ("On 02/29/2020 and 29/02/2020.", "en-US", "On February 29, 2020 and 29/02/2020."),
+        ("On 02/29/2020 and 29/02/2020.", "en-GB", "On 02/29/2020 and 29 February 2020."),
+        ("On 02/29/1900 and 02/29/2000.", "en-US", "On 02/29/1900 and February 29, 2000."),
+        ("On 04/31/2019 and 31/04/2019.", "en-US", "On 04/31/2019 and 31/04/2019."),
+        ("On 04/31/2019 and 31/04/2019.", "en-GB", "On 04/31/2019 and 31/04/2019."),
+        ("On 00/12/2019 and 12/00/2019.", "en-GB", "On 00/12/2019 and 12/00/2019."),
+        # the ISO date's years only, and four digits of them
+        (
+            "On 01/01/1499, 01/01/1500 and 01/01/2100.",
+            "en-GB",
+            "On 01/01/1499, 1 January 1500 and 01/01/2100.",
+        ),
+        ("On 03/12/19 and 03/12/02019.", "en-US", "On 03/12/19 and 03/12/02019."),
+        # a range read "to" between two dates reads both, as two ISO dates are (#957)
+        ("From 03/12/2019–05/12/2019.", "en-US", "From March 12, 2019 to May 12, 2019."),
+        ("From 03/12/2019–05/12/2019.", "en-GB", "From 3 December 2019 to 5 December 2019."),
+        # what a slash date is glued to, or a sign before it, leaves it as printed
+        ("It is 03/12/2019-05/12/2019.", "en-GB", "It is 03/12/2019-05/12/2019."),
+        ("It is 3/12/2019 and 03/2/2019.", "en-GB", "It is 3/12/2019 and 03/2/2019."),
+        (
+            "It is v03/12/2019, a/03/12/2019 and 03/12/2019/x.",
+            "en-US",
+            "It is v03/12/2019, a/03/12/2019 and 03/12/2019/x.",
+        ),
+        (
+            "It is p = 03/12/2019, p < 03/12/2019 and p equals 03/12/2019.",
+            "en-US",
+            "It is p equals 03/12/2019, p less than 03/12/2019 and p equals 03/12/2019.",
+        ),
+        ("It is in docs/03/12/2019.txt here.", "en-GB", "It is in docs/03/12/2019.txt here."),
+        # a year a second run would read on: a count, a ratio
+        ("On 03/12/2019 patients came.", "en-US", "On 03/12/2019 patients came."),
+        ("On 03/12/2019 patients came.", "en-GB", "On 3 December 2019 patients came."),
+        ("On 03/12/2019:3 here.", "en-GB", "On 03/12/2019:3 here."),
+        ("On 03/12/2019: here.", "en-GB", "On 3 December 2019: here."),
+        # fractions and slash chains that are no date read as before
+        ("It is 3/4, 12/20 and 24/7.", "en-US", "It is 3 quarters, 12 out of 20 and 24/7."),
+        ("It is 3/4, 12/20 and 24/7.", "en-GB", "It is 3 quarters, 12 out of 20 and 24/7."),
+    ],
+)
+def test_a_slash_date_reads_by_the_region_of_the_tag(
+    printed: str, language: str, said: str
+) -> None:
+    assert _both_runs(printed, language) == (said, said)
+
+
+# whether a date reads must come out the same on the printed text and on a first run's
+# script (#131): what a second run would read with the year, or a half-read range, leaves the
+# date as printed; when in doubt the date stays as printed
+@pytest.mark.parametrize(
+    ("printed", "language", "said"),
+    [
+        # a unit the units step would read after the year on a second run
+        *[
+            (f"On 03/12/2019 {unit}.", "en-GB", f"On 03/12/2019 {unit}.")
+            for unit in ("kg", "s", "min", "h", "ms", "mg", "°C", "μm")
+        ],
+        ("On 03/12/2019 Hz.", "en-US", "On 03/12/2019 Hz."),
+        ("On 03/12/2019 K.", "en-US", "On 03/12/2019 K."),
+        ("From 03/12/2019–05/12/2019 kg.", "en-GB", "From 03/12/2019 to 05/12/2019 kg."),
+        # a times sign or "x" and a number after it, under either region
+        ("It is 03/12/2019 x 3.", "en-GB", "It is 03/12/2019 x 3."),
+        ("It is 03/12/2019 × 3.", "en-GB", "It is 03/12/2019 times 3."),
+        ("It is 03/12/2019 x 3.", "en-US", "It is 03/12/2019 x 3."),
+        # a range of two slash dates reads both or neither
+        (
+            "From 03/12/2019–05/12/2019 patients.",
+            "en-US",
+            "From 03/12/2019 to 05/12/2019 patients.",
+        ),
+        ("From 03/12/2019 to 05/12/2019.", "en-US", "From March 12, 2019 to May 12, 2019."),
+        ("From 03/12/2019 to 05/12/2019.", "en-GB", "From 3 December 2019 to 5 December 2019."),
+        # a date joined by a dash or "to" to a number that is no slash date
+        ("From 03–05/12/2019.", "en-US", "From 03 to 05/12/2019."),
+        ("From 03–05/12/2019.", "en-GB", "From 03 to 05/12/2019."),
+        ("From 03/12–05/12/2019.", "en-US", "From 03 out of 12 to 05/12/2019."),
+        ("From 03/12–05/12/2019.", "en-GB", "From 03 out of 12 to 05/12/2019."),
+        (
+            "From 03/12/2019–5 and 5–03/12/2019.",
+            "en-GB",
+            "From 03/12/2019 to 5 and 5 to 03/12/2019.",
+        ),
+        # a comparison or equals sign, or its spoken word, after the date
+        ("It was 10/12/2000 = 0.0004.", "en-US", "It was 10/12/2000 equals 0.0004."),
+        (
+            "It was 10/12/2000 < 0.0004 and 10/12/2000 equals 3.",
+            "en-GB",
+            "It was 10/12/2000 less than 0.0004 and 10/12/2000 equals 3.",
+        ),
+        # a number or numeral before it, which is joined to a number but read before a month
+        # name (the nightly property found it under en-US)
+        ("Phase I 03/02/2019 here.", "en-US", "Phase I 03/02/2019 here."),
+        ("Type II 03/02/2019 here.", "en-US", "Type II 03/02/2019 here."),
+        ("It is 2.50 03/02/2019 here.", "en-US", "It is 2.50 03/02/2019 here."),
+        ("It is 10⁶ 03/02/2019 here.", "en-US", "It is 10⁶ 03/02/2019 here."),
+        ("It is x^2 03/02/2019 here.", "en-US", "It is x^2 03/02/2019 here."),
+        ("Phase I 03/02/2019 here.", "en-GB", "Phase I 3 February 2019 here."),
+        # accepted: a date after a word cannot be told from a date
+        (
+            "Vol. 12/03/2019 and Version 01/02/2003.",
+            "en-GB",
+            "Vol. 12 March 2019 and Version 1 February 2003.",
+        ),
+        (
+            "Vol. 12/03/2019 and Version 01/02/2003.",
+            "en-US",
+            "Vol. December 3, 2019 and Version January 2, 2003.",
+        ),
+        # a minus sign or its word before it, as the other signs: a first run reads the sign
+        # "minus", and the date must read the same after that word
+        ("It is −03/12/2019.", "en-GB", "It is minus 03/12/2019."),
+        ("−03/12/2019 was cold.", "en-US", "minus 03/12/2019 was cold."),
+        ("−03/12/2019 was cold.", "en-GB", "minus 03/12/2019 was cold."),
+        ("It is − 03/12/2019.", "en-US", "It is minus 03/12/2019."),
+        ("It is − 03/12/2019.", "en-GB", "It is minus 03/12/2019."),
+        ("It is minus 03/12/2019.", "en-US", "It is minus 03/12/2019."),
+        # a number right before it, in figures or as a first run writes one
+        (
+            "Patient 7 scored 1/2 03/12/2019 at baseline.",
+            "en-US",
+            "Patient 7 scored 1 out of 2 03/12/2019 at baseline.",
+        ),
+        (
+            "Patient 7 scored 1/2 03/12/2019 at baseline.",
+            "en-GB",
+            "Patient 7 scored 1 out of 2 03/12/2019 at baseline.",
+        ),
+        (
+            "Score 17/20 03/12/2019 and 1/4 04/12/2019.",
+            "en-US",
+            "Score 17 out of 20 03/12/2019 and 1 out of 4 04/12/2019.",
+        ),
+        ("It is 3/4 03/12/2019.", "en-US", "It is 3 out of 4 03/12/2019."),
+        ("It is 3/4 03/12/2019.", "en-GB", "It is 3 out of 4 03/12/2019."),
+        (
+            "It is 2 03/12/2019 and 0.5 03/12/2019.",
+            "en-US",
+            "It is 2 03/12/2019 and 0.5 03/12/2019.",
+        ),
+        (
+            "It is 2 03/12/2019 and 0.5 03/12/2019.",
+            "en-GB",
+            "It is 2 03/12/2019 and 0.5 03/12/2019.",
+        ),
+        ("It is 1 out of 2 03/12/2019.", "en-US", "It is 1 out of 2 03/12/2019."),
+    ],
+)
+def test_a_slash_date_a_second_run_would_read_otherwise_stays_as_printed(
+    printed: str, language: str, said: str
+) -> None:
+    assert _both_runs(printed, language) == (said, said)
+
+
+_TAGS = st.sampled_from(["en-US", "en-GB", "en", "en-AU", "en-Latn-US", "de"])
+_BEFORE = st.sampled_from(
+    ["On ", "(", "[", "", "x", "/", "-", "–", "p = ", "equals ", "~", "−", "1 ", ": ",
+     "Table ", "in ", "Smith, ", "\n",
+     # a unit, "x N", a sign or a dash-joined part before it
+     "5 kg ", "3 x ", "3 × ", "3 times ", "≤ ", "less than ", "3–", "03–", "03/12–",
+     "03/12/2019–", "03/12/2019 to ", "13/13/2019–", "5 to ", "3 - ", "3 − ", "Vol. ",
+     # a fraction, a bare number or a minus sign before it, which a first run rewrites
+     "1/2 ", "17/20 ", "3/4 ", "2 ", "0.5 ", "2.50 ", "1 out of 2 ", "− ", "−", "minus ",
+     "x − ", "7 scored 1/2 ", "Phase I ", "10⁶ "]
+)  # fmt: skip
+_AFTER = st.sampled_from(
+    [".", ",", ")", "", " patients", " is", ":3", ": x", "–3", "-1", "/x", "x", "¹",
+     " × 3", " = 3", ".5", " 2020", "–05/12/2019", "\n",
+     # a unit, "x N", a sign or a dash-joined part after it
+     " kg", " s", " °C", " Hz", " K", " μm", "%", " x 3", " times 3", " = 0.5", " < 3",
+     " equals 3", " less than 3", " ≥ 2", "–5", " to 5", " - 5", " − 5", " to 05/12/2019",
+     "–05/12/2019 kg", "–05/12/2019 patients", "–13/13/2019", "–05/12/19", " x"]
+)  # fmt: skip
+
+
+@st.composite
+def _slash_dates(draw: st.DrawFn) -> Document:
+    if draw(st.booleans()):  # a real date, in either order, so most examples read one
+        day = draw(st.dates(datetime.date(1500, 1, 1), datetime.date(2099, 12, 31)))
+        date = f"{day:%m/%d/%Y}" if draw(st.booleans()) else f"{day:%d/%m/%Y}"
+    else:
+        first = draw(st.integers(0, 32))
+        second = draw(st.integers(0, 32))
+        year = draw(st.sampled_from([19, 1499, 1500, 1900, 2000, 2019, 2020, 2099, 2100]))
+        date = f"{first:02d}/{second:02d}/{year}"
+    text = draw(_BEFORE) + date + draw(_AFTER)
+    return make_document([(BlockKind.PARAGRAPH, text)], draw(_TAGS))
+
+
+@given(_slash_dates())
+@example(make_document([(BlockKind.PARAGRAPH, "03/12/2019 patients")], "en-US"))
+@example(make_document([(BlockKind.PARAGRAPH, "(03/12/2019)")], "en-GB"))
+@example(make_document([(BlockKind.PARAGRAPH, "On 03/12/2019 kg.")], "en-GB"))
+@example(make_document([(BlockKind.PARAGRAPH, "03/12/2019 x 3")], "en-GB"))
+@example(make_document([(BlockKind.PARAGRAPH, "03–05/12/2019")], "en-US"))
+@example(make_document([(BlockKind.PARAGRAPH, "10/12/2000 = 0.0004")], "en-US"))
+@example(make_document([(BlockKind.PARAGRAPH, "1/2 03/12/2019")], "en-US"))
+@example(make_document([(BlockKind.PARAGRAPH, "\u221203/12/2019")], "en-US"))
+def test_a_slash_date_keeps_the_contract_and_reads_the_same_on_a_second_run(
+    document: Document,
+) -> None:
+    check_text_step(STEP, [document], allow_ask=False)
+    first, second = _both_runs(document.blocks[0].text, document.language)
+    assert first == second
+
+
+@given(st.dates(min_value=datetime.date(1500, 1, 1), max_value=datetime.date(2099, 12, 31)))
+def test_every_real_date_reads_its_day_month_and_year(day: datetime.date) -> None:
+    us = read_in(f"On {day:%m/%d/%Y}.", "en-US")
+    gb = read_in(f"On {day:%d/%m/%Y}.", "en-GB")
+    assert us == f"On {day:%B} {day.day}, {day.year}."
+    assert gb == f"On {day.day} {day:%B} {day.year}."
+
+
+def read_in(text: str, language: str) -> str:
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    return spoken_text(apply_edits(document, STEP.find(document, StepContext(language))))

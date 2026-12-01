@@ -633,6 +633,63 @@ blocks = [{ kind = "paragraph", text = "The team won 3-1 against COVID-19 on 202
 expected = ["The team won 3-1 against COVID-19 on 12 March 2021."]
 
 [[case]]
+id = "slash-dates-en-us"
+audit = 0
+issue = 131
+goal = "A document tagged en-US reads a slash date with a four-digit year month first ('03/12/2019' is 'March 12, 2019'), in brackets, before a comma and at a sentence end; a two-digit year and an impossible date (a month above 12, a day the month lacks, 29 February outside a leap year) stay as printed; fractions and ratios read as before. The language tag alone decides the order (ruled by Colin at triage on 26 Nov 2026, #131, extending D-188)."
+language = "en-US"
+blocks = [
+    { kind = "paragraph", text = "Enrolment opened on 03/12/2019, closed on 03/12/19 and the form said 13/13/2019." },
+    { kind = "paragraph", text = "Visits fell on 02/29/2020, 29/02/2020, 02/29/2019, 04/31/2019 and 31/04/2019." },
+    { kind = "paragraph", text = "The report (03/12/2019) came on 03/12/2019, and a reply on 03/12/2019." },
+    { kind = "paragraph", text = "About 3/4 of them, 12/20 in all and 24/7, at a ratio of 3:1." },
+]
+expected = [
+    "Enrolment opened on March 12, 2019, closed on 03/12/19 and the form said 13/13/2019.",
+    "Visits fell on February 29, 2020, 29/02/2020, 02/29/2019, 04/31/2019 and 31/04/2019.",
+    "The report (March 12, 2019) came on March 12, 2019, and a reply on March 12, 2019.",
+    "About 3 quarters of them, 12 out of 20 in all and 24/7, at a ratio of 3 to 1.",
+]
+
+[[case]]
+id = "slash-dates-en-gb"
+audit = 0
+issue = 131
+goal = "A document tagged en-GB reads a slash date with a four-digit year day first, in the form ISO dates read ('03/12/2019' is '3 December 2019'), in brackets, before a comma and at a sentence end; a two-digit year and an impossible date stay as printed; fractions and ratios read as before (ruled by Colin at triage on 26 Nov 2026, #131, extending D-188)."
+language = "en-GB"
+blocks = [
+    { kind = "paragraph", text = "Enrolment opened on 03/12/2019, closed on 03/12/19 and the form said 13/13/2019." },
+    { kind = "paragraph", text = "Visits fell on 02/29/2020, 29/02/2020, 02/29/2019, 04/31/2019 and 31/04/2019." },
+    { kind = "paragraph", text = "The report (03/12/2019) came on 03/12/2019, and a reply on 03/12/2019." },
+    { kind = "paragraph", text = "About 3/4 of them, 12/20 in all and 24/7, at a ratio of 3:1." },
+]
+expected = [
+    "Enrolment opened on 3 December 2019, closed on 03/12/19 and the form said 13/13/2019.",
+    "Visits fell on 02/29/2020, 29 February 2020, 02/29/2019, 04/31/2019 and 31/04/2019.",
+    "The report (3 December 2019) came on 3 December 2019, and a reply on 3 December 2019.",
+    "About 3 quarters of them, 12 out of 20 in all and 24/7, at a ratio of 3 to 1.",
+]
+
+[[case]]
+id = "slash-dates-en"
+audit = 0
+issue = 131
+goal = "A document tagged plain en, with no region, leaves every slash date as printed, as before: its order is ambiguous (D-188, #131)."
+language = "en"
+blocks = [
+    { kind = "paragraph", text = "Enrolment opened on 03/12/2019, closed on 03/12/19 and the form said 13/13/2019." },
+    { kind = "paragraph", text = "Visits fell on 02/29/2020, 29/02/2020, 02/29/2019, 04/31/2019 and 31/04/2019." },
+    { kind = "paragraph", text = "The report (03/12/2019) came on 03/12/2019, and a reply on 03/12/2019." },
+    { kind = "paragraph", text = "About 3/4 of them, 12/20 in all and 24/7, at a ratio of 3:1." },
+]
+expected = [
+    "Enrolment opened on 03/12/2019, closed on 03/12/19 and the form said 13/13/2019.",
+    "Visits fell on 02/29/2020, 29/02/2020, 02/29/2019, 04/31/2019 and 31/04/2019.",
+    "The report (03/12/2019) came on 03/12/2019, and a reply on 03/12/2019.",
+    "About 3 quarters of them, 12 out of 20 in all and 24/7, at a ratio of 3 to 1.",
+]
+
+[[case]]
 id = "four-digit-count"
 audit = 0
 issue = 67

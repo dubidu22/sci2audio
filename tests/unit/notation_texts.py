@@ -57,6 +57,9 @@ def _expression(draw: st.DrawFn) -> str:
         f"{a}:{b}",
         f"{a}/{b}",
         f"{one('1999', '2019', '2023')}-{one('02', '03', '12')}-{one('01', '12', '29', '31')}",
+        # a slash date, read by the region of the tag (#131)
+        f"{one('03', '12', '29', '31', '02')}/{one('02', '03', '12', '13', '29')}/"
+        f"{one('2019', '2020', '1900', '19')}",
         f"{one('Phase', 'Type', 'War', 'part', 'Henry')} "
         f"{one('I', 'II', 'III', 'IV', 'I/II', 'I–III', 'IIX')}",
         f"{one('1234', '1999', '2019', '1100')} {one('participants', 'is', 'cases', 'data')}",
@@ -83,13 +86,14 @@ def notation_text(draw: st.DrawFn) -> str:
 
 @st.composite
 def notation_documents(draw: st.DrawFn) -> Document:
-    """One to four blocks of notation text, mostly paragraphs, in English or British English."""
+    """One to four blocks of notation text, mostly paragraphs, in English, British or American
+    English."""
     kinds = st.sampled_from([BlockKind.PARAGRAPH] * 4 + [*BlockKind])
     # the first block always holds an expression, so every example gives a rule work
     first = draw(_expression()) + draw(st.sampled_from(_GAPS)) + draw(notation_text())
     blocks = [(BlockKind.PARAGRAPH, first)]
     blocks += [(draw(kinds), draw(notation_text())) for _ in range(draw(st.integers(0, 3)))]
-    return make_document(blocks, draw(st.sampled_from(["en", "en-GB"])))
+    return make_document(blocks, draw(st.sampled_from(["en", "en-GB", "en-US"])))
 
 
 # ---- German (#130) ---------------------------------------------------------------------------
