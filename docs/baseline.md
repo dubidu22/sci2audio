@@ -129,16 +129,48 @@ The timed rounds are reruns from the chunk cache, so they measure the job's own 
 Since #185 every PDF is read in a child process with a memory and time limit. The table
 compares the 28-page arsiwalla paper read in the program's own process (`read_pdf`) with the
 same read through the child (`extract_pdf`), and the cover alone (`extract_pdf_cover`); mean
-of 5 runs after one warm-up, `time.perf_counter`.
+of 5 runs after one warm-up, `time.perf_counter`. Since #356 the slow test
+`test_what_reading_a_paper_costs_here_and_in_the_child` (`tests/unit/test_extraction_pdf_process.py`)
+measures a row and prints it ready to paste; the nightly slow job runs it on all three systems
+(`pytest -m slow -rA` shows the print in the job's log under "PASSES"). It never fails on a time.
+Since #41 (30 Nov 2026) `extract_pdf` reads the page labels in a second child, which the first
+row did not have; the later rows name its share. The child's peak memory is read in a child of
+its own doing the same work, as the watch reads it (`isolate.peak_memory`: Linux the peak
+resident memory, Windows the peak committed memory, macOS the resident memory sampled every
+20 ms).
 
-| Machine | In-process read | Read in the child | Cover in the child | Date | Commit |
-|---|---|---|---|---|---|
-| Linux cloud container, x86_64, 4 cores | 1.53 s (1.50 to 1.57 s) | 1.69 s (1.58 to 1.81 s), about 0.15 s to start the child and return the result | 0.26 s | 2026-11-14 | branch of fbc6de897448 |
+| Machine | In-process read | Read in the child | Cover in the child | Child's peak memory | Date | Commit |
+|---|---|---|---|---|---|---|
+| Linux cloud container, x86_64, 4 cores | 1.53 s (1.50 to 1.57 s) | 1.69 s (1.58 to 1.81 s), about 0.15 s to start the child and return the result | 0.26 s | not measured | 2026-11-14 | branch of fbc6de897448 |
+| GitHub runner `ubuntu-latest`: Linux 7.0.0-1020-azure, x86_64, 4 cores | 1.78 s (1.78 to 1.79 s) | 2.07 s (2.06 to 2.09 s), about 0.14 s to start the child and return the result and 0.15 s for the page labels' child | 0.30 s | 55 MB reading, 63 MB for the cover | 2026-12-01, [nightly run 46634533599](https://github.com/dubidu22/sci2audio/actions/runs/46634533599) | branch of 4f77a3e (e02d1b86c32b) |
+| GitHub runner `macos-latest`: macOS 26.7.2, arm64, 5 cores | 1.07 s (0.97 to 1.31 s) | 1.26 s (1.22 to 1.29 s), about 0.09 s to start the child and return the result and 0.10 s for the page labels' child | 0.24 s | 61 MB reading, 70 MB for the cover | 2026-12-01, [nightly run 46634533599](https://github.com/dubidu22/sci2audio/actions/runs/46634533599) | branch of 4f77a3e (e02d1b86c32b) |
+| GitHub runner `windows-latest`: Windows 2025Server (10.0.26100), AMD64, 4 cores | 1.02 s (1.00 to 1.03 s) | 1.37 s (1.36 to 1.38 s), about 0.22 s to start the child and return the result and 0.13 s for the page labels' child | 0.26 s | 37 MB reading, 49 MB for the cover | 2026-12-01, [nightly run 46634533599](https://github.com/dubidu22/sci2audio/actions/runs/46634533599) | branch of 4f77a3e (e02d1b86c32b) |
 
 Limits, measured on the same container: a Flate bomb that unpacks to 1.1 GB is stopped at the
 1 GB limit after 0.9 s; a page of 1,000,000 rectangles is refused after 3.8 s; the densest page
 the limits allow takes about 2 s; a 400-page book reads in 21 s and a 1,000-page book in 66 s,
 well inside the 60 s per step.
+
+A hard memory limit on macOS (#356), checked on macOS 26.6.2, Apple M4, Python 3.12.16, on
+2026-12-01, with a throwaway script outside the repository: each case a fresh child process
+that sets the limit on itself with `resource.setrlimit`, then asks for memory past it and
+writes to every page (a Python `bytearray`, a native `malloc` filled with `memset`, and many
+1,000-byte objects), against the same child without a limit.
+
+- A limit of 300 MB on `RLIMIT_AS` or `RLIMIT_DATA` (both, or the soft one alone) is refused
+  (`EINVAL`): a fresh Python process already holds about 415 GB of address space, and macOS
+  refuses a limit below what is in use. So the Linux way, a fixed limit at twice
+  `MAX_MEMORY`, cannot be set at all.
+- A limit set 300 MB above the child's address space at its start is taken, and it stops one
+  large request: 400 MB at once fails (`MemoryError` in Python, `NULL` from `malloc`) under
+  either limit, while 200 MB passes, and 400 MB passes without the limit.
+- It does not stop growth in small pieces: 400 MB and 3,000 MB in 1,000-byte objects passed
+  that limit (resident memory up by 384 MB and 995 MB), while the address space grew by only
+  5 MB and 42 MB, because `malloc` grows inside address space reserved at the start.
+
+So on macOS the system can back the watch only for large single allocations, relative to the
+address space at the child's start; the watch stays the only limit on memory that grows in
+small steps. Whether to use it is a separate decision (out of scope of #356).
 
 ## Recognising letters from glyph shapes (#618)
 
