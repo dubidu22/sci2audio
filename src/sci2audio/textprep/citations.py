@@ -59,6 +59,7 @@ from sci2audio.textprep.characters import (
     dropped_accents,
     joined_accents,
 )
+from sci2audio.textprep.footnotes import found_marks
 from sci2audio.textprep.furniture import edits_around, read_around, unread_spans
 from sci2audio.textprep.links import (
     link_removals,
@@ -649,14 +650,17 @@ class CitationStep(TextStep):
             # with links switched off a link is read: no join word goes past it (#628)
             links_read=Category.LINKS in context.switched_off,
         )
-        # read as a second run reads: without hidden runs (#434) and dropped accents (#127)
+        # read as a second run reads: without hidden runs (#434), dropped accents (#127) and
+        # the footnote marks the footnotes step removes, so "CI¹ [1, 2]" stays an interval
+        # (#341)
         hidden = unread_spans(document, context)
+        marks = found_marks(document, context)
         characters_read = Category.CHARACTERS not in context.switched_off
         edits = []
         for index, block in enumerate(document.blocks):
             if not read_as_prose(block, context) or not block.text.strip():
                 continue
-            unread = hidden.get(index, [])
+            unread = _with_marks(hidden.get(index, []), marks.get(index, []))
             # ... and an accent joined to its letter as that one letter ("´Marasovic", #1329)
             joined = (
                 _joined_outside(block.text, context.language, unread) if characters_read else []
@@ -674,6 +678,19 @@ class CitationStep(TextStep):
 
 
 _Found = tuple[int, int, EditKind, str, str]  # start, end, kind, replacement, reason
+
+
+def _with_marks(
+    unread: Sequence[tuple[int, int]], marks: Sequence[tuple[int, int]]
+) -> list[tuple[int, int]]:
+    """The unread spans and the footnote marks outside them, in order: `edits_around` puts
+    edits back around spans that do not overlap, and a mark inside a hidden run goes with it."""
+    outside = [
+        (start, end)
+        for start, end in marks
+        if not any(start < skip_end and skip_start < end for skip_start, skip_end in unread)
+    ]
+    return sorted([*unread, *outside])
 
 
 def _joined_outside(
