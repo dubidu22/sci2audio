@@ -679,7 +679,7 @@ def test_a_slash_date_reads_by_the_region_of_the_tag(
         ("It is 10⁶ 03/02/2019 here.", "en-US", "It is 10⁶ 03/02/2019 here."),
         ("It is x^2 03/02/2019 here.", "en-US", "It is x^2 03/02/2019 here."),
         ("Phase I 03/02/2019 here.", "en-GB", "Phase I 3 February 2019 here."),
-        # accepted: a date after a word cannot be told from a date, and a minus sign is read
+        # accepted: a date after a word cannot be told from a date
         (
             "Vol. 12/03/2019 and Version 01/02/2003.",
             "en-GB",
@@ -690,7 +690,43 @@ def test_a_slash_date_reads_by_the_region_of_the_tag(
             "en-US",
             "Vol. December 3, 2019 and Version January 2, 2003.",
         ),
-        ("It is −03/12/2019.", "en-GB", "It is minus 3 December 2019."),
+        # a minus sign or its word before it, as the other signs (review round 2 of PR 1498,
+        # which replaces the round-1 reading "minus 3 December 2019")
+        ("It is −03/12/2019.", "en-GB", "It is minus 03/12/2019."),
+        ("−03/12/2019 was cold.", "en-US", "minus 03/12/2019 was cold."),
+        ("−03/12/2019 was cold.", "en-GB", "minus 03/12/2019 was cold."),
+        ("It is − 03/12/2019.", "en-US", "It is minus 03/12/2019."),
+        ("It is − 03/12/2019.", "en-GB", "It is minus 03/12/2019."),
+        ("It is minus 03/12/2019.", "en-US", "It is minus 03/12/2019."),
+        # a number right before it, in figures or as a first run writes one
+        (
+            "Patient 7 scored 1/2 03/12/2019 at baseline.",
+            "en-US",
+            "Patient 7 scored 1 out of 2 03/12/2019 at baseline.",
+        ),
+        (
+            "Patient 7 scored 1/2 03/12/2019 at baseline.",
+            "en-GB",
+            "Patient 7 scored 1 out of 2 03/12/2019 at baseline.",
+        ),
+        (
+            "Score 17/20 03/12/2019 and 1/4 04/12/2019.",
+            "en-US",
+            "Score 17 out of 20 03/12/2019 and 1 out of 4 04/12/2019.",
+        ),
+        ("It is 3/4 03/12/2019.", "en-US", "It is 3 out of 4 03/12/2019."),
+        ("It is 3/4 03/12/2019.", "en-GB", "It is 3 out of 4 03/12/2019."),
+        (
+            "It is 2 03/12/2019 and 0.5 03/12/2019.",
+            "en-US",
+            "It is 2 03/12/2019 and 0.5 03/12/2019.",
+        ),
+        (
+            "It is 2 03/12/2019 and 0.5 03/12/2019.",
+            "en-GB",
+            "It is 2 03/12/2019 and 0.5 03/12/2019.",
+        ),
+        ("It is 1 out of 2 03/12/2019.", "en-US", "It is 1 out of 2 03/12/2019."),
     ],
 )
 def test_a_slash_date_a_second_run_would_read_otherwise_stays_as_printed(
@@ -705,7 +741,10 @@ _BEFORE = st.sampled_from(
      "Table ", "in ", "Smith, ", "\n",
      # a unit, "x N", a sign or a dash-joined part before it (review of PR 1498)
      "5 kg ", "3 x ", "3 × ", "3 times ", "≤ ", "less than ", "3–", "03–", "03/12–",
-     "03/12/2019–", "03/12/2019 to ", "13/13/2019–", "5 to ", "3 - ", "3 − ", "Vol. "]
+     "03/12/2019–", "03/12/2019 to ", "13/13/2019–", "5 to ", "3 - ", "3 − ", "Vol. ",
+     # a fraction, a bare number or a minus sign before it (review round 2 of PR 1498)
+     "1/2 ", "17/20 ", "3/4 ", "2 ", "0.5 ", "2.50 ", "1 out of 2 ", "− ", "−", "minus ",
+     "x − ", "7 scored 1/2 ", "Phase I ", "10⁶ "]
 )  # fmt: skip
 _AFTER = st.sampled_from(
     [".", ",", ")", "", " patients", " is", ":3", ": x", "–3", "-1", "/x", "x", "¹",
@@ -719,10 +758,14 @@ _AFTER = st.sampled_from(
 
 @st.composite
 def _slash_dates(draw: st.DrawFn) -> Document:
-    first = draw(st.integers(0, 32))
-    second = draw(st.integers(0, 32))
-    year = draw(st.sampled_from([19, 1499, 1500, 1900, 2000, 2019, 2020, 2099, 2100]))
-    date = f"{first:02d}/{second:02d}/{year}"
+    if draw(st.booleans()):  # a real date, in either order, so most examples read one
+        day = draw(st.dates(datetime.date(1500, 1, 1), datetime.date(2099, 12, 31)))
+        date = f"{day:%m/%d/%Y}" if draw(st.booleans()) else f"{day:%d/%m/%Y}"
+    else:
+        first = draw(st.integers(0, 32))
+        second = draw(st.integers(0, 32))
+        year = draw(st.sampled_from([19, 1499, 1500, 1900, 2000, 2019, 2020, 2099, 2100]))
+        date = f"{first:02d}/{second:02d}/{year}"
     text = draw(_BEFORE) + date + draw(_AFTER)
     return make_document([(BlockKind.PARAGRAPH, text)], draw(_TAGS))
 
@@ -734,6 +777,8 @@ def _slash_dates(draw: st.DrawFn) -> Document:
 @example(make_document([(BlockKind.PARAGRAPH, "03/12/2019 x 3")], "en-GB"))
 @example(make_document([(BlockKind.PARAGRAPH, "03–05/12/2019")], "en-US"))
 @example(make_document([(BlockKind.PARAGRAPH, "10/12/2000 = 0.0004")], "en-US"))
+@example(make_document([(BlockKind.PARAGRAPH, "1/2 03/12/2019")], "en-US"))
+@example(make_document([(BlockKind.PARAGRAPH, "\u221203/12/2019")], "en-US"))
 def test_a_slash_date_keeps_the_contract_and_reads_the_same_on_a_second_run(
     document: Document,
 ) -> None:
