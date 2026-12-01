@@ -973,6 +973,18 @@ expected = [
 ]
 
 [[case]]
+id = "de-footnote-mark-before-a-removed-link-and-a-citation"
+audit = 0
+issue = 341
+goal = "A mark before a link the links step removes leaves the sentence repair as it was: the citations step judges the link's removal as the links step makes it, with the mark in the text, so the full stop stays (#341)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Siehe", { sup = "1" }, " https://example.org/a [3]. Dann mehr."] },
+    { kind = "footnote", text = "1 Eine Anmerkung.", label = "1" },
+]
+expected = ["Siehe.", "Fußnote 1. Eine Anmerkung.", "Dann mehr."]
+
+[[case]]
 id = "de-footnote-mark-in-z-b-and-before-a-citation"
 audit = 0
 issue = 341

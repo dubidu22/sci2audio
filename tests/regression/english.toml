@@ -1983,6 +1983,45 @@ expected = [
 ]
 
 [[case]]
+id = "footnote-mark-before-a-removed-link-and-a-citation"
+audit = 0
+issue = 341
+goal = "A mark before a link the links step removes leaves the sentence repair as it was: the citations step judges the link's removal as the links step makes it, with the mark in the text, so no full stop or comma is lost (#341)."
+blocks = [
+    { kind = "paragraph", runs = ["See", { sup = "1" }, " https://example.org/a [3]. Then more."] },
+    { kind = "footnote", text = "1 A first note.", label = "1" },
+    { kind = "paragraph", runs = ["See", { sup = "2" }, " also https://example.org/a (Jones, 2020). Then more."] },
+    { kind = "footnote", text = "2 A second note.", label = "2" },
+    { kind = "paragraph", runs = ["Available online", { sup = "3" }, ": https://example.org/a [3]. Then more."] },
+    { kind = "footnote", text = "3 A third note.", label = "3" },
+    { kind = "paragraph", runs = ["See", { sup = "4" }, " https://example.org/a [3], which helps."] },
+    { kind = "footnote", text = "4 A fourth note.", label = "4" },
+]
+expected = [
+    "See.",
+    "Footnote 1. A first note.",
+    "Then more.",
+    "See also.",
+    "Footnote 2. A second note.",
+    "Then more.",
+    "Available online.",
+    "Footnote 3. A third note.",
+    "Then more.",
+    "See, which helps.",
+    "Footnote 4. A fourth note.",
+]
+
+[[case]]
+id = "affiliation-mark-between-ci-and-its-interval"
+audit = 0
+issue = 341
+goal = "A raised mark the affiliation-marks step removes from the title block hides no interval or citation either: the citations step reads without it, as a second run does (#341)."
+blocks = [
+    { kind = "paragraph", runs = ["Large (Jones", { sup = "1" }, ", 2020) and CI", { sup = "1" }, " [1, 2]. It held."] },
+]
+expected = ["Large and confidence interval 1 to 2. It held."]
+
+[[case]]
 id = "footnote-mark-inside-an-author-year-citation"
 audit = 0
 issue = 341
