@@ -745,7 +745,8 @@ def test_a_pdfium_trap_ends_the_label_child_by_its_own_exit_code(
 ) -> None:
     """#1442: a process that dies by PDFium's trap makes macOS open its crash reporter, on
     every run of the suite and for a user who opens such a file. The label child leaves by
-    itself instead, with the signal's number as its exit code."""
+    itself instead, with the signal's number as its exit code: the trap is SIGTRAP on arm64
+    and SIGILL on x86-64."""
     codes: list[int | None] = []
     exit_code = isolate._exit_code
 
@@ -755,7 +756,8 @@ def test_a_pdfium_trap_ends_the_label_child_by_its_own_exit_code(
 
     monkeypatch.setattr(isolate, "_exit_code", noted)
     content = extracted(tmp_path, 10, b"<< /Nums [0 << /S /A /St -52 >>] >>")
-    assert codes == [signal.SIGTRAP]  # killed by the signal, it would be -SIGTRAP
+    # killed by the signal, the code would be the signal's number below zero
+    assert codes in ([signal.SIGTRAP], [signal.SIGILL])
     assert [page.stated_label for page in content.pages] == [""] * 10
 
 
@@ -766,6 +768,7 @@ def test_the_label_childs_work_called_here_leaves_a_trap_loud(tmp_path: Path) ->
     path = tmp_path / "labels.pdf"
     path.write_bytes(outlined_pdf(2, (), labels=b"<< /Nums [0 << /S /r >>] >>"))
     assert pdf._labels_of_file(str(path), {}, "0" * 64) == ()
+    isolate.leave_on_trap()
     libc = ctypes.CDLL(None)
     libc.signal.restype = ctypes.c_void_p
     libc.signal.argtypes = [ctypes.c_int, ctypes.c_void_p]
