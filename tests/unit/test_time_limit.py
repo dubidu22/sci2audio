@@ -133,6 +133,64 @@ def test_the_limit_holds_under_xdist(pytester: pytest.Pytester) -> None:
     result.assert_outcomes(passed=8, failed=1, errors=2)
 
 
+SUBTESTS = """
+import time
+
+
+def test_in_parts(subtests):
+    for part in range(3):
+        with subtests.test(part=part):
+            time.sleep(0.08)
+"""
+
+SECOND_TRIES = """
+import time
+from pathlib import Path
+
+
+def first_try(name):
+    seen = Path(__file__).with_name(name)
+    if seen.exists():
+        return False
+    seen.write_text("", encoding="utf-8")
+    return True
+
+
+def test_quick_twice():
+    time.sleep(0.2)
+    assert not first_try("quick")
+
+
+def test_slow_on_its_second_try():
+    assert not first_try("slow")
+    time.sleep(0.4)
+"""
+
+
+def test_the_time_of_a_subtest_is_counted_once(pytester: pytest.Pytester) -> None:
+    """Each subtest makes a report of its own for the call, and the test's own report of
+    the call covers them all: summed, a test in parts would count twice (#1475)."""
+    made_up(pytester)
+    pytester.makepyfile(test_made_up=SUBTESTS)
+    result = pytester.runpytest_subprocess("--time-limit", "tests.md")
+    assert result.ret == pytest.ExitCode.OK
+    assert "ERROR at teardown" not in result.stdout.str()
+
+
+def test_a_second_try_is_timed_on_its_own(pytester: pytest.Pytester) -> None:
+    """The full run tries a failed test once more: the try that counts is judged by its
+    own time, neither spared for the first one's failure nor charged its seconds."""
+    made_up(pytester)
+    pytester.makepyfile(test_made_up=SECOND_TRIES)
+    result = pytester.runpytest_subprocess(
+        "--time-limit", "tests.md", "-p", "rerunfailures", "--reruns", "1"
+    )
+    result.assert_outcomes(passed=2, errors=1)
+    assert result.parseoutcomes()["rerun"] == 2
+    result.stdout.fnmatch_lines(["*ERROR at teardown of test_slow_on_its_second_try *"])
+    assert "ERROR at teardown of test_quick_twice " not in result.stdout.str()
+
+
 @pytest.mark.parametrize(
     "rules",
     [

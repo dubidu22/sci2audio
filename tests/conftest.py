@@ -77,7 +77,7 @@ def _benchmarks_off(config: pytest.Config) -> str | None:
 # slower system would fail tests that are fine.
 
 _LIMIT = pytest.StashKey[tuple[float, frozenset[str]]]()
-_SPENT = pytest.StashKey[float]()
+_SPENT = pytest.StashKey[dict[str, float]]()
 _FAILED = pytest.StashKey[bool]()
 # one bullet indented under "Exceptions"; [ \t] so a match never runs on past a blank line
 EXCEPTION = re.compile(r"^[ \t]+- `([^`]+)`(.*)$", re.M)
@@ -113,8 +113,14 @@ def pytest_runtest_makereport(
     if _LIMIT not in item.config.stash:
         return report
     limit, exceptions = item.config.stash[_LIMIT]
-    spent = item.stash.get(_SPENT, 0.0) + report.duration  # its setup counts (fixtures, PDFs)
-    item.stash[_SPENT] = spent
+    if report.when == "setup":  # a try starts here: a second try is timed on its own
+        item.stash[_SPENT] = {}
+        item.stash[_FAILED] = False
+    # Its setup counts (fixtures, PDFs). One time per stage, the last report's: a subtest
+    # reports its own share of the call first, and the test's report of the call, which
+    # comes after them, already holds it (#1475).
+    item.stash.setdefault(_SPENT, {})[report.when] = report.duration
+    spent = sum(item.stash[_SPENT].values())
     if report.failed:  # a failed test is reported once, for its failure, not again for time
         item.stash[_FAILED] = True
     if report.when != "teardown" or item.stash.get(_FAILED, False) or spent <= limit:
