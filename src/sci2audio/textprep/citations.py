@@ -899,7 +899,9 @@ class _Rules:
             word for name in said.squared for word in name.split() if word[0].isupper()
         ) - {"R"}
         self.language = language
-        self._view: _LinksView | None = None  # the block's text as the links step reads it
+        # the links step reads past no mark, so whether only links stand around a citation
+        # is asked of the text it reads
+        self._view: _LinksView | None = None
 
     def block(
         self,

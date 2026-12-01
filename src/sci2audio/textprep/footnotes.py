@@ -138,10 +138,11 @@ def found_marks(document: Document, context: StepContext) -> dict[int, list[tupl
 
 
 def unread_marks(document: Document, context: StepContext) -> dict[int, list[tuple[int, int]]]:
-    """What the inline steps after the footnotes step read the text without, by block, as a
-    second run reads it (D-577): the footnote marks (`found_marks`), and the hidden runs
-    (#193) and affiliation marks (#93) those steps' switches leave out. So "Müller¹˒² m²"
-    reads its unit as "Müller m²" does, and "37 °C" before a hidden run as without it."""
+    """What the inline steps read the text without, by block, as a second run reads it
+    (D-577), the citations step before the footnotes step too: the footnote marks
+    (`found_marks`), and the hidden runs (#193) and affiliation marks (#93) those steps'
+    switches leave out. So "Müller¹˒² m²" reads its unit as "Müller m²" does, and "37 °C"
+    before a hidden run as without it."""
     marks = found_marks(document, context)
     removed: dict[int, list[tuple[int, int]]] = {}
     for index, spans in marks.items():
