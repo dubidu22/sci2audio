@@ -1967,6 +1967,56 @@ expected = [
     "Then more.",
 ]
 
+[[case]]
+id = "footnote-mark-between-ci-and-its-interval"
+audit = 0
+issue = 341
+goal = "A footnote mark between 'CI' and its square bracket hides the interval from no step: the citations step reads the text without the mark, as a second run does, so '95% CI¹ [1, 2]' reads 'confidence interval 1 to 2' and the note is introduced after the sentence (D-577; ruled at triage, 26 Nov 2026)."
+blocks = [
+    { kind = "paragraph", runs = ["The effect was large (95% CI", { sup = "1" }, " [1, 2]). It held."] },
+    { kind = "footnote", text = "1 Bootstrapped.", label = "1" },
+]
+expected = [
+    "The effect was large (95% confidence interval 1 to 2).",
+    "Footnote 1. Bootstrapped.",
+    "It held.",
+]
+
+[[case]]
+id = "footnote-mark-inside-an-author-year-citation"
+audit = 0
+issue = 341
+goal = "The same reading without the mark reaches author-year citations: a mark after the name of a narrative citation or inside a bracketed one no longer keeps the citation on the first run only, so both runs read as a second run did before (D-577, #341)."
+blocks = [
+    { kind = "paragraph", runs = ["As Smith", { sup = "1" }, " (2019) showed, it holds (Jones", { sup = "2" }, ", 2020). Then more."] },
+    { kind = "footnote", text = "1 A first note.", label = "1" },
+    { kind = "footnote", text = "2 A second note.", label = "2" },
+]
+expected = [
+    "As Smith showed, it holds.",
+    "Footnote 1. A first note.",
+    "Footnote 2. A second note.",
+    "Then more.",
+]
+
+[[case]]
+id = "footnote-mark-in-i-e-and-before-a-citation"
+audit = 0
+issue = 341
+goal = "Pinned as they read since #436: a mark inside 'i. e.' hides the abbreviation from no step, and a numeric citation after a real footnote mark ('shown.¹ [3]') is still removed as a citation (#341)."
+blocks = [
+    { kind = "paragraph", runs = ["The groups differ, i.", { sup = "1" }, " e. in size. This was shown.", { sup = "2" }, " [3] Then more."] },
+    { kind = "footnote", text = "1 A first note.", label = "1" },
+    { kind = "footnote", text = "2 A second note.", label = "2" },
+]
+expected = [
+    "The groups differ, that is in size.",
+    "Footnote 1. A first note.",
+    "This was shown.",
+    "Footnote 2. A second note.",
+    "Then more.",
+]
+
 # ---- v1.2 second-run batch: numbers (D-577) -----------------------------------------------
 
 [[case]]
