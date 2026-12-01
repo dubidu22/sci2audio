@@ -93,6 +93,20 @@ def _language(language: str) -> str:
     return language.split("-", 1)[0].lower()
 
 
+def region_of(language: str) -> str:
+    """The region subtag of a BCP 47 tag in upper case ("en-US", "en-Latn-US": "US"), or ""
+    for a tag with none ("en", "en-Latn")."""
+    for subtag in language.split("-")[1:]:
+        if _REGION.fullmatch(subtag):
+            return subtag.upper()
+        if not (subtag.isascii() and subtag.isalpha() and len(subtag) in (3, 4)):
+            return ""  # past the extended language and script subtags, no region follows
+    return ""
+
+
+_REGION = re.compile(r"[A-Za-z]{2}|[0-9]{3}")
+
+
 def _source(language: str, name: str) -> tuple[str, str] | None:
     """The file's name for messages and its text, or None if the language has none."""
     folder = _language(language)
@@ -156,9 +170,11 @@ def abbreviations(language: str) -> tuple[Abbreviation, ...] | None:
 
 @cache
 def units(language: str) -> UnitList | None:
-    """The units, magnitude letters and words of the unit step for a language, or None."""
+    """The units, magnitude letters and words of the unit step for a language, or None. A
+    unit's names are those the list gives for the tag's region where it gives any ("en-US"
+    reads "meter"), else its own ("en", "en-GB" read "metre", #114)."""
     source = _source(language, "units.toml")
-    return None if source is None else parse_units(*source)
+    return None if source is None else parse_units(*source, region=region_of(language))
 
 
 @cache
@@ -274,8 +290,9 @@ def parse_abbreviations(where: str, text: str) -> tuple[Abbreviation, ...]:
     return tuple(result)
 
 
-def parse_units(where: str, text: str) -> UnitList:
-    """Read and check a unit list; `where` names it in error messages."""
+def parse_units(where: str, text: str, region: str = "") -> UnitList:
+    """Read and check a unit list; `where` names it in error messages. A unit read with
+    `region` takes the names its `region` table gives for it, if any."""
     data = _load(where, text)
     _no_extra(where, data, {"words", "magnitude", "unit"})
     words_entry = data.get("words")
@@ -329,7 +346,11 @@ def parse_units(where: str, text: str) -> UnitList:
                 "not_before_word",
                 "gender",
                 "square_after_per",
+                "region",
             },
+        )
+        names = _regions(at, entry.get("region", {})).get(
+            region, (_text(at, entry, "singular"), _text(at, entry, "plural"))
         )
         gender = entry.get("gender", "")
         if gender not in ("", *GENDERS):
@@ -339,8 +360,7 @@ def parse_units(where: str, text: str) -> UnitList:
         result.append(
             Unit(
                 _strings(at, entry, "printed"),
-                _text(at, entry, "singular"),
-                _text(at, entry, "plural"),
+                *names,
                 _flag(at, entry, "length"),
                 _flag(at, entry, "per_only"),
                 _flag(at, entry, "not_before_word"),
@@ -372,6 +392,21 @@ def parse_units(where: str, text: str) -> UnitList:
             )
         ),
     )
+
+
+def _regions(where: str, table: Any) -> dict[str, tuple[str, str]]:
+    """A unit's [region] table: for each region subtag, its singular and plural names there."""
+    if not isinstance(table, dict):
+        raise ValueError(f"{where}: region must be a table of regions, got {table!r}")
+    names = {}
+    for name, given in table.items():
+        at = f"{where}, region {name}"
+        if not (_REGION.fullmatch(name) and name == name.upper()):
+            raise ValueError(f"{at}: a region is a region subtag in upper case, as US or 419")
+        if not isinstance(given, dict) or set(given) != {"singular", "plural"}:
+            raise ValueError(f"{at}: give exactly singular and plural, got {given!r}")
+        names[name] = (_text(at, given, "singular"), _text(at, given, "plural"))
+    return names
 
 
 def _ones(where: str, table: Any) -> dict[str, dict[str, str]]:

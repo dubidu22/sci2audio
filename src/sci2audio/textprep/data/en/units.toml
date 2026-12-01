@@ -5,7 +5,9 @@
 # no prefixes combined automatically, so each collision is decided here: "in" (inch), "pm"
 # (a time), "a", "y", "pt", "M" (molar or million), "kb" and "Mb" (kilobase or kilobit) and
 # "um" are left out on purpose. A unit of one ASCII letter is read only with a space after
-# the number ("5 m", not "5m"). Spelling is British, as in the issue (D-238).
+# the number ("5 m", not "5m"). Spelling is British, as in the issue (D-238); a document
+# tagged en-US reads the American names a unit's `region.US` gives, every other English
+# tag the British ones (#114).
 #
 # Each entry:
 #   printed   the forms as printed, compared exactly (case matters: "mg" is not "Mg")
@@ -16,6 +18,7 @@
 #             "day" in "mg kg⁻¹ day⁻¹" or "mg/kg/day"; "5 day" is left as printed
 #   not_before_word  true for a unit that is also an English word: not read before a word in
 #             lower case, so a footnote "1 A note." keeps its "A"
+#   region    the singular and plural read instead in a region ("US"), where they differ
 
 [words]
 per = "per"
@@ -61,36 +64,42 @@ printed = ["m"]
 singular = "metre"
 plural = "metres"
 length = true
+region.US = { singular = "meter", plural = "meters" }
 
 [[unit]]
 printed = ["km"]
 singular = "kilometre"
 plural = "kilometres"
 length = true
+region.US = { singular = "kilometer", plural = "kilometers" }
 
 [[unit]]
 printed = ["cm"]
 singular = "centimetre"
 plural = "centimetres"
 length = true
+region.US = { singular = "centimeter", plural = "centimeters" }
 
 [[unit]]
 printed = ["mm"]
 singular = "millimetre"
 plural = "millimetres"
 length = true
+region.US = { singular = "millimeter", plural = "millimeters" }
 
 [[unit]]
 printed = ["µm", "μm"]
 singular = "micrometre"
 plural = "micrometres"
 length = true
+region.US = { singular = "micrometer", plural = "micrometers" }
 
 [[unit]]
 printed = ["nm"]
 singular = "nanometre"
 plural = "nanometres"
 length = true
+region.US = { singular = "nanometer", plural = "nanometers" }
 
 [[unit]]
 printed = ["Å", "Å", "˚A"]
@@ -151,21 +160,25 @@ plural = "ounces"
 printed = ["L", "l"]
 singular = "litre"
 plural = "litres"
+region.US = { singular = "liter", plural = "liters" }
 
 [[unit]]
 printed = ["mL", "ml"]
 singular = "millilitre"
 plural = "millilitres"
+region.US = { singular = "milliliter", plural = "milliliters" }
 
 [[unit]]
 printed = ["µL", "μL", "µl", "μl"]
 singular = "microlitre"
 plural = "microlitres"
+region.US = { singular = "microliter", plural = "microliters" }
 
 [[unit]]
 printed = ["dL", "dl"]
 singular = "decilitre"
 plural = "decilitres"
+region.US = { singular = "deciliter", plural = "deciliters" }
 
 # time
 [[unit]]

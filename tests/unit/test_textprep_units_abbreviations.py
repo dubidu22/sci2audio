@@ -52,6 +52,7 @@ from sci2audio.textprep.wordlists import (
     parse_abbreviations,
     parse_sentence_openers,
     parse_units,
+    region_of,
     sentence_openers,
     units,
 )
@@ -115,6 +116,102 @@ def test_the_label_words_of_the_notices_read_as_the_abbreviation_list() -> None:
         assert reads[short] == full, short
 
 
+# every unit an en-US job names otherwise than any other English job, by its first printed
+# form: the American names (#114)
+AMERICAN = {
+    "m": ("meter", "meters"),
+    "km": ("kilometer", "kilometers"),
+    "cm": ("centimeter", "centimeters"),
+    "mm": ("millimeter", "millimeters"),
+    "µm": ("micrometer", "micrometers"),
+    "nm": ("nanometer", "nanometers"),
+    "L": ("liter", "liters"),
+    "mL": ("milliliter", "milliliters"),
+    "µL": ("microliter", "microliters"),
+    "dL": ("deciliter", "deciliters"),
+}
+
+
+@pytest.mark.parametrize("tag", ["en-US", "en-us", "en-Latn-US"])
+def test_an_en_us_tag_names_exactly_the_american_units_otherwise(tag: str) -> None:
+    british, american = units("en"), units(tag)
+    assert british is not None
+    assert american is not None
+    assert [unit.printed for unit in american.units] == [unit.printed for unit in british.units]
+    named_otherwise = {
+        ours.printed[0]: (ours.singular, ours.plural)
+        for ours, theirs in zip(american.units, british.units, strict=True)
+        if ours != theirs
+    }
+    assert named_otherwise == AMERICAN
+    # only the names differ, and nothing else of the list
+    assert {unit.printed[0]: (unit.singular, unit.plural) for unit in british.units} | {
+        printed: names for printed, names in AMERICAN.items()
+    } == {unit.printed[0]: (unit.singular, unit.plural) for unit in american.units}
+    assert (american.words, american.labels, american.magnitudes) == (
+        british.words,
+        british.labels,
+        british.magnitudes,
+    )
+
+
+@pytest.mark.parametrize(
+    "tag", ["en-GB", "en-CA", "en-AU", "en-IE", "en-IN", "en-Latn", "en-x-us", "EN-gb"]
+)
+def test_every_other_english_tag_names_its_units_the_british_way(tag: str) -> None:
+    """D-238 stays for every tag but en-US: the document's tag alone decides (#114)."""
+    assert units(tag) == units("en")
+
+
+@pytest.mark.parametrize(
+    ("tag", "region"),
+    [
+        ("en", ""),
+        ("en-US", "US"),
+        ("en-us", "US"),
+        ("en-Latn-US", "US"),
+        ("en-Latn", ""),
+        ("es-419", "419"),
+        ("zh-yue-HK", "HK"),
+        ("de-1996", ""),
+        ("en-x-us", ""),
+        ("en-GB-oxendict", "GB"),
+    ],
+)
+def test_the_region_is_read_off_the_bcp_47_tag(tag: str, region: str) -> None:
+    assert region_of(tag) == region
+
+
+@pytest.mark.parametrize("printed", list(AMERICAN))
+@pytest.mark.parametrize("tag", ["en-US", "en-GB", "en"])
+def test_each_unit_named_otherwise_reads_the_same_on_a_second_run(printed: str, tag: str) -> None:
+    """Singular and plural, read under each tag, and again over the first run's words."""
+    singular, plural = AMERICAN[printed]
+    if tag != "en-US":
+        unit = next(unit for unit in units("en").units if unit.printed[0] == printed)
+        singular, plural = unit.singular, unit.plural
+    context = StepContext(tag)
+    document = make_document([(BlockKind.PARAGRAPH, f"It was 1 {printed}, then 5 {printed}.")], tag)
+    first = spoken_text(run_steps(document, context, strict=True).script())
+    again = make_document([(BlockKind.PARAGRAPH, first)], tag)
+    assert first == f"It was 1 {singular}, then 5 {plural}."
+    assert spoken_text(run_steps(again, context, strict=True).script()) == first
+
+
+def test_the_readings_of_en_us_and_en_gb_never_mix() -> None:
+    """The units readings are kept by the whole tag, so a job of one region never hears
+    another's names, whichever asked first (#114)."""
+    text = "a 5 km race"
+    gb = readings.readings_of("units", text, "en-GB")
+    us = readings.readings_of("units", text, "en-US")
+    assert [found.words for found in gb] == ["kilometre"]
+    assert [found.words for found in us] == ["kilometer"]
+    assert [found.words for found in readings.readings_of("units", text, "en-GB")] == ["kilometre"]
+    assert readings.words_of("units", "en-US").measures != readings.words_of("units", "en").measures
+    assert "square meters" in readings.words_of("units", "en-US").measures
+    assert "square metres" in readings.words_of("units", "en-GB").measures
+
+
 def test_no_unit_form_is_also_a_magnitude_letter_except_the_spaced_kelvin() -> None:
     table = units("en")
     assert table is not None
@@ -162,6 +259,7 @@ WORDS = (
     'labels = ["figure"]\narticles = ["a"]\n'
 )
 GOOD_UNIT = '[[unit]]\nprinted = ["m"]\nsingular = "metre"\nplural = "metres"\n'
+US_NAMES = 'region.US = { singular = "meter", plural = "meters" }\n'
 
 
 @pytest.mark.parametrize(
@@ -194,6 +292,11 @@ GOOD_UNIT = '[[unit]]\nprinted = ["m"]\nsingular = "metre"\nplural = "metres"\n'
             "unknown keys",
         ),
         (WORDS + "one = 3\n" + GOOD_UNIT, "one must be a table"),
+        (WORDS + GOOD_UNIT + "region = 3\n", "region must be a table"),
+        (WORDS + GOOD_UNIT + US_NAMES.replace("US", "us"), "region subtag in upper case"),
+        (WORDS + GOOD_UNIT + US_NAMES.replace("US", "USA"), "region subtag in upper case"),
+        (WORDS + GOOD_UNIT + 'region.US = { singular = "meter" }\n', "exactly singular and"),
+        (WORDS + GOOD_UNIT + US_NAMES.replace('"meters"', '""'), "plural must be words"),
     ],
 )
 def test_a_broken_unit_list_names_the_file_and_entry(text: str, message: str) -> None:
@@ -206,6 +309,14 @@ def test_a_good_unit_list_parses() -> None:
     assert table.units[0].plural == "metres"
     assert table.labels == {"figure"}
     assert (table.decimal, table.joined_powers, table.hyphen_singular) == (".", False, True)
+
+
+def test_a_unit_takes_the_names_its_region_table_gives_for_the_region_read() -> None:
+    text = WORDS + GOOD_UNIT + US_NAMES
+    assert parse_units("units.toml", text).units[0].plural == "metres"
+    assert parse_units("units.toml", text, region="GB").units[0].plural == "metres"
+    american = parse_units("units.toml", text, region="US").units[0]
+    assert (american.singular, american.plural) == ("meter", "meters")
 
 
 def test_articles_may_be_left_out_and_german_keys_parse() -> None:

@@ -9,7 +9,8 @@ place, come from `words_of` ("<" is "less than" to the statistics step).
 
 Every built-in step that answers keeps its rules and offers them through one module-level
 finder, from which its own edits come too, so what other steps expect of it and what it does
-cannot drift apart. Answers are cached by step, text and language. Readings assume the
+cannot drift apart. Answers are cached by step, text and the whole language tag, as a region
+may name units otherwise ("meters" for en-US, "metres" for en-GB, #114). Readings assume the
 default category switches, and plugins are never asked: the second-run guarantee covers the
 built-in steps only.
 

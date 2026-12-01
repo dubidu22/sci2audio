@@ -1349,6 +1349,57 @@ blocks = [{ kind = "paragraph", text = "At 37°C, 37 ˚C, 1 °C, 98 °F, 300 K, 
 expected = ["At 37 degrees Celsius, 37 degrees Celsius, 1 degree Celsius, 98 degrees Fahrenheit, 300 kelvin, an angle of 45 degrees and a turn of 1 degree."]
 
 [[case]]
+id = "units-spelling-en-us"
+audit = 0
+issue = 114
+goal = "A document tagged en-US reads its unit names spelled the American way ('meter', 'liter', 'kilometers'), singular and plural, in a compound, a power and after 'per'; the document's language tag alone decides, never the voice (#114)."
+language = "en-US"
+blocks = [
+    { kind = "paragraph", text = "Each was 1 m, 1 km, 1 cm, 1 mm, 1 µm, 1 nm, 1 L, 1 mL, 1 µL and 1 dL." },
+    { kind = "paragraph", text = "Then 2 m, 2 km, 2 cm, 2 mm, 2 µm, 2 nm, 2 L, 2 mL, 2 µL and 2 dL; a 5-km race, 5 m², 4 cm³, 3 W m⁻² and 2 mg/L." },
+    { kind = "paragraph", text = "A torque of 5 N m at 5 m (2019) here." },
+]
+expected = [
+    "Each was 1 meter, 1 kilometer, 1 centimeter, 1 millimeter, 1 micrometer, 1 nanometer, 1 liter, 1 milliliter, 1 microliter and 1 deciliter.",
+    "Then 2 meters, 2 kilometers, 2 centimeters, 2 millimeters, 2 micrometers, 2 nanometers, 2 liters, 2 milliliters, 2 microliters and 2 deciliters; a 5-kilometer race, 5 square meters, 4 cubic centimeters, 3 watts per square meter and 2 milligrams per liter.",
+    "A torque of 5 newton meters at 5 meters (2019) here.",
+]
+
+[[case]]
+id = "units-spelling-en-gb"
+audit = 0
+issue = 114
+goal = "A document tagged en-GB reads its unit names spelled the British way, as before (D-238, #114)."
+language = "en-GB"
+blocks = [
+    { kind = "paragraph", text = "Each was 1 m, 1 km, 1 cm, 1 mm, 1 µm, 1 nm, 1 L, 1 mL, 1 µL and 1 dL." },
+    { kind = "paragraph", text = "Then 2 m, 2 km, 2 cm, 2 mm, 2 µm, 2 nm, 2 L, 2 mL, 2 µL and 2 dL; a 5-km race, 5 m², 4 cm³, 3 W m⁻² and 2 mg/L." },
+    { kind = "paragraph", text = "A torque of 5 N m at 5 m (2019) here." },
+]
+expected = [
+    "Each was 1 metre, 1 kilometre, 1 centimetre, 1 millimetre, 1 micrometre, 1 nanometre, 1 litre, 1 millilitre, 1 microlitre and 1 decilitre.",
+    "Then 2 metres, 2 kilometres, 2 centimetres, 2 millimetres, 2 micrometres, 2 nanometres, 2 litres, 2 millilitres, 2 microlitres and 2 decilitres; a 5-kilometre race, 5 square metres, 4 cubic centimetres, 3 watts per square metre and 2 milligrams per litre.",
+    "A torque of 5 newton metres at 5 metres (2019) here.",
+]
+
+[[case]]
+id = "units-spelling-en"
+audit = 0
+issue = 114
+goal = "A document tagged plain en, with no region, reads its unit names spelled the British way, as before (D-238, #114)."
+language = "en"
+blocks = [
+    { kind = "paragraph", text = "Each was 1 m, 1 km, 1 cm, 1 mm, 1 µm, 1 nm, 1 L, 1 mL, 1 µL and 1 dL." },
+    { kind = "paragraph", text = "Then 2 m, 2 km, 2 cm, 2 mm, 2 µm, 2 nm, 2 L, 2 mL, 2 µL and 2 dL; a 5-km race, 5 m², 4 cm³, 3 W m⁻² and 2 mg/L." },
+    { kind = "paragraph", text = "A torque of 5 N m at 5 m (2019) here." },
+]
+expected = [
+    "Each was 1 metre, 1 kilometre, 1 centimetre, 1 millimetre, 1 micrometre, 1 nanometre, 1 litre, 1 millilitre, 1 microlitre and 1 decilitre.",
+    "Then 2 metres, 2 kilometres, 2 centimetres, 2 millimetres, 2 micrometres, 2 nanometres, 2 litres, 2 millilitres, 2 microlitres and 2 decilitres; a 5-kilometre race, 5 square metres, 4 cubic centimetres, 3 watts per square metre and 2 milligrams per litre.",
+    "A torque of 5 newton metres at 5 metres (2019) here.",
+]
+
+[[case]]
 id = "units-glued-and-spaced"
 audit = 0
 issue = 68
