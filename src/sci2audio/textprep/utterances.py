@@ -281,7 +281,8 @@ def cut_utterances(
     abbreviations = ABBREVIATIONS.get(language.split("-", 1)[0].lower(), frozenset())
     openers = clause_openers(language)
     pairs = _PAIRS_DE if language.lower().startswith("de") else _PAIRS_EN
-    readings = _readings(language.split("-", 1)[0].lower())
+    # the whole tag: an en-US job's units read "meters", an en-GB job's "metres" (#114)
+    readings = _readings(language)
     utterances: list[Utterance] = []
     for run_or_pause in _runs(document, pieces):
         if isinstance(run_or_pause, ScriptPiece):
@@ -770,7 +771,8 @@ def _readings(language: str) -> re.Pattern[str] | None:
     statistics step's operators ("less than or equal to", "kleiner oder gleich") and symbols
     ("confidence interval", "partielles Eta-Quadrat"), a power ("to the power of minus", "hoch
     minus") and a date ("dritten Mai", "3 May"). Built from the lists at first use, so a new
-    entry is covered at once. None for a language without lists.
+    entry is covered at once. None for a language without lists. `language` is the whole tag,
+    whose region may name units otherwise ("en-US": "newton meters", #114).
 
     A joining word matches with the white space on its side only (" per ", "square "), so its
     neighbour is never part of a match: a match never starts at a word that a longer word
@@ -778,7 +780,7 @@ def _readings(language: str) -> re.Pattern[str] | None:
     listed, entries = units(language), abbreviations(language)
     if listed is None and entries is None:
         return None
-    german = language == "de"
+    german = language.split("-", 1)[0].lower() == "de"
     statistics = words_of("statistics", "de" if german else "en")
     numbers = words_of("numbers", "de" if german else "en")  # its words, from the readings
     phrases = {

@@ -1077,6 +1077,9 @@ def _rebuilt_cuts(text: str, language: str) -> tuple[list[str], list[str]]:
         # the numbers, units and statistics steps' readings (#616)
         ("en", "95% CI", "confidence interval"),
         ("en", "5 N m", "5 newton metres"),
+        # ... in the names of the job's language tag, not of its primary language (#114)
+        ("en-US", "5 N m", "5 newton meters"),
+        ("en-US", "2.5 m²", "2.5 square meters"),
         ("en", "12/20", "12 out of 20"),
         ("de", "1/2 der", "ein halb der"),
         ("de", "ηp²", "partielles Eta-Quadrat"),
