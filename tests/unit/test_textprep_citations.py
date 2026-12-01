@@ -1463,6 +1463,9 @@ def test_the_edition_signal_is_a_bracketed_year_pair(text: str, signal: bool) ->
         ("1998, 195; 2019, 150", True),
         ("1998, 195", True),
         ("1998,195;2019,150", True),
+        ("150/150", True),  # the same page
+        ("200/150", True),  # a quarter below, just
+        ("30/33", True),  # a tenth above, just
         ("12/15", False),  # more than a tenth above
         ("120/80", False),  # more than a quarter below
         ("1/2", False),
@@ -1503,11 +1506,17 @@ def test_a_page_reference_goes_with_a_reason_that_names_it_as_printed() -> None:
         ),
         ("de", "Es gilt (1998,195).", [("1998,195", "1998, Seite 195")]),
         ("en", "He says (153/150, https://x.org) so.", [("153/150", "page 153, or 150")]),
+        # at the block's start, after a quotation mark, after another round bracket
+        ("en", "(153/150) is the page.", [("153/150", "page 153, or 150")]),
+        ("de", "Er schrieb „(153/150)“.", [("153/150", "Seite 153 beziehungsweise 150")]),
+        ("en", "It holds (see) and (153/150) here.", [("153/150", "page 153, or 150")]),
         # a bracket of years stays as printed, as other citations do where they are read
         ("en", "The versions (1974a/2004; 2001).", []),
         ("de", "Die Fassung (1988/2019).", []),
         ("en", "In the term (2019/2020).", []),
         ("en", "It is f(153/150) and x = (153/150).", []),
+        ("en", "It is X(153/150) here.", []),
+        ("en", "= (153/150) holds.", []),
         ("en", "It is x × (153/150), y equals (88/80) and z + (47/45).", []),
         ("de", "Es ist x ungefähr (153/150) und y mal (88/80).", []),
     ],
@@ -1524,6 +1533,20 @@ def test_the_numbers_step_reads_page_references(
         if edit.span.block == 1 and "D-812" in edit.reason
     ]
     assert found == readings
+
+
+@pytest.mark.parametrize("language", ["de-DE", "de-CH-1901"])
+def test_a_german_tag_with_a_region_reads_page_references_in_german(language: str) -> None:
+    text = "Es gilt (153/150) hier."
+    document = make_document(
+        [(BlockKind.PARAGRAPH, _SIGNAL["de"]), (BlockKind.PARAGRAPH, text)], language
+    )
+    found = [
+        (text[edit.span.start : edit.span.end], edit.replacement)
+        for edit in NumbersStep().find(document, StepContext(language))
+        if edit.span.block == 1 and "D-812" in edit.reason
+    ]
+    assert found == [("153/150", "Seite 153 beziehungsweise 150")]
 
 
 def test_without_a_signal_nothing_is_read() -> None:
@@ -1945,3 +1968,109 @@ def test_superscript_citations_keep_the_contract_and_read_the_same_on_a_second_r
     check_text_step(STEP, [document], allow_ask=False)
     first, second = _read_twice(document, StepContext(language))
     assert first == second, (text, tags, first, second)
+
+
+# ---- readings the mutation run found unpinned (#1098) ----------------------------------------
+# Each case is read as today; a code change that some case would read differently survived
+# the mutation run of `citations` before these cases.
+
+
+def _read_as(text: str, language: str) -> str:
+    """The citations step alone on one paragraph in `language`."""
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    lines = render(run_steps(document, StepContext(language), (STEP,), strict=True))
+    return lines[0] if lines else ""
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # a later bracket that "and" joins to a bracket the run does not read: a pair, read
+        # in one breath, its page with it
+        ("CI [1, 3], [12] and [14] here.", "CI [1, 3], references 12 and 14 here."),
+        ("CI [1, 3], [12] and [14, p. 5] here.",
+         "CI [1, 3], reference 12, and reference 14, page 5 here."),
+        # a one-digit source with its page heads a list
+        ("As shown in [1, p. 3], [4] and [5].",
+         "As shown in reference 1, page 3, and references 4 and 5."),
+        # a reading that starts a sentence once the bracket before it goes takes a capital
+        ("It holds. (Smith, 2019) [12] showed it.", "It holds. Reference 12 showed it."),
+        # a bracket glued to the bracket before it is no citation
+        ("The CI [1, 3][12] holds.", "The CI [1, 3][12] holds."),
+        ("Table [1][2] holds.", "Table [1][2] holds."),
+        # a year bracket with no word before it, or after a label word with "'s", stays
+        ("(2019)", "(2019)"),
+        ("See Figure’s (2019) caption.", "See Figure’s (2019) caption."),
+        # an acronym or a name with a soft hyphen before a year bracket names an author
+        ("as WHO (2020) reports", "as WHO reports"),
+        ("as Ft­t (1998) shows", "as Ft­t shows"),
+        # a nest whose items white space, "and" and "or" join names every author (#415)
+        ("((Smith, 2019) (Lee, 2018) and (Kim, 2017) or (Wu, 2016)) found it.",
+         "Smith, Lee and Kim or Wu found it."),
+        # removals side by side are one run: no separator is left hanging between them
+        ("(the model; (Lee, 2018); Smith, 2020) is cited.", "(the model) is cited."),
+        ("It holds ((527794, [12] (Smith, 2019)) (Lee, 2019), Kim, 2020) here.",
+         "It holds here."),
+        ("It is ((Smith, 2019) 2021) note that. ((Smith, 2019), Lee, 202(527794)0) here.",
+         "It is note that. (Lee, 202(527794)0) here."),
+        # a removal that would glue a digit to a number stays, the later ones still go
+        ("A .(Smith, 2019)12.345 and (Lee, 2018) here.", "A .(Smith, 2019)12.345 and here."),
+        # a bracket at the block's start that loses its first item keeps no join word
+        ("(see (527794) and the model) holds.", "(see the model) holds."),
+        # a bracket judged once its inner citations go: a range of two brackets, a list,
+        # names before and after an inner citation (#271, #278, #372)
+        ("It holds ((Smith, 2019), [1]–[3] 2021) here.", "It holds here."),
+        ("(Smith 2019; Lee, [1], [2] 2018) is cited.", "Smith and Lee is cited."),
+        ("(Jones (Lee, 2018) 2020; (Müller, 2019)) wrote it.", "Jones and Müller wrote it."),
+        ("(Jones, (Shaw, 2019); [3] 2017) claims it.", "Jones and Shaw claims it."),
+        ("It holds (Sims; [1] Kim 2017) here.", "It holds (Sims) here."),
+        # authors: an acronym before a spaced comma, names joined by a comma, a lower-case
+        # name after particles, a slashed pair of years one apart and more
+        ("It holds (WHO , 2020) here.", "It holds here."),
+        ("It holds (Smith, Lee 2019) here.", "It holds here."),
+        ("It holds (van der berg, 2019) here.", "It holds (van der berg, 2019) here."),
+        ("Smith (2017/2019) shows it.", "Smith shows it."),
+    ],
+)  # fmt: skip
+def test_english_readings_the_mutation_run_found_unpinned(printed: str, said: str) -> None:
+    assert _read_as(printed, "en") == said
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # a name a German text leads to: first names before it, after a name lead
+        ("Das zeigen die Anna Maria Sophie Müller (2019) und andere.",
+         "Das zeigen die Anna Maria Sophie Müller und andere."),
+        ("Das zeigt wie Peter Müller (2019) schreibt.", "Das zeigt wie Peter Müller schreibt."),
+        ("Ähnliches fanden Weber (2019) heraus.", "Ähnliches fanden Weber heraus."),
+        ("wie Somm​er (2019) zeigt", "wie Somm​er zeigt"),
+        # ... and not after an inflected word, a hyphen or a digit before its ending
+        ("Das zeigte die x-te Müller (2019) so.", "Das zeigte die x-te Müller (2019) so."),
+        ("Die Ausgabe 2e Müller (2019) zeigt das.", "Die Ausgabe 2e Müller (2019) zeigt das."),
+        # a confidence interval named after a hyphen is no citation
+        ("Das Wilson-Score-Konfidenzintervall [1; 3] gilt.",
+         "Das Wilson-Score-Konfidenzintervall [1; 3] gilt."),
+        ("Das 95-%-KI [2] gilt.", "Das 95-%-KI [2] gilt."),
+        ("Das 95 %-KI [12] gilt.", "Das 95 %-KI [12] gilt."),
+        # a separator an inner removal leaves before a year goes with the whole bracket
+        ("Es gilt (Seitz, (vgl. Müller, 2019) & 2019; Jung, 2020) hier.", "Es gilt hier."),
+    ],
+)  # fmt: skip
+def test_german_readings_the_mutation_run_found_unpinned(printed: str, said: str) -> None:
+    assert _read_as(printed, "de") == said
+
+
+def test_a_citation_at_a_sentence_start_reads_past_a_footnote_mark_before_a_link() -> None:
+    """Whether only links follow a removal is asked of the text with the mark (#341)."""
+    text = "It held. (Jones, 2020)1. https://x.org. More."
+    at = text.index("1.")
+    document = make_document(
+        [Block(BlockKind.PARAGRAPH, text), Block(BlockKind.FOOTNOTE, "1 A note.", label="1")],
+        tags={0: [(at, at + 1, "sup")]},
+    )
+    assert render(run_steps(document, EN, strict=True)) == ["It held. More.", "Footnote 1. A note."]
+
+
+def test_two_listed_keys_joined_by_and_are_both_read() -> None:
+    assert read_with_keys("It holds [MH17] and [Fa14].") == "It holds references MH17 and Fa14."
