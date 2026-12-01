@@ -1013,6 +1013,332 @@ goal = "Maths, intervals and statistics in square brackets are not citations (D-
 blocks = [{ kind = "paragraph", text = "Let p: R → [0, 1], the interval [2, 5], 95% CI [1, 3] and Tr[ρ] be given." }]
 expected = ["Let p: R → [0, 1], the interval [2, 5], 95% confidence interval 1 to 3 and Tr[ρ] be given."]
 
+# Superscript numeric citations (Nature style, #100): a superscript number that stands where a
+# footnote mark could stand, matches no footnote and names entries of the document's numbered
+# reference list is an aside and goes; anything else is read as before. Texts written for
+# these cases.
+
+[[case]]
+id = "superscript-citations-naming-numbered-entries-go"
+audit = 0
+issue = 100
+goal = "A superscript number after a word or a full stop that matches no footnote and names an entry of the numbered reference list goes, as a run set as a superscript ('sleep.¹') or in superscript digits ('before.² Then' reads 'before. Then'); a footnote mark beside it in the same paragraph is still introduced as 'Footnote 4.' and read after its sentence, though the list holds a 4 too: the footnote wins. Both runs read the same (ruled at triage, 26 Nov 2026; D-175)."
+blocks = [
+    { kind = "paragraph", runs = ["Noise affects sleep.", { sup = "1" }, " The scale has eight items", { sup = "4" }, " and took ten minutes. It was shown before.² Then more", { sup = "3" }, "."] },
+    { kind = "footnote", text = "4 Translated from the German original.", label = "4" },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
+    { kind = "paragraph", text = "3. Poe, E. A third study. J. Examples 3, 20–29 (2022)." },
+    { kind = "paragraph", text = "4. Loe, L. A fourth study. J. Examples 4, 30–39 (2023)." },
+]
+sections = [{ title = "References", level = 1, start = 2, end = 7 }]
+expected = [
+    "Noise affects sleep. The scale has eight items and took ten minutes.",
+    "Footnote 4. Translated from the German original.",
+    "It was shown before. Then more.",
+]
+
+[[case]]
+id = "superscript-citations-lists-and-ranges"
+audit = 0
+issue = 100
+goal = "A superscript list or range ('1,3', '2–4', '1-3,5', '¹˒³', '²⁻⁴', '¹,¹²') whose every number is an entry of the numbered reference list goes whole; one that holds a number the list lacks ('4,13', '11–13', '¹²⁻¹⁴', '¹³' against twelve entries) is read as before, all or nothing (#100)."
+blocks = [
+    { kind = "paragraph", runs = ["It was shown before", { sup = "1,3" }, " and again", { sup = "2–4" }, ", in mice.", { sup = "1-3,5" }, " Then more."] },
+    { kind = "paragraph", text = "It holds in rats.¹˒³ It holds in dogs.²⁻⁴ It holds in cats.¹,¹² Then more." },
+    { kind = "paragraph", runs = ["It fails in fish", { sup = "4,13" }, " and in birds", { sup = "11–13" }, ". It fails in frogs.¹²⁻¹⁴ It fails in toads.¹³ Then more."] },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. Study one. 2020." },
+    { kind = "paragraph", text = "2. Doe, J. Study two. 2020." },
+    { kind = "paragraph", text = "3. Doe, J. Study three. 2020." },
+    { kind = "paragraph", text = "4. Doe, J. Study four. 2020." },
+    { kind = "paragraph", text = "5. Doe, J. Study five. 2020." },
+    { kind = "paragraph", text = "6. Doe, J. Study six. 2020." },
+    { kind = "paragraph", text = "7. Doe, J. Study seven. 2020." },
+    { kind = "paragraph", text = "8. Doe, J. Study eight. 2020." },
+    { kind = "paragraph", text = "9. Doe, J. Study nine. 2020." },
+    { kind = "paragraph", text = "10. Doe, J. Study ten. 2020." },
+    { kind = "paragraph", text = "11. Doe, J. Study eleven. 2020." },
+    { kind = "paragraph", text = "12. Doe, J. Study twelve. 2020." },
+]
+sections = [{ title = "References", level = 1, start = 3, end = 16 }]
+expected = [
+    "It was shown before and again, in mice. Then more.",
+    "It holds in rats. It holds in dogs. It holds in cats. Then more.",
+    "It fails in fish4,13 and in birds11 to 13. It fails in frogs.¹²⁻¹⁴ It fails in toads.¹³ Then more.",
+]
+
+[[case]]
+id = "superscript-citations-without-a-numbered-list-are-read"
+audit = 0
+issue = 100
+goal = "In a document whose reference list is not numbered (author-year) a superscript number is read as before (#100)."
+blocks = [
+    { kind = "paragraph", runs = ["It was shown before.", { sup = "1" }, " Then more."] },
+    { kind = "paragraph", text = "It holds in rats.² Then more." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "Doe, J. (2020). A first study. Journal of Examples 1, 1–9." },
+    { kind = "paragraph", text = "Roe, R. (2021). A second study. Journal of Examples 2, 10–19." },
+]
+sections = [{ title = "References", level = 1, start = 2, end = 5 }]
+expected = ["It was shown before.1 Then more.", "It holds in rats.² Then more."]
+
+[[case]]
+id = "superscript-citations-a-list-that-does-not-count-from-one"
+audit = 0
+issue = 100
+goal = "A reference list whose numbers do not start at 1 is no numbered list the rule trusts: its superscripts are read as before (#100)."
+blocks = [
+    { kind = "paragraph", runs = ["It was shown before.", { sup = "2" }, " Then more."] },
+    { kind = "paragraph", text = "It holds in rats.³ Then more." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "2. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "3. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
+]
+sections = [{ title = "References", level = 1, start = 2, end = 5 }]
+expected = ["It was shown before.2 Then more.", "It holds in rats.³ Then more."]
+
+[[case]]
+id = "superscript-citations-a-list-with-a-gap"
+audit = 0
+issue = 100
+goal = "A reference list whose numbers skip one ('1.', '2.', '4.') is no numbered list the rule trusts: its superscripts are read as before (#100)."
+blocks = [
+    { kind = "paragraph", runs = ["It was shown before.", { sup = "1" }, " Then more."] },
+    { kind = "paragraph", text = "It holds in rats.² Then more." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
+    { kind = "paragraph", text = "4. Poe, E. A third study. J. Examples 3, 20–29 (2022)." },
+]
+sections = [{ title = "References", level = 1, start = 2, end = 6 }]
+expected = ["It was shown before.1 Then more.", "It holds in rats.² Then more."]
+
+[[case]]
+id = "superscript-numbers-that-are-no-citations-stay"
+audit = 0
+issue = 100
+goal = "In a document that cites its numbered reference list by superscript, a superscript that does not stand where a footnote mark could is read as before: an exponent after a number or a unit symbol ('10²', 'm²', '5 cm³', '100 deg²', '5 Mpc³', '5 km' and a raised 2), after a unit's name in full ('5 metres²', '3 seconds³', a raised 2 after 'metres'), after a maths function or a spelled-out Greek letter ('log² n', 'sin² x', 'cos' and a raised 2, 'tanh' and a raised 2, 'chi²'), after a variable or a closing bracket ('x²', 'N' and a raised 3, 'mc' and a raised 2, '(a+b)²'), before a maths sign or glued to a letter after it, an isotope or a charge ('¹⁴C', 'Ca²⁺'), an ordinal ('1ˢᵗ'), and one at a block's start or after an opening bracket; the citation '¹⁻¹⁴' goes (#100)."
+blocks = [
+    { kind = "paragraph", text = "The area is 10² m² or 5 cm³, and x² and (a+b)² grow; it spans 100 deg² and 5 Mpc³." },
+    { kind = "paragraph", text = "The ¹⁴C and Ca²⁺ levels rose on the 1ˢᵗ day." },
+    { kind = "paragraph", runs = [{ sup = "2" }, "Then the effect (", { sup = "3" }, ") was small."] },
+    { kind = "paragraph", runs = ["It runs in time N", { sup = "3" }, ", grows as mc", { sup = "2" }, ", as 10", { sup = "4" }, " and as 5 km", { sup = "2" }, " in total."] },
+    { kind = "paragraph", runs = ["It grows with size", { sup = "2" }, " + 1 and as time", { sup = "3" }, "x in total."] },
+    { kind = "paragraph", text = "It runs in O(n log² n) time; sin² x plus cos² x is one, as in a chi² test." },
+    { kind = "paragraph", runs = ["It holds for cos", { sup = "2" }, " θ and for tanh", { sup = "2" }, " x."] },
+    { kind = "paragraph", text = "It spans 5 metres² or 3 seconds³ and 2 m per sec² here." },
+    { kind = "paragraph", runs = ["It spans 5 metres", { sup = "2" }, " here."] },
+    { kind = "paragraph", text = "Noise matters.¹⁻¹⁴ Then more." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
+    { kind = "paragraph", text = "3. Poe, E. A third study. J. Examples 3, 20–29 (2022)." },
+    { kind = "paragraph", text = "4. Loe, L. A fourth study. J. Examples 4, 30–39 (2023)." },
+    { kind = "paragraph", text = "5. Moe, M. A fifth study. J. Examples 5, 40–49 (2024)." },
+    { kind = "paragraph", text = "6. Noe, N. A sixth study. J. Examples 6, 50–59 (2024)." },
+    { kind = "paragraph", text = "7. Ooe, O. A seventh study. J. Examples 7, 60–69 (2024)." },
+    { kind = "paragraph", text = "8. Qoe, Q. An eighth study. J. Examples 8, 70–79 (2024)." },
+    { kind = "paragraph", text = "9. Soe, S. A ninth study. J. Examples 9, 80–89 (2024)." },
+    { kind = "paragraph", text = "10. Toe, T. A tenth study. J. Examples 10, 90–99 (2024)." },
+    { kind = "paragraph", text = "11. Uoe, U. An eleventh study. J. Examples 11, 100–109 (2024)." },
+    { kind = "paragraph", text = "12. Voe, V. A twelfth study. J. Examples 12, 110–119 (2024)." },
+    { kind = "paragraph", text = "13. Woe, W. A thirteenth study. J. Examples 13, 120–129 (2024)." },
+    { kind = "paragraph", text = "14. Xoe, X. A fourteenth study. J. Examples 14, 130–139 (2024)." },
+]
+sections = [{ title = "References", level = 1, start = 10, end = 25 }]
+expected = [
+    "The area is 10 to the power of 2 m squared or 5 cubic centimetres, and x squared and (a+b)² grow; it spans 100 deg² and 5 Mpc³.",
+    "The ¹⁴C and Ca²⁺ levels rose on the 1ˢᵗ day.",
+    "2Then the effect (3) was small.",
+    "It runs in time N3, grows as mc2, as 10 to the power of 4 and as 5 square kilometres in total.",
+    "It grows with size2 + 1 and as time3x in total.",
+    "It runs in O(n log² n) time; sin² x plus cos² x is one, as in a chi² test.",
+    "It holds for cos2 θ and for tanh2 x.",
+    "It spans 5 metres² or 3 seconds³ and 2 metres per sec² here.",
+    "It spans 5 metres2 here.",
+    "Noise matters. Then more.",
+]
+
+[[case]]
+id = "superscript-citations-not-read-where-the-document-cites-otherwise"
+audit = 0
+issue = 100
+goal = "A document whose numbered list is cited with '[N]' gives no evidence that it cites by superscript: its superscripts name too few of the list's entries (fewer than half), so none is taken for a citation and every exponent after a word is read as before ('lux²', 'rate²', 'Carbon¹⁴', 'units²', 'sigma²', 'metres' and 'pixels' with a raised 2; decided by the lead session, 1 Dec 2026, #100)."
+blocks = [
+    { kind = "paragraph", text = "Results hold [1, 2]. The light in lux² and the rate² grew, as did Carbon¹⁴, the units² and sigma² [3]." },
+    { kind = "paragraph", runs = ["It spans 5 metres", { sup = "2" }, " and 9 pixels", { sup = "2" }, "."] },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "[1] Doe, J. Study one. 2020." },
+    { kind = "paragraph", text = "[2] Doe, J. Study two. 2020." },
+    { kind = "paragraph", text = "[3] Doe, J. Study three. 2020." },
+    { kind = "paragraph", text = "[4] Doe, J. Study four. 2020." },
+    { kind = "paragraph", text = "[5] Doe, J. Study five. 2020." },
+    { kind = "paragraph", text = "[6] Doe, J. Study six. 2020." },
+    { kind = "paragraph", text = "[7] Doe, J. Study seven. 2020." },
+    { kind = "paragraph", text = "[8] Doe, J. Study eight. 2020." },
+    { kind = "paragraph", text = "[9] Doe, J. Study nine. 2020." },
+    { kind = "paragraph", text = "[10] Doe, J. Study ten. 2020." },
+    { kind = "paragraph", text = "[11] Doe, J. Study eleven. 2020." },
+    { kind = "paragraph", text = "[12] Doe, J. Study twelve. 2020." },
+    { kind = "paragraph", text = "[13] Doe, J. Study thirteen. 2020." },
+    { kind = "paragraph", text = "[14] Doe, J. Study fourteen. 2020." },
+    { kind = "paragraph", text = "[15] Doe, J. Study fifteen. 2020." },
+    { kind = "paragraph", text = "[16] Doe, J. Study sixteen. 2020." },
+]
+sections = [{ title = "References", level = 1, start = 2, end = 19 }]
+expected = [
+    "Results hold. The light in lux² and the rate² grew, as did Carbon¹⁴, the units² and sigma².",
+    "It spans 5 metres2 and 9 pixels2.",
+]
+
+[[case]]
+id = "superscript-citations-read-where-the-document-cites-by-superscript"
+audit = 0
+issue = 100
+goal = "A document whose superscripts name at least half of its numbered list's entries cites by superscript: there they go, while exponents after a maths function or a unit's name stay ('log² n', 'sin² x', '5 metres²'; decided by the lead session, 1 Dec 2026, #100)."
+blocks = [
+    { kind = "paragraph", text = "Noise affects sleep.¹ It lasts for years.²⁻⁴ It grows as n log² n, sin² x and 5 metres²." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
+    { kind = "paragraph", text = "3. Poe, E. A third study. J. Examples 3, 20–29 (2022)." },
+    { kind = "paragraph", text = "4. Loe, L. A fourth study. J. Examples 4, 30–39 (2023)." },
+]
+sections = [{ title = "References", level = 1, start = 1, end = 6 }]
+expected = ["Noise affects sleep. It lasts for years. It grows as n log² n, sin² x and 5 metres²."]
+
+[[case]]
+id = "superscript-citations-keep-the-white-space-between-words"
+audit = 0
+issue = 100
+goal = "A raised citation that carries the only white space between two words takes none of it ('before.' and a raised '12 ' before 'Then' read 'before. Then', a raised ' 12 ' between 'before' and 'and' reads 'before and'); superscripts joined by a comma and a space are one list, all or nothing ('before¹, ²' and a raised '1', ', ' and a raised '2' go whole); a comma after a citation stays (decided by the lead session, 1 Dec 2026, #100)."
+blocks = [
+    { kind = "paragraph", runs = ["It was shown before.", { sup = "12 " }, "Then more."] },
+    { kind = "paragraph", runs = ["It was shown before", { sup = " 12 " }, "and more."] },
+    { kind = "paragraph", text = "It was shown before¹, ² and more." },
+    { kind = "paragraph", runs = ["It was shown before", { sup = "1" }, ", ", { sup = "2" }, " and more."] },
+    { kind = "paragraph", text = "It was shown before¹², and again." },
+    { kind = "paragraph", text = "Noise matters.¹⁻¹² Then more." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. Study one. 2020." },
+    { kind = "paragraph", text = "2. Doe, J. Study two. 2020." },
+    { kind = "paragraph", text = "3. Doe, J. Study three. 2020." },
+    { kind = "paragraph", text = "4. Doe, J. Study four. 2020." },
+    { kind = "paragraph", text = "5. Doe, J. Study five. 2020." },
+    { kind = "paragraph", text = "6. Doe, J. Study six. 2020." },
+    { kind = "paragraph", text = "7. Doe, J. Study seven. 2020." },
+    { kind = "paragraph", text = "8. Doe, J. Study eight. 2020." },
+    { kind = "paragraph", text = "9. Doe, J. Study nine. 2020." },
+    { kind = "paragraph", text = "10. Doe, J. Study ten. 2020." },
+    { kind = "paragraph", text = "11. Doe, J. Study eleven. 2020." },
+    { kind = "paragraph", text = "12. Doe, J. Study twelve. 2020." },
+]
+sections = [{ title = "References", level = 1, start = 6, end = 19 }]
+expected = [
+    "It was shown before. Then more.",
+    "It was shown before and more.",
+    "It was shown before and more.",
+    "It was shown before and more.",
+    "It was shown before, and again.",
+    "Noise matters. Then more.",
+]
+
+[[case]]
+id = "superscript-citations-affiliation-marks-stay-with-their-step"
+audit = 0
+issue = 100
+goal = "The affiliation marks of the title block stay with their step, which removes them, while a superscript citation in the text goes (#93, #100)."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, " and Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab, Example University"] },
+    { kind = "paragraph", runs = [{ sup = "2" }, "Data Institute"] },
+    { kind = "heading", text = "1 Introduction" },
+    { kind = "paragraph", runs = ["Noise affects sleep.", { sup = "1" }, " Then more."] },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
+]
+sections = [
+    { title = "1 Introduction", level = 1, start = 3, end = 5 },
+    { title = "References", level = 1, start = 5, end = 8 },
+]
+expected = [
+    "Jane Roe and Ann Lee",
+    "AI Lab, Example University",
+    "Data Institute",
+    "1 Introduction",
+    "Noise affects sleep. Then more.",
+]
+
+[[case]]
+id = "superscript-citations-with-footnotes-off-marks-are-read"
+audit = 0
+issue = 100
+goal = "With the Footnotes category off, affiliation marks and a footnote mark are read as printed, as before (D-595), though the numbered list holds their numbers; a superscript citation in the text still goes (#100)."
+switched_off = ["footnotes"]
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, " and Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab, Example University"] },
+    { kind = "paragraph", runs = [{ sup = "2" }, "Data Institute"] },
+    { kind = "heading", text = "1 Introduction" },
+    { kind = "paragraph", runs = ["Noise affects sleep.", { sup = "1" }, " It rose.", { sup = "2" }, " The scale has eight items", { sup = "3" }, " in all."] },
+    { kind = "footnote", text = "3 Translated from the German original.", label = "3" },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
+    { kind = "paragraph", text = "3. Poe, E. A third study. J. Examples 3, 20–29 (2022)." },
+]
+sections = [
+    { title = "1 Introduction", level = 1, start = 3, end = 6 },
+    { title = "References", level = 1, start = 6, end = 10 },
+]
+expected = [
+    "Jane Roe1 and Ann Lee2",
+    "1AI Lab, Example University",
+    "2Data Institute",
+    "1 Introduction",
+    "Noise affects sleep. It rose. The scale has eight items3 in all.",
+    "3 Translated from the German original.",
+]
+
+[[case]]
+id = "superscript-citations-read-as-printed-with-citations-off"
+audit = 0
+issue = 100
+goal = "With the Citations category off a superscript citation is read as printed (#100)."
+switched_off = ["citations"]
+blocks = [
+    { kind = "paragraph", runs = ["It was shown before.", { sup = "1" }, " Then more."] },
+    { kind = "paragraph", text = "It holds in rats.² Then more." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
+]
+sections = [{ title = "References", level = 1, start = 2, end = 5 }]
+expected = ["It was shown before.1 Then more.", "It holds in rats.² Then more."]
+
+[[case]]
+id = "superscript-citations-in-a-kept-reference-list-stay"
+audit = 0
+issue = 100
+goal = "With the reference list kept, a superscript inside the list is read as before; one in the text still goes (#100)."
+switched_off = ["references"]
+blocks = [
+    { kind = "paragraph", runs = ["It was shown before.", { sup = "1" }, " Then more."] },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. The first study.² J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", runs = ["2. Roe, R. The second study", { sup = "1" }, ". J. Examples 2, 10–19 (2021)."] },
+]
+sections = [{ title = "References", level = 1, start = 1, end = 4 }]
+expected = [
+    "It was shown before. Then more.",
+    "References",
+    "1. Doe, J. The first study.² J. Examples 1, 1 to 9 (2020).",
+    "2. Roe, R. The second study1. J. Examples 2, 10 to 19 (2021).",
+]
+
 [[case]]
 id = "author-year-single"
 audit = 0

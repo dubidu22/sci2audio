@@ -38,6 +38,13 @@ numbers step reads it where citations are read ("page 153, or 150"). A bare brac
 stays as printed. Without the signal a slash pair stays as printed, so fractions stay safe
 (#650, D-812).
 
+A superscript number, list or range ("before.¹²", a raised "1,3" or "12–15") that names only
+entries of the document's numbered reference list, matches no footnote and stands glued
+where a footnote mark could stand goes too, in a document whose superscripts name at least
+half of the list's entries (#100, Nature style); `footnotes.superscript_citations` finds
+them, so that every inline step reads the text without them, as a second run does. Anything
+else raised, an exponent or a mass number, is read as before.
+
 Brackets are worked outermost first: a bracket that goes takes everything inside it along,
 and inside one that stays, its inner brackets are looked at in turn. "et al." stays as
 printed; reading it is #68's. Every reason names the citation as printed (D-175).
@@ -59,7 +66,7 @@ from sci2audio.textprep.characters import (
     dropped_accents,
     joined_accents,
 )
-from sci2audio.textprep.footnotes import unread_marks
+from sci2audio.textprep.footnotes import marks_and_citations
 from sci2audio.textprep.furniture import edits_around, read_around, unread_spans
 from sci2audio.textprep.links import (
     link_removals,
@@ -654,7 +661,8 @@ class CitationStep(TextStep):
         # the footnote and affiliation marks later steps remove, so "CI¹ [1, 2]" stays an
         # interval (#341)
         hidden = unread_spans(document, context)
-        marks = unread_marks(document, context)
+        # ... and the superscript citations, which are among the marks: read past them
+        marks, cited = marks_and_citations(document, context)
         characters_read = Category.CHARACTERS not in context.switched_off
         edits = []
         for index, block in enumerate(document.blocks):
@@ -685,6 +693,13 @@ class CitationStep(TextStep):
                 else:
                     found.append(Edit(Span(index, start, end), kind, reason, self.id))
             edits += _with_joined(edits_around(found, kept, unread), joined)
+            for start, end in cited.get(index, ()):
+                printed = block.text[start:end].strip()
+                reason = (
+                    f'superscript citation "{printed}" is not read; the numbered reference '
+                    "list holds it (TP-03)"
+                )
+                edits.append(Edit(Span(index, start, end), EditKind.REMOVE, reason, self.id))
         return edits
 
 
