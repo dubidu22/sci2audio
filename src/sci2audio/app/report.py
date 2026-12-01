@@ -222,6 +222,12 @@ def encoding_warning(source: Source) -> str | None:
 
 _ENCODING_NAMES = {"windows-1252": "Windows-1252"}  # as people know it
 LANGUAGE_NAMES = {"en": "English", "de": "German"}  # the languages the text can be guessed as
+# named, so the interface can say it in its own language and point to its own control (#1511)
+FALLBACK_LANGUAGE_WARNING = (
+    "sci2audio could not tell from the text whether it is English or German, so it "
+    "is read in English. If it is German, set the language to de (on the command "
+    "line: --language de)."
+)
 
 
 def language_warning(document: Document) -> str | None:
@@ -229,11 +235,7 @@ def language_warning(document: Document) -> str | None:
     language the file states (D-495, D-496), else None."""
     stated = document.content.metadata.language
     if document.language_source is LanguageSource.FALLBACK:
-        return (
-            "sci2audio could not tell from the text whether it is English or German, so it "
-            "is read in English. If it is German, set the language to de (on the command "
-            "line: --language de)."
-        )
+        return FALLBACK_LANGUAGE_WARNING
     if document.language_source is LanguageSource.TEXT and stated:
         name = LANGUAGE_NAMES[document.language]
         return (

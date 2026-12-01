@@ -801,6 +801,44 @@ def test_the_language_of_the_text_is_chosen_for_this_document_only(
     expect(page.get_by_label("Language of the text", exact=True)).to_have_value("")
 
 
+def test_a_text_that_does_not_tell_its_language_is_set_right_at_the_choice(
+    signed_in: Page, live: Live
+) -> None:
+    """#1511: the notice leads to the language choice, and a button beside the choice runs
+    the analysis again, so nobody has to find the one below the changes."""
+    page = signed_in
+    live.install_voice()
+    page.get_by_text("Or paste text").click()
+    page.get_by_label("Text to open").fill("Pasted words for the test.\n\nA second paragraph.")
+    page.get_by_role("button", name="Open the text").click()
+    page.wait_for_url(re.compile(r"/documents/[0-9a-f]{16}"))
+    expect(page.locator("#summary")).to_be_visible()
+    settled(page)
+    unsure = page.locator("#language-unsure")
+    expect(unsure).to_contain_text("could not tell from the text whether it is English or German")
+    expect(page.get_by_text("--language")).to_have_count(0)
+    language = page.get_by_label("Language of the text", exact=True)
+    unsure.get_by_role("link", name="Choose the language of the text").click()
+    expect(language).to_be_in_viewport()
+    apply = page.get_by_role("button", name="Apply this language")
+    expect(apply).to_be_hidden()
+    check_axe(page, "document page, language not told by the text")
+
+    language.select_option("de")
+    expect(apply).to_be_visible()
+    expect(page.locator("#changed")).to_be_visible()  # the bar below still says so
+    check_axe(page, "document page, language changed and not applied")
+    language.select_option("")
+    expect(apply).to_be_hidden()  # back at the report's own choice: nothing to apply
+    language.select_option("de")
+    apply.click()
+    expect(page.locator("#text-language")).to_have_text(
+        "Language of the text: German (your setting)."
+    )
+    expect(page.locator("#language-unsure")).to_have_count(0)
+    expect(page.get_by_role("button", name="Apply this language")).to_be_hidden()
+
+
 def test_replace_waits_until_the_page_script_runs(signed_in: Page, live: Live) -> None:
     """ "Replace these files" is drawn by the server, and app.js (deferred) gives it its
     click. Until then the button is disabled, so a click that comes too early waits instead

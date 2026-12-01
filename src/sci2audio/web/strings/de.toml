@@ -120,6 +120,8 @@ plugins = "Textschritt-Plugins, mit denen diese Analyse lief:"  # #668
 plugins_off = "Textschritt-Plugins waren für diese Analyse ausgeschaltet."
 not_run = "Textschritte, die für diese Sprache nicht laufen: {steps}."
 warnings = "Hinweise:"
+language_unsure = "sci2audio konnte am Text nicht erkennen, ob er englisch oder deutsch ist, und liest ihn deshalb englisch. Ist der Text deutsch, wählen Sie Deutsch als seine Sprache."  # #1511
+language_choose = "Sprache des Textes wählen"
 unreadable_stop.one = "Der Text von Seite {pages} lässt sich nicht lesen: Die Schriften der PDF geben Glyphennummern oder falsche Buchstaben statt des Textes. Das ist der größte Teil des Dokuments, deshalb macht sci2audio daraus kein Hörbuch."
 unreadable_stop.other = "Der Text von {n} Seiten lässt sich nicht lesen ({pages}): Die Schriften der PDF geben Glyphennummern oder falsche Buchstaben statt des Textes. Das ist der größte Teil des Dokuments, deshalb macht sci2audio daraus kein Hörbuch."
 unreadable_pages.one = "Der Text von Seite {pages} lässt sich nicht lesen: Die Schriften der PDF geben dort Glyphennummern oder falsche Buchstaben, die Stimme würde Unsinn lesen. Lassen Sie die Kapitel auf dieser Seite weg."
@@ -173,6 +175,8 @@ language = "Sprache des Textes"
 language_hint = "Die Textregeln, die gesprochenen Hinweise („Tabelle 2 wird übersprungen.“) und die Ankündigungen der Fußnoten folgen dieser Sprache, ebenso die Stimme. Sie gilt nur für dieses Dokument."
 language_auto = "Automatisch: wie in der Datei angegeben, sonst aus dem Text erkannt"
 language_other = "{language} (Ihre Einstellung)"
+language_apply = "Diese Sprache anwenden"  # #1511
+language_apply_note = "Die Analyse läuft in dieser Sprache neu."
 no_plugins = "Ohne Textschritt-Plugins ausführen"  # #688; nur, solange eines geladen ist
 no_plugins_hint = "Die Analyse und das daraus gemachte Hörbuch nutzen nur die eingebauten Textschritte. Die Plugins bleiben geladen, sie laufen nur nicht. Es gilt nur für dieses Dokument."
 

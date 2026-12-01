@@ -115,6 +115,8 @@ plugins = "Text-step plugins this analysis ran with:"  # #668
 plugins_off = "Text-step plugins were switched off for this analysis."
 not_run = "Text steps not run for this language: {steps}."
 warnings = "Notes:"
+language_unsure = "sci2audio could not tell from the text whether it is English or German, so it reads it as English. If the text is German, choose German as its language."  # #1511
+language_choose = "Choose the language of the text"
 unreadable_stop.one = "The text of page {pages} can't be read: the PDF's fonts give glyph numbers or wrong letters instead of the text. That is most of the document, so sci2audio makes no audiobook from it."
 unreadable_stop.other = "The text of {n} pages can't be read ({pages}): the PDF's fonts give glyph numbers or wrong letters instead of the text. That is most of the document, so sci2audio makes no audiobook from it."
 unreadable_pages.one = "The text of page {pages} can't be read: the PDF's fonts give glyph numbers or wrong letters there, so the voice would read nonsense. Leave the chapters on that page out."
@@ -168,6 +170,8 @@ language = "Language of the text"
 language_hint = "The text rules, the spoken notices (“Table 2 is skipped.”) and the footnote introductions follow this language, and so does the voice. It counts for this document only."
 language_auto = "Automatic: as the file states, else guessed from the text"
 language_other = "{language} (your setting)"
+language_apply = "Apply this language"  # #1511; never "Update the analysis": that is the form's button
+language_apply_note = "The analysis runs again in this language."
 no_plugins = "Run without text-step plugins"  # #688; shown only while one is loaded
 no_plugins_hint = "The analysis and the audiobook made from it use the built-in text steps only. The plugins stay loaded, they just do not run. It counts for this document only."
 

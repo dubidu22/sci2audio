@@ -30,6 +30,7 @@ from fastapi.templating import Jinja2Templates
 from sci2audio import __version__
 from sci2audio.app import find_chapters, load_settings, shown_original
 from sci2audio.app.captures import CAPTURES, MARKERS
+from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING
 from sci2audio.app.settings import LETTER_PACES, MAX_SPEED, MIN_SPEED
 from sci2audio.app.updates import RELEASES_URL, Outcome, release_page
 from sci2audio.app.voice import primary_language
@@ -797,6 +798,19 @@ def _language_note(report: Mapping[str, Any] | None, s: Strings) -> str | None:
     return note() if note else None
 
 
+def _language_unsure(report: Mapping[str, Any] | None) -> bool:
+    """Whether the text did not tell its language and English was assumed (D-495)."""
+    return str((report or {}).get("language_source")) == "fallback"
+
+
+def _warnings(report: Mapping[str, Any] | None) -> list[str]:
+    """The report's warnings the page shows as they are. The one about a language the text
+    did not tell names the command line; the page says it in its own words, beside its own
+    control (#1511)."""
+    warnings = (report or {}).get("warnings") or ()
+    return [str(warning) for warning in warnings if warning != FALLBACK_LANGUAGE_WARNING]
+
+
 def _language_options(chosen: str, s: Strings) -> list[dict[str, Any]]:
     """The choices for the text's language (#212, D-521, D-522): automatic, then each
     language sci2audio reads; a tag the report was made with that is none of these (from the
@@ -1213,6 +1227,8 @@ def _prepare(
         report=report,
         text_language=_text_language(report),
         language_note=_language_note(report, s),
+        language_unsure=_language_unsure(report),
+        warnings=_warnings(report),
         language_options=_language_options(language, s),
         plugin_switch=loaded,
         without_plugins=loaded and not plugins,
