@@ -3445,6 +3445,45 @@ blocks = [
 expected = ["Jane Roe, Ann Lee", "1 Example University, 2 Example Road, Example City 2 Example Institute"]
 
 [[case]]
+id = "affiliation-numbers-a-building-number-before-an-affiliation-later-in-the-next-paragraph"
+audit = 0
+issue = 431
+goal = "A building number that would complete the list, with the real affiliation number later in the next paragraph, leaves every number read as printed: the list is not the one the author line vouches for."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street" },
+    { kind = "paragraph", text = "Example City 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street", "Example City 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-a-building-number-before-an-affiliation-two-paragraphs-on"
+audit = 0
+issue = 431
+goal = "A building number that would complete the list, with the real affiliation number two paragraphs on, leaves every number read as printed: the list is not the one the author line vouches for."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street" },
+    { kind = "paragraph", text = "Example City" },
+    { kind = "paragraph", text = "2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street", "Example City", "2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-a-building-number-ending-its-paragraph"
+audit = 0
+issue = 431
+goal = "A building number ending its paragraph that would complete the list, with the real affiliation number three paragraphs on, leaves every number read as printed: the list is not the one the author line vouches for."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2" },
+    { kind = "paragraph", text = "Example Street" },
+    { kind = "paragraph", text = "Example City" },
+    { kind = "paragraph", text = "2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2", "Example Street", "Example City", "2 Other Institute"]
+
+[[case]]
 id = "affiliation-numbers-not-a-number-in-a-title-block-sentence"
 audit = 0
 issue = 431
