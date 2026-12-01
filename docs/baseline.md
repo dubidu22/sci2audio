@@ -142,6 +142,9 @@ resident memory, Windows the peak committed memory, macOS the resident memory sa
 | Machine | In-process read | Read in the child | Cover in the child | Child's peak memory | Date | Commit |
 |---|---|---|---|---|---|---|
 | Linux cloud container, x86_64, 4 cores | 1.53 s (1.50 to 1.57 s) | 1.69 s (1.58 to 1.81 s), about 0.15 s to start the child and return the result | 0.26 s | not measured | 2026-11-14 | branch of fbc6de897448 |
+| GitHub runner `ubuntu-latest`: Linux 7.0.0-1020-azure, x86_64, 4 cores | 1.78 s (1.78 to 1.79 s) | 2.07 s (2.06 to 2.09 s), about 0.14 s to start the child and return the result and 0.15 s for the page labels' child | 0.30 s | 55 MB reading, 63 MB for the cover | 2026-12-01, [nightly run 46634533599](https://github.com/dubidu22/sci2audio/actions/runs/46634533599) | branch of 4f77a3e (e02d1b86c32b) |
+| GitHub runner `macos-latest`: macOS 26.7.2, arm64, 5 cores | 1.07 s (0.97 to 1.31 s) | 1.26 s (1.22 to 1.29 s), about 0.09 s to start the child and return the result and 0.10 s for the page labels' child | 0.24 s | 61 MB reading, 70 MB for the cover | 2026-12-01, [nightly run 46634533599](https://github.com/dubidu22/sci2audio/actions/runs/46634533599) | branch of 4f77a3e (e02d1b86c32b) |
+| GitHub runner `windows-latest`: Windows 2025Server (10.0.26100), AMD64, 4 cores | 1.02 s (1.00 to 1.03 s) | 1.37 s (1.36 to 1.38 s), about 0.22 s to start the child and return the result and 0.13 s for the page labels' child | 0.26 s | 37 MB reading, 49 MB for the cover | 2026-12-01, [nightly run 46634533599](https://github.com/dubidu22/sci2audio/actions/runs/46634533599) | branch of 4f77a3e (e02d1b86c32b) |
 
 Limits, measured on the same container: a Flate bomb that unpacks to 1.1 GB is stopped at the
 1 GB limit after 0.9 s; a page of 1,000,000 rectangles is refused after 3.8 s; the densest page
