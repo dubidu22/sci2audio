@@ -1123,8 +1123,13 @@ function documentPage() {
 
   function refresh() {
     if (!changed) return;
-    const differs = !same(controls(shown), shown);
+    const now = controls(shown);
+    const differs = !same(now, shown);
     changed.hidden = !differs;
+    // the language changes every rule and the voice, and the update button is below all
+    // the changes: its own button sits beside the choice (#1511)
+    const languageUpdate = document.getElementById("language-update");
+    if (languageUpdate) languageUpdate.hidden = now.language === shown.language;
     // the controls differ from the report: the update comes first, as no chapter on the
     // report may be the very thing being changed; a missing analysis or voice stays first
     let blocked = blockedFirst;

@@ -732,6 +732,10 @@ table.changes { width: 100%; font-size: 14px; }
 .update-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .update-bar .callout { margin: 0; flex: 1 1 20rem; }
 .update-bar .buttons { margin: 0; }
+/* the notice's link lands on the choice with its label and hint in view (#1511) */
+#language { scroll-margin-top: 8rem; }
+#language-update { align-items: center; margin: 0; }
+#language-update .hint { margin: 0; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 0 24px; }
 .setting-switch input[type="checkbox"] { margin: 3px 0 0; }
 .side { display: grid; gap: 16px; min-width: 0; }

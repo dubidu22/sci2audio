@@ -424,6 +424,28 @@ def test_the_document_page_says_where_the_language_came_from(
     )
 
 
+def test_a_text_that_does_not_tell_its_language_says_so_in_the_pages_words(
+    server: tuple[FastAPI, Any],
+) -> None:
+    """#1511: the page says it in its own language and points to the choice on the form,
+    not to the command line; the button beside the choice is drawn hidden."""
+    client = client_of(server)
+    guessed = analysed(client)  # an untagged PDF too short to tell its language (D-495)
+    page = client.get(f"/documents/{guessed['id']}").text
+    assert 'id="language-unsure"' in page
+    assert "could not tell from the text whether it is English or German" in page
+    assert '<a href="#language">Choose the language of the text</a>' in page
+    assert "--language" not in page
+    assert '<p class="buttons" id="language-update" hidden>' in page
+    chosen = analysed(client, {"language": "de"})
+    assert 'id="language-unsure"' not in client.get(f"/documents/{chosen['id']}").text
+    client.cookies.set("sci2audio-language", "de")
+    german = client.get(f"/documents/{guessed['id']}").text
+    assert "konnte am Text nicht erkennen, ob er englisch oder deutsch ist" in german
+    assert '<a href="#language">Sprache des Textes wählen</a>' in german
+    assert "could not tell" not in german
+
+
 def test_a_report_from_before_v1_1_shows_no_language_line(server: tuple[FastAPI, Any]) -> None:
     client = client_of(server)
     assert pages._language_note({"language": "en"}, strings("en")) is None

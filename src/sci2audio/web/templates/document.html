@@ -50,10 +50,16 @@
 </div></div>
 {% endif %}
 {% if report.not_run %}<div class="callout">{{ icon('info', 'l') }}<div><p>{{ t('document.not_run', steps=report.not_run|join(', ')) }}</p></div></div>{% endif %}
-{% if report.warnings %}
+{% if language_unsure %}{# #1511 #}
+<div class="callout warn" id="language-unsure">{{ icon('info', 'l') }}<div>
+  <p>{{ t('document.language_unsure') }}</p>
+  <p><a href="#language">{{ t('document.language_choose') }}</a></p>
+</div></div>
+{% endif %}
+{% if warnings %}
 <div class="callout">{{ icon('info', 'l') }}<div>
   <p>{{ t('document.warnings') }}</p>
-  <ul>{% for warning in report.warnings %}<li lang="en">{{ warning }}</li>{% endfor %}</ul>
+  <ul>{% for warning in warnings %}<li lang="en">{{ warning }}</li>{% endfor %}</ul>
 </div></div>
 {% endif %}
 
@@ -95,6 +101,9 @@
     <select id="language" name="language" aria-describedby="{% if language_note %}text-language {% endif %}language-hint">
       {% for option in language_options %}<option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
     </select>
+    {#- shown by app.js while the choice differs from the report's: the form's own update
+        button is below every kind of change (#1511) #}
+    <p class="buttons" id="language-update" hidden><button type="submit" class="sm" id="apply-language" aria-describedby="language-update-note">{{ t('check.language_apply') }}</button> <span class="hint" id="language-update-note">{{ t('check.language_apply_note') }}</span></p>
     {% if language_note %}<p class="hint" id="text-language">{{ language_note }}</p>{% endif %}
   </div>
 
