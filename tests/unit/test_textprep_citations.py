@@ -1463,6 +1463,9 @@ def test_the_edition_signal_is_a_bracketed_year_pair(text: str, signal: bool) ->
         ("1998, 195; 2019, 150", True),
         ("1998, 195", True),
         ("1998,195;2019,150", True),
+        ("150/150", True),  # the same page
+        ("200/150", True),  # a quarter below, just
+        ("30/33", True),  # a tenth above, just
         ("12/15", False),  # more than a tenth above
         ("120/80", False),  # more than a quarter below
         ("1/2", False),
@@ -1503,11 +1506,17 @@ def test_a_page_reference_goes_with_a_reason_that_names_it_as_printed() -> None:
         ),
         ("de", "Es gilt (1998,195).", [("1998,195", "1998, Seite 195")]),
         ("en", "He says (153/150, https://x.org) so.", [("153/150", "page 153, or 150")]),
+        # at the block's start, after a quotation mark, after another round bracket
+        ("en", "(153/150) is the page.", [("153/150", "page 153, or 150")]),
+        ("de", "Er schrieb „(153/150)“.", [("153/150", "Seite 153 beziehungsweise 150")]),
+        ("en", "It holds (see) and (153/150) here.", [("153/150", "page 153, or 150")]),
         # a bracket of years stays as printed, as other citations do where they are read
         ("en", "The versions (1974a/2004; 2001).", []),
         ("de", "Die Fassung (1988/2019).", []),
         ("en", "In the term (2019/2020).", []),
         ("en", "It is f(153/150) and x = (153/150).", []),
+        ("en", "It is X(153/150) here.", []),
+        ("en", "= (153/150) holds.", []),
         ("en", "It is x × (153/150), y equals (88/80) and z + (47/45).", []),
         ("de", "Es ist x ungefähr (153/150) und y mal (88/80).", []),
     ],
@@ -1945,3 +1954,367 @@ def test_superscript_citations_keep_the_contract_and_read_the_same_on_a_second_r
     check_text_step(STEP, [document], allow_ask=False)
     first, second = _read_twice(document, StepContext(language))
     assert first == second, (text, tags, first, second)
+
+
+# ---- readings the mutation run found unpinned (#1098) ----------------------------------------
+# Each case is read as today; a code change that some case would read differently survived
+# the mutation run of `citations` before these cases.
+
+
+def _read_as(text: str, language: str) -> str:
+    """The citations step alone on one paragraph in `language`."""
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    lines = render(run_steps(document, StepContext(language), (STEP,), strict=True))
+    return lines[0] if lines else ""
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # a later bracket that "and" joins to a bracket the run does not read: a pair, read
+        # in one breath, its page with it
+        ("CI [1, 3], [12] and [14] here.", "CI [1, 3], references 12 and 14 here."),
+        ("CI [1, 3], [12] and [14, p. 5] here.",
+         "CI [1, 3], reference 12, and reference 14, page 5 here."),
+        # a one-digit source with its page heads a list
+        ("As shown in [1, p. 3], [4] and [5].",
+         "As shown in reference 1, page 3, and references 4 and 5."),
+        # a reading that starts a sentence once the bracket before it goes takes a capital
+        ("It holds. (Smith, 2019) [12] showed it.", "It holds. Reference 12 showed it."),
+        # a bracket glued to the bracket before it is no citation
+        ("The CI [1, 3][12] holds.", "The CI [1, 3][12] holds."),
+        ("Table [1][2] holds.", "Table [1][2] holds."),
+        # a year bracket with no word before it, or after a label word with "'s", stays
+        ("(2019)", "(2019)"),
+        ("See Figure’s (2019) caption.", "See Figure’s (2019) caption."),
+        # an acronym or a name with a soft hyphen before a year bracket names an author
+        ("as WHO (2020) reports", "as WHO reports"),
+        ("as Ft­t (1998) shows", "as Ft­t shows"),
+        # a nest whose items white space, "and" and "or" join names every author (#415)
+        ("((Smith, 2019) (Lee, 2018) and (Kim, 2017) or (Wu, 2016)) found it.",
+         "Smith, Lee and Kim or Wu found it."),
+        # removals side by side are one run: no separator is left hanging between them
+        ("(the model; (Lee, 2018); Smith, 2020) is cited.", "(the model) is cited."),
+        ("It holds ((527794, [12] (Smith, 2019)) (Lee, 2019), Kim, 2020) here.",
+         "It holds here."),
+        ("It is ((Smith, 2019) 2021) note that. ((Smith, 2019), Lee, 202(527794)0) here.",
+         "It is note that. (Lee, 202(527794)0) here."),
+        # a removal that would glue a digit to a number stays, the later ones still go
+        ("A .(Smith, 2019)12.345 and (Lee, 2018) here.", "A .(Smith, 2019)12.345 and here."),
+        # a bracket at the block's start that loses its first item keeps no join word
+        ("(see (527794) and the model) holds.", "(see the model) holds."),
+        # a bracket judged once its inner citations go: a range of two brackets, a list,
+        # names before and after an inner citation (#271, #278, #372)
+        ("It holds ((Smith, 2019), [1]–[3] 2021) here.", "It holds here."),
+        ("(Smith 2019; Lee, [1], [2] 2018) is cited.", "Smith and Lee is cited."),
+        ("(Jones (Lee, 2018) 2020; (Müller, 2019)) wrote it.", "Jones and Müller wrote it."),
+        ("(Jones, (Shaw, 2019); [3] 2017) claims it.", "Jones and Shaw claims it."),
+        ("((Smith, 2019) (Lee, 2017) Lee, 2020) note it.", "Smith and Lee note it."),
+        ("It holds (Sims; [1] Kim 2017) here.", "It holds (Sims) here."),
+        # authors: an acronym before a spaced comma, names joined by a comma, a lower-case
+        # name after particles, a slashed pair of years one apart and more
+        ("It holds (WHO , 2020) here.", "It holds here."),
+        ("It holds (Smith, Lee 2019) here.", "It holds here."),
+        ("It holds (van der berg, 2019) here.", "It holds (van der berg, 2019) here."),
+        ("Smith (2017/2019) shows it.", "Smith shows it."),
+    ],
+)  # fmt: skip
+def test_english_readings_the_mutation_run_found_unpinned(printed: str, said: str) -> None:
+    assert _read_as(printed, "en") == said
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # a name a German text leads to: first names before it, after a name lead
+        ("Das zeigen die Anna Maria Sophie Müller (2019) und andere.",
+         "Das zeigen die Anna Maria Sophie Müller und andere."),
+        ("Das zeigt wie Peter Müller (2019) schreibt.", "Das zeigt wie Peter Müller schreibt."),
+        ("Ähnliches fanden Weber (2019) heraus.", "Ähnliches fanden Weber heraus."),
+        ("wie Somm​er (2019) zeigt", "wie Somm​er zeigt"),
+        # ... and not after an inflected word, a hyphen or a digit before its ending
+        ("Das zeigte die x-te Müller (2019) so.", "Das zeigte die x-te Müller (2019) so."),
+        ("Die Ausgabe 2e Müller (2019) zeigt das.", "Die Ausgabe 2e Müller (2019) zeigt das."),
+        # a confidence interval named after a hyphen is no citation
+        ("Das Wilson-Score-Konfidenzintervall [1; 3] gilt.",
+         "Das Wilson-Score-Konfidenzintervall [1; 3] gilt."),
+        ("Das 95-%-KI [2] gilt.", "Das 95-%-KI [2] gilt."),
+        ("Das 95 %-KI [12] gilt.", "Das 95 %-KI [12] gilt."),
+        # a separator an inner removal leaves before a year goes with the whole bracket
+        ("Es gilt (Seitz, (vgl. Müller, 2019) & 2019; Jung, 2020) hier.", "Es gilt hier."),
+        # inner brackets listed as items keep their names (#278, #372)
+        ("((Smith (2019)) Jones, (Shaw, 2019) 2017) ist zitiert.", "Jones und Shaw ist zitiert."),
+    ],
+)  # fmt: skip
+def test_german_readings_the_mutation_run_found_unpinned(printed: str, said: str) -> None:
+    assert _read_as(printed, "de") == said
+
+
+def test_a_citation_at_a_sentence_start_reads_past_a_footnote_mark_before_a_link() -> None:
+    """Whether only links follow a removal is asked of the text with the mark (#341)."""
+    text = "It held. (Jones, 2020)1. https://x.org. More."
+    at = text.index("1.")
+    document = make_document(
+        [Block(BlockKind.PARAGRAPH, text), Block(BlockKind.FOOTNOTE, "1 A note.", label="1")],
+        tags={0: [(at, at + 1, "sup")]},
+    )
+    assert render(run_steps(document, EN, strict=True)) == ["It held. More.", "Footnote 1. A note."]
+
+
+def test_two_listed_keys_joined_by_and_are_both_read() -> None:
+    assert read_with_keys("It holds [MH17] and [Fa14].") == "It holds references MH17 and Fa14."
+
+
+# Texts on which a mutant of the run read differently, found by comparing each surviving
+# mutant with the code on generated texts that run its line, then cut down (#1098). Many are
+# not prose: each pins what a reading rule does at an edge. The comment names the mutants.
+_SEARCHED = [
+    # block 16
+    ("en", "", "It holds a(27794)nd [5] here.", "It holds and reference 5 here."),
+    # block 85
+    ("de", "", "[(Maier, 2014)1] r", "Quelle 1 r"),
+    # block 86
+    ("en", "", "It holds and [((Shaw, 2019))5] here.", "It holds and reference 5 here."),
+    # _visit 30
+    ("en", "", "It holds [((Sims, 2019))see [3]] here.", "It holds [see] here."),
+    # _lead_around_gone 11
+    ("de", "", "Es gilt ((Müller, 2019)²) hier.", "Es gilt (²) hier."),
+    # _lead_around_gone 25
+    ("en", "", "It holds (see(Lee, 2018) [2]) here.", "It holds (seeLee) here."),
+    # _lead_around_gone 26
+    (
+        "en",
+        "",
+        "It holds (see (see(Shaw, 2019 https://x.org)2019)) here.",
+        "It holds (see Shaw https://x.org) here.",
+    ),
+    # _clear_of_links 4
+    ("en", "", "(Shaw, 2020); https://x.org\nN", "https://x.org N"),
+    # _clear_of_links 11, 14, 15, 22, 23
+    (
+        "de",
+        "",
+        "Es gilt t(siehe https://x.org; [3] o hier.",
+        "Es gilt t(siehe https://x.org; o hier.",
+    ),
+    # _clear_of_links 33, _clear_of_links 49
+    ("en", "", "[4]. https://x.org S", "https://x.org S"),
+    # _clear_of_links 36
+    ("en", "", "[4]. https://x.org 0", "https://x.org 0"),
+    # _clear_of_links 37, _clear_of_links 39
+    (
+        "de",
+        "",
+        "Es gilt (Smith, 2019; https://x.org 8) hier.",
+        "Es gilt ( https://x.org 8) hier.",
+    ),
+    # _clear_of_links 47, _clear_of_links 51
+    ("en", "", "https://x.org (WHO,2020) https://x.org.", "https://x.org https://x.org."),
+    # _clear_of_links 48
+    ("en", "", "(see https://y.org)[2] https://x.org.", "(see https://y.org) https://x.org."),
+    # _nest_gap 32
+    ("en", "", "It holds (or(Shaw, 2019)) here.", "It holds (or) here."),
+    # _nest_piece 10
+    ("de", "", "Es gilt ((Shaw, 2019),¹Le 2020) hier.", "Es gilt (¹Le 2020) hier."),
+    # _nest_piece 11
+    (
+        "en",
+        "links",
+        "It holds ((M(Smith(2019))r 2018);Stein 2020,) here.",
+        "It holds (Stein 2020,) here.",
+    ),
+    # _nest_piece 48, _nest_piece 49
+    ("en", "", "It holds (Shaw, 2019,[3]) here.", "It holds here."),
+    # _around 25
+    ("en", "", "(Shaw, 2019 https://x.org)https://y.org.", "https://x.orghttps://y.org"),
+    # _is_name 1
+    ("en", "", "It holds (́Sims 2019) here.", "It holds (́Sims 2019) here."),
+    # _is_name 14
+    ("en", "", "It holds Sh-(2019) here.", "It holds Sh-(2019) here."),
+    # _is_name 34
+    ("en", "", "(Sm 2018)(S 2020)", "(S 2020)"),
+    # _is_name 35
+    ("de", "", "Sc(2019)", "Sc"),
+    # _is_name 36
+    ("en", "", "It holds S(Shaw, 2019)(2019) here.", "It holds S(2019) here."),
+    # _abbreviation_before 7
+    ("en", "", "It holds ,[1], here.", "It holds , here."),
+    # _abbreviation_before 10
+    ("de", "characters", "Es gilt (v.(Maier, 2019); hier.", "Es gilt (v.; hier."),
+    # _abbreviation_before 11
+    ("de", "", "Es gilt (g.(Shaw, 2019); hier.", "Es gilt (g.; hier."),
+    # _only_links_before 7, _only_links_before 10
+    ("de", "links", "(siehe https://x.org)(Müller, 2019) e", "(siehe https://x.org)e"),
+    # _Cuts.read 1
+    ("de", "", "(18026)https://y.org (Stein, 2019) n", "https://y.org n"),
+    # _Cuts.read 6
+    ("de", "", "(18026A)http://(Mr 2019)", "http://(Mr 2019)"),
+    # _Cuts.read 7
+    ("de", "", "(27794)https://x.org (Meyer(2019)) i", "https://x.org i"),
+    # _Cuts.read 9
+    ("de", "links", "Es gilt (18026)https://y.org hier.", "Es gilt https://y.org hier."),
+    # _identifiers_looked_past 38
+    (
+        "de",
+        "",
+        "Es gilt t und(Müller, 2019)(18026)(Maier(2019)) sowie hier.",
+        "Es gilt t und sowie hier.",
+    ),
+    # _statistics_openings 2
+    ("en", "characters", "It holds C\xadI[1,8] [4] here.", "It holds C\xadI[1,8] here."),
+    # _named 3
+    ("en", "", "It holds (see and Dyer 2016) here.", "It holds here."),
+    # _would_glue 5
+    ("de", "", "(Lee, 2020)2", "2"),
+    # _would_glue 6
+    ("de", "characters", "1(Müller, 2019,S.4)1", "1(Müller, 2019,S.4)1"),
+    # _only_items 15, _only_items 28
+    ("de", "", "(o,(Sims, 2019)) i", "(o) i"),
+    # _only_items 27
+    ("en", "", "It holds in(r,(e.g. Lee 2018)) here.", "It holds in(r) here."),
+    # _only_items 30
+    ("de", "", "Es gilt vgl.(g,(Smith, 2019) 2019) hier.", "Es gilt vgl.(g, 2019) hier."),
+    # _only_items 31
+    ("en", "", "(e,(e.g. Lee 2018) 2018) a", "(e, 2018) a"),
+    # _only_items 37
+    ("en", "", "((Sims, 2019),2) i", "(2) i"),
+    # _run_item 1
+    ("de", "", "Es gilt (Meyer, 2019)[2] und (vgl. Meyer 2019) hier.", "Es gilt und hier."),
+    # _run_item 2
+    ("de", "", "Es gilt [3][2],(siehe Maier 2019) hier.", "Es gilt, hier."),
+    # _runs_of_both_kinds 36
+    ("de", "", "Es gilt (Meyer u.a. 2019),[3]() hier.", "Es gilt,() hier."),
+    # _runs_of_both_kinds 40
+    ("de", "", "Es gilt [3] und (Meyer, 2019)() hier.", "Es gilt und() hier."),
+    # _runs_of_both_kinds 41
+    ("de", "", "Es gilt [3],(Meyer, 2019)S[] hier.", "Es gilt S[] hier."),
+    # _runs_of_both_kinds 42
+    ("de", "", "Es gilt (Meyer, 2019),[2]() hier.", "Es gilt,() hier."),
+    # _runs_of_both_kinds 49
+    ("de", "", "Es gilt [2] und (Müller, 2019)[][] hier.", "Es gilt und[][] hier."),
+    # _runs_of_both_kinds 56
+    (
+        "en",
+        "",
+        "It holds (see https://y.org)[2] s [1],(e.g. Lee 2018) here.",
+        "It holds (see https://y.org) s here.",
+    ),
+    # _run_as_printed 11
+    ("en", "", "It holds e[] [3] here.", "It holds e[] here."),
+    # _sign_after 2, _sign_after 3
+    ("de", "links", "(Smith, 2019 https://y.org) <", "https://y.org<"),
+    # _sign_after 4
+    ("de", "", "[1 https://z.org/2] 0", "https://z.org/20"),
+    # _Read.of 13
+    ("en", "", "It holds (e.g.[1]Lee 2018) here.", "It holds (e.g.reference 1Lee 2018) here."),
+    # _merged 10
+    (
+        "de",
+        "",
+        "Es gilt (https://h.org (Lee, 2017)b.co/M) hier.",
+        "Es gilthttps://h.orgb.co/M hier.",
+    ),
+    # _merged 11
+    ("en", "", "[1](Smith, 2019.) (Smith et al. 2019)(27794):", ""),
+    # _tidied 24
+    ("en", "", "It holds . ,[3]. here.", "It holds . here."),
+    # _tidied 55
+    ("en", "", "It holds ,[5],(Lee, 2020(Smith, 2019)) here.", "It holds , here."),
+    # _tidied 56
+    ("en", "", "It holds ,(see [5]).(Shaw, 2019) here.", "It holds . here."),
+    # _tidied 126
+    ("de", "", "Es gilt bzw.[1](Meyer(2019)), hier.", "Es gilt bzw.Quelle 1, hier."),
+    # _years_after_inner_names 52
+    ("de", "", "([1]Müller(2019)) https://y.org", "https://y.org"),
+    # _parts 15
+    ("en", "", "It holds ((());Jung 2020) here.", "It holds ((())) here."),
+    # _parts 44
+    ("en", "", "It holds (;Lee 2018) here.", "It holds here."),
+    # _with_space_around 21
+    ("de", "", "(siehe z.B. Maier 2019); (vgl.(Meyer, 2019)2020)[2] i", "i"),
+    # _with_space_around 29
+    ("de", "", "(Meyer o.J.). h.org/d", "h.org/d"),
+    # _with_space_around 32
+    ("en", "", " (Shaw, 2019 https://x.org) 2", "https://x.org2"),
+    # _with_space_around 36
+    ("en", "", " (Shaw, 2019)", ""),
+    # _with_space_around 37
+    ("en", "", "(see https://y.org)[2] e", "(see https://y.org)e"),
+    # _authors 1
+    ("en", "", "It holds (Shaw and 2019) here.", "It holds (Shaw and 2019) here."),
+    # _read_inside 4
+    ("de", "", "Es gilt (\u200b27794 (Meyer, 2019)) hier.", "Es gilt (\u200b27794) hier."),
+    # _read_inside 19
+    ("de", "", "Es gilt (27794—[3]) hier.", "Es gilt (27794—) hier."),
+    # _read_inside 20
+    (
+        "de",
+        "",
+        "Es gilt (Meyer, 2019;52779(Meyer, 2019,S.4)4) hier.",
+        "Es gilt (52779(Meyer, 2019,S.4)4) hier.",
+    ),
+    # _read_inside 21
+    (
+        "en",
+        "",
+        "It holds  (52779((Sims, 2019))4) here.",
+        "It holds (52779((Sims, 2019))4) here.",
+    ),
+    # _item_end 42
+    ("en", "", "It holds [1]–[3]2 here.", "It holds–[3]2 here."),
+    # _item_end 44
+    ("en", "", "It holds [1]–[3]4 here.", "It holds–[3]4 here."),
+    # _starts_sentence 17
+    ("en", "", "It holds .) (Shaw, 2019)( here.", "It holds .) ( here."),
+    # _starts_sentence 18
+    ("en", "", "It holds .) (WHO,2020) t here.", "It holds .) WHO t here."),
+    # _starts_sentence 33
+    ("en", "characters", "It holds (Ref. [1] s here.", "It holds (Ref. s here."),
+    # _starts_sentence 34
+    ("de", "", "Es gilt (g. (Shaw, 2019); hier.", "Es gilt (g.; hier."),
+    # _shells 10, _shells 49, _shells 60
+    ("en", "", "((Sm(Shaw(2019))2019) 2020) c", "c"),
+    # _shells 27
+    ("en", "links", " (Shaw, 2019)", ""),
+    # _shells 62, _shells 64
+    ("de", "", "((Si((Smith, 2019))2019) 2020) c", "c"),
+    # _decide 11
+    ("en", "", "It holds by((Shaw, 2019),Lee 2020)[3] here.", "It holds byShaw and Lee here."),
+    # _decided 75
+    ("en", "", "It holds n(Shaw, 2019.(27794)) here.", "It holds n here."),
+    # _citation_left_hanging 43
+    (
+        "de",
+        "characters",
+        "Es gilt ((Shaw, 2019);:Jones 2020) hier.",
+        "Es gilt ((Shaw, 2019);:Jones 2020) hier.",
+    ),
+    # _mixed 15
+    ("en", "", "It holds (Shaw in press;0;Mead 2000,inter alia) here.", "It holds (0) here."),
+    # _mixed 23
+    ("en", "", "It holds (;Shaw 2020) here.", "It holds here."),
+    # _mixed 31
+    ("en", "", "It holds (Smith, 2019;2;2) here.", "It holds (2;2) here."),
+    # _mixed 36
+    ("en", "", "It holds (Shaw, 2019;Jones in press; a) here.", "It holds (a) here."),
+    # _led_to_a_name 23
+    (
+        "de",
+        "",
+        "https://x.org [ 5 g d ] e Smith(2019)",
+        "https://x.org [ 5 g d ] e Smith(2019)",
+    ),
+    # _cited_once_inner_citations_go 118
+    ("en", "", "It holds (e [2]) here.", "It holds (e) here."),
+    # _without 11
+    ("de", "", "[(27794)2]", ""),
+]
+
+
+@pytest.mark.parametrize(("language", "off", "printed", "said"), _SEARCHED)
+def test_readings_the_mutant_search_found(language: str, off: str, printed: str, said: str) -> None:
+    switched_off = {"links": {Category.LINKS}, "characters": {Category.CHARACTERS}}.get(off, set())
+    document = make_document([(BlockKind.PARAGRAPH, printed)], language)
+    run = run_steps(document, StepContext(language), (STEP,), switched_off, strict=True)
+    lines = render(run)
+    assert (lines[0] if lines else "") == said
