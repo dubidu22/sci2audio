@@ -88,6 +88,7 @@ from sci2audio.voices import (
     RemoteFile,
     download_plan,
     download_voice_files,
+    installed_languages,
     missing_files,
 )
 from sci2audio.voices.download import Fetch
@@ -807,7 +808,7 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
     models = args.models_folder or env.models_folder()
     # a job needs only its own language's voice pack (D-468): stop here when there is
     # none at all; the job stops before any speech when its language's pack is missing
-    if {f.pack for f in env.missing_voice_files(models)} >= set(PACKS):
+    if not installed_languages(models, env.missing_voice_files):
         raise CliError(
             f"the voice files are not installed in {models}; run `{PROG} voices download` first",
             Exit.NO_VOICE,
@@ -1050,7 +1051,8 @@ def run_voices_command(args: argparse.Namespace, env: CliEnv) -> Exit:
     missing = env.missing_voice_files(models)
     if missing:
         size = sum(f.size for f in missing)
-        packs = [_LANGUAGE_NAMES[p] for p in PACKS if p in {f.pack for f in missing}]
+        installed = installed_languages(models, lambda _: missing)
+        packs = [_LANGUAGE_NAMES[p] for p in PACKS if p not in installed]
         out.write(
             f"The voice files for {' and '.join(packs)} are not installed in {models} "
             f"({_mb(size)} to download).\n"

@@ -48,9 +48,9 @@ from sci2audio.output import BookKind
 from sci2audio.textprep import Category
 from sci2audio.voices import (
     DEFAULT_VOICE,
-    PACKS,
     VOICES,
     download_plan,
+    installed_languages,
     missing_files,
     voice_pack,
 )
@@ -1549,9 +1549,7 @@ def get_voices(state: State) -> models.VoicesOut:
         voices=_voice_list(),
         default_voice=DEFAULT_VOICE,
         installed=not missing,
-        installed_languages=[
-            p for p in PACKS if p in {f.pack for f in plan.files} - {f.pack for f in missing}
-        ],
+        installed_languages=list(installed_languages(state.config.models_dir, missing_files)),
         plan=models.PlanOut(
             digest=plan_digest(plan),
             total_bytes=plan.total_bytes,
@@ -1605,7 +1603,7 @@ def preview_voice(state: State, body: models.PreviewIn) -> models.JobOut:
         voice=_voice(body.voice), speed=body.speed, letter_pace=body.letter_pace
     )
     pack = voice_pack(settings.voice or DEFAULT_VOICE)
-    if any(f.pack == pack for f in missing_files(state.config.models_dir)):
+    if pack not in installed_languages(state.config.models_dir, missing_files):
         raise ApiError(409, "voice-missing", "the voice is not installed yet; download it first")
     work = state.preview_work(text, settings.voice, settings.speed, settings.letter_speed)
     try:

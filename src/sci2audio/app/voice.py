@@ -26,7 +26,7 @@ from sci2audio.voices import (
     VOICES,
     Engine,
     create_kokoro_engine,
-    missing_files,
+    installed_languages,
     voice_pack,
 )
 from sci2audio.voices.download import GERMAN_REVISION, KOKORO_REVISION
@@ -139,5 +139,5 @@ def kokoro_voice(models_dir: Path) -> VoiceSource:
         languages={voice.id: voice.language for voice in VOICES},
         defaults=dict(DEFAULT_VOICES),
         versions={voice.id: german for voice in GERMAN_VOICES},
-        installed=lambda voice_id: not missing_files(models_dir, (voice_pack(voice_id),)),
+        installed=lambda voice_id: voice_pack(voice_id) in installed_languages(models_dir),
     )

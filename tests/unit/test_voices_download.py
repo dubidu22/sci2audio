@@ -108,6 +108,30 @@ def test_missing_files_and_installed_languages_by_pack(tmp_path: Path) -> None:
     assert len(missing_files(tmp_path)) == 31
 
 
+def test_a_pack_without_files_is_not_installed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1553: installed means every file of the pack is in place, so a pack the download
+    has no file for is never installed, though none of its files is missing."""
+    monkeypatch.setattr(download_module, "PACKS", (*download_module.PACKS, "fr"))
+    assert not download_plan(["fr"]).files
+    assert installed_languages(tmp_path) == ()
+    assert installed_languages(tmp_path, lambda models: []) == ("en", "de")
+
+
+def test_installed_languages_ask_the_given_file_check_once(tmp_path: Path) -> None:
+    """The command line hands in its own, replaceable file check (#1553)."""
+    asked: list[Path] = []
+    german = list(download_plan(["de"]).files)
+
+    def missing(models: Path) -> list[RemoteFile]:
+        asked.append(models)
+        return german
+
+    assert installed_languages(tmp_path, missing) == ("en",)
+    assert asked == [tmp_path]
+
+
 # --- a small fake plan: two files and a wheel -------------------------------------------
 
 
