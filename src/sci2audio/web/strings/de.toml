@@ -137,7 +137,14 @@ file_report_json = "Bericht als Daten (JSON)"
 [check]
 switches = "Vorzunehmende Änderungen"
 switches_hint = "Schalten Sie eine Art von Änderung aus, um diesen Text so vorzulesen, wie er gedruckt ist."
-counts = "{applied} hörbar, {not_spoken} in nicht gewählten Kapiteln, {set_aside} zurückgestellt, {switched_off} ausgeschaltet"
+# die Zahlen einer Art, nur die über null, mit Kommas verbunden (#1513)
+count_applied = "{n} hörbar"
+count_not_spoken = "{n} in nicht gewählten Kapiteln"
+count_set_aside = "{n} zurückgestellt"
+count_switched_off = "{n} ausgeschaltet"
+count_none = "nichts in diesem Text"
+kinds_empty.one = "1 Art von Änderung, die in diesem Text nichts ändert"
+kinds_empty.other = "{n} Arten von Änderung, die in diesem Text nichts ändern"
 category_changes.one = "{label}: 1 Änderung"
 category_changes.other = "{label}: {n} Änderungen"
 more = "Die Seite zeigt die ersten {shown} von {total}. Alle stehen im Bericht zum Lesen."
@@ -207,6 +214,7 @@ text_language_file = "Sprache des Textes: {language} (wie in der Datei angegeben
 text_language_text = "Sprache des Textes: {language} (aus dem Text erkannt)."
 text_language_fallback = "Sprache des Textes: {language} (der Text ließ nicht erkennen, ob er englisch oder deutsch ist)."
 licence = "Lizenzen der Stimmdateien:"
+licence_link = "auf der Seite „Stimmen“"  # #1513
 missing = "Die Stimme ist noch nicht installiert."
 missing_languages = "Die Stimme für {languages} ist noch nicht installiert."
 setup = "Stimme einrichten"
@@ -795,6 +803,8 @@ stays = "Die Datei, ihre Analyse und der Sprachzwischenspeicher bleiben auf dies
 
 [making]  # der Auftrag des Hörbuchs auf Vorbereiten (#391); Pausieren bricht den Auftrag ab, Abbrechen leert auch den Sprachzwischenspeicher
 title = "Das Hörbuch wird erstellt"
+title_paused = "Das Hörbuch ist pausiert"  # #1513
+title_stopped = "Das Hörbuch ist nicht fertig"
 # die bisherigen Kapitel wurden mit anderen Einstellungen erstellt (#726, D-909)
 changed_title = "Die bisherigen Kapitel wurden mit anderen Einstellungen erstellt"
 changed_text = "Neue Kapitel mit den jetzt gewählten Einstellungen würden nicht zu ihnen passen. Das ist anders:"

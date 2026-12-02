@@ -721,6 +721,10 @@ details.book { margin: 8px 0; }
 .cat-row .cn { grid-column: 2; }
 .cat.off .cat-row label { color: var(--pencil); text-decoration: line-through; text-decoration-color: var(--pencil); }
 .examples { margin: 6px 0 0 50px; min-width: 0; }
+.cats-empty { margin: 10px 0 0; }
+.cats-empty summary { list-style: none; display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; font-size: 14px; color: var(--ink-2); }
+.cats-empty summary::-webkit-details-marker { display: none; }
+.cats-empty[open] summary svg { transform: rotate(90deg); }
 .examples summary { list-style: none; display: inline-flex; gap: 6px; align-items: center; font-size: 14px; color: var(--ink-2); }
 .examples summary::-webkit-details-marker { display: none; }
 .examples[open] summary svg { transform: rotate(90deg); }

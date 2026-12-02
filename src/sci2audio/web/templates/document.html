@@ -4,7 +4,7 @@
 {% from "_paper.html" import paper_head with context %}
 {% from "_making.html" import making, renamed_notice with context %}
 {% from "_icons.html" import icon %}
-{% block title %}{{ t('paper.prepare') }}: {{ head.title }} · {{ t('common.app') }}{% endblock %}
+{% block title %}{{ card.heading if card else t('paper.prepare') }}: {{ head.title }} · {{ t('common.app') }}{% endblock %}
 {% block view_class %} wide{% endblock %}
 {% block main %}
 {#- Prepare (#391, DESIGN.md "Prepare"; screens prepare.png, making.png, failed.png): the paper
@@ -110,13 +110,13 @@
   <fieldset class="field">
     <legend>{{ t('check.switches') }}</legend>
     <p class="hint">{{ t('check.switches_hint') }}</p>
-    <ul class="cats">
-    {% for category in categories %}
+    {#- one kind of change: its switch, its counts and, when it has changes, their list #}
+    {% macro kind(category) %}
       <li class="cat{% if not category.on %} off{% endif %}">
         <div class="cat-row">
           <input type="checkbox" role="switch" class="switch" id="category-{{ category.id }}" name="category" value="{{ category.id }}"{% if category.on %} checked{% endif %} aria-describedby="counts-{{ category.id }}">
           <label for="category-{{ category.id }}">{{ category.label }}</label>
-          <span class="hint cn" id="counts-{{ category.id }}">{{ t('check.counts', **category.counts) }}</span>
+          <span class="hint cn" id="counts-{{ category.id }}">{{ category.counts }}</span>
         </div>
         {% if category.total %}
         <details class="examples">
@@ -141,8 +141,20 @@
         </details>
         {% endif %}
       </li>
-    {% endfor %}
-    </ul>
+    {% endmacro %}
+    {% if categories %}<ul class="cats">
+    {% for category in categories %}{{ kind(category) }}{% endfor %}
+    </ul>{% endif %}
+    {#- the kinds with no change in this text, still switches (they are remembered for the
+        next document), behind one line: twelve rows of zeros hid the few that matter (#1513) #}
+    {% if kinds_empty %}
+    <details class="cats-empty" id="kinds-empty"{% if kinds_empty_open %} open{% endif %}>
+      <summary>{{ icon('chev', 's') }}<span>{{ t('check.kinds_empty', n=kinds_empty|length) }}</span></summary>
+      <ul class="cats">
+      {% for category in kinds_empty %}{{ kind(category) }}{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
   </fieldset>
   {% if plugin_switch %}{#- #688: only while a text-step plugin is loaded #}
   <div class="field">
@@ -180,7 +192,7 @@
       {% for option in voices %}<option value="{{ option.id }}" data-language="{{ option.language }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
     </select>
     <p class="hint" id="voice-language">{{ t('voice.language_hint') }}</p>
-    <p class="hint" id="voice-licence">{{ t('voice.licence') }} <span lang="en">{{ licences }}</span></p>
+    <p class="hint" id="voice-licence">{{ t('voice.licence') }} <a href="/voice">{{ t('voice.licence_link') }}</a></p>
   </div>
   <div class="field">
     <label for="speed">{{ t('voice.speed') }}</label>

@@ -33,7 +33,7 @@
          data-job="{{ job.id }}" data-state="{{ job.state }}" data-document="{{ document.id }}"
          data-settings="{{ job.settings | tojson | forceescape }}" data-overwrite="{{ 'true' if job.overwrite else 'false' }}" data-keep-settings="{{ 'true' if job.keep_settings else 'false' }}"
          data-events="/api/v1/jobs/{{ job.id }}/events" data-playable="{{ (job.progress.playable or []) | join(',') if job.progress else '' }}" data-cancel="/api/v1/jobs/{{ job.id }}/cancel" data-stop-wait="{{ card.stop_wait }}">
-<header><h2 id="making-title">{{ t('making.title') }}</h2></header>
+<header><h2 id="making-title">{% if card.state == 'done' %}<span id="result" tabindex="-1">{{ card.heading }}</span>{% else %}{{ card.heading }}{% endif %}</h2></header>
 <div class="body">
 {% if card.state == 'running' %}
   <p class="job-line"><strong id="job-chapter">{{ card.head }}</strong><span id="job-left">{{ card.left }}</span></p>
@@ -59,7 +59,6 @@
   </div>
   <p class="hint" id="pause-hint">{{ t('making.pause_hint') }}</p>
 {% elif card.state == 'done' %}
-  <h3 id="result" tabindex="-1">{{ t('job.done_title') }}</h3>
   <p class="buttons"><a class="btn primary" id="listen-link" href="/documents/{{ document.id }}/listen">{{ icon('speaker', 's') }}<span>{{ t('listen.link') }}</span></a></p>
   {% if card.folder %}<p>{{ t('job.folder', folder=card.folder) }}</p>{% endif %}
   {{ renamed_notice(card.renamed) }}

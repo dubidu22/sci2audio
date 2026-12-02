@@ -143,7 +143,9 @@ def test_a_pdf_of_glyph_numbers_says_why_and_never_starts_a_job(
         "Step 1 names the pages."
     )
     expect(page.locator("#make-note")).to_have_text(note)
-    # a changed switch does not hide the reason: an update would not make the text readable
+    # a changed switch does not hide the reason: an update would not make the text readable;
+    # this PDF has no citation, so the switch is behind the line of kinds without a change
+    page.locator("#kinds-empty summary").click()
     page.get_by_role("switch", name=re.compile("^Citations")).uncheck()
     expect(page.locator("#make-note")).to_have_text(note)
     url = page.url

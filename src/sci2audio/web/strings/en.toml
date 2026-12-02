@@ -132,7 +132,14 @@ file_report_json = "report as data (JSON)"
 [check]
 switches = "Changes to make"
 switches_hint = "Switch a kind of change off to read that text as printed."
-counts = "{applied} heard, {not_spoken} in chapters not chosen, {set_aside} set aside, {switched_off} switched off"
+# the counts of a kind, only those that are not zero, joined with commas (#1513)
+count_applied = "{n} heard"
+count_not_spoken = "{n} in chapters not chosen"
+count_set_aside = "{n} set aside"
+count_switched_off = "{n} switched off"
+count_none = "nothing in this text"
+kinds_empty.one = "1 kind of change that changes nothing in this text"
+kinds_empty.other = "{n} kinds of change that change nothing in this text"
 category_changes.one = "{label}: 1 change"
 category_changes.other = "{label}: {n} changes"
 more = "The page shows the first {shown} of {total}. All of them are in the report to read."
@@ -202,6 +209,7 @@ text_language_file = "Language of the text: {language} (as the file states)."
 text_language_text = "Language of the text: {language} (guessed from the text)."
 text_language_fallback = "Language of the text: {language} (the text did not show whether it is English or German)."
 licence = "Licences of the voice files:"
+licence_link = "on the Voices page"  # #1513: the text itself is on that page
 missing = "The voice is not installed yet."
 missing_languages = "The voice for {languages} is not installed yet."
 setup = "Set up the voice"
@@ -790,6 +798,8 @@ stays = "The file, its analysis and the speech cache stay on this computer. Your
 
 [making]  # the audiobook job inline on Prepare (#391); Pause is the job's cancel, Cancel also frees the speech cache
 title = "Making the audiobook"
+title_paused = "The audiobook is paused"  # #1513: the card's heading says its state
+title_stopped = "The audiobook is not finished"
 # the chapters made so far were made with other settings (#726, D-909)
 changed_title = "The chapters made so far were made with other settings"
 changed_text = "New chapters made with the settings you chose now would not match them. What differs:"
