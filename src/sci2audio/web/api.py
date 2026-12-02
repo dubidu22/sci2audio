@@ -84,8 +84,8 @@ from sci2audio.web.i18n import (
     strings_of,
 )
 from sci2audio.web.jobs import BoardBusyError, JobKind, JobRecord, JobState
-from sci2audio.web.markers import finder, same_sentence
-from sci2audio.web.placing import place
+from sci2audio.web.markers import finder
+from sci2audio.web.placing import clashes, holder, place
 from sci2audio.web.player import (
     Bounds,
     ChapterStates,
@@ -664,17 +664,6 @@ _CAPTURE_STATUS = {
 }
 
 
-def _capture_on(
-    book: _Book, chunk: int | None, kind: CaptureType, captures: list[Capture]
-) -> Capture | None:
-    """The capture of `kind` shown on the sentence chunk `chunk` is a piece of, if any."""
-    if chunk is None:
-        return None
-    first = book.sentences.first(chunk)
-    of_kind = [c for c in captures if c.type is kind]
-    return next((p.capture for p in place(of_kind, book.sentences) if p.chunk == first), None)
-
-
 def _capture_out(book: _Book | None, capture: Capture) -> models.CaptureOut:
     (placed,) = place([capture], None if book is None else book.sentences)
     return models.CaptureOut(
@@ -745,13 +734,8 @@ def _clash_of(listening: Listening, book: _Book | None) -> Callable[[Capture, li
     or with none, in the document."""
 
     def clash(capture: Capture, captures: list[Capture]) -> bool:
-        if any(c.anchor == capture.anchor and c.type is capture.type for c in captures):
-            return True
-        if book is None:  # no audiobook to place it in: its sentence in the document
-            of_kind = [c.anchor for c in captures if c.type is capture.type]
-            return same_sentence(capture.anchor, of_kind, _document_or_none(listening))
-        (placed,) = place([capture], book.sentences)
-        return _capture_on(book, placed.chunk, capture.type, captures) is not None
+        within = _document_or_none(listening) if book is None else book.sentences
+        return clashes(capture, captures, within)
 
     return clash
 
@@ -791,7 +775,7 @@ def add_capture(
             kind,
             anchor,
             given.text,
-            lambda captures: _capture_on(book, given.chunk, kind, captures),
+            lambda captures: holder(captures, book.sentences, given.chunk, kind),
         )
     )
     if not new:
