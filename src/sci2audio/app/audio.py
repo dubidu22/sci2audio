@@ -84,7 +84,7 @@ from sci2audio.app.playable import (
 )
 from sci2audio.app.readability import stop_message, unreadable
 from sci2audio.app.report import Pages
-from sci2audio.app.reuse import EARLIER_VERSION, MadeWith
+from sci2audio.app.reuse import BookVerdict, MadeWith, judge_whole_book, reading_order
 from sci2audio.app.script import ScriptResult, prepare_script, speakable
 from sci2audio.app.settings import JobSettings
 from sci2audio.app.voice import VoiceSource
@@ -686,11 +686,18 @@ def run_audio_job(
         made = MadeWith.for_run(settings, voice, voice_id, output_settings, book)
         key = made.key
         chosen, ignored = selected(find_chapters(document), settings.chapters)
-        order = "book" if list(chosen) == sorted(chosen) else "chosen"
+        order = reading_order(chosen)
         owned = record.owned(out_folder) if record is not None else set()
-        union = _adding(
-            record if same else None, owned, key, made, chosen, order, overwrite, keep_settings
-        )
+        union = judge_whole_book(
+            record,
+            made,
+            chosen,
+            this_book=same,
+            owned=owned,
+            overwrite=overwrite,
+            keep_settings=keep_settings,
+            whole=False,
+        ).chapters
         if union is not None:
             settings = replace(settings, chapters=union)
         tell(AudioProgress(Phase.TEXT_STEPS))
@@ -949,7 +956,7 @@ def finished_audiobook(
     write only the script (#115)."""
     with work_folder_lock(work):
         record = read_record(work)
-        if record is None or not record.complete or not MadeWith.of(record).known:
+        if record is None or not _finished_record(record):
             return None
         if keep_settings:
             settings, output_settings, steps = _kept(record, settings, output_settings, steps)
@@ -957,28 +964,31 @@ def finished_audiobook(
         document = read_document(source, settings, progress)
         settings = resolved(settings, document)
         book = book_info(document)
-        if not _same_book(record, book, out_folder):
-            return None
         output_settings = replace(output_settings or JOB_OUTPUT, subtitles=settings.subtitles)
         voice_id = voice.voice_for(settings.voice, document.language)
         made = MadeWith.for_run(settings, voice, voice_id, output_settings, book)
-        if record.settings != made.key:
-            return None
-        vouched = {
-            *(f.name for f in record.book),
-            *(f.name for c in record.chapters for f in c.files),
-            *(b.file.name for b in record.built),
-        }
-        if not vouched or not vouched <= record.owned(out_folder):
-            return None  # a file is no longer as recorded: not the audiobook this run would make
         chosen, _ = selected(find_chapters(document), settings.chapters)
-        made_chapters = {c.index for c in record.chapters if c.files}
-        if record.order == "chosen" or list(chosen) != sorted(chosen):
-            if tuple(chosen) != record.planned:
-                return None
-        elif not set(chosen) <= made_chapters:
+        vouched = _vouched(record)
+        # every file the record vouches for is taken as still the job's own until
+        # `_vouches_for_its_files` has hashed them, the slowest step, so it comes last
+        try:
+            judged = judge_whole_book(
+                record,
+                made,
+                chosen,
+                this_book=_same_book(record, book, out_folder),
+                owned=vouched,
+                overwrite=False,
+                keep_settings=keep_settings,
+                whole=True,
+            )
+        except OutputExistsError:
+            return None  # the audio job refuses it itself
+        if judged.verdict is not BookVerdict.FINISHED:
             return None
-        order = "book" if list(chosen) == sorted(chosen) else "chosen"
+        if not _vouches_for_its_files(record, vouched, out_folder):
+            return None
+        order = reading_order(chosen)
         settings = replace(settings, chapters=record.planned)
         result = prepare_script(document, settings, steps, max_chars)
         where = (source, work, out_folder)
@@ -987,6 +997,29 @@ def finished_audiobook(
         if not _speaks_as_recorded(where, record, result, book, voices, job, (order, max_chars)):
             return None
         return record.planned
+
+
+def _finished_record(record: ChapterRecord) -> bool:
+    """The finished check's first criterion: a finished audiobook whose record says what it
+    was made with. A version 1 record is no such audiobook, answered before any settings are
+    kept, where the audio job refuses it (#1524)."""
+    return record.complete and MadeWith.of(record).known
+
+
+def _vouched(record: ChapterRecord) -> set[str]:
+    """The names of every file the finished audiobook's record vouches for."""
+    return {
+        *(f.name for f in record.book),
+        *(f.name for c in record.chapters for f in c.files),
+        *(b.file.name for b in record.built),
+    }
+
+
+def _vouches_for_its_files(record: ChapterRecord, vouched: set[str], out_folder: Path) -> bool:
+    """The finished check's own criterion that the audiobook is all there: it vouches for a
+    file, and every file it vouches for is still in the output folder as recorded. A file
+    no longer as recorded makes it not the audiobook this run would make."""
+    return bool(vouched) and vouched <= record.owned(out_folder)
 
 
 def _speaks_as_recorded(
@@ -1087,54 +1120,6 @@ def _kept(
     if not kept.plugins:  # as the runner leaves them out (#667)
         steps = tuple(step for step in steps if getattr(step, "plugin", None) is None)
     return kept, kept_output, steps
-
-
-def _adding(
-    record: ChapterRecord | None,
-    owned: Collection[str],
-    key: str,
-    made: MadeWith,
-    chosen: Sequence[int],
-    order: str,
-    overwrite: bool,
-    kept: bool = False,
-) -> tuple[int, ...] | None:
-    """The chapters the job makes when it adds to the chapters the project has made
-    (#726): those and the chosen ones, in printed order. None when there is nothing to add
-    to (no chapter made, `overwrite`) or nothing to add to a finished audiobook (D-163).
-    Checked before any speech: made under other settings (SettingsChangedError), made by a
-    version that kept no settings, or read in an order the person chose (#119), the
-    project is not added to without `overwrite`. With the settings `kept`, what still
-    differs is what keeping cannot bring back (the voice's version). `record` is this
-    book's (`_same_book`): another book's adds nothing, and its files are checked as any
-    other files."""
-    if overwrite or record is None:
-        return None
-    generated = {
-        c.index for c in record.chapters if c.files and {f.name for f in c.files} <= set(owned)
-    }
-    if not generated:
-        return None
-    earlier = MadeWith.of(record)
-    if not earlier.known:
-        raise OutputExistsError(EARLIER_VERSION)
-    if record.settings != key:
-        if kept:
-            changes = "; ".join(earlier.changes(made))
-            raise OutputExistsError(
-                f"the chapters made so far cannot be matched: {changes}; choose to replace them"
-            )
-        raise earlier.settings_changed(made)
-    if record.order == "chosen" or order == "chosen":
-        if tuple(chosen) != record.planned:
-            raise OutputExistsError(
-                "chapters are added only to an audiobook read in printed order, and this one "
-                "is read in the order chosen; choose to replace them"
-            )
-        return None
-    if record.complete and set(chosen) <= generated:
-        return None
-    return tuple(sorted({*chosen, *generated}))
 
 
 def _check_targets(
