@@ -14,25 +14,23 @@ import json
 import time
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import TypedDict
 
 import platformdirs
 
 from sci2audio.app.files import write_text_atomically
-from sci2audio.app.settings import MAX_SPEED, MIN_SPEED, JobSettings
+from sci2audio.app.settings import (
+    CONFIG_VERSION,
+    MAX_SPEED,
+    MIN_SPEED,
+    SAVED_SETTINGS,
+    JobSettings,
+    saved_form,
+)
 from sci2audio.textprep import Category
 
 CONFIG_NAME = "settings.json"
-CONFIG_VERSION = 1
-KEPT = (  # every JobSettings field but the chosen chapters and the plugin switch (#667)
-    "language",
-    "switched_off",
-    "voice",
-    "speed",
-    "letter_pace",
-    "subtitles",
-    "output_folder",
-)
+KEPT = SAVED_SETTINGS  # the settings the file keeps
 
 
 class _Kept(TypedDict, total=False):
@@ -118,20 +116,6 @@ def _hash(path: str) -> str:
     return digest.hexdigest()[:16]
 
 
-def settings_to_data(settings: JobSettings) -> dict[str, Any]:
-    """The settings as the file keeps them (without the chosen chapters)."""
-    return {
-        "version": CONFIG_VERSION,
-        "language": settings.language,
-        "switched_off": sorted(str(category) for category in settings.switched_off),
-        "voice": settings.voice,
-        "speed": settings.speed,
-        "letter_pace": settings.letter_pace,
-        "subtitles": settings.subtitles,
-        "output_folder": None if settings.output_folder is None else str(settings.output_folder),
-    }
-
-
 def settings_from_data(data: object) -> tuple[JobSettings, list[str]]:
     """Settings from the file's data, and a warning for everything that was left out."""
     if not isinstance(data, dict):
@@ -176,7 +160,7 @@ def load_settings(file: Path) -> tuple[JobSettings, list[str]]:
 def save_settings(settings: JobSettings, file: Path) -> None:
     """Keep the settings in `file`, all or nothing (OSError if it can't be written)."""
     file.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(settings_to_data(settings), ensure_ascii=False, indent=2) + "\n"
+    text = json.dumps(saved_form(settings), ensure_ascii=False, indent=2) + "\n"
     write_text_atomically(file, text, overwrite=True)
 
 

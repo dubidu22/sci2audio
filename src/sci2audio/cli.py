@@ -56,6 +56,7 @@ from sci2audio.app import (
     default_models_folder,
     encoding_warning,
     file_id,
+    job_settings,
     kept_settings,
     kokoro_voice,
     language_warning,
@@ -73,7 +74,13 @@ from sci2audio.app.readability import (
     recovered_warning,
 )
 from sci2audio.app.report import PLUGINS_OFF, plugins_line, plugins_off
-from sci2audio.app.settings import LETTER_PACES, MAX_SPEED, MIN_SPEED
+from sci2audio.app.settings import (
+    LETTER_PACES,
+    MAX_SPEED,
+    MIN_SPEED,
+    SETTING_NAMES,
+    EveryChapter,
+)
 from sci2audio.core import Document
 from sci2audio.output import OutputSettings
 from sci2audio.textprep import BUILT_IN_STEPS, Category
@@ -305,6 +312,14 @@ def chapter_numbers(text: str) -> tuple[int, ...] | None:
     return tuple(numbers)
 
 
+def _chosen_chapters(text: str) -> tuple[int, ...] | EveryChapter:
+    """`--chapters` as the job takes it: "all" is EVERY_CHAPTER, which the job resolves when
+    it reads the file, so the file is read once and only after every check that needs no
+    reading (D-222, #112)."""
+    numbers = chapter_numbers(text)
+    return EVERY_CHAPTER if numbers is None else numbers
+
+
 def categories(text: str) -> frozenset[Category]:
     """`--on` / `--off`: one or more category names, comma-separated."""
     found = set()
@@ -345,18 +360,21 @@ def _categories_help() -> str:
 
 
 def _add_job_options(parser: _Parser) -> None:
-    """The options `script` and `convert` share."""
+    """The options `script` and `convert` share. An option that chooses a setting is stored
+    under the setting's name, None when it is not given, so `_settings` lays exactly the
+    options given over the saved settings."""
     parser.add_argument("file", type=Path, metavar="FILE", help="the file to read")
     parser.add_argument(
         "-o",
         "--output",
+        dest="output_folder",
         type=Path,
         metavar="FOLDER",
         help="where the files go (default: next to FILE)",
     )
     parser.add_argument(
         "--chapters",
-        type=chapter_numbers,
+        type=_chosen_chapters,
         metavar="LIST",
         default=argparse.SUPPRESS,
         help="chapters to read, counted from 1 as `script` lists them, in the order "
@@ -398,7 +416,9 @@ def _add_job_options(parser: _Parser) -> None:
     )
     parser.add_argument(
         "--no-plugins",
-        action="store_true",
+        dest="plugins",
+        action="store_false",
+        default=None,
         help="run only the built-in text steps, without installed text-step plugins",
     )
     parser.add_argument("-q", "--quiet", action="store_true", help="no progress lines")
@@ -574,12 +594,11 @@ def _work_folder(args: argparse.Namespace, env: CliEnv, source: Path) -> Path:
 
 
 def _settings(args: argparse.Namespace, env: CliEnv) -> JobSettings:
-    """The settings file's choices (D-213), with this run's options on top. `--chapters
-    all` is EVERY_CHAPTER: the job resolves it when it reads the file, so the file is read
-    once and only after every check that needs no reading (D-222, #112)."""
-    base = JobSettings()
+    """The settings file's choices (D-213), with this run's options on top. `--on` and
+    `--off` change the saved switches rather than replace them."""
+    saved = JobSettings()
     if not args.ignore_settings:
-        base, warnings = load_settings(env.config_file())
+        saved, warnings = load_settings(env.config_file())
         for warning in warnings:
             env.err.write(f"{PROG}: warning: {warning}\n")
     on = frozenset().union(*args.on)
@@ -587,23 +606,13 @@ def _settings(args: argparse.Namespace, env: CliEnv) -> JobSettings:
     if both := on & off:
         names = ", ".join(sorted(category.value for category in both))
         raise CliError(f"{names}: switched both on and off; choose one", Exit.USAGE)
-    changes: dict[str, Any] = {"switched_off": (base.switched_off - on) | off}
-    if args.output is not None:
-        changes["output_folder"] = args.output
-    if args.language is not None:
-        changes["language"] = args.language
-    if hasattr(args, "chapters"):
-        changes["chapters"] = EVERY_CHAPTER if args.chapters is None else args.chapters
-    for name in ("voice", "speed", "letter_pace", "subtitles"):
-        if getattr(args, name, None) is not None:
-            changes[name] = getattr(args, name)
-    if args.no_plugins:
-        changes["plugins"] = False
+    given = vars(args)
+    chosen = {name: given[name] for name in SETTING_NAMES if given.get(name) is not None}
+    chosen["switched_off"] = (saved.switched_off - on) | off
     try:
-        settings = replace(base, **changes)  # checks every value again
+        return job_settings(saved, chosen)
     except ValueError as error:
         raise CliError(str(error), Exit.USAGE) from error
-    return settings
 
 
 def _listed(settings: JobSettings) -> tuple[int, ...]:

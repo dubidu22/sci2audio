@@ -70,6 +70,18 @@ _Avoid_: test text, torture text, stress test
 
 ### Making the audiobook
 
+**Saved settings**:
+The person's choices kept between runs in the settings file (`settings.json`): every job setting but the chosen chapters and the plugin switch, which belong to one job.
+_Avoid_: config, preferences, defaults
+
+**Job settings**:
+What one job is made with (`JobSettings`): the saved settings with the job's own choices laid over them (`job_settings`, #1556); a choice left out keeps its saved value, and the chapters and the plugin switch are the job's alone.
+_Avoid_: merged settings, effective settings, options
+
+**Record form**:
+How a record writes the settings, each from one place (`app.settings`, #1556): the saved form (the settings file, its version first), the form of the report and the job record (without the subtitles and the folder, #1557) and the board form (every setting). Each names the plugin switch only when it is off, and last.
+_Avoid_: settings data, settings dict, serialisation
+
 **Working folder**:
 The job's own folder, holding the chunk cache and the records.
 _Avoid_: work dir, temp folder, cache folder

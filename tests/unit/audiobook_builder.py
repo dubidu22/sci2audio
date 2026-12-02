@@ -185,7 +185,7 @@ def stop_job(bench: Bench, job: str) -> None:
 
 def _run_job(bench: Bench, document: StoredDocument, stop_at: int | None) -> _Run:
     """The web's audio job body as the API starts it with the saved settings and no
-    choices of its own (`api._merged`), run here; stopped once `stop_at` chapters play."""
+    choices of its own (`app.job_settings`), run here; stopped once `stop_at` chapters play."""
     saved, _ = load_settings(bench.config.config_file)
     settings = replace(saved, chapters=None, plugins=True)
     run = _Run(stop_at)
