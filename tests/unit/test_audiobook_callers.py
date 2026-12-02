@@ -1,0 +1,218 @@
+"""What the documents API, the job tasks and `sci2audio listen` answer today in the cases
+the pins of #1533 leave open (#1537, #1532), before they ask the audiobook module.
+
+Each pins today's answer: a finished book without a chapter record whose `audio.json` is not
+UTF-8 (the chapters API answers 200, #1579); what the documents API reads for `has_audio`
+(the record file is a file: one look, no record read), also in a working folder that can't
+be listed; `sci2audio listen` on a web document's book that is still growing in the working
+folder it shares (#1530); and the web's own record as a job writes it, while it runs and
+once it is done.
+"""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import sys
+from collections import Counter
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from audiobook_builder import Bench, finished, growing
+from cli_helpers import Cli
+from fastapi.testclient import TestClient
+from web_helpers import ORIGIN
+from web_helpers import offline as offline
+
+import sci2audio.web
+from sci2audio import __version__
+
+pytestmark = pytest.mark.usefixtures("offline")
+
+RECORDS = ("audio.json", "chapters.json", "audiobook.json", "project.json", "document.json")
+
+
+@pytest.fixture
+def bench(tmp_path: Path) -> Bench:
+    return Bench(tmp_path / "server")
+
+
+@pytest.fixture
+def key(bench: Bench) -> str:
+    return bench.open()
+
+
+def _sent(bench: Bench) -> TestClient:
+    """The server's answers as a browser gets them, a failure as 500 (not raised here)."""
+    headers = {"Authorization": f"Bearer {bench.config.token}"}
+    return TestClient(bench.app, base_url=ORIGIN, headers=headers, raise_server_exceptions=False)
+
+
+# ---- the chapters API -----------------------------------------------------------------------
+
+
+def test_a_book_without_a_chapter_record_and_an_audio_record_not_utf8(
+    bench: Bench, key: str
+) -> None:
+    """As made before #723: the chapter states are None before `audio.json` is read, so the
+    chapters API answers 200 with no state, where a book with a chapter record fails (#1579,
+    `test_audiobook_undecodable.py`)."""
+    work = finished(bench, key).work
+    (work / "chapters.json").unlink()
+    (work / "audio.json").write_bytes(b"\xff" + (work / "audio.json").read_bytes())
+    answer = _sent(bench).get(f"/api/v1/documents/{key}/chapters")
+    assert answer.status_code == 200
+    assert [c["state"] for c in answer.json()] == [None, None, None]
+
+
+# ---- the documents API's has_audio ----------------------------------------------------------
+
+
+@pytest.fixture
+def opened(monkeypatch: pytest.MonkeyPatch) -> Counter[Path]:
+    """Every file opened while the test runs, counted by path."""
+    counted: Counter[Path] = Counter()
+    original = pathlib.Path.open
+
+    def counting(self: Path, *args: Any, **kwargs: Any) -> Any:
+        counted[self] += 1
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(pathlib.Path, "open", counting)
+    return counted
+
+
+@pytest.mark.parametrize("path", ["/api/v1/documents", "/api/v1/documents/{key}"])
+def test_has_audio_reads_no_record(
+    bench: Bench, key: str, opened: Counter[Path], path: str
+) -> None:
+    """`has_audio` is whether `audio.json` is a file: the list asks it of every document, so
+    it reads none of the audiobook's records."""
+    work = finished(bench, key).work
+    opened.clear()
+    answer = bench.client.get(path.format(key=key)).json()
+    assert (answer[0] if isinstance(answer, list) else answer)["has_audio"] is True
+    assert {name: opened[work / name] for name in RECORDS} == dict.fromkeys(RECORDS, 0)
+
+
+@pytest.fixture
+def unlistable(bench: Bench, key: str) -> Iterator[Path]:
+    """The document's working folder, which can be gone through but not listed."""
+    work = finished(bench, key).work
+    work.chmod(0o300)
+    try:
+        yield work
+    finally:
+        work.chmod(0o700)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX permissions")
+@pytest.mark.parametrize("path", ["/api/v1/documents", "/api/v1/documents/{key}"])
+def test_has_audio_in_a_working_folder_that_cannot_be_listed(
+    bench: Bench, key: str, unlistable: Path, path: str
+) -> None:
+    answer = _sent(bench).get(path.format(key=key))
+    assert answer.status_code == 200
+    found = answer.json()
+    assert (found[0] if isinstance(found, list) else found)["has_audio"] is True
+
+
+# ---- sci2audio listen -----------------------------------------------------------------------
+
+
+@pytest.fixture
+def started(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """Each server start `sci2audio listen` asks for, instead of a real one."""
+    calls: list[dict[str, Any]] = []
+
+    def run(**kwargs: Any) -> int:
+        calls.append(kwargs)
+        return 0
+
+    monkeypatch.setattr(sci2audio.web, "run", run)
+    return calls
+
+
+def test_sci2audio_listen_on_a_growing_book_the_web_is_making(
+    bench: Bench, key: str, tmp_path: Path, started: list[dict[str, Any]]
+) -> None:
+    """#1530: the web's book of the same file, with a chapter playable and the web's note
+    of what it is made with, in the working folder `listen` is given: `listen` knows only a
+    finished audiobook."""
+    book = growing(bench, key, 1)
+    source = bench.document(key).source
+    cli = Cli(tmp_path / "cli")
+    result = cli("listen", source, "--work-folder", book.work, "-o", book.folder, "--no-browser")
+    said = result.err.replace(str(book.work), "<work>")
+    assert (result.code, said) == (
+        3,
+        f"sci2audio: no audiobook of {source.name} in <work>; run `sci2audio convert` first\n",
+    )
+    assert started == []
+
+
+def test_sci2audio_listen_on_a_finished_book_the_web_made(
+    bench: Bench, key: str, tmp_path: Path, started: list[dict[str, Any]]
+) -> None:
+    book = finished(bench, key)
+    source = bench.document(key).source
+    cli = Cli(tmp_path / "cli")
+    result = cli("listen", source, "--work-folder", book.work, "-o", book.folder, "--no-browser")
+    assert (result.code, result.err) == (0, "")
+    assert len(started) == 1
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX permissions")
+def test_sci2audio_listen_on_a_working_folder_that_cannot_be_read(
+    bench: Bench, key: str, tmp_path: Path, started: list[dict[str, Any]]
+) -> None:
+    book = finished(bench, key)
+    source = tmp_path / "in" / "paper.md"
+    source.parent.mkdir()
+    source.write_bytes(bench.document(key).source.read_bytes())
+    cli = Cli(tmp_path / "cli")
+    book.work.chmod(0o000)
+    try:
+        result = cli(
+            "listen", source, "--work-folder", book.work, "-o", book.folder, "--no-browser"
+        )
+    finally:
+        book.work.chmod(0o700)
+    said = result.err.replace(str(book.work), "<work>")
+    assert (result.code, said) == (
+        1,
+        "sci2audio: the record of the audiobook in <work> can't be read\n",
+    )
+    assert started == []
+
+
+# ---- the web's own record as a job writes it ------------------------------------------------
+
+
+def _record(folder: Path, key: str, made: dict[str, Any] | None = None) -> str:
+    data: dict[str, Any] = {
+        "format": "sci2audio-web-audiobook",
+        "version": 1,
+        "document": key,
+        "folder": str(folder),
+    }
+    if made is not None:
+        data["made"] = made
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+
+
+def test_the_web_record_while_a_job_runs_and_once_it_is_done(bench: Bench, key: str) -> None:
+    book = growing(bench, key, 1)
+    made = {
+        "voice": "af_heart",
+        "switched_off": ["footnote-texts"],
+        "plugins": [],
+        "sci2audio": __version__,
+    }
+    assert (book.work / "audiobook.json").read_text(encoding="utf-8") == _record(
+        book.folder, key, made
+    )
+    book = finished(bench, key)
+    assert (book.work / "audiobook.json").read_text(encoding="utf-8") == _record(book.folder, key)
