@@ -9,6 +9,7 @@ import json
 import re
 import shutil
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +28,7 @@ from web_helpers import (
     wait,
 )
 
-from sci2audio.app import JobSettings, kokoro_voice, save_settings
+from sci2audio.app import JobSettings, VoiceSource, kokoro_voice, save_settings
 from sci2audio.voices import (
     VOICES,
     EngineConfig,
@@ -134,7 +135,7 @@ def test_the_engine_answers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
 
 def server(tmp_path: Path) -> tuple[TestClient, Any]:
     config = make_config(tmp_path)
-    voice = FakeVoice()
+    voice = FakeVoice(german=True)  # the pages ask it which voice reads a German text
     client = browser(create_app(config, voice=lambda models_dir: voice.source()), config)
     client.headers["Origin"] = ORIGIN
     return client, config
@@ -325,3 +326,22 @@ def test_the_prepare_page_and_the_voice_source_agree_on_every_voice_and_language
         for language in TEXT_LANGUAGES:
             spoken = source.voice_for(saved, language if language != "not a tag" else "en")
             assert chosen_voice(page.show(saved, language)) == spoken, (saved, language)
+
+
+def test_the_prepare_page_asks_the_servers_voice_source(tmp_path: Path) -> None:
+    """A test voice reaches the page by the seam the jobs use (#1554): the page shows the
+    voice the server's source would speak the text with, not one of its own choosing."""
+    voice = FakeVoice()
+
+    def british(models_dir: Path) -> VoiceSource:
+        return replace(
+            voice.source(),
+            languages={"af_heart": "en-US", "bm_george": "en-GB"},
+            defaults={"en": "bm_george"},
+        )
+
+    page = PreparePage(tmp_path, british)
+    assert chosen_voice(page.show("", "en")) == "bm_george"
+    assert chosen_voice(page.show("af_heart", "en-US")) == "af_heart"
+    assert chosen_voice(page.show("dm_thorsten", "en")) == "bm_george"
+    assert chosen_voice(page.show("", "de")) == "af_heart"  # the source speaks no German
