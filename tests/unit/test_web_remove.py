@@ -557,7 +557,8 @@ def test_the_start_page_and_the_document_page_offer_the_removal(tmp_path: Path) 
     page = browser(app, config)
     start = page.get("/").text
     assert '<details class="remove">' in start
-    assert "<span>Remove note.pdf…</span></summary>" in start  # a quiet button (#390)
+    # a quiet button (#390): short to read, named in full for a screen reader (#1514)
+    assert '<span>Remove<span class="name-sr"> note.pdf</span>…</span></summary>' in start
     assert f'data-document="{doc["id"]}"' in start
     assert "Remove note.pdf now" in start
     book = book_folder(config.output_folder, "note.pdf").absolute()
@@ -607,7 +608,7 @@ def test_the_page_never_trusts_the_file_name(tmp_path: Path) -> None:
     assert "<b>" not in text
     shown = escape(doc["name"])
     assert f"Remove {shown} now" in text
-    assert f"<span>Remove {shown}…</span></summary>" in text
+    assert f'<span>Remove<span class="name-sr"> {shown}</span>…</span></summary>' in text
 
 
 def test_the_privacy_page_names_the_removal(tmp_path: Path) -> None:

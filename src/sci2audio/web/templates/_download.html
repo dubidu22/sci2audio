@@ -4,9 +4,10 @@
     yet, the box names them and offers the ready ones as a partial file. The same markup
     serves the library's rows and the Listen page. Import it "with context". -#}
 {% from "_icons.html" import icon %}
+{% from "_remove.html" import named_label with context %}
 {% macro book_box(document_id, name, named) %}
 <details class="book">
-  <summary class="btn quiet sm">{{ icon('download', 's') }}<span>{% if named %}{{ t('book.summary_named', name=name) }}{% else %}{{ t('book.summary') }}{% endif %}</span></summary>
+  <summary class="btn quiet sm">{{ icon('download', 's') }}<span>{% if named %}{{ named_label(t('book.summary_named', name='@@name@@'), name) }}{% else %}{{ t('book.summary') }}{% endif %}</span></summary>
   <div class="book-box">
     <fieldset class="book-kinds">
       <legend>{{ t('book.kind') }}</legend>

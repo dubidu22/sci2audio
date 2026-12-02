@@ -69,15 +69,15 @@
       <th scope="col" class="when">{{ t('library.col_opened') }}</th>
     </tr>
   </thead>
-  <tbody>
-    {% for row in rows %}
-    <tr id="row-{{ row.id }}" data-document="{{ row.id }}" data-find="{{ row.find }}"{% if row.id not in shown %} hidden{% endif %}>
+  {#- one row group per document: its row, then a line of its own for Download and Remove,
+      so an opened box has the table's width and not the title cell's (#1514) -#}
+  {% for row in rows %}
+  <tbody data-document="{{ row.id }}" data-find="{{ row.find }}"{% if row.id not in shown %} hidden{% endif %}>
+    <tr id="row-{{ row.id }}"{% if row.document %} class="has-actions"{% endif %}>
       <td class="thumb-cell"><span class="thumb {{ row.kind }}" aria-hidden="true"><i></i><i></i><i></i><i class="w70"></i><i></i><i class="w85"></i></span></td>
       <td class="paper">
         <a class="title" href="{{ row.href }}">{{ row.title }}</a>
         {% if row.meta %}<span class="meta">{{ row.meta }}</span>{% endif %}
-        {% if row.document and row.audio %}{{ book_box(row.id, row.title, true) }}{% endif %}
-        {% if row.document %}{{ remove_box(row.document, removals[row.id], row.id == busy_document, true) }}{% endif %}
       </td>
       <td><span class="chip {{ row.chip[0] }}" data-state="{{ row.state }}">{{ icon(row.chip[1], 's') }}{{ row.said }}</span></td>
       <td class="progress">
@@ -100,8 +100,17 @@
       </td>
       <td class="when">{{ row.opened }}</td>
     </tr>
-    {% endfor %}
+    {% if row.document %}
+    <tr class="row-actions">
+      <td class="thumb-cell"></td>
+      <td colspan="5"><div class="row-tools">
+        {% if row.audio %}{{ book_box(row.id, row.title, true) }}{% endif %}
+        {{ remove_box(row.document, removals[row.id], row.id == busy_document, true) }}
+      </div></td>
+    </tr>
+    {% endif %}
   </tbody>
+  {% endfor %}
 </table>
 </div>
 {% endif %}

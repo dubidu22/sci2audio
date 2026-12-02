@@ -362,7 +362,8 @@ function librarySearch() {
   const region = document.getElementById("library");
   const none = document.getElementById("no-match");
   if (!form || !input || !region || !none) return;
-  const rows = [...region.querySelectorAll("tbody tr[data-find]")];
+  // a document is a row group: its row and the line of its actions (#1514)
+  const rows = [...region.querySelectorAll("tbody[data-find]")];
   const filter = () => {
     // folded and cut as the server cuts it (#462), so the script and the page agree
     const query = input.value.split(/\s+/).filter(Boolean).join(" ").slice(0, 200);
@@ -921,10 +922,10 @@ function removal() {
       }
       // the library: the document's row leaves the table and the counts follow; the
       // message says what happened
-      const row = button.closest("tr");
-      const body = row && row.parentElement;
+      const row = button.closest("tbody");
+      const table = row && row.parentElement;
       if (row) row.remove();
-      const left = body ? body.querySelectorAll("tr").length : 0;
+      const left = table ? table.querySelectorAll("tbody").length : 0;
       const count = document.getElementById("library-count");
       if (count) count.textContent = tr("library.sub", { n: left });
       const rail = document.getElementById("nav-library");
@@ -933,7 +934,7 @@ function removal() {
         const number = rail.querySelector(".count");
         if (number) number.textContent = String(left);
       }
-      if (body && !left) {
+      if (table && !left) {
         document.getElementById("library").remove();
         const none = document.getElementById("no-documents");
         if (none) none.hidden = false;
