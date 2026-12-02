@@ -30,7 +30,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from sci2audio.web.player import bare_name
+from sci2audio.app.audiobook import bare_name
 from sci2audio.web.project import AudiobookFile, Project
 
 CLUTTER = frozenset({".DS_Store", "Thumbs.db", "desktop.ini"})

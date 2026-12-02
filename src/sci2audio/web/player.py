@@ -24,22 +24,32 @@ an audiobook made before #652) is drawn as an empty span is: it gets no element 
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
-import os
 import statistics
 import threading
-import time
 import unicodedata
 from collections import OrderedDict
 from collections.abc import Callable, Collection, Hashable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
-from pathlib import Path, PurePath
+from pathlib import Path
 from typing import Any
 
 from sci2audio import __version__
 from sci2audio.app import find_chapters
+from sci2audio.app.audiobook import (
+    DOCUMENT_RECORD,
+    AudioRecord,
+    Bounds,
+    Current,
+    Made,
+    PlayerError,
+    Position,
+    book_key,
+    document_of,
+    in_folder,
+    legacy_book_key,
+)
 from sci2audio.app.chapters import Chapter
 from sci2audio.app.files import write_texts
 from sci2audio.app.playable import ChapterRecord, read_record
@@ -55,7 +65,6 @@ from sci2audio.core import (
     SpanError,
     TextLine,
 )
-from sci2audio.core.export import from_data
 from sci2audio.output import ReadAlong
 from sci2audio.textprep import (
     BUILT_IN_STEPS,
@@ -77,42 +86,13 @@ from sci2audio.web.figures import Catalog, Shown
 RECORD = "audiobook.json"  # the web's own record of where the audiobook went (D-295)
 RECORD_FORMAT = "sci2audio-web-audiobook"
 RECORD_VERSION = 1
-AUDIO_RECORD = "audio.json"  # the audio job's records (D-165)
-DOCUMENT_RECORD = "document.json"
-TIME_TOLERANCE = 0.0015  # seconds: both files round to 1 ms
-# seconds a browser can play past a chapter's end: one that keeps the padding of the file's
-# last frame (Chromium on our MP3s, #779) plays up to a frame longer than the read-along
-# says. An MP3 frame is at most 1152 samples, an AAC frame 1024: 48 ms at 24 kHz.
-OVERRUN = 0.1
 POSITION = "position.json"  # where the person stopped listening (#153)
 POSITION_FORMAT = "sci2audio-web-position"
 POSITION_VERSION = 1
 POSITION_LIMIT = 4096  # bytes: a record is about 150; a larger file is not ours
 
 
-class PlayerError(Exception):
-    """Why the player can't show this audiobook: `key` names the text in the strings
-    table, `values` fill it in."""
-
-    def __init__(self, key: str, **values: Any) -> None:
-        super().__init__(key)
-        self.key = key
-        self.values = values
-
-
 # ---- the web's record (D-295) -----------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class Made:
-    """What the web's audio job makes the audiobook with, as `audio.json` will say once it
-    is done (#724): the voice, the categories switched off, the plugin steps it runs and
-    the sci2audio version. The Listen page draws a book that is still growing with them."""
-
-    voice: str
-    switched_off: frozenset[str]
-    plugins: frozenset[str]
-    version: str
 
 
 def write_record(work: Path, document_id: str, folder: Path, made: Made | None = None) -> None:
@@ -189,89 +169,6 @@ def _folder_of(data: Any, document_id: str) -> Path | None:
 # time in: a new audiobook (a rerun, from the web or the command line) has a new file, so
 # an old position no longer fits and is dropped. A record that does not fit is ignored,
 # never an error.
-
-
-@dataclass(frozen=True)
-class Position:
-    """Chapter `chapter` of the audiobook (as the read-along file counts them) and `time`
-    in seconds on the book's timeline. A book that grows by chapters added later (#726)
-    also keeps the chapter's index in the document and the time inside it (`within`): a
-    chapter added before it moves its place and its book time, not these (D-909)."""
-
-    chapter: int
-    time: float
-    index: int | None = None
-    within: float | None = None
-
-
-@dataclass(frozen=True)
-class Bounds:
-    """Where a listening position can be in an audiobook: its chapters' starts, its length,
-    and when its first and last sentences end (None: it has none). The few numbers of the
-    read-along file that the Listen page and the rail's shelf (#389) both check against."""
-
-    starts: tuple[float, ...]
-    duration: float
-    spoken: tuple[float, float] | None
-
-    @classmethod
-    def of(cls, readalong: ReadAlong) -> Bounds:
-        chunks = readalong.chunks
-        return cls(
-            tuple(c.start for c in readalong.chapters),
-            readalong.duration,
-            (chunks[0].end, chunks[-1].end) if chunks else None,
-        )
-
-    def fits(self, position: Position) -> bool:
-        """True if the position is a time of this audiobook inside the chapter it names."""
-        starts = self.starts
-        if not 0 <= position.chapter < len(starts) or not math.isfinite(position.time):
-            return False
-        start = starts[position.chapter]
-        if position.chapter + 1 < len(starts):
-            return start <= position.time < starts[position.chapter + 1]
-        return start <= position.time <= self.duration + TIME_TOLERANCE
-
-    def settled(self, position: Position) -> Position:
-        """The position a player keeps at the end of a chapter's file, moved onto the
-        book (#779): a time up to OVERRUN past the last chapter's end is the book's end,
-        one past any other chapter's end the start of the next chapter. Any other position
-        is returned as it is."""
-        starts = self.starts
-        chapter, time = position.chapter, position.time
-        if not 0 <= chapter < len(starts) or not math.isfinite(time):
-            return position
-        if chapter + 1 == len(starts):
-            if self.duration < time <= self.duration + OVERRUN:
-                return Position(chapter, self.duration)
-        elif starts[chapter + 1] <= time <= starts[chapter + 1] + OVERRUN:
-            return Position(chapter + 1, starts[chapter + 1])
-        return position
-
-    def continues(self, position: Position) -> bool:
-        """True if the position fits and something is left to continue: it is after the
-        first sentence ended and before the last one ended."""
-        if self.spoken is None or not self.fits(position):
-            return False
-        first, last = self.spoken
-        return first <= position.time < last
-
-
-# A file changed less than this long ago is read again on every call: a rewrite in place
-# within the file system's clock tick (about 16 ms on Windows) keeps its time and size, so
-# they cannot tell the two versions apart yet (as git treats "racy" files; #403).
-RACY_NS = 2_000_000_000
-
-
-def stat_version(stat: os.stat_result) -> tuple[int, int, int] | None:
-    """What a file's contents are remembered by (`audiobook.FileMemory`), from its `stat`:
-    its identity, time and size. The audio job replaces a file whole (`write_texts`), so a
-    new file gets a new identity even where two writes get the same time and size (#407).
-    None for a file changed in the last RACY_NS, which the caller reads afresh."""
-    if time.time_ns() - stat.st_mtime_ns < RACY_NS:
-        return None
-    return (stat.st_ino, stat.st_mtime_ns, stat.st_size)
 
 
 def write_position(work: Path, document_id: str, stamp: str, position: Position) -> None:
@@ -430,144 +327,6 @@ def _no_constant(name: str) -> None:
     raise ValueError(f"{name} is not a time")
 
 
-# ---- the audio job's record --------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class AudioRecord:
-    """What the player needs from `audio.json`."""
-
-    voice: str
-    switched_off: frozenset[str]
-    duration: float
-    chunks: int  # chunks in the read-along file: the total less the skipped ones
-    m4b: str | None
-    mp3s: tuple[str, ...]
-    readalong: str
-    made_with: str = ""  # the sci2audio version that made it ("" if the record has none)
-    # the ids of the text-step plugins that made it (#669); a record without the list was
-    # made with none, as every released one (D-852)
-    plugins: frozenset[str] = frozenset()
-
-    @property
-    def names(self) -> frozenset[str]:
-        return frozenset(n for n in (self.m4b, *self.mp3s, self.readalong) if n is not None)
-
-
-def bare_name(name: object) -> bool:
-    """True for a plain file name: no folder part, not `.` or `..`, no NUL or drive."""
-    if not isinstance(name, str) or not name or name in (".", ".."):
-        return False
-    if any(c in name for c in "/\\\x00:"):
-        return False
-    return PurePath(name).name == name
-
-
-def audio_record_of(text: str, document_id: str) -> AudioRecord:
-    """The audio job's record of this document from the text of `audio.json`, checked;
-    PlayerError("listen.broken") if it is not one."""
-    try:
-        data = json.loads(text)
-        if data["format"] != "sci2audio-audio" or data["version"] != 1:
-            raise PlayerError("listen.broken")
-        # the document id is the first 16 hex digits of its SHA-256 (D-198)
-        if str(data["source"]["sha256"])[:16] != document_id:
-            raise PlayerError("listen.broken")
-        files = data["files"]
-        record = AudioRecord(
-            voice=str(data["voice"]),
-            switched_off=frozenset(str(c) for c in data["settings"]["switched_off"]),
-            duration=float(data["duration"]),
-            chunks=int(data["chunks"]["total"]) - int(data["chunks"]["skipped"]),
-            m4b=files["m4b"],
-            mp3s=tuple(files["mp3"]),
-            readalong=files["readalong"],
-            made_with=str(data.get("sci2audio", "")),
-            plugins=frozenset(str(plugin["step"]) for plugin in data.get("plugins", ())),
-        )
-    except PlayerError:
-        raise
-    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
-        raise PlayerError("listen.broken") from None
-    if not all(bare_name(n) for n in (*record.mp3s, record.readalong)) or not (
-        record.m4b is None or bare_name(record.m4b)
-    ):
-        raise PlayerError("listen.broken")
-    if not math.isfinite(record.duration):
-        raise PlayerError("listen.broken")
-    return record
-
-
-# ---- finding the files -------------------------------------------------------------------
-
-
-def in_folder(folder: Path, name: str) -> Path | None:
-    """`<folder>/<name>` if `name` is a bare name and that is a regular file whose real
-    location is in the folder itself (no link out of it); else None."""
-    if not bare_name(name):
-        return None
-    path = folder / name
-    try:
-        real = path.resolve(strict=True)
-        if real.parent != folder.resolve(strict=True) or not real.is_file():
-            return None
-    except (OSError, RuntimeError):
-        return None
-    return path
-
-
-@dataclass(frozen=True)
-class Located:
-    folder: Path
-    readalong: ReadAlong
-    name: str = ""  # the read-along file's name in the folder
-    key: str = ""  # the book's stamp from its chapter record (`book_key`), if it has one
-
-
-def readalong_agrees(record: AudioRecord, data: ReadAlong) -> bool:
-    mp3s = tuple(c.mp3 for c in data.chapters if c.mp3 is not None)
-    return (
-        abs(data.duration - record.duration) <= TIME_TOLERANCE
-        and len(data.chunks) == record.chunks
-        and data.m4b == record.m4b
-        and mp3s == record.mp3s
-        and bool(data.chunks)
-    )
-
-
-# ---- a book that grows (#724, LW-02) --------------------------------------------------
-#
-# The audio job makes each chapter playable as soon as it is spoken (#723): its MP3 is in
-# the output folder, the read-along file is written whole with it, and `chapters.json` in the
-# working folder names every file with its size and SHA-256. `audio.json` comes only at the
-# end. Until then the page draws the chapters the chapter record names, trusting nothing
-# the record does not vouch for: the read-along file must be the one it names (size and
-# SHA-256), list exactly its chapters' MP3s, and every MP3 must be there at its recorded
-# size. The voice and the switched-off categories come from the web's own record (`Made`).
-#
-# Its timeline only grows: a chapter is added at the end, the ones before keep their
-# times. So the stamp a listening position is kept with is the book's own key, the same
-# while it grows and once it is done, not the read-along file's hash.
-
-
-READALONG_SUFFIX = ".readalong.json"
-
-
-def book_key(record: ChapterRecord) -> str:
-    """The stamp of the book the chapter record describes: its settings. The same while the
-    book grows, once it is done and when chapters are added later (#726, the settings key
-    holds no chapter choice); another for any other settings."""
-    data = json.dumps([record.settings], separators=(",", ":"))
-    return hashlib.sha256(data.encode()).hexdigest()[:16]
-
-
-def legacy_book_key(record: ChapterRecord) -> str:
-    """The book's stamp before #726, of its settings and its planned chapters: a position
-    kept with it is still the book's (D-909)."""
-    data = json.dumps([record.settings, list(record.planned)], separators=(",", ":"))
-    return hashlib.sha256(data.encode()).hexdigest()[:16]
-
-
 @dataclass(frozen=True)
 class Planned:
     """A chapter the audio job was asked to speak: its index in the document, its title,
@@ -578,39 +337,9 @@ class Planned:
     chapter: int | None
 
 
-@dataclass(frozen=True)
-class Current:
-    """The document's audiobook as the player finds it: its record (`audio.json`, or for a
-    book that is still growing one made from the chapter record and `Made`), where it is,
-    and for a growing book its chapter record."""
-
-    record: AudioRecord
-    located: Located
-    growing: ChapterRecord | None = None
-
-
 # whether `<folder>/<name>` is there with this size and SHA-256 (D-750): the audiobook
 # object's look, which hashes a file once and remembers its digest by file version
 Vouched = Callable[[Path, str, int, str], bool]
-
-
-@dataclass(frozen=True)
-class ChapterStates:
-    """Which of the document's chapters are made (#726): `made` those whose files the
-    chapter record names and vouches for where the audiobook is, `coming` those the running
-    audio job is still to speak, `folder` where the audiobook is (a chapter added later
-    goes there too), `planned` every chapter the record has made or was asked for."""
-
-    made: frozenset[int]
-    coming: frozenset[int]
-    folder: Path
-    planned: frozenset[int] = frozenset()
-
-    def of(self, index: int) -> str:
-        """ "generated", "generating" or "not-generated"."""
-        if index in self.made:
-            return "generated"
-        return "generating" if index in self.coming else "not-generated"
 
 
 def planned_chapters(record: ChapterRecord, document: Document) -> list[Planned]:
@@ -750,16 +479,6 @@ def _read_document(work: Path) -> tuple[Document, str]:
     except OSError:
         raise PlayerError("listen.broken") from None
     return document_of(raw)
-
-
-def document_of(raw: bytes) -> tuple[Document, str]:
-    """The document from the bytes of `document.json`, with their SHA-256.
-    PlayerError("listen.broken") if they are not one."""
-    try:
-        data = json.loads(raw.decode("utf-8"))
-        return from_data(Document, data), hashlib.sha256(raw).hexdigest()
-    except (ValueError, TypeError, KeyError, RecursionError):
-        raise PlayerError("listen.broken") from None
 
 
 def build_view(
@@ -1548,12 +1267,3 @@ def _built(record: ChapterRecord | None, folder: Path, name: str, vouched: Vouch
                 return None
             return in_folder(folder, name)
     return None
-
-
-def recorded_source_of(text: str) -> str | None:
-    """The document id the text of `audio.json` names, if it names one."""
-    try:
-        found = json.loads(text)["source"]["sha256"]
-    except (ValueError, KeyError, TypeError, RecursionError):
-        return None
-    return found[:16] if isinstance(found, str) else None

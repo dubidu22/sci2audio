@@ -24,9 +24,10 @@ from web_helpers import ORIGIN, browser, make_config, program
 from web_helpers import offline as offline
 
 from sci2audio.app import files
+from sci2audio.app.audiobook import OVERRUN, Bounds, FileMemory, Position
 from sci2audio.output import read_readalong
-from sci2audio.web import audiobook, create_app, player
-from sci2audio.web.player import Bounds, Position, continued_position, write_position
+from sci2audio.web import create_app, player
+from sci2audio.web.player import continued_position, write_position
 
 STAMP = "0123456789abcdef"
 DOC = "fedcba9876543210"
@@ -223,7 +224,7 @@ def test_nothing_is_offered_before_the_first_sentence_ends_or_after_the_last(
 
 
 def test_a_position_must_lie_in_the_book() -> None:
-    fits = player.Bounds.of(two_chapters()).fits
+    fits = Bounds.of(two_chapters()).fits
     assert fits(Position(0, 0.0))
     assert fits(Position(1, 10.0))  # the end is saved when the book ends
     assert not fits(Position(1, 10.5))
@@ -238,16 +239,16 @@ def test_a_time_just_past_a_chapters_end_is_its_end() -> None:
     chapter a few milliseconds longer than the read-along says (Chromium: 5.808 s for
     5.8 s), so the place it keeps at the end lies just past it. The last chapter's place
     becomes the book's end, any other chapter's the start of the next one."""
-    bounds = player.Bounds.of(two_chapters())  # chapter 1 from 5 s, the book 10 s long
+    bounds = Bounds.of(two_chapters())  # chapter 1 from 5 s, the book 10 s long
     settled = bounds.settled
     assert settled(Position(1, 10.008)) == Position(1, 10.0)
-    assert settled(Position(1, 10.0 + player.OVERRUN)) == Position(1, 10.0)
+    assert settled(Position(1, 10.0 + OVERRUN)) == Position(1, 10.0)
     assert settled(Position(0, 5.008)) == Position(1, 5.0)
     for kept in (Position(0, 4.9), Position(1, 9.0), Position(1, 10.0)):
         assert settled(kept) == kept
     for refused in (
-        Position(1, 10.0 + 2 * player.OVERRUN),  # more than one frame's padding
-        Position(0, 5.0 + 2 * player.OVERRUN),
+        Position(1, 10.0 + 2 * OVERRUN),  # more than one frame's padding
+        Position(0, 5.0 + 2 * OVERRUN),
         Position(2, 10.0),
         Position(1, float("nan")),
         Position(1, float("inf")),
@@ -287,7 +288,7 @@ def test_a_link_in_the_records_place_is_replaced_not_followed(tmp_path: Path) ->
 def test_the_stamp_is_the_read_along_files_hash(tmp_path: Path) -> None:
     path = tmp_path / "Book.readalong.json"
     path.write_bytes(b"one")
-    memory = audiobook.FileMemory()  # the server's, as each request asks with it
+    memory = FileMemory()  # the server's, as each request asks with it
 
     def stamp() -> str:  # a book without a chapter record (made before #723)
         digest = asked(path, memory).sha256
@@ -393,7 +394,7 @@ def test_the_place_kept_at_the_end_of_the_audio_is_the_books_end(tmp_path: Path)
         assert answer.status_code == 204, (sent, answer.text)
         saved = json.loads(record.read_text(encoding="utf-8"))
         assert (saved["chapter"], saved["time"]) == kept, sent
-    late = {"chapter": 1, "time": end + 2 * player.OVERRUN, "audiobook": stamp}
+    late = {"chapter": 1, "time": end + 2 * OVERRUN, "audiobook": stamp}
     assert client.post(url, json=late).status_code == 422
 
 

@@ -66,18 +66,26 @@ from web_helpers import (
 from web_helpers import offline as offline
 
 from sci2audio.app import files
+from sci2audio.app.audiobook import (
+    RACY_NS,
+    Bounds,
+    Disk,
+    FileMemory,
+    Heard,
+    Position,
+    record_file_in,
+)
 from sci2audio.app.captures import CAPTURES, MARKERS, write_captures
 from sci2audio.core import Anchor, Capture, CaptureFile, CaptureType, SourceFormat
 from sci2audio.testing.documents import make_document
 from sci2audio.web import library, pages, player
-from sci2audio.web.audiobook import Audiobooks, Disk, FileMemory, audiobook_of, record_file_in
+from sci2audio.web.audiobook import Audiobooks, audiobook_of
 from sci2audio.web.documents import StoredDocument
 from sci2audio.web.jobs import JobKind, JobState
 from sci2audio.web.library import (
     ABOUT,
     OPENED,
     About,
-    Heard,
     about_of,
     length_text,
     matches,
@@ -90,8 +98,6 @@ from sci2audio.web.library import (
 )
 from sci2audio.web.player import (
     POSITION,
-    Bounds,
-    Position,
     continued_position,
     kept_position,
     write_position,
@@ -388,7 +394,7 @@ def test_the_bounds_of_a_fresh_read_along_file_are_read_again(tmp_path: Path) ->
         stream.write(second)
     os.utime(path, ns=(seen, seen))  # and the same time, as within one tick
     assert duration_of(memory, path) == 200.0
-    old = seen - 10 * player.RACY_NS  # long settled: kept
+    old = seen - 10 * RACY_NS  # long settled: kept
     os.utime(path, ns=(old, old))
     assert duration_of(memory, path) == 200.0
 
@@ -401,14 +407,14 @@ def test_a_settled_read_along_file_made_again_gives_its_new_bounds(tmp_path: Pat
     path = tmp_path / "Book.readalong.json"
     first = readalong_text(100.0)
     path.write_text(first, encoding="utf-8")
-    old = time_ns() - 10 * player.RACY_NS  # settled: its bounds are kept
+    old = time_ns() - 10 * RACY_NS  # settled: its bounds are kept
     os.utime(path, ns=(old, old))
     assert duration_of(memory, path) == 100.0
     second = first.replace('"duration": 100.0', '"duration": 200.0', 1)
     assert len(second) == len(first)  # same size and the same inode: only the time differs
     with path.open("r+", encoding="utf-8") as stream:
         stream.write(second)
-    later = old + player.RACY_NS // 2  # still settled, but another version
+    later = old + RACY_NS // 2  # still settled, but another version
     os.utime(path, ns=(later, later))
     assert duration_of(memory, path) == 200.0
 

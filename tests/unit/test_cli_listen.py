@@ -7,6 +7,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -148,6 +150,35 @@ def test_a_broken_record_is_refused(
         assert result.code != 0
         assert "can't be read" in result.err
         assert started == []
+
+
+@pytest.mark.parametrize("found", ["none", "files gone", "broken record"])
+def test_listen_answers_without_loading_the_web_layer(
+    cli: Cli, made: tuple[Path, Path], tmp_path: Path, found: str
+) -> None:
+    """#1539: whether there is an audiobook to open is asked of `app`; only an audiobook
+    that opens loads the web layer, for its server."""
+    source, out = made
+    work = cli.work(source)
+    if found == "none":
+        work = tmp_path / "no work"
+    elif found == "files gone":
+        next(out.glob("*.mp3")).unlink()
+    else:
+        (work / "audio.json").write_text("{", encoding="utf-8")
+    argv = ["listen", str(source), "--work-folder", str(work), "-o", str(out), "--no-browser"]
+    code = (
+        "import sys\n"
+        "from sci2audio import cli\n"
+        f"answer = cli.main({argv!r})\n"
+        "web = ('sci2audio.web', 'fastapi', 'starlette', 'uvicorn', 'jinja2')\n"
+        "print(answer, sorted(m for m in sys.modules if m.startswith(web)))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=False
+    )
+    expected = {"none": 3, "files gone": 3, "broken record": 1}[found]
+    assert result.stdout.split(" ", 1) == [str(expected), "[]\n"], result.stderr
 
 
 def test_no_such_file(cli: Cli, tmp_path: Path, started: list[dict[str, Any]]) -> None:

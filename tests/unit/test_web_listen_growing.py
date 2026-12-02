@@ -35,11 +35,11 @@ from web_helpers import (
 )
 
 from sci2audio.app import AudioProgress, JobSettings, Phase
+from sci2audio.app.audiobook import AUDIO_RECORD, Made, book_key
 from sci2audio.app.playable import read_record
 from sci2audio.voices import EngineError
 from sci2audio.web import create_app, player
 from sci2audio.web.audiobook import audiobook_of
-from sci2audio.web.player import AUDIO_RECORD
 from sci2audio.web.player import RECORD as WEB_RECORD
 
 GATE_TEXT = "It worked well."
@@ -299,7 +299,7 @@ def test_the_stamp_stays_while_the_book_grows_and_when_it_is_done(growing: Growi
     assert during != hashlib.sha256(readalong.read_bytes()).hexdigest()[:16]
     record = read_record(growing.work)
     assert record is not None
-    assert during == player.book_key(record)
+    assert during == book_key(record)
     growing.finish()
     assert growing.data()["audiobook"] == during
 
@@ -493,7 +493,7 @@ def test_a_resume_reports_only_chapters_the_listen_page_opens_before_the_voice_l
     app test (`test_app_audio_chapters`) cannot ask the web layer, so the check is here."""
     stopped_in(tmp_path, "Gamma")
     work, out, doc = tmp_path / "work", tmp_path / "out", "0123456789abcdef"
-    made = player.Made(voice="af_heart", switched_off=frozenset(), plugins=frozenset(), version="1")
+    made = Made(voice="af_heart", switched_off=frozenset(), plugins=frozenset(), version="1")
     player.write_record(work, doc, out, made)  # as the web notes it on the first chapter
     damage(tmp_path, how)
     seen: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
@@ -601,7 +601,7 @@ def test_a_resume_notes_its_version_once_its_first_chapter_is_playable(
     book = start_growing(tmp_path, ready=1, gate_text="We measured it twice.")
     earlier = audiobook_of(book.work, book.doc, []).look.made  # the web record's note
     assert earlier is not None
-    noted: list[tuple[player.Made, list[int]]] = []
+    noted: list[tuple[Made, list[int]]] = []
     write = player.write_record
 
     def noting(work: Path, document_id: str, folder: Path, made: Any = None) -> None:

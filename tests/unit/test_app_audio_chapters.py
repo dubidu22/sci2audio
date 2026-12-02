@@ -20,12 +20,8 @@ from sci2audio.app import (
     run_audio_job,
 )
 from sci2audio.app.audio import JOB_OUTPUT
-from sci2audio.app.playable import (
-    RECORD,
-    RecordedFile,
-    playable_chapters,
-    read_record,
-)
+from sci2audio.app.audiobook import audiobook_in
+from sci2audio.app.playable import RECORD, RecordedFile, read_record
 from sci2audio.output import Ffmpeg, OutputSettings, find_ffmpeg, read_readalong
 
 TITLES = ("Alpha", "Beta", "Gamma")
@@ -96,11 +92,15 @@ def test_a_ready_event_names_each_chapter_in_document_order(tmp_path: Path) -> N
 
 
 def test_the_record_lists_the_playable_chapters_while_the_job_runs(tmp_path: Path) -> None:
+    """The chapters the record vouches for in the output folder, as the judgement of the
+    audiobook counts them: what the Listen page plays while the book grows."""
     seen: list[list[int]] = []
 
     def progress(event: AudioProgress) -> None:
         if event.ready is not None:
-            seen.append([c.index for c in playable_chapters(tmp_path / "work", tmp_path / "out")])
+            book = audiobook_in(tmp_path / "work", "", tmp_path / "out")
+            states = book.chapter_states
+            seen.append([] if states is None else sorted(states.made))
             record = read_record(tmp_path / "work")
             assert record is not None
             assert not record.complete
@@ -492,7 +492,7 @@ def test_a_chapter_whose_every_sentence_failed_gets_no_file_and_keeps_the_number
 def test_a_broken_or_foreign_record_reads_as_none(tmp_path: Path, text: str) -> None:
     (tmp_path / RECORD).write_text(text, encoding="utf-8")
     assert read_record(tmp_path) is None
-    assert playable_chapters(tmp_path, tmp_path) == ()
+    assert audiobook_in(tmp_path, "", tmp_path).chapter_states is None
 
 
 def test_a_linked_or_huge_record_reads_as_none(tmp_path: Path) -> None:

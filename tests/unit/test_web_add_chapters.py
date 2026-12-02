@@ -29,9 +29,8 @@ from web_helpers import (
     wait,
 )
 
+from sci2audio.app.audiobook import Judgement, book_key, legacy_book_key
 from sci2audio.app.playable import read_record
-from sci2audio.web import player
-from sci2audio.web.audiobook import Judgement
 from sci2audio.web.player import POSITION
 
 pytestmark = pytest.mark.usefixtures("offline")
@@ -401,7 +400,7 @@ def test_the_stamp_stays_when_a_chapter_is_added(tmp_path: Path) -> None:
     stamp = player_data(client.get(f"/documents/{doc}/listen").text)["audiobook"]
     record = read_record(work_of(config, doc))
     assert record is not None
-    assert stamp == player.book_key(record)
+    assert stamp == book_key(record)
     assert audio(client, doc, [2], keep_settings=True)["state"] == "done"
     assert player_data(client.get(f"/documents/{doc}/listen").text)["audiobook"] == stamp
     # Replace is another audiobook: another stamp
@@ -484,7 +483,7 @@ def test_a_position_saved_before_this_version_is_shown_in_the_library_and_on_the
     record = read_record(work)
     assert record is not None
     results = player_data(client.get(f"/documents/{doc}/listen").text)["chapters"][1]
-    old_stamp = player.legacy_book_key(record)
+    old_stamp = legacy_book_key(record)
     old = {
         "format": "sci2audio-web-position",
         "version": 1,

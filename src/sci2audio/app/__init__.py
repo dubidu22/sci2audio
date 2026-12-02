@@ -57,12 +57,7 @@ from sci2audio.app.job import (
     script_files,
 )
 from sci2audio.app.logs import own_warnings_only
-from sci2audio.app.playable import (
-    ChapterState,
-    PlayableChapter,
-    chapter_states,
-    playable_chapters,
-)
+from sci2audio.app.playable import PlayableChapter
 from sci2audio.app.report import (
     Report,
     build_report,
@@ -96,7 +91,6 @@ __all__ = [
     "BuiltBook",
     "Chapter",
     "ChapterScript",
-    "ChapterState",
     "JobBusyError",
     "JobCancelledError",
     "JobError",
@@ -120,7 +114,6 @@ __all__ = [
     "board_form",
     "build_book",
     "build_report",
-    "chapter_states",
     "chunk_key",
     "clean_work_folder",
     "default_config_file",
@@ -140,7 +133,6 @@ __all__ = [
     "load_settings",
     "own_warnings_only",
     "plan_audio",
-    "playable_chapters",
     "prepare_script",
     "record_form",
     "report_data",

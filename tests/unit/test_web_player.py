@@ -38,6 +38,15 @@ from web_helpers import (
 
 from sci2audio import __version__
 from sci2audio.app import JobRunner
+from sci2audio.app.audiobook import (
+    RACY_NS,
+    AudioRecord,
+    Disk,
+    FileMemory,
+    PlayerError,
+    audio_record_of,
+    bare_name,
+)
 from sci2audio.app.sentences import sentence_starts
 from sci2audio.core import (
     Block,
@@ -64,10 +73,6 @@ from sci2audio.web import audiobook, create_app, player
 from sci2audio.web.library import ABOUT, About, write_about
 from sci2audio.web.player import (
     MAX_INDENT,
-    AudioRecord,
-    PlayerError,
-    audio_record_of,
-    bare_name,
     build_view,
     indented,
     joined_hyphens,
@@ -1215,15 +1220,15 @@ def test_text_from_the_file_is_escaped(tmp_path: Path) -> None:
 
 def settle(path: Path, ns: int | None = None) -> int:
     """Give the file a time long enough ago that the caches keep it (`RACY_NS`)."""
-    ns = time.time_ns() - 10 * player.RACY_NS if ns is None else ns
+    ns = time.time_ns() - 10 * RACY_NS if ns is None else ns
     os.utime(path, ns=(ns, ns))
     return ns
 
 
-def asked(path: Path, memory: audiobook.FileMemory) -> Any:
+def asked(path: Path, memory: FileMemory) -> Any:
     """The file as one request sees it, with what the server remembers across requests
     (`memory`): what the routes and pages ask of a read-along file since #1538."""
-    seen = audiobook.Disk(memory).file(path.parent, path.name)
+    seen = Disk(memory).file(path.parent, path.name)
     assert seen is not None
     return seen
 
@@ -1232,7 +1237,7 @@ def test_the_readalong_file_is_read_once_per_version(tmp_path: Path) -> None:
     path = tmp_path / "Book.readalong.json"
     path.write_text(to_json(readalong([(0, 0, 1)])), encoding="utf-8")
     settle(path)
-    memory = audiobook.FileMemory()
+    memory = FileMemory()
     first = asked(path, memory).readalong
     assert asked(path, memory).readalong is first
     path.write_text(to_json(readalong([(0, 0, 1), (0, 1, 2)])), encoding="utf-8")
@@ -1259,7 +1264,7 @@ def test_a_readalong_file_made_again_with_the_same_size_and_time_is_read_again(
     first, second = same_size_texts()
     path.write_bytes(first)
     seen = settle(path)
-    memory = audiobook.FileMemory()
+    memory = FileMemory()
     assert asked(path, memory).readalong.chunks[0].span == Span(0, 0, 1)
     new = tmp_path / "Book.readalong.json.new"
     new.write_bytes(second)
@@ -1276,7 +1281,7 @@ def test_a_fresh_readalong_file_rewritten_in_place_is_read_again(tmp_path: Path)
     first, second = same_size_texts()
     path.write_bytes(first)
     seen = os.stat(path).st_mtime_ns
-    memory = audiobook.FileMemory()
+    memory = FileMemory()
     before = asked(path, memory)
     assert before.readalong.chunks[0].span == Span(0, 0, 1)
     assert before.sha256 == hashlib.sha256(first).hexdigest()

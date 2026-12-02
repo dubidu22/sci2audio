@@ -32,33 +32,28 @@ from audiobook_builder import (
 )
 from web_helpers import offline as offline
 
+import sci2audio.app.audiobook as app_module
 import sci2audio.web.audiobook as module
+from sci2audio.app.audiobook import (
+    PLAYS,
+    AudiobookState,
+    AudioRecord,
+    AudioSeen,
+    Cause,
+    Heard,
+    Made,
+    Position,
+    Seen,
+    SeenFile,
+    book_key,
+    judge,
+    legacy_book_key,
+)
 from sci2audio.app.playable import ChapterRecord, PlayableChapter, RecordedFile, read_record
 from sci2audio.core import Span
 from sci2audio.output import ChapterTimes, ChunkTimes, ReadAlong
-from sci2audio.web.audiobook import (
-    PLAYS,
-    Audiobooks,
-    AudiobookState,
-    AudioSeen,
-    Cause,
-    Seen,
-    SeenFile,
-    audiobook_of,
-    judge,
-    stamp_of,
-)
-from sci2audio.web.library import Heard
-from sci2audio.web.player import (
-    AudioRecord,
-    Made,
-    Position,
-    book_key,
-    kept_position,
-    legacy_book_key,
-    load_document,
-    write_position,
-)
+from sci2audio.web.audiobook import Audiobooks, audiobook_of, stamp_of
+from sci2audio.web.player import kept_position, load_document, write_position
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -519,7 +514,8 @@ def test_a_running_job_is_read_off_the_board_once_per_request(bench: Bench, key:
         end_job(bench, job, client)
 
 
-def test_nothing_is_held_at_module_level() -> None:
+@pytest.mark.parametrize("module", [module, app_module], ids=["web", "app"])
+def test_nothing_is_held_at_module_level(module: Any) -> None:
     for name, value in vars(module).items():
         if name.startswith("__"):
             continue

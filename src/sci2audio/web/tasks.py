@@ -53,6 +53,7 @@ from sci2audio.app import (
     kept_settings_or_own,
 )
 from sci2audio.app import UnsupportedFileError as AppUnsupportedFileError
+from sci2audio.app.audiobook import Bounds, Made, PlayerError, Position
 from sci2audio.output import BookKind, Ffmpeg, book_subtitles
 from sci2audio.voices import (
     DownloadError,
@@ -73,14 +74,7 @@ from sci2audio.web.audiobook import (
 from sci2audio.web.documents import StoredDocument
 from sci2audio.web.jobs import JobCancelled, JobFailure, JobRecord, JobState
 from sci2audio.web.library import about_of, write_about
-from sci2audio.web.player import (
-    Bounds,
-    Made,
-    PlayerError,
-    Position,
-    PositionSaves,
-    load_document,
-)
+from sci2audio.web.player import PositionSaves, load_document
 from sci2audio.web.project import ProjectError, audiobook_folder, record_files
 
 logger = logging.getLogger(__name__)
