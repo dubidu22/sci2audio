@@ -32,6 +32,7 @@ from sci2audio.layout.paragraphs import (
     Row,
     _denominator,
     _ends,
+    _hyphen_end,
     _over,
     _sentence_end,
     rows_of,
@@ -1555,3 +1556,35 @@ def test_an_abbreviation_ends_no_sentence_before_a_figure_in_a_gutter(end: str) 
 )
 def test_a_word_before_a_full_stop_ends_a_sentence_before_a_figure_in_a_gutter(end: str) -> None:
     assert _sentence_end(_row(end, LEFT, 100, LEFT_END, LEFT_COLUMN, 1))
+
+
+# Words, compounds and ranges broken over a line's end (#61, #966, #1044)
+
+
+@pytest.mark.parametrize(
+    "end",
+    [
+        "the measure-",
+        "the measure\u2010",
+        "the measure\u00ad",
+        "die \u201eBio\u201c-",
+        "(Fig. 2)-",
+        "[12]-",
+        "cases from 1990\u2013",
+        "Nord\u2013",
+        "the measure-  ",
+    ],
+)
+def test_a_hyphen_or_an_en_dash_after_any_character_ends_a_word_broken_over_the_line(
+    end: str,
+) -> None:
+    """A row ending in a hyphen (U+2010, a soft hyphen) or an en dash right after any
+    character breaks a word, a compound or a range over its end: a figure waits for its
+    paragraph, and no column read between them cuts it."""
+    assert _hyphen_end(_row(end, LEFT, 100, LEFT_END, LEFT_COLUMN, 1))
+
+
+@pytest.mark.parametrize("end", ["words -", "words \u2013", "-", "the measure", "words \u2014"])
+def test_a_dash_after_a_space_or_alone_or_an_em_dash_breaks_no_word(end: str) -> None:
+    """A dash after white space stands between words, and an em dash is no hyphen."""
+    assert not _hyphen_end(_row(end, LEFT, 100, LEFT_END, LEFT_COLUMN, 1))
