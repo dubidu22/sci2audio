@@ -16,9 +16,8 @@ dropped. The stored anchor is never rewritten.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Any, Literal
 
 from sci2audio.app.captures import (
     CapturesBroken,
@@ -26,40 +25,11 @@ from sci2audio.app.captures import (
     peek_carry_over,
     read_captures,
 )
-from sci2audio.core import CaptureType, Document, Span
+from sci2audio.core import Anchor, CaptureType, Document, Span
 
 NEAR_BLOCKS = 20  # how far from its block a sentence cut differently is looked for
 
 State = Literal["found", "not-read", "not-found"]
-
-
-@dataclass(frozen=True)
-class Anchor:
-    """A sentence in the document's text: block, character offsets, the text as printed."""
-
-    block: int
-    start: int
-    end: int
-    text: str
-
-
-class Anchored(Protocol):
-    """What finding a sentence again needs: a capture's anchor (#397)."""
-
-    @property
-    def block(self) -> int: ...
-    @property
-    def start(self) -> int: ...
-    @property
-    def end(self) -> int: ...
-    @property
-    def text(self) -> str: ...
-
-
-def anchor_of(document: Document, span: Span) -> Anchor:
-    """The anchor of the sentence `span` reads. The span must be valid for the document."""
-    text = document.blocks[span.block].text
-    return Anchor(span.block, span.start, span.end, text[span.start : span.end])
 
 
 def count_captures(work: Path, document_id: str) -> dict[str, Any]:
@@ -142,12 +112,12 @@ class _Finder:
             self._normal[block] = _normal(self.texts[block])
         return self._normal[block]
 
-    def find(self, anchor: Anchored) -> tuple[int, int, int] | None:
+    def find(self, anchor: Anchor) -> tuple[int, int, int] | None:
         """(block, start, end) of the anchor's sentence in this document, or None."""
         found = self.place(anchor)
         return None if found is None else found[0]
 
-    def place(self, anchor: Anchored) -> tuple[tuple[int, int, int], tuple[int, int]] | None:
+    def place(self, anchor: Anchor) -> tuple[tuple[int, int, int], tuple[int, int]] | None:
         """As `find`, and (block, start) of the sentence's first character: a sentence the
         layout now splits is placed in the block holding most of it, but it starts in an
         earlier one, and an export names the page where it starts (#399)."""
@@ -172,7 +142,7 @@ class _Finder:
         return self._across(anchor, needle)
 
     def _across(
-        self, anchor: Anchored, needle: str
+        self, anchor: Anchor, needle: str
     ) -> tuple[tuple[int, int, int], tuple[int, int]] | None:
         low = max(0, min(anchor.block, len(self.texts)) - NEAR_BLOCKS)
         high = min(len(self.texts), anchor.block + NEAR_BLOCKS + 1)
@@ -200,13 +170,13 @@ class _Finder:
         return (block, raws[0], raws[-1] + 1), stretch[0]
 
 
-def finder(document: Document) -> Callable[[Anchored], tuple[int, int] | None]:
+def finder(document: Document) -> Callable[[Anchor], tuple[int, int] | None]:
     """Where an anchor's sentence starts in `document` now, as (block, offset), or None:
     found as `locate` finds it, so an export (#399) orders captures as the pages place them
     and names the page where each sentence starts."""
     places = _Finder(document)
 
-    def start(anchor: Anchored) -> tuple[int, int] | None:
+    def start(anchor: Anchor) -> tuple[int, int] | None:
         found = places.place(anchor)
         return None if found is None else found[1]
 
@@ -214,7 +184,7 @@ def finder(document: Document) -> Callable[[Anchored], tuple[int, int] | None]:
 
 
 def locate[T](
-    items: Sequence[T], anchor: Callable[[T], Anchored], document: Document, spans: Sequence[Span]
+    items: Sequence[T], anchor: Callable[[T], Anchor], document: Document, spans: Sequence[Span]
 ) -> list[tuple[T, int | None, State]]:
     """Each item, by its anchor, where this audiobook reads it (`spans`: the read-along's
     chunks, in order), in reading order: found ones by their chunk, then those whose text
@@ -248,7 +218,7 @@ def locate[T](
     return [entry[2] for entry in found] + unread + lost
 
 
-def same_sentence(anchor: Anchored, others: Sequence[Anchored], document: Document | None) -> bool:
+def same_sentence(anchor: Anchor, others: Sequence[Anchor], document: Document | None) -> bool:
     """Whether one of `others` stands on the sentence `anchor` stands on, with no audiobook
     to place them in (#934): sentences never overlap, so two anchors that overlap in one
     block are one sentence, whatever their offsets. Each is found in `document` first, as
@@ -256,7 +226,7 @@ def same_sentence(anchor: Anchored, others: Sequence[Anchored], document: Docume
     their own places count."""
     finder = None if document is None else _Finder(document)
 
-    def where(item: Anchored) -> tuple[int, int, int] | None:
+    def where(item: Anchor) -> tuple[int, int, int] | None:
         return (item.block, item.start, item.end) if finder is None else finder.find(item)
 
     here = where(anchor)

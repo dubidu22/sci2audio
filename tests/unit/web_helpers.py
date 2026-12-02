@@ -22,7 +22,6 @@ from pdf_maker import Text, make_pdf
 from sci2audio.app.captures import MARKERS
 from sci2audio.testing import no_network
 from sci2audio.web import ServerConfig, create_app, new_token
-from sci2audio.web.markers import Anchor
 from sci2audio.web.project import folder_name
 
 PORT = 8123
@@ -220,11 +219,22 @@ class MarkersTooLarge(MarkerLimit):
 
 
 @dataclass(frozen=True)
+class MarkerAnchor:
+    """A marker's anchor as v1.3 held it: unchecked, so the tests can make a file v1.3
+    would refuse (an empty text). The captures hold the core `Anchor`."""
+
+    block: int
+    start: int
+    end: int
+    text: str
+
+
+@dataclass(frozen=True)
 class Marker:
     id: str
     created: str
     changed: str
-    anchor: Anchor
+    anchor: MarkerAnchor
     note: str = ""
 
 
@@ -245,7 +255,7 @@ def _is_int(value: object) -> bool:
     return type(value) is int
 
 
-def _anchor(data: object) -> Anchor:
+def _anchor(data: object) -> MarkerAnchor:
     if not isinstance(data, dict) or set(data) != _ANCHOR_KEYS:
         raise ValueError("an anchor has block, start, end and text")
     block, start, end, text = data["block"], data["start"], data["end"], data["text"]
@@ -253,7 +263,7 @@ def _anchor(data: object) -> Anchor:
         raise ValueError("an anchor's block and offsets are whole numbers, its text a text")
     if block < 0 or start < 0 or end < start or not text:
         raise ValueError("an anchor's offsets don't fit")
-    return Anchor(block, start, end, text)
+    return MarkerAnchor(block, start, end, text)
 
 
 def _marker(data: object) -> Marker:
