@@ -40,9 +40,10 @@ The graphics no caption names:
   before it (D-90). The block's text stays as it was;
 - anything else is a FIGURE, with the other such graphics within `float_gap` of it. It
   takes no text: without a caption, a frame or background around running text can't be
-  told from a figure. Only the labels `paragraphs` read into its block (a figure in a
-  gutter, #932) and its small labels (#55) are its text, and such a block is a figure
-  whatever its graphics' shape.
+  told from a figure. Only the labels read into its block (a figure in a gutter, #932),
+  which the figure text gives (`figure_text.FigureText.label_items`, #1552), and its small
+  labels (#55) are its text, and a figure with labels read into it is a figure whatever its
+  graphics' shape.
 """
 
 from __future__ import annotations
@@ -111,6 +112,8 @@ class _State:
     body: float
     settings: LayoutSettings
     lines: dict[str, int] = field(default_factory=dict)  # each text line's id: its length
+    # the lines read into each figure's block, by each of its graphics (`find_graphics`)
+    labels: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     floats: list[_Float] = field(default_factory=list)
     taken: dict[str, int] = field(default_factory=dict)  # item id: its float
     # each text line's column edges, as its printed row has them (#56)
@@ -129,13 +132,16 @@ def find_graphics(
     content: Content,
     body: float,
     settings: LayoutSettings,
+    labels: Mapping[str, tuple[str, ...]],
     columns: dict[str, tuple[float, float]] | None = None,
 ) -> tuple[list[Block], Links]:
     """The blocks with tables, figures and algorithms as placeholders, and the graphics no
-    caption names as furniture, figures or parts of the blocks next to them. `columns` gives
-    each text line's column edges, where its printed row has them."""
+    caption names as furniture, figures or parts of the blocks next to them. `labels` gives
+    the items of the lines read into each figure's block by the item of each of its graphics
+    (`FigureText.label_items`); `columns` each text line's column edges, where its printed
+    row has them."""
     lengths = {li.id: len(li.text) for page in content.pages for li in page.lines}
-    state = _State(blocks, body, settings, lengths, columns=columns or {})
+    state = _State(blocks, body, settings, lengths, labels, columns=columns or {})
     owner = {part.item: k for k, block in enumerate(blocks) for part in block.parts}
     pages = [_items(page, owner) for page in content.pages]
     read: set[int] = set()  # a caption over two pages names a float on its first page
@@ -407,7 +413,7 @@ def _loose(items: list[_Item], state: _State, actions: dict[int, str]) -> dict[i
     for k, group in groups.items():
         if k in plotted:
             continue
-        if _minor(group, state) and not _labelled(k, state):
+        if _minor(group, state) and not _labelled(group, state):
             found[k] = "join"
         else:
             figures.append(group)
@@ -426,33 +432,31 @@ def _loose(items: list[_Item], state: _State, actions: dict[int, str]) -> dict[i
 
 
 def _labels(group: list[_Item], items: list[_Item], state: _State) -> list[_Item]:
-    """The text a figure no caption names takes: the labels `paragraphs` read into its block
-    (#932), and the lines wholly inside the box its graphics span and set smaller than the
-    body text (tick and axis labels, a legend), that a float may take (#55). Of these, none
-    if a single graphic holds them all: a background or a frame around text, whose text
-    stays running text however small (D-840); running text in the body size is never
-    taken."""
+    """The text a figure no caption names takes: the labels read into its block (#932, the
+    figure text's `label_items`), and the lines wholly inside the box its graphics span and
+    set smaller than the body text (tick and axis labels, a legend), that a float may take
+    (#55). Of these, none if a single graphic holds them all: a background or a frame
+    around text, whose text stays running text however small (D-840); running text in the
+    body size is never taken."""
     box = union([i.box for i in group])
-    blocks = {i.block for i in group}
+    labels = {label for i in group for label in state.labels.get(i.id, ())}
     lines = [i for i in items if i.line is not None and i.id not in state.taken]
-    read = [i for i in lines if i.block in blocks]
+    read = [i for i in lines if i.id in labels]
     found = [
         i
         for i in lines
-        if i.block not in blocks
-        and state.kind(i) in _TAKE
-        and _small(i, state)
-        and holds(box, i.box)
+        if i.id not in labels and state.kind(i) in _TAKE and _small(i, state) and holds(box, i.box)
     ]
     if any(all(holds(g.box, i.box) for i in found) for g in group):
         return read
     return read + found
 
 
-def _labelled(k: int, state: _State) -> bool:
-    """True if the block holds text lines: a figure's labels that `paragraphs` read into
-    it (#932). Its graphics are a figure, whatever their shape or how often they repeat."""
-    return any(p.item in state.lines for p in state.blocks[k].parts)
+def _labelled(group: list[_Item], state: _State) -> bool:
+    """True if labels are read into the figure the graphics are drawn in (#932, the figure
+    text's `label_items`). They are a figure, whatever their shape or how often they
+    repeat."""
+    return any(state.labels.get(i.id) for i in group)
 
 
 def _plots(groups: dict[int, list[_Item]], state: _State) -> list[list[int]]:
@@ -599,7 +603,7 @@ def _repeated(pages: list[list[_Item]], state: _State) -> dict[int, str]:
     boxes = {
         k: (group[0].page, union([i.box for i in group]))
         for k, group in groups.items()
-        if not _minor(group, state) and not _labelled(k, state)
+        if not _minor(group, state) and not _labelled(group, state)
     }
     found = {}
     for k, (_, box) in boxes.items():

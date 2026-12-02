@@ -33,7 +33,7 @@ from test_layout import (
     middle_figure_page,
     ticks_page,
 )
-from test_layout_figure_text import units_of
+from test_layout_figure_text import label_items_of, units_of
 
 from sci2audio.core import Block, Box, Content, Drawing, Picture
 from sci2audio.layout.figure_text import figure_text
@@ -472,3 +472,15 @@ def pinned(page: str, end: str) -> tuple[str, ...]:
 def test_the_builder_emits_the_pinned_blocks(page: str, end: str) -> None:
     found = PAGES[page](ENDS[end])
     assert summary(found, emitted(found), ENDS[end]) == pinned(page, end)
+
+
+@pytest.mark.parametrize("end", list(ENDS))
+@pytest.mark.parametrize("page", list(PAGES))
+def test_the_value_gives_each_figure_the_labels_the_builder_reads_into_it(
+    page: str, end: str
+) -> None:
+    """#1552: what the graphics pass reads from the value (`FigureText.label_items`) is the
+    lines in each figure block the builder emits, each of the two figures of one page with
+    its own."""
+    read, inferred = label_items_of(PAGES[page](ENDS[end]))
+    assert read == inferred
