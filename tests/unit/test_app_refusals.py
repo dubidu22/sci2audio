@@ -25,6 +25,7 @@ from sci2audio.app import (
 )
 from sci2audio.app.audio import finished_audiobook
 from sci2audio.app.playable import RECORD, read_record, write_record
+from sci2audio.output import OutputSettings
 
 TITLES = ("Alpha", "Beta", "Gamma")
 BOOK = "\n\n".join(f"# {t}\n\nThe chapter {t} starts here. It ends with {t}." for t in TITLES)
@@ -403,3 +404,194 @@ def test_a_version_1_record_read_and_written_again_is_written_as_version_2_witho
     assert again is not None
     write_record(tmp_path / "work", again)
     assert (tmp_path / "work" / RECORD).read_bytes() == text.encode("utf-8")
+
+
+# ---- a whole part of the made-with record missing, where settings are kept (#1527) ---------
+
+
+@pytest.mark.parametrize("part", ["settings", "output"])
+def test_a_job_keeping_settings_of_a_record_missing_a_whole_part_fails_with_a_bare_key_error(
+    tmp_path: Path, part: str
+) -> None:
+    # outside the refusals, as `kept_settings` above: kept as it is (#1524)
+    run(tmp_path, FakeVoice(), (0,))
+    change_record(tmp_path, lambda data: data["made"].pop(part))
+    with pytest.raises(KeyError) as raised:
+        run(tmp_path, FakeVoice(), (1,), keep_settings=True)
+    assert refusal(raised) == (KeyError, repr(part))
+
+
+@pytest.mark.parametrize("part", ["settings", "output"])
+def test_the_finished_check_keeping_settings_of_a_record_missing_a_whole_part_fails_alike(
+    tmp_path: Path, part: str
+) -> None:
+    run(tmp_path, FakeVoice(), (0, 1))
+    change_record(tmp_path, lambda data: data["made"].pop(part))
+    with pytest.raises(KeyError) as raised:
+        finished(tmp_path, (0, 1), keep_settings=True)
+    assert refusal(raised) == (KeyError, repr(part))
+
+
+# ---- the audio job, when no chapter made so far is still its own (#1527) -------------------
+
+
+def _change_alpha(folder: Path) -> None:
+    (folder / "out" / "book - 01 Alpha.mp3").write_bytes(b"changed by hand")
+
+
+def test_other_settings_with_no_chapter_still_the_jobs_own_refuse_the_files_not_the_settings(
+    tmp_path: Path,
+) -> None:
+    # nothing made so far is taken, so the settings are not compared: the files in the way
+    # are refused as any other files
+    run(tmp_path, FakeVoice(), (0,))
+    _change_alpha(tmp_path)
+    with pytest.raises(OutputExistsError) as raised:
+        run(tmp_path, FakeVoice(), (1,), settings={"speed": 1.2})
+    assert refusal(raised) == (
+        OutputExistsError,
+        "these files exist already: book.readalong.json; choose to replace them",
+    )
+
+
+def test_a_version_1_record_with_no_chapter_still_the_jobs_own_refuses_the_files(
+    tmp_path: Path,
+) -> None:
+    run(tmp_path, FakeVoice(), (0,))
+    change_record(tmp_path, as_version_1)
+    _change_alpha(tmp_path)
+    with pytest.raises(OutputExistsError) as raised:
+        run(tmp_path, FakeVoice(), (1,))
+    assert refusal(raised) == (
+        OutputExistsError,
+        "these files exist already: book.readalong.json; choose to replace them",
+    )
+
+
+M4B_ONLY = OutputSettings(mp3=False, m4b=True)
+
+
+@pytest.mark.parametrize("settings", [{}, {"speed": 1.2}], ids=["same-settings", "other-settings"])
+def test_an_m4b_only_audiobook_is_not_added_to_and_refuses_its_files_not_the_settings(
+    tmp_path: Path, settings: dict[str, Any]
+) -> None:
+    # its chapters have no files of their own, so none counts as made
+    run(tmp_path, FakeVoice(), (0,), output_settings=M4B_ONLY)
+    with pytest.raises(OutputExistsError) as raised:
+        run(tmp_path, FakeVoice(), (0, 1), output_settings=M4B_ONLY, settings=settings)
+    assert refusal(raised) == (
+        OutputExistsError,
+        "these files exist already: book.m4b, book.readalong.json; choose to replace them",
+    )
+
+
+# ---- what the finished check answers (#1527) ----------------------------------------------
+
+
+def check(
+    folder: Path, chosen: tuple[int, ...], voice: FakeVoice | None = None, **kwargs: Any
+) -> tuple[int, ...] | None:
+    settings = JobSettings(
+        chapters=chosen, output_folder=folder / "out", **kwargs.pop("settings", {})
+    )
+    return finished_audiobook(
+        source(folder), settings, folder / "work", voice=(voice or FakeVoice()).source(), **kwargs
+    )
+
+
+def _another_book(data: dict[str, Any]) -> None:
+    data["made"]["book"][0] = "another book"
+
+
+@pytest.mark.parametrize(
+    ("made", "chosen", "expected"),
+    [
+        ((0, 1), (0, 1), (0, 1)),
+        ((0, 1), (0,), (0, 1)),  # within those made: the whole audiobook in place
+        ((0, 1), (7,), (0, 1)),  # no chapter the text has: as within
+        ((0,), (0, 1), None),  # one to add
+        ((2, 0), (2, 0), (2, 0)),
+        ((2, 0), (0, 2), None),
+        ((0, 1), (1, 0), None),
+    ],
+    ids=[
+        "same",
+        "within",
+        "none-known",
+        "beyond",
+        "chosen-same",
+        "chosen-then-book",
+        "book-then-chosen",
+    ],
+)
+def test_the_finished_check_answers_by_the_chapters_and_their_order(
+    tmp_path: Path, made: tuple[int, ...], chosen: tuple[int, ...], expected: Any
+) -> None:
+    run(tmp_path, FakeVoice(), made)
+    assert check(tmp_path, chosen) == expected
+
+
+def test_the_finished_check_answers_none_for_other_settings(tmp_path: Path) -> None:
+    run(tmp_path, FakeVoice(), (0, 1))
+    assert check(tmp_path, (0, 1), settings={"speed": 1.2}) is None
+    assert check(tmp_path, (0, 1), FakeVoice(version="fake-2"), keep_settings=True) is None
+    assert check(tmp_path, (0, 1), keep_settings=True, settings={"speed": 1.2}) == (0, 1)
+
+
+def test_the_finished_check_answers_none_for_another_books_record(tmp_path: Path) -> None:
+    run(tmp_path, FakeVoice(), (0, 1))
+    change_record(tmp_path, _another_book)
+    assert check(tmp_path, (0, 1)) is None
+
+
+def test_the_finished_check_answers_none_when_a_file_it_vouches_for_changed(
+    tmp_path: Path,
+) -> None:
+    run(tmp_path, FakeVoice(), (0, 1))
+    _change_alpha(tmp_path)
+    assert check(tmp_path, (0, 1)) is None
+
+
+def test_the_finished_check_answers_none_when_its_record_vouches_for_no_file(
+    tmp_path: Path,
+) -> None:
+    def no_files(data: dict[str, Any]) -> None:
+        data["book"] = []
+        for chapter in data["chapters"]:
+            chapter["files"] = []
+
+    run(tmp_path, FakeVoice(), (0, 1))
+    change_record(tmp_path, no_files)
+    assert check(tmp_path, (0, 1)) is None
+
+
+@pytest.mark.parametrize(
+    ("made", "chosen", "settings", "expected"),
+    [
+        ((0, 1), (0, 1), {}, None),  # no chapter has files: none is within those made
+        ((0, 1), (7,), {}, (0, 1)),
+        ((0, 1), (7,), {"speed": 1.2}, None),
+        ((1, 0), (1, 0), {}, (1, 0)),
+        ((1, 0), (0, 1), {}, None),
+        ((1, 0), (1, 0), {"speed": 1.2}, None),
+    ],
+    ids=[
+        "book",
+        "none-known",
+        "none-known-other-settings",
+        "chosen-same",
+        "chosen-other",
+        "chosen-other-settings",
+    ],
+)
+def test_the_finished_check_of_an_m4b_only_audiobook_compares_it_whole(
+    tmp_path: Path,
+    made: tuple[int, ...],
+    chosen: tuple[int, ...],
+    settings: dict[str, Any],
+    expected: Any,
+) -> None:
+    run(tmp_path, FakeVoice(), made, output_settings=M4B_ONLY)
+    assert all(not c["files"] for c in record_data(tmp_path)["chapters"])
+    got = check(tmp_path, chosen, output_settings=M4B_ONLY, settings=settings)
+    assert got == expected
