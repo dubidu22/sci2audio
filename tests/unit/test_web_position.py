@@ -26,7 +26,7 @@ from web_helpers import offline as offline
 from sci2audio.app import files
 from sci2audio.output import read_readalong
 from sci2audio.web import create_app, player
-from sci2audio.web.player import Position, read_position, write_position
+from sci2audio.web.player import Bounds, Position, continued_position, write_position
 
 STAMP = "0123456789abcdef"
 DOC = "fedcba9876543210"
@@ -41,6 +41,12 @@ def two_chapters() -> Any:
 # ---- the record, on hand-made data ---------------------------------------------------------
 
 
+def offered(work: Path, data: Any) -> Position | None:
+    """Where the Listen page offers to continue in the audiobook `data` reads, kept with
+    STAMP (`continued_position`); no chapter record places a chapter."""
+    return continued_position(work, DOC, (STAMP,), Bounds.of(data), lambda index: None)
+
+
 def test_a_position_is_written_and_read_back(tmp_path: Path) -> None:
     data = two_chapters()
     write_position(tmp_path, DOC, STAMP, Position(1, 7.25))
@@ -53,7 +59,7 @@ def test_a_position_is_written_and_read_back(tmp_path: Path) -> None:
         "chapter": 1,
         "time": 7.25,
     }
-    assert read_position(tmp_path, DOC, STAMP, data) == Position(1, 7.25)
+    assert offered(tmp_path, data) == Position(1, 7.25)
     assert [p.name for p in tmp_path.iterdir()] == [player.POSITION]  # no partial file left
 
 
@@ -82,7 +88,7 @@ def test_a_record_that_does_not_fit_is_ignored(tmp_path: Path, change: dict[str,
     stored = json.loads(path.read_text(encoding="utf-8"))
     stored.update(change)
     path.write_text(json.dumps(stored), encoding="utf-8")
-    assert read_position(tmp_path, DOC, STAMP, data) is None
+    assert offered(tmp_path, data) is None
 
 
 @pytest.mark.parametrize(
@@ -90,7 +96,7 @@ def test_a_record_that_does_not_fit_is_ignored(tmp_path: Path, change: dict[str,
 )
 def test_a_broken_record_is_ignored(tmp_path: Path, text: str) -> None:
     (tmp_path / player.POSITION).write_text(text, encoding="utf-8", errors="surrogateescape")
-    assert read_position(tmp_path, DOC, STAMP, two_chapters()) is None
+    assert offered(tmp_path, two_chapters()) is None
 
 
 def test_two_saves_at_once_both_succeed(tmp_path: Path) -> None:
@@ -197,9 +203,9 @@ def test_a_save_between_the_read_and_the_removal_of_a_forgotten_position_survive
 
 
 def test_no_record_and_a_folder_in_its_place_are_ignored(tmp_path: Path) -> None:
-    assert read_position(tmp_path, DOC, STAMP, two_chapters()) is None
+    assert offered(tmp_path, two_chapters()) is None
     (tmp_path / player.POSITION).mkdir()
-    assert read_position(tmp_path, DOC, STAMP, two_chapters()) is None
+    assert offered(tmp_path, two_chapters()) is None
     with pytest.raises(OSError, match=r"directory|denied"):  # Windows: "Access is denied"
         write_position(tmp_path, DOC, STAMP, Position(0, 1.0))
 
@@ -210,10 +216,10 @@ def test_nothing_is_offered_before_the_first_sentence_ends_or_after_the_last(
     data = two_chapters()  # 10 s long; chunk n from n s to n + 0.5 s
     for chapter, time in ((0, 0.0), (0, 0.25), (1, 9.5), (1, 10.0)):
         write_position(tmp_path, DOC, STAMP, Position(chapter, time))
-        assert read_position(tmp_path, DOC, STAMP, data) is None, time
+        assert offered(tmp_path, data) is None, time
     for chapter, time in ((0, 0.5), (0, 1.5), (1, 5.0), (1, 9.25)):
         write_position(tmp_path, DOC, STAMP, Position(chapter, time))
-        assert read_position(tmp_path, DOC, STAMP, data) == Position(chapter, time), time
+        assert offered(tmp_path, data) == Position(chapter, time), time
 
 
 def test_a_position_must_lie_in_the_book() -> None:
@@ -272,7 +278,7 @@ def test_a_link_in_the_records_place_is_replaced_not_followed(tmp_path: Path) ->
     work = tmp_path / "work"
     work.mkdir()
     os.symlink(target, work / player.POSITION)
-    assert read_position(work, DOC, STAMP, two_chapters()) is None  # never read through it
+    assert offered(work, two_chapters()) is None  # never read through it
     write_position(work, DOC, STAMP, Position(0, 2.0))
     assert target.read_text(encoding="utf-8") == "keep me"
     assert not (work / player.POSITION).is_symlink()

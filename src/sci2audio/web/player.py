@@ -24,7 +24,6 @@ an audiobook made before #652) is drawn as an empty span is: it gets no element 
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import json
 import math
@@ -44,7 +43,6 @@ from sci2audio import __version__
 from sci2audio.app import find_chapters
 from sci2audio.app.chapters import Chapter
 from sci2audio.app.files import write_texts
-from sci2audio.app.playable import RECORD as CHAPTER_RECORD
 from sci2audio.app.playable import ChapterRecord, read_record
 from sci2audio.app.report import Pages
 from sci2audio.core import (
@@ -231,20 +229,8 @@ class Position:
 
 
 def audiobook_stamp(readalong: Path) -> str:
-    """The first 16 hex digits of the read-along file's SHA-256. Raises OSError. Kept
-    while the file's identity, time and size stay: the audio job replaces the file whole
-    (`write_texts`), which gives it a new identity even where two writes get the same
-    time (Windows' clock ticks in milliseconds); a file changed in the last two seconds
-    is read each time (`file_version`)."""
-    version = file_version(readalong)
-    if version is None:  # too fresh to tell apart: read it
-        return _hash16(readalong)
-    return _stamp(str(readalong), version)
-
-
-@lru_cache(maxsize=256)  # the shelf asks for every audiobook's stamp on every page
-def _stamp(path: str, version: tuple[int, int, int]) -> str:
-    return _hash16(Path(path))
+    """The first 16 hex digits of the read-along file's SHA-256. Raises OSError."""
+    return _hash16(readalong)
 
 
 def _hash16(path: Path) -> str:
@@ -305,16 +291,6 @@ class Bounds:
         return first <= position.time < last
 
 
-def audiobook_bounds(readalong: Path) -> Bounds:
-    """The bounds of the read-along file at this path, read once per version of the file
-    (kept as `audiobook_stamp` keeps its stamp) and kept small, so the shelf on every page
-    costs no parse. Raises OSError or ReadAlongError."""
-    version = file_version(readalong)
-    if version is None:  # too fresh to tell apart: read it
-        return Bounds.of(read_readalong(readalong))
-    return _bounds(str(readalong), version)
-
-
 # A file changed less than this long ago is read again on every call: a rewrite in place
 # within the file system's clock tick (about 16 ms on Windows) keeps its time and size, so
 # they cannot tell the two versions apart yet (as git treats "racy" files; #403).
@@ -334,11 +310,6 @@ def stat_version(stat: os.stat_result) -> tuple[int, int, int] | None:
     if time.time_ns() - stat.st_mtime_ns < RACY_NS:
         return None
     return (stat.st_ino, stat.st_mtime_ns, stat.st_size)
-
-
-@lru_cache(maxsize=256)
-def _bounds(path: str, version: tuple[int, int, int]) -> Bounds:
-    return Bounds.of(read_readalong(Path(path)))
 
 
 def write_position(work: Path, document_id: str, stamp: str, position: Position) -> None:
@@ -406,19 +377,6 @@ def remove_position(work: Path) -> None:
     (work / POSITION).unlink(missing_ok=True)
 
 
-def read_position(
-    work: Path, document_id: str, stamp: str, readalong: ReadAlong
-) -> Position | None:
-    """Where the person stopped in this audiobook, worth offering to continue from; None
-    if there is no such record, it does not fit, or nothing is left to continue: before the
-    first sentence ended or after the last one ended."""
-    bounds = Bounds.of(readalong)
-    position = placed_position(work, document_id, stamp, bounds)
-    if position is None or not bounds.continues(position):
-        return None
-    return position
-
-
 def continued_position(
     work: Path,
     document_id: str,
@@ -426,20 +384,14 @@ def continued_position(
     bounds: Bounds,
     place: Callable[[int], int | None],
 ) -> Position | None:
-    """`read_position` with the audiobook's stamps and the places of its chapters already
-    known (`Audiobook.stamps`, `Audiobook.place`, #1536): the chapter record is not read
-    again."""
+    """Where the person stopped in the audiobook whose stamps and chapter places are given
+    (`Audiobook.stamps`, `Audiobook.place`, #1536), worth offering to continue from: None
+    if there is no such record, it does not fit, or nothing is left to continue, before
+    the first sentence ended or after the last one ended."""
     position = _placed(kept_position(work, document_id, stamps), bounds, place)
     if position is None or not bounds.continues(position):
         return None
     return position
-
-
-def placed_position(work: Path, document_id: str, stamp: str, bounds: Bounds) -> Position | None:
-    """The kept position (`recorded_position`) where its chapter is in the book now: a
-    chapter added before it since it was kept moved that chapter (#726, D-909)."""
-    position = recorded_position(work, document_id, stamp)
-    return _placed(position, bounds, lambda index: chapter_place(work, index))
 
 
 def _placed(
@@ -457,9 +409,8 @@ def recorded_position(work: Path, document_id: str, stamp: str) -> Position | No
     """The position the record keeps for this audiobook (`stamp`) of this document, read
     without the read-along file: None for no record, a record of something else, or one
     that is not ours. A record kept before #726 with the book's stamp of then
-    (`legacy_book_key`) is this book's too (D-909). `read_position` checks it against the
-    audiobook as well; the library and the rail's shelf (#389) take it with only the
-    audiobook's length."""
+    (`legacy_book_key`) is this book's too (D-909). The job's turns of the position
+    (`PositionSaves`) read it so, with the stamp of the audiobook they keep it for."""
     return kept_position(work, document_id, _stamps(work, stamp))
 
 
@@ -507,7 +458,7 @@ def kept_position(work: Path, document_id: str, stamps: tuple[str, ...]) -> Posi
 
 def _stamps(work: Path, stamp: str) -> tuple[str, ...]:
     """`stamp`, and the book's stamp before #726 when `stamp` is its book's key."""
-    record = _chapter_record(work)
+    record = read_record(work)
     if record is not None and stamp and book_key(record) == stamp:
         return (stamp, legacy_book_key(record))
     return (stamp,)
@@ -614,14 +565,14 @@ def in_folder(folder: Path, name: str) -> Path | None:
     return path
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=8)  # the capture routes ask by path, without a request's `FileMemory`
 def _readalong(path: str, version: tuple[int, int, int]) -> ReadAlong:
     return read_readalong(Path(path))
 
 
 def load_readalong(path: Path) -> ReadAlong:
-    """The read-along file, read once per version of it on disk (`file_version`; the audio
-    route asks on every range request). Raises ReadAlongError or OSError."""
+    """The read-along file, read once per version of it on disk (`file_version`; each
+    capture asks for it). Raises ReadAlongError or OSError."""
     version = file_version(path)
     if version is None:  # too fresh to tell apart: read it
         return read_readalong(path)
@@ -762,16 +713,10 @@ def current_audiobook(work: Path, document_id: str, folders: Iterable[Path | Non
     return Current(record, replace(located, key=_key_for(work, located.folder, located.name)))
 
 
-def readalong_stamp(work: Path, readalong: Path) -> str:
-    """The stamp of the audiobook whose read-along file this is (`Located.stamp`) without
-    checking the rest of it, for the library and the shelf. Raises OSError."""
-    return _key_for(work, readalong.parent, readalong.name) or audiobook_stamp(readalong)
-
-
 def _key_for(work: Path, folder: Path, readalong: str) -> str:
     """The book's key if the working folder's chapter record names this very read-along
     file (its size and SHA-256): a file changed since is another audiobook, as before."""
-    record = _chapter_record(work)
+    record = read_record(work)
     if record is None:
         return ""
     for entry in record.book:
@@ -780,22 +725,8 @@ def _key_for(work: Path, folder: Path, readalong: str) -> str:
     return ""
 
 
-def _chapter_record(work: Path) -> ChapterRecord | None:
-    """The chapter record, read once per version of the file (every page asks, #389)."""
-    try:
-        version = file_version(work / CHAPTER_RECORD)
-    except OSError:
-        return None
-    if version is None:
-        return read_record(work)
-    return _cached_record(str(work), version)
-
-
-@lru_cache(maxsize=64)
-def _cached_record(work: str, version: tuple[int, int, int]) -> ChapterRecord | None:
-    return read_record(Path(work))
-
-
+# the audio route serves a whole-book file vouched for on every range request, by path,
+# without a request's `FileMemory`: an M4B is hashed once per version of it
 @lru_cache(maxsize=64)
 def _sha256(path: str, version: tuple[int, int, int]) -> str:
     return _full_hash(Path(path))
@@ -821,7 +752,7 @@ def _vouched(folder: Path, name: str, size: int, sha256: str) -> Path | None:
 
 
 def _growing(work: Path, document_id: str, folders: Iterable[Path | None]) -> Current | None:
-    record = _chapter_record(work)
+    record = read_record(work)
     made = recorded_made(work, document_id)
     if record is None or record.complete or not record.chapters or made is None:
         return None
@@ -885,68 +816,6 @@ class ChapterStates:
         if index in self.made:
             return "generated"
         return "generating" if index in self.coming else "not-generated"
-
-
-def chapter_states(
-    work: Path, document_id: str, folders: Iterable[Path | None], running: bool
-) -> ChapterStates | None:
-    """The state of the document's chapters (#726), with `running` true while an audio job
-    of it runs; None while the project has no chapter made: there is nothing to add to.
-    Each chapter is decided on its own, so a book that no longer plays as a whole (a
-    chapter's MP3 deleted) still lists the others as made and that one as not (#770)."""
-    record = _chapter_record(work)
-    if record is None or not record.chapters:
-        return None
-    folders = tuple(folders)
-    try:
-        folder = current_audiobook(work, document_id, folders).located.folder
-    except PlayerError:
-        found = _recorded_folder(record, folders)
-        if found is None:
-            return None
-        folder = found
-    made = frozenset(
-        chapter.index
-        for chapter in record.chapters
-        if chapter.files
-        and all(_vouched(folder, f.name, f.bytes, f.sha256) is not None for f in chapter.files)
-    )
-    if not made:
-        return None
-    coming = frozenset(record.planned) - made if running else frozenset()
-    planned = frozenset(c.index for c in record.chapters) | frozenset(record.planned)
-    return ChapterStates(made, coming, folder, planned)
-
-
-def _recorded_folder(record: ChapterRecord, folders: Iterable[Path | None]) -> Path | None:
-    """The first of the project's audiobook folders that holds a file the chapter record
-    vouches for, or None: where the record's chapters were made, though the book as a whole
-    does not play (#770)."""
-    for folder in folders:
-        if folder is None:
-            continue
-        for chapter in record.chapters:
-            if any(_vouched(folder, f.name, f.bytes, f.sha256) is not None for f in chapter.files):
-                return folder
-    return None
-
-
-def chapter_place(work: Path, index: int) -> int | None:
-    """The place in the read-along file of the document's chapter `index`, as the chapter
-    record says (None without one, or while it is not playable)."""
-    record = _chapter_record(work)
-    if record is None:
-        return None
-    return next((n for n, c in enumerate(record.chapters) if c.index == index), None)
-
-
-def chapter_index(work: Path, n: int) -> int | None:
-    """The document's index of the chapter at place `n` in the read-along file, as the
-    chapter record says (None without one)."""
-    record = _chapter_record(work)
-    if record is None or not 0 <= n < len(record.chapters):
-        return None
-    return record.chapters[n].index
 
 
 def planned_chapters(record: ChapterRecord, document: Document) -> list[Planned]:
@@ -1932,46 +1801,6 @@ def chapter_data(view: PlayerView, n: int) -> dict[str, Any]:
     }
 
 
-def player_for(
-    work: Path,
-    document_id: str,
-    folders: Sequence[Path | None],
-    *,
-    figures: bool = True,
-    pictures: Path | None = None,
-    steps: Sequence[TextStep] = BUILT_IN_STEPS,
-    runs: StepRuns | None = None,
-) -> tuple[PlayerView, Located, SentenceMap]:
-    """Everything the listen page shows, or PlayerError saying why it can't, with the
-    sentences of the document it was made from in this audiobook, which the view shows and
-    the captures are placed in (#397, #1540). `folders` are the only folders the
-    audiobook may be in (`candidate_folders`, or the one folder a command-line job names,
-    #154). Without `figures` no notice box shows its figure (a command-line job whose file
-    is gone or changed, #580); `pictures` as for `build_view`. `steps` are the server's
-    (its runner's, plugins included, #666); of their plugin steps only those the record
-    names made the audiobook and are used (D-852), so a plugin installed, upgraded or added
-    since shows no edit the voice never said. With `runs` the settled run is kept there for
-    the next call (#443)."""
-    current = current_audiobook(work, document_id, folders)
-    document, digest = _read_document(work)
-    stamp = None
-    if runs is not None:
-        with contextlib.suppress(OSError):  # the read-along file went away since the checks
-            stamp = current.located.stamp
-    view, sentences = player_of(
-        current,
-        document,
-        digest,
-        document_id,
-        stamp,
-        figures=figures,
-        pictures=pictures,
-        steps=steps,
-        runs=runs,
-    )
-    return view, current.located, sentences
-
-
 def player_of(
     current: Current,
     document: Document,
@@ -1984,8 +1813,15 @@ def player_of(
     steps: Sequence[TextStep] = BUILT_IN_STEPS,
     runs: StepRuns | None = None,
 ) -> tuple[PlayerView, SentenceMap]:
-    """`player_for` of the audiobook that plays (`current`), made from `document` (the
-    SHA-256 of its file `digest`), as the audiobook object found them (#1536). `stamp` is
+    """Everything the Listen page shows of the audiobook that plays (`current`), made from
+    `document` (the SHA-256 of its file `digest`), as the audiobook object found them
+    (#1536), with the sentences of that document in this audiobook, which the view shows
+    and the captures are placed in (#397, #1540). Without `figures` no notice box shows
+    its figure (a command-line job whose file is gone or changed, #580); `pictures` as for
+    `build_view`. `steps` are the server's (its runner's, plugins included, #666); of their
+    plugin steps only those the record names made the audiobook and are used (D-852), so a
+    plugin installed, upgraded or added since shows no edit the voice never said. With
+    `runs` the settled run is kept there for the next call (#443). `stamp` is
     the audiobook's stamp, which its settled run is kept by (None: nothing to key on)."""
     record, located = current.record, current.located
     steps = tuple(
@@ -2008,16 +1844,6 @@ def player_of(
     if current.growing is not None:
         view.planned = planned_chapters(current.growing, document)
     return view, sentences
-
-
-def audiobook_file(
-    work: Path, document_id: str, name: str, folders: Sequence[Path | None]
-) -> Path | None:
-    """The file `name` of the document's audiobook, if it is one of its files and passes
-    every check; else None."""
-    with contextlib.suppress(PlayerError):
-        return audiobook_file_of(work, current_audiobook(work, document_id, folders), name)
-    return None
 
 
 def audiobook_file_of(work: Path, current: Current, name: str) -> Path | None:
@@ -2048,7 +1874,7 @@ class WholeBook:
 def whole_book(work: Path, current: Current, kind: str) -> WholeBook:
     """The document's whole-book file of `kind` ("m4b" or "mp3") in the folder its
     audiobook is in."""
-    record = _chapter_record(work)
+    record = read_record(work)
     if record is None:
         old = current.record.m4b if kind == "m4b" else None
         return WholeBook((), old, buildable=False)
@@ -2072,7 +1898,7 @@ def whole_book(work: Path, current: Current, kind: str) -> WholeBook:
 def _built(work: Path, folder: Path, name: str) -> Path | None:
     """`<folder>/<name>` if the chapter record names it as a whole-book file and vouches
     for it there."""
-    record = _chapter_record(work)
+    record = read_record(work)
     if record is None:
         return None
     for entry in record.built:
@@ -2080,30 +1906,6 @@ def _built(work: Path, folder: Path, name: str) -> Path | None:
         if file.name == name:
             return _vouched(folder, file.name, file.bytes, file.sha256)
     return None
-
-
-def check_outside(work: Path, document_id: str, folder: Path) -> Located:
-    """The checks `sci2audio listen` runs before it starts the server (#154): the same as
-    the page's, on the working folder and the output folder the person named, and the
-    document record must be readable. PlayerError saying why not."""
-    try:
-        record = read_audio_record(work, document_id)
-    except PlayerError as error:
-        if error.key == "listen.broken" and _recorded_source(work) not in (None, document_id):
-            raise PlayerError("listen.other_version") from None
-        raise
-    located = locate(record, [folder])
-    load_document(work)
-    return located
-
-
-def _recorded_source(work: Path) -> str | None:
-    """The document id the audio record names, if it names one."""
-    try:
-        text = (work / AUDIO_RECORD).read_text(encoding="utf-8")
-    except (OSError, ValueError):
-        return None
-    return recorded_source_of(text)
 
 
 def recorded_source_of(text: str) -> str | None:

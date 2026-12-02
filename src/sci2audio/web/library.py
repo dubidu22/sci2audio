@@ -27,18 +27,7 @@ from typing import Any
 from sci2audio.app.chapters import document_title
 from sci2audio.app.files import write_texts
 from sci2audio.core import Document
-from sci2audio.output import ReadAlongError
-from sci2audio.web.player import (
-    POSITION,
-    Bounds,
-    PlayerError,
-    audiobook_bounds,
-    current_audiobook,
-    in_folder,
-    read_audio_record,
-    readalong_stamp,
-    recorded_position,
-)
+from sci2audio.web.player import POSITION
 
 logger = logging.getLogger(__name__)
 
@@ -153,8 +142,8 @@ def read_about(work: Path) -> About | None:
 class Heard:
     """A document's audiobook as the library shows it: its length, how far the person
     listened (None: never started, or the record is for another audiobook), whether the
-    Listen page offers to continue from there (`read_position`'s condition), and for a book
-    with no `audio.json` yet its chapters ready and planned (#1066)."""
+    Listen page offers to continue from there (`continued_position`'s condition), and for
+    a book with no `audio.json` yet its chapters ready and planned (#1066)."""
 
     duration: float
     time: float | None
@@ -166,54 +155,6 @@ class Heard:
         if self.time is None or self.duration <= 0:
             return None
         return min(1.0, max(0.0, self.time / self.duration))
-
-
-def heard(work: Path, document_id: str, folders: tuple[Path | None, ...]) -> Heard | None:
-    """The audiobook of this document and the remembered position in it (#153), checked
-    against the audiobook's stamp, not against the read-along file (that is the Listen
-    page's job); None when there is no usable audiobook record."""
-    try:
-        record = read_audio_record(work, document_id)
-    except PlayerError:
-        return _heard_growing(work, document_id, folders)
-    found = None
-    for folder in folders:
-        if folder is None or not folder.is_absolute():
-            continue
-        path = in_folder(folder, record.readalong)
-        if path is None:
-            continue
-        try:
-            found = readalong_stamp(work, path), audiobook_bounds(path)
-        except (OSError, ReadAlongError):
-            continue
-        break
-    if found is None:
-        return Heard(record.duration, None)
-    stamp, bounds = found
-    position = recorded_position(work, document_id, stamp)
-    if position is None or position.time > record.duration + 1:
-        return Heard(record.duration, None)
-    return Heard(record.duration, position.time, bounds.continues(position))
-
-
-def _heard_growing(work: Path, document_id: str, folders: tuple[Path | None, ...]) -> Heard | None:
-    """A book the audio job is still making, once a chapter of it is playable (#724)."""
-    try:
-        current = current_audiobook(work, document_id, folders)
-        stamp = current.located.stamp
-    except (PlayerError, OSError):
-        return None
-    duration = current.record.duration
-    chapters = None
-    if current.growing is not None:
-        ready = [c.index for c in current.growing.chapters]
-        chapters = len(ready), len(set(current.growing.planned) | set(ready))
-    position = recorded_position(work, document_id, stamp)
-    if position is None or position.time > duration + 1:
-        return Heard(duration, None, chapters=chapters)
-    bounds = Bounds.of(current.located.readalong)
-    return Heard(duration, position.time, bounds.continues(position), chapters)
 
 
 def position_age(work: Path) -> float:

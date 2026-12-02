@@ -48,7 +48,6 @@ INCOMING = ".incoming"
 STALE_UPLOAD = 3600  # seconds since a `.part` file was last written to
 SOURCE = "source"
 SCRIPT = "script"  # the pre-analysis files of the server's script jobs (D-199)
-AUDIO_RECORD = "audio.json"  # written by the audio job (D-165)
 _BLOCK = 1024 * 1024
 
 
@@ -135,10 +134,6 @@ class StoredDocument:
             return self.source.stat().st_size
         except OSError:
             return 0
-
-    @property
-    def has_audio(self) -> bool:
-        return (self.folder / AUDIO_RECORD).is_file()
 
     @property
     def folder_bytes(self) -> int:

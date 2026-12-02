@@ -1,9 +1,9 @@
 """The audiobook of a document, now (#1534, #1532): the judgement over plain values, the
 observation on disk, and the per-request object.
 
-The four answers the object gives in every situation a person meets are checked against
-today's functions in `test_audiobook_four_answers.py`; here are the six states and their
-invariant, what is read and how often, and what is remembered.
+The four answers the object gives in every situation a person meets are pinned in
+`test_audiobook_four_answers.py`; here are the six states and their invariant, what is
+read and how often, and what is remembered.
 """
 
 from __future__ import annotations
@@ -47,19 +47,14 @@ from sci2audio.web.audiobook import (
     audiobook_of,
     judge,
 )
-from sci2audio.web.library import heard
-from sci2audio.web.pages import _left_of, _playing
 from sci2audio.web.player import (
     AudioRecord,
     Made,
     Position,
-    chapter_index,
-    chapter_place,
     current_audiobook,
     kept_position,
     legacy_book_key,
     load_document,
-    recorded_position,
     write_position,
 )
 
@@ -363,14 +358,6 @@ def test_the_combinations_the_pages_use_are_todays(bench: Bench, key: str, situa
     assert book is not None
     shown = None if book.playing is None else _shown(book.playing.heard(None))
     assert (shown, book.left) == PLAYING[situation]
-    found = bench.state.listening(key)
-    got = _playing(found.work, found.document, found.folders)
-    assert (book.playing is None, book.left) == (
-        got is None,
-        _left_of(bench.state, bench.document(key), got),
-    )
-    if got is not None and book.playing is not None:
-        assert book.playing.heard(None) == got
 
 
 KEPT = {  # the library's row with a position kept 1.5 s in: as `_shown` gives it
@@ -390,11 +377,6 @@ def test_the_library_length_with_a_kept_position_is_todays(
     write_position(book.work, book.document, book.listed.stamps[0], Position(0, 1.5))
     kept = kept_position(book.work, book.document, book.listed.stamps)
     assert _shown(book.listed.heard(kept)) == KEPT[situation]
-    today = heard(book.work, book.document, book.folders)
-    assert today is not None
-    assert today.time == 1.5
-    kept = recorded_position(book.work, book.document, book.listed.stamps[0])
-    assert book.listed.heard(kept) == today
 
 
 def test_the_stamps_are_the_books_key_then_its_earlier_key(bench: Bench, key: str) -> None:
@@ -604,8 +586,6 @@ def test_the_chapter_places_are_todays(bench: Bench, key: str, situation: str) -
     numbers = range(-1, len(TITLES) + 2)
     places = [book.place(n) for n in numbers], [book.index_at(n) for n in numbers]
     assert places == PLACES[situation]
-    assert [book.place(n) for n in numbers] == [chapter_place(book.work, n) for n in numbers]
-    assert [book.index_at(n) for n in numbers] == [chapter_index(book.work, n) for n in numbers]
     assert any(book.place(n) is not None for n in numbers)
 
 
