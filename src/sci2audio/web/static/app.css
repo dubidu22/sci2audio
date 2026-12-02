@@ -592,7 +592,8 @@ table.papers { width: 100%; margin: 0; border: 0; min-width: 640px; }
 .row-tools details { margin: 0; }
 .row-tools details[open] { flex: 1 1 100%; }
 .row-tools summary { margin-left: -10px; }
-/* the document's name inside a row action's label: read, not shown, and kept in the line
+/* a name inside a label that stands beside it already (a row action's document, #1514; the
+   kind of change on the line that opens its changes, #1587): read, not shown, and kept in the line
    so the label stays one run of text for a screen reader and for copying (an element taken
    out of the flow would break it in three) */
 .name-sr { display: inline-block; width: 1px; height: 1px; margin-left: -1px; overflow: hidden; white-space: pre; vertical-align: baseline; }

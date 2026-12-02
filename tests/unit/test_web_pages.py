@@ -386,8 +386,21 @@ def test_every_proposed_change_is_listed_with_its_fate(
     client = client_of(server)
     doc = analysed(client)
     page = client.get(f"/documents/{doc['id']}").text
-    assert "Citations: author-year and numbered citations: 1 change" in page
-    assert "Reference list: left out: 2 changes" in page
+    # the line that opens a kind's changes shows the count; the kind's name, already on the
+    # switch above it, is in the line for a screen reader only (#1587)
+    assert (
+        '<span>Show 1 change<span class="name-sr">: Citations: author-year and numbered '
+        "citations</span></span></summary>"
+    ) in page
+    assert '<span>Show 2 changes<span class="name-sr">: Reference list: left out</span>' in page
+    assert "<span>Citations: author-year and numbered citations: 1 change</span>" not in page
+    # the table's region keeps the kind's name with the count
+    assert 'aria-label="Citations: author-year and numbered citations: 1 change"' in page
+    client.cookies.set("sci2audio-language", "de")
+    german = client.get(f"/documents/{doc['id']}").text
+    assert '<span>1 Änderung zeigen<span class="name-sr">: ' in german
+    assert '<span>2 Änderungen zeigen<span class="name-sr">: ' in german
+    client.cookies.set("sci2audio-language", "en")
     assert "(Smith, 2020)" in page
     assert "<td>applied</td>" in page
     assert "<td>not read: its chapter is not chosen</td>" in page  # the reference list's

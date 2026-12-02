@@ -86,7 +86,7 @@ def test_the_main_flow_by_keyboard(signed_in: Page, live: Live) -> None:
     expect(page.locator("#counts-citations")).to_contain_text("1 switched off")
 
     # a list of changes opens with Enter and its table scrolls by keyboard
-    press_on(page, "Reference list: left out: 2 changes")
+    press_on(page, "Show 2 changes: Reference list: left out")
     expect(page.locator("details").filter(has_text="Reference list")).to_have_attribute("open", "")
 
     # the start button explains itself instead of doing nothing silently

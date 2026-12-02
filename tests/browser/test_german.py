@@ -55,7 +55,7 @@ def test_the_main_flow_in_german(signed_in: Page, live: Live) -> None:
     expect(page.locator("#counts-citations")).to_contain_text("1 hörbar")
     expect(page.locator("#make-note")).to_have_text("Richten Sie zuerst die Stimme ein.")
     check_axe(page, "de: document with its report, voice missing")
-    page.get_by_text(re.compile(r"^Zitate: Autor-Jahr- .*: 1 Änderung$")).click()
+    page.get_by_text(re.compile(r"^1 Änderung zeigen: Zitate: Autor-Jahr- ")).click()
     expect(page.get_by_role("cell", name="(Smith, 2020)", exact=True)).to_have_attribute(
         "lang", "en"
     )  # the document's words keep their language (D-291)
