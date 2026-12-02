@@ -119,7 +119,9 @@ class FigureText:
         self._folded = frozenset(id(row) for rows in labels.values() for row in rows)
         self._runs = {id(row): first for first, run in contingent.items() for row in run.rows}
         self._figures = {id(run.figure): first for first, run in contingent.items()}
-        self._pending = frozenset(id(label) for run in contingent.values() for label in run.labels)
+        self._run_labels = frozenset(
+            id(label) for run in contingent.values() for label in run.labels
+        )
 
     def role(self, row: Row, settled: Set[int]) -> Role:
         """The row's role."""
@@ -131,7 +133,7 @@ class FigureText:
         if key in self.apart:
             return Role.COLUMN_TOP
         if self._runs.get(key) in settled:
-            return Role.LABEL if key in self._pending else Role.GUTTER
+            return Role.LABEL if key in self._run_labels else Role.GUTTER
         return Role.RUNNING
 
     def separated(self, last: Row, next_row: Row, settled: Set[int]) -> bool:
