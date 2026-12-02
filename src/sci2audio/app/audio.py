@@ -84,7 +84,17 @@ from sci2audio.app.playable import (
 )
 from sci2audio.app.readability import stop_message, unreadable
 from sci2audio.app.report import Pages
-from sci2audio.app.reuse import BookVerdict, MadeWith, judge_whole_book, reading_order
+from sci2audio.app.reuse import (
+    BookVerdict,
+    ChapterVerdict,
+    MadeWith,
+    PlannedChapter,
+    judge_chapters,
+    judge_existing_files,
+    judge_whole_book,
+    kept_files,
+    reading_order,
+)
 from sci2audio.app.script import ScriptResult, prepare_script, speakable
 from sci2audio.app.settings import JobSettings
 from sci2audio.app.voice import VoiceSource
@@ -688,7 +698,7 @@ def run_audio_job(
         chosen, ignored = selected(find_chapters(document), settings.chapters)
         order = reading_order(chosen)
         owned = record.owned(out_folder) if record is not None else set()
-        union = judge_whole_book(
+        whole = judge_whole_book(
             record,
             made,
             chosen,
@@ -697,7 +707,8 @@ def run_audio_job(
             overwrite=overwrite,
             keep_settings=keep_settings,
             whole=False,
-        ).chapters
+        )
+        union = whole.chapters
         if union is not None:
             settings = replace(settings, chapters=union)
         tell(AudioProgress(Phase.TEXT_STEPS))
@@ -725,7 +736,7 @@ def run_audio_job(
         book_plan = _BookPlan.of(plan, result, book, output_settings, order, max_chars)
         titles = book_plan.titles
         found_files = _check_targets(
-            work, out_folder, book_plan, record, owned, key, overwrite, adding=union is not None
+            work, out_folder, book_plan, record, made, whole.verdict, owned, overwrite
         )
         _check_cancel(cancel)
 
@@ -850,7 +861,17 @@ class _BookPlan:
 
     def chapter_files(self, out_folder: Path, index: int) -> set[str]:
         """The names of chapter `index`'s files: its MP3 and its subtitle pair."""
-        targets = self.targets(out_folder)
+        return self._files(self.targets(out_folder), index)
+
+    def planned(self, targets: Written) -> tuple[PlannedChapter, ...]:
+        """Each chapter, in the order read, as the record is compared with it (`targets`:
+        this plan's)."""
+        return tuple(
+            PlannedChapter(index, self.number(index), frozenset(self._files(targets, index)))
+            for index in self.order
+        )
+
+    def _files(self, targets: Written, index: int) -> set[str]:
         place = self.place(index)
         if not targets.mp3s:
             return set()
@@ -858,6 +879,20 @@ class _BookPlan:
         if self.settings.subtitles:
             names |= {p.name for p in targets.subtitles[2 * (place - 1) : 2 * place]}
         return names
+
+    def fingerprints(self, work: Path, left_out: Collection[str]) -> Callable[[int], str | None]:
+        """A chapter's fingerprint, its chunks timed from the cache without the chunks
+        `left_out`; None when a chunk it times is not in the cache."""
+
+        def fingerprint(index: int) -> str | None:
+            keys = {c.key for c in self.chunks[index]} - set(left_out)
+            try:
+                spoken = self.spoken(work, index, keys)
+            except (OSError, EOFError, wave.Error):
+                return None
+            return self.fingerprint(index, spoken)
+
+        return fingerprint
 
     def spoken(self, work: Path, index: int, keys: Collection[str] | None) -> list[Spoken]:
         """Chapter `index`'s spoken chunks, timed from their cached files; `keys` the chunks
@@ -953,7 +988,13 @@ def finished_audiobook(
     unchanged, and every chapter what this run's audio job would speak, as its fingerprint
     says (#1252). Otherwise None. Nothing is spoken and nothing in the output folder is
     written: `convert --with-script` asks this after its script phase was stopped, to
-    write only the script (#115)."""
+    write only the script (#115).
+
+    Each chapter is judged as the audio job judges it (`judge_chapters`), with one
+    difference: a sentence the voice could not speak, which the record lists as skipped,
+    is left out of the chapter's timing, so the chapter is taken as it was made. The audio
+    job leaves nothing out: a rerun tries such a sentence again and makes its chapter
+    again (#1523)."""
     with work_folder_lock(work):
         record = read_record(work)
         if record is None or not _finished_record(record):
@@ -969,6 +1010,7 @@ def finished_audiobook(
         made = MadeWith.for_run(settings, voice, voice_id, output_settings, book)
         chosen, _ = selected(find_chapters(document), settings.chapters)
         vouched = _vouched(record)
+        this_book = _same_book(record, book, out_folder)
         # every file the record vouches for is taken as still the job's own until
         # `_vouches_for_its_files` has hashed them, the slowest step, so it comes last
         try:
@@ -976,14 +1018,16 @@ def finished_audiobook(
                 record,
                 made,
                 chosen,
-                this_book=_same_book(record, book, out_folder),
+                this_book=this_book,
                 owned=vouched,
                 overwrite=False,
                 keep_settings=keep_settings,
                 whole=True,
             )
         except OutputExistsError:
-            return None  # the audio job refuses it itself
+            # not this run's audiobook; the audio job refuses it too, for the same reason
+            # while a chapter of it is still the job's own, otherwise for its files in the way
+            return None
         if judged.verdict is not BookVerdict.FINISHED:
             return None
         if not _vouches_for_its_files(record, vouched, out_folder):
@@ -991,10 +1035,23 @@ def finished_audiobook(
         order = reading_order(chosen)
         settings = replace(settings, chapters=record.planned)
         result = prepare_script(document, settings, steps, max_chars)
-        where = (source, work, out_folder)
-        job = (settings, output_settings)
         voices = (voice, voice_id)
-        if not _speaks_as_recorded(where, record, result, book, voices, job, (order, max_chars)):
+        job = (settings, output_settings)
+        plan = _book_plan_as_made(source, work, result, book, voices, job, (order, max_chars))
+        if plan is None or plan.order != record.planned:
+            return None
+        # the check has always read a chapter the record notes twice by its last entry;
+        # only a hand writes two
+        last = replace(record, chapters=tuple({c.index: c for c in record.chapters}.values()))
+        chapters = judge_chapters(
+            last,
+            made,
+            plan.planned(plan.targets(out_folder)),
+            judged.verdict,
+            owned=vouched,
+            fingerprint=plan.fingerprints(work, _skipped_keys(work, plan)),
+        )
+        if any(c.verdict is not ChapterVerdict.TAKEN for c in chapters):
             return None
         return record.planned
 
@@ -1002,7 +1059,8 @@ def finished_audiobook(
 def _finished_record(record: ChapterRecord) -> bool:
     """The finished check's first criterion: a finished audiobook whose record says what it
     was made with. A version 1 record is no such audiobook, answered before any settings are
-    kept, where the audio job refuses it (#1524)."""
+    kept (#1524); the audio job refuses it only while a chapter of it is still the job's
+    own, and otherwise refuses its files or makes the audiobook anew."""
     return record.complete and MadeWith.of(record).known
 
 
@@ -1022,21 +1080,17 @@ def _vouches_for_its_files(record: ChapterRecord, vouched: set[str], out_folder:
     return bool(vouched) and vouched <= record.owned(out_folder)
 
 
-def _speaks_as_recorded(
-    where: tuple[Path, Path, Path],  # source, working folder, output folder
-    record: ChapterRecord,
+def _book_plan_as_made(
+    source: Path,
+    work: Path,
     result: ScriptResult,
     book: BookInfo,
     voices: tuple[VoiceSource, str],
     job: tuple[JobSettings, OutputSettings],
     plan_as: tuple[str, int],  # the order read, the longest chunk
-) -> bool:
-    """Whether the audio job would take every chapter of the finished audiobook as it is:
-    the same chapters, numbered as recorded, each with its recorded fingerprint, timed
-    from the chunk cache as a rerun takes its chapters (`_check_targets`). A changed text,
-    a plugin installed since or another sci2audio speaks a chunk the cache lacks or gives
-    another fingerprint."""
-    source, work, out_folder = where
+) -> _BookPlan | None:
+    """The plan the audio job would make of `result`, cover and all, for the finished
+    check to judge each chapter by; None without ffmpeg."""
     voice, voice_id = voices
     settings, output_settings = job
     order, max_chars = plan_as
@@ -1051,31 +1105,11 @@ def _speaks_as_recorded(
     try:
         exe = find_ffmpeg()
     except FfmpegNotFoundError:
-        return False  # the audio job stops with that error itself
+        return None  # the audio job stops with that error itself
     # the cover goes into the fingerprint; the audio job writes it to the working folder
     # the same way before it checks the files in place
     book = replace(book, cover=usable_cover(write_cover(source, work), exe))
-    book_plan = _BookPlan.of(plan, result, book, output_settings, order, max_chars)
-    if book_plan.order != record.planned:
-        return False
-    recorded = {c.index: c for c in record.chapters}
-    skipped = _skipped_keys(work, book_plan)
-    for index in book_plan.order:
-        chapter = recorded.get(index)
-        if chapter is None or chapter.number != book_plan.number(index):
-            return False
-        if {f.name for f in chapter.files} != book_plan.chapter_files(out_folder, index):
-            return False
-        # a sentence the voice could not speak is in no cache and not in the chapter's
-        # audio: the chapter is timed as it was made, without it
-        keys = {c.key for c in book_plan.chunks[index]} - skipped
-        try:
-            spoken = book_plan.spoken(work, index, keys)
-        except (OSError, EOFError, wave.Error):
-            return False  # a chunk this run speaks is not in the cache: spoken again
-        if book_plan.fingerprint(index, spoken) != chapter.fingerprint:
-            return False
-    return True
+    return _BookPlan.of(plan, result, book, output_settings, order, max_chars)
 
 
 def _skipped_keys(work: Path, plan: _BookPlan) -> set[str]:
@@ -1127,45 +1161,35 @@ def _check_targets(
     out_folder: Path,
     plan: _BookPlan,
     record: ChapterRecord | None,
+    made: MadeWith,
+    verdict: BookVerdict,
     owned: Collection[str],
-    key: str,
     overwrite: bool,
-    *,
-    adding: bool,
 ) -> _Found:
-    """Refuse, before any speech, to replace an existing audiobook without `overwrite`
-    (D-163; output checks again when it writes, D-119). A file the working folder's
-    chapter record names, unchanged, from an unfinished run under the same settings, or
-    from a finished one the job adds chapters to (#726), is the job's own (#723): a chapter
-    whose files are all such and whose fingerprint is the same is reused, any other such
-    file is replaced."""
-    same = record is not None and record.settings == key
-    owned = set(owned) if same else set()
+    """Refuse, before any speech, to replace files that are not the job's own without
+    `overwrite`, and find the chapters the job takes as they are (#723): the judgements
+    say which (`kept_files`, `judge_existing_files`, `judge_chapters`); this reads the
+    output folder and the chunk cache for them. A chapter with a sentence the voice could
+    not speak is never taken: that sentence is in no cache, and the voice tries it again
+    (#1523)."""
+    kept = kept_files(record, made, verdict, owned)
+    targets = plan.targets(out_folder)
     if not overwrite:
-        if record is not None and record.complete and not adding:
-            owned = set()  # a finished audiobook is replaced only with overwrite (D-163)
-        targets = plan.targets(out_folder)
-        names = [*targets.mp3s, *([targets.m4b] if targets.m4b else []), *targets.subtitles]
-        names.append(targets.readalong)
-        if existing := [p.name for p in names if p.exists() and p.name not in owned]:
-            raise OutputExistsError(
-                f"these files exist already: {', '.join(existing)}; choose to replace them"
-            )
-    reuse: dict[int, PlayableChapter] = {}
-    if record is not None and same:
-        for chapter in record.chapters:
-            if chapter.index not in plan.order or chapter.number != plan.number(chapter.index):
-                continue
-            files = {f.name for f in chapter.files}
-            if files != plan.chapter_files(out_folder, chapter.index) or not files <= owned:
-                continue
-            try:
-                spoken = plan.spoken(work, chapter.index, None)
-            except (OSError, EOFError, wave.Error):
-                continue  # a chunk is missing from the cache: the chapter is spoken again
-            if plan.fingerprint(chapter.index, spoken) == chapter.fingerprint:
-                reuse[chapter.index] = chapter
-    return _Found(reuse, frozenset(owned), record if same else None)
+        paths = [*targets.mp3s, *([targets.m4b] if targets.m4b else []), *targets.subtitles]
+        paths.append(targets.readalong)
+        existing = {p.name for p in paths if p.exists()}
+        judge_existing_files([p.name for p in paths], existing, kept)
+    judged = judge_chapters(
+        record,
+        made,
+        plan.planned(targets),
+        verdict,
+        owned=kept,
+        fingerprint=plan.fingerprints(work, ()),
+    )
+    reuse = {c.index: c.earlier for c in judged if c.earlier is not None}
+    same = record is not None and record.settings == made.key
+    return _Found(reuse, kept, record if same else None)
 
 
 def _standing(work: Path, out_folder: Path, plan: _BookPlan, found: _Found) -> tuple[int, ...]:
