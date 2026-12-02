@@ -31,13 +31,7 @@ from sci2audio.web.config import OUTSIDE_PREFIX, ServerConfig
 from sci2audio.web.documents import DocumentStore, StoredDocument
 from sci2audio.web.figures import Figures
 from sci2audio.web.jobs import JobBoard, JobKind, JobRecord, JobState
-from sci2audio.web.player import (
-    ChapterStates,
-    PositionSaves,
-    StepRuns,
-    candidate_folders,
-    chapter_states,
-)
+from sci2audio.web.player import PositionSaves, StepRuns, candidate_folders
 from sci2audio.web.startpage import StartPage
 from sci2audio.web.tasks import (
     PREVIEW_FOLDER,
@@ -286,15 +280,6 @@ class ServerState:
         ):
             return current
         return None
-
-    def chapter_states(self, document_id: str) -> ChapterStates | None:
-        """The state of each chapter of a web document's audiobook (#726), or None while
-        it has no chapter made."""
-        found = self.listening(document_id)
-        if found is None or found.outside:
-            return None
-        running = self.running_audio(document_id) is not None
-        return chapter_states(found.work, found.document, found.folders, running)
 
 
 def _state(request: Request) -> ServerState:

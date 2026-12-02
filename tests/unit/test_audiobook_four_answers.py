@@ -3,15 +3,13 @@ situations `test_audiobook_told.py` pins what a person is told in.
 
 The code answers the question four ways today, and they disagree:
 
-- the record file exists: `StoredDocument.has_audio`, `audio.json` is a file;
-- the length the library works out: `library.heard`, from the record or the growing book;
-- whether it plays: `player.current_audiobook`, or the problem key it raises;
-- the chapter states: `player.chapter_states` (through `ServerState.chapter_states`).
+- the record file exists: `audio.json` is a file (`record_file`);
+- the length the library works out, from the record or the growing book (`listed`);
+- whether it plays, or the problem key the player says (`plays`, `cause`);
+- the chapter states (`chapter_states`).
 
-This is the one test file that calls those functions, not a page. Each situation is asked
-twice (#1534): of those functions, and of the audiobook object's four named fields
-(`web.audiobook`), which must give the same values in every situation here. When #1538
-removes the functions, their column goes and the object's stays.
+They are the audiobook object's four named fields (`web.audiobook`). Each situation's
+values are today's, as the functions that answered before the object gave them (#1534).
 """
 
 from __future__ import annotations
@@ -42,8 +40,6 @@ from audiobook_builder import (
 from web_helpers import offline as offline
 
 from sci2audio.web.audiobook import Audiobook, Audiobooks, audiobook_of
-from sci2audio.web.library import heard
-from sci2audio.web.player import PlayerError, chapter_states, current_audiobook
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -59,44 +55,6 @@ class Answers:
     length: float | None
     plays: str
     chapters: tuple[str, ...] | None
-
-
-def _plays(work: Path, document: str, folders: tuple[Path | None, ...]) -> str:
-    try:
-        current = current_audiobook(work, document, folders)
-    except PlayerError as error:
-        return error.key
-    return "plays, growing" if current.growing is not None else "plays"
-
-
-def _length(work: Path, document: str, folders: tuple[Path | None, ...]) -> float | None:
-    got = heard(work, document, folders)
-    return None if got is None else round(got.duration, 1)
-
-
-def function_answers(bench: Bench, key: str, chapters: int = len(TITLES)) -> Answers:
-    """The four answers for a web document with `chapters` chapters."""
-    state = bench.state
-    found = state.listening(key)
-    states = state.chapter_states(key)
-    return Answers(
-        bench.document(key).has_audio,
-        _length(found.work, found.document, found.folders),
-        _plays(found.work, found.document, found.folders),
-        None if states is None else tuple(states.of(i) for i in range(chapters)),
-    )
-
-
-def function_outside_answers(job: Any) -> Answers:
-    """The answers for a command-line audiobook, found only in its one folder (D-295)."""
-    folders = (job.folder,)
-    states = chapter_states(job.work, job.document, folders, running=False)
-    return Answers(
-        None,
-        _length(job.work, job.document, folders),
-        _plays(job.work, job.document, folders),
-        None if states is None else tuple(states.of(i) for i in range(len(TITLES))),
-    )
 
 
 def _told(book: Audiobook, exists: bool | None, chapters: int) -> Answers:
@@ -127,30 +85,18 @@ def object_outside_answers(job: Any) -> Answers:
     return _told(audiobook_of(job.work, job.document, (job.folder,)), None, len(TITLES))
 
 
-COLUMNS = {
-    "functions": (function_answers, function_outside_answers),
-    "object": (object_answers, object_outside_answers),
-}
-
-
-@pytest.fixture(params=sorted(COLUMNS))
-def column(request: pytest.FixtureRequest) -> str:
-    """Which column of the table a test reads: the old functions' or the object's."""
-    return str(request.param)
-
-
 Ask = Callable[..., Answers]
 AskOutside = Callable[[Any], Answers]
 
 
 @pytest.fixture
-def answers(column: str) -> Ask:
-    return COLUMNS[column][0]
+def answers() -> Ask:
+    return object_answers
 
 
 @pytest.fixture
-def outside_answers(column: str) -> AskOutside:
-    return COLUMNS[column][1]
+def outside_answers() -> AskOutside:
+    return object_outside_answers
 
 
 @pytest.fixture

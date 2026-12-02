@@ -473,6 +473,43 @@ def test_a_position_saved_before_this_version_is_still_offered_and_kept(tmp_path
     assert at == pytest.approx(data["chapters"][2]["start"] + 0.3, abs=0.01)
 
 
+def test_a_position_saved_before_this_version_is_shown_in_the_library_and_on_the_shelf(
+    tmp_path: Path,
+) -> None:
+    """The library row and the rail's shelf read a position kept with the old stamp as
+    the Listen page does (D-909): how far it was heard, and Continue listening, before and
+    after a chapter is added; one kept with any other stamp is not the book's."""
+    client, config, doc, _gate = project(tmp_path, [0, 2])
+    work = work_of(config, doc)
+    record = read_record(work)
+    assert record is not None
+    results = player_data(client.get(f"/documents/{doc}/listen").text)["chapters"][1]
+    old_stamp = player.legacy_book_key(record)
+    old = {
+        "format": "sci2audio-web-position",
+        "version": 1,
+        "document": doc,
+        "audiobook": "ffffffffffffffff",
+        "chapter": 1,
+        "time": results["start"] + 0.3,
+    }
+
+    def keep(stamp: str) -> None:
+        (work / POSITION).write_text(json.dumps({**old, "audiobook": stamp}) + "\n")
+
+    def shown() -> tuple[bool, bool]:
+        page = client.get("/").text
+        listened = "% listened" in row_of(page, doc)
+        return listened, 'id="shelf-continue"' in rail_of(page)
+
+    keep("ffffffffffffffff")
+    assert shown() == (False, False)
+    keep(old_stamp)
+    assert shown() == (True, True)
+    assert audio(client, doc, [1], keep_settings=True)["state"] == "done"
+    assert shown() == (True, True)
+
+
 def test_a_save_while_the_job_keeps_the_position_by_chapter_is_not_lost(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

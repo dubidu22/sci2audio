@@ -83,7 +83,6 @@ from sci2audio.web.jobs import JobKind, JobRecord, JobState
 from sci2audio.web.library import (
     OPENED,
     Heard,
-    heard,
     length_text,
     matches,
     position_age,
@@ -106,7 +105,6 @@ from sci2audio.web.player import (
     audiobook_sentences,
     chapter_data,
     continued_position,
-    current_audiobook,
     kept_position,
     player_of,
 )
@@ -238,8 +236,11 @@ def _shows_figures(found: Listening) -> bool:
     return not found.outside or source_matches(found.source, found.document)
 
 
-def _not_found(request: Request, state: ServerState, s: Strings, what: str) -> HTMLResponse:
-    return _page(request, state, s, "missing.html", 404, what=what)
+def _not_found(
+    request: Request, state: ServerState, s: Strings, what: str, books: Audiobooks | None = None
+) -> HTMLResponse:
+    """The page saying `what` is not here; `books` are the request's audiobooks, if any."""
+    return _page(request, state, s, "missing.html", 404, books=books, what=what)
 
 
 # Removing a project deletes its audiobook files unless the person ticks "keep" (Colin,
@@ -320,7 +321,7 @@ CHIPS = {  # a document's state: its chip's look and icon (DESIGN.md "Chips"), n
 class _Now:
     """A document's audiobook as a library row or a shelf item shows it: whether its
     record file exists, its length and how far it was heard (`got`), and the chapters left
-    of a finished book that plays nothing (`left`, `_left_of`)."""
+    of a finished book that plays nothing (`left`)."""
 
     has_audio: bool
     got: Heard | None
@@ -329,14 +330,14 @@ class _Now:
 
 def _now(books: Audiobooks, key: str, *, listed: bool = False, left: bool = True) -> _Now:
     """The audiobook of the document `key` for a row or a shelf item: its length only while
-    it plays (`Audiobook.playing`, as `_playing`), or with `listed` the length the library
-    lists even while nothing plays (`Audiobook.listed`, as `heard`: a command-line row,
-    #1295); the position read with the stamps the object gives. With `left`, the chapters
-    left of a finished web document's book that plays nothing."""
+    it plays (`Audiobook.playing`), or with `listed` the length the library lists even
+    while nothing plays (`Audiobook.listed`: a command-line row, #1295); the position read
+    with the stamps the object gives. With `left`, the chapters left of a finished web
+    document's book that plays nothing."""
     book = books(key)
     if book is None:  # removed since the store listed it
         return _Now(False, None)
-    book.raise_undecodable()  # where `heard` and `_playing` raise it, until #1579 is ruled
+    book.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled
     shown = book.listed if listed else book.playing
     got = None
     if shown is not None:
@@ -359,8 +360,8 @@ def _state_of(
 ) -> str:
     """The document's state for its chip, from the job board and its audiobook: whether
     its record file exists (`has_audio`); `plays` is False while the Listen page plays
-    nothing (`_playing`): a record whose files are gone is not ready (#1260), and partly
-    made while some of its chapters are still there (`chapters`, `_left_of`, #1304)."""
+    nothing: a record whose files are gone is not ready (#1260), and partly made while
+    some of its chapters are still there (`chapters`, #1304)."""
     current = state.board.current
     if current is not None and current.document == document.id:
         return "analysing" if current.kind is JobKind.SCRIPT else "making"
@@ -379,20 +380,6 @@ def _state_of(
     if (got is not None and got.chapters is not None) or chapters is not None:
         return "partly"
     return "analysed" if document.report_file.is_file() else "new"
-
-
-def _left_of(
-    state: ServerState, document: StoredDocument, got: Heard | None
-) -> tuple[int, int] | None:
-    """The chapters still made of a finished book that plays nothing, and how many it has:
-    some of its chapter files were deleted (#1304). None for any other book, and for one
-    with every chapter or none of them still there."""
-    if got is not None or not document.has_audio:
-        return None
-    states = state.chapter_states(document.id)
-    if states is None or len(states.made) >= len(states.planned):
-        return None
-    return len(states.made), len(states.planned)
 
 
 def _state_text(
@@ -914,24 +901,6 @@ def _language_meta(report: Mapping[str, Any] | None, s: Strings) -> str | None:
     return note() if note else None
 
 
-def _plays(work: Path, document_id: str, folders: tuple[Path | None, ...]) -> bool:
-    """True if the Listen page finds an audiobook to play: a finished one whose files are
-    all there, or a growing one with a playable chapter (#1069)."""
-    try:
-        current_audiobook(work, document_id, folders)
-    except PlayerError:
-        return False
-    return True
-
-
-def _playing(work: Path, document_id: str, folders: tuple[Path | None, ...]) -> Heard | None:
-    """`heard`, or None while the Listen page plays nothing: a record whose chapter files
-    are gone has no length to show, no listening to continue and is not ready (#1069,
-    #1259, #1260)."""
-    got = heard(work, document_id, folders)
-    return got if got is not None and _plays(work, document_id, folders) else None
-
-
 def paper_head(
     s: Strings,
     *,
@@ -1217,7 +1186,7 @@ def document(request: Request, state: State, books: Books, document_id: str) -> 
     found = state.store.get(document_id)
     book = None if found is None else books(found.id)
     if found is None or book is None:
-        return _not_found(request, state, s, s("common.not_found_document", id=document_id))
+        return _not_found(request, state, s, s("common.not_found_document", id=document_id), books)
     write_opened(found.folder, datetime.now(UTC))
     return _prepare(request, state, s, found, book, _latest_audio(state, found.id), books)
 
@@ -1257,7 +1226,7 @@ def _prepare(
     chosen_voice = _document_voice(saved.voice, _text_language(report))
     installed = _installed(state)
     about = read_about(found.folder)
-    book.raise_undecodable()  # where `_playing` raises it, until #1579 is ruled
+    book.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled
     got, states = book.playing, book.chapter_states
     # the language the report was made with ("" = automatic); a job made from this page
     # uses it, and it is not remembered for other documents (#212, D-521)
@@ -1372,7 +1341,7 @@ def job(request: Request, state: State, books: Books, job_id: str) -> HTMLRespon
     s = strings_of(request)
     found = state.board.get(job_id)
     if found is None:
-        return _not_found(request, state, s, s("common.not_found_job", id=job_id))
+        return _not_found(request, state, s, s("common.not_found_job", id=job_id), books)
     document = None if found.document is None else state.store.get(found.document)
     if found.kind is JobKind.AUDIO and document is not None:
         book = books(document.id)
@@ -1515,7 +1484,7 @@ def _played(
         "steps": state.runner.steps,
         "runs": state.step_runs,
     }
-    book.raise_undecodable()  # where `player_for` raises it, until #1579 is ruled
+    book.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled
     if book.cause is not None:
         raise book.cause.error()
     current, document, digest = book.plays, book.laid_out, book.laid_out_digest
@@ -1531,7 +1500,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
     s = strings_of(request)
     book = books(document_id)
     if book is None:
-        return _not_found(request, state, s, s("common.not_found_document", id=document_id))
+        return _not_found(request, state, s, s("common.not_found_document", id=document_id), books)
     found = _listening(book)
     if not found.outside:  # a command-line job's folders are read-only to the server (#154)
         write_opened(found.work, datetime.now(UTC))
