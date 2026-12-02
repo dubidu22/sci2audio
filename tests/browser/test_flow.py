@@ -22,7 +22,7 @@ from conftest import Hold, Live, at_rest, check_axe, inside, settled, small_plan
 from sci2audio.app import JobSettings, save_settings
 from sci2audio.voices import PREVIEW_TEXT, PREVIEW_TEXTS
 from sci2audio.voices import download as download_module
-from sci2audio.web import pages
+from sci2audio.web import api, pages
 from sci2audio.web.jobs import JobKind, JobRecord
 
 PDF = {"name": "paper.pdf", "mimeType": "application/pdf", "buffer": paper_bytes()}
@@ -713,8 +713,8 @@ def test_a_german_book_keeps_the_remembered_english_voice(
     page = signed_in
     plan = small_plan()  # its second file stands for the German pack here
     files = (plan.files[0], replace(plan.files[1], pack="de"))
-    # the voices stage answers which packs are installed (#1553), so it sees the plan too
-    for module in (download_module, pages):
+    # as the `live` fixture: the voices stage answers which packs are installed (#1553)
+    for module in (download_module, api, pages):
         monkeypatch.setattr(module, "download_plan", lambda: replace(plan, files=files))
     live.install_voice()
     fake = live.voice

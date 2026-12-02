@@ -289,17 +289,17 @@ def missing_files(models_dir: Path, languages: Iterable[str] | None = None) -> l
 
 
 def installed_languages(
-    models_dir: Path, missing: Callable[[Path], Iterable[RemoteFile]] = missing_files
+    models_dir: Path, missing: Callable[[Path], Iterable[RemoteFile]] | None = None
 ) -> tuple[str, ...]:
     """The packs whose files are all in `models_dir` (size check, no hashing), in `PACKS`
     order: the one answer to which voice packs are installed (D-468, #1553).
 
     A pack the download has no file for is not installed. `missing` is the check for the
-    files not in place, asked once; the command line and the server pass their own, which
-    their tests replace.
+    files not in place, asked once (None: `missing_files`); an asker that holds the missing
+    files already, or a replaceable check of its own, hands it in.
     """
     packs = {f.pack for f in download_plan().files}
-    gaps = {f.pack for f in missing(models_dir)}
+    gaps = {f.pack for f in (missing or missing_files)(models_dir)}
     return tuple(language for language in PACKS if language in packs - gaps)
 
 

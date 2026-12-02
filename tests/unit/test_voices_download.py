@@ -119,6 +119,16 @@ def test_a_pack_without_files_is_not_installed(
     assert installed_languages(tmp_path, lambda models: []) == ("en", "de")
 
 
+def test_installed_languages_ask_the_stages_file_check_of_the_moment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without a check handed in, the one the stage has when asked, so replacing it in a
+    test reaches every asker that hands in none (#1553)."""
+    german = list(download_plan(["de"]).files)
+    monkeypatch.setattr(download_module, "missing_files", lambda models: german)
+    assert installed_languages(tmp_path) == ("en",)
+
+
 def test_installed_languages_ask_the_given_file_check_once(tmp_path: Path) -> None:
     """The command line hands in its own, replaceable file check (#1553)."""
     asked: list[Path] = []

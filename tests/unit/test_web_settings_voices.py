@@ -235,6 +235,26 @@ def test_the_voice_list_names_the_installed_languages(
     assert data["plan"]["missing_bytes"] == sum(f.size for f in german)
 
 
+def test_the_voice_list_checks_the_files_once(
+    server: tuple[FastAPI, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1553: one check per request, so a download running meanwhile cannot make the
+    response say "not every pack is installed" beside every pack installed."""
+    app, config = server
+    asked: list[Path] = []
+    german = list(download_plan(["de"]).files)
+
+    def missing(folder: Path) -> list[RemoteFile]:
+        asked.append(folder)
+        return german if len(asked) == 1 else []
+
+    monkeypatch.setattr(api, "missing_files", missing)
+    data = program(app, config).get("/api/v1/voices").json()
+    assert asked == [config.models_dir]
+    assert data["installed"] is False
+    assert data["installed_languages"] == ["en"]
+
+
 def test_the_digest_changes_with_any_file_of_the_plan() -> None:
     plan = download_plan()
     first = plan.files[0]

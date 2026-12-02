@@ -60,9 +60,9 @@ from sci2audio.voices.download import (
     GERMAN_WEIGHTS,
     KOKORO_REPO,
     KOKORO_WEIGHTS,
-    PACKS,
     SPACY_MODEL,
     german_dir,
+    installed_languages,
     kokoro_dir,
     missing_files,
 )
@@ -252,7 +252,7 @@ def create_kokoro_engine(
     """
     config = config or EngineConfig()
     missing = missing_files(models_dir)
-    installed = {language for language in PACKS if not any(f.pack == language for f in missing)}
+    installed = installed_languages(models_dir, lambda _: missing)
     if not installed:
         raise ModelNotFoundError(
             f"{len(missing)} voice file(s) are missing in {models_dir}, for example "

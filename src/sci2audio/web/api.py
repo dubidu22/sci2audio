@@ -1549,7 +1549,7 @@ def get_voices(state: State) -> models.VoicesOut:
         voices=_voice_list(),
         default_voice=DEFAULT_VOICE,
         installed=not missing,
-        installed_languages=list(installed_languages(state.config.models_dir, missing_files)),
+        installed_languages=list(installed_languages(state.config.models_dir, lambda _: missing)),
         plan=models.PlanOut(
             digest=plan_digest(plan),
             total_bytes=plan.total_bytes,
