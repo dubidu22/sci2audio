@@ -17,11 +17,13 @@ from hypothesis import strategies as st
 from test_web_player import make, player_data, readalong, record, server
 from web_helpers import offline, set_capture  # noqa: F401 - fixture
 
+from sci2audio.app import sentences as sentence_module
+from sci2audio.app.sentences import sentence_map, sentence_starts
 from sci2audio.core import Anchor, CaptureFormatError, Document, Span, SpanError
 from sci2audio.output import ReadAlong
 from sci2audio.testing.documents import make_document
 from sci2audio.web import api, pages, player
-from sci2audio.web.player import build_view, sentence_map, sentence_starts
+from sci2audio.web.player import build_view
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -187,7 +189,7 @@ def groupings(monkeypatch: pytest.MonkeyPatch) -> list[int]:
         calls.append(1)
         return sentence_starts(data, document)
 
-    for module in (player, api, pages):
+    for module in (sentence_module, player, api, pages):
         monkeypatch.setattr(module, "sentence_starts", counted, raising=False)
     return calls
 

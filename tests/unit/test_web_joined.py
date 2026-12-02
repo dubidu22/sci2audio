@@ -13,13 +13,14 @@ from test_web_player import make, player_data, server, work_of
 from web_helpers import (  # noqa: F401 - fixture
     book_folder,
     offline,
+    printed,
     set_capture,
 )
 
 from sci2audio.app.captures import read_captures
-from sci2audio.core import Anchor, CaptureType, Document, Span
+from sci2audio.app.placing import locate as place_in
+from sci2audio.core import CaptureType, Span
 from sci2audio.web.captures import CaptureBook
-from sci2audio.web.markers import locate as place_in
 from sci2audio.web.player import load_document, locate, read_audio_record
 
 pytestmark = pytest.mark.usefixtures("offline")
@@ -123,12 +124,6 @@ def test_the_api_and_the_page_name_a_marked_cut_sentence_by_its_first_piece(
         assert mark["chunk"] == first
     shown = player_data(client.get(f"/documents/{doc}/listen").text)["captures"]
     assert [(c["id"], c["chunk"], c["state"]) for c in shown] == [(mark["id"], first, "found")]
-
-
-def printed(document: Document, span: Span) -> Anchor:
-    """The anchor of the text `span` reads, as printed."""
-    text = document.blocks[span.block].text
-    return Anchor(span.block, span.start, span.end, text[span.start : span.end])
 
 
 def _spans(book: dict[str, Any]) -> list[Any]:

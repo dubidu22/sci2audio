@@ -42,6 +42,8 @@ from sci2audio.app.capture_export import (
     markdown_text,
     save_captures,
 )
+from sci2audio.app.placing import clashes, finder, holder, place
+from sci2audio.app.sentences import SentenceMap
 from sci2audio.app.settings import MAX_SPEED, MIN_SPEED
 from sci2audio.core import (
     Anchor,
@@ -93,14 +95,11 @@ from sci2audio.web.i18n import (
     strings_of,
 )
 from sci2audio.web.jobs import BoardBusyError, JobKind, JobRecord, JobState
-from sci2audio.web.markers import finder
-from sci2audio.web.placing import clashes, holder, place
 from sci2audio.web.player import (
     Bounds,
     ChapterStates,
     PlayerError,
     Position,
-    SentenceMap,
     audiobook_file_of,
     audiobook_sentences,
     load_document,

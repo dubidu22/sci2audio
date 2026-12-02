@@ -1,6 +1,6 @@
 """Shared helpers for the web tests: a server app with its folders in a temporary
-directory, clients that authenticate like the browser or a program, a small PDF, and the
-v1.3 markers file as v1.3 wrote and read it."""
+directory, clients that authenticate like the browser or a program, a small PDF, the v1.3
+markers file as v1.3 wrote and read it, and a sentence's anchor as printed."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 from pdf_maker import Text, make_pdf
 
 from sci2audio.app.captures import MARKERS
+from sci2audio.core import Anchor, Document, Span
 from sci2audio.testing import no_network
 from sci2audio.web import ServerConfig, create_app, new_token
 from sci2audio.web.project import folder_name
@@ -347,6 +348,12 @@ def markers_text(document_id: str, markers: Sequence[Marker]) -> str:
     except ValueError as error:
         raise MarkerError(f"the markers would not be readable: {error}") from None
     return text
+
+
+def printed(document: Document, span: Span) -> Anchor:
+    """The anchor of the text `span` reads, as printed."""
+    text = document.blocks[span.block].text
+    return Anchor(span.block, span.start, span.end, text[span.start : span.end])
 
 
 def set_capture(

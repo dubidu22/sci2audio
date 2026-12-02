@@ -12,7 +12,7 @@ nothing removed is ever kept on disk.
 
 A sentence holds at most one capture of each type (ADR-008 2.2 B). The anchor is the
 sentence as printed, never its spoken form (D-57); where this audiobook reads it is worked
-out on each load (`markers.locate`), never stored.
+out on each load (`app.placing`), never stored.
 
 Every read goes through `app.captures.load_captures` (#475): with only the v1.3
 `markers.json` there, it carries the markers over first. When it refuses to (a markers

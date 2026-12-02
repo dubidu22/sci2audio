@@ -1,0 +1,279 @@
+"""Where a document's captures show in one of its audiobooks (#1540, ADR-008 2.1 item 3),
+worked out from values, with no file read: the captures and the document's sentence map in
+that audiobook (`app.sentences`), or none when the document has no audiobook now. It is in
+`app`, where code may combine the document, the read-along and the text steps (ADR-008
+2.3): the Listen page, the Captures page and the capture routes place captures with these
+functions alone, and the exports order them with the same finder (`finder`).
+
+A capture holds the printed sentence (its anchor), never a place in one audiobook. An
+anchor is tied to the text: its sentence's block, its character offsets in that block's
+text and the text itself as printed. It is found again in the document the audiobook was
+made from (`locate`), so a capture outlives a new audiobook and a changed layout, and shown
+at its sentence's first piece (#480, #520). None is ever left out (ADR-008): one whose
+sentence this audiobook does not read is `not-read`, one whose text the document no longer
+holds is `not-found`, and with no audiobook each is `no-audiobook`, in the file's order, so
+that it can still be removed and put back (#398). The stored anchor is never rewritten.
+
+A sentence holds one capture of each type (ADR-008 2.2 B). That is judged when a capture is
+written, in the audiobook at hand (`holder`, `clashes`), or in the document when there is
+none (#934): it is no rule of the file, whose anchors are never rewritten, so a new
+audiobook that cuts the sentences otherwise may show two of a type on one sentence.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Literal
+
+from sci2audio.app.sentences import SentenceMap
+from sci2audio.core import Anchor, Capture, CaptureType, Document, Span
+
+NEAR_BLOCKS = 20  # how far from its block a sentence cut differently is looked for
+
+State = Literal["found", "not-read", "not-found"]
+
+
+# ---- finding a sentence again ----------------------------------------------------------
+
+
+def _normal(text: str) -> tuple[str, list[int]]:
+    """The text as it reads, with where each of its characters stands in `text`: soft
+    hyphens and a hyphen that joins a word across a line end left out, every run of white
+    space one space, none at either end."""
+    out: list[str] = []
+    where: list[int] = []
+    at, size = 0, len(text)
+    while at < size:
+        char = text[at]
+        if char == "­":
+            at += 1
+            continue
+        if char == "-" and text[at + 1 : at + 2] == "\n" and text[at + 2 : at + 3].islower():
+            at += 2
+            continue
+        if char.isspace():
+            if out and out[-1] != " ":
+                out.append(" ")
+                where.append(at)
+            at += 1
+            continue
+        out.append(char)
+        where.append(at)
+        at += 1
+    if out and out[-1] == " ":
+        out.pop()
+        where.pop()
+    return "".join(out), where
+
+
+def _occurrences(hay: str, needle: str) -> list[int]:
+    found: list[int] = []
+    at = hay.find(needle)
+    while at >= 0:
+        found.append(at)
+        at = hay.find(needle, at + 1)
+    return found
+
+
+class _Finder:
+    """Looks for anchors in one document; each block is made readable once."""
+
+    def __init__(self, document: Document) -> None:
+        self.texts = [block.text for block in document.blocks]
+        self._normal: dict[int, tuple[str, list[int]]] = {}
+
+    def normal(self, block: int) -> tuple[str, list[int]]:
+        if block not in self._normal:
+            self._normal[block] = _normal(self.texts[block])
+        return self._normal[block]
+
+    def find(self, anchor: Anchor) -> tuple[int, int, int] | None:
+        """(block, start, end) of the anchor's sentence in this document, or None."""
+        found = self.place(anchor)
+        return None if found is None else found[0]
+
+    def place(self, anchor: Anchor) -> tuple[tuple[int, int, int], tuple[int, int]] | None:
+        """As `find`, and (block, start) of the sentence's first character: a sentence the
+        layout now splits is placed in the block holding most of it, but it starts in an
+        earlier one, and an export names the page where it starts (#399)."""
+        needle = _normal(anchor.text)[0]
+        if not needle:
+            return None
+        count = len(self.texts)
+        # 1. the same place, with the same text
+        if 0 <= anchor.block < count and anchor.end <= len(self.texts[anchor.block]):
+            here = self.texts[anchor.block][anchor.start : anchor.end]
+            if _normal(here)[0] == needle:
+                return (anchor.block, anchor.start, anchor.end), (anchor.block, anchor.start)
+        # 2. the same text in one block, nearest the old block (and its old offset)
+        for block in sorted(range(count), key=lambda b: (abs(b - anchor.block), b)):
+            hay, where = self.normal(block)
+            starts = _occurrences(hay, needle)
+            if starts:
+                best = min(starts, key=lambda s: abs(where[s] - anchor.start))
+                first = where[best]
+                return (block, first, where[best + len(needle) - 1] + 1), (block, first)
+        # 3. the same text across neighbouring blocks (a sentence the layout now splits)
+        return self._across(anchor, needle)
+
+    def _across(
+        self, anchor: Anchor, needle: str
+    ) -> tuple[tuple[int, int, int], tuple[int, int]] | None:
+        low = max(0, min(anchor.block, len(self.texts)) - NEAR_BLOCKS)
+        high = min(len(self.texts), anchor.block + NEAR_BLOCKS + 1)
+        hay: list[str] = []
+        owner: list[tuple[int, int]] = []  # per character of the joined text: (block, raw)
+        for block in range(low, high):
+            text, where = self.normal(block)
+            if not text:
+                continue
+            if hay:
+                hay.append(" ")
+                owner.append((-1, -1))
+            hay.extend(text)
+            owner.extend((block, raw) for raw in where)
+        starts = _occurrences("".join(hay), needle)
+        if not starts:
+            return None
+        start = starts[0]
+        stretch = [o for o in owner[start : start + len(needle)] if o[0] >= 0]
+        shares: dict[int, list[int]] = {}
+        for block, raw in stretch:
+            shares.setdefault(block, []).append(raw)
+        block = max(shares, key=lambda b: (len(shares[b]), -b))
+        raws = shares[block]
+        return (block, raws[0], raws[-1] + 1), stretch[0]
+
+
+def finder(document: Document) -> Callable[[Anchor], tuple[int, int] | None]:
+    """Where an anchor's sentence starts in `document` now, as (block, offset), or None:
+    found as `locate` finds it, so an export (#399) orders captures as the pages place them
+    and names the page where each sentence starts."""
+    places = _Finder(document)
+
+    def start(anchor: Anchor) -> tuple[int, int] | None:
+        found = places.place(anchor)
+        return None if found is None else found[1]
+
+    return start
+
+
+def locate[T](
+    items: Sequence[T], anchor: Callable[[T], Anchor], document: Document, spans: Sequence[Span]
+) -> list[tuple[T, int | None, State]]:
+    """Each item, by its anchor, where this audiobook reads it (`spans`: the read-along's
+    chunks, in order), in reading order: found ones by their chunk, then those whose text
+    this audiobook does not read, then those not found, each group in the given order. The
+    sentence shown is the chunk that overlaps the found place most (the first on a tie).
+    No item is ever left out."""
+    finder = _Finder(document)
+    by_block: dict[int, list[tuple[int, Span]]] = {}
+    for number, span in enumerate(spans):
+        if span.start < span.end:
+            by_block.setdefault(span.block, []).append((number, span))
+    found: list[tuple[int, int, tuple[T, int | None, State]]] = []
+    unread: list[tuple[T, int | None, State]] = []
+    lost: list[tuple[T, int | None, State]] = []
+    for order, item in enumerate(items):
+        where = finder.find(anchor(item))
+        if where is None:
+            lost.append((item, None, "not-found"))
+            continue
+        block, start, end = where
+        best, most = None, 0
+        for number, span in by_block.get(block, ()):
+            overlap = min(end, span.end) - max(start, span.start)
+            if overlap > most:
+                best, most = number, overlap
+        if best is None:
+            unread.append((item, None, "not-read"))
+        else:
+            found.append((best, order, (item, best, "found")))
+    found.sort(key=lambda entry: (entry[0], entry[1]))
+    return [entry[2] for entry in found] + unread + lost
+
+
+def same_sentence(anchor: Anchor, others: Sequence[Anchor], document: Document | None) -> bool:
+    """Whether one of `others` stands on the sentence `anchor` stands on, with no audiobook
+    to place them in (#934): sentences never overlap, so two anchors that overlap in one
+    block are one sentence, whatever their offsets. Each is found in `document` first, as
+    its text may have moved; one not found there is no sentence of it. Without a document,
+    their own places count."""
+    finder = None if document is None else _Finder(document)
+
+    def where(item: Anchor) -> tuple[int, int, int] | None:
+        return (item.block, item.start, item.end) if finder is None else finder.find(item)
+
+    here = where(anchor)
+    if here is None:
+        return False
+    block, start, end = here
+    for other in others:
+        there = where(other)
+        if there is not None and there[0] == block and min(end, there[2]) > max(start, there[1]):
+            return True
+    return False
+
+
+# ---- placing ----------------------------------------------------------------------------
+
+Placement = Literal["found", "not-read", "not-found", "no-audiobook"]
+
+
+@dataclass(frozen=True)
+class Placed:
+    """A capture, the first chunk of the sentence it shows at (None unless `found`), and
+    its placement."""
+
+    capture: Capture
+    chunk: int | None
+    placement: Placement
+
+
+def place(captures: Sequence[Capture], sentences: SentenceMap | None) -> list[Placed]:
+    """Every capture placed in the audiobook of `sentences`. The found ones come first, in
+    the order of the chunk each overlaps most (`locate`), captures on one chunk in
+    the given order, and each is then shown at its sentence's first chunk: so on a sentence
+    read in several pieces they follow the piece they overlap most, not the given order.
+    Then those not read, then those not found, each in the given order. With no sentence
+    map, every one is `no-audiobook`, in the given order."""
+    if sentences is None:
+        return [Placed(capture, None, "no-audiobook") for capture in captures]
+    found = locate(captures, lambda c: c.anchor, sentences.document, sentences.spans)
+    return [
+        Placed(capture, None if chunk is None else sentences.first(chunk), where)
+        for capture, chunk, where in found
+    ]
+
+
+def holder(
+    captures: Sequence[Capture], sentences: SentenceMap, chunk: int, kind: CaptureType
+) -> Capture | None:
+    """The capture of `kind` that holds the sentence chunk `chunk` is a piece of, if any: of
+    those placed at that sentence, the first. The sentence is the one the page showed at
+    `chunk`, not where an anchor would be found again, so a mark pressed on any piece
+    answers the mark the page shows there."""
+    first = sentences.first(chunk)
+    of_kind = [c for c in captures if c.type is kind]
+    return next((p.capture for p in place(of_kind, sentences) if p.chunk == first), None)
+
+
+def clashes(
+    capture: Capture, captures: Sequence[Capture], within: SentenceMap | Document | None
+) -> bool:
+    """Whether `capture`, put back among `captures`, would give its sentence a second
+    capture of its type. One with its very anchor and type always would. Else it is judged
+    in the audiobook of a sentence map: the holder of the sentence it is placed at, none if
+    this audiobook does not read it or its text is gone; with no audiobook, in the document
+    (#934): sentences never overlap, so an anchor of its type that overlaps it there, each
+    found there first (#955); with no document either, by the anchors' own places."""
+    if any(c.anchor == capture.anchor and c.type is capture.type for c in captures):
+        return True
+    if not isinstance(within, SentenceMap):
+        of_kind = [c.anchor for c in captures if c.type is capture.type]
+        return same_sentence(capture.anchor, of_kind, within)
+    (placed,) = place([capture], within)
+    if placed.chunk is None:
+        return False
+    return holder(captures, within, placed.chunk, capture.type) is not None

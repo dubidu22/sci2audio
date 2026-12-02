@@ -29,7 +29,9 @@ from fastapi.templating import Jinja2Templates
 
 from sci2audio import __version__
 from sci2audio.app import find_chapters, load_settings, shown_original
+from sci2audio.app.placing import place
 from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING
+from sci2audio.app.sentences import SentenceMap
 from sci2audio.app.settings import LETTER_PACES, MAX_SPEED, MIN_SPEED
 from sci2audio.app.updates import RELEASES_URL, Outcome, release_page
 from sci2audio.app.voice import primary_language
@@ -94,14 +96,12 @@ from sci2audio.web.library import (
 )
 from sci2audio.web.markers import count_captures
 from sci2audio.web.models import PREVIEW_LIMIT
-from sci2audio.web.placing import place
 from sci2audio.web.player import (
     Bounds,
     ChapterStates,
     PlayerError,
     PlayerView,
     Position,
-    SentenceMap,
     audiobook_sentences,
     chapter_data,
     continued_position,

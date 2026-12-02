@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 from test_web_player import readalong
 from web_helpers import (
@@ -30,25 +30,28 @@ from web_helpers import (
     markers_of,
     markers_text,
     note_problem,
+    printed,
     read_markers,
 )
 
 from sci2audio.app import files
+from sci2audio.app import placing as module
 from sci2audio.app.captures import (
     CAPTURES,
     MARKERS,
     MarkersNotCarried,
     load_captures,
     peek_captures,
+    peek_carry_over,
 )
-from sci2audio.core import Anchor, Document, Span, apply_edits
+from sci2audio.app.placing import State, locate
+from sci2audio.app.sentences import sentence_map
+from sci2audio.core import Anchor, Capture, CaptureType, Document, Span, apply_edits
 from sci2audio.testing.documents import make_document
 from sci2audio.textprep import cut_utterances
-from sci2audio.web import markers as module
 from sci2audio.web.captures import CarryOverUnsaved
 from sci2audio.web.captures import load as captures_load
-from sci2audio.web.markers import State, count_captures, locate
-from sci2audio.web.player import sentence_map
+from sci2audio.web.markers import count_captures
 
 DOC = "0123456789abcdef"
 FIRST = "It fell by twelve points on early shifts."
@@ -60,30 +63,41 @@ def paper() -> Document:
     return make_document([("heading", "1 Results"), ("paragraph", TEXT)])
 
 
-def first() -> MarkerAnchor:
-    return MarkerAnchor(1, 0, len(FIRST), FIRST)
+def first() -> Anchor:
+    return Anchor(1, 0, len(FIRST), FIRST)
 
 
-def second() -> MarkerAnchor:
+def second() -> Anchor:
     start = len(FIRST) + 1
-    return MarkerAnchor(1, start, start + len(SECOND), SECOND)
+    return Anchor(1, start, start + len(SECOND), SECOND)
+
+
+def v13(anchor: Anchor) -> MarkerAnchor:
+    """The anchor as v1.3's markers file holds it."""
+    return MarkerAnchor(anchor.block, anchor.start, anchor.end, anchor.text)
+
+
+def noted(n: str, anchor: Anchor, note: str = "") -> Capture:
+    """A capture as the carry-over makes it of a marker: a note if it has one, else a mark."""
+    kind = CaptureType.NOTE if note else CaptureType.MARK
+    return Capture(n * 16, kind, "t", "t", anchor, note)
 
 
 @dataclass(frozen=True)
 class Placed:
-    """A marker where this audiobook reads it: the chunk it is shown on, or None."""
+    """A capture where this audiobook reads it: the chunk it is shown on, or None."""
 
-    marker: Marker
+    capture: Capture
     chunk: int | None
     state: State
 
 
-def place(markers: Sequence[Marker], document: Document, spans: Sequence[Span]) -> list[Placed]:
-    """Each marker where this audiobook reads it, in reading order, as `locate` places
-    captures."""
+def place(captures: Sequence[Capture], document: Document, spans: Sequence[Span]) -> list[Placed]:
+    """Each capture where this audiobook reads it, in reading order, as `locate` places
+    them."""
     return [
-        Placed(marker, chunk, state)
-        for marker, chunk, state in locate(markers, lambda m: m.anchor, document, spans)
+        Placed(capture, chunk, state)
+        for capture, chunk, state in locate(captures, lambda c: c.anchor, document, spans)
     ]
 
 
@@ -106,7 +120,7 @@ def work(tmp_path: Path) -> Path:
 
 def test_the_file_holds_every_field_as_v13_wrote_it(work: Path) -> None:
     marker = Marker("0123456789abcdef", "2026-11-01T09:00:00Z", "2026-11-01T09:05:00Z",
-                    first(), "Check the second cohort.\nLine two: ✓")  # fmt: skip
+                    v13(first()), "Check the second cohort.\nLine two: ✓")  # fmt: skip
     put(work, [marker])
     data = markers_of(work)
     assert data["format"] == "sci2audio-web-markers"
@@ -134,7 +148,7 @@ def test_the_limits_of_a_note_and_of_the_file() -> None:
     assert note_problem("x" * NOTE_LIMIT) is None
     assert note_problem("x" * (NOTE_LIMIT + 1))
     assert note_problem("a\x00b")
-    many = [Marker(f"{n:016x}", "t", "t", first()) for n in range(MAX_MARKERS + 1)]
+    many = [Marker(f"{n:016x}", "t", "t", v13(first())) for n in range(MAX_MARKERS + 1)]
     with pytest.raises(MarkerLimit):
         markers_text(DOC, many)
     wide = MarkerAnchor(1, 0, 1, "x" * 2000)
@@ -147,7 +161,7 @@ def test_the_limits_of_a_note_and_of_the_file() -> None:
 
 
 def _valid() -> dict[str, Any]:
-    return json.loads(markers_text(DOC, [Marker("a" * 16, "t", "t", first(), "mine")]))
+    return json.loads(markers_text(DOC, [Marker("a" * 16, "t", "t", v13(first()), "mine")]))
 
 
 BROKEN: dict[str, bytes] = {
@@ -250,7 +264,7 @@ def test_markers_the_carry_over_refuses_count_as_unread_as_a_load_finds_them(
 def test_a_file_that_cant_be_read_at_all_is_named_in_the_count(
     work: Path, monkeypatch: pytest.MonkeyPatch, unreadable: str, named: str
 ) -> None:
-    put(work, [Marker("a" * 16, "t", "t", first(), "mine")])
+    put(work, [Marker("a" * 16, "t", "t", v13(first()), "mine")])
     if unreadable == CAPTURES:
         load_captures(work, DOC)  # carried over: captures.json beside markers.json
     real = Path.read_bytes
@@ -269,7 +283,7 @@ def test_only_the_carry_over_reads_the_markers_file(
 ) -> None:
     """#887: `app.captures` is the one reader of markers.json, so the library's counts, a
     load and its full-disk check can't judge one file in two ways."""
-    put(work, [Marker("a" * 16, "t", "t", first(), "mine")])
+    put(work, [Marker("a" * 16, "t", "t", v13(first()), "mine")])
     readers: list[str] = []
     real = Path.open
 
@@ -299,7 +313,7 @@ def test_a_file_v13_could_not_read_back_is_never_made() -> None:
     version reads."""
     for note in ("a\x00b", "x" * (NOTE_LIMIT + 1)):
         with pytest.raises(MarkerError):
-            markers_text(DOC, [Marker("b" * 16, "t", "t", first(), note)])
+            markers_text(DOC, [Marker("b" * 16, "t", "t", v13(first()), note)])
     bad = Marker("b" * 16, "t", "t", MarkerAnchor(1, 0, 1, ""))  # an empty anchor text
     with pytest.raises(MarkerError):
         markers_text(DOC, [bad])
@@ -322,16 +336,10 @@ def spans_of(document: Document) -> list[Span]:
     return found
 
 
-def one(document: Document, anchor: MarkerAnchor, spans: list[Span] | None = None) -> Any:
-    marker = Marker("a" * 16, "t", "t", anchor, "a note")
-    [placed] = place([marker], document, spans if spans is not None else spans_of(document))
+def one(document: Document, anchor: Anchor, spans: list[Span] | None = None) -> Any:
+    capture = noted("a", anchor, "a note")
+    [placed] = place([capture], document, spans if spans is not None else spans_of(document))
     return placed
-
-
-def printed(document: Document, span: Span) -> MarkerAnchor:
-    """An anchor of the text `span` reads, as printed."""
-    text = document.blocks[span.block].text
-    return MarkerAnchor(span.block, span.start, span.end, text[span.start : span.end])
 
 
 def text_of(document: Document, spans: list[Span], placed: Any) -> str:
@@ -360,7 +368,7 @@ def test_a_block_put_before_it_moves_the_marker_with_its_text() -> None:
 
 def test_a_changed_line_break_or_a_joined_hyphen_does_not_lose_the_sentence() -> None:
     printed = "It fell by twelve po-\nints on early\nshifts. Naps were not counted."
-    stored = MarkerAnchor(1, 0, len(FIRST), "It fell by twelve points on early shifts.")
+    stored = Anchor(1, 0, len(FIRST), "It fell by twelve points on early shifts.")
     document = make_document([("heading", "1 Results"), ("paragraph", printed)])
     spans = spans_of(document)
     placed = one(document, stored, spans)
@@ -434,12 +442,9 @@ def test_a_marker_in_a_sentence_whose_cut_moves_or_goes_lands_on_that_sentence()
 def test_two_sentences_now_joined_into_one_show_both_markers_there() -> None:
     document = paper()
     joined = [Span(0, 0, 9), Span(1, 0, len(TEXT))]
-    markers = [
-        Marker("a" * 16, "t", "t", first()),
-        Marker("b" * 16, "t", "t", second()),
-    ]
-    placed = place(markers, document, joined)
-    assert [(p.marker.id, p.chunk, p.state) for p in placed] == [
+    captures = [noted("a", first()), noted("b", second())]
+    placed = place(captures, document, joined)
+    assert [(p.capture.id, p.chunk, p.state) for p in placed] == [
         ("a" * 16, 1, "found"),
         ("b" * 16, 1, "found"),
     ]
@@ -450,7 +455,7 @@ def test_the_same_sentence_twice_takes_the_one_nearest_its_block() -> None:
         [("paragraph", SECOND)] + [("paragraph", "Filler.")] * 5 + [("paragraph", SECOND)]
     )
     spans = spans_of(document)
-    placed = one(document, MarkerAnchor(5, 0, len(SECOND), SECOND), spans)
+    placed = one(document, Anchor(5, 0, len(SECOND), SECOND), spans)
     assert spans[placed.chunk].block == 6
 
 
@@ -473,7 +478,7 @@ def test_the_same_sentence_three_times_in_one_block_takes_the_one_nearest_its_ol
     the middle one and stays there."""
     old = f"{SECOND} {SECOND} {SECOND}"
     middle = len(SECOND) + 1
-    anchor = MarkerAnchor(0, middle, middle + len(SECOND), SECOND)
+    anchor = Anchor(0, middle, middle + len(SECOND), SECOND)
     assert old[anchor.start : anchor.end] == SECOND
     added = "Added. "
     document = make_document([("paragraph", added + old)])
@@ -517,7 +522,7 @@ def test_a_split_sentence_goes_to_the_block_with_the_larger_share_the_earlier_on
     )
     assert module._Finder(earlier).find(first()) == (1, 0, len("It fell by twelve points on"))
     even = make_document([("paragraph", "abcd"), ("paragraph", "efgh")])
-    assert module._Finder(even).find(MarkerAnchor(0, 0, 9, "abcd efgh")) == (0, 0, 4)
+    assert module._Finder(even).find(Anchor(0, 0, 9, "abcd efgh")) == (0, 0, 4)
 
 
 def test_a_place_two_chunks_overlap_alike_is_shown_on_the_first() -> None:
@@ -547,21 +552,24 @@ def test_soft_hyphens_are_read_through_both_ways() -> None:
     printed = "It fell by twel\u00adve points on early shifts."
     now = make_document([("heading", "1 Results"), ("paragraph", f"{printed} {SECOND}")])
     assert module._Finder(now).find(first()) == (1, 0, len(printed))
-    stored = MarkerAnchor(1, 5, 5 + len(printed), printed)  # an old place, so step 1 fails
+    stored = Anchor(1, 5, 5 + len(printed), printed)  # an old place, so step 1 fails
     assert module._Finder(paper()).find(stored) == (1, 0, len(FIRST))
 
 
 def test_a_sentence_gone_is_listed_as_not_found_with_its_note_and_never_dropped(
     work: Path,
 ) -> None:
-    """D-728 ruling 1: fails if a marker not found is left out of the list."""
+    """D-728 ruling 1: fails if a marker not found is left out of the list. The markers are
+    placed as the carry-over makes them captures, the note a note's text."""
     gone = MarkerAnchor(1, 0, 20, "A sentence no longer")
     marker = Marker("a" * 16, "t", "t", gone, "still mine")
-    found = Marker("b" * 16, "t", "t", first())
+    found = Marker("b" * 16, "t", "t", v13(first()))
     put(work, [marker, found])
     document = paper()
-    placed = place(read_markers(work, DOC), document, spans_of(document))
-    assert [(p.marker.id, p.marker.note, p.chunk, p.state) for p in placed] == [
+    carried = peek_carry_over(work, DOC)
+    assert carried is not None
+    placed = place(carried.captures, document, spans_of(document))
+    assert [(p.capture.id, p.capture.text, p.chunk, p.state) for p in placed] == [
         (found.id, "", 1, "found"),  # found first (chunk 0 is the heading), lost last
         (marker.id, "still mine", None, "not-found"),
     ]
@@ -577,14 +585,14 @@ def test_text_the_audiobook_does_not_read_is_listed_as_not_read() -> None:
 def test_the_order_is_reading_order_then_not_read_then_not_found() -> None:
     document = paper()
     spans = [Span(0, 0, 9), Span(1, 0, len(FIRST))]
-    markers = [
-        Marker("1" * 16, "t", "t", MarkerAnchor(1, 0, 5, "Gone.")),
-        Marker("2" * 16, "t", "t", second()),  # not read: no chunk reads it
-        Marker("3" * 16, "t", "t", first()),
-        Marker("4" * 16, "t", "t", MarkerAnchor(0, 0, 9, "1 Results")),
+    captures = [
+        noted("1", Anchor(1, 0, 5, "Gone.")),
+        noted("2", second()),  # not read: no chunk reads it
+        noted("3", first()),
+        noted("4", Anchor(0, 0, 9, "1 Results")),
     ]
-    placed = place(markers, document, spans)
-    assert [p.marker.id[0] for p in placed] == ["4", "3", "2", "1"]
+    placed = place(captures, document, spans)
+    assert [p.capture.id[0] for p in placed] == ["4", "3", "2", "1"]
 
 
 def test_the_anchor_of_a_chunk_is_its_printed_text() -> None:
@@ -594,7 +602,7 @@ def test_the_anchor_of_a_chunk_is_its_printed_text() -> None:
 
 
 @st.composite
-def changed_documents(draw: st.DrawFn) -> tuple[Document, MarkerAnchor, Document]:
+def changed_documents(draw: st.DrawFn) -> tuple[Document, Anchor, Document]:
     words = st.text(alphabet="abc .\n-", min_size=1, max_size=30)
     texts = draw(st.lists(words, min_size=1, max_size=6))
     old = make_document([("paragraph", t) for t in texts])
@@ -602,7 +610,9 @@ def changed_documents(draw: st.DrawFn) -> tuple[Document, MarkerAnchor, Document
     text = old.blocks[block].text
     start = draw(st.integers(0, max(0, len(text) - 1)))
     end = draw(st.integers(start + 1, max(start + 1, len(text))))
-    anchor = MarkerAnchor(block, start, min(end, len(text)), text[start : min(end, len(text))])
+    sentence = text[start : min(end, len(text))]
+    assume(sentence)  # an anchor holds the sentence's text: an empty one is no anchor
+    anchor = Anchor(block, start, min(end, len(text)), sentence)
     new = list(texts)
     for _ in range(draw(st.integers(0, 3))):
         if new and draw(st.booleans()):
@@ -617,11 +627,9 @@ def changed_documents(draw: st.DrawFn) -> tuple[Document, MarkerAnchor, Document
 @settings(deadline=None)
 @given(changed_documents())
 def test_finding_never_fails_and_a_found_place_reads_as_the_marker(
-    case: tuple[Document, MarkerAnchor, Document],
+    case: tuple[Document, Anchor, Document],
 ) -> None:
     _old, anchor, new = case
-    if not anchor.text:
-        return
     spans = [Span(n, 0, len(b.text)) for n, b in enumerate(new.blocks)]
     found = module._Finder(new).find(anchor)
     placed = one(new, anchor, spans)

@@ -38,6 +38,7 @@ from web_helpers import (
 
 from sci2audio import __version__
 from sci2audio.app import JobRunner
+from sci2audio.app.sentences import sentence_starts
 from sci2audio.core import (
     Block,
     BlockKind,
@@ -70,7 +71,6 @@ from sci2audio.web.player import (
     indented,
     joined_hyphens,
     read_audio_record,
-    sentence_starts,
     shown,
 )
 from sci2audio.web.project import PROJECT

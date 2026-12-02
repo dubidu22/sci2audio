@@ -34,10 +34,10 @@ from web_helpers import (
 
 from sci2audio.app import capture_export
 from sci2audio.app.captures import CAPTURES
+from sci2audio.app.placing import finder
 from sci2audio.core import Anchor
 from sci2audio.web import create_app, exports
 from sci2audio.web.i18n import strings
-from sci2audio.web.markers import finder
 from sci2audio.web.player import load_document
 
 pytestmark = pytest.mark.usefixtures("offline")
