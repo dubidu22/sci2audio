@@ -4,6 +4,9 @@ Units come from made-up pages through the document build's units step; the pages
 of `test_layout` (the #895 page with a figure in its wide gutter, the #932 bar chart at the
 right column's top)."""
 
+from collections.abc import Mapping, MutableMapping
+
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from test_layout import (
@@ -75,7 +78,7 @@ def test_a_gutter_figure_after_a_sentence_end_holds_its_labels_and_its_caption_i
     assert [text.role(r, NONE) for r in rows_of(units, [caption])] == [Role.GUTTER]
     assert {text.role(r, NONE) for r in rows_of(units, left + right)} == {Role.RUNNING}
     assert sorted(items(text.labels_of(held, NONE))) == sorted(li.id for li in labels)
-    assert text.ends_paragraph(held)
+    assert text.between_paragraphs(held)
     assert not text.contingent
 
 
@@ -91,7 +94,7 @@ def test_labels_on_a_figure_at_a_column_top_are_column_top_labels() -> None:
     assert {text.role(r, NONE) for r in rows_of(units, labels)} == {Role.COLUMN_TOP}
     assert {text.role(r, NONE) for r in rows_of(units, left + right)} == {Role.RUNNING}
     assert text.labels_of(held, NONE) == ()
-    assert not text.ends_paragraph(held)
+    assert not text.between_paragraphs(held)
 
 
 def test_ragged_lines_under_a_middle_figure_after_an_abbreviation_are_running_text() -> None:
@@ -207,7 +210,7 @@ def test_labels_on_a_gutter_figure_after_no_sentence_end_are_the_figure_s_if_set
     assert run.joins(sets_aside=False)
     assert run.ends_paragraph(split=False)
     assert run.ends_paragraph(split=True)
-    assert not text.ends_paragraph(held)
+    assert not text.between_paragraphs(held)
     (named,) = rows_of(units, [caption])
     (last,) = rows_of(units, [left[-1]])
     settled = {id(first)}
@@ -244,3 +247,17 @@ def test_a_row_ending_a_sentence_leaves_no_run_contingent() -> None:
     units, text = value(found)
     assert all(text.run(r) is None for r in rows_of(units, middle))
     assert {text.role(r, NONE) for r in rows_of(units, middle)} == {Role.LABEL}
+
+
+def test_the_value_hands_out_no_set_it_could_be_changed_through() -> None:
+    """#1551: the labels and the contingent runs are read-only, as the other sets are
+    frozen: the builder and the graphics pass read them, and a change through either would
+    change the value for the other."""
+    found, _, _ = gutter_page("L29.", gutter_labels())
+    _, text = value(found)
+    labels, contingent = text.labels, text.contingent
+    assert isinstance(labels, Mapping)
+    assert not isinstance(labels, MutableMapping)
+    assert not isinstance(contingent, MutableMapping)
+    with pytest.raises(TypeError):
+        labels[0] = ()  # type: ignore[index]
