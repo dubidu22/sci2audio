@@ -384,7 +384,7 @@ class Row:
     views of them (`sets`), the steps it asks whether their removal takes a result, each
     with how that removal is found for it (`views`), and the kinds its rules, and so its
     readings, ask about inside a text (`rules`). A text-level kind in a view is found in the
-    text read without every kind listed before it."""
+    text read without every kind left out before it."""
 
     reads: tuple[Read, ...] = ()
     sets: Mapping[str, tuple[Read, ...]] = field(default_factory=dict)
@@ -679,6 +679,7 @@ class BlockView:
         self.printed = printed
         self.name = name
         self._made_here: _Made | None = None
+        self._removed_by: dict[str, tuple[tuple[int, int], ...]] = {}
 
     @property
     def read(self) -> str:
@@ -723,8 +724,11 @@ class BlockView:
         asked = self._run.row.views.get(step)
         if asked is None:
             raise UnreadError(f'the row of "{self._run.step}" names no view of "{step}"')
-        other = BlockView(self._run, self.index, self.block.text, None)
-        removed = other._made((*rows()[step].reads, asked)).by_kind[asked.kind]
+        if step not in self._removed_by:
+            other = BlockView(self._run, self.index, self.block.text, None)
+            found = other._made((*rows()[step].reads, asked)).by_kind[asked.kind]
+            self._removed_by[step] = tuple(found)
+        removed = self._removed_by[step]
         return any(_claims(span, piece.span) for piece in pieces for span in removed)
 
     def _entries(self) -> tuple[Read, ...]:
@@ -750,10 +754,10 @@ class BlockView:
             if read.apart:
                 before = list(cut)
             spans: Sequence[tuple[int, int]] = ()
-            if read.kind is Unread.CLEAN_UP:
-                absorb = True
-            elif not read.regardless and kind.category in context.switched_off:
+            if not read.regardless and kind.category in context.switched_off:
                 pass
+            elif read.kind is Unread.CLEAN_UP:
+                absorb = True
             elif kind.whole_document:
                 spans = run.whole(read.kind, read.regardless).get(self.index, ())
             elif read.kind in (Unread.LINKS, Unread.CITATION_GUESS):
@@ -806,7 +810,7 @@ class _Made:
             raise ValueError(f"an edit outside the text handed to the rules: {edit!r}")
         if edit.kind not in (EditKind.REPLACE, EditKind.REMOVE):
             raise ValueError(f"only replace and remove edits can be put back, got {edit!r}")
-        if len(self.kept) == len(self.read) + 1 and self.kept[-1] == len(self.read):
+        if self.kept[-1] == len(self.read):
             return (edit,)  # nothing left out: the text read is the printed text
         start = self.kept[span.start]
         end = self.kept[span.end - 1] + 1 if span.end > span.start else start

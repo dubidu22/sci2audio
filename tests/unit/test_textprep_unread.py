@@ -384,6 +384,18 @@ def test_the_kinds_follow_the_job_s_switches_unless_the_row_takes_them_regardles
     assert view.unread(Unread.CLEAN_UP) == ((19, 20), (22, 23))  # taken regardless
 
 
+def test_a_row_that_takes_the_clean_up_characters_with_the_switch_reads_them_when_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, "So x ¯ 3\u200b.")])
+    off = StepContext("en", switched_off=frozenset({Category.CHARACTERS}))
+    monkeypatch.setitem(rows(), "slashes", Row(reads=(Read(Unread.CLEAN_UP),)))
+    view = next(second_run("slashes", document, off).blocks())
+    assert view.read == document.blocks[0].text
+    assert view.unread(Unread.CLEAN_UP) == ()
+    assert next(second_run("slashes", document, EN).blocks()).read == "So x  3."
+
+
 def test_whether_the_links_step_takes_a_piece_is_answered_in_its_own_view() -> None:
     """#567: the statistics step asks it of a reading cut by a hidden run."""
     text = "Data [x]https://x.org/a here"
