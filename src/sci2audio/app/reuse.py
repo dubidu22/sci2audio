@@ -25,6 +25,13 @@ a finished audiobook, finds the finished audiobook with nothing to add, replaces
 refuses in today's words. The audio job and the finished check of `convert --with-script`
 both ask it, each in its own sequence, before the script is prepared.
 
+Two more judgements follow it (#1528). The files in the run's way (`judge_existing_files`,
+over the names `kept_files` says are the run's own): nothing, or the refusal naming them,
+asked by the audio job before any speech. And each chapter of the run's plan
+(`judge_chapters`): taken as it is, spoken again, or new, asked by the audio job for the
+chapters it need not speak and by the finished check, which takes the audiobook only with
+every chapter taken; the chunk timings behind a chapter's fingerprint come from the asker.
+
 No file access here: reading and writing the chapter record stay in `playable.py`, and
 whatever needs the output folder (which recorded files are still as written, the version 1
 guess at the book by its file names) stays with the jobs and is handed in as values.
@@ -33,7 +40,7 @@ guess at the book by its file names) stays with the jobs and is handed in as val
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
 from typing import TYPE_CHECKING, Any
@@ -44,7 +51,7 @@ from sci2audio.app.job import (
     settings_changes,
     settings_data,
 )
-from sci2audio.app.playable import ChapterRecord, settings_key
+from sci2audio.app.playable import ChapterRecord, PlayableChapter, settings_key
 from sci2audio.app.settings import JobSettings
 from sci2audio.output import BookInfo, OutputSettings
 from sci2audio.textprep import Category
@@ -189,13 +196,25 @@ class MadeWith:
 
 
 class BookVerdict(Enum):
-    """What a run does with the earlier work of its book (#1527)."""
+    """What a run does with the earlier work of its book (#1527).
+
+    RESUME and FINISHED also answer an asker that takes chapters one by one (`whole` not
+    set) when no chapter of the record counts as made, its settings and order not compared:
+    the record then lends the run nothing, and which of its chapters are taken as they are,
+    and which of its files are the run's own, is left to `kept_files` and `judge_chapters`.
+    For a finished audiobook that is none: every chosen chapter with files of its own is
+    spoken anew, and its files are refused without `overwrite` (D-163)."""
 
     FRESH = "fresh"  # no earlier work of this book: no record, or another book's
-    RESUME = "resume"  # this book's unfinished run
+    # this book's unfinished run, or one none of whose chapters counts as made
+    RESUME = "resume"
     ADD = "add"  # this book's finished audiobook, with chapters to add (#726)
-    FINISHED = "finished"  # this book's finished audiobook, with nothing to add (D-163)
-    REPLACE = "replace"  # every chapter made anew (`overwrite`)
+    # this book's finished audiobook with nothing to add (D-163), or one none of whose
+    # chapters counts as made
+    FINISHED = "finished"
+    # whatever is in the run's way is replaced (`overwrite`); a chapter still the same under
+    # the same settings is taken as it is all the same (#723)
+    REPLACE = "replace"
 
 
 @dataclass(frozen=True)
@@ -267,3 +286,112 @@ def judge_whole_book(
         return nothing_to_add
     union = tuple(sorted({*chosen, *made_so_far}))
     return WholeBook(BookVerdict.ADD if record.complete else BookVerdict.RESUME, union)
+
+
+def kept_files(
+    record: ChapterRecord | None, made: MadeWith, verdict: BookVerdict, owned: Collection[str]
+) -> frozenset[str]:
+    """The names of the files in the output folder that are the run's own to keep or replace
+    (#723): `owned`, the record's files still as the job wrote them, when the record's
+    chapters were made with this run's settings (`made`). None of a finished audiobook the
+    run adds nothing to (verdict FRESH or FINISHED): it is replaced only with `overwrite`
+    (D-163)."""
+    if record is None or record.settings != made.key:
+        return frozenset()
+    if record.complete and verdict in (BookVerdict.FRESH, BookVerdict.FINISHED):
+        return frozenset()
+    return frozenset(owned)
+
+
+def judge_existing_files(
+    targets: Sequence[str], existing: Collection[str], kept: Collection[str]
+) -> None:
+    """Refuse a run that would replace files that are not its own (D-163; output checks
+    again when it writes, D-119): OutputExistsError naming each of `targets` (the names of
+    the files the run writes, in its order) that is among `existing` and not among `kept`
+    (`kept_files`). The audio job asks it before any speech, unless it replaces them all."""
+    if found := [name for name in targets if name in existing and name not in kept]:
+        raise OutputExistsError(
+            f"these files exist already: {', '.join(found)}; choose to replace them"
+        )
+
+
+class ChapterVerdict(Enum):
+    """What a run does with one chapter of its plan (#1528)."""
+
+    TAKEN = "taken"  # taken as it is: number, files and fingerprint are the earlier run's
+    # the record notes a chapter of this index and the run speaks it again; replacing
+    # (REPLACE), the record is not asked whose it is, so another book's counts too
+    AGAIN = "again"
+    # the record notes no chapter of this index, or there is none, or it is another
+    # book's (FRESH)
+    NEW = "new"
+
+
+@dataclass(frozen=True)
+class PlannedChapter:
+    """A chapter of this run's plan as the record is compared with it: its job chapter
+    index, its number in the book and the names of its files."""
+
+    index: int
+    number: int
+    files: frozenset[str]
+
+
+@dataclass(frozen=True)
+class ChapterJudgement:
+    """A planned chapter's verdict, and the record's entry it is taken from (TAKEN only)."""
+
+    index: int
+    verdict: ChapterVerdict
+    earlier: PlayableChapter | None = None
+
+
+def judge_chapters(
+    record: ChapterRecord | None,
+    made: MadeWith,
+    planned: Sequence[PlannedChapter],
+    verdict: BookVerdict,
+    *,
+    owned: Collection[str],
+    fingerprint: Callable[[int], str | None],
+) -> Iterator[ChapterJudgement]:
+    """Each chapter of `planned`, in order: taken as it is, spoken again, or new; never
+    refuses. A chapter is taken as it is when the record's chapters were made with this
+    run's settings (`made`) and an entry of the record for it has its number and exactly
+    its files, every one of them in `owned` (the names still the job's own), and the
+    fingerprint `fingerprint(index)` gives. Of two such entries, which only a hand writes,
+    the later is taken.
+
+    `fingerprint` is asked only for a chapter whose number and files match, once: it times
+    the chapter from the chunk cache, the slowest step, and gives None when a chunk it times
+    is not there. Which sentences it leaves out of the timing is the asker's (#1523): the
+    audio job none, so a rerun tries a sentence the voice could not speak again and makes
+    its chapter again; the finished check those the record lists as skipped, timing the
+    chapter as it was made (#1252). One chapter at a time: an asker that needs them all
+    taken stops at the first that is not."""
+    entries: dict[int, list[PlayableChapter]] = {}
+    for entry in record.chapters if record is not None else ():
+        entries.setdefault(entry.index, []).append(entry)
+    same = record is not None and record.settings == made.key
+    own = set(owned)
+    for chapter in planned:
+        noted = entries.get(chapter.index, [])
+        taken = None
+        if same:
+            matching = [
+                e
+                for e in noted
+                if e.number == chapter.number
+                and {f.name for f in e.files} == chapter.files
+                and chapter.files <= own
+            ]
+            if matching:
+                printed = fingerprint(chapter.index)
+                taken = next((e for e in reversed(matching) if e.fingerprint == printed), None)
+        if taken is not None:
+            yield ChapterJudgement(chapter.index, ChapterVerdict.TAKEN, taken)
+        elif noted and verdict is not BookVerdict.FRESH:
+            yield ChapterJudgement(chapter.index, ChapterVerdict.AGAIN)
+        else:
+            yield ChapterJudgement(chapter.index, ChapterVerdict.NEW)
