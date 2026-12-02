@@ -25,11 +25,11 @@ from sci2audio.app.capture_export import (
     file_stem,
     reference_of,
 )
+from sci2audio.app.placing import finder
 from sci2audio.core import Capture
 from sci2audio.web.captures import CapturingOff, captures_or_off
 from sci2audio.web.i18n import Strings
 from sci2audio.web.library import read_about
-from sci2audio.web.markers import finder
 from sci2audio.web.player import PlayerError, load_document
 from sci2audio.web.state import Listening, ServerState
 

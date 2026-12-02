@@ -21,13 +21,12 @@ from web_helpers import markers_text
 
 from sci2audio.app import files
 from sci2audio.app.captures import CAPTURES, MARKERS, write_captures
+from sci2audio.app.placing import Placed, clashes, holder, locate, place
+from sci2audio.app.sentences import sentence_map, sentence_starts
 from sci2audio.core import Anchor, Capture, CaptureFile, CaptureType, Document
 from sci2audio.output import ReadAlong
 from sci2audio.testing.documents import make_document
 from sci2audio.web.captures import CaptureBook, CapturingOff, captures_or_off
-from sci2audio.web.markers import locate
-from sci2audio.web.placing import Placed, clashes, holder, place
-from sci2audio.web.player import sentence_map, sentence_starts
 
 CUT = "Before it. A long sentence, cut at its comma, and once more here. After it."
 OTHER = "Not read here. Nor this."

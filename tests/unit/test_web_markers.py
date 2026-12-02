@@ -35,6 +35,7 @@ from web_helpers import (
 )
 
 from sci2audio.app import files
+from sci2audio.app import placing as module
 from sci2audio.app.captures import (
     CAPTURES,
     MARKERS,
@@ -43,14 +44,14 @@ from sci2audio.app.captures import (
     peek_captures,
     peek_carry_over,
 )
+from sci2audio.app.placing import State, locate
+from sci2audio.app.sentences import sentence_map
 from sci2audio.core import Anchor, Capture, CaptureType, Document, Span, apply_edits
 from sci2audio.testing.documents import make_document
 from sci2audio.textprep import cut_utterances
-from sci2audio.web import markers as module
 from sci2audio.web.captures import CarryOverUnsaved
 from sci2audio.web.captures import load as captures_load
-from sci2audio.web.markers import State, count_captures, locate
-from sci2audio.web.player import sentence_map
+from sci2audio.web.markers import count_captures
 
 DOC = "0123456789abcdef"
 FIRST = "It fell by twelve points on early shifts."

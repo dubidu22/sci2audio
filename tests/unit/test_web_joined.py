@@ -18,9 +18,9 @@ from web_helpers import (  # noqa: F401 - fixture
 )
 
 from sci2audio.app.captures import read_captures
+from sci2audio.app.placing import locate as place_in
 from sci2audio.core import CaptureType, Span
 from sci2audio.web.captures import CaptureBook
-from sci2audio.web.markers import locate as place_in
 from sci2audio.web.player import load_document, locate, read_audio_record
 
 pytestmark = pytest.mark.usefixtures("offline")
