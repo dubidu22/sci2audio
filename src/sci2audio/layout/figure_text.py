@@ -39,7 +39,7 @@ from typing import TypeGuard
 
 from sci2audio.core import Block, BlockKind, Box
 from sci2audio.layout.captions import opens_caption
-from sci2audio.layout.geometry import boxed, holds, minor, same_row
+from sci2audio.layout.geometry import boxed, held_by_one, minor, same_row
 from sci2audio.layout.rows import Row, RowRules, sentence_end
 
 
@@ -334,14 +334,14 @@ class _Finder:
         """The labels of each figure that opens its column, by id: the rows read right after
         it in the column under it that lie on it (`_label` with no reach). Not if the next
         row read in that column lies on it too (running text on a shaded box), a single
-        graphic of it holds them all and they are set as lines of text (`_lines_of_text`: a
-        background or a frame, drawn or printed as a picture, D-840, #1046), or it is lines
-        or a mark only (`geometry.minor`). A graphic holding rows that are no lines of text
-        is a chart, drawn as one path or printed as an image (#1017, #1043). Without this,
-        the paragraph of the column before goes on in them (#932). They stay text: without a
-        caption, a figure at a column's top is not told from a table with a shaded head,
-        whose cells are read. A figure whose rows the gutter's rule judged
-        (`_gutter_figures`) is left as that rule has it."""
+        graphic of it holds them all (`held_by_one`) and they are set as lines of text
+        (`_lines_of_text`: a background or a frame, drawn or printed as a picture, D-840,
+        #1046), or it is lines or a mark only (`geometry.minor`). A graphic holding rows that
+        are no lines of text is a chart, drawn as one path or printed as an image (#1017,
+        #1043). Without this, the paragraph of the column before goes on in them (#932). They
+        stay text: without a caption, a figure at a column's top is not told from a table
+        with a shaded head, whose cells are read. A figure whose rows the gutter's rule
+        judged (`_gutter_figures`) is left as that rule has it."""
         units = self.units
         body = self.rules.body
         mark, thin = self.settings.mark_height * body, self.settings.line_width * body
@@ -376,7 +376,7 @@ class _Finder:
             rest = units[end] if end < len(units) else None
             if isinstance(rest, Row) and _column(rest) == column and _meets(rest.box, box):
                 continue
-            held = any(all(holds(g, r.box) for r in labels) for g in unit.graphics)
+            held = held_by_one(unit.graphics, [row.box for row in labels])
             if not held or not self._lines_of_text(labels):
                 found |= {id(row) for row in labels}
         return found

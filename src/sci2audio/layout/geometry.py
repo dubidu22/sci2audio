@@ -54,6 +54,13 @@ def holds(outer: Box, inner: Box) -> bool:
     )
 
 
+def held_by_one(graphics: Iterable[Box], rows: Sequence[Box]) -> bool:
+    """True if one of the graphics holds every row (`holds`): text a single graphic holds
+    all of may be a background or a frame around it, which is no figure's (D-840). Both the
+    column-top rule (`figure_text`) and the graphics pass's own label rule (#55) ask it."""
+    return any(all(holds(graphic, row) for row in rows) for graphic in graphics)
+
+
 def minor(boxes: Sequence[Box], mark: float, width: float) -> bool:
     """True for graphics read as one that are lines only, each at most `width` thick (a
     rule, a frame, arrows, a fraction bar), or no taller than `mark` together (an icon): a
