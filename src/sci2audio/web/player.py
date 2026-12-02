@@ -422,7 +422,7 @@ def read_position(
 def continued_position(
     work: Path,
     document_id: str,
-    stamps: Collection[str],
+    stamps: tuple[str, ...],
     bounds: Bounds,
     place: Callable[[int], int | None],
 ) -> Position | None:
@@ -463,7 +463,7 @@ def recorded_position(work: Path, document_id: str, stamp: str) -> Position | No
     return kept_position(work, document_id, _stamps(work, stamp))
 
 
-def kept_position(work: Path, document_id: str, stamps: Collection[str]) -> Position | None:
+def kept_position(work: Path, document_id: str, stamps: tuple[str, ...]) -> Position | None:
     """`recorded_position` with the audiobook's stamps already known (`Audiobook.stamps`,
     #1532): a page that asked the audiobook object reads no chapter record for them. None
     without a stamp: no position can be this audiobook's."""
