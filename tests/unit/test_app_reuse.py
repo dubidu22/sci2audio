@@ -933,8 +933,9 @@ def test_the_chapter_judgement(
     expected: list[tuple[int, ChapterVerdict]],
     asked: list[int],
 ) -> None:
-    lookup = Lookup(kwargs.pop("prints", None))
-    assert each(record, plan, verdict, lookup, **kwargs) == expected
+    options = {k: v for k, v in kwargs.items() if k != "prints"}
+    lookup = Lookup(kwargs.get("prints"))
+    assert each(record, plan, verdict, lookup, **options) == expected
     assert lookup.asked == asked
 
 
@@ -966,8 +967,9 @@ def test_each_chapter_as_the_audio_job_asks_after_the_whole_book(
     kwargs: dict[str, Any],
     expected: list[tuple[int, ChapterVerdict]],
 ) -> None:
-    owned = kwargs.pop("owned", own_files(record))
-    whole = judge(record, chosen, owned=owned, **kwargs)
+    owned = kwargs.get("owned", own_files(record))
+    options = {k: v for k, v in kwargs.items() if k != "owned"}
+    whole = judge(record, chosen, owned=owned, **options)
     plan = planned(*(whole.chapters or chosen))
     kept = kept_files(record, THIS_RUN, whole.verdict, owned)
     judged = judge_chapters(record, THIS_RUN, plan, whole.verdict, owned=kept, fingerprint=Lookup())

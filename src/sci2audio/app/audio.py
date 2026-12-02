@@ -894,13 +894,11 @@ class _BookPlan:
 
         return fingerprint
 
-    def spoken(self, work: Path, index: int, keys: Collection[str] | None) -> list[Spoken]:
+    def spoken(self, work: Path, index: int, keys: Collection[str]) -> list[Spoken]:
         """Chapter `index`'s spoken chunks, timed from their cached files; `keys` the chunks
-        with audio (None: every chunk, all of which must be cached)."""
+        with audio, all of which must be cached."""
         chunks = self.chunks[index]
-        durations = {
-            c.key: _cached_duration(work / c.file) for c in chunks if keys is None or c.key in keys
-        }
+        durations = {c.key: _cached_duration(work / c.file) for c in chunks if c.key in keys}
         _, spoken = assemble(AudioPlan(chunks, ()), durations, self.titles)
         return spoken
 
