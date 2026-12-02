@@ -80,8 +80,8 @@ def test_the_main_flow(signed_in: Page, live: Live) -> None:
     page.get_by_role("switch", name=re.compile("^Citations")).uncheck()
     expect(page.locator("#changed")).to_be_visible()
     update(page)
-    expect(page.locator("#counts-citations")).to_contain_text("0 heard")
-    expect(page.locator("#counts-citations")).to_contain_text("1 switched off")
+    # the counts name only those that are not zero (#1513)
+    expect(page.locator("#counts-citations")).to_have_text("1 switched off")
     expect(page.get_by_role("switch", name=re.compile("^Citations"))).not_to_be_checked()
 
     # back on, and its chapter not chosen: listed as not spoken (UC-03, D-100)

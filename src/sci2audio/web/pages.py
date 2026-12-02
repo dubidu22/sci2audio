@@ -616,7 +616,7 @@ class CategoryView:
     id: str
     label: str
     on: bool
-    counts: dict[str, int]
+    counts: str  # the counts that are not zero, in the page's words (#1513)
     rows: list[EditRow]
     total: int
 
@@ -667,6 +667,29 @@ def _row(edit: Mapping[str, Any], chapters: Mapping[Any, Any], s: Strings) -> Ed
     )
 
 
+def _counts(count: Mapping[str, Any], s: Strings) -> str:
+    """A kind's counts that are not zero: four zeros beside every kind hid the few numbers
+    that say something (#1513)."""
+    applied, not_spoken, set_aside, switched_off = (
+        int(count.get(key, 0)) for key in ("applied", "not_spoken", "set_aside", "switched_off")
+    )
+    parts = [
+        s("check.count_applied", n=applied) if applied else "",
+        s("check.count_not_spoken", n=not_spoken) if not_spoken else "",
+        s("check.count_set_aside", n=set_aside) if set_aside else "",
+        s("check.count_switched_off", n=switched_off) if switched_off else "",
+    ]
+    parts = [part for part in parts if part]
+    return ", ".join(parts) or s("check.count_none")
+
+
+def _fold_open(empty: Iterable[CategoryView]) -> bool:
+    """Whether the fold of kinds without a change starts open: a kind the person switched
+    away from its default is never behind a closed line (#1513)."""
+    usual_off = {str(category) for category in DEFAULT_SWITCHED_OFF}
+    return any(view.on == (view.id in usual_off) for view in empty)
+
+
 def _categories(
     report: Mapping[str, Any] | None, switched_off: Iterable[str], s: Strings
 ) -> list[CategoryView]:
@@ -684,10 +707,7 @@ def _categories(
                 id=str(category),
                 label=s.table.get(f"category.{category}", category.label),
                 on=str(category) not in off,
-                counts={
-                    key: int(count.get(key, 0))
-                    for key in ("applied", "not_spoken", "set_aside", "switched_off")
-                },
+                counts=_counts(count, s),
                 rows=rows,
                 total=len(mine),
             )
@@ -1031,9 +1051,11 @@ def making_card(
         "resume": False,  # the again button reads Resume: a paused job
         # a chapter of it can be listened to (#723, #724)
         "playable": bool(progress.get("playable")),
+        # the card's heading says its state; "Making" stayed above a finished book (#1513)
+        "heading": s("making.title_stopped"),
     }
     if view["state"] == "running":
-        card.update(_running_lines(s, progress))
+        card.update(_running_lines(s, progress), heading=s("making.title"))
         return card
     where, number = _stopped_in(progress)
     chapters = int(progress.get("chapters") or 0)
@@ -1045,12 +1067,14 @@ def making_card(
             card.update(
                 title=s("making.paused"), kept=s("making.kept_none"), segments=[], resume=True
             )
+            card.update(heading=s("making.title_paused"))
         elif not cache:
             card.update(title=s("making.cancelled"), kept="", segments=[])
         else:
             title = s("making.paused_at", n=number) if where == "chapter" else s("making.paused")
             kept = s("making.kept_sentences", done=done, n=total) if total else ""
             card.update(title=title, kept=kept, segments=_segments(chapters, number), resume=True)
+            card.update(heading=s("making.title_paused"))
     elif view["state"] == "failed" and not card["exists"] and not card["changed"]:
         titles = {
             "chapter": lambda: s("making.failed_in", n=number),
@@ -1075,6 +1099,7 @@ def making_card(
     elif view["state"] == "done":
         folder = view["files"][0]["folder"] if view["files"] else ""
         card.update(
+            heading=s("job.done_title"),
             skipped=progress.get("skipped", []),
             folder=folder,
             renamed=_renamed(document, _report(document), Path(folder), view["files"])
@@ -1168,7 +1193,6 @@ def _prepare(
         if last is not None and last.state is JobState.FAILED and not analysing
         else None
     )
-    plan = download_plan()
     chosen_voice = _document_voice(saved.voice, _text_language(report))
     installed = _installed(state)
     about = read_about(found.folder)
@@ -1180,6 +1204,7 @@ def _prepare(
     ordered, chosen = _chapter_order(chapters, report_settings.get("chapters"))
     made = _made_chapters(state, found.id, chapters)
     card = None if job is None else making_card(state, s, job, found)
+    kinds = _categories(report, switched_off, s)
     # the switch shows only while a plugin is loaded (#688, ruled at triage); like the
     # language it starts from this document's report and is never saved (D-521). With no
     # plugin loaded the page and its jobs leave it out and read as before
@@ -1233,7 +1258,9 @@ def _prepare(
         analysing=analysing,
         analysis_job=current.id if analysing and current is not None else None,
         failed=failed,
-        categories=_categories(report, switched_off, s),
+        categories=[view for view in kinds if view.total],
+        kinds_empty=[view for view in kinds if not view.total],
+        kinds_empty_open=_fold_open(view for view in kinds if not view.total),
         chapters=chapters,
         ordered_chapters=ordered,
         chosen_chapters=len(shown["chapters"]),
@@ -1242,7 +1269,6 @@ def _prepare(
         heard=spoken,
         shown=json.dumps(shown),
         voices=_voice_options(chosen_voice, s),
-        licences=" ".join(dict.fromkeys(plan.licences)),
         voice_installed=bool(installed),  # some voice: the preview works
         # the voice a job on this text uses (D-469) has its files: making can start (D-468)
         job_voice_installed=voice_pack(chosen_voice) in installed,

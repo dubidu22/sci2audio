@@ -143,6 +143,53 @@ def test_the_document_page_shows_the_report_with_switches_and_chapters(
     assert re.search(r'id="letter-pace-slower" name="letter-pace" value="slower">', page)
 
 
+def test_the_kinds_of_change_this_text_has_none_of_are_folded_away(
+    server: tuple[FastAPI, Any],
+) -> None:
+    """#1513: a kind with no change in this text is still a switch, inside one closed line;
+    a kind with changes says only the counts that are not zero."""
+    client = client_of(server)
+    page = client.get(f"/documents/{analysed(client)['id']}").text
+    fold = re.search(r'<details class="cats-empty" id="kinds-empty">(.*?)</details>', page, re.S)
+    assert fold
+    inside = fold[1]
+    folded = re.findall(r'id="category-([a-z-]+)" name="category"', inside)
+    assert folded
+    assert "citations" not in folded  # the paper has one
+    assert f"<span>{len(folded)} kinds of change that change nothing in this text</span>" in inside
+    assert inside.count(">nothing in this text</span>") == len(folded)
+    assert len(re.findall(r'name="category" value=', page)) == len(Category)
+    assert re.search(r'id="counts-citations">1 heard</span>', page)
+    assert "0 heard" not in page
+    assert "0 set aside" not in page
+    client.cookies.set("sci2audio-language", "de")
+    german = client.get(f"/documents/{analysed(client)['id']}").text
+    line = f"<span>{len(folded)} Arten von Änderung, die in diesem Text nichts ändern</span>"
+    assert line in german
+    assert re.search(r'id="counts-citations">1 hörbar</span>', german)
+
+
+def test_a_folded_kind_switched_away_from_its_default_opens_the_fold(
+    server: tuple[FastAPI, Any],
+) -> None:
+    """#1513: a choice the person made is never hidden behind a closed line."""
+    client = client_of(server)
+    doc = analysed(client, {"switched_off": ["footnote-texts", "links"]})
+    page = client.get(f"/documents/{doc['id']}").text
+    assert '<details class="cats-empty" id="kinds-empty" open>' in page
+
+
+def test_the_voice_step_names_where_the_licences_are(server: tuple[FastAPI, Any]) -> None:
+    """#1513: the licence text of the voice files is on the Voices page, not in step 2."""
+    client = client_of(server)
+    page = client.get(f"/documents/{analysed(client)['id']}").text
+    assert (
+        '<p class="hint" id="voice-licence">Licences of the voice files: '
+        '<a href="/voice">on the Voices page</a></p>'
+    ) in page
+    assert "Apache License" not in page
+
+
 def test_the_letter_pace_starts_from_the_saved_one(server: tuple[FastAPI, Any]) -> None:
     client = client_of(server)
     assert client.put("/api/v1/settings", json={"letter_pace": "slowest"}).status_code == 200
@@ -365,7 +412,11 @@ def test_the_voice_step_once_the_voice_is_installed(
     assert "Heart, American English, female (default)" in page
     assert "George, British English, male" in page
     assert page.index("(default)") < page.index("George")  # the default voice first
-    assert "Kokoro-82M model and voices by hexgrad: Apache License 2.0." in page
+    # the licence text is on the Voices page, which step 2 links to (#1513)
+    assert '<a href="/voice">on the Voices page</a>' in page
+    assert (
+        "Kokoro-82M model and voices by hexgrad: Apache License 2.0." in client.get("/voice").text
+    )
 
 
 def test_a_german_text_starts_with_the_german_voice(

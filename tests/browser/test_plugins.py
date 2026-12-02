@@ -34,8 +34,9 @@ def test_the_plugin_switch_works_by_keyboard_and_passes_axe(signed_in: Page, liv
     switch = page.get_by_role("switch", name="Run without text-step plugins")
     expect(switch).not_to_be_checked()
     check_axe(page, "document page with the plugin switch")
-    # reached with Tab from the control before it, the last category's switch
-    page.locator("ul.cats input.switch").last.focus()
+    # reached with Tab from the control before it: the closed line of the kinds of change
+    # this paper has none of (#1513)
+    page.locator("#kinds-empty summary").focus()
     page.keyboard.press("Tab")
     expect(switch).to_be_focused()
     page.keyboard.press("Space")

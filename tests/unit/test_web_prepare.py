@@ -435,6 +435,7 @@ def test_the_card_while_the_job_runs_and_once_paused(tmp_path: Path) -> None:
         assert '<h1 id="document-title"' in page  # an audio job's page is Prepare (#391)
         running = card(page)
         assert 'data-state="running"' in running
+        assert '<h2 id="making-title">Making the audiobook</h2>' in running
         assert f'data-cancel="/api/v1/jobs/{job}/cancel"' in running
         assert '<strong id="job-chapter">Speaking chapter 1 of 2</strong>' in running
         assert "1 of 4 sentences" in running
@@ -455,6 +456,7 @@ def test_the_card_while_the_job_runs_and_once_paused(tmp_path: Path) -> None:
     paused = card(client.get(f"/jobs/{job}").text)
     assert 'data-state="cancelled"' in paused
     assert re.search(r'<h3 id="result"[^>]*>Paused in chapter [12]\.</h3>', paused), paused
+    assert '<h2 id="making-title">The audiobook is paused</h2>' in paused  # #1513
     assert re.search(r"[12] of 4 sentences are spoken and kept\.", paused)
     assert "Resume" in paused
     assert re.search(r"Free the speech cache \([^)]+\)", paused)
@@ -692,7 +694,13 @@ def test_the_card_once_done(tmp_path: Path) -> None:
     job = start(client, doc["id"])
     assert wait(client, job)["state"] == "done"
     done = card(client.get(f"/jobs/{job}").text)
-    assert re.search(r'<h3 id="result"[^>]*>Your audiobook is ready</h3>', done)
+    # the card's own heading says it, and nothing above it still says "Making" (#1513)
+    assert (
+        '<h2 id="making-title"><span id="result" tabindex="-1">Your audiobook is ready</span></h2>'
+        in done
+    )
+    assert ">Making the audiobook<" not in done
+    assert "<title>Your audiobook is ready: " in client.get(f"/jobs/{job}").text
     assert f'href="/documents/{doc["id"]}/listen"' in done
     # the chapters' files; the whole book is built on request from Listen (#725)
     assert re.search(r"paper - 01 [^<]*\.mp3", done)
