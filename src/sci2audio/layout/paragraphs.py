@@ -49,7 +49,6 @@ from __future__ import annotations
 
 import itertools
 import re
-from dataclasses import replace
 
 from sci2audio.core import Block, BlockKind, Box, Part, TextLine, TextRun
 from sci2audio.layout.captions import opens_caption
@@ -93,6 +92,10 @@ _NUMBER = re.compile(
     r"\d[\d.,]*(?:\s*(?:[\d.,()\[\]%±/+-]"
     rf"|(?<![^\W\d_])(?!(?:{_JOINING})\b)[^\W\d_]{{1,3}}\b))*"
 )
+# what the paragraph builder emits: a paragraph's block, or a held unit as the slot of its
+# block: a figure's labels are known only when every contingent run has settled, so its
+# block is made once, at the end (#1551)
+_Emitted = Block | Held
 
 
 def rows_of(
@@ -477,17 +480,18 @@ class Paragraphs:
     text in the paragraph's size, or a heading, ends the wait.
 
     Which rows are a figure's text is decided before (`figure_text`): the builder joins
-    running text, and only settles each contingent run when it reaches it (`_settle`).
+    running text, and only settles each contingent run when it reaches it (`_settle`). A
+    figure goes out as a slot, filled with its labels when all runs have settled (`_fill`).
     """
 
     def __init__(self, units: list[Unit], rules: RowRules, text: FigureText) -> None:
         self.settings = rules.settings
         self.units = units
-        self.out: list[Block] = []
+        self.out: list[_Emitted] = []
         self.open: list[Row] = []  # the paragraph being read
-        self.waiting: list[Block] = []  # figures and furniture met while it is open
+        self.waiting: list[_Emitted] = []  # figures and furniture met while it is open
         self.aside: list[Row] = []  # an interrupted paragraph
-        self.held: list[Block] = []  # the interruption, in order: it follows the paragraph
+        self.held: list[_Emitted] = []  # the interruption, in order: it follows the paragraph
         self.marks: set[int] = set()  # marks drawn in a waiting paragraph's lines, by id
         self.figure = False  # a figure came since the last row
         self.marked = False  # the interruption holds a figure or smaller letters
@@ -504,32 +508,30 @@ class Paragraphs:
         """Settles the contingent run that starts at the row, if one does, by the one
         question it asks: would the row, read as any other, set a paragraph aside (#958)?
         If the run is its figure's text, its labels are read into the figure's block, as
-        after a sentence end, and the paragraph open there ends at the figure, as it would
-        at the first of them (#1017), unless the run waits for it (`Contingent.ends_paragraph`,
-        #1044, #61)."""
+        after a sentence end (`_fill`), and the paragraph open there ends at the figure, as
+        it would at the first of them (#1017), unless the run waits for it
+        (`Contingent.ends_paragraph`, #1044, #61)."""
         run = self.text.run(row)
+        if run is None:
+            return
         after_float = self.figure and opens_caption(row.pieces[0])
-        if run is None or not run.joins(self._sets_aside(row, after_float)):
+        if not run.joins(self._sets_aside(row, after_float)):
             return
         self.settled.add(id(row))
         if not run.labels:
             return
         self.rules = self.rules.skipping(self.text.labelled(self.settled))
-        held = _with_labels(run.figure, list(run.labels), self.settings).block
-        # the figure came before its labels, so it has gone out or waits already
-        for blocks in (self.waiting, self.held, self.out):
-            blocks[:] = [held if b is run.figure.block else b for b in blocks]
         if run.ends_paragraph(bool(self.open) and hyphen_end(self.open[-1])):
             self._finish()
 
     def blocks(self) -> list[Block]:
         for unit in self.units:
             if isinstance(unit, Held):
-                if self.text.ends_paragraph(unit):
+                if self.text.between_paragraphs(unit):
                     self._finish()
                     if self.aside:
                         self._release()
-                self._hold(self._with_labels(unit))
+                self._hold(unit)
                 continue
             self._settle(unit)
             if self.text.role(unit, self.settled) is Role.LABEL:
@@ -539,11 +541,15 @@ class Paragraphs:
         self._finish()
         if self.aside:
             self._release()
-        return self.out
+        return [self._fill(emitted) for emitted in self.out]
 
-    def _with_labels(self, unit: Held) -> Held:
-        labels = self.text.labels_of(unit, self.settled)
-        return _with_labels(unit, list(labels), self.settings) if labels else unit
+    def _fill(self, emitted: _Emitted) -> Block:
+        """The block that goes out in the slot: a figure with the labels read into it, once
+        every contingent run has settled."""
+        if isinstance(emitted, Block):
+            return emitted
+        labels = self.text.labels_of(emitted, self.settled)
+        return _with_labels(emitted.block, list(labels), self.settings) if labels else emitted.block
 
     def _take(self, row: Row) -> None:
         # a caption right after a float (a formula across the page, #34) starts afresh
@@ -597,23 +603,23 @@ class Paragraphs:
         printed: it ends the open paragraph, unless the paragraph runs on from an earlier
         page and the formula stands at this page's top (#34). A mark drawn in a line waits
         too, but is no figure (#163)."""
-        block = unit.block
+        kind = unit.block.kind
         if unit.inline and self.open:
-            self.waiting.append(block)
-            self.marks.add(id(block))
+            self.waiting.append(unit)
+            self.marks.add(id(unit))
             return
-        if self.open and block.kind is BlockKind.FORMULA and unit.page == self.open[-1].page:
+        if self.open and kind is BlockKind.FORMULA and unit.page == self.open[-1].page:
             self._finish()
-            self._emit([block])
+            self._emit([unit])
         elif self.open:
-            self.waiting.append(block)
+            self.waiting.append(unit)
             floats = (BlockKind.FIGURE, BlockKind.FORMULA)
-            self.figure |= block.kind in floats
-            self.marked |= bool(self.aside) and block.kind in floats
+            self.figure |= kind in floats
+            self.marked |= bool(self.aside) and kind in floats
         else:
-            self._emit([block])
+            self._emit([unit])
 
-    def _emit(self, blocks: list[Block]) -> None:
+    def _emit(self, blocks: list[_Emitted]) -> None:
         (self.held if self.aside else self.out).extend(blocks)
 
     def _finish(self) -> None:
@@ -628,7 +634,7 @@ class Paragraphs:
         self.aside, self.held = [], []
         self.caption = None
 
-    def _after(self, blocks: list[Block]) -> list[Block]:
+    def _after(self, blocks: list[_Emitted]) -> list[_Emitted]:
         """What waited for a paragraph, the marks drawn in its own lines first: they are
         read just after their line (#163), so a page number or a float that waited for the
         paragraph does not come between it and them and take them (liu p4, #648)."""
@@ -718,12 +724,12 @@ class Paragraphs:
         return self.text.role(row, self.settled) is Role.GUTTER
 
 
-def _with_labels(unit: Held, labels: list[Row], settings: LayoutSettings) -> Held:
-    """The figure with its labels read into its block: their text, and its graphics at its
+def _with_labels(figure: Block, labels: list[Row], settings: LayoutSettings) -> Block:
+    """The figure's block with its labels read into it: their text, and its graphics at its
     start (#932)."""
     text = _paragraph(labels, settings)
-    graphics = tuple(Part(p.item) for p in unit.block.parts)
-    return replace(unit, block=Block(BlockKind.FIGURE, text.text, graphics + text.parts))
+    graphics = tuple(Part(p.item) for p in figure.parts)
+    return Block(BlockKind.FIGURE, text.text, graphics + text.parts)
 
 
 def _paragraph(rows: list[Row], settings: LayoutSettings) -> Block:

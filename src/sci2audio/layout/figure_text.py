@@ -34,6 +34,7 @@ import itertools
 from collections.abc import Mapping, Set
 from dataclasses import dataclass, replace
 from enum import Enum
+from types import MappingProxyType
 from typing import TypeGuard
 
 from sci2audio.core import Block, BlockKind, Box
@@ -112,10 +113,12 @@ class FigureText:
         contingent: Mapping[int, Contingent],
     ) -> None:
         self.gutter = frozenset(gutter)  # a gutter figure's text that is no label (a caption)
-        self.labels = labels  # read into a figure's block, by the figure's id
+        # read into a figure's block, by the figure's id
+        self.labels: Mapping[int, tuple[Row, ...]] = MappingProxyType(dict(labels))
         self.between = frozenset(between)  # gutter figures read between two paragraphs
         self.apart = frozenset(apart)  # the labels of figures at a column's top
-        self.contingent = contingent  # by the id of the run's first row
+        # by the id of the run's first row
+        self.contingent: Mapping[int, Contingent] = MappingProxyType(dict(contingent))
         self._folded = frozenset(id(row) for rows in labels.values() for row in rows)
         self._runs = {id(row): first for first, run in contingent.items() for row in run.rows}
         self._figures = {id(run.figure): first for first, run in contingent.items()}
@@ -159,9 +162,10 @@ class FigureText:
         first = self._figures.get(id(figure))
         return self.contingent[first].labels if first is not None and first in settled else ()
 
-    def ends_paragraph(self, figure: Held) -> bool:
-        """True if the paragraph open where the figure is read ends at it: a gutter figure
-        after a row that ends a sentence, as it would at its labels (#905, #932)."""
+    def between_paragraphs(self, figure: Held) -> bool:
+        """True if the figure is read between two paragraphs, the one open where it is read
+        ending at it: a gutter figure after a row that ends a sentence, as it would at its
+        labels (#905, #932)."""
         return id(figure) in self.between
 
     def labelled(self, settled: Set[int]) -> set[int]:
