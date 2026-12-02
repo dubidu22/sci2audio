@@ -1470,3 +1470,38 @@ def test_a_job_page_loads_the_settings_once_and_reads_each_record_once(
     assert bench.client.get(f"/jobs/{script.id}").status_code == 200
     read = {name: opened[work / name] for name in RECORDS}
     assert (opened[bench.config.config_file], read) == (1, dict.fromkeys(RECORDS, 1))
+
+
+def test_an_audiobook_heard_for_a_moment_is_not_started_in_the_rail_as_in_its_row(
+    server: tuple[FastAPI, Any],
+) -> None:
+    """#1613: a few seconds of a long audiobook round down to 0 %. The row then says "Not
+    started"; the rail said "0 % listened" of the same audiobook, because it asked the
+    fraction and the row the rounded number. From 1 % on both give the number."""
+    client = client_of(server)
+    _app, config = server
+    one = upload(client, pdf_bytes("One."), "one.pdf")["id"]
+    two = upload(client, pdf_bytes("Two."), "two.pdf")["id"]
+    length = 68 * 60
+    # the helper names every audiobook's files alike: the two share them and so their stamp
+    stamp = audiobook(config.work_root / one, config.output_folder, one, duration=length)
+    assert audiobook(config.work_root / two, config.output_folder, two, duration=length) == stamp
+    opened_at(config, one, 1_700_000_000)
+    opened_at(config, two, 1_700_000_100)
+
+    def heard(seconds: float) -> tuple[str, str]:
+        write_position(config.work_root / one, one, stamp, Position(0, seconds))
+        # the other audiobook is the one to continue, so this one stands among the recent
+        write_position(config.work_root / two, two, stamp, Position(0, 192.0))
+        page = client.get("/").text
+        item = re.search(rf'<a href="/documents/{one}/listen" class="recent".*?</a>', page, re.S)
+        assert item is not None, rail_of(page)
+        return row_of(page, one), item[0]
+
+    row, item = heard(5.0)
+    assert "Not started" in row
+    assert '<span class="m">Not started</span>' in item
+    assert f"{NBSP}% listened" not in item
+    row, item = heard(0.02 * length)
+    assert f"2{NBSP}% listened" in row
+    assert f'<span class="m">2{NBSP}% listened</span>' in item

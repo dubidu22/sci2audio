@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 import errno
 import hashlib
+import html
 import itertools
 import json
 import os
@@ -59,6 +60,7 @@ from sci2audio.testing.documents import make_document
 from sci2audio.textprep import BUILT_IN_STEPS, Category, Stage, StepContext, TextStep, unspoken
 from sci2audio.voices import EngineError
 from sci2audio.web import audiobook, create_app, player
+from sci2audio.web.library import ABOUT, About, write_about
 from sci2audio.web.player import (
     MAX_INDENT,
     AudioRecord,
@@ -1396,3 +1398,26 @@ def test_a_plugin_installed_after_the_audiobook_shows_no_edit(tmp_path: Path) ->
     page = program(after, config).get(f"/documents/{made['doc']['id']}/listen").text
     assert "Salt &amp; pepper" in page
     assert '<span class="said"' not in page
+
+
+@pytest.mark.parametrize(("language", "word"), [("en", "Listen"), ("de", "Anhören")])
+def test_the_listen_tab_is_named_by_the_documents_title_as_prepare_is(
+    tmp_path: Path, language: str, word: str
+) -> None:
+    """#1613: Prepare named the tab by the document's title and Listen by its file name, so
+    the tab changed its name between the two pages of one document. Both use the title, and
+    the file name where the document has none."""
+    client, config = server(tmp_path)
+    doc = make(client)["doc"]["id"]
+    client.cookies.set("sci2audio-language", language)
+
+    def tab(path: str) -> str:
+        found = re.search(r"<title>(.*?)</title>", client.get(path).text, re.S)
+        assert found is not None
+        return html.unescape(found[1])
+
+    write_about(work_of(config, doc), About("Sleep & reaction time"))
+    assert tab(f"/documents/{doc}/listen") == f"{word}: Sleep & reaction time · sci2audio"
+    assert ": Sleep & reaction time · sci2audio" in tab(f"/documents/{doc}")
+    (work_of(config, doc) / ABOUT).unlink()
+    assert tab(f"/documents/{doc}/listen") == f"{word}: paper.pdf · sci2audio"
