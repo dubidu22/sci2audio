@@ -713,3 +713,42 @@ def test_the_dock_never_hides_the_page(signed_in: Page, live: Live) -> None:
             )
             assert covered == "", f"{where}: {covered}"
     page.set_viewport_size({"width": 1280, "height": 720})
+
+
+def test_every_slider_is_a_target_24_px_high(signed_in: Page, live: Live) -> None:
+    """#1588 (WCAG 2.2, SC 2.5.8): the timeline was a strip 14 px high and the speed sliders
+    16 px, which axe does not report. The box grows, what is seen stays: the track is on the
+    dock's top edge, and the dock's buttons are not under the box."""
+    page = signed_in
+    document = make_audiobook(page, live)
+    wait_for_seek(page)
+    heights = """() => [...document.querySelectorAll('input[type=range]')]
+        .map((slider) => slider.getBoundingClientRect())
+        .filter((box) => box.width > 0)
+        .map((box) => box.height)"""
+    assert page.evaluate(heights), "the player has its timeline"
+    assert all(height >= 24 for height in page.evaluate(heights)), page.evaluate(heights)
+    looks = page.evaluate(
+        """() => {
+            const box = (id) => document.getElementById(id).getBoundingClientRect();
+            const [line, dock, play] = [box('timeline'), box('dock'), box('play')];
+            return {x: line.x, width: line.width, middle: line.y + line.height / 2,
+                    edge: dock.top, bottom: line.bottom, play: play.top};
+        }"""
+    )
+    assert abs(looks["middle"] - looks["edge"]) <= 1, f"the track left the dock's edge: {looks}"
+    assert looks["bottom"] <= looks["play"], f"the timeline covers the play button: {looks}"
+    length = float(page.locator("#timeline").get_attribute("max") or 0)
+    for share, off in ((0.5, -10), (0.25, 10)):
+        page.mouse.click(looks["x"] + looks["width"] * share, looks["middle"] + off)
+        page.wait_for_function(
+            "(to) => Math.abs(Number(document.getElementById('timeline').value) - to) < to / 5",
+            arg=length * share,
+        )
+    page.locator("#play").click()
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    page.locator("#play").click()
+    for path in (f"/documents/{document}", "/settings"):
+        page.goto(live.url + path)
+        assert page.evaluate(heights), f"{path} has a speed slider"
+        assert all(height >= 24 for height in page.evaluate(heights)), path
