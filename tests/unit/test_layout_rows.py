@@ -3,21 +3,15 @@ by hand, without building a document. Rows are 10 point lines in the left column
 two-column page of `test_layout`."""
 
 import pytest
-from test_layout import GUTTER, LEFT, MIDDLE, line
+from test_layout import GUTTER, LEFT, MIDDLE
+from test_layout_paragraphs import _row
 
-from sci2audio.core import Box
 from sci2audio.layout.rows import Row, ends, hyphen_end, row_rules, sentence_end
 from sci2audio.layout.settings import LayoutSettings
 
 PITCH = 14.0
 LEFT_END = MIDDLE - GUTTER / 2
 LEFT_COLUMN = (LEFT, LEFT_END)
-
-
-def _row(text: str, x0: float, y0: float, x1: float, column: tuple[float, float], page: int):
-    found = line(text, x0, y0, x1)
-    box = found.box or Box(x0, y0, x1, y0 + 10)
-    return Row((found,), box, column[0], column[1], page, 10.0, False)
 
 
 def _full(name: str, k: int) -> Row:
@@ -53,6 +47,15 @@ def test_the_rows_read_on_either_side_of_skipped_rows_are_each_other_s_neighbour
     assert skipping.earlier[id(after)] is before
     assert id(label) not in skipping.earlier
     assert id(label) not in skipping.later
+
+
+def test_the_rules_are_told_apart_by_identity() -> None:
+    """The rules hold dicts (the rows read before and after each row), so a hash over their
+    fields would fail: each is one document's value, told apart by identity."""
+    rows = [_full("a", k) for k in range(2)]
+    rules = row_rules(rows, LayoutSettings())
+    assert len({rules, rules, rules.skipping(set())}) == 2
+    assert rules != row_rules(rows, LayoutSettings())
 
 
 # Sentence ends for a figure between two columns (#945, #958)

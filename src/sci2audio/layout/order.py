@@ -151,7 +151,7 @@ def touching(boxes: list[Box], reach: float) -> list[int]:
 
 
 @dataclass
-class Reading:
+class PageOrder:
     """A page read: its elements in order, its columns, and where each column ends.
 
     `sides` gives, for an element read inside a column, the gutter on its left and on its
@@ -174,7 +174,7 @@ def reading_order(
     size: float,
     settings: LayoutSettings,
     uncounted: frozenset[str] = frozenset(),
-) -> Reading:
+) -> PageOrder:
     """The elements in reading order, and how many columns the page's running text has.
 
     A band counts for the columns if it holds a fair share of the page's text and a column
@@ -185,7 +185,7 @@ def reading_order(
     """
     wide = [e for e in elements if e.box.x1 - e.box.x0 > settings.wide * width]
     taken = {id(e) for e in wide}
-    reading = Reading([], 1, {})
+    reading = PageOrder([], 1, {})
 
     def counted(group: list[Element]) -> list[Element]:
         return [e for e in group if e.line is None or e.line.id not in uncounted]

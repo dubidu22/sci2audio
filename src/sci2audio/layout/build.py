@@ -17,6 +17,7 @@ from sci2audio.core import (
 )
 from sci2audio.layout.captions import find_captions
 from sci2audio.layout.code import body_text, find_code
+from sci2audio.layout.figure_text import Held, Unit, figure_text
 from sci2audio.layout.footnotes import find_footnotes
 from sci2audio.layout.formulas import find_formulas
 from sci2audio.layout.furniture import (
@@ -33,17 +34,15 @@ from sci2audio.layout.headings import find_headings
 from sci2audio.layout.inline_code import tag_inline_code
 from sci2audio.layout.language import choose_language
 from sci2audio.layout.lists import find_lists
-from sci2audio.layout.order import Element, Reading, by_rows, figures, reading_order
+from sci2audio.layout.order import Element, PageOrder, by_rows, figures, reading_order
 from sci2audio.layout.paragraphs import (
-    Held,
-    Unit,
+    Paragraphs,
     inline_mark,
     make_row,
-    paragraphs,
     rows_of,
     split_cells,
 )
-from sci2audio.layout.rows import Row
+from sci2audio.layout.rows import Row, row_rules
 from sci2audio.layout.settings import LayoutSettings
 from sci2audio.layout.split import read_rows
 from sci2audio.layout.tagged import build_tagged, positioned
@@ -55,8 +54,9 @@ def build_document(content: Content, settings: LayoutSettings | None = None) -> 
     Each page is read on its own: the furniture at its top edge first (running heads), then
     the text and figures in reading order, then the rest of its furniture (page numbers at
     the foot, footers, side stamps, a sidebar). Items without a position follow in the order
-    the file stores them. The text lines are then joined into paragraphs, which may run on
-    across columns and pages (`paragraphs`).
+    the file stores them. Which of the text lines are a figure's text is decided next
+    (`figure_text`), and the others are then joined into paragraphs, which may run on across
+    columns and pages (`paragraphs`).
 
     A document none of whose items has a position (EPUB, Markdown, text) is read from its
     tags instead (`tagged`, D-405).
@@ -66,7 +66,9 @@ def build_document(content: Content, settings: LayoutSettings | None = None) -> 
         return build_tagged(content, settings)
     layout = _Layout(content, settings)
     units = [unit for page in content.pages for unit in layout.units(page)]
-    blocks = paragraphs(units, settings, layout.body)
+    rules = row_rules([unit for unit in units if isinstance(unit, Row)], settings, layout.body)
+    text = figure_text(units, rules)
+    blocks = Paragraphs(units, rules, text).blocks()
     blocks = find_footnotes(blocks, content, layout.size, settings)
     columns = {
         piece.id: (unit.left, unit.right)
@@ -107,7 +109,7 @@ def columns_per_page(
     read again, once captions and figures are known (#238).
 
     With `nested`, a page column cut again into columns inside it (#32) counts as the
-    columns found in it, as `Reading.nested` gives them (#866).
+    columns found in it, as `PageOrder.nested` gives them (#866).
     """
     settings = settings or LayoutSettings()
     doc = build_document(content, settings)
@@ -172,7 +174,7 @@ class _Layout:
 
     def read(
         self, page: Page, uncounted: frozenset[str] = frozenset()
-    ) -> tuple[Reading, dict[str, FurnitureRole]]:
+    ) -> tuple[PageOrder, dict[str, FurnitureRole]]:
         """The page's text and figures in reading order, and its furniture. Lines whose ids
         are `uncounted` are read but not counted for the page's columns (#238)."""
         lines = [line for line in page.lines if line.box and line.id not in self.furniture]
@@ -249,7 +251,7 @@ class _Layout:
             holds(line, element.box) for line in lines
         )
 
-    def _edges(self, reading: Reading) -> dict[int, tuple[float, float]]:
+    def _edges(self, reading: PageOrder) -> dict[int, tuple[float, float]]:
         """The left and right edge of the column each element is read in.
 
         Each band finds its own gutters, so one column's edges differ a little from band to
