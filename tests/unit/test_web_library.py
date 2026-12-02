@@ -68,12 +68,12 @@ from web_helpers import offline as offline
 from sci2audio.app import files
 from sci2audio.app.audiobook import (
     RACY_NS,
+    AudiobookState,
     Bounds,
     Disk,
     FileMemory,
     Heard,
     Position,
-    record_file_in,
 )
 from sci2audio.app.captures import CAPTURES, MARKERS, write_captures
 from sci2audio.core import Anchor, Capture, CaptureFile, CaptureType, SourceFormat
@@ -540,9 +540,16 @@ def job(kind: JobKind, state: JobState = JobState.RUNNING, document: str = DOC) 
     return SimpleNamespace(kind=kind, state=state, document=document)
 
 
-def chip(state: Any, document: StoredDocument, got: Heard | None = None) -> str:
-    """The chip of `document` with its record file as the disk has it now."""
-    return pages._state_of(state, document, got, has_audio=record_file_in(document.folder))
+def chip(
+    state: Any,
+    document: StoredDocument,
+    got: Heard | None = None,
+    book: AudiobookState | None = None,
+) -> str:
+    """The chip of `document` with its audiobook's state as the disk has it now, or `book`."""
+    if book is None:
+        book = audiobook_of(document.folder, document.id, []).state
+    return pages._state_of(state, document, got, book=book)
 
 
 def test_every_state_has_a_chip_with_an_icon_and_a_word(tmp_path: Path) -> None:
@@ -553,20 +560,23 @@ def test_every_state_has_a_chip_with_an_icon_and_a_word(tmp_path: Path) -> None:
     document.report_file.parent.mkdir(parents=True)
     document.report_file.write_text("{}", encoding="utf-8")
     assert chip(board(), document) == "analysed"
+    # a record that can't be read is no audiobook (#1529)
     (document.folder / "audio.json").write_text("{}", encoding="utf-8")
-    assert chip(board(), document) == "ready"
+    assert chip(board(), document) == "analysed"
+    whole = AudiobookState.WHOLE
+    assert chip(board(), document, book=whole) == "ready"
     failed = job(JobKind.AUDIO, JobState.FAILED)
-    assert chip(board(None, (failed,)), document) == "failed"
+    assert chip(board(None, (failed,)), document, book=whole) == "failed"
     # only this server's latest job on this document counts
     done = job(JobKind.SCRIPT, JobState.DONE)
-    assert chip(board(None, (done, failed)), document) == "ready"
+    assert chip(board(None, (done, failed)), document, book=whole) == "ready"
     other = job(JobKind.AUDIO, JobState.FAILED, "0000000000000000")
-    assert chip(board(None, (other,)), document) == "ready"
+    assert chip(board(None, (other,)), document, book=whole) == "ready"
     voices = job(JobKind.VOICES, JobState.FAILED, None)  # type: ignore[arg-type]
-    assert chip(board(None, (voices,)), document) == "ready"
-    assert chip(board(job(JobKind.SCRIPT)), document) == "analysing"
-    assert chip(board(job(JobKind.AUDIO)), document) == "making"
-    assert chip(board(job(JobKind.AUDIO, document="0" * 16)), document) == "ready"
+    assert chip(board(None, (voices,)), document, book=whole) == "ready"
+    assert chip(board(job(JobKind.SCRIPT)), document, book=whole) == "analysing"
+    assert chip(board(job(JobKind.AUDIO)), document, book=whole) == "making"
+    assert chip(board(job(JobKind.AUDIO, document="0" * 16)), document, book=whole) == "ready"
     for language in ("en", "de"):
         s = strings(language)
         for key, (look, icon) in pages.CHIPS.items():
@@ -587,8 +597,10 @@ def test_a_part_made_book_is_partly_listenable_unless_a_job_makes_it_or_it_is_do
     assert chip(board(), document, Heard(90.0, None)) == "new"
     assert chip(board(job(JobKind.AUDIO)), document, part) == "making"
     assert chip(board(None, (job(JobKind.AUDIO, JobState.FAILED),)), document, part) == "failed"
+    # a record that can't be read is no audiobook (#1529): the chapters made still show
     (document.folder / "audio.json").write_text("{}", encoding="utf-8")
-    assert chip(board(), document, part) == "ready"
+    assert chip(board(), document, part) == "partly"
+    assert chip(board(), document, part, AudiobookState.WHOLE) == "ready"
     words = {
         "en": ("1 of 3 chapters ready", "1 of 1 chapter ready"),
         "de": ("1 von 3 Kapiteln bereit", "1 von 1 Kapitel bereit"),

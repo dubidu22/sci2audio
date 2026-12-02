@@ -3,8 +3,8 @@ the pins of #1533 leave open (#1537, #1532), before they ask the audiobook modul
 
 Each pins today's answer: a finished book without a chapter record whose `audio.json` is not
 UTF-8 (the chapters API answers 200, #1579); what the documents API reads for `has_audio`
-(the record file is a file: one look, no record read), also in a working folder that can't
-be listed; `sci2audio listen` on a web document's book that is still growing in the working
+(each record once, to tell one that can't be read, #1529), also in a working folder that
+can't be listed; `sci2audio listen` on a web document's book that is still growing in the working
 folder it shares (#1530); and the web's own record as a job writes it, while it runs and
 once it is done. And that a job's end looks at the audiobook afresh.
 """
@@ -94,16 +94,18 @@ def opened(monkeypatch: pytest.MonkeyPatch) -> Counter[Path]:
 
 
 @pytest.mark.parametrize("path", ["/api/v1/documents", "/api/v1/documents/{key}"])
-def test_has_audio_reads_no_record(
+def test_has_audio_reads_each_record_once_and_not_the_laid_out_document(
     bench: Bench, key: str, opened: Counter[Path], path: str
 ) -> None:
-    """`has_audio` is whether `audio.json` is a file: the list asks it of every document, so
-    it reads none of the audiobook's records."""
+    """`has_audio` is whether a finished record can be read (#1529), so the records are
+    read, each once; the list asks it of every document, so the laid-out document, large
+    and not needed for it, is not read."""
     work = finished(bench, key).work
     opened.clear()
     answer = bench.client.get(path.format(key=key)).json()
     assert (answer[0] if isinstance(answer, list) else answer)["has_audio"] is True
-    assert {name: opened[work / name] for name in RECORDS} == dict.fromkeys(RECORDS, 0)
+    once = dict.fromkeys(RECORDS, 1) | {"document.json": 0}
+    assert {name: opened[work / name] for name in RECORDS} == once
 
 
 @pytest.fixture

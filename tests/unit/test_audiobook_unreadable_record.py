@@ -22,8 +22,12 @@ from audiobook_builder import (
     growing,
     made_from,
 )
-from test_audiobook_told import READY, Row, library_row, prepare_page
+from test_audiobook_told import NOTHING, READY, Row, library_row, prepare_page, shelf_item
 from web_helpers import offline as offline
+
+from sci2audio.app.audiobook import AudiobookState
+from sci2audio.web import pages
+from sci2audio.web.audiobook import Audiobooks
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -57,7 +61,36 @@ def _has_audio(bench: Bench, key: str) -> tuple[bool, bool]:
     return one["has_audio"], listed[0]["has_audio"]
 
 
+def _chip(bench: Bench, key: str) -> str:
+    """The library's chip worked out from the job board and the document's audiobook."""
+    book = Audiobooks(bench.state)(key)
+    assert book is not None
+    return pages._state_of(bench.state, bench.document(key), book=book.state)
+
+
 # ---- a record that can't be read --------------------------------------------------------
+
+
+@pytest.mark.parametrize("case", UNREADABLE)
+def test_the_documents_api_reports_no_audiobook(bench: Bench, key: str, case: str) -> None:
+    UNREADABLE[case](bench, key)
+    assert (bench.document(key).folder / "audio.json").is_file()
+    assert _has_audio(bench, key) == (False, False)
+
+
+@pytest.mark.parametrize("case", UNREADABLE)
+def test_the_library_shows_no_ready_chip_and_no_listen_link(
+    bench: Bench, key: str, case: str
+) -> None:
+    UNREADABLE[case](bench, key)
+    book = Audiobooks(bench.state)(key)
+    assert book is not None
+    assert book.state is AudiobookState.UNREADABLE
+    assert _chip(bench, key) == "analysed"
+    prepare_page(bench.client, key, bench.root)  # opens the document, so the shelf lists it
+    page = bench.client.get("/").text
+    assert library_row(page, key) == NOTHING
+    assert shelf_item(page, key) == "document: Checked, no audio yet"
 
 
 @pytest.mark.parametrize("case", UNREADABLE)
@@ -81,6 +114,11 @@ def test_a_finished_whole_audiobook_is_told_as_before(bench: Bench, key: str) ->
     finished(bench, key)
     assert _has_audio(bench, key) == (True, True)
     assert library_row(bench.client.get("/").text, key) == READY
+
+
+def test_a_finished_whole_audiobook_reads_ready(bench: Bench, key: str) -> None:
+    finished(bench, key)
+    assert _chip(bench, key) == "ready"
 
 
 def test_a_growing_audiobook_is_told_as_before(bench: Bench, key: str) -> None:

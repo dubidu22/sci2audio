@@ -30,6 +30,7 @@ from fastapi.templating import Jinja2Templates
 from sci2audio import __version__
 from sci2audio.app import find_chapters, load_settings, shown_original
 from sci2audio.app.audiobook import (
+    AudiobookState,
     Bounds,
     ChapterStates,
     Heard,
@@ -321,11 +322,11 @@ CHIPS = {  # a document's state: its chip's look and icon (DESIGN.md "Chips"), n
 
 @dataclass(frozen=True)
 class _Now:
-    """A document's audiobook as a library row or a shelf item shows it: whether its
-    record file exists, its length and how far it was heard (`got`), and the chapters left
-    of a finished book that plays nothing (`left`)."""
+    """A document's audiobook as a library row or a shelf item shows it: its audiobook
+    state, its length and how far it was heard (`got`), and the chapters left of a finished
+    book that plays nothing (`left`)."""
 
-    has_audio: bool
+    book: AudiobookState
     got: Heard | None
     left: tuple[int, int] | None = None
 
@@ -338,13 +339,13 @@ def _now(books: Audiobooks, key: str, *, listed: bool = False, left: bool = True
     document's book that plays nothing."""
     book = books(key)
     if book is None:  # removed since the store listed it
-        return _Now(False, None)
+        return _Now(AudiobookState.NONE, None)
     book.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled
     shown = book.listed if listed else book.playing
     got = None
     if shown is not None:
         got = shown.heard(kept_position(book.work, book.document, shown.stamps))
-    return _Now(book.record_file, got, book.left if left and not book.outside else None)
+    return _Now(book.state, got, book.left if left and not book.outside else None)
 
 
 def _percent(part: float | None) -> int | None:
@@ -356,14 +357,13 @@ def _state_of(
     document: StoredDocument,
     got: Heard | None = None,
     *,
-    has_audio: bool,
-    plays: bool = True,
+    book: AudiobookState,
     chapters: tuple[int, int] | None = None,
 ) -> str:
-    """The document's state for its chip, from the job board and its audiobook: whether
-    its record file exists (`has_audio`); `plays` is False while the Listen page plays
-    nothing: a record whose files are gone is not ready (#1260), and partly made while
-    some of its chapters are still there (`chapters`, #1304)."""
+    """The document's state for its chip, from the job board and its audiobook state
+    (`book`): ready only while a finished book is whole, so neither a record whose files
+    are gone (#1260) nor one that can't be read (#1529) is; partly made while some of its
+    chapters are still there (`got`'s chapters while it grows, else `chapters`, #1304)."""
     current = state.board.current
     if current is not None and current.document == document.id:
         return "analysing" if current.kind is JobKind.SCRIPT else "making"
@@ -377,7 +377,7 @@ def _state_of(
     )
     if latest is not None and latest.state is JobState.FAILED:
         return "failed"
-    if has_audio and plays:
+    if book is AudiobookState.WHOLE:
         return "ready"
     if (got is not None and got.chapters is not None) or chapters is not None:
         return "partly"
@@ -465,9 +465,7 @@ def _library_row(
     """One document as a row of the library's table, its audiobook as `now` says."""
     about = read_about(document.folder)
     got, left = now.got, now.left
-    key = _state_of(
-        state, document, got, has_audio=now.has_audio, plays=got is not None, chapters=left
-    )
+    key = _state_of(state, document, got, book=now.book, chapters=left)
     made = None
     if key in ("making", "analysing") and state.board.current is not None:
         made = _percent(progress_fraction(state.board.current.snapshot().get("progress")))
@@ -569,9 +567,7 @@ def _shelf(
             continue
         now = _now(books, document.id)
         got, left = now.got, now.left
-        key = _state_of(
-            state, document, got, has_audio=now.has_audio, plays=got is not None, chapters=left
-        )
+        key = _state_of(state, document, got, book=now.book, chapters=left)
         part = None if got is None else got.fraction
         if got is not None:
             # the rounded number decides, as in the library's row: a few seconds of a long

@@ -341,7 +341,7 @@ def test_one_mp3_deleted(bench: Bench, key: str) -> None:
 
 def test_every_file_deleted(bench: Bench, key: str) -> None:
     """#1260: the record stays and nothing plays; the API and the removal box still say
-    there is an audiobook (#1529 rules on the API), the box that its files stay."""
+    there is an audiobook, as its record can be read (#1529), the box that its files stay."""
     remove_every_file(finished(bench, key))
     assert told(bench, key) == Told(
         NOTHING,
@@ -353,15 +353,16 @@ def test_every_file_deleted(bench: Bench, key: str) -> None:
 
 
 def test_a_broken_record(bench: Bench, key: str) -> None:
-    """#1529: the API and the removal box say there is an audiobook, the pages that none
-    plays; each chapter still reads as made, from the chapter record."""
+    """#1529: a record that can't be read is no audiobook, so the API says none, as the
+    pages do; the removal box still says an audiobook goes, to clean up. Each chapter
+    still reads as made, from the chapter record."""
     break_record(finished(bench, key))
     assert told(bench, key) == Told(
         NOTHING,
         "document: Checked, no audio yet",
         Prepare("Listen · No audio yet", True, ALL_MADE, "", box_with(4)),
         Listen(CANT_BE_READ, (), ""),
-        Api(has_audio=True, chapters=ALL_MADE),
+        Api(has_audio=False, chapters=ALL_MADE),
     )
 
 
@@ -374,12 +375,13 @@ def test_a_record_of_another_version(bench: Bench, key: str) -> None:
         "document: Checked, no audio yet",
         Prepare("Listen · No audio yet", True, ALL_MADE, "", box_with(4)),
         Listen(CANT_BE_READ, (), ""),
-        Api(has_audio=True, chapters=ALL_MADE),
+        Api(has_audio=False, chapters=ALL_MADE),
     )
 
 
 def test_a_record_of_another_document(bench: Bench, key: str) -> None:
-    """#1529: the other document has two chapters, so this one's third reads as not made:
+    """#1529: as a broken record. The other document has two chapters, so this one's third
+    reads as not made:
     the Listen tab is a link to a page that says the record can't be read, lists them and
     offers the third again."""
     made_from(bench, key, book_text(("One", "Two")), "other.md")
@@ -390,7 +392,7 @@ def test_a_record_of_another_document(bench: Bench, key: str) -> None:
         "document: Checked, no audio yet",
         Prepare("link", True, two, again, box_with(3, "other")),
         Listen(CANT_BE_READ, ("generated", "generated", "not generated"), "", again),
-        Api(has_audio=True, chapters=two),
+        Api(has_audio=False, chapters=two),
     )
 
 
