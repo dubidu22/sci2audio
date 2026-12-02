@@ -70,7 +70,7 @@ def build_document(content: Content, settings: LayoutSettings | None = None) -> 
     text = figure_text(units, rules)
     builder = Paragraphs(units, rules, text)
     blocks = builder.blocks()
-    labels = text.label_items(units, builder.settled)
+    figure_labels = text.label_items(units, builder.settled)
     blocks = find_footnotes(blocks, content, layout.size, settings)
     columns = {
         piece.id: (unit.left, unit.right)
@@ -79,7 +79,7 @@ def build_document(content: Content, settings: LayoutSettings | None = None) -> 
         for piece in unit.pieces
     }
     captioned = find_captions(blocks, content, layout.body)
-    blocks, links = find_graphics(captioned, content, layout.size, settings, labels, columns)
+    blocks, links = find_graphics(captioned, content, layout.size, settings, figure_labels, columns)
     named = set(links.named.values())
     blocks = find_formulas(blocks, content, columns, named, layout.size, settings)
     blocks = find_lists(blocks, content, layout.body)
@@ -88,13 +88,13 @@ def build_document(content: Content, settings: LayoutSettings | None = None) -> 
     blocks = link_captions(blocks, links)
     blocks, sections = find_code(blocks, sections, content, layout.body)
     language, source, guess = choose_language(content, settings)
-    labels = tuple(layout.label(page) for page in content.pages)
+    page_labels = tuple(layout.label(page) for page in content.pages)
     return Document(
         content=tag_inline_code(blocks, content, layout.body),  # typewriter words in prose (#879)
         language=language,
         blocks=tuple(blocks),
         sections=sections,
-        page_labels=labels,
+        page_labels=page_labels,
         language_source=source,
         language_guess=guess,
     )
@@ -115,8 +115,9 @@ def columns_per_page(
     """
     settings = settings or LayoutSettings()
     doc = build_document(content, settings)
-    # only a caption's figure holds lines: an uncaptioned one is made of graphics alone
-    # (`_block`, `graphics._groups`), and a table's cells are judged as before (`_filled`)
+    # a captioned figure's lines are left out (#238). An uncaptioned figure holds lines too
+    # (its labels, #55, #932), which count but for those the reading order leaves out itself
+    # (`order._figure_labels`, #916); a table's cells are judged as before (`_filled`)
     named = [doc.blocks[b.describes] for b in doc.blocks if b.describes is not None]
     uncounted = frozenset(
         part.item for block in named if block.kind is BlockKind.FIGURE for part in block.parts
