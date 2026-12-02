@@ -165,7 +165,7 @@ def test_a_save_between_the_read_and_the_removal_of_a_forgotten_position_survive
     waits for it and is written after, so it is not removed with the old record. The
     save is started when the removal is about to happen and the removal goes on once the
     save waits on the lock or is done: no clock decides it."""
-    from sci2audio.web import tasks
+    from sci2audio.web import audiobook
     from sci2audio.web.documents import StoredDocument
 
     client, config = server(tmp_path)
@@ -190,7 +190,7 @@ def test_a_save_between_the_read_and_the_removal_of_a_forgotten_position_survive
         unlink(self, missing_ok=missing_ok)
 
     monkeypatch.setattr(Path, "unlink", removing)
-    tasks._forget_other_position(document, found.parent, saves)
+    audiobook.forget_other_position(document.folder, document.id, found.parent, saves)
     saver.join(timeout=60)
     assert not saver.is_alive()
     assert player.recorded_position(work, doc, stamp) == Position(0, 1.5)

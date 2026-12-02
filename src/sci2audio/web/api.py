@@ -54,6 +54,13 @@ from sci2audio.voices import (
     voice_pack,
 )
 from sci2audio.web import exports, models
+from sci2audio.web.audiobook import (
+    Audiobook,
+    Audiobooks,
+    audiobooks_of,
+    record_file_in,
+    stamp_of,
+)
 from sci2audio.web.captures import (
     CapturedAgain,
     CaptureError,
@@ -81,14 +88,12 @@ from sci2audio.web.markers import finder, same_sentence
 from sci2audio.web.placing import place
 from sci2audio.web.player import (
     Bounds,
+    ChapterStates,
     PlayerError,
     Position,
     SentenceMap,
-    audiobook_file,
+    audiobook_file_of,
     audiobook_sentences,
-    chapter_index,
-    chapter_place,
-    current_audiobook,
     load_document,
     recorded_folder,
     whole_book,
@@ -140,6 +145,8 @@ BODY = (411, 413)  # from the size limit (limits.py)
 
 
 State = Annotated[ServerState, state_of]
+# one lookup for each request, so that all it asks reads each record once (#1532)
+Lookup = Annotated[Audiobooks, audiobooks_of]
 Download = Annotated[
     bool, Query(description="true: sent as an attachment to save, not shown (D-255)")
 ]
@@ -158,7 +165,7 @@ def _document_out(document: StoredDocument) -> models.DocumentOut:
         name=document.name,
         size=document.size,
         has_report=document.report_file.is_file(),
-        has_audio=document.has_audio,
+        has_audio=record_file_in(document.folder),
         speech_cache_bytes=document.speech_cache_bytes,
     )
 
@@ -332,16 +339,41 @@ def get_report(state: State, document_id: str) -> dict[str, Any]:
     responses=_errors(404),
     summary="The chapters of the latest pre-analysis",
 )
-def get_chapters(state: State, document_id: str) -> list[models.ChapterOut]:
+def get_chapters(state: State, lookup: Lookup, document_id: str) -> list[models.ChapterOut]:
     """Each chapter with its state once the project has a chapter made (#726)."""
     chapters = _report(state, document_id).get("chapters", [])
-    states = state.chapter_states(document_id)
+    states = _chapter_states(lookup, document_id)
     return [
         models.ChapterOut.model_validate(
             {**chapter, "state": None if states is None else states.of(chapter["index"])}
         )
         for chapter in chapters
     ]
+
+
+def _chapter_states(lookup: Audiobooks, document_id: str) -> ChapterStates | None:
+    """The chapter states of a web document's audiobook (`ServerState.chapter_states`):
+    none for a command-line audiobook, nothing read."""
+    if document_id.startswith(OUTSIDE_PREFIX):
+        return None
+    book = lookup(document_id)
+    if book is None:
+        return None
+    record = book.chapter_record
+    if record is not None and record.chapters:
+        # the old readers fail on a file that is not UTF-8 only on their way past a
+        # chapter record with chapters (#1579)
+        book.raise_undecodable()
+    return book.chapter_states
+
+
+def _looked_up(lookup: Audiobooks, document_id: str) -> Audiobook | None:
+    """The document's audiobook as this request sees it; None for no such document. A file
+    that is not UTF-8 raises as the old readers raise it (#1579)."""
+    book = lookup(document_id)
+    if book is not None:
+        book.raise_undecodable()
+    return book
 
 
 @router.get(
@@ -369,19 +401,20 @@ def document_file(
     summary="A file of the document's latest audiobook: an MP3, the M4B or the read-along",
 )
 def audiobook(
-    state: State, document_id: str, name: str, download: Download = False
+    lookup: Lookup, document_id: str, name: str, download: Download = False
 ) -> FileResponse:
     """A file the document's latest audio job wrote, by name as written, for the player
     (#78, D-295): only names its record lists, only from the recorded folder, the project's
     own audiobook folders (D-749), the saved or the default output folder, and only once
     the read-along file there agrees with the record. Range requests answer 206, so the
     player can seek."""
-    document = state.listening(document_id)
-    if document is None:
+    book = _looked_up(lookup, document_id)
+    if book is None:
         raise ApiError(404, "not-found", f"no document {document_id}")
-    found = audiobook_file(document.work, document.document, name, document.folders)
+    current = book.plays
+    found = None if current is None else audiobook_file_of(book.work, current, name)
     if found is None:
-        raise ApiError(404, "not-found", f"{document.name} has no audiobook file {name!r}")
+        raise ApiError(404, "not-found", f"{book.name} has no audiobook file {name!r}")
     return _file(found, download)
 
 
@@ -396,7 +429,7 @@ def audiobook(
     summary="The whole audiobook as one M4B or MP3: the file built before, or a job to build it",
 )
 def whole_audiobook(
-    state: State, document_id: str, body: models.BookIn, response: Response
+    state: State, lookup: Lookup, document_id: str, body: models.BookIn, response: Response
 ) -> models.BookOut:
     """The document's whole audiobook as one file of `kind` (#725), built from the chapters
     made, into the folder they are in. A file built before from exactly these chapters
@@ -407,14 +440,13 @@ def whole_audiobook(
     document = _document(state, document_id)
     if state.board.current is not None:
         raise ApiError(409, "busy", "a job is running; wait until it has finished")
-    listening = state.listening(document_id)
-    if listening is None:
+    found = _looked_up(lookup, document_id)
+    if found is None:
         raise ApiError(404, "not-found", f"no document {document_id}; open the file again")
-    try:
-        current = current_audiobook(listening.work, listening.document, listening.folders)
-    except PlayerError as error:
-        raise ApiError(404, "not-found", f"{document.name} has no audiobook yet") from error
-    book = whole_book(listening.work, current, body.kind)
+    current = found.plays
+    if current is None:
+        raise ApiError(404, "not-found", f"{document.name} has no audiobook yet")
+    book = whole_book(document.folder, current, body.kind)
     if book.missing and not body.partial_ok:
         raise ApiError(
             409,
@@ -511,7 +543,7 @@ def figure(
     responses=_errors(404, 409, 503),
     summary="Keep where the person stopped listening to the document's audiobook",
 )
-def save_position(state: State, document_id: str, given: models.PositionIn) -> None:
+def save_position(state: State, lookup: Lookup, document_id: str, given: models.PositionIn) -> None:
     """The player saves the position while it plays, so the next server run can offer to
     continue there (#153). It is kept in the working folder, stamped with the read-along
     file it is a time in. A position the audiobook does not have is refused (422), except
@@ -521,14 +553,17 @@ def save_position(state: State, document_id: str, given: models.PositionIn) -> N
     keeps its position in its working folder too (#154): with the default folders that is
     the file's cache folder, shared with the interface's document of the same file, whose
     Listen page offers the position only for the same read-along file (#381)."""
-    document = state.listening(document_id)
-    if document is None:
+    book = _looked_up(lookup, document_id)
+    if book is None:
         raise ApiError(404, "not-found", f"no document {document_id}")
+    current = book.plays
+    if current is None:
+        raise ApiError(404, "not-found", f"{book.name} has no audiobook")
     try:
-        located = current_audiobook(document.work, document.document, document.folders).located
-        stamp = located.stamp
-    except (PlayerError, OSError) as error:
-        raise ApiError(404, "not-found", f"{document.name} has no audiobook") from error
+        stamp = stamp_of(book)
+    except OSError as error:
+        raise ApiError(404, "not-found", f"{book.name} has no audiobook") from error
+    located = current.located
     if given.audiobook != stamp:
         raise ApiError(409, "other-audiobook", "the audiobook was made again since this page")
     bounds = Bounds.of(located.readalong)
@@ -537,7 +572,7 @@ def save_position(state: State, document_id: str, given: models.PositionIn) -> N
     if given.index is not None and given.within is not None:
         # the page's own chapter (#726, D-909): a chapter added before it since the page
         # was drawn moved it, not the time inside it
-        moved_to = chapter_place(document.work, given.index)
+        moved_to = book.place(given.index)
         if moved_to is None or moved_to >= len(starts):
             raise ApiError(422, "no-such-time", "the audiobook has no such chapter")
         chapter, time = moved_to, starts[moved_to] + given.within
@@ -547,11 +582,11 @@ def save_position(state: State, document_id: str, given: models.PositionIn) -> N
     if not bounds.fits(position):
         raise ApiError(422, "no-such-time", "the audiobook has no such chapter and time")
     chapter, time = position.chapter, position.time
-    index = chapter_index(document.work, chapter)
+    index = book.index_at(chapter)
     if index is not None:
         position = Position(chapter, time, index, time - starts[chapter])
     try:
-        state.positions.save(document.work, document.document, stamp, position)
+        state.positions.save(book.work, book.document, stamp, position)
     except OSError as error:
         raise ApiError(
             503, "not-saved", f"the listening position could not be saved: {error.strerror}"

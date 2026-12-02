@@ -613,7 +613,7 @@ def test_a_resume_notes_its_version_once_its_first_chapter_is_playable(
             noted.append((made, [c.index for c in chapters.chapters] if chapters else []))
         write(work, document_id, folder, made)
 
-    monkeypatch.setattr("sci2audio.web.tasks.write_record", noting)
+    monkeypatch.setattr("sci2audio.web.audiobook.write_record", noting)
     done = resumed_after_an_update(book, monkeypatch, FakeVoice())
     assert done["state"] == "done", done["error"]
     assert noted == [(replace(earlier, plugins=frozenset(), version="99.0"), [0, 1])]

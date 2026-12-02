@@ -30,7 +30,8 @@ from web_helpers import (
 )
 
 from sci2audio.app.playable import read_record
-from sci2audio.web import player, tasks
+from sci2audio.web import player
+from sci2audio.web.audiobook import Judgement
 from sci2audio.web.player import POSITION
 
 pytestmark = pytest.mark.usefixtures("offline")
@@ -495,16 +496,16 @@ def test_a_save_while_the_job_keeps_the_position_by_chapter_is_not_lost(
         settled.set()
 
     saver = threading.Thread(target=save)
-    original = tasks.chapter_index
+    original = Judgement.index_at
 
-    def save_in_between(work: Path, n: int) -> int | None:
+    def save_in_between(book: Judgement, n: int) -> int | None:
         # the job has read the position: the player saves a newer place now
-        monkeypatch.setattr(tasks, "chapter_index", original)
+        monkeypatch.setattr(Judgement, "index_at", original)
         saver.start()
         assert settled.wait(timeout=60)  # only a hang fails here, not the outcome
-        return original(work, n)
+        return original(book, n)
 
-    monkeypatch.setattr(tasks, "chapter_index", save_in_between)
+    monkeypatch.setattr(Judgement, "index_at", save_in_between)
     assert audio(client, doc, [1], keep_settings=True)["state"] == "done"
     saver.join(timeout=60)
     assert not saver.is_alive()
