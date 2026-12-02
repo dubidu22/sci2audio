@@ -46,9 +46,9 @@ from sci2audio.web import ServerConfig, api, create_app
 pytestmark = pytest.mark.usefixtures("offline")
 
 # full paths on every system, never made: no test here writes into them
-ROOT = Path(Path.cwd().anchor)
-BOOKS = ROOT / "sci2audio-books"
-ELSEWHERE = ROOT / "sci2audio-elsewhere"
+DRIVE = Path(Path.cwd().anchor)
+BOOKS = DRIVE / "sci2audio-books"
+ELSEWHERE = DRIVE / "sci2audio-elsewhere"
 
 # the saved settings: every one that is saved at a value other than its default
 SAVED = JobSettings(
@@ -235,8 +235,8 @@ def test_a_flag_given_sets_its_setting_and_one_left_out_keeps_the_saved_one(
     tmp_path: Path, command: str, flags: list[str], changes: dict[str, Any]
 ) -> None:
     if "/" in flags:  # the drive's own root, whatever the system calls it
-        flags = [str(ROOT) if flag == "/" else flag for flag in flags]
-        changes = {**changes, "output_folder": ROOT}
+        flags = [str(DRIVE) if flag == "/" else flag for flag in flags]
+        changes = {**changes, "output_folder": DRIVE}
     seen, code, err = given_on_the_command_line(tmp_path, command, flags)
     assert code == 1, err  # the runner stopped the job
     assert seen == [replace(SAVED, **changes)]
