@@ -5,6 +5,7 @@ script through the runner."""
 # ruff: noqa: RUF001, RUF002 (the texts hold the accents and superscripts the steps read through)
 
 import ast
+import importlib
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import fields, replace
 from pathlib import Path
@@ -838,6 +839,8 @@ PRODUCERS = frozenset(
 FOUND_BY = frozenset(
     {
         "sci2audio.textprep.characters.dropped_at",
+        "sci2audio.textprep.footnotes.AffiliationMarkStep.marks",
+        "sci2audio.textprep.footnotes.FootnoteStep.marked",
         "sci2audio.textprep.footnotes.found_marks",
         "sci2audio.textprep.footnotes.superscript_citations",
         "sci2audio.textprep.furniture.HiddenRunStep.find",
@@ -855,12 +858,23 @@ EXCEPTIONS = {
     # step's removals in a window after the abbreviation (`_Removals`, #253), a text no view
     # hands the rules; the links step asks the abbreviations step's readings in turn
     ("abbreviations", "sci2audio.textprep.links.link_removals"): "#1112",
-    # #193, #100: the footnotes module's producer of the marks (`marks_by_kind`) finds the
-    # hidden runs with them, once, and the superscript citations it finds are none where a
-    # hidden run takes them (`_taken`): it is the module's way to the hidden runs, not a step
-    # reading past the table
+    # #193, #100: the table's entry for the superscript citations asks the hidden runs
+    # (`kinds()["superscript citations"].asks`: footnote marks, hidden runs, affiliation
+    # marks), and the footnotes module's producer (`marks_by_kind`, `_taken`) finds them with
+    # the marks, once, so a superscript a hidden run takes is no citation: the module's way to
+    # the hidden runs the table names, not a step reading past it
     ("footnotes", "sci2audio.textprep.furniture.HiddenRunStep.find"): "#193, #100",
 }
+
+
+@pytest.mark.parametrize("name", sorted(GUARDED))
+def test_every_guarded_name_resolves(name: str) -> None:
+    """A renamed producer fails here instead of silently leaving the guard."""
+    module, _, attributes = name.removeprefix("sci2audio.textprep.").partition(".")
+    found: object = importlib.import_module(f"sci2audio.textprep.{module}")
+    for attribute in attributes.split("."):
+        found = getattr(found, attribute)
+    assert callable(found)
 
 
 def test_the_guard_names_every_producer_the_module_reaches() -> None:
@@ -929,7 +943,7 @@ def _producers_imported(source: str, module: str) -> set[str]:
 def test_no_step_module_reaches_another_step_module_s_unread_span_producer() -> None:
     """A step reads other steps' unread spans through the view (`readings`), whose table says
     which it reads through; a producer imported directly would read past the table, the
-    seam #1515 closed. The one exception is named with its reason."""
+    seam #1515 closed. Each exception is named with its reason (`EXCEPTIONS`)."""
     from sci2audio import textprep
 
     folder = Path(textprep.__file__).parent
