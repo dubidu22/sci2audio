@@ -20,8 +20,26 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from audiobook_builder import Bench, command_line, finished
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from test_audiobook_told import (
+    ALL_MADE,
+    CANT_BE_READ,
+    FROM_THE_COMMAND_LINE,
+    PLAYS_ALL,
+    READY,
+    Listen,
+    Prepare,
+    Row,
+    box_with,
+    library_row,
+    listen_page,
+    prepare_page,
+)
+from test_audiobook_told import (
+    shelf_item as told_shelf_item,
+)
 from web_helpers import (
     ORIGIN,
     Marker,
@@ -1276,3 +1294,60 @@ def test_the_captures_column_costs_the_library_little_with_many_captures(  # typ
 
     with_column, without = benchmark.pedantic(compare, rounds=1, iterations=1)
     assert with_column <= 1.15 * without, (with_column / 1e6, without / 1e6)
+
+
+# ---- a working folder that can't be listed -------------------------------------------------
+#
+# The readers the pages use open a working folder's records by name, so a folder a person can
+# enter but not list (execute without read permission) reads as any other, and one they can't
+# enter at all as a record that can't be read. Pinned before the pages ask the audiobook
+# object, which refuses a folder it can't list (#1535, #1536).
+
+UNLISTED = pytest.mark.skipif(
+    sys.platform == "win32" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+    reason="POSIX permissions, not as root",
+)
+
+
+@UNLISTED
+@pytest.mark.parametrize("mode", [0o100, 0o300], ids=["enter", "enter and write"])
+def test_a_working_folder_that_can_be_entered_but_not_listed_reads_as_any_other(
+    tmp_path: Path, mode: int
+) -> None:
+    bench = Bench(tmp_path)
+    key = bench.open()
+    finished(bench, key)
+    assert bench.client.get(f"/documents/{key}").status_code == 200  # on the shelf
+    work = bench.document(key).folder
+    work.chmod(mode)
+    try:
+        page = bench.client.get("/").text
+        row, item = library_row(page, key), told_shelf_item(page, key)
+        assert (row, item) == (READY, "listen: Not started")
+        assert prepare_page(bench.client, key, tmp_path) == Prepare(
+            "link", True, ALL_MADE, "", box_with(4)
+        )
+        assert listen_page(bench.client, key, tmp_path) == PLAYS_ALL
+        assert bench.client.get(f"/documents/{key}/listen/chapters/0").status_code == 200
+        assert bench.client.get("/voice").status_code == 200  # another page's shelf
+    finally:
+        work.chmod(0o755)
+
+
+@UNLISTED
+@pytest.mark.parametrize("mode", [0o000, 0o100], ids=["not entered", "entered"])
+def test_a_command_line_working_folder_that_cannot_be_listed(tmp_path: Path, mode: int) -> None:
+    job, _source, _cli = command_line(tmp_path)
+    bench = Bench(tmp_path / "server", outside=(job,))
+    job.work.chmod(mode)
+    try:
+        row = library_row(bench.client.get("/").text, job.id)
+        listen = listen_page(bench.client, job.id, tmp_path)
+        chapter = bench.client.get(f"/documents/{job.id}/listen/chapters/0").status_code
+    finally:
+        job.work.chmod(0o755)
+    if mode:
+        assert (row, listen, chapter) == (FROM_THE_COMMAND_LINE, PLAYS_ALL, 200)
+    else:
+        nothing = Row("cli: From the command line", "", "listen", "— no audiobook yet")
+        assert (row, listen, chapter) == (nothing, Listen(CANT_BE_READ, (), ""), 404)
