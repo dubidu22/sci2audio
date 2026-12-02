@@ -65,7 +65,7 @@ from sci2audio.core import (
     TextLine,
 )
 from sci2audio.layout.code import LISTING
-from sci2audio.layout.geometry import holds, line_size, minor, same_row, union
+from sci2audio.layout.geometry import held_by_one, holds, line_size, minor, same_row, union
 from sci2audio.layout.order import touching
 from sci2audio.layout.settings import LayoutSettings
 from sci2audio.layout.split import kept, line_starts, part_ends, read_rows
@@ -435,9 +435,9 @@ def _labels(group: list[_Item], items: list[_Item], state: _State) -> list[_Item
     """The text a figure no caption names takes: the labels read into its block (#932, the
     figure text's `label_items`), and the lines wholly inside the box its graphics span and
     set smaller than the body text (tick and axis labels, a legend), that a float may take
-    (#55). Of these, none if a single graphic holds them all: a background or a frame
-    around text, whose text stays running text however small (D-840); running text in the
-    body size is never taken."""
+    (#55). Of these, none if a single graphic holds them all (`held_by_one`): a background
+    or a frame around text, whose text stays running text however small (D-840); running
+    text in the body size is never taken."""
     box = union([i.box for i in group])
     labels = {label for i in group for label in state.labels.get(i.id, ())}
     lines = [i for i in items if i.line is not None and i.id not in state.taken]
@@ -447,7 +447,7 @@ def _labels(group: list[_Item], items: list[_Item], state: _State) -> list[_Item
         for i in lines
         if i.id not in labels and state.kind(i) in _TAKE and _small(i, state) and holds(box, i.box)
     ]
-    if any(all(holds(g.box, i.box) for i in found) for g in group):
+    if held_by_one([g.box for g in group], [i.box for i in found]):
         return read
     return read + found
 
