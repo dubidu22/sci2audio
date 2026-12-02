@@ -56,6 +56,7 @@ from sci2audio.web.player import (
     chapter_index,
     chapter_place,
     current_audiobook,
+    kept_position,
     legacy_book_key,
     load_document,
     recorded_position,
@@ -336,13 +337,32 @@ def test_a_request_reads_each_record_and_each_file_once(
     assert max(opened.values()) == 1, opened
 
 
-@pytest.mark.parametrize("make", SITUATIONS.values(), ids=list(SITUATIONS))
-def test_the_combinations_the_pages_use_are_todays(
-    bench: Bench, key: str, make: Callable[[Bench, str], object]
-) -> None:
-    make(bench, key)
+# What the library shows of each situation, as the pages worked it out before they asked the
+# object: its length while something plays (in seconds to 0.1 s, how far it was heard, whether
+# it offers to continue, the chapters ready and planned), and the chapters left of a finished
+# book that plays nothing (#1260, #1304).
+PLAYING = {
+    "finished": ((10.0, None, False, None), None),
+    "one MP3 deleted": (None, (2, 3)),
+    "every file deleted": (None, None),
+    "a broken record": (None, None),
+    "growing": ((3.3, None, False, (1, 3)), None),
+}
+
+
+def _shown(heard: Any) -> tuple[float, float | None, bool, tuple[int, int] | None] | None:
+    if heard is None:
+        return None
+    return round(heard.duration, 1), heard.time, heard.resume, heard.chapters
+
+
+@pytest.mark.parametrize("situation", sorted(SITUATIONS))
+def test_the_combinations_the_pages_use_are_todays(bench: Bench, key: str, situation: str) -> None:
+    SITUATIONS[situation](bench, key)
     book = Audiobooks(bench.state)(key)
     assert book is not None
+    shown = None if book.playing is None else _shown(book.playing.heard(None))
+    assert (shown, book.left) == PLAYING[situation]
     found = bench.state.listening(key)
     got = _playing(found.work, found.document, found.folders)
     assert (book.playing is None, book.left) == (
@@ -353,15 +373,23 @@ def test_the_combinations_the_pages_use_are_todays(
         assert book.playing.heard(None) == got
 
 
-@pytest.mark.parametrize("make", [finished, lambda bench, key: growing(bench, key, 1)])
+KEPT = {  # the library's row with a position kept 1.5 s in: as `_shown` gives it
+    "finished": (10.0, 1.5, False, None),
+    "growing": (3.3, 1.5, False, (1, 3)),
+}
+
+
+@pytest.mark.parametrize("situation", sorted(KEPT))
 def test_the_library_length_with_a_kept_position_is_todays(
-    bench: Bench, key: str, make: Callable[[Bench, str], object]
+    bench: Bench, key: str, situation: str
 ) -> None:
-    make(bench, key)
+    SITUATIONS[situation](bench, key)
     book = Audiobooks(bench.state)(key)
     assert book is not None
     assert book.listed is not None
     write_position(book.work, book.document, book.listed.stamps[0], Position(0, 1.5))
+    kept = kept_position(book.work, book.document, book.listed.stamps)
+    assert _shown(book.listed.heard(kept)) == KEPT[situation]
     today = heard(book.work, book.document, book.folders)
     assert today is not None
     assert today.time == 1.5
@@ -562,14 +590,20 @@ def test_digests_and_read_along_files_are_remembered_by_file_version(
 # ---- where a chapter is in the book -------------------------------------------------------
 
 
-@pytest.mark.parametrize("make", [finished, lambda bench, key: growing(bench, key, 1)])
-def test_the_chapter_places_are_todays(
-    bench: Bench, key: str, make: Callable[[Bench, str], object]
-) -> None:
-    make(bench, key)
+PLACES = {  # each chapter's place for -1 to 4, then the chapter at each place
+    "finished": ([None, 0, 1, 2, None, None], [None, 0, 1, 2, None, None]),
+    "growing": ([None, 0, None, None, None, None], [None, 0, None, None, None, None]),
+}
+
+
+@pytest.mark.parametrize("situation", sorted(PLACES))
+def test_the_chapter_places_are_todays(bench: Bench, key: str, situation: str) -> None:
+    SITUATIONS[situation](bench, key)
     book = Audiobooks(bench.state)(key)
     assert book is not None
     numbers = range(-1, len(TITLES) + 2)
+    places = [book.place(n) for n in numbers], [book.index_at(n) for n in numbers]
+    assert places == PLACES[situation]
     assert [book.place(n) for n in numbers] == [chapter_place(book.work, n) for n in numbers]
     assert [book.index_at(n) for n in numbers] == [chapter_index(book.work, n) for n in numbers]
     assert any(book.place(n) is not None for n in numbers)

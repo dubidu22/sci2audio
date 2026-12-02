@@ -24,15 +24,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from audiobook_builder import Bench, command_line, finished, growing
+from audiobook_builder import Bench, command_line, finished, growing, save_output_folder
 from cli_helpers import Cli
 from fastapi.testclient import TestClient
-from web_helpers import ORIGIN, wait
+from web_helpers import ORIGIN, book_folder, wait
 from web_helpers import offline as offline
 
 import sci2audio.web
 from sci2audio import __version__
-from sci2audio.app import load_settings
+from sci2audio.app import JobCancelledError, load_settings
 from sci2audio.web.audiobook import Audiobooks
 from sci2audio.web.player import Position, write_position
 
@@ -223,6 +223,81 @@ def test_the_web_record_while_a_job_runs_and_once_it_is_done(bench: Bench, key: 
     )
     book = finished(bench, key)
     assert (book.work / "audiobook.json").read_text(encoding="utf-8") == _record(book.folder, key)
+
+
+class _Stopping:
+    """What the job body asks of a job, stopped once `ready` chapters play (None: never)."""
+
+    def __init__(self, ready: int | None) -> None:
+        self.ready = ready
+        self.cancel = threading.Event()
+
+    def report(self, data: dict[str, Any]) -> None:
+        if self.ready is not None and len(data.get("playable") or ()) >= self.ready:
+            self.cancel.set()
+
+
+def _made(bench: Bench, key: str, *, ready: int | None = None, **how: Any) -> None:
+    """The web's audio job of the document with the saved settings and the `how` of the
+    form (`overwrite`, `keep_settings`, any setting), run here and stopped once `ready`
+    chapters play, as the Stop button leaves a job that is still running."""
+    overwrite, keep = how.pop("overwrite", False), how.pop("keep_settings", False)
+    saved, _ = load_settings(bench.config.config_file)
+    settings = replace(saved, **{"chapters": None, "plugins": True, **how})
+    work = bench.state.audio_work(bench.document(key), settings, overwrite, keep)
+    try:
+        work(_Stopping(ready))
+    except JobCancelledError:
+        assert ready is not None, "the job stopped though nobody asked it to"
+    else:
+        assert ready is None, "the job ended before it was stopped"
+
+
+def _made_with(*switched_off: str) -> dict[str, Any]:
+    """The note of what the book is made with, as a job of the saved voice writes it."""
+    return {
+        "voice": "af_heart",
+        "switched_off": list(switched_off),
+        "plugins": [],
+        "sci2audio": __version__,
+    }
+
+
+def _web_record(work: Path) -> str:
+    return (work / "audiobook.json").read_text(encoding="utf-8")
+
+
+def test_the_web_record_of_a_book_made_again(bench: Bench, key: str) -> None:
+    book = finished(bench, key)
+    _made(bench, key, ready=1, overwrite=True, switched_off=frozenset())
+    assert _web_record(book.work) == _record(book.folder, key, _made_with())
+    _made(bench, key, overwrite=True, switched_off=frozenset())
+    assert _web_record(book.work) == _record(book.folder, key)
+
+
+def test_the_web_record_while_chapters_are_added(bench: Bench, key: str) -> None:
+    _made(bench, key, chapters=(0,))
+    book = bench.built(key)
+    assert _web_record(book.work) == _record(book.folder, key)
+    _made(bench, key, ready=2, chapters=(1, 2), keep_settings=True)
+    made = _made_with("footnote-texts")
+    assert _web_record(book.work) == _record(book.folder, key, made)
+    _made(bench, key, chapters=(1, 2), keep_settings=True)
+    assert _web_record(book.work) == _record(book.folder, key)
+
+
+def test_the_web_record_of_a_book_made_in_another_folder(
+    bench: Bench, key: str, tmp_path: Path
+) -> None:
+    first = finished(bench, key)
+    elsewhere = tmp_path / "elsewhere"
+    save_output_folder(bench, elsewhere)
+    _made(bench, key, ready=1, overwrite=True, output_folder=elsewhere)
+    folder = book_folder(elsewhere, "paper.md")
+    made = _made_with("footnote-texts")
+    assert _web_record(first.work) == _record(folder, key, made)
+    _made(bench, key, overwrite=True, output_folder=elsewhere)
+    assert _web_record(first.work) == _record(folder, key)
 
 
 # ---- the job thread looks afresh ------------------------------------------------------------
