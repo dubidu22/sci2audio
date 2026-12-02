@@ -23,7 +23,6 @@ from sci2audio.textprep import (
     characters,
     citations,
     statistics,
-    units,
 )
 from sci2audio.textprep.footnotes import (
     AffiliationMarkStep,
@@ -392,8 +391,9 @@ def test_the_kinds_rules_ask_about_in_a_text_are_what_they_asked_before() -> Non
                 continue
             assert unread_in(Unread.LINKS, text, tag) == characters._links(text, tag)
             assert unread_in(Unread.CITATION_GUESS, text, tag) == characters._citations(text, tag)
-            assert unread_in(Unread.CITATION_GUESS, text, "en") == units._citation_removals(
-                text, "en"
+            # the units step's own cache of it before the view (`units._citation_removals`)
+            assert unread_in(Unread.CITATION_GUESS, text, "en") == tuple(
+                citations.citation_removals(text, "en")
             )
             assert unread_in(Unread.LINKS, text, tag, block.kind, block.label) == tuple(
                 link_removals(text, block.kind, block.label, tag)

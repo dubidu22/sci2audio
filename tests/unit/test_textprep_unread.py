@@ -724,3 +724,107 @@ def test_the_abbreviations_step_assembles_no_unread_spans_and_maps_no_positions(
         }
         == set()
     )
+
+
+# the names through which a step assembled other steps' unread spans or mapped its results
+# back before the view: the producers and the two families of helpers (#1515)
+PRODUCERS_AND_HELPERS = frozenset(
+    {
+        "sci2audio.textprep.characters.dropped_accents",
+        "sci2audio.textprep.characters.joined_accents",
+        "sci2audio.textprep.characters.unread_accents",
+        "sci2audio.textprep.citations.citation_removals",
+        "sci2audio.textprep.footnotes.marks_and_citations",
+        "sci2audio.textprep.footnotes.marks_by_kind",
+        "sci2audio.textprep.footnotes.unread_marks",
+        "sci2audio.textprep.furniture.edits_around",
+        "sci2audio.textprep.furniture.hidden_removals",
+        "sci2audio.textprep.furniture.read_around",
+        "sci2audio.textprep.furniture.unread_spans",
+        "sci2audio.textprep.links.link_removals",
+        "sci2audio.textprep.notation.edits_through_unread",
+        "sci2audio.textprep.notation.pieces_through_unread",
+        "sci2audio.textprep.notation.through_unread",
+    }
+)
+
+
+def _imported(module: str) -> tuple[set[str], set[str]]:
+    """What a step module imports from other modules, at its top and inside its functions."""
+    import ast
+    from pathlib import Path
+
+    from sci2audio import textprep
+
+    tree = ast.parse((Path(textprep.__file__).parent / f"{module}.py").read_text("utf-8"))
+    local = {
+        f"{node.module}.{alias.name}"
+        for function in ast.walk(tree)
+        if isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef)
+        for node in ast.walk(function)
+        if isinstance(node, ast.ImportFrom) and node.module
+        for alias in node.names
+    }
+    every = {
+        f"{node.module}.{alias.name}"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module
+        for alias in node.names
+    }
+    return every, local
+
+
+# each step module that reads through the view, with what it may still import of the above
+READ_THROUGH_THE_VIEW = {
+    "units": set(),
+    "slashes": set(),
+    "hyphens": set(),
+    "links": set(),
+}
+
+
+@pytest.mark.parametrize("module", list(READ_THROUGH_THE_VIEW))
+def test_a_step_reading_through_the_view_imports_no_unread_spans_and_no_mapping_helper(
+    module: str,
+) -> None:
+    imported, _ = _imported(module)
+    assert imported & PRODUCERS_AND_HELPERS == READ_THROUGH_THE_VIEW[module]
+
+
+def test_the_units_step_imports_no_step_module_inside_its_functions() -> None:
+    """It asked where the citations step removes text through a function-local import of
+    that step and a cache of its own; the module answers that now."""
+    _, local = _imported("units")
+    assert {name for name in local if name.startswith("sci2audio.textprep.")} == set()
+
+
+def test_the_links_step_s_edits_and_its_unread_spans_come_from_one_finder() -> None:
+    """What other steps read through is the spans of the edits the step proposes: both come
+    from `links.link_edits`, no private method is called from outside (#1515)."""
+    from sci2audio.textprep import links
+
+    text = "Code: https://x.org/a. See doi:10.1/x here, and www.b.org."
+    document = make_document([(BlockKind.PARAGRAPH, text)])
+    proposed = STEPS["links"].find(document, EN)
+    assert proposed == links.link_edits(0, text, BlockKind.PARAGRAPH, "", "en")
+    assert unread_spans(Unread.LINKS, document, EN) == {
+        0: tuple((edit.span.start, edit.span.end) for edit in proposed)
+    }
+    assert not hasattr(links.LinkStep, "_block_edits")
+
+
+def test_the_units_step_reads_through_its_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without the footnote mark glued to it, "kg1" is a unit after a number (#316)."""
+    document = make_document(
+        [
+            (BlockKind.PARAGRAPH, "Data of 5 kg1 here."),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+        ],
+        tags={0: [(12, 13, ("sup", "role:doc-noteref", "link:b1l0"))]},
+    )
+    step = STEPS["units"]
+    assert [(e.span, e.replacement) for e in step.find(document, EN)] == [
+        (Span(0, 10, 12), "kilograms")
+    ]
+    monkeypatch.setitem(readings._ROWS, "units", Row(reads=(Read(Unread.CLEAN_UP),)))
+    assert step.find(document, EN) == []
