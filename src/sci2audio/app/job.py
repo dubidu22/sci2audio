@@ -34,7 +34,7 @@ from sci2audio.app.report import (
     script_text,
 )
 from sci2audio.app.script import ScriptResult, prepare_script
-from sci2audio.app.settings import JobSettings, chapters_data
+from sci2audio.app.settings import JobSettings, record_form
 from sci2audio.core import Content, Document
 from sci2audio.extraction import (
     Cover,
@@ -196,19 +196,8 @@ def script_files(source: Path, settings: JobSettings, work: Path) -> ScriptFiles
     )
 
 
-def settings_data(settings: JobSettings) -> dict[str, Any]:
-    """The settings as the report and the job record keep them (no folders: those are
-    machine-specific and not part of what the job decides)."""
-    return {
-        "language": settings.language,
-        "switched_off": sorted(str(category) for category in settings.switched_off),
-        "chapters": chapters_data(settings.chapters),
-        "voice": settings.voice,
-        "speed": settings.speed,
-        "letter_pace": settings.letter_pace,
-        # only when off, so every record made with the plugins reads as before (#667)
-        **({} if settings.plugins else {"plugins": False}),
-    }
+# the report and job record's form, by the name the made-with record takes it under (#1526)
+settings_data = record_form
 
 
 def run_script_job(
@@ -250,7 +239,7 @@ def run_script_job(
 
     report(Phase.TEXT_STEPS)
     result = prepare_script(document, settings, steps, max_chars)
-    job_report = build_report(result, settings_data(settings))
+    job_report = build_report(result, record_form(settings))
 
     report(Phase.WRITING)
     files = _write(source, files, result, job_report, settings, (overwrite, finish))
@@ -379,7 +368,7 @@ def _record(files: ScriptFiles, result: ScriptResult, settings: JobSettings) -> 
         "version": RECORD_VERSION,
         "sci2audio": __version__,
         "source": {"name": source.name, "format": str(source.format), "sha256": source.sha256},
-        "settings": settings_data(settings),
+        "settings": record_form(settings),
         "chapters": [
             {
                 "index": chapter.chapter.index,

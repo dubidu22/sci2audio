@@ -9,9 +9,13 @@ import pytest
 from sci2audio.app import (
     EVERY_CHAPTER,
     JobSettings,
+    board_form,
     default_config_file,
+    job_settings,
     load_settings,
+    record_form,
     save_settings,
+    saved_form,
 )
 from sci2audio.app import config as config_module
 from sci2audio.app.settings import chapters_data
@@ -330,3 +334,30 @@ def test_every_chapter_unresolved_has_no_json_form() -> None:
     assert chapters_data(None) is None
     with pytest.raises(ValueError, match="indices"):
         chapters_data(EVERY_CHAPTER)
+
+
+def test_a_job_takes_no_chapters_or_plugin_switch_from_the_saved_settings() -> None:
+    """#1556: the chapters and the plugin switch are one job's choices, whatever `saved` holds."""
+    saved = JobSettings(language="de", chapters=(1,), plugins=False)
+    assert job_settings(saved, {}) == JobSettings(language="de")
+    chosen = {"chapters": EVERY_CHAPTER, "plugins": False, "output_folder": None}
+    assert job_settings(saved, chosen) == JobSettings(
+        language="de", chapters=EVERY_CHAPTER, plugins=False
+    )
+
+
+def test_a_job_choice_is_checked_and_must_name_a_setting() -> None:
+    with pytest.raises(ValueError, match="speed must be between"):
+        job_settings(JobSettings(), {"speed": 9.0})
+    with pytest.raises(TypeError):
+        job_settings(JobSettings(), {"narrator": "me"})
+
+
+def test_the_forms_of_every_chapter_unresolved() -> None:
+    """The saved form never names the chapters, so it keeps a job's settings before they
+    are resolved; the record and board forms keep indices only (#112)."""
+    settings = JobSettings(chapters=EVERY_CHAPTER)
+    assert "chapters" not in saved_form(settings)
+    for form in (record_form, board_form):
+        with pytest.raises(ValueError, match="indices"):
+            form(settings)

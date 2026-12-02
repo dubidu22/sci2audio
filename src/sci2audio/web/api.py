@@ -16,14 +16,23 @@ import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, Any, Literal
 from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, File, Query, Request, Response, UploadFile
 from fastapi import Path as Path_
 from fastapi.responses import FileResponse, StreamingResponse
 
-from sci2audio.app import JobBusyError, JobSettings, clean_work_folder, load_settings, save_settings
+from sci2audio.app import (
+    JobBusyError,
+    JobSettings,
+    board_form,
+    clean_work_folder,
+    job_settings,
+    load_settings,
+    save_settings,
+    saved_form,
+)
 from sci2audio.app.capture_export import (
     ExportedDocument,
     ExportFormat,
@@ -33,7 +42,7 @@ from sci2audio.app.capture_export import (
     markdown_text,
     save_captures,
 )
-from sci2audio.app.settings import MAX_SPEED, MIN_SPEED, chapters_data
+from sci2audio.app.settings import MAX_SPEED, MIN_SPEED
 from sci2audio.core import (
     Anchor,
     Capture,
@@ -1166,15 +1175,9 @@ def clean_chunks(state: State, document_id: str) -> None:
 
 
 def _settings_model(settings: JobSettings) -> models.SettingsModel:
-    return models.SettingsModel(
-        language=settings.language,
-        switched_off=sorted(settings.switched_off),
-        voice=settings.voice,
-        speed=settings.speed,
-        letter_pace=cast(models.LetterPace, settings.letter_pace),
-        subtitles=settings.subtitles,
-        output_folder=None if settings.output_folder is None else str(settings.output_folder),
-    )
+    form = saved_form(settings)
+    del form["version"]  # the settings file's own
+    return models.SettingsModel.model_validate(form)
 
 
 def _folder(text: str | None) -> Path | None:
@@ -1194,9 +1197,16 @@ def _voice(voice: str) -> str:
     return voice
 
 
-def _job_settings(**fields: Any) -> JobSettings:
+def _job_settings(saved: JobSettings, choices: dict[str, Any]) -> JobSettings:
+    """`choices`, a model's fields as the API takes them, laid over `saved`; the API's own
+    checks of a voice and a folder come first, then the settings' own (each a 422)."""
+    choices = dict(choices)
+    if "voice" in choices:
+        choices["voice"] = _voice(choices["voice"])
+    if "output_folder" in choices:
+        choices["output_folder"] = _folder(choices["output_folder"])
     try:
-        return JobSettings(**fields)
+        return job_settings(saved, choices)
     except (TypeError, ValueError) as error:
         raise ApiError(422, "invalid", str(error)) from error
 
@@ -1236,15 +1246,9 @@ def get_settings(state: State) -> models.SettingsOut:
     summary="Save the settings",
 )
 def put_settings(state: State, body: models.SettingsModel) -> models.SettingsModel:
-    settings = _job_settings(
-        language=body.language,
-        switched_off=frozenset(body.switched_off),
-        voice=_voice(body.voice),
-        speed=body.speed,
-        letter_pace=body.letter_pace,
-        subtitles=body.subtitles,
-        output_folder=_folder(body.output_folder),
-    )
+    # the body is every saved setting, what it leaves out at its default: nothing is left
+    # for the saved settings to give, so the file is not read
+    settings = _job_settings(JobSettings(), body.model_dump())
     try:
         save_settings(settings, state.config.config_file)
     except OSError as error:
@@ -1316,42 +1320,6 @@ def put_player_speed(body: models.PlayerSpeed, response: Response) -> models.Pla
 # --- jobs ------------------------------------------------------------------------------
 
 
-def _merged(saved: JobSettings, given: models.JobSettingsIn) -> JobSettings:
-    """The saved settings with the job's own choices on top (D-200)."""
-    return _job_settings(
-        language=saved.language if given.language is None else given.language,
-        switched_off=saved.switched_off
-        if given.switched_off is None
-        else frozenset(given.switched_off),
-        chapters=None if given.chapters is None else tuple(given.chapters),
-        voice=saved.voice if given.voice is None else _voice(given.voice),
-        speed=saved.speed if given.speed is None else given.speed,
-        letter_pace=saved.letter_pace if given.letter_pace is None else given.letter_pace,
-        subtitles=saved.subtitles if given.subtitles is None else given.subtitles,
-        output_folder=saved.output_folder
-        if given.output_folder is None
-        else _folder(given.output_folder),
-        # one job's choice, like the chapters: the saved settings never hold it (#688)
-        plugins=given.plugins is not False,
-    )
-
-
-def _settings_data(settings: JobSettings) -> dict[str, Any]:
-    return {
-        "language": settings.language,
-        "switched_off": sorted(str(c) for c in settings.switched_off),
-        "chapters": chapters_data(settings.chapters),
-        "voice": settings.voice,
-        "speed": settings.speed,
-        "letter_pace": settings.letter_pace,
-        "subtitles": settings.subtitles,
-        "output_folder": None if settings.output_folder is None else str(settings.output_folder),
-        # only when off, as the job's record writes it (#667), so a job with them reads as
-        # before; Resume and Make it again send these back and so keep it (#688)
-        **({} if settings.plugins else {"plugins": False}),
-    }
-
-
 def _job(state: ServerState, job_id: str) -> JobRecord:
     job = state.board.get(job_id)
     if job is None:
@@ -1373,7 +1341,8 @@ def _job_out(job: JobRecord) -> models.JobOut:
 def start_job(state: State, body: models.JobIn) -> models.JobOut:
     document = _document(state, body.document)
     saved, _ = load_settings(state.config.config_file)
-    settings = _merged(saved, body.settings)
+    # a field left out or null is not chosen (D-200)
+    settings = _job_settings(saved, body.settings.model_dump(exclude_none=True))
     if body.kind == "audio":
         work = state.audio_work(document, settings, body.overwrite, body.keep_settings)
         kind = JobKind.AUDIO
@@ -1389,7 +1358,7 @@ def start_job(state: State, body: models.JobIn) -> models.JobOut:
             job = state.board.start(
                 kind,
                 document.id,
-                _settings_data(settings),
+                board_form(settings),
                 work,
                 cancellable=kind is JobKind.AUDIO,
                 overwrite=kind is JobKind.AUDIO and body.overwrite,
@@ -1591,9 +1560,9 @@ def preview_voice(state: State, body: models.PreviewIn) -> models.JobOut:
     text = " ".join(body.text.split())
     if not text:
         raise ApiError(422, "invalid", "text: the preview sentence is empty")
-    settings = _job_settings(
-        voice=_voice(body.voice), speed=body.speed, letter_pace=body.letter_pace
-    )
+    # a preview sounds out its own choices, not the saved settings
+    chosen = body.model_dump(exclude={"text"})
+    settings = _job_settings(JobSettings(), chosen)
     pack = voice_pack(settings.voice or DEFAULT_VOICE)
     if pack not in installed_languages(state.config.models_dir, missing_files):
         raise ApiError(409, "voice-missing", "the voice is not installed yet; download it first")
@@ -1602,11 +1571,7 @@ def preview_voice(state: State, body: models.PreviewIn) -> models.JobOut:
         job = state.board.start(
             JobKind.PREVIEW,
             None,
-            {
-                "voice": settings.voice,
-                "speed": settings.speed,
-                "letter_pace": settings.letter_pace,
-            },
+            {name: value for name, value in board_form(settings).items() if name in chosen},
             work,
             cancellable=False,
         )

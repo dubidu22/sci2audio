@@ -1,0 +1,667 @@
+"""What a job is given when its choices are laid over the saved settings, for each input
+form (the command line, the API's job route, the route that saves the settings and the
+voice preview), and the exact bytes of the record forms those choices end in.
+
+A choice left out keeps the saved value, a choice given sets it (an empty one included),
+the chapters and the plugin switch are never taken from the settings file, and a wrong
+value is refused with its message: a usage error on the command line, a 422 from the API.
+Read where a person or a program meets them, so these hold whichever function lays the
+choices over the saved settings (#1556); `test_job_settings_forms.py` (#1555) holds which
+setting is in which form."""
+
+from __future__ import annotations
+
+import io
+import json
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+from audio_fakes import FakeVoice
+from fastapi.testclient import TestClient
+from web_helpers import (
+    make_config,
+    offline,  # noqa: F401 - fixture
+    pdf_bytes,
+    program,
+    upload,
+    wait,
+)
+
+from sci2audio.app import (
+    EVERY_CHAPTER,
+    AudioJob,
+    JobError,
+    JobRunner,
+    JobSettings,
+    ScriptJob,
+    load_settings,
+    save_settings,
+)
+from sci2audio.cli import CliEnv, run
+from sci2audio.textprep import BUILT_IN_STEPS, DEFAULT_SWITCHED_OFF, Category
+from sci2audio.web import ServerConfig, api, create_app
+
+pytestmark = pytest.mark.usefixtures("offline")
+
+# full paths on every system, never made: no test here writes into them
+DRIVE = Path(Path.cwd().anchor)
+BOOKS = DRIVE / "sci2audio-books"
+ELSEWHERE = DRIVE / "sci2audio-elsewhere"
+
+# the saved settings: every one that is saved at a value other than its default
+SAVED = JobSettings(
+    language="de",
+    switched_off=DEFAULT_SWITCHED_OFF | {Category.CITATIONS, Category.LINKS},
+    voice="bm_george",
+    speed=1.5,
+    letter_pace="slowest",
+    subtitles=True,
+    output_folder=BOOKS,
+)
+DEFAULTS = JobSettings()
+
+SAVED_FILE = (
+    "{\n"
+    '  "version": 1,\n'
+    '  "language": "de",\n'
+    '  "switched_off": [\n'
+    '    "citations",\n'
+    '    "footnote-texts",\n'
+    '    "links"\n'
+    "  ],\n"
+    '  "voice": "bm_george",\n'
+    '  "speed": 1.5,\n'
+    '  "letter_pace": "slowest",\n'
+    '  "subtitles": true,\n'
+    f'  "output_folder": {json.dumps(str(BOOKS))}\n'
+    "}\n"
+)
+DEFAULTS_FILE = (
+    "{\n"
+    '  "version": 1,\n'
+    '  "language": "",\n'
+    '  "switched_off": [\n'
+    '    "footnote-texts"\n'
+    "  ],\n"
+    '  "voice": "",\n'
+    '  "speed": 1.0,\n'
+    '  "letter_pace": "normal",\n'
+    '  "subtitles": false,\n'
+    '  "output_folder": null\n'
+    "}\n"
+)
+
+
+class RecordingRunner(JobRunner):
+    """Keeps the settings each job is given and ends the job there, before any work."""
+
+    def __init__(self) -> None:
+        super().__init__(BUILT_IN_STEPS)
+        self.seen: list[JobSettings] = []
+
+    def run_script(
+        self, source: Path, settings: JobSettings, work: Path, **kwargs: Any
+    ) -> ScriptJob:
+        self.seen.append(settings)
+        raise JobError("the test keeps the settings and stops here")
+
+    def run_audio(self, source: Path, settings: JobSettings, work: Path, **kwargs: Any) -> AudioJob:
+        self.seen.append(settings)
+        raise JobError("the test keeps the settings and stops here")
+
+
+# ---- the record forms' bytes ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("settings", "text"),
+    [(SAVED, SAVED_FILE), (DEFAULTS, DEFAULTS_FILE)],
+    ids=["saved", "defaults"],
+)
+def test_the_settings_file_is_written_byte_for_byte(
+    tmp_path: Path, settings: JobSettings, text: str
+) -> None:
+    file = tmp_path / "settings.json"
+    save_settings(settings, file)
+    assert file.read_bytes() == text.encode("utf-8")
+    # the chosen chapters and the plugin switch never reach the file
+    save_settings(replace(settings, chapters=(1, 0), plugins=False), file)
+    assert file.read_bytes() == text.encode("utf-8")
+
+
+def test_a_settings_file_written_by_hand_comes_back_byte_for_byte(tmp_path: Path) -> None:
+    file = tmp_path / "settings.json"
+    file.write_text(SAVED_FILE, encoding="utf-8")
+    loaded, warnings = load_settings(file)
+    assert (loaded, warnings) == (SAVED, [])
+    save_settings(loaded, file)
+    assert file.read_text(encoding="utf-8") == SAVED_FILE
+
+
+def test_the_chapters_and_the_plugin_switch_in_a_settings_file_are_ignored(tmp_path: Path) -> None:
+    file = tmp_path / "settings.json"
+    data = json.loads(SAVED_FILE)
+    file.write_text(json.dumps({**data, "chapters": [1], "plugins": False}), encoding="utf-8")
+    assert load_settings(file) == (
+        SAVED,
+        ["unknown setting 'chapters' ignored", "unknown setting 'plugins' ignored"],
+    )
+
+
+# ---- the command line -----------------------------------------------------------------------
+
+
+def two_chapters(folder: Path) -> Path:
+    source = folder / "note.md"
+    source.write_text("# One\n\nThe first part.\n\n# Two\n\nThe second part.\n", encoding="utf-8")
+    return source
+
+
+def cli_env(tmp_path: Path, runner: JobRunner, err: io.StringIO) -> CliEnv:
+    def ask(question: str) -> str:
+        raise EOFError
+
+    return CliEnv(
+        out=io.StringIO(),
+        err=err,
+        ask=ask,
+        interactive=False,
+        live=False,
+        runner=runner,
+        config_file=lambda: tmp_path / "config" / "settings.json",
+        models_folder=lambda: tmp_path / "models",
+        work_folder=lambda source: tmp_path / "work",
+        voice_source=lambda models: FakeVoice().source(),
+        missing_voice_files=lambda models: [],
+    )
+
+
+def given_on_the_command_line(
+    tmp_path: Path, command: str, flags: list[str], saved: str | None = SAVED_FILE
+) -> tuple[list[JobSettings], int, str]:
+    """The settings the job is given, the exit code and what was written to stderr."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    source = two_chapters(tmp_path)
+    runner, err = RecordingRunner(), io.StringIO()
+    env = cli_env(tmp_path, runner, err)
+    if saved is not None:
+        env.config_file().parent.mkdir(parents=True)
+        env.config_file().write_text(saved, encoding="utf-8")
+    code = run([command, str(source), *flags], env)
+    return runner.seen, code, err.getvalue()
+
+
+CLI_CHOICES = [
+    ("script", [], {}),
+    ("convert", [], {}),
+    ("script", ["--language", "en"], {"language": "en"}),
+    ("script", ["--language", ""], {"language": ""}),
+    ("convert", ["--language", "en-GB"], {"language": "en-GB"}),
+    # --on and --off change the saved switches, they do not replace them
+    ("script", ["--on", "citations"], {"switched_off": SAVED.switched_off - {Category.CITATIONS}}),
+    ("script", ["--off", "code"], {"switched_off": SAVED.switched_off | {Category.CODE}}),
+    (
+        "convert",
+        ["--on", "links,citations", "--off", "code", "--off", "tables-and-figures"],
+        {"switched_off": DEFAULT_SWITCHED_OFF | {Category.CODE, Category.TABLES_AND_FIGURES}},
+    ),
+    ("script", ["--chapters", "2,1"], {"chapters": (1, 0)}),
+    ("script", ["--chapters", "all"], {"chapters": EVERY_CHAPTER}),
+    ("convert", ["--chapters", "3-4"], {"chapters": (2, 3)}),
+    ("script", ["--no-plugins"], {"plugins": False}),
+    ("convert", ["--no-plugins"], {"plugins": False}),
+    ("script", ["-o", str(ELSEWHERE)], {"output_folder": ELSEWHERE}),
+    ("convert", ["--output", str(ELSEWHERE)], {"output_folder": ELSEWHERE}),
+    ("script", ["-o", ""], {"output_folder": Path()}),
+    ("convert", ["--voice", "af_heart"], {"voice": "af_heart"}),
+    ("convert", ["--voice", ""], {"voice": ""}),
+    ("convert", ["--speed", "1"], {"speed": 1.0}),
+    ("convert", ["--speed", "0.5"], {"speed": 0.5}),
+    ("convert", ["--letter-pace", "normal"], {"letter_pace": "normal"}),
+    ("convert", ["--subtitles"], {"subtitles": True}),
+    ("convert", ["--no-subtitles"], {"subtitles": False}),
+    (
+        "convert",
+        ["--language", "en", "--voice", "af_heart", "--speed", "2", "--no-subtitles", "-o", "/"],
+        {"language": "en", "voice": "af_heart", "speed": 2.0, "subtitles": False},
+    ),
+]
+
+
+@pytest.mark.parametrize(("command", "flags", "changes"), CLI_CHOICES)
+def test_a_flag_given_sets_its_setting_and_one_left_out_keeps_the_saved_one(
+    tmp_path: Path, command: str, flags: list[str], changes: dict[str, Any]
+) -> None:
+    if "/" in flags:  # the drive's own root, whatever the system calls it
+        flags = [str(DRIVE) if flag == "/" else flag for flag in flags]
+        changes = {**changes, "output_folder": DRIVE}
+    seen, code, err = given_on_the_command_line(tmp_path, command, flags)
+    assert code == 1, err  # the runner stopped the job
+    assert seen == [replace(SAVED, **changes)]
+
+
+@pytest.mark.parametrize("command", ["script", "convert"])
+def test_ignore_settings_lays_the_flags_over_the_defaults(tmp_path: Path, command: str) -> None:
+    seen, _, _ = given_on_the_command_line(tmp_path, command, ["--ignore-settings"])
+    assert seen == [DEFAULTS]
+    seen, _, _ = given_on_the_command_line(
+        tmp_path / "again", command, ["--ignore-settings", "--on", "footnote-texts"]
+    )
+    assert seen == [replace(DEFAULTS, switched_off=frozenset())]
+
+
+def test_a_command_with_no_settings_file_gets_the_defaults(tmp_path: Path) -> None:
+    seen, _, err = given_on_the_command_line(tmp_path, "script", [], saved=None)
+    assert seen == [DEFAULTS]
+    assert "warning" not in err
+
+
+def test_the_chapters_and_the_plugin_switch_are_never_taken_from_the_settings_file(
+    tmp_path: Path,
+) -> None:
+    data = {**json.loads(SAVED_FILE), "chapters": [1], "plugins": False}
+    seen, _, err = given_on_the_command_line(tmp_path, "script", [], saved=json.dumps(data))
+    assert seen == [SAVED]
+    assert err.startswith(
+        "sci2audio: warning: unknown setting 'chapters' ignored\n"
+        "sci2audio: warning: unknown setting 'plugins' ignored\n"
+    )
+
+
+CLI_REFUSED = [
+    (
+        "script",
+        ["--language", "x y"],
+        "sci2audio: language must be a tag like 'en' or 'en-GB', got 'x y'\n",
+    ),
+    (
+        "convert",
+        ["--language", "en_GB"],
+        "sci2audio: language must be a tag like 'en' or 'en-GB', got 'en_GB'\n",
+    ),
+    (
+        "script",
+        ["--on", "links", "--off", "links,code"],
+        "sci2audio: links: switched both on and off; choose one\n",
+    ),
+    (
+        "script",
+        ["--language", "x y", "--on", "code,links", "--off", "links", "--off", "code"],
+        "sci2audio: code, links: switched both on and off; choose one\n",
+    ),
+]
+
+
+@pytest.mark.parametrize(("command", "flags", "message"), CLI_REFUSED)
+def test_a_wrong_choice_is_a_usage_error_with_todays_message(
+    tmp_path: Path, command: str, flags: list[str], message: str
+) -> None:
+    seen, code, err = given_on_the_command_line(tmp_path, command, flags)
+    assert (seen, code, err) == ([], 2, message)
+
+
+ARGPARSE_REFUSED = [
+    (
+        ["--speed", "9"],
+        "sci2audio convert: error: argument --speed: the speed must be a number from 0.5 to "
+        "2.0, got '9'\n",
+    ),
+    (
+        ["--letter-pace", "fast"],
+        # how argparse quotes the choices differs between Python versions
+        "sci2audio convert: error: argument --letter-pace: invalid choice: 'fast' (choose from ",
+    ),
+    (
+        ["--off", "nothing"],
+        "sci2audio convert: error: argument --off: unknown category 'nothing'; the categories "
+        "are: page-furniture, characters, footnotes, footnote-texts, citations, links, "
+        "formulas, tables-and-figures, code, references, abbreviations, numbers-and-units\n",
+    ),
+    (
+        ["--chapters", "0"],
+        "sci2audio convert: error: argument --chapters: '0': chapters are counted from 1, and "
+        "a range goes upwards\n",
+    ),
+]
+
+
+@pytest.mark.parametrize(("flags", "last_line"), ARGPARSE_REFUSED)
+def test_a_wrong_flag_value_is_refused_before_the_settings_are_read(
+    tmp_path: Path, flags: list[str], last_line: str
+) -> None:
+    runner, stderr = RecordingRunner(), io.StringIO()
+    with pytest.raises(SystemExit) as stopped:
+        run(["convert", str(two_chapters(tmp_path)), *flags], cli_env(tmp_path, runner, stderr))
+    assert (stopped.value.code, runner.seen) == (2, [])
+    err = stderr.getvalue()
+    assert err.startswith("usage: sci2audio convert ")
+    assert err.splitlines(keepends=True)[-1].startswith(last_line)
+
+
+# ---- the API --------------------------------------------------------------------------------
+
+
+def server(
+    tmp_path: Path, runner: JobRunner | None = None, **options: Any
+) -> tuple[TestClient, ServerConfig]:
+    config = make_config(tmp_path)
+    return program(create_app(config, runner=runner, **options), config), config
+
+
+def started(
+    tmp_path: Path, chosen: dict[str, Any], kind: str = "script", saved: str | None = SAVED_FILE
+) -> tuple[Any, list[JobSettings]]:
+    """POST /jobs's answer for a job of `kind` that chooses `chosen` over the saved settings,
+    and the settings the runner was given."""
+    runner = RecordingRunner()
+    client, config = server(tmp_path, runner, voice=lambda models: FakeVoice().source())
+    if saved is not None:
+        config.config_file.parent.mkdir(parents=True)
+        config.config_file.write_text(saved, encoding="utf-8")
+    document = upload(client, pdf_bytes())
+    body = {"kind": kind, "document": document["id"], "settings": chosen}
+    response = client.post("/api/v1/jobs", json=body)
+    if response.status_code == 202:
+        wait(client, response.json()["id"])
+    return response, runner.seen
+
+
+SAVED_BOARD = {
+    "language": "de",
+    "switched_off": ["citations", "footnote-texts", "links"],
+    "chapters": None,
+    "voice": "bm_george",
+    "speed": 1.5,
+    "letter_pace": "slowest",
+    "subtitles": True,
+    "output_folder": str(BOOKS),
+}
+
+API_CHOICES = [
+    ({}, {}),
+    # null is "not given", as a field left out
+    (
+        {
+            "language": None,
+            "switched_off": None,
+            "chapters": None,
+            "voice": None,
+            "speed": None,
+            "letter_pace": None,
+            "subtitles": None,
+            "output_folder": None,
+            "plugins": None,
+        },
+        {},
+    ),
+    ({"language": "en"}, {"language": "en"}),
+    ({"language": ""}, {"language": ""}),
+    ({"switched_off": []}, {"switched_off": frozenset()}),
+    (
+        {"switched_off": ["code", "citations", "code"]},
+        {"switched_off": frozenset({Category.CODE, Category.CITATIONS})},
+    ),
+    ({"chapters": [1, 0, 1]}, {"chapters": (1, 0)}),
+    ({"chapters": []}, {"chapters": ()}),
+    ({"voice": "af_heart"}, {"voice": "af_heart"}),
+    ({"voice": ""}, {"voice": ""}),
+    ({"speed": 1}, {"speed": 1.0}),
+    ({"speed": 0.75}, {"speed": 0.75}),
+    ({"letter_pace": "normal"}, {"letter_pace": "normal"}),
+    ({"subtitles": False}, {"subtitles": False}),
+    ({"output_folder": str(ELSEWHERE)}, {"output_folder": ELSEWHERE}),
+    # an empty output folder is a choice too: the default one, not the saved one
+    ({"output_folder": ""}, {"output_folder": None}),
+    ({"plugins": True}, {}),
+    ({"plugins": False}, {"plugins": False}),
+]
+
+
+def board_of(settings: JobSettings) -> dict[str, Any]:
+    """The board form of `settings`, written out by hand."""
+    board: dict[str, Any] = {
+        "language": settings.language,
+        "switched_off": sorted(str(c) for c in settings.switched_off),
+        "chapters": None if settings.chapters is None else list(settings.chapters),  # type: ignore[arg-type]
+        "voice": settings.voice,
+        "speed": settings.speed,
+        "letter_pace": settings.letter_pace,
+        "subtitles": settings.subtitles,
+        "output_folder": None if settings.output_folder is None else str(settings.output_folder),
+    }
+    if not settings.plugins:
+        board["plugins"] = False
+    return board
+
+
+@pytest.mark.parametrize(("chosen", "changes"), API_CHOICES)
+def test_a_job_of_the_api_lays_its_choices_over_the_saved_settings(
+    tmp_path: Path, chosen: dict[str, Any], changes: dict[str, Any]
+) -> None:
+    response, seen = started(tmp_path, chosen)
+    assert response.status_code == 202, response.text
+    settings = replace(SAVED, **changes)
+    board = response.json()["settings"]
+    assert list(board.items()) == list(board_of(settings).items())
+    # a script job of the interface writes into the document's own folder
+    assert [replace(given, output_folder=settings.output_folder) for given in seen] == [settings]
+
+
+def test_the_board_of_the_saved_settings_reads_as_written(tmp_path: Path) -> None:
+    response, _ = started(tmp_path, {})
+    assert list(response.json()["settings"].items()) == list(SAVED_BOARD.items())
+
+
+def test_an_audio_job_of_the_api_lays_its_choices_over_the_saved_settings(
+    tmp_path: Path,
+) -> None:
+    # the job itself stops before the runner (no voice files): the board shows what it is given
+    response, _ = started(
+        tmp_path, {"voice": "af_heart", "chapters": [0], "plugins": False}, kind="audio"
+    )
+    assert response.status_code == 202, response.text
+    settings = replace(SAVED, voice="af_heart", chapters=(0,), plugins=False)
+    assert list(response.json()["settings"].items()) == list(board_of(settings).items())
+
+
+def test_a_job_of_the_api_takes_no_chapters_or_plugin_switch_from_the_settings_file(
+    tmp_path: Path,
+) -> None:
+    data = {**json.loads(SAVED_FILE), "chapters": [1], "plugins": False}
+    response, seen = started(tmp_path, {}, saved=json.dumps(data))
+    assert list(response.json()["settings"].items()) == list(SAVED_BOARD.items())
+    assert [replace(given, output_folder=BOOKS) for given in seen] == [SAVED]
+
+
+def test_a_job_of_the_api_with_no_settings_file_gets_the_defaults(tmp_path: Path) -> None:
+    response, seen = started(tmp_path, {}, saved=None)
+    assert list(response.json()["settings"].items()) == list(board_of(DEFAULTS).items())
+    assert [replace(given, output_folder=None) for given in seen] == [DEFAULTS]
+
+
+def refused(message: str) -> dict[str, str]:
+    return {"error": "invalid", "message": message}
+
+
+API_REFUSED = [
+    (
+        {"language": "x y"},
+        refused("language must be a tag like 'en' or 'en-GB', got 'x y'"),
+    ),
+    ({"voice": "nobody"}, refused("unknown voice 'nobody'")),
+    (
+        {"output_folder": "books"},
+        refused("output_folder must be a full path, got 'books'"),
+    ),
+    (
+        {"output_folder": f"{BOOKS}\0"},
+        refused("output_folder must not contain a NUL character"),
+    ),
+    ({"speed": 9}, refused("speed must be between 0.5 and 2.0, got 9.0")),
+    ({"speed": 0.25}, refused("speed must be between 0.5 and 2.0, got 0.25")),
+    ({"chapters": [-1]}, refused("chapters must be indices >= 0, got [-1]")),
+    # the voice is checked first, then the folder, then the settings themselves
+    ({"output_folder": "books", "voice": "nobody"}, refused("unknown voice 'nobody'")),
+    ({"language": "x y", "voice": "nobody"}, refused("unknown voice 'nobody'")),
+    (
+        {"language": "x y", "output_folder": "books"},
+        refused("output_folder must be a full path, got 'books'"),
+    ),
+    (
+        {"language": "x y", "speed": 9},
+        refused("language must be a tag like 'en' or 'en-GB', got 'x y'"),
+    ),
+    (
+        {"chapters": [-1], "speed": 9},
+        refused("chapters must be indices >= 0, got [-1]"),
+    ),
+    (
+        {"letter_pace": "fast"},
+        refused("settings.letter_pace: Input should be 'normal', 'slower' or 'slowest'"),
+    ),
+    ({"plugin": False}, refused("settings.plugin: Extra inputs are not permitted")),
+    ({"subtitles": 1}, refused("settings.subtitles: Input should be a valid boolean")),
+]
+
+
+@pytest.mark.parametrize(("chosen", "answer"), API_REFUSED)
+def test_a_wrong_choice_of_a_job_is_a_422_with_todays_body(
+    tmp_path: Path, chosen: dict[str, Any], answer: dict[str, str]
+) -> None:
+    response, seen = started(tmp_path, chosen)
+    assert (response.status_code, response.json(), seen) == (422, answer, [])
+
+
+# ---- the route that saves the settings ------------------------------------------------------
+
+
+SAVED_ANSWER = {
+    "language": "de",
+    "switched_off": ["citations", "footnote-texts", "links"],
+    "voice": "bm_george",
+    "speed": 1.5,
+    "letter_pace": "slowest",
+    "subtitles": True,
+    "output_folder": str(BOOKS),
+}
+DEFAULTS_ANSWER = {
+    "language": "",
+    "switched_off": ["footnote-texts"],
+    "voice": "",
+    "speed": 1.0,
+    "letter_pace": "normal",
+    "subtitles": False,
+    "output_folder": None,
+}
+
+
+def test_the_saved_settings_are_saved_and_shown_byte_for_byte(tmp_path: Path) -> None:
+    client, config = server(tmp_path)
+    response = client.put("/api/v1/settings", json=SAVED_ANSWER)
+    assert response.status_code == 200, response.text
+    assert list(response.json().items()) == list(SAVED_ANSWER.items())
+    assert config.config_file.read_text(encoding="utf-8") == SAVED_FILE
+    shown = client.get("/api/v1/settings").json()
+    assert list(shown["settings"].items()) == list(SAVED_ANSWER.items())
+    assert shown["warnings"] == []
+
+
+def test_a_setting_the_body_leaves_out_is_saved_at_its_default(tmp_path: Path) -> None:
+    """The body of PUT /settings is every saved setting: what it leaves out is the model's
+    default, not the saved value."""
+    client, config = server(tmp_path)
+    save_settings(SAVED, config.config_file)
+    response = client.put("/api/v1/settings", json={"language": "en"})
+    assert response.status_code == 200, response.text
+    assert list(response.json().items()) == list({**DEFAULTS_ANSWER, "language": "en"}.items())
+    assert config.config_file.read_text(encoding="utf-8") == DEFAULTS_FILE.replace(
+        '"language": ""', '"language": "en"'
+    )
+    response = client.put("/api/v1/settings", json={})
+    assert list(response.json().items()) == list(DEFAULTS_ANSWER.items())
+    assert config.config_file.read_text(encoding="utf-8") == DEFAULTS_FILE
+
+
+@pytest.mark.parametrize("empty", ["", None])
+def test_an_empty_output_folder_is_saved_as_none(tmp_path: Path, empty: str | None) -> None:
+    client, config = server(tmp_path)
+    save_settings(SAVED, config.config_file)
+    response = client.put("/api/v1/settings", json={**SAVED_ANSWER, "output_folder": empty})
+    assert response.json()["output_folder"] is None
+    assert load_settings(config.config_file)[0] == replace(SAVED, output_folder=None)
+
+
+PUT_REFUSED = [
+    (
+        {"language": "x y"},
+        refused("language must be a tag like 'en' or 'en-GB', got 'x y'"),
+    ),
+    ({"voice": "nobody"}, refused("unknown voice 'nobody'")),
+    (
+        {"output_folder": "books"},
+        refused("output_folder must be a full path, got 'books'"),
+    ),
+    ({"speed": 9}, refused("speed must be between 0.5 and 2.0, got 9.0")),
+    ({"voice": "nobody", "output_folder": "books"}, refused("unknown voice 'nobody'")),
+    (
+        {"language": "x y", "output_folder": "books"},
+        refused("output_folder must be a full path, got 'books'"),
+    ),
+    ({"chapters": [1]}, refused("chapters: Extra inputs are not permitted")),
+    ({"plugins": False}, refused("plugins: Extra inputs are not permitted")),
+]
+
+
+@pytest.mark.parametrize(("body", "answer"), PUT_REFUSED)
+def test_a_wrong_saved_setting_is_a_422_with_todays_body_and_saves_nothing(
+    tmp_path: Path, body: dict[str, Any], answer: dict[str, str]
+) -> None:
+    client, config = server(tmp_path)
+    save_settings(SAVED, config.config_file)
+    response = client.put("/api/v1/settings", json={**SAVED_ANSWER, **body})
+    assert (response.status_code, response.json()) == (422, answer)
+    assert config.config_file.read_text(encoding="utf-8") == SAVED_FILE
+
+
+# ---- the voice preview ----------------------------------------------------------------------
+
+
+@pytest.fixture
+def installed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The voice files count as installed (the fake voice needs none)."""
+    monkeypatch.setattr(api, "missing_files", lambda folder: [])
+
+
+@pytest.mark.usefixtures("installed")
+def test_the_preview_ignores_the_saved_settings_and_shows_its_own(tmp_path: Path) -> None:
+    client, config = server(tmp_path, voice=lambda models: FakeVoice().source())
+    save_settings(SAVED, config.config_file)
+    response = client.post("/api/v1/voices/preview", json={})
+    assert response.status_code == 202, response.text
+    board = response.json()["settings"]
+    assert list(board.items()) == [("voice", ""), ("speed", 1.0), ("letter_pace", "normal")]
+    wait(client, response.json()["id"])
+    body = {"voice": "af_heart", "speed": 2, "letter_pace": "slower"}
+    response = client.post("/api/v1/voices/preview", json=body)
+    board = response.json()["settings"]
+    assert list(board.items()) == [("voice", "af_heart"), ("speed", 2.0), ("letter_pace", "slower")]
+
+
+@pytest.mark.usefixtures("installed")
+@pytest.mark.parametrize(
+    ("body", "answer"),
+    [
+        ({"voice": "nobody"}, refused("unknown voice 'nobody'")),
+        ({"speed": 9}, refused("speed must be between 0.5 and 2.0, got 9.0")),
+        ({"voice": "nobody", "speed": 9}, refused("unknown voice 'nobody'")),
+        ({"language": "en"}, refused("language: Extra inputs are not permitted")),
+    ],
+)
+def test_a_wrong_preview_choice_is_a_422_with_todays_body(
+    tmp_path: Path, body: dict[str, Any], answer: dict[str, str]
+) -> None:
+    client, _ = server(tmp_path, voice=lambda models: FakeVoice().source())
+    response = client.post("/api/v1/voices/preview", json=body)
+    assert (response.status_code, response.json()) == (422, answer)

@@ -6,7 +6,9 @@ audiobook out, resuming from the working folder's chunk cache; a job choosing mo
 chapters than the project has made adds them (#726). `JobRunner.run_book` builds the whole
 audiobook as one M4B or MP3 from the chapters made, on request (#725). Each job gets its
 `JobSettings` and working folder passed in; the settings file (`load_settings`,
-`save_settings`) and the default folders are used only by the command line and the server.
+`save_settings`) and the default folders are used only by the command line and the server,
+which lay a job's choices over the saved settings with `job_settings`. The settings' record
+forms are `saved_form`, `record_form` and `board_form`.
 """
 
 from sci2audio.app.audio import (
@@ -73,7 +75,14 @@ from sci2audio.app.report import (
 )
 from sci2audio.app.runner import JobRunner
 from sci2audio.app.script import ChapterScript, ScriptResult, prepare_script, speakable
-from sci2audio.app.settings import EVERY_CHAPTER, JobSettings
+from sci2audio.app.settings import (
+    EVERY_CHAPTER,
+    JobSettings,
+    board_form,
+    job_settings,
+    record_form,
+    saved_form,
+)
 from sci2audio.app.voice import VoiceSource, kokoro_voice
 
 __all__ = [
@@ -108,6 +117,7 @@ __all__ = [
     "UnreadableTextError",
     "UnsupportedFileError",
     "VoiceSource",
+    "board_form",
     "build_book",
     "build_report",
     "chapter_states",
@@ -122,6 +132,7 @@ __all__ = [
     "file_id",
     "find_chapters",
     "is_reference_title",
+    "job_settings",
     "kept_settings",
     "kept_settings_or_own",
     "kokoro_voice",
@@ -131,11 +142,13 @@ __all__ = [
     "plan_audio",
     "playable_chapters",
     "prepare_script",
+    "record_form",
     "report_data",
     "report_markdown",
     "run_audio_job",
     "run_script_job",
     "save_settings",
+    "saved_form",
     "script_files",
     "script_text",
     "shown_original",

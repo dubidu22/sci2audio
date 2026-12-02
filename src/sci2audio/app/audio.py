@@ -71,7 +71,6 @@ from sci2audio.app.job import (
     check_readable,
     json_text,
     read_document,
-    settings_data,
 )
 from sci2audio.app.lock import work_folder_lock
 from sci2audio.app.playable import (
@@ -96,7 +95,7 @@ from sci2audio.app.reuse import (
     reading_order,
 )
 from sci2audio.app.script import ScriptResult, prepare_script, speakable
-from sci2audio.app.settings import JobSettings
+from sci2audio.app.settings import JobSettings, record_form
 from sci2audio.app.voice import VoiceSource
 from sci2audio.core import AudioChunk, BlockKind, Document, Span
 from sci2audio.core.export import to_data
@@ -1649,7 +1648,7 @@ def _record(
         "version": RECORD_VERSION,
         "sci2audio": __version__,
         "source": {"name": source.name, "format": str(source.format), "sha256": source.sha256},
-        "settings": settings_data(settings),
+        "settings": record_form(settings),
         "engine": voice.engine,
         "engine_version": voice.version_of(voice_id),
         "voice": voice_id,
