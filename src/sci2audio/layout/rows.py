@@ -71,7 +71,7 @@ def row_rules(
     )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class RowRules:
     """What the rows of one document tell about each other, whatever figures stand among
     them. Some rules look at the rows read right before and after a row (`earlier`,
