@@ -1,7 +1,7 @@
 """A document's sentences in one audiobook, the sentence map (#1542, #1540): one grouping of
-the read-along's chunks into sentences, built once per request and handed to the player's
-view and to the captures, so the page, the player and the captures never group the chunks
-differently (#480, #520)."""
+the read-along's chunks into sentences, built once for each page or answer and handed to
+the player's view and to the captures, so the page, the player and the captures never group
+the chunks differently (#480, #520)."""
 
 from __future__ import annotations
 
@@ -151,7 +151,7 @@ def test_the_view_shows_the_sentences_of_the_map_it_is_given() -> None:
     assert build_view(document, record(chunks=5), data).sentences == view.sentences
 
 
-# ---- one grouping per request, shared by the view and the captures ------------------------
+# ---- one grouping for each page or answer, shared by the view and the captures ----------
 
 LONG = (
     "In the second survey the share of teachers who use the new material in every lesson has "
