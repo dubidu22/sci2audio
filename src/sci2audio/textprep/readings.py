@@ -780,10 +780,11 @@ class BlockView:
                 joined += spans
         skipped = frozenset(at for start, end in removed for at in range(start, end))
         kept = _kept(text, skipped, absorb)
+        found: dict[str, Iterable[tuple[int, int]]] = dict(by_kind)
         if absorb:
-            by_kind[Unread.CLEAN_UP] = list(_left_out(len(text), kept, skipped))
+            found[Unread.CLEAN_UP] = _LeftOut(len(text), kept, skipped)
         read = "".join(text[at] for at in kept)
-        return _Made(read, [*kept, len(text)], sorted(cut), joined, by_kind)
+        return _Made(read, [*kept, len(text)], sorted(cut), joined, found)
 
 
 @dataclass(frozen=True)
@@ -796,7 +797,7 @@ class _Made:
     kept: Sequence[int]
     cut: Sequence[tuple[int, int]]
     joined: Sequence[tuple[int, int]]
-    by_kind: Mapping[str, Sequence[tuple[int, int]]]
+    by_kind: Mapping[str, Iterable[tuple[int, int]]]
 
     def placed(self, edit: Edit, index: int) -> tuple[Edit, ...]:
         """`edit`, made on `read`, on the printed text in its pieces (`Placement`)."""
@@ -809,7 +810,7 @@ class _Made:
             return (edit,)  # nothing left out: the text read is the printed text
         start = self.kept[span.start]
         end = self.kept[span.end - 1] + 1 if span.end > span.start else start
-        accent_at = {stop: begin for begin, stop in self.joined}
+        accent_at = dict(_swapped(self.joined)) if self.joined else {}
         placed = []
         for number, (piece_start, piece_end) in enumerate(_pieces(start, end, self.cut)):
             if piece_start in accent_at:
@@ -858,30 +859,36 @@ def _read_without(text: str, removed: Sequence[tuple[int, int]]) -> tuple[str, l
 def _kept(text: str, skipped: frozenset[int], absorb: bool) -> list[int]:
     """Where each character a second run reads stands in `text`: not in `skipped`, and with
     `absorb` none of the characters the Unicode step removes last (D-150). A soft hyphen or a
-    zero-width space inside "3:­4", or a stray accent in "x <¯ 3", would otherwise hide
+    zero-width space inside "3:\u00ad4", or a stray accent in "x <¯ 3", would otherwise hide
     what a second run, after the clean-up, finds. A stray accent is judged by what is read
     beside it, as `characters.is_stray` judges it, without the readings of other steps."""
     if not absorb:
         return [at for at in range(len(text)) if at not in skipped]
     producers = _producers()
+    invisible, soft_hyphen, is_stray = (
+        producers.invisible,
+        producers.soft_hyphen,
+        producers.is_stray,
+    )
     kept: list[int] = []
     at = 0
     while at < len(text):
         char = text[at]
-        if at in skipped or char in producers.invisible:
+        if at in skipped or char in invisible:
             at += 1
-        elif char == producers.soft_hyphen:
+        elif char == soft_hyphen:
             at += 2 if text[at + 1 : at + 2] == "\n" else 1
         else:
             kept.append(at)
             at += 1
-    return [at for n, at in enumerate(kept) if not _stray(text, kept, n)]
-
-
-def _stray(text: str, kept: Sequence[int], n: int) -> bool:
-    before = text[kept[n - 1]] if n else ""
-    after = text[kept[n + 1]] if n + 1 < len(kept) else ""
-    return _producers().is_stray(text, kept[n], before, after)
+    last = len(kept) - 1
+    return [
+        at
+        for n, at in enumerate(kept)
+        if not is_stray(
+            text, at, text[kept[n - 1]] if n else "", text[kept[n + 1]] if n < last else ""
+        )
+    ]
 
 
 def _left_out(
@@ -890,6 +897,21 @@ def _left_out(
     """The characters neither kept nor in `skipped`, one span each, in order."""
     read = set(kept)
     return tuple((at, at + 1) for at in range(length) if at not in read and at not in skipped)
+
+
+class _LeftOut:
+    """`_left_out`, found only when asked: a step that reads through the clean-up characters
+    rarely asks where they are."""
+
+    def __init__(self, length: int, kept: Sequence[int], skipped: frozenset[int]) -> None:
+        self._args = (length, kept, skipped)
+
+    def __iter__(self) -> Iterator[tuple[int, int]]:
+        return iter(_left_out(*self._args))
+
+
+def _swapped(spans: Iterable[tuple[int, int]]) -> Iterator[tuple[int, int]]:
+    return ((end, start) for start, end in spans)
 
 
 @lru_cache(maxsize=256)
