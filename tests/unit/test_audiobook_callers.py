@@ -473,12 +473,13 @@ def test_a_job_logs_the_systems_error_when_the_read_along_file_cannot_be_read_fo
     book = finished(bench, key)
     (book.work / "chapters.json").unlink()
     taken: list[Path] = []
-    hashed = module._DiskFile.sha256
+    hashed = module._DiskFile.sha256.fget
+    assert hashed is not None
 
     def unreadable(file: Any) -> str | None:
         path = file._path
         if not path.name.endswith(".readalong.json"):
-            return hashed.fget(file)
+            return hashed(file)
         path.chmod(0)  # read for its contents, then no more: the hash can't be taken
         taken.append(path)
         return None
