@@ -99,6 +99,7 @@ from sci2audio.web.player import (
     PlayerError,
     PlayerView,
     Position,
+    SentenceMap,
     candidate_folders,
     chapter_data,
     chapter_index,
@@ -107,7 +108,7 @@ from sci2audio.web.player import (
     player_for,
     read_position,
     recorded_folder,
-    sentence_starts,
+    sentence_map,
 )
 from sci2audio.web.project import PROJECT, Shortened, read_project, shortened_names
 from sci2audio.web.state import Listening, ServerState, state_of
@@ -1469,7 +1470,7 @@ def listen(request: Request, state: State, document_id: str) -> HTMLResponse:
         )
 
     try:
-        view, located, made_from = player_for(
+        view, located, sentences = player_for(
             found.work,
             found.document,
             found.folders,
@@ -1506,13 +1507,13 @@ def listen(request: Request, state: State, document_id: str) -> HTMLResponse:
         position = read_position(found.work, found.document, stamp, located.readalong)
     except OSError:  # the read-along file went away since the checks: nothing to offer
         stamp, position = "", None
-    capturing = _captures_data(state, found.work, found.document, made_from, located)
+    capturing = _captures_data(state, found.work, found.document, sentences)
     growing = _growing_data(state, found.id, view)
     made = None if stored is None else _made_chapters(state, found.id, _chapters_of(stored))
     rows = (
         None
         if made is None or stored is None
-        else _outline_rows(found.work, view, growing, made_from, stored, made)
+        else _outline_rows(found.work, view, growing, sentences.document, stored, made)
     )
     if made is not None and rows is not None:  # the rows' own chapters not generated
         rest = [r["index"] for r in rows if r["chapter"] is None and r.get("state") == "missing"]
@@ -1672,7 +1673,7 @@ def listen_chapter(request: Request, state: State, document_id: str, n: int) -> 
     if found is None:
         return JSONResponse({"error": "not-found", "message": "no such document"}, 404)
     try:
-        view, located, made_from = player_for(
+        view, located, sentences = player_for(
             found.work,
             found.document,
             found.folders,
@@ -1704,7 +1705,7 @@ def listen_chapter(request: Request, state: State, document_id: str, n: int) -> 
             "clock": outline[n]["clock"],
             "ticks": [chapter["at"] for chapter in outline],
             "total": clock(view.duration),
-            **_captures_data(state, found.work, found.document, made_from, located),
+            **_captures_data(state, found.work, found.document, sentences),
             **_growing_data(state, found.id, view),
         }
     )
@@ -1717,7 +1718,7 @@ _CHAPTER = (
 
 
 def _captures_data(
-    state: ServerState, work: Path, document_id: str, made_from: Document, located: Any
+    state: ServerState, work: Path, document_id: str, sentences: SentenceMap
 ) -> dict[str, Any]:
     """The document's captures for the page, placed in this audiobook (#397, ADR-008 2.1
     item 3): never one left out. `captures_off` says why the page captures nothing here: a
@@ -1732,8 +1733,6 @@ def _captures_data(
         return {"captures": [], "captures_off": "unsaved", "captures_file": str(work / MARKERS)}
     except (CapturesUnreadable, OSError):
         return {"captures": [], "captures_off": "unreadable", "captures_file": str(work / CAPTURES)}
-    spans = [chunk.span for chunk in located.readalong.chunks]
-    firsts = sentence_starts(located.readalong, made_from)  # a sentence by its first piece (#520)
     captures = found.captures if found else ()
     return {
         "captures": [
@@ -1742,10 +1741,12 @@ def _captures_data(
                 "type": capture.type.value,
                 "sentence": capture.anchor.text,
                 "text": capture.text,
-                "chunk": None if chunk is None else firsts[chunk],
+                "chunk": None if chunk is None else sentences.first(chunk),
                 "state": where,
             }
-            for capture, chunk, where in locate(captures, lambda c: c.anchor, made_from, spans)
+            for capture, chunk, where in locate(
+                captures, lambda c: c.anchor, sentences.document, sentences.spans
+            )
         ],
         "captures_off": "",
         "captures_file": "",
@@ -1866,15 +1867,15 @@ def _capture_group(state: ServerState, s: Strings, key: str) -> dict[str, Any] |
         located = current_audiobook(found.work, found.document, found.folders).located
         document = load_document(found.work)
         chunks = located.readalong.chunks
-        firsts = sentence_starts(located.readalong, document)
-        placed = locate(file.captures, lambda c: c.anchor, document, [c.span for c in chunks])
+        sentences = sentence_map(document, located.readalong)
+        placed = locate(file.captures, lambda c: c.anchor, document, sentences.spans)
         group["language"] = document.language
     except (PlayerError, OSError):  # no audiobook now: nowhere to place them
-        chunks, firsts = (), []
+        chunks, sentences = (), None
         placed = [(capture, None, "no-audiobook") for capture in file.captures]
     rows = []
     for capture, chunk, where in placed:
-        first = None if chunk is None else firsts[chunk]
+        first = None if chunk is None or sentences is None else sentences.first(chunk)
         row = {
             "id": capture.id,
             "type": capture.type.value,
