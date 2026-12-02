@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 from pathlib import Path
 
@@ -34,6 +34,7 @@ VOICES = (
     VoiceInfo(id="af_heart", name="Heart", language="en-US", gender="female"),
     VoiceInfo(id="bm_george", name="George", language="en-GB", gender="male"),
 )
+GERMAN = VoiceInfo(id="dm_thorsten", name="Thorsten", language="de-DE", gender="male")
 
 
 @dataclass
@@ -48,6 +49,10 @@ class FakeVoice:
     samples_per_character: int = SAMPLES_PER_CHARACTER  # more: longer speech (player tests)
     edge_silence: int = 0  # samples of silence before and after the speech, as Kokoro (#480)
     on_speak: Callable[[str], None] = lambda text: None  # e.g. moves a fake clock on
+    # speaks German too and picks the voice by the text's language as the Kokoro source
+    # does (D-469); the pages ask the source, so a test of what they show for a German text
+    # sets it (#1554)
+    german: bool = False
     spoken: list[tuple[str, str, float]] = field(default_factory=list)  # text, voice, speed
     # the letter_speed of each request, None when it was not sent (#295)
     letter_speeds: list[float | None] = field(default_factory=list)
@@ -56,13 +61,21 @@ class FakeVoice:
     sessions_disposed: int = 0
 
     def source(self) -> VoiceSource:
-        return VoiceSource(
+        source = VoiceSource(
             engine="fake",
             version=self.version,
             make=self.make,
             voices=tuple(v.id for v in VOICES),
             default_voice="af_heart",
             release=self.release,
+        )
+        if not self.german:
+            return source
+        return replace(
+            source,
+            voices=(*source.voices, GERMAN.id),
+            languages={v.id: v.language for v in (*VOICES, GERMAN)},
+            defaults={"en": "af_heart", "de": GERMAN.id},
         )
 
     def make(self) -> FakeEngine:
@@ -134,7 +147,7 @@ class FakeEngine:
         return FakeSession(self.voice)
 
     def listVoices(self) -> tuple[VoiceInfo, ...]:
-        return VOICES
+        return (*VOICES, GERMAN) if self.voice.german else VOICES
 
     def dispose(self) -> None:
         self.disposed = True

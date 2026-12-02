@@ -805,17 +805,6 @@ def _voice_options(chosen: str, s: Strings) -> list[dict[str, Any]]:
     return options
 
 
-def _document_voice(saved_voice: str, text_language: str) -> str:
-    """The voice the page starts with: the saved one if it speaks the text's language,
-    else that language's default (the rule the audio job follows, D-469)."""
-    primary = primary_language(text_language)
-    default = DEFAULT_VOICES.get(primary)
-    speaks = {v.id: primary_language(v.language) for v in VOICES}
-    if default is None:
-        return saved_voice or DEFAULT_VOICE
-    return saved_voice if speaks.get(saved_voice) == primary else default
-
-
 def _packs() -> set[str]:
     """The voice packs the download has files for."""
     return {f.pack for f in download_plan().files}
@@ -1223,7 +1212,9 @@ def _prepare(
         if last is not None and last.state is JobState.FAILED and not analysing
         else None
     )
-    chosen_voice = _document_voice(saved.voice, _text_language(report))
+    # the voice a job on this text speaks with (D-469), asked of the source the jobs use, so
+    # the page and the job cannot choose apart (#1554)
+    chosen_voice = state.kept.source().voice_for(saved.voice, _text_language(report))
     installed = _installed(state)
     about = read_about(found.folder)
     book.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled

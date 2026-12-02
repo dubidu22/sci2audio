@@ -761,6 +761,7 @@ def test_the_language_of_the_text_is_chosen_for_this_document_only(
     """#212 (D-521): the check form's language choice runs the analysis again, the notices
     follow it, the audiobook is made in it, and the next document starts automatic."""
     page = signed_in
+    live.voice.german = True  # the page asks the voice source which voice reads German
     live.install_voice()  # English voices only: the German note needs English to be made
     note = {"name": "notiz.md", "mimeType": "text/markdown", "buffer": GERMAN_NOTE.read_bytes()}
     page.set_input_files("#file", files=[note])
