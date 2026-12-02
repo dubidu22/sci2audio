@@ -79,7 +79,7 @@ What one job is made with (`JobSettings`): the saved settings with the job's own
 _Avoid_: merged settings, effective settings, options
 
 **Record form**:
-How a record writes the settings, each from one place (`app.settings`, #1556): the saved form (the settings file, its version first), the form of the report and the job record (without the subtitles and the folder, #1557) and the board form (every setting). Each names the plugin switch only when it is off, and last.
+How a record writes the settings, each from one place (`app.settings`, #1556): the saved form (the settings file, its version first), the form of the report and the job record (without the subtitles and the folder, #1557) and the board form (every setting). The report form and the board form name the plugin switch only when it is off, and last; the saved form never names it.
 _Avoid_: settings data, settings dict, serialisation
 
 **Working folder**:
