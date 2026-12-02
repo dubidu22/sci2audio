@@ -5,8 +5,9 @@ script through the runner."""
 # ruff: noqa: RUF001, RUF002 (the texts hold the accents and superscripts the steps read through)
 
 import ast
+import importlib
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import replace
+from dataclasses import fields, replace
 from pathlib import Path
 
 import pytest
@@ -833,6 +834,23 @@ PRODUCERS = frozenset(
         "sci2audio.textprep.links.link_removals",
     }
 )
+# the public step functions those producers find their spans by: one reached directly reads
+# past the table as much as a producer
+FOUND_BY = frozenset(
+    {
+        "sci2audio.textprep.characters.dropped_at",
+        "sci2audio.textprep.footnotes.AffiliationMarkStep.marks",
+        "sci2audio.textprep.footnotes.FootnoteStep.marked",
+        "sci2audio.textprep.footnotes.found_marks",
+        "sci2audio.textprep.footnotes.superscript_citations",
+        "sci2audio.textprep.furniture.HiddenRunStep.find",
+        "sci2audio.textprep.links.link_edits",
+    }
+)
+GUARDED = PRODUCERS | FOUND_BY
+# the fields of the module's producers that find no unread span: which blocks are prose,
+# and what the module judges the clean-up characters by itself
+NOT_PRODUCERS = frozenset({"prose", "invisible", "soft_hyphen", "is_stray"})
 
 # (step module, producer of another step module) it may import, with the reason
 EXCEPTIONS = {
@@ -840,13 +858,31 @@ EXCEPTIONS = {
     # step's removals in a window after the abbreviation (`_Removals`, #253), a text no view
     # hands the rules; the links step asks the abbreviations step's readings in turn
     ("abbreviations", "sci2audio.textprep.links.link_removals"): "#1112",
+    # #193, #100: the table's entry for the superscript citations asks the hidden runs
+    # (`kinds()["superscript citations"].asks`: footnote marks, hidden runs, affiliation
+    # marks), and the footnotes module's producer (`marks_by_kind`, `_taken`) finds them with
+    # the marks, once, so a superscript a hidden run takes is no citation: the module's way to
+    # the hidden runs the table names, not a step reading past it
+    ("footnotes", "sci2audio.textprep.furniture.HiddenRunStep.find"): "#193, #100",
 }
+
+
+@pytest.mark.parametrize("name", sorted(GUARDED))
+def test_every_guarded_name_resolves(name: str) -> None:
+    """A renamed producer fails here instead of silently leaving the guard."""
+    module, _, attributes = name.removeprefix("sci2audio.textprep.").partition(".")
+    found: object = importlib.import_module(f"sci2audio.textprep.{module}")
+    for attribute in attributes.split("."):
+        found = getattr(found, attribute)
+    assert callable(found)
 
 
 def test_the_guard_names_every_producer_the_module_reaches() -> None:
     reached = readings._producers()
-    found = (reached.marks, reached.hidden, reached.dropped, reached.joined, reached.links)
-    assert {f"{f.__module__}.{f.__name__}" for f in (*found, reached.guess)} == PRODUCERS
+    named = {field.name: getattr(reached, field.name) for field in fields(reached)}
+    assert set(named) >= NOT_PRODUCERS
+    producers = [found for name, found in named.items() if name not in NOT_PRODUCERS]
+    assert {f"{f.__module__}.{f.__name__}" for f in producers} == PRODUCERS
 
 
 def _names_reached(source: str, package: str) -> set[str]:
@@ -879,6 +915,8 @@ def _names_reached(source: str, package: str) -> set[str]:
 def _dotted(node: ast.expr, names: dict[str, str]) -> str | None:
     if isinstance(node, ast.Name):
         return names.get(node.id)
+    if isinstance(node, ast.Call):  # a method of a step made there: "HiddenRunStep().find"
+        return _dotted(node.func, names)
     if isinstance(node, ast.Attribute):
         base = _dotted(node.value, names)
         return None if base is None else f"{base}.{node.attr}"
@@ -886,18 +924,26 @@ def _dotted(node: ast.expr, names: dict[str, str]) -> str | None:
 
 
 def _producers_imported(source: str, module: str) -> set[str]:
-    """The producers of other step modules that the step module `module` reaches."""
-    return {
+    """The producers of other step modules, and the functions they find by, that the step
+    module `module` reaches: from their own module, or from any other module of the package
+    that imports them in turn (a re-export, "from .abbreviations import link_removals")."""
+    reached = {
         name
         for name in _names_reached(source, "sci2audio.textprep")
-        if name in PRODUCERS and name.split(".")[2] != module
+        if name.startswith("sci2audio.textprep.")
     }
+    found = set()
+    for producer in GUARDED:
+        owner, _, tail = producer.removeprefix("sci2audio.textprep.").partition(".")
+        if owner != module and any(name.endswith(f".{tail}") for name in reached):
+            found.add(producer)
+    return found
 
 
 def test_no_step_module_reaches_another_step_module_s_unread_span_producer() -> None:
     """A step reads other steps' unread spans through the view (`readings`), whose table says
     which it reads through; a producer imported directly would read past the table, the
-    seam #1515 closed. The one exception is named with its reason."""
+    seam #1515 closed. Each exception is named with its reason (`EXCEPTIONS`)."""
     from sci2audio import textprep
 
     folder = Path(textprep.__file__).parent
@@ -929,6 +975,39 @@ def test_no_step_module_reaches_another_step_module_s_unread_span_producer() -> 
 )
 def test_the_guard_sees_each_form_of_reaching_a_producer(source: str, found: bool) -> None:
     assert bool(_producers_imported(source, "characters")) is found
+
+
+@pytest.mark.parametrize(
+    ("source", "found"),
+    [
+        ("from sci2audio.textprep.characters import dropped_at\n", True),
+        ("from sci2audio.textprep.links import link_edits\n", True),
+        ("from sci2audio.textprep.footnotes import found_marks\n", True),
+        ("from . import footnotes\nfootnotes.superscript_citations(d, c)\n", True),
+        (
+            "from sci2audio.textprep.furniture import HiddenRunStep\nHiddenRunStep().find(d, c)\n",
+            True,
+        ),
+        (
+            "from sci2audio.textprep.furniture import HiddenRunStep\nHiddenRunStep.find(s, d, c)\n",
+            True,
+        ),
+        ("from sci2audio.textprep import furniture\nfurniture.HiddenRunStep().find(d, c)\n", True),
+        # a producer re-exported by a module that imports it
+        ("from sci2audio.textprep.abbreviations import link_removals\n", True),
+        ("from .abbreviations import link_removals as spans\n", True),
+        ("from sci2audio.textprep import abbreviations\nabbreviations.link_removals\n", True),
+        ("from sci2audio.textprep import link_removals\n", True),
+        # the step itself, as the registry lists it, and what it says of itself
+        ("from sci2audio.textprep.furniture import HiddenRunStep\n", False),
+        ("from sci2audio.textprep.furniture import HiddenRunStep\nHiddenRunStep.category\n", False),
+        ("from sci2audio.textprep.links import find_links\n", False),
+    ],
+)
+def test_the_guard_sees_the_functions_producers_find_by_and_a_re_export(
+    source: str, found: bool
+) -> None:
+    assert bool(_producers_imported(source, "units")) is found
 
 
 @pytest.mark.parametrize("module", ["units", "characters"])
