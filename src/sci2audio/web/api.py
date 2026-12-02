@@ -34,11 +34,11 @@ from sci2audio.app import (
     saved_form,
 )
 from sci2audio.app.audiobook import (
+    AudiobookState,
     Bounds,
     ChapterStates,
     PlayerError,
     Position,
-    record_file_in,
 )
 from sci2audio.app.capture_export import (
     ExportedDocument,
@@ -164,13 +164,21 @@ _FILE_ANSWERS: dict[int | str, dict[str, Any]] = {
 # --- documents -------------------------------------------------------------------------
 
 
-def _document_out(document: StoredDocument) -> models.DocumentOut:
+# an audiobook is there once a finished record can be read, whether or not its files still
+# play; a record that can't be read, or is another version's or document's, is none (#1529)
+FINISHED = frozenset(
+    {AudiobookState.WHOLE, AudiobookState.FILES_GONE, AudiobookState.NOTHING_PLAYS}
+)
+
+
+def _document_out(document: StoredDocument, lookup: Audiobooks) -> models.DocumentOut:
+    book = lookup(document.id)
     return models.DocumentOut(
         id=document.id,
         name=document.name,
         size=document.size,
         has_report=document.report_file.is_file(),
-        has_audio=record_file_in(document.folder),
+        has_audio=book is not None and book.state in FINISHED,
         speech_cache_bytes=document.speech_cache_bytes,
     )
 
@@ -196,13 +204,13 @@ def _not_in_use(state: ServerState, document_id: str) -> None:
         raise ApiError(409, "busy", reason)
 
 
-def _stored(state: ServerState, store: Any) -> models.DocumentOut:
+def _stored(state: ServerState, store: Any, lookup: Audiobooks) -> models.DocumentOut:
     try:
         document = store()
     except StoreError as error:
         status = {"unsupported-file": 415, "too-large": 413, "disk-full": 507}.get(error.kind, 500)
         raise ApiError(status, error.kind, str(error)) from error
-    return _document_out(document)
+    return _document_out(document, lookup)
 
 
 @router.post(
@@ -212,11 +220,13 @@ def _stored(state: ServerState, store: Any) -> models.DocumentOut:
     responses=_errors(409, 415, 507, *BODY),
     summary="Open a file",
 )
-def open_file(state: State, file: Annotated[UploadFile, File()]) -> models.DocumentOut:
+def open_file(
+    state: State, lookup: Lookup, file: Annotated[UploadFile, File()]
+) -> models.DocumentOut:
     name = file.filename or ""
     current = state.board.current
     in_use = None if current is None else current.document
-    return _stored(state, lambda: state.store.store(name, file.file, in_use=in_use))
+    return _stored(state, lambda: state.store.store(name, file.file, in_use=in_use), lookup)
 
 
 @router.post(
@@ -226,10 +236,12 @@ def open_file(state: State, file: Annotated[UploadFile, File()]) -> models.Docum
     responses=_errors(409, 415, 507, *BODY),
     summary="Open pasted text",
 )
-def open_text(state: State, body: models.TextIn) -> models.DocumentOut:
+def open_text(state: State, lookup: Lookup, body: models.TextIn) -> models.DocumentOut:
     current = state.board.current
     in_use = None if current is None else current.document
-    return _stored(state, lambda: state.store.store_text(body.text, body.name, in_use=in_use))
+    return _stored(
+        state, lambda: state.store.store_text(body.text, body.name, in_use=in_use), lookup
+    )
 
 
 @router.get(
@@ -238,8 +250,8 @@ def open_text(state: State, body: models.TextIn) -> models.DocumentOut:
     responses=_errors(),
     summary="Opened documents",
 )
-def list_documents(state: State) -> list[models.DocumentOut]:
-    return [_document_out(document) for document in state.store.all()]
+def list_documents(state: State, lookup: Lookup) -> list[models.DocumentOut]:
+    return [_document_out(document, lookup) for document in state.store.all()]
 
 
 @router.delete(
@@ -314,8 +326,8 @@ def remove_document(
     responses=_errors(404),
     summary="One document",
 )
-def get_document(state: State, document_id: str) -> models.DocumentOut:
-    return _document_out(_document(state, document_id))
+def get_document(state: State, lookup: Lookup, document_id: str) -> models.DocumentOut:
+    return _document_out(_document(state, document_id), lookup)
 
 
 def _report(state: ServerState, document_id: str) -> dict[str, Any]:

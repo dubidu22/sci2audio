@@ -5,7 +5,8 @@ The old readers do not catch the decoding error, so the request fails where they
 file: the library, the Prepare and Listen pages and the chapters API answer 500, and
 `sci2audio listen` calls it a bug. The audiobook object reads such a file as broken; until
 #1579 is ruled, the callers moving onto it keep today's failure with
-`Audiobook.raise_undecodable`, and these tests pin it as it is.
+`Audiobook.raise_undecodable`, and these tests pin it as it is. The documents API reads
+such an `audio.json` as a record that can't be read, which is no audiobook (#1529).
 """
 
 from __future__ import annotations
@@ -75,7 +76,7 @@ def bench(tmp_path: Path) -> Bench:
 def test_an_audio_record_that_is_not_utf8(bench: Bench) -> None:
     key = bench.open()
     _undecodable(finished(bench, key).work / "audio.json")
-    assert _told(bench, key) == TOLD
+    assert _told(bench, key) == TOLD | {"has_audio": False}
 
 
 def test_a_readalong_file_that_is_not_utf8(bench: Bench) -> None:

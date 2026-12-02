@@ -1018,8 +1018,7 @@ class _DiskFile:
 
 def record_file_in(work: Path) -> bool:
     """Today's "the record file exists" (`Audiobook.record_file`) alone, without making an
-    object: one look at `audio.json`, no record read and no listing of `work`. The
-    documents list asks it of every document (#1537)."""
+    object: one look at `audio.json`, no record read and no listing of `work`."""
     return (work / AUDIO_RECORD).is_file()
 
 
