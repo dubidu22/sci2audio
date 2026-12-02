@@ -8,11 +8,13 @@ change to one of these messages, or to the record's bytes, is a change a person 
 from __future__ import annotations
 
 import json
+import zipfile
 from pathlib import Path
 from typing import Any
 
 import pytest
 from audio_fakes import FakeVoice
+from epub_maker import Item, make_epub
 
 from sci2audio.app import (
     JobError,
@@ -24,10 +26,14 @@ from sci2audio.app import (
     run_audio_job,
 )
 from sci2audio.app.audio import finished_audiobook
-from sci2audio.app.playable import RECORD, read_record, write_record
-from sci2audio.output import OutputSettings
+from sci2audio.app.playable import RECORD, read_record, spoken_path, write_record
+from sci2audio.output import Ffmpeg, OutputSettings, find_ffmpeg
+from sci2audio.output import chapters as chapters_module
 
 TITLES = ("Alpha", "Beta", "Gamma")
+TIME_MACHINE = (
+    Path(__file__).resolve().parents[1] / "corpus" / "epub" / "wells-the-time-machine.epub"
+)
 BOOK = "\n\n".join(f"# {t}\n\nThe chapter {t} starts here. It ends with {t}." for t in TITLES)
 
 EARLIER_VERSION = (
@@ -604,18 +610,37 @@ def _record_as_chosen_order(data: dict[str, Any]) -> None:
     data["order"] = "chosen"
 
 
+SPEED_CHANGED = (
+    "the chapters made so far were made with other settings (settings speed: 1.0, now 1.2); "
+    "keep the settings they were made with, or choose to replace them all"
+)
+VOICE_NOT_MATCHED = (
+    "the chapters made so far cannot be matched: voice: fake, fake-1, af_heart, now fake, "
+    "fake-2, af_heart; choose to replace them"
+)
+
+
 @pytest.mark.parametrize(
-    ("change", "chosen", "kwargs", "error"),
+    ("change", "chosen", "kwargs", "expected"),
     [
-        (None, (1,), {"settings": {"speed": 1.2}}, SettingsChangedError),
-        (as_version_1, (1,), {}, OutputExistsError),
-        (None, (1,), {"keep_settings": True, "version": "fake-2"}, OutputExistsError),
-        (_record_as_chosen_order, (0, 1), {}, OutputExistsError),
+        (None, (1,), {"settings": {"speed": 1.2}}, (SettingsChangedError, SPEED_CHANGED)),
+        (as_version_1, (1,), {}, (OutputExistsError, EARLIER_VERSION)),
+        (
+            None,
+            (1,),
+            {"keep_settings": True, "version": "fake-2"},
+            (OutputExistsError, VOICE_NOT_MATCHED),
+        ),
+        (_record_as_chosen_order, (0, 1), {}, (OutputExistsError, PRINTED_ORDER)),
     ],
     ids=["other-settings", "version-1", "not-matched", "printed-order"],
 )
 def test_the_job_refuses_after_reading_and_before_the_script_is_prepared(
-    tmp_path: Path, change: Any, chosen: tuple[int, ...], kwargs: dict[str, Any], error: type
+    tmp_path: Path,
+    change: Any,
+    chosen: tuple[int, ...],
+    kwargs: dict[str, Any],
+    expected: tuple[type[BaseException], str],
 ) -> None:
     run(tmp_path, FakeVoice(), (0,))
     if change is not None:
@@ -623,7 +648,165 @@ def test_the_job_refuses_after_reading_and_before_the_script_is_prepared(
     phases: list[str] = []
     options = {k: v for k, v in kwargs.items() if k != "version"}
     voice = FakeVoice(version=kwargs.get("version", "fake-1"))
-    with pytest.raises(error):
+    with pytest.raises(expected[0]) as raised:
         run(tmp_path, voice, chosen, progress=lambda event: phases.append(event.phase), **options)
+    assert refusal(raised) == expected
     assert phases == ["reading", "layout"]
     assert voice.spoken == []
+
+
+# ---- each chapter: taken as it is or made again, by the job and the finished check (#1528) --
+
+
+class Counting(Ffmpeg):
+    """The real ffmpeg, noting the file each run writes."""
+
+    def __init__(self) -> None:
+        super().__init__(find_ffmpeg())
+        object.__setattr__(self, "written", [])
+
+    def run(self, args, feed=()):  # type: ignore[no-untyped-def]
+        self.written.append(Path(args[-1]).name)  # type: ignore[attr-defined]
+        return super().run(args, feed)
+
+
+def encoded(ffmpeg: Counting) -> list[str]:
+    """The chapter MP3s a run encoded: those it did not take as they were."""
+    names = [n for n in ffmpeg.written if n.endswith(".mp3.partial")]  # type: ignore[attr-defined]
+    return [n.removeprefix(".").removesuffix(".partial") for n in names]
+
+
+def tried(texts: list[str], cannot: str) -> Any:
+    """A voice that cannot speak a sentence holding `cannot`, noting every text it is asked."""
+
+    def fails(text: str) -> bool:
+        texts.append(text)
+        return cannot in text
+
+    return fails
+
+
+def test_with_every_sentence_spoken_the_finished_check_and_a_replacing_run_take_every_chapter(
+    tmp_path: Path,
+) -> None:
+    run(tmp_path, FakeVoice(), (0, 1, 2))
+    assert finished(tmp_path, (0, 1, 2)) == (0, 1, 2)
+    voice, ffmpeg = FakeVoice(), Counting()
+    run(tmp_path, voice, (0, 1, 2), overwrite=True, ffmpeg=ffmpeg)
+    assert voice.spoken == []
+    assert encoded(ffmpeg) == []
+
+
+def test_a_chunk_missing_from_the_cache_turns_both_away_from_its_chapter(tmp_path: Path) -> None:
+    run(tmp_path, FakeVoice(), (0, 1, 2))
+    spoken = json.loads(spoken_path(tmp_path / "work", 1).read_text(encoding="utf-8"))
+    chunk = next(file for file, *_, text, _ in spoken["chunks"] if "ends with Beta" in text)
+    (tmp_path / "work" / chunk).unlink()
+    assert finished(tmp_path, (0, 1, 2)) is None
+    voice, ffmpeg = FakeVoice(), Counting()
+    run(tmp_path, voice, (0, 1, 2), overwrite=True, ffmpeg=ffmpeg)
+    assert voice.texts == ["It ends with Beta."]
+    assert encoded(ffmpeg) == ["book - 02 Beta.mp3"]
+
+
+def test_a_sentence_the_voice_could_not_speak_is_left_out_by_the_check_and_tried_by_a_rerun(
+    tmp_path: Path,
+) -> None:
+    # as ruled in #1523: the finished check times the chapter as it was made (#1252), a rerun
+    # tries the sentence again and so makes its chapter again
+    texts: list[str] = []
+    run(tmp_path, FakeVoice(fail_on=tried(texts, "ends with Beta")), (0, 1, 2))
+    assert [t for t in texts if "ends with Beta" in t] == ["It ends with Beta."]
+    assert finished(tmp_path, (0, 1, 2)) == (0, 1, 2)
+    texts.clear()
+    ffmpeg = Counting()
+    run(
+        tmp_path,
+        FakeVoice(fail_on=tried(texts, "ends with Beta")),
+        (0, 1, 2),
+        overwrite=True,
+        ffmpeg=ffmpeg,
+    )
+    assert texts == ["It ends with Beta."]
+    assert encoded(ffmpeg) == ["book - 02 Beta.mp3"]
+
+
+def test_a_chapter_with_a_sentence_the_voice_could_not_speak_is_made_again_when_adding(
+    tmp_path: Path,
+) -> None:
+    texts: list[str] = []
+    run(tmp_path, FakeVoice(fail_on=tried(texts, "ends with Beta")), (0, 1))
+    texts.clear()
+    ffmpeg = Counting()
+    run(tmp_path, FakeVoice(fail_on=tried(texts, "ends with Beta")), (2,), ffmpeg=ffmpeg)
+    assert [t for t in texts if "Beta" in t] == ["It ends with Beta."]
+    assert encoded(ffmpeg) == ["book - 02 Beta.mp3", "book - 03 Gamma.mp3"]
+
+
+def _alpha_twice(stale_last: bool) -> Any:
+    """A record holding chapter Alpha twice, once with a fingerprint no run gives: only a
+    hand can write it, as the job replaces a chapter's entry."""
+
+    def change(data: dict[str, Any]) -> None:
+        alpha, *rest = data["chapters"]
+        stale = {**alpha, "fingerprint": "0" * 64}
+        data["chapters"] = [alpha, stale, *rest] if stale_last else [stale, alpha, *rest]
+
+    return change
+
+
+@pytest.mark.parametrize(
+    ("stale_last", "expected"),
+    [(True, None), (False, (0, 1))],
+    ids=["stale-entry-last", "stale-entry-first"],
+)
+def test_a_chapter_recorded_twice_is_judged_by_the_finished_check_on_its_last_entry(
+    tmp_path: Path, stale_last: bool, expected: Any
+) -> None:
+    run(tmp_path, FakeVoice(), (0, 1))
+    change_record(tmp_path, _alpha_twice(stale_last))
+    assert finished(tmp_path, (0, 1)) == expected
+
+
+@pytest.mark.parametrize("stale_last", [True, False], ids=["stale-entry-last", "stale-entry-first"])
+def test_a_chapter_recorded_twice_is_taken_by_the_job_on_either_entry(
+    tmp_path: Path, stale_last: bool
+) -> None:
+    run(tmp_path, FakeVoice(), (0, 1))
+    change_record(tmp_path, _alpha_twice(stale_last))
+    ffmpeg = Counting()
+    run(tmp_path, FakeVoice(), (0, 1), overwrite=True, ffmpeg=ffmpeg)
+    assert encoded(ffmpeg) == []
+
+
+# ---- the chapters' fingerprints, digest for digest (#1528) ----------------------------------
+
+
+def test_the_chapters_fingerprints_are_these_digests(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # the version of sci2audio is part of every fingerprint, so a release would change them
+    monkeypatch.setattr(chapters_module, "__version__", "0.0.0")
+    run(tmp_path, FakeVoice(), (0, 1, 2))
+    assert [c["fingerprint"] for c in record_data(tmp_path)["chapters"]] == [
+        "02a0f98f95ae7e1076b5b9cdb150a596bfa528bf0e72608bb7c8cfe194f470b0",
+        "2b949b140c037ea128e5247361dbc08586d35f10308ac8eaa6e831ebfc67f18d",
+        "59fbd800ac6731f3c823b56054c59ba23f5e49e89b810d47be37ab66b1cabe76",
+    ]
+
+
+def test_a_chapters_fingerprint_with_a_cover_is_this_digest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(chapters_module, "__version__", "0.0.0")
+    with zipfile.ZipFile(TIME_MACHINE) as archive:
+        cover = archive.read("epub/images/cover.jpg")
+    source = tmp_path / "book.epub"
+    item = Item("cover", "cover.jpg", "image/jpeg", "cover-image", cover, False)
+    source.write_bytes(make_epub("<p>A short book.</p><p>It has two lines.</p>", items=[item]))
+    settings = JobSettings(output_folder=tmp_path / "out")
+    run_audio_job(source, settings, tmp_path / "work", voice=FakeVoice().source())
+    assert (tmp_path / "work" / "cover.jpg").read_bytes() == cover
+    assert [c["fingerprint"] for c in record_data(tmp_path)["chapters"]] == [
+        "9d10766f63f3b19ad683fe66d5b70734c52589e52d0c393ed3fbd0cfd845fc3e"
+    ]
