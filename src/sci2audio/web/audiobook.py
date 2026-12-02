@@ -6,13 +6,11 @@ audiobook state (`AudiobookState`, one of six), why nothing plays (`cause`), wha
 the laid-out document. Inside, the disk is observed once (`Disk`) and a judgement without
 file access (`Judgement`) turns what was seen into those answers.
 
-Today's four answers to "does this document have an audiobook" are named fields too,
-worked out as the functions they come from work them out, so that each later ruling (#1295,
-#1529 to #1531) is one line in one caller: `record_file` (`StoredDocument.has_audio`),
-`listed` (`library.heard`, without the position), `plays` and `cause`
-(`player.current_audiobook`) and `chapter_states` (`player.chapter_states`); and the two
-combinations the pages make of them, `playing` (`pages._playing`) and `left`
-(`pages._left_of`).
+Today's four answers to "does this document have an audiobook" are named fields too, so
+that each later ruling (#1295, #1529 to #1531) is one line in one caller: `record_file`
+(the record file exists), `listed` (the length the library lists, before a position is
+read), `plays` and `cause` (what plays, else why nothing does) and `chapter_states`; and
+the two combinations the pages make of them, `playing` and `left`.
 
 Where the audiobook may be, and what is trusted, follows D-295, D-749 and D-750 (archived
 in `governance/kb/decision-log.md`): the web keeps a small record of its own,
@@ -127,10 +125,10 @@ class Cause:
 
 @dataclass(frozen=True)
 class Listed:
-    """The audiobook as the library lists it (`library.heard`) before a listening position
-    is read: its length, the stamps a position in it is kept with (none: no read-along file
-    could be read, so no position fits), where a position can be, and for a book with no
-    finished record its chapters ready and planned (#1066)."""
+    """The audiobook as the library lists it before a listening position is read: its
+    length, the stamps a position in it is kept with (none: no read-along file could be
+    read, so no position fits), where a position can be, and for a book with no finished
+    record its chapters ready and planned (#1066)."""
 
     duration: float
     stamps: tuple[str, ...] = ()
@@ -292,8 +290,8 @@ class Judgement:
 
     def place(self, index: int) -> int | None:
         """The place in the read-along file of the document's chapter `index`, as the
-        chapter record says (`player.chapter_place`); None without a record, or while that
-        chapter is not playable. A listening position kept by index is placed with it."""
+        chapter record says; None without a record, or while that chapter is not playable.
+        A listening position kept by index is placed with it."""
         record = self.look.chapters
         if record is None:
             return None
@@ -301,7 +299,7 @@ class Judgement:
 
     def index_at(self, place: int) -> int | None:
         """The document's index of the chapter at `place` in the read-along file, as the
-        chapter record says (`player.chapter_index`); None without one."""
+        chapter record says; None without one."""
         record = self.look.chapters
         if record is None or not 0 <= place < len(record.chapters):
             return None
@@ -309,9 +307,9 @@ class Judgement:
 
     @cached_property
     def undecodable(self) -> UnicodeDecodeError | None:
-        """The error decoding `audio.json` or a read-along file that is not UTF-8, met where
-        the old readers meet it on the way to today's four answers; they raise it, so the
-        request fails (#1579). The object reads such a file as broken instead."""
+        """The error decoding `audio.json` or a read-along file that is not UTF-8, met on
+        the way to one of today's four answers: a request that meets it fails until #1579
+        is ruled (`raise_undecodable`). The fields read such a file as broken."""
         audio = self.look.audio
         if audio.undecodable is not None:
             return audio.undecodable
@@ -320,8 +318,8 @@ class Judgement:
         return self._undecodable_located(audio.record) or self._undecodable_listed(audio.record)
 
     def raise_undecodable(self) -> None:
-        """Raise what the old readers raise for a file that is not UTF-8 (`undecodable`):
-        a caller keeps today's failure with it until #1579 is ruled."""
+        """Raise the error decoding a file that is not UTF-8 (`undecodable`): a caller
+        keeps today's failure with it until #1579 is ruled."""
         if self.undecodable is not None:
             raise self.undecodable
 
@@ -345,7 +343,7 @@ class Judgement:
 
     @cached_property
     def listed(self) -> Listed | None:
-        """Today's length as the library works it out (`library.heard`): from the record and
+        """Today's length as the library works it out: from the record and
         the first folder holding its read-along file, which is not checked further (that is
         the Listen page's job); for a book with no record, the book an audio job is making."""
         audio = self.look.audio
@@ -368,7 +366,7 @@ class Judgement:
 
     @cached_property
     def chapter_states(self) -> ChapterStates | None:
-        """Today's chapter states (`player.chapter_states`, #726): each chapter the record
+        """Today's chapter states (#726): each chapter the record
         vouches for where the audiobook plays, else in the first folder holding a file it
         vouches for (#770); None while no chapter is made."""
         record = self.look.chapters
@@ -393,13 +391,13 @@ class Judgement:
 
     @property
     def playing(self) -> Listed | None:
-        """The library's length only while something plays (`pages._playing`, #1260)."""
+        """The library's length only while something plays (#1260)."""
         return self.listed if self.listed is not None and self.plays is not None else None
 
     @property
     def left(self) -> tuple[int, int] | None:
         """The chapters still made of a finished book that plays nothing, and how many it
-        has (`pages._left_of`, #1304); None for any other book, and for one with every
+        has (#1304); None for any other book, and for one with every
         chapter or none of them still there."""
         if self.playing is not None or not self.record_file:
             return None
@@ -484,7 +482,7 @@ class Judgement:
         return None
 
     def _listed_growing(self) -> Listed | None:
-        """`library._heard_growing`: only a book that plays without a record."""
+        """The library's length of a book that plays without a record: one that grows."""
         current = self.plays
         if current is None or current.growing is None:
             return None
@@ -495,8 +493,8 @@ class Judgement:
         return Listed(current.record.duration, stamps, bounds, chapters)
 
     def _made_in(self, record: ChapterRecord) -> Path | None:
-        """The first folder holding a file the chapter record vouches for
-        (`player._recorded_folder`)."""
+        """The first folder holding a file the chapter record vouches for: where its
+        chapters were made, though the book as a whole does not play (#770)."""
         for folder in self.look.folders:
             if folder is None:
                 continue
@@ -520,7 +518,7 @@ class Judgement:
         return None
 
     def _undecodable_listed(self, record: AudioRecord) -> UnicodeDecodeError | None:
-        """The path of `library.heard`: the first folder whose read-along file it can stamp."""
+        """The path of `listed`: the first folder whose read-along file it can stamp."""
         for folder in self.look.folders:
             if folder is None or not folder.is_absolute():
                 continue
@@ -897,11 +895,14 @@ class Audiobook(Judgement):
 
 
 def stamp_of(book: Audiobook) -> str:
-    """The stamp a listening position in what plays is kept with now (`Located.stamp`).
-    Raises OSError where that does: the read-along file can't be read for its hash."""
-    if not book.stamps:
+    """The stamp a listening position in what plays is kept with now. Raises the system's
+    OSError where the read-along file can't be read for its hash: the file is asked again
+    for it (`Located.stamp`), so a job's log says why in the system's words."""
+    if book.stamps:
+        return book.stamps[0]
+    if book.plays is None:  # no caller asks then: nothing plays, so no position is kept
         raise OSError(f"the read-along file of the audiobook in {book.folder} can't be read")
-    return book.stamps[0]
+    return book.plays.located.stamp
 
 
 def _audiobook(

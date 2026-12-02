@@ -38,7 +38,7 @@ from sci2audio.app import AudioProgress, JobSettings, Phase
 from sci2audio.app.playable import read_record
 from sci2audio.voices import EngineError
 from sci2audio.web import create_app, player
-from sci2audio.web.documents import AUDIO_RECORD
+from sci2audio.web.player import AUDIO_RECORD
 from sci2audio.web.player import RECORD as WEB_RECORD
 
 GATE_TEXT = "It worked well."

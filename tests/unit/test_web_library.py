@@ -69,7 +69,7 @@ from sci2audio.app.captures import CAPTURES, MARKERS, write_captures
 from sci2audio.core import Anchor, Capture, CaptureFile, CaptureType, SourceFormat
 from sci2audio.testing.documents import make_document
 from sci2audio.web import library, pages, player
-from sci2audio.web.audiobook import Audiobooks
+from sci2audio.web.audiobook import Audiobooks, Disk, FileMemory, audiobook_of, record_file_in
 from sci2audio.web.documents import StoredDocument
 from sci2audio.web.jobs import JobKind, JobState
 from sci2audio.web.library import (
@@ -78,7 +78,6 @@ from sci2audio.web.library import (
     About,
     Heard,
     about_of,
-    heard,
     length_text,
     matches,
     read_about,
@@ -88,7 +87,15 @@ from sci2audio.web.library import (
     write_about,
     write_opened,
 )
-from sci2audio.web.player import POSITION, Position, audiobook_stamp, write_position
+from sci2audio.web.player import (
+    POSITION,
+    Bounds,
+    Position,
+    audiobook_stamp,
+    continued_position,
+    kept_position,
+    write_position,
+)
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -284,6 +291,23 @@ def audiobook(work: Path, folder: Path, document: str = DOC, duration: float = 1
     return audiobook_stamp(readalong)
 
 
+def heard(work: Path, document: str, folders: tuple[Path | None, ...]) -> Heard | None:
+    """The length the library lists and how far it was heard, as a row asks the audiobook
+    object for it (`Audiobook.listed`, the position read with its stamps)."""
+    listed = audiobook_of(work, document, folders).listed
+    if listed is None:
+        return None
+    return listed.heard(kept_position(work, document, listed.stamps))
+
+
+def offered(work: Path, document: str, folders: tuple[Path | None, ...]) -> Position | None:
+    """Where the Listen page offers to continue, as it asks the audiobook object."""
+    book = audiobook_of(work, document, folders)
+    assert book.plays is not None
+    bounds = Bounds.of(book.plays.located.readalong)
+    return continued_position(work, document, book.stamps, bounds, book.place)
+
+
 def test_heard_reads_the_position_against_the_audiobooks_stamp(tmp_path: Path) -> None:
     work, out = tmp_path / "work", tmp_path / "out"
     stamp = audiobook(work, out)
@@ -324,59 +348,69 @@ def test_heard_without_an_audiobook(tmp_path: Path) -> None:
 
 
 def test_heard_offers_to_continue_only_where_the_listen_page_would(tmp_path: Path) -> None:
-    """The shelf's Continue item takes Listen's condition (`read_position`): after the first
+    """The shelf's Continue item takes Listen's condition (`offered`): after the first
     sentence ended and before the last one ended, in the chapter the position names."""
     work, out = tmp_path / "work", tmp_path / "out"
     stamp = audiobook(work, out)  # sentences end at 9, 19, ... 99 s of 100 s
-    data = player.load_readalong(out / "Book.readalong.json")
     # 99.0 is exactly where the last sentence ends: nothing left to continue (#430)
     cases = ((5.0, False), (9.0, True), (38.0, True), (98.9, True), (99.0, False), (99.5, False))
     for time, resume in cases:
         write_position(work, DOC, stamp, Position(0, time))
         assert heard(work, DOC, (out,)) == Heard(100.0, time, resume), time
-        offered = player.read_position(work, DOC, stamp, data)
-        assert (offered is not None) is resume, time
+        assert (offered(work, DOC, (out,)) is not None) is resume, time
     write_position(work, DOC, stamp, Position(1, 38.0))  # a chapter the book does not have
     assert heard(work, DOC, (out,)) == Heard(100.0, 38.0, resume=False)
-    assert player.read_position(work, DOC, stamp, data) is None
+    assert offered(work, DOC, (out,)) is None
+
+
+def duration_of(memory: FileMemory, path: Path) -> float:
+    """The length of the read-along file at `path` as one request's audiobooks read it,
+    with what the server remembers across requests (`memory`)."""
+    found = Disk(memory).file(path.parent, path.name)
+    assert found is not None
+    assert found.readalong is not None
+    return found.readalong.duration
 
 
 def test_the_bounds_of_a_fresh_read_along_file_are_read_again(tmp_path: Path) -> None:
-    """The bounds are kept per (inode, mtime, size), which a rewrite in place within one
-    clock tick keeps (#403): a file changed in the last two seconds is read each time."""
+    """A read-along file is remembered per (inode, mtime, size), which a rewrite in place
+    within one clock tick keeps (#403): a file changed in the last two seconds is read each
+    time."""
+    memory = FileMemory()
     path = tmp_path / "Book.readalong.json"
     first = readalong_text(100.0)
     path.write_text(first, encoding="utf-8")
     seen = os.stat(path).st_mtime_ns
-    assert player.audiobook_bounds(path).duration == 100.0
+    assert duration_of(memory, path) == 100.0
     second = first.replace('"duration": 100.0', '"duration": 200.0', 1)
     assert len(second) == len(first)  # same size: only the time could tell them apart
     with path.open("r+", encoding="utf-8") as stream:  # in place: the same inode
         stream.write(second)
     os.utime(path, ns=(seen, seen))  # and the same time, as within one tick
-    assert player.audiobook_bounds(path).duration == 200.0
+    assert duration_of(memory, path) == 200.0
     old = seen - 10 * player.RACY_NS  # long settled: kept
     os.utime(path, ns=(old, old))
-    assert player.audiobook_bounds(path).duration == 200.0
+    assert duration_of(memory, path) == 200.0
 
 
 def test_a_settled_read_along_file_made_again_gives_its_new_bounds(tmp_path: Path) -> None:
-    """The bounds are kept per version of the file (inode, mtime, size): a settled file
-    rewritten by a new Make, the same size and in place, but with another time, is read
-    again (#430)."""
+    """A read-along file is remembered per version of the file (inode, mtime, size): a
+    settled file rewritten by a new Make, the same size and in place, but with another
+    time, is read again (#430)."""
+    memory = FileMemory()
     path = tmp_path / "Book.readalong.json"
     first = readalong_text(100.0)
     path.write_text(first, encoding="utf-8")
     old = time_ns() - 10 * player.RACY_NS  # settled: its bounds are kept
     os.utime(path, ns=(old, old))
-    assert player.audiobook_bounds(path).duration == 100.0
+    assert duration_of(memory, path) == 100.0
     second = first.replace('"duration": 100.0', '"duration": 200.0', 1)
     assert len(second) == len(first)  # same size and the same inode: only the time differs
     with path.open("r+", encoding="utf-8") as stream:
         stream.write(second)
     later = old + player.RACY_NS // 2  # still settled, but another version
     os.utime(path, ns=(later, later))
-    assert player.audiobook_bounds(path).duration == 200.0
+    assert duration_of(memory, path) == 200.0
 
 
 def test_heard_skips_a_relative_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -409,8 +443,7 @@ def test_a_position_that_is_not_a_time_is_never_offered(
     page = client.get("/")
     assert page.status_code == 200
     assert 'id="shelf-continue"' not in page.text
-    data = player.load_readalong(config.output_folder / "Book.readalong.json")
-    assert player.read_position(work, doc, stamp, data) is None
+    assert offered(work, doc, (config.output_folder,)) is None
     assert heard(work, doc, (config.output_folder,)) == Heard(100.0, None)
 
 
@@ -503,7 +536,7 @@ def job(kind: JobKind, state: JobState = JobState.RUNNING, document: str = DOC) 
 
 def chip(state: Any, document: StoredDocument, got: Heard | None = None) -> str:
     """The chip of `document` with its record file as the disk has it now."""
-    return pages._state_of(state, document, got, has_audio=document.has_audio)
+    return pages._state_of(state, document, got, has_audio=record_file_in(document.folder))
 
 
 def test_every_state_has_a_chip_with_an_icon_and_a_word(tmp_path: Path) -> None:
@@ -899,8 +932,7 @@ def test_continue_listening_needs_something_left_to_continue(server: tuple[FastA
     for time, shown in ((20.0, False), (54.0, True), (593.0, True), (597.0, False)):
         write_position(work, one, stamp, Position(0, time))
         assert ('id="shelf-continue"' in client.get("/").text) is shown, time
-        data = player.load_readalong(config.output_folder / "Book.readalong.json")
-        assert (player.read_position(work, one, stamp, data) is not None) is shown, time
+        assert (offered(work, one, (config.output_folder,)) is not None) is shown, time
 
 
 # ---- a record nested too deep, or not readable, never fails a page ------------------------
@@ -1505,3 +1537,34 @@ def test_an_audiobook_heard_for_a_moment_is_not_started_in_the_rail_as_in_its_ro
     row, item = heard(0.02 * length)
     assert f"2{NBSP}% listened" in row
     assert f'<span class="m">2{NBSP}% listened</span>' in item
+
+
+@pytest.mark.parametrize("path", ["/documents/{none}", "/documents/{none}/listen", "/jobs/{none}"])
+def test_a_page_that_finds_nothing_draws_its_shelf_with_the_requests_one_lookup(
+    tmp_path: Path, opened: Counter[Path], monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    """The 404 pages of a document, its Listen page and a job draw the shelf with the
+    lookup the request already has, not a second one, and read each record once."""
+    bench = Bench(tmp_path)
+    key = bench.open()
+    finished(bench, key)
+    assert bench.client.get(f"/documents/{key}").status_code == 200  # on the shelf
+    made: list[Audiobooks] = []
+    making = Audiobooks.__init__
+
+    def counted(self: Audiobooks, state: Any) -> None:
+        made.append(self)
+        making(self, state)
+
+    monkeypatch.setattr(Audiobooks, "__init__", counted)
+    work = bench.document(key).folder
+    opened.clear()
+    answer = bench.client.get(path.format(none="0123456789abcdef"))
+    assert answer.status_code == 404
+    assert f'href="/documents/{key}/listen" class="recent"' in rail_of(answer.text)
+    read = {name: opened[work / name] for name in RECORDS}
+    assert (len(made), opened[bench.config.config_file], read) == (
+        1,
+        1,
+        dict.fromkeys(RECORDS, 1),
+    )
