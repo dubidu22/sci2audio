@@ -5,6 +5,7 @@ in place; a pack partly downloaded, or with a file of the wrong size, is not."""
 from __future__ import annotations
 
 import html
+import json
 import re
 import shutil
 from collections.abc import Iterator
@@ -26,8 +27,9 @@ from web_helpers import (
     wait,
 )
 
-from sci2audio.app import kokoro_voice
+from sci2audio.app import JobSettings, kokoro_voice, save_settings
 from sci2audio.voices import (
+    VOICES,
     EngineConfig,
     ModelNotFoundError,
     create_kokoro_engine,
@@ -247,3 +249,79 @@ def test_the_command_line_stops_only_when_no_pack_is_installed(tmp_path: Path) -
                 f"sci2audio: the voice files are not installed in {cli.models}; "
                 "run `sci2audio voices download` first\n"
             )
+
+
+# The Prepare page starts with the voice a job on the text speaks with (D-469, #1554): the
+# saved voice when it speaks the text's language, else that language's default; a language
+# with no default keeps the saved voice, else the default voice. "gone" is a saved voice no
+# source has any more (a settings file written by an older version, or by hand).
+TEXT_LANGUAGES = ("en", "en-GB", "de", "de-AT", "fr", "not a tag")
+PAGE_VOICE = [
+    ("", "en", "af_heart"),
+    ("", "de", "dm_thorsten"),
+    ("", "fr", "af_heart"),
+    ("bm_george", "en", "bm_george"),
+    ("bm_george", "de", "dm_thorsten"),  # a voice of another language
+    ("bm_george", "fr", "bm_george"),
+    ("dm_thorsten", "en-GB", "af_heart"),
+    ("dm_thorsten", "de-AT", "dm_thorsten"),
+    ("dm_thorsten", "fr", "dm_thorsten"),
+    ("dm_thorsten", "not a tag", "af_heart"),  # the page reads a tag it can't use as English
+    ("gone", "en", "af_heart"),
+    ("gone", "de", "dm_thorsten"),
+]
+
+
+class PreparePage:
+    """One analysed document on a server with `voice` as its voice source; the text's
+    language is the report's, set by `show`, and the saved voice is the settings file's."""
+
+    def __init__(self, tmp_path: Path, voice: Any = None) -> None:
+        self.config = make_config(tmp_path)
+        app = create_app(self.config) if voice is None else create_app(self.config, voice=voice)
+        self.client = browser(app, self.config)
+        self.client.headers["Origin"] = ORIGIN
+        self.document = analysed(self.client, "")
+        found = app.state.sci2audio.store.get(self.document)
+        assert found is not None
+        self.report = found.report_file
+        lay_out(self.config.models_dir, "english")
+
+    def show(self, saved: str, language: str) -> str:
+        report = json.loads(self.report.read_text(encoding="utf-8"))
+        report["language"] = language
+        self.report.write_text(json.dumps(report), encoding="utf-8")
+        save_settings(JobSettings(voice=saved), self.config.config_file)
+        response = self.client.get(f"/documents/{self.document}")
+        assert response.status_code == 200, (saved, language)
+        return response.text
+
+
+def chosen_voice(page: str) -> str | None:
+    select = re.search(r'<select id="voice".*?</select>', page, re.S)
+    assert select is not None
+    found = re.findall(r'<option value="([^"]+)"[^>]* selected>', select[0])
+    assert len(found) <= 1, found
+    return found[0] if found else None
+
+
+def test_the_prepare_page_starts_with_the_voice_a_job_speaks_with(tmp_path: Path) -> None:
+    page = PreparePage(tmp_path)
+    for saved, language, shown in PAGE_VOICE:
+        markup = page.show(saved, language)
+        assert chosen_voice(markup) == shown, (saved, language)
+        # only English is installed: making waits for the German pack (D-468)
+        blocked = re.search(r'id="make" disabled data-blocked="([^"]*)"', markup)
+        assert blocked is not None
+        assert blocked[1] == ("needs_voice" if shown == "dm_thorsten" else ""), (saved, language)
+
+
+def test_the_prepare_page_and_the_voice_source_agree_on_every_voice_and_language(
+    tmp_path: Path,
+) -> None:
+    page = PreparePage(tmp_path)
+    source = kokoro_voice(page.config.models_dir)
+    for saved in ("", *(voice.id for voice in VOICES)):
+        for language in TEXT_LANGUAGES:
+            spoken = source.voice_for(saved, language if language != "not a tag" else "en")
+            assert chosen_voice(page.show(saved, language)) == spoken, (saved, language)
