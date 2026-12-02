@@ -104,16 +104,11 @@ from sci2audio.web.player import (
     Position,
     SentenceMap,
     audiobook_sentences,
-    candidate_folders,
     chapter_data,
-    chapter_index,
     continued_position,
     current_audiobook,
     kept_position,
-    player_for,
     player_of,
-    read_position,
-    recorded_folder,
 )
 from sci2audio.web.project import PROJECT, Shortened, read_project, shortened_names
 from sci2audio.web.state import Listening, ServerState, state_of
@@ -253,12 +248,12 @@ KEEP_AUDIOBOOK_DEFAULT = False
 
 
 def _removal(
-    document: StoredDocument, counted: CaptureCounts | None = None, book: Audiobook | None = None
+    document: StoredDocument, book: Audiobook, counted: CaptureCounts | None = None
 ) -> dict[str, Any]:
     """What removing the document takes away and what stays (D-359, D-751): the project
     folders' audiobook files counted as the box is drawn (sizes only; the hashes are
     checked when the button is pressed), and an audiobook made before #469 elsewhere.
-    `book` is the document's audiobook in this request (`_book`), if the page has it."""
+    `book` is the document's audiobook in this request."""
     counted = CaptureCounts() if counted is None else counted
     project = read_project(document.folder, document.id)
     record = document.folder / PROJECT
@@ -275,10 +270,7 @@ def _removal(
             audiobooks.append(
                 {"folder": str(audiobook.folder), "files": len(found), "bytes": sum(found)}
             )
-    if book is None:
-        folder, has_audio = recorded_folder(document.folder, document.id), document.has_audio
-    else:
-        folder, has_audio = book.recorded_folder, book.record_file
+    folder = book.recorded_folder
     return {
         "bytes": document.folder_bytes,
         "audiobooks": audiobooks,
@@ -286,7 +278,7 @@ def _removal(
         # an audiobook made before #469, outside any project folder: it always stays
         "folder": None if folder is None or folder in own or unread else str(folder),
         "record_unread": str(record) if unread else None,
-        "has_audio": has_audio,
+        "has_audio": book.record_file,
         # counted from the files as the box is drawn (D-728 ruling 3, ADR-008 2.1 item 4)
         "captures": counted(document.folder, document.id),
     }
@@ -324,21 +316,6 @@ CHIPS = {  # a document's state: its chip's look and icon (DESIGN.md "Chips"), n
 }
 
 
-def _folders(state: ServerState, document: StoredDocument, saved: Path | None) -> tuple:
-    return tuple(candidate_folders(document.folder, document.id, saved, state.config.output_folder))
-
-
-def _book(books: Audiobooks, key: str) -> Audiobook | None:
-    """The document's audiobook in this request; None for no such document, or for a
-    working folder that can't be listed. The object refuses such a folder, while the
-    readers before it open its records by name (one that can be entered reads as any
-    other), so the pages read it with them, as before (#1535)."""
-    try:
-        return books(key)
-    except OSError:
-        return None
-
-
 @dataclass(frozen=True)
 class _Now:
     """A document's audiobook as a library row or a shelf item shows it: whether its
@@ -350,37 +327,21 @@ class _Now:
     left: tuple[int, int] | None = None
 
 
-def _now(
-    state: ServerState, books: Audiobooks, key: str, *, listed: bool = False, left: bool = True
-) -> _Now:
+def _now(books: Audiobooks, key: str, *, listed: bool = False, left: bool = True) -> _Now:
     """The audiobook of the document `key` for a row or a shelf item: its length only while
     it plays (`Audiobook.playing`, as `_playing`), or with `listed` the length the library
     lists even while nothing plays (`Audiobook.listed`, as `heard`: a command-line row,
     #1295); the position read with the stamps the object gives. With `left`, the chapters
     left of a finished web document's book that plays nothing."""
-    book = _book(books, key)
-    if book is None:
-        return _now_before(state, key, listed=listed, left=left)
+    book = books(key)
+    if book is None:  # removed since the store listed it
+        return _Now(False, None)
     book.raise_undecodable()  # where `heard` and `_playing` raise it, until #1579 is ruled
     shown = book.listed if listed else book.playing
     got = None
     if shown is not None:
         got = shown.heard(kept_position(book.work, book.document, shown.stamps))
     return _Now(book.record_file, got, book.left if left and not book.outside else None)
-
-
-def _now_before(state: ServerState, key: str, *, listed: bool, left: bool) -> _Now:
-    """`_now` read as before the audiobook object, for a working folder it refuses (`_book`)."""
-    found = state.listening(key)
-    if found is None:
-        return _Now(False, None)
-    if listed:
-        return _Now(False, heard(found.work, found.document, found.folders))
-    got = _playing(found.work, found.document, found.folders)
-    document = None if found.outside else state.store.get(key)
-    if document is None:
-        return _Now(False, got)
-    return _Now(document.has_audio, got, _left_of(state, document, got) if left else None)
 
 
 def _percent(part: float | None) -> int | None:
@@ -588,7 +549,7 @@ def _shelf(
     for work, document, key in sorted(places, key=lambda p: -position_age(p[0])):
         if not position_age(work):
             break
-        got = _now(state, books, key, left=False).got
+        got = _now(books, key, left=False).got
         part = None if got is None else got.fraction
         if got is not None and got.resume and got.time is not None and part is not None:
             keep = {
@@ -617,7 +578,7 @@ def _shelf(
             break
         if document.id in shown:
             continue
-        now = _now(state, books, document.id)
+        now = _now(books, document.id)
         got, left = now.got, now.left
         key = _state_of(
             state, document, got, has_audio=now.has_audio, plays=got is not None, chapters=left
@@ -657,14 +618,18 @@ def index(request: Request, state: State, books: Books, q: str = "") -> HTMLResp
     suffixes = supported_suffixes()
     # last opened first, as the "Opened" column says; the store's own order, by when each
     # file was added, made the column read as unsorted (#1514)
-    documents = sorted(state.store.all(), key=_last_opened, reverse=True)
+    # a document removed since the store listed it has no audiobook to ask: it is left out,
+    # as the store leaves out one being removed
+    found = sorted(state.store.all(), key=_last_opened, reverse=True)
+    listed = [(document, book) for document in found if (book := books(document.id)) is not None]
+    documents = [document for document, _ in listed]
     counted = CaptureCounts()
     rows = [
-        _library_row(state, s, document, _now(state, books, document.id), counted)
+        _library_row(state, s, document, _now(books, document.id), counted)
         for document in documents
     ]
     rows += [
-        _outside_row(s, job, counted, _now(state, books, job.id, listed=True))
+        _outside_row(s, job, counted, _now(books, job.id, listed=True))
         for job in state.config.outside
     ]
     english = sum(f.size for f in download_plan().files if f.pack == ENGLISH)  # first run
@@ -678,10 +643,7 @@ def index(request: Request, state: State, books: Books, q: str = "") -> HTMLResp
         query=query,
         shown={row["id"] for row in rows if matches(query, row["find"])},
         library_count=len(rows),
-        removals={
-            document.id: _removal(document, counted, _book(books, document.id))
-            for document in documents
-        },
+        removals={document.id: _removal(document, book, counted) for document, book in listed},
         shelf=_shelf(state, s, None, counted, books),
         busy_document=_busy_document(state),
         voice_size=s.size(english),
@@ -1253,10 +1215,11 @@ def _side(
 def document(request: Request, state: State, books: Books, document_id: str) -> HTMLResponse:
     s = strings_of(request)
     found = state.store.get(document_id)
-    if found is None:
+    book = None if found is None else books(found.id)
+    if found is None or book is None:
         return _not_found(request, state, s, s("common.not_found_document", id=document_id))
     write_opened(found.folder, datetime.now(UTC))
-    return _prepare(request, state, s, found, _latest_audio(state, found.id), books)
+    return _prepare(request, state, s, found, book, _latest_audio(state, found.id), books)
 
 
 def _prepare(
@@ -1264,12 +1227,13 @@ def _prepare(
     state: State,
     s: Strings,
     found: StoredDocument,
+    book: Audiobook,
     job: JobRecord | None,
     books: Audiobooks,
     **extra: Any,
 ) -> HTMLResponse:
-    """The Prepare page of `found`, with `job` (an audio job of it) as its card; `books`
-    are the request's audiobooks."""
+    """The Prepare page of `found`, its audiobook `book`, with `job` (an audio job of it) as
+    its card; `books` are the request's audiobooks."""
     saved = books.settings
     report = _report(found)
     # the controls start from what the report on screen was made with (D-245, D-246)
@@ -1293,14 +1257,8 @@ def _prepare(
     chosen_voice = _document_voice(saved.voice, _text_language(report))
     installed = _installed(state)
     about = read_about(found.folder)
-    book = _book(books, found.id)
-    got: Heard | Listed | None
-    if book is None:  # a working folder the object can't list: read as before (`_book`)
-        got = _playing(found.folder, found.id, _folders(state, found, saved.output_folder))
-        states = state.chapter_states(found.id)
-    else:
-        book.raise_undecodable()  # where `_playing` raises it, until #1579 is ruled
-        got, states = book.playing, book.chapter_states
+    book.raise_undecodable()  # where `_playing` raises it, until #1579 is ruled
+    got, states = book.playing, book.chapter_states
     # the language the report was made with ("" = automatic); a job made from this page
     # uses it, and it is not remembered for other documents (#212, D-521)
     language = str(report_settings.get("language", saved.language) or "")
@@ -1391,7 +1349,7 @@ def _prepare(
         preview_texts={primary: preview_text(primary) for primary in DEFAULT_VOICES},
         output_folder=str(saved.output_folder or state.config.output_folder),
         subtitles=saved.subtitles,
-        removal=_removal(found, None, book),
+        removal=_removal(found, book),
         busy=_busy_document(state) == found.id,
         books=books,
         **extra,
@@ -1416,9 +1374,12 @@ def job(request: Request, state: State, books: Books, job_id: str) -> HTMLRespon
     if found is None:
         return _not_found(request, state, s, s("common.not_found_job", id=job_id))
     document = None if found.document is None else state.store.get(found.document)
-    if found.kind is JobKind.AUDIO and document is not None:
+    book = None if document is None else books(document.id)
+    if found.kind is JobKind.AUDIO and document is not None and book is not None:
         # the audiobook job is shown where it was started: on Prepare (#391)
-        return _prepare(request, state, s, document, found, books, nav="job", current_job=found.id)
+        return _prepare(
+            request, state, s, document, book, found, books, nav="job", current_job=found.id
+        )
     view = _job_view(state, found, s)
     return _page(
         request,
@@ -1534,50 +1495,24 @@ def _resume(view: Any, position: Position) -> dict[str, Any]:
     }
 
 
-def _listening(
-    state: ServerState, books: Audiobooks, key: str
-) -> tuple[Audiobook | None, Listening | None]:
-    """The document `key` as the player opens it (None: no such document) and its
-    audiobook in this request; that is None for a working folder the object can't list,
-    which the player reads as before (`_book`)."""
-    try:
-        book = books(key)
-    except OSError:
-        return None, state.listening(key)
-    if book is None:
-        return None, None
-    found = Listening(
+def _listening(book: Audiobook) -> Listening:
+    """The document of `book` as the player opens it."""
+    return Listening(
         book.key, book.document, book.name, book.work, book.folders, book.outside, book.source
     )
-    return book, found
 
 
-@dataclass(frozen=True)
-class _Played:
-    """What the Listen page and its chapter route show of the audiobook that plays: its
-    view and the sentences captures are placed in; the stamp its listening position is
-    kept with (None: its read-along file could not be read for one); the position worth
-    continuing from; each chapter's index in the document by its place in the read-along
-    file (#726); and the audiobook as the library lists it, for the length in the header."""
-
-    view: PlayerView
-    sentences: SentenceMap
-    stamp: str | None
-    position: Callable[[], Position | None]
-    index_at: Callable[[int], int | None]
-    listed: Callable[[], Heard | Listed | None]
-
-
-def _played(state: ServerState, found: Listening, book: Audiobook | None) -> _Played:
-    """The audiobook the player plays, asked of `book`; PlayerError saying why none does."""
+def _played(
+    state: ServerState, found: Listening, book: Audiobook
+) -> tuple[PlayerView, SentenceMap]:
+    """What the player shows of the audiobook that plays, asked of `book`: its view and the
+    sentences captures are placed in. PlayerError saying why none plays."""
     shown: dict[str, Any] = {
         "figures": _shows_figures(found),
         "pictures": found.work if found.outside else None,
         "steps": state.runner.steps,
         "runs": state.step_runs,
     }
-    if book is None:  # a working folder the object can't list: read as before (`_book`)
-        return _played_before(found, shown)
     book.raise_undecodable()  # where `player_for` raises it, until #1579 is ruled
     if book.cause is not None:
         raise book.cause.error()
@@ -1585,48 +1520,17 @@ def _played(state: ServerState, found: Listening, book: Audiobook | None) -> _Pl
     if current is None or document is None or digest is None:
         raise PlayerError("listen.broken")
     stamp = book.stamps[0] if book.stamps else None
-    view, sentences = player_of(current, document, digest, book.document, stamp, **shown)
-    bounds = Bounds.of(current.located.readalong)
-    return _Played(
-        view,
-        sentences,
-        stamp,
-        lambda: continued_position(book.work, book.document, book.stamps, bounds, book.place),
-        book.index_at,
-        lambda: book.listed,
-    )
-
-
-def _played_before(found: Listening, shown: dict[str, Any]) -> _Played:
-    """`_played` with the readers before the audiobook object."""
-    view, located, sentences = player_for(found.work, found.document, found.folders, **shown)
-    try:
-        stamp: str | None = located.stamp
-    except OSError:  # the read-along file went away since the checks: nothing to offer
-        stamp = None
-
-    def position() -> Position | None:
-        if stamp is None:
-            return None
-        return read_position(found.work, found.document, stamp, located.readalong)
-
-    return _Played(
-        view,
-        sentences,
-        stamp,
-        position,
-        lambda n: chapter_index(found.work, n),
-        lambda: heard(found.work, found.document, found.folders),
-    )
+    return player_of(current, document, digest, book.document, stamp, **shown)
 
 
 @router.get("/documents/{document_id}/listen", response_class=HTMLResponse)
 def listen(request: Request, state: State, books: Books, document_id: str) -> HTMLResponse:
     """The player with read-along on the original text (D-294 to D-303)."""
     s = strings_of(request)
-    book, found = _listening(state, books, document_id)
-    if found is None:
+    book = books(document_id)
+    if book is None:
         return _not_found(request, state, s, s("common.not_found_document", id=document_id))
+    found = _listening(book)
     if not found.outside:  # a command-line job's folders are read-only to the server (#154)
         write_opened(found.work, datetime.now(UTC))
     stored = None if found.outside else state.store.get(found.id)
@@ -1647,11 +1551,10 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
     def made_chapters() -> dict[str, Any] | None:
         if stored is None:
             return None
-        states = state.chapter_states(found.id) if book is None else book.chapter_states
-        return _made_chapters(state, states, _chapters_of(stored))
+        return _made_chapters(state, book.chapter_states, _chapters_of(stored))
 
     try:
-        played = _played(state, found, book)
+        view, sentences = _played(state, found, book)
     except PlayerError as error:
         # a book with a chapter's files gone plays nothing (#1069), but the chapters still
         # made are listed and the others offered again, as on the project page (#1244)
@@ -1676,15 +1579,18 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
             text_language=_text_language(report),
             books=books,
         )
-    view, sentences = played.view, played.sentences
-    stamp, position = played.stamp or "", played.position()
+    # the position is read with the stamps and placed with the chapter places the
+    # audiobook was found with (#1536), so the chapter record is not read again
+    stamp = book.stamps[0] if book.stamps else ""
+    bounds = Bounds.of(sentences.readalong)
+    position = continued_position(book.work, book.document, book.stamps, bounds, book.place)
     capturing = _captures_data(state, found.work, found.document, sentences)
     growing = _growing_data(state, found.id, view)
     made = made_chapters()
     rows = (
         None
         if made is None or stored is None
-        else _outline_rows(played.index_at, view, growing, sentences.document, stored, made)
+        else _outline_rows(book.index_at, view, growing, sentences.document, stored, made)
     )
     if made is not None and rows is not None:  # the rows' own chapters not generated
         rest = [r["index"] for r in rows if r["chapter"] is None and r.get("state") == "missing"]
@@ -1696,7 +1602,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         "listen.html",
         shelf_here=found.id,
         document=found,
-        head=head(played.listed()),
+        head=head(book.listed),
         view=view,
         voice=_voice_name(view.voice),
         speeds=_speeds(s),
@@ -1707,7 +1613,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         # the stamp goes back with each save of the position (#153)
         data=data_block(
             {
-                **_indexed(view.data(found.id), played.index_at),
+                **_indexed(view.data(found.id), book.index_at),
                 "audiobook": stamp,
                 **capturing,
                 **growing,
@@ -1843,23 +1749,24 @@ def listen_chapter(
     chunks and sentences, where it lies on the timeline, the book's length now, and the
     captures placed in the book as it is now. 404 while the chapter is not playable."""
     s = strings_of(request)
-    book, found = _listening(state, books, document_id)
-    if found is None:
+    book = books(document_id)
+    if book is None:
         return JSONResponse({"error": "not-found", "message": "no such document"}, 404)
+    found = _listening(book)
     try:
-        played = _played(state, found, book)
+        view, sentences = _played(state, found, book)
     except (PlayerError, OSError):
-        played = None
-    if played is None or played.stamp is None:
         return JSONResponse({"error": "not-found", "message": "no audiobook"}, 404)
-    view, sentences, stamp = played.view, played.sentences, played.stamp
+    if not book.stamps:  # the read-along file can't be read for its stamp
+        return JSONResponse({"error": "not-found", "message": "no audiobook"}, 404)
+    stamp = book.stamps[0]
     if not 0 <= n < len(view.chapters):
         return JSONResponse({"error": "not-found", "message": "no such chapter yet"}, 404)
     html = templates.env.from_string(_CHAPTER).render(
         t=s, document=found, chapter=view.chapters[n], n=n
     )
     outline = _outline(view)
-    index = played.index_at(n)
+    index = book.index_at(n)
     part = chapter_data(view, n)
     if index is not None:  # as the page's own chapters carry it (#726)
         part["chapter"]["index"] = index
