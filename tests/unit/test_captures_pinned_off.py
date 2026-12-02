@@ -171,9 +171,10 @@ def on_disk(work: Path) -> dict[str, Any]:
 
 
 def worked(value: Any, work: Path) -> Any:
-    """`value` with the working folder written as WORK."""
+    """`value` with the working folder written as WORK, a file in it after a forward slash."""
     if isinstance(value, str):
-        return value.replace(str(work), WORK)
+        # Windows names the file after a backslash, and the pins hold one spelling for every system
+        return value.replace(str(work) + os.sep, WORK + "/").replace(str(work), WORK)
     if isinstance(value, dict):
         return {k: worked(v, work) for k, v in value.items()}
     if isinstance(value, list):

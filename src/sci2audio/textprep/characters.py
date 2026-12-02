@@ -103,8 +103,9 @@ def dropped_at(text: str, i: int, language: str | None = None) -> bool:
     """True if this step drops the spacing accent at `i` as one without its letter: a step
     that reads a word must read it without that accent, as a second run does (#127).
 
-    Without `language` it is judged as `notation._stray_accent` judges it, without other
-    steps' readings and removals: a step those readings ask must not ask them in turn."""
+    Without `language` it is judged without other steps' readings and removals, as the
+    citation guess reads its text (`readings`): a step those readings ask must not ask them
+    in turn."""
     if text[i : i + 1] not in ACCENTS:
         return False
     return _is_dropped(text, i, language)
@@ -117,14 +118,6 @@ def dropped_accents(text: str, language: str | None = None) -> list[tuple[int, i
         for found in _ACCENT.finditer(text)
         if dropped_at(text, found.start(), language)
     ]
-
-
-def unread_accents(text: str, context: StepContext) -> list[tuple[int, int]]:
-    """`dropped_accents` for a step that reads `text` as a second run does, without them
-    (#127, #1333); none while "Characters" is switched off, as the accents are then read."""
-    if UnicodeStep.category in context.switched_off:
-        return []
-    return dropped_accents(text, context.language)
 
 
 def joined_accents(text: str, language: str | None = None) -> list[tuple[int, int]]:

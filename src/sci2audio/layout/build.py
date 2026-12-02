@@ -68,7 +68,9 @@ def build_document(content: Content, settings: LayoutSettings | None = None) -> 
     units = [unit for page in content.pages for unit in layout.units(page)]
     rules = row_rules([unit for unit in units if isinstance(unit, Row)], settings, layout.body)
     text = figure_text(units, rules)
-    blocks = Paragraphs(units, rules, text).blocks()
+    builder = Paragraphs(units, rules, text)
+    blocks = builder.blocks()
+    labels = text.label_items(units, builder.settled)
     blocks = find_footnotes(blocks, content, layout.size, settings)
     columns = {
         piece.id: (unit.left, unit.right)
@@ -77,7 +79,7 @@ def build_document(content: Content, settings: LayoutSettings | None = None) -> 
         for piece in unit.pieces
     }
     captioned = find_captions(blocks, content, layout.body)
-    blocks, links = find_graphics(captioned, content, layout.size, settings, columns)
+    blocks, links = find_graphics(captioned, content, layout.size, settings, labels, columns)
     named = set(links.named.values())
     blocks = find_formulas(blocks, content, columns, named, layout.size, settings)
     blocks = find_lists(blocks, content, layout.body)

@@ -202,38 +202,17 @@ def found_marks(document: Document, context: StepContext) -> dict[int, list[tupl
     return marks
 
 
-def unread_marks(document: Document, context: StepContext) -> dict[int, list[tuple[int, int]]]:
-    """What the inline steps read the text without, by block, as a second run reads it
-    (D-577), the citations step before the footnotes step too: the footnote marks
-    (`found_marks`), the hidden runs (#193) and affiliation marks (#93) those steps'
-    switches leave out, and the superscript citations the citations step removes
-    (`superscript_citations`, #100). So "Müller¹˒² m²" reads its unit as "Müller m²" does,
-    "37 °C" before a hidden run as without it, and "et al.¹² Then" as "et al. Then"."""
-    return marks_and_citations(document, context)[0]
-
-
-def marks_and_citations(
-    document: Document, context: StepContext
-) -> tuple[dict[int, list[tuple[int, int]]], dict[int, list[tuple[int, int]]]]:
-    """`unread_marks` and, of them, the superscript citations (`superscript_citations`),
-    found once: the citations step needs both."""
-    removed: dict[int, list[tuple[int, int]]] = {}
-    found = marks_by_kind(document, context)
-    for spans in found:
-        for index, kind in spans.items():
-            removed.setdefault(index, []).extend(kind)
-    return removed, found[3]
-
-
 ByBlock = dict[int, list[tuple[int, int]]]
 
 
 def marks_by_kind(
     document: Document, context: StepContext
 ) -> tuple[ByBlock, ByBlock, ByBlock, ByBlock]:
-    """What `unread_marks` holds, each kind by block and found once: the footnote marks, the
-    hidden runs, the affiliation marks and the superscript citations, each following its own
-    step's switch. The second-run view (`readings.second_run`) reads them kind by kind."""
+    """What the inline steps read a block without, as a second run reads it (D-577), each
+    kind by block and found once: the footnote marks (`found_marks`), the hidden runs (#193),
+    the affiliation marks (#93) and the superscript citations (`superscript_citations`,
+    #100), each following its own step's switch. The second-run view
+    (`readings.second_run`) reads them kind by kind; no other step asks for them here."""
     marks = found_marks(document, context)
     hidden_on = HiddenRunStep.category not in context.switched_off
     affiliations_on = AffiliationMarkStep.category not in context.switched_off

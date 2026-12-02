@@ -31,7 +31,7 @@ runs settled so far, which the builder passes in.
 from __future__ import annotations
 
 import itertools
-from collections.abc import Mapping, Set
+from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass, replace
 from enum import Enum
 from types import MappingProxyType
@@ -122,6 +122,8 @@ class FigureText:
         self._folded = frozenset(id(row) for rows in labels.values() for row in rows)
         self._runs = {id(row): first for first, run in contingent.items() for row in run.rows}
         self._figures = {id(run.figure): first for first, run in contingent.items()}
+        # `labels_of` finds a figure's run by the figure: a second run would hide the first
+        assert len(self._figures) == len(contingent)  # noqa: S101 (the finder makes one)
         self._run_labels = frozenset(
             id(label) for run in contingent.values() for label in run.labels
         )
@@ -161,6 +163,22 @@ class FigureText:
             return found
         first = self._figures.get(id(figure))
         return self.contingent[first].labels if first is not None and first in settled else ()
+
+    def label_items(self, units: Iterable[Unit], settled: Set[int]) -> dict[str, tuple[str, ...]]:
+        """The items of the rows read into each figure's block among the units (`labels_of`,
+        its rows' pieces in the order the block reads them), by the item of each of its
+        graphics; a figure with no labels is left out. `settled` is every run settled once
+        the builder has read every row (`Paragraphs.settled`). The graphics pass reads a
+        figure's labels here, not from the lines its block holds (#1552)."""
+        found: dict[str, tuple[str, ...]] = {}
+        for unit in units:
+            if not isinstance(unit, Held):
+                continue
+            labels = self.labels_of(unit, settled)
+            if labels:
+                items = tuple(piece.id for row in labels for piece in row.pieces)
+                found |= {part.item: items for part in unit.block.parts}
+        return found
 
     def between_paragraphs(self, figure: Held) -> bool:
         """True if the figure is read between two paragraphs, the one open where it is read

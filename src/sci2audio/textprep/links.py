@@ -464,7 +464,9 @@ def link_edits(
 ) -> list[Edit]:
     """This step's edits in the text of block `index`, of `kind` and `label`: what it
     proposes and, through `link_removals`, where other steps learn it removes text, so the
-    two cannot drift apart. `words` default to the language's, English for one it lacks."""
+    two cannot drift apart. `words` default to the language's, English for one it lacks:
+    a regional tag ("de-AT", "de-DE") is such a language, so a step asking with the job's
+    whole tag judges links with the English lead words (#1567)."""
     if words is None:
         words = WORDS.get(language, WORDS["en"])
     links = _with_access_notes(

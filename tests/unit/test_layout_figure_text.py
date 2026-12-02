@@ -5,6 +5,7 @@ of `test_layout` (the #895 page with a figure in its wide gutter, the #932 bar c
 right column's top)."""
 
 from collections.abc import Mapping, MutableMapping
+from dataclasses import replace
 
 import pytest
 from hypothesis import given
@@ -23,6 +24,7 @@ from test_layout import (
 from sci2audio.core import BlockKind, Box, Content, Picture, TextLine
 from sci2audio.layout.build import _Layout
 from sci2audio.layout.figure_text import FigureText, Held, Role, Unit, figure_text
+from sci2audio.layout.paragraphs import Paragraphs
 from sci2audio.layout.rows import Row, RowRules, row_rules
 from sci2audio.layout.settings import LayoutSettings
 
@@ -251,8 +253,8 @@ def test_a_row_ending_a_sentence_leaves_no_run_contingent() -> None:
 
 def test_the_value_hands_out_no_set_it_could_be_changed_through() -> None:
     """#1551: the labels and the contingent runs are read-only, as the other sets are
-    frozen: the builder and the graphics pass read them, and a change through either would
-    change the value for the other."""
+    frozen: the builder reads them, and the graphics pass through `label_items` (#1552), so
+    a change through either would change the value for the other."""
     found, _, _ = gutter_page("L29.", gutter_labels())
     _, text = value(found)
     labels, contingent = text.labels, text.contingent
@@ -261,3 +263,47 @@ def test_the_value_hands_out_no_set_it_could_be_changed_through() -> None:
     assert not isinstance(contingent, MutableMapping)
     with pytest.raises(TypeError):
         labels[0] = ()  # type: ignore[index]
+
+
+def test_a_value_holds_one_contingent_run_at_most_per_figure() -> None:
+    """#1551: `labels_of` finds a figure's contingent run by the figure, as the finder makes
+    one run at most per figure; a value with two is refused where it is built."""
+    found, _, _ = gutter_page("L29", gutter_labels())
+    _, text = value(found)
+    (run,) = text.contingent.values()
+    twice = {1: run, 2: replace(run, rows=run.rows[1:])}
+    with pytest.raises(AssertionError):
+        FigureText(frozenset(), {}, frozenset(), frozenset(), twice)
+
+
+# What the graphics pass reads (#1552)
+
+
+def label_items_of(
+    found: Content,
+) -> tuple[dict[str, tuple[str, ...]], dict[str, tuple[str, ...]]]:
+    """The value's label items once the builder has read every row, and the lines in each
+    figure block the builder emits by each of its graphics: what the graphics pass inferred
+    a figure's labels from before it read them from the value."""
+    units, rules = units_of(found)
+    text = figure_text(units, rules)
+    builder = Paragraphs(units, rules, text)
+    blocks = builder.blocks()
+    lines = {li.id for page in found.pages for li in page.lines}
+    inferred: dict[str, tuple[str, ...]] = {}
+    for block in blocks:
+        read = tuple(p.item for p in block.parts if p.item in lines)
+        if block.kind is BlockKind.FIGURE and read:
+            inferred |= {p.item: read for p in block.parts if p.item not in lines}
+    return text.label_items(units, builder.settled), inferred
+
+
+@given(figure_pages())
+def test_the_label_items_are_the_lines_the_builder_reads_into_each_figure_s_block(
+    found: Content,
+) -> None:
+    """#1552: each graphic of a figure gives the items of the rows read into the figure's
+    block, in the order the block reads them, and only a figure with labels is given: the
+    lines the builder reads into the figure's block."""
+    read, inferred = label_items_of(found)
+    assert read == inferred

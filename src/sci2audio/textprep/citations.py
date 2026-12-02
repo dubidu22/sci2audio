@@ -56,19 +56,12 @@ import bisect
 import itertools
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from functools import cache
 
-from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.textprep.characters import (
-    INVISIBLE,
-    SOFT_HYPHEN,
-    dropped_accents,
-    joined_accents,
-)
-from sci2audio.textprep.furniture import read_around
+from sci2audio.core import Document, Edit, EditKind, Span
+from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN
 from sci2audio.textprep.links import (
-    link_removals,
     only_links_after,
     only_links_before,
     without_links,
@@ -77,7 +70,6 @@ from sci2audio.textprep.notation import (
     CITATION_ITEM,
     CITATION_NUMBER,
     Candidate,
-    through_unread,
 )
 from sci2audio.textprep.numbers_de import YEAR_WORDS
 from sci2audio.textprep.readings import (
@@ -86,6 +78,7 @@ from sci2audio.textprep.readings import (
     first_from,
     readings_of,
     second_run,
+    through_clean_up,
     words_of,
 )
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
@@ -705,20 +698,6 @@ class CitationStep(TextStep):
 _Found = tuple[int, int, EditKind, str, str]  # start, end, kind, replacement, reason
 
 
-def _with_marks(
-    unread: Sequence[tuple[int, int]], marks: Sequence[tuple[int, int]]
-) -> list[tuple[int, int]]:
-    """The unread spans and the marks (`unread_marks`) outside them, in order: `edits_around`
-    puts edits back around spans that do not overlap, and a mark inside a hidden run, or the
-    hidden run `unread_marks` names again, goes with that run."""
-    outside = [
-        (start, end)
-        for start, end in marks
-        if not any(start < skip_end and skip_start < end for skip_start, skip_end in unread)
-    ]
-    return sorted([*unread, *outside])
-
-
 @dataclass(frozen=True)
 class _LinksView:
     """A block's text as this step reads it (`read`, without the marks later steps remove)
@@ -757,33 +736,6 @@ def _moved(spans: Sequence[tuple[int, int]], target: Sequence[int]) -> list[tupl
         last = bisect.bisect_left(target, end)
         if last > first:
             moved.append((first, last))
-    return moved
-
-
-def _joined_outside(
-    text: str, language: str, unread: Sequence[tuple[int, int]]
-) -> list[tuple[int, int]]:
-    """The accents the Unicode step joins to their letter, but those in an unread span."""
-    return [
-        (start, end)
-        for start, end in joined_accents(text, language)
-        if not any(skip_start <= start < skip_end for skip_start, skip_end in unread)
-    ]
-
-
-def _with_joined(edits: list[Edit], joined: Sequence[tuple[int, int]]) -> list[Edit]:
-    """Edits that start at a letter whose accent was read as part of it start at the accent
-    instead: the accent goes with its letter, or the Unicode step's edit of the two would
-    leave it printed beside this one."""
-    accent_at = {end: start for start, end in joined}
-    moved = []
-    for edit in edits:
-        span = edit.span
-        if span.start in accent_at:
-            start = accent_at[span.start]
-            span = replace(span, start=start, end=span.end if span.end > span.start else start)
-            edit = replace(edit, span=span)
-        moved.append(edit)
     return moved
 
 
@@ -2385,13 +2337,13 @@ class _Rules:
         (#151); in German "KI [1,2; 3,4]" too (#101). Asked of the text as read, without the
         characters the Unicode step removes, then mapped back (#208). Worked out once."""
         if self._intervals_of[0] != text:
-            found = through_unread(text, self._statistics_openings)
-            self._intervals_of = (text, frozenset(c.start for c in found))
+            found = through_clean_up(text, self._statistics_openings)
+            self._intervals_of = (text, frozenset(start for start, _ in found))
         return self._intervals_of[1]
 
-    def _statistics_openings(self, read: str) -> list[Candidate]:
+    def _statistics_openings(self, read: str) -> list[tuple[int, int]]:
         return [
-            Candidate(r.start, r.start + 1, "[", "interval")
+            (r.start, r.start + 1)
             for r in readings_of("statistics", read, self.language)
             if read[r.start] == "["
         ]
@@ -3239,9 +3191,14 @@ _KEY_ENTRY = re.compile(
 )
 
 
-def citation_removals(text: str, language: str = "en") -> list[tuple[int, int]]:
-    """Where this step removes text in a paragraph holding `text` alone, in order: what a
-    second run no longer sees there. Keys are judged as if no reference list printed them."""
+def citation_removals(
+    read: str, links: Sequence[tuple[int, int]], language: str = "en"
+) -> list[tuple[int, int]]:
+    """Where this step removes text in a paragraph holding `read` alone, in order, `links`
+    the spans the links step removes there: the rules of the citation guess, judged without
+    the units step's readings, which ask the guess in turn (`readings.Unread.CITATION_GUESS`,
+    #1510). The module reads the guess's text and puts these spans back on it. Keys are
+    judged as if no reference list printed them."""
     words = WORDS.get(language, WORDS["en"])
     rules = _Rules(
         words,
@@ -3251,19 +3208,11 @@ def citation_removals(text: str, language: str = "en") -> list[tuple[int, int]]:
         frozenset(),
         units_read=False,
     )
-    # read without the lone accents the Unicode step drops, as `find` reads (#127); judged
-    # without other steps' readings, which ask this in turn
-    joined = joined_accents(text)
-    read, kept = read_around(text, sorted([*dropped_accents(text), *joined]))
-    links = link_removals(read, BlockKind.PARAGRAPH, "", language)
-    accent_at = {end: start for start, end in joined}
-    removals = []
-    for start, end, kind, *_ in rules.block(read, links):
-        if kind is EditKind.REMOVE:
-            first = kept[start]
-            last = kept[end - 1] + 1 if end > start else first
-            removals.append((accent_at.get(first, first), last))
-    return removals
+    return [
+        (start, end)
+        for start, end, kind, *_ in rules.block(read, list(links))
+        if kind is EditKind.REMOVE
+    ]
 
 
 def listed_keys(document: Document) -> frozenset[str]:
