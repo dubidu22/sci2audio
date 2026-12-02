@@ -25,19 +25,33 @@ from sci2audio.textprep import (
     readings,
     registry,
 )
-from sci2audio.textprep.footnotes import unread_marks
 from sci2audio.textprep.placeholders import read_as_prose
 from sci2audio.textprep.readings import (
     Reading,
     ReadingsError,
     ReadingsLoopError,
+    Unread,
     read_in_place,
     readings_of,
+    unread_spans,
     words_of,
 )
 from sci2audio.textprep.steps import Category
 
 UNITS = Category.NUMBERS_AND_UNITS
+
+# what the steps before and after these remove and these read a block without (#1515)
+_MARKS = (
+    Unread.FOOTNOTE_MARKS,
+    Unread.HIDDEN_RUNS,
+    Unread.AFFILIATION_MARKS,
+    Unread.SUPERSCRIPT_CITATIONS,
+)
+
+
+def _marked(document: Document, context: StepContext) -> bool:
+    return any(unread_spans(kind, document, context) for kind in _MARKS)
+
 
 # ---- the units step's readings, printed text -> (span, words) ---------------------------
 
@@ -123,7 +137,7 @@ def test_the_units_step_edits_are_its_readings(block: tuple[str, str]) -> None:
     context = StepContext(language)
     # the step reads the block as a second run does, without what the steps before it
     # remove; the readings answer for the printed text alone
-    assume(read_as_prose(document.blocks[0], context) and not unread_marks(document, context))
+    assume(read_as_prose(document.blocks[0], context) and not _marked(document, context))
     edits = UnitStep().find(document, context)
     assert [(e.span.start, e.span.end, e.replacement) for e in edits] == [
         (r.start, r.end, r.words) for r in readings_of("units", text, language)
@@ -267,7 +281,7 @@ def test_the_statistics_step_edits_are_its_readings(block: tuple[str, str]) -> N
     document = make_document([(BlockKind.PARAGRAPH, text)], language)
     context = StepContext(language)
     # as for the units step: the readings answer for the printed text alone
-    assume(read_as_prose(document.blocks[0], context) and not unread_marks(document, context))
+    assume(read_as_prose(document.blocks[0], context) and not _marked(document, context))
     edits = StatisticsStep().find(document, context)
     found = readings_of("statistics", text, language)
     assert [(e.span.start, e.span.end, e.replacement) for e in edits] == [
@@ -336,7 +350,7 @@ def test_the_abbreviations_step_edits_are_its_readings(block: tuple[str, str]) -
     document = make_document([(BlockKind.PARAGRAPH, text)], language)
     context = StepContext(language)
     # as for the units step: the readings answer for the printed text alone
-    assume(read_as_prose(document.blocks[0], context) and not unread_marks(document, context))
+    assume(read_as_prose(document.blocks[0], context) and not _marked(document, context))
     edits = AbbreviationStep().find(document, context)
     found = readings_of("abbreviations", text, language)
     assert [(e.span.start, e.span.end, e.replacement) for e in edits] == [
@@ -386,7 +400,7 @@ def test_the_numbers_step_edits_are_its_readings(block: tuple[str, str]) -> None
     document = make_document([(BlockKind.PARAGRAPH, text)], language)
     context = StepContext(language)
     # as for the units step: the readings answer for the printed text alone
-    assume(read_as_prose(document.blocks[0], context) and not unread_marks(document, context))
+    assume(read_as_prose(document.blocks[0], context) and not _marked(document, context))
     edits = NumbersStep().find(document, context)
     found = readings_of("numbers", text, language)
     assert [(e.span.start, e.span.end, e.replacement) for e in edits] == [

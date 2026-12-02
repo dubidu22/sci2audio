@@ -27,7 +27,12 @@ them; a step hands a block's view its rules, which see only that text, and gets 
 printed text back. Which kinds of unread span a step reads through is its row in one table
 (`rows`), beside the readings table, and how a kind is placed is the kind's own (`kinds`).
 Unread spans follow the job's switches, where readings assume the defaults; a row names the
-kinds it takes whatever the switches say (docs/decisions/2026-12-02-1516.md).
+kinds it takes whatever the switches say (docs/decisions/2026-12-02-1516.md). Reading a
+text without spans and putting results back on it happens here only: also for the citation
+guess, whose text this module reads before the citations module's rules see it, and for
+rules that read a text no view hands them (`through_clean_up`). Step modules reach other
+steps' unread spans through this one only, the abbreviations step's links question aside
+(#1112).
 
 This module is internal to text preparation; it is no part of the public text-step interface
 (`sci2audio.textprep.api`).
@@ -571,6 +576,18 @@ def questions() -> dict[str, tuple[str, ...]]:
     return asked
 
 
+def _every_read(row: Row) -> Iterator[Read]:
+    """Each kind a row reads through: in its view, its sets and its rules, and in the views
+    of other steps it asks in (that step's view and the kind asked)."""
+    yield from row.reads
+    for reads in row.sets.values():
+        yield from reads
+    for other, asked in row.views.items():
+        yield from rows()[other].reads
+        yield asked
+    yield from row.rules
+
+
 def unread_in(
     kind: Unread,
     text: str,
@@ -597,6 +614,25 @@ def unread_in(
         return _left_out(len(text), kept, frozenset())
     finally:
         asking.pop()
+
+
+def through_clean_up(
+    text: str, rules: Callable[[str], Iterable[tuple[int, int]]]
+) -> list[tuple[int, int]]:
+    """The spans `rules` find in `text` read without the clean-up characters, on `text`, each
+    whole, the characters it holds taken in (D-150): for rules that read a text no step's view
+    hands them, such as whether a bracket opens an interval, which the citations step's rules
+    judge in any text they read, the citation guess's too (#208). The clean-up characters ask
+    nothing, so nothing is checked for loops here."""
+    kept = _kept(text, frozenset(), absorb=True)
+    if len(kept) == len(text):
+        return list(rules(text))
+    read = "".join(text[at] for at in kept)
+    kept.append(len(text))
+    return [
+        (kept[start], kept[end - 1] + 1 if end > start else kept[start])
+        for start, end in rules(read)
+    ]
 
 
 def unread_spans(
@@ -650,6 +686,12 @@ class SecondRun:
         self.context = context
         self._whole: dict[str, dict[int, tuple[tuple[int, int], ...]]] | None = None
         self._hidden: dict[int, tuple[tuple[int, int], ...]] | None = None
+        # a row whose only kinds found for the whole document are the hidden runs (the links
+        # step's) finds them alone, without the marks and superscript citations; any other
+        # row needs those too, and finding the hidden runs first would find them twice
+        self._hidden_alone = {
+            read.kind for read in _every_read(row) if _KINDS[read.kind].whole_document
+        } <= {Unread.HIDDEN_RUNS}
         # the accents of a text, which two sets of one step read through alike
         self._in_text: dict[tuple[Unread, str, str], tuple[tuple[int, int], ...]] = {}
         self._regardless: dict[str, dict[int, tuple[tuple[int, int], ...]]] = {}
@@ -680,9 +722,7 @@ class SecondRun:
                 context = replace(self.context, switched_off=switched_off)
                 self._regardless[kind] = _whole_document(self.document, context)[kind]
             return self._regardless[kind]
-        if self._whole is None and kind is Unread.HIDDEN_RUNS:
-            # the hidden runs alone, which the links step reads through, need none of the
-            # marks and superscript citations found with them
+        if self._whole is None and kind is Unread.HIDDEN_RUNS and self._hidden_alone:
             if self._hidden is None:
                 found = _producers().hidden(self.document, self.context)
                 self._hidden = {index: tuple(spans) for index, spans in found.items()}
@@ -711,11 +751,11 @@ class BlockView:
         return self._here().read
 
     @property
-    def kept(self) -> Sequence[int]:
+    def kept(self) -> tuple[int, ...]:
         """Where each character of `read` stands in the printed text, with one more entry for
         its end: for the citations step, which holds two views of a block at once and maps its
         results through its own replacements."""
-        return self._here().kept
+        return tuple(self._here().kept)
 
     def edits(self, rules: Callable[[str], Iterable[Edit]]) -> list[Edit]:
         """The edits `rules` make in `read`, on the printed text, each result in its pieces."""
@@ -997,7 +1037,20 @@ def _links(
 
 @lru_cache(maxsize=256)
 def _guess(text: str, language: str) -> tuple[tuple[int, int], ...]:
-    return tuple(_producers().guess(text, language))
+    # read as the citations step reads a block, without the lone accents the Unicode step
+    # drops (#127), an accent it joins taken with its letter (#1329); both judged on the text
+    # alone, as the readings that judge them otherwise ask the guess in turn (#1510)
+    producers = _producers()
+    joined = producers.joined(text, None)
+    read, kept = _read_without(text, sorted([*producers.dropped(text, None), *joined]))
+    links = unread_in(Unread.LINKS, read, language)
+    accent_at = {end: start for start, end in joined}
+    removals = []
+    for start, end in producers.guess(read, links, language):
+        first = kept[start]
+        last = kept[end - 1] + 1 if end > start else first
+        removals.append((accent_at.get(first, first), last))
+    return tuple(removals)
 
 
 def _whole_document(
@@ -1021,10 +1074,12 @@ class _Producers:
     prose: Callable[[Block, StepContext], bool]
     marks: Callable[[Document, StepContext], tuple[dict[int, list[tuple[int, int]]], ...]]
     hidden: Callable[[Document, StepContext], dict[int, list[tuple[int, int]]]]
-    dropped: Callable[[str, str], list[tuple[int, int]]]
-    joined: Callable[[str, str], list[tuple[int, int]]]
+    # without a language, judged without other steps' readings
+    dropped: Callable[[str, str | None], list[tuple[int, int]]]
+    joined: Callable[[str, str | None], list[tuple[int, int]]]
     links: Callable[[str, BlockKind, str, str], list[tuple[int, int]]]
-    guess: Callable[[str, str], list[tuple[int, int]]]
+    # the guess's rules, on its text as read, with the links the links step removes there
+    guess: Callable[[str, Sequence[tuple[int, int]], str], list[tuple[int, int]]]
     invisible: frozenset[str]
     soft_hyphen: str
     is_stray: Callable[[str, int, str, str], bool]

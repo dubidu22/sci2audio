@@ -21,12 +21,11 @@ from __future__ import annotations
 import bisect
 import re
 import unicodedata
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
 
 from sci2audio.core import Edit, EditKind, Span
-from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN, is_stray
 from sci2audio.textprep.wordlists import units
 
 
@@ -219,106 +218,6 @@ def padded(text: str, start: int, end: int, words: str) -> str:
     lead = "" if before.isspace() or before in "([{" else " "
     trail = "" if after.isspace() or after in ")]},;:" else " "
     return f"{lead}{words}{trail}"
-
-
-def through_unread(
-    text: str,
-    rules: Callable[[str], list[Candidate]],
-    unread: Sequence[tuple[int, int]] = (),
-) -> list[Candidate]:
-    """`rules` run on the text as it is read: without the characters the Unicode step (#65)
-    removes, which runs last (D-150). A soft hyphen or a zero-width space inside "3:\u00ad4",
-    or a stray accent in "x <¯ 3", would otherwise hide a ratio or a sign that a second run,
-    after the clean-up, finds. `unread` are more ranges a step removes, such as the footnote
-    marks the footnotes step found ("bzw.¹", #316, D-577). The candidates' spans are mapped
-    back onto the printed text, taking in the characters the Unicode step removes; a span with
-    `unread` ranges inside is cut into the pieces beside them (`_around`), since an earlier
-    step removes those ranges and a candidate over them would be set aside (#445)."""
-    return [piece for pieces in pieces_through_unread(text, rules, unread) for piece in pieces]
-
-
-def pieces_through_unread(
-    text: str,
-    rules: Callable[[str], list[Candidate]],
-    unread: Sequence[tuple[int, int]] = (),
-) -> list[tuple[Candidate, ...]]:
-    """`through_unread` with each candidate's pieces kept together, so a step can accept
-    or drop them as one (#567)."""
-    skipped = {at for start, end in unread for at in range(start, end)}
-    kept: list[int] = []
-    at = 0
-    while at < len(text):
-        char = text[at]
-        if at in skipped or char in INVISIBLE:
-            at += 1
-        elif char == SOFT_HYPHEN:
-            at += 2 if text[at + 1 : at + 2] == "\n" else 1
-        else:
-            kept.append(at)
-            at += 1
-    kept = [at for n, at in enumerate(kept) if not _stray_accent(text, kept, n)]
-    if len(kept) == len(text):
-        return [(candidate,) for candidate in rules(text)]
-    read = "".join(text[i] for i in kept)
-    kept.append(len(text))
-    found = []
-    for c in rules(read):
-        start = kept[c.start]
-        end = kept[c.end - 1] + 1 if c.end > c.start else kept[c.start]
-        found.append(tuple(_around(Candidate(start, end, c.replacement, c.reason), unread)))
-    return found
-
-
-def _around(candidate: Candidate, unread: Sequence[tuple[int, int]]) -> list[Candidate]:
-    """The candidate in pieces beside the `unread` ranges inside it, as
-    `furniture.edits_around` places a link around a page-break marker (#434): the first piece
-    keeps the replacement, the others are removed with the same reason. "e.[13]g." reads "for
-    example" on the first run as on the second, which no longer sees the marker (#445)."""
-    pieces, at = [], candidate.start
-    # overlapping or touching ranges need no joining: a range that starts before `at` is
-    # passed over, and one that starts at `at` adds no empty piece
-    for skip_start, skip_end in sorted(unread):
-        if at <= skip_start < skip_end <= candidate.end:
-            if skip_start > at:
-                pieces.append((at, skip_start))
-            at = skip_end
-    if at < candidate.end or not pieces:
-        pieces.append((at, candidate.end))
-    return [
-        Candidate(s, e, candidate.replacement if n == 0 else "", candidate.reason)
-        for n, (s, e) in enumerate(pieces)
-    ]
-
-
-def edits_through_unread(
-    block: int,
-    text: str,
-    rules: Callable[[str], Iterable[Edit]],
-    step: str,
-    unread: Sequence[tuple[int, int]] = (),
-) -> list[Edit]:
-    """`through_unread` for a step whose rules make `replace` edits of one block directly
-    (units, abbreviations; #159): a soft hyphen or zero-width space before "kg" no longer
-    hides the unit until a second run."""
-
-    def candidates(read: str) -> list[Candidate]:
-        found = []
-        for edit in rules(read):
-            if edit.kind is not EditKind.REPLACE or not edit.replacement:
-                raise ValueError(f"only replace edits can be mapped back, got {edit!r}")
-            found.append(Candidate(edit.span.start, edit.span.end, edit.replacement, edit.reason))
-        return found
-
-    return to_edits(block, through_unread(text, candidates, unread), step)
-
-
-def _stray_accent(text: str, kept: list[int], n: int) -> bool:
-    """True for an accent the Unicode step drops, looking past unread characters (as
-    `characters._accent` does). A letter the units step reads as words (#550) is not looked
-    into: units reads through this, and would ask for its own readings."""
-    before = text[kept[n - 1]] if n else ""
-    after = text[kept[n + 1]] if n + 1 < len(kept) else ""
-    return is_stray(text, kept[n], before, after)
 
 
 # a German court's file number ("VI ZR 8/14", "1 BvR 209/83", "3-10 O 86/12"): a chamber
