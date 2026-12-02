@@ -147,19 +147,19 @@ def started(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 def test_sci2audio_listen_on_a_growing_book_the_web_is_making(
     bench: Bench, key: str, tmp_path: Path, started: list[dict[str, Any]]
 ) -> None:
-    """#1530: the web's book of the same file, with a chapter playable and the web's note
-    of what it is made with, in the working folder `listen` is given: `listen` knows only a
-    finished audiobook."""
+    """#1530: the web's book of the same file, with a chapter playable, in the working
+    folder `listen` is given: `listen` opens the chapters made so far, by what the run's own
+    chapter record says the book is made with."""
     book = growing(bench, key, 1)
     source = bench.document(key).source
     cli = Cli(tmp_path / "cli")
     result = cli("listen", source, "--work-folder", book.work, "-o", book.folder, "--no-browser")
-    said = result.err.replace(str(book.work), "<work>")
-    assert (result.code, said) == (
-        3,
-        f"sci2audio: no audiobook of {source.name} in <work>; run `sci2audio convert` first\n",
+    assert (result.code, result.err) == (0, "")
+    assert result.out == (
+        f"{source.name}: its audiobook so far, 1 of 3 chapters, is on the start page of the "
+        "interface.\n"
     )
-    assert started == []
+    assert len(started) == 1
 
 
 def test_sci2audio_listen_on_a_finished_book_the_web_made(

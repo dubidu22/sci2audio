@@ -39,7 +39,8 @@ from audiobook_builder import (
 )
 from web_helpers import offline as offline
 
-from sci2audio.web.audiobook import Audiobook, Audiobooks, audiobook_of
+from sci2audio.app.audiobook import Audiobook, audiobook_in
+from sci2audio.web.audiobook import Audiobooks
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -81,8 +82,9 @@ def object_answers(bench: Bench, key: str, chapters: int = len(TITLES)) -> Answe
 
 
 def object_outside_answers(job: Any) -> Answers:
-    """A command-line audiobook's answers from the object, asked as the command line asks."""
-    return _told(audiobook_of(job.work, job.document, (job.folder,)), None, len(TITLES))
+    """A command-line audiobook's answers from the object, asked as the command line asks
+    (`audiobook_in`, #1539)."""
+    return _told(audiobook_in(job.work, job.document, job.folder), None, len(TITLES))
 
 
 Ask = Callable[..., Answers]
@@ -237,9 +239,9 @@ def test_a_command_line_audiobook_with_files_deleted(
 
 def test_a_conversion_stopped_part_way(tmp_path: Path, outside_answers: AskOutside) -> None:
     job, _source, _cli = command_line(tmp_path, stop_in=TITLES[1])
-    # #1530: the chapter made is vouched for, yet nothing plays: the command line writes no
-    # note of what the book is made with
-    assert outside_answers(job) == Answers(None, None, "listen.no_audiobook", GROWN_ONE)
+    # #1530: the chapter made plays, the book growing, by what the run's own chapter record
+    # says it is made with
+    assert outside_answers(job) == Answers(None, FIRST, "plays, growing", GROWN_ONE)
 
 
 def test_a_command_line_audiobook_with_a_broken_record(
