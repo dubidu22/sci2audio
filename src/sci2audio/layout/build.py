@@ -36,7 +36,6 @@ from sci2audio.layout.lists import find_lists
 from sci2audio.layout.order import Element, Reading, by_rows, figures, reading_order
 from sci2audio.layout.paragraphs import (
     Held,
-    Row,
     Unit,
     inline_mark,
     make_row,
@@ -44,6 +43,7 @@ from sci2audio.layout.paragraphs import (
     rows_of,
     split_cells,
 )
+from sci2audio.layout.rows import Row
 from sci2audio.layout.settings import LayoutSettings
 from sci2audio.layout.split import read_rows
 from sci2audio.layout.tagged import build_tagged, positioned

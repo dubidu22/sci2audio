@@ -62,11 +62,10 @@ from __future__ import annotations
 import itertools
 import re
 from dataclasses import dataclass, replace
-from statistics import median
 
 from sci2audio.core import Block, BlockKind, Box, Part, TextLine, TextRun
 from sci2audio.layout.captions import opens_caption
-from sci2audio.layout.code import BodyText, body_text, monospace, monospace_line, only_links
+from sci2audio.layout.code import BodyText
 from sci2audio.layout.geometry import (
     Bars,
     boxed,
@@ -74,16 +73,22 @@ from sci2audio.layout.geometry import (
     holds,
     letter_size,
     minor,
-    run_in_head,
     same_row,
     separators,
     union,
 )
 from sci2audio.layout.order import Element
+from sci2audio.layout.rows import (
+    Row,
+    RowRules,
+    below,
+    ends,
+    hyphen_end,
+    row_rules,
+    sentence_end,
+)
 from sci2audio.layout.settings import LayoutSettings
 
-# a list item lettered "i." to "viii." or "a." to "z." (`lists` knows "i)", "(i)", "a)", "(a)")
-_LETTERED_ITEM = re.compile(r"(?:[ivxl]{1,4}|[a-z])[.)]\s")
 # a list item's dash or bullet, printed apart from its words (#856)
 _ITEM_MARKS = frozenset("-\u2010\u2012\u2013\u2014\u2022\u25e6\u25aa\u2023\u2043\u00b7\u2219")
 # what besides a letter may open the words after it: a quote, an opening bracket, a digit
@@ -100,36 +105,6 @@ _NUMBER = re.compile(
     r"\d[\d.,]*(?:\s*(?:[\d.,()\[\]%±/+-]"
     rf"|(?<![^\W\d_])(?!(?:{_JOINING})\b)[^\W\d_]{{1,3}}\b))*"
 )
-# what may end a line inside a word, a compound or a range: hyphens (as the hyphen step
-# reads them, a soft one too) and the en dash of a range (1990 to 2000)
-_HYPHENS = "-\u2010\u00ad\u2013"
-# what may close a sentence after its full stop: quotes (English and German, #958),
-# guillemets either way round, brackets
-_CLOSING = "\"'\u201c\u201d\u2018\u2019\u00ab\u00bb\u2039\u203a)]"
-# a full stop that ends a common abbreviation or a number, not a sentence (#945)
-_ABBREVIATION = re.compile(
-    r"(?:^|[\s(\[\u201e\u201c\"'])"
-    r"(?:z\.\s?B|d\.\s?h|u\.\s?a|et\s+al|e\.\s?g|i\.\s?e|vgl|bzw|sog|ca|cf|vs"
-    r"|Fig|Figs|Abb|Tab|Eq|Eqs|Ref|Refs|Nr|No|Sec|Abschn|Kap|S|p|pp|\d+)\.$"
-)
-
-
-@dataclass(frozen=True)
-class Row:
-    """One printed line of running text: its pieces left to right, and its column's edges."""
-
-    pieces: tuple[TextLine, ...]
-    box: Box
-    left: float
-    right: float
-    page: int
-    size: float
-    bold: bool
-    bars: tuple[Box, ...] = ()  # drawings meeting the row's box: fraction bars (#202)
-
-    @property
-    def text(self) -> str:
-        return " ".join(piece.text for piece in self.pieces)
 
 
 @dataclass(frozen=True)
@@ -546,16 +521,9 @@ class Paragraphs:
         self.figure = False  # a figure came since the last row
         self.marked = False  # the interruption holds a figure or smaller letters
         self.caption: Row | None = None  # the caption that opened the interruption
-        rows = [unit for unit in units if isinstance(unit, Row)]
-        self.pitch = _pitch(rows, settings) or settings.line_pitch
-        judged = body or body_text(piece for row in rows for piece in row.pieces)
-        self.body, self.typed = judged.size, judged.typed
-        self.rows = rows
-        self._neighbours(rows)
-        self.gutter: set[int] = set()  # (`continues` reads it while it is being found)
-        # the labels of figures at a column's top: they neither go on with running text nor
-        # it with them, so they may interrupt it (#932)
-        self.apart: set[int] = set()
+        self.rules: RowRules = row_rules(
+            [unit for unit in units if isinstance(unit, Row)], settings, body
+        )
         # a figure's rows in a gutter read after a row that ends no sentence, by the id of
         # the first: they join `gutter` when it is read, if it sets no paragraph aside
         self.pending: dict[int, list[Row]] = {}
@@ -569,10 +537,12 @@ class Paragraphs:
         # paragraph open there ends at them, as it would at their labels (#905, #932)
         self.between: set[int] = set()
         self.gutter = self._gutter_figures(units)
+        # the labels of figures at a column's top: they neither go on with running text nor
+        # it with them, so they may interrupt it (#932)
         self.apart = self._column_tops(units)
         self.folded = {id(row) for found in self.labels.values() for row in found}
-        if self.folded:  # the rows read on either side of a figure's labels meet
-            self._neighbours([row for row in rows if id(row) not in self.folded])
+        if self.folded:
+            self.rules = self.rules.skipping(self.folded)
 
     def _join_gutter(self, row: Row) -> None:
         """The figure's rows in a gutter waiting in `pending` from `row` on join `gutter` if
@@ -582,14 +552,14 @@ class Paragraphs:
         join it even where they would set the paragraph aside: waiting for it, they and the
         figure were read wherever it ended, in the middle of the next column (#1044). The
         paragraph ends at the figure there too, as text under a caption in a column between
-        ends it (#966), unless its last row ends in a hyphen or an en dash (`_hyphen_end`):
+        ends it (#966), unless its last row ends in a hyphen or an en dash (`hyphen_end`):
         then the figure waits for it with its ticks in its block (#61)."""
         run = self.pending.pop(id(row), None)
         if run is None:
             return
         figure, labels = self.late.get(id(row), (None, []))
         under = id(row) in self.under
-        split = under and bool(self.open) and _hyphen_end(self.open[-1])
+        split = under and bool(self.open) and hyphen_end(self.open[-1])
         if not under and self._sets_aside(row, self.figure and opens_caption(row.pieces[0])):
             return
         folded = {id(label) for label in labels}
@@ -598,17 +568,13 @@ class Paragraphs:
             return
         self.labels[id(figure)] = labels
         self.folded |= folded
-        self._neighbours([r for r in self.rows if id(r) not in self.folded])
+        self.rules = self.rules.skipping(self.folded)
         held = _with_labels(figure, labels, self.settings).block
         # the figure came before its labels, so it has gone out or waits already
         for blocks in (self.waiting, self.held, self.out):
             blocks[:] = [held if b is figure.block else b for b in blocks]
         if not split:
             self._finish()
-
-    def _neighbours(self, rows: list[Row]) -> None:
-        self.earlier = {id(b): a for a, b in itertools.pairwise(rows)}  # the row read before
-        self.later = {id(a): b for a, b in itertools.pairwise(rows)}  # the row read after
 
     def _gutter_figures(self, units: list[Unit]) -> set[int]:
         """The rows of figures read in a column of their own between two columns of text,
@@ -650,7 +616,7 @@ class Paragraphs:
             labels = self._figure_rows(before, above, run, box)
             if labels is None:
                 continue
-            if _sentence_end(before):
+            if sentence_end(before):
                 folded = {id(row) for row in labels}
                 found |= {id(row) for row in rows if id(row) not in folded}
                 self.between.add(id(unit))
@@ -688,17 +654,18 @@ class Paragraphs:
         """The figure's labels if the rows are its labels and its caption and nothing else,
         else None. The labels are rows read after the figure, the caption the rows above it
         (`above`) or else the rows after the labels. A label does not fill its column,
-        unless its pieces stand apart as a plot's ticks do (`_ticks`), and lies on the
-        figure or within `float_gap` of it or of the label before it, as a plot's ticks and
-        its axis's name do: running text under a figure stands further off (#945). Ragged
-        lines that go on with a sentence start in any case and after any last character (a
-        German noun, a name, "im Jahr 2023"), so if the row read before the figure ends no
-        sentence (`_sentence_end`), each label must lie on the figure itself (#958), or be a
-        row of ticks (`_tick_line`) within `float_gap` of it, or lie within `float_gap` of
-        such a row (its axis's name): pieces wide apart are no sentence's line (#1044). The
-        caption is a row that opens one and the rows that go on with it."""
-        ended = _sentence_end(before)
-        gap = self.settings.float_gap * self.body
+        unless its pieces stand apart as a plot's ticks do (`RowRules.ticks`), and lies on
+        the figure or within `float_gap` of it or of the label before it, as a plot's ticks
+        and its axis's name do: running text under a figure stands further off (#945).
+        Ragged lines that go on with a sentence start in any case and after any last
+        character (a German noun, a name, "im Jahr 2023"), so if the row read before the
+        figure ends no sentence (`sentence_end`), each label must lie on the figure itself
+        (#958), or be a row of ticks (`_tick_line`) within `float_gap` of it, or lie within
+        `float_gap` of such a row (its axis's name): pieces wide apart are no sentence's
+        line (#1044). The caption is a row that opens one and the rows that go on with it
+        in their style (`RowRules.continues`)."""
+        ended = sentence_end(before)
+        gap = self.settings.float_gap * self.rules.body
         near = [figure] if figure is not None else []
         ticks: list[Box] = []  # the rows of ticks among the labels, after a row ending none
         labels = 0
@@ -720,8 +687,9 @@ class Paragraphs:
             caption = above
         elif not caption:
             return run if labels else None
+        # the figure-free rule: which rows are a figure's is what is being found here
         named = opens_caption(caption[0].pieces[0]) and all(
-            self.continues(caption[:n], caption[n]) for n in range(1, len(caption))
+            self.rules.continues(caption[:n], caption[n]) for n in range(1, len(caption))
         )
         return run[:labels] if named else None
 
@@ -737,7 +705,8 @@ class Paragraphs:
         caption, a figure at a column's top is not told from a table with a shaded head,
         whose cells are read. A figure whose rows the gutter's rule judged
         (`_gutter_figures`) is left as that rule has it."""
-        mark, thin = self.settings.mark_height * self.body, self.settings.line_width * self.body
+        body = self.rules.body
+        mark, thin = self.settings.mark_height * body, self.settings.line_width * body
         judged = self.gutter | {id(row) for rows in self.pending.values() for row in rows}
         found: set[int] = set()
         last: Row | None = None  # the last row read
@@ -776,22 +745,24 @@ class Paragraphs:
 
     def _lines_of_text(self, rows: list[Row]) -> bool:
         """True if the rows are set as lines of text, as on a shaded box: no row is a plot's
-        ticks (`_ticks`), and each stands right under the one before at the line spacing
-        (`_stacked`), starting where it starts or an indent further in or out. A chart's
-        labels stand where their bars and axes are: pieces wide apart in one row, or rows
-        further apart than lines of text are (#1043). Whether the graphic is a drawing or a
-        picture tells nothing: a shaded box may be printed as an image (#1046)."""
-        reach = self.settings.indent * self.body
-        return not any(self._ticks(row) for row in rows) and all(
-            self._stacked(upper, lower) and abs(lower.box.x0 - upper.box.x0) <= reach
+        ticks (`RowRules.ticks`), and each stands right under the one before at the line
+        spacing (`RowRules.stacked`), starting where it starts or an indent further in or
+        out. A chart's labels stand where their bars and axes are: pieces wide apart in one
+        row, or rows further apart than lines of text are (#1043). Whether the graphic is a
+        drawing or a picture tells nothing: a shaded box may be printed as an image (#1046)."""
+        rules = self.rules
+        reach = self.settings.indent * rules.body
+        return not any(rules.ticks(row) for row in rows) and all(
+            rules.stacked(upper, lower) and abs(lower.box.x0 - upper.box.x0) <= reach
             for upper, lower in itertools.pairwise(rows)
         )
 
     def _label(self, row: Row, near: list[Box], reach: float) -> bool:
         """True if the row may be a label (`_figure_rows`): it does not fill its column,
-        unless its pieces stand apart as ticks do (`_ticks`), opens no caption, and lies
-        within `reach` of one of the boxes `near`."""
-        if (self._runs_on(row) and not self._ticks(row)) or opens_caption(row.pieces[0]):
+        unless its pieces stand apart as ticks do (`RowRules.ticks`), opens no caption, and
+        lies within `reach` of one of the boxes `near`."""
+        rules = self.rules
+        if (rules.runs_on(row) and not rules.ticks(row)) or opens_caption(row.pieces[0]):
             return False
         box = row.box
         return any(
@@ -804,19 +775,11 @@ class Paragraphs:
 
     def _tick_line(self, rows: list[Row], row: Row) -> bool:
         """True if the pieces of the rows on the row's line (`same_row`) are a plot's ticks
-        (`_ticks`): ticks under a figure may stand in line with the next row's, and come as
-        rows of their own (`split_cells`)."""
+        (`RowRules.ticks`): ticks under a figure may stand in line with the next row's, and
+        come as rows of their own (`split_cells`)."""
         line = [r for r in rows if same_row(r.box, row.box, self.settings.row_overlap)]
         pieces = sorted((piece for r in line for piece in r.pieces), key=lambda p: boxed(p).x0)
-        return self._ticks(replace(row, pieces=tuple(pieces)))
-
-    def _ticks(self, row: Row) -> bool:
-        """True if the row is two or more pieces, each apart from the next by white at least
-        a `gutter` wide: a plot's ticks across it, not running text, whose words stand a
-        space apart (#933)."""
-        white = self.settings.gutter * row.size
-        pieces = [boxed(piece) for piece in row.pieces]
-        return len(pieces) > 1 and all(b.x0 - a.x1 >= white for a, b in itertools.pairwise(pieces))
+        return self.rules.ticks(replace(row, pieces=tuple(pieces)))
 
     def blocks(self) -> list[Block]:
         for unit in self.units:
@@ -849,7 +812,7 @@ class Paragraphs:
             if self.aside and not self._interrupts(row, self.aside[-1]) and not self._float(row):
                 self._release()  # running text in the paragraph's style: it won't go on
             elif self.aside:
-                self.marked |= self._smaller(row, self.aside[-1])
+                self.marked |= self.rules.smaller(row, self.aside[-1])
         elif self.aside and self._resumes(row):
             self._finish()
             self.open, self.waiting = [*self.aside, row], self.held
@@ -858,11 +821,11 @@ class Paragraphs:
         elif self.aside and self._interrupts(row, self.aside[-1]):
             self._finish()
             self.open = [row]
-            self.marked |= self._smaller(row, self.aside[-1])
+            self.marked |= self.rules.smaller(row, self.aside[-1])
         elif self.open and not self.aside and self._pauses(row):
             self.aside, self.held = self.open, self.waiting
             self.open, self.waiting = [row], []
-            self.marked = self.figure or self._smaller(row, self.aside[-1])
+            self.marked = self.figure or self.rules.smaller(row, self.aside[-1])
             self.caption = row if after_float else None
         elif self.aside and self._float(row):
             self._finish()
@@ -939,24 +902,24 @@ class Paragraphs:
         """True if the open paragraph is running text that could go on and the row interrupts
         it after a figure or a column or page break (a footnote, a float at a page's top)."""
         last = self.open[-1]
-        if len(self.open) < 2 or last.bold or not self._runs_on(last) or _ends(last):
+        if len(self.open) < 2 or last.bold or not self.rules.runs_on(last) or ends(last):
             return False
         if id(row) in self.gutter or id(last) in self.gutter:
             return False  # (a figure's rows in a gutter neither set aside nor are, #958)
         if not self._interrupts(row, last):
             return False
-        return self.figure or not _below(last, row, self.settings)
+        return self.figure or not below(last, row, self.settings)
 
     def _resumes(self, row: Row) -> bool:
         """True if the row goes on with the set-aside paragraph as running text (it fills its
         column, and the next row goes on with it), apart from an interruption that held a
         figure or smaller letters, on the same page or the next, and not under a bold heading."""
         last = self.aside[-1]
-        earlier, after = self.earlier.get(id(row)), self.later.get(id(row))
+        earlier, after = self.rules.earlier.get(id(row)), self.rules.later.get(id(row))
         return (
             self.marked
             and row.page <= last.page + 1
-            and self._runs_on(row)
+            and self.rules.runs_on(row)
             and (after is None or self.continues([row], after))  # not a formula's full row
             and (earlier is None or (not earlier.bold and self._apart(earlier, row)))
             and self.continues(self.aside, row, spacing=False)
@@ -971,12 +934,12 @@ class Paragraphs:
         a note's) stand in the column the paragraph runs on from or goes on in (nowak p5:
         on the next page, left of where it goes on), and still wait for it, as does the
         caption alone (#61, #958). A word, compound or range broken by a hyphen or an en
-        dash over the break (`_hyphen_end`) is never cut: the steps that mend or read it
+        dash over the break (`hyphen_end`) is never cut: the steps that mend or read it
         work only inside one block."""
         last, first = self.aside[-1], self.open[0] if self.open else None
         return (
             first is not None
-            and not _hyphen_end(last)
+            and not hyphen_end(last)
             and first is not self.caption
             and self._float(first)
             and last.right <= first.left
@@ -987,45 +950,24 @@ class Paragraphs:
         """True if a figure, a column or page break or more white than usual parts them."""
         return (
             self.figure
-            or not _below(upper, lower, self.settings)
-            or not self._close_by(upper, lower)
+            or not below(upper, lower, self.settings)
+            or not self.rules.close_by(upper, lower)
         )
 
     def _interrupts(self, row: Row, paragraph: Row) -> bool:
         """True if the row may stand inside the paragraph's text: smaller letters, or a row
         no bigger that is not running text (a table cell, a formula), or a row of a figure in
         a wide gutter."""
-        if self._smaller(row, paragraph) or id(row) in self.gutter:
+        if self.rules.smaller(row, paragraph) or id(row) in self.gutter:
             return True
         bigger = row.size > (1 + self.settings.size_change) * paragraph.size
-        return not bigger and not self._runs_on(row)
-
-    def _runs_on(self, row: Row) -> bool:
-        """True if the row fills its column from edge to edge, as running text does."""
-        slack = self.settings.fill_slack * row.size
-        return row.box.x0 - row.left <= slack and row.right - row.box.x1 <= slack
-
-    def _smaller(self, row: Row, than: Row) -> bool:
-        return row.size < (1 - self.settings.size_change) * than.size
-
-    def _short(self, row: Row, next_row: Row) -> bool:
-        """True if the row ends short of the right edge of its text: the column's, or the
-        edge that it and a row next to it end at (a narrower block, as an abstract)."""
-        window = [r for r in (self.earlier.get(id(row)), row, next_row) if r]
-        slack = [r.right - r.box.x1 for r in window]
-        reach = self.settings.align * row.size
-        aligned = [
-            a
-            for i, a in enumerate(slack)
-            for j, b in enumerate(slack)
-            if i != j and abs(a - b) <= reach
-        ]
-        edge = min(aligned, default=0.0)
-        return row.right - row.box.x1 - edge > self.settings.short_line * row.size
+        return not bigger and not self.rules.runs_on(row)
 
     def continues(self, rows: list[Row], next_row: Row, spacing: bool = True) -> bool:
-        """True if the next row goes on with the paragraph whose rows these are; `spacing`:
-        also check the white between them if the next row stands right under the last."""
+        """True if the next row goes on with the paragraph whose rows these are
+        (`RowRules.continues`), and the two are running text, or both a figure's text of
+        one kind (in a gutter, at a column's top); `spacing`: also check the white between
+        them if the next row stands right under the last."""
         last = rows[-1]
         if (id(last) in self.gutter) != (id(next_row) in self.gutter):
             return False  # (a figure's labels and caption are not running text, #905)
@@ -1033,248 +975,7 @@ class Paragraphs:
             return False  # (its labels do not go on in its caption, #933)
         if (id(last) in self.apart) != (id(next_row) in self.apart):
             return False  # (nor at a column's top, #932)
-        size = max(last.size, next_row.size)
-        if abs(last.size - next_row.size) > self.settings.size_change * size:
-            return False
-        if not _split_word(last, next_row) and self._breaks(rows, next_row):
-            return False  # (a paragraph does not end inside a word)
-        if self._listing(last, next_row) or self._code_line(last) or self._code_line(next_row):
-            return False
-        if run_in_head(next_row.pieces[0]) and len(next_row.pieces) > 1:
-            return False  # (a heading run into its paragraph starts one, #963)
-        return (
-            not spacing
-            or not _below(last, next_row, self.settings)
-            or self._close_by(last, next_row)
-        )
-
-    def _listing(self, last: Row, row: Row) -> bool:
-        """True if a listing starts at the row (#599): it is set wholly in a typewriter font
-        and the paragraph's last row is not, and another such row stands right under it. A
-        lone such row is the paragraph's (a code name wrapped onto a line of its own, #603),
-        and so are links and any row of a typed document."""
-        if self.typed or not self._monospace(row) or self._monospace(last):
-            return False
-        after = self.later.get(id(row))
-        return (
-            after is not None
-            and self._stacked(row, after)
-            and self._monospace(after)
-            and not only_links(f"{row.text}\n{after.text}")
-        )
-
-    def _code_line(self, row: Row) -> bool:
-        """True if the row is a lone code line set at a code indent (#787): wholly in a
-        typewriter font, right under a row that does not end in one, stopping short of its
-        column's right edge, and further in than the row above it and the row under it (if any)
-        by a paragraph indent or more (a listing's next line, at the same indent, is not; it is
-        `_listing`'s). A code name wrapped onto a line of its own starts at the paragraph's
-        left edge (#603); a paragraph's first line at its indent, wholly in a typewriter
-        font, runs on to the column's edge and is read with it (PR #831). The rest of a
-        link or a code name the row above ends in is no code line (a reference's URL
-        broken onto its hanging indent), nor are links, nor any row of a typed document."""
-        if self.typed or not self._monospace(row) or only_links(row.text):
-            return False
-        earlier, after = self.earlier.get(id(row)), self.later.get(id(row))
-        if earlier is None or not self._stacked(earlier, row):
-            return False
-        if row.right - row.box.x1 <= self.settings.fill_slack * row.size:
-            return False  # (a paragraph's indented first line runs to the edge: it is read)
-        shown = [run for piece in earlier.pieces for run in piece.runs if run.text.strip()]
-        if shown and monospace(shown[-1].font):
-            return False  # (inline code or a link broken over the line's end, or a listing's row)
-        step = self.settings.indent * row.size
-        inset = row.box.x0 - row.left
-        return all(inset - (r.box.x0 - r.left) >= step for r in (earlier, after) if r)
-
-    def _monospace(self, row: Row) -> bool:
-        return all(monospace_line(piece, self.body) for piece in row.pieces)
-
-    def _breaks(self, rows: list[Row], next_row: Row) -> bool:
-        """True if a change of weight, a short line, an indent or an outdent ends the
-        paragraph before the next row. A short row that ends inside a sentence, with a row
-        right under it that goes on in lower case, is no paragraph's end (#454, D-719); an
-        indent or an outdent still is. In lines set flush right or centred, a ragged left
-        edge is no indent or outdent, in centred lines a short line is no paragraph's end,
-        and a change between italic and upright ends the paragraph (#454)."""
-        last = rows[-1]
-        if last.bold != next_row.bold:
-            return True
-        if self._display(last):
-            return False
-        shape = self._aligned(last, next_row)
-        if shape is not None and _italic(last) != _italic(next_row):
-            return True  # (an italic affiliation, then an upright date under it)
-        short = (
-            shape != "centred" and not self._goes_on(rows, next_row) and self._short(last, next_row)
-        )
-        return short or (
-            shape is None and (self._indented(rows, next_row) or self._outdented(rows, next_row))
-        )
-
-    def _goes_on(self, rows: list[Row], next_row: Row) -> bool:
-        """True if the next row stands right under the last and goes on with its sentence in
-        lower case (`_inside`), and the paragraph is no caption: under a caption's last line
-        a float's own lines start (an algorithm's "for" or "return"). Then a short last row
-        does not end the paragraph."""
-        last = rows[-1]
-        return (
-            _inside(last, next_row)
-            and self._stacked(last, next_row)
-            and not opens_caption(rows[0].pieces[0])
-        )
-
-    def _aligned(self, last: Row, next_row: Row) -> str | None:
-        """The rows' shape around the break (the two before it and the one after it, standing
-        under each other): "right" if they end at one edge and start at three or more places, and
-        none of them fills its column: lines set flush right, as a motto. "centred" if
-        instead their middles line up. None otherwise: a paragraph's first-line indent or a
-        hanging indent starts its rows at two places only, and justified rows fill their
-        column."""
-        if not self._stacked(last, next_row):
-            return None
-        window = [last, next_row]
-        before, after = self.earlier.get(id(last)), self.later.get(id(next_row))
-        if before is not None and self._stacked(before, last):
-            window.insert(0, before)
-        if after is not None and self._stacked(next_row, after):
-            window.append(after)
-        reach = self.settings.align * max(row.size for row in window)
-        if len(window) < 3 or any(self._runs_on(row) for row in window):
-            return None  # (justified rows fill their column: a list's entries)
-        if len(_places([row.box.x0 for row in window], reach)) < 3:
-            return None
-        if len(_places([row.box.x1 for row in window], reach)) == 1:
-            return "right"
-        middles = [(row.box.x0 + row.box.x1) / 2 for row in window]
-        return "centred" if len(_places(middles, reach)) == 1 else None
-
-    def _stacked(self, upper: Row, lower: Row) -> bool:
-        """True if the lower row stands right under the upper one, with no more white
-        between them than the usual line spacing."""
-        return _below(upper, lower, self.settings) and self._close_by(upper, lower)
-
-    def _display(self, row: Row) -> bool:
-        """True for a title or heading line: bigger than the body text, or bold. Its lines
-        are often centred or ragged, so only a change of style or white ends it."""
-        return row.bold or row.size > (1 + self.settings.size_change) * self.body
-
-    def _close_by(self, upper: Row, lower: Row) -> bool:
-        """True if no more white than the usual line spacing stands between the rows."""
-        pitch = min(lower.box.y0 - upper.box.y0, lower.box.y1 - upper.box.y1)
-        return pitch <= (self.pitch + self.settings.paragraph_space) * max(upper.size, lower.size)
-
-    def _outdented(self, rows: list[Row], row: Row) -> bool:
-        """True if the row starts further out than the paragraph's last row, and that row is
-        not its first: a new entry of a list with hanging indents (as references)."""
-        last = rows[-1]
-        step = self.settings.indent * row.size
-        return len(rows) > 1 and (last.box.x0 - last.left) - (row.box.x0 - row.left) >= step
-
-    def _indented(self, rows: list[Row], row: Row) -> bool:
-        """True if the row is the indented first line of a paragraph: it starts further in
-        than the two rows before it, and the row after it is back at the left. In a list
-        with hanging indents, only the first line of an entry stands out. A paragraph of one
-        line at the left is the first line of such an entry: the row further in goes on
-        with it. The paragraph's own first line may be indented too, so it is not one of
-        the rows compared with."""
-        last = rows[-1]
-        if len(rows) < 2:
-            return False
-        step = self.settings.indent * row.size
-        inset = row.box.x0 - row.left
-        two_back = self.earlier.get(id(last))
-        before = [r for r in (last, two_back) if r and r is not rows[0]]
-        after = self.later.get(id(row))
-        return all(inset - (r.box.x0 - r.left) >= step for r in before) and (
-            after is None or inset - (after.box.x0 - after.left) >= step
-        )
-
-
-def _split_word(row: Row, next_row: Row) -> bool:
-    """True if the row ends in a word split by a hyphen ("gram-") that the next row goes on
-    with in lower case ("mar")."""
-    end, start = row.text.rstrip(), next_row.text.lstrip()
-    return end[-2:-1].isalpha() and end.endswith("-") and start[:1].islower()
-
-
-def _hyphen_end(row: Row) -> bool:
-    """True if the row ends in a hyphen or an en dash (`_HYPHENS`) with no white space
-    right before it, after any character: a word, a compound or a range broken over the
-    line's end, whatever the next row opens with ("Corona-" "Pandemie", "„Bio“-"
-    "Lebensmittel", a range's "1990" and en dash, "2000"). A dash after a space stands
-    between words."""
-    end = row.text.rstrip()
-    before = end[-2:-1]
-    return end[-1:] in _HYPHENS and bool(before) and not before.isspace()
-
-
-def _sentence_end(row: Row) -> bool:
-    """True if the row ends a sentence: in ".", "!", "?" or ":", or in closing quotes,
-    guillemets or brackets right after one (`_CLOSING`, #958). A full stop after a common
-    abbreviation or a number ("z. B.", "et al.", "Fig.", "3.") ends none (#945)."""
-    text = row.text.rstrip().rstrip(_CLOSING)
-    return text.endswith((".", "!", "?", ":")) and not _ABBREVIATION.search(text)
-
-
-def _inside(row: Row, next_row: Row) -> bool:
-    """True if the row ends inside a sentence, in a letter, a comma, a semicolon, an open
-    bracket or a slash (a link broken at a line's end), and the next row goes on with it in
-    lower case: a break there is a line of a motto or a poem, not a new paragraph (#454,
-    D-719). A heading, a caption or a list entry starts upper case, a figure or a mark, so it
-    is not joined this way; nor is a row ending in a digit (a table's cell, a number), nor
-    a list item lettered "i." or "a." ("e.g." and "i.e." go on)."""
-    end, start = row.text.rstrip()[-1:], next_row.text.lstrip()
-    return (
-        (end.isalpha() or end in ",;(/") and start[:1].islower() and not _LETTERED_ITEM.match(start)
-    )
-
-
-def _italic(row: Row) -> bool:
-    """True if most of the row's letters are set in italic (a leading upright mark, as an
-    affiliation's "1", does not make it upright)."""
-    runs = [run for piece in row.pieces for run in piece.runs]
-    letters = sum(len(run.text) for run in runs)
-    return 2 * sum(len(run.text) for run in runs if run.italic) > letters
-
-
-def _places(edges: list[float], reach: float) -> list[float]:
-    """The distinct places among these edges: edges closer than `reach` to the one before
-    them, in order, are one place."""
-    found: list[float] = []
-    for edge in sorted(edges):
-        if not found or edge - found[-1] > reach:
-            found.append(edge)
-    return found
-
-
-def _ends(row: Row) -> bool:
-    """True if the row ends a sentence or a proof, or announces what follows (a colon)."""
-    return (
-        row.text.rstrip()
-        .rstrip(_CLOSING)
-        .endswith((".", "!", "?", ":", "\u25a0", "\u220e", "\u25a1"))
-    )
-
-
-def _below(upper: Row, lower: Row, settings: LayoutSettings) -> bool:
-    """True if the lower row stands under the upper one in the same column of one page."""
-    return (
-        upper.page == lower.page
-        and (upper.left, upper.right) == (lower.left, lower.right)
-        and lower.box.y0 > upper.box.y0
-        and not same_row(upper.box, lower.box, settings.row_overlap)
-    )
-
-
-def _pitch(rows: list[Row], settings: LayoutSettings) -> float:
-    """The usual distance from one line to the next, in units of their size."""
-    found = [
-        min(b.box.y0 - a.box.y0, b.box.y1 - a.box.y1) / a.size
-        for a, b in itertools.pairwise(rows)
-        if a.size and _below(a, b, settings) and abs(a.size - b.size) < settings.same_size * a.size
-    ]
-    return median(found) if found else 0.0
+        return self.rules.continues(rows, next_row, spacing)
 
 
 def _column(unit: Unit | None) -> tuple[int, float, float] | None:

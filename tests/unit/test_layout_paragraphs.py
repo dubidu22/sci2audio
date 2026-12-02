@@ -27,17 +27,9 @@ from sci2audio.core import (
 from sci2audio.layout import build_document
 from sci2audio.layout.geometry import Bars, union
 from sci2audio.layout.order import Element
-from sci2audio.layout.paragraphs import (
-    Held,
-    Row,
-    _denominator,
-    _ends,
-    _hyphen_end,
-    _over,
-    _sentence_end,
-    rows_of,
-)
+from sci2audio.layout.paragraphs import Held, _denominator, _over, rows_of
 from sci2audio.layout.paragraphs import paragraphs as make_paragraphs
+from sci2audio.layout.rows import Row
 from sci2audio.layout.settings import LayoutSettings
 
 PITCH = 14.0
@@ -1513,78 +1505,3 @@ def test_a_heading_or_a_new_paragraph_after_the_page_break_does_not_join_it() ->
     indented = line("e0 starts a new paragraph", LEFT + 15, 100, COLUMN_END)
     doc, (first, running, opening, fractions, rest, right) = _across_a_page(indented)
     assert paragraphs(doc) == [first, running, "\n".join([opening, fractions, rest]), right]
-
-
-# Sentence ends for a figure between two columns (#945, #958)
-
-
-@pytest.mark.parametrize(
-    "end", ["so endet es.\u201c", "so endet es.\u00bb", "so endet es.\u00ab", "it ends.\u201d"]
-)
-def test_a_full_stop_before_a_closing_quote_or_guillemet_ends_a_sentence(end: str) -> None:
-    """#958: German closing quotes and guillemets after a full stop end a sentence, for the
-    figure in a gutter (`_sentence_end`) as for a paragraph that might go on (`_ends`)."""
-    row = _row(end, LEFT, 100, LEFT_END, LEFT_COLUMN, 1)
-    assert _sentence_end(row)
-    assert _ends(row)
-
-
-@pytest.mark.parametrize(
-    "end",
-    [
-        "Werte wie z. B.",
-        "Werte wie z.B.",
-        "Werte, d. h.",
-        "Werte u. a.",
-        "Werte in Abb.",
-        "am 3.",
-        "Smith et al.",
-        "values, e.g.",
-        "values, i.e.",
-        "values in Fig.",
-        "Werte (vgl. Abb.",
-    ],
-)
-def test_an_abbreviation_ends_no_sentence_before_a_figure_in_a_gutter(end: str) -> None:
-    """#945: a line ending in a common abbreviation or a number with a full stop does not end
-    a sentence for the figure in a gutter; words ending one still do."""
-    assert not _sentence_end(_row(end, LEFT, 100, LEFT_END, LEFT_COLUMN, 1))
-
-
-@pytest.mark.parametrize(
-    "end", ["it ends.", "es endet.\u201c", "values (Fig. 3).", "in 2023 a.", "Ende!"]
-)
-def test_a_word_before_a_full_stop_ends_a_sentence_before_a_figure_in_a_gutter(end: str) -> None:
-    assert _sentence_end(_row(end, LEFT, 100, LEFT_END, LEFT_COLUMN, 1))
-
-
-# Words, compounds and ranges broken over a line's end (#61, #966, #1044)
-
-
-@pytest.mark.parametrize(
-    "end",
-    [
-        "the measure-",
-        "the measure\u2010",
-        "the measure\u00ad",
-        "die \u201eBio\u201c-",
-        "(Fig. 2)-",
-        "[12]-",
-        "cases from 1990\u2013",
-        "Nord\u2013",
-        "the measure-  ",
-    ],
-)
-def test_a_hyphen_or_an_en_dash_after_any_character_ends_a_word_broken_over_the_line(
-    end: str,
-) -> None:
-    """A row ending in a hyphen (U+2010, a soft hyphen) or an en dash right after any
-    character breaks a word, a compound or a range over its end: a figure waits for its
-    paragraph, and no column read between them cuts it."""
-    assert _hyphen_end(_row(end, LEFT, 100, LEFT_END, LEFT_COLUMN, 1))
-
-
-@pytest.mark.parametrize("end", ["words -", "words \u2013", "-", "the measure", "words \u2014"])
-def test_a_dash_after_a_space_or_alone_or_an_em_dash_breaks_no_word(end: str) -> None:
-    """A dash after white space stands between words, and an em dash is no hyphen."""
-    assert not _hyphen_end(_row(end, LEFT, 100, LEFT_END, LEFT_COLUMN, 1))
