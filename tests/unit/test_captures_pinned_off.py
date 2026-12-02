@@ -11,6 +11,7 @@ file.
 
 from __future__ import annotations
 
+import errno
 import os
 import sys
 from collections.abc import Callable
@@ -18,15 +19,27 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_captures_pinned import Shelf, chapter_shows, group_shows, listen_shows
-from test_web_captures_api import full_disk_while_carrying_over
-from test_web_player import player_data
+from test_captures_pinned import Shelf, chapter_shows, group_shows, listen_shows, player_data
 from web_helpers import markers_text, offline  # noqa: F401
+
+from sci2audio.app import files
 
 pytestmark = pytest.mark.usefixtures("offline")
 
 CAPTURES, MARKERS = "captures.json", "markers.json"
 WORK = "<work>"
+
+
+def full_disk_while_carrying_over(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The carry-over's write of captures.json meets a full disk (#910), as in
+    `test_web_captures_api`: the one private name these pins reach, in `app.files`, which
+    #1540 leaves alone."""
+
+    def full(partial: Path, content: str | bytes) -> None:
+        partial.write_bytes(b"")
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(files, "_write_partial", full)
 
 
 def markers_refused(work: Path, key: str, monkeypatch: pytest.MonkeyPatch) -> None:

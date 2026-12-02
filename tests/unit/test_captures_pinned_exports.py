@@ -3,13 +3,17 @@ and the placing in the document with the exports (#1541): Markdown, RIS and CSV 
 document and of one, a type filter, the German headings and file name, and the same bytes
 from the download and in the text Copy takes.
 
-Three documents, in the Library's order (the newest first, none opened yet): other.pdf,
-whose captures file can't be read, so it is left out and left as it is; rest.md, a
-Markdown file that states its title, author, date and DOI and has no pages; and sleep.pdf
-with captures on both its pages, two on one sentence its audiobook reads in two pieces and
-one whose sentence is not found. In a document, captures follow where their sentence is
-found in it, the dock's order (note, quote, mark) on one sentence, and those not found
-last; the audiobook plays no part.
+Three documents, in the Library's order (the store lists the newest source file first; the
+tests date them so): other.pdf, whose captures file can't be read, so it is left out and
+left as it is; rest.md, a Markdown file that states its title, author, date and DOI and
+has no pages; and sleep.pdf with captures on both its pages, two on one sentence its
+audiobook reads in two pieces and one whose sentence is not found. In a document, captures
+follow where their sentence is found in it, the dock's order (note, quote, mark) on one
+sentence, and those not found last; the audiobook plays no part.
+
+Only an audio job is run of each, so none has the `about.json` the script job (Prepare)
+writes, and each is titled by its file's name. `test_a_prepared_document_is_titled_as_it_states`
+pins the other branch: rest.md prepared, titled "Rest and Work" with its author.
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_captures_pinned import LONG, LOST, Shelf, entry
+from test_captures_pinned import LONG, LOST, Node, Shelf, entry, group_shows, keyless
 from web_helpers import offline, pdf_bytes, upload, wait  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures("offline")
@@ -59,6 +63,8 @@ def shelved(tmp_path: Path) -> dict[str, Any]:
     other = shelf.made(pdf_bytes("Work came early. Rest came never."), "other.pdf")
     (shelf.work(other) / "captures.json").write_text("{broken", encoding="utf-8")
     keys = {"sleep": sleep, "rest": rest, "other": other}
+    for n, key in enumerate((sleep, rest, other)):  # a second apart: the order can't tie
+        shelf.dated(key, 1_700_000_000 + n)
     return {
         "shelf": shelf,
         "client": shelf.client,
@@ -234,3 +240,86 @@ def test_a_document_whose_captures_cannot_be_read_has_nothing_to_save(
         {"error": "export-empty", "message": "no captures are shown, so there is nothing to copy"},
     )
     assert (shelf["shelf"].work(other) / "captures.json").read_bytes() == b"{broken"
+
+
+def test_a_prepared_document_is_titled_as_it_states(shelf: dict[str, Any]) -> None:
+    """After its script job rest.md has `about.json`: the Captures page and the files take
+    its title and authors; sleep.pdf, not prepared, keeps its file's name beside it."""
+    shelf["shelf"].prepared(shelf["rest"])
+    rest = group_shows(shelf["shelf"].captures_page(), shelf["rest"])
+    assert rest is not None
+    assert (rest["title"], rest["count"]) == ("Rest and Work", "Ada Lovelace · 4 captures")
+    got = export(shelf, "prepared", format="md", document=shelf["rest"])
+    assert got == (201, saved(shelf, "prepared", "Rest and Work.md", 4))
+    assert written(shelf, "prepared")["Rest and Work.md"] == REST_MD_FILE.replace(
+        "# rest.md\n", "# Rest and Work\n"
+    )
+    every = export(shelf, "every", format="ris")
+    assert every == (201, saved(shelf, "every", "Captures.ris", 10))
+    assert written(shelf, "every")["Captures.ris"] == EVERY["ris"].replace(
+        "TI  - rest.md\r\n", "TI  - Rest and Work\r\n"
+    )
+    csv = export(shelf, "csv", format="csv")
+    assert csv == (201, saved(shelf, "csv", "Captures.csv", 10))
+    assert written(shelf, "csv")["Captures.csv"] == EVERY["csv"].replace(
+        "\r\nrest.md,", "\r\nRest and Work,"
+    )
+
+
+# ---- the Captures page across documents --------------------------------------------------------
+
+
+def shown_rows(root: Node) -> list[tuple[str | None, str | None]]:
+    """The rows shown, each with its document and its id, in the page's order."""
+    return [
+        (row.attrs.get("data-document"), row.attrs.get("data-capture"))
+        for row in root.all("capture-row")
+        if not row.hidden
+    ]
+
+
+def kinds(root: Node) -> dict[str, str]:
+    """The type filter's buttons and the number each shows."""
+    return {
+        b.attrs.get("data-kind") or "": b.one("num").text
+        for b in root.one("cap-kinds").all(tag="button")
+    }
+
+
+def test_the_captures_page_lists_the_documents_in_order_and_filters_them(
+    shelf: dict[str, Any],
+) -> None:
+    page, other, rest, sleep = (shelf[k] for k in ("shelf", "other", "rest", "sleep"))
+    root = page.captures_page()
+    groups = [g.attrs.get("data-document") for g in root.all("capture-group") if not g.hidden]
+    assert groups == [other, rest, sleep]
+    unread = keyless(group_shows(root, other), other)
+    assert unread is not None
+    assert (unread["off"], unread["title"], unread["count"], unread["rows"]) == (
+        "unreadable",
+        "other.pdf",
+        "0 captures",
+        [],
+    )
+    assert (group_shows(root, rest) or {})["count"] == "4 captures"
+    every = [(rest, f"00000000000000b{n}") for n in (3, 2, 1, 4)] + [
+        (sleep, f"00000000000000a{n}") for n in (6, 4, 3, 2, 1, 5)
+    ]
+    assert shown_rows(root) == every
+    assert kinds(root) == {"all": "10", "note": "3", "quote": "3", "mark": "4"}
+    summary = root.by_id("captures-summary")
+    assert summary is not None
+    assert summary.text == "10 captures from 2 documents"
+    quotes = page.captures_page(type="quote")
+    assert shown_rows(quotes) == [
+        (rest, "00000000000000b3"),
+        (sleep, "00000000000000a6"),
+        (sleep, "00000000000000a1"),
+    ]
+    mine = page.captures_page(**{"from": rest})
+    assert shown_rows(mine) == [r for r in every if r[0] == rest]
+    assert kinds(mine) == {"all": "4", "note": "1", "quote": "1", "mark": "2"}
+    both = page.captures_page(type="mark", **{"from": sleep})
+    assert shown_rows(both) == [(sleep, "00000000000000a4"), (sleep, "00000000000000a2")]
+    for key in (sleep, rest, other):
+        assert (page.work(key) / "captures.json").read_bytes() == shelf["files"][key]

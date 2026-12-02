@@ -31,8 +31,8 @@ from test_captures_pinned import (
     WHOLE,
     Shelf,
     entry,
+    player_data,
 )
-from test_web_player import player_data
 from web_helpers import offline  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures("offline")
@@ -145,6 +145,24 @@ def test_a_new_capture_answers_201_and_is_written_last(sleep: dict[str, Any]) ->
     held = json.loads(sleep["file"].read_text(encoding="utf-8"))["captures"]
     assert [c["id"] for c in held[6:]] == [mark.json()["id"], note.json()["id"], quote.json()["id"]]
     assert [c["anchor"] for c in held[6:]] == [INTRO, TWICE, METHODS]
+
+
+def test_a_new_capture_from_a_sentences_second_piece_holds_the_whole_sentence(
+    sleep: dict[str, Any],
+) -> None:
+    """Chunk 4 is the second piece of the long sentence (#480): the capture is answered at
+    its first chunk, and the anchor written is the whole sentence, not the piece."""
+    quote = add(sleep, "quote", 4)
+    assert (quote.status_code, made_now(quote.json())) == (
+        201,
+        {**answer(NEW, "quote", WHOLE, "", 3, "found", 2), "created": NOW, "changed": NOW},
+    )
+    held = json.loads(sleep["file"].read_text(encoding="utf-8"))["captures"]
+    assert [(c["id"], c["type"], c["anchor"]) for c in held[6:]] == [
+        (quote.json()["id"], "quote", WHOLE)
+    ]
+    again = add(sleep, "quote", 3)  # the first piece finds it: the page toggles
+    assert (again.status_code, again.json()) == (200, quote.json())
 
 
 @pytest.mark.parametrize(
