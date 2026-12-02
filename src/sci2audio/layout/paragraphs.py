@@ -61,11 +61,12 @@ from __future__ import annotations
 
 import itertools
 import re
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 from sci2audio.core import Block, BlockKind, Box, Part, TextLine, TextRun
 from sci2audio.layout.captions import opens_caption
 from sci2audio.layout.code import BodyText
+from sci2audio.layout.figure_text import Held, Unit
 from sci2audio.layout.geometry import (
     Bars,
     boxed,
@@ -105,25 +106,6 @@ _NUMBER = re.compile(
     r"\d[\d.,]*(?:\s*(?:[\d.,()\[\]%±/+-]"
     rf"|(?<![^\W\d_])(?!(?:{_JOINING})\b)[^\W\d_]{{1,3}}\b))*"
 )
-
-
-@dataclass(frozen=True)
-class Held:
-    """A block that is not joined with others (a figure, furniture, a line without a
-    position), in its place in the reading order, and the page it is printed on if known."""
-
-    block: Block
-    page: int | None = None
-    # a loose line or mark drawn in a printed line: it waits for the open paragraph without
-    # counting as a figure, so the paragraph reads as it would without it (#163, D-439)
-    inline: bool = False
-    box: Box | None = None  # where a figure is drawn: its labels lie on it or by it (#945)
-    # each of its graphics' boxes: one that holds all the text on it, set as lines of text,
-    # is a background (D-840, #1043)
-    graphics: tuple[Box, ...] = ()
-
-
-Unit = Row | Held
 
 
 def rows_of(

@@ -17,6 +17,7 @@ from sci2audio.core import (
 )
 from sci2audio.layout.captions import find_captions
 from sci2audio.layout.code import body_text, find_code
+from sci2audio.layout.figure_text import Held, Unit
 from sci2audio.layout.footnotes import find_footnotes
 from sci2audio.layout.formulas import find_formulas
 from sci2audio.layout.furniture import (
@@ -35,8 +36,6 @@ from sci2audio.layout.language import choose_language
 from sci2audio.layout.lists import find_lists
 from sci2audio.layout.order import Element, Reading, by_rows, figures, reading_order
 from sci2audio.layout.paragraphs import (
-    Held,
-    Unit,
     inline_mark,
     make_row,
     paragraphs,
