@@ -27,11 +27,11 @@ from sci2audio.app.updates import STATE_NAME, UpdateCheck
 from sci2audio.output import BookKind, Ffmpeg
 from sci2audio.web.audiobook import FileMemory
 from sci2audio.web.captures import CaptureBook
-from sci2audio.web.config import OUTSIDE_PREFIX, ServerConfig
+from sci2audio.web.config import ServerConfig
 from sci2audio.web.documents import DocumentStore, StoredDocument
 from sci2audio.web.figures import Figures
 from sci2audio.web.jobs import JobBoard, JobKind, JobRecord, JobState
-from sci2audio.web.player import PositionSaves, StepRuns, candidate_folders
+from sci2audio.web.player import PositionSaves, StepRuns
 from sci2audio.web.startpage import StartPage
 from sci2audio.web.tasks import (
     PREVIEW_FOLDER,
@@ -238,35 +238,6 @@ class ServerState:
             speed=speed,
             letter_speed=letter_speed,
             on_failure=self.kept.dispose,
-        )
-
-    def listening(self, document_id: str) -> Listening | None:
-        """The document `document_id` as the player sees it, or None. A command-line job
-        has its own key (`cli-…`), so it and a web document of the same file never stand
-        for each other; it is looked for only in its one output folder, never in the
-        recorded, the saved or the default one."""
-        if document_id.startswith(OUTSIDE_PREFIX):
-            job = next((j for j in self.config.outside if j.id == document_id), None)
-            if job is None:
-                return None
-            return Listening(
-                job.id,
-                job.document,
-                job.name,
-                job.work,
-                (job.folder,),
-                outside=True,
-                source=job.source,
-            )
-        found = self.store.get(document_id)
-        if found is None:
-            return None
-        saved, _ = load_settings(self.config.config_file)
-        folders = candidate_folders(
-            found.folder, found.id, saved.output_folder, self.config.output_folder
-        )
-        return Listening(
-            found.id, found.id, found.name, found.folder, tuple(folders), outside=False
         )
 
     def running_audio(self, document_id: str) -> JobRecord | None:

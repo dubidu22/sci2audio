@@ -27,11 +27,11 @@ from sci2audio.app.capture_export import (
 )
 from sci2audio.app.placing import finder
 from sci2audio.core import Capture
+from sci2audio.web.audiobook import Audiobook, Audiobooks
 from sci2audio.web.captures import CapturingOff, captures_or_off
 from sci2audio.web.i18n import Strings
 from sci2audio.web.library import read_about
-from sci2audio.web.player import PlayerError, load_document
-from sci2audio.web.state import Listening, ServerState
+from sci2audio.web.state import ServerState
 
 KINDS = ("note", "quote", "mark")  # the dock's order (ADR-008 2.2 B)
 
@@ -59,15 +59,17 @@ def keys(state: ServerState) -> list[str]:
     ]
 
 
-def exported(state: ServerState, kind: str, chosen: str) -> list[ExportedDocument]:
+def exported(
+    state: ServerState, books: Audiobooks, kind: str, chosen: str
+) -> list[ExportedDocument]:
     """The documents with the captures the page shows for type `kind` ("all" or one of
     KINDS) and document `chosen` ("" for all), each with its captures in reading order;
-    documents with none shown are left out."""
+    documents with none shown are left out. `books` are the request's audiobooks."""
     documents = []
     for key in keys(state):
         if chosen and key != chosen:
             continue
-        found = state.listening(key)
+        found = books(key)
         if found is None:
             continue
         document = _exported(state, found, kind)
@@ -76,16 +78,15 @@ def exported(state: ServerState, kind: str, chosen: str) -> list[ExportedDocumen
     return documents
 
 
-def _exported(state: ServerState, found: Listening, kind: str) -> ExportedDocument | None:
+def _exported(state: ServerState, found: Audiobook, kind: str) -> ExportedDocument | None:
     file = captures_or_off(state.captures, found.work, found.document)
     if file is None or isinstance(file, CapturingOff):
         return None
     captures = [c for c in file.captures if kind == "all" or c.type.value == kind]
     about = None if found.outside else read_about(found.work)
     title = about.title if about else found.name
-    try:
-        document = load_document(found.work)
-    except PlayerError:  # no analysis to find the sentences in: as captured, no page
+    document = found.laid_out
+    if document is None:  # no analysis to find the sentences in: as captured, no page
         return ExportedDocument(Reference(title), tuple(ExportedCapture(c) for c in captures))
     find = finder(document)
     pages = PageFinder(document)

@@ -20,7 +20,8 @@ from test_player import (
 
 from conftest import Live, SlowFetch, check_axe, inside, serve, tab_key
 from sci2audio.output import read_readalong
-from sci2audio.web.player import POSITION, TIME_TOLERANCE, recorded_folder
+from sci2audio.web.audiobook import audiobook_of
+from sci2audio.web.player import POSITION, TIME_TOLERANCE
 
 
 def wait_until_saved(page: Page, live: Live, document: str, time: float) -> None:
@@ -191,7 +192,7 @@ def test_the_end_of_the_audio_sends_one_save(signed_in: Page, live: Live) -> Non
     )
     page.wait_for_function("() => document.getElementById('audio').ended")
     work = live.state.store.get(document).folder
-    folder = recorded_folder(work, document)
+    folder = audiobook_of(work, document, []).recorded_folder
     assert folder is not None
     (found,) = folder.glob("*.readalong.json")
     end = read_readalong(found).duration

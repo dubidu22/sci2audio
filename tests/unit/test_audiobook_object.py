@@ -46,13 +46,14 @@ from sci2audio.web.audiobook import (
     SeenFile,
     audiobook_of,
     judge,
+    stamp_of,
 )
 from sci2audio.web.library import Heard
 from sci2audio.web.player import (
     AudioRecord,
     Made,
     Position,
-    current_audiobook,
+    book_key,
     kept_position,
     legacy_book_key,
     load_document,
@@ -383,8 +384,9 @@ def test_the_stamps_are_the_books_key_then_its_earlier_key(bench: Bench, key: st
     assert book is not None
     record = read_record(book.work)
     assert record is not None
-    located = current_audiobook(book.work, book.document, book.folders).located
-    assert book.stamps == (located.stamp, legacy_book_key(record))
+    # the chapter record vouches for the read-along file, so the stamp is the book's key
+    assert book.stamps == (book_key(record), legacy_book_key(record))
+    assert stamp_of(book) == book_key(record)
 
 
 def test_the_laid_out_document_is_the_one_the_job_read(bench: Bench, key: str) -> None:
@@ -447,11 +449,11 @@ def test_a_working_folder_that_cannot_be_listed_is_read_by_name(
     """One that can be entered reads as any other; one that can't be entered holds records
     that can't be read."""
     work = finished(bench, key).work
-    listening = bench.state.listening(key)
-    assert listening is not None
+    found = Audiobooks(bench.state)(key)
+    assert found is not None
     work.chmod(bits)
     try:
-        book = audiobook_of(work, key, listening.folders)
+        book = audiobook_of(work, key, found.folders)
         _ask_everything(book)
         assert book.state is state
     finally:

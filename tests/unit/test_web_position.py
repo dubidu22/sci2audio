@@ -19,13 +19,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_web_player import make, readalong, server, work_of
+from test_web_player import asked, make, readalong, server, work_of
 from web_helpers import ORIGIN, browser, make_config, program
 from web_helpers import offline as offline
 
 from sci2audio.app import files
 from sci2audio.output import read_readalong
-from sci2audio.web import create_app, player
+from sci2audio.web import audiobook, create_app, player
 from sci2audio.web.player import Bounds, Position, continued_position, write_position
 
 STAMP = "0123456789abcdef"
@@ -287,7 +287,14 @@ def test_a_link_in_the_records_place_is_replaced_not_followed(tmp_path: Path) ->
 def test_the_stamp_is_the_read_along_files_hash(tmp_path: Path) -> None:
     path = tmp_path / "Book.readalong.json"
     path.write_bytes(b"one")
-    first = player.audiobook_stamp(path)
+    memory = audiobook.FileMemory()  # the server's, as each request asks with it
+
+    def stamp() -> str:  # a book without a chapter record (made before #723)
+        digest = asked(path, memory).sha256
+        assert digest is not None
+        return digest[:16]
+
+    first = stamp()
     assert len(first) == 16
     assert set(first) <= set("0123456789abcdef")
     # a new audiobook replaces the file whole, as `write_texts` does; on Windows both
@@ -298,7 +305,7 @@ def test_the_stamp_is_the_read_along_files_hash(tmp_path: Path) -> None:
     os.utime(new, ns=(stat.st_atime_ns, stat.st_mtime_ns))
     os.replace(new, path)
     assert path.stat().st_mtime_ns == stat.st_mtime_ns
-    assert player.audiobook_stamp(path) != first
+    assert stamp() != first
 
 
 # ---- the route and the page, after a real audio job ---------------------------------------

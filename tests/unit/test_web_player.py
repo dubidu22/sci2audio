@@ -66,11 +66,11 @@ from sci2audio.web.player import (
     MAX_INDENT,
     AudioRecord,
     PlayerError,
+    audio_record_of,
     bare_name,
     build_view,
     indented,
     joined_hyphens,
-    read_audio_record,
     shown,
 )
 from sci2audio.web.project import PROJECT
@@ -1220,15 +1220,24 @@ def settle(path: Path, ns: int | None = None) -> int:
     return ns
 
 
+def asked(path: Path, memory: audiobook.FileMemory) -> Any:
+    """The file as one request sees it, with what the server remembers across requests
+    (`memory`): what the routes and pages ask of a read-along file since #1538."""
+    seen = audiobook.Disk(memory).file(path.parent, path.name)
+    assert seen is not None
+    return seen
+
+
 def test_the_readalong_file_is_read_once_per_version(tmp_path: Path) -> None:
     path = tmp_path / "Book.readalong.json"
     path.write_text(to_json(readalong([(0, 0, 1)])), encoding="utf-8")
     settle(path)
-    first = player.load_readalong(path)
-    assert player.load_readalong(path) is first
+    memory = audiobook.FileMemory()
+    first = asked(path, memory).readalong
+    assert asked(path, memory).readalong is first
     path.write_text(to_json(readalong([(0, 0, 1), (0, 1, 2)])), encoding="utf-8")
     os.utime(path, ns=(1, 1))
-    assert len(player.load_readalong(path).chunks) == 2
+    assert len(asked(path, memory).readalong.chunks) == 2
 
 
 def same_size_texts() -> tuple[bytes, bytes]:
@@ -1250,13 +1259,14 @@ def test_a_readalong_file_made_again_with_the_same_size_and_time_is_read_again(
     first, second = same_size_texts()
     path.write_bytes(first)
     seen = settle(path)
-    assert player.load_readalong(path).chunks[0].span == Span(0, 0, 1)
+    memory = audiobook.FileMemory()
+    assert asked(path, memory).readalong.chunks[0].span == Span(0, 0, 1)
     new = tmp_path / "Book.readalong.json.new"
     new.write_bytes(second)
     os.replace(new, path)  # as write_texts does: a new file in the old one's place
     settle(path, seen)
     assert os.stat(path).st_size == len(first)
-    assert player.load_readalong(path).chunks[0].span == Span(0, 0, 2)
+    assert asked(path, memory).readalong.chunks[0].span == Span(0, 0, 2)
 
 
 def test_a_fresh_readalong_file_rewritten_in_place_is_read_again(tmp_path: Path) -> None:
@@ -1266,14 +1276,18 @@ def test_a_fresh_readalong_file_rewritten_in_place_is_read_again(tmp_path: Path)
     first, second = same_size_texts()
     path.write_bytes(first)
     seen = os.stat(path).st_mtime_ns
-    assert player.load_readalong(path).chunks[0].span == Span(0, 0, 1)
-    assert player.audiobook_stamp(path) == hashlib.sha256(first).hexdigest()[:16]
+    memory = audiobook.FileMemory()
+    before = asked(path, memory)
+    assert before.readalong.chunks[0].span == Span(0, 0, 1)
+    assert before.sha256 == hashlib.sha256(first).hexdigest()
     with path.open("r+b") as stream:  # in place: the same inode
         stream.write(second)
     os.utime(path, ns=(seen, seen))
-    assert player.load_readalong(path).chunks[0].span == Span(0, 0, 2)
-    # the stamp asked for before the rewrite is not kept for the new bytes (#601)
-    assert player.audiobook_stamp(path) == hashlib.sha256(second).hexdigest()[:16]
+    after = asked(path, memory)
+    assert after.readalong.chunks[0].span == Span(0, 0, 2)
+    # the hash (the stamp's 16 digits) asked for before the rewrite is not kept for the
+    # new bytes (#601)
+    assert after.sha256 == hashlib.sha256(second).hexdigest()
 
 
 def test_a_broken_document_record_is_named(tmp_path: Path) -> None:
@@ -1371,15 +1385,19 @@ def test_a_record_without_a_plugin_list_uses_the_built_in_steps(tmp_path: Path) 
     client, config = server(tmp_path)
     made = make(client)
     work = work_of(config, made["doc"]["id"])
-    assert read_audio_record(work, made["doc"]["id"]).plugins == frozenset()
-    data = json.loads((work / "audio.json").read_text(encoding="utf-8"))
+    record = work / "audio.json"
+    doc = made["doc"]["id"]
+    assert audio_record_of(record.read_text(encoding="utf-8"), doc).plugins == frozenset()
+    data = json.loads(record.read_text(encoding="utf-8"))
     data["plugins"] = [{"step": "ampersand-and", "distribution": "x", "version": "1"}]
-    (work / "audio.json").write_text(json.dumps(data), encoding="utf-8")
-    assert read_audio_record(work, made["doc"]["id"]).plugins == frozenset({"ampersand-and"})
+    record.write_text(json.dumps(data), encoding="utf-8")
+    assert audio_record_of(record.read_text(encoding="utf-8"), doc).plugins == frozenset(
+        {"ampersand-and"}
+    )
     data["plugins"] = "not a list"
-    (work / "audio.json").write_text(json.dumps(data), encoding="utf-8")
+    record.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(PlayerError):
-        read_audio_record(work, made["doc"]["id"])
+        audio_record_of(record.read_text(encoding="utf-8"), doc)
 
 
 def test_a_plugin_installed_after_the_audiobook_shows_no_edit(tmp_path: Path) -> None:

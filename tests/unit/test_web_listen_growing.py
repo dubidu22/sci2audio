@@ -38,6 +38,7 @@ from sci2audio.app import AudioProgress, JobSettings, Phase
 from sci2audio.app.playable import read_record
 from sci2audio.voices import EngineError
 from sci2audio.web import create_app, player
+from sci2audio.web.audiobook import audiobook_of
 from sci2audio.web.player import AUDIO_RECORD
 from sci2audio.web.player import RECORD as WEB_RECORD
 
@@ -295,7 +296,7 @@ def test_the_stamp_stays_while_the_book_grows_and_when_it_is_done(growing: Growi
     folder = Path(json.loads((growing.work / WEB_RECORD).read_text())["folder"])
     readalong = next(folder.glob("*.readalong.json"))
     during = growing.data()["audiobook"]
-    assert during != player.audiobook_stamp(readalong)
+    assert during != hashlib.sha256(readalong.read_bytes()).hexdigest()[:16]
     record = read_record(growing.work)
     assert record is not None
     assert during == player.book_key(record)
@@ -325,7 +326,7 @@ def test_an_audiobook_without_a_chapter_record_keeps_the_readalong_stamp(
     (growing.work / "chapters.json").unlink()
     folder = Path(json.loads((growing.work / WEB_RECORD).read_text())["folder"])
     readalong = next(folder.glob("*.readalong.json"))
-    assert growing.data()["audiobook"] == player.audiobook_stamp(readalong)
+    assert growing.data()["audiobook"] == hashlib.sha256(readalong.read_bytes()).hexdigest()[:16]
 
 
 def test_captures_in_a_chapter_that_just_arrived_get_their_sentence(growing: Growing) -> None:
@@ -499,11 +500,9 @@ def test_a_resume_reports_only_chapters_the_listen_page_opens_before_the_voice_l
 
     def progress(event: AudioProgress) -> None:
         if event.phase is Phase.LOADING_VOICE:
-            try:
-                book = player.current_audiobook(work, doc, [out])
-            except player.PlayerError:
-                found: tuple[int, ...] = ()
-            else:
+            book = audiobook_of(work, doc, [out]).plays  # what the Listen page plays
+            found: tuple[int, ...] = ()
+            if book is not None:
                 assert book.growing is not None
                 found = tuple(c.index for c in book.growing.chapters)
             seen.append((event.playable, found))
@@ -534,11 +533,9 @@ def test_adding_to_a_finished_book_reports_its_chapters_only_while_the_page_open
             chapters = read_record(work)
             assert chapters is not None
             assert chapters.complete  # the earlier book, not yet touched by this run
-            try:
-                book = player.current_audiobook(work, doc, [out])
-            except player.PlayerError:
-                found: tuple[int, ...] = ()
-            else:
+            book = audiobook_of(work, doc, [out]).plays  # what the Listen page plays
+            found: tuple[int, ...] = ()
+            if book is not None:
                 assert book.growing is None
                 assert book.located.folder == out
                 mp3s = set(book.record.mp3s)
@@ -602,7 +599,7 @@ def test_a_resume_notes_its_version_once_its_first_chapter_is_playable(
     """The resume takes chapter 1 as the earlier run left it, and notes what it makes the
     book with only once chapter 2, the first it writes itself, is playable."""
     book = start_growing(tmp_path, ready=1, gate_text="We measured it twice.")
-    earlier = player.recorded_made(book.work, book.doc)
+    earlier = audiobook_of(book.work, book.doc, []).look.made  # the web record's note
     assert earlier is not None
     noted: list[tuple[player.Made, list[int]]] = []
     write = player.write_record

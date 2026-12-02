@@ -20,8 +20,8 @@ from web_helpers import make_config
 
 from conftest import Live, at_rest, check_axe, inside, tab_key
 from sci2audio.web import OutsideJob, create_app
+from sci2audio.web.audiobook import audiobook_of
 from sci2audio.web.launch import bind, uvicorn_config
-from sci2audio.web.player import recorded_folder
 
 
 @contextmanager
@@ -53,7 +53,7 @@ def test_an_audiobook_from_the_command_line_plays_with_its_text(
     document = make_audiobook(signed_in, live)
     stored = live.state.store.get(document)
     assert stored is not None
-    folder = recorded_folder(stored.folder, document)
+    folder = audiobook_of(stored.folder, document, []).recorded_folder
     assert folder is not None
     job = OutsideJob(document, "paper.pdf", stored.folder, folder)
     with listen_server(tmp_path / "listen", job, live) as (origin, start):
@@ -110,7 +110,7 @@ def test_a_command_line_audiobooks_figure_shows_from_its_file_and_passes_axe(
     document = signed_in.url.split("/documents/")[1].split("/")[0]
     stored = live.state.store.get(document)
     assert stored is not None
-    folder = recorded_folder(stored.folder, document)
+    folder = audiobook_of(stored.folder, document, []).recorded_folder
     assert folder is not None
     job = OutsideJob(document, "chart.pdf", stored.folder, folder, source)
     with listen_server(tmp_path / "listen", job, live) as (origin, start):
@@ -169,7 +169,7 @@ def test_a_command_line_markdown_files_picture_shows_with_its_alt_text_and_passe
     (tmp_path / "chart.png").write_bytes(png(40, 20, b"\x20\x60\xa0" * 800, 120))
     kept = keep_pictures(source, extract_markdown(source), stored.folder)
     assert kept.kept == ("chart.png",)
-    folder = recorded_folder(stored.folder, document)
+    folder = audiobook_of(stored.folder, document, []).recorded_folder
     assert folder is not None
     job = OutsideJob(document, "paper.md", stored.folder, folder, source)
     with listen_server(tmp_path / "listen", job, live) as (origin, start):

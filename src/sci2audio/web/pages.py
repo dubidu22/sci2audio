@@ -102,7 +102,6 @@ from sci2audio.web.player import (
     PlayerError,
     PlayerView,
     Position,
-    audiobook_sentences,
     chapter_data,
     continued_position,
     kept_position,
@@ -1795,6 +1794,7 @@ CAPTURE_KINDS = ("note", "quote", "mark")  # the dock's order (ADR-008 2.2 B)
 def captures_page(
     request: Request,
     state: State,
+    books: Books,
     wanted: Annotated[str, Query(alias="type")] = "",
     from_: Annotated[str, Query(alias="from")] = "",
 ) -> HTMLResponse:
@@ -1808,7 +1808,7 @@ def captures_page(
     keys = [document.id for document in state.store.all()]
     keys += [job.id for job in state.config.outside]
     for key in keys:
-        group = _capture_group(state, s, key)
+        group = _capture_group(state, s, books, key)
         if group is not None:
             groups.append(group)
     kind = wanted if wanted in CAPTURE_KINDS else "all"
@@ -1826,12 +1826,13 @@ def captures_page(
         # a file it can't read is named in its group, with nothing to filter
         group["hidden"] = not mine or not (visible or (group["off"] and kind == "all"))
     total = sum(len(group["rows"]) for group in groups)
-    saved, _ = load_settings(state.config.config_file)
+    saved = books.settings
     return _page(
         request,
         state,
         s,
         "captures.html",
+        books=books,
         groups=groups,
         kinds=CAPTURE_KINDS,
         kind=kind,
@@ -1870,10 +1871,13 @@ def captures_page(
     )
 
 
-def _capture_group(state: ServerState, s: Strings, key: str) -> dict[str, Any] | None:
+def _capture_group(
+    state: ServerState, s: Strings, books: Audiobooks, key: str
+) -> dict[str, Any] | None:
     """One document's captures for the Captures page, or None if it has none. Each row is
-    placed in the audiobook the document has now; with none, every row says so."""
-    found = state.listening(key)
+    placed in the audiobook the document has now (`books`, the request's); with none, every
+    row says so."""
+    found = books(key)
     if found is None:
         return None
     about = None if found.outside else read_about(found.work)
@@ -1891,12 +1895,10 @@ def _capture_group(state: ServerState, s: Strings, key: str) -> dict[str, Any] |
         return group | {"off": file.reason, "file": str(file.file)}
     if file is None or not file.captures:
         return None
-    sentences: SentenceMap | None = None
-    try:
-        sentences, _ = audiobook_sentences(found.work, found.document, found.folders)
+    found.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled
+    sentences = found.sentences  # None: no audiobook now, nowhere to place them
+    if sentences is not None:
         group["language"] = sentences.document.language
-    except (PlayerError, OSError):  # no audiobook now: nowhere to place them
-        pass
     rows = []
     for placed in place(file.captures, sentences):
         capture, first = placed.capture, placed.chunk

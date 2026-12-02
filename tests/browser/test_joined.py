@@ -22,7 +22,8 @@ from conftest import Live, check_axe
 from sci2audio.core import Span
 from sci2audio.output import read_readalong
 from sci2audio.output.readalong import to_json
-from sci2audio.web.player import load_document, recorded_folder
+from sci2audio.web.audiobook import audiobook_of
+from sci2audio.web.player import load_document
 
 # over the 400-character cut limit (#494): cut once, its later piece the longest
 LONG = (
@@ -271,7 +272,7 @@ def as_made_before_855(live: Live, document: str) -> int:
     text = made.blocks[block].text
     bullet, words = text.index("•"), text.index("Item one.")
     record = json.loads((work / "audio.json").read_text(encoding="utf-8"))
-    folder = recorded_folder(work, document)
+    folder = audiobook_of(work, document, []).recorded_folder
     assert folder is not None
     path = folder / record["files"]["readalong"]
     old = read_readalong(path)
