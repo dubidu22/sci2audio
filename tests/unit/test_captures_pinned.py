@@ -77,7 +77,7 @@ SLEEP_CAPTURES = (
 
 
 def entry(capture_id: str, kind: str, anchor: dict[str, Any], text: str = "") -> dict[str, Any]:
-    """A capture as `captures.json` holds it; a note was changed after it was set."""
+    """A capture as `captures.json` holds it; a note's `changed` lies after its `created`."""
     changed = CHANGED if kind == "note" else CREATED
     return {
         "id": capture_id,
