@@ -68,6 +68,7 @@ from sci2audio.app.captures import CAPTURES, MARKERS, write_captures
 from sci2audio.core import Anchor, Capture, CaptureFile, CaptureType, SourceFormat
 from sci2audio.testing.documents import make_document
 from sci2audio.web import library, pages, player
+from sci2audio.web.audiobook import Audiobooks
 from sci2audio.web.documents import StoredDocument
 from sci2audio.web.jobs import JobKind, JobState
 from sci2audio.web.library import (
@@ -1416,3 +1417,38 @@ def test_the_library_loads_the_settings_once_and_reads_each_audiobook_once(
     }
     most = dict(zip(RECORDS, (1, 1, 1, 2), strict=True))
     assert all(read[situation][name] <= most[name] for situation in read for name in RECORDS), read
+
+
+@pytest.mark.parametrize("page", ["prepare", "listen"])
+def test_prepare_and_listen_load_the_settings_once_and_read_each_record_once(
+    tmp_path: Path, opened: Counter[Path], page: str
+) -> None:
+    """#1536: the Prepare and Listen pages load the settings once and read each record of
+    the document once, the shelf's item of it included; the Listen page places the kept
+    position with the stamps and chapter places of that one reading (`chapters.json` is
+    not read again). The Prepare page reads `project.json` once more for the removal box
+    and once for the names it shortened (#1040)."""
+    bench = Bench(tmp_path)
+    key = bench.open()
+    finished(bench, key)
+    book = Audiobooks(bench.state)(key)
+    assert book is not None
+    assert book.plays is not None
+    second = book.plays.located.readalong.chapters[1].start
+    # kept by the chapter's index: its place is found in the chapter record (#726)
+    kept = Position(0, second + 0.5, index=1, within=0.5)
+    write_position(book.work, book.document, book.stamps[0], kept)
+    path = f"/documents/{key}" + ("/listen" if page == "listen" else "")
+    opened.clear()
+    answer = bench.client.get(path)
+    assert answer.status_code == 200
+    read = {name: opened[book.work / name] for name in RECORDS}
+    project = 1 if page == "listen" else 3
+    assert (opened[bench.config.config_file], read) == (
+        1,
+        {**dict.fromkeys(RECORDS, 1), "project.json": project},
+    )
+    if page == "listen":
+        assert f'id="resume-continue" disabled data-chapter="1" data-time="{second + 0.5}"' in (
+            answer.text
+        )
