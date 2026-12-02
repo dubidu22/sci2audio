@@ -46,6 +46,8 @@ from test_captures_pinned import Tree, group_shows, player_data
 from web_helpers import offline as offline
 from web_helpers import wait
 
+from sci2audio.web import captures as captures_module
+
 pytestmark = pytest.mark.usefixtures("offline")
 
 CREATED = "2026-11-30T08:00:00Z"
@@ -473,3 +475,133 @@ def test_a_command_line_audiobook_answers_as_today(tmp_path: Path) -> None:
     bench = Bench(tmp_path / "server", outside=(job,))
     _captured(job.work, job.document)
     assert told(bench, job.id, job.work) == PINNED["command-line"]
+
+
+# ---- what a request finds remembered from an earlier one (review of #1629) ----------------------
+# The situations above are made before the first request, so nothing is remembered yet. Here
+# a book made before #723 (no chapter record: its stamp is the read-along file's hash) is
+# asked first, its read-along file settled so that it is remembered by its version, and
+# then the file changes in a way its version does not show.
+
+SETTLED = 10 * 2_000_000_000  # ns: well past the window in which a file is read afresh
+
+
+def _asked_once(bench: Bench, key: str) -> tuple[str, Path, int]:
+    """The book whole, its chapter record gone, its read-along file settled, and asked once
+    by the Listen page and by a capture route: the stamp the page was drawn for, the
+    read-along file and the time it is dated."""
+    book = finished(bench, key)
+    (book.work / "chapters.json").unlink()
+    readalong = next(book.folder.glob("*.readalong.json"))
+    when = os.stat(readalong).st_mtime_ns - SETTLED
+    os.utime(readalong, ns=(when, when))
+    _captured(book.work, key)
+    stamp = player_data(bench.client.get(f"/documents/{key}/listen").text)["audiobook"]
+    url = f"/api/v1/documents/{key}/captures"
+    toggle = bench.client.post(url, json={"type": "mark", "chunk": 1, "audiobook": stamp})
+    assert toggle.status_code == 200, toggle.text
+    return stamp, readalong, when
+
+
+def _unreadable_after(readalong: Path, when: int) -> None:
+    readalong.chmod(0)
+
+
+def _rewritten_in_place(readalong: Path, when: int) -> None:
+    """The same file (inode), size and time, other bytes: its version does not tell."""
+    raw = bytearray(readalong.read_bytes())
+    at = raw.rindex(b" ") if b" " in raw else len(raw) - 1
+    raw[at : at + 1] = b"\t" if raw[at : at + 1] == b" " else b" "
+    with readalong.open("r+b") as stream:
+        stream.write(bytes(raw))
+    os.utime(readalong, ns=(when, when))
+
+
+CHANGES: dict[str, Callable[[Path, int], None]] = {
+    "unreadable": _unreadable_after,
+    "rewritten-in-place": _rewritten_in_place,
+}
+# the capture routes hash the read-along file afresh for the stamp of a book without a
+# chapter record: one that can't be read is no audiobook, one with other bytes another
+REMEMBERED = {
+    "unreadable": {
+        "add": NOT_HERE,
+        "toggle": NOT_HERE,
+        "note": NOT_HERE,
+        "remove": (200, "00000000000000b3", None, "no-audiobook", None, 0),
+        "kept": KEPT_UNCHANGED[1:],  # the quote removed
+    },
+    "rewritten-in-place": {
+        "add": OTHER,
+        "toggle": OTHER,
+        "note": (200, "00000000000000b2", 5, "found", None),
+        "remove": (200, "00000000000000b3", 7, "found", None, 0),
+        "kept": (  # the quote removed, the note changed
+            ("00000000000000b1", ""),
+            ("00000000000000b4", "Still mine."),
+            ("00000000000000b2", "Ask Sam again."),
+        ),
+    },
+}
+
+
+@pytest.mark.parametrize("change", list(CHANGES))
+def test_a_read_along_file_changed_after_it_was_remembered(bench: Bench, change: str) -> None:
+    if change == "unreadable" and NO_PERMISSIONS:
+        pytest.skip("a file the owner can't read needs permissions as on macOS and Linux")
+    key = bench.open()
+    stamp, readalong, when = _asked_once(bench, key)
+    CHANGES[change](readalong, when)
+    try:
+        ask = _Asker(bench, key)
+        url = f"/api/v1/documents/{key}/captures"
+        found = {
+            "add": ask("POST", url, json={"type": "quote", "chunk": 1, "audiobook": stamp})[1],
+            "toggle": ask("POST", url, json={"type": "mark", "chunk": 1, "audiobook": stamp})[1],
+            "note": ask("PATCH", f"{url}/00000000000000b2", json={"text": "Ask Sam again."})[1],
+            "remove": ask("DELETE", f"{url}/00000000000000b3")[1],
+        }
+        work = bench.document(key).folder
+        kept = json.loads((work / "captures.json").read_text(encoding="utf-8"))["captures"]
+        found["kept"] = tuple((c["id"], c["text"]) for c in kept)
+    finally:
+        readalong.chmod(0o644)
+    assert found == REMEMBERED[change]
+
+
+def test_a_put_back_is_judged_in_the_document_record_as_it_reads_in_the_lock(
+    bench: Bench, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The book plays, but its document record can't be read when the request starts, so
+    the captures have no audiobook to be placed in; by the time the store checks a put-back
+    it can be read again, and the put-back is judged in it: another mark of the same
+    sentence, kept at a place only the document resolves, refuses it."""
+    key = bench.open()
+    work = finished(bench, key).work
+    good = (work / "document.json").read_bytes()
+    _captured(work, key)
+    url = f"/api/v1/documents/{key}/captures/00000000000000b1"
+    removed = bench.client.delete(url)
+    assert removed.status_code == 200, removed.text
+    again = {
+        "id": "00000000000000f1",
+        "type": "mark",
+        "created": CREATED,
+        "changed": CREATED,
+        "anchor": {**ALPHA, "block": 3},  # moved: only the document finds its sentence
+        "text": "",
+    }
+    data = {"format": "sci2audio-captures", "version": 1, "document": key, "captures": [again]}
+    before = json.dumps(data, separators=(",", ":")).encode("utf-8")
+    (work / "captures.json").write_bytes(before)
+    (work / "document.json").write_bytes(b"{broken")
+    change = captures_module.CaptureBook.change
+
+    def readable_again(self: Any, *args: Any) -> Any:
+        (work / "document.json").write_bytes(good)
+        return change(self, *args)
+
+    monkeypatch.setattr(captures_module.CaptureBook, "change", readable_again)
+    put = bench.client.put(url, json=removed.json()["record"])
+    assert (put.status_code, put.json()["error"]) == (409, "captured-again")
+    assert (work / "captures.json").read_bytes() == before
