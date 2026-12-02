@@ -11,7 +11,8 @@ The files come in one pack per language (D-468), each pinned by revision and sha
 `download_plan()` lists every file with its size, licence and pack for the consent screen;
 `download_voice_files()` fetches what is missing. Both cover every pack unless given the
 languages to cover. A job needs only the pack of its voice's language. The CLI (#72) and
-the interface (#76, #77) call these two and nothing else.
+the interface (#76, #77) call these two and nothing else, and ask `installed_languages()`
+which packs are installed.
 
 Hosts: the listed URLs are on huggingface.co and github.com. Both answer with a redirect to
 their download servers (Hugging Face to its CDN and its LFS/Xet storage, GitHub to
@@ -287,10 +288,19 @@ def missing_files(models_dir: Path, languages: Iterable[str] | None = None) -> l
     return [f for f in download_plan().files if f.pack in chosen and not _in_place(models_dir, f)]
 
 
-def installed_languages(models_dir: Path) -> tuple[str, ...]:
-    """The packs whose files are all in `models_dir` (size check, no hashing)."""
-    missing = {f.pack for f in missing_files(models_dir)}
-    return tuple(language for language in PACKS if language not in missing)
+def installed_languages(
+    models_dir: Path, missing: Callable[[Path], Iterable[RemoteFile]] | None = None
+) -> tuple[str, ...]:
+    """The packs whose files are all in `models_dir` (size check, no hashing), in `PACKS`
+    order: the one answer to which voice packs are installed (D-468, #1553).
+
+    A pack the download has no file for is not installed. `missing` is the check for the
+    files not in place, asked once (None: `missing_files`); an asker that holds the missing
+    files already, or a replaceable check of its own, hands it in.
+    """
+    packs = {f.pack for f in download_plan().files}
+    gaps = {f.pack for f in (missing or missing_files)(models_dir)}
+    return tuple(language for language in PACKS if language in packs - gaps)
 
 
 def _sha256(path: Path) -> str:

@@ -82,6 +82,10 @@ _Avoid_: manifest, state file
 The settings, voice, output and book details a project's chapters were made with, kept in the chapter record.
 _Avoid_: settings record, made record
 
+**Voice pack**:
+One language's voice download (D-468), installed when every one of its files is in place; which packs are installed is answered by the voices stage alone (`installed_languages`, #1553).
+_Avoid_: voice files (for one language), language pack, model pack
+
 **Taken as it is**:
 A chapter of an earlier run that this run does not speak again, because its number, files and fingerprint match.
 _Avoid_: cached chapter, skipped chapter

@@ -43,6 +43,7 @@ from sci2audio.voices import (
     PACKS,
     VOICES,
     download_plan,
+    installed_languages,
     missing_files,
     preview_text,
     voice_pack,
@@ -790,9 +791,7 @@ def _packs() -> set[str]:
 
 def _installed(state: ServerState) -> tuple[str, ...]:
     """The voice packs whose files are all installed (D-468)."""
-    packs = _packs()
-    missing = {f.pack for f in missing_files(state.config.models_dir)}
-    return tuple(language for language in PACKS if language in packs - missing)
+    return installed_languages(state.config.models_dir, missing_files)
 
 
 def _missing_packs(state: ServerState, s: Strings) -> str:
