@@ -42,7 +42,7 @@ from sci2audio.app.settings import LETTER_PACES
 from sci2audio.textprep import BUILT_IN_STEPS as BUILT_IN
 from sci2audio.textprep import Category
 from sci2audio.voices import PACKS, VOICES, download_plan
-from sci2audio.web import exports, i18n, library, pages, player, server, window
+from sci2audio.web import audiobook, exports, i18n, library, pages, player, server, window
 from sci2audio.web.api import REDIRECTS, plan_hosts
 from sci2audio.web.config import HOST
 from sci2audio.web.i18n import (
@@ -186,6 +186,8 @@ def used_keys() -> set[str]:
             Path(player.__file__).read_text(encoding="utf-8"),
         )
     )
+    # and the reasons the audiobook object names for what does not play (`Cause`, #1534)
+    found |= {audiobook.NO_AUDIOBOOK, audiobook.BROKEN, audiobook.MISSING, audiobook.CHANGED}
     found |= {f"make.needs_{key}" for key in ("analysis", "voice", "update", "chapters")}
     found |= {f"category.{category}" for category in Category}
     found |= {f"accent.{voice.language}" for voice in VOICES}

@@ -590,7 +590,7 @@ class Current:
 
 
 # whether `<folder>/<name>` is there with this size and SHA-256 (D-750): the audiobook
-# object's look, which hashes each file once per request and remembers it by file version
+# object's look, which hashes a file once and remembers its digest by file version
 Vouched = Callable[[Path, str, int, str], bool]
 
 
