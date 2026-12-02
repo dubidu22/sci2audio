@@ -41,6 +41,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import Enum, StrEnum
 from functools import cache, lru_cache
+from types import MappingProxyType
 
 from sci2audio.core import Block, BlockKind, Document, Edit, EditKind, ScriptPiece, Span
 from sci2audio.textprep.steps import Category, Stage, StepContext
@@ -374,7 +375,9 @@ class Read:
     whole_tag: bool = False
     # from here on, a span that overlaps a cut span listed before goes with that span
     apart: bool = False
-    # found and told, but left in the text the rules read, which reason about it
+    # found and told, but left in the text the rules read, whatever its kind's placement: the
+    # citations step reasons about the links the links step removes (whether only links stand
+    # before a citation, #101), so its rules must see them where they are printed
     left_in: bool = False
 
 
@@ -383,8 +386,9 @@ class Row:
     """What one built-in step reads through: the view of its blocks (`reads`), other named
     views of them (`sets`), the steps it asks whether their removal takes a result, each
     with how that removal is found for it (`views`), and the kinds its rules, and so its
-    readings, ask about inside a text (`rules`). A text-level kind in a view is found in the
-    text read without every kind left out before it."""
+    readings, ask about inside a text (`rules`). In a view, links and the citation guess are
+    found in the text read without every kind left out before them; the accents are judged
+    on the whole printed text (or its stand-in), as the Unicode step judges them."""
 
     reads: tuple[Read, ...] = ()
     sets: Mapping[str, tuple[Read, ...]] = field(default_factory=dict)
@@ -446,14 +450,16 @@ _KINDS: dict[str, Kind] = {
         Category.CITATIONS,
         Placement.CUT,
         guess=True,
-        asks=("links", "statistics", "abbreviations"),
+        # its rules read a bracket's interval through the clean-up characters (#208), which
+        # ask nothing
+        asks=("links", "clean-up characters", "statistics", "abbreviations"),
     ),
 }
 
 
-def kinds() -> dict[str, Kind]:
-    """Every kind of unread span, by name."""
-    return _KINDS
+def kinds() -> Mapping[str, Kind]:
+    """Every kind of unread span, by name (a read-only view of the table)."""
+    return MappingProxyType(_KINDS)
 
 
 _MARKS = (
@@ -516,11 +522,14 @@ _ROWS: dict[str, Row] = {
                 Read(Unread.LINKS, regardless=True, left_in=True),
             )
         },
-        rules=(Read(Unread.LINKS, regardless=True),),
+        # a bracket opens an interval as the statistics step reads it, through the clean-up
+        # characters (#208)
+        rules=(Read(Unread.LINKS, regardless=True), _CLEAN_UP),
     ),
     "links": Row(reads=(Read(Unread.HIDDEN_RUNS),)),  # #434
-    # the German statistics step's signs in a word split at a line end
-    "line-end-hyphens": Row(reads=(_CLEAN_UP,)),
+    # its rules read the printed text; only where the German statistics step reads a sign
+    # after a word split at a line end is asked through the clean-up characters
+    "line-end-hyphens": Row(sets={"signs": (_CLEAN_UP,)}),
     # an accent glued before a link or a citation is judged past it (#1329)
     "unicode-clean-up": Row(
         rules=(
@@ -536,9 +545,10 @@ _ROWS: dict[str, Row] = {
 }
 
 
-def rows() -> dict[str, Row]:
-    """The table: each built-in step that reads through unread spans, with its row."""
-    return _ROWS
+def rows() -> Mapping[str, Row]:
+    """The table: each built-in step that reads through unread spans, with its row (a
+    read-only view)."""
+    return MappingProxyType(_ROWS)
 
 
 def questions() -> dict[str, tuple[str, ...]]:
@@ -638,8 +648,8 @@ class SecondRun:
         self.row = row
         self.document = document
         self.context = context
-        self._whole: dict[str, dict[int, list[tuple[int, int]]]] | None = None
-        self._regardless: dict[str, dict[int, list[tuple[int, int]]]] = {}
+        self._whole: dict[str, dict[int, tuple[tuple[int, int], ...]]] | None = None
+        self._regardless: dict[str, dict[int, tuple[tuple[int, int], ...]]] = {}
 
     def blocks(self) -> Iterator[BlockView]:
         """Each block the inline steps read as a paragraph's (`read_as_prose`), in order."""
@@ -652,7 +662,9 @@ class SecondRun:
         """The block at `index`, whatever its kind."""
         return BlockView(self, index, self.document.blocks[index].text, None)
 
-    def whole(self, kind: Unread, regardless: bool = False) -> dict[int, list[tuple[int, int]]]:
+    def whole(
+        self, kind: Unread, regardless: bool = False
+    ) -> Mapping[int, tuple[tuple[int, int], ...]]:
         """The spans of a kind found for the whole document, by block; with `regardless`,
         found as with its switch on."""
         category = kinds()[kind].category
@@ -661,10 +673,10 @@ class SecondRun:
                 switched_off = self.context.switched_off - {category}
                 context = replace(self.context, switched_off=switched_off)
                 self._regardless[kind] = _whole_document(self.document, context)[kind]
-            return self._regardless[kind]
+            return MappingProxyType(self._regardless[kind])
         if self._whole is None:
             self._whole = _whole_document(self.document, self.context)
-        return self._whole[kind]
+        return MappingProxyType(self._whole[kind])
 
 
 class BlockView:
@@ -712,7 +724,8 @@ class BlockView:
 
     def unread(self, kind: Unread) -> tuple[tuple[int, int], ...]:
         """The spans of `kind` this view reads through, on the printed text, in the order
-        found; a kind found in a text is found in the text without those listed before it."""
+        found: links and the citation guess in the text without the kinds left out before
+        them, the accents on the whole printed text."""
         if all(read.kind != kind for read in self._entries()):
             raise UnreadError(f'the view of "{self._run.step}" reads through no "{kind}"')
         return tuple(self._here().by_kind[kind])
@@ -788,19 +801,20 @@ class BlockView:
         if absorb:
             found[Unread.CLEAN_UP] = _LeftOut(len(text), kept, skipped)
         read = "".join(text[at] for at in kept)
-        return _Made(read, [*kept, len(text)], sorted(cut), joined, found)
+        accent_at = {end: start for start, end in joined}
+        return _Made(read, [*kept, len(text)], sorted(cut), accent_at, found)
 
 
 @dataclass(frozen=True)
 class _Made:
     """A view's text, where each of its characters stands in the printed text (one more
-    entry for its end), the cut spans in order, the spans that go with their letter, and the
-    spans of each kind."""
+    entry for its end), the cut spans in order, where an accent that goes with the letter
+    after it starts (by where it ends), and the spans of each kind."""
 
     read: str
     kept: Sequence[int]
     cut: Sequence[tuple[int, int]]
-    joined: Sequence[tuple[int, int]]
+    accent_at: Mapping[int, int]
     by_kind: Mapping[str, Iterable[tuple[int, int]]]
 
     def placed(self, edit: Edit, index: int) -> tuple[Edit, ...]:
@@ -814,7 +828,7 @@ class _Made:
             return (edit,)  # nothing left out: the text read is the printed text
         start = self.kept[span.start]
         end = self.kept[span.end - 1] + 1 if span.end > span.start else start
-        accent_at = dict(_swapped(self.joined)) if self.joined else {}
+        accent_at = self.accent_at
         placed = []
         for number, (piece_start, piece_end) in enumerate(_pieces(start, end, self.cut)):
             if piece_start in accent_at:
@@ -914,10 +928,6 @@ class _LeftOut:
         return iter(_left_out(*self._args))
 
 
-def _swapped(spans: Iterable[tuple[int, int]]) -> Iterator[tuple[int, int]]:
-    return ((end, start) for start, end in spans)
-
-
 @lru_cache(maxsize=256)
 def _links(
     text: str, block_kind: BlockKind, label: str, language: str
@@ -932,13 +942,17 @@ def _guess(text: str, language: str) -> tuple[tuple[int, int], ...]:
 
 def _whole_document(
     document: Document, context: StepContext
-) -> dict[str, dict[int, list[tuple[int, int]]]]:
-    marks, hidden, affiliations, cited = _producers().marks(document, context)
+) -> dict[str, dict[int, tuple[tuple[int, int], ...]]]:
+    found = _producers().marks(document, context)
+    names = (
+        Unread.FOOTNOTE_MARKS,
+        Unread.HIDDEN_RUNS,
+        Unread.AFFILIATION_MARKS,
+        Unread.SUPERSCRIPT_CITATIONS,
+    )
     return {
-        Unread.FOOTNOTE_MARKS: marks,
-        Unread.HIDDEN_RUNS: hidden,
-        Unread.AFFILIATION_MARKS: affiliations,
-        Unread.SUPERSCRIPT_CITATIONS: cited,
+        name: {index: tuple(spans) for index, spans in by_block.items()}
+        for name, by_block in zip(names, found, strict=True)
     }
 
 

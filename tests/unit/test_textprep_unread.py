@@ -99,10 +99,10 @@ READ_THROUGH_TODAY = {
             "joined accents (apart)",
             f"links ({ANYWAY}, left in)",
         ],
-        "rules": [f"links ({ANYWAY})"],
+        "rules": [f"links ({ANYWAY})", CLEAN_UP],
     },
     "links": {"reads": ["hidden runs"]},
-    "line-end-hyphens": {"reads": [CLEAN_UP]},
+    "line-end-hyphens": {"reads": [], "set signs": [CLEAN_UP]},
     "unicode-clean-up": {
         "reads": [],
         "rules": [
@@ -218,9 +218,12 @@ def test_no_question_of_readings_and_unread_spans_asks_itself_along_any_chain() 
 
 def test_the_citation_guess_asks_only_for_links_and_never_for_the_units_step() -> None:
     """#1515: the units step asks the guess (#1032), so the guess must never ask the units
-    step's readings, as the citations step's own finder does."""
+    step's readings, as the citations step's own finder does. Of the unread spans it asks
+    only links; the clean-up characters its rules read through ask nothing."""
     asked = questions()["citation guess"]
-    assert [question for question in asked if question in kinds()] == ["links"]
+    kinds_asked = [question for question in asked if question in kinds()]
+    assert kinds_asked == ["links", "clean-up characters"]
+    assert [question for question in kinds_asked if questions()[question]] == []
     assert "units" not in _reached("citation guess")
     assert "citation guess" in _reached("units")
 
@@ -235,7 +238,7 @@ def test_the_citation_guess_asks_only_for_links_and_never_for_the_units_step() -
     ],
 )
 def test_the_citation_guess_answers_through_the_module_without_asking_the_units_step(
-    text: str,
+    text: str, clean_caches: None
 ) -> None:
     """Through the module the guess's questions are checked against its entry: a question
     for the units step's readings would be refused."""
@@ -271,7 +274,7 @@ def test_a_loop_between_readings_and_unread_spans_is_refused_naming_them(
     monkeypatch.setitem(readings._finders(), "asking", readings.Finder(asking, ("links",)))
     real = kinds()[Unread.LINKS]
     monkeypatch.setitem(
-        kinds(),
+        readings._KINDS,
         Unread.LINKS,
         readings.Kind(real.owner, real.category, real.placement, asks=("asking",)),
     )
@@ -389,7 +392,7 @@ def test_a_row_that_takes_the_clean_up_characters_with_the_switch_reads_them_whe
 ) -> None:
     document = make_document([(BlockKind.PARAGRAPH, "So x ¯ 3\u200b.")])
     off = StepContext("en", switched_off=frozenset({Category.CHARACTERS}))
-    monkeypatch.setitem(rows(), "slashes", Row(reads=(Read(Unread.CLEAN_UP),)))
+    monkeypatch.setitem(readings._ROWS, "slashes", Row(reads=(Read(Unread.CLEAN_UP),)))
     view = next(second_run("slashes", document, off).blocks())
     assert view.read == document.blocks[0].text
     assert view.unread(Unread.CLEAN_UP) == ()
@@ -613,15 +616,25 @@ def _module(
 
 
 AGREEING = [kind for kind in Unread if not kinds()[kind].guess]
+# every switch the kinds follow, on, and each off alone: a kind's own (it reads nothing) and
+# the others its finder depends on (superscript citations judged without the hidden runs or
+# the marks of a switch that is off, affiliation marks without the footnote marks)
+SWITCHES = {
+    "all on": frozenset(),
+    **{
+        f"{category.value} off": frozenset({category})
+        for category in dict.fromkeys(kind.category for kind in kinds().values())
+    },
+}
 
 
-@pytest.mark.parametrize("on", [True, False], ids=["switch on", "switch off"])
+@pytest.mark.parametrize("switches", list(SWITCHES))
 @pytest.mark.parametrize("kind", AGREEING, ids=str)
 @given(document=_kind_documents())
 def test_each_kind_is_what_its_own_step_removes_when_run_alone(
-    kind: Unread, on: bool, document: Document
+    kind: Unread, switches: str, document: Document
 ) -> None:
-    off = frozenset() if on else frozenset({kinds()[kind].category})
+    off = SWITCHES[switches]
     assert _module(kind, document, off) == _owned(kind, document, off)
 
 
@@ -649,14 +662,16 @@ def _every_kind() -> Document:
     return make_document(blocks, tags=tags, sections=[Section("References", 1, 2, 6)])
 
 
-@pytest.mark.parametrize("on", [True, False], ids=["switch on", "switch off"])
+@pytest.mark.parametrize("switches", list(SWITCHES))
 @pytest.mark.parametrize("kind", AGREEING, ids=str)
-def test_each_kind_is_found_and_is_what_its_own_step_removes(kind: Unread, on: bool) -> None:
-    """The property is not empty: each kind is found in this document."""
+def test_each_kind_is_found_and_is_what_its_own_step_removes(kind: Unread, switches: str) -> None:
+    """The property is not empty: each kind is found in this document whenever its own
+    switch is on, whichever other switch is off."""
     document = _every_kind()
-    off = frozenset() if on else frozenset({kinds()[kind].category})
-    assert bool(_module(kind, document, off)) is on
-    assert _module(kind, document, off) == _owned(kind, document, off)
+    off = SWITCHES[switches]
+    found = _module(kind, document, off)
+    assert bool(found) is (kinds()[kind].category not in off)
+    assert found == _owned(kind, document, off)
 
 
 # ---- the steps that read through the view ------------------------------------------------
@@ -673,7 +688,7 @@ def test_the_abbreviations_step_reads_through_its_row(monkeypatch: pytest.Monkey
         (Span(0, 3, 5), EditKind.REPLACE),
         (Span(0, 9, 11), EditKind.REMOVE),
     ]
-    monkeypatch.setitem(rows(), "abbreviations", Row(reads=(Read(Unread.CLEAN_UP),)))
+    monkeypatch.setitem(readings._ROWS, "abbreviations", Row(reads=(Read(Unread.CLEAN_UP),)))
     assert step.find(document, EN) == []
 
 

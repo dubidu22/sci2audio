@@ -26,14 +26,20 @@ from sci2audio.textprep import (
     units,
 )
 from sci2audio.textprep.footnotes import (
+    AffiliationMarkStep,
     FootnoteStep,
     as_superscripts,
-    marks_and_citations,
+    found_marks,
     raised_exponents,
     superscript_citations,
-    unread_marks,
 )
-from sci2audio.textprep.furniture import edits_around, hidden_removals, read_around, unread_spans
+from sci2audio.textprep.furniture import (
+    HiddenRunStep,
+    edits_around,
+    hidden_removals,
+    read_around,
+    unread_spans,
+)
 from sci2audio.textprep.links import link_removals
 from sci2audio.textprep.notation import Candidate, pieces_through_unread
 from sci2audio.textprep.placeholders import read_as_prose
@@ -110,6 +116,32 @@ def _documents() -> tuple[Document, ...]:
     return (*corpus, *SAMPLE_DOCUMENTS, *_made_up())
 
 
+def _old_marks_and_citations(
+    document: Document, context: StepContext
+) -> tuple[dict[int, list[tuple[int, int]]], dict[int, list[tuple[int, int]]]]:
+    """`footnotes.marks_and_citations` as it was before the view (76fb93f), frozen here: it
+    is now made from `marks_by_kind`, which the view reads too, so it cannot stand for the
+    old set on its own."""
+    marks = found_marks(document, context)
+    removed: dict[int, list[tuple[int, int]]] = {}
+    for index, spans in marks.items():
+        removed.setdefault(index, []).extend(spans)
+    found: list[Edit] = []
+    hidden = HiddenRunStep.category not in context.switched_off
+    if hidden:
+        found += HiddenRunStep().find(document, context)
+    affiliations = AffiliationMarkStep.category not in context.switched_off
+    if affiliations:
+        found += AffiliationMarkStep().marks(document, marks)
+    for edit in found:
+        removed.setdefault(edit.span.block, []).append((edit.span.start, edit.span.end))
+    taken = removed if hidden and affiliations else None
+    cited = superscript_citations(document, context, taken)
+    for index, spans in cited.items():
+        removed.setdefault(index, []).extend(spans)
+    return removed, cited
+
+
 def test_the_sample_holds_every_kind_but_the_guess() -> None:
     documents = _documents()
     held = set()
@@ -124,6 +156,7 @@ def test_the_sample_holds_every_kind_but_the_guess() -> None:
             if (
                 second_run("line-end-hyphens", document, context)
                 .block(view.index)
+                .through("signs")
                 .unread(Unread.CLEAN_UP)
             ):
                 held.add(Unread.CLEAN_UP)
@@ -186,7 +219,7 @@ def _view_pieces(view: BlockView, step: str) -> list[tuple[tuple[int, int, str],
 @pytest.mark.parametrize("step", ["abbreviations", "slashes", "units"])
 def test_a_step_reading_through_the_marks_gets_them_and_its_pieces(step: str) -> None:
     for document, context in _cases(step):
-        marks = unread_marks(document, context)
+        marks = _old_marks_and_citations(document, context)[0]
         exponents = raised_exponents(document)
         run = second_run(step, document, context)
         for view in run.blocks():
@@ -204,7 +237,7 @@ def test_a_step_reading_through_the_marks_gets_them_and_its_pieces(step: str) ->
 @pytest.mark.deep
 def test_the_numbers_step_gets_its_marks_and_its_editions_set() -> None:
     for document, context in _cases("numbers"):
-        marks = unread_marks(document, context)
+        marks = _old_marks_and_citations(document, context)[0]
         raised = raised_exponents(document)
         language = context.language.split("-", 1)[0].lower()
         for view in second_run("numbers", document, context).blocks():
@@ -234,7 +267,7 @@ def test_the_numbers_step_gets_its_marks_and_its_editions_set() -> None:
 @pytest.mark.deep
 def test_the_statistics_step_gets_its_marks_accents_links_and_derivation_set() -> None:
     for document, context in _cases("statistics"):
-        marks = unread_marks(document, context)
+        marks = _old_marks_and_citations(document, context)[0]
         hidden = hidden_removals(document, context)
         for view in second_run("statistics", document, context).blocks():
             index, block = view.index, view.block
@@ -258,7 +291,7 @@ def test_the_statistics_step_gets_its_marks_accents_links_and_derivation_set() -
 def test_the_citations_step_gets_its_two_views_links_and_superscript_citations() -> None:
     for document, context in _cases("citations"):
         hidden = unread_spans(document, context)
-        marks, cited = marks_and_citations(document, context)
+        marks, cited = _old_marks_and_citations(document, context)
         characters_read = Category.CHARACTERS not in context.switched_off
         language = context.language.split("-", 1)[0].lower()
         for view in second_run("citations", document, context).blocks():
@@ -289,6 +322,13 @@ def test_the_citations_step_gets_its_two_views_links_and_superscript_citations()
             text, kept = read_around(block.text, sorted([*unread, *joined]))
             assert view.read == text
             assert list(view.unread(Unread.SUPERSCRIPT_CITATIONS)) == cited.get(index, [])
+            # its rules read a bracket's interval through the clean-up characters (#208)
+            each = pieces_through_unread(
+                text, lambda read: [Candidate(at, at + 1, "c", "c") for at in range(len(read))]
+            )
+            left_in = {group[0].start for group in each}
+            cleaned = {start for start, _ in unread_in(Unread.CLEAN_UP, text, language)}
+            assert cleaned == set(range(len(text))) - left_in
             found = _word_edits("citations", index)(text)
             old = citations._with_joined(edits_around(found, kept, unread), joined)
             assert view.edits(_word_edits("citations", index)) == old
@@ -308,11 +348,14 @@ def test_the_links_step_reads_without_the_hidden_runs() -> None:
 
 
 @pytest.mark.deep
-def test_the_line_end_hyphens_step_reads_through_the_clean_up_characters() -> None:
+def test_the_line_end_hyphens_step_reads_its_signs_through_the_clean_up_characters() -> None:
+    """Its rules read the printed text; where the German statistics step reads a sign after
+    a split word is asked through the clean-up characters (`hyphens._signs_read`)."""
     for document, context in _cases("line-end-hyphens"):
         run = second_run("line-end-hyphens", document, context)
         for index, block in enumerate(document.blocks):
-            view = run.block(index)
+            assert run.block(index).read == block.text
+            view = run.block(index).through("signs")
             assert _view_pieces(view, "line-end-hyphens") == _as_pieces(
                 pieces_through_unread(block.text, _word_candidates)
             )
