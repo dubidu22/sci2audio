@@ -12,20 +12,22 @@ once it is done. And that a job's end looks at the audiobook afresh.
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import sys
 import threading
 from collections import Counter
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
-from audiobook_builder import Bench, finished, growing
+from audiobook_builder import Bench, command_line, finished, growing
 from cli_helpers import Cli
 from fastapi.testclient import TestClient
-from web_helpers import ORIGIN
+from web_helpers import ORIGIN, wait
 from web_helpers import offline as offline
 
 import sci2audio.web
@@ -252,3 +254,131 @@ def test_a_job_looks_at_the_audiobook_afresh_after_it_wrote_it(bench: Bench, key
     assert after is not None
     assert after.stamps[0] != before[0]
     assert seen.stamps == before
+
+
+# ---- a working folder that can be entered but not listed, or not entered at all -------------
+# The old readers read a working folder's records by name, so a folder that can be entered
+# reads as any other, and one that can't be entered reads as broken records.
+
+POSIX_USER = sys.platform != "win32" and os.geteuid() != 0
+needs_permissions = pytest.mark.skipif(not POSIX_USER, reason="POSIX permissions, not as root")
+
+
+@contextmanager
+def mode(folder: Path, bits: int) -> Iterator[None]:
+    folder.chmod(bits)
+    try:
+        yield
+    finally:
+        folder.chmod(0o700)
+
+
+def _answers(bench: Bench, key: str, book: Any, stamp: str) -> dict[str, Any]:
+    """Each moved route's status (and what it sends that tells the case apart)."""
+    sent = _sent(bench)
+    mp3 = sorted(book.folder.glob("*.mp3"))[0].name
+    told: dict[str, Any] = {}
+    chapters = sent.get(f"/api/v1/documents/{key}/chapters")
+    told["chapters"] = (
+        chapters.status_code,
+        [c["state"] for c in chapters.json()] if chapters.status_code == 200 else None,
+    )
+    told["audio file"] = sent.get(f"/api/v1/documents/{key}/audiobook/{mp3}").status_code
+    body = {"chapter": 0, "time": 0.5, "audiobook": stamp}
+    position = sent.post(f"/api/v1/documents/{key}/position", json=body)
+    told["position"] = (
+        position.status_code,
+        position.json().get("error") if position.content else None,
+    )
+    built = sent.post(f"/api/v1/documents/{key}/book", json={"kind": "mp3", "partial_ok": False})
+    # the job it starts, until it has ended: whether it could build in that folder
+    ended = wait(sent, built.json()["job"]["id"])["state"] if built.status_code == 202 else None
+    told["book"] = (built.status_code, ended)
+    document = sent.get(f"/api/v1/documents/{key}")
+    told["document"] = (
+        document.status_code,
+        document.json().get("has_audio") if document.status_code == 200 else None,
+    )
+    return told
+
+
+@needs_permissions
+@pytest.mark.parametrize("bits", [0o311, 0o111], ids=["0o311", "0o111"])
+def test_the_routes_in_a_working_folder_that_cannot_be_listed(
+    bench: Bench, key: str, bits: int
+) -> None:
+    book = finished(bench, key)
+    seen = Audiobooks(bench.state)(key)
+    assert seen is not None
+    with mode(book.work, bits):
+        told = _answers(bench, key, book, seen.stamps[0])
+    assert told == {
+        "chapters": (200, ["generated"] * 3),
+        "audio file": 200,
+        "position": (204, None) if bits == 0o311 else (503, "not-saved"),
+        "book": (202, "done" if bits == 0o311 else "failed"),
+        "document": (200, True),
+    }
+
+
+@needs_permissions
+def test_the_routes_in_a_working_folder_that_cannot_be_entered(bench: Bench, key: str) -> None:
+    book = finished(bench, key)
+    seen = Audiobooks(bench.state)(key)
+    assert seen is not None
+    with mode(book.work, 0o000):
+        told = _answers(bench, key, book, seen.stamps[0])
+    assert told == {
+        "chapters": (404, None),
+        "audio file": 404,
+        "position": (404, "not-found"),
+        "book": (404, None),
+        "document": (404, None),
+    }
+
+
+@needs_permissions
+@pytest.mark.parametrize("bits", [0o311, 0o000], ids=["0o311", "0o000"])
+def test_a_command_line_audiobook_in_a_working_folder_it_cannot_list(
+    tmp_path: Path, started: list[dict[str, Any]], bits: int
+) -> None:
+    """The routes of a command-line audiobook, and `sci2audio listen` of it."""
+    job, source, cli = command_line(tmp_path)
+    bench = Bench(tmp_path / "server", outside=(job,))
+    seen = Audiobooks(bench.state)(job.id)
+    assert seen is not None
+    stamp = seen.stamps[0]
+    mp3 = sorted(job.folder.glob("*.mp3"))[0].name
+    sent = _sent(bench)
+    with mode(job.work, bits):
+        audio = sent.get(f"/api/v1/documents/{job.id}/audiobook/{mp3}").status_code
+        body = {"chapter": 0, "time": 0.5, "audiobook": stamp}
+        position = sent.post(f"/api/v1/documents/{job.id}/position", json=body).status_code
+        result = cli("listen", source, "-o", job.folder, "--no-browser")
+    said = result.err.replace(str(job.work), "<work>")
+    if bits == 0o311:
+        assert (audio, position, result.code, said, len(started)) == (200, 204, 0, "", 1)
+    else:
+        assert (audio, position, result.code, said, len(started)) == (
+            404,
+            404,
+            1,
+            "sci2audio: the record of the audiobook in <work> can't be read\n",
+            0,
+        )
+
+
+@needs_permissions
+def test_a_job_in_a_working_folder_that_cannot_be_listed_forgets_the_old_position(
+    bench: Bench, key: str
+) -> None:
+    work = finished(bench, key).work
+    seen = Audiobooks(bench.state)(key)
+    assert seen is not None
+    write_position(work, key, seen.stamps[0], Position(0, 0.5))
+    saved, _ = load_settings(bench.config.config_file)
+    again = replace(saved, chapters=None, plugins=True, speed=1.5)
+    with mode(work, 0o311):
+        bench.state.audio_work(bench.document(key), again, True)(_Job())
+        gone = not (work / "position.json").exists()
+    assert gone
