@@ -7,6 +7,12 @@ it is and pin how far it strays: here every place the guess and the step's own r
 differ is listed with its cause, on the corpus sample and on a made-up block for each cause,
 and a difference not listed fails. Whether the guess is brought in line with the step is
 decided later, with the numbers of the settle check (#1522).
+
+The two steps ask the guess in two forms: the units step in the job's language without its
+region ("de" for "de-AT"), the Unicode step in the job's whole language tag ("de-AT", its
+row's `whole_tag`). The corpus comparison asks in both forms against the same recorded
+differences; each made-up block asks as the units step does, but for the block of the cause
+"the job's whole language tag", which asks as the Unicode step does.
 """
 # ruff: noqa: RUF001 (the made-up blocks hold accents and superscripts)
 
@@ -38,23 +44,33 @@ EDITIONS = "edition signal"  # the document cites two editions: page pairs cite 
 BLOCK = "block kind and label"  # the step reads only the blocks read as prose
 SWITCHES = "switches"  # the job's category switches (#628)
 PIECES = "pieces beside a dropped accent"  # the step's edit is cut around it (#127)
-CAUSES = (READINGS, HIDDEN, SUPERSCRIPTS, KEYS, EDITIONS, BLOCK, SWITCHES, PIECES)
+# the guess looks its words up by the language it is asked in, English for one it lacks, so
+# asked in a regional tag ("de-AT") it judges with English words where the step judges with
+# German ones (as the links do, #1567)
+WHOLE_TAG = "the job's whole language tag"
+CAUSES = (READINGS, HIDDEN, SUPERSCRIPTS, KEYS, EDITIONS, BLOCK, SWITCHES, PIECES, WHOLE_TAG)
+
+# the two forms in which steps ask the guess
+AS_UNITS = "as the units step asks"  # in the job's language without its region
+AS_UNICODE = "as the Unicode step asks"  # in the job's whole language tag
 
 
 def _differences(
-    document: Document, switched_off: frozenset[Category] = DEFAULT_SWITCHED_OFF
+    document: Document,
+    switched_off: frozenset[Category] = DEFAULT_SWITCHED_OFF,
+    asked: str = AS_UNITS,
 ) -> Counter[tuple[str, str]]:
-    """Each span, as printed, that the guess finds in a block's text and the citations step,
-    run alone on the document, does not remove there, or the other way round; a span is
-    the same only with the same start and end."""
+    """Each span, as printed, that the guess, `asked` in one of the two forms, finds in a
+    block's text and the citations step, run alone on the document, does not remove there,
+    or the other way round; a span is the same only with the same start and end."""
     run = run_steps(document, StepContext(document.language), [CitationStep()], switched_off)
     removed: dict[int, set[tuple[int, int]]] = {}
     for outcome in run.outcomes:
         edit = outcome.edit
         if outcome.status is Status.ACCEPTED and edit.kind is EditKind.REMOVE:
             removed.setdefault(edit.span.block, set()).add((edit.span.start, edit.span.end))
-    # asked as the units step asks it, in the job's language without its region
-    language = document.language.split("-", 1)[0].lower()
+    whole = asked == AS_UNICODE
+    language = document.language if whole else document.language.split("-", 1)[0].lower()
     found: Counter[tuple[str, str]] = Counter()
     for index, block in enumerate(document.blocks):
         guess = set(unread_in(Unread.CITATION_GUESS, block.text, language))
@@ -77,6 +93,7 @@ class _Case:
     differences: tuple[tuple[str, str], ...]
     agrees: Document
     switched_off: frozenset[Category] = DEFAULT_SWITCHED_OFF
+    asked: str = AS_UNITS
 
 
 _NOTEREF = ("sup", "role:doc-noteref", "link:b1l0")
@@ -90,6 +107,7 @@ _RAISED = "Noise was shown before.1 and later.2"
 _KEYED = "As shown [MH17], it holds."
 _PAGES = "As said (153/150), it holds."
 _JOINED = "Then it and https://x.org/a (Lee, 2019) and more."
+_GERMAN = "So ist es (Müller u. a., 2019)."
 
 CASES = {
     # the units step reads "1 kg" as "ein Kilogramm", so a second run finds "[1]" glued to a
@@ -190,13 +208,21 @@ CASES = {
         ((GUESS, " (Lee´, 2020)"), (STEP, " (Lee"), (STEP, ", 2020)")),
         make_document([(BlockKind.PARAGRAPH, "By García (Lee, 2020) here.")]),
     ),
+    # "u. a." is no English citation word; the step reads German words in any German tag
+    "a German citation under a regional tag": _Case(
+        WHOLE_TAG,
+        make_document([(BlockKind.PARAGRAPH, _GERMAN)], "de-AT"),
+        ((STEP, " (Müller u. a., 2019)"),),
+        make_document([(BlockKind.PARAGRAPH, _GERMAN)], "de"),
+        asked=AS_UNICODE,
+    ),
 }
 
 
 @pytest.mark.parametrize("case", CASES.values(), ids=list(CASES))
 def test_the_guess_strays_from_the_step_for_each_known_cause(case: _Case) -> None:
-    assert _differences(case.strays, case.switched_off) == Counter(case.differences)
-    assert _differences(case.agrees) == Counter()  # without the cause
+    assert _differences(case.strays, case.switched_off, case.asked) == Counter(case.differences)
+    assert _differences(case.agrees, asked=case.asked) == Counter()  # without the cause
 
 
 def test_every_known_cause_has_a_made_up_block() -> None:
@@ -261,10 +287,18 @@ def _documents() -> tuple[tuple[str, Document], ...]:
     return (*corpus, *((d.content.source.name, d) for d in SAMPLE_DOCUMENTS))
 
 
+@pytest.mark.parametrize("asked", [AS_UNITS, AS_UNICODE])
 @pytest.mark.deep
-def test_the_guess_strays_from_the_step_on_the_corpus_only_where_recorded() -> None:
-    read = dict(_documents())
-    found = {name: _differences(document) for name, document in read.items()}
+def test_the_guess_strays_from_the_step_on_the_corpus_only_where_recorded(asked: str) -> None:
+    """A failure names each document whose differences are not the recorded ones. A new
+    difference is a regression of the guess or the step, unless a new sample document or a
+    corrected truth file explains it: then add its row to `ON_THE_CORPUS` with its cause, and
+    a made-up block for a cause not yet listed. A recorded difference gone is the guess
+    brought closer to the step: remove its row."""
+    documents = _documents()
+    assert len({name for name, _ in documents}) == len(documents)  # no name read twice
+    read = dict(documents)
+    found = {name: _differences(document, asked=asked) for name, document in read.items()}
     recorded: dict[str, Counter[tuple[str, str]]] = {name: Counter() for name in read}
     for name, side, printed, count, _ in ON_THE_CORPUS:
         if name in read:
