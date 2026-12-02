@@ -4,6 +4,36 @@ A local app that turns a scientific text into a faithful audiobook: the printed 
 
 ## Language
 
+### Layout
+
+**Running text**:
+The rows of a page the paragraph builder joins into paragraphs: neither furniture nor a figure's text.
+_Avoid_: prose rows, body rows
+
+**Figure text**:
+A figure's labels, ticks and caption rows, read with the figure and never joined with running text; which rows they are is decided once, before any row is joined (`layout.figure_text`, #1548).
+_Avoid_: figure rows, figure lines
+
+**Gutter figure**:
+A figure printed in a wide gutter and read as a column of its own between the two columns of text beside it, with the rows right after it as its labels and caption (#873, #938).
+_Avoid_: middle figure, gutter float
+
+**Column-top figure**:
+A figure that opens its column, with the rows lying on it read right after it as blocks of their own, never in the paragraph of the column before (#932).
+_Avoid_: top figure, header figure
+
+**Label**:
+A row of a gutter figure's text read into the figure's block: on the figure or close by it (#932, #945); the rows on a column-top figure are column-top labels and stay blocks of their own.
+_Avoid_: annotation, figure caption
+
+**Tick row**:
+A row of two or more pieces, each a gutter's width or more from the next: a plot's ticks, never a sentence's line (#933, #1044).
+_Avoid_: axis row, tick line
+
+**Contingent run**:
+A gutter figure's rows after a row that ends no sentence: they are its text only if the first of them, read as any other row, would set no paragraph aside, which the paragraph builder answers when it reaches them; ticks under the figure are its text whatever the answer (#958, #1044).
+_Avoid_: pending run, late run
+
 ### Text preparation
 
 **Listening script**:

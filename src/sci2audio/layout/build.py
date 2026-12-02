@@ -34,7 +34,7 @@ from sci2audio.layout.headings import find_headings
 from sci2audio.layout.inline_code import tag_inline_code
 from sci2audio.layout.language import choose_language
 from sci2audio.layout.lists import find_lists
-from sci2audio.layout.order import Element, Reading, by_rows, figures, reading_order
+from sci2audio.layout.order import Element, PageOrder, by_rows, figures, reading_order
 from sci2audio.layout.paragraphs import (
     Paragraphs,
     inline_mark,
@@ -109,7 +109,7 @@ def columns_per_page(
     read again, once captions and figures are known (#238).
 
     With `nested`, a page column cut again into columns inside it (#32) counts as the
-    columns found in it, as `Reading.nested` gives them (#866).
+    columns found in it, as `PageOrder.nested` gives them (#866).
     """
     settings = settings or LayoutSettings()
     doc = build_document(content, settings)
@@ -174,7 +174,7 @@ class _Layout:
 
     def read(
         self, page: Page, uncounted: frozenset[str] = frozenset()
-    ) -> tuple[Reading, dict[str, FurnitureRole]]:
+    ) -> tuple[PageOrder, dict[str, FurnitureRole]]:
         """The page's text and figures in reading order, and its furniture. Lines whose ids
         are `uncounted` are read but not counted for the page's columns (#238)."""
         lines = [line for line in page.lines if line.box and line.id not in self.furniture]
@@ -251,7 +251,7 @@ class _Layout:
             holds(line, element.box) for line in lines
         )
 
-    def _edges(self, reading: Reading) -> dict[int, tuple[float, float]]:
+    def _edges(self, reading: PageOrder) -> dict[int, tuple[float, float]]:
         """The left and right edge of the column each element is read in.
 
         Each band finds its own gutters, so one column's edges differ a little from band to

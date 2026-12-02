@@ -31,7 +31,8 @@ from sci2audio.core import (
 from sci2audio.layout import LayoutSettings, build_document
 from sci2audio.layout.build import _in_page_order, columns_per_page
 from sci2audio.layout.furniture import _is_stamp, _pages_near, _repeated, edges
-from sci2audio.layout.order import Element, Reading, reading_order
+from sci2audio.layout.order import Element, reading_order
+from sci2audio.layout.order import PageOrder as Reading
 from sci2audio.layout.split import kept
 
 LEFT, RIGHT, GUTTER = 70.0, 526.0, 16.0
