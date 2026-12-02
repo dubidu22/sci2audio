@@ -4,7 +4,8 @@
 {% from "_keys.html" import key with context %}
 {% from "_speed.html" import speed_field with context %}
 {% from "_download.html" import book_box with context %}
-{% block title %}{{ t('listen.title', name=document.name) }} · {{ t('common.app') }}{% endblock %}
+{#- the document's title, as on Prepare, so the tab keeps its name between the two (#1613) #}
+{% block title %}{{ t('listen.title', name=head.title) }} · {{ t('common.app') }}{% endblock %}
 {% block scripts %}{% if view %}<script src="/static/player.js" defer></script>{% endif %}{% endblock %}
 {% from "_listen_chapter.html" import sheet_chapter with context %}
 {% block view_class %} wide listen-view{% endblock %}

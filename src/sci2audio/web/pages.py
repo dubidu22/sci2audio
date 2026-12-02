@@ -572,7 +572,10 @@ def _shelf(
         )
         part = None if got is None else got.fraction
         if got is not None:
-            text = s("library.listened", n=_percent(part)) if part else s("library.not_started")
+            # the rounded number decides, as in the library's row: a few seconds of a long
+            # audiobook are 0 %, and that reads "Not started" in both places (#1613)
+            percent = _percent(part)
+            text = s("library.listened", n=percent) if percent else s("library.not_started")
         else:
             text = _state_text(s, key, got, left)
         recent.append(
