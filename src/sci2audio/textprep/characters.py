@@ -337,8 +337,9 @@ def _reads_as_letter(text: str, k: int, language: str) -> bool:
 
 @lru_cache(maxsize=256)
 def _without_dropped(text: str) -> tuple[str, tuple[int, ...]]:
-    """`text` without the lone accents this step drops, as `notation` judges them, and where
-    each of its characters stands in `text`."""
+    """`text` without the lone accents this step drops, judged on the text alone, without
+    other steps' readings (`dropped_at` without a language), and where each of its
+    characters stands in `text`."""
     kept = tuple(at for at in range(len(text)) if not dropped_at(text, at))
     return "".join(text[at] for at in kept), kept
 
