@@ -28,7 +28,7 @@ from sci2audio.app.playable import (
     read_record,
     write_record,
 )
-from sci2audio.app.reuse import MadeWith
+from sci2audio.app.reuse import BookVerdict, MadeWith, WholeBook, judge_whole_book, reading_order
 from sci2audio.output import BookInfo, OutputSettings
 from sci2audio.textprep import Category
 
@@ -291,3 +291,270 @@ def test_the_output_settings_kept_are_the_records_not_the_jobs() -> None:
     kept, output = MadeWith(raw).kept_settings(ASKED)
     assert kept.subtitles is True
     assert output == replace(OutputSettings(m4b=False), subtitles=True, chapter_pause=3.0)
+
+
+# ---- the whole book: what a run does with the earlier work of its book (#1527) ------------
+
+TITLES = ("Alpha", "Beta", "Gamma")
+THIS_RUN = MadeWith(made())
+OTHER_RUN = MadeWith(made(lambda data: data["settings"].update(speed=1.2)))
+NEWER_VOICE = MadeWith(made(lambda data: data.update(voice=["fake", "fake-2", "af_heart"])))
+READALONG = RecordedFile("book.readalong.json", 9, SHA)
+
+
+def files_of(index: int) -> tuple[RecordedFile, ...]:
+    return (RecordedFile(f"book - {index + 1:02} {TITLES[index]}.mp3", 9, SHA),)
+
+
+def earlier(
+    made_chapters: tuple[int, ...],
+    *,
+    complete: bool = True,
+    order: str = "book",
+    planned: tuple[int, ...] | None = None,
+    raw: dict[str, Any] | None = MADE,
+    fileless: tuple[int, ...] = (),
+) -> ChapterRecord:
+    """A record of the chapters `made_chapters` (one MP3 each) and `fileless` (no file of
+    their own, as in an audiobook of an M4B alone); version 1 for `raw=None`."""
+    chapters = [PlayableChapter(i, TITLES[i], i + 1, "f" * 64, files_of(i)) for i in made_chapters]
+    chapters += [PlayableChapter(i, TITLES[i], i + 1, "f" * 64) for i in fileless]
+    return ChapterRecord(
+        complete,
+        MADE_SHA256,
+        made_chapters + fileless if planned is None else planned,
+        tuple(chapters),
+        book=(READALONG,),
+        order=order,
+        made=copy.deepcopy(raw),
+    )
+
+
+def own_files(record: ChapterRecord) -> set[str]:
+    return {f.name for f in (*record.book, *(f for c in record.chapters for f in c.files))}
+
+
+def judge(
+    record: ChapterRecord | None,
+    chosen: tuple[int, ...],
+    *,
+    run: MadeWith = THIS_RUN,
+    this_book: bool = True,
+    owned: set[str] | None = None,
+    overwrite: bool = False,
+    keep: bool = False,
+    whole: bool = False,
+) -> WholeBook:
+    if owned is None:
+        owned = own_files(record) if record is not None else set()
+    return judge_whole_book(
+        record,
+        run,
+        chosen,
+        this_book=this_book,
+        owned=owned,
+        overwrite=overwrite,
+        keep_settings=keep,
+        whole=whole,
+    )
+
+
+FRESH = WholeBook(BookVerdict.FRESH)
+REPLACE = WholeBook(BookVerdict.REPLACE)
+FINISHED = WholeBook(BookVerdict.FINISHED)
+RESUME = WholeBook(BookVerdict.RESUME)
+
+
+def resume(*chapters: int) -> WholeBook:
+    return WholeBook(BookVerdict.RESUME, chapters)
+
+
+def add(*chapters: int) -> WholeBook:
+    return WholeBook(BookVerdict.ADD, chapters)
+
+
+@pytest.mark.parametrize(
+    ("record", "chosen", "kwargs", "expected"),
+    [
+        # no record
+        (None, (0, 1), {}, FRESH),
+        (None, (1, 0), {"keep": True, "whole": True}, FRESH),
+        (None, (0, 1), {"overwrite": True}, REPLACE),
+        # another book's record: its files are any other files
+        (earlier((0,)), (0, 1), {"this_book": False}, FRESH),
+        (earlier((0,)), (0, 1), {"this_book": False, "run": OTHER_RUN}, FRESH),
+        (earlier((0,), raw=None), (0, 1), {"this_book": False}, FRESH),
+        (earlier((2, 0), order="chosen"), (0, 1), {"this_book": False}, FRESH),
+        (earlier((0,)), (0, 1), {"this_book": False, "overwrite": True}, REPLACE),
+        # version 1, with nothing of it still the job's own, or replaced
+        (earlier((0,), raw=None), (0, 1), {"owned": set()}, FINISHED),
+        (earlier((0,), raw=None, complete=False), (0, 1), {"owned": set()}, RESUME),
+        (earlier((0,), raw=None), (0, 1), {"overwrite": True}, REPLACE),
+        # an unfinished run under the same settings: the chapters made and the chosen ones
+        (earlier((0,), complete=False), (1, 2), {}, resume(0, 1, 2)),
+        (earlier((0, 2), complete=False), (1,), {}, resume(0, 1, 2)),
+        (earlier((0, 1), complete=False), (0,), {}, resume(0, 1)),
+        (earlier((0, 1), complete=False), (0, 1), {"keep": True}, resume(0, 1)),
+        (earlier((), complete=False), (0, 1), {}, RESUME),
+        # ... read in the order chosen, the same chapters again
+        (earlier((2,), complete=False, order="chosen", planned=(2, 0)), (2, 0), {}, RESUME),
+        # a finished audiobook with nothing to add
+        (earlier((0, 1)), (0, 1), {}, FINISHED),
+        (earlier((0, 1)), (1,), {}, FINISHED),
+        (earlier((0, 1)), (), {}, FINISHED),
+        (earlier((0, 1)), (0, 1), {"keep": True}, FINISHED),
+        (earlier((2, 0), order="chosen"), (2, 0), {}, FINISHED),
+        # ... and with something to add, in printed order
+        (earlier((0,)), (2,), {}, add(0, 2)),
+        (earlier((0, 2)), (1,), {}, add(0, 1, 2)),
+        (earlier((1,)), (0, 1, 2), {"keep": True}, add(0, 1, 2)),
+        # overwrite: whatever the record says
+        (earlier((0,)), (0, 1), {"overwrite": True}, REPLACE),
+        (earlier((0,)), (0, 1), {"overwrite": True, "run": OTHER_RUN}, REPLACE),
+        (earlier((2, 0), order="chosen"), (0, 1), {"overwrite": True}, REPLACE),
+        (earlier((0,), complete=False), (1,), {"overwrite": True, "keep": True}, REPLACE),
+        # no file still the job's own: nothing is taken, so nothing is compared
+        (earlier((0,)), (0, 1), {"owned": set()}, FINISHED),
+        (earlier((0,)), (0, 1), {"owned": {"book.readalong.json"}, "run": OTHER_RUN}, FINISHED),
+        (earlier((0,), complete=False), (2, 0), {"owned": set(), "run": OTHER_RUN}, RESUME),
+        (earlier((2, 0), order="chosen"), (0, 1), {"owned": set()}, FINISHED),
+        # a chapter counts as made only with all its files still the job's own
+        (earlier((0, 1)), (0, 1), {"owned": {"book - 01 Alpha.mp3"}}, add(0, 1)),
+        # an audiobook of an M4B alone: its chapters have no file of their own
+        (earlier((), fileless=(0, 1)), (0, 1), {}, FINISHED),
+        (earlier((), fileless=(0, 1)), (0, 1), {"run": OTHER_RUN}, FINISHED),
+        # ... the finished check takes it whole, comparing it all the same
+        (earlier((), fileless=(0, 1)), (0, 1), {"whole": True}, add(0, 1)),
+        (earlier((), fileless=(0, 1)), (), {"whole": True}, FINISHED),
+        (earlier((), fileless=(1, 0), order="chosen"), (1, 0), {"whole": True}, FINISHED),
+        (earlier((), fileless=(0,), complete=False), (0,), {"whole": True}, resume(0)),
+        (earlier((0, 1)), (0, 1), {"whole": True}, FINISHED),
+        (earlier((0,)), (0, 1), {"whole": True}, add(0, 1)),
+    ],
+)
+def test_the_whole_book_judgement(
+    record: ChapterRecord | None,
+    chosen: tuple[int, ...],
+    kwargs: dict[str, Any],
+    expected: WholeBook,
+) -> None:
+    assert judge(record, chosen, **kwargs) == expected
+
+
+PRINTED_ORDER = (
+    "chapters are added only to an audiobook read in printed order, and this one is read in "
+    "the order chosen; choose to replace them"
+)
+SPEED_CHANGED = (
+    "the chapters made so far were made with other settings (settings speed: 1.0, now 1.2); "
+    "keep the settings they were made with, or choose to replace them all"
+)
+VOICE_NOT_MATCHED = (
+    "the chapters made so far cannot be matched: voice: fake, fake-1, af_heart, now fake, "
+    "fake-2, af_heart; choose to replace them"
+)
+
+
+@pytest.mark.parametrize(
+    ("record", "chosen", "kwargs", "expected"),
+    [
+        # version 1, with a chapter still the job's own
+        (earlier((0,), raw=None), (0, 1), {}, (OutputExistsError, EARLIER_VERSION)),
+        (earlier((0,), raw=None), (0, 1), {"keep": True}, (OutputExistsError, EARLIER_VERSION)),
+        (
+            earlier((0,), raw=None, complete=False),
+            (0,),
+            {},
+            (OutputExistsError, EARLIER_VERSION),
+        ),
+        (
+            earlier((), raw=None, fileless=(0,)),
+            (0,),
+            {"whole": True},
+            (OutputExistsError, EARLIER_VERSION),
+        ),
+        # other settings, not kept and kept
+        (earlier((0,)), (0, 1), {"run": OTHER_RUN}, (SettingsChangedError, SPEED_CHANGED)),
+        (
+            earlier((0,), complete=False),
+            (0,),
+            {"run": OTHER_RUN},
+            (SettingsChangedError, SPEED_CHANGED),
+        ),
+        (
+            earlier((0,)),
+            (0, 1),
+            {"run": NEWER_VOICE, "keep": True},
+            (OutputExistsError, VOICE_NOT_MATCHED),
+        ),
+        (
+            earlier((), fileless=(0, 1)),
+            (0, 1),
+            {"run": OTHER_RUN, "whole": True},
+            (SettingsChangedError, SPEED_CHANGED),
+        ),
+        # settings are compared before the order
+        (
+            earlier((2, 0), order="chosen"),
+            (0, 2),
+            {"run": OTHER_RUN},
+            (SettingsChangedError, SPEED_CHANGED),
+        ),
+        # read in the order chosen, on either side
+        (earlier((2, 0), order="chosen"), (0, 2), {}, (OutputExistsError, PRINTED_ORDER)),
+        (earlier((2, 0), order="chosen"), (2, 0, 1), {}, (OutputExistsError, PRINTED_ORDER)),
+        (earlier((2, 0), order="chosen"), (2,), {}, (OutputExistsError, PRINTED_ORDER)),
+        (earlier((0,)), (2, 0), {}, (OutputExistsError, PRINTED_ORDER)),
+        (earlier((0, 2)), (2, 0), {"keep": True}, (OutputExistsError, PRINTED_ORDER)),
+        (
+            earlier((2,), complete=False, order="chosen", planned=(2, 0)),
+            (2,),
+            {},
+            (OutputExistsError, PRINTED_ORDER),
+        ),
+        (
+            earlier((), fileless=(1, 0), order="chosen"),
+            (0, 1),
+            {"whole": True},
+            (OutputExistsError, PRINTED_ORDER),
+        ),
+    ],
+)
+def test_the_whole_book_judgement_refuses_in_todays_words(
+    record: ChapterRecord,
+    chosen: tuple[int, ...],
+    kwargs: dict[str, Any],
+    expected: tuple[type[Exception], str],
+) -> None:
+    with pytest.raises(OutputExistsError) as raised:
+        judge(record, chosen, **kwargs)
+    assert (type(raised.value), str(raised.value)) == expected
+
+
+def test_the_settings_refusal_carries_both_made_with_records() -> None:
+    record = earlier((0,))
+    with pytest.raises(SettingsChangedError) as raised:
+        judge(record, (0, 1), run=OTHER_RUN)
+    assert raised.value.old is record.made
+    assert raised.value.new is OTHER_RUN.raw
+    assert raised.value.changes == ["settings speed: 1.0, now 1.2"]
+
+
+@pytest.mark.parametrize(
+    ("chosen", "order"),
+    [((), "book"), ((1,), "book"), ((0, 2), "book"), ((2, 0), "chosen"), ((0, 2, 1), "chosen")],
+)
+def test_the_order_read_is_printed_unless_the_choice_says_otherwise(
+    chosen: tuple[int, ...], order: str
+) -> None:
+    assert reading_order(chosen) == order
+
+
+def test_a_chapter_counts_as_made_only_with_every_file_of_it_still_the_jobs_own() -> None:
+    mp3, srt = "book - 01 Alpha.mp3", "book - 01 Alpha.srt"
+    files = (RecordedFile(mp3, 9, SHA), RecordedFile(srt, 9, SHA))
+    alpha = PlayableChapter(0, "Alpha", 1, "f" * 64, files)
+    record = ChapterRecord(True, MADE_SHA256, (0,), (alpha,), made=made())
+    assert judge(record, (0, 1), owned={mp3, srt}) == add(0, 1)
+    assert judge(record, (0, 1), owned={mp3}) == FINISHED
+    assert judge(record, (0, 1), owned={srt}, run=OTHER_RUN) == FINISHED

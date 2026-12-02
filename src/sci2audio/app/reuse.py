@@ -19,14 +19,23 @@ The view answers, each as the code that read the raw data did:
 - the book's details and output settings for the book builder (`book_details`);
 - what differs from another made-with record (`changes`, `settings_changed`).
 
+The whole-book judgement (`judge_whole_book`, #1527) says over plain values what a run does
+with the earlier work of its book: starts fresh, resumes an unfinished run, adds chapters to
+a finished audiobook, finds the finished audiobook with nothing to add, replaces it all, or
+refuses in today's words. The audio job and the finished check of `convert --with-script`
+both ask it, each in its own sequence, before the script is prepared.
+
 No file access here: reading and writing the chapter record stay in `playable.py`, and
-whatever needs the output folder stays with the jobs.
+whatever needs the output folder (which recorded files are still as written, the version 1
+guess at the book by its file names) stays with the jobs and is handed in as values.
 """
 
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
+from enum import Enum
 from typing import Any
 
 from sci2audio.app.job import (
@@ -47,6 +56,10 @@ EARLIER_VERSION = (
 )
 UNREADABLE_SETTINGS = (
     "the settings the chapters made so far were made with cannot be read; choose to replace them"
+)
+PRINTED_ORDER_ONLY = (
+    "chapters are added only to an audiobook read in printed order, and this one is read in "
+    "the order chosen; choose to replace them"
 )
 
 
@@ -169,3 +182,84 @@ class MadeWith:
         if self.raw is None:
             raise OutputExistsError(EARLIER_VERSION)
         return self.raw
+
+
+class BookVerdict(Enum):
+    """What a run does with the earlier work of its book (#1527)."""
+
+    FRESH = "fresh"  # no earlier work of this book: no record, or another book's
+    RESUME = "resume"  # this book's unfinished run
+    ADD = "add"  # this book's finished audiobook, with chapters to add (#726)
+    FINISHED = "finished"  # this book's finished audiobook, with nothing to add (D-163)
+    REPLACE = "replace"  # every chapter made anew (`overwrite`)
+
+
+@dataclass(frozen=True)
+class WholeBook:
+    """The whole-book verdict, and the chapters the run makes in place of the chosen ones:
+    those made so far and the chosen ones, in printed order (#726); None: the chosen ones."""
+
+    verdict: BookVerdict
+    chapters: tuple[int, ...] | None = None
+
+
+def reading_order(chosen: Sequence[int]) -> str:
+    """The order the chapters are read in, as the chapter record keeps it: "book" (printed
+    order) unless the person chose another (#119)."""
+    return "book" if list(chosen) == sorted(chosen) else "chosen"
+
+
+def judge_whole_book(
+    record: ChapterRecord | None,
+    made: MadeWith,
+    chosen: Sequence[int],
+    *,
+    this_book: bool,
+    owned: Collection[str],
+    overwrite: bool,
+    keep_settings: bool,
+    whole: bool,
+) -> WholeBook:
+    """What a run made with `made` does with the earlier work `record` notes, when the
+    chapters `chosen` are to be read in the order given; raises OutputExistsError (or its
+    SettingsChangedError) with today's words when the run cannot go on without `overwrite`.
+
+    `this_book`: the record is of this run's book (`MadeWith.same_book`, or the guess by
+    file names for a version 1 record); another book's adds nothing, and its files are
+    any other files. `owned`: the names of the recorded files still in the output folder as
+    the job wrote them; a chapter counts as made when it has files and all of them are such.
+    `keep_settings`: the run keeps the settings the chapters were made with, so what still
+    differs is what keeping cannot bring back (the voice's version).
+
+    `whole`: the asker takes the earlier audiobook whole or not at all (the finished check,
+    which vouches for its files itself), so it is compared with this run even when no
+    chapter of it counts as made, as with an audiobook of an M4B alone. The audio job takes
+    chapters one by one: a record none of whose chapters it can take is neither compared
+    nor added to, and which of its files are the job's own is not this judgement's."""
+    if overwrite:
+        return WholeBook(BookVerdict.REPLACE)
+    if record is None or not this_book:
+        return WholeBook(BookVerdict.FRESH)
+    own = set(owned)
+    made_so_far = {c.index for c in record.chapters if c.files and {f.name for f in c.files} <= own}
+    nothing_to_add = WholeBook(BookVerdict.FINISHED if record.complete else BookVerdict.RESUME)
+    if not made_so_far and not whole:
+        return nothing_to_add
+    earlier = MadeWith.of(record)
+    if not earlier.known:
+        raise OutputExistsError(EARLIER_VERSION)
+    if record.settings != made.key:
+        if keep_settings:
+            changes = "; ".join(earlier.changes(made))
+            raise OutputExistsError(
+                f"the chapters made so far cannot be matched: {changes}; choose to replace them"
+            )
+        raise earlier.settings_changed(made)
+    if record.order == "chosen" or reading_order(chosen) == "chosen":
+        if tuple(chosen) != record.planned:
+            raise OutputExistsError(PRINTED_ORDER_ONLY)
+        return nothing_to_add
+    if record.complete and set(chosen) <= made_so_far:
+        return nothing_to_add
+    union = tuple(sorted({*chosen, *made_so_far}))
+    return WholeBook(BookVerdict.ADD if record.complete else BookVerdict.RESUME, union)
