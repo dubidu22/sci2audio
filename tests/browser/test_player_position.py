@@ -19,9 +19,10 @@ from test_player import (
 )
 
 from conftest import Live, SlowFetch, check_axe, inside, serve, tab_key
+from sci2audio.app.audiobook import TIME_TOLERANCE
 from sci2audio.output import read_readalong
 from sci2audio.web.audiobook import audiobook_of
-from sci2audio.web.player import POSITION, TIME_TOLERANCE
+from sci2audio.web.player import POSITION
 
 
 def wait_until_saved(page: Page, live: Live, document: str, time: float) -> None:

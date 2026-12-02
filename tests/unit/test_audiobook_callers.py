@@ -30,12 +30,13 @@ from fastapi.testclient import TestClient
 from web_helpers import ORIGIN, book_folder, wait
 from web_helpers import offline as offline
 
+import sci2audio.app.audiobook as module
 import sci2audio.web
-import sci2audio.web.audiobook as module
 from sci2audio import __version__
 from sci2audio.app import JobCancelledError, load_settings
+from sci2audio.app.audiobook import Position
 from sci2audio.web.audiobook import Audiobooks
-from sci2audio.web.player import Position, write_position
+from sci2audio.web.player import write_position
 
 pytestmark = pytest.mark.usefixtures("offline")
 

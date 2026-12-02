@@ -30,9 +30,9 @@ from web_helpers import (
     program,
 )
 
+from sci2audio.app.audiobook import AUDIO_RECORD, DOCUMENT_RECORD
 from sci2audio.app.captures import CAPTURES, MARKERS
 from sci2audio.web import create_app
-from sci2audio.web.player import AUDIO_RECORD, DOCUMENT_RECORD
 
 pytestmark = pytest.mark.usefixtures("offline")
 

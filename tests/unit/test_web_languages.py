@@ -37,12 +37,12 @@ from web_helpers import (
 )
 
 import sci2audio.web
-from sci2audio.app import updates
+from sci2audio.app import audiobook, updates
 from sci2audio.app.settings import LETTER_PACES
 from sci2audio.textprep import BUILT_IN_STEPS as BUILT_IN
 from sci2audio.textprep import Category
 from sci2audio.voices import PACKS, VOICES, download_plan
-from sci2audio.web import audiobook, exports, i18n, library, pages, player, server, window
+from sci2audio.web import exports, i18n, library, pages, player, server, window
 from sci2audio.web.api import REDIRECTS, plan_hosts
 from sci2audio.web.config import HOST
 from sci2audio.web.i18n import (

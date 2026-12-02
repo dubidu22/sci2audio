@@ -64,6 +64,7 @@ from sci2audio.app import (
     own_warnings_only,
     script_files,
 )
+from sci2audio.app.audiobook import Audiobook, audiobook_in
 from sci2audio.app.chunks import CHUNKS, cache_size
 from sci2audio.app.pictures import keep_pictures
 from sci2audio.app.projects import project_work_folder
@@ -102,8 +103,6 @@ from sci2audio.voices.download import Fetch
 
 if TYPE_CHECKING:
     from _typeshed import SupportsWrite
-
-    from sci2audio.web.audiobook import Audiobook
 
 PROG = "sci2audio"
 
@@ -1209,8 +1208,6 @@ def run_listen_command(args: argparse.Namespace, env: CliEnv) -> Exit:
     file's output folder or the file's own folder. Nothing is taken from a path written in
     a file, and the server serves these two folders read-only (D-295). FILE itself goes to
     the server too, read only for the player's figures (#580)."""
-    from sci2audio.web.audiobook import audiobook_of
-
     source = _source(args.file)
     work = _work_folder(args, env, source).absolute()
     folder = args.output
@@ -1223,7 +1220,7 @@ def run_listen_command(args: argparse.Namespace, env: CliEnv) -> Exit:
         raise CliError(
             f"{source}: cannot be read ({error.strerror or error})", Exit.UNREADABLE
         ) from error
-    problem = _listen_problem(audiobook_of(work, document, [folder]), document)
+    problem = _listen_problem(audiobook_in(work, document, folder), document)
     if problem is not None:
         message, code = _LISTEN_ERRORS.get(problem, _LISTEN_ERRORS["listen.broken"])
         raise CliError(message.format(name=source.name, work=work, folder=folder), code)

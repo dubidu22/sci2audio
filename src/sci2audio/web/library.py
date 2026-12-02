@@ -138,25 +138,6 @@ def read_about(work: Path) -> About | None:
 # ---- the audiobook and how far it was heard -----------------------------------------------
 
 
-@dataclass(frozen=True)
-class Heard:
-    """A document's audiobook as the library shows it: its length, how far the person
-    listened (None: never started, or the record is for another audiobook), whether the
-    Listen page offers to continue from there (`continued_position`'s condition), and for
-    a book with no `audio.json` yet its chapters ready and planned (#1066)."""
-
-    duration: float
-    time: float | None
-    resume: bool = False
-    chapters: tuple[int, int] | None = None
-
-    @property
-    def fraction(self) -> float | None:
-        if self.time is None or self.duration <= 0:
-            return None
-        return min(1.0, max(0.0, self.time / self.duration))
-
-
 def position_age(work: Path) -> float:
     """When the position was last kept (a file time), 0 when there is none."""
     try:

@@ -737,7 +737,7 @@ def test_a_record_without_plugins_has_no_plugin_key(tmp_path: Path) -> None:
 
 def test_records_with_and_without_plugins_load_in_the_player(tmp_path: Path) -> None:
     """The 1.4.0 player reads named fields only, so the new key is safe both ways (#669)."""
-    from sci2audio.web.player import audio_record_of
+    from sci2audio.app.audiobook import audio_record_of
 
     source = small_pdf(tmp_path, "Salt & pepper are on the table.")
     run(source, tmp_path, FakeVoice(), steps=plugin_steps())
