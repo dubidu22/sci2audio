@@ -7,7 +7,9 @@ over a document, each step reads every block with the edits the other steps acce
 (removals cut out, replacements shown as their words) and proposes its edits again. Wherever
 its edits there differ from its own accepted edits of the first round, a second round would
 change the block: a disagreement, with its block, its span on the printed text, the step,
-and the other steps whose edits stand there.
+and the other steps involved. A step reads its own text as printed, so what it would read
+differently over its own words (#1355) is a second run's question (`scripts/second_run.py`),
+not this one's.
 
 A step's view is the script of the other steps' accepted edits (`core.apply_edits`), and
 positions go between it and the printed text through that script's pieces, each of which
@@ -59,8 +61,11 @@ from sci2audio.textprep import (
 class Disagreement:
     """Where a step's edits on its view of a block differ from its first-round edits: the
     span on the printed text, what the step read there in the first round (`was`) and what it
-    would read in a second round (`would_be`), both over its view, and the other steps whose
-    accepted edits lie there (touching or overlapping it, else the nearest in the block)."""
+    would read in a second round (`would_be`), both over its view, and the other steps
+    involved (`others`): those whose accepted edits, applied alone, make the step disagree
+    there too, which may stand in another block (a note the links step empties, a reference
+    list the reference-list step removes); where no one step does, those whose edits in the
+    block touch or overlap the span, else lie nearest to it."""
 
     step: str
     others: tuple[str, ...]
@@ -96,8 +101,7 @@ class SettleReport:
 
     def pairs(self) -> Counter[tuple[str, str]]:
         """How often each step disagrees beside each other step: (the step that would read
-        differently, the step whose edit stands there; "" where no other step edited the
-        block)."""
+        differently, another step involved; "" where none is found)."""
         return Counter(
             (found.step, other) for found in self.disagreements for other in found.others or ("",)
         )
@@ -131,23 +135,27 @@ def settle_check(
         and step.category not in switched_off
         and step.stage is not Stage.MOVE
     ]
+    by_step: dict[str, list[Edit]] = {}
+    for edit in first.accepted:
+        if edit.kind is not EditKind.MOVE:
+            by_step.setdefault(edit.step, []).append(edit)
     extra_round = 0.0
     found: list[Disagreement] = []
     problems: list[str] = []
     for step in checked:
         started = perf_counter()
-        others = [
-            edit
-            for edit in first.accepted
-            if edit.step != step.id and edit.kind is not EditKind.MOVE
-        ]
+        others = [edit for other, edits in by_step.items() if other != step.id for edit in edits]
         view = _View(document, others)
         second = run_steps(view.document, context, [step], switched_off)
         extra_round += perf_counter() - started
         if second.problems:
             problems += [f"{problem.step}: {problem.message}" for problem in second.problems]
             continue
-        found += _compared(step.id, first, second, view, claimed)
+        mine = _compared(step.id, first, second, view, claimed)
+        if mine:
+            alone = {other: edits for other, edits in by_step.items() if other != step.id}
+            mine = _attributed(step, mine, first, alone, context, switched_off, claimed)
+        found += mine
     return SettleReport(
         tuple(found),
         len(document.blocks),
@@ -156,6 +164,41 @@ def settle_check(
         extra_round,
         tuple(problems),
     )
+
+
+def _attributed(
+    step: TextStep,
+    found: Sequence[Disagreement],
+    first: StepRun,
+    alone: Mapping[str, Sequence[Edit]],
+    context: StepContext,
+    switched_off: Collection[Category],
+    claimed: Mapping[int, str],
+) -> list[Disagreement]:
+    """The disagreements with the other steps that cause them: each other step's accepted
+    edits applied alone, the step run again, and the steps whose view makes it disagree at a
+    span that touches or overlaps the disagreement's. Not timed: the measurement of a second
+    round is the round itself, this is only its explanation."""
+    caused: dict[str, list[Span]] = {}
+    for other, edits in alone.items():
+        view = _View(first.document, edits)
+        second = run_steps(view.document, context, [step], switched_off)
+        if not second.problems:
+            spans = [each.span for each in _compared(step.id, first, second, view, claimed)]
+            caused[other] = spans
+    attributed = []
+    for each in found:
+        causes = tuple(
+            other
+            for other, spans in caused.items()
+            if any(_touch(span, each.span) for span in spans)
+        )
+        attributed.append(replace(each, others=causes) if causes else each)
+    return attributed
+
+
+def _touch(a: Span, b: Span) -> bool:
+    return a.block == b.block and a.start <= b.end and b.start <= a.end
 
 
 def _compared(

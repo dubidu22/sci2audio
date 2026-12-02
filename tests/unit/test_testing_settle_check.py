@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from sci2audio.core import BlockKind, Span
+from sci2audio.core import Block, BlockKind, Span
 from sci2audio.testing import SettleReport, make_document, settle_check
 from sci2audio.textprep import BUILT_IN_STEPS, StepContext, run_steps
 
@@ -62,6 +62,23 @@ def test_a_known_second_run_issue_is_reported_with_its_block_span_and_two_steps(
     assert (found.was, found.would_be) == (" / ", " and ")
     assert report.changed_blocks == frozenset({1})
     assert report.pairs() == {("slashes", "citations"): 1}
+
+
+def test_the_other_step_is_named_where_its_edit_stands_in_another_block() -> None:
+    """The links step leaves out a note that is only a link; read without it, the footnotes
+    step finds no note for the mark "4" and would leave the mark in."""
+    document = make_document(
+        [
+            (BlockKind.PARAGRAPH, "The service is described online.4 It works."),
+            Block(BlockKind.FOOTNOTE, "4 https://example.org/service", label="4"),
+        ],
+        tags={0: [(32, 33, "sup")]},
+    )
+
+    (found,) = settle_check(document, EN).disagreements
+
+    assert (found.step, found.others, found.span) == ("footnotes", ("links",), Span(0, 32, 33))
+    assert (found.was, found.would_be) == ("", "4")
 
 
 def test_the_check_times_both_rounds() -> None:
@@ -151,7 +168,7 @@ def corpus_report(reports: dict[str, SettleReport]) -> list[str]:
         f"blocks a second round would change: {changed} of {blocks}",
         f"disagreements: {found}",
         f"first round: {first:.2f} s, extra round: {extra:.2f} s ({extra / first:.2f}x)",
-        "pairs (step that would read differently / step whose edit stands there):",
+        "pairs (step that would read differently / other step involved, count):",
         *(f"  {count:5d}  {step} / {other or '-'}" for (step, other), count in pairs.most_common()),
         "per sample (changed blocks of blocks, first round s, extra round s):",
     ]
