@@ -316,37 +316,45 @@ def _text_columns(
 
     A figure in a wide gutter leaves white on each side of it, so it is read as a column of
     its own between its neighbours (#873), but it is no column of text (#895). A column
-    between two others that holds a figure counts only if its lines, without its labels,
-    are a column; a caption alone is not. A label is a line on the figure or within
-    `float_gap` of it (a plot's ticks print just outside its frame) that does not fill the
-    column (`full_line` of what it holds): running text set on a shaded box fills it
-    (#916). Rules and marks
-    (`geometry.minor`, an underline) are no figure. The first and last columns always
-    count: a figure filling one of them still stands in a column of the page."""
+    between two others that holds a figure counts only if its lines, without its labels
+    (`_figure_labels`), are a column; a caption alone is not. The first and last columns
+    always count: a figure filling one of them still stands in a column of the page."""
     columns = _columns(band, cuts)
-    reach = settings.float_gap * size
-    mark, thin = settings.mark_height * size, settings.line_width * size
     count = 0
     for k, column in enumerate(columns):
-        inner = 0 < k < len(columns) - 1
-        shown = [
-            _grown(e.box, reach)
-            for e in column
-            if inner and e.graphics and not minor([boxed(g) for g in e.graphics], mark, thin)
-        ]
-        if not shown:
+        labels = _figure_labels(column, size, settings) if 0 < k < len(columns) - 1 else None
+        if labels is None:
             count += 1
             continue
-        # what the column holds spans it: its gutters may start inside its lines (#873)
-        span = max(e.box.x1 for e in column) - min(e.box.x0 for e in column)
-        full = settings.full_line * span
-        lines = [
-            e
-            for e in column
-            if e.line and (e.box.x1 - e.box.x0 >= full or not any(_on(e.box, box) for box in shown))
-        ]
+        lines = [e for e in column if e.line and id(e) not in labels]
         count += _is_column(lines, width, settings)
     return count
+
+
+def _figure_labels(column: list[Element], size: float, settings: LayoutSettings) -> set[int] | None:
+    """The column's lines that are a figure's labels, by id; None if it holds no figure. A
+    label is a line on the figure or within `float_gap` of it (a plot's ticks print just
+    outside its frame) that does not fill the column (`full_line` of what it holds): running
+    text set on a shaded box fills it (#916). Rules and marks (`geometry.minor`, an
+    underline) are no figure. A function of its own so the label rules can be measured
+    against each other (`sci2audio.testing.labels`, #1547)."""
+    reach = settings.float_gap * size
+    mark, thin = settings.mark_height * size, settings.line_width * size
+    shown = [
+        _grown(e.box, reach)
+        for e in column
+        if e.graphics and not minor([boxed(g) for g in e.graphics], mark, thin)
+    ]
+    if not shown:
+        return None
+    # what the column holds spans it: its gutters may start inside its lines (#873)
+    span = max(e.box.x1 for e in column) - min(e.box.x0 for e in column)
+    full = settings.full_line * span
+    return {
+        id(e)
+        for e in column
+        if e.line and e.box.x1 - e.box.x0 < full and any(_on(e.box, box) for box in shown)
+    }
 
 
 def _on(box: Box, figure: Box) -> bool:
