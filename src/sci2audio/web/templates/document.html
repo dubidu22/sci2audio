@@ -120,7 +120,9 @@
         </div>
         {% if category.total %}
         <details class="examples">
-          <summary>{{ icon('chev', 's') }}<span>{{ t('check.category_changes', label=category.label, n=category.total) }}</span></summary>
+          {#- the kind's name stands on the switch above: here it is for a screen reader only,
+              so each line still says whose changes it opens (#1587) #}
+          <summary>{{ icon('chev', 's') }}<span>{{ t('check.category_show', n=category.total) }}<span class="name-sr">: {{ category.label }}</span></span></summary>
           {% if category.total > category.rows|length %}<p class="hint">{{ t('check.more', shown=category.rows|length, total=category.total) }}</p>{% endif %}
           {#- each step's reason is its own English sentence and mostly repeats the two text
               columns: the report has it, the table names the report (#1512) #}

@@ -273,6 +273,11 @@ def test_plurals(language: str, one: str, many: str) -> None:
     assert s("check.category_changes", label="X", n=1) == one
     assert s("check.category_changes", label="X", n=2) == many
     assert s("check.category_changes", label="X", n=0).startswith("X: 0")
+    shown = {
+        "en": ("Show 1 change", "Show 2 changes"),
+        "de": ("1 Änderung zeigen", "2 Änderungen zeigen"),
+    }
+    assert (s("check.category_show", n=1), s("check.category_show", n=2)) == shown[language]
 
 
 def test_numbers_and_sizes() -> None:

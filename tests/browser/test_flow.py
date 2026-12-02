@@ -72,7 +72,7 @@ def test_the_main_flow(signed_in: Page, live: Live) -> None:
     expect(page.locator("#make")).to_have_attribute("aria-disabled", "true")
     expect(page.locator("#make-note")).to_have_text("Set up the voice first.")
     check_axe(page, "document with its report, voice missing")
-    page.get_by_text(re.compile(r"^Citations: author-year .*: 1 change$")).click()
+    page.get_by_text(re.compile(r"^Show 1 change: Citations: author-year ")).click()
     expect(page.get_by_role("cell", name="(Smith, 2020)", exact=True)).to_be_visible()
     check_axe(page, "document with a list of changes open")
 
