@@ -41,7 +41,6 @@ from sci2audio.core import (
     CaptureType,
     Document,
     SourceFormat,
-    Span,
     SpanError,
 )
 from sci2audio.output import BookKind
@@ -78,18 +77,20 @@ from sci2audio.web.i18n import (
     strings_of,
 )
 from sci2audio.web.jobs import BoardBusyError, JobKind, JobRecord, JobState
-from sci2audio.web.markers import anchor_of, finder, locate, same_sentence
+from sci2audio.web.markers import finder, same_sentence
+from sci2audio.web.placing import place
 from sci2audio.web.player import (
     Bounds,
     PlayerError,
     Position,
+    SentenceMap,
     audiobook_file,
+    audiobook_sentences,
     chapter_index,
     chapter_place,
     current_audiobook,
     load_document,
     recorded_folder,
-    sentence_starts,
     whole_book,
 )
 from sci2audio.web.project import read_project
@@ -536,10 +537,10 @@ def save_position(state: State, document_id: str, given: models.PositionIn) -> N
     if given.index is not None and given.within is not None:
         # the page's own chapter (#726, D-909): a chapter added before it since the page
         # was drawn moved it, not the time inside it
-        place = chapter_place(document.work, given.index)
-        if place is None or place >= len(starts):
+        moved_to = chapter_place(document.work, given.index)
+        if moved_to is None or moved_to >= len(starts):
             raise ApiError(422, "no-such-time", "the audiobook has no such chapter")
-        chapter, time = place, starts[place] + given.within
+        chapter, time = moved_to, starts[moved_to] + given.within
     # the place kept at the end of a chapter's file can lie a frame's padding past the
     # chapter's end (#779): it is kept as that end
     position = bounds.settled(Position(chapter, time))
@@ -567,17 +568,8 @@ class _Book:
     """A document's audiobook as the captures see it."""
 
     listening: Listening
-    document: Document
-    spans: list[Span]
     stamp: str
-    firsts: list[int]  # each chunk's sentence, by its first piece (#480)
-
-    def sentence(self, chunk: int) -> Span:
-        """The whole sentence chunk `chunk` is a piece of: from its first piece's start to its
-        last piece's end (#480). A sentence that was not cut is its one chunk's span."""
-        first = self.firsts[chunk]
-        group = [n for n in range(first, len(self.spans)) if self.firsts[n] == first]
-        return Span(self.spans[first].block, self.spans[first].start, self.spans[group[-1]].end)
+    sentences: SentenceMap  # the document's sentences in this audiobook (#480, #1540)
 
 
 def _book(state: ServerState, document_id: str) -> _Book:
@@ -609,13 +601,13 @@ def _document_or_none(listening: Listening) -> Document | None:
 
 def _book_of(listening: Listening) -> _Book:
     try:
-        located = current_audiobook(listening.work, listening.document, listening.folders).located
-        document = load_document(listening.work)
+        sentences, located = audiobook_sentences(
+            listening.work, listening.document, listening.folders
+        )
         stamp = located.stamp
     except (PlayerError, OSError) as error:
         raise ApiError(404, "not-found", f"{listening.name} has no audiobook") from error
-    spans = [chunk.span for chunk in located.readalong.chunks]
-    return _Book(listening, document, spans, stamp, sentence_starts(located.readalong, document))
+    return _Book(listening, stamp, sentences)
 
 
 # ---- captures (#397, ADR-008) -----------------------------------------------------------------
@@ -637,32 +629,19 @@ _CAPTURE_STATUS = {
 }
 
 
-def _capture_chunk(book: _Book, capture: Capture) -> tuple[int | None, str]:
-    """Where this audiobook shows the capture: its sentence's first chunk, and the state."""
-    ((_, chunk, state),) = locate([capture], lambda c: c.anchor, book.document, book.spans)
-    return (None if chunk is None else book.firsts[chunk]), state
-
-
 def _capture_on(
     book: _Book, chunk: int | None, kind: CaptureType, captures: list[Capture]
 ) -> Capture | None:
     """The capture of `kind` shown on the sentence chunk `chunk` is a piece of, if any."""
     if chunk is None:
         return None
-    first = book.firsts[chunk]
+    first = book.sentences.first(chunk)
     of_kind = [c for c in captures if c.type is kind]
-    return next(
-        (
-            capture
-            for capture, at, _ in locate(of_kind, lambda c: c.anchor, book.document, book.spans)
-            if at is not None and book.firsts[at] == first
-        ),
-        None,
-    )
+    return next((p.capture for p in place(of_kind, book.sentences) if p.chunk == first), None)
 
 
 def _capture_out(book: _Book | None, capture: Capture) -> models.CaptureOut:
-    chunk, state = (None, "no-audiobook") if book is None else _capture_chunk(book, capture)
+    (placed,) = place([capture], None if book is None else book.sentences)
     return models.CaptureOut(
         id=capture.id,
         type=capture.type.value,
@@ -670,9 +649,9 @@ def _capture_out(book: _Book | None, capture: Capture) -> models.CaptureOut:
         changed=capture.changed,
         sentence=capture.anchor.text,
         text=capture.text,
-        chunk=chunk,
-        state=state,  # type: ignore[arg-type]
-        page=None if book is None else _capture_page(book.document, capture),
+        chunk=placed.chunk,
+        state=placed.placement,
+        page=None if book is None else _capture_page(book.sentences.document, capture),
     )
 
 
@@ -736,8 +715,8 @@ def _clash_of(listening: Listening, book: _Book | None) -> Callable[[Capture, li
         if book is None:  # no audiobook to place it in: its sentence in the document
             of_kind = [c.anchor for c in captures if c.type is capture.type]
             return same_sentence(capture.anchor, of_kind, _document_or_none(listening))
-        chunk, _ = _capture_chunk(book, capture)
-        return _capture_on(book, chunk, capture.type, captures) is not None
+        (placed,) = place([capture], book.sentences)
+        return _capture_on(book, placed.chunk, capture.type, captures) is not None
 
     return clash
 
@@ -764,17 +743,11 @@ def add_capture(
     book = _book(state, document_id)
     if given.audiobook != book.stamp:
         raise ApiError(409, "other-audiobook", "the audiobook was made again since this page")
-    piece = book.spans[given.chunk] if given.chunk < len(book.spans) else None
     try:
-        if piece is None or piece.start >= piece.end:
-            raise SpanError("no sentence")
-        span = book.sentence(given.chunk)
-        book.document.check_span(span)
+        anchor = book.sentences.anchor(given.chunk)
     except SpanError:
         raise ApiError(422, "no-such-sentence", "the audiobook has no such sentence") from None
     kind = CaptureType(given.type)
-    printed = anchor_of(book.document, span)
-    anchor = Anchor(printed.block, printed.start, printed.end, printed.text)
     listening = book.listening
     capture, new = _capturing(
         lambda: state.captures.add(

@@ -47,7 +47,18 @@ from sci2audio.app.files import write_texts
 from sci2audio.app.playable import RECORD as CHAPTER_RECORD
 from sci2audio.app.playable import ChapterRecord, read_record
 from sci2audio.app.report import Pages
-from sci2audio.core import Block, BlockKind, Document, Edit, EditKind, Section, SpanError, TextLine
+from sci2audio.core import (
+    Anchor,
+    Block,
+    BlockKind,
+    Document,
+    Edit,
+    EditKind,
+    Section,
+    Span,
+    SpanError,
+    TextLine,
+)
 from sci2audio.core.export import from_data
 from sci2audio.output import ReadAlong, ReadAlongError, read_readalong
 from sci2audio.textprep import (
@@ -1065,6 +1076,7 @@ def build_view(
     figures: bool = True,
     pictures: Path | None = None,
     run: StepRun | None = None,
+    sentences: SentenceMap | None = None,
 ) -> PlayerView:
     """The page for this audiobook (D-297, D-299). PlayerError("listen.mismatch") if a span
     points outside its block (the read-along file belongs to another document).
@@ -1078,7 +1090,8 @@ def build_view(
     (#293); a Markdown file's pictures only from `pictures`, the working folder of a
     command-line job, where the command line kept them (#579). `run` is the settled run of
     `steps` with the record's categories, when the caller kept one (`StepRuns`, #443); else
-    it is made here."""
+    it is made here. `sentences` is the document's sentence map in this audiobook, when the
+    caller places captures in it too (#1540); else it is made here."""
     for chunk in readalong.chunks:
         try:
             document.check_span(chunk.span)
@@ -1107,7 +1120,9 @@ def build_view(
     code_pages = _code_pages(document, code_lines)
 
     element_of: list[str] = [""] * len(readalong.chunks)
-    firsts = sentence_starts(readalong, document)
+    if sentences is None:
+        sentences = sentence_map(document, readalong)
+    firsts = list(sentences.firsts)
     silent = _silent(document, readalong)
     leaders = _leaders(readalong, silent)
     views: list[ChapterView] = []
@@ -1715,6 +1730,71 @@ def sentence_starts(readalong: ReadAlong, document: Document) -> list[int]:
     return starts
 
 
+@dataclass(frozen=True)
+class SentenceMap:
+    """A document's sentences in one audiobook (#1540): the read-along's chunks grouped by
+    `sentence_starts`, once, for the player's view and the captures alike, so they never
+    group them differently. `spans` are the chunks' spans in order; `firsts` holds each
+    chunk's sentence by its first piece; `lasts` the last piece of each chunk's sentence.
+    Built by `sentence_map`."""
+
+    document: Document
+    readalong: ReadAlong
+    spans: tuple[Span, ...]
+    firsts: tuple[int, ...]
+    lasts: tuple[int, ...]
+
+    def first(self, chunk: int) -> int:
+        """The first piece of the sentence chunk `chunk` is a piece of."""
+        return self.firsts[chunk]
+
+    def sentence(self, chunk: int) -> Span:
+        """The whole sentence chunk `chunk` is a piece of: from its first piece's start to its
+        last piece's end (#480). SpanError for a chunk that is no piece of a sentence: none of
+        this audiobook, one that reads no text (a pause), or a sentence the document has
+        not."""
+        chunks = self.readalong.chunks
+        if not 0 <= chunk < len(chunks) or chunks[chunk].span.start >= chunks[chunk].span.end:
+            raise SpanError(f"chunk {chunk} is no piece of a sentence")
+        head, tail = chunks[self.firsts[chunk]].span, chunks[self.lasts[chunk]].span
+        span = Span(head.block, head.start, tail.end)
+        self.document.check_span(span)
+        return span
+
+    def anchor(self, chunk: int) -> Anchor:
+        """The anchor of the sentence chunk `chunk` is a piece of: its printed text. SpanError
+        as `sentence`."""
+        span = self.sentence(chunk)
+        text = self.document.blocks[span.block].text[span.start : span.end]
+        return Anchor(span.block, span.start, span.end, text)
+
+
+def sentence_map(document: Document, readalong: ReadAlong) -> SentenceMap:
+    """The sentences of `document` in the audiobook `readalong` reads. Never raises: a chunk
+    that is no piece of a sentence is refused when it is asked for."""
+    firsts = sentence_starts(readalong, document)
+    last_of: dict[int, int] = {}
+    for n, first in enumerate(firsts):
+        last_of[first] = n
+    return SentenceMap(
+        document,
+        readalong,
+        tuple(chunk.span for chunk in readalong.chunks),
+        tuple(firsts),
+        tuple(last_of[first] for first in firsts),
+    )
+
+
+def audiobook_sentences(
+    work: Path, document_id: str, folders: Sequence[Path | None]
+) -> tuple[SentenceMap, Located]:
+    """The document's sentences in the audiobook it has now (`current_audiobook`), and where
+    that audiobook is: what the capture routes and the Captures page place captures in.
+    PlayerError or OSError when it has none now or its document record can't be read."""
+    located = current_audiobook(work, document_id, folders).located
+    return sentence_map(load_document(work), located.readalong), located
+
+
 def _silent(document: Document, readalong: ReadAlong) -> frozenset[int]:
     """The chunks whose span holds text with nothing to speak (#652): a lone "-", a bullet
     or a bracket an audiobook made before the cutter left them out. A placeholder's chunk
@@ -1830,9 +1910,10 @@ def player_for(
     pictures: Path | None = None,
     steps: Sequence[TextStep] = BUILT_IN_STEPS,
     runs: StepRuns | None = None,
-) -> tuple[PlayerView, Located, Document]:
+) -> tuple[PlayerView, Located, SentenceMap]:
     """Everything the listen page shows, or PlayerError saying why it can't, with the
-    document it was made from (for the captures, #397). `folders` are the only folders the
+    sentences of the document it was made from in this audiobook, which the view shows and
+    the captures are placed in (#397, #1540). `folders` are the only folders the
     audiobook may be in (`candidate_folders`, or the one folder a command-line job names,
     #154). Without `figures` no notice box shows its figure (a command-line job whose file
     is gone or changed, #580); `pictures` as for `build_view`. `steps` are the server's
@@ -1855,12 +1936,20 @@ def player_for(
         if stamp is not None:
             source = (document_id, digest, stamp)
             run = runs.settled(source, document, record.switched_off, steps)
+    sentences = sentence_map(document, located.readalong)
     view = build_view(
-        document, record, located.readalong, steps, figures=figures, pictures=pictures, run=run
+        document,
+        record,
+        located.readalong,
+        steps,
+        figures=figures,
+        pictures=pictures,
+        run=run,
+        sentences=sentences,
     )
     if current.growing is not None:
         view.planned = planned_chapters(current.growing, document)
-    return view, located, document
+    return view, located, sentences
 
 
 def audiobook_file(

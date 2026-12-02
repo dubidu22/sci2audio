@@ -26,7 +26,7 @@ from sci2audio.app.capture_export import (
     reference_of,
 )
 from sci2audio.core import Capture
-from sci2audio.web.captures import CapturesUnreadable, MarkersWaiting
+from sci2audio.web.captures import CapturingOff, captures_or_off
 from sci2audio.web.i18n import Strings
 from sci2audio.web.library import read_about
 from sci2audio.web.markers import finder
@@ -77,11 +77,8 @@ def exported(state: ServerState, kind: str, chosen: str) -> list[ExportedDocumen
 
 
 def _exported(state: ServerState, found: Listening, kind: str) -> ExportedDocument | None:
-    try:
-        file = state.captures.read(found.work, found.document)
-    except (MarkersWaiting, CapturesUnreadable, OSError):
-        return None
-    if file is None:
+    file = captures_or_off(state.captures, found.work, found.document)
+    if file is None or isinstance(file, CapturingOff):
         return None
     captures = [c for c in file.captures if kind == "all" or c.type.value == kind]
     about = None if found.outside else read_about(found.work)

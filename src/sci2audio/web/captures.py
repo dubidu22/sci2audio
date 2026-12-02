@@ -27,11 +27,14 @@ import secrets
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 from sci2audio.app.captures import (
+    CAPTURES,
+    MARKERS,
     CapturesBroken,
     MarkersNotCarried,
     load_captures,
@@ -365,3 +368,29 @@ def _index(captures: list[Capture], capture_id: str) -> int:
         if capture.id == capture_id:
             return at
     raise CaptureMissing(f"no capture {capture_id}")
+
+
+@dataclass(frozen=True)
+class CapturingOff:
+    """Why a document takes no captures now, with the file the person is told of: v1.3
+    markers the carry-over refused (`markers`, #475) or could not write (`unsaved`, #910),
+    both naming `markers.json`, or a captures file this version or the system can't read
+    (`unreadable`), naming `captures.json`."""
+
+    reason: Literal["markers", "unsaved", "unreadable"]
+    file: Path
+
+
+def captures_or_off(
+    book: CaptureBook, work: Path, document_id: str
+) -> CaptureFile | CapturingOff | None:
+    """The document's captures as `CaptureBook.read` gives them (None while it has none),
+    or why capturing is off for it: what the pages show and the exports take."""
+    try:
+        return book.read(work, document_id)
+    except MarkersWaiting:
+        return CapturingOff("markers", work / MARKERS)
+    except CarryOverUnsaved:  # an OSError: before the general case, which names the other file
+        return CapturingOff("unsaved", work / MARKERS)
+    except (CapturesUnreadable, OSError):
+        return CapturingOff("unreadable", work / CAPTURES)

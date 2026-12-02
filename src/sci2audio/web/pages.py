@@ -29,7 +29,6 @@ from fastapi.templating import Jinja2Templates
 
 from sci2audio import __version__
 from sci2audio.app import find_chapters, load_settings, shown_original
-from sci2audio.app.captures import CAPTURES, MARKERS
 from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING
 from sci2audio.app.settings import LETTER_PACES, MAX_SPEED, MIN_SPEED
 from sci2audio.app.updates import RELEASES_URL, Outcome, release_page
@@ -49,7 +48,7 @@ from sci2audio.voices import (
     voice_pack,
 )
 from sci2audio.web.api import REDIRECTS, plan_hosts
-from sci2audio.web.captures import CapturesUnreadable, CarryOverUnsaved, MarkersWaiting
+from sci2audio.web.captures import CapturingOff, captures_or_off
 from sci2audio.web.config import UPLOAD_LIMIT, app_log_file
 from sci2audio.web.documents import StoredDocument, supported_suffixes
 from sci2audio.web.figures import source_matches
@@ -93,22 +92,23 @@ from sci2audio.web.library import (
     when,
     write_opened,
 )
-from sci2audio.web.markers import count_captures, locate
+from sci2audio.web.markers import count_captures
 from sci2audio.web.models import PREVIEW_LIMIT
+from sci2audio.web.placing import place
 from sci2audio.web.player import (
     ChapterStates,
     PlayerError,
     PlayerView,
     Position,
+    SentenceMap,
+    audiobook_sentences,
     candidate_folders,
     chapter_data,
     chapter_index,
     current_audiobook,
-    load_document,
     player_for,
     read_position,
     recorded_folder,
-    sentence_starts,
 )
 from sci2audio.web.project import PROJECT, Shortened, read_project, shortened_names
 from sci2audio.web.state import Listening, ServerState, state_of
@@ -1468,7 +1468,7 @@ def listen(request: Request, state: State, document_id: str) -> HTMLResponse:
         )
 
     try:
-        view, located, made_from = player_for(
+        view, located, sentences = player_for(
             found.work,
             found.document,
             found.folders,
@@ -1505,13 +1505,13 @@ def listen(request: Request, state: State, document_id: str) -> HTMLResponse:
         position = read_position(found.work, found.document, stamp, located.readalong)
     except OSError:  # the read-along file went away since the checks: nothing to offer
         stamp, position = "", None
-    capturing = _captures_data(state, found.work, found.document, made_from, located)
+    capturing = _captures_data(state, found.work, found.document, sentences)
     growing = _growing_data(state, found.id, view)
     made = None if stored is None else _made_chapters(state, found.id, _chapters_of(stored))
     rows = (
         None
         if made is None or stored is None
-        else _outline_rows(found.work, view, growing, made_from, stored, made)
+        else _outline_rows(found.work, view, growing, sentences.document, stored, made)
     )
     if made is not None and rows is not None:  # the rows' own chapters not generated
         rest = [r["index"] for r in rows if r["chapter"] is None and r.get("state") == "missing"]
@@ -1671,7 +1671,7 @@ def listen_chapter(request: Request, state: State, document_id: str, n: int) -> 
     if found is None:
         return JSONResponse({"error": "not-found", "message": "no such document"}, 404)
     try:
-        view, located, made_from = player_for(
+        view, located, sentences = player_for(
             found.work,
             found.document,
             found.folders,
@@ -1703,7 +1703,7 @@ def listen_chapter(request: Request, state: State, document_id: str, n: int) -> 
             "clock": outline[n]["clock"],
             "ticks": [chapter["at"] for chapter in outline],
             "total": clock(view.duration),
-            **_captures_data(state, found.work, found.document, made_from, located),
+            **_captures_data(state, found.work, found.document, sentences),
             **_growing_data(state, found.id, view),
         }
     )
@@ -1716,35 +1716,28 @@ _CHAPTER = (
 
 
 def _captures_data(
-    state: ServerState, work: Path, document_id: str, made_from: Document, located: Any
+    state: ServerState, work: Path, document_id: str, sentences: SentenceMap
 ) -> dict[str, Any]:
     """The document's captures for the page, placed in this audiobook (#397, ADR-008 2.1
     item 3): never one left out. `captures_off` says why the page captures nothing here: a
     file this version can't read (`unreadable`, named in `captures_file`), v1.3 markers
     the carry-over refused (`markers`, #475) or could not write (`unsaved`, #910); else
     it is ""."""
-    try:
-        found = state.captures.read(work, document_id)
-    except MarkersWaiting:
-        return {"captures": [], "captures_off": "markers", "captures_file": str(work / MARKERS)}
-    except CarryOverUnsaved:
-        return {"captures": [], "captures_off": "unsaved", "captures_file": str(work / MARKERS)}
-    except (CapturesUnreadable, OSError):
-        return {"captures": [], "captures_off": "unreadable", "captures_file": str(work / CAPTURES)}
-    spans = [chunk.span for chunk in located.readalong.chunks]
-    firsts = sentence_starts(located.readalong, made_from)  # a sentence by its first piece (#520)
+    found = captures_or_off(state.captures, work, document_id)
+    if isinstance(found, CapturingOff):
+        return {"captures": [], "captures_off": found.reason, "captures_file": str(found.file)}
     captures = found.captures if found else ()
     return {
         "captures": [
             {
-                "id": capture.id,
-                "type": capture.type.value,
-                "sentence": capture.anchor.text,
-                "text": capture.text,
-                "chunk": None if chunk is None else firsts[chunk],
-                "state": where,
+                "id": p.capture.id,
+                "type": p.capture.type.value,
+                "sentence": p.capture.anchor.text,
+                "text": p.capture.text,
+                "chunk": p.chunk,
+                "state": p.placement,
             }
-            for capture, chunk, where in locate(captures, lambda c: c.anchor, made_from, spans)
+            for p in place(captures, sentences)
         ],
         "captures_off": "",
         "captures_file": "",
@@ -1851,41 +1844,32 @@ def _capture_group(state: ServerState, s: Strings, key: str) -> dict[str, Any] |
         "file": "",
         "rows": [],
     }
-    try:
-        file = state.captures.read(found.work, found.document)
-    except MarkersWaiting:
-        return group | {"off": "markers", "file": str(found.work / MARKERS)}
-    except CarryOverUnsaved:
-        return group | {"off": "unsaved", "file": str(found.work / MARKERS)}
-    except (CapturesUnreadable, OSError):
-        return group | {"off": "unreadable", "file": str(found.work / CAPTURES)}
+    file = captures_or_off(state.captures, found.work, found.document)
+    if isinstance(file, CapturingOff):
+        return group | {"off": file.reason, "file": str(file.file)}
     if file is None or not file.captures:
         return None
+    sentences: SentenceMap | None = None
     try:
-        located = current_audiobook(found.work, found.document, found.folders).located
-        document = load_document(found.work)
-        chunks = located.readalong.chunks
-        firsts = sentence_starts(located.readalong, document)
-        placed = locate(file.captures, lambda c: c.anchor, document, [c.span for c in chunks])
-        group["language"] = document.language
+        sentences, _ = audiobook_sentences(found.work, found.document, found.folders)
+        group["language"] = sentences.document.language
     except (PlayerError, OSError):  # no audiobook now: nowhere to place them
-        chunks, firsts = (), []
-        placed = [(capture, None, "no-audiobook") for capture in file.captures]
+        pass
     rows = []
-    for capture, chunk, where in placed:
-        first = None if chunk is None else firsts[chunk]
+    for placed in place(file.captures, sentences):
+        capture, first = placed.capture, placed.chunk
         row = {
             "id": capture.id,
             "type": capture.type.value,
             "sentence": capture.anchor.text,
             "text": capture.text,
-            "state": where,
+            "state": placed.placement,
             "first": first,
             "at": "",
             "href": "",
         }
-        if first is not None:
-            times = chunks[first]  # the sentence's start (#480)
+        if first is not None and sentences is not None:
+            times = sentences.readalong.chunks[first]  # the sentence's start (#480)
             row["at"] = s("capture.at", n=times.chapter + 1, time=clock(times.start))
             row["href"] = f"/documents/{key}/listen#capture-{capture.id}"
         rows.append(row)
