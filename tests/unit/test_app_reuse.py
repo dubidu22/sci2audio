@@ -142,6 +142,13 @@ def test_a_runs_made_with_record_is_what_its_chapters_record_keeps() -> None:
     assert run.key == MADE_SHA256
 
 
+def test_a_runs_made_with_record_keeps_the_version_of_its_own_voice() -> None:
+    voice = replace(FakeVoice().source(), versions={"af_heart": "fake-1-heart"})
+    run = MadeWith.for_run(JobSettings(), voice, "af_heart", JOB_OUTPUT, book())
+    assert run.raw is not None
+    assert run.raw["voice"] == ["fake", "fake-1-heart", "af_heart"]
+
+
 def book(title: str = "book", authors: tuple[str, ...] = ()) -> BookInfo:
     return BookInfo(title, authors)
 
@@ -165,7 +172,11 @@ def test_a_version_1_record_does_not_say_which_book_it_is() -> None:
 
 
 def test_the_kept_settings_are_those_the_chapters_were_made_with() -> None:
-    raw = made(lambda data: data["settings"].update(speed=1.2, voice="af_heart", plugins=False))
+    raw = made(
+        lambda data: data["settings"].update(
+            speed=1.2, voice="af_heart", plugins=False, letter_pace="slower"
+        )
+    )
     kept, output = MadeWith(raw).kept_settings(ASKED)
     assert kept == JobSettings(
         language="",
@@ -173,6 +184,7 @@ def test_the_kept_settings_are_those_the_chapters_were_made_with() -> None:
         chapters=ASKED.chapters,
         voice="af_heart",
         speed=1.2,
+        letter_pace="slower",
         plugins=False,
         output_folder=ASKED.output_folder,
     )
@@ -293,9 +305,10 @@ def test_the_book_details_are_those_the_chapters_were_made_with() -> None:
     ids=["no-book", "book-of-two", "empty-title", "unknown-output-field"],
 )
 def test_book_details_that_cannot_be_read_raise_value_error(change: Any) -> None:
-    with pytest.raises(ValueError, match="cannot be read"):
+    # the whole message, not a part of it: the book builder words its own refusal
+    with pytest.raises(ValueError, match=r"^the book details cannot be read$"):
         MadeWith(made(change)).book_details()
-    with pytest.raises(ValueError, match="version 1"):
+    with pytest.raises(ValueError, match=r"^a version 1 record keeps no book details$"):
         MadeWith(None).book_details()
 
 
