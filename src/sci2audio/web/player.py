@@ -28,6 +28,7 @@ import contextlib
 import hashlib
 import json
 import math
+import os
 import statistics
 import threading
 import time
@@ -314,7 +315,11 @@ def file_version(path: Path) -> tuple[int, int, int] | None:
     size. The audio job replaces a file whole (`write_texts`), so a new file gets a new
     identity even where two writes get the same time and size (#407). None for a file
     changed in the last RACY_NS, which the caller reads afresh. Raises OSError."""
-    stat = path.stat()
+    return stat_version(path.stat())
+
+
+def stat_version(stat: os.stat_result) -> tuple[int, int, int] | None:
+    """`file_version` of a file whose `stat` is already taken."""
     if time.time_ns() - stat.st_mtime_ns < RACY_NS:
         return None
     return (stat.st_ino, stat.st_mtime_ns, stat.st_size)

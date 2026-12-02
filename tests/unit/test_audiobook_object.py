@@ -53,6 +53,8 @@ from sci2audio.web.player import (
     AudioRecord,
     Made,
     Position,
+    chapter_index,
+    chapter_place,
     current_audiobook,
     legacy_book_key,
     load_document,
@@ -216,6 +218,24 @@ def test_something_plays_exactly_when_the_book_grows_or_is_finished_and_whole(ro
     assert (judged.cause is None) == (judged.plays is not None)
     assert (judged.playing is not None) == (judged.state in PLAYS)
     assert judged.state not in PLAYS or judged.folder == FOLDER
+
+
+@pytest.mark.parametrize("row", ROWS.values(), ids=list(ROWS))
+def test_each_state_is_what_its_definition_says(row: Row) -> None:
+    """The definitions of the spec (#1532) and of `docs/decisions/2026-12-02-1534*.md`, each
+    from what was seen; exactly one holds in every row."""
+    judged = judge(row.seen, row.running)
+    audio, plays, states = row.seen.audio, judged.plays, judged.chapter_states
+    finished = audio.record is not None
+    definitions = {
+        State.NONE: not finished and audio.problem == "listen.no_audiobook" and plays is None,
+        State.GROWING: not finished and plays is not None and plays.growing is not None,
+        State.WHOLE: finished and plays is not None and plays.growing is None,
+        State.FILES_GONE: finished and plays is None and states is not None and bool(states.made),
+        State.NOTHING_PLAYS: finished and plays is None and states is None,
+        State.UNREADABLE: not finished and audio.problem == "listen.broken",
+    }
+    assert [state for state, holds in definitions.items() if holds] == [judged.state]
 
 
 def test_the_table_has_every_state() -> None:
@@ -418,6 +438,22 @@ def test_the_same_key_gives_the_same_object_within_a_request(bench: Bench, key: 
     assert Audiobooks(bench.state)(key) is not lookup(key)
 
 
+def test_an_object_is_one_observation(bench: Bench, key: str) -> None:
+    """Its records are read when it is made: a job that finishes before any field is asked
+    is not half seen (the folders from before it, the record from after)."""
+    book = Audiobooks(bench.state)(key)
+    assert book is not None
+    finished(bench, key)
+    assert (book.state, book.record_file, book.cause) == (
+        State.NONE,
+        False,
+        Cause("listen.no_audiobook"),
+    )
+    after = Audiobooks(bench.state)(key)
+    assert after is not None
+    assert (after.state, after.record_file) == (State.WHOLE, True)
+
+
 def test_a_request_after_a_write_sees_it(bench: Bench, key: str) -> None:
     before = Audiobooks(bench.state)(key)
     assert before is not None
@@ -488,3 +524,77 @@ def test_digests_and_read_along_files_are_remembered_by_file_version(
     again = ask()
     assert again.chapter_states is not None
     assert again.chapter_states.of(1) == "not-generated"
+
+
+# ---- where a chapter is in the book -------------------------------------------------------
+
+
+@pytest.mark.parametrize("make", [finished, lambda bench, key: growing(bench, key, 1)])
+def test_the_chapter_places_are_todays(
+    bench: Bench, key: str, make: Callable[[Bench, str], object]
+) -> None:
+    make(bench, key)
+    book = Audiobooks(bench.state)(key)
+    assert book is not None
+    numbers = range(-1, len(TITLES) + 2)
+    assert [book.place(n) for n in numbers] == [chapter_place(book.work, n) for n in numbers]
+    assert [book.index_at(n) for n in numbers] == [chapter_index(book.work, n) for n in numbers]
+    assert any(book.place(n) is not None for n in numbers)
+
+
+def test_without_a_chapter_record_no_chapter_has_a_place() -> None:
+    judged = judge(Seen(FINISHED, folders=(FOLDER,), files=files()))
+    assert (judged.place(0), judged.index_at(0)) == (None, None)
+
+
+# ---- a file that is not UTF-8 (#1579) ----------------------------------------------------
+
+
+def _not_utf8(path: Path) -> None:
+    path.write_bytes(b"\xff" + path.read_bytes())
+
+
+@pytest.mark.parametrize("file", ["audio.json", "read-along"])
+def test_a_file_that_is_not_utf8_is_told_apart(bench: Bench, key: str, file: str) -> None:
+    built = finished(bench, key)
+    readalong = next(built.folder.glob("*.readalong.json"))
+    _not_utf8(built.work / "audio.json" if file == "audio.json" else readalong)
+    book = Audiobooks(bench.state)(key)
+    assert book is not None
+    _ask_everything(book)  # no field raises
+    expected = (
+        Cause("listen.broken")
+        if file == "audio.json"
+        else Cause("listen.changed", str(built.folder))
+    )
+    assert book.cause == expected
+    assert isinstance(book.undecodable, UnicodeDecodeError)
+    with pytest.raises(UnicodeDecodeError):
+        book.raise_undecodable()
+
+
+@pytest.mark.parametrize("make", SITUATIONS.values(), ids=list(SITUATIONS))
+def test_any_other_book_has_nothing_undecodable(
+    bench: Bench, key: str, make: Callable[[Bench, str], object]
+) -> None:
+    make(bench, key)
+    book = Audiobooks(bench.state)(key)
+    assert book is not None
+    assert book.undecodable is None
+    book.raise_undecodable()
+
+
+def test_an_undecodable_read_along_file_counts_only_where_the_old_readers_read_it() -> None:
+    error = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+    here = dict(files())
+    here[(FOLDER, READALONG)] = SeenFile(53, "e" * 64, None, error)
+    assert (
+        judge(Seen(FINISHED, chapter_record(), folders=(FOLDER,), files=here)).undecodable is error
+    )
+    # a later folder the player never reaches: the book plays from the first
+    other = FOLDER.with_name("other")
+    later = {**files(), (other, READALONG): SeenFile(53, "e" * 64, None, error)}
+    whole = judge(Seen(FINISHED, chapter_record(), folders=(FOLDER, other), files=later))
+    assert (whole.state, whole.undecodable) == (State.WHOLE, None)
+    broken = AudioSeen(True, None, "listen.broken", undecodable=error)
+    assert judge(Seen(broken)).undecodable is error

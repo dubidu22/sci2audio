@@ -25,8 +25,9 @@ SHA-256 only, never by its time.
 What is remembered: within one request, each record and each file at most once (`Disk`,
 owned by the request's `Audiobooks`); across requests only file digests and parsed
 read-along files, by file version (`FileMemory`, held by the server's state). An object
-is no guide to a write made after it was built (each record is read once, when first
-asked): a job thread builds a fresh one after a write (`audiobook_of`).
+reads its records when it is made, so it does not see a write made after that: a job
+thread builds a fresh one after a write (`audiobook_of`). The files in the candidate
+folders are looked at, hashed and parsed only when a field needs them.
 """
 
 from __future__ import annotations
@@ -34,7 +35,6 @@ from __future__ import annotations
 import hashlib
 import os
 import threading
-import time
 from collections import OrderedDict
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -56,7 +56,6 @@ from sci2audio.web.library import Heard
 from sci2audio.web.player import (
     AUDIO_RECORD,
     DOCUMENT_RECORD,
-    RACY_NS,
     READALONG_SUFFIX,
     RECORD,
     AudioRecord,
@@ -74,6 +73,7 @@ from sci2audio.web.player import (
     legacy_book_key,
     readalong_agrees,
     recorded_source_of,
+    stat_version,
     web_record_of,
 )
 from sci2audio.web.project import read_project
@@ -149,18 +149,20 @@ class Listed:
 class AudioSeen:
     """What was seen of the audio job's record, `audio.json`: whether it is a file, and the
     record or why there is none to use (NO_AUDIOBOOK: there is no file; BROKEN), with the
-    document id it names."""
+    document id it names and, for a file that is not UTF-8, the error decoding it (#1579)."""
 
     exists: bool = False
     record: AudioRecord | None = None
     problem: str | None = NO_AUDIOBOOK
-    source: str | None = None
+    source_id: str | None = None
+    undecodable: UnicodeDecodeError | None = None
 
 
 class FileSeen(Protocol):
     """A file some record names, found in a candidate folder (a regular file in that very
     folder): its size, SHA-256 and contents as a read-along file; None where it can't be
-    read (or, for the read-along, is not one)."""
+    read (or, for the read-along, is not one), with the error decoding a read-along file that
+    is not UTF-8 (#1579)."""
 
     @property
     def size(self) -> int | None: ...
@@ -170,6 +172,9 @@ class FileSeen(Protocol):
 
     @property
     def readalong(self) -> ReadAlong | None: ...
+
+    @property
+    def undecodable(self) -> UnicodeDecodeError | None: ...
 
 
 class Look(Protocol):
@@ -196,6 +201,7 @@ class SeenFile:
     size: int | None
     sha256: str | None = None
     readalong: ReadAlong | None = None
+    undecodable: UnicodeDecodeError | None = None
 
 
 @dataclass(frozen=True)
@@ -261,7 +267,7 @@ class Judgement:
     def stamps(self) -> tuple[str, ...]:
         """The stamps a listening position in what plays is kept with: the book's key, then
         the key it had before #726 (D-909); the read-along file's hash for a book without a
-        chapter record naming it. None while nothing plays or the file can't be read."""
+        chapter record naming it. Empty while nothing plays or the file can't be read."""
         if self.plays is None:
             return ()
         located = self.plays.located
@@ -276,6 +282,41 @@ class Judgement:
             return self.plays.located.folder
         states = self.chapter_states
         return None if states is None else states.folder
+
+    def place(self, index: int) -> int | None:
+        """The place in the read-along file of the document's chapter `index`, as the
+        chapter record says (`player.chapter_place`); None without a record, or while that
+        chapter is not playable. A listening position kept by index is placed with it."""
+        record = self.look.chapters
+        if record is None:
+            return None
+        return next((n for n, c in enumerate(record.chapters) if c.index == index), None)
+
+    def index_at(self, place: int) -> int | None:
+        """The document's index of the chapter at `place` in the read-along file, as the
+        chapter record says (`player.chapter_index`); None without one."""
+        record = self.look.chapters
+        if record is None or not 0 <= place < len(record.chapters):
+            return None
+        return record.chapters[place].index
+
+    @cached_property
+    def undecodable(self) -> UnicodeDecodeError | None:
+        """The error decoding `audio.json` or a read-along file that is not UTF-8, met where
+        the old readers meet it on the way to today's four answers; they raise it, so the
+        request fails (#1579). The object reads such a file as broken instead."""
+        audio = self.look.audio
+        if audio.undecodable is not None:
+            return audio.undecodable
+        if audio.record is None:
+            return self._undecodable_growing() if audio.problem == NO_AUDIOBOOK else None
+        return self._undecodable_located(audio.record) or self._undecodable_listed(audio.record)
+
+    def raise_undecodable(self) -> None:
+        """Raise what the old readers raise for a file that is not UTF-8 (`undecodable`):
+        a caller keeps today's failure with it until #1579 is ruled."""
+        if self.undecodable is not None:
+            raise self.undecodable
 
     # -- today's four answers
 
@@ -446,6 +487,57 @@ class Judgement:
                     return folder
         return None
 
+    def _undecodable_located(self, record: AudioRecord) -> UnicodeDecodeError | None:
+        """The path of `player.locate`: it reads the read-along file of each folder it tries."""
+        for folder in _usable(self.look.folders):
+            seen = self.look.file(folder, record.readalong)
+            if seen is None:
+                continue
+            if seen.undecodable is not None:
+                return seen.undecodable
+            if seen.readalong is None or not readalong_agrees(record, seen.readalong):
+                continue
+            if all(self.look.file(folder, name) is not None for name in record.names):
+                return None
+        return None
+
+    def _undecodable_listed(self, record: AudioRecord) -> UnicodeDecodeError | None:
+        """The path of `library.heard`: the first folder whose read-along file it can stamp."""
+        for folder in self.look.folders:
+            if folder is None or not folder.is_absolute():
+                continue
+            seen = self.look.file(folder, record.readalong)
+            if seen is None:
+                continue
+            stamp = self._key_for(folder, record.readalong) or self._hash16(
+                folder, record.readalong
+            )
+            if stamp is None:
+                continue
+            if seen.undecodable is not None or seen.readalong is not None:
+                return seen.undecodable
+        return None
+
+    def _undecodable_growing(self) -> UnicodeDecodeError | None:
+        """The path of `player._growing`: a read-along file the chapter record vouches for."""
+        record = self.look.chapters
+        if record is None or record.complete or not record.chapters or self.look.made is None:
+            return None
+        entries = [f for f in record.book if f.name.endswith(READALONG_SUFFIX)]
+        if len(entries) != 1:
+            return None
+        entry = entries[0]
+        mp3s = [f.name for c in record.chapters for f in c.files if f.name.endswith(".mp3")]
+        if len(mp3s) != len(record.chapters):
+            return None
+        for folder in _usable(self.look.folders):
+            if not self._vouched(folder, entry.name, entry.bytes, entry.sha256):
+                continue
+            seen = self.look.file(folder, entry.name)
+            if seen is not None and seen.undecodable is not None:
+                return seen.undecodable
+        return None
+
     def _key_for(self, folder: Path, readalong: str) -> str:
         """The book's key if the chapter record vouches for this very read-along file."""
         record = self.look.chapters
@@ -533,14 +625,6 @@ class FileMemory:
                 kept.popitem(last=False)
 
 
-def _version(info: os.stat_result) -> tuple[int, int, int] | None:
-    # as `player.file_version`: a file changed within RACY_NS can't be told from its next
-    # version by time and size yet, so it is read afresh
-    if time.time_ns() - info.st_mtime_ns < RACY_NS:
-        return None
-    return (info.st_ino, info.st_mtime_ns, info.st_size)
-
-
 class _DiskFile:
     """A file found in a candidate folder, as one request sees it: looked at once, read at
     most once. A JSON file (a read-along file) keeps its bytes for the request, as its
@@ -556,7 +640,7 @@ class _DiskFile:
         except OSError:
             return
         self.size = info.st_size
-        version = _version(info)
+        version = stat_version(info)
         self._key = None if version is None else (str(path), version)
 
     @property
@@ -565,7 +649,11 @@ class _DiskFile:
 
     @property
     def readalong(self) -> ReadAlong | None:
-        return self._readalong
+        return self._readalong[0]
+
+    @property
+    def undecodable(self) -> UnicodeDecodeError | None:
+        return self._readalong[1]
 
     @cached_property
     def _sha256(self) -> str | None:
@@ -584,23 +672,25 @@ class _DiskFile:
         return digest
 
     @cached_property
-    def _readalong(self) -> ReadAlong | None:
+    def _readalong(self) -> tuple[ReadAlong | None, UnicodeDecodeError | None]:
         if self.size is None:
-            return None
+            return None, None
         if self._memory is not None and self._key is not None:
             kept = self._memory.readalong(self._key)
             if kept is not None:
-                return kept
+                return kept, None
         raw = self._contents
         if raw is None:
-            return None
+            return None, None
         try:
             data = from_json(raw.decode("utf-8"))
-        except (ReadAlongError, UnicodeDecodeError):
-            return None
+        except UnicodeDecodeError as error:
+            return None, error
+        except ReadAlongError:
+            return None, None
         if self._memory is not None and self._key is not None:
             self._memory.keep_readalong(self._key, data)
-        return data
+        return data, None
 
     @cached_property
     def _contents(self) -> bytes | None:
@@ -614,11 +704,14 @@ class _DiskFile:
 
 
 class Records:
-    """The records in one working folder as one request reads them: each at most once, and
-    only when asked. A record that is missing, broken or not this document's is a value;
-    only a working folder that can't be listed is an error (OSError, raised when this is
-    made). A working folder that does not exist holds no records: an audiobook never made
-    on the command line (`sci2audio listen` says so)."""
+    """The records in one working folder as one request reads them, each once. The small
+    ones are read when this is made, so an object is one observation: a job that writes
+    between two fields' first asks would otherwise give an answer it gives neither before
+    nor after. Only the laid-out document, large and asked by few, waits until it is asked.
+    A record that is missing, broken or not this document's is a value; only a working
+    folder that can't be listed is an error (OSError, raised when this is made). A working
+    folder that does not exist holds no records: an audiobook never made on the command
+    line (`sci2audio listen` says so)."""
 
     def __init__(self, work: Path, document_id: str) -> None:
         self.work = work
@@ -628,50 +721,40 @@ class Records:
                 pass
         except FileNotFoundError:
             pass
+        self.audio = self._audio()
+        self.chapters: ChapterRecord | None = read_record(work)
+        self.recorded_folder, self.made = self._web()
+        project = read_project(work, document_id)
+        # the project's own audiobook folders, newest first (D-749)
+        self.own_folders: tuple[Path, ...] = (
+            () if project is None else tuple(reversed(project.folders()))
+        )
 
-    @cached_property
-    def audio(self) -> AudioSeen:
+    def _audio(self) -> AudioSeen:
         path = self.work / AUDIO_RECORD
         exists = path.is_file()
         try:
             text = path.read_bytes().decode("utf-8")
         except FileNotFoundError:
             return AudioSeen(exists, None, NO_AUDIOBOOK)
-        except (OSError, UnicodeDecodeError):  # one the old reader raises on is broken too
+        except OSError:
             return AudioSeen(exists, None, BROKEN)
-        source = recorded_source_of(text)
+        except UnicodeDecodeError as error:  # no field raises; `undecodable` keeps it (#1579)
+            return AudioSeen(exists, None, BROKEN, undecodable=error)
+        source_id = recorded_source_of(text)
         try:
-            return AudioSeen(exists, audio_record_of(text, self.document_id), None, source)
+            return AudioSeen(exists, audio_record_of(text, self.document_id), None, source_id)
         except PlayerError as error:
-            return AudioSeen(exists, None, error.key, source)
+            return AudioSeen(exists, None, error.key, source_id)
 
-    @cached_property
-    def chapters(self) -> ChapterRecord | None:
-        return read_record(self.work)
-
-    @cached_property
     def _web(self) -> tuple[Path | None, Made | None]:
+        """The folder the web's record names (D-295), and what it says an unfinished run
+        makes the book with (#724)."""
         try:
             text = (self.work / RECORD).read_text(encoding="utf-8")
         except (OSError, ValueError):
             return None, None
         return web_record_of(text, self.document_id)
-
-    @property
-    def recorded_folder(self) -> Path | None:
-        """The folder the web's record names (D-295)."""
-        return self._web[0]
-
-    @property
-    def made(self) -> Made | None:
-        """What the web's record says an unfinished run makes the book with (#724)."""
-        return self._web[1]
-
-    @cached_property
-    def own_folders(self) -> tuple[Path, ...]:
-        """The project's own audiobook folders, newest first (D-749)."""
-        project = read_project(self.work, self.document_id)
-        return () if project is None else tuple(reversed(project.folders()))
 
     @cached_property
     def document(self) -> tuple[Document, str] | None:
