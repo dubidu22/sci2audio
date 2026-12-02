@@ -7,10 +7,12 @@ The pages are those of `test_layout`, as `test_layout_figure_text.figure_pages` 
 taken here as a fixed grid: a gutter figure with and without labels, its caption under or
 above it, ticks on it, a row far under it; ticks under it, with the axis's name and a
 caption or not; a chart at a column's top, drawn or a picture; a figure atop a middle
-column. The left column ends in a sentence, inside one, in an abbreviation or in a word
-split over the break, so contingent runs, with and without labels, join their figure and
-would set the paragraph aside, hold (ticks under it) and do not, and settle while their
-figure waits for the open paragraph or before it is read (its caption above it).
+column; a gutter figure with its labels and an uncaptioned chart on one page, where a label
+read into the wrong figure shows (#1552). The left column ends in a sentence, inside one,
+in an abbreviation or in a word split over the break, so contingent runs, with and without
+labels, join their figure and would set the paragraph aside, hold (ticks under it) and do
+not, and settle while their figure waits for the open paragraph or before it is read (its
+caption above it).
 
 Each block is pinned as its kind and its items, a line by its text and a graphic by its id;
 consecutive lines of a column ("L0" to "L29") are written as a range.
@@ -18,6 +20,7 @@ consecutive lines of a column ("L0" to "L29") are written as a range.
 
 import re
 from collections.abc import Callable
+from dataclasses import replace
 
 import pytest
 from test_layout import (
@@ -32,7 +35,7 @@ from test_layout import (
 )
 from test_layout_figure_text import units_of
 
-from sci2audio.core import Block, Box, Content, Picture
+from sci2audio.core import Block, Box, Content, Drawing, Picture
 from sci2audio.layout.figure_text import figure_text
 from sci2audio.layout.paragraphs import Paragraphs
 
@@ -93,6 +96,32 @@ def _column_top(labels: str, drawn: bool) -> Callable[[str], Content]:
     return page
 
 
+def _two_figures(bars: bool) -> Callable[[str], Content]:
+    """The #895 page with its labels, and under the right column an uncaptioned chart with
+    three small labels inside it (#55): its axes, with three bars or alone (lines only, which
+    join the block before them unless they hold labels). Two figures on one page, so a label
+    read into the wrong one shows (#1552)."""
+
+    def page(end: str) -> Content:
+        found = gutter_page(end, gutter_labels())[0]
+        small = [line(f"c{k}", 400 + 40 * k, 560 + 20 * (k % 2), 416 + 40 * k, 8) for k in range(3)]
+        axes = (
+            Drawing("axis-x", Box(380, 620, 520, 621)),
+            Drawing("axis-y", Box(380, 520, 381, 621)),
+        )
+        drawn = tuple(
+            Drawing(f"bar{k}", Box(390 + 40 * k, 540 + 10 * k, 410 + 40 * k, 620)) for k in range(3)
+        )
+        (first,) = found.pages
+        lines, drawings = (
+            first.lines + tuple(small),
+            first.drawings + axes + (drawn if bars else ()),
+        )
+        return replace(found, pages=(replace(first, lines=lines, drawings=drawings),))
+
+    return page
+
+
 PAGES: dict[str, Callable[[str], Content]] = {
     "gutter-labels": _gutter(gutter_labels),
     "gutter-labels-caption-under": _gutter(lambda: [*gutter_labels(), *_caption(280)]),
@@ -122,6 +151,8 @@ PAGES: dict[str, Callable[[str], Content]] = {
     "middle-4-4": _middle(4.0, 4),
     "middle-11-2": _middle(11.0, 2),
     "middle-14-4": _middle(14.0, 4),
+    "two-figures": _two_figures(True),
+    "two-figures-axes": _two_figures(False),
 }
 
 # by page, then by the ends (`ENDS`) the page's blocks are the same for; the left column's
@@ -367,6 +398,26 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
             "par c0r0-c0r25 END Measurement m0",
             "fig fig",
             "par m1 goes m2 goes m3 goes and so on weiter c2r1-c2r26",
+        ),
+    },
+    "two-figures": {
+        "stop on comma abbreviation split": (
+            "par L0-L28 END",
+            "fig fig lab0 lab2 lab4 lab1 lab3 lab5",
+            "par R0-R28 R29.",
+            "fig axis-x axis-y bar0-bar2",
+            "par c0 c2",
+            "par c1",
+        ),
+    },
+    "two-figures-axes": {
+        "stop on comma abbreviation split": (
+            "par L0-L28 END",
+            "fig fig lab0 lab2 lab4 lab1 lab3 lab5",
+            "par R0-R28 R29.",
+            "fig axis-x axis-y",
+            "par c0 c2",
+            "par c1",
         ),
     },
 }
