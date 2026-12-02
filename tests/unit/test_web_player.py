@@ -58,7 +58,7 @@ from sci2audio.output.readalong import ChapterTimes, ChunkTimes, to_json
 from sci2audio.testing.documents import make_document
 from sci2audio.textprep import BUILT_IN_STEPS, Category, Stage, StepContext, TextStep, unspoken
 from sci2audio.voices import EngineError
-from sci2audio.web import create_app, player, tasks
+from sci2audio.web import audiobook, create_app, player
 from sci2audio.web.player import (
     MAX_INDENT,
     AudioRecord,
@@ -1191,7 +1191,7 @@ def test_a_full_disk_while_noting_the_folder_leaves_the_job_done(
     def full(*args: object) -> None:
         raise OSError(errno.ENOSPC, "No space left on device")
 
-    monkeypatch.setattr(tasks, "write_record", full)
+    monkeypatch.setattr(audiobook, "write_record", full)
     client, config = server(tmp_path)
     made = make(client)
     assert made["job"]["state"] == "done"
