@@ -780,6 +780,8 @@ READ_THROUGH_THE_VIEW = {
     "slashes": set(),
     "hyphens": set(),
     "links": set(),
+    "statistics": set(),
+    "statistics_de": set(),
 }
 
 

@@ -34,15 +34,12 @@ from __future__ import annotations
 
 import bisect
 import re
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping
 from functools import partial
 from types import MappingProxyType
 
-from sci2audio.core import Block, Document, Edit
-from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN, unread_accents
-from sci2audio.textprep.footnotes import unread_marks
-from sci2audio.textprep.furniture import hidden_removals, read_around
-from sci2audio.textprep.links import link_removals
+from sci2audio.core import Document, Edit
+from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
     BEFORE_CI_THING,
@@ -59,12 +56,17 @@ from sci2audio.textprep.notation import (
     odds_ratios,
     padded,
     pick,
-    pieces_through_unread,
     squared,
     to_edits,
 )
-from sci2audio.textprep.placeholders import read_as_prose
-from sci2audio.textprep.readings import Reading, Words, ending_at, readings_of
+from sci2audio.textprep.readings import (
+    Reading,
+    SecondRun,
+    Words,
+    ending_at,
+    readings_of,
+    second_run,
+)
 from sci2audio.textprep.statistics_de import (
     ARROWS_DE,
     ARTICLES_DE,
@@ -231,79 +233,44 @@ class StatisticsStep(TextStep):
     stage = Stage.INLINE
 
     def find(self, document: Document, context: StepContext) -> list[Edit]:
-        find = partial(
-            _found, language=context.language, derivation=names_derivation(document, context)
-        )
-        marks = unread_marks(document, context)  # read as a second run reads, without them
-        hidden: dict[int, list[tuple[int, int]]] | None = None
+        run = second_run(self.id, document, context)
+        find = partial(_found, language=context.language, derivation=names_derivation(run))
         edits = []
-        for index, block in enumerate(document.blocks):
-            if not read_as_prose(block, context) or not block.text:
+        # an accent dropped after a unit or a power read as words ("5 m\u00b8 = 3" as "5
+        # metres = 3") is gone on a second run, so it hides no sign on the first (#1333)
+        for view in run.blocks():
+            if not view.block.text:
                 continue
-            # an accent dropped after a unit or a power read as words ("5 m\u00b8 = 3" as
-            # "5 metres = 3") is gone on a second run, so it hides no sign on the first
-            # (#1333); `through_unread` cannot judge it, as the units step reads through it
-            unread = [*marks.get(index, ()), *unread_accents(block.text, context)]
-            found: list[Candidate] = []
-            links: list[tuple[int, int]] | None = None
-            for pieces in pieces_through_unread(block.text, find, unread):
+            index = view.index
+            for pieces in view.pieces(
+                lambda read, index=index: to_edits(index, find(read), self.id)
+            ):
                 # the runner settles each piece alone: one set aside beside a link would
                 # leave the others read, where the text without the hidden run, whose match
-                # is whole, has it all set aside (#567)
-                if len(pieces) > 1 and Category.LINKS not in context.switched_off:
-                    if hidden is None:
-                        hidden = hidden_removals(document, context)
-                    if links is None:
-                        links = _link_spans(block, hidden.get(index, []), context.language)
-                    if any(_claims(span, piece) for piece in pieces for span in links):
-                        continue
-                found += pieces
-            edits += to_edits(index, found, self.id)
+                # is whole, has it all set aside (#567); the links step runs before this one
+                # and wins over it
+                if len(pieces) > 1 and view.takes("links", pieces):
+                    continue
+                edits += pieces
         return edits
-
-
-def _link_spans(
-    block: Block, hidden: Sequence[tuple[int, int]], language: str
-) -> list[tuple[int, int]]:
-    """Where the links step, which runs before this one and wins over it, removes text in
-    the block: its `link_removals`, asked of the text read around the hidden runs as that
-    step reads it, put back on the printed text. A dependency of this step on the links
-    step's rules, asked per block, only where a hidden run cuts a reading (#567)."""
-    text, kept = read_around(block.text, hidden)
-    return [
-        (kept[start], kept[end - 1] + 1 if end > start else kept[start])
-        for start, end in link_removals(text, block.kind, block.label, language)
-    ]
-
-
-def _claims(span: tuple[int, int], piece: Candidate) -> bool:
-    """True if the span and the piece claim the same text, as the runner decides it."""
-    start, end = span
-    if start == end == piece.start == piece.end:
-        return True
-    return start < piece.end and piece.start < end
 
 
 def _is_german(language: str) -> bool:
     return language.split("-", 1)[0].lower() == "de"
 
 
-def names_derivation(document: Document, context: StepContext) -> bool:
+def names_derivation(run: SecondRun) -> bool:
     """True if a block the step reads names a derivation ("derivation", "Ableitung", in any
     word and any case): the signal, for the whole document, that "⇒" between symbol strings
     is a derivation step (#845). The block is searched as a second run reads it: without the
     hidden runs the furniture step removes, its maths letters plain, and a word split at a
     line end, by a soft hyphen or an invisible character joined, so both runs see the same
     signal."""
-    pattern = DERIVATION_DE if _is_german(context.language) else _DERIVATION
-    hidden = hidden_removals(document, context)
-    for index, block in enumerate(document.blocks):
-        if not read_as_prose(block, context):
-            continue
-        text, _ = read_around(block.text, hidden.get(index, []))
-        if pattern.search(_SPLIT.sub("", fold(text))):
-            return True
-    return False
+    pattern = DERIVATION_DE if _is_german(run.context.language) else _DERIVATION
+    return any(
+        pattern.search(_SPLIT.sub("", fold(view.through("derivation").read)))
+        for view in run.blocks()
+    )
 
 
 def find_readings(text: str, language: str) -> list[Reading]:
