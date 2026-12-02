@@ -477,7 +477,7 @@ def test_a_command_line_audiobook_answers_as_today(tmp_path: Path) -> None:
     assert told(bench, job.id, job.work) == PINNED["command-line"]
 
 
-# ---- what a request finds remembered from an earlier one (review of #1629) ----------------------
+# ---- what a request finds remembered from an earlier one -----------------------------------------
 # The situations above are made before the first request, so nothing is remembered yet. Here
 # a book made before #723 (no chapter record: its stamp is the read-along file's hash) is
 # asked first, its read-along file settled so that it is remembered by its version, and
