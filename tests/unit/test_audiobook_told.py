@@ -32,6 +32,7 @@ from audiobook_builder import (
     book_text,
     break_record,
     command_line,
+    end_job,
     finished,
     growing,
     made_from,
@@ -69,6 +70,32 @@ def _found(pattern: str, text: str) -> str:
     return "" if match is None else match[1]
 
 
+def _offered(page: str, root: Path) -> str:
+    """What the page's Generate buttons offer to make again: the chapters of "Generate the
+    remaining chapters" with the folder they go to, then each chapter's own button; ""
+    when none is offered."""
+    rest = _found(r'(<button[^>]*id="generate-rest"[^>]*>)', page)
+    singles = re.findall(r'class="sm generate" data-chapter="(\d+)"', page)
+    if not rest and not singles:
+        return ""
+    chapters = html.unescape(_found(r'data-chapters="([^"]*)"', rest))
+    output = html.unescape(_found(r'data-output="([^"]*)"', rest))
+    return _rooted(f"rest {chapters} into {output}; buttons {' '.join(singles)}", root)
+
+
+# a size counts every byte of the working folder, whose records hold the test's own paths,
+# so it differs from one machine to the next; the words around it do not
+_SIZE = re.compile(r"\d[\d.,]* (?:KB|MB|bytes?)\b")
+
+
+def _removal_box(page: str, root: Path) -> tuple[str, ...]:
+    """The removal box's lines, as drawn as the page loads (its button's words last), sizes
+    left out."""
+    box = _found(r'<div class="remove-box">(.*?)</div>', page)
+    lines = (_text(line) for line in re.findall(r"<p[^>]*>(.*?)</p>", box, re.S))
+    return tuple(_SIZE.sub("<size>", _rooted(line, root)) for line in lines)
+
+
 @dataclass(frozen=True)
 class Row:
     """A row of the library: its chip ("state: words"), the length on its meta line, where
@@ -93,24 +120,28 @@ def library_row(page: str, key: str) -> Row:
 
 
 def shelf_item(page: str, key: str) -> str:
-    """The rail's item for a document opened lately: where it leads and what it says."""
+    """The rail's item for a document opened lately: where it leads and what it says; for
+    the document of the running job, that job's own item."""
     rail = page.split('<nav class="rail"')[1].split("</nav>")[0]
     item = rf'<a href="/documents/{key}(/listen)?" class="recent".*?<span class="m">(.*?)</span>'
     match = re.search(item, rail, re.S)
-    if match is None:
-        return ""
-    return f"{'listen' if match[1] else 'document'}: {_text(match[2])}"
+    if match is not None:
+        return f"{'listen' if match[1] else 'document'}: {_text(match[2])}"
+    job = _found(r'<span class="m" id="shelf-job-state">(.*?)</span>', rail)
+    return f"job: {_text(job)}" if job else ""
 
 
 @dataclass(frozen=True)
 class Listen:
-    """The Listen page: what plays ("plays N chapters", and "growing" for a book still
-    growing) or the problem it names; the state of each chapter it lists as not playable;
-    the length in its header."""
+    """The Listen page: what plays ("plays N chapters of T s", T its timeline's length to
+    0.1 s, and "growing" for a book still growing) or the problem it names; the state of
+    each chapter it lists as not playable; the length in its header; what its Generate
+    buttons offer (`_offered`)."""
 
     plays: str
     chapters: tuple[str, ...]
     length: str
+    offered: str = ""
 
 
 def listen_page(client: Any, key: str, root: Path) -> Listen:
@@ -120,7 +151,8 @@ def listen_page(client: Any, key: str, root: Path) -> Listen:
     data = _found(r'<script id="player-data" type="application/json">(.*?)</script>', page)
     if data:
         found = json.loads(data)
-        plays = f"plays {len(found['chapters'])} chapters"
+        seconds = float(_found(r'<input type="range" id="timeline" min="0" max="([^"]*)"', page))
+        plays = f"plays {len(found['chapters'])} chapters of {seconds:.1f} s"
         plays += ", growing" if "growing" in found else ""
     else:
         plays = _text(_found(r'<p class="note" id="listen-problem">(.*?)</p>', page))
@@ -128,27 +160,36 @@ def listen_page(client: Any, key: str, root: Path) -> Listen:
     meta = _found(r'<header class="paper-head">.*?<p class="meta">(.*?)</p>', page)
     parts = [_text(part) for part in re.findall(r"<span>(.*?)</span>", meta)]
     length = next((part for part in parts if part.endswith(" of audio")), "")
-    return Listen(_rooted(plays, root), states, length)
+    return Listen(_rooted(plays, root), states, length, _offered(page, root))
 
 
 @dataclass(frozen=True)
 class Prepare:
     """The Prepare page: its Listen tab ("link", or its words when it is no link), whether
-    its removal box says an audiobook goes too (`data-audio`), each chapter's state."""
+    its removal box's button says an audiobook goes too (`data-audio`), each chapter's
+    state, what its Generate buttons offer (`_offered`) and the removal box's lines."""
 
     tab: str
     removal: bool
     chapters: tuple[str, ...]
+    offered: str
+    box: tuple[str, ...]
 
 
-def prepare_page(client: Any, key: str) -> Prepare:
+def prepare_page(client: Any, key: str, root: Path) -> Prepare:
     answer = client.get(f"/documents/{key}")
     assert answer.status_code == 200, answer.text
     page = answer.text
     tab = _found(r'(<(a|span)[^>]*id="tab-listen".*?</\2>)', page)
     removal = re.search(r'class="danger remove-now" data-document="[^"]*" data-audio="yes"', page)
     chapters = tuple(re.findall(r'class="chapter-made ([\w-]+)" id="chapter-state-\d+"', page))
-    return Prepare("link" if tab.startswith("<a ") else _text(tab), removal is not None, chapters)
+    return Prepare(
+        "link" if tab.startswith("<a ") else _text(tab),
+        removal is not None,
+        chapters,
+        _offered(page, root),
+        _removal_box(page, root),
+    )
 
 
 @dataclass(frozen=True)
@@ -199,7 +240,7 @@ def told(bench: Bench, key: str) -> Told:
     moves or deletes no file of the audiobook or of its records."""
     folders = (bench.config.work_root, bench.config.output_folder, bench.root / "other")
     before = _files(*folders)
-    prepare = prepare_page(bench.client, key)
+    prepare = prepare_page(bench.client, key, bench.root)
     listen = listen_page(bench.client, key, bench.root)
     page = bench.client.get("/").text
     api = documents_api(bench.client, key)
@@ -224,16 +265,48 @@ NOTHING = Row("analysed: Checked, no audio yet", "", "document", "— no audiobo
 READY = Row("ready: Ready", "1 min", "listen", "Not started")
 ALL_MADE = ("generated", "generated", "generated")
 NO_STATES = (None, None, None)
-PLAYS_ALL = Listen("plays 3 chapters", (), "1 min of audio")
+PLAYS_ALL = Listen("plays 3 chapters of 10.0 s", (), "1 min of audio")
 CANT_BE_READ = "The record of this audiobook can't be read. Make the audiobook again."
 FILES_GONE = "The audiobook files are no longer in <root>/out/paper. Make the audiobook again."
+SOME_GONE = (
+    "Some chapters' files are no longer in <root>/out/paper. "
+    "Generate them again to listen to the audiobook."
+)
+
+# the removal box's lines
+GOES = (
+    "Removing takes away the copy of the file that sci2audio keeps, its analysis and the "
+    "speech cache: <size> in all."
+)
+ORIGINAL = "The file you opened stays wherever it is on your computer."
+REMOVE = "Remove paper.md now"
+BOX = (GOES, ORIGINAL, REMOVE)  # no audiobook goes
+BOX_BUSY = (
+    GOES,
+    ORIGINAL,
+    "sci2audio is working on this document; you can remove it when the job has ended.",
+)
+BOX_STAYS = (GOES, ORIGINAL, "Your audiobook files stay where they were made.", REMOVE)
+
+
+def box_with(files: int, folder: str = "paper") -> tuple[str, ...]:
+    """The box of a document whose project folder holds `files` recorded files."""
+    return (
+        GOES,
+        f"The {files} audiobook files in <root>/out/{folder} go too: <size>.",
+        "Keep the audiobook files",
+        ORIGINAL,
+        "Files in that folder that sci2audio did not write, or that changed since it wrote "
+        "them, stay.",
+        REMOVE,
+    )
 
 
 def test_no_audiobook(bench: Bench, key: str) -> None:
     assert told(bench, key) == Told(
         NOTHING,
         "document: Checked, no audio yet",
-        Prepare("Listen · No audio yet", removal=False, chapters=()),
+        Prepare("Listen · No audio yet", False, (), "", BOX),
         Listen("There is no audiobook of this document yet.", (), ""),
         Api(has_audio=False, chapters=NO_STATES),
     )
@@ -244,39 +317,36 @@ def test_a_finished_audiobook(bench: Bench, key: str) -> None:
     assert told(bench, key) == Told(
         READY,
         "listen: Not started",
-        Prepare("link", removal=True, chapters=ALL_MADE),
+        Prepare("link", True, ALL_MADE, "", box_with(4)),  # 3 MP3s and the read-along
         PLAYS_ALL,
         Api(has_audio=True, chapters=ALL_MADE),
     )
 
 
 def test_one_mp3_deleted(bench: Bench, key: str) -> None:
-    """#1304: partly made, its chapters made listed and the others offered again (#1244);
-    the row leads to the document page, the tab to the Listen page."""
+    """#1304: partly made, its chapters made listed and the other offered again into the
+    audiobook's output folder (#1244); the row leads to the document page, the tab to the
+    Listen page."""
     remove_one_mp3(finished(bench, key))
     some = ("generated", "not-generated", "generated")
+    again = "rest [1] into <root>/out; buttons 1"
     assert told(bench, key) == Told(
         Row("partly: 2 of 3 chapters ready", "", "document", "— no audiobook yet"),
         "document: 2 of 3 chapters ready",
-        Prepare("link", removal=True, chapters=some),
-        Listen(
-            "Some chapters' files are no longer in <root>/out/paper. "
-            "Generate them again to listen to the audiobook.",
-            ("generated", "not generated", "generated"),
-            "",
-        ),
+        Prepare("link", True, some, again, box_with(3)),
+        Listen(SOME_GONE, ("generated", "not generated", "generated"), "", again),
         Api(has_audio=True, chapters=some),
     )
 
 
 def test_every_file_deleted(bench: Bench, key: str) -> None:
     """#1260: the record stays and nothing plays; the API and the removal box still say
-    there is an audiobook (#1529 rules on the API)."""
+    there is an audiobook (#1529 rules on the API), the box that its files stay."""
     remove_every_file(finished(bench, key))
     assert told(bench, key) == Told(
         NOTHING,
         "document: Checked, no audio yet",
-        Prepare("Listen · No audio yet", removal=True, chapters=()),
+        Prepare("Listen · No audio yet", True, (), "", BOX_STAYS),
         Listen(FILES_GONE, (), ""),
         Api(has_audio=True, chapters=NO_STATES),
     )
@@ -289,7 +359,7 @@ def test_a_broken_record(bench: Bench, key: str) -> None:
     assert told(bench, key) == Told(
         NOTHING,
         "document: Checked, no audio yet",
-        Prepare("Listen · No audio yet", removal=True, chapters=ALL_MADE),
+        Prepare("Listen · No audio yet", True, ALL_MADE, "", box_with(4)),
         Listen(CANT_BE_READ, (), ""),
         Api(has_audio=True, chapters=ALL_MADE),
     )
@@ -302,7 +372,7 @@ def test_a_record_of_another_version(bench: Bench, key: str) -> None:
     assert told(bench, key) == Told(
         NOTHING,
         "document: Checked, no audio yet",
-        Prepare("Listen · No audio yet", removal=True, chapters=ALL_MADE),
+        Prepare("Listen · No audio yet", True, ALL_MADE, "", box_with(4)),
         Listen(CANT_BE_READ, (), ""),
         Api(has_audio=True, chapters=ALL_MADE),
     )
@@ -310,14 +380,16 @@ def test_a_record_of_another_version(bench: Bench, key: str) -> None:
 
 def test_a_record_of_another_document(bench: Bench, key: str) -> None:
     """#1529: the other document has two chapters, so this one's third reads as not made:
-    the Listen tab is a link to a page that says the record can't be read and lists them."""
+    the Listen tab is a link to a page that says the record can't be read, lists them and
+    offers the third again."""
     made_from(bench, key, book_text(("One", "Two")), "other.md")
     two = ("generated", "generated", "not-generated")
+    again = "rest [2] into <root>/out; buttons 2"
     assert told(bench, key) == Told(
         NOTHING,
         "document: Checked, no audio yet",
-        Prepare("link", removal=True, chapters=two),
-        Listen(CANT_BE_READ, ("generated", "generated", "not generated"), ""),
+        Prepare("link", True, two, again, box_with(3, "other")),
+        Listen(CANT_BE_READ, ("generated", "generated", "not generated"), "", again),
         Api(has_audio=True, chapters=two),
     )
 
@@ -326,8 +398,14 @@ GROWN_ONE = ("generated", "not-generated", "not-generated")
 STOPPED = Told(
     Row("partly: 1 of 3 chapters ready", "1 min", "listen", "Not started"),
     "listen: Not started",
-    Prepare("link", removal=False, chapters=GROWN_ONE),
-    Listen("plays 1 chapters, growing", ("not generated", "not generated"), "1 min of audio"),
+    # the job wrote no file list yet, which only its end writes: no audiobook goes (#470)
+    Prepare("link", False, GROWN_ONE, "rest [1, 2] into <root>/out; buttons 1 2", BOX),
+    Listen(
+        "plays 1 chapters of 3.3 s, growing",
+        ("not generated", "not generated"),
+        "1 min of audio",
+        "rest [1, 2] into <root>/out; buttons 1 2",
+    ),
     Api(has_audio=False, chapters=GROWN_ONE),
 )
 
@@ -335,21 +413,25 @@ STOPPED = Told(
 @pytest.fixture
 def held(bench: Bench, key: str) -> Iterator[str]:
     """A real audio job of the book held in its second chapter, the first playable."""
+    client = bench.client  # the server the job runs on, though the test restarts
     job = real_job(bench, key, hold_in=TITLES[1])
     try:
         yield job
     finally:
-        bench.gate.release()
+        end_job(bench, job, client)
 
 
 def test_growing_while_its_job_runs(bench: Bench, key: str, held: str) -> None:
+    """The shelf draws the running job on its own, not as a recent document."""
     coming = ("generated", "generating", "generating")
     assert told(bench, key) == Told(
         Row("making: Making audio", "1 min", "listen", "44 % made"),
-        "",  # the running job is drawn on the shelf on its own
-        Prepare("link", removal=False, chapters=coming),
+        "job: speaking, 44 % done",
+        Prepare("link", False, coming, "", BOX_BUSY),
         Listen(
-            "plays 1 chapters, growing", ("being generated", "being generated"), "1 min of audio"
+            "plays 1 chapters of 3.3 s, growing",
+            ("being generated", "being generated"),
+            "1 min of audio",
         ),
         Api(has_audio=False, chapters=coming),
     )
@@ -373,65 +455,68 @@ def test_a_chapter_deleted_while_its_job_runs(bench: Bench, key: str) -> None:
     """#1295 point 1: the first chapter's MP3 deleted while the job speaks the third reads
     as "being generated", though the job will not make it again; the growing book no
     longer plays, so the Listen page says there is no audiobook while its tab is a link."""
-    real_job(bench, key, hold_in=TITLES[2])
+    job = real_job(bench, key, hold_in=TITLES[2])
     try:
         remove_one_mp3(bench.built(key), 0)
         deleted = ("generating", "generated", "generating")
         assert told(bench, key) == Told(
             Row("making: Making audio", "", "document", "77 % made"),
-            "",
-            Prepare("link", removal=False, chapters=deleted),
+            "job: speaking, 77 % done",
+            Prepare("link", False, deleted, "", BOX_BUSY),
             Listen("There is no audiobook of this document yet.", (), ""),
             Api(has_audio=False, chapters=deleted),
         )
     finally:
-        bench.gate.release()
+        end_job(bench, job)
 
 
 def test_only_the_readalong_file_deleted(bench: Bench) -> None:
     """#1295 point 3: with a chapter never chosen (the references, left out by default),
-    the page says some chapters' files are gone, though only the read-along file is."""
+    the page says some chapters' files are gone, though only the read-along file is, and
+    offers the references."""
     key = bench.open(book_text((*TITLES, "References")))
     book = finished(bench, key)
     next(book.folder.glob("*.readalong.json")).unlink()
     states = ("generated", "generated", "generated", "not-generated")
+    again = "rest [3] into <root>/out; buttons 3"
     assert told(bench, key) == Told(
         NOTHING,
         "document: Checked, no audio yet",
-        Prepare("link", removal=True, chapters=states),
-        Listen(
-            "Some chapters' files are no longer in <root>/out/paper. "
-            "Generate them again to listen to the audiobook.",
-            ("generated", "generated", "generated", "not generated"),
-            "",
-        ),
+        Prepare("link", True, states, again, box_with(3)),
+        Listen(SOME_GONE, ("generated", "generated", "generated", "not generated"), "", again),
         Api(has_audio=True, chapters=states),
     )
 
 
 def test_the_recorded_folder_gone(bench: Bench, key: str) -> None:
-    """#1531: the folder renamed; none of the candidate folders holds the audiobook."""
+    """#1531: the folder renamed; none of the candidate folders holds the audiobook, and
+    the box says its files stay."""
     move_folder(finished(bench, key))
     assert told(bench, key) == Told(
         NOTHING,
         "document: Checked, no audio yet",
-        Prepare("Listen · No audio yet", removal=True, chapters=()),
+        Prepare("Listen · No audio yet", True, (), "", BOX_STAYS),
         Listen(FILES_GONE, (), ""),
         Api(has_audio=True, chapters=NO_STATES),
     )
 
 
 def test_a_changed_output_folder(bench: Bench, key: str, tmp_path: Path) -> None:
-    """The folder recorded for the audiobook comes before the saved output folder (D-295)."""
-    finished(bench, key)
+    """The folder recorded for the audiobook comes before the saved output folder (D-295),
+    and a chapter made again goes to the audiobook's output folder, not the saved one."""
+    book = finished(bench, key)
     save_output_folder(bench, tmp_path / "elsewhere")
     assert told(bench, key) == Told(
         READY,
         "listen: Not started",
-        Prepare("link", removal=True, chapters=ALL_MADE),
+        Prepare("link", True, ALL_MADE, "", box_with(4)),
         PLAYS_ALL,
         Api(has_audio=True, chapters=ALL_MADE),
     )
+    remove_one_mp3(book)
+    again = "rest [1] into <root>/out; buttons 1"
+    found = told(bench, key)
+    assert (found.prepare.offered, found.listen.offered) == (again, again)
 
 
 # ---- an audiobook the command line made (#154) ---------------------------------------------
@@ -549,6 +634,24 @@ def test_sci2audio_listen_on_another_version_of_the_file(
     job, source, cli = command_line(tmp_path)
     source.write_text(book_text(extra="One more sentence."), encoding="utf-8")
     result = cli("listen", source, "-o", job.folder, "--no-browser")
+    assert (result.code, _rooted(result.err, tmp_path)) == (
+        1,
+        "sci2audio: the audiobook in <root>/cli/work/paper was made from another version of "
+        "paper.md; run `sci2audio convert` again\n",
+    )
+    assert started == []
+
+
+def test_sci2audio_listen_on_another_document_of_the_same_name(
+    tmp_path: Path, started: list[dict[str, Any]]
+) -> None:
+    """Another file of the same name shares the working folder `convert` chose by the name:
+    `listen` calls it another version (#1537)."""
+    job, _source, cli = command_line(tmp_path)
+    other = tmp_path / "elsewhere" / "paper.md"
+    other.parent.mkdir()
+    other.write_text(book_text(("One", "Two")), encoding="utf-8")
+    result = cli("listen", other, "-o", job.folder, "--no-browser")
     assert (result.code, _rooted(result.err, tmp_path)) == (
         1,
         "sci2audio: the audiobook in <root>/cli/work/paper was made from another version of "

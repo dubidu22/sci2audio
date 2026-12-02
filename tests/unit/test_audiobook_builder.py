@@ -16,12 +16,11 @@ from audiobook_builder import (
     finished,
     growing,
     made_from,
+    mp3s,
     real_job,
     stop_job,
 )
 from web_helpers import offline as offline
-
-from sci2audio.app.playable import read_record
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -85,12 +84,10 @@ def test_a_growing_audiobook_is_built_as_a_job_leaves_it_running_and_stopped(
     # Stop, which depends on when it was pressed, not on the state the book is in
     left = files(built, key, cache=False)
     assert "work/audio.json" not in left  # only a finished job writes it
-    record = read_record(built.built(key).work)
-    assert record is not None
-    assert not record.complete
-    assert [c.title for c in record.chapters] == [TITLES[0]]
-    assert record.planned == (0, 1, 2)
+    assert [p.name for p in mp3s(built.built(key))] == [f"paper - 01 {TITLES[0]}.mp3"]
     try:
+        progress = job.client.get(f"/api/v1/jobs/{running}").json()["progress"]
+        assert progress["playable"] == [0]
         assert files(job, key, cache=False) == left
     finally:
         stop_job(job, running)

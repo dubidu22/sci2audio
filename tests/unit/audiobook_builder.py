@@ -22,12 +22,11 @@ from typing import Any
 
 from audio_fakes import FakeVoice
 from cli_helpers import Cli
-from web_helpers import make_config, program, upload, wait
+from web_helpers import book_folder, make_config, program, upload, wait
 
 from sci2audio.app import JobCancelledError, load_settings
 from sci2audio.web import OutsideJob, ServerConfig, create_app
 from sci2audio.web.documents import StoredDocument
-from sci2audio.web.player import recorded_folder
 
 TITLES = ("Alpha", "Beta", "Gamma")
 
@@ -136,11 +135,13 @@ class Bench:
         assert found is not None, key
         return found
 
-    def built(self, key: str) -> Built:
-        """Where the document's audiobook is: the folder its web record names."""
+    def built(self, key: str, name: str = "") -> Built:
+        """Where the document's audiobook is: its project's own folder in the output folder
+        (D-749), the first one made for it, named after the file opened (`name` when its
+        job ran on another file)."""
         document = self.document(key)
-        folder = recorded_folder(document.folder, document.id)
-        assert folder is not None, "no audiobook was noted for this document"
+        folder = book_folder(self.config.output_folder, name or document.name)
+        assert folder.is_dir(), "no audiobook folder was made for this document"
         return Built(key, document.id, document.folder, folder)
 
 
@@ -161,6 +162,14 @@ def real_job(bench: Bench, key: str, *, hold_in: str | None = None) -> str:
     else:
         assert bench.gate.reached.wait(60), "the job never reached the chapter"
     return job
+
+
+def end_job(bench: Bench, job: str, client: Any = None) -> None:
+    """Let a held job go on and wait until it has ended, however it ends, so no job of a
+    test runs on after it; `client` of the server that started it, if the bench has
+    restarted since."""
+    bench.gate.release()
+    wait(client or bench.client, job)
 
 
 def stop_job(bench: Bench, job: str) -> None:
@@ -212,7 +221,7 @@ def made_from(bench: Bench, key: str, text: str, name: str = "paper.md") -> Buil
     other.parent.mkdir(parents=True, exist_ok=True)
     other.write_text(text, encoding="utf-8")
     _run_job(bench, StoredDocument(document.id, document.folder, other), None)
-    return bench.built(key)
+    return bench.built(key, name)
 
 
 # ---- what a person does to the files afterwards -------------------------------------------
