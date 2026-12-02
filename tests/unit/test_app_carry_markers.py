@@ -49,15 +49,15 @@ DOC = "0123456789abcdef"
 CREATED = "2026-09-02T08:15:00Z"
 CHANGED = "2026-09-03T21:40:12Z"
 SENTENCE = "Sleep loss lowered recall by 12 % (p < .01)."
-PLAIN = Marker("00000000000000a1", CREATED, CREATED, v13.Anchor(1, 0, 44, SENTENCE))
+PLAIN = Marker("00000000000000a1", CREATED, CREATED, v13.MarkerAnchor(1, 0, 44, SENTENCE))
 NOTED = Marker(
     "00000000000000b2",
     CREATED,
     CHANGED,
-    v13.Anchor(4, 10, 32, "Naps were not counted."),
+    v13.MarkerAnchor(4, 10, 32, "Naps were not counted."),
     "Were naps left out on purpose? α ≤ 0.05",
 )
-LATER = Marker("00000000000000c3", CHANGED, CHANGED, v13.Anchor(0, 3, 9, "µ = 3 "))
+LATER = Marker("00000000000000c3", CHANGED, CHANGED, v13.MarkerAnchor(0, 3, 9, "µ = 3 "))
 V1 = markers_text(DOC, [PLAIN, NOTED, LATER])
 
 # what the three markers become, in the file's order
@@ -289,7 +289,7 @@ def test_a_v1_file_at_every_limit_carries_over(work: Path) -> None:
     assert len(time) == 40
     note = "n" * v13.NOTE_LIMIT
     full = [
-        Marker(f"{n:016x}", time, time, v13.Anchor(n, 0, 1, "x"), note if n == 0 else "")
+        Marker(f"{n:016x}", time, time, v13.MarkerAnchor(n, 0, 1, "x"), note if n == 0 else "")
         for n in range(v13.MAX_MARKERS)
     ]
     raw = _put_markers(work, markers_text(DOC, full))
@@ -309,7 +309,7 @@ def test_a_v1_file_at_every_limit_carries_over(work: Path) -> None:
 
 def test_too_many_markers_are_refused(work: Path) -> None:
     many = [
-        Marker(f"{n:016x}", CREATED, CREATED, v13.Anchor(n, 0, 1, "x"))
+        Marker(f"{n:016x}", CREATED, CREATED, v13.MarkerAnchor(n, 0, 1, "x"))
         for n in range(v13.MAX_MARKERS + 1)
     ]
     data = json.loads(markers_text(DOC, many[:1]))

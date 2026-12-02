@@ -105,3 +105,29 @@ _Avoid_: search path, output folders
 **Audiobook stamp**:
 The identity a listening position or capture is kept with: the book's key from its chapter record (then the key it had before chapters could be added), or the read-along file's hash for a book without one.
 _Avoid_: audiobook id, book hash, version
+
+### Captures
+
+**Capture**:
+A mark, note or quote a listener makes at a printed sentence (ADR-008).
+_Avoid_: marker (v1.3's, which the captures replace), annotation, bookmark
+
+**Anchor**:
+The printed sentence a capture holds: block, start, end and the text as printed; never a place in one audiobook, and never rewritten.
+_Avoid_: position, marker anchor
+
+**Sentence**:
+The chunks the page shows as one, named by its first chunk; a long sentence is read in several pieces (#480).
+_Avoid_: utterance, chunk (one piece of a sentence)
+
+**Sentence map**:
+A document's sentences in one audiobook: which sentence each chunk is a piece of, the whole sentence of a chunk and its anchor.
+_Avoid_: sentence starts, grouping
+
+**Placement**:
+Where a capture shows in an audiobook: found (at its sentence's first chunk), not read, not found, or no audiobook.
+_Avoid_: location, capture state
+
+**Capturing off**:
+Why a document takes no captures, with the file named: v1.3 markers waiting, the carry-over unsaved, or a captures file that can't be read.
+_Avoid_: captures broken, read-only captures

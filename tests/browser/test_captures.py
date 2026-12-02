@@ -968,9 +968,7 @@ def test_the_v13_markers_show_on_the_listen_page_as_captures_after_the_carry_ove
     capture on its sentence: one without a note a mark, one with a note a note, each with
     its anchor's sentence; markers.json stays as it was."""
     from test_captures_page import captured
-    from web_helpers import Marker, markers_text
-
-    from sci2audio.web.markers import Anchor
+    from web_helpers import Marker, MarkerAnchor, markers_text
 
     page = signed_in
     made = captured(page, live)
@@ -980,7 +978,7 @@ def test_the_v13_markers_show_on_the_listen_page_as_captures_after_the_carry_ove
 
     def marker(capture: dict[str, Any], note: str) -> Marker:
         a = capture["anchor"]
-        anchor = Anchor(a["block"], a["start"], a["end"], a["text"])
+        anchor = MarkerAnchor(a["block"], a["start"], a["end"], a["text"])
         return Marker(capture["id"], capture["created"], capture["changed"], anchor, note)
 
     plain, noted = marker(stored["mark"], ""), marker(stored["quote"], "From v1.3.")

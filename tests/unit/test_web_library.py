@@ -25,6 +25,7 @@ from fastapi.testclient import TestClient
 from web_helpers import (
     ORIGIN,
     Marker,
+    MarkerAnchor,
     app_and_config,
     browser,
     markers_text,
@@ -58,7 +59,6 @@ from sci2audio.web.library import (
     write_about,
     write_opened,
 )
-from sci2audio.web.markers import Anchor as MarkerAnchor
 from sci2audio.web.player import POSITION, Position, audiobook_stamp, write_position
 
 pytestmark = pytest.mark.usefixtures("offline")

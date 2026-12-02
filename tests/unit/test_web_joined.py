@@ -17,9 +17,8 @@ from web_helpers import (  # noqa: F401 - fixture
 )
 
 from sci2audio.app.captures import read_captures
-from sci2audio.core import Anchor, CaptureType, Span
+from sci2audio.core import Anchor, CaptureType, Document, Span
 from sci2audio.web.captures import CaptureBook
-from sci2audio.web.markers import anchor_of
 from sci2audio.web.markers import locate as place_in
 from sci2audio.web.player import load_document, locate, read_audio_record
 
@@ -98,8 +97,7 @@ def test_a_mark_anchored_to_one_piece_is_the_sentences_mark(
     client, doc, stamp, work = book["client"], book["doc"], book["data"]["audiobook"], book["work"]
     first, second = book["pieces"][:2]
     document = load_document(work)
-    printed = anchor_of(document, _spans(book)[second])
-    anchor = Anchor(printed.block, printed.start, printed.end, printed.text)
+    anchor = printed(document, _spans(book)[second])
     old, _ = CaptureBook().add(work, doc, CaptureType.MARK, anchor, "", lambda captures: None)
     shown = player_data(client.get(f"/documents/{doc}/listen").text)["captures"]
     # placed on the second piece, named by the sentence's first piece (#520)
@@ -125,6 +123,12 @@ def test_the_api_and_the_page_name_a_marked_cut_sentence_by_its_first_piece(
         assert mark["chunk"] == first
     shown = player_data(client.get(f"/documents/{doc}/listen").text)["captures"]
     assert [(c["id"], c["chunk"], c["state"]) for c in shown] == [(mark["id"], first, "found")]
+
+
+def printed(document: Document, span: Span) -> Anchor:
+    """The anchor of the text `span` reads, as printed."""
+    text = document.blocks[span.block].text
+    return Anchor(span.block, span.start, span.end, text[span.start : span.end])
 
 
 def _spans(book: dict[str, Any]) -> list[Any]:
@@ -163,8 +167,7 @@ def test_a_whole_sentence_mark_on_an_audiobook_made_again_without_cuts(
     captures = read_captures(work, doc)
     assert captures is not None
     (mark,) = captures.captures
-    printed = anchor_of(document, whole)
-    assert mark.anchor == Anchor(printed.block, printed.start, printed.end, printed.text)
+    assert mark.anchor == printed(document, whole)
     assert mark.anchor.text == LONG
     # placed as the pages place it, without the joins: separate pieces
     ((_, chunk, state),) = place_in([mark], lambda c: c.anchor, document, spans)
