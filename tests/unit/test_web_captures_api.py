@@ -5,6 +5,7 @@ that leave `captures.json` as it is, and the Settings page's sounds switch."""
 from __future__ import annotations
 
 import errno
+import hashlib
 import html
 import json
 import re
@@ -28,7 +29,6 @@ from web_helpers import (
 from sci2audio.app.captures import CAPTURES, MARKERS
 from sci2audio.web import create_app
 from sci2audio.web.captures import UNDO_SECONDS
-from sci2audio.web.player import audiobook_stamp
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -163,7 +163,11 @@ def test_a_chunk_whose_span_is_empty_or_outside_the_document_is_no_sentence(
     span = data["chunks"][chunk]
     span["end_char"] = end(span)
     path.write_text(json.dumps(data), encoding="utf-8")
-    body = {"type": "mark", "chunk": chunk, "audiobook": audiobook_stamp(path)}
+    body = {
+        "type": "mark",
+        "chunk": chunk,
+        "audiobook": hashlib.sha256(path.read_bytes()).hexdigest()[:16],
+    }
     answer = client.post(f"/api/v1/documents/{doc}/captures", json=body)
     assert (answer.status_code, answer.json()["error"]) == (422, "no-such-sentence"), case
     assert (listening["work"] / CAPTURES).read_bytes() == listening["bytes"]

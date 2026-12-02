@@ -21,7 +21,7 @@ from test_flow import open_paper
 from conftest import Live, at_rest, check_axe, settled, tab_key
 from sci2audio.app import build_book
 from sci2audio.output import BookKind
-from sci2audio.web.player import recorded_folder
+from sci2audio.web.audiobook import audiobook_of
 
 PER_CHARACTER = 2400  # samples at 24 kHz: 0.1 s per character
 
@@ -48,7 +48,7 @@ def built_m4b(live: Live, document: str) -> tuple[Path, str]:
     """Build the made audiobook's M4B, as the download does (#725): the web job writes none.
     Returns the project's audiobook folder and the M4B's name."""
     work = live.state.store.get(document).folder
-    folder = recorded_folder(work, document)
+    folder = audiobook_of(work, document, []).recorded_folder
     assert folder is not None
     return folder, build_book(work, folder, BookKind.M4B).path.name
 

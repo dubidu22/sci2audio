@@ -101,14 +101,12 @@ from sci2audio.web.player import (
     PlayerError,
     Position,
     audiobook_file_of,
-    audiobook_sentences,
     load_document,
-    recorded_folder,
     whole_book,
 )
 from sci2audio.web.project import read_project
 from sci2audio.web.removal import KEPT_LIMIT, AudiobookRemoved, Kept, carry_out, plan
-from sci2audio.web.state import ApiError, Listening, ServerState, state_of
+from sci2audio.web.state import ApiError, ServerState, state_of
 from sci2audio.web.tasks import plan_digest, script_work, voices_work
 
 router = APIRouter(prefix="/api/v1")
@@ -253,6 +251,7 @@ def list_documents(state: State) -> list[models.DocumentOut]:
 )
 def remove_document(
     state: State,
+    lookup: Lookup,
     document_id: str,
     keep_audiobook: Annotated[
         bool,
@@ -265,7 +264,9 @@ def remove_document(
     409 while a job works on the document; 500 names what could not be removed, and the
     document then stays listed for another try."""
     document = _document(state, document_id)
-    folder = recorded_folder(document.folder, document.id)
+    # the folder the web's record names (D-295), read before the record goes with the rest
+    book = lookup(document.id)
+    folder = None if book is None else book.recorded_folder
 
     def audiobook(found: StoredDocument) -> AudiobookRemoved:
         project = read_project(found.folder, found.id)
@@ -360,7 +361,7 @@ def get_chapters(state: State, lookup: Lookup, document_id: str) -> list[models.
 
 
 def _chapter_states(lookup: Audiobooks, document_id: str) -> ChapterStates | None:
-    """The chapter states of a web document's audiobook (`ServerState.chapter_states`):
+    """The chapter states of a web document's audiobook (`Audiobook.chapter_states`):
     none for a command-line audiobook, nothing read."""
     if document_id.startswith(OUTSIDE_PREFIX):
         return None
@@ -420,7 +421,9 @@ def audiobook(
     if book is None:
         raise ApiError(404, "not-found", f"no document {document_id}")
     current = book.plays
-    found = None if current is None else audiobook_file_of(book.work, current, name)
+    found = None
+    if current is not None:
+        found = audiobook_file_of(current, book.chapter_record, name, book.vouched)
     if found is None:
         raise ApiError(404, "not-found", f"{book.name} has no audiobook file {name!r}")
     return _file(found, download)
@@ -454,7 +457,7 @@ def whole_audiobook(
     current = found.plays
     if current is None:
         raise ApiError(404, "not-found", f"{document.name} has no audiobook yet")
-    book = whole_book(document.folder, current, body.kind)
+    book = whole_book(current, body.kind, found.chapter_record, found.laid_out, found.vouched)
     if book.missing and not body.partial_ok:
         raise ApiError(
             409,
@@ -515,7 +518,7 @@ def figure(
     checks, rendered for this request and kept nowhere (its folders are read-only, #580)."""
     stored = state.store.get(document_id)
     found = None
-    outside = state.listening(document_id) if document_id.startswith(OUTSIDE_PREFIX) else None
+    outside = next((job for job in state.config.outside if job.id == document_id), None)
     if outside is not None and outside.source is not None:
         try:
             document = load_document(outside.work)
@@ -608,49 +611,53 @@ def save_position(state: State, lookup: Lookup, document_id: str, given: models.
 
 @dataclass(frozen=True)
 class _Book:
-    """A document's audiobook as the captures see it."""
+    """A document's audiobook as the captures see it: the request's object, the stamp the
+    page must have been drawn for, and the document's sentences in it."""
 
-    listening: Listening
+    book: Audiobook
     stamp: str
     sentences: SentenceMap  # the document's sentences in this audiobook (#480, #1540)
 
 
-def _book(state: ServerState, document_id: str) -> _Book:
-    listening = state.listening(document_id)
-    if listening is None:
+def _document_of(lookup: Audiobooks, document_id: str) -> Audiobook:
+    """The document's audiobook as this request sees it; 404 for no such document. A file
+    that is not UTF-8 fails the request as the old readers failed it (#1579)."""
+    book = lookup(document_id)
+    if book is None:
         raise ApiError(404, "not-found", f"no document {document_id}")
-    return _book_of(listening)
+    book.raise_undecodable()
+    return book
 
 
-def _book_or_none(state: ServerState, document_id: str) -> tuple[Listening, _Book | None]:
+def _book(lookup: Audiobooks, document_id: str) -> _Book:
+    return _book_of(_document_of(lookup, document_id))
+
+
+def _book_or_none(lookup: Audiobooks, document_id: str) -> tuple[Audiobook, _Book | None]:
     """The document, and its audiobook if it has one now (#398): a capture can be removed
     and put back also when its audiobook is gone, so the Captures page never lists one it
     can't remove."""
-    listening = state.listening(document_id)
-    if listening is None:
-        raise ApiError(404, "not-found", f"no document {document_id}")
+    book = _document_of(lookup, document_id)
     try:
-        return listening, _book_of(listening)
+        return book, _book_of(book)
     except ApiError:
-        return listening, None
+        return book, None
 
 
-def _document_or_none(listening: Listening) -> Document | None:
+def _book_of(book: Audiobook) -> _Book:
+    """What plays, with its stamp and sentences; 404 while nothing plays, the document
+    record can't be read, or the read-along file can't be read for its stamp."""
+    missing = ApiError(404, "not-found", f"{book.name} has no audiobook")
+    if book.plays is None:
+        raise missing
+    sentences = book.sentences
+    if sentences is None:
+        raise missing
     try:
-        return load_document(listening.work)
-    except (PlayerError, OSError):
-        return None
-
-
-def _book_of(listening: Listening) -> _Book:
-    try:
-        sentences, located = audiobook_sentences(
-            listening.work, listening.document, listening.folders
-        )
-        stamp = located.stamp
-    except (PlayerError, OSError) as error:
-        raise ApiError(404, "not-found", f"{listening.name} has no audiobook") from error
-    return _Book(listening, stamp, sentences)
+        stamp = stamp_of(book)
+    except OSError as error:
+        raise missing from error
+    return _Book(book, stamp, sentences)
 
 
 # ---- captures (#397, ADR-008) -----------------------------------------------------------------
@@ -737,12 +744,12 @@ def _held_out(
     return models.CaptureHeldOut(**_capture_out(book, capture).model_dump(), record=record)
 
 
-def _clash_of(listening: Listening, book: _Book | None) -> Callable[[Capture, list[Capture]], bool]:
+def _clash_of(found: Audiobook, book: _Book | None) -> Callable[[Capture, list[Capture]], bool]:
     """Whether the capture's sentence has a capture of its type again: in this audiobook,
     or with none, in the document."""
 
     def clash(capture: Capture, captures: list[Capture]) -> bool:
-        within = _document_or_none(listening) if book is None else book.sentences
+        within = found.laid_out if book is None else book.sentences
         return clashes(capture, captures, within)
 
     return clash
@@ -761,13 +768,13 @@ _CAPTURE_ID = Annotated[str, Path_(pattern=r"^[0-9a-f]{16}$", description="the c
     summary="Capture a mark, a note or a quote at a sentence of the document's audiobook",
 )
 def add_capture(
-    state: State, document_id: str, given: models.CaptureIn, response: Response
+    state: State, lookup: Lookup, document_id: str, given: models.CaptureIn, response: Response
 ) -> models.CaptureOut:
     """A capture on the sentence the page reads: chunk `chunk` of the audiobook the page was
     drawn for (409 if it was made again since). A sentence that has a mark or a quote
     answers it unchanged (200), and the page toggles; a new note on a sentence that has one
     is refused (409 `note-exists`), so its text is never dropped."""
-    book = _book(state, document_id)
+    book = _book(lookup, document_id)
     if given.audiobook != book.stamp:
         raise ApiError(409, "other-audiobook", "the audiobook was made again since this page")
     try:
@@ -775,11 +782,11 @@ def add_capture(
     except SpanError:
         raise ApiError(422, "no-such-sentence", "the audiobook has no such sentence") from None
     kind = CaptureType(given.type)
-    listening = book.listening
+    found = book.book
     capture, new = _capturing(
         lambda: state.captures.add(
-            listening.work,
-            listening.document,
+            found.work,
+            found.document,
             kind,
             anchor,
             given.text,
@@ -797,15 +804,17 @@ def add_capture(
     summary="Change a note's text",
 )
 def write_capture_note(
-    state: State, document_id: str, capture_id: _CAPTURE_ID, given: models.CaptureTextIn
+    state: State,
+    lookup: Lookup,
+    document_id: str,
+    capture_id: _CAPTURE_ID,
+    given: models.CaptureTextIn,
 ) -> models.CaptureOut:
     """Plain text, at most 4000 characters; a note without text is removed instead."""
-    book = _book(state, document_id)
-    listening = book.listening
+    book = _book(lookup, document_id)
+    found = book.book
     capture = _capturing(
-        lambda: state.captures.write_note(
-            listening.work, listening.document, capture_id, given.text
-        )
+        lambda: state.captures.write_note(found.work, found.document, capture_id, given.text)
     )
     return _capture_out(book, capture)
 
@@ -816,16 +825,16 @@ def write_capture_note(
     summary="Remove a capture",
 )
 def remove_capture(
-    state: State, document_id: str, capture_id: _CAPTURE_ID
+    state: State, lookup: Lookup, document_id: str, capture_id: _CAPTURE_ID
 ) -> models.CaptureHeldOut:
     """It leaves the file at once; this server keeps it for 10 minutes (the last 20 of the
     document) so the page's Undo can put it back (ADR-008 2.1 item 6). The answer holds the
     whole capture and its place, which the Captures page keeps until it is left, for its
     Restore (#704). A document without an audiobook now answers it with state
     `no-audiobook`."""
-    listening, book = _book_or_none(state, document_id)
+    found, book = _book_or_none(lookup, document_id)
     capture, at = _capturing(
-        lambda: state.captures.remove_at(listening.work, listening.document, capture_id)
+        lambda: state.captures.remove_at(found.work, found.document, capture_id)
     )
     return _held_out(state, document_id, book, capture, at)
 
@@ -836,7 +845,11 @@ def remove_capture(
     summary="Write a removed capture back as it was (Restore on the Captures page)",
 )
 def write_capture_back(
-    state: State, document_id: str, capture_id: _CAPTURE_ID, given: models.CaptureRecord
+    state: State,
+    lookup: Lookup,
+    document_id: str,
+    capture_id: _CAPTURE_ID,
+    given: models.CaptureRecord,
 ) -> models.CaptureHeldOut:
     """The capture a removal of this server run answered, written back unchanged at its
     place in the file (or last, if the file holds fewer now), however long ago it was
@@ -845,7 +858,7 @@ def write_capture_back(
     the same capture there already changes nothing; 409 `captured-again` if its sentence
     has a capture of its type again, `capture-there` if its id holds another capture now;
     503 if it could not be written (the file stays as it was)."""
-    listening, book = _book_or_none(state, document_id)
+    found, book = _book_or_none(lookup, document_id)
     if not hmac.compare_digest(given.seal, _seal(state, document_id, capture_id, given)):
         raise ApiError(
             422, "restore-unsealed", "only a capture this server removed can be written back"
@@ -864,7 +877,7 @@ def write_capture_back(
         raise ApiError(422, "invalid", str(error)) from error
     back, at = _capturing(
         lambda: state.captures.write_back(
-            listening.work, listening.document, capture, given.at, _clash_of(listening, book)
+            found.work, found.document, capture, given.at, _clash_of(found, book)
         )
     )
     return _held_out(state, document_id, book, back, at)
@@ -877,15 +890,15 @@ def write_capture_back(
     summary="Put back a capture removed in the last 10 minutes (Undo)",
 )
 def restore_capture(
-    state: State, document_id: str, capture_id: _CAPTURE_ID
+    state: State, lookup: Lookup, document_id: str, capture_id: _CAPTURE_ID
 ) -> models.CaptureHeldOut:
     """The capture comes back unchanged, at its place in the file, from what this server
     kept: 410 once it no longer holds it (10 minutes, a restart, 20 later removals), 409 if
     its sentence has a capture of its type again."""
-    listening, book = _book_or_none(state, document_id)
+    found, book = _book_or_none(lookup, document_id)
     capture, at = _capturing(
         lambda: state.captures.restore_at(
-            listening.work, listening.document, capture_id, _clash_of(listening, book)
+            found.work, found.document, capture_id, _clash_of(found, book)
         )
     )
     return _held_out(state, document_id, book, capture, at)
@@ -926,7 +939,7 @@ def _held_open(error: PermissionError, target: Path) -> bool:
     summary="Save the captures as a Markdown, RIS or CSV file in a folder",
 )
 def export_captures_file(
-    request: Request, state: State, given: models.CaptureExportIn
+    request: Request, state: State, lookup: Lookup, given: models.CaptureExportIn
 ) -> models.CaptureExportOut:
     """The captures the Captures page shows (`type`, `document`), in reading order, as
     `<folder>/<name>.<format>`: the document's title for one document, else "Captures" in
@@ -940,7 +953,7 @@ def export_captures_file(
     folder = Path(given.folder)
     if not given.folder or not folder.is_absolute():
         raise ApiError(422, "export-folder-needed", f"the folder must be a full path: {folder}")
-    documents, count, s = _shown(request, state, given.type, given.document)
+    documents, count, s = _shown(request, state, lookup, given.type, given.document)
     form = ExportFormat(given.format)
     name = exports.stem(s, documents, bool(given.document))
     file = f"{name}.{form.value}"
@@ -972,14 +985,14 @@ def export_captures_file(
 
 
 def _shown(
-    request: Request, state: ServerState, kind: str, document: str
+    request: Request, state: ServerState, lookup: Audiobooks, kind: str, document: str
 ) -> tuple[list[ExportedDocument], int, Strings]:
     """The documents with the captures the Captures page shows for its filters, how many
     captures that is, and the page's strings; 404 for a document it does not list, 422
     `export-empty` when none is shown."""
     if document and document not in exports.keys(state):
         raise ApiError(404, "not-found", f"no document {document}")
-    documents = exports.exported(state, kind, document)
+    documents = exports.exported(state, lookup, kind, document)
     count = sum(len(found.captures) for found in documents)
     if not count:
         raise ApiError(422, "export-empty", "no captures are shown, so there is nothing to save")
@@ -1041,7 +1054,9 @@ def _not_saved(error: OSError, file: str, folder: Path, *, replacing: bool) -> A
     },
     summary="Save the captures as a file chosen in the app window's save dialog",
 )
-def save_captures_as(request: Request, state: State, given: models.CaptureSaveAsIn) -> Any:
+def save_captures_as(
+    request: Request, state: State, lookup: Lookup, given: models.CaptureSaveAsIn
+) -> Any:
     """Save as… in the app window (#1049): the server opens the system's save dialog through
     the window it owns, suggesting the name the folder export gives, and writes the file
     chosen there whole or not at all, with the folder export's bytes. The page names no
@@ -1056,7 +1071,7 @@ def save_captures_as(request: Request, state: State, given: models.CaptureSaveAs
         raise ApiError(
             409, "save-dialog-unavailable", "there is no app window to open a save dialog in"
         )
-    documents, count, s = _shown(request, state, given.type, given.document)
+    documents, count, s = _shown(request, state, lookup, given.type, given.document)
     form = ExportFormat(given.format)
     name = f"{exports.stem(s, documents, bool(given.document))}.{form.value}"
     if not state.dialog_open.acquire(blocking=False):
@@ -1113,13 +1128,14 @@ def _attachment(name: str) -> str:
 def captures_file(
     request: Request,
     state: State,
+    lookup: Lookup,
     format: Annotated[Literal["md", "ris", "csv"], Query()],
     type: Annotated[Literal["all", "note", "quote", "mark"], Query()] = "all",
     document: Annotated[str, Query(max_length=200)] = "",
 ) -> Response:
     """Save as… without an app window (#1049): the bytes the folder export writes, as a
     download the browser saves under the same name. Reads only; no network call."""
-    documents, _, s = _shown(request, state, type, document)
+    documents, _, s = _shown(request, state, lookup, type, document)
     form = ExportFormat(format)
     name = f"{exports.stem(s, documents, bool(document))}.{form.value}"
     data = export_text(form, documents, exports.labels(s))
@@ -1137,6 +1153,7 @@ def captures_file(
 def captures_markdown(
     request: Request,
     state: State,
+    lookup: Lookup,
     type: Annotated[Literal["all", "note", "quote", "mark"], Query()] = "all",
     document: Annotated[str, Query(max_length=200)] = "",
 ) -> models.CaptureTextOut:
@@ -1144,7 +1161,7 @@ def captures_markdown(
     clipboard, so it never needs a folder. Reads only; no network call."""
     if document and document not in exports.keys(state):
         raise ApiError(404, "not-found", f"no document {document}")
-    documents = exports.exported(state, type, document)
+    documents = exports.exported(state, lookup, type, document)
     count = sum(len(found.captures) for found in documents)
     if not count:
         raise ApiError(422, "export-empty", "no captures are shown, so there is nothing to copy")

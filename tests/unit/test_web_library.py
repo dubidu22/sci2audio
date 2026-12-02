@@ -6,6 +6,7 @@ a link or cannot be written never fails a page."""
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import html
 import json
 import logging
@@ -91,7 +92,6 @@ from sci2audio.web.player import (
     POSITION,
     Bounds,
     Position,
-    audiobook_stamp,
     continued_position,
     kept_position,
     write_position,
@@ -288,7 +288,7 @@ def audiobook(work: Path, folder: Path, document: str = DOC, duration: float = 1
     readalong = folder / "Book.readalong.json"
     readalong.write_text(readalong_text(duration), encoding="utf-8")
     (folder / "Book.m4b").write_bytes(b"")  # the file the record names: the book plays (#1260)
-    return audiobook_stamp(readalong)
+    return hashlib.sha256(readalong.read_bytes()).hexdigest()[:16]
 
 
 def heard(work: Path, document: str, folders: tuple[Path | None, ...]) -> Heard | None:

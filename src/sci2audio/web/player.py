@@ -35,7 +35,6 @@ import unicodedata
 from collections import OrderedDict
 from collections.abc import Callable, Collection, Hashable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
-from functools import lru_cache
 from pathlib import Path, PurePath
 from typing import Any
 
@@ -57,7 +56,7 @@ from sci2audio.core import (
     TextLine,
 )
 from sci2audio.core.export import from_data
-from sci2audio.output import ReadAlong, ReadAlongError, read_readalong
+from sci2audio.output import ReadAlong
 from sci2audio.textprep import (
     BUILT_IN_STEPS,
     Category,
@@ -74,7 +73,6 @@ from sci2audio.textprep import (
     unspoken,
 )
 from sci2audio.web.figures import Catalog, Shown
-from sci2audio.web.project import read_project
 
 RECORD = "audiobook.json"  # the web's own record of where the audiobook went (D-295)
 RECORD_FORMAT = "sci2audio-web-audiobook"
@@ -137,31 +135,10 @@ def write_record(work: Path, document_id: str, folder: Path, made: Made | None =
     write_texts({work / RECORD: text}, overwrite=True)
 
 
-def recorded_made(work: Path, document_id: str) -> Made | None:
-    """What the record says the audio job makes the audiobook with, or None: no record, not
-    ours, or no readable `made` (`recorded_folder` checks the rest)."""
-    text = _web_record_text(work)
-    return None if text is None else web_record_of(text, document_id)[1]
-
-
-def recorded_folder(work: Path, document_id: str) -> Path | None:
-    """The folder the record names, if the record is ours, for this document, and the
-    folder an absolute path; else None."""
-    text = _web_record_text(work)
-    return None if text is None else web_record_of(text, document_id)[0]
-
-
-def _web_record_text(work: Path) -> str | None:
-    try:
-        return (work / RECORD).read_text(encoding="utf-8")
-    except (OSError, ValueError):
-        return None
-
-
 def web_record_of(text: str, document_id: str) -> tuple[Path | None, Made | None]:
-    """The folder and the made-with note the web's record holds, read from its text as
-    `recorded_folder` and `recorded_made` read the file: a note counts only in a record
-    whose folder does."""
+    """The folder and the made-with note the web's record holds, read from its text: the
+    folder if the record is ours, for this document, and the folder an absolute path; a
+    note counts only in a record whose folder does."""
     try:
         data = json.loads(text)
     except (ValueError, RecursionError):  # deep nesting: every page reads it (#389)
@@ -227,15 +204,6 @@ class Position:
     within: float | None = None
 
 
-def audiobook_stamp(readalong: Path) -> str:
-    """The first 16 hex digits of the read-along file's SHA-256. Raises OSError."""
-    return _hash16(readalong)
-
-
-def _hash16(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
-
-
 @dataclass(frozen=True)
 class Bounds:
     """Where a listening position can be in an audiobook: its chapters' starts, its length,
@@ -296,16 +264,11 @@ class Bounds:
 RACY_NS = 2_000_000_000
 
 
-def file_version(path: Path) -> tuple[int, int, int] | None:
-    """What the caches of this module key a file's contents on: its identity, time and
-    size. The audio job replaces a file whole (`write_texts`), so a new file gets a new
-    identity even where two writes get the same time and size (#407). None for a file
-    changed in the last RACY_NS, which the caller reads afresh. Raises OSError."""
-    return stat_version(path.stat())
-
-
 def stat_version(stat: os.stat_result) -> tuple[int, int, int] | None:
-    """`file_version` of a file whose `stat` is already taken."""
+    """What a file's contents are remembered by (`audiobook.FileMemory`), from its `stat`:
+    its identity, time and size. The audio job replaces a file whole (`write_texts`), so a
+    new file gets a new identity even where two writes get the same time and size (#407).
+    None for a file changed in the last RACY_NS, which the caller reads afresh."""
     if time.time_ns() - stat.st_mtime_ns < RACY_NS:
         return None
     return (stat.st_ino, stat.st_mtime_ns, stat.st_size)
@@ -500,17 +463,6 @@ def bare_name(name: object) -> bool:
     return PurePath(name).name == name
 
 
-def read_audio_record(work: Path, document_id: str) -> AudioRecord:
-    """The audio job's record, checked; PlayerError("listen.no_audiobook") if there is none."""
-    try:
-        text = (work / AUDIO_RECORD).read_text(encoding="utf-8")
-    except FileNotFoundError:
-        raise PlayerError("listen.no_audiobook") from None
-    except OSError:
-        raise PlayerError("listen.broken") from None
-    return audio_record_of(text, document_id)
-
-
 def audio_record_of(text: str, document_id: str) -> AudioRecord:
     """The audio job's record of this document from the text of `audio.json`, checked;
     PlayerError("listen.broken") if it is not one."""
@@ -564,60 +516,12 @@ def in_folder(folder: Path, name: str) -> Path | None:
     return path
 
 
-@lru_cache(maxsize=8)  # the capture routes ask by path, without a request's `FileMemory`
-def _readalong(path: str, version: tuple[int, int, int]) -> ReadAlong:
-    return read_readalong(Path(path))
-
-
-def load_readalong(path: Path) -> ReadAlong:
-    """The read-along file, read once per version of it on disk (`file_version`; each
-    capture asks for it). Raises ReadAlongError or OSError."""
-    version = file_version(path)
-    if version is None:  # too fresh to tell apart: read it
-        return read_readalong(path)
-    return _readalong(str(path), version)
-
-
 @dataclass(frozen=True)
 class Located:
     folder: Path
     readalong: ReadAlong
     name: str = ""  # the read-along file's name in the folder
     key: str = ""  # the book's stamp from its chapter record (`book_key`), if it has one
-
-    @property
-    def stamp(self) -> str:
-        """The audiobook's stamp for the listening position (#153): the book's key when its
-        chapter record names this read-along file (#724), else the file's hash. Raises
-        OSError."""
-        return self.key or audiobook_stamp(self.folder / self.name)
-
-
-def locate(record: AudioRecord, folders: Iterable[Path | None]) -> Located:
-    """The first of `folders` holding this audiobook: its read-along file agrees with
-    `audio.json` and every audio file it names is there. PlayerError otherwise: the files
-    are missing, or a folder holds another audiobook's files under these names."""
-    first: Path | None = None
-    changed = False
-    for folder in dict.fromkeys(f for f in folders if f is not None and f.is_absolute()):
-        first = first or folder
-        path = in_folder(folder, record.readalong)
-        if path is None:
-            continue
-        try:
-            data = load_readalong(path)
-        except (OSError, ReadAlongError):
-            changed = True
-            continue
-        if not readalong_agrees(record, data):
-            changed = True
-            continue
-        if any(in_folder(folder, name) is None for name in record.names):
-            continue
-        return Located(folder, data, record.readalong)
-    if changed:
-        raise PlayerError("listen.changed", folder=str(first or ""))
-    raise PlayerError("listen.missing", folder=str(first or ""))
 
 
 def readalong_agrees(record: AudioRecord, data: ReadAlong) -> bool:
@@ -629,17 +533,6 @@ def readalong_agrees(record: AudioRecord, data: ReadAlong) -> bool:
         and mp3s == record.mp3s
         and bool(data.chunks)
     )
-
-
-def candidate_folders(
-    work: Path, document_id: str, saved: Path | None, default: Path
-) -> list[Path | None]:
-    """Where the audiobook may be, in order (D-295, D-749): the recorded one, the project's
-    own audiobook folders (newest first), then the saved and the default output folder,
-    which hold the audiobooks made before #469."""
-    project = read_project(work, document_id)
-    own = [] if project is None else list(reversed(project.folders()))
-    return [recorded_folder(work, document_id), *own, saved, default]
 
 
 # ---- a book that grows (#724, LW-02) --------------------------------------------------
@@ -696,106 +589,9 @@ class Current:
     growing: ChapterRecord | None = None
 
 
-def current_audiobook(work: Path, document_id: str, folders: Iterable[Path | None]) -> Current:
-    """The finished audiobook if there is one; else the book the audio job is making, once a
-    chapter of it is playable. PlayerError as `read_audio_record` and `locate` say."""
-    try:
-        record = read_audio_record(work, document_id)
-    except PlayerError as error:
-        if error.key != "listen.no_audiobook":
-            raise
-        growing = _growing(work, document_id, folders)
-        if growing is None:
-            raise
-        return growing
-    located = locate(record, folders)
-    return Current(record, replace(located, key=_key_for(work, located.folder, located.name)))
-
-
-def _key_for(work: Path, folder: Path, readalong: str) -> str:
-    """The book's key if the working folder's chapter record names this very read-along
-    file (its size and SHA-256): a file changed since is another audiobook, as before."""
-    record = read_record(work)
-    if record is None:
-        return ""
-    for entry in record.book:
-        if entry.name == readalong and _vouched(folder, entry.name, entry.bytes, entry.sha256):
-            return book_key(record)
-    return ""
-
-
-# the audio route serves a whole-book file vouched for on every range request, by path,
-# without a request's `FileMemory`: an M4B is hashed once per version of it
-@lru_cache(maxsize=64)
-def _sha256(path: str, version: tuple[int, int, int]) -> str:
-    return _full_hash(Path(path))
-
-
-def _full_hash(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _vouched(folder: Path, name: str, size: int, sha256: str) -> Path | None:
-    """`<folder>/<name>` if it is in the folder (`in_folder`) with this size and SHA-256."""
-    path = in_folder(folder, name)
-    if path is None:
-        return None
-    try:
-        if path.stat().st_size != size:
-            return None
-        version = file_version(path)
-        found = _full_hash(path) if version is None else _sha256(str(path), version)
-    except OSError:
-        return None
-    return path if found == sha256 else None
-
-
-def _growing(work: Path, document_id: str, folders: Iterable[Path | None]) -> Current | None:
-    record = read_record(work)
-    made = recorded_made(work, document_id)
-    if record is None or record.complete or not record.chapters or made is None:
-        return None
-    entries = [f for f in record.book if f.name.endswith(READALONG_SUFFIX)]
-    if len(entries) != 1:
-        return None
-    entry = entries[0]
-    sizes = {f.name: f.bytes for c in record.chapters for f in c.files}
-    mp3s = tuple(f.name for c in record.chapters for f in c.files if f.name.endswith(".mp3"))
-    if len(mp3s) != len(record.chapters):
-        return None
-    for folder in dict.fromkeys(f for f in folders if f is not None and f.is_absolute()):
-        path = _vouched(folder, entry.name, entry.bytes, entry.sha256)
-        if path is None:
-            continue
-        try:
-            data = load_readalong(path)
-        except (OSError, ReadAlongError):
-            continue
-        if tuple(c.mp3 for c in data.chapters) != mp3s or data.m4b is not None or not data.chunks:
-            continue
-        if not all(_has_size(folder, name, size) for name, size in sizes.items()):
-            continue
-        audio = AudioRecord(
-            voice=made.voice,
-            switched_off=made.switched_off,
-            duration=data.duration,
-            chunks=len(data.chunks),
-            m4b=None,
-            mp3s=mp3s,
-            readalong=entry.name,
-            made_with=made.version,
-            plugins=made.plugins,
-        )
-        return Current(audio, Located(folder, data, entry.name, book_key(record)), record)
-    return None
-
-
-def _has_size(folder: Path, name: str, size: int) -> bool:
-    path = in_folder(folder, name)
-    try:
-        return path is not None and path.stat().st_size == size
-    except OSError:
-        return False
+# whether `<folder>/<name>` is there with this size and SHA-256 (D-750): the audiobook
+# object's look, which hashes each file once per request and remembers it by file version
+Vouched = Callable[[Path, str, int, str], bool]
 
 
 @dataclass(frozen=True)
@@ -1586,16 +1382,6 @@ def _block_view(
     return view
 
 
-def audiobook_sentences(
-    work: Path, document_id: str, folders: Sequence[Path | None]
-) -> tuple[SentenceMap, Located]:
-    """The document's sentences in the audiobook it has now (`current_audiobook`), and where
-    that audiobook is: what the capture routes and the Captures page place captures in.
-    PlayerError or OSError when it has none now or its document record can't be read."""
-    located = current_audiobook(work, document_id, folders).located
-    return sentence_map(load_document(work), located.readalong), located
-
-
 def _place_silent(readalong: ReadAlong, element_of: list[str], silent: frozenset[int]) -> None:
     """Give a silent chunk that got no element in its block (#652: a block of only "-")
     the element of the nearest chunk before it in its chapter that has one, else of the
@@ -1692,12 +1478,15 @@ def player_of(
     return view, sentences
 
 
-def audiobook_file_of(work: Path, current: Current, name: str) -> Path | None:
+def audiobook_file_of(
+    current: Current, record: ChapterRecord | None, name: str, vouched: Vouched
+) -> Path | None:
     """The file `name` of the audiobook that plays, `current`, if it is one of its files
-    (or a whole-book file its chapter record vouches for there); else None."""
+    (or a whole-book file its chapter record, `record`, names and `vouched` vouches for
+    there); else None."""
     if name in current.record.names:
         return in_folder(current.located.folder, name)
-    return _built(work, current.located.folder, name)
+    return _built(record, current.located.folder, name, vouched)
 
 
 # ---- the whole book, built on request (#725, LW-03) ---------------------------------------
@@ -1717,17 +1506,23 @@ class WholeBook:
     buildable: bool = True
 
 
-def whole_book(work: Path, current: Current, kind: str) -> WholeBook:
+def whole_book(
+    current: Current,
+    kind: str,
+    record: ChapterRecord | None,
+    document: Document | None,
+    vouched: Vouched,
+) -> WholeBook:
     """The document's whole-book file of `kind` ("m4b" or "mp3") in the folder its
-    audiobook is in."""
-    record = read_record(work)
+    audiobook is in, as its chapter record (`record`) names it and `vouched` vouches for
+    it; `document` gives the chosen chapters their titles (None: it can't be read)."""
     if record is None:
         old = current.record.m4b if kind == "m4b" else None
         return WholeBook((), old, buildable=False)
-    try:
-        planned = planned_chapters(record, load_document(work))
-    except PlayerError:
+    if document is None:
         planned = [Planned(index, "", None) for index in record.planned]
+    else:
+        planned = planned_chapters(record, document)
     made = {chapter.index for chapter in record.chapters}
     missing = tuple(p.title or str(p.index + 1) for p in planned if p.index not in made)
     held = tuple(chapter.fingerprint for chapter in record.chapters)
@@ -1736,21 +1531,22 @@ def whole_book(work: Path, current: Current, kind: str) -> WholeBook:
         if entry.kind != kind or entry.chapters != held:
             continue
         file = entry.file
-        if _vouched(folder, file.name, file.bytes, file.sha256) is not None:
+        if vouched(folder, file.name, file.bytes, file.sha256):
             return WholeBook(missing, file.name)
     return WholeBook(missing, None)
 
 
-def _built(work: Path, folder: Path, name: str) -> Path | None:
-    """`<folder>/<name>` if the chapter record names it as a whole-book file and vouches
-    for it there."""
-    record = read_record(work)
+def _built(record: ChapterRecord | None, folder: Path, name: str, vouched: Vouched) -> Path | None:
+    """`<folder>/<name>` if the chapter record names it as a whole-book file and `vouched`
+    vouches for it there."""
     if record is None:
         return None
     for entry in record.built:
         file = entry.file
         if file.name == name:
-            return _vouched(folder, file.name, file.bytes, file.sha256)
+            if not vouched(folder, file.name, file.bytes, file.sha256):
+                return None
+            return in_folder(folder, name)
     return None
 
 

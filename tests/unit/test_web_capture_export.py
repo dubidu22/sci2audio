@@ -37,6 +37,7 @@ from sci2audio.app.captures import CAPTURES
 from sci2audio.app.placing import finder
 from sci2audio.core import Anchor
 from sci2audio.web import create_app, exports
+from sci2audio.web.audiobook import Audiobooks
 from sci2audio.web.i18n import strings
 from sci2audio.web.player import load_document
 
@@ -204,7 +205,10 @@ def test_the_text_to_copy_is_what_the_markdown_file_holds(
         answer = client.get(COPY, params=filters)
         assert answer.status_code == 200, answer.text
         copied = answer.json()
-        documents = exports.exported(state, filters.get("type", "all"), filters.get("document", ""))
+        books = Audiobooks(state)  # the lookup the request made
+        documents = exports.exported(
+            state, books, filters.get("type", "all"), filters.get("document", "")
+        )
         assert copied["text"] == capture_export.markdown_text(documents, exports.labels(s))
         saved = export(
             client,

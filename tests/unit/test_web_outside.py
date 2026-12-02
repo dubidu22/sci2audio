@@ -21,6 +21,7 @@ from web_helpers import offline as offline
 
 from sci2audio.web import OutsideJob, create_app
 from sci2audio.web import player as web_player
+from sci2audio.web.audiobook import audiobook_of
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -233,7 +234,7 @@ def test_the_web_record_of_a_folder_is_not_tried(tmp_path: Path) -> None:
         "folder": str(real.absolute()),
     }
     (job.work / web_player.RECORD).write_text(json.dumps(record), encoding="utf-8")
-    assert web_player.recorded_folder(job.work, job.document) == real.absolute()
+    assert audiobook_of(job.work, job.document, []).recorded_folder == real.absolute()
     nothing_served(client, job, real)
 
 
@@ -278,7 +279,7 @@ def shared_job(tmp_path: Path) -> tuple[OutsideJob, Any, Any, Path]:
         "folder": str(copy.absolute()),
     }
     (job.work / web_player.RECORD).write_text(json.dumps(record), encoding="utf-8")
-    assert web_player.recorded_folder(job.work, document) == copy.absolute()
+    assert audiobook_of(job.work, document, []).recorded_folder == copy.absolute()
     return job, client, config, copy
 
 

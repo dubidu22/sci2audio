@@ -50,6 +50,7 @@ from fastapi import Depends, Request
 
 from sci2audio.app import JobSettings, load_settings
 from sci2audio.app.playable import ChapterRecord, read_record
+from sci2audio.app.sentences import SentenceMap, sentence_map
 from sci2audio.core import Document
 from sci2audio.output import ReadAlong, ReadAlongError
 from sci2audio.output.readalong import from_json
@@ -379,7 +380,7 @@ class Judgement:
             chapter.index
             for chapter in record.chapters
             if chapter.files
-            and all(self._vouched(folder, f.name, f.bytes, f.sha256) for f in chapter.files)
+            and all(self.vouched(folder, f.name, f.bytes, f.sha256) for f in chapter.files)
         )
         if not made:
             return None
@@ -421,7 +422,7 @@ class Judgement:
 
     def _locate(self, record: AudioRecord) -> Current | Cause:
         """The first folder whose read-along file agrees with the record and that holds
-        every file it names (`player.locate`)."""
+        every file it names; else the folder it names, the files missing or changed."""
         first: Path | None = None
         changed = False
         for folder in _usable(self.look.folders):
@@ -440,7 +441,9 @@ class Judgement:
         return Cause(CHANGED if changed else MISSING, str(first or ""))
 
     def _growing(self) -> Current | None:
-        """The book an audio job is making, once a chapter of it plays (`player._growing`)."""
+        """The book an audio job is making, once a chapter of it plays (#724): the chapter
+        record vouches for its read-along file, which lists exactly its chapters' MP3s, each
+        there at its recorded size, and the web's note says what it is made with."""
         record, made = self.look.chapters, self.look.made
         if record is None or record.complete or not record.chapters or made is None:
             return None
@@ -453,7 +456,7 @@ class Judgement:
         if len(mp3s) != len(record.chapters):
             return None
         for folder in _usable(self.look.folders):
-            if not self._vouched(folder, entry.name, entry.bytes, entry.sha256):
+            if not self.vouched(folder, entry.name, entry.bytes, entry.sha256):
                 continue
             seen = self.look.file(folder, entry.name)
             data = None if seen is None else seen.readalong
@@ -499,12 +502,12 @@ class Judgement:
             if folder is None:
                 continue
             for chapter in record.chapters:
-                if any(self._vouched(folder, f.name, f.bytes, f.sha256) for f in chapter.files):
+                if any(self.vouched(folder, f.name, f.bytes, f.sha256) for f in chapter.files):
                     return folder
         return None
 
     def _undecodable_located(self, record: AudioRecord) -> UnicodeDecodeError | None:
-        """The path of `player.locate`: it reads the read-along file of each folder it tries."""
+        """The path of `_locate`: it reads the read-along file of each folder it tries."""
         for folder in _usable(self.look.folders):
             seen = self.look.file(folder, record.readalong)
             if seen is None:
@@ -535,7 +538,7 @@ class Judgement:
         return None
 
     def _undecodable_growing(self) -> UnicodeDecodeError | None:
-        """The path of `player._growing`: a read-along file the chapter record vouches for."""
+        """The path of `_growing`: a read-along file the chapter record vouches for."""
         record = self.look.chapters
         if record is None or record.complete or not record.chapters or self.look.made is None:
             return None
@@ -547,7 +550,7 @@ class Judgement:
         if len(mp3s) != len(record.chapters):
             return None
         for folder in _usable(self.look.folders):
-            if not self._vouched(folder, entry.name, entry.bytes, entry.sha256):
+            if not self.vouched(folder, entry.name, entry.bytes, entry.sha256):
                 continue
             seen = self.look.file(folder, entry.name)
             if seen is not None and seen.undecodable is not None:
@@ -560,7 +563,7 @@ class Judgement:
         if record is None:
             return ""
         for entry in record.book:
-            if entry.name == readalong and self._vouched(
+            if entry.name == readalong and self.vouched(
                 folder, entry.name, entry.bytes, entry.sha256
             ):
                 return book_key(record)
@@ -578,7 +581,10 @@ class Judgement:
         digest = None if seen is None else seen.sha256
         return None if digest is None else digest[:16]
 
-    def _vouched(self, folder: Path, name: str, size: int, sha256: str) -> bool:
+    def vouched(self, folder: Path, name: str, size: int, sha256: str) -> bool:
+        """Whether `<folder>/<name>` is a file in that very folder with this size and SHA-256
+        (D-750), as this look sees it: also how a whole-book file the chapter record names
+        is judged before it is served or offered (#725)."""
         seen = self.look.file(folder, name)
         return seen is not None and seen.size == size and seen.sha256 == sha256
 
@@ -877,7 +883,8 @@ class Audiobook(Judgement):
 
     @property
     def recorded_folder(self) -> Path | None:
-        """The folder the web's own record names (D-295), checked as `recorded_folder`."""
+        """The folder the web's own record names (D-295), if the record is ours, for this
+        document, and the folder an absolute path (`web_record_of`)."""
         return self._records.recorded_folder
 
     @property
@@ -893,16 +900,28 @@ class Audiobook(Judgement):
         found = self._records.document
         return None if found is None else found[1]
 
+    @cached_property
+    def sentences(self) -> SentenceMap | None:
+        """The document's sentences in what plays (#480, #1540): what captures are placed
+        in. None while nothing plays or the laid-out document can't be read."""
+        current, document = self.plays, self.laid_out
+        if current is None or document is None:
+            return None
+        return sentence_map(document, current.located.readalong)
+
 
 def stamp_of(book: Audiobook) -> str:
-    """The stamp a listening position in what plays is kept with now. Raises the system's
-    OSError where the read-along file can't be read for its hash: the file is asked again
-    for it (`Located.stamp`), so a job's log says why in the system's words."""
+    """The stamp a listening position or a capture in what plays is kept with now. Raises
+    the system's OSError where the read-along file can't be read for its hash: the file is
+    asked again for it, so a job's log says why in the system's words."""
     if book.stamps:
         return book.stamps[0]
     if book.plays is None:  # no caller asks then: nothing plays, so no position is kept
         raise OSError(f"the read-along file of the audiobook in {book.folder} can't be read")
-    return book.plays.located.stamp
+    located = book.plays.located
+    if located.key:
+        return located.key
+    return hashlib.sha256((located.folder / located.name).read_bytes()).hexdigest()[:16]
 
 
 def _audiobook(

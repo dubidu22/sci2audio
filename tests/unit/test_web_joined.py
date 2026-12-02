@@ -20,8 +20,9 @@ from web_helpers import (  # noqa: F401 - fixture
 from sci2audio.app.captures import read_captures
 from sci2audio.app.placing import locate as place_in
 from sci2audio.core import CaptureType, Span
+from sci2audio.web.audiobook import audiobook_of
 from sci2audio.web.captures import CaptureBook
-from sci2audio.web.player import load_document, locate, read_audio_record
+from sci2audio.web.player import load_document
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -128,8 +129,9 @@ def test_the_api_and_the_page_name_a_marked_cut_sentence_by_its_first_piece(
 
 def _spans(book: dict[str, Any]) -> list[Any]:
     """The read-along's spans of the book's audiobook, as the server reads them."""
-    record = read_audio_record(book["work"], book["doc"])
-    return [chunk.span for chunk in locate(record, [book["out"]]).readalong.chunks]
+    current = audiobook_of(book["work"], book["doc"], [book["out"]]).plays
+    assert current is not None
+    return [chunk.span for chunk in current.located.readalong.chunks]
 
 
 def test_a_position_saved_in_a_later_piece_is_offered_to_continue(book: dict[str, Any]) -> None:

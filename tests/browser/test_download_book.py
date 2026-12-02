@@ -17,6 +17,7 @@ from test_player import make_audiobook
 
 from conftest import Live, at_rest, check_axe
 from sci2audio.output import Ffmpeg, find_ffmpeg
+from sci2audio.web.audiobook import Audiobooks
 
 # The page may add a #making or #result fragment to its address (app.js reloadAt), so
 # neither pattern may take one in or stop matching because of it (#1088, #1090).
@@ -161,7 +162,7 @@ def test_the_build_shows_progress_and_cancels(signed_in: Page, live: Live) -> No
     finally:
         _Held.gate.set()
     expect(page.locator("#result")).to_have_text("The job was cancelled.", timeout=60_000)
-    folder = live.state.listening(document)
+    folder = Audiobooks(live.state)(document)
     assert folder is not None
     written = [p for f in folder.folders if f is not None and f.is_dir() for p in f.iterdir()]
     assert not [p for p in written if p.suffix == ".m4b" or ".partial" in p.name]
