@@ -1,4 +1,4 @@
-"""The audiobook of a document, now (#1532, #1534): one object per document per request.
+"""The audiobook of a document, now (#1532, #1534): one object for each document in each request.
 
 A page, a route or the command line gets one `Audiobook` and reads plain fields off it: the
 audiobook state (`AudiobookState`, one of six), why nothing plays (`cause`), what plays

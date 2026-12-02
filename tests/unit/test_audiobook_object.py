@@ -408,7 +408,7 @@ def test_a_command_line_audiobook_is_looked_for_in_its_one_folder(tmp_path: Path
     assert (direct.state, direct.stamps) == (book.state, book.stamps)
 
 
-# ---- one object per request -----------------------------------------------------------------
+# ---- one object for each request -----------------------------------------------------------------
 
 
 def test_the_same_key_gives_the_same_object_within_a_request(bench: Bench, key: str) -> None:
