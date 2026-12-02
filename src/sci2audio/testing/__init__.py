@@ -15,6 +15,8 @@ from sci2audio.testing.labels import (
     AskedRow,
     LabelAnswer,
     LabelReport,
+    PairCount,
+    Reading,
     describe_labels,
     label_check,
 )
@@ -37,6 +39,8 @@ __all__ = [
     "LabelAnswer",
     "LabelReport",
     "NetworkUsedError",
+    "PairCount",
+    "Reading",
     "SettleReport",
     "check_text_step",
     "check_voice_engine",

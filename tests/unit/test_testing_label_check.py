@@ -20,7 +20,15 @@ from sci2audio.layout import figure_text as figure_module
 from sci2audio.layout import graphics as graphics_module
 from sci2audio.layout import order as order_module
 from sci2audio.testing import LabelAnswer, LabelReport, describe_labels, label_check
-from sci2audio.testing.labels import COLUMN_TOP, GRAPHICS, GUTTER
+from sci2audio.testing.labels import (
+    CAPTIONED,
+    COLUMN_TOP,
+    GRAPHICS,
+    GUTTER,
+    ORDER,
+    PairCount,
+    Reading,
+)
 
 pytestmark = pytest.mark.slow
 
@@ -52,8 +60,9 @@ def test_a_page_where_the_rules_agree_reports_nothing() -> None:
     assert report.disagreements == ()
     labels = [row for row in report.rows if row.text.startswith("lab")]
     assert len(labels) == 2
-    assert all(len(row.answers) >= 2 for row in labels)  # asked, not merely left out
-    assert {a for row in labels for a in row.answers.values()} == {LabelAnswer.LABEL}
+    for row in labels:  # each rule that must be asked was asked, and takes the row
+        assert dict(row.answers) == dict.fromkeys((ORDER, GUTTER, CAPTIONED), LabelAnswer.LABEL)
+        assert row.read is Reading.FIGURE
 
 
 def test_the_932_page_reports_each_label_row_with_both_answers() -> None:
@@ -66,9 +75,15 @@ def test_the_932_page_reports_each_label_row_with_both_answers() -> None:
     for row in report.disagreements:
         assert row.answers[COLUMN_TOP] is LabelAnswer.LABEL
         assert row.answers[GRAPHICS] is LabelAnswer.TEXT
-    assert report.pairs()[(COLUMN_TOP, GRAPHICS)] == (2, 2)
-    assert report.figures == 1
-    assert report.captioned == 0
+        assert row.read is Reading.TEXT  # column-top labels are blocks of their own
+    assert report.pairs()[(COLUMN_TOP, GRAPHICS)] == PairCount(2, 2, 0)
+    assert (report.figures, report.in_captioned, report.in_uncaptioned, report.in_none) == (
+        1,
+        0,
+        1,
+        0,
+    )
+    assert report.named == 0
 
 
 def test_the_report_names_document_page_row_and_each_rule_s_answer() -> None:
@@ -76,7 +91,11 @@ def test_the_report_names_document_page_row_and_each_rule_s_answer() -> None:
 
     assert "column top / graphics: 2 of 2" in printed
     assert "932.pdf p. 1: column top / graphics 2 of 2" in printed
-    assert "932.pdf p. 1 'lab0 lab2': column top: a label, graphics: not a label" in printed
+    assert (
+        "932.pdf p. 1 'lab0 lab2': column top: a label, graphics: not a label; read as text"
+        in printed
+    )
+    assert "1 in figures no caption names" in printed
 
 
 def test_the_check_changes_neither_the_document_nor_the_rules() -> None:
@@ -92,15 +111,69 @@ def test_the_check_changes_neither_the_document_nor_the_rules() -> None:
     assert build_document(page) == before
 
 
-def test_the_gutter_rule_answers_as_the_paragraph_builder_settles_its_runs() -> None:
-    """#958: the #895 labels after a left column that runs on are the figure's only where
-    the paragraph builder settles their run so; with ticks on the drawing and the column
-    running on, it does not, and the ticks stay running text (`test_layout_figure_blocks`,
-    "gutter-ticks-on-it")."""
-    report = label_check(PAGES["gutter-ticks-on-it"](ENDS["on"]))
+@pytest.mark.parametrize(
+    ("end", "answer", "read"),
+    [("on", LabelAnswer.TEXT, Reading.TEXT), ("abbreviation", LabelAnswer.LABEL, Reading.FIGURE)],
+)
+def test_the_gutter_rule_answers_as_the_paragraph_builder_settles_its_runs(
+    end: str, answer: LabelAnswer, read: Reading
+) -> None:
+    """#958: ticks on a gutter drawing after a left column that ends no sentence are a
+    contingent run, the figure's only where the paragraph builder settles it so
+    (`test_layout_figure_blocks`, "gutter-ticks-on-it"): the column running on, it does not
+    and they stay running text; ending in an abbreviation, it does and they are read into
+    the figure's block. Unsettled, both would answer "not a label"."""
+    report = label_check(PAGES["gutter-ticks-on-it"](ENDS[end]))
 
     (ticks,) = [row for row in report.rows if row.text == "x 10 time"]
-    assert ticks.answers[GUTTER] is LabelAnswer.TEXT
+    assert ticks.answers[GUTTER] is answer
+    assert ticks.read is read
+
+
+def test_the_graphics_rule_answers_by_its_own_criteria() -> None:
+    """The #895 labels on an uncaptioned gutter drawing are set in the body size: the
+    figure text reads them into the figure's block (#932), which the graphics pass then
+    holds, but its own rule (#55, lines smaller than the body text) takes none of them."""
+    report = label_check(PAGES["gutter-labels"](ENDS["stop"]))
+
+    labels = [row for row in report.rows if row.text.startswith("lab")]
+    assert len(labels) == 2
+    for row in labels:
+        assert row.answers[GRAPHICS] is LabelAnswer.TEXT
+        assert row.answers[GUTTER] is LabelAnswer.LABEL
+        assert row.read is Reading.FIGURE
+
+
+def test_a_figure_the_gutter_rule_declines_is_told_from_a_judgement_on_its_rows() -> None:
+    """The #895 labels with a row far under them that opens no caption: the gutter rule
+    finds no labels and caption and declines the figure, and the column-top rule takes the
+    labels (`test_layout_figure_text`). The pair is counted as a disagreement, and as one
+    where the gutter rule declined."""
+    report = label_check(PAGES["gutter-labels-row-far-under"](ENDS["stop"]))
+
+    labels = [row for row in report.rows if row.text.startswith("lab")]
+    assert len(labels) == 2
+    for row in labels:
+        assert row.answers[GUTTER] is LabelAnswer.DECLINED
+        assert row.answers[COLUMN_TOP] is LabelAnswer.LABEL
+        assert row.disagrees
+        assert not row.only_declined  # the graphics rule does not take them either
+    assert report.pairs()[(GUTTER, COLUMN_TOP)] == PairCount(3, 2, 2)
+
+
+@pytest.mark.parametrize(
+    "name", ["found", "_figure_rows", "_column_tops", "_label", "_figure_labels", "_labels"]
+)
+def test_a_rule_the_check_no_longer_sees_fails_it(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = {"_figure_labels": order_module, "_labels": graphics_module}.get(
+        name, figure_module._Finder
+    )
+    monkeypatch.delattr(owner, name)
+
+    with pytest.raises(AttributeError, match=name):
+        label_check(column_top_chart())
 
 
 def load_script():
@@ -124,7 +197,7 @@ def test_the_script_prints_the_report_for_a_document(
     assert script.main() == 1
 
     printed = capsys.readouterr().out
-    assert "documents: 1;" in printed
+    assert "documents: 1\n" in printed
     assert "arxiv2017-maass-privacyscore.pdf p. 3 'Besucher': column top: not a label" in printed
 
 
