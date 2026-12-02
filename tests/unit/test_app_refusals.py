@@ -609,12 +609,7 @@ def _record_as_chosen_order(data: dict[str, Any]) -> None:
     [
         (None, (1,), {"settings": {"speed": 1.2}}, SettingsChangedError),
         (as_version_1, (1,), {}, OutputExistsError),
-        (
-            None,
-            (1,),
-            {"keep_settings": True, "voice": FakeVoice(version="fake-2")},
-            OutputExistsError,
-        ),
+        (None, (1,), {"keep_settings": True, "version": "fake-2"}, OutputExistsError),
         (_record_as_chosen_order, (0, 1), {}, OutputExistsError),
     ],
     ids=["other-settings", "version-1", "not-matched", "printed-order"],
@@ -626,8 +621,9 @@ def test_the_job_refuses_after_reading_and_before_the_script_is_prepared(
     if change is not None:
         change_record(tmp_path, change)
     phases: list[str] = []
-    voice = kwargs.pop("voice", FakeVoice())
+    options = {k: v for k, v in kwargs.items() if k != "version"}
+    voice = FakeVoice(version=kwargs.get("version", "fake-1"))
     with pytest.raises(error):
-        run(tmp_path, voice, chosen, progress=lambda event: phases.append(event.phase), **kwargs)
+        run(tmp_path, voice, chosen, progress=lambda event: phases.append(event.phase), **options)
     assert phases == ["reading", "layout"]
     assert voice.spoken == []

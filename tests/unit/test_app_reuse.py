@@ -406,10 +406,11 @@ def judge(
     )
 
 
-FRESH = WholeBook(BookVerdict.FRESH)
-REPLACE = WholeBook(BookVerdict.REPLACE)
-FINISHED = WholeBook(BookVerdict.FINISHED)
-RESUME = WholeBook(BookVerdict.RESUME)
+# None said, not left to the default: a verdict with other chapters makes the job read those
+FRESH = WholeBook(BookVerdict.FRESH, None)
+REPLACE = WholeBook(BookVerdict.REPLACE, None)
+FINISHED = WholeBook(BookVerdict.FINISHED, None)
+RESUME = WholeBook(BookVerdict.RESUME, None)
 
 
 def resume(*chapters: int) -> WholeBook:
@@ -500,6 +501,13 @@ VOICE_NOT_MATCHED = (
     "the chapters made so far cannot be matched: voice: fake, fake-1, af_heart, now fake, "
     "fake-2, af_heart; choose to replace them"
 )
+NEWER_VOICE_OTHER_LANGUAGE = MadeWith(
+    made(lambda data: data.update(voice=["fake", "fake-2", "af_heart"], book=["book", [], "de"]))
+)
+TWO_NOT_MATCHED = (
+    "the chapters made so far cannot be matched: book: book, none, en, now book, none, de; "
+    "voice: fake, fake-1, af_heart, now fake, fake-2, af_heart; choose to replace them"
+)
 
 
 @pytest.mark.parametrize(
@@ -533,6 +541,12 @@ VOICE_NOT_MATCHED = (
             (0, 1),
             {"run": NEWER_VOICE, "keep": True},
             (OutputExistsError, VOICE_NOT_MATCHED),
+        ),
+        (
+            earlier((0,)),
+            (0, 1),
+            {"run": NEWER_VOICE_OTHER_LANGUAGE, "keep": True},
+            (OutputExistsError, TWO_NOT_MATCHED),
         ),
         (
             earlier((), fileless=(0, 1)),
