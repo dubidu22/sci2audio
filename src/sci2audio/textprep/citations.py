@@ -66,8 +66,7 @@ from sci2audio.textprep.characters import (
     dropped_accents,
     joined_accents,
 )
-from sci2audio.textprep.footnotes import marks_and_citations
-from sci2audio.textprep.furniture import edits_around, read_around, unread_spans
+from sci2audio.textprep.furniture import read_around
 from sci2audio.textprep.links import (
     link_removals,
     only_links_after,
@@ -81,8 +80,14 @@ from sci2audio.textprep.notation import (
     through_unread,
 )
 from sci2audio.textprep.numbers_de import YEAR_WORDS
-from sci2audio.textprep.placeholders import read_as_prose
-from sci2audio.textprep.readings import ending_at, first_from, readings_of, words_of
+from sci2audio.textprep.readings import (
+    Unread,
+    ending_at,
+    first_from,
+    readings_of,
+    second_run,
+    words_of,
+)
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import ABBREVIATIONS
 from sci2audio.textprep.wording import Wording, wording_for
@@ -657,43 +662,37 @@ class CitationStep(TextStep):
             # with links switched off a link is read: no join word goes past it (#628)
             links_read=Category.LINKS in context.switched_off,
         )
-        # read as a second run reads: without hidden runs (#434), dropped accents (#127) and
-        # the footnote and affiliation marks later steps remove, so "CI¹ [1, 2]" stays an
-        # interval (#341)
-        hidden = unread_spans(document, context)
-        # ... and the superscript citations, which are among the marks: read past them
-        marks, cited = marks_and_citations(document, context)
-        characters_read = Category.CHARACTERS not in context.switched_off
+        # read as a second run reads (its row): without hidden runs (#434), dropped accents
+        # (#127), an accent joined to its letter as that one letter ("´Marasovic", #1329),
+        # and the footnote and affiliation marks later steps remove, so "CI¹ [1, 2]" stays an
+        # interval (#341), and the superscript citations, which are among the marks
+        run = second_run(self.id, document, context)
         edits = []
-        for index, block in enumerate(document.blocks):
-            if not read_as_prose(block, context) or not block.text.strip():
+        for view in run.blocks():
+            index, block = view.index, view.block
+            if not block.text.strip():
                 continue
-            unread = hidden.get(index, [])
-            # ... and an accent joined to its letter as that one letter ("´Marasovic", #1329)
-            joined = (
-                _joined_outside(block.text, context.language, unread) if characters_read else []
-            )
             # the links step reads the marks, so its removals are found where it finds them,
             # or a sentence it keeps would lose its full stop here ("See¹ https://x.org [3].")
-            with_marks, kept_marks = read_around(block.text, sorted([*unread, *joined]))
-            unread = _with_marks(unread, marks.get(index, []))
-            text, kept = read_around(block.text, sorted([*unread, *joined]))
-            links = _moved(
-                link_removals(with_marks, block.kind, block.label, language), kept_marks, kept
-            )
-            view = (
-                _LinksView(text, with_marks, kept, kept_marks, language)
-                if len(text) < len(with_marks)
+            marked = view.through("marked")
+            text = view.read
+            links = _moved(marked.unread(Unread.LINKS), view.kept)
+            links_view = (
+                _LinksView(text, marked.read, view.kept, marked.kept, language)
+                if len(text) < len(marked.read)
                 else None
             )
-            found = []
-            for start, end, kind, replacement, reason in rules.block(text, links, view):
-                if kind is EditKind.REPLACE:
-                    found.append(Edit(Span(index, start, end), kind, reason, self.id, replacement))
-                else:
-                    found.append(Edit(Span(index, start, end), kind, reason, self.id))
-            edits += _with_joined(edits_around(found, kept, unread), joined)
-            for start, end in cited.get(index, ()):
+            edits += view.edits(
+                lambda read, index=index, links=links, links_view=links_view: [
+                    Edit(Span(index, start, end), kind, reason, self.id, replacement)
+                    if kind is EditKind.REPLACE
+                    else Edit(Span(index, start, end), kind, reason, self.id)
+                    for start, end, kind, replacement, reason in rules.block(
+                        read, links, links_view
+                    )
+                ]
+            )
+            for start, end in run.whole(Unread.SUPERSCRIPT_CITATIONS).get(index, ()):
                 printed = block.text[start:end].strip()
                 reason = (
                     f'superscript citation "{printed}" is not read; the numbered reference '
@@ -724,9 +723,9 @@ def _with_marks(
 class _LinksView:
     """A block's text as this step reads it (`read`, without the marks later steps remove)
     and as the links step reads it (`marked`, with them), each with its printed positions
-    (`read_around`). Whether only links stand before or after a citation is asked of
-    `marked`: a mark makes "See¹ https://x.org" a sentence of its own, which the links step
-    keeps, so the citation after it leaves its full stop (#341)."""
+    (`kept` of its second-run view). Whether only links stand before or after a citation is
+    asked of `marked`: a mark makes "See¹ https://x.org" a sentence of its own, which the
+    links step keeps, so the citation after it leaves its full stop (#341)."""
 
     read: str
     marked: str
@@ -746,18 +745,16 @@ class _LinksView:
         return only_links_after(self.marked, at, self.language)
 
 
-def _moved(
-    spans: Sequence[tuple[int, int]], source: Sequence[int], target: Sequence[int]
-) -> list[tuple[int, int]]:
-    """Spans of one reading of a block (`read_around`, its positions `source`) in another
-    that leaves out more (`target`): each covers what it covers there but the characters
-    left out, and a span left with nothing goes."""
+def _moved(spans: Sequence[tuple[int, int]], target: Sequence[int]) -> list[tuple[int, int]]:
+    """Spans of the printed text in a reading of it that leaves characters out (its printed
+    positions `target`): each covers what it covers there but the characters left out, and
+    a span left with nothing goes."""
     moved = []
     for start, end in spans:
         if end <= start:
             continue
-        first = bisect.bisect_left(target, source[start])
-        last = bisect.bisect_left(target, source[end - 1] + 1)
+        first = bisect.bisect_left(target, start)
+        last = bisect.bisect_left(target, end)
         if last > first:
             moved.append((first, last))
     return moved

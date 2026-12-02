@@ -705,6 +705,13 @@ class BlockView:
     def read(self) -> str:
         return self._here().read
 
+    @property
+    def kept(self) -> Sequence[int]:
+        """Where each character of `read` stands in the printed text, with one more entry for
+        its end: for the citations step, which holds two views of a block at once and maps its
+        results through its own replacements."""
+        return self._here().kept
+
     def edits(self, rules: Callable[[str], Iterable[Edit]]) -> list[Edit]:
         """The edits `rules` make in `read`, on the printed text, each result in its pieces."""
         return [piece for pieces in self.pieces(rules) for piece in pieces]

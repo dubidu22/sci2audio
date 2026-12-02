@@ -785,6 +785,16 @@ READ_THROUGH_THE_VIEW = {
     "numbers": set(),
     "numbers_de": set(),
     "characters": set(),
+    "citations": {
+        # the citation guess is the citations step's own: it reads its texts so (#1510)
+        "sci2audio.textprep.characters.dropped_accents",
+        "sci2audio.textprep.characters.joined_accents",
+        "sci2audio.textprep.furniture.read_around",
+        "sci2audio.textprep.links.link_removals",
+        # its rules read a bracket's interval through the clean-up characters in any text,
+        # the guess's too (#208)
+        "sci2audio.textprep.notation.through_unread",
+    },
 }
 
 
@@ -852,3 +862,28 @@ def test_a_view_cuts_its_kinds_but_not_the_clean_up_characters_it_absorbs() -> N
     assert view.cut() == runs == ((hidden - 1, hidden + 3),)  # with the space before it
     links = unread_spans(Unread.LINKS, document, EN)[0]
     assert view.through("editions").cut() == tuple(sorted([*links, *runs]))
+
+
+def test_the_citations_step_cuts_a_citation_once_around_a_hidden_run_holding_a_mark() -> None:
+    """#341: the footnote mark inside the hidden run goes with that run, in the module's view
+    of the step, and the citation comes back in the pieces beside the run."""
+    text = "Noise matters (Smith, [x]1 2019) here."
+    hidden = text.index("[x]")
+    document = make_document(
+        [(BlockKind.PARAGRAPH, text), Block(BlockKind.FOOTNOTE, "1 A note.", label="1")],
+        tags={
+            0: [
+                (hidden, hidden + 3, "hidden"),
+                (hidden + 3, hidden + 4, ("hidden", "sup", "role:doc-noteref", "link:b1l0")),
+                (hidden + 4, hidden + 5, "hidden"),
+            ]
+        },
+    )
+    view = second_run("citations", document, EN).block(0)
+    assert view.unread(Unread.HIDDEN_RUNS) == ((21, 26),)  # " [x]1", the mark inside
+    assert view.unread(Unread.FOOTNOTE_MARKS) == ()
+    assert view.read == "Noise matters (Smith, 2019) here."
+    assert [(e.span, e.kind) for e in STEPS["citations"].find(document, EN)] == [
+        (Span(0, 13, 21), EditKind.REMOVE),
+        (Span(0, 26, 32), EditKind.REMOVE),
+    ]
