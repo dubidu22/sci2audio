@@ -20,6 +20,15 @@ a formula's notice, a figure's alt text). That answer is a reading of the whole 
 not of one step, so it comes from a run of that set on a small document of the blocks asked
 about; asking here keeps the runner and the step table out of every step module.
 
+What other steps remove is the other half of what a second run sees (#1515): a step reads its
+blocks without the unread spans (GLOSSARY: unread span) the steps before and after it take
+out. `second_run(step, document, context)` gives a step its prose blocks as a second run reads
+them; a step hands a block's view its rules, which see only that text, and gets edits on the
+printed text back. Which kinds of unread span a step reads through is its row in one table
+(`rows`), beside the readings table, and how a kind is placed is the kind's own (`kinds`).
+Unread spans follow the job's switches, where readings assume the defaults; a row names the
+kinds it takes whatever the switches say (docs/decisions/2026-12-02-1516.md).
+
 This module is internal to text preparation; it is no part of the public text-step interface
 (`sci2audio.textprep.api`).
 """
@@ -28,11 +37,12 @@ from __future__ import annotations
 
 import bisect
 import threading
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from enum import Enum, StrEnum
 from functools import cache, lru_cache
 
-from sci2audio.core import Block, Document, ScriptPiece
+from sci2audio.core import Block, BlockKind, Document, Edit, EditKind, ScriptPiece, Span
 from sci2audio.textprep.steps import Category, Stage, StepContext
 
 
@@ -81,33 +91,54 @@ class ReadingsError(RuntimeError):
 
 
 class ReadingsLoopError(ReadingsError):
-    """A step's readings were asked for while they were being found."""
+    """A step's readings, or a kind of unread span, were asked for while being found."""
 
     def __init__(self, steps: Sequence[str]) -> None:
         self.steps = tuple(steps)
         super().__init__(
-            f'the readings of "{self.steps[0]}" ask for themselves: {" → ".join(self.steps)}'
+            f'the answer of "{self.steps[0]}" asks for itself: {" → ".join(self.steps)}'
         )
 
 
 def readings_of(step: str, text: str, language: str) -> tuple[Reading, ...]:
     """The readings of the built-in step `step` in the whole of `text`, in text order."""
-    finders = _finders()
-    if step not in finders:
+    if step not in _finders():
         raise ReadingsError(f'no built-in step "{step}" offers readings')
-    asking = _asking()
-    if step in asking:
-        raise ReadingsLoopError([*asking[asking.index(step) :], step])
-    if asking and step not in finders[asking[-1]].asks:
-        raise ReadingsError(
-            f'the readings of "{asking[-1]}" ask for those of "{step}", which their entry in '
-            "the readings table does not name"
-        )
-    asking.append(step)
+    asking = _enter(step)
     try:
         return _read(step, text, language)
     finally:
         asking.pop()
+
+
+def _enter(name: str) -> list[str]:
+    """`name` (a step's readings or a kind of unread span) put on this thread's chain of
+    questions, and the chain: refused if it is being answered already (a loop) or if the
+    answer asking for it does not name it in its entry."""
+    asking = _asking()
+    if name in asking:
+        raise ReadingsLoopError([*asking[asking.index(name) :], name])
+    if asking and not _may_ask(asking[-1], name):
+        raise ReadingsError(
+            f'the answer of "{asking[-1]}" asks for "{name}", which its entry in the readings '
+            "table does not name"
+        )
+    asking.append(name)
+    return asking
+
+
+def _may_ask(asker: str, name: str) -> bool:
+    """True if the answer of `asker` names `name` among what it asks: a step's readings
+    through its readings entry and the kinds its rules ask about (`Row.rules`), a kind of
+    unread span through its own entry (`Kind.asks`)."""
+    finder = _finders().get(asker)
+    if finder is not None:
+        if name in finder.asks:
+            return True
+        row = rows().get(asker)
+        return row is not None and any(read.kind == name for read in row.rules)
+    kind = kinds().get(asker)
+    return kind is not None and name in kind.asks
 
 
 def words_of(step: str, language: str) -> Words:
@@ -249,7 +280,8 @@ def _read(step: str, text: str, language: str) -> tuple[Reading, ...]:
 @cache
 def _finders() -> dict[str, Finder]:
     # the steps import this module to ask for readings, so their finders can only be
-    # reached once every step module is loaded: the one local import of step modules here
+    # reached once every step module is loaded: the local imports of step modules are here,
+    # and in `_producers` for the unread spans
     from sci2audio.textprep import abbreviations, numbers, statistics, units
 
     return {
@@ -277,7 +309,640 @@ _local = threading.local()  # each job's thread asks along its own chain
 
 
 def _asking() -> list[str]:
-    """The steps whose readings are being found in this thread, the first asker first."""
+    """The questions being answered in this thread (steps' readings, kinds of unread span),
+    the first asker first."""
     if not hasattr(_local, "asking"):
         _local.asking = []
     return _local.asking
+
+
+# ---- unread spans: what a second run no longer sees (#1515) ------------------------------
+
+
+class Unread(StrEnum):
+    """A kind of unread span (GLOSSARY): printed text a built-in text step removes, so a
+    second run no longer sees it."""
+
+    HIDDEN_RUNS = "hidden runs"  # and the inline page-break markers (#193)
+    FOOTNOTE_MARKS = "footnote marks"
+    AFFILIATION_MARKS = "affiliation marks"
+    SUPERSCRIPT_CITATIONS = "superscript citations"
+    DROPPED_ACCENTS = "dropped accents"  # lone accents the Unicode step drops (#127)
+    JOINED_ACCENTS = "joined accents"  # accents it joins to the letter after them (#1329)
+    CLEAN_UP = "clean-up characters"  # invisible characters, soft hyphens, stray accents
+    LINKS = "links"
+    CITATION_GUESS = "citation guess"  # where citations go, without units' readings (#1510)
+
+
+class Placement(Enum):
+    """How a result of a step's rules is put back on the printed text over a kind."""
+
+    # in the pieces beside it, the first with the replacement, the others removed with the
+    # same reason: the result then never overlaps the removing step's edit (#434, #445)
+    CUT = "cut around"
+    # taken into the result: the Unicode step runs last and loses to it (D-150)
+    ABSORBED = "absorbed"
+    # a result that starts at the letter starts at the accent, which goes with its letter,
+    # or the Unicode step's edit of the two would leave the accent printed (#1329)
+    WITH_LETTER = "with the letter after it"
+
+
+@dataclass(frozen=True)
+class Kind:
+    """A kind of unread span: the built-in step that removes it, the category whose switch it
+    follows, how a result over it is placed, whether it is found for a whole document at
+    once (else in one text, asked by text and language), whether its finder asks in the
+    job's whole language tag ("en-US") or its language ("en"), whether it is a guess at what
+    its step removes, and what its finder asks for (readings and kinds)."""
+
+    owner: str
+    category: Category
+    placement: Placement
+    whole_document: bool = False
+    by_tag: bool = False
+    guess: bool = False
+    asks: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Read:
+    """A kind as one step reads through it."""
+
+    kind: Unread
+    regardless: bool = False  # taken whatever the job's switches say
+    # asked in the job's whole language tag where its kind is asked in its language
+    whole_tag: bool = False
+    # from here on, a span that overlaps a cut span listed before goes with that span
+    apart: bool = False
+    # found and told, but left in the text the rules read, which reason about it
+    left_in: bool = False
+
+
+@dataclass(frozen=True)
+class Row:
+    """What one built-in step reads through: the view of its blocks (`reads`), other named
+    views of them (`sets`), the steps it asks whether their removal takes a result, each
+    with how that removal is found for it (`views`), and the kinds its rules, and so its
+    readings, ask about inside a text (`rules`). A text-level kind in a view is found in the
+    text read without every kind listed before it."""
+
+    reads: tuple[Read, ...] = ()
+    sets: Mapping[str, tuple[Read, ...]] = field(default_factory=dict)
+    views: Mapping[str, Read] = field(default_factory=dict)
+    rules: tuple[Read, ...] = ()
+
+
+class UnreadError(ReadingsError):
+    """A step asked for unread spans its row in the table does not name."""
+
+
+# an accent is dropped or joined as the other steps read the letter or digit beside it
+# (#550, #1329), and as a link or a citation glued after it goes
+_ACCENT_ASKS = ("abbreviations", "units", "statistics", "numbers", "links", "citation guess")
+
+_KINDS: dict[str, Kind] = {
+    Unread.HIDDEN_RUNS: Kind(
+        "hidden-runs", Category.PAGE_FURNITURE, Placement.CUT, whole_document=True
+    ),
+    Unread.FOOTNOTE_MARKS: Kind(
+        "footnotes", Category.FOOTNOTES, Placement.CUT, whole_document=True
+    ),
+    # a footnote mark stays the footnotes step's, which introduces its note (#93)
+    Unread.AFFILIATION_MARKS: Kind(
+        "affiliation-marks",
+        Category.FOOTNOTES,
+        Placement.CUT,
+        whole_document=True,
+        asks=("footnote marks",),
+    ),
+    # a superscript is no citation where it is a mark or hidden (#100)
+    Unread.SUPERSCRIPT_CITATIONS: Kind(
+        "citations",
+        Category.CITATIONS,
+        Placement.CUT,
+        whole_document=True,
+        asks=("footnote marks", "hidden runs", "affiliation marks"),
+    ),
+    Unread.DROPPED_ACCENTS: Kind(
+        "unicode-clean-up", Category.CHARACTERS, Placement.CUT, by_tag=True, asks=_ACCENT_ASKS
+    ),
+    Unread.JOINED_ACCENTS: Kind(
+        "unicode-clean-up",
+        Category.CHARACTERS,
+        Placement.WITH_LETTER,
+        by_tag=True,
+        asks=_ACCENT_ASKS,
+    ),
+    # its stray accents are judged on the text alone, without the readings the dropped
+    # accents ask: a step those readings ask reads through it
+    Unread.CLEAN_UP: Kind("unicode-clean-up", Category.CHARACTERS, Placement.ABSORBED),
+    # whether an abbreviation before a link reads its full stop is asked of the abbreviations
+    # step's rules in a window, outside the readings, which ask this (#1112)
+    Unread.LINKS: Kind("links", Category.LINKS, Placement.CUT),
+    # judged without the units step's readings, which ask it (#1329, #1510): the citations
+    # step's own finder asks them, so the guess may differ from what that step removes
+    Unread.CITATION_GUESS: Kind(
+        "citations",
+        Category.CITATIONS,
+        Placement.CUT,
+        guess=True,
+        asks=("links", "statistics", "abbreviations"),
+    ),
+}
+
+
+def kinds() -> dict[str, Kind]:
+    """Every kind of unread span, by name."""
+    return _KINDS
+
+
+_MARKS = (
+    Read(Unread.FOOTNOTE_MARKS),
+    Read(Unread.HIDDEN_RUNS),
+    Read(Unread.AFFILIATION_MARKS),
+    Read(Unread.SUPERSCRIPT_CITATIONS),
+)
+_CLEAN_UP = Read(Unread.CLEAN_UP, regardless=True)
+
+# Each step's row reproduces the set it reads through before #1515 (#1516): where two rows
+# differ, or a row takes a kind regardless of the switches or in the job's whole tag, that is
+# how the step read until then, kept so nothing heard changes; closing a gap is one row's
+# change with regression cases first.
+_ROWS: dict[str, Row] = {
+    "abbreviations": Row(
+        reads=(*_MARKS, _CLEAN_UP),
+        # an abbreviation before a link reads as before what follows it (#253)
+        rules=(Read(Unread.LINKS, regardless=True, whole_tag=True),),
+    ),
+    "slashes": Row(reads=(*_MARKS, _CLEAN_UP)),
+    "units": Row(
+        reads=(*_MARKS, _CLEAN_UP),
+        # a citation between a word and "<" goes, so the sign compares the word (#1032)
+        rules=(Read(Unread.CITATION_GUESS, regardless=True),),
+    ),
+    "numbers": Row(
+        reads=(*_MARKS, _CLEAN_UP),
+        # a page pair after a removed link is read as after what stands before it (D-812)
+        sets={"editions": (Read(Unread.LINKS), *_MARKS, _CLEAN_UP)},
+    ),
+    "statistics": Row(
+        # an accent dropped after a unit hides no sign (#1333)
+        reads=(*_MARKS, Read(Unread.DROPPED_ACCENTS), _CLEAN_UP),
+        # a derivation is named in the text without hidden runs (#845)
+        sets={"derivation": (Read(Unread.HIDDEN_RUNS),)},
+        # a reading cut by a hidden run is set aside whole where a link takes a piece (#567)
+        views={"links": Read(Unread.LINKS, whole_tag=True)},
+        # a German interval's bracket after a removed link (#101)
+        rules=(Read(Unread.LINKS, regardless=True),),
+    ),
+    "citations": Row(
+        # a mark inside a hidden run or on a dropped accent goes with it (#341)
+        reads=(
+            Read(Unread.HIDDEN_RUNS),
+            Read(Unread.DROPPED_ACCENTS, apart=True),
+            Read(Unread.JOINED_ACCENTS, apart=True),
+            Read(Unread.FOOTNOTE_MARKS, apart=True),
+            Read(Unread.HIDDEN_RUNS),
+            Read(Unread.AFFILIATION_MARKS),
+            Read(Unread.SUPERSCRIPT_CITATIONS),
+        ),
+        # the links step reads the marks: where only links stand before a citation is judged
+        # with them (#341), and the links it removes are found there, the switch aside (#628)
+        sets={
+            "marked": (
+                Read(Unread.HIDDEN_RUNS),
+                Read(Unread.DROPPED_ACCENTS, apart=True),
+                Read(Unread.JOINED_ACCENTS, apart=True),
+                Read(Unread.LINKS, regardless=True, left_in=True),
+            )
+        },
+        rules=(Read(Unread.LINKS, regardless=True),),
+    ),
+    "links": Row(reads=(Read(Unread.HIDDEN_RUNS),)),  # #434
+    # the German statistics step's signs in a word split at a line end
+    "line-end-hyphens": Row(reads=(_CLEAN_UP,)),
+    # an accent glued before a link or a citation is judged past it (#1329)
+    "unicode-clean-up": Row(
+        rules=(
+            Read(Unread.LINKS, regardless=True, whole_tag=True),
+            Read(Unread.CITATION_GUESS, regardless=True, whole_tag=True),
+        )
+    ),
+    # a note goes after the sentence that holds its mark, the sentence's end judged without
+    # the marks and the superscript citations (#100, #213)
+    "footnote-places": Row(
+        reads=(Read(Unread.SUPERSCRIPT_CITATIONS), Read(Unread.FOOTNOTE_MARKS, regardless=True))
+    ),
+}
+
+
+def rows() -> dict[str, Row]:
+    """The table: each built-in step that reads through unread spans, with its row."""
+    return _ROWS
+
+
+def questions() -> dict[str, tuple[str, ...]]:
+    """Every question the table knows, with the questions it asks: a step's readings (named
+    by the step) ask readings and the kinds its rules ask about; a kind asks what its finder
+    asks; a step's view ("<step> view") asks the kinds it reads through and the views it
+    asks in. No question may ask itself along any chain (the loop check)."""
+    asked: dict[str, tuple[str, ...]] = {
+        name: tuple(dict.fromkeys(kind.asks)) for name, kind in kinds().items()
+    }
+    for step, finder in _finders().items():
+        row = rows().get(step)
+        rules = tuple(read.kind.value for read in row.rules) if row is not None else ()
+        asked[step] = tuple(dict.fromkeys((*finder.asks, *rules)))
+    for step, row in rows().items():
+        reads = [*row.reads, *(read for found in row.sets.values() for read in found)]
+        reads += [*row.views.values(), *row.rules]
+        views = tuple(f"{other} view" for other in row.views)
+        asked[f"{step} view"] = tuple(dict.fromkeys((*(r.kind.value for r in reads), *views)))
+    return asked
+
+
+def unread_in(
+    kind: Unread,
+    text: str,
+    language: str,
+    block_kind: BlockKind = BlockKind.PARAGRAPH,
+    label: str = "",
+) -> tuple[tuple[int, int], ...]:
+    """The spans of `kind`, a kind found in one text, that its step finds in a block of
+    `block_kind` and `label` holding `text` alone, in order, whatever the job's switches say
+    (a view applies them). Links and the citation guess are kept by text and language."""
+    if kinds()[kind].whole_document:
+        raise UnreadError(f'"{kind}" are found for a whole document, not in one text')
+    asking = _enter(kind)
+    try:
+        if kind is Unread.LINKS:
+            return _links(text, block_kind, label, language)
+        if kind is Unread.CITATION_GUESS:
+            return _guess(text, language)
+        if kind is Unread.DROPPED_ACCENTS:
+            return tuple(_producers().dropped(text, language))
+        if kind is Unread.JOINED_ACCENTS:
+            return tuple(_producers().joined(text, language))
+        kept = _kept(text, frozenset(), absorb=True)
+        return _left_out(len(text), kept, frozenset())
+    finally:
+        asking.pop()
+
+
+def unread_spans(
+    kind: Unread, document: Document, context: StepContext
+) -> dict[int, tuple[tuple[int, int], ...]]:
+    """The spans of `kind` in each block of `document` that holds any, as its own step finds
+    and removes them with the job's switches: links in the text without the hidden runs, as
+    the links step reads it, each in the pieces beside the hidden runs inside it. A guess
+    has no step that removes just it and is refused."""
+    entry = kinds()[kind]
+    if entry.guess:
+        raise UnreadError(f'"{kind}" is a guess: no step removes just it')
+    if entry.category in context.switched_off:
+        return {}
+    if entry.whole_document:
+        spans = _whole_document(document, context)[kind]
+        return {index: tuple(found) for index, found in spans.items() if found}
+    found: dict[int, tuple[tuple[int, int], ...]] = {}
+    if kind is Unread.LINKS:
+        run = second_run("links", document, context)
+        for view in run.blocks():
+            links = view._made((*rows()["links"].reads, Read(Unread.LINKS))).by_kind[Unread.LINKS]
+            cut = view._here().cut
+            pieces = [piece for start, end in links for piece in _pieces(start, end, cut)]
+            if pieces:
+                found[view.index] = tuple(pieces)
+        return found
+    for index, block in enumerate(document.blocks):
+        if spans := unread_in(kind, block.text, context.language):
+            found[index] = spans
+    return found
+
+
+def second_run(step: str, document: Document, context: StepContext) -> SecondRun:
+    """The blocks of `document` as a second run reads them for the built-in step `step`,
+    with the job's `context`: refused for a step with no row in the table."""
+    row = rows().get(step)
+    if row is None:
+        raise UnreadError(f'no built-in step "{step}" has a row in the unread-span table')
+    return SecondRun(step, row, document, context)
+
+
+class SecondRun:
+    """One step's view of one document's blocks. The kinds found for the whole document are
+    found once, when a block first needs them, and kept for this view only."""
+
+    def __init__(self, step: str, row: Row, document: Document, context: StepContext) -> None:
+        self.step = step
+        self.row = row
+        self.document = document
+        self.context = context
+        self._whole: dict[str, dict[int, list[tuple[int, int]]]] | None = None
+        self._regardless: dict[str, dict[int, list[tuple[int, int]]]] = {}
+
+    def blocks(self) -> Iterator[BlockView]:
+        """Each block the inline steps read as a paragraph's (`read_as_prose`), in order."""
+        prose = _producers().prose
+        for index, block in enumerate(self.document.blocks):
+            if prose(block, self.context):
+                yield BlockView(self, index, block.text, None)
+
+    def block(self, index: int) -> BlockView:
+        """The block at `index`, whatever its kind."""
+        return BlockView(self, index, self.document.blocks[index].text, None)
+
+    def whole(self, kind: Unread, regardless: bool = False) -> dict[int, list[tuple[int, int]]]:
+        """The spans of a kind found for the whole document, by block; with `regardless`,
+        found as with its switch on."""
+        category = kinds()[kind].category
+        if regardless and category in self.context.switched_off:
+            if kind not in self._regardless:
+                switched_off = self.context.switched_off - {category}
+                context = replace(self.context, switched_off=switched_off)
+                self._regardless[kind] = _whole_document(self.document, context)[kind]
+            return self._regardless[kind]
+        if self._whole is None:
+            self._whole = _whole_document(self.document, self.context)
+        return self._whole[kind]
+
+
+class BlockView:
+    """One block as a second run reads it for one step: `read` is the text the step's rules
+    see, without the unread spans of its row's view (`name`, None for its blocks' view), and
+    `printed` the block's text or the same-length stand-in the step gave for it."""
+
+    def __init__(self, run: SecondRun, index: int, printed: str, name: str | None) -> None:
+        self._run = run
+        self.index = index
+        self.block = run.document.blocks[index]
+        self.printed = printed
+        self.name = name
+        self._made_here: _Made | None = None
+
+    @property
+    def read(self) -> str:
+        return self._here().read
+
+    def edits(self, rules: Callable[[str], Iterable[Edit]]) -> list[Edit]:
+        """The edits `rules` make in `read`, on the printed text, each result in its pieces."""
+        return [piece for pieces in self.pieces(rules) for piece in pieces]
+
+    def pieces(self, rules: Callable[[str], Iterable[Edit]]) -> list[tuple[Edit, ...]]:
+        """The edits `rules` make in `read`, each on the printed text in its pieces, kept
+        together, so a step can accept or drop them as one (#567). A result over a cut kind
+        comes back in the pieces beside it, the first with its replacement, the others
+        removed with its reason; one over an absorbed kind takes it in."""
+        made = self._here()
+        return [made.placed(edit, self.index) for edit in rules(made.read)]
+
+    def standing_in(self, printed: str) -> BlockView:
+        """This view with `printed` read in place of the block's text: a same-length stand-in
+        the step reads instead ("10⁴" for a raised "4", #576)."""
+        if len(printed) != len(self.block.text):
+            raise ValueError("a stand-in for a block's text has the text's length")
+        return BlockView(self._run, self.index, printed, self.name)
+
+    def through(self, name: str) -> BlockView:
+        """The same block read through another set its step's row names."""
+        if name not in self._run.row.sets:
+            raise UnreadError(f'the row of "{self._run.step}" names no set "{name}"')
+        return BlockView(self._run, self.index, self.printed, name)
+
+    def unread(self, kind: Unread) -> tuple[tuple[int, int], ...]:
+        """The spans of `kind` this view reads through, on the printed text, in the order
+        found; a kind found in a text is found in the text without those listed before it."""
+        if all(read.kind != kind for read in self._entries()):
+            raise UnreadError(f'the view of "{self._run.step}" reads through no "{kind}"')
+        return tuple(self._here().by_kind[kind])
+
+    def takes(self, step: str, pieces: Iterable[Edit]) -> bool:
+        """True if what `step` removes, found in that step's own view of this block, claims
+        the text of any of `pieces` as the runner judges it: an overlap, or the same
+        position for two empty spans."""
+        asked = self._run.row.views.get(step)
+        if asked is None:
+            raise UnreadError(f'the row of "{self._run.step}" names no view of "{step}"')
+        other = BlockView(self._run, self.index, self.block.text, None)
+        removed = other._made((*rows()[step].reads, asked)).by_kind[asked.kind]
+        return any(_claims(span, piece.span) for piece in pieces for span in removed)
+
+    def _entries(self) -> tuple[Read, ...]:
+        row = self._run.row
+        return row.reads if self.name is None else row.sets[self.name]
+
+    def _here(self) -> _Made:
+        if self._made_here is None:
+            self._made_here = self._made(self._entries())
+        return self._made_here
+
+    def _made(self, entries: Sequence[Read]) -> _Made:
+        run, text = self._run, self.printed
+        context = run.context
+        removed: list[tuple[int, int]] = []
+        cut: list[tuple[int, int]] = []
+        joined: list[tuple[int, int]] = []
+        by_kind: dict[str, list[tuple[int, int]]] = {}
+        before: list[tuple[int, int]] | None = None  # the cut spans an apart span goes with
+        absorb = False
+        for read in entries:
+            kind = kinds()[read.kind]
+            if read.apart:
+                before = list(cut)
+            spans: Sequence[tuple[int, int]] = ()
+            if read.kind is Unread.CLEAN_UP:
+                absorb = True
+            elif not read.regardless and kind.category in context.switched_off:
+                pass
+            elif kind.whole_document:
+                spans = run.whole(read.kind, read.regardless).get(self.index, ())
+            elif read.kind in (Unread.LINKS, Unread.CITATION_GUESS):
+                seen, kept = _read_without(text, removed)
+                language = _language(context.language, kind.by_tag or read.whole_tag)
+                spans = [
+                    (kept[start], kept[end - 1] + 1 if end > start else kept[start])
+                    for start, end in unread_in(
+                        read.kind, seen, language, self.block.kind, self.block.label
+                    )
+                ]
+            else:
+                language = _language(context.language, kind.by_tag or read.whole_tag)
+                spans = unread_in(read.kind, text, language)
+            if before is not None and not read.left_in:
+                spans = [s for s in spans if not any(a < s[1] and s[0] < b for a, b in before)]
+            by_kind.setdefault(read.kind, []).extend(spans)
+            if read.left_in:
+                continue
+            removed += spans
+            if kind.placement is Placement.CUT:
+                cut += spans
+            elif kind.placement is Placement.WITH_LETTER:
+                joined += spans
+        skipped = frozenset(at for start, end in removed for at in range(start, end))
+        kept = _kept(text, skipped, absorb)
+        if absorb:
+            by_kind[Unread.CLEAN_UP] = list(_left_out(len(text), kept, skipped))
+        read = "".join(text[at] for at in kept)
+        return _Made(read, [*kept, len(text)], sorted(cut), joined, by_kind)
+
+
+@dataclass(frozen=True)
+class _Made:
+    """A view's text, where each of its characters stands in the printed text (one more
+    entry for its end), the cut spans in order, the spans that go with their letter, and the
+    spans of each kind."""
+
+    read: str
+    kept: Sequence[int]
+    cut: Sequence[tuple[int, int]]
+    joined: Sequence[tuple[int, int]]
+    by_kind: Mapping[str, Sequence[tuple[int, int]]]
+
+    def placed(self, edit: Edit, index: int) -> tuple[Edit, ...]:
+        """`edit`, made on `read`, on the printed text in its pieces (`Placement`)."""
+        span = edit.span
+        if span.block != index or not 0 <= span.start <= span.end <= len(self.read):
+            raise ValueError(f"an edit outside the text handed to the rules: {edit!r}")
+        if edit.kind not in (EditKind.REPLACE, EditKind.REMOVE):
+            raise ValueError(f"only replace and remove edits can be put back, got {edit!r}")
+        if len(self.kept) == len(self.read) + 1 and self.kept[-1] == len(self.read):
+            return (edit,)  # nothing left out: the text read is the printed text
+        start = self.kept[span.start]
+        end = self.kept[span.end - 1] + 1 if span.end > span.start else start
+        accent_at = {stop: begin for begin, stop in self.joined}
+        placed = []
+        for number, (piece_start, piece_end) in enumerate(_pieces(start, end, self.cut)):
+            if piece_start in accent_at:
+                at = accent_at[piece_start]
+                piece_start, piece_end = at, piece_end if piece_end > piece_start else at
+            where = Span(index, piece_start, piece_end)
+            if number == 0:
+                placed.append(replace(edit, span=where))
+            else:
+                placed.append(Edit(where, EditKind.REMOVE, edit.reason, edit.step))
+        return tuple(placed)
+
+
+def _pieces(start: int, end: int, cut: Sequence[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The span from `start` to `end` in the pieces beside the `cut` spans (in order) inside
+    it. Overlapping or touching cut spans need no joining: one that starts before the piece
+    under way is passed over, and one that starts where it does adds no empty piece."""
+    pieces, at = [], start
+    for cut_start, cut_end in cut:
+        if at <= cut_start < cut_end <= end:
+            if cut_start > at:
+                pieces.append((at, cut_start))
+            at = cut_end
+    if at < end or not pieces:
+        pieces.append((at, end))
+    return pieces
+
+
+def _claims(span: tuple[int, int], piece: Span) -> bool:
+    start, end = span
+    if start == end == piece.start == piece.end:
+        return True
+    return start < piece.end and piece.start < end
+
+
+def _language(tag: str, whole: bool) -> str:
+    return tag if whole else tag.split("-", 1)[0].lower()
+
+
+def _read_without(text: str, removed: Sequence[tuple[int, int]]) -> tuple[str, list[int]]:
+    skipped = frozenset(at for start, end in removed for at in range(start, end))
+    kept = _kept(text, skipped, absorb=False)
+    return "".join(text[at] for at in kept), [*kept, len(text)]
+
+
+def _kept(text: str, skipped: frozenset[int], absorb: bool) -> list[int]:
+    """Where each character a second run reads stands in `text`: not in `skipped`, and with
+    `absorb` none of the characters the Unicode step removes last (D-150). A soft hyphen or a
+    zero-width space inside "3:­4", or a stray accent in "x <¯ 3", would otherwise hide
+    what a second run, after the clean-up, finds. A stray accent is judged by what is read
+    beside it, as `characters.is_stray` judges it, without the readings of other steps."""
+    if not absorb:
+        return [at for at in range(len(text)) if at not in skipped]
+    producers = _producers()
+    kept: list[int] = []
+    at = 0
+    while at < len(text):
+        char = text[at]
+        if at in skipped or char in producers.invisible:
+            at += 1
+        elif char == producers.soft_hyphen:
+            at += 2 if text[at + 1 : at + 2] == "\n" else 1
+        else:
+            kept.append(at)
+            at += 1
+    return [at for n, at in enumerate(kept) if not _stray(text, kept, n)]
+
+
+def _stray(text: str, kept: Sequence[int], n: int) -> bool:
+    before = text[kept[n - 1]] if n else ""
+    after = text[kept[n + 1]] if n + 1 < len(kept) else ""
+    return _producers().is_stray(text, kept[n], before, after)
+
+
+def _left_out(
+    length: int, kept: Sequence[int], skipped: frozenset[int]
+) -> tuple[tuple[int, int], ...]:
+    """The characters neither kept nor in `skipped`, one span each, in order."""
+    read = set(kept)
+    return tuple((at, at + 1) for at in range(length) if at not in read and at not in skipped)
+
+
+@lru_cache(maxsize=256)
+def _links(
+    text: str, block_kind: BlockKind, label: str, language: str
+) -> tuple[tuple[int, int], ...]:
+    return tuple(_producers().links(text, block_kind, label, language))
+
+
+@lru_cache(maxsize=256)
+def _guess(text: str, language: str) -> tuple[tuple[int, int], ...]:
+    return tuple(_producers().guess(text, language))
+
+
+def _whole_document(
+    document: Document, context: StepContext
+) -> dict[str, dict[int, list[tuple[int, int]]]]:
+    marks, hidden, affiliations, cited = _producers().marks(document, context)
+    return {
+        Unread.FOOTNOTE_MARKS: marks,
+        Unread.HIDDEN_RUNS: hidden,
+        Unread.AFFILIATION_MARKS: affiliations,
+        Unread.SUPERSCRIPT_CITATIONS: cited,
+    }
+
+
+@dataclass(frozen=True)
+class _Producers:
+    prose: Callable[[Block, StepContext], bool]
+    marks: Callable[[Document, StepContext], tuple[dict[int, list[tuple[int, int]]], ...]]
+    dropped: Callable[[str, str], list[tuple[int, int]]]
+    joined: Callable[[str, str], list[tuple[int, int]]]
+    links: Callable[[str, BlockKind, str, str], list[tuple[int, int]]]
+    guess: Callable[[str, str], list[tuple[int, int]]]
+    invisible: frozenset[str]
+    soft_hyphen: str
+    is_stray: Callable[[str, int, str, str], bool]
+
+
+@cache
+def _producers() -> _Producers:
+    # the step modules import this one: the finders of unread spans are reached once every
+    # step module is loaded, as the readings' are (`_finders`)
+    from sci2audio.textprep import characters, citations, footnotes, links, placeholders
+
+    return _Producers(
+        prose=placeholders.read_as_prose,
+        marks=footnotes.marks_by_kind,
+        dropped=characters.dropped_accents,
+        joined=characters.joined_accents,
+        links=links.link_removals,
+        guess=citations.citation_removals,
+        invisible=characters.INVISIBLE,
+        soft_hyphen=characters.SOFT_HYPHEN,
+        is_stray=characters.is_stray,
+    )

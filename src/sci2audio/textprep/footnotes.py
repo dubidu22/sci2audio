@@ -217,26 +217,46 @@ def marks_and_citations(
 ) -> tuple[dict[int, list[tuple[int, int]]], dict[int, list[tuple[int, int]]]]:
     """`unread_marks` and, of them, the superscript citations (`superscript_citations`),
     found once: the citations step needs both."""
-    marks = found_marks(document, context)
     removed: dict[int, list[tuple[int, int]]] = {}
-    for index, spans in marks.items():
-        removed.setdefault(index, []).extend(spans)
-    found: list[Edit] = []
-    hidden = HiddenRunStep.category not in context.switched_off
-    if hidden:
-        found += HiddenRunStep().find(document, context)
-    affiliations = AffiliationMarkStep.category not in context.switched_off
-    if affiliations:
-        found += AffiliationMarkStep().marks(document, marks)
-    for edit in found:
-        removed.setdefault(edit.span.block, []).append((edit.span.start, edit.span.end))
+    found = marks_by_kind(document, context)
+    for spans in found:
+        for index, kind in spans.items():
+            removed.setdefault(index, []).extend(kind)
+    return removed, found[3]
+
+
+ByBlock = dict[int, list[tuple[int, int]]]
+
+
+def marks_by_kind(
+    document: Document, context: StepContext
+) -> tuple[ByBlock, ByBlock, ByBlock, ByBlock]:
+    """What `unread_marks` holds, each kind by block and found once: the footnote marks, the
+    hidden runs, the affiliation marks and the superscript citations, each following its own
+    step's switch. The second-run view (`readings.second_run`) reads them kind by kind."""
+    marks = found_marks(document, context)
+    hidden_on = HiddenRunStep.category not in context.switched_off
+    affiliations_on = AffiliationMarkStep.category not in context.switched_off
+    hidden = _by_block(HiddenRunStep().find(document, context)) if hidden_on else {}
+    affiliations = (
+        _by_block(AffiliationMarkStep().marks(document, marks)) if affiliations_on else {}
+    )
     # with both switches on, what is removed already is what the citations must not overlap
     # (the Footnotes switch holds the footnote and the affiliation marks)
-    taken = removed if hidden and affiliations else None
-    cited = superscript_citations(document, context, taken)
-    for index, spans in cited.items():
-        removed.setdefault(index, []).extend(spans)
-    return removed, cited
+    taken: ByBlock | None = None
+    if hidden_on and affiliations_on:
+        taken = {}
+        for spans in (marks, hidden, affiliations):
+            for index, kind in spans.items():
+                taken.setdefault(index, []).extend(kind)
+    return marks, hidden, affiliations, superscript_citations(document, context, taken)
+
+
+def _by_block(edits: Iterable[Edit]) -> ByBlock:
+    spans: ByBlock = {}
+    for edit in edits:
+        spans.setdefault(edit.span.block, []).append((edit.span.start, edit.span.end))
+    return spans
 
 
 def superscript_citations(
