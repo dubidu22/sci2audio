@@ -8,6 +8,11 @@ sentence's first piece (#480, #520). None is ever left out (ADR-008): one whose 
 this audiobook does not read is `not-read`, one whose text the document no longer holds is
 `not-found`, and with no audiobook each is `no-audiobook`, in the file's order, so that it
 can still be removed and put back (#398).
+
+A sentence holds one capture of each type (ADR-008 2.2 B). That is judged when a capture is
+written, in the audiobook at hand (`holder`, `clashes`), or in the document when there is
+none (#934): it is no rule of the file, whose anchors are never rewritten, so a new
+audiobook that cuts the sentences otherwise may show two of a type on one sentence.
 """
 
 from __future__ import annotations
@@ -16,8 +21,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from sci2audio.core import Capture
-from sci2audio.web.markers import locate
+from sci2audio.core import Capture, CaptureType, Document
+from sci2audio.web.markers import locate, same_sentence
 from sci2audio.web.player import SentenceMap
 
 Placement = Literal["found", "not-read", "not-found", "no-audiobook"]
@@ -47,3 +52,35 @@ def place(captures: Sequence[Capture], sentences: SentenceMap | None) -> list[Pl
         Placed(capture, None if chunk is None else sentences.first(chunk), where)
         for capture, chunk, where in found
     ]
+
+
+def holder(
+    captures: Sequence[Capture], sentences: SentenceMap, chunk: int, kind: CaptureType
+) -> Capture | None:
+    """The capture of `kind` that holds the sentence chunk `chunk` is a piece of, if any: of
+    those placed at that sentence, the first. The sentence is the one the page showed at
+    `chunk`, not where an anchor would be found again, so a mark pressed on any piece
+    answers the mark the page shows there."""
+    first = sentences.first(chunk)
+    of_kind = [c for c in captures if c.type is kind]
+    return next((p.capture for p in place(of_kind, sentences) if p.chunk == first), None)
+
+
+def clashes(
+    capture: Capture, captures: Sequence[Capture], within: SentenceMap | Document | None
+) -> bool:
+    """Whether `capture`, put back among `captures`, would give its sentence a second
+    capture of its type. One with its very anchor and type always would. Else it is judged
+    in the audiobook of a sentence map: the holder of the sentence it is placed at, none if
+    this audiobook does not read it or its text is gone; with no audiobook, in the document
+    (#934): sentences never overlap, so an anchor of its type that overlaps it there, each
+    found there first (#955); with no document either, by the anchors' own places."""
+    if any(c.anchor == capture.anchor and c.type is capture.type for c in captures):
+        return True
+    if not isinstance(within, SentenceMap):
+        of_kind = [c.anchor for c in captures if c.type is capture.type]
+        return same_sentence(capture.anchor, of_kind, within)
+    (placed,) = place([capture], within)
+    if placed.chunk is None:
+        return False
+    return holder(captures, within, placed.chunk, capture.type) is not None

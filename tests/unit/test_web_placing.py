@@ -11,6 +11,7 @@ import itertools
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 from hypothesis import given
@@ -25,7 +26,7 @@ from sci2audio.output import ReadAlong
 from sci2audio.testing.documents import make_document
 from sci2audio.web.captures import CaptureBook, CapturingOff, captures_or_off
 from sci2audio.web.markers import locate
-from sci2audio.web.placing import Placed, place
+from sci2audio.web.placing import Placed, clashes, holder, place
 from sci2audio.web.player import sentence_map, sentence_starts
 
 CUT = "Before it. A long sentence, cut at its comma, and once more here. After it."
@@ -106,6 +107,97 @@ def test_with_no_sentence_map_every_capture_has_no_audiobook_in_the_files_order(
     assert place(captures, None) == [Placed(c, None, "no-audiobook") for c in captures]
     assert place((), None) == []
     assert place((), sentence_map(document(), book())) == []
+
+
+# ---- who holds a sentence, and what clashes (#1544) ----------------------------------------
+# A sentence holds one capture of each type (ADR-008 2.2 B), judged when a capture is
+# written: in the audiobook at hand by the sentence the page showed, or in the document
+# when there is none (#934).
+
+HEAD, MIDDLE, TAIL = (0, 11, 27), (0, 28, 45), (0, 46, 65)  # the cut sentence's pieces
+
+
+def on(n: int, kind: CaptureType, where: tuple[int, int, int], text: str = "") -> Capture:
+    return capture(n, kind.value, *where, text)
+
+
+def holds(captures: list[Capture], chunk: int, kind: CaptureType) -> str | None:
+    found = holder(captures, sentence_map(document(), book()), chunk, kind)
+    return None if found is None else found.id[-1]
+
+
+@pytest.mark.parametrize("kind", list(CaptureType))
+@pytest.mark.parametrize(
+    "where", [(0, 11, 65), HEAD, MIDDLE, TAIL], ids=["whole", "first", "middle", "last"]
+)
+def test_a_capture_on_the_sentence_or_any_piece_holds_it_from_every_piece(
+    kind: CaptureType, where: tuple[int, int, int]
+) -> None:
+    captures = [on(1, kind, where)]
+    assert [holds(captures, chunk, kind) for chunk in range(5)] == [None, "1", "1", "1", None]
+    other = next(k for k in CaptureType if k is not kind)
+    assert [holds(captures, chunk, other) for chunk in range(5)] == [None] * 5
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "holding"),
+    [
+        (HEAD, TAIL, "1"),
+        (TAIL, HEAD, "2"),
+        ((0, 11, 65), HEAD, "2"),  # the whole sentence overlaps its last piece most
+        (HEAD, (0, 11, 65), "1"),
+        ((0, 11, 65), TAIL, "1"),  # both on the last piece: the file's order
+        (TAIL, (0, 11, 65), "1"),
+    ],
+    ids=["head-tail", "tail-head", "whole-head", "head-whole", "whole-tail", "tail-whole"],
+)
+def test_of_two_on_one_sentence_the_first_placed_holds_it(
+    first: tuple[int, int, int], second: tuple[int, int, int], holding: str
+) -> None:
+    kind = CaptureType.MARK
+    captures = [on(1, kind, first), on(2, kind, second)]
+    assert {holds(captures, chunk, kind) for chunk in (1, 2, 3)} == {holding}
+
+
+def test_a_capture_not_read_or_not_found_holds_no_sentence() -> None:
+    assert [holds([UNREAD, LOST], chunk, kind) for chunk in range(5) for kind in CaptureType] == [
+        None
+    ] * 15
+
+
+SENTENCE = (0, 11, 65)
+MOVED = (5, 11, 65, CUT[11:65])  # the sentence's text under a block that is gone
+GONE = (0, 0, 5, "Gone from the text.")
+
+# (the capture put back, the one there, and whether they clash in the audiobook, in the
+# document with no audiobook, and with neither, by the anchors' own places)
+CLASHING = [
+    # the same anchor and type clashes wherever it is judged, found or not
+    (("mark", *SENTENCE), ("mark", *SENTENCE), (True, True, True)),
+    (("mark", *GONE), ("mark", *GONE), (True, True, True)),
+    # one sentence read in pieces: one in the audiobook; in the document only if they overlap
+    (("note", *SENTENCE), ("note", *HEAD), (True, True, True)),
+    (("quote", *TAIL), ("quote", *SENTENCE), (True, True, True)),
+    (("mark", *HEAD), ("mark", *TAIL), (True, False, False)),
+    # another type, or another sentence, never clashes
+    (("mark", *SENTENCE), ("quote", *HEAD), (False, False, False)),
+    (("mark", *SENTENCE), ("mark", 0, 66, 75), (False, False, False)),
+    # a sentence this audiobook does not read: in the audiobook only the same anchor clashes
+    (("note", 1, 0, 14), ("note", 1, 0, 8), (False, True, True)),
+    # found again by its text (#955): not by its stored place
+    (("mark", *SENTENCE), ("mark", *MOVED), (True, True, False)),
+    (("mark", *GONE), ("mark", 1, 0, 5, "Gone from the text."), (False, False, False)),
+]
+
+
+@pytest.mark.parametrize(("put", "there", "answers"), CLASHING)
+def test_a_capture_put_back_clashes_with_one_of_its_type_on_its_sentence(
+    put: tuple[Any, ...], there: tuple[Any, ...], answers: tuple[bool, bool, bool]
+) -> None:
+    back, other = capture(1, *put), capture(2, *there)
+    within = (sentence_map(document(), book()), document(), None)
+    assert tuple(clashes(back, [other], w) for w in within) == answers
+    assert [clashes(back, [], w) for w in within] == [False] * 3
 
 
 @st.composite
