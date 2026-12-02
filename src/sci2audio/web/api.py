@@ -145,7 +145,7 @@ BODY = (411, 413)  # from the size limit (limits.py)
 
 
 State = Annotated[ServerState, state_of]
-# one lookup per request, so the routes of one request read each record once (#1532)
+# one lookup for each request, so that all it asks reads each record once (#1532)
 Lookup = Annotated[Audiobooks, audiobooks_of]
 Download = Annotated[
     bool, Query(description="true: sent as an attachment to save, not shown (D-255)")
