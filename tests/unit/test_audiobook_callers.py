@@ -469,7 +469,8 @@ def test_a_job_logs_the_systems_error_when_the_read_along_file_cannot_be_read_fo
 ) -> None:
     """A book kept by its read-along file's hash (no chapter record names it) whose file
     can't be read when its stamp is asked: the job's two looks at the audiobook log why,
-    in the system's words, as `Located.stamp` raised them (#153, #726)."""
+    in the system's words, as `stamp_of` raises them when it reads the file again (#153,
+    #726)."""
     book = finished(bench, key)
     (book.work / "chapters.json").unlink()
     taken: list[Path] = []

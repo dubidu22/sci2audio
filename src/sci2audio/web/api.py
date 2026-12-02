@@ -69,6 +69,7 @@ from sci2audio.web.audiobook import (
     Audiobook,
     Audiobooks,
     audiobooks_of,
+    capture_stamp_of,
     record_file_in,
     stamp_of,
 )
@@ -648,13 +649,14 @@ def _book_of(book: Audiobook) -> _Book:
     """What plays, with its stamp and sentences; 404 while nothing plays, the document
     record can't be read, or the read-along file can't be read for its stamp."""
     missing = ApiError(404, "not-found", f"{book.name} has no audiobook")
-    if book.plays is None:
+    current = book.plays
+    if current is None:
         raise missing
     sentences = book.sentences
     if sentences is None:
         raise missing
     try:
-        stamp = stamp_of(book)
+        stamp = capture_stamp_of(current)
     except OSError as error:
         raise missing from error
     return _Book(book, stamp, sentences)
@@ -749,7 +751,7 @@ def _clash_of(found: Audiobook, book: _Book | None) -> Callable[[Capture, list[C
     or with none, in the document."""
 
     def clash(capture: Capture, captures: list[Capture]) -> bool:
-        within = found.laid_out if book is None else book.sentences
+        within = found.laid_out_again() if book is None else book.sentences
         return clashes(capture, captures, within)
 
     return clash

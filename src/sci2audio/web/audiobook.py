@@ -894,6 +894,14 @@ class Audiobook(Judgement):
         found = self._records.document
         return None if found is None else found[0]
 
+    def laid_out_again(self) -> Document | None:
+        """The laid-out document for a check made later in the request, inside a lock (a
+        capture put back, #934): the one this request read, else the file read again now,
+        as that check has always read it when it had none."""
+        if "document" in vars(self._records) and self._records.document is None:
+            del self._records.document  # the next ask reads the file again
+        return self.laid_out
+
     @property
     def laid_out_digest(self) -> str | None:
         """The SHA-256 of `document.json`, which a settled text run is kept by (#443)."""
@@ -918,7 +926,19 @@ def stamp_of(book: Audiobook) -> str:
         return book.stamps[0]
     if book.plays is None:  # no caller asks then: nothing plays, so no position is kept
         raise OSError(f"the read-along file of the audiobook in {book.folder} can't be read")
-    located = book.plays.located
+    return _stamp_read_now(book.plays.located)
+
+
+def capture_stamp_of(current: Current) -> str:
+    """The stamp captures in what plays (`current`) are kept with: the book's key, else the
+    read-along file's hash read now. The capture routes have always hashed that file afresh
+    rather than take the digest remembered by its version, so a file rewritten in place
+    within one version is another audiobook to them and one that can no longer be read is
+    none. Raises OSError."""
+    return _stamp_read_now(current.located)
+
+
+def _stamp_read_now(located: Located) -> str:
     if located.key:
         return located.key
     return hashlib.sha256((located.folder / located.name).read_bytes()).hexdigest()[:16]
