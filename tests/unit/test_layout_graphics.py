@@ -28,6 +28,7 @@ from sci2audio.core import (
     TextRun,
 )
 from sci2audio.layout import build_document
+from sci2audio.layout.geometry import held_by_one
 
 _ids = itertools.count()
 
@@ -794,6 +795,21 @@ def test_text_on_a_background_stays_running_text() -> None:
         doc = build([*running(count=4), *aside, background, *running(top=380, count=4)])
         read = [p.item for b in of(doc, BlockKind.FIGURE) for p in b.parts]
         assert not set(read) & {li.id for li in aside}, size
+
+
+def test_one_graphic_holds_the_rows_only_if_it_holds_every_one() -> None:
+    """The D-840 condition, asked by the column-top rule and by the graphics pass's own
+    label rule (#1598): one of the graphics holds every row. Two graphics that hold the rows
+    only between them hold none of them as a background does."""
+    rows = [Box(100, 100, 200, 110), Box(100, 114, 200, 124)]
+    every = Box(90, 90, 210, 130)
+    upper, lower = Box(90, 90, 210, 112), Box(90, 112, 210, 130)
+
+    assert held_by_one([every], rows)
+    assert held_by_one([upper, every], rows)
+    assert not held_by_one([upper], rows)  # it holds some of them
+    assert not held_by_one([upper, lower], rows)  # they share them
+    assert held_by_one([upper], [])  # as both copies had it: no row for one to miss
 
 
 # A rule-less table on a two-column page (#56)
