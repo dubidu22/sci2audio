@@ -31,11 +31,8 @@ from collections.abc import Iterator
 from functools import cache
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.textprep.footnotes import unread_marks
 from sci2audio.textprep.links import find_links, link_removals
-from sci2audio.textprep.notation import edits_through_unread
-from sci2audio.textprep.placeholders import read_as_prose
-from sci2audio.textprep.readings import Reading
+from sci2audio.textprep.readings import Reading, second_run
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.wordlists import Abbreviation, abbreviations
 
@@ -92,19 +89,13 @@ class AbbreviationStep(TextStep):
     def find(self, document: Document, context: StepContext) -> list[Edit]:
         if not abbreviations(context.language):
             return []
-        marks = unread_marks(document, context)  # read as a second run reads, without them
         edits = []
-        for index, block in enumerate(document.blocks):
-            if not read_as_prose(block, context):
-                continue
-            edits += edits_through_unread(
-                index,
-                block.text,
-                lambda read, index=index, block=block: _found(
+        for view in second_run(self.id, document, context).blocks():
+            block = view.block
+            edits += view.edits(
+                lambda read, index=view.index, block=block: _found(
                     index, read, context.language, block.kind, block.label
-                ),
-                self.id,
-                marks.get(index, ()),
+                )
             )
         return edits
 

@@ -22,6 +22,10 @@ _Avoid_: change, rewrite, fix
 What the built-in text steps say for a span of printed text in one language: the span, the words spoken and the category of the step that reads it.
 _Avoid_: prediction, interpretation
 
+**Unread span**:
+A span of printed text a built-in text step removes, so a second run no longer sees it.
+_Avoid_: removal, gap, cut
+
 **Second run**:
 The text steps run again over the listening script as if it were printed; a reading is stable when the second run speaks the same words.
 _Avoid_: idempotency run, re-run

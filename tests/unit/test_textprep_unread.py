@@ -1,0 +1,726 @@
+"""The second-run view: a step's blocks as a second run reads them, without the unread spans
+the built-in steps remove (#1515, #1516). Checked through the view's interface and against
+what each owning step proposes when run alone; the second-run tests check the listening
+script through the runner."""
+# ruff: noqa: RUF001, RUF002 (the texts hold the accents and superscripts the steps read through)
+
+from collections.abc import Callable, Iterator, Sequence
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from sci2audio.core import Block, BlockKind, Document, Edit, EditKind, Section, Span
+from sci2audio.testing import make_document
+from sci2audio.textprep import BUILT_IN_STEPS, StepContext, readings, run_steps
+from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN
+from sci2audio.textprep.readings import (
+    Read,
+    ReadingsError,
+    ReadingsLoopError,
+    Row,
+    Unread,
+    UnreadError,
+    kinds,
+    questions,
+    readings_of,
+    rows,
+    second_run,
+    unread_in,
+    unread_spans,
+)
+from sci2audio.textprep.runner import Status
+from sci2audio.textprep.steps import Category
+
+EN = StepContext("en")
+STEPS = {step.id: step for step in BUILT_IN_STEPS}
+
+# ---- the table ---------------------------------------------------------------------------
+
+
+def _said(reads: Sequence[Read]) -> list[str]:
+    said = []
+    for read in reads:
+        notes = [
+            note
+            for note, on in (
+                ("regardless of the switches", read.regardless),
+                ("in the whole tag", read.whole_tag),
+                ("apart", read.apart),
+                ("left in", read.left_in),
+            )
+            if on
+        ]
+        said.append(read.kind.value + (f" ({', '.join(notes)})" if notes else ""))
+    return said
+
+
+def _described(row: Row) -> dict[str, list[str]]:
+    described = {"reads": _said(row.reads)}
+    described |= {f"set {name}": _said(reads) for name, reads in row.sets.items()}
+    described |= {f"view of {step}": _said([read]) for step, read in row.views.items()}
+    if row.rules:
+        described["rules"] = _said(row.rules)
+    return described
+
+
+MARKS = ["footnote marks", "hidden runs", "affiliation marks", "superscript citations"]
+CLEAN_UP = "clean-up characters (regardless of the switches)"
+ANYWAY = "regardless of the switches"
+
+# what each step read through before the view (#1516): the old helpers each step called
+READ_THROUGH_TODAY = {
+    "abbreviations": {
+        "reads": [*MARKS, CLEAN_UP],
+        "rules": [f"links ({ANYWAY}, in the whole tag)"],
+    },
+    "slashes": {"reads": [*MARKS, CLEAN_UP]},
+    "units": {"reads": [*MARKS, CLEAN_UP], "rules": [f"citation guess ({ANYWAY})"]},
+    "numbers": {"reads": [*MARKS, CLEAN_UP], "set editions": ["links", *MARKS, CLEAN_UP]},
+    "statistics": {
+        "reads": [*MARKS, "dropped accents", CLEAN_UP],
+        "set derivation": ["hidden runs"],
+        "view of links": ["links (in the whole tag)"],
+        "rules": [f"links ({ANYWAY})"],
+    },
+    "citations": {
+        "reads": [
+            "hidden runs",
+            "dropped accents (apart)",
+            "joined accents (apart)",
+            "footnote marks (apart)",
+            "hidden runs",
+            "affiliation marks",
+            "superscript citations",
+        ],
+        "set marked": [
+            "hidden runs",
+            "dropped accents (apart)",
+            "joined accents (apart)",
+            f"links ({ANYWAY}, left in)",
+        ],
+        "rules": [f"links ({ANYWAY})", CLEAN_UP],
+    },
+    "links": {"reads": ["hidden runs"]},
+    "line-end-hyphens": {"reads": [], "set signs": [CLEAN_UP]},
+    "unicode-clean-up": {
+        "reads": [],
+        "rules": [
+            f"links ({ANYWAY}, in the whole tag)",
+            f"citation guess ({ANYWAY}, in the whole tag)",
+        ],
+    },
+    "footnote-places": {"reads": ["superscript citations", f"footnote marks ({ANYWAY})"]},
+}
+
+
+def test_each_step_s_row_names_the_unread_spans_it_read_through_before_the_view() -> None:
+    assert {step: _described(row) for step, row in rows().items()} == READ_THROUGH_TODAY
+
+
+def test_every_row_is_a_built_in_step_and_every_kind_is_removed_by_one() -> None:
+    assert set(rows()) <= set(STEPS)
+    for name, kind in kinds().items():
+        assert STEPS[kind.owner].category is kind.category, name
+    assert set(kinds()) == set(Unread)
+    assert [name for name, kind in kinds().items() if kind.guess] == [Unread.CITATION_GUESS]
+
+
+def test_the_clean_up_characters_are_read_through_last() -> None:
+    """They are judged by what is read beside them, after every other kind is left out."""
+    for row in rows().values():
+        for reads in (row.reads, *row.sets.values()):
+            kinds_read = [read.kind for read in reads]
+            if Unread.CLEAN_UP in kinds_read:
+                assert kinds_read.index(Unread.CLEAN_UP) == len(kinds_read) - 1
+
+
+# ---- refusals ---------------------------------------------------------------------------
+
+PAPER = make_document([(BlockKind.PARAGRAPH, "See Fig. 3 at https://x.org/a here.")])
+
+
+def test_a_step_without_a_row_is_refused() -> None:
+    with pytest.raises(UnreadError, match="no-such-step"):
+        second_run("no-such-step", PAPER, EN)
+
+
+def test_a_kind_a_set_or_a_view_the_row_does_not_name_is_refused() -> None:
+    view = next(second_run("abbreviations", PAPER, EN).blocks())
+    with pytest.raises(UnreadError, match="links"):
+        view.unread(Unread.LINKS)
+    with pytest.raises(UnreadError, match="editions"):
+        view.through("editions")
+    with pytest.raises(UnreadError, match='view of "links"'):
+        view.takes("links", [])
+    assert issubclass(UnreadError, ReadingsError)  # refused as an undeclared readings question
+
+
+@pytest.mark.parametrize(
+    "made",
+    [
+        lambda read: Edit(Span(0, 0, len(read) + 1), EditKind.REPLACE, "r", "abbreviations", "x"),
+        lambda read: Edit(Span(1, 0, 1), EditKind.REPLACE, "r", "abbreviations", "x"),
+        lambda read: Edit(Span(0, 1, 1), EditKind.PAUSE, "r", "abbreviations"),
+    ],
+    ids=["past the text", "another block", "a pause"],
+)
+def test_an_edit_that_cannot_be_put_back_is_a_programming_error(
+    made: Callable[[str], Edit],
+) -> None:
+    view = next(second_run("abbreviations", PAPER, EN).blocks())
+    with pytest.raises(ValueError, match="edit"):
+        view.edits(lambda read: [made(read)])
+
+
+def test_a_stand_in_has_the_length_of_the_block_s_text() -> None:
+    view = next(second_run("units", PAPER, EN).blocks())
+    with pytest.raises(ValueError, match="length"):
+        view.standing_in("short")
+    assert view.standing_in(view.printed.upper()).read == view.printed.upper()
+
+
+def test_a_kind_found_for_a_whole_document_is_not_asked_in_one_text() -> None:
+    with pytest.raises(UnreadError, match="whole document"):
+        unread_in(Unread.HIDDEN_RUNS, "text", "en")
+
+
+def test_a_guess_has_no_step_that_removes_just_it() -> None:
+    with pytest.raises(UnreadError, match="guess"):
+        unread_spans(Unread.CITATION_GUESS, PAPER, EN)
+
+
+# ---- loops ------------------------------------------------------------------------------
+
+
+def _reached(start: str) -> set[str]:
+    asked, seen, todo = questions(), set(), [start]
+    while todo:
+        for needed in asked[todo.pop()]:
+            if needed not in seen:
+                seen.add(needed)
+                todo.append(needed)
+    return seen
+
+
+def test_no_question_of_readings_and_unread_spans_asks_itself_along_any_chain() -> None:
+    asked = questions()
+    assert all(set(needed) <= set(asked) for needed in asked.values())
+
+    def walk(question: str, path: tuple[str, ...]) -> None:
+        assert question not in path, " → ".join((*path, question))
+        for needed in asked[question]:
+            walk(needed, (*path, question))
+
+    for question in asked:
+        walk(question, ())
+
+
+def test_the_citation_guess_asks_only_for_links_and_never_for_the_units_step() -> None:
+    """#1515: the units step asks the guess (#1032), so the guess must never ask the units
+    step's readings, as the citations step's own finder does. Of the unread spans it asks
+    only links; the clean-up characters its rules read through ask nothing."""
+    asked = questions()["citation guess"]
+    kinds_asked = [question for question in asked if question in kinds()]
+    assert kinds_asked == ["links", "clean-up characters"]
+    assert [question for question in kinds_asked if questions()[question]] == []
+    assert "units" not in _reached("citation guess")
+    assert "citation guess" in _reached("units")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "It is 5 kg (Smith, 2019) > 3x here.",
+        "Weights of 3 kg (Lee et al., 2020; Roe, 2021) rose to 4 mg/kg.",
+        "See https://x.org/a (Smith, 2019), e.g. here [1, 2].",
+        "Es wiegt 5 kg (Müller u. a., 2019) z.B.(Müller, 2019)00X.",
+    ],
+)
+def test_the_citation_guess_answers_through_the_module_without_asking_the_units_step(
+    text: str, clean_caches: None
+) -> None:
+    """Through the module the guess's questions are checked against its entry: a question
+    for the units step's readings would be refused."""
+    from sci2audio.textprep.citations import citation_removals
+
+    for language in ("en", "de"):
+        assert unread_in(Unread.CITATION_GUESS, text, language) == tuple(
+            citation_removals(text, language)
+        )
+
+
+@pytest.fixture
+def clean_caches() -> Iterator[None]:
+    caches = (readings._read, readings._links, readings._guess)
+    for cached in caches:
+        cached.cache_clear()
+    yield
+    for cached in caches:
+        cached.cache_clear()
+
+
+def test_a_loop_between_readings_and_unread_spans_is_refused_naming_them(
+    monkeypatch: pytest.MonkeyPatch, clean_caches: None
+) -> None:
+    def asking(text: str, language: str) -> tuple[readings.Reading, ...]:
+        unread_in(Unread.LINKS, text, language)
+        return ()
+
+    def links(*_: object) -> tuple[tuple[int, int], ...]:
+        readings_of("asking", "5 kg", "en")
+        return ()
+
+    monkeypatch.setitem(readings._finders(), "asking", readings.Finder(asking, ("links",)))
+    real = kinds()[Unread.LINKS]
+    monkeypatch.setitem(
+        readings._KINDS,
+        Unread.LINKS,
+        readings.Kind(real.owner, real.category, real.placement, asks=("asking",)),
+    )
+    monkeypatch.setattr(readings, "_links", links)
+    with pytest.raises(ReadingsLoopError) as refused:
+        readings_of("asking", "5 kg", "en")
+    assert refused.value.steps == ("asking", "links", "asking")
+    assert "asking → links → asking" in str(refused.value)
+
+
+def test_the_guess_asking_the_units_step_would_be_refused(
+    monkeypatch: pytest.MonkeyPatch, clean_caches: None
+) -> None:
+    def guess(text: str, language: str) -> tuple[tuple[int, int], ...]:
+        readings_of("units", text, language)
+        return ()
+
+    monkeypatch.setattr(readings, "_guess", guess)
+    with pytest.raises(ReadingsError, match=r'"citation guess" asks for "units"'):
+        unread_in(Unread.CITATION_GUESS, "5 kg (Smith, 2019)", "en")
+
+
+def test_a_step_s_readings_ask_the_kinds_its_rules_name() -> None:
+    """The abbreviations step's readings ask where the links step removes text (#253), which
+    its row names; the numbers step's readings name no kind."""
+    assert readings._may_ask("abbreviations", Unread.LINKS)
+    assert not readings._may_ask("numbers", Unread.LINKS)
+    assert readings._may_ask("citation guess", "statistics")
+    assert not readings._may_ask("citation guess", "units")
+
+
+# ---- a block read through the view -------------------------------------------------------
+
+
+def _words(step: str, reason: str = "a word") -> Callable[[str], list[Edit]]:
+    """Rules that read every word of the text handed to them as "W"."""
+
+    def rules(read: str) -> list[Edit]:
+        found, at = [], 0
+        for word in read.split(" "):
+            if word:
+                found.append(Edit(Span(0, at, at + len(word)), EditKind.REPLACE, reason, step, "W"))
+            at += len(word) + 1
+        return found
+
+    return rules
+
+
+def test_a_result_over_a_hidden_run_comes_back_in_the_pieces_beside_it() -> None:
+    """#445: "e.[13]g." reads "for example" on both runs."""
+    document = make_document(
+        [(BlockKind.PARAGRAPH, "So e.[13]g. here")], tags={0: [(5, 9, "hidden")]}
+    )
+    view = next(second_run("abbreviations", document, EN).blocks())
+    assert view.read == "So e.g. here"
+    assert view.edits(_words("abbreviations"))[1:3] == [
+        Edit(Span(0, 3, 5), EditKind.REPLACE, "a word", "abbreviations", "W"),
+        Edit(Span(0, 9, 11), EditKind.REMOVE, "a word", "abbreviations"),
+    ]
+
+
+def test_a_result_takes_in_the_clean_up_characters_inside_it() -> None:
+    """#159: a soft hyphen or zero-width space no longer hides "Fig." until a second run."""
+    document = make_document([(BlockKind.PARAGRAPH, "See Fig\u200b. 3")])
+    view = next(second_run("abbreviations", document, EN).blocks())
+    assert view.read == "See Fig. 3"
+    assert view.unread(Unread.CLEAN_UP) == ((7, 8),)
+    assert view.edits(_words("abbreviations"))[1].span == Span(0, 4, 9)
+
+
+def test_a_result_at_a_letter_starts_at_the_accent_joined_to_it() -> None:
+    """#1329: "´Marasovic" is one name; the accent goes with its letter."""
+    document = make_document([(BlockKind.PARAGRAPH, "By ´Marasovic here")])
+    view = next(second_run("citations", document, EN).blocks())
+    assert view.unread(Unread.JOINED_ACCENTS) == ((3, 4),)
+    assert view.read == "By Marasovic here"
+    assert view.edits(_words("citations"))[1].span == Span(0, 3, 13)
+
+
+def test_a_mark_inside_a_hidden_run_goes_with_that_run() -> None:
+    """In the citations step's view the hidden run is cut once, the marks it holds with it
+    (#341); a view of marks only lists both."""
+    text = "Noise matters1 here."
+    document = make_document(
+        [(BlockKind.PARAGRAPH, text), Block(BlockKind.FOOTNOTE, "1 A note.", label="1")],
+        tags={
+            0: [
+                (6, 13, "hidden"),
+                (13, 14, ("hidden", "sup", "role:doc-noteref", "link:b1l0")),
+                (14, 15, "hidden"),
+            ]
+        },
+    )
+    citations = second_run("citations", document, EN).block(0)
+    assert citations.unread(Unread.HIDDEN_RUNS) == ((5, 14),)
+    assert citations.unread(Unread.FOOTNOTE_MARKS) == ()
+    abbreviations = second_run("abbreviations", document, EN).block(0)
+    assert abbreviations.unread(Unread.HIDDEN_RUNS) == ((5, 14),)
+    assert abbreviations.unread(Unread.FOOTNOTE_MARKS) == ((13, 14),)
+
+
+def test_the_kinds_follow_the_job_s_switches_unless_the_row_takes_them_regardless() -> None:
+    document = make_document(
+        [(BlockKind.PARAGRAPH, "So e.[13]g. here x ¯ 3\u200b.")], tags={0: [(5, 9, "hidden")]}
+    )
+    off = StepContext("en", switched_off=frozenset({Category.PAGE_FURNITURE, Category.CHARACTERS}))
+    view = next(second_run("statistics", document, off).blocks())
+    assert view.unread(Unread.HIDDEN_RUNS) == ()
+    assert view.unread(Unread.DROPPED_ACCENTS) == ()
+    assert view.unread(Unread.CLEAN_UP) == ((19, 20), (22, 23))  # taken regardless
+
+
+def test_a_row_that_takes_the_clean_up_characters_with_the_switch_reads_them_when_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, "So x ¯ 3\u200b.")])
+    off = StepContext("en", switched_off=frozenset({Category.CHARACTERS}))
+    monkeypatch.setitem(readings._ROWS, "slashes", Row(reads=(Read(Unread.CLEAN_UP),)))
+    view = next(second_run("slashes", document, off).blocks())
+    assert view.read == document.blocks[0].text
+    assert view.unread(Unread.CLEAN_UP) == ()
+    assert next(second_run("slashes", document, EN).blocks()).read == "So x  3."
+
+
+def test_whether_the_links_step_takes_a_piece_is_answered_in_its_own_view() -> None:
+    """#567: the statistics step asks it of a reading cut by a hidden run."""
+    text = "Data [x]https://x.org/a here"
+    document = make_document([(BlockKind.PARAGRAPH, text)], tags={0: [(5, 8, "hidden")]})
+    view = next(second_run("statistics", document, EN).blocks())
+    inside = Edit(Span(0, 11, 13), EditKind.REMOVE, "r", "statistics")
+    beside = Edit(Span(0, 0, 4), EditKind.REMOVE, "r", "statistics")
+    assert view.takes("links", [beside, inside])
+    assert not view.takes("links", [beside])
+    links_off = StepContext("en", switched_off=frozenset({Category.LINKS}))
+    assert not next(second_run("statistics", document, links_off).blocks()).takes("links", [inside])
+
+
+def test_another_named_set_reads_the_same_block_through_other_kinds() -> None:
+    text = "Data at https://x.org/a (1988/2019) at 153/150."
+    document = make_document([(BlockKind.PARAGRAPH, text)])
+    view = next(second_run("numbers", document, EN).blocks())
+    assert view.read == text
+    editions = view.through("editions")
+    assert editions.unread(Unread.LINKS) == unread_spans(Unread.LINKS, document, EN)[0]
+    assert editions.read == "Data (1988/2019) at 153/150."
+
+
+# ---- placement (#434, #445) ---------------------------------------------------------------
+
+_PIECES = st.sampled_from(
+    [
+        "word",
+        "e.g.",
+        "x",
+        "5",
+        "Fig.",
+        "¯",
+        "´",
+        "\u200b",
+        "\u00ad",
+        "\u00ad\n",
+        " ",
+        "  ",
+        ".",
+        "a¨",
+    ]
+)
+
+
+@st.composite
+def _cut_blocks(draw: st.DrawFn) -> Document:
+    """A paragraph of words, clean-up characters and accents, some runs of it hidden."""
+    text, ranges = "", []
+    for piece in draw(st.lists(_PIECES, min_size=1, max_size=16)):
+        if draw(st.integers(0, 4)) == 0 and piece.strip() and "\n" not in piece:
+            ranges.append((len(text), len(text) + len(piece), "hidden"))
+        text += piece
+    return make_document([(BlockKind.PARAGRAPH, text)], tags={0: ranges})
+
+
+@given(_cut_blocks(), st.sampled_from(["abbreviations", "statistics", "links"]))
+def test_no_edit_overlaps_a_cut_span_and_a_result_across_one_comes_back_in_pieces(
+    document: Document, step: str
+) -> None:
+    view = next(second_run(step, document, EN).blocks())
+    reads = rows()[step].reads
+    cut = [
+        span
+        for read in reads
+        if kinds()[read.kind].placement is readings.Placement.CUT
+        for span in view.unread(read.kind)
+    ]
+    absorbed = (
+        {s for s, _ in view.unread(Unread.CLEAN_UP)}
+        if Unread.CLEAN_UP in {r.kind for r in reads}
+        else set()
+    )
+    found = _words(step)(view.read)
+    placed = view.pieces(_words(step))
+    assert len(placed) == len(found)
+    for result, pieces in zip(found, placed, strict=True):
+        assert pieces[0].kind is EditKind.REPLACE
+        assert pieces[0].replacement == "W"
+        assert all(p.kind is EditKind.REMOVE and p.reason == "a word" for p in pieces[1:])
+        for piece in pieces:
+            assert not any(s < piece.span.end and piece.span.start < e for s, e in cut), piece
+        assert [p.span.start for p in pieces] == sorted(p.span.start for p in pieces)
+        printed = "".join(
+            document.blocks[0].text[at]
+            for p in pieces
+            for at in range(p.span.start, p.span.end)
+            if at not in absorbed
+        )
+        assert printed == view.read[result.span.start : result.span.end]
+        crossed = any(
+            pieces[0].span.start < s and e <= pieces[-1].span.end for s, e in cut if s < e
+        )
+        assert (len(pieces) > 1) == crossed
+
+
+# ---- agreement: each kind is what its own step removes ------------------------------------
+
+_TEXT = st.sampled_from(
+    ["Noise", "matters", "before.", "e.g.", "Fig. 3", "5 kg", "´", "¨", "Garc´ıa", "´e", "x ¯ 3",
+     "\u200b", "\u00ad", "lo\u00ad\ngo", "https://x.org/a", "see https://x.org/b,", "doi:10.1/x",
+     "matters¹", "before.²", "shown³", "noise¹,²", " ", " ", ", ", "Ann", "and"]
+)  # fmt: skip
+_ROLES = st.sampled_from(["plain", "plain", "plain", "hidden", "page", "noteref", "sup"])
+_TAGS = {
+    "hidden": ("span", "hidden"),
+    "page": ("span", "epub:pagebreak", "role:doc-pagebreak"),
+    "sup": ("sup",),
+}
+
+
+@st.composite
+def _kind_documents(draw: st.DrawFn) -> Document:
+    """A title block (an author with an affiliation mark), body paragraphs of words, links,
+    accents and clean-up characters, some runs hidden, page breaks, noterefs or raised, a
+    numbered reference list or none, and the note the noterefs link to; no back-links (the
+    footnotes step removes those too, and no kind reads through them, #1516)."""
+    body = draw(st.integers(1, 3))
+    listed = draw(st.sampled_from([0, 3]))
+    note = 1 + body + (1 + listed if listed else 0)
+    blocks: list[Block | tuple[BlockKind, str]] = [Block(BlockKind.PARAGRAPH, "Ann Lee1")]
+    tags: dict[int, list[tuple[int, int, str | tuple[str, ...]]]] = {0: [(7, 8, "sup")]}
+    for number in range(1, body + 1):
+        text, ranges = "", []
+        for piece, role in draw(st.lists(st.tuples(_TEXT, _ROLES), min_size=1, max_size=10)):
+            if role != "plain" and piece.strip() and "\n" not in piece:
+                tag = _TAGS.get(role, ("sup", "role:doc-noteref", f"link:b{note}l0"))
+                ranges.append((len(text), len(text) + len(piece), tag))
+            text += piece
+        blocks.append((BlockKind.PARAGRAPH, text))
+        tags[number] = ranges
+    sections = []
+    if listed:
+        start = len(blocks)
+        blocks.append((BlockKind.HEADING, "References"))
+        blocks += [
+            (BlockKind.PARAGRAPH, f"{n}. Doe, J. Study {n}. J. Ex. {n}, 1–9.")
+            for n in range(1, listed + 1)
+        ]
+        sections = [Section("References", 1, start, len(blocks))]
+    blocks.append(Block(BlockKind.FOOTNOTE, "9 A note.", label="9"))
+    return make_document(blocks, draw(st.sampled_from(["en", "de"])), tags=tags, sections=sections)
+
+
+def _removed(document: Document, step: str, off: frozenset[Category]) -> list[Edit]:
+    """The edits the step proposes alone that the runner accepts, in document order."""
+    run = run_steps(document, StepContext(document.language), [STEPS[step]], off, strict=True)
+    return [o.edit for o in run.outcomes if o.status is Status.ACCEPTED]
+
+
+def _by_block(spans: Sequence[tuple[int, int, int]]) -> dict[int, tuple[tuple[int, int], ...]]:
+    found: dict[int, list[tuple[int, int]]] = {}
+    for block, start, end in sorted(spans):
+        found.setdefault(block, []).append((start, end))
+    return {block: tuple(spans) for block, spans in found.items()}
+
+
+def _owned(
+    kind: Unread, document: Document, off: frozenset[Category]
+) -> dict[int, tuple[tuple[int, int], ...]]:
+    """The spans of `kind` its owning step removes when run alone: its remove edits, and of
+    the Unicode step's edits the accents it drops, the accents it joins and the invisible
+    characters and soft hyphens it leaves out."""
+    edits = _removed(document, kinds()[kind].owner, off)
+    text = {e: document.blocks[e.span.block].text[e.span.start : e.span.end] for e in edits}
+    if kind is Unread.DROPPED_ACCENTS:
+        chosen = [e for e in edits if e.kind is EditKind.REMOVE and text[e] in ACCENTS]
+    elif kind is Unread.JOINED_ACCENTS:
+        return _by_block(
+            [
+                (e.span.block, at, at + 1)
+                for e in edits
+                if e.kind is EditKind.REPLACE
+                for at in range(e.span.start, e.span.end)
+                if document.blocks[e.span.block].text[at] in ACCENTS
+            ]
+        )
+    elif kind is Unread.CLEAN_UP:
+        return _by_block(
+            [
+                (e.span.block, at, at + 1)
+                for e in edits
+                for at in range(e.span.start, e.span.end)
+                if _cleaned(document.blocks[e.span.block].text, at)
+            ]
+        )
+    else:
+        chosen = [e for e in edits if e.kind is EditKind.REMOVE]
+    return _by_block([(e.span.block, e.span.start, e.span.end) for e in chosen])
+
+
+def _cleaned(text: str, at: int) -> bool:
+    """An invisible character, a soft hyphen or the line break a soft hyphen takes."""
+    return (
+        text[at] in INVISIBLE
+        or text[at] == SOFT_HYPHEN
+        or text[at - 1 : at + 1] == SOFT_HYPHEN + "\n"
+    )
+
+
+def _module(
+    kind: Unread, document: Document, off: frozenset[Category]
+) -> dict[int, tuple[tuple[int, int], ...]]:
+    found = unread_spans(kind, document, StepContext(document.language, switched_off=off))
+    if kind is Unread.CLEAN_UP:  # its stray accents are judged without readings: a guess
+        return _by_block(
+            [
+                (block, start, end)
+                for block, spans in found.items()
+                for start, end in spans
+                if _cleaned(document.blocks[block].text, start)
+            ]
+        )
+    return found
+
+
+AGREEING = [kind for kind in Unread if not kinds()[kind].guess]
+# every switch the kinds follow, on, and each off alone: a kind's own (it reads nothing) and
+# the others its finder depends on (superscript citations judged without the hidden runs or
+# the marks of a switch that is off, affiliation marks without the footnote marks)
+SWITCHES = {
+    "all on": frozenset(),
+    **{
+        f"{category.value} off": frozenset({category})
+        for category in dict.fromkeys(kind.category for kind in kinds().values())
+    },
+}
+
+
+@pytest.mark.parametrize("switches", list(SWITCHES))
+@pytest.mark.parametrize("kind", AGREEING, ids=str)
+@given(document=_kind_documents())
+def test_each_kind_is_what_its_own_step_removes_when_run_alone(
+    kind: Unread, switches: str, document: Document
+) -> None:
+    off = SWITCHES[switches]
+    assert _module(kind, document, off) == _owned(kind, document, off)
+
+
+def _every_kind() -> Document:
+    """A document holding every kind that is not a guess."""
+    body = (
+        "Noise matters¹ and was shown before.² See https://x.org/a here. Garc´ıa said x ¯ 3 "
+        "lo\u00adgo\u200b now. Note9 here [hidden] end."
+    )
+    mark, hidden = body.index("Note9") + 4, body.index("[hidden]")
+    blocks: list[Block | tuple[BlockKind, str]] = [
+        Block(BlockKind.PARAGRAPH, "Ann Lee1"),
+        (BlockKind.PARAGRAPH, body),
+        (BlockKind.HEADING, "References"),
+        *((BlockKind.PARAGRAPH, f"{n}. Doe, J. Study {n}. J. Ex. {n}, 1–9.") for n in (1, 2, 3)),
+        Block(BlockKind.FOOTNOTE, "9 A note.", label="9"),
+    ]
+    tags: dict[int, list[tuple[int, int, str | tuple[str, ...]]]] = {
+        0: [(7, 8, "sup")],
+        1: [
+            (mark, mark + 1, ("sup", "role:doc-noteref", "link:b6l0")),
+            (hidden, hidden + 8, "hidden"),
+        ],
+    }
+    return make_document(blocks, tags=tags, sections=[Section("References", 1, 2, 6)])
+
+
+@pytest.mark.parametrize("switches", list(SWITCHES))
+@pytest.mark.parametrize("kind", AGREEING, ids=str)
+def test_each_kind_is_found_and_is_what_its_own_step_removes(kind: Unread, switches: str) -> None:
+    """The property is not empty: each kind is found in this document whenever its own
+    switch is on, whichever other switch is off."""
+    document = _every_kind()
+    off = SWITCHES[switches]
+    found = _module(kind, document, off)
+    assert bool(found) is (kinds()[kind].category not in off)
+    assert found == _owned(kind, document, off)
+
+
+# ---- the steps that read through the view ------------------------------------------------
+
+
+def test_the_abbreviations_step_reads_through_its_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its row is the one place that says what it reads through: without the hidden runs in
+    it, "e.[13]g." is no abbreviation to the step (#445)."""
+    document = make_document(
+        [(BlockKind.PARAGRAPH, "So e.[13]g. here")], tags={0: [(5, 9, "hidden")]}
+    )
+    step = STEPS["abbreviations"]
+    assert [(e.span, e.kind) for e in step.find(document, EN)] == [
+        (Span(0, 3, 5), EditKind.REPLACE),
+        (Span(0, 9, 11), EditKind.REMOVE),
+    ]
+    monkeypatch.setitem(readings._ROWS, "abbreviations", Row(reads=(Read(Unread.CLEAN_UP),)))
+    assert step.find(document, EN) == []
+
+
+def test_the_abbreviations_step_assembles_no_unread_spans_and_maps_no_positions() -> None:
+    """It imports no other step's unread spans and no mapping helper; its rules still ask
+    where the links step removes text, the #1112 exception, as the readings do."""
+    import ast
+    from pathlib import Path
+
+    from sci2audio import textprep
+
+    source = Path(textprep.__file__).parent / "abbreviations.py"
+    imported = {
+        f"{node.module}.{alias.name}"
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8")))
+        if isinstance(node, ast.ImportFrom) and node.module
+        for alias in node.names
+    }
+    others = {name for name in imported if name.startswith("sci2audio.textprep.")}
+    assert (
+        others
+        - {
+            "sci2audio.textprep.links.find_links",  # #1112
+            "sci2audio.textprep.links.link_removals",  # #1112
+            "sci2audio.textprep.readings.Reading",
+            "sci2audio.textprep.readings.second_run",
+            "sci2audio.textprep.steps.Category",
+            "sci2audio.textprep.steps.Stage",
+            "sci2audio.textprep.steps.StepContext",
+            "sci2audio.textprep.steps.TextStep",
+            "sci2audio.textprep.wordlists.Abbreviation",
+            "sci2audio.textprep.wordlists.abbreviations",
+        }
+        == set()
+    )
