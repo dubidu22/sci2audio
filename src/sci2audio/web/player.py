@@ -438,6 +438,15 @@ def recorded_position(work: Path, document_id: str, stamp: str) -> Position | No
     (`legacy_book_key`) is this book's too (D-909). `read_position` checks it against the
     audiobook as well; the library and the rail's shelf (#389) take it with only the
     audiobook's length."""
+    return kept_position(work, document_id, _stamps(work, stamp))
+
+
+def kept_position(work: Path, document_id: str, stamps: Collection[str]) -> Position | None:
+    """`recorded_position` with the audiobook's stamps already known (`Audiobook.stamps`,
+    #1532): a page that asked the audiobook object reads no chapter record for them. None
+    without a stamp: no position can be this audiobook's."""
+    if not stamps:
+        return None
     path = work / POSITION
     try:
         if path.is_symlink() or not path.is_file() or path.stat().st_size > POSITION_LIMIT:
@@ -452,7 +461,7 @@ def recorded_position(work: Path, document_id: str, stamp: str) -> Position | No
         data.get("format") != POSITION_FORMAT
         or data.get("version") != POSITION_VERSION
         or data.get("document") != document_id
-        or data.get("audiobook") not in _stamps(work, stamp)
+        or data.get("audiobook") not in stamps
         or not isinstance(chapter, int)
         or isinstance(chapter, bool)
         or not isinstance(time, int | float)

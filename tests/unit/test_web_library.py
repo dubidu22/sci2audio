@@ -10,9 +10,11 @@ import html
 import json
 import logging
 import os
+import pathlib
 import re
 import sys
 import threading
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from time import time_ns
@@ -20,7 +22,15 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from audiobook_builder import Bench, command_line, finished
+from audiobook_builder import (
+    Bench,
+    book_text,
+    break_record,
+    command_line,
+    finished,
+    growing,
+    remove_one_mp3,
+)
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_audiobook_told import (
@@ -490,28 +500,33 @@ def job(kind: JobKind, state: JobState = JobState.RUNNING, document: str = DOC) 
     return SimpleNamespace(kind=kind, state=state, document=document)
 
 
+def chip(state: Any, document: StoredDocument, got: Heard | None = None) -> str:
+    """The chip of `document` with its record file as the disk has it now."""
+    return pages._state_of(state, document, got, has_audio=document.has_audio)
+
+
 def test_every_state_has_a_chip_with_an_icon_and_a_word(tmp_path: Path) -> None:
     from sci2audio.web.i18n import strings
 
     document = stored(tmp_path)
-    assert pages._state_of(board(), document) == "new"
+    assert chip(board(), document) == "new"
     document.report_file.parent.mkdir(parents=True)
     document.report_file.write_text("{}", encoding="utf-8")
-    assert pages._state_of(board(), document) == "analysed"
+    assert chip(board(), document) == "analysed"
     (document.folder / "audio.json").write_text("{}", encoding="utf-8")
-    assert pages._state_of(board(), document) == "ready"
+    assert chip(board(), document) == "ready"
     failed = job(JobKind.AUDIO, JobState.FAILED)
-    assert pages._state_of(board(None, (failed,)), document) == "failed"
+    assert chip(board(None, (failed,)), document) == "failed"
     # only this server's latest job on this document counts
     done = job(JobKind.SCRIPT, JobState.DONE)
-    assert pages._state_of(board(None, (done, failed)), document) == "ready"
+    assert chip(board(None, (done, failed)), document) == "ready"
     other = job(JobKind.AUDIO, JobState.FAILED, "0000000000000000")
-    assert pages._state_of(board(None, (other,)), document) == "ready"
+    assert chip(board(None, (other,)), document) == "ready"
     voices = job(JobKind.VOICES, JobState.FAILED, None)  # type: ignore[arg-type]
-    assert pages._state_of(board(None, (voices,)), document) == "ready"
-    assert pages._state_of(board(job(JobKind.SCRIPT)), document) == "analysing"
-    assert pages._state_of(board(job(JobKind.AUDIO)), document) == "making"
-    assert pages._state_of(board(job(JobKind.AUDIO, document="0" * 16)), document) == "ready"
+    assert chip(board(None, (voices,)), document) == "ready"
+    assert chip(board(job(JobKind.SCRIPT)), document) == "analysing"
+    assert chip(board(job(JobKind.AUDIO)), document) == "making"
+    assert chip(board(job(JobKind.AUDIO, document="0" * 16)), document) == "ready"
     for language in ("en", "de"):
         s = strings(language)
         for key, (look, icon) in pages.CHIPS.items():
@@ -528,14 +543,12 @@ def test_a_part_made_book_is_partly_listenable_unless_a_job_makes_it_or_it_is_do
 
     document = stored(tmp_path)
     part = Heard(90.0, None, chapters=(1, 3))
-    assert pages._state_of(board(), document, part) == "partly"
-    assert pages._state_of(board(), document, Heard(90.0, None)) == "new"
-    assert pages._state_of(board(job(JobKind.AUDIO)), document, part) == "making"
-    assert pages._state_of(board(None, (job(JobKind.AUDIO, JobState.FAILED),)), document, part) == (
-        "failed"
-    )
+    assert chip(board(), document, part) == "partly"
+    assert chip(board(), document, Heard(90.0, None)) == "new"
+    assert chip(board(job(JobKind.AUDIO)), document, part) == "making"
+    assert chip(board(None, (job(JobKind.AUDIO, JobState.FAILED),)), document, part) == "failed"
     (document.folder / "audio.json").write_text("{}", encoding="utf-8")
-    assert pages._state_of(board(), document, part) == "ready"
+    assert chip(board(), document, part) == "ready"
     words = {
         "en": ("1 of 3 chapters ready", "1 of 1 chapter ready"),
         "de": ("1 von 3 Kapiteln bereit", "1 von 1 Kapitel bereit"),
@@ -1351,3 +1364,55 @@ def test_a_command_line_working_folder_that_cannot_be_listed(tmp_path: Path, mod
     else:
         nothing = Row("cli: From the command line", "", "listen", "— no audiobook yet")
         assert (row, listen, chapter) == (nothing, Listen(CANT_BE_READ, (), ""), 404)
+
+
+# ---- one request, one look at each audiobook -----------------------------------------------
+
+RECORDS = ("audio.json", "chapters.json", "audiobook.json", "project.json")
+
+
+@pytest.fixture
+def opened(monkeypatch: pytest.MonkeyPatch) -> Counter[Path]:
+    """Every file opened while the test runs, counted by path."""
+    counted: Counter[Path] = Counter()
+    original = pathlib.Path.open
+
+    def counting(self: Path, *args: Any, **kwargs: Any) -> Any:
+        counted[self] += 1
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(pathlib.Path, "open", counting)
+    return counted
+
+
+def test_the_library_loads_the_settings_once_and_reads_each_audiobook_once(
+    tmp_path: Path, opened: Counter[Path]
+) -> None:
+    """#1535: one request reads the saved settings once and each document's records once,
+    for its row, its removal box and its shelf item alike (before, this page loaded the
+    settings six times and read a row's `audio.json` up to six times). The removal box
+    reads `project.json` once more for the files it lists."""
+    job, _source, _cli = command_line(tmp_path)
+    bench = Bench(tmp_path / "server", outside=(job,))
+    made = {
+        "finished": finished,
+        "growing": lambda bench, key: growing(bench, key, 1),
+        "one MP3 deleted": lambda bench, key: remove_one_mp3(finished(bench, key)),
+        "broken": lambda bench, key: break_record(finished(bench, key)),
+        "none": lambda bench, key: None,
+    }
+    works = {"command line": job.work}
+    for n, (situation, make) in enumerate(made.items()):
+        key = bench.open(book_text(extra=f"It is {situation}."), name=f"paper{n}.md")
+        make(bench, key)
+        assert bench.client.get(f"/documents/{key}").status_code == 200  # on the shelf
+        works[situation] = bench.document(key).folder
+    opened.clear()
+    assert bench.client.get("/").status_code == 200
+    assert opened[bench.config.config_file] == 1
+    read = {
+        situation: {name: opened[work / name] for name in RECORDS}
+        for situation, work in works.items()
+    }
+    most = dict(zip(RECORDS, (1, 1, 1, 2), strict=True))
+    assert all(read[situation][name] <= most[name] for situation in read for name in RECORDS), read
