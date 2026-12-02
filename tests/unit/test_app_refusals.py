@@ -595,3 +595,39 @@ def test_the_finished_check_of_an_m4b_only_audiobook_compares_it_whole(
     assert all(not c["files"] for c in record_data(tmp_path)["chapters"])
     got = check(tmp_path, chosen, output_settings=M4B_ONLY, settings=settings)
     assert got == expected
+
+
+# ---- a refusal comes before the script is prepared (#1527) --------------------------------
+
+
+def _record_as_chosen_order(data: dict[str, Any]) -> None:
+    data["order"] = "chosen"
+
+
+@pytest.mark.parametrize(
+    ("change", "chosen", "kwargs", "error"),
+    [
+        (None, (1,), {"settings": {"speed": 1.2}}, SettingsChangedError),
+        (as_version_1, (1,), {}, OutputExistsError),
+        (
+            None,
+            (1,),
+            {"keep_settings": True, "voice": FakeVoice(version="fake-2")},
+            OutputExistsError,
+        ),
+        (_record_as_chosen_order, (0, 1), {}, OutputExistsError),
+    ],
+    ids=["other-settings", "version-1", "not-matched", "printed-order"],
+)
+def test_the_job_refuses_after_reading_and_before_the_script_is_prepared(
+    tmp_path: Path, change: Any, chosen: tuple[int, ...], kwargs: dict[str, Any], error: type
+) -> None:
+    run(tmp_path, FakeVoice(), (0,))
+    if change is not None:
+        change_record(tmp_path, change)
+    phases: list[str] = []
+    voice = kwargs.pop("voice", FakeVoice())
+    with pytest.raises(error):
+        run(tmp_path, voice, chosen, progress=lambda event: phases.append(event.phase), **kwargs)
+    assert phases == ["reading", "layout"]
+    assert voice.spoken == []
