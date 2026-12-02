@@ -29,7 +29,6 @@ from fastapi.templating import Jinja2Templates
 
 from sci2audio import __version__
 from sci2audio.app import find_chapters, load_settings, shown_original
-from sci2audio.app.captures import CAPTURES, MARKERS
 from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING
 from sci2audio.app.settings import LETTER_PACES, MAX_SPEED, MIN_SPEED
 from sci2audio.app.updates import RELEASES_URL, Outcome, release_page
@@ -48,7 +47,7 @@ from sci2audio.voices import (
     voice_pack,
 )
 from sci2audio.web.api import REDIRECTS, plan_hosts
-from sci2audio.web.captures import CapturesUnreadable, CarryOverUnsaved, MarkersWaiting
+from sci2audio.web.captures import CapturingOff, captures_or_off
 from sci2audio.web.config import UPLOAD_LIMIT, app_log_file
 from sci2audio.web.documents import StoredDocument, supported_suffixes
 from sci2audio.web.figures import source_matches
@@ -92,23 +91,23 @@ from sci2audio.web.library import (
     when,
     write_opened,
 )
-from sci2audio.web.markers import count_captures, locate
+from sci2audio.web.markers import count_captures
 from sci2audio.web.models import PREVIEW_LIMIT
+from sci2audio.web.placing import place
 from sci2audio.web.player import (
     ChapterStates,
     PlayerError,
     PlayerView,
     Position,
     SentenceMap,
+    audiobook_sentences,
     candidate_folders,
     chapter_data,
     chapter_index,
     current_audiobook,
-    load_document,
     player_for,
     read_position,
     recorded_folder,
-    sentence_map,
 )
 from sci2audio.web.project import PROJECT, Shortened, read_project, shortened_names
 from sci2audio.web.state import Listening, ServerState, state_of
@@ -1725,28 +1724,21 @@ def _captures_data(
     file this version can't read (`unreadable`, named in `captures_file`), v1.3 markers
     the carry-over refused (`markers`, #475) or could not write (`unsaved`, #910); else
     it is ""."""
-    try:
-        found = state.captures.read(work, document_id)
-    except MarkersWaiting:
-        return {"captures": [], "captures_off": "markers", "captures_file": str(work / MARKERS)}
-    except CarryOverUnsaved:
-        return {"captures": [], "captures_off": "unsaved", "captures_file": str(work / MARKERS)}
-    except (CapturesUnreadable, OSError):
-        return {"captures": [], "captures_off": "unreadable", "captures_file": str(work / CAPTURES)}
+    found = captures_or_off(state.captures, work, document_id)
+    if isinstance(found, CapturingOff):
+        return {"captures": [], "captures_off": found.reason, "captures_file": str(found.file)}
     captures = found.captures if found else ()
     return {
         "captures": [
             {
-                "id": capture.id,
-                "type": capture.type.value,
-                "sentence": capture.anchor.text,
-                "text": capture.text,
-                "chunk": None if chunk is None else sentences.first(chunk),
-                "state": where,
+                "id": p.capture.id,
+                "type": p.capture.type.value,
+                "sentence": p.capture.anchor.text,
+                "text": p.capture.text,
+                "chunk": p.chunk,
+                "state": p.placement,
             }
-            for capture, chunk, where in locate(
-                captures, lambda c: c.anchor, sentences.document, sentences.spans
-            )
+            for p in place(captures, sentences)
         ],
         "captures_off": "",
         "captures_file": "",
@@ -1853,41 +1845,32 @@ def _capture_group(state: ServerState, s: Strings, key: str) -> dict[str, Any] |
         "file": "",
         "rows": [],
     }
-    try:
-        file = state.captures.read(found.work, found.document)
-    except MarkersWaiting:
-        return group | {"off": "markers", "file": str(found.work / MARKERS)}
-    except CarryOverUnsaved:
-        return group | {"off": "unsaved", "file": str(found.work / MARKERS)}
-    except (CapturesUnreadable, OSError):
-        return group | {"off": "unreadable", "file": str(found.work / CAPTURES)}
+    file = captures_or_off(state.captures, found.work, found.document)
+    if isinstance(file, CapturingOff):
+        return group | {"off": file.reason, "file": str(file.file)}
     if file is None or not file.captures:
         return None
+    sentences: SentenceMap | None = None
     try:
-        located = current_audiobook(found.work, found.document, found.folders).located
-        document = load_document(found.work)
-        chunks = located.readalong.chunks
-        sentences = sentence_map(document, located.readalong)
-        placed = locate(file.captures, lambda c: c.anchor, document, sentences.spans)
-        group["language"] = document.language
+        sentences, _ = audiobook_sentences(found.work, found.document, found.folders)
+        group["language"] = sentences.document.language
     except (PlayerError, OSError):  # no audiobook now: nowhere to place them
-        chunks, sentences = (), None
-        placed = [(capture, None, "no-audiobook") for capture in file.captures]
+        pass
     rows = []
-    for capture, chunk, where in placed:
-        first = None if chunk is None or sentences is None else sentences.first(chunk)
+    for placed in place(file.captures, sentences):
+        capture, first = placed.capture, placed.chunk
         row = {
             "id": capture.id,
             "type": capture.type.value,
             "sentence": capture.anchor.text,
             "text": capture.text,
-            "state": where,
+            "state": placed.placement,
             "first": first,
             "at": "",
             "href": "",
         }
-        if first is not None:
-            times = chunks[first]  # the sentence's start (#480)
+        if first is not None and sentences is not None:
+            times = sentences.readalong.chunks[first]  # the sentence's start (#480)
             row["at"] = s("capture.at", n=times.chapter + 1, time=clock(times.start))
             row["href"] = f"/documents/{key}/listen#capture-{capture.id}"
         rows.append(row)

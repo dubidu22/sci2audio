@@ -77,19 +77,20 @@ from sci2audio.web.i18n import (
     strings_of,
 )
 from sci2audio.web.jobs import BoardBusyError, JobKind, JobRecord, JobState
-from sci2audio.web.markers import finder, locate, same_sentence
+from sci2audio.web.markers import finder, same_sentence
+from sci2audio.web.placing import place
 from sci2audio.web.player import (
     Bounds,
     PlayerError,
     Position,
     SentenceMap,
     audiobook_file,
+    audiobook_sentences,
     chapter_index,
     chapter_place,
     current_audiobook,
     load_document,
     recorded_folder,
-    sentence_map,
     whole_book,
 )
 from sci2audio.web.project import read_project
@@ -600,12 +601,13 @@ def _document_or_none(listening: Listening) -> Document | None:
 
 def _book_of(listening: Listening) -> _Book:
     try:
-        located = current_audiobook(listening.work, listening.document, listening.folders).located
-        document = load_document(listening.work)
+        sentences, located = audiobook_sentences(
+            listening.work, listening.document, listening.folders
+        )
         stamp = located.stamp
     except (PlayerError, OSError) as error:
         raise ApiError(404, "not-found", f"{listening.name} has no audiobook") from error
-    return _Book(listening, stamp, sentence_map(document, located.readalong))
+    return _Book(listening, stamp, sentences)
 
 
 # ---- captures (#397, ADR-008) -----------------------------------------------------------------
@@ -627,38 +629,19 @@ _CAPTURE_STATUS = {
 }
 
 
-def _capture_chunk(book: _Book, capture: Capture) -> tuple[int | None, str]:
-    """Where this audiobook shows the capture: its sentence's first chunk, and the state."""
-    sentences = book.sentences
-    ((_, chunk, state),) = locate(
-        [capture], lambda c: c.anchor, sentences.document, sentences.spans
-    )
-    return (None if chunk is None else sentences.first(chunk)), state
-
-
 def _capture_on(
     book: _Book, chunk: int | None, kind: CaptureType, captures: list[Capture]
 ) -> Capture | None:
     """The capture of `kind` shown on the sentence chunk `chunk` is a piece of, if any."""
     if chunk is None:
         return None
-    sentences = book.sentences
-    first = sentences.first(chunk)
+    first = book.sentences.first(chunk)
     of_kind = [c for c in captures if c.type is kind]
-    return next(
-        (
-            capture
-            for capture, at, _ in locate(
-                of_kind, lambda c: c.anchor, sentences.document, sentences.spans
-            )
-            if at is not None and sentences.first(at) == first
-        ),
-        None,
-    )
+    return next((p.capture for p in place(of_kind, book.sentences) if p.chunk == first), None)
 
 
 def _capture_out(book: _Book | None, capture: Capture) -> models.CaptureOut:
-    chunk, state = (None, "no-audiobook") if book is None else _capture_chunk(book, capture)
+    (placed,) = place([capture], None if book is None else book.sentences)
     return models.CaptureOut(
         id=capture.id,
         type=capture.type.value,
@@ -666,8 +649,8 @@ def _capture_out(book: _Book | None, capture: Capture) -> models.CaptureOut:
         changed=capture.changed,
         sentence=capture.anchor.text,
         text=capture.text,
-        chunk=chunk,
-        state=state,  # type: ignore[arg-type]
+        chunk=placed.chunk,
+        state=placed.placement,
         page=None if book is None else _capture_page(book.sentences.document, capture),
     )
 
@@ -732,8 +715,8 @@ def _clash_of(listening: Listening, book: _Book | None) -> Callable[[Capture, li
         if book is None:  # no audiobook to place it in: its sentence in the document
             of_kind = [c.anchor for c in captures if c.type is capture.type]
             return same_sentence(capture.anchor, of_kind, _document_or_none(listening))
-        chunk, _ = _capture_chunk(book, capture)
-        return _capture_on(book, chunk, capture.type, captures) is not None
+        (placed,) = place([capture], book.sentences)
+        return _capture_on(book, placed.chunk, capture.type, captures) is not None
 
     return clash
 

@@ -1740,6 +1740,16 @@ def sentence_map(document: Document, readalong: ReadAlong) -> SentenceMap:
     )
 
 
+def audiobook_sentences(
+    work: Path, document_id: str, folders: Sequence[Path | None]
+) -> tuple[SentenceMap, Located]:
+    """The document's sentences in the audiobook it has now (`current_audiobook`), and where
+    that audiobook is: what the capture routes and the Captures page place captures in.
+    PlayerError or OSError when it has none now or its document record can't be read."""
+    located = current_audiobook(work, document_id, folders).located
+    return sentence_map(load_document(work), located.readalong), located
+
+
 def _silent(document: Document, readalong: ReadAlong) -> frozenset[int]:
     """The chunks whose span holds text with nothing to speak (#652): a lone "-", a bullet
     or a bracket an audiobook made before the cutter left them out. A placeholder's chunk
