@@ -1,6 +1,6 @@
 """No module of `src/sci2audio` outside `sci2audio.app` reaches into a private name (leading
 underscore) of `sci2audio.app.audio` (#783, #980), or of `sci2audio.app.reuse`, where what a run
-can reuse of earlier chapters is read since #1526: what another layer needs is exported by the
+can reuse of earlier chapters is read (#1526): what another layer needs is exported by the
 package. The forms below are shown on `app.audio` and hold for each module listed.
 
 Scanned: every `.py` file under `src/sci2audio` except `sci2audio/app/`; the tests are not scanned.

@@ -1,5 +1,6 @@
 """The made-with record read through one typed view (#1526): the raw data stays what is
-hashed and written back, and every answer is the one the readers it replaced gave."""
+hashed and written back, and every answer is the one the readers it replaced gave. And the
+whole-book judgement over plain values (#1527), each refusal in today's words."""
 
 from __future__ import annotations
 
@@ -11,7 +12,6 @@ from typing import Any
 
 import pytest
 from audio_fakes import FakeVoice
-from test_app_refusals import EARLIER_VERSION, MADE, MADE_SHA256, UNREADABLE_SETTINGS
 
 from sci2audio.app import (
     JobSettings,
@@ -32,6 +32,39 @@ from sci2audio.app.reuse import BookVerdict, MadeWith, WholeBook, judge_whole_bo
 from sci2audio.output import BookInfo, OutputSettings
 from sci2audio.textprep import Category
 
+EARLIER_VERSION = (
+    "the chapters made so far were made by an earlier version of sci2audio, which did not "
+    "keep their settings; choose to replace them"
+)
+UNREADABLE_SETTINGS = (
+    "the settings the chapters made so far were made with cannot be read; choose to replace them"
+)
+# what the chapters of a job with the default settings and the fake voice are made with
+MADE: dict[str, Any] = {
+    "settings": {
+        "language": "",
+        "switched_off": ["footnote-texts"],
+        "voice": "",
+        "speed": 1.0,
+        "letter_pace": "normal",
+    },
+    "voice": ["fake", "fake-1", "af_heart"],
+    "output": {
+        "chapter_pause": 2.0,
+        "heading_pause": 1.0,
+        "paragraph_pause": 0.6,
+        "pause_edit": 0.5,
+        "clause_pause": 0.25,
+        "sentence_pause": 0.3,
+        "mp3": True,
+        "m4b": False,
+        "mp3_bitrate": "64k",
+        "aac_bitrate": "64k",
+        "subtitles": False,
+    },
+    "book": ["book", [], "en"],
+}
+MADE_SHA256 = "3397b32a22b49072d5186ca34dc2217c6c74ae5a8dd9ad0b97a19cf15e7b0422"
 SHA = "a" * 64
 CHAPTER = PlayableChapter(0, "Alpha", 1, "f" * 64, (RecordedFile("book - 01 Alpha.mp3", 9, SHA),))
 ASKED = JobSettings(chapters=(1,), output_folder=Path("elsewhere"), speed=0.9, voice="bm_george")
@@ -236,7 +269,9 @@ def test_the_loose_kept_settings_of_a_working_folder(tmp_path: Path) -> None:
     write_record(tmp_path, record(None))
     assert kept_settings_or_own(tmp_path, ASKED) is ASKED  # version 1: never refuses
     write_record(tmp_path, record(made(_bogus_output)))
-    assert kept_settings_or_own(tmp_path, ASKED).voice == ""
+    assert kept_settings_or_own(tmp_path, ASKED) == replace(
+        ASKED, voice="", switched_off=frozenset({Category.FOOTNOTE_TEXTS})
+    )
 
 
 # ---- the book builder -------------------------------------------------------------------
@@ -282,8 +317,20 @@ def test_the_settings_changed_error_carries_both_raw_records() -> None:
 
 
 def test_what_differs_from_a_version_1_record_cannot_be_said() -> None:
-    with pytest.raises(OutputExistsError, match="earlier version"):
+    with pytest.raises(OutputExistsError) as raised:
         MadeWith(None).changes(MadeWith(made()))
+    assert (type(raised.value), str(raised.value)) == (OutputExistsError, EARLIER_VERSION)
+    with pytest.raises(OutputExistsError) as raised:
+        MadeWith(made()).settings_changed(MadeWith(None))
+    assert (type(raised.value), str(raised.value)) == (OutputExistsError, EARLIER_VERSION)
+
+
+def test_a_view_is_compared_and_hashed_as_itself_not_by_its_data() -> None:
+    # it holds the record's own dictionary, which can change under it
+    view, same_data = MadeWith(made()), MadeWith(made())
+    assert view == view
+    assert view != same_data
+    assert len({view, view, same_data}) == 2
 
 
 def test_the_output_settings_kept_are_the_records_not_the_jobs() -> None:

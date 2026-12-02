@@ -36,7 +36,7 @@ import dataclasses
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sci2audio.app.job import (
     OutputExistsError,
@@ -46,9 +46,11 @@ from sci2audio.app.job import (
 )
 from sci2audio.app.playable import ChapterRecord, settings_key
 from sci2audio.app.settings import JobSettings
-from sci2audio.app.voice import VoiceSource
 from sci2audio.output import BookInfo, OutputSettings
 from sci2audio.textprep import Category
+
+if TYPE_CHECKING:
+    from sci2audio.app.voice import VoiceSource
 
 EARLIER_VERSION = (
     "the chapters made so far were made by an earlier version of sci2audio, which did not "
@@ -63,7 +65,9 @@ PRINTED_ORDER_ONLY = (
 )
 
 
-@dataclass(frozen=True)
+# a view, not a value: it holds the record's own mutable dictionary, so it is compared and
+# hashed by identity
+@dataclass(frozen=True, eq=False)
 class MadeWith:
     """The made-with record of a chapter record, `raw` as stored (None: version 1)."""
 
