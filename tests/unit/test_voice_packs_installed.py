@@ -15,6 +15,7 @@ import pytest
 from audio_fakes import FakeVoice
 from cli_helpers import Cli, small_pdf
 from fastapi.testclient import TestClient
+from voice_fakes import FakeFactory, isolate_environment
 from web_helpers import (
     ORIGIN,
     browser,
@@ -26,7 +27,14 @@ from web_helpers import (
 )
 
 from sci2audio.app import kokoro_voice
-from sci2audio.voices import download_plan, installed_languages, missing_files
+from sci2audio.voices import (
+    EngineConfig,
+    ModelNotFoundError,
+    create_kokoro_engine,
+    download_plan,
+    installed_languages,
+    missing_files,
+)
 from sci2audio.voices.download import SPACY_MODEL, SPACY_MODEL_VERSION
 from sci2audio.web import create_app
 
@@ -94,6 +102,32 @@ def test_the_voice_source_answers_for_each_voice(tmp_path: Path) -> None:
         assert source.installed("af_heart") is ("en" in installed), state
         assert source.installed("bm_george") is ("en" in installed), state
         assert source.installed("dm_thorsten") is ("de" in installed), state
+
+
+def test_the_engine_answers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The engine starts with any pack installed and loads the configured language's model
+    only when that language's pack is installed; with none it refuses before loading."""
+    isolate_environment(monkeypatch)
+    models = tmp_path / "models"
+    for state, installed in states(models):
+        for language, code, pack in (("en-US", "a", "en"), ("de-DE", "d", "de")):
+            factory = FakeFactory()
+            config = EngineConfig(language=language)
+            if not installed:
+                missing = missing_files(models)
+                with pytest.raises(ModelNotFoundError) as refused:
+                    create_kokoro_engine(models, config, pipeline_factory=factory)
+                assert str(refused.value) == (
+                    f"{len(missing)} voice file(s) are missing in {models}, for example "
+                    f"{missing[0].target}; run the voice download first"
+                ), state
+                assert factory.pipelines == {}, state
+                continue
+            create_kokoro_engine(models, config, pipeline_factory=factory)
+            assert set(factory.pipelines) == ({code} if pack in installed else set()), (
+                state,
+                language,
+            )
 
 
 def server(tmp_path: Path) -> tuple[TestClient, Any]:
