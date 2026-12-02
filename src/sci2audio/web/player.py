@@ -28,6 +28,7 @@ import contextlib
 import hashlib
 import json
 import math
+import os
 import statistics
 import threading
 import time
@@ -131,13 +132,42 @@ def write_record(work: Path, document_id: str, folder: Path, made: Made | None =
 def recorded_made(work: Path, document_id: str) -> Made | None:
     """What the record says the audio job makes the audiobook with, or None: no record, not
     ours, or no readable `made` (`recorded_folder` checks the rest)."""
-    if recorded_folder(work, document_id) is None:
-        return None
+    text = _web_record_text(work)
+    return None if text is None else web_record_of(text, document_id)[1]
+
+
+def recorded_folder(work: Path, document_id: str) -> Path | None:
+    """The folder the record names, if the record is ours, for this document, and the
+    folder an absolute path; else None."""
+    text = _web_record_text(work)
+    return None if text is None else web_record_of(text, document_id)[0]
+
+
+def _web_record_text(work: Path) -> str | None:
     try:
-        made = json.loads((work / RECORD).read_text(encoding="utf-8"))["made"]
+        return (work / RECORD).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return None
+
+
+def web_record_of(text: str, document_id: str) -> tuple[Path | None, Made | None]:
+    """The folder and the made-with note the web's record holds, read from its text as
+    `recorded_folder` and `recorded_made` read the file: a note counts only in a record
+    whose folder does."""
+    try:
+        data = json.loads(text)
+    except (ValueError, RecursionError):  # deep nesting: every page reads it (#389)
+        return None, None
+    folder = _folder_of(data, document_id)
+    return (None, None) if folder is None else (folder, _made_of(data))
+
+
+def _made_of(data: dict[str, Any]) -> Made | None:
+    try:
+        made = data["made"]
         voice, version = made["voice"], made["sci2audio"]
         switched_off, plugins = made["switched_off"], made["plugins"]
-    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+    except (ValueError, KeyError, TypeError):
         return None
     if not (
         isinstance(voice, str)
@@ -150,13 +180,7 @@ def recorded_made(work: Path, document_id: str) -> Made | None:
     return Made(voice, frozenset(switched_off), frozenset(plugins), version)
 
 
-def recorded_folder(work: Path, document_id: str) -> Path | None:
-    """The folder the record names, if the record is ours, for this document, and the
-    folder an absolute path; else None."""
-    try:
-        data = json.loads((work / RECORD).read_text(encoding="utf-8"))
-    except (OSError, ValueError, RecursionError):  # deep nesting: every page reads it (#389)
-        return None
+def _folder_of(data: Any, document_id: str) -> Path | None:
     if not isinstance(data, dict):
         return None
     folder = data.get("folder")
@@ -291,7 +315,11 @@ def file_version(path: Path) -> tuple[int, int, int] | None:
     size. The audio job replaces a file whole (`write_texts`), so a new file gets a new
     identity even where two writes get the same time and size (#407). None for a file
     changed in the last RACY_NS, which the caller reads afresh. Raises OSError."""
-    stat = path.stat()
+    return stat_version(path.stat())
+
+
+def stat_version(stat: os.stat_result) -> tuple[int, int, int] | None:
+    """`file_version` of a file whose `stat` is already taken."""
     if time.time_ns() - stat.st_mtime_ns < RACY_NS:
         return None
     return (stat.st_ino, stat.st_mtime_ns, stat.st_size)
@@ -488,6 +516,12 @@ def read_audio_record(work: Path, document_id: str) -> AudioRecord:
         raise PlayerError("listen.no_audiobook") from None
     except OSError:
         raise PlayerError("listen.broken") from None
+    return audio_record_of(text, document_id)
+
+
+def audio_record_of(text: str, document_id: str) -> AudioRecord:
+    """The audio job's record of this document from the text of `audio.json`, checked;
+    PlayerError("listen.broken") if it is not one."""
     try:
         data = json.loads(text)
         if data["format"] != "sci2audio-audio" or data["version"] != 1:
@@ -583,7 +617,7 @@ def locate(record: AudioRecord, folders: Iterable[Path | None]) -> Located:
         except (OSError, ReadAlongError):
             changed = True
             continue
-        if not _agrees(record, data):
+        if not readalong_agrees(record, data):
             changed = True
             continue
         if any(in_folder(folder, name) is None for name in record.names):
@@ -594,7 +628,7 @@ def locate(record: AudioRecord, folders: Iterable[Path | None]) -> Located:
     raise PlayerError("listen.missing", folder=str(first or ""))
 
 
-def _agrees(record: AudioRecord, data: ReadAlong) -> bool:
+def readalong_agrees(record: AudioRecord, data: ReadAlong) -> bool:
     mp3s = tuple(c.mp3 for c in data.chapters if c.mp3 is not None)
     return (
         abs(data.duration - record.duration) <= TIME_TOLERANCE
@@ -1007,9 +1041,18 @@ def _read_document(work: Path) -> tuple[Document, str]:
     """The document the audio job read, with the SHA-256 of its file."""
     try:
         raw = (work / DOCUMENT_RECORD).read_bytes()
+    except OSError:
+        raise PlayerError("listen.broken") from None
+    return document_of(raw)
+
+
+def document_of(raw: bytes) -> tuple[Document, str]:
+    """The document from the bytes of `document.json`, with their SHA-256.
+    PlayerError("listen.broken") if they are not one."""
+    try:
         data = json.loads(raw.decode("utf-8"))
         return from_data(Document, data), hashlib.sha256(raw).hexdigest()
-    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+    except (ValueError, TypeError, KeyError, RecursionError):
         raise PlayerError("listen.broken") from None
 
 
@@ -1905,8 +1948,16 @@ def check_outside(work: Path, document_id: str, folder: Path) -> Located:
 def _recorded_source(work: Path) -> str | None:
     """The document id the audio record names, if it names one."""
     try:
-        data = json.loads((work / AUDIO_RECORD).read_text(encoding="utf-8"))
-        found = data["source"]["sha256"]
-    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        text = (work / AUDIO_RECORD).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return None
+    return recorded_source_of(text)
+
+
+def recorded_source_of(text: str) -> str | None:
+    """The document id the text of `audio.json` names, if it names one."""
+    try:
+        found = json.loads(text)["source"]["sha256"]
+    except (ValueError, KeyError, TypeError, RecursionError):
         return None
     return found[:16] if isinstance(found, str) else None

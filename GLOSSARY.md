@@ -85,3 +85,19 @@ _Avoid_: settings record, made record
 **Taken as it is**:
 A chapter of an earlier run that this run does not speak again, because its number, files and fingerprint match.
 _Avoid_: cached chapter, skipped chapter
+
+**Audiobook state**:
+What a document's audiobook is now, judged from what was seen on disk: none, growing, finished and whole, finished with files gone, recorded but nothing plays, or record unreadable.
+_Avoid_: audio status, has audio, partly
+
+**Vouched file**:
+A file a record names with a size and SHA-256, found at that size and hash.
+_Avoid_: verified file, valid file, existing file
+
+**Candidate folder**:
+A folder the audiobook may be in, in lookup order: the folder the web's record names, the project's own folders newest first, the saved output folder, the default; for an audiobook the command line made, only the folder given.
+_Avoid_: search path, output folders
+
+**Audiobook stamp**:
+The identity a listening position or capture is kept with: the book's key from its chapter record (then the key it had before chapters could be added), or the read-along file's hash for a book without one.
+_Avoid_: audiobook id, book hash, version
