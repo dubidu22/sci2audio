@@ -1,0 +1,490 @@
+"""The audiobook of a document, now (#1534, #1532): the judgement over plain values, the
+observation on disk, and the per-request object.
+
+The four answers the object gives in every situation a person meets are checked against
+today's functions in `test_audiobook_four_answers.py`; here are the six states and their
+invariant, what is read and how often, and what is remembered.
+"""
+
+from __future__ import annotations
+
+import os
+import pathlib
+import time
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+from audiobook_builder import (
+    TITLES,
+    Bench,
+    break_record,
+    command_line,
+    end_job,
+    finished,
+    growing,
+    real_job,
+    remove_every_file,
+    remove_one_mp3,
+)
+from web_helpers import offline as offline
+
+import sci2audio.web.audiobook as module
+from sci2audio.app.playable import ChapterRecord, PlayableChapter, RecordedFile, read_record
+from sci2audio.core import Span
+from sci2audio.output import ChapterTimes, ChunkTimes, ReadAlong
+from sci2audio.web.audiobook import (
+    PLAYS,
+    Audiobooks,
+    AudiobookState,
+    AudioSeen,
+    Cause,
+    Seen,
+    SeenFile,
+    audiobook_of,
+    judge,
+)
+from sci2audio.web.library import heard
+from sci2audio.web.pages import _left_of, _playing
+from sci2audio.web.player import (
+    AudioRecord,
+    Made,
+    Position,
+    current_audiobook,
+    legacy_book_key,
+    load_document,
+    recorded_position,
+    write_position,
+)
+
+pytestmark = pytest.mark.usefixtures("offline")
+
+State = AudiobookState
+
+
+# ---- the judgement over plain values -------------------------------------------------------
+
+FOLDER = Path(__file__).resolve().parent / "nowhere"  # absolute on every system, never read
+MP3S = ("1.mp3", "2.mp3", "3.mp3")
+READALONG = "paper.readalong.json"
+MADE = Made("af_heart", frozenset(), frozenset(), "1.0")
+
+
+def readalong(mp3s: tuple[str, ...] = MP3S, duration: float | None = None) -> ReadAlong:
+    """A read-along file of one two-second chapter per MP3."""
+    chapters = tuple(
+        ChapterTimes(f"C{n}", mp3, 2.0 * n, 2.0 * n + 2, n) for n, mp3 in enumerate(mp3s)
+    )
+    chunks = tuple(ChunkTimes(n, 2.0 * n, 2.0 * n + 1, Span(n, 0, 1)) for n in range(len(mp3s)))
+    return ReadAlong(
+        24000, 2.0 * len(mp3s) if duration is None else duration, None, chapters, chunks
+    )
+
+
+RECORD = AudioRecord("af_heart", frozenset(), 6.0, 3, None, MP3S, READALONG)
+FINISHED = AudioSeen(True, RECORD, None, "doc")
+
+
+def chapter_file(n: int) -> RecordedFile:
+    return RecordedFile(MP3S[n], 100 + n, f"{n:064x}")
+
+
+def chapter_record(made: int = 3, *, complete: bool = True) -> ChapterRecord:
+    """The record of a job that made the first `made` of three chapters."""
+    chapters = tuple(
+        PlayableChapter(n, f"C{n}", n + 1, f"fp{n}", (chapter_file(n),)) for n in range(made)
+    )
+    book = (RecordedFile(READALONG, 50 + made, "f" * 64),)
+    return ChapterRecord(complete, "settings", (0, 1, 2), chapters, book)
+
+
+def files(made: int = 3, *, gone: tuple[int, ...] = (), data: ReadAlong | None = None) -> Any:
+    """The folder holding what a job that made `made` chapters wrote, less the MP3s `gone`."""
+    found = {
+        (FOLDER, MP3S[n]): SeenFile(100 + n, f"{n:064x}") for n in range(made) if n not in gone
+    }
+    found[(FOLDER, READALONG)] = SeenFile(50 + made, "f" * 64, data or readalong(MP3S[:made]))
+    return found
+
+
+GROWN = Seen(
+    chapters=chapter_record(1, complete=False), made=MADE, folders=(FOLDER,), files=files(1)
+)
+WHOLE = Seen(FINISHED, chapter_record(), folders=(FOLDER,), files=files())
+
+
+@dataclass(frozen=True)
+class Row:
+    """A situation as values and what it is judged to be: the state, the cause, and today's
+    four answers (record file, library length, plays or the problem, chapter states)."""
+
+    seen: Seen
+    state: State
+    cause: Cause | None
+    told: tuple[bool, float | None, str, tuple[str, ...] | None]
+    running: bool = False
+
+
+GEN, NOT, COMING = "generated", "not-generated", "generating"
+NONE = Cause("listen.no_audiobook")
+BROKEN = AudioSeen(True, None, "listen.broken")
+UNFINISHED_1, UNFINISHED_2 = chapter_record(1, complete=False), chapter_record(2, complete=False)
+ROWS = {
+    "nothing at all": Row(Seen(), State.NONE, NONE, (False, None, NONE.key, None)),
+    "growing, its job stopped": Row(
+        GROWN, State.GROWING, None, (False, 2.0, "plays", (GEN, NOT, NOT))
+    ),
+    "growing, its job running": Row(
+        GROWN, State.GROWING, None, (False, 2.0, "plays", (GEN, COMING, COMING)), running=True
+    ),
+    # #1295 point 1: a made chapter's MP3 deleted while the job runs; the other is vouched for
+    "growing, a made chapter's MP3 gone": Row(
+        Seen(chapters=UNFINISHED_2, made=MADE, folders=(FOLDER,), files=files(2, gone=(0,))),
+        State.NONE,
+        NONE,
+        (False, None, NONE.key, (COMING, GEN, COMING)),
+        running=True,
+    ),
+    # #1530: a conversion stopped part-way leaves no note of what the book is made with
+    "an unfinished run without the web's note": Row(
+        Seen(chapters=UNFINISHED_1, folders=(FOLDER,), files=files(1)),
+        State.NONE,
+        NONE,
+        (False, None, NONE.key, (GEN, NOT, NOT)),
+    ),
+    "finished and whole": Row(WHOLE, State.WHOLE, None, (True, 6.0, "plays", (GEN, GEN, GEN))),
+    "finished, one MP3 gone": Row(
+        Seen(FINISHED, chapter_record(), folders=(FOLDER,), files=files(gone=(1,))),
+        State.FILES_GONE,
+        Cause("listen.missing", str(FOLDER)),
+        (True, 6.0, "listen.missing", (GEN, NOT, GEN)),
+    ),
+    # every chapter is still vouched for, but the read-along file is another one
+    "finished, the read-along file another": Row(
+        Seen(FINISHED, chapter_record(), None, (FOLDER,), files(data=readalong(duration=9.0))),
+        State.FILES_GONE,
+        Cause("listen.changed", str(FOLDER)),
+        (True, 6.0, "listen.changed", (GEN, GEN, GEN)),
+    ),
+    "finished, every file gone": Row(
+        Seen(FINISHED, chapter_record(), folders=(FOLDER,)),
+        State.NOTHING_PLAYS,
+        Cause("listen.missing", str(FOLDER)),
+        (True, 6.0, "listen.missing", None),
+    ),
+    "finished, made before the chapter record, no folder to look in": Row(
+        Seen(FINISHED, folders=(None,)),
+        State.NOTHING_PLAYS,
+        Cause("listen.missing", ""),
+        (True, 6.0, "listen.missing", None),
+    ),
+    "a broken record": Row(
+        Seen(BROKEN, chapter_record(), folders=(FOLDER,), files=files()),
+        State.UNREADABLE,
+        Cause("listen.broken"),
+        (True, None, "listen.broken", (GEN, GEN, GEN)),
+    ),
+    "a record of another file": Row(
+        Seen(AudioSeen(True, None, "listen.broken", "other"), folders=(FOLDER,), files=files()),
+        State.UNREADABLE,
+        Cause("listen.broken"),
+        (True, None, "listen.broken", None),
+    ),
+}
+
+
+@pytest.mark.parametrize("row", ROWS.values(), ids=list(ROWS))
+def test_the_judgement_over_values(row: Row) -> None:
+    judged = judge(row.seen, row.running)
+    assert (judged.state, judged.cause) == (row.state, row.cause)
+    listed, states = judged.listed, judged.chapter_states
+    assert (
+        judged.record_file,
+        None if listed is None else listed.duration,
+        "plays" if judged.cause is None else judged.cause.key,
+        None if states is None else tuple(states.of(n) for n in range(3)),
+    ) == row.told
+
+
+@pytest.mark.parametrize("row", ROWS.values(), ids=list(ROWS))
+def test_something_plays_exactly_when_the_book_grows_or_is_finished_and_whole(row: Row) -> None:
+    judged = judge(row.seen, row.running)
+    assert (judged.plays is not None) == (judged.state in PLAYS)
+    assert (judged.cause is None) == (judged.plays is not None)
+    assert (judged.playing is not None) == (judged.state in PLAYS)
+    assert judged.state not in PLAYS or judged.folder == FOLDER
+
+
+def test_the_table_has_every_state() -> None:
+    assert {row.state for row in ROWS.values()} == set(State)
+
+
+def test_a_growing_book_is_listed_with_its_chapters_and_kept_under_its_key() -> None:
+    judged = judge(GROWN)
+    assert judged.listed is not None
+    assert judged.listed.chapters == (1, 3)
+    record = chapter_record(1, complete=False)
+    assert judged.stamps == judged.listed.stamps
+    assert judged.stamps[1] == legacy_book_key(record)
+
+
+def test_a_book_without_a_chapter_record_is_kept_under_its_files_hash() -> None:
+    judged = judge(Seen(FINISHED, folders=(FOLDER,), files=files()))
+    assert judged.state is State.WHOLE
+    assert judged.stamps == ("f" * 16,)
+    assert judged.left is None
+
+
+def test_the_chapters_left_of_a_finished_book_that_plays_nothing() -> None:
+    gone = judge(Seen(FINISHED, chapter_record(), folders=(FOLDER,), files=files(gone=(1,))))
+    assert (gone.playing, gone.left) == (None, (2, 3))
+    assert judge(WHOLE).left is None
+
+
+# ---- the observation on disk, with books a job made ----------------------------------------
+
+
+@pytest.fixture
+def bench(tmp_path: Path) -> Bench:
+    return Bench(tmp_path)
+
+
+@pytest.fixture
+def key(bench: Bench) -> str:
+    return bench.open()
+
+
+def _ask_everything(book: Any) -> None:
+    for name in (
+        "state",
+        "cause",
+        "plays",
+        "stamps",
+        "folder",
+        "record_file",
+        "listed",
+        "chapter_states",
+        "playing",
+        "left",
+        "recorded_folder",
+        "laid_out",
+        "laid_out_digest",
+    ):
+        getattr(book, name)
+
+
+@pytest.fixture
+def opened(monkeypatch: pytest.MonkeyPatch) -> Counter[Path]:
+    """Every file opened while the test runs, counted by path."""
+    counted: Counter[Path] = Counter()
+    original = pathlib.Path.open
+
+    def counting(self: Path, *args: Any, **kwargs: Any) -> Any:
+        counted[self] += 1
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(pathlib.Path, "open", counting)
+    return counted
+
+
+SITUATIONS: dict[str, Callable[[Bench, str], object]] = {
+    "finished": finished,
+    "one MP3 deleted": lambda bench, key: remove_one_mp3(finished(bench, key)),
+    "every file deleted": lambda bench, key: remove_every_file(finished(bench, key)),
+    "a broken record": lambda bench, key: break_record(finished(bench, key)),
+    "growing": lambda bench, key: growing(bench, key, 1),
+}
+
+
+@pytest.mark.parametrize("make", SITUATIONS.values(), ids=list(SITUATIONS))
+def test_a_request_reads_each_record_and_each_file_once(
+    bench: Bench, key: str, make: Callable[[Bench, str], object], opened: Counter[Path]
+) -> None:
+    make(bench, key)
+    opened.clear()
+    lookup = Audiobooks(bench.state)
+    for _ in range(2):
+        _ask_everything(lookup(key))
+    _ = lookup.settings
+    work = bench.document(key).folder
+    records = ("audio.json", "chapters.json", "audiobook.json", "project.json", "document.json")
+    assert {name: opened[work / name] for name in records} == dict.fromkeys(records, 1)
+    assert opened[bench.config.config_file] <= 1
+    assert max(opened.values()) == 1, opened
+
+
+@pytest.mark.parametrize("make", SITUATIONS.values(), ids=list(SITUATIONS))
+def test_the_combinations_the_pages_use_are_todays(
+    bench: Bench, key: str, make: Callable[[Bench, str], object]
+) -> None:
+    make(bench, key)
+    book = Audiobooks(bench.state)(key)
+    assert book is not None
+    found = bench.state.listening(key)
+    got = _playing(found.work, found.document, found.folders)
+    assert (book.playing is None, book.left) == (
+        got is None,
+        _left_of(bench.state, bench.document(key), got),
+    )
+    if got is not None and book.playing is not None:
+        assert book.playing.heard(None) == got
+
+
+@pytest.mark.parametrize("make", [finished, lambda bench, key: growing(bench, key, 1)])
+def test_the_library_length_with_a_kept_position_is_todays(
+    bench: Bench, key: str, make: Callable[[Bench, str], object]
+) -> None:
+    make(bench, key)
+    book = Audiobooks(bench.state)(key)
+    assert book is not None
+    assert book.listed is not None
+    write_position(book.work, book.document, book.listed.stamps[0], Position(0, 1.5))
+    today = heard(book.work, book.document, book.folders)
+    assert today is not None
+    assert today.time == 1.5
+    kept = recorded_position(book.work, book.document, book.listed.stamps[0])
+    assert book.listed.heard(kept) == today
+
+
+def test_the_stamps_are_the_books_key_then_its_earlier_key(bench: Bench, key: str) -> None:
+    finished(bench, key)
+    book = Audiobooks(bench.state)(key)
+    assert book is not None
+    record = read_record(book.work)
+    assert record is not None
+    located = current_audiobook(book.work, book.document, book.folders).located
+    assert book.stamps == (located.stamp, legacy_book_key(record))
+
+
+def test_the_laid_out_document_is_the_one_the_job_read(bench: Bench, key: str) -> None:
+    finished(bench, key)
+    book = Audiobooks(bench.state)(key)
+    assert book is not None
+    assert book.laid_out == load_document(book.work)
+    assert book.laid_out_digest is not None
+
+
+def test_a_broken_file_is_a_value(bench: Bench, key: str) -> None:
+    built = finished(bench, key)
+    (built.work / "audio.json").write_bytes(b"\xff{")  # the old reader raises here
+    (built.work / "document.json").write_text("{", encoding="utf-8")
+    book = Audiobooks(bench.state)(key)
+    assert book is not None
+    _ask_everything(book)
+    assert (book.state, book.cause) == (State.UNREADABLE, Cause("listen.broken"))
+    assert book.laid_out is None
+
+
+def test_a_read_along_file_that_is_not_one_is_a_value(bench: Bench, key: str) -> None:
+    built = finished(bench, key)
+    next(built.folder.glob("*.readalong.json")).write_text("{", encoding="utf-8")
+    book = Audiobooks(bench.state)(key)
+    assert book is not None
+    _ask_everything(book)
+    assert book.cause == Cause("listen.changed", str(built.folder))
+
+
+def test_only_a_working_folder_that_cannot_be_listed_is_an_error(tmp_path: Path) -> None:
+    not_a_folder = tmp_path / "work"
+    not_a_folder.write_text("", encoding="utf-8")
+    with pytest.raises(NotADirectoryError):
+        audiobook_of(not_a_folder, "0123456789abcdef", (tmp_path,))
+    # a working folder never made holds nothing: `sci2audio listen` before a conversion
+    book = audiobook_of(tmp_path / "never", "0123456789abcdef", (tmp_path,))
+    assert (book.state, book.cause) == (State.NONE, Cause("listen.no_audiobook"))
+
+
+def test_a_command_line_audiobook_is_looked_for_in_its_one_folder(tmp_path: Path) -> None:
+    job, _source, _cli = command_line(tmp_path)
+    bench = Bench(tmp_path / "server", outside=(job,))
+    book = Audiobooks(bench.state)(job.id)
+    assert book is not None
+    assert (book.outside, book.folders, book.source) == (True, (job.folder,), job.source)
+    assert (book.state, book.folder) == (State.WHOLE, job.folder)
+    direct = audiobook_of(job.work, job.document, (job.folder,))
+    assert (direct.state, direct.stamps) == (book.state, book.stamps)
+
+
+# ---- one object per request -----------------------------------------------------------------
+
+
+def test_the_same_key_gives_the_same_object_within_a_request(bench: Bench, key: str) -> None:
+    lookup = Audiobooks(bench.state)
+    assert lookup(key) is lookup(key)
+    assert lookup("0" * 16) is None
+    assert Audiobooks(bench.state)(key) is not lookup(key)
+
+
+def test_a_request_after_a_write_sees_it(bench: Bench, key: str) -> None:
+    before = Audiobooks(bench.state)(key)
+    assert before is not None
+    assert before.state is State.NONE
+    finished(bench, key)
+    after = Audiobooks(bench.state)(key)
+    assert after is not None
+    assert after.state is State.WHOLE
+    assert before.state is State.NONE  # each answer is worked out once
+
+
+def test_a_running_job_is_read_off_the_board_once_per_request(bench: Bench, key: str) -> None:
+    client = bench.client
+    job = real_job(bench, key, hold_in=TITLES[1])
+    try:
+        book = Audiobooks(bench.state)(key)
+        assert book is not None
+        assert (book.running, book.state) == (True, State.GROWING)
+    finally:
+        end_job(bench, job, client)
+
+
+def test_nothing_is_held_at_module_level() -> None:
+    for name, value in vars(module).items():
+        if name.startswith("__"):
+            continue
+        assert not hasattr(value, "cache_info"), name
+        assert not isinstance(value, dict | list | set | bytearray), name
+
+
+# ---- what is remembered across requests -----------------------------------------------------
+
+
+def _settle(folder: Path) -> None:
+    """Date every file back past the racy window, as a book made a while ago is."""
+    then = time.time() - 60
+    for path in folder.iterdir():
+        os.utime(path, (then, then))
+
+
+def test_digests_and_read_along_files_are_remembered_by_file_version(
+    bench: Bench, key: str, opened: Counter[Path]
+) -> None:
+    built = finished(bench, key)
+    _settle(built.folder)
+    mp3s = sorted(built.folder.glob("*.mp3"))
+    files = [*mp3s, *built.folder.glob("*.readalong.json")]
+
+    def ask() -> Any:
+        book = Audiobooks(bench.state)(key)
+        _ask_everything(book)
+        return book
+
+    opened.clear()
+    first = ask()
+    assert all(opened[path] == 1 for path in files), opened
+    opened.clear()
+    assert ask().chapter_states == first.chapter_states
+    assert all(opened[path] == 0 for path in files), opened
+
+    # the command line and job threads take none: they read again
+    for _ in range(2):
+        _ask_everything(audiobook_of(built.work, built.document, (built.folder,)))
+    assert all(opened[path] == 2 for path in files), opened
+
+    # a file written since is another version: it is hashed again, never taken as it was
+    mp3s[1].write_bytes(b"\0" * mp3s[1].stat().st_size)
+    again = ask()
+    assert again.chapter_states is not None
+    assert again.chapter_states.of(1) == "not-generated"

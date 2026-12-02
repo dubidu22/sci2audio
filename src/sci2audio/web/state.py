@@ -25,6 +25,7 @@ from sci2audio.app.files import real_folder
 from sci2audio.app.projects import Moved, mark_project_caches, migrate_all
 from sci2audio.app.updates import STATE_NAME, UpdateCheck
 from sci2audio.output import BookKind, Ffmpeg
+from sci2audio.web.audiobook import FileMemory
 from sci2audio.web.captures import CaptureBook
 from sci2audio.web.config import OUTSIDE_PREFIX, ServerConfig
 from sci2audio.web.documents import DocumentStore, StoredDocument
@@ -134,6 +135,9 @@ class ServerState:
     positions: PositionSaves = field(default_factory=PositionSaves)
     # the Listen page's settled runs of the text steps, so a long book's next load is fast (#443)
     step_runs: StepRuns = field(default_factory=StepRuns)
+    # file digests and parsed read-along files by file version, for every request's
+    # audiobooks (#1532): the library would otherwise hash every audiobook on every load
+    file_memory: FileMemory = field(default_factory=FileMemory)
     # the app without a window (launched as "browser", #215): the rail's Quit item sets `quit`;
     # `seen` is when the server last answered an authorised request (time.monotonic)
     quit: threading.Event = field(default_factory=threading.Event)
