@@ -897,11 +897,14 @@ class Audiobook(Judgement):
 
 
 def stamp_of(book: Audiobook) -> str:
-    """The stamp a listening position in what plays is kept with now (`Located.stamp`).
-    Raises OSError where that does: the read-along file can't be read for its hash."""
-    if not book.stamps:
+    """The stamp a listening position in what plays is kept with now. Raises the system's
+    OSError where the read-along file can't be read for its hash: the file is asked again
+    for it (`Located.stamp`), so a job's log says why in the system's words."""
+    if book.stamps:
+        return book.stamps[0]
+    if book.plays is None:  # no caller asks then: nothing plays, so no position is kept
         raise OSError(f"the read-along file of the audiobook in {book.folder} can't be read")
-    return book.stamps[0]
+    return book.plays.located.stamp
 
 
 def _audiobook(

@@ -31,6 +31,7 @@ from web_helpers import ORIGIN, book_folder, wait
 from web_helpers import offline as offline
 
 import sci2audio.web
+import sci2audio.web.audiobook as module
 from sci2audio import __version__
 from sci2audio.app import JobCancelledError, load_settings
 from sci2audio.web.audiobook import Audiobooks
@@ -457,3 +458,46 @@ def test_a_job_in_a_working_folder_that_cannot_be_listed_forgets_the_old_positio
         bench.state.audio_work(bench.document(key), again, True)(_Job())
         gone = not (work / "position.json").exists()
     assert gone
+
+
+# ---- a read-along file that can't be read for its stamp ------------------------------------
+
+
+@needs_permissions
+def test_a_job_logs_the_systems_error_when_the_read_along_file_cannot_be_read_for_its_stamp(
+    bench: Bench, key: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A book kept by its read-along file's hash (no chapter record names it) whose file
+    can't be read when its stamp is asked: the job's two looks at the audiobook log why,
+    in the system's words, as `Located.stamp` raised them (#153, #726)."""
+    book = finished(bench, key)
+    (book.work / "chapters.json").unlink()
+    taken: list[Path] = []
+    hashed = module._DiskFile.sha256
+
+    def unreadable(file: Any) -> str | None:
+        path = file._path
+        if not path.name.endswith(".readalong.json"):
+            return hashed.fget(file)
+        path.chmod(0)  # read for its contents, then no more: the hash can't be taken
+        taken.append(path)
+        return None
+
+    monkeypatch.setattr(module._DiskFile, "sha256", property(unreadable))
+    try:
+        _made(bench, key, overwrite=True, speed=1.5)
+    finally:
+        for path in taken:
+            path.chmod(0o644)
+    said = {
+        record.getMessage().split(": ", 1)[0]: record.getMessage().split(": ", 1)[1]
+        for record in caplog.records
+        if "listening position" in record.getMessage()
+    }
+    assert sorted(said) == [
+        "could not forget the listening position",
+        "could not keep the listening position by its chapter",
+    ]
+    for text in said.values():
+        assert text.startswith("[Errno 13] Permission denied: "), text
+        assert ".readalong.json" in text, text
