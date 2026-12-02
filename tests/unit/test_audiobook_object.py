@@ -47,6 +47,7 @@ from sci2audio.web.audiobook import (
     audiobook_of,
     judge,
 )
+from sci2audio.web.library import Heard
 from sci2audio.web.player import (
     AudioRecord,
     Made,
@@ -333,22 +334,19 @@ def test_a_request_reads_each_record_and_each_file_once(
 
 
 # What the library shows of each situation, as the pages worked it out before they asked the
-# object: its length while something plays (in seconds to 0.1 s, how far it was heard, whether
-# it offers to continue, the chapters ready and planned), and the chapters left of a finished
-# book that plays nothing (#1260, #1304).
+# object: its length while something plays, how far it was heard, whether it offers to
+# continue, the chapters ready and planned, and the chapters left of a finished book that
+# plays nothing (#1260, #1304). A length is the read-along file's, counted from the fake
+# voice's samples and rounded to 1 ms (`output.readalong`): the same on every system.
+FINISHED_LENGTH = 9.966
+GROWN_LENGTH = 3.322  # the first of three chapters
 PLAYING = {
-    "finished": ((10.0, None, False, None), None),
+    "finished": (Heard(FINISHED_LENGTH, None), None),
     "one MP3 deleted": (None, (2, 3)),
     "every file deleted": (None, None),
     "a broken record": (None, None),
-    "growing": ((3.3, None, False, (1, 3)), None),
+    "growing": (Heard(GROWN_LENGTH, None, chapters=(1, 3)), None),
 }
-
-
-def _shown(heard: Any) -> tuple[float, float | None, bool, tuple[int, int] | None] | None:
-    if heard is None:
-        return None
-    return round(heard.duration, 1), heard.time, heard.resume, heard.chapters
 
 
 @pytest.mark.parametrize("situation", sorted(SITUATIONS))
@@ -356,13 +354,13 @@ def test_the_combinations_the_pages_use_are_todays(bench: Bench, key: str, situa
     SITUATIONS[situation](bench, key)
     book = Audiobooks(bench.state)(key)
     assert book is not None
-    shown = None if book.playing is None else _shown(book.playing.heard(None))
+    shown = None if book.playing is None else book.playing.heard(None)
     assert (shown, book.left) == PLAYING[situation]
 
 
-KEPT = {  # the library's row with a position kept 1.5 s in: as `_shown` gives it
-    "finished": (10.0, 1.5, False, None),
-    "growing": (3.3, 1.5, False, (1, 3)),
+KEPT = {  # the library's row with a position kept 1.5 s in
+    "finished": Heard(FINISHED_LENGTH, 1.5),
+    "growing": Heard(GROWN_LENGTH, 1.5, chapters=(1, 3)),
 }
 
 
@@ -376,7 +374,7 @@ def test_the_library_length_with_a_kept_position_is_todays(
     assert book.listed is not None
     write_position(book.work, book.document, book.listed.stamps[0], Position(0, 1.5))
     kept = kept_position(book.work, book.document, book.listed.stamps)
-    assert _shown(book.listed.heard(kept)) == KEPT[situation]
+    assert book.listed.heard(kept) == KEPT[situation]
 
 
 def test_the_stamps_are_the_books_key_then_its_earlier_key(bench: Bench, key: str) -> None:
