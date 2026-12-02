@@ -1470,3 +1470,34 @@ def test_a_job_page_loads_the_settings_once_and_reads_each_record_once(
     assert bench.client.get(f"/jobs/{script.id}").status_code == 200
     read = {name: opened[work / name] for name in RECORDS}
     assert (opened[bench.config.config_file], read) == (1, dict.fromkeys(RECORDS, 1))
+
+
+@pytest.mark.parametrize("path", ["/documents/{none}", "/documents/{none}/listen", "/jobs/{none}"])
+def test_a_page_that_finds_nothing_draws_its_shelf_with_the_requests_one_lookup(
+    tmp_path: Path, opened: Counter[Path], monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    """The 404 pages of a document, its Listen page and a job draw the shelf with the
+    lookup the request already has, not a second one, and read each record once."""
+    bench = Bench(tmp_path)
+    key = bench.open()
+    finished(bench, key)
+    assert bench.client.get(f"/documents/{key}").status_code == 200  # on the shelf
+    made: list[Audiobooks] = []
+    making = Audiobooks.__init__
+
+    def counted(self: Audiobooks, state: Any) -> None:
+        made.append(self)
+        making(self, state)
+
+    monkeypatch.setattr(Audiobooks, "__init__", counted)
+    work = bench.document(key).folder
+    opened.clear()
+    answer = bench.client.get(path.format(none="0123456789abcdef"))
+    assert answer.status_code == 404
+    assert f'href="/documents/{key}/listen" class="recent"' in rail_of(answer.text)
+    read = {name: opened[work / name] for name in RECORDS}
+    assert (len(made), opened[bench.config.config_file], read) == (
+        1,
+        1,
+        dict.fromkeys(RECORDS, 1),
+    )

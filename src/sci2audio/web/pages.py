@@ -238,8 +238,11 @@ def _shows_figures(found: Listening) -> bool:
     return not found.outside or source_matches(found.source, found.document)
 
 
-def _not_found(request: Request, state: ServerState, s: Strings, what: str) -> HTMLResponse:
-    return _page(request, state, s, "missing.html", 404, what=what)
+def _not_found(
+    request: Request, state: ServerState, s: Strings, what: str, books: Audiobooks | None = None
+) -> HTMLResponse:
+    """The page saying `what` is not here; `books` are the request's audiobooks, if any."""
+    return _page(request, state, s, "missing.html", 404, books=books, what=what)
 
 
 # Removing a project deletes its audiobook files unless the person ticks "keep" (Colin,
@@ -1217,7 +1220,7 @@ def document(request: Request, state: State, books: Books, document_id: str) -> 
     found = state.store.get(document_id)
     book = None if found is None else books(found.id)
     if found is None or book is None:
-        return _not_found(request, state, s, s("common.not_found_document", id=document_id))
+        return _not_found(request, state, s, s("common.not_found_document", id=document_id), books)
     write_opened(found.folder, datetime.now(UTC))
     return _prepare(request, state, s, found, book, _latest_audio(state, found.id), books)
 
@@ -1372,7 +1375,7 @@ def job(request: Request, state: State, books: Books, job_id: str) -> HTMLRespon
     s = strings_of(request)
     found = state.board.get(job_id)
     if found is None:
-        return _not_found(request, state, s, s("common.not_found_job", id=job_id))
+        return _not_found(request, state, s, s("common.not_found_job", id=job_id), books)
     document = None if found.document is None else state.store.get(found.document)
     if found.kind is JobKind.AUDIO and document is not None:
         book = books(document.id)
@@ -1531,7 +1534,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
     s = strings_of(request)
     book = books(document_id)
     if book is None:
-        return _not_found(request, state, s, s("common.not_found_document", id=document_id))
+        return _not_found(request, state, s, s("common.not_found_document", id=document_id), books)
     found = _listening(book)
     if not found.outside:  # a command-line job's folders are read-only to the server (#154)
         write_opened(found.work, datetime.now(UTC))
