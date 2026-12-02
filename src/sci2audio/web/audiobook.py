@@ -28,12 +28,17 @@ read-along files, by file version (`FileMemory`, held by the server's state). An
 reads its records when it is made, so it does not see a write made after that: a job
 thread builds a fresh one after a write (`audiobook_of`). The files in the candidate
 folders are looked at, hashed and parsed only when a field needs them.
+
+The last section writes: the web's own record, `audiobook.json`, at the two moments an
+audio job writes it (while it runs, and once it is done, when a listening position kept in
+another audiobook is forgotten), so that reading and writing it are in one place. It is
+the web's record, so it stays in `web` when the judgement of the app's records moves into
+`app` (#1539).
 """
 
 from __future__ import annotations
 
 import hashlib
-import os
 import threading
 from collections import OrderedDict
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
@@ -728,19 +733,15 @@ class Records:
     ones are read when this is made, so an object is one observation: a job that writes
     between two fields' first asks would otherwise give an answer it gives neither before
     nor after. Only the laid-out document, large and asked by few, waits until it is asked.
-    A record that is missing, broken or not this document's is a value; only a working
-    folder that can't be listed is an error (OSError, raised when this is made). A working
-    folder that does not exist holds no records: an audiobook never made on the command
-    line (`sci2audio listen` says so)."""
+    Each record is read by its name, as the app writes it, and a record that is missing,
+    broken or not this document's is a value: the working folder need not be listable
+    (#1537), and one that can't be entered holds records that can't be read (BROKEN). A
+    working folder that does not exist holds no records: an audiobook never made on the
+    command line (`sci2audio listen` says so). Making this never raises."""
 
     def __init__(self, work: Path, document_id: str) -> None:
         self.work = work
         self.document_id = document_id
-        try:
-            with os.scandir(work):
-                pass
-        except FileNotFoundError:
-            pass
         self.audio = self._audio()
         self.chapters: ChapterRecord | None = read_record(work)
         self.recorded_folder, self.made = self._web()
@@ -752,7 +753,10 @@ class Records:
 
     def _audio(self) -> AudioSeen:
         path = self.work / AUDIO_RECORD
-        exists = record_file_in(self.work)
+        try:
+            exists = record_file_in(self.work)
+        except OSError:  # a working folder that can't be entered: no record is seen in it
+            exists = False
         try:
             text = path.read_bytes().decode("utf-8")
         except FileNotFoundError:
@@ -787,8 +791,9 @@ class Records:
 
 class Disk:
     """The observation on the local file system for one request: the only code of this
-    module that touches the disk. Each working folder's records, each file and the settings
-    are read at most once, through `memory` (the server's, or none) across requests."""
+    module that reads the disk (the writers of the last section write the web's record).
+    Each working folder's records, each file and the settings are read at most once,
+    through `memory` (the server's, or none) across requests."""
 
     def __init__(self, memory: FileMemory | None = None) -> None:
         self._memory = memory
@@ -797,7 +802,6 @@ class Disk:
         self._settings: dict[Path, JobSettings] = {}
 
     def records(self, work: Path, document_id: str) -> Records:
-        """Raises OSError when the working folder can't be listed."""
         key = (work, document_id)
         if key not in self._records:
             self._records[key] = Records(work, document_id)
@@ -892,6 +896,14 @@ class Audiobook(Judgement):
         return None if found is None else found[1]
 
 
+def stamp_of(book: Audiobook) -> str:
+    """The stamp a listening position in what plays is kept with now (`Located.stamp`).
+    Raises OSError where that does: the read-along file can't be read for its hash."""
+    if not book.stamps:
+        raise OSError(f"the read-along file of the audiobook in {book.folder} can't be read")
+    return book.stamps[0]
+
+
 def _audiobook(
     disk: Disk,
     *,
@@ -923,8 +935,7 @@ def audiobook_of(
 ) -> Audiobook:
     """The audiobook of `document_id` in its working folder, looked for in `folders` only,
     with nothing remembered from earlier: for the command line (the one folder it was
-    given, D-295), job threads (a fresh look after a write) and tests. Raises OSError when
-    the working folder can't be listed."""
+    given, D-295), job threads (a fresh look after a write) and tests."""
     return _audiobook(
         Disk(),
         key=document_id,
@@ -957,8 +968,7 @@ class Audiobooks:
 
     def __call__(self, key: str) -> Audiobook | None:
         """The audiobook of the document `key` (a web document, or `cli-…` for one
-        `sci2audio listen` named), or None for no such document. Raises OSError when its
-        working folder can't be listed."""
+        `sci2audio listen` named), or None for no such document."""
         if key not in self._found:
             self._found[key] = self._find(key)
         return self._found[key]
@@ -1030,11 +1040,3 @@ def forget_other_position(
     book.raise_undecodable()
     stamp = "" if book.plays is None else stamp_of(book)
     positions.forget_unless(work, document_id, stamp)
-
-
-def stamp_of(book: Audiobook) -> str:
-    """The stamp a listening position in what plays is kept with now (`Located.stamp`).
-    Raises OSError where that does: the read-along file can't be read for its hash."""
-    if not book.stamps:
-        raise OSError(f"the read-along file of the audiobook in {book.folder} can't be read")
-    return book.stamps[0]

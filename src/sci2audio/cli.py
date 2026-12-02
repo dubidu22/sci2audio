@@ -1214,10 +1214,7 @@ def run_listen_command(args: argparse.Namespace, env: CliEnv) -> Exit:
         raise CliError(
             f"{source}: cannot be read ({error.strerror or error})", Exit.UNREADABLE
         ) from error
-    try:
-        problem = _listen_problem(audiobook_of(work, document, [folder]), document)
-    except OSError:  # a working folder that can't be listed: its record can't be read
-        problem = "listen.broken"
+    problem = _listen_problem(audiobook_of(work, document, [folder]), document)
     if problem is not None:
         message, code = _LISTEN_ERRORS.get(problem, _LISTEN_ERRORS["listen.broken"])
         raise CliError(message.format(name=source.name, work=work, folder=folder), code)

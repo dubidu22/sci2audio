@@ -145,7 +145,8 @@ BODY = (411, 413)  # from the size limit (limits.py)
 
 
 State = Annotated[ServerState, state_of]
-Lookup = Annotated[Audiobooks, audiobooks_of]  # the request's audiobooks (#1532)
+# one lookup per request, so the routes of one request read each record once (#1532)
+Lookup = Annotated[Audiobooks, audiobooks_of]
 Download = Annotated[
     bool, Query(description="true: sent as an attachment to save, not shown (D-255)")
 ]
@@ -352,14 +353,10 @@ def get_chapters(state: State, lookup: Lookup, document_id: str) -> list[models.
 
 def _chapter_states(lookup: Audiobooks, document_id: str) -> ChapterStates | None:
     """The chapter states of a web document's audiobook (`ServerState.chapter_states`):
-    none for a command-line audiobook, nothing read. A working folder that can't be listed
-    has none, as the old readers read no chapter record there."""
+    none for a command-line audiobook, nothing read."""
     if document_id.startswith(OUTSIDE_PREFIX):
         return None
-    try:
-        book = lookup(document_id)
-    except OSError:
-        return None
+    book = lookup(document_id)
     if book is None:
         return None
     record = book.chapter_record
@@ -370,22 +367,13 @@ def _chapter_states(lookup: Audiobooks, document_id: str) -> ChapterStates | Non
     return book.chapter_states
 
 
-def _looked_up(
-    state: ServerState, lookup: Audiobooks, document_id: str
-) -> tuple[str, Audiobook | None] | None:
-    """The document's name and its audiobook as this request sees it; None for no such
-    document. The audiobook is None when its working folder can't be listed, where the old
-    readers found no record or a broken one: no audiobook either way. A file that is not
-    UTF-8 raises as the old readers raise (#1579)."""
-    try:
-        book = lookup(document_id)
-    except OSError:
-        found = state.listening(document_id)
-        return None if found is None else (found.name, None)
-    if book is None:
-        return None
-    book.raise_undecodable()
-    return book.name, book
+def _looked_up(lookup: Audiobooks, document_id: str) -> Audiobook | None:
+    """The document's audiobook as this request sees it; None for no such document. A file
+    that is not UTF-8 raises as the old readers raise it (#1579)."""
+    book = lookup(document_id)
+    if book is not None:
+        book.raise_undecodable()
+    return book
 
 
 @router.get(
@@ -413,21 +401,20 @@ def document_file(
     summary="A file of the document's latest audiobook: an MP3, the M4B or the read-along",
 )
 def audiobook(
-    state: State, lookup: Lookup, document_id: str, name: str, download: Download = False
+    lookup: Lookup, document_id: str, name: str, download: Download = False
 ) -> FileResponse:
     """A file the document's latest audio job wrote, by name as written, for the player
     (#78, D-295): only names its record lists, only from the recorded folder, the project's
     own audiobook folders (D-749), the saved or the default output folder, and only once
     the read-along file there agrees with the record. Range requests answer 206, so the
     player can seek."""
-    looked = _looked_up(state, lookup, document_id)
-    if looked is None:
+    book = _looked_up(lookup, document_id)
+    if book is None:
         raise ApiError(404, "not-found", f"no document {document_id}")
-    title, book = looked
-    current = None if book is None else book.plays
-    found = None if book is None or current is None else audiobook_file_of(book.work, current, name)
+    current = book.plays
+    found = None if current is None else audiobook_file_of(book.work, current, name)
     if found is None:
-        raise ApiError(404, "not-found", f"{title} has no audiobook file {name!r}")
+        raise ApiError(404, "not-found", f"{book.name} has no audiobook file {name!r}")
     return _file(found, download)
 
 
@@ -453,11 +440,10 @@ def whole_audiobook(
     document = _document(state, document_id)
     if state.board.current is not None:
         raise ApiError(409, "busy", "a job is running; wait until it has finished")
-    looked = _looked_up(state, lookup, document_id)
-    if looked is None:
+    found = _looked_up(lookup, document_id)
+    if found is None:
         raise ApiError(404, "not-found", f"no document {document_id}; open the file again")
-    _, found = looked
-    current = None if found is None else found.plays
+    current = found.plays
     if current is None:
         raise ApiError(404, "not-found", f"{document.name} has no audiobook yet")
     book = whole_book(document.folder, current, body.kind)
@@ -567,17 +553,16 @@ def save_position(state: State, lookup: Lookup, document_id: str, given: models.
     keeps its position in its working folder too (#154): with the default folders that is
     the file's cache folder, shared with the interface's document of the same file, whose
     Listen page offers the position only for the same read-along file (#381)."""
-    looked = _looked_up(state, lookup, document_id)
-    if looked is None:
+    book = _looked_up(lookup, document_id)
+    if book is None:
         raise ApiError(404, "not-found", f"no document {document_id}")
-    title, book = looked
-    current = None if book is None else book.plays
-    if book is None or current is None:
-        raise ApiError(404, "not-found", f"{title} has no audiobook")
+    current = book.plays
+    if current is None:
+        raise ApiError(404, "not-found", f"{book.name} has no audiobook")
     try:
         stamp = stamp_of(book)
     except OSError as error:
-        raise ApiError(404, "not-found", f"{title} has no audiobook") from error
+        raise ApiError(404, "not-found", f"{book.name} has no audiobook") from error
     located = current.located
     if given.audiobook != stamp:
         raise ApiError(409, "other-audiobook", "the audiobook was made again since this page")
