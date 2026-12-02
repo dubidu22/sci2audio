@@ -24,23 +24,11 @@ interrupts it (`Paragraphs`): a paragraph is never cut by a footnote or a float.
 a float's caption in a column printed between the paragraph's column and the one it would
 go on in is no float's but that column's: the paragraph ends before it, and the columns are
 read in their order (#966). Of what waited, the marks drawn in the paragraph's own lines (a
-fraction bar) come out first, right after it (#648). A figure in a wide gutter is read as a
-column of its own between two columns of text (#873, #938): the rows read in that column
-right after it, if they are its labels (on it or close by it, #945; a row of ticks may span
-it, #933) and caption (under them, or above the figure and read before it, #933) and no
-running text, interrupt a paragraph and never go on with one, nor set one aside (#905); the
-paragraph open there ends at the figure, its labels are read into its block (#932) and its
-caption is a block of its own. If the row before the figure ends no sentence (an
-abbreviation's full stop ends none), its labels must lie on it, and its rows are the
-figure's only where the paragraph read before them would not be set aside to go on after
-them (#958); its labels are then read into its block all the same (#1017). A row of ticks
-just under it (pieces wide apart, within `float_gap`) and the axis's name under them are
-its labels too, whether or not the paragraph would be set aside: no sentence's line looks
-so, and they are read into its block between the columns, the paragraph ending there,
-unless its last line ends in a word or range split over the break, which the figure then
-follows (#1044). The rows lying on a figure at a column's top (its labels, set in any size)
-neither go on with a paragraph nor it with them: they may interrupt it, and are read as
-blocks of their own after the figure (#932).
+fraction bar) come out first, right after it (#648). Only running text is joined: which
+rows are a figure's text (a gutter figure's labels and caption, the labels on a figure at a
+column's top) is decided before (`figure_text`); such rows interrupt a paragraph and never
+go on with one, a gutter figure's labels are read into its block (#932), and the paragraph
+open at a gutter figure ends there (#905).
 A listing starts a block of its own (#599): a line set wholly in a typewriter font, after a
 line of the paragraph that is not, with another such line right under it on the line
 pitch, ends the paragraph, so code printed right under a full line is not read as prose.
@@ -66,7 +54,7 @@ from dataclasses import replace
 from sci2audio.core import Block, BlockKind, Box, Part, TextLine, TextRun
 from sci2audio.layout.captions import opens_caption
 from sci2audio.layout.code import BodyText
-from sci2audio.layout.figure_text import Held, Unit
+from sci2audio.layout.figure_text import FigureText, Held, Role, Unit, figure_text
 from sci2audio.layout.geometry import (
     Bars,
     boxed,
@@ -86,7 +74,6 @@ from sci2audio.layout.rows import (
     ends,
     hyphen_end,
     row_rules,
-    sentence_end,
 )
 from sci2audio.layout.settings import LayoutSettings
 
@@ -475,8 +462,9 @@ def paragraphs(
 ) -> list[Block]:
     """The document's rows joined into paragraphs, with the other blocks in their places;
     `body` is the document's judgement of its text (`code.body_text`; if not given, judged
-    from the rows)."""
-    return Paragraphs(units, settings, body).blocks()
+    from the rows). The document build takes these steps one by one (`build_document`)."""
+    rules = row_rules([unit for unit in units if isinstance(unit, Row)], settings, body)
+    return Paragraphs(units, rules, figure_text(units, rules)).blocks()
 
 
 class Paragraphs:
@@ -487,12 +475,13 @@ class Paragraphs:
     formula. It is then set aside and goes on with the first row in its own style that
     continues it after the interruption; the interruption follows the paragraph. Running
     text in the paragraph's size, or a heading, ends the wait.
+
+    Which rows are a figure's text is decided before (`figure_text`): the builder joins
+    running text, and only settles each contingent run when it reaches it (`_settle`).
     """
 
-    def __init__(
-        self, units: list[Unit], settings: LayoutSettings, body: BodyText | None = None
-    ) -> None:
-        self.settings = settings
+    def __init__(self, units: list[Unit], rules: RowRules, text: FigureText) -> None:
+        self.settings = rules.settings
         self.units = units
         self.out: list[Block] = []
         self.open: list[Row] = []  # the paragraph being read
@@ -503,277 +492,47 @@ class Paragraphs:
         self.figure = False  # a figure came since the last row
         self.marked = False  # the interruption holds a figure or smaller letters
         self.caption: Row | None = None  # the caption that opened the interruption
-        self.rules: RowRules = row_rules(
-            [unit for unit in units if isinstance(unit, Row)], settings, body
-        )
-        # a figure's rows in a gutter read after a row that ends no sentence, by the id of
-        # the first: they join `gutter` when it is read, if it sets no paragraph aside
-        self.pending: dict[int, list[Row]] = {}
-        # of those, the figure and its labels, read into its block if the run joins (#1017)
-        self.late: dict[int, tuple[Held, list[Row]]] = {}
-        # of those, the runs whose labels are ticks under the figure, not on it (#1044)
-        self.under: set[int] = set()
-        # the labels read into a figure's block, by the id of its unit (#932)
-        self.labels: dict[int, list[Row]] = {}
-        # figures in a gutter read between two paragraphs, by the id of their unit: the
-        # paragraph open there ends at them, as it would at their labels (#905, #932)
-        self.between: set[int] = set()
-        self.gutter = self._gutter_figures(units)
-        # the labels of figures at a column's top: they neither go on with running text nor
-        # it with them, so they may interrupt it (#932)
-        self.apart = self._column_tops(units)
-        self.folded = {id(row) for found in self.labels.values() for row in found}
-        if self.folded:
-            self.rules = self.rules.skipping(self.folded)
+        self.text = text
+        # the contingent runs that are their figure's text, by the id of their first row
+        self.settled: set[int] = set()
+        self.rules = rules
+        folded = text.labelled(self.settled)
+        if folded:
+            self.rules = rules.skipping(folded)
 
-    def _join_gutter(self, row: Row) -> None:
-        """The figure's rows in a gutter waiting in `pending` from `row` on join `gutter` if
-        `row`, read as any other, would set no paragraph aside (#958). Its labels are then
-        read into its block, as after a sentence end, and the paragraph open there ends at
-        the figure, as it would at the first of them (#1017). Ticks under the figure (`under`)
-        join it even where they would set the paragraph aside: waiting for it, they and the
-        figure were read wherever it ended, in the middle of the next column (#1044). The
-        paragraph ends at the figure there too, as text under a caption in a column between
-        ends it (#966), unless its last row ends in a hyphen or an en dash (`hyphen_end`):
-        then the figure waits for it with its ticks in its block (#61)."""
-        run = self.pending.pop(id(row), None)
-        if run is None:
+    def _settle(self, row: Row) -> None:
+        """Settles the contingent run that starts at the row, if one does, by the one
+        question it asks: would the row, read as any other, set a paragraph aside (#958)?
+        If the run is its figure's text, its labels are read into the figure's block, as
+        after a sentence end, and the paragraph open there ends at the figure, as it would
+        at the first of them (#1017), unless the run waits for it (`Contingent.ends_paragraph`,
+        #1044, #61)."""
+        run = self.text.run(row)
+        after_float = self.figure and opens_caption(row.pieces[0])
+        if run is None or not run.joins(self._sets_aside(row, after_float)):
             return
-        figure, labels = self.late.get(id(row), (None, []))
-        under = id(row) in self.under
-        split = under and bool(self.open) and hyphen_end(self.open[-1])
-        if not under and self._sets_aside(row, self.figure and opens_caption(row.pieces[0])):
+        self.settled.add(id(row))
+        if not run.labels:
             return
-        folded = {id(label) for label in labels}
-        self.gutter |= {id(r) for r in run if id(r) not in folded}
-        if figure is None or not labels:
-            return
-        self.labels[id(figure)] = labels
-        self.folded |= folded
-        self.rules = self.rules.skipping(self.folded)
-        held = _with_labels(figure, labels, self.settings).block
+        self.rules = self.rules.skipping(self.text.labelled(self.settled))
+        held = _with_labels(run.figure, list(run.labels), self.settings).block
         # the figure came before its labels, so it has gone out or waits already
         for blocks in (self.waiting, self.held, self.out):
-            blocks[:] = [held if b is figure.block else b for b in blocks]
-        if not split:
+            blocks[:] = [held if b is run.figure.block else b for b in blocks]
+        if run.ends_paragraph(bool(self.open) and hyphen_end(self.open[-1])):
             self._finish()
-
-    def _gutter_figures(self, units: list[Unit]) -> set[int]:
-        """The rows of figures read in a column of their own between two columns of text,
-        by id: the rows in one column read right after a figure, and perhaps its caption
-        read right before it (printed above it, #933), with the row read before them in a
-        column to their left and the row read after them in a column to their right, all on
-        one page. They are fewer than `column_items`, so `order` counts no column of text
-        there, and they are the figure's labels and caption (`_figure_rows`): running text
-        there is never taken out of its paragraph. After a row that ends a sentence the
-        labels are read into the figure's block (`labels`, #932) and the caption rows join
-        `gutter`; after a row that ends none all of them wait in `pending` (#958)."""
-        found: set[int] = set()
-        before: Unit | None = None  # the last unit read that is no figure
-        for k, unit in enumerate(units):
-            if not _figure(unit):
-                before = unit
-                continue
-            above = self._above(units, k)
-            if above:
-                before = units[k - len(above) - 1] if k > len(above) else None
-            first = units[k + 1] if k + 1 < len(units) else None
-            column = _column(above[0]) if above else _column(first)
-            end = k + 1  # each row is in one run at most: the scan stays linear
-            while end < len(units) and column is not None and _column(units[end]) == column:
-                end += 1
-            run = [u for u in units[k + 1 : end] if isinstance(u, Row)]
-            after = units[end] if end < len(units) else None
-            rows = above + run
-            if not rows or not isinstance(before, Row) or not isinstance(after, Row):
-                continue
-            if not (
-                before.page == rows[0].page == after.page
-                and before.right <= rows[0].left
-                and rows[0].right <= after.left
-                and len(rows) < self.settings.column_items
-            ):
-                continue
-            box = unit.box if isinstance(unit, Held) else None
-            labels = self._figure_rows(before, above, run, box)
-            if labels is None:
-                continue
-            if sentence_end(before):
-                folded = {id(row) for row in labels}
-                found |= {id(row) for row in rows if id(row) not in folded}
-                self.between.add(id(unit))
-                if labels:
-                    self.labels[id(unit)] = labels
-            else:
-                self.pending[id(rows[0])] = rows
-                if isinstance(unit, Held):
-                    self.late[id(rows[0])] = (unit, labels)
-                if box is not None and any(not self._label(r, [box], 0.0) for r in labels):
-                    self.under.add(id(rows[0]))
-        return found
-
-    def _above(self, units: list[Unit], k: int) -> list[Row]:
-        """The rows read right before the figure `units[k]` in one column that stands over
-        it, fewer than `column_items`: its caption printed above it in a gutter (#933), if
-        `_figure_rows` finds they are one. None if the rows before it stand in a column
-        beside it (the figure opens its column) or are more."""
-        unit = units[k]
-        box = unit.box if isinstance(unit, Held) else None
-        last = units[k - 1] if k else None
-        if box is None or not isinstance(last, Row) or not _spans(last, box):
-            return []
-        column = _column(last)
-        start = k - 1
-        while start > 0 and _column(units[start - 1]) == column:
-            start -= 1
-            if k - start >= self.settings.column_items:
-                return []
-        return [u for u in units[start:k] if isinstance(u, Row)]
-
-    def _figure_rows(
-        self, before: Row, above: list[Row], run: list[Row], figure: Box | None
-    ) -> list[Row] | None:
-        """The figure's labels if the rows are its labels and its caption and nothing else,
-        else None. The labels are rows read after the figure, the caption the rows above it
-        (`above`) or else the rows after the labels. A label does not fill its column,
-        unless its pieces stand apart as a plot's ticks do (`RowRules.ticks`), and lies on
-        the figure or within `float_gap` of it or of the label before it, as a plot's ticks
-        and its axis's name do: running text under a figure stands further off (#945).
-        Ragged lines that go on with a sentence start in any case and after any last
-        character (a German noun, a name, "im Jahr 2023"), so if the row read before the
-        figure ends no sentence (`sentence_end`), each label must lie on the figure itself
-        (#958), or be a row of ticks (`_tick_line`) within `float_gap` of it, or lie within
-        `float_gap` of such a row (its axis's name): pieces wide apart are no sentence's
-        line (#1044). The caption is a row that opens one and the rows that go on with it
-        in their style (`RowRules.continues`)."""
-        ended = sentence_end(before)
-        gap = self.settings.float_gap * self.rules.body
-        near = [figure] if figure is not None else []
-        ticks: list[Box] = []  # the rows of ticks among the labels, after a row ending none
-        labels = 0
-        while labels < len(run):
-            row = run[labels]
-            if ended:
-                if not self._label(row, near, gap):
-                    break
-                near.append(row.box)
-            elif self._tick_line(run, row) and self._label(row, near + ticks, gap):
-                ticks.append(row.box)
-            elif not (self._label(row, near, 0.0) or self._label(row, ticks, gap)):
-                break
-            labels += 1
-        caption = run[labels:]
-        if above:
-            if caption:
-                return None
-            caption = above
-        elif not caption:
-            return run if labels else None
-        # the figure-free rule: which rows are a figure's is what is being found here
-        named = opens_caption(caption[0].pieces[0]) and all(
-            self.rules.continues(caption[:n], caption[n]) for n in range(1, len(caption))
-        )
-        return run[:labels] if named else None
-
-    def _column_tops(self, units: list[Unit]) -> set[int]:
-        """The labels of each figure that opens its column, by id: the rows read right after
-        it in the column under it that lie on it (`_label` with no reach). Not if the next
-        row read in that column lies on it too (running text on a shaded box), a single
-        graphic of it holds them all and they are set as lines of text (`_lines_of_text`: a
-        background or a frame, drawn or printed as a picture, D-840, #1046), or it is lines
-        or a mark only (`geometry.minor`). A graphic holding rows that are no lines of text
-        is a chart, drawn as one path or printed as an image (#1017, #1043). Without this,
-        the paragraph of the column before goes on in them (#932). They stay text: without a
-        caption, a figure at a column's top is not told from a table with a shaded head,
-        whose cells are read. A figure whose rows the gutter's rule judged
-        (`_gutter_figures`) is left as that rule has it."""
-        body = self.rules.body
-        mark, thin = self.settings.mark_height * body, self.settings.line_width * body
-        judged = self.gutter | {id(row) for rows in self.pending.values() for row in rows}
-        found: set[int] = set()
-        last: Row | None = None  # the last row read
-        for k, unit in enumerate(units):
-            if isinstance(unit, Row):
-                last = unit
-                continue
-            first = units[k + 1] if k + 1 < len(units) else None
-            if (
-                not _figure(unit)
-                or unit.box is None
-                or id(unit) in self.between
-                or not unit.graphics
-                or minor(unit.graphics, mark, thin)
-                or last is None
-                or not isinstance(first, Row)
-                or id(first) in judged
-                or _column(first) == _column(last)
-                or not _spans(first, unit.box)
-            ):
-                continue
-            box, column, end = unit.box, _column(first), k + 1
-            while end < len(units) and _column(units[end]) == column:
-                row = units[end]
-                if not isinstance(row, Row) or not self._label(row, [box], 0.0):
-                    break
-                end += 1
-            labels = [u for u in units[k + 1 : end] if isinstance(u, Row)]
-            rest = units[end] if end < len(units) else None
-            if isinstance(rest, Row) and _column(rest) == column and _meets(rest.box, box):
-                continue
-            held = any(all(holds(g, r.box) for r in labels) for g in unit.graphics)
-            if not held or not self._lines_of_text(labels):
-                found |= {id(row) for row in labels}
-        return found
-
-    def _lines_of_text(self, rows: list[Row]) -> bool:
-        """True if the rows are set as lines of text, as on a shaded box: no row is a plot's
-        ticks (`RowRules.ticks`), and each stands right under the one before at the line
-        spacing (`RowRules.stacked`), starting where it starts or an indent further in or
-        out. A chart's labels stand where their bars and axes are: pieces wide apart in one
-        row, or rows further apart than lines of text are (#1043). Whether the graphic is a
-        drawing or a picture tells nothing: a shaded box may be printed as an image (#1046)."""
-        rules = self.rules
-        reach = self.settings.indent * rules.body
-        return not any(rules.ticks(row) for row in rows) and all(
-            rules.stacked(upper, lower) and abs(lower.box.x0 - upper.box.x0) <= reach
-            for upper, lower in itertools.pairwise(rows)
-        )
-
-    def _label(self, row: Row, near: list[Box], reach: float) -> bool:
-        """True if the row may be a label (`_figure_rows`): it does not fill its column,
-        unless its pieces stand apart as ticks do (`RowRules.ticks`), opens no caption, and
-        lies within `reach` of one of the boxes `near`."""
-        rules = self.rules
-        if (rules.runs_on(row) and not rules.ticks(row)) or opens_caption(row.pieces[0]):
-            return False
-        box = row.box
-        return any(
-            box.x0 < b.x1 + reach
-            and b.x0 - reach < box.x1
-            and box.y0 < b.y1 + reach
-            and b.y0 - reach < box.y1
-            for b in near
-        )
-
-    def _tick_line(self, rows: list[Row], row: Row) -> bool:
-        """True if the pieces of the rows on the row's line (`same_row`) are a plot's ticks
-        (`RowRules.ticks`): ticks under a figure may stand in line with the next row's, and
-        come as rows of their own (`split_cells`)."""
-        line = [r for r in rows if same_row(r.box, row.box, self.settings.row_overlap)]
-        pieces = sorted((piece for r in line for piece in r.pieces), key=lambda p: boxed(p).x0)
-        return self.rules.ticks(replace(row, pieces=tuple(pieces)))
 
     def blocks(self) -> list[Block]:
         for unit in self.units:
             if isinstance(unit, Held):
-                if id(unit) in self.between:
+                if self.text.ends_paragraph(unit):
                     self._finish()
                     if self.aside:
                         self._release()
                 self._hold(self._with_labels(unit))
                 continue
-            self._join_gutter(unit)
-            if id(unit) in self.folded:
+            self._settle(unit)
+            if self.text.role(unit, self.settled) is Role.LABEL:
                 continue
             self._take(unit)
             self.figure = False
@@ -783,8 +542,8 @@ class Paragraphs:
         return self.out
 
     def _with_labels(self, unit: Held) -> Held:
-        labels = self.labels.get(id(unit))
-        return _with_labels(unit, labels, self.settings) if labels else unit
+        labels = self.text.labels_of(unit, self.settled)
+        return _with_labels(unit, list(labels), self.settings) if labels else unit
 
     def _take(self, row: Row) -> None:
         # a caption right after a float (a formula across the page, #34) starts afresh
@@ -820,10 +579,7 @@ class Paragraphs:
 
     def _sets_aside(self, row: Row, after_float: bool) -> bool:
         """True if a paragraph is set aside, or the row, read as any other, would set the
-        open one aside to go on after it. A figure's rows in a gutter after a row that ends
-        no sentence (`pending`) are the figure's only if not (#958): they set no paragraph
-        aside, so where it would have gone on after them, they would move its end before
-        them."""
+        open one aside to go on after it: the question a contingent run asks (`_settle`)."""
         if self.aside:
             return True
         joins = bool(self.open) and not after_float and self.continues(self.open, row)
@@ -886,7 +642,7 @@ class Paragraphs:
         last = self.open[-1]
         if len(self.open) < 2 or last.bold or not self.rules.runs_on(last) or ends(last):
             return False
-        if id(row) in self.gutter or id(last) in self.gutter:
+        if self._gutter(row) or self._gutter(last):
             return False  # (a figure's rows in a gutter neither set aside nor are, #958)
         if not self._interrupts(row, last):
             return False
@@ -940,43 +696,26 @@ class Paragraphs:
         """True if the row may stand inside the paragraph's text: smaller letters, or a row
         no bigger that is not running text (a table cell, a formula), or a row of a figure in
         a wide gutter."""
-        if self.rules.smaller(row, paragraph) or id(row) in self.gutter:
+        if self.rules.smaller(row, paragraph) or self._gutter(row):
             return True
         bigger = row.size > (1 + self.settings.size_change) * paragraph.size
         return not bigger and not self.rules.runs_on(row)
 
     def continues(self, rows: list[Row], next_row: Row, spacing: bool = True) -> bool:
         """True if the next row goes on with the paragraph whose rows these are
-        (`RowRules.continues`), and the two are running text, or both a figure's text of
-        one kind (in a gutter, at a column's top); `spacing`: also check the white between
-        them if the next row stands right under the last."""
-        last = rows[-1]
-        if (id(last) in self.gutter) != (id(next_row) in self.gutter):
-            return False  # (a figure's labels and caption are not running text, #905)
-        if id(next_row) in self.gutter and opens_caption(next_row.pieces[0]):
-            return False  # (its labels do not go on in its caption, #933)
-        if (id(last) in self.apart) != (id(next_row) in self.apart):
-            return False  # (nor at a column's top, #932)
+        (`RowRules.continues`), and their roles do not part them (`FigureText.separated`):
+        the two are running text, or both a figure's text of one kind (in a gutter, at a
+        column's top), and a gutter figure's labels do not go on in its caption (#933);
+        `spacing`: also check the white between them if the next row stands right under
+        the last."""
+        if self.text.separated(rows[-1], next_row, self.settled):
+            return False
         return self.rules.continues(rows, next_row, spacing)
 
-
-def _column(unit: Unit | None) -> tuple[int, float, float] | None:
-    """The page and the column's edges of a row (None for anything else)."""
-    return (unit.page, unit.left, unit.right) if isinstance(unit, Row) else None
-
-
-def _spans(row: Row, box: Box) -> bool:
-    """True if the row's column reaches across part of the box."""
-    return row.left < box.x1 and box.x0 < row.right
-
-
-def _meets(a: Box, b: Box) -> bool:
-    return a.x0 < b.x1 and b.x0 < a.x1 and a.y0 < b.y1 and b.y0 < a.y1
-
-
-def _figure(unit: Unit) -> bool:
-    """True for a figure in the reading order (not a mark drawn in a line)."""
-    return isinstance(unit, Held) and not unit.inline and unit.block.kind is BlockKind.FIGURE
+    def _gutter(self, row: Row) -> bool:
+        """True if the row is a gutter figure's text, which interrupts a paragraph and never
+        sets one aside (#905, #958)."""
+        return self.text.role(row, self.settled) is Role.GUTTER
 
 
 def _with_labels(unit: Held, labels: list[Row], settings: LayoutSettings) -> Held:
