@@ -419,16 +419,38 @@ def read_position(
     return position
 
 
+def continued_position(
+    work: Path,
+    document_id: str,
+    stamps: Collection[str],
+    bounds: Bounds,
+    place: Callable[[int], int | None],
+) -> Position | None:
+    """`read_position` with the audiobook's stamps and the places of its chapters already
+    known (`Audiobook.stamps`, `Audiobook.place`, #1536): the chapter record is not read
+    again."""
+    position = _placed(kept_position(work, document_id, stamps), bounds, place)
+    if position is None or not bounds.continues(position):
+        return None
+    return position
+
+
 def placed_position(work: Path, document_id: str, stamp: str, bounds: Bounds) -> Position | None:
     """The kept position (`recorded_position`) where its chapter is in the book now: a
     chapter added before it since it was kept moved that chapter (#726, D-909)."""
     position = recorded_position(work, document_id, stamp)
+    return _placed(position, bounds, lambda index: chapter_place(work, index))
+
+
+def _placed(
+    position: Position | None, bounds: Bounds, place: Callable[[int], int | None]
+) -> Position | None:
     if position is None or position.index is None or position.within is None:
         return position
-    place = chapter_place(work, position.index)
-    if place is None or place >= len(bounds.starts):
+    at = place(position.index)
+    if at is None or at >= len(bounds.starts):
         return position
-    return replace(position, chapter=place, time=bounds.starts[place] + position.within)
+    return replace(position, chapter=at, time=bounds.starts[at] + position.within)
 
 
 def recorded_position(work: Path, document_id: str, stamp: str) -> Position | None:
@@ -438,6 +460,15 @@ def recorded_position(work: Path, document_id: str, stamp: str) -> Position | No
     (`legacy_book_key`) is this book's too (D-909). `read_position` checks it against the
     audiobook as well; the library and the rail's shelf (#389) take it with only the
     audiobook's length."""
+    return kept_position(work, document_id, _stamps(work, stamp))
+
+
+def kept_position(work: Path, document_id: str, stamps: Collection[str]) -> Position | None:
+    """`recorded_position` with the audiobook's stamps already known (`Audiobook.stamps`,
+    #1532): a page that asked the audiobook object reads no chapter record for them. None
+    without a stamp: no position can be this audiobook's."""
+    if not stamps:
+        return None
     path = work / POSITION
     try:
         if path.is_symlink() or not path.is_file() or path.stat().st_size > POSITION_LIMIT:
@@ -452,7 +483,7 @@ def recorded_position(work: Path, document_id: str, stamp: str) -> Position | No
         data.get("format") != POSITION_FORMAT
         or data.get("version") != POSITION_VERSION
         or data.get("document") != document_id
-        or data.get("audiobook") not in _stamps(work, stamp)
+        or data.get("audiobook") not in stamps
         or not isinstance(chapter, int)
         or isinstance(chapter, bool)
         or not isinstance(time, int | float)
@@ -1922,20 +1953,47 @@ def player_for(
     since shows no edit the voice never said. With `runs` the settled run is kept there for
     the next call (#443)."""
     current = current_audiobook(work, document_id, folders)
-    record, located = current.record, current.located
     document, digest = _read_document(work)
+    stamp = None
+    if runs is not None:
+        with contextlib.suppress(OSError):  # the read-along file went away since the checks
+            stamp = current.located.stamp
+    view, sentences = player_of(
+        current,
+        document,
+        digest,
+        document_id,
+        stamp,
+        figures=figures,
+        pictures=pictures,
+        steps=steps,
+        runs=runs,
+    )
+    return view, current.located, sentences
+
+
+def player_of(
+    current: Current,
+    document: Document,
+    digest: str,
+    document_id: str,
+    stamp: str | None,
+    *,
+    figures: bool = True,
+    pictures: Path | None = None,
+    steps: Sequence[TextStep] = BUILT_IN_STEPS,
+    runs: StepRuns | None = None,
+) -> tuple[PlayerView, SentenceMap]:
+    """`player_for` of the audiobook that plays (`current`), made from `document` (the
+    SHA-256 of its file `digest`), as the audiobook object found them (#1536). `stamp` is
+    the audiobook's stamp, which its settled run is kept by (None: nothing to key on)."""
+    record, located = current.record, current.located
     steps = tuple(
         step for step in steps if getattr(step, "plugin", None) is None or step.id in record.plugins
     )
     run = None
-    if runs is not None:
-        try:
-            stamp = located.stamp
-        except OSError:  # the read-along file went away since the checks: nothing to key on
-            stamp = None
-        if stamp is not None:
-            source = (document_id, digest, stamp)
-            run = runs.settled(source, document, record.switched_off, steps)
+    if runs is not None and stamp is not None:
+        run = runs.settled((document_id, digest, stamp), document, record.switched_off, steps)
     sentences = sentence_map(document, located.readalong)
     view = build_view(
         document,
@@ -1949,7 +2007,7 @@ def player_for(
     )
     if current.growing is not None:
         view.planned = planned_chapters(current.growing, document)
-    return view, located, sentences
+    return view, sentences
 
 
 def audiobook_file(
