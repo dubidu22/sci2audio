@@ -238,8 +238,8 @@ def test_the_voice_list_names_the_installed_languages(
 def test_the_voice_list_checks_the_files_once(
     server: tuple[FastAPI, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """#1553: one check per request, so a download running meanwhile cannot make the
-    response say "not every pack is installed" beside every pack installed."""
+    """#1553: one look at the files answers the whole response, so a download running
+    meanwhile cannot make it say "not every pack is installed" beside every pack installed."""
     app, config = server
     asked: list[Path] = []
     german = list(download_plan(["de"]).files)
