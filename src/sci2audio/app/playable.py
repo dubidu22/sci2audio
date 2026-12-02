@@ -183,25 +183,6 @@ class ChapterRecord:
         return replace(self, chapters=tuple(chapters), pending=pending)
 
 
-@dataclass(frozen=True)
-class ChapterState:
-    """A chapter of the book that has something to say, and whether its files are made
-    (#726; "being made" is the running job's to tell)."""
-
-    index: int
-    title: str
-    generated: bool
-
-
-def chapter_states(
-    work: Path, out_folder: Path, chapters: Sequence[tuple[int, str]]
-) -> tuple[ChapterState, ...]:
-    """The state of each of `chapters` (index and title, in the book's order): generated
-    when its recorded files are all still in `out_folder` (`playable_chapters`)."""
-    made = {c.index for c in playable_chapters(work, out_folder)}
-    return tuple(ChapterState(index, title, index in made) for index, title in chapters)
-
-
 def spoken_path(work: Path, index: int) -> Path:
     return work / SPOKEN / f"{index}.json"
 
@@ -301,23 +282,6 @@ def write_record(work: Path, record: ChapterRecord) -> None:
 def remove_record(work: Path) -> None:
     with contextlib.suppress(FileNotFoundError):
         (work / RECORD).unlink()
-
-
-def playable_chapters(work: Path, out_folder: Path) -> tuple[PlayableChapter, ...]:
-    """The recorded chapters whose files are all still in `out_folder` with their recorded
-    size (cheap enough for a page to ask often; the job checks hashes before reusing)."""
-    record = read_record(work)
-    if record is None:
-        return ()
-    out = []
-    for chapter in record.chapters:
-        with contextlib.suppress(OSError):
-            if chapter.files and all(
-                (out_folder / f.name).is_file() and (out_folder / f.name).stat().st_size == f.bytes
-                for f in chapter.files
-            ):
-                out.append(chapter)
-    return tuple(out)
 
 
 def _file_data(file: RecordedFile) -> dict[str, Any]:
