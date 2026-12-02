@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -69,7 +70,10 @@ def test_the_librarys_search_finds_a_command_line_job_by_its_name(tmp_path: Path
 
     def row(query: str) -> str:
         page = client.get("/", params={"q": query}).text
-        return page.split(f'<tr id="row-{job.id}"')[1].split(">")[0]
+        # the row group's opening tag: the search hides the group (#1514)
+        found = re.search(rf'<tbody ([^>]*)>\s*<tr id="row-{job.id}"', page)
+        assert found
+        return found[1]
 
     assert 'data-find="note.pdf' in row("NOTE")
     assert not row("NOTE").endswith(" hidden")

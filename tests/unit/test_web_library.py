@@ -544,7 +544,15 @@ def client_of(server: tuple[FastAPI, Any]) -> TestClient:
 
 
 def row_of(page: str, key: str) -> str:
-    return page.split(f'<tr id="row-{key}"')[1].split("</tr>")[0]
+    """A document's row group: its row and the line of its actions (#1514)."""
+    return page.split(f'<tr id="row-{key}"')[1].split("</tbody>")[0]
+
+
+def group_of(page: str, key: str) -> str:
+    """The opening tag of a document's row group, which the search hides (#1514)."""
+    found = re.search(rf'<tbody ([^>]*)>\s*<tr id="row-{key}"', page)
+    assert found, f"no row group for {key}"
+    return found[1]
 
 
 def rail_of(page: str) -> str:
@@ -967,9 +975,9 @@ def test_the_search_filters_the_rows_and_keeps_the_counts(server: tuple[FastAPI,
     write_about(config.work_root / sleep, About("Sleep and naps", ("Ana Müller",), 3))
     page = client.get("/", params={"q": "  MULLER  "}).text
     assert 'value="MULLER"' in page  # the query, its spaces tidied
-    assert " hidden" not in row_of(page, sleep).split(">")[0]
-    assert row_of(page, other).split(">")[0].endswith(" hidden")
-    assert 'data-find="sleep and naps ana muller sleep.pdf"' in row_of(page, sleep)
+    assert " hidden" not in group_of(page, sleep)
+    assert group_of(page, other).endswith(" hidden")
+    assert 'data-find="sleep and naps ana muller sleep.pdf"' in group_of(page, sleep)
     assert '<p class="sub" id="library-count">2 documents on this computer</p>' in page
     assert '<p class="no-match" id="no-match" role="status"></p>' in page
     rail = rail_of(page)
@@ -982,7 +990,7 @@ def test_the_search_filters_the_rows_and_keeps_the_counts(server: tuple[FastAPI,
     german = client.get("/", params={"q": "nichts"}, cookies={"sci2audio-language": "de"}).text
     assert "Kein Dokument passt zu „nichts“." in german
     plain = client.get("/").text
-    assert " hidden>" not in row_of(plain, other)[:200]
+    assert " hidden" not in group_of(plain, other)
     assert 'id="no-match" role="status"></p>' in plain
 
 
@@ -1026,6 +1034,39 @@ def flags(html_text: str) -> list[tuple[str, str, str]]:
     return re.findall(
         r'class="flag f-(\w+)".*?<use href="#i-(\w+)".*?class="num">(\d+)<', html_text, re.S
     )
+
+
+def test_the_library_lists_the_last_opened_document_first(server: tuple[FastAPI, Any]) -> None:
+    """#1514: the rows follow the time the "Opened" column shows, not when a file was added;
+    a document never opened keeps the time it was added."""
+    client = client_of(server)
+    _app, config = server
+    first = upload(client, pdf_bytes("First."), "first.pdf")["id"]
+    second = upload(client, pdf_bytes("Second."), "second.pdf")["id"]
+    third = upload(client, pdf_bytes("Third."), "third.pdf")["id"]
+    now = datetime.now(UTC)
+    library.write_opened(config.work_root / first, now)
+    library.write_opened(config.work_root / second, now - timedelta(days=3))
+    page = client.get("/").text
+    order = re.findall(r'<tr id="row-([0-9a-f]{16})"', page)
+    assert order.index(first) < order.index(second)
+    assert order.index(first) < order.index(third)  # opened now, added before it
+
+
+def test_a_documents_actions_have_a_line_of_their_own(server: tuple[FastAPI, Any]) -> None:
+    """#1514: Download and Remove sit on a second line of the document's row group, short to
+    read and named in full for a screen reader, so an opened box has the table's width."""
+    client = client_of(server)
+    doc = upload(client, pdf_bytes(), "paper.pdf")["id"]
+    page = client.get("/").text
+    group = re.search(rf'<tbody data-document="{doc}" data-find="[^"]*">(.*?)</tbody>', page, re.S)
+    assert group
+    info, actions = group[1].split('<tr class="row-actions">')
+    assert f'<tr id="row-{doc}"' in info
+    assert "<details" not in info
+    assert '<td colspan="5">' in actions
+    assert '<span>Remove<span class="name-sr"> paper.pdf</span>…</span>' in actions
+    assert len(re.findall(r"<tbody", page)) == 1  # one row group per document, no other
 
 
 def test_the_captures_column_counts_each_type_with_its_icon(server: tuple[FastAPI, Any]) -> None:

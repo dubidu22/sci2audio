@@ -58,7 +58,7 @@ def test_the_full_library_passes_axe_in_both_schemes_and_languages(
     for width, height in WIDTHS.items():
         page.set_viewport_size({"width": width, "height": height})
         page.goto(live.url + "/")
-        expect(page.locator("#documents tbody tr")).to_have_count(3)
+        expect(page.locator("#documents tbody")).to_have_count(3)
         check_axe(page, f"library, {width} px")
     page.goto(f"{live.url}/language?language=de&back=/")
     expect(page.get_by_role("heading", level=1)).to_have_text("Bibliothek")
@@ -95,7 +95,7 @@ def test_the_table_scrolls_in_its_own_region_at_320_px(signed_in: Page, live: Li
     full_library(live)
     page.set_viewport_size({"width": 320, "height": 640})
     page.goto(live.url + "/")
-    expect(page.locator("#documents tbody tr")).to_have_count(3)
+    expect(page.locator("#documents tbody")).to_have_count(3)
     assert not scrolls_sideways(page)
     region = page.locator("#library")
     assert region.evaluate("r => r.scrollWidth > r.clientWidth")  # the table itself scrolls
@@ -184,7 +184,7 @@ def test_the_search_filters_as_the_person_types_and_works_without_the_script(
     page = signed_in
     full_library(live)
     page.goto(live.url + "/")
-    rows = page.locator("#documents tbody tr")
+    rows = page.locator("#documents tbody")
     expect(rows).to_have_count(3)
     search = page.get_by_role("searchbox", name="Search titles, authors and file names")
     search.focus()
@@ -228,7 +228,7 @@ def test_a_long_search_is_cut_as_the_server_cuts_it(signed_in: Page, live: Live)
     page = signed_in
     full_library(live)
     long = "naps " * 40 + "zzzz" * 12  # 248 characters; the words past 200 match nothing
-    rows = page.locator("#documents tbody tr")
+    rows = page.locator("#documents tbody")
     page.goto(live.url + "/?" + urlencode({"q": long}))
     expect(rows.locator("visible=true")).to_have_count(1)  # the server's filter
     page.goto(live.url + "/")
@@ -426,7 +426,7 @@ def test_with_captures_the_table_still_scrolls_in_its_own_region_at_320_px(
     with_captures(live)
     page.set_viewport_size({"width": 320, "height": 640})
     page.goto(live.url + "/")
-    expect(page.locator("#documents tbody tr")).to_have_count(2)
+    expect(page.locator("#documents tbody")).to_have_count(2)
     assert not scrolls_sideways(page)
     region = page.locator("#library")
     assert region.evaluate("r => r.scrollWidth > r.clientWidth")  # the table itself scrolls

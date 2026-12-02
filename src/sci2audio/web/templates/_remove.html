@@ -3,9 +3,18 @@
     only button in the box, after everything that stays (D-733). The same markup serves the
     library's rows and the document page (#390). Import it "with context". -#}
 {% from "_icons.html" import icon %}
+{#- A row action's label (#1514): `text` is a string with @@name@@ where the name goes, the name
+    drawn for screen readers only, so a library row shows "Remove…" and still says "Remove
+    paper.pdf…". Where the name comes first (German), what is left starts with a capital on
+    screen and reads as written. -#}
+{% macro named_label(text, name) -%}
+{%- set parts = text.split('@@name@@') -%}
+{%- if parts[0].strip() %}{{ parts[0].rstrip() }}<span class="name-sr"> {{ name }}</span>{{ parts[1] }}
+{%- else %}<span class="name-sr">{{ name }} </span><span class="cap">{{ parts[1].lstrip() }}</span>{% endif -%}
+{%- endmacro %}
 {% macro remove_box(document, removal, busy, named) %}
 <details class="remove">
-  <summary class="btn quiet sm">{{ icon('x', 's') }}<span>{% if named %}{{ t('remove.summary_named', name=document.name) }}{% else %}{{ t('remove.summary') }}{% endif %}</span></summary>
+  <summary class="btn quiet sm">{{ icon('x', 's') }}<span>{% if named %}{{ named_label(t('remove.summary_named', name='@@name@@'), document.name) }}{% else %}{{ t('remove.summary') }}{% endif %}</span></summary>
   <div class="remove-box">
     <p>{{ t('remove.goes', size=size_text(removal.bytes)) }}</p>
     {#- the captures by type, in the dock's order, counted as the box is drawn from

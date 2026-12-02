@@ -371,6 +371,17 @@ def _state_text(
     return s(f"library.state_{key}")
 
 
+def _last_opened(document: StoredDocument) -> float:
+    """When the document was last opened, or added if it never was, as a sort key."""
+    moment = read_opened(document.folder)
+    if moment is not None:
+        return moment.timestamp()
+    try:
+        return document.source.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
 def _when_text(s: Strings, moment: datetime | None) -> str:
     if moment is None:
         return ""
@@ -566,7 +577,9 @@ def index(request: Request, state: State, q: str = "") -> HTMLResponse:
     s = strings_of(request)
     query = " ".join(q.split())[:200]  # the search (#416): every word in title, authors or file
     suffixes = supported_suffixes()
-    documents = state.store.all()
+    # last opened first, as the "Opened" column says; the store's own order, by when each
+    # file was added, made the column read as unsorted (#1514)
+    documents = sorted(state.store.all(), key=_last_opened, reverse=True)
     saved, _ = load_settings(state.config.config_file)
     counted = CaptureCounts()
     rows = [

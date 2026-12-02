@@ -46,7 +46,8 @@ def test_download_the_audiobook_from_the_library_row(signed_in: Page, live: Live
     make_audiobook(page, live)
     page.goto(live.url + "/")
     at_rest(page)
-    row = page.locator("tr", has=page.get_by_role("link", name="paper", exact=True))
+    # the document's row group: its row and the line of its actions (#1514)
+    row = page.locator("tbody", has=page.get_by_role("link", name="paper", exact=True))
     box = row.locator("details.book")
     box.locator("summary").click()
     expect(box.get_by_role("radio", name="M4B")).to_be_checked()
@@ -64,7 +65,7 @@ def test_download_the_audiobook_from_the_library_row(signed_in: Page, live: Live
     # asked again, the file built before is saved at once, without a job
     page.goto(live.url + "/")
     at_rest(page)
-    box = page.locator("tr", has=page.get_by_role("link", name="paper", exact=True)).locator(
+    box = page.locator("tbody", has=page.get_by_role("link", name="paper", exact=True)).locator(
         "details.book"
     )
     box.locator("summary").click()
