@@ -645,3 +645,55 @@ def test_each_kind_is_found_and_is_what_its_own_step_removes(kind: Unread, on: b
     off = frozenset() if on else frozenset({kinds()[kind].category})
     assert bool(_module(kind, document, off)) is on
     assert _module(kind, document, off) == _owned(kind, document, off)
+
+
+# ---- the steps that read through the view ------------------------------------------------
+
+
+def test_the_abbreviations_step_reads_through_its_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its row is the one place that says what it reads through: without the hidden runs in
+    it, "e.[13]g." is no abbreviation to the step (#445)."""
+    document = make_document(
+        [(BlockKind.PARAGRAPH, "So e.[13]g. here")], tags={0: [(5, 9, "hidden")]}
+    )
+    step = STEPS["abbreviations"]
+    assert [(e.span, e.kind) for e in step.find(document, EN)] == [
+        (Span(0, 3, 5), EditKind.REPLACE),
+        (Span(0, 9, 11), EditKind.REMOVE),
+    ]
+    monkeypatch.setitem(rows(), "abbreviations", Row(reads=(Read(Unread.CLEAN_UP),)))
+    assert step.find(document, EN) == []
+
+
+def test_the_abbreviations_step_assembles_no_unread_spans_and_maps_no_positions() -> None:
+    """It imports no other step's unread spans and no mapping helper; its rules still ask
+    where the links step removes text, the #1112 exception, as the readings do."""
+    import ast
+    from pathlib import Path
+
+    from sci2audio import textprep
+
+    source = Path(textprep.__file__).parent / "abbreviations.py"
+    imported = {
+        f"{node.module}.{alias.name}"
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8")))
+        if isinstance(node, ast.ImportFrom) and node.module
+        for alias in node.names
+    }
+    others = {name for name in imported if name.startswith("sci2audio.textprep.")}
+    assert (
+        others
+        - {
+            "sci2audio.textprep.links.find_links",  # #1112
+            "sci2audio.textprep.links.link_removals",  # #1112
+            "sci2audio.textprep.readings.Reading",
+            "sci2audio.textprep.readings.second_run",
+            "sci2audio.textprep.steps.Category",
+            "sci2audio.textprep.steps.Stage",
+            "sci2audio.textprep.steps.StepContext",
+            "sci2audio.textprep.steps.TextStep",
+            "sci2audio.textprep.wordlists.Abbreviation",
+            "sci2audio.textprep.wordlists.abbreviations",
+        }
+        == set()
+    )
