@@ -407,14 +407,44 @@ def test_a_read_along_file_that_is_not_one_is_a_value(bench: Bench, key: str) ->
     assert book.cause == Cause("listen.changed", str(built.folder))
 
 
-def test_only_a_working_folder_that_cannot_be_listed_is_an_error(tmp_path: Path) -> None:
+def test_a_working_folder_is_read_by_name_and_never_refused(tmp_path: Path) -> None:
+    """The records are read by name, as the old readers read them (#1537): a file in the
+    folder's place holds records that can't be read, as the old readers said."""
     not_a_folder = tmp_path / "work"
     not_a_folder.write_text("", encoding="utf-8")
-    with pytest.raises(NotADirectoryError):
-        audiobook_of(not_a_folder, "0123456789abcdef", (tmp_path,))
+    book = audiobook_of(not_a_folder, "0123456789abcdef", (tmp_path,))
+    _ask_everything(book)
+    assert (book.state, book.cause, book.record_file) == (
+        State.UNREADABLE,
+        Cause("listen.broken"),
+        False,
+    )
     # a working folder never made holds nothing: `sci2audio listen` before a conversion
     book = audiobook_of(tmp_path / "never", "0123456789abcdef", (tmp_path,))
     assert (book.state, book.cause) == (State.NONE, Cause("listen.no_audiobook"))
+
+
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="POSIX permissions, not as root")
+@pytest.mark.parametrize(
+    ("bits", "state"),
+    [(0o311, State.WHOLE), (0o111, State.WHOLE), (0o000, State.UNREADABLE)],
+    ids=["0o311", "0o111", "0o000"],
+)
+def test_a_working_folder_that_cannot_be_listed_is_read_by_name(
+    bench: Bench, key: str, bits: int, state: State
+) -> None:
+    """One that can be entered reads as any other; one that can't be entered holds records
+    that can't be read."""
+    work = finished(bench, key).work
+    listening = bench.state.listening(key)
+    assert listening is not None
+    work.chmod(bits)
+    try:
+        book = audiobook_of(work, key, listening.folders)
+        _ask_everything(book)
+        assert book.state is state
+    finally:
+        work.chmod(0o700)
 
 
 def test_a_command_line_audiobook_is_looked_for_in_its_one_folder(tmp_path: Path) -> None:
