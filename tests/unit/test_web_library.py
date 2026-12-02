@@ -1314,8 +1314,8 @@ def test_the_captures_column_costs_the_library_little_with_many_captures(  # typ
 #
 # The readers the pages use open a working folder's records by name, so a folder a person can
 # enter but not list (execute without read permission) reads as any other, and one they can't
-# enter at all as a record that can't be read. Pinned before the pages ask the audiobook
-# object, which refuses a folder it can't list (#1535, #1536).
+# enter at all as a record that can't be read. Pinned before the pages asked the audiobook
+# object (#1535, #1536), which reads a working folder's records by name too (#1537).
 
 UNLISTED = pytest.mark.skipif(
     sys.platform == "win32" or (hasattr(os, "geteuid") and os.geteuid() == 0),
@@ -1452,3 +1452,21 @@ def test_prepare_and_listen_load_the_settings_once_and_read_each_record_once(
         assert f'id="resume-continue" disabled data-chapter="1" data-time="{second + 0.5}"' in (
             answer.text
         )
+
+
+def test_a_job_page_loads_the_settings_once_and_reads_each_record_once(
+    tmp_path: Path, opened: Counter[Path]
+) -> None:
+    """#1535: the page of a script job asks the request's one lookup for the shelf, as
+    every other page does: the settings are loaded once and the document's records, its
+    shelf item's, read once."""
+    bench = Bench(tmp_path)
+    key = bench.open()
+    finished(bench, key)
+    assert bench.client.get(f"/documents/{key}").status_code == 200  # on the shelf
+    script = next(job for job in bench.state.board.all() if job.kind is JobKind.SCRIPT)
+    work = bench.document(key).folder
+    opened.clear()
+    assert bench.client.get(f"/jobs/{script.id}").status_code == 200
+    read = {name: opened[work / name] for name in RECORDS}
+    assert (opened[bench.config.config_file], read) == (1, dict.fromkeys(RECORDS, 1))

@@ -1374,12 +1374,13 @@ def job(request: Request, state: State, books: Books, job_id: str) -> HTMLRespon
     if found is None:
         return _not_found(request, state, s, s("common.not_found_job", id=job_id))
     document = None if found.document is None else state.store.get(found.document)
-    book = None if document is None else books(document.id)
-    if found.kind is JobKind.AUDIO and document is not None and book is not None:
-        # the audiobook job is shown where it was started: on Prepare (#391)
-        return _prepare(
-            request, state, s, document, book, found, books, nav="job", current_job=found.id
-        )
+    if found.kind is JobKind.AUDIO and document is not None:
+        book = books(document.id)
+        if book is not None:
+            # the audiobook job is shown where it was started: on Prepare (#391)
+            return _prepare(
+                request, state, s, document, book, found, books, nav="job", current_job=found.id
+            )
     view = _job_view(state, found, s)
     return _page(
         request,
@@ -1389,6 +1390,7 @@ def job(request: Request, state: State, books: Books, job_id: str) -> HTMLRespon
         job=view,
         current_job=found.id,
         document=document,
+        books=books,
     )
 
 
