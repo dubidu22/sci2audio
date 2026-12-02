@@ -1734,17 +1734,15 @@ def sentence_starts(readalong: ReadAlong, document: Document) -> list[int]:
 class SentenceMap:
     """A document's sentences in one audiobook (#1540): the read-along's chunks grouped by
     `sentence_starts`, once, for the player's view and the captures alike, so they never
-    group them differently. `firsts` holds each chunk's sentence by its first piece; `lasts`
-    the last piece of each chunk's sentence. Built by `sentence_map`."""
+    group them differently. `spans` are the chunks' spans in order; `firsts` holds each
+    chunk's sentence by its first piece; `lasts` the last piece of each chunk's sentence.
+    Built by `sentence_map`."""
 
     document: Document
     readalong: ReadAlong
+    spans: tuple[Span, ...]
     firsts: tuple[int, ...]
     lasts: tuple[int, ...]
-
-    @property
-    def spans(self) -> tuple[Span, ...]:
-        return tuple(chunk.span for chunk in self.readalong.chunks)
 
     def first(self, chunk: int) -> int:
         """The first piece of the sentence chunk `chunk` is a piece of."""
@@ -1779,7 +1777,11 @@ def sentence_map(document: Document, readalong: ReadAlong) -> SentenceMap:
     for n, first in enumerate(firsts):
         last_of[first] = n
     return SentenceMap(
-        document, readalong, tuple(firsts), tuple(last_of[first] for first in firsts)
+        document,
+        readalong,
+        tuple(chunk.span for chunk in readalong.chunks),
+        tuple(firsts),
+        tuple(last_of[first] for first in firsts),
     )
 
 

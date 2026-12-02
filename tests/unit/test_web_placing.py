@@ -80,13 +80,25 @@ def test_found_by_chunk_then_not_read_then_not_found_each_in_the_files_order() -
     later_unread = capture(7, "mark", 1, 15, 24)  # "Nor this."
     assert placed(LOST, later_unread, AFTER, UNREAD, PIECE, WHOLE, BEFORE) == [
         ("6", 0, "found"),
-        ("3", 1, "found"),  # one sentence: the file's order
+        ("3", 1, "found"),  # one sentence: by the piece each overlaps most (2, then 3)
         ("2", 1, "found"),
         ("1", 4, "found"),
         ("7", None, "not-read"),
         ("4", None, "not-read"),
         ("5", None, "not-found"),
     ]
+
+
+def test_on_a_sentence_of_pieces_the_piece_each_overlaps_most_orders_them() -> None:
+    """The whole cut sentence overlaps its last piece (chunk 3) most, the words of chunk 2
+    only chunk 2: both show at chunk 1, the sentence's first piece, in the order of
+    those pieces whatever the file's order."""
+    assert placed(WHOLE, PIECE) == [("3", 1, "found"), ("2", 1, "found")]
+    assert placed(PIECE, WHOLE) == [("3", 1, "found"), ("2", 1, "found")]
+    # on one piece, the file's order
+    again = capture(8, "note", 0, 28, 45)
+    assert placed(again, PIECE) == [("8", 1, "found"), ("3", 1, "found")]
+    assert placed(PIECE, again) == [("3", 1, "found"), ("8", 1, "found")]
 
 
 def test_with_no_sentence_map_every_capture_has_no_audiobook_in_the_files_order() -> None:

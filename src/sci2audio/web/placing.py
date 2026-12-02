@@ -34,9 +34,12 @@ class Placed:
 
 
 def place(captures: Sequence[Capture], sentences: SentenceMap | None) -> list[Placed]:
-    """Every capture placed in the audiobook of `sentences`: the found ones by their
-    sentence's chunk, then those not read, then those not found, each group in the given
-    order; with no sentence map, every one as `no-audiobook` in the given order."""
+    """Every capture placed in the audiobook of `sentences`. The found ones come first, in
+    the order of the chunk each overlaps most (`markers.locate`), captures on one chunk in
+    the given order, and each is then shown at its sentence's first chunk: so on a sentence
+    read in several pieces they follow the piece they overlap most, not the given order.
+    Then those not read, then those not found, each in the given order. With no sentence
+    map, every one is `no-audiobook`, in the given order."""
     if sentences is None:
         return [Placed(capture, None, "no-audiobook") for capture in captures]
     found = locate(captures, lambda c: c.anchor, sentences.document, sentences.spans)

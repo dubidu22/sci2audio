@@ -537,10 +537,10 @@ def save_position(state: State, document_id: str, given: models.PositionIn) -> N
     if given.index is not None and given.within is not None:
         # the page's own chapter (#726, D-909): a chapter added before it since the page
         # was drawn moved it, not the time inside it
-        place = chapter_place(document.work, given.index)
-        if place is None or place >= len(starts):
+        moved_to = chapter_place(document.work, given.index)
+        if moved_to is None or moved_to >= len(starts):
             raise ApiError(422, "no-such-time", "the audiobook has no such chapter")
-        chapter, time = place, starts[place] + given.within
+        chapter, time = moved_to, starts[moved_to] + given.within
     # the place kept at the end of a chapter's file can lie a frame's padding past the
     # chapter's end (#779): it is kept as that end
     position = bounds.settled(Position(chapter, time))
