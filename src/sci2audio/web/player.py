@@ -1958,11 +1958,16 @@ def audiobook_file(
     """The file `name` of the document's audiobook, if it is one of its files and passes
     every check; else None."""
     with contextlib.suppress(PlayerError):
-        current = current_audiobook(work, document_id, folders)
-        if name in current.record.names:
-            return in_folder(current.located.folder, name)
-        return _built(work, current.located.folder, name)
+        return audiobook_file_of(work, current_audiobook(work, document_id, folders), name)
     return None
+
+
+def audiobook_file_of(work: Path, current: Current, name: str) -> Path | None:
+    """The file `name` of the audiobook that plays, `current`, if it is one of its files
+    (or a whole-book file its chapter record vouches for there); else None."""
+    if name in current.record.names:
+        return in_folder(current.located.folder, name)
+    return _built(work, current.located.folder, name)
 
 
 # ---- the whole book, built on request (#725, LW-03) ---------------------------------------

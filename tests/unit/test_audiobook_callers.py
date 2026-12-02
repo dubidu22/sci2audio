@@ -6,7 +6,7 @@ UTF-8 (the chapters API answers 200, #1579); what the documents API reads for `h
 (the record file is a file: one look, no record read), also in a working folder that can't
 be listed; `sci2audio listen` on a web document's book that is still growing in the working
 folder it shares (#1530); and the web's own record as a job writes it, while it runs and
-once it is done.
+once it is done. And that a job's end looks at the audiobook afresh.
 """
 
 from __future__ import annotations
@@ -14,8 +14,10 @@ from __future__ import annotations
 import json
 import pathlib
 import sys
+import threading
 from collections import Counter
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +30,9 @@ from web_helpers import offline as offline
 
 import sci2audio.web
 from sci2audio import __version__
+from sci2audio.app import load_settings
+from sci2audio.web.audiobook import Audiobooks
+from sci2audio.web.player import Position, write_position
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -216,3 +221,34 @@ def test_the_web_record_while_a_job_runs_and_once_it_is_done(bench: Bench, key: 
     )
     book = finished(bench, key)
     assert (book.work / "audiobook.json").read_text(encoding="utf-8") == _record(book.folder, key)
+
+
+# ---- the job thread looks afresh ------------------------------------------------------------
+
+
+class _Job:
+    """What the job body asks of a job: somewhere to report, and whether to stop."""
+
+    cancel = threading.Event()
+
+    def report(self, data: dict[str, Any]) -> None:
+        pass
+
+
+def test_a_job_looks_at_the_audiobook_afresh_after_it_wrote_it(bench: Bench, key: str) -> None:
+    """The audiobook a request saw before the job is not the one the job's end looks at: a
+    position kept in the book before is forgotten once a new one is made (#153), while the
+    request's object still says what it saw then (one observation)."""
+    work = finished(bench, key).work
+    seen = Audiobooks(bench.state)(key)
+    assert seen is not None
+    before = seen.stamps
+    write_position(work, key, before[0], Position(0, 0.5))
+    saved, _ = load_settings(bench.config.config_file)
+    again = replace(saved, chapters=None, plugins=True, speed=1.5)  # made again, replaced
+    bench.state.audio_work(bench.document(key), again, True)(_Job())
+    assert not (work / "position.json").exists()
+    after = Audiobooks(bench.state)(key)
+    assert after is not None
+    assert after.stamps[0] != before[0]
+    assert seen.stamps == before

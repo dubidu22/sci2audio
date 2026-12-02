@@ -96,6 +96,8 @@ from sci2audio.voices.download import Fetch
 if TYPE_CHECKING:
     from _typeshed import SupportsWrite
 
+    from sci2audio.web.audiobook import Audiobook
+
 PROG = "sci2audio"
 
 
@@ -1174,13 +1176,31 @@ _LISTEN_ERRORS: dict[str, tuple[str, Exit]] = {
 }
 
 
+def _listen_problem(book: Audiobook, document: str) -> str | None:
+    """Why `sci2audio listen` can't open `book`, the audiobook of the file `document` in the
+    one folder given, as a key of `_LISTEN_ERRORS`; None when it can. It opens a finished
+    audiobook only, not one still growing (#1530), and its laid-out document must be
+    readable. A file that is not UTF-8 raises, as it always has (#1579)."""
+    if book.record_file:
+        # it reads `audio.json` and that record's read-along file, never a growing book's
+        book.raise_undecodable()
+    current = book.plays
+    if current is None or current.growing is not None:
+        cause = book.cause
+        key = "listen.no_audiobook" if cause is None else cause.key
+        if key == "listen.broken" and book.recorded_source not in (None, document):
+            return "listen.other_version"
+        return key
+    return "listen.broken" if book.laid_out is None else None
+
+
 def run_listen_command(args: argparse.Namespace, env: CliEnv) -> Exit:
     """Open the audiobook `convert` made of FILE in the player (#154). The folders are
     named as for `convert`: `--work-folder` or the project folder, `-o` or the settings
     file's output folder or the file's own folder. Nothing is taken from a path written in
     a file, and the server serves these two folders read-only (D-295). FILE itself goes to
     the server too, read only for the player's figures (#580)."""
-    from sci2audio.web.player import PlayerError, check_outside
+    from sci2audio.web.audiobook import audiobook_of
 
     source = _source(args.file)
     work = _work_folder(args, env, source).absolute()
@@ -1195,10 +1215,12 @@ def run_listen_command(args: argparse.Namespace, env: CliEnv) -> Exit:
             f"{source}: cannot be read ({error.strerror or error})", Exit.UNREADABLE
         ) from error
     try:
-        check_outside(work, document, folder)
-    except PlayerError as error:
-        message, code = _LISTEN_ERRORS.get(error.key, _LISTEN_ERRORS["listen.broken"])
-        raise CliError(message.format(name=source.name, work=work, folder=folder), code) from None
+        problem = _listen_problem(audiobook_of(work, document, [folder]), document)
+    except OSError:  # a working folder that can't be listed: its record can't be read
+        problem = "listen.broken"
+    if problem is not None:
+        message, code = _LISTEN_ERRORS.get(problem, _LISTEN_ERRORS["listen.broken"])
+        raise CliError(message.format(name=source.name, work=work, folder=folder), code)
     import sci2audio.web  # the web framework only for this command; `run` looked up late
 
     job = sci2audio.web.OutsideJob(document, source.name, work, folder, source.absolute())

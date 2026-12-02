@@ -63,6 +63,13 @@ from sci2audio.voices import (
     download_voice_files,
     speak_to_wav,
 )
+from sci2audio.web.audiobook import (
+    audiobook_of,
+    forget_other_position,
+    note_folder,
+    note_made,
+    stamp_of,
+)
 from sci2audio.web.documents import StoredDocument
 from sci2audio.web.jobs import JobCancelled, JobFailure, JobRecord, JobState
 from sci2audio.web.library import about_of, write_about
@@ -72,10 +79,7 @@ from sci2audio.web.player import (
     PlayerError,
     Position,
     PositionSaves,
-    chapter_index,
-    current_audiobook,
     load_document,
-    write_record,
 )
 from sci2audio.web.project import ProjectError, audiobook_folder, record_files
 
@@ -243,13 +247,13 @@ def audio_work(
             # where the player finds the audiobook (D-295); the audiobook is complete
             # either way, and without the record the player looks in the saved and the
             # default output folder
-            write_record(document.folder, document.id, written.readalong.parent)
+            note_folder(document.folder, document.id, written.readalong.parent)
         except OSError as error:
             logger.warning("could not note where the audiobook is: %s", error)
         try:
             # a new audiobook starts at the start (#153); a position kept while this one
             # was growing is in it, and stays (#724)
-            _forget_other_position(document, written.readalong.parent, positions)
+            forget_other_position(document.folder, document.id, written.readalong.parent, positions)
         except OSError as error:  # its stamp no longer fits: the page ignores it anyway
             logger.warning("could not forget the listening position: %s", error)
         files = [
@@ -359,7 +363,7 @@ def _note_made(
             plugins=frozenset(s.id for s in steps if getattr(s, "plugin", None) is not None),
             version=__version__,
         )
-        write_record(document.folder, document.id, folder, made)
+        note_made(document.folder, document.id, folder, made)
     except (OSError, PlayerError) as error:
         logger.warning("could not note what the audiobook is made with: %s", error)
 
@@ -370,33 +374,24 @@ def _keep_position_by_chapter(
     """Keep the listening position in the audiobook now in `folder` with its chapter's
     index and the time inside it, before a job adds chapters that may come before it
     (#726, D-909); a position kept before this version holds only its book time. The read
-    and the write take one turn with the player's saves (#790). Raises OSError."""
-    try:
-        located = current_audiobook(document.folder, document.id, [folder]).located
-    except PlayerError:
+    and the write take one turn with the player's saves (#790); the audiobook is looked at
+    here, before the job writes anything. Raises OSError."""
+    book = audiobook_of(document.folder, document.id, [folder])
+    book.raise_undecodable()
+    current = book.plays
+    if current is None:
         return
-    starts = Bounds.of(located.readalong).starts
+    stamp = stamp_of(book)
+    starts = Bounds.of(current.located.readalong).starts
 
     def by_chapter(position: Position) -> Position | None:
-        index = chapter_index(document.folder, position.chapter)
+        index = book.index_at(position.chapter)
         if index is None or not 0 <= position.chapter < len(starts):
             return None
         within = max(0.0, position.time - starts[position.chapter])
         return Position(position.chapter, position.time, index, within)
 
-    positions.change(document.folder, document.id, located.stamp, by_chapter)
-
-
-def _forget_other_position(
-    document: StoredDocument, folder: Path, positions: PositionSaves
-) -> None:
-    """Remove the listening position unless it is in the audiobook now in `folder`, in one
-    turn with the player's saves (#839). Raises OSError."""
-    try:
-        stamp = current_audiobook(document.folder, document.id, [folder]).located.stamp
-    except PlayerError:
-        stamp = ""
-    positions.forget_unless(document.folder, document.id, stamp)
+    positions.change(document.folder, document.id, stamp, by_chapter)
 
 
 def voices_work(models_dir: Path, fetch: Fetch | None) -> Callable[[JobRecord], Sequence[Path]]:
