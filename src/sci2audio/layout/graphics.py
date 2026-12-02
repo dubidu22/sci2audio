@@ -41,9 +41,9 @@ The graphics no caption names:
 - anything else is a FIGURE, with the other such graphics within `float_gap` of it. It
   takes no text: without a caption, a frame or background around running text can't be
   told from a figure. Only the labels read into its block (a figure in a gutter, #932),
-  which the figure text gives (`figure_text.FigureText.label_items`, #1552), and its small
-  labels (#55) are its text, and a figure with labels read into it is a figure whatever its
-  graphics' shape.
+  which the figure text gives (`figure_text.FigureText.label_items`, #1552), or, where it
+  gives none, its small labels (#55, #1599) are its text, and a figure with labels read
+  into it is a figure whatever its graphics' shape.
 """
 
 from __future__ import annotations
@@ -425,31 +425,40 @@ def _loose(items: list[_Item], state: _State, actions: dict[int, str]) -> dict[i
         merged = [m for m in merged if m not in near]
         merged.append([i for m in near for i in m] + group)
     for group in merged:
-        listing = group + _labels(group, items, state)
+        listing = group + _text(group, items, state)
         state.floats.append(_Float(BlockKind.FIGURE, [], [listing]))
         state.take(len(state.floats) - 1, listing)
     return found
 
 
-def _labels(group: list[_Item], items: list[_Item], state: _State) -> list[_Item]:
+def _text(group: list[_Item], items: list[_Item], state: _State) -> list[_Item]:
     """The text a figure no caption names takes: the labels read into its block (#932, the
-    figure text's `label_items`), and the lines wholly inside the box its graphics span and
-    set smaller than the body text (tick and axis labels, a legend), that a float may take
-    (#55). Of these, none if a single graphic holds them all (`held_by_one`): a background
-    or a frame around text, whose text stays running text however small (D-840); running
-    text in the body size is never taken."""
-    box = union([i.box for i in group])
+    figure text's `label_items`), or, if none are, its small labels (`_labels`, #55). Where
+    the figure text gives labels it is the one answer (#1599): on every page searched for
+    it, the rule of #55 found no line there that the figure text had not given."""
     labels = {label for i in group for label in state.labels.get(i.id, ())}
-    lines = [i for i in items if i.line is not None and i.id not in state.taken]
-    read = [i for i in lines if i.id in labels]
+    if not labels:
+        return _labels(group, items, state)
+    return [i for i in items if i.line is not None and i.id not in state.taken and i.id in labels]
+
+
+def _labels(group: list[_Item], items: list[_Item], state: _State) -> list[_Item]:
+    """The lines wholly inside the box the figure's graphics span and set smaller than the
+    body text (tick and axis labels, a legend), that a float may take (#55). None if a
+    single graphic holds them all (`held_by_one`): a background or a frame around text,
+    whose text stays running text however small (D-840); running text in the body size is
+    never taken."""
+    box = union([i.box for i in group])
     found = [
         i
-        for i in lines
-        if i.id not in labels and state.kind(i) in _TAKE and _small(i, state) and holds(box, i.box)
+        for i in items
+        if i.line is not None
+        and i.id not in state.taken
+        and state.kind(i) in _TAKE
+        and _small(i, state)
+        and holds(box, i.box)
     ]
-    if held_by_one([g.box for g in group], [i.box for i in found]):
-        return read
-    return read + found
+    return [] if held_by_one([g.box for g in group], [i.box for i in found]) else found
 
 
 def _labelled(group: list[_Item], state: _State) -> bool:

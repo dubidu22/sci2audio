@@ -130,17 +130,31 @@ def test_the_gutter_rule_answers_as_the_paragraph_builder_settles_its_runs(
     assert ticks.read is read
 
 
-def test_the_graphics_rule_answers_by_its_own_criteria() -> None:
-    """The #895 labels on an uncaptioned gutter drawing are set in the body size: the
-    figure text reads them into the figure's block (#932), which the graphics pass then
-    holds, but its own rule (#55, lines smaller than the body text) takes none of them."""
+def test_the_graphics_rule_is_not_asked_where_the_figure_text_gives_labels() -> None:
+    """#1599: the #895 labels on an uncaptioned gutter drawing are read into the figure's
+    block by the figure text (#932), which is then the one answer: the graphics pass does not
+    ask its own rule (#55, lines smaller than the body text) about them. Before #1599 it did,
+    and answered "not a label" to these body-size labels."""
     report = label_check(PAGES["gutter-labels"](ENDS["stop"]))
 
     labels = [row for row in report.rows if row.text.startswith("lab")]
     assert len(labels) == 2
     for row in labels:
-        assert row.answers[GRAPHICS] is LabelAnswer.TEXT
+        assert GRAPHICS not in row.answers
         assert row.answers[GUTTER] is LabelAnswer.LABEL
+        assert row.read is Reading.FIGURE
+
+
+def test_the_graphics_rule_answers_by_its_own_criteria() -> None:
+    """On the page with a second, uncaptioned chart under the right column (#1552), the
+    figure text gives that chart no labels, so the graphics pass asks its own rule, which
+    takes the three small labels inside it (#55) into its block."""
+    report = label_check(PAGES["two-figures"](ENDS["stop"]))
+
+    small = [row for row in report.rows if row.text.startswith("c")]
+    assert {row.text for row in small} == {"c0 c2", "c1"}
+    for row in small:
+        assert row.answers[GRAPHICS] is LabelAnswer.LABEL
         assert row.read is Reading.FIGURE
 
 

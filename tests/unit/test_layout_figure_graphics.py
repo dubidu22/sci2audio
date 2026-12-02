@@ -14,14 +14,21 @@ Each block is pinned as in `test_layout_figure_blocks`, a caption with the index
 block it names (`describes`).
 """
 
-from collections.abc import Callable
+import itertools
+from collections.abc import Callable, Iterator
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
-from test_layout import content, gutter_labels, line
+from test_layout import content, gutter_labels, gutter_page, line
 from test_layout_figure_blocks import ENDS, PAGES, summary
 
-from sci2audio.core import Box, Content, Drawing, Metadata, Page, Source, SourceFormat
+from sci2audio.core import Box, Content, Drawing, Metadata, Page, Picture, Source, SourceFormat
 from sci2audio.layout import build_document
+from sci2audio.layout import graphics as graphics_module
+from sci2audio.layout.graphics import _Item, _State
+
+PAPERS = Path(__file__).resolve().parents[2] / "tests" / "corpus" / "papers"
 
 
 def _columns(end: str) -> list:
@@ -401,3 +408,130 @@ def pinned(page: str, end: str) -> tuple[str, ...]:
 def test_the_document_build_makes_the_pinned_blocks(page: str, end: str) -> None:
     found = EVERY[page](ENDS[end])
     assert built(found, ENDS[end]) == pinned(page, end)
+
+
+# ---- the figure text's labels are the one answer where it gives any (#1599) ----------------
+
+
+def _ticks_on_it() -> list:
+    return [line(t, 244 + 28 * k, 200, 258 + 28 * k) for k, t in enumerate(("x", "10", "time"))]
+
+
+def _small_gutter_labels() -> list:
+    return [line(f"sg{k}", 238 + 20 * k, 200 + 10 * (k % 2), 254 + 20 * k, 8) for k in range(6)]
+
+
+def _chart(box: tuple[float, float, float, float], kind: str) -> tuple[tuple, tuple]:
+    """A second uncaptioned chart in the box: axes and three bars, a picture, or one drawing
+    behind its labels (D-840). Its drawings and its pictures."""
+    x0, y0, x1, y1 = box
+    if kind == "bars":
+        w = (x1 - x0) / 4
+        bars = (
+            Drawing(f"c-bar{k}", Box(x0 + w * k + 4, y0 + 10 + 8 * k, x0 + w * k + 14, y1))
+            for k in range(3)
+        )
+        axes = (Drawing("c-ax", Box(x0, y1 - 1, x1, y1)), Drawing("c-ay", Box(x0, y0, x0 + 1, y1)))
+        return (*axes, *bars), ()
+    if kind == "picture":
+        return (), (Picture("c-pic", Box(x0, y0, x1, y1)),)
+    return (Drawing("c-bg", Box(x0, y0, x1, y1)),), ()
+
+
+def _small(box: tuple[float, float, float, float], low: float = 6) -> list:
+    """Three small labels in the box, `low` under its top."""
+    x0, y0, x1, _ = box
+    w = (x1 - x0) / 3
+    return [
+        line(f"c{k}", x0 + 2 + w * k, y0 + low + 12 * (k % 2), x0 + 14 + w * k, 7) for k in range(3)
+    ]
+
+
+def _with_chart(end: str, middle: list, box: tuple, kind: str, narrowed: bool = False) -> Content:
+    """The #895 page with `middle` in its gutter and a second chart in `box`; `narrowed`, its
+    gutter figure drawn over the gutter's left part only (x 236 to 292)."""
+    page = gutter_page(end, middle)[0]
+    (first,) = page.pages
+    drawn, pictures = _chart(box, kind)
+    figure = (Drawing("fig", Box(236, 190, 292, 260)),) if narrowed else first.drawings
+    first = replace(first, drawings=(*figure, *drawn), pictures=pictures)
+    return replace(page, pages=(first,))
+
+
+def second_chart_pages() -> Iterator[tuple[str, Content]]:
+    """The #895 figure with labels the figure text gives (in the body size, ticks on it, or
+    set small), and a second uncaptioned chart with small labels inside it (bars, a picture,
+    or one drawing behind them): under the figure in the gutter, near enough to be drawn as
+    one figure with it or not, its labels near its top or low in it; above it; beside it in
+    the gutter; and far off under a column. Every end of the left column (`ENDS`)."""
+    firsts = {"labels": gutter_labels, "ticks": _ticks_on_it, "small": _small_gutter_labels}
+    for (first, labels), (end_name, end), kind in itertools.product(
+        firsts.items(), ENDS.items(), ("bars", "picture", "background")
+    ):
+        name = f"{first}/{kind}/{end_name}"
+        for gap in (0, 2, 5, 8, 10, 12, 16, 24, 40):
+            box = (236, 260 + gap, 360, 320 + gap)
+            yield f"under-{gap}/{name}", _with_chart(end, [*labels(), *_small(box)], box, kind)
+        for gap in (0, 2, 5, 8, 10, 12, 16, 24):
+            box = (236, 130 - gap, 360, 190 - gap)
+            yield f"above-{gap}/{name}", _with_chart(end, [*_small(box), *labels()], box, kind)
+        for gap in (0, 2, 6, 10, 14):
+            box = (292 + gap, 190, 360, 260)
+            left = [li for li in labels() if li.box and li.box.x1 <= 292]
+            page = _with_chart(end, [*left, *_small(box)], box, kind, narrowed=True)
+            yield f"beside-{gap}/{name}", page
+        for gap, low in itertools.product((-20, -5, 0, 2, 5, 8, 10), (40, 70, 100)):
+            box = (236, 260 + gap, 360, 390 + gap)
+            page = _with_chart(end, [*labels(), *_small(box, low)], box, kind)
+            yield f"under-tall-{gap}-{low}/{name}", page
+        for where, box in (
+            ("right-low", (380, 520, 520, 621)),
+            ("left-low", (80, 520, 220, 621)),
+            ("gutter-low", (236, 520, 360, 600)),
+        ):
+            yield f"{where}/{name}", _with_chart(end, [*labels(), *_small(box)], box, kind)
+
+
+@pytest.mark.slow
+def test_where_the_figure_text_gives_labels_the_small_labels_rule_adds_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1599: the graphics pass asks its own rule (small lines inside the figure's box,
+    #55) only of a figure the figure text gives no labels, which reads the same only if,
+    on a figure it gives labels, that rule takes no line it did not give. Searched, with
+    the rule asked as it was before (the given labels left out of it, D-840 judged on the
+    rest), over the figure pages here, pages with a second uncaptioned chart beside a gutter
+    figure, and the corpus papers. Slow: it reads the corpus."""
+    from sci2audio.extraction import extract_pdf
+
+    text, rule = graphics_module._text, graphics_module._labels
+    added: list[tuple[str, str]] = []
+    met = [0, 0]  # figures the figure text gives labels; of them, those with small lines
+    where = [""]
+
+    def watched(group: list[_Item], items: list[_Item], state: _State) -> list[_Item]:
+        given = {label for i in group for label in state.labels.get(i.id, ())}
+        if given:
+            met[0] += 1
+            met[1] += bool(rule(group, items, state))
+            rest = [i for i in items if i.id not in given]
+            added.extend((where[0], i.id) for i in rule(group, rest, state))
+        return text(group, items, state)
+
+    monkeypatch.setattr(graphics_module, "_text", watched)
+    papers = sorted(PAPERS.glob("*.pdf"))
+    for page, end in itertools.product(EVERY, ENDS):
+        where[0] = f"{page}/{end}"
+        build_document(EVERY[page](ENDS[end]))
+    for name, found in second_chart_pages():
+        where[0] = name
+        build_document(found)
+    for path in papers:
+        where[0] = path.name
+        build_document(extract_pdf(path))
+
+    assert added == []
+    assert len(papers) == 8
+    # the search meets labelled figures, and on some the rule finds small lines: all given
+    assert met[0] > 0
+    assert met[1] > 0
