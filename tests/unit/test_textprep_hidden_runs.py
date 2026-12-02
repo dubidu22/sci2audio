@@ -18,7 +18,6 @@ from sci2audio.core import (
     BlockKind,
     Content,
     Document,
-    Edit,
     EditKind,
     FurnitureRole,
     Page,
@@ -40,7 +39,7 @@ from sci2audio.textprep import (
     run_steps,
     spoken_text,
 )
-from sci2audio.textprep.furniture import QUOTED, edits_around, read_around, removed_span
+from sci2audio.textprep.furniture import QUOTED, removed_span
 
 EN = StepContext("en")
 HIDDEN = ("p", "span", "hidden")
@@ -255,14 +254,6 @@ def test_a_replacement_split_by_a_marker_is_read_once() -> None:
         (EditKind.REPLACE, "references 1 and 2"),
         (EditKind.REMOVE, ""),
     ]
-
-
-def test_an_insertion_is_put_back_where_it_stands_in_the_printed_text() -> None:
-    text, kept = read_around("ab13cd", [(2, 4)])
-    assert (text, kept) == ("abcd", [0, 1, 4, 5, 6])
-    inserts = [Edit(Span(0, at, at), EditKind.REPLACE, "r", "s", "X") for at in (2, 4)]
-    placed = edits_around(inserts, kept, [(2, 4)])
-    assert [(e.span.start, e.span.end, e.replacement) for e in placed] == [(4, 4, "X"), (6, 6, "X")]
 
 
 @pytest.mark.parametrize(

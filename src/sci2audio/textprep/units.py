@@ -247,7 +247,8 @@ class UnitStep(TextStep):
         edits = []
         for view in second_run(self.id, document, context).blocks():
             index, text = view.index, view.block.text
-            printed = view.standing_in(as_superscripts(text, exponents.get(index, ())))  # #576
+            # a raised exponent is read as printed, in superscripts (#576)
+            printed = view.standing_in(as_superscripts(text, exponents.get(index, ())))
             found = printed.edits(
                 lambda read, index=index: self._read(index, read, context.language)
             )

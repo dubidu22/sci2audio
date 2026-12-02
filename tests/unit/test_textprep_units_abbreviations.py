@@ -43,7 +43,6 @@ from sci2audio.textprep import (
     spoken_text,
     wording_for,
 )
-from sci2audio.textprep.notation import Candidate, edits_through_unread, through_unread
 from sci2audio.textprep.numbers_de import _NOUN_ENDINGS
 from sci2audio.textprep.units import _compiled
 from sci2audio.textprep.wordlists import (
@@ -805,59 +804,6 @@ def test_an_edit_behind_an_unread_character_is_mapped_onto_the_printed_text() ->
         (10, 13, " kilograms"),  # an unread character inside the unit is taken in
     ]
     assert all("\u00ad" not in e.reason and "\u200b" not in e.reason for e in edits)
-
-
-@pytest.mark.parametrize(
-    "edit",
-    [
-        Edit(Span(0, 0, 1), EditKind.REMOVE, "gone", "fake"),
-        Edit(Span(0, 1, 1), EditKind.PAUSE, "a breath", "fake"),
-    ],
-)
-def test_only_replace_edits_are_mapped_back_through_unread_characters(edit: Edit) -> None:
-    """#208: a remove or pause edit would come back as a remove of another
-    span, so the adapter refuses it instead (#159)."""
-    with pytest.raises(ValueError, match="only replace edits"):
-        edits_through_unread(0, "5\u00adkg", lambda read: [edit], "fake")
-
-
-def _whole(read: str) -> list[Candidate]:
-    """One candidate over the whole text it is given, so a test sees how it is mapped back."""
-    return [Candidate(0, len(read), "R", "why")]
-
-
-@pytest.mark.parametrize(
-    ("text", "unread", "pieces"),
-    [
-        # one range inside: the first piece keeps the replacement, the rest is removed (#445)
-        ("e.Xg.", [(2, 3)], [(0, 2, "R"), (3, 5, "")]),
-        ("aXbYc", [(1, 2), (3, 4)], [(0, 1, "R"), (2, 3, ""), (4, 5, "")]),
-        # overlapping or touching ranges are one: no empty piece between them
-        ("aXYb", [(1, 3), (2, 3)], [(0, 1, "R"), (3, 4, "")]),
-        ("aXYb", [(1, 2), (2, 3)], [(0, 1, "R"), (3, 4, "")]),
-        ("aXYb", [(1, 2), (1, 1), (2, 3)], [(0, 1, "R"), (3, 4, "")]),
-        ("ab", [(1, 1)], [(0, 2, "R")]),  # an empty range cuts nothing
-        ("aXbc", [(1, 2), (3, 3)], [(0, 1, "R"), (2, 4, "")]),
-        # a range at the start or the end lies outside the candidate, which is not cut
-        ("Xab", [(0, 1)], [(1, 3, "R")]),
-        ("abX", [(2, 3)], [(0, 2, "R")]),
-        # characters the Unicode step removes are taken in, not cut around (D-150)
-        ("a\u00adb", [], [(0, 3, "R")]),
-        ("a\u200bbXc", [(3, 4)], [(0, 3, "R"), (4, 5, "")]),
-    ],
-)
-def test_a_candidate_over_an_unread_range_is_cut_around_it(
-    text: str, unread: list[tuple[int, int]], pieces: list[tuple[int, int, str]]
-) -> None:
-    found = through_unread(text, _whole, unread)
-    assert [(c.start, c.end, c.replacement) for c in found] == pieces
-    assert {c.reason for c in found} == {"why"}
-
-
-def test_an_empty_candidate_is_kept_where_it_stands() -> None:
-    """A candidate that inserts (start == end) is mapped back, never dropped."""
-    found = through_unread("aXb", lambda read: [Candidate(1, 1, "R", "why")], [(1, 2)])
-    assert [(c.start, c.end, c.replacement) for c in found] == [(2, 2, "R")]
 
 
 def test_a_magnitude_after_a_raised_mass_number_is_no_thousand() -> None:

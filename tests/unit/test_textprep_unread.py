@@ -4,7 +4,10 @@ what each owning step proposes when run alone; the second-run tests check the li
 script through the runner."""
 # ruff: noqa: RUF001, RUF002 (the texts hold the accents and superscripts the steps read through)
 
+import ast
 from collections.abc import Callable, Iterator, Sequence
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from hypothesis import given
@@ -229,25 +232,41 @@ def test_the_citation_guess_asks_only_for_links_and_never_for_the_units_step() -
 
 
 @pytest.mark.parametrize(
-    "text",
+    ("text", "english", "german"),
     [
-        "It is 5 kg (Smith, 2019) > 3x here.",
-        "Weights of 3 kg (Lee et al., 2020; Roe, 2021) rose to 4 mg/kg.",
-        "See https://x.org/a (Smith, 2019), e.g. here [1, 2].",
-        "Es wiegt 5 kg (Müller u. a., 2019) z.B.(Müller, 2019)00X.",
+        ("It is 5 kg (Smith, 2019) > 3x here.", [(10, 24)], [(10, 24)]),
+        (
+            "Weights of 3 kg (Lee et al., 2020; Roe, 2021) rose to 4 mg/kg.",
+            [(15, 45)],
+            [(15, 45)],
+        ),
+        (
+            "See https://x.org/a (Smith, 2019), e.g. here [1, 2].",
+            [(20, 35), (44, 51)],
+            [(19, 33), (44, 51)],
+        ),
+        ("Es wiegt 5 kg (Müller u. a., 2019) z.B.(Müller, 2019)00X.", [], [(13, 34), (39, 53)]),
+        # read without the accents the Unicode step drops or joins, put back over them
+        (
+            "By Garc´ıa (´Marasovic, 2019) and (Lee´, 2020) here.",
+            [(10, 29), (33, 46)],
+            [(10, 29), (33, 46)],
+        ),
+        (
+            "See https://x.org/a´ (Smith, 2019) [1, 2] now.",
+            [(21, 35), (35, 41)],
+            [(20, 34), (34, 41)],
+        ),
     ],
 )
 def test_the_citation_guess_answers_through_the_module_without_asking_the_units_step(
-    text: str, clean_caches: None
+    text: str, english: list[tuple[int, int]], german: list[tuple[int, int]], clean_caches: None
 ) -> None:
     """Through the module the guess's questions are checked against its entry: a question
-    for the units step's readings would be refused."""
-    from sci2audio.textprep.citations import citation_removals
-
-    for language in ("en", "de"):
-        assert unread_in(Unread.CITATION_GUESS, text, language) == tuple(
-            citation_removals(text, language)
-        )
+    for the units step's readings would be refused. Its answers are those the citations
+    module gave before the module read the guess's text (#1521)."""
+    assert unread_in(Unread.CITATION_GUESS, text, "en") == tuple(english)
+    assert unread_in(Unread.CITATION_GUESS, text, "de") == tuple(german)
 
 
 @pytest.fixture
@@ -495,6 +514,55 @@ def test_no_edit_overlaps_a_cut_span_and_a_result_across_one_comes_back_in_piece
         assert (len(pieces) > 1) == crossed
 
 
+@pytest.mark.parametrize(
+    ("text", "cut", "made", "pieces"),
+    [
+        # one span inside: the first piece keeps the replacement, the rest is removed (#445)
+        ("e.Xg.", [(2, 3)], None, [(0, 2, "R"), (3, 5, "")]),
+        ("aXbYc", [(1, 2), (3, 4)], None, [(0, 1, "R"), (2, 3, ""), (4, 5, "")]),
+        # overlapping or touching spans are one: no empty piece between them
+        ("aXYb", [(1, 3), (2, 3)], None, [(0, 1, "R"), (3, 4, "")]),
+        ("aXYb", [(1, 2), (2, 3)], None, [(0, 1, "R"), (3, 4, "")]),
+        ("aXYb", [(1, 2), (1, 1), (2, 3)], None, [(0, 1, "R"), (3, 4, "")]),
+        ("ab", [(1, 1)], None, [(0, 2, "R")]),  # an empty span cuts nothing
+        ("aXbc", [(1, 2), (3, 3)], None, [(0, 1, "R"), (2, 4, "")]),
+        # a span at the start or the end lies outside the result, which is not cut
+        ("Xab", [(0, 1)], None, [(1, 3, "R")]),
+        ("abX", [(2, 3)], None, [(0, 2, "R")]),
+        # the clean-up characters are taken in, not cut around (D-150)
+        ("a­b", [], None, [(0, 3, "R")]),
+        ("a​bXc", [(3, 4)], None, [(0, 3, "R"), (4, 5, "")]),
+        # an insertion (an empty result) is put back where it stands in print, never dropped
+        ("aXb", [(1, 2)], [(1, 1)], [(2, 2, "R")]),
+        ("ab13cd", [(2, 4)], [(2, 2), (4, 4)], [(4, 4, "R"), (6, 6, "R")]),
+    ],
+)
+def test_a_result_is_put_back_in_the_pieces_beside_the_spans_it_crosses(
+    monkeypatch: pytest.MonkeyPatch,
+    text: str,
+    cut: list[tuple[int, int]],
+    made: list[tuple[int, int]] | None,
+    pieces: list[tuple[int, int, str]],
+) -> None:
+    """Where the view cuts a result, with the spans it cuts placed by hand as hidden runs: a
+    result over the whole text read, or the insertions `made`."""
+    real = readings._producers()
+    placed = {0: list(cut)}
+    fake = replace(real, hidden=lambda *_: placed, marks=lambda *_: ({}, placed, {}, {}))
+    monkeypatch.setattr(readings, "_producers", lambda: fake)
+    reads = (Read(Unread.HIDDEN_RUNS), Read(Unread.CLEAN_UP, regardless=True))
+    monkeypatch.setitem(readings._ROWS, "slashes", Row(reads=reads))
+    view = second_run("slashes", make_document([(BlockKind.PARAGRAPH, text)]), EN).block(0)
+
+    def rules(read: str) -> list[Edit]:
+        spans = made if made is not None else [(0, len(read))]
+        return [Edit(Span(0, s, e), EditKind.REPLACE, "why", "slashes", "R") for s, e in spans]
+
+    found = view.edits(rules)
+    assert [(e.span.start, e.span.end, e.replacement) for e in found] == pieces
+    assert {e.reason for e in found} == {"why"}
+
+
 # ---- agreement: each kind is what its own step removes ------------------------------------
 
 _TEXT = st.sampled_from(
@@ -726,29 +794,6 @@ def test_the_abbreviations_step_assembles_no_unread_spans_and_maps_no_positions(
     )
 
 
-# the names through which a step assembled other steps' unread spans or mapped its results
-# back before the view: the producers and the two families of helpers (#1515)
-PRODUCERS_AND_HELPERS = frozenset(
-    {
-        "sci2audio.textprep.characters.dropped_accents",
-        "sci2audio.textprep.characters.joined_accents",
-        "sci2audio.textprep.characters.unread_accents",
-        "sci2audio.textprep.citations.citation_removals",
-        "sci2audio.textprep.footnotes.marks_and_citations",
-        "sci2audio.textprep.footnotes.marks_by_kind",
-        "sci2audio.textprep.footnotes.unread_marks",
-        "sci2audio.textprep.furniture.edits_around",
-        "sci2audio.textprep.furniture.hidden_removals",
-        "sci2audio.textprep.furniture.read_around",
-        "sci2audio.textprep.furniture.unread_spans",
-        "sci2audio.textprep.links.link_removals",
-        "sci2audio.textprep.notation.edits_through_unread",
-        "sci2audio.textprep.notation.pieces_through_unread",
-        "sci2audio.textprep.notation.through_unread",
-    }
-)
-
-
 def _imported(module: str) -> tuple[set[str], set[str]]:
     """What a step module imports from other modules, at its top and inside its functions."""
     import ast
@@ -774,36 +819,116 @@ def _imported(module: str) -> tuple[set[str], set[str]]:
     return every, local
 
 
-# each step module that reads through the view, with what it may still import of the above
-READ_THROUGH_THE_VIEW = {
-    "units": set(),
-    "slashes": set(),
-    "hyphens": set(),
-    "links": set(),
-    "statistics": set(),
-    "statistics_de": set(),
-    "numbers": set(),
-    "numbers_de": set(),
-    "characters": set(),
-    "citations": {
-        # the citation guess is the citations step's own: it reads its texts so (#1510)
+# ---- the guard: unread spans are reached through the module only (#1515) -------------------
+
+# each step function the module reaches a kind of unread span through, from which that
+# step's own removals come too
+PRODUCERS = frozenset(
+    {
         "sci2audio.textprep.characters.dropped_accents",
         "sci2audio.textprep.characters.joined_accents",
-        "sci2audio.textprep.furniture.read_around",
+        "sci2audio.textprep.citations.citation_removals",
+        "sci2audio.textprep.footnotes.marks_by_kind",
+        "sci2audio.textprep.furniture.hidden_removals",
         "sci2audio.textprep.links.link_removals",
-        # its rules read a bracket's interval through the clean-up characters in any text,
-        # the guess's too (#208)
-        "sci2audio.textprep.notation.through_unread",
-    },
+    }
+)
+
+# (step module, producer of another step module) it may import, with the reason
+EXCEPTIONS = {
+    # #1112: whether an abbreviation before a link reads its full stop is asked of the links
+    # step's removals in a window after the abbreviation (`_Removals`, #253), a text no view
+    # hands the rules; the links step asks the abbreviations step's readings in turn
+    ("abbreviations", "sci2audio.textprep.links.link_removals"): "#1112",
 }
 
 
-@pytest.mark.parametrize("module", list(READ_THROUGH_THE_VIEW))
-def test_a_step_reading_through_the_view_imports_no_unread_spans_and_no_mapping_helper(
-    module: str,
-) -> None:
-    imported, _ = _imported(module)
-    assert imported & PRODUCERS_AND_HELPERS == READ_THROUGH_THE_VIEW[module]
+def test_the_guard_names_every_producer_the_module_reaches() -> None:
+    reached = readings._producers()
+    found = (reached.marks, reached.hidden, reached.dropped, reached.joined, reached.links)
+    assert {f"{f.__module__}.{f.__name__}" for f in (*found, reached.guess)} == PRODUCERS
+
+
+def _names_reached(source: str, package: str) -> set[str]:
+    """Every dotted name `source`, a module of `package`, imports (at its top or inside its
+    functions, absolute or relative) or reaches as an attribute of a module it imports."""
+    tree = ast.parse(source)
+    names: dict[str, str] = {}
+    reached: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            if node.level:
+                parts = package.split(".")
+                parts = parts[: len(parts) - (node.level - 1)]
+                module = ".".join([*parts, *([node.module] if node.module else [])])
+            for alias in node.names:
+                reached.add(f"{module}.{alias.name}")
+                names[alias.asname or alias.name] = f"{module}.{alias.name}"
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                reached.add(alias.name)
+                top = alias.name.split(".")[0]
+                names[alias.asname or top] = alias.name if alias.asname else top
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and (base := _dotted(node.value, names)):
+            reached.add(f"{base}.{node.attr}")
+    return reached
+
+
+def _dotted(node: ast.expr, names: dict[str, str]) -> str | None:
+    if isinstance(node, ast.Name):
+        return names.get(node.id)
+    if isinstance(node, ast.Attribute):
+        base = _dotted(node.value, names)
+        return None if base is None else f"{base}.{node.attr}"
+    return None
+
+
+def _producers_imported(source: str, module: str) -> set[str]:
+    """The producers of other step modules that the step module `module` reaches."""
+    return {
+        name
+        for name in _names_reached(source, "sci2audio.textprep")
+        if name in PRODUCERS and name.split(".")[2] != module
+    }
+
+
+def test_no_step_module_reaches_another_step_module_s_unread_span_producer() -> None:
+    """A step reads other steps' unread spans through the view (`readings`), whose table says
+    which it reads through; a producer imported directly would read past the table, the
+    seam #1515 closed. The one exception is named with its reason."""
+    from sci2audio import textprep
+
+    folder = Path(textprep.__file__).parent
+    modules = sorted(path for path in folder.glob("*.py") if path.stem != "readings")
+    assert len(modules) > 20
+    found = {
+        (path.stem, name)
+        for path in modules
+        for name in _producers_imported(path.read_text(encoding="utf-8"), path.stem)
+    }
+    assert found == set(EXCEPTIONS)
+
+
+@pytest.mark.parametrize(
+    ("source", "found"),
+    [
+        ("from sci2audio.textprep.links import link_removals\n", True),
+        ("from sci2audio.textprep.links import link_removals as spans\n", True),
+        ("def f():\n    from sci2audio.textprep.furniture import hidden_removals\n", True),
+        ("from .footnotes import marks_by_kind\n", True),
+        ("from . import footnotes\nfootnotes.marks_by_kind(d, c)\n", True),
+        ("from sci2audio.textprep import citations as c\nc.citation_removals\n", True),
+        ("import sci2audio.textprep.links as found\nfound.link_removals\n", True),
+        ("import sci2audio\nsci2audio.textprep.links.link_removals\n", True),
+        ("from sci2audio.textprep.links import find_links\n", False),
+        ("from sci2audio.textprep.readings import unread_in\n", False),
+        ("from sci2audio.textprep.characters import dropped_accents\n", False),  # its own
+    ],
+)
+def test_the_guard_sees_each_form_of_reaching_a_producer(source: str, found: bool) -> None:
+    assert bool(_producers_imported(source, "characters")) is found
 
 
 @pytest.mark.parametrize("module", ["units", "characters"])
@@ -864,26 +989,75 @@ def test_a_view_cuts_its_kinds_but_not_the_clean_up_characters_it_absorbs() -> N
     assert view.through("editions").cut() == tuple(sorted([*links, *runs]))
 
 
-def test_the_citations_step_cuts_a_citation_once_around_a_hidden_run_holding_a_mark() -> None:
+_NOTEREF = ("hidden", "sup", "role:doc-noteref", "link:b1l0")
+
+
+@pytest.mark.parametrize(
+    ("text", "tags", "run", "pieces"),
+    [
+        # the mark inside the run, " [x]1"
+        (
+            "Noise matters (Smith, [x]1 2019) here.",
+            [(22, 25, "hidden"), (25, 26, _NOTEREF), (26, 27, "hidden")],
+            (21, 26),
+            [(13, 21), (26, 32)],
+        ),
+        # the mark at the run's start, "1[x]": cut apart from the run, the citation's second
+        # piece would start inside it
+        (
+            "Noise matters (Smith,1[x] 2019) here.",
+            [(21, 22, _NOTEREF), (22, 25, "hidden")],
+            (21, 25),
+            [(13, 21), (25, 31)],
+        ),
+    ],
+    ids=["inside", "at the start"],
+)
+def test_the_citations_step_cuts_a_citation_once_around_a_hidden_run_holding_a_mark(
+    text: str,
+    tags: list[tuple[int, int, str | tuple[str, ...]]],
+    run: tuple[int, int],
+    pieces: list[tuple[int, int]],
+) -> None:
     """#341: the footnote mark inside the hidden run goes with that run, in the module's view
     of the step, and the citation comes back in the pieces beside the run."""
-    text = "Noise matters (Smith, [x]1 2019) here."
-    hidden = text.index("[x]")
     document = make_document(
         [(BlockKind.PARAGRAPH, text), Block(BlockKind.FOOTNOTE, "1 A note.", label="1")],
-        tags={
-            0: [
-                (hidden, hidden + 3, "hidden"),
-                (hidden + 3, hidden + 4, ("hidden", "sup", "role:doc-noteref", "link:b1l0")),
-                (hidden + 4, hidden + 5, "hidden"),
-            ]
-        },
+        tags={0: tags},
     )
     view = second_run("citations", document, EN).block(0)
-    assert view.unread(Unread.HIDDEN_RUNS) == ((21, 26),)  # " [x]1", the mark inside
+    assert view.unread(Unread.HIDDEN_RUNS) == (run,)
     assert view.unread(Unread.FOOTNOTE_MARKS) == ()
     assert view.read == "Noise matters (Smith, 2019) here."
     assert [(e.span, e.kind) for e in STEPS["citations"].find(document, EN)] == [
-        (Span(0, 13, 21), EditKind.REMOVE),
-        (Span(0, 26, 32), EditKind.REMOVE),
+        (Span(0, start, end), EditKind.REMOVE) for start, end in pieces
     ]
+
+
+def test_a_view_finds_the_hidden_runs_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The links step's row reads the hidden runs alone, which are found without the marks;
+    a row reading the marks too finds the hidden runs with them, once."""
+    from sci2audio.textprep import furniture
+
+    found = []
+    real = furniture.HiddenRunStep.find
+
+    def counted(step: object, document: Document, context: StepContext) -> list[Edit]:
+        found.append(document)
+        return real(step, document, context)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(furniture.HiddenRunStep, "find", counted)
+    document = make_document(
+        [(BlockKind.PARAGRAPH, "Noise matters (Smith, [x] 2019) at https://x.org/a here.")],
+        tags={0: [(22, 25, "hidden")]},
+    )
+    for step in ("citations", "links", "statistics"):
+        found.clear()
+        STEPS[step].find(document, EN)
+        assert len(found) == 1, step
+
+
+def test_a_view_hands_out_where_its_characters_stand_as_a_tuple() -> None:
+    view = second_run("citations", PAPER, EN).block(0)
+    assert isinstance(view.kept, tuple)
+    assert view.kept == tuple(range(len(PAPER.blocks[0].text) + 1))
