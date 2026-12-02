@@ -649,6 +649,7 @@ class SecondRun:
         self.document = document
         self.context = context
         self._whole: dict[str, dict[int, tuple[tuple[int, int], ...]]] | None = None
+        self._hidden: dict[int, tuple[tuple[int, int], ...]] | None = None
         self._regardless: dict[str, dict[int, tuple[tuple[int, int], ...]]] = {}
 
     def blocks(self) -> Iterator[BlockView]:
@@ -674,6 +675,13 @@ class SecondRun:
                 context = replace(self.context, switched_off=switched_off)
                 self._regardless[kind] = _whole_document(self.document, context)[kind]
             return MappingProxyType(self._regardless[kind])
+        if self._whole is None and kind is Unread.HIDDEN_RUNS:
+            # the hidden runs alone, which the links step reads through, need none of the
+            # marks and superscript citations found with them
+            if self._hidden is None:
+                found = _producers().hidden(self.document, self.context)
+                self._hidden = {index: tuple(spans) for index, spans in found.items()}
+            return MappingProxyType(self._hidden)
         if self._whole is None:
             self._whole = _whole_document(self.document, self.context)
         return MappingProxyType(self._whole[kind])
@@ -730,6 +738,14 @@ class BlockView:
             raise UnreadError(f'the view of "{self._run.step}" reads through no "{kind}"')
         return tuple(self._here().by_kind[kind])
 
+    def cut(self) -> tuple[tuple[int, int], ...]:
+        """The spans of every kind this view cuts results around, on the printed text, in
+        order: what a step's stand-in for the block leaves as printed, as a second run no
+        longer sees it (a raised mark is no power, #576)."""
+        if self._made_here is not None:
+            return tuple(self._made_here.cut)
+        return tuple(sorted(self._spans(self._entries()).cut))  # without reading the text
+
     def takes(self, step: str, pieces: Iterable[Edit]) -> bool:
         """True if what `step` removes, found in that step's own view of this block, claims
         the text of any of `pieces` as the runner judges it: an overlap, or the same
@@ -739,7 +755,7 @@ class BlockView:
             raise UnreadError(f'the row of "{self._run.step}" names no view of "{step}"')
         if step not in self._removed_by:
             other = BlockView(self._run, self.index, self.block.text, None)
-            found = other._made((*rows()[step].reads, asked)).by_kind[asked.kind]
+            found = other._spans((*rows()[step].reads, asked)).by_kind[asked.kind]
             self._removed_by[step] = tuple(found)
         removed = self._removed_by[step]
         return any(_claims(span, piece.span) for piece in pieces for span in removed)
@@ -754,6 +770,18 @@ class BlockView:
         return self._made_here
 
     def _made(self, entries: Sequence[Read]) -> _Made:
+        text = self.printed
+        spans = self._spans(entries)
+        skipped = frozenset(at for start, end in spans.removed for at in range(start, end))
+        kept = _kept(text, skipped, spans.absorb)
+        found: dict[str, Iterable[tuple[int, int]]] = dict(spans.by_kind)
+        if spans.absorb:
+            found[Unread.CLEAN_UP] = _LeftOut(len(text), kept, skipped)
+        read = "".join(text[at] for at in kept)
+        accent_at = {end: start for start, end in spans.joined}
+        return _Made(read, [*kept, len(text)], sorted(spans.cut), accent_at, found)
+
+    def _spans(self, entries: Sequence[Read]) -> _Spans:
         run, text = self._run, self.printed
         context = run.context
         removed: list[tuple[int, int]] = []
@@ -795,14 +823,20 @@ class BlockView:
                 cut += spans
             elif kind.placement is Placement.WITH_LETTER:
                 joined += spans
-        skipped = frozenset(at for start, end in removed for at in range(start, end))
-        kept = _kept(text, skipped, absorb)
-        found: dict[str, Iterable[tuple[int, int]]] = dict(by_kind)
-        if absorb:
-            found[Unread.CLEAN_UP] = _LeftOut(len(text), kept, skipped)
-        read = "".join(text[at] for at in kept)
-        accent_at = {end: start for start, end in joined}
-        return _Made(read, [*kept, len(text)], sorted(cut), accent_at, found)
+        return _Spans(removed, cut, joined, by_kind, absorb)
+
+
+@dataclass(frozen=True)
+class _Spans:
+    """The unread spans of a view's kinds on the printed text, before its text is read: all
+    it leaves out, those it cuts results around, the accents that go with the letter after
+    them, the spans of each kind, and whether it absorbs the clean-up characters."""
+
+    removed: Sequence[tuple[int, int]]
+    cut: Sequence[tuple[int, int]]
+    joined: Sequence[tuple[int, int]]
+    by_kind: Mapping[str, Sequence[tuple[int, int]]]
+    absorb: bool
 
 
 @dataclass(frozen=True)
@@ -960,6 +994,7 @@ def _whole_document(
 class _Producers:
     prose: Callable[[Block, StepContext], bool]
     marks: Callable[[Document, StepContext], tuple[dict[int, list[tuple[int, int]]], ...]]
+    hidden: Callable[[Document, StepContext], dict[int, list[tuple[int, int]]]]
     dropped: Callable[[str, str], list[tuple[int, int]]]
     joined: Callable[[str, str], list[tuple[int, int]]]
     links: Callable[[str, BlockKind, str, str], list[tuple[int, int]]]
@@ -973,11 +1008,12 @@ class _Producers:
 def _producers() -> _Producers:
     # the step modules import this one: the finders of unread spans are reached once every
     # step module is loaded, as the readings' are (`_finders`)
-    from sci2audio.textprep import characters, citations, footnotes, links, placeholders
+    from sci2audio.textprep import characters, citations, footnotes, furniture, links, placeholders
 
     return _Producers(
         prose=placeholders.read_as_prose,
         marks=footnotes.marks_by_kind,
+        hidden=furniture.hidden_removals,
         dropped=characters.dropped_accents,
         joined=characters.joined_accents,
         links=links.link_removals,

@@ -400,8 +400,14 @@ def test_the_kinds_rules_ask_about_in_a_text_are_what_they_asked_before() -> Non
             text = block.text
             if not text.strip() or len(text) > 2000:
                 continue
-            assert unread_in(Unread.LINKS, text, tag) == characters._links(text, tag)
-            assert unread_in(Unread.CITATION_GUESS, text, tag) == characters._citations(text, tag)
+            # the Unicode step's own caches of them before the view (`characters._links`,
+            # `characters._citations`)
+            assert unread_in(Unread.LINKS, text, tag) == tuple(
+                link_removals(text, BlockKind.PARAGRAPH, "", tag)
+            )
+            assert unread_in(Unread.CITATION_GUESS, text, tag) == tuple(
+                citations.citation_removals(text, tag)
+            )
             # the units step's own cache of it before the view (`units._citation_removals`)
             assert unread_in(Unread.CITATION_GUESS, text, "en") == tuple(
                 citations.citation_removals(text, "en")

@@ -782,6 +782,9 @@ READ_THROUGH_THE_VIEW = {
     "links": set(),
     "statistics": set(),
     "statistics_de": set(),
+    "numbers": set(),
+    "numbers_de": set(),
+    "characters": set(),
 }
 
 
@@ -793,10 +796,14 @@ def test_a_step_reading_through_the_view_imports_no_unread_spans_and_no_mapping_
     assert imported & PRODUCERS_AND_HELPERS == READ_THROUGH_THE_VIEW[module]
 
 
-def test_the_units_step_imports_no_step_module_inside_its_functions() -> None:
-    """It asked where the citations step removes text through a function-local import of
-    that step and a cache of its own; the module answers that now."""
-    _, local = _imported("units")
+@pytest.mark.parametrize("module", ["units", "characters"])
+def test_a_step_asking_where_others_remove_text_imports_no_step_module_inside_its_functions(
+    module: str,
+) -> None:
+    """The units step asked where the citations step removes text, the Unicode step where
+    the links and citations steps do, through function-local imports of those steps and
+    caches of their own; the module answers both now (#1517, #1519)."""
+    _, local = _imported(module)
     assert {name for name in local if name.startswith("sci2audio.textprep.")} == set()
 
 
@@ -830,3 +837,18 @@ def test_the_units_step_reads_through_its_row(monkeypatch: pytest.MonkeyPatch) -
     ]
     monkeypatch.setitem(readings._ROWS, "units", Row(reads=(Read(Unread.CLEAN_UP),)))
     assert step.find(document, EN) == []
+
+
+def test_a_view_cuts_its_kinds_but_not_the_clean_up_characters_it_absorbs() -> None:
+    """A step writing a stand-in for a block leaves what the view cuts as printed (#576); the
+    numbers step's set `editions` cuts the links too (D-812)."""
+    text = "Data at https://x.org/a (1988/2019) [x] at 153\u200b/150."
+    hidden = text.index("[x]")
+    document = make_document(
+        [(BlockKind.PARAGRAPH, text)], tags={0: [(hidden, hidden + 3, "hidden")]}
+    )
+    view = next(second_run("numbers", document, EN).blocks())
+    runs = unread_spans(Unread.HIDDEN_RUNS, document, EN)[0]
+    assert view.cut() == runs == ((hidden - 1, hidden + 3),)  # with the space before it
+    links = unread_spans(Unread.LINKS, document, EN)[0]
+    assert view.through("editions").cut() == tuple(sorted([*links, *runs]))
