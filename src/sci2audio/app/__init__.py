@@ -16,6 +16,7 @@ from sci2audio.app.audio import (
     PlannedChunk,
     SkippedUtterance,
     kept_settings,
+    kept_settings_or_own,
     plan_audio,
     run_audio_job,
 )
@@ -122,6 +123,7 @@ __all__ = [
     "find_chapters",
     "is_reference_title",
     "kept_settings",
+    "kept_settings_or_own",
     "kokoro_voice",
     "language_warning",
     "load_settings",

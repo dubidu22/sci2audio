@@ -66,13 +66,11 @@ from sci2audio.app.job import (
     JobError,
     OutputExistsError,
     Phase,
-    SettingsChangedError,
     UnreadableTextError,
     check_folders,
     check_readable,
     json_text,
     read_document,
-    settings_changes,
     settings_data,
 )
 from sci2audio.app.lock import work_folder_lock
@@ -81,12 +79,12 @@ from sci2audio.app.playable import (
     PlayableChapter,
     RecordedFile,
     read_record,
-    settings_key,
     write_record,
     write_spoken,
 )
 from sci2audio.app.readability import stop_message, unreadable
 from sci2audio.app.report import Pages
+from sci2audio.app.reuse import EARLIER_VERSION, MadeWith
 from sci2audio.app.script import ScriptResult, prepare_script, speakable
 from sci2audio.app.settings import JobSettings
 from sci2audio.app.voice import VoiceSource
@@ -114,7 +112,6 @@ from sci2audio.output.ffmpeg import LOCAL_ONLY
 from sci2audio.textprep import (
     BUILT_IN_STEPS,
     DEFAULT_MAX_CHARS,
-    Category,
     TextStep,
     Utterance,
 )
@@ -686,9 +683,8 @@ def run_audio_job(
                 "run the voice download for that language"
             )
         book = book_info(document)
-        made = _made(settings, voice, voice_id, output_settings, book)
-        # the chapter choice is not part of the key: adding chapters keeps the settings (#726)
-        key = settings_key(made)
+        made = MadeWith.for_run(settings, voice, voice_id, output_settings, book)
+        key = made.key
         chosen, ignored = selected(find_chapters(document), settings.chapters)
         order = "book" if list(chosen) == sorted(chosen) else "chosen"
         owned = record.owned(out_folder) if record is not None else set()
@@ -730,7 +726,7 @@ def run_audio_job(
             work,
             out_folder,
             book_plan,
-            ChapterRecord(False, key, book_plan.order, order=order, made=made),
+            ChapterRecord(False, key, book_plan.order, order=order, made=made.raw),
             found_files,
             run,
             overwrite,
@@ -896,8 +892,9 @@ def _same_book(record: ChapterRecord, book: BookInfo, out_folder: Path) -> bool:
     """True if the chapter record is of this book (its title and authors). A version 1
     record keeps no book details, but its files carry the book's name, as this job's
     would: `<book> - NN <title>.mp3`, `<book>.readalong.json`, `<book>.m4b`."""
-    if record.made is not None:
-        return list(record.made.get("book", [])[:2]) == [book.title, list(book.authors)]
+    same = MadeWith.of(record).same_book(book)
+    if same is not None:
+        return same
     named = audiobook_targets(out_folder, book.title, [book.title], OutputSettings())
     base = named.readalong.name.removesuffix(".readalong.json")
     files = [*record.book, *record.pending, *(f for c in record.chapters for f in c.files)]
@@ -917,6 +914,18 @@ def kept_settings(work: Path, settings: JobSettings) -> JobSettings:
         return settings
     kept, _, _ = _kept(record, settings, None, ())
     return kept
+
+
+def kept_settings_or_own(work: Path, settings: JobSettings) -> JobSettings:
+    """`settings` with the language, voice, categories switched off and plugins the
+    project's chapters were made with, as far as the working folder's record holds them;
+    never refuses (`MadeWith.kept_or_own`). What the web notes an audiobook is made with
+    before its job ends (#726); the job itself keeps the settings with `kept_settings`'
+    refusals."""
+    record = read_record(work)
+    if record is None or not record.chapters:
+        return settings
+    return MadeWith.of(record).kept_or_own(settings)
 
 
 def finished_audiobook(
@@ -940,7 +949,7 @@ def finished_audiobook(
     write only the script (#115)."""
     with work_folder_lock(work):
         record = read_record(work)
-        if record is None or not record.complete or record.made is None:
+        if record is None or not record.complete or not MadeWith.of(record).known:
             return None
         if keep_settings:
             settings, output_settings, steps = _kept(record, settings, output_settings, steps)
@@ -952,8 +961,8 @@ def finished_audiobook(
             return None
         output_settings = replace(output_settings or JOB_OUTPUT, subtitles=settings.subtitles)
         voice_id = voice.voice_for(settings.voice, document.language)
-        made = _made(settings, voice, voice_id, output_settings, book)
-        if record.settings != settings_key(made):
+        made = MadeWith.for_run(settings, voice, voice_id, output_settings, book)
+        if record.settings != made.key:
             return None
         vouched = {
             *(f.name for f in record.book),
@@ -1063,22 +1072,6 @@ def _skipped_keys(work: Path, plan: _BookPlan) -> set[str]:
     }
 
 
-def _made(
-    settings: JobSettings,
-    voice: VoiceSource,
-    voice_id: str,
-    output_settings: OutputSettings,
-    book: BookInfo,
-) -> dict[str, Any]:
-    """What a job's chapters are made with, as their record keeps it."""
-    return {
-        "settings": {k: v for k, v in settings_data(settings).items() if k != "chapters"},
-        "voice": [voice.engine, voice.version_of(voice_id), voice_id],
-        "output": dataclasses.asdict(output_settings),
-        "book": [book.title, list(book.authors), book.language],
-    }
-
-
 def _kept(
     record: ChapterRecord | None,
     settings: JobSettings,
@@ -1090,30 +1083,7 @@ def _kept(
     no chapters made keeps nothing: the job's own settings."""
     if record is None or not record.chapters:
         return settings, output_settings, steps
-    if record.made is None:  # a version 1 record holds only their hash
-        raise OutputExistsError(
-            "the chapters made so far were made by an earlier version of sci2audio, which "
-            "did not keep their settings; choose to replace them"
-        )
-    data, output = record.made["settings"], record.made["output"]
-    try:
-        kept = JobSettings(
-            language=data["language"],
-            switched_off=frozenset(Category(c) for c in data["switched_off"]),
-            chapters=settings.chapters,
-            voice=data["voice"],
-            speed=data["speed"],
-            letter_pace=data["letter_pace"],
-            subtitles=output["subtitles"],
-            plugins=data.get("plugins", True),
-            output_folder=settings.output_folder,
-        )
-        kept_output = OutputSettings(**output)
-    except (KeyError, TypeError, ValueError) as error:
-        raise OutputExistsError(
-            "the settings the chapters made so far were made with cannot be read; "
-            "choose to replace them"
-        ) from error
+    kept, kept_output = MadeWith.of(record).kept_settings(settings)
     if not kept.plugins:  # as the runner leaves them out (#667)
         steps = tuple(step for step in steps if getattr(step, "plugin", None) is None)
     return kept, kept_output, steps
@@ -1123,7 +1093,7 @@ def _adding(
     record: ChapterRecord | None,
     owned: Collection[str],
     key: str,
-    made: dict[str, Any],
+    made: MadeWith,
     chosen: Sequence[int],
     order: str,
     overwrite: bool,
@@ -1145,18 +1115,16 @@ def _adding(
     }
     if not generated:
         return None
-    if record.made is None:
-        raise OutputExistsError(
-            "the chapters made so far were made by an earlier version of sci2audio, which "
-            "did not keep their settings; choose to replace them"
-        )
+    earlier = MadeWith.of(record)
+    if not earlier.known:
+        raise OutputExistsError(EARLIER_VERSION)
     if record.settings != key:
         if kept:
-            changes = "; ".join(settings_changes(record.made, made))
+            changes = "; ".join(earlier.changes(made))
             raise OutputExistsError(
                 f"the chapters made so far cannot be matched: {changes}; choose to replace them"
             )
-        raise SettingsChangedError(record.made, made)
+        raise earlier.settings_changed(made)
     if record.order == "chosen" or order == "chosen":
         if tuple(chosen) != record.planned:
             raise OutputExistsError(

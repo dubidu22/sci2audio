@@ -50,11 +50,10 @@ from sci2audio.app import (
     UnreadableTextError,
     VoiceSource,
     find_chapters,
+    kept_settings_or_own,
 )
 from sci2audio.app import UnsupportedFileError as AppUnsupportedFileError
-from sci2audio.app.playable import read_record
 from sci2audio.output import BookKind, Ffmpeg, book_subtitles
-from sci2audio.textprep import Category
 from sci2audio.voices import (
     DownloadError,
     DownloadPlan,
@@ -181,7 +180,7 @@ def audio_work(
             raise JobError(str(error)) from error
         noted = False
         standing: frozenset[int] | None = None
-        made_with = _kept_settings(document, settings) if keep_settings else settings
+        made_with = kept_settings_or_own(document.folder, settings) if keep_settings else settings
         try:
             # chapters added before the place the person listened to move it (#726)
             _keep_position_by_chapter(document, folder, positions)
@@ -363,26 +362,6 @@ def _note_made(
         write_record(document.folder, document.id, folder, made)
     except (OSError, PlayerError) as error:
         logger.warning("could not note what the audiobook is made with: %s", error)
-
-
-def _kept_settings(document: StoredDocument, settings: JobSettings) -> JobSettings:
-    """The settings the project's chapters were made with, as far as the web's record of
-    them needs (`Made`: the voice, the categories switched off, the plugins), for a job that
-    keeps them (#726); `settings` when the chapter record does not hold them."""
-    record = read_record(document.folder)
-    if record is None or record.made is None or not record.chapters:
-        return settings
-    try:
-        data = record.made["settings"]
-        return replace(
-            settings,
-            language=data["language"],
-            voice=data["voice"],
-            switched_off=frozenset(Category(c) for c in data["switched_off"]),
-            plugins=data.get("plugins", True),
-        )
-    except (KeyError, TypeError, ValueError):
-        return settings
 
 
 def _keep_position_by_chapter(

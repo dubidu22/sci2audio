@@ -38,6 +38,7 @@ from sci2audio.app.playable import (
     read_spoken,
     write_record,
 )
+from sci2audio.app.reuse import MadeWith
 from sci2audio.output import (
     BookChapter,
     BookInfo,
@@ -121,12 +122,13 @@ def build_book(
         record = read_record(work)
         if record is None or not record.chapters:
             raise JobError("no chapter of this audiobook is made yet; make its chapters first")
-        if record.made is None:
+        made_with = MadeWith.of(record)
+        if not made_with.known:
             raise JobError(
                 "the chapters were made by an earlier version of sci2audio, which did not "
                 "keep what the whole audiobook is built from; make the chapters again"
             )
-        book, settings = _book(work, record)
+        book, settings = _book(work, made_with)
         chapters, unavailable = _chapters(work, record)
         made = {c.index for c in record.chapters}
         missing = tuple(i for i in record.planned if i not in made)
@@ -168,16 +170,12 @@ def build_book(
         return built
 
 
-def _book(work: Path, record: ChapterRecord) -> tuple[BookInfo, OutputSettings]:
-    """The book's details and output settings the chapters were made with."""
-    assert record.made is not None  # noqa: S101 (checked by the caller)
+def _book(work: Path, made_with: MadeWith) -> tuple[BookInfo, OutputSettings]:
+    """The book's details, with the cover the job wrote, and the output settings the
+    chapters were made with."""
     try:
-        title, authors, language = record.made["book"]
-        settings = OutputSettings(**record.made["output"])
-        book = BookInfo(
-            title=str(title), authors=tuple(str(a) for a in authors), language=str(language)
-        )
-    except (KeyError, TypeError, ValueError) as error:
+        book, settings = made_with.book_details()
+    except ValueError as error:
         raise JobError(
             "the chapter record of this audiobook cannot be read; make the chapters again"
         ) from error
