@@ -212,7 +212,12 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.5; width: 100%; }
 input::placeholder, textarea::placeholder { color: var(--pencil); }
 input#output-folder, input#settings-folder { width: 100%; }
 input, select, textarea { max-width: 100%; min-width: 0; }
-input[type="checkbox"] { width: 18px; height: 18px; vertical-align: middle; margin: 0 8px 0 0; accent-color: var(--cobalt); }
+/* flex: none, so a row that is short of room wraps its text and leaves the box square (#1611) */
+input[type="checkbox"] { width: 18px; height: 18px; flex: none; vertical-align: middle; margin: 0 8px 0 0; accent-color: var(--cobalt); }
+/* a checkbox or switch and its label are one pointer target, 24 px high (#1611, WCAG 2.5.8):
+   the label's box grows by its padding, and the margin takes it back where the label is a
+   box of its own, so no line of text moves and the drawn control keeps its size */
+label:has(> input[type="checkbox"]), :has(> input[type="checkbox"]) label[for] { padding-block: 4px; margin-block: -4px; }
 /* a slider's box is a pointer target 24 px high (#1588, WCAG 2.5.8); its track stays thin */
 input[type="range"] { width: 16rem; max-width: 70%; height: 24px; accent-color: var(--ink); }
 /* a switch: a 36 x 20 pill, cobalt when on (quote blue in dark) */

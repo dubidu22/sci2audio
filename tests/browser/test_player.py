@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 import pdf_maker
 from pdf_maker import Rect, Text, make_pdf
@@ -752,3 +753,54 @@ def test_every_slider_is_a_target_24_px_high(signed_in: Page, live: Live) -> Non
         page.goto(live.url + path)
         assert page.evaluate(heights), f"{path} has a speed slider"
         assert all(height >= 24 for height in page.evaluate(heights)), path
+
+
+def test_every_checkbox_and_switch_is_a_target_24_px_high(signed_in: Page, live: Live) -> None:
+    """#1611 (WCAG 2.2, SC 2.5.8): a checkbox is drawn 18 px high and a switch 20 px, and
+    their label rows were 19 to 23 px, so each leaned on the criterion's spacing exception,
+    which "Keep the audiobook files" in a library row's remove form did not meet. A control
+    and its label are one target: that target is 24 px high and wide on every page, and what
+    is drawn keeps its size. axe does not report it."""
+    page = signed_in
+    document = make_audiobook(page, live)
+    targets = """() => [...document.querySelectorAll('input[type=checkbox]')]
+        .filter((input) => input.getBoundingClientRect().width > 0)
+        .map((input) => {
+            const label = input.closest('label')
+                || document.querySelector(`label[for="${CSS.escape(input.id)}"]`);
+            const boxes = [input, label].filter(Boolean).map((e) => e.getBoundingClientRect());
+            const [top, bottom] = [Math.min(...boxes.map((b) => b.top)),
+                                   Math.max(...boxes.map((b) => b.bottom))];
+            const [left, right] = [Math.min(...boxes.map((b) => b.left)),
+                                   Math.max(...boxes.map((b) => b.right))];
+            return {id: input.id, labelled: Boolean(label), switch: input.matches('.switch'),
+                    drawn: [boxes[0].width, boxes[0].height],
+                    width: right - left, height: bottom - top};
+        })"""
+
+    def measured(path: str, least: int) -> list[dict[str, Any]]:
+        found = page.evaluate(targets)
+        assert len(found) >= least, f"{path}: {found}"
+        for target in found:
+            assert target["labelled"], f"{path}: {target}"
+            assert target["height"] >= 24, f"{path}: {target}"
+            assert target["width"] >= 24, f"{path}: {target}"
+            drawn = [36, 20] if target["switch"] else [18, 18]
+            assert target["drawn"] == drawn, f"{path}: {target}"
+        return found
+
+    measured("listen", 1)  # "Scroll with the reading"
+    page.goto(f"{live.url}/documents/{document}")
+    found = measured("prepare", 4)  # the chapters, the kinds of change, the subtitles
+    assert {"subtitles"} <= {target["id"] for target in found}
+    page.goto(f"{live.url}/settings")
+    measured("settings", 4)
+    page.goto(live.url)
+    page.locator("details.remove summary").first.click()
+    keep = page.locator(f"#remove-keep-{document}")
+    expect(keep).to_be_visible()
+    measured("library", 1)
+    # the label is part of the target: a click on its words toggles the box
+    was = keep.is_checked()
+    page.get_by_text("Keep the audiobook files").first.click()
+    assert keep.is_checked() != was
