@@ -1,6 +1,7 @@
 """The made-with record read through one typed view (#1526): the raw data stays what is
 hashed and written back, and every answer is the one the readers it replaced gave. And the
-whole-book judgement over plain values (#1527), each refusal in today's words."""
+judgements over plain values: the whole book (#1527), the files in a run's way and each
+chapter (#1528), each refusal in today's words."""
 
 from __future__ import annotations
 
@@ -28,7 +29,19 @@ from sci2audio.app.playable import (
     read_record,
     write_record,
 )
-from sci2audio.app.reuse import BookVerdict, MadeWith, WholeBook, judge_whole_book, reading_order
+from sci2audio.app.reuse import (
+    BookVerdict,
+    ChapterJudgement,
+    ChapterVerdict,
+    MadeWith,
+    PlannedChapter,
+    WholeBook,
+    judge_chapters,
+    judge_existing_files,
+    judge_whole_book,
+    kept_files,
+    reading_order,
+)
 from sci2audio.output import BookInfo, OutputSettings
 from sci2audio.textprep import Category
 
@@ -632,3 +645,406 @@ def test_a_chapter_counts_as_made_only_with_every_file_of_it_still_the_jobs_own(
     assert judge(record, (0, 1), owned={mp3, srt}) == add(0, 1)
     assert judge(record, (0, 1), owned={mp3}) == FINISHED
     assert judge(record, (0, 1), owned={srt}, run=OTHER_RUN) == FINISHED
+
+
+# ---- the files a run keeps, and those in its way (#1528) ------------------------------------
+
+OWNED = frozenset({"book - 01 Alpha.mp3", "book.readalong.json"})
+ANOTHER_BOOKS = "b" * 64  # the settings key of another book's chapters
+
+
+@pytest.mark.parametrize(
+    ("record", "verdict", "run", "expected"),
+    [
+        (None, BookVerdict.FRESH, THIS_RUN, frozenset()),
+        (None, BookVerdict.REPLACE, THIS_RUN, frozenset()),
+        # another book's record: its settings are never this run's
+        (replace(earlier((0,)), settings=ANOTHER_BOOKS), BookVerdict.FRESH, THIS_RUN, frozenset()),
+        # ... unless a hand made it so; then only a finished one's files are not kept
+        (earlier((0,)), BookVerdict.FRESH, THIS_RUN, frozenset()),
+        (earlier((0,), complete=False), BookVerdict.FRESH, THIS_RUN, OWNED),
+        # made with other settings: nothing is the run's own, even when it replaces them all
+        (earlier((0,)), BookVerdict.REPLACE, OTHER_RUN, frozenset()),
+        (earlier((0,), complete=False), BookVerdict.RESUME, OTHER_RUN, frozenset()),
+        (earlier((0,)), BookVerdict.FINISHED, OTHER_RUN, frozenset()),
+        # an unfinished run: its files are the run's own
+        (earlier((0,), complete=False), BookVerdict.RESUME, THIS_RUN, OWNED),
+        (earlier((0,), complete=False), BookVerdict.REPLACE, THIS_RUN, OWNED),
+        # a finished audiobook: replaced only with overwrite (D-163), or added to (#726)
+        (earlier((0,)), BookVerdict.FINISHED, THIS_RUN, frozenset()),
+        (earlier((0,)), BookVerdict.ADD, THIS_RUN, OWNED),
+        (earlier((0,)), BookVerdict.REPLACE, THIS_RUN, OWNED),
+        # version 1: its hash is compared as any other
+        (earlier((0,), raw=None, complete=False), BookVerdict.RESUME, THIS_RUN, OWNED),
+        (earlier((0,), raw=None), BookVerdict.FINISHED, THIS_RUN, frozenset()),
+    ],
+)
+def test_the_files_a_run_keeps_as_its_own(
+    record: ChapterRecord | None, verdict: BookVerdict, run: MadeWith, expected: frozenset[str]
+) -> None:
+    assert kept_files(record, run, verdict, OWNED) == expected
+
+
+def test_the_files_a_run_keeps_are_only_those_still_its_own() -> None:
+    record = earlier((0, 1), complete=False)
+    assert kept_files(record, THIS_RUN, BookVerdict.RESUME, {"book - 01 Alpha.mp3"}) == {
+        "book - 01 Alpha.mp3"
+    }
+
+
+TARGETS = ("book - 01 Alpha.mp3", "book - 02 Beta.mp3", "book.m4b", "book.readalong.json")
+
+
+@pytest.mark.parametrize(
+    ("existing", "kept"),
+    [
+        ((), ()),
+        ((), TARGETS),
+        (TARGETS, TARGETS),
+        (
+            ("book - 01 Alpha.mp3", "book.readalong.json"),
+            ("book - 01 Alpha.mp3", "book.readalong.json"),
+        ),
+        (("notes.txt", "book - 03 Gamma.mp3"), ()),  # not in this run's way
+    ],
+    ids=["none", "none-kept", "all-kept", "some-kept", "others"],
+)
+def test_files_in_the_way_that_are_all_the_runs_own_refuse_nothing(
+    existing: tuple[str, ...], kept: tuple[str, ...]
+) -> None:
+    assert judge_existing_files(TARGETS, set(existing), set(kept)) is None
+
+
+@pytest.mark.parametrize(
+    ("existing", "kept", "named"),
+    [
+        (TARGETS, (), "book - 01 Alpha.mp3, book - 02 Beta.mp3, book.m4b, book.readalong.json"),
+        (
+            ("book.readalong.json", "book - 02 Beta.mp3"),
+            (),
+            "book - 02 Beta.mp3, book.readalong.json",
+        ),
+        (TARGETS, ("book - 01 Alpha.mp3", "book.readalong.json"), "book - 02 Beta.mp3, book.m4b"),
+        (("book.m4b",), ("book - 01 Alpha.mp3",), "book.m4b"),
+    ],
+    ids=["all", "in-the-runs-order", "all-but-the-kept", "one"],
+)
+def test_files_in_the_way_that_are_not_the_runs_own_are_refused_naming_them(
+    existing: tuple[str, ...], kept: tuple[str, ...], named: str
+) -> None:
+    with pytest.raises(OutputExistsError) as raised:
+        judge_existing_files(TARGETS, set(existing), set(kept))
+    assert (type(raised.value), str(raised.value)) == (
+        OutputExistsError,
+        f"these files exist already: {named}; choose to replace them",
+    )
+
+
+# ---- each chapter: taken as it is, spoken again, or new (#1528) -----------------------------
+
+PRINT = "f" * 64  # the fingerprint `earlier` records for every chapter
+TAKEN, AGAIN, NEW = ChapterVerdict.TAKEN, ChapterVerdict.AGAIN, ChapterVerdict.NEW
+
+
+def planned(*chapters: int, numbers: tuple[int, ...] | None = None) -> tuple[PlannedChapter, ...]:
+    """The plan of `chapters`, each numbered as in printed order and with its one MP3."""
+    numbered = numbers or tuple(i + 1 for i in chapters)
+    return tuple(
+        PlannedChapter(i, n, frozenset({f"book - {n:02} {TITLES[i]}.mp3"}))
+        for i, n in zip(chapters, numbered, strict=True)
+    )
+
+
+class Lookup:
+    """A fingerprint lookup over values, noting each chapter it is asked for."""
+
+    def __init__(self, prints: dict[int, str | None] | None = None) -> None:
+        self.prints = prints
+        self.asked: list[int] = []
+
+    def __call__(self, index: int) -> str | None:
+        self.asked.append(index)
+        return PRINT if self.prints is None else self.prints.get(index)
+
+
+def each(
+    record: ChapterRecord | None,
+    plan: tuple[PlannedChapter, ...],
+    verdict: BookVerdict,
+    lookup: Lookup,
+    *,
+    run: MadeWith = THIS_RUN,
+    owned: set[str] | None = None,
+) -> list[tuple[int, ChapterVerdict]]:
+    if owned is None:
+        owned = own_files(record) if record is not None else set()
+    judged = judge_chapters(record, run, plan, verdict, owned=owned, fingerprint=lookup)
+    return [(j.index, j.verdict) for j in judged]
+
+
+@pytest.mark.parametrize(
+    ("record", "plan", "verdict", "kwargs", "expected", "asked"),
+    [
+        # no record, or another book's: every chapter is new and nothing is timed
+        (None, planned(0, 1), BookVerdict.FRESH, {}, [(0, NEW), (1, NEW)], []),
+        (None, planned(0, 1), BookVerdict.REPLACE, {}, [(0, NEW), (1, NEW)], []),
+        (
+            replace(earlier((0,)), settings=ANOTHER_BOOKS),
+            planned(0, 1),
+            BookVerdict.FRESH,
+            {},
+            [(0, NEW), (1, NEW)],
+            [],
+        ),
+        # an unfinished run under the same settings: the chapter made is taken, the rest new
+        (
+            earlier((0,), complete=False),
+            planned(0, 1),
+            BookVerdict.RESUME,
+            {},
+            [(0, TAKEN), (1, NEW)],
+            [0],
+        ),
+        (
+            earlier((0, 1), complete=False),
+            planned(0, 1),
+            BookVerdict.RESUME,
+            {},
+            [(0, TAKEN), (1, TAKEN)],
+            [0, 1],
+        ),
+        # adding to a finished audiobook: the chapters made are taken, the added ones new
+        (earlier((0,)), planned(0, 2), BookVerdict.ADD, {}, [(0, TAKEN), (2, NEW)], [0]),
+        (
+            earlier((0, 2)),
+            planned(0, 1, 2),
+            BookVerdict.ADD,
+            {},
+            [(0, TAKEN), (1, NEW), (2, TAKEN)],
+            [0, 2],
+        ),
+        # replaced, under the same settings: a chapter that is still the same is taken (#723)
+        (earlier((0, 1)), planned(0, 1), BookVerdict.REPLACE, {}, [(0, TAKEN), (1, TAKEN)], [0, 1]),
+        # ... under other settings: none is taken, and none is timed
+        (
+            earlier((0, 1)),
+            planned(0, 1),
+            BookVerdict.REPLACE,
+            {"run": OTHER_RUN},
+            [(0, AGAIN), (1, AGAIN)],
+            [],
+        ),
+        # a finished audiobook as the finished check asks it, every file still the job's own
+        (
+            earlier((0, 1)),
+            planned(0, 1),
+            BookVerdict.FINISHED,
+            {},
+            [(0, TAKEN), (1, TAKEN)],
+            [0, 1],
+        ),
+        # a file no longer the job's own
+        (
+            earlier((0, 1), complete=False),
+            planned(0, 1),
+            BookVerdict.RESUME,
+            {"owned": {"book - 02 Beta.mp3"}},
+            [(0, AGAIN), (1, TAKEN)],
+            [1],
+        ),
+        (
+            earlier((0,)),
+            planned(0, 1),
+            BookVerdict.REPLACE,
+            {"owned": set()},
+            [(0, AGAIN), (1, NEW)],
+            [],
+        ),
+        # a chunk missing from the cache: the lookup gives nothing
+        (
+            earlier((0, 1), complete=False),
+            planned(0, 1),
+            BookVerdict.RESUME,
+            {"prints": {0: PRINT, 1: None}},
+            [(0, TAKEN), (1, AGAIN)],
+            [0, 1],
+        ),
+        # another fingerprint: the text, a plugin or the cover changed
+        (
+            earlier((0, 1), complete=False),
+            planned(0, 1),
+            BookVerdict.RESUME,
+            {"prints": {0: "e" * 64, 1: PRINT}},
+            [(0, AGAIN), (1, TAKEN)],
+            [0, 1],
+        ),
+        # a chapter renumbered: its files and fingerprint are another chapter's
+        (
+            earlier((0, 2), complete=False),
+            planned(0, 2, numbers=(1, 2)),
+            BookVerdict.RESUME,
+            {},
+            [(0, TAKEN), (2, AGAIN)],
+            [0],
+        ),
+        # a chapter with other files
+        (
+            earlier((0,), complete=False),
+            (PlannedChapter(0, 1, frozenset({"book - 01 Alpha.mp3", "book - 01 Alpha.srt"})),),
+            BookVerdict.RESUME,
+            {},
+            [(0, AGAIN)],
+            [],
+        ),
+        (
+            earlier((0,), complete=False),
+            (PlannedChapter(0, 1, frozenset()),),
+            BookVerdict.RESUME,
+            {},
+            [(0, AGAIN)],
+            [],
+        ),
+        # a version 1 run resumed: its record notes no chapter, only files pending
+        (
+            earlier((), raw=None, complete=False),
+            planned(0, 1),
+            BookVerdict.RESUME,
+            {},
+            [(0, NEW), (1, NEW)],
+            [],
+        ),
+        # an audiobook of an M4B alone: a chapter without files of its own is compared all the
+        # same, whatever is the job's own
+        (
+            earlier((), fileless=(0, 1)),
+            (PlannedChapter(0, 1, frozenset()), PlannedChapter(1, 2, frozenset())),
+            BookVerdict.FINISHED,
+            {"owned": set()},
+            [(0, TAKEN), (1, TAKEN)],
+            [0, 1],
+        ),
+    ],
+)
+def test_the_chapter_judgement(
+    record: ChapterRecord | None,
+    plan: tuple[PlannedChapter, ...],
+    verdict: BookVerdict,
+    kwargs: dict[str, Any],
+    expected: list[tuple[int, ChapterVerdict]],
+    asked: list[int],
+) -> None:
+    lookup = Lookup(kwargs.pop("prints", None))
+    assert each(record, plan, verdict, lookup, **kwargs) == expected
+    assert lookup.asked == asked
+
+
+@pytest.mark.parametrize(
+    ("record", "chosen", "kwargs", "expected"),
+    [
+        # a finished audiobook without overwrite: its files are not the job's to keep (D-163)
+        (earlier((0, 1)), (0, 1), {}, [(0, AGAIN), (1, AGAIN)]),
+        # ... with overwrite, the chapters still the same are taken (#723)
+        (earlier((0, 1)), (0, 1), {"overwrite": True}, [(0, TAKEN), (1, TAKEN)]),
+        # ... adding to it
+        (earlier((0,)), (0, 2), {}, [(0, TAKEN), (2, NEW)]),
+        # an unfinished run
+        (earlier((0,), complete=False), (0, 1), {}, [(0, TAKEN), (1, NEW)]),
+        # nothing of a finished audiobook still the job's own: nothing compared, nothing taken
+        (earlier((0, 1)), (0, 1), {"owned": set()}, [(0, AGAIN), (1, AGAIN)]),
+        # another book's
+        (
+            replace(earlier((0,)), settings=ANOTHER_BOOKS),
+            (0, 1),
+            {"this_book": False},
+            [(0, NEW), (1, NEW)],
+        ),
+    ],
+)
+def test_each_chapter_as_the_audio_job_asks_after_the_whole_book(
+    record: ChapterRecord,
+    chosen: tuple[int, ...],
+    kwargs: dict[str, Any],
+    expected: list[tuple[int, ChapterVerdict]],
+) -> None:
+    owned = kwargs.pop("owned", own_files(record))
+    whole = judge(record, chosen, owned=owned, **kwargs)
+    plan = planned(*(whole.chapters or chosen))
+    kept = kept_files(record, THIS_RUN, whole.verdict, owned)
+    judged = judge_chapters(record, THIS_RUN, plan, whole.verdict, owned=kept, fingerprint=Lookup())
+    assert [(j.index, j.verdict) for j in judged] == expected
+
+
+def test_a_chapter_taken_as_it_is_carries_its_recorded_entry() -> None:
+    record = earlier((0, 1), complete=False)
+    judged = list(
+        judge_chapters(
+            record,
+            THIS_RUN,
+            planned(0, 1),
+            BookVerdict.RESUME,
+            owned=own_files(record),
+            fingerprint=Lookup({1: PRINT}),
+        )
+    )
+    assert judged == [
+        ChapterJudgement(0, AGAIN),
+        ChapterJudgement(1, TAKEN, record.chapters[1]),
+    ]
+
+
+@pytest.mark.parametrize("stale_last", [True, False], ids=["stale-entry-last", "stale-entry-first"])
+def test_a_chapter_recorded_twice_is_taken_on_the_entry_that_matches_and_timed_once(
+    stale_last: bool,
+) -> None:
+    record = earlier((0,), complete=False)
+    alpha = record.chapters[0]
+    stale = replace(alpha, fingerprint="0" * 64)
+    entries = (alpha, stale) if stale_last else (stale, alpha)
+    record = replace(record, chapters=entries)
+    lookup = Lookup()
+    judged = list(
+        judge_chapters(
+            record,
+            THIS_RUN,
+            planned(0),
+            BookVerdict.RESUME,
+            owned=own_files(record),
+            fingerprint=lookup,
+        )
+    )
+    assert judged == [ChapterJudgement(0, TAKEN, alpha)]
+    assert lookup.asked == [0]
+
+
+def test_of_two_entries_that_match_the_later_is_taken() -> None:
+    record = earlier((0,), complete=False)
+    alpha = record.chapters[0]
+    again = replace(alpha, spoken="c" * 64)
+    record = replace(record, chapters=(alpha, again))
+    judged = list(
+        judge_chapters(
+            record,
+            THIS_RUN,
+            planned(0),
+            BookVerdict.RESUME,
+            owned=own_files(record),
+            fingerprint=Lookup(),
+        )
+    )
+    assert judged == [ChapterJudgement(0, TAKEN, again)]
+
+
+def test_the_chapters_are_judged_one_at_a_time_so_an_asker_can_stop_at_the_first() -> None:
+    record = earlier((0, 1), complete=False)
+    lookup = Lookup({0: None, 1: PRINT})
+    judged = judge_chapters(
+        record,
+        THIS_RUN,
+        planned(0, 1),
+        BookVerdict.RESUME,
+        owned=own_files(record),
+        fingerprint=lookup,
+    )
+    assert lookup.asked == []
+    assert next(judged) == ChapterJudgement(0, AGAIN)
+    assert lookup.asked == [0]
