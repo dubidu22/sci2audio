@@ -414,11 +414,14 @@ def test_a_working_folder_is_read_by_name_and_never_refused(tmp_path: Path) -> N
     not_a_folder.write_text("", encoding="utf-8")
     book = audiobook_of(not_a_folder, "0123456789abcdef", (tmp_path,))
     _ask_everything(book)
-    assert (book.state, book.cause, book.record_file) == (
-        State.UNREADABLE,
-        Cause("listen.broken"),
-        False,
+    # Windows says of a name under a file that there is no such file, where POSIX says the
+    # file is no folder: there the records are missing, as the old readers found them too
+    seen = (
+        (State.NONE, Cause("listen.no_audiobook"))
+        if os.name == "nt"
+        else (State.UNREADABLE, Cause("listen.broken"))
     )
+    assert (book.state, book.cause, book.record_file) == (*seen, False)
     # a working folder never made holds nothing: `sci2audio listen` before a conversion
     book = audiobook_of(tmp_path / "never", "0123456789abcdef", (tmp_path,))
     assert (book.state, book.cause) == (State.NONE, Cause("listen.no_audiobook"))
