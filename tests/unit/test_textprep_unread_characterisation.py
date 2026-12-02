@@ -22,8 +22,6 @@ from sci2audio.textprep import (
     StepContext,
     characters,
     citations,
-    statistics,
-    units,
 )
 from sci2audio.textprep.footnotes import (
     AffiliationMarkStep,
@@ -140,6 +138,18 @@ def _old_marks_and_citations(
     for index, spans in cited.items():
         removed.setdefault(index, []).extend(spans)
     return removed, cited
+
+
+def _old_link_spans(
+    block: Block, hidden: list[tuple[int, int]], language: str
+) -> list[tuple[int, int]]:
+    """`statistics._link_spans` as it was before the statistics step read through the view
+    (#1518), frozen here: the links the step asked about, read around the hidden runs."""
+    text, kept = read_around(block.text, hidden)
+    return [
+        (kept[start], kept[end - 1] + 1 if end > start else kept[start])
+        for start, end in link_removals(text, block.kind, block.label, language)
+    ]
 
 
 def test_the_sample_holds_every_kind_but_the_guess() -> None:
@@ -279,7 +289,7 @@ def test_the_statistics_step_gets_its_marks_accents_links_and_derivation_set() -
             asked = rows()["statistics"].views["links"]
             made = view._made((*rows()["links"].reads, asked))
             if Category.LINKS not in context.switched_off:
-                old = statistics._link_spans(block, hidden.get(index, []), context.language)
+                old = _old_link_spans(block, hidden.get(index, []), context.language)
                 assert list(made.by_kind[Unread.LINKS]) == old
             else:
                 assert list(made.by_kind[Unread.LINKS]) == []
@@ -390,13 +400,24 @@ def test_the_kinds_rules_ask_about_in_a_text_are_what_they_asked_before() -> Non
             text = block.text
             if not text.strip() or len(text) > 2000:
                 continue
-            assert unread_in(Unread.LINKS, text, tag) == characters._links(text, tag)
-            assert unread_in(Unread.CITATION_GUESS, text, tag) == characters._citations(text, tag)
-            assert unread_in(Unread.CITATION_GUESS, text, "en") == units._citation_removals(
-                text, "en"
+            # the Unicode step's own caches of them before the view (`characters._links`,
+            # `characters._citations`)
+            assert unread_in(Unread.LINKS, text, tag) == tuple(
+                link_removals(text, BlockKind.PARAGRAPH, "", tag)
+            )
+            assert unread_in(Unread.CITATION_GUESS, text, tag) == tuple(
+                citations.citation_removals(text, tag)
+            )
+            # the units step's own cache of it before the view (`units._citation_removals`)
+            assert unread_in(Unread.CITATION_GUESS, text, "en") == tuple(
+                citations.citation_removals(text, "en")
             )
             assert unread_in(Unread.LINKS, text, tag, block.kind, block.label) == tuple(
                 link_removals(text, block.kind, block.label, tag)
+            )
+            # the German statistics step's interval after a removed link (`ci_runs_de`)
+            assert unread_in(Unread.LINKS, text, "de") == tuple(
+                link_removals(text, BlockKind.PARAGRAPH, "", "de")
             )
 
 

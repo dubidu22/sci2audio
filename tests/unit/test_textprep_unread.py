@@ -724,3 +724,166 @@ def test_the_abbreviations_step_assembles_no_unread_spans_and_maps_no_positions(
         }
         == set()
     )
+
+
+# the names through which a step assembled other steps' unread spans or mapped its results
+# back before the view: the producers and the two families of helpers (#1515)
+PRODUCERS_AND_HELPERS = frozenset(
+    {
+        "sci2audio.textprep.characters.dropped_accents",
+        "sci2audio.textprep.characters.joined_accents",
+        "sci2audio.textprep.characters.unread_accents",
+        "sci2audio.textprep.citations.citation_removals",
+        "sci2audio.textprep.footnotes.marks_and_citations",
+        "sci2audio.textprep.footnotes.marks_by_kind",
+        "sci2audio.textprep.footnotes.unread_marks",
+        "sci2audio.textprep.furniture.edits_around",
+        "sci2audio.textprep.furniture.hidden_removals",
+        "sci2audio.textprep.furniture.read_around",
+        "sci2audio.textprep.furniture.unread_spans",
+        "sci2audio.textprep.links.link_removals",
+        "sci2audio.textprep.notation.edits_through_unread",
+        "sci2audio.textprep.notation.pieces_through_unread",
+        "sci2audio.textprep.notation.through_unread",
+    }
+)
+
+
+def _imported(module: str) -> tuple[set[str], set[str]]:
+    """What a step module imports from other modules, at its top and inside its functions."""
+    import ast
+    from pathlib import Path
+
+    from sci2audio import textprep
+
+    tree = ast.parse((Path(textprep.__file__).parent / f"{module}.py").read_text("utf-8"))
+    local = {
+        f"{node.module}.{alias.name}"
+        for function in ast.walk(tree)
+        if isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef)
+        for node in ast.walk(function)
+        if isinstance(node, ast.ImportFrom) and node.module
+        for alias in node.names
+    }
+    every = {
+        f"{node.module}.{alias.name}"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module
+        for alias in node.names
+    }
+    return every, local
+
+
+# each step module that reads through the view, with what it may still import of the above
+READ_THROUGH_THE_VIEW = {
+    "units": set(),
+    "slashes": set(),
+    "hyphens": set(),
+    "links": set(),
+    "statistics": set(),
+    "statistics_de": set(),
+    "numbers": set(),
+    "numbers_de": set(),
+    "characters": set(),
+    "citations": {
+        # the citation guess is the citations step's own: it reads its texts so (#1510)
+        "sci2audio.textprep.characters.dropped_accents",
+        "sci2audio.textprep.characters.joined_accents",
+        "sci2audio.textprep.furniture.read_around",
+        "sci2audio.textprep.links.link_removals",
+        # its rules read a bracket's interval through the clean-up characters in any text,
+        # the guess's too (#208)
+        "sci2audio.textprep.notation.through_unread",
+    },
+}
+
+
+@pytest.mark.parametrize("module", list(READ_THROUGH_THE_VIEW))
+def test_a_step_reading_through_the_view_imports_no_unread_spans_and_no_mapping_helper(
+    module: str,
+) -> None:
+    imported, _ = _imported(module)
+    assert imported & PRODUCERS_AND_HELPERS == READ_THROUGH_THE_VIEW[module]
+
+
+@pytest.mark.parametrize("module", ["units", "characters"])
+def test_a_step_asking_where_others_remove_text_imports_no_step_module_inside_its_functions(
+    module: str,
+) -> None:
+    """The units step asked where the citations step removes text, the Unicode step where
+    the links and citations steps do, through function-local imports of those steps and
+    caches of their own; the module answers both now (#1517, #1519)."""
+    _, local = _imported(module)
+    assert {name for name in local if name.startswith("sci2audio.textprep.")} == set()
+
+
+def test_the_links_step_s_edits_and_its_unread_spans_come_from_one_finder() -> None:
+    """What other steps read through is the spans of the edits the step proposes: both come
+    from `links.link_edits`, no private method is called from outside (#1515)."""
+    from sci2audio.textprep import links
+
+    text = "Code: https://x.org/a. See doi:10.1/x here, and www.b.org."
+    document = make_document([(BlockKind.PARAGRAPH, text)])
+    proposed = STEPS["links"].find(document, EN)
+    assert proposed == links.link_edits(0, text, BlockKind.PARAGRAPH, "", "en")
+    assert unread_spans(Unread.LINKS, document, EN) == {
+        0: tuple((edit.span.start, edit.span.end) for edit in proposed)
+    }
+    assert not hasattr(links.LinkStep, "_block_edits")
+
+
+def test_the_units_step_reads_through_its_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without the footnote mark glued to it, "kg1" is a unit after a number (#316)."""
+    document = make_document(
+        [
+            (BlockKind.PARAGRAPH, "Data of 5 kg1 here."),
+            Block(BlockKind.FOOTNOTE, "1 A note.", label="1"),
+        ],
+        tags={0: [(12, 13, ("sup", "role:doc-noteref", "link:b1l0"))]},
+    )
+    step = STEPS["units"]
+    assert [(e.span, e.replacement) for e in step.find(document, EN)] == [
+        (Span(0, 10, 12), "kilograms")
+    ]
+    monkeypatch.setitem(readings._ROWS, "units", Row(reads=(Read(Unread.CLEAN_UP),)))
+    assert step.find(document, EN) == []
+
+
+def test_a_view_cuts_its_kinds_but_not_the_clean_up_characters_it_absorbs() -> None:
+    """A step writing a stand-in for a block leaves what the view cuts as printed (#576); the
+    numbers step's set `editions` cuts the links too (D-812)."""
+    text = "Data at https://x.org/a (1988/2019) [x] at 153\u200b/150."
+    hidden = text.index("[x]")
+    document = make_document(
+        [(BlockKind.PARAGRAPH, text)], tags={0: [(hidden, hidden + 3, "hidden")]}
+    )
+    view = next(second_run("numbers", document, EN).blocks())
+    runs = unread_spans(Unread.HIDDEN_RUNS, document, EN)[0]
+    assert view.cut() == runs == ((hidden - 1, hidden + 3),)  # with the space before it
+    links = unread_spans(Unread.LINKS, document, EN)[0]
+    assert view.through("editions").cut() == tuple(sorted([*links, *runs]))
+
+
+def test_the_citations_step_cuts_a_citation_once_around_a_hidden_run_holding_a_mark() -> None:
+    """#341: the footnote mark inside the hidden run goes with that run, in the module's view
+    of the step, and the citation comes back in the pieces beside the run."""
+    text = "Noise matters (Smith, [x]1 2019) here."
+    hidden = text.index("[x]")
+    document = make_document(
+        [(BlockKind.PARAGRAPH, text), Block(BlockKind.FOOTNOTE, "1 A note.", label="1")],
+        tags={
+            0: [
+                (hidden, hidden + 3, "hidden"),
+                (hidden + 3, hidden + 4, ("hidden", "sup", "role:doc-noteref", "link:b1l0")),
+                (hidden + 4, hidden + 5, "hidden"),
+            ]
+        },
+    )
+    view = second_run("citations", document, EN).block(0)
+    assert view.unread(Unread.HIDDEN_RUNS) == ((21, 26),)  # " [x]1", the mark inside
+    assert view.unread(Unread.FOOTNOTE_MARKS) == ()
+    assert view.read == "Noise matters (Smith, 2019) here."
+    assert [(e.span, e.kind) for e in STEPS["citations"].find(document, EN)] == [
+        (Span(0, 13, 21), EditKind.REMOVE),
+        (Span(0, 26, 32), EditKind.REMOVE),
+    ]

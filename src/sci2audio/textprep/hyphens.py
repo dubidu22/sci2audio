@@ -50,8 +50,7 @@ from dataclasses import dataclass
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
 from sci2audio.textprep.characters import ACCENTS
-from sci2audio.textprep.notation import Candidate, through_unread
-from sci2audio.textprep.readings import readings_of
+from sci2audio.textprep.readings import BlockView, readings_of, second_run
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 
 HYPHENS = "-\u2010"  # hyphen-minus and HYPHEN
@@ -159,6 +158,7 @@ class LineEndHyphenStep(TextStep):
         words = WORDS[language]
         spelling: Counter[str] | None = None
         parts: Counter[str] | None = None
+        run = second_run(self.id, document, context)
         edits = []
         for index, block in enumerate(document.blocks):
             if block.kind in SKIPPED_KINDS or not _LINE_END.search(block.text):
@@ -171,7 +171,7 @@ class LineEndHyphenStep(TextStep):
                 sign_after = False
                 if language == "de" and _SIGN_AFTER.match(block.text, match.end()):
                     if signs is None:
-                        signs = _signs_read(block.text)
+                        signs = _signs_read(run.block(index))
                     sign_after = match.end() in signs
                 edit = self._decide(
                     block.text, match.start(), index, spelling, words, sign_after, parts
@@ -274,16 +274,17 @@ class LineEndHyphenStep(TextStep):
 _SIGN_AFTER = re.compile(r"[^\w\s]")
 
 
-def _signs_read(text: str) -> frozenset[int]:
-    """Where the signs start that the German statistics step reads as words in `text`."""
-    found = through_unread(text, _statistics_de)
-    return frozenset(c.start for c in found if c.replacement.strip())
+def _signs_read(view: BlockView) -> frozenset[int]:
+    """Where the signs start that the German statistics step reads as words in a block."""
+    found = view.through("signs").edits(lambda read: _statistics_de(view.index, read))
+    return frozenset(edit.span.start for edit in found)
 
 
-def _statistics_de(read: str) -> list[Candidate]:
+def _statistics_de(index: int, read: str) -> list[Edit]:
     return [
-        Candidate(r.start, r.end, r.words, "statistics")
+        Edit(Span(index, r.start, r.end), EditKind.REPLACE, "statistics", "statistics", r.words)
         for r in readings_of("statistics", read, "de")
+        if r.words.strip()
     ]
 
 

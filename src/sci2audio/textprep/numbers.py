@@ -42,13 +42,13 @@ from __future__ import annotations
 
 import calendar
 import re
+from collections.abc import Callable
 from functools import cache
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit
 from sci2audio.textprep.citations import edition_readings, edition_signal
-from sci2audio.textprep.footnotes import as_superscripts, raised_exponents, unread_marks
-from sci2audio.textprep.links import link_removals
+from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
 from sci2audio.textprep.notation import (
     BRACKET_POWER,
     GLUED_MINUS,
@@ -71,7 +71,6 @@ from sci2audio.textprep.notation import (
     roman_candidates,
     roman_value,
     text_before,
-    through_unread,
     to_edits,
 )
 from sci2audio.textprep.numbers_de import (
@@ -84,14 +83,15 @@ from sci2audio.textprep.numbers_de import (
     unit_read_after_per,
     x_read_after,
 )
-from sci2audio.textprep.placeholders import read_as_prose
 from sci2audio.textprep.readings import (
+    BlockView,
     Reading,
     Words,
     ending_at,
     first_from,
     holding,
     readings_of,
+    second_run,
     words_of,
 )
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
@@ -348,32 +348,40 @@ class NumbersStep(TextStep):
         # a page pair is a page reference only where the document cites two editions (D-812)
         signal = edition_signal(document)
         language = context.language.split("-", 1)[0].lower()
-        links_go = Category.LINKS not in context.switched_off
 
         def editions(read: str) -> list[Candidate]:
             return edition_readings(read, language, signal)
 
-        marks = unread_marks(document, context)  # read as a second run reads, without them
         raised = raised_exponents(document)
         edits = []
-        for index, block in enumerate(document.blocks):
-            if not read_as_prose(block, context) or not block.text:
+        for view in second_run(self.id, document, context).blocks():
+            index, printed = view.index, view.block.text
+            if not printed:
                 continue
-            unread = marks.get(index, ())
+            unread = view.cut()
             spans = [
                 (start, end)
                 for start, end in raised.get(index, ())
                 if not any(s < end and start < e for s, e in unread)
             ]
-            text = as_superscripts(block.text, spans)  # as printed (#576, #589)
-            found = through_unread(text, base, unread)
+            text = as_superscripts(printed, spans)  # as printed (#576, #589)
+            view = view.standing_in(text)
+            found = _placed(view, base, self.id)
             if signal:
-                links = link_removals(text, block.kind, block.label, language) if links_go else []
-                gone = sorted([*unread, *links])
-                found = pick([*through_unread(text, editions, gone), *found])
-            written = _written(block.text, text, spans, found, context.language)
+                # a page pair after a removed link is read as after what stands before it
+                found = pick([*_placed(view.through("editions"), editions, self.id), *found])
+            written = _written(printed, text, spans, found, context.language)
             edits += to_edits(index, found + written, self.id)
         return edits
+
+
+def _placed(view: BlockView, rules: Callable[[str], list[Candidate]], step: str) -> list[Candidate]:
+    """The candidates `rules` find in the text `view` reads, on the printed text, each in
+    its pieces."""
+    return [
+        Candidate(edit.span.start, edit.span.end, edit.replacement, edit.reason)
+        for edit in view.edits(lambda read: to_edits(view.index, rules(read), step))
+    ]
 
 
 def _written(

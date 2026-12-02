@@ -49,30 +49,32 @@ import re
 import unicodedata
 from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass
-from functools import cache, lru_cache
+from functools import cache
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit, EditKind, Span
-from sci2audio.textprep.footnotes import (
-    as_superscripts,
-    raised_exponents,
-    raised_numbers,
-    unread_marks,
-)
+from sci2audio.textprep.footnotes import as_superscripts, raised_exponents, raised_numbers
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
     DOUBLE_ARROW,
     FILE_NUMBER_DE,
     LEFT_ARROW_TAIL,
     UNSIGNED,
-    edits_through_unread,
     english_ranges,
     in_ascii_run,
     ratios,
     upright,
 )
-from sci2audio.textprep.placeholders import read_as_prose
-from sci2audio.textprep.readings import Reading, Words, holding, readings_of, words_of
+from sci2audio.textprep.readings import (
+    Reading,
+    Unread,
+    Words,
+    holding,
+    readings_of,
+    second_run,
+    unread_in,
+    words_of,
+)
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.wordlists import Unit, UnitList, opens_sentence, units
 
@@ -240,21 +242,16 @@ class UnitStep(TextStep):
         table = _compiled(context.language)
         if table is None:
             return []
-        marks = unread_marks(document, context)  # read as a second run reads, without them
         raised = raised_numbers(document) if table.words.magnitudes else {}
         exponents = raised_exponents(document)
         edits = []
-        for index, block in enumerate(document.blocks):
-            if not read_as_prose(block, context):
-                continue
-            found = edits_through_unread(
-                index,
-                as_superscripts(block.text, exponents.get(index, ())),  # as printed (#576)
-                lambda read: self._read(index, read, context.language),  # noqa: B023
-                self.id,
-                marks.get(index, ()),
+        for view in second_run(self.id, document, context).blocks():
+            index, text = view.index, view.block.text
+            printed = view.standing_in(as_superscripts(text, exponents.get(index, ())))  # #576
+            found = printed.edits(
+                lambda read, index=index: self._read(index, read, context.language)
             )
-            edits += self._mass_numbers(block.text, found, raised.get(index, ()), table)
+            edits += self._mass_numbers(text, found, raised.get(index, ()), table)
         return edits
 
     def _read(self, index: int, read: str, language: str) -> list[Edit]:
@@ -1002,19 +999,11 @@ def _past_citation(text: str, at: int, language: str) -> int:
         if text[bracket : bracket + 1] not in ("(", "["):
             return at
         if removals is None:
-            removals = _citation_removals(text, language)
+            removals = unread_in(Unread.CITATION_GUESS, text, language)
         found = next((end for start, end in removals if at <= start <= bracket < end), None)
         if found is None:
             return at
         at = found
-
-
-@lru_cache(maxsize=64)
-def _citation_removals(text: str, language: str) -> tuple[tuple[int, int], ...]:
-    # imported here: the citations step asks the readings, which ask this step
-    from sci2audio.textprep.citations import citation_removals
-
-    return tuple(citation_removals(text, language))
 
 
 def _read_alone(text: str, at: int) -> bool:
@@ -1045,11 +1034,8 @@ def _bare_comparison(text: str, sign: str, at: int, compared: re.Pattern[str] | 
     before = text[:at].rstrip(" ")
     if before.endswith(")"):
         # a citation the citations step removes there is gone on a second run: "x (Smith,
-        # 2019) > 3x" reads "x greater than 3 times" then, no bracket compared (#1032).
-        # Imported here: the citations step asks the readings, which ask this step
-        from sci2audio.textprep.citations import citation_removals
-
-        for start, end in citation_removals(text, "en"):
+        # 2019) > 3x" reads "x greater than 3 times" then, no bracket compared (#1032)
+        for start, end in unread_in(Unread.CITATION_GUESS, text, "en"):
             if start < len(before) <= end:
                 before = text[:start].rstrip(" ")
                 break

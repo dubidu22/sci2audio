@@ -37,8 +37,7 @@ from functools import cache
 from typing import NamedTuple
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.textprep.furniture import edits_around, hidden_removals, read_around
-from sci2audio.textprep.placeholders import read_as_prose
+from sci2audio.textprep.readings import second_run
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import ABBREVIATIONS
 from sci2audio.textprep.wordlists import abbreviations
@@ -439,123 +438,130 @@ class LinkStep(TextStep):
 
     def find(self, document: Document, context: StepContext) -> list[Edit]:
         words = WORDS[context.language.split("-", 1)[0].lower()]
-        hidden = hidden_removals(document, context)  # read as a second run reads (#434)
         edits = []
-        for index, block in enumerate(document.blocks):
-            # furniture goes whole and a placeholder's notice covers it (D-128), unless a
-            # table or figure is read as a paragraph with its notice off (#487)
-            if not read_as_prose(block, context) or not block.text.strip():
+        # furniture goes whole and a placeholder's notice covers it (D-128), unless a table or
+        # figure is read as a paragraph with its notice off (#487); read without the hidden
+        # runs, as a second run reads (#434)
+        for view in second_run(self.id, document, context).blocks():
+            block = view.block
+            if not block.text.strip():
                 continue
-            unread = hidden.get(index, [])
-            text, kept = read_around(block.text, unread)
-            found = self._block_edits(index, text, block.kind, block.label, words, context.language)
-            edits += edits_around(found, kept, unread)
-        return edits
-
-    def _block_edits(
-        self,
-        index: int,
-        text: str,
-        kind: BlockKind,
-        label: str,
-        words: LinkWords,
-        language: str,
-    ) -> list[Edit]:
-        links = _with_access_notes(
-            text, find_links(text, _after_label(text, kind, label), words), words
-        )
-        runs = _runs(links, text, words)
-        if not runs:
-            return []
-        if _only_links(text, runs, label if kind is BlockKind.FOOTNOTE else "", words):
-            printed = "; ".join(_printed(text, run) for run in runs)
-            reason = f"the text holds nothing but links ({printed}) and is not read (TP-07)"
-            return [Edit(Span(index, 0, len(text)), EditKind.REMOVE, reason, self.id)]
-        edits = []
-        claimed = 0  # where the previous removal ended: repairs never reach back over it
-        sentence_at = -1  # ... if that removal started a sentence, so the next one does too
-        position = 0
-        while position < len(runs):
-            run = runs[position]
-            start, end, repair, closer = _repair(text, run, words, claimed, sentence_at)
-            bare = start == run[0].start  # no lead word or bracket went with it
-            position += 1
-            # a repair that reaches over later runs takes them into the same edit
-            while position < len(runs) and runs[position][0].start < end:
-                end = max(end, runs[position][-1].end)
-                run = run + runs[position]
-                position += 1
-            if len(run) > 1:
-                repair = re.sub(r" it(?=[ ,])", " them", repair)
-            at_start = _starts_sentence(text, start, sentence_at, words.abbreviations)
-            stop = _AFTER_START.match(text, end) if at_start else None
-            if stop and start > 0:
-                # "Foo. https://x.org/a. Bar" reads "Foo. Bar": the punctuation after it goes
-                end = stop.end()
-                if not text[end - 1 : end].isspace() and end < len(text):
-                    # "Foo. https://x.org/a.)" reads "Foo.)": the space before goes instead
-                    start, _ = _with_space(text, start, start, claimed)
-            else:
-                start, end = _with_space(text, start, end, claimed)
-                end = _whole_sentence(text, start, end, sentence_at, words.abbreviations)
-                start, join = _dangling_join(text, start, end, claimed, words)
-                repair += join
-                end, join = _leading_join(text, start, end, words)
-                repair += join
-                if bare and not join:
-                    end, join = _join_after(text, start, end, words)
-                    repair += join
-                if bare and not join:
-                    start, join = _join_before(text, start, end, claimed, words)
-                    repair += join
-                if bare and not join:
-                    start, join = _join_between(text, start, end, claimed, words)
-                    repair += join
-                following = runs[position][0].start if position < len(runs) else len(text)
-                stop = _stop_after_abbreviation(text, start, end, following, words, language)
-                if stop:
-                    # "Smith et al. https://x.org. Then" reads "Smith et al. Then", as a
-                    # printed "Smith et al. Then" does on any run (#258)
-                    end = stop
-                    repair += "; its full stop goes too, so no two full stops are read"
-                glued = text[end : end + 1]
-                if (
-                    text[start].isspace()
-                    and text[end - 1] in _CLOSING
-                    and (glued in ("(", "[") or glued.isalnum())
-                ):
-                    # "Text (see https://x.org)(more)" reads "Text (more)": the bracket glued
-                    # after the link's keeps the space before (#371); so does a word glued
-                    # after it, "Text <https://a.org>Smith" reads "Text Smith" (#629), and
-                    # after the single quotes, guillemets and emphasis marks of #899 and #837
-                    start += 1
-            if closer and closer[0] <= end:
-                # the repair took the punctuation along ('"https://a.org/code." Then' at a
-                # sentence start goes whole), so the closing mark goes with it in one edit
-                end, closer = max(end, closer[1]), None
-            noted = any(link.printed_end >= 0 for link in run)
-            access = "; the access note after it goes too" if noted else ""
-            edits.append(
-                Edit(
-                    Span(index, start, end),
-                    EditKind.REMOVE,
-                    f"{_named(text, run)} not read{access}{repair} (TP-07)",
-                    self.id,
+            edits += view.edits(
+                lambda read, index=view.index, block=block: link_edits(
+                    index, read, block.kind, block.label, context.language, words
                 )
             )
-            if closer:
-                edits.append(
-                    Edit(
-                        Span(index, *closer),
-                        EditKind.REMOVE,
-                        f"{_named(text, run)} not read; the closing quotation mark after its "
-                        "punctuation goes with it, the punctuation stays the sentence's (TP-07)",
-                        self.id,
-                    )
+        return edits
+
+
+def link_edits(
+    index: int,
+    text: str,
+    kind: BlockKind,
+    label: str = "",
+    language: str = "en",
+    words: LinkWords | None = None,
+) -> list[Edit]:
+    """This step's edits in the text of block `index`, of `kind` and `label`: what it
+    proposes and, through `link_removals`, where other steps learn it removes text, so the
+    two cannot drift apart. `words` default to the language's, English for one it lacks."""
+    if words is None:
+        words = WORDS.get(language, WORDS["en"])
+    links = _with_access_notes(
+        text, find_links(text, _after_label(text, kind, label), words), words
+    )
+    runs = _runs(links, text, words)
+    if not runs:
+        return []
+    if _only_links(text, runs, label if kind is BlockKind.FOOTNOTE else "", words):
+        printed = "; ".join(_printed(text, run) for run in runs)
+        reason = f"the text holds nothing but links ({printed}) and is not read (TP-07)"
+        return [Edit(Span(index, 0, len(text)), EditKind.REMOVE, reason, LinkStep.id)]
+    edits = []
+    claimed = 0  # where the previous removal ended: repairs never reach back over it
+    sentence_at = -1  # ... if that removal started a sentence, so the next one does too
+    position = 0
+    while position < len(runs):
+        run = runs[position]
+        start, end, repair, closer = _repair(text, run, words, claimed, sentence_at)
+        bare = start == run[0].start  # no lead word or bracket went with it
+        position += 1
+        # a repair that reaches over later runs takes them into the same edit
+        while position < len(runs) and runs[position][0].start < end:
+            end = max(end, runs[position][-1].end)
+            run = run + runs[position]
+            position += 1
+        if len(run) > 1:
+            repair = re.sub(r" it(?=[ ,])", " them", repair)
+        at_start = _starts_sentence(text, start, sentence_at, words.abbreviations)
+        stop = _AFTER_START.match(text, end) if at_start else None
+        if stop and start > 0:
+            # "Foo. https://x.org/a. Bar" reads "Foo. Bar": the punctuation after it goes
+            end = stop.end()
+            if not text[end - 1 : end].isspace() and end < len(text):
+                # "Foo. https://x.org/a.)" reads "Foo.)": the space before goes instead
+                start, _ = _with_space(text, start, start, claimed)
+        else:
+            start, end = _with_space(text, start, end, claimed)
+            end = _whole_sentence(text, start, end, sentence_at, words.abbreviations)
+            start, join = _dangling_join(text, start, end, claimed, words)
+            repair += join
+            end, join = _leading_join(text, start, end, words)
+            repair += join
+            if bare and not join:
+                end, join = _join_after(text, start, end, words)
+                repair += join
+            if bare and not join:
+                start, join = _join_before(text, start, end, claimed, words)
+                repair += join
+            if bare and not join:
+                start, join = _join_between(text, start, end, claimed, words)
+                repair += join
+            following = runs[position][0].start if position < len(runs) else len(text)
+            stop = _stop_after_abbreviation(text, start, end, following, words, language)
+            if stop:
+                # "Smith et al. https://x.org. Then" reads "Smith et al. Then", as a
+                # printed "Smith et al. Then" does on any run (#258)
+                end = stop
+                repair += "; its full stop goes too, so no two full stops are read"
+            glued = text[end : end + 1]
+            if (
+                text[start].isspace()
+                and text[end - 1] in _CLOSING
+                and (glued in ("(", "[") or glued.isalnum())
+            ):
+                # "Text (see https://x.org)(more)" reads "Text (more)": the bracket glued
+                # after the link's keeps the space before (#371); so does a word glued
+                # after it, "Text <https://a.org>Smith" reads "Text Smith" (#629), and
+                # after the single quotes, guillemets and emphasis marks of #899 and #837
+                start += 1
+        if closer and closer[0] <= end:
+            # the repair took the punctuation along ('"https://a.org/code." Then' at a
+            # sentence start goes whole), so the closing mark goes with it in one edit
+            end, closer = max(end, closer[1]), None
+        noted = any(link.printed_end >= 0 for link in run)
+        access = "; the access note after it goes too" if noted else ""
+        edits.append(
+            Edit(
+                Span(index, start, end),
+                EditKind.REMOVE,
+                f"{_named(text, run)} not read{access}{repair} (TP-07)",
+                LinkStep.id,
+            )
+        )
+        if closer:
+            edits.append(
+                Edit(
+                    Span(index, *closer),
+                    EditKind.REMOVE,
+                    f"{_named(text, run)} not read; the closing quotation mark after its "
+                    "punctuation goes with it, the punctuation stays the sentence's (TP-07)",
+                    LinkStep.id,
                 )
-            claimed = closer[1] if closer else end
-            sentence_at = end if at_start else -1
-        return _tidied(text, edits)
+            )
+        claimed = closer[1] if closer else end
+        sentence_at = end if at_start else -1
+    return _tidied(text, edits)
 
 
 def _with_access_notes(text: str, links: list[_Link], words: LinkWords) -> list[_Link]:
@@ -1157,11 +1163,7 @@ def link_removals(
     text: str, kind: BlockKind, label: str = "", language: str = "en"
 ) -> list[tuple[int, int]]:
     """Where this step removes text in a block: its edits' spans, in order."""
-    words = WORDS.get(language, WORDS["en"])
-    return [
-        (edit.span.start, edit.span.end)
-        for edit in LinkStep()._block_edits(0, text, kind, label, words, language)
-    ]
+    return [(edit.span.start, edit.span.end) for edit in link_edits(0, text, kind, label, language)]
 
 
 def only_links_before(text: str, position: int, language: str = "en") -> bool:

@@ -33,10 +33,7 @@ from dataclasses import dataclass
 
 from sci2audio.core import Document, Edit, EditKind, Span
 from sci2audio.textprep.citations import WORDS as CITATION_WORDS
-from sci2audio.textprep.footnotes import unread_marks
-from sci2audio.textprep.notation import edits_through_unread
-from sci2audio.textprep.placeholders import read_as_prose
-from sci2audio.textprep.readings import Reading, readings_of
+from sci2audio.textprep.readings import Reading, readings_of, second_run
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 
 
@@ -138,18 +135,11 @@ class SlashStep(TextStep):
         words = WORDS.get(language)
         if words is None:
             return []
-        marks = unread_marks(document, context)  # read as a second run reads, without them
         edits = []
-        for index, block in enumerate(document.blocks):
-            if not read_as_prose(block, context) or "/" not in block.text:
+        for view in second_run(self.id, document, context).blocks():
+            if "/" not in view.block.text:
                 continue
-            edits += edits_through_unread(
-                index,
-                block.text,
-                lambda read, index=index: _found(index, read, words, language),
-                self.id,
-                marks.get(index, ()),
-            )
+            edits += view.edits(lambda read, index=view.index: _found(index, read, words, language))
         return edits
 
 

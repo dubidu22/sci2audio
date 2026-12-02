@@ -25,11 +25,9 @@ from __future__ import annotations
 
 import bisect
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from types import MappingProxyType
 
-from sci2audio.core import BlockKind
-from sci2audio.textprep.links import link_removals
 from sci2audio.textprep.notation import (
     BEFORE_CI_THING,
     MAX_JOINED_INTERVALS,
@@ -42,7 +40,7 @@ from sci2audio.textprep.notation import (
     squared,
     unit_follows,
 )
-from sci2audio.textprep.readings import Words
+from sci2audio.textprep.readings import Unread, Words, unread_in
 
 OPERATORS_DE = {
     "=": "gleich",
@@ -221,7 +219,7 @@ def _confidence_intervals(text: str, plain: str) -> list[Candidate]:
 def ci_runs_de(plain: str) -> Iterator[tuple[re.Match[str], list[re.Match[str]]]]:
     """Each "KI" or "CI" read as words, with the intervals read after it (as `_ci_runs` in
     statistics.py, with German number pairs)."""
-    removed: list[tuple[int, int]] | None = None  # the links step's removals, when needed
+    removed: Sequence[tuple[int, int]] | None = None  # the links step's, when needed
     starts: list[int] = []
     for match in _CI.finditer(plain):
         start, end = match.span()
@@ -232,7 +230,7 @@ def ci_runs_de(plain: str) -> Iterator[tuple[re.Match[str], list[re.Match[str]]]
             # a second run sees the bracket right after "KI" (#101)
             if removed is None:
                 found = _LINK_HINT.search(plain) is not None
-                removed = link_removals(plain, BlockKind.PARAGRAPH, "", "de") if found else []
+                removed = unread_in(Unread.LINKS, plain, "de") if found else ()
                 starts = [removal_start for removal_start, _ in removed]
             at = _past_removals(plain, end, removed, starts)
         if not after_percent and not BEFORE_CI_THING.match(plain, at):
@@ -250,7 +248,9 @@ def ci_runs_de(plain: str) -> Iterator[tuple[re.Match[str], list[re.Match[str]]]
         yield match, intervals
 
 
-def _past_removals(plain: str, at: int, removed: list[tuple[int, int]], starts: list[int]) -> int:
+def _past_removals(
+    plain: str, at: int, removed: Sequence[tuple[int, int]], starts: list[int]
+) -> int:
     """Where the text after `at` goes on once the removals that start right there (after
     white space only) are made; `starts` are the removals' starts, in order."""
     while True:

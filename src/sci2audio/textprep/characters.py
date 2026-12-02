@@ -18,8 +18,8 @@ import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
 
-from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.textprep.readings import ending_at, holding, readings_of
+from sci2audio.core import Document, Edit, EditKind, Span
+from sci2audio.textprep.readings import Unread, ending_at, holding, readings_of, unread_in
 from sci2audio.textprep.steps import ANY_LANGUAGE, Category, Stage, StepContext, TextStep
 
 SOFT_HYPHEN = "\u00ad"
@@ -76,8 +76,9 @@ def is_stray(text: str, i: int, before: str, after: str, *, read_as_words: bool 
     """Whether the spacing accent at `i` composes onto nothing, from what is read beside it
     ("" at a text's edge).
 
-    The other steps read through what this step leaves out (`notation.through_unread`), so a
-    second run finds what they found (#67, #550): they ask this too, with the same neighbours.
+    The other steps read through what this step leaves out (the clean-up characters of the
+    second-run view, `readings`), so a second run finds what they found (#67, #550): they ask
+    this too, with the same neighbours.
     Only this step knows `read_as_words`: another step reads what is before the accent as
     words ("00X¸" is "00 times"), and those steps read through this.
     """
@@ -352,7 +353,7 @@ def _without_dropped(text: str) -> tuple[str, tuple[int, ...]]:
 def _past_link(text: str, j: int, language: str) -> int:
     """`j`, or the end of a link the links step removes from there ("Marasovic´https://…"),
     past the accents this step drops right after it."""
-    for start, end in _links(text, language):
+    for start, end in unread_in(Unread.LINKS, text, language):
         if start == j:
             j = _skip_forward(text, end)
             while text[j : j + 1] in ACCENTS and _is_dropped(text, j, None):
@@ -361,21 +362,12 @@ def _past_link(text: str, j: int, language: str) -> int:
     return j
 
 
-@lru_cache(maxsize=256)
-def _links(text: str, language: str) -> tuple[tuple[int, int], ...]:
-    """Where the links step removes text in a paragraph of `text` alone, in order."""
-    # a local import: links imports furniture, which imports this module
-    from sci2audio.textprep.links import link_removals
-
-    return tuple(link_removals(text, BlockKind.PARAGRAPH, "", language))
-
-
 def _past_citations(text: str, j: int, language: str) -> int:
     """`j`, or the end of the citations the citations step removes whole one after another
     from there ("(Smith, 2019)[2]"), the white space each takes before it included, past
     the accents this step drops right after them. Not the end of a removal inside a
     citation the accent is part of ("Marasovic\u00b4, 2019)")."""
-    removals = _citations(text, language)
+    removals = unread_in(Unread.CITATION_GUESS, text, language)
     start = j
     while True:
         end = next(
@@ -394,15 +386,6 @@ def _past_citations(text: str, j: int, language: str) -> int:
     while text[j : j + 1] in ACCENTS and _is_dropped(text, j, None):
         j = _skip_forward(text, j + 1)
     return j
-
-
-@lru_cache(maxsize=256)
-def _citations(text: str, language: str) -> tuple[tuple[int, int], ...]:
-    """Where the citations step removes text in a paragraph of `text` alone, in order."""
-    # a local import: the citations step imports this module
-    from sci2audio.textprep.citations import citation_removals
-
-    return tuple(citation_removals(text, language))
 
 
 def _skip_forward(text: str, j: int) -> int:
