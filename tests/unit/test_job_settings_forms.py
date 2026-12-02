@@ -44,7 +44,7 @@ from sci2audio.app import (
 from sci2audio.app.settings import LETTER_PACES
 from sci2audio.cli import CliEnv, run
 from sci2audio.textprep import BUILT_IN_STEPS, DEFAULT_SWITCHED_OFF, Category
-from sci2audio.web import create_app
+from sci2audio.web import ServerConfig, create_app
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -73,7 +73,8 @@ BOOKS = Path(Path.cwd().anchor) / "sci2audio-books"
 class Setting:
     """One field of `JobSettings`: a value other than its default, how every record form
     writes that value, which forms write it (with the reason for each it is not always in),
-    and the command-line arguments that choose that value, with the commands taking them."""
+    and the command-line arguments that choose that value, with the commands taking them
+    (or, for a setting with no flag, `why_no_flag`)."""
 
     other: Any
     written: Any
@@ -83,6 +84,7 @@ class Setting:
     flags: tuple[str, ...]
     commands: tuple[str, ...]
     why: dict[str, str] = field(default_factory=dict)
+    why_no_flag: str = ""
 
     def kept(self, form: str) -> Kept:
         return {SAVED: self.saved, RECORD: self.record, BOARD: self.board}[form]
@@ -294,6 +296,17 @@ def test_each_setting_left_out_of_a_form_says_why(name: str) -> None:
     assert all(setting.why.values())
 
 
+@pytest.mark.parametrize("name", list(SETTINGS))
+def test_each_setting_has_a_flag_or_says_why_not(name: str) -> None:
+    setting = SETTINGS[name]
+    if setting.flags or setting.commands:
+        assert setting.flags
+        assert setting.commands
+        assert not setting.why_no_flag
+    else:
+        assert setting.why_no_flag
+
+
 def test_the_subtitles_are_saved_and_on_the_board_but_not_in_the_report() -> None:
     subtitles = SETTINGS["subtitles"]
     assert (subtitles.saved, subtitles.record, subtitles.board) == (ALWAYS, NEVER, ALWAYS)
@@ -381,9 +394,9 @@ class RecordingRunner(JobRunner):
         raise JobError("the test keeps the settings and stops here")
 
 
-def server(tmp_path: Path, runner: JobRunner | None = None) -> TestClient:
+def server(tmp_path: Path, runner: JobRunner | None = None) -> tuple[TestClient, ServerConfig]:
     config = make_config(tmp_path)
-    return program(create_app(config, runner=runner), config)
+    return program(create_app(config, runner=runner), config), config
 
 
 @pytest.mark.parametrize(
@@ -398,7 +411,7 @@ def test_the_board_form_and_the_settings_a_job_of_the_api_is_given(
     tmp_path: Path, chosen: dict[str, Any], settings: JobSettings, keys: list[str]
 ) -> None:
     runner = RecordingRunner()
-    client = server(tmp_path, runner)
+    client, _ = server(tmp_path, runner)
     document = upload(client, pdf_bytes())
     body = {"kind": "script", "document": document["id"], "settings": chosen}
     response = client.post("/api/v1/jobs", json=body)
@@ -412,22 +425,46 @@ def test_the_board_form_and_the_settings_a_job_of_the_api_is_given(
     ]
 
 
+# A job that chooses nothing is given the saved settings, the ones never saved at their
+# defaults: an overlay that ignores a saved value, or a flag whose default is a value
+# instead of "not given", fails here.
+SAVED_OTHER = replace(OTHER, chapters=None, plugins=True)
+
+
+def test_a_job_of_the_api_that_chooses_nothing_keeps_every_saved_setting(tmp_path: Path) -> None:
+    runner = RecordingRunner()
+    client, config = server(tmp_path, runner)
+    save_settings(OTHER, config.config_file)
+    document = upload(client, pdf_bytes())
+    body = {"kind": "script", "document": document["id"], "settings": {}}
+    response = client.post("/api/v1/jobs", json=body)
+    assert response.status_code == 202, response.text
+    job = response.json()
+    board = job["settings"]
+    assert list(board) == BOARD_KEYS_OF_THE_DEFAULTS
+    assert board == {**{name: SETTINGS[name].written for name in board}, "chapters": None}
+    wait(client, job["id"])
+    # a script job of the interface writes into the document's own folder; the board shows
+    # the saved one
+    assert [replace(seen, output_folder=BOOKS) for seen in runner.seen] == [SAVED_OTHER]
+
+
 def test_the_api_saves_and_shows_every_saved_setting(tmp_path: Path) -> None:
-    client = server(tmp_path)
+    client, config = server(tmp_path)
     saved = {name: s.written for name, s in SETTINGS.items() if s.saved is not NEVER}
     response = client.put("/api/v1/settings", json=saved)
     assert response.status_code == 200, response.text
     assert response.json() == saved
     assert client.get("/api/v1/settings").json()["settings"] == saved
-    file = tmp_path / "config" / "settings.json"
-    on_disk, warnings = load_settings(file)
+    on_disk, warnings = load_settings(config.config_file)
     assert warnings == []
     unsaved = {n: getattr(DEFAULTS, n) for n, s in SETTINGS.items() if s.saved is NEVER}
     assert on_disk == replace(OTHER, **unsaved)
 
 
 def openapi(tmp_path: Path) -> dict[str, Any]:
-    spec: dict[str, Any] = server(tmp_path).get("/openapi.json").json()
+    client, _ = server(tmp_path)
+    spec: dict[str, Any] = client.get("/openapi.json").json()
     return spec
 
 
@@ -546,3 +583,15 @@ def test_each_flag_reaches_the_job_settings(
     assert code != 0  # the runner stopped the job
     assert "the test keeps the settings" in err.getvalue()
     assert runner.seen == [replace(DEFAULTS, **{name: value})]
+
+
+@pytest.mark.parametrize("command", SCRIPT_AND_CONVERT)
+def test_a_command_given_no_setting_flags_keeps_every_saved_setting(
+    tmp_path: Path, command: str
+) -> None:
+    source = two_chapters(tmp_path)
+    runner = RecordingRunner()
+    env = cli_env(tmp_path, runner, io.StringIO())
+    save_settings(OTHER, env.config_file())
+    assert run([command, str(source)], env) != 0  # the runner stopped the job
+    assert runner.seen == [SAVED_OTHER]
