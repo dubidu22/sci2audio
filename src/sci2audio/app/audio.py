@@ -984,9 +984,11 @@ def finished_audiobook(
     is what this run would make: the record finished, this book's, made with the same
     settings, voice and output, every chosen chapter in it, every file it vouches for
     unchanged, and every chapter what this run's audio job would speak, as its fingerprint
-    says (#1252). Otherwise None. Nothing is spoken and nothing in the output folder is
-    written: `convert --with-script` asks this after its script phase was stopped, to
-    write only the script (#115).
+    says (#1252). Otherwise None. Nothing is spoken and nothing is left in the output
+    folder: `convert --with-script` asks this after its script phase was stopped, to write
+    only the script (#115). Working out the audiobook's file names may try a name holding
+    a code point newer than Unicode 3.2 by making and removing a hidden `.partial` file
+    there (`audiobook_targets`, #493).
 
     Each chapter is judged as the audio job judges it (`judge_chapters`), with one
     difference: a sentence the voice could not speak, which the record lists as skipped,

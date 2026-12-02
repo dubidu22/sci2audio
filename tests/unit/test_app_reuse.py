@@ -788,6 +788,16 @@ def each(
         # no record, or another book's: every chapter is new and nothing is timed
         (None, planned(0, 1), BookVerdict.FRESH, {}, [(0, NEW), (1, NEW)], []),
         (None, planned(0, 1), BookVerdict.REPLACE, {}, [(0, NEW), (1, NEW)], []),
+        # replacing, the record is not asked whose it is: another book's chapter at the same
+        # index is spoken again, never taken
+        (
+            replace(earlier((0,)), settings=ANOTHER_BOOKS),
+            planned(0, 1),
+            BookVerdict.REPLACE,
+            {},
+            [(0, AGAIN), (1, NEW)],
+            [],
+        ),
         (
             replace(earlier((0,)), settings=ANOTHER_BOOKS),
             planned(0, 1),
@@ -887,6 +897,15 @@ def each(
             [(0, TAKEN), (2, AGAIN)],
             [0],
         ),
+        # ... even with no file of its own to tell, as in an audiobook of an M4B alone
+        (
+            earlier((), fileless=(0,), complete=False),
+            (PlannedChapter(0, 2, frozenset()),),
+            BookVerdict.RESUME,
+            {},
+            [(0, AGAIN)],
+            [],
+        ),
         # a chapter with other files
         (
             earlier((0,), complete=False),
@@ -940,24 +959,33 @@ def test_the_chapter_judgement(
 
 
 @pytest.mark.parametrize(
-    ("record", "chosen", "kwargs", "expected"),
+    ("record", "chosen", "kwargs", "expected", "asked"),
     [
         # a finished audiobook without overwrite: its files are not the job's to keep (D-163)
-        (earlier((0, 1)), (0, 1), {}, [(0, AGAIN), (1, AGAIN)]),
+        (earlier((0, 1)), (0, 1), {}, [(0, AGAIN), (1, AGAIN)], []),
         # ... with overwrite, the chapters still the same are taken (#723)
-        (earlier((0, 1)), (0, 1), {"overwrite": True}, [(0, TAKEN), (1, TAKEN)]),
+        (earlier((0, 1)), (0, 1), {"overwrite": True}, [(0, TAKEN), (1, TAKEN)], [0, 1]),
         # ... adding to it
-        (earlier((0,)), (0, 2), {}, [(0, TAKEN), (2, NEW)]),
+        (earlier((0,)), (0, 2), {}, [(0, TAKEN), (2, NEW)], [0]),
         # an unfinished run
-        (earlier((0,), complete=False), (0, 1), {}, [(0, TAKEN), (1, NEW)]),
+        (earlier((0,), complete=False), (0, 1), {}, [(0, TAKEN), (1, NEW)], [0]),
         # nothing of a finished audiobook still the job's own: nothing compared, nothing taken
-        (earlier((0, 1)), (0, 1), {"owned": set()}, [(0, AGAIN), (1, AGAIN)]),
+        (earlier((0, 1)), (0, 1), {"owned": set()}, [(0, AGAIN), (1, AGAIN)], []),
         # another book's
         (
             replace(earlier((0,)), settings=ANOTHER_BOOKS),
             (0, 1),
             {"this_book": False},
             [(0, NEW), (1, NEW)],
+            [],
+        ),
+        # ... replaced: overwrite answers before the record is asked whose it is
+        (
+            replace(earlier((0,)), settings=ANOTHER_BOOKS),
+            (0, 1),
+            {"this_book": False, "overwrite": True},
+            [(0, AGAIN), (1, NEW)],
+            [],
         ),
     ],
 )
@@ -966,14 +994,17 @@ def test_each_chapter_as_the_audio_job_asks_after_the_whole_book(
     chosen: tuple[int, ...],
     kwargs: dict[str, Any],
     expected: list[tuple[int, ChapterVerdict]],
+    asked: list[int],
 ) -> None:
     owned = kwargs.get("owned", own_files(record))
     options = {k: v for k, v in kwargs.items() if k != "owned"}
     whole = judge(record, chosen, owned=owned, **options)
     plan = planned(*(whole.chapters or chosen))
     kept = kept_files(record, THIS_RUN, whole.verdict, owned)
-    judged = judge_chapters(record, THIS_RUN, plan, whole.verdict, owned=kept, fingerprint=Lookup())
+    lookup = Lookup()
+    judged = judge_chapters(record, THIS_RUN, plan, whole.verdict, owned=kept, fingerprint=lookup)
     assert [(j.index, j.verdict) for j in judged] == expected
+    assert lookup.asked == asked
 
 
 def test_a_chapter_taken_as_it_is_carries_its_recorded_entry() -> None:

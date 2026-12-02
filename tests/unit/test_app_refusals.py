@@ -785,7 +785,9 @@ def test_a_chapter_recorded_twice_is_taken_by_the_job_on_either_entry(
 def test_the_chapters_fingerprints_are_these_digests(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # the version of sci2audio is part of every fingerprint, so a release would change them
+    # the version of sci2audio is part of every fingerprint, so a release would change them.
+    # Red here means every chapter made before is spoken again after an upgrade: find why,
+    # do not just write the new digests in
     monkeypatch.setattr(chapters_module, "__version__", "0.0.0")
     run(tmp_path, FakeVoice(), (0, 1, 2))
     assert [c["fingerprint"] for c in record_data(tmp_path)["chapters"]] == [
@@ -798,6 +800,7 @@ def test_the_chapters_fingerprints_are_these_digests(
 def test_a_chapters_fingerprint_with_a_cover_is_this_digest(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # as above: red means every chapter made before is spoken again after an upgrade
     monkeypatch.setattr(chapters_module, "__version__", "0.0.0")
     with zipfile.ZipFile(TIME_MACHINE) as archive:
         cover = archive.read("epub/images/cover.jpg")

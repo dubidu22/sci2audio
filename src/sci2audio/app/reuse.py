@@ -320,8 +320,12 @@ class ChapterVerdict(Enum):
     """What a run does with one chapter of its plan (#1528)."""
 
     TAKEN = "taken"  # taken as it is: number, files and fingerprint are the earlier run's
-    AGAIN = "again"  # noted by the earlier work of this book, and spoken again
-    NEW = "new"  # not noted by the earlier work of this book (none, or another book's)
+    # the record notes a chapter of this index and the run speaks it again; replacing
+    # (REPLACE), the record is not asked whose it is, so another book's counts too
+    AGAIN = "again"
+    # the record notes no chapter of this index, or there is none, or it is another
+    # book's (FRESH)
+    NEW = "new"
 
 
 @dataclass(frozen=True)
