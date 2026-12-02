@@ -650,6 +650,8 @@ class SecondRun:
         self.context = context
         self._whole: dict[str, dict[int, tuple[tuple[int, int], ...]]] | None = None
         self._hidden: dict[int, tuple[tuple[int, int], ...]] | None = None
+        # the accents of a text, which two sets of one step read through alike
+        self._in_text: dict[tuple[Unread, str, str], tuple[tuple[int, int], ...]] = {}
         self._regardless: dict[str, dict[int, tuple[tuple[int, int], ...]]] = {}
 
     def blocks(self) -> Iterator[BlockView]:
@@ -668,23 +670,26 @@ class SecondRun:
     ) -> Mapping[int, tuple[tuple[int, int], ...]]:
         """The spans of a kind found for the whole document, by block; with `regardless`,
         found as with its switch on."""
-        category = kinds()[kind].category
+        return MappingProxyType(self._found(kind, regardless))
+
+    def _found(self, kind: Unread, regardless: bool) -> dict[int, tuple[tuple[int, int], ...]]:
+        category = _KINDS[kind].category
         if regardless and category in self.context.switched_off:
             if kind not in self._regardless:
                 switched_off = self.context.switched_off - {category}
                 context = replace(self.context, switched_off=switched_off)
                 self._regardless[kind] = _whole_document(self.document, context)[kind]
-            return MappingProxyType(self._regardless[kind])
+            return self._regardless[kind]
         if self._whole is None and kind is Unread.HIDDEN_RUNS:
             # the hidden runs alone, which the links step reads through, need none of the
             # marks and superscript citations found with them
             if self._hidden is None:
                 found = _producers().hidden(self.document, self.context)
                 self._hidden = {index: tuple(spans) for index, spans in found.items()}
-            return MappingProxyType(self._hidden)
+            return self._hidden
         if self._whole is None:
             self._whole = _whole_document(self.document, self.context)
-        return MappingProxyType(self._whole[kind])
+        return self._whole[kind]
 
 
 class BlockView:
@@ -779,6 +784,11 @@ class BlockView:
     def _made(self, entries: Sequence[Read]) -> _Made:
         text = self.printed
         spans = self._spans(entries)
+        if spans.without is not None and not spans.absorb:
+            # a kind left in was found in this very text (the citations step's links)
+            read, kept_end = spans.without
+            accent_at = {end: start for start, end in spans.joined}
+            return _Made(read, kept_end, sorted(spans.cut), accent_at, dict(spans.by_kind))
         skipped = frozenset(at for start, end in spans.removed for at in range(start, end))
         kept = _kept(text, skipped, spans.absorb)
         found: dict[str, Iterable[tuple[int, int]]] = dict(spans.by_kind)
@@ -796,9 +806,11 @@ class BlockView:
         joined: list[tuple[int, int]] = []
         by_kind: dict[str, list[tuple[int, int]]] = {}
         before: list[tuple[int, int]] | None = None  # the cut spans an apart span goes with
+        without: tuple[str, list[int]] | None = None
+        without_at = -1
         absorb = False
         for read in entries:
-            kind = kinds()[read.kind]
+            kind = _KINDS[read.kind]
             if read.apart:
                 before = list(cut)
             spans: Sequence[tuple[int, int]] = ()
@@ -807,9 +819,10 @@ class BlockView:
             elif read.kind is Unread.CLEAN_UP:
                 absorb = True
             elif kind.whole_document:
-                spans = run.whole(read.kind, read.regardless).get(self.index, ())
+                spans = run._found(read.kind, read.regardless).get(self.index, ())
             elif read.kind in (Unread.LINKS, Unread.CITATION_GUESS):
-                seen, kept = _read_without(text, removed)
+                seen, kept = without = _read_without(text, removed)
+                without_at = len(removed)
                 language = _language(context.language, kind.by_tag or read.whole_tag)
                 spans = [
                     (kept[start], kept[end - 1] + 1 if end > start else kept[start])
@@ -819,8 +832,11 @@ class BlockView:
                 ]
             else:
                 language = _language(context.language, kind.by_tag or read.whole_tag)
-                spans = unread_in(read.kind, text, language)
-            if before is not None and not read.left_in:
+                asked = (read.kind, text, language)
+                if asked not in run._in_text:
+                    run._in_text[asked] = unread_in(read.kind, text, language)
+                spans = run._in_text[asked]
+            if before and spans and not read.left_in:
                 spans = [s for s in spans if not any(a < s[1] and s[0] < b for a, b in before)]
             by_kind.setdefault(read.kind, []).extend(spans)
             if read.left_in:
@@ -830,7 +846,9 @@ class BlockView:
                 cut += spans
             elif kind.placement is Placement.WITH_LETTER:
                 joined += spans
-        return _Spans(removed, cut, joined, by_kind, absorb)
+        # the text read without what is removed, where a kind found in it left nothing more out
+        read_without = without if without_at == len(removed) else None
+        return _Spans(removed, cut, joined, by_kind, absorb, read_without)
 
 
 @dataclass(frozen=True)
@@ -844,6 +862,7 @@ class _Spans:
     joined: Sequence[tuple[int, int]]
     by_kind: Mapping[str, Sequence[tuple[int, int]]]
     absorb: bool
+    without: tuple[str, list[int]] | None = None
 
 
 @dataclass(frozen=True)
