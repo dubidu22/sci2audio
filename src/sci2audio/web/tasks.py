@@ -54,6 +54,7 @@ from sci2audio.app import (
 )
 from sci2audio.app import UnsupportedFileError as AppUnsupportedFileError
 from sci2audio.app.audiobook import Bounds, Made, PlayerError, Position
+from sci2audio.app.report import document_language
 from sci2audio.output import BookKind, Ffmpeg, book_subtitles
 from sci2audio.voices import (
     DownloadError,
@@ -349,7 +350,7 @@ def _note_made(
     laid-out document is there (the voice follows its language, D-469). A failure only
     means the page shows the book once it is done."""
     try:
-        language = load_document(document.folder).language
+        language = document_language(load_document(document.folder))  # as the job (#1663)
         steps = runner.steps_for(settings)
         made = Made(
             voice=voice.voice_for(settings.voice, language),
