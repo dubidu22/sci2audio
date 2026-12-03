@@ -644,10 +644,12 @@ def test_the_privacy_page_lists_the_hosts_and_folders_of_this_server(
 # Modules that open connections, and calls that do so without importing one of them
 NETWORK_MODULES = (
     "aiohttp",
+    "anthropic",
     "ftplib",
     "http.client",
     "http.server",
     "httpx",
+    "httpx2",
     "imaplib",
     "poplib",
     "requests",
@@ -705,6 +707,8 @@ def network_uses(source: str) -> list[str]:
         "def f():\n    import socket",
         "import importlib\nimportlib.import_module('requests')",
         "__import__('httpx')",
+        "def f():\n    import anthropic",
+        "import httpx2",
         "import asyncio\nasyncio.open_connection('example.org', 80)",
         "from urllib.request import urlopen",
     ],
@@ -735,10 +739,12 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
         for path in package.rglob("*.py")
         if network_uses(path.read_text(encoding="utf-8"))
     }
-    # launch opens the 127.0.0.1 socket; testing refuses connections in tests
+    # launch opens the 127.0.0.1 socket; testing refuses connections in tests; claude is
+    # the AI chooser's client (2d)
     assert networked <= {
         "voices/download.py",
         "app/updates.py",
+        "app/claude.py",
         "web/launch.py",
         "testing/text_steps.py",
     }
@@ -746,6 +752,25 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
     assert updates.UpdateState().enabled is False
     assert updates.RELEASES_URL.startswith("https://api.github.com/")
     assert updates.HEADERS == {"User-Agent": "sci2audio", "Accept": "application/vnd.github+json"}
+    # 2d: the AI chooser (#1645, ADR 0002) is off until turned on, asks one host, reads
+    # its key from one environment variable, sends nothing without a spending limit, and
+    # keeps its answers in one file of the project folder
+    from sci2audio.app import JobSettings as Settings
+    from sci2audio.app import claude
+    from sci2audio.app.choices import CHOICES_FILE
+
+    assert Settings().ai is False
+    assert Settings().ai_limit is None
+    assert claude.HOST == "api.anthropic.com"
+    assert (CHOICES_FILE, claude.KEY_VARIABLE) == ("choices.json", "ANTHROPIC_API_KEY")
+    for table, limit in ((EN, "spending limit"), (DE, "Ausgabengrenze")):
+        point = table["privacy.ai"]
+        assert claude.KEY_VARIABLE in point
+        assert limit in point
+        assert f"({CHOICES_FILE})" in point
+        assert f"({CHOICES_FILE})" in table["privacy.work"]
+        assert "`" not in point
+        assert "http" not in point  # the address comes from the code, beside the text
     # 2c: text-step plugins are other people's code with the network open, not sandboxed;
     # --no-plugins keeps them out of a command-line job, uninstalling out of the interface
     from sci2audio import cli
@@ -851,6 +876,19 @@ def test_the_privacy_page_names_the_update_checks_host_from_the_code(
         page = client_in(server_, language).get("/privacy").text
         section = page[page.index('id="update-check"') :]
         assert f"<code>{host}</code>" in section.split("</p>", 2)[1], language
+
+
+def test_the_privacy_page_names_the_ai_choosers_host_from_the_code(
+    server_: tuple[FastAPI, Any],
+) -> None:
+    from sci2audio.app import claude
+
+    for language in ("en", "de"):
+        page = client_in(server_, language).get("/privacy").text
+        section = page[page.index('<h2 id="ai" tabindex="-1">') :]
+        assert f"<code>{claude.HOST}</code>" in section.split("</p>", 2)[1], language
+        # no template and no string spells the address out
+        assert page.count(claude.HOST) == 1, language
 
 
 def test_launch_opens_only_a_loopback_socket() -> None:

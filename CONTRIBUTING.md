@@ -48,7 +48,7 @@ Run the test alone 40 or more times (per browser for a browser test) and record 
 ## Rules that matter most
 
 - **Licences:** anything you add (a dependency, code, a model, a voice, a sample text) must have a compatible licence, listed in `THIRD_PARTY_LICENSES.md` or `tests/corpus/LICENSES.md`. See `.claude/rules/licences.md`.
-- **Privacy:** no network calls except a voice download the user started; no telemetry.
+- **Privacy:** no network call the user has not started or turned on: the voice download, the update check and the AI chooser's requests (`docs/adr/0002-network-calls-the-user-turns-on.md`); no telemetry.
 - **Faithful text:** text rules propose marked, explainable edits; nothing summarises or rewrites silently.
 - **Layers:** the import rules in `pyproject.toml` (import-linter) are part of the design. Don't work around them.
 

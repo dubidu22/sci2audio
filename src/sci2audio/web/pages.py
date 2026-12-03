@@ -39,6 +39,7 @@ from sci2audio.app.audiobook import (
     PlayerError,
     Position,
 )
+from sci2audio.app.claude import HOST as CLAUDE_HOST
 from sci2audio.app.placing import place
 from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING
 from sci2audio.app.sentences import SentenceMap
@@ -2094,6 +2095,7 @@ def privacy(request: Request, state: State) -> HTMLResponse:
         app_log=str(app_log_file()),
         hosts=hosts_shown(plan.files, s),
         update_host=urlsplit(RELEASES_URL).hostname,
+        ai_host=CLAUDE_HOST,
         plugins=getattr(state.runner.steps, "plugins", ()),  # loaded at start (#685)
         plugin_problems=getattr(state.runner.steps, "problems", ()),
         folders=[

@@ -14,8 +14,10 @@ chapters from 1 (D-214), prints progress on stderr and the result on stdout (D-2
 ends with one of the exit codes in `Exit` (D-212), never with a traceback.
 
 Nothing here opens a network connection except `voices download`, after consent, through
-`voices.download_voice_files` (Q12, D-221). `sci2audio.web` and the voice engine are only
-imported when a command needs them, so `sci2audio --version` starts at once.
+`voices.download_voice_files` (Q12, D-221), and the AI chooser of a job the person turned
+it on for, through the decider source handed to the job (`app.claude`, ADR 0002).
+`sci2audio.web` and the voice engine are only imported when a command needs them, so
+`sci2audio --version` starts at once.
 """
 
 from __future__ import annotations

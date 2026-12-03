@@ -59,6 +59,11 @@ Issues = "https://github.com/dubidu22/sci2audio/issues"
 window = [
     "pywebview>=6.2.1,<7",
 ]
+# The AI chooser's client (#1645, ADR 0002): only `app/claude.py` imports it, and only once a
+# person has turned the chooser on; without it the rules decide every reading as before.
+ai = [
+    "anthropic>=1,<2",
+]
 
 [project.scripts]
 sci2audio = "sci2audio.cli:main"
@@ -68,6 +73,8 @@ sci2audio-app = "sci2audio.web.window:main"
 
 [dependency-groups]
 dev = [
+    # the `ai` extra's requirement again, so pyright and the tests see the client library
+    "anthropic>=1,<2",
     "axe-playwright-python>=0.1.8,<1",
     "deptry>=0.25",
     "hatchling>=1.27",
@@ -222,6 +229,9 @@ pywebview = "webview"
 [tool.deptry.per_rule_ignores]
 # jinja2 and python-multipart are loaded by Starlette for templates and uploads (web).
 DEP002 = ["jinja2", "python-multipart"]
+# httpx2 is the HTTP library of anthropic 1.x and comes with it (the `ai` extra); the AI
+# chooser's client names its transport so that no proxy of the environment is used.
+DEP003 = ["httpx2"]
 
 [tool.importlinter]
 root_package = "sci2audio"
