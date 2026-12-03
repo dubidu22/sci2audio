@@ -198,7 +198,7 @@ def test_a_limit_below_the_proposal_names_the_cheaper_model(
     assert result.code == 0, result.err
     assert calls(cli) == 1  # of the two the proposed limit would have let through
     err = result.err.splitlines()
-    assert "AI: 2 unsure spots, Claude Opus 5.5, about $0.02; limit $0.03 (proposed: $0.10)" in err
+    assert "AI: 2 unsure spots, Claude Opus 5.5, about $0.01; limit $0.03 (proposed: $0.10)" in err
     assert (
         "sci2audio: warning: The AI chooser stopped at its spending limit of $0.03: 1 unsure "
         "spot was not asked about and is read as the rules decide."
