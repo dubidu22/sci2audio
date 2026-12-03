@@ -75,6 +75,7 @@ SAME_IN_GERMAN = {
     "document.title",  # only the document's name
     "document.problem",  # a step id and the app's words
     "check.chapter_line",  # only the chapter's title
+    "ai.stopped",  # only the card's line and the reason it stopped for (#1660)
     "privacy.cookies_title",  # "Cookies"
     "voice.letter_pace_normal",  # "Normal" (#295)
     "listen.speed_value",  # the number and the times sign, the number in the page language (#152)
@@ -198,6 +199,7 @@ def used_keys() -> set[str]:
     found |= {f"library.state_{key}" for key in pages.CHIPS}  # a chip's word (#389)
     found |= {f"library.when_{kind}" for kind in ("today", "yesterday")}  # library.when
     found |= {f"library.{kind}s" for kind in pages.CAPTURE_KINDS}  # a flag strip's words (#418)
+    found |= {f"ai.stopped_{why}" for why in pages.AI_STOPS}  # why the chooser stopped (#1660)
     for module in (pages, i18n, window, exports):
         path = Path(str(module.__file__))
         source = path.read_text(encoding="utf-8")

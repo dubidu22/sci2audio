@@ -5,13 +5,14 @@ with the network blocked (`offline`), and no test reads a key of this computer."
 
 from __future__ import annotations
 
+import html
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
 from audio_fakes import FakeVoice
-from chooser_helpers import FakeDecider
+from chooser_helpers import FakeDecider, MemoryStore
 from cli_helpers import FakeSource
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -23,10 +24,17 @@ from web_helpers import (
     wait,
 )
 
+from sci2audio import __version__
+from sci2audio.app.audiobook import Made
 from sci2audio.app.choices import CHOICES_FILE
 from sci2audio.app.claude import HOST, KEY_VARIABLE, claude_source
 from sci2audio.app.cost import CHEAPER_MODEL, DEFAULT_MODEL, MODEL_NAMES, PRICES, PRICES_DATE
-from sci2audio.web import create_app
+from sci2audio.testing.documents import make_document
+from sci2audio.textprep import BUILT_IN_STEPS
+from sci2audio.web import create_app, pages
+from sci2audio.web.i18n import strings
+from sci2audio.web.jobs import JobKind, JobRecord
+from sci2audio.web.player import RECORD, Answers, StepRuns, _steps_key, web_record_of, write_record
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -332,3 +340,340 @@ def test_a_limit_that_is_no_amount_is_refused(server: Server, limit: str) -> Non
     )
     assert response.status_code == 422, response.text
     assert server.calls == 0
+
+
+# --- the job card (#1660) --------------------------------------------------------------------
+
+NBSP = "\u00a0"
+
+
+def spending(**changes: Any) -> dict[str, Any]:
+    """The chooser's figures as an audio job's progress carries them: 34 of 96 decided."""
+    figures = {
+        "model": DEFAULT_MODEL,
+        "spots": 100,
+        "stored": 4,
+        "to_ask": 96,
+        "decided": 34,
+        "requests": 5,
+        "requests_done": 2,
+        "usage": {
+            "input": 12000,
+            "output": 300,
+            "cache_read": 30,
+            "cache_write": 10,
+            "requests": 2,
+        },
+        "cost": 0.11,
+        "spent_before": 0.0,
+        "estimate": 0.13,
+        "proposed": 0.5,
+        "limit": 0.5,
+        "stopped": "",
+        "prices_date": PRICES_DATE,
+    }
+    return {**figures, **changes}
+
+
+def test_the_running_card_has_no_ai_line_without_the_chooser() -> None:
+    for progress in ({"phase": "speaking", "chapters": 2}, {"phase": "speaking", "ai": None}):
+        assert pages._running_lines(strings("en"), progress)["ai"] == ""
+
+
+def test_the_running_card_says_what_the_chooser_decided_and_spent() -> None:
+    progress = {"phase": "choosing", "ai": spending()}
+    english = pages._running_lines(strings("en"), progress)
+    assert english["head"] == "Deciding unsure spots with AI"
+    assert english["ai"] == "AI: 34 of 96 unsure spots decided, 12340 tokens, about $0.11 of $0.50"
+    german = pages._running_lines(strings("de"), progress)
+    assert german["ai"] == (
+        f"KI: 34 von 96 unsicheren Stellen entschieden, 12340 Token, etwa 0,11{NBSP}$ "
+        f"von 0,50{NBSP}$"
+    )
+    one = pages._running_lines(strings("en"), {"ai": spending(to_ask=1, decided=1, cost=0.001)})
+    assert one["ai"] == "AI: 1 of 1 unsure spot decided, 12340 tokens, under $0.01 of $0.50"
+
+
+@pytest.mark.parametrize(
+    ("stopped", "english", "german"),
+    [
+        (
+            "limit",
+            "the limit was reached: 62 spots left to the rules",
+            "die Grenze ist erreicht: 62 Stellen bleiben den Regeln",
+        ),
+        (
+            "no-key",
+            "no model could be asked on this computer: 62 spots left to the rules",
+            "auf diesem Computer konnte kein Modell gefragt werden: 62 Stellen bleiben den Regeln",
+        ),
+        (
+            "network",
+            "the service could not be reached: 62 spots left to the rules",
+            "der Dienst war nicht zu erreichen: 62 Stellen bleiben den Regeln",
+        ),
+        (
+            "something-new",
+            "a request failed: 62 spots left to the rules",
+            "eine Anfrage ist fehlgeschlagen: 62 Stellen bleiben den Regeln",
+        ),
+    ],
+)
+def test_the_running_card_says_why_the_chooser_stopped(
+    stopped: str, english: str, german: str
+) -> None:
+    progress = {"phase": "speaking", "ai": spending(stopped=stopped)}
+    start = "AI: 34 of 96 unsure spots decided, 12340 tokens, about $0.11 of $0.50; "
+    assert pages._running_lines(strings("en"), progress)["ai"] == start + english
+    assert pages._running_lines(strings("de"), progress)["ai"].endswith("; " + german)
+
+
+def test_every_reason_the_chooser_stops_for_has_its_words() -> None:
+    for language in ("en", "de"):
+        table = strings(language).table
+        for why in pages.AI_STOPS:
+            assert f"ai.stopped_{why}" in table, (language, why)
+    reasons = {why.replace("_", "-") for why in pages.AI_STOPS}
+    assert reasons >= {"limit", "no-limit", "no-key", "cancelled", "key", "model", "billing"}
+    assert reasons >= {"rate", "network", "error"}
+
+
+def test_a_line_that_cannot_be_read_is_left_out() -> None:
+    for ai in ("yes", {"to_ask": "many"}, {"usage": 3}, []):
+        assert pages._running_lines(strings("en"), {"phase": "choosing", "ai": ai})["ai"] == ""
+
+
+def reports(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """Every progress an audio job reports from here on, in order."""
+    seen: list[dict[str, Any]] = []
+    report = JobRecord.report
+
+    def noted(self: JobRecord, progress: dict[str, Any]) -> None:
+        if self.kind is JobKind.AUDIO:
+            seen.append(progress)
+        report(self, progress)
+
+    monkeypatch.setattr(JobRecord, "report", noted)
+    return seen
+
+
+def card(client: TestClient, ended: dict[str, Any]) -> str:
+    page = client.get(f"/jobs/{ended['id']}")
+    assert page.status_code == 200, page.text
+    return page.text.split('id="making"', 1)[1].split("</section>", 1)[0]
+
+
+def ai_line(text: str) -> str:
+    assert text.count('id="job-ai"') == 1, text
+    return html.unescape(text.split('id="job-ai"', 1)[1].split(">", 1)[1].split("</p>", 1)[0])
+
+
+def test_the_job_tells_the_cost_while_it_runs_and_when_it_is_done(
+    server: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = reports(monkeypatch)
+    client = server.client()
+    document = open_book(client)
+    ended = job(client, "audio", document, ai=True, ai_limit=0.5)
+    assert ended["state"] == "done", ended
+    choosing = [progress for progress in seen if progress["phase"] == "choosing"]
+    assert choosing, seen
+    assert choosing[0]["ai"]["decided"] == 0
+    assert choosing[-1]["ai"]["decided"] == 2
+    # the figures stay on the card while the chapters are spoken, and on a paused or failed one
+    later = seen[seen.index(choosing[-1]) + 1 : -1]
+    assert later
+    assert all(progress["ai"] == choosing[-1]["ai"] for progress in later)
+    final = ended["progress"]["ai"]
+    assert (final["spots"], final["decided"], final["stopped"]) == (2, 2, "")
+    assert final["usage"]["input"] + final["usage"]["output"] == 120
+    assert ai_line(card(client, ended)) == (
+        f"AI: 2 of 2 unsure spots decided, 120 tokens, under $0.01 "
+        f"(estimate, prices of {PRICES_DATE})"
+    )
+    client.cookies.set("sci2audio-language", "de")
+    assert ai_line(card(client, ended)) == (
+        f"KI: 2 von 2 unsicheren Stellen entschieden, 120 Token, unter 0,01{NBSP}$ "
+        f"(Schätzung, Preise vom {PRICES_DATE})"
+    )
+
+
+def test_a_job_without_the_chooser_tells_nothing_of_it(
+    server: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = reports(monkeypatch)
+    client = server.client()
+    document = open_book(client)
+    ended = job(client, "audio", document)
+    assert ended["state"] == "done", ended
+    assert "ai" not in ended["progress"]
+    assert all(progress.get("ai") is None for progress in seen)
+    text = card(client, ended)
+    assert "job-ai" not in text
+    assert "AI" not in text
+
+
+def test_the_done_card_says_when_no_model_could_be_asked(tmp_path: Path) -> None:
+    server = Server(tmp_path, missing="key")
+    client = server.client()
+    document = open_book(client)
+    ended = job(client, "audio", document, ai=True, ai_limit=0.5)
+    assert ended["state"] == "done", ended
+    assert ended["progress"]["ai"]["stopped"] == "no-key"
+    assert ai_line(card(client, ended)) == (
+        f"AI: 0 of 2 unsure spots decided, 0 tokens, $0.00 (estimate, prices of {PRICES_DATE}); "
+        "no model could be asked on this computer: 2 spots left to the rules"
+    )
+
+
+def test_the_done_card_says_when_everything_was_decided_before(server: Server) -> None:
+    client = server.client()
+    document = open_book(client)
+    job(client, "audio", document, ai=True, ai_limit=0.5)
+    again = job(client, "audio", document, ai=True, ai_limit=0.5)
+    assert again["state"] == "done", again
+    assert ai_line(card(client, again)) == (
+        "AI: 2 unsure spots, all decided before, so nothing was sent"
+    )
+
+
+def test_a_paused_card_keeps_the_figures() -> None:
+    lines = pages._ai_done(strings("en"), spending(stopped="cancelled"))
+    assert lines == (
+        f"AI: 34 of 96 unsure spots decided, 12340 tokens, about $0.11 "
+        f"(estimate, prices of {PRICES_DATE}); the job was stopped: 62 spots left to the rules"
+    )
+    assert pages._ai_done(strings("en"), spending(spots=0, to_ask=0, decided=0)) == (
+        "AI: no unsure spots in this text"
+    )
+    assert pages._ai_done(strings("en"), None) == ""
+
+
+# --- the check table (#1660) -----------------------------------------------------------------
+
+
+def test_the_check_table_tags_a_change_a_model_decided() -> None:
+    edit = {"kind": "replace", "status": "accepted", "spoken": True, "original": "(Name, 2019)"}
+    plain = pages._row({**edit, "said": "in 2019"}, {}, strings("en"))
+    assert (plain.status, plain.decided) == ("applied", False)
+    decided = {**edit, "said": "in 2019", "decided": {"by": DEFAULT_MODEL}}
+    assert pages._row(decided, {}, strings("en")).decided is True
+    assert pages._row({**edit, "decided": "yes"}, {}, strings("en")).decided is False
+
+
+def test_prepare_lists_what_a_model_decided_to_read_as_printed(server: Server) -> None:
+    client = server.client()
+    turn_on(client)
+    document = open_book(client)
+    assert job(client, "script", document)["state"] == "done"
+    before = client.get(f"/documents/{document}").text
+    assert 'id="ai-decided"' not in before  # nothing is decided yet
+    job(client, "audio", document, ai=True, ai_limit=0.5)
+    assert job(client, "script", document)["state"] == "done"
+    page = client.get(f"/documents/{document}").text
+    assert page.count('id="ai-decided"') == 1
+    block = page.split('id="ai-decided"', 1)[1].split("</details>", 1)[0]
+    assert "Decided by AI (2)" in block
+    assert block.count("<li>") == 2
+    assert "(Summer, 2019)" in block
+    assert "a date or period, read as printed" in block
+    client.cookies.set("sci2audio-language", "de")
+    german = client.get(f"/documents/{document}").text
+    assert "Von der KI entschieden (2)" in german.split('id="ai-decided"', 1)[1]
+
+
+def test_prepare_has_no_such_list_with_the_chooser_off(server: Server) -> None:
+    client = server.client()
+    document = open_book(client)
+    assert job(client, "script", document)["state"] == "done"
+    assert "ai-decided" not in client.get(f"/documents/{document}").text
+
+
+# --- Listen (#1660) --------------------------------------------------------------------------
+
+
+def listen(client: TestClient, document: str) -> str:
+    page = client.get(f"/documents/{document}/listen")
+    assert page.status_code == 200, page.text
+    return page.text
+
+
+def runs(server: Server) -> int:
+    return len(server.app.state.sci2audio.step_runs)
+
+
+def test_listen_shows_a_bracket_the_model_kept_as_read(server: Server) -> None:
+    client = server.client()
+    document = open_book(client)
+    assert job(client, "audio", document)["state"] == "done"
+    by_the_rules = listen(client, document)
+    assert by_the_rules.count('<s class="cut">') == 2  # the rules remove both brackets
+    assert job(client, "audio", document, ai=True, ai_limit=0.5)["state"] == "done"
+    asked = server.calls
+    decided = listen(client, document)
+    assert '<s class="cut">' not in decided  # the fake reads both as dates, as printed
+    assert "(Summer, 2019)" in decided
+    kept = runs(server)
+    assert listen(client, document) == decided
+    assert runs(server) == kept  # the second load reuses the kept run
+    assert server.calls == asked  # and Listen never asks
+    assert server.fake.made == [DEFAULT_MODEL]
+
+
+def test_listen_makes_a_new_run_when_the_stored_answers_change(server: Server) -> None:
+    client = server.client()
+    document = open_book(client)
+    assert job(client, "audio", document, ai=True, ai_limit=0.5)["state"] == "done"
+    assert '<s class="cut">' not in listen(client, document)
+    kept = runs(server)
+    file = server.work(document) / CHOICES_FILE
+    stored = json.loads(file.read_text(encoding="utf-8"))
+    first = sorted(stored["answers"])[0]
+    stored["answers"][first] = "a"
+    file.write_text(json.dumps(stored), encoding="utf-8")
+    assert listen(client, document).count('<s class="cut">') == 1
+    assert runs(server) == kept + 1
+    file.unlink()  # no stored answer: the rules' own reading
+    assert listen(client, document).count('<s class="cut">') == 2
+
+
+def test_listen_reads_no_stored_answer_for_an_audiobook_made_without_the_chooser(
+    server: Server,
+) -> None:
+    client = server.client()
+    document = open_book(client)
+    assert job(client, "audio", document, ai=True, ai_limit=0.5)["state"] == "done"
+    assert job(client, "audio", document)["state"] == "done"  # made again, by the rules
+    assert (server.work(document) / CHOICES_FILE).exists()
+    assert listen(client, document).count('<s class="cut">') == 2
+
+
+def test_the_kept_runs_key_is_as_before_without_the_chooser() -> None:
+    document = make_document([("paragraph", "We met again (Summer, 2019) at the lake.")])
+    kept = StepRuns()
+    run = kept.settled(("id", "digest", "stamp"), document, frozenset(), BUILT_IN_STEPS)
+    assert list(kept._runs) == [
+        (("id", "digest", "stamp"), frozenset(), _steps_key(BUILT_IN_STEPS), __version__)
+    ]
+    assert kept.settled(("id", "digest", "stamp"), document, frozenset(), BUILT_IN_STEPS) is run
+    answers = Answers(DEFAULT_MODEL, MemoryStore())
+    other = kept.settled(("id", "digest", "stamp"), document, frozenset(), BUILT_IN_STEPS, answers)
+    assert other is not run
+    assert len(kept) == 2
+    assert list(other.accepted) == list(run.accepted)
+
+
+def test_the_webs_record_names_the_chooser_only_when_it_is_on(tmp_path: Path) -> None:
+    off = Made("af_heart", frozenset(), frozenset(), "1.0")
+    write_record(tmp_path, "0123456789abcdef", tmp_path / "out", off)
+    text = (tmp_path / RECORD).read_text(encoding="utf-8")
+    assert "ai" not in json.loads(text)["made"]
+    assert web_record_of(text, "0123456789abcdef")[1] == off
+    on = Made("af_heart", frozenset(), frozenset(), "1.0", ai=True, ai_model=CHEAPER_MODEL)
+    write_record(tmp_path, "0123456789abcdef", tmp_path / "out", on)
+    text = (tmp_path / RECORD).read_text(encoding="utf-8")
+    assert web_record_of(text, "0123456789abcdef")[1] == on
+    # a note whose chooser part is not as written reads as made without it
+    data = json.loads(text)
+    data["made"]["ai"] = "yes"
+    assert web_record_of(json.dumps(data), "0123456789abcdef")[1] == off

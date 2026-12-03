@@ -41,6 +41,9 @@
   {{ segments(card.segments, card.chapter_part) }}
   <p id="job-chapter-progress" class="job-count"{% if not card.chapter_line %} hidden{% endif %}>{{ card.chapter_line }}</p>
   <p id="job-progress" class="job-count">{{ card.sentences }}</p>
+  {#- what the AI chooser decided and spent (#1660): only a job that asks has the line, and
+      app.js adds it when the first figures come -#}
+  {% if card.ai %}<p id="job-ai" class="job-count">{{ card.ai }}</p>{% endif %}
   {#- the chapters are playable as they are spoken (#723): the first one opens Listen (#724);
       app.js shows the link when the first one is ready -#}
   <p class="buttons" id="start-listening-box"{% if not card.playable %} hidden{% endif %}><a class="btn primary" id="start-listening" href="/documents/{{ document.id }}/listen">{{ icon('speaker', 's') }}<span>{{ t('player.start_listening') }}</span></a></p>
@@ -68,6 +71,7 @@
     {% endfor %}
   </ul>
   {% if job.progress and job.progress.reused %}<p>{{ t('job.reused', n=job.progress.reused) }}</p>{% endif %}
+  {% if card.ai %}<p id="job-ai">{{ card.ai }}</p>{% endif %}
   {% if card.skipped %}
   <p>{{ t('job.skipped') }}</p>
   <ul>{% for item in card.skipped %}<li>{{ t('job.skipped_line', chapter=item.chapter + 1, page=item.printed_page or item.page or '?') }} <span lang="en">{{ item.text }}</span></li>{% endfor %}</ul>
@@ -104,6 +108,7 @@
     {% if card.kept %}<p id="job-kept">{{ card.kept }}</p>{% endif %}
   </div></div>
   {{ segments(card.segments) }}
+  {% if card.ai %}<p id="job-ai" class="job-count">{{ card.ai }}</p>{% endif %}
   {% if card.playable %}<p class="buttons"><a class="btn" id="listen-link" href="/documents/{{ document.id }}/listen">{{ icon('speaker', 's') }}<span>{{ t('listen.link') }}</span></a></p>{% endif %}
   <div class="buttons">
     <button type="button" class="primary" id="job-again" disabled aria-describedby="again-hint">{% if card.resume %}{{ icon('play', 's') }}<span>{{ t('making.resume') }}</span>{% else %}{{ t('making.again') }}{% endif %}</button>

@@ -775,6 +775,12 @@ table.changes { width: 100%; font-size: 14px; }
 .changes td.printed, .changes td.read { font-family: var(--read); }
 .changes td.gone { font-family: var(--ui); font-style: italic; color: var(--pencil); }
 .changes .where { color: var(--pencil); white-space: nowrap; }
+/* a change a model decided, and the spots it decided to read as printed (#1660) */
+.changes .tag { display: inline-block; padding: 0 6px; border: 1px solid var(--rule); border-radius: 4px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.decided { margin: 6px 0 0 50px; padding-left: 18px; font-size: 14px; }
+.decided .text { font-family: var(--read); }
+.decided .where { color: var(--pencil); white-space: nowrap; }
+#ai-decided .hint { margin-left: 50px; }
 .update-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .update-bar .callout { margin: 0; flex: 1 1 20rem; }
 .update-bar .buttons { margin: 0; }

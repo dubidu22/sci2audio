@@ -136,7 +136,7 @@
             </tr></thead>
             <tbody>
             {% for row in category.rows %}
-              <tr><td class="text printed"{% if row.printed_is_text %} lang="{{ text_language }}"{% endif %}>{{ row.printed }}</td><td class="text read{% if not row.said_is_text %} gone{% endif %}"{% if row.said_is_text %} lang="{{ text_language }}"{% endif %}>{{ row.said }}</td><td class="where">{{ row.page }}</td><td lang="{{ text_language }}">{{ row.chapter }}</td><td>{{ row.status }}</td></tr>
+              <tr><td class="text printed"{% if row.printed_is_text %} lang="{{ text_language }}"{% endif %}>{{ row.printed }}</td><td class="text read{% if not row.said_is_text %} gone{% endif %}"{% if row.said_is_text %} lang="{{ text_language }}"{% endif %}>{{ row.said }}</td><td class="where">{{ row.page }}</td><td lang="{{ text_language }}">{{ row.chapter }}</td><td>{{ row.status }}{% if row.decided %} <span class="tag">{{ t('check.decided') }}</span>{% endif %}</td></tr>
             {% endfor %}
             </tbody>
           </table>
@@ -155,6 +155,17 @@
       <summary>{{ icon('chev', 's') }}<span>{{ t('check.kinds_empty', n=kinds_empty|length) }}</span></summary>
       <ul class="cats">
       {% for category in kinds_empty %}{{ kind(category) }}{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    {#- what a model decided to read as printed shows in no change above (#1660) #}
+    {% if ai_decided %}
+    <details class="cats-empty" id="ai-decided">
+      <summary>{{ icon('chev', 's') }}<span>{{ t('check.decided_list', n=ai_decided|length) }}</span></summary>
+      <p class="hint">{{ t('check.decided_hint') }}</p>
+      <ul class="decided">
+      {% for row in ai_decided %}<li><span class="text" lang="{{ text_language }}">{{ row.original }}</span>: <span lang="en">{{ row.chosen }}</span>{% if row.page %} <span class="where">({{ t('check.decided_page', page=row.page) }})</span>{% endif %}</li>
+      {% endfor %}
       </ul>
     </details>
     {% endif %}

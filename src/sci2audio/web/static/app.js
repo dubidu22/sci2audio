@@ -1479,6 +1479,31 @@ function chapterNow(progress) {
   return { now: number, part, saving: false };
 }
 
+// Dollars as the server writes them (`pages._dollars`): two decimals, the page's decimal sign.
+function dollarsText(amount) {
+  const fixed = Number(amount).toFixed(2).replace(".", STRINGS["common.decimal"] ?? ".");
+  return tr("ai.dollars", { amount: fixed });
+}
+
+// What the AI chooser decided and spent so far, as pages._ai_running draws it first (#1660):
+// "" for a job without the chooser.
+function aiLine(ai) {
+  if (!ai || !ai.usage) return "";
+  const usage = ai.usage;
+  const tokens = (usage.input || 0) + (usage.output || 0) + (usage.cache_read || 0) + (usage.cache_write || 0);
+  const cost = ai.cost || 0;
+  // an estimate below half a cent would round to nothing
+  let amount = cost > 0 && cost < 0.005
+    ? tr("ai.under", { dollars: dollarsText(0.01) })
+    : tr("ai.about", { dollars: dollarsText(cost) });
+  if (ai.limit != null) amount = tr("ai.of", { amount, limit: dollarsText(ai.limit) });
+  const line = tr("ai.running", { decided: ai.decided || 0, n: ai.to_ask || 0, tokens, amount });
+  if (!ai.stopped) return line;
+  const why = STRINGS[`ai.stopped_${String(ai.stopped).replace(/-/g, "_")}`] ?? STRINGS["ai.stopped_error"];
+  const left = (ai.to_ask || 0) - (ai.decided || 0);
+  return tr("ai.stopped", { line, why: left > 0 ? tr("ai.left", { why, n: left }) : why });
+}
+
 // The running card's words, as pages._running_lines draws them first.
 function cardShown(progress) {
   const { now, part: chapterPart, saving } = chapterNow(progress);
@@ -1508,8 +1533,9 @@ function cardShown(progress) {
     ? tr("making.chapter_part", { n: now, total: chapters, part: tr("js.percent", { n: percent }) })
     : "";
   // what a screen reader is told: the same words, as one sentence
-  const said = [head, chapterLine, sentences, ...left].filter(Boolean).join(", ");
-  return { head, left: left.join(" · "), said, part, now, chapters, sentences, chapterLine, percent };
+  const ai = aiLine(progress.ai);
+  const said = [head, chapterLine, sentences, ...left, ai].filter(Boolean).join(", ");
+  return { head, left: left.join(" · "), said, part, now, chapters, sentences, chapterLine, percent, ai };
 }
 
 // One bar per chapter: done ones full, the current one as far as it is (`percent`), later
@@ -1700,6 +1726,19 @@ function makingCard() {
     if (chapterLine) {
       chapterLine.textContent = shown.chapterLine;
       chapterLine.hidden = !shown.chapterLine;
+    }
+    // a job without the AI chooser has no such line; one that asks gets it with its first
+    // figures (#1660)
+    let aiText = document.getElementById("job-ai");
+    if (!aiText && shown.ai) {
+      aiText = document.createElement("p");
+      aiText.id = "job-ai";
+      aiText.className = "job-count";
+      count.after(aiText);
+    }
+    if (aiText) {
+      aiText.textContent = shown.ai;
+      aiText.hidden = !shown.ai;
     }
     bar.setAttribute("aria-valuetext", shown.said);
     announce(progress, shown.said);

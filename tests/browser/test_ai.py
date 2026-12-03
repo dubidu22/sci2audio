@@ -1,6 +1,8 @@
 """The AI chooser in a real browser (#1659, ADR 0002): the switch and the model in Settings,
 the cost and the spending limit on Prepare before Make, the warning below a limit that is
-lower than the proposed one, and the cheaper model for one document. The decider is the
+lower than the proposed one, and the cheaper model for one document; and the job card that
+tells what was decided and spent while the job runs and when it is done, the list of what
+a model decided on Prepare, and Listen showing what was heard (#1660). The decider is the
 fake of `conftest.serve`; the fence in `signed_in` fails on any request the page makes
 outside the test server, so no page reaches a model either."""
 
@@ -8,13 +10,17 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from typing import Any
 
+import pytest
+from chooser_helpers import FakeDecider
 from playwright.sync_api import FilePayload, Page, expect
 
-from conftest import Live, at_rest, check_axe, settled
+from conftest import Hold, Live, at_rest, check_axe, settled
 from sci2audio.app import JobSettings, load_settings, save_settings
-from sci2audio.app.cost import CHEAPER_MODEL, DEFAULT_MODEL
+from sci2audio.app.cost import CHEAPER_MODEL, DEFAULT_MODEL, PRICES_DATE
+from sci2audio.web.i18n import COOKIE
 
 SWITCH = "Let a Claude model decide unsure spots"
 # two chapters, one unsure spot each: a bracket that may cite a source or give a date
@@ -225,3 +231,135 @@ def test_the_chooser_in_german(signed_in: Page, live: Live) -> None:
     ).to_be_visible()
     check_axe(page, "prepare in German with the limit warning")
     assert live.ai_calls == []
+
+
+# --- the job card, the check table and Listen (#1660) --------------------------------------
+
+NBSP = "\u00a0"
+CARD = {
+    "en": {
+        "head": "Deciding unsure spots with AI",
+        "asking": "AI: 0 of 2 unsure spots decided, 0 tokens, about $0.00 of $0.10",
+        "decided": "AI: 2 of 2 unsure spots decided, 120 tokens, under $0.01 of $0.10",
+        "done": f"AI: 2 of 2 unsure spots decided, 120 tokens, under $0.01 "
+        f"(estimate, prices of {PRICES_DATE})",
+        "ready": "Your audiobook is ready",
+    },
+    "de": {
+        "head": "Die KI entscheidet unsichere Stellen",
+        "asking": f"KI: 0 von 2 unsicheren Stellen entschieden, 0 Token, etwa 0,00{NBSP}$ "
+        f"von 0,10{NBSP}$",
+        "decided": f"KI: 2 von 2 unsicheren Stellen entschieden, 120 Token, unter 0,01{NBSP}$ "
+        f"von 0,10{NBSP}$",
+        "done": f"KI: 2 von 2 unsicheren Stellen entschieden, 120 Token, unter 0,01{NBSP}$ "
+        f"(Schätzung, Preise vom {PRICES_DATE})",
+        "ready": "Ihr Hörbuch ist fertig",
+    },
+}
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_job_card_tells_what_the_chooser_decided_and_spent_without_a_reload(
+    signed_in: Page, live: Live, language: str
+) -> None:
+    page = signed_in
+    words = CARD[language]
+    live.install_voice()
+    save_settings(JobSettings(ai=True), live.config.config_file)
+    asked = threading.Event()
+    answer = threading.Event()
+
+    def waits(questions: object) -> None:
+        asked.set()
+        answer.wait(120)
+
+    assert isinstance(live.ai.decider, FakeDecider)
+    live.ai.decider.failures = waits
+    hold = Hold(after=1)
+    live.voice.fail_on = hold
+    try:
+        open_book(page, live)
+        page.context.add_cookies([{"name": COOKIE, "value": language, "url": live.url}])
+        page.reload()
+        settled(page)
+        at_rest(page)
+        page.locator("#make").click()
+        page.wait_for_url(re.compile(r"/jobs/[0-9a-f]{16}-audio-\d+"))
+        assert asked.wait(60)
+
+        # the request is out: nothing is decided yet
+        line = page.locator("#job-ai")
+        expect(page.locator("#job-chapter")).to_have_text(words["head"])
+        expect(line).to_have_text(words["asking"])
+        at_rest(page)
+        page.set_viewport_size({"width": 1024, "height": 768})
+        check_axe(page, f"{language}: the card while the chooser asks")
+        page.evaluate("() => { window.sameLoad = true; }")
+        page.locator("#job-status").evaluate(
+            """region => {
+                window.said = [];
+                new MutationObserver(() => window.said.push(region.textContent))
+                    .observe(region, {childList: true, characterData: true, subtree: true});
+            }"""
+        )
+
+        # the answer comes and the first chapter is spoken: the line follows and stays
+        answer.set()
+        assert hold.reached.wait(60)
+        expect(line).to_have_text(words["decided"])
+        expect(line).to_be_visible()
+        assert page.evaluate("() => window.sameLoad === true")
+        # a screen reader is told the line with the progress, once per phase at most (D-253)
+        said = [text for text in page.evaluate("() => window.said") if words["decided"] in text]
+        assert said
+        heads = [text.split(", ")[0] for text in said]
+        assert len(heads) == len(set(heads)), said
+        # what the script drew is what the server draws first
+        drawn = page.request.get(page.url).text()
+        assert f'<p id="job-ai" class="job-count">{words["decided"]}</p>' in drawn
+        check_axe(page, f"{language}: the card with the chooser's figures")
+
+        hold.gate.set()
+        expect(page.locator("#result")).to_have_text(words["ready"], timeout=60_000)
+        expect(page.locator("#job-ai")).to_have_text(words["done"])
+        check_axe(page, f"{language}: the done card with the chooser's totals")
+    finally:
+        answer.set()
+        hold.gate.set()
+
+
+def test_prepare_lists_what_was_decided_and_listen_shows_it_as_read(
+    signed_in: Page, live: Live
+) -> None:
+    page = signed_in
+    live.install_voice()
+    save_settings(JobSettings(ai=True), live.config.config_file)
+    document = open_book(page, live)
+    expect(page.locator("#ai-decided")).to_have_count(0)
+    make(page)
+    asked = len(live.ai_calls)
+
+    # the analysis made again reads the stored answers: both brackets stay, as dates
+    page.goto(f"{live.url}/documents/{document}")
+    settled(page)
+    at_rest(page)
+    page.get_by_role("button", name="Update the analysis").click()
+    decided = page.locator("#ai-decided")
+    expect(decided).to_have_count(1)
+    settled(page)
+    at_rest(page)
+    page.set_viewport_size({"width": 1024, "height": 768})
+    decided.locator("summary").click()
+    expect(decided.locator("summary")).to_have_text("Decided by AI (2)")
+    expect(decided.locator("li")).to_have_count(2)
+    expect(decided.locator("li").first).to_contain_text(
+        "(Summer, 2019): a date or period, read as printed"
+    )
+    check_axe(page, "prepare with the list of what a model decided")
+
+    page.goto(f"{live.url}/documents/{document}/listen")
+    at_rest(page)
+    expect(page.locator("#play")).to_be_enabled()
+    expect(page.locator("s.cut")).to_have_count(0)  # the rules alone would cut both
+    expect(page.locator("main")).to_contain_text("We met again (Summer, 2019) at the lake.")
+    assert len(live.ai_calls) == asked  # the pages asked nothing

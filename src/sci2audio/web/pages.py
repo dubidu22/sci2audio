@@ -662,6 +662,7 @@ class EditRow:
     status: str
     printed_is_text: bool  # the document's words, not the interface's
     said_is_text: bool
+    decided: bool = False  # a model chose the reading this change comes from (#1660)
 
 
 @dataclass(frozen=True)
@@ -717,7 +718,46 @@ def _row(edit: Mapping[str, Any], chapters: Mapping[Any, Any], s: Strings) -> Ed
         status=_status(edit, s),
         printed_is_text=bool(original),
         said_is_text=said_is_text,
+        decided=isinstance(edit.get("decided"), Mapping),
     )
+
+
+def _inside(edit: Mapping[str, Any], row: Mapping[str, Any]) -> bool:
+    try:
+        return bool(
+            edit.get("step") == row.get("step")
+            and edit.get("block") == row.get("block")
+            and row["start"] <= edit["start"]
+            and edit["end"] <= row["end"]
+        )
+    except (KeyError, TypeError):
+        return False
+
+
+def _decided_as_printed(report: Mapping[str, Any] | None) -> list[dict[str, str]]:
+    """The spots a model read otherwise than the rule and that show in no change of the
+    check table, because the text is read as printed there (#1660): the report's chooser
+    rows a model decided against the rule, less those a tagged change lies in."""
+    chooser = (report or {}).get("chooser")
+    rows = chooser.get("rows") if isinstance(chooser, Mapping) else None
+    if not isinstance(rows, list):
+        return []
+    edits = [e for e in (report or {}).get("edits", []) if isinstance(e.get("decided"), Mapping)]
+    found = []
+    for row in rows:
+        if not isinstance(row, Mapping) or row.get("by") != "ai":
+            continue
+        if row.get("chosen") == row.get("rule") or any(_inside(edit, row) for edit in edits):
+            continue
+        page = row.get("page")
+        found.append(
+            {
+                "original": shown_original(str(row.get("original") or "")),
+                "chosen": str(row.get("chosen") or ""),
+                "page": "" if page is None else str(page),
+            }
+        )
+    return found
 
 
 def _counts(count: Mapping[str, Any], s: Strings) -> str:
@@ -1027,6 +1067,7 @@ def _running_lines(s: Strings, progress: Mapping[str, Any]) -> dict[str, Any]:
     total = int(progress.get("chunks_total") or 0)
     done = int(progress.get("chunks_done") or 0)
     return {
+        "ai": _ai_running(s, progress.get("ai")),
         "head": head,
         "left": " · ".join(left),
         "percent": None if whole is None else int(100 * whole),
@@ -1035,6 +1076,100 @@ def _running_lines(s: Strings, progress: Mapping[str, Any]) -> dict[str, Any]:
         "segments": _segments(chapters, current),
         "chapter_part": chapter_part,
     }
+
+
+# why the chooser stopped asking, as the strings `ai.stopped_<name>` say it: `Spending.stopped`
+# with its hyphen as an underscore; any other value reads as "error"
+AI_STOPS = (
+    "limit",
+    "no_limit",
+    "no_key",
+    "cancelled",
+    "key",
+    "model",
+    "billing",
+    "rate",
+    "network",
+    "error",
+)
+
+
+@dataclass(frozen=True)
+class _Spent:
+    """The chooser's figures (`Spending` as the job's progress carries it) the cards show."""
+
+    spots: int
+    to_ask: int
+    decided: int
+    tokens: int
+    cost: float
+    limit: float | None
+    stopped: str
+    prices_date: str
+
+
+def _spent(ai: Any) -> _Spent | None:
+    """The figures of a job's `ai` value; None for a job without the chooser, or a value
+    that is not as the audio job writes it (a card never fails for it)."""
+    if not isinstance(ai, Mapping) or not isinstance(ai.get("usage"), Mapping):
+        return None
+    found = [ai.get(name) for name in ("spots", "to_ask", "decided")]
+    found += [ai["usage"].get(name) for name in ("input", "output", "cache_read", "cache_write")]
+    counts = [n for n in found if isinstance(n, int) and not isinstance(n, bool) and n >= 0]
+    if len(counts) != len(found):
+        return None
+    limit = ai.get("limit")
+    return _Spent(
+        spots=counts[0],
+        to_ask=counts[1],
+        decided=counts[2],
+        tokens=sum(counts[3:]),
+        cost=_amount(ai.get("cost")),
+        limit=None if limit is None else _amount(limit),
+        stopped=str(ai.get("stopped") or ""),
+        prices_date=str(ai.get("prices_date") or ""),
+    )
+
+
+def _ai_stopped(s: Strings, spent: _Spent, line: str) -> str:
+    """`line` with why the chooser stopped and how many spots that left to the rules."""
+    if not spent.stopped:
+        return line
+    name = spent.stopped.replace("-", "_")
+    why = s.table[f"ai.stopped_{name if name in AI_STOPS else 'error'}"]
+    left = spent.to_ask - spent.decided
+    return s("ai.stopped", line=line, why=s("ai.left", why=why, n=left) if left > 0 else why)
+
+
+def _ai_running(s: Strings, ai: Any) -> str:
+    """The running card's line on the AI chooser, drawn as the script draws it (`aiLine` in
+    app.js): "" without figures (#1660)."""
+    spent = _spent(ai)
+    if spent is None:
+        return ""
+    amount = _about(s, spent.cost)
+    if spent.limit is not None:
+        amount = s("ai.of", amount=amount, limit=_dollars(s, spent.limit))
+    line = s(
+        "ai.running", decided=spent.decided, n=spent.to_ask, tokens=spent.tokens, amount=amount
+    )
+    return _ai_stopped(s, spent, line)
+
+
+def _ai_done(s: Strings, ai: Any) -> str:
+    """What a done, paused or failed card says of the AI chooser: what was decided and what
+    it cost, an estimate by the prices of their date; "" for a job without it (#1660)."""
+    spent = _spent(ai)
+    if spent is None:
+        return ""
+    if not spent.to_ask:
+        return s("ai.done_stored", n=spent.spots) if spent.spots else s("ai.done_none")
+    amount = _about(s, spent.cost) if spent.cost else _dollars(s, 0.0)
+    amount = s("ai.estimate", amount=amount, date=spent.prices_date)
+    line = s(
+        "ai.running", decided=spent.decided, n=spent.to_ask, tokens=spent.tokens, amount=amount
+    )
+    return _ai_stopped(s, spent, line)
 
 
 def _segments(chapters: int, current: int) -> list[str]:
@@ -1079,6 +1214,7 @@ def making_card(
     if view["state"] == "running":
         card.update(_running_lines(s, progress), heading=s("making.title"))
         return card
+    card["ai"] = _ai_done(s, progress.get("ai"))
     where, number = _stopped_in(progress)
     chapters = int(progress.get("chapters") or 0)
     done = int(progress.get("chunks_done") or 0)
@@ -1297,6 +1433,7 @@ def _prepare(
         failed=failed,
         categories=[view for view in kinds if view.total],
         kinds_empty=[view for view in kinds if not view.total],
+        ai_decided=_decided_as_printed(report),
         kinds_empty_open=_fold_open(view for view in kinds if not view.total),
         chapters=chapters,
         ordered_chapters=ordered,
@@ -1618,6 +1755,7 @@ def _played(
         "pictures": found.work if found.outside else None,
         "steps": state.runner.steps,
         "runs": state.step_runs,
+        "work": found.work,
     }
     book.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled
     if book.cause is not None:
