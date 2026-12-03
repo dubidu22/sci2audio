@@ -14,9 +14,7 @@ How a change reaches `main` since the cutover (`docs/adr/0001-integration-branch
 
 ## `risk:high`
 
-- Two reviewer subagents that did not write the change review it (`/code-review`); the lead session posts each review as a comment on the PR (`gh pr comment`, not a PR review), answers the findings, and ends the comment with this as its last line:
-  `<!-- independent-review sha=<the head commit, all 40 characters> reviewer=<a name without spaces> -->`
-- The two comments carry two different reviewer names. A new push voids both: review again.
+- No review is needed to merge: a `risk:high` PR merges on the gate like any other, and the full run on `integration` is the check (Colin's ruling of 3 Dec 2026, #1641). Its PR body still says what could break.
 
 ## What only Colin merges
 

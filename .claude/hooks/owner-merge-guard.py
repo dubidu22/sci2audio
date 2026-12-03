@@ -3,7 +3,7 @@
 
 Since the cutover to integration (docs/adr/0001) an agent merges only with
 `uv run python scripts/merge_pr.py PR`, which checks the PR at that moment: not from a fork, into
-integration, the gate green, the circuit breaker, the reviews of a risk:high PR, and no file only the
+integration, the gate green, the circuit breaker, and no file only the
 owner merges. A direct call would skip all of that, so this hook stops it (exit 2): `gh pr merge`,
 `gh api .../pulls/N/merge`, a `gh api graphql` merge mutation and the GitHub MCP merge and auto-merge
 tools. It stops accidents, not intent: a session that edits this file on its own branch runs the edited

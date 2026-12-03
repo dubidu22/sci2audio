@@ -13,22 +13,14 @@ It squashes the PR into `integration` when, read at this moment, all of these ho
 - the gate is green on its head commit;
 - the circuit breaker is closed, or the PR is a fix: labelled `integration-fix` and linked
   ("Fixes #N") to an open `integration-red` issue. A fix PR whose issue has closed is refused
-  whatever the breaker says, so a late revert cannot undo a recovered branch;
-- a `risk:high` PR carries two review comments by two reviewers for exactly this head commit.
+  whatever the breaker says, so a late revert cannot undo a recovered branch.
+
+No PR needs a review to merge, a `risk:high` one neither: the gate and the full run on
+`integration` decide (#1641).
 
 The breaker is read here again because the gate ran when the PR was pushed, which can be before
 the breaker opened. GitHub is told the head commit that was checked (`--match-head-commit`), so
 a push between the checks and the merge stops the merge.
-
-A review is a comment on the PR, by the owner's account, whose last line is the one a reviewer
-subagent writes:
-
-    <!-- independent-review sha=<head commit, 40 hex> reviewer=<name> -->
-
-One comment is one review, so a marker quoted inside another comment counts for nothing, and
-neither does a comment by another account or a hidden one. Every agent acts as the owner's
-GitHub user, so this proves two reviews were recorded for this commit, not who wrote them; a
-new push makes both void.
 
 A fix PR names its issue on a line of its own ("Fixes #41"), as `scripts/claim_fix.py` writes
 it; a sentence that merely mentions fixing an issue does not link it.
@@ -50,8 +42,6 @@ BASE = "integration"
 GATE = "gate passed"  # the required check on integration; its name must not change
 FIX = "integration-fix"
 RED = "integration-red"
-RISK = "risk:high"
-REVIEWS = 2
 # What only the owner merges. The second group is here because a PR that could change these
 # files on the gate alone could take every other check away, this list included.
 OWNER_ONLY = re.compile(
@@ -62,10 +52,7 @@ OWNER_ONLY = re.compile(
 CLOSES = re.compile(r"\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?):? #(\d+)", re.IGNORECASE)
 GATE_WORKFLOW = "Gate"  # the workflow that owns that check; a like-named job elsewhere is not it
 LINK = re.compile(r"(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?):? #(\d+)\.?", re.IGNORECASE)
-REVIEW = re.compile(r"<!-- independent-review sha=([0-9a-f]{40}) reviewer=(\S+) -->")
-FIELDS = (
-    "number,isCrossRepository,isDraft,baseRefName,headRefOid,labels,body,comments,statusCheckRollup"
-)
+FIELDS = "number,isCrossRepository,isDraft,baseRefName,headRefOid,labels,body,statusCheckRollup"
 
 PR = dict[str, object]
 Issue = dict[str, object]
@@ -87,19 +74,6 @@ def gate_is_green(pr: PR) -> bool:
         return False
     latest = max(runs, key=lambda check: str(check.get("startedAt") or ""))
     return latest.get("conclusion") == "SUCCESS"
-
-
-def reviewers(pr: PR) -> set[str]:
-    """Who reviewed the head commit: one reviewer per comment, named on its last line."""
-    found = set()
-    for comment in pr["comments"]:  # type: ignore[union-attr]
-        if comment.get("authorAssociation") != "OWNER" or comment.get("isMinimized"):
-            continue
-        lines = str(comment["body"]).strip().splitlines()
-        marker = REVIEW.fullmatch(lines[-1].strip()) if lines else None
-        if marker and marker[1] == pr["headRefOid"]:
-            found.add(marker[2])
-    return found
 
 
 def linked(body: str) -> list[int]:
@@ -140,14 +114,6 @@ def refusals(
     is_open, reason = breaker_state
     if is_open and not is_fix:
         why.append(f"the circuit breaker is open ({reason}): only a {FIX} PR may merge")
-    if RISK in labels(pr):
-        seen = reviewers(pr)
-        if len(seen) < REVIEWS:
-            names = ", ".join(sorted(seen)) or "none"
-            why.append(
-                f"a {RISK} PR needs {REVIEWS} reviews of {pr['headRefOid']} by different"
-                f" reviewers; found: {names}"
-            )
     return why
 
 
