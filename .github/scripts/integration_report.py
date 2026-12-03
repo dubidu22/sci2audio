@@ -2,6 +2,7 @@
 
     python3 .github/scripts/integration_report.py JUNIT_DIR
     python3 .github/scripts/integration_report.py --promotion failed|done
+    python3 .github/scripts/integration_report.py --promoted OLD_MAIN
 
 A red run opens one issue per failing test, the same test on three systems being one issue, or
 one umbrella issue when the run broke outside the tests, when a test job failed without naming a
@@ -22,6 +23,11 @@ The second form is the promote job's: a promotion that failed opens one issue fo
 (`ready-for-human`), a later failure adds a comment to it, and a promotion that worked closes
 it; WHY says what failed.
 
+The third form is the promote job's too, after `main` has moved from OLD_MAIN to SHA: it closes
+every open issue that a closing line of a promoted commit names, with a comment naming the
+commits. GitHub does not do this for the promotion's push (#1562). What it did is written to
+the job's summary; an issue it could not close makes it exit 1 after trying the rest.
+
 REPO, RUN_ID, SHA, RUN_URL and GH_TOKEN come from the environment. Standard library and gh only.
 """
 
@@ -30,6 +36,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -58,7 +65,17 @@ CUT = "\n\n(cut: too long for GitHub)"
 TRIES = 3  # a job that just ended can still read in_progress for a moment
 WAIT = 10  # seconds between tries
 
+# A closing line is a line of its own: a closing word, then one or more issue numbers of this
+# repository, and nothing else. merge_pr.py writes exactly such lines into the squash commit.
+_WORD = r"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?"
+CLOSING_LINE = re.compile(
+    rf" {{0,3}}{_WORD} +#\d+(?:(?:, ?and | and |, ?)(?:{_WORD} +)?#\d+)*\.?\s*", re.IGNORECASE
+)
+FENCE = re.compile(r" {0,3}(```|~~~)")
+SKIPPED = {"closed": "closed already", "pull request": "a pull request", "missing": "missing"}
+
 Issue = dict[str, object]
+Commit = tuple[str, str, str]  # short hash, subject, body
 
 
 @dataclass(frozen=True)
@@ -287,6 +304,90 @@ def promotion_plan(
     return [Action("create", title=title, body=body, labels=(HUMAN,))]
 
 
+def closing_numbers(message: str) -> list[int]:
+    """The issues a commit message closes, in the order it names them. A closing word in a
+    sentence, in a code block or in a quoted message (a revert quoting what it undoes) names
+    none: a link that is missed costs a click, an issue closed by mistake hides open work."""
+    numbers: list[int] = []
+    fenced = False
+    for line in message.splitlines():
+        if FENCE.match(line):
+            fenced = not fenced
+        elif not fenced and CLOSING_LINE.fullmatch(line):
+            numbers += [int(number) for number in re.findall(r"#(\d+)", line)]
+    return list(dict.fromkeys(numbers))
+
+
+def close_promoted(
+    commits: Iterable[Commit],
+    *,
+    run_url: str,
+    look: Callable[[int], str],
+    close: Callable[[int, str], None],
+) -> tuple[list[str], bool]:
+    """Closes the open issues the promoted commits name. Returns what happened, one line per
+    issue, and whether any could not be closed; no issue's trouble stops the next one."""
+    named: dict[int, list[str]] = {}
+    for short, subject, body in commits:
+        for number in closing_numbers(f"{subject}\n\n{body}"):
+            named.setdefault(number, []).append(f"`{short}` {subject}")
+    lines, failed = [], False
+    for number, by in named.items():
+        try:
+            state = look(number)
+            if state == "open":
+                note = f"On `main` ([run]({run_url})):\n\n" + listed(by)
+                close(number, clipped(note, BODY))
+                lines.append(f"Closed #{number}.")
+            else:
+                lines.append(f"#{number} is {SKIPPED[state]}: left alone.")
+        except RuntimeError as problem:
+            failed = True
+            lines.append(f"#{number} could not be closed: {problem}")
+    return lines or ["The promoted commits name no issue to close."], failed
+
+
+def quiet_gh(*args: str) -> subprocess.CompletedProcess[str]:
+    """gh without the exit on a failure: the caller reads what went wrong."""
+    return subprocess.run(  # noqa: S603 (gh of the runner, no shell)
+        ["gh", *args],  # noqa: S607
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+
+def issue_state(
+    repo: str, number: int, run: Callable[..., subprocess.CompletedProcess[str]] = quiet_gh
+) -> str:
+    """open, closed, pull request or missing. GitHub numbers issues and PRs in one row, and
+    answers for a PR here too."""
+    done = run(
+        "api", f"repos/{repo}/issues/{number}", "--jq", r'"\(.state) \(has("pull_request"))"'
+    )
+    if done.returncode:
+        if "HTTP 404" in done.stderr or "HTTP 410" in done.stderr:
+            return "missing"
+        raise RuntimeError(done.stderr.strip())
+    state, is_pr = done.stdout.split()
+    return "pull request" if is_pr == "true" else state
+
+
+def promoted_commits(old: str, sha: str) -> list[Commit]:
+    log = subprocess.run(  # noqa: S603 (git of the runner, no shell)
+        ["git", "log", "--reverse", "--format=%h%x1f%s%x1f%b%x1e", f"{old}..{sha}"],  # noqa: S607
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return [
+        (short, subject, body)
+        for short, subject, body in (
+            entry.strip("\n").split("\x1f") for entry in log.split("\x1e") if entry.strip()
+        )
+    ]
+
+
 def gh(*args: str) -> str:
     done = subprocess.run(  # noqa: S603 (gh of the runner, no shell)
         ["gh", *args],  # noqa: S607
@@ -359,6 +460,26 @@ def main() -> None:
             print(action.kind, action.number or "", action.title)
             apply(action, repo, gh)
         return
+    if sys.argv[1] == "--promoted":
+        if len(sys.argv) != 3:
+            sys.exit("usage: integration_report.py --promoted OLD_MAIN")
+
+        def close(number: int, body: str) -> None:
+            done = quiet_gh("issue", "close", str(number), "-R", repo, "--comment", body)
+            if done.returncode:
+                raise RuntimeError(done.stderr.strip())
+
+        lines, trouble = close_promoted(
+            promoted_commits(sys.argv[2], sha),
+            run_url=env["RUN_URL"],
+            look=lambda number: issue_state(repo, number, quiet_gh),
+            close=close,
+        )
+        print("\n".join(lines))
+        if env.get("GITHUB_STEP_SUMMARY"):
+            with open(env["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                summary.write("\n".join(lines) + "\n")
+        sys.exit(1 if trouble else 0)
     failed, flaky, red_legs = read_junit(sorted(Path(sys.argv[1]).rglob("*.xml")))
     settled = settled_jobs(repo, env["RUN_ID"])
     jobs = breaker.failed_jobs(settled)
