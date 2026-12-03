@@ -47,7 +47,7 @@ RED = "integration-red"
 OWNER_ONLY = re.compile(
     r"CLAUDE\.md|\.claude/.*"
     r"|scripts/merge_pr\.py|\.github/scripts/breaker\.py|\.github/labeler\.yml"
-    r"|\.github/workflows/(gate|integration)\.yml"
+    r"|\.github/workflows/(gate|integration|labeler)\.yml"
 )
 CLOSES = re.compile(r"\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?):? #(\d+)", re.IGNORECASE)
 GATE_WORKFLOW = "Gate"  # the workflow that owns that check; a like-named job elsewhere is not it

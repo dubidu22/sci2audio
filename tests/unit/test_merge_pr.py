@@ -97,6 +97,7 @@ def test_a_pr_from_a_fork_is_refused() -> None:
         ".github/workflows/gate.yml",
         ".github/workflows/integration.yml",
         ".github/labeler.yml",
+        ".github/workflows/labeler.yml",
     ],
 )
 def test_a_pr_that_changes_what_decides_a_merge_is_the_owners_to_merge(path: str) -> None:
