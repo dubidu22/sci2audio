@@ -499,6 +499,41 @@ def test_a_chapter_deleted_while_its_job_runs(bench: Bench, key: str) -> None:
         end_job(bench, job)
 
 
+BEING_MADE = Row("making: Making audio", "", "document", "44 % made")
+
+
+def test_the_only_chapter_made_deleted_while_its_job_runs(bench: Bench, key: str) -> None:
+    """#1640, as it is today: the first chapter's MP3 deleted while the job speaks the
+    second, so no chapter is made so far. The chapters API says nothing of any chapter and
+    Prepare draws no state; the Listen page says there is no audiobook, while a job makes
+    it, and lists nothing."""
+    job = real_job(bench, key, hold_in=TITLES[1])
+    try:
+        remove_one_mp3(bench.built(key), 0)
+        assert told(bench, key) == Told(
+            BEING_MADE,
+            "job: speaking, 44 % done",
+            Prepare("link", False, (), "", BOX_BUSY),
+            Listen("There is no audiobook of this document yet.", (), ""),
+            Api(has_audio=False, chapters=NO_STATES),
+        )
+    finally:
+        end_job(bench, job)
+
+
+def test_nothing_made_yet_while_its_job_runs(bench: Bench, key: str) -> None:
+    """#1640, as it is today: a document's first audio job, held in its first chapter. It
+    has written no chapter record yet, and no page or API says anything of a chapter."""
+    job = real_job(bench, key, hold_in=TITLES[0])
+    try:
+        assert not (bench.document(key).folder / "chapters.json").exists()
+        found = told(bench, key)
+        assert (found.prepare.chapters, found.api) == ((), Api(False, NO_STATES))
+        assert found.listen == Listen("There is no audiobook of this document yet.", (), "")
+    finally:
+        end_job(bench, job)
+
+
 def test_a_made_chapter_deleted_while_its_job_makes_it_again(bench: Bench, key: str) -> None:
     """A finished book made again with another speed ("replace"), its job held in the first
     chapter: that chapter's MP3 deleted now is one the job is making, so it reads as being
@@ -1050,6 +1085,28 @@ def test_a_command_line_audiobook_with_files_deleted(
         row, said, 3, "sci2audio: the audiobook files are not in <root>/book"
     )
     assert started == []
+
+
+def _row_links(page: str, key: str) -> list[tuple[str, str]]:
+    """Every link in the document's library row: where it leads and its words."""
+    row = page.split(f'<tr id="row-{key}"')[1].split("</tr>")[0]
+    return [
+        (href, _text(words))
+        for href, words in re.findall(r'<a [^>]*href="([^"]*)"[^>]*>(.*?)</a>', row, re.S)
+    ]
+
+
+def test_a_command_line_row_that_plays_nothing_leads_nowhere(tmp_path: Path) -> None:
+    """#1640, as it is today: the row of a command-line book whose files are gone has no
+    link at all, so the Listen page, the only page saying why nothing plays, is reached
+    only by typing its address. A row that plays has its title's link alone."""
+    job, _source, _cli = command_line(tmp_path)
+    bench = Bench(tmp_path / "server", outside=(job,))
+    listen = f"/documents/{job.id}/listen"
+    assert _row_links(bench.client.get("/").text, job.id) == [(listen, "paper.md")]
+    for path in job.folder.glob("*.mp3"):
+        path.unlink()
+    assert _row_links(bench.client.get("/").text, job.id) == []
 
 
 def test_sci2audio_listen_on_a_conversion_stopped_part_way(
