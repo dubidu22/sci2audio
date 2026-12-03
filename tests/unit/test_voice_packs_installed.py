@@ -17,6 +17,8 @@ import pytest
 from audio_fakes import FakeVoice
 from cli_helpers import Cli, small_pdf
 from fastapi.testclient import TestClient
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from voice_fakes import FakeFactory, isolate_environment
 from web_helpers import (
     ORIGIN,
@@ -28,7 +30,7 @@ from web_helpers import (
     wait,
 )
 
-from sci2audio.app import JobSettings, VoiceSource, kokoro_voice, save_settings
+from sci2audio.app import JobSettings, VoiceSource, kokoro_voice, load_settings, save_settings
 from sci2audio.voices import (
     VOICES,
     EngineConfig,
@@ -255,7 +257,8 @@ def test_the_command_line_stops_only_when_no_pack_is_installed(tmp_path: Path) -
 # The Prepare page starts with the voice a job on the text speaks with (D-469, #1554): the
 # saved voice when it speaks the text's language, else that language's default; a language
 # with no default keeps the saved voice, else the default voice. "gone" is a saved voice no
-# source has any more (a settings file written by an older version, or by hand).
+# source has any more (a settings file written by an older version, or by hand): it counts
+# as no saved voice (#1625).
 TEXT_LANGUAGES = ("en", "en-GB", "de", "de-AT", "fr", "not a tag")
 PAGE_VOICE = [
     ("", "en", "af_heart"),
@@ -270,6 +273,7 @@ PAGE_VOICE = [
     ("dm_thorsten", "not a tag", "af_heart"),  # the page reads a tag it can't use as English
     ("gone", "en", "af_heart"),
     ("gone", "de", "dm_thorsten"),
+    ("gone", "fr", "af_heart"),
 ]
 
 
@@ -289,12 +293,16 @@ class PreparePage:
         lay_out(self.config.models_dir, "english")
 
     def show(self, saved: str, language: str) -> str:
+        save_settings(JobSettings(voice=saved), self.config.config_file)
+        return self.read(language)
+
+    def read(self, language: str) -> str:
+        """The page of a text in `language`, with the settings file as it lies there."""
         report = json.loads(self.report.read_text(encoding="utf-8"))
         report["language"] = language
         self.report.write_text(json.dumps(report), encoding="utf-8")
-        save_settings(JobSettings(voice=saved), self.config.config_file)
         response = self.client.get(f"/documents/{self.document}")
-        assert response.status_code == 200, (saved, language)
+        assert response.status_code == 200, (self.config.config_file.read_text(), language)
         return response.text
 
 
@@ -345,3 +353,157 @@ def test_the_prepare_page_asks_the_servers_voice_source(tmp_path: Path) -> None:
     assert chosen_voice(page.show("af_heart", "en-US")) == "af_heart"
     assert chosen_voice(page.show("dm_thorsten", "en")) == "bm_george"
     assert chosen_voice(page.show("", "de")) == "af_heart"  # the source speaks no German
+
+
+# A saved voice the voice table does not know (#1625): a settings file written by hand or
+# by an older version. It counts as no saved voice wherever a voice is chosen for a text,
+# and the file stays as it is. Names are matched as they are written, so "AF_HEART" is
+# unknown too.
+UNKNOWN_VOICES = ("gone", "AF_HEART")
+NO_DEFAULT_VOICE = ("fr", "deu", "zh-Hans-CN")  # languages the voice source has no voice for
+KNOWN_VOICES = tuple(voice.id for voice in VOICES)
+
+
+def save_by_hand(file: Path, voice: object) -> str:
+    """The settings file as a person's editor leaves it, and its text."""
+    text = json.dumps({"version": 1, "voice": voice})
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text, encoding="utf-8")
+    return text
+
+
+def test_the_prepare_page_answers_for_a_saved_voice_the_voice_table_does_not_know(
+    tmp_path: Path,
+) -> None:
+    page = PreparePage(tmp_path)
+    for saved in UNKNOWN_VOICES:
+        for language in NO_DEFAULT_VOICE:
+            assert chosen_voice(page.show(saved, language)) == "af_heart", (saved, language)
+
+
+def test_the_prepare_page_answers_for_every_saved_voice_and_language(tmp_path: Path) -> None:
+    """Whatever the settings file says the voice is and whatever tag the report holds, the
+    page answers, and with the voice the source speaks the reader's voice and that
+    language with."""
+    page = PreparePage(tmp_path)
+    file = page.config.config_file
+    source = kokoro_voice(page.config.models_dir)
+    names = st.sampled_from(("", *KNOWN_VOICES, *UNKNOWN_VOICES)) | st.text()
+    voices = names | st.none() | st.integers() | st.lists(names, max_size=2)
+    tags = st.sampled_from((*TEXT_LANGUAGES[:-1], *NO_DEFAULT_VOICE)) | st.from_regex(
+        r"[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}", fullmatch=True
+    )
+
+    # a page takes about 0.2 s to build: 30 keeps the test well inside the fast suite's
+    # 30 s for one test under every profile
+    @given(voices, tags)
+    @settings(deadline=None, max_examples=30)
+    def check(saved: object, language: str) -> None:
+        text = save_by_hand(file, saved)
+        read = load_settings(file)[0].voice
+        assert read in ("", *KNOWN_VOICES)
+        assert chosen_voice(page.read(language)) == source.voice_for(read, language)
+        assert file.read_text(encoding="utf-8") == text
+
+    check()
+
+
+def test_the_voice_source_takes_a_voice_it_does_not_have_as_none() -> None:
+    for source in (FakeVoice().source(), FakeVoice(german=True).source()):
+        for language in (*TEXT_LANGUAGES, *NO_DEFAULT_VOICE):
+            for chosen in UNKNOWN_VOICES:
+                spoken = source.voice_for(chosen, language)
+                assert spoken == source.voice_for("", language), (chosen, language)
+                assert spoken in source.voices
+
+
+def test_the_settings_reader_warns_of_a_voice_the_voice_table_does_not_know(
+    tmp_path: Path,
+) -> None:
+    file = tmp_path / "settings.json"
+    for saved in UNKNOWN_VOICES:
+        text = save_by_hand(file, saved)
+        assert load_settings(file) == (
+            JobSettings(),
+            [f"setting 'voice' ignored: there is no voice {saved!r}"],
+        )
+        assert file.read_text(encoding="utf-8") == text  # the reader writes nothing
+    for saved in ("", *KNOWN_VOICES):
+        save_by_hand(file, saved)
+        assert load_settings(file) == (JobSettings(voice=saved), [])
+
+
+def hand_edited_server(tmp_path: Path) -> tuple[TestClient, Any, FakeVoice]:
+    config = make_config(tmp_path)
+    voice = FakeVoice(german=True)
+    client = browser(create_app(config, voice=lambda models_dir: voice.source()), config)
+    client.headers["Origin"] = ORIGIN
+    lay_out(config.models_dir, "both")
+    return client, config, voice
+
+
+def test_a_preview_never_reads_the_saved_voice(tmp_path: Path) -> None:
+    """The preview sounds out the voice it is asked for, else the default voice (D-249)."""
+    client, config, voice = hand_edited_server(tmp_path)
+    for saved in UNKNOWN_VOICES:
+        text = save_by_hand(config.config_file, saved)
+        voice.spoken.clear()
+        job = client.post("/api/v1/voices/preview", json={})
+        assert job.status_code == 202, job.text
+        assert wait(client, job.json()["id"])["state"] == "done"
+        assert {spoken for _, spoken, _ in voice.spoken} == {"af_heart"}
+        asked = client.post("/api/v1/voices/preview", json={"voice": saved})
+        assert (asked.status_code, asked.json()["message"]) == (422, f"unknown voice {saved!r}")
+        assert config.config_file.read_text(encoding="utf-8") == text
+
+
+def test_the_page_the_preview_and_a_job_name_the_same_voice(tmp_path: Path) -> None:
+    """For one saved voice and one language of the text: the voice the Prepare page starts
+    with is the one its preview sounds out and the one a job started with no voice of its
+    own speaks with; an unknown saved voice gives what no saved voice gives."""
+    client, config, voice = hand_edited_server(tmp_path)
+
+    def named(document: str, language: str) -> tuple[str | None, set[str], set[str]]:
+        on_page = chosen_voice(client.get(f"/documents/{document}").text)
+        voice.spoken.clear()
+        preview = client.post("/api/v1/voices/preview", json={"voice": on_page})
+        assert preview.status_code == 202, preview.text
+        assert wait(client, preview.json()["id"])["state"] == "done"
+        previewed = {spoken for _, spoken, _ in voice.spoken}
+        # without its kept chunks the job speaks every sentence again, so the fake voice
+        # hears which voice it was asked for
+        assert client.delete(f"/api/v1/documents/{document}/chunks").status_code == 204
+        voice.spoken.clear()
+        body = {"kind": "audio", "document": document, "overwrite": True}
+        started = client.post("/api/v1/jobs", json={**body, "settings": {"language": language}})
+        assert started.status_code == 202, started.text
+        job = wait(client, started.json()["id"])
+        assert job["state"] == "done", job["error"]
+        return on_page, previewed, {spoken for _, spoken, _ in voice.spoken}
+
+    for language, spoken in (("en", "af_heart"), ("de", "dm_thorsten"), ("fr", "af_heart")):
+        document = analysed(client, language)
+        for saved in ("", *UNKNOWN_VOICES):
+            text = save_by_hand(config.config_file, saved)
+            assert named(document, language) == (spoken, {spoken}, {spoken}), (saved, language)
+            assert config.config_file.read_text(encoding="utf-8") == text
+
+
+def test_the_command_line_warns_of_an_unknown_saved_voice_and_speaks(tmp_path: Path) -> None:
+    cli = Cli(tmp_path)
+    for saved in UNKNOWN_VOICES:
+        # a file of its own each time: its working folder holds no chunk spoken before
+        source = small_pdf(tmp_path / "in", name=f"{saved}.pdf")
+        text = save_by_hand(cli.config, saved)
+        cli.voice.spoken.clear()
+        out = tmp_path / "out" / saved
+        result = cli("convert", source, "-q", "-o", out, "--language", "en")
+        assert result.code == 0, result.err
+        assert result.err == (
+            f"sci2audio: warning: setting 'voice' ignored: there is no voice {saved!r}\n"
+        )
+        assert {spoken for _, spoken, _ in cli.voice.spoken} == {"af_heart"}
+        assert cli.config.read_text(encoding="utf-8") == text
+        asked = cli("convert", source, "-q", "-o", out, "--voice", saved)
+        assert asked.code == 2
+        assert f"there is no voice {saved!r}; `sci2audio voices` lists the voices" in asked.err

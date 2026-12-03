@@ -82,11 +82,14 @@ class VoiceSource:
     def voice_for(self, chosen: str, language: str) -> str:
         """The voice a job speaks with (D-469).
 
-        `chosen` is the job's voice setting ("" = none). For a language with a default
-        voice, the chosen voice is used only if it speaks that language, otherwise the
-        language's default. A language without one keeps today's rule: the chosen voice,
-        else `default_voice`.
+        `chosen` is the job's voice setting ("" = none); a voice the source does not have
+        counts as none (#1625), so the answer is always one of `voices`. For a language
+        with a default voice, the chosen voice is used only if it speaks that language,
+        otherwise the language's default. A language without one keeps today's rule: the
+        chosen voice, else `default_voice`.
         """
+        if chosen not in self.voices:
+            chosen = ""
         primary = primary_language(language)
         default = self.defaults.get(primary)
         if default is None:
