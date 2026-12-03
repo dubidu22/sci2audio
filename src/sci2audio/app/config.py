@@ -28,6 +28,7 @@ from sci2audio.app.settings import (
     saved_form,
 )
 from sci2audio.textprep import Category
+from sci2audio.voices import VOICES
 
 CONFIG_NAME = "settings.json"
 KEPT = SAVED_SETTINGS  # the settings the file keeps
@@ -186,6 +187,11 @@ def _convert(key: str, value: object) -> _Kept:
     if key == "language":
         return {"language": value}
     if key == "voice":
+        # a name the voice table does not know (a file edited by hand, a voice of an older
+        # version) is no saved voice: every voice chosen for a text then starts from none
+        # (#1625). Names are matched as written.
+        if value and value not in {voice.id for voice in VOICES}:
+            raise ValueError(f"there is no voice {value!r}")
         return {"voice": value}
     if key == "letter_pace":
         return {"letter_pace": value}
