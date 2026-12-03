@@ -94,6 +94,9 @@ class DeciderSource:
     make: Callable[[str], Decider]  # model id -> decider
     available: Callable[[], bool]  # a key is set and the client library can be loaded
     host: str = ""  # the one host requests go to, for what the person is told
+    # what a source that is not available lacks, for what the person is told: "key",
+    # "library" or "" for nothing; None: the source does not say
+    missing: Callable[[], str] | None = None
 
 
 class ChoiceStore(Protocol):

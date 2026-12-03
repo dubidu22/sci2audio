@@ -333,6 +333,8 @@ def test_without_a_key_the_source_has_no_decider_to_give() -> None:
         source = claude.claude_source(environ)
         assert isinstance(source, DeciderSource)
         assert source.available() is False
+        assert source.missing is not None
+        assert source.missing() == "key"
 
 
 def test_the_key_is_read_from_the_mapping_handed_in_and_from_nowhere_else(
@@ -344,6 +346,8 @@ def test_the_key_is_read_from_the_mapping_handed_in_and_from_nowhere_else(
     assert claude.claude_source({"ANTHROPIC_AUTH_TOKEN": OTHER}).available() is False
     source = claude.claude_source({"ANTHROPIC_API_KEY": f" {KEY}\n"})
     assert source.available() is True
+    assert source.missing is not None
+    assert source.missing() == ""
     decider = source.make("claude-haiku-5-5")
     assert isinstance(decider, claude.ClaudeDecider)
     assert decider.model == "claude-haiku-5-5"
@@ -357,6 +361,8 @@ def test_without_the_client_library_the_source_is_not_available_and_nothing_rais
     monkeypatch.setitem(sys.modules, "anthropic", None)  # importing it now fails
     source = claude.claude_source({"ANTHROPIC_API_KEY": KEY})
     assert source.available() is False
+    assert source.missing is not None
+    assert source.missing() == "library"
     decider = source.make(MODEL)
     assert decider.decide(sample_questions(1)) == Reply({}, Usage(), "error", True)
 

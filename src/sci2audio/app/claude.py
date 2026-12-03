@@ -51,10 +51,12 @@ def claude_source(environ: Mapping[str, str]) -> DeciderSource:
     def make(model: str) -> ClaudeDecider:
         return ClaudeDecider(model, key)
 
-    def available() -> bool:
-        return bool(key) and _library_loads()
+    def missing() -> str:
+        if not key:
+            return "key"
+        return "" if _library_loads() else "library"
 
-    return DeciderSource(make, available, HOST)
+    return DeciderSource(make, lambda: not missing(), HOST, missing)
 
 
 def _library_loads() -> bool:

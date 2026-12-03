@@ -276,10 +276,12 @@ def build_report(
     )
 
 
-def _chooser(result: ScriptResult, store: ChoiceStore | None, pages: Pages) -> ReportChooser | None:
+def model_figures(result: ScriptResult, store: ChoiceStore) -> tuple[ModelFigures, ...]:
+    """What asking each model that has a price about the script's doubts would come to
+    now, with the answers in `store`; () for a script made without the AI chooser."""
     choosing = result.choosing
-    if choosing is None or store is None:
-        return None
+    if choosing is None:
+        return ()
     run = result.run
     # as the job asks: only about doubts read in a chosen chapter
     found = questions_of(run, choosing.spending.model)
@@ -293,6 +295,14 @@ def _chooser(result: ScriptResult, store: ChoiceStore | None, pages: Pages) -> R
                 model, ask.to_ask, ask.requests, round(ask.estimate, 4), round(ask.proposed, 2)
             )
         )
+    return tuple(models)
+
+
+def _chooser(result: ScriptResult, store: ChoiceStore | None, pages: Pages) -> ReportChooser | None:
+    choosing = result.choosing
+    if choosing is None or store is None:
+        return None
+    run = result.run
     rows = []
     for row in choosing.rows:
         doubt = row.doubt
@@ -313,7 +323,7 @@ def _chooser(result: ScriptResult, store: ChoiceStore | None, pages: Pages) -> R
         spending=choosing.spending,
         spent=round(spent_dollars(store), 4),
         answers=store.stamp(),
-        models=tuple(models),
+        models=model_figures(result, store),
         rows=tuple(rows),
     )
 
@@ -335,7 +345,11 @@ _STOPPED = {
 def chooser_problem(chooser: ReportChooser) -> str:
     """One sentence saying why the chooser left spots to the rules, "" when it asked about
     every spot it meant to."""
-    spending = chooser.spending
+    return spending_problem(chooser.spending)
+
+
+def spending_problem(spending: Spending) -> str:
+    """`chooser_problem` for a job that has its figures but no report (the audio job)."""
     if not spending.stopped:
         return ""
     left = spending.to_ask - spending.decided

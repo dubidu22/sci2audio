@@ -4,7 +4,7 @@
   usage: sci2audio script [-h] [-o FOLDER] [--chapters LIST] [--on CATEGORY]
                           [--off CATEGORY] [--language TAG] [--overwrite]
                           [--work-folder FOLDER] [--ignore-settings]
-                          [--no-plugins] [-q]
+                          [--no-plugins] [--ai] [--ai-model ID] [-q]
                           FILE
   
   Read FILE and write what the voice would say (FILE.script.txt) and the report
@@ -35,6 +35,12 @@
                           the interface
     --no-plugins          run only the built-in text steps, without installed
                           text-step plugins
+    --ai                  let the AI chooser decide the spots the rules are
+                          unsure of, among the readings the rules offer; needs
+                          the ai extra and a key in ANTHROPIC_API_KEY (default:
+                          off, whatever the saved settings say)
+    --ai-model ID         with --ai: the model to ask, claude-opus-5-5 or
+                          claude-haiku-5-5 (default: as saved, else the first)
     -q, --quiet           no progress lines
   
   text-step categories (for --on and --off):
@@ -60,11 +66,13 @@
   usage: sci2audio convert [-h] [-o FOLDER] [--chapters LIST] [--on CATEGORY]
                            [--off CATEGORY] [--language TAG] [--overwrite]
                            [--work-folder FOLDER] [--ignore-settings]
-                           [--no-plugins] [-q] [--voice ID] [--speed X]
+                           [--no-plugins] [--ai] [--ai-model ID] [-q]
+                           [--voice ID] [--speed X]
                            [--letter-pace {normal,slower,slowest}]
                            [--format {both,m4b,mp3}]
-                           [--subtitles | --no-subtitles] [--with-script]
-                           [--keep-settings] [--models-folder FOLDER]
+                           [--subtitles | --no-subtitles] [--ai-limit DOLLARS]
+                           [--with-script] [--keep-settings]
+                           [--models-folder FOLDER]
                            FILE
   
   Make the audiobook of FILE. Running the same command again continues an
@@ -94,6 +102,12 @@
                           the interface
     --no-plugins          run only the built-in text steps, without installed
                           text-step plugins
+    --ai                  let the AI chooser decide the spots the rules are
+                          unsure of, among the readings the rules offer; needs
+                          the ai extra and a key in ANTHROPIC_API_KEY (default:
+                          off, whatever the saved settings say)
+    --ai-model ID         with --ai: the model to ask, claude-opus-5-5 or
+                          claude-haiku-5-5 (default: as saved, else the first)
     -q, --quiet           no progress lines
     --voice ID            a voice from `sci2audio voices` (default: af_heart)
     --speed X             0.5 to 2.0 (default: 1.0)
@@ -107,6 +121,9 @@
                           also write SRT and WebVTT subtitles: a pair per
                           chapter MP3 and one for the M4B (default: as saved,
                           else off)
+    --ai-limit DOLLARS    with --ai: the most the document's requests may cost
+                          in all, earlier runs counted (default: the limit
+                          proposed, which lets every request through)
     --with-script         also write the listening script and the report
     --keep-settings       add chapters with the settings the audiobook's other
                           chapters were made with, not the current ones

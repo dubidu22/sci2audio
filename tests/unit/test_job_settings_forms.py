@@ -83,7 +83,8 @@ class Setting:
     """One field of `JobSettings`: a value other than its default, how every record form
     writes that value, which forms write it (with the reason for each it is not always in),
     and the command-line arguments that choose that value, with the commands taking them
-    (or, for a setting with no flag, `why_no_flag`)."""
+    (or, for a setting with no flag, `why_no_flag`). `also` names, per command, the other
+    settings those arguments set with it."""
 
     other: Any
     written: Any
@@ -94,6 +95,7 @@ class Setting:
     commands: tuple[str, ...]
     why: dict[str, str] = field(default_factory=dict)
     why_no_flag: str = ""
+    also: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def kept(self, form: str) -> Kept:
         return {SAVED: self.saved, RECORD: self.record, BOARD: self.board}[form]
@@ -137,7 +139,9 @@ WHY_AI_LIMIT_ON_THE_BOARD = (
     "Resume and Make it again send it back; named only when the switch is on and a limit "
     "is set, so a job without the AI chooser reads as before (#1650)"
 )
-WHY_NO_AI_FLAG_YET = "ticket cli: the command line gets --ai, --ai-model and --ai-limit there"
+# `convert --ai` without a limit takes the proposed one; the model and the limit are only
+# taken with --ai, which they therefore come with (#1658)
+PROPOSED = {"ai_limit": "proposed"}
 
 SETTINGS: dict[str, Setting] = {
     "language": Setting(
@@ -235,10 +239,10 @@ SETTINGS: dict[str, Setting] = {
         saved=WHEN_ON,
         record=WHEN_ON,
         board=WHEN_ON,
-        flags=(),
-        commands=(),
+        flags=("--ai",),
+        commands=SCRIPT_AND_CONVERT,
         why={SAVED: WHY_AI_WHEN_ON, RECORD: WHY_AI_WHEN_ON, BOARD: WHY_AI_WHEN_ON},
-        why_no_flag=WHY_NO_AI_FLAG_YET,
+        also={"convert": PROPOSED},
     ),
     "ai_model": Setting(
         other=CHEAPER_MODEL,
@@ -246,14 +250,14 @@ SETTINGS: dict[str, Setting] = {
         saved=WHEN_CHANGED,
         record=WHEN_AI,
         board=WHEN_AI,
-        flags=(),
-        commands=(),
+        flags=("--ai", "--ai-model", CHEAPER_MODEL),
+        commands=SCRIPT_AND_CONVERT,
         why={
             SAVED: WHY_AI_MODEL_SAVED_WHEN_CHANGED,
             RECORD: WHY_AI_MODEL_WITH_THE_SWITCH,
             BOARD: WHY_AI_MODEL_WITH_THE_SWITCH,
         },
-        why_no_flag=WHY_NO_AI_FLAG_YET,
+        also={"script": {"ai": True}, "convert": {"ai": True, **PROPOSED}},
     ),
     "ai_limit": Setting(
         other=0.5,
@@ -261,14 +265,14 @@ SETTINGS: dict[str, Setting] = {
         saved=NEVER,
         record=NEVER,
         board=WHEN_AI_AND_SET,
-        flags=(),
-        commands=(),
+        flags=("--ai", "--ai-limit", "0.5"),
+        commands=CONVERT,
         why={
             SAVED: WHY_AI_LIMIT_ONE_JOB,
             RECORD: WHY_AI_LIMIT_NOT_RECORDED,
             BOARD: WHY_AI_LIMIT_ON_THE_BOARD,
         },
-        why_no_flag=WHY_NO_AI_FLAG_YET,
+        also={"convert": {"ai": True}},
     ),
 }
 
@@ -745,7 +749,8 @@ def test_each_flag_reaches_the_job_settings(
     code = run([command, str(source), *flags], cli_env(tmp_path, runner, err))
     assert code != 0  # the runner stopped the job
     assert "the test keeps the settings" in err.getvalue()
-    assert runner.seen == [replace(DEFAULTS, **{name: value})]
+    also = SETTINGS[name].also.get(command, {})
+    assert runner.seen == [replace(DEFAULTS, **{**also, name: value})]
 
 
 @pytest.mark.parametrize("command", SCRIPT_AND_CONVERT)
@@ -757,4 +762,5 @@ def test_a_command_given_no_setting_flags_keeps_every_saved_setting(
     env = cli_env(tmp_path, runner, io.StringIO())
     save_settings(OTHER, env.config_file())
     assert run([command, str(source)], env) != 0  # the runner stopped the job
-    assert runner.seen == [SAVED_OTHER]
+    # but for the AI switch: only the command's own --ai turns the chooser on (#1658)
+    assert runner.seen == [replace(SAVED_OTHER, ai=False)]
