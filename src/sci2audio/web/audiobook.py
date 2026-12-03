@@ -129,10 +129,11 @@ class Audiobook(app.Audiobook):
         the folder they were made in is not there any more: moved, renamed or deleted
         (#1531, ruled "say it, do not relocate"). Its state is "recorded but nothing plays",
         no read-along file of another audiobook stands in its place, no audio job of it
-        runs, and the folder looked in first (the recorded folder, else the next candidate
-        folder) is no folder now. A folder still there whose files were deleted keeps its
-        own message (#1295), and an audiobook the command line made is looked for in the
-        one folder the person gave (#154)."""
+        runs, and the folder it was made in is no folder now: the recorded folder, else the
+        project's own newest folder (D-749). With neither, where it was made is not known,
+        and the saved or default output folder is no answer to that. A folder still there
+        whose files were deleted keeps its own message (#1295), and an audiobook the
+        command line made is looked for in the one folder the person gave (#154)."""
         cause = self.cause
         if (
             self.outside
@@ -142,7 +143,8 @@ class Audiobook(app.Audiobook):
             or cause.key != app.MISSING
         ):
             return False
-        return not (cause.folder and os.path.isdir(cause.folder))
+        made_in = self.recorded_folder or next(iter(self._web.own_folders), None)
+        return made_in is not None and not os.path.isdir(made_in)
 
 
 def stamp_of(book: Audiobook) -> str:
