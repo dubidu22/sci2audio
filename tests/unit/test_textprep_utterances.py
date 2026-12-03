@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from core_strategies import documents, edits_on, overlaps, spans_in
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from linear_time import assert_linear
 
@@ -839,6 +839,91 @@ def test_the_german_abbreviations_come_from_the_word_lists() -> None:
     assert all(word.endswith(".") and word == word.lower() for word in german)
 
 
+# ---- a replacement that fits the limit, with more text than fits after it (#1671) --------
+
+
+@pytest.mark.parametrize(
+    ("text", "script", "max_chars", "said"),
+    [
+        # the one place that fits is white space between digits, so inside a reading, and the
+        # text shows no edge of it: the cut stays, as on a second run (#613)
+        (
+            "0",
+            (ScriptPiece("000 0", Span(0, 0, 0)), ScriptPiece("0", Span(0, 0, 1))),
+            5,
+            ["000", "00"],
+        ),
+        # both places that fit are next to a digit; the one nearer the even share stays
+        (
+            "0 1",
+            (ScriptPiece("000 0", Span(0, 0, 1)), ScriptPiece(" 1", Span(0, 1, 3))),
+            5,
+            ["000", "0 1"],
+        ),
+        # the place after "example " is plain white space and outranks the one inside the reading
+        (
+            "e.g. x",
+            (ScriptPiece("for example", Span(0, 0, 4)), ScriptPiece(" x", Span(0, 4, 6))),
+            11,
+            ["for example", "x"],
+        ),
+        # glued to the next word, "for examplex" holds no reading: the cut after "for " is
+        # plain white space inside the replacement and moves to its end, inside the joined word
+        (
+            "e.g.x",
+            (ScriptPiece("for example", Span(0, 0, 4)), ScriptPiece("x", Span(0, 4, 5))),
+            11,
+            ["for example", "x"],
+        ),
+    ],
+)
+def test_a_replacement_that_fits_is_cut_only_inside_a_reading_no_edge_ends(
+    text: str, script: tuple[ScriptPiece, ...], max_chars: int, said: list[str]
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, text)])
+    assert [u.text for u in cut_utterances(document, script, "en", max_chars)] == said
+
+
+@pytest.mark.parametrize(
+    ("text", "script"),
+    [
+        ("0", (ScriptPiece("000 0", Span(0, 0, 0)), ScriptPiece("0", Span(0, 0, 1)))),
+        ("0 1", (ScriptPiece("000 0", Span(0, 0, 1)), ScriptPiece(" 1", Span(0, 1, 3)))),
+    ],
+)
+def test_a_cut_left_inside_a_replacement_of_digits_is_the_same_on_a_second_run(
+    text: str, script: tuple[ScriptPiece, ...]
+) -> None:
+    """#1671: why the cut is not moved to the replacement's end, though "000 0" fits the
+    limit. A second run reads the script as plain text and cannot tell where the replacement
+    ended; moved out, the first run would say "000 0" and the second "000" (#613, D-577)."""
+    document = make_document([(BlockKind.PARAGRAPH, text)])
+    rebuilt = rebuilt_from_script(document, script)
+    first = [u.text for u in cut_utterances(document, script, "en", 5)]
+    second = [u.text for u in cut_utterances(rebuilt, apply_edits(rebuilt, []), "en", 5)]
+    assert first == second
+
+
+def reading_space_inside(pieces: list[ScriptPiece], piece: ScriptPiece, language: str) -> bool:
+    """True if white space inside a reading (`_joined`: next to a digit, or between the words
+    of a listed reading) lies between the spoken words of `piece`, judged in its run (the
+    block's pieces between pauses), as the cutter judges it."""
+    run, start = "", -1
+    for other in pieces:
+        if other.pause:
+            if start >= 0:
+                break
+            run = ""
+        else:
+            if other is piece:
+                start = len(run)
+            run += other.text
+    return any(
+        start < place < start + len(piece.text) and piece.text[: place - start].strip()
+        for place in _joined(run, len(run), _readings(language))
+    )
+
+
 # ---- properties -------------------------------------------------------------------------
 
 
@@ -856,6 +941,25 @@ def scripts(draw: st.DrawFn) -> tuple[Document, tuple[ScriptPiece, ...]]:
 
 
 @given(scripts(), st.integers(1, 80), st.sampled_from(["en", "de"]))
+# found by chance under the `dev` profile (#1671): a replacement of digits and a space that
+# fits the limit and is cut all the same, glued to a digit after it ...
+@example(
+    case=(
+        make_document([(BlockKind.PARAGRAPH, "0")]),
+        (ScriptPiece("000 0", Span(0, 0, 0)), ScriptPiece("0", Span(0, 0, 1))),
+    ),
+    max_chars=5,
+    language="en",
+)
+# ... and with a space and a digit after it
+@example(
+    case=(
+        make_document([(BlockKind.PARAGRAPH, "0 1")]),
+        (ScriptPiece("000 0", Span(0, 0, 1)), ScriptPiece(" 1", Span(0, 1, 3))),
+    ),
+    max_chars=5,
+    language="en",
+)
 def test_utterances_cover_the_script_inside_their_blocks_in_order(
     case: tuple[Document, tuple[ScriptPiece, ...]], max_chars: int, language: str
 ) -> None:
@@ -885,11 +989,18 @@ def test_utterances_cover_the_script_inside_their_blocks_in_order(
             and all(not p.pause and p.text == document.text_of(p.span) for p in pieces)
         ):  # no replacement or pause, which may cut inside a word
             assert " ".join(said) == spoken
-        # a replacement that fits the limit is read whole, inside one utterance
+        # a replacement that fits the limit is read whole, inside one utterance, unless white
+        # space inside a reading lies in it: a cut that no edge in the text ends stays there
+        # on both runs and is not moved out of the replacement (#613, #1671)
         for piece in pieces:
             words = spoken_text([piece])
             replaced = not piece.pause and piece.text != document.text_of(piece.span)
-            if replaced and 0 < len(words) <= max_chars and not unspoken(words):
+            if (
+                replaced
+                and 0 < len(words) <= max_chars
+                and not unspoken(words)
+                and not reading_space_inside(pieces, piece, language)
+            ):
                 assert any(words in text for text in said), (words, said)
     pauses = [p.span for p in script if p.pause]
     assert [u.span for u in utterances if u.pause] == pauses
