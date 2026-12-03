@@ -4,19 +4,21 @@ The audio job writes `audio.json`, `chapters.json` and `document.json` in the wo
 folder and the audiobook's files in the output folder; this module is where those records
 are understood. It observes them once (`Disk`, `Records`) and judges what was seen without
 file access (`Judgement`): the audiobook state (`AudiobookState`, one of six), why nothing
-plays (`cause`), what plays (`plays`), the chapter states, the folder and the stamps a
-listening position is kept with. Today's four answers to "does this document have an
+plays (`cause`), what plays (`plays`), the chapter states, the folder, the folder it was
+made in while that one is not found or can't be read (`lost`) and the stamps a listening
+position is kept with. Today's four answers to "does this document have an
 audiobook" are named fields too (`record_file`, `listed`, `plays` and `cause`,
 `chapter_states`), with the two combinations the pages make of them, `playing` and `left`.
 
 What it is not given, it does not look for: the candidate folders, in the order to try
-them, and the web's note of what an unfinished run makes the book with (`Made`) come from
-the caller. The web works them out from its own records (`web.audiobook`, D-295, D-749);
-for a command-line audiobook, `sci2audio listen` and the server that plays it give the one
-folder it was given (D-295) and what the run's own records say it is made with
-(`made_by_run`, #1530), never the web's note. D-295, D-749 and
-D-750 are archived in `governance/kb/decision-log.md`: whether a file is the recorded one
-is decided by its size and SHA-256 only, never by its time.
+them, the folder the audiobook was made in, and the web's note of what an unfinished run
+makes the book with (`Made`) come from the caller. The web works them out from its own
+records (`web.audiobook`, D-295, D-749); for a command-line audiobook, `sci2audio listen`
+and the server that plays it give the one folder it was given (D-295) and what the run's
+own records say it is made with (`made_by_run`, #1530), never the web's note, and no
+folder as the one it was made in. D-295, D-749 and D-750 are archived in
+`governance/kb/decision-log.md`: whether a file is the recorded one is decided by its size
+and SHA-256 only, never by its time.
 
 What is remembered: within one look, each record and each file at most once (`Disk`);
 across looks only file digests and parsed read-along files, by file version
@@ -248,7 +250,8 @@ def audio_record_of(text: str, document_id: str) -> AudioRecord:
 
 def in_folder(folder: Path, name: str) -> Path | None:
     """`<folder>/<name>` if `name` is a bare name and that is a regular file whose real
-    location is in the folder itself (no link out of it); else None."""
+    location is in the folder itself (no link out of it); else None. A folder whose name
+    is not text (a lone surrogate, which no file system takes) holds no file."""
     if not bare_name(name):
         return None
     path = folder / name
@@ -256,7 +259,7 @@ def in_folder(folder: Path, name: str) -> Path | None:
         real = path.resolve(strict=True)
         if real.parent != folder.resolve(strict=True) or not real.is_file():
             return None
-    except (OSError, RuntimeError):
+    except (OSError, RuntimeError, ValueError):
         return None
     return path
 
@@ -400,6 +403,27 @@ class Cause:
         return PlayerError(self.key, folder=self.folder)
 
 
+class FolderSeen(StrEnum):
+    """What a look at a folder found."""
+
+    THERE = "there"  # a folder that can be listed and entered
+    # nothing is there: it was moved, renamed or deleted, a file stands in its place, its
+    # drive is not connected, or its name is not text, which no folder's can be
+    NOT_FOUND = "not-found"
+    UNREADABLE = "unreadable"  # the system refuses to read it, or a folder above it
+
+
+@dataclass(frozen=True)
+class Lost:
+    """The folder an audiobook was made in, while nothing of the book plays because that
+    folder is not found, or (`unreadable`) because it can't be read. The two are told
+    apart here, as what the person does about each differs: a folder not found is moved
+    back or its drive connected, one that can't be read is opened to sci2audio."""
+
+    folder: Path
+    unreadable: bool = False
+
+
 @dataclass(frozen=True)
 class Heard:
     """A document's audiobook as the library shows it: its length, how far the person
@@ -480,7 +504,8 @@ class FileSeen(Protocol):
 
 class Look(Protocol):
     """What the judgement is given: the records, the web's note of what an unfinished run
-    makes the book with, the candidate folders in order, and the files found in them."""
+    makes the book with, the candidate folders in order, the files found in them, and the
+    folder the audiobook was made in (None: not known) with what a look at a folder found."""
 
     @property
     def audio(self) -> AudioSeen: ...
@@ -495,6 +520,11 @@ class Look(Protocol):
     def folders(self) -> tuple[Path | None, ...]: ...
 
     def file(self, folder: Path, name: str) -> FileSeen | None: ...
+
+    @property
+    def made_in(self) -> Path | None: ...
+
+    def folder(self, folder: Path) -> FolderSeen: ...
 
 
 @dataclass(frozen=True)
@@ -514,9 +544,15 @@ class Seen:
     made: Made | None = None
     folders: tuple[Path | None, ...] = ()
     files: Mapping[tuple[Path, str], SeenFile] = field(default_factory=dict)
+    made_in: Path | None = None
+    # what a look at each folder found; one not named here is there
+    found: Mapping[Path, FolderSeen] = field(default_factory=dict)
 
     def file(self, folder: Path, name: str) -> SeenFile | None:
         return self.files.get((folder, name))
+
+    def folder(self, folder: Path) -> FolderSeen:
+        return self.found.get(folder, FolderSeen.THERE)
 
 
 # ---- the judgement ---------------------------------------------------------------------------
@@ -586,6 +622,45 @@ class Judgement:
             return self.plays.located.folder
         states = self.chapter_states
         return None if states is None else states.folder
+
+    @cached_property
+    def lost(self) -> Lost | None:
+        """The folder the audiobook was made in, while nothing plays because that folder is
+        not found or can't be read (`Lost`); else None. The person brings the folder back,
+        opens it or makes the audiobook again: nothing is looked for anywhere else, as a
+        folder found by searching could hold files the person never meant for this document.
+
+        It holds for a finished book whose files are in none of the candidate folders, and
+        for the book an unfinished run was making, which would play its chapters made so
+        far were they there (#1638). A read-along file of another audiobook standing in a
+        candidate folder has a message of its own. While an audio job of the document runs,
+        the book is being made again. A folder still there, readable, whose files are gone
+        keeps the missing-files message: nothing was moved, the files were deleted. With no
+        folder known as the one it was made in, none is called that."""
+        made_in = self.look.made_in
+        if made_in is None or self.running or not self._expected_there:
+            return None
+        seen = self.look.folder(made_in)
+        if seen is FolderSeen.THERE:
+            return None
+        return Lost(made_in, seen is FolderSeen.UNREADABLE)
+
+    @property
+    def _expected_there(self) -> bool:
+        """True while the records describe a book that would play were its files where they
+        were made: a finished one whose files are missing, or one an unfinished run left."""
+        cause = self.cause
+        if self.state is AudiobookState.NOTHING_PLAYS:
+            return cause is not None and cause.key == MISSING
+        if self.state is not AudiobookState.NONE or self.look.audio.problem != NO_AUDIOBOOK:
+            return False
+        record = self.look.chapters
+        return (
+            record is not None
+            and not record.complete
+            and bool(record.chapters)
+            and self.look.made is not None
+        )
 
     def place(self, index: int) -> int | None:
         """The place in the read-along file of the document's chapter `index`, as the
@@ -1045,6 +1120,22 @@ class _DiskFile:
             return None
 
 
+def folder_seen(folder: Path) -> FolderSeen:
+    """What a look at `folder` finds: whether it can be listed and entered. Only the
+    system's refusal (no permission, on it or on a folder above it) reads as a folder that
+    can't be read; any other failure as one not found, a name that is not text too."""
+    try:
+        with os.scandir(folder):
+            pass
+        # listing needs the right to read a folder, its files the right to enter it
+        os.stat(os.path.join(folder, os.curdir))
+    except PermissionError:
+        return FolderSeen.UNREADABLE
+    except (OSError, ValueError):
+        return FolderSeen.NOT_FOUND
+    return FolderSeen.THERE
+
+
 def record_file_in(work: Path) -> bool:
     """Today's "the record file exists" (`Audiobook.record_file`) alone, without making an
     object: one look at `audio.json`, no record read and no listing of `work`."""
@@ -1158,13 +1249,15 @@ def _made_with_shape(made: dict[str, Any]) -> tuple[str, frozenset[str]] | None:
 
 class Disk:
     """The observation on the local file system for one request: the only code of this
-    module that reads the disk. Each working folder's records, each file and the settings
-    are read at most once, through `memory` (the server's, or none) across requests."""
+    module that reads the disk. Each working folder's records, each file, each folder and
+    the settings are read at most once, through `memory` (the server's, or none) across
+    requests."""
 
     def __init__(self, memory: FileMemory | None = None) -> None:
         self._memory = memory
         self._records: dict[tuple[Path, str], Records] = {}
         self._files: dict[tuple[Path, str], _DiskFile | None] = {}
+        self._folders: dict[Path, FolderSeen] = {}
         self._settings: dict[Path, JobSettings] = {}
 
     def records(self, work: Path, document_id: str) -> Records:
@@ -1181,6 +1274,12 @@ class Disk:
             self._files[key] = None if path is None else _DiskFile(path, self._memory)
         return self._files[key]
 
+    def folder(self, folder: Path) -> FolderSeen:
+        """What a look at `folder` finds (`folder_seen`)."""
+        if folder not in self._folders:
+            self._folders[folder] = folder_seen(folder)
+        return self._folders[folder]
+
     def settings(self, file: Path) -> JobSettings:
         if file not in self._settings:
             self._settings[file] = load_settings(file)[0]
@@ -1190,12 +1289,14 @@ class Disk:
 @dataclass(frozen=True)
 class _Observed:
     """A document's look on the disk: its records, the candidate folders, the files, and
-    the web's note of what an unfinished run makes the book with, as the caller gave it."""
+    the web's note of what an unfinished run makes the book with and the folder the
+    audiobook was made in, as the caller gave them."""
 
     records: Records
     folders: tuple[Path | None, ...]
     disk: Disk
     made: Made | None = None
+    made_in: Path | None = None
 
     @property
     def audio(self) -> AudioSeen:
@@ -1208,6 +1309,9 @@ class _Observed:
     def file(self, folder: Path, name: str) -> FileSeen | None:
         return self.disk.file(folder, name)
 
+    def folder(self, folder: Path) -> FolderSeen:
+        return self.disk.folder(folder)
+
 
 # ---- the object -----------------------------------------------------------------------------
 
@@ -1218,8 +1322,10 @@ class Audiobook(Judgement):
     the only folders it may be in (the candidate folders in order, or the one folder
     given), `made` the note of what an unfinished run makes it with: the web's, or for a
     command-line audiobook the run's own records' (`made_by_run`); None: no note, so no
-    book grows. `running` and `passed` say what the running job of the document has done,
-    as the caller knows it from that job (`Judgement`)."""
+    book grows. `made_in` is the folder the audiobook was made in, where the caller knows
+    it (None: not known, so no folder is called lost). `running` and `passed` say what the
+    running job of the document has done, as the caller knows it from that job
+    (`Judgement`)."""
 
     def __init__(
         self,
@@ -1230,9 +1336,10 @@ class Audiobook(Judgement):
         disk: Disk,
         running: bool,
         made: Made | None = None,
+        made_in: Path | None = None,
         passed: Iterable[int] = (),
     ) -> None:
-        super().__init__(_Observed(records, folders, disk, made), running, passed)
+        super().__init__(_Observed(records, folders, disk, made, made_in), running, passed)
         self.document = document
         self.work = records.work
         self.folders = folders

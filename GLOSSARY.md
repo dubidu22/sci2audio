@@ -114,6 +114,10 @@ _Avoid_: verified file, valid file, existing file
 A folder the audiobook may be in, in lookup order: the folder the web's record names, the project's own folders newest first, the saved output folder, the default; for an audiobook the command line made, only the folder given.
 _Avoid_: search path, output folders
 
+**Lost folder**:
+The folder an audiobook was made in, while nothing of the book plays because that folder is not found (moved, renamed or deleted, a file in its place, its drive not connected, a name that is not text) or can't be read (the system refuses to list or enter it, or a folder above it).
+_Avoid_: missing folder, moved folder, gone folder
+
 **Audiobook stamp**:
 The identity a listening position or capture is kept with: the book's key from its chapter record (then the key it had before chapters could be added), or the read-along file's hash for a book without one.
 _Avoid_: audiobook id, book hash, version

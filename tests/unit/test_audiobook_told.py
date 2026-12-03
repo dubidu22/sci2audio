@@ -21,7 +21,9 @@ import html
 import json
 import os
 import re
+import sys
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -30,6 +32,7 @@ import pytest
 from audiobook_builder import (
     TITLES,
     Bench,
+    Built,
     book_text,
     break_record,
     command_line,
@@ -168,12 +171,17 @@ def listen_page(client: Any, key: str, root: Path) -> Listen:
     return Listen(_rooted(plays, root), states, length, _offered(page, root))
 
 
+# Prepare's message of an audiobook whose folder is not found or can't be read (#1531, #1638)
+LOST = r'<div class="callout[^"]*" id="(?:not-found|cannot-read)">(.*?)</div></div>'
+
+
 @dataclass(frozen=True)
 class Prepare:
     """The Prepare page: its Listen tab ("link", or its words when it is no link), whether
     its removal box's button says an audiobook goes too (`data-audio`), each chapter's
     state, what its Generate buttons offer (`_offered`), the removal box's lines, and what
-    it says of audiobook files not found where they were made (#1531; "" for nothing)."""
+    it says of an audiobook whose folder is not found or can't be read (#1531, #1638; ""
+    for nothing)."""
 
     tab: str
     removal: bool
@@ -190,7 +198,7 @@ def prepare_page(client: Any, key: str, root: Path) -> Prepare:
     tab = _found(r'(<(a|span)[^>]*id="tab-listen".*?</\2>)', page)
     removal = re.search(r'class="danger remove-now" data-document="[^"]*" data-audio="yes"', page)
     chapters = tuple(re.findall(r'class="chapter-made ([\w-]+)" id="chapter-state-\d+"', page))
-    not_found = _text(_found(r'<div class="callout[^"]*" id="not-found">(.*?)</div></div>', page))
+    not_found = _text(_found(LOST, page))
     return Prepare(
         "link" if tab.startswith("<a ") else _text(tab),
         removal is not None,
@@ -543,14 +551,13 @@ def test_only_the_readalong_file_deleted_with_every_chapter_made(bench: Bench, k
 
 NOT_FOUND_AT = "The audiobook files were not found where they were made:"
 MOVE_BACK = (
-    "If you moved or renamed their folder, move or rename it back to listen to the "
-    "audiobook again. Otherwise make the audiobook again."
+    "Move or rename the folder back, connect the drive it is on, or make the audiobook again."
 )
 NOT_FOUND = f"{NOT_FOUND_AT} <root>/out/paper {MOVE_BACK}"
 NOT_FOUND_DE = (
     "Die Dateien des Hörbuchs wurden nicht dort gefunden, wo sie erstellt wurden: "
-    "<root>/out/paper Wenn Sie ihren Ordner verschoben oder umbenannt haben, machen Sie das "
-    "rückgängig, um das Hörbuch wieder anzuhören. Sonst erstellen Sie das Hörbuch neu."
+    "<root>/out/paper Machen Sie das Verschieben oder Umbenennen des Ordners rückgängig, "
+    "schließen Sie das Laufwerk an, auf dem er liegt, oder erstellen Sie das Hörbuch neu."
 )
 
 
@@ -575,7 +582,7 @@ def said_of_the_files(bench: Bench, key: str, language: str) -> tuple[str, str]:
     prepare = bench.client.get(f"/documents/{key}", headers=asked).text
     listen = bench.client.get(f"/documents/{key}/listen", headers=asked).text
     assert f'<html lang="{language}"' in prepare
-    on_prepare = _found(r'<div class="callout[^"]*" id="not-found">(.*?)</div></div>', prepare)
+    on_prepare = _found(LOST, prepare)
     on_listen = _found(r'<p class="note" id="listen-problem">(.*?)</p>', listen)
     return _rooted(_text(on_prepare), bench.root), _rooted(_text(on_listen), bench.root)
 
@@ -725,6 +732,205 @@ def test_a_command_line_audiobooks_folder_moved_keeps_its_message(tmp_path: Path
     job.folder.rename(job.folder.with_name("book moved"))
     bench = Bench(tmp_path / "server", outside=(job,))
     assert listen_page(bench.client, job.id, tmp_path) == CLI_FILES_GONE
+
+
+# ---- an audiobook whose folder is gone or can't be read (#1638) ---------------------------
+
+posix_permissions = pytest.mark.skipif(
+    sys.platform == "win32" or os.geteuid() == 0, reason="POSIX permissions, not as root"
+)
+CANT_READ = (
+    "The audiobook's folder can't be read: <root>/out/paper Allow sci2audio to read it, "
+    "or make the audiobook again."
+)
+CANT_READ_DE = (
+    "Der Ordner des Hörbuchs lässt sich nicht lesen: <root>/out/paper Erlauben Sie "
+    "sci2audio, ihn zu lesen, oder erstellen Sie das Hörbuch neu."
+)
+
+
+@dataclass(frozen=True)
+class DoneCard:
+    """The finished job's card at the top of Prepare: its heading, whether it links to the
+    Listen page, and how many files it offers to save."""
+
+    heading: str
+    listen: bool
+    saves: int
+
+
+READY_CARD = DoneCard("Your audiobook is ready", True, 4)
+NO_CARD = DoneCard("", False, 0)
+
+
+def done_card(client: Any, key: str) -> DoneCard:
+    page = client.get(f"/documents/{key}").text
+    card = _found(r'<section class="step making"(.*?)</section>', page)
+    return DoneCard(
+        _text(_found(r'<span id="result"[^>]*>(.*?)</span>', card)),
+        'id="listen-link"' in card,
+        len(re.findall(r"<a [^>]*\bdownload>", card)),
+    )
+
+
+def test_the_done_card_goes_once_the_folder_moved_and_comes_back_with_it(
+    bench: Bench, key: str
+) -> None:
+    """#1638 ruling 1: the job of this run made the audiobook; once its folder is renamed
+    Prepare shows the message alone, with no "ready", no Listen link and no file to save,
+    and reads as it does after a restart. The folder moved back, the card is there again."""
+    real_job(bench, key)
+    assert done_card(bench.client, key) == READY_CARD
+    book = bench.built(key)
+    moved = move_folder(book)
+    assert done_card(bench.client, key) == NO_CARD
+    assert "Your audiobook is ready" not in bench.client.get(f"/documents/{key}").text
+    assert said_of_the_files(bench, key, "en") == (NOT_FOUND, NOT_FOUND)
+    without_card = prepare_page(bench.client, key, bench.root)
+    moved.rename(book.folder)
+    assert done_card(bench.client, key) == READY_CARD
+    move_folder(book)
+    bench.restart()
+    assert prepare_page(bench.client, key, bench.root) == without_card
+
+
+@pytest.mark.parametrize("gone", ["every file", "one MP3", "the read-along file", "changed"])
+def test_the_done_card_shows_only_while_the_audiobook_plays(
+    bench: Bench, key: str, gone: str
+) -> None:
+    """#1638 ruling 1: files deleted in a folder still there, or now another audiobook's,
+    take the card away too; the page never says "ready" of a book the Listen page can't
+    play."""
+    real_job(bench, key)
+    book = bench.built(key)
+    if gone == "every file":
+        remove_every_file(book)
+    elif gone == "one MP3":
+        remove_one_mp3(book)
+    else:
+        readalong = next(book.folder.glob("*.readalong.json"))
+        if gone == "changed":
+            data = json.loads(readalong.read_text(encoding="utf-8"))
+            readalong.write_text(json.dumps({**data, "duration": 99.0}), encoding="utf-8")
+        else:
+            readalong.unlink()
+    assert done_card(bench.client, key) == NO_CARD
+    assert not listen_page(bench.client, key, bench.root).plays.startswith("plays")
+
+
+@contextmanager
+def no_access(folder: Path) -> Iterator[None]:
+    """`folder` with every permission taken away: it can't be listed or entered."""
+    mode = folder.stat().st_mode
+    folder.chmod(0)
+    try:
+        yield
+    finally:
+        folder.chmod(mode)
+
+
+@posix_permissions
+@pytest.mark.parametrize("closed", ["the folder", "the folder above it"])
+@pytest.mark.parametrize("made", ["finished", "growing"])
+def test_a_folder_that_cant_be_read(bench: Bench, key: str, closed: str, made: str) -> None:
+    """#1638 ruling 2: not a fault of the page. Prepare and Listen say the audiobook's
+    folder can't be read, name it, and say to allow access or make the audiobook again;
+    never to move back a folder that was not moved. The library row is the one of a
+    document with nothing to listen to, as it was."""
+    book = finished(bench, key) if made == "finished" else growing(bench, key, 1)
+    with no_access(book.folder if closed == "the folder" else book.folder.parent):
+        assert said_of_the_files(bench, key, "en") == (CANT_READ, CANT_READ)
+        assert said_of_the_files(bench, key, "de") == (CANT_READ_DE, CANT_READ_DE)
+        page = bench.client.get(f"/documents/{key}").text
+        assert 'id="cannot-read"' in page
+        assert 'id="not-found"' not in page
+        assert library_row(bench.client.get("/").text, key) == NOTHING
+    assert said_of_the_files(bench, key, "en")[0] == ""  # readable again: it plays
+
+
+@posix_permissions
+def test_the_done_card_goes_while_the_folder_cant_be_read(bench: Bench, key: str) -> None:
+    real_job(bench, key)
+    with no_access(bench.built(key).folder):
+        assert done_card(bench.client, key) == NO_CARD
+        assert said_of_the_files(bench, key, "en") == (CANT_READ, CANT_READ)
+    assert done_card(bench.client, key) == READY_CARD
+
+
+def test_a_file_where_the_folder_was(bench: Bench, key: str) -> None:
+    """A file of the folder's name is no folder: the audiobook's files are not found."""
+    book = finished(bench, key)
+    move_folder(book)
+    book.folder.write_text("not a folder", encoding="utf-8")
+    assert said_of_the_files(bench, key, "en") == (NOT_FOUND, NOT_FOUND)
+    assert library_row(bench.client.get("/").text, key) == NOTHING
+
+
+def name_not_text(book: Built, extra: str) -> str:
+    """Write `extra` after the folder the web's record names, as only an edit by hand
+    can: JSON reads a lone surrogate, UTF-8 can't write it. The folder as recorded."""
+    path = book.work / RECORD
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["folder"] += extra
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return str(data["folder"])
+
+
+# a lone surrogate, and the one a byte the file system's encoding can't decode comes back as
+NOT_TEXT = {"lone surrogate": chr(0xD800), "undecodable byte": chr(0xDC80)}
+
+
+@pytest.mark.parametrize("surrogate", NOT_TEXT.values(), ids=list(NOT_TEXT))
+@pytest.mark.parametrize("made", ["finished", "growing"])
+def test_a_recorded_folder_whose_name_is_not_text(
+    bench: Bench, key: str, surrogate: str, made: str
+) -> None:
+    """#1638 ruling 3: no folder has such a name, so nothing is found in it and the pages,
+    which failed, answer: the audiobook plays from the project's own folder, the next
+    candidate, and the removal box says the folder recorded, which is none of the
+    project's, stays. With the project's folder moved, the folder recorded is the one
+    named. Each shows it as Listen shows a folder since #1531, the surrogate as U+FFFD."""
+    book = finished(bench, key) if made == "finished" else growing(bench, key, 1)
+    name_not_text(book, surrogate + "x")
+    shown = "<root>/out/paper\N{REPLACEMENT CHARACTER}x"
+    plays = told(bench, key)
+    assert plays.listen == (PLAYS_ALL if made == "finished" else STOPPED.listen)
+    assert f"Your earlier audiobook in {shown} stays:" in " ".join(plays.prepare.box)
+    move_folder(book)
+    said = NOT_FOUND.replace("<root>/out/paper", shown)
+    assert said_of_the_files(bench, key, "en") == (said, said)
+    answer = bench.client.get("/")
+    assert answer.status_code == 200
+    assert library_row(answer.text, key) == NOTHING
+    assert bench.client.get(f"/api/v1/documents/{key}").status_code == 200
+
+
+def test_a_growing_book_whose_folder_moved(bench: Bench, key: str) -> None:
+    """#1638 ruling 4: the book an unfinished run left gets the message of a finished one;
+    making it again is offered as for a document with no audiobook, and the box says no
+    audiobook goes, as the run wrote no file list (#470)."""
+    book = growing(bench, key, 1)
+    moved = move_folder(book)
+    assert told(bench, key) == Told(
+        NOTHING,
+        "document: Checked, no audio yet",
+        Prepare("Listen · No audio yet", False, (), "", BOX, NOT_FOUND),
+        Listen(NOT_FOUND, (), ""),
+        Api(has_audio=False, chapters=NO_STATES),
+    )
+    assert said_of_the_files(bench, key, "de") == (NOT_FOUND_DE, NOT_FOUND_DE)
+    moved.rename(book.folder)
+    assert told(bench, key) == STOPPED
+
+
+def test_a_growing_book_being_made_again_has_no_message(bench: Bench, key: str) -> None:
+    """While the job runs the book is being made again, where the job writes it."""
+    move_folder(growing(bench, key, 1))
+    job = real_job(bench, key, hold_in=TITLES[1])
+    try:
+        assert said_of_the_files(bench, key, "en")[0] == ""
+    finally:
+        end_job(bench, job)
 
 
 def test_a_changed_output_folder(bench: Bench, key: str, tmp_path: Path) -> None:

@@ -29,7 +29,6 @@ another audiobook is forgotten), so that reading and writing it are in one place
 from __future__ import annotations
 
 import hashlib
-import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from functools import cached_property
 from pathlib import Path
@@ -113,6 +112,11 @@ class Audiobook(app.Audiobook):
             # a command-line book is judged as `sci2audio listen` judged it before the server
             # started: by the run's own records, not by a note of the web's (#1530)
             made=app.made_by_run(records) if outside else web.made,
+            # where the audio job makes the audiobook: the recorded folder, else the
+            # project's own newest folder; the saved or default output folder does not say
+            # it. A command-line book is looked for only in the folder the person gave it
+            # and keeps its message (#1531)
+            made_in=None if outside else web.recorded_folder or next(iter(web.own_folders), None),
             passed=passed,
         )
         self.key = key
@@ -126,35 +130,6 @@ class Audiobook(app.Audiobook):
         """The folder the web's own record names (D-295), if the record is ours, for this
         document, and the folder an absolute path (`web_record_of`)."""
         return self._web.recorded_folder
-
-    @cached_property
-    def gone_from(self) -> Path | None:
-        """The folder the audiobook was made in, while its files are found in none of the
-        candidate folders because that folder is not there any more (moved, renamed or
-        deleted); else None. The person moves it back or makes the audiobook again: nothing
-        is looked for anywhere else, as a folder found by searching could hold files the
-        person never meant for this document.
-
-        It is the recorded folder, else the project's own newest folder, where the audio
-        job makes the audiobook; with neither, where it was made is not known, and the
-        saved or default output folder does not say it. The state is "recorded but nothing
-        plays" and no read-along file of another audiobook stands in its place, which has a
-        message of its own. While an audio job of the document runs, it is being made
-        again. A folder still there whose files are gone keeps the missing-files message:
-        nothing was moved, the files were deleted, so moving a folder back would not help.
-        An audiobook the command line made is looked for only in the folder the person gave
-        it and keeps its message too."""
-        cause = self.cause
-        if (
-            self.outside
-            or self.running
-            or self.state is not app.AudiobookState.NOTHING_PLAYS
-            or cause is None
-            or cause.key != app.MISSING
-        ):
-            return None
-        made_in = self.recorded_folder or next(iter(self._web.own_folders), None)
-        return None if made_in is None or os.path.isdir(made_in) else made_in
 
 
 def stamp_of(book: Audiobook) -> str:
