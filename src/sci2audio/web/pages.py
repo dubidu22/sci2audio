@@ -1496,17 +1496,12 @@ def _folder_lost(s: Strings, book: Audiobook) -> dict[str, str] | None:
     lost = book.lost
     if lost is None:
         return None
-    says, advice, name = (
-        ("listen.folder_unreadable", "listen.folder_unreadable_allow", "cannot-read")
-        if lost.unreadable
-        else ("listen.not_found", "listen.not_found_back", "not-found")
-    )
-    return {
-        "says": s(says),
-        "folder": shown_path(str(lost.folder)),
-        "advice": s(advice),
-        "id": name,
-    }
+    folder = shown_path(str(lost.folder))
+    if lost.unreadable:
+        says, advice = s("listen.folder_unreadable"), s("listen.folder_unreadable_allow")
+        return {"says": says, "folder": folder, "advice": advice, "id": "cannot-read"}
+    says, advice = s("listen.not_found"), s("listen.not_found_back")
+    return {"says": says, "folder": folder, "advice": advice, "id": "not-found"}
 
 
 def _listening(book: Audiobook) -> Listening:
