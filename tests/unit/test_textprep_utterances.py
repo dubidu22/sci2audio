@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from core_strategies import documents, edits_on, overlaps, spans_in
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from linear_time import assert_linear
 
@@ -856,6 +856,25 @@ def scripts(draw: st.DrawFn) -> tuple[Document, tuple[ScriptPiece, ...]]:
 
 
 @given(scripts(), st.integers(1, 80), st.sampled_from(["en", "de"]))
+# found by chance under the `dev` profile (#1671): a replacement of digits and a space that
+# fits the limit, glued to a digit after it ...
+@example(
+    case=(
+        make_document([(BlockKind.PARAGRAPH, "0")]),
+        (ScriptPiece("000 0", Span(0, 0, 0)), ScriptPiece("0", Span(0, 0, 1))),
+    ),
+    max_chars=5,
+    language="en",
+)
+# ... and with a space and a digit after it
+@example(
+    case=(
+        make_document([(BlockKind.PARAGRAPH, "0 1")]),
+        (ScriptPiece("000 0", Span(0, 0, 1)), ScriptPiece(" 1", Span(0, 1, 3))),
+    ),
+    max_chars=5,
+    language="en",
+)
 def test_utterances_cover_the_script_inside_their_blocks_in_order(
     case: tuple[Document, tuple[ScriptPiece, ...]], max_chars: int, language: str
 ) -> None:
