@@ -61,7 +61,7 @@ uv run python scripts/second_run.py en "TEXT" ...   # a text's first and second 
 
 ## How work is done in sci2audio
 
-Work follows Matt Pocock's skills (the `mattpocock-skills` plugin): grill a change before building it, write it up with `/to-spec` and `/to-tickets`, build it with `/implement` (test first, `/tdd`), check it with `/code-review`, and describe it with `/pr`. The owner decides scope; agents merge into `integration` through the merge command, and `main` only moves to a commit the full run passed (`docs/adr/0001-integration-branch.md`).
+Work follows Matt Pocock's skills (the `mattpocock-skills` plugin): grill a change before building it, write it up with `/to-spec` and `/to-tickets`, build it with `/implement` (test first, `/tdd`), and describe it with `/pr`. No PR needs a review to merge: the tests decide (#1641). The owner decides scope; agents merge into `integration` through the merge command, and `main` only moves to a commit the full run passed (`docs/adr/0001-integration-branch.md`).
 
 1. **Scope** is an issue the owner has marked `ready-for-agent`. Anything else becomes a new issue (`needs-triage`), never part of the current PR. The one exception: an `integration-red` issue is `ready-for-agent` from the report that opens it, limited to reverting or fixing a commit in its suspect window.
 2. **Branches.** One issue, or a few related ones, per branch and PR. Branch from `main`; the PR targets `integration` (`release/X.Y` for a release). Never commit to `main` or `integration`, never force-push. Merge only with `uv run python scripts/merge_pr.py PR`, into `integration` and nowhere else; what Colin merges, and what to do when `integration` is red, is in `.claude/rules/integration.md`.

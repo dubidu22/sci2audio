@@ -1,6 +1,6 @@
 """`scripts/merge_pr.py`, the only way an agent merges (docs/adr/0001): no fork PR, no red or
 missing gate, nothing but a live fix while the breaker is open, no fix whose issue has closed,
-no `risk:high` PR without two reviews of its head commit, and the merge names that commit."""
+and the merge names the commit that was checked. No PR needs a review (#1641)."""
 
 from __future__ import annotations
 
@@ -27,21 +27,8 @@ def load(path: str, name: str):
 MERGE = load("scripts/merge_pr.py", "sci2audio_merge_pr")
 
 HEAD = "a" * 40
-OLD = "b" * 40
 CLOSED = (False, "run 1 is green")
 OPEN = (True, "runs 1 and 2 were both red")
-
-
-def marker(reviewer: str, sha: str = HEAD) -> str:
-    return f"<!-- independent-review sha={sha} reviewer={reviewer} -->"
-
-
-def review(reviewer: str, sha: str = HEAD, **changes: object) -> dict[str, object]:
-    return {
-        "body": f"Looks right.\n\n{marker(reviewer, sha)}\n",
-        "authorAssociation": "OWNER",
-        "isMinimized": False,
-    } | changes
 
 
 def gate(
@@ -64,7 +51,6 @@ def pr(*labels: str, **changes: object) -> dict[str, object]:
         "headRefOid": HEAD,
         "labels": [{"name": label} for label in labels],
         "body": "A change.",
-        "comments": [],
         "statusCheckRollup": [gate()],
     } | changes
 
@@ -255,50 +241,18 @@ def test_a_fix_whose_issue_has_closed_is_refused_even_with_the_breaker_closed() 
     assert len(refusals(fix, CLOSED, issues(n41=("CLOSED", "integration-red")))) == 1
 
 
-def test_a_risk_high_pr_needs_two_reviews_of_its_head_commit() -> None:
-    assert len(refusals(pr("risk:high"))) == 1
-    assert len(refusals(pr("risk:high", comments=[review("one")]))) == 1
-    assert refusals(pr("risk:high", comments=[review("one"), review("two")])) == []
-
-
-def test_two_comments_by_one_reviewer_are_one_review() -> None:
-    (why,) = refusals(pr("risk:high", comments=[review("one"), review("one")]))
-    assert "found: one" in why
-
-
-def test_two_markers_in_one_comment_are_one_review_at_most() -> None:
-    both = {"body": f"> {marker('one')}\n\n`{marker('two')}`", "authorAssociation": "OWNER"}
-    assert len(refusals(pr("risk:high", comments=[both]))) == 1
-    last = {"body": f"{marker('one')}\n{marker('two')}", "authorAssociation": "OWNER"}
-    (why,) = refusals(pr("risk:high", comments=[last]))
-    assert "found: two" in why
-
-
-def test_a_marker_quoted_in_another_comment_is_no_review() -> None:
-    quoting = {"body": f"> {marker('two')}", "authorAssociation": "OWNER"}
-    replying = {"body": f"As {marker('two')} said, fine.", "authorAssociation": "OWNER"}
-    comments = [review("one"), quoting, replying]
-    assert len(refusals(pr("risk:high", comments=comments))) == 1
-
-
-def test_a_review_by_another_account_or_a_hidden_one_does_not_count() -> None:
-    stranger = review("two", authorAssociation="NONE")
-    hidden = review("two", isMinimized=True)
-    assert len(refusals(pr("risk:high", comments=[review("one"), stranger, hidden]))) == 1
-
-
-def test_a_review_of_an_older_commit_does_not_count() -> None:
-    comments = [review("one"), review("two", OLD)]
-    assert len(refusals(pr("risk:high", comments=comments))) == 1
-
-
-def test_a_pr_without_the_risk_label_needs_no_review() -> None:
+def test_a_risk_high_pr_merges_on_the_gate_alone() -> None:
+    assert refusals(pr("risk:high")) == []
     assert refusals(pr("chore")) == []
+
+
+def test_the_merge_command_asks_for_no_comments() -> None:
+    assert "comments" not in MERGE.FIELDS
 
 
 def test_every_reason_is_named_at_once() -> None:
     bad = pr("risk:high", isCrossRepository=True, isDraft=True, statusCheckRollup=[])
-    assert len(refusals(bad, OPEN)) == 5
+    assert len(refusals(bad, OPEN)) == 4
 
 
 def gh_for(item: dict[str, object], calls: list[tuple[str, ...]]):
