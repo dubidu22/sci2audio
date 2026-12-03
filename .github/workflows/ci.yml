@@ -106,7 +106,7 @@ jobs:
       # espeakng-loader states no licence in its package metadata; it was checked by hand
       # (loader MIT, bundled espeak-ng GPL-3.0-or-later) and is listed in THIRD_PARTY_LICENSES.md.
       # with the app window's extra (#215), as the installers bundle it
-      - run: uv sync --locked --no-dev --extra window
+      - run: uv sync --locked --no-dev --extra window --extra ai
       - name: Refuse AGPL, non-commercial and unknown licences
         run: >
           uv run --no-sync --with pip-licenses pip-licenses
@@ -148,7 +148,7 @@ jobs:
           cache-python: true  # the uv-managed CPython of .python-version, not downloaded each run
           cache-suffix: py-${{ hashFiles('.python-version') }}  # a new Python gets a new cache
       # with the app window's extra, or its pywebview imports read as missing (#215)
-      - run: uv sync --locked --extra window
+      - run: uv sync --locked --extra window --extra ai
       - name: Type check (pyright)
         env:
           PYRIGHT_PYTHON_IGNORE_WARNINGS: "1"  # else it asks PyPI for a newer pyright
