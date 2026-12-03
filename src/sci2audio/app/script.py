@@ -10,9 +10,10 @@ belongs to the chapter it is read in (`StepRun.read_at`, #213).
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sci2audio.app.chapters import Chapter, find_chapters, selected
+from sci2audio.app.chooser import Chooser, Choosing, choose
 from sci2audio.app.settings import JobSettings
 from sci2audio.core import Document, ScriptPiece
 from sci2audio.textprep import (
@@ -50,6 +51,8 @@ class ScriptResult:
     # chosen ones in that order and then the others in printed order
     chapters: tuple[ChapterScript, ...]
     ignored_chapters: tuple[int, ...] = ()  # chosen indices the document doesn't have
+    # what the AI chooser did (#1645); None when the job has it off or was handed none
+    choosing: Choosing | None = None
 
     @property
     def reordered(self) -> bool:
@@ -79,16 +82,36 @@ def prepare_script(
     settings: JobSettings,
     steps: Sequence[TextStep] = BUILT_IN_STEPS,
     max_chars: int = DEFAULT_MAX_CHARS,
+    *,
+    chooser: Chooser | None = None,
 ) -> ScriptResult:
-    """Run the text steps on the whole document and cut the chosen chapters' script."""
-    run = run_steps(
-        document,
-        StepContext(language=document.language),
-        steps,
-        switched_off=settings.switched_off,
-    )
+    """Run the text steps on the whole document and cut the chosen chapters' script.
+
+    With a `chooser` and the job's AI switch on, the doubts the steps report are settled
+    first (#1645): stored answers are taken, the chooser's decider is asked about the rest
+    of the chosen chapters within its limit, and the steps run a second time with the
+    choices. A doubt that only shows in that second run keeps its rule: there is no third.
+    """
+    context = StepContext(language=document.language)
+    run = run_steps(document, context, steps, switched_off=settings.switched_off)
     chapters = find_chapters(document)
     chosen, ignored = selected(chapters, settings.chapters)
+    choosing = None
+    if chooser is not None and settings.ai:
+        first = run
+        read = [chapters[index] for index in chosen]
+        choosing, choices = choose(
+            chooser,
+            first,
+            lambda block: any(chapter.holds(first.read_at(block)) for chapter in read),
+        )
+        if choices:
+            run = run_steps(
+                document,
+                replace(context, choices=choices),
+                steps,
+                switched_off=settings.switched_off,
+            )
     pieces = run.script()
     scripts = {}
     for chapter in chapters:
@@ -101,7 +124,7 @@ def prepare_script(
     order = [c.index for c in chapters]
     if list(chosen) != sorted(chosen):  # another order than printed (#119)
         order = [*chosen, *(n for n in order if n not in set(chosen))]
-    return ScriptResult(run, tuple(scripts[n] for n in order), ignored)
+    return ScriptResult(run, tuple(scripts[n] for n in order), ignored, choosing)
 
 
 def _pieces_in(chapter: Chapter, pieces: Sequence[ScriptPiece], run: StepRun) -> list[ScriptPiece]:

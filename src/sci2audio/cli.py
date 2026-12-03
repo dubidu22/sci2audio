@@ -14,15 +14,20 @@ chapters from 1 (D-214), prints progress on stderr and the result on stdout (D-2
 ends with one of the exit codes in `Exit` (D-212), never with a traceback.
 
 Nothing here opens a network connection except `voices download`, after consent, through
-`voices.download_voice_files` (Q12, D-221). `sci2audio.web` and the voice engine are only
-imported when a command needs them, so `sci2audio --version` starts at once.
+`voices.download_voice_files` (Q12, D-221), and the AI chooser of a `convert` given `--ai`,
+through the decider source handed to the job (`app.claude`, ADR 0002). The saved switch
+never turns the chooser on here: a command sends text out only when its own line says so.
+`sci2audio.web` and the voice engine are only imported when a command needs them, so
+`sci2audio --version` starts at once.
 """
 
 from __future__ import annotations
 
 import argparse
 import contextlib
+import math
 import multiprocessing
+import os
 import sys
 import threading
 from collections.abc import Callable, Sequence
@@ -65,7 +70,11 @@ from sci2audio.app import (
     script_files,
 )
 from sci2audio.app.audiobook import Audiobook, audiobook_in
+from sci2audio.app.choices import CHOICES_FILE, ChoiceFile
+from sci2audio.app.chooser import DeciderSource, Spending
 from sci2audio.app.chunks import CHUNKS, cache_size
+from sci2audio.app.claude import KEY_VARIABLE, claude_source
+from sci2audio.app.cost import CHEAPER_MODEL, MODEL_NAMES, PRICES
 from sci2audio.app.pictures import keep_pictures
 from sci2audio.app.projects import project_work_folder
 from sci2audio.app.readability import (
@@ -74,7 +83,13 @@ from sci2audio.app.readability import (
     recovered_pages,
     recovered_warning,
 )
-from sci2audio.app.report import PLUGINS_OFF, plugins_line, plugins_off
+from sci2audio.app.report import (
+    PLUGINS_OFF,
+    model_figures,
+    plugins_line,
+    plugins_off,
+    spending_problem,
+)
 from sci2audio.app.settings import (
     LETTER_PACES,
     MAX_SPEED,
@@ -170,6 +185,9 @@ class CliEnv:
     voice_source: Callable[[Path], VoiceSource] = kokoro_voice
     missing_voice_files: Callable[[Path], list[RemoteFile]] = missing_files
     fetch: Fetch | None = None  # the download's fetch; None = the real one
+    # where the AI chooser's deciders come from; None: there is none, as without a key.
+    # Only `real` sets it, so no test and no other caller can spend on a person's key
+    decider: DeciderSource | None = None
 
     def job_runner(self, settings: JobSettings) -> JobRunner:
         """The runner for a job with `settings`: the one given, else one made now, from the
@@ -191,6 +209,7 @@ class CliEnv:
             ask=_ask,
             interactive=_is_terminal(sys.stdin),
             live=_is_terminal(sys.stderr),
+            decider=claude_source(os.environ),
         )
 
 
@@ -346,6 +365,17 @@ def speed(text: str) -> float:
     return value
 
 
+def dollars(text: str) -> float:
+    """The value of --ai-limit: dollars, 0 or more."""
+    try:
+        value = float(text)
+    except ValueError:
+        value = math.nan
+    if not math.isfinite(value) or value < 0:
+        raise argparse.ArgumentTypeError(f"{text!r} is not an amount in dollars, 0 or more")
+    return value
+
+
 def _categories_help() -> str:
     lines = ["text-step categories (for --on and --off):"]
     for category in Category:
@@ -420,6 +450,21 @@ def _add_job_options(parser: _Parser) -> None:
         default=None,
         help="run only the built-in text steps, without installed text-step plugins",
     )
+    parser.add_argument(
+        "--ai",
+        action="store_true",
+        default=None,
+        help="let the AI chooser decide the spots the rules are unsure of, among the "
+        f"readings the rules offer; needs the ai extra and a key in {KEY_VARIABLE} "
+        "(default: off, whatever the saved settings say)",
+    )
+    parser.add_argument(
+        "--ai-model",
+        choices=tuple(PRICES),
+        metavar="ID",
+        help=f"with --ai: the model to ask, {' or '.join(PRICES)} (default: as saved, "
+        "else the first)",
+    )
     parser.add_argument("-q", "--quiet", action="store_true", help="no progress lines")
 
 
@@ -434,6 +479,7 @@ def _add_models_option(parser: _Parser, *, default: Any = None) -> None:
 
 
 def add_script(parser: _Parser) -> None:
+    """With --ai, `script` shows what asking would cost and sends nothing."""
     _add_job_options(parser)
 
 
@@ -461,6 +507,13 @@ def add_convert(parser: _Parser) -> None:
         action=argparse.BooleanOptionalAction,
         help="also write SRT and WebVTT subtitles: a pair per chapter MP3 and one for the M4B "
         "(default: as saved, else off)",
+    )
+    parser.add_argument(
+        "--ai-limit",
+        type=dollars,
+        metavar="DOLLARS",
+        help="with --ai: the most the document's requests may cost in all, earlier runs "
+        "counted (default: the limit proposed, which lets every request through)",
     )
     parser.add_argument(
         "--with-script",
@@ -608,6 +661,15 @@ def _settings(args: argparse.Namespace, env: CliEnv) -> JobSettings:
     given = vars(args)
     chosen = {name: given[name] for name in SETTING_NAMES if given.get(name) is not None}
     chosen["switched_off"] = (saved.switched_off - on) | off
+    for option in ("ai_model", "ai_limit"):
+        if given.get(option) is not None and not args.ai:
+            flag = "--" + option.replace("_", "-")
+            raise CliError(f"{flag} is for a run with --ai", Exit.USAGE)
+    # the saved switch never turns the chooser on here (ADR 0002): only this command's
+    # own --ai does, so no saved setting sends text out of a run that did not name it
+    chosen["ai"] = bool(args.ai)
+    if args.ai and "ai_limit" in given and given["ai_limit"] is None:
+        chosen["ai_limit"] = "proposed"  # `convert`: `script` sends nothing and has no limit
     try:
         return job_settings(saved, chosen)
     except ValueError as error:
@@ -651,6 +713,7 @@ PHASE_TEXT = {
     Phase.READING: "Reading the file",
     Phase.LAYOUT: "Finding the reading order",
     Phase.TEXT_STEPS: "Preparing the text",
+    Phase.CHOOSING: "Deciding unsure spots with AI",
     Phase.LOADING_VOICE: "Loading the voice",
     Phase.SPEAKING: "Speaking",
     Phase.ENCODING: "Writing the audio files",
@@ -668,6 +731,7 @@ class Progress:
         self.width = 0  # of the line shown in place
         self.last = ""  # the last line written without a terminal
         self.lock = threading.Lock()
+        self.ai_told = False  # the chooser's plan was shown
 
     def show(self, text: str, *, key: str | None = None) -> None:
         """Show `text`; without a terminal only when `key` (default: the text) changed."""
@@ -701,9 +765,36 @@ class Progress:
         """A PDF's pages as they are read (#343); without a terminal, one line per tenth."""
         self.show(f"Reading page {page} of {total}", key=f"page {page * 10 // total}")
 
+    def note(self, text: str) -> None:
+        """A line of its own that stays, between the progress lines."""
+        if self.quiet:
+            return
+        self.end()
+        with self.lock:
+            self.env.err.write(text + "\n")
+            self.env.err.flush()
+
+    def ai(self, spending: Spending) -> None:
+        """The AI chooser's plan once, then where it stands after each reply."""
+        if not self.ai_told:
+            self.ai_told = True
+            self.note(_ai_plan(spending))
+        if spending.requests_done:
+            tokens = _tokens(spending)
+            limit = "" if spending.limit is None else f" of ${spending.limit:.2f}"
+            self.show(
+                f"AI: {spending.decided} of {spending.to_ask} decided, {tokens:,} tokens, "
+                f"{_about(spending.cost)}{limit}",
+                key="ai",
+            )
+
     def audio(self, event: AudioProgress) -> None:
         if event.phase is Phase.READING and event.pages:
             self.pages(event.page, event.pages)
+            return
+        if event.ai is not None:
+            self.phase(event.phase)
+            self.ai(event.ai)
             return
         if event.phase is not Phase.SPEAKING or event.chapter is None:
             self.phase(event.phase)
@@ -737,6 +828,37 @@ def _minutes(seconds: float | None) -> str:
 def _short(title: str, limit: int = 40) -> str:
     title = " ".join(title.split())
     return title if len(title) <= limit else title[: limit - 3] + "..."
+
+
+def _about(amount: float) -> str:
+    """An amount in dollars as the AI chooser's lines say it: an estimate, to the cent."""
+    if amount <= 0:
+        return "$0.00"
+    return "under $0.01" if amount < 0.005 else f"about ${amount:.2f}"
+
+
+def _tokens(spending: Spending) -> int:
+    usage = spending.usage
+    return usage.input + usage.output + usage.cache_read + usage.cache_write
+
+
+def _spots(count: int) -> str:
+    return "1 unsure spot" if count == 1 else f"{count} unsure spots"
+
+
+def _ai_plan(spending: Spending) -> str:
+    """What the chooser is about to ask, what that is expected to cost, and its limit."""
+    limit = spending.limit
+    if limit is None:
+        within = "no limit given"
+    elif limit == spending.proposed:
+        within = f"limit ${limit:.2f} (proposed)"
+    else:
+        within = f"limit ${limit:.2f} (proposed: ${spending.proposed:.2f})"
+    return (
+        f"AI: {_spots(spending.to_ask)}, {MODEL_NAMES[spending.model]}, "
+        f"{_about(spending.estimate)}; {within}"
+    )
 
 
 def _mb(size: int) -> str:
@@ -803,6 +925,22 @@ def _print_script(env: CliEnv, job: ScriptJob) -> None:
         out.write(plugins_line(report).removesuffix(".") + "\n")
     if plugins_off(report):
         out.write(PLUGINS_OFF.removesuffix(".") + "\n")
+    if report.chooser is not None:
+        # the job's own model first, with the limit a `convert --ai` would propose
+        mine = report.chooser.mine
+        others = [figures for figures in report.chooser.models if figures is not mine]
+        costs = "; ".join(
+            [
+                f"{MODEL_NAMES[mine.model]} {_about(mine.estimate)}, proposed limit "
+                f"${mine.proposed_limit:.2f}",
+                *(f"{MODEL_NAMES[other.model]} {_about(other.estimate)}" for other in others),
+            ]
+        )
+        spending = report.chooser.spending
+        out.write(
+            f"AI: {_spots(spending.spots)}, {spending.stored} already decided; {costs} "
+            f"(prices of {spending.prices_date})\n"
+        )
     for step, message in report.problems:
         env.err.write(f"{PROG}: warning: the text step {step} failed and was left out: {message}\n")
     out.write("Wrote:\n")
@@ -831,6 +969,13 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
             f"there is no voice {voice_id!r}; `{PROG} voices` lists the voices", Exit.USAGE
         )
     work = _work_folder(args, env, source)
+    lacking_ai = _ai_lacks(env) if settings.ai else ""
+    if lacking_ai:
+        # before any work, so a run of an hour is not started in the belief that it asks
+        env.err.write(
+            f"{PROG}: warning: {lacking_ai}: the AI chooser sends no request and the rules "
+            "decide the unsure spots that have no stored answer\n"
+        )
     output = OutputSettings(mp3=args.format != "m4b", m4b=args.format != "mp3")
     existing: list[str] = []
     if args.with_script and not args.overwrite:
@@ -902,8 +1047,61 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
     finally:
         progress.end()
     _keep_pictures(env, source, job.result.document, work)
+    if job.ai is not None:
+        if settings.ai:
+            _ai_outcome(env, progress, job, work, warned=bool(lacking_ai))
+        elif job.ai.to_ask:
+            # --keep-settings took the switch from the chapters made before; this run's
+            # own line did not name it, so nothing was sent
+            left = job.ai.to_ask
+            env.err.write(
+                f"{PROG}: warning: the audiobook's other chapters were made with the AI "
+                f"chooser; without --ai it asks nothing, so {_spots(left)} of this run "
+                f"{'is' if left == 1 else 'are'} read as the rules decide\n"
+            )
     _print_audio(env, job, script, work)
     return Exit.OK
+
+
+_AI_LACKS = {"library": "the ai extra is not installed"}
+
+
+def _ai_lacks(env: CliEnv) -> str:
+    """What this run lacks to ask a model, in words, "" for nothing."""
+    source = env.decider
+    if source is None:
+        return f"no key in {KEY_VARIABLE}"
+    try:
+        if source.available():
+            return ""
+        lacks = source.missing() if source.missing is not None else ""
+    except Exception:  # as the job takes it: a source that fails is none
+        lacks = ""
+    return _AI_LACKS.get(lacks, f"no key in {KEY_VARIABLE}")
+
+
+def _ai_outcome(env: CliEnv, progress: Progress, job: AudioJob, work: Path, warned: bool) -> None:
+    """On stderr: the chooser's plan if the job never came to show it (no request was
+    sent), and why it left spots to the rules."""
+    spending = job.ai
+    if spending is None or not spending.to_ask:
+        return
+    if not progress.ai_told:
+        progress.note(_ai_plan(spending))
+    if not spending.stopped or (warned and spending.stopped == "no-key"):
+        return
+    env.err.write(f"{PROG}: warning: {spending_problem(spending)}\n")
+    if spending.stopped != "limit" or spending.model == CHEAPER_MODEL:
+        return
+    # a fresh look at the file: it holds what this job's requests stored
+    figures = model_figures(job.result, ChoiceFile(work / CHOICES_FILE))
+    cheaper = next((found for found in figures if found.model == CHEAPER_MODEL), None)
+    if cheaper is not None:
+        env.err.write(
+            f"{PROG}: warning: with this limit not every unsure spot is decided by "
+            f"{MODEL_NAMES[spending.model]}; {MODEL_NAMES[CHEAPER_MODEL]} would cost "
+            f"{_about(cheaper.estimate).removeprefix('about ')} (--ai-model {CHEAPER_MODEL})\n"
+        )
 
 
 def _script_for_the_audiobook(
@@ -968,6 +1166,8 @@ def _audio_in_thread(
                 keep_settings=keep_settings,
                 progress=progress.audio,
                 cancel=cancel,
+                # only a job this command turned the chooser on for gets a decider
+                decider=env.decider if settings.ai else None,
             )
         except BaseException as error:  # handed to the main thread
             outcome["error"] = error
@@ -1008,6 +1208,8 @@ def _print_audio(env: CliEnv, job: AudioJob, script: ScriptJob | None, work: Pat
         f"Spoke {job.spoken} of {total} sentences, reused {job.reused} from the last run; "
         f"the book is {_duration(job.duration)} long.\n"
     )
+    if job.ai is not None:
+        out.write(_ai_result(job.ai) + "\n")
     for item in job.skipped:
         page = f" on page {item.printed_page or item.page}" if item.page else ""
         env.err.write(
@@ -1030,6 +1232,18 @@ def _print_audio(env: CliEnv, job: AudioJob, script: ScriptJob | None, work: Pat
             f"The speech cache in {work} holds {_mb(cache)}; it makes a rerun quick. "
             f"`{PROG} clean {_quoted(job.result.document.content.source.name)}` removes it.\n"
         )
+
+
+def _ai_result(spending: Spending) -> str:
+    """What the AI chooser did in this job and what it cost."""
+    if not spending.spots:
+        return "AI: no unsure spots"
+    if not spending.to_ask:
+        return f"AI: {_spots(spending.spots)}, all decided before; nothing was sent"
+    return (
+        f"AI: {spending.decided} decided, {_tokens(spending):,} tokens, "
+        f"{_about(spending.cost)} (estimate, prices of {spending.prices_date})"
+    )
 
 
 def _quoted(name: str) -> str:

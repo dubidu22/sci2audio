@@ -45,6 +45,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
+from sci2audio.app.cost import DEFAULT_MODEL
 from sci2audio.app.job import (
     OutputExistsError,
     SettingsChangedError,
@@ -123,7 +124,8 @@ class MadeWith:
 
     def kept_settings(self, settings: JobSettings) -> tuple[JobSettings, OutputSettings]:
         """The settings and output settings the chapters were made with, for a job that
-        keeps them (#726): only `settings`' chapter choice and output folder are the job's.
+        keeps them (#726): only `settings`' chapter choice, output folder and spending
+        limit are the job's. A record from before the AI switch was made with it off.
         OutputExistsError when they cannot be brought back: made by an earlier version, or
         not read. A record lacking a whole part raises KeyError, as it always did."""
         if self.raw is None:  # a version 1 record holds only their hash
@@ -140,6 +142,9 @@ class MadeWith:
                 subtitles=output["subtitles"],
                 plugins=data.get("plugins", True),
                 output_folder=settings.output_folder,
+                ai=data.get("ai", False),
+                ai_model=data.get("ai_model", DEFAULT_MODEL),
+                ai_limit=settings.ai_limit,
             )
             kept_output = OutputSettings(**output)
         except (KeyError, TypeError, ValueError) as error:
@@ -147,8 +152,9 @@ class MadeWith:
         return kept, kept_output
 
     def kept_or_own(self, settings: JobSettings) -> JobSettings:
-        """`settings` with the language, voice, categories switched off and plugins the
-        chapters were made with, all that the web's note of an audiobook needs; never
+        """`settings` with the language, voice, categories switched off, plugins, AI switch
+        and model the chapters were made with, all that the web's note of an audiobook
+        needs (and its replay of what a model decided); never
         refuses: `settings` as given when the record does not hold them readably. Looser
         than `kept_settings` on purpose: it reads nothing else, so a part it does not need
         cannot stop it."""
@@ -162,6 +168,8 @@ class MadeWith:
                 voice=data["voice"],
                 switched_off=frozenset(Category(c) for c in data["switched_off"]),
                 plugins=data.get("plugins", True),
+                ai=data.get("ai", False),
+                ai_model=data.get("ai_model", DEFAULT_MODEL),
             )
         except (KeyError, TypeError, ValueError):
             return settings

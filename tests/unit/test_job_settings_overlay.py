@@ -393,6 +393,9 @@ API_CHOICES = [
             "subtitles": None,
             "output_folder": None,
             "plugins": None,
+            "ai": None,
+            "ai_model": None,
+            "ai_limit": None,
         },
         {},
     ),
@@ -416,6 +419,16 @@ API_CHOICES = [
     ({"output_folder": ""}, {"output_folder": None}),
     ({"plugins": True}, {}),
     ({"plugins": False}, {"plugins": False}),
+    ({"ai": False}, {}),
+    ({"ai": True}, {"ai": True}),
+    # a model or a limit chosen for a job with the switch off is the job's and not shown
+    ({"ai_model": "claude-haiku-5-5"}, {"ai_model": "claude-haiku-5-5"}),
+    ({"ai_limit": 0.5}, {"ai_limit": 0.5}),
+    (
+        {"ai": True, "ai_model": "claude-haiku-5-5", "ai_limit": 1},
+        {"ai": True, "ai_model": "claude-haiku-5-5", "ai_limit": 1.0},
+    ),
+    ({"ai": True, "ai_limit": 0}, {"ai": True, "ai_limit": 0.0}),
 ]
 
 
@@ -433,6 +446,11 @@ def board_of(settings: JobSettings) -> dict[str, Any]:
     }
     if not settings.plugins:
         board["plugins"] = False
+    if settings.ai:
+        board["ai"] = True
+        board["ai_model"] = settings.ai_model
+        if settings.ai_limit is not None:
+            board["ai_limit"] = settings.ai_limit
     return board
 
 
@@ -523,6 +541,19 @@ API_REFUSED = [
     ),
     ({"plugin": False}, refused("settings.plugin: Extra inputs are not permitted")),
     ({"subtitles": 1}, refused("settings.subtitles: Input should be a valid boolean")),
+    ({"ai": 1}, refused("settings.ai: Input should be a valid boolean")),
+    (
+        {"ai_model": "gpt"},
+        refused("ai_model must be one of claude-opus-5-5, claude-haiku-5-5, got 'gpt'"),
+    ),
+    # the proposed limit is the command line's to ask for: the interface sends dollars
+    ({"ai_limit": "proposed"}, refused("settings.ai_limit: Input should be a valid number")),
+    ({"ai_limit": "0.5"}, refused("settings.ai_limit: Input should be a valid number")),
+    ({"ai_limit": True}, refused("settings.ai_limit: Input should be a valid number")),
+    (
+        {"ai_limit": -0.01},
+        refused("settings.ai_limit: Input should be greater than or equal to 0"),
+    ),
 ]
 
 
@@ -545,6 +576,8 @@ SAVED_ANSWER = {
     "letter_pace": "slowest",
     "subtitles": True,
     "output_folder": str(BOOKS),
+    "ai": False,
+    "ai_model": "claude-opus-5-5",
 }
 DEFAULTS_ANSWER = {
     "language": "",
@@ -554,6 +587,8 @@ DEFAULTS_ANSWER = {
     "letter_pace": "normal",
     "subtitles": False,
     "output_folder": None,
+    "ai": False,
+    "ai_model": "claude-opus-5-5",
 }
 
 
@@ -611,6 +646,11 @@ PUT_REFUSED = [
     ),
     ({"chapters": [1]}, refused("chapters: Extra inputs are not permitted")),
     ({"plugins": False}, refused("plugins: Extra inputs are not permitted")),
+    ({"ai_limit": 0.5}, refused("ai_limit: Extra inputs are not permitted")),
+    (
+        {"ai_model": "gpt"},
+        refused("ai_model must be one of claude-opus-5-5, claude-haiku-5-5, got 'gpt'"),
+    ),
 ]
 
 

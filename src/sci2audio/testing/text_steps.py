@@ -10,6 +10,11 @@ same input, no network access, and idempotence (run again on the text it produce
 more changes; a placeholder comes back as printed, so an edit inside one is checked on a
 copy whose placeholder holds the step's own output, D-710). Built-in steps also may not
 propose `ask` edits in v1.0 (`allow_ask=False`).
+A step that implements `examine` (#1645) is checked on it too: its edits are the edits of
+`find`; its doubts name the step, lie inside their blocks, do not overlap and are the same
+the second time; and with each option of a doubt chosen that the rule does not take itself,
+the step's edits still keep the rules, the doubt is still reported, and no edit changes
+outside the doubt's span.
 Each run is checked twice: with nothing switched off, and with every category in
 `StepContext.switched_off`, so a step that reads that field keeps the contract either way
 (D-595).
@@ -22,6 +27,7 @@ from __future__ import annotations
 import socket
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from typing import Any
 
 from sci2audio.core import (
@@ -45,6 +51,7 @@ from sci2audio.textprep import (
     spoken_text,
     step_problems,
 )
+from sci2audio.textprep.doubts import Doubt, Findings, check_doubts
 
 
 class ConformanceError(AssertionError):
@@ -295,6 +302,7 @@ def _run_problems(
         return more
     if again != first:
         problems.append("the same document gave different edits the second time")
+    problems += _doubt_problems(step, document, context, first, allow_ask)
     script = apply_edits(document, first)
     rebuilt = rebuilt_from_script(document, script)
     second, more = _find(step, rebuilt, context)
@@ -357,6 +365,97 @@ def _inside_placeholder_problems(
         for index in inside
         if before[index] != after[index]
     ]
+
+
+def _doubt_problems(
+    step: TextStep, document: Document, context: StepContext, first: list[Edit], allow_ask: bool
+) -> list[str]:
+    """What a step that implements `examine` breaks of the rules of doubts (#1645). A step
+    with `find` alone is examined as its edits and no doubt, so it is not asked again."""
+    if type(step).examine is TextStep.examine:
+        return []
+    found, problems = _examine(step, document, context)
+    if found is None:
+        return problems
+    if found.edits != first:
+        return ["examine's edits are not the edits find returns"]
+    try:
+        doubts = check_doubts(document, found.doubts, step.id)
+    except ValueError as error:
+        return [f"invalid doubts: {error}"]
+    if not doubts:
+        return []
+    again, problems = _examine(step, document, context)
+    if again is None:
+        return problems
+    if again.doubts != found.doubts:
+        return ["the same document gave different doubts the second time"]
+    for doubt in doubts:
+        for option in doubt.options:
+            if option.id != doubt.rule:
+                said = f"with option {option.id!r} chosen for {doubt.id}: "
+                chosen = replace(context, choices=((doubt.id, option.id),))
+                found = _chosen_problems(step, document, chosen, doubt, first, allow_ask)
+                problems += [said + problem for problem in found]
+    return problems
+
+
+def _chosen_problems(
+    step: TextStep,
+    document: Document,
+    context: StepContext,
+    doubt: Doubt,
+    first: list[Edit],
+    allow_ask: bool,
+) -> list[str]:
+    """What the step breaks when the context chooses an option of this doubt: `first` are
+    its edits when its rule decides."""
+    found, problems = _examine(step, document, context)
+    if found is None:
+        return problems
+    if problems := _edit_problems(step, document, found.edits, allow_ask):
+        return problems
+    try:
+        doubts = check_doubts(document, found.doubts, step.id)
+    except ValueError as error:
+        return [f"invalid doubts: {error}"]
+    if doubt.id not in {other.id for other in doubts}:
+        problems.append("the step no longer reports the doubt")
+    span = doubt.span
+    changed = sorted(
+        (edit.span.block, edit.span.start, edit.span.end)
+        for edit in set(first) ^ set(found.edits)
+        if not (
+            edit.span.block == span.block
+            and span.start <= edit.span.start
+            and edit.span.end <= span.end
+        )
+    )
+    problems += [
+        f"an edit changes outside the doubt's span, at block {block}, {start} to {end}"
+        for block, start, end in dict.fromkeys(changed)
+    ]
+    return problems
+
+
+def _examine(
+    step: TextStep, document: Document, context: StepContext
+) -> tuple[Findings | None, list[str]]:
+    with no_network() as attempts:
+        try:
+            found = step.examine(document, context)
+        except NetworkUsedError:
+            found = None
+        except Exception as error:
+            return None, [f"examine raised {type(error).__name__}: {error}"]
+    if attempts:
+        return None, [f"tried to reach the network: {', '.join(attempts)}"]
+    if not isinstance(found, Findings) or not isinstance(found.doubts, tuple):
+        return None, [f"examine must return Findings, got {type(found).__name__}"]
+    edits = found.edits
+    if not isinstance(edits, list) or not all(isinstance(edit, Edit) for edit in edits):
+        return None, [f"examine's edits must be a list of Edit, got {type(edits).__name__}"]
+    return found, []
 
 
 def _find(

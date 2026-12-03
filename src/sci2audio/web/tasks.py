@@ -54,6 +54,7 @@ from sci2audio.app import (
 )
 from sci2audio.app import UnsupportedFileError as AppUnsupportedFileError
 from sci2audio.app.audiobook import Bounds, Made, PlayerError, Position
+from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.report import document_language
 from sci2audio.output import BookKind, Ffmpeg, book_subtitles
 from sci2audio.voices import (
@@ -162,12 +163,14 @@ def audio_work(
     positions: PositionSaves,
     keep_settings: bool = False,
     on_failure: Callable[[], None] = lambda: None,
+    decider: DeciderSource | None = None,
 ) -> Callable[[JobRecord], Sequence[Path]]:
     """`settings.output_folder` must be set (the server fills in its default): the
     audiobook goes into the project's own folder in it (D-749). With `keep_settings` the
     chapters added are made with the settings the project's chapters were made with (#726).
     `positions` are the server's turns of listening-position writes (#790). `on_failure`
-    runs when the job fails (the server drops its kept engine)."""
+    runs when the job fails (the server drops its kept engine). `decider` is where the AI
+    chooser's deciders come from (#1645); the job asks only when its settings say so."""
     output = settings.output_folder
     if output is None:
         raise ValueError("the audio job needs an output folder")
@@ -179,6 +182,7 @@ def audio_work(
             raise JobError(str(error)) from error
         noted = False
         standing: frozenset[int] | None = None
+        spent: dict[str, Any] | None = None
         made_with = kept_settings_or_own(document.folder, settings) if keep_settings else settings
         try:
             # chapters added before the place the person listened to move it (#726)
@@ -187,7 +191,7 @@ def audio_work(
             logger.warning("could not keep the listening position by its chapter: %s", error)
 
         def progress(event: AudioProgress) -> None:
-            nonlocal noted, standing
+            nonlocal noted, standing, spent
             if standing is None and event.phase in (Phase.LOADING_VOICE, Phase.SPEAKING):
                 standing = frozenset(event.playable)
             if standing is not None and not standing.issuperset(event.playable) and not noted:
@@ -198,7 +202,15 @@ def audio_work(
                 # even if the voice then fails to load after an update (#1073)
                 noted = True
                 _note_made(document, folder, made_with, voice, runner)
-            job.report(audio_progress(event))
+            told = audio_progress(event)
+            # the chooser's figures come only while it asks (Phase.CHOOSING); the card keeps
+            # showing the last ones while the chapters are spoken, and a paused or failed
+            # job's card still says what was spent (#1660)
+            if told["ai"] is not None:
+                spent = told["ai"]
+            elif spent is not None:
+                told["ai"] = spent
+            job.report(told)
 
         try:
             result = runner.run_audio(
@@ -210,6 +222,7 @@ def audio_work(
                 keep_settings=keep_settings,
                 progress=progress,
                 cancel=job.cancel,
+                decider=decider,
             )
         except (JobCancelledError, OutputExistsError, JobBusyError):
             raise  # the engine is fine
@@ -235,6 +248,8 @@ def audio_work(
                     }
                     for skipped in result.skipped
                 ],
+                # the chooser's totals, only for a job that had it on (#1660)
+                **({} if result.ai is None else {"ai": dataclasses.asdict(result.ai)}),
             }
         )
         written = result.written
@@ -357,6 +372,8 @@ def _note_made(
             switched_off=frozenset(str(c) for c in settings.switched_off),
             plugins=frozenset(s.id for s in steps if getattr(s, "plugin", None) is not None),
             version=__version__,
+            ai=settings.ai,
+            ai_model=settings.ai_model if settings.ai else "",
         )
         note_made(document.folder, document.id, folder, made)
     except (OSError, PlayerError) as error:

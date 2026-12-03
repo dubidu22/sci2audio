@@ -13,6 +13,7 @@ Pipeline stage; may import only ``sci2audio.core``.
 from sci2audio.textprep.abbreviations import AbbreviationStep
 from sci2audio.textprep.characters import UnicodeStep
 from sci2audio.textprep.citations import CitationStep
+from sci2audio.textprep.doubts import MAX_OPTIONS, Doubt, Findings, Option
 from sci2audio.textprep.footnotes import AffiliationMarkStep, FootnoteStep, FootnoteTextStep
 from sci2audio.textprep.furniture import FurnitureStep, HiddenRunStep
 from sci2audio.textprep.hyphens import LineEndHyphenStep
@@ -44,6 +45,7 @@ from sci2audio.textprep.references import (
 )
 from sci2audio.textprep.registry import BUILT_IN_STEPS, check_registry
 from sci2audio.textprep.runner import (
+    DoubtOutcome,
     Outcome,
     Status,
     StepError,
@@ -81,6 +83,7 @@ __all__ = [
     "DEFAULT_MAX_CHARS",
     "DEFAULT_SWITCHED_OFF",
     "GERMAN_REFERENCE_TITLES",
+    "MAX_OPTIONS",
     "PAUSE_MARK",
     "PLUGIN_GROUP",
     "PLUGIN_TIMEOUT",
@@ -93,6 +96,9 @@ __all__ = [
     "Category",
     "CitationStep",
     "CodeNoticeStep",
+    "Doubt",
+    "DoubtOutcome",
+    "Findings",
     "FootnoteStep",
     "FootnoteTextStep",
     "FormulaNoticeStep",
@@ -103,6 +109,7 @@ __all__ = [
     "LinkStep",
     "LoadedPlugins",
     "NumbersStep",
+    "Option",
     "Outcome",
     "PluginInfo",
     "PluginProblem",

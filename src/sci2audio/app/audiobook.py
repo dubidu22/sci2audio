@@ -83,12 +83,15 @@ class PlayerError(Exception):
 class Made:
     """What the web's audio job makes the audiobook with, as `audio.json` will say once it
     is done (#724): the voice, the categories switched off, the plugin steps it runs and
-    the sci2audio version. The Listen page draws a book that is still growing with them."""
+    the sci2audio version. The Listen page draws a book that is still growing with them.
+    `ai` and `ai_model` say whose stored answers its script took (#1645)."""
 
     voice: str
     switched_off: frozenset[str]
     plugins: frozenset[str]
     version: str
+    ai: bool = False
+    ai_model: str = ""
 
 
 # ---- where a listening position can be (#153) -----------------------------------------
@@ -195,6 +198,11 @@ class AudioRecord:
     # the ids of the text-step plugins that made it (#669); a record without the list was
     # made with none, as every released one (D-852)
     plugins: frozenset[str] = frozenset()
+    # the AI chooser's switch and model it was made with (#1645): the Listen page takes the
+    # stored answers of that model, so it marks what was heard; a record without them was
+    # made by the rules alone
+    ai: bool = False
+    ai_model: str = ""
 
     @property
     def names(self) -> frozenset[str]:
@@ -221,6 +229,8 @@ def audio_record_of(text: str, document_id: str) -> AudioRecord:
         if str(data["source"]["sha256"])[:16] != document_id:
             raise PlayerError("listen.broken")
         files = data["files"]
+        settings = data["settings"]
+        ai = settings.get("ai") is True and isinstance(settings.get("ai_model"), str)
         record = AudioRecord(
             voice=str(data["voice"]),
             switched_off=frozenset(str(c) for c in data["settings"]["switched_off"]),
@@ -231,6 +241,8 @@ def audio_record_of(text: str, document_id: str) -> AudioRecord:
             readalong=files["readalong"],
             made_with=str(data.get("sci2audio", "")),
             plugins=frozenset(str(plugin["step"]) for plugin in data.get("plugins", ())),
+            ai=ai,
+            ai_model=settings["ai_model"] if ai else "",
         )
     except PlayerError:
         raise
@@ -903,6 +915,8 @@ class Judgement:
                 readalong=entry.name,
                 made_with=made.version,
                 plugins=made.plugins,
+                ai=made.ai,
+                ai_model=made.ai_model,
             )
             return Current(audio, Located(folder, data, entry.name, book_key(record)), record)
         return None

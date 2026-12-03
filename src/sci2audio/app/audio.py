@@ -50,6 +50,8 @@ from typing import Any
 
 from sci2audio import __version__
 from sci2audio.app.chapters import document_title, find_chapters, resolved, selected
+from sci2audio.app.choices import CHOICES_FILE, ChoiceFile, stored_only
+from sci2audio.app.chooser import Chooser, Decider, DeciderSource, Spending
 from sci2audio.app.chunks import (
     cache_size,
     chunk_file,
@@ -224,6 +226,9 @@ class AudioProgress:
     # that chunk's event is told again with the share of its audio written so far (0 to 1)
     # and the time left; None on every other event
     saving: float | None = None
+    # #1645: where the AI chooser stands, on the events of the choosing phase: the first
+    # before its first request, then one after every reply
+    ai: Spending | None = None
 
 
 @dataclass(frozen=True)
@@ -239,6 +244,8 @@ class AudioJob:
     characters_per_second: float | None
     record: Path
     document_file: Path
+    # what the AI chooser did and spent in this run (#1645); None when the job has it off
+    ai: Spending | None = None
 
 
 # ---- planning (pure) -----------------------------------------------------------------
@@ -621,6 +628,7 @@ def run_audio_job(
     max_chars: int = DEFAULT_MAX_CHARS,
     ffmpeg: Ffmpeg | None = None,
     clock: Callable[[], float] = time.perf_counter,
+    decider: DeciderSource | None = None,
 ) -> AudioJob:
     """Turn `source` into an audiobook in the output folder; see the module docstring.
 
@@ -635,6 +643,11 @@ def run_audio_job(
     SettingsChangedError before any speech, unless `keep_settings` (the new chapters are
     made with the settings the others were made with: only the chapter choice and the
     output folder are taken from `settings`) or `overwrite` (every chapter made anew).
+
+    With the AI chooser on (`settings.ai`, #1645) the doubts of the text steps are settled
+    before anything is planned or spoken: stored answers are taken, and a decider from
+    `decider` is asked about the rest within `settings.ai_limit`. Without a source, a key
+    or a limit, and whenever a request fails, the rules' readings stay and the job goes on.
 
     Raises JobError (or a subclass) when the job cannot go on; JobCancelledError when
     `cancel` is set. Only whole chapters are left.
@@ -712,7 +725,12 @@ def run_audio_job(
         if union is not None:
             settings = replace(settings, chapters=union)
         tell(AudioProgress(Phase.TEXT_STEPS))
-        result = prepare_script(document, settings, steps, max_chars)
+        # a finished audiobook with nothing to add is refused further down: asking for it
+        # would be paid for and never heard
+        asks = whole.verdict is not BookVerdict.FINISHED
+        chooser = _chooser(settings, work, decider if asks else None, tell, cancel)
+        result = prepare_script(document, settings, steps, max_chars, chooser=chooser)
+        _check_cancel(cancel)  # a cancel while the decider was asked: its answers are kept
         # the union holds only chapters the document has: the numbers it does not have are
         # the person's choice, reported as in a fresh run (#810)
         result = replace(result, ignored_chapters=ignored)
@@ -785,7 +803,51 @@ def run_audio_job(
             characters_per_second=speech.speed(),
             record=files[0],
             document_file=files[1],
+            ai=None if result.choosing is None else result.choosing.spending,
         )
+
+
+def _chooser(
+    settings: JobSettings,
+    work: Path,
+    source: DeciderSource | None,
+    tell: Callable[[AudioProgress], None],
+    cancel: threading.Event | None,
+) -> Chooser | None:
+    """The audio job's chooser, None with the AI chooser off: the stored answers, and with
+    a `source` that has a key and its client library a decider for the rest, kept to the
+    job's limit. The choosing phase is told only when a request follows: the chooser's
+    first figures say so."""
+    if not settings.ai:
+        return None
+    sends: list[bool] = []
+
+    def told(spending: Spending) -> None:
+        if not sends:
+            sends.append(spending.to_ask > 0 and not spending.stopped)
+        if sends[0]:
+            tell(AudioProgress(Phase.CHOOSING, ai=spending))
+
+    return Chooser(
+        settings.ai_model,
+        ChoiceFile(work / CHOICES_FILE),
+        _decider(source, settings.ai_model),
+        limit=settings.ai_limit,
+        tell=told,
+        cancel=cancel,
+    )
+
+
+def _decider(source: DeciderSource | None, model: str) -> Decider | None:
+    """The source's decider for `model`, or None when it has none to give: no key, no
+    client library, or one that fails to load. The rules then decide, as without a key;
+    a job never fails for the chooser."""
+    if source is None:
+        return None
+    try:
+        return source.make(model) if source.available() else None
+    except Exception:
+        return None
 
 
 @dataclass(frozen=True)
@@ -1034,7 +1096,10 @@ def finished_audiobook(
             return None
         order = reading_order(chosen)
         settings = replace(settings, chapters=record.planned)
-        result = prepare_script(document, settings, steps, max_chars)
+        # the audiobook was made with the answers stored then; asking is the audio job's
+        result = prepare_script(
+            document, settings, steps, max_chars, chooser=stored_only(settings, work)
+        )
         voices = (voice, voice_id)
         job = (settings, output_settings)
         plan = _book_plan_as_made(source, work, result, book, voices, job, (order, max_chars))
@@ -1701,6 +1766,12 @@ def _record(
                 ]
             }
             if result.run.plugins
+            else {}
+        ),
+        # what the AI chooser did and spent (#1645); off: no key, so records read as before
+        **(
+            {"ai": dataclasses.asdict(result.choosing.spending)}
+            if result.choosing is not None
             else {}
         ),
     }

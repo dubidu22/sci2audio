@@ -51,6 +51,8 @@ from sci2audio.app.audiobook import (
     legacy_book_key,
 )
 from sci2audio.app.chapters import Chapter
+from sci2audio.app.choices import CHOICES_FILE, ChoiceFile
+from sci2audio.app.chooser import ChoiceStore, questions_of, stored_choices
 from sci2audio.app.files import write_texts
 from sci2audio.app.playable import ChapterRecord, read_record
 from sci2audio.app.report import Pages
@@ -111,6 +113,8 @@ def write_record(work: Path, document_id: str, folder: Path, made: Made | None =
             "plugins": sorted(made.plugins),
             "sci2audio": made.version,
         }
+        if made.ai:  # only then, so a record made without the chooser is as it was (#1660)
+            data["made"].update(ai=True, ai_model=made.ai_model)
     text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     write_texts({work / RECORD: text}, overwrite=True)
 
@@ -142,6 +146,9 @@ def _made_of(data: dict[str, Any]) -> Made | None:
         and all(isinstance(c, str) for c in (*switched_off, *plugins))
     ):
         return None
+    ai, model = made.get("ai"), made.get("ai_model")
+    if ai is True and isinstance(model, str) and model:
+        return Made(voice, frozenset(switched_off), frozenset(plugins), version, True, model)
     return Made(voice, frozenset(switched_off), frozenset(plugins), version)
 
 
@@ -491,6 +498,7 @@ def build_view(
     pictures: Path | None = None,
     run: StepRun | None = None,
     sentences: SentenceMap | None = None,
+    answers: Answers | None = None,
 ) -> PlayerView:
     """The page for this audiobook (D-297, D-299). PlayerError("listen.mismatch") if a span
     points outside its block (the read-along file belongs to another document).
@@ -504,8 +512,9 @@ def build_view(
     (#293); a Markdown file's pictures only from `pictures`, the working folder of a
     command-line job, where the command line kept them (#579). `run` is the settled run of
     `steps` with the record's categories, when the caller kept one (`StepRuns`, #443); else
-    it is made here. `sentences` is the document's sentence map in this audiobook, when the
-    caller places captures in it too (#1540); else it is made here."""
+    it is made here, with the stored `answers` the audiobook's script took, if any (#1660).
+    `sentences` is the document's sentence map in this audiobook, when the caller places
+    captures in it too (#1540); else it is made here."""
     for chunk in readalong.chunks:
         try:
             document.check_span(chunk.span)
@@ -517,7 +526,7 @@ def build_view(
         by_block.setdefault(chunk.span.block, []).append(number)
     notices = _notices(document, record.switched_off)
     if run is None:
-        run = _settled(document, record.switched_off, steps)
+        run = _settled(document, record.switched_off, steps, answers)
     joined = _joins(run)
     # the steps that rebuild the run are the ones that made the audio only when the same
     # version of sci2audio made it: otherwise no mark is drawn (D-704b)
@@ -858,12 +867,42 @@ def joined_hyphens(
     return _joins(_settled(document, switched_off, steps))
 
 
+@dataclass(frozen=True)
+class Answers:
+    """The stored answers an audiobook's script took (#1645): the model its job had and
+    the document's store. The page only reads them; it has no decider and asks nothing."""
+
+    model: str
+    store: ChoiceStore
+
+
+def answers_of(record: AudioRecord, work: Path | None) -> Answers | None:
+    """The stored answers the audiobook of `record` was made with, read from `work` anew
+    (the file is read once per store, and a job may have written it since); None for an
+    audiobook made without the AI chooser."""
+    if not record.ai or not record.ai_model or work is None:
+        return None
+    return Answers(record.ai_model, ChoiceFile(work / CHOICES_FILE))
+
+
 def _settled(
-    document: Document, switched_off: frozenset[str], steps: Sequence[TextStep]
+    document: Document,
+    switched_off: frozenset[str],
+    steps: Sequence[TextStep],
+    answers: Answers | None = None,
 ) -> StepRun:
-    """The settled run of the steps with the job's categories."""
+    """The settled run of the steps with the job's categories, and with the stored
+    `answers` as the job's script took them (`prepare_script`): the steps run, then once
+    more with the choices when a stored answer differs from a rule."""
     off = {Category(value) for value in switched_off if value in _CATEGORIES}
-    return run_steps(document, StepContext(document.language), steps, off)
+    context = StepContext(document.language)
+    run = run_steps(document, context, steps, off)
+    if answers is None:
+        return run
+    choices = stored_choices(questions_of(run, answers.model), answers.store)
+    if not choices:
+        return run
+    return run_steps(document, replace(context, choices=choices), steps, off)
 
 
 # a run holds its document, so a few books' worth: enough to go back and forth between
@@ -877,7 +916,9 @@ class StepRuns:
 
     A run is kept under everything it depends on: `source` (the document's id, the hash of
     its `document.json` and the audiobook's stamp), the switched-off categories, the steps
-    by id with each plugin's package and version, and the running sci2audio version."""
+    by id with each plugin's package and version, and the running sci2audio version; for an
+    audiobook made with the AI chooser also its model and the stamp of the stored answers,
+    so changed answers make a new run (#1660)."""
 
     def __init__(self, size: int = STEP_RUNS) -> None:
         self._size = size
@@ -893,15 +934,23 @@ class StepRuns:
         document: Document,
         switched_off: frozenset[str],
         steps: Sequence[TextStep],
+        answers: Answers | None = None,
     ) -> StepRun:
         """The settled run of `steps` over `document`, the kept one if its key matches."""
-        key = (source, frozenset(switched_off), _steps_key(steps), __version__)
+        key: tuple[Hashable, ...] = (
+            source,
+            frozenset(switched_off),
+            _steps_key(steps),
+            __version__,
+        )
+        if answers is not None:
+            key = (*key, answers.model, answers.store.stamp())
         with self._lock:
             if key in self._runs:
                 self._runs.move_to_end(key)
                 return self._runs[key]
         # made outside the lock: a long book's run must not hold up another book's page
-        run = _settled(document, switched_off, steps)
+        run = _settled(document, switched_off, steps, answers)
         with self._lock:
             self._runs[key] = run
             self._runs.move_to_end(key)
@@ -1163,6 +1212,7 @@ def player_of(
     pictures: Path | None = None,
     steps: Sequence[TextStep] = BUILT_IN_STEPS,
     runs: StepRuns | None = None,
+    work: Path | None = None,
 ) -> tuple[PlayerView, SentenceMap]:
     """Everything the Listen page shows of the audiobook that plays (`current`), made from
     `document` (the SHA-256 of its file `digest`), as the audiobook object found them
@@ -1173,14 +1223,19 @@ def player_of(
     plugin steps only those the record names made the audiobook and are used (D-852), so a
     plugin installed, upgraded or added since shows no edit the voice never said. With
     `runs` the settled run is kept there for the next call (#443). `stamp` is
-    the audiobook's stamp, which its settled run is kept by (None: nothing to key on)."""
+    the audiobook's stamp, which its settled run is kept by (None: nothing to key on).
+    `work` is the document's work folder: an audiobook made with the AI chooser is drawn
+    with the answers stored there, as its script took them (#1660); nothing is asked."""
     record, located = current.record, current.located
     steps = tuple(
         step for step in steps if getattr(step, "plugin", None) is None or step.id in record.plugins
     )
+    answers = answers_of(record, work)
     run = None
     if runs is not None and stamp is not None:
-        run = runs.settled((document_id, digest, stamp), document, record.switched_off, steps)
+        run = runs.settled(
+            (document_id, digest, stamp), document, record.switched_off, steps, answers
+        )
     sentences = sentence_map(document, located.readalong)
     view = build_view(
         document,
@@ -1191,6 +1246,7 @@ def player_of(
         pictures=pictures,
         run=run,
         sentences=sentences,
+        answers=answers,
     )
     if current.growing is not None:
         view.planned = planned_chapters(current.growing, document)

@@ -44,6 +44,8 @@ class _Kept(TypedDict, total=False):
     letter_pace: str
     subtitles: bool
     output_folder: Path | None
+    ai: bool
+    ai_model: str
 
 
 def default_config_file() -> Path:
@@ -180,6 +182,10 @@ def _convert(key: str, value: object) -> _Kept:
         if not isinstance(value, bool):
             raise ValueError(f"expected true or false, got {value!r}")
         return {"subtitles": value}
+    if key == "ai":
+        if not isinstance(value, bool):
+            raise ValueError(f"expected true or false, got {value!r}")
+        return {"ai": value}
     if key == "speed":
         return {"speed": _speed(value)}
     if not isinstance(value, str):
@@ -195,6 +201,8 @@ def _convert(key: str, value: object) -> _Kept:
         return {"voice": value}
     if key == "letter_pace":
         return {"letter_pace": value}
+    if key == "ai_model":
+        return {"ai_model": value}
     raise ValueError(f"{key!r} is not a kept setting")
 
 

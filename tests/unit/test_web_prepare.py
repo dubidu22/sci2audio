@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import errno
 import html
+import json
 import os
 import re
 import threading
@@ -15,6 +16,8 @@ from typing import Any
 
 import pytest
 from audio_fakes import FakeVoice
+from chooser_helpers import FakeDecider
+from cli_helpers import FakeSource
 from fastapi.testclient import TestClient
 from output_helpers import refuse_newer_names
 from web_helpers import (  # noqa: F401
@@ -932,3 +935,182 @@ def test_the_page_names_them_while_they_differ_after_a_restart(
     # the folder moved away from where it was made: nothing to tell about it any more
     (tmp_path / "out" / "paper").rename(tmp_path / "out" / f"paper {SHAKING}")
     assert 'id="renamed"' not in restarted.get(f"/documents/{doc}").text
+
+
+# --- the AI chooser before Make (#1659) -------------------------------------------------------
+
+# two chapters, one unsure spot each: a bracket that may cite a source or give a date
+UNSURE = (
+    "# Alpha\n\nWe met again (Summer, 2019) at the lake. It was warm.\n\n"
+    "# Beta\n\nThey left early (Winter, 2020) for the hills.\n"
+)
+
+
+def ai_server(tmp_path: Path, missing: str = "") -> tuple[FakeSource, TestClient]:
+    config = make_config(tmp_path)
+    fake = FakeSource(FakeDecider("b"), missing)
+    voice = FakeVoice()
+    app = create_app(config, voice=lambda models_dir: voice.source(), decider=fake.source())
+    client = browser(app, config)
+    client.headers["Origin"] = ORIGIN
+    return fake, client
+
+
+def save_ai(client: TestClient, on: bool, **more: Any) -> None:
+    saved = client.get("/api/v1/settings").json()["settings"]
+    assert client.put("/api/v1/settings", json={**saved, "ai": on, **more}).status_code == 200
+
+
+def unsure_book(client: TestClient) -> str:
+    response = client.post(
+        "/api/v1/documents", files={"file": ("book.md", UNSURE.encode(), "text/markdown")}
+    )
+    assert response.status_code == 201, response.text
+    return str(response.json()["id"])
+
+
+def analysed(client: TestClient, document: str, **settings: Any) -> str:
+    """The Prepare page after an analysis with `settings` laid over the saved ones."""
+    body = {"kind": "script", "document": document, "settings": {"language": "en", **settings}}
+    assert wait(client, client.post("/api/v1/jobs", json=body).json()["id"])["state"] == "done"
+    return client.get(f"/documents/{document}").text
+
+
+def ai_block(page: str) -> str:
+    found = re.search(r'<fieldset class="field" id="ai-cost".*?</fieldset>', page, re.S)
+    assert found, "no AI chooser block on the page"
+    return found.group(0)
+
+
+def data_of(page: str, name: str) -> Any:
+    found = re.search(rf' {name}="([^"]*)"', page)
+    assert found, name
+    return json.loads(html.unescape(found.group(1)))
+
+
+def test_prepare_with_the_chooser_off_is_as_it_was(tmp_path: Path) -> None:
+    """Nothing of the chooser is on the page, and a server that has a decider source draws
+    the same bytes as one without."""
+    fake, client = ai_server(tmp_path)
+    document = unsure_book(client)
+    page = analysed(client, document)
+    # but for the strings the script reads, which every page carries
+    drawn = re.sub(r'<script id="strings".*?</script>', "", page, flags=re.S)
+    for mark in ('id="ai-', "data-saved-ai", "ai_model", "ai-limit", "ai-cost"):
+        assert mark not in drawn, mark
+    assert set(data_of(page, "data-shown")) == {"switched_off", "chapters", "language"}
+    plain_app = create_app(make_config(tmp_path))  # the next run, made without a source
+    plain = browser(plain_app, plain_app.state.sci2audio.config)
+    assert plain.get(f"/documents/{document}").text == page
+    assert fake.made == []
+
+
+def test_prepare_shows_what_asking_would_cost_and_proposes_a_limit(tmp_path: Path) -> None:
+    fake, client = ai_server(tmp_path)
+    save_ai(client, True)
+    page = analysed(client, unsure_book(client))
+    block = words(ai_block(page))
+    assert "AI chooser" in block
+    assert "2 unsure spots in this text, 0 already decided." in block
+    assert "Asking Claude Opus 5.5 about the rest costs about $0.01." in block
+    assert "Spent on this document so far: $0.00." in block
+    assert "$0.10 is proposed" in block
+    field = re.search(r'<input type="number" id="ai-limit"[^>]*>', page)
+    assert field, "no limit field"
+    for attribute in ('step="0.1"', 'min="0"', 'value="0.10"', 'aria-describedby="ai-limit-hint"'):
+        assert attribute in field.group(0), attribute
+    assert '<label for="ai-limit">Spending limit for this document, in dollars</label>' in page
+    assert 'id="ai-warning-region" role="status"></div>' in page  # empty until the limit is low
+    for absent in ('id="ai-no-key"', 'id="ai-stale"', 'id="ai-warning"'):
+        assert absent not in page, absent
+    # both models' figures, for the script
+    models = data_of(ai_block(page), "data-models")
+    assert set(models) == {"claude-opus-5-5", "claude-haiku-5-5"}
+    assert models["claude-haiku-5-5"]["name"] == "Claude Haiku 5.5"
+    assert models["claude-haiku-5-5"]["amount"] == "under $0.01"
+    assert models["claude-haiku-5-5"]["limit"] == "0.10"
+    assert 'data-model="claude-opus-5-5"' in ai_block(page)
+    assert 'data-cheaper="claude-haiku-5-5"' in ai_block(page)
+    # the report's switch and model are among the choices on screen, as saved
+    shown = data_of(page, "data-shown")
+    assert (shown["ai"], shown["ai_model"]) == (True, "claude-opus-5-5")
+    assert data_of(page, "data-saved-ai") == {"ai": True, "ai_model": "claude-opus-5-5"}
+    assert fake.made == []  # the page asked nothing
+
+
+def test_prepare_shows_the_chooser_in_german(tmp_path: Path) -> None:
+    _fake, client = ai_server(tmp_path)
+    save_ai(client, True, ai_model="claude-haiku-5-5")
+    document = unsure_book(client)
+    analysed(client, document)
+    client.cookies.set("sci2audio-language", "de")
+    page = client.get(f"/documents/{document}").text
+    block = words(html.unescape(ai_block(page)))
+    assert "KI-Auswahl" in block
+    assert "2 unsichere Stellen in diesem Text, 0 schon entschieden." in block
+    # `words` turns the no-break space before the dollar sign into a plain one
+    assert "Claude Haiku 5.5 nach den übrigen zu fragen, kostet unter 0,01 $." in block
+    assert "Für dieses Dokument bisher ausgegeben: 0,00 $." in block
+    assert "Vorgeschlagen sind 0,10 $" in block
+    assert f"0,10{NBSP}$" in html.unescape(page)
+    assert 'value="0.10"' in page  # a number field's value is written with a point
+    assert "Ausgabengrenze für dieses Dokument, in Dollar" in page
+
+
+@pytest.mark.parametrize("missing", ["key", "library"])
+def test_prepare_without_a_key_says_the_rules_decide_and_has_no_field(
+    tmp_path: Path, missing: str
+) -> None:
+    _fake, client = ai_server(tmp_path, missing)
+    save_ai(client, True)
+    page = analysed(client, unsure_book(client))
+    block = ai_block(page)
+    assert "2 unsure spots" in words(block)
+    assert 'id="ai-no-key"' in block
+    assert "nothing is sent and the rules decide these spots" in words(block)
+    assert '<a href="/settings">' in block
+    assert 'id="ai-limit"' not in page
+
+
+def test_prepare_says_when_the_answers_changed_since_the_analysis(tmp_path: Path) -> None:
+    fake, client = ai_server(tmp_path)
+    save_ai(client, True)
+    document = unsure_book(client)
+    assert 'id="ai-stale"' not in analysed(client, document)
+    body = {
+        "kind": "audio",
+        "document": document,
+        "settings": {"language": "en", "ai": True, "ai_limit": 0.5},
+    }
+    assert wait(client, client.post("/api/v1/jobs", json=body).json()["id"])["state"] == "done"
+    assert isinstance(fake.decider, FakeDecider)
+    assert len(fake.decider.calls) == 1
+    page = client.get(f"/documents/{document}").text
+    assert "Update the analysis in step 1" in words(ai_block(page).split('id="ai-stale"')[1])
+    # the new analysis reads the answers: nothing is left to ask, so no limit is asked for
+    page = analysed(client, document)
+    block = words(ai_block(page))
+    assert 'id="ai-stale"' not in page
+    assert "2 unsure spots in this text, all already decided, so nothing is sent." in block
+    assert 'id="ai-limit"' not in page
+    assert len(fake.decider.calls) == 1
+
+
+def test_a_saved_switch_the_report_was_not_made_with_asks_for_an_update(tmp_path: Path) -> None:
+    """The page hands the script the saved switch beside the report's: they differ, so
+    Make waits for the analysis to be updated (`refresh` in app.js)."""
+    _fake, client = ai_server(tmp_path)
+    document = unsure_book(client)
+    analysed(client, document)
+    save_ai(client, True)
+    page = client.get(f"/documents/{document}").text
+    assert "ai" not in data_of(page, "data-shown")
+    assert data_of(page, "data-saved-ai") == {"ai": True, "ai_model": "claude-opus-5-5"}
+    assert 'id="ai-cost"' not in page  # the report on screen has no figures
+    # and the other way round: made with it, then switched off
+    page = analysed(client, document)
+    assert data_of(page, "data-shown")["ai"] is True
+    save_ai(client, False)
+    page = client.get(f"/documents/{document}").text
+    assert data_of(page, "data-saved-ai") == {"ai": False}
+    assert data_of(page, "data-shown")["ai"] is True

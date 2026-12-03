@@ -769,6 +769,16 @@ class BlockView:
         made = self._here()
         return [made.placed(edit, self.index) for edit in rules(made.read)]
 
+    def printed_span(self, start: int, end: int) -> tuple[int, int]:
+        """Where the text from `start` to `end` of `read` stands in the printed text, from
+        its first character to its last, with all that is left out between them: the spot
+        of a doubt, which is named on the printed text (#1653)."""
+        made = self._here()
+        if not 0 <= start <= end <= len(made.read):
+            raise ValueError(f"a span outside the text read: {start} to {end}")
+        first = made.kept[start]
+        return first, made.kept[end - 1] + 1 if end > start else first
+
     def standing_in(self, printed: str) -> BlockView:
         """This view with `printed` read in place of the block's text: a same-length stand-in
         the step reads instead ("10⁴" for a raised "4", #576)."""

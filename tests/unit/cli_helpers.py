@@ -1,5 +1,6 @@
 """Helpers for the command-line tests: a `CliEnv` with its folders in `tmp_path`, text
-streams the test reads back, a fake voice and a fake download."""
+streams the test reads back, a fake voice, a fake download and, for the AI chooser, a
+decider source that is a fake too: the real one is never built here."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from audio_fakes import FakeVoice
 from pdf_maker import Text, make_pdf
 
 from sci2audio.app import JobRunner
+from sci2audio.app.chooser import Decider, DeciderSource
 from sci2audio.cli import CliEnv, run
 from sci2audio.textprep import TextStep
 from sci2audio.voices import PACKS, RemoteFile
@@ -21,6 +23,23 @@ CORPUS = Path(__file__).resolve().parents[1] / "corpus"
 SEABORN = CORPUS / "papers" / "joss2021-waskom-seaborn.pdf"
 PYMEDPHYS = CORPUS / "papers" / "joss2022-biggs-pymedphys.pdf"
 BROKEN = Path(__file__).resolve().parents[1] / "fixtures" / "broken"
+
+
+class FakeSource:
+    """A decider source that hands out one fake decider and notes the models asked for.
+    `missing` is what it lacks ("key" or "library"); it is then not available."""
+
+    def __init__(self, decider: Decider, missing: str = "") -> None:
+        self.decider, self.missing, self.made = decider, missing, []
+
+    def source(self) -> DeciderSource:
+        return DeciderSource(
+            make=self.make, available=lambda: not self.missing, missing=lambda: self.missing
+        )
+
+    def make(self, model: str) -> Decider:
+        self.made.append(model)
+        return self.decider
 
 
 @dataclass
@@ -45,6 +64,7 @@ class Cli:
     asked: list[str] = field(default_factory=list)
     env: CliEnv | None = None
     steps: Sequence[TextStep] | None = None  # the runner's steps; None: the installed ones
+    decider: FakeSource | None = None  # never the real source: no test may use a key
 
     @property
     def config(self) -> Path:
@@ -87,6 +107,7 @@ class Cli:
             voice_source=lambda models: self.voice.source(),
             missing_voice_files=missing,
             fetch=self.fetch,
+            decider=None if self.decider is None else self.decider.source(),
             **({} if self.steps is None else {"runner": JobRunner(self.steps)}),
         )
 

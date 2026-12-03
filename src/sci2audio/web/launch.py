@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import os
 import signal
 import socket
 import threading
@@ -20,6 +21,7 @@ from types import FrameType
 import uvicorn
 from starlette.types import ASGIApp
 
+from sci2audio.app.claude import claude_source
 from sci2audio.web.config import HOST, OutsideJob, ServerConfig, server_config
 from sci2audio.web.jobs import JobKind
 from sci2audio.web.server import create_app
@@ -183,7 +185,9 @@ def serve(
     The link is printed, and the browser opened, once the server has started (#161): at the
     start page, so no command line holds the token (#117). Launched as "browser", a `Watch`
     also ends it on Quit or when idle (#215)."""
-    app = create_app(config)
+    # the launch is where the real decider source comes in (ADR 0002): the key is read
+    # from this process's environment here and nowhere else in the server
+    app = create_app(config, decider=claude_source(os.environ))
     state = app.state.sci2audio
 
     def started() -> None:
@@ -221,7 +225,7 @@ class Background:
     `stop()` ends it as Ctrl-C would and waits for it."""
 
     def __init__(self, sock: socket.socket, config: ServerConfig) -> None:
-        self.app = create_app(config)
+        self.app = create_app(config, decider=claude_source(os.environ))  # as `serve` does
         self.state: ServerState = self.app.state.sci2audio
         self._ready = threading.Event()
         self._server = _Server(uvicorn_config(self.app), self._ready.set)

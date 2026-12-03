@@ -2,7 +2,7 @@
 
 **Turn scientific papers and books into faithful audiobooks, offline, with free local voices.**
 
-sci2audio reads a PDF, EPUB, Markdown or plain-text file in English or German, prepares its text for listening with rules you can check and switch off, speaks it with a local Kokoro voice, and writes an M4B audiobook with chapters, one MP3 per chapter, and a read-along view that highlights the original text as it is read. Everything runs on your own computer.
+sci2audio reads a PDF, EPUB, Markdown or plain-text file in English or German, prepares its text for listening with rules you can check and switch off, speaks it with a local Kokoro voice, and writes an M4B audiobook with chapters, one MP3 per chapter, and a read-along view that highlights the original text as it is read. Everything runs on your own computer, unless you turn on the optional AI chooser described under Privacy.
 
 ## What it does
 
@@ -15,7 +15,7 @@ sci2audio reads a PDF, EPUB, Markdown or plain-text file in English or German, p
 
 ## Principles
 
-- **Your files stay on your computer.** No account, no upload, no telemetry. The only network access is the download of the voice, which you start yourself, and the update check if you turn it on.
+- **Your files stay on your computer.** No account, no upload, no telemetry. The network is used for the download of the voice, which you start yourself, and for two things that are off until you turn them on: the update check and the AI chooser, which sends single sentences to Anthropic with your own API key.
 - **Faithful, not rewritten.** Every change to the text is a marked, explainable rule; nothing is summarised.
 - **Free and open source** under the GNU GPL v3 or later.
 - **Accessible:** the interface works with the keyboard alone and with screen readers, in English and German.
@@ -91,6 +91,8 @@ sci2audio listen paper.pdf           # play it in the browser with the text, sen
 
 Files go next to the input file, or into the folder given with `-o`; existing files are replaced only with `--overwrite`. Run `convert` again with other `--chapters` to add chapters to the audiobook: the chapters made before are kept, and `--keep-settings` makes the new ones with the settings the others were made with. If `convert` is stopped (Ctrl-C, a crash, a closed laptop), run the same command again: the sentences already spoken are kept in a speech cache in sci2audio's data folder, and `sci2audio clean paper.pdf` removes it. `listen` takes the same `-o` and `--work-folder` as `convert` and only plays what `convert` made there: of a `convert` that was stopped, or is still running, the chapters made so far. The command line takes its defaults from the settings saved by the interface and never changes them; `--ignore-settings` uses the built-in defaults.
 
+The AI chooser (see Privacy) runs only for a command given `--ai`, whatever the saved settings say. `sci2audio script paper.pdf --ai` counts the spots the rules are unsure of and prints what asking would cost with each model and the limit it would propose; it sends nothing. `sci2audio convert paper.pdf --ai` asks before the voice starts, within a spending limit for the document: the proposed one, which lets every request through, or your own with `--ai-limit DOLLARS`; `--ai-model ID` chooses the model. It prints the estimate and the limit first, the tokens and the cost so far while it asks, and the total at the end. Without a key in `ANTHROPIC_API_KEY` or without the `ai` extra, when the limit is reached or when the service fails, it says so, the rules decide the remaining spots, and the exit code stays 0. Answers are stored with the document, so a second run asks only about what is new.
+
 Exit codes, for scripts:
 
 | Code | Meaning |
@@ -110,8 +112,9 @@ Exit codes, for scripts:
 
 sci2audio is a program on your computer, not an online service. Nobody receives your data, neither its makers nor anyone else.
 
-- It sends nothing anywhere: no telemetry, no usage statistics, no crash reports, no account.
+- Unless you turn something on, it sends nothing anywhere: no telemetry, no usage statistics, no crash reports, no account.
 - It uses the network only for the voice download you start, after showing every file, its size and licence, and for the update check if you turn it on in Settings: then once a day one request to GitHub for the newest version's number, with nothing sent but the request itself. It is off by default and never downloads or installs anything.
+- The AI chooser is off by default. Where a rule cannot tell from the letters which reading is meant (a citation or a date, a year or a count, a unit or a variable), it lets a Claude model choose among the readings the rule offers; it never writes text. It needs the optional `ai` extra (`pip install "sci2audio[ai]"`; the installers do not include it), an API key of your own Anthropic account in the environment variable `ANTHROPIC_API_KEY`, and a spending limit you set for the document; without any of these nothing is sent and the rules decide as before. For each such spot it sends the sentence that holds it, one sentence either side, the text's language, the rule's question and its options to `api.anthropic.com`, and nothing else of the document. Anthropic bills your account by use. The answers are kept with the document, so a second run asks nothing, and the report names every spot a model decided. In the interface you turn it on in Settings; the Prepare page then shows how many such spots the text has and what asking would cost, and proposes the spending limit, before anything is sent.
 - The interface's server listens only on 127.0.0.1, with a key that is new for each start, and refuses requests from other web pages. The pages load nothing from the internet.
 - Text-step plugins you install are other people's code: they run inside sci2audio without a sandbox and, like any Python package, could use the network or read files. The report and the document page name every plugin a job ran with; `--no-plugins` runs a command-line job without loading them, and uninstalling a plugin's package and restarting sci2audio switches it off in the interface.
 - Your files, their analysis, the speech cache, the settings and the voice stay in folders on your computer. The interface's privacy page (`/privacy`) names them and says how to remove them.

@@ -48,6 +48,26 @@ _Avoid_: rule, filter, pass
 A proposed change to one span of a block (remove, replace, pause, ask), with its reason and category.
 _Avoid_: change, rewrite, fix
 
+**Doubt**:
+A spot a text step reports beside its edits because its reading hangs on what the sentence means: a span of the printed text, a question and options, with the option the rule takes by itself; the step's own decision stands unless an option is chosen (#1645).
+_Avoid_: ask, ambiguity, alternative reading
+
+**Option**:
+One of the two to four readings a doubt offers, each with a label the rule wrote; nobody but the rule writes one (#1645).
+_Avoid_: candidate, alternative, proposal
+
+**Chooser**:
+The part of `app` that, when the user has turned it on, has a doubt answered with one of its options, "none" or "unsure" within the document's spending limit and runs the text steps again with the chosen options; it writes no text and is no text step (#1645).
+_Avoid_: AI step, ai-chooser, checker, rewriter
+
+**Decider**:
+What answers the chooser's questions, behind a small interface: the Claude client in the program, a fake in every test (#1645).
+_Avoid_: model, client, LLM
+
+**Stored answer**:
+A decider's answer to one doubt, kept in the document's work folder under a key of the model, the sentences sent, the question and the options, and replayed so that a later run reads the same without a request (#1645).
+_Avoid_: cache, memo, saved choice
+
 **Reading**:
 What the built-in text steps say for a span of printed text in one language: the span, the words spoken and the category of the step that reads it.
 _Avoid_: prediction, interpretation

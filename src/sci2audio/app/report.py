@@ -14,12 +14,14 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from sci2audio import __version__
 from sci2audio.app.chapters import Chapter
+from sci2audio.app.chooser import ChoiceStore, Spending, figures, questions_of, spent_dollars
+from sci2audio.app.cost import MODEL_NAMES, PRICES, PRICES_DATE
 from sci2audio.app.readability import (
     Unreadable,
     page_ranges,
@@ -32,7 +34,7 @@ from sci2audio.app.readability import (
 )
 from sci2audio.app.script import ScriptResult
 from sci2audio.core import Document, EditKind, LanguageGuess, LanguageSource, Source, Span
-from sci2audio.textprep import PAUSE_MARK, Category, Outcome, PluginInfo, Status
+from sci2audio.textprep import PAUSE_MARK, Category, Doubt, Outcome, PluginInfo, Status
 
 FORMAT = "sci2audio-report"
 VERSION = 1
@@ -107,6 +109,9 @@ class ReportEdit:
     chapter: int  # where it is heard: a moved block's chapter is its target's (#213)
     won_by: tuple[str, EditKind, Where] | None = None  # set aside: step, kind, place
     to: Where | None = None  # a move: the position the block is read at (#213)
+    # the model whose choice made this edit (#1645): an accepted edit of a doubt's step,
+    # inside the doubt's span, where the option chosen is not the rule's own; else ""
+    decided: str = ""
 
 
 @dataclass(frozen=True)
@@ -124,6 +129,52 @@ class ChapterEntry:
     selected: bool
     first_page: int | None
     utterances: int
+
+
+@dataclass(frozen=True)
+class ReportDoubt:
+    """One doubt as the report shows it: the spot, what the rule alone reads there, what
+    the script reads and who decided (`DoubtRow.by`)."""
+
+    kind: str
+    step: str
+    chapter: int  # where it is heard, as an edit's
+    where: Where
+    original: str
+    rule: str  # the label of the rule's own option
+    chosen: str  # the label of the option the script takes
+    by: str
+
+
+@dataclass(frozen=True)
+class ModelFigures:
+    """What asking one model about the document's doubts would come to."""
+
+    model: str
+    to_ask: int
+    requests: int
+    estimate: float  # dollars
+    proposed_limit: float  # dollars for the document, what was spent before included
+
+
+@dataclass(frozen=True)
+class ReportChooser:
+    """What the AI chooser did for the report's script and what asking would cost (#1645)."""
+
+    spending: Spending  # of the job that made the script
+    spent: float  # dollars the document's requests have cost so far, every model
+    answers: str  # the stamp of the stored answers the script was made with, "" for none
+    models: tuple[ModelFigures, ...]  # one per model that has a price, the job's among them
+    rows: tuple[ReportDoubt, ...]  # every doubt, in the order of the text steps
+
+    @property
+    def model(self) -> str:
+        return self.spending.model
+
+    @property
+    def mine(self) -> ModelFigures:
+        """The figures of the job's own model."""
+        return next(figures for figures in self.models if figures.model == self.model)
 
 
 @dataclass(frozen=True)
@@ -152,6 +203,8 @@ class Report:
     recovered_pages: tuple[int, ...] = ()
     # the text-step plugins the job ran with (#216)
     plugins: tuple[PluginInfo, ...] = ()
+    # what the AI chooser did (#1645); None when the job has it off
+    chooser: ReportChooser | None = None
 
 
 def order_line(result: ScriptResult) -> str:
@@ -182,11 +235,23 @@ def plugins_line(report: Report) -> str:
     return f"Text-step plugins: {names}."
 
 
-def build_report(result: ScriptResult, settings: dict[str, Any]) -> Report:
-    """The report of a prepared script; `settings` as the job records them."""
+def build_report(
+    result: ScriptResult, settings: dict[str, Any], *, store: ChoiceStore | None = None
+) -> Report:
+    """The report of a prepared script; `settings` as the job records them. `store` holds
+    the answers the script's chooser took (#1645): with it, and a script made with the
+    chooser on, the report says what was decided and what asking each model would cost."""
     document = result.document
     pages = Pages(document)
-    edits = tuple(_edit(result, outcome, pages) for outcome in result.run.outcomes)
+    chooser = _chooser(result, store, pages)
+    choosing = result.choosing
+    chosen = [
+        row.doubt
+        for row in (choosing.rows if choosing is not None else ())
+        if row.by == "ai" and row.chosen != row.doubt.rule
+    ]
+    model = choosing.spending.model if choosing is not None else ""
+    edits = tuple(_edit(result, outcome, pages, chosen, model) for outcome in result.run.outcomes)
     counts = []
     for category in Category:
         mine = [edit for edit in edits if edit.category is category]
@@ -247,6 +312,96 @@ def build_report(result: ScriptResult, settings: dict[str, Any]) -> Report:
         picture_pages=pictures,
         recovered_pages=recovered,
         plugins=result.run.plugins,
+        chooser=chooser,
+    )
+
+
+def model_figures(result: ScriptResult, store: ChoiceStore) -> tuple[ModelFigures, ...]:
+    """What asking each model that has a price about the script's doubts would come to
+    now, with the answers in `store`; () for a script made without the AI chooser."""
+    choosing = result.choosing
+    if choosing is None:
+        return ()
+    run = result.run
+    # as the job asks: only about doubts read in a chosen chapter
+    found = questions_of(run, choosing.spending.model)
+    models = []
+    for model in PRICES:
+        ask = figures(
+            found, store, model, lambda block: result.chapter_of(run.read_at(block)).selected
+        )
+        models.append(
+            ModelFigures(
+                model, ask.to_ask, ask.requests, round(ask.estimate, 4), round(ask.proposed, 2)
+            )
+        )
+    return tuple(models)
+
+
+def _chooser(result: ScriptResult, store: ChoiceStore | None, pages: Pages) -> ReportChooser | None:
+    choosing = result.choosing
+    if choosing is None or store is None:
+        return None
+    run = result.run
+    rows = []
+    for row in choosing.rows:
+        doubt = row.doubt
+        labels = {option.id: option.label for option in doubt.options}
+        rows.append(
+            ReportDoubt(
+                kind=doubt.kind,
+                step=doubt.step,
+                chapter=result.chapter_of(run.read_at(doubt.span.block)).chapter.index,
+                where=pages.where(doubt.span),
+                original=result.document.text_of(doubt.span),
+                rule=labels[doubt.rule],
+                chosen=labels[row.chosen],
+                by=row.by,
+            )
+        )
+    return ReportChooser(
+        spending=choosing.spending,
+        spent=round(spent_dollars(store), 4),
+        answers=store.stamp(),
+        models=model_figures(result, store),
+        rows=tuple(rows),
+    )
+
+
+# why the chooser stopped asking, in the words of the report's sentence
+_STOPPED = {
+    "limit": "stopped at its spending limit of ${limit:.2f}",
+    "no-limit": "was given no spending limit, so it sent no request",
+    "no-key": "sent no request, because this job had no API key",
+    "cancelled": "stopped because the job was cancelled",
+    "key": "stopped because the API key was refused",
+    "model": "stopped because the service does not know the model",
+    "billing": "stopped because the account could not be charged or has reached its own limit",
+    "rate": "stopped because the service took no more requests",
+    "network": "stopped because the service could not be reached",
+}
+
+
+def chooser_problem(chooser: ReportChooser) -> str:
+    """One sentence saying why the chooser left spots to the rules, "" when it asked about
+    every spot it meant to."""
+    return spending_problem(chooser.spending)
+
+
+def spending_problem(spending: Spending) -> str:
+    """`chooser_problem` for a job that has its figures but no report (the audio job)."""
+    if not spending.stopped:
+        return ""
+    left = spending.to_ask - spending.decided
+    spots = (
+        "1 unsure spot was not asked about and is"
+        if left == 1
+        else f"{left} unsure spots were not asked about and are"
+    )
+    why = _STOPPED.get(spending.stopped, "stopped because a request failed")
+    return (
+        f"The AI chooser {why.format(limit=spending.limit or 0.0)}: {spots} read as the "
+        "rules decide."
     )
 
 
@@ -312,7 +467,8 @@ def report_data(report: Report) -> dict[str, Any]:
     """The report as JSON data, keys in a fixed order. `unreadable` (#442) is there only when
     a page's text can't be read, `picture_pages` (#186) only when a PDF page holds pictures
     and no text, and `recovered_pages` (#618) only when a page's letters were recognised
-    from their shapes, so the reports of other documents are as before."""
+    from their shapes, so the reports of other documents are as before; so `chooser`, and
+    an edit's `decided`, only when the job had the AI chooser on (#1645)."""
     data = {
         "format": FORMAT,
         "version": VERSION,
@@ -388,7 +544,56 @@ def report_data(report: Report) -> dict[str, Any]:
             "pages": list(report.recovered_pages),
             "ranges": page_ranges(report.recovered_pages),
         }
+    if report.chooser is not None:
+        data["chooser"] = _chooser_data(report.chooser)
     return data
+
+
+def _chooser_data(chooser: ReportChooser) -> dict[str, Any]:
+    mine = chooser.mine
+    return {
+        "model": chooser.model,
+        "spots": chooser.spending.spots,
+        "stored": chooser.spending.spots - _unanswered(chooser),
+        "to_ask": mine.to_ask,
+        "spent": chooser.spent,
+        "prices_date": PRICES_DATE,
+        "answers": chooser.answers,
+        "models": {
+            figures.model: {
+                "to_ask": figures.to_ask,
+                "requests": figures.requests,
+                "estimate": figures.estimate,
+                "proposed_limit": figures.proposed_limit,
+            }
+            for figures in chooser.models
+        },
+        "rows": [
+            {
+                "kind": row.kind,
+                "step": row.step,
+                "chapter": row.chapter,
+                "block": row.where.span.block,
+                "start": row.where.span.start,
+                "end": row.where.span.end,
+                "page": row.where.page,
+                "original": row.original,
+                "rule": row.rule,
+                "chosen": row.chosen,
+                "by": row.by,
+            }
+            for row in chooser.rows
+        ],
+    }
+
+
+# how a row reads whose spot has an answer in the store
+_ANSWERED = ("ai", "ai-none", "ai-unsure", "refused")
+
+
+def _unanswered(chooser: ReportChooser) -> int:
+    """The live doubts without a stored answer, after the job."""
+    return sum(row.by not in (*_ANSWERED, "not-live") for row in chooser.rows)
 
 
 def report_markdown(report: Report) -> str:
@@ -435,7 +640,10 @@ def report_markdown(report: Report) -> str:
         if mine:
             out += ["", f"## {count.category.label} ({len(mine)})", ""]
             out += [_edit_line(edit) for edit in mine]
-    if report.problems or report.not_run or report.warnings:
+    stopped = chooser_problem(report.chooser) if report.chooser is not None else ""
+    if report.chooser is not None:
+        out += _chooser_lines(report.chooser)
+    if report.problems or report.not_run or report.warnings or stopped:
         out += ["", "## Problems", ""]
         out += [
             f"- Step {_md(step)} failed and was left out: {_md(message)}"
@@ -443,7 +651,37 @@ def report_markdown(report: Report) -> str:
         ]
         out += [f"- Step {_md(step)} does not handle this language." for step in report.not_run]
         out += [f"- {_md(warning)}" for warning in report.warnings]
+        out += [f"- {_md(stopped)}"] if stopped else []
     return "\n".join(out) + "\n"
+
+
+def _chooser_lines(chooser: ReportChooser) -> list[str]:
+    """The section naming every spot the decider gave an option for."""
+    decided = [row for row in chooser.rows if row.by == "ai"]
+    out = [
+        "",
+        f"## Decided by AI ({len(decided)})",
+        "",
+        f"{_md(_model_name(chooser.model))} was asked about spots the rules are not sure of: "
+        f"{chooser.spending.spots} unsure spots, "
+        f"{chooser.spending.spots - _unanswered(chooser)} with a stored answer, "
+        f"{chooser.mine.to_ask} still to ask. Spent so far: about ${chooser.spent:.2f} "
+        f"(prices of {PRICES_DATE}).",
+    ]
+    if decided:
+        out.append("")
+    for row in decided:
+        what = f"“{_md(shown_original(row.original))}” is read as {_md(row.chosen)}"
+        if row.chosen == row.rule:
+            how = ", as the rule reads it"
+        else:
+            how = f"; the rule alone reads {_md(row.rule)}"
+        out.append(f"- {_page_text(row.where)}, chapter {row.chapter + 1}: {what}{how}.")
+    return out
+
+
+def _model_name(model: str) -> str:
+    return MODEL_NAMES.get(model, model)
 
 
 def script_text(result: ScriptResult) -> str:
@@ -494,8 +732,22 @@ class Pages:
         return None
 
 
-def _edit(result: ScriptResult, outcome: Outcome, pages: Pages) -> ReportEdit:
+def _edit(
+    result: ScriptResult,
+    outcome: Outcome,
+    pages: Pages,
+    chosen: Sequence[Doubt] = (),  # the doubts whose chosen option is not the rule's own
+    model: str = "",  # the model that chose
+) -> ReportEdit:
     edit = outcome.edit
+    span = edit.span
+    decided = outcome.status is Status.ACCEPTED and any(
+        doubt.step == edit.step
+        and doubt.span.block == span.block
+        and doubt.span.start <= span.start
+        and span.end <= doubt.span.end
+        for doubt in chosen
+    )
     # an edit is heard where its block is read: inside a moved block, at the move's target
     chapter = result.chapter_of(result.run.read_at(edit.span.block))
     won_by = None
@@ -522,6 +774,7 @@ def _edit(result: ScriptResult, outcome: Outcome, pages: Pages) -> ReportEdit:
         chapter=chapter.chapter.index,
         won_by=won_by,
         to=pages.where(edit.to) if edit.to is not None else None,
+        decided=model if decided else "",
     )
 
 
@@ -553,6 +806,8 @@ def _edit_data(edit: ReportEdit) -> dict[str, Any]:
         data["won_by"] = {"step": step, "kind": str(kind), **where_data(where)}
     if edit.to is not None:
         data["to"] = where_data(edit.to)
+    if edit.decided:
+        data["decided"] = {"by": edit.decided}
     return data
 
 
@@ -575,9 +830,10 @@ def _edit_line(edit: ReportEdit) -> str:
         status = "not spoken (chapter not chosen)"
     else:
         status = "applied"
+    by = f"; decided by AI ({_md(_model_name(edit.decided))})" if edit.decided else ""
     return (
         f"- {place}, chapter {edit.chapter + 1}, {status}: {what} → {said}. "
-        f"Reason: {_md(edit.reason.rstrip('.'))}. Step: {_md(edit.step)}."
+        f"Reason: {_md(edit.reason.rstrip('.'))}. Step: {_md(edit.step)}{by}."
     )
 
 

@@ -28,7 +28,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.templating import Jinja2Templates
 
 from sci2audio import __version__
-from sci2audio.app import find_chapters, load_settings, shown_original
+from sci2audio.app import JobSettings, find_chapters, load_settings, shown_original
 from sci2audio.app.audiobook import (
     AudiobookState,
     Bounds,
@@ -39,6 +39,10 @@ from sci2audio.app.audiobook import (
     PlayerError,
     Position,
 )
+from sci2audio.app.choices import CHOICES_FILE, ChoiceFile
+from sci2audio.app.claude import HOST as CLAUDE_HOST
+from sci2audio.app.claude import KEY_VARIABLE
+from sci2audio.app.cost import CHEAPER_MODEL, MODEL_NAMES, PRICES, PRICES_DATE
 from sci2audio.app.placing import place
 from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING, report_language
 from sci2audio.app.sentences import SentenceMap
@@ -657,6 +661,7 @@ class EditRow:
     status: str
     printed_is_text: bool  # the document's words, not the interface's
     said_is_text: bool
+    decided: bool = False  # a model chose the reading this change comes from (#1660)
 
 
 @dataclass(frozen=True)
@@ -712,7 +717,46 @@ def _row(edit: Mapping[str, Any], chapters: Mapping[Any, Any], s: Strings) -> Ed
         status=_status(edit, s),
         printed_is_text=bool(original),
         said_is_text=said_is_text,
+        decided=isinstance(edit.get("decided"), Mapping),
     )
+
+
+def _inside(edit: Mapping[str, Any], row: Mapping[str, Any]) -> bool:
+    try:
+        return bool(
+            edit.get("step") == row.get("step")
+            and edit.get("block") == row.get("block")
+            and row["start"] <= edit["start"]
+            and edit["end"] <= row["end"]
+        )
+    except (KeyError, TypeError):
+        return False
+
+
+def _decided_as_printed(report: Mapping[str, Any] | None) -> list[dict[str, str]]:
+    """The spots a model read otherwise than the rule and that show in no change of the
+    check table, because the text is read as printed there (#1660): the report's chooser
+    rows a model decided against the rule, less those a tagged change lies in."""
+    chooser = (report or {}).get("chooser")
+    rows = chooser.get("rows") if isinstance(chooser, Mapping) else None
+    if not isinstance(rows, list):
+        return []
+    edits = [e for e in (report or {}).get("edits", []) if isinstance(e.get("decided"), Mapping)]
+    found = []
+    for row in rows:
+        if not isinstance(row, Mapping) or row.get("by") != "ai":
+            continue
+        if row.get("chosen") == row.get("rule") or any(_inside(edit, row) for edit in edits):
+            continue
+        page = row.get("page")
+        found.append(
+            {
+                "original": shown_original(str(row.get("original") or "")),
+                "chosen": str(row.get("chosen") or ""),
+                "page": "" if page is None else str(page),
+            }
+        )
+    return found
 
 
 def _counts(count: Mapping[str, Any], s: Strings) -> str:
@@ -1016,6 +1060,7 @@ def _running_lines(s: Strings, progress: Mapping[str, Any]) -> dict[str, Any]:
     total = int(progress.get("chunks_total") or 0)
     done = int(progress.get("chunks_done") or 0)
     return {
+        "ai": _ai_running(s, progress.get("ai")),
         "head": head,
         "left": " · ".join(left),
         "percent": None if whole is None else int(100 * whole),
@@ -1024,6 +1069,100 @@ def _running_lines(s: Strings, progress: Mapping[str, Any]) -> dict[str, Any]:
         "segments": _segments(chapters, current),
         "chapter_part": chapter_part,
     }
+
+
+# why the chooser stopped asking, as the strings `ai.stopped_<name>` say it: `Spending.stopped`
+# with its hyphen as an underscore; any other value reads as "error"
+AI_STOPS = (
+    "limit",
+    "no_limit",
+    "no_key",
+    "cancelled",
+    "key",
+    "model",
+    "billing",
+    "rate",
+    "network",
+    "error",
+)
+
+
+@dataclass(frozen=True)
+class _Spent:
+    """The chooser's figures (`Spending` as the job's progress carries it) the cards show."""
+
+    spots: int
+    to_ask: int
+    decided: int
+    tokens: int
+    cost: float
+    limit: float | None
+    stopped: str
+    prices_date: str
+
+
+def _spent(ai: Any) -> _Spent | None:
+    """The figures of a job's `ai` value; None for a job without the chooser, or a value
+    that is not as the audio job writes it (a card never fails for it)."""
+    if not isinstance(ai, Mapping) or not isinstance(ai.get("usage"), Mapping):
+        return None
+    found = [ai.get(name) for name in ("spots", "to_ask", "decided")]
+    found += [ai["usage"].get(name) for name in ("input", "output", "cache_read", "cache_write")]
+    counts = [n for n in found if isinstance(n, int) and not isinstance(n, bool) and n >= 0]
+    if len(counts) != len(found):
+        return None
+    limit = ai.get("limit")
+    return _Spent(
+        spots=counts[0],
+        to_ask=counts[1],
+        decided=counts[2],
+        tokens=sum(counts[3:]),
+        cost=_amount(ai.get("cost")),
+        limit=None if limit is None else _amount(limit),
+        stopped=str(ai.get("stopped") or ""),
+        prices_date=str(ai.get("prices_date") or ""),
+    )
+
+
+def _ai_stopped(s: Strings, spent: _Spent, line: str) -> str:
+    """`line` with why the chooser stopped and how many spots that left to the rules."""
+    if not spent.stopped:
+        return line
+    name = spent.stopped.replace("-", "_")
+    why = s.table[f"ai.stopped_{name if name in AI_STOPS else 'error'}"]
+    left = spent.to_ask - spent.decided
+    return s("ai.stopped", line=line, why=s("ai.left", why=why, n=left) if left > 0 else why)
+
+
+def _ai_running(s: Strings, ai: Any) -> str:
+    """The running card's line on the AI chooser, drawn as the script draws it (`aiLine` in
+    app.js): "" without figures (#1660)."""
+    spent = _spent(ai)
+    if spent is None:
+        return ""
+    amount = _about(s, spent.cost)
+    if spent.limit is not None:
+        amount = s("ai.of", amount=amount, limit=_dollars(s, spent.limit))
+    line = s(
+        "ai.running", decided=spent.decided, n=spent.to_ask, tokens=spent.tokens, amount=amount
+    )
+    return _ai_stopped(s, spent, line)
+
+
+def _ai_done(s: Strings, ai: Any) -> str:
+    """What a done, paused or failed card says of the AI chooser: what was decided and what
+    it cost, an estimate by the prices of their date; "" for a job without it (#1660)."""
+    spent = _spent(ai)
+    if spent is None:
+        return ""
+    if not spent.to_ask:
+        return s("ai.done_stored", n=spent.spots) if spent.spots else s("ai.done_none")
+    amount = _about(s, spent.cost) if spent.cost else _dollars(s, 0.0)
+    amount = s("ai.estimate", amount=amount, date=spent.prices_date)
+    line = s(
+        "ai.running", decided=spent.decided, n=spent.to_ask, tokens=spent.tokens, amount=amount
+    )
+    return _ai_stopped(s, spent, line)
 
 
 def _segments(chapters: int, current: int) -> list[str]:
@@ -1068,6 +1207,7 @@ def making_card(
     if view["state"] == "running":
         card.update(_running_lines(s, progress), heading=s("making.title"))
         return card
+    card["ai"] = _ai_done(s, progress.get("ai"))
     where, number = _stopped_in(progress)
     chapters = int(progress.get("chapters") or 0)
     done = int(progress.get("chunks_done") or 0)
@@ -1234,11 +1374,14 @@ def _prepare(
     # plugin loaded the page and its jobs leave it out and read as before
     loaded = bool(getattr(state.runner.steps, "plugins", ()))
     plugins = report_settings.get("plugins") is not False
+    made_with_ai = _ai_choice(report_settings.get("ai"), report_settings.get("ai_model"))
+    saved_ai = _ai_choice(saved.ai, saved.ai_model)
     shown: dict[str, Any] = {
         "switched_off": sorted(switched_off),
         "chapters": chosen,
         "language": language,
         **({"plugins": plugins} if loaded else {}),
+        **made_with_ai,
     }
     return _page(
         request,
@@ -1284,6 +1427,7 @@ def _prepare(
         failed=failed,
         categories=[view for view in kinds if view.total],
         kinds_empty=[view for view in kinds if not view.total],
+        ai_decided=_decided_as_printed(report),
         kinds_empty_open=_fold_open(view for view in kinds if not view.total),
         chapters=chapters,
         ordered_chapters=ordered,
@@ -1292,6 +1436,11 @@ def _prepare(
         edit_count=len(edits),
         heard=spoken,
         shown=json.dumps(shown),
+        # the saved switch and model are choices the report is compared with, like the
+        # controls of step 1 (#1659); left out while neither side has the chooser on, so
+        # the page is then as it was before the chooser
+        saved_ai=json.dumps({"ai": False, **saved_ai}) if saved_ai or made_with_ai else None,
+        ai=_ai_cost(state, s, found, report) if made_with_ai else None,
         voices=_voice_options(chosen_voice, s),
         voice_installed=bool(installed),  # some voice: the preview works
         # the voice a job on this text uses (D-469) has its files: making can start (D-468)
@@ -1318,6 +1467,91 @@ def _prepare(
         books=books,
         **extra,
     )
+
+
+def _ai_choice(on: Any, model: Any) -> dict[str, Any]:
+    """The AI switch and model as the page compares them: nothing while it is off."""
+    return {"ai": True, "ai_model": str(model)} if on is True else {}
+
+
+def _dollars(s: Strings, amount: float) -> str:
+    return s("ai.dollars", amount=s.fixed(amount, 2))
+
+
+def _about(s: Strings, amount: float) -> str:
+    """An estimate in words: one below half a cent would round to nothing."""
+    if 0 < amount < 0.005:
+        return s("ai.under", dollars=_dollars(s, 0.01))
+    return s("ai.about", dollars=_dollars(s, amount))
+
+
+def _amount(value: Any) -> float:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+
+
+def _ai_cost(
+    state: ServerState, s: Strings, found: StoredDocument, report: Mapping[str, Any] | None
+) -> dict[str, Any] | None:
+    """What Prepare says before Make about the AI chooser (#1659): the report's figures,
+    made without a request, and the spending limit it proposes. None for a report made
+    with the chooser off, or one whose figures cannot be read."""
+    chooser = (report or {}).get("chooser")
+    if not isinstance(chooser, Mapping) or not isinstance(chooser.get("models"), Mapping):
+        return None
+    figures = {
+        model: values
+        for model, values in chooser["models"].items()
+        if model in PRICES and isinstance(values, Mapping)
+    }
+    model = chooser.get("model")
+    if model not in figures:
+        return None
+    spots = int(_amount(chooser.get("spots")))
+    models = {
+        each: {
+            "name": MODEL_NAMES[each],
+            "to_ask": int(_amount(values.get("to_ask"))),
+            "about": s(
+                "ai.cost",
+                model=MODEL_NAMES[each],
+                amount=_about(s, _amount(values.get("estimate"))),
+            ),
+            "amount": _about(s, _amount(values.get("estimate"))),
+            "limit": f"{_amount(values.get('proposed_limit')):.2f}",
+            "hint": s("ai.limit_hint", dollars=_dollars(s, _amount(values.get("proposed_limit")))),
+        }
+        for each, values in figures.items()
+    }
+    mine = models[model]
+    if not spots:
+        summary = s("ai.none")
+    elif not mine["to_ask"]:
+        summary = s("ai.all_stored", spots=s("ai.spots", n=spots))
+    else:
+        summary = s(
+            "ai.summary",
+            spots=s("ai.spots", n=spots),
+            stored=int(_amount(chooser.get("stored"))),
+        )
+    try:
+        # a new object each time: it reads the file once, and an audio job may have written it
+        stamp = ChoiceFile(found.folder / CHOICES_FILE).stamp()
+    except OSError:
+        stamp = ""
+    asks = bool(mine["to_ask"])
+    cheaper = CHEAPER_MODEL if CHEAPER_MODEL in models and models[CHEAPER_MODEL]["to_ask"] else ""
+    return {
+        "model": model,
+        "summary": summary,
+        "asks": asks,
+        "spent": s("ai.spent", dollars=_dollars(s, _amount(chooser.get("spent")))),
+        "lacks": asks and bool(state.ai_lacks()),
+        "field": asks and not state.ai_lacks(),
+        "stale": chooser.get("answers", "") != stamp,
+        "mine": mine,
+        "cheaper": cheaper,
+        "models": json.dumps(models),
+    }
 
 
 # --- the job page ----------------------------------------------------------------------
@@ -1530,6 +1764,7 @@ def _played(
         "pictures": found.work if found.outside else None,
         "steps": state.runner.steps,
         "runs": state.step_runs,
+        "work": found.work,
     }
     book.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled
     if book.cause is not None:
@@ -2109,6 +2344,7 @@ def privacy(request: Request, state: State) -> HTMLResponse:
         app_log=str(app_log_file()),
         hosts=hosts_shown(plan.files, s),
         update_host=urlsplit(RELEASES_URL).hostname,
+        ai_host=CLAUDE_HOST,
         plugins=getattr(state.runner.steps, "plugins", ()),  # loaded at start (#685)
         plugin_problems=getattr(state.runner.steps, "problems", ()),
         folders=[
@@ -2196,7 +2432,38 @@ def settings_page(request: Request, state: State) -> HTMLResponse:
         speed=_speed_field(s, saved.speed, MIN_SPEED, MAX_SPEED, "voice.speed_value"),
         warnings=warnings,
         updates=_update_status(state, s),
+        ai=_ai_settings(state, s, saved),
     )
+
+
+def _ai_settings(state: ServerState, s: Strings, saved: JobSettings) -> dict[str, Any]:
+    """The AI chooser's switch, its models with their prices, and what this computer has
+    for it, in words (#1659). The key is looked for, never shown."""
+    lacks = state.ai_lacks()
+    if lacks == "library":
+        status = s("settings.ai_no_library", variable=KEY_VARIABLE)
+    elif lacks:
+        status = s("settings.ai_no_key", variable=KEY_VARIABLE)
+    else:
+        status = s("settings.ai_ready", variable=KEY_VARIABLE)
+    prices = [
+        s(
+            "settings.ai_price",
+            name=MODEL_NAMES[model],
+            input=_dollars(s, price.input),
+            output=_dollars(s, price.output),
+        )
+        for model, price in PRICES.items()
+    ]
+    return {
+        "on": saved.ai,
+        "models": [
+            {"id": model, "name": MODEL_NAMES[model], "selected": model == saved.ai_model}
+            for model in PRICES
+        ],
+        "status": status,
+        "prices": s("settings.ai_prices", date=PRICES_DATE, prices="; ".join(prices)),
+    }
 
 
 def _update_status(state: ServerState, s: Strings) -> dict[str, Any]:

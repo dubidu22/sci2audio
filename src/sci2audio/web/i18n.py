@@ -57,6 +57,7 @@ SCRIPT_KEYS = (
     "phase.",
     "error.",
     "make.needs_",
+    "ai.",  # the spending limit on Prepare (#1659)
     "job.state_",
     "voice.speed_value",
     "listen.speed_value",  # the player's speed (#651)

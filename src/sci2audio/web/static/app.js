@@ -1068,6 +1068,9 @@ function controls(shown) {
     chapters: chosen("chapter").filter((c) => c.checked).map((c) => Number(c.value)),
     language: language ? language.value : shown.language,
     plugins: noPlugins ? !noPlugins.checked : shown.plugins,
+    // the AI chooser's saved switch and model (#1659): chosen in Settings, compared here
+    // like the choices above; drawn only while the report or the settings have it on
+    ...JSON.parse(document.getElementById("document").dataset.savedAi || "{}"),
   };
 }
 
@@ -1244,11 +1247,69 @@ function documentPage() {
     if (listen) listen.disabled = false;
   }
 
+  // The AI chooser before Make (#1659): this job's model and spending limit. Nothing here
+  // sends anything; the figures are the report's, and the job asks only after Make.
+  const aiCost = document.getElementById("ai-cost");
+  const aiLimit = document.getElementById("ai-limit");
+  const aiModels = aiCost ? JSON.parse(aiCost.dataset.models) : {};
+  let aiModel = aiCost ? aiCost.dataset.model : null;
+  function aiWarn() {
+    const region = document.getElementById("ai-warning-region");
+    const amount = aiLimit.valueAsNumber;
+    const low = amount >= 0 && amount < Number(aiModels[aiModel].limit);
+    const drawn = document.getElementById("ai-warning");
+    if (!low) {
+      if (drawn) drawn.remove();
+      return;
+    }
+    if (drawn) return;  // said once: typing on does not announce it again
+    const cheaper = aiCost.dataset.cheaper;
+    const offer = cheaper && cheaper !== aiModel;
+    const box = document.createElement("div");
+    box.id = "ai-warning";
+    box.className = "callout warn";
+    const words = box.appendChild(document.createElement("div"));
+    const text = words.appendChild(document.createElement("p"));
+    text.textContent = tr("ai.low", { model: aiModels[aiModel].name });
+    if (offer) {
+      text.textContent += ` ${tr("ai.cheaper", { model: aiModels[cheaper].name, amount: aiModels[cheaper].amount })}`;
+      const line = words.appendChild(document.createElement("p"));
+      line.className = "buttons";
+      const use = line.appendChild(document.createElement("button"));
+      use.type = "button";
+      use.className = "sm";
+      use.id = "ai-use-cheaper";
+      use.textContent = tr("ai.use", { model: aiModels[cheaper].name });
+      use.addEventListener("click", () => {
+        aiModel = cheaper;
+        aiLimit.value = aiModels[cheaper].limit;
+        document.getElementById("ai-about").textContent = aiModels[cheaper].about;
+        document.getElementById("ai-limit-hint").textContent = aiModels[cheaper].hint;
+        box.remove();
+        aiLimit.focus();  // the button is gone: the focus goes to what it filled in
+        say(tr("ai.switched", { model: aiModels[cheaper].name }));
+      });
+    }
+    region.append(box);
+  }
+  if (aiLimit) aiLimit.addEventListener("input", aiWarn);
+
   wire(make, async () => {
     if (make.dataset.blocked) {
       makeNote.hidden = false;
       say(makeNote.textContent, true);
       return;
+    }
+    // this job's choices for the AI chooser, never remembered: the switch and the model
+    // are saved in Settings, and a limit belongs to one document
+    const ai = aiCost ? { ai: shown.ai, ai_model: aiModel } : {};
+    if (aiLimit) {
+      const amount = aiLimit.valueAsNumber;
+      if (!(amount >= 0) || !Number.isFinite(amount)) {
+        say(tr("ai.limit_needed"), true);
+        return;
+      }
+      ai.ai_limit = amount;
     }
     const folder = document.getElementById("output-folder").value.trim();
     if (!/^(\/|[A-Za-z]:[\\/]|\\\\)/.test(folder)) {
@@ -1272,14 +1333,17 @@ function documentPage() {
         kind: "audio",
         document: id,
         // the plugins, like the chapters, belong to this job and are not saved (#688)
-        settings: { ...settings, chapters: shown.chapters, plugins: shown.plugins },
+        settings: { ...settings, chapters: shown.chapters, plugins: shown.plugins, ...ai },
       }));
       // remembered for the next document once the audiobook has started (D-246); a start
       // refused as busy changes nothing; chapters stay with the document. The voice is
       // remembered only in place of a voice of the same language (or none): a German book
       // read by the German voice keeps the English voice chosen before (#211)
       // the text's language belongs to this document and is not remembered (D-521)
+      // a saved setting this page does not show stays as saved: the body is every saved
+      // setting, and one left out would go back to its default (#1650)
       const remembered = {
+        ...saved.settings,
         ...settings,
         language: saved.settings.language,
         voice: rememberedVoice(saved.settings.voice),
@@ -1415,6 +1479,31 @@ function chapterNow(progress) {
   return { now: number, part, saving: false };
 }
 
+// Dollars as the server writes them (`pages._dollars`): two decimals, the page's decimal sign.
+function dollarsText(amount) {
+  const fixed = Number(amount).toFixed(2).replace(".", STRINGS["common.decimal"] ?? ".");
+  return tr("ai.dollars", { amount: fixed });
+}
+
+// What the AI chooser decided and spent so far, as pages._ai_running draws it first (#1660):
+// "" for a job without the chooser.
+function aiLine(ai) {
+  if (!ai || !ai.usage) return "";
+  const usage = ai.usage;
+  const tokens = (usage.input || 0) + (usage.output || 0) + (usage.cache_read || 0) + (usage.cache_write || 0);
+  const cost = ai.cost || 0;
+  // an estimate below half a cent would round to nothing
+  let amount = cost > 0 && cost < 0.005
+    ? tr("ai.under", { dollars: dollarsText(0.01) })
+    : tr("ai.about", { dollars: dollarsText(cost) });
+  if (ai.limit != null) amount = tr("ai.of", { amount, limit: dollarsText(ai.limit) });
+  const line = tr("ai.running", { decided: ai.decided || 0, n: ai.to_ask || 0, tokens, amount });
+  if (!ai.stopped) return line;
+  const why = STRINGS[`ai.stopped_${String(ai.stopped).replace(/-/g, "_")}`] ?? STRINGS["ai.stopped_error"];
+  const left = (ai.to_ask || 0) - (ai.decided || 0);
+  return tr("ai.stopped", { line, why: left > 0 ? tr("ai.left", { why, n: left }) : why });
+}
+
 // The running card's words, as pages._running_lines draws them first.
 function cardShown(progress) {
   const { now, part: chapterPart, saving } = chapterNow(progress);
@@ -1444,8 +1533,9 @@ function cardShown(progress) {
     ? tr("making.chapter_part", { n: now, total: chapters, part: tr("js.percent", { n: percent }) })
     : "";
   // what a screen reader is told: the same words, as one sentence
-  const said = [head, chapterLine, sentences, ...left].filter(Boolean).join(", ");
-  return { head, left: left.join(" · "), said, part, now, chapters, sentences, chapterLine, percent };
+  const ai = aiLine(progress.ai);
+  const said = [head, chapterLine, sentences, ...left, ai].filter(Boolean).join(", ");
+  return { head, left: left.join(" · "), said, part, now, chapters, sentences, chapterLine, percent, ai };
 }
 
 // One bar per chapter: done ones full, the current one as far as it is (`percent`), later
@@ -1637,6 +1727,19 @@ function makingCard() {
       chapterLine.textContent = shown.chapterLine;
       chapterLine.hidden = !shown.chapterLine;
     }
+    // a job without the AI chooser has no such line; one that asks gets it with its first
+    // figures (#1660)
+    let aiText = document.getElementById("job-ai");
+    if (!aiText && shown.ai) {
+      aiText = document.createElement("p");
+      aiText.id = "job-ai";
+      aiText.className = "job-count";
+      count.after(aiText);
+    }
+    if (aiText) {
+      aiText.textContent = shown.ai;
+      aiText.hidden = !shown.ai;
+    }
     bar.setAttribute("aria-valuetext", shown.said);
     announce(progress, shown.said);
     const playable = (progress.playable || []).length;
@@ -1818,6 +1921,42 @@ function updatesSwitch() {
   box.disabled = false;
 }
 
+// The AI chooser's switch and model (#1659): two saved settings, written with every other
+// saved setting as it is now. The page sends nothing to a model, and neither does this.
+function aiSwitch() {
+  const form = document.getElementById("ai");
+  if (!form) return;
+  const box = document.getElementById("settings-ai");
+  const model = document.getElementById("settings-ai-model");
+  // the privacy page's heading has the form's id, and this runs on every page
+  if (!box || !model) return;
+  form.addEventListener("submit", (event) => event.preventDefault());
+  async function save(said) {
+    box.disabled = true;
+    model.disabled = true;
+    try {
+      const saved = (await send(form.dataset.api)).settings;
+      await send(form.dataset.api, json("PUT", { ...saved, ai: box.checked, ai_model: model.value }));
+      say(said(), true);
+    } catch (error) {
+      // show what is saved, not what was clicked
+      const now = await send(form.dataset.api).then((got) => got.settings, () => null);
+      if (now) {
+        box.checked = now.ai;
+        model.value = now.ai_model;
+      }
+      say(explain(error), true);
+    } finally {
+      box.disabled = false;
+      model.disabled = false;
+    }
+  }
+  box.addEventListener("change", () => save(() => (box.checked ? tr("js.ai_on") : tr("js.ai_off"))));
+  model.addEventListener("change", () => save(() => tr("js.ai_model", { model: model.selectedOptions[0].textContent })));
+  box.disabled = false;
+  model.disabled = false;
+}
+
 function settingsPage() {
   // the announcement and keyboard switches save themselves when the script runs; their
   // buttons are for pages without the script
@@ -1828,6 +1967,7 @@ function settingsPage() {
     document.getElementById(`${name}-save-line`).hidden = true;
   }
   updatesSwitch();
+  aiSwitch();
   const form = document.getElementById("defaults");
   if (!form) return;
   const folder = document.getElementById("settings-folder");

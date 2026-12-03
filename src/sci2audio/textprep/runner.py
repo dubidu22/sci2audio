@@ -26,7 +26,14 @@ not code (#913). Block edits (a code block's notice, furniture) and moves claim 
 blocks and are not touched. A dropped edit is no outcome: the report lists what a rule
 changes, and inside code none does.
 
-A step that raises or returns invalid edits is dropped, with a problem in the result: the
+A step may report doubts beside its edits (`Doubt`, #1645): spots where its rule decided
+without being sure. They change no outcome; the run lists each with the option taken (the
+rule's own, or the one `StepContext.choices` names) and whether it is live. A doubt is not
+live when nothing a choice changes there could reach the script: its category is switched
+off, an earlier step's accepted edit overlaps its span or claimed its block, or it touches
+inline code.
+
+A step that raises or returns invalid edits or doubts is dropped, with a problem in the result: the
 run never stops halfway (D-61 (3)). `strict=True` raises instead, for tests. Steps from
 `installed_steps` bring the plugins they hold and the plugins that did not load: the result
 lists the first, and the second as problems (#216).
@@ -50,6 +57,7 @@ from sci2audio.core import (
     apply_edits,
     check_edits,
 )
+from sci2audio.textprep.doubts import Doubt, Findings, check_doubts
 from sci2audio.textprep.furniture import HIDDEN_TAGS, PAGE_BREAK_TAGS
 from sci2audio.textprep.hyphens import HYPHENS, LineEndHyphenStep
 from sci2audio.textprep.links import find_links
@@ -84,6 +92,16 @@ class Outcome:
 
 
 @dataclass(frozen=True)
+class DoubtOutcome:
+    """A doubt a step reported, its category and what the run made of it."""
+
+    doubt: Doubt
+    category: Category
+    live: bool  # a choice here can reach the script
+    chosen: str  # the option id this run took: the context's choice, else the rule's own
+
+
+@dataclass(frozen=True)
 class StepProblem:
     """A step that failed or broke the rules; none of its edits were used."""
 
@@ -98,7 +116,8 @@ class StepRun:
     The data behind the report (UC-01, #70): every edit with its reason, step, category and
     status, set-aside edits with the edit that won, problems and the steps not run for the
     job's language. An inline edit that touches inline code is dropped before it gets an
-    outcome (#854), so it is not here: the code is read as printed.
+    outcome (#854), so it is not here: the code is read as printed. `doubts` are the spots
+    where a step's rule was not sure (#1645), in step order, then document order.
     """
 
     document: Document
@@ -106,6 +125,7 @@ class StepRun:
     problems: tuple[StepProblem, ...] = ()
     not_run: tuple[str, ...] = ()  # ids of steps that don't handle the job's language
     plugins: tuple[PluginInfo, ...] = ()  # the plugin steps among the steps (#216)
+    doubts: tuple[DoubtOutcome, ...] = ()
 
     def edits(self, status: Status) -> tuple[Edit, ...]:
         """The edits with this status, in step order, then document order."""
@@ -156,6 +176,7 @@ def run_steps(
     accepted = _Accepted()
     code = inline_code(document)
     outcomes: list[Outcome] = []
+    doubts: list[DoubtOutcome] = []
     problems: list[StepProblem] = []
     not_run: list[str] = []
     plugins: tuple[PluginInfo, ...] = ()
@@ -170,7 +191,7 @@ def run_steps(
             not_run.append(step.id)
             continue
         try:
-            edits = _proposed(step, document, context)
+            edits, found = _proposed(step, document, context)
         except Exception as error:
             if strict:
                 raise StepError(f"text step {step.id!r} failed: {error}") from error
@@ -186,6 +207,21 @@ def run_steps(
                 for edit in edits
                 if not _in_code(code, edit.span) or _layout_join(step, edit, document)
             ]
+        # before the step's own edits are accepted: only an earlier step's edit can stand
+        # in the way of what a choice changes, the step's own edits are what it changes
+        doubts += [
+            DoubtOutcome(
+                doubt,
+                step.category,
+                live=step.category not in switched_off
+                and accepted.holding(doubt.span) is None
+                and not _in_code(code, doubt.span),
+                chosen=choice
+                if (choice := context.chosen(doubt.id)) is not None and doubt.offers(choice)
+                else doubt.rule,
+            )
+            for doubt in found
+        ]
         for edit in edits:
             if step.category in switched_off:
                 outcomes.append(Outcome(edit, step.category, Status.SWITCHED_OFF))
@@ -194,12 +230,20 @@ def run_steps(
             else:
                 accepted.add(edit, step.stage)
                 outcomes.append(Outcome(edit, step.category, Status.ACCEPTED))
-    return StepRun(document, tuple(outcomes), tuple(problems), tuple(not_run), plugins)
+    return StepRun(
+        document, tuple(outcomes), tuple(problems), tuple(not_run), plugins, tuple(doubts)
+    )
 
 
-def _proposed(step: TextStep, document: Document, context: StepContext) -> list[Edit]:
-    """The step's edits in document order; raise StepError if they break the rules."""
-    edits = step.find(document, context)
+def _proposed(
+    step: TextStep, document: Document, context: StepContext
+) -> tuple[list[Edit], tuple[Doubt, ...]]:
+    """The step's edits and its doubts, each in document order; raise StepError if they
+    break the rules."""
+    findings = step.examine(document, context)
+    if not isinstance(findings, Findings):
+        raise StepError(f"examine must return Findings, got {type(findings).__name__}")
+    edits = findings.edits
     if not isinstance(edits, list) or not all(isinstance(edit, Edit) for edit in edits):
         raise StepError(f"find must return a list of Edit, got {type(edits).__name__}")
     for edit in edits:
@@ -218,7 +262,13 @@ def _proposed(step: TextStep, document: Document, context: StepContext) -> list[
         for edit in ordered:
             if edit.span != whole_block(document, edit.span.block):
                 raise StepError(f"block step edit at {edit.span} does not cover its block")
-    return ordered
+    if not isinstance(findings.doubts, tuple):
+        raise StepError(f"doubts must be a tuple of Doubt, got {type(findings.doubts).__name__}")
+    try:
+        doubts = check_doubts(document, findings.doubts, step.id)
+    except ValueError as error:
+        raise StepError(str(error)) from error
+    return ordered, doubts
 
 
 def whole_block(document: Document, index: int) -> Span:
@@ -351,6 +401,12 @@ class _Accepted:
         if (claim := self._claimed.get(edit.span.block)) is not None:
             return claim
         return self._holding(edit.span)
+
+    def holding(self, span: Span) -> Edit | None:
+        """The accepted edit that claimed this span's block or overlaps the span, if any."""
+        if (claim := self._claimed.get(span.block)) is not None:
+            return claim
+        return self._holding(span)
 
     def _holding(self, span: Span) -> Edit | None:
         spans = self._blocks.get(span.block, [])

@@ -39,6 +39,11 @@ steps (#67); the one exception is a raised mass number of one to three digits, w
 number rule reads (#449). Furniture and placeholder blocks are claimed whole by other steps
 and skipped. The edits come from the step's readings (`find_readings`), which are also what
 the other steps learn of it through the readings module (#1107).
+
+**Doubts** (#1655): one letter after a number may be a unit or a variable. A slanted maths
+letter ("2 𝑚") is a variable to the rule and a plain one a unit, also beside an operator
+("2 m + 1"); both are reported as a doubt, and a choice reads the letter the other way. The
+readings other steps ask for know no choice.
 """
 # ruff: noqa: RUF002 (the docstrings name the symbols this step reads)
 
@@ -53,6 +58,7 @@ from functools import cache
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit, EditKind, Span
+from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents, raised_numbers
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
@@ -61,11 +67,13 @@ from sci2audio.textprep.notation import (
     LEFT_ARROW_TAIL,
     UNSIGNED,
     english_ranges,
+    fold,
     in_ascii_run,
     ratios,
     upright,
 )
 from sci2audio.textprep.readings import (
+    BlockView,
     Reading,
     Unread,
     Words,
@@ -195,6 +203,13 @@ _COMPARED_AFTER_EN = r"\s*(?:{compared})\s+(?:(?![aAI]\b)[A-Za-z](?!\w|\.\w)|\()
 # the words after which a unit is read with no number before it: "per m²", "pro m²", "je kg"
 # (#230, D-646)
 _PER_WORDS = {"en": ("per",), "de": ("pro", "je")}
+_DOUBT = "unit-or-variable"
+_UNIT, _VARIABLE = "a", "b"
+_VARIABLE_OPTION = Option(_VARIABLE, "a variable or symbol, read as printed")
+_DOUBT_QUESTION = "Is the letter after this number a unit, or a variable or symbol?"
+# each slanted letter that may be a unit costs one more reading of its block: a block
+# with more of them raises no such doubt, so the cost stays linear in its length
+_BLOCK_SLANTED = 8
 _OPENING = "([{\u201c\u2018\"'"
 _CLOSING = ".,;:!?)]}\u201d\u2019\"'"
 
@@ -228,6 +243,21 @@ class _Table:
     compared: re.Pattern[str] = re.compile(r"(?!)")
     # "per", "pro", "je" before a unit with no number (#230, D-646)
     per_word: re.Pattern[str] = re.compile(r"(?!)")
+    # the units printed as one ASCII letter ("m", "s", "K"), which may be variables (#1655)
+    letters: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class _Spot:
+    """A number and the one letter after it that may be a unit or a variable, in the text
+    read: from the number's start to the letter's end."""
+
+    start: int
+    end: int
+    words: str  # the unit's words there
+    # the readings a slanted letter gets as a unit (the rule reads none); empty for a plain
+    # letter, which the rule reads as a unit
+    unit: tuple[Reading, ...] = ()
 
 
 class UnitStep(TextStep):
@@ -239,27 +269,91 @@ class UnitStep(TextStep):
     stage = Stage.INLINE
 
     def find(self, document: Document, context: StepContext) -> list[Edit]:
+        return self.examine(document, context).edits
+
+    def examine(self, document: Document, context: StepContext) -> Findings:
         table = _compiled(context.language)
         if table is None:
-            return []
+            return Findings([])
         raised = raised_numbers(document) if table.words.magnitudes else {}
         exponents = raised_exponents(document)
         edits = []
+        doubts: list[Doubt] = []
         for view in second_run(self.id, document, context).blocks():
             index, text = view.index, view.block.text
             # a raised exponent is read as printed, in superscripts (#576)
             printed = view.standing_in(as_superscripts(text, exponents.get(index, ())))
+            # upright maths letters as the plain letters the characters step makes of them
+            # last (D-150): a bold "1 s" is "1 s" to a second run, which reads "eine Sekunde"
+            # (#1082)
+            plain = upright(printed.read)
+            readings: Sequence[Reading] = readings_of(self.id, printed.read, context.language)
+            spots = _spots(plain, readings, table, context.language)
+            if spots:
+                readings, unsure = self._with_doubts(printed, spots, readings, context)
+                doubts += unsure
             found = printed.edits(
-                lambda read, index=index: self._read(index, read, context.language)
+                lambda _, index=index, readings=readings, plain=plain: [
+                    self._edit(index, reading, plain) for reading in readings
+                ]
             )
             edits += self._mass_numbers(text, found, raised.get(index, ()), table)
-        return edits
+        return Findings(edits, tuple(doubts))
 
-    def _read(self, index: int, read: str, language: str) -> list[Edit]:
-        # upright maths letters as the plain letters the characters step makes of them last
-        # (D-150): a bold "1 s" is "1 s" to a second run, which reads "eine Sekunde" (#1082)
-        plain = upright(read)
-        return [self._edit(index, found, plain) for found in readings_of(self.id, read, language)]
+    def _with_doubts(
+        self,
+        view: BlockView,
+        spots: Sequence[_Spot],
+        readings: Sequence[Reading],
+        context: StepContext,
+    ) -> tuple[Sequence[Reading], list[Doubt]]:
+        """A block's readings under the context's choices, and its doubts: one for each of
+        `spots`, over the number and its letter on the printed text. `readings` are the
+        rule's own. A chosen unit adds the spot's readings to them, a chosen variable takes
+        those inside the spot away, so no reading outside a spot hangs on its choice.
+
+        Two spots whose printed spans overlap raise no doubt: the rule decides there."""
+        placed = sorted(
+            ((view.printed_span(spot.start, spot.end), spot) for spot in spots),
+            key=lambda pair: pair[0],
+        )
+        unsure: list[tuple[Doubt, _Spot]] = []
+        for at, ((start, end), spot) in enumerate(placed):
+            before = placed[at - 1][0][1] if at else 0
+            after = placed[at + 1][0][0] if at + 1 < len(placed) else end
+            if start < before or after < end:
+                continue
+            span = Span(view.index, start, end)
+            options = (Option(_UNIT, f'a unit, read as "{spot.words}"'), _VARIABLE_OPTION)
+            rule = _VARIABLE if spot.unit else _UNIT
+            doubt = Doubt(
+                doubt_id(self.id, _DOUBT, span),
+                self.id,
+                _DOUBT,
+                span,
+                _DOUBT_QUESTION,
+                options,
+                rule,
+            )
+            unsure.append((doubt, spot))
+        added: list[Reading] = []
+        dropped: list[_Spot] = []
+        for doubt, spot in unsure:
+            option = context.chosen(doubt.id)
+            if option is None or not doubt.offers(option) or option == doubt.rule:
+                continue
+            if option == _UNIT:
+                added += spot.unit
+            else:
+                dropped.append(spot)
+        if added or dropped:
+            kept = [
+                reading
+                for reading in readings
+                if not any(s.start <= reading.start and reading.end <= s.end for s in dropped)
+            ]
+            readings = sorted([*kept, *added], key=lambda r: (r.start, r.end))
+        return readings, [doubt for doubt, _ in unsure]
 
     def _mass_numbers(
         self, text: str, edits: list[Edit], raised: Collection[tuple[int, int]], table: _Table
@@ -310,6 +404,95 @@ class UnitStep(TextStep):
             step=self.id,
             replacement=found.words,
         )
+
+
+def _spots(plain: str, readings: Sequence[Reading], table: _Table, language: str) -> list[_Spot]:
+    """The spots of a block's text (`plain`, its upright maths letters folded) where one
+    letter after a number may be a unit or a variable (#1655), `readings` being the rule's:
+
+    - a slanted maths letter ("2 𝑚"), a variable to the rule, that is read as a unit once it
+      is set upright, when nothing else in the block reads differently for it;
+    - a letter the rule reads as a unit with an operator right after it or right before its
+      number ("2 m + 1", "x = 2 m"), where it may be a factor.
+
+    A magnitude letter and "x" as "times" are never asked about."""
+    letters = table.letters
+    spots: list[_Spot] = []
+    numbers: dict[int, int] | None = None
+    for reading in readings:
+        at = reading.start
+        if reading.end - at != 1 or plain[at] not in letters or reading.words[:1] == " ":
+            continue  # a glued letter is read after a power only, or as a magnitude
+        if numbers is None:
+            numbers = {found.end(): found.start() for found in table.number.finditer(plain)}
+        start = _number_before(plain, at, numbers)
+        if start is not None and _beside_operator(plain, start, at + 1):
+            spots.append(_Spot(start, at + 1, reading.words.strip()))
+    if plain.isascii():
+        return spots
+    slanted = [
+        (at, letter)
+        for at, char in enumerate(plain)
+        if "\U0001d400" <= char <= "\U0001d7ff" and (letter := fold(char)) in letters
+    ]
+    if not slanted:
+        return spots
+    if numbers is None:
+        numbers = {found.end(): found.start() for found in table.number.finditer(plain)}
+    after_number = [
+        (start, at, letter)
+        for at, letter in slanted
+        if (start := _number_before(plain, at, numbers)) is not None
+    ]
+    if len(after_number) > _BLOCK_SLANTED:
+        return spots
+    known = set(readings)
+    for start, at, letter in after_number:
+        upright_there = readings_of(UnitStep.id, plain[:at] + letter + plain[at + 1 :], language)
+        new = tuple(reading for reading in upright_there if reading not in known)
+        unit = [reading for reading in new if (reading.start, reading.end) == (at, at + 1)]
+        if (
+            len(unit) != 1
+            or unit[0].words[:1] == " "
+            or len(upright_there) != len(known) + len(new)
+            or any(reading.start < start or reading.end > at + 1 for reading in new)
+        ):
+            continue
+        spots.append(_Spot(start, at + 1, unit[0].words.strip(), new))
+    return spots
+
+
+def _number_before(text: str, at: int, numbers: dict[int, int]) -> int | None:
+    """Where the number starts that the letter at `at` stands after, as `_unit_after` joins
+    them: a gap of up to two characters or a hyphen between; `numbers` are the text's
+    numbers, start by end."""
+    end = at
+    while end > 0 and at - end < 2 and text[end - 1] in _GAP:
+        end -= 1
+        if end in numbers:
+            break
+    if end == at and text[at - 1 : at] == "-":
+        end -= 1
+    return numbers.get(end)
+
+
+def _beside_operator(text: str, start: int, end: int) -> bool:
+    """True if an operator stands right after the letter that ends at `end` or right before
+    the number that starts at `start`, spaces aside. A hyphen that joins words or digits is
+    none: "5 m-long", "2-3 m"."""
+    after = end
+    while after < len(text) and text[after] == " ":
+        after += 1
+    sign = text[after : after + 1]
+    if sign and sign in _OPERATORS and not (sign == "-" and text[after + 1 : after + 2].isalpha()):
+        return True
+    before = start
+    while before > 0 and text[before - 1] == " ":
+        before -= 1
+    sign = text[before - 1 : before]
+    if not sign or sign not in _OPERATORS:
+        return False
+    return not (sign == "-" and before == start and text[before - 2 : before - 1].isalnum())
 
 
 def find_readings(text: str, language: str) -> list[Reading]:
@@ -456,6 +639,7 @@ def _compiled(language: str) -> _Table | None:
         language.split("-", 1)[0].lower(),
         per_word=per_word,
         compared=re.compile(r"(?!)") if german else _compared_en(by_form),
+        letters=frozenset(f for f in by_form if len(f) == 1 and f.isascii() and f.isalpha()),
     )
 
 

@@ -1,7 +1,7 @@
 """Job settings and the settings file (#70, playbook 3.4)."""
 
 import json
-from dataclasses import fields
+from dataclasses import fields, replace
 from pathlib import Path
 
 import pytest
@@ -18,6 +18,7 @@ from sci2audio.app import (
     saved_form,
 )
 from sci2audio.app import config as config_module
+from sci2audio.app.cost import CHEAPER_MODEL, DEFAULT_MODEL, MODEL_NAMES, PRICES
 from sci2audio.app.settings import chapters_data
 from sci2audio.textprep import DEFAULT_SWITCHED_OFF, Category
 
@@ -76,6 +77,20 @@ def test_values_are_normalised() -> None:
         ("subtitles", None),
         ("plugins", "no"),
         ("plugins", 0),
+        ("ai", 1),
+        ("ai", "yes"),
+        ("ai", None),
+        ("ai_model", "gpt"),
+        ("ai_model", ""),
+        ("ai_model", None),
+        ("ai_model", ["claude-opus-5-5"]),
+        ("ai_limit", -1),
+        ("ai_limit", -0.01),
+        ("ai_limit", float("nan")),
+        ("ai_limit", float("inf")),
+        ("ai_limit", True),
+        ("ai_limit", "1"),
+        ("ai_limit", "Proposed"),
     ],
 )
 def test_bad_values_are_refused(field: str, value: object) -> None:
@@ -89,8 +104,8 @@ def test_language_tags_are_accepted(language: str) -> None:
 
 
 def test_the_file_keeps_every_setting_but_the_chosen_chapters(tmp_path: Path) -> None:
-    # the plugin switch belongs to one job, like the chapters (#667)
-    kept = {f.name for f in fields(JobSettings)} - {"chapters", "plugins"}
+    # the plugin switch belongs to one job, like the chapters (#667), the limit too (#1650)
+    kept = {f.name for f in fields(JobSettings)} - {"chapters", "plugins", "ai_limit"}
     assert set(config_module.KEPT) == kept
     settings = JobSettings(
         language="en-GB",
@@ -301,6 +316,11 @@ def test_the_plugin_switch_is_not_kept(tmp_path: Path) -> None:
         ("letter_pace", {"pace": "slower"}),
         ("subtitles", "on"),
         ("plugins", "no"),  # not kept, so never read from the file (#667)
+        ("ai", "on"),
+        ("ai", 1),
+        ("ai_model", 5),
+        ("ai_model", "gpt"),
+        ("ai_limit", 0.5),  # not kept, so never read from the file (#1650)
         ("output_folder", 3),
     ],
 )
@@ -361,3 +381,65 @@ def test_the_forms_of_every_chapter_unresolved() -> None:
     for form in (record_form, board_form):
         with pytest.raises(ValueError, match="indices"):
             form(settings)
+
+
+# ---- the AI switch, its model and one job's limit (#1650) -----------------------------------
+
+
+def test_the_ai_switch_is_off_with_the_default_model_and_no_limit() -> None:
+    settings = JobSettings()
+    assert (settings.ai, settings.ai_model, settings.ai_limit) == (False, DEFAULT_MODEL, None)
+    assert DEFAULT_MODEL in PRICES
+    assert CHEAPER_MODEL in PRICES
+    assert set(MODEL_NAMES) == set(PRICES)
+
+
+@pytest.mark.parametrize("model", list(PRICES))
+def test_every_priced_model_is_a_model_to_choose(model: str) -> None:
+    assert JobSettings(ai_model=model).ai_model == model
+
+
+@pytest.mark.parametrize(
+    ("given", "kept"), [(None, None), ("proposed", "proposed"), (0, 0.0), (2, 2.0), (0.35, 0.35)]
+)
+def test_the_limit_is_none_the_proposed_one_or_dollars(given: object, kept: object) -> None:
+    limit = JobSettings(ai_limit=given).ai_limit  # type: ignore[arg-type]
+    assert limit == kept
+    assert type(limit) is type(kept)
+
+
+def test_the_limit_is_one_jobs_and_never_kept(tmp_path: Path) -> None:
+    file = tmp_path / "settings.json"
+    saved = JobSettings(ai=True, ai_model=CHEAPER_MODEL, ai_limit=0.5)
+    save_settings(saved, file)
+    assert "ai_limit" not in json.loads(file.read_text(encoding="utf-8"))
+    loaded, warnings = load_settings(file)
+    assert (loaded, warnings) == (JobSettings(ai=True, ai_model=CHEAPER_MODEL), [])
+    # a job takes the switch and the model from the saved settings, the limit never
+    assert job_settings(saved, {}) == loaded
+    assert job_settings(saved, {"ai_limit": "proposed"}).ai_limit == "proposed"
+
+
+def test_a_file_from_before_the_ai_switch_reads_it_as_off(tmp_path: Path) -> None:
+    file = tmp_path / "settings.json"
+    file.write_text('{"version": 1, "voice": "bm_george"}', encoding="utf-8")
+    settings, warnings = load_settings(file)
+    assert warnings == []
+    assert (settings.ai, settings.ai_model, settings.ai_limit) == (False, DEFAULT_MODEL, None)
+
+
+def test_the_forms_name_the_switch_and_the_model_last_and_only_when_on() -> None:
+    off, on = JobSettings(), JobSettings(ai=True)
+    for form in (saved_form, record_form, board_form):
+        assert not {"ai", "ai_model", "ai_limit"} & set(form(off))
+    assert list(record_form(on).items())[-2:] == [("ai", True), ("ai_model", "claude-opus-5-5")]
+    assert list(record_form(replace(on, plugins=False)))[-3:] == ["plugins", "ai", "ai_model"]
+    assert list(saved_form(on).items())[-1] == ("ai", True)
+    limited = replace(on, ai_model=CHEAPER_MODEL, ai_limit=1)
+    assert list(saved_form(limited).items())[-2:] == [("ai", True), ("ai_model", CHEAPER_MODEL)]
+    assert "ai_limit" not in record_form(limited)
+    assert list(board_form(limited).items())[-3:] == [
+        ("ai", True),
+        ("ai_model", CHEAPER_MODEL),
+        ("ai_limit", 1.0),
+    ]
