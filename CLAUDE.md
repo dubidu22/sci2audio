@@ -1,14 +1,14 @@
 # sci2audio: instructions for AI agents
 
-sci2audio is a free, open-source, local-only desktop app (GPL-3.0-or-later) that turns scientific texts into faithful audiobooks. Owner: Colin, who decides the roadmap and product scope.
+sci2audio is a free, open-source, local desktop app (GPL-3.0-or-later) that turns scientific texts into faithful audiobooks. Owner: Colin, who decides the roadmap and product scope.
 
 ## Product and current goal
 
-PDF, EPUB, Markdown or text in; a faithful listening script and MP3/M4B with chapters out; entirely offline; English and German. Scope = the issues the owner has marked `ready-for-agent`; milestones group them into releases. Anything else becomes a new issue, never part of the current PR.
+PDF, EPUB, Markdown or text in; a faithful listening script and MP3/M4B with chapters out; offline unless the user turns a network feature on; English and German. Scope = the issues the owner has marked `ready-for-agent`; milestones group them into releases. Anything else becomes a new issue, never part of the current PR.
 
 ## Hard rules
 
-- **No network calls** except a voice or model download the user started, and the update check the user turned on (at most one request a day to the GitHub releases API, sending nothing but the request itself; off by default). No telemetry, no analytics, no crash upload, no paid APIs.
+- **No network call the user has not turned on.** Off by default, one switch per feature, each saying what is sent and to whom: a voice or model download the user started, the update check (at most one request a day to the GitHub releases API, sending nothing but the request itself), and the AI chooser (`docs/adr/0002-network-calls-the-user-turns-on.md`). No telemetry, no analytics, no crash upload. Nothing paid is needed; a user may bring their own API key.
 - **The web interface binds to 127.0.0.1 only.**
 - **Licence gate:** every new dependency, copied file, model, voice or sample text names its licence in the PR body and in `THIRD_PARTY_LICENSES.md` (or `tests/corpus/LICENSES.md`). AGPL, SSPL, non-commercial and unclear licences are refused. Third-party texts never enter the repo.
 - **Faithful text:** text steps propose marked edits (remove, replace, pause, ask) with a reason; nothing rewrites text silently and nothing summarises (D-57).
