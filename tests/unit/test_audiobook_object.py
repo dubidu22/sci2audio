@@ -121,6 +121,7 @@ class Row:
     cause: Cause | None
     told: tuple[bool, float | None, str, tuple[str, ...] | None]
     running: bool = False
+    passed: frozenset[int] = frozenset()  # the chapters the running job reports made so far
 
 
 GEN, NOT, COMING = "generated", "not-generated", "generating"
@@ -135,8 +136,19 @@ ROWS = {
     "growing, its job running": Row(
         GROWN, State.GROWING, None, (False, 2.0, "plays", (GEN, COMING, COMING)), running=True
     ),
-    # #1295 point 1: a made chapter's MP3 deleted while the job runs; the other is vouched for
+    # a made chapter's MP3 deleted while the job speaks the third: the job made it in this
+    # run and does not make it again, so it is not generated; the other is vouched for
     "growing, a made chapter's MP3 gone": Row(
+        Seen(chapters=UNFINISHED_2, made=MADE, folders=(FOLDER,), files=files(2, gone=(0,))),
+        State.NONE,
+        NONE,
+        (False, None, NONE.key, (NOT, GEN, COMING)),
+        running=True,
+        passed=frozenset({0, 1}),
+    ),
+    # the same record read by a job that has made nothing yet (a resumed run, before its first
+    # chapter): it makes the chapter whose file is gone, so that one is being generated
+    "a chapter's MP3 gone before the running job reached it": Row(
         Seen(chapters=UNFINISHED_2, made=MADE, folders=(FOLDER,), files=files(2, gone=(0,))),
         State.NONE,
         NONE,
@@ -193,7 +205,7 @@ ROWS = {
 
 @pytest.mark.parametrize("row", ROWS.values(), ids=list(ROWS))
 def test_the_judgement_over_values(row: Row) -> None:
-    judged = judge(row.seen, row.running)
+    judged = judge(row.seen, row.running, row.passed)
     assert (judged.state, judged.cause) == (row.state, row.cause)
     listed, states = judged.listed, judged.chapter_states
     assert (
@@ -206,7 +218,7 @@ def test_the_judgement_over_values(row: Row) -> None:
 
 @pytest.mark.parametrize("row", ROWS.values(), ids=list(ROWS))
 def test_something_plays_exactly_when_the_book_grows_or_is_finished_and_whole(row: Row) -> None:
-    judged = judge(row.seen, row.running)
+    judged = judge(row.seen, row.running, row.passed)
     assert (judged.plays is not None) == (judged.state in PLAYS)
     assert (judged.cause is None) == (judged.plays is not None)
     assert (judged.playing is not None) == (judged.state in PLAYS)
@@ -217,7 +229,7 @@ def test_something_plays_exactly_when_the_book_grows_or_is_finished_and_whole(ro
 def test_each_state_is_what_its_definition_says(row: Row) -> None:
     """The definitions of the spec (#1532) and of `docs/decisions/2026-12-02-1534*.md`, each
     from what was seen; exactly one holds in every row."""
-    judged = judge(row.seen, row.running)
+    judged = judge(row.seen, row.running, row.passed)
     audio, plays, states = row.seen.audio, judged.plays, judged.chapter_states
     finished = audio.record is not None
     definitions = {
@@ -249,6 +261,33 @@ def test_a_book_without_a_chapter_record_is_kept_under_its_files_hash() -> None:
     assert judged.state is State.WHOLE
     assert judged.stamps == ("f" * 16,)
     assert judged.left is None
+
+
+def _without(found: dict[tuple[Path, str], SeenFile], *names: str) -> dict[Any, SeenFile]:
+    return {place: seen for place, seen in found.items() if place[1] not in names}
+
+
+def test_only_the_read_along_file_gone_is_told_apart() -> None:
+    """The pages name the read-along file only while it alone is gone: every other file the
+    record names is there and every chapter the chapter record made is still vouched for."""
+    alone = _without(files(), READALONG)
+    assert judge(Seen(FINISHED, chapter_record(), folders=(FOLDER,), files=alone)).readalong_gone
+    assert judge(Seen(FINISHED, folders=(FOLDER,), files=alone)).readalong_gone
+    others = {
+        "whole": files(),
+        "one MP3 gone": files(gone=(1,)),
+        "one MP3 gone too": _without(files(gone=(1,)), READALONG),
+        "every file gone": {},
+    }
+    for name, found in others.items():
+        judged = judge(Seen(FINISHED, chapter_record(), folders=(FOLDER,), files=found))
+        assert not judged.readalong_gone, name
+    changed = dict(alone)
+    changed[(FOLDER, MP3S[2])] = SeenFile(102, "e" * 64)  # there, but not the file made
+    assert not judge(
+        Seen(FINISHED, chapter_record(), folders=(FOLDER,), files=changed)
+    ).readalong_gone
+    assert not judge(Seen(folders=(FOLDER,), files=alone)).readalong_gone  # no audiobook
 
 
 def test_the_chapters_left_of_a_finished_book_that_plays_nothing() -> None:

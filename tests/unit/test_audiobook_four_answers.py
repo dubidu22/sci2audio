@@ -187,7 +187,8 @@ def test_a_chapter_deleted_while_its_job_runs(bench: Bench, key: str, answers: A
     job = real_job(bench, key, hold_in=TITLES[2])
     try:
         remove_one_mp3(bench.built(key), 0)
-        deleted = ("generating", "generated", "generating")
+        # the job made the first chapter and will not make it again; it makes the third
+        deleted = ("not-generated", "generated", "generating")
         assert answers(bench, key) == Answers(False, None, "listen.no_audiobook", deleted)
     finally:
         end_job(bench, job)

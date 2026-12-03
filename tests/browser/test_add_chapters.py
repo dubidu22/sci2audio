@@ -176,6 +176,30 @@ def test_a_chapter_whose_file_was_deleted_is_generated_again_from_the_listen_pag
     expect(page.locator(".chapter-button .ot")).to_have_text(["Introduction", "Methods", "Results"])
 
 
+def test_with_only_the_read_along_file_deleted_the_listen_page_names_it(
+    signed_in: Page, live: Live
+) -> None:
+    """The book of the first chapter, the others never chosen, with its read-along file
+    deleted: the Listen page says the read-along file is gone, not chapters' files, lists
+    the chapters with their states and still offers the two never made."""
+    page = signed_in
+    document = first_chapter_only(page, live)
+    (readalong,) = Path(live.config.output_folder).rglob("*.readalong.json")
+    readalong.unlink()
+    page.goto(f"{live.url}/documents/{document}/listen")
+    at_rest(page)
+    problem = page.locator("#listen-problem")
+    expect(problem).to_contain_text("The read-along file is no longer in")
+    expect(problem).not_to_contain_text("chapters")
+    rows = page.locator("li.chapter-later")
+    expect(rows.locator(".ot")).to_have_text(["Introduction", "Methods", "Results"])
+    expect(rows.locator(".chapter-state")).to_have_text(
+        ["generated", "not generated", "not generated"]
+    )
+    expect(page.locator("button.generate")).to_have_count(2)
+    check_axe(page, "listen page with only the read-along file deleted")  # light and dark
+
+
 def test_the_settings_changed_dialog_offers_both_choices(signed_in: Page, live: Live) -> None:
     """Keyboard only: more chapters chosen with another speed end the job before any
     speech; Keep the earlier settings adds the chapter as the first was made."""

@@ -148,12 +148,21 @@ class Bench:
 # ---- real jobs -----------------------------------------------------------------------------
 
 
-def real_job(bench: Bench, key: str, *, hold_in: str | None = None) -> str:
-    """A real audio job of the document, started through the API: run to its end, or held
-    at the first sentence of the chapter `hold_in`, the chapters before it playable. Its id."""
+def real_job(
+    bench: Bench,
+    key: str,
+    *,
+    hold_in: str | None = None,
+    settings: dict[str, Any] | None = None,
+    overwrite: bool = False,
+) -> str:
+    """A real audio job of the document, started through the API with `settings` as its
+    own choices (none by default) and `overwrite` as the person's "replace": run to its end,
+    or held at the first sentence of the chapter `hold_in`, the chapters before it playable.
+    Its id."""
     if hold_in is not None:
         bench.gate.hold(hold_in)
-    body = {"kind": "audio", "document": key, "settings": {}}
+    body = {"kind": "audio", "document": key, "settings": settings or {}, "overwrite": overwrite}
     answer = bench.client.post("/api/v1/jobs", json=body)
     assert answer.status_code == 202, answer.text
     job = str(answer.json()["id"])
