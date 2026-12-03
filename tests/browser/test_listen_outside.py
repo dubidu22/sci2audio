@@ -100,6 +100,68 @@ def test_an_audiobook_from_the_command_line_plays_with_its_text(
         assert elsewhere == [], "the page tried to reach something outside its server"
 
 
+def test_a_command_line_row_that_plays_nothing_leads_to_why_by_keyboard_and_pointer(
+    signed_in: Page, live: Live, browser: Browser, tmp_path: Path
+) -> None:
+    """#1640: a command-line audiobook with a chapter's file deleted plays nothing, so its
+    title is no link (#1295); the link after its status, "Why nothing plays", is reached
+    with the keyboard and the pointer, is a pointer target 24 px high (WCAG 2.5.8), passes
+    axe in English and German, and leads to the Listen page, which says why."""
+    document = make_audiobook(signed_in, live)
+    stored = live.state.store.get(document)
+    assert stored is not None
+    folder = audiobook_of(stored.folder, document, []).recorded_folder
+    assert folder is not None
+    sorted(folder.glob("*.mp3"))[0].unlink()
+    job = OutsideJob(document, "paper.pdf", stored.folder, folder)
+    with listen_server(tmp_path / "listen", job, live) as (origin, start):
+        context = browser.new_context()
+        page = context.new_page()
+        elsewhere: list[str] = []
+
+        def fence(route: Route) -> None:
+            if inside(route.request.url, origin):
+                route.continue_()
+            else:
+                elsewhere.append(route.request.url)
+                route.abort()
+
+        page.route("**/*", fence)
+        page.set_default_timeout(15_000)
+        page.goto(start)
+        row = page.locator(f"#row-{job.id}")
+        expect(row.locator("a.title")).to_have_count(0)
+        expect(row.locator("span.title")).to_have_text("paper.pdf")
+        why = row.get_by_role("link", name="Why nothing plays: paper.pdf", exact=True)
+        expect(why).to_have_count(1)
+        expect(row.get_by_role("link")).to_have_count(1)
+        box = why.bounding_box()
+        assert box is not None
+        assert box["height"] >= 24, box
+        assert box["width"] >= 24, box
+        # it stands after the status, in the status's cell
+        chip = row.locator(".chip").bounding_box()
+        assert chip is not None
+        assert box["y"] >= chip["y"] + chip["height"], (chip, box)
+        check_axe(page, "start page with a command-line job that plays nothing")
+        listen = f"{origin}/documents/{job.id}/listen"
+        why.focus()
+        page.keyboard.press("Enter")
+        page.wait_for_url(listen)
+        expect(page.locator("#listen-problem")).to_contain_text("files are no longer in")
+        expect(page.get_by_role("link", name="Back to the library")).to_have_count(1)
+        check_axe(page, "listen page of a command-line job that plays nothing")
+        page.goto(start)
+        row.get_by_role("link", name="Why nothing plays").click()
+        page.wait_for_url(listen)
+        page.goto(f"{origin}/language?language=de&back=/")
+        german = row.get_by_role("link", name="Warum nichts abgespielt wird: paper.pdf", exact=True)
+        expect(german).to_have_count(1)
+        check_axe(page, "de: start page with a command-line job that plays nothing")
+        context.close()
+        assert elsewhere == [], "the page tried to reach something outside its server"
+
+
 def test_a_command_line_audiobooks_figure_shows_from_its_file_and_passes_axe(
     signed_in: Page, live: Live, browser: Browser, tmp_path: Path
 ) -> None:

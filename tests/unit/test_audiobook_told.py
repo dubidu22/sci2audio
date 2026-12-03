@@ -282,7 +282,10 @@ NOTHING = Row("analysed: Checked, no audio yet", "", "document", "— no audiobo
 READY = Row("ready: Ready", "1 min", "listen", "Not started")
 ALL_MADE = ("generated", "generated", "generated")
 NO_STATES = (None, None, None)
+NONE_MADE = ("not-generated", "not-generated", "not-generated")  # a record, no chapter made
 PLAYS_ALL = Listen("plays 3 chapters of 10.0 s", (), "1 min of audio")
+NO_AUDIOBOOK_YET = "There is no audiobook of this document yet."
+BEING_MADE = "The audiobook of this document is being made."  # its audio job runs (#1640)
 CANT_BE_READ = "The record of this audiobook can't be read. Make the audiobook again."
 FILES_GONE = "The audiobook files are no longer in <root>/out/paper. Make the audiobook again."
 SOME_GONE = (
@@ -328,7 +331,7 @@ def test_no_audiobook(bench: Bench, key: str) -> None:
         NOTHING,
         "document: Checked, no audio yet",
         Prepare("Listen · No audio yet", False, (), "", BOX),
-        Listen("There is no audiobook of this document yet.", (), ""),
+        Listen(NO_AUDIOBOOK_YET, (), ""),
         Api(has_audio=False, chapters=NO_STATES),
     )
 
@@ -362,14 +365,16 @@ def test_one_mp3_deleted(bench: Bench, key: str) -> None:
 
 def test_every_file_deleted(bench: Bench, key: str) -> None:
     """#1260: the record stays and nothing plays; the API and the removal box still say
-    there is an audiobook, as its record can be read (#1529), the box that its files stay."""
+    there is an audiobook, as its record can be read (#1529), the box that its files stay.
+    The chapters API says each chapter is not generated, as a chapter record is there
+    (#1640); the pages, with no job running, draw no chapter state, as before."""
     remove_every_file(finished(bench, key))
     assert told(bench, key) == Told(
         NOTHING,
         "document: Checked, no audio yet",
         Prepare("Listen · No audio yet", True, (), "", BOX_STAYS),
         Listen(FILES_GONE, (), ""),
-        Api(has_audio=True, chapters=NO_STATES),
+        Api(has_audio=True, chapters=NONE_MADE),
     )
 
 
@@ -478,8 +483,8 @@ def test_a_chapter_deleted_while_its_job_runs(bench: Bench, key: str) -> None:
     """The first chapter's MP3 deleted while the job speaks the third: the job made it in
     this run and will not make it again, so it reads as not generated, and the third, which
     the job is making, as being generated. The growing book no longer plays, so the Listen
-    page says there is no audiobook and lists the chapters with their states; nothing is
-    offered while the job runs (one job at a time)."""
+    page says the audiobook is being made (#1640; it said there was none yet) and lists the
+    chapters with their states; nothing is offered while the job runs (one job at a time)."""
     job = real_job(bench, key, hold_in=TITLES[2])
     try:
         remove_one_mp3(bench.built(key), 0)
@@ -488,56 +493,96 @@ def test_a_chapter_deleted_while_its_job_runs(bench: Bench, key: str) -> None:
             Row("making: Making audio", "", "document", "77 % made"),
             "job: speaking, 77 % done",
             Prepare("link", False, deleted, "", BOX_BUSY),
-            Listen(
-                "There is no audiobook of this document yet.",
-                ("not generated", "generated", "being generated"),
-                "",
-            ),
+            Listen(BEING_MADE, ("not generated", "generated", "being generated"), ""),
             Api(has_audio=False, chapters=deleted),
         )
     finally:
         end_job(bench, job)
 
 
-BEING_MADE = Row("making: Making audio", "", "document", "44 % made")
-
-
 def test_the_only_chapter_made_deleted_while_its_job_runs(bench: Bench, key: str) -> None:
-    """#1640, as it is today: the first chapter's MP3 deleted while the job speaks the
-    second, so no chapter is made so far. The chapters API says nothing of any chapter and
-    Prepare draws no state; the Listen page says there is no audiobook, while a job makes
-    it, and lists nothing."""
+    """#1640: the first chapter's MP3 deleted while the job speaks the second, so no chapter
+    is made so far. The chapters API, Prepare and the Listen page still say of each chapter
+    what the job's chapter record says: the first, which the job made in this run and will
+    not make again, not generated, the others being generated. The Listen page says the
+    audiobook is being made, not that there is none yet; nothing is offered, as no folder
+    is known as the audiobook's while no chapter is made."""
     job = real_job(bench, key, hold_in=TITLES[1])
     try:
         remove_one_mp3(bench.built(key), 0)
+        states = ("not-generated", "generating", "generating")
         assert told(bench, key) == Told(
-            BEING_MADE,
+            Row("making: Making audio", "", "document", "44 % made"),
             "job: speaking, 44 % done",
-            Prepare("link", False, (), "", BOX_BUSY),
-            Listen("There is no audiobook of this document yet.", (), ""),
-            Api(has_audio=False, chapters=NO_STATES),
+            Prepare("link", False, states, "", BOX_BUSY),
+            Listen(BEING_MADE, ("not generated", "being generated", "being generated"), ""),
+            Api(has_audio=False, chapters=states),
         )
     finally:
         end_job(bench, job)
 
 
 def test_nothing_made_yet_while_its_job_runs(bench: Bench, key: str) -> None:
-    """#1640, as it is today: a document's first audio job, held in its first chapter. It
-    has written no chapter record yet, and no page or API says anything of a chapter."""
+    """#1640: a document's first audio job, held in its first chapter. It has written no
+    chapter record yet, so nothing says which chapters it will make: the chapters API, which
+    gives a state whenever a job runs, says not generated of each, and the pages draw no
+    state rather than "not generated" beside a chapter about to be made. The Listen page
+    says the audiobook is being made."""
     job = real_job(bench, key, hold_in=TITLES[0])
     try:
         assert not (bench.document(key).folder / "chapters.json").exists()
         found = told(bench, key)
-        assert (found.prepare.chapters, found.api) == ((), Api(False, NO_STATES))
-        assert found.listen == Listen("There is no audiobook of this document yet.", (), "")
+        assert (found.prepare.chapters, found.api) == ((), Api(False, NONE_MADE))
+        assert found.listen == Listen(BEING_MADE, (), "")
     finally:
         end_job(bench, job)
+
+
+def _back(client: Any, key: str, language: str = "en") -> tuple[str, str]:
+    """The way back at the foot of a Listen page that plays nothing: where it leads and
+    its words."""
+    page = client.get(f"/documents/{key}/listen", headers={"Accept-Language": language}).text
+    foot = page.split('id="listen-problem"')[1]
+    links = re.findall(r'<p><a href="([^"]*)">(.*?)</a></p>', foot, re.S)
+    assert len(links) == 1, links
+    return links[0][0], _text(links[0][1])
+
+
+def test_the_listen_page_of_a_running_job_leads_back_to_its_progress(
+    bench: Bench, key: str
+) -> None:
+    """#1640: while the job runs the way back is to the job's card on the document page,
+    and does not say to make the audiobook; once the job has ended and nothing plays, the
+    page is as it was."""
+    job = real_job(bench, key, hold_in=TITLES[1])
+    try:
+        remove_one_mp3(bench.built(key), 0)
+        assert _back(bench.client, key) == (
+            f"/documents/{key}#making",
+            "Back to the document to follow its progress",
+        )
+        assert _back(bench.client, key, "de") == (
+            f"/documents/{key}#making",
+            "Zurück zum Dokument, um den Fortschritt zu verfolgen",
+        )
+        german = said_of_the_files(bench, key, "de")[1]
+        assert german == "Das Hörbuch dieses Dokuments wird gerade erstellt."
+        assert 'id="making"' in bench.client.get(f"/documents/{key}").text
+        stop_job(bench, job)
+    finally:
+        end_job(bench, job)
+    assert listen_page(bench.client, key, bench.root).plays == NO_AUDIOBOOK_YET
+    assert _back(bench.client, key) == (
+        f"/documents/{key}#step-make",
+        "Back to the document to make the audiobook",
+    )
 
 
 def test_a_made_chapter_deleted_while_its_job_makes_it_again(bench: Bench, key: str) -> None:
     """A finished book made again with another speed ("replace"), its job held in the first
     chapter: that chapter's MP3 deleted now is one the job is making, so it reads as being
-    generated; the others are still the earlier book's, generated."""
+    generated; the others are still the earlier book's, generated. The Listen page says the
+    audiobook is being made (#1640), not to make again what the job is making."""
     finished(bench, key)
     job = real_job(bench, key, hold_in=TITLES[0], settings={"speed": 1.2}, overwrite=True)
     try:
@@ -545,7 +590,7 @@ def test_a_made_chapter_deleted_while_its_job_makes_it_again(bench: Bench, key: 
         deleted = ("generating", "generated", "generated")
         found = told(bench, key)
         assert (found.prepare.chapters, found.api.chapters) == (deleted, deleted)
-        assert found.listen == Listen(FILES_GONE, (), "")  # no chapter to offer while it runs
+        assert found.listen == Listen(BEING_MADE, (), "")  # no chapter to offer while it runs
     finally:
         end_job(bench, job)
 
@@ -606,7 +651,7 @@ def test_the_recorded_folder_gone(bench: Bench, key: str) -> None:
         "document: Checked, no audio yet",
         Prepare("Listen · No audio yet", True, (), "", BOX_STAYS, NOT_FOUND),
         Listen(NOT_FOUND, (), ""),
-        Api(has_audio=True, chapters=NO_STATES),
+        Api(has_audio=True, chapters=NONE_MADE),  # a chapter record is there (#1640)
     )
 
 
@@ -951,7 +996,7 @@ def test_a_growing_book_whose_folder_moved(bench: Bench, key: str) -> None:
         "document: Checked, no audio yet",
         Prepare("Listen · No audio yet", False, (), "", BOX, NOT_FOUND),
         Listen(NOT_FOUND, (), ""),
-        Api(has_audio=False, chapters=NO_STATES),
+        Api(has_audio=False, chapters=NONE_MADE),  # a chapter record is there (#1640)
     )
     assert said_of_the_files(bench, key, "de") == (NOT_FOUND_DE, NOT_FOUND_DE)
     moved.rename(book.folder)
@@ -1088,25 +1133,43 @@ def test_a_command_line_audiobook_with_files_deleted(
 
 
 def _row_links(page: str, key: str) -> list[tuple[str, str]]:
-    """Every link in the document's library row: where it leads and its words."""
+    """Every link in the document's library row: where it leads and its name, as a screen
+    reader says it (without what is drawn for the eye alone)."""
     row = page.split(f'<tr id="row-{key}"')[1].split("</tr>")[0]
+    said = re.sub(r'<span aria-hidden="true">.*?</span>', "", row, flags=re.S)
     return [
         (href, _text(words))
-        for href, words in re.findall(r'<a [^>]*href="([^"]*)"[^>]*>(.*?)</a>', row, re.S)
+        for href, words in re.findall(r'<a [^>]*href="([^"]*)"[^>]*>(.*?)</a>', said, re.S)
     ]
 
 
-def test_a_command_line_row_that_plays_nothing_leads_nowhere(tmp_path: Path) -> None:
-    """#1640, as it is today: the row of a command-line book whose files are gone has no
-    link at all, so the Listen page, the only page saying why nothing plays, is reached
-    only by typing its address. A row that plays has its title's link alone."""
-    job, _source, _cli = command_line(tmp_path)
+@pytest.mark.parametrize("stopped", [False, True], ids=["finished", "stopped part-way"])
+def test_a_command_line_row_that_plays_nothing_leads_to_why(tmp_path: Path, stopped: bool) -> None:
+    """#1640: the row of a command-line book whose files are gone keeps its title without a
+    link and its status (#1295), and after the status one link, "Why nothing plays", leads
+    to its Listen page, the only page that says why. Its name ends with the title, so two
+    such rows' links are told apart. A row that plays has its title's link alone, and a
+    web document's row that plays nothing has no such link: its own page says why."""
+    job, _source, _cli = command_line(tmp_path, stop_in=TITLES[2] if stopped else None)
     bench = Bench(tmp_path / "server", outside=(job,))
     listen = f"/documents/{job.id}/listen"
     assert _row_links(bench.client.get("/").text, job.id) == [(listen, "paper.md")]
     for path in job.folder.glob("*.mp3"):
         path.unlink()
-    assert _row_links(bench.client.get("/").text, job.id) == []
+    page = bench.client.get("/").text
+    assert _row_links(page, job.id) == [(listen, "Why nothing plays: paper.md")]
+    row = page.split(f'<tr id="row-{job.id}"')[1].split("</tr>")[0]
+    assert re.search(r'<span class="chip [^>]*>.*?</span>\s*<a class="why" ', row, re.S)
+    assert '<span aria-hidden="true">Why nothing plays</span>' in row  # the words drawn
+    assert library_row(page, job.id) == CLI_NOTHING
+    german = bench.client.get("/", headers={"Accept-Language": "de"}).text
+    assert _row_links(german, job.id) == [(listen, "Warum nichts abgespielt wird: paper.md")]
+    assert bench.client.get(listen).status_code == 200
+
+    web = Bench(tmp_path / "web")
+    key = web.open()
+    remove_every_file(finished(web, key))
+    assert [href for href, _ in _row_links(web.client.get("/").text, key)] == [f"/documents/{key}"]
 
 
 def test_sci2audio_listen_on_a_conversion_stopped_part_way(

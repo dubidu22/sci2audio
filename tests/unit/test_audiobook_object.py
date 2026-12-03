@@ -248,6 +248,69 @@ def test_each_state_is_what_its_definition_says(row: Row) -> None:
     assert [state for state, holds in definitions.items() if holds] == [judged.state]
 
 
+UNFINISHED_1_GONE = Seen(
+    chapters=UNFINISHED_1, made=MADE, folders=(FOLDER,), files=files(1, gone=(0,))
+)
+# what is told of every chapter (#1640): the seen, whether a job runs, what it passed
+TOLD: dict[str, tuple[Seen, bool, frozenset[int], tuple[str, ...] | None]] = {
+    "neither a record nor a job": (Seen(), False, frozenset(), None),
+    # the job has written no chapter record yet, so nothing says what it will make
+    "a job and no record yet": (Seen(), True, frozenset(), (NOT, NOT, NOT)),
+    "the only made chapter's MP3 gone, its job stopped": (
+        UNFINISHED_1_GONE,
+        False,
+        frozenset(),
+        (NOT, NOT, NOT),
+    ),
+    # the job made the chapter in this run and does not make it again
+    "the only made chapter's MP3 gone while its job speaks the next": (
+        UNFINISHED_1_GONE,
+        True,
+        frozenset({0}),
+        (NOT, COMING, COMING),
+    ),
+    "the only made chapter's MP3 gone before the running job reached it": (
+        UNFINISHED_1_GONE,
+        True,
+        frozenset(),
+        (COMING, COMING, COMING),
+    ),
+    "finished, every file gone": (
+        Seen(FINISHED, chapter_record(), folders=(FOLDER,)),
+        False,
+        frozenset(),
+        (NOT, NOT, NOT),
+    ),
+    "finished, every file gone, made before the chapter record": (
+        Seen(FINISHED, folders=(FOLDER,)),
+        False,
+        frozenset(),
+        None,
+    ),
+}
+
+
+@pytest.mark.parametrize("case", TOLD.values(), ids=list(TOLD))
+def test_every_chapter_is_told_with_a_record_or_a_job_though_none_is_made(
+    case: tuple[Seen, bool, frozenset[int], tuple[str, ...] | None],
+) -> None:
+    """#1640: with no chapter made the chapter states stay None, as the audiobook state,
+    the folder and the chapters left are judged by them; what is told of each chapter is
+    None only with neither a chapter record nor a running job."""
+    seen, running, passed, told = case
+    judged = judge(seen, running, passed)
+    assert judged.chapter_states is None
+    states = judged.chapters_told
+    assert (None if states is None else tuple(states.of(n) for n in range(3))) == told
+
+
+@pytest.mark.parametrize("row", ROWS.values(), ids=list(ROWS))
+def test_with_a_chapter_made_what_is_told_is_the_chapter_states(row: Row) -> None:
+    judged = judge(row.seen, row.running, row.passed)
+    if judged.chapter_states is not None:
+        assert judged.chapters_told is judged.chapter_states
+
+
 def test_the_table_has_every_state() -> None:
     assert {row.state for row in ROWS.values()} == set(State)
 
