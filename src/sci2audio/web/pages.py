@@ -281,7 +281,7 @@ def _removal(
         "audiobooks": audiobooks,
         "keep": KEEP_AUDIOBOOK_DEFAULT,
         # an audiobook made before #469, outside any project folder: it always stays
-        "folder": None if folder is None or folder in own or unread else str(folder),
+        "folder": None if folder is None or folder in own or unread else shown_path(str(folder)),
         "record_unread": str(record) if unread else None,
         "has_audio": book.record_file,
         # counted from the files as the box is drawn (D-728 ruling 3, ADR-008 2.1 item 4)
@@ -1141,7 +1141,9 @@ def _renamed(
     names = [str(f.get("name") or "") for f in files]
     if folder is None:
         kept = [] if project is None else project.audiobooks
-        kept = [a for a in kept if not _linked(a.folder) and a.folder.is_dir()]
+        # `os.path.isdir`, not `Path.is_dir`: a folder that can't be read is not a fault
+        # of the page (#1638), and its names are not shown while it can't
+        kept = [a for a in kept if not _linked(a.folder) and os.path.isdir(a.folder)]
         if not kept:
             return Shortened()
         folder = kept[-1].folder
@@ -1228,6 +1230,10 @@ def _prepare(
     ordered, chosen = _chapter_order(chapters, report_settings.get("chapters"))
     made = _made_chapters(state, states, chapters)
     card = None if job is None else making_card(state, s, job, found)
+    if card is not None and card["state"] == "done" and book.plays is None:
+        # the audiobook the job made is no longer there to listen to or save (#1638): the
+        # page reads as it does in the next run of sci2audio, which has no card either
+        card = None
     kinds = _categories(report, switched_off, s)
     # the switch shows only while a plugin is loaded (#688, ruled at triage); like the
     # language it starts from this document's report and is never saved (D-521). With no
@@ -1313,7 +1319,7 @@ def _prepare(
         output_folder=str(saved.output_folder or state.config.output_folder),
         subtitles=saved.subtitles,
         removal=_removal(found, book),
-        folder_gone=_folder_gone(book),
+        folder_lost=_folder_lost(s, book),
         busy=_busy_document(state) == found.id,
         books=books,
         **extra,
@@ -1482,11 +1488,25 @@ def shown_path(path: str) -> str:
     return "".join(_shown_character(character) for character in path)
 
 
-def _folder_gone(book: Audiobook) -> str | None:
-    """The folder the Prepare and Listen pages name for an audiobook whose folder is gone,
-    as shown (`shown_path`); None while it is not gone (`Audiobook.gone_from`)."""
-    folder = book.gone_from
-    return None if folder is None else shown_path(str(folder))
+def _folder_lost(s: Strings, book: Audiobook) -> dict[str, str] | None:
+    """What the Prepare and Listen pages say of an audiobook whose folder is not found or
+    can't be read, as the judgement tells the two apart (`Audiobook.lost`): the sentence
+    before the folder, the folder as shown (`shown_path`), the advice after it, and the
+    message's id on Prepare. None while the folder is not lost."""
+    lost = book.lost
+    if lost is None:
+        return None
+    says, advice, name = (
+        ("listen.folder_unreadable", "listen.folder_unreadable_allow", "cannot-read")
+        if lost.unreadable
+        else ("listen.not_found", "listen.not_found_back", "not-found")
+    )
+    return {
+        "says": s(says),
+        "folder": shown_path(str(lost.folder)),
+        "advice": s(advice),
+        "id": name,
+    }
 
 
 def _listening(book: Audiobook) -> Listening:
@@ -1555,13 +1575,15 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         made = made_chapters()
         if not (made and made["missing"]):
             made = None  # nothing to generate (the read-along file gone): as before (#1069)
-        problem = s(error.key, **error.values)
+        # a folder is named as it is shown wherever a page names it (#1638)
+        values = {name: shown_path(str(value)) for name, value in error.values.items()}
+        problem = s(error.key, **values)
         # the person is told what to bring back: with the read-along file alone gone, no
         # chapter's files are missing, even where chapters never made are offered
         if book.readalong_gone:
-            problem = s("listen.readalong_missing", **error.values)
+            problem = s("listen.readalong_missing", **values)
         elif made and error.key == "listen.missing":
-            problem = s("listen.chapters_missing", **error.values)
+            problem = s("listen.chapters_missing", **values)
         return _page(
             request,
             state,
@@ -1572,7 +1594,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
             head=head(None),  # nothing plays: no length (#1259)
             view=None,
             problem=problem,
-            folder_gone=_folder_gone(book),
+            folder_lost=_folder_lost(s, book),
             made=made,
             made_rows=None if made is None or stored is None else _made_rows(stored, made),
             text_language=_text_language(report),

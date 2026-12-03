@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_paper.html" import paper_head, folder_gone_text with context %}
+{% from "_paper.html" import paper_head, folder_lost_text with context %}
 {% from "_icons.html" import icon %}
 {% from "_keys.html" import key with context %}
 {% from "_speed.html" import speed_field with context %}
@@ -21,7 +21,7 @@
 {%- endmacro %}
 {{ paper_head(head, 'listen', 'listen-title', '') }}
 {% if not view %}
-<p class="note" id="listen-problem">{% if folder_gone %}{{ folder_gone_text(folder_gone) }}{% else %}{{ problem }}{% endif %}</p>
+<p class="note" id="listen-problem">{% if folder_lost %}{{ folder_lost_text(folder_lost) }}{% else %}{{ problem }}{% endif %}</p>
 {% if made_rows %}
 {#- a book that does not play as a whole, its chapters made listed and the others offered
     again (#1244); app.js wires the buttons, drawn disabled (#350) -#}

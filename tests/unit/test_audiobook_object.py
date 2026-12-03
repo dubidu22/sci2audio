@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import os
 import pathlib
+import sys
 import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -40,12 +41,16 @@ from sci2audio.app.audiobook import (
     AudioRecord,
     AudioSeen,
     Cause,
+    Disk,
+    FolderSeen,
     Heard,
+    Lost,
     Made,
     Position,
     Seen,
     SeenFile,
     book_key,
+    folder_seen,
     judge,
     legacy_book_key,
 )
@@ -294,6 +299,97 @@ def test_the_chapters_left_of_a_finished_book_that_plays_nothing() -> None:
     gone = judge(Seen(FINISHED, chapter_record(), folders=(FOLDER,), files=files(gone=(1,))))
     assert (gone.playing, gone.left) == (None, (2, 3))
     assert judge(WHOLE).left is None
+
+
+# ---- the folder it was made in, not found or not readable (#1638) --------------------------
+
+GONE_FINISHED = Seen(FINISHED, chapter_record(), folders=(FOLDER,), made_in=FOLDER)
+GONE_GROWING = Seen(chapters=UNFINISHED_1, made=MADE, folders=(FOLDER,), made_in=FOLDER)
+
+
+def _looked(seen: Seen, found: FolderSeen, **changes: Any) -> Seen:
+    return replace(seen, found={FOLDER: found}, **changes)
+
+
+@pytest.mark.parametrize("seen", [GONE_FINISHED, GONE_GROWING], ids=["finished", "growing"])
+def test_not_found_and_cant_be_read_are_told_apart_in_the_judgement(seen: Seen) -> None:
+    """A finished book and the book an unfinished run left alike: the folder it was made
+    in is lost while nothing plays and that folder is not found or can't be read; with the
+    folder there, its files were deleted and no folder is lost."""
+    assert judge(_looked(seen, FolderSeen.NOT_FOUND)).lost == Lost(FOLDER)
+    assert judge(_looked(seen, FolderSeen.UNREADABLE)).lost == Lost(FOLDER, unreadable=True)
+    assert judge(_looked(seen, FolderSeen.THERE)).lost is None
+    assert judge(seen).lost is None
+
+
+@pytest.mark.parametrize("found", [FolderSeen.NOT_FOUND, FolderSeen.UNREADABLE])
+def test_no_folder_is_lost_while_the_book_is_not_expected_in_it(found: FolderSeen) -> None:
+    others = {
+        "its job runs: it is being made again": (GONE_FINISHED, True),
+        "where it was made is not known": (replace(GONE_FINISHED, made_in=None), False),
+        "it plays from another folder": (replace(WHOLE, made_in=FOLDER / "first"), False),
+        "no audiobook was ever made": (Seen(folders=(FOLDER,), made_in=FOLDER), False),
+        "the record can't be read": (replace(GONE_FINISHED, audio=BROKEN), False),
+        "an unfinished run with no note of what it makes the book with": (
+            replace(GONE_GROWING, made=None),
+            False,
+        ),
+        "another audiobook's read-along file stands there": (
+            replace(GONE_FINISHED, files=files(data=readalong(duration=9.0))),
+            False,
+        ),
+        "some chapters are still made": (replace(GONE_FINISHED, files=files(gone=(1,))), False),
+    }
+    for name, (seen, running) in others.items():
+        looked = replace(seen, found={FOLDER: found, FOLDER / "first": found})
+        assert judge(looked, running).lost is None, name
+
+
+def test_a_look_at_a_folder_says_there_or_not_found(tmp_path: Path) -> None:
+    """Gone, a file in its place and a name that is not text (a lone surrogate, which no
+    file system takes) are all a folder not found."""
+    (tmp_path / "file").write_text("x", encoding="utf-8")
+    assert folder_seen(tmp_path) is FolderSeen.THERE
+    assert folder_seen(tmp_path / "gone") is FolderSeen.NOT_FOUND
+    assert folder_seen(tmp_path / "file") is FolderSeen.NOT_FOUND
+    assert folder_seen(tmp_path / "file" / "under") is FolderSeen.NOT_FOUND
+    assert folder_seen(tmp_path / "not\ud800text") is FolderSeen.NOT_FOUND
+    assert folder_seen(tmp_path / "nul\x00") is FolderSeen.NOT_FOUND
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32" or os.geteuid() == 0, reason="POSIX permissions, not as root"
+)
+@pytest.mark.parametrize("mode", [0o000, 0o300, 0o400], ids=["closed", "no listing", "no entry"])
+def test_a_look_at_a_folder_the_system_refuses_says_it_cant_be_read(
+    tmp_path: Path, mode: int
+) -> None:
+    """The folder itself, or one above it: neither is called not found."""
+    folder = tmp_path / "out" / "paper"
+    folder.mkdir(parents=True)
+    for closed, asked in ((folder, folder), (folder.parent, folder)):
+        closed.chmod(mode)
+        try:
+            # a folder that may be entered but not listed still gives what is under it
+            expected = FolderSeen.THERE if (mode, closed) == (0o300, folder.parent) else None
+            assert folder_seen(asked) is (expected or FolderSeen.UNREADABLE)
+        finally:
+            closed.chmod(0o700)
+
+
+def test_one_request_looks_at_a_folder_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    looks: list[Path] = []
+
+    def seen(folder: Path) -> FolderSeen:
+        looks.append(folder)
+        return FolderSeen.NOT_FOUND
+
+    monkeypatch.setattr(app_module, "folder_seen", seen)
+    disk = Disk()
+    assert disk.folder(tmp_path) is disk.folder(tmp_path) is FolderSeen.NOT_FOUND
+    assert looks == [tmp_path]
 
 
 # ---- the observation on disk, with books a job made ----------------------------------------

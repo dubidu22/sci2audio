@@ -9,11 +9,14 @@ seen; ffmpeg encodes the MP3s for real.
 
 from __future__ import annotations
 
+import os
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
 import pdf_maker
+import pytest
 from pdf_maker import Rect, Text, make_pdf
 from playwright.sync_api import Page, expect
 from test_flow import open_paper
@@ -337,8 +340,14 @@ def test_both_pages_name_the_folder_a_moved_audiobook_was_made_in(
     page.set_viewport_size({"width": 1024, "height": 800})  # the narrowest desktop window
     prepare, listen = f"{live.url}/documents/{document}", f"{live.url}/documents/{document}/listen"
     said = {
-        "en": ("The audiobook files were not found where they were made:", "move or rename it"),
-        "de": ("Die Dateien des Hörbuchs wurden nicht dort gefunden", "machen Sie das rückgängig"),
+        "en": (
+            "The audiobook files were not found where they were made:",
+            "Move or rename the folder back, connect the drive it is on, or make the audiobook",
+        ),
+        "de": (
+            "Die Dateien des Hörbuchs wurden nicht dort gefunden",
+            "schließen Sie das Laufwerk an, auf dem er liegt, oder erstellen Sie das Hörbuch neu",
+        ),
     }
     try:
         for language, (first, back) in said.items():
@@ -350,6 +359,9 @@ def test_both_pages_name_the_folder_a_moved_audiobook_was_made_in(
                 expect(message).to_contain_text(first)
                 expect(message).to_contain_text(back)
                 expect(message.locator("code.path")).to_have_text(str(folder))
+                # the job of this run made the book: its card, which says "ready" and
+                # links to Listen, is not shown beside the message (#1638)
+                expect(page.locator("#making")).to_have_count(0)
                 assert _fits(page)
                 check_axe(page, f"{language}: {where}, the audiobook's folder moved")
     finally:
@@ -364,6 +376,50 @@ def test_both_pages_name_the_folder_a_moved_audiobook_was_made_in(
     page.goto(prepare)
     expect(page.locator("#not-found")).to_have_count(0)
     expect(page.get_by_role("link", name="Listen", exact=True)).to_be_visible()
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32" or os.geteuid() == 0, reason="POSIX permissions, not as root"
+)
+def test_both_pages_say_when_the_audiobooks_folder_cant_be_read(
+    signed_in: Page, live: Live
+) -> None:
+    """#1638: a folder the system does not let sci2audio read is no fault of the page and
+    was not moved: Prepare and Listen name it and say to allow access or make the
+    audiobook again, in English and German, without the finished job's card; readable
+    again, the audiobook plays and the card is back."""
+    page = signed_in
+    document = make_audiobook(page, live)
+    work = live.state.store.get(document).folder
+    folder = audiobook_of(work, document, []).recorded_folder
+    assert folder is not None
+    prepare, listen = f"{live.url}/documents/{document}", f"{live.url}/documents/{document}/listen"
+    said = {
+        "en": ("The audiobook's folder can't be read:", "Allow sci2audio to read it"),
+        "de": ("Der Ordner des Hörbuchs lässt sich nicht lesen:", "Erlauben Sie sci2audio"),
+    }
+    mode = folder.stat().st_mode
+    folder.chmod(0)
+    try:
+        for language, (first, advice) in said.items():
+            page.set_extra_http_headers({"Accept-Language": language})
+            for url, where in ((prepare, "#cannot-read"), (listen, "#listen-problem")):
+                page.goto(url)
+                expect(page.locator("html")).to_have_attribute("lang", language)
+                message = page.locator(where)
+                expect(message).to_contain_text(first)
+                expect(message).to_contain_text(advice)
+                expect(message.locator("code.path")).to_have_text(str(folder))
+                expect(page.locator("#making, #not-found")).to_have_count(0)
+                check_axe(page, f"{language}: {where}, the audiobook's folder can't be read")
+    finally:
+        folder.chmod(mode)
+        page.set_extra_http_headers({})
+    page.goto(listen)
+    expect(page.get_by_role("button", name="Play")).to_be_visible()
+    page.goto(prepare)
+    expect(page.locator("#cannot-read")).to_have_count(0)
+    expect(page.locator("#making #result")).to_have_text("Your audiobook is ready")
 
 
 def test_a_skipped_figure_shows_and_lights_up_its_notice(
