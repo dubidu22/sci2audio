@@ -22,13 +22,14 @@ Import everything from `sci2audio.textprep.api`. Its `__all__` is the contract:
 | Name | What it is |
 |---|---|
 | `TextStep` | The base class. Set `id`, `languages`, `category`, `stage` and `api_version`, and implement `find(document, context) -> list[Edit]`. |
-| `StepContext` | What the step may know about the job: `language` (BCP 47, such as `"en"` or `"en-GB"`) and `switched_off` (the categories this run will not apply). |
+| `StepContext` | What the step may know about the job: `language` (BCP 47, such as `"en"` or `"en-GB"`), `switched_off` (the categories this run will not apply) and `choices` (see "Doubts" below). |
 | `Category` | The fixed list of categories that the report and the switches name. Your step belongs to exactly one. |
 | `Stage` | `BLOCK` (every edit covers a whole block), `INLINE` (edits inside a block) or `MOVE` (moves a whole block to a place in another block). |
 | `ANY_LANGUAGE` | `"*"` in `languages`: the step works for every language. |
 | `TEXT_STEP_API` | The number of the contract this sci2audio provides (currently `1`). |
 | `Document`, `Block`, `BlockKind`, `FurnitureRole`, `Part`, `Section` | The document a step reads. It is immutable. |
 | `Span`, `Edit`, `EditKind` | What a step proposes: a span inside one block, and the kind of edit with its reason. |
+| `Doubt`, `Option`, `Findings`, `MAX_OPTIONS` | What a built-in step reports where its rule is not sure. A plugin does not need them yet (see "Doubts" below). |
 | `PLUGIN_GROUP`, `load_plugin_steps`, `LoadedPlugins`, `PluginInfo`, `PluginProblem` | Discovery. You need these only to test your packaging. |
 
 Everything else in sci2audio may change in any release, including the runner, the built-in steps and their order.
@@ -40,7 +41,7 @@ Everything else in sci2audio may change in any release, including the runner, th
 - stricter checks in `Edit` or `Span`;
 - a new abstract method.
 
-Additions do not raise it: a field with a default, a new `Category`, or a new `EditKind` that no step has to use.
+Additions do not raise it: a field with a default, a new `Category`, a new `EditKind` that no step has to use, or a method that has a default.
 
 **`api_version`.** Your step names the contract it targets with `api_version = 1` in its own class. The default that `TextStep` provides does not count. A sci2audio that provides another contract does not load your step and says why in the report.
 
@@ -105,6 +106,17 @@ If the 5 seconds pass, the call fails like any other failing call, and you see i
 The collector is one for the whole program. When another thread is collecting at the same time, it can run a finalizer of your plugin's objects, since the collector frees whatever is due, wherever it runs; but while the call's cycles are being freed it is never the job's thread, because that thread sleeps from before the call starts until the cycles are freed or a limit has passed. Cycles that a finalizer makes while the worker collects are freed in the worker too: after its full collection it runs young collections, which take microseconds, until one finds nothing new, so garbage that other threads drop meanwhile does not fail your plugin. Three cases are the exception, because there the cycles are not freed in the worker but stay. While a worker of an earlier call hangs inside its collection, the collector frees nothing anywhere, and later calls are accepted although their cycles stay, so that one plugin's hanging finalizer does not fail every other plugin. The same holds once a plugin has failed because its finalizers kept making new cycles: what it left makes a new cycle in every later collection, and that never stops, so a later call is accepted without waiting out the limit: as soon as one young collection after its full one still finds new cycles (or when the limit runs out), and its cycles may stay. And a finalizer that keeps its own object alive (stores `self` somewhere) is not counted by the collection that runs it: when such a finalizer runs in one of the young collections, the cycles it makes stay. Such cycles are freed in whichever thread collects next, and that can be the job's thread, so a finalizer of them may run there.
 
 Not covered is what outlives a call: your step object lives as long as the job's steps, and whatever your plugin keeps on it or in module globals is freed wherever sci2audio drops it, usually at the end of the program. So a `__del__` of such an object may run in the main thread; keep finalizers out of what your plugin holds on to.
+
+## Doubts
+
+Some readings hang on what the sentence means: "(Sommer, 2019)" is a source or a summer. A built-in step decides such a spot by its rule, as before, and reports a doubt beside its edits: the span, one question, two to four options, and the option the rule takes by itself. A doubt changes nothing by itself. Only when the user has turned the chooser on can another option be chosen, and then the step runs again and proposes the edits of that option.
+
+Two additions to the interface carry this, and neither changes what your step has to do:
+
+- `TextStep.examine(document, context)` returns `Findings`: the edits and the doubts. Its default returns the edits of your `find` and no doubt. sci2audio calls `examine`.
+- `StepContext.choices` holds the chosen options as pairs of doubt id and option id, and `context.chosen(doubt_id)` reads one. It is empty unless the chooser is on.
+
+In this version doubts are for the built-in steps: a job reads a plugin through its `find` only, so an `examine` of your own is not called and a plugin's doubts go nowhere. The rules for `find` are unchanged.
 
 ## Making it known: the entry point
 

@@ -419,6 +419,40 @@ def _past_removed(position: int, gaps: Sequence[tuple[int, int]]) -> int:
     return position
 
 
+def sentence_window(
+    text: str, start: int, end: int, language: str
+) -> tuple[tuple[int, int], tuple[int, int], tuple[int, int]]:
+    """The sentence before, the sentence or sentences that hold `start` up to `end`, and
+    the sentence after, as ranges of a block's printed text by the cutter's own sentence
+    rule (as `sentence_end`), without the white space around each (#1645).
+
+    Where the block has no sentence before or after, that range is empty and lies at the
+    middle range's start or end: the window never leaves the block. A position in the
+    white space after a sentence goes with that sentence.
+    """
+    if not 0 <= start <= end <= len(text):
+        raise ValueError(f"{start} to {end} is outside the text ({len(text)} characters)")
+    if not text.strip():
+        return (start, start), (start, end), (end, end)
+    run = _Run(0, text, ((0, ScriptPiece(text, Span(0, 0, len(text)))),), (True,))
+    abbreviations = ABBREVIATIONS.get(language.split("-", 1)[0].lower(), frozenset())
+    sentences = _sentences(run, abbreviations, language)
+
+    def holding(position: int) -> int:
+        return next((n for n, (_, b) in enumerate(sentences) if position < b), len(sentences) - 1)
+
+    def trimmed(number: int) -> tuple[int, int]:
+        a, b = sentences[number]
+        return b - len(text[a:b].lstrip()), a + len(text[a:b].rstrip())
+
+    first = holding(start)
+    last = max(first, holding(end - 1) if end > start else first)
+    middle = trimmed(first)[0], trimmed(last)[1]
+    before = trimmed(first - 1) if first else (middle[0], middle[0])
+    after = trimmed(last + 1) if last + 1 < len(sentences) else (middle[1], middle[1])
+    return before, middle, after
+
+
 def _sentences(
     run: _Run, abbreviations: frozenset[str], language: str = "en"
 ) -> list[tuple[int, int]]:

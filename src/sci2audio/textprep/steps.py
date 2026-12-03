@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from sci2audio.core import Document, Edit
+from sci2audio.textprep.doubts import Findings
 
 TEXT_STEP_API = 1  # raised when the interface changes in a way old steps would break
 ANY_LANGUAGE = "*"  # in `TextStep.languages`: the step works for every language
@@ -103,14 +104,27 @@ class StepContext:
     it from its own `switched_off` argument. A step may read it to know what another step
     will not change: the number and abbreviation steps read past footnote marks only while
     the "Footnotes" category is on, because only then are the marks taken out (#316, D-595).
+
+    `choices` are the options chosen for doubts (`Doubt`, #1645), as sorted pairs of doubt
+    id and option id: a step that reports a doubt reads its choice with `chosen` and emits
+    the edits of that option in place of its rule's own. Pairs and not a mapping, so the
+    context stays hashable.
     """
 
     language: str  # the job's language, BCP 47 ("en", "en-GB")
     switched_off: frozenset[Category] = frozenset()  # categories this run will not apply
+    choices: tuple[tuple[str, str], ...] = ()  # (doubt id, option id), sorted
 
     def __post_init__(self) -> None:
         if not self.language:
             raise ValueError("a step context needs the job's language, e.g. 'en'")
+
+    def chosen(self, doubt_id: str) -> str | None:
+        """The id of the option chosen for this doubt, or None: then the rule decides."""
+        for doubt, option in self.choices:
+            if doubt == doubt_id:
+                return option
+        return None
 
 
 class StepError(RuntimeError):
@@ -123,6 +137,10 @@ class TextStep(ABC):
     `find` returns the edits the step proposes for the document; each names the step's id
     and a reason a person can read in the report. The step must not change anything,
     reach the network or depend on anything but its arguments.
+
+    A step whose rule cannot be sure of a reading may implement `examine` as well and
+    report doubts beside its edits (`Findings`, #1645); `find` is then
+    `self.examine(...).edits`. The runner calls `examine`.
     """
 
     id: str  # kebab-case, unique among the steps of a run
@@ -134,6 +152,11 @@ class TextStep(ABC):
     @abstractmethod
     def find(self, document: Document, context: StepContext) -> list[Edit]:
         """The edits this step proposes for the document."""
+
+    def examine(self, document: Document, context: StepContext) -> Findings:
+        """The edits this step proposes and the doubts beside them; by default the edits
+        of `find` and no doubt."""
+        return Findings(self.find(document, context))
 
     def handles(self, language: str) -> bool:
         """True if the step works for this language ("en-GB" matches "en")."""
