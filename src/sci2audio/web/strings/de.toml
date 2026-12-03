@@ -384,6 +384,7 @@ back = "Zurück zum Dokument, um das Hörbuch zu erstellen"
 no_audiobook = "Von diesem Dokument gibt es noch kein Hörbuch."
 missing = "Die Dateien des Hörbuchs sind nicht mehr in {folder}. Erstellen Sie das Hörbuch neu."
 chapters_missing = "Die Dateien einiger Kapitel sind nicht mehr in {folder}. Erstellen Sie sie neu, um das Hörbuch anzuhören."  # #1244
+readalong_missing = "Die Mitlesedatei ist nicht mehr in {folder}. Erstellen Sie das Hörbuch neu."  # die Dateien aller Kapitel sind noch da
 changed = "Die Dateien in {folder} gehören jetzt zu einem anderen Hörbuch. Erstellen Sie das Hörbuch neu."
 not_found = "Die Dateien des Hörbuchs wurden nicht dort gefunden, wo sie erstellt wurden:"  # der Ordner folgt (#1531)
 not_found_back = "Wenn Sie ihren Ordner verschoben oder umbenannt haben, machen Sie das rückgängig, um das Hörbuch wieder anzuhören. Sonst erstellen Sie das Hörbuch neu."

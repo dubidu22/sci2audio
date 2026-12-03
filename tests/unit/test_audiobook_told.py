@@ -103,7 +103,8 @@ def _removal_box(page: str, root: Path) -> tuple[str, ...]:
 @dataclass(frozen=True)
 class Row:
     """A row of the library: its chip ("state: words"), the length on its meta line, where
-    its title leads ("listen" or "document"), and its Listened column."""
+    its title leads ("listen", "document", or "none" for a title that is no link), and its
+    Listened column."""
 
     chip: str
     length: str
@@ -119,7 +120,7 @@ def library_row(page: str, key: str) -> Row:
     length = next((part for part in meta.split(" · ") if part.endswith(" min")), "")
     href = _found(r'<a class="title" href="([^"]*)"', row)
     listened = _text(_found(r'<td class="progress">(.*?)</td>', row))
-    link = "listen" if href.endswith("/listen") else "document"
+    link = "listen" if href.endswith("/listen") else "document" if href else "none"
     return Row(f"{state}: {_text(chip)}", length, link, listened)
 
 
@@ -279,6 +280,10 @@ FILES_GONE = "The audiobook files are no longer in <root>/out/paper. Make the au
 SOME_GONE = (
     "Some chapters' files are no longer in <root>/out/paper. "
     "Generate them again to listen to the audiobook."
+)
+READALONG_GONE = "The read-along file is no longer in <root>/out/paper. Make the audiobook again."
+READALONG_GONE_DE = (
+    "Die Mitlesedatei ist nicht mehr in <root>/out/paper. Erstellen Sie das Hörbuch neu."
 )
 
 # the removal box's lines
@@ -462,28 +467,50 @@ def test_a_growing_book_built_reads_as_one_after_a_restart(bench: Bench, key: st
 
 
 def test_a_chapter_deleted_while_its_job_runs(bench: Bench, key: str) -> None:
-    """#1295 point 1: the first chapter's MP3 deleted while the job speaks the third reads
-    as "being generated", though the job will not make it again; the growing book no
-    longer plays, so the Listen page says there is no audiobook while its tab is a link."""
+    """The first chapter's MP3 deleted while the job speaks the third: the job made it in
+    this run and will not make it again, so it reads as not generated, and the third, which
+    the job is making, as being generated. The growing book no longer plays, so the Listen
+    page says there is no audiobook and lists the chapters with their states; nothing is
+    offered while the job runs (one job at a time)."""
     job = real_job(bench, key, hold_in=TITLES[2])
     try:
         remove_one_mp3(bench.built(key), 0)
-        deleted = ("generating", "generated", "generating")
+        deleted = ("not-generated", "generated", "generating")
         assert told(bench, key) == Told(
             Row("making: Making audio", "", "document", "77 % made"),
             "job: speaking, 77 % done",
             Prepare("link", False, deleted, "", BOX_BUSY),
-            Listen("There is no audiobook of this document yet.", (), ""),
+            Listen(
+                "There is no audiobook of this document yet.",
+                ("not generated", "generated", "being generated"),
+                "",
+            ),
             Api(has_audio=False, chapters=deleted),
         )
     finally:
         end_job(bench, job)
 
 
+def test_a_made_chapter_deleted_while_its_job_makes_it_again(bench: Bench, key: str) -> None:
+    """A finished book made again with another speed ("replace"), its job held in the first
+    chapter: that chapter's MP3 deleted now is one the job is making, so it reads as being
+    generated; the others are still the earlier book's, generated."""
+    finished(bench, key)
+    job = real_job(bench, key, hold_in=TITLES[0], settings={"speed": 1.2}, overwrite=True)
+    try:
+        remove_one_mp3(bench.built(key), 0)
+        deleted = ("generating", "generated", "generated")
+        found = told(bench, key)
+        assert (found.prepare.chapters, found.api.chapters) == (deleted, deleted)
+        assert found.listen == Listen(FILES_GONE, (), "")  # no chapter to offer while it runs
+    finally:
+        end_job(bench, job)
+
+
 def test_only_the_readalong_file_deleted(bench: Bench) -> None:
-    """#1295 point 3: with a chapter never chosen (the references, left out by default),
-    the page says some chapters' files are gone, though only the read-along file is, and
-    offers the references."""
+    """With a chapter never chosen (the references, left out by default) and only the
+    read-along file gone, the Listen page names the read-along file, not chapters' files,
+    and still offers the references, whose making writes the read-along file again."""
     key = bench.open(book_text((*TITLES, "References")))
     book = finished(bench, key)
     next(book.folder.glob("*.readalong.json")).unlink()
@@ -493,9 +520,25 @@ def test_only_the_readalong_file_deleted(bench: Bench) -> None:
         NOTHING,
         "document: Checked, no audio yet",
         Prepare("link", True, states, again, box_with(3)),
-        Listen(SOME_GONE, ("generated", "generated", "generated", "not generated"), "", again),
+        Listen(READALONG_GONE, ("generated", "generated", "generated", "not generated"), "", again),
         Api(has_audio=True, chapters=states),
     )
+    assert said_of_the_files(bench, key, "de") == ("", READALONG_GONE_DE)
+
+
+def test_only_the_readalong_file_deleted_with_every_chapter_made(bench: Bench, key: str) -> None:
+    """Every chapter made and only the read-along file gone: the Listen page names it, and
+    no chapter is offered, as none is missing."""
+    book = finished(bench, key)
+    next(book.folder.glob("*.readalong.json")).unlink()
+    assert told(bench, key) == Told(
+        NOTHING,
+        "document: Checked, no audio yet",
+        Prepare("Listen · No audio yet", True, ALL_MADE, "", box_with(3)),
+        Listen(READALONG_GONE, (), ""),
+        Api(has_audio=True, chapters=ALL_MADE),
+    )
+    assert said_of_the_files(bench, key, "de") == ("", READALONG_GONE_DE)
 
 
 NOT_FOUND_AT = "The audiobook files were not found where they were made:"
@@ -756,25 +799,49 @@ def test_a_command_line_audiobook(tmp_path: Path, started: list[dict[str, Any]])
     assert len(started) == 1
 
 
-@pytest.mark.parametrize("gone", ["one MP3", "every MP3", "every file"])
+CLI_NOTHING = Row("analysed: Checked, no audio yet", "", "none", "— no audiobook yet")
+
+
+@pytest.mark.parametrize(
+    ("gone", "row", "said"),
+    [
+        (
+            "one MP3",
+            Row("partly: 2 of 3 chapters ready", "", "none", "— no audiobook yet"),
+            CLI_FILES_GONE,
+        ),
+        ("every MP3", CLI_NOTHING, CLI_FILES_GONE),
+        ("every file", CLI_NOTHING, CLI_FILES_GONE),
+        (
+            "the read-along file",
+            CLI_NOTHING,
+            Listen(
+                "The read-along file is no longer in <root>/book. Make the audiobook again.",
+                (),
+                "",
+            ),
+        ),
+    ],
+)
 def test_a_command_line_audiobook_with_files_deleted(
-    tmp_path: Path, started: list[dict[str, Any]], gone: str
+    tmp_path: Path, started: list[dict[str, Any]], gone: str, row: Row, said: Listen
 ) -> None:
-    """#1295 point 2: the row still reads as one that plays: a Listen link and "Not
-    started", while its Listen page and `sci2audio listen` say the files are gone."""
+    """A command-line book whose files are gone plays nothing, so its row reads as a
+    library row in that situation (the chapters still made, or no audio) and has no Listen
+    link, the Listen page being the only page it has; its Listen page and `sci2audio
+    listen` say the files are gone."""
     job, source, cli = command_line(tmp_path)
     doomed = {
         "one MP3": sorted(job.folder.glob("*.mp3"))[1:2],
         "every MP3": sorted(job.folder.glob("*.mp3")),
         "every file": sorted(job.folder.iterdir()),
+        "the read-along file": sorted(job.folder.glob("*.readalong.json")),
     }[gone]
+    assert doomed
     for path in doomed:
         path.unlink()
     assert told_outside(tmp_path, job, source, cli) == Outside(
-        FROM_THE_COMMAND_LINE,
-        CLI_FILES_GONE,
-        3,
-        "sci2audio: the audiobook files are not in <root>/book",
+        row, said, 3, "sci2audio: the audiobook files are not in <root>/book"
     )
     assert started == []
 
@@ -799,6 +866,50 @@ def test_sci2audio_listen_on_a_conversion_stopped_part_way(
         "paper.md: its audiobook so far, 1 of 3 chapters, is on the start page of the interface.",
     )
     assert len(started) == 1
+
+
+STOPPED_GONE = ("one MP3", "every MP3", "the read-along file", "the folder moved")
+
+
+def _undo_some(folder: Path, gone: str) -> None:
+    """Do to the folder of a book stopped with two chapters made what a person does."""
+    if gone == "the folder moved":
+        folder.rename(folder.with_name(folder.name + " moved"))
+        return
+    doomed = {
+        "one MP3": sorted(folder.glob("*.mp3"))[:1],
+        "every MP3": sorted(folder.glob("*.mp3")),
+        "the read-along file": sorted(folder.glob("*.readalong.json")),
+    }[gone]
+    assert doomed
+    for path in doomed:
+        path.unlink()
+
+
+@pytest.mark.parametrize("gone", STOPPED_GONE)
+def test_a_command_line_conversion_stopped_part_way_with_files_gone(
+    tmp_path: Path, gone: str
+) -> None:
+    """A conversion stopped part-way whose files are gone plays nothing, finished or not:
+    its row reads as a web document's row in the same state, with no Listen link, the
+    Listen page being the only page it has. Showing it writes, moves or deletes nothing."""
+    job, _source, _cli = command_line(tmp_path / "cli", stop_in=TITLES[2])
+    assert len(list(job.folder.glob("*.mp3"))) == 2
+    _undo_some(job.folder, gone)
+    bench = Bench(tmp_path / "server", outside=(job,))
+    before = _files(job.work, job.folder.parent)
+    row = library_row(bench.client.get("/").text, job.id)
+    assert _files(job.work, job.folder.parent) == before
+    assert row == Row("analysed: Checked, no audio yet", "", "none", "— no audiobook yet")
+
+    web = Bench(tmp_path / "web")
+    key = web.open()
+    _undo_some(growing(web, key, 2).folder, gone)
+    folders = (web.config.work_root, web.config.output_folder)
+    before = _files(*folders)
+    same = library_row(web.client.get("/").text, key)
+    assert _files(*folders) == before
+    assert (same.chip, same.length, same.listened) == (row.chip, row.length, row.listened)
 
 
 def test_sci2audio_listen_on_a_broken_record(tmp_path: Path, started: list[dict[str, Any]]) -> None:

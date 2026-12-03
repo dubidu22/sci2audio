@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import hashlib
 import os
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -102,6 +102,7 @@ class Audiobook(app.Audiobook):
         running: bool,
         outside: bool = False,
         source: Path | None = None,
+        passed: Iterable[int] = (),
     ) -> None:
         super().__init__(
             document=document,
@@ -112,6 +113,7 @@ class Audiobook(app.Audiobook):
             # a command-line book is judged as `sci2audio listen` judged it before the server
             # started: by the run's own records, not by a note of the web's (#1530)
             made=app.made_by_run(records) if outside else web.made,
+            passed=passed,
         )
         self.key = key
         self.name = name
@@ -193,6 +195,7 @@ def _audiobook(
     running: bool,
     outside: bool = False,
     source: Path | None = None,
+    passed: Iterable[int] = (),
 ) -> Audiobook:
     records = disk.records(work, document)
     if (work, document) not in webs:
@@ -209,6 +212,7 @@ def _audiobook(
         running=running,
         outside=outside,
         source=source,
+        passed=passed,
     )
 
 
@@ -240,9 +244,9 @@ class Audiobooks:
         self._disk = Disk(state.file_memory)
         self._webs: dict[tuple[Path, str], WebRecords] = {}
         current = state.board.current  # a running job, or None
-        self._running = (
-            current.document if current is not None and current.kind is JobKind.AUDIO else None
-        )
+        audio = current if current is not None and current.kind is JobKind.AUDIO else None
+        self._running = None if audio is None else audio.document
+        self._passed = frozenset() if audio is None else _passed(audio.snapshot()["progress"])
         self._found: dict[str, Audiobook | None] = {}
 
     @cached_property
@@ -288,7 +292,19 @@ class Audiobooks:
             work=found.folder,
             where=lambda web: (web.recorded_folder, *web.own_folders, saved, default),
             running=self._running == found.id,
+            passed=self._passed if self._running == found.id else (),
         )
+
+
+def _passed(progress: object) -> frozenset[int]:
+    """The chapters an audio job reports playable in its latest progress: those it made or
+    took as they are so far in this run, which it does not make again (`AudioProgress`)."""
+    if not isinstance(progress, Mapping):
+        return frozenset()
+    playable = progress.get("playable")
+    if not isinstance(playable, list | tuple):
+        return frozenset()
+    return frozenset(n for n in playable if isinstance(n, int) and not isinstance(n, bool))
 
 
 def _audiobooks(request: Request) -> Audiobooks:

@@ -379,6 +379,7 @@ back = "Back to the document to make the audiobook"
 no_audiobook = "There is no audiobook of this document yet."
 missing = "The audiobook files are no longer in {folder}. Make the audiobook again."
 chapters_missing = "Some chapters' files are no longer in {folder}. Generate them again to listen to the audiobook."  # #1244
+readalong_missing = "The read-along file is no longer in {folder}. Make the audiobook again."  # every chapter's files still there
 changed = "The files in {folder} now belong to another audiobook. Make the audiobook again."
 not_found = "The audiobook files were not found where they were made:"  # the folder follows (#1531)
 not_found_back = "If you moved or renamed their folder, move or rename it back to listen to the audiobook again. Otherwise make the audiobook again."

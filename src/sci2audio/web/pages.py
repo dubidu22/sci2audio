@@ -332,21 +332,19 @@ class _Now:
     left: tuple[int, int] | None = None
 
 
-def _now(books: Audiobooks, key: str, *, listed: bool = False, left: bool = True) -> _Now:
+def _now(books: Audiobooks, key: str, *, left: bool = True) -> _Now:
     """The audiobook of the document `key` for a row or a shelf item: its length only while
-    it plays (`Audiobook.playing`), or with `listed` the length the library lists even
-    while nothing plays (`Audiobook.listed`: a command-line row, #1295); the position read
-    with the stamps the object gives. With `left`, the chapters left of a finished web
-    document's book that plays nothing."""
+    it plays (`Audiobook.playing`), the position read with the stamps the object gives.
+    With `left`, the chapters left of a finished book that plays nothing."""
     book = books(key)
     if book is None:  # removed since the store listed it
         return _Now(AudiobookState.NONE, None)
     book.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled
-    shown = book.listed if listed else book.playing
+    shown = book.playing
     got = None
     if shown is not None:
         got = shown.heard(kept_position(book.work, book.document, shown.stamps))
-    return _Now(book.state, got, book.left if left and not book.outside else None)
+    return _Now(book.state, got, book.left if left else None)
 
 
 def _percent(part: float | None) -> int | None:
@@ -494,8 +492,14 @@ def _library_row(
 
 def _outside_row(s: Strings, job: Any, counted: CaptureCounts, now: _Now) -> dict[str, Any]:
     """An audiobook the command line made (#154) as a row: read-only, no removal; its
-    audiobook as `now` says (the length listed even while nothing plays, #1295)."""
+    audiobook as `now` says, its length only while it plays. One that plays nothing,
+    finished or stopped part-way, reads as a library row in that situation (#1260, #1304),
+    and its title leads nowhere: the Listen page is the only page it has, and it would play
+    nothing. A record that can't be read keeps its link, as that state's own ruling
+    (#1529) is still to come."""
     got = now.got
+    gone = got is None and now.book is not AudiobookState.UNREADABLE
+    key = ("partly" if now.left is not None else "analysed") if gone else "cli"
     return {
         "id": job.id,
         "title": job.name,
@@ -503,10 +507,10 @@ def _outside_row(s: Strings, job: Any, counted: CaptureCounts, now: _Now) -> dic
         "find": search_text(job.name, (), job.name),
         "meta": s("library.outside_meta", folder=str(job.folder)),
         "kind": PurePath(job.name).suffix.removeprefix(".").lower(),
-        "href": f"/documents/{job.id}/listen",
-        "state": "cli",
-        "chip": CHIPS["cli"],
-        "said": s("library.state_cli"),
+        "href": None if gone else f"/documents/{job.id}/listen",
+        "state": key,
+        "chip": CHIPS[key],
+        "said": _state_text(s, key, got, now.left),
         "audio": got is not None,
         "listened": None if got is None else _percent(got.fraction),
         "made": None,
@@ -617,10 +621,7 @@ def index(request: Request, state: State, books: Books, q: str = "") -> HTMLResp
         _library_row(state, s, document, _now(books, document.id), counted)
         for document in documents
     ]
-    rows += [
-        _outside_row(s, job, counted, _now(books, job.id, listed=True))
-        for job in state.config.outside
-    ]
+    rows += [_outside_row(s, job, counted, _now(books, job.id)) for job in state.config.outside]
     english = sum(f.size for f in download_plan().files if f.pack == ENGLISH)  # first run
     return _page(
         request,
@@ -1555,7 +1556,11 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         if not (made and made["missing"]):
             made = None  # nothing to generate (the read-along file gone): as before (#1069)
         problem = s(error.key, **error.values)
-        if made and error.key == "listen.missing":
+        # the person is told what to bring back: with the read-along file alone gone, no
+        # chapter's files are missing, even where chapters never made are offered
+        if book.readalong_gone:
+            problem = s("listen.readalong_missing", **error.values)
+        elif made and error.key == "listen.missing":
             problem = s("listen.chapters_missing", **error.values)
         return _page(
             request,

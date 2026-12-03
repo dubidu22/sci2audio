@@ -328,8 +328,9 @@ class Current:
 class ChapterStates:
     """Which of the document's chapters are made (#726): `made` those whose files the
     chapter record names and vouches for where the audiobook is, `coming` those the running
-    audio job is still to speak, `folder` where the audiobook is (a chapter added later
-    goes there too), `planned` every chapter the record has made or was asked for."""
+    audio job will still make (planned, and not yet made or taken as they are in this run),
+    `folder` where the audiobook is (a chapter added later goes there too), `planned` every
+    chapter the record has made or was asked for."""
 
     made: frozenset[int]
     coming: frozenset[int]
@@ -528,13 +529,16 @@ def _usable(folders: Iterable[Path | None]) -> list[Path]:
 
 class Judgement:
     """What a look at one document's audiobook says, with `running` true while an audio job
-    of the document runs. Nothing here touches the disk; every answer is worked out the
-    first time it is asked, so the chapter states hash the chapter files only then. No
-    field raises."""
+    of the document runs and `passed` the chapters that job reports made or taken as they
+    are so far in this run (its playable chapters), which it does not make again: a
+    chapter's file deleted after the job passed it stays gone until another job. Nothing
+    here touches the disk; every answer is worked out the first time it is asked, so the
+    chapter states hash the chapter files only then. No field raises."""
 
-    def __init__(self, look: Look, running: bool) -> None:
+    def __init__(self, look: Look, running: bool, passed: Iterable[int] = ()) -> None:
         self.look = look
         self.running = running
+        self.passed = frozenset(passed)
 
     # -- the new answers
 
@@ -678,7 +682,7 @@ class Judgement:
         )
         if not made:
             return None
-        coming = frozenset(record.planned) - made if self.running else frozenset()
+        coming = frozenset(record.planned) - made - self.passed if self.running else frozenset()
         planned = frozenset(c.index for c in record.chapters) | frozenset(record.planned)
         return ChapterStates(made, coming, folder, planned)
 
@@ -700,6 +704,27 @@ class Judgement:
         if states is None or len(states.made) >= len(states.planned):
             return None
         return len(states.made), len(states.planned)
+
+    @cached_property
+    def readalong_gone(self) -> bool:
+        """True while a finished book plays nothing because its read-along file alone is
+        missing from the folder named as the one its files are no longer in: every other
+        file its record names is there, and every chapter the chapter record made is still
+        vouched for. What is missing is then that file, not any chapter's."""
+        cause, record = self.cause, self.look.audio.record
+        if cause is None or cause.key != MISSING or not cause.folder or record is None:
+            return False
+        folder = Path(cause.folder)
+        if self.look.file(folder, record.readalong) is not None:
+            return False
+        if any(self.look.file(folder, name) is None for name in record.names - {record.readalong}):
+            return False
+        chapters = self.look.chapters
+        if chapters is None:
+            return True
+        states = self.chapter_states
+        made = frozenset() if states is None else states.made
+        return all(chapter.index in made for chapter in chapters.chapters if chapter.files)
 
     # -- how
 
@@ -887,9 +912,10 @@ class Judgement:
         return seen is not None and seen.size == size
 
 
-def judge(look: Look, running: bool = False) -> Judgement:
-    """What `look` says about the audiobook, with `running` true while its job runs."""
-    return Judgement(look, running)
+def judge(look: Look, running: bool = False, passed: Iterable[int] = ()) -> Judgement:
+    """What `look` says about the audiobook, with `running` true while its job runs and
+    `passed` the chapters that job reports made or taken so far (`Judgement`)."""
+    return Judgement(look, running, passed)
 
 
 # ---- the observation on the local file system ----------------------------------------------
@@ -1192,7 +1218,8 @@ class Audiobook(Judgement):
     the only folders it may be in (the candidate folders in order, or the one folder
     given), `made` the note of what an unfinished run makes it with: the web's, or for a
     command-line audiobook the run's own records' (`made_by_run`); None: no note, so no
-    book grows."""
+    book grows. `running` and `passed` say what the running job of the document has done,
+    as the caller knows it from that job (`Judgement`)."""
 
     def __init__(
         self,
@@ -1203,8 +1230,9 @@ class Audiobook(Judgement):
         disk: Disk,
         running: bool,
         made: Made | None = None,
+        passed: Iterable[int] = (),
     ) -> None:
-        super().__init__(_Observed(records, folders, disk, made), running)
+        super().__init__(_Observed(records, folders, disk, made), running, passed)
         self.document = document
         self.work = records.work
         self.folders = folders
