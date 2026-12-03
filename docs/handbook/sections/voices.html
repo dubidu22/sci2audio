@@ -1,0 +1,728 @@
+<header class="ch-head">
+  <h1>Voices and output files</h1>
+  <p class="lead">This is where the listening script becomes sound. The voices stage turns each sentence into a short WAV file; the output stage lays those files on one exact timeline, has ffmpeg encode the MP3s and the M4B from it, and writes the subtitles and the read-along file from the same timeline.</p>
+  <ul class="stats">
+    <li><b>29</b><span>voices</span></li>
+    <li><b>21</b><span>files in voices and output</span></li>
+    <li><b>4,227</b><span>lines</span></li>
+    <li><b>682 MB</b><span>both voice packs</span></li>
+    <li><b>244</b><span>unit test functions</span></li>
+  </ul>
+</header>
+
+<section class="sec" id="voices-picture">
+  <h2>In one picture</h2>
+  <ol class="flow">
+    <li><b>Utterance</b><span>A sentence, or one piece of a long sentence, from the text steps</span></li>
+    <li class="now"><b>Voice</b><span>Kokoro speaks it</span><code>voices/</code></li>
+    <li class="now"><b>Chunk WAV</b><span>16-bit mono, 24 kHz, in the job's cache</span><code>chunks/&lt;ab&gt;/&lt;key&gt;.wav</code></li>
+    <li class="now"><b>Timeline</b><span>Every chunk and pause placed to the sample</span><code>output/timeline.py</code></li>
+    <li class="now"><b>ffmpeg</b><span>Samples piped in, MP3 and M4B come out</span><code>output/ffmpeg.py</code></li>
+    <li><b>Your files</b><span>MP3 per chapter, M4B, subtitles, read-along</span></li>
+  </ol>
+  <aside class="callout plain"><h4>In plain words</h4><p>Digital sound is a long row of numbers. Each number, a <b>sample</b>, says how far the sound wave is pushed out at one instant. sci2audio's voice makes 24,000 samples per second (24 kHz), each stored as a 16-bit whole number, in one channel (mono). A <b>WAV</b> file is that row of samples with a small header in front.</p></aside>
+  <p>Two stages share this chapter. The <b>voices</b> stage (<code>src/sci2audio/voices/</code>) knows only text and sound: give it one utterance, it gives back audio. The <b>output</b> stage (<code>src/sci2audio/output/</code>) never sees the document at all. It gets a list of spoken chunks, where each chapter starts, the book's title and authors, and your settings, and from that it builds every file.</p>
+  <p>In between sits the app (see <a href="#architecture">the architecture chapter</a>), which decides which chunk gets which pause and keeps the cache of chunk files.</p>
+</section>
+
+<section class="sec" id="voices-why">
+  <h2>Why it exists</h2>
+  <div class="cards">
+    <article class="card"><h4>Any player, with chapters</h4><p>MP3 for simple players, M4B for audiobook apps. Both carry chapters you can jump to.</p><p class="where"><code>output/__init__.py</code></p></article>
+    <article class="card"><h4>Reading along in the browser</h4><p>The player highlights what is being read. That needs exact times per chunk and a pointer back into the document: the read-along file.</p><p class="where"><code>output/readalong.py</code></p></article>
+    <article class="card"><h4>Offline, free, legally clean</h4><p>The voice files come down once, after you agree, from pinned sources with known licences. Nothing else goes online.</p><p class="where"><code>voices/runtime.py</code></p></article>
+    <article class="card"><h4>German as well as English</h4><p>The kokoro library (version 0.9.4) has no German language code, so sci2audio builds the German pipeline itself.</p><p class="where"><code>voices/kokoro_german.py</code></p></article>
+    <article class="card"><h4>Abbreviations you can follow</h4><p>"NLP" spoken letter by letter can rush past. A separate speed for spelled letters slows only those sounds.</p><p class="where"><code>voices/letters.py</code></p></article>
+  </div>
+  <aside class="callout plain"><h4>In plain words</h4><p>The voice makes many small sound files. The output stage glues them together with the right silences, so the chapter marks and the highlighting land on exactly the right sample, and nothing ever leaves your computer except the one download you agree to.</p></aside>
+  <details class="more"><summary>The three locks that keep this area offline</summary>
+    <ul>
+      <li>Hugging Face's library is forced offline with <code>HF_HUB_OFFLINE=1</code> (<code>voices/runtime.py</code>).</li>
+      <li>ffmpeg may only open files and pipes: every input is opened with <code>-protocol_whitelist file,pipe</code> (<code>output/ffmpeg.py</code>).</li>
+      <li>The conformance suite blocks the network while an engine is built and while it speaks (<code>testing/voices.py</code>).</li>
+    </ul>
+  </details>
+</section>
+
+<section class="sec" id="voices-how">
+  <h2>How it works, step by step</h2>
+  <div class="stepper">
+    <article data-step="You agree to download">
+      <p>Before anything can be spoken, the voice files must be on disk. sci2audio shows you what it will fetch (files, sizes, hosts, licences) and waits for your yes.</p>
+      <p class="where"><code>_download</code> in <code>cli.py</code>; <code>POST /voices/download</code> in <code>web/api.py</code></p>
+    </article>
+    <article data-step="Files are fetched and checked">
+      <p>Each file streams into a <code>.part</code> file, is stopped if it grows past its listed size, and is checked against its sha256 fingerprint before it is renamed into place.</p>
+      <p class="where"><code>download_voice_files</code> and <code>_download_one</code> in <code>voices/download.py</code></p>
+    </article>
+    <article data-step="The engine is built">
+      <p>The app asks for an engine. It checks which language packs are installed (none at all raises <code>ModelNotFoundError</code>) and calls <code>prepare_environment</code>. Then it loads the pipeline for the job's language straight away, if that pack is there.</p>
+      <p><code>prepare_environment</code> sets <code>PYTORCH_ENABLE_MPS_FALLBACK=1</code> (let PyTorch fall back to the CPU where Apple's graphics chip lacks an operation), sets <code>HF_HUB_OFFLINE=1</code> (Hugging Face's library may not go online) and puts the spaCy folder at the end of Python's search path.</p>
+      <p class="where"><code>create_kokoro_engine</code> in <code>voices/kokoro_engine.py</code>; <code>kokoro_voice</code> in <code>app/voice.py</code></p>
+    </article>
+    <article data-step="A chunk gets its key">
+      <p>For each utterance the app computes a key from the text, the voice, the speeds and the engine's version. If a WAV with that key already exists, it is reused and nothing is spoken.</p>
+      <p class="where"><code>_one</code> in <code>app/audio.py</code>; the key in <code>app/chunks.py</code></p>
+    </article>
+    <article data-step="Kokoro speaks it">
+      <p>The session checks the request, picks the English, slowed-letters or German path, and returns raw float32 samples at 24,000 Hz.</p>
+      <p class="where"><code>KokoroSession.synthesize</code> in <code>voices/kokoro_engine.py</code></p>
+    </article>
+    <article data-step="It becomes a WAV">
+      <p>The float samples are turned into 16-bit integers and written as a mono WAV, first as <code>.part</code>, then renamed. The duration comes back as frames divided by the sample rate.</p>
+      <p class="where"><code>speak_to_wav</code> and <code>write_wav</code> in <code>voices/wav.py</code></p>
+    </article>
+    <article data-step="Chunks get pauses">
+      <p>The app gives every chunk a pause kind (paragraph, heading, sentence, clause, or at least a pause edit's) and groups the chunks into chapters. Chunks without audio are left out; their pause moves to the next one.</p>
+      <p class="where"><code>plan_audio</code> and <code>assemble</code> in <code>app/audio.py</code></p>
+    </article>
+    <article data-step="The timeline is laid out">
+      <p>Every chapter so far is placed on one axis counted in samples. Quiet edges are trimmed where a long sentence was cut.</p>
+      <p class="where"><code>plan_timeline</code> in <code>output/timeline.py</code></p>
+    </article>
+    <article data-step="Each chapter becomes an MP3">
+      <p>As soon as a chapter's audio is ready, its samples are piped into ffmpeg, which writes the chapter MP3. Its subtitles follow, and the read-along file is rewritten so the chapters made so far can already be played.</p>
+      <p class="where"><code>BookWriter.add</code> in <code>output/chapters.py</code></p>
+    </article>
+    <article data-step="The M4B is finished">
+      <p>At the end, the whole book is piped once more into ffmpeg, this time as AAC with one chapter mark per chapter. The read-along file is written a last time, now naming the M4B.</p>
+      <p class="where"><code>BookWriter.finish</code> and <code>_write_book</code> in <code>output/chapters.py</code></p>
+    </article>
+    <article data-step="Every file commits safely">
+      <p>No file appears half-written. Each is written as a hidden <code>.partial</code> file, recorded by the app, and only then moved to its real name.</p>
+      <p class="where"><code>_atomic</code> and <code>_commit</code> in <code>output/write.py</code></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" id="voices-ideas">
+  <h2>Key ideas</h2>
+  <div class="cards">
+    <article class="card"><h4>A small voice contract</h4><p>The app talks to any voice through two interfaces, <code>Engine</code> and <code>EngineSession</code>. Kokoro is the only engine behind them today.</p><p class="where"><code>voices/engine.py</code></p></article>
+    <article class="card"><h4>One pack per language</h4><p>The voices come as one download for English and one for German. A job needs only the pack of its own voice.</p><p class="where"><code>PACKS</code> in <code>voices/download.py</code></p></article>
+    <article class="card"><h4>Chunks are cached</h4><p>Each spoken piece is a WAV named by a fingerprint of everything that shapes its sound. Same input, same file, no second synthesis.</p><p class="where"><code>app/chunks.py</code></p></article>
+    <article class="card"><h4>Frames, not seconds</h4><p>All timing comes from counting WAV frames. The voice's own duration figure is never used for timing.</p><p class="where"><code>core/audio.py</code></p></article>
+    <article class="card"><h4>One timeline, many files</h4><p>MP3s, M4B, subtitles and the read-along file are all drawn from the same <code>Timeline</code> object, so they can never disagree.</p><p class="where"><code>output/timeline.py</code></p></article>
+    <article class="card"><h4>No temporary book WAV</h4><p>Samples are streamed straight into ffmpeg's input. Silence is written as zero samples on the fly.</p><p class="where"><code>output/write.py</code></p></article>
+  </div>
+</section>
+
+<section class="sec" id="voices-contract">
+  <h2>The voice contract</h2>
+  <div class="layers">
+    <div class="layer"><b>app</b><span><code>kokoro_voice(models_dir)</code> returns a <code>VoiceSource</code>; <code>_one</code> speaks a chunk</span></div>
+    <div class="layer"><b>speak_to_wav</b><span>Builds the request, writes the WAV</span></div>
+    <div class="layer group">
+      <div class="cell now"><b>Engine</b></div><div class="cell now"><b>EngineSession</b></div><div class="cell"><b>EngineError</b></div>
+    </div>
+    <div class="layer"><b>KokoroEngine, KokoroSession</b><span>The one adapter that fills the contract</span></div>
+    <div class="layer base"><b>kokoro, misaki, espeak-ng, PyTorch</b><span>Third-party libraries, loaded only when a voice is used</span></div>
+  </div>
+  <p>A <b>contract</b> here is a promise about shape: any voice engine that offers these methods and raises only these errors can be plugged in. The contract is two Python <code>Protocol</code>s (interfaces checked by shape, not by inheritance), copied from the MIT-licensed Abogen project with its notice kept.</p>
+  <div class="cols">
+    <div>
+      <h3>Engine</h3>
+      <ul>
+        <li><code>api_version</code>, today <code>"1.0"</code></li>
+        <li><code>createSession()</code></li>
+        <li><code>listVoices()</code></li>
+        <li><code>dispose()</code></li>
+      </ul>
+    </div>
+    <div>
+      <h3>EngineSession</h3>
+      <ul>
+        <li><code>synthesize(request)</code></li>
+        <li><code>dispose()</code></li>
+      </ul>
+    </div>
+  </div>
+  <h3>The only errors an engine may raise</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Error</th><th>What the app does</th></tr></thead>
+    <tbody>
+      <tr><td><code>EngineError</code> (the parent)</td><td>Marks that one chunk failed; the job goes on. Too many failures in a row (<code>FAILURES_IN_A_ROW</code>) stop the job.</td></tr>
+      <tr><td><code>ModelNotFoundError</code></td><td>Stops the job at once: no voice files.</td></tr>
+      <tr><td><code>ModelLoadError</code>, <code>NetworkError</code>, <code>InvalidInputError</code>, <code>ConfigurationError</code>, <code>CancelledError</code>, <code>InternalError</code></td><td>The other subclasses, all from <code>voices/errors.py</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>Abogen already had a working contract and Kokoro plugin of about 700 lines. sci2audio took those and left out Abogen's plugin framework <span class="chip">D-52</span>. A later ruling added a BCP 47 language tag (like <code>en-US</code>), the <code>PCM_FLOAT32</code> format, <code>VoiceInfo</code>, <code>api_version</code> and <code>listVoices()</code> <span class="chip">D-125</span>.</p></aside>
+  <details class="more"><summary>The conformance suite</summary>
+    <p><code>check_voice_engine(make_engine)</code> in <code>testing/voices.py</code> runs every contract check with the network blocked. A fake pipeline runs it in every pull request; the real Kokoro engine runs it in the nightly run. A new engine that passes it can be trusted to behave like Kokoro towards the app.</p>
+  </details>
+</section>
+
+<section class="sec" id="voices-languages">
+  <h2>Kokoro in English and German</h2>
+  <div class="tabs">
+    <article data-tab="English">
+      <ul class="bars" data-unit="voices">
+        <li data-v="11"><span>af: American, female</span></li>
+        <li data-v="9"><span>am: American, male</span></li>
+        <li data-v="4"><span>bf: British, female</span></li>
+        <li data-v="4"><span>bm: British, male</span></li>
+      </ul>
+      <p>Kokoro-82M is a small open speech model. It has 28 English voices; the default is <code>af_heart</code>. The two letters before the name give accent and gender. Internally <code>"a"</code> is US English and <code>"b"</code> British English.</p>
+      <p>A <b>pipeline</b> turns text into sounds and then into audio. Each English pipeline is a <code>KPipeline</code>, and all of them share one loaded <code>KModel</code> (the network weights). The misaki library turns English words into sounds, and it needs a small spaCy language model (a word analyser) for that. If the spaCy model is missing, sci2audio raises <code>ModelNotFoundError</code> before misaki could try to download it.</p>
+      <p class="where"><code>_kokoro_pipeline_factory</code> in <code>voices/kokoro_engine.py</code></p>
+    </article>
+    <article data-tab="German">
+      <p>There is one German voice, <code>dm_thorsten</code>: Kokoro-82M fine-tuned by Thorsten-Voice (epoch 5, pinned revision <code>734e593d</code>), with Apache-2.0 weights trained on CC0 data <span class="chip">D-467</span>. Since kokoro 0.9.4 has no German code, <code>"d"</code> is sci2audio's own.</p>
+      <ol class="flow">
+        <li><b>espeak-ng</b><span>Turns German text into sounds</span><code>EspeakG2P("de")</code></li>
+        <li class="now"><b>Map the sounds</b><span>Onto Kokoro's vocabulary</span><code>to_kokoro_phonemes</code></li>
+        <li class="now"><b>Split</b><span>At most 510 sounds per pass</span><code>split_phonemes</code></li>
+        <li><b>KModel</b><span>Speaks each part</span></li>
+      </ol>
+      <div class="scroll"><table class="grid pairs">
+        <thead><tr><th>Input</th><th>Result</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td class="p"><code>to_kokoro_phonemes("a [b] {c}", VOCAB)</code></td><td class="p"><code>"a b c"</code></td><td>Brackets <code>[]{}</code> are dropped</td></tr>
+          <tr><td class="p">an unknown symbol such as <code>ʀ</code></td><td class="p"><code>InvalidInputError</code></td><td>Never dropped silently</td></tr>
+          <tr><td class="p"><code>split_phonemes("aa, bbb cc dd", 9)</code></td><td class="p"><code>["aa,", "bbb cc dd"]</code></td><td>A comma beats a space</td></tr>
+          <tr><td class="p"><code>split_phonemes("abcdefghij", 4)</code></td><td class="p"><code>["abcd", "efgh", "ij"]</code></td><td>No break point: cut at the limit</td></tr>
+        </tbody>
+      </table></div>
+      <p>Short ü becomes <code>y</code>. Splits prefer sentence ends, then commas, then spaces. Before any pipeline is made, English or German, <code>hand_espeak_data()</code> checks espeak-ng's data folder, because espeak-ng ends the whole program with <code>exit(1)</code> when it dislikes the path.</p>
+      <details class="more"><summary>Why the German loader renames keys</summary>
+        <p>The fine-tuned checkpoint stores its weight-normalised layers under different names. Without renaming them in memory, kokoro would load with <code>strict=False</code>, skip those layers, and the voice would speak noise, as measured on 13 Nov 2026. The loader also checks that every weight loaded. The file on disk is never changed.</p>
+      </details>
+    </article>
+    <article data-tab="Spelled letters">
+      <div class="scroll"><table class="grid pairs">
+        <thead><tr><th>Word</th><th><code>capitals(word)</code></th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td class="p">GPUs</td><td class="p"><code>"GPU"</code></td><td>All capitals; a plural s is allowed and is not spelled</td></tr>
+          <tr><td class="p">RoBERTa</td><td class="p"><code>None</code></td><td>Mixes small and capital letters</td></tr>
+          <tr><td class="p">GPT-4</td><td class="p"><code>None</code></td><td>A hyphen and a digit: not letters only</td></tr>
+          <tr><td class="p">i.i.d.</td><td class="p"><code>None</code></td><td>Dots and small letters: not letters only</td></tr>
+        </tbody>
+      </table></div>
+      <p>A test feeds in misaki's tokens for "We use GPUs, NASA data and RoBERTa or LSTM." The slowed stretches of sound are <code>ʤˌipˌijˈuz</code> (G-P-U-s) and <code>ˌɛlˌɛstˌiˈɛm</code> (L-S-T-M). NASA is said as a word, so it is left alone.</p>
+      <p><code>letter_speed</code> is a speed for each sound (a list of numbers, one per sound), not one speed for the whole sentence. The app offers three paces (1.0, 0.7, 0.5); the contract accepts 0.25 to 1.0 <span class="chip">D-554</span> <span class="chip">#295</span>.</p>
+      <details class="more"><summary>The per-sound speeds, worked through</summary>
+        <p><code>per_sound("ab c b", vocab, [(1,2),(5,6)], 1.2, 0.5)</code> returns <code>[1.2, 1.2, 0.6, 1.2, 1.2, 0.6, 1.2]</code>. The "c" is not in the vocabulary and is dropped. The first and last values belong to the padding tokens. The two slowed letters run at 1.2 times 0.5, which is 0.6.</p>
+      </details>
+    </article>
+  </div>
+  <aside class="callout example"><h4>Example</h4><p>The voice preview reads: "This is how this voice reads your text. The results in the second table were measured over three years." The German preview reads: "So liest diese Stimme Ihren Text vor. Die Ergebnisse der zweiten Tabelle wurden über drei Jahre gemessen." Any other language gets the English sentence.</p></aside>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>The voice is chosen by the job's language: your chosen voice if it speaks that language, otherwise that language's default, <code>af_heart</code> or <code>dm_thorsten</code> <span class="chip">D-469</span>. The voice layer never rewrites text; numbers are the text steps' job, and espeak-ng reads any digits left <span class="chip">D-470</span>.</p></aside>
+</section>
+
+<section class="sec" id="voices-download">
+  <h2>The voice download</h2>
+  <ol class="flow down">
+    <li><b>You see the plan</b><span>Files, sizes, hosts, the servers they redirect to, licences</span><code>describe_download</code> (CLI) or <code>GET /voices</code> (web)</li>
+    <li><b>You agree</b><span>CLI: <code>Download about {size} now? [y/N]</code>. Web: consent plus a matching plan digest, else 422 or 409</span></li>
+    <li class="now"><b>Skip what is already there</b><span>Right size and right sha256, or for the spaCy wheel its unpacked <code>RECORD</code> file</span></li>
+    <li class="now"><b>Stream into <code>&lt;name&gt;.part</code></b><span>Timeouts 15 s to connect, 60 s between chunks; stops if more bytes arrive than listed</span></li>
+    <li class="now"><b>Check the sha256</b><span>A wrong fingerprint stops the download with a <code>DownloadError</code>; the <code>.part</code> file is deleted, files finished before it stay</span></li>
+    <li><b>Move into place</b><span><code>os.replace</code>, or unpack the spaCy wheel into a folder beside the target, then rename</span></li>
+  </ol>
+  <p>This is the only network call in this whole area, and you start it. A <b>sha256</b> is a fingerprint of a file's bytes: if a single byte differs, the fingerprint differs. Every file is pinned by revision and sha256 and comes from huggingface.co or github.com, both of which redirect to their own download servers.</p>
+  <h3>How much it fetches</h3>
+  <ul class="bars" data-unit="bytes">
+    <li data-v="354676526"><span>English: 31 files</span></li>
+    <li data-v="327757383"><span>German: 3 files</span></li>
+    <li data-v="682433909"><span>Both packs: 34 files</span></li>
+  </ul>
+  <p>English is the Kokoro config and weights, 28 voice files and the spaCy wheel. German is three files, one of them a <code>config.json</code> byte-identical to the English one.</p>
+  <h3>Where the files land</h3>
+  <pre class="tree">models/                              platformdirs user data folder, D-164
+├── kokoro-82m/&lt;rev&gt;/…                 English model and voices
+├── spacy/en_core_web_sm-3.8.0/        English language model
+└── kokoro-82m-de-thorsten/&lt;rev&gt;/…     German voice
+</pre>
+  <div class="cols">
+    <div>
+      <h3>From the command line</h3>
+      <p>The plan is printed to stderr. <code>--yes</code> agrees in advance; <code>--language</code> picks the packs.</p>
+    </div>
+    <div>
+      <h3>From the interface</h3>
+      <p>The web download passes no languages, so it fetches every missing pack.</p>
+    </div>
+  </div>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p><code>HF_HUB_OFFLINE=1</code> stays set even while the voices download. That is fine: the download does not use Hugging Face's library but fetches with <code>requests</code> directly. spaCy's own auto-download is blocked before it can run.</p></aside>
+  <details class="more"><summary>What can go wrong while fetching</summary>
+    <ul>
+      <li>A full disk or a vanished folder becomes a <code>DownloadError</code> with a plain message (<code>_disk_error</code>).</li>
+      <li><code>_unpack_wheel</code> refuses paths that are absolute, contain <code>..</code> or contain a backslash, so a bad archive cannot write outside its folder.</li>
+      <li>Data is read in 1 MiB blocks.</li>
+      <li>The plan itself (<code>download_plan</code>) does not list the redirect hosts. The CLI (<code>REDIRECT_HOSTS</code>) and the web (<code>plan_hosts</code>) add them so you see every host.</li>
+    </ul>
+  </details>
+</section>
+
+<section class="sec" id="voices-chunk">
+  <h2>How an utterance becomes audio</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 410" role="img" aria-label="From the app's chunk call through speak_to_wav and the Kokoro session, branching into English, slowed English and German pipelines, then float audio, a 16-bit WAV, and the chunk file">
+      <rect class="box" x="20" y="30" width="170" height="56" rx="4"/>
+      <text class="t b" x="105" y="54" text-anchor="middle">app: _one</text>
+      <text class="t s" x="105" y="74" text-anchor="middle">reuse if cached</text>
+      <rect class="box" x="250" y="30" width="200" height="56" rx="4"/>
+      <text class="t b" x="350" y="54" text-anchor="middle">speak_to_wav</text>
+      <text class="t s" x="350" y="74" text-anchor="middle">builds the request</text>
+      <rect class="box hl" x="510" y="30" width="270" height="56" rx="4"/>
+      <text class="t b" x="645" y="54" text-anchor="middle">KokoroSession.synthesize</text>
+      <text class="t s" x="645" y="74" text-anchor="middle">checks text, voice, speeds</text>
+      <path class="line arrow" d="M190 58 H250"/>
+      <path class="line arrow" d="M450 58 H510"/>
+      <rect class="box dash" x="20" y="150" width="170" height="56" rx="4"/>
+      <text class="t b" x="105" y="174" text-anchor="middle">cached WAV</text>
+      <text class="t s" x="105" y="194" text-anchor="middle">duration read back</text>
+      <path class="line dash arrow" d="M105 86 V150"/>
+      <rect class="box" x="230" y="150" width="170" height="56" rx="4"/>
+      <text class="t b" x="315" y="174" text-anchor="middle">English</text>
+      <text class="t s" x="315" y="194" text-anchor="middle">KPipeline, a or b</text>
+      <rect class="box" x="420" y="150" width="170" height="56" rx="4"/>
+      <text class="t b" x="505" y="174" text-anchor="middle">English, slowed</text>
+      <text class="t s" x="505" y="194" text-anchor="middle">letter_speed below 1</text>
+      <rect class="box" x="610" y="150" width="170" height="56" rx="4"/>
+      <text class="t b" x="695" y="174" text-anchor="middle">German</text>
+      <text class="t s" x="695" y="194" text-anchor="middle">german_pipeline, d</text>
+      <path class="line arrow" d="M600 86 L330 148"/>
+      <path class="line arrow" d="M645 86 L515 148"/>
+      <path class="line arrow" d="M690 86 L695 148"/>
+      <rect class="box tint" x="230" y="250" width="550" height="56" rx="4"/>
+      <text class="t b" x="505" y="274" text-anchor="middle">SynthesizedAudio</text>
+      <text class="t s" x="505" y="294" text-anchor="middle">float32 samples at 24,000 Hz</text>
+      <path class="line arrow" d="M315 206 V250"/>
+      <path class="line arrow" d="M505 206 V250"/>
+      <path class="line arrow" d="M695 206 V250"/>
+      <rect class="box" x="230" y="340" width="260" height="56" rx="4"/>
+      <text class="t b" x="360" y="364" text-anchor="middle">write_wav</text>
+      <text class="t s" x="360" y="384" text-anchor="middle">16-bit, .part, then rename</text>
+      <rect class="box hl" x="530" y="340" width="250" height="56" rx="4"/>
+      <text class="t m" x="655" y="373" text-anchor="middle">chunks/ab/ab….wav</text>
+      <path class="line arrow" d="M360 306 V340"/>
+      <path class="line arrow" d="M490 368 H530"/>
+    </svg>
+    <figcaption>One utterance, one WAV. A cache hit takes the dashed path and skips everything else; a new chunk goes through the session, which picks one of three paths.</figcaption>
+  </figure>
+  <p>The app first looks for a WAV it already has, from earlier in this run or from the cache. Only for a new chunk does it call <code>speak_to_wav(session, text, voice_id, path, speed=…, letter_speed=…)</code>. That builds the request, here exactly as in <code>voices/wav.py</code>:</p>
+  <pre class="code"><code>parameters: dict[str, float] = {"speed": speed}
+if letter_speed != 1.0:
+    parameters["letter_speed"] = letter_speed
+result = session.synthesize(
+    SynthesisRequest(
+        text=text,
+        voice=VoiceSelection(source="builtin", key=voice_id),
+        parameters=ParameterValues(parameters),
+        format=PCM_FLOAT32,
+    )
+)</code></pre>
+  <p>Leaving <code>letter_speed</code> out at 1.0 makes the request identical to the one from before slowed letters existed.</p>
+  <h3>What the session checks</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Check</th><th>Allowed</th></tr></thead>
+    <tbody>
+      <tr><td>Session</td><td>Not disposed</td></tr>
+      <tr><td>Text</td><td>Not empty</td></tr>
+      <tr><td>Format</td><td><code>PCM_FLOAT32</code></td></tr>
+      <tr><td>Voice</td><td>One the engine knows</td></tr>
+      <tr><td>speed</td><td class="num">0.5 to 2.0</td></tr>
+      <tr><td>letter_speed</td><td class="num">0.25 to 1.0</td></tr>
+    </tbody>
+  </table></div>
+  <p>When <code>letter_speed</code> is 1.0 the plain Kokoro path runs, so the audio stays exactly as it was before slowed letters existed. The device is chosen by <code>_pick_device</code>: MPS (Apple's graphics chip), else CUDA (an Nvidia graphics card), else the CPU.</p>
+  <h3>From float to 16-bit</h3>
+  <p>Engines hand back <code>PCM_FLOAT32</code>: raw samples as decimal numbers between −1 and 1. Output accepts only 16-bit mono WAV <span class="chip">D-117</span>, so <code>to_pcm16</code> converts:</p>
+  <ol class="flow">
+    <li><b>Clean</b><span>NaN becomes 0, infinities become the extremes</span></li>
+    <li><b>Clip</b><span>To −1..1</span></li>
+    <li><b>Scale</b><span>Times 32767, rounded, stored as <code>&lt;i2</code></span></li>
+    <li class="now"><b>Write</b><span><code>&lt;name&gt;.part</code>, then rename</span></li>
+  </ol>
+  <h3>The chunk key</h3>
+  <p>The file's name is a sha256 of these fields, written as canonical JSON (keys sorted, no spaces, so the same fields always give the same text). The file sits at <code>chunks/&lt;key[:2]&gt;/&lt;key&gt;.wav</code>: the first two characters of the key name its subfolder.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Field</th><th>Why it is in the key</th></tr></thead>
+    <tbody>
+      <tr><td>key format (<code>KEY_FORMAT = 1</code>)</td><td>Raised when something new starts to change the sound, so old files stop matching</td></tr>
+      <tr><td>engine and engine version, per voice</td><td>A new model makes new audio; German has its own version <span class="chip">D-471</span></td></tr>
+      <tr><td>voice, speed, text</td><td>What you hear</td></tr>
+      <tr><td>letter_speed, only when not 1.0</td><td>So existing chunks stay valid at the default</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="sec" id="voices-timeline">
+  <h2>The audio timeline</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 350" role="img" aria-label="A horizontal bar of chunks and pauses across two chapters, with the files drawn from it below">
+      <text class="t b" x="290" y="30" text-anchor="middle">Chapter 1</text>
+      <path class="line thin" d="M20 45 H558"/>
+      <text class="t b" x="672" y="30" text-anchor="middle">Chapter 2</text>
+      <path class="line thin" d="M572 45 H780"/>
+      <rect class="box soft" x="20" y="90" width="100" height="44"/>
+      <text class="t" x="70" y="109" text-anchor="middle">2.0 s</text>
+      <text class="t s" x="70" y="126" text-anchor="middle">chapter pause</text>
+      <rect class="box" x="120" y="90" width="80" height="44"/>
+      <text class="t" x="160" y="109" text-anchor="middle">chunk 0</text>
+      <text class="t s" x="160" y="126" text-anchor="middle">a heading</text>
+      <rect class="box soft" x="200" y="90" width="50" height="44"/>
+      <text class="t s" x="225" y="80" text-anchor="middle">1.0 s</text>
+      <rect class="box" x="250" y="90" width="90" height="44"/>
+      <text class="t" x="295" y="117" text-anchor="middle">chunk 1</text>
+      <rect class="box soft" x="340" y="90" width="25" height="44"/>
+      <text class="t s" x="352" y="80" text-anchor="middle">0.3 s</text>
+      <rect class="box" x="365" y="90" width="90" height="44"/>
+      <text class="t" x="410" y="117" text-anchor="middle">chunk 2</text>
+      <rect class="box hl" x="455" y="90" width="20" height="44"/>
+      <text class="t s" x="465" y="80" text-anchor="middle">0.25 s</text>
+      <rect class="box" x="475" y="90" width="90" height="44"/>
+      <text class="t" x="520" y="109" text-anchor="middle">chunk 3</text>
+      <text class="t s" x="520" y="126" text-anchor="middle">joins</text>
+      <rect class="box soft" x="565" y="90" width="100" height="44"/>
+      <text class="t" x="615" y="109" text-anchor="middle">2.0 s</text>
+      <text class="t s" x="615" y="126" text-anchor="middle">chapter pause</text>
+      <rect class="box" x="665" y="90" width="115" height="44"/>
+      <text class="t" x="722" y="117" text-anchor="middle">chunk 4</text>
+      <path class="line arrow" d="M20 150 H780"/>
+      <text class="t s" x="20" y="170">0</text>
+      <text class="t m s" x="565" y="170" text-anchor="middle">ChapterRange.start</text>
+      <text class="t m s" x="780" y="170" text-anchor="end">Timeline.total</text>
+      <path class="line arrow" d="M105 180 V210"/>
+      <path class="line arrow" d="M315 180 V210"/>
+      <path class="line arrow" d="M520 180 V210"/>
+      <path class="line arrow" d="M702 180 V210"/>
+      <rect class="box" x="20" y="212" width="170" height="50" rx="4"/>
+      <text class="t b" x="105" y="233" text-anchor="middle">chapter 1 MP3</text>
+      <text class="t s" x="105" y="252" text-anchor="middle">one file per chapter</text>
+      <rect class="box" x="215" y="212" width="200" height="50" rx="4"/>
+      <text class="t b" x="315" y="233" text-anchor="middle">read-along file</text>
+      <text class="t s" x="315" y="252" text-anchor="middle">start, end per chunk</text>
+      <rect class="box" x="440" y="212" width="160" height="50" rx="4"/>
+      <text class="t b" x="520" y="233" text-anchor="middle">subtitle cues</text>
+      <text class="t s" x="520" y="252" text-anchor="middle">one chunk at most</text>
+      <rect class="box" x="625" y="212" width="155" height="50" rx="4"/>
+      <text class="t b" x="702" y="233" text-anchor="middle">chapter 2 MP3</text>
+      <text class="t s" x="702" y="252" text-anchor="middle">one file per chapter</text>
+      <rect class="box tint" x="20" y="290" width="760" height="44" rx="4"/>
+      <text class="t" x="400" y="317" text-anchor="middle">the M4B: one AAC file, one [CHAPTER] mark per chapter range</text>
+    </svg>
+    <figcaption>Not to scale. Every pause is a run of zero samples: 1.0 s after the heading, 0.3 s between sentences, and the yellow 0.25 s clause pause is where a long sentence was cut and the quiet edges on both sides are trimmed. Every file below is drawn from this one timeline.</figcaption>
+  </figure>
+  <p>A <b>timeline</b> is a pure layout: it decides where each chunk and each pause sits, counted in samples, before any sound is written. <code>Placed(chapter, pause_start, start, end)</code> records one chunk; <code>ChapterRange(index, title, start, end, first, stop)</code> one chapter; <code>Timeline(rate, chunks, chapters)</code> holds both and knows the <code>total</code>.</p>
+  <h3>The pauses</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Pause kind</th><th>When</th><th class="num">Default, seconds</th></tr></thead>
+    <tbody>
+      <tr><td><code>NONE</code></td><td>No pause</td><td class="num">0</td></tr>
+      <tr><td><code>CLAUSE</code></td><td>The next piece of a cut sentence</td><td class="num">0.25</td></tr>
+      <tr><td><code>SENTENCE</code></td><td>The usual case</td><td class="num">0.3</td></tr>
+      <tr><td><code>PAUSE_EDIT</code></td><td>At least this after a <code>pause</code> edit</td><td class="num">0.5</td></tr>
+      <tr><td><code>PARAGRAPH</code></td><td>A new paragraph</td><td class="num">0.6</td></tr>
+      <tr><td><code>HEADING</code></td><td>After a heading</td><td class="num">1.0</td></tr>
+      <tr><td>chapter pause</td><td>A chapter's first chunk, always</td><td class="num">2.0</td></tr>
+    </tbody>
+  </table></div>
+  <p>The six <code>Pause</code> kinds are listed weakest first; the chapter pause is a setting of its own, not a kind. When two kinds meet, <code>Pause.strongest</code> picks the later one in this order. Each pause can be set between 0 and 60 s.</p>
+  <aside class="callout example"><h4>Example</h4><p>A test places four chunks of 100, 200, 300 and 400 frames at 24 kHz, with chapters starting at chunks 0 and 3. The first chunk lands at <code>(pause_start, start, end) = (0, 48000, 48100)</code>: a 2 s chapter pause of 48,000 samples, then 100 samples of speech. A heading pause adds 24,000 samples, a <code>NONE</code> pause adds 0. The chunk that opens chapter 2 is marked <code>PARAGRAPH</code> but still gets the chapter pause.</p></aside>
+  <h3>The clause join</h3>
+  <p>When the text steps cut a long sentence, the next piece gets <code>Pause.CLAUSE</code> and <code>continues=True</code> <span class="chip">#480</span>. Output then trims the quiet edges on both sides of the cut so the pieces sound joined, and the read-along file marks the piece <code>"joins": true</code>. The 0.25 s lies between Kokoro's measured German comma pause (0.10 to 0.20 s) and its English one (0.23 to 0.49 s).</p>
+  <details class="more"><summary>The edge-trim numbers</summary>
+    <div class="scroll"><table class="grid">
+      <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td>Step</td><td>10 ms</td></tr>
+        <tr><td>Counts as quiet</td><td>−45 dB under the chunk's peak</td></tr>
+        <tr><td>Always kept</td><td>30 ms</td></tr>
+        <tr><td>Most cut per side</td><td>0.8 s</td></tr>
+      </tbody>
+    </table></div>
+    <p>The chunk files themselves are never changed. Trimming happens only while the samples stream to ffmpeg (<code>edge_trim</code> in <code>output/wav.py</code>).</p>
+  </details>
+</section>
+
+<section class="sec" id="voices-ffmpeg">
+  <h2>MP3 and M4B through ffmpeg</h2>
+  <ol class="flow down">
+    <li><b>BookWriter starts</b><span>Fixes every file name, refuses existing targets unless overwrite is set or they are kept, removes leftover <code>.partial</code> files, deletes the old read-along file</span><code>BookWriter.__init__</code></li>
+    <li class="now"><b>add(number, spoken), per chapter</b><span>Read WAV headers (one sample rate), trim joins, place on the timeline, pipe into ffmpeg for the chapter MP3, write its subtitles, rewrite the read-along file (when MP3s are made)</span><code>BookWriter.add</code></li>
+    <li class="now"><b>finish()</b><span>ffmetadata with one <code>[CHAPTER]</code> each, AAC in the <code>ipod</code> muxer with <code>+faststart</code>, book subtitles, final read-along file</span><code>BookWriter.finish</code></li>
+    <li class="ghost"><b>Whole-book file, on request</b><span>One M4B, byte for byte the same, or one MP3 with ID3 <code>CHAP</code> and <code>CTOC</code> frames</span><code>write_book_file</code></li>
+  </ol>
+  <p><b>AAC</b> is the compressed audio inside an M4B. A <b>muxer</b> is the part of ffmpeg that packs audio into a container file; the <code>ipod</code> muxer makes the M4B, and <code>+faststart</code> puts its index at the front so a player can start without reading the whole file. <b>ID3</b> is the tag format of MP3 files; its <code>CHAP</code> frames hold chapters and its <code>CTOC</code> frame lists them. The app asks for the whole-book file from <code>app/book.py</code> <span class="chip">#725</span>.</p>
+  <p><b>ffmpeg</b> is the standard command-line program for encoding audio. sci2audio never writes a temporary WAV of the book: it pipes raw 16-bit samples (<code>s16le</code>) into ffmpeg's input, once per chapter for the MP3s and once for the whole M4B. The book is therefore encoded twice, as MP3 and as AAC, and a third time if you ask for a whole-book file.</p>
+  <div class="cols">
+    <div>
+      <h3>Finding ffmpeg</h3>
+      <p><code>find_ffmpeg()</code> uses the copy shipped in the imageio-ffmpeg wheel, falls back to an <code>ffmpeg</code> on your PATH, and raises <code>FfmpegNotFoundError</code> with neither. The installers ship their own audio-only build and point <code>IMAGEIO_FFMPEG_EXE</code> at it.</p>
+    </div>
+    <div>
+      <h3>Running ffmpeg</h3>
+      <p><code>Ffmpeg.run</code> runs it quietly (<code>-hide_banner -nostats -loglevel error</code>, no window on Windows), sends its output to temporary files, and on failure raises <code>FfmpegError</code> with the last 12 lines of its error output. Progress counts the samples fed so far <span class="chip">#1061</span>.</p>
+    </div>
+  </div>
+  <h3>Chapter marks: the ffmetadata file</h3>
+  <p>ffmpeg learns the chapters from a small text file. This one is from a test: one chapter titled "One = 1" that ends at sample 48,100. The second line stands for the book's tag lines, each left out when empty.</p>
+  <pre class="code"><code>;FFMETADATA1
+…the tags title, album, artist, genre, comment…
+[CHAPTER]
+TIMEBASE=1/24000
+START=0
+END=48100
+title=One \= 1</code></pre>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Line</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>TIMEBASE=1/24000</code></td><td>The unit of START and END: one sample at 24 kHz. Marks are exact to the sample.</td></tr>
+      <tr><td><code>START</code>, <code>END</code></td><td>The chapter range from the timeline.</td></tr>
+      <tr><td><code>title=One \= 1</code></td><td>The title "One = 1", with the <code>=</code> escaped. <code>_escape</code> puts a backslash before <code>\</code>, <code>=</code>, <code>;</code> and <code>#</code> and turns line breaks into spaces: in Python notation, <code>_escape("a=b;c#d\\e\nf")</code> gives <code>"a\\=b\\;c\\#d\\\\e f"</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>The tags in the audio files</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Tag</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td><code>comment</code></td><td>"AI-generated audio: text-to-speech made with sci2audio &lt;version&gt;." (<code>AI_LABEL</code>)</td></tr>
+      <tr><td><code>genre</code></td><td>"Audiobook"</td></tr>
+      <tr><td>language</td><td>ISO 639-2: <code>eng</code>, <code>deu</code>, …, else <code>und</code></td></tr>
+      <tr><td><code>title</code>, <code>track</code></td><td>On each chapter MP3: the chapter's title and <code>n/count</code></td></tr>
+      <tr><td>cover</td><td>Attached as <code>attached_pic</code>; must be JPEG or PNG, checked by its first bytes</td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>Chunk audio is 16-bit mono WAV with one sample rate per job, timing comes from frame counts, and samples stream into ffmpeg with no temporary WAV. That is what makes chapter marks and the read-along exact to the sample <span class="chip">D-117</span>.</p></aside>
+</section>
+
+<section class="sec" id="voices-names">
+  <h2>File names and safe writing</h2>
+  <pre class="tree">your output folder/
+├── Book - 03 Results.mp3       one MP3 per chapter (here chapter 3 of 9)
+├── Book - 03 Results.srt       its subtitles, if turned on
+├── Book - 03 Results.vtt
+├── Book.m4b                    the whole book with chapter marks
+├── Book.srt                    the book's subtitles, if turned on
+├── Book.vtt
+└── Book.readalong.json         written last
+</pre>
+  <p>Chapter numbers have at least two digits and are padded to the chapter count. A chapter is numbered by its place in the book, so its file name and track number stay the same when chapters are added later <span class="chip">#726</span> <span class="chip">D-903</span>.</p>
+  <div class="scroll"><table class="grid pairs">
+    <thead><tr><th>Input</th><th>File name</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td class="p"><code>book_name('What? A "test": a/b\\c|d*e&lt;f&gt;')</code></td><td class="p"><code>"What A test a b c d e f"</code></td><td>Forbidden characters become spaces; runs of spaces become one</td></tr>
+      <tr><td class="p"><code>"CON"</code></td><td class="p"><code>"_CON"</code></td><td>A name Windows reserves</td></tr>
+      <tr><td class="p"><code>"???"</code></td><td class="p"><code>"audiobook"</code></td><td>Nothing left: a fallback</td></tr>
+      <tr><td class="p"><code>chapter_file("Book", 3, 9, "Results")</code></td><td class="p"><code>"Book - 03 Results.mp3"</code></td><td>At least two digits</td></tr>
+      <tr><td class="p"><code>chapter_file("Book", 7, 120, "?")</code></td><td class="p"><code>"Book - 007 chapter.mp3"</code></td><td>Padded for 120 chapters; a title with nothing left becomes "chapter"</td></tr>
+    </tbody>
+  </table></div>
+  <p>A whole-book file is <code>&lt;book&gt;.m4b</code> or <code>&lt;book&gt;.mp3</code>, or <code>&lt;book&gt; (partial).m4b</code> or <code>.mp3</code> when only some chapters are in it.</p>
+  <h3>How a file is committed</h3>
+  <ol class="flow">
+    <li><b>Write</b><span><code>.&lt;name&gt;.partial</code></span></li>
+    <li class="now"><b>Vouch</b><span>The app records target, size and sha256</span></li>
+    <li><b>Commit</b><span>Link or rename to the real name</span></li>
+  </ol>
+  <p>A <b>vouch</b> is a callback fired before each rename, so the app records a file before it appears. A killed job then never leaves a whole file that its record does not name <span class="chip">#723</span>.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Case</th><th>How the file is committed</th></tr></thead>
+    <tbody>
+      <tr><td>Overwrite on</td><td><code>os.replace</code></td></tr>
+      <tr><td>Overwrite off, Windows</td><td><code>os.rename</code>, which refuses an existing target</td></tr>
+      <tr><td>Overwrite off, elsewhere</td><td><code>os.link</code>, which refuses an existing target; then the partial file is removed</td></tr>
+      <tr><td>No hard links (FAT, some network drives)</td><td>Check the target does not exist, then rename</td></tr>
+    </tbody>
+  </table></div>
+  <details class="more"><summary>Names on Apple's file system</summary>
+    <p>APFS may refuse characters newer than its Unicode table. Such a name is first tried on the folder; if refused, it is made again from Unicode 3.2 characters only <span class="chip">#493</span> (<code>output/names.py</code>).</p>
+  </details>
+</section>
+
+<section class="sec" id="voices-readalong">
+  <h2>Subtitles and the read-along file</h2>
+  <div class="cols">
+    <div>
+      <h3>SRT</h3>
+      <pre class="code"><code>1
+00:00:00,000 --&gt; 00:00:01,500
+One.
+
+2
+01:02:03,004 --&gt; 100:00:00,000
+Two
+lines.</code></pre>
+    </div>
+    <div>
+      <h3>Read-along chunk</h3>
+      <pre class="code"><code>{"chapter": 0, "start": 2.0, "end": 2.1,
+ "block": 0, "start_char": 0, "end_char": 1}</code></pre>
+      <p>A first chunk of 2,400 frames after the 2 s chapter pause: it starts at 2.0 s and ends 0.1 s later.</p>
+    </div>
+  </div>
+  <p><b>Subtitles</b> (SRT and WebVTT) are off by default. They come from the same timeline as the read-along file; a cue never spans two chunks, and pauses get no cue <span class="chip">D-606</span> <span class="chip">#214</span>. A cue holds at most 2 lines of 42 characters. A chunk's time is shared out by character count.</p>
+  <div class="scroll"><table class="grid pairs">
+    <thead><tr><th>Text</th><th>In the subtitle</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td class="p"><code>x --&gt; y</code> in SRT</td><td class="p"><code>x -&gt; y</code></td><td>The arrow would end the timing line</td></tr>
+      <tr><td class="p"><code>a &lt; b &amp; c &gt; d</code> in VTT</td><td class="p"><code>a &amp;lt; b &amp;amp; c &amp;gt; d</code></td><td>VTT is close to HTML</td></tr>
+      <tr><td class="p"><code>x --&gt; y</code> in VTT</td><td class="p"><code>x --&amp;gt; y</code></td><td>Same reason</td></tr>
+      <tr><td class="p">Alpha beta gamma delta epsilon zeta eta theta; iota kappa lambda, mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega</td><td class="p">first cue: "Alpha beta gamma delta" / "epsilon zeta eta theta;"</td><td>A semicolon wins over a later comma</td></tr>
+    </tbody>
+  </table></div>
+  <h3>The read-along file</h3>
+  <p>It ties every stretch of audio back to the original characters, so the browser player can highlight what is being read (see <a href="#interface">the interface chapter</a>).</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Part</th><th>Fields</th></tr></thead>
+    <tbody>
+      <tr><td>Top level</td><td><code>format</code> (<code>"sci2audio-readalong"</code>), <code>version</code> (1), <code>sample_rate</code>, <code>duration</code>, <code>m4b</code></td></tr>
+      <tr><td><code>chapters</code></td><td>Each with <code>title</code>, <code>mp3</code>, <code>start</code>, <code>end</code>, <code>first_chunk</code></td></tr>
+      <tr><td><code>chunks</code></td><td>Each with <code>chapter</code>, <code>start</code>, <code>end</code>, <code>block</code>, <code>start_char</code>, <code>end_char</code>, and <code>joins</code> when it continues a cut sentence. <code>block</code> and the two character positions point back into the document.</td></tr>
+      <tr><td>Form</td><td>Times in seconds, rounded to 3 decimals. Compact JSON, non-ASCII characters kept as they are, a final newline.</td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>The read-along file is written last on purpose: its existence vouches that every audio file it names is complete. A new run deletes the old one first. During a run it is rewritten after each chapter, with <code>m4b</code> set to <code>null</code>, but only when MP3s are made: without MP3s nothing is playable before the M4B.</p></aside>
+  <details class="more"><summary>The 45 ms caveat</summary>
+    <p>Read-along times assume a gapless decode. A player that ignores the AAC edit list or the LAME header (the bits that tell a decoder to skip the encoder's start-up padding) is about 45 ms late (<code>docs/readalong-format.md</code>).</p>
+  </details>
+</section>
+
+<section class="sec" id="voices-data">
+  <h2>The data it handles</h2>
+  <div class="cards two">
+    <article class="card"><h4>AudioChunk</h4><p><code>AudioChunk(span, file, duration)</code>. <code>file</code> is a relative forward-slash path inside the job folder, no <code>..</code>, no drive. <code>duration</code> is the voice's own figure, used for progress, estimates and the fingerprint, never for timing.</p><p class="where"><code>core/audio.py</code></p></article>
+    <article class="card"><h4>Spoken and Chapter</h4><p><code>Spoken(chunk, pause=Pause.SENTENCE, text="", continues=False)</code>; <code>Chapter(title, first)</code>, where <code>first</code> is the index of its first chunk.</p><p class="where"><code>output/model.py</code></p></article>
+    <article class="card"><h4>BookInfo</h4><p><code>BookInfo(title, authors=(), language="en", cover=None)</code>. The cover is checked to be JPEG or PNG.</p><p class="where"><code>output/model.py</code></p></article>
+    <article class="card"><h4>OutputSettings</h4><p>The six pauses; <code>mp3=True</code>, <code>m4b=True</code>, <code>mp3_bitrate="64k"</code>, <code>aac_bitrate="64k"</code>, <code>subtitles=False</code>. Bitrates from <code>8k</code> to <code>320k</code>; at least one of MP3 and M4B.</p><p class="where"><code>output/model.py</code></p></article>
+    <article class="card"><h4>Written</h4><p><code>Written(m4b, mp3s, readalong, subtitles=())</code>: what <code>finish()</code> hands back.</p><p class="where"><code>output/model.py</code></p></article>
+    <article class="card"><h4>RemoteFile and DownloadPlan</h4><p><code>RemoteFile(url, target, size, sha256, licence, unpack=False, pack="en")</code>; <code>DownloadPlan(files, total_bytes, licences)</code>.</p><p class="where"><code>voices/download.py</code></p></article>
+  </div>
+  <details class="more"><summary>The voice side's value objects</summary>
+    <ul>
+      <li><code>SynthesizedAudio(data, format, duration, sample_rate, segments)</code>, where each segment carries graphemes, audio, sample rate and <code>TokenTiming(text, whitespace, start, end)</code> tokens.</li>
+      <li><code>EngineConfig(device="auto", language="en-US")</code>; <code>VoiceInfo(id, name, language, gender)</code>.</li>
+      <li><code>ChunkAudio(path, rate, frames, skip_start=0, skip_end=0)</code> with the property <code>kept</code>: the frames left after skipping the trimmed edges.</li>
+      <li><code>BookChapter(number, title, spoken)</code> is the input of <code>write_book_file</code>; <code>ChapterAudio(number, title, spoken, audio)</code>.</li>
+    </ul>
+  </details>
+  <h3>The chapter fingerprint</h3>
+  <p>A sha256 of the sci2audio version, the book (title, authors, language, a hash of the cover), the chapter (title, number, count), the settings and the chunks (file, duration, span, pause, text, continues). If a chapter file's fingerprint matches, it is the file this run would write, so it is kept (<code>keep</code>, <code>add(written=True)</code>) and only the read-along file is updated.</p>
+</section>
+
+<section class="sec" id="voices-files">
+  <h2>The files</h2>
+  <div class="scroll"><table class="grid files">
+    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr class="group"><th colspan="3">voices</th></tr>
+      <tr><td><code>voices/__init__.py</code></td><td class="num" data-bar="136">136</td><td>Public surface; nothing imports torch or kokoro at import time</td></tr>
+      <tr><td><code>voices/types.py</code></td><td class="num" data-bar="213">213</td><td>Contract value objects (Abogen, MIT, with sci2audio changes)</td></tr>
+      <tr><td><code>voices/engine.py</code></td><td class="num" data-bar="136">136</td><td><code>Engine</code> and <code>EngineSession</code> protocols, <code>API_VERSION</code></td></tr>
+      <tr><td><code>voices/errors.py</code></td><td class="num" data-bar="88">88</td><td>The <code>EngineError</code> family (Abogen; only header and docstring changed)</td></tr>
+      <tr><td><code>voices/kokoro_engine.py</code></td><td class="num" data-bar="477">477</td><td>Kokoro adapter: voice list, engine, session, pipeline factory</td></tr>
+      <tr><td><code>voices/kokoro_german.py</code></td><td class="num" data-bar="289">289</td><td>German pipeline: sound mapping, splitting, checkpoint fix</td></tr>
+      <tr><td><code>voices/espeak.py</code></td><td class="num" data-bar="142">142</td><td>Checks espeak-ng's data path before espeak-ng can <code>exit(1)</code></td></tr>
+      <tr><td><code>voices/letters.py</code></td><td class="num" data-bar="149">149</td><td>Finds spelled letters and builds the speed of each sound</td></tr>
+      <tr><td><code>voices/download.py</code></td><td class="num" data-bar="438">438</td><td>The download you start: pinned URLs, sizes, sha256</td></tr>
+      <tr><td><code>voices/runtime.py</code></td><td class="num" data-bar="37">37</td><td><code>prepare_environment</code>: MPS fallback, offline flag, spaCy path</td></tr>
+      <tr><td><code>voices/wav.py</code></td><td class="num" data-bar="122">122</td><td>Float to 16-bit WAV, <code>speak_to_wav</code>, <code>preview</code></td></tr>
+      <tr class="group"><th colspan="3">output</th></tr>
+      <tr><td><code>output/__init__.py</code></td><td class="num" data-bar="78">78</td><td>Public surface</td></tr>
+      <tr><td><code>output/model.py</code></td><td class="num" data-bar="155">155</td><td><code>Pause</code>, <code>Spoken</code>, <code>Chapter</code>, <code>BookInfo</code>, <code>OutputSettings</code>, <code>Written</code>, <code>BookKind</code></td></tr>
+      <tr><td><code>output/timeline.py</code></td><td class="num" data-bar="113">113</td><td>Pure sample-exact layout</td></tr>
+      <tr><td><code>output/wav.py</code></td><td class="num" data-bar="147">147</td><td>Reads chunk WAV headers and frames; edge trim; silence</td></tr>
+      <tr><td><code>output/write.py</code></td><td class="num" data-bar="484">484</td><td><code>write_audiobook</code>, target names, ffmpeg arguments, ffmetadata, atomic commit</td></tr>
+      <tr><td><code>output/chapters.py</code></td><td class="num" data-bar="448">448</td><td><code>BookWriter</code>, <code>write_book_file</code>, <code>chapter_fingerprint</code></td></tr>
+      <tr><td><code>output/ffmpeg.py</code></td><td class="num" data-bar="111">111</td><td><code>find_ffmpeg</code>, <code>Ffmpeg.run</code></td></tr>
+      <tr><td><code>output/names.py</code></td><td class="num" data-bar="128">128</td><td>Safe file names on every system</td></tr>
+      <tr><td><code>output/subtitles.py</code></td><td class="num" data-bar="159">159</td><td>Cues, line wrapping, SRT and VTT text</td></tr>
+      <tr><td><code>output/readalong.py</code></td><td class="num" data-bar="177">177</td><td>Read-along version 1: build, to and from JSON</td></tr>
+      <tr class="group"><th colspan="3">core, testing and docs</th></tr>
+      <tr><td><code>core/audio.py</code></td><td class="num" data-bar="42">42</td><td><code>AudioChunk</code></td></tr>
+      <tr><td><code>core/export.py</code></td><td class="num" data-bar="76">76</td><td><code>to_data</code> and <code>from_data</code> for golden files and saved jobs <span class="chip">D-60</span></td></tr>
+      <tr><td><code>testing/voices.py</code></td><td class="num" data-bar="194">194</td><td>Conformance suite <code>check_voice_engine</code></td></tr>
+      <tr><td><code>docs/subtitles.md</code></td><td class="num" data-bar="47">47</td><td>The subtitle spec for users</td></tr>
+      <tr><td><code>docs/readalong-format.md</code></td><td class="num" data-bar="76">76</td><td>The read-along format spec</td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>There are two <code>wav.py</code> files. <code>voices/wav.py</code> writes chunk WAVs; <code>output/wav.py</code> reads and trims them.</p></aside>
+  <details class="more"><summary>Where the tests are</summary>
+    <p>244 test functions in 17 files: 104 in <code>tests/unit/test_voices_*.py</code> and 140 in <code>test_output_*.py</code>, plus 11 in <code>test_voice_packs_installed.py</code>. Parametrized cases run more. The tests with the real model are <code>tests/integration/test_voice_kokoro.py</code>, <code>test_voice_kokoro_german.py</code> and <code>test_voice_letter_pace.py</code>.</p>
+  </details>
+</section>
+
+<section class="sec" id="voices-decisions">
+  <h2>Decisions and their reasons</h2>
+  <dl class="decisions">
+    <dt><span class="chip">D-52</span> Reuse Abogen's contract and Kokoro plugin</dt>
+    <dd>About 700 lines under MIT, notice kept, without Abogen's plugin framework. Refined by D-125.</dd>
+    <dt><span class="chip">D-48</span> PyTorch rather than ONNX</dt>
+    <dd>Your words: "I prioritize quality over speed". The MPS fallback setting lives in the one shared start-up function, because Abogen's web entry point lacked it.</dd>
+    <dt><span class="chip">D-117</span> 16-bit mono WAV, timing from frame counts</dt>
+    <dd>Samples stream into ffmpeg with no temporary WAV, so chapter marks and the read-along are exact to the sample.</dd>
+    <dt><span class="chip">D-467</span> Thorsten-Voice's Kokoro fine-tune for German</dt>
+    <dd>Epoch 5, revision <code>734e593d</code>; Apache-2.0 weights trained on CC0 data.</dd>
+    <dt><span class="chip">D-468</span> One pack per language</dt>
+    <dd>The default download fills every missing pack; a job needs only its own.</dd>
+    <dt><span class="chip">D-469</span> The voice follows the job's language</dt>
+    <dd>Your chosen voice if it speaks that language, otherwise that language's default.</dd>
+    <dt><span class="chip">D-470</span> The voice layer rewrites no text</dt>
+    <dd>Numbers belong to the text steps, and espeak-ng reads any digits left. See also the faithful-text rule <span class="chip">D-57</span>.</dd>
+    <dt><span class="chip">D-164</span> Voice files live in the user data folder</dt>
+    <dd><code>platformdirs.user_data_path("sci2audio", appauthor=False) / "models"</code> by default, set in <code>app/config.py</code>.</dd>
+    <dt><span class="chip">D-471</span> German has its own engine version</dt>
+    <dd>The engine version that goes into each chunk key is given per voice, so the German voice's chunks are keyed by its own version.</dd>
+    <dt><span class="chip">#480</span> A clause pause, with trimmed edges</dt>
+    <dd>0.25 s, between Kokoro's measured German comma pause (0.10 to 0.20 s) and its English one (0.23 to 0.49 s).</dd>
+    <dt><span class="chip">D-554</span> Slow letters per sound, inside the voice</dt>
+    <dd>Not by rewriting the text. The default of 1.0 keeps the audio byte-identical, so cached chunks stay valid.</dd>
+    <dt><span class="chip">D-606</span> Subtitles from the read-along timeline</dt>
+    <dd>A cue never spans two chunks; pauses get no cue; off by default.</dd>
+    <dt><span class="chip">#723</span> <span class="chip">#725</span> <span class="chip">#726</span> Chapters as they finish</dt>
+    <dd>A vouch before each rename; the whole-book file goes through the same <code>_write_book</code>, so it matches byte for byte; chapter numbers follow the book (D-903).</dd>
+    <dt><span class="chip">#663</span> <span class="chip">#744</span> <span class="chip">#755</span> Check espeak-ng's data path first</dt>
+    <dd>espeak-ng calls <code>exit(1)</code> on a bad path and would kill the server or the tests. The checks cover length (159 bytes on POSIX, 214 on Windows), a readable <code>phontab</code>, and non-ASCII paths on Windows, using the 8.3 short path where Windows gives one.</dd>
+    <dt><span class="chip">D-798</span> Two ffmpeg builds</dt>
+    <dd>Development and pip installs use the imageio-ffmpeg wheel's GPL build (GPL-3.0-or-later; GPL-2.0-or-later on macOS arm64). The installers ship their own audio-only LGPL-2.1-or-later FFmpeg 9.0.2 with LAME 3.100.</dd>
+    <dt><span class="chip">VA-04</span> Fully offline after setup</dt>
+    <dd>The offline flag stays set even during the download, and spaCy's auto-download is blocked before it can run.</dd>
+  </dl>
+</section>
+
+<section class="sec" id="voices-traps">
+  <h2>Easy to get wrong</h2>
+  <div class="cards two">
+    <article class="card"><h4>The voice's duration is not the timing</h4><p><code>AudioChunk.duration</code> is for progress and the fingerprint. Output re-reads WAV frame counts.</p></article>
+    <article class="card"><h4>Kokoro's word timings are dropped</h4><p>The English engine fills <code>TokenTiming</code>s, but <code>speak_to_wav</code> keeps only samples and rate. German has no tokens at all.</p></article>
+    <article class="card"><h4>A new version re-encodes chapters</h4><p>Changing the sci2audio version, settings, book info, cover or chapter count changes every chapter fingerprint. The chunk WAVs stay cached: their keys hold the voice's engine version, not sci2audio's.</p></article>
+    <article class="card"><h4><code>write_audiobook</code> is not on the app's path</h4><p>The app writes through <code>BookWriter</code>. <code>write_audiobook</code> is the all-at-once reference that <code>BookWriter</code> must match byte for byte in the tests.</p></article>
+    <article class="card"><h4>camelCase methods</h4><p><code>createSession</code> and <code>listVoices</code> come from Abogen. <code>CancelledError</code>'s docstring mentions a <code>cancel()</code> the contract does not have, because <code>errors.py</code> was copied unchanged.</p></article>
+    <article class="card"><h4>Two imports cross the usual lines</h4><p><code>output</code> takes <code>sci2audio.__version__</code> from the package root, not from <code>core</code>, for the AI label and the fingerprints. <code>chapters.py</code> imports private helpers from <code>write.py</code>.</p></article>
+  </div>
+</section>
+
+<section class="sec" id="voices-check">
+  <h2>Check yourself</h2>
+  <details class="check"><summary>You change only the MP3 bitrate and run a finished job again. Is anything spoken again?</summary><p>No. The chunk keys hold text, voice, speed and the engine version, not the output settings, so every WAV is reused. The settings are in the chapter fingerprint, though, so every chapter file is encoded again.</p></details>
+  <details class="check"><summary>Why does output count WAV frames instead of trusting the voice's duration?</summary><p>Frames are what is actually in the file. Counting them makes chapter marks, subtitles and the read-along exact to the sample, which a reported duration in seconds cannot promise.</p></details>
+  <details class="check"><summary>A downloaded file arrives complete but one byte is wrong. What happens?</summary><p>Its sha256 does not match, so the download stops with a <code>DownloadError</code> and the <code>.part</code> file is deleted. That file never reaches the models folder; files that finished before it stay, and the next download skips them because their size and sha256 are right.</p></details>
+  <details class="check"><summary>Why does the German path raise an error on an unknown sound instead of skipping it?</summary><p>Skipping would drop part of a word without anyone noticing, which goes against the faithful-text rule. <code>InvalidInputError</code> is an <code>EngineError</code>, so that one chunk is marked failed, visibly, and the job goes on.</p></details>
+  <details class="check"><summary>The job is killed while the M4B is being written. Can the next run be fooled by a half-finished file?</summary><p>No. The M4B never got its real name: it was still a hidden <code>.partial</code> file, because the rename comes only after the whole file is written and vouched for. The next run removes leftover partial files and deletes the old read-along file first.</p></details>
+  <details class="check"><summary>Why is the read-along file rewritten after each chapter only when MP3s are made?</summary><p>Its existence promises that every file it names is complete and playable. Without MP3s, nothing is playable until the M4B is finished.</p></details>
+  <details class="check"><summary>Could ffmpeg reach the internet if it were handed a URL as an input?</summary><p>No. Every ffmpeg input is opened with <code>-protocol_whitelist file,pipe</code>, so it can only read files and pipes.</p></details>
+</section>
+
+<section class="sec" id="voices-words">
+  <h2>Words used here</h2>
+  <dl class="terms">
+    <dt>Utterance</dt><dd>One piece of the listening script that the voice speaks at once: a sentence, or one piece of a long sentence.</dd>
+    <dt>Sample</dt><dd>One number giving the height of the sound wave at one instant; the voices make 24,000 per second.</dd>
+    <dt>Chunk</dt><dd>The audio of one utterance: a 16-bit mono WAV in the job's cache, named by its chunk key, a sha256 of everything that shapes its sound. Same key, same file, no second synthesis.</dd>
+    <dt>Voice contract</dt><dd>The two interfaces, <code>Engine</code> and <code>EngineSession</code>, plus the <code>EngineError</code> family, that any voice engine must offer.</dd>
+    <dt>Conformance suite</dt><dd><code>check_voice_engine</code>: every contract check, run with the network blocked.</dd>
+    <dt>Voice pack</dt><dd>The download for one language, <code>en</code> or <code>de</code>.</dd>
+    <dt>PCM_FLOAT32</dt><dd>Raw audio as decimal numbers between −1 and 1, as engines return it.</dd>
+    <dt>letter_speed</dt><dd>A speed for the sounds of spelled capitals only, from 0.25 to 1.0.</dd>
+    <dt>Timeline</dt><dd>The layout of every chunk and pause, counted in samples, from which all output files are made.</dd>
+    <dt>Pause</dt><dd>The kind of silence before a chunk: none, clause, sentence, pause edit, paragraph, heading, or the chapter pause.</dd>
+    <dt>Clause join</dt><dd>Where a long sentence was cut: a short pause with the quiet edges trimmed, marked <code>joins</code> in the read-along file.</dd>
+    <dt>ffmetadata</dt><dd>The text file that tells ffmpeg the tags and one <code>[CHAPTER]</code> per chapter.</dd>
+    <dt>M4B</dt><dd>An audiobook file: AAC audio with chapter marks, for audiobook apps.</dd>
+    <dt>Read-along file</dt><dd><code>&lt;book&gt;.readalong.json</code>: times for every chunk and where its text sits in the document.</dd>
+    <dt>Vouch</dt><dd>A callback that lets the app record a file before it gets its real name.</dd>
+    <dt>Chapter fingerprint</dt><dd>A sha256 of everything that shapes a chapter file; a match means the existing file can be kept.</dd>
+  </dl>
+</section>

@@ -1,0 +1,572 @@
+<title>sci2audio Handbook</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..600&display=swap">
+<style>
+/* Layout: the app's own desk. A binder-cobalt rail holds the chapters, one white sheet per chapter lies
+   on a cool grey desk, and a pencil margin on the right lists the sheet's sections. Tokens are the
+   project's (docs/design/DESIGN.md): cobalt is the shell only, yellow means "this is what is read". */
+:root {
+  --desk: #EDEFF2; --desk-2: #E3E6EA;
+  --paper: #FFFFFF; --ink: #16181D; --ink-2: #3A3E46; --pencil: #5A5E66;
+  --rule: #D7DADF; --rule-strong: #8C9199;
+  --cobalt: #2340A8; --cobalt-deep: #1A3087; --cobalt-line: #3A56BE; --on-cobalt: #FFFFFF; --on-cobalt-2: #CCD5F4;
+  --hl-read: #FFE94A; --hl-note: #7BE38A; --hl-quote: #6CC4FF; --hl-card: #FF8FC8; --hl-mark: #FFB347;
+  --on-hl: #16181D; --now: #FFF8C9; --tint: #EEF1FB; --tint-line: #B9C4EC;
+  --error: #B42318; --error-wash: #FDECEA; --wait: #7A4B00; --wait-wash: #FFF3DC;
+  --focus: #2340A8;
+  --sheet-shadow: 0 1px 2px rgba(22,24,29,.06), 0 8px 24px -12px rgba(22,24,29,.18);
+  --pop-shadow: 0 2px 6px rgba(22,24,29,.10), 0 16px 40px -16px rgba(22,24,29,.30);
+  --ui: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --read: "Literata", Georgia, serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 4px; --rail: 264px; --toc: 220px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --desk: #111317; --desk-2: #181B20;
+    --paper: #1C1F25; --ink: #E9EAED; --ink-2: #C4C7CD; --pencil: #A2A6AE;
+    --rule: #30343C; --rule-strong: #6E737C;
+    --cobalt: #1C2E78; --cobalt-deep: #15235E; --cobalt-line: #2D41A0; --on-cobalt: #FFFFFF; --on-cobalt-2: #C3CCF0;
+    --hl-read: #F2DC3A; --hl-note: #6CD27C; --hl-quote: #5FB6F0; --hl-card: #F07DB8; --hl-mark: #F0A53C;
+    --on-hl: #16181D; --now: #3A3720; --tint: #1F2538; --tint-line: #3A4776;
+    --error: #FF8A80; --error-wash: #3A1A18; --wait: #FFC870; --wait-wash: #33280F;
+    --focus: #5FB6F0;
+    --sheet-shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.6);
+    --pop-shadow: 0 2px 6px rgba(0,0,0,.4), 0 16px 40px -16px rgba(0,0,0,.7);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --desk: #111317; --desk-2: #181B20;
+  --paper: #1C1F25; --ink: #E9EAED; --ink-2: #C4C7CD; --pencil: #A2A6AE;
+  --rule: #30343C; --rule-strong: #6E737C;
+  --cobalt: #1C2E78; --cobalt-deep: #15235E; --cobalt-line: #2D41A0; --on-cobalt: #FFFFFF; --on-cobalt-2: #C3CCF0;
+  --hl-read: #F2DC3A; --hl-note: #6CD27C; --hl-quote: #5FB6F0; --hl-card: #F07DB8; --hl-mark: #F0A53C;
+  --on-hl: #16181D; --now: #3A3720; --tint: #1F2538; --tint-line: #3A4776;
+  --error: #FF8A80; --error-wash: #3A1A18; --wait: #FFC870; --wait-wash: #33280F;
+  --focus: #5FB6F0;
+  --sheet-shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.6);
+  --pop-shadow: 0 2px 6px rgba(0,0,0,.4), 0 16px 40px -16px rgba(0,0,0,.7);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--desk); scroll-padding-top: 76px; }
+body { margin: 0; background: var(--desk); color: var(--ink); font: 400 16px/1.6 var(--ui); font-variant-numeric: tabular-nums lining-nums; -webkit-text-size-adjust: 100%; }
+a { color: inherit; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+button, input { font: inherit; color: inherit; }
+::selection { background: var(--hl-read); color: var(--on-hl); }
+.svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* ---------- shell ---------- */
+.app { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 100vh; }
+.rail { position: sticky; top: 0; align-self: start; height: 100vh; height: 100dvh; overflow-y: auto; background: var(--cobalt); color: var(--on-cobalt); padding: 20px 14px 24px; display: flex; flex-direction: column; gap: 16px; }
+.rail :focus-visible { outline-color: var(--hl-read); }
+.wordmark { display: block; padding: 2px 10px 0; font: 700 22px/1.2 var(--ui); letter-spacing: -.01em; text-decoration: none; color: var(--on-cobalt); }
+.wordmark i { font-style: normal; color: var(--hl-read); }
+.wordmark small { display: block; font: 400 13.5px/1.3 var(--ui); color: var(--on-cobalt-2); letter-spacing: 0; margin-top: 2px; }
+.search { position: relative; }
+.search input { width: 100%; height: 38px; padding: 7px 34px 7px 10px; border: 1px solid var(--cobalt-line); border-radius: var(--r); background: var(--cobalt-deep); color: var(--on-cobalt); }
+.search input::placeholder { color: var(--on-cobalt-2); }
+.search kbd { position: absolute; right: 8px; top: 8px; border-color: var(--cobalt-line); color: var(--on-cobalt-2); background: transparent; }
+.rail h2 { margin: 0; padding: 0 10px 6px; font: 700 13px/1.3 var(--ui); color: var(--on-cobalt-2); border-bottom: 1px solid var(--cobalt-line); }
+.nav { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.nav a { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: baseline; padding: 8px 10px; border-radius: var(--r); text-decoration: none; color: var(--on-cobalt); font-size: 15px; line-height: 1.3; }
+.nav a:hover { background: var(--cobalt-deep); }
+.nav a[aria-current="page"] { background: var(--paper); color: var(--ink); font-weight: 700; }
+.nav a small { grid-column: 1 / -1; font: 400 12.5px/1.3 var(--ui); color: var(--on-cobalt-2); }
+.nav a[aria-current="page"] small { color: var(--pencil); font-weight: 400; }
+.nav a .pct { font: 400 12.5px/1.3 var(--ui); color: var(--on-cobalt-2); }
+.nav a[aria-current="page"] .pct { color: var(--pencil); }
+.nav a .meter { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--cobalt-line); overflow: hidden; margin-top: 4px; }
+.nav a[aria-current="page"] .meter { background: var(--rule); }
+.nav a .meter span { display: block; height: 100%; width: var(--w, 0%); background: var(--hl-read); }
+.nav .sep { height: 1px; background: var(--cobalt-line); margin: 8px 10px; }
+.results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.results a { display: block; padding: 8px 10px; border-radius: var(--r); text-decoration: none; color: var(--on-cobalt); }
+.results a:hover, .results a.first { background: var(--cobalt-deep); }
+.results b { display: block; font-size: 14.5px; line-height: 1.3; }
+.results small { display: block; font-size: 12.5px; color: var(--on-cobalt-2); line-height: 1.35; margin-top: 2px; }
+.results .none { padding: 8px 10px; color: var(--on-cobalt-2); font-size: 14px; }
+.rail-foot { margin-top: auto; padding: 10px 10px 0; border-top: 1px solid var(--cobalt-line); font-size: 12.5px; line-height: 1.45; color: var(--on-cobalt-2); }
+
+.topbar { display: none; }
+.desk { min-width: 0; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.desk-in { display: grid; grid-template-columns: minmax(0, 940px) var(--toc); gap: 32px; justify-content: center; align-items: start; }
+.sheet { min-width: 0; background: var(--paper); border-radius: 2px; box-shadow: var(--sheet-shadow); padding: 44px 56px 48px; }
+.toc { position: sticky; top: 28px; max-height: calc(100vh - 56px); overflow-y: auto; font-size: 13.5px; line-height: 1.35; color: var(--pencil); }
+.toc h2 { margin: 0 0 8px; font: 700 13px/1.3 var(--ui); color: var(--pencil); }
+.toc ol { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--rule-strong); }
+.toc a { display: block; padding: 5px 0 5px 12px; margin-left: -1px; border-left: 3px solid transparent; text-decoration: none; color: var(--pencil); }
+.toc a:hover { color: var(--ink); }
+.toc a.on { color: var(--ink); font-weight: 700; border-left-color: var(--ink); }
+.toc .top { margin-top: 14px; }
+.toc .top button { border: 0; background: none; padding: 4px 0; color: var(--pencil); cursor: pointer; font-size: 13.5px; text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+
+@media (max-width: 1399px) { :root { --rail: 232px; } .sheet { padding: 36px 44px 44px; } }
+@media (max-width: 1279px) { .desk-in { grid-template-columns: minmax(0, 940px); } .toc { display: none; } }
+@media (max-width: 899px) {
+  .app { display: block; }
+  .topbar { display: flex; align-items: center; gap: 12px; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; height: 52px; background: var(--cobalt); color: var(--on-cobalt); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--cobalt); }
+  .topbar button { height: 36px; padding: 0 12px; border: 1px solid var(--cobalt-line); border-radius: var(--r); background: var(--cobalt-deep); color: var(--on-cobalt); font-weight: 700; font-size: 14px; cursor: pointer; }
+  .topbar .wordmark { padding: 0; font-size: 19px; }
+  .topbar .wordmark small { display: none; }
+  .topbar .here { margin-left: auto; font-size: 13.5px; color: var(--on-cobalt-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .rail { display: none; position: fixed; z-index: 19; inset: calc(52px + env(safe-area-inset-top, 0px)) 0 0 0; height: auto; padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(14px, env(safe-area-inset-right, 0px)); }
+  .rail > .wordmark { display: none; }
+  body.nav-open .rail { display: flex; }
+  body.nav-open { overflow: hidden; }
+  .desk { padding-block: 16px 48px; }
+  .sheet { padding: 24px 18px 32px; }
+}
+
+/* ---------- chapter typography ---------- */
+.chapter > * + * { margin-top: 0; }
+.ch-head { padding-bottom: 8px; }
+.ch-head .crumb { margin: 0 0 10px; font-size: 13.5px; color: var(--pencil); }
+h1 { margin: 0; font: 700 34px/1.15 var(--ui); letter-spacing: -.01em; text-wrap: balance; }
+.lead { margin: 14px 0 0; font-size: 19px; line-height: 1.5; color: var(--ink-2); max-width: 62ch; }
+.sec { margin-top: 44px; padding-top: 28px; border-top: 1px solid var(--rule); }
+h2 { margin: 0 0 16px; font: 700 24px/1.2 var(--ui); letter-spacing: -.005em; text-wrap: balance; }
+h3 { margin: 28px 0 10px; font: 700 18.5px/1.3 var(--ui); text-wrap: balance; }
+h4 { margin: 0 0 6px; font: 700 15.5px/1.3 var(--ui); }
+.sec p, .sec ul, .sec ol, .sec dl { max-width: 70ch; }
+.sec p { margin: 0 0 12px; }
+.sec ul:not([class]), .sec ol:not([class]) { margin: 0 0 12px; padding-left: 22px; }
+.sec li { margin: 4px 0; }
+.sec > :last-child, .sec article > :last-child, .sec aside > :last-child, .sec details > :last-child, .sec figure > :last-child { margin-bottom: 0; }
+code { font: 400 .88em/1.4 var(--mono); background: var(--desk); border: 1px solid var(--rule); border-radius: 3px; padding: .05em .32em; overflow-wrap: anywhere; }
+kbd { display: inline-block; min-width: 22px; padding: 0 5px; border: 1px solid var(--rule-strong); border-bottom-width: 2px; border-radius: 3px; background: var(--paper); font: 700 12.5px/18px var(--ui); text-align: center; }
+q.paper, .p { font-family: var(--read); }
+p.where { font-size: 13.5px; color: var(--pencil); }
+strong, b { font-weight: 700; }
+
+/* stats */
+.stats { list-style: none; margin: 22px 0 0; padding: 14px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px 24px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); max-width: none; }
+.stats li { margin: 0; display: flex; flex-direction: column; }
+.stats b { font: 700 28px/1.1 var(--ui); letter-spacing: -.01em; }
+.stats span { font-size: 13.5px; color: var(--pencil); }
+
+/* callouts */
+.callout { margin: 16px 0; padding: 14px 16px; border-radius: var(--r); background: var(--desk); max-width: 76ch; }
+.callout h4 { font-size: 13.5px; color: var(--pencil); margin-bottom: 4px; }
+.callout p { max-width: none; }
+.callout.example { background: var(--paper); border: 1px solid var(--rule); }
+.callout.warn { background: var(--wait-wash); }
+.callout.warn h4 { color: var(--wait); }
+.callout.why { background: var(--paper); border: 1px dashed var(--rule-strong); }
+
+/* flow */
+.flow { list-style: none; margin: 16px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 30px; max-width: none !important; counter-reset: f; }
+.flow > li { counter-increment: f; position: relative; flex: 1 1 150px; min-width: 0; margin: 0; padding: 10px 12px 11px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--paper); display: flex; flex-direction: column; gap: 3px; }
+.flow > li > b { font-size: 15px; line-height: 1.3; }
+.flow > li > b::before { content: counter(f) " "; color: var(--pencil); font-weight: 400; margin-right: 2px; }
+.flow > li > span { font-size: 13.5px; line-height: 1.4; color: var(--ink-2); }
+.flow > li > code { align-self: flex-start; font-size: 12px; margin-top: 2px; }
+.flow > li:not(:last-child)::after { content: ""; position: absolute; left: calc(100% + 7px); top: 50%; width: 16px; height: 10px; transform: translateY(-50%); background: var(--rule-strong); clip-path: polygon(0 40%, 62% 40%, 62% 0, 100% 50%, 62% 100%, 62% 60%, 0 60%); }
+.flow > li.now { background: var(--now); border-color: var(--ink); }
+.flow > li.ghost { border-style: dashed; background: transparent; }
+.flow.down { flex-direction: column; flex-wrap: nowrap; gap: 26px; max-width: 76ch !important; }
+.flow.down > li { flex: none; }
+.flow.down > li:not(:last-child)::after { left: 24px; top: calc(100% + 13px); transform: translateY(-50%) rotate(90deg); }
+@media (max-width: 560px) { .flow { flex-direction: column; flex-wrap: nowrap; gap: 26px; } .flow > li { flex: none; } .flow > li:not(:last-child)::after { left: 24px; top: calc(100% + 13px); transform: translateY(-50%) rotate(90deg); } }
+
+/* stepper */
+.stepper { margin: 16px 0; display: grid; grid-template-columns: 230px minmax(0, 1fr); border: 1px solid var(--rule); border-radius: var(--r); }
+.stepper > nav { border-right: 1px solid var(--rule); background: var(--desk); padding: 8px; border-radius: var(--r) 0 0 var(--r); }
+.stepper > nav ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-width: none; }
+.stepper > nav li { margin: 0; }
+.stepper > nav button { width: 100%; display: grid; grid-template-columns: 24px 1fr; gap: 6px; align-items: baseline; text-align: left; padding: 7px 8px; border: 0; border-radius: var(--r); background: none; cursor: pointer; font-size: 14.5px; line-height: 1.3; color: var(--ink-2); }
+.stepper > nav button:hover { background: var(--desk-2); }
+.stepper > nav button i { font-style: normal; color: var(--pencil); font-size: 13px; }
+.stepper > nav button[aria-selected="true"] { background: var(--paper); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.stepper .panel { min-width: 0; padding: 18px 20px 14px; display: flex; flex-direction: column; }
+.stepper .panel > article { flex: 1; }
+.stepper .panel h3.step-title { margin: 0 0 10px; }
+.stepper .panel h3.step-title small { font-weight: 400; color: var(--pencil); font-size: 13.5px; margin-right: 8px; }
+.stepper .pager { display: flex; justify-content: space-between; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.btn { min-height: 34px; padding: 5px 12px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--paper); font-weight: 700; font-size: 14px; cursor: pointer; }
+.btn:hover:not(:disabled) { background: var(--desk-2); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.btn.primary:hover:not(:disabled) { background: var(--ink-2); }
+@media (max-width: 760px) {
+  .stepper { grid-template-columns: minmax(0, 1fr); }
+  .stepper > nav { border-right: 0; border-bottom: 1px solid var(--rule); border-radius: var(--r) var(--r) 0 0; overflow-x: auto; }
+  .stepper > nav ol { flex-direction: row; }
+  .stepper > nav button { white-space: nowrap; width: auto; display: block; }
+  .stepper > nav button i { margin-right: 6px; }
+}
+
+/* tabs */
+.tabs { margin: 16px 0; }
+.tabs > [role="tablist"] { display: flex; flex-wrap: wrap; gap: 4px 20px; border-bottom: 1px solid var(--rule); }
+.tabs > [role="tablist"] button { padding: 8px 2px 7px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; cursor: pointer; font-weight: 700; font-size: 15px; color: var(--ink-2); }
+.tabs > [role="tablist"] button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.tabs > article { padding-top: 14px; }
+
+/* specimen */
+.spec, .live { margin: 16px 0; border: 1px solid var(--rule); border-radius: var(--r); }
+.spec { display: grid; grid-template-columns: 1fr 1fr; }
+.spec .printed, .spec .spoken, .live .printed, .live .spoken { min-width: 0; padding: 12px 16px 14px; font: 400 17px/1.65 var(--read); }
+.spec .printed, .live .printed { border-right: 1px solid var(--rule); }
+.spec .printed::before, .spec .spoken::before, .live .printed::before, .live .spoken::before { display: block; margin-bottom: 4px; font: 700 13px/1.3 var(--ui); color: var(--pencil); }
+.spec .printed::before, .live .printed::before { content: "Printed"; }
+.spec .spoken::before, .live .spoken::before { content: "Spoken"; }
+.spec p, .live p { margin: 0 0 8px; max-width: none; }
+.spec figcaption, .live figcaption { grid-column: 1 / -1; padding: 9px 16px; border-top: 1px solid var(--rule); background: var(--desk); font-size: 13.5px; line-height: 1.45; color: var(--ink-2); border-radius: 0 0 var(--r) var(--r); }
+del { color: var(--pencil); text-decoration: line-through; text-decoration-thickness: 1px; }
+.printed mark, td.p mark { background: none; color: inherit; text-decoration: underline dotted var(--pencil); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+ins { text-decoration: none; background: var(--now); box-shadow: 0 -2px 0 var(--hl-read) inset; border-radius: 1px; padding: 0 1px; }
+@media (max-width: 640px) { .spec, .live .views { grid-template-columns: 1fr !important; } .spec .printed, .live .printed { border-right: 0; border-bottom: 1px solid var(--rule); } }
+.live .src { display: none; }
+.live .switches { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 16px; border-bottom: 1px solid var(--rule); background: var(--desk); border-radius: var(--r) var(--r) 0 0; font-size: 14px; }
+.live .switches label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.live .switches input { appearance: none; -webkit-appearance: none; width: 36px; height: 20px; border-radius: 999px; background: var(--rule-strong); position: relative; margin: 0; cursor: pointer; flex: none; }
+.live .switches input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--paper); transition: transform .12s; }
+.live .switches input:checked { background: var(--focus); }
+.live .switches input:checked::after { transform: translateX(16px); }
+.live .switches .count { margin-left: auto; color: var(--pencil); }
+.live .views { display: grid; grid-template-columns: 1fr 1fr; }
+
+/* cards */
+.cards { margin: 16px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.cards.two { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+@media (max-width: 480px) { .cards.two { grid-template-columns: 1fr; } }
+.card { min-width: 0; margin: 0; padding: 14px 16px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--paper); font-size: 15px; line-height: 1.5; }
+.card p { margin: 0 0 8px; max-width: none; }
+.card p.where { margin-top: 8px; }
+a.card { display: block; text-decoration: none; }
+a.card:hover { border-color: var(--ink); background: var(--desk); }
+a.card h4::after { content: " \2192"; color: var(--pencil); font-weight: 400; }
+
+/* tables */
+.scroll { margin: 16px 0; overflow-x: auto; border: 1px solid var(--rule); border-radius: var(--r); }
+table.grid { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.45; }
+table.grid th, table.grid td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); }
+table.grid tbody tr:last-child > * { border-bottom: 0; }
+table.grid thead th { font-size: 13px; font-weight: 700; color: var(--pencil); background: var(--desk); white-space: nowrap; }
+table.grid .num { text-align: right; white-space: nowrap; }
+table.grid tr.group th { background: var(--desk); font-size: 13px; color: var(--ink-2); padding-top: 10px; }
+table.grid td.p { font-size: 15.5px; }
+table.pairs th:nth-child(1), table.pairs th:nth-child(2) { width: 38%; }
+table.pairs td.p { min-width: 180px; }
+table.grid td code { white-space: nowrap; }
+table.grid.files td:first-child code { white-space: normal; }
+table.files td[data-bar] { min-width: 110px; }
+table.files td[data-bar] .bar { display: block; height: 4px; margin-top: 4px; margin-left: auto; width: var(--w, 0%); background: var(--ink-2); border-radius: 2px; }
+
+/* bars */
+.bars { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 6px; max-width: none !important; }
+.bars li { margin: 0; display: grid; grid-template-columns: minmax(90px, 170px) minmax(0, 1fr) 76px; gap: 12px; align-items: center; font-size: 14.5px; }
+.bars li .track { height: 14px; background: var(--desk); border-radius: 2px; }
+.bars li .track i { display: block; height: 100%; width: var(--w, 0%); background: var(--ink-2); border-radius: 2px; }
+.bars li.now .track i { background: var(--hl-read); box-shadow: inset 0 0 0 1px var(--ink); }
+.bars li .v { text-align: right; color: var(--ink-2); }
+
+/* layers */
+.layers { margin: 16px 0; display: flex; flex-direction: column; gap: 18px; }
+.layer { position: relative; padding: 10px 14px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--paper); display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; }
+.layer > span, .layer .cell > span { font-size: 13.5px; color: var(--ink-2); }
+.layer + .layer::before { content: ""; position: absolute; left: 50%; top: -15px; width: 10px; height: 12px; margin-left: -5px; background: var(--rule-strong); clip-path: polygon(40% 0, 60% 0, 60% 55%, 100% 55%, 50% 100%, 0 55%, 40% 55%); }
+.layer.group { padding: 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; background: var(--tint); border-color: var(--tint-line); }
+.layer .cell { min-width: 0; padding: 8px 10px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--paper); display: flex; flex-direction: column; gap: 2px; text-decoration: none; }
+.layer.base { background: var(--desk-2); }
+.layer.now, .layer .cell.now { background: var(--now); border-color: var(--ink); }
+a.cell:hover, a.layer:hover { border-color: var(--ink); background: var(--desk); }
+a.layer { text-decoration: none; }
+
+/* timeline */
+.timeline { list-style: none; margin: 16px 0; padding: 0 0 0 22px; border-left: 2px solid var(--rule-strong); max-width: 76ch; }
+.timeline li { position: relative; margin: 0 0 18px; }
+.timeline li::before { content: ""; position: absolute; left: -29px; top: 7px; width: 12px; height: 12px; border-radius: 50%; background: var(--paper); border: 2px solid var(--ink); }
+.timeline time { display: block; font-size: 13.5px; color: var(--pencil); }
+.timeline b { font-size: 17px; }
+.timeline p { margin: 2px 0 0; }
+
+/* pre */
+pre.tree, pre.code { margin: 16px 0; padding: 12px 14px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--desk); font: 400 13.5px/1.55 var(--mono); overflow-x: auto; white-space: pre; }
+pre.code code { background: none; border: 0; padding: 0; font-size: 1em; overflow-wrap: normal; }
+
+/* chips */
+.chip { display: inline-block; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: var(--r); font: 700 12.5px/19px var(--ui); white-space: nowrap; vertical-align: 1px; background: var(--paper); color: var(--ink); }
+.chip.ok::before { content: "\2713\00a0"; }
+.chip.warn { border-radius: 999px; color: var(--wait); border-color: var(--wait); }
+.chip.warn::before { content: "!\00a0"; }
+.chip.bad { background: var(--error-wash); color: var(--error); border-color: transparent; }
+.chip.bad::before { content: "\00d7\00a0"; }
+
+/* definition lists */
+dl.decisions, dl.terms { margin: 16px 0; max-width: none !important; }
+dl.decisions dt { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); font-weight: 700; }
+dl.decisions dt:first-child { margin-top: 0; }
+dl.decisions dd { margin: 4px 0 0; max-width: 72ch; color: var(--ink-2); }
+dl.terms { display: grid; grid-template-columns: minmax(130px, 220px) minmax(0, 1fr); }
+dl.terms dt, dl.terms dd { margin: 0; padding: 9px 0; border-top: 1px solid var(--rule); }
+dl.terms dt { font-weight: 700; padding-right: 16px; }
+dl.terms dd { color: var(--ink-2); }
+@media (max-width: 560px) { dl.terms { grid-template-columns: 1fr; } dl.terms dd { border-top: 0; padding-top: 0; } }
+
+/* details */
+details.check, details.more { margin: 8px 0; border: 1px solid var(--rule); border-radius: var(--r); max-width: 76ch; }
+details.more { max-width: none; }
+details > summary { cursor: pointer; padding: 10px 14px 10px 38px; position: relative; font-weight: 700; list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: "+"; position: absolute; left: 12px; top: 9px; width: 18px; height: 18px; line-height: 16px; text-align: center; border: 1px solid var(--rule-strong); border-radius: 3px; font-weight: 400; color: var(--pencil); }
+details[open] > summary::before { content: "\2212"; }
+details.check > summary::before { content: "?"; border-radius: 50%; }
+details.check[open] > summary::before { content: "\2713"; }
+details > summary:hover { background: var(--desk); }
+details[open] > summary { border-bottom: 1px solid var(--rule); }
+details > :not(summary) { margin-left: 14px; margin-right: 14px; }
+details > summary + * { margin-top: 12px; }
+details > :last-child:not(summary) { margin-bottom: 14px !important; }
+
+/* columns, figures */
+.cols { margin: 16px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px 24px; }
+.cols > * { min-width: 0; }
+figure { margin: 16px 0; }
+figcaption { font-size: 13.5px; line-height: 1.45; color: var(--pencil); margin-top: 8px; }
+figure.screen img { display: block; width: 100%; height: auto; border: 1px solid var(--rule-strong); border-radius: var(--r); cursor: zoom-in; background: var(--desk); }
+figure.diagram { padding: 14px; border: 1px solid var(--rule); border-radius: var(--r); overflow-x: auto; }
+figure.diagram svg { display: block; width: 100%; min-width: 520px; height: auto; }
+figure.diagram figcaption { margin-top: 10px; }
+svg .box { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.2; }
+svg .box.soft { fill: var(--desk); stroke: var(--rule-strong); }
+svg .box.hl { fill: var(--hl-read); stroke: var(--ink); }
+svg .box.tint { fill: var(--tint); stroke: var(--tint-line); }
+svg .box.dash { fill: none; stroke: var(--rule-strong); stroke-dasharray: 5 4; }
+svg .box.bad { fill: var(--error-wash); stroke: var(--error); }
+svg .box.ok { fill: none; stroke: var(--ink); }
+svg .box.note { fill: var(--hl-note); stroke: var(--ink); } svg .box.quote { fill: var(--hl-quote); stroke: var(--ink); }
+svg .box.card { fill: var(--hl-card); stroke: var(--ink); } svg .box.mark { fill: var(--hl-mark); stroke: var(--ink); }
+svg .line { fill: none; stroke: var(--ink-2); stroke-width: 1.4; }
+svg .line.thin { stroke-width: 1; stroke: var(--rule-strong); }
+svg .line.dash { stroke-dasharray: 5 4; }
+svg .line.arrow { marker-end: url(#arr); }
+#arr path { fill: var(--ink-2); }
+svg .t { fill: var(--ink); font: 400 14px var(--ui); }
+svg .t.b { font-weight: 700; }
+svg .t.s { fill: var(--pencil); font-size: 12px; }
+svg .t.r { font-family: var(--read); }
+svg .t.m { font-family: var(--mono); font-size: 12.5px; }
+svg .box.hl + .t, svg .t.on-hl { fill: var(--on-hl); }
+
+/* chapter foot */
+.ch-foot { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--rule); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ch-foot a { display: flex; flex-direction: column; padding: 10px 14px; border: 1px solid var(--rule-strong); border-radius: var(--r); text-decoration: none; min-width: 180px; }
+.ch-foot a:hover { background: var(--desk); }
+.ch-foot a small { font-size: 13px; color: var(--pencil); }
+.ch-foot a b { font-size: 16px; }
+.ch-foot a.next { margin-left: auto; text-align: right; }
+
+/* overview map */
+.map { margin: 16px 0; display: grid; gap: 10px; }
+.map .row { display: grid; gap: 10px; }
+.map .row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.map .row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.map .lab { font-size: 13px; font-weight: 700; color: var(--pencil); margin: 6px 0 -4px; }
+.map a { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--paper); text-decoration: none; }
+.map a:hover { border-color: var(--ink); background: var(--desk); }
+.map a b { font-size: 15.5px; line-height: 1.3; }
+.map a span { font-size: 13.5px; line-height: 1.4; color: var(--ink-2); }
+.map a small { font-size: 12.5px; color: var(--pencil); margin-top: 2px; }
+.map .pipe { padding: 12px; border: 1px solid var(--tint-line); border-radius: var(--r); background: var(--tint); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 26px; }
+.map .pipe a { position: relative; }
+.map .pipe a:not(:last-child)::after { content: ""; position: absolute; left: calc(100% + 5px); top: 50%; width: 16px; height: 10px; transform: translateY(-50%); background: var(--ink-2); clip-path: polygon(0 40%, 62% 40%, 62% 0, 100% 50%, 62% 100%, 62% 60%, 0 60%); }
+.map a.base { background: var(--desk-2); }
+.map .io { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 13.5px; color: var(--ink-2); }
+@media (max-width: 760px) {
+  .map .pipe { grid-template-columns: 1fr; gap: 24px; }
+  .map .pipe a:not(:last-child)::after { left: 24px; top: calc(100% + 12px); transform: translateY(-50%) rotate(90deg); }
+  .map .row.three { grid-template-columns: 1fr; }
+}
+
+/* glossary */
+.gl-tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 20px 0 8px; }
+.gl-tools input { height: 38px; width: min(100%, 320px); padding: 7px 10px; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--paper); }
+.gl-tools span { font-size: 13.5px; color: var(--pencil); }
+.gl-letter { margin: 28px 0 0; font: 600 22px/1.2 var(--read); color: var(--pencil); }
+.gl dd small { display: block; margin-top: 3px; font-size: 13px; color: var(--pencil); }
+.gl dd + dd { border-top: 0; padding-top: 0; }
+
+/* lightbox */
+dialog.zoom { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 94vh; }
+dialog.zoom::backdrop { background: rgba(10, 12, 16, .8); }
+dialog.zoom img { display: block; max-width: 96vw; max-height: 94vh; border-radius: var(--r); cursor: zoom-out; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+@media (max-width: 899px) { h1 { font-size: 28px; } h2 { font-size: 21px; } .lead { font-size: 17.5px; } .stats b { font-size: 24px; } }
+</style>
+
+<svg class="svg-defs" aria-hidden="true"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs></svg>
+
+<div class="app">
+<header class="topbar">
+  <button type="button" id="menu-btn" aria-expanded="false" aria-controls="rail">Chapters</button>
+  <a class="wordmark" href="#start">sci<i>2</i>audio</a>
+  <span class="here" id="here"></span>
+</header>
+<aside class="rail" id="rail">
+  <a class="wordmark" href="#start">sci<i>2</i>audio<small>Handbook: how it works</small></a>
+  <div class="search">
+    <input type="search" id="q" placeholder="Search the handbook" autocomplete="off" aria-label="Search the handbook">
+    <kbd aria-hidden="true">/</kbd>
+  </div>
+  <nav aria-label="Chapters">
+    <ul class="nav" id="nav"></ul>
+    <ul class="results" id="results" hidden></ul>
+  </nav>
+  <p class="rail-foot">Written from the code at commit <b>717a0d8</b> on <b>main</b>, 2 Dec 2026 (version 1.5.0 plus 212 commits). The yellow line under a chapter shows how far you have read.</p>
+</aside>
+
+<main class="desk"><div class="desk-in">
+<div class="sheet" id="sheet">
+
+<article class="chapter" id="start" data-title="Overview" data-sub="The whole project on one sheet">
+<header class="ch-head">
+  <h1>How sci2audio works</h1>
+  <p class="lead">sci2audio turns a scientific text into an audiobook you can trust: it reads a PDF, EPUB, Markdown or text file, works out what is on the page, prepares a script for listening, speaks it with a voice on your own computer, and writes MP3 and M4B files. This handbook walks through every part, from the first byte of a PDF to the commit that reaches <code>main</code>.</p>
+  <ul class="stats">
+    <li><b>61,944</b><span>lines of Python in 150 files</span></li>
+    <li><b>19</b><span>built-in text steps</span></li>
+    <li><b>29</b><span>voices: 28 English, 1 German</span></li>
+    <li><b>5,428</b><span>test functions in 277 files</span></li>
+    <li><b>727</b><span>regression cases, English and German</span></li>
+  </ul>
+</header>
+
+<section class="sec" id="start-map"><h2>The whole project in one picture</h2>
+  <p>Every box is a chapter of this handbook. Select one to open it. A file enters at the left of the blue band and leaves as audio at the right; everything above the band is how you reach the program, everything below is what it stands on.</p>
+  <div class="map">
+    <p class="lab">How you reach it</p>
+    <div class="row three">
+      <a href="#product"><b>Command line</b><span><code>sci2audio script</code>, <code>convert</code>, <code>voices</code>, <code>clean</code>, <code>listen</code>, <code>ui</code></span><small>cli.py, 1,361 lines</small></a>
+      <a href="#interface"><b>Web interface</b><span>Local pages on 127.0.0.1: library, prepare, listen, captures</span><small>web, 12,399 lines</small></a>
+      <a href="#interface"><b>App window</b><span>The same pages in a window of their own on macOS and Windows</span><small>web/window.py</small></a>
+    </div>
+    <p class="lab">What runs a job</p>
+    <div class="row">
+      <a href="#architecture"><b>app: the job runner</b><span>Takes one file and its settings, calls the five stages in order, keeps the working folder, reuses what an earlier run already made</span><small>app, 8,219 lines</small></a>
+    </div>
+    <p class="lab">The five stages a text passes through</p>
+    <div class="pipe">
+      <a href="#extraction"><b>Extraction</b><span>Reads the file into raw pieces</span><small>7,116 lines</small></a>
+      <a href="#layout"><b>Layout</b><span>Finds blocks and reading order</span><small>7,337 lines</small></a>
+      <a href="#text-steps"><b>Text steps</b><span>Proposes marked edits for listening</span><small>17,842 lines</small></a>
+      <a href="#voices"><b>Voices</b><span>Speaks each sentence</span><small>2,227 lines</small></a>
+      <a href="#voices"><b>Output</b><span>Writes MP3, M4B, read-along</span><small>2,000 lines</small></a>
+    </div>
+    <p class="lab">What everything stands on</p>
+    <div class="row">
+      <a class="base" href="#architecture"><b>core: the shared data objects</b><span>Document, Block, Span, Edit, audio chunks. The stages know <code>core</code> and nothing else, never each other.</span><small>core, 1,283 lines</small></a>
+    </div>
+    <p class="lab">What keeps it honest</p>
+    <div class="row three">
+      <a href="#reading-rules"><b>Reading rules</b><span>How numbers, units, statistics, citations and links are spoken, with hundreds of examples</span></a>
+      <a href="#tests"><b>Tests</b><span>Golden files, a sample corpus, property tests, browser tests</span></a>
+      <a href="#delivery"><b>Delivery</b><span>Issue, pull request, gate, integration branch, promotion to main, release</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="start-specimen"><h2>What it does to one paragraph</h2>
+  <p>This is the paragraph from the project's README. Each switch is one kind of change, named as the report and the interface name it. Turn one off and the voice reads that part as printed.</p>
+  <figure class="live">
+    <p class="src">Participants slept 7.5 <span data-cat="Numbers, symbols, units and statistics" data-say="hours">h</span> on average<span data-cat="Citations" data-say=""> (Smith et al., 2020)</span>, and reaction times fell by 12 <span data-cat="Numbers, symbols, units and statistics" data-say="milliseconds">ms</span> per hour of sleep (<span data-cat="Numbers, symbols, units and statistics" data-say="t of 34 equals 2.81">t(34) = 2.81</span>, <span data-cat="Numbers, symbols, units and statistics" data-say="p less than .01">p &lt; .01</span>; 95% <span data-cat="Numbers, symbols, units and statistics" data-say="confidence interval 4.1 to 19.9">CI [4.1, 19.9]</span>). Naps, <span data-cat="Abbreviations" data-say="for example">e.g.</span> after lunch, were not counted<span data-cat="Citations" data-say=""> [3]</span>. The data are available<span data-cat="URLs, DOIs and e-mail addresses" data-say=""> at https://example.org/sleep-data</span>.</p>
+    <figcaption>From <code>README.md</code>. The real report lists 13 changes for this paragraph, because it counts smaller pieces than the nine marked here. Numbers such as 7.5 and .01 stay as printed: the voice reads them well.</figcaption>
+  </figure>
+  <aside class="callout plain"><h4>In plain words</h4><p>"Faithful" does not mean word for word. It means nothing is summarised, nothing is rewritten in secret, every change is listed with its reason, and each kind of change can be switched off. Three lines of the real report for this paragraph:</p>
+  <pre class="code"><code>“(Smith et al., 2020)” → left out. Reason: citation "(Smith et al., 2020)" is not read (TP-03).
+“at https://example.org/sleep-data” → left out. Reason: URL "https://example.org/sleep-data" is not read; "at" before it goes too, so the sentence still reads (TP-07).
+“ms” → read as “milliseconds”. Reason: "ms" read as "milliseconds".</code></pre></aside>
+</section>
+
+<section class="sec" id="start-journey"><h2>Follow one paper through the program</h2>
+  <div class="stepper">
+    <article data-step="You hand over a file">
+      <p>You drop a PDF into the library of the interface, or type <code>sci2audio convert paper.pdf</code>. Either way the same job runner in <code>app</code> takes over. It first checks what can be checked without work: the file type is one it can read (<code>.pdf</code>, <code>.epub</code>, <code>.md</code>, <code>.markdown</code>, <code>.txt</code>), the output folder is usable, and no other job is working on this file.</p>
+      <p class="where">Read more in <a href="#product">Product and journey</a> and <a href="#architecture">Architecture</a>.</p>
+    </article>
+    <article data-step="Extraction reads it">
+      <p>Extraction opens the file and lifts out the raw material: every piece of text with its position on the page, the pictures, the cover. A PDF is read in a separate process, so a broken file can only crash the reader and never the app. The reader stops above 1 GB of memory, and each step may take 60 seconds.</p>
+      <p>The result is a <code>Content</code> object. Nothing has been interpreted yet.</p>
+      <p class="where">Read more in <a href="#extraction">Extraction</a>.</p>
+    </article>
+    <article data-step="Layout finds the structure">
+      <p>Layout decides what each piece is and in which order a person would read it: this is a heading, these lines form one paragraph, that is a page number, this column comes before that one. The result is a <code>Document</code>: blocks in reading order, grouped into sections. A check guarantees that every extracted piece sits in exactly one block, so nothing is lost on the way.</p>
+      <p class="where">Read more in <a href="#layout">Layout</a>.</p>
+    </article>
+    <article data-step="Text steps propose edits">
+      <p>Nineteen text steps look at the document, one after another. A step never changes the text. It proposes edits: leave this citation out, read "ms" as "milliseconds", say "Table 2 is skipped" in place of the table. Each edit carries its reason. Where two edits overlap, the earlier step wins.</p>
+      <p>Applying the accepted edits gives the listening script, which is then cut into utterances of at most 400 characters, one call to the voice each.</p>
+      <p class="where">Read more in <a href="#text-steps">Text steps</a> and <a href="#reading-rules">Reading rules</a>.</p>
+    </article>
+    <article data-step="A voice speaks it">
+      <p>A Kokoro voice on your computer speaks each utterance: one of 28 English voices, or the German voice Thorsten. Every spoken piece goes into a cache in the working folder, filed under its text, voice, speed and engine version. A second run speaks only what is missing.</p>
+      <p class="where">Read more in <a href="#voices">Voices and output files</a>.</p>
+    </article>
+    <article data-step="Output writes the files">
+      <p>As soon as a chapter is spoken, its MP3, its part of the read-along file and its subtitles are put in place, before the next chapter starts. That is why you can begin listening while the rest of the book is still being made. The M4B with chapter marks and cover is built at the end, or in the interface when you ask to download the book.</p>
+      <p class="where">Read more in <a href="#voices">Voices and output files</a>.</p>
+    </article>
+    <article data-step="You listen and capture">
+      <p>The Listen page plays the book and sweeps each sentence in yellow as it is read. With <kbd>N</kbd>, <kbd>Q</kbd> and <kbd>M</kbd> you keep a note, a quote or a mark at the sentence you hear. A capture is tied to the printed sentence, never to a time in the audio.</p>
+      <p class="where">Read more in <a href="#interface">The interface and the window</a>.</p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" id="start-promises"><h2>Four rules nothing may break</h2>
+  <div class="cards two">
+    <article class="card"><h4>No network calls</h4><p>Two exceptions only: a voice download you started yourself, and the update check if you turned it on (at most one request a day, off by default). No telemetry, no analytics, no crash upload, no paid service.</p></article>
+    <article class="card"><h4>The interface answers only on 127.0.0.1</h4><p>The web pages are served by a small server on your own computer. It listens on the local address only, so no other machine can reach it.</p></article>
+    <article class="card"><h4>The licence gate</h4><p>Every dependency, copied file, model, voice and sample text names its licence in <code>THIRD_PARTY_LICENSES.md</code>. AGPL, SSPL, non-commercial and unclear licences are refused.</p></article>
+    <article class="card"><h4>Faithful text <span class="chip">D-57</span></h4><p>Text steps propose marked edits with a reason. Nothing rewrites text silently and nothing summarises.</p></article>
+  </div>
+</section>
+
+<section class="sec" id="start-size"><h2>Where the code is</h2>
+  <p>Lines of Python per package in <code>src/sci2audio</code>. Preparing the text is more than a quarter of the program: that is where sci2audio differs from tools that read the raw text aloud.</p>
+  <ul class="bars" data-unit="lines">
+    <li data-v="17842" class="now"><span>textprep</span></li>
+    <li data-v="12399"><span>web</span></li>
+    <li data-v="8219"><span>app</span></li>
+    <li data-v="7337"><span>layout</span></li>
+    <li data-v="7116"><span>extraction</span></li>
+    <li data-v="2227"><span>voices</span></li>
+    <li data-v="2157"><span>testing</span></li>
+    <li data-v="2000"><span>output</span></li>
+    <li data-v="1361"><span>cli.py</span></li>
+    <li data-v="1283"><span>core</span></li>
+  </ul>
+  <ol class="timeline">
+    <li><time>9 Nov 2026</time><b>The pivot</b><p>The project becomes a free, open-source app that runs on your own computer (ADR-007).</p></li>
+    <li><time>14 Nov 2026</time><b>1.0.0</b><p>First release, for English texts: extraction, layout, text rules, the English voices, M4B and MP3, the command line, the interface with the read-along player.</p></li>
+    <li><time>19 Nov 2026</time><b>1.4.0</b><p>First release for testers: installers, the app window, the German voice, the language guess, footnotes read at their mark, subtitles.</p></li>
+    <li><time>26 Nov 2026</time><b>1.5.0</b><p>Listening while the book is made, captures, the opt-in update check, text-step plugins, recognising letters from their shapes.</p></li>
+    <li><time>2 Dec 2026</time><b>main today</b><p>594 commits in all, 212 of them since 1.5.0.</p></li>
+  </ol>
+</section>
+
+<section class="sec" id="start-guide"><h2>How to read this handbook</h2>
+  <p>The chapters follow a text through the program, then cover the interface and how the project is tested and shipped. Each chapter has the same shape: one picture, why the part exists, how it works step by step, the key ideas, real examples, the files, the decisions behind it, the traps, and questions to check yourself.</p>
+  <div class="cards">
+    <a class="card" href="#product"><h4>Product and journey</h4><p>What the app is for, the journey from PDF to audiobook, every command and exit code, the releases.</p></a>
+    <a class="card" href="#architecture"><h4>Architecture</h4><p>The layer rule, the core data objects, the job runner, the working folder, reuse.</p></a>
+    <a class="card" href="#extraction"><h4>Extraction</h4><p>Reading PDF, EPUB, Markdown and text; the separate PDF process; unreadable fonts.</p></a>
+    <a class="card" href="#layout"><h4>Layout</h4><p>Columns, reading order, headings, paragraphs, furniture, footnotes, figures, tables.</p></a>
+    <a class="card" href="#text-steps"><h4>Text steps</h4><p>The edit model, the 19 steps in order, switches, notices, utterances, plugins.</p></a>
+    <a class="card" href="#reading-rules"><h4>Reading rules</h4><p>How numbers, units, statistics, citations and links are spoken, in English and German.</p></a>
+    <a class="card" href="#voices"><h4>Voices and output</h4><p>The voice contract, the download, chunks, chapters, MP3, M4B, subtitles, read-along.</p></a>
+    <a class="card" href="#interface"><h4>The interface</h4><p>The local server and its safety checks, every screen, the player, captures, the window.</p></a>
+    <a class="card" href="#tests"><h4>Tests</h4><p>What each kind of test proves, golden files, the corpus, quarantine, mutation testing.</p></a>
+    <a class="card" href="#delivery"><h4>Delivery</h4><p>From issue to main: the gate, the integration branch, the circuit breaker, releases.</p></a>
+    <a class="card" href="#glossary"><h4>Glossary</h4><p>Every term the chapters define, in one searchable list.</p></a>
+  </div>
+  <aside class="callout plain"><h4>Getting around</h4><p>Press <kbd>/</kbd> to search every chapter. Sections marked with a plus sign open for more depth. Screenshots open larger when selected. The handbook describes the code as it was on 2 Dec 2026; the code itself is always the final word.</p></aside>
+</section>
+</article>

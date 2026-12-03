@@ -1,0 +1,819 @@
+<header class="ch-head">
+  <h1>The interface and the window</h1>
+  <p class="lead">This is the part of sci2audio a person actually sees: a small web server on your own computer that shows the library, the proposed edits, the voices and the player with its read-along text. It is also where the privacy promise is kept or broken, so most of its care goes into making sure nothing but your own browser or window can talk to it.</p>
+  <ul class="stats">
+    <li><b>25</b><span>Python files</span></li>
+    <li><b>12,399</b><span>lines of Python</span></li>
+    <li><b>36</b><span>API routes</span></li>
+    <li><b>13</b><span>page routes</span></li>
+    <li><b>755</b><span>strings per language</span></li>
+  </ul>
+</header>
+
+<section class="sec" id="interface-picture"><h2>In one picture</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 380" role="img" aria-label="Three ways to show the interface all lead into one local server on 127.0.0.1, which passes every request through three layers before the API, the pages or the static files answer it">
+      <rect class="box" x="20" y="40" width="180" height="64" rx="4"/>
+      <text class="t b" x="110" y="66" text-anchor="middle">Terminal</text>
+      <text class="t m" x="110" y="88" text-anchor="middle">sci2audio ui</text>
+      <rect class="box" x="20" y="140" width="180" height="64" rx="4"/>
+      <text class="t b" x="110" y="166" text-anchor="middle">App window</text>
+      <text class="t m" x="110" y="188" text-anchor="middle">sci2audio-app</text>
+      <rect class="box dash" x="20" y="240" width="180" height="64" rx="4"/>
+      <text class="t b" x="110" y="266" text-anchor="middle">Default browser</text>
+      <text class="t s" x="110" y="288" text-anchor="middle">when there is no window</text>
+      <path class="line arrow" d="M200 72 H240"/>
+      <path class="line arrow" d="M200 172 H240"/>
+      <path class="line arrow" d="M200 272 H240"/>
+      <rect class="box tint" x="240" y="20" width="320" height="340" rx="6"/>
+      <text class="t b" x="400" y="46" text-anchor="middle">Local server, 127.0.0.1 only</text>
+      <rect class="box hl" x="270" y="64" width="260" height="44" rx="4"/>
+      <text class="t" x="400" y="91" text-anchor="middle">LocalOnly: host, origin, token</text>
+      <rect class="box" x="270" y="124" width="260" height="44" rx="4"/>
+      <text class="t" x="400" y="151" text-anchor="middle">BodyLimit: size of the body</text>
+      <rect class="box" x="270" y="184" width="260" height="44" rx="4"/>
+      <text class="t" x="400" y="211" text-anchor="middle">Seen: time of last request</text>
+      <path class="line arrow" d="M400 108 V124"/>
+      <path class="line arrow" d="M400 168 V184"/>
+      <path class="line arrow" d="M400 228 V254"/>
+      <rect class="box soft" x="270" y="254" width="80" height="64" rx="4"/>
+      <text class="t b" x="310" y="282" text-anchor="middle">api</text>
+      <text class="t s" x="310" y="302" text-anchor="middle">JSON</text>
+      <rect class="box soft" x="360" y="254" width="80" height="64" rx="4"/>
+      <text class="t b" x="400" y="282" text-anchor="middle">pages</text>
+      <text class="t s" x="400" y="302" text-anchor="middle">HTML</text>
+      <rect class="box soft" x="450" y="254" width="80" height="64" rx="4"/>
+      <text class="t b" x="490" y="282" text-anchor="middle">static</text>
+      <text class="t s" x="490" y="302" text-anchor="middle">files</text>
+      <path class="line arrow" d="M560 112 H600"/>
+      <path class="line arrow" d="M560 252 H600"/>
+      <rect class="box" x="600" y="80" width="180" height="64" rx="4"/>
+      <text class="t b" x="690" y="106" text-anchor="middle">app layer</text>
+      <text class="t s" x="690" y="128" text-anchor="middle">job runner, settings</text>
+      <rect class="box" x="600" y="220" width="180" height="64" rx="4"/>
+      <text class="t b" x="690" y="246" text-anchor="middle">Disk</text>
+      <text class="t s" x="690" y="268" text-anchor="middle">working, output folders</text>
+    </svg>
+    <figcaption>Three ways in, one server. Every request passes the same three layers before the JSON API, the HTML pages or the static files answer it.</figcaption>
+  </figure>
+  <p>The interface is a small web server, built with FastAPI (a Python library for web servers), that listens only on <code>127.0.0.1</code>: the address a computer uses to talk to itself. It renders its pages on the server with Jinja2 (a template language), and two plain JavaScript files make them lively. Whether you start it from a terminal, open the app window or land in your browser, it is always the same server.</p>
+  <aside class="callout plain"><h4>In plain words</h4><p>sci2audio runs a tiny private website that only your own computer can visit. The app window is a browser frame pointed at it. Nothing about it is on the internet.</p></aside>
+</section>
+
+<section class="sec" id="interface-why"><h2>Why it exists</h2>
+  <ol class="flow">
+    <li><b>Drop a file in</b><span>PDF, EPUB, Markdown or pasted text</span></li>
+    <li><b>See what will be read</b><span>Every edit with its reason</span></li>
+    <li><b>Pick a voice</b><span>Hear a preview inline</span></li>
+    <li><b>Make the audiobook</b><span>Progress while it runs</span></li>
+    <li class="now"><b>Listen and follow</b><span>The original text scrolls along</span></li>
+    <li><b>Capture</b><span>Notes, quotes, marks, saved for Obsidian, Zotero or a spreadsheet</span></li>
+  </ol>
+  <p>A researcher does not want to make an audiobook of a 30-page PDF from a command line. The interface lets them see which sentences will be read, skipped or reworded, and why, before a single word is spoken. Then they listen while the original text scrolls along and save what caught their ear.</p>
+  <p>The hard rules shape every corner of it. Because everything must stay offline and private:</p>
+  <div class="cards">
+    <article class="card"><h4>Only this computer</h4><p>The server binds <code>127.0.0.1</code> and nothing else, and every request needs a secret start-up token.</p><p class="where"><code>web/launch.py</code>, <code>web/security.py</code></p></article>
+    <article class="card"><h4>Consent before download</h4><p>The voice download, the one use of the network, needs your explicit yes to an exact download plan.</p><p class="where"><span class="chip">D-203</span></p></article>
+    <article class="card"><h4>Update check off</h4><p>The optional check for a new version is off by default. Its daily poll does nothing unless you turn it on.</p><p class="where"><code>web/server.py</code></p></article>
+    <article class="card"><h4>Two languages</h4><p>Every word the interface shows exists in English and German.</p><p class="where"><code>strings/en.toml</code>, <code>strings/de.toml</code></p></article>
+  </div>
+</section>
+
+<section class="sec" id="interface-how"><h2>How it works, step by step</h2>
+  <div class="stepper">
+    <article data-step="Launch">
+      <p>Three commands start the server. <code>sci2audio ui</code> calls <code>run()</code>. <code>sci2audio listen</code> wraps an audiobook made on the command line in an <code>OutsideJob</code> and passes it to <code>run(outside=(job,))</code>. <code>sci2audio-app</code> opens the app window.</p>
+      <p class="where"><code>run</code> in <code>web/launch.py</code>; <code>main</code> in <code>web/window.py</code></p>
+    </article>
+    <article data-step="Bind the socket">
+      <p>The launcher opens the network socket itself on <code>127.0.0.1</code>, port 0. Port 0 means the operating system picks any free port, so it is different every run. The launcher's own docstring says: "There is no option for another address".</p>
+      <p class="where"><code>bind()</code> in <code>web/launch.py</code>; <code>HOST</code> in <code>web/config.py</code></p>
+    </article>
+    <article data-step="Make the token">
+      <p><code>server_config()</code> builds a frozen <code>ServerConfig</code> with a fresh 256-bit token from <code>secrets.token_urlsafe(32)</code>. The config refuses a token shorter than 32 characters, an unknown <code>launched_as</code> value and a port outside 1 to 65535.</p>
+      <p class="where"><code>web/config.py</code></p>
+    </article>
+    <article data-step="Build the app">
+      <p><code>create_app()</code> switches off FastAPI's built-in telemetry, turns off the <code>/docs</code> and <code>/redoc</code> pages (they load scripts from the internet), makes one <code>ServerState</code>, mounts the API, the pages and <code>/static</code>, installs the error handlers and stacks three middlewares.</p>
+      <p class="where"><code>create_app</code> in <code>web/server.py</code></p>
+    </article>
+    <article data-step="Run uvicorn">
+      <p>uvicorn (the program that serves the app) starts with its access log off, because "it would print the start link's token and file names". Websockets, lifespan events and the server header are off too, and only warnings are logged.</p>
+      <p class="where"><code>uvicorn_config()</code> in <code>web/launch.py</code></p>
+    </article>
+    <article data-step="Hand over the token">
+      <p>Once the server listens, <code>started()</code> prints the start link and writes a tiny start page, <code>start-&lt;16 hex&gt;.html</code>, readable only by you. The browser is opened at that file, which forwards to <code>/start?token=…</code>. The token never appears on a command line another program could read.</p>
+      <p class="where"><code>web/startpage.py</code> <span class="chip">#117</span></p>
+    </article>
+    <article data-step="Trade it for a cookie">
+      <p><code>/start</code> checks the token and sets the cookie <code>sci2audio-&lt;port&gt;</code>, HttpOnly and SameSite=Strict. The browser goes on to the Library, and the start page file is deleted.</p>
+      <p class="where"><code>LocalOnly._start</code> in <code>web/security.py</code></p>
+    </article>
+    <article data-step="Open and analyse">
+      <p>You drop a file on the Library. The page uploads it, starts a <code>script</code> job (the analysis), and moves to the Prepare page for that document.</p>
+      <p class="where"><code>openAndAnalyse</code> in <code>static/app.js</code></p>
+    </article>
+    <article data-step="Run the job">
+      <p>The job board starts the work in its own thread. If another job is already running, the answer is 409 <code>busy</code>. Progress flows to the page as a stream of events.</p>
+      <p class="where"><code>start_job</code> in <code>web/api.py</code>; <code>JobBoard.start</code> in <code>web/jobs.py</code></p>
+    </article>
+    <article data-step="Make and listen">
+      <p>The audio job writes the audiobook into its project folder and records every file it wrote with its SHA-256 hash. Listen plays the chapter files and highlights each sentence as it is spoken.</p>
+      <p class="where"><code>tasks.py</code>, <code>player.py</code>, <code>static/player.js</code></p>
+    </article>
+    <article data-step="Stop">
+      <p>Ctrl-C, closing the window, the Quit item or the idle stop all end in <code>_wind_down</code>. It ends the event streams, removes the start page, cancels the running job (waiting up to 5 s) and, if no job still runs, frees the kept voice engine.</p>
+      <p class="where"><code>_wind_down</code> in <code>web/launch.py</code></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" id="interface-ideas"><h2>Key ideas</h2>
+  <div class="cards">
+    <article class="card"><h4>Start-up token</h4><p>A secret made fresh every run and valid until the server stops. It is not single-use. Programs send it as <code>Authorization: Bearer &lt;token&gt;</code>; the browser trades it once for a cookie.</p><p class="where"><code>config.py</code>, <code>security.py</code></p></article>
+    <article class="card"><h4>LocalOnly</h4><p>The outermost layer around every request, static files and error pages included. It checks host, origin and token, and adds nine security headers to every answer.</p><p class="where"><code>security.py</code></p></article>
+    <article class="card"><h4>One job at a time</h4><p>The <code>JobBoard</code> runs one job, in its own thread, across five kinds: <code>script</code>, <code>audio</code>, <code>voices</code>, <code>preview</code>, <code>book</code>. It lives in memory; results live on disk.</p><p class="where"><code>jobs.py</code></p></article>
+    <article class="card"><h4>Server-sent events</h4><p>A one-way stream of messages from the server to the page (SSE). The page hears <code>snapshot</code>, then <code>progress</code>, then <code>end</code>.</p><p class="where"><code>job_events</code> in <code>api.py</code></p></article>
+    <article class="card"><h4>Document id</h4><p>The first 16 hex digits of the file's SHA-256. The same bytes always find the same working folder, even under another name.</p><p class="where"><code>documents.py</code></p></article>
+    <article class="card"><h4>Strings per request</h4><p>Each request gets its own <code>Strings</code> object in English or German. There is no page-wide "current language".</p><p class="where"><code>i18n.py</code></p></article>
+    <article class="card"><h4>Read-along</h4><p>A file that maps each chunk of speech to a sentence on the page. The player turns it into a <code>PlayerView</code> and highlights as it plays.</p><p class="where"><code>player.py</code>, <code>player.js</code></p></article>
+    <article class="card"><h4>Project record</h4><p><code>project.json</code> lists every audiobook file with its size and SHA-256. Removing a project deletes only listed files that still match.</p><p class="where"><code>project.py</code>, <code>removal.py</code></p></article>
+  </div>
+</section>
+
+<section class="sec" id="interface-safe"><h2>Why the local server is safe</h2>
+  <div class="layers">
+    <div class="layer"><b>Browser or window</b><span>Sends the cookie, or a program sends the Bearer token</span></div>
+    <div class="layer"><b>LocalOnly</b><span>Host, Origin, Sec-Fetch-Site, token; adds the security headers on the way back</span></div>
+    <div class="layer"><b>BodyLimit</b><span>Refuses a chunked body with no length (411) or one too large (413) before reading it</span></div>
+    <div class="layer"><b>Seen</b><span>Notes the time, for the idle stop</span></div>
+    <div class="layer group">
+      <div class="cell"><b>api.router</b></div><div class="cell"><b>pages.router</b></div><div class="cell"><b>/static</b></div>
+    </div>
+    <div class="layer base"><b>app</b><span>Job runner and settings</span></div>
+  </div>
+  <p>A web server on your computer has one big danger: some other web page you visit could try to talk to it. Every layer above exists to make sure only your own sci2audio page gets through. The rule is simple to state: right address, right port, right page, right secret.</p>
+
+  <h3>The handshake: how your browser gets the secret</h3>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 420" role="img" aria-label="The server writes a private start page; the browser opens it, follows it to /start with the token, gets a cookie and the start page is deleted">
+      <rect class="box soft" x="30" y="20" width="200" height="44" rx="4"/>
+      <text class="t b" x="130" y="47" text-anchor="middle">Server</text>
+      <rect class="box soft" x="300" y="20" width="200" height="44" rx="4"/>
+      <text class="t b" x="400" y="47" text-anchor="middle">Start page file</text>
+      <rect class="box soft" x="570" y="20" width="200" height="44" rx="4"/>
+      <text class="t b" x="670" y="47" text-anchor="middle">Browser</text>
+      <path class="line dash thin" d="M130 64 V400"/>
+      <path class="line dash thin" d="M400 64 V400"/>
+      <path class="line dash thin" d="M670 64 V400"/>
+      <text class="t s" x="265" y="100" text-anchor="middle">writes it, readable only by you</text>
+      <path class="line arrow" d="M130 112 H400"/>
+      <text class="t s" x="535" y="160" text-anchor="middle">is opened as a file: page</text>
+      <path class="line arrow" d="M400 172 H670"/>
+      <text class="t m" x="535" y="220" text-anchor="middle">GET /start?token=…</text>
+      <path class="line arrow" d="M670 232 H130"/>
+      <text class="t m" x="535" y="280" text-anchor="middle">Set-Cookie sci2audio-port</text>
+      <path class="line arrow" d="M130 292 H670"/>
+      <text class="t s" x="265" y="330" text-anchor="middle">deletes the start page</text>
+      <path class="line arrow" d="M130 342 H400"/>
+      <text class="t m" x="535" y="378" text-anchor="middle">GET / with the cookie</text>
+      <path class="line arrow" d="M670 390 H130"/>
+    </svg>
+    <figcaption>The token travels through a private file, never through a command line. The cookie name carries the port, so it reads <code>sci2audio-&lt;port&gt;</code> in full.</figcaption>
+  </figure>
+  <p>The start page is written with mode 0600 (only you can read it) in a 0700 folder inside your runtime folder. It forwards to <code>/start?token=…</code> with a meta refresh. Because that request comes from a <code>file:</code> page, the browser marks it <code>Sec-Fetch-Site: cross-site</code>; for that case <code>/start</code> answers 200 with a small step page that goes on to <code>/</code> itself, and otherwise it redirects with 303. Start pages older than 10 minutes are cleared at the next start.</p>
+
+  <h3>The checks, in the order they run</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th class="num">Order</th><th>What LocalOnly checks</th><th>Refused with</th></tr></thead>
+    <tbody>
+      <tr><td class="num">0</td><td>Is it a websocket?</td><td><span class="chip bad">closed, code 1008</span></td></tr>
+      <tr><td class="num">1</td><td><code>Host</code> is exactly <code>127.0.0.1:&lt;port&gt;</code> or <code>localhost:&lt;port&gt;</code></td><td><span class="chip bad">421</span></td></tr>
+      <tr><td class="num">2</td><td><code>Origin</code>, when present, is the server's own</td><td><span class="chip bad">403</span></td></tr>
+      <tr><td class="num">3</td><td><code>Sec-Fetch-Site</code> is <code>same-origin</code> or <code>none</code> (or <code>cross-site</code> on <code>/start</code> only)</td><td><span class="chip bad">403</span></td></tr>
+      <tr><td class="num">4</td><td><code>/start</code> is asked with GET or HEAD</td><td><span class="chip bad">405</span></td></tr>
+      <tr><td class="num">5</td><td>The token, as cookie or Bearer header</td><td><span class="chip bad">401</span> JSON for <code>/api/</code>, an HTML page otherwise</td></tr>
+      <tr><td class="num">6</td><td>A cookie request that writes (not GET or HEAD) carries an <code>Origin</code></td><td><span class="chip bad">403</span></td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout example"><h4>Example</h4><p>The tests send a wrong <code>Host</code> to four paths, <code>/api/v1/settings</code>, <code>/</code>, <code>/start?token=…</code> and <code>/openapi.json</code>, and expect 421 and no cookie every time. The host check runs before the token check, so a wrong host never gets that far.</p></aside>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Host header sent</th><th>Answer</th><th>What is wrong with it</th></tr></thead>
+    <tbody>
+      <tr><td><code>evil.example</code></td><td>421</td><td>Another site's name</td></tr>
+      <tr><td><code>evil.example:PORT</code></td><td>421</td><td>DNS rebinding: a foreign name made to point at your computer</td></tr>
+      <tr><td><code>127.0.0.1:PORT+1</code></td><td>421</td><td>The wrong port</td></tr>
+      <tr><td><code>127.0.0.1</code></td><td>421</td><td>No port at all</td></tr>
+      <tr><td><code>[::1]:PORT</code></td><td>421</td><td>IPv6 is not bound</td></tr>
+      <tr><td><code>0.0.0.0:PORT</code></td><td>421</td><td>Not the loopback address</td></tr>
+      <tr><td><code>127.0.0.1:PORT.evil.example</code></td><td>421</td><td>Starts like ours, ends somewhere else</td></tr>
+      <tr><td><code>LOCALHOST:PORTx</code></td><td>421</td><td>Not an exact match</td></tr>
+      <tr><td>(empty)</td><td>421</td><td>No host</td></tr>
+    </tbody>
+  </table></div>
+  <details class="more"><summary>The nine security headers on every answer</summary>
+    <div class="scroll"><table class="grid">
+      <thead><tr><th>Header</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td><code>content-security-policy</code></td><td><code>default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'</code></td></tr>
+        <tr><td><code>x-content-type-options</code></td><td><code>nosniff</code></td></tr>
+        <tr><td><code>referrer-policy</code></td><td><code>no-referrer</code></td></tr>
+        <tr><td><code>x-frame-options</code></td><td><code>DENY</code></td></tr>
+        <tr><td><code>cache-control</code></td><td><code>no-store</code></td></tr>
+        <tr><td><code>cross-origin-opener-policy</code></td><td><code>same-origin</code></td></tr>
+        <tr><td><code>cross-origin-resource-policy</code></td><td><code>same-origin</code></td></tr>
+        <tr><td><code>cross-origin-embedder-policy</code></td><td><code>require-corp</code></td></tr>
+        <tr><td><code>permissions-policy</code></td><td>19 of 21 browser features off; only <code>autoplay</code> and <code>clipboard-write</code> allowed</td></tr>
+      </tbody>
+    </table></div>
+    <p>The content security policy (CSP, the browser's list of what a page may load and run) is strict: scripts and styles only from the server itself, no style attributes. That is why progress bars are <code>&lt;progress&gt;</code> elements rather than widths written into the HTML.</p>
+  </details>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>A fixed port "clashes with other programs and is a predictable target", so the system picks one <span class="chip">D-192</span>. Cookies are shared across all ports of one host, so the cookie name carries the port <span class="chip">D-193</span>. A CSRF form token was not chosen: it has "more moving parts", and the Origin rule covers the same attacks <span class="chip">D-194</span>.</p></aside>
+</section>
+
+<section class="sec" id="interface-screens"><h2>The screens, in the order you meet them</h2>
+  <ol class="flow">
+    <li><b>Library</b><code>/</code></li>
+    <li><b>Prepare</b><code>/documents/{id}</code></li>
+    <li class="ghost"><b>Job page</b><span>Other jobs only</span><code>/jobs/{id}</code></li>
+    <li class="now"><b>Listen</b><code>/documents/{id}/listen</code></li>
+    <li><b>Captures</b><code>/captures</code></li>
+  </ol>
+  <p>Beside this main path the rail (the navigation column on the left) also offers Voices, Settings, Privacy and, in browser mode only, Quit. Its "Reading and recent" shelf shows the documents you are working on, with a progress meter. All screenshots here come from the design prototype; the shipped interface differs in places.</p>
+
+  <h3>Library</h3>
+  <figure class="screen"><img src="screens/library.jpg" alt="The library: an open-a-document box with Choose a file and Or paste text, a search field, and a table of documents with state, listening progress, capture flags and when each was opened" loading="lazy" width="1100" height="688"><figcaption>The library. From the design prototype, not the shipped interface.</figcaption></figure>
+  <p>The first page. You open a file (up to 200 MiB) or paste text (up to 5 MiB), and search your documents; a search is cut to 200 characters. Each row shows its state, how far you listened and small coloured flags for its captures, newest opened first. On a first run, a notice says no voice is installed yet.</p>
+  <p class="where"><code>pages.index</code>, <code>templates/index.html</code></p>
+
+  <h3>Prepare</h3>
+  <figure class="screen"><img src="screens/prepare.jpg" alt="The Prepare page for a paper: step 1 Check what will be read, with a list of chapters to tick and a box summarising the document" loading="lazy" width="1100" height="688"><figcaption>Prepare, step 1. From the design prototype, not the shipped interface.</figcaption></figure>
+  <p>One page, three steps. Step 1 "Check what will be read" lists the chapters and every proposed edit by category, at most 500 per category. Step 2 "Choose a voice" plays a preview of up to 300 characters right on the page. Step 3 "Make the audiobook" starts the job.</p>
+  <figure class="screen"><img src="screens/making.jpg" alt="Prepare while an audiobook is being made: a card Making the audiobook with a progress bar, chapter segments and the count of spoken sentences" loading="lazy" width="1100" height="688"><figcaption>The making card on Prepare. From the design prototype, not the shipped interface.</figcaption></figure>
+  <p>While the audiobook is made, the job shows as a card on Prepare itself, not on a page of its own <span class="chip">#391</span>. Other jobs (the analysis, the voice download, a whole-book build) get the plain job page. At the bottom, the Remove section deletes the document; its "Keep" tick box for the audiobook starts unticked <span class="chip">D-754</span>.</p>
+  <p class="where"><code>pages.document</code>, <code>_prepare</code>, <code>templates/document.html</code>, <code>_making.html</code>, <code>_remove.html</code></p>
+
+  <h3>Voices</h3>
+  <figure class="screen"><img src="screens/voices.jpg" alt="The Voices page: an English voice pack with its files, sizes and licences and a card per voice, and a German voice pack not yet installed" loading="lazy" width="1100" height="688"><figcaption>Voices. From the design prototype, not the shipped interface.</figcaption></figure>
+  <p>Voice packs, one card with a sample per voice, and the download plan: every file, its size, its licence and the hosts it comes from, with a consent checkbox. The download only starts with <code>consent: true</code> plus the digest (a fingerprint) of the plan you were shown. No consent gives 422; a plan that changed since gives 409 <code>stale-plan</code> <span class="chip">D-203</span>.</p>
+
+  <h3>Settings and Privacy</h3>
+  <figure class="screen"><img src="screens/settings.jpg" alt="Settings: appearance, language of the interface, defaults for new audiobooks, and switches for sentence announcements and capture sounds" loading="lazy" width="1100" height="688"><figcaption>Settings. From the design prototype, not the shipped interface.</figcaption></figure>
+  <p>Settings holds appearance, language, defaults, listening (announcements, keyboard shortcuts, sounds) and the update check. Privacy says what stays on this computer; its hosts and folders are shown live, and a test checks each point against the code <span class="chip">D-293</span>.</p>
+
+  <details class="more"><summary>Every page route</summary>
+    <div class="scroll"><table class="grid">
+      <thead><tr><th>Path</th><th>Page</th><th>What it shows and does</th></tr></thead>
+      <tbody>
+        <tr><td><code>/</code></td><td>Library</td><td>Open a file or paste text, search, rows with progress and capture flags, a first-run voice notice</td></tr>
+        <tr><td><code>/documents/{id}</code></td><td>Prepare</td><td>Steps 1 to 3, the inline making card, Remove</td></tr>
+        <tr><td><code>/jobs/{id}</code></td><td>Job page</td><td>An audio job of a known document shows on Prepare instead; other jobs get <code>job.html</code></td></tr>
+        <tr><td><code>/documents/{id}/listen</code></td><td>Listen</td><td>Player dock, read-along text, a tabs panel (Changes, Chapters, Captures), Focus view, resume prompt</td></tr>
+        <tr><td><code>/documents/{id}/listen/chapters/{n}</code></td><td>(JSON)</td><td>Hands the page the next chapter while the book is still being made</td></tr>
+        <tr><td><code>/captures</code></td><td>Captures</td><td>All captures, filtered; exports as Markdown, RIS and CSV</td></tr>
+        <tr><td><code>/voice</code></td><td>Voices</td><td>Voice packs, sample cards, the download plan</td></tr>
+        <tr><td><code>/settings</code></td><td>Settings</td><td>Appearance, language, defaults, listening, update check</td></tr>
+        <tr><td><code>/privacy</code></td><td>Privacy</td><td>What stays on this computer</td></tr>
+        <tr><td><code>/quit</code> (GET, POST)</td><td>Quit</td><td>Browser mode only: GET asks, POST stops the server</td></tr>
+        <tr><td><code>/language</code>, <code>/appearance</code></td><td>(redirects)</td><td>Set a cookie and go back</td></tr>
+      </tbody>
+    </table></div>
+  </details>
+</section>
+
+<section class="sec" id="interface-api"><h2>The API, route by route</h2>
+  <ul class="bars" data-unit="routes">
+    <li data-v="9"><span>Documents</span></li>
+    <li data-v="9"><span>Captures</span></li>
+    <li data-v="6"><span>Jobs</span></li>
+    <li data-v="5"><span>Audiobook and listening</span></li>
+    <li data-v="4"><span>Settings and updates</span></li>
+    <li data-v="3"><span>Voices</span></li>
+  </ul>
+  <p>The pages are for people; the API (application programming interface, the routes that answer with data instead of pages) is for the pages' JavaScript. All 36 routes live under <code>/api/v1</code>, use pydantic models to check what comes in, and share one error shape: at least <code>{"error": &lt;kind&gt;, "message": &lt;words&gt;}</code> <span class="chip">D-197</span>.</p>
+  <p>Most of the groups follow the screens: Documents and Captures back the Library, Prepare and Captures pages, Audiobook and listening backs the player, and Jobs backs every progress bar. Status codes carry meaning: 201 for something new, 202 for work that has started, 204 for a save with nothing to return.</p>
+  <details class="more"><summary>All 36 routes, grouped</summary>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Method</th><th>Path under <code>/api/v1</code></th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr class="group"><th colspan="3">Documents</th></tr>
+      <tr><td>POST</td><td><code>/documents</code></td><td>Upload a file (201)</td></tr>
+      <tr><td>POST</td><td><code>/documents/text</code></td><td>Open pasted text (201)</td></tr>
+      <tr><td>GET</td><td><code>/documents</code></td><td>List documents</td></tr>
+      <tr><td>GET, DELETE</td><td><code>/documents/{id}</code></td><td>One document; remove it (needs <code>?keep_audiobook=</code>)</td></tr>
+      <tr><td>GET</td><td><code>/documents/{id}/report</code></td><td>The analysis report</td></tr>
+      <tr><td>GET</td><td><code>/documents/{id}/chapters</code></td><td>The chapters of the latest analysis</td></tr>
+      <tr><td>GET</td><td><code>/documents/{id}/files/{name}</code></td><td>Script or report file</td></tr>
+      <tr><td>DELETE</td><td><code>/documents/{id}/chunks</code></td><td>Free the speech cache</td></tr>
+      <tr class="group"><th colspan="3">Audiobook and listening</th></tr>
+      <tr><td>GET</td><td><code>/documents/{id}/audiobook/{name}</code></td><td>MP3, M4B or read-along file (Range requests answer 206)</td></tr>
+      <tr><td>POST</td><td><code>/documents/{id}/book</code></td><td>The whole book as one file: built before (200) or a build job (202)</td></tr>
+      <tr><td>GET</td><td><code>/documents/{id}/figures/{block}/{image}</code></td><td>A figure image</td></tr>
+      <tr><td>POST</td><td><code>/documents/{id}/position</code></td><td>Save the listening position (204)</td></tr>
+      <tr><td>PUT</td><td><code>/player/speed</code></td><td>Keep the player speed for the next Listen page</td></tr>
+      <tr class="group"><th colspan="3">Captures</th></tr>
+      <tr><td>POST</td><td><code>/documents/{id}/captures</code></td><td>Add a capture</td></tr>
+      <tr><td>PATCH</td><td><code>/documents/{id}/captures/{cid}</code></td><td>Change a note's text</td></tr>
+      <tr><td>DELETE</td><td><code>/documents/{id}/captures/{cid}</code></td><td>Remove a capture</td></tr>
+      <tr><td>PUT</td><td><code>/documents/{id}/captures/{cid}</code></td><td>Write a removed capture back from its sealed record</td></tr>
+      <tr><td>POST</td><td><code>/documents/{id}/captures/{cid}/restore</code></td><td>Undo a removal (within 10 min)</td></tr>
+      <tr><td>POST</td><td><code>/captures/export</code></td><td>Save the captures into a typed folder</td></tr>
+      <tr><td>POST</td><td><code>/captures/save-as</code></td><td>Save through the window's native dialog</td></tr>
+      <tr><td>GET</td><td><code>/captures/file</code></td><td>Browser download of the captures</td></tr>
+      <tr><td>GET</td><td><code>/captures/markdown</code></td><td>Text for Copy</td></tr>
+      <tr class="group"><th colspan="3">Jobs</th></tr>
+      <tr><td>POST</td><td><code>/jobs</code></td><td>Start a script or audio job (202)</td></tr>
+      <tr><td>GET</td><td><code>/jobs</code></td><td>List jobs</td></tr>
+      <tr><td>GET</td><td><code>/jobs/{id}</code></td><td>One job</td></tr>
+      <tr><td>POST</td><td><code>/jobs/{id}/cancel</code></td><td>Cancel a job</td></tr>
+      <tr><td>GET</td><td><code>/jobs/{id}/events</code></td><td>Progress as SSE</td></tr>
+      <tr><td>GET</td><td><code>/jobs/{id}/files/{name}</code></td><td>A file the job wrote</td></tr>
+      <tr class="group"><th colspan="3">Settings and updates</th></tr>
+      <tr><td>GET, PUT</td><td><code>/settings</code></td><td>Read or save settings</td></tr>
+      <tr><td>GET, PUT</td><td><code>/updates</code></td><td>The update check</td></tr>
+      <tr class="group"><th colspan="3">Voices</th></tr>
+      <tr><td>GET</td><td><code>/voices</code></td><td>Voices and the download plan</td></tr>
+      <tr><td>POST</td><td><code>/voices/download</code></td><td>Download with consent</td></tr>
+      <tr><td>POST</td><td><code>/voices/preview</code></td><td>Preview a voice</td></tr>
+    </tbody>
+  </table></div>
+  </details>
+  <aside class="callout example"><h4>Example</h4><p>With <code>upload_limit=1000</code>, posting a 3,000,000-byte <code>big.pdf</code> gets 413 and <code>{"error": "too-large"}</code>, and the working folder is never even created. <code>BodyLimit</code> refuses before reading the body.</p></aside>
+</section>
+
+<section class="sec" id="interface-jobs"><h2>Jobs and progress</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 280" role="img" aria-label="An event stream over time: a snapshot, several progress events, a keep-alive after silence, and an end event">
+      <rect class="box hl" x="40" y="50" width="110" height="44" rx="4"/>
+      <text class="t m" x="95" y="77" text-anchor="middle">snapshot</text>
+      <rect class="box" x="190" y="50" width="90" height="44" rx="4"/>
+      <text class="t m" x="235" y="77" text-anchor="middle">progress</text>
+      <rect class="box" x="300" y="50" width="90" height="44" rx="4"/>
+      <text class="t m" x="345" y="77" text-anchor="middle">progress</text>
+      <rect class="box" x="410" y="50" width="90" height="44" rx="4"/>
+      <text class="t m" x="455" y="77" text-anchor="middle">progress</text>
+      <rect class="box dash" x="520" y="50" width="120" height="44" rx="4"/>
+      <text class="t m" x="580" y="77" text-anchor="middle">: keep-alive</text>
+      <rect class="box hl" x="660" y="50" width="100" height="44" rx="4"/>
+      <text class="t m" x="710" y="77" text-anchor="middle">end</text>
+      <path class="line thin" d="M95 94 V140"/>
+      <path class="line thin" d="M235 94 V140"/>
+      <path class="line thin" d="M345 94 V140"/>
+      <path class="line thin" d="M455 94 V140"/>
+      <path class="line thin" d="M580 94 V140"/>
+      <path class="line thin" d="M710 94 V140"/>
+      <path class="line arrow" d="M30 140 H780"/>
+      <text class="t s" x="95" y="170" text-anchor="middle">the whole job</text>
+      <text class="t s" x="345" y="170" text-anchor="middle">only the progress dict</text>
+      <text class="t s" x="580" y="170" text-anchor="middle">after 15 s of silence</text>
+      <text class="t s" x="710" y="170" text-anchor="middle">the final job</text>
+      <text class="t s" x="400" y="220" text-anchor="middle">The server checks the job's version every 0.1 s and sends only the latest state.</text>
+      <text class="t s" x="400" y="248" text-anchor="middle">If the server stops, the stream ends without an end event.</text>
+    </svg>
+    <figcaption>One job's event stream as the page hears it. The keep-alive is a comment line that keeps the connection open.</figcaption>
+  </figure>
+  <p>A job is a piece of work that takes longer than a page load: an analysis, an audiobook, a voice download. The page asks for it with <code>POST /api/v1/jobs</code>, gets 202 and an id, and then opens the job's event stream. Only one job runs at a time; a second one gets 409 <code>busy</code> <span class="chip">D-200</span>.</p>
+  <ol class="flow">
+    <li><b>Page</b><code>POST /api/v1/jobs</code></li>
+    <li><b>start_job</b><span>busy: 409</span></li>
+    <li><b>Thread</b><code>work(job)</code></li>
+    <li class="now"><b>job.report()</b><span>version + 1</span></li>
+    <li><b>job_events</b><span>SSE</span></li>
+    <li><b>follow()</b><span>card, shelf meter, announcer</span><code>app.js</code></li>
+  </ol>
+  <p>The thread reports progress by storing it on the <code>JobRecord</code> and raising a version number. The event stream notices the new version and sends it. Missed steps are not queued: if the stream falls behind, the next event carries the latest state. In the page, <code>follow()</code> keeps one <code>EventSource</code> per job, shared by the job card, the rail's shelf meter and the screen-reader announcer.</p>
+  <pre class="code"><code>event: progress
+data: {"phase": "speaking", ...}
+
+</code></pre>
+  <p>That is the whole wire format: <code>event: &lt;name&gt;</code>, <code>data: &lt;json&gt;</code>, then a blank line.</p>
+
+  <h3>What each kind of job reports</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Kind</th><th>Progress it reports</th><th>Can be cancelled</th></tr></thead>
+    <tbody>
+      <tr><td><code>script</code></td><td><code>phase</code>, plus <code>page</code> and <code>pages</code> while a PDF is read</td><td><span class="chip warn">no, 409</span> it takes seconds <span class="chip">D-202</span></td></tr>
+      <tr><td><code>audio</code></td><td>Phase, chapter, chunks and characters done, speed, <code>seconds_left</code>, <code>playable</code> and more</td><td><span class="chip ok">yes</span></td></tr>
+      <tr><td><code>book</code></td><td><code>{"phase":"building", "fraction"}</code></td><td><span class="chip ok">yes</span></td></tr>
+      <tr><td><code>voices</code></td><td><code>{"phase":"downloading", "bytes_done", "bytes_total", "file"}</code></td><td><span class="chip ok">yes</span></td></tr>
+      <tr><td><code>preview</code></td><td><code>loading-voice</code>, <code>speaking</code>, then <code>{"phase":"done","seconds"}</code></td><td><span class="chip warn">no</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>Job ids are readable: <code>&lt;doc&gt;-&lt;kind&gt;-&lt;n&gt;</code>, or <code>voices-&lt;n&gt;</code> and <code>preview-&lt;n&gt;</code> when no document is involved. The number <code>&lt;n&gt;</code> is one counter shared by all kinds. A test uploads <code>note.pdf</code>, starts a script job and gets the id <code>{doc id}-script-1</code>, the events <code>snapshot</code>, then only <code>progress</code>, then <code>end</code>, and three files: <code>note.script.txt</code>, <code>note.report.json</code>, <code>note.report.md</code>.</p>
+  <details class="more"><summary>When a job fails: the error kinds</summary>
+    <p><code>classify</code> in <code>tasks.py</code> turns each exception into a kind. The page shows the kind in its own language, followed by the app's own English words as details <span class="chip">D-291</span>.</p>
+    <p><span class="chip">cancelled</span> <span class="chip">disk-full</span> <span class="chip">settings-changed</span> <span class="chip">busy</span> <span class="chip">missing-chapters</span> <span class="chip">output-exists</span> <span class="chip">unsupported-file</span> <span class="chip">unreadable-text</span> <span class="chip">network</span> <span class="chip">download-failed</span> <span class="chip">voice-failed</span> <span class="chip">job-failed</span> and, for anything unexpected, <span class="chip bad">internal</span>.</p>
+    <p>The phases come from <code>app.job.Phase</code>: <code>reading</code>, <code>layout</code>, <code>text-steps</code>, <code>loading-voice</code>, <code>speaking</code>, <code>encoding</code>, <code>writing</code>, <code>done</code>. The web adds <code>downloading</code> and <code>building</code>.</p>
+  </details>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>One person uses this app, so a queue is "not needed" <span class="chip">D-200</span>. SSE is one-way and plain HTTP, which is all progress needs, and there is no replay on reconnect <span class="chip">D-201</span>. The voice engine (Kokoro) is loaded on first use and kept until the server stops, so previews and audio jobs share it <span class="chip">D-250</span>.</p></aside>
+</section>
+
+<section class="sec" id="interface-player"><h2>The player and the read-along</h2>
+  <figure class="screen"><img src="screens/listen-1280.jpg" alt="Listen: the paper's Results chapter as a page of text, one sentence highlighted, a resume prompt, a side panel with captures, and the player dock at the bottom" loading="lazy" width="1100" height="688"><figcaption>Listen. From the design prototype, not the shipped interface: the prototype sweeps a yellow fill along the sentence, the shipped player marks it whole.</figcaption></figure>
+  <p>Listen shows the original text, laid out as a page, and plays the audiobook in a dock at the bottom. The sentence being spoken is marked as it plays, and the text scrolls to keep it in view. A side panel has tabs for Changes, Chapters and Captures, and a prompt offers to continue where you stopped.</p>
+
+  <h3>How the page knows which sentence is spoken</h3>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 320" role="img" aria-label="Four chunks of audio on a timeline above three sentences; the play position falls in chunk 2, which belongs to the sentence with id s1, so that sentence is marked">
+      <text class="t s" x="420" y="18" text-anchor="middle">play position</text>
+      <rect class="box" x="40" y="40" width="160" height="44" rx="4"/>
+      <text class="t m" x="120" y="67" text-anchor="middle">chunk 0</text>
+      <rect class="box" x="210" y="40" width="160" height="44" rx="4"/>
+      <text class="t m" x="290" y="67" text-anchor="middle">chunk 1</text>
+      <rect class="box hl" x="380" y="40" width="160" height="44" rx="4"/>
+      <text class="t m" x="460" y="67" text-anchor="middle">chunk 2</text>
+      <rect class="box" x="550" y="40" width="200" height="44" rx="4"/>
+      <text class="t m" x="650" y="67" text-anchor="middle">chunk 3</text>
+      <path class="line" d="M420 28 V96"/>
+      <path class="line arrow" d="M120 84 V170"/>
+      <path class="line arrow" d="M290 84 V170"/>
+      <path class="line arrow" d="M460 84 V170"/>
+      <path class="line arrow" d="M650 84 V170"/>
+      <text class="t s" x="375" y="130" text-anchor="middle">chunkAt finds chunk 2</text>
+      <rect class="box" x="40" y="170" width="160" height="60" rx="4"/>
+      <text class="t m" x="120" y="205" text-anchor="middle">s0</text>
+      <rect class="box hl" x="210" y="170" width="330" height="60" rx="4"/>
+      <text class="t m" x="375" y="205" text-anchor="middle">s1, marked .now</text>
+      <rect class="box" x="550" y="170" width="200" height="60" rx="4"/>
+      <text class="t m" x="650" y="205" text-anchor="middle">s3</text>
+      <text class="t s" x="400" y="264" text-anchor="middle">A sentence's id is the number of its first chunk, so ids can skip (s0, s1, s3).</text>
+      <text class="t s" x="400" y="292" text-anchor="middle">highlight() adds .now and aria-current to s1 and scrolls it into view.</text>
+    </svg>
+    <figcaption>An illustration of the rule, not real timings. The middle sentence is spoken in two chunks, so it is called <code>s1</code> and the next one <code>s3</code>.</figcaption>
+  </figure>
+  <ol class="flow">
+    <li><b>Files on disk</b><span>document.json, audio.json, read-along JSON, MP3 or M4B</span></li>
+    <li><b>build_view</b><code>player.py</code></li>
+    <li><b>PlayerView</b><span>chapters, chunks, sentences</span></li>
+    <li><b>listen.html</b><span>text plus a JSON data block</span></li>
+    <li class="now"><b>player.js</b><span>play, find, mark</span></li>
+  </ol>
+  <p>The output stage writes a read-along file that maps each chunk of speech (a short piece the voice speaks in one go) to a block and a span of characters. On the server, <code>player.py</code> turns it into a <code>PlayerView</code>: the text with each sentence wrapped in <code>&lt;span class=&quot;s&quot; id=&quot;s{n}&quot;&gt;</code>, and a list of chunks as <code>[start, end, chapter, element_id]</code>. In the browser, <code>player.js</code> adds the chapter's offset to the audio's current time, finds the chunk with a binary search (<code>chunkAt</code>) and marks its sentence (<code>highlight</code>).</p>
+
+  <h3>From sweep to a plain mark</h3>
+  <div class="cols">
+    <div>
+      <figure class="screen"><img src="screens/focus.jpg" alt="Focus view: only the sentence before, the current sentence large and highlighted, and the sentence after, with key hints at the bottom" loading="lazy" width="1100" height="688"><figcaption>Focus view, opened with <kbd>F</kbd>. From the design prototype, not the shipped interface.</figcaption></figure>
+    </div>
+    <div>
+      <div class="cards two">
+        <article class="card"><h4>Marked at once</h4><p>The whole sentence is marked the moment it starts, plainly, with no motion. The prototype's sweep did not ship <span class="chip">D-709</span>.</p></article>
+        <article class="card"><h4>Heard text is plain</h4><p>A sentence already heard keeps no tint, and the mark itself is subtle <span class="chip">D-720</span>.</p></article>
+        <article class="card"><h4>A bar in the margin</h4><p>The pale fill alone is too faint to tell apart by colour, so a bar beside the sentence's lines marks it too <span class="chip">D-724</span>.</p></article>
+        <article class="card"><h4>Quiet by default</h4><p>Nothing is announced to screen readers while the book plays, unless you switch sentence announcements on <span class="chip">D-300</span> <span class="chip">#392</span>.</p></article>
+      </div>
+    </div>
+  </div>
+  <p>Focus view hides everything but the sentence before, the sentence now and the sentence after. The plain mark and the subtle tint come from Colin's feedback.</p>
+
+  <h3>Where you stopped, and a book that grows</h3>
+  <p>While playing, the player saves your position at most every 5 s with <code>POST /position</code>. It lives on disk, not in the browser, because the port changes every run and the browser's storage would be empty each time. The position is stamped with the read-along file's hash, so a remade book does not inherit an old position.</p>
+  <p>You can start listening before the book is finished <span class="chip">#724</span>. As soon as a chapter becomes playable, the audio job notes what it is made with, and the Listen page fetches each new chapter from <code>/documents/{id}/listen/chapters/{n}</code>.</p>
+  <h3>What plays: the audiobook's state</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>State</th><th>What sci2audio saw on disk</th><th>Plays?</th></tr></thead>
+    <tbody>
+      <tr><td><code>none</code></td><td>No audiobook yet</td><td><span class="chip warn">no</span></td></tr>
+      <tr><td><code>growing</code></td><td>A run is still making it, and the chapters it has made are vouched for</td><td><span class="chip ok">yes</span></td></tr>
+      <tr><td><code>whole</code></td><td>Finished and complete</td><td><span class="chip ok">yes</span></td></tr>
+      <tr><td><code>files-gone</code></td><td>Finished, but nothing plays; some chapter file is still the one sci2audio wrote</td><td><span class="chip warn">no</span></td></tr>
+      <tr><td><code>nothing-plays</code></td><td>Finished, and no chapter file can be vouched for</td><td><span class="chip warn">no</span></td></tr>
+      <tr><td><code>unreadable</code></td><td>The record cannot be read, or belongs to another file</td><td><span class="chip bad">no</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>Before Listen draws anything, an <code>Audiobook</code> object, made fresh for each request, looks at the files and answers with one of these six values. "Vouched for" means the file is still the one the job wrote. Only <code>growing</code> and <code>whole</code> count as playing (<code>PLAYS</code> in the code).</p>
+  <p class="where"><code>AudiobookState</code> in <code>web/audiobook.py</code></p>
+  <details class="more"><summary>What the player's data block holds</summary>
+    <div class="scroll"><table class="grid">
+      <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>document</code></td><td>The document id</td></tr>
+        <tr><td><code>mode</code></td><td><code>mp3</code> or <code>m4b</code></td></tr>
+        <tr><td><code>chapters</code></td><td><code>[{title, file, offset, start, first}]</code>: one entry per chapter file</td></tr>
+        <tr><td><code>chunks</code></td><td><code>[[start, end, chapter, element_id]]</code>: when each chunk plays and which element it marks</td></tr>
+        <tr><td><code>sentences</code></td><td>The sentences</td></tr>
+      </tbody>
+    </table></div>
+    <p>The Listen page adds the <code>audiobook</code> stamp, the captures data and the growing-book data. A notice box for a figure gets id <code>b{n}</code> (n is the block number) and can show up to 4 images, from at most 64 MiB of crops per project.</p>
+  </details>
+</section>
+
+<section class="sec" id="interface-captures"><h2>Captures</h2>
+  <figure class="screen"><img src="screens/captures.jpg" alt="The Captures page: filters by kind, a list of quotes, notes and marks with page and time, and boxes for sending them to study tools" loading="lazy" width="1100" height="688"><figcaption>Captures. From the design prototype, not the shipped interface: the prototype also drew a fourth kind, cards, and direct sending to study tools.</figcaption></figure>
+  <div class="cards">
+    <article class="card"><h4>Mark</h4><p>A sentence flagged as important, nothing more. Press <kbd>M</kbd> while listening.</p></article>
+    <article class="card"><h4>Note</h4><p>The sentence plus your own words, which you can edit later. Press <kbd>N</kbd>.</p></article>
+    <article class="card"><h4>Quote</h4><p>The sentence, kept to cite. Press <kbd>Q</kbd>.</p></article>
+  </div>
+  <p>A capture is anchored to the sentence as printed, not as spoken, so a quote is always the author's words. The shipped <code>CaptureIn</code> takes three types: <code>mark</code>, <code>note</code> and <code>quote</code>. Each is posted to <code>/api/v1/documents/{id}/captures</code> with the chunk it belongs to and the read-along stamp.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Format</th><th>For</th></tr></thead>
+    <tbody>
+      <tr><td>Markdown</td><td>Obsidian</td></tr>
+      <tr><td>RIS</td><td>Zotero</td></tr>
+      <tr><td>CSV</td><td>A spreadsheet</td></tr>
+    </tbody>
+  </table></div>
+  <p>The Captures page saves them three ways: into a typed folder (<code>/captures/export</code>), through the window's own save dialog (<code>/captures/save-as</code>, <span class="chip">#1049</span>), or as a browser download (<code>/captures/file</code>). Copy fetches the Markdown text.</p>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>A removed capture can be put back for 10 minutes, and at most 20 are kept per document for Undo. That is a different thing from Restore on the Captures page, which writes a removed capture back from a sealed record <span class="chip">#704</span>. And "marks" can mean two things: captures of type <code>mark</code>, or the audiobook's own edits drawn on the text.</p></aside>
+</section>
+
+<section class="sec" id="interface-languages"><h2>Two interface languages</h2>
+  <div class="tabs">
+    <article data-tab="English">
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Key or call</th><th>English</th><th>What it shows</th></tr></thead>
+        <tbody>
+          <tr><td><code>phase.reading</code></td><td>reading the file</td><td>A phase word</td></tr>
+          <tr><td><code>phase.speaking</code></td><td>speaking</td><td>A phase word</td></tr>
+          <tr><td><code>check.category_changes</code>, n=2</td><td>X: 2 changes</td><td>A plural</td></tr>
+          <tr><td><code>en.size(1_250_000)</code></td><td>1.2 MB</td><td>A size, with a no-break space</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+    <article data-tab="German">
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Key or call</th><th>German</th><th>What it shows</th></tr></thead>
+        <tbody>
+          <tr><td><code>phase.reading</code></td><td>die Datei wird gelesen</td><td>A phase word</td></tr>
+          <tr><td><code>phase.speaking</code></td><td>es wird gesprochen</td><td>A phase word</td></tr>
+          <tr><td><code>check.category_changes</code>, n=2</td><td>X: 2 Änderungen</td><td>A plural</td></tr>
+          <tr><td><code>voice.speed_value</code>, 1.25</td><td>1,25-fach</td><td>A number with a decimal comma</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+  </div>
+  <figure class="screen"><img src="screens/library-firstrun-de.jpg" alt="The empty library on a first run, in German: a notice that the voice is not installed yet, the open-a-document box, and an example of printed and spoken text" loading="lazy" width="1100" height="688"><figcaption>The library on a first run, in German. From the design prototype, not the shipped interface.</figcaption></figure>
+  <p>Every word lives in two string tables, <code>strings/en.toml</code> and <code>strings/de.toml</code>, with 755 strings each and exactly the same keys. Nothing falls back to English at run time, so the two tables must always hold the same keys.</p>
+  <ol class="flow">
+    <li><b>Language cookie</b><code>sci2audio-language</code></li>
+    <li><b>Accept-Language</b><span>What the browser says you read</span></li>
+    <li class="ghost"><b>English</b><span>When nothing else fits</span></li>
+  </ol>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Accept-Language header</th><th>Interface in</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td><code>de-DE,de;q=0.9,en;q=0.8</code></td><td>de</td><td>German comes first</td></tr>
+      <tr><td><code>en-US,de;q=0.5</code></td><td>en</td><td>English is preferred</td></tr>
+      <tr><td><code>fr, de;q=0.5</code></td><td>de</td><td>French is not offered; German is the best match</td></tr>
+      <tr><td><code>fr-FR, it</code></td><td>(none)</td><td>Neither is offered, so English follows</td></tr>
+      <tr><td><code>de;q=0, en</code></td><td>en</td><td>q=0 means "not German"</td></tr>
+    </tbody>
+  </table></div>
+  <p>The language cookie is not named after the port, unlike the start-up cookie, so your choice survives the next run. The switch on the Settings page is a form sent with GET, not POST: with <code>Referrer-Policy: no-referrer</code> a form post sends <code>Origin: null</code>, which the Origin check refuses <span class="chip">D-321</span> <span class="chip">D-673</span>. The switch also only sends you back to a page on this server: <code>"//evil.test/"</code>, <code>"https://evil.test/"</code> and <code>"javascript:alert(1)"</code> all become <code>"/"</code>.</p>
+  <details class="more"><summary>How the strings reach the page safely</summary>
+    <p><code>app.js</code> needs some strings too, so the page embeds them as a JSON data block. <code>data_block</code> escapes <code>&lt;</code>, <code>&gt;</code> and <code>&amp;</code> as <code><</code>, <code>></code> and <code>&</code>. A test feeds it <code>&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt; &lt;!--&lt;script&gt; &amp; --&gt;</code>, and the block that comes out holds none of the three characters, so the text cannot break out of it.</p>
+    <p>The document's own words, such as a chapter title, get the document's language in a <code>lang</code> mark, and the app's own English words are marked <code>lang="en"</code>, so a screen reader pronounces each in the right language <span class="chip">D-291</span>.</p>
+  </details>
+</section>
+
+<section class="sec" id="interface-access"><h2>Accessibility</h2>
+  <div class="cards">
+    <article class="card"><h4>Skip link and rail</h4><p>A skip link jumps past the rail; the current page carries <code>aria-current</code>.</p><p class="where"><code>base.html</code></p></article>
+    <article class="card"><h4>Status areas</h4><p><code>role="status"</code> areas tell progress, at most every 30 s apart from phase changes <span class="chip">D-253</span>; a growing book uses <code>aria-live</code>.</p></article>
+    <article class="card"><h4>Silent while playing</h4><p>No announcements during playback unless sentence announcements are on in Settings <span class="chip">D-300</span>.</p></article>
+    <article class="card"><h4>Focus and contrast</h4><p><code>:focus-visible</code> outlines, rules for forced colours, and <code>prefers-reduced-motion</code> (scrolling jumps instead of gliding).</p><p class="where"><code>app.css</code>, <code>player.js</code></p></article>
+    <article class="card"><h4>Keyboard</h4><p>Shortcuts that can be switched off, all listed in a dialog behind the rail's Shortcuts item.</p></article>
+    <article class="card"><h4>Readable type</h4><p>Atkinson Hyperlegible, a font made for legibility, and Literata, both bundled with their OFL licence text.</p><p class="where"><code>static/fonts/</code></p></article>
+    <article class="card"><h4>Large targets</h4><p>A checkbox or switch and its label form a pointer target 24 px high <span class="chip">#1611</span>.</p></article>
+    <article class="card"><h4>Checked in a browser</h4><p>axe-core (an automatic accessibility checker) runs over the pages in the browser tests.</p><p class="where"><code>tests/browser/test_axe.py</code></p></article>
+  </div>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>Buttons are drawn disabled in the HTML. <code>app.js</code> enables each one once its click handler is attached, so a button never looks ready before it works <span class="chip">#350</span> <span class="chip">#427</span>.</p></aside>
+</section>
+
+<section class="sec" id="interface-window"><h2>The app window</h2>
+  <ol class="flow down">
+    <li><b>sci2audio-app starts</b><span>Same server as <code>sci2audio ui</code>: 127.0.0.1, a port the system picks, a fresh token</span><code>window.py main</code></li>
+    <li><b>Server in a background thread</b><span>The window needs the main thread; macOS requires it</span><code>Background</code></li>
+    <li class="now"><b>Is there a window engine?</b><span>macOS: WKWebView. Windows: WebView2. Through pywebview</span><code>load_webview</code></li>
+    <li><b>Yes: a window, 1280 × 860</b><span>At least 480 × 560; it loads the start link directly</span></li>
+    <li class="ghost"><b>No: browser mode</b><span>Linux, pywebview missing, or WebView2 failing: the default browser, a Quit item and an idle stop</span></li>
+  </ol>
+  <p>The app window is a thin frame around the same local server. pywebview (a Python library that shows web pages in a native window) uses the system's own web engine. On Linux <code>load_webview</code> returns nothing and the app opens your browser instead.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Launched as</th><th>Shown in</th><th>How it stops</th></tr></thead>
+    <tbody>
+      <tr><td><code>terminal</code></td><td>Your browser, from <code>sci2audio ui</code></td><td>Ctrl-C, SIGTERM or SIGHUP</td></tr>
+      <tr><td><code>window</code></td><td>The app window (macOS, Windows)</td><td>Closing the window; it asks first while a job other than a preview runs</td></tr>
+      <tr><td><code>browser</code></td><td>Your browser, from <code>sci2audio-app</code></td><td>The rail's Quit item, or 15 minutes without a request while no job runs</td></tr>
+    </tbody>
+  </table></div>
+  <div class="cards two">
+    <article class="card"><h4>A close question in your language</h4><p>pywebview's own close question is reworded on every page load, so it follows the interface's language.</p></article>
+    <article class="card"><h4>A native save dialog</h4><p>The Captures page's Save as asks the server, which opens the system's dialog through the window. The page gets no bridge to Python <span class="chip">#1049</span>.</p></article>
+    <article class="card"><h4>SmartScreen off on Windows</h4><p>WebView2's reputation checks are switched off in the control, then the start link is opened a second time. That works because the token is not single-use <span class="chip">#644</span>.</p></article>
+    <article class="card"><h4>A self-test for the installers</h4><p><code>--selftest REPORT</code> starts the app, checks the loaded page, writes JSON and quits. It uses <code>run_js</code>, because <code>evaluate_js</code> wraps code in <code>eval()</code>, which the CSP refuses.</p></article>
+  </div>
+  <aside class="callout example"><h4>Example</h4><p>In browser mode you might read for half an hour without clicking. The page still asks for the job list once a minute while it is in sight, so reading keeps the server alive; only a closed or hidden tab lets the 15-minute idle stop happen.</p></aside>
+  <p>The app keeps a short start-up log: when it started and stopped, its version, how it shows the interface and why it could not start. It never holds requests, the token or file names.</p>
+</section>
+
+<section class="sec" id="interface-data"><h2>The data it handles</h2>
+  <pre class="tree">&lt;work_root&gt;/
+├── .incoming/            uploads stream here as .part files first
+└── &lt;id&gt;/                 first 16 hex digits of the file's SHA-256
+    ├── source/&lt;name&gt;     your file, copied in
+    ├── script/           the script and the report (.script.txt, .report.json, .report.md)
+    ├── audiobook.json    where the audiobook went
+    ├── project.json      every audiobook file with its SHA-256
+    ├── position.json     where you stopped listening
+    ├── captures.json     your marks, notes and quotes
+    ├── opened.json       when you last opened it
+    └── about.json        title, authors, page count
+</pre>
+  <p>A browser sends a file's bytes, never its path, so every upload is copied in <span class="chip">D-198</span>. The bytes stream into <code>.incoming/</code> while they are counted and hashed, and are renamed into place only when complete. Opening the same bytes again, even under another name, finds the same folder and its earlier work.</p>
+  <div class="cols">
+    <div>
+      <h3>A job, as the API shows it</h3>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>id</code>, <code>kind</code>, <code>document</code></td><td>Which job, of what kind, for which document</td></tr>
+          <tr><td><code>state</code></td><td><code>running</code>, <code>done</code>, <code>failed</code> or <code>cancelled</code></td></tr>
+          <tr><td><code>started</code>, <code>finished</code></td><td>When</td></tr>
+          <tr><td><code>cancellable</code></td><td>Whether Cancel works</td></tr>
+          <tr><td><code>settings</code>, <code>overwrite</code>, <code>keep_settings</code></td><td>What it was asked to do</td></tr>
+          <tr><td><code>progress</code></td><td>The latest progress dict</td></tr>
+          <tr><td><code>error</code></td><td><code>{error, message, changes?}</code></td></tr>
+          <tr><td><code>files</code></td><td><code>[{name, size, folder}]</code></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div>
+      <h3>The web's audiobook record</h3>
+      <pre class="code"><code>{"format": "sci2audio-web-audiobook",
+ "version": 1,
+ "document": "&lt;id&gt;",
+ "folder": "&lt;absolute path&gt;",
+ "made": {"voice", "switched_off",
+          "plugins", "sci2audio"}}</code></pre>
+      <p><code>made</code> is optional. It says what a still-growing book is made with, so new chapters match the old ones. Every path in this record is checked before use <span class="chip">D-295</span>.</p>
+    </div>
+  </div>
+  <h3>The project record</h3>
+  <pre class="code"><code>{"format": "sci2audio-web-project", "version": 1, "document": "&lt;id&gt;",
+ "name": "&lt;project name&gt;",
+ "audiobooks": [{"folder": "&lt;absolute path&gt;",
+                 "files": [{"name": "&lt;bare name&gt;", "bytes": 123, "sha256": "…"}]}]}</code></pre>
+  <p>The audiobook itself goes into <code>&lt;output folder&gt;/&lt;project name&gt;/</code> <span class="chip">D-749</span>. When a job finishes, every file it wrote is listed here with its size and SHA-256. Removing the project later deletes only listed files whose size and hash still match, so a file you changed or added is never touched <span class="chip">D-751</span>.</p>
+  <details class="more"><summary>The server's own settings: ServerConfig</summary>
+    <div class="scroll"><table class="grid">
+      <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>token</code>, <code>port</code></td><td>The run's secret and port</td></tr>
+        <tr><td><code>work_root</code>, <code>models_dir</code>, <code>config_file</code>, <code>output_folder</code></td><td>Where things live</td></tr>
+        <tr><td><code>upload_limit</code>, <code>text_limit</code></td><td>200 MiB and 5 MiB</td></tr>
+        <tr><td><code>outside</code>, <code>legacy_root</code></td><td>Audiobooks from <code>sci2audio listen</code>; an older working root</td></tr>
+        <tr><td><code>launched_as</code></td><td><code>terminal</code>, <code>window</code> or <code>browser</code></td></tr>
+        <tr><td><code>origin</code>, <code>hosts</code>, <code>cookie_name</code>, <code>start_url</code></td><td>Derived: <code>http://127.0.0.1:&lt;port&gt;</code>, the two allowed hosts, <code>sci2audio-&lt;port&gt;</code>, the start link</td></tr>
+      </tbody>
+    </table></div>
+  </details>
+</section>
+
+<section class="sec" id="interface-files"><h2>The files</h2>
+  <div class="scroll"><table class="grid files">
+    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr class="group"><th colspan="3">Starting and safety</th></tr>
+      <tr><td><code>web/__init__.py</code></td><td class="num" data-bar="22">22</td><td>Exports <code>create_app</code>, <code>run</code>, <code>bind</code>, <code>serve</code>, <code>ServerConfig</code>, <code>OutsideJob</code>, <code>new_token</code>, <code>server_config</code></td></tr>
+      <tr><td><code>web/server.py</code></td><td class="num" data-bar="151">151</td><td>App factory, error handlers, middleware order, <code>Seen</code></td></tr>
+      <tr><td><code>web/security.py</code></td><td class="num" data-bar="247">247</td><td><code>LocalOnly</code>: host, origin and token checks, CSP and headers</td></tr>
+      <tr><td><code>web/limits.py</code></td><td class="num" data-bar="64">64</td><td><code>BodyLimit</code>: 411 and 413 before the body is read</td></tr>
+      <tr><td><code>web/config.py</code></td><td class="num" data-bar="156">156</td><td><code>ServerConfig</code>, <code>HOST</code>, limits, <code>OutsideJob</code></td></tr>
+      <tr><td><code>web/launch.py</code></td><td class="num" data-bar="274">274</td><td><code>bind</code>, uvicorn setup, <code>Watch</code> (Quit or idle), <code>Background</code> thread, signals</td></tr>
+      <tr><td><code>web/window.py</code></td><td class="num" data-bar="510">510</td><td>pywebview window, close question, save dialog, self-test, SmartScreen off, browser fallback</td></tr>
+      <tr><td><code>web/startpage.py</code></td><td class="num" data-bar="93">93</td><td>The 0600 start-page file that hides the token</td></tr>
+      <tr><td><code>web/state.py</code></td><td class="num" data-bar="290">290</td><td><code>ServerState</code> (everything one run holds), <code>ApiError</code>, <code>Listening</code>, <code>SaveDialog</code></td></tr>
+      <tr class="group"><th colspan="3">API, pages and language</th></tr>
+      <tr><td><code>web/api.py</code></td><td class="num" data-bar="1579">1579</td><td>The JSON API under <code>/api/v1</code> (36 routes)</td></tr>
+      <tr><td><code>web/models.py</code></td><td class="num" data-bar="505">505</td><td>Pydantic request and response models (<code>Strict</code>: no extra fields)</td></tr>
+      <tr><td><code>web/pages.py</code></td><td class="num" data-bar="2178">2178</td><td>The HTML pages (13 routes)</td></tr>
+      <tr><td><code>web/i18n.py</code></td><td class="num" data-bar="315">315</td><td>String tables, the language cookie, language choice, <code>data_block</code></td></tr>
+      <tr class="group"><th colspan="3">Jobs</th></tr>
+      <tr><td><code>web/jobs.py</code></td><td class="num" data-bar="284">284</td><td><code>JobBoard</code>, <code>JobRecord</code>, <code>JobKind</code>, <code>JobState</code></td></tr>
+      <tr><td><code>web/tasks.py</code></td><td class="num" data-bar="495">495</td><td>Work for script, audio, book, voices and preview jobs; <code>classify</code>; <code>KeptVoice</code></td></tr>
+      <tr class="group"><th colspan="3">Documents and listening</th></tr>
+      <tr><td><code>web/documents.py</code></td><td class="num" data-bar="553">553</td><td><code>DocumentStore</code>: upload copy, removal, <code>.part</code> files</td></tr>
+      <tr><td><code>web/player.py</code></td><td class="num" data-bar="1763">1763</td><td>Read-along view, positions, <code>audiobook.json</code>, file checks</td></tr>
+      <tr><td><code>web/audiobook.py</code></td><td class="num" data-bar="1043">1043</td><td><code>Audiobook</code> per request, <code>AudiobookState</code>, <code>FileMemory</code></td></tr>
+      <tr><td><code>web/figures.py</code></td><td class="num" data-bar="428">428</td><td>PDF crops and EPUB pictures for the player</td></tr>
+      <tr><td><code>web/library.py</code></td><td class="num" data-bar="212">212</td><td><code>opened.json</code>, <code>about.json</code>, search</td></tr>
+      <tr><td><code>web/project.py</code></td><td class="num" data-bar="364">364</td><td><code>project.json</code>, project audiobook folders</td></tr>
+      <tr><td><code>web/removal.py</code></td><td class="num" data-bar="321">321</td><td>Which audiobook files a removal deletes or keeps, and why</td></tr>
+      <tr class="group"><th colspan="3">Captures</th></tr>
+      <tr><td><code>web/captures.py</code></td><td class="num" data-bar="396">396</td><td><code>CaptureBook</code>: locked read-modify-write, Undo</td></tr>
+      <tr><td><code>web/exports.py</code></td><td class="num" data-bar="107">107</td><td>Collects captures for the Markdown, RIS and CSV files</td></tr>
+      <tr><td><code>web/markers.py</code></td><td class="num" data-bar="49">49</td><td>Counts captures for the shelf and the removal box</td></tr>
+      <tr class="group"><th colspan="3">Browser side</th></tr>
+      <tr><td><code>web/static/app.js</code></td><td class="num" data-bar="1971">1971</td><td>Every page: strings, SSE, upload, Prepare, job card, Captures, Settings, shortcuts</td></tr>
+      <tr><td><code>web/static/player.js</code></td><td class="num" data-bar="1761">1761</td><td>Listen only: highlight, dock, captures, Focus view, growing book</td></tr>
+      <tr><td><code>web/static/app.css</code></td><td class="num" data-bar="936">936</td><td>All styles; dark mode, forced colours, reduced motion</td></tr>
+      <tr><td><code>web/strings/en.toml</code></td><td class="num" data-bar="843">843</td><td>Every English string</td></tr>
+      <tr><td><code>web/strings/de.toml</code></td><td class="num" data-bar="848">848</td><td>Every German string, same keys</td></tr>
+    </tbody>
+  </table></div>
+  <details class="more"><summary>The 19 templates (1,519 lines)</summary>
+    <div class="scroll"><table class="grid files">
+      <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>base.html</code></td><td class="num" data-bar="114">114</td><td>The rail, the "Reading and recent" shelf, the shortcuts dialog</td></tr>
+        <tr><td><code>index.html</code></td><td class="num" data-bar="134">134</td><td>Library</td></tr>
+        <tr><td><code>document.html</code></td><td class="num" data-bar="283">283</td><td>Prepare</td></tr>
+        <tr><td><code>_making.html</code></td><td class="num" data-bar="116">116</td><td>The job card on Prepare</td></tr>
+        <tr><td><code>listen.html</code></td><td class="num" data-bar="207">207</td><td>Listen</td></tr>
+        <tr><td><code>_listen_chapter.html</code></td><td class="num" data-bar="50">50</td><td>One chapter of Listen's text, also used for a chapter added to a growing book</td></tr>
+        <tr><td><code>captures.html</code></td><td class="num" data-bar="117">117</td><td>Captures</td></tr>
+        <tr><td><code>voice.html</code></td><td class="num" data-bar="74">74</td><td>Voices</td></tr>
+        <tr><td><code>settings.html</code></td><td class="num" data-bar="103">103</td><td>Settings</td></tr>
+        <tr><td><code>privacy.html</code></td><td class="num" data-bar="72">72</td><td>Privacy</td></tr>
+        <tr><td><code>job.html</code></td><td class="num" data-bar="56">56</td><td>Job page</td></tr>
+        <tr><td><code>quit.html</code></td><td class="num" data-bar="20">20</td><td>Quit</td></tr>
+        <tr><td><code>missing.html</code></td><td class="num" data-bar="15">15</td><td>The "not found" page</td></tr>
+        <tr><td><code>_download.html</code></td><td class="num" data-bar="28">28</td><td>Downloading the whole audiobook as one file</td></tr>
+        <tr><td><code>_remove.html</code></td><td class="num" data-bar="38">38</td><td>The Remove section</td></tr>
+        <tr><td><code>_paper.html</code></td><td class="num" data-bar="16">16</td><td>The header of Prepare and Listen: title, meta line, two tabs</td></tr>
+        <tr><td><code>_speed.html</code></td><td class="num" data-bar="15">15</td><td>The speed field</td></tr>
+        <tr><td><code>_icons.html</code></td><td class="num" data-bar="51">51</td><td>Icons</td></tr>
+        <tr><td><code>_keys.html</code></td><td class="num" data-bar="10">10</td><td>How a key is drawn in the shortcuts sheet and Focus view</td></tr>
+      </tbody>
+    </table></div>
+    <p>The fonts are 12 <code>.woff2</code> files, 332 KB, in <code>static/fonts/</code>, next to <code>OFL-atkinson.txt</code> and <code>OFL-literata.txt</code>.</p>
+  </details>
+</section>
+
+<section class="sec" id="interface-decisions"><h2>Decisions and their reasons</h2>
+  <dl class="decisions">
+    <dt><span class="chip">D-192</span> 127.0.0.1 only, on a port the system picks</dt>
+    <dd>No host option and no IPv6. A fixed port "clashes with other programs and is a predictable target".</dd>
+    <dt><span class="chip">D-193</span> A 256-bit token traded for a cookie named after the port</dt>
+    <dd>HttpOnly and SameSite=Strict, valid until the server stops. Cookies are shared across ports of one host, hence the port in the name.</dd>
+    <dt><span class="chip">D-194</span> Host, Origin and Sec-Fetch-Site checks, no CORS, the full CSP</dt>
+    <dd>A cookie write must carry the server's own Origin. A CSRF form token has "more moving parts" and guards against the same attacks.</dd>
+    <dt><span class="chip">D-195</span> <span class="chip">D-196</span> Telemetry off, no /docs, no access log</dt>
+    <dd>The docs pages load from a CDN; the access log would print the token and file names.</dd>
+    <dt><span class="chip">D-101</span> Server-rendered HTML, a little plain JavaScript, no build step</dt>
+    <dd>Jinja2 renders the pages, SSE carries progress, and there is no front-end build step.</dd>
+    <dt><span class="chip">D-302</span> The player in its own file</dt>
+    <dd><code>player.js</code> loads only on Listen, so other pages stay light.</dd>
+    <dt><span class="chip">D-200</span> <span class="chip">D-201</span> One job at a time, progress over SSE</dt>
+    <dd>A queue is not needed for one person. Snapshot, progress, end, a keep-alive every 15 s, no replay.</dd>
+    <dt><span class="chip">D-202</span> Script jobs cannot be cancelled</dt>
+    <dd>They take seconds. Audio jobs, book builds and the voice download can.</dd>
+    <dt><span class="chip">D-203</span> The voice download needs consent to an exact plan</dt>
+    <dd><code>consent: true</code> plus the plan's digest; no consent is 422, a changed plan is 409 <code>stale-plan</code>.</dd>
+    <dt><span class="chip">D-288</span> <span class="chip">D-321</span> Language from cookie, then browser, then English</dt>
+    <dd>The switch is a GET, because a form post sends <code>Origin: null</code>, which the Origin check refuses.</dd>
+    <dt><span class="chip">D-709</span> <span class="chip">D-720</span> A plain static highlight</dt>
+    <dd>No sweep, no animation, a subtle mark and no tint on heard text, from Colin's feedback.</dd>
+    <dt><span class="chip">D-751</span> <span class="chip">D-754</span> Removal deletes only what sci2audio recorded</dt>
+    <dd><code>keep_audiobook</code> is a required API parameter; the audiobook is deleted by default and the "Keep" box starts unticked.</dd>
+    <dt><span class="chip">D-797</span> <span class="chip">#215</span> The app window and browser mode</dt>
+    <dd>The installers plan brought the pywebview window as an optional <code>window</code> extra; browser mode with Quit and the idle stop came with #215.</dd>
+  </dl>
+</section>
+
+<section class="sec" id="interface-traps"><h2>Easy to get wrong</h2>
+  <div class="cards two">
+    <article class="card"><h4>The token is not single-use</h4><p>It stays valid for the whole run. The Windows window even opens the start link twice.</p></article>
+    <article class="card"><h4>Middleware runs in reverse</h4><p>The middleware added last in <code>server.py</code>, <code>LocalOnly</code>, runs first. Reading the code top to bottom gives the wrong order.</p></article>
+    <article class="card"><h4>"Origin must be present" is for cookie writes</h4><p>A program using the Bearer token needs no Origin header. Only a cookie request that changes something must carry one.</p></article>
+    <article class="card"><h4>Not every job can be cancelled</h4><p>Script jobs and previews cannot. Audio, book and voice-download jobs can.</p></article>
+    <article class="card"><h4>The position is on disk</h4><p>Not in browser storage: the port, and so the browser's storage for the page, changes every run.</p></article>
+    <article class="card"><h4>No style attributes</h4><p>The CSP refuses them, so progress uses <code>&lt;progress&gt;</code> elements. A width written into a template would silently do nothing.</p></article>
+    <article class="card"><h4>Linux has no window</h4><p><code>load_webview</code> returns nothing outside macOS and Windows, and the app falls back to browser mode.</p></article>
+    <article class="card"><h4>The screenshots are the prototype</h4><p>They show cards, a sweep and direct sending to study tools, none of which shipped. Real screenshots come from <code>tests/browser/test_screens.py</code> when the <code>ui:screens</code> label runs its workflow.</p></article>
+  </div>
+</section>
+
+<section class="sec" id="interface-check"><h2>Check yourself</h2>
+  <details class="check"><summary>A web page you visit tries to call <code>http://127.0.0.1:&lt;port&gt;/api/v1/settings</code>. What stops it?</summary><p>It does not know the port, which changes every run, nor the token. Even if it guessed the port, its request carries a foreign <code>Origin</code> and <code>Sec-Fetch-Site: cross-site</code>, which LocalOnly refuses with 403, and the cookie is SameSite=Strict, so the browser would not send it.</p></details>
+  <details class="check"><summary>Why does the browser open a file instead of the start link with the token in it?</summary><p>A link passed to the browser on the command line could be read by any program that lists running processes. The start file is readable only by you and is deleted once the token is traded <span class="chip">#117</span>.</p></details>
+  <details class="check"><summary>You start an audiobook while the analysis of another paper is still running. What happens?</summary><p>The job board holds one job at a time, so the API answers 409 <code>busy</code>. The page shows that in its language.</p></details>
+  <details class="check"><summary>The event stream drops for a moment and comes back. Does the page miss any progress?</summary><p>It misses the steps in between, and that is fine: there is no replay, and the next event carries the latest state. Only if the stream has not reopened 5 s after an error does the page say the connection is lost.</p></details>
+  <details class="check"><summary>Why can two sentences on Listen have ids <code>s1</code> and <code>s3</code> with no <code>s2</code>?</summary><p>A sentence's id is the number of its first chunk. If <code>s1</code> is spoken in chunks 1 and 2, the next sentence starts at chunk 3.</p></details>
+  <details class="check"><summary>You remake an audiobook. Why does Listen not jump to where you stopped in the old one?</summary><p>The saved position is stamped with the read-along file's hash. A remade book has a new read-along file, so the old position no longer matches.</p></details>
+  <details class="check"><summary>Why does the language switch send its form with GET rather than POST?</summary><p>With <code>Referrer-Policy: no-referrer</code>, a form POST sends <code>Origin: null</code>, and the Origin check refuses it as a wrong origin. A GET is not a write, so it needs no Origin and passes <span class="chip">D-321</span>.</p></details>
+  <details class="check"><summary>You copied an extra PDF into an audiobook's folder. You remove the project. Is the PDF deleted?</summary><p>No. Removal deletes only files listed in <code>project.json</code> whose size and SHA-256 still match <span class="chip">D-751</span>.</p></details>
+</section>
+
+<section class="sec" id="interface-words"><h2>Words used here</h2>
+  <dl class="terms">
+    <dt>127.0.0.1</dt><dd>The address a computer uses to talk to itself. A server bound there cannot be reached from other machines.</dd>
+    <dt>Start-up token</dt><dd>A secret made fresh every run that every request to the local server must carry, as a cookie or a Bearer header.</dd>
+    <dt>Start page</dt><dd>A small private file that forwards the browser to <code>/start</code> with the token, so the token never shows on a command line.</dd>
+    <dt>LocalOnly</dt><dd>The outermost middleware that checks host, origin and token on every request and adds the security headers.</dd>
+    <dt>Middleware</dt><dd>A layer of the server that sees every request before the routes do.</dd>
+    <dt>CSP</dt><dd>Content security policy: the browser's list of what a page may load and run.</dd>
+    <dt>Job board</dt><dd>The part that runs one job at a time, each in its own thread (<code>JobBoard</code>).</dd>
+    <dt>SSE</dt><dd>Server-sent events: a one-way stream of messages from the server to a page, used for job progress.</dd>
+    <dt>Document id</dt><dd>The first 16 hex digits of a file's SHA-256, naming its working folder.</dd>
+    <dt>Read-along</dt><dd>A file that maps each chunk of speech to its place in the text, so the player can mark the sentence being spoken.</dd>
+    <dt>PlayerView</dt><dd>The server's ready-made view of an audiobook for the Listen page: chapters, chunks and sentences.</dd>
+    <dt>Audiobook state</dt><dd>One of six answers to "what plays": <code>none</code>, <code>growing</code>, <code>whole</code>, <code>files-gone</code>, <code>nothing-plays</code>, <code>unreadable</code> (<code>AudiobookState</code>).</dd>
+    <dt>Capture</dt><dd>A mark, note or quote anchored to a sentence as printed, saved while listening.</dd>
+    <dt>Focus view</dt><dd>A Listen mode that shows only the sentence before, the current one and the next.</dd>
+    <dt>Browser mode</dt><dd>How the app runs without a window engine: in the default browser, with a Quit item and an idle stop.</dd>
+    <dt>Project record</dt><dd><code>project.json</code>: every audiobook file sci2audio wrote, with size and SHA-256, so removal touches only those.</dd>
+  </dl>
+</section>

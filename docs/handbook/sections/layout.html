@@ -1,0 +1,743 @@
+<header class="ch-head">
+  <h1>Layout: finding the structure</h1>
+  <p class="lead">A PDF knows where every letter sits, but not in which order a person reads them. The layout stage turns the loose pieces of each page into blocks in reading order, so the audiobook follows the page the way you would.</p>
+  <ul class="stats">
+    <li><b>21</b><span>files</span></li>
+    <li><b>7,337</b><span>lines</span></li>
+    <li><b>10</b><span>block kinds</span></li>
+    <li><b>80</b><span>settings</span></li>
+    <li><b>671</b><span>tests</span></li>
+  </ul>
+</header>
+
+<section class="sec" id="layout-picture">
+  <h2>In one picture</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 640" role="img" aria-label="A two-column page with a wide title, a wide figure and a footnote; numbers and arrows show the reading order; the running head and page number are furniture">
+      <rect class="box" x="160" y="20" width="380" height="600" rx="4"/>
+      <rect class="box dash" x="166" y="26" width="368" height="50" rx="3"/>
+      <text class="t s" x="350" y="56" text-anchor="middle">Journal of Tests 2026</text>
+      <rect class="box hl" x="190" y="92" width="320" height="34" rx="3"/>
+      <text class="t b" x="350" y="114" text-anchor="middle">1 title, wider than 55 %</text>
+      <rect class="box" x="190" y="150" width="150" height="80" rx="3"/>
+      <text class="t" x="265" y="195" text-anchor="middle">2 paragraph</text>
+      <rect class="box" x="190" y="250" width="150" height="80" rx="3"/>
+      <text class="t" x="265" y="295" text-anchor="middle">3 paragraph</text>
+      <rect class="box dash" x="344" y="150" width="12" height="180" rx="2"/>
+      <rect class="box" x="360" y="150" width="150" height="100" rx="3"/>
+      <text class="t" x="435" y="205" text-anchor="middle">4 paragraph</text>
+      <rect class="box" x="360" y="270" width="150" height="60" rx="3"/>
+      <text class="t" x="435" y="305" text-anchor="middle">5 paragraph</text>
+      <rect class="box tint" x="190" y="350" width="320" height="70" rx="3"/>
+      <text class="t b" x="350" y="390" text-anchor="middle">6 figure, wide</text>
+      <rect class="box" x="190" y="440" width="150" height="56" rx="3"/>
+      <text class="t" x="265" y="473" text-anchor="middle">7 paragraph</text>
+      <path class="line" d="M190 508 H240"/>
+      <rect class="box" x="190" y="514" width="150" height="34" rx="3"/>
+      <text class="t s" x="265" y="536" text-anchor="middle">footnote</text>
+      <rect class="box" x="360" y="440" width="150" height="108" rx="3"/>
+      <text class="t" x="435" y="499" text-anchor="middle">8 paragraph</text>
+      <rect class="box dash" x="166" y="562" width="368" height="52" rx="3"/>
+      <text class="t s" x="350" y="593" text-anchor="middle">- 39 -</text>
+      <path class="line arrow" d="M265 128 V146"/>
+      <path class="line arrow" d="M265 232 V246"/>
+      <path class="line arrow" d="M336 326 C350 300 350 180 364 156"/>
+      <path class="line arrow" d="M435 252 V266"/>
+      <path class="line arrow" d="M435 332 V346"/>
+      <path class="line arrow" d="M265 422 V436"/>
+      <path class="line arrow" d="M336 492 C352 470 350 460 364 450"/>
+      <text class="t s" x="150" y="56" text-anchor="end">top band</text>
+      <text class="t s" x="150" y="114" text-anchor="end">wide: cuts a band</text>
+      <text class="t s" x="150" y="390" text-anchor="end">wide: cuts a band</text>
+      <text class="t s" x="150" y="512" text-anchor="end">footnote rule</text>
+      <text class="t s" x="150" y="593" text-anchor="end">bottom band</text>
+      <text class="t s" x="552" y="56">running head: furniture</text>
+      <text class="t s" x="552" y="240">dashed strip: gutter</text>
+      <text class="t s" x="552" y="593">page number: furniture</text>
+    </svg>
+    <figcaption>One page as layout sees it. Wide items cut the page into bands, a white gutter splits each band into columns, and the columns are read left, then right. The running head and page number become furniture; the note under the short rule becomes a footnote block.</figcaption>
+  </figure>
+  <ol class="flow">
+    <li><b>Extraction</b><span>Lines, pictures and drawings, each with its box, font and size</span><code>Content</code></li>
+    <li class="now"><b>Layout</b><span>Decides order and kind; never rewrites text</span><code>build_document</code></li>
+    <li><b>Text steps</b><span>Propose marked edits on the blocks</span><code>Document</code></li>
+  </ol>
+  <p>Layout takes a <code>Content</code> object: every page's text lines, pictures and vector drawings, with no decisions made. It returns a <code>Document</code>: a flat row of <code>Block</code>s in reading order, each with a kind, plus a section tree, page labels and the document's language. One function drives all of it: <code>build_document</code> in <code>layout/build.py</code>.</p>
+  <aside class="callout plain"><h4>In plain words</h4><p>Extraction hands over a box of loose pieces with their positions. Layout lays them out on the table in the order you would read them and puts a sticker on each pile: paragraph, heading, footnote, table. It does not change a single word.</p></aside>
+</section>
+
+<section class="sec" id="layout-why">
+  <h2>Why it exists</h2>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Read naively, a PDF...</th><th>With layout</th></tr></thead>
+    <tbody>
+      <tr><td>jumps between the two columns in the middle of a sentence</td><td>reads the left column, then the right</td></tr>
+      <tr><td>reads "Journal of Tests 2026" and the page number aloud on every page</td><td>marks them as furniture, so text step TP-01 can drop them with a marked edit</td></tr>
+      <tr><td>puts a footnote in the middle of a sentence</td><td>makes the footnote its own block</td></tr>
+      <tr><td>speaks Python code or an equation letter by letter</td><td>makes code, formulas, tables and figures placeholder blocks; a short notice is spoken instead</td></tr>
+      <tr><td>breaks a paragraph wherever a column or page ends</td><td>joins the paragraph across column and page breaks</td></tr>
+      <tr><td>has no idea where chapters start</td><td>turns headings into sections (the section tree)</td></tr>
+    </tbody>
+  </table></div>
+  <p>A PDF has no reading order. It stores glyphs (drawn letters) at coordinates, and nothing more. Layout is the part that rebuilds what a human reader sees at a glance: columns, headings, notes and the odd box that should not be read at all.</p>
+  <div class="layers">
+    <div class="layer"><b>cli</b><span>The command line</span></div>
+    <div class="layer"><b>web</b><span>Local server and interface</span></div>
+    <div class="layer"><b>app</b><span>The job runner calls <code>build_document</code></span></div>
+    <div class="layer group">
+      <div class="cell"><b>extraction</b></div><div class="cell now"><b>layout</b></div><div class="cell"><b>textprep</b></div><div class="cell"><b>voices</b></div><div class="cell"><b>output</b></div>
+    </div>
+    <div class="layer base"><b>core</b><span><code>Content</code> in, <code>Document</code> out</span></div>
+  </div>
+  <p>Layout sits in the same layer as the other four stages, as an independent sibling. It may import only <code>sci2audio.core</code>; import-linter enforces that (see <a href="#architecture">the architecture chapter</a>).</p>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>Layout was split out of extraction on purpose. Extraction "records what is in the file without deciding anything", in the decision log's words, and layout does the deciding. The pipeline is extraction, layout, textprep, voices, output. <span class="chip">D-63</span> <span class="chip">D-46</span></p></aside>
+</section>
+
+<section class="sec" id="layout-how">
+  <h2>How it works, step by step</h2>
+  <p>This is the PDF path. EPUB, Markdown and plain text take a shorter road, shown in <a href="#layout-tagged">their own section</a>.</p>
+  <div class="stepper">
+    <article data-step="Choose the path">
+      <p>Does any line, picture or drawing on any page have a box (a position on the page)? If none has, the document is read from its HTML or Markdown tags instead, and every step below is skipped.</p>
+      <p class="where"><code>positioned</code> and <code>build_tagged</code> in <code>layout/tagged.py</code> <span class="chip">D-405</span></p>
+    </article>
+    <article data-step="Measure the whole document">
+      <p>Before reading any page, layout measures the document once:</p>
+      <ul>
+        <li>the top and bottom bands of the paper, where running heads and page numbers live;</li>
+        <li>which lines are furniture, and the page numbers printed inside running heads;</li>
+        <li>the body size: the most common letter size, weighted by characters (10 pt if the file has no sizes);</li>
+        <li>the text area: the left and right edges of the ordinary text;</li>
+        <li>whether the whole document is "typed", in typewriter letters.</li>
+      </ul>
+      <p class="where"><code>_Layout.__init__</code> in <code>layout/build.py</code>, using <code>furniture.py</code>, <code>geometry.py</code>, <code>code.py</code></p>
+    </article>
+    <article data-step="Read each page in order">
+      <p>Furniture lines are set aside and a sidebar is spotted. Touching pictures and drawings are grouped into figures. Then the page is cut into bands and columns and read in order.</p>
+      <p class="where"><code>_Layout.read</code> calls <code>order.reading_order</code> in <code>layout/order.py</code></p>
+    </article>
+    <article data-step="Turn the page into units">
+      <p>Pieces that sit on one printed line are joined into a <code>Row</code>, including a fraction's denominator under its bar. Table cells stay apart. Figures, furniture and a formula read across the page become <code>Held</code> units: blocks that are never joined to anything.</p>
+      <p class="where"><code>_Layout.units</code>, <code>paragraphs.rows_of</code>, <code>paragraphs.split_cells</code></p>
+    </article>
+    <article data-step="Learn the line spacing">
+      <p>Layout measures the usual step from one line to the next. From it, it builds the rules that answer one question: does this row continue that paragraph?</p>
+      <p class="where"><code>rows.row_rules</code> builds <code>RowRules</code> in <code>layout/rows.py</code></p>
+    </article>
+    <article data-step="Decide figure text">
+      <p>Before anything is joined, layout decides which rows are a figure's labels, ticks or caption. Those never join prose.</p>
+      <p class="where"><code>figure_text.figure_text</code> <span class="chip">#1548</span></p>
+    </article>
+    <article data-step="Build paragraphs">
+      <p>A small state machine walks the units and joins rows into paragraphs. A footnote or figure may interrupt a paragraph; the paragraph is set aside and resumes after it.</p>
+      <p class="where"><code>Paragraphs.blocks</code> in <code>layout/paragraphs.py</code></p>
+    </article>
+    <article data-step="Name the special blocks">
+      <p>In this order: footnotes under their rule, captions ("Table 2:", "Figure 1."), the tables and figures each caption names, display formulas, and lists.</p>
+      <p class="where"><code>find_footnotes</code>, <code>find_captions</code>, <code>find_graphics</code>, <code>find_formulas</code>, <code>find_lists</code></p>
+    </article>
+    <article data-step="Repair page order">
+      <p>A block that waited behind a paragraph running onto the next page moves back next to its own page.</p>
+      <p class="where"><code>build._in_page_order</code> <span class="chip">D-434</span> <span class="chip">#196</span></p>
+    </article>
+    <article data-step="Headings and sections">
+      <p>Short blocks that are bold or larger become headings. Their numbering and the PDF's own outline give the levels, and the section tree is built.</p>
+      <p class="where"><code>headings.find_headings</code>, <code>section_tree</code></p>
+    </article>
+    <article data-step="Finish the document">
+      <p>Each caption learns which block it describes. Runs of monospace paragraphs become code blocks. The document's language is chosen. Typewriter words inside prose get a <code>"code"</code> tag. Then the <code>Document</code> is built.</p>
+      <p class="where"><code>link_captions</code>, <code>find_code</code>, <code>choose_language</code>, <code>tag_inline_code</code>; the <code>Document</code> is made in <code>build.py</code></p>
+    </article>
+  </div>
+  <p>The only caller in the app is the job runner, <code>app/job.py</code>, which calls <code>build_document(content, LayoutSettings(language=settings.language))</code>. The test helpers in <code>sci2audio.testing</code> call it too.</p>
+</section>
+
+<section class="sec" id="layout-ideas">
+  <h2>Key ideas</h2>
+  <div class="cards">
+    <article class="card"><h4>Decide, never rewrite</h4><p>Layout chooses order and kind. A block's text is its lines joined by line breaks, exactly as extracted.</p><p class="where"><code>core/document.py</code></p></article>
+    <article class="card"><h4>Nothing is lost</h4><p>Every extracted item ends up in exactly one block. The <code>Document</code> refuses an unknown item, a missing one or one used twice.</p><p class="where"><code>Document.__post_init__</code></p></article>
+    <article class="card"><h4>Furniture is kept</h4><p>Running heads and page numbers become blocks of kind furniture, not deleted. A text step removes them later with a marked edit.</p><p class="where"><code>layout/furniture.py</code></p></article>
+    <article class="card"><h4>Placeholders</h4><p>Tables, formulas, figures and code keep their text, but a short notice is spoken instead of it.</p><p class="where"><code>PLACEHOLDER_KINDS</code></p></article>
+    <article class="card"><h4>Measured in em</h4><p>One em is the body size. Every threshold in "em" is multiplied by it, so the rules scale with the paper's type.</p><p class="where"><code>layout/settings.py</code></p></article>
+    <article class="card"><h4>Almost every rule is a setting</h4><p>Nearly every threshold is one of the 80 fields of <code>LayoutSettings</code>, passed in per job, never global.</p><p class="where"><code>layout/settings.py</code></p></article>
+  </div>
+  <h3>The ten kinds of block</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Kind</th><th>What it is</th><th>Read how</th></tr></thead>
+    <tbody>
+      <tr><td><code>paragraph</code></td><td>Running text</td><td>Read</td></tr>
+      <tr><td><code>heading</code></td><td>A section title; starts a section</td><td>Read</td></tr>
+      <tr><td><code>footnote</code></td><td>A note under the footnote rule</td><td>Its own block</td></tr>
+      <tr><td><code>caption</code></td><td>"Table 2: ...", "Figure 1. ..."</td><td>Its own block, linked to what it describes</td></tr>
+      <tr><td><code>list_item</code></td><td>One item of a numbered or bulleted list</td><td>Read</td></tr>
+      <tr><td><code>furniture</code></td><td>Running heads, page and line numbers, side stamps</td><td>Removed later by TP-01, with a marked edit</td></tr>
+      <tr><td><code>table</code></td><td>A table</td><td><span class="chip">placeholder</span></td></tr>
+      <tr><td><code>formula</code></td><td>A display formula</td><td><span class="chip">placeholder</span></td></tr>
+      <tr><td><code>figure</code></td><td>Images, charts, diagrams</td><td><span class="chip">placeholder</span></td></tr>
+      <tr><td><code>code</code></td><td>A program listing</td><td><span class="chip">placeholder</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>What the placeholder notice sounds like is the business of the text steps; see <a href="#reading-rules">how things are spoken</a>.</p>
+</section>
+
+<section class="sec" id="layout-order">
+  <h2>Columns and reading order</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 400" role="img" aria-label="Left: a page cut into two bands by a wide figure, each band with two columns. Right: one long column cut again into running text and two inner columns, read 1 to 4">
+      <text class="t b" x="200" y="24" text-anchor="middle">Wide items cut the page into bands</text>
+      <rect class="box" x="20" y="40" width="360" height="345" rx="4"/>
+      <rect class="box tint" x="30" y="50" width="340" height="110" rx="3"/>
+      <text class="t s" x="40" y="68">band A</text>
+      <rect class="box" x="45" y="78" width="145" height="72" rx="3"/>
+      <text class="t" x="117" y="119" text-anchor="middle">column</text>
+      <rect class="box" x="210" y="78" width="145" height="72" rx="3"/>
+      <text class="t" x="282" y="119" text-anchor="middle">column</text>
+      <rect class="box hl" x="45" y="172" width="310" height="36" rx="3"/>
+      <text class="t" x="200" y="195" text-anchor="middle">wide figure: cuts at its middle</text>
+      <rect class="box tint" x="30" y="220" width="340" height="155" rx="3"/>
+      <text class="t s" x="40" y="238">band B</text>
+      <rect class="box" x="45" y="248" width="145" height="117" rx="3"/>
+      <text class="t" x="117" y="311" text-anchor="middle">column</text>
+      <rect class="box" x="210" y="248" width="145" height="117" rx="3"/>
+      <text class="t" x="282" y="311" text-anchor="middle">column</text>
+      <text class="t b" x="600" y="24" text-anchor="middle">A long column is cut again</text>
+      <rect class="box tint" x="420" y="40" width="360" height="345" rx="4"/>
+      <text class="t s" x="432" y="60">one column (level 1)</text>
+      <rect class="box" x="440" y="72" width="320" height="52" rx="3"/>
+      <text class="t" x="600" y="103" text-anchor="middle">1 running text</text>
+      <rect class="box" x="440" y="146" width="150" height="134" rx="3"/>
+      <text class="t" x="515" y="218" text-anchor="middle">2 inner column</text>
+      <rect class="box" x="610" y="146" width="150" height="134" rx="3"/>
+      <text class="t" x="685" y="218" text-anchor="middle">3 inner column</text>
+      <rect class="box" x="440" y="302" width="320" height="68" rx="3"/>
+      <text class="t" x="600" y="341" text-anchor="middle">4 running text</text>
+      <path class="line arrow" d="M515 126 V142"/>
+      <path class="line arrow" d="M586 276 C600 230 600 190 614 152"/>
+      <path class="line arrow" d="M685 282 V298"/>
+    </svg>
+    <figcaption>Left: an item wider than 55 % of the text area cuts the page into horizontal bands. Right: inside a long column, layout looks for inner columns again, but only when they hold running text.</figcaption>
+  </figure>
+  <p>Reading order is found by cutting, not by guessing. First the page is cut into horizontal <b>bands</b> at every wide item. Inside each band, layout looks for <b>gutters</b>: vertical strips of white. What lies between gutters is a <b>column</b>. Columns are read left to right, and the cutting repeats inside each column.</p>
+  <h3>What counts as a gutter</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Test</th><th class="num">Value</th><th>Setting</th></tr></thead>
+    <tbody>
+      <tr><td>The white strip is at least this wide</td><td class="num">0.8 em</td><td><code>gutter</code></td></tr>
+      <tr><td>At most this share of the band's items may cross it</td><td class="num">10 %</td><td><code>gutter_crossings</code></td></tr>
+      <tr><td>Each side holds a real column of at least this many items</td><td class="num">5</td><td><code>column_items</code></td></tr>
+      <tr><td>...spanning at least this share of the text width</td><td class="num">25 %</td><td><code>column_width</code></td></tr>
+      <tr><td>An item wider than this share of the text area cuts a band</td><td class="num">55 %</td><td><code>wide</code></td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout example"><h4>Example</h4><p>A graphic that frames at least one other element (<code>frame_items</code> = 1), such as a box drawn around a block of text, cuts the band at its top and bottom instead of its middle. A display formula with an equation number that spans a gutter and is wider than <code>wide</code> is read as one element across the page <span class="chip">#34</span>.</p></aside>
+  <details class="more"><summary>Inner columns, in detail</summary>
+    <p>A column is cut again only when it has at least 10 elements (2 × <code>column_items</code>), and only when the inner columns are running text: justified, or ragged right with at least 2.5 words a line, 80 % of them words of letters (<code>_running</code>). <code>column_depth</code> = 3 counts the page's own columns as level 1 <span class="chip">#32</span> <span class="chip">#865</span>.</p>
+    <p>A column with no inner columns is read by <code>by_rows</code>: top to bottom, left to right on each row. Short columns and figures standing inside a white strip have their own handling <span class="chip">#873</span> <span class="chip">#938</span>.</p>
+    <p>An <b>element</b> is one thing to put in order: one text line, one figure (a group of graphics) or one formula read across the page. Pictures and drawings that touch or nearly touch (within <code>figure_reach</code> = 2 pt) are grouped into one figure by a union-find sweep in <code>order.touching</code>, which takes about n log n time.</p>
+    <p>A <b>sidebar</b> is at least 5 lines (<code>column_items</code>) lying wholly outside the text area, with a median size below body size. Its lines get the role <code>sidebar</code>.</p>
+  </details>
+  <p class="where">Code: <code>order.reading_order</code>, <code>gutters</code>, <code>across</code>, <code>_read_band</code>, <code>_read_column</code>, <code>by_rows</code> in <code>layout/order.py</code>.</p>
+</section>
+
+<section class="sec" id="layout-furniture">
+  <h2>Furniture: what belongs to the page</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 560" role="img" aria-label="A page with a running head in the top band, a page number in the bottom band, line numbers in the left margin and a side stamp in the right margin">
+      <rect class="box" x="200" y="20" width="400" height="520" rx="4"/>
+      <rect class="box dash" x="206" y="26" width="388" height="46" rx="3"/>
+      <rect class="box soft" x="290" y="36" width="220" height="26" rx="3"/>
+      <text class="t s" x="400" y="54" text-anchor="middle">Journal of Tests 2026</text>
+      <rect class="box" x="255" y="90" width="305" height="380" rx="3"/>
+      <text class="t" x="407" y="284" text-anchor="middle">body text</text>
+      <text class="t s" x="236" y="134" text-anchor="middle">5</text>
+      <text class="t s" x="236" y="214" text-anchor="middle">10</text>
+      <text class="t s" x="236" y="294" text-anchor="middle">15</text>
+      <text class="t s" x="236" y="374" text-anchor="middle">20</text>
+      <rect class="box soft" x="572" y="150" width="14" height="240" rx="2"/>
+      <rect class="box dash" x="206" y="478" width="388" height="56" rx="3"/>
+      <text class="t s" x="400" y="511" text-anchor="middle">- 39 -</text>
+      <text class="t s" x="190" y="54" text-anchor="end">top band: 10 %</text>
+      <text class="t s" x="190" y="214" text-anchor="end">line numbers</text>
+      <text class="t s" x="190" y="511" text-anchor="end">bottom band: 10 %</text>
+      <text class="t s" x="612" y="54">running head</text>
+      <text class="t s" x="612" y="274">side stamp</text>
+      <text class="t s" x="612" y="511">page number</text>
+    </svg>
+    <figcaption>Grey items belong to the page, not to the reading. Each still becomes a block, of kind furniture, with a role saying which sort it is.</figcaption>
+  </figure>
+  <p><b>Furniture</b> is text that belongs to the page rather than the reading: the journal name at the top, the page number at the bottom, line numbers in the margin. Layout never deletes it. It becomes a block of kind <code>furniture</code>, so nothing is lost, and text step TP-01 removes it later with a marked edit you can see in the report.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Role</th><th>What it is</th></tr></thead>
+    <tbody>
+      <tr><td><code>page-number</code></td><td>The printed page number, in the top or bottom band</td></tr>
+      <tr><td><code>running-head</code></td><td>A line repeated at the top or foot of pages, such as the journal's name</td></tr>
+      <tr><td><code>footer</code></td><td>A one-off venue or licence line</td></tr>
+      <tr><td><code>side-stamp</code></td><td>Text along a side margin, such as the arXiv id</td></tr>
+      <tr><td><code>line-number</code></td><td>Numbers beside the text lines, as in a review copy</td></tr>
+      <tr><td><code>contents</code></td><td>A printed table of contents</td></tr>
+      <tr><td><code>sidebar</code></td><td>Small text wholly outside the text area, such as the metadata column of a JOSS paper</td></tr>
+    </tbody>
+  </table></div>
+  <h3>A real test</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Input</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>"Journal of Tests 2026" at y 30 and page numbers at y 770, on 3 pages</td><td>Roles <code>["running-head", "page-number"] * 3</code>; page labels <code>("1", "2", "3")</code></td></tr>
+      <tr><td>The same words quoted in the middle of page 2</td><td>Stays a <code>paragraph</code></td></tr>
+      <tr><td><code>"- 39 -"</code> or <code>"Page 39 of 40"</code></td><td>Page label "39"</td></tr>
+    </tbody>
+  </table></div>
+  <p class="where">From <code>tests/unit/test_layout.py</code> and the docstring of <code>furniture.page_label</code>.</p>
+  <h3>The bands</h3>
+  <p>The top and bottom bands are normally the top and bottom 10 % of the paper (<code>edge_band</code>). Some papers print in a small type area and leave the top 10 % empty on every page. Then lines starting within 0.5 em (<code>head_drift</code>) of the document's highest text line count as top band too. The bottom band always stays the paper's own.</p>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>A body-size line repeated on pages is a running head only on strong evidence: the same exact text, numbers included, at the same height, with heads at that height on at least 3 pages (<code>head_pages</code>) and on half the pages. A smaller line keeps the shape rule. A line that opens with a caption label is never a running head. <span class="chip">D-322</span> <span class="chip">D-324</span> <span class="chip">D-326</span></p></aside>
+  <details class="more"><summary>More about furniture</summary>
+    <p>Furniture in the top band is put first, then the body (<code>Edges.band</code>, <span class="chip">D-504</span>). Page numbers printed inside running heads are read by <code>furniture.head_labels</code> <span class="chip">#535</span>. A graphic with the same box on 2 or more pages (<code>repeat_pages</code>) is running-head furniture too <span class="chip">D-91</span>.</p>
+  </details>
+</section>
+
+<section class="sec" id="layout-paragraphs">
+  <h2>Paragraphs across breaks</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 290" role="img" aria-label="The paragraph state machine: open, aside while holding an interruption, and waiting for a figure or furniture; arrows show _pauses, _resumes, _release and _finish">
+      <rect class="box hl" x="60" y="110" width="160" height="60" rx="4"/>
+      <text class="t b" x="140" y="145" text-anchor="middle">open</text>
+      <rect class="box" x="500" y="40" width="160" height="60" rx="4"/>
+      <text class="t b" x="580" y="75" text-anchor="middle">aside, holding</text>
+      <rect class="box" x="500" y="190" width="160" height="60" rx="4"/>
+      <text class="t b" x="580" y="225" text-anchor="middle">waiting</text>
+      <rect class="box soft" x="700" y="110" width="90" height="60" rx="4"/>
+      <text class="t" x="745" y="145" text-anchor="middle">blocks</text>
+      <path class="line arrow" d="M100 110 C100 50 180 50 180 106"/>
+      <text class="t s" x="140" y="40" text-anchor="middle">row continues</text>
+      <path class="line arrow" d="M220 122 Q360 30 496 62"/>
+      <text class="t m" x="360" y="46" text-anchor="middle">_pauses</text>
+      <path class="line arrow" d="M500 92 Q360 140 224 150"/>
+      <text class="t m" x="360" y="164" text-anchor="middle">_resumes</text>
+      <path class="line arrow" d="M660 80 L706 112"/>
+      <text class="t m" x="705" y="60" text-anchor="middle">_release</text>
+      <path class="line arrow" d="M200 170 Q340 250 496 226"/>
+      <text class="t s" x="344" y="266" text-anchor="middle">a figure or furniture arrives</text>
+      <path class="line arrow" d="M660 215 L712 172"/>
+      <text class="t m" x="720" y="272" text-anchor="middle">after _finish</text>
+    </svg>
+    <figcaption>The paragraph builder. A paragraph stays open while rows continue it, steps aside when a footnote or float interrupts, and resumes after. Figures and furniture wait until the paragraph closes.</figcaption>
+  </figure>
+  <p>A paragraph in a two-column paper often starts at the bottom of the left column and ends at the top of the right one, or on the next page. Layout joins it into one block. To do that it must answer, row after row, one question: <b>does this row continue that paragraph?</b></p>
+  <p>The answer comes from the document's <b>line pitch</b>: the median step from one line to the next between rows of the same size, measured in units of their size. A row (one printed line) that keeps to the pitch and the style continues; anything else starts a new paragraph.</p>
+  <h3>When a row does not continue</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Sign</th><th>Threshold</th></tr></thead>
+    <tbody>
+      <tr><td>The letter size changes</td><td>more than 8 % (<code>size_change</code>)</td></tr>
+      <tr><td>The row before ends short of the text's edge</td><td>1.5 em or more (<code>short_line</code>), unless it ends inside a sentence and the next row goes on in lower case <span class="chip">#454</span></td></tr>
+      <tr><td>The row starts further in than the rows before it (indent)</td><td>0.7 em (<code>indent</code>)</td></tr>
+      <tr><td>The row sticks out to the left (outdent)</td><td>always</td></tr>
+      <tr><td>Bold changes</td><td>always</td></tr>
+      <tr><td>Italic changes, in centred or flush-right lines</td><td>always</td></tr>
+      <tr><td>The row is a listing or code line</td><td>always</td></tr>
+      <tr><td>The row starts with a run-in head <span class="chip">#963</span></td><td>always</td></tr>
+      <tr><td>Extra white between the rows</td><td>more than the pitch plus 0.4 em (<code>paragraph_space</code>)</td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout plain"><h4>In plain words</h4><p>A word hyphenated over the break never ends a paragraph. And layout does not rejoin the hyphenated word itself: that is a text step's job (TP-02).</p></aside>
+  <details class="more"><summary>The exact switches of the state machine</summary>
+    <ul>
+      <li><code>_pauses</code> fires when the paragraph has at least 2 rows, its last row fills the column, is not bold and ends no sentence, and the next row interrupts it after a figure or at a column or page break.</li>
+      <li><code>_resumes</code> needs a row in the same style that fills its column, on the same page or the next, after an interruption that held a figure or smaller letters. The held blocks follow the paragraph.</li>
+      <li><code>_release</code> gives up: it emits the paragraph, then the interruption.</li>
+      <li>A <code>Held</code> unit (figure or furniture) waits and is emitted after <code>_finish</code>. A formula read across the page, on the same page as the open paragraph, ends that paragraph instead of waiting.</li>
+    </ul>
+    <p>Before any joining, <code>figure_text</code> gives each row a <code>Role</code>: <code>RUNNING</code>, <code>GUTTER</code>, <code>LABEL</code> or <code>COLUMN_TOP</code>. A gutter figure's rows after a row that ends no sentence form a <code>Contingent</code> run, settled only when the paragraph builder reaches them <span class="chip">#958</span>.</p>
+  </details>
+  <p class="where">Code: <code>rows.row_rules</code> and <code>RowRules.continues</code> in <code>layout/rows.py</code>; <code>Paragraphs.blocks</code> in <code>layout/paragraphs.py</code>.</p>
+</section>
+
+<section class="sec" id="layout-kinds">
+  <h2>Footnotes, captions, figures, tables, formulas, code, lists</h2>
+  <ol class="flow">
+    <li><b>Footnotes</b><code>find_footnotes</code></li>
+    <li><b>Captions</b><code>find_captions</code></li>
+    <li><b>Tables and figures</b><code>find_graphics</code></li>
+    <li><b>Formulas</b><code>find_formulas</code></li>
+    <li><b>Lists</b><code>find_lists</code></li>
+    <li><b>Code</b><span>after headings</span><code>find_code</code></li>
+  </ol>
+  <p>Once paragraphs exist, a series of finders looks for the special blocks. The order matters: captions come first, because tables and figures are found by walking out from their captions. Code comes last, after headings.</p>
+  <div class="tabs">
+    <article data-tab="Footnotes">
+      <p>Layout looks for the short rule that sits above footnotes. It must be:</p>
+      <ul>
+        <li>thin, at most 1.5 pt (<code>footnote_rule_height</code>);</li>
+        <li>in the lower half of the page;</li>
+        <li>starting within 2 em of a column's left edge (<code>footnote_reach</code>);</li>
+        <li>at least 2 em wide and at most half the column.</li>
+      </ul>
+      <p>Smaller text below the rule is the column's notes, split at marks: a number or a symbol such as <code>*</code> or <code>†</code>. If a line below the rule is body size, the column has no notes.</p>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Rows below the rule</th><th>Footnote blocks (label, text)</th></tr></thead>
+        <tbody>
+          <tr><td><code>"1" " The first note,"</code>, <code>"going on."</code>, <code>"2" " The second note."</code></td><td><code>("1", "1 The first note,\ngoing on.")</code>, <code>("2", "2 The second note.")</code></td></tr>
+          <tr><td><code>"3" " A note set"</code>, <code>"with wide gaps"</code>, <code>"in it."</code></td><td><code>("3", "3 A note set with wide gaps in it.")</code> <span class="chip">#37</span></td></tr>
+        </tbody>
+      </table></div>
+      <p class="where"><code>tests/unit/test_layout_footnotes.py</code></p>
+    </article>
+    <article data-tab="Captions">
+      <p>A caption starts with a label: "Table 2:", "Figure 1.", "Algorithm 1" (with a bold label), or the German forms Abbildung, Abb., Tabelle, Tab., Algorithmus, Quelltext. Both languages are checked in every document.</p>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Line</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td><code>"Table 2: Results on the test set."</code></td><td>Caption <code>("Table 2", "Table 2: Results on the test set.")</code></td></tr>
+          <tr><td><code>"Figure 1. A plot of the data."</code></td><td>Caption <code>("Figure 1", "Figure 1. A plot of the data.")</code></td></tr>
+          <tr><td><code>"Listing 1 shows the loop."</code></td><td>No caption: it is running text</td></tr>
+        </tbody>
+      </table></div>
+      <p>An algorithm's numbered lines and a listing's code lines are cut off the caption, so the caption holds only its own words.</p>
+      <p class="where"><code>tests/unit/test_layout_captions.py</code> <span class="chip">D-506</span> <span class="chip">#235</span></p>
+    </article>
+    <article data-tab="Tables and figures">
+      <p>From each caption, layout walks outward to collect its table or figure. A Table, Tabelle or Tab. caption gives a <code>table</code> block; any other gives a <code>figure</code> block. A listing caption reads no float.</p>
+      <p>Graphics that no caption names are sorted three ways:</p>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Graphic</th><th>Becomes</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>The same box on 2 or more pages</td><td>Running-head furniture</td><td><span class="chip">D-91</span></td></tr>
+          <tr><td>Rules only, or a mark at most 2 em tall</td><td>Joins the text line whose box holds it, else the footnote below, else the block read before it</td><td><span class="chip">D-90</span> <span class="chip">D-329</span></td></tr>
+          <tr><td>Anything else</td><td>A <code>figure</code> that takes no text except labels read into it</td><td><span class="chip">D-92</span> <span class="chip">#1552</span></td></tr>
+        </tbody>
+      </table></div>
+      <p class="where"><code>graphics.find_graphics</code> in <code>layout/graphics.py</code></p>
+    </article>
+    <article data-tab="Formulas">
+      <p>A display formula is found from one of two shapes:</p>
+      <ul>
+        <li>an equation number "(N)" ending within 0.5 em of the column's right edge (<code>number_reach</code>);</li>
+        <li>an unnumbered chain indented at least 2 em (<code>formula_indent</code>), with at least 40 % of its letters in a math font or math symbols (<code>math_share</code>), and one line at body size.</li>
+      </ul>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Lines</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>A math line <code>"x = y + z"</code> and a separate <code>"(1)"</code> at the right edge</td><td>Formula <code>("1", "x = y + z (1)")</code>; the paragraphs before and after stay separate</td></tr>
+          <tr><td>The number <code>"(16a)"</code></td><td>Label <code>"16a"</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>The formula stands in place and cuts the paragraph around it <span class="chip">D-93</span>.</p>
+      <p class="where"><code>tests/unit/test_layout_formulas.py</code>; <code>layout/formulas.py</code>, <code>layout/maths.py</code></p>
+    </article>
+    <article data-tab="Code">
+      <p>Runs of paragraphs made only of monospace (typewriter) lines are joined into one <code>code</code> block, even across a page break <span class="chip">#283</span>. A listing caption is linked to its code block.</p>
+      <p>A typewriter word inside a sentence stays in the paragraph, but its run gets the tag <code>"code"</code> <span class="chip">#879</span>:</p>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Runs</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td><code>"Write the rule"</code> (Times), <code>" x =&gt; x + 1"</code> (Courier), <code>" as shown."</code> (Times)</td><td>One paragraph <code>"Write the rule x =&gt; x + 1 as shown."</code>; only <code>" x =&gt; x + 1"</code> is tagged <code>code</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>In a typed document, where most letters are typewriter type, nothing counts as code, so a typed memo is still read <span class="chip">#794</span>.</p>
+      <p class="where"><code>layout/code.py</code>, <code>layout/inline_code.py</code></p>
+    </article>
+    <article data-tab="Lists">
+      <p>At least two blocks in a row, with markers of one style in sequence, become list items. A block holding several marker lines is cut into one block per item.</p>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Lines</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td><code>"1. First Party Collection"</code>, <code>"2. Third Party Sharing"</code>, <code>"3. User Choice"</code>, set as one paragraph</td><td>Three list items: <code>("1.", "1. First Party Collection")</code>, <code>("2.", "2. Third Party Sharing")</code>, <code>("3.", "3. User Choice")</code></td></tr>
+          <tr><td><code>"1. Only this line is numbered."</code> alone</td><td>Nothing: a list needs at least two items</td></tr>
+        </tbody>
+      </table></div>
+      <p class="where"><code>tests/unit/test_layout_captions.py</code>; <code>layout/lists.py</code></p>
+    </article>
+  </div>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>Formulas are skipped with a short spoken notice <span class="chip">D-55</span>. Code blocks joined them after the v1.0.0 listening test, where the owner noted that "python code is read, but … it should not be read, but instead be referenced" <span class="chip">D-542</span>.</p></aside>
+</section>
+
+<section class="sec" id="layout-headings">
+  <h2>Headings, sections and language</h2>
+  <ol class="flow">
+    <li><b>Short block</b><span>bold or larger than body</span></li>
+    <li><b>Numbering</b><span>Arabic, Roman/IEEE, letters, "1)"</span></li>
+    <li><b>Second signals</b><span>a rule under it; the PDF outline</span></li>
+    <li class="now"><b>Section tree</b><code>section_tree</code></li>
+  </ol>
+  <p>A heading is a short block that is bold or larger than body text. Its number tells its level: "2" sits above "2.1". A rule drawn under a heading <span class="chip">#48</span> and the PDF's own outline (its bookmarks) serve as second signals <span class="chip">D-270</span> to <span class="chip">D-272</span>. From the headings, <code>section_tree</code> builds the sections; each <code>Section</code> covers a range of blocks.</p>
+  <h3>Which language is the document in?</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Situation, checked in this order</th><th>Language used</th><th>Value of <code>language_source</code></th></tr></thead>
+    <tbody>
+      <tr><td>The job has a language setting</td><td>The setting; the text is not looked at</td><td><code>setting</code></td></tr>
+      <tr><td>The file states English or German, but the text clearly is the other one <span class="chip">D-496</span></td><td>The guess</td><td><code>text</code></td></tr>
+      <tr><td>The file states a language</td><td>The file's language</td><td><code>file</code></td></tr>
+      <tr><td>The file states none, and the guess is clear</td><td>The guess</td><td><code>text</code></td></tr>
+      <tr><td>The file states none, and the guess is empty</td><td>English</td><td><code>fallback</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>The guess counts common function words, such as "und", across the whole document, because German papers often open with an English abstract. It is clear only with at least 20 common words and one language outnumbering the other 3 to 1 <span class="chip">D-495</span>. Otherwise the guess is empty.</p>
+  <aside class="callout example"><h4>Example</h4><p>The text <code>"Der Hund und die Katze. The dog and the cat. 42 x2"</code> gives 11 words, 3 German and 3 English common words ("x2" counts as the word "x"). The guess is empty: six common words are far below 20, and the two languages are even.</p></aside>
+  <p class="where">Code: <code>layout/headings.py</code>, <code>layout/language.py</code>; tests in <code>test_layout_headings.py</code> and <code>test_layout_language.py</code>.</p>
+</section>
+
+<section class="sec" id="layout-tagged">
+  <h2>EPUB, Markdown and text: the tagged path</h2>
+  <div class="cols">
+    <div>
+      <h3>PDF path</h3>
+      <ol class="flow down">
+        <li><b>Positions</b><span>every item has a box</span></li>
+        <li><b>Geometry</b><span>bands, gutters, columns, rows</span></li>
+        <li><b>About 15 steps</b><span>furniture, paragraphs, footnotes, captions...</span><code>build.py</code></li>
+      </ol>
+    </div>
+    <div>
+      <h3>Tagged path</h3>
+      <ol class="flow down">
+        <li><b>No positions</b><span>only the page's <code>order</code></span></li>
+        <li><b>Tags</b><span>HTML or Markdown: <code>p</code>, <code>br</code>, headings</span></li>
+        <li class="now"><b>One reader</b><code>build_tagged</code> in <code>tagged.py</code></li>
+      </ol>
+    </div>
+  </div>
+  <p>EPUB, Markdown and plain text have no positions. There is nothing to measure, so the geometry steps make no sense. Instead, <code>build_tagged</code> reads the document from its tags <span class="chip">D-405</span>. The two paths share little.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Input, in order</th><th>Blocks</th></tr></thead>
+    <tbody>
+      <tr><td><code>"Roses are red,"</code> (p), <code>"violets blue;"</code> (p, br)</td><td><code>("paragraph", "Roses are red,\nviolets blue;")</code></td></tr>
+      <tr><td>an image</td><td><code>("figure", "")</code></td></tr>
+      <tr><td><code>"sugar is sweet"</code> (p, br)</td><td><code>("paragraph", "sugar is sweet")</code></td></tr>
+    </tbody>
+  </table></div>
+  <p class="where">From <code>tests/unit/test_layout_tagged.py</code>. A line tagged <code>br</code> continues the line before it, but not across a picture.</p>
+  <h3>How the tags name the kinds</h3>
+  <p>Each element (a line plus the <code>br</code> lines that continue it) takes its kind from the tags all its runs share, so an emphasis inside a paragraph does not change it. The first rule that applies wins:</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Tag in the file</th><th>Block</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td><code>hidden</code> or <code>aria-hidden</code></td><td><code>furniture</code>, no role</td><td></td></tr>
+      <tr><td><code>nav</code> (contents, landmarks, page list)</td><td><code>furniture</code>, role <code>contents</code></td><td></td></tr>
+      <tr><td>A whole-line page-break marker</td><td><code>furniture</code>, role <code>page-number</code></td><td><span class="chip">D-411</span></td></tr>
+      <tr><td>A note, such as <code>doc-endnote</code> or <code>epub:footnote</code></td><td><code>footnote</code>, one per note, where the file puts it</td><td><span class="chip">D-414</span></td></tr>
+      <tr><td>Table lines</td><td>One <code>table</code> per run of them; a <code>caption</code> inside becomes a <code>caption</code> before it</td><td><span class="chip">D-412</span></td></tr>
+      <tr><td><code>h1</code> to <code>h6</code></td><td><code>heading</code></td><td></td></tr>
+      <tr><td><code>figcaption</code></td><td><code>caption</code></td><td></td></tr>
+      <tr><td>Maths</td><td><code>formula</code> (inside a heading it stays a heading)</td><td></td></tr>
+      <tr><td><code>li</code></td><td><code>list_item</code></td><td><span class="chip">D-415</span></td></tr>
+      <tr><td><code>pre</code> holding <code>code</code> (every Markdown code block)</td><td><code>code</code></td><td><span class="chip">D-544</span></td></tr>
+      <tr><td><code>pre</code> alone, such as a poem or an address</td><td><code>paragraph</code>, lines kept</td><td></td></tr>
+      <tr><td>A picture</td><td>A <code>figure</code> of its own, with empty text</td><td><span class="chip">D-413</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="where">The rules are listed in the docstring of <code>layout/tagged.py</code>. Anything else is a <code>paragraph</code>.</p>
+  <aside class="callout plain"><h4>In plain words</h4><p>"Tagged" here means HTML or Markdown tags. A PDF can carry tags of its own (an accessibility structure), but the PDF reader does not use them: a tagged PDF takes the geometric path like any other PDF. The only structure layout takes from a PDF is its outline, the bookmarks, as a second signal for headings.</p></aside>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>One positioned item anywhere sends the whole document down the PDF path. The test is <code>tagged.positioned</code>: any line, picture or drawing on any page with a box.</p></aside>
+</section>
+
+<section class="sec" id="layout-data">
+  <h2>The data it handles</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 330" role="img" aria-label="Six extracted items on the left, four blocks on the right; arrows from each block point back to the items it is made of">
+      <text class="t b" x="150" y="24" text-anchor="middle">Content: extracted items</text>
+      <text class="t b" x="650" y="24" text-anchor="middle">Document: blocks</text>
+      <rect class="box soft" x="40" y="44" width="220" height="34" rx="3"/>
+      <text class="t m" x="150" y="66" text-anchor="middle">p1-l1 text line</text>
+      <rect class="box" x="40" y="90" width="220" height="34" rx="3"/>
+      <text class="t m" x="150" y="112" text-anchor="middle">p1-l2 text line</text>
+      <rect class="box" x="40" y="136" width="220" height="34" rx="3"/>
+      <text class="t m" x="150" y="158" text-anchor="middle">p1-l3 text line</text>
+      <rect class="box tint" x="40" y="182" width="220" height="34" rx="3"/>
+      <text class="t m" x="150" y="204" text-anchor="middle">p1-d1 drawing</text>
+      <rect class="box tint" x="40" y="228" width="220" height="34" rx="3"/>
+      <text class="t m" x="150" y="250" text-anchor="middle">p1-l4 axis label</text>
+      <rect class="box" x="40" y="274" width="220" height="34" rx="3"/>
+      <text class="t m" x="150" y="296" text-anchor="middle">p1-l5 text line</text>
+      <rect class="box soft" x="540" y="44" width="220" height="34" rx="3"/>
+      <text class="t" x="650" y="66" text-anchor="middle">furniture (running-head)</text>
+      <rect class="box" x="540" y="96" width="220" height="60" rx="3"/>
+      <text class="t" x="650" y="131" text-anchor="middle">paragraph</text>
+      <rect class="box tint" x="540" y="180" width="220" height="70" rx="3"/>
+      <text class="t" x="650" y="220" text-anchor="middle">figure</text>
+      <rect class="box" x="540" y="274" width="220" height="34" rx="3"/>
+      <text class="t" x="650" y="296" text-anchor="middle">paragraph</text>
+      <path class="line arrow thin" d="M536 61 H266"/>
+      <path class="line arrow thin" d="M536 116 L266 107"/>
+      <path class="line arrow thin" d="M536 136 L266 153"/>
+      <path class="line arrow thin" d="M536 205 L266 199"/>
+      <path class="line arrow thin" d="M536 230 L266 245"/>
+      <path class="line arrow thin" d="M536 291 H266"/>
+    </svg>
+    <figcaption>Every extracted item ends up in exactly one block. Each block keeps <code>Part</code>s that point back to its items, which read-along uses to light up the right line.</figcaption>
+  </figure>
+  <p>The input and output are both defined in <code>core</code>, so every stage can read them. Item ids name the page and the item: <code>p1-l1</code> is page 1, line 1; <code>d</code> marks a drawing and <code>i</code> a picture.</p>
+  <div class="tabs">
+    <article data-tab="Input: Content">
+      <pre class="code"><code>Content(source, pages, metadata, outline)
+Page(number, lines, pictures, drawings, width, height,
+     order, unmapped, recovered, stated_label)
+TextLine(id, runs, box)
+TextRun(text, font, size, bold, italic, box, tags)
+Box(x0, y0, x1, y1)</code></pre>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>Box</code></td><td>A rectangle in points, measured from the top left of the page.</td></tr>
+          <tr><td><code>runs</code></td><td>Stretches of one line in one font, size, bold and italic.</td></tr>
+          <tr><td><code>order</code></td><td>Filled only where items have no position, as in EPUB and Markdown; empty for PDF.</td></tr>
+          <tr><td><code>outline</code></td><td>The PDF's bookmarks: title, level, page, item.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="where"><code>core/content.py</code></p>
+    </article>
+    <article data-tab="Output: Document">
+      <pre class="code"><code>Document(content, language, blocks, sections, page_labels,
+         language_source, language_guess)
+Block(kind, text, parts, describes, role, label)
+Part(item, start)
+Section(title, level, start, end, children, publisher)</code></pre>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>parts</code></td><td>For each item in the block, its id and where its text starts in the block's text.</td></tr>
+          <tr><td><code>describes</code></td><td>On a caption: the index of the placeholder block it names.</td></tr>
+          <tr><td><code>role</code></td><td>On furniture: <code>page-number</code>, <code>running-head</code>, <code>footer</code>, <code>side-stamp</code>, <code>line-number</code>, <code>contents</code> or <code>sidebar</code>.</td></tr>
+          <tr><td><code>label</code></td><td>The printed identifier, such as "2.1", "*", "Table 2", "16a" or "(a)". Only headings, footnotes, captions, formulas and list items carry one, and it must appear in the block's text.</td></tr>
+          <tr><td><code>start</code>, <code>end</code></td><td>On a section: the range of blocks it covers.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="where"><code>core/document.py</code></p>
+    </article>
+  </div>
+  <details class="more"><summary>The shapes used only inside layout</summary>
+    <pre class="code"><code>Element(box, line, graphics, lines)
+PageOrder(ordered, columns, sides, nested)
+Row(pieces, box, left, right, page, size, bold, bars)
+Held(block, page, inline, box, graphics)
+RowRules(settings, rows, pitch, body, typed, earlier, later)
+BodyText(typed, size)</code></pre>
+    <p>A <code>Row</code> remembers its column's <code>left</code> and <code>right</code> edges and any fraction <code>bars</code>. A <code>Held</code> carries an <code>inline</code> flag for marks drawn inside a line <span class="chip">#163</span>. A unit is either: <code>Unit = Row | Held</code>.</p>
+  </details>
+  <h3>The truth files</h3>
+  <p>The test corpus pins what layout should find in each sample. There are 13 TOML truth files plus a README in <code>tests/corpus/truth</code>: eight for the PDF papers, the rest for the EPUB, Markdown and text samples. Their keys include <code>pages</code>, <code>columns</code>, <code>nested_columns</code>, <code>headings</code>, <code>furniture</code>, <code>footnotes</code>, <code>tables</code>, <code>figures</code>, <code>algorithms</code>, <code>formula_numbers</code>, <code>unnumbered_formulas</code> and <code>code_blocks</code>. They are golden files, so changing one makes a PR critical (see <a href="#tests">the tests chapter</a>).</p>
+</section>
+
+<section class="sec" id="layout-files">
+  <h2>The files</h2>
+  <p>All in <code>src/sci2audio/layout/</code>.</p>
+  <div class="scroll"><table class="grid files">
+    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr class="group"><th colspan="3">Driver and shared tools</th></tr>
+      <tr><td><code>__init__.py</code></td><td class="num" data-bar="15">15</td><td>Exports <code>build_document</code>, <code>LayoutSettings</code>, <code>guess_language</code>, <code>COMMON_WORDS</code>.</td></tr>
+      <tr><td><code>build.py</code></td><td class="num" data-bar="321">321</td><td>The conductor: <code>build_document</code>, <code>_Layout</code>, <code>_in_page_order</code>, <code>columns_per_page</code>.</td></tr>
+      <tr><td><code>settings.py</code></td><td class="num" data-bar="188">188</td><td><code>LayoutSettings</code>: 80 fields in one frozen dataclass, passed per job.</td></tr>
+      <tr><td><code>geometry.py</code></td><td class="num" data-bar="281">281</td><td>Shared measuring: text area, body size, whether pieces need a space between them, fraction bars.</td></tr>
+      <tr class="group"><th colspan="3">Order and furniture</th></tr>
+      <tr><td><code>order.py</code></td><td class="num" data-bar="705">705</td><td>Reading order: bands, gutters, nested columns, formulas across gutters, figure grouping.</td></tr>
+      <tr><td><code>furniture.py</code></td><td class="num" data-bar="627">627</td><td>Running heads, page numbers, footers, side stamps, line numbers, printed contents, page labels.</td></tr>
+      <tr class="group"><th colspan="3">Rows and paragraphs</th></tr>
+      <tr><td><code>rows.py</code></td><td class="num" data-bar="375">375</td><td><code>Row</code> and <code>RowRules</code>: paragraph-break rules, hyphen and sentence ends.</td></tr>
+      <tr><td><code>figure_text.py</code></td><td class="num" data-bar="439">439</td><td>Which rows are a figure's labels or caption.</td></tr>
+      <tr><td><code>paragraphs.py</code></td><td class="num" data-bar="753">753</td><td>Printed-line assembly, table-cell splitting, the paragraph state machine.</td></tr>
+      <tr><td><code>split.py</code></td><td class="num" data-bar="115">115</td><td>Cutting blocks at line starts; reading rows for placeholder text.</td></tr>
+      <tr class="group"><th colspan="3">Special blocks</th></tr>
+      <tr><td><code>footnotes.py</code></td><td class="num" data-bar="239">239</td><td>Footnote rule zones, marks, note blocks.</td></tr>
+      <tr><td><code>captions.py</code></td><td class="num" data-bar="126">126</td><td>Caption labels in English and German; cutting algorithm and listing lines off a caption.</td></tr>
+      <tr><td><code>graphics.py</code></td><td class="num" data-bar="752">752</td><td>Floats walked from captions; uncaptioned graphics as figure, furniture or a joined mark; plots.</td></tr>
+      <tr><td><code>formulas.py</code></td><td class="num" data-bar="476">476</td><td>Display formulas from equation numbers or math-font chains.</td></tr>
+      <tr><td><code>maths.py</code></td><td class="num" data-bar="47">47</td><td>Equation-number patterns (including TeX <code>\tag</code>), share of math letters.</td></tr>
+      <tr><td><code>lists.py</code></td><td class="num" data-bar="190">190</td><td>List markers in sequence, list-item blocks.</td></tr>
+      <tr><td><code>headings.py</code></td><td class="num" data-bar="701">701</td><td>Heading detection, numbering, outline, front matter, <code>section_tree</code>.</td></tr>
+      <tr><td><code>code.py</code></td><td class="num" data-bar="273">273</td><td>Monospace detection, <code>BodyText</code>, code blocks, listing captions.</td></tr>
+      <tr><td><code>inline_code.py</code></td><td class="num" data-bar="107">107</td><td>Tags typewriter runs in prose with <code>"code"</code>.</td></tr>
+      <tr class="group"><th colspan="3">Other paths</th></tr>
+      <tr><td><code>tagged.py</code></td><td class="num" data-bar="514">514</td><td>The separate path for EPUB, Markdown and text, by tags.</td></tr>
+      <tr><td><code>language.py</code></td><td class="num" data-bar="93">93</td><td>Function-word language guess, <code>choose_language</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Code and its tests</h3>
+  <ul class="bars" data-unit="lines">
+    <li data-v="7337"><span>layout source, 21 files</span></li>
+    <li data-v="13386"><span>layout tests, 21 files</span></li>
+  </ul>
+  <p>The 21 test files hold 671 test functions; the biggest are <code>test_layout.py</code> (118 tests) and <code>test_layout_headings.py</code> (99). The source has 370 functions and methods and cites 91 distinct issues and 61 distinct decisions as reasons. 69 commits have touched it since the first, on 12 Nov 2026.</p>
+</section>
+
+<section class="sec" id="layout-decisions">
+  <h2>Decisions and their reasons</h2>
+  <dl class="decisions">
+    <dt><span class="chip">D-63</span> Layout is its own stage</dt>
+    <dd>Extraction records without deciding; layout decides. The pipeline is extraction, layout, textprep, voices, output.</dd>
+    <dt><span class="chip">D-46</span> <span class="chip">D-63</span> Layout imports only core</dt>
+    <dd>D-46 made the app a layered modular monolith: one program in layers. D-63 put layout among the five stages as an independent sibling, so it may import only <code>sci2audio.core</code>; import-linter enforces it.</dd>
+    <dt><span class="chip">D-67</span> Columns come from white gutters, cut recursively</dt>
+    <dd>Paragraphs are joined across column and page breaks, and pieces of one line are joined again here, so extraction stays recording-only.</dd>
+    <dt><span class="chip">D-55</span> <span class="chip">D-542</span> Formulas and code are placeholders</dt>
+    <dd>A short notice is spoken instead of their text. Code joined after the v1.0.0 listening test.</dd>
+    <dt><span class="chip">D-88</span> to <span class="chip">D-92</span> Floats are walked from captions</dt>
+    <dd>D-88 split the work into graphics and formulas. D-89: Figure 1 of the nowak paper in the test corpus holds two algorithms and is one block, named by three captions. D-90: a lone rule joins the block read before it. D-91: a graphic with the same box on enough pages is running-head furniture. D-92 revised the set; an uncaptioned figure takes no text.</dd>
+    <dt><span class="chip">D-93</span> A formula stands in place</dt>
+    <dd>It cuts the paragraph around it rather than floating elsewhere.</dd>
+    <dt><span class="chip">D-322</span> to <span class="chip">D-327</span> Strong evidence for a body-size running head</dt>
+    <dd>The same exact text, numbers included, at the same height, with heads at that height on at least 3 pages and on half the pages (D-324). A smaller line keeps the shape rule (D-326).</dd>
+    <dt><span class="chip">D-405</span> Documents without positions are read from their tags</dt>
+    <dd>EPUB, Markdown and text have no geometry to measure.</dd>
+    <dt><span class="chip">D-434</span> Blocks stay in page order</dt>
+    <dd>After a paragraph running across pages is cut, waiting blocks move back to their own page.</dd>
+    <dt><span class="chip">D-494</span> to <span class="chip">D-496</span> The document's language</dt>
+    <dd>Where the language came from is recorded; the function-word guess needs 20 common words and a 3 to 1 lead; a clear guess beats a contradicting file tag; the job's setting always wins.</dd>
+    <dt><span class="chip">D-502</span> to <span class="chip">D-504</span> Running heads in a small type area</dt>
+    <dd>The top band may extend to the first text row; the bottom band stays; one band function serves both.</dd>
+    <dt><span class="chip">#794</span> One judgement of "typed"</dt>
+    <dd>Paragraphs, captions, lists, code blocks and inline code all share one <code>body_text</code> judgement.</dd>
+    <dt><span class="chip">#1548</span> <span class="chip">#1552</span> Figure text first</dt>
+    <dd>A figure's labels are decided before rows are joined, and passed to the graphics finder, so axis ticks never leak into prose.</dd>
+  </dl>
+</section>
+
+<section class="sec" id="layout-traps">
+  <h2>Easy to get wrong</h2>
+  <div class="cards two">
+    <article class="card"><h4>Text is never rewritten</h4><p>Line breaks stay as <code>\n</code> and hyphenated words are not rejoined (that is TP-02). Only spaces between pieces of one line are inferred from geometry (<code>word_space</code> 0.15 em).</p></article>
+    <article class="card"><h4><code>Document.content</code> is a copy</h4><p>On the PDF path, <code>tag_inline_code</code> returns a new <code>Content</code> with <code>"code"</code> tags on some runs. On the tagged path, code runs inside a note lose their <code>pre</code> tag.</p></article>
+    <article class="card"><h4>The order of steps matters</h4><p>Captions before graphics, lists before headings, code after headings. <code>_in_page_order</code> exists because later steps cut paragraphs that ran across pages.</p></article>
+    <article class="card"><h4>Identity, not equality</h4><p>Much internal state is keyed by <code>id(row)</code> or <code>id(element)</code>: Python's object identity. Two rows with equal values are still two rows.</p></article>
+    <article class="card"><h4>Columns are counted twice</h4><p><code>columns_per_page</code> builds the whole document, then reads each page again without the text of captioned figures <span class="chip">#238</span>. It is a measuring helper for tests, not part of <code>build_document</code>.</p></article>
+    <article class="card"><h4>Some word lists are English only</h4><p><code>section_names</code> covers English only (v1.0). Captions, front-matter names and the contents title know German too; the language guess knows only English and German.</p></article>
+    <article class="card"><h4>An unclear guess means unknown</h4><p>Fewer than 20 common words, or no 3 to 1 lead, gives an empty guess. With no setting and no file language, the result is English (<code>fallback</code>).</p></article>
+    <article class="card"><h4>A few numbers are fixed</h4><p>Almost every threshold is a setting, but not all: <code>code._LARGER = 1.1</code>, a fraction bar at least 3 times as long as thick, at least 3 dots for a plot, at least 3 places for an aligned edge, and <code>2 * column_items</code> before a column is cut again. The regex word lists are fixed too.</p></article>
+  </div>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>"Label" means two things. On a <code>Block</code>, it is the printed identifier, such as "Table 2". In the glossary it also means a gutter figure's text row read into the figure's block. Check which one a conversation is about.</p></aside>
+</section>
+
+<section class="sec" id="layout-check">
+  <h2>Check yourself</h2>
+  <details class="check"><summary>Why does layout keep the running head as a block instead of deleting it?</summary><p>So nothing is lost silently. Every extracted item must end up in exactly one block, and the removal is then a marked edit by text step TP-01 that shows up in the report.</p></details>
+  <details class="check"><summary>A two-column page has a figure spanning both columns halfway down. How is it read?</summary><p>The wide figure cuts the page into two bands. The upper band's left column is read, then its right column, then the figure, then the lower band's columns, left then right.</p></details>
+  <details class="check"><summary>A paragraph ends at the bottom of the left column and continues at the top of the right one. What makes layout join them?</summary><p>The row rules. The last row of the left column fills the column (it is not a short line), and the first row of the right column keeps the size and weight and has no indent, so it continues the paragraph. A word hyphenated over the break never ends it.</p></details>
+  <details class="check"><summary>An EPUB file has one picture with a box and everything else without. Which path does it take?</summary><p>The PDF path. One positioned item anywhere is enough for <code>positioned</code> to say yes, and the whole document is read geometrically.</p></details>
+  <details class="check"><summary>Why must captions be found before tables and figures?</summary><p>Because tables and figures are found by walking outward from their captions. A Table caption makes a table block; any other makes a figure.</p></details>
+  <details class="check"><summary>A memo is typed entirely in Courier. Why is it not read as one long code block?</summary><p>Layout first decides whether the document is "typed": more typewriter letters than others. In a typed document nothing counts as code, so the memo is read as ordinary text.</p></details>
+  <details class="check"><summary>A German paper opens with an English abstract. Why does the language guess still say German?</summary><p>The guess counts every word of the document, not the first page, so the long German body outweighs the short English abstract as long as one language leads 3 to 1.</p></details>
+  <details class="check"><summary>Where would you change the minimum width of a gutter for one job?</summary><p>In <code>LayoutSettings</code> (the <code>gutter</code> field). Settings are passed in per job, never global.</p></details>
+</section>
+
+<section class="sec" id="layout-words">
+  <h2>Words used here</h2>
+  <dl class="terms">
+    <dt>Block</dt><dd>One piece of the document in reading order, with one of ten kinds: paragraph, heading, footnote, caption, list item, furniture, table, formula, figure, code.</dd>
+    <dt>Furniture</dt><dd>Text that belongs to the page rather than the reading, such as running heads and page numbers. It is kept as a block and removed later by a marked edit.</dd>
+    <dt>Placeholder</dt><dd>A table, formula, figure or code block. A short notice is spoken instead of its text.</dd>
+    <dt>Element</dt><dd>One thing to put in reading order: a text line, a figure, or a formula read across the page.</dd>
+    <dt>Band</dt><dd>A horizontal strip of a page between items wider than 55 % of the text area.</dd>
+    <dt>Gutter</dt><dd>A vertical strip of white inside a band, at least 0.8 em wide, that separates columns.</dd>
+    <dt>Column</dt><dd>What lies between gutters. Columns are read left to right and may be cut again inside.</dd>
+    <dt>Row</dt><dd>One printed line, made of the pieces extraction found on it.</dd>
+    <dt>Held</dt><dd>A unit that is never joined to a paragraph: a figure, furniture, a cross-page formula or a line without a position.</dd>
+    <dt>Body size</dt><dd>The most common letter size in the document, weighted by characters. One em equals it.</dd>
+    <dt>Line pitch</dt><dd>The usual step from one line to the next, in units of letter size. Extra white beyond it starts a new paragraph.</dd>
+    <dt>Label</dt><dd>On a block, the printed identifier such as "2.1", "Table 2" or "16a". Only headings, footnotes, captions, formulas and list items have one.</dd>
+    <dt>Part</dt><dd>A pair of item id and start offset that links a stretch of a block's text back to an extracted line or graphic, for read-along.</dd>
+    <dt>Typed document</dt><dd>A document where most letters are typewriter type. Nothing in it counts as code.</dd>
+    <dt>Figure text</dt><dd>A figure's labels, ticks and caption rows, decided before any joining, as opposed to running text.</dd>
+    <dt>Tagged path</dt><dd>The reader for EPUB, Markdown and text, which uses tags instead of positions.</dd>
+  </dl>
+</section>

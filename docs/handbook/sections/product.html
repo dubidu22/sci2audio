@@ -1,0 +1,632 @@
+<header class="ch-head">
+  <h1>Product and journey</h1>
+  <p class="lead">sci2audio turns a scientific text into a faithful audiobook on your own computer. This chapter follows one paper from the file you open to the chapters you hear, in the interface and on the command line, and shows what "faithful" promises.</p>
+  <ul class="stats">
+    <li><b>2</b><span>languages</span></li>
+    <li><b>29</b><span>voices</span></li>
+    <li><b>6</b><span>commands</span></li>
+    <li><b>10</b><span>exit codes</span></li>
+    <li><b>4</b><span>releases</span></li>
+  </ul>
+</header>
+
+<section class="sec" id="product-picture">
+  <h2>In one picture</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 330" role="img" aria-label="A file passes through extraction, layout, the text steps and the app, then splits into a script job and an audio job; core lies underneath">
+      <rect class="box soft" x="10" y="20" width="130" height="70" rx="4"/>
+      <text class="t b" x="75" y="50" text-anchor="middle">Your file</text>
+      <text class="t s" x="75" y="72" text-anchor="middle">PDF, EPUB, MD, TXT</text>
+      <path class="line arrow" d="M140 55 H160"/>
+      <rect class="box" x="160" y="20" width="140" height="70" rx="4"/>
+      <text class="t m" x="230" y="50" text-anchor="middle">extraction</text>
+      <text class="t s" x="230" y="72" text-anchor="middle">gives Content</text>
+      <path class="line arrow" d="M300 55 H320"/>
+      <rect class="box" x="320" y="20" width="140" height="70" rx="4"/>
+      <text class="t m" x="390" y="50" text-anchor="middle">layout</text>
+      <text class="t s" x="390" y="72" text-anchor="middle">gives a Document</text>
+      <path class="line arrow" d="M460 55 H480"/>
+      <rect class="box hl" x="480" y="20" width="140" height="70" rx="4"/>
+      <text class="t m" x="550" y="50" text-anchor="middle">textprep</text>
+      <text class="t s" x="550" y="72" text-anchor="middle">19 steps, Edits</text>
+      <path class="line arrow" d="M620 55 H640"/>
+      <rect class="box" x="640" y="20" width="150" height="70" rx="4"/>
+      <text class="t m" x="715" y="50" text-anchor="middle">app</text>
+      <text class="t s" x="715" y="72" text-anchor="middle">chapters, utterances</text>
+      <path class="line arrow" d="M715 90 V120 H160 V150"/>
+      <path class="line arrow" d="M405 120 V150"/>
+      <text class="t s" x="170" y="140">script job</text>
+      <text class="t s" x="415" y="140">audio job</text>
+      <rect class="box" x="10" y="150" width="300" height="84" rx="4"/>
+      <text class="t b" x="160" y="176" text-anchor="middle">Script job</text>
+      <text class="t s m" x="160" y="198" text-anchor="middle">script.txt, report.json,</text>
+      <text class="t s m" x="160" y="218" text-anchor="middle">report.md, job.json</text>
+      <rect class="box" x="340" y="150" width="130" height="84" rx="4"/>
+      <text class="t m" x="405" y="184" text-anchor="middle">voices</text>
+      <text class="t s" x="405" y="206" text-anchor="middle">Kokoro speaks</text>
+      <path class="line arrow" d="M470 192 H490"/>
+      <rect class="box" x="490" y="150" width="130" height="84" rx="4"/>
+      <text class="t b" x="555" y="184" text-anchor="middle">speech cache</text>
+      <text class="t s m" x="555" y="206" text-anchor="middle">chunks</text>
+      <path class="line arrow" d="M620 192 H640"/>
+      <rect class="box" x="640" y="150" width="150" height="84" rx="4"/>
+      <text class="t m" x="715" y="176" text-anchor="middle">output</text>
+      <text class="t s" x="715" y="198" text-anchor="middle">MP3s, M4B,</text>
+      <text class="t s" x="715" y="218" text-anchor="middle">read-along, SRT/VTT</text>
+      <rect class="box tint" x="10" y="264" width="780" height="50" rx="4"/>
+      <text class="t" x="400" y="294" text-anchor="middle">core: the shared data objects every stage reads and writes</text>
+    </svg>
+    <figcaption>One file, five stages, two kinds of job. The yellow box is where "faithful" is decided; <code>core</code> is the floor every stage stands on.</figcaption>
+  </figure>
+  <p>You hand sci2audio a PDF, EPUB, Markdown or plain-text file in English or German. It finds the reading order, prepares a <em>listening script</em> (the text as it will be spoken) and has a local voice read it. Nothing leaves the computer.</p>
+  <p>What you get back: one MP3 per chapter, an M4B (an audiobook file with chapter marks and a cover), a read-along JSON file that lets the player highlight each sentence, and on request SRT and WebVTT subtitles. The current version is <code>1.5.0</code>, licensed <code>GPL-3.0-or-later AND OFL-1.1</code>; the OFL part covers only the bundled fonts.</p>
+  <details class="more"><summary>Where the version number lives</summary>
+    <p>The version is written once, in <code>src/sci2audio/__init__.py</code>. The build tool hatch reads it from there (<code>pyproject.toml</code>, <code>[tool.hatch.version]</code>), so you never change it in two places.</p>
+  </details>
+</section>
+
+<section class="sec" id="product-why">
+  <h2>Why it exists</h2>
+  <div class="cards">
+    <article class="card"><h4>Students and researchers</h4><p>They want to hear papers, theses and textbooks "on the commute, while walking, to rest their eyes, or alongside reading", without citations, footnote marks and formulas wrecking the listening.</p><p class="where"><code>docs/design/PRODUCT.md</code></p></article>
+    <article class="card"><h4>Print-disabled readers</h4><p>Readers with dyslexia, low vision or ADHD are a named core group. For them read-along, reliable playback and control over what is spoken are core features, not extras.</p><p class="where"><code>docs/design/PRODUCT.md</code></p></article>
+    <article class="card"><h4>Not for fiction drama</h4><p>Listeners who want many voices or an emotional performance of a novel are not the audience. The product is about the text, not the acting.</p><p class="where"><code>docs/design/PRODUCT.md</code></p></article>
+  </div>
+  <h3>What sets it apart</h3>
+  <p>The difference is how the text is prepared, not the voice. Neighbouring tools such as Abogen, Audiblez and commercial readers "either read the raw text or rewrite it with AI". sci2audio does neither. It handles:</p>
+  <div class="cols">
+    <div>
+      <ul>
+        <li>two-column layout, running heads and line-end hyphens</li>
+        <li>citations, URLs and DOIs</li>
+        <li>statistics, units and abbreviations</li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li>footnotes, read right after their mark</li>
+        <li>spoken notices for tables, figures and formulas</li>
+        <li>English and German, each with its own voice</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>Trust is the product. Nothing is summarised and nothing is rewritten silently <span class="chip">D-57</span>. There is no account, no upload and no telemetry. The only network use is the voice download you start yourself and the update check, if you turn it on.</p></aside>
+</section>
+
+<section class="sec" id="product-how">
+  <h2>How it works, step by step</h2>
+  <p>Click through the steps. The first two happen once; step 3 starts every run. Steps 4 to 9 are the script job, and the audio job (steps 10 to 12) runs the same preparation in memory and then speaks.</p>
+  <div class="stepper">
+    <article data-step="Install">
+      <p>The <code>.dmg</code>, <code>setup.exe</code> or AppImage holds Python, sci2audio and an audio-only ffmpeg. For the command line you run <code>uv tool install sci2audio</code>, adding <code>--torch-backend cpu</code> on Linux (1.3 GB instead of 5.6 GB).</p>
+      <p>Two programs are installed: <code>sci2audio</code> (the command line) and <code>sci2audio-app</code>, the interface in a window of its own on macOS and Windows. That window needs the extra <code>sci2audio[window]</code>, which brings pywebview (a library that shows web pages in a desktop window).</p>
+      <p class="where"><code>pyproject.toml</code>, <code>docs/installing.md</code>, <code>README.md</code></p>
+    </article>
+    <article data-step="Download voices once">
+      <p>Voices come in one pack per language: about 355 MB for English (the Kokoro model, its English voices and a spaCy English model) and about 330 MB for German. Before anything is fetched you see the files grouped by licence, with count, size and hosts, and a promise that each file is checked against its SHA-256.</p>
+      <pre class="code"><code>Download about … now? [y/N]</code></pre>
+      <p>"No" ends with exit code 1. <code>-y</code>/<code>--yes</code> skips the question; without a terminal and without <code>--yes</code> the command refuses with exit code 2.</p>
+      <p class="where"><code>_download</code> and <code>describe_download</code> in <code>cli.py</code>; <code>PACKS</code> in <code>voices/download.py</code></p>
+    </article>
+    <article data-step="Start a job">
+      <p><code>main</code> calls <code>multiprocessing.freeze_support()</code> so a packaged build can start its PDF reader processes, then <code>run</code>. <code>run</code> reads the arguments with a parser built from the <code>COMMANDS</code> table and calls the chosen command.</p>
+      <p>Your saved settings are loaded first and this run's options are laid over them. <code>--on</code>/<code>--off</code> change the saved switches rather than replace them; <code>--ignore-settings</code> starts from the built-in defaults.</p>
+      <p class="where"><code>main</code>, <code>run</code>, <code>build_parser</code>, <code>_settings</code> in <code>cli.py</code>; <code>load_settings</code>, <code>job_settings</code></p>
+    </article>
+    <article data-step="Check before any work">
+      <p>Only <code>.epub .markdown .md .pdf .txt</code> are accepted; pasted text is kept as a <code>.txt</code> file. An output or working folder that is a file is refused, and so is existing output unless you allow <code>overwrite</code>. One job runs at a time.</p>
+      <p class="where"><code>check_readable</code> and <code>EXTRACTORS</code> in <code>app/job.py</code>; <code>JobBusyError</code></p>
+    </article>
+    <article data-step="Read the file">
+      <p>The matching reader turns the file into a <code>Content</code> object. A PDF is read in a separate process with limits: the reader stops above 1 GB of memory, and each step may take 60 s. A broken PDF can crash only that process.</p>
+      <p class="where"><code>read_document</code> in <code>app/job.py</code> picks <code>extract_pdf</code>, <code>extract_epub</code>, <code>extract_markdown</code> or <code>extract_text</code> (<code>Phase.READING</code>)</p>
+    </article>
+    <article data-step="Find the layout">
+      <p>The layout stage builds a <code>Document</code>: blocks in reading order, sections, page labels and the language. If the file states no language, it is guessed here.</p>
+      <p class="where"><code>build_document(content, LayoutSettings(language=...))</code> in <code>layout/build.py</code> (<code>Phase.LAYOUT</code>)</p>
+    </article>
+    <article data-step="Run the text steps">
+      <p>The 19 built-in text steps look at the printed text and propose edits; installed plugins run after the built-in steps of their stage. When two edits overlap, the earlier step wins. The result is a list of <code>ScriptPiece</code>s.</p>
+      <p class="where"><code>prepare_script</code> in <code>app/script.py</code> calls <code>run_steps</code> in <code>textprep/runner.py</code> with <code>BUILT_IN_STEPS</code> (<code>Phase.TEXT_STEPS</code>)</p>
+    </article>
+    <article data-step="Choose chapters and cut">
+      <p>The chosen chapters are picked, in the order you gave. Each one's pieces are cut into utterances of at most 400 characters, the most the voice speaks in one call.</p>
+      <p class="where"><code>find_chapters</code>, <code>selected</code> in <code>app/chapters.py</code>; <code>cut_utterances</code>, <code>DEFAULT_MAX_CHARS = 400</code> in <code>textprep/utterances.py</code></p>
+    </article>
+    <article data-step="Write the script files">
+      <p>The script job ends here. It writes <code>FILE.script.txt</code>, <code>FILE.report.json</code> and <code>FILE.report.md</code>, plus the job record <code>job.json</code> in the working folder.</p>
+      <p class="where"><code>_write</code> in <code>app/job.py</code> (<code>Phase.WRITING</code>, then <code>Phase.DONE</code>)</p>
+    </article>
+    <article data-step="Stop early, then speak">
+      <p>The audio job runs the same preparation in memory and stops before any speech if a PDF's unreadable pages hold more than half its characters (exit code 5), if a finished audiobook exists without <code>overwrite</code>, or if the voice pack for the text's language is missing.</p>
+      <p>Then each utterance is spoken into the speech cache, keyed by its text, voice, speed and engine version, so a rerun speaks only what is missing. An utterance the voice fails on is left out and listed; five failures in a row stop the job.</p>
+      <p class="where"><code>run_audio_job</code> in <code>app/audio.py</code> (<code>Phase.LOADING_VOICE</code>, <code>Phase.SPEAKING</code>)</p>
+    </article>
+    <article data-step="Write each chapter at once">
+      <p>A chapter's MP3, its part of the read-along file and its subtitles are put in place and noted in <code>chapters.json</code> before the next chapter is spoken. Then <code>Phase.ENCODING</code> writes the M4B, if one was asked for.</p>
+      <p>On the command line the job runs in a worker thread: the first <kbd>Ctrl-C</kbd> stops after the current sentence, a second one stops at once.</p>
+      <p class="where"><code>app/audio.py</code>; <code>_audio_in_thread</code> in <code>cli.py</code></p>
+    </article>
+    <article data-step="Report and listen">
+      <p>The command line prints a line like "Spoke X of Y sentences, reused Z from the last run; the book is … long." and the files written. If a speech cache is left, it names its size and the <code>sci2audio clean FILE</code> command that removes it.</p>
+      <p><code>sci2audio listen FILE</code>, <code>sci2audio ui</code> and <code>sci2audio-app</code> all start the local web server on 127.0.0.1, where the player highlights each sentence as it is read.</p>
+      <p class="where"><code>_print_audio</code>, <code>run_listen_command</code>, <code>run_ui_command</code> in <code>cli.py</code>; <code>sci2audio.web.run</code></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" id="product-ideas">
+  <h2>Key ideas</h2>
+  <div class="cards">
+    <article class="card"><h4>Edit</h4><p>A proposed change to one stretch of text, of kind <code>remove</code>, <code>replace</code>, <code>pause</code>, <code>ask</code> or <code>move</code>, always with a reason and the id of the step that proposed it.</p><p class="where"><code>core/edits.py</code></p></article>
+    <article class="card"><h4>Text step</h4><p>One rule set that reads the printed text and proposes edits. It has an <code>id</code>, <code>languages</code>, a <code>category</code>, a <code>stage</code> and an <code>api_version</code>, and must never change anything or reach the network.</p><p class="where"><code>textprep/steps.py</code></p></article>
+    <article class="card"><h4>Category</h4><p>The 12 fixed switch groups, from <code>page-furniture</code> to <code>numbers-and-units</code>. All are on by default except <code>footnote-texts</code>.</p><p class="where"><code>Category</code> in <code>textprep/steps.py</code></p></article>
+    <article class="card"><h4>Stage</h4><p><code>BLOCK</code> steps run before <code>INLINE</code> steps, and <code>MOVE</code> steps run last. An accepted block edit claims its whole block.</p><p class="where"><code>textprep/steps.py</code></p></article>
+    <article class="card"><h4>Placeholder notice</h4><p>Tables, formulas, figures and code are not read. A short notice is read instead, such as "Table 2 is skipped."</p><p class="where"><code>PLACEHOLDER_KINDS</code> in <code>core/document.py</code>; text in <code>textprep/placeholders.py</code></p></article>
+    <article class="card"><h4>Utterance</h4><p>One voice call of at most 400 characters. A long sentence is cut at a clause, and each later piece is marked <code>"joins": true</code> in the read-along file.</p><p class="where"><code>textprep/utterances.py</code></p></article>
+    <article class="card"><h4>Speech cache</h4><p>The spoken chunks, kept in <code>chunks</code> for a quick resume. It holds a <code>CACHEDIR.TAG</code> so backup tools skip it, and on macOS a Time Machine exclusion.</p><p class="where"><code>sci2audio clean</code> removes it</p></article>
+    <article class="card"><h4>Voice pack</h4><p>One language's download. The chosen voice reads the text if it speaks the text's language; otherwise that language's default voice does.</p><p class="where"><code>af_heart</code> for English, <code>dm_thorsten</code> for German</p></article>
+    <article class="card"><h4>Language guess</h4><p>With no language in the file, sci2audio counts common English and German words. It needs at least 20 such words of the two together, and one language ahead at least 3 to 1; otherwise the text is read in English with a warning.</p><p class="where"><code>layout/language.py</code></p></article>
+    <article class="card"><h4>Second run</h4><p>The steps run again over the finished script as if it were printed. A reading is stable when the second run speaks the same words; many fixes aim at this.</p><p class="where"><span class="chip">D-577</span></p></article>
+    <article class="card"><h4>Capture</h4><p>A mark, note or quote made at a printed sentence, anchored by block, start, end and printed text, never by an audio time. Kept in <code>captures.json</code>.</p><p class="where"><span class="chip">ADR-008</span> <span class="chip">D-850</span></p></article>
+    <article class="card"><h4>Plugin</h4><p>A text step from another package, found through the <code>sci2audio.text_steps</code> entry point. Loading gets 30 s and its <code>find</code> 60 s per document; <code>--no-plugins</code> runs a job without them.</p><p class="where"><code>sci2audio.textprep.api</code>, <code>TEXT_STEP_API = 1</code></p></article>
+  </div>
+</section>
+
+<section class="sec" id="product-faithful">
+  <h2>What "faithful" means</h2>
+  <figure class="live">
+    <p class="src">Participants slept 7.5 <span data-cat="Numbers, symbols, units and statistics" data-say="hours">h</span> on average<span data-cat="Citations" data-say=""> (Smith et al., 2020)</span>, and reaction times fell by 12 <span data-cat="Numbers, symbols, units and statistics" data-say="milliseconds">ms</span> per hour of sleep (<span data-cat="Numbers, symbols, units and statistics" data-say="t of 34">t(34)</span> <span data-cat="Numbers, symbols, units and statistics" data-say="equals">=</span> 2.81, p <span data-cat="Numbers, symbols, units and statistics" data-say="less than">&lt;</span> .01; 95% <span data-cat="Numbers, symbols, units and statistics" data-say="confidence interval">CI</span> <span data-cat="Numbers, symbols, units and statistics" data-say="4.1 to 19.9">[4.1, 19.9]</span>). Naps, <span data-cat="Abbreviations" data-say="for example">e.g.</span> after lunch, were not counted<span data-cat="Citations" data-say=""> [3]</span>. The data are available<span data-cat="URLs, DOIs and e-mail addresses" data-say=""> at https://example.org/sleep-data</span>.</p>
+    <figcaption>The paragraph from <code>README.md</code>. Switch a kind of change off to hear that text as printed. The switch names are the category labels the report uses.</figcaption>
+  </figure>
+  <p>"Faithful" does not mean word for word. Citations, URLs and the reference list are left out by default. It means every change is marked, carries a reason, is listed in the report, and belongs to a category you can switch off <span class="chip">D-57</span>.</p>
+  <p>The report beside the script lists all 13 changes of this paragraph. Three of its lines:</p>
+  <pre class="code"><code>“(Smith et al., 2020)” → left out. Reason: citation "(Smith et al., 2020)" is not read (TP-03).
+“at https://example.org/sleep-data” → left out. Reason: URL "https://example.org/sleep-data" is not read; "at" before it goes too, so the sentence still reads (TP-07).
+“ms” → read as “milliseconds”. Reason: "ms" read as "milliseconds".</code></pre>
+  <p>Numbers such as "7.5" and ".01" stay as printed, because the voice reads them well.</p>
+
+  <h3>The order the steps run in</h3>
+  <ol class="flow">
+    <li><b>Block steps</b><span>furniture, reference list, formula, table and figure and code notices, footnote texts</span><code>Stage.BLOCK</code></li>
+    <li class="now"><b>Inline steps</b><span>hidden runs, links, citations, footnote marks, affiliation marks, statistics, numbers, units, abbreviations, slashes, characters, line-end hyphens</span><code>Stage.INLINE</code></li>
+    <li><b>Move step</b><span>footnote place: a note is read right after the sentence holding its mark</span><code>Stage.MOVE</code></li>
+  </ol>
+  <p>This is the order of <code>BUILT_IN_STEPS</code> in <code>textprep/registry.py</code>. Order matters because an earlier step wins an overlap, and a block edit claims its whole block.</p>
+
+  <h3>More readings from the regression cases</h3>
+  <div class="scroll"><table class="grid pairs">
+    <thead><tr><th>Printed</th><th>Spoken</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td class="p">Doses of 3.5 mg/kg were given at 37 °C.</td><td class="p">Doses of 3.5 milligrams per kilogram were given at 37 degrees Celsius.</td><td>Units (<code>units</code>)</td></tr>
+      <tr><td class="p">Data are available at https://doi.org/10.1007/s10578-016-0626-7 and www.example.org/data. Contact: j.doe@uni-example.edu.</td><td class="p">Data are available.</td><td>Links (<code>url-and-e-mail</code>)</td></tr>
+      <tr><td class="p">Table 2: Mean scores by group. <i>(the table)</i> Group A scored higher.</td><td class="p">Table 2: Mean scores by group. Table 2 is skipped. Group A scored higher.</td><td>Table notice (<code>table-with-caption-above</code>)</td></tr>
+      <tr><td class="p">Das gilt z. B. für Kinder, d. h. bis 14 Jahre, bzw. für ca. die Hälfte; vgl. dazu ggf. die Regel, die i. d. R. gilt.</td><td class="p">Das gilt zum Beispiel für Kinder, das heißt bis 14 Jahre, beziehungsweise für zirka die Hälfte; vergleiche dazu gegebenenfalls die Regel, die in der Regel gilt.</td><td>German abbreviations (<code>de-abbreviations-anywhere</code>)</td></tr>
+      <tr><td class="p">Die Bun-<br>desregierung hat die Unter-<br>suchung im Früh-<br>jahr veröffentlicht.</td><td class="p">Die Bundesregierung hat die Untersuchung im Frühjahr veröffentlicht.</td><td>German line-end hyphens (<code>de-hyphen-split-words-join</code>)</td></tr>
+    </tbody>
+  </table></div>
+  <p>Each row is a real case in <code>tests/regression/english.toml</code> or <code>german.toml</code>. Before a reading rule changes, its input and expected script go into these files first. See <a href="#reading-rules">How things are spoken</a> for the rules themselves.</p>
+
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p><code>footnote-texts</code> works the other way round. It is the only category off by default, and switching it <em>on</em> leaves all footnotes out.</p></aside>
+
+  <details class="more"><summary>When the text itself is unreadable</summary>
+    <p>Some PDF fonts give glyph numbers instead of letters. "Das Buch" then extracts as:</p>
+    <pre class="code"><code>'DV %XFK</code></pre>
+    <p>Voicing that would be "13 minutes of nonsense on a three-page excerpt". So when such pages hold more than half of a PDF's characters, the audio job stops before any speech with exit code 5. Since 1.5.0, letters can also be recognised from the glyph shapes; the report can then list <code>recovered_pages</code>. The full story is in <code>docs/unreadable-pdf-text.md</code>.</p>
+  </details>
+</section>
+
+<section class="sec" id="product-journey">
+  <h2>The journey in the interface</h2>
+  <ol class="flow down">
+    <li><b>Install and start</b><span>the installer, or <code>sci2audio ui</code>, or <code>sci2audio-app</code></span></li>
+    <li><b>Library</b><span>every document on this computer; open a file or paste text</span></li>
+    <li class="now"><b>Prepare</b><span>chapters to read, the changes (as printed, read as, why), language, voice</span></li>
+    <li><b>Make</b><span>the first audiobook asks your consent to the voice download</span></li>
+    <li><b>The making card</b><span>a bar per chapter; "Start listening" once chapter 1 is ready</span></li>
+    <li class="now"><b>Listen</b><span>read-along highlight; notes, quotes and marks with <kbd>N</kbd> <kbd>Q</kbd> <kbd>M</kbd></span></li>
+    <li><b>Download the audiobook</b><span>an M4B or one MP3, built on request from the spoken chapters</span></li>
+    <li><b>Captures page</b><span>everything you kept, saved as Markdown or CSV</span></li>
+  </ol>
+  <p>The interface is a set of local web pages served on 127.0.0.1, so no other computer can reach them. You see them in your browser or in the app's own window. The pictures below come from the design prototype, so some details differ from what ships. More in <a href="#interface">Web interface and window</a>.</p>
+  <div class="tabs">
+    <article data-tab="Library">
+      <figure class="screen"><img src="screens/library.jpg" alt="The library: a box to open a document, and a list of papers with their state, listening progress and captures" loading="lazy" width="1100" height="688"><figcaption>The library, where every document starts. From the design prototype, not the shipped interface.</figcaption></figure>
+    </article>
+    <article data-tab="Prepare">
+      <figure class="screen"><img src="screens/prepare.jpg" alt="The Prepare page of a paper: seven chapters with checkboxes, the reference list unchecked, and a count of the proposed changes" loading="lazy" width="1100" height="688"><figcaption>Prepare: you choose and order the chapters and see the changes before anything is spoken. From the design prototype, not the shipped interface.</figcaption></figure>
+    </article>
+    <article data-tab="Making">
+      <figure class="screen"><img src="screens/making.jpg" alt="The making card: a progress bar for the book and one segment per chapter, with Pause and Cancel" loading="lazy" width="1100" height="688"><figcaption>The making card, one bar segment per chapter. From the design prototype, not the shipped interface.</figcaption></figure>
+    </article>
+    <article data-tab="Listen">
+      <figure class="screen"><img src="screens/listen-1280.jpg" alt="The Listen page: the chapter text with the current sentence highlighted, left-out citations struck through, and captures in a side panel" loading="lazy" width="1100" height="688"><figcaption>Listen: the sentence being read is highlighted, and left-out text is shown struck through. From the design prototype, not the shipped interface.</figcaption></figure>
+    </article>
+    <article data-tab="Captures">
+      <figure class="screen"><img src="screens/captures.jpg" alt="The Captures page: quotes, notes and marks grouped by document, each with its page and time" loading="lazy" width="1100" height="688"><figcaption>The Captures page. The prototype draws more kinds and destinations than ship; 1.5.0 has notes, quotes and marks, saved as Markdown or CSV. From the design prototype, not the shipped interface.</figcaption></figure>
+    </article>
+  </div>
+
+  <h3>Listening while the book is made</h3>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 260" role="img" aria-label="Chapters are spoken one after another; each is written as soon as it is spoken, listening can start after chapter 1, and the whole-book file is built on download">
+      <text class="t s" x="10" y="65">speaking</text>
+      <rect class="box soft" x="90" y="40" width="150" height="40" rx="4"/>
+      <text class="t" x="165" y="65" text-anchor="middle">Chapter 1</text>
+      <rect class="box soft" x="250" y="40" width="150" height="40" rx="4"/>
+      <text class="t" x="325" y="65" text-anchor="middle">Chapter 2</text>
+      <rect class="box soft" x="410" y="40" width="150" height="40" rx="4"/>
+      <text class="t" x="485" y="65" text-anchor="middle">Chapter 3</text>
+      <rect class="box soft" x="570" y="40" width="150" height="40" rx="4"/>
+      <text class="t" x="645" y="65" text-anchor="middle">Chapter 4</text>
+      <text class="t s" x="10" y="145">written</text>
+      <path class="line arrow" d="M235 80 V120"/>
+      <path class="line arrow" d="M395 80 V120"/>
+      <path class="line arrow" d="M555 80 V120"/>
+      <path class="line arrow" d="M715 80 V120"/>
+      <rect class="box hl" x="180" y="120" width="110" height="40" rx="4"/>
+      <text class="t s" x="235" y="145" text-anchor="middle">ch. 1 in place</text>
+      <rect class="box hl" x="340" y="120" width="110" height="40" rx="4"/>
+      <text class="t s" x="395" y="145" text-anchor="middle">ch. 2 in place</text>
+      <rect class="box hl" x="500" y="120" width="110" height="40" rx="4"/>
+      <text class="t s" x="555" y="145" text-anchor="middle">ch. 3 in place</text>
+      <rect class="box hl" x="660" y="120" width="110" height="40" rx="4"/>
+      <text class="t s" x="715" y="145" text-anchor="middle">ch. 4 in place</text>
+      <path class="line thin" d="M235 160 V178"/>
+      <text class="t b" x="235" y="198" text-anchor="middle">Start listening</text>
+      <path class="line dash arrow" d="M715 160 V200"/>
+      <rect class="box dash" x="420" y="200" width="355" height="44" rx="4"/>
+      <text class="t" x="597" y="227" text-anchor="middle">M4B or one MP3, built on download</text>
+    </svg>
+    <figcaption>Each chapter is put in place and recorded in <code>chapters.json</code> before the next is spoken (#723), so you can listen after the first. The whole-book file is built only when you ask for it (#725).</figcaption>
+  </figure>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>The command line and the interface make different files. <code>convert</code> writes the M4B and the MP3s at once. The interface's job writes chapters only and builds the whole book when you download it.</p></aside>
+</section>
+
+<section class="sec" id="product-cli">
+  <h2>The command line</h2>
+  <pre class="code"><code>sci2audio voices download            # once: shows the files, sizes and licences, then asks
+sci2audio script paper.pdf           # the listening script and a report of every change
+sci2audio convert paper.pdf          # the audiobook: M4B with chapters, MP3s, read-along file
+sci2audio listen paper.pdf           # play it in the browser with the text, sentence by sentence</code></pre>
+  <p>That is a whole session, as the README shows it. The command line does the same jobs as the interface, for people who prefer a terminal or want to call sci2audio from their own scripts. Each command is one row of the <code>COMMANDS</code> table in <code>cli.py</code>: a function that adds its arguments and a function that runs it.</p>
+  <aside class="callout example"><h4>Example</h4><p><code>sci2audio script paper.pdf --chapters 3,1 --off citations</code> writes a script that reads chapter 3, then chapter 1, with every citation read as printed. Files go next to the input file, or into the folder given with <code>-o</code>; existing files are replaced only with <code>--overwrite</code>.</p></aside>
+  <p>Without <code>--chapters</code>, every chapter is read except the reference list and an EPUB's publisher's pages. Run <code>convert</code> again with other <code>--chapters</code> to add chapters to the audiobook: the chapters made before are kept, and <code>--keep-settings</code> makes the new ones with the settings the others were made with <span class="chip">#726</span>.</p>
+  <h3>Every command and its options</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Command</th><th>What it does</th><th>Options</th></tr></thead>
+    <tbody>
+      <tr><td><code>script FILE</code></td><td>Writes the listening script and the report. No voice needed.</td><td><code>-o/--output FOLDER</code>, <code>--chapters LIST</code> (for example <code>1,3-5</code>, <code>3,1</code> or <code>all</code>), <code>--on/--off CATEGORY</code>, <code>--language TAG</code>, <code>--overwrite</code>, <code>--work-folder</code>, <code>--ignore-settings</code>, <code>--no-plugins</code>, <code>-q/--quiet</code></td></tr>
+      <tr><td><code>convert FILE</code></td><td>Makes the audiobook; running it again continues.</td><td>Everything <code>script</code> takes, plus <code>--voice ID</code>, <code>--speed X</code> (0.5 to 2.0), <code>--letter-pace normal|slower|slowest</code>, <code>--format both|m4b|mp3</code> (default <code>both</code>), <code>--subtitles/--no-subtitles</code>, <code>--with-script</code>, <code>--keep-settings</code>, <code>--models-folder</code></td></tr>
+      <tr><td><code>voices</code></td><td>Lists the voices and whether their files are installed.</td><td><code>--models-folder</code></td></tr>
+      <tr><td><code>voices download</code></td><td>Shows what it fetches, then asks first.</td><td><code>-y/--yes</code>, <code>--language en|de</code> (can be repeated), <code>--models-folder</code></td></tr>
+      <tr><td><code>clean FILE</code></td><td>Removes the file's speech cache.</td><td><code>--work-folder</code></td></tr>
+      <tr><td><code>listen FILE</code></td><td>Opens the finished audiobook in the player.</td><td><code>-o/--output</code>, <code>--work-folder</code>, <code>--ignore-settings</code>, <code>--no-browser</code></td></tr>
+      <tr><td><code>ui</code></td><td>Opens the interface in the browser, without a file.</td><td><code>--no-browser</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>At the top level, <code>--version</code> and <code>--help</code> work too. <code>sci2audio.web</code> and the voice engine are imported only when a command needs them, so <code>sci2audio --version</code> answers at once. Nothing in the command line opens a network connection except <code>voices download</code>, after your consent.</p>
+  <div class="cards two">
+    <article class="card"><h4>Chapters count from 1</h4><p>The command line counts chapters from 1 although the code counts from 0 inside. <code>3,1</code> reads chapter 3 first, and the script and report say so.</p><p class="where"><span class="chip">D-214</span> <span class="chip">#119</span></p></article>
+    <article class="card"><h4>Settings: read, never written</h4><p>The command line takes the interface's saved settings as its defaults but never writes them back. <code>--ignore-settings</code> uses the built-in defaults instead.</p><p class="where"><span class="chip">D-213</span></p></article>
+    <article class="card"><h4>Progress and result apart</h4><p>Progress lines go to stderr and the result to stdout, so you can pipe the result without the noise.</p><p class="where"><span class="chip">D-220</span></p></article>
+    <article class="card"><h4>Never a traceback</h4><p>Every run ends with one of the fixed exit codes. A Python error dump would mean nothing to a reader of papers.</p><p class="where"><span class="chip">D-212</span></p></article>
+  </div>
+  <details class="more"><summary>What <code>--with-script</code> and <code>listen</code> do in unusual cases</summary>
+    <p><code>convert --with-script</code> runs the audio first, then writes the script for the chapters the audio holds. If the finished audiobook is already in place, only the script and report are written (<code>_script_for_the_audiobook</code>).</p>
+    <p><code>listen</code> opens only a finished audiobook, not one still growing (#1530).</p>
+  </details>
+</section>
+
+<section class="sec" id="product-exit">
+  <h2>Exit codes</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 330" role="img" aria-label="Six kinds of ending inside run() map to exit codes">
+      <rect class="box hl" x="20" y="145" width="120" height="44" rx="4"/>
+      <text class="t m" x="80" y="172" text-anchor="middle">run()</text>
+      <path class="line" d="M140 167 L220 40"/>
+      <path class="line" d="M140 167 L220 90"/>
+      <path class="line" d="M140 167 L220 140"/>
+      <path class="line" d="M140 167 L220 190"/>
+      <path class="line" d="M140 167 L220 240"/>
+      <path class="line" d="M140 167 L220 290"/>
+      <rect class="box" x="220" y="20" width="360" height="40" rx="4"/>
+      <text class="t" x="236" y="45">argparse rejects an option or value</text>
+      <rect class="box" x="220" y="70" width="360" height="40" rx="4"/>
+      <text class="t" x="236" y="95">CliError, which carries its own code</text>
+      <rect class="box" x="220" y="120" width="360" height="40" rx="4"/>
+      <text class="t" x="236" y="145">a JobError subclass in _JOB_ERRORS</text>
+      <rect class="box" x="220" y="170" width="360" height="40" rx="4"/>
+      <text class="t" x="236" y="195">a plain JobError</text>
+      <rect class="box" x="220" y="220" width="360" height="40" rx="4"/>
+      <text class="t" x="236" y="245">KeyboardInterrupt (Ctrl-C)</text>
+      <rect class="box" x="220" y="270" width="360" height="40" rx="4"/>
+      <text class="t" x="236" y="295">any other exception</text>
+      <path class="line arrow" d="M580 40 H620"/>
+      <path class="line arrow" d="M580 90 H620"/>
+      <path class="line arrow" d="M580 140 H620"/>
+      <path class="line arrow" d="M580 190 H620"/>
+      <path class="line arrow" d="M580 240 H620"/>
+      <path class="line arrow" d="M580 290 H620"/>
+      <rect class="box soft" x="620" y="20" width="160" height="40" rx="4"/>
+      <text class="t b" x="700" y="45" text-anchor="middle">2</text>
+      <rect class="box soft" x="620" y="70" width="160" height="40" rx="4"/>
+      <text class="t b" x="700" y="95" text-anchor="middle">2, 3, 5, 6 or 1</text>
+      <rect class="box soft" x="620" y="120" width="160" height="40" rx="4"/>
+      <text class="t b" x="700" y="145" text-anchor="middle">4, 5, 7, 8, 130</text>
+      <rect class="box soft" x="620" y="170" width="160" height="40" rx="4"/>
+      <text class="t b" x="700" y="195" text-anchor="middle">1</text>
+      <rect class="box soft" x="620" y="220" width="160" height="40" rx="4"/>
+      <text class="t b" x="700" y="245" text-anchor="middle">130</text>
+      <rect class="box soft" x="620" y="270" width="160" height="40" rx="4"/>
+      <text class="t b" x="700" y="295" text-anchor="middle">1</text>
+    </svg>
+    <figcaption>How <code>run()</code> in <code>cli.py</code> turns every way a run can end into a number. A <code>CliError</code> gives 1 for a failed or refused download.</figcaption>
+  </figure>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th class="num">Code</th><th>Name in <code>Exit</code></th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="num">0</td><td><code>OK</code></td><td>Done.</td></tr>
+      <tr><td class="num">1</td><td><code>FAILED</code></td><td>Failed for another reason: a write, the disk, ffmpeg, the voice, the download, or "no" to the download.</td></tr>
+      <tr><td class="num">2</td><td><code>USAGE</code></td><td>A bad option or value.</td></tr>
+      <tr><td class="num">3</td><td><code>NOT_FOUND</code></td><td>The file does not exist or is not a file.</td></tr>
+      <tr><td class="num">4</td><td><code>UNSUPPORTED</code></td><td>A file type sci2audio can't read.</td></tr>
+      <tr><td class="num">5</td><td><code>UNREADABLE</code></td><td>Damaged, protected or can't be opened, or its text can't be read.</td></tr>
+      <tr><td class="num">6</td><td><code>NO_VOICE</code></td><td>The voice files are not installed.</td></tr>
+      <tr><td class="num">7</td><td><code>EXISTS</code></td><td>Output files exist, or the chapters were made with other settings.</td></tr>
+      <tr><td class="num">8</td><td><code>BUSY</code></td><td>Another job is working on this file.</td></tr>
+      <tr><td class="num">130</td><td><code>INTERRUPTED</code></td><td>Stopped with <kbd>Ctrl-C</kbd>.</td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>Exit code 7 has two meanings: files already exist, or the chapters already made used other settings. <code>--keep-settings</code> or <code>--overwrite</code> resolves the second.</p></aside>
+</section>
+
+<section class="sec" id="product-releases">
+  <h2>Release history</h2>
+  <ol class="timeline">
+    <li><time>14 Nov 2026</time><b>1.0.0</b><p>First release, for English texts: extraction, layout, text rules, the Kokoro English voices, M4B and MP3 output, the command line, the web interface and the read-along player. It already carried the first German rules (line-end hyphens, reference-list titles).</p></li>
+    <li><time>19 Nov 2026</time><b>1.4.0</b><p>First release for testers: installers, the app window, the German voice Thorsten, the language guess, footnotes read at their mark, subtitles, page progress, letter pace, player speed, the remembered listening position, chapter order, the <code>listen</code> command, and one folder per document's audiobook.</p></li>
+    <li><time>21 Nov 2026</time><b>1.4.1</b><p>A Mac fix: the app opens again from Finder or the Dock (#716).</p></li>
+    <li><time>26 Nov 2026</time><b>1.5.0</b><p>Listening while the book is made, downloading the whole book later, adding chapters later, captures and the Captures page, the opt-in update check, text-step plugins, and recognising letters from glyph shapes.</p></li>
+    <li><time>since 1.5.0</time><b>Unreleased</b><p>The changelog section is still empty, although 212 commits have come since.</p></li>
+  </ol>
+  <h3>Commits between releases</h3>
+  <ul class="bars" data-unit="commits">
+    <li data-v="132"><span>1.0.0 to 1.4.0</span></li>
+    <li data-v="1"><span>1.4.0 to 1.4.1</span></li>
+    <li data-v="179"><span>1.4.1 to 1.5.0</span></li>
+    <li data-v="212"><span>since 1.5.0</span></li>
+  </ul>
+  <aside class="callout plain"><h4>In plain words</h4><p>There is no 1.1, 1.2 or 1.3. Those were internal milestone names, and their names still appear in the code and docs, but what they planned (installers, German, plugins) shipped in 1.4.0 and 1.5.0.</p></aside>
+  <details class="more"><summary>Installer sizes and speed of 1.5.0</summary>
+    <div class="scroll"><table class="grid">
+      <thead><tr><th>What</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td>Installers</td><td>dmg about 380 MB, exe about 280 MB, AppImage about 430 MB</td></tr>
+        <tr><td>Voice only, on the M4</td><td>CPU 135.2 characters/s (real-time factor 8.6); MPS 100.8 characters/s (6.41)</td></tr>
+        <tr><td>A 9-page paper, on the M4 CPU</td><td>173.17 s for 1,550.7 s of audio</td></tr>
+        <tr><td>Speech-recognition round trip</td><td>word error rate 0.012 (English, 249 words; German, 165 words)</td></tr>
+      </tbody>
+    </table></div>
+    <p>From <code>CHANGELOG.md</code> and <code>docs/baseline.md</code>.</p>
+  </details>
+</section>
+
+<section class="sec" id="product-data">
+  <h2>The data it handles</h2>
+  <div class="layers">
+    <div class="layer"><b>cli</b><span>The command line</span></div>
+    <div class="layer"><b>web</b><span>The local server and the HTML pages</span></div>
+    <div class="layer group">
+      <div class="cell now"><b>app</b></div><div class="cell"><b>testing</b></div>
+    </div>
+    <div class="layer group">
+      <div class="cell"><b>extraction</b></div><div class="cell"><b>layout</b></div><div class="cell"><b>textprep</b></div><div class="cell"><b>voices</b></div><div class="cell"><b>output</b></div>
+    </div>
+    <div class="layer base"><b>core</b><span>Shared data objects</span></div>
+  </div>
+  <p>The program is one stack of layers: each may use only the layers below it, and the five stages never use each other <span class="chip">D-46</span>. The objects this chapter names live in <code>core</code> and <code>app</code>. The full story is in <a href="#architecture">Layers, core and app</a>.</p>
+
+  <h3>The settings of one job</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Field of <code>JobSettings</code></th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>language</code></td><td><code>""</code> means the file's own language, else guessed.</td></tr>
+      <tr><td><code>switched_off</code></td><td>The categories switched off; by default <code>{footnote-texts}</code>.</td></tr>
+      <tr><td><code>chapters</code></td><td>0-based indices, every chapter, or <code>None</code> for every chapter but the reference list.</td></tr>
+      <tr><td><code>voice</code></td><td><code>""</code> means the default, <code>af_heart</code>.</td></tr>
+      <tr><td><code>speed</code></td><td>0.5 to 2.0.</td></tr>
+      <tr><td><code>letter_pace</code></td><td><code>normal</code> 1.0, <code>slower</code> 0.7, <code>slowest</code> 0.5.</td></tr>
+      <tr><td><code>subtitles</code>, <code>plugins</code>, <code>output_folder</code></td><td>Subtitles on or off, plugins on or off, where the files go.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="where"><code>app/settings.py</code></p>
+
+  <h3>The read-along file</h3>
+  <pre class="code"><code>{
+  "format": "sci2audio-readalong",
+  "version": 1,
+  "sample_rate": 24000,
+  "duration": 6.6,
+  "m4b": "A Study of Tones.m4b",
+  "chapters": [
+    {"title": "Introduction", "mp3": "A Study of Tones - 01 Introduction.mp3",
+     "start": 0.0, "end": 2.45, "first_chunk": 0}
+  ],
+  "chunks": [
+    {"chapter": 0, "start": 2.0, "end": 2.1, "block": 0, "start_char": 0, "end_char": 5},
+    {"chapter": 0, "start": 2.35, "end": 2.45, "block": 0, "start_char": 6, "end_char": 11,
+     "joins": true}
+  ]
+}</code></pre>
+  <dl class="terms">
+    <dt><code>chapters[]</code></dt><dd>One entry per chapter: its title, its MP3, where it starts and ends on the book's timeline, and its first chunk.</dd>
+    <dt><code>chunks[]</code></dt><dd>One entry per voice call: when it is heard, and which printed text it reads (block index and character offsets).</dd>
+    <dt><code>m4b</code></dt><dd>The M4B's file name, or <code>null</code> when none was written, which is also the case while the book is still growing.</dd>
+    <dt><code>joins</code></dt><dd>Present and <code>true</code> when a chunk goes on with the sentence of the chunk before it.</dd>
+  </dl>
+  <p>Times are in seconds, rounded to 3 decimals. The example comes from <code>docs/readalong-format.md</code>.</p>
+
+  <h3>What lands on disk</h3>
+  <pre class="tree">output folder/                   next to the input file, or -o
+├── &lt;book&gt; - 01 &lt;chapter&gt;.mp3   one per chapter, numbered by its place in the book
+├── &lt;book&gt; - 01 &lt;chapter&gt;.srt   subtitles, if asked for (also .vtt)
+├── &lt;book&gt;.m4b                   the whole book, with chapter marks and cover
+├── &lt;Book&gt;.readalong.json       what the player highlights
+├── FILE.script.txt              the listening script (script job)
+├── FILE.report.json             every change, for programs
+└── FILE.report.md               every change, for people
+working folder/                  in sci2audio's data folder, or --work-folder
+├── chunks/                     the speech cache
+├── job.json                     the script job's record
+└── chapters.json                which chapters are made and put in place
+</pre>
+  <details class="more"><summary>The job record and the other records</summary>
+    <p>The script job's record <code>job.json</code> holds <code>format: "sci2audio-job"</code>, <code>version: 1</code>, the <code>sci2audio</code> version, <code>source {name, format, sha256}</code>, the <code>settings</code>, <code>chapters [{index, title, selected, utterances}]</code> and <code>files {script, report_json, report_markdown}</code>.</p>
+    <p>Other records named in the source: <code>audio.json</code>, <code>document.json</code>, <code>project.json</code>, <code>position.json</code>, <code>markers.json</code> (1.4), <code>captures.json</code> (1.5), and the settings file <code>settings.json</code>.</p>
+    <p>The report JSON can also carry <code>"unreadable": {"pages": [1, 2, 3], "ranges": "1–3", "stops": true}</code>, <code>"recovered_pages": {"pages": [2], "ranges": "2"}</code>, and <code>"publisher": true</code> on a chapter.</p>
+  </details>
+</section>
+
+<section class="sec" id="product-files">
+  <h2>The files</h2>
+  <div class="scroll"><table class="grid files">
+    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr class="group"><th colspan="3">Code and build</th></tr>
+      <tr><td><code>src/sci2audio/cli.py</code></td><td class="num" data-bar="1361">1361</td><td>The command line: 6 commands, exit codes, progress lines.</td></tr>
+      <tr><td><code>pyproject.toml</code></td><td class="num" data-bar="271">271</td><td>Dependencies, entry points, pytest markers, the layer rules.</td></tr>
+      <tr class="group"><th colspan="3">For users</th></tr>
+      <tr><td><code>README.md</code></td><td class="num" data-bar="144">144</td><td>Overview, the before/after example, command line, exit codes, privacy.</td></tr>
+      <tr><td><code>CHANGELOG.md</code></td><td class="num" data-bar="342">342</td><td>Releases 1.0.0, 1.4.0, 1.4.1, 1.5.0, and an empty Unreleased section.</td></tr>
+      <tr><td><code>GLOSSARY.md</code></td><td class="num" data-bar="145">145</td><td>33 domain terms in four groups.</td></tr>
+      <tr><td><code>docs/installing.md</code></td><td class="num" data-bar="90">90</td><td>Install per system, where files go, how to check a download.</td></tr>
+      <tr class="group"><th colspan="3">Reference</th></tr>
+      <tr><td><code>docs/baseline.md</code></td><td class="num" data-bar="240">240</td><td>The speed budget and measured speeds.</td></tr>
+      <tr><td><code>docs/plugins.md</code></td><td class="num" data-bar="292">292</td><td>The text-step plugin contract and its conformance suite.</td></tr>
+      <tr><td><code>docs/subtitles.md</code></td><td class="num" data-bar="47">47</td><td>SRT and WebVTT rules.</td></tr>
+      <tr><td><code>docs/readalong-format.md</code></td><td class="num" data-bar="76">76</td><td>The read-along file, version 1.</td></tr>
+      <tr><td><code>docs/unreadable-pdf-text.md</code></td><td class="num" data-bar="216">216</td><td>PDFs whose fonts give glyph numbers: detection, letter recognition, stop or warn.</td></tr>
+      <tr class="group"><th colspan="3">Learning notes</th></tr>
+      <tr><td><code>docs/learning/v1.0.md</code></td><td class="num" data-bar="39">39</td><td>A "What I learned" draft for v1.0; the parts marked <em>(Colin)</em> are yours to write.</td></tr>
+      <tr><td><code>docs/learning/phase-template.md</code></td><td class="num" data-bar="12">12</td><td>Empty template for later phases.</td></tr>
+    </tbody>
+  </table></div>
+  <details class="more"><summary>The design folder</summary>
+    <pre class="tree">docs/design/
+├── PRODUCT.md                    who it is for, as of 15 Nov 2026
+├── DESIGN.md                     the visual design
+├── design.json
+├── IMPLEMENTATION-PROMPT.md
+├── prototype-app-brief.md
+├── critique-academic-player-prototype-2026-11-15.md
+├── prototype/                    the clickable prototype, its fonts, its screens/
+└── proposals/2026-11-gemini-player-v2/   input, not a specification
+</pre>
+  </details>
+</section>
+
+<section class="sec" id="product-decisions">
+  <h2>Decisions and their reasons</h2>
+  <dl class="decisions">
+    <dt><span class="chip">D-57</span> Steps propose edits and never rewrite text</dt>
+    <dd>Only then can the report, the read-along view and the category switches work: each needs to know exactly what changed and why.</dd>
+    <dt><span class="chip">D-46</span> One program in layers</dt>
+    <dd>cli, web, app (beside <code>testing</code>), the five stages, core. The stages are independent, and import-linter enforces it. Under <span class="chip">D-205</span> only <code>web</code> may import FastAPI, Starlette, uvicorn, Jinja2, pydantic, multipart and pywebview.</dd>
+    <dt><span class="chip">D-212</span> <span class="chip">D-213</span> <span class="chip">D-214</span> <span class="chip">D-220</span> The command line's manners</dt>
+    <dd>Fixed exit codes and never a traceback; the settings file is read but never written; chapters count from 1; progress to stderr, results to stdout.</dd>
+    <dt><span class="chip">D-219</span> The first Ctrl-C finishes the sentence</dt>
+    <dd>The job stops at its next cancel point, after the current sentence; a second Ctrl-C stops at once.</dd>
+    <dt><span class="chip">D-221</span> The voice download needs consent</dt>
+    <dd>Nothing is fetched until you say yes: you see what comes, how big it is and from which hosts, and every file is checked against its SHA-256 (VA-03).</dd>
+    <dt><span class="chip">D-468</span> <span class="chip">D-469</span> Voices come per language</dt>
+    <dd>You download only the languages you need, and the voice follows the text's language.</dd>
+    <dt><span class="chip">D-494</span> to <span class="chip">D-500</span> The language is guessed by counting words</dt>
+    <dd>Common English and German words are counted. A file tagged as one language whose text is clearly the other is read in the text's language, with a warning (D-496).</dd>
+    <dt><span class="chip">D-558</span> A footnote is read after its sentence</dt>
+    <dd>Right after the sentence holding its mark (#213), which is why <code>move</code> joined the edit kinds.</dd>
+    <dt><span class="chip">D-577</span> Readings must be stable on a second run</dt>
+    <dd>The steps, run again over the listening script as if it were printed, must speak the same words. Many fixes aim at this.</dd>
+    <dt><span class="chip">D-581</span> PDFs are read in a separate process</dt>
+    <dd>A broken PDF can crash or hang only the reader. The limits of 1 GB and 60 s per step come from #185.</dd>
+    <dt><span class="chip">D-155</span> <span class="chip">D-156</span> <span class="chip">D-162</span> <span class="chip">D-163</span> Safe audio jobs</dt>
+    <dd>A cache keyed by text, voice, speed and engine version makes a rerun cheap; five voice failures in a row stop the job; a finished audiobook is not overwritten without permission.</dd>
+    <dt><span class="chip">D-606</span> Subtitles are off by default</dt>
+    <dd>A cue has at most 2 lines of 42 characters.</dd>
+    <dt><span class="chip">D-762</span> <span class="chip">D-772</span> Stop a PDF that would be nonsense</dt>
+    <dd>When unreadable pages hold more than half its characters. This check runs for PDFs only.</dd>
+    <dt><span class="chip">D-797</span> The installers and the app window use pywebview</dt>
+    <dd>The same local pages appear in a window of their own.</dd>
+    <dt><span class="chip">D-48</span> The voice runs on PyTorch</dt>
+    <dd>The project's own lock uses the CPU build on Linux, 1.3 GB instead of 5.6 GB.</dd>
+    <dt><span class="chip">D-670</span> The fonts are OFL-1.1</dt>
+    <dd>Atkinson Hyperlegible and Literata ship unmodified, hence <code>GPL-3.0-or-later AND OFL-1.1</code>.</dd>
+    <dt><span class="chip">D-777</span> CPython's HTML parser is copied in</dt>
+    <dd>So broken markup reads the same on every Python version.</dd>
+    <dt><span class="chip">ADR-007</span> A free, local, open-source app</dt>
+    <dd>The pivot of 9 Nov 2026 (D-41).</dd>
+    <dt><span class="chip">ADR-008</span> The Study layer</dt>
+    <dd>Captures: D-850 for the scope, D-854 for the details.</dd>
+    <dt><span class="chip">#723</span> <span class="chip">#725</span> <span class="chip">#726</span> Chapters first, the whole book on request</dt>
+    <dd>Each chapter is written as soon as it is spoken, the whole-book file is built when you ask, and chapters can be added later.</dd>
+  </dl>
+  <p>How changes reach <code>main</code> (ADR 0001, the integration branch) is told in <a href="#delivery">Delivery</a>.</p>
+</section>
+
+<section class="sec" id="product-traps">
+  <h2>Easy to get wrong</h2>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>You might think</th><th>In fact</th></tr></thead>
+    <tbody>
+      <tr><td>Faithful means verbatim.</td><td>Citations, URLs and the reference list are left out by default. Faithful means every change is marked, explained and can be switched off.</td></tr>
+      <tr><td>Switching a category on reads more.</td><td>Not for <code>footnote-texts</code>: switching it on leaves every footnote out.</td></tr>
+      <tr><td><code>--chapters 3,1</code> is sorted.</td><td>The order you give is the reading order.</td></tr>
+      <tr><td>The interface writes the M4B like <code>convert</code>.</td><td>It writes chapters only and builds the whole book on download.</td></tr>
+      <tr><td><code>listen</code> opens a book still being made.</td><td>It opens only a finished audiobook.</td></tr>
+      <tr><td>All five edit kinds are in use.</td><td>No built-in step uses <code>ask</code>; the conformance test makes sure of it.</td></tr>
+      <tr><td>Plugins are sandboxed.</td><td>They run without a sandbox and could use the network. Only the conformance suite checks for that.</td></tr>
+      <tr><td>Any Python from 3.12 up works.</td><td>uv can use 3.13. pipx and pip need Python 3.12 (3.12.16 or newer), because the Kokoro packages accept only Python before 3.13.</td></tr>
+      <tr><td>Adding <code>joins</code> made the read-along file version 2.</td><td>It is still version 1: an added optional field keeps the version.</td></tr>
+      <tr><td><code>PRODUCT.md</code> is current.</td><td>It describes 15 Nov 2026 and still calls installers and plugins "planned (v1.3)".</td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>Empty folders such as <code>kb 2</code>, <code>kb 3</code> and <code>ledger 2</code> sit in this clone's <code>governance/</code>. They hold no files and are not in git: they are iCloud-sync duplicates of the kind the README warns about.</p></aside>
+</section>
+
+<section class="sec" id="product-check">
+  <h2>Check yourself</h2>
+  <details class="check"><summary>The README paragraph loses "(Smith et al., 2020)". Why is that still faithful?</summary><p>Because the removal is a marked edit with a reason, listed in the report, and its category, Citations, can be switched off to hear it read. Faithful means nothing changes silently, not that every character is spoken.</p></details>
+  <details class="check"><summary>You stop <code>convert</code> halfway through and run it again. What is spoken the second time?</summary><p>Only what is missing. Every utterance spoken before is in the speech cache, keyed by its text, voice, speed and engine version, so it is reused. Chapters already put in place are kept.</p></details>
+  <details class="check"><summary>Why can you start listening before the book is finished?</summary><p>Each chapter's MP3, its read-along part and subtitles are put in place and recorded in <code>chapters.json</code> before the next chapter is spoken. The whole-book file is built only later, on download.</p></details>
+  <details class="check"><summary>A short German text has no language tag. sci2audio counts 12 common German words and 3 English ones. What happens?</summary><p>German is ahead 4 to 1, but the guess also needs at least 20 common words of the two languages together, and 15 is too few. So the text is read in English, with a warning. Setting the language yourself avoids this, because your setting always wins.</p></details>
+  <details class="check"><summary>A script calls <code>sci2audio convert</code> and gets exit code 7. What are the two possible causes?</summary><p>Output files already exist, or the chapters already made used other settings. <code>--overwrite</code> or <code>--keep-settings</code> deals with the second.</p></details>
+  <details class="check"><summary>Why does the first Ctrl-C not stop at once?</summary><p>It asks the job to stop at its next cancel point, after the current sentence (D-219), so what is spoken ends cleanly and stays in the cache. A second Ctrl-C stops at once.</p></details>
+  <details class="check"><summary>Why is a capture anchored to printed text rather than to a time in the audio?</summary><p>A document's audio can be made again, with another voice, speed or choice of chapters, and then every time shifts. The printed sentence stays the same, so the capture still finds its place in the new audiobook.</p></details>
+  <details class="check"><summary>The interface binds to 127.0.0.1. What would change if it did not?</summary><p>Other computers on the network could reach your library and its pages. 127.0.0.1 is the address a computer uses for itself, so binding to it keeps the server reachable only from your own machine.</p></details>
+</section>
+
+<section class="sec" id="product-words">
+  <h2>Words used here</h2>
+  <dl class="terms">
+    <dt>Faithful</dt><dd>The promise that nothing is summarised or rewritten silently: every change for listening is a marked edit with a reason, listed in the report and switchable by category (D-57). It does not mean verbatim.</dd>
+    <dt>Listening script</dt><dd>The text as it will be spoken, after the accepted edits; written by the script job as <code>FILE.script.txt</code>.</dd>
+    <dt>Edit</dt><dd>A proposed change to one span of a block, of kind <code>remove</code>, <code>replace</code>, <code>pause</code>, <code>ask</code> or <code>move</code>, with its reason and the id of the step that proposed it; its category is that step's.</dd>
+    <dt>Text step</dt><dd>One rule set that looks at the printed text and proposes edits; it never changes the text itself. There are 19 built in.</dd>
+    <dt>Category</dt><dd>One of 12 fixed switch groups a step belongs to, such as Citations or Abbreviations. All are on by default except <code>footnote-texts</code>.</dd>
+    <dt>Stage</dt><dd>When a step runs: <code>BLOCK</code> steps first, then <code>INLINE</code>, then <code>MOVE</code>. An accepted block edit claims its whole block.</dd>
+    <dt>Report</dt><dd>The list of every change, as printed, what is read instead and why; written as <code>FILE.report.json</code> and <code>FILE.report.md</code>.</dd>
+    <dt>Placeholder notice</dt><dd>The short sentence read in place of a table, formula, figure or code block, such as "Table 2 is skipped."</dd>
+    <dt>Utterance</dt><dd>One voice call of at most 400 characters; also called a chunk. A long sentence is cut at a clause into several.</dd>
+    <dt>Speech cache</dt><dd>The folder <code>chunks</code> in the working folder holding spoken chunks, so a rerun speaks only what is missing. <code>sci2audio clean</code> removes it.</dd>
+    <dt>Working folder</dt><dd>The job's own folder, holding the speech cache and the records.</dd>
+    <dt>Chapter record</dt><dd><code>chapters.json</code>, which notes the chapters made and the files put in place.</dd>
+    <dt>Voice pack</dt><dd>One language's voice download: about 355 MB for English, about 330 MB for German (D-468).</dd>
+    <dt>Language guess</dt><dd>Counting common English and German words when the file states no language. At least 20 such words of the two together, with one language ahead 3 to 1, decide it; otherwise English is used with a warning.</dd>
+    <dt>Second run</dt><dd>Running the steps again over the listening script as if it were printed; a reading is stable when the second run speaks the same words (D-577).</dd>
+    <dt>Read-along file</dt><dd><code>&lt;Book&gt;.readalong.json</code>: which printed text each chunk reads and when it is heard, so the player can highlight sentences.</dd>
+    <dt>Capture</dt><dd>A mark, note or quote made while listening (<kbd>M</kbd>, <kbd>N</kbd>, <kbd>Q</kbd>), held by a printed sentence's block, start, end and text, never by an audio time.</dd>
+    <dt>Job settings</dt><dd>What one job is made with: the saved settings with the job's own choices laid over them (<code>job_settings</code>).</dd>
+    <dt>Saved settings</dt><dd>The choices kept in <code>settings.json</code>: every job setting except the chosen chapters and the plugin switch. The command line reads them but never writes them.</dd>
+    <dt>Exit code</dt><dd>The number a command ends with, one of 0 to 8 or 130, so a script calling sci2audio knows what went wrong (D-212).</dd>
+  </dl>
+</section>

@@ -1,0 +1,840 @@
+<header class="ch-head">
+  <h1>Reading rules</h1>
+  <p class="lead">A voice reads characters, not meaning. The reading rules decide how a scientific text sounds: which numbers, units and statistics are put into words, and which citations and links are left out, in English and in German.</p>
+  <ul class="stats">
+    <li><b>12</b><span>rule modules</span></li>
+    <li><b>12,506</b><span>lines of rules</span></li>
+    <li><b>727</b><span>regression cases</span></li>
+    <li><b>169</b><span>units in the tables</span></li>
+    <li><b>82</b><span>decision files</span></li>
+  </ul>
+</header>
+
+<section class="sec" id="reading-rules-picture">
+  <h2>In one picture</h2>
+  <ol class="flow down">
+    <li><b>Block steps first</b><span>Page furniture, the reference list, the notices for formulas, tables, figures and code, footnote texts</span><code>registry.py</code></li>
+    <li><b>Hidden runs</b><span>Text the page hides is not read</span></li>
+    <li class="now"><b>Links</b><span>“https://…” is removed and the sentence repaired</span><code>links.py</code></li>
+    <li class="now"><b>Citations</b><span>“[12]” is removed, or read “reference 12” where the sentence needs it</span><code>citations.py</code></li>
+    <li class="now"><b>Footnote and affiliation marks</b><span>A raised “1” after a sentence, a mark after an author’s name</span><code>footnotes.py</code></li>
+    <li class="now"><b>Statistics</b><span>“p &lt; .05” becomes “p less than .05”</span><code>statistics.py</code></li>
+    <li class="now"><b>Numbers</b><span>“3–5” becomes “3 to 5”</span><code>numbers.py</code></li>
+    <li class="now"><b>Units</b><span>“mg/kg” becomes “milligrams per kilogram”</span><code>units.py</code></li>
+    <li class="now"><b>Abbreviations</b><span>“e.g.” becomes “for example”</span><code>abbreviations.py</code></li>
+    <li class="now"><b>Slashes</b><span>“yes/no” becomes “yes or no”</span><code>slashes.py</code></li>
+    <li><b>Characters and line-end hyphens</b><span>Ligatures, maths letters, a word split at a line end</span></li>
+    <li class="now"><b>Footnote place</b><span>The note is moved after the sentence that carries its mark</span><code>footnotes.py</code></li>
+  </ol>
+  <p>The yellow boxes are the reading rules. They run in this fixed order, every time, over the whole document. Where two rules want to change the same characters, the earlier one wins.</p>
+  <figure class="live">
+    <p class="src">The groups differed, t<span data-cat="Statistics" data-say=" of 34">(34)</span><span data-cat="Statistics" data-say=" equals "> = </span>2.45, p<span data-cat="Statistics" data-say=" equals "> = </span>.021<span data-cat="Citations" data-say=""> [12]</span>.</p>
+    <figcaption>One sentence and the edits two steps proposed for it in a real run. Switch a kind off to hear the printed text instead.</figcaption>
+  </figure>
+  <aside class="callout plain"><h4>In plain words</h4><p>Every rule looks at the printed text and proposes small marked changes: leave this out, say that instead. Nothing is rewritten in secret, and nothing is summarised. The listening script is the printed text with those changes applied.</p></aside>
+</section>
+
+<section class="sec" id="reading-rules-why">
+  <h2>Why it exists</h2>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Printed</th><th>What the voice does on its own</th><th>Written down in</th></tr></thead>
+    <tbody>
+      <tr><td><q class="paper">&lt;</q> and <q class="paper">&gt;</q></td><td>says nothing at all</td><td><code>statistics.py</code></td></tr>
+      <tr><td><q class="paper">t(34)</q></td><td>drops the 34</td><td><code>statistics.py</code></td></tr>
+      <tr><td><q class="paper">R2</q></td><td>“R two”</td><td><code>statistics.py</code></td></tr>
+      <tr><td><q class="paper">OR</q></td><td>the word “or”</td><td><code>statistics.py</code></td></tr>
+      <tr><td><q class="paper">mg/kg</q></td><td>“M G slash K G”</td><td><code>units.py</code></td></tr>
+      <tr><td><q class="paper">~</q></td><td>“tilde”</td><td><code>units.py</code></td></tr>
+      <tr><td>a bare four-digit number</td><td>reads it as a year</td><td><code>numbers.py</code></td></tr>
+      <tr><td><q class="paper">2.50</q></td><td>drops the trailing zero</td><td><code>numbers.py</code></td></tr>
+      <tr><td>a link</td><td>“h t t p s colon slash slash …”, which buries the sentence</td><td><code>links.py</code></td></tr>
+      <tr><td><q class="paper">2,5</q> in German</td><td>“zwei fünf”: the decimal comma is lost</td><td><code>numbers_de.py</code></td></tr>
+      <tr><td>German years 1100 to 1999</td><td>reads them as counts</td><td><code>numbers_de.py</code></td></tr>
+      <tr><td>German ranges, ordinals, fractions, ratios, powers</td><td>says nothing for them; <q class="paper">1.234</q> breaks</td><td><code>numbers_de.py</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Each row comes from the description at the top of the module that fixes it. The voice’s front end (the part that turns letters into sounds; for English it is called misaki) reads ordinary prose well. It fails on the dense notation of a results section.</p>
+  <p>Citations, links and the reference list are a second problem. They are not misread; they interrupt. The rules remove them, or read them briefly where the sentence cannot stand without them.</p>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>Ordinary numbers stay digits, because misaki reads them well. The rules step in only where it fails <span class="chip">D-54</span> <span class="chip">D-176</span>. That is why so many numbers in the examples below come out unchanged.</p></aside>
+</section>
+
+<section class="sec" id="reading-rules-how">
+  <h2>How it works, step by step</h2>
+  <div class="stepper">
+    <article data-step="A fixed order">
+      <p>The order of all steps is one list, <code>BUILT_IN_STEPS</code>. Block steps run first, then the inline steps, and the step that moves footnotes runs last.</p>
+      <ul>
+        <li>Statistics comes before numbers, so <q class="paper">t(34)</q> is a statistic before it is a number <span class="chip">D-190</span>.</li>
+        <li>The slash step comes after every step that reads a slash of its own, such as <q class="paper">mg/kg</q> <span class="chip">#653</span>.</li>
+        <li>The characters and hyphenation steps run last, so a one-character fix never blocks a rule before them. Those rules therefore see the printed characters, ligatures and maths letters included <span class="chip">D-150</span>.</li>
+      </ul>
+      <p class="where"><code>BUILT_IN_STEPS</code> in <code>textprep/registry.py</code>, lines 54 to 78</p>
+    </article>
+    <article data-step="Read the printed text">
+      <p>Each step reads the printed text, never another step’s output <span class="chip">D-57</span>. It does see the text without the <b>unread spans</b>: links, citations and other text that other steps remove. So a step sees what a second run would see.</p>
+      <p class="where"><code>second_run(self.id, document, context).blocks()</code> in <code>textprep/readings.py</code>, line 669</p>
+    </article>
+    <article data-step="Propose candidates">
+      <p>Inside a step, each rule returns <b>candidates</b>: a span, what to say there, and why. The more specific rule comes first.</p>
+      <pre class="code"><code>@dataclass(frozen=True)
+class Candidate:
+    start: int
+    end: int
+    replacement: str
+    reason: str</code></pre>
+      <p><code>pick()</code> keeps the candidates in rule order and drops any that overlaps one already kept. <code>to_edits()</code> turns the rest into <code>core.Edit</code> objects.</p>
+      <p class="where"><code>textprep/notation.py</code>: <code>Candidate</code> line 33, <code>pick</code> line 42, <code>to_edits</code> line 158</p>
+    </article>
+    <article data-step="Choose the language">
+      <figure class="diagram">
+        <svg viewBox="0 0 800 340" role="img" aria-label="NumbersStep.find asks whether the language is German and calls the German or the English rules; both use notation.py">
+          <rect class="box" x="290" y="16" width="220" height="48" rx="4"/>
+          <text class="t m" x="400" y="45" text-anchor="middle">NumbersStep.find</text>
+          <path class="line arrow" d="M400 64 V88"/>
+          <polygon class="box hl" points="400,88 470,124 400,160 330,124"/>
+          <text class="t b" x="400" y="129" text-anchor="middle">de?</text>
+          <path class="line arrow" d="M330 124 H170 V180"/>
+          <path class="line arrow" d="M470 124 H630 V180"/>
+          <text class="t s" x="250" y="114" text-anchor="middle">yes</text>
+          <text class="t s" x="550" y="114" text-anchor="middle">no</text>
+          <rect class="box" x="40" y="180" width="260" height="64" rx="4"/>
+          <text class="t m" x="170" y="206" text-anchor="middle">find_numbers_de</text>
+          <text class="t r" x="170" y="230" text-anchor="middle">“2,45” → “2 Komma 4 5”</text>
+          <rect class="box" x="500" y="180" width="260" height="64" rx="4"/>
+          <text class="t m" x="630" y="206" text-anchor="middle">find_numbers</text>
+          <text class="t r" x="630" y="230" text-anchor="middle">“2.50” → “2 point 5 0”</text>
+          <rect class="box soft" x="220" y="264" width="360" height="60" rx="4"/>
+          <text class="t m" x="400" y="290" text-anchor="middle">notation.py</text>
+          <text class="t s" x="400" y="312" text-anchor="middle">Roman numerals, ranges, pick</text>
+          <path class="line dash arrow" d="M170 244 V294 H220"/>
+          <path class="line dash arrow" d="M630 244 V294 H580"/>
+        </svg>
+        <figcaption>The numbers step forks by language; both sides share the helpers in <code>notation.py</code>.</figcaption>
+      </figure>
+      <p>English and German have their own rules. <code>StatisticsStep</code> forks the same way: <code>_german</code> calls <code>find_statistics_de</code> and adds the shared operator rule with <code>OPERATORS_DE</code>; <code>_english</code> serves every other language. Units and abbreviations come from tables in <code>data/en/</code> and <code>data/de/</code>.</p>
+      <p class="where"><code>numbers.py</code> lines 345 to 346; <code>statistics.py</code> lines 300 and 319</p>
+    </article>
+    <article data-step="Ask another step">
+      <p>Sometimes a rule must know what another step will say. The units step reads <q class="paper">x</q> as “times”, and a rule elsewhere has to count on that. It asks <code>readings_of(step, text, language)</code> or <code>words_of(step, language)</code> instead of guessing <span class="chip">#1107</span>.</p>
+      <p>A step’s own edits and what other steps expect of it come from the same function, so they cannot drift apart.</p>
+      <p class="where"><code>textprep/readings.py</code></p>
+    </article>
+    <article data-step="Settle the overlaps">
+      <p><code>run_steps</code> collects every step’s edits and settles where they overlap: the earlier step wins. It returns a <code>StepRun</code>. Each of its <code>outcomes</code> holds the <code>edit</code>, its <code>category</code>, its <code>status</code> and, if it lost, <code>won_by</code>.</p>
+      <p><code>StepRun.script()</code> gives the listening script as a list of <code>ScriptPiece</code>s.</p>
+      <p class="where"><code>run_steps</code> in <code>textprep/runner.py</code>, line 137</p>
+    </article>
+    <article data-step="One sentence through">
+      <figure class="spec">
+        <div class="printed"><p>The groups differed, t<mark>(34)</mark> <mark>=</mark> 2.45, p <mark>=</mark> .021<del> [12]</del>.</p></div>
+        <div class="spoken"><p>The groups differed, t <ins>of 34</ins> <ins>equals</ins> 2.45, p <ins>equals</ins> .021.</p></div>
+        <figcaption>The edits of an actual run, with the reason each one carries.</figcaption>
+      </figure>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Step</th><th>Edit</th><th>Reason</th></tr></thead>
+        <tbody>
+          <tr><td>citations</td><td>remove “[12]”</td><td><code>numeric citation "[12]" is not read (TP-03)</code></td></tr>
+          <tr><td>statistics</td><td>replace “(34)” with “ of 34”</td><td><code>degrees of freedom "(34)" read as "of 34"</code></td></tr>
+          <tr><td>statistics</td><td>replace each “=” with “ equals ”</td><td><code>"=" read as "equals"</code></td></tr>
+        </tbody>
+      </table></div>
+    </article>
+    <article data-step="The tests check">
+      <ul>
+        <li>Each English case’s script, and its utterances where given, is compared with <code>expected</code>.</li>
+        <li>The steps run a second time over their own output, and nothing may change.</li>
+        <li>The utterances must be cut the same way on both runs <span class="chip">#482</span>.</li>
+      </ul>
+      <p class="where"><code>tests/unit/test_textprep_regression.py</code> lines 59, 225 and 250; <code>test_textprep_regression_german.py</code> does the same for German</p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" id="reading-rules-ideas">
+  <h2>Key ideas</h2>
+  <div class="cards">
+    <article class="card"><h4>Edit</h4><p>A proposed change: <code>remove</code>, <code>replace</code>, <code>pause</code>, <code>ask</code> or <code>move</code>. It always carries a reason and the id of its step. No built-in step proposes <code>ask</code>.</p><p class="where"><code>core/edits.py</code></p></article>
+    <article class="card"><h4>Reason</h4><p>Quotes the printed form, so the report says what was changed: <code>range "3–5" read with "to"</code>. Reasons are always in English, even in a German job.</p><p class="where"><code>notation.range_reason</code></p></article>
+    <article class="card"><h4>Reading</h4><p>What the built-in steps say for a span of printed text in one language. Offered through one module, so every step agrees.</p><p class="where"><code>textprep/readings.py</code></p></article>
+    <article class="card"><h4>Unread span</h4><p>Printed text a step removes, such as a link or a citation. A second run no longer sees it. Unread spans follow the job’s switches; readings assume the defaults.</p><p class="where"><code>docs/decisions/2026-12-02-1516.md</code></p></article>
+    <article class="card"><h4>Second run</h4><p>The steps run again over the listening script as if it were printed. A reading is stable when the second run says the same words <span class="chip">D-577</span>.</p><p class="where"><code>testing/regression.py</code></p></article>
+    <article class="card"><h4>Label words</h4><p>“Figure”, “Table”, “Kapitel” make the next number a label, so no unit is read after it: <q class="paper">Figure 2 A</q> keeps its “A”.</p><p class="where"><code>units.toml</code>, <code>[words] labels</code></p></article>
+    <article class="card"><h4>Roman-numeral keywords</h4><p>A Roman numeral is read as a number only after a keyword: “War”, “Phase”, “Type”, “Chapter”; in German “Kapitel”, “Teil”, “Weltkrieg”.</p><p class="where"><code>_KEYWORDS</code> in <code>numbers.py</code> and <code>numbers_de.py</code></p></article>
+    <article class="card"><h4>Fold</h4><p>Maps maths letters such as “𝑝” to a plain “p” without changing the text’s length, so the rule for <q class="paper">p &lt; .05</q> also finds <q class="paper">𝑝 &lt; .05</q>.</p><p class="where"><code>notation.fold</code></p></article>
+    <article class="card"><h4>Edition signal</h4><p>A bracket such as <q class="paper">(1988/2019)</q> shows that the document cites two editions. Only then is <q class="paper">(153/150)</q> a page reference <span class="chip">D-812</span>.</p><p class="where"><code>citations.edition_signal</code></p></article>
+    <article class="card"><h4>Superscript citation</h4><p>Where the reference list is numbered 1, 2, 3 without a gap, a raised number that names an entry is a citation, not a footnote mark (Nature style) <span class="chip">#100</span>.</p><p class="where"><code>footnotes.superscript_citations</code></p></article>
+  </div>
+</section>
+
+<section class="sec" id="reading-rules-numbers">
+  <h2>Numbers</h2>
+  <figure class="spec">
+    <div class="printed"><p>The mean was <mark>2.50</mark> and the slope <mark>1.00</mark>, compared with .050 before.</p></div>
+    <div class="spoken"><p>The mean was <ins>2 point 5 0</ins> and the slope <ins>1 point 0 0</ins>, compared with .050 before.</p></div>
+    <figcaption>Case <code>trailing-zeros</code>. misaki would drop the zeros, which carry the precision <span class="chip">D-184</span>. Without a leading digit, <q class="paper">.050</q> stays as printed.</figcaption>
+  </figure>
+  <p>The numbers rules fix the shapes the voice gets wrong: minus signs, ranges, four-digit counts, trailing zeros, powers, ratios, grouped digits, Roman numerals and dates. Everything else stays digits. The English rules are N1 to N10, R1 and E1 in <code>numbers.py</code>; the German ones are N-de-1 to N-de-10 in <code>numbers_de.py</code>.</p>
+  <div class="tabs">
+    <article data-tab="English">
+      <div class="scroll"><table class="grid pairs">
+        <thead><tr><th>Printed</th><th>Spoken</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td class="p">Scores fell from −0.5 to −3 (r = −.32).</td><td class="p">Scores fell from minus 0.5 to minus 3 (r equals minus .32).</td><td>Minus sign</td></tr>
+          <tr><td class="p">3–5 and 18-25 years, … from 2010–2015, in lines 4 – 9.</td><td class="p">3 to 5 and 18 to 25 years, … from 2010 to 2015, in lines 4 to 9.</td><td>Ranges <span class="chip">D-183</span></td></tr>
+          <tr><td class="p">The team won 3-1 against COVID-19 on 2021-03-12.</td><td class="p">The team won 3-1 against COVID-19 on 12 March 2021.</td><td>Not a range; ISO date <span class="chip">D-188</span></td></tr>
+          <tr><td class="p">We enrolled 1234 participants and n = 1999 controls.</td><td class="p">We enrolled 1,234 participants and n equals 1,999 controls.</td><td>Four-digit counts <span class="chip">D-182</span></td></tr>
+          <tr><td class="p">3 × 10−4 and 10^-2; the variance σ² stayed.</td><td class="p">3 times 10 to the power of minus 4 and 10 to the power of minus 2; the variance σ squared stayed.</td><td>Powers <span class="chip">D-187</span></td></tr>
+          <tr><td class="p">A 3:1 mix at 10:30 cut it to 1/10 the size, and 17/20 passed.</td><td class="p">A 3 to 1 mix at 10:30 cut it to 1 tenth the size, and 17 out of 20 passed.</td><td>Ratios and fractions <span class="chip">D-186</span></td></tr>
+          <tr><td class="p">About 50 000 cells and 1 000 000 reads.</td><td class="p">About 50,000 cells and 1,000,000 reads.</td><td>Grouped digits <span class="chip">D-189</span></td></tr>
+          <tr><td class="p">During World War II and in Phase III trials</td><td class="p">During World War 2 and in Phase 3 trials</td><td>Roman numerals <span class="chip">D-185</span></td></tr>
+          <tr><td class="p">Chapter I — V covers the basics.</td><td class="p">Chapter 1 to 5 covers the basics.</td><td>Roman range, any dash</td></tr>
+          <tr><td class="p">See Section 3.10, Figure 2.10, Table 3.10 and Eq. 2.10.</td><td class="p">See Section 3 point 10, Figure 2 point 10, Table 3 point 10 and Equation 2 point 10.</td><td>Label numbers</td></tr>
+          <tr><td class="p">The rod was 3.10 m long</td><td class="p">The rod was 3 point 1 0 metres long</td><td>A value, not a label</td></tr>
+          <tr><td class="p">03/12/2019 (en-US)</td><td class="p">March 12, 2019</td><td>Slash date</td></tr>
+          <tr><td class="p">03/12/2019 (en-GB)</td><td class="p">3 December 2019</td><td>Slash date</td></tr>
+          <tr><td class="p">03/12/19 and 13/13/2019</td><td class="p">03/12/19 and 13/13/2019</td><td>Stays: two-digit year, impossible date</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+    <article data-tab="German">
+      <div class="scroll"><table class="grid pairs">
+        <thead><tr><th>Printed</th><th>Spoken</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td class="p">2,45 und 0,5; r = .45</td><td class="p">2 Komma 4 5 und 0 Komma 5; r gleich 0 Komma 4 5</td><td>Decimals <span class="chip">D-478</span></td></tr>
+          <tr><td class="p">1.234 Personen im Jahr 1998, in den 1990er Jahren</td><td class="p">1234 Personen im Jahr 19 hundert 98, in den 19 hundert 90er Jahren</td><td>Thousands and years <span class="chip">D-479</span></td></tr>
+          <tr><td class="p">Die Teilnehmer waren 18–25 Jahre alt; siehe die Seiten 12-15.</td><td class="p">Die Teilnehmer waren 18 bis 25 Jahre alt; siehe die Seiten 12 bis 15.</td><td>Ranges</td></tr>
+          <tr><td class="p">Am 3. Mai 1998, am 12.03.2019 und vom 3. bis 5. Mai lief die 2. Welle</td><td class="p">Am dritten Mai 19 hundert 98, am zwölften März 2019 und vom dritten bis fünften Mai lief die zweite Welle</td><td>Ordinals and dates</td></tr>
+          <tr><td class="p">Etwa 1/2 und 2/3 …, 17/20 Punkte … 3:1, um 13:30 Uhr.</td><td class="p">Etwa ein halb und 2 Drittel …, 17 von 20 Punkte … 3 zu 1, um 13 Uhr 30.</td><td>Fractions, ratios, times</td></tr>
+          <tr><td class="p">Es waren 10⁶ Zellen, die Größe x² und 10⁻⁴ mol.</td><td class="p">Es waren 10 hoch 6 Zellen, die Größe x Quadrat und 10 hoch minus 4 Mol.</td><td>Powers</td></tr>
+          <tr><td class="p">Siehe Kapitel IV, Teil II und III der Studie</td><td class="p">Siehe Kapitel 4, Teil 2 und 3 der Studie</td><td>Roman numerals</td></tr>
+          <tr><td class="p">dazu Teil II und III.</td><td class="p">dazu Teil II und III.</td><td>Stays at the sentence end</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+  </div>
+  <h3>Left alone on purpose</h3>
+  <figure class="spec">
+    <div class="printed"><p>In 2019 studies used the 2019 guidelines; we select 1000 examples on a GTX 1080 Ti.</p></div>
+    <div class="spoken"><p>In 2019 studies used the 2019 guidelines; we select 1000 examples on a GTX 1080 Ti.</p></div>
+    <figcaption>Case <code>four-digit-years</code>. Nothing changes, because the voice already reads these well.</figcaption>
+  </figure>
+  <p>Notice the contrast with the count rule above. <q class="paper">1234 participants</q> becomes “1,234” because a bare four-digit number would be read as a year. <q class="paper">In 2019</q> is a year, so it stays.</p>
+  <details class="more"><summary>Times, ratios and the Roman numerals at a sentence end</summary>
+    <ul>
+      <li><q class="paper">10:30</q> stays “10:30” as a time, while <q class="paper">3:1</q> becomes “3 to 1”. In German, <q class="paper">13:30 Uhr</q> becomes “13 Uhr 30”.</li>
+      <li>Any dash between two Roman numerals after a keyword is a range: <q class="paper">Chapter I — V</q> is “Chapter 1 to 5” (<code>docs/decisions/2026-11-28-1231.md</code>).</li>
+      <li>In German, <q class="paper">Teil II und III der Studie</q> becomes “Teil 2 und 3”, but <q class="paper">dazu Teil II und III.</q> at the sentence end stays as printed. The rule for a part keyword’s numeral before a full stop is <span class="chip">#976</span> (<code>_PART_KEYWORDS</code>), and the list case is <span class="chip">#996</span>.</li>
+      <li>The order of a slash date follows the language tag’s region alone, never the voice’s accent. Only US and GB order a date; plain <code>en</code> leaves <q class="paper">03/12/2019</q> as printed (<code>docs/decisions/2026-12-01-131.md</code>).</li>
+    </ul>
+  </details>
+</section>
+
+<section class="sec" id="reading-rules-statistics">
+  <h2>Statistics and notation</h2>
+  <figure class="spec">
+    <div class="printed"><p>…(p <mark>&lt;</mark> .05, 95% <mark>CI [1.2, 3.4]</mark>).</p></div>
+    <div class="spoken"><p>…(p <ins>less than</ins> .05, 95% <ins>confidence interval 1.2 to 3.4</ins>).</p></div>
+    <figcaption>Case <code>statistics</code>. Without the rule the voice says nothing for “&lt;”.</figcaption>
+  </figure>
+  <p>The statistics rules S1 to S6 read operators, degrees of freedom, squared statistics, confidence intervals, odds ratios and logic arrows. The German rules S-de-1 to S-de-6 sit in <code>statistics_de.py</code>. German adds one more thing: “mit 34 Freiheitsgraden”, the words for degrees of freedom, where English says “of 34” <span class="chip">D-477</span>.</p>
+  <div class="tabs">
+    <article data-tab="English">
+      <div class="scroll"><table class="grid pairs">
+        <thead><tr><th>Printed</th><th>Spoken</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td class="p">t(34) = 2.45, p = .021, and F(2, 57) = 4.31</td><td class="p">t of 34 equals 2.45, p equals .021, and F of 2 and 57 equals 4.31</td><td>Degrees of freedom</td></tr>
+          <tr><td class="p">R2 = .45 … (η² = .06), χ2(1, N = 120) = 5.6.</td><td class="p">R squared equals .45 … (eta squared equals .06), chi-square of 1, N equals 120 equals 5.6.</td><td>Squared statistics</td></tr>
+          <tr><td class="p">(OR = 1.5, 95% CI [1.1, 2.0])</td><td class="p">(odds ratio equals 1.5, 95% confidence interval 1.1 to 2 point 0)</td><td>Odds ratio</td></tr>
+          <tr><td class="p">(± 12%) … ≥ 18 years</td><td class="p">(plus or minus 12%) … greater than or equal to 18 years</td><td>Symbols</td></tr>
+          <tr><td class="p">Only p&lt;.01 counted; we require 0 ≤ i ≤ N</td><td class="p">Only p less than .01 counted; we require 0 less than or equal to i less than or equal to N</td><td>Operators in prose</td></tr>
+          <tr><td class="p">but X -&gt; Y stays.</td><td class="p">but X -&gt; Y stays.</td><td>Stays</td></tr>
+          <tr><td class="p">The two CIs [1, 3] and [2, 4] overlap.</td><td class="p">The two confidence intervals 1 to 3 and 2 to 4 overlap.</td><td>Interval forms</td></tr>
+          <tr><td class="p">Let p: R → [0, 1], the interval [2, 5]</td><td class="p">Let p: R → [0, 1], the interval [2, 5]</td><td>Stays: no CI, no citation</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+    <article data-tab="German">
+      <div class="scroll"><table class="grid pairs">
+        <thead><tr><th>Printed</th><th>Spoken</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td class="p">t(34) = 2,45, p &lt; .05, d = 0,42.</td><td class="p">t mit 34 Freiheitsgraden gleich 2 Komma 4 5, p kleiner als 0 Komma 0 5, d gleich 0 Komma 4 2.</td><td>Test statistics</td></tr>
+          <tr><td class="p">χ²(1) = 3,9; … ηp² = .08.</td><td class="p">Chi-Quadrat mit 1 Freiheitsgrad gleich 3 Komma 9; … partielles Eta-Quadrat gleich 0 Komma 0 8.</td><td>Squared, effect sizes</td></tr>
+          <tr><td class="p">Das 95 %-KI [1,2; 3,4]</td><td class="p">Das 95 Prozent Konfidenzintervall 1 Komma 2 bis 3 Komma 4</td><td>Interval after a percent</td></tr>
+          <tr><td class="p">Die Chance stieg, OR = 2,5.</td><td class="p">Die Chance stieg, Odds Ratio gleich 2 Komma 5.</td><td>Odds ratio</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+  </div>
+  <h3>Logic arrows</h3>
+  <div class="cols">
+    <div>
+      <figure class="spec">
+        <div class="printed"><p>If A <mark>⇒</mark> B and B <mark>⇐</mark> C, then A <mark>⇔</mark> C</p></div>
+        <div class="spoken"><p>If A <ins>implies</ins> B and B <ins>is implied by</ins> C, then A <ins>if and only if</ins> C</p></div>
+        <figcaption>Case <code>implication-arrows-between-operands</code>. An arrow between operands reads its words (<code>2026-11-29-867.md</code>).</figcaption>
+      </figure>
+    </div>
+    <div>
+      <figure class="spec">
+        <div class="printed"><p>such that α <mark>⇒</mark> β, where ⇒ marks a derivation step.</p></div>
+        <div class="spoken"><p>such that α <ins>derives</ins> β, where ⇒ marks a derivation step.</p></div>
+        <figcaption>In a document that names a derivation, the first arrow reads “derives”, German “ergibt” (<code>2026-11-29-845.md</code>). The second stays, because the text names the arrow (<code>2026-11-29-867.md</code>).</figcaption>
+      </figure>
+    </div>
+  </div>
+  <aside class="callout example"><h4>Example</h4><p>The German twin: <q class="paper">Also 3x=&gt;A und 3x ⇒ A.</q> becomes “Also 3 mal daraus folgt A und 3 mal daraus folgt A.” The “x” after a number is read “mal” by the units step, and the arrow by the statistics step.</p></aside>
+</section>
+
+<section class="sec" id="reading-rules-units">
+  <h2>Units and symbols</h2>
+  <figure class="spec">
+    <div class="printed"><p>Doses of 3.5 <mark>mg/kg</mark> were given at 37 <mark>°C</mark>.</p></div>
+    <div class="spoken"><p>Doses of 3.5 <ins>milligrams per kilogram</ins> were given at 37 <ins>degrees Celsius</ins>.</p></div>
+    <figcaption>Case <code>units</code>. Without the rule, “M G slash K G”.</figcaption>
+  </figure>
+  <p>Units are read as the tables list them. The English table holds 93 units and 3 magnitudes (K, M, B); the German one holds 76 units. A unit is singular after exactly “1” and plural after any other number <span class="chip">D-237</span>, and British spelling is the default <span class="chip">D-238</span>.</p>
+  <div class="tabs">
+    <article data-tab="English">
+      <div class="scroll"><table class="grid pairs">
+        <thead><tr><th>Printed</th><th>Spoken</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td class="p">2 m s⁻¹ … 3 J/(kg·K).</td><td class="p">2 metres per second … 3 joules per kilogram per kelvin.</td><td>Per</td></tr>
+          <tr><td class="p">441K apps, 332M words, 100k steps and a 175B model.</td><td class="p">441 thousand apps, 332 million words, 100 thousand steps and a 175 billion model.</td><td>Magnitudes</td></tr>
+          <tr><td class="p">The rods were 1 m, 1.0 m, 0.5 m and 2 m long</td><td class="p">The rods were 1 metre, 1 point 0 metres, 0.5 metres and 2 metres long</td><td>Singular and plural</td></tr>
+          <tr><td class="p">A 5-km race, a 10-mg dose and a 1 m pole.</td><td class="p">A 5-kilometre race, a 10-milligram dose and a 1 metre pole.</td><td>Before a noun</td></tr>
+          <tr><td class="p">An area of 5 m², a volume of 4 cm³, 3 W m⁻², 9.8 m/s²</td><td class="p">An area of 5 square metres, a volume of 4 cubic centimetres, 3 watts per square metre, 9.8 metres per second squared</td><td>Powers</td></tr>
+          <tr><td class="p">At 37°C, … 98 °F, 300 K, an angle of 45° and a turn of 1°.</td><td class="p">At 37 degrees Celsius, … 98 degrees Fahrenheit, 300 kelvin, an angle of 45 degrees and a turn of 1 degree.</td><td>Degrees</td></tr>
+          <tr><td class="p">It gave ≈ 95% of the effect, … ~5 runs, … and X ~ N(0, 1).</td><td class="p">It gave approximately 95% of the effect, … about 5 runs, … and X ~ N(0, 1).</td><td>Approximately, about</td></tr>
+          <tr><td class="p">A 3 × 4 grid, … 2× faster, a 10x speedup, … 0x1F and x86.</td><td class="p">A 3 times 4 grid, … 2 times faster, a 10 times speedup, … 0x1F and x86.</td><td>Times</td></tr>
+          <tr><td class="p">Salinity was 35 ‰ and 12% higher.</td><td class="p">Salinity was 35 per mille and 12% higher.</td><td>Per mille</td></tr>
+          <tr><td class="p">It emits 9kg of carbon, in 0.1ps and 25 meV; the 1990s, 2D maps and 5m stay.</td><td class="p">It emits 9 kilograms of carbon, in 0.1 picoseconds and 25 millielectronvolts; the 1990s, 2D maps and 5m stay.</td><td>Glued units</td></tr>
+          <tr><td class="p">It was 3 in wide; at 5 pm we left.</td><td class="p">It was 3 in wide; at 5 pm we left.</td><td>Stays: also a word</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+    <article data-tab="German">
+      <div class="scroll"><table class="grid pairs">
+        <thead><tr><th>Printed</th><th>Spoken</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td class="p">Die Probe wog 5 kg, lief 12 km in 3 h und 20 min bei 37 °C</td><td class="p">Die Probe wog 5 Kilogramm, lief 12 Kilometer in 3 Stunden und 20 Minuten bei 37 Grad Celsius</td><td>After numbers</td></tr>
+          <tr><td class="p">Er fuhr 50 km/h, die Dosis war 5 mg/kg und 3 mg/Tag.</td><td class="p">Er fuhr 50 Kilometer pro Stunde, die Dosis war 5 Milligramm pro Kilogramm und 3 Milligramm pro Tag.</td><td>Per</td></tr>
+          <tr><td class="p">Die Fläche war 40 m², das Volumen 3 cm³</td><td class="p">Die Fläche war 40 Quadratmeter, das Volumen 3 Kubikzentimeter</td><td>One word</td></tr>
+          <tr><td class="p">Es wog 1 kg, dauerte 1 s und kostete 1 Mio. Euro.</td><td class="p">Es wog ein Kilogramm, dauerte eine Sekunde und kostete eine Million Euro.</td><td>“One” by gender</td></tr>
+          <tr><td class="p">Nach 1 h mit 1 l Wasser reichte es für 1 m.</td><td class="p">Nach einer Stunde mit einem Liter Wasser reichte es für einen Meter.</td><td>“One” after a preposition</td></tr>
+          <tr><td class="p">Ein 10-s-Takt und ein 5-km-Lauf.</td><td class="p">Ein 10-Sekunden-Takt und ein 5-Kilometer-Lauf.</td><td>In a compound</td></tr>
+          <tr><td class="p">Es war 3x so schnell, 2 × 3 Felder, ≈ 5 Minuten und ~10 Proben.</td><td class="p">Es war 3 mal so schnell, 2 mal 3 Felder, ungefähr 5 Minuten und etwa 10 Proben.</td><td>Symbols</td></tr>
+          <tr><td class="p">Es stieg um 10 % und 10% auf 5 €, um 1 % auf 1 € und 5 ‰.</td><td class="p">Es stieg um 10 Prozent und 10% auf 5 Euro, um ein Prozent auf einen Euro und 5 Promille.</td><td>Percent, euro, per mille</td></tr>
+          <tr><td class="p">Siehe Abbildung 2 A und Gruppe 3 C.</td><td class="p">Siehe Abbildung 2 A und Gruppe 3 C.</td><td>Stays: label words</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+  </div>
+  <h3>One tag, two spellings</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Language tag</th><th>Printed</th><th>Spoken</th></tr></thead>
+    <tbody>
+      <tr><td><code>en-US</code></td><td><q class="paper">A torque of 5 N m at 5 m (2019) here.</q></td><td class="p">A torque of 5 newton meters at 5 meters (2019) here.</td></tr>
+      <tr><td><code>en-GB</code>, plain <code>en</code>, every other English tag</td><td><q class="paper">A torque of 5 N m at 5 m (2019) here.</q></td><td class="p">A torque of 5 newton metres at 5 metres (2019) here.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Cases <code>units-spelling-en-us</code> and <code>units-spelling-en-gb</code>. The spelling follows the document’s language tag alone, never the voice’s accent (<code>docs/decisions/2026-12-01-114.md</code>). Only the metre and litre families (meter, kilometer, centimeter … liter, milliliter …) have an American entry, <code>region.US</code> in the table; every other unit is spelled the same in both.</p>
+  <details class="more"><summary>German gives a unit a gender</summary>
+    <p>German says “ein Kilogramm” but “eine Sekunde”, and “einem Liter” after “mit”. So each German unit entry carries a <code>gender</code>, and the <code>[words]</code> table adds entries English does not need: <code>decimal</code>, <code>joined_powers</code>, <code>hyphen_singular</code>, <code>dative</code>, <code>accusative</code>, <code>label_joins</code> and <code>one</code>.</p>
+    <p>A sign or decimals switch the word back to digits: <q class="paper">Es war −1 °C kalt und dauerte 1,0 s.</q> becomes “Es war −1 Grad Celsius kalt und dauerte 1 Komma 0 Sekunden.”</p>
+  </details>
+</section>
+
+<section class="sec" id="reading-rules-citations">
+  <h2>Citations, links, footnotes and the reference list</h2>
+  <figure class="live">
+    <p class="src">Several studies have examined the effects of environmental noise on young children<span data-cat="Citations" data-say=""> (Smith et al., 2019; Jones &amp; Lee, 2020)</span>. As shown by Smith<span data-cat="Citations" data-say=""> (2019)</span>, the effect holds. The preprint was posted<span data-cat="Links" data-say=""> as arXiv:2311.03973v2</span> in 2023.</p>
+    <figcaption>Three regression cases: <code>author-year-citations</code>, <code>narrative-citation</code> and <code>arxiv-identifier</code>. Switch Citations or Links off to hear them read.</figcaption>
+  </figure>
+  <p>These four families do not misread; they interrupt. A citation is removed when it is an aside <span class="chip">D-171</span> <span class="chip">D-173</span>. Every citation and link edit names what it removes, as printed <span class="chip">D-175</span>.</p>
+  <h3>Removed, or read where the sentence needs it</h3>
+  <div class="cols">
+    <div>
+      <figure class="spec">
+        <div class="printed"><p>However, findings remain inconsistent<del> [2–6, 16, 17]</del>.</p></div>
+        <div class="spoken"><p>However, findings remain inconsistent.</p></div>
+        <figcaption>An aside: removed, with no space left before the full stop.</figcaption>
+      </figure>
+    </div>
+    <div>
+      <figure class="spec">
+        <div class="printed"><p>These experiences have been discussed in <mark>[26, 61, 86, 93, 128]</mark>.</p></div>
+        <div class="spoken"><p>These experiences have been discussed in <ins>references 26, 61, 86, 93 and 128</ins>.</p></div>
+        <figcaption>Part of the sentence: read briefly.</figcaption>
+      </figure>
+    </div>
+  </div>
+  <div class="tabs">
+    <article data-tab="English">
+      <div class="scroll"><table class="grid pairs">
+        <thead><tr><th>Printed</th><th>Spoken</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td class="p">the blueprint of Refs. [53, 58]</td><td class="p">the blueprint of references 53 and 58</td><td>Numeric, read</td></tr>
+          <tr><td class="p">[12] showed that it holds.</td><td class="p">Reference 12 showed that it holds.</td><td>Numeric as subject</td></tr>
+          <tr><td class="p">As shown by [2–6], the effect holds.</td><td class="p">As shown by references 2 to 6, the effect holds.</td><td>Numeric range, read</td></tr>
+          <tr><td class="p">(RNNGs; Dyer et al., 2016; Kim et al., 2019)</td><td class="p">(RNNGs)</td><td>Author-year in a mixed bracket</td></tr>
+          <tr><td class="p">Parsing is cubic (Smith et al. 2019a, 2019b; Jones, in press; …).</td><td class="p">Parsing is cubic.</td><td>Author-year variants</td></tr>
+          <tr><td class="p">This was shown before [GKL+19, Knu84].</td><td class="p">This was shown before.</td><td>Alphanumeric keys</td></tr>
+          <tr><td class="p">As shown in [MH17], it holds.</td><td class="p">As shown in reference MH17, it holds.</td><td>Alphanumeric key, read</td></tr>
+          <tr><td class="p">It was revised (Aug 2013), shown at a workshop (CoNLL 2017)</td><td class="p">It was revised (Aug 2013), shown at a workshop (CoNLL 2017)</td><td>Stays: no citation</td></tr>
+          <tr><td class="p">Data are available at https://doi.org/10.1007/s10578-016-0626-7 and www.example.org/data. Contact: j.doe@uni-example.edu.</td><td class="p">Data are available.</td><td>Links and e-mail</td></tr>
+          <tr><td class="p">…listed as doi:10.1000/xyz123. … archived (DOI: 10.1038/s41565-023-01470-8).</td><td class="p">…listed. … archived.</td><td>DOI forms</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+    <article data-tab="German">
+      <div class="scroll"><table class="grid pairs">
+        <thead><tr><th>Printed</th><th>Spoken</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td class="p">Siehe auch [2–6].</td><td class="p">Siehe auch Quellen 2 bis 6.</td><td>Numeric, read</td></tr>
+          <tr><td class="p">Wie in [12] gezeigt</td><td class="p">Wie in Quelle 12 gezeigt</td><td>Numeric, read</td></tr>
+          <tr><td class="p">In [12, S. 3] steht es.</td><td class="p">In Quelle 12, Seite 3 steht es.</td><td>With a page</td></tr>
+          <tr><td class="p">Das gilt [12, S. 3].</td><td class="p">Das gilt.</td><td>With a page, an aside</td></tr>
+          <tr><td class="p">Müller u. a. (2019) zeigen es.</td><td class="p">Müller und andere zeigen es.</td><td>Narrative, keeps the names</td></tr>
+          <tr><td class="p">Bildung ist Kritik (Heydorn 1974/2004, S. 273).</td><td class="p">Bildung ist Kritik.</td><td>Reprint year</td></tr>
+          <tr><td class="p">Die Daten sind unter https://x.org/d verfügbar.</td><td class="p">Die Daten sind verfügbar.</td><td>Preposition before a link</td></tr>
+          <tr><td class="p">Quellcode: https://github.com/a/b. Danach mehr.</td><td class="p">Danach mehr.</td><td>A label takes its sentence</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+  </div>
+  <h3>Footnotes</h3>
+  <div class="tabs">
+    <article data-tab="English">
+      <figure class="spec">
+        <div class="printed"><p>The effect was small.<del><sup>1</sup></del> It held in both groups.</p><p><mark>1</mark> Measured with the short form.</p></div>
+        <div class="spoken"><p>The effect was small.</p><p><ins>Footnote 1.</ins> Measured with the short form.</p><p>It held in both groups.</p></div>
+        <figcaption>Case <code>footnote-with-superscript-mark</code>. The mark goes and the note is read right after the sentence that holds its mark <span class="chip">#213</span>.</figcaption>
+      </figure>
+    </article>
+    <article data-tab="German">
+      <figure class="spec">
+        <div class="printed"><p>Der Effekt war klein.<del><sup>1</sup></del> Er hielt in beiden Gruppen.</p><p><mark>1</mark> Gemessen mit der Kurzform.</p></div>
+        <div class="spoken"><p>Der Effekt war klein.</p><p><ins>Fußnote 1.</ins> Gemessen mit der Kurzform.</p><p>Er hielt in beiden Gruppen.</p></div>
+        <figcaption>Case <code>de-footnote-with-superscript-mark</code>. The note is introduced with “Fußnote 1.” <span class="chip">#212</span>.</figcaption>
+      </figure>
+    </article>
+  </div>
+  <p>This is the one place a reading rule moves text. <code>FootnoteStep</code> removes the mark, <code>FootnoteTextStep</code> handles the note, and <code>FootnotePlaceStep</code> proposes a <code>move</code> edit that reads the note after the sentence with its mark. It runs last, after every other step <span class="chip">D-142</span> <span class="chip">D-558</span>.</p>
+  <h3>A raised number that is a citation</h3>
+  <figure class="spec">
+    <div class="printed"><p>It holds in rats.<del>¹˒³</del> It holds in dogs.<del>²⁻⁴</del> It holds in cats.<del>¹,¹²</del> Then more.</p></div>
+    <div class="spoken"><p>It holds in rats. It holds in dogs. It holds in cats. Then more.</p></div>
+    <figcaption>Case <code>superscript-citations-lists-and-ranges</code>, in a document whose reference list is numbered 1 to 12 <span class="chip">#100</span>.</figcaption>
+  </figure>
+  <p>A raised number is not always a footnote mark. In the Nature style, the reference list is numbered 1, 2, 3 without a gap, and a raised number that names one of its entries is a citation, so it goes. It is all or nothing: in the same case, a raised <q class="paper">¹³</q> against twelve entries is left as printed, because the list has no entry 13. The check is <code>footnotes.superscript_citations</code>.</p>
+  <h3>The reference list</h3>
+  <figure class="spec">
+    <div class="printed"><p>6 Conclusion</p><p>The method works.</p><p><del>References</del></p><p><del>Doe, J. (2020). A first study. Journal of Examples 1, 1–9.</del></p><p><del>Roe, R. (2021). A second study. Journal of Examples 2, 10–19.</del></p><p>A Appendix</p><p>More results.</p></div>
+    <div class="spoken"><p>6 Conclusion</p><p>The method works.</p><p>A Appendix</p><p>More results.</p></div>
+    <figcaption>Case <code>reference-list</code>. The list is left out; the appendix after it is read <span class="chip">D-146</span>. A list without a heading is found too <span class="chip">D-646</span>.</figcaption>
+  </figure>
+  <h3>Page pairs after an edition signal</h3>
+  <figure class="spec">
+    <div class="printed"><p>Ruthard (1988/2019) describes the workshop as a place of learning.</p><p>The workshop is a room for trying things <mark>(153/150)</mark>, he writes.</p></div>
+    <div class="spoken"><p>Ruthard (1988/2019) describes the workshop as a place of learning.</p><p>The workshop is a room for trying things <ins>(page 153, or 150)</ins>, he writes.</p></div>
+    <figcaption>Case <code>citations-page-pairs-after-an-edition-signal-read</code>, run with Citations switched off <span class="chip">D-812</span>.</figcaption>
+  </figure>
+  <p>This reading needs two things. The same text must carry an edition signal, <q class="paper">(1988/2019)</q>, and the Citations switch must be off. With Citations on, the default, the pair is removed like any citation. Without an edition signal, the German case <code>de-citations-a-page-pair-without-an-edition-signal-stays</code> leaves <q class="paper">(153/150)</q> as printed.</p>
+</section>
+
+<section class="sec" id="reading-rules-abbreviations">
+  <h2>Abbreviations and slashes</h2>
+  <figure class="spec">
+    <div class="printed"><p><mark>E.g.</mark>, the first model, <mark>i.e.</mark> the baseline, did worse; <mark>cf.</mark> the second, <mark>viz.</mark> the large one.</p></div>
+    <div class="spoken"><p><ins>For example</ins>, the first model, <ins>that is</ins> the baseline, did worse; <ins>compare</ins> the second, <ins>namely</ins> the large one.</p></div>
+    <figcaption>Case <code>abbreviations-latin</code>.</figcaption>
+  </figure>
+  <p>The abbreviation step is driven by its tables: 37 English and 79 German entries. Each entry says what is printed, what is read, and what must follow it, for example only a number (<q class="paper">ca. 1900</q>) or only a label (<q class="paper">Fig. 2a</q>). The full stop stays where the abbreviation ends a sentence <span class="chip">D-234</span>.</p>
+  <div class="tabs">
+    <article data-tab="English">
+      <div class="scroll"><table class="grid pairs">
+        <thead><tr><th>Printed</th><th>Spoken</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td class="p">Eq. (8) and eq.(1), see Figs. 2 and 3, … Sec. III, … App.B.</td><td class="p">Equation (8) and equation (1), see Figures 2 and 3, … Section 3, … Appendix B.</td><td>Labels</td></tr>
+          <tr><td class="p">We take the gradient w.r.t. the weights, s.t. the loss falls; w.l.o.g. we assume n is even.</td><td class="p">We take the gradient with respect to the weights, such that the loss falls; without loss of generality we assume n is even.</td><td>Maths</td></tr>
+          <tr><td class="p">FIG. 3 and fig. 2a and EQ. 4 agree.</td><td class="p">Figure 3 and figure 2a and Equation 4 agree.</td><td>Capitals</td></tr>
+          <tr><td class="p">Groups A and B scored 3 and 4, resp. The next test was harder.</td><td class="p">Groups A and B scored 3 and 4, respectively. The next test was harder.</td><td>At a sentence end <span class="chip">D-234</span></td></tr>
+          <tr><td class="p">The house was built ca. 1900; see Suppl. Fig. 3 and Nos. 4 and 5.</td><td class="p">The house was built circa 1900; see Supplementary Figure 3 and Numbers 4 and 5.</td><td>Before a number or word</td></tr>
+          <tr><td class="p">Prof. Lee and Dr. Kim et al. compared No. 5 vs. No. 6, etc.</td><td class="p">Professor Lee and Dr. Kim et al. compared No. 5 vs. No. 6, etc.</td><td>Left to the voice <span class="chip">D-231</span> <span class="chip">D-232</span></td></tr>
+        </tbody>
+      </table></div>
+    </article>
+    <article data-tab="German">
+      <div class="scroll"><table class="grid pairs">
+        <thead><tr><th>Printed</th><th>Spoken</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td class="p">Das gilt z. B. für Kinder, d. h. bis 14 Jahre, bzw. für ca. die Hälfte</td><td class="p">Das gilt zum Beispiel für Kinder, das heißt bis 14 Jahre, beziehungsweise für zirka die Hälfte</td><td>Anywhere</td></tr>
+          <tr><td class="p">Es gibt z.B. Hunde, d.h. Tiere, u.a. in Städten.</td><td class="p">Es gibt zum Beispiel Hunde, das heißt Tiere, unter anderem in Städten.</td><td>Without spaces</td></tr>
+          <tr><td class="p">Die Tabelle steht auf S. 12, s. auch S. 14 und s. o.</td><td class="p">Die Tabelle steht auf Seite 12, siehe auch Seite 14 und siehe oben.</td><td>Page and see</td></tr>
+          <tr><td class="p">Siehe Abb. 3a, Tab. 2, Gl. (4), Kap. 5, Abschn. 2.1, Anh. B und Nr. 7.</td><td class="p">Siehe Abbildung 3a, Tabelle 2, Gleichung (4), Kapitel 5, Abschnitt 2 Punkt 1, Anhang B und Nummer 7.</td><td>Labels</td></tr>
+          <tr><td class="p">Prof. Dr. Schmidt leitet das Projekt.</td><td class="p">Professor Doktor Schmidt leitet das Projekt.</td><td>Titles</td></tr>
+          <tr><td class="p">Es gab Hunde, Katzen usw. Die Studie lief lange, mit Mäusen etc.</td><td class="p">Es gab Hunde, Katzen und so weiter. Die Studie lief lange, mit Mäusen et zetera.</td><td>End of a list</td></tr>
+          <tr><td class="p">Laut Müller u. a. (2019) gilt das u. a. in Berlin.</td><td class="p">Laut Müller und andere gilt das unter anderem in Berlin.</td><td>Before a year</td></tr>
+          <tr><td class="p">Die Studie von S. Müller zeigt es.</td><td class="p">Die Studie von S. Müller zeigt es.</td><td>Stays: an initial</td></tr>
+          <tr><td class="p">Schmidt et al. zeigen es.</td><td class="p">Schmidt et al. zeigen es.</td><td>Stays: “et al.”</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+  </div>
+  <aside class="callout example"><h4>Example</h4><p>“u. a.” has two readings. After a name and before a year it means “and others”: <q class="paper">Müller u. a. (2019)</q> is “Müller und andere”. Elsewhere it means “among other things”: <q class="paper">gilt das u. a. in Berlin</q> is “unter anderem”. The German entry carries both, in <code>reads</code> and <code>before_year</code>.</p></aside>
+  <h3>Slashes</h3>
+  <div class="scroll"><table class="grid pairs">
+    <thead><tr><th>Printed</th><th>Spoken</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td class="p">We mean schools/clubs/centres.</td><td class="p">We mean schools, clubs and centres.</td><td>Between words: “and”</td></tr>
+      <tr><td class="p">yes/no</td><td class="p">yes or no</td><td>Between words: “or”</td></tr>
+      <tr><td class="p">2 Theory/Practice</td><td class="p">2 Theory and Practice</td><td>After a section number</td></tr>
+      <tr><td class="p">n = 20 men/women took part, 20 men/women/children too.</td><td class="p">n equals 20 men and women took part, 20 men, women and children too.</td><td>After a count of people</td></tr>
+      <tr><td class="p">Die Sozial-/Kulturpädagogik am Ein-/Ausgang</td><td class="p">Die Sozial- und Kulturpädagogik am Ein- und Ausgang</td><td>German: “und”</td></tr>
+      <tr><td class="p">Der Wert/η²=.10 genügt.</td><td class="p">Der Wert und Eta-Quadrat gleich 0 Komma 1 0 genügt.</td><td>A statistic counts by its words</td></tr>
+      <tr><td class="p">120 words/min</td><td class="p">120 words/min</td><td>Stays: a rate</td></tr>
+      <tr><td class="p">3 dollars/user</td><td class="p">3 dollars/user</td><td>Stays: a rate after a number</td></tr>
+      <tr><td class="p">It is and/or, w/o, c/o, n/a and s/he. It is TCP/IP, I/O and an A/B test.</td><td class="p">It is and/or, w/o, c/o, n/a and s/he. It is TCP/IP, I/O and an A/B test.</td><td>Stays: fixed forms</td></tr>
+      <tr><td class="p">Die Lehrer/Innen und Mitarbeiter/In.</td><td class="p">Die Lehrer/Innen und Mitarbeiter/In.</td><td>Stays: German gender forms</td></tr>
+      <tr><td class="p">It costs 5 dollars/month at 5 km/h.</td><td class="p">It costs 5 dollars/month at 5 kilometres per hour.</td><td>The units step reads its own slash</td></tr>
+    </tbody>
+  </table></div>
+  <p>The slash rule runs late, after every step that reads a slash of its own, so <q class="paper">km/h</q> is already “kilometres per hour” <span class="chip">#653</span> <span class="chip">D-816</span>. It counts an abbreviation or a statistic by its read words: German <q class="paper">z. B./u. a.</q> becomes “zum Beispiel und unter anderem”.</p>
+</section>
+
+<section class="sec" id="reading-rules-second-run">
+  <h2>The second run</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 360" role="img" aria-label="The second run: the document is read, rebuilt from its script and read again; if both scripts are the same the reading is stable, otherwise the test fails unless the case is a listed exception">
+      <rect class="box" x="20" y="24" width="140" height="48" rx="4"/>
+      <text class="t b" x="90" y="53" text-anchor="middle">Document</text>
+      <path class="line arrow" d="M160 48 H200"/>
+      <rect class="box hl" x="200" y="24" width="150" height="48" rx="4"/>
+      <text class="t m" x="275" y="53" text-anchor="middle">run_steps</text>
+      <path class="line arrow" d="M350 48 H390"/>
+      <rect class="box" x="390" y="24" width="150" height="48" rx="4"/>
+      <text class="t b" x="465" y="53" text-anchor="middle">Script</text>
+      <path class="line arrow" d="M540 48 H580"/>
+      <rect class="box soft" x="580" y="24" width="200" height="48" rx="4"/>
+      <text class="t m" x="680" y="53" text-anchor="middle">rebuilt_from_script</text>
+      <path class="line arrow" d="M680 72 V150"/>
+      <rect class="box" x="585" y="150" width="190" height="48" rx="4"/>
+      <text class="t b" x="680" y="179" text-anchor="middle">Document′</text>
+      <path class="line arrow" d="M585 174 H540"/>
+      <rect class="box hl" x="390" y="150" width="150" height="48" rx="4"/>
+      <text class="t m" x="465" y="179" text-anchor="middle">run_steps</text>
+      <path class="line arrow" d="M390 174 H340"/>
+      <rect class="box" x="200" y="150" width="140" height="48" rx="4"/>
+      <text class="t b" x="270" y="179" text-anchor="middle">Script′</text>
+      <path class="line arrow" d="M270 198 V250"/>
+      <polygon class="box tint" points="270,250 330,280 270,310 210,280"/>
+      <text class="t b" x="270" y="285" text-anchor="middle">same?</text>
+      <path class="line arrow" d="M330 280 H380"/>
+      <text class="t s" x="355" y="268" text-anchor="middle">yes</text>
+      <rect class="box ok" x="380" y="256" width="180" height="48" rx="4"/>
+      <text class="t" x="470" y="285" text-anchor="middle">Stable (D-577)</text>
+      <path class="line arrow" d="M270 310 V336 H680 V304"/>
+      <text class="t s" x="470" y="326" text-anchor="middle">no</text>
+      <rect class="box bad" x="585" y="256" width="190" height="48" rx="4"/>
+      <text class="t" x="680" y="285" text-anchor="middle">Test fails</text>
+      <rect class="box dash" x="20" y="256" width="150" height="48" rx="4"/>
+      <text class="t m" x="95" y="285" text-anchor="middle">SAME / DIFF</text>
+      <path class="line dash" d="M210 280 H170"/>
+    </svg>
+    <figcaption>The steps read their own output a second time. The dashed box is <code>scripts/second_run.py</code>, which prints the comparison for any sentence.</figcaption>
+  </figure>
+  <p>The second run asks one question: if the listening script were printed, would the steps read it the same way? A reading that passes is <b>stable</b> <span class="chip">D-577</span>. Every regression case must pass it, apart from three listed exceptions, and the utterances must be cut the same way on both runs.</p>
+  <aside class="callout plain"><h4>In plain words</h4><p>A rule must not undo or redo itself. If the first run turns <q class="paper">2019 kg</q> into “2,019 kilograms”, the steps must leave “2,019 kilograms” alone the second time. Much of the code’s size comes from keeping both runs equal, not from the basic readings.</p></aside>
+  <h3>Try it on any sentence</h3>
+  <pre class="code"><code>$ uv run python scripts/second_run.py en "Doses of 3.5 mg/kg were given at 37 °C." "We enrolled 2019 kg."
+SAME 'Doses of 3.5 mg/kg were given at 37 °C.'
+  Doses of 3.5 milligrams per kilogram were given at 37 degrees Celsius.
+SAME 'We enrolled 2019 kg.'
+  We enrolled 2,019 kilograms.
+
+$ uv run python scripts/second_run.py en "2 s^−1 here." "with 5 𝑁 samples"
+DIFF '2 s^−1 here.'
+  1: 2 s to the power of minus 1 here.
+  2: 2 seconds to the power of minus 1 here.
+DIFF 'with 5 𝑁 samples'
+  1: with 5 N samples
+  2: with 5 newtons samples</code></pre>
+  <p>The tool reads each text as one paragraph, or as a heading with <code>--heading</code>. It prints <code>SAME</code> with the reading, or <code>DIFF</code> with both runs, and exits with status 1 on any difference. Its own description calls it the quick look before a regression row for a text rule <span class="chip">#1227</span>.</p>
+  <h3>The known exceptions</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Case</th><th>Language</th><th>Why it differs</th></tr></thead>
+    <tbody>
+      <tr><td><code>maths-italic-letter-after-a-number-is-no-unit</code></td><td>English</td><td>An italic 𝑁 is a variable on the first run; the characters step makes it a plain N, which a second run reads as a unit. The owner decides <span class="chip">#1082</span>.</td></tr>
+      <tr><td><code>de-a-maths-italic-letter-after-a-number-is-no-unit</code></td><td>German</td><td>The same, in German <span class="chip">#1082</span>.</td></tr>
+      <tr><td><code>units-a-caret-power-after-a-true-minus</code></td><td>English</td><td>The units step’s “per second” loses to the minus rule on the first run; a second run reads “seconds” <span class="chip">#1363</span>.</td></tr>
+    </tbody>
+  </table></div>
+  <p>These three are listed as strict xfails: tests that are expected to fail. Strict means a fix makes the test fail until its entry is removed, so a fixed exception cannot hide. Besides these, English lists 4 cases and German 2 whose utterances are cut differently on the second run.</p>
+  <details class="more"><summary>Where the lists live</summary>
+    <ul>
+      <li>English: <code>SECOND_RUN_EXCEPTIONS</code> (2) and <code>SECOND_RUN_CUT_EXCEPTIONS</code> (4) in <code>tests/unit/test_textprep_regression.py</code>, lines 26 to 54.</li>
+      <li>German: 1 and 2 in <code>tests/unit/test_textprep_regression_german.py</code>, lines 27 to 45.</li>
+      <li>The case format and the helpers <code>run_case</code>, <code>second_run</code>, <code>read_twice</code> and <code>cut_twice</code> are in <code>src/sci2audio/testing/regression.py</code>.</li>
+    </ul>
+  </details>
+</section>
+
+<section class="sec" id="reading-rules-rulings">
+  <h2>How a ruling on a reading is recorded</h2>
+  <ol class="flow">
+    <li><b>An edge case turns up</b><span>A sentence that reads wrong or unstably</span></li>
+    <li><b>Try both runs</b><span>The quick look</span><code>scripts/second_run.py</code></li>
+    <li class="now"><b>Write the case first</b><span>Printed input and expected script</span><code>tests/regression/</code></li>
+    <li><b>Change the rule</b><span>The PR shows the before and after</span></li>
+    <li class="now"><b>Record the ruling</b><span>One dated line</span><code>docs/decisions/</code></li>
+  </ol>
+  <p>A text rule changes only after its regression case exists. The case holds the printed input and the expected spoken script, and the pull request shows the diff. Regression cases are golden files, so such a pull request is labelled <code>risk:high</code>.</p>
+  <h3>One ruling, one line</h3>
+  <pre class="code"><code>2026-11-28 (#1250): a German gender suffix after a capital word stays as printed in any case and doubled ("Lehrer/Innen", "Mitarbeiter/In", "Kolleg/inn/en"), as "Lehrer/innen" does (D-816), so the rare pair "Außen/Innen" stays as printed too rather than read "und" (decided by Claude under Colin's go-ahead of 28 Nov 2026, #1229; Colin may overrule).</code></pre>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Part</th><th>In this ruling</th></tr></thead>
+    <tbody>
+      <tr><td>File name</td><td><code>docs/decisions/2026-11-28-1250.md</code>: the date and the issue</td></tr>
+      <tr><td>Date and issue</td><td>2026-11-28, #1250</td></tr>
+      <tr><td>The edge case, stated exactly</td><td>a gender suffix after a capital word, in any case and doubled</td></tr>
+      <tr><td>Examples</td><td>“Lehrer/Innen”, “Mitarbeiter/In”, “Kolleg/inn/en”, “Außen/Innen”</td></tr>
+      <tr><td>What it builds on</td><td>D-816, the slash ruling</td></tr>
+      <tr><td>Who decided</td><td>Claude under your go-ahead, which you may overrule</td></tr>
+    </tbody>
+  </table></div>
+  <p>A ruling that outlasts its pull request but is too small for an architecture decision record gets a file of its own, named <code>&lt;date&gt;-&lt;issue&gt;.md</code>. The older rulings, up to 28 Nov 2026, sit in the archive <code>docs/decisions.md</code>. There are 82 files now, and not all are about readings: some cover the interface, CI and merging, layout and the audio job.</p>
+  <h3>Recent reading rulings</h3>
+  <ol class="timeline">
+    <li><time>28 Nov 2026</time><b>#1231</b><p>Any dash between two Roman numerals after a keyword is a range: “Chapter I — V” is “Chapter 1 to 5”.</p></li>
+    <li><time>28 Nov 2026</time><b>#1237</b><p>“words/min” is a rate and stays as printed.</p></li>
+    <li><time>28 Nov 2026</time><b>#1250</b><p>German gender forms such as “Lehrer/Innen” stay as printed.</p></li>
+    <li><time>29 Nov 2026</time><b>#563</b><p>“2019 kg” reads “2,019 kilograms”, on both runs.</p></li>
+    <li><time>29 Nov 2026</time><b>#845</b><p>In a document that names a derivation, “⇒” between symbol strings reads “derives”, German “ergibt”.</p></li>
+    <li><time>29 Nov 2026</time><b>#867</b><p>A logic arrow reads its words between any operands, except where the text names the arrow.</p></li>
+    <li><time>29 Nov 2026</time><b>#1328</b><p>A statistic read by name counts by its words for the slash rule.</p></li>
+    <li><time>1 Dec 2026</time><b>#131</b><p>The order of a slash date follows the language tag’s region alone; only US and GB order a date.</p></li>
+    <li><time>1 Dec 2026</time><b>#114</b><p>en-US reads “meter”; other English tags read “metre”.</p></li>
+    <li><time>2 Dec 2026</time><b>#1516</b><p>Unread spans follow the job’s switches.</p></li>
+  </ol>
+  <aside class="callout why"><h4>Who decides</h4><p>Each file says who made the call: “ruled by Colin at triage”, “decided by Claude under Colin’s go-ahead … Colin may overrule”, or “the lead session”. 31 files say “ruled by Colin”; 48 name Claude, the agent, the lead session or the coordinator. A file can be in both groups. A ruling Claude made under your go-ahead says that you may overrule it.</p></aside>
+</section>
+
+<section class="sec" id="reading-rules-data">
+  <h2>The data it handles</h2>
+  <div class="cols">
+    <div>
+      <h3>An edit</h3>
+      <pre class="code"><code>@dataclass(frozen=True)
+class Edit:
+    span: Span
+    kind: EditKind
+    reason: str
+    step: str
+    replacement: str = ""
+    to: Span | None = None</code></pre>
+      <p>A <code>replace</code> edit needs a replacement. A <code>remove</code> edit needs a non-empty span and no replacement. Only a <code>move</code> edit has a <code>to</code>.</p>
+    </div>
+    <div>
+      <h3>A regression case</h3>
+      <pre class="code"><code>[[case]]
+id = "numeric-citations"
+audit = 2
+issue = 66
+goal = "The bracketed citation, ranges and lists included, removed with no space left before the full stop (TP-03)."
+blocks = [{ kind = "paragraph", text = "However, findings remain inconsistent [2–6, 16, 17]." }]
+expected = ["However, findings remain inconsistent."]</code></pre>
+      <p>Optional fields: <code>language</code>, <code>sections</code>, <code>switched_off</code>, <code>utterances</code>.</p>
+    </div>
+  </div>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td>The case’s name, in kebab-case (words joined by hyphens).</td></tr>
+      <tr><td><code>audit</code></td><td>The row of the English audit it comes from, or 0.</td></tr>
+      <tr><td><code>issue</code>, <code>goal</code></td><td>The issue that owns the rule, and what the rule must reach.</td></tr>
+      <tr><td><code>blocks</code></td><td>The printed input. A block may give <code>runs</code> instead of <code>text</code>, such as <code>["The effect was small.", { sup = "1" }, " It held."]</code>.</td></tr>
+      <tr><td><code>expected</code></td><td>The listening script today, one line per block that is read.</td></tr>
+      <tr><td><code>switched_off</code></td><td>Categories turned off for this case, such as <code>["citations"]</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Table entries</h3>
+  <div class="cols">
+    <div>
+      <pre class="code"><code># data/en/units.toml
+[[unit]]
+printed = ["mg"]
+singular = "milligram"
+plural = "milligrams"
+
+# data/de/units.toml
+[[unit]]
+printed = ["kg"]
+singular = "Kilogramm"
+plural = "Kilogramm"
+gender = "n"</code></pre>
+    </div>
+    <div>
+      <pre class="code"><code># data/en/abbreviations.toml
+[[abbreviation]]
+printed = ["e.g.", "e. g."]
+reads = "for example"
+before = "anything"
+
+# data/de/abbreviations.toml
+[[abbreviation]]
+printed = ["u. a.", "u.a."]
+reads = "unter anderem"
+before = "anything"
+before_year = "und andere"</code></pre>
+    </div>
+  </div>
+  <details class="more"><summary>Every field of the two tables</summary>
+    <div class="scroll"><table class="grid">
+      <thead><tr><th>Table</th><th>Fields</th></tr></thead>
+      <tbody>
+        <tr><td>Unit entry</td><td><code>printed</code>, <code>singular</code>, <code>plural</code>, <code>length</code>, <code>per_only</code>, <code>not_before_word</code>, <code>region</code>; German entries add <code>gender</code>, and one carries <code>square_after_per</code>; English <code>[[magnitude]]</code> entries use <code>reads</code></td></tr>
+        <tr><td>English <code>[words]</code></td><td>per, square, cubic, squared, cubed, approximately, about, times, <code>labels</code>, <code>articles</code></td></tr>
+        <tr><td>German <code>[words]</code></td><td>adds decimal, joined_powers, hyphen_singular, dative, accusative, label_joins and one; has no articles</td></tr>
+        <tr><td>Abbreviation entry</td><td><code>printed</code>, <code>reads</code>, <code>before</code>, sometimes <code>can_end_sentence</code>; German may add <code>exact_case</code>, <code>before_year</code>, <code>inside_citation</code>, <code>after_page</code>, <code>after_paragraph</code>, <code>after_sentence</code></td></tr>
+        <tr><td><code>before</code> values</td><td><code>anything</code>, <code>number</code>, <code>label</code>, <code>word</code>, <code>date</code>, <code>law</code>; the last two occur only in German <span class="chip">#264</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>Field use in <code>english.toml</code>: <code>utterances</code> 34, <code>sections</code> 21, <code>switched_off</code> 11, <code>language</code> 6. In <code>german.toml</code>: <code>language</code> 324, <code>utterances</code> 36, <code>sections</code> 13, <code>switched_off</code> 4.</p>
+  </details>
+</section>
+
+<section class="sec" id="reading-rules-files">
+  <h2>The files</h2>
+  <div class="scroll"><table class="grid files">
+    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr class="group"><th colspan="3">Rule modules, in <code>src/sci2audio/textprep/</code></th></tr>
+      <tr><td><code>citations.py</code></td><td class="num" data-bar="3295">3295</td><td><code>CitationStep</code>: numeric, alphanumeric-key, author-year and narrative citations, identifier brackets, edition page pairs.</td></tr>
+      <tr><td><code>numbers_de.py</code></td><td class="num" data-bar="1924">1924</td><td>German rules N-de-1 to N-de-10, plus <code>dash_run_read</code> and <code>tildes_read_after</code>, which both languages use.</td></tr>
+      <tr><td><code>footnotes.py</code></td><td class="num" data-bar="1365">1365</td><td>Footnote marks and texts, affiliation marks, the move step, superscript citations, raised numbers and exponents.</td></tr>
+      <tr><td><code>links.py</code></td><td class="num" data-bar="1320">1320</td><td><code>LinkStep</code>: removes URLs, DOIs, arXiv ids and e-mail addresses, and repairs the sentence around them.</td></tr>
+      <tr><td><code>units.py</code></td><td class="num" data-bar="1062">1062</td><td><code>UnitStep</code>: units after numbers, degrees, magnitudes (K/M/B), ≈ ~ × x µ.</td></tr>
+      <tr><td><code>numbers.py</code></td><td class="num" data-bar="974">974</td><td><code>NumbersStep</code>, English rules N1 to N10, R1, E1.</td></tr>
+      <tr><td><code>statistics.py</code></td><td class="num" data-bar="882">882</td><td><code>StatisticsStep</code> S1 to S6: operators, df, squared statistics, CI, OR, logic arrows.</td></tr>
+      <tr><td><code>notation.py</code></td><td class="num" data-bar="510">510</td><td>Shared helpers: <code>Candidate</code>, <code>pick</code>, <code>to_edits</code>, <code>fold</code>, Roman numerals, ranges, ratios, <code>squared</code>, <code>odds_ratios</code>.</td></tr>
+      <tr><td><code>abbreviations.py</code></td><td class="num" data-bar="361">361</td><td><code>AbbreviationStep</code>, driven by the abbreviation tables.</td></tr>
+      <tr><td><code>references.py</code></td><td class="num" data-bar="275">275</td><td><code>ReferenceListStep</code>: leaves the reference list out, with or without a heading.</td></tr>
+      <tr><td><code>statistics_de.py</code></td><td class="num" data-bar="273">273</td><td>German S-de-1 to S-de-6 (<code>find_statistics_de</code>).</td></tr>
+      <tr><td><code>slashes.py</code></td><td class="num" data-bar="265">265</td><td><code>SlashStep</code>: a slash between words read “and”/“und” or “or”/“oder”.</td></tr>
+      <tr class="group"><th colspan="3">Shared machinery</th></tr>
+      <tr><td><code>textprep/readings.py</code></td><td class="num" data-bar="1105">1105</td><td>What each step reads; the second-run views (<code>second_run</code>, <code>BlockView</code>).</td></tr>
+      <tr><td><code>textprep/registry.py</code></td><td class="num" data-bar="112">112</td><td>The <code>BUILT_IN_STEPS</code> order and <code>check_registry</code>.</td></tr>
+      <tr class="group"><th colspan="3">Tables, in <code>src/sci2audio/textprep/data/</code></th></tr>
+      <tr><td><code>en/units.toml</code></td><td class="num" data-bar="561">561</td><td>93 English units and 3 magnitudes.</td></tr>
+      <tr><td><code>de/units.toml</code></td><td class="num" data-bar="549">549</td><td>76 German units, each with a gender.</td></tr>
+      <tr><td><code>en/abbreviations.toml</code></td><td class="num" data-bar="212">212</td><td>37 English abbreviations.</td></tr>
+      <tr><td><code>de/abbreviations.toml</code></td><td class="num" data-bar="515">515</td><td>79 German abbreviations.</td></tr>
+      <tr class="group"><th colspan="3">Tests and tools</th></tr>
+      <tr><td><code>tests/regression/english.toml</code></td><td class="num" data-bar="5989">5989</td><td>403 English regression cases.</td></tr>
+      <tr><td><code>tests/regression/german.toml</code></td><td class="num" data-bar="5301">5301</td><td>324 German regression cases.</td></tr>
+      <tr><td><code>tests/regression/line-end-hyphens-en.toml</code></td><td class="num" data-bar="593">593</td><td>Every line-end hyphen in 7 corpus papers with its hand-checked reading, and 7 listed misses.</td></tr>
+      <tr><td><code>tests/regression/line-end-hyphens-de.toml</code></td><td class="num" data-bar="54">54</td><td>The same for 1 German paper.</td></tr>
+      <tr><td><code>src/sci2audio/testing/regression.py</code></td><td class="num" data-bar="278">278</td><td>Case format, <code>run_case</code>, <code>second_run</code>, <code>read_twice</code>, <code>cut_twice</code>.</td></tr>
+      <tr><td><code>scripts/second_run.py</code></td><td class="num" data-bar="49">49</td><td>Compares a text’s first and second run from the command line.</td></tr>
+    </tbody>
+  </table></div>
+  <p>The sentence sets in <code>tests/sentences/</code> (9 files, 968 lines) sit beside the regression cases. They pin where sentences start, not how they are read <span class="chip">D-715</span> <span class="chip">D-719</span>.</p>
+  <details class="more"><summary>Where the work went: commits per rule module</summary>
+    <ul class="bars" data-unit="commits">
+      <li data-v="45"><span>citations</span></li>
+      <li data-v="37"><span>units</span></li>
+      <li data-v="36"><span>numbers</span></li>
+      <li data-v="36"><span>numbers_de</span></li>
+      <li data-v="30"><span>statistics</span></li>
+      <li data-v="21"><span>notation</span></li>
+      <li data-v="17"><span>footnotes</span></li>
+      <li data-v="17"><span>links</span></li>
+      <li data-v="16"><span>abbreviations</span></li>
+      <li data-v="10"><span>statistics_de</span></li>
+      <li data-v="5"><span>references</span></li>
+      <li data-v="4"><span>slashes</span></li>
+    </ul>
+    <p>The issues with the most English cases are <span class="chip">#66</span> citations and links (43), <span class="chip">#68</span> units and abbreviations (29) and <span class="chip">#67</span> numbers and statistics (20). In German: <span class="chip">#113</span> units and abbreviations (30) and <span class="chip">#130</span> numbers and statistics (16).</p>
+  </details>
+</section>
+
+<section class="sec" id="reading-rules-decisions">
+  <h2>Decisions and their reasons</h2>
+  <dl class="decisions">
+    <dt><span class="chip">D-57</span> Faithful text</dt>
+    <dd>Steps propose marked edits, never silent rewrites, and each step reads the printed text. The archive titles it “Text preparation as plugins”.</dd>
+    <dt><span class="chip">D-54</span> <span class="chip">D-176</span> Ordinary numbers stay digits</dt>
+    <dd>misaki reads them well; rules act only where it fails.</dd>
+    <dt><span class="chip">D-577</span> The second run</dt>
+    <dd>Output must be stable when the steps run again over it, and every regression case checks this. In the archive, D-577 is the plan for fixing the English second-run issues; the code uses it as the name of the guarantee.</dd>
+    <dt><span class="chip">D-150</span> Characters and hyphenation run last</dt>
+    <dd>So the rules before them see the printed forms, such as ligatures and maths letters.</dd>
+    <dt><span class="chip">D-190</span> Statistics before numbers</dt>
+    <dd>The statistics step runs before the numbers step, so it sees a statistic such as <q class="paper">t(34)</q> first.</dd>
+    <dt><span class="chip">D-171</span> to <span class="chip">D-175</span> Citations</dt>
+    <dd>What a citation is; removed as an aside, read where the sentence needs it; every edit names what it removes. Links are D-167 to D-170.</dd>
+    <dt><span class="chip">D-182</span> to <span class="chip">D-189</span> Numbers</dt>
+    <dd>Four-digit counts, ranges, trailing zeros, Roman numerals, ratios and fractions, powers, ISO dates, grouped digits. German decimals and years are D-478 and D-479.</dd>
+    <dt><span class="chip">D-177</span> to <span class="chip">D-181</span> Statistics</dt>
+    <dd>D-178 splits the symbols between #67 and #68. German brackets for degrees of freedom are D-477.</dd>
+    <dt><span class="chip">D-236</span> to <span class="chip">D-242</span> Units</dt>
+    <dd>D-238 makes British spelling the default.</dd>
+    <dt><span class="chip">D-227</span> to <span class="chip">D-235</span> Abbreviations</dt>
+    <dd>D-234 keeps the full stop at a sentence end; D-231 and D-232 leave “et al.” and “Dr.” alone.</dd>
+    <dt><span class="chip">D-142</span> <span class="chip">D-558</span> <span class="chip">D-146</span> <span class="chip">D-646</span> Footnotes and the reference list</dt>
+    <dd>Footnote categories and placement; the reference list left out, with and without a heading.</dd>
+    <dt><span class="chip">D-812</span> <span class="chip">D-816</span> Newer rulings</dt>
+    <dd>Edition page pairs, and slashes.</dd>
+  </dl>
+</section>
+
+<section class="sec" id="reading-rules-traps">
+  <h2>Easy to get wrong</h2>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>You might expect</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>Every number is spelled out.</td><td>Most stay digits on purpose; <q class="paper">In 2019 studies used the 2019 guidelines</q> comes out unchanged.</td></tr>
+      <tr><td>“1.00” and “.050” are treated alike.</td><td><q class="paper">1.00</q> becomes “1 point 0 0”; <q class="paper">.050</q>, without a leading digit, stays.</td></tr>
+      <tr><td>“et al.” is spelled out.</td><td>It stays, because misaki already reads it.</td></tr>
+      <tr><td>Citations always go.</td><td>Where the sentence needs one it is read: “Wie in Quelle 12 gezeigt”.</td></tr>
+      <tr><td>A page pair is read by default.</td><td>After an edition signal, with Citations on (the default), it is removed like a citation. It is read only with Citations off. Without an edition signal it is no page reference and stays as printed.</td></tr>
+      <tr><td>The voice’s accent sets the date order and the spelling.</td><td>The language tag’s region does; plain <code>en</code> leaves <q class="paper">03/12/2019</q> as printed.</td></tr>
+      <tr><td>German reasons are in German.</td><td>Reasons are always in English, even in a German job.</td></tr>
+      <tr><td>The sentence sets test readings.</td><td>They test where sentences start, and every listed error must still happen: a fix must also remove its entry.</td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>Rules depend on each other through readings. Change what one step says, and another step that counts on those words can change its reading too, on the first run or the second. Try both runs with <code>scripts/second_run.py</code> before trusting a change.</p></aside>
+</section>
+
+<section class="sec" id="reading-rules-check">
+  <h2>Check yourself</h2>
+  <details class="check"><summary>Why does the slash step run after the units step?</summary><p>Because the units step reads a slash of its own: <q class="paper">km/h</q> is “kilometres per hour”. If the slash rule ran first it could read that slash as “and”. The slash step comes after every step that reads a slash (#653).</p></details>
+  <details class="check"><summary>What happens to “(153/150)” in a job with Citations on?</summary><p>It depends on the rest of the document. If it carries an edition signal such as “(1988/2019)”, the pair is a page reference and is removed like a citation; it would be read “(page 153, or 150)” only with Citations switched off. Without an edition signal, the pair is not a page reference at all and stays as printed.</p></details>
+  <details class="check"><summary>Why does “1.00” become “1 point 0 0” when most numbers stay digits?</summary><p>misaki drops trailing zeros, and the zeros carry the precision. The rules step in only where the voice fails (D-184, D-54).</p></details>
+  <details class="check"><summary>What would go wrong if a rule read another step’s output instead of the printed text?</summary><p>Every edit is a marked change to the printed text, and its reason quotes the printed form (D-57). A step reading another step’s words would no longer be marking the printed text. So each step reads the printed text, minus the unread spans, and asks <code>readings.py</code> when it must know what another step will say (#1107).</p></details>
+  <details class="check"><summary>A new rule passes its regression case but the second-run test fails. What does that tell you?</summary><p>The rule’s output, read as if printed, is read differently a second time. The reading is not stable, so the rule must be changed, or the owner rules on it and the case is listed as a strict xfail.</p></details>
+  <details class="check"><summary>You fix one of the three known second-run exceptions. Why does a test go red?</summary><p>The exceptions are strict xfails. A test that was expected to fail now passes, which strict mode treats as a failure, so the entry must be removed from the list.</p></details>
+  <details class="check"><summary>Why is “u. a.” read two ways in German?</summary><p>After a name and before a year it means “and others” (“Müller und andere”); elsewhere it means “among other things” (“unter anderem”). The table entry carries both readings.</p></details>
+  <details class="check"><summary>Where would you record that a new edge case should stay as printed?</summary><p>As one dated line in <code>docs/decisions/&lt;date&gt;-&lt;issue&gt;.md</code>, in the same pull request that adds the regression case and the rule change.</p></details>
+</section>
+
+<section class="sec" id="reading-rules-words">
+  <h2>Words used here</h2>
+  <dl class="terms">
+    <dt>Reading rule</dt><dd>A text step that finds printed text a voice reads badly or that adds nothing when heard, and proposes an edit for it.</dd>
+    <dt>Edit</dt><dd>A proposed change to the spoken text: remove, replace, pause, ask or move, with a reason and a step id.</dd>
+    <dt>Candidate</dt><dd>What one rule proposes inside a step: a span, a replacement and a reason, before it becomes an edit.</dd>
+    <dt>Reading</dt><dd>What the built-in steps say for a span of printed text in one language.</dd>
+    <dt>Unread span</dt><dd>Printed text a step removes, such as a link or a citation, so a second run no longer sees it.</dd>
+    <dt>Second run</dt><dd>Running the steps again over the listening script as if it were printed; a reading is stable when the words stay the same.</dd>
+    <dt>Regression case</dt><dd>A printed input and the listening script expected for it, kept in <code>english.toml</code> or <code>german.toml</code>.</dd>
+    <dt>Strict xfail</dt><dd>A test expected to fail that turns red when it starts passing, so a fixed exception cannot hide.</dd>
+    <dt>misaki</dt><dd>The English front end of the voice, which turns letters into sounds.</dd>
+    <dt>Label words</dt><dd>Words such as “Figure”, “Table” or “Kapitel” that make the next number a label, so no unit is read after it.</dd>
+    <dt>Roman-numeral keyword</dt><dd>A word such as “Phase” or “Kapitel” after which a Roman numeral is read as a number.</dd>
+    <dt>Fold</dt><dd>Mapping maths letters to plain letters without changing the text’s length, so rules find both forms.</dd>
+    <dt>Edition signal</dt><dd>A bracket such as “(1988/2019)” showing that a document cites two editions, which makes “(153/150)” a page pair.</dd>
+    <dt>Superscript citation</dt><dd>A raised number naming an entry of a reference list numbered without a gap; read as a citation, not a footnote mark.</dd>
+    <dt>Decision file</dt><dd>One dated line in <code>docs/decisions/</code> recording a ruling, named by its date and issue.</dd>
+  </dl>
+</section>
