@@ -651,6 +651,7 @@ PHASE_TEXT = {
     Phase.READING: "Reading the file",
     Phase.LAYOUT: "Finding the reading order",
     Phase.TEXT_STEPS: "Preparing the text",
+    Phase.CHOOSING: "Deciding unsure spots with AI",
     Phase.LOADING_VOICE: "Loading the voice",
     Phase.SPEAKING: "Speaking",
     Phase.ENCODING: "Writing the audio files",

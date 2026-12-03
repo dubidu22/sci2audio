@@ -575,6 +575,7 @@ not_stopped = "Die Stimme hat nicht innerhalb von zwei Minuten angehalten, darum
 reading = "die Datei wird gelesen"
 layout = "der Text wird gesucht"
 text-steps = "der Text wird vorbereitet"
+choosing = "die KI entscheidet unsichere Stellen"
 writing = "die Dateien werden geschrieben"
 loading-voice = "die Stimme wird geladen"
 speaking = "es wird gesprochen"

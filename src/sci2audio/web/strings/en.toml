@@ -570,6 +570,7 @@ not_stopped = "The voice did not stop within two minutes, so nothing was deleted
 reading = "reading the file"
 layout = "finding the text"
 text-steps = "preparing the text"
+choosing = "deciding unsure spots with AI"
 writing = "writing the files"
 loading-voice = "loading the voice"
 speaking = "speaking"

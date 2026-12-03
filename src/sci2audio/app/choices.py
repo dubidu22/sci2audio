@@ -18,10 +18,11 @@ from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
 
-from sci2audio.app.chooser import REFUSED
+from sci2audio.app.chooser import REFUSED, Chooser
 from sci2audio.app.cost import Usage
 from sci2audio.app.files import write_text_atomically
 from sci2audio.app.prompt import SCHEMA
+from sci2audio.app.settings import JobSettings
 
 CHOICES_FILE = "choices.json"
 FORMAT = "sci2audio-choices"
@@ -30,6 +31,15 @@ _ANSWERS = frozenset(
     [*SCHEMA["properties"]["answers"]["items"]["properties"]["choice"]["enum"], REFUSED]
 )
 _COUNTS = tuple(asdict(Usage()))
+
+
+def stored_only(settings: JobSettings, work: Path) -> Chooser | None:
+    """The chooser of a job that sends no request: it takes the answers stored in the work
+    folder and never writes there, so it needs no lock. None when the job has the AI
+    chooser off."""
+    if not settings.ai:
+        return None
+    return Chooser(settings.ai_model, ChoiceFile(work / CHOICES_FILE))
 
 
 class ChoiceFile:

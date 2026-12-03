@@ -332,11 +332,20 @@ def settle(chooser: Chooser, found: Found, blocks: Callable[[int], bool] | None 
     stopped = ""
     if plan.batches:
         stopped = "no-key" if decider is None else "no-limit" if limit is None else ""
+    budget = None
+    if plan.batches and decider is not None and limit is not None:
+        budget = Budget(limit, plan.spending.spent_before)
+        # known before anything is told, so that the first figures told say whether a
+        # request follows: a job shows its choosing phase by them
+        first = plan.batches[0]
+        if chooser.cancel is not None and chooser.cancel.is_set():
+            stopped = _CANCELLED
+        elif not budget.allows(worst_case(request_bytes(first), len(first), model)):
+            stopped = "limit"
     spending = replace(plan.spending, limit=limit, stopped=stopped)
     told = _tell(chooser, spending)
     failed: set[str] = set()
-    if plan.batches and decider is not None and limit is not None:
-        budget = Budget(limit, spending.spent_before)
+    if decider is not None and budget is not None:
         # a batch, and whether a refusal may still split it
         queue = deque((batch, len(batch) > 1) for batch in plan.batches)
         while queue and not stopped:

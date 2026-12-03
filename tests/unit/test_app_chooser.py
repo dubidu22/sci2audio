@@ -204,6 +204,24 @@ def test_a_limit_below_the_first_requests_worst_case_sends_nothing() -> None:
     assert store.puts == []
 
 
+def test_the_first_figures_told_say_whether_a_request_follows() -> None:
+    def first(limit: Any, decider: Any = None, cancel: Any = None) -> Spending:
+        told: list[Spending] = []
+        decider = FakeDecider("b") if decider is None else decider
+        made = chooser(decider, limit, tell=told.append, cancel=cancel)
+        prepare_script(one_spot(), AI, STEPS, chooser=made)
+        assert told[0].requests_done == 0
+        assert len(told) == 1 + len(decider.calls)
+        return told[0]
+
+    assert first(1.0).stopped == ""
+    assert first(0.0001).stopped == "limit"
+    assert first(None).stopped == "no-limit"
+    cancelled = threading.Event()
+    cancelled.set()
+    assert first(1.0, cancel=cancelled).stopped == "cancelled"
+
+
 def test_without_a_decider_the_rules_decide() -> None:
     result = prepare_script(one_spot(), AI, STEPS, chooser=chooser(None))
     assert done(result).spending.stopped == "no-key"

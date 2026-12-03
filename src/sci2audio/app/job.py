@@ -25,6 +25,7 @@ from typing import Any
 
 from sci2audio import __version__
 from sci2audio.app.chapters import resolved
+from sci2audio.app.choices import stored_only
 from sci2audio.app.files import write_text_atomically, write_texts
 from sci2audio.app.report import (
     Report,
@@ -78,6 +79,7 @@ class Phase(StrEnum):
     READING = "reading"  # extraction
     LAYOUT = "layout"
     TEXT_STEPS = "text-steps"  # the steps, chapters and cutting into utterances
+    CHOOSING = "choosing"  # audio job: a decider is asked about doubts (#1645); only then
     LOADING_VOICE = "loading-voice"  # audio job: the voice model loads (skipped if all cached)
     SPEAKING = "speaking"  # audio job: the voice speaks the chunks not yet in the cache
     ENCODING = "encoding"  # audio job: output writes the MP3s, the M4B and the read-along
@@ -238,8 +240,13 @@ def run_script_job(
     settings = resolved(settings, document)
 
     report(Phase.TEXT_STEPS)
-    result = prepare_script(document, settings, steps, max_chars)
-    job_report = build_report(result, record_form(settings))
+    # the script job sends no request (#1645): it shows what the stored answers give and
+    # what asking about the rest would cost
+    chooser = stored_only(settings, work)
+    result = prepare_script(document, settings, steps, max_chars, chooser=chooser)
+    job_report = build_report(
+        result, record_form(settings), store=None if chooser is None else chooser.store
+    )
 
     report(Phase.WRITING)
     files = _write(source, files, result, job_report, settings, (overwrite, finish))

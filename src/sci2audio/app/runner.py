@@ -16,6 +16,7 @@ from pathlib import Path
 
 from sci2audio.app.audio import AudioJob, AudioProgress, finished_audiobook, run_audio_job
 from sci2audio.app.book import BookProgress, BuiltBook, build_book
+from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.job import JobBusyError, Phase, ScriptJob, run_script_job
 from sci2audio.app.settings import JobSettings
 from sci2audio.app.voice import VoiceSource
@@ -96,6 +97,7 @@ class JobRunner:
         cancel: threading.Event | None = None,
         steps: Sequence[TextStep] | None = None,
         max_chars: int = DEFAULT_MAX_CHARS,
+        decider: DeciderSource | None = None,
     ) -> AudioJob:
         """`run_audio_job` on this runner; JobBusyError if a job is running on it. A job
         that keeps the settings the project's chapters were made with (#726) is given every
@@ -114,6 +116,7 @@ class JobRunner:
                 cancel=cancel,
                 steps=chosen if keep_settings else self.steps_for(settings, steps),
                 max_chars=max_chars,
+                decider=decider,
             )
 
     def finished_audio(
