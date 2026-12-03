@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import subprocess
 import sys
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import anthropic
@@ -382,6 +385,73 @@ def test_the_module_loads_without_the_client_library() -> None:
     ]
     assert not [name for name in top if name and name.split(".")[0] in {"anthropic", "httpx2"}]
     assert "pydantic" not in Path(claude.__file__).read_text(encoding="utf-8")
+
+
+# What a person who never turned the chooser on runs, with a key set on the computer: the
+# pages, a script job and an audio job of the server, and the command line. A process of
+# its own, because this test file has loaded the client library itself.
+_CHOOSER_OFF = """
+import sys
+from pathlib import Path
+
+from audio_fakes import FakeVoice
+from web_helpers import ORIGIN, _socketpair_allowed, browser, make_config, wait
+
+from sci2audio import cli
+from sci2audio.app.claude import KEY_VARIABLE, claude_source
+from sci2audio.testing.text_steps import no_network
+from sci2audio.web import create_app
+
+folder = Path(sys.argv[1])
+text = "# Alpha\\n\\nWe met again (Summer, 2019) at the lake. It was warm.\\n"
+book = folder / "book.md"
+book.write_text(text, encoding="utf-8")
+with no_network() as attempts, _socketpair_allowed():
+    config = make_config(folder)
+    voice = FakeVoice()
+    source = claude_source({KEY_VARIABLE: sys.argv[2]})
+    app = create_app(config, voice=lambda models_dir: voice.source(), decider=source)
+    client = browser(app, config)
+    client.headers["Origin"] = ORIGIN
+    settings = client.get("/api/v1/settings").json()
+    assert settings["settings"]["ai"] is False, settings
+    assert settings["ai"]["available"] is True, settings
+    sent = {"file": ("book.md", text.encode(), "text/markdown")}
+    document = client.post("/api/v1/documents", files=sent).json()["id"]
+    for kind in ("script", "audio"):
+        body = {"kind": kind, "document": document, "settings": {"language": "en"}}
+        started = client.post("/api/v1/jobs", json=body)
+        assert started.status_code == 202, started.text
+        assert wait(client, started.json()["id"])["state"] == "done", kind
+    for page in ("/", "/settings", "/privacy", f"/documents/{document}"):
+        assert client.get(page).status_code == 200, page
+    out, work = str(folder / "cli"), str(folder / "cli-work")
+    command = ["script", str(book), "-o", out, "--work-folder", work, "--language", "en", "-q"]
+    told = cli.main(command)
+    assert told == 0, told
+assert attempts == [], attempts
+loaded = sorted(name for name in sys.modules if name.split(".")[0] == "anthropic")
+assert loaded == [], loaded[:5]
+"""
+
+
+def test_with_the_chooser_off_nothing_loads_the_client_library(tmp_path: Path) -> None:
+    """The promise of ADR 0002 for everyone who leaves the chooser off: also with a key
+    set and the library installed, no page, job or command loads the library, so no
+    client is made and nothing of it runs."""
+    environment = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join(entry for entry in sys.path if entry),
+        "ANTHROPIC_API_KEY": KEY,
+    }
+    ran = subprocess.run(
+        [sys.executable, "-c", _CHOOSER_OFF, str(tmp_path), KEY],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert ran.returncode == 0, ran.stderr[-2000:]
 
 
 # --- the key shows nowhere -----------------------------------------------------------------

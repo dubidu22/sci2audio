@@ -22,6 +22,7 @@ header. The key is kept out of every `repr`.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from importlib.util import find_spec
 from typing import Any
 
 from sci2audio.app import prompt
@@ -44,8 +45,8 @@ _ENDED = "end_turn"
 
 def claude_source(environ: Mapping[str, str]) -> DeciderSource:
     """The source of Claude deciders for the key in `environ`, the process's environment
-    at the entry points. It is available when a key is set and the client library can be
-    loaded."""
+    at the entry points. It is available when a key is set and the client library is
+    installed."""
     key = environ.get(KEY_VARIABLE, "").strip()
 
     def make(model: str) -> ClaudeDecider:
@@ -60,11 +61,13 @@ def claude_source(environ: Mapping[str, str]) -> DeciderSource:
 
 
 def _library_loads() -> bool:
+    # Looked for, not loaded: the Settings page asks this for a person who has the chooser
+    # off, and for them no code of the library may run. An install that is there but
+    # broken shows at the first request, as a reply that failed.
     try:
-        import anthropic  # noqa: F401
-    except Exception:  # a missing or broken install alike: the rules decide
+        return find_spec("anthropic") is not None
+    except Exception:
         return False
-    return True
 
 
 class ClaudeDecider:
