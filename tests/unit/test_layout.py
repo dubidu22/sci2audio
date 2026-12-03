@@ -1266,16 +1266,16 @@ def numbered_pages(numbers: list[int], y: float = 40, white: float = 20) -> Cont
     st.floats(5, 60),
     st.floats(10, 40),
 )
+# #1662: pages 1 and 4 share one offset from the page and pages 2 and 3 another, so each
+# line found its number on one more page and the two pairs lent each other their pages
+@example([131, 1, 2, 134], 40.0, 20.0)
+@example([5, 1, 2, 8], 40.0, 20.0)
 def test_a_body_size_edge_line_that_differs_on_every_page_is_never_a_running_head(
     numbers: list[int], y: float, white: float
 ) -> None:
     """#33: whatever its height and the white below it, a body-size line whose text changes
     from page to page is text (D-322)."""
-    pages = [
-        [line(f"Algorithm {k}", LEFT, y, 300), *column(f"p{n}-", LEFT, RIGHT, y + 10 + white, 20)]
-        for n, k in enumerate(numbers)
-    ]
-    assert head_roles(build_document(content(*pages))) == []
+    assert head_roles(build_document(numbered_pages(numbers, y, white))) == []
 
 
 @given(contents())
