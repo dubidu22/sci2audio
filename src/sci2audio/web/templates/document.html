@@ -18,7 +18,7 @@
 {% if failed %}
 <div class="callout bad">{{ icon('alert', 'l') }}<div><p class="error" id="analysis-error">{{ t('document.analysis_failed', reason=failed.reason) }}{% if failed.details %} {{ t('common.details') }} <span lang="en">{{ failed.details }}</span>{% endif %}</p></div></div>
 {% endif %}
-{% if folder_gone %}<div class="callout warn" id="not-found">{{ icon('alert', 'l') }}<div><p>{{ folder_gone_text(folder_gone) }}</p></div></div>{% endif %}
+{%- if folder_gone %}<div class="callout warn" id="not-found">{{ icon('alert', 'l') }}<div><p>{{ folder_gone_text(folder_gone) }}</p></div></div>{% endif %}
 
 <section class="step" aria-labelledby="step-check">
 <header><h2 id="step-check" tabindex="-1"><span class="n">1</span> {{ t('document.step_check') }}</h2></header>

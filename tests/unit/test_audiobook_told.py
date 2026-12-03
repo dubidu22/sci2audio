@@ -47,7 +47,9 @@ from audiobook_builder import (
 from web_helpers import offline as offline
 
 import sci2audio.web
+from sci2audio.web.pages import shown_path
 from sci2audio.web.player import RECORD
+from sci2audio.web.project import PROJECT
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -581,25 +583,67 @@ def test_saying_it_writes_moves_and_deletes_nothing(bench: Bench, key: str) -> N
     assert not book.folder.exists()
 
 
-def test_with_no_folder_recorded_the_message_names_none(bench: Bench, key: str) -> None:
-    """The web's record of where the audiobook went (D-295) deleted too: the project's own
-    folder, where it was made (D-749), is looked in first and is not there either, so the
-    pages say so without naming a folder."""
+@pytest.mark.parametrize("record", ["missing", "broken", "relative"])
+def test_with_the_webs_record_unusable_the_project_folder_is_named(
+    bench: Bench, key: str, record: str
+) -> None:
+    """The web's record of where the audiobook went reads as none when it is missing,
+    broken or names a relative folder: the project's own folder, where the audio job made
+    the audiobook, is the folder judged, so it is the one named."""
+    book = finished(bench, key)
+    move_folder(book)
+    path = book.work / RECORD
+    if record == "missing":
+        path.unlink()
+    elif record == "broken":
+        path.write_text("{", encoding="utf-8")
+    else:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        path.write_text(json.dumps({**data, "folder": "relative/folder"}), encoding="utf-8")
+    assert said_of_the_files(bench, key, "en") == (NOT_FOUND, NOT_FOUND)
+    assert said_of_the_files(bench, key, "de") == (NOT_FOUND_DE, NOT_FOUND_DE)
+
+
+def test_with_no_folder_known_where_it_was_made_the_pages_say_what_they_said(
+    bench: Bench, key: str
+) -> None:
+    """Neither the web's record nor the project's names a folder: only the saved and the
+    default output folder are looked in, and neither says where the audiobook was made,
+    so none is called that. Listen names the folder it looked in first, as it did, and
+    Prepare adds nothing."""
     book = finished(bench, key)
     move_folder(book)
     (book.work / RECORD).unlink()
-    unnamed = f"The audiobook files were not found where they were made. {MOVE_BACK}"
-    assert said_of_the_files(bench, key, "en") == (unnamed, unnamed)
-    unnamed_de = NOT_FOUND_DE.replace(": <root>/out/paper ", ". ")
-    assert said_of_the_files(bench, key, "de") == (unnamed_de, unnamed_de)
+    (book.work / PROJECT).unlink()
+    assert said_of_the_files(bench, key, "en") == (
+        "",
+        "The audiobook files are no longer in <root>/out. Make the audiobook again.",
+    )
+
+
+# characters a path may hold that show nothing where they stand: zero-width space, non-joiner
+# and joiner, the byte order mark, word joiner, soft hyphen, line and paragraph separator, a
+# tag character
+UNSEEN = (
+    "\u200b",
+    "\u200c",
+    "\u200d",
+    "\ufeff",
+    "\u2060",
+    "\u00ad",
+    "\u2028",
+    "\u2029",
+    "\U000e0041",
+)
 
 
 def test_a_path_is_shown_as_it_is_written_and_never_as_markup(tmp_path: Path) -> None:
     """The folder named is the person's own path: its characters are escaped, it is set
     apart left to right whatever letters it holds (`dir`), and a control character shows
-    as its picture rather than moving or hiding the rest. Windows refuses `<`, `"` and
-    control characters in a name."""
-    odd = "folders & \u202eright to left \u05e9\u05dc\u05d5\u05dd"
+    as its picture rather than moving or hiding the rest; a character that shows nothing
+    or moves the lines around it (a format character, a line or paragraph separator) shows
+    as U+FFFD. Windows refuses `<`, `"` and control characters in a name."""
+    odd = f"folders & \u202eright to left \u05e9\u05dc\u05d5\u05dd {''.join(UNSEEN)}"
     if os.name != "nt":
         odd += ' <b>"x"</b> \x07'
     bench = Bench(tmp_path / odd)
@@ -609,16 +653,24 @@ def test_a_path_is_shown_as_it_is_written_and_never_as_markup(tmp_path: Path) ->
     for url in (f"/documents/{key}", f"/documents/{key}/listen"):
         page = bench.client.get(url).text
         shown = _found(r'<code class="path" dir="ltr">(.*?)</code>', page)
-        expected = str(book.folder).replace("\u202e", "\ufffd").replace("\x07", "\u2407")
+        expected = str(book.folder).replace("\x07", "\u2407")
+        for unseen in ("\u202e", *UNSEEN):
+            expected = expected.replace(unseen, "\ufffd")
         assert html.unescape(shown) == expected
-        for raw in ("<b>", "\u202e", "\x07"):
+        for raw in ("<b>", "\u202e", "\x07", *UNSEEN):
             assert raw not in shown
 
 
+def test_a_name_the_file_system_could_not_decode_is_shown_and_sent() -> None:
+    """A byte the file system's encoding can't decode comes back as a lone surrogate, which
+    no page can send as UTF-8; C1 controls and DEL show as visible signs too."""
+    assert shown_path("/out/a\udc80b\x85c\x7f") == "/out/a\ufffdb\ufffdc\u2421"
+
+
 def test_files_deleted_in_a_folder_still_there_keep_their_message(bench: Bench, key: str) -> None:
-    """Only a folder that is not there any more is the ruled case: with the folder still
-    there and every file in it gone, the pages say what they said before (#1295 is where
-    that message is ruled), and Prepare adds nothing."""
+    """With the folder still there and every file in it gone, nothing was moved: the files
+    were deleted, so moving a folder back would not help and the pages say what they said
+    before; Prepare adds nothing."""
     remove_every_file(finished(bench, key))
     assert said_of_the_files(bench, key, "en") == ("", FILES_GONE)
 

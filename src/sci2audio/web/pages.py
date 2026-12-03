@@ -15,6 +15,7 @@ import math
 import os
 import re
 import stat
+import unicodedata
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -1459,35 +1460,32 @@ def _resume(view: Any, position: Position) -> dict[str, Any]:
     }
 
 
-# A path is the person's own text: a control character would hide or move what follows it,
-# and a bidirectional formatting character would reorder it, so the folder they look for
-# would read as another. A C0 control shows as its picture (U+2400 on), DEL as U+2421, any
-# other control or formatting character of that kind as U+FFFD.
-_SHOWN_IN_PATH = {
-    **{code: 0x2400 + code for code in range(0x20)},
-    0x7F: 0x2421,
-    **{code: 0xFFFD for code in range(0x80, 0xA0)},
-    **{
-        code: 0xFFFD
-        for code in (0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A))
-    },
-}
+def _shown_character(character: str) -> str:
+    category = unicodedata.category(character)
+    if category == "Cc":
+        code = ord(character)
+        if code < 0x20:
+            return chr(0x2400 + code)
+        return "\u2421" if code == 0x7F else "\ufffd"
+    # a format character (a bidirectional control, a zero-width one, a soft hyphen, a tag)
+    # shows nothing or reorders what follows; a line or paragraph separator breaks the line;
+    # a lone surrogate, from a name the file system's encoding can't decode, can't be sent
+    return "\ufffd" if category in ("Cf", "Zl", "Zp", "Cs") else character
 
 
 def shown_path(path: str) -> str:
-    """`path` as a page shows it: every character as written but the control and
-    bidirectional formatting characters, each of them shown by a visible sign."""
-    return path.translate(_SHOWN_IN_PATH)
+    """`path` as a page shows it: every character as written but those that would hide,
+    move or reorder what follows, so the folder the person looks for can't read as another.
+    A C0 control shows as its picture (U+2400 on), DEL as U+2421; any other control, format
+    character, line or paragraph separator or lone surrogate as U+FFFD."""
+    return "".join(_shown_character(character) for character in path)
 
 
-def _folder_gone(book: Audiobook) -> dict[str, Any] | None:
-    """What the Prepare and Listen pages say of an audiobook whose folder is gone (#1531):
-    the folder it was made in, as recorded and shown (`shown_path`); None as `folder`
-    while no folder is recorded. None while the folder is not gone."""
-    if not book.folder_gone:
-        return None
-    folder = book.recorded_folder
-    return {"folder": None if folder is None else shown_path(str(folder))}
+def _folder_gone(book: Audiobook) -> str | None:
+    """The folder the Prepare and Listen pages name for an audiobook whose folder is gone,
+    as shown (`shown_path`); None while it is not gone (`Audiobook.gone_from`)."""
+    folder = book.gone_from
+    return None if folder is None else shown_path(str(folder))
 
 
 def _listening(book: Audiobook) -> Listening:

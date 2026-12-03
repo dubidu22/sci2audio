@@ -381,7 +381,6 @@ missing = "The audiobook files are no longer in {folder}. Make the audiobook aga
 chapters_missing = "Some chapters' files are no longer in {folder}. Generate them again to listen to the audiobook."  # #1244
 changed = "The files in {folder} now belong to another audiobook. Make the audiobook again."
 not_found = "The audiobook files were not found where they were made:"  # the folder follows (#1531)
-not_found_unnamed = "The audiobook files were not found where they were made."
 not_found_back = "If you moved or renamed their folder, move or rename it back to listen to the audiobook again. Otherwise make the audiobook again."
 mismatch = "The read-along file does not fit this document. Make the audiobook again."
 broken = "The record of this audiobook can't be read. Make the audiobook again."

@@ -124,16 +124,22 @@ class Audiobook(app.Audiobook):
         return self._web.recorded_folder
 
     @cached_property
-    def folder_gone(self) -> bool:
-        """Whether the audiobook's files are found in none of the candidate folders because
-        the folder they were made in is not there any more: moved, renamed or deleted
-        (#1531, ruled "say it, do not relocate"). Its state is "recorded but nothing plays",
-        no read-along file of another audiobook stands in its place, no audio job of it
-        runs, and the folder it was made in is no folder now: the recorded folder, else the
-        project's own newest folder (D-749). With neither, where it was made is not known,
-        and the saved or default output folder is no answer to that. A folder still there
-        whose files were deleted keeps its own message (#1295), and an audiobook the
-        command line made is looked for in the one folder the person gave (#154)."""
+    def gone_from(self) -> Path | None:
+        """The folder the audiobook was made in, while its files are found in none of the
+        candidate folders because that folder is not there any more (moved, renamed or
+        deleted); else None. The person moves it back or makes the audiobook again: nothing
+        is looked for anywhere else, as a folder found by searching could hold files the
+        person never meant for this document.
+
+        It is the recorded folder, else the project's own newest folder, where the audio
+        job makes the audiobook; with neither, where it was made is not known, and the
+        saved or default output folder does not say it. The state is "recorded but nothing
+        plays" and no read-along file of another audiobook stands in its place, which has a
+        message of its own. While an audio job of the document runs, it is being made
+        again. A folder still there whose files are gone keeps the missing-files message:
+        nothing was moved, the files were deleted, so moving a folder back would not help.
+        An audiobook the command line made is looked for only in the folder the person gave
+        it and keeps its message too."""
         cause = self.cause
         if (
             self.outside
@@ -142,9 +148,9 @@ class Audiobook(app.Audiobook):
             or cause is None
             or cause.key != app.MISSING
         ):
-            return False
+            return None
         made_in = self.recorded_folder or next(iter(self._web.own_folders), None)
-        return made_in is not None and not os.path.isdir(made_in)
+        return None if made_in is None or os.path.isdir(made_in) else made_in
 
 
 def stamp_of(book: Audiobook) -> str:
