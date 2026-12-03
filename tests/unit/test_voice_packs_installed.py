@@ -28,7 +28,7 @@ from web_helpers import (
     wait,
 )
 
-from sci2audio.app import JobSettings, VoiceSource, kokoro_voice, save_settings
+from sci2audio.app import JobSettings, VoiceSource, kokoro_voice, load_settings, save_settings
 from sci2audio.voices import (
     VOICES,
     EngineConfig,
@@ -345,3 +345,85 @@ def test_the_prepare_page_asks_the_servers_voice_source(tmp_path: Path) -> None:
     assert chosen_voice(page.show("af_heart", "en-US")) == "af_heart"
     assert chosen_voice(page.show("dm_thorsten", "en")) == "bm_george"
     assert chosen_voice(page.show("", "de")) == "af_heart"  # the source speaks no German
+
+
+# A saved voice the voice table does not know (#1625): a settings file written by hand or
+# by an older version. Names are matched as they are written, so "AF_HEART" is unknown too.
+UNKNOWN_VOICES = ("gone", "AF_HEART")
+NO_DEFAULT_VOICE = ("fr", "deu", "zh-Hans-CN")  # languages the voice source has no voice for
+
+
+def save_by_hand(file: Path, voice: str) -> str:
+    """The settings file as a person's editor leaves it, and its text."""
+    text = json.dumps({"version": 1, "voice": voice})
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text, encoding="utf-8")
+    return text
+
+
+def test_the_prepare_page_answers_for_a_saved_voice_the_voice_table_does_not_know(
+    tmp_path: Path,
+) -> None:
+    page = PreparePage(tmp_path)
+    for saved in UNKNOWN_VOICES:
+        for language in NO_DEFAULT_VOICE:
+            assert chosen_voice(page.show(saved, language)) == "af_heart", (saved, language)
+
+
+def test_the_settings_reader_takes_any_voice_name(tmp_path: Path) -> None:
+    file = tmp_path / "settings.json"
+    for saved in UNKNOWN_VOICES:
+        save_by_hand(file, saved)
+        assert load_settings(file) == (JobSettings(voice=saved), [])
+
+
+def test_a_preview_never_reads_the_saved_voice(tmp_path: Path) -> None:
+    """The preview sounds out the voice it is asked for, else the default voice (D-249)."""
+    config = make_config(tmp_path)
+    voice = FakeVoice(german=True)
+    client = browser(create_app(config, voice=lambda models_dir: voice.source()), config)
+    client.headers["Origin"] = ORIGIN
+    lay_out(config.models_dir, "english")
+    for saved in UNKNOWN_VOICES:
+        text = save_by_hand(config.config_file, saved)
+        voice.spoken.clear()
+        job = client.post("/api/v1/voices/preview", json={})
+        assert job.status_code == 202, job.text
+        assert wait(client, job.json()["id"])["state"] == "done"
+        assert {spoken for _, spoken, _ in voice.spoken} == {"af_heart"}
+        asked = client.post("/api/v1/voices/preview", json={"voice": saved})
+        assert (asked.status_code, asked.json()["message"]) == (422, f"unknown voice {saved!r}")
+        assert config.config_file.read_text(encoding="utf-8") == text
+
+
+def test_a_job_of_the_server_stops_at_an_unknown_saved_voice(tmp_path: Path) -> None:
+    config = make_config(tmp_path)
+    voice = FakeVoice(german=True)
+    client = browser(create_app(config, voice=lambda models_dir: voice.source()), config)
+    client.headers["Origin"] = ORIGIN
+    document = upload(client, paper_bytes())["id"]
+    for saved in UNKNOWN_VOICES:
+        save_by_hand(config.config_file, saved)
+        body = {"kind": "audio", "document": document, "settings": {}}
+        started = client.post("/api/v1/jobs", json=body)
+        assert started.status_code == 202, started.text
+        job = wait(client, started.json()["id"])
+        assert job["state"] == "failed"
+        assert job["error"] == {
+            "error": "job-failed",
+            "message": f"there is no fake voice {saved!r}; choose another voice",
+        }
+    assert voice.spoken == []
+
+
+def test_the_command_line_stops_at_an_unknown_saved_voice(tmp_path: Path) -> None:
+    cli = Cli(tmp_path)
+    source = small_pdf(tmp_path / "in")
+    for saved in UNKNOWN_VOICES:
+        save_by_hand(cli.config, saved)
+        result = cli("convert", source, "-q", "-o", tmp_path / "out", "--chapters", "all")
+        assert result.code == 2
+        assert result.err == (
+            f"sci2audio: there is no voice {saved!r}; `sci2audio voices` lists the voices\n"
+        )
+    assert cli.voice.spoken == []
