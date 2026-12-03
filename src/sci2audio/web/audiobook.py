@@ -108,7 +108,9 @@ class Audiobook(app.Audiobook):
             folders=folders,
             disk=disk,
             running=running,
-            made=web.made,
+            # a command-line book is judged as `sci2audio listen` judged it before the server
+            # started: by the run's own records, not by a note of the web's (#1530)
+            made=app.made_by_run(records) if outside else web.made,
         )
         self.key = key
         self.name = name

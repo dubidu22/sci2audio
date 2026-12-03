@@ -1186,14 +1186,18 @@ _LISTEN_ERRORS: dict[str, tuple[str, Exit]] = {
 
 def _listen_problem(book: Audiobook, document: str) -> str | None:
     """Why `sci2audio listen` can't open `book`, the audiobook of the file `document` in the
-    one folder given, as a key of `_LISTEN_ERRORS`; None when it can. It opens a finished
-    audiobook only, not one still growing (#1530), and its laid-out document must be
-    readable. A file that is not UTF-8 raises, as it always has (#1579)."""
+    one folder given, as a key of `_LISTEN_ERRORS`; None when it can. It opens what plays:
+    a finished audiobook whose files are all there, or the chapters an unfinished run made
+    so far, as the Listen page plays them (#1530); its laid-out document must be readable.
+    A file that is not UTF-8 raises, as it always has (#1579)."""
     if book.record_file:
-        # it reads `audio.json` and that record's read-along file, never a growing book's
+        # only `audio.json` and that record's read-along file (#1579). A growing book's
+        # read-along file is whatever its chapter record vouches for, which a run writes as
+        # UTF-8 but a record made by hand need not: one that is not UTF-8 is read as no
+        # read-along file, so nothing grows and the answer is "no audiobook", not a raise
         book.raise_undecodable()
     current = book.plays
-    if current is None or current.growing is not None:
+    if current is None:
         cause = book.cause
         key = "listen.no_audiobook" if cause is None else cause.key
         if key == "listen.broken" and book.recorded_source not in (None, document):
@@ -1220,14 +1224,23 @@ def run_listen_command(args: argparse.Namespace, env: CliEnv) -> Exit:
         raise CliError(
             f"{source}: cannot be read ({error.strerror or error})", Exit.UNREADABLE
         ) from error
-    problem = _listen_problem(audiobook_in(work, document, folder), document)
+    book = audiobook_in(work, document, folder)
+    problem = _listen_problem(book, document)
     if problem is not None:
         message, code = _LISTEN_ERRORS.get(problem, _LISTEN_ERRORS["listen.broken"])
         raise CliError(message.format(name=source.name, work=work, folder=folder), code)
     import sci2audio.web  # the web framework only for this command; `run` looked up late
 
     job = sci2audio.web.OutsideJob(document, source.name, work, folder, source.absolute())
-    env.out.write(f"{source.name}: its audiobook is on the start page of the interface.\n")
+    listed = book.listed
+    if listed is not None and listed.chapters is not None:  # a book still growing
+        made, planned = listed.chapters
+        env.out.write(
+            f"{source.name}: its audiobook so far, {made} of {planned} chapters, is on the "
+            "start page of the interface.\n"
+        )
+    else:
+        env.out.write(f"{source.name}: its audiobook is on the start page of the interface.\n")
     return Exit(sci2audio.web.run(open_browser=not args.no_browser, outside=(job,)))
 
 

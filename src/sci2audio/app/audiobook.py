@@ -12,7 +12,9 @@ audiobook" are named fields too (`record_file`, `listed`, `plays` and `cause`,
 What it is not given, it does not look for: the candidate folders, in the order to try
 them, and the web's note of what an unfinished run makes the book with (`Made`) come from
 the caller. The web works them out from its own records (`web.audiobook`, D-295, D-749);
-`sci2audio listen` gives the one folder it was given and no note (D-295). D-295, D-749 and
+for a command-line audiobook, `sci2audio listen` and the server that plays it give the one
+folder it was given (D-295) and what the run's own records say it is made with
+(`made_by_run`, #1530), never the web's note. D-295, D-749 and
 D-750 are archived in `governance/kb/decision-log.md`: whether a file is the recorded one
 is decided by its size and SHA-256 only, never by its time.
 
@@ -40,13 +42,14 @@ from pathlib import Path, PurePath
 from typing import Any, Protocol
 
 from sci2audio.app.config import load_settings
-from sci2audio.app.playable import ChapterRecord, read_record
+from sci2audio.app.playable import ChapterRecord, read_record, settings_key
 from sci2audio.app.sentences import SentenceMap, sentence_map
 from sci2audio.app.settings import JobSettings
 from sci2audio.core import Document
 from sci2audio.core.export import from_data
 from sci2audio.output import ReadAlong, ReadAlongError
 from sci2audio.output.readalong import from_json
+from sci2audio.textprep import Category
 
 AUDIO_RECORD = "audio.json"  # the audio job's records (D-165)
 DOCUMENT_RECORD = "document.json"
@@ -1069,6 +1072,64 @@ class Records:
             return None
 
 
+def made_by_run(records: Records) -> Made | None:
+    """What the unfinished run in `records`' working folder makes the book with, as the
+    run's own records keep it: what the judgement needs to call a command-line book growing
+    (#1530), which has no note of the web's. The voice and the categories switched off come
+    from the chapter record's made-with record, which counts only as its hash (`settings`)
+    says it is, and only while the laid-out document written with it (`document.json`) is
+    the file `records` are asked for: the command line names the working folder after the
+    file, so another version or another file of that name shares it. The record keeps
+    neither the sci2audio version nor which plugin steps ran, so neither is claimed: the
+    Listen page then draws no marks (D-704b) and runs no plugin step (D-852). None where
+    the records don't say; a record made before #725 keeps no made-with record, and one of
+    another shape than the run writes (`MadeWith.for_run`) is no trusted record.
+
+    The two checks show that the records in the working folder belong together and that
+    `document.json` names this file; they do not tie the chapters `chapters.json` vouches
+    for to that document's content, so a folder made by hand can pair another book's
+    chapters with this file, as on the web's growing path."""
+    record = records.chapters
+    if record is None or record.complete or not record.chapters or record.made is None:
+        return None
+    made = record.made
+    if settings_key(made) != record.settings:
+        return None
+    shaped = _made_with_shape(made)
+    if shaped is None:
+        return None
+    found = records.document
+    if found is None or found[0].content.source.sha256[:16] != records.document_id:
+        return None
+    voice, switched_off = shaped
+    return Made(voice, switched_off, frozenset(), "")
+
+
+_CATEGORIES = frozenset(str(c) for c in Category)
+
+
+def _made_with_shape(made: dict[str, Any]) -> tuple[str, frozenset[str]] | None:
+    """The voice and the categories switched off of a made-with record that has the parts
+    the run writes, each of its type: `voice` the engine, its version and the voice, all
+    text; `settings` with `switched_off` a list of known categories; `output` and `book`.
+    A key besides them is kept, as the hash binds it and the made-with view keeps one it
+    does not know (`MadeWith`). None for any other shape."""
+    voice, settings = made.get("voice"), made.get("settings")
+    if not (isinstance(voice, list) and len(voice) == 3 and all(isinstance(v, str) for v in voice)):
+        return None
+    if not isinstance(settings, dict):
+        return None
+    switched_off = settings.get("switched_off")
+    if not (
+        isinstance(switched_off, list)
+        and all(isinstance(c, str) and c in _CATEGORIES for c in switched_off)
+    ):
+        return None
+    if not (isinstance(made.get("output"), dict) and isinstance(made.get("book"), list)):
+        return None
+    return voice[2], frozenset(switched_off)
+
+
 class Disk:
     """The observation on the local file system for one request: the only code of this
     module that reads the disk. Each working folder's records, each file and the settings
@@ -1129,8 +1190,9 @@ class Audiobook(Judgement):
     """A document's audiobook as one look sees it: the judgement of what was seen, with the
     records it was judged from. `document` is the file's id its records name, `folders`
     the only folders it may be in (the candidate folders in order, or the one folder
-    given), `made` the web's note of what an unfinished run makes it with (None: no note,
-    so no book grows)."""
+    given), `made` the note of what an unfinished run makes it with: the web's, or for a
+    command-line audiobook the run's own records' (`made_by_run`); None: no note, so no
+    book grows."""
 
     def __init__(
         self,
@@ -1182,12 +1244,15 @@ class Audiobook(Judgement):
 def audiobook_in(work: Path, document_id: str, folder: Path) -> Audiobook:
     """The audiobook of `document_id` in its working folder, looked for in `folder` only,
     with nothing remembered from earlier and no note of the web's: what `sci2audio listen`
-    asks of the one folder it was given (D-295)."""
+    asks of the one folder it was given (D-295). A book an unfinished run is making grows
+    by what the run's own records say it is made with (`made_by_run`, #1530)."""
     disk = Disk()
+    records = disk.records(work, document_id)
     return Audiobook(
         document=document_id,
-        records=disk.records(work, document_id),
+        records=records,
         folders=(folder,),
         disk=disk,
         running=False,
+        made=made_by_run(records),
     )

@@ -601,19 +601,23 @@ def test_a_command_line_audiobook_with_files_deleted(
 def test_sci2audio_listen_on_a_conversion_stopped_part_way(
     tmp_path: Path, started: list[dict[str, Any]]
 ) -> None:
-    """#1530: the chapters made are there, but `listen` knows only a finished audiobook;
-    a server that serves the job anyway plays nothing either (the command line writes no
-    note of what the book is made with)."""
+    """#1530: `listen` opens the chapters made so far, and the server plays them as the
+    Listen page plays a growing book, by what the run's own chapter record says the book is
+    made with; the chapters not made are not generated (no job of the server's makes
+    them), and nothing offers to make them (the server only plays a command-line book)."""
     job, source, cli = command_line(tmp_path, stop_in=TITLES[1])
     assert sorted(p.suffix for p in job.folder.iterdir()) == [".json", ".mp3"]
     assert told_outside(tmp_path, job, source, cli) == Outside(
-        Row("cli: From the command line", "", "listen", "— no audiobook yet"),
-        Listen("There is no audiobook of this document yet.", (), ""),
-        3,
-        "sci2audio: no audiobook of paper.md in <root>/cli/work/paper; "
-        "run `sci2audio convert` first",
+        Row("cli: From the command line", "", "listen", "Not started"),
+        Listen(
+            "plays 1 chapters of 3.3 s, growing",
+            ("not generated", "not generated"),
+            "1 min of audio",
+        ),
+        0,
+        "paper.md: its audiobook so far, 1 of 3 chapters, is on the start page of the interface.",
     )
-    assert started == []
+    assert len(started) == 1
 
 
 def test_sci2audio_listen_on_a_broken_record(tmp_path: Path, started: list[dict[str, Any]]) -> None:
