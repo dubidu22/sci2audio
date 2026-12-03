@@ -29,7 +29,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.templating import Jinja2Templates
 
 from sci2audio import __version__
-from sci2audio.app import find_chapters, load_settings, shown_original
+from sci2audio.app import JobSettings, find_chapters, load_settings, shown_original
 from sci2audio.app.audiobook import (
     AudiobookState,
     Bounds,
@@ -39,7 +39,10 @@ from sci2audio.app.audiobook import (
     PlayerError,
     Position,
 )
+from sci2audio.app.choices import CHOICES_FILE, ChoiceFile
 from sci2audio.app.claude import HOST as CLAUDE_HOST
+from sci2audio.app.claude import KEY_VARIABLE
+from sci2audio.app.cost import CHEAPER_MODEL, MODEL_NAMES, PRICES, PRICES_DATE
 from sci2audio.app.placing import place
 from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING
 from sci2audio.app.sentences import SentenceMap
@@ -1241,11 +1244,14 @@ def _prepare(
     # plugin loaded the page and its jobs leave it out and read as before
     loaded = bool(getattr(state.runner.steps, "plugins", ()))
     plugins = report_settings.get("plugins") is not False
+    made_with_ai = _ai_choice(report_settings.get("ai"), report_settings.get("ai_model"))
+    saved_ai = _ai_choice(saved.ai, saved.ai_model)
     shown: dict[str, Any] = {
         "switched_off": sorted(switched_off),
         "chapters": chosen,
         "language": language,
         **({"plugins": plugins} if loaded else {}),
+        **made_with_ai,
     }
     return _page(
         request,
@@ -1299,6 +1305,11 @@ def _prepare(
         edit_count=len(edits),
         heard=spoken,
         shown=json.dumps(shown),
+        # the saved switch and model are choices the report is compared with, like the
+        # controls of step 1 (#1659); left out while neither side has the chooser on, so
+        # the page is then as it was before the chooser
+        saved_ai=json.dumps({"ai": False, **saved_ai}) if saved_ai or made_with_ai else None,
+        ai=_ai_cost(state, s, found, report) if made_with_ai else None,
         voices=_voice_options(chosen_voice, s),
         voice_installed=bool(installed),  # some voice: the preview works
         # the voice a job on this text uses (D-469) has its files: making can start (D-468)
@@ -1325,6 +1336,91 @@ def _prepare(
         books=books,
         **extra,
     )
+
+
+def _ai_choice(on: Any, model: Any) -> dict[str, Any]:
+    """The AI switch and model as the page compares them: nothing while it is off."""
+    return {"ai": True, "ai_model": str(model)} if on is True else {}
+
+
+def _dollars(s: Strings, amount: float) -> str:
+    return s("ai.dollars", amount=s.fixed(amount, 2))
+
+
+def _about(s: Strings, amount: float) -> str:
+    """An estimate in words: one below half a cent would round to nothing."""
+    if 0 < amount < 0.005:
+        return s("ai.under", dollars=_dollars(s, 0.01))
+    return s("ai.about", dollars=_dollars(s, amount))
+
+
+def _amount(value: Any) -> float:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+
+
+def _ai_cost(
+    state: ServerState, s: Strings, found: StoredDocument, report: Mapping[str, Any] | None
+) -> dict[str, Any] | None:
+    """What Prepare says before Make about the AI chooser (#1659): the report's figures,
+    made without a request, and the spending limit it proposes. None for a report made
+    with the chooser off, or one whose figures cannot be read."""
+    chooser = (report or {}).get("chooser")
+    if not isinstance(chooser, Mapping) or not isinstance(chooser.get("models"), Mapping):
+        return None
+    figures = {
+        model: values
+        for model, values in chooser["models"].items()
+        if model in PRICES and isinstance(values, Mapping)
+    }
+    model = chooser.get("model")
+    if model not in figures:
+        return None
+    spots = int(_amount(chooser.get("spots")))
+    models = {
+        each: {
+            "name": MODEL_NAMES[each],
+            "to_ask": int(_amount(values.get("to_ask"))),
+            "about": s(
+                "ai.cost",
+                model=MODEL_NAMES[each],
+                amount=_about(s, _amount(values.get("estimate"))),
+            ),
+            "amount": _about(s, _amount(values.get("estimate"))),
+            "limit": f"{_amount(values.get('proposed_limit')):.2f}",
+            "hint": s("ai.limit_hint", dollars=_dollars(s, _amount(values.get("proposed_limit")))),
+        }
+        for each, values in figures.items()
+    }
+    mine = models[model]
+    if not spots:
+        summary = s("ai.none")
+    elif not mine["to_ask"]:
+        summary = s("ai.all_stored", spots=s("ai.spots", n=spots))
+    else:
+        summary = s(
+            "ai.summary",
+            spots=s("ai.spots", n=spots),
+            stored=int(_amount(chooser.get("stored"))),
+        )
+    try:
+        # a new object each time: it reads the file once, and an audio job may have written it
+        stamp = ChoiceFile(found.folder / CHOICES_FILE).stamp()
+    except OSError:
+        stamp = ""
+    asks = bool(mine["to_ask"])
+    cheaper = CHEAPER_MODEL if CHEAPER_MODEL in models and models[CHEAPER_MODEL]["to_ask"] else ""
+    return {
+        "model": model,
+        "summary": summary,
+        "asks": asks,
+        "spent": s("ai.spent", dollars=_dollars(s, _amount(chooser.get("spent")))),
+        "lacks": asks and bool(state.ai_lacks()),
+        "field": asks and not state.ai_lacks(),
+        "stale": chooser.get("answers", "") != stamp,
+        "mine": mine,
+        "cheaper": cheaper,
+        "models": json.dumps(models),
+    }
 
 
 # --- the job page ----------------------------------------------------------------------
@@ -2183,7 +2279,38 @@ def settings_page(request: Request, state: State) -> HTMLResponse:
         speed=_speed_field(s, saved.speed, MIN_SPEED, MAX_SPEED, "voice.speed_value"),
         warnings=warnings,
         updates=_update_status(state, s),
+        ai=_ai_settings(state, s, saved),
     )
+
+
+def _ai_settings(state: ServerState, s: Strings, saved: JobSettings) -> dict[str, Any]:
+    """The AI chooser's switch, its models with their prices, and what this computer has
+    for it, in words (#1659). The key is looked for, never shown."""
+    lacks = state.ai_lacks()
+    if lacks == "library":
+        status = s("settings.ai_no_library", variable=KEY_VARIABLE)
+    elif lacks:
+        status = s("settings.ai_no_key", variable=KEY_VARIABLE)
+    else:
+        status = s("settings.ai_ready", variable=KEY_VARIABLE)
+    prices = [
+        s(
+            "settings.ai_price",
+            name=MODEL_NAMES[model],
+            input=_dollars(s, price.input),
+            output=_dollars(s, price.output),
+        )
+        for model, price in PRICES.items()
+    ]
+    return {
+        "on": saved.ai,
+        "models": [
+            {"id": model, "name": MODEL_NAMES[model], "selected": model == saved.ai_model}
+            for model in PRICES
+        ],
+        "status": status,
+        "prices": s("settings.ai_prices", date=PRICES_DATE, prices="; ".join(prices)),
+    }
 
 
 def _update_status(state: ServerState, s: Strings) -> dict[str, Any]:

@@ -22,6 +22,7 @@ from fastapi import Depends, Request
 
 from sci2audio.app import JobRunner, JobSettings, VoiceSource, kokoro_voice, load_settings
 from sci2audio.app.audiobook import FileMemory
+from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.files import real_folder
 from sci2audio.app.projects import Moved, mark_project_caches, migrate_all
 from sci2audio.app.updates import STATE_NAME, UpdateCheck
@@ -118,6 +119,8 @@ class ServerState:
     fetch: Fetch | None = None  # the voice download's fetch; tests pass a fake
     # the voice of audio jobs from the models folder; tests pass a fake (D-166)
     voice: Callable[[Path], VoiceSource] = kokoro_voice
+    # where the AI chooser's deciders come from (#1645, ADR 0002); None asks no model
+    decider: DeciderSource | None = None
     store: DocumentStore = field(init=False)
     board: JobBoard = field(init=False)
     kept: KeptVoice = field(init=False)  # one engine for previews and audio jobs (D-250)
@@ -189,6 +192,7 @@ class ServerState:
             positions=self.positions,
             keep_settings=keep_settings,
             on_failure=self.kept.dispose,
+            decider=self.decider,
         )
 
     def book_work(
@@ -239,6 +243,20 @@ class ServerState:
             letter_speed=letter_speed,
             on_failure=self.kept.dispose,
         )
+
+    def ai_lacks(self) -> str:
+        """What this server lacks to ask a model (#1645): "key", "library" or "" for
+        nothing. A server without a source, and a source that fails, lack the key: the
+        jobs take them so too."""
+        source = self.decider
+        if source is None:
+            return "key"
+        try:
+            if source.available():
+                return ""
+            return (source.missing() if source.missing is not None else "") or "key"
+        except Exception:
+            return "key"
 
     def running_audio(self, document_id: str) -> JobRecord | None:
         """The audio job running for this document, if one is."""

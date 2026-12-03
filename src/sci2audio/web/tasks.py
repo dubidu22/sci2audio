@@ -54,6 +54,7 @@ from sci2audio.app import (
 )
 from sci2audio.app import UnsupportedFileError as AppUnsupportedFileError
 from sci2audio.app.audiobook import Bounds, Made, PlayerError, Position
+from sci2audio.app.chooser import DeciderSource
 from sci2audio.output import BookKind, Ffmpeg, book_subtitles
 from sci2audio.voices import (
     DownloadError,
@@ -161,12 +162,14 @@ def audio_work(
     positions: PositionSaves,
     keep_settings: bool = False,
     on_failure: Callable[[], None] = lambda: None,
+    decider: DeciderSource | None = None,
 ) -> Callable[[JobRecord], Sequence[Path]]:
     """`settings.output_folder` must be set (the server fills in its default): the
     audiobook goes into the project's own folder in it (D-749). With `keep_settings` the
     chapters added are made with the settings the project's chapters were made with (#726).
     `positions` are the server's turns of listening-position writes (#790). `on_failure`
-    runs when the job fails (the server drops its kept engine)."""
+    runs when the job fails (the server drops its kept engine). `decider` is where the AI
+    chooser's deciders come from (#1645); the job asks only when its settings say so."""
     output = settings.output_folder
     if output is None:
         raise ValueError("the audio job needs an output folder")
@@ -209,6 +212,7 @@ def audio_work(
                 keep_settings=keep_settings,
                 progress=progress,
                 cancel=job.cancel,
+                decider=decider,
             )
         except (JobCancelledError, OutputExistsError, JobBusyError):
             raise  # the engine is fine

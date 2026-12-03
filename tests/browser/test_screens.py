@@ -3,8 +3,9 @@
 
 Set `SCI2AUDIO_SCREENS` to a folder to run it: every page state at 1440 x 900 and 1280 x 800,
 in light English, dark English and light German, as `<state>-<width>-<variant>.png`. The
-pages show corpus documents only (`tests/corpus/LICENSES.md`), the fake voice and the fake
-download of conftest, so nothing leaves the test server. The images are for people to
+pages show corpus documents only (`tests/corpus/LICENSES.md`), and for the AI chooser a
+note written for these tests (no corpus document has an unsure spot), the fake voice and
+the fake download of conftest, so nothing leaves the test server. The images are for people to
 compare with the design's `prototype/app/screens/`; they are not golden files and nothing
 compares them pixel by pixel (no two systems draw text alike).
 """
@@ -18,9 +19,11 @@ from pathlib import Path
 
 import pytest
 from playwright.sync_api import Page, expect
+from test_ai import open_book
 from test_flow import gated
 
 from conftest import Hold, Live, settled
+from sci2audio.app import JobSettings, save_settings
 from sci2audio.voices import EngineError
 from sci2audio.web.jobs import JobKind
 
@@ -136,8 +139,13 @@ def test_every_page_as_screenshots(signed_in: Page, live: Live) -> None:
     shoot(page, live, "focus", f"/documents/{paper}/listen", out, key="f")
     shoot(page, live, "shortcuts", "/", out, key="?")
 
+    # the AI chooser's cost and spending limit before Make (#1659); nothing is asked
+    save_settings(JobSettings(ai=True), live.config.config_file)
+    take("prepare-ai", f"/documents/{open_book(page, live)}")
+    assert live.ai_calls == []
+
     shots = sorted(out.glob("*.png"))
-    assert len(shots) == 19 * len(SIZES) * len(VARIANTS)
+    assert len(shots) == 20 * len(SIZES) * len(VARIANTS)
 
 
 class Fail:

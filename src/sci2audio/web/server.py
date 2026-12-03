@@ -20,6 +20,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from sci2audio import __version__
 from sci2audio.app import JobRunner, VoiceSource
+from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.updates import UpdateCheck
 from sci2audio.web import api, pages
 from sci2audio.web.captures import CaptureBook
@@ -67,10 +68,12 @@ def create_app(
     voice: Callable[[Path], VoiceSource] | None = None,
     clock: Callable[[], float] | None = None,
     updates: UpdateCheck | None = None,
+    decider: DeciderSource | None = None,
 ) -> FastAPI:
     """The server's app. `fetch` replaces the voice download's network fetch, `voice` the
     Kokoro voice, `clock` the captures' undo clock and `updates` the update
-    check (tests)."""
+    check (tests). `decider` is where the AI chooser's deciders come from (#1645): only
+    the server launch hands in the real one, so an app made without it asks no model."""
     app = FastAPI(
         title="sci2audio",
         version=__version__,
@@ -80,7 +83,7 @@ def create_app(
         openapi_url="/openapi.json",  # behind the token like everything else
         telemetry=TELEMETRY_OFF,  # type: ignore[arg-type]
     )
-    state = ServerState(config, runner or JobRunner(), fetch)
+    state = ServerState(config, runner or JobRunner(), fetch, decider=decider)
     if clock is not None:
         state.clock = clock
         state.captures = CaptureBook(clock)

@@ -100,4 +100,25 @@
   </form>
 </section>
 {%- endif %}
+<section class="panel" aria-labelledby="ai-head">
+  <h2 id="ai-head">{{ t('settings.ai') }}</h2>
+  {#- off by default (#1645, ADR 0002); the switch and the model are saved settings, and
+      nothing is sent before an audiobook is started with a spending limit. Drawn
+      disabled: app.js wires both. #}
+  <form id="ai" data-api="/api/v1/settings" class="setting-switch">
+    <input type="checkbox" role="switch" class="switch" id="settings-ai" name="ai" aria-describedby="settings-ai-hint"{% if ai.on %} checked{% endif %} disabled>
+    <div>
+      <label for="settings-ai">{{ t('settings.ai_switch') }}</label>
+      <span class="hint" id="settings-ai-hint">{{ t('settings.ai_hint') }} <a href="/privacy#ai">{{ t('settings.ai_privacy') }}</a></span>
+      <p class="ai-model"><label for="settings-ai-model">{{ t('settings.ai_model') }}</label>
+      <select id="settings-ai-model" name="ai_model" aria-describedby="ai-prices" disabled>
+        {%- for model in ai.models %}
+        <option value="{{ model.id }}"{% if model.selected %} selected{% endif %}>{{ model.name }}</option>
+        {%- endfor %}
+      </select></p>
+      <p class="hint" id="ai-prices">{{ ai.prices }}</p>
+      <p id="ai-status">{{ ai.status }}</p>
+    </div>
+  </form>
+</section>
 {% endblock %}

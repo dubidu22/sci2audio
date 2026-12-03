@@ -6,6 +6,8 @@
   #437 closes; all three nightly, WebKit on macOS too), not in the three-system matrix.
 - The server gets the fake voice, a fake voice download and a small download plan, so no
   test needs the 355 MB of voice files or the network; ffmpeg is real (a few seconds).
+- The AI chooser gets a fake decider that answers without a request (#1659): no test reads a
+  key of this computer or reaches a model.
 - The page may only talk to this server: every other request is aborted and fails the
   test, and the Python side runs under `no_network`.
 - `SCI2AUDIO_CHROMIUM` names a Chromium to launch instead of Playwright's own (a machine
@@ -33,6 +35,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "unit"))
 import uvicorn
 from audio_fakes import FakeVoice
 from axe_playwright_python.sync_playwright import Axe
+from chooser_helpers import FakeDecider
+from cli_helpers import FakeSource
 from playwright.sync_api import Page, Route, expect
 from web_helpers import make_config, offline  # noqa: F401 - fixture
 
@@ -116,6 +120,14 @@ class Live:
     voice: FakeVoice
     fetch: SlowFetch
     outside: list[str] = field(default_factory=list)  # requests the page tried elsewhere
+    # the AI chooser's fake decider source (#1659): `ai.made` are the models asked for
+    ai: FakeSource = field(default_factory=lambda: FakeSource(FakeDecider("b")))
+
+    @property
+    def ai_calls(self) -> list[Any]:
+        """Every request the AI chooser's fake decider got, as its questions."""
+        assert isinstance(self.ai.decider, FakeDecider)
+        return self.ai.decider.calls
 
     def install_voice(self) -> None:
         for file in small_plan().files:
@@ -125,14 +137,24 @@ class Live:
 
 
 @contextmanager
-def serve(tmp_path: Path, voice: FakeVoice, fetch: SlowFetch, **changes: Any) -> Iterator[Live]:
+def serve(
+    tmp_path: Path,
+    voice: FakeVoice,
+    fetch: SlowFetch,
+    ai: FakeSource | None = None,
+    **changes: Any,
+) -> Iterator[Live]:
     """A server run on a port of its own, on the folders under `tmp_path`: a second call
     with the same `tmp_path` is the next run of sci2audio on the same computer (#153).
-    `changes` go into its configuration (the app without a window: `launched_as`, #215)."""
+    `changes` go into its configuration (the app without a window: `launched_as`, #215).
+    `ai` is the AI chooser's decider source, a fake that answers every question (#1659)."""
+    chooser = ai or FakeSource(FakeDecider("b"))
     sock = bind()
     port = sock.getsockname()[1]
     config = make_config(tmp_path, port=port, **changes)
-    app = create_app(config, fetch=fetch, voice=lambda models_dir: voice.source())
+    app = create_app(
+        config, fetch=fetch, voice=lambda models_dir: voice.source(), decider=chooser.source()
+    )
     server = uvicorn.Server(uvicorn_config(app))
     thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
     thread.start()
@@ -142,7 +164,7 @@ def serve(tmp_path: Path, voice: FakeVoice, fetch: SlowFetch, **changes: Any) ->
         time.sleep(0.01)
     state = app.state.sci2audio
     try:
-        yield Live(config.origin, config.start_url, config, state, voice, fetch)
+        yield Live(config.origin, config.start_url, config, state, voice, fetch, ai=chooser)
     finally:
         state.stopping.set()
         state.board.shutdown(5)

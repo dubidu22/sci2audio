@@ -49,6 +49,8 @@ from sci2audio.app.capture_export import (
     markdown_text,
     save_captures,
 )
+from sci2audio.app.claude import HOST as CLAUDE_HOST
+from sci2audio.app.cost import MODEL_NAMES, PRICES, PRICES_DATE
 from sci2audio.app.placing import clashes, finder, holder, place
 from sci2audio.app.sentences import SentenceMap
 from sci2audio.app.settings import MAX_SPEED, MIN_SPEED
@@ -1245,6 +1247,23 @@ def _voice_list() -> list[models.VoiceOut]:
     ]
 
 
+def _ai(state: ServerState) -> models.AiOut:
+    lacks = state.ai_lacks()
+    return models.AiOut(
+        available=not lacks,
+        key=lacks != "key",
+        sdk=lacks != "library",
+        host=CLAUDE_HOST,
+        prices_date=PRICES_DATE,
+        models=[
+            models.AiModelOut(
+                id=model, name=MODEL_NAMES[model], input=price.input, output=price.output
+            )
+            for model, price in PRICES.items()
+        ],
+    )
+
+
 @router.get(
     "/settings",
     response_model=models.SettingsOut,
@@ -1262,6 +1281,7 @@ def get_settings(state: State) -> models.SettingsOut:
         ],
         speed=models.SpeedRange(min=MIN_SPEED, max=MAX_SPEED),
         voices=_voice_list(),
+        ai=_ai(state),
         default_voice=DEFAULT_VOICE,
         default_output_folder=str(state.config.output_folder),
     )

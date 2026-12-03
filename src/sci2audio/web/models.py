@@ -178,12 +178,34 @@ class SpeedRange(BaseModel):
     max: float
 
 
+class AiModelOut(BaseModel):
+    id: str
+    name: str
+    input: float = Field(description="dollars per million tokens sent")
+    output: float = Field(description="dollars per million tokens answered")
+
+
+class AiOut(BaseModel):
+    """What the AI chooser has on this computer (#1645). The key itself is never sent."""
+
+    available: bool = Field(description="a key is set and the client library can be loaded")
+    key: bool = Field(description="a key is set in the environment sci2audio was started in")
+    sdk: bool = Field(
+        description="false: a key is set and the client library is not installed; "
+        "without a key the library is not looked for"
+    )
+    host: str = Field(description="the one host its requests go to")
+    prices_date: str = Field(description="the day the prices below were read")
+    models: list[AiModelOut]
+
+
 class SettingsOut(BaseModel):
     settings: SettingsModel
     warnings: list[str] = Field(description="what could not be read from the settings file")
     categories: list[CategoryOut]
     speed: SpeedRange
     voices: list[VoiceOut]
+    ai: AiOut
     default_voice: str
     default_output_folder: str
 
