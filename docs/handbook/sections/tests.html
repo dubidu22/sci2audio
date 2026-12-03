@@ -1,0 +1,728 @@
+<header class="ch-head">
+  <h1>Tests and quality</h1>
+  <p class="lead">Most of sci2audio was written by Claude, not by you. The tests are how you can trust code you did not write: each kind answers one question you would otherwise have to answer by ear.</p>
+  <ul class="stats">
+    <li><b>5,428</b><span>test functions</span></li>
+    <li><b>125,826</b><span>lines of tests</span></li>
+    <li><b>727</b><span>regression cases</span></li>
+    <li><b>13</b><span>sample documents</span></li>
+    <li><b>209</b><span>property tests</span></li>
+  </ul>
+</header>
+
+<section class="sec" id="tests-picture">
+  <h2>In one picture</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 470" role="img" aria-label="Six lanes show when each check runs: on your machine, at the pull-request gate, after the merge into integration, every night, by hand, and before a release">
+      <path class="line thin dash" d="M20 85 H780"/>
+      <path class="line thin dash" d="M20 160 H780"/>
+      <path class="line thin dash" d="M20 235 H780"/>
+      <path class="line thin dash" d="M20 310 H780"/>
+      <path class="line thin dash" d="M20 385 H780"/>
+      <text class="t b" x="20" y="50">Local</text>
+      <text class="t b" x="20" y="125">PR gate</text>
+      <text class="t b" x="20" y="200">After merge</text>
+      <text class="t b" x="20" y="275">Nightly</text>
+      <text class="t b" x="20" y="350">By hand</text>
+      <text class="t b" x="20" y="425">Release</text>
+
+      <rect class="box" x="130" y="20" width="640" height="50" rx="4"/>
+      <text class="t" x="450" y="50" text-anchor="middle">precheck.sh: ruff, format, lint-imports, deptry, pyright, fast tests</text>
+
+      <rect class="box" x="130" y="95" width="420" height="50" rx="4"/>
+      <text class="t" x="340" y="125" text-anchor="middle">gate: lint, licences, security, types, breaker</text>
+      <rect class="box dash" x="570" y="95" width="200" height="50" rx="4"/>
+      <text class="t s" x="670" y="125" text-anchor="middle">no tests run here</text>
+
+      <rect class="box tint" x="130" y="170" width="300" height="50" rx="4"/>
+      <text class="t b" x="280" y="192" text-anchor="middle">fast suite, one rerun</text>
+      <text class="t s" x="280" y="210" text-anchor="middle">3 Linux shards, macOS, Windows, 3.13</text>
+      <rect class="box tint" x="445" y="170" width="170" height="50" rx="4"/>
+      <text class="t b" x="530" y="192" text-anchor="middle">browser</text>
+      <text class="t s" x="530" y="210" text-anchor="middle">3 Chromium shards</text>
+      <path class="line arrow" d="M615 195 H638"/>
+      <rect class="box hl" x="640" y="170" width="140" height="50" rx="4"/>
+      <text class="t b" x="710" y="200" text-anchor="middle">promote main</text>
+
+      <rect class="box" x="130" y="245" width="150" height="50" rx="4"/>
+      <text class="t b" x="205" y="267" text-anchor="middle">slow-tests</text>
+      <text class="t s" x="205" y="285" text-anchor="middle">Kokoro, whisper</text>
+      <rect class="box" x="290" y="245" width="150" height="50" rx="4"/>
+      <text class="t b" x="365" y="267" text-anchor="middle">property-deep</text>
+      <text class="t s" x="365" y="285" text-anchor="middle">2,000 examples</text>
+      <rect class="box" x="450" y="245" width="150" height="50" rx="4"/>
+      <text class="t b" x="525" y="267" text-anchor="middle">browsers</text>
+      <text class="t s" x="525" y="285" text-anchor="middle">three engines</text>
+      <rect class="box" x="610" y="245" width="160" height="50" rx="4"/>
+      <text class="t b" x="690" y="267" text-anchor="middle">benchmarks</text>
+      <text class="t s" x="690" y="285" text-anchor="middle">plus speed.py</text>
+
+      <rect class="box dash" x="130" y="320" width="200" height="50" rx="4"/>
+      <text class="t b" x="230" y="342" text-anchor="middle">mutation.yml</text>
+      <text class="t s" x="230" y="360" text-anchor="middle">do tests notice a bug?</text>
+      <rect class="box dash" x="345" y="320" width="200" height="50" rx="4"/>
+      <text class="t b" x="445" y="342" text-anchor="middle">isolate.yml</text>
+      <text class="t s" x="445" y="360" text-anchor="middle">one test, 40 runs</text>
+
+      <rect class="box soft" x="130" y="395" width="150" height="50" rx="4"/>
+      <text class="t" x="205" y="425" text-anchor="middle">listening test</text>
+      <rect class="box soft" x="290" y="395" width="150" height="50" rx="4"/>
+      <text class="t" x="365" y="425" text-anchor="middle">screen reader</text>
+      <rect class="box soft" x="450" y="395" width="150" height="50" rx="4"/>
+      <text class="t" x="525" y="425" text-anchor="middle">ZAP scan</text>
+      <rect class="box soft" x="610" y="395" width="160" height="50" rx="4"/>
+      <text class="t" x="690" y="425" text-anchor="middle">mutation, speed</text>
+    </svg>
+    <figcaption>When each check runs. The tests themselves run after the merge into <code>integration</code>, not on the pull request. Nightly also runs <code>fast-py313</code> and <code>pr-wait</code>. The grey release boxes are your own hand steps.</figcaption>
+  </figure>
+  <p>sci2audio checks its quality at several distances from the code. Closest are the fast pytest tests, which need no voice, no model and no network. Further out are property tests with random inputs, stored reference outputs called <b>golden files</b>, a contract check for every plugin, a browser that drives the real interface, and a nightly round-trip through the real voice and a speech recogniser. Furthest out are the checks only a person can do: listening, and using the app with a screen reader.</p>
+  <ul class="bars" data-unit="lines">
+    <li data-v="125826"><span>tests/</span></li>
+    <li data-v="61944"><span>src/</span></li>
+    <li data-v="2157"><span>src/sci2audio/testing/</span></li>
+  </ul>
+  <p>The test code is about twice the size of the program it tests. 526 of 594 commits touch <code>tests/</code>.</p>
+</section>
+
+<section class="sec" id="tests-why">
+  <h2>Why it exists</h2>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>The question you would ask</th><th>What answers it</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>Did the paper come out right?</td><td>Hand-checked truth files: headings, furniture that must never be read, sentences that must come out word for word</td><td><code>tests/corpus/truth/</code></td></tr>
+      <tr><td>Did this change alter anything I did not ask for?</td><td>Snapshots and regression cases; any change shows up as a diff the PR must explain</td><td><code>tests/unit/__snapshots__/</code>, <code>tests/regression/</code></td></tr>
+      <tr><td>Can a plugin or a new rule break the contract?</td><td>The conformance suites for text steps and voice engines</td><td><code>testing/text_steps.py</code>, <code>testing/voices.py</code></td></tr>
+      <tr><td>Is the interface usable without a mouse or a screen?</td><td>Playwright with axe-core against WCAG 2.2 AA, and keyboard-only tests</td><td><code>tests/browser/</code></td></tr>
+      <tr><td>Does it really stay offline?</td><td><code>no_network()</code> blocks sockets during step checks; the browser tests fail on any outside request</td><td><code>testing/text_steps.py</code>, <code>tests/browser/conftest.py</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>The product promises a faithful audiobook: nothing rewritten silently, nothing summarised. You cannot listen to every paper after every change. So each promise has a test that keeps it, and a change that breaks one shows up as a red run or a diff instead of a wrong word in your ears.</p>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>The testing strategy fixed pytest as the one runner and listed every method up front, from snapshots to the listening test. You approved it with the words "Ensure that the testing pipeline will be set up as early as possible for each testing method." The "first of its kind" rule in <code>docs/agents/first-of-its-kind.md</code> makes the first PR of a new kind of code bring that kind's tests with it. <span class="chip">D-58</span></p></aside>
+</section>
+
+<section class="sec" id="tests-how">
+  <h2>How it works, step by step</h2>
+  <div class="stepper">
+    <article data-step="Check before a PR">
+      <p>Before a pull request opens, <code>scripts/precheck.sh</code> runs six checks in order and stops at the first failure.</p>
+      <ol class="flow">
+        <li><b>ruff check</b><span>Lint</span></li>
+        <li><b>ruff format</b><span>Formatting, checked only</span></li>
+        <li><b>lint-imports</b><span>The layer rules</span></li>
+        <li><b>deptry src</b><span>Unused or missing dependencies</span></li>
+        <li><b>pyright</b><span>Types</span></li>
+        <li class="now"><b>pytest</b><span>The fast suite on all cores</span></li>
+      </ol>
+      <p class="where"><code>check</code> helper in <code>scripts/precheck.sh</code></p>
+    </article>
+    <article data-step="pytest starts">
+      <p>pytest reads its settings: <code>-ra</code>, <code>--strict-markers</code> (an undeclared marker is an error, so a typo cannot hide a test) and <code>-p no:rerunfailures</code>. With the rerun plugin unloaded, a failed test is never quietly run again, except in the full run on <code>integration</code>.</p>
+      <p class="where"><code>[tool.pytest.ini_options]</code> in <code>pyproject.toml</code></p>
+    </article>
+    <article data-step="Pick a profile">
+      <p><code>tests/conftest.py</code> loads the Hypothesis profile named by <code>HYPOTHESIS_PROFILE</code>. The profile decides how many random inputs each property test tries: 50 locally, 100 in CI with a fixed seed, 2,000 at night.</p>
+      <p class="where">top of <code>tests/conftest.py</code></p>
+    </article>
+    <article data-step="Read the time limit">
+      <p>When <code>--time-limit</code> is passed, <code>pytest_configure</code> calls <code>read_time_limit</code>. It reads the limit and its exceptions from the prose of <code>.claude/rules/tests.md</code> and refuses an exception without a reason. Only the Linux shards of the fast suite pass that flag.</p>
+      <p class="where"><code>read_time_limit</code> in <code>tests/conftest.py</code></p>
+    </article>
+    <article data-step="Sort and skip">
+      <p><code>pytest_collection_modifyitems</code> does three jobs. It skips benchmark tests when pytest-benchmark gives no numbers (under xdist or <code>--benchmark-disable</code>). It checks every <code>quarantined</code> marker for a valid issue, reason and keywords. And it skips each quarantined test unless <code>--run-quarantined</code> is given.</p>
+      <p class="where"><code>tests/conftest.py</code></p>
+    </article>
+    <article data-step="Show the quarantine">
+      <p>A banner at the top of every run lists each quarantined test, so a skipped test never goes out of sight.</p>
+      <p class="where"><code>pytest_report_collectionfinish</code> in <code>tests/conftest.py</code></p>
+    </article>
+    <article data-step="Read each PDF once">
+      <p>Reading a PDF happens in a child process and costs about 0.2 s. The autouse fixture <code>_each_pdf_read_once</code> does each distinct read once per worker and hands later tests a deep copy. Tests marked <code>every_pdf_read</code> or <code>benchmark</code> always use the real reader.</p>
+      <p class="where"><code>_each_pdf_read_once</code> in <code>tests/conftest.py</code></p>
+    </article>
+    <article data-step="Run the tests">
+      <p>Unit tests build small documents with <code>make_document</code>. Regression tests load TOML with <code>load_cases</code>, run each through <code>run_case</code>, and check its second run with <code>read_twice</code>. Conformance tests call <code>check_text_step</code>.</p>
+      <p class="where"><code>src/sci2audio/testing/</code></p>
+    </article>
+    <article data-step="Judge the time">
+      <p>When the time limit is on, <code>pytest_runtest_makereport</code> adds up setup, call and teardown time and, at teardown, fails a test that went over 30 s. It lets the test off if it already failed, is marked <code>slow</code> or <code>benchmark</code>, or is on the exception list.</p>
+      <p class="where"><code>tests/conftest.py</code></p>
+    </article>
+    <article data-step="Full run after merge">
+      <p>After the merge into <code>integration</code>, the full run starts: three Linux shards with <code>--time-limit</code> and <code>--snapshot-warn-unused</code>, macOS whole, Windows whole, Python 3.13 on Linux, and the browser tests in three Chromium shards. Only this run reruns a failed test once. When it is green, <code>main</code> is promoted.</p>
+      <p class="where"><code>.github/workflows/ci.yml</code>, started by <code>integration.yml</code>; see <a href="#delivery">Delivery</a></p>
+    </article>
+    <article data-step="Nightly">
+      <p>Every night the slow tests run with the real Kokoro voice and whisper on three systems. Property tests run deep, the browser tests run in Chromium, Firefox and WebKit, and benchmarks and <code>speed.py --quick --device cpu</code> measure speed.</p>
+      <p class="where"><code>.github/workflows/nightly.yml</code></p>
+    </article>
+    <article data-step="By hand, then release">
+      <p>Two workflows are started by hand: <code>mutation.yml</code> and <code>isolate.yml</code>. Before a release you follow <code>docs/release-checklist.md</code>: the mutation run, the ZAP baseline scan, the listening test, the screen-reader pass and the speed numbers.</p>
+      <p class="where"><code>docs/release-checklist.md</code></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" id="tests-ideas">
+  <h2>Key ideas</h2>
+  <div class="cards">
+    <article class="card"><h4>Fast suite</h4><p>Every test without the <code>slow</code>, <code>benchmark</code> or <code>browser</code> marker. No network, no voices, no full corpus. Proves each part does what its test says, on every system.</p><p class="where"><code>tests/unit/</code></p></article>
+    <article class="card"><h4>Property test</h4><p>A test that states a rule ("never fails, keeps every line") and lets Hypothesis try many random inputs against it. Proves the rule holds beyond the examples someone thought of.</p><p class="where"><code>@given</code>, 209 uses</p></article>
+    <article class="card"><h4>Golden file</h4><p>A stored answer the output must match. Proves nothing changed that you did not ask for, because every change appears as a diff.</p><p class="where"><code>tests/corpus/truth/</code>, <code>__snapshots__/</code>, <code>tests/regression/</code></p></article>
+    <article class="card"><h4>Conformance suite</h4><p>One function that checks any text step or voice engine against the contract. Proves a plugin or a new rule plays by the rules.</p><p class="where"><code>testing/text_steps.py</code></p></article>
+    <article class="card"><h4>Browser test</h4><p>Playwright drives the real interface in a real browser, with axe-core checking accessibility. Proves the page works by keyboard and stays offline.</p><p class="where"><code>tests/browser/</code></p></article>
+    <article class="card"><h4>Round-trip</h4><p>Nightly, the real Kokoro voice speaks a text and faster-whisper writes down what it heard. The test fails when the word error rate (the share of words heard wrong) is over 0.10, or 0.25 for units and statistics. Proves the audio says the words, without golden audio files.</p><p class="where"><code>tests/integration/</code></p></article>
+    <article class="card"><h4>Mutation test</h4><p>mutmut plants small bugs and checks that some test fails. Proves the tests would notice a bug, not only that they pass.</p><p class="where"><code>.github/workflows/mutation.yml</code></p></article>
+    <article class="card"><h4>Hand steps</h4><p>The listening test and the screen-reader pass. Prove what no machine can: that it sounds right and can be used without a screen.</p><p class="where"><code>docs/listening-tests/</code></p></article>
+  </div>
+  <aside class="callout plain"><h4>In plain words</h4><p>Unit tests check the parts. Golden files check the whole output. Conformance checks the rules every plugin must keep. Mutation checks the tests themselves.</p></aside>
+</section>
+
+<section class="sec" id="tests-golden">
+  <h2>Three kinds of golden file</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 310" role="img" aria-label="Three rows: a corpus file becomes a hand-checked truth file; a corpus file run through the program becomes a snapshot; a hand-written case becomes an expected script. All three lead to a diff in the pull request that you read">
+      <rect class="box soft" x="20" y="30" width="150" height="50" rx="4"/>
+      <text class="t" x="95" y="60" text-anchor="middle">corpus file</text>
+      <path class="line arrow" d="M170 55 H198"/>
+      <rect class="box" x="200" y="30" width="200" height="50" rx="4"/>
+      <text class="t" x="300" y="60" text-anchor="middle">Claude drafts, you check</text>
+      <path class="line arrow" d="M400 55 H438"/>
+      <rect class="box" x="440" y="30" width="150" height="50" rx="4"/>
+      <text class="t b" x="515" y="60" text-anchor="middle">truth TOML</text>
+
+      <rect class="box soft" x="20" y="130" width="150" height="50" rx="4"/>
+      <text class="t" x="95" y="160" text-anchor="middle">corpus file</text>
+      <path class="line arrow" d="M170 155 H198"/>
+      <rect class="box" x="200" y="130" width="200" height="50" rx="4"/>
+      <text class="t" x="300" y="160" text-anchor="middle">the program</text>
+      <path class="line arrow" d="M400 155 H438"/>
+      <rect class="box" x="440" y="130" width="150" height="50" rx="4"/>
+      <text class="t b" x="515" y="160" text-anchor="middle">snapshot .ambr</text>
+
+      <rect class="box soft" x="20" y="230" width="150" height="50" rx="4"/>
+      <text class="t" x="95" y="260" text-anchor="middle">written case</text>
+      <path class="line arrow" d="M170 255 H198"/>
+      <rect class="box" x="200" y="230" width="200" height="50" rx="4"/>
+      <text class="t" x="300" y="260" text-anchor="middle">run_case, read_twice</text>
+      <path class="line arrow" d="M400 255 H438"/>
+      <rect class="box" x="440" y="230" width="150" height="50" rx="4"/>
+      <text class="t b" x="515" y="260" text-anchor="middle">expected script</text>
+
+      <rect class="box hl" x="640" y="115" width="140" height="80" rx="4"/>
+      <text class="t b" x="710" y="145" text-anchor="middle">PR diff</text>
+      <text class="t s" x="710" y="165" text-anchor="middle">risk:high,</text>
+      <text class="t s" x="710" y="182" text-anchor="middle">you read it</text>
+      <path class="line arrow" d="M590 55 L638 130"/>
+      <path class="line arrow" d="M590 155 H638"/>
+      <path class="line arrow" d="M590 255 L638 180"/>
+    </svg>
+    <figcaption>Each kind is made a different way, but a change to any of them lands in a pull request labelled <code>risk:high</code>.</figcaption>
+  </figure>
+  <p>A golden file is a stored answer. The test runs the program and compares its output with the answer; any difference fails the test or shows as a diff. There are three kinds, and they guard different things.</p>
+  <div class="tabs">
+    <article data-tab="Truth file">
+      <p>One hand-checked TOML file per sample document says what a listener should get from it. No code writes it: Claude drafts it from the PDF or EPUB and you check it against the file. It is written before the code that has to meet it.</p>
+      <pre class="code"><code>[[verbatim]]
+# "Sep-" ends page 2; "arate" follows Tables 1 and 2 on page 3.
+where = "page-break"
+page = 2
+text = "The first two structures, Separate Sentence, and Conjoined Sentence, involve two adjacent main clauses."</code></pre>
+      <p>This entry from <code>acl2023-hardt-ellipsis.toml</code> says the sentence must come out whole, although a word is split across a page break with two tables in between. The same file lists the furniture that must never be read:</p>
+      <figure class="spec">
+        <div class="printed"><p><del>Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics</del></p><p><del>39</del></p></div>
+        <div class="spoken"><p>(nothing: both are furniture)</p></div>
+        <figcaption>Two furniture rows of page 1 in <code>tests/corpus/truth/acl2023-hardt-ellipsis.toml</code>: a <code>footer</code> and a <code>page-number</code>.</figcaption>
+      </figure>
+      <p>The truth describes the reading result, which is the layout stage's job, not what extraction finds. <span class="chip">D-63</span></p>
+    </article>
+    <article data-tab="Snapshot">
+      <p>A snapshot records the program's whole output once and compares every later run with it. The tool is syrupy, and its files end in <code>.ambr</code>. There are 24 of them, one per test file, 28,950 lines in all.</p>
+      <pre class="code"><code># name: test_the_script_is_as_recorded[acl2023-hardt-ellipsis]
+  '''
+  sci2audio listening script
+  Source: acl2023-hardt-ellipsis.pdf
+  Language: en
+
+  # 1. acl2023-hardt-ellipsis
+
+  Ellipsis-Dependent Reasoning: a New Challenge for Large Language Models</code></pre>
+      <p>The start of one entry in <code>test_app_corpus.ambr</code>. A wanted change is accepted with <code>uv run pytest --snapshot-update</code>, and the PR explains the diff.</p>
+    </article>
+    <article data-tab="Regression case">
+      <p>A regression case pairs an input text with the exact spoken script it must give. There are 727: 403 English in <code>english.toml</code> and 324 German in <code>german.toml</code>.</p>
+      <pre class="code"><code>[[case]]
+id = "url-and-e-mail"
+audit = 3
+issue = 66
+goal = "URLs, the DOI link and the e-mail address removed and the sentences repaired: no 'available at and.' or 'Contact:.' (TP-07)."
+blocks = [{ kind = "paragraph", text = "Data are available at https://doi.org/10.1007/s10578-016-0626-7 and www.example.org/data. Contact: j.doe@uni-example.edu." }]
+expected = ["Data are available."]
+utterances = ["Data are available."]</code></pre>
+      <figure class="spec">
+        <div class="printed"><p>A total of n <mark>=</mark> 35 studies met the criteria. The mean age was M <mark>=</mark> 4.2 (SD <mark>=</mark> 1.1) years; the effect was significant (p <mark>&lt;</mark> .05, 95% <mark>CI [1.2, 3.4]</mark>).</p></div>
+        <div class="spoken"><p>A total of n <ins>equals</ins> 35 studies met the criteria. The mean age was M <ins>equals</ins> 4.2 (SD <ins>equals</ins> 1.1) years; the effect was significant (p <ins>less than</ins> .05, 95% <ins>confidence interval 1.2 to 3.4</ins>).</p></div>
+        <figcaption>Case <code>statistics</code> in <code>tests/regression/english.toml</code>. Its <code>goal</code> says "p less than point zero five", but only <code>expected</code> is checked.</figcaption>
+      </figure>
+    </article>
+  </div>
+  <div class="scroll"><table class="grid pairs">
+    <thead><tr><th>Printed</th><th>Spoken</th><th>Case</th></tr></thead>
+    <tbody>
+      <tr><td class="p">Doses of 3.5 mg/kg were given at 37 °C.</td><td class="p">Doses of 3.5 milligrams per kilogram were given at 37 degrees Celsius.</td><td><code>units</code></td></tr>
+      <tr><td class="p">Exposure to trauma may interfere with infants' normal develop- ment and cause diffi- culties in emotional pro- cessing.</td><td class="p">Exposure to trauma may interfere with infants' normal development and cause difficulties in emotional processing.</td><td><code>line-end-hyphens</code></td></tr>
+      <tr><td class="p">Approx. 1,234 participants were enrolled.</td><td class="p">Approximately 1,234 participants were enrolled.</td><td><code>large-number</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>In the <code>large-number</code> case the number stays as digits: the voice says it. In <code>line-end-hyphens</code> the input really holds a line break after each hyphen, as layout delivers it.</p>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>No output of the old program is used as an answer key, and audio gets no golden files: the whisper round-trip checks it instead. A golden-file change is always critical, because "the PR author sets the labels, so a label alone must not decide whether Colin sees a change." <span class="chip">D-60</span> <span class="chip">D-69</span></p></aside>
+  <details class="more"><summary>The line-end hyphen table, a fourth answer key</summary>
+    <p><code>tests/regression/line-end-hyphens-en.toml</code> lists every hyphen at a line end in the corpus papers and how a careful reader reads it. A row is the word before the break, the word after it, and the reading:</p>
+    <pre class="code"><code>["infor-", "mation", "join"]</code></pre>
+    <p>That row is from paper <code>acl2023-chi-plue</code>. "keep" means the hyphen belongs to the word ("pre-" and "training"), and "none" means no edit. There are 495 English rows over 7 papers, with 7 <code>[[miss]]</code> tables for where the rule reads differently today, and 38 German rows over 1 paper.</p>
+  </details>
+</section>
+
+<section class="sec" id="tests-corpus">
+  <h2>The sample corpus</h2>
+  <pre class="tree">tests/corpus/
+├── papers/          8 PDF papers: 7 CC BY 4.0, 1 CC0, one of them German
+├── epub/            Wells, The Time Machine (public domain)
+├── markdown/        2 own samples, English and German (CC0)
+├── text/            2 own samples, English and German (CC0)
+├── truth/           13 truth TOMLs plus a README
+└── LICENSES.md      one licence row per file
+</pre>
+  <p>The corpus is 13 openly licensed documents that every stage is tested against: 28 files, 3.5 MB. Each truth file belongs to one of them. The four own samples were written for the project, so the corpus covers Markdown and plain text in both languages.</p>
+  <div class="cols">
+    <div>
+      <h3>What <code>test_corpus.py</code> checks</h3>
+      <ul>
+        <li>every file has exactly one licence row;</li>
+        <li>each licence is on the allowed list;</li>
+        <li>no file is over 1 MB and the total is under 10 MB;</li>
+        <li>there are 5 to 10 papers and at least one EPUB;</li>
+        <li>an own Markdown and an own text sample exist.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>What the truth files hold</h3>
+      <ul>
+        <li>56 <code>[[verbatim]]</code> sentences that must come out word for word;</li>
+        <li>133 furniture rows that must never be read;</li>
+        <li>headings, footnotes, tables, figures and formulas, with labels and pages.</li>
+      </ul>
+    </div>
+  </div>
+  <h3>Two relatives: sentence files and stress texts</h3>
+  <div class="cards two">
+    <article class="card"><h4>Sentence files</h4><p>Hand-split sentences, 9 files. A metric compares where utterances (the pieces the voice speaks) start against them and reports precision and recall. On the natural sets both must stay at 1.000. <code>known-errors.toml</code> is a ratchet: an unlisted error fails, and so does a listed error that no longer happens.</p><p class="where"><code>tests/sentences/</code></p></article>
+    <article class="card"><h4>Stress texts</h4><p>34 made-up texts of 300 to 600 words, for exploring by ear. A sidecar <code>.expect.md</code> lists the spots to listen for. No test checks how they are read, only their form.</p><p class="where"><code>tests/stress/</code></p></article>
+  </div>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Printed</th><th>Expected reading</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td><code>reliable, t(34) = 2.1, p &lt; .05, and</code></td><td>"t of 34 equals 2.1, p less than .05"</td><td><span class="chip ok">handled: statistics</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>One row of <code>tests/stress/en-12-statistics.expect.md</code>. You listen for it; no test does.</p>
+  <aside class="callout example"><h4>Example</h4><p>A known sentence error kept on purpose: in <code>stress-en</code>, no cut at "done in the U.S. | Researchers in Canada did" (<code>kind = "FN"</code>, <code>class = "abbreviation"</code>, issue 477). Cutting there would also cut "U.S. Census Bureau". <span class="chip">D-744</span></p></aside>
+</section>
+
+<section class="sec" id="tests-property">
+  <h2>Property tests and the second run</h2>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Profile</th><th class="num">Examples</th><th>Where it is used</th><th>Extra settings</th></tr></thead>
+    <tbody>
+      <tr><td><code>dev</code></td><td class="num">50</td><td>your machine, the default</td><td></td></tr>
+      <tr><td><code>ci</code></td><td class="num">100</td><td>every CI run</td><td>fixed seed (<code>derandomize=True</code>), no deadline, too_slow check off</td></tr>
+      <tr><td><code>nightly</code></td><td class="num">2,000</td><td>the nightly jobs</td><td>no deadline</td></tr>
+    </tbody>
+  </table></div>
+  <p>A property test states a rule that must hold for every input, and Hypothesis invents the inputs. Layout, for example, has <code>test_layout_never_fails_and_keeps_every_line</code>: whatever <code>Content</code> it gets, it never fails and every item lands in exactly one block. CI uses a fixed seed, so a red run can be repeated exactly.</p>
+  <h3>The second run</h3>
+  <ol class="flow">
+    <li><b>Text</b><span>One paragraph</span></li>
+    <li><b>First run</b><span>The text steps make a script</span></li>
+    <li><b>Rebuild</b><span>The script becomes a document</span><code>rebuilt_from_script</code></li>
+    <li class="now"><b>Second run</b><span>Nothing more should change</span><code>read_twice</code></li>
+  </ol>
+  <p>A rule that changes its own output again is unstable: "Approx." becomes "Approximately", and a second pass must leave that alone. Every regression case asserts this through <code>test_the_script_reads_the_same_on_a_second_run</code>. Known exceptions sit in <code>SECOND_RUN_EXCEPTIONS</code> with a reason each; there are two (#1082 and #1363).</p>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>Each exception runs as a strict xfail: a test expected to fail, where an unexpected pass counts as a failure. So when someone fixes the rule, the test turns red until the entry is removed. The list cannot silently go stale.</p></aside>
+  <details class="more"><summary>The <code>deep</code> marker and sampling</summary>
+    <p>A test that loops over sample documents may take a small fixed set under the <code>ci</code> and <code>dev</code> profiles and every sample nightly. It is then marked <code>deep</code>, so the nightly property job runs it in full. Golden files, the English regression cases and the conformance suite's default (every sample document) are never sampled. <span class="chip">D-759</span> <span class="chip">#1134</span></p>
+  </details>
+</section>
+
+<section class="sec" id="tests-limits">
+  <h2>Markers, the time limit and quarantine</h2>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Marker</th><th class="num">Uses</th><th>Meaning</th><th>Runs</th></tr></thead>
+    <tbody>
+      <tr><td><code>slow</code></td><td class="num">35</td><td>needs models, audio or the full corpus</td><td>nightly</td></tr>
+      <tr><td><code>benchmark</code></td><td class="num">21</td><td>a speed measurement with pytest-benchmark</td><td>nightly</td></tr>
+      <tr><td><code>browser</code></td><td class="num">auto</td><td>added to everything in <code>tests/browser/</code> automatically</td><td>full run, nightly</td></tr>
+      <tr><td><code>quarantined</code></td><td class="num">2 live</td><td>a flaky test, skipped until its issue is fixed</td><td>skipped</td></tr>
+      <tr><td><code>every_pdf_read</code></td><td class="num">10</td><td>turns the PDF read cache off</td><td>with its suite</td></tr>
+      <tr><td><code>deep</code></td><td class="num">5</td><td>takes more inputs under the nightly profile</td><td>nightly in full</td></tr>
+    </tbody>
+  </table></div>
+  <p>A marker is a label on a test that decides when it runs. <code>pyproject.toml</code> declares six, and <code>--strict-markers</code> refuses any other. Everything without <code>slow</code>, <code>benchmark</code> or <code>browser</code> is the fast suite.</p>
+  <div class="tabs">
+    <article data-tab="Time limit">
+      <ol class="flow">
+        <li><b>tests.md</b><span>"at most 30 s", plus 2 exceptions with reasons</span></li>
+        <li><b>read_time_limit</b><span>Parses that prose</span></li>
+        <li><b>Setup + call + teardown</b><span>Added up per test</span></li>
+        <li class="now"><b>Over 30 s</b><span>Error at teardown</span></li>
+      </ol>
+      <p>The limit lives in a rule file you can read, and conftest parses it, "so the rule a person reads is the rule CI applies". 30 s is 1.7 times the 17.8 s worst case measured in 6 runs of <code>main</code>. <span class="chip">#1020</span></p>
+      <p>Only the Linux shards of the fast suite apply it. On your laptop, on macOS, Windows and Python 3.13 no test fails on time. Separate per-module ceilings from pytest-timeout, such as <code>pytestmark = pytest.mark.timeout(120)</code> in <code>test_extraction_corpus.py</code>, apply everywhere.</p>
+    </article>
+    <article data-tab="Quarantine">
+      <ol class="flow">
+        <li><b>Fails twice</b><span>In CI, no code cause</span></li>
+        <li class="now"><b>Quarantine</b><span>Same day, linked issue (D-374)</span></li>
+        <li><b>Isolate</b><span>Run alone 40 or more times</span><code>isolate.yml</code></li>
+        <li><b>Fix</b><span>Before the next release (D-739)</span></li>
+      </ol>
+      <pre class="code"><code>@pytest.mark.quarantined(
+    issue=1147, reason="Tab leaves focus on the job's result", browser="firefox"
+)
+def test_the_main_flow_by_keyboard(signed_in: Page, live: Live) -&gt; None:</code></pre>
+      <p>One of the two live quarantines, in <code>tests/browser/test_keyboard.py</code>. <code>browser="firefox"</code> limits the skip to Firefox; Chromium and WebKit still run it. The other is in <code>test_listen_growing.py</code> (issue 1145, WebKit).</p>
+      <p>The marker is strict: it needs a positive issue number and a reason, allows only <code>issue</code>, <code>reason</code>, <code>platform</code> and <code>browser</code>, and takes only chromium, firefox or webkit as a browser. A typo there would quarantine nothing, so the run stops at collection instead. <code>tests/unit/test_quarantine.py</code> tests the marker itself.</p>
+    </article>
+  </div>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>Only the full run on <code>integration</code> retries a failed test once. "Nothing else reruns tests, so flakes stay visible everywhere else." The 40 runs alone come from a WebKit quarantine that turned out to hide a real fault and was replaced by a fix. Because such an isolation can take longer than a day, the order is now: quarantine the same day, isolate afterwards. <span class="chip">ADR 0001</span> <span class="chip">D-682</span> <span class="chip">D-739</span></p></aside>
+</section>
+
+<section class="sec" id="tests-conformance">
+  <h2>The conformance suite</h2>
+  <ol class="flow down">
+    <li><b>Check the step's attributes</b><code>step_problems</code></li>
+    <li><b>Keep the documents in the step's languages</b><span>Of the 8 <code>SAMPLE_DOCUMENTS</code></span></li>
+    <li><b>Run the step, network blocked</b><span>Twice per document: nothing switched off, then every category off</span><code>no_network</code></li>
+    <li><b>Check each edit</b><span>Own step id, spans inside their blocks, no overlap, whole-block edits from a block step, moves only from a move step, no <code>ask</code> from a built-in step</span><code>check_edits</code></li>
+    <li><b>Run it again</b><span>The same input must give the same edits</span></li>
+    <li class="now"><b>Run it on its own output</b><span>Nothing more may change</span><code>rebuilt_from_script</code></li>
+    <li><b>Edits inside placeholders</b><span>Must be idempotent on the step's own output</span></li>
+    <li><b>Collect every problem</b><code>ConformanceError</code></li>
+  </ol>
+  <p>A contract is the set of promises every text step makes: its edits point at real text, carry its own id, and do not change on a second look. The conformance suite is one plain function, <code>check_text_step</code>, that runs a step on sample documents and lists every way it breaks those promises. All 19 built-in steps pass through it, and so must any plugin.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>A bad step that</th><th>Problem reported</th></tr></thead>
+    <tbody>
+      <tr><td>tries the network</td><td><code>tried to reach the network: create_connection</code></td></tr>
+      <tr><td>returns a tuple</td><td><code>find must return a list of Edit, got tuple</code></td></tr>
+      <tr><td>is not idempotent</td><td>a problem starting <code>not idempotent</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>From <code>test_the_suite_catches_each_kind_of_bad_step</code> in <code>tests/unit/test_textprep_conformance.py</code>: the suite is itself tested with steps built to fail.</p>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>Built-in steps run with <code>allow_ask=False</code>, so they may not propose <code>ask</code> edits. A step is told which categories are switched off (<code>StepContext.switched_off</code>), so each document runs twice, with nothing off and with every category off: a step that reads that field must keep the contract either way. The placeholder check is "drawn by behaviour, not by step identity", with "no built-in exemption list". <span class="chip">D-595</span> <span class="chip">D-710</span></p></aside>
+  <p>Voice engines get the same treatment from <code>check_voice_engine</code> in <code>testing/voices.py</code>; the slow Kokoro test <code>test_kokoro_passes_the_conformance_suite</code> runs it. More about the step contract is in <a href="#text-steps">Text steps</a>.</p>
+</section>
+
+<section class="sec" id="tests-browser">
+  <h2>Browser tests</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 230" role="img" aria-label="Every request of the page passes a fence: requests to the local test server go through, every other request is aborted and recorded">
+      <rect class="box" x="20" y="85" width="150" height="60" rx="4"/>
+      <text class="t b" x="95" y="112" text-anchor="middle">the page</text>
+      <text class="t s" x="95" y="132" text-anchor="middle">in Chromium</text>
+      <path class="line arrow" d="M170 115 H228"/>
+      <rect class="box hl" x="230" y="85" width="150" height="60" rx="4"/>
+      <text class="t b" x="305" y="112" text-anchor="middle">fence</text>
+      <text class="t s" x="305" y="132" text-anchor="middle">page.route("**/*")</text>
+      <path class="line arrow" d="M380 105 L448 55"/>
+      <path class="line arrow" d="M380 125 L448 175"/>
+      <rect class="box ok" x="450" y="20" width="320" height="60" rx="4"/>
+      <text class="t b" x="610" y="47" text-anchor="middle">test server on 127.0.0.1</text>
+      <text class="t s" x="610" y="67" text-anchor="middle">let through</text>
+      <rect class="box bad" x="450" y="150" width="320" height="60" rx="4"/>
+      <text class="t b" x="610" y="177" text-anchor="middle">any other address</text>
+      <text class="t s" x="610" y="197" text-anchor="middle">aborted, kept in live.outside</text>
+    </svg>
+    <figcaption>The fence. At teardown the <code>signed_in</code> fixture asserts <code>live.outside == []</code>, so one outside request fails the test.</figcaption>
+  </figure>
+  <p>Playwright drives a real browser against a real server on 127.0.0.1 with a fake voice, a fake download from <code>https://example.test/…</code> and real ffmpeg. There are 39 test files with 285 test functions. Run them with <code>uv run pytest -m browser</code> after <code>uv run playwright install chromium</code>. <span class="chip">D-259</span></p>
+  <div class="cards">
+    <article class="card"><h4>Accessibility</h4><p>axe-core fails on any WCAG A or AA violation, plus serious or critical best-practice findings, in light and in dark colours. "Stricter is cheap on new code." <span class="chip">D-257</span></p></article>
+    <article class="card"><h4>Keyboard</h4><p>Keyboard-only tests walk the main flow without a mouse, as <code>test_the_main_flow_by_keyboard</code> does.</p></article>
+    <article class="card"><h4>Offline</h4><p>The fence above, plus the Python side of the tests running under <code>no_network</code>.</p></article>
+  </div>
+  <p>In the full run on <code>integration</code> they run in three Chromium shards. Nightly they run in Chromium, Firefox and WebKit on Linux, plus WebKit on macOS. The interface itself is described in <a href="#interface">Interface</a>.</p>
+</section>
+
+<section class="sec" id="tests-mutation">
+  <h2>Mutation testing</h2>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>What you give <code>mutation.yml</code></th><th>What it does with it</th></tr></thead>
+    <tbody>
+      <tr><td>mutant name globs</td><td>picks which planted changes to try</td></tr>
+      <tr><td>test paths</td><td>picks which tests must notice them</td></tr>
+      <tr><td>1 to 4 runners</td><td>spreads the mutants over that many machines</td></tr>
+    </tbody>
+  </table></div>
+  <ol class="flow">
+    <li><b>Copy the code</b><span>Into <code>mutants/</code></span></li>
+    <li><b>Plant one change</b><span>A mutant</span></li>
+    <li><b>Run the tests</b><span><code>-m "not browser"</code></span></li>
+    <li class="now"><b>A test fails?</b><span>Killed: good. Survives: a blind spot</span></li>
+  </ol>
+  <p>Passing tests prove little if they would also pass on broken code. mutmut answers that: it changes the code in many small ways, each change a <b>mutant</b>, and checks that some test fails each time. A mutant that survives points at a blind spot. No coverage tool is configured; mutation testing does that job.</p>
+  <p>You start it by hand with <code>.github/workflows/mutation.yml</code>; the workflow speaks of "about 43,000" mutants. Locally it is <code>uv run mutmut run &amp;&amp; uv run mutmut results</code>. The settings sit in <code>[tool.mutmut]</code> in <code>pyproject.toml</code>.</p>
+  <details class="more"><summary>What mutmut leaves out, and why</summary>
+    <ul>
+      <li>The browser tests.</li>
+      <li>One linear-time check: mutmut's "trampolines distort" its timing, and it failed at 32.5 against 32. <span class="chip">#1093</span></li>
+      <li>The vendored CPython <code>htmlparser.py</code>, which is not mutated. <span class="chip">#175</span> <span class="chip">D-777</span> <span class="chip">#633</span></li>
+    </ul>
+  </details>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>The local <code>mutants/</code> folder (137 MB, gitignored) is a leftover, not results. All 61,793 mutants in it have no result, so that local run never finished. Real results come from the job summaries of <code>mutation.yml</code>.</p></aside>
+</section>
+
+<section class="sec" id="tests-scripts">
+  <h2>Scripts that judge a change</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 290" role="img" aria-label="corpus_diff checks out a ref into a temporary worktree, runs the 13 samples with this checkout and with the ref, and compares the outputs byte by byte">
+      <rect class="box soft" x="20" y="115" width="170" height="60" rx="4"/>
+      <text class="t b" x="105" y="142" text-anchor="middle">ref</text>
+      <text class="t s" x="105" y="162" text-anchor="middle">default origin/main</text>
+      <path class="line arrow" d="M190 145 H218"/>
+      <rect class="box" x="220" y="115" width="170" height="60" rx="4"/>
+      <text class="t b" x="305" y="142" text-anchor="middle">worktree</text>
+      <text class="t s" x="305" y="162" text-anchor="middle">temp folder, detached</text>
+      <path class="line arrow" d="M390 160 L428 205"/>
+      <path class="line dash" d="M305 175 V228"/>
+      <text class="t s" x="305" y="250" text-anchor="middle">removed again in finally</text>
+      <rect class="box tint" x="430" y="30" width="180" height="60" rx="4"/>
+      <text class="t b" x="520" y="57" text-anchor="middle">this checkout</text>
+      <text class="t s" x="520" y="77" text-anchor="middle">13 samples into here/</text>
+      <rect class="box tint" x="430" y="190" width="180" height="60" rx="4"/>
+      <text class="t b" x="520" y="217" text-anchor="middle">the ref's src</text>
+      <text class="t s" x="520" y="237" text-anchor="middle">13 samples into ref/</text>
+      <path class="line arrow" d="M610 60 L658 125"/>
+      <path class="line arrow" d="M610 220 L658 165"/>
+      <rect class="box hl" x="660" y="115" width="120" height="60" rx="4"/>
+      <text class="t b" x="720" y="142" text-anchor="middle">compare</text>
+      <text class="t s" x="720" y="162" text-anchor="middle">byte by byte</text>
+    </svg>
+    <figcaption><code>scripts/corpus_diff.py</code>. Both arms run side by side with this Python, and each runs <code>sci2audio script</code> on every sample.</figcaption>
+  </figure>
+  <p>Tests say whether a rule holds. These scripts show what a change does to real output, before you merge it. They are the quick look you or Claude take while working.</p>
+  <div class="tabs">
+    <article data-tab="corpus_diff">
+      <pre class="code"><code>uv run python scripts/corpus_diff.py [REF]</code></pre>
+      <p>It writes the listening script for all 13 samples twice, here and at the ref, and compares every file byte by byte. For a differing <code>.script.txt</code> it shows up to 12 changed lines.</p>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Result</th><th class="num">Exit</th></tr></thead>
+        <tbody>
+          <tr><td><code>identical: all N output files</code></td><td class="num">0</td></tr>
+          <tr><td><code>differs: …</code> or <code>failed: …</code> lines</td><td class="num">1</td></tr>
+          <tr><td>the ref cannot be checked out</td><td class="num">2</td></tr>
+        </tbody>
+      </table></div>
+      <p>The project rule: a change that can affect output is judged on a local merge of <code>integration</code>, and every output file not expected to change stays byte-identical.</p>
+    </article>
+    <article data-tab="second_run">
+      <pre class="code"><code>uv run python scripts/second_run.py en "It is 3x-2 here." "A=-3"
+uv run python scripts/second_run.py de --heading "Kapitel IV.≈1"</code></pre>
+      <p>Each text is one paragraph, or a heading with <code>--heading</code>. It prints SAME and the reading, or DIFF and both runs, and exits with 1 if any text reads differently the second time. It is the quick look before writing a regression row for a text rule.</p>
+    </article>
+    <article data-tab="precheck">
+      <pre class="code"><code>scripts/precheck.sh</code></pre>
+      <p>The six checks of the first step above: ruff, format, layers, deptry, pyright and the fast tests. It stops at the first failure. For a failed check it prints the last 40 lines of its output; for failed tests it prints their names and the path of the full log. It works in a git worktree too, on the clone's <code>.venv</code>.</p>
+    </article>
+    <article data-tab="Measurements">
+      <p>Three more scripts measure, and pass or fail nothing:</p>
+      <ul>
+        <li><code>settle_check.py</code> prints SETTLED or DISAGREES per text: does each step, seeing the others' accepted edits, propose the same edits again? <span class="chip">#1522</span></li>
+        <li><code>label_check.py</code> lists the rows where five layout rules disagree on "is this row a figure's label?". <span class="chip">#1547</span></li>
+        <li><code>speed.py</code> measures voice and job speed and writes a <code>sci2audio-speed</code> JSON file.</li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<section class="sec" id="tests-data">
+  <h2>The data it handles</h2>
+  <pre class="code"><code>@dataclass(frozen=True)
+class Case:
+    """One regression case."""
+
+    id: str
+    audit: int
+    issue: int
+    goal: str
+    document: Document
+    expected: tuple[str, ...]
+    utterances: tuple[str, ...] | None = None  # None: not checked for this case
+    # the categories the case runs without: the defaults and those the case names (#463)
+    switched_off: frozenset[Category] = DEFAULT_SWITCHED_OFF</code></pre>
+  <p>One loaded regression case, from <code>testing/regression.py</code>. The TOML keys behind it are checked: an unknown key is refused.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Shape</th><th>Fields</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>Regression case <code>[[case]]</code></td><td><code>id</code> (kebab-case, unique), <code>audit</code>, <code>issue</code>, <code>goal</code>, <code>language</code> (default <code>"en"</code>), <code>blocks</code>, <code>sections</code>, <code>switched_off</code>, <code>expected</code>, optional <code>utterances</code></td><td><code>tests/regression/*.toml</code></td></tr>
+      <tr><td>Block in a case</td><td><code>kind</code>, <code>text</code> or <code>runs</code>, <code>role</code>, <code>label</code>, <code>describes</code>, <code>page</code>, <code>pictures</code>. A run is a string, <code>{ sup = "1" }</code>, or <code>{ text, tags }</code></td><td><code>_BLOCK_KEYS</code></td></tr>
+      <tr><td>Truth file (paper)</td><td><code>file</code>, <code>title</code>, <code>pages</code>, <code>columns</code>, <code>headings</code>, <code>footnotes</code>, <code>tables</code>, <code>figures</code>, <code>[[verbatim]]</code> (3 to 7), <code>furniture</code> and more</td><td><code>tests/corpus/truth/README.md</code></td></tr>
+      <tr><td><code>Edit</code></td><td><code>span</code>, <code>kind</code> (<code>remove</code>, <code>replace</code>, <code>pause</code>, <code>ask</code>, <code>move</code>), <code>reason</code>, <code>step</code>, <code>replacement</code>, <code>to</code></td><td><code>core/edits.py</code></td></tr>
+      <tr><td><code>known-errors.toml</code></td><td><code>[floors.en]</code>, <code>[floors.de]</code> with <code>precision</code> and <code>recall</code>; <code>[[error]]</code> with <code>file</code>, <code>kind</code> (FP or FN), <code>at</code>, <code>class</code>, <code>issue</code>, <code>why</code></td><td><code>tests/sentences/</code></td></tr>
+      <tr><td><code>ConformanceError</code></td><td>an <code>AssertionError</code> carrying <code>.problems</code>, a tuple of strings</td><td><code>testing/text_steps.py</code></td></tr>
+      <tr><td><code>SettleReport</code></td><td><code>disagreements</code>, <code>blocks</code>, <code>steps</code>, <code>first_round</code>, <code>extra_round</code>, <code>problems</code>; each <code>Disagreement</code> has <code>step</code>, <code>others</code>, <code>span</code>, <code>was</code>, <code>would_be</code></td><td><code>testing/settle.py</code></td></tr>
+      <tr><td>Speed JSON</td><td><code>format</code> (<code>"sci2audio-speed"</code>), <code>version</code>, <code>date</code>, <code>machine</code>, <code>versions</code>, <code>app_device</code>, <code>options</code>, <code>voice</code>, <code>job</code>, <code>network_attempts</code>, <code>budget</code>, <code>markdown</code></td><td><code>scripts/speed.py</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>In a truth file, <code>where</code> says what makes a verbatim sentence hard: <code>plain</code>, <code>column-break</code>, <code>page-break</code>, <code>hyphenation</code>, <code>footnote-mark</code> or <code>inline-maths</code>. A furniture <code>kind</code> is <code>running-head</code>, <code>page-number</code>, <code>line-number</code>, <code>side-stamp</code>, <code>footer</code>, <code>sidebar</code> or <code>contents</code>.</p>
+</section>
+
+<section class="sec" id="tests-files">
+  <h2>The files</h2>
+  <div class="layers">
+    <div class="layer"><b>cli</b><span>May not import testing</span></div>
+    <div class="layer"><b>web</b><span>May not import testing</span></div>
+    <div class="layer group">
+      <div class="cell"><b>app</b></div><div class="cell now"><b>testing</b></div>
+    </div>
+    <div class="layer group">
+      <div class="cell"><b>extraction</b></div><div class="cell"><b>layout</b></div><div class="cell"><b>textprep</b></div><div class="cell"><b>voices</b></div><div class="cell"><b>output</b></div>
+    </div>
+    <div class="layer base"><b>core</b><span>Shared data objects</span></div>
+  </div>
+  <p>The shared check code ships inside the package as <code>sci2audio.testing</code> and sits beside <code>app</code>. The program never imports it: a lint-imports contract forbids <code>cli</code> and <code>web</code> from doing so. It may not import pytest or Hypothesis, which a test checks, so a plugin author can use it with any test runner.</p>
+  <div class="scroll"><table class="grid files">
+    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr class="group"><th colspan="3">src/sci2audio/testing/</th></tr>
+      <tr><td><code>__init__.py</code></td><td class="num" data-bar="54">54</td><td>The public exports.</td></tr>
+      <tr><td><code>documents.py</code></td><td class="num" data-bar="275">275</td><td><code>make_document</code> builds a valid document from blocks; <code>rebuilt_from_script</code> builds it as it reads after the edits.</td></tr>
+      <tr><td><code>text_steps.py</code></td><td class="num" data-bar="409">409</td><td>The text-step conformance suite, <code>no_network</code> and <code>SAMPLE_DOCUMENTS</code>.</td></tr>
+      <tr><td><code>voices.py</code></td><td class="num" data-bar="194">194</td><td>The voice-engine conformance suite.</td></tr>
+      <tr><td><code>regression.py</code></td><td class="num" data-bar="278">278</td><td>Loads, checks and renders the TOML regression cases.</td></tr>
+      <tr><td><code>settle.py</code></td><td class="num" data-bar="469">469</td><td>The settle check.</td></tr>
+      <tr><td><code>labels.py</code></td><td class="num" data-bar="478">478</td><td>Where the figure-label rules disagree.</td></tr>
+      <tr class="group"><th colspan="3">tests/</th></tr>
+      <tr><td><code>conftest.py</code></td><td class="num" data-bar="247">247</td><td>Hypothesis profiles, quarantine, time limit, PDF read cache.</td></tr>
+      <tr><td><code>unit/</code> (232 test files)</td><td class="num" data-bar="112674">112,674</td><td>The fast suite, 24 helper modules and 24 <code>.ambr</code> snapshots.</td></tr>
+      <tr><td><code>browser/</code> (39 test files)</td><td class="num" data-bar="11577">11,577</td><td>Playwright tests and their <code>conftest.py</code>.</td></tr>
+      <tr><td><code>integration/</code> (6 test files)</td><td class="num" data-bar="1328">1,328</td><td>Real Kokoro voice and whisper; mostly <code>slow</code> and <code>benchmark</code>.</td></tr>
+      <tr><td><code>regression/english.toml</code></td><td class="num" data-bar="5989">5,989</td><td>403 English cases.</td></tr>
+      <tr><td><code>regression/german.toml</code></td><td class="num" data-bar="5301">5,301</td><td>324 German cases.</td></tr>
+      <tr><td><code>regression/line-end-hyphens-en.toml</code></td><td class="num" data-bar="593">593</td><td>495 English line-end hyphens over 7 papers, with their reading.</td></tr>
+      <tr><td><code>regression/line-end-hyphens-de.toml</code></td><td class="num" data-bar="54">54</td><td>38 German line-end hyphens over 1 paper.</td></tr>
+      <tr><td><code>corpus/</code> (28 files)</td><td class="num"></td><td>8 papers, 1 EPUB, 2 Markdown and 2 text samples, 13 truth TOMLs, <code>LICENSES.md</code>.</td></tr>
+      <tr><td><code>sentences/</code></td><td class="num"></td><td>9 hand-split sentence files, a README and <code>known-errors.toml</code>.</td></tr>
+      <tr><td><code>sentences/known-errors.toml</code></td><td class="num" data-bar="59">59</td><td>Precision and recall floors and the 4 known sentence errors.</td></tr>
+      <tr><td><code>stress/</code></td><td class="num"></td><td>34 stress texts, 34 <code>.expect.md</code> sidecars, a README and <code>LICENSES.md</code>.</td></tr>
+      <tr><td><code>fixtures/</code></td><td class="num"></td><td>A password-protected PDF, 3 font subsets, <code>kokoro-vocab.json</code> and a README.</td></tr>
+      <tr class="group"><th colspan="3">scripts/</th></tr>
+      <tr><td><code>corpus_diff.py</code></td><td class="num" data-bar="115">115</td><td>Output here against a ref, on every sample.</td></tr>
+      <tr><td><code>second_run.py</code></td><td class="num" data-bar="49">49</td><td>SAME or DIFF for a text's first and second run.</td></tr>
+      <tr><td><code>settle_check.py</code></td><td class="num" data-bar="60">60</td><td>SETTLED or DISAGREES per text.</td></tr>
+      <tr><td><code>label_check.py</code></td><td class="num" data-bar="52">52</td><td>Label-rule disagreements per document.</td></tr>
+      <tr><td><code>speed.py</code></td><td class="num" data-bar="813">813</td><td>Voice and job speed, written as JSON.</td></tr>
+      <tr><td><code>precheck.sh</code></td><td class="num" data-bar="37">37</td><td>The checks before a PR.</td></tr>
+      <tr class="group"><th colspan="3">Rules and docs</th></tr>
+      <tr><td><code>.claude/rules/tests.md</code></td><td class="num" data-bar="48">48</td><td>The test rules; conftest reads its "Time limit" section.</td></tr>
+      <tr><td><code>docs/agents/first-of-its-kind.md</code></td><td class="num" data-bar="16">16</td><td>What each new kind of code must bring with it.</td></tr>
+      <tr><td><code>docs/listening-tests/template.md</code></td><td class="num" data-bar="38">38</td><td>The listening test you fill in before a release: 13 paragraphs, 10 English and 3 German.</td></tr>
+      <tr><td><code>docs/listening-tests/1.0.0.md</code></td><td class="num" data-bar="50">50</td><td>The listening test of 1.0.0.</td></tr>
+    </tbody>
+  </table></div>
+  <details class="more"><summary>Test functions by area</summary>
+    <ul class="bars" data-unit="functions">
+      <li data-v="992"><span>textprep</span></li>
+      <li data-v="937"><span>web</span></li>
+      <li data-v="688"><span>app</span></li>
+      <li data-v="671"><span>layout</span></li>
+      <li data-v="627"><span>extraction</span></li>
+      <li data-v="161"><span>cli</span></li>
+      <li data-v="140"><span>output</span></li>
+      <li data-v="104"><span>voices</span></li>
+      <li data-v="77"><span>core</span></li>
+    </ul>
+    <p>Counted from <code>def test_</code> lines in <code>tests/unit/</code>, by file prefix. Parametrize multiplies them at run time.</p>
+  </details>
+</section>
+
+<section class="sec" id="tests-decisions">
+  <h2>Decisions and their reasons</h2>
+  <dl class="decisions">
+    <dt><span class="chip">D-58</span> One runner, every method planned up front</dt>
+    <dd>pytest runs everything. The toolset includes syrupy, Hypothesis, conformance suites, Schemathesis, fault injection, Playwright with axe-core, pip-audit, CodeQL, zizmor, the whisper round-trip and the hand steps.</dd>
+    <dt><span class="chip">D-60</span> Three kinds of reference data, none from the old program</dt>
+    <dd>Truth files, snapshots and regression cases. Audio gets no golden files; the whisper round-trip checks it. For the same reason sentence files are drafted with <code>pdftotext</code>, never from sci2audio's output, "so the truth does not copy the rules it tests" (<code>tests/sentences/README.md</code>).</dd>
+    <dt><span class="chip">D-69</span> A golden-file change is always critical</dt>
+    <dd>The labeler sets <code>risk:high</code> on <code>tests/corpus/**</code>, <code>tests/unit/__snapshots__/**</code> and <code>tests/regression/**</code>, so the author's own labels cannot hide it from you.</dd>
+    <dt><span class="chip">D-76</span> A new layout module brings its tests</dt>
+    <dd>Truth tests, a block-level golden file, and property tests for "never fails on any <code>Content</code>, every item in exactly one block".</dd>
+    <dt><span class="chip">D-257</span> axe-core is strict</dt>
+    <dd>Any WCAG A or AA violation fails, in light and dark. Stricter is cheap on new code.</dd>
+    <dt><span class="chip">D-259</span> A real local server, nothing outside</dt>
+    <dd>The browser tests use a fake voice and real ffmpeg; any outside request is aborted and fails the test.</dd>
+    <dt><span class="chip">D-374</span> <span class="chip">D-682</span> <span class="chip">D-739</span> Quarantine, isolate, fix</dt>
+    <dd>Quarantine the same day with an issue (D-374); then run it alone 40 or more times per browser or system (D-682), after the quarantine rather than before it, because an isolation can take longer than a day (D-739); fix it before the next release.</dd>
+    <dt><span class="chip">D-577</span> The second run reads the same</dt>
+    <dd>Cited in the code for the second-run rule: every regression case must read the same on a second run.</dd>
+    <dt><span class="chip">D-63</span> Truth describes the reading result</dt>
+    <dd>A truth file says what layout must deliver (reading order, blocks, furniture), not what extraction finds in the file.</dd>
+    <dt><span class="chip">D-595</span> Conformance runs with everything switched off too</dt>
+    <dd>Steps are told which categories are switched off, so the suite checks each document with nothing off and with every category off.</dd>
+    <dt><span class="chip">D-710</span> Placeholder edits are judged by behaviour</dt>
+    <dd>An edit inside a placeholder is accepted when the step, run again on the rebuilt placeholder, makes the same edit and nothing more. There is no list of exempt steps.</dd>
+    <dt><span class="chip">D-715</span> <span class="chip">D-719</span> Sentence boundaries are measured</dt>
+    <dd>Hand-split sentence files, a precision and recall metric, floors and a ratchet of known errors. D-719 amends D-60: a review checks every disagreement plus 100 random boundaries per language.</dd>
+    <dt><span class="chip">D-759</span> <span class="chip">#1134</span> Loops over samples may be sampled, golden files never</dt>
+    <dd>Under <code>ci</code> and <code>dev</code> a <code>deep</code> test may take a small fixed set of sample documents; nightly it takes all of them.</dd>
+    <dt><span class="chip">D-581</span> PDFs are read in a child process</dt>
+    <dd>Each read costs about 0.2 s, so conftest caches reads per worker.</dd>
+    <dt><span class="chip">#1020</span> The time limit lives in prose</dt>
+    <dd>conftest parses <code>.claude/rules/tests.md</code>, so the rule you read is the rule CI applies.</dd>
+    <dt><span class="chip">ADR 0001</span> Tests run after the merge</dt>
+    <dd>A PR into <code>integration</code> gets only the gate; the full run on <code>integration</code> decides whether <code>main</code> moves. See <a href="#delivery">Delivery</a>.</dd>
+  </dl>
+</section>
+
+<section class="sec" id="tests-traps">
+  <h2>Easy to get wrong</h2>
+  <aside class="callout warn"><h4>The PR does not run the tests</h4><p>Since ADR 0001, a PR into <code>integration</code> gets only the gate. The fast suite, browser and three-system runs happen after the merge, unless the PR has the <code>ci:full</code> label. The docstring of <code>tests/browser/conftest.py</code> still says "Chromium on every PR", which is out of date.</p></aside>
+  <aside class="callout warn"><h4>5,428 undercounts the tests</h4><p>Parametrize multiplies them. One function runs all 403 English regression cases, and conformance runs once for each of the 19 built-in steps.</p></aside>
+  <aside class="callout warn"><h4>Two different "stress" things</h4><p><code>tests/sentences/stress-en.txt</code> and <code>stress-de.txt</code> are scored by the sentence metric, and all 4 known errors are in them. The 34 texts in <code>tests/stress/</code> are not scored at all.</p></aside>
+  <aside class="callout warn"><h4>The <code>goal</code> field is not checked</h4><p>Only <code>expected</code> is enforced. <code>goal</code> notes what the owning issue's rule must reach, and may differ from today's output.</p></aside>
+  <aside class="callout warn"><h4>Measurements are not gates</h4><p>The settle and label checks change no output and fail nothing. <code>labels.py</code> swaps layout's private functions for the whole process, so two checks, or a check and a build, must not run at once. <code>no_network</code> is not thread-safe either.</p></aside>
+  <aside class="callout warn"><h4>The PDF cache changes behaviour</h4><p>Most tests never start a real child process for a PDF already read. A test about the reader process itself needs <code>every_pdf_read</code>.</p></aside>
+  <aside class="callout warn"><h4>Speed files land where you run them</h4><p><code>speed.py</code> writes <code>speed-&lt;date and time&gt;.json</code> into the current folder unless <code>--json</code> says otherwise. An untracked <code>speed-20261114T074549.json</code> sits at the repository root now.</p></aside>
+</section>
+
+<section class="sec" id="tests-check">
+  <h2>Check yourself</h2>
+  <details class="check"><summary>A PR changes one line in <code>tests/regression/english.toml</code>. Why does it get <code>risk:high</code> even if its author labelled it otherwise?</summary><p>It changes a golden file. The labeler sets <code>risk:high</code> on that folder, because the author sets the labels and a label alone must not decide whether you see a change (D-69).</p></details>
+  <details class="check"><summary>A test passes on your Mac in 45 seconds. Will it fail anywhere?</summary><p>Not on your Mac: no time limit applies there. If it also takes over 30 s on the Linux shards of the fast suite in the full run, it errors at teardown there, unless it is marked <code>slow</code> or <code>benchmark</code> or listed as an exception. A per-module pytest-timeout ceiling would apply everywhere.</p></details>
+  <details class="check"><summary>Why is no truth file made by running sci2audio and saving its output?</summary><p>Then the answer key would copy the code it is meant to judge, mistakes included. Truth files are drafted from the PDF or EPUB and checked by you, before the code exists (D-60).</p></details>
+  <details class="check"><summary>Someone fixes the bug behind one entry of <code>SECOND_RUN_EXCEPTIONS</code>. What happens?</summary><p>That test now passes, and because it runs as a strict xfail, the unexpected pass turns it red. The entry must be removed, so the list never claims an exception that is gone.</p></details>
+  <details class="check"><summary>A plugin step quietly calls a web service. Which check catches it?</summary><p>The conformance suite runs every step under <code>no_network</code> and reports "tried to reach the network".</p></details>
+  <details class="check"><summary>Every test passes. Why might a mutation run still be worth it?</summary><p>Passing tests may not look at a line at all. A mutant that survives shows a change no test noticed, which is a blind spot.</p></details>
+  <details class="check"><summary>A browser test is flaky in WebKit only. What should its marker say, and why not retry it?</summary><p><code>quarantined(issue=N, reason="...", browser="webkit")</code>, so Chromium and Firefox keep running it. Retries happen only in the full run, so flakes stay visible; the test is then isolated with 40 or more runs and fixed before the release.</p></details>
+</section>
+
+<section class="sec" id="tests-words">
+  <h2>Words used here</h2>
+  <dl class="terms">
+    <dt>Fast suite</dt><dd>Every test without the <code>slow</code>, <code>benchmark</code> or <code>browser</code> marker; no network, voices or full corpus.</dd>
+    <dt>Marker</dt><dd>A label on a pytest test that decides when it runs; six are declared in <code>pyproject.toml</code>.</dd>
+    <dt>Golden file</dt><dd>A stored answer that output must match; a change to one is always <code>risk:high</code>.</dd>
+    <dt>Truth file</dt><dd>A hand-checked TOML file saying what a listener should get from one sample document.</dd>
+    <dt>Snapshot</dt><dd>A recorded whole output (syrupy, <code>.ambr</code>) that later runs must reproduce.</dd>
+    <dt>Regression case</dt><dd>An input text and the exact spoken script it must give, in <code>tests/regression/</code>.</dd>
+    <dt>Sample corpus</dt><dd>The 13 openly licensed documents in <code>tests/corpus/</code> every stage is tested on.</dd>
+    <dt>Property test</dt><dd>A test that states a rule and lets Hypothesis try many generated inputs against it.</dd>
+    <dt>Hypothesis profile</dt><dd>How many examples property tests try: <code>dev</code>, <code>ci</code> or <code>nightly</code>.</dd>
+    <dt>Conformance suite</dt><dd>One function that checks a text step or voice engine against its contract and lists every problem.</dd>
+    <dt>Second run</dt><dd>Running the text steps again over their own script; nothing more should change.</dd>
+    <dt>Quarantine</dt><dd>Skipping a flaky test with a linked issue until it is fixed, before the next release.</dd>
+    <dt>Mutant</dt><dd>A small planted change to the code; a test should fail on it.</dd>
+    <dt>Fence</dt><dd>The browser tests' request filter that aborts and records every request outside the test server.</dd>
+    <dt>Stress text</dt><dd>A made-up text for exploring by ear, with a sidecar of spots to listen for; not scored.</dd>
+    <dt>Settle check</dt><dd>A measurement of whether each step proposes the same edits once the others' edits are applied.</dd>
+  </dl>
+</section>

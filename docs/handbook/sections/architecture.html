@@ -1,0 +1,772 @@
+<header class="ch-head">
+  <h1>Architecture</h1>
+  <p class="lead">sci2audio is one program in layers. This chapter shows the rule that keeps the layers apart, the shared data objects at the bottom, and the app layer that runs a job, keeps every bit of finished work and never damages your files.</p>
+  <ul class="stats">
+    <li><b>7</b><span>files in core</span></li>
+    <li><b>1,283</b><span>lines in core</span></li>
+    <li><b>26</b><span>files in app</span></li>
+    <li><b>8,219</b><span>lines in app</span></li>
+    <li><b>3</b><span>import contracts</span></li>
+  </ul>
+</header>
+
+<section class="sec" id="architecture-picture"><h2>In one picture</h2>
+  <div class="layers">
+    <div class="layer"><b>cli</b><span>The command line</span></div>
+    <div class="layer"><b>web</b><span>The local server and the interface</span></div>
+    <div class="layer group">
+      <div class="cell now"><b>app</b></div><div class="cell"><b>testing</b></div>
+    </div>
+    <div class="layer group">
+      <div class="cell"><b>extraction</b></div><div class="cell"><b>layout</b></div><div class="cell"><b>textprep</b></div><div class="cell"><b>voices</b></div><div class="cell"><b>output</b></div>
+    </div>
+    <div class="layer base"><b>core</b><span>Shared data objects</span></div>
+  </div>
+  <p>Read the stack from the top. A layer may use the layers below it and never the ones above. The five stages in the middle row also never use each other: they meet only through the objects in <code>core</code>.</p>
+  <p>This chapter is about the two ends that hold the stages together: <code>core</code> at the bottom, the shared vocabulary, and <code>app</code> above the stages, which wires them into a job. <code>testing</code> is the conformance suite, a set of checks every stage must pass; it sits in the app's row.</p>
+  <aside class="callout plain"><h4>In plain words</h4><p>Core is the common language. The five stages are specialists who each do one job and never talk to each other. App is the foreman who hands one specialist's result to the next, keeps the finished work safe and decides what can be reused. Web and cli are the two front doors.</p></aside>
+</section>
+
+<section class="sec" id="architecture-why"><h2>Why it exists</h2>
+  <div class="cards two">
+    <article class="card"><h4>Work is never lost</h4><p>A killed or cancelled run keeps every finished chapter, and every finished sentence in the chunk cache, a folder that stores each spoken sentence as a sound file. Running again speaks only what is missing.</p><p class="where"><code>app/chunks.py</code>, <code>app/audio.py</code></p></article>
+    <article class="card"><h4>Your files are never damaged</h4><p>Every file is written under a temporary name and renamed into place, so nothing is left half-written. A file in the output folder that the job did not write and record is never replaced without <code>overwrite</code>.</p><p class="where"><code>app/files.py</code>, <code>app/reuse.py</code> <span class="chip">D-163</span></p></article>
+    <article class="card"><h4>Chapters can be added later</h4><p>You made chapters 1–3 and now choose chapter 4 too. Only chapter 4 is spoken; the others are reused. This needs the same settings as before, and a book read in printed order.</p><p class="where"><span class="chip">#726</span></p></article>
+    <article class="card"><h4>The text stays faithful</h4><p>Text steps only propose edits. The report lists every proposed edit with its reason and what became of it.</p><p class="where"><code>core/edits.py</code> <span class="chip">D-57</span></p></article>
+  </div>
+  <p>Turning a 40-page paper into an audiobook takes minutes to hours of voice time on a laptop. That time is the expensive part. The app layer exists so that none of it is ever wasted, and so that a run can never harm a file you own.</p>
+  <p>The layer rule serves a different goal: each stage can be changed and tested on its own. A stage that cannot import another stage cannot quietly depend on how that stage works inside.</p>
+</section>
+
+<section class="sec" id="architecture-how"><h2>How it works, step by step</h2>
+  <p>This is the audio job, the one that turns a file into MP3s. Click through it.</p>
+  <div class="stepper">
+    <article data-step="Check, then lock">
+      <p>Some checks run before anything else: the voice name (unless <code>keep_settings</code> is on), the file type, the folders and whether you cancelled. Then everything else runs inside the folder lock, so no second job can touch the same working folder.</p>
+      <p class="where"><code>run_audio_job</code> in <code>app/audio.py</code>, <code>with work_folder_lock(work)</code></p>
+    </article>
+    <article data-step="Read record and file">
+      <p><code>read_record</code> reads <code>chapters.json</code>, the record of what an earlier run made. Then <code>read_document</code> runs extraction and layout. A PDF whose unreadable pages hold more than half its characters stops here with <code>UnreadableTextError</code>.</p>
+      <p class="where"><code>app/playable.py</code>, <code>app/job.py</code>, <code>app/readability.py</code></p>
+    </article>
+    <article data-step="Same book as before?">
+      <p><code>_same_book</code> checks whether the record belongs to this book, by title and authors. With <code>keep_settings</code>, <code>_kept</code> brings back the settings the chapters were made with; only the chapter choice and the output folder come from this job. If the kept language differs, the document is read again.</p>
+      <p class="where"><code>app/audio.py</code></p>
+    </article>
+    <article data-step="Chapters and voice">
+      <p><code>resolved</code> turns "every chapter" (<code>EVERY_CHAPTER</code>) into real chapter numbers. <code>voice.voice_for(settings.voice, document.language)</code> picks the voice. The job refuses if that voice's files are not installed.</p>
+      <p class="where"><code>app/chapters.py</code>, <code>app/voice.py</code></p>
+    </article>
+    <article data-step="Decide what to reuse">
+      <p><code>MadeWith.for_run</code> describes what this run would be made with. <code>judge_whole_book</code> compares it with the record and gives a verdict for the whole book. When adding or resuming, the chapters made so far and the chosen ones are joined, and that union becomes the run's chapter choice.</p>
+      <p class="where"><code>app/reuse.py</code></p>
+    </article>
+    <article data-step="Script, then plan">
+      <p><code>prepare_script</code> runs the text steps and cuts the script into utterances, the pieces the voice speaks in one go. <code>plan_audio</code> turns them into planned chunks, each with its cache key and its pause. An empty plan stops the job with "there is nothing to read in the chosen chapters".</p>
+      <p class="where"><code>app/script.py</code>, <code>plan_audio</code> in <code>app/audio.py</code></p>
+    </article>
+    <article data-step="Cover first">
+      <p>The job finds ffmpeg, the audio tool that encodes and decodes sound and pictures. <code>write_cover</code> and <code>usable_cover</code> write the cover and decode it once before any speech. A bad cover only means no cover, never a failed job.</p>
+      <p class="where"><code>app/audio.py</code> <span class="chip">D-313</span></p>
+    </article>
+    <article data-step="Check the output folder">
+      <p><code>_check_targets</code> asks three questions. Which files in the output folder are this job's own (<code>kept_files</code>)? Is any other file in the way (<code>judge_existing_files</code>, refused unless <code>overwrite</code>)? Which chapters can be taken as they are (<code>judge_chapters</code>)?</p>
+      <p class="where"><code>app/audio.py</code>, <code>app/reuse.py</code></p>
+    </article>
+    <article data-step="Speak chunk by chunk">
+      <p><code>_speak</code> removes leftover <code>.part</code> files and lists the chunks not yet in the cache. The voice engine loads only if something is needed. Each chunk is spoken, or taken from the cache. After a chapter's last chunk, <code>_Chapters.done</code> writes <code>spoken/&lt;index&gt;.json</code>, then that chapter's MP3 (and subtitles when they are on), and records the chapter in <code>chapters.json</code>.</p>
+      <p class="where"><code>_speak</code>, <code>_one</code>, <code>_Chapters.done</code> in <code>app/audio.py</code></p>
+    </article>
+    <article data-step="Finish and record">
+      <p><code>chapters.finish()</code> writes the M4B (one file for the whole book) if asked, and the final read-along file, which ties the audio to the text it speaks. <code>_skipped</code> lists utterances that failed. <code>audio.json</code> and <code>document.json</code> are written. Last, <code>chapters.complete()</code> sets <code>complete: true</code>.</p>
+      <p class="where"><code>app/audio.py</code></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" id="architecture-ideas"><h2>Key ideas</h2>
+  <div class="cards">
+    <article class="card"><h4>Layer rule</h4><p>Each layer imports only layers below it. The stages never import each other.</p><p class="where"><code>pyproject.toml</code></p></article>
+    <article class="card"><h4>Span</h4><p>A stretch of characters in one block. Every edit, script piece, audio chunk and capture points back at the original text with one.</p><p class="where"><code>core/document.py</code></p></article>
+    <article class="card"><h4>Edit</h4><p>A proposed change with a kind and a reason. The original text never changes; <code>apply_edits</code> builds the script beside it.</p><p class="where"><code>core/edits.py</code></p></article>
+    <article class="card"><h4>JobSettings</h4><p>What one job is made with: language, voice, speed, chapters and so on.</p><p class="where"><code>app/settings.py</code></p></article>
+    <article class="card"><h4>Working folder</h4><p>One per source file, named by a hash of the file's bytes, holding the cache and the records.</p><p class="where"><code>app/config.py</code></p></article>
+    <article class="card"><h4>Chunk cache</h4><p>One WAV per spoken piece, named by a hash of what decides its sound.</p><p class="where"><code>app/chunks.py</code></p></article>
+    <article class="card"><h4>Chapter record</h4><p><code>chapters.json</code>: every file the job put in the output folder, with its size and hash, written before the file appears.</p><p class="where"><code>app/playable.py</code></p></article>
+    <article class="card"><h4>Verdicts</h4><p>Four pure functions that decide what earlier work to reuse. They read no files.</p><p class="where"><code>app/reuse.py</code></p></article>
+    <article class="card"><h4>Fingerprint</h4><p>A hash that says a made chapter is exactly what this run would make.</p><p class="where"><code>output/chapters.py</code></p></article>
+    <article class="card"><h4>Two locks</h4><p>One job per runner inside the program; one job per working folder across programs.</p><p class="where"><code>app/runner.py</code>, <code>app/lock.py</code></p></article>
+    <article class="card"><h4>VoiceSource</h4><p>Names the voice engine without loading it, so a fully cached rerun never loads the model.</p><p class="where"><code>app/voice.py</code></p></article>
+  </div>
+  <p>Several of these ideas rest on a hash. A hash, here always SHA-256, is a 64-character code computed from some data: the same data always gives the same code, and any change gives a different one. The app uses hashes to recognise a file, a spoken sentence or a made chapter without comparing them byte by byte.</p>
+</section>
+
+<section class="sec" id="architecture-layers"><h2>The layer rule</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 400" role="img" aria-label="Layers with arrows pointing downward only, and four kinds of import the contracts refuse">
+      <rect class="box" x="170" y="20" width="200" height="40" rx="4"/>
+      <text class="t b" x="270" y="45" text-anchor="middle">cli</text>
+      <rect class="box" x="170" y="84" width="200" height="40" rx="4"/>
+      <text class="t b" x="270" y="109" text-anchor="middle">web</text>
+      <rect class="box hl" x="60" y="148" width="180" height="40" rx="4"/>
+      <text class="t b" x="150" y="173" text-anchor="middle">app</text>
+      <rect class="box tint" x="300" y="148" width="180" height="40" rx="4"/>
+      <text class="t b" x="390" y="173" text-anchor="middle">testing</text>
+      <rect class="box soft" x="20" y="228" width="92" height="40" rx="4"/>
+      <text class="t" x="66" y="253" text-anchor="middle">extraction</text>
+      <rect class="box soft" x="120" y="228" width="92" height="40" rx="4"/>
+      <text class="t" x="166" y="253" text-anchor="middle">layout</text>
+      <rect class="box soft" x="220" y="228" width="92" height="40" rx="4"/>
+      <text class="t" x="266" y="253" text-anchor="middle">textprep</text>
+      <rect class="box soft" x="320" y="228" width="92" height="40" rx="4"/>
+      <text class="t" x="366" y="253" text-anchor="middle">voices</text>
+      <rect class="box soft" x="420" y="228" width="92" height="40" rx="4"/>
+      <text class="t" x="466" y="253" text-anchor="middle">output</text>
+      <rect class="box" x="170" y="308" width="200" height="40" rx="4"/>
+      <text class="t b" x="270" y="333" text-anchor="middle">core</text>
+      <path class="line arrow" d="M270 60 V84"/>
+      <path class="line arrow" d="M230 124 L170 148"/>
+      <path class="line arrow" d="M150 188 V228"/>
+      <path class="line arrow" d="M66 268 L200 308"/>
+      <path class="line arrow" d="M166 268 L235 308"/>
+      <path class="line arrow" d="M266 268 V308"/>
+      <path class="line arrow" d="M366 268 L305 308"/>
+      <path class="line arrow" d="M466 268 L340 308"/>
+      <text class="t s" x="20" y="384">Arrows point down only: a layer imports the layers below it.</text>
+      <text class="t b" x="560" y="40">Refused by the contracts</text>
+      <rect class="box bad" x="560" y="60" width="220" height="60" rx="4"/>
+      <text class="t m" x="576" y="84">layout → textprep</text>
+      <text class="t s" x="576" y="106">stages never import each other</text>
+      <rect class="box bad" x="560" y="136" width="220" height="60" rx="4"/>
+      <text class="t m" x="576" y="160">core → app</text>
+      <text class="t s" x="576" y="182">nothing imports upward</text>
+      <rect class="box bad" x="560" y="212" width="220" height="60" rx="4"/>
+      <text class="t m" x="576" y="236">web → testing</text>
+      <text class="t s" x="576" y="258">the program never uses the suite</text>
+      <rect class="box bad" x="560" y="288" width="220" height="60" rx="4"/>
+      <text class="t m" x="576" y="312">app → fastapi</text>
+      <text class="t s" x="576" y="334">only web uses the web framework</text>
+    </svg>
+    <figcaption>The five layer rows, and four examples of imports that would fail the check.</figcaption>
+  </figure>
+  <p>An import is one Python file using code from another. The tool <code>lint-imports</code> reads every import in the program and checks it against three contracts written in <code>pyproject.toml</code>. If one import breaks a contract, the check fails and nothing merges.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Contract</th><th>What it says</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>Layers</td><td>Five rows: <code>cli</code>, <code>web</code>, <code>app | testing</code>, <code>extraction | layout | textprep | voices | output</code>, <code>core</code>. The bar <code>|</code> makes the names in a row independent, so they never import each other.</td><td><span class="chip">D-46</span> <span class="chip">D-63</span></td></tr>
+      <tr><td>No conformance suite in the program</td><td><code>cli</code> and <code>web</code> may not import <code>testing</code>.</td><td><span class="chip">D-103</span> <span class="chip">D-114</span></td></tr>
+      <tr><td>Only web uses the web framework</td><td><code>fastapi</code>, <code>starlette</code>, <code>uvicorn</code>, <code>jinja2</code>, <code>multipart</code>, <code>python_multipart</code>, <code>pydantic</code> and <code>webview</code> are forbidden in core, the five stages, app and testing. <code>cli</code> is not in this contract, because it loads web for <code>sci2audio ui</code>.</td><td><span class="chip">D-205</span></td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>The rule in the project's instructions is "Fix the design, never the contract." The look back at version 1.0 notes that "When a stage needed something from another, the design changed, never the contract". So when layout needs something textprep has, that thing moves down into core, or app passes it along. <span class="chip">D-46</span></p></aside>
+  <details class="more"><summary>Where the conformance suite fits</summary>
+    <p><code>testing</code> holds the checks every stage must pass. It needs to call the stages, so it sits in the same row as <code>app</code>. A separate contract makes sure the running program never loads it. The contracts in <code>pyproject.toml</code> still name this ruling "Q11", the number of the question in the plan that settled it. <span class="chip">D-103</span> <span class="chip">D-114</span></p>
+  </details>
+</section>
+
+<section class="sec" id="architecture-core"><h2>The core data objects</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 260" role="img" aria-label="Block 1 split into three spans; the middle span is removed, the outer two become script pieces">
+      <text class="t b" x="64" y="30">Block 1</text>
+      <text class="t s" x="64" y="52" text-anchor="middle">0</text>
+      <text class="t s" x="328" y="52" text-anchor="middle">11</text>
+      <text class="t s" x="424" y="52" text-anchor="middle">15</text>
+      <text class="t s" x="736" y="52" text-anchor="middle">28</text>
+      <rect class="box" x="64" y="60" width="264" height="44" rx="4"/>
+      <text class="t r" x="196" y="87" text-anchor="middle">Sound helps</text>
+      <rect class="box bad" x="328" y="60" width="96" height="44" rx="4"/>
+      <text class="t r" x="376" y="87" text-anchor="middle">[3]</text>
+      <rect class="box" x="424" y="60" width="312" height="44" rx="4"/>
+      <text class="t r" x="580" y="87" text-anchor="middle">. It runs on.</text>
+      <path class="line arrow" d="M174 104 V150"/>
+      <path class="line arrow" d="M376 104 V150"/>
+      <path class="line arrow" d="M600 104 V150"/>
+      <rect class="box hl" x="64" y="150" width="220" height="60" rx="4"/>
+      <text class="t" x="174" y="174" text-anchor="middle">script piece</text>
+      <text class="t m" x="174" y="197" text-anchor="middle">Span(1, 0, 11)</text>
+      <rect class="box dash" x="300" y="150" width="150" height="60" rx="4"/>
+      <text class="t" x="375" y="174" text-anchor="middle">removed</text>
+      <text class="t m" x="375" y="197" text-anchor="middle">Span(1, 11, 15)</text>
+      <rect class="box hl" x="466" y="150" width="270" height="60" rx="4"/>
+      <text class="t" x="601" y="174" text-anchor="middle">script piece</text>
+      <text class="t m" x="601" y="197" text-anchor="middle">Span(1, 15, 28)</text>
+      <text class="t s" x="400" y="244" text-anchor="middle">The block's text never changes; each piece points back at it with a span.</text>
+    </svg>
+    <figcaption>A real example from the core tests: one remove edit splits block 1 into two script pieces.</figcaption>
+  </figure>
+  <p>Core holds the objects every stage shares. They are frozen dataclasses (records whose fields cannot change after they are made), six enums (fixed lists of named values) and a few pure functions. Core uses the Python standard library only, nothing installed on top.</p>
+  <p>The most important object is the span. A <code>Span(block, start, end)</code> covers characters <code>start</code> up to, but not including, <code>end</code> of block number <code>block</code>. An empty span marks a position, such as where a pause goes. Because every later object carries a span, the audio can always be mapped back to the printed words, which is what the read-along and the chapters need. <span class="chip">D-61</span></p>
+  <figure class="spec">
+    <div class="printed"><p>Sound helps<del> [3]</del>.<br>It runs on.</p></div>
+    <div class="spoken"><p>Sound helps.<br>It runs on.</p></div>
+    <figcaption>Block 1 of the test in <code>tests/unit/test_core_objects.py</code>. The edit <code>Edit(Span(1, 11, 15), EditKind.REMOVE, reason="numeric citation", step="citations")</code> leaves out " [3]".</figcaption>
+  </figure>
+  <p>Together with a formula edit and a pause edit in the same test, <code>apply_edits</code> gives these first five pieces. Note the empty piece with <code>pause=True</code>: it is the pause after the heading, at an empty span.</p>
+  <pre class="code"><code>ScriptPiece("1 Introduction", Span(0, 0, 14)),
+ScriptPiece("", Span(0, 14, 14), pause=True),
+ScriptPiece("Sound helps", Span(1, 0, 11)),
+ScriptPiece(".\nIt runs on.", Span(1, 15, 28)),
+ScriptPiece("A formula.", Span(2, 0, 12)),</code></pre>
+  <h3>What is in core</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>File</th><th>Holds</th></tr></thead>
+    <tbody>
+      <tr><td><code>content.py</code></td><td><code>Content</code>: what extraction found. Pages, lines of text with their font and box, pictures, drawings, the outline.</td></tr>
+      <tr><td><code>document.py</code></td><td><code>Document</code> of <code>Block</code>s and <code>Section</code>s, the laid-out reading document that layout builds; <code>Span</code> points into it.</td></tr>
+      <tr><td><code>edits.py</code></td><td><code>Edit</code>, <code>ScriptPiece</code>, <code>check_edits</code>, <code>apply_edits</code>.</td></tr>
+      <tr><td><code>audio.py</code></td><td><code>AudioChunk(span, file, duration)</code>: one spoken piece.</td></tr>
+      <tr><td><code>captures.py</code></td><td><code>Capture</code>, <code>Anchor</code>, <code>CaptureFile</code>: study notes.</td></tr>
+      <tr><td><code>export.py</code></td><td><code>to_data</code> / <code>from_data</code>: a stable form for golden files and saved jobs, with no timestamps or paths. <span class="chip">D-60</span></td></tr>
+    </tbody>
+  </table></div>
+  <details class="more"><summary>The enums and their sizes</summary>
+    <p>Core has 22 dataclasses and 6 <code>StrEnum</code>s. The two verdict enums in app are plain <code>Enum</code>s.</p>
+    <div class="scroll"><table class="grid">
+      <thead><tr><th>Enum</th><th>Where</th><th class="num">Values</th></tr></thead>
+      <tbody>
+        <tr><td><code>BlockKind</code></td><td>core</td><td class="num">10</td></tr>
+        <tr><td><code>FurnitureRole</code></td><td>core</td><td class="num">7</td></tr>
+        <tr><td><code>EditKind</code></td><td>core</td><td class="num">5</td></tr>
+        <tr><td><code>LanguageSource</code></td><td>core</td><td class="num">4</td></tr>
+        <tr><td><code>SourceFormat</code></td><td>core</td><td class="num">4</td></tr>
+        <tr><td><code>CaptureType</code></td><td>core</td><td class="num">3</td></tr>
+        <tr><td><code>Phase</code></td><td>app</td><td class="num">8</td></tr>
+        <tr><td><code>BookVerdict</code></td><td>app</td><td class="num">5</td></tr>
+        <tr><td><code>ChapterVerdict</code></td><td>app</td><td class="num">3</td></tr>
+      </tbody>
+    </table></div>
+    <p>A <code>MOVE</code> edit reads a whole block at a position in another block, for example a footnote read at its mark. <span class="chip">#213</span></p>
+  </details>
+</section>
+
+<section class="sec" id="architecture-job"><h2>A job from end to end</h2>
+  <ol class="flow down">
+    <li><b>extraction</b><span>The file becomes <code>Content</code></span></li>
+    <li><b>layout</b><span><code>build_document</code> gives a <code>Document</code> of blocks and sections</span></li>
+    <li><b>textprep <code>run_steps</code></b><span>Text steps propose <code>Edit</code>s on the whole document; overlaps are settled, some are accepted</span></li>
+    <li><b>textprep <code>StepRun.script()</code></b><span>Calls core's <code>apply_edits</code>: the accepted edits become <code>ScriptPiece</code>s</span></li>
+    <li><b>textprep <code>cut_utterances</code></b><span>Called by app's <code>prepare_script</code>: the chosen chapters become utterances</span></li>
+    <li class="now"><b>app <code>plan_audio</code></b><span>Each utterance becomes a <code>PlannedChunk</code> with a cache key and a pause</span></li>
+    <li><b>voices <code>speak_to_wav</code></b><span>One WAV per chunk in <code>chunks/xx/&lt;key&gt;.wav</code></span></li>
+    <li><b>output <code>BookWriter</code></b><span>One MP3 per chapter, a <code>.readalong.json</code>, and an M4B if asked</span></li>
+  </ol>
+  <p>Every object in this chain carries a span that points back at the original text. App calls each stage in turn and passes the result along; no stage calls another.</p>
+  <p>App runs three kinds of job, plus one question. All four go through <code>JobRunner</code>, which runs one job at a time.</p>
+  <div class="tabs">
+    <article data-tab="Script job">
+      <p>File in, listening script and report out. Nothing is spoken.</p>
+      <ol class="flow down">
+        <li><b>Check the file type</b><span><code>check_readable</code> refuses an unknown suffix; <code>EXTRACTORS</code> knows <code>.epub .markdown .md .pdf .txt</code></span></li>
+        <li><b>Name the outputs</b><span><code>&lt;name&gt;.script.txt</code>, <code>&lt;name&gt;.report.json</code>, <code>&lt;name&gt;.report.md</code>, next to the source or in the output folder</span></li>
+        <li><b>Refuse what is in the way</b><span><code>check_folders</code> refuses an output or working folder that is a file; existing outputs are refused without <code>overwrite</code>, before any work</span></li>
+        <li><b>Read the document</b><span>Extraction, then layout</span></li>
+        <li><b>Resolve the chapters</b><span>"Every chapter" becomes real chapter numbers</span></li>
+        <li><b>Prepare the script</b><span>Text steps, chapters, script pieces, utterances</span></li>
+        <li><b>Write</b><span>The report, then the three files together, then <code>job.json</code> last</span></li>
+      </ol>
+      <p class="where"><code>JobRunner.run_script</code> → <code>run_script_job</code> in <code>app/job.py</code></p>
+      <p>With <code>finish</code>, a set of files that a killed run left half in place is completed instead. Files already there are kept when they hold exactly this job's text; any other file is refused, after the text steps and before anything is written. <span class="chip">#1253</span></p>
+    </article>
+    <article data-tab="Audio job">
+      <p>File in, one MP3 per chapter plus a read-along file out. An M4B, the single-file audiobook with chapter marks, comes only when the caller asks for it. The ten steps are in the stepper at <a href="#architecture-how">How it works, step by step</a>.</p>
+      <p class="where"><code>JobRunner.run_audio</code> → <code>run_audio_job</code> in <code>app/audio.py</code></p>
+    </article>
+    <article data-tab="Whole book">
+      <p>One M4B or MP3 of the whole book, on request. It is built from <code>spoken/&lt;index&gt;.json</code> plus the cache. No text step runs and nothing is spoken.</p>
+      <p>A built file is recorded in <code>chapters.json</code> under <code>built</code> and reused while its chapters' fingerprints stay the same. It takes the folder lock.</p>
+      <p class="where"><code>JobRunner.run_book</code> → <code>build_book</code> in <code>app/book.py</code> <span class="chip">#725</span></p>
+    </article>
+    <article data-tab="Finished check">
+      <p>Not a job but a question: is the finished audiobook already in place exactly what this run would make? If so it returns the chapters, and <code>convert --with-script</code> can skip the run. It takes the folder lock.</p>
+      <p class="where"><code>JobRunner.finished_audio</code> → <code>finished_audiobook</code> in <code>app/audio.py</code> <span class="chip">#115</span></p>
+    </article>
+  </div>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>Text steps always run on the whole document, even when you choose one chapter. Edits in chapters you did not choose show in the report as "not spoken". Only the cutting into utterances is limited to the chosen chapters.</p></aside>
+</section>
+
+<section class="sec" id="architecture-disk"><h2>What lies on disk</h2>
+  <pre class="tree">&lt;user data&gt;/sci2audio/projects/&lt;first 16 hex digits of the file's SHA-256&gt;/
+├── job.lock            the folder lock; holds nothing
+├── job.json            record of the script job
+├── document.json       the laid-out document, for the player
+├── audio.json          record of the audio job, written at the end
+├── chapters.json       what is made, and every output file it vouches for
+├── chunks/             the chunk cache, one WAV per utterance
+│   ├── CACHEDIR.TAG    tells backup tools to skip the cache
+│   └── 4c/4ce98cc2…4192.wav
+├── spoken/
+│   └── &lt;index&gt;.json    one chapter's chunks, in order
+├── cover.jpg or cover.png
+├── captures.json       study notes, written only by the web server
+├── markers.json        from v1.3, only ever read
+├── pictures/
+├── source/             web: its copy of the document
+├── script/             web: its script-job files
+└── position.json       web: the listening position
+</pre>
+  <p>The working folder, also called the project data folder, is one folder per source file. Its name is the first 16 hex digits (0 to 9 and a to f) of the SHA-256 of the file's bytes. The same bytes always give the same folder, so a renamed or moved file still finds its chunks. <span class="chip">D-198</span></p>
+  <p>The last three entries belong to the web layer, which keeps its own files in the same folder. A migration that was cut off can also leave a <code>from-earlier-version/</code> folder.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 310" role="img" aria-label="chapters.json in the project folder vouches for the files in the output folder">
+      <rect class="box tint" x="20" y="20" width="300" height="240" rx="4"/>
+      <text class="t m" x="36" y="46">projects/&lt;16 hex&gt;/</text>
+      <rect class="box hl" x="40" y="70" width="260" height="40" rx="4"/>
+      <text class="t m" x="170" y="95" text-anchor="middle">chapters.json</text>
+      <rect class="box soft" x="40" y="124" width="260" height="40" rx="4"/>
+      <text class="t m" x="170" y="149" text-anchor="middle">chunks/</text>
+      <rect class="box soft" x="40" y="178" width="260" height="40" rx="4"/>
+      <text class="t m" x="170" y="203" text-anchor="middle">spoken/&lt;index&gt;.json</text>
+      <rect class="box tint" x="460" y="20" width="320" height="240" rx="4"/>
+      <text class="t" x="476" y="46">output folder</text>
+      <rect class="box" x="480" y="70" width="280" height="40" rx="4"/>
+      <text class="t m" x="620" y="95" text-anchor="middle">&lt;book&gt; - NN &lt;title&gt;.mp3</text>
+      <rect class="box" x="480" y="124" width="280" height="40" rx="4"/>
+      <text class="t m" x="620" y="149" text-anchor="middle">&lt;book&gt;.readalong.json</text>
+      <rect class="box dash" x="480" y="178" width="280" height="40" rx="4"/>
+      <text class="t m" x="620" y="203" text-anchor="middle">&lt;book&gt;.m4b</text>
+      <path class="line dash arrow" d="M300 90 H480"/>
+      <path class="line dash arrow" d="M300 90 L480 144"/>
+      <path class="line dash arrow" d="M300 90 L480 198"/>
+      <text class="t s" x="400" y="294" text-anchor="middle">chapters.json vouches for each file: its name, bytes and SHA-256</text>
+    </svg>
+    <figcaption>The record lives in the project folder; the files it vouches for live in the output folder. The M4B is dashed because it is made only on request.</figcaption>
+  </figure>
+  <p>To vouch means: the job writes the file's name, size in bytes and SHA-256 into <code>chapters.json</code> before it renames the file into place. A later run can then tell its own files from yours. A file in the output folder that no record vouches for is someone else's, and is never replaced without <code>overwrite</code>.</p>
+  <h3>Four records, four moments</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Record</th><th>Written by</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td><code>job.json</code></td><td>script job</td><td>Last, after the three script files</td></tr>
+      <tr><td><code>chapters.json</code></td><td>audio job</td><td>Continuously, after each chapter <span class="chip">#723</span></td></tr>
+      <tr><td><code>document.json</code></td><td>audio job</td><td>When the job first puts a file in place, and again at the end <span class="chip">#724</span></td></tr>
+      <tr><td><code>audio.json</code></td><td>audio job</td><td>Only at the end</td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>The old <code>audio.json</code> and <code>document.json</code> are deleted before the first new file is put in place. So they never vouch for files that are being replaced. <span class="chip">#69</span> <span class="chip">D-119</span></p></aside>
+  <details class="more"><summary>How a file is written without ever being half-written</summary>
+    <ol class="flow">
+      <li><b>Write a temporary file</b><code>.&lt;name&gt;.&lt;pid&gt;-&lt;random&gt;.partial</code></li>
+      <li><b>Finish writing</b><span>Next to the target</span></li>
+      <li><b>Rename into place</b><span>Only with <code>overwrite</code> if a file is there</span></li>
+    </ol>
+    <p>A rename is all or nothing, so you only ever see the old file or the new one. A run killed outright may leave a partial file; the next write of that file removes it once its process is gone and it is an hour old (<code>STALE_AFTER_SECONDS=3600</code>). On Windows a refused replace or no-overwrite rename is tried up to 10 times in all (<code>REPLACE_ATTEMPTS</code>). <span class="chip">#828</span> <span class="chip">#850</span></p>
+    <p>Working folders once lived under <code>&lt;user cache&gt;/sci2audio/jobs/</code>. They moved to the data folder "so no system clean-up deletes a project's markers, position or copy of the file"; <code>app.projects</code> moves old ones over. <span class="chip">#469</span> <span class="chip">D-747</span> <span class="chip">D-748</span></p>
+  </details>
+</section>
+
+<section class="sec" id="architecture-reuse"><h2>How earlier work is reused</h2>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Asked in this order</th><th>Verdict for the whole book</th></tr></thead>
+    <tbody>
+      <tr><td><code>overwrite</code> is on?</td><td><code>REPLACE</code></td></tr>
+      <tr><td>No record, or a record of another book?</td><td><code>FRESH</code></td></tr>
+      <tr><td>No chapter counts as made yet (and the whole book is not asked for)?</td><td><code>RESUME</code>, or <code>FINISHED</code> if the record is complete</td></tr>
+      <tr><td>A version-1 record?</td><td><span class="chip bad">refused</span> "earlier version"</td></tr>
+      <tr><td>The settings hash differs?</td><td><span class="chip bad">refused</span> "cannot be matched" with <code>keep_settings</code>, else <code>SettingsChangedError</code></td></tr>
+      <tr><td>The record's order is "chosen", or the chosen order is not printed order?</td><td>Nothing to add if the plan is the same, else <span class="chip bad">refused</span> "printed order only"</td></tr>
+      <tr><td>Complete, and every chosen chapter already made?</td><td><code>FINISHED</code></td></tr>
+      <tr><td>Otherwise</td><td><code>ADD</code> if complete, else <code>RESUME</code>, with the union of chapters</td></tr>
+    </tbody>
+  </table></div>
+  <p>This table is <code>judge_whole_book</code>. It compares what this run would be made with (a <code>MadeWith</code>) against what the record says the earlier run was made with. After it, <code>judge_chapters</code> gives each chapter its own verdict: <code>TAKEN</code> (taken as it is), <code>AGAIN</code> (the record has it, but it is spoken again) or <code>NEW</code>.</p>
+  <p><code>MadeWith</code> holds the job settings without the chapters, the voice as <code>[engine, version, voice]</code>, the output settings and the book as <code>[title, authors, language]</code>. Its hash is the "settings" in <code>chapters.json</code>.</p>
+  <aside class="callout example"><h4>Example</h4><p>You made chapters 1–3 at speed 1.0 and now ask for chapter 4 at speed 1.2. The job refuses with <code>SettingsChangedError</code>, whose <code>changes</code> are <code>["settings speed: 1.0, now 1.2"]</code>. The full message reads: "the chapters made so far were made with other settings (settings speed: 1.0, now 1.2); keep the settings they were made with, or choose to replace them all".</p></aside>
+  <h3>When a chapter counts as taken</h3>
+  <div class="cols">
+    <div>
+      <p>Output's <code>chapter_fingerprint</code> is a SHA-256 of:</p>
+      <ul>
+        <li>the sci2audio version;</li>
+        <li>the book: title, authors, language, cover hash;</li>
+        <li>the chapter's title, number and count;</li>
+        <li>its spoken chunks;</li>
+        <li>the output settings.</li>
+      </ul>
+    </div>
+    <div>
+      <p>A chapter is taken as it is only when all of these match, under the same settings key:</p>
+      <ul>
+        <li>its number;</li>
+        <li>its exact files, all still the job's own;</li>
+        <li>its fingerprint.</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="callout why"><h4>Why it is built this way</h4><p><code>reuse.py</code> states "No file access here". The callers check the files and pass the results in as values. So every verdict can be tested with plain values, without a disk. <span class="chip">#1524</span> <span class="chip">#1526</span> <span class="chip">#1527</span> <span class="chip">#1528</span></p></aside>
+  <details class="more"><summary>While an earlier finished book still stands</summary>
+    <p>While an earlier run's finished book still stands whole, chapters taken as they are wait, and the output folder and records stay as they were. This lasts until the first chapter that must really be written. So a run that turns out to change nothing leaves your book exactly as it was. <span class="chip">#1065</span> <span class="chip">#1070</span></p>
+    <p>A version-1 <code>chapters.json</code> has no <code>made</code> data. Adding chapters to it is refused, and <code>build_book</code> refuses with "make the chapters again".</p>
+  </details>
+</section>
+
+<section class="sec" id="architecture-audio"><h2>Audio, chunk by chunk</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 250" role="img" aria-label="Five chunks in a row with the kind of pause before each, and every chunk stored as one WAV in the cache">
+      <text class="t m" x="160" y="50" text-anchor="middle">HEADING</text>
+      <text class="t m" x="320" y="50" text-anchor="middle">SENTENCE</text>
+      <text class="t m" x="480" y="50" text-anchor="middle">PARAGRAPH</text>
+      <text class="t m" x="640" y="50" text-anchor="middle">CLAUSE</text>
+      <path class="line thin" d="M160 58 V88"/>
+      <path class="line thin" d="M320 58 V88"/>
+      <path class="line thin" d="M480 58 V88"/>
+      <path class="line thin" d="M640 58 V88"/>
+      <rect class="box hl" x="20" y="70" width="120" height="44" rx="4"/>
+      <text class="t" x="80" y="97" text-anchor="middle">heading</text>
+      <rect class="box" x="180" y="70" width="120" height="44" rx="4"/>
+      <text class="t" x="240" y="97" text-anchor="middle">sentence</text>
+      <rect class="box" x="340" y="70" width="120" height="44" rx="4"/>
+      <text class="t" x="400" y="97" text-anchor="middle">sentence</text>
+      <rect class="box" x="500" y="70" width="120" height="44" rx="4"/>
+      <text class="t" x="560" y="97" text-anchor="middle">long sentence</text>
+      <rect class="box" x="660" y="70" width="120" height="44" rx="4"/>
+      <text class="t" x="720" y="97" text-anchor="middle">its rest</text>
+      <text class="t s" x="80" y="136" text-anchor="middle">block 0</text>
+      <text class="t s" x="320" y="136" text-anchor="middle">block 1</text>
+      <text class="t s" x="640" y="136" text-anchor="middle">block 2</text>
+      <path class="line arrow" d="M80 144 V180"/>
+      <path class="line arrow" d="M240 114 V180"/>
+      <path class="line arrow" d="M400 114 V180"/>
+      <path class="line arrow" d="M560 114 V180"/>
+      <path class="line arrow" d="M720 114 V180"/>
+      <rect class="box soft" x="20" y="180" width="760" height="40" rx="4"/>
+      <text class="t m" x="400" y="205" text-anchor="middle">chunks/&lt;2 hex&gt;/&lt;sha256&gt;.wav</text>
+      <text class="t s" x="400" y="242" text-anchor="middle">The chapter's first chunk gets the chapter pause instead.</text>
+    </svg>
+    <figcaption>A drawn illustration of the pause kinds: each chunk carries the pause that comes before it, and each is stored as one WAV.</figcaption>
+  </figure>
+  <p>A chunk is one utterance, the piece the voice speaks in one go. <code>plan_audio</code> gives each planned chunk a <code>Pause</code> kind that says how long the silence before it is.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Pause</th><th>Used for</th></tr></thead>
+    <tbody>
+      <tr><td><code>PARAGRAPH</code></td><td>The first chunk of a new block</td></tr>
+      <tr><td><code>HEADING</code></td><td>The first chunk after a heading</td></tr>
+      <tr><td><code>SENTENCE</code></td><td>The next sentence in the same block</td></tr>
+      <tr><td><code>CLAUSE</code></td><td>Where the length limit cut a sentence</td></tr>
+      <tr><td><code>PAUSE_EDIT</code></td><td>At least this much after a pause edit</td></tr>
+    </tbody>
+  </table></div>
+  <h3>The cache key</h3>
+  <pre class="code"><code>{"engine":"e","engine_version":"1","format":1,"speed":1.0,"text":"x","voice":"v"}</code></pre>
+  <p>This is the canonical JSON for <code>chunk_key("x", "v", 1.0, "e", "1")</code>, the input of the cache-key test. Its SHA-256 names the file <code>chunks/4c/4ce98cc2008241937cbfdfc2a74fefec1e5e4be87eac734d08b2cf671c374192.wav</code>. The first two hex digits name its subfolder.</p>
+  <div class="cols">
+    <div>
+      <p><b>In the key</b></p>
+      <ul>
+        <li><code>format</code> (<code>KEY_FORMAT = 1</code>)</li>
+        <li><code>engine</code> and <code>engine_version</code></li>
+        <li><code>voice</code> and <code>speed</code></li>
+        <li><code>text</code></li>
+        <li><code>letter_speed</code>, only when it is not 1.0</li>
+      </ul>
+    </div>
+    <div>
+      <p><b>Not in the key</b></p>
+      <ul>
+        <li>the span: where the text stands in the book</li>
+      </ul>
+      <p>So the same sentence twice in a book is spoken once, and a killed run resumes by key. <span class="chip">D-155</span> <span class="chip">D-156</span></p>
+    </div>
+  </div>
+  <h3>Speaking</h3>
+  <ol class="flow">
+    <li><b>Clear leftovers</b><span><code>remove_partials</code> deletes <code>.part</code> files</span></li>
+    <li><b>List what is needed</b><span>Chunks not yet finished in the cache</span></li>
+    <li class="ghost"><b>Load the engine</b><span>Only if something is needed</span></li>
+    <li class="now"><b>Speak or reuse</b><span><code>_one</code>: voices' <code>speak_to_wav</code>, the cache, or earlier in this run</span></li>
+    <li><b>Close the chapter</b><span>MP3, <code>spoken/&lt;index&gt;.json</code>, record</span></li>
+  </ol>
+  <p><code>VoiceSource</code> names the engine and its version without loading anything; its <code>make</code> loads the model lazily. That is why a rerun where every chunk is cached never loads the model at all. <span class="chip">D-468</span> <span class="chip">D-469</span> <span class="chip">D-471</span></p>
+  <p>A failed utterance is skipped and listed in <code>audio.json</code>; 5 failures in a row stop the job. All audio is 16-bit mono at one sample rate, and <code>_check_rates</code> refuses mixed rates. <span class="chip">D-162</span> <span class="chip">D-117</span></p>
+  <details class="more"><summary>The time-left estimate</summary>
+    <p>There is no estimate at the start. <code>seconds_left</code> stays empty (<code>None</code>) until the first chapter spoken in this run is done and 1,000 characters are measured (<code>ESTIMATE_MIN_CHARACTERS</code>). The first 4 voice calls are not measured, because the engine is warming up (<code>WARM_UP_CALLS</code>). The cost model in <code>app/estimate.py</code> is a non-negative least-squares fit. <span class="chip">D-159</span> <span class="chip">D-380</span></p>
+    <p><code>AudioChunk.duration</code> is not used for timing. Output times chapters and the read-along from the WAV files' frame counts. The duration is for progress and estimates, and is part of what identifies a made chapter.</p>
+  </details>
+</section>
+
+<section class="sec" id="architecture-settings"><h2>Settings, the lock and the update check</h2>
+  <pre class="code"><code>{
+  "version": 1,
+  "language": "",
+  "switched_off": [
+    "footnote-texts"
+  ],
+  "voice": "",
+  "speed": 1.0,
+  "letter_pace": "normal",
+  "subtitles": false,
+  "output_folder": null
+}</code></pre>
+  <p>This is the default settings file, exactly as written, from <code>tests/unit/test_job_settings_overlay.py</code>. It lives in the config folder as <code>settings.json</code>. Chapters and plugins never appear in it.</p>
+  <ol class="flow">
+    <li><b>Saved settings</b><span><code>settings.json</code></span></li>
+    <li><b>This job's choices</b><span>What you picked for this file</span></li>
+    <li class="now"><b><code>job_settings(saved, choices)</code></b><span>Lays the choices over the saved settings</span></li>
+    <li><b><code>JobSettings</code></b><span>What this one job is made with</span></li>
+  </ol>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Field of <code>JobSettings</code></th><th>Saved in <code>settings.json</code></th><th>In the report and records</th></tr></thead>
+    <tbody>
+      <tr><td><code>language</code>, <code>switched_off</code>, <code>voice</code>, <code>letter_pace</code></td><td><span class="chip ok">yes</span></td><td><span class="chip ok">yes</span></td></tr>
+      <tr><td><code>speed</code> (0.5 to 2.0)</td><td><span class="chip ok">yes</span></td><td><span class="chip ok">yes</span></td></tr>
+      <tr><td><code>subtitles</code>, <code>output_folder</code></td><td><span class="chip ok">yes</span></td><td><span class="chip warn">no</span> (<code>NOT_RECORDED</code>)</td></tr>
+      <tr><td><code>chapters</code>, <code>plugins</code></td><td><span class="chip warn">no</span> (<code>ONE_JOB</code>)</td><td><span class="chip ok">yes</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>Chapters and plugins belong to one job only, so they are never taken from the saved file. <span class="chip">D-200</span> <span class="chip">D-213</span> <span class="chip">#1556</span></p>
+  <p>The report and the job records keep what the job decides about the text and the speech. A folder is specific to one machine, and subtitles are only a choice of which files are written, so neither is recorded. <span class="chip">#1557</span></p>
+  <p>The config folder holds <code>settings.json</code> and <code>update-check.json</code>. Voice files go in <code>&lt;user data&gt;/sci2audio/models</code>, and the working folders in <code>&lt;user data&gt;/sci2audio/projects/</code>; <code>app/config.py</code> names all these default folders.</p>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p><code>MadeWith</code> does include the output settings, subtitles too, through <code>dataclasses.asdict(output_settings)</code>. So turning subtitles on changes the made-with hash, even though the report never mentions subtitles.</p></aside>
+
+  <h3>The lock</h3>
+  <div class="cards two">
+    <article class="card"><h4>One job per runner</h4><p><code>JobRunner._lock</code> is a <code>threading.Lock</code>, a lock inside the running program. A second job asked of the same runner is refused with <code>JobBusyError</code>: "another job is running; wait until it has finished".</p><p class="where"><code>app/runner.py</code> <span class="chip">D-138</span></p></article>
+    <article class="card"><h4>One job per working folder</h4><p><code>work_folder_lock</code> asks the operating system to lock <code>&lt;work&gt;/job.lock</code> (<code>fcntl.flock</code>, or <code>msvcrt.locking</code> on Windows). It holds across separate programs, and the system frees it when a process ends, even a killed one.</p><p class="where"><code>app/lock.py</code> <span class="chip">D-161</span></p></article>
+  </div>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Who</th><th>Takes the folder lock</th></tr></thead>
+    <tbody>
+      <tr><td>Audio job</td><td><span class="chip ok">yes</span></td></tr>
+      <tr><td>Finished check</td><td><span class="chip ok">yes</span></td></tr>
+      <tr><td><code>build_book</code></td><td><span class="chip ok">yes</span></td></tr>
+      <tr><td><code>clean_work_folder</code></td><td><span class="chip ok">yes</span> <span class="chip">D-226</span></td></tr>
+      <tr><td>The project move and web's document store</td><td><span class="chip ok">yes</span></td></tr>
+      <tr><td>Script job</td><td><span class="chip warn">no</span>, only the runner's in-program lock</td></tr>
+    </tbody>
+  </table></div>
+  <p>Windows may take a moment to free the lock of a killed process, so there a busy lock is tried again for up to 3 seconds (<code>WINDOWS_GRACE</code>) before the job is refused.</p>
+
+  <h3>The update check</h3>
+  <ol class="flow">
+    <li class="ghost"><b>Off by default</b><span>Turned on by you</span></li>
+    <li><b>At most once a day</b><span>One request to the GitHub releases API</span></li>
+    <li class="now"><b>Read only the tag</b><span><code>tag_name</code> from the answer</span></li>
+    <li><b>Build the link here</b><span>Never taken from the answer</span></li>
+  </ol>
+  <p>The update check is the one network call besides a voice download, and it lives in <code>app/updates.py</code>. It uses <code>requests</code> with <code>trust_env=False</code> (no proxy or credentials from the environment) and <code>allow_redirects=False</code>. The answer is streamed and capped at 1 MiB, and only two headers are sent. <span class="chip">D-837</span> <span class="chip">#217</span></p>
+  <p>Your choice and the last result are kept in <code>update-check.json</code> next to the settings file, with the fields <code>version</code>, <code>enabled</code>, <code>checked_at</code>, <code>outcome</code> and <code>latest</code>. A missing or damaged file means off. <code>sci2audio listen</code> never checks, because the server is built with <code>available=not config.outside</code>.</p>
+</section>
+
+<section class="sec" id="architecture-data"><h2>The data it handles</h2>
+  <div class="tabs">
+    <article data-tab="Core shapes">
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Object</th><th>Fields</th></tr></thead>
+        <tbody>
+          <tr><td><code>Span</code></td><td><code>block</code>, <code>start</code>, <code>end</code> (all whole numbers)</td></tr>
+          <tr><td><code>Block</code></td><td><code>kind</code>, <code>text</code>, <code>parts</code>, <code>describes</code>, <code>role</code>, <code>label</code></td></tr>
+          <tr><td><code>Section</code></td><td><code>title</code>, <code>level</code>, <code>start</code>, <code>end</code>, <code>children</code>, <code>publisher</code></td></tr>
+          <tr><td><code>Document</code></td><td><code>content</code>, <code>language</code>, <code>blocks</code>, <code>sections</code>, <code>page_labels</code>, <code>language_source</code>, <code>language_guess</code></td></tr>
+          <tr><td><code>Content</code></td><td><code>source</code>, <code>pages</code>, <code>metadata</code>, <code>outline</code></td></tr>
+          <tr><td><code>Edit</code></td><td><code>span</code>, <code>kind</code>, <code>reason</code>, <code>step</code>, <code>replacement=""</code>, <code>to=None</code></td></tr>
+          <tr><td><code>ScriptPiece</code></td><td><code>text</code>, <code>span</code>, <code>pause=False</code></td></tr>
+          <tr><td><code>AudioChunk</code></td><td><code>span</code>, <code>file</code>, <code>duration</code>; <code>file</code> is a relative path with forward slashes, no drive and no <code>..</code></td></tr>
+          <tr><td><code>Capture</code></td><td><code>id</code> (16 hex), <code>type</code>, <code>created</code>, <code>changed</code>, <code>anchor</code>, <code>text</code></td></tr>
+          <tr><td><code>JobSettings</code></td><td><code>language</code>, <code>switched_off</code>, <code>chapters</code>, <code>voice</code>, <code>speed</code>, <code>letter_pace</code>, <code>subtitles</code>, <code>plugins</code>, <code>output_folder</code></td></tr>
+        </tbody>
+      </table></div>
+    </article>
+    <article data-tab="job.json">
+      <pre class="code"><code>{"format": "sci2audio-job", "version": 1, ...}</code></pre>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Key</th><th>Holds</th></tr></thead>
+        <tbody>
+          <tr><td><code>sci2audio</code></td><td>The program's version</td></tr>
+          <tr><td><code>source</code></td><td><code>name</code>, <code>format</code>, <code>sha256</code></td></tr>
+          <tr><td><code>settings</code></td><td>The record form of the job settings</td></tr>
+          <tr><td><code>chapters</code></td><td>Per chapter: <code>index</code>, <code>title</code>, <code>selected</code>, <code>utterances</code></td></tr>
+          <tr><td><code>files</code></td><td><code>script</code>, <code>report_json</code>, <code>report_markdown</code></td></tr>
+        </tbody>
+      </table></div>
+    </article>
+    <article data-tab="audio.json">
+      <pre class="code"><code>{"format": "sci2audio-audio", "version": 1, ...}</code></pre>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Key</th><th>Holds</th></tr></thead>
+        <tbody>
+          <tr><td><code>sci2audio</code>, <code>source</code>, <code>settings</code></td><td>As in <code>job.json</code></td></tr>
+          <tr><td><code>engine</code>, <code>engine_version</code>, <code>voice</code>, <code>speed</code>, <code>duration</code></td><td>How it was spoken and how long it is</td></tr>
+          <tr><td><code>chapters</code></td><td>Per chapter: <code>index</code>, <code>title</code>, <code>selected</code>, <code>chunks</code>, <code>seconds</code></td></tr>
+          <tr><td><code>chunks</code></td><td><code>total</code>, <code>spoken</code>, <code>reused</code>, <code>skipped</code></td></tr>
+          <tr><td><code>skipped</code></td><td>Per failed utterance: <code>chapter</code>, <code>block</code>, <code>start</code>, <code>end</code>, <code>page</code>, <code>printed_page</code>, <code>text</code>, <code>error</code></td></tr>
+          <tr><td><code>characters_per_second</code>, <code>cache_bytes</code></td><td>Speed and cache size</td></tr>
+          <tr><td><code>files</code></td><td><code>m4b</code>, <code>mp3</code>, <code>readalong</code>, <code>subtitles</code></td></tr>
+          <tr><td><code>plugins</code></td><td>Optional</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+    <article data-tab="chapters.json">
+      <pre class="code"><code>{"format": "sci2audio-chapters", "version": 2, ...}</code></pre>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Key</th><th>Holds</th></tr></thead>
+        <tbody>
+          <tr><td><code>complete</code></td><td>Set to true at the very end</td></tr>
+          <tr><td><code>settings</code></td><td>A SHA-256 of the made-with data</td></tr>
+          <tr><td><code>made</code></td><td>The raw made-with data itself</td></tr>
+          <tr><td><code>planned</code></td><td>The chapters the job is to speak, in the job's order</td></tr>
+          <tr><td><code>book</code></td><td>The book's own files: the read-along file, the M4B and the book's subtitles</td></tr>
+          <tr><td><code>pending</code></td><td>Files vouched for before they are put in place: those of the chapter being written, and a new read-along file, M4B or subtitle file</td></tr>
+          <tr><td><code>order</code></td><td><code>"book"</code> or <code>"chosen"</code></td></tr>
+          <tr><td><code>chapters</code></td><td>Per chapter: <code>index</code>, <code>title</code>, <code>number</code>, <code>fingerprint</code>, <code>files</code> (each <code>name</code>, <code>bytes</code>, <code>sha256</code>), and <code>spoken</code>, the SHA-256 of that chapter's <code>spoken/&lt;index&gt;.json</code></td></tr>
+          <tr><td><code>built</code></td><td>Whole-book files: <code>name</code>, <code>bytes</code>, <code>sha256</code>, <code>kind</code>, <code>chapters</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>Version 1 records still read. The record is capped at 4 MiB (<code>RECORD_LIMIT</code>).</p>
+    </article>
+    <article data-tab="spoken files">
+      <pre class="code"><code>{"format": "sci2audio-spoken", "version": 1, "chunks": [...]}</code></pre>
+      <p>Each chunk is a list:</p>
+      <pre class="code"><code>[file, duration, [block, start, end], pause, text, continues]</code></pre>
+      <p>This is everything the whole-book build needs to put a chapter together again without speaking.</p>
+    </article>
+    <article data-tab="captures.json">
+      <p>The file's keys are <code>format: "sci2audio-captures"</code>, <code>version: 1</code>, <code>document</code>, <code>captures</code> and an optional <code>migrated_from</code>. A capture's <code>Anchor</code> has <code>block</code>, <code>start</code>, <code>end</code> and <code>text</code>. At most 6,000 captures (<code>MAX_CAPTURES</code>).</p>
+      <p>Only the web server writes this file. The job runner, the audio job and the command line never read or write it. <span class="chip">ADR-008</span></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" id="architecture-files"><h2>The files</h2>
+  <ul class="bars" data-unit="lines">
+    <li data-v="17842"><span>textprep</span></li>
+    <li data-v="12399"><span>web</span></li>
+    <li data-v="8219"><span>app</span></li>
+    <li data-v="7337"><span>layout</span></li>
+    <li data-v="7116"><span>extraction</span></li>
+    <li data-v="2227"><span>voices</span></li>
+    <li data-v="2157"><span>testing</span></li>
+    <li data-v="2000"><span>output</span></li>
+    <li data-v="1361"><span>cli.py</span></li>
+    <li data-v="1283"><span>core</span></li>
+  </ul>
+  <p>Core is the smallest package on purpose: everything in it is a promise every stage must keep. App is the third largest, and its biggest file by far is the audio job.</p>
+  <div class="scroll"><table class="grid files">
+    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr class="group"><th colspan="3">core: shared data objects</th></tr>
+      <tr><td><code>core/__init__.py</code></td><td class="num" data-bar="103">103</td><td>The stage contract, in its docstring, and the re-exports.</td></tr>
+      <tr><td><code>core/content.py</code></td><td class="num" data-bar="306">306</td><td>What extraction records: source, metadata, pages, text runs, lines, pictures, drawings, outline.</td></tr>
+      <tr><td><code>core/document.py</code></td><td class="num" data-bar="283">283</td><td>The laid-out reading document: blocks, parts, spans, sections, language.</td></tr>
+      <tr><td><code>core/edits.py</code></td><td class="num" data-bar="249">249</td><td>Edits, script pieces, <code>check_edits</code>, <code>apply_edits</code>.</td></tr>
+      <tr><td><code>core/audio.py</code></td><td class="num" data-bar="42">42</td><td><code>AudioChunk</code>.</td></tr>
+      <tr><td><code>core/captures.py</code></td><td class="num" data-bar="224">224</td><td>Captures, anchors and their JSON form.</td></tr>
+      <tr><td><code>core/export.py</code></td><td class="num" data-bar="76">76</td><td>A stable data form for golden files and saved jobs.</td></tr>
+      <tr class="group"><th colspan="3">app: the front of the layer</th></tr>
+      <tr><td><code>app/__init__.py</code></td><td class="num" data-bar="156">156</td><td>The public API.</td></tr>
+      <tr><td><code>app/runner.py</code></td><td class="num" data-bar="168">168</td><td><code>JobRunner</code>: one job at a time; loads plugins once and drops plugin steps when plugins are off.</td></tr>
+      <tr class="group"><th colspan="3">app: jobs</th></tr>
+      <tr><td><code>app/job.py</code></td><td class="num" data-bar="390">390</td><td>The script job, <code>Phase</code>, the <code>JobError</code> family, <code>job.json</code>, <code>read_document</code>.</td></tr>
+      <tr><td><code>app/audio.py</code></td><td class="num" data-bar="1742">1,742</td><td>The audio job: planning, speaking, writing chapters, <code>audio.json</code>; the finished check.</td></tr>
+      <tr><td><code>app/script.py</code></td><td class="num" data-bar="129">129</td><td><code>prepare_script</code>, <code>speakable</code>.</td></tr>
+      <tr><td><code>app/chapters.py</code></td><td class="num" data-bar="185">185</td><td>Finding and choosing chapters; by default leaves out the reference list and publisher pages.</td></tr>
+      <tr><td><code>app/book.py</code></td><td class="num" data-bar="333">333</td><td>The whole-book build on request.</td></tr>
+      <tr><td><code>app/report.py</code></td><td class="num" data-bar="579">579</td><td>The report as JSON and Markdown, and the script text.</td></tr>
+      <tr><td><code>app/estimate.py</code></td><td class="num" data-bar="192">192</td><td>The time-left cost model.</td></tr>
+      <tr><td><code>app/readability.py</code></td><td class="num" data-bar="197">197</td><td>The unreadable-PDF policy and scanned pages.</td></tr>
+      <tr class="group"><th colspan="3">app: reuse and records</th></tr>
+      <tr><td><code>app/reuse.py</code></td><td class="num" data-bar="397">397</td><td><code>MadeWith</code> and the whole-book and chapter verdicts. Reads no files.</td></tr>
+      <tr><td><code>app/playable.py</code></td><td class="num" data-bar="429">429</td><td>Reading and writing <code>chapters.json</code> and <code>spoken/&lt;index&gt;.json</code>.</td></tr>
+      <tr><td><code>app/chunks.py</code></td><td class="num" data-bar="226">226</td><td>Cache key, chunk path, finished check, <code>.part</code> removal, backup exclusion, <code>clean_work_folder</code>.</td></tr>
+      <tr class="group"><th colspan="3">app: settings, folders and safety</th></tr>
+      <tr><td><code>app/settings.py</code></td><td class="num" data-bar="170">170</td><td><code>JobSettings</code>, the overlay <code>job_settings</code>, the saved and record forms.</td></tr>
+      <tr><td><code>app/config.py</code></td><td class="num" data-bar="203">203</td><td>The settings file, the default folders, <code>file_id</code>.</td></tr>
+      <tr><td><code>app/projects.py</code></td><td class="num" data-bar="500">500</td><td>Moves old cache-folder working folders into the project folders.</td></tr>
+      <tr><td><code>app/files.py</code></td><td class="num" data-bar="255">255</td><td>Atomic writes; path checks that never go through a link.</td></tr>
+      <tr><td><code>app/lock.py</code></td><td class="num" data-bar="163">163</td><td>Operating-system locks.</td></tr>
+      <tr><td><code>app/logs.py</code></td><td class="num" data-bar="50">50</td><td>Prints sci2audio's own warnings and errors plus a library's errors, never a library's warnings.</td></tr>
+      <tr><td><code>app/updates.py</code></td><td class="num" data-bar="290">290</td><td>The opt-in update check.</td></tr>
+      <tr><td><code>app/voice.py</code></td><td class="num" data-bar="143">143</td><td><code>VoiceSource</code>, <code>kokoro_voice</code>.</td></tr>
+      <tr class="group"><th colspan="3">app: study notes and read-along</th></tr>
+      <tr><td><code>app/captures.py</code></td><td class="num" data-bar="287">287</td><td>Reading and writing <code>captures.json</code>; carrying over v1.3 markers.</td></tr>
+      <tr><td><code>app/capture_export.py</code></td><td class="num" data-bar="329">329</td><td>Markdown, RIS and CSV exports.</td></tr>
+      <tr><td><code>app/placing.py</code></td><td class="num" data-bar="279">279</td><td>Where captures show in an audiobook.</td></tr>
+      <tr><td><code>app/sentences.py</code></td><td class="num" data-bar="170">170</td><td>The sentence map over the read-along. <span class="chip">#1545</span></td></tr>
+      <tr><td><code>app/pictures.py</code></td><td class="num" data-bar="257">257</td><td>Copies the pictures a Markdown file names, when the command line opens it by path.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="sec" id="architecture-decisions"><h2>Decisions and their reasons</h2>
+  <dl class="decisions">
+    <dt><span class="chip">D-46</span> One program in layers</dt>
+    <dd>Enforced by <code>lint-imports</code>. When a stage needs something from another, the design changes, never the contract.</dd>
+    <dt><span class="chip">D-63</span> Layout is a stage of its own</dt>
+    <dd>The pipeline became extraction, layout, textprep, voices, output. Layout imports only core, like every stage, so extraction records what is in the file and layout decides the reading order.</dd>
+    <dt><span class="chip">D-103</span> <span class="chip">D-114</span> The conformance suite sits beside app</dt>
+    <dd>It imports the stages to test them, so it shares the app's row; nothing in the program imports it.</dd>
+    <dt><span class="chip">D-205</span> Only web uses the web framework</dt>
+    <dd>Server code stays in one layer; core, the stages, app and testing never load it.</dd>
+    <dt><span class="chip">D-57</span> Steps never change the text</dt>
+    <dd>They propose edits with reasons; the original text stays as it was.</dd>
+    <dt><span class="chip">D-60</span> A stable export</dt>
+    <dd>No timestamps or paths, so golden files and saved jobs compare byte for byte.</dd>
+    <dt><span class="chip">D-61</span> The run never stops to ask</dt>
+    <dd>An <code>ask</code> edit reads the original text until you decide; the job carries on instead of waiting for you.</dd>
+    <dt><span class="chip">D-138</span> <span class="chip">D-161</span> One job per runner, one job per folder</dt>
+    <dd>So two jobs never write the same cache and records at once.</dd>
+    <dt><span class="chip">D-155</span> <span class="chip">D-156</span> Resume through the cache key</dt>
+    <dd>A killed run loses nothing that was spoken.</dd>
+    <dt><span class="chip">#69</span> <span class="chip">D-119</span> No half-written file</dt>
+    <dd>Write under a temporary name, then rename; old records go before files are replaced.</dd>
+    <dt><span class="chip">D-163</span> A finished audiobook is replaced only with overwrite</dt>
+    <dd>Your files are never replaced by surprise.</dd>
+    <dt><span class="chip">D-162</span> A failed utterance is skipped and listed</dt>
+    <dd>One bad sentence does not cost the whole book; 5 failures in a row stop the job.</dd>
+    <dt><span class="chip">#723</span> <span class="chip">#725</span> <span class="chip">#726</span> Chapters one by one, whole book on request, add chapters</dt>
+    <dd>Each chapter becomes playable as soon as it is made, a whole book is built only when asked, and a book can grow later.</dd>
+    <dt><span class="chip">D-198</span> The folder is named by the file hash</dt>
+    <dd>A renamed or moved file still finds its chunks. The cache is marked for backup tools to skip (<span class="chip">#531</span>).</dd>
+    <dt><span class="chip">D-164</span> <span class="chip">D-747</span> <span class="chip">D-748</span> Working folders in the data folder</dt>
+    <dd>So no system clean-up deletes a project's markers, position or copy of the file.</dd>
+    <dt><span class="chip">D-837</span> The update check is off by default</dt>
+    <dd>No network call unless you turn it on.</dd>
+  </dl>
+  <p>The D-numbers are in <code>governance/kb/decision-log.md</code>. Rulings since 29 Nov 2026 are one file each in <code>docs/decisions/</code>, and new architecture decisions go in <code>docs/adr/</code>.</p>
+</section>
+
+<section class="sec" id="architecture-traps"><h2>Easy to get wrong</h2>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>It looks like</th><th>In fact</th></tr></thead>
+    <tbody>
+      <tr><td>Every job takes the folder lock.</td><td>The script job does not. Only the runner's in-program lock guards it.</td></tr>
+      <tr><td>Choosing one chapter runs the text steps on that chapter.</td><td>Text steps always run on the whole document. Edits elsewhere show as "not spoken".</td></tr>
+      <tr><td>The same sentence in two places is spoken twice.</td><td>It is spoken once: the span is not in the cache key.</td></tr>
+      <tr><td><code>AudioChunk.duration</code> times the chapters.</td><td>Output uses WAV frame counts. The duration is for progress and estimates.</td></tr>
+      <tr><td>There is no global state at all.</td><td>Small, deliberate exceptions: a memo cache in <code>config._file_id</code> (a file changed in the last 2 s is always hashed again), cached macOS <code>setxattr</code> and <code>getxattr</code>, and one handler on the root logger from <code>logs.own_warnings_only</code>.</td></tr>
+      <tr><td>Subtitles have nothing to do with reuse.</td><td>They are not in the report, but they are in <code>MadeWith</code>, so they change the made-with hash.</td></tr>
+      <tr><td><code>audio.json</code> tells you what is in the output folder now.</td><td>It is written only at the end. <code>chapters.json</code> is the live record.</td></tr>
+      <tr><td>The audio job reads <code>captures.json</code>.</td><td>Only the web server writes it; the job runner, the audio job and the CLI never touch it.</td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>An unreadable PDF does not always stop the job. Text from a broken font map can come out as nonsense ("Das Buch" becomes <code>'DV %XFK</code>). The audio job stops only if such pages hold more than half the characters (<code>2 * bad &gt; total</code>). Otherwise the report names the pages in a warning, written as ranges such as "1–3, 7".</p></aside>
+</section>
+
+<section class="sec" id="architecture-check"><h2>Check yourself</h2>
+  <details class="check"><summary>Layout needs a helper that lives in textprep. What is the right fix?</summary><p>Not an exception to the contract. Move the shared thing down into core, or let app pass the result along. The stages never import each other.</p></details>
+  <details class="check"><summary>A run is killed halfway through chapter 3. What happens on the next run?</summary><p>Chapters 1 and 2 are on disk and recorded in <code>chapters.json</code>. Every spoken chunk of chapter 3 is in the cache under its key. The next run resumes and speaks only the chunks that are missing.</p></details>
+  <details class="check"><summary>Why can a rerun where every chunk is cached finish without loading the voice model?</summary><p><code>VoiceSource</code> names the engine and its version without loading anything, and the engine loads only if some chunk is needed. With nothing needed, the model is never loaded.</p></details>
+  <details class="check"><summary>You put your own file called like a chapter MP3 in the output folder. Will a job replace it?</summary><p>Not without <code>overwrite</code>. No record vouches for your file, so it is someone else's, and the job refuses rather than replace it.</p></details>
+  <details class="check"><summary>You made chapters 1–3 and now ask for chapter 4 at a different speed. What happens?</summary><p>The settings hash differs, so the job refuses with <code>SettingsChangedError</code>, naming the change. You can keep the old settings with <code>keep_settings</code>, or replace all chapters with <code>overwrite</code>.</p></details>
+  <details class="check"><summary>Why is the span not part of the chunk key?</summary><p>The sound of a chunk depends on its text, voice, speed and engine, not on where it stands. Leaving the span out lets the same sentence be reused wherever it appears.</p></details>
+  <details class="check"><summary>Why are the old <code>audio.json</code> and <code>document.json</code> deleted before the first new file goes in place?</summary><p>So they never vouch for files that are being replaced. A record that describes files no longer there would mislead the next run.</p></details>
+</section>
+
+<section class="sec" id="architecture-words"><h2>Words used here</h2>
+  <dl class="terms">
+    <dt>Layer rule</dt><dd>Each layer imports only the layers below it, and the five stages never import each other; <code>lint-imports</code> checks it.</dd>
+    <dt>Stage</dt><dd>One of the five pipeline packages: extraction, layout, textprep, voices, output.</dd>
+    <dt>Core</dt><dd>The bottom layer: the shared data objects and a few pure functions, using the standard library only.</dd>
+    <dt>App</dt><dd>The layer that wires the stages into jobs and keeps their work.</dd>
+    <dt>Span</dt><dd>Characters <code>start</code> up to, not including, <code>end</code> of one block; points back at the original text.</dd>
+    <dt>Edit</dt><dd>A proposed change to the spoken script with a kind, a reason and the step that made it.</dd>
+    <dt>Script piece</dt><dd>A piece of the listening script with the span it came from; <code>apply_edits</code> makes them.</dd>
+    <dt>Chunk</dt><dd>One utterance, spoken in one go and stored as one WAV in the cache.</dd>
+    <dt>Chunk cache</dt><dd>The WAVs in <code>chunks/</code>, named by a SHA-256 of what decides the sound.</dd>
+    <dt>Working folder</dt><dd>The project data folder for one source file, named by the first 16 hex digits of its SHA-256.</dd>
+    <dt>Chapter record</dt><dd><code>chapters.json</code>: what is made, and every output file with its name, bytes and SHA-256.</dd>
+    <dt>Vouch</dt><dd>To record a file in the chapter record before renaming it into place, so a later run knows it is the job's own.</dd>
+    <dt>Made-with</dt><dd>What a run is made with: settings without chapters, voice, output settings and book; <code>MadeWith</code> in code.</dd>
+    <dt>Fingerprint</dt><dd>A SHA-256 that says a made chapter is exactly what this run would make.</dd>
+    <dt>Verdict</dt><dd>The decision what to do with earlier work: for the whole book (<code>BookVerdict</code>) and per chapter (<code>ChapterVerdict</code>).</dd>
+    <dt>Folder lock</dt><dd>An operating-system lock on <code>job.lock</code> that allows one job per working folder, across programs.</dd>
+  </dl>
+</section>

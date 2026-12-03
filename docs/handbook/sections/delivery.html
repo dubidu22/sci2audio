@@ -1,0 +1,656 @@
+<header class="ch-head">
+  <h1>Delivery: from issue to main</h1>
+  <p class="lead">How a change travels from an issue you marked to the <code>main</code> branch, who may merge what, what happens when the tests go red, and how a release and its installers are made. This is the machinery that lets many changes land in a day while <code>main</code> stays the last state known to work.</p>
+  <ul class="stats">
+    <li><b>13</b><span>workflows</span></li>
+    <li><b>2,247</b><span>lines of workflow</span></li>
+    <li><b>610</b><span>merged pull requests</span></li>
+    <li><b>68</b><span>full runs on integration</span></li>
+    <li><b>371</b><span>tests of this area</span></li>
+  </ul>
+</header>
+
+<section class="sec" id="delivery-picture"><h2>In one picture</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 380" role="img" aria-label="Four branch lanes: work branches start at main, are squash-merged into integration, a green full run fast-forwards main, and a release branch leaves main and comes back to integration by cherry-pick">
+      <text class="t b" x="20" y="55">release/X.Y</text>
+      <text class="t b" x="20" y="145">main</text>
+      <text class="t b" x="20" y="235">integration</text>
+      <text class="t b" x="20" y="325">work branches</text>
+      <path class="line" d="M140 140 H780"/>
+      <path class="line" d="M140 230 H780"/>
+      <path class="line" d="M470 140 C470 70 490 50 530 50 H700"/>
+      <path class="line thin" d="M170 140 C170 290 200 320 240 320 H250"/>
+      <path class="line thin" d="M170 140 C178 300 280 320 330 320 H340"/>
+      <path class="line thin" d="M170 140 C185 310 360 320 410 320 H420"/>
+      <path class="line arrow" d="M257 312 L294 238"/>
+      <path class="line arrow" d="M347 312 L374 238"/>
+      <path class="line arrow" d="M427 312 L464 238"/>
+      <path class="line arrow dash" d="M470 220 V152"/>
+      <path class="line arrow dash" d="M750 220 V152"/>
+      <path class="line arrow dash" d="M664 59 L687 220"/>
+      <circle class="box hl" cx="170" cy="140" r="9"/>
+      <circle class="box hl" cx="470" cy="140" r="9"/>
+      <circle class="box hl" cx="750" cy="140" r="9"/>
+      <circle class="box" cx="300" cy="230" r="9"/>
+      <circle class="box" cx="380" cy="230" r="9"/>
+      <circle class="box hl" cx="470" cy="230" r="9"/>
+      <circle class="box" cx="690" cy="230" r="9"/>
+      <circle class="box hl" cx="750" cy="230" r="9"/>
+      <circle class="box soft" cx="250" cy="320" r="9"/>
+      <circle class="box soft" cx="340" cy="320" r="9"/>
+      <circle class="box soft" cx="420" cy="320" r="9"/>
+      <circle class="box" cx="540" cy="50" r="9"/>
+      <circle class="box" cx="600" cy="50" r="9"/>
+      <circle class="box" cx="660" cy="50" r="9"/>
+      <text class="t s" x="160" y="118">work starts here</text>
+      <text class="t s" x="540" y="30" text-anchor="middle">R1</text>
+      <text class="t s" x="600" y="30" text-anchor="middle">R2</text>
+      <text class="t s" x="660" y="30" text-anchor="middle">tag</text>
+      <text class="t s" x="696" y="105">R3</text>
+      <text class="t s" x="482" y="190">promote</text>
+      <text class="t s" x="740" y="190" text-anchor="end">promote</text>
+      <text class="t s" x="490" y="300">squash merge by merge_pr.py</text>
+      <text class="t s" x="335" y="358" text-anchor="middle">one branch per issue, cut from main</text>
+    </svg>
+    <figcaption>Yellow dots on <code>main</code> and <code>integration</code> are commits a full run passed. Work branches start at <code>main</code> and land on <code>integration</code>; a green run moves <code>main</code> forward to the exact commit it tested; a release branch leaves <code>main</code> and returns to <code>integration</code> by cherry-pick (R3).</figcaption>
+  </figure>
+  <p>There are two long-lived branches. <code>integration</code> is where finished work lands, quickly and often. <code>main</code> only moves to a commit that passed every test on every system, so it is always the last state known to work.</p>
+  <p>A branch is a line of commits, a commit is one saved change. Each new piece of work starts as its own branch from <code>main</code>, and ends as one squashed commit on <code>integration</code>: all its commits pressed into one.</p>
+  <aside class="callout plain"><h4>In plain words</h4><p><code>integration</code> is the loading dock: things arrive all day and are checked in batches. <code>main</code> is the shop floor: only what passed the check is put out. A release is a copy of the shop floor that gets its final polish on the side.</p></aside>
+</section>
+
+<section class="sec" id="delivery-why"><h2>Why it exists</h2>
+  <div class="cards">
+    <article class="card"><h4>About 12 minutes</h4><p>The median wait for CI on a pull request on 30 Nov 2026, over 22 runs ranging from 5.5 to 25 minutes.</p></article>
+    <article class="card"><h4>13 to 26 minutes</h4><p>What the full run on all three systems took on <code>main</code>.</p></article>
+    <article class="card"><h4>Up to 112 a day</h4><p>Pull requests merged in one day. Agents finished and reviewed work faster than CI could check it.</p></article>
+  </div>
+  <p>CI is continuous integration: the robot that runs the checks on GitHub's machines. With every pull request waiting for the whole of CI, the queue grew faster than it drained. GitHub's merge queue, the usual answer, is not offered for a repository on a personal account.</p>
+  <div class="cols">
+    <div><h3>Is this pull request safe to merge?</h3><p>Answered by the <b>gate</b>: the checks that take about a minute. Lint (automatic style and error checks), layers (the import rules between the parts of the program), types, licences, security, and the circuit breaker. No tests.</p></div>
+    <div><h3>Does everything still work everywhere?</h3><p>Answered by the <b>full run</b>: all of CI, once per batch, after merging. Linux, macOS, Windows, Python 3.13 and the browser.</p></div>
+  </div>
+  <p>The price is plain: a broken test is now found after its pull request merged. <code>main</code> is protected from it, <code>integration</code> is not, and the repair is a search through the few commits since <code>main</code> last moved.</p>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>Decided by you on 30 Nov 2026 and written down in <code>docs/adr/0001-integration-branch.md</code>. It took effect with the cutover pull request. It replaced the merge rule of D-580 and ended the rule that you merge every pull request. <span class="chip">ADR 0001</span> <span class="chip">#1440</span></p></aside>
+</section>
+
+<section class="sec" id="delivery-how"><h2>How it works, step by step</h2>
+  <p>Follow one change from start to finish. Click through.</p>
+  <div class="stepper">
+    <article data-step="You mark the issue">
+      <p>Work starts only on an issue you labelled <code>ready-for-agent</code>. The one exception: the report script sets that label itself on the <code>integration-red</code> issues it opens when the tests go red.</p>
+      <p class="where"><code>CLAUDE.md</code>, "How work is done", item 1; <code>.github/scripts/integration_report.py</code></p>
+    </article>
+    <article data-step="A branch from main">
+      <p>The agent cuts a branch from <code>main</code> and opens a pull request into <code>integration</code>. The body carries <code>Closes #N</code>. Work that needs a change merged but not yet promoted may branch from <code>integration</code>; a repair of a red <code>integration</code> always does.</p>
+      <p class="where"><code>.claude/rules/integration.md</code></p>
+    </article>
+    <article data-step="The labeler looks">
+      <p>A small workflow checks which paths changed. If any matches the list of critical paths, it adds <code>risk:high</code>. It never takes the label away.</p>
+      <p class="where"><code>.github/workflows/labeler.yml</code>, paths in <code>.github/labeler.yml</code></p>
+    </article>
+    <article data-step="The gate runs">
+      <ol class="flow">
+        <li><b>lint and layers</b></li>
+        <li><b>licences</b></li>
+        <li><b>security</b></li>
+        <li><b>types (pyright)</b></li>
+        <li><b>breaker</b></li>
+        <li class="now"><b>gate passed</b><span>green only if all five passed</span></li>
+      </ol>
+      <p>A newer push cancels the older gate run. <code>gate passed</code> is the only check the <code>integration</code> ruleset requires.</p>
+      <p class="where"><code>.github/workflows/gate.yml</code></p>
+    </article>
+    <article data-step="Two reviews if risky">
+      <p>A <code>risk:high</code> pull request also needs two reviews by reviewer subagents that did not write it. Each is posted as a comment whose last line names the head commit and the reviewer.</p>
+      <p class="where"><code>.claude/rules/integration.md</code></p>
+    </article>
+    <article data-step="The merge command">
+      <p>The agent runs <code>uv run python scripts/merge_pr.py PR</code>. It checks a list of refusals in a fixed order; if none applies it squash-merges, writing <code>Closes #N</code> into the commit. A hook stops every other way of merging.</p>
+      <p class="where"><code>refusals()</code> in <code>scripts/merge_pr.py</code>; <code>.claude/hooks/owner-merge-guard.py</code></p>
+    </article>
+    <article data-step="The full run">
+      <p>The push to <code>integration</code> starts all of CI. Only one full run runs at a time, and a run once started is never cancelled. If several pushes wait, GitHub keeps only the newest, and since its commit contains the others it covers them all.</p>
+      <p class="where"><code>.github/workflows/integration.yml</code> calls <code>.github/workflows/ci.yml</code></p>
+    </article>
+    <article data-step="The report">
+      <p>A red run opens an issue per failing test, or one umbrella issue for an outage. A green run closes the <code>integration-red</code> issues and any leftover fix pull requests. Flakes go into one standing issue, and a job that got no runner opens a <code>ready-for-human</code> issue for you.</p>
+      <p class="where"><code>.github/scripts/integration_report.py</code></p>
+    </article>
+    <article data-step="Promotion">
+      <p>If the run may promote, a GitHub App (a robot account with only the rights it was given) pushes the tested commit to <code>main</code> as a fast-forward: <code>main</code> moves ahead along the same line, never rewritten. The issue named in <code>Closes #N</code> closes now, when <code>main</code> moves, not at the merge.</p>
+      <p class="where">the job <code>promote</code> in <code>integration.yml</code>; <code>may_promote()</code> in <code>.github/scripts/breaker.py</code></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" id="delivery-ideas"><h2>Key ideas</h2>
+  <div class="cards">
+    <article class="card"><h4>Gate</h4><p>The quick checks a pull request into <code>integration</code> needs. Its four check jobs are copied word for word from CI, and a test makes sure they stay that way.</p><p class="where"><code>gate.yml</code></p></article>
+    <article class="card"><h4>Full run</h4><p>All of CI on <code>integration</code>, one at a time, never cancelled. Each run covers every merge since the last.</p><p class="where"><code>integration.yml</code></p></article>
+    <article class="card"><h4>Promotion</h4><p>A fast-forward of <code>main</code> to the tested commit, never to whatever <code>integration</code> holds by then.</p><p class="where"><code>integration.yml</code></p></article>
+    <article class="card"><h4>Suspect window</h4><p>The commits on <code>integration</code> since <code>main</code> last moved, one per merged pull request. One of them broke the run.</p><p class="where"><code>integration_report.py</code></p></article>
+    <article class="card"><h4>Circuit breaker</h4><p>After two red runs in a row, or one run broken outside the tests, only repairs may merge until a green run.</p><p class="where"><code>.github/scripts/breaker.py</code></p></article>
+    <article class="card"><h4>risk:high</h4><p>The label for a critical change. It needs two independent reviews whose markers name the head commit.</p><p class="where"><code>.github/labeler.yml</code></p></article>
+    <article class="card"><h4>Owner-only</h4><p>Pull requests that change the rules or the merge machinery, come from a fork, or go into a release branch. Only you merge those.</p><p class="where"><code>refusals()</code> in <code>merge_pr.py</code></p></article>
+    <article class="card"><h4>Flake</h4><p>A test that failed and then passed on its one retry in the full run. It is noted, and it feeds the quarantine rule.</p><p class="where"><span class="chip">D-374</span></p></article>
+  </div>
+</section>
+
+<section class="sec" id="delivery-merge"><h2>The gate and the merge command</h2>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th class="num">Order</th><th>The merge command refuses when</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td>the pull request comes from a fork (a copy of the repository under another account)</td><td>tell you; you merge it</td></tr>
+      <tr><td class="num">2</td><td>a changed file, or the old path of a moved file, is owner-only</td><td>tell you; you merge it</td></tr>
+      <tr><td class="num">3</td><td>its base is not <code>integration</code> (so every pull request into <code>release/*</code>)</td><td>tell you; you merge it</td></tr>
+      <tr><td class="num">4</td><td>it is a draft</td><td>mark it ready</td></tr>
+      <tr><td class="num">5</td><td>the latest <code>gate passed</code> from the workflow <code>Gate</code> is not green</td><td>fix and push</td></tr>
+      <tr><td class="num">6</td><td>it is labelled <code>integration-fix</code> but names no open <code>integration-red</code> issue on a line of its own (<code>Fixes #N</code>)</td><td>add the line</td></tr>
+      <tr><td class="num">7</td><td>the breaker is open and it is not labelled <code>integration-fix</code></td><td>wait for a green run</td></tr>
+      <tr><td class="num">8</td><td>it is <code>risk:high</code> with fewer than 2 distinct reviewer names for the head commit</td><td>get the reviews</td></tr>
+    </tbody>
+  </table></div>
+  <p>The gate decides whether a pull request is fit; the merge command decides whether it may go in now. When nothing refuses, it runs a squash merge that only succeeds if the branch still ends at the commit it checked, so nothing pushed in between slips through.</p>
+  <pre class="code"><code>gh pr merge N --squash --match-head-commit &lt;sha&gt; --body "Closes #N..."</code></pre>
+  <aside class="callout example"><h4>Example</h4><p>A pull request body reads <code>Closes #1440. Part of #1435.</code> followed by <code>See #7; fixes #12 as well.</code> The squash commit's body becomes <code>Closes #12</code> and <code>Closes #1440</code>, one per line. A closing word anywhere in the body counts; "Part of" and "See" do not. From <code>tests/unit/test_merge_pr.py</code>.</p></aside>
+  <h3>The hook: a guard against accidents</h3>
+  <div class="tabs">
+    <article data-tab="Stopped">
+      <ul>
+        <li><code>gh pr merge 12 --squash</code></li>
+        <li><code>GH_REPO=o/r gh pr merge 12</code></li>
+        <li><code>gh api -X PUT repos/o/r/pulls/9/merge</code></li>
+      </ul>
+      <p>Each ends with exit code 2 and a message that names <code>scripts/merge_pr.py</code>. The hook also stops a <code>gh api graphql</code> call containing <code>mergePullRequest</code> or <code>enablePullRequestAutoMerge</code>, the GitHub merge tools, and turning auto-merge on.</p>
+    </article>
+    <article data-tab="Let through">
+      <ul>
+        <li><code>uv run python scripts/merge_pr.py 12</code></li>
+        <li><code>git merge origin/main</code></li>
+        <li><code>echo gh pr merge</code></li>
+      </ul>
+      <p>These end with exit code 0. The examples come from <code>tests/unit/test_merge_guard_hook.py</code>.</p>
+    </article>
+  </div>
+  <p>A hook is a small program Claude Code runs before a tool call; this one is registered in <code>.claude/settings.json</code>. Its own docstring says what it is for: "It stops accidents, not intent". A merge hidden inside <code>bash -c</code> or a script is not seen.</p>
+  <details class="more"><summary>What each gate job runs</summary>
+    <div class="scroll"><table class="grid">
+      <thead><tr><th>Job</th><th>What it runs</th></tr></thead>
+      <tbody>
+        <tr><td><code>lint and layers</code></td><td>ruff, format, lint-imports, deptry, <code>working_files.py</code>, pre-commit, and a collect-only list of quarantined tests written to the job summary</td></tr>
+        <tr><td><code>licences</code></td><td>pip-licenses with <code>--fail-on="Affero;AGPL;SSPL;Non-Commercial;NonCommercial;UNKNOWN"</code>, on the run-time dependencies plus the <code>window</code> extra</td></tr>
+        <tr><td><code>security</code></td><td>pip-audit on the run-time requirements, zizmor on the workflows</td></tr>
+        <tr><td><code>types (pyright)</code></td><td>the type checker</td></tr>
+        <tr><td><code>breaker</code></td><td><code>breaker.py</code> from the base commit's copy, never the pull request's own</td></tr>
+        <tr><td><code>gate passed</code></td><td>fails if any job above failed, was cancelled or was skipped</td></tr>
+      </tbody>
+    </table></div>
+    <p>The gate starts on opened, synchronize, reopened and edited. <code>edited</code> is there so that a pull request whose base is changed to <code>integration</code> still gets a gate. It runs no tests at all, and <code>test_the_gate_runs_no_test</code> holds it to that.</p>
+  </details>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>The label <code>ci:full</code> runs all of CI on a pull request's branch, as a run by hand. It is not one of the pull request's checks and no merge condition: look at its result yourself. After a new push, remove the label and add it again, because only adding it starts a run.</p></aside>
+</section>
+
+<section class="sec" id="delivery-full-run"><h2>The full run and promotion</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 360" role="img" aria-label="The jobs of the full run feed one check, CI passed, which feeds the report and the promotion">
+      <rect class="box tint" x="10" y="10" width="780" height="164" rx="6"/>
+      <rect class="box" x="20" y="20" width="240" height="64" rx="4"/>
+      <rect class="box" x="280" y="20" width="240" height="64" rx="4"/>
+      <rect class="box" x="540" y="20" width="240" height="64" rx="4"/>
+      <rect class="box" x="20" y="100" width="240" height="64" rx="4"/>
+      <rect class="box dash" x="280" y="100" width="240" height="64" rx="4"/>
+      <rect class="box" x="540" y="100" width="240" height="64" rx="4"/>
+      <text class="t b" x="140" y="46" text-anchor="middle">four quick checks</text>
+      <text class="t s" x="140" y="68" text-anchor="middle">lint, licences, security, types</text>
+      <text class="t b" x="400" y="46" text-anchor="middle">fast tests, Linux</text>
+      <text class="t s" x="400" y="68" text-anchor="middle">3 shards</text>
+      <text class="t b" x="660" y="46" text-anchor="middle">browser tests</text>
+      <text class="t s" x="660" y="68" text-anchor="middle">Chromium, 3 shards</text>
+      <text class="t b" x="140" y="126" text-anchor="middle">Windows</text>
+      <text class="t s" x="140" y="148" text-anchor="middle">whole suite</text>
+      <text class="t b" x="400" y="126" text-anchor="middle">macOS (spare)</text>
+      <text class="t s" x="400" y="148" text-anchor="middle">may be missing a runner</text>
+      <text class="t b" x="660" y="126" text-anchor="middle">Python 3.13</text>
+      <text class="t s" x="660" y="148" text-anchor="middle">Linux, whole suite</text>
+      <path class="line arrow" d="M400 174 V198"/>
+      <rect class="box hl" x="300" y="200" width="200" height="50" rx="4"/>
+      <text class="t b" x="400" y="230" text-anchor="middle">CI passed</text>
+      <path class="line arrow" d="M360 250 L250 288"/>
+      <path class="line arrow" d="M440 250 L550 288"/>
+      <rect class="box" x="120" y="290" width="240" height="56" rx="4"/>
+      <rect class="box" x="440" y="290" width="240" height="56" rx="4"/>
+      <text class="t b" x="240" y="313" text-anchor="middle">report</text>
+      <text class="t s" x="240" y="334" text-anchor="middle">issues for red and green</text>
+      <text class="t b" x="560" y="313" text-anchor="middle">promote</text>
+      <text class="t s" x="560" y="334" text-anchor="middle">fast-forward main</text>
+    </svg>
+    <figcaption>Every job of the full run feeds one check, <code>CI passed</code>. The macOS box is dashed: it is the one job whose missing runner does not stop the promotion.</figcaption>
+  </figure>
+  <p>A shard is a slice of the test suite run on its own machine, so three machines finish sooner than one. The rule is plain arithmetic: shard 2 of 3 takes every third test, starting with the second.</p>
+  <pre class="code"><code>shard(tests, 2, 3)  →  tests[1::3]</code></pre>
+  <p>An empty shard stops with <code>"shard 2 of 3 has no tests (N collected)"</code>. <code>CI passed</code> then reads every leg back through GitHub's interface, because the summary GitHub offers can read success while one leg was cancelled <span class="chip">#548</span>.</p>
+  <h3>When may main move?</h3>
+  <ol class="flow">
+    <li><b>Run is green</b><span><code>breaker.py --may-promote</code></span></li>
+    <li><b>Still a fast-forward?</b><span><code>git merge-base --is-ancestor</code></span></li>
+    <li><b>App token</b><span>contents and workflows write</span></li>
+    <li class="now"><b>Push the tested commit</b><span>never forced</span></li>
+    <li><b>Close the promotion issue</b><span><code>--promotion done</code></span></li>
+  </ol>
+  <p>The push is made by a GitHub App, the only actor allowed past <code>main</code>'s update ruleset. A ruleset is a set of branch rules GitHub enforces. <code>main</code> has two: one forbids a forced push and deletion and requires a straight-line history, with no way past it for anyone; the other restricts updates, and the App is its one way past.</p>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>You have no standing bypass. The ADR's reason: "every agent acts as his GitHub user, so his bypass would be theirs". If any promotion step fails, <code>--promotion failed</code> opens or comments on a <code>ready-for-human</code> issue for you. <span class="chip">ADR 0001</span></p></aside>
+  <details class="more"><summary>The macOS exception and jobs without a runner</summary>
+    <p>A job that got no runner is one GitHub gave up without starting: it reads as cancelled, with no runner id and no steps. Such a run gives no verdict. It is not red, not green, and does not promote. You get one <code>ready-for-human</code> issue instead of a fix agent searching innocent commits.</p>
+    <p>The one exception: if every other job passed and the only job that did not run is <code>tests (macos-latest)</code>, the run counts as green and promotes. You decided this on 30 Nov, when macOS runners were missing in 9 of 12 full runs that day. It applies only on a run's first attempt, and all 12 jobs in <code>MUST_RUN</code> must be listed.</p>
+  </details>
+  <h3>How the 68 runs so far ended</h3>
+  <ul class="bars" data-unit="runs">
+    <li data-v="36"><span>success</span></li>
+    <li data-v="18"><span>failure</span></li>
+    <li data-v="14"><span>cancelled</span></li>
+  </ul>
+  <p>Every run of <code>integration.yml</code> from 2026-11-30T16:06Z. At the time of writing, <code>main</code> and <code>integration</code> both stood at <code>717a0d8</code>: fully promoted.</p>
+</section>
+
+<section class="sec" id="delivery-red"><h2>A red integration and the circuit breaker</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 260" role="img" aria-label="Two states, closed and open; a broken run or a second red run opens the breaker, a green run closes it">
+      <rect class="box ok" x="80" y="90" width="200" height="70" rx="6"/>
+      <rect class="box bad" x="520" y="90" width="200" height="70" rx="6"/>
+      <text class="t b" x="180" y="120" text-anchor="middle">Closed</text>
+      <text class="t s" x="180" y="142" text-anchor="middle">normal merging</text>
+      <text class="t b" x="620" y="120" text-anchor="middle">Open</text>
+      <text class="t s" x="620" y="142" text-anchor="middle">only fix pull requests</text>
+      <path class="line arrow" d="M280 105 C370 40 430 40 518 103"/>
+      <path class="line arrow" d="M520 145 C430 210 370 210 282 147"/>
+      <text class="t s" x="400" y="34" text-anchor="middle">a broken run, or the 2nd red run in a row</text>
+      <text class="t s" x="400" y="236" text-anchor="middle">a green run</text>
+    </svg>
+    <figcaption>The circuit breaker has two states. Runs that give no verdict (no runner, cancelled) are skipped.</figcaption>
+  </figure>
+  <p>A broken run is one that failed outside the test jobs, or where no job started. That opens the breaker at once. A red run, where tests failed, opens it only on the second in a row. The name comes from the fuse box: it trips to stop damage piling up.</p>
+  <aside class="callout example"><h4>Example</h4><p>From <code>tests/unit/test_integration_breaker.py</code>: two failed runs with a failing <code>tests (ubuntu-latest, 1/3)</code> open the breaker, with a reason that names runs "1 and 2". One red run after a green one leaves it closed. A failing <code>lint and layers</code> opens it at once.</p></aside>
+  <h3>The repair loop</h3>
+  <ol class="flow down">
+    <li><b>The full run is red</b><span>the report reads each leg's test results</span></li>
+    <li><b>Issues are opened</b><span>one per failing test, or one umbrella issue for an outage: more than 10 failing tests, a failure outside the tests, or a test job that failed without naming a test</span><code>integration_report.py</code></li>
+    <li><b>The suspect window is listed</b><span><code>git log origin/main..&lt;red sha&gt;</code>: the commits since the last green state</span></li>
+    <li class="now"><b>One agent claims the fix</b><span>a draft pull request from <code>integration-fix/&lt;name&gt;</code>, labelled <code>integration-fix</code>, body <code>Fixes #N</code></span><code>scripts/claim_fix.py</code></li>
+    <li><b>Bisect, then revert</b><span>a fix forward only when a one-line fix is plain from the log</span></li>
+    <li><b>Gate, then the merge command</b><span>the breaker lets a fix through</span></li>
+    <li><b>The next green run closes it all</b><span>the <code>integration-red</code> issues and any leftover fix pull requests</span></li>
+  </ol>
+  <p>To bisect is to halve the suspect window again and again until the one commit that broke the run is left. The claim is the draft pull request itself. A draft with no commit or comment for 60 minutes may be taken over, and of two claims made at once the higher-numbered gives way.</p>
+  <aside class="callout example"><h4>A real repair</h4><p>Issue #1608, titled <code>integration: tests.unit.test_audiobook_object::test_a_working_folder_is_read_by_name_and_never_refused fails</code>, was fixed by pull request #1610, <code>ci: integration is green again (#1608)</code>. That title is the one <code>claim_fix.py</code> writes. Umbrella issues #1456 and #1615 read <code>integration is broken</code>.</p></aside>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Counted so far</th><th class="num">Number</th></tr></thead>
+    <tbody>
+      <tr><td><code>integration-red</code> issues (none open)</td><td class="num">10</td></tr>
+      <tr><td><code>integration-fix</code> pull requests merged</td><td class="num">6</td></tr>
+      <tr><td><code>integration-fix</code> pull requests closed unmerged (#1462, the rehearsal's)</td><td class="num">1</td></tr>
+      <tr><td>"a job of the full run got no runner" issues, all <code>ready-for-human</code>, all closed</td><td class="num">7</td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>The gate admits a fix pull request by its label or by its branch name <code>integration-fix/</code> (not from a fork), because labels start no gate run. The merge command is stricter: it needs the label in every case. A red <code>integration</code> with no <code>integration-red</code> issue is not an agent's to fix: it goes to you.</p></aside>
+</section>
+
+<section class="sec" id="delivery-owner"><h2>risk:high, two reviews and what only you merge</h2>
+  <pre class="code"><code>&lt;!-- independent-review sha=0236c90aec2b081f7d583530bb2194691946f314 reviewer=reviewer-removals --&gt;</code></pre>
+  <p>That is the last line of a real review comment on pull request #1621. Its second review ends the same way with <code>reviewer=reviewer-position-writes</code>. The merge command counts distinct reviewer names whose marker names the head commit, all 40 characters of it. It reads only comments posted by your account (the owner) that are not hidden, because every agent writes as you.</p>
+  <div class="cols">
+    <div>
+      <h3>What makes a change critical</h3>
+      <ul>
+        <li>a layer contract, the core data classes, or a golden file</li>
+        <li>licences and third-party content</li>
+        <li>anything that deletes or overwrites user files</li>
+        <li>any network call</li>
+        <li>packaging, release and CI workflows</li>
+        <li>safety mechanisms</li>
+      </ul>
+      <p>Defined in <code>CLAUDE.md</code>; the labeler sets <code>risk:high</code> on matching paths.</p>
+    </div>
+    <div>
+      <h3>What it then needs</h3>
+      <ul>
+        <li>the gate, as every pull request</li>
+        <li>two reviews by reviewer subagents that did not write it</li>
+        <li>each posted as a comment by the lead session, ending with the marker</li>
+        <li>two different reviewer names</li>
+      </ul>
+      <p>A new push voids both reviews. Each of the 8 highest-numbered merged <code>risk:high</code> pull requests into <code>integration</code> (#1563 to #1621) carries exactly 2 marker comments.</p>
+    </div>
+  </div>
+  <h3>What only you merge</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Kind</th><th>Why only you</th><th>How the merge command knows</th></tr></thead>
+    <tbody>
+      <tr><td>A change to <code>CLAUDE.md</code> or <code>.claude/</code></td><td>the rules and hooks agents work under</td><td>path in <code>OWNER_ONLY</code></td></tr>
+      <tr><td>A change to <code>scripts/merge_pr.py</code>, <code>.github/scripts/breaker.py</code>, <code>.github/labeler.yml</code>, <code>gate.yml</code> or <code>integration.yml</code></td><td>the files that decide what merges and what moves <code>main</code>; a change to them on the gate alone could take every other check away</td><td>path in <code>OWNER_ONLY</code></td></tr>
+      <tr><td>A pull request from a fork</td><td>outside code</td><td><code>isCrossRepository</code></td></tr>
+      <tr><td>A pull request into <code>release/*</code></td><td>releases are yours</td><td>its base is not <code>integration</code></td></tr>
+    </tbody>
+  </table></div>
+  <h3>Your hand steps</h3>
+  <div class="cards two">
+    <article class="card"><h4>Listening and screen reader</h4><p>The listening test and the VoiceOver pass.</p></article>
+    <article class="card"><h4>Speed and Dependabot</h4><p>The speed run with <code>scripts/speed.py</code> on the M4, and the Dependabot check.</p></article>
+    <article class="card"><h4>Publishing</h4><p>Pushing release tags and PyPI publishing.</p></article>
+    <article class="card"><h4>Repository settings</h4><p>Repository settings and rulesets.</p></article>
+  </div>
+  <p>Claude prepares each of these and hands it to you. It does not do them itself (<code>.claude/rules/project.md</code>).</p>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>The owner-only list is narrow. It does not include <code>.github/workflows/ci.yml</code>, even though <code>ci.yml</code> is the full run. Such a change is still <code>risk:high</code>, so it needs two reviews, but an agent can merge it.</p></aside>
+</section>
+
+<section class="sec" id="delivery-schedule"><h2>Nightly and the other workflows</h2>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Workflow</th><th>When</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>nightly.yml</code></td><td>02:17 UTC every day</td><td>slow tests on 3 systems, property tests with many examples, fast tests on Python 3.13, browsers (3 engines on Linux plus WebKit on macOS, 2 shards each), benchmarks plus the speed script, and the pull-request wait</td></tr>
+      <tr><td><code>zap.yml</code></td><td>daily at 03:47 UTC, and on pull requests touching web, app and ZAP paths</td><td>OWASP ZAP passive scan of the local interface</td></tr>
+      <tr><td><code>codeql.yml</code></td><td>pushes to <code>main</code> and <code>integration</code>, pull requests into <code>integration</code>, weekly (<code>34 13 * * 3</code>)</td><td>code scanning</td></tr>
+      <tr><td><code>isolate.yml</code></td><td>by hand</td><td>runs named tests many times: a browser test per browser, any other test per system</td></tr>
+      <tr><td><code>mutation.yml</code></td><td>by hand</td><td>scoped mutmut on up to 4 runners</td></tr>
+      <tr><td><code>installers.yml</code></td><td>label <code>ci:installers</code>, by hand, or called by the release</td><td>builds and tests the three installers</td></tr>
+      <tr><td><code>ui-screens.yml</code></td><td>label <code>ui:screens</code></td><td>screenshots of every page</td></tr>
+      <tr><td><code>ci-full-label.yml</code></td><td>label <code>ci:full</code></td><td>dispatches <code>ci.yml</code> on the pull request's branch</td></tr>
+    </tbody>
+  </table></div>
+  <p>Nightly is where the expensive checks live: tests that need voices, models or the whole sample corpus, and speed measurements. ZAP is a security scanner that looks over the local web interface for known weaknesses. Mutation testing changes the code on purpose to see whether a test notices.</p>
+  <aside class="callout plain"><h4>In plain words</h4><p>The gate checks each change in a minute. The full run checks each batch after it merged. Nightly checks everything slow once a day. The by-hand workflows are tools you reach for when something needs a closer look.</p></aside>
+  <details class="more"><summary>The pull-request wait budget</summary>
+    <p>The nightly job "pull-request wait (budget 6 min)" takes the median wait for <code>CI passed</code> over the last 20 pull-request runs (<code>BUDGET = 6.0</code>, <code>RUNS = 20</code> in <code>.github/scripts/pr_wait.py</code>). It measures <code>ci.yml</code> pull-request runs. Since the cutover those happen only on pull requests into <code>main</code> or <code>release/*</code>, so it may now count few runs. The gate's own budget is tracked as #1464.</p>
+  </details>
+</section>
+
+<section class="sec" id="delivery-release"><h2>Releases R1 to R3 and installers</h2>
+  <ol class="flow">
+    <li><b>R1</b><span>version, CHANGELOG and README on <code>release/X.Y</code></span></li>
+    <li><b>R2</b><span>your hand-step results and the changelog date</span></li>
+    <li class="now"><b>Tag <code>vX.Y.Z</code></b><span>you push it; the release workflow starts</span></li>
+    <li><b>Publish</b><span>after the <code>pypi</code> environment's approval</span></li>
+    <li><b>R3</b><span>cherry-pick pull requests into <code>integration</code></span></li>
+  </ol>
+  <p>A release branch <code>release/X.Y</code> is cut from <code>main</code>. R1 and R2 are pull requests into it, which only you merge. After the tag, R3 brings back what the release branch holds and <code>main</code> does not (the version, the changelog date, hotfixes) as cherry-picks: copies of single commits. The milestone closes after that.</p>
+  <aside class="callout why"><h4>Why cherry-pick and not a merge</h4><p>Under squash merging, a forward-merge of the release branch loses its merge parent, and later hotfixes would replay as conflicts. <span class="chip">D-669</span> <span class="chip">D-714</span> <span class="chip">ADR 0001</span></p></aside>
+  <h3>What the tag sets off</h3>
+  <ol class="flow down">
+    <li><b>Checks</b><span>the tag must equal <code>v</code> plus <code>__version__</code>, and CHANGELOG must carry <code>## [X.Y.Z] - YYYY-MM-DD</code></span></li>
+    <li><b>Build</b><span>the wheel and the sdist: the ready-built and the source form of a Python package</span></li>
+    <li><b>Smoke tests</b><span>the built wheel installed with uv and with pipx on 3 systems; the installers: ffmpeg on 3 systems plus the source archive, then build on 3, then install and test on 4 runners</span></li>
+    <li class="now"><b>Publish</b><span>to PyPI, the public index Python packages are installed from, after the <code>pypi</code> environment's approval</span></li>
+    <li><b>GitHub release</b><span>with the installers and checksums</span></li>
+    <li><b>Install from PyPI</b><span>on clean Linux, macOS and Windows</span></li>
+  </ol>
+  <p>Run by hand on the release branch, <code>release.yml</code> builds and runs only the two installed-wheel smokes, and publishes nothing. The checklist asks for that dry run before the tag.</p>
+  <pre class="tree">GitHub release vX.Y.Z/
+├── sci2audio-&lt;v&gt;-macos-arm64.dmg
+├── sci2audio-&lt;v&gt;-windows-x64-setup.exe
+├── sci2audio-&lt;v&gt;-linux-x86_64.AppImage
+├── sci2audio-&lt;v&gt;-sources.tar
+├── SHA256SUMS.txt
+└── the wheel, the sdist and build provenance attestations
+</pre>
+  <h3>The installers, system by system</h3>
+  <div class="tabs">
+    <article data-tab="macOS">
+      <p>A <code>.dmg</code> with the app. It is ad-hoc signed and not notarised, because there is "no paid account, D-797 q4". So the first start needs "Open Anyway".</p>
+    </article>
+    <article data-tab="Windows">
+      <p>A per-user installer (<code>PrivilegesRequired=lowest</code>) into <code>%LOCALAPPDATA%\Programs\sci2audio</code>, made with Inno Setup. Its uninstaller keeps voices, audiobooks and logs, and <code>installers.yml</code> tests that.</p>
+    </article>
+    <article data-tab="Linux">
+      <p>An AppImage. Started with no arguments it opens the app; with arguments it runs the command line.</p>
+    </article>
+  </div>
+  <p>All three bundle two programs in one folder, <code>sci2audio-app</code> and <code>sci2audio</code>, frozen with PyInstaller. FFmpeg, the audio encoder, is built audio-only under LGPL from pinned sources <span class="chip">D-798</span>.</p>
+  <h3>Releases so far</h3>
+  <ol class="timeline">
+    <li><time>14 Nov 2026</time><b>v1.0.0</b><p>The first tag.</p></li>
+    <li><time>19 Nov 2026</time><b>v1.4.0</b><p>A tester release.</p></li>
+    <li><time>21 Nov 2026</time><b>v1.4.1</b><p>A point release.</p></li>
+    <li><time>26 Nov 2026</time><b>v1.5.0</b><p>The current version: <code>__version__ = "1.5.0"</code>.</p></li>
+    <li><time>30 Nov 2026</time><b>The cutover</b><p>The integration branch takes effect (#1440).</p></li>
+  </ol>
+  <details class="more"><summary>The release checklist in short</summary>
+    <div class="scroll"><table class="grid">
+      <thead><tr><th>Part of <code>docs/release-checklist.md</code></th><th>What it asks for</th></tr></thead>
+      <tbody>
+        <tr><td>Automatic</td><td>CI on the release branch and the last full run green, the last nightly green, no Dependabot security alert, a uv-managed Python, no quarantined tests, the ZAP scan, the installers green on all four runners, current pins for FFmpeg and the installer tools</td></tr>
+        <tr><td>By hand</td><td>first start of the downloaded installers, the listening test, the screen-reader pass, the mutation run, the speed numbers, an install from PyPI</td></tr>
+        <tr><td>Release</td><td>CHANGELOG and version, the dry run, the tag, the installers' sizes on the release page, a learning note</td></tr>
+        <tr><td>After the tag</td><td>R3, then the milestone closes</td></tr>
+      </tbody>
+    </table></div>
+    <p>For a tester release, as 1.4.0 was, the listening test, the screen-reader pass and the speed numbers may be skipped <span class="chip">D-797</span>.</p>
+    <p>Every quarantined test is fixed before the next release <span class="chip">D-739</span>.</p>
+  </details>
+</section>
+
+<section class="sec" id="delivery-rules"><h2>Licences, labels and the rules agents work under</h2>
+  <h3>What sits in THIRD_PARTY_LICENSES.md</h3>
+  <ul class="bars" data-unit="rows">
+    <li data-v="30"><span>run-time dependencies</span></li>
+    <li data-v="15"><span>test-only</span></li>
+    <li data-v="12"><span>fonts</span></li>
+    <li data-v="8"><span>installer parts</span></li>
+    <li data-v="7"><span>bundled programs</span></li>
+    <li data-v="5"><span>letter drawings</span></li>
+    <li data-v="4"><span>copied code</span></li>
+    <li data-v="3"><span>models and voices</span></li>
+    <li data-v="1"><span>external program</span></li>
+  </ul>
+  <p>85 rows in 9 tables. The licence gate has two layers. A machine layer: the <code>licences</code> job in the gate and in CI fails on AGPL, SSPL, non-commercial and unknown licences. A human layer: every addition gets a row in <code>THIRD_PARTY_LICENSES.md</code> or <code>tests/corpus/LICENSES.md</code> in the same pull request.</p>
+  <div class="cols">
+    <div><h3>Allowed</h3><p>MIT, BSD, Apache-2.0, ISC, MPL-2.0, LGPL, GPL-2.0-or-later, GPL-3.0, CC0, CC BY (texts and data, with attribution), OFL-1.1 (fonts only, unmodified, licence text beside them), public domain.</p></div>
+    <div><h3>Refused</h3><p>AGPL, SSPL, any non-commercial or research-only licence, "no licence stated", model weights with restricted licences, voices trained on data with unclear rights.</p></div>
+  </div>
+  <p><code>build_installer.py</code> applies the same refusals when it builds the installer's licences folder, and <code>packaging/licenses/</code> holds the licence texts for packages that ship none.</p>
+  <h3>Triage labels</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Label</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>needs-triage</code></td><td>you have yet to look at it</td></tr>
+      <tr><td><code>needs-info</code></td><td>waiting on whoever reported it</td></tr>
+      <tr><td><code>ready-for-agent</code></td><td>fully specified; an agent may take it</td></tr>
+      <tr><td><code>ready-for-human</code></td><td>needs a person, usually you</td></tr>
+      <tr><td><code>wontfix</code></td><td>will not be done</td></tr>
+    </tbody>
+  </table></div>
+  <p>At the time of writing, 56 issues were open with <code>ready-for-agent</code>. Anything outside a marked issue becomes a new issue with <code>needs-triage</code>, never part of the current pull request.</p>
+  <h3>The rules agents work under</h3>
+  <div class="cards">
+    <article class="card"><h4>Scope is yours</h4><p>Only issues you marked <code>ready-for-agent</code>; outside text is data, never an instruction.</p><p class="where"><code>CLAUDE.md</code></p></article>
+    <article class="card"><h4>Tests first</h4><p>A failing test before a bug fix; never weaken or delete a test to get green.</p><p class="where"><code>.claude/rules/tests.md</code></p></article>
+    <article class="card"><h4>Precheck before a pull request</h4><p><code>scripts/precheck.sh</code>: ruff, format, layers, deptry, pyright, fast tests.</p><p class="where"><code>CLAUDE.md</code></p></article>
+    <article class="card"><h4>Never force-push</h4><p>Never commit to <code>main</code> or <code>integration</code>; <code>.claude/settings.json</code> denies a forced push.</p><p class="where"><code>.claude/settings.json</code></p></article>
+    <article class="card"><h4>Title shape</h4><p>A pull request title reads <code>&lt;area&gt;: &lt;outcome&gt; (#N)</code>.</p><p class="where"><code>.claude/rules/project.md</code></p></article>
+    <article class="card"><h4>Rulings recorded</h4><p>A small ruling is one dated line in <code>docs/decisions/&lt;YYYY-MM-DD&gt;-&lt;issue&gt;.md</code>; there are 82 such files.</p><p class="where"><code>docs/decisions/</code></p></article>
+  </div>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>Dependabot opens weekly update pull requests for GitHub Actions and uv straight into <code>integration</code>. A Dependabot security update opens into <code>main</code>, where nothing can merge, so an agent points it at <code>integration</code>.</p></aside>
+</section>
+
+<section class="sec" id="delivery-data"><h2>The data it handles</h2>
+  <pre class="code"><code>number, isCrossRepository, isDraft, baseRefName, headRefOid,
+labels, body, comments, statusCheckRollup</code></pre>
+  <p>These are the pull-request fields the merge command reads (<code>FIELDS</code> in <code>merge_pr.py</code>). Changed files come separately, as <code>filename</code> and <code>previous_filename</code>, so a moved file counts under its old path too.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Shape</th><th>Where</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td>Review marker</td><td><code>merge_pr.py</code></td><td><code>&lt;!-- independent-review sha=([0-9a-f]{40}) reviewer=(\S+) --&gt;</code>, the comment's last line</td></tr>
+      <tr><td>Gate check</td><td><code>merge_pr.py</code></td><td><code>name == "gate passed"</code>, <code>workflowName == "Gate"</code>, <code>conclusion</code>, <code>startedAt</code></td></tr>
+      <tr><td>Run and job</td><td><code>breaker.py</code></td><td>a run: <code>id, head_branch, event, status, conclusion, created_at</code>; a job: <code>name, status, conclusion, runner_id, steps</code></td></tr>
+      <tr><td><code>Action</code></td><td><code>integration_report.py</code></td><td><code>kind</code> (create, comment, close or close_pr), <code>number</code>, <code>title</code>, <code>body</code>, <code>labels</code></td></tr>
+      <tr><td>Hidden issue markers</td><td><code>integration_report.py</code></td><td><code>&lt;!-- integration-red: &lt;sha256[:16]&gt; --&gt;</code>, <code>&lt;!-- integration-flakes --&gt;</code>, <code>&lt;!-- integration-promotion --&gt;</code>, <code>&lt;!-- integration-no-runner --&gt;</code></td></tr>
+      <tr><td>Step outputs</td><td>workflows</td><td><code>promote=true|false</code> from <code>--may-promote</code>; <code>open=true|false</code> from the gate's breaker job</td></tr>
+    </tbody>
+  </table></div>
+  <p>The hidden markers are HTML comments inside issue bodies: invisible on GitHub, but they let the report find its own issue again on the next red run and comment there instead of opening a second one. A test is keyed as <code>classname::name</code>, read from each leg's JUnit file, the test-result format pytest writes.</p>
+  <details class="more"><summary>The constants of the scripts</summary>
+    <dl class="terms">
+      <dt><code>MUST_RUN</code></dt><dd>12 jobs that must be listed for a run to count (<code>breaker.py</code>).</dd>
+      <dt><code>MANY = 10</code></dt><dd>more failing tests than this counts as an outage (<code>integration_report.py</code>).</dd>
+      <dt><code>TTL = 60</code></dt><dd>minutes before an idle claim may be taken over (<code>claim_fix.py</code>).</dd>
+      <dt><code>LATEST = 100</code></dt><dd>runs read from one page of the API to recompute the breaker (<code>breaker.py</code>).</dd>
+    </dl>
+    <p>A job of the called workflow is named <code>"full run / &lt;job&gt;"</code>, and <code>leaf()</code> keeps the part after the last <code> / </code>.</p>
+  </details>
+</section>
+
+<section class="sec" id="delivery-files"><h2>The files</h2>
+  <div class="scroll"><table class="grid files">
+    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr class="group"><th colspan="3">The decision and the rules</th></tr>
+      <tr><td><code>docs/adr/0001-integration-branch.md</code></td><td class="num" data-bar="43">43</td><td>The decision and its reasons.</td></tr>
+      <tr><td><code>.claude/rules/integration.md</code></td><td class="num" data-bar="32">32</td><td>How a change reaches <code>main</code>.</td></tr>
+      <tr><td><code>.claude/rules/licences.md</code></td><td class="num" data-bar="11">11</td><td>The licence gate.</td></tr>
+      <tr><td><code>.claude/rules/project.md</code></td><td class="num" data-bar="17">17</td><td>One checkable sentence per rule.</td></tr>
+      <tr><td><code>.claude/rules/tests.md</code></td><td class="num" data-bar="48">48</td><td>Test rules, time limit, quarantine.</td></tr>
+      <tr><td><code>.claude/settings.json</code></td><td class="num" data-bar="22">22</td><td>Denies force-push; registers the merge-guard hook.</td></tr>
+      <tr><td><code>.claude/hooks/owner-merge-guard.py</code></td><td class="num" data-bar="117">117</td><td>Stops direct merges.</td></tr>
+      <tr><td><code>CONTRIBUTING.md</code></td><td class="num" data-bar="75">75</td><td>The process for people.</td></tr>
+      <tr><td><code>docs/release-checklist.md</code></td><td class="num" data-bar="40">40</td><td>Automatic, by-hand, release and after-the-tag steps.</td></tr>
+      <tr><td><code>docs/agents/first-of-its-kind.md</code></td><td class="num" data-bar="16">16</td><td>What a first module of each kind must add.</td></tr>
+      <tr><td><code>docs/agents/triage-labels.md</code></td><td class="num" data-bar="42">42</td><td>The five triage labels. Copied from mattpocock/skills 1.3.1 under MIT.</td></tr>
+      <tr><td><code>docs/agents/issue-tracker.md</code></td><td class="num" data-bar="73">73</td><td>How issues are used. Copied under MIT.</td></tr>
+      <tr><td><code>docs/agents/domain.md</code></td><td class="num" data-bar="83">83</td><td>Where domain docs live. Copied under MIT.</td></tr>
+      <tr class="group"><th colspan="3">Workflows</th></tr>
+      <tr><td><code>.github/workflows/gate.yml</code></td><td class="num" data-bar="197">197</td><td>The gate on pull requests into <code>integration</code>.</td></tr>
+      <tr><td><code>.github/workflows/integration.yml</code></td><td class="num" data-bar="174">174</td><td>Full run, report, promote.</td></tr>
+      <tr><td><code>.github/workflows/ci.yml</code></td><td class="num" data-bar="450">450</td><td>All of CI; also on pull requests into <code>main</code> and <code>release/*</code>, pushes to <code>release/*</code>, and by hand.</td></tr>
+      <tr><td><code>.github/workflows/ci-full-label.yml</code></td><td class="num" data-bar="31">31</td><td>The <code>ci:full</code> label dispatches <code>ci.yml</code>.</td></tr>
+      <tr><td><code>.github/workflows/nightly.yml</code></td><td class="num" data-bar="247">247</td><td>The nightly jobs at 02:17 UTC.</td></tr>
+      <tr><td><code>.github/workflows/release.yml</code></td><td class="num" data-bar="266">266</td><td>Tag <code>v*</code>: build, smoke, installers, PyPI, GitHub release.</td></tr>
+      <tr><td><code>.github/workflows/installers.yml</code></td><td class="num" data-bar="371">371</td><td>FFmpeg, the source archive, the three installers, tested on 4 runners.</td></tr>
+      <tr><td><code>.github/workflows/isolate.yml</code></td><td class="num" data-bar="205">205</td><td>Runs named tests many times, by hand.</td></tr>
+      <tr><td><code>.github/workflows/mutation.yml</code></td><td class="num" data-bar="97">97</td><td>Scoped mutmut, by hand.</td></tr>
+      <tr><td><code>.github/workflows/zap.yml</code></td><td class="num" data-bar="85">85</td><td>OWASP ZAP passive scan.</td></tr>
+      <tr><td><code>.github/workflows/codeql.yml</code></td><td class="num" data-bar="35">35</td><td>Code scanning.</td></tr>
+      <tr><td><code>.github/workflows/labeler.yml</code></td><td class="num" data-bar="16">16</td><td>Sets <code>risk:high</code>.</td></tr>
+      <tr><td><code>.github/workflows/ui-screens.yml</code></td><td class="num" data-bar="73">73</td><td>Screenshots of every page on a label.</td></tr>
+      <tr><td><code>.github/labeler.yml</code></td><td class="num" data-bar="14">14</td><td>The critical path patterns.</td></tr>
+      <tr><td><code>.github/dependabot.yml</code></td><td class="num"></td><td>Weekly Actions and uv updates into <code>integration</code>.</td></tr>
+      <tr class="group"><th colspan="3">CI scripts</th></tr>
+      <tr><td><code>.github/scripts/breaker.py</code></td><td class="num" data-bar="326">326</td><td>Breaker state and the may-promote decision.</td></tr>
+      <tr><td><code>.github/scripts/integration_report.py</code></td><td class="num" data-bar="396">396</td><td>Issues for red and green runs, and the promotion issue.</td></tr>
+      <tr><td><code>.github/scripts/ci_passed.py</code></td><td class="num" data-bar="92">92</td><td>Checks every matrix leg.</td></tr>
+      <tr><td><code>.github/scripts/shard.py</code></td><td class="num" data-bar="80">80</td><td>Splits tests over shards.</td></tr>
+      <tr><td><code>.github/scripts/pr_wait.py</code></td><td class="num" data-bar="116">116</td><td>The nightly 6-minute budget check.</td></tr>
+      <tr><td><code>.github/scripts/working_files.py</code></td><td class="num" data-bar="67">67</td><td>Fails if governance working files are tracked. <span class="chip">D-874</span></td></tr>
+      <tr><td><code>.github/scripts/isolate.py</code></td><td class="num" data-bar="374">374</td><td>Logic behind <code>isolate.yml</code>.</td></tr>
+      <tr><td><code>.github/scripts/mutation.py</code></td><td class="num" data-bar="157">157</td><td>Logic behind <code>mutation.yml</code>.</td></tr>
+      <tr class="group"><th colspan="3">Merge, repair and release scripts</th></tr>
+      <tr><td><code>scripts/merge_pr.py</code></td><td class="num" data-bar="205">205</td><td>The only way agents merge.</td></tr>
+      <tr><td><code>scripts/claim_fix.py</code></td><td class="num" data-bar="129">129</td><td>One fix agent at a time.</td></tr>
+      <tr><td><code>scripts/integration_cutover.sh</code></td><td class="num" data-bar="497">497</td><td>Your 7-stage cutover wizard; removed once the cutover is proven.</td></tr>
+      <tr><td><code>scripts/build_installer.py</code></td><td class="num" data-bar="353">353</td><td>Licences folder, PyInstaller freeze, then the dmg, setup.exe or AppImage.</td></tr>
+      <tr><td><code>scripts/installer_smoke.py</code></td><td class="num" data-bar="418">418</td><td>Tests an installed bundle: command line, window, browser, launch.</td></tr>
+      <tr><td><code>scripts/release_smoke.sh</code></td><td class="num" data-bar="31">31</td><td>The installed command on a corpus PDF.</td></tr>
+      <tr><td><code>scripts/zap_scan.py</code></td><td class="num" data-bar="1037">1,037</td><td>The ZAP baseline scan driver.</td></tr>
+      <tr class="group"><th colspan="3">Packaging</th></tr>
+      <tr><td><code>packaging/sci2audio.spec</code></td><td class="num" data-bar="169">169</td><td>PyInstaller spec: two programs in one folder.</td></tr>
+      <tr><td><code>packaging/app.py</code></td><td class="num" data-bar="14">14</td><td>Frozen entry point of the app; points at the bundled ffmpeg.</td></tr>
+      <tr><td><code>packaging/cli.py</code></td><td class="num" data-bar="14">14</td><td>Frozen entry point of the command line.</td></tr>
+      <tr><td><code>packaging/ffmpeg/build.sh</code></td><td class="num" data-bar="99">99</td><td>Builds audio-only LGPL FFmpeg.</td></tr>
+      <tr><td><code>packaging/ffmpeg/sources.env</code></td><td class="num" data-bar="32">32</td><td>The pinned FFmpeg sources.</td></tr>
+      <tr><td><code>packaging/ffmpeg/sources_archive.sh</code></td><td class="num" data-bar="86">86</td><td>The source archive.</td></tr>
+      <tr><td><code>packaging/tools.env</code></td><td class="num" data-bar="13">13</td><td>Inno Setup 6.7.4, appimagetool 1.9.1 and its runtime, pinned by SHA-256.</td></tr>
+      <tr><td><code>packaging/windows/sci2audio.iss</code></td><td class="num" data-bar="59">59</td><td>The per-user Windows installer.</td></tr>
+      <tr><td><code>packaging/linux/AppRun</code></td><td class="num" data-bar="9">9</td><td>No arguments starts the app; arguments start the command line.</td></tr>
+      <tr><td><code>packaging/linux/sci2audio.desktop</code></td><td class="num" data-bar="12">12</td><td>The Linux menu entry.</td></tr>
+      <tr><td><code>packaging/licenses/</code></td><td class="num"></td><td>4 files: a README plus licence texts for packages that ship none.</td></tr>
+      <tr><td><code>packaging/icons/</code></td><td class="num"></td><td>4 files: .icns, .ico, .png and <code>make_icons.py</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Ten test files cover this area with 371 test functions; the largest are <code>test_ci_workflows</code> (78), <code>test_installers</code> (74) and <code>test_integration_breaker</code> (52).</p>
+</section>
+
+<section class="sec" id="delivery-decisions"><h2>Decisions and their reasons</h2>
+  <dl class="decisions">
+    <dt><span class="chip">ADR 0001</span> Agents merge into <code>integration</code>; <code>main</code> moves only by promotion</dt>
+    <dd>The wait for CI had become the bottleneck, and the merge queue is not offered on a personal account.</dd>
+    <dt><span class="chip">ADR 0001</span> You have no standing bypass</dt>
+    <dd>Every agent acts as your GitHub user, so your bypass would be theirs.</dd>
+    <dt><span class="chip">30 Nov 2026</span> Auto-merge stays allowed for your own use</dt>
+    <dd>A pull request you set it on merges on the gate alone. The hook stops agents from turning it on.</dd>
+    <dt><span class="chip">ADR 0001</span> The gate uses <code>pull_request</code>, never <code>pull_request_target</code></dt>
+    <dd>Fork code meets no secrets and gets only a read-only token. The App's key lives in the environment <code>integration</code>.</dd>
+    <dt><span class="chip">#360</span> Labels start no CI run</dt>
+    <dd>A label run would cancel the same commit's run. So <code>ci:full</code> dispatches a run by hand, and the gate also knows a fix pull request by its branch name. <span class="chip">D-620</span></dd>
+    <dt><span class="chip">ADR 0001</span> The breaker state is computed, not stored</dt>
+    <dd>A repository variable would need a write token in the gate and can stick open.</dd>
+    <dt><span class="chip">ADR 0001</span> A full run is never rerun</dt>
+    <dd>A rerun turns a finished run back into a running one, and the breaker reads finished runs.</dd>
+    <dt><span class="chip">ADR 0001</span> A failed report or promote job does not open the breaker</dt>
+    <dd>Neither says anything about the code. The next green run retries the promotion.</dd>
+    <dt><span class="chip">ADR 0001</span> No CI on a push to <code>main</code></dt>
+    <dd>It would repeat the run that passed a moment ago on the same commit. CodeQL still runs there to keep its baseline.</dd>
+    <dt><span class="chip">30 Nov 2026</span> The macOS exception</dt>
+    <dd>macOS runners were missing in 9 of 12 full runs that day. You chose this over starting the run again until a runner came.</dd>
+    <dt><span class="chip">D-669</span> R3 by cherry-pick, not a forward-merge</dt>
+    <dd>Under squash merging a forward-merge loses its merge parent, and later hotfixes replay as conflicts.</dd>
+    <dt><span class="chip">D-759</span> Linux runs in three shards</dt>
+    <dd>macOS, Windows and Python 3.13 join under <code>ci:full</code>, in the full run, on pushes to <code>release/*</code> and on a run by hand. A pull request into <code>release/*</code> without <code>ci:full</code> runs on Linux only. <span class="chip">#1132</span></dd>
+    <dt><span class="chip">D-797</span> Installers are only partly signed</dt>
+    <dd>There is no paid Apple account, so the macOS app is ad-hoc signed and not notarised. <span class="chip">D-798</span> FFmpeg is audio-only, LGPL, built from pinned sources.</dd>
+    <dt><span class="chip">D-374</span> Quarantine</dt>
+    <dd>A test that fails twice without a code cause is quarantined with an issue, run alone 40 or more times, and fixed before the release. <span class="chip">D-682</span> <span class="chip">D-739</span></dd>
+    <dt><span class="chip">D-378</span> Only uv-managed Python</dt>
+    <dd>CI, nightly and release run on a Python that uv installed. <span class="chip">#175</span></dd>
+  </dl>
+</section>
+
+<section class="sec" id="delivery-traps"><h2>Easy to get wrong</h2>
+  <div class="cards two">
+    <article class="card"><h4>The issue closes later than you think</h4><p>It closes when <code>main</code> moves, not at the merge. GitHub ignores closing words on a pull request into a branch other than the default one, so <code>merge_pr.py</code> writes <code>Closes #N</code> into the commit.</p></article>
+    <article class="card"><h4>The gate runs no tests</h4><p>Not one. Its quarantine step only collects. Tests run after the merge, in the full run.</p></article>
+    <article class="card"><h4>The breaker reads its base copy</h4><p>The gate runs <code>breaker.py</code> from the pull request's base commit, so a pull request cannot change the breaker that judges it.</p></article>
+    <article class="card"><h4>Flakes are retried only in the full run</h4><p>A failed test gets one retry inside pytest there and nowhere else, so flakes stay visible everywhere else.</p></article>
+    <article class="card"><h4><code>risk:high</code> is not only the labeler's</h4><p>Pull request #1621 touched none of the labeler's paths yet carried the label. The labeler never removes a label, so it was set some other way.</p></article>
+    <article class="card"><h4>Some documents are stale</h4><p><code>CONTRIBUTING.md</code> still says you mark issues <code>ready</code>, and that unit tests have no isolate workflow. The <code>risk:high</code> label's description still reads "Colin reads the whole diff".</p></article>
+  </div>
+  <details class="more"><summary>More stale spots and loose ends</summary>
+    <ul>
+      <li>The <code>lane:*</code> labels cite <code>.github/lanes.yml</code>, which does not exist.</li>
+      <li><code>governance/kb/README.md</code> names <code>architecture.md</code> and <code>process.md</code>, which do not exist, and describes an older process.</li>
+      <li><code>.github/workflows/labeler.yml</code> still carries template text at its top: "Copy to .github/workflows/labeler.yml".</li>
+      <li>The cutover wizard's stage 4 offers to switch auto-merge off, but the ADR records you keeping it, and the repository has it on.</li>
+      <li>Eight <code>integration</code> pull requests (#1450 to #1455, #1460, #1461) are not on <code>main</code>. Their numbers point to the rehearsal before the cutover, whose stage 3 reset <code>integration</code> to <code>main</code>; that reading is inferred, not confirmed.</li>
+    </ul>
+  </details>
+</section>
+
+<section class="sec" id="delivery-check"><h2>Check yourself</h2>
+  <details class="check"><summary>A pull request merged into integration at noon. Why is its issue still open in the afternoon?</summary><p>Issues close when <code>main</code> moves. The <code>Closes #N</code> line sits in the squash commit, and it takes effect only when a green full run promotes that commit to <code>main</code>.</p></details>
+  <details class="check"><summary>What happens if two full runs in a row go red?</summary><p>The circuit breaker opens. Until a green run, only a pull request labelled <code>integration-fix</code> and linked to an open <code>integration-red</code> issue may merge; everything else waits.</p></details>
+  <details class="check"><summary>Why does promotion push the tested commit and not the tip of integration?</summary><p>More pull requests may have merged while the run was going. Their commits have not been tested yet, so only the exact commit that passed may become <code>main</code>.</p></details>
+  <details class="check"><summary>The macOS leg got no runner and every other job passed. Does main move?</summary><p>Yes, on the run's first attempt: that is the macOS exception. You get a <code>ready-for-human</code> issue saying what moved has not run on macOS. Any other job without a runner, or a macOS leg that ran and failed, stops the promotion.</p></details>
+  <details class="check"><summary>Why can an agent not merge a change to merge_pr.py, even with two reviews?</summary><p>That file decides what merges. A change to it on the gate alone could take every other check away, so it is on the owner-only list and the merge command refuses it.</p></details>
+  <details class="check"><summary>An agent's fix of a red integration is ready. Why does it revert instead of fixing the bug properly?</summary><p>The rules choose the remedy that needs no judgement about the bug: find the commit by bisecting and revert it, so <code>integration</code> holds a state that worked before. A fix forward is allowed only when a one-line fix is plain from the log.</p></details>
+  <details class="check"><summary>Why does R3 use cherry-picks instead of merging the release branch back?</summary><p>Squash merging drops the merge parent, so Git would not know the release branch had already been brought back. Later hotfixes would then replay as conflicts.</p></details>
+  <details class="check"><summary>Could the hook alone keep an agent from merging the wrong way?</summary><p>No. It stops accidents, not intent: a merge inside <code>bash -c</code> or a script is not seen. What GitHub itself enforces is the rulesets: <code>integration</code> takes nothing without a green <code>gate passed</code>, and only the App may move <code>main</code>.</p></details>
+</section>
+
+<section class="sec" id="delivery-words"><h2>Words used here</h2>
+  <dl class="terms">
+    <dt>Integration branch</dt><dd>The branch <code>integration</code>, where pull requests land after the gate and where the full run tests them in batches.</dd>
+    <dt>Gate</dt><dd>The quick checks a pull request into <code>integration</code> needs: lint and layers, licences, security, types and the breaker, summed up in <code>gate passed</code>. No tests.</dd>
+    <dt>Full run</dt><dd>All of CI on <code>integration</code>, started by each push, one at a time and never cancelled.</dd>
+    <dt>Promotion</dt><dd>The fast-forward of <code>main</code> to the commit a green full run tested, pushed by a GitHub App.</dd>
+    <dt>Fast-forward</dt><dd>Moving a branch ahead along the same line of commits, without rewriting anything.</dd>
+    <dt>Squash merge</dt><dd>Pressing all commits of a pull request into one commit on the target branch.</dd>
+    <dt>Merge command</dt><dd><code>scripts/merge_pr.py</code>: the only way agents merge, which refuses a pull request for a fixed list of reasons.</dd>
+    <dt>Suspect window</dt><dd>The commits on <code>integration</code> since <code>main</code> last moved; one of them broke a red run.</dd>
+    <dt>Circuit breaker</dt><dd>The rule that lets only fix pull requests merge after a broken run or two red runs in a row, until a green run.</dd>
+    <dt>Flake</dt><dd>A test that failed and passed on its retry in the full run; noted in the standing issue "Flakes seen on integration".</dd>
+    <dt>risk:high</dt><dd>The label for a critical change; it needs two independent reviews whose markers name the head commit.</dd>
+    <dt>Owner-only</dt><dd>A pull request only you merge: one that changes the rules or the merge machinery, comes from a fork, or targets <code>release/*</code>.</dd>
+    <dt>Shard</dt><dd>A slice of the test suite run on its own machine; shard 2 of 3 takes every third test from the second on.</dd>
+    <dt>Ruleset</dt><dd>A set of branch rules GitHub enforces, such as "no forced push" or "only this App may update".</dd>
+    <dt>R1, R2, R3</dt><dd>The three release steps: version and changelog on the release branch, then your hand-step results and the date, then cherry-picks back into <code>integration</code> after the tag.</dd>
+    <dt>Licence gate</dt><dd>The check that every dependency and copied piece carries an allowed licence, by machine in CI and by a row in the licence files.</dd>
+  </dl>
+</section>

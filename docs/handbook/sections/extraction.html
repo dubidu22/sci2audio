@@ -1,0 +1,656 @@
+<header class="ch-head">
+  <h1>Extraction: reading the file</h1>
+  <p class="lead">Extraction opens the file you dropped in and writes down what it holds, page by page, without judging any of it. Everything sci2audio later says rests on this record, and every "this file cannot be read" message you see comes from here.</p>
+  <ul class="stats">
+    <li><b>4</b><span>input formats</span></li>
+    <li><b>14</b><span>Python files</span></li>
+    <li><b>7,116</b><span>lines</span></li>
+    <li><b>20</b><span>public names</span></li>
+    <li><b>627</b><span>test functions</span></li>
+  </ul>
+</header>
+
+<section class="sec" id="extraction-picture">
+  <h2>In one picture</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 430" role="img" aria-label="Four file endings each go to their own reader; all four readers produce one Content object, which goes to layout. The cover and the legibility measure sit beside Content.">
+      <rect class="box soft" x="20" y="30" width="80" height="50" rx="4"/>
+      <rect class="box soft" x="20" y="110" width="80" height="50" rx="4"/>
+      <rect class="box soft" x="20" y="190" width="80" height="50" rx="4"/>
+      <rect class="box soft" x="20" y="270" width="80" height="50" rx="4"/>
+      <text class="t m" x="60" y="60" text-anchor="middle">.pdf</text>
+      <text class="t m" x="60" y="140" text-anchor="middle">.epub</text>
+      <text class="t m" x="60" y="220" text-anchor="middle">.md</text>
+      <text class="t m" x="60" y="300" text-anchor="middle">.txt</text>
+      <rect class="box" x="130" y="30" width="170" height="50" rx="4"/>
+      <rect class="box" x="130" y="110" width="170" height="50" rx="4"/>
+      <rect class="box" x="130" y="190" width="170" height="50" rx="4"/>
+      <rect class="box" x="130" y="270" width="170" height="50" rx="4"/>
+      <text class="t m" x="215" y="60" text-anchor="middle">extract_pdf</text>
+      <text class="t m" x="215" y="140" text-anchor="middle">extract_epub</text>
+      <text class="t m" x="215" y="220" text-anchor="middle">extract_markdown</text>
+      <text class="t m" x="215" y="300" text-anchor="middle">extract_text</text>
+      <rect class="box tint" x="330" y="30" width="200" height="50" rx="4"/>
+      <rect class="box tint" x="330" y="110" width="200" height="50" rx="4"/>
+      <rect class="box tint" x="330" y="190" width="200" height="50" rx="4"/>
+      <rect class="box tint" x="330" y="270" width="200" height="50" rx="4"/>
+      <text class="t b" x="430" y="52" text-anchor="middle">child process</text>
+      <text class="t s" x="430" y="70" text-anchor="middle">PDFium reads the pages</text>
+      <text class="t b" x="430" y="132" text-anchor="middle">PageReader</text>
+      <text class="t s" x="430" y="150" text-anchor="middle">once per spine document</text>
+      <text class="t b" x="430" y="212" text-anchor="middle">decode_text</text>
+      <text class="t s" x="430" y="230" text-anchor="middle">markdown-it, PageReader</text>
+      <text class="t b" x="430" y="292" text-anchor="middle">decode_text</text>
+      <text class="t s" x="430" y="310" text-anchor="middle">lines tagged by shape</text>
+      <rect class="box hl" x="560" y="30" width="110" height="290" rx="4"/>
+      <text class="t b" x="615" y="170" text-anchor="middle">Content</text>
+      <text class="t s" x="615" y="190" text-anchor="middle">from core</text>
+      <rect class="box" x="700" y="150" width="80" height="50" rx="4"/>
+      <text class="t b" x="740" y="180" text-anchor="middle">layout</text>
+      <path class="line arrow" d="M100 55 H130"/>
+      <path class="line arrow" d="M100 135 H130"/>
+      <path class="line arrow" d="M100 215 H130"/>
+      <path class="line arrow" d="M100 295 H130"/>
+      <path class="line arrow" d="M300 55 H330"/>
+      <path class="line arrow" d="M300 135 H330"/>
+      <path class="line arrow" d="M300 215 H330"/>
+      <path class="line arrow" d="M300 295 H330"/>
+      <path class="line arrow" d="M530 55 H560"/>
+      <path class="line arrow" d="M530 135 H560"/>
+      <path class="line arrow" d="M530 215 H560"/>
+      <path class="line arrow" d="M530 295 H560"/>
+      <path class="line arrow" d="M670 175 H700"/>
+      <rect class="box dash" x="20" y="360" width="280" height="54" rx="4"/>
+      <text class="t b" x="160" y="382" text-anchor="middle">Cover</text>
+      <text class="t s" x="160" y="402" text-anchor="middle">PDF and EPUB, kept apart from Content</text>
+      <rect class="box dash" x="500" y="360" width="280" height="54" rx="4"/>
+      <text class="t b" x="640" y="382" text-anchor="middle">legibility</text>
+      <text class="t s" x="640" y="402" text-anchor="middle">the app stops or warns (PDF only)</text>
+      <path class="line dash arrow" d="M615 320 V360"/>
+    </svg>
+    <figcaption>Each file ending has its own reader, but all four write the same kind of record, <code>Content</code>, and hand it to <a href="#layout">layout</a>. The cover and the readability measure travel beside it.</figcaption>
+  </figure>
+  <aside class="callout plain"><h4>In plain words</h4><p>Extraction is a careful clerk. It copies down every line of text, every picture and every bookmark, in the order the file stores them. It does not decide what is a heading, what is a page number or what to skip. That is <a href="#layout">layout</a>'s job.</p></aside>
+</section>
+
+<section class="sec" id="extraction-why">
+  <h2>Why it exists</h2>
+  <figure class="spec">
+    <div class="printed"><p><mark>Das Buch wurde</mark> ...</p></div>
+    <div class="spoken"><p><ins>'DV %XFK ZXUGH</ins> ...</p></div>
+    <figcaption>A real case from <code>test_extraction_legibility.py</code>. The PDF shows German words, but its font gives glyph numbers, so a naive reader hands on nonsense. Voicing such a file was "13 minutes of nonsense on a three-page excerpt" (<code>docs/unreadable-pdf-text.md</code>).</figcaption>
+  </figure>
+  <p>Before anything can be spoken, sci2audio has to know which text is in the file and where it sits. File formats make that hard, in three ways.</p>
+  <div class="cards">
+    <article class="card"><h4>A PDF has no paragraphs</h4><p>It has characters placed at coordinates in a font. Columns, fractions, superscripts and accents stored apart from their letters can all scramble the words.</p></article>
+    <article class="card"><h4>Some files are broken or hostile</h4><p>Cut-off downloads, password or DRM protection, scans with no text, or small files built to exhaust a reader: "a 1 MB file can ask it for gigabytes".</p><p class="where"><code>extraction/isolate.py</code></p></article>
+    <article class="card"><h4>Some PDFs hold only glyph numbers</h4><p>The letters are drawn correctly on screen, but the file never says which letter each shape is. "Das Buch" comes out as <code>'DV %XFK</code>.</p><p class="where"><code>extraction/legibility.py</code></p></article>
+  </div>
+  <p>Extraction gives every later stage one honest, uniform record of the file. You get either that record or a plain-language reason why it could not be made. Never a crash, never a hang.</p>
+</section>
+
+<section class="sec" id="extraction-how">
+  <h2>How it works, step by step</h2>
+  <p>The PDF path is the longest, so the steps follow it. The other formats are in <a href="#extraction-formats">the next sections</a>.</p>
+  <div class="stepper">
+    <article data-step="Pick a reader">
+      <p>The app looks at the file ending. A table called <code>EXTRACTORS</code> maps <code>.epub</code>, <code>.markdown</code>, <code>.md</code>, <code>.pdf</code> and <code>.txt</code> to their reader (D-350). Any other ending is refused before work starts, with <code>UnsupportedFileError</code>.</p>
+      <p class="where"><code>EXTRACTORS</code>, <code>check_readable</code> and <code>read_document</code> in <code>app/job.py</code></p>
+    </article>
+    <article data-step="Start a child process">
+      <p>A child process is a second, separate copy of Python that does one job and then ends. <code>extract_pdf</code> starts one with the "spawn" method. At most two run at once (<code>MAX_PDF_READERS = 2</code>); a further read waits for a free slot. The child at once reports the step "opening".</p>
+      <p class="where"><code>extract_pdf</code> and <code>_isolated</code> in <code>extraction/pdf.py</code>, <code>run</code> in <code>extraction/isolate.py</code></p>
+    </article>
+    <article data-step="Open and check">
+      <p>The child copies the parent's limits into itself and calls <code>read_pdf</code>. An empty file is refused. Then PDFium opens the document, holding the one global lock <code>_PDFIUM</code>.</p>
+      <p>If PDFium cannot open it, <code>_load_message</code> picks the reason: a password, DRM (copy protection) or a certificate, a file cut short, or "not a PDF, or the file is damaged". If it opens, <code>_check</code> still refuses a file that is cut short, whose owner forbids reading its text out, that has no pages, or that has more than 10,000 pages.</p>
+      <p class="where"><code>read_pdf</code>, <code>_load_message</code>, <code>_check</code> in <code>extraction/pdf.py</code></p>
+    </article>
+    <article data-step="Read every page">
+      <p><code>_pages</code> loops over the pages and reports "page 3 of 400" and so on; the parent passes that on as progress. Each page's character count is checked against the limits. <code>_graphics</code> collects pictures and visible drawings, and <code>_lines</code> builds text lines. A page PDFium cannot load fails the whole file, and the message names the page (D-398).</p>
+      <p class="where"><code>_pages</code>, <code>_graphics</code>, <code>_lines</code> in <code>extraction/pdf.py</code></p>
+    </article>
+    <article data-step="Characters become lines">
+      <p>Character by character, the reader decides whether the next one continues the current line, whether a space belongs between them, and whether a floating accent belongs on a letter below. Each finished line is split into runs of one style. <a href="#extraction-lines">The details are below.</a></p>
+      <p class="where"><code>_Line.accepts</code>, <code>_Line._white</code>, <code>_accents_onto_letters</code>, <code>_text_line</code>, <code>_run_in</code></p>
+    </article>
+    <article data-step="Recognise letters if needed">
+      <p>If a font gave glyph numbers instead of letters, the reader reports the step "letters" and tries to recognise each glyph from its shape. It re-reads the pages that use that font, reporting "letters on page N of M". A font whose pages still measure as unreadable is refused, and those pages keep their first read. At most two extra rounds.</p>
+      <p class="where"><code>_with_letters</code> and <code>_Sourceless</code> in <code>extraction/pdf.py</code>, <code>recognise</code> in <code>extraction/letters.py</code></p>
+    </article>
+    <article data-step="Metadata and outline">
+      <p>After the step "outline", the reader collects the title, the author (kept whole), the date and the stated language. It turns the bookmarks into outline entries, up to 15 levels deep. If no page holds a single line, the file is refused as a scan (D-393).</p>
+      <p class="where"><code>_metadata</code> and <code>_outline</code> in <code>extraction/pdf.py</code></p>
+    </article>
+    <article data-step="Page labels, apart">
+      <p>Back in the parent, a second child reads the page labels, the page numbers the document itself prints. It reports "page labels" and has 10 seconds. If it crashes, runs out of time or memory, raises, finds the file changed, or returns no label, the content is kept without labels.</p>
+      <p class="where"><code>_with_stated_labels</code> and <code>read_pdf_labels</code> in <code>extraction/pdf.py</code></p>
+    </article>
+    <article data-step="Failures become messages">
+      <p>If the child was stopped, <code>_stopped</code> turns the reason into a sentence: could not start, needs more than 1 GB of memory, a page took more than 60 seconds, or the reader stopped unexpectedly. A read you cancelled becomes <code>ReadCancelled</code> instead.</p>
+      <p class="where"><code>_stopped</code> in <code>extraction/pdf.py</code></p>
+    </article>
+    <article data-step="Hand over">
+      <p>The app turns <code>ExtractionError</code> into <code>UnreadableFileError</code>, <code>ReadCancelled</code> into <code>JobCancelledError</code>, and an <code>OSError</code> into <code>UnreadableFileError</code> with "cannot be opened". A good <code>Content</code> goes to <code>layout.build_document</code>.</p>
+      <p class="where"><code>read_document</code> in <code>app/job.py</code></p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" id="extraction-ideas">
+  <h2>Key ideas</h2>
+  <div class="cards">
+    <article class="card"><h4>Extraction decides nothing</h4><p>It records, in the order the file stores things, which is only a hint. Headings, reading order and leaving things out belong to layout. Even unreadable text is only measured; the app decides. <span class="chip">D-63</span></p><p class="where"><code>extraction/__init__.py</code></p></article>
+    <article class="card"><h4>One shape for every format</h4><p>PDF, EPUB, Markdown and text all end as <code>Content</code>: pages of lines, lines of runs. Layout never needs to ask which format it is looking at.</p><p class="where"><code>core/content.py</code></p></article>
+    <article class="card"><h4>Tags are hints</h4><p>Each run carries the markup around it, such as <code>p</code>, <code>sup</code> or <code>li</code>. Plain text gets the same kind of tags, guessed from the shape of its lines.</p><p class="where"><code>TextRun.tags</code></p></article>
+    <article class="card"><h4>PDFs are read at arm's length</h4><p>PDFium, the PDF library, is native code. Each read runs in a fresh child process with a memory limit and a time limit per step. A crash ends only the child. <span class="chip">D-581</span></p><p class="where"><code>extraction/isolate.py</code></p></article>
+    <article class="card"><h4>Every reader has caps</h4><p>Pages, characters, drawings, pictures, unpacked zip bytes, tags, nesting depth. Past a cap the file is refused with a message that names the limit. <span class="chip">D-394</span></p></article>
+    <article class="card"><h4>Messages start with the file name</h4><p>Every refusal reads like "notes.txt: the file is empty", and most tell you what to do next.</p><p class="where"><code>ExtractionError</code> in <code>extraction/errors.py</code></p></article>
+  </div>
+</section>
+
+<section class="sec" id="extraction-formats">
+  <h2>How each format is read</h2>
+  <div class="tabs">
+    <article data-tab="PDF">
+      <div class="cols">
+        <div>
+          <p>One <code>Page</code> per printed page. Every line, picture and drawing gets a box: four numbers in points (a point is 1/72 of an inch), measured from the top left of the page as you see it (its crop box, turned by its <code>/Rotate</code> setting).</p>
+          <p>A PDF page has no stored order, so <code>Page.order</code> stays empty. Layout works the order out from the boxes.</p>
+        </div>
+        <div>
+          <ul>
+            <li>Read in a child process with PDFium (<code>pypdfium2</code>).</li>
+            <li>The <code>Author</code> entry is kept whole: "Last, First" makes any split a guess.</li>
+            <li>Bookmarks become the outline, up to 15 levels.</li>
+            <li>Page labels come from a second child.</li>
+          </ul>
+        </div>
+      </div>
+      <p class="where"><code>read_pdf</code> in <code>extraction/pdf.py</code></p>
+    </article>
+    <article data-tab="EPUB">
+      <p>An EPUB is a zip of web pages. Its package file (the OPF file) lists the parts of the book, and its spine is the list of those pages in reading order.</p>
+      <ol class="flow">
+        <li><b>Open the zip</b><span>Refuse an empty file; refuse DRM</span><code>_open</code></li>
+        <li><b>Read the package</b><span>container.xml names the OPF file, which is read next</span><code>_Book.package</code></li>
+        <li class="now"><b>One page per spine document</b><span>XHTML, HTML or SVG through PageReader</span><code>_Book.pages</code></li>
+        <li><b>Resolve links</b><span>link:&lt;item id&gt; or href:&lt;as stored&gt;</span><code>resolve_links</code></li>
+        <li><b>Outline</b><span>Navigation document, else the older NCX table of contents</span><code>_Book.outline</code></li>
+        <li><b>Metadata</b><span>Dublin Core, the standard fields for title, author and so on</span><code>_metadata</code></li>
+      </ol>
+      <ul>
+        <li>Obfuscated fonts alone are fine: they protect only the font from being copied, not the text. Real DRM is refused <span class="chip">D-315</span>.</li>
+        <li>One <code>Budget</code> covers the whole book.</li>
+        <li>An image in the spine becomes a page that holds only that picture.</li>
+        <li>A damaged outline gives what could be read and never fails the file <span class="chip">D-311</span>.</li>
+      </ul>
+      <p class="where"><code>read_epub</code> in <code>extraction/epub.py</code></p>
+    </article>
+    <article data-tab="Markdown">
+      <p>Markdown is turned into HTML with markdown-it-py, then read by the same <code>PageReader</code> as an EPUB chapter, so layout sees one shape <span class="chip">D-340</span> <span class="chip">D-341</span>. The dialect is CommonMark with tables, strikethrough, footnotes, dollar maths and front matter. Notes and maths get the roles an EPUB uses.</p>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Markdown source</th><th>Line text extraction records</th></tr></thead>
+        <tbody>
+          <tr><td><code>Text.[^a] More[^b] and again[^a].</code></td><td><code>Text.1 More2 and again1.</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>From <code>test_extraction_markdown.py</code>. Each number is a run of its own, tagged <code>role:doc-noteref</code> with a link to its note. Extraction only records it; layout and the text steps decide what is read.</p>
+      <p>The front matter, the block between two <code>---</code> lines at the top of the file, fills <code>Metadata</code>. A small line reader of its own reads it, not a YAML library. It takes <code>key: value</code>, lists and <code>&gt;</code>/<code>|</code> blocks and ignores anything else <span class="chip">D-342</span>.</p>
+      <div class="cols">
+        <div>
+<pre class="code"><code>---
+title: 'A Title: With Colon'
+author:
+  - name: A. One
+    affiliation: X
+  - B. Two
+date: 2024-03-01T10:00:00Z
+lang: de-CH
+doi: 10.1/x
+isbn: 978
+tags: [a, b]
+---
+
+# Heading</code></pre>
+        </div>
+        <div>
+<pre class="code"><code>Metadata(
+  title="A Title: With Colon",
+  authors=("A. One", "B. Two"),
+  date="2024-03-01",
+  identifier="10.1/x",
+  language="de-CH",
+)</code></pre>
+          <p>The only text line left is "Heading". The outline stays empty, because headings are lines <span class="chip">D-343</span>.</p>
+        </div>
+      </div>
+      <p class="where"><code>read_markdown</code> and <code>_metadata</code> in <code>extraction/markdown.py</code></p>
+    </article>
+    <article data-tab="Text">
+      <p>A text file becomes one page. Blank lines split paragraphs, white space is folded, and each line gets HTML-like tags guessed from its shape, so layout can treat it like any other format.</p>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>Input line</th><th>Tags</th><th>Id</th></tr></thead>
+        <tbody>
+          <tr><td>Title</td><td><code>("p",)</code></td><td><code>p1-l1</code></td></tr>
+          <tr><td>First line</td><td><code>("p",)</code></td><td><code>p1-l2</code></td></tr>
+          <tr><td>second line</td><td><code>("p", "br")</code></td><td><code>p1-l3</code></td></tr>
+          <tr><td>Next paragraph</td><td><code>("p",)</code></td><td><code>p1-l4</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>The input was <code>b"Title\n\nFirst line\nsecond line\n\n\nNext paragraph\n"</code>. The <code>br</code> says "a wrapped line inside the same paragraph". <code>order</code> holds the same four ids, and <code>width</code> and <code>height</code> are <code>None</code>.</p>
+      <details class="more"><summary>Lists, and when a number is not a list</summary>
+        <div class="scroll"><table class="grid">
+          <thead><tr><th>Input</th><th>Tags per line</th></tr></thead>
+          <tbody>
+            <tr><td>1. Introduction</td><td><code>[("p",)]</code>: a lone numbered line is not a list</td></tr>
+            <tr><td>3. Oktober 1990 war ein Feiertag, ...</td><td><code>[("p",), ("p", "br")]</code>: a date, not a list</td></tr>
+            <tr><td>1. First point of a list<br>2. Second point of a list<br>4. not the third one</td><td><code>[("ol","li"), ("ol","li"), ("ol","li","br")]</code>: the 4 does not count up, so it is a wrapped line of item 2</td></tr>
+          </tbody>
+        </table></div>
+        <p>These rules for lists, titles, dates and ordinals, reference entries (APA, Chicago, Vancouver) and Roman-numeral part headings take more than half of <code>text.py</code>'s 765 lines. They grew through many issues (#466, #570, #812, #827, #893 and others).</p>
+      </details>
+      <p class="where"><code>read_text</code> and <code>document_tags</code> in <code>extraction/text.py</code></p>
+    </article>
+  </div>
+  <h3>Decoding text: which alphabet the bytes use</h3>
+  <ol class="flow">
+    <li><b>Checks</b><span>Empty? Over 64 MB? A PDF? A known picture or archive header?</span></li>
+    <li><b>Byte-order mark</b><span>A few bytes at the start that name the encoding; if present, they win</span></li>
+    <li><b>UTF-8</b><span>Tried next</span></li>
+    <li class="now"><b>Windows-1252</b><span>The WHATWG version, marked as guessed</span></li>
+    <li><b>NUL check</b><span>A NUL character means "not a text file"</span></li>
+  </ol>
+  <p>Text and Markdown share <code>decode_text</code>. The encoding it found is kept in <code>Source.encoding</code>, for example <code>"utf-8"</code>, <code>"utf-16le"</code> or <code>"windows-1252"</code>, and <code>encoding_guessed</code> says whether it was a guess <span class="chip">D-345</span> to <span class="chip">D-347</span>.</p>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>There is no HTML input format. HTML is read only inside an EPUB and as the HTML that Markdown renders or contains. <code>EXTRACTORS</code> has no <code>.html</code> entry.</p></aside>
+</section>
+
+<section class="sec" id="extraction-reader">
+  <h2>The separate PDF reader</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 800 480" role="img" aria-label="The parent starts a child; the child reports steps opening, page N of M, letters and outline, then sends the content. Watchers on both sides stop it on memory or time. A second child reads the page labels.">
+      <rect class="box" x="140" y="20" width="200" height="40" rx="4"/>
+      <rect class="box hl" x="460" y="20" width="200" height="40" rx="4"/>
+      <text class="t b" x="240" y="45" text-anchor="middle">Parent: extract_pdf</text>
+      <text class="t b" x="560" y="45" text-anchor="middle">Child: read_pdf</text>
+      <path class="line dash" d="M240 60 V440"/>
+      <path class="line dash" d="M560 60 V380"/>
+      <path class="line arrow" d="M240 110 H560"/>
+      <text class="t" x="400" y="100" text-anchor="middle">start ("spawn")</text>
+      <path class="line arrow" d="M560 160 H240"/>
+      <text class="t m" x="400" y="150" text-anchor="middle">step: opening</text>
+      <path class="line arrow" d="M560 210 H240"/>
+      <text class="t m" x="400" y="200" text-anchor="middle">step: page 1 of N ...</text>
+      <text class="t s" x="228" y="200" text-anchor="end">page progress</text>
+      <path class="line arrow dash" d="M560 260 H240"/>
+      <text class="t m" x="400" y="250" text-anchor="middle">step: letters (if needed)</text>
+      <path class="line arrow" d="M560 310 H240"/>
+      <text class="t m" x="400" y="300" text-anchor="middle">step: outline</text>
+      <path class="line arrow" d="M560 360 H240"/>
+      <text class="t m" x="400" y="350" text-anchor="middle">done: Content</text>
+      <rect class="box bad" x="20" y="235" width="190" height="80" rx="4"/>
+      <text class="t b" x="115" y="258" text-anchor="middle">step timer</text>
+      <text class="t s" x="115" y="280" text-anchor="middle">a step over 60 s:</text>
+      <text class="t s" x="115" y="298" text-anchor="middle">the parent kills it</text>
+      <rect class="box bad" x="590" y="235" width="190" height="80" rx="4"/>
+      <text class="t b" x="685" y="258" text-anchor="middle">watch thread</text>
+      <text class="t s" x="685" y="280" text-anchor="middle">every 20 ms; over</text>
+      <text class="t s" x="685" y="298" text-anchor="middle">1 GiB: exit code 86</text>
+      <path class="line arrow" d="M240 425 H440"/>
+      <rect class="box dash" x="440" y="400" width="340" height="54" rx="4"/>
+      <text class="t b" x="610" y="422" text-anchor="middle">second child: page labels</text>
+      <text class="t s" x="610" y="442" text-anchor="middle">at most 10 s; dropped quietly on any problem</text>
+    </svg>
+    <figcaption>One PDF read. Every step the child reports restarts the parent's 60-second timer; the child watches its own memory. Page labels come from a second, short-lived child.</figcaption>
+  </figure>
+  <p>PDFium is native code, not Python. It decodes the file's streams and loads pages before sci2audio can count anything. A 1 MB file can ask it for gigabytes, and a crash inside it would take the whole app down. So the limits have to be enforced from outside, by a process that can be killed.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Guard</th><th class="num">Limit</th><th>Who enforces it</th><th>What you see</th></tr></thead>
+    <tbody>
+      <tr><td>Memory</td><td class="num">1 GiB</td><td>A thread in the child checks every 20 ms and exits with code 86</td><td>"too large or damaged (reading it needs more than 1 GB of memory)"</td></tr>
+      <tr><td>Time per step</td><td class="num">60 s</td><td>The parent; each new step restarts the clock</td><td>"too large or damaged (reading page 7 took more than 60 seconds)"</td></tr>
+      <tr><td>Start</td><td class="num">30 s</td><td>The parent</td><td>"sci2audio could not start its PDF reader"</td></tr>
+      <tr><td>Page labels</td><td class="num">10 s</td><td>The parent, on the second child</td><td>Nothing: the labels are dropped</td></tr>
+      <tr><td>Readers at once</td><td class="num">2</td><td><code>MAX_PDF_READERS</code></td><td>A third read waits for a free slot</td></tr>
+    </tbody>
+  </table></div>
+  <p>Any other end of the child gives "the PDF is damaged (the PDF reader stopped unexpectedly)". If the child cannot start at all, the read fails: there is no reading without a child.</p>
+  <h3>What travels between the two</h3>
+<pre class="code"><code>("step", "page 3 of 400")
+("log", LogRecord)
+("done", result)
+("raised", exception)</code></pre>
+  <dl class="terms">
+    <dt>step</dt><dd>A progress report. It restarts the step timer; "page N of M" also becomes the progress you see (#343).</dd>
+    <dt>log</dt><dd>A log record from the child.</dd>
+    <dt>done</dt><dd>The finished result, such as the <code>Content</code>.</dd>
+    <dt>raised</dt><dd>An error the child raised on purpose, such as "the PDF is password-protected".</dd>
+  </dl>
+  <p>The steps a child can report are "opening", "page N of M", "letters", "letters on page N of M", "outline", "page labels" and, for player images, "region N of M". Setting the cancel event kills the child at once (#344).</p>
+  <details class="more"><summary>How the limits differ by system, and other fine print</summary>
+    <ul>
+      <li>Linux sets an address-space limit (<code>RLIMIT_AS</code>) at twice the memory limit; Windows uses a job object; macOS has only the 20 ms watch.</li>
+      <li>The parent copies its limits into the child as a dict, applied with <code>globals().update(limits)</code>. A test that lowers a limit in the parent lowers it in the child too.</li>
+      <li>Ctrl-C (SIGINT) is held back while the child starts, and the child ignores it, so only the parent's cancel ends the child <span class="chip">D-628</span>.</li>
+      <li>Only in the labels child, <code>leave_on_trap</code> makes a PDFium trap end the child quietly, so macOS does not show "Python quit unexpectedly" <span class="chip">#1442</span>.</li>
+      <li>The exit codes are <code>MEMORY_EXIT = 86</code> and <code>TIME_EXIT = 87</code>. A stop becomes <code>isolate.Stopped(reason, step)</code>, with reason <code>"memory"</code>, <code>"time"</code>, <code>"ended"</code> or <code>"cancelled"</code>.</li>
+      <li>The cost is small: on a macOS arm64 GitHub runner, the 28-page arsiwalla paper reads in 1.26 s through the child against 1.07 s in-process, with a peak of 61 MB (<code>docs/baseline.md</code>, nightly run of 2026-12-01).</li>
+    </ul>
+  </details>
+  <aside class="callout why"><h4>Why it is built this way</h4><p>PDFium also crashes when two threads call it at once, even for different files. So every call goes through one lock, <code>_PDFIUM</code>, which the module calls the one piece of global state the stage has. The reader-slot counter <code>_READERS</code> also lives at module level. <span class="chip">D-65</span> <span class="chip">D-581</span></p></aside>
+</section>
+
+<section class="sec" id="extraction-lines">
+  <h2>From characters to lines</h2>
+  <ol class="flow down">
+    <li><b>Characters</b><span>Each with text, style, box, angle and baseline, plus a marker for every space: one the file holds, or one PDFium made up</span><code>_chars</code></li>
+    <li class="now"><b>Same line?</b><span>No if the angle changes, it jumps back more than half an em (an em is the font size), the gap is wider than LINE_GAP, or the vertical overlap is too small</span><code>_Line.accepts</code></li>
+    <li><b>Keep the space?</b><span>A made-up space stays only where the white of a real space stands</span><code>_Line._white</code></li>
+    <li><b>Accents back on letters</b><span>A line holding only accents goes back onto the letters under it</span><code>_accents_onto_letters</code></li>
+    <li><b>Runs by style</b><span>Characters of one font, size, bold and italic form a run; the line gets the id p{n}-l{i}</span><code>_text_line</code></li>
+    <li><b>Cut a run-in heading</b><span>"1) Hardware:" is cut off; the rest gets the id with "b" added</span><code>_run_in</code></li>
+  </ol>
+  <p>A PDF knows where each character stands, not which characters form a word. This short chain rebuilds lines from positions. Its hardest cases come from typesetting in TeX: sub- and superscripts, fractions and accents.</p>
+  <div class="scroll"><table class="grid pairs">
+    <thead><tr><th>In the file</th><th>Extraction gives</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td class="p">"Ana Marasovic, Swabha" with the acute stored apart</td><td class="p">Ana Marasović, Swabha</td><td>Accents go back onto their letters</td></tr>
+      <tr><td class="p">"1" over a fraction bar over "h"</td><td class="p">so B = 1 h then more</td><td>A fraction bar keeps the space (#202, D-575)</td></tr>
+      <tr><td class="p">"1" over "h" with no bar between</td><td class="p">so B = 1h then more</td><td>No bar: a superscript over a subscript, no space</td></tr>
+      <tr><td class="p">the fraction 1/2 set as "1" over "2"</td><td class="p">1 2</td><td>A digit straight under a digit keeps a space, so it never reads "12" (#128)</td></tr>
+      <tr><td class="p">bold "1) Hardware:" then "The board runs at 3 V."</td><td class="p">two lines: "1) Hardware:" and "The board runs at 3 V."</td><td>Run-in heading split</td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>Hyphens at line ends and soft hyphens are kept exactly as printed. Joining "exam-" and "ple" is a <a href="#text-steps">text step</a> (TP-02), not extraction's job.</p></aside>
+  <details class="more"><summary>The order inside <code>_lines</code></summary>
+    <p><code>_text_line</code> builds each <code>TextLine</code> first, grouping characters of the same style into <code>TextRun</code>s. Only then does <code>_run_in</code> cut a run-in heading off the paragraph. The rules for fractions and for sub- and superscripts live in <code>_Line._white</code>, using <code>SPACE</code>, <code>SHIFT</code> and <code>_across_bar</code> with <code>FRACTION_BAR</code>. The same-line test uses <code>LINE_GAP</code> (in em) and <code>SAME_LINE</code> (a share of the height).</p>
+  </details>
+</section>
+
+<section class="sec" id="extraction-glyphs">
+  <h2>Unreadable PDF text and letter recognition</h2>
+  <div class="cols">
+    <div>
+      <figure class="spec">
+        <div class="printed"><p><mark>The book was</mark> ...</p></div>
+        <div class="spoken"><p><ins>7KH ERRN ZDV</ins> ...</p></div>
+        <figcaption>English in a font with no Unicode source (<code>test_extraction_legibility.py</code>). Every character counts as unmapped.</figcaption>
+      </figure>
+    </div>
+    <div>
+      <figure class="spec">
+        <div class="printed"><p><mark>Gemeinwesen</mark></p></div>
+        <div class="spoken"><p><ins>'ĞŵĞŝŶǁĞƐĞŶ</ins></p></div>
+        <figcaption>The same fault in Calibri (<code>docs/unreadable-pdf-text.md</code>).</figcaption>
+      </figure>
+    </div>
+  </div>
+  <p>A font in a PDF draws shapes called glyphs, and each glyph has a number. Normally the file also says which letter each glyph is, in a map called ToUnicode. Some tools drop that map. When the embedded font also lacks its <code>cmap</code> and <code>post</code> tables (the font's own lists of which glyph is which letter, and of glyph names), nothing in the file names the letters, and the reader gets glyph numbers instead.</p>
+  <p>In Times New Roman the usual glyph number is the letter's code minus 29. That is why "D" turns into "'" and "a" into "D", so "Das" becomes "'DV".</p>
+  <h3>Three steps: count, recognise, measure</h3>
+  <ol class="flow">
+    <li><b>Count</b><span>Characters from such a font add to Page.unmapped</span><code>_Sourceless</code></li>
+    <li class="now"><b>Recognise</b><span>Draw each glyph and compare it with reference letters</span><code>letters.recognise</code></li>
+    <li><b>Re-read</b><span>Read those pages again with the letters</span><code>_read_again</code></li>
+    <li><b>Measure</b><span>Still unreadable? Refuse the font, keep the first read</span><code>legibility.measure</code></li>
+    <li><b>App decides</b><span>Stop or warn, PDF only</span><code>app/readability.py</code></li>
+  </ol>
+  <p>Recognition uses no OCR (text recognition from a picture of the page). <code>glyphs.py</code> reads the font program itself and draws each glyph onto a 24 × 30 grid. <code>letters.py</code> compares those drawings with 216 reference letters in each of 20 styles: five open font families (Tinos, Arimo, Cousine, Caladea, Carlito) that have the same widths as the Office fonts, in four styles each. Recognised characters are counted in <code>Page.recovered</code> <span class="chip">D-789</span> <span class="chip">#618</span>.</p>
+  <h3>When is a page unreadable?</h3>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Measure</th><th>Unreadable when</th></tr></thead>
+    <tbody>
+      <tr><td>Glyph numbers not recovered</td><td>more than 50 % of the characters</td></tr>
+      <tr><td>Rare letter pairs</td><td>at least 5 % of at least 100 pairs, from a list of 72 such as "qe" or "vn"</td></tr>
+      <tr><td>Foreign letters</td><td>at least 20 % of at least 50 letters</td></tr>
+    </tbody>
+  </table></div>
+  <p>Any one measure past its limit makes the page unreadable. The two letter measures also catch broken fonts that give wrong letters, not only glyph numbers. The same text with its Unicode map measures <code>(unmapped, rare, foreign) == (0, 0, 0)</code>.</p>
+  <p>Extraction stops at measuring. The app, in <code>app/readability.py</code>, stops the audio job before the voice if the unreadable pages hold more than half the characters, and otherwise names those pages in a warning. Pages whose letters were recognised get a warning of their own, since recognised text may hold mistakes. For EPUB, Markdown and text the app neither stops nor warns <span class="chip">D-772</span>.</p>
+  <details class="more"><summary>The thresholds inside <code>recognise</code></summary>
+    <ol>
+      <li>Identity check: the PDF's widths match the font program's advances for at least 95 % of at least 8 glyphs, with at least 3 different widths. This proves the codes are glyph numbers.</li>
+      <li>Find the nearest of the 20 styles.</li>
+      <li>Find the nearest letter for each glyph, at a distance of at most 0.35.</li>
+      <li>Settle close calls with <code>COMMON_LETTERS</code>, then <code>COMMON_WORDS</code>.</li>
+      <li>Accept the font if at least 95 % of its occurrences are recognised and the mean distance is at most 0.2.</li>
+    </ol>
+    <p>The thresholds were measured and are recorded in <code>docs/unreadable-pdf-text.md</code> and <code>docs/decisions.md</code>. A monospaced font such as Courier New is always refused: when every glyph has the same width, the widths cannot show that the codes are glyph numbers.</p>
+  </details>
+  <aside class="callout why"><h4>Why only some fonts count</h4><p>Only embedded TrueType or OpenType fonts without <code>cmap</code> or <code>post</code> count as unmapped. TeX's math fonts and matplotlib's Type 3 fonts look similar, but in the corpus they set symbols and correct text (4 of 8 papers, 22 to 96 characters each). Counting them would have flagged good papers. <span class="chip">D-762</span></p></aside>
+</section>
+
+<section class="sec" id="extraction-language">
+  <h2>Language and cover</h2>
+  <div class="scroll"><table class="grid pairs">
+    <thead><tr><th>The file states</th><th>Extraction records</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td class="p">en_US</td><td class="p">en-US</td><td>"_" is read as "-"</td></tr>
+      <tr><td class="p">ger</td><td class="p">de</td><td>The three-letter codes of the two languages sci2audio reads (eng, deu, ger) become "en" and "de"</td></tr>
+      <tr><td class="p">GER-DE</td><td class="p">de-DE</td><td>The same, and the rest keeps its case as written</td></tr>
+      <tr><td class="p">fra</td><td class="p">fra</td><td>Other codes are left as they are</td></tr>
+      <tr><td class="p">und</td><td class="p">(empty)</td><td>"Undetermined" states no language, so layout guesses</td></tr>
+      <tr><td class="p">German</td><td class="p">(empty)</td><td>Not shaped like a language tag</td></tr>
+    </tbody>
+  </table></div>
+  <p>Extraction only tidies the language a file states: the PDF's <code>/Lang</code>, the EPUB's <code>dc:language</code>, or the Markdown <code>lang</code> or <code>language</code> key. It turns it into a BCP 47 tag, the standard form like "de-DE", or leaves it empty. Every reader uses the same rule, <code>stated_language</code> <span class="chip">#237</span> <span class="chip">D-513</span> to <span class="chip">D-515</span>.</p>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p>Extraction does not detect a language. Guessing it from the text is <code>guess_language</code> in <code>layout/language.py</code> <span class="chip">D-496</span>. See <a href="#layout">Layout</a>.</p></aside>
+  <h3>The cover and pictures for the player</h3>
+  <div class="cards">
+    <article class="card"><h4>Cover</h4><p>JPEG or PNG bytes only. For a PDF, the first page rendered in a child process to a PNG 1,400 pixels on its longer side.</p><p class="where"><code>extract_pdf_cover</code>, <code>extract_epub_cover</code></p></article>
+    <article class="card"><h4>PictureFile</h4><p>Also allows GIF and WebP. An EPUB cover in GIF or WebP comes back as its first frame, and the app converts it to PNG (#134).</p><p class="where"><code>extraction/cover.py</code></p></article>
+    <article class="card"><h4>Never SVG</h4><p>Served from the app's own address, an SVG's script would run there. An SVG chapter in an EPUB is still read for its text.</p></article>
+    <article class="card"><h4>Regions</h4><p>The player can show a part of a PDF page as a picture, rendered in a child that reports "region N of M".</p><p class="where"><code>extract_pdf_regions</code>, <code>Region(page, box, scale=3.0)</code></p></article>
+  </div>
+  <p>Covers are kept apart from <code>Content</code>, so a missing cover never stops a job <span class="chip">D-313</span>. Pixel limits are read from the image header, because ffmpeg decodes the whole frame <span class="chip">D-579</span>. The app takes the cover through <code>COVERS</code> in <code>app/job.py</code>; the player's pictures come through <code>web/figures.py</code>. See <a href="#voices">Voices and output</a>.</p>
+</section>
+
+<section class="sec" id="extraction-errors">
+  <h2>The errors you can meet</h2>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Message after the file name</th><th>Format</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td>the file is empty</td><td>any</td><td>The file has no bytes</td></tr>
+      <tr><td>not a PDF, or the file is damaged</td><td>PDF</td><td>PDFium cannot open it, and none of the reasons below applies</td></tr>
+      <tr><td>the PDF is password-protected; remove the password and try again</td><td>PDF</td><td>PDFium cannot open it without a password</td></tr>
+      <tr><td>the PDF is protected by DRM or a certificate; ...</td><td>PDF</td><td>D-397</td></tr>
+      <tr><td>the PDF's owner does not allow its text to be read out; ...</td><td>PDF</td><td>The file's permissions forbid it (D-396)</td></tr>
+      <tr><td>the PDF is cut short (an unfinished download?); download it again</td><td>PDF</td><td>Found through <code>%%EOF</code> and a search for object starts (D-395)</td></tr>
+      <tr><td>the PDF is damaged (page 5 cannot be read)</td><td>PDF</td><td>PDFium cannot load one page; the whole file fails, and the message names the page (D-398)</td></tr>
+      <tr><td>the PDF holds no text; a scanned PDF needs text recognition, which sci2audio can't do yet</td><td>PDF</td><td>No page has a single line (D-393)</td></tr>
+      <tr><td>the PDF is too large or damaged (...)</td><td>PDF</td><td>A cap, the memory limit or a step that took too long</td></tr>
+      <tr><td>not an EPUB, or the file is damaged</td><td>EPUB</td><td>The zip or package cannot be read</td></tr>
+      <tr><td>the EPUB is password-protected; remove the password and try again</td><td>EPUB</td><td>The zip is encrypted</td></tr>
+      <tr><td>the EPUB is protected by DRM; sci2audio can read only EPUBs without DRM</td><td>EPUB</td><td>D-315; obfuscated fonts alone are fine</td></tr>
+      <tr><td>the EPUB has no chapters</td><td>EPUB</td><td>The spine lists no document</td></tr>
+      <tr><td>this is a PDF, not a text file; open it with the .pdf ending</td><td>text, Markdown</td><td>The bytes start like a PDF, as <code>%PDF-1.7</code> does</td></tr>
+      <tr><td>not a text file</td><td>text, Markdown</td><td>A PNG, JPEG, GIF, gzip or zip header, or a NUL character</td></tr>
+      <tr><td>the file holds no text</td><td>text, Markdown</td><td>Only white space</td></tr>
+      <tr><td>the Markdown is nested too deeply to read</td><td>Markdown</td><td>A nesting-depth cap</td></tr>
+    </tbody>
+  </table></div>
+  <p>Every message starts with the file name, as in "notes.txt: the file is empty". A file over a cap mostly gets "too large or damaged". A text or Markdown file over its byte or line limit gets "the file is too large; sci2audio reads ..." instead, as in "sci2audio reads text files up to 64 MB" <span class="chip">D-394</span> <span class="chip">D-579</span> <span class="chip">D-777</span>.</p>
+  <h3>Where the messages are raised</h3>
+  <ul class="bars" data-unit="lines">
+    <li data-v="19"><span>epub.py</span></li>
+    <li data-v="14"><span>pdf.py</span></li>
+    <li data-v="9"><span>text.py</span></li>
+    <li data-v="6"><span>markdown.py</span></li>
+  </ul>
+  <p>Lines that contain <code>ExtractionError(</code>, per file; the class definition in <code>errors.py</code> makes 49 in total. The app turns every one into <code>UnreadableFileError</code> <span class="chip bad">stops the job</span>. A cancelled read becomes <code>JobCancelledError</code>, and an unreadable-text warning <span class="chip warn">warns</span> lets the job go on.</p>
+  <details class="more"><summary>The hard caps</summary>
+    <div class="scroll"><table class="grid">
+      <thead><tr><th>Limit</th><th class="num">Value</th><th>Where</th></tr></thead>
+      <tbody>
+        <tr><td><code>MAX_PAGES</code></td><td class="num">10,000</td><td><code>pdf.py</code></td></tr>
+        <tr><td><code>MAX_PAGE_CHARS</code></td><td class="num">100,000</td><td><code>pdf.py</code></td></tr>
+        <tr><td><code>MAX_CHARS</code></td><td class="num">10,000,000</td><td><code>pdf.py</code></td></tr>
+        <tr><td><code>MAX_PAGE_GRAPHICS</code> / <code>MAX_GRAPHICS</code></td><td class="num">10,000 / 50,000</td><td><code>pdf.py</code></td></tr>
+        <tr><td><code>MAX_MEMORY</code></td><td class="num">1 GiB</td><td><code>pdf.py</code></td></tr>
+        <tr><td><code>STEP_SECONDS</code></td><td class="num">60</td><td><code>pdf.py</code></td></tr>
+        <tr><td><code>LABEL_SECONDS</code></td><td class="num">10</td><td><code>pdf.py</code></td></tr>
+        <tr><td><code>START_SECONDS</code></td><td class="num">30</td><td><code>isolate.py</code></td></tr>
+        <tr><td><code>MAX_TEXT</code></td><td class="num">64 MB</td><td><code>text.py</code></td></tr>
+        <tr><td><code>MAX_LINES</code> (text / Markdown)</td><td class="num">500,000 / 250,000</td><td><code>text.py</code>, <code>markdown.py</code></td></tr>
+        <tr><td><code>MAX_PARAGRAPH</code> / <code>MAX_BLOCK</code> / <code>MAX_LINE</code></td><td class="num">4,000,000 characters each</td><td><code>text.py</code>, <code>markdown.py</code>, <code>markup.py</code></td></tr>
+        <tr><td>EPUB <code>MAX_MEMBER</code> / <code>MAX_TOTAL</code></td><td class="num">64 MB / 512 MB</td><td><code>epub.py</code></td></tr>
+        <tr><td>EPUB <code>MAX_SPINE</code></td><td class="num">10,000</td><td><code>epub.py</code></td></tr>
+        <tr><td><code>MAX_ITEMS</code></td><td class="num">1,000,000</td><td><code>markup.py</code></td></tr>
+        <tr><td><code>MAX_MARKUP</code></td><td class="num">2,000,000</td><td><code>markup.py</code></td></tr>
+      </tbody>
+    </table></div>
+  </details>
+</section>
+
+<section class="sec" id="extraction-data">
+  <h2>The data it handles</h2>
+  <div class="layers">
+    <div class="layer"><b>Content</b><span>source, pages, metadata, outline</span></div>
+    <div class="layer group">
+      <div class="cell"><b>Source</b></div><div class="cell now"><b>Page</b></div><div class="cell"><b>Metadata</b></div><div class="cell"><b>OutlineEntry</b></div>
+    </div>
+    <div class="layer group">
+      <div class="cell now"><b>TextLine</b></div><div class="cell"><b>Picture</b></div><div class="cell"><b>Drawing</b></div>
+    </div>
+    <div class="layer"><b>TextRun</b><span>text, font, size, bold, italic, box, tags</span></div>
+    <div class="layer base"><b>Box</b><span>x0, y0, x1, y1</span></div>
+  </div>
+  <p>This is the hand-over format, defined in <code>core/content.py</code> so that extraction and layout share it without importing each other. Read it top down: a <code>Content</code> holds pages, a page holds lines, a line holds runs, and nearly everything has a box.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Object</th><th>Fields</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>Content</code></td><td>source, pages, metadata, outline</td><td>Checks that pages are numbered 1, 2, 3, item ids are unique and not empty, and the outline starts at level 1 and deepens one level at a time</td></tr>
+      <tr><td><code>Source</code></td><td>name, format, sha256, encoding, encoding_guessed</td><td><code>name</code> is a bare file name, never a path; format is <code>"pdf"</code>, <code>"epub"</code>, <code>"markdown"</code> or <code>"text"</code></td></tr>
+      <tr><td><code>Metadata</code></td><td>title, authors, date, identifier, language</td><td>A date looks like <code>"2024"</code> or <code>"2024-03-01"</code></td></tr>
+      <tr><td><code>Page</code></td><td>number, lines, pictures, drawings, width, height, order, unmapped, recovered, stated_label</td><td>Width and height in points, or <code>None</code> for EPUB, text and Markdown; <code>order</code> is empty for PDF</td></tr>
+      <tr><td><code>TextLine</code></td><td>id, runs, box</td><td>Id like <code>"p3-l12"</code>, or <code>"p3-l12b"</code> after a run-in heading</td></tr>
+      <tr><td><code>TextRun</code></td><td>text, font, size, bold, italic, box, tags</td><td>One style per run</td></tr>
+      <tr><td><code>Picture</code></td><td>id, box, alt, ref</td><td>Id like <code>"p2-i1"</code>; <code>ref</code> says where the file stores the image</td></tr>
+      <tr><td><code>Drawing</code></td><td>id, box</td><td>Id like <code>"p2-d4"</code></td></tr>
+      <tr><td><code>OutlineEntry</code></td><td>title, level, page, item</td><td>One bookmark or table-of-contents entry</td></tr>
+    </tbody>
+  </table></div>
+  <h3>A run and its tags</h3>
+<pre class="code"><code>("p", "sup", "a", "#fnref1", "role:doc-noteref", "link:&lt;id of the note&gt;")</code></pre>
+  <p>These are the tags on the "1" of a Markdown note mark: a paragraph, raised, a link with the anchor <code>#fnref1</code>, playing the role of a note reference, pointing at the note's line. Layout reads them as hints.</p>
+  <details class="more"><summary>Extraction's own types</summary>
+    <dl class="terms">
+      <dt><code>PageLegibility</code></dt><dd>number, characters, unmapped, pairs, rare, letters, foreign, recovered: the measures of one page (<code>legibility.py</code>).</dd>
+      <dt><code>Cover</code>, <code>PictureFile</code></dt><dd>data and media_type (<code>cover.py</code>).</dd>
+      <dt><code>Region</code></dt><dd>page, box, scale=3.0 (<code>pdf.py</code>).</dd>
+      <dt><code>isolate.Stopped</code></dt><dd>reason and step (<code>isolate.py</code>).</dd>
+      <dt><code>text.Decoded</code></dt><dd>text, encoding, guessed (<code>text.py</code>).</dd>
+    </dl>
+  </details>
+  <aside class="callout warn"><h4>Easy to get wrong</h4><p><code>unmapped</code> may exceed a page's characters on pages that later stages build from some of the lines. <code>core.Page</code> checks only that <code>unmapped</code> is not negative and that <code>recovered</code> lies between 0 and <code>unmapped</code> (#574).</p></aside>
+</section>
+
+<section class="sec" id="extraction-files">
+  <h2>The files</h2>
+  <div class="scroll"><table class="grid files">
+    <thead><tr><th>File</th><th class="num">Lines</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr class="group"><th colspan="3">PDF</th></tr>
+      <tr><td><code>extraction/pdf.py</code></td><td class="num" data-bar="1643">1,643</td><td>PDFium reading: checks, lines, graphics, outline, labels, cover, regions, letters.</td></tr>
+      <tr><td><code>extraction/isolate.py</code></td><td class="num" data-bar="704">704</td><td>Runs one function in a child process with memory, time and cancel control.</td></tr>
+      <tr><td><code>extraction/letters.py</code></td><td class="num" data-bar="441">441</td><td><code>recognise</code>: matches drawn glyphs against the reference fonts.</td></tr>
+      <tr><td><code>extraction/glyphs.py</code></td><td class="num" data-bar="424">424</td><td>Its own bounded TrueType reader, and <code>draw</code>, which puts a glyph on a 24 × 30 grid.</td></tr>
+      <tr><td><code>extraction/legibility.py</code></td><td class="num" data-bar="109">109</td><td><code>legibility</code>, <code>measure</code>, <code>PageLegibility</code>, <code>RARE_PAIRS</code>.</td></tr>
+      <tr><td><code>extraction/data/letter-shapes.json.gz</code></td><td class="num"></td><td>Data, 244,189 bytes: reference drawings of 20 styles × 216 letters, with advances.</td></tr>
+      <tr class="group"><th colspan="3">EPUB and Markdown</th></tr>
+      <tr><td><code>extraction/htmlparser.py</code></td><td class="num" data-bar="1049">1,049</td><td>A copy of CPython 3.13.18's HTML parser, under the PSF licence header.</td></tr>
+      <tr><td><code>extraction/epub.py</code></td><td class="num" data-bar="688">688</td><td>Zip, container, OPF, spine, outline, DRM check, cover and picture lookup.</td></tr>
+      <tr><td><code>extraction/markup.py</code></td><td class="num" data-bar="520">520</td><td><code>PageReader</code> (HTML to lines and pictures), <code>Budget</code>, <code>Anchors</code>, <code>resolve_links</code>, <code>fold</code>.</td></tr>
+      <tr><td><code>extraction/markdown.py</code></td><td class="num" data-bar="342">342</td><td>Markdown to HTML to <code>PageReader</code>; front matter to <code>Metadata</code>.</td></tr>
+      <tr class="group"><th colspan="3">Plain text and shared</th></tr>
+      <tr><td><code>extraction/text.py</code></td><td class="num" data-bar="765">765</td><td>Plain-text reading, the shared <code>decode_text</code>, lists, titles and headings.</td></tr>
+      <tr><td><code>extraction/cover.py</code></td><td class="num" data-bar="337">337</td><td><code>Cover</code>, <code>PictureFile</code>, size checks from the image header, <code>first_frame</code>, a tiny PNG writer.</td></tr>
+      <tr><td><code>extraction/__init__.py</code></td><td class="num" data-bar="51">51</td><td>The public API: 20 exported names.</td></tr>
+      <tr><td><code>extraction/language.py</code></td><td class="num" data-bar="31">31</td><td><code>stated_language</code>: a stated language to a BCP 47 tag or "".</td></tr>
+      <tr><td><code>extraction/errors.py</code></td><td class="num" data-bar="12">12</td><td><code>ExtractionError</code> and <code>ReadCancelled</code> (#344).</td></tr>
+    </tbody>
+  </table></div>
+  <p>All paths are under <code>src/sci2audio/</code>. The tests are 18 files named <code>tests/unit/test_extraction_*.py</code>, with 11,298 lines; the largest are the text tests (142 functions) and the EPUB tests (91). The corpus holds 8 PDF papers, 1 EPUB, 2 Markdown and 2 text samples. 53 commits touched the stage between 10 Nov and 1 Dec 2026.</p>
+</section>
+
+<section class="sec" id="extraction-decisions">
+  <h2>Decisions and their reasons</h2>
+  <dl class="decisions">
+    <dt><span class="chip">D-63</span> Extraction decides nothing</dt>
+    <dd>Every judgement lives in layout or the app. Import-linter's layers contract keeps extraction importing only <code>core</code> (see <a href="#architecture">Architecture</a>).</dd>
+    <dt><span class="chip">D-581</span> <span class="chip">#185</span> <span class="chip">#28</span> PDFs are read in a child process</dt>
+    <dd>PDFium decodes before our limits can count, so memory and time are limited from outside. If no child starts, the read fails.</dd>
+    <dt><span class="chip">D-65</span> One global lock for PDFium</dt>
+    <dd>"PDFium crashes when two threads call it at once, even for different files."</dd>
+    <dt><span class="chip">#41</span> Page labels in a second child</dt>
+    <dd>PDFium aborts on some page-label tables; a crash or time-out there costs only the labels, never the file.</dd>
+    <dt><span class="chip">D-393</span> to <span class="chip">D-398</span> PDF refusals</dt>
+    <dd>No text means a scan; size limits against hostile files; a cut-short file is found through <code>%%EOF</code> and a search for object starts (#188); the owner may forbid reading out; DRM or a certificate; a page that cannot load fails the whole file and is named.</dd>
+    <dt><span class="chip">D-762</span> A narrowed font rule</dt>
+    <dd>Only embedded TrueType or OpenType fonts without <code>cmap</code> or <code>post</code> count as unmapped, so TeX math fonts and matplotlib's Type 3 fonts in good papers are not flagged.</dd>
+    <dt><span class="chip">D-789</span> <span class="chip">#618</span> Letters from shapes, no OCR</dt>
+    <dd>Glyphs are matched against open fonts with the Office fonts' widths, with measured thresholds. A monospaced font is always refused.</dd>
+    <dt><span class="chip">D-772</span> Stop or warn for PDFs only</dt>
+    <dd>The app reads the legibility measures for PDFs only; other formats are never stopped or warned about for it.</dd>
+    <dt><span class="chip">D-305</span> <span class="chip">D-315</span> EPUB with the standard library</dt>
+    <dd>XML that declares an entity is refused. An EPUB under DRM is refused; obfuscated fonts alone are fine.</dd>
+    <dt><span class="chip">#175</span> <span class="chip">D-777</span> A copied HTML parser</dt>
+    <dd>Broken markup reads the same on every Python version.</dd>
+    <dt><span class="chip">D-340</span> <span class="chip">D-341</span> Markdown through the EPUB page reader</dt>
+    <dd>Notes and maths get EPUB roles, so layout sees one shape. D-342 covers front matter and D-343 the empty outline.</dd>
+    <dt><span class="chip">D-345</span> to <span class="chip">D-347</span> Encoding order</dt>
+    <dd>Byte-order mark, then UTF-8, then Windows-1252 marked as guessed; clear messages for empty, binary and oversized files.</dd>
+    <dt><span class="chip">D-313</span> <span class="chip">D-579</span> Covers apart from Content</dt>
+    <dd>A missing cover never stops a job. Pixel limits are read from the image header, because ffmpeg decodes the whole frame.</dd>
+    <dt><span class="chip">D-267</span> <span class="chip">D-268</span> <span class="chip">D-311</span> Outlines</dt>
+    <dd>PDF bookmarks and EPUB outlines are capped at 15 levels. A damaged outline never fails the file.</dd>
+    <dt><span class="chip">D-628</span> Ctrl-C</dt>
+    <dd>SIGINT is held back while the child starts, and the child ignores it, so only the parent's cancel ends the child.</dd>
+  </dl>
+</section>
+
+<section class="sec" id="extraction-traps">
+  <h2>Easy to get wrong</h2>
+  <div class="cards two">
+    <article class="card"><h4><code>read_pdf</code> has no memory or time limit</h4><p>Its counting limits (pages, characters, graphics) still apply, but it "reads bytes in this process, without those limits: it is the child's own work". Tests call it directly. Only <code>extract_pdf</code>, <code>extract_pdf_cover</code>, <code>extract_pdf_regions</code> and the labels read run in a child.</p></article>
+    <article class="card"><h4>Page labels are never part of <code>read_pdf</code></h4><p>A second child adds them afterwards, and drops them without a word on any problem.</p></article>
+    <article class="card"><h4>A space PDFium adds is not trusted</h4><p>It stays only where the white of a real space stands, because TeX sub- and superscripts and fractions would otherwise gain stray spaces.</p></article>
+    <article class="card"><h4>The PDF author is one string</h4><p>EPUB and Markdown give separate authors; a PDF's <code>Author</code> entry is kept whole.</p></article>
+    <article class="card"><h4>An unclosed <code>&lt;!--</code> hides the rest</h4><p>In Markdown this is on purpose: GitHub and browsers do the same. Footnotes that nothing cites are dropped too.</p></article>
+    <article class="card"><h4>"Plain text" is the rule-dense part</h4><p>Lists, titles, dates, reference entries and part headings make <code>text.py</code> the stage's densest heuristics, though plain text sounds trivial.</p></article>
+  </div>
+</section>
+
+<section class="sec" id="extraction-check">
+  <h2>Check yourself</h2>
+  <details class="check"><summary>A PDF crashes PDFium. What does the user see, and does the app survive?</summary><p>The crash ends only the child process. The parent turns the stop into "the PDF is damaged (the PDF reader stopped unexpectedly)", the app raises <code>UnreadableFileError</code>, and the app itself keeps running.</p></details>
+  <details class="check"><summary>Why does extraction not decide what a heading is, even when a PDF bookmark points at it?</summary><p>Because extraction only records (D-63). Bookmarks become <code>OutlineEntry</code>s; headings, reading order and leaving things out are layout's job.</p></details>
+  <details class="check"><summary>A file states its language as "German". What language does the job use?</summary><p>Extraction records an empty language, because "German" is not a language tag. Layout then guesses the language from the text with <code>guess_language</code>.</p></details>
+  <details class="check"><summary>The page-label child times out. Does the job fail?</summary><p>No. The content is kept without labels. A crash or time-out there costs only the labels, never the file (#41).</p></details>
+  <details class="check"><summary>Why can a monospaced font with glyph numbers never be recovered?</summary><p>Recognition first proves the codes are glyph numbers by matching the PDF's widths against the font program's advances, with at least 3 different widths. When every glyph has the same width, that proof is impossible, so the font is refused.</p></details>
+  <details class="check"><summary>An EPUB has a broken table of contents. What happens?</summary><p>Extraction keeps what it could read of the outline and reads the chapters as usual. A damaged outline never fails the file (D-311).</p></details>
+  <details class="check"><summary>Why does Markdown go through HTML instead of having its own reader?</summary><p>So that it reaches layout in the same shape as an EPUB chapter, with the same tags and roles for notes and maths (D-340, D-341). Layout then needs one set of rules, not two.</p></details>
+  <details class="check"><summary>A test lowers <code>MAX_PAGES</code> in the parent. Does the child see the lower value?</summary><p>Yes. The parent sends its limits to the child as a dict, and the child applies them with <code>globals().update(limits)</code> before reading.</p></details>
+</section>
+
+<section class="sec" id="extraction-words">
+  <h2>Words used here</h2>
+  <dl class="terms">
+    <dt>Extraction</dt><dd>The first pipeline stage: it reads a PDF, EPUB, Markdown or text file into one <code>Content</code> object and decides nothing about it.</dd>
+    <dt>Content</dt><dd>The hand-over record from extraction to layout: source, pages, metadata and outline (<code>core/content.py</code>).</dd>
+    <dt>Page</dt><dd>A printed page for a PDF, one spine document for an EPUB, the whole file for text or Markdown.</dd>
+    <dt>TextLine</dt><dd>One line of text with an id like <code>p3-l12</code>, made of runs.</dd>
+    <dt>TextRun</dt><dd>A stretch of a line in a single style, with its tags.</dd>
+    <dt>Tags</dt><dd>Hints taken from markup, such as <code>p</code>, <code>sup</code> or <code>li</code>, carried by each run.</dd>
+    <dt>PDFium</dt><dd>The native PDF library sci2audio reads PDFs with, through <code>pypdfium2</code>.</dd>
+    <dt>Child process</dt><dd>A separate copy of Python that reads one PDF under memory and time limits, so a crash ends only it (<code>isolate.py</code>).</dd>
+    <dt>Glyph number</dt><dd>The number of a shape in a font; read as a character when a PDF's font says nothing about letters.</dd>
+    <dt>Unmapped</dt><dd><code>Page.unmapped</code>: characters that came from a font with no Unicode source.</dd>
+    <dt>Recovered</dt><dd><code>Page.recovered</code>: unmapped characters whose letters were recognised from their shapes.</dd>
+    <dt>Legibility</dt><dd>Three measures per page that say whether its text is unreadable; the app stops or warns on them, for PDFs only.</dd>
+    <dt>Stated language</dt><dd>The language a file declares, tidied into a BCP 47 tag; never guessed by extraction.</dd>
+    <dt>Spine</dt><dd>An EPUB's list of chapter documents in reading order.</dd>
+    <dt>Page label</dt><dd>The page number a PDF itself states for a page; read by a second child into <code>Page.stated_label</code>.</dd>
+    <dt>Run-in heading</dt><dd>A heading that starts a paragraph on the same line, like "1) Hardware:"; extraction cuts it into its own line.</dd>
+  </dl>
+</section>
