@@ -240,13 +240,17 @@ def test_with_the_read_along_file_deleted_nothing_is_offered_and_the_tab_reads_n
 
 
 def test_with_every_chapter_mp3_deleted_the_project_has_no_audiobook(tmp_path: Path) -> None:
-    """#770: with no chapter's files left, there is nothing to add to, as before."""
+    """#770: with no chapter's files left, there is nothing to add to, as before. The
+    chapters API says each chapter is not generated, as the chapter record is there (#1640;
+    it said nothing of any)."""
     client, config, doc, _gate = project(tmp_path, [0, 1])
     folder = book_folder(config.output_folder)
     for mp3 in folder.glob("*.mp3"):
         mp3.unlink()
-    assert {state for _title, state in states(client, doc)} == {None}
-    assert 'id="generate-rest"' not in client.get(f"/documents/{doc}").text
+    assert {state for _title, state in states(client, doc)} == {"not-generated"}
+    page = client.get(f"/documents/{doc}").text
+    assert 'id="generate-rest"' not in page
+    assert 'id="chapter-state-' not in page  # no job runs: the page draws no state
 
 
 def test_a_chapter_file_changed_after_it_was_made_reads_as_not_generated(tmp_path: Path) -> None:

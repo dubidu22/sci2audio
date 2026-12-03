@@ -1591,11 +1591,11 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         # a folder is named as it is shown wherever a page names it (#1638)
         values = {name: shown_path(str(value)) for name, value in error.values.items()}
         problem = s(error.key, **values)
-        # the person is told what to bring back: with the read-along file alone gone, no
-        # chapter's files are missing, even where chapters never made are offered
         # while the document's audio job runs, what is missing is being made: the page says
         # so and leads back to the job, whatever the records left say (#1640)
         making = book.running
+        # else the person is told what to bring back: with the read-along file alone gone,
+        # no chapter's files are missing, even where chapters never made are offered
         if making:
             problem = s("listen.being_made")
         elif book.readalong_gone:
