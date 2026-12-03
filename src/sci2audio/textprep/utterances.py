@@ -68,9 +68,11 @@ highlight the original words (OU-02). The voice only ever gets the text, never a
   Every utterance after the first of a cut sentence is marked `continues` (D-157).
 - Spans: kept text (a piece whose text is the document's original text of its span) maps
   character by character, so a cut inside it is exact. A replacement is read as a whole
-  where it fits; its span belongs to the utterance that holds its first spoken character,
-  and an utterance that starts after that, inside it, starts at its end. Spans in a block are in
-  order and never overlap; removed text between pieces lies inside the span around it.
+  where it fits, but for a cut that stays inside a reading (#613 above; #1671: "000 0" before
+  a digit, limit 5, is "000", "00" on both runs); its span belongs to the utterance that
+  holds its first spoken character, and an utterance that starts after that, inside it,
+  starts at its end. Spans in a block are in order and never overlap; removed text between
+  pieces lies inside the span around it.
 """
 
 from __future__ import annotations
