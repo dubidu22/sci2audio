@@ -1311,6 +1311,7 @@ def _prepare(
         output_folder=str(saved.output_folder or state.config.output_folder),
         subtitles=saved.subtitles,
         removal=_removal(found, book),
+        folder_gone=_folder_gone(book),
         busy=_busy_document(state) == found.id,
         books=books,
         **extra,
@@ -1458,6 +1459,37 @@ def _resume(view: Any, position: Position) -> dict[str, Any]:
     }
 
 
+# A path is the person's own text: a control character would hide or move what follows it,
+# and a bidirectional formatting character would reorder it, so the folder they look for
+# would read as another. A C0 control shows as its picture (U+2400 on), DEL as U+2421, any
+# other control or formatting character of that kind as U+FFFD.
+_SHOWN_IN_PATH = {
+    **{code: 0x2400 + code for code in range(0x20)},
+    0x7F: 0x2421,
+    **{code: 0xFFFD for code in range(0x80, 0xA0)},
+    **{
+        code: 0xFFFD
+        for code in (0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A))
+    },
+}
+
+
+def shown_path(path: str) -> str:
+    """`path` as a page shows it: every character as written but the control and
+    bidirectional formatting characters, each of them shown by a visible sign."""
+    return path.translate(_SHOWN_IN_PATH)
+
+
+def _folder_gone(book: Audiobook) -> dict[str, Any] | None:
+    """What the Prepare and Listen pages say of an audiobook whose folder is gone (#1531):
+    the folder it was made in, as recorded and shown (`shown_path`); None as `folder`
+    while no folder is recorded. None while the folder is not gone."""
+    if not book.folder_gone:
+        return None
+    folder = book.recorded_folder
+    return {"folder": None if folder is None else shown_path(str(folder))}
+
+
 def _listening(book: Audiobook) -> Listening:
     """The document of `book` as the player opens it."""
     return Listening(
@@ -1537,6 +1569,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
             head=head(None),  # nothing plays: no length (#1259)
             view=None,
             problem=problem,
+            folder_gone=_folder_gone(book),
             made=made,
             made_rows=None if made is None or stored is None else _made_rows(stored, made),
             text_language=_text_language(report),

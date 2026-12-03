@@ -29,6 +29,7 @@ another audiobook is forgotten), so that reading and writing it are in one place
 from __future__ import annotations
 
 import hashlib
+import os
 from collections.abc import Callable, Sequence
 from functools import cached_property
 from pathlib import Path
@@ -121,6 +122,27 @@ class Audiobook(app.Audiobook):
         """The folder the web's own record names (D-295), if the record is ours, for this
         document, and the folder an absolute path (`web_record_of`)."""
         return self._web.recorded_folder
+
+    @cached_property
+    def folder_gone(self) -> bool:
+        """Whether the audiobook's files are found in none of the candidate folders because
+        the folder they were made in is not there any more: moved, renamed or deleted
+        (#1531, ruled "say it, do not relocate"). Its state is "recorded but nothing plays",
+        no read-along file of another audiobook stands in its place, no audio job of it
+        runs, and the folder looked in first (the recorded folder, else the next candidate
+        folder) is no folder now. A folder still there whose files were deleted keeps its
+        own message (#1295), and an audiobook the command line made is looked for in the
+        one folder the person gave (#154)."""
+        cause = self.cause
+        if (
+            self.outside
+            or self.running
+            or self.state is not app.AudiobookState.NOTHING_PLAYS
+            or cause is None
+            or cause.key != app.MISSING
+        ):
+            return False
+        return not (cause.folder and os.path.isdir(cause.folder))
 
 
 def stamp_of(book: Audiobook) -> str:

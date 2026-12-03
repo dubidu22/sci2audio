@@ -267,6 +267,9 @@ ol.choices { list-style: decimal inside; }
 .folders dd { margin: 0 0 12px 24px; overflow-wrap: anywhere; }
 .folders dt { font-weight: 700; }
 code, .hint, dd { overflow-wrap: anywhere; }
+/* a folder named in a sentence (#1531): on a line of its own, so the sentence around it
+   stays readable however long the path is; `dir` on it keeps it left to right */
+code.path { display: block; margin: 4px 0; text-align: left; }
 details { margin: 8px 0; }
 summary { cursor: pointer; font-weight: 700; }
 /* removing a document (#120): a long file name or folder wraps instead of widening the page */
