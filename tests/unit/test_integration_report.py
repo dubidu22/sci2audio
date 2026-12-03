@@ -513,6 +513,12 @@ def test_a_closing_line_after_a_code_block_counts_again() -> None:
     assert REPORT.closing_numbers("t\n\n```\nCloses #1\n```\nCloses #2") == [2]
 
 
+def test_a_code_block_ends_only_at_its_own_marker() -> None:
+    longer = "t\n\n````\n```\nCloses #1\n```\nCloses #2\n````\nCloses #3"
+    assert REPORT.closing_numbers(longer) == [3]
+    assert REPORT.closing_numbers("t\n\n```\n~~~\nCloses #1\n```\nCloses #2") == [2]
+
+
 COMMITS = [
     ("aaaaaaa", "web: one (#1) (#10)", "Closes #1"),
     ("bbbbbbb", "web: two (#2) (#11)", "Closes #2\nCloses #3"),
@@ -542,11 +548,12 @@ def test_a_promotion_closes_each_open_issue_once_and_names_its_commits() -> None
     closed, lines, failed = promoted({1: "open", 2: "open", 3: "open"})
     assert [number for number, _ in closed] == [1, 2, 3]
     body = dict(closed)[1]
-    assert "`aaaaaaa` web: one (#1) (#10)" in body
-    assert "`ccccccc` web: more of one (#1) (#12)" in body
-    assert "bbbbbbb" not in body
-    assert "https://x/1" in body
-    assert "`main`" in body
+    # the subject outside the code marks, so GitHub links the PR it names
+    assert body == (
+        "On `main` ([run](https://x/1)):\n\n"
+        "- `aaaaaaa` web: one (#1) (#10)\n"
+        "- `ccccccc` web: more of one (#1) (#12)"
+    )
     assert not failed
     assert lines == ["Closed #1.", "Closed #2.", "Closed #3."]
 
@@ -612,6 +619,13 @@ def test_an_issue_that_cannot_be_read_is_an_error_and_not_missing() -> None:
         REPORT.issue_state("o/r", 12, lambda *args: Done(1, stderr="gh: Bad Gateway (HTTP 502)"))
 
 
+@pytest.mark.parametrize("answer", ["", "open", "open false extra", "null false"])
+def test_an_answer_that_is_no_state_is_that_issues_trouble_only(answer: str) -> None:
+    """Any other error would end the step before the remaining issues and the summary."""
+    with pytest.raises(RuntimeError, match="gh answered"):
+        REPORT.issue_state("o/r", 12, lambda *args: Done(stdout=answer))
+
+
 def test_the_promote_job_closes_what_the_commits_since_the_old_main_name(
     monkeypatch, tmp_path: Path
 ) -> None:
@@ -630,7 +644,7 @@ def test_the_promote_job_closes_what_the_commits_since_the_old_main_name(
     git("init", "-q")
     git("commit", "-q", "--allow-empty", "-m", "old\n\nCloses #1")
     old = git("rev-parse", "HEAD")
-    git("commit", "-q", "--allow-empty", "-m", "web: two (#2) (#20)\n\nCloses #2")
+    git("commit", "-q", "--allow-empty", "-m", "web: two (#2) (#20)\n\na\x1fb\n\nCloses #2")
     git("commit", "-q", "--allow-empty", "-m", "web: three (#3) (#30)\n\nCloses #3\nCloses #4")
     new = git("rev-parse", "HEAD")
     calls: list[tuple[str, ...]] = []

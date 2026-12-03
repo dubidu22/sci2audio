@@ -71,7 +71,7 @@ _WORD = r"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?"
 CLOSING_LINE = re.compile(
     rf" {{0,3}}{_WORD} +#\d+(?:(?:, ?and | and |, ?)(?:{_WORD} +)?#\d+)*\.?\s*", re.IGNORECASE
 )
-FENCE = re.compile(r" {0,3}(```|~~~)")
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 SKIPPED = {"closed": "closed already", "pull request": "a pull request", "missing": "missing"}
 
 Issue = dict[str, object]
@@ -309,11 +309,14 @@ def closing_numbers(message: str) -> list[int]:
     sentence, in a code block or in a quoted message (a revert quoting what it undoes) names
     none: a link that is missed costs a click, an issue closed by mistake hides open work."""
     numbers: list[int] = []
-    fenced = False
+    fence = ""  # the marker that opened the code block this line is in
     for line in message.splitlines():
-        if FENCE.match(line):
-            fenced = not fenced
-        elif not fenced and CLOSING_LINE.fullmatch(line):
+        marker = FENCE.match(line)
+        if marker and not fence:
+            fence = marker[1]
+        elif marker and marker[1].startswith(fence):  # the same sign, at least as long
+            fence = ""
+        elif not fence and CLOSING_LINE.fullmatch(line):
             numbers += [int(number) for number in re.findall(r"#(\d+)", line)]
     return list(dict.fromkeys(numbers))
 
@@ -330,13 +333,13 @@ def close_promoted(
     named: dict[int, list[str]] = {}
     for short, subject, body in commits:
         for number in closing_numbers(f"{subject}\n\n{body}"):
-            named.setdefault(number, []).append(f"`{short}` {subject}")
+            named.setdefault(number, []).append(f"- `{short}` {subject}")
     lines, failed = [], False
     for number, by in named.items():
         try:
             state = look(number)
             if state == "open":
-                note = f"On `main` ([run]({run_url})):\n\n" + listed(by)
+                note = f"On `main` ([run]({run_url})):\n\n" + "\n".join(by)
                 close(number, clipped(note, BODY))
                 lines.append(f"Closed #{number}.")
             else:
@@ -369,7 +372,9 @@ def issue_state(
         if "HTTP 404" in done.stderr or "HTTP 410" in done.stderr:
             return "missing"
         raise RuntimeError(done.stderr.strip())
-    state, is_pr = done.stdout.split()
+    state, _, is_pr = done.stdout.strip().partition(" ")
+    if state not in ("open", "closed") or is_pr not in ("true", "false"):
+        raise RuntimeError(f"gh answered {done.stdout.strip()!r}")
     return "pull request" if is_pr == "true" else state
 
 
@@ -380,12 +385,9 @@ def promoted_commits(old: str, sha: str) -> list[Commit]:
         capture_output=True,
         text=True,
     ).stdout
-    return [
-        (short, subject, body)
-        for short, subject, body in (
-            entry.strip("\n").split("\x1f") for entry in log.split("\x1e") if entry.strip()
-        )
-    ]
+    # at most two cuts: a body may hold anything, the separator too
+    cut = (entry.strip("\n").split("\x1f", 2) for entry in log.split("\x1e") if entry.strip())
+    return [(short, subject, body) for short, subject, body in cut]
 
 
 def gh(*args: str) -> str:
