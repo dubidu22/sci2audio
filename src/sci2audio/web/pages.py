@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import math
 import os
-import re
 import stat
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping
@@ -41,7 +40,7 @@ from sci2audio.app.audiobook import (
     Position,
 )
 from sci2audio.app.placing import place
-from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING
+from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING, report_language
 from sci2audio.app.sentences import SentenceMap
 from sci2audio.app.settings import LETTER_PACES, MAX_SPEED, MIN_SPEED
 from sci2audio.app.updates import RELEASES_URL, Outcome, release_page
@@ -125,9 +124,6 @@ Books = Annotated[Audiobooks, audiobooks_of]
 
 EDITS_SHOWN = 500  # per category on the page; all of them are in report.md (D-248)
 SPEED_STEP = 0.01  # any speed with two decimals (#651)
-
-
-_TAG = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$")
 
 
 def hosts_shown(remote: Iterable[Any], s: Strings) -> list[str]:
@@ -833,16 +829,10 @@ def _missing_packs(state: ServerState, s: Strings) -> str:
     )
 
 
-def _text_language(report: Mapping[str, Any] | None) -> str:
-    """The language of the document's own words, for their `lang` attribute (D-291)."""
-    language = str((report or {}).get("language") or "en")
-    return language if _TAG.match(language) else "en"
-
-
 def _language_note(report: Mapping[str, Any] | None, s: Strings) -> str | None:
     """The text's language and where it came from (D-499), or None for a report that
     doesn't say (made before v1.1)."""
-    language = _text_language(report)
+    language = report_language(report)
     primary = primary_language(language)
     name = s(f"pack.{primary}") if primary in PACKS else language
     notes = {
@@ -884,8 +874,8 @@ def _language_options(chosen: str, s: Strings) -> list[dict[str, Any]]:
 
 def _language_meta(report: Mapping[str, Any] | None, s: Strings) -> str | None:
     """The text's language and where it came from, short, for the paper header (D-499)."""
-    primary = primary_language(_text_language(report))
-    name = s(f"pack.{primary}") if primary in PACKS else _text_language(report)
+    primary = primary_language(report_language(report))
+    name = s(f"pack.{primary}") if primary in PACKS else report_language(report)
     notes = {
         "setting": lambda: s("paper.language_setting", language=name),
         "file": lambda: s("paper.language_file", language=name),
@@ -1220,9 +1210,10 @@ def _prepare(
         if last is not None and last.state is JobState.FAILED and not analysing
         else None
     )
-    # the voice a job on this text speaks with (D-469), asked of the source the jobs use, so
-    # the page and the job cannot choose apart (#1554)
-    chosen_voice = state.kept.source().voice_for(saved.voice, _text_language(report))
+    # the voice a job on this text speaks with (D-469), asked of the source the jobs use
+    # (#1554) for the language the jobs read (#1663), so the page and the job cannot choose
+    # apart
+    chosen_voice = state.kept.source().voice_for(saved.voice, report_language(report))
     installed = _installed(state)
     about = read_about(found.folder)
     book.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled
@@ -1281,7 +1272,7 @@ def _prepare(
         # on the card once it is done, else under the folder field while the names differ
         renamed=None if card and card["state"] == "done" else _renamed(found, report),
         report=report,
-        text_language=_text_language(report),
+        text_language=report_language(report),
         language_note=_language_note(report, s),
         language_unsure=_language_unsure(report),
         warnings=_warnings(report),
@@ -1616,7 +1607,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
             folder_lost=_folder_lost(s, book),
             made=made,
             made_rows=None if made is None or stored is None else _made_rows(stored, made),
-            text_language=_text_language(report),
+            text_language=report_language(report),
             books=books,
         )
     # the position is read with the stamps and placed with the chapter places the

@@ -513,7 +513,9 @@ def test_the_command_line_warns_of_an_unknown_saved_voice_and_speaks(tmp_path: P
 # A report whose language tag is not well-formed (#1663): sci2audio writes none, so only a
 # hand edit makes one. A job never reads the report's tag: it lays the document out again
 # with the language its settings name (the setting, else what the file states, else what
-# the text shows, else English) and speaks that document's language.
+# the text shows, else English) and speaks that document's language. The page reads such a
+# report the same way, from what it still tells: the setting it was made with, else its
+# guess from the text, else English.
 MISSING = object()  # the report has no "language" at all
 BROKEN_TAGS = ("not a tag", "en_GB", "", MISSING)
 
@@ -580,22 +582,62 @@ def named_from_the_page(
 
 
 def test_a_report_tag_that_is_not_well_formed_on_the_page_and_in_a_job(tmp_path: Path) -> None:
-    """The page reads such a tag as English, whatever the document is; the job speaks the
-    document's own language."""
+    """The page reads the document's language as the job does that its Make button starts,
+    and both name the voice of that language."""
     client, _, voice = hand_edited_server(tmp_path)
     documents = (
-        (analysed(client, ""), "fallback", "af_heart"),
-        (analysed(client, "de"), "setting", "dm_thorsten"),
-        (analysed_german_text(client), "text", "dm_thorsten"),
+        (analysed(client, ""), "fallback", "en", "af_heart"),
+        (analysed(client, "de"), "setting", "de", "dm_thorsten"),
+        (analysed_german_text(client), "text", "de", "dm_thorsten"),
     )
-    for document, source, own in documents:
+    for document, source, language, own in documents:
         file = report_file(client, document)
         assert write_tag(file, BROKEN_TAGS[0])["language_source"] == source
         for tag in BROKEN_TAGS:
             write_tag(file, tag)
-            on_page, marked, previewed, spoken = named_from_the_page(client, voice, document)
-            assert (on_page, marked, previewed) == ("af_heart", {"en"}, {"af_heart"}), tag
-            assert spoken == {own}, (source, tag)
+            named = named_from_the_page(client, voice, document)
+            assert named == (own, {language}, {own}, {own}), (source, tag)
+
+
+def test_the_page_the_preview_and_a_job_name_the_same_voice_for_every_report_tag(
+    tmp_path: Path,
+) -> None:
+    """Whatever tag a report holds and whatever voice is saved: the voice the Prepare page
+    starts with is the one its preview sounds out and the one the job speaks with that its
+    Make button starts. A well-formed tag is in a report sci2audio wrote, of an analysis
+    with that language; any other is written into one by hand."""
+    client, config, voice = hand_edited_server(tmp_path)
+    edited = (analysed(client, ""), analysed(client, "de"), analysed_german_text(client))
+    written = st.sampled_from(("en", "en-GB", "de", "de-AT", "fr", "deu")) | st.from_regex(
+        r"[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}", fullmatch=True
+    )
+    no_tag = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$")
+    by_hand = (
+        st.sampled_from(BROKEN_TAGS)
+        | st.text().filter(lambda text: not no_tag.match(text))
+        | st.none()
+        | st.integers()
+    )
+    saved_voices = st.sampled_from(("", "af_heart", "bm_george", "dm_thorsten", *UNKNOWN_VOICES))
+
+    # an analysis, a page, a preview and a job take about half a second together: 12 keeps
+    # the test well inside the fast suite's 30 s for one test under every profile
+    @given(saved_voices, written | st.tuples(st.sampled_from(edited), by_hand))
+    @settings(deadline=None, max_examples=12)
+    def check(saved: str, held: str | tuple[str, object]) -> None:
+        save_by_hand(config.config_file, saved)
+        if isinstance(held, str):
+            document = analysed(client, held)
+            report = json.loads(report_file(client, document).read_text(encoding="utf-8"))
+            assert report["language"] == held
+        else:
+            document, tag = held
+            write_tag(report_file(client, document), tag)
+        on_page, _, previewed, spoken = named_from_the_page(client, voice, document)
+        assert on_page is not None
+        assert (previewed, spoken) == ({on_page}, {on_page}), (saved, held)
+
+    check()
 
 
 def test_a_job_refuses_a_language_setting_that_is_not_a_tag_and_reads_none_as_automatic(
