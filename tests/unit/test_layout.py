@@ -1262,7 +1262,9 @@ def numbered_pages(numbers: list[int], y: float = 40, white: float = 20) -> Cont
 
 
 @given(
-    st.lists(st.integers(1, 999), min_size=2, max_size=8, unique=True),
+    st.lists(st.integers(1, 999), min_size=2, max_size=8, unique=True).filter(
+        lambda numbers: any(b - a != 1 for a, b in itertools.pairwise(numbers))
+    ),
     st.floats(5, 60),
     st.floats(10, 40),
 )
@@ -1274,7 +1276,9 @@ def test_a_body_size_edge_line_that_differs_on_every_page_is_never_a_running_hea
     numbers: list[int], y: float, white: float
 ) -> None:
     """#33: whatever its height and the white below it, a body-size line whose text changes
-    from page to page is text (D-322)."""
+    from page to page is text (D-322). Left out: numbers that follow the page on every page
+    (131, 132, 133, 134), which the rule may rightly take as one head printing the page
+    number (#458, #1662). Numbers that do so on some pages only are text."""
     assert head_roles(build_document(numbered_pages(numbers, y, white))) == []
 
 
@@ -2443,6 +2447,22 @@ def test_a_body_size_line_whose_number_follows_the_page_on_every_page_is_a_runni
     one head as #458 reads it, whatever the words before the number."""
     doc = build_document(numbered_pages([131, 132, 133, 134]))
     assert head_roles(doc) == [f"Algorithm {k}" for k in (131, 132, 133, 134)]
+
+
+@pytest.mark.parametrize(
+    "numbers",
+    [
+        [5, 6, 7, 1],  # three pages follow, the fourth does not
+        [61, 62, 63, 65],  # one number skipped
+        [61, 62, 63, 70, 71, 72],  # two runs, each following the page
+    ],
+)
+def test_a_body_size_line_whose_number_follows_the_page_on_some_pages_only_is_text(
+    numbers: list[int],
+) -> None:
+    """#1662: before, the pages that shared an offset were heads (three, three and six of
+    these); the number has to follow the page on every page the line is on."""
+    assert head_roles(build_document(numbered_pages(numbers))) == []
 
 
 def journal_without(change: dict[int, str | None], count: int = 6) -> Content:

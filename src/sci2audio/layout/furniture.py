@@ -36,7 +36,11 @@ A small journal page (#458) sets its heads a little past the band, draws a rule 
 and prints the page number in the head's line ("Journal of Tests ∙ 61"). So for body-size
 heads a line's middle in the band will do, a rule just under the edge lines goes with them
 (the white past it is what sets them apart), and a number at either end of the line that is
-the page number plus the same offset on each page counts as the same text. Its footnotes
+the page number plus the same offset on each page counts as the same text. On each page: on
+every page that prints the line at that height with a number there, the words around it the
+same (#1662). "Algorithm 131", "Algorithm 1", "Algorithm 2", "Algorithm 134" on four pages
+follow the page in two pairs and stay text; a page without the line, or with other words
+in its place, says nothing against a head. Its footnotes
 reach down into the bottom band: lines under a footnote rule, set smaller and following it
 without white, are never furniture. A page that prints no page number of its own takes the
 one in its running head as its label (#535).
@@ -180,15 +184,18 @@ def _exact(text: str) -> str:
 _END_NUMBER = re.compile(r"^(\d{1,4})(?=\D)|(?<=\D)(\d{1,4})$")
 
 
-def _texts(text: str, page: int) -> list[str]:
+def _texts(text: str, page: int) -> list[tuple[str, tuple[str, str] | None]]:
     """The line's exact text, and the same with a number at its start or end that is the
     page's number plus some offset (the page number printed in the running head,
-    "Journal Name ∙ 61"), as that offset: one head on every page then (#458)."""
+    "Journal Name ∙ 61"), as that offset: one head on every page then (#458). Each comes
+    with the words before and after that number (None for the exact text), by which
+    `_body_heads` finds the line on its other pages (#1662)."""
     exact = _exact(text)
-    found = [exact]
+    found: list[tuple[str, tuple[str, str] | None]] = [(exact, None)]
     for number in _END_NUMBER.finditer(exact):
         start, end = number.span()
-        found.append(f"{exact[:start]}#{int(number.group()) - page}#{exact[end:]}")
+        around = (exact[:start], exact[end:])
+        found.append((f"{exact[:start]}#{int(number.group()) - page}#{exact[end:]}", around))
     return found
 
 
@@ -269,27 +276,40 @@ def _body_heads(measured: list[_Page], page_count: int) -> set[str]:
     height in that band, whatever their text (a title on odd pages and an author on even
     ones, or a chapter title in a book), stand on `head_pages` pages and on `head_share` of
     the document's pages.
+
+    A number that follows the page repeats so only if it does on every page the line is on
+    (#1662): among these lines, each one at that height with the same words around a number
+    in that place has the same offset from its page. Else two pages that share an offset
+    by chance ("Algorithm 1", "Algorithm 2" on pages 2 and 3) would pass, and two such pairs
+    would lend each other the pages a head needs.
     """
     if not measured:
         return set()
     settings, size = measured[0].settings, measured[0].size
     drift = settings.head_drift * size
-    lines = [  # (band, exact text, page, height, line id)
-        (band, text, page.page.number, boxed(line).y0, line.id)
+    lines = [  # (band, exact text, the words around its number, page, height, line id)
+        (band, text, around, page.page.number, boxed(line).y0, line.id)
         for page in measured
         for line in page.lines
         if line.id in page.apart  # a smaller line has its own rule and lends no pages here
         and settings.small * size <= line_size(line) <= settings.head_size * size
         and (band := page.bands.band(boxed(line), page.page, wide=True))
-        for text in _texts(line.text, page.page.number)
+        for text, around in _texts(line.text, page.page.number)
     ]
     texts: Heads = defaultdict(list)
-    for band, text, number, y, _ in lines:
+    numbered: dict[tuple[str, tuple[str, str]], list[tuple[str, float]]] = defaultdict(list)
+    for band, text, around, number, y, _ in lines:
         texts[band, text].append((number, y))
+        if around is not None:
+            numbered[band, around].append((text, y))
     repeated = [
         (band, number, y, line_id)
-        for band, text, number, y, line_id in lines
+        for band, text, around, number, y, line_id in lines
         if _repeated(texts[band, text], y, drift) >= settings.repeat_pages
+        and (
+            around is None
+            or all(text == other for other, at in numbered[band, around] if abs(at - y) <= drift)
+        )
     ]
     found: set[str] = set()
     for band, _, y, line_id in repeated:
