@@ -19,7 +19,7 @@ from playwright.sync_api import Page, expect
 from test_flow import open_paper
 
 from conftest import Live, at_rest, check_axe, settled, tab_key
-from sci2audio.app import build_book
+from sci2audio.app import JobSettings, build_book, save_settings
 from sci2audio.output import BookKind
 from sci2audio.web.audiobook import audiobook_of
 
@@ -301,6 +301,69 @@ def test_the_page_says_when_the_files_are_gone(signed_in: Page, live: Live) -> N
     page.goto(f"{live.url}/documents/{document}/listen")
     expect(page.locator("#listen-problem")).to_contain_text("The audiobook files are no longer in")
     check_axe(page, "player, files missing")
+
+
+def _fits(page: Page) -> bool:
+    """Neither the page nor the folder named is wider than its room."""
+    return page.evaluate(
+        """() => {
+          const root = document.documentElement;
+          const path = document.querySelector("code.path");
+          return root.scrollWidth <= root.clientWidth
+            && (!path || path.scrollWidth <= path.clientWidth);
+        }"""
+    )
+
+
+def test_both_pages_name_the_folder_a_moved_audiobook_was_made_in(
+    signed_in: Page, live: Live
+) -> None:
+    """#1531: its folder renamed, Prepare and Listen say the audiobook's files were not
+    found where they were made and name that folder, in English and German; a very long
+    path with right-to-left letters wraps at the narrowest desktop width; moving the
+    folder back is all it takes to listen again."""
+    page = signed_in
+    long_name = " ".join(["a folder with a very long name"] * 6) + " \u05e9\u05dc\u05d5\u05dd"
+    output = live.config.output_folder.parent / long_name / long_name
+    save_settings(JobSettings(output_folder=output), live.config.config_file)
+    document = make_audiobook(page, live)
+    work = live.state.store.get(document).folder
+    folder = audiobook_of(work, document, []).recorded_folder
+    assert folder is not None
+    assert folder.parent == output
+    moved = folder.with_name("paper moved")
+    folder.rename(moved)
+    shown = page.viewport_size
+    page.set_viewport_size({"width": 1024, "height": 800})  # the narrowest desktop window
+    prepare, listen = f"{live.url}/documents/{document}", f"{live.url}/documents/{document}/listen"
+    said = {
+        "en": ("The audiobook files were not found where they were made:", "move or rename it"),
+        "de": ("Die Dateien des Hörbuchs wurden nicht dort gefunden", "machen Sie das rückgängig"),
+    }
+    try:
+        for language, (first, back) in said.items():
+            page.set_extra_http_headers({"Accept-Language": language})
+            for url, where in ((prepare, "#not-found"), (listen, "#listen-problem")):
+                page.goto(url)
+                expect(page.locator("html")).to_have_attribute("lang", language)
+                message = page.locator(where)
+                expect(message).to_contain_text(first)
+                expect(message).to_contain_text(back)
+                expect(message.locator("code.path")).to_have_text(str(folder))
+                assert _fits(page)
+                check_axe(page, f"{language}: {where}, the audiobook's folder moved")
+    finally:
+        page.set_extra_http_headers({})
+        if shown is not None:
+            page.set_viewport_size(shown)
+    assert not folder.exists()  # saying it made no folder where the audiobook was
+    moved.rename(folder)
+    page.goto(listen)
+    expect(page.get_by_role("button", name="Play")).to_be_visible()
+    expect(page.locator("#listen-problem")).to_have_count(0)
+    page.goto(prepare)
+    expect(page.locator("#not-found")).to_have_count(0)
+    expect(page.get_by_role("link", name="Listen", exact=True)).to_be_visible()
 
 
 def test_a_skipped_figure_shows_and_lights_up_its_notice(

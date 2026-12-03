@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_speed.html" import speed_field with context %}
 {% from "_remove.html" import remove_box with context %}
-{% from "_paper.html" import paper_head with context %}
+{% from "_paper.html" import paper_head, folder_gone_text with context %}
 {% from "_making.html" import making, renamed_notice with context %}
 {% from "_icons.html" import icon %}
 {% block title %}{{ card.heading if card else t('paper.prepare') }}: {{ head.title }} · {{ t('common.app') }}{% endblock %}
@@ -18,6 +18,7 @@
 {% if failed %}
 <div class="callout bad">{{ icon('alert', 'l') }}<div><p class="error" id="analysis-error">{{ t('document.analysis_failed', reason=failed.reason) }}{% if failed.details %} {{ t('common.details') }} <span lang="en">{{ failed.details }}</span>{% endif %}</p></div></div>
 {% endif %}
+{%- if folder_gone %}<div class="callout warn" id="not-found">{{ icon('alert', 'l') }}<div><p>{{ folder_gone_text(folder_gone) }}</p></div></div>{% endif %}
 
 <section class="step" aria-labelledby="step-check">
 <header><h2 id="step-check" tabindex="-1"><span class="n">1</span> {{ t('document.step_check') }}</h2></header>

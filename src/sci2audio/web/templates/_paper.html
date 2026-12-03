@@ -14,3 +14,9 @@
   </nav>
 </header>
 {% endmacro %}
+{#- What Prepare and Listen say of an audiobook whose folder is gone: the folder it was made in
+    (`folder`, from pages._folder_gone), on a line of its own that wraps anywhere and reads
+    left to right whatever its letters (`dir`). -#}
+{% macro folder_gone_text(folder) -%}
+{{ t('listen.not_found') }} <code class="path" dir="ltr">{{ folder }}</code> {{ t('listen.not_found_back') }}
+{%- endmacro %}

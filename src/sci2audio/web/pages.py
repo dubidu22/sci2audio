@@ -15,6 +15,7 @@ import math
 import os
 import re
 import stat
+import unicodedata
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -1311,6 +1312,7 @@ def _prepare(
         output_folder=str(saved.output_folder or state.config.output_folder),
         subtitles=saved.subtitles,
         removal=_removal(found, book),
+        folder_gone=_folder_gone(book),
         busy=_busy_document(state) == found.id,
         books=books,
         **extra,
@@ -1458,6 +1460,34 @@ def _resume(view: Any, position: Position) -> dict[str, Any]:
     }
 
 
+def _shown_character(character: str) -> str:
+    category = unicodedata.category(character)
+    if category == "Cc":
+        code = ord(character)
+        if code < 0x20:
+            return chr(0x2400 + code)
+        return "\u2421" if code == 0x7F else "\ufffd"
+    # a format character (a bidirectional control, a zero-width one, a soft hyphen, a tag)
+    # shows nothing or reorders what follows; a line or paragraph separator breaks the line;
+    # a lone surrogate, from a name the file system's encoding can't decode, can't be sent
+    return "\ufffd" if category in ("Cf", "Zl", "Zp", "Cs") else character
+
+
+def shown_path(path: str) -> str:
+    """`path` as a page shows it: every character as written but those that would hide,
+    move or reorder what follows, so the folder the person looks for can't read as another.
+    A C0 control shows as its picture (U+2400 on), DEL as U+2421; any other control, format
+    character, line or paragraph separator or lone surrogate as U+FFFD."""
+    return "".join(_shown_character(character) for character in path)
+
+
+def _folder_gone(book: Audiobook) -> str | None:
+    """The folder the Prepare and Listen pages name for an audiobook whose folder is gone,
+    as shown (`shown_path`); None while it is not gone (`Audiobook.gone_from`)."""
+    folder = book.gone_from
+    return None if folder is None else shown_path(str(folder))
+
+
 def _listening(book: Audiobook) -> Listening:
     """The document of `book` as the player opens it."""
     return Listening(
@@ -1537,6 +1567,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
             head=head(None),  # nothing plays: no length (#1259)
             view=None,
             problem=problem,
+            folder_gone=_folder_gone(book),
             made=made,
             made_rows=None if made is None or stored is None else _made_rows(stored, made),
             text_language=_text_language(report),

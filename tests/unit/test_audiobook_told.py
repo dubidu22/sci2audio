@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -46,6 +47,9 @@ from audiobook_builder import (
 from web_helpers import offline as offline
 
 import sci2audio.web
+from sci2audio.web.pages import shown_path
+from sci2audio.web.player import RECORD
+from sci2audio.web.project import PROJECT
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -167,13 +171,15 @@ def listen_page(client: Any, key: str, root: Path) -> Listen:
 class Prepare:
     """The Prepare page: its Listen tab ("link", or its words when it is no link), whether
     its removal box's button says an audiobook goes too (`data-audio`), each chapter's
-    state, what its Generate buttons offer (`_offered`) and the removal box's lines."""
+    state, what its Generate buttons offer (`_offered`), the removal box's lines, and what
+    it says of audiobook files not found where they were made (#1531; "" for nothing)."""
 
     tab: str
     removal: bool
     chapters: tuple[str, ...]
     offered: str
     box: tuple[str, ...]
+    not_found: str = ""
 
 
 def prepare_page(client: Any, key: str, root: Path) -> Prepare:
@@ -183,12 +189,14 @@ def prepare_page(client: Any, key: str, root: Path) -> Prepare:
     tab = _found(r'(<(a|span)[^>]*id="tab-listen".*?</\2>)', page)
     removal = re.search(r'class="danger remove-now" data-document="[^"]*" data-audio="yes"', page)
     chapters = tuple(re.findall(r'class="chapter-made ([\w-]+)" id="chapter-state-\d+"', page))
+    not_found = _text(_found(r'<div class="callout[^"]*" id="not-found">(.*?)</div></div>', page))
     return Prepare(
         "link" if tab.startswith("<a ") else _text(tab),
         removal is not None,
         chapters,
         _offered(page, root),
         _removal_box(page, root),
+        _rooted(not_found, root),
     )
 
 
@@ -490,17 +498,190 @@ def test_only_the_readalong_file_deleted(bench: Bench) -> None:
     )
 
 
+NOT_FOUND_AT = "The audiobook files were not found where they were made:"
+MOVE_BACK = (
+    "If you moved or renamed their folder, move or rename it back to listen to the "
+    "audiobook again. Otherwise make the audiobook again."
+)
+NOT_FOUND = f"{NOT_FOUND_AT} <root>/out/paper {MOVE_BACK}"
+NOT_FOUND_DE = (
+    "Die Dateien des Hörbuchs wurden nicht dort gefunden, wo sie erstellt wurden: "
+    "<root>/out/paper Wenn Sie ihren Ordner verschoben oder umbenannt haben, machen Sie das "
+    "rückgängig, um das Hörbuch wieder anzuhören. Sonst erstellen Sie das Hörbuch neu."
+)
+
+
 def test_the_recorded_folder_gone(bench: Bench, key: str) -> None:
-    """#1531: the folder renamed; none of the candidate folders holds the audiobook, and
-    the box says its files stay."""
+    """#1531, ruled "say it, do not relocate": the folder renamed, so none of the candidate
+    folders holds the audiobook; both pages say its files were not found where they were
+    made and name that folder, and the box says its files stay."""
     move_folder(finished(bench, key))
     assert told(bench, key) == Told(
         NOTHING,
         "document: Checked, no audio yet",
-        Prepare("Listen · No audio yet", True, (), "", BOX_STAYS),
-        Listen(FILES_GONE, (), ""),
+        Prepare("Listen · No audio yet", True, (), "", BOX_STAYS, NOT_FOUND),
+        Listen(NOT_FOUND, (), ""),
         Api(has_audio=True, chapters=NO_STATES),
     )
+
+
+def said_of_the_files(bench: Bench, key: str, language: str) -> tuple[str, str]:
+    """What the Prepare page and the Listen page say of the audiobook's files, in
+    `language`, as a browser asking for it sees them."""
+    asked = {"Accept-Language": language}
+    prepare = bench.client.get(f"/documents/{key}", headers=asked).text
+    listen = bench.client.get(f"/documents/{key}/listen", headers=asked).text
+    assert f'<html lang="{language}"' in prepare
+    on_prepare = _found(r'<div class="callout[^"]*" id="not-found">(.*?)</div></div>', prepare)
+    on_listen = _found(r'<p class="note" id="listen-problem">(.*?)</p>', listen)
+    return _rooted(_text(on_prepare), bench.root), _rooted(_text(on_listen), bench.root)
+
+
+def test_the_recorded_folder_gone_in_german(bench: Bench, key: str) -> None:
+    move_folder(finished(bench, key))
+    assert said_of_the_files(bench, key, "de") == (NOT_FOUND_DE, NOT_FOUND_DE)
+    assert said_of_the_files(bench, key, "en") == (NOT_FOUND, NOT_FOUND)
+
+
+def test_the_folder_moved_back_plays_again(bench: Bench, key: str) -> None:
+    """Moving the folder back is the only step: nothing was written while it was away."""
+    book = finished(bench, key)
+    moved = move_folder(book)
+    assert told(bench, key).listen.plays == NOT_FOUND
+    moved.rename(book.folder)
+    assert told(bench, key) == Told(
+        READY,
+        "listen: Not started",
+        Prepare("link", True, ALL_MADE, "", box_with(4)),
+        PLAYS_ALL,
+        Api(has_audio=True, chapters=ALL_MADE),
+    )
+
+
+def _tree(*folders: Path) -> dict[Path, bytes | None]:
+    """Every folder (None) and file (its bytes) under the folders, but the record of when a
+    page was opened, which opening a document's page writes, message or not (#389)."""
+    return {
+        path: path.read_bytes() if path.is_file() else None
+        for folder in folders
+        for path in folder.rglob("*")
+        if path.name not in NOT_READ
+    }
+
+
+def test_saying_it_writes_moves_and_deletes_nothing(bench: Bench, key: str) -> None:
+    """Not even an empty folder where the audiobook was made: its folder is never made
+    again, so moving the folder back still works."""
+    book = finished(bench, key)
+    move_folder(book)
+    folders = (bench.config.work_root, bench.config.output_folder)
+    before = _tree(*folders)
+    for language in ("en", "de"):
+        prepare, listen = said_of_the_files(bench, key, language)
+        assert prepare == listen != ""
+    assert _tree(*folders) == before
+    assert not book.folder.exists()
+
+
+@pytest.mark.parametrize("record", ["missing", "broken", "relative"])
+def test_with_the_webs_record_unusable_the_project_folder_is_named(
+    bench: Bench, key: str, record: str
+) -> None:
+    """The web's record of where the audiobook went reads as none when it is missing,
+    broken or names a relative folder: the project's own folder, where the audio job made
+    the audiobook, is the folder judged, so it is the one named."""
+    book = finished(bench, key)
+    move_folder(book)
+    path = book.work / RECORD
+    if record == "missing":
+        path.unlink()
+    elif record == "broken":
+        path.write_text("{", encoding="utf-8")
+    else:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        path.write_text(json.dumps({**data, "folder": "relative/folder"}), encoding="utf-8")
+    assert said_of_the_files(bench, key, "en") == (NOT_FOUND, NOT_FOUND)
+    assert said_of_the_files(bench, key, "de") == (NOT_FOUND_DE, NOT_FOUND_DE)
+
+
+def test_with_no_folder_known_where_it_was_made_the_pages_say_what_they_said(
+    bench: Bench, key: str
+) -> None:
+    """Neither the web's record nor the project's names a folder: only the saved and the
+    default output folder are looked in, and neither says where the audiobook was made,
+    so none is called that. Listen names the folder it looked in first, as it did, and
+    Prepare adds nothing."""
+    book = finished(bench, key)
+    move_folder(book)
+    (book.work / RECORD).unlink()
+    (book.work / PROJECT).unlink()
+    assert said_of_the_files(bench, key, "en") == (
+        "",
+        "The audiobook files are no longer in <root>/out. Make the audiobook again.",
+    )
+
+
+# characters a path may hold that show nothing where they stand: zero-width space, non-joiner
+# and joiner, the byte order mark, word joiner, soft hyphen, line and paragraph separator, a
+# tag character
+UNSEEN = (
+    "\u200b",
+    "\u200c",
+    "\u200d",
+    "\ufeff",
+    "\u2060",
+    "\u00ad",
+    "\u2028",
+    "\u2029",
+    "\U000e0041",
+)
+
+
+def test_a_path_is_shown_as_it_is_written_and_never_as_markup(tmp_path: Path) -> None:
+    """The folder named is the person's own path: its characters are escaped, it is set
+    apart left to right whatever letters it holds (`dir`), and a control character shows
+    as its picture rather than moving or hiding the rest; a character that shows nothing
+    or moves the lines around it (a format character, a line or paragraph separator) shows
+    as U+FFFD. Windows refuses `<`, `"` and control characters in a name."""
+    odd = f"folders & \u202eright to left \u05e9\u05dc\u05d5\u05dd {''.join(UNSEEN)}"
+    if os.name != "nt":
+        odd += ' <b>"x"</b> \x07'
+    bench = Bench(tmp_path / odd)
+    key = bench.open()
+    book = finished(bench, key)
+    move_folder(book)
+    for url in (f"/documents/{key}", f"/documents/{key}/listen"):
+        page = bench.client.get(url).text
+        shown = _found(r'<code class="path" dir="ltr">(.*?)</code>', page)
+        expected = str(book.folder).replace("\x07", "\u2407")
+        for unseen in ("\u202e", *UNSEEN):
+            expected = expected.replace(unseen, "\ufffd")
+        assert html.unescape(shown) == expected
+        for raw in ("<b>", "\u202e", "\x07", *UNSEEN):
+            assert raw not in shown
+
+
+def test_a_name_the_file_system_could_not_decode_is_shown_and_sent() -> None:
+    """A byte the file system's encoding can't decode comes back as a lone surrogate, which
+    no page can send as UTF-8; C1 controls and DEL show as visible signs too."""
+    assert shown_path("/out/a\udc80b\x85c\x7f") == "/out/a\ufffdb\ufffdc\u2421"
+
+
+def test_files_deleted_in_a_folder_still_there_keep_their_message(bench: Bench, key: str) -> None:
+    """With the folder still there and every file in it gone, nothing was moved: the files
+    were deleted, so moving a folder back would not help and the pages say what they said
+    before; Prepare adds nothing."""
+    remove_every_file(finished(bench, key))
+    assert said_of_the_files(bench, key, "en") == ("", FILES_GONE)
+
+
+def test_a_command_line_audiobooks_folder_moved_keeps_its_message(tmp_path: Path) -> None:
+    """An audiobook the command line made is looked for in the one folder given, which the
+    person named themselves (#154): its Listen page says what it said before."""
+    job, _source, _cli = command_line(tmp_path)
+    job.folder.rename(job.folder.with_name("book moved"))
+    bench = Bench(tmp_path / "server", outside=(job,))
+    assert listen_page(bench.client, job.id, tmp_path) == CLI_FILES_GONE
 
 
 def test_a_changed_output_folder(bench: Bench, key: str, tmp_path: Path) -> None:
