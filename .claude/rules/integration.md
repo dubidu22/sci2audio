@@ -18,7 +18,7 @@ How a change reaches `main` since the cutover (`docs/adr/0001-integration-branch
 
 ## What only Colin merges
 
-- A PR into `release/*` (R1, R2), a PR from a fork, and a PR that changes `CLAUDE.md`, `.claude/`, `scripts/merge_pr.py`, `.github/scripts/breaker.py`, `.github/labeler.yml`, `.github/workflows/gate.yml` or `.github/workflows/integration.yml`: the rules agents work under and the files that decide what merges. This holds for a fix PR too.
+- A PR into `release/*` (R1, R2), a PR from a fork, and a PR that changes `CLAUDE.md`, `.claude/`, `scripts/merge_pr.py`, `.github/scripts/breaker.py`, `.github/labeler.yml`, `.github/workflows/labeler.yml`, `.github/workflows/gate.yml` or `.github/workflows/integration.yml`: the rules agents work under and the files that decide what merges. This holds for a fix PR too.
 
 ## A red `integration`
 
