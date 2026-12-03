@@ -55,12 +55,13 @@ from __future__ import annotations
 import bisect
 import itertools
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
 from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN
+from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.links import (
     only_links_after,
     only_links_before,
@@ -73,6 +74,7 @@ from sci2audio.textprep.notation import (
 )
 from sci2audio.textprep.numbers_de import YEAR_WORDS
 from sci2audio.textprep.readings import (
+    BlockView,
     Unread,
     ending_at,
     first_from,
@@ -95,6 +97,20 @@ _LOOK_WORK = 8  # how many times its own length all looks at a block may read (D
 _NEST_NAMES = 256  # names a nest read by its parts may hold, so a level costs constant time
 _NUMBER_BEFORE = re.compile(r"\d\s+\S+\Z")  # a word right after a number
 _HANGING_MARK = re.compile(r"[:\-–—]")  # left hanging beside a citation part in a nest (#626)
+# a round bracket of seasons, terms or months and a year: the letters alone do not say
+# whether it cites a source or dates something (#1653)
+_DOUBT = "citation-or-date"
+# each such bracket is read once more to see what the other reading changes, so a block
+# with more of them than this raises no doubt and costs no more than before
+_BLOCK_DOUBTS = 8
+_CITES, _DATES = "a", "b"
+_DOUBT_OPTIONS = (
+    Option(_CITES, "a citation of a source (author and year)"),
+    Option(_DATES, "a date or period, read as printed"),
+)
+_DOUBT_QUESTION = (
+    "Does this bracket cite a source (author and year), or does it give a date or period?"
+)
 
 
 @dataclass(frozen=True)
@@ -643,6 +659,9 @@ class CitationStep(TextStep):
     stage = Stage.INLINE
 
     def find(self, document: Document, context: StepContext) -> list[Edit]:
+        return self.examine(document, context).edits
+
+    def examine(self, document: Document, context: StepContext) -> Findings:
         words = WORDS[context.language.split("-", 1)[0].lower()]
         language = context.language.split("-", 1)[0].lower()
         rules = _Rules(
@@ -661,6 +680,7 @@ class CitationStep(TextStep):
         # interval (#341), and the superscript citations, which are among the marks
         run = second_run(self.id, document, context)
         edits = []
+        doubts: list[Doubt] = []
         for view in run.blocks():
             index, block = view.index, view.block
             if not block.text.strip():
@@ -675,16 +695,30 @@ class CitationStep(TextStep):
                 if len(text) < len(marked.read)
                 else None
             )
-            edits += view.edits(
-                lambda read, index=index, links=links, links_view=links_view: [
-                    Edit(Span(index, start, end), kind, reason, self.id, replacement)
-                    if kind is EditKind.REPLACE
-                    else Edit(Span(index, start, end), kind, reason, self.id)
-                    for start, end, kind, replacement, reason in rules.block(
-                        read, links, links_view
-                    )
-                ]
-            )
+
+            def made(
+                forced: Mapping[int, bool] | None = None,
+                *,
+                view: BlockView = view,
+                links: list[tuple[int, int]] = links,
+                links_view: _LinksView | None = links_view,
+            ) -> list[Edit]:
+                return view.edits(
+                    lambda read: [
+                        Edit(Span(view.index, start, end), kind, reason, self.id, replacement)
+                        if kind is EditKind.REPLACE
+                        else Edit(Span(view.index, start, end), kind, reason, self.id)
+                        for start, end, kind, replacement, reason in rules.block(
+                            read, links, links_view, forced
+                        )
+                    ]
+                )
+
+            found = made()
+            if 0 < len(rules.spots) <= _BLOCK_DOUBTS:
+                found, raised = self._with_doubts(view, dict(rules.spots), found, made, context)
+                doubts += raised
+            edits += found
             for start, end in run.whole(Unread.SUPERSCRIPT_CITATIONS).get(index, ()):
                 printed = block.text[start:end].strip()
                 reason = (
@@ -692,7 +726,70 @@ class CitationStep(TextStep):
                     "list holds it (TP-03)"
                 )
                 edits.append(Edit(Span(index, start, end), EditKind.REMOVE, reason, self.id))
-        return edits
+        return Findings(edits, tuple(doubts))
+
+    def _with_doubts(
+        self,
+        view: BlockView,
+        spots: Mapping[int, tuple[int, bool]],
+        found: list[Edit],
+        made: Callable[[Mapping[int, bool]], list[Edit]],
+        context: StepContext,
+    ) -> tuple[list[Edit], list[Doubt]]:
+        """A block's edits under the context's choices, and its doubts: one for each bracket
+        of `spots` (where it opens in the text read: its end, and whether the rule dates it)
+        that reads differently as the other of the two; `found` are the rule's own edits and
+        `made` the edits with brackets forced to date (True) or cite (False).
+
+        A doubt's span holds the bracket and every edit that differs when it alone is read
+        the other way, so a neighbour that goes with it ("Lee (Sommer, 2019) (2019)") is
+        inside it; the span is found without any choice, so the id never hangs on one. Two
+        doubts whose spans would overlap are not raised: the rule decides there, as it does
+        in a block with more than `_BLOCK_DOUBTS` such brackets."""
+        own = set(found)
+        raised: list[tuple[int, Doubt]] = []
+        for at, (end, dated) in sorted(spots.items()):
+            changed = own ^ set(made({at: not dated}))
+            if not changed:
+                continue  # both readings say the same: nothing to ask
+            start, end = view.printed_span(at, end)
+            span = Span(
+                view.index,
+                min(start, *(edit.span.start for edit in changed)),
+                max(end, *(edit.span.end for edit in changed)),
+            )
+            raised.append(
+                (
+                    at,
+                    Doubt(
+                        doubt_id(self.id, _DOUBT, span),
+                        self.id,
+                        _DOUBT,
+                        span,
+                        _DOUBT_QUESTION,
+                        _DOUBT_OPTIONS,
+                        _DATES if dated else _CITES,
+                    ),
+                )
+            )
+        apart = [
+            (at, doubt)
+            for at, doubt in raised
+            if not any(
+                other is not doubt
+                and other.span.start < doubt.span.end
+                and doubt.span.start < other.span.end
+                for _, other in raised
+            )
+        ]
+        forced = {
+            at: option == _DATES
+            for at, doubt in apart
+            if (option := context.chosen(doubt.id)) is not None
+            and doubt.offers(option)
+            and option != doubt.rule
+        }
+        return (made(forced) if forced else found), [doubt for _, doubt in apart]
 
 
 _Found = tuple[int, int, EditKind, str, str]  # start, end, kind, replacement, reason
@@ -866,15 +963,25 @@ class _Rules:
         # the links step reads past no mark, so whether only links stand around a citation
         # is asked of the text it reads
         self._view: _LinksView | None = None
+        # the brackets of the block last read that may cite or date (#1653): where each
+        # opens, its end with a glued page, and whether the rule dates it
+        self.spots: dict[int, tuple[int, bool]] = {}
+        self._forced: Mapping[int, bool] = {}
+        self._block_text = ""
+        self._look_text: str | None = None
+        self._origin: Callable[[int], int | None] | None = None
 
     def block(
         self,
         text: str,
         links: list[tuple[int, int]] | None = None,
         view: _LinksView | None = None,
+        forced: Mapping[int, bool] | None = None,
     ) -> list[_Found]:
         """The edits for one block's text; `links` are the spans the links step removes, and
-        `view` the text as it reads it, where that has marks this text leaves out.
+        `view` the text as it reads it, where that has marks this text leaves out. `forced`
+        says for brackets of `spots`, by where they open, whether each dates (True) or cites
+        (False) in place of what the rule says; `spots` is the same whatever is forced.
 
         A second run sees the text without this step's removals and the links': "Lee (Smith,
         2019) (2019)" is "Lee (2019)" then, "(Smith, 2019, https://x.org)" is "(Smith, 2019)"
@@ -887,6 +994,7 @@ class _Rules:
         """
         links = sorted(links or [])
         self._view = view
+        self.spots, self._forced, self._block_text = {}, forced or {}, text
         found = self._once(text, links, ())
         looks = len(_LOOK_BRACKETS.findall(text))
         # the work all looks may do: a fixed multiple of the text, so no shape that needs a
@@ -918,7 +1026,9 @@ class _Rules:
                 break  # a reading overlaps a removal: no look past them
             budget -= len(rewrite.text)
             back: list[_Found] = []
-            for start, end, kind, replacement, reason in self._once(rewrite.text, [], rewrite.at):
+            for start, end, kind, replacement, reason in self._once(
+                rewrite.text, [], rewrite.at, lambda at, rewrite=rewrite: rewrite.printed(at, True)
+            ):
                 first, last = rewrite.printed(start, True), rewrite.printed(end, False)
                 if first is None or last is None or first >= last:
                     continue  # inside a reading of the look before: that reading stands
@@ -948,7 +1058,9 @@ class _Rules:
         read_links = [(cuts.read(start), cuts.read(end)) for start, end in links]
         back = [
             (cuts.printed(start, True), cuts.printed(end, False), kind, replacement, reason)
-            for start, end, kind, replacement, reason in self._once(read, read_links, cuts.at)
+            for start, end, kind, replacement, reason in self._once(
+                read, read_links, cuts.at, lambda at: cuts.printed(at, True)
+            )
         ]
         starts = [start for start, *_ in back]
         kept = []
@@ -960,8 +1072,17 @@ class _Rules:
                 kept.append(item)
         return sorted(kept + back)
 
-    def _once(self, text: str, links: list[tuple[int, int]], cuts: Sequence[int]) -> list[_Found]:
+    def _once(
+        self,
+        text: str,
+        links: list[tuple[int, int]],
+        cuts: Sequence[int],
+        origin: Callable[[int], int | None] | None = None,
+    ) -> list[_Found]:
+        """One look at `text`: the block's text, or that text as a later look reads it, where
+        `origin` gives a position's place in the block's text."""
         found: list[_Found] = []
+        self._look_text, self._origin = text, origin
         self._runs: dict[int, int] = {}  # for `_before_removals`, this look only
         self._paired, self._numbered = set(), set()
         self._link_starts = {end: start for start, end in links}  # for `_numeric`
@@ -2504,35 +2625,53 @@ class _Rules:
         Several of them date something with a comma before the year too, as months alone do
         ("(Spring and May, 2019)", "(Frühjahr und Sommer, 2019)", #1247); one alone with a
         comma still cites, as a name ("(Sommer, 2019)", #483)."""
-        periods = self._periods(match["authors"])
+        words = self._periods(match["authors"])
+        if (
+            not words
+            or piece[: match.start("authors")].strip()
+            or text[part[0] - 1 : part[0]] != "("
+            or text[part[1] : part[1] + 1] != ")"
+        ):
+            return False
         after = match.end("authors")
-        return (
-            periods > 0
-            and not piece[: match.start("authors")].strip()
-            and (
-                _PLAIN_YEAR.fullmatch(piece, after) is not None
-                or (periods > 1 and _COMMA_YEAR.fullmatch(piece, after) is not None)
-            )
-            and text[part[0] - 1 : part[0]] == "("
-            and text[part[1] : part[1] + 1] == ")"
-        )
+        plain = _PLAIN_YEAR.fullmatch(piece, after) is not None
+        comma = not plain and _COMMA_YEAR.fullmatch(piece, after) is not None
+        dated = plain or (comma and len(words) > 1)
+        # months alone and a year are a date; a season, a term or a comma may be a name's
+        # ("(Sommer, 2019)", "(Summer 2019)"), which only the sentence tells (#1653)
+        if comma or (plain and any(word.lower() not in self.words.months for word in words)):
+            return self._chosen(text, part, dated)
+        return dated
 
-    def _periods(self, authors: str) -> int:
-        """How many words there are when every word is a period word or a month, joined by
-        `and_word` in any case, "&", a slash, a hyphen, an en dash or a space: "Sommer",
-        "Frühjahr und Sommer", "Herbst/Winter", "Stand März" (#595), "Spring and May",
-        "Spring & Summer", "Fall-Winter" (#925); 0 when a name is among them, which makes it a
-        citation ("Summer & Lee")."""
+    def _chosen(self, text: str, part: tuple[int, int], dated: bool) -> bool:
+        """Whether a bracket that may cite or date dates: what is forced for it, else
+        `dated`, the rule's own answer. The bracket is noted in `spots` by its place in the
+        block's text, so it is found again in a later look, which reads a changed text."""
+        if text is not self._look_text:
+            return dated  # a text made up for one question: no place in the block
+        at = part[0] - 1 if self._origin is None else self._origin(part[0] - 1)
+        bracket = text[part[0] - 1 : part[1] + 1]
+        if at is None or not self._block_text.startswith(bracket, at):
+            return dated
+        self.spots[at] = (self._glued_page(self._block_text, at + len(bracket)), dated)
+        return self._forced.get(at, dated)
+
+    def _periods(self, authors: str) -> list[str]:
+        """The words when every word is a period word or a month, joined by `and_word` in
+        any case, "&", a slash, a hyphen, an en dash or a space: "Sommer", "Frühjahr und
+        Sommer", "Herbst/Winter", "Stand März" (#595), "Spring and May", "Spring & Summer",
+        "Fall-Winter" (#925); none when a name is among them, which makes it a citation
+        ("Summer & Lee")."""
         joins = rf"(?i:\s+{re.escape(self.words.and_word)}\s+)|\s*&\s*|[ \t]+|/|[-\u2013]"
         words = [word for word in re.split(joins, authors) if word]
-        if not words or not all(re.fullmatch(_WORD, word) for word in words):
-            return 0
+        if not all(re.fullmatch(_WORD, word) for word in words):
+            return []
         if all(
             word.lower() in self.words.periods or word.lower() in self.words.months
             for word in words
         ):
-            return len(words)
-        return 0
+            return words
+        return []
 
     def _names_ok(self, authors: str, acronym: bool) -> bool:
         tokens = [
