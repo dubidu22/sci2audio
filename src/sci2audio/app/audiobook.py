@@ -49,6 +49,7 @@ from sci2audio.core import Document
 from sci2audio.core.export import from_data
 from sci2audio.output import ReadAlong, ReadAlongError
 from sci2audio.output.readalong import from_json
+from sci2audio.textprep import Category
 
 AUDIO_RECORD = "audio.json"  # the audio job's records (D-165)
 DOCUMENT_RECORD = "document.json"
@@ -1081,27 +1082,52 @@ def made_by_run(records: Records) -> Made | None:
     file, so another version or another file of that name shares it. The record keeps
     neither the sci2audio version nor which plugin steps ran, so neither is claimed: the
     Listen page then draws no marks (D-704b) and runs no plugin step (D-852). None where
-    the records don't say; a record made before #725 keeps no made-with record."""
+    the records don't say; a record made before #725 keeps no made-with record, and one of
+    another shape than the run writes (`MadeWith.for_run`) is no trusted record.
+
+    The two checks show that the records in the working folder belong together and that
+    `document.json` names this file; they do not tie the chapters `chapters.json` vouches
+    for to that document's content, so a folder made by hand can pair another book's
+    chapters with this file, as on the web's growing path."""
     record = records.chapters
     if record is None or record.complete or not record.chapters or record.made is None:
         return None
     made = record.made
     if settings_key(made) != record.settings:
         return None
-    try:
-        voice, switched_off = made["voice"][2], made["settings"]["switched_off"]
-    except (KeyError, IndexError, TypeError):
-        return None
-    if not (
-        isinstance(voice, str)
-        and isinstance(switched_off, list)
-        and all(isinstance(c, str) for c in switched_off)
-    ):
+    shaped = _made_with_shape(made)
+    if shaped is None:
         return None
     found = records.document
     if found is None or found[0].content.source.sha256[:16] != records.document_id:
         return None
-    return Made(voice, frozenset(switched_off), frozenset(), "")
+    voice, switched_off = shaped
+    return Made(voice, switched_off, frozenset(), "")
+
+
+_CATEGORIES = frozenset(str(c) for c in Category)
+
+
+def _made_with_shape(made: dict[str, Any]) -> tuple[str, frozenset[str]] | None:
+    """The voice and the categories switched off of a made-with record that has the parts
+    the run writes, each of its type: `voice` the engine, its version and the voice, all
+    text; `settings` with `switched_off` a list of known categories; `output` and `book`.
+    A key besides them is kept, as the hash binds it and the made-with view keeps one it
+    does not know (`MadeWith`). None for any other shape."""
+    voice, settings = made.get("voice"), made.get("settings")
+    if not (isinstance(voice, list) and len(voice) == 3 and all(isinstance(v, str) for v in voice)):
+        return None
+    if not isinstance(settings, dict):
+        return None
+    switched_off = settings.get("switched_off")
+    if not (
+        isinstance(switched_off, list)
+        and all(isinstance(c, str) and c in _CATEGORIES for c in switched_off)
+    ):
+        return None
+    if not (isinstance(made.get("output"), dict) and isinstance(made.get("book"), list)):
+        return None
+    return voice[2], frozenset(switched_off)
 
 
 class Disk:

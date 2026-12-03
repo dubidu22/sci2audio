@@ -1191,8 +1191,10 @@ def _listen_problem(book: Audiobook, document: str) -> str | None:
     so far, as the Listen page plays them (#1530); its laid-out document must be readable.
     A file that is not UTF-8 raises, as it always has (#1579)."""
     if book.record_file:
-        # only `audio.json` and that record's read-along file: a growing book's read-along
-        # file is vouched for by its SHA-256, so it is the run's own UTF-8
+        # only `audio.json` and that record's read-along file (#1579). A growing book's
+        # read-along file is whatever its chapter record vouches for, which a run writes as
+        # UTF-8 but a record made by hand need not: one that is not UTF-8 is read as no
+        # read-along file, so nothing grows and the answer is "no audiobook", not a raise
         book.raise_undecodable()
     current = book.plays
     if current is None:

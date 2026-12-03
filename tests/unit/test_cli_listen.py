@@ -9,7 +9,9 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -22,6 +24,7 @@ from test_web_player import player_data
 from web_helpers import offline as offline
 
 import sci2audio.web
+from sci2audio.app.playable import settings_key
 from sci2audio.web import OutsideJob
 
 LINES = ("The first sentence is here.", "A second sentence follows it.")
@@ -364,6 +367,160 @@ def test_a_chapter_record_that_keeps_no_trusted_made_with_has_no_audiobook(
     result = _listened(cli, source, job.folder)
     assert (result.code, result.err) == _no_audiobook(cli, source)
     assert started == []
+
+
+def _shape(change: Callable[[dict[str, Any]], object]) -> Callable[[dict[str, Any]], None]:
+    def changed(made: dict[str, Any]) -> None:
+        change(made)
+
+    return changed
+
+
+# each change of the made-with record the run writes, and whether the book still plays
+SHAPES: dict[str, tuple[Callable[[dict[str, Any]], None], bool]] = {
+    "voice a string": (_shape(lambda m: m.update(voice="xyz")), False),
+    "voice a short list": (_shape(lambda m: m.update(voice=m["voice"][:2])), False),
+    "voice a long list": (_shape(lambda m: m["voice"].append("af_bella")), False),
+    "voice with numbers": (_shape(lambda m: m.update(voice=[1, 2, "af_heart"])), False),
+    "voice null": (_shape(lambda m: m.update(voice=None)), False),
+    "voice a dict": (_shape(lambda m: m.update(voice={"voice": "af_heart"})), False),
+    "no voice": (_shape(lambda m: m.pop("voice")), False),
+    "categories a string": (
+        _shape(lambda m: m["settings"].update(switched_off="footnote-texts")),
+        False,
+    ),
+    "categories with a number": (_shape(lambda m: m["settings"].update(switched_off=[1])), False),
+    "categories with a list": (
+        _shape(lambda m: m["settings"].update(switched_off=[["footnote-texts"]])),
+        False,
+    ),
+    "categories null": (_shape(lambda m: m["settings"].update(switched_off=None)), False),
+    "a category the run does not know": (
+        _shape(lambda m: m["settings"].update(switched_off=["no-such-category"])),
+        False,
+    ),
+    "no categories": (_shape(lambda m: m["settings"].pop("switched_off")), False),
+    "settings a list": (_shape(lambda m: m.update(settings=["footnote-texts"])), False),
+    "no settings": (_shape(lambda m: m.pop("settings")), False),
+    "no output settings": (_shape(lambda m: m.pop("output")), False),
+    "output settings a list": (_shape(lambda m: m.update(output=[])), False),
+    "no book details": (_shape(lambda m: m.pop("book")), False),
+    "book details a string": (_shape(lambda m: m.update(book="paper")), False),
+    # the hash binds a key the reader does not know, and the made-with view keeps such a key
+    # as it is (`MadeWith`): a later version may add one
+    "an extra key": (_shape(lambda m: m.update(extra=1)), True),
+    "an extra setting": (_shape(lambda m: m["settings"].update(extra=1)), True),
+    "no categories switched off": (_shape(lambda m: m["settings"].update(switched_off=[])), True),
+}
+
+
+@pytest.mark.parametrize("shape", list(SHAPES))
+def test_only_a_made_with_record_of_the_shape_the_run_writes_is_trusted(
+    tmp_path: Path, started: list[dict[str, Any]], shape: str
+) -> None:
+    """Each record is hashed again, so only its shape can refuse it: one of another shape
+    is no trusted record, and the answer is today's."""
+    change, plays = SHAPES[shape]
+    job, source, cli = _stopped(tmp_path)
+    path = cli.work(source) / "chapters.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    change(data["made"])
+    data["settings"] = settings_key(data["made"])
+    path.write_text(json.dumps(data), encoding="utf-8")
+    result = _listened(cli, source, job.folder)
+    if plays:
+        assert (result.code, result.err, len(started)) == (0, "", 1)
+    else:
+        assert (result.code, result.err) == _no_audiobook(cli, source)
+        assert started == []
+
+
+def test_a_vouched_read_along_file_that_is_not_utf8_is_no_audiobook(
+    tmp_path: Path, started: list[dict[str, Any]]
+) -> None:
+    """A chapter record not written by a run may vouch for a read-along file that is not
+    UTF-8: it is read as no read-along file, so nothing grows and `listen` says so, without
+    raising."""
+    job, source, cli = _stopped(tmp_path)
+    readalong = next(job.folder.glob("*.readalong.json"))
+    raw = b"\xff" + readalong.read_bytes()
+    readalong.write_bytes(raw)
+    path = cli.work(source) / "chapters.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    (entry,) = [f for f in data["book"] if f["name"] == readalong.name]
+    entry.update(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+    path.write_text(json.dumps(data), encoding="utf-8")
+    result = _listened(cli, source, job.folder)
+    assert (result.code, result.err) == _no_audiobook(cli, source)
+    assert started == []
+
+
+class _Holds:
+    """Holds the fake voice at the first sentence of each chapter named until let go: the
+    conversion is mid-run, in that chapter, while the test asks the server."""
+
+    def __init__(self, *titles: str) -> None:
+        self.points = {first_sentence(t): (threading.Event(), threading.Event()) for t in titles}
+
+    def __call__(self, text: str) -> None:
+        for sentence, (reached, go) in self.points.items():
+            if sentence in text:
+                reached.set()
+                assert go.wait(60), "the test never let the voice go on"
+
+    def reached(self, title: str) -> bool:
+        return self.points[first_sentence(title)][0].wait(60)
+
+    def go(self, title: str | None = None) -> None:
+        for sentence, (_reached, go) in self.points.items():
+            if title is None or sentence == first_sentence(title):
+                go.set()
+
+
+@pytest.mark.usefixtures("offline")
+def test_the_open_player_answers_while_the_conversion_runs(tmp_path: Path) -> None:
+    """`convert` runs on in a thread while the server answers: held in the chapter it is
+    speaking (the one before it written, its own not yet), the open page's MP3 and its
+    position answer, and a page asked then plays the chapters vouched for so far; once
+    the run ends, a page shows the whole book at the same stamp."""
+    job, source, cli = _stopped(tmp_path)
+    bench = Bench(tmp_path / "server", outside=(job,))
+    first = player_data(bench.client.get(f"/documents/{job.id}/listen").text)
+    mp3 = f"/api/v1/documents/{job.id}/audiobook/{first['chapters'][0]['file']}"
+    start, _end, chapter, _element = first["chunks"][-1]
+    position = {"chapter": chapter, "time": start + 0.01, "audiobook": first["audiobook"]}
+    holds = _Holds(TITLES[1], TITLES[2])
+    cli.voice = FakeVoice(on_speak=holds)
+    ended: list[Result] = []
+    run = threading.Thread(
+        target=lambda: ended.append(cli("convert", source, "-o", job.folder, "-q"))
+    )
+    run.start()
+    try:
+        for title, made in ((TITLES[1], 1), (TITLES[2], 2)):
+            assert holds.reached(title), f"the conversion never reached {title}"
+            assert bench.client.get(mp3).status_code == 200
+            saved = bench.client.post(f"/api/v1/documents/{job.id}/position", json=position)
+            assert saved.status_code == 204, saved.text
+            page = bench.client.get(f"/documents/{job.id}/listen")
+            assert page.status_code == 200
+            now = player_data(page.text)
+            assert [c["title"] for c in now["chapters"]] == list(TITLES[:made])
+            assert now["audiobook"] == first["audiobook"]
+            holds.go(title)
+    finally:
+        holds.go()
+        run.join(60)
+    assert not run.is_alive()
+    assert [r.code for r in ended] == [0], ended
+    whole = bench.client.get(f"/documents/{job.id}/listen")
+    assert whole.status_code == 200
+    done = player_data(whole.text)
+    assert [c["title"] for c in done["chapters"]] == list(TITLES)
+    assert "growing" not in done
+    assert done["audiobook"] == first["audiobook"]
+    assert 'id="resume-continue"' in whole.text
+    assert bench.client.get(mp3).status_code == 200
 
 
 def test_a_stopped_conversion_of_another_version_has_no_audiobook(
