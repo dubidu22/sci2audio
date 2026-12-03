@@ -454,3 +454,46 @@ def test_a_failed_promotion_asks_the_owner_once() -> None:
     failed = promote[promote.index("Ask the owner to look") :]
     assert "if: failure()" in failed
     assert "integration_report.py --promotion failed" in failed
+
+
+def test_a_promotion_closes_the_issues_its_commits_name_only_after_main_moved() -> None:
+    """The App's push closes no issue (#1562). The step reads the old main as the push step
+    saw it and runs only when that step pushed: not in a dry run, not after a refused push,
+    not when main was at the commit already."""
+    promote = block(FULL, "  promote:")
+    push = promote[promote.index("Move main to this commit") :].split("- name:")[0]
+    assert "        id: move" in push
+    script = push.split("run: |")[1]
+    assert script.index('echo "from=$(git rev-parse origin/main)" >> "$GITHUB_OUTPUT"') < (
+        script.index("git push")
+    )
+    # said only after the push went through, and never on the way out for "nothing to move"
+    assert script.index("git push") < script.index('echo "moved=true" >> "$GITHUB_OUTPUT"')
+    assert script.index("exit 0") < script.index("git push")
+    close = promote[promote.index("Close the issues the promoted commits name") :]
+    close = close.split("- name:")[0]
+    assert promote.index("Move main to this commit") < promote.index(
+        "Close the issues the promoted"
+    )
+    (condition,) = re.findall(r"^        if: (.+)$", close, re.M)
+    assert condition == (
+        "steps.allowed.outputs.promote == 'true' && env.PROMOTE == 'live'"
+        " && steps.move.outputs.moved == 'true'"
+    )
+    assert "FROM: ${{ steps.move.outputs.from }}" in close
+    assert "SHA: ${{ github.sha }}" in close
+    assert "python3 -I .github/scripts/close_promoted.py" in close
+
+
+def test_closing_the_issues_cannot_fail_a_promotion_and_holds_no_key() -> None:
+    """main has moved by then. The job's own token closes issues with the right the job
+    already has for the owner's issue; the App's token, which can push to main, is not
+    widened and not handed to this step."""
+    promote = block(FULL, "  promote:")
+    close = promote[promote.index("Close the issues the promoted commits name") :]
+    close = close.split("- name:")[0]
+    assert "continue-on-error: true" in close
+    assert "GH_TOKEN: ${{ github.token }}" in close
+    assert "steps.app" not in close
+    assert "secrets." not in close
+    assert code(promote).count("steps.app.outputs.token") == 1

@@ -88,7 +88,7 @@ jobs:
     permissions:
       contents: read
       actions: read  # the jobs of this run: did every one pass, or lack only a macOS runner
-      issues: write  # one issue for the owner when a promotion fails, closed when one works
+      issues: write  # the owner's issue when a promotion fails; closes the issues a promotion's commits name
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,6 +135,7 @@ jobs:
       # against a forced push and a deletion stand for the App too (they are in a ruleset the
       # App has no way past).
       - name: Move main to this commit
+        id: move
         if: steps.allowed.outputs.promote == 'true' && env.PROMOTE == 'live'
         env:
           TOKEN: ${{ steps.app.outputs.token }}
@@ -145,6 +146,7 @@ jobs:
             echo "main is at $SHA already: nothing to move." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          echo "from=$(git rev-parse origin/main)" >> "$GITHUB_OUTPUT"
           if ! git push "https://x-access-token:${TOKEN}@github.com/${REPO}.git" "${SHA}:refs/heads/main" 2> push.txt; then
             sed "s/${TOKEN}/***/g" push.txt
             # what GitHub said, on one line: the last line alone is git's "failed to push"
@@ -153,6 +155,7 @@ jobs:
             echo "WHY=GitHub refused the push to main: ${said:-see the log of the run}" >> "$GITHUB_ENV"
             exit 1
           fi
+          echo "moved=true" >> "$GITHUB_OUTPUT"
           echo "main moved to $SHA." | tee -a "$GITHUB_STEP_SUMMARY"
       # main has moved by now: a hiccup while closing the issue must not read as a failed promotion
       - name: Close the owner's issue when a promotion worked
@@ -164,6 +167,22 @@ jobs:
           SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python3 .github/scripts/integration_report.py --promotion done
+      # The App's push closes no issue, whatever its commits say; the App may write contents
+      # and workflow files only (#1562). So the job's own token does it, with the right this
+      # job already has for the owner's issue; the App's token, which can move main, is not
+      # widened for it. Only after a push that went through, from the main that push started
+      # at, and never able to fail the job: main has moved.
+      - name: Close the issues the promoted commits name
+        if: steps.allowed.outputs.promote == 'true' && env.PROMOTE == 'live' && steps.move.outputs.moved == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          FROM: ${{ steps.move.outputs.from }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        # -I: as for the breaker, it reads nothing but itself and Python's own library
+        run: python3 -I .github/scripts/close_promoted.py
       - name: Ask the owner to look when the promotion failed
         if: failure()
         env:
