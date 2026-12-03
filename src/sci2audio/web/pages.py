@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import math
 import os
-import re
 import stat
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping
@@ -34,6 +33,7 @@ from sci2audio.app.audiobook import (
     AudiobookState,
     Bounds,
     ChapterStates,
+    ChaptersTold,
     Heard,
     Listed,
     PlayerError,
@@ -44,7 +44,7 @@ from sci2audio.app.claude import HOST as CLAUDE_HOST
 from sci2audio.app.claude import KEY_VARIABLE
 from sci2audio.app.cost import CHEAPER_MODEL, MODEL_NAMES, PRICES, PRICES_DATE
 from sci2audio.app.placing import place
-from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING
+from sci2audio.app.report import FALLBACK_LANGUAGE_WARNING, report_language
 from sci2audio.app.sentences import SentenceMap
 from sci2audio.app.settings import LETTER_PACES, MAX_SPEED, MIN_SPEED
 from sci2audio.app.updates import RELEASES_URL, Outcome, release_page
@@ -128,9 +128,6 @@ Books = Annotated[Audiobooks, audiobooks_of]
 
 EDITS_SHOWN = 500  # per category on the page; all of them are in report.md (D-248)
 SPEED_STEP = 0.01  # any speed with two decimals (#651)
-
-
-_TAG = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$")
 
 
 def hosts_shown(remote: Iterable[Any], s: Strings) -> list[str]:
@@ -499,8 +496,9 @@ def _outside_row(s: Strings, job: Any, counted: CaptureCounts, now: _Now) -> dic
     audiobook as `now` says, its length only while it plays. One that plays nothing,
     finished or stopped part-way, reads as a library row in that situation (#1260, #1304),
     and its title leads nowhere: the Listen page is the only page it has, and it would play
-    nothing. A record that can't be read keeps its link, as that state's own ruling
-    (#1529) is still to come."""
+    nothing. That page is still the only one saying why nothing plays, so the row leads to
+    it by a link of that name after its status (`why`, #1640). A record that can't be read
+    keeps its link, as that state's own ruling (#1529) is still to come."""
     got = now.got
     gone = got is None and now.book is not AudiobookState.UNREADABLE
     key = ("partly" if now.left is not None else "analysed") if gone else "cli"
@@ -512,6 +510,7 @@ def _outside_row(s: Strings, job: Any, counted: CaptureCounts, now: _Now) -> dic
         "meta": s("library.outside_meta", folder=str(job.folder)),
         "kind": PurePath(job.name).suffix.removeprefix(".").lower(),
         "href": None if gone else f"/documents/{job.id}/listen",
+        "why": f"/documents/{job.id}/listen" if gone else None,
         "state": key,
         "chip": CHIPS[key],
         "said": _state_text(s, key, got, now.left),
@@ -874,16 +873,10 @@ def _missing_packs(state: ServerState, s: Strings) -> str:
     )
 
 
-def _text_language(report: Mapping[str, Any] | None) -> str:
-    """The language of the document's own words, for their `lang` attribute (D-291)."""
-    language = str((report or {}).get("language") or "en")
-    return language if _TAG.match(language) else "en"
-
-
 def _language_note(report: Mapping[str, Any] | None, s: Strings) -> str | None:
     """The text's language and where it came from (D-499), or None for a report that
     doesn't say (made before v1.1)."""
-    language = _text_language(report)
+    language = report_language(report)
     primary = primary_language(language)
     name = s(f"pack.{primary}") if primary in PACKS else language
     notes = {
@@ -925,8 +918,8 @@ def _language_options(chosen: str, s: Strings) -> list[dict[str, Any]]:
 
 def _language_meta(report: Mapping[str, Any] | None, s: Strings) -> str | None:
     """The text's language and where it came from, short, for the paper header (D-499)."""
-    primary = primary_language(_text_language(report))
-    name = s(f"pack.{primary}") if primary in PACKS else _text_language(report)
+    primary = primary_language(report_language(report))
+    name = s(f"pack.{primary}") if primary in PACKS else report_language(report)
     notes = {
         "setting": lambda: s("paper.language_setting", language=name),
         "file": lambda: s("paper.language_file", language=name),
@@ -1357,13 +1350,14 @@ def _prepare(
         if last is not None and last.state is JobState.FAILED and not analysing
         else None
     )
-    # the voice a job on this text speaks with (D-469), asked of the source the jobs use, so
-    # the page and the job cannot choose apart (#1554)
-    chosen_voice = state.kept.source().voice_for(saved.voice, _text_language(report))
+    # the voice a job on this text speaks with (D-469), asked of the source the jobs use
+    # (#1554) for the language the jobs read (#1663), so the page and the job cannot choose
+    # apart
+    chosen_voice = state.kept.source().voice_for(saved.voice, report_language(report))
     installed = _installed(state)
     about = read_about(found.folder)
     book.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled
-    got, states = book.playing, book.chapter_states
+    got, states = book.playing, _states_shown(book)
     # the language the report was made with ("" = automatic); a job made from this page
     # uses it, and it is not remembered for other documents (#212, D-521)
     language = str(report_settings.get("language", saved.language) or "")
@@ -1421,7 +1415,7 @@ def _prepare(
         # on the card once it is done, else under the folder field while the names differ
         renamed=None if card and card["state"] == "done" else _renamed(found, report),
         report=report,
-        text_language=_text_language(report),
+        text_language=report_language(report),
         language_note=_language_note(report, s),
         language_unsure=_language_unsure(report),
         warnings=_warnings(report),
@@ -1621,16 +1615,31 @@ def _says_something(chapter: Mapping[str, Any]) -> bool:
     return not chapter.get("selected") or int(chapter.get("utterances") or 0) > 0
 
 
+def _states_shown(book: Audiobook) -> ChaptersTold | None:
+    """The chapter states the Prepare and Listen pages draw: the audiobook's chapter states
+    once a chapter is made; and while the document's audio job runs with none made (the
+    only made chapter's file deleted), what its chapter record says of each (#1640).
+    Without a job the pages of a book with nothing made stay as they were, and a job that
+    has written no chapter record yet has nothing to show: "not generated" beside a chapter
+    it is about to make would be wrong."""
+    states = book.chapter_states
+    if states is None and book.running and book.chapter_record is not None:
+        return book.chapters_told
+    return states
+
+
 def _made_chapters(
-    state: ServerState, states: ChapterStates | None, chapters: list[dict[str, Any]]
+    state: ServerState, states: ChaptersTold | None, chapters: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
     """What the pages show of the chapters made so far (#726), from the audiobook's chapter
     states: each report chapter's state by index, the chapters with something to say not
     made yet (for "Generate the remaining chapters"), the output folder a chapter added
     goes to (the audiobook's), and whether a Generate button can start a job now (one job
-    at a time). None while no chapter is made."""
+    at a time; and never while no chapter is made, when no folder is known as the
+    audiobook's). None while there are no states to show (`_states_shown`)."""
     if states is None:
         return None
+    folder = states.folder if isinstance(states, ChapterStates) else None
     by_index = {int(c["index"]): states.of(int(c["index"])) for c in chapters if "index" in c}
     missing = sorted(
         int(c["index"])
@@ -1642,8 +1651,8 @@ def _made_chapters(
         "of": states,
         "states": by_index,
         "missing": missing,
-        "output": str(states.folder.parent),
-        "can": current is None or current.state is not JobState.RUNNING,
+        "output": "" if folder is None else str(folder.parent),
+        "can": folder is not None and (current is None or current.state is not JobState.RUNNING),
     }
 
 
@@ -1795,7 +1804,7 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
     def made_chapters() -> dict[str, Any] | None:
         if stored is None:
             return None
-        return _made_chapters(state, book.chapter_states, _chapters_of(stored))
+        return _made_chapters(state, _states_shown(book), _chapters_of(stored))
 
     try:
         view, sentences = _played(state, found, book)
@@ -1808,9 +1817,14 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
         # a folder is named as it is shown wherever a page names it (#1638)
         values = {name: shown_path(str(value)) for name, value in error.values.items()}
         problem = s(error.key, **values)
-        # the person is told what to bring back: with the read-along file alone gone, no
-        # chapter's files are missing, even where chapters never made are offered
-        if book.readalong_gone:
+        # while the document's audio job runs, what is missing is being made: the page says
+        # so and leads back to the job, whatever the records left say (#1640)
+        making = book.running
+        # else the person is told what to bring back: with the read-along file alone gone,
+        # no chapter's files are missing, even where chapters never made are offered
+        if making:
+            problem = s("listen.being_made")
+        elif book.readalong_gone:
             problem = s("listen.readalong_missing", **values)
         elif made and error.key == "listen.missing":
             problem = s("listen.chapters_missing", **values)
@@ -1824,10 +1838,11 @@ def listen(request: Request, state: State, books: Books, document_id: str) -> HT
             head=head(None),  # nothing plays: no length (#1259)
             view=None,
             problem=problem,
+            making=making,
             folder_lost=_folder_lost(s, book),
             made=made,
             made_rows=None if made is None or stored is None else _made_rows(stored, made),
-            text_language=_text_language(report),
+            text_language=report_language(report),
             books=books,
         )
     # the position is read with the stamps and placed with the chapter places the
@@ -1946,7 +1961,7 @@ def _outline_rows(
         if "index" in c
     }
     planned = {row["index"]: row for row in growing.get("growing", {}).get("planned", [])}
-    states: ChapterStates = made["of"]
+    states: ChaptersTold = made["of"]
     rows: list[dict[str, Any]] = []
     for chapter in find_chapters(document):
         index = chapter.index

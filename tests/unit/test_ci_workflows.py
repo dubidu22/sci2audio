@@ -398,6 +398,39 @@ def test_a_run_by_hand_tests_all_three_systems_and_is_never_cancelled() -> None:
     assert "cancel-in-progress: ${{ github.event_name == 'pull_request' }}" in concurrency
 
 
+def test_the_labeler_runs_on_pull_request_and_again_on_every_push() -> None:
+    """#1637: GitHub starts no `pull_request_target` run on a public repository without a
+    policy exception, so the labeler never started. A push can add a critical path to a PR
+    that had none, so the label has to follow it."""
+    labeler = (WORKFLOWS / "labeler.yml").read_text(encoding="utf-8")
+    assert "pull_request_target" not in code_of(labeler)
+    assert code_of(block(labeler, "on:")) == (
+        "pull_request:\ntypes: [opened, synchronize, reopened]"
+    )
+
+
+def test_the_labeler_writes_labels_only_and_reads_no_code_of_the_pr() -> None:
+    """#1637: its rights are those it had under `pull_request_target`, now on the one job.
+    A fork's token cannot write a label whatever is asked for here, so the job is skipped
+    there rather than left to fail."""
+    labeler = (WORKFLOWS / "labeler.yml").read_text(encoding="utf-8")
+    assert re.search(r"^permissions: \{\}$", labeler, re.M), labeler
+    job = block(labeler, "  label:")
+    permissions = block(job, "    permissions:").strip().splitlines()
+    assert sorted(line.split("#")[0].strip() for line in permissions) == [
+        "contents: read",
+        "pull-requests: write",
+    ]
+    condition = re.search(r"^    if: (.+)$", job, re.M)
+    assert condition is not None
+    assert condition[1] == "github.event.pull_request.head.repo.full_name == github.repository"
+    # the path rules come over the API, so nothing of the PR is checked out or run
+    uses = re.findall(r"^\s+- uses: (.+)$", labeler, re.M)
+    assert len(uses) == 1, uses
+    assert re.fullmatch(r"actions/labeler@[0-9a-f]{40} # v\d+(\.\d+)*", uses[0]), uses
+    assert "run:" not in job
+
+
 SCREENS = (WORKFLOWS / "ui-screens.yml").read_text(encoding="utf-8")
 
 

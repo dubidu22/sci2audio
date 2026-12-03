@@ -1247,21 +1247,39 @@ def test_layout_never_fails_and_keeps_every_line(found: Content) -> None:
     assert all(kept(block, block.parts, lengths) == block for block in doc.blocks)
 
 
+def numbered_pages(numbers: list[int], y: float = 40, white: float = 20) -> Content:
+    """One page per number: "Algorithm <number>" at body size at height `y`, `white` points
+    of white, then a column of text (the pages of the property for #33)."""
+    return content(
+        *(
+            [
+                line(f"Algorithm {k}", LEFT, y, 300),
+                *column(f"p{n}-", LEFT, RIGHT, y + 10 + white, 20),
+            ]
+            for n, k in enumerate(numbers)
+        )
+    )
+
+
 @given(
-    st.lists(st.integers(1, 999), min_size=2, max_size=8, unique=True),
+    st.lists(st.integers(1, 999), min_size=2, max_size=8, unique=True).filter(
+        lambda numbers: any(b - a != 1 for a, b in itertools.pairwise(numbers))
+    ),
     st.floats(5, 60),
     st.floats(10, 40),
 )
+# #1662: pages 1 and 4 share one offset from the page and pages 2 and 3 another, so each
+# line found its number on one more page and the two pairs lent each other their pages
+@example([131, 1, 2, 134], 40.0, 20.0)
+@example([5, 1, 2, 8], 40.0, 20.0)
 def test_a_body_size_edge_line_that_differs_on_every_page_is_never_a_running_head(
     numbers: list[int], y: float, white: float
 ) -> None:
     """#33: whatever its height and the white below it, a body-size line whose text changes
-    from page to page is text (D-322)."""
-    pages = [
-        [line(f"Algorithm {k}", LEFT, y, 300), *column(f"p{n}-", LEFT, RIGHT, y + 10 + white, 20)]
-        for n, k in enumerate(numbers)
-    ]
-    assert head_roles(build_document(content(*pages))) == []
+    from page to page is text (D-322). Left out: numbers that follow the page on every page
+    (131, 132, 133, 134), which the rule may rightly take as one head printing the page
+    number (#458, #1662). Numbers that do so on some pages only are text."""
+    assert head_roles(build_document(numbered_pages(numbers, y, white))) == []
 
 
 @given(contents())
@@ -2422,6 +2440,64 @@ def test_a_number_at_the_end_of_a_head_that_does_not_follow_the_page_is_kept() -
     heads = {3: "Algorithm 3", 5: "Algorithm 4"}
     doc = build_document(content(*(page_with_head(n, heads.get(n), y=60) for n in range(1, 7))))
     assert texts(doc, BlockKind.FURNITURE) == []
+
+
+def test_a_body_size_line_whose_number_follows_the_page_on_every_page_is_a_running_head() -> None:
+    """#1662: 131, 132, 133, 134 on four pages running is the page number plus 130 on each,
+    one head as #458 reads it, whatever the words before the number."""
+    doc = build_document(numbered_pages([131, 132, 133, 134]))
+    assert head_roles(doc) == [f"Algorithm {k}" for k in (131, 132, 133, 134)]
+
+
+@pytest.mark.parametrize(
+    "numbers",
+    [
+        [5, 6, 7, 1],  # three pages follow, the fourth does not
+        [61, 62, 63, 65],  # one number skipped
+        [61, 62, 63, 70, 71, 72],  # two runs, each following the page
+    ],
+)
+def test_a_body_size_line_whose_number_follows_the_page_on_some_pages_only_is_text(
+    numbers: list[int],
+) -> None:
+    """#1662: before, the pages that shared an offset were heads (three, three and six of
+    these); the number has to follow the page on every page the line is on."""
+    assert head_roles(build_document(numbered_pages(numbers))) == []
+
+
+def journal_without(change: dict[int, str | None], count: int = 6) -> Content:
+    """The journal's pages with the head of each page in `change` left out (None) or printed
+    as the text given; the rule under it stays."""
+    pages = []
+    for n in range(1, count + 1):
+        (head, *body), drawings = journal_page(n)
+        if n in change:
+            text = change[n]
+            body = body if text is None else [line(text, LEFT, 70.5, 300), *body]
+        else:
+            body = [head, *body]
+        pages.append(Page(n, tuple(body), drawings=tuple(drawings), width=600, height=800))
+    return Content(Source("test.pdf", SourceFormat.PDF), tuple(pages))
+
+
+def journal_heads(pages: list[int]) -> list[str]:
+    return [journal_page(n)[0][0].text for n in pages]
+
+
+def test_page_numbered_heads_with_the_head_missing_on_one_page_are_running_heads() -> None:
+    """#1662: page 3 prints no head (a plate, a chapter opening). On every page the head is
+    on, its number is the page number plus 54, so the other five stay heads."""
+    doc = build_document(journal_without({3: None}))
+    assert head_roles(doc) == journal_heads([1, 2, 4, 5, 6])
+
+
+def test_page_numbered_heads_after_an_unnumbered_first_page_are_running_heads() -> None:
+    """#1662: page 1 prints the journal's name without a page number: other words than the
+    numbered head's, so a line of its own, read aloud once; the numbered heads from page 2
+    stay heads."""
+    doc = build_document(journal_without({1: "Tests in Print"}))
+    assert head_roles(doc) == journal_heads([2, 3, 4, 5, 6])
+    assert "Tests in Print" in texts(doc, BlockKind.PARAGRAPH)
 
 
 def test_footnotes_in_the_bottom_band_are_neither_footers_nor_running_heads() -> None:

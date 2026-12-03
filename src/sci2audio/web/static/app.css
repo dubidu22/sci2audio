@@ -625,6 +625,8 @@ table.papers { width: 100%; margin: 0; border: 0; min-width: 640px; }
 .papers a.title:hover { text-decoration: underline; }
 .papers .meta { display: block; color: var(--pencil); font-size: 13.5px; margin-top: 3px; }
 .papers .chip { white-space: nowrap; }
+/* the link after a status is a pointer target 24 px high, on a line of its own (#1640, WCAG 2.5.8) */
+.papers a.why { display: block; width: max-content; margin-top: 2px; font-size: 13px; line-height: 24px; }
 .papers .progress { min-width: 140px; }
 .papers .progress small { display: block; color: var(--pencil); font-size: 13px; margin-top: 6px; white-space: nowrap; }
 .papers .when { color: var(--pencil); font-size: 13.5px; text-align: right; white-space: nowrap; padding-right: 20px; }

@@ -1,7 +1,11 @@
 """The report (UC-01) and the script text: fields, pages, formats."""
 
 import json
+import re
 from dataclasses import replace
+
+from hypothesis import given
+from hypothesis import strategies as st
 
 from sci2audio.app import (
     JobSettings,
@@ -12,7 +16,7 @@ from sci2audio.app import (
     script_text,
     shown_original,
 )
-from sci2audio.app.report import FORMAT, VERSION
+from sci2audio.app.report import FORMAT, VERSION, document_language, report_language
 from sci2audio.core import (
     Block,
     BlockKind,
@@ -245,3 +249,62 @@ def test_the_report_says_when_plugins_were_switched_off() -> None:
     on = build_report(prepared(), {})
     assert "Text-step plugins" not in report_markdown(on)
     assert "plugins" not in report_data(on)["settings"]
+
+
+# The one reading of a report's language (#1663). A report sci2audio wrote holds a
+# well-formed tag, read as it is; this is the rule the Prepare page read tags by before.
+WELL_FORMED = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$")
+TAGS = st.from_regex(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}", fullmatch=True)
+NOT_TAGS = (
+    st.sampled_from(("", "not a tag", "en_GB", "x", "deutsch", "en-", "-de", " de"))
+    | st.text().filter(lambda text: not WELL_FORMED.match(text))
+    | st.none()
+    | st.integers()
+    | st.lists(st.text(), max_size=2)
+    | st.dictionaries(st.text(), st.text(), max_size=1)
+)
+REST = st.dictionaries(
+    st.sampled_from(("settings", "language_guess", "language_source")),
+    st.none() | st.text() | st.fixed_dictionaries({"language": st.text() | st.none() | TAGS}),
+)
+
+
+@given(TAGS, REST)
+def test_a_well_formed_tag_of_a_report_is_read_as_it_is(tag: str, rest: dict) -> None:
+    assert report_language({**rest, "language": tag}) == tag
+
+
+def test_a_report_without_a_tag_is_read_as_a_job_lays_its_document_out() -> None:
+    """A job goes by the language setting, else what the file states, else the text's
+    guess, else English (`layout.choose_language`). What the file stated is in the tag
+    alone, so a report whose tag is no tag tells the rest: the setting it was made with,
+    then its guess, then English."""
+    guessed = {"language": "de", "words": 40, "german": 30, "english": 0}
+    for broken in ({}, {"language": ""}, {"language": None}, {"language": "not a tag"}):
+        assert report_language(broken) == "en"
+        assert report_language({**broken, "settings": {"language": ""}}) == "en"
+        assert report_language({**broken, "settings": {"language": "de-AT"}}) == "de-AT"
+        assert report_language({**broken, "language_guess": guessed}) == "de"
+        # the setting wins, as in layout
+        made = {"settings": {"language": "fr"}, "language_guess": guessed}
+        assert report_language({**broken, **made}) == "fr"
+        # a guess that told nothing, and a setting or guess that is no tag either
+        assert report_language({**broken, "language_guess": {**guessed, "language": ""}}) == "en"
+        assert report_language({**broken, "language_guess": {"language": "fr"}}) == "en"
+        assert report_language({**broken, "settings": {"language": "x y"}}) == "en"
+        assert report_language({**broken, "settings": ["de"], "language_guess": "de"}) == "en"
+    assert report_language(None) == "en"
+
+
+@given(NOT_TAGS, REST)
+def test_a_report_always_has_a_language_that_is_a_tag(tag: object, rest: dict) -> None:
+    assert WELL_FORMED.match(report_language({**rest, "language": tag}))
+
+
+def test_a_job_reads_its_documents_language_as_its_report_would_say_it() -> None:
+    for tag in ("en", "en-GB", "de", "de-AT", "fr", "deu", "zh-Hans-CN"):
+        document = replace(make_document([("paragraph", "Text.")]), language=tag)
+        assert document_language(document) == tag
+        assert document_language(document) == report_language({"language": tag})
+    by_hand = replace(make_document([("paragraph", "Text.")]), language="not a tag")
+    assert document_language(by_hand) == "en"

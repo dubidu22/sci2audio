@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -42,6 +42,46 @@ SCRIPT_TITLE = "sci2audio listening script"
 _SPACES = re.compile(r"\s+")
 LINE_BREAK = "\u21b5"  # "↵": how a quote shows a line break in an edit's original text
 _MARKDOWN = re.compile(r"([\\`*_\[\]<>|#])")
+_TAG = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$")  # a well-formed language tag
+
+
+def _tag(value: object) -> str:
+    """`value` if it is a well-formed language tag, else ""."""
+    tag = str(value or "")
+    return tag if _TAG.match(tag) else ""
+
+
+def report_language(report: Mapping[str, Any] | None) -> str:
+    """The language of the document a report (its JSON data) is of, always a tag.
+
+    The one reading of it (#1663): the pages ask it for the `lang` of the text's own words
+    and for the voice a job would speak with, and a job asks it of its own document
+    (`document_language`), so the two cannot choose apart.
+
+    A report sci2audio wrote holds a well-formed tag, read as it is. A report without one
+    (no report yet, one made by hand or edited) is read as a job lays the document out
+    again (`layout.choose_language`), from what the report still tells: the language
+    setting it was made with, which a job started from its page is given again, else what
+    its text was guessed as, else English. What the file stated is in the tag alone and is
+    lost with it.
+    """
+    report = report or {}
+    made_with = report.get("settings")
+    guess = report.get("language_guess")
+    guessed = guess.get("language") if isinstance(guess, Mapping) else None
+    return (
+        _tag(report.get("language"))
+        or _tag(made_with.get("language") if isinstance(made_with, Mapping) else None)
+        or (guessed if isinstance(guessed, str) and guessed in LANGUAGE_NAMES else "")
+        or "en"
+    )
+
+
+def document_language(document: Document) -> str:
+    """The language a job speaks `document` in: what its report says it is. Layout only
+    makes well-formed tags, so this is the document's own tag unless it was built by hand
+    or read from an edited record."""
+    return report_language({"language": document.language})
 
 
 @dataclass(frozen=True)

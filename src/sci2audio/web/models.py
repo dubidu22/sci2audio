@@ -112,7 +112,7 @@ class ChapterOut(BaseModel):
     state: Literal["generated", "generating", "not-generated"] | None = Field(
         default=None,
         description="whether the chapter's audio is made (#726); null while the project has "
-        "no chapter made",
+        "neither a chapter record nor a running audio job (#1640)",
     )
 
 

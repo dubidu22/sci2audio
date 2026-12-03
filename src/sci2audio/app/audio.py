@@ -84,7 +84,7 @@ from sci2audio.app.playable import (
     write_spoken,
 )
 from sci2audio.app.readability import stop_message, unreadable
-from sci2audio.app.report import Pages
+from sci2audio.app.report import Pages, document_language
 from sci2audio.app.reuse import (
     BookVerdict,
     ChapterVerdict,
@@ -696,8 +696,9 @@ def run_audio_job(
         settings = resolved(settings, document)
         # the person's choice of subtitles is a job setting (D-606); output writes them
         output_settings = replace(output_settings or JOB_OUTPUT, subtitles=settings.subtitles)
-        # the voice follows the job's language (D-469); its files must be there (D-468)
-        voice_id = voice.voice_for(settings.voice, document.language)
+        # the voice follows the job's language (D-469), read as the Prepare page reads it
+        # off the report (#1663); its files must be there (D-468)
+        voice_id = voice.voice_for(settings.voice, document_language(document))
         if not voice.installed(voice_id):
             raise JobError(
                 f"the voice is not set up: the files of voice {voice_id!r} (language "
@@ -1067,7 +1068,7 @@ def finished_audiobook(
         settings = resolved(settings, document)
         book = book_info(document)
         output_settings = replace(output_settings or JOB_OUTPUT, subtitles=settings.subtitles)
-        voice_id = voice.voice_for(settings.voice, document.language)
+        voice_id = voice.voice_for(settings.voice, document_language(document))
         made = MadeWith.for_run(settings, voice, voice_id, output_settings, book)
         chosen, _ = selected(find_chapters(document), settings.chapters)
         vouched = _vouched(record)

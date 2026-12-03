@@ -340,23 +340,31 @@ class Current:
 
 
 @dataclass(frozen=True)
-class ChapterStates:
-    """Which of the document's chapters are made (#726): `made` those whose files the
-    chapter record names and vouches for where the audiobook is, `coming` those the running
-    audio job will still make (planned, and not yet made or taken as they are in this run),
-    `folder` where the audiobook is (a chapter added later goes there too), `planned` every
-    chapter the record has made or was asked for."""
+class ChaptersTold:
+    """Each of the document's chapters as a person is told it: `made` those whose files
+    the chapter record names and vouches for where the audiobook is, `coming` those the
+    running audio job will still make (planned, and not yet made or taken as they are in
+    this run). With nothing made there is no folder the audiobook is in, so this says
+    nothing of one (#1640)."""
 
     made: frozenset[int]
     coming: frozenset[int]
-    folder: Path
-    planned: frozenset[int] = frozenset()
 
     def of(self, index: int) -> str:
         """ "generated", "generating" or "not-generated"."""
         if index in self.made:
             return "generated"
         return "generating" if index in self.coming else "not-generated"
+
+
+@dataclass(frozen=True)
+class ChapterStates(ChaptersTold):
+    """Which of the document's chapters are made (#726), once one is: what is told of each
+    (`ChaptersTold`), with `folder` where the audiobook is (a chapter added later goes
+    there too) and `planned` every chapter the record has made or was asked for."""
+
+    folder: Path
+    planned: frozenset[int] = frozenset()
 
 
 # ---- the laid-out document and the record's document ----------------------------------
@@ -769,9 +777,30 @@ class Judgement:
         )
         if not made:
             return None
-        coming = frozenset(record.planned) - made - self.passed if self.running else frozenset()
+        coming = self._coming(record) - made
         planned = frozenset(c.index for c in record.chapters) | frozenset(record.planned)
         return ChapterStates(made, coming, folder, planned)
+
+    @cached_property
+    def chapters_told(self) -> ChaptersTold | None:
+        """What is told of every chapter (#1640): the chapter states while a chapter is
+        made; with none made, each chapter as not generated, or as one the running job will
+        make, read from the chapter record as for a made book
+        (`docs/decisions/2026-12-03-1295.md`). A job that has written no chapter record yet
+        has told nothing of what it will make, so no chapter is called coming. None with
+        neither a chapter record nor a running job: nothing is known of any chapter."""
+        states = self.chapter_states
+        if states is not None:
+            return states
+        record = self.look.chapters
+        if record is None:
+            return ChaptersTold(frozenset(), frozenset()) if self.running else None
+        return ChaptersTold(frozenset(), self._coming(record))
+
+    def _coming(self, record: ChapterRecord) -> frozenset[int]:
+        """The chapters the record plans that the running job has not passed; none while
+        no job runs."""
+        return frozenset(record.planned) - self.passed if self.running else frozenset()
 
     # -- the two combinations the pages make of them
 
