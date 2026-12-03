@@ -868,6 +868,50 @@ def test_sci2audio_listen_on_a_conversion_stopped_part_way(
     assert len(started) == 1
 
 
+STOPPED_GONE = ("one MP3", "every MP3", "the read-along file", "the folder moved")
+
+
+def _undo_some(folder: Path, gone: str) -> None:
+    """Do to the folder of a book stopped with two chapters made what a person does."""
+    if gone == "the folder moved":
+        folder.rename(folder.with_name(folder.name + " moved"))
+        return
+    doomed = {
+        "one MP3": sorted(folder.glob("*.mp3"))[:1],
+        "every MP3": sorted(folder.glob("*.mp3")),
+        "the read-along file": sorted(folder.glob("*.readalong.json")),
+    }[gone]
+    assert doomed
+    for path in doomed:
+        path.unlink()
+
+
+@pytest.mark.parametrize("gone", STOPPED_GONE)
+def test_a_command_line_conversion_stopped_part_way_with_files_gone(
+    tmp_path: Path, gone: str
+) -> None:
+    """A conversion stopped part-way whose files are gone plays nothing, finished or not:
+    its row reads as a web document's row in the same state, with no Listen link, the
+    Listen page being the only page it has. Showing it writes, moves or deletes nothing."""
+    job, _source, _cli = command_line(tmp_path / "cli", stop_in=TITLES[2])
+    assert len(list(job.folder.glob("*.mp3"))) == 2
+    _undo_some(job.folder, gone)
+    bench = Bench(tmp_path / "server", outside=(job,))
+    before = _files(job.work, job.folder.parent)
+    row = library_row(bench.client.get("/").text, job.id)
+    assert _files(job.work, job.folder.parent) == before
+    assert row == Row("analysed: Checked, no audio yet", "", "none", "— no audiobook yet")
+
+    web = Bench(tmp_path / "web")
+    key = web.open()
+    _undo_some(growing(web, key, 2).folder, gone)
+    folders = (web.config.work_root, web.config.output_folder)
+    before = _files(*folders)
+    same = library_row(web.client.get("/").text, key)
+    assert _files(*folders) == before
+    assert (same.chip, same.length, same.listened) == (row.chip, row.length, row.listened)
+
+
 def test_sci2audio_listen_on_a_broken_record(tmp_path: Path, started: list[dict[str, Any]]) -> None:
     job, source, cli = command_line(tmp_path)
     (job.work / "audio.json").write_text("{", encoding="utf-8")

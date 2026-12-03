@@ -492,12 +492,13 @@ def _library_row(
 
 def _outside_row(s: Strings, job: Any, counted: CaptureCounts, now: _Now) -> dict[str, Any]:
     """An audiobook the command line made (#154) as a row: read-only, no removal; its
-    audiobook as `now` says, its length only while it plays. A finished book whose files
-    are gone plays nothing, so it reads as a library row in that situation (#1260, #1304),
+    audiobook as `now` says, its length only while it plays. One that plays nothing,
+    finished or stopped part-way, reads as a library row in that situation (#1260, #1304),
     and its title leads nowhere: the Listen page is the only page it has, and it would play
-    nothing."""
+    nothing. A record that can't be read keeps its link, as that state's own ruling
+    (#1529) is still to come."""
     got = now.got
-    gone = now.book in (AudiobookState.FILES_GONE, AudiobookState.NOTHING_PLAYS)
+    gone = got is None and now.book is not AudiobookState.UNREADABLE
     key = ("partly" if now.left is not None else "analysed") if gone else "cli"
     return {
         "id": job.id,
