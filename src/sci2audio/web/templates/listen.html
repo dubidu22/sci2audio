@@ -35,7 +35,7 @@
   {% if made.can and made.missing %}{{ generate_rest() }}{% endif %}
 </section>
 {% endif %}
-{% if document.outside %}<p><a href="/">{{ t('common.back_home') }}</a></p>{% else %}<p><a href="/documents/{{ document.id }}#step-make">{{ t('listen.back') }}</a></p>{% endif %}
+{% if document.outside %}<p><a href="/">{{ t('common.back_home') }}</a></p>{% elif making %}<p><a href="/documents/{{ document.id }}#making">{{ t('listen.back_being_made') }}</a></p>{% else %}<p><a href="/documents/{{ document.id }}#step-make">{{ t('listen.back') }}</a></p>{% endif %}
 {% else %}
 <script id="player-data" type="application/json">{{ data | safe }}</script>
 {#- The Listen page (#392, #393; DESIGN.md "Listen"): the desk with the sheet and one context

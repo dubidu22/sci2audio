@@ -79,7 +79,9 @@
         {% if row.href %}<a class="title" href="{{ row.href }}">{{ row.title }}</a>{% else %}<span class="title">{{ row.title }}</span>{% endif %}
         {% if row.meta %}<span class="meta">{{ row.meta }}</span>{% endif %}
       </td>
-      <td><span class="chip {{ row.chip[0] }}" data-state="{{ row.state }}">{{ icon(row.chip[1], 's') }}{{ row.said }}</span></td>
+      <td><span class="chip {{ row.chip[0] }}" data-state="{{ row.state }}">{{ icon(row.chip[1], 's') }}{{ row.said }}</span>
+        {#- a command-line audiobook that plays nothing: its Listen page says why (#1640) #}
+        {%- if row.why %} <a class="why" href="{{ row.why }}"><span aria-hidden="true">{{ t('library.why_nothing_plays') }}</span><span class="visually-hidden">{{ t('library.why_nothing_plays') }}: {{ row.title }}</span></a>{% endif %}</td>
       <td class="progress">
         {% if row.made is not none %}
         <progress class="meter made" max="100" value="{{ row.made }}" aria-hidden="true"></progress>

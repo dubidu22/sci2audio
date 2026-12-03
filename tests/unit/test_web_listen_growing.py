@@ -270,10 +270,13 @@ def test_a_readalong_file_the_record_does_not_vouch_for_shows_no_growing_view(
 def test_a_broken_or_foreign_chapter_record_shows_no_growing_view(
     growing: Growing, spoil: Any
 ) -> None:
+    """Its job still runs, so the page says the audiobook is being made (#1640), where it
+    said there was none yet."""
     spoil(growing.work)
     text = growing.page()
     assert 'id="player-data"' not in text
-    assert "There is no audiobook of this document yet." in text
+    assert "The audiobook of this document is being made." in text
+    assert "There is no audiobook of this document yet." not in text
 
 
 def test_the_finished_audiobook_wins_over_a_growing_record(growing: Growing) -> None:

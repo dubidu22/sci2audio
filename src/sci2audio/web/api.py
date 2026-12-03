@@ -36,7 +36,7 @@ from sci2audio.app import (
 from sci2audio.app.audiobook import (
     AudiobookState,
     Bounds,
-    ChapterStates,
+    ChaptersTold,
     PlayerError,
     Position,
 )
@@ -360,7 +360,8 @@ def get_report(state: State, document_id: str) -> dict[str, Any]:
     summary="The chapters of the latest pre-analysis",
 )
 def get_chapters(state: State, lookup: Lookup, document_id: str) -> list[models.ChapterOut]:
-    """Each chapter with its state once the project has a chapter made (#726)."""
+    """Each chapter with its state (#726) whenever the document has a chapter record or
+    its audio job runs, also with no chapter made yet (#1640); else null."""
     chapters = _report(state, document_id).get("chapters", [])
     states = _chapter_states(lookup, document_id)
     return [
@@ -371,9 +372,9 @@ def get_chapters(state: State, lookup: Lookup, document_id: str) -> list[models.
     ]
 
 
-def _chapter_states(lookup: Audiobooks, document_id: str) -> ChapterStates | None:
-    """The chapter states of a web document's audiobook (`Audiobook.chapter_states`):
-    none for a command-line audiobook, nothing read."""
+def _chapter_states(lookup: Audiobooks, document_id: str) -> ChaptersTold | None:
+    """What is told of each chapter of a web document's audiobook
+    (`Audiobook.chapters_told`): none for a command-line audiobook, nothing read."""
     if document_id.startswith(OUTSIDE_PREFIX):
         return None
     book = lookup(document_id)
@@ -384,7 +385,7 @@ def _chapter_states(lookup: Audiobooks, document_id: str) -> ChapterStates | Non
         # the old readers fail on a file that is not UTF-8 only on their way past a
         # chapter record with chapters (#1579)
         book.raise_undecodable()
-    return book.chapter_states
+    return book.chapters_told
 
 
 def _looked_up(lookup: Audiobooks, document_id: str) -> Audiobook | None:
