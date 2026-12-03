@@ -42,12 +42,13 @@ from __future__ import annotations
 
 import calendar
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import cache
 from types import MappingProxyType
 
-from sci2audio.core import Document, Edit
+from sci2audio.core import Document, Edit, Span
 from sci2audio.textprep.citations import edition_readings, edition_signal
+from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
 from sci2audio.textprep.notation import (
     BRACKET_POWER,
@@ -118,6 +119,10 @@ _FOUR_DIGITS = re.compile(
     r"(?<![\w.,/])[1-9]\d{3}"
     r"(?:(?!(?![xX])\w|[xX](?!\d)\w|[.,]\d|\s+point\s+\d)|(?=[^\W\d_]))"
 )
+_DOUBT = "year-or-count"
+_YEAR, _COUNT = "a", "b"
+_YEAR_OPTION = Option(_YEAR, "a year")
+_DOUBT_QUESTION = "Is this number a year, or a count of what follows it?"
 _AFTER_OPERATOR = re.compile(r"[=<>\u2264\u2265\u2248~]\s*\Z")
 # a sign after the number that the statistics step reads "equals", or that word as a second
 # run sees it (#844); not "==" or "=\u21d2", which no step reads "equals"
@@ -340,10 +345,10 @@ class NumbersStep(TextStep):
     stage = Stage.INLINE
 
     def find(self, document: Document, context: StepContext) -> list[Edit]:
-        german = context.language.split("-", 1)[0].lower() == "de"
+        return self.examine(document, context).edits
 
-        def base(read: str) -> list[Candidate]:  # German rules: numbers_de.py
-            return find_numbers_de(read) if german else find_numbers(read, context.language)
+    def examine(self, document: Document, context: StepContext) -> Findings:
+        german = context.language.split("-", 1)[0].lower() == "de"
 
         # a page pair is a page reference only where the document cites two editions (D-812)
         signal = edition_signal(document)
@@ -354,6 +359,7 @@ class NumbersStep(TextStep):
 
         raised = raised_exponents(document)
         edits = []
+        doubts: list[Doubt] = []
         for view in second_run(self.id, document, context).blocks():
             index, printed = view.index, view.block.text
             if not printed:
@@ -366,13 +372,88 @@ class NumbersStep(TextStep):
             ]
             text = as_superscripts(printed, spans)  # as printed (#576, #589)
             view = view.standing_in(text)
-            found = _placed(view, base, self.id)
-            if signal:
-                # a page pair after a removed link is read as after what stands before it
-                found = pick([*_placed(view.through("editions"), editions, self.id), *found])
-            written = _written(printed, text, spans, found, context.language)
-            edits += to_edits(index, found + written, self.id)
-        return edits
+
+            def made(
+                forced: Mapping[tuple[int, int], bool] | None,
+                spots: dict[tuple[int, int], bool] | None = None,
+                view: BlockView = view,
+                printed: str = printed,
+                text: str = text,
+                spans: list[tuple[int, int]] = spans,
+            ) -> list[Candidate]:
+                def base(read: str) -> list[Candidate]:  # German rules: numbers_de.py
+                    if german:
+                        return find_numbers_de(read)
+                    return find_numbers(read, context.language, forced=forced, spots=spots)
+
+                found = _placed(view, base, self.id)
+                if signal:
+                    # a page pair after a removed link is read as after what stands before it
+                    found = pick([*_placed(view.through("editions"), editions, self.id), *found])
+                return found + _written(printed, text, spans, found, context.language)
+
+            spots: dict[tuple[int, int], bool] = {}
+            found = made(None, spots)
+            if spots:
+                found, unsure = self._with_doubts(view, spots, found, made, context)
+                doubts += unsure
+            edits += to_edits(index, found, self.id)
+        return Findings(edits, tuple(doubts))
+
+    def _with_doubts(
+        self,
+        view: BlockView,
+        spots: Mapping[tuple[int, int], bool],
+        found: list[Candidate],
+        made: Callable[[Mapping[tuple[int, int], bool]], list[Candidate]],
+        context: StepContext,
+    ) -> tuple[list[Candidate], list[Doubt]]:
+        """A block's candidates under the context's choices, and its doubts: one for each
+        number of `spots` (its place in the text read: whether the rule counts it) whose
+        count is among the block's edits when every such number is counted and that no edit
+        touches when each is a year; `found` are the rule's own candidates and `made` those
+        with numbers forced to a count (True) or a year (False).
+
+        Where the two readings differ in anything but those counts (another rule's edit
+        gives way to a count), the block raises no doubt and the rule decides: no edit
+        outside a doubt's span may hang on its choice."""
+        years = made(dict.fromkeys(spots, False))
+        counts = made(dict.fromkeys(spots, True))
+        unsure: dict[tuple[int, int], tuple[Doubt, Candidate]] = {}
+        as_counts = {c.start: c for c in counts}
+        as_years = {c.start for c in years}
+        for at, counted in spots.items():
+            start, end = view.printed_span(*at)
+            said = as_counts.get(start)
+            if said is None or said.end != end or start in as_years:
+                continue  # another rule reads the number, or its count is cut in pieces
+            span = Span(view.index, start, end)
+            options = (_YEAR_OPTION, Option(_COUNT, f'a count, read as "{said.replacement}"'))
+            rule = _COUNT if counted else _YEAR
+            doubt = Doubt(
+                doubt_id(self.id, _DOUBT, span),
+                self.id,
+                _DOUBT,
+                span,
+                _DOUBT_QUESTION,
+                options,
+                rule,
+            )
+            unsure[at] = (doubt, said)
+        apart = {c for _, c in unsure.values()}
+        rest = [c for c in counts if c not in apart]
+        if len(rest) != len(years) or set(rest) != set(years):
+            return found, []
+        forced = {
+            at: option == _COUNT
+            for at, (doubt, _) in unsure.items()
+            if (option := context.chosen(doubt.id)) is not None
+            and doubt.offers(option)
+            and option != doubt.rule
+        }
+        if forced:
+            found = made({**spots, **forced})
+        return found, [doubt for doubt, _ in unsure.values()]
 
 
 def _placed(view: BlockView, rules: Callable[[str], list[Candidate]], step: str) -> list[Candidate]:
@@ -432,9 +513,18 @@ def words(language: str) -> Words:
     )
 
 
-def find_numbers(text: str, language: str = "en") -> list[Candidate]:
+def find_numbers(
+    text: str,
+    language: str = "en",
+    *,
+    forced: Mapping[tuple[int, int], bool] | None = None,
+    spots: dict[tuple[int, int], bool] | None = None,
+) -> list[Candidate]:
     """The number edits for one block's text, without overlap, in text order; `language` is
     the job's whole tag, whose region alone orders a slash date (#131).
+
+    `forced` and `spots` are the step's own, for its doubts (`_counts`); the readings other
+    steps ask for pass neither, so no choice ever reaches them (#1654).
 
     Rules come most specific first, so a date is not also read as a range and a power's
     minus is not also read as a minus sign.
@@ -451,7 +541,7 @@ def find_numbers(text: str, language: str = "en") -> list[Candidate]:
             *_minus_signs(text),
             *english_ranges(text),
             *_unjoined(text, _trailing_zeros(text)),
-            *_counts(text),
+            *_counts(text, forced, spots),
             *ratios(text),
             *_fractions(text),
         ]
@@ -773,7 +863,15 @@ def _minus_signs(text: str) -> list[Candidate]:
     ]
 
 
-def _counts(text: str) -> list[Candidate]:
+def _counts(
+    text: str,
+    forced: Mapping[tuple[int, int], bool] | None = None,
+    spots: dict[tuple[int, int], bool] | None = None,
+) -> list[Candidate]:
+    """The four-digit numbers read as counts. A year-like number that only the word before
+    it decides (`_counted`) is put in `spots`, where one is given, with whether the rule
+    counts it; `forced` says for such a number whether it is a count, whatever the rule
+    says (#1654)."""
     found = []
     for match in _FOUR_DIGITS.finditer(text):
         number = match.group()
@@ -787,9 +885,17 @@ def _counts(text: str) -> list[Candidate]:
         times_x = x_after is not None and x_read_after(text, match.end(), "en")
         if x_after is not None and not x_after.group().startswith(" ") and not times_x:
             continue  # "1234xy": no "times", so no number the voice reads apart
-        if not _AFTER_OPERATOR.search(before) and not _counted_before_sign(
-            text, match.end(), before, value, x_after if times_x else None
-        ):
+        counted, unsure = True, False
+        if not _AFTER_OPERATOR.search(before):
+            counted, unsure = _counted_before_sign(
+                text, match.end(), before, value, x_after if times_x else None
+            )
+        if unsure:
+            if spots is not None:
+                spots[match.span()] = counted
+            if forced is not None:
+                counted = forced.get(match.span(), counted)
+        if not counted:
             continue
         words = f"{number[0]},{number[1:]}"
         found.append(Candidate(*match.span(), words, f'"{number}" read as a number, not a year'))
@@ -827,8 +933,9 @@ def _not_plural() -> frozenset[str]:
 
 def _counted_before_sign(
     text: str, end: int, before: str, value: int, times_x: re.Match[str] | None
-) -> bool:
-    """True if the number is a count by what follows it. Before "=", "×" or an "x" read as
+) -> tuple[bool, bool]:
+    """Whether the number is a count by what follows it, and whether that is unsure (only
+    `_counted` says so). Before "=", "×" or an "x" read as
     "times" it is a number, read so on both runs, since a second run sees "equals" and
     "times" there (#844, #870). A year-like one is left as printed before "=" or "equals"
     (#844), and before "×" or "times" too where a number of three or more digits follows
@@ -836,16 +943,16 @@ def _counted_before_sign(
     "×" or "times" otherwise it is a count, not "twenty nineteen times" (#871). Otherwise
     `_counted`."""
     if _before_equals().match(text, end):
-        return value not in _YEAR_LIKE
+        return value not in _YEAR_LIKE, False
     times = times_x or _before_times().match(text, end)
     if times is None:
         return _counted(text, end, before, value)
     if value not in _YEAR_LIKE:
-        return True
+        return True, False
     previous = _PREVIOUS_WORD.search(before)
     return times["size"] is None and not (
         previous is not None and previous["word"].lower() in _YEAR_WORDS
-    )
+    ), False
 
 
 def _unit_after(text: str, end: int) -> Reading | None:
@@ -857,28 +964,32 @@ def _unit_after(text: str, end: int) -> Reading | None:
     return unit
 
 
-def _counted(text: str, end: int, before: str, value: int) -> bool:
-    """True if a plural word follows and no word before makes the number a year. Where the
+def _counted(text: str, end: int, before: str, value: int) -> tuple[bool, bool]:
+    """Whether a plural word follows and no word before makes the number a year, and whether
+    that is unsure: a year-like number before a plural, with no year word before it, may be
+    either, and only a capital before it makes the rule say year (#1654). Where the
     units step reads a unit after the number, its first word is the word that follows, since
     a second run sees it there ("2019 kg" is "2019 kilograms", #563)."""
     unit = _unit_after(text, end)
     if unit is not None:
         said = unit.words.split()
         if not (said and _plural(said[0])):
-            return False
+            return False, False
     else:
         following = _NEXT_WORD.match(text, end)
         if not following:
-            return False
+            return False, False
         if not all(_plural(form) for form in _joined_forms(following["word"].split("\n"))):
-            return False
+            return False, False
     if not 1500 <= value <= 2099:
-        return True
+        return True, False
     previous = _PREVIOUS_WORD.search(before)
+    if previous is None:
+        return True, True
     # "in 2019 studies", "the 2019 guidelines", "ACL 2023 papers": the number is a year
-    return previous is None or not (
-        previous["word"].lower() in _YEAR_WORDS or previous["word"][0].isupper()
-    )
+    if previous["word"].lower() in _YEAR_WORDS:
+        return False, False
+    return not previous["word"][0].isupper(), True
 
 
 def _joined_forms(parts: list[str]) -> set[str]:
