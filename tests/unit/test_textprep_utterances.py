@@ -839,6 +839,36 @@ def test_the_german_abbreviations_come_from_the_word_lists() -> None:
     assert all(word.endswith(".") and word == word.lower() for word in german)
 
 
+# ---- a replacement that fits the limit, with more text than fits after it (#1671) --------
+
+
+@pytest.mark.parametrize(
+    ("text", "script", "max_chars", "said"),
+    [
+        # the place after "example " is plain white space and outranks the one inside the reading
+        (
+            "e.g. x",
+            (ScriptPiece("for example", Span(0, 0, 4)), ScriptPiece(" x", Span(0, 4, 6))),
+            11,
+            ["for example", "x"],
+        ),
+        # glued to the next word, "for examplex" holds no reading: the cut after "for " is
+        # plain white space inside the replacement and moves to its end, inside the joined word
+        (
+            "e.g.x",
+            (ScriptPiece("for example", Span(0, 0, 4)), ScriptPiece("x", Span(0, 4, 5))),
+            11,
+            ["for example", "x"],
+        ),
+    ],
+)
+def test_a_replacement_that_fits_is_cut_only_inside_a_reading_no_edge_ends(
+    text: str, script: tuple[ScriptPiece, ...], max_chars: int, said: list[str]
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, text)])
+    assert [u.text for u in cut_utterances(document, script, "en", max_chars)] == said
+
+
 # ---- properties -------------------------------------------------------------------------
 
 
