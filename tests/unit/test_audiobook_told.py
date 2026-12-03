@@ -21,7 +21,9 @@ import html
 import json
 import os
 import re
+import sys
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -30,6 +32,7 @@ import pytest
 from audiobook_builder import (
     TITLES,
     Bench,
+    Built,
     book_text,
     break_record,
     command_line,
@@ -725,6 +728,116 @@ def test_a_command_line_audiobooks_folder_moved_keeps_its_message(tmp_path: Path
     job.folder.rename(job.folder.with_name("book moved"))
     bench = Bench(tmp_path / "server", outside=(job,))
     assert listen_page(bench.client, job.id, tmp_path) == CLI_FILES_GONE
+
+
+# ---- an audiobook whose folder is gone or can't be read (#1638) ---------------------------
+
+posix_permissions = pytest.mark.skipif(
+    sys.platform == "win32" or os.geteuid() == 0, reason="POSIX permissions, not as root"
+)
+
+
+@dataclass(frozen=True)
+class DoneCard:
+    """The finished job's card at the top of Prepare: its heading, whether it links to the
+    Listen page, and how many files it offers to save."""
+
+    heading: str
+    listen: bool
+    saves: int
+
+
+NO_CARD = DoneCard("", False, 0)
+
+
+def done_card(client: Any, key: str) -> DoneCard:
+    page = client.get(f"/documents/{key}").text
+    card = _found(r'<section class="step making"(.*?)</section>', page)
+    return DoneCard(
+        _text(_found(r'<span id="result"[^>]*>(.*?)</span>', card)),
+        'id="listen-link"' in card,
+        len(re.findall(r"<a [^>]*\bdownload>", card)),
+    )
+
+
+def test_today_the_done_card_stays_beside_the_message_once_the_folder_moved(
+    bench: Bench, key: str
+) -> None:
+    """#1638 point 1, as it is: the job of this run made the audiobook, its folder was
+    renamed, and Prepare says the book is ready above the message that its files were not
+    found."""
+    real_job(bench, key)
+    assert done_card(bench.client, key) == DoneCard("Your audiobook is ready", True, 4)
+    move_folder(bench.built(key))
+    assert done_card(bench.client, key) == DoneCard("Your audiobook is ready", True, 4)
+    assert said_of_the_files(bench, key, "en") == (NOT_FOUND, NOT_FOUND)
+
+
+@contextmanager
+def no_access(folder: Path) -> Iterator[None]:
+    """`folder` with every permission taken away: it can't be listed or entered."""
+    mode = folder.stat().st_mode
+    folder.chmod(0)
+    try:
+        yield
+    finally:
+        folder.chmod(mode)
+
+
+@posix_permissions
+def test_today_prepare_fails_while_the_output_folder_cant_be_read(bench: Bench, key: str) -> None:
+    """#1638 points 2 and 5, as they are: with the folder above the audiobook's closed,
+    Prepare fails (a 500 to a browser), and Listen says to move or rename the folder back,
+    which was not moved."""
+    book = finished(bench, key)
+    with no_access(book.folder.parent):
+        with pytest.raises(PermissionError):
+            bench.client.get(f"/documents/{key}")
+        assert listen_page(bench.client, key, bench.root).plays == NOT_FOUND
+
+
+@posix_permissions
+def test_today_a_folder_that_cant_be_read_is_said_to_hold_the_files_no_longer(
+    bench: Bench, key: str
+) -> None:
+    """#1638 point 2, as it is: the audiobook's own folder closed reads as its files
+    deleted."""
+    book = finished(bench, key)
+    with no_access(book.folder):
+        assert said_of_the_files(bench, key, "en") == ("", FILES_GONE)
+
+
+def name_not_text(book: Built) -> str:
+    """Write a lone surrogate into the folder the web's record names, as only an edit by
+    hand can: JSON reads it, UTF-8 can't write it. The folder as recorded."""
+    path = book.work / RECORD
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["folder"] += "\ud800"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return str(data["folder"])
+
+
+def test_today_the_pages_fail_on_a_recorded_folder_that_is_not_text(bench: Bench, key: str) -> None:
+    """#1638 point 3, as it is: every page that looks for the audiobook fails (a 500 to a
+    browser)."""
+    name_not_text(finished(bench, key))
+    for url in (f"/documents/{key}", f"/documents/{key}/listen", "/"):
+        with pytest.raises(UnicodeEncodeError):
+            bench.client.get(url)
+
+
+def test_today_a_growing_book_whose_folder_moved_is_said_never_to_have_been_made(
+    bench: Bench, key: str
+) -> None:
+    """#1638 point 4, as it is: the message of #1531 covers finished audiobooks only."""
+    move_folder(growing(bench, key, 1))
+    assert told(bench, key) == Told(
+        NOTHING,
+        "document: Checked, no audio yet",
+        Prepare("Listen · No audio yet", False, (), "", BOX),
+        Listen("There is no audiobook of this document yet.", (), ""),
+        Api(has_audio=False, chapters=NO_STATES),
+    )
 
 
 def test_a_changed_output_folder(bench: Bench, key: str, tmp_path: Path) -> None:
