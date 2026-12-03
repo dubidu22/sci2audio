@@ -35,12 +35,13 @@ MODEL_NAMES: dict[str, str] = {
     "claude-haiku-5-5": "Claude Haiku 5.5",
 }
 
-# Provisional, to be set by the owner's run with a real key: how many characters of a
-# request make a token, the tokens a request costs beyond its text (the answer format),
-# and the tokens an answer takes.
+# How many characters of a request make a token, the tokens a request costs beyond its
+# text (the answer format), and the tokens an answer takes. Set a little above the four
+# requests of the calibration run (#1678: about 2.4 characters a token, about 210 tokens
+# beyond the text, about 20 output tokens and 11 to 12 a question), so the estimate errs high.
 CHARS_PER_TOKEN = 2.5
-OVERHEAD_TOKENS = 512
-OUTPUT_BASE = 300
+OVERHEAD_TOKENS = 256
+OUTPUT_BASE = 100
 OUTPUT_PER_QUESTION = 12
 
 # Sums of prices carry rounding of their own, far below any price: without this room a

@@ -594,6 +594,21 @@ def test_the_estimate_is_what_requests_of_this_size_are_expected_to_cost() -> No
     assert estimate.dollars < estimate.worst
 
 
+# The requests of the calibration run of 3 Dec 2026 (#1678): the request's bytes, its
+# questions, and the input and output tokens the provider reported for it.
+MEASURED = [(2432, 4, 1211, 66), (2265, 3, 1142, 56)]
+
+
+@pytest.mark.parametrize(("size", "questions", "tokens_in", "tokens_out"), MEASURED)
+def test_the_estimate_is_near_what_a_measured_request_cost_and_never_under_it(
+    size: int, questions: int, tokens_in: int, tokens_out: int
+) -> None:
+    measured = cost(Usage(tokens_in, tokens_out), MODEL)
+    estimate = estimate_cost([(size, questions)], MODEL)
+    assert measured <= estimate.dollars <= 1.5 * measured
+    assert estimate.worst >= 2 * measured
+
+
 @pytest.mark.parametrize(
     ("spent", "worst", "proposed"),
     [
