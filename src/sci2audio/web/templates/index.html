@@ -76,7 +76,7 @@
     <tr id="row-{{ row.id }}"{% if row.document %} class="has-actions"{% endif %}>
       <td class="thumb-cell"><span class="thumb {{ row.kind }}" aria-hidden="true"><i></i><i></i><i></i><i class="w70"></i><i></i><i class="w85"></i></span></td>
       <td class="paper">
-        <a class="title" href="{{ row.href }}">{{ row.title }}</a>
+        {% if row.href %}<a class="title" href="{{ row.href }}">{{ row.title }}</a>{% else %}<span class="title">{{ row.title }}</span>{% endif %}
         {% if row.meta %}<span class="meta">{{ row.meta }}</span>{% endif %}
       </td>
       <td><span class="chip {{ row.chip[0] }}" data-state="{{ row.state }}">{{ icon(row.chip[1], 's') }}{{ row.said }}</span></td>
