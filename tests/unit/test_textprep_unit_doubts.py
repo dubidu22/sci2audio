@@ -1,0 +1,278 @@
+"""The units step's doubt (#1655): one letter after a number may be a unit or a variable.
+A slanted maths letter is a variable to the rule, a plain one beside an operator a unit; the
+rule decides as before and reports the doubt, and a chosen option makes it read the letter
+the other way with its own readings."""
+
+import pytest
+
+from sci2audio.core import Block, BlockKind, Document, Edit, EditKind
+from sci2audio.testing import SAMPLE_DOCUMENTS, check_text_step, make_document
+from sci2audio.textprep import Doubt, StepContext, UnitStep
+from sci2audio.textprep.readings import readings_of
+
+STEP = UnitStep()
+KIND = "unit-or-variable"
+SLANTED_M = "\U0001d45a"  # a mathematical italic m
+SLANTED_S = "\U0001d460"
+SLANTED_X = "\U0001d465"
+BOLD_M = "\U0001d426"  # a mathematical bold m: upright
+
+
+def document(text: str, language: str = "en") -> Document:
+    return make_document([(BlockKind.PARAGRAPH, text)], language)
+
+
+def doubts(text: str, language: str = "en") -> tuple[Doubt, ...]:
+    return STEP.examine(document(text, language), StepContext(language)).doubts
+
+
+def chosen(text: str, option: str, language: str = "en") -> list[Edit]:
+    """The step's edits with `option` chosen for the text's one doubt."""
+    (doubt,) = doubts(text, language)
+    context = StepContext(language, choices=((doubt.id, option),))
+    found = STEP.examine(document(text, language), context)
+    assert [other.id for other in found.doubts] == [doubt.id]
+    assert found.edits == STEP.find(document(text, language), context)
+    return found.edits
+
+
+def as_today(text: str, language: str = "en") -> list[Edit]:
+    return STEP.find(document(text, language), StepContext(language))
+
+
+def said(text: str, edits: list[Edit]) -> list[tuple[str, str]]:
+    return [(text[e.span.start : e.span.end], e.replacement) for e in edits]
+
+
+@pytest.mark.parametrize(
+    ("language", "words", "start"),
+    [("en", "metres", 6), ("de", "Meter", 3)],
+)
+def test_a_slanted_letter_the_rule_leaves_may_be_a_unit(
+    language: str, words: str, start: int
+) -> None:
+    lead = "where" if language == "en" else "wo"
+    text = f"{lead} 2 {SLANTED_M} + 1 holds"
+    (doubt,) = doubts(text, language)
+    assert (doubt.step, doubt.kind, doubt.rule) == ("units", KIND, "b")
+    assert [(option.id, option.label) for option in doubt.options] == [
+        ("a", f'a unit, read as "{words}"'),
+        ("b", "a variable or symbol, read as printed"),
+    ]
+    assert text[doubt.span.start : doubt.span.end] == f"2 {SLANTED_M}"
+    assert doubt.id == f"units:{KIND}:0:{start}-{start + 3}"
+    assert as_today(text, language) == []
+    assert chosen(text, "b", language) == []
+    (edit,) = chosen(text, "a", language)
+    assert edit.kind is EditKind.REPLACE
+    assert said(text, [edit]) == [(SLANTED_M, words)]
+    assert edit.reason == f'"{SLANTED_M}" read as "{words}"'
+
+
+@pytest.mark.parametrize(("language", "words"), [("en", "metres"), ("de", "Meter")])
+@pytest.mark.parametrize("letter", ["m", BOLD_M])
+def test_a_plain_letter_beside_an_operator_may_be_a_variable(
+    language: str, words: str, letter: str
+) -> None:
+    text = f"where 2 {letter} + 1 holds"
+    (doubt,) = doubts(text, language)
+    assert (doubt.kind, doubt.rule) == (KIND, "a")
+    assert doubt.options[0].label == f'a unit, read as "{words}"'
+    assert text[doubt.span.start : doubt.span.end] == f"2 {letter}"
+    today = as_today(text, language)
+    assert said(text, today) == [(letter, words)]
+    assert chosen(text, "a", language) == today
+    assert chosen(text, "b", language) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "x = 2 m",  # the operator stands before the number
+        "y < 5 s",
+        "5 - 3 m",
+        "2 m = 200 cm",  # after the letter
+        "(2 m > 0)",
+    ],
+)
+def test_an_operator_on_either_side_raises_the_doubt(text: str) -> None:
+    (doubt,) = doubts(text)
+    assert doubt.rule == "a"
+    assert chosen(text, "a") == as_today(text)
+    inside = [
+        e
+        for e in as_today(text)
+        if doubt.span.start <= e.span.start and e.span.end <= doubt.span.end
+    ]
+    assert inside
+    assert chosen(text, "b") == [e for e in as_today(text) if e not in inside]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "5 m long",
+        "It took 3 s to load.",
+        "a 5 km race",
+        "2 mm + 1",  # more than one letter
+        "5 m/s + 1",  # a compound
+        "5 m² + 1",
+        "2-3 m long",  # a range's hyphen is no operator
+        "a 5-m pole",
+        "5 m-long poles",
+        "per m + 1",  # no number
+        "441K apps = 2",  # a magnitude letter
+        f"2{SLANTED_X} + 1",  # "x" as "times" is not asked about
+        f"2 {SLANTED_X} + 1",
+        f"2 {SLANTED_M}{SLANTED_S} + 1",  # two letters: a product of variables
+        f"{SLANTED_M} = 2",  # no number before the letter
+        f"2{SLANTED_M} + 1",  # glued: no one-letter unit either
+    ],
+)
+def test_other_letters_raise_no_doubt(text: str) -> None:
+    assert doubts(text) == ()
+    assert doubts(text, "de") == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [("Figure 2 {m} shows", "en"), ("Abbildung 2 {m} zeigt", "de")],
+)
+def test_a_letter_after_a_label_raises_no_doubt(text: str, language: str) -> None:
+    assert doubts(text.format(m=SLANTED_M), language) == ()
+    assert doubts(text.format(m="m") + " = 2", language) == ()
+
+
+def test_a_raised_mass_number_raises_no_doubt() -> None:
+    text = "The 40K = 3 decay and 40K dating."
+    isotope = make_document(
+        [(BlockKind.PARAGRAPH, text)], tags={0: [(4, 6, ("sup",)), (22, 24, ("sup",))]}
+    )
+    found = STEP.examine(isotope, StepContext("en"))
+    assert found.doubts == ()
+    assert [e.replacement for e in found.edits] == ["⁴⁰", "⁴⁰"]
+
+
+def test_a_one_before_a_german_unit_is_read_with_it() -> None:
+    text = f"Es dauert 1 {SLANTED_S} lang."
+    (doubt,) = doubts(text, "de")
+    assert doubt.rule == "b"
+    assert doubt.options[0].label == 'a unit, read as "Sekunde"'
+    assert text[doubt.span.start : doubt.span.end] == f"1 {SLANTED_S}"
+    assert as_today(text, "de") == []
+    edits = chosen(text, "a", "de")
+    assert said(text, edits) == [("1", "eine"), (SLANTED_S, "Sekunde")]
+    assert all(doubt.span.start <= e.span.start and e.span.end <= doubt.span.end for e in edits)
+
+
+def test_a_one_before_a_plain_german_unit_goes_with_it() -> None:
+    text = "t = 1 s und 2 kg"
+    (doubt,) = doubts(text, "de")
+    assert doubt.rule == "a"
+    assert text[doubt.span.start : doubt.span.end] == "1 s"
+    assert said(text, as_today(text, "de")) == [
+        ("1", "eine"),
+        ("s", "Sekunde"),
+        ("kg", "Kilogramm"),
+    ]
+    assert said(text, chosen(text, "b", "de")) == [("kg", "Kilogramm")]
+
+
+@pytest.mark.parametrize("option", ["a", "b"])
+def test_the_doubts_are_the_same_with_and_without_a_choice(option: str) -> None:
+    text = f"where 2 {SLANTED_M} + 1 holds and 3 s = 4"
+    first, second = doubts(text)
+    assert (first.rule, second.rule) == ("b", "a")
+    for doubt in (first, second):
+        context = StepContext("en", choices=((doubt.id, option),))
+        assert STEP.examine(document(text), context).doubts == (first, second)
+
+
+def test_each_choice_changes_its_own_spot_only() -> None:
+    text = f"where 2 {SLANTED_M} + 1 holds and 3 s = 4 and 5 kg"
+    first, second = doubts(text)
+    assert said(text, as_today(text)) == [("s", "seconds"), ("kg", "kilograms")]
+    both = StepContext("en", choices=((first.id, "a"), (second.id, "b")))
+    assert said(text, STEP.find(document(text), both)) == [
+        (SLANTED_M, "metres"),
+        ("kg", "kilograms"),
+    ]
+    one = StepContext("en", choices=((first.id, "a"),))
+    assert said(text, STEP.find(document(text), one)) == [
+        (SLANTED_M, "metres"),
+        ("s", "seconds"),
+        ("kg", "kilograms"),
+    ]
+
+
+def test_a_choice_the_doubt_does_not_offer_is_no_choice() -> None:
+    text = f"where 2 {SLANTED_M} + 1 holds and 3 s = 4"
+    for doubt in doubts(text):
+        for option in ("c", "none", ""):
+            context = StepContext("en", choices=((doubt.id, option),))
+            assert STEP.find(document(text), context) == as_today(text)
+
+
+def test_a_choice_for_another_spot_changes_nothing() -> None:
+    text = "5 m long"
+    context = StepContext("en", choices=((f"units:{KIND}:0:0-3", "b"),))
+    assert STEP.find(document(text), context) == as_today(text)
+
+
+def test_a_letter_after_a_footnote_mark_gets_its_printed_span() -> None:
+    text = f"where 2¹ {SLANTED_M} + 1 holds"
+    note = Block(BlockKind.FOOTNOTE, "1 A note.", label="1")
+    marked = make_document(
+        [(BlockKind.PARAGRAPH, text), note],
+        tags={0: [(7, 8, ("sup", "role:doc-noteref", "link:b1l0"))]},
+    )
+    (doubt,) = STEP.examine(marked, StepContext("en")).doubts
+    assert text[doubt.span.start : doubt.span.end] == f"2¹ {SLANTED_M}"
+    (edit,) = STEP.find(marked, StepContext("en", choices=((doubt.id, "a"),)))
+    assert said(text, [edit]) == [(SLANTED_M, "metres")]
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_readings_other_steps_ask_for_know_no_choice(language: str) -> None:
+    text = f"where 2 {SLANTED_M} + 1 holds and 3 s = 4"
+    before = readings_of("units", text, language)
+    assert [text[r.start : r.end] for r in before] == ["s"]
+    for doubt in doubts(text, language):
+        for option in ("a", "b"):
+            context = StepContext(language, choices=((doubt.id, option),))
+            STEP.find(document(text, language), context)
+            assert readings_of("units", text, language) == before
+
+
+def test_a_block_full_of_slanted_letters_raises_no_doubt_and_is_read_once() -> None:
+    """Each slanted spot costs one more reading of its block, so a block with more than a
+    few is left to the rule."""
+    few = f"where 2 {SLANTED_M} + 1 holds. " * 8
+    assert len(doubts(few)) == 8
+    many = f"where 2 {SLANTED_M} + 1 holds. " * 2000
+    assert doubts(many) == ()
+    plain = "where 2 m + 1 holds. " * 2000
+    found = STEP.examine(document(plain), StepContext("en"))
+    assert len(found.doubts) == 2000
+    assert len(found.edits) == 2000
+
+
+def test_the_step_keeps_the_contract_with_its_doubts() -> None:
+    check_text_step(STEP, allow_ask=False)
+    texts = [
+        f"where 2 {SLANTED_M} + 1 holds and 3 s = 4 and 5 kg",
+        f"t = 1 {SLANTED_S} and 1 s < 2 {SLANTED_M} ~5 m \u00d7 3 K",
+        f"See https://x.org 2 {SLANTED_M} and (x = 2 m) and 10⁴ K = 3.",
+        f"1 {SLANTED_S}, 2 {SLANTED_M}/s and 5 µm + 3 A - 1 V",
+    ]
+    for language in ("en", "de"):
+        documents = [document(text, language) for text in texts]
+        check_text_step(STEP, documents, allow_ask=False)
+        assert all(STEP.examine(doc, StepContext(language)).doubts for doc in documents)
+
+
+def test_the_sample_documents_read_as_before() -> None:
+    for sample in SAMPLE_DOCUMENTS:
+        if STEP.handles(sample.language):
+            context = StepContext(sample.language)
+            assert STEP.examine(sample, context).edits == STEP.find(sample, context)
