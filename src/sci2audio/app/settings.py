@@ -10,8 +10,9 @@ from collections.abc import Mapping, Set
 from dataclasses import dataclass, fields, replace
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
+from sci2audio.app.cost import DEFAULT_MODEL, PRICES
 from sci2audio.textprep import DEFAULT_SWITCHED_OFF, Category
 
 MIN_SPEED = 0.5
@@ -54,6 +55,10 @@ class JobSettings:
     (#214, D-606). `plugins` false runs the built-in text steps only, without the
     installed text-step plugins (#667); like the chapters it belongs to one job and is not
     kept in the settings file. Without an `output_folder`, files go next to the source file.
+    `ai` lets a model decide the readings the rules are unsure of (ADR 0002), `ai_model`
+    names the model, and `ai_limit` is the most the document's requests may cost in
+    dollars, all of them counted: None sends none, "proposed" takes the limit worked out
+    from the document. The limit is agreed for one job and never kept.
     """
 
     # BCP 47 tag ("en", "en-GB"); "" = the file's own, else guessed from the text ("en" or
@@ -68,6 +73,9 @@ class JobSettings:
     subtitles: bool = False  # .srt and .vtt next to the audio files (#214)
     plugins: bool = True  # the installed text-step plugins run too (#667)
     output_folder: Path | None = None
+    ai: bool = False  # a model decides the unsure spots (#1645)
+    ai_model: str = DEFAULT_MODEL  # a key of cost.PRICES
+    ai_limit: float | Literal["proposed"] | None = None  # dollars for this document
 
     def __post_init__(self) -> None:
         if self.language and not _LANGUAGE.match(self.language):
@@ -104,6 +112,22 @@ class JobSettings:
             raise ValueError(f"plugins must be true or false, got {self.plugins!r}")
         if self.output_folder is not None:
             object.__setattr__(self, "output_folder", Path(self.output_folder))
+        if not isinstance(self.ai, bool):
+            raise ValueError(f"ai must be true or false, got {self.ai!r}")
+        if not isinstance(self.ai_model, str) or self.ai_model not in PRICES:
+            raise ValueError(f"ai_model must be one of {', '.join(PRICES)}, got {self.ai_model!r}")
+        limit = self.ai_limit
+        if limit is not None and limit != "proposed":
+            if (
+                isinstance(limit, bool)
+                or not isinstance(limit, int | float)
+                or not math.isfinite(limit)
+                or limit < 0
+            ):
+                raise ValueError(
+                    f"ai_limit must be dollars, 0 or more, or 'proposed', got {limit!r}"
+                )
+            object.__setattr__(self, "ai_limit", float(limit))
 
     @property
     def letter_speed(self) -> float:
@@ -112,11 +136,14 @@ class JobSettings:
 
 
 # One job's choices, never saved: the chosen chapters belong to one document (playbook 3.4),
-# the plugin switch to one job (#667, #688).
-ONE_JOB = ("chapters", "plugins")
+# the plugin switch to one job (#667, #688), the spending limit to one job's requests (#1650).
+ONE_JOB = ("chapters", "plugins", "ai_limit")
 # The report and the job record keep what the job decides about the text and the speech: a
-# folder is machine-specific, and subtitles are a choice of which files are written (#1557).
-NOT_RECORDED = ("subtitles", "output_folder")
+# folder is machine-specific, subtitles are a choice of which files are written (#1557),
+# and the spending limit decides how much is asked, not how a spot reads (#1650).
+NOT_RECORDED = ("subtitles", "output_folder", "ai_limit")
+# Written after every other setting and only as far as the switch is on (`_form`).
+_AI = ("ai", "ai_model", "ai_limit")
 SETTING_NAMES = tuple(field.name for field in fields(JobSettings))
 SAVED_SETTINGS = tuple(name for name in SETTING_NAMES if name not in ONE_JOB)
 _DEFAULTS = JobSettings()
@@ -125,7 +152,8 @@ _DEFAULTS = JobSettings()
 def job_settings(saved: JobSettings, choices: Mapping[str, Any]) -> JobSettings:
     """The settings of one job: the saved settings with the job's choices on top (D-200,
     D-213). A setting not in `choices` keeps its saved value; one in it is set, None and ""
-    included. The chapters and the plugin switch (ONE_JOB) are never taken from `saved`:
+    included. The chapters, the plugin switch and the spending limit (ONE_JOB) are never
+    taken from `saved`:
     left out, they are the defaults. Raises ValueError for a wrong value, as JobSettings
     does, and TypeError for a name that is not a setting."""
     unsaved = {name: getattr(_DEFAULTS, name) for name in ONE_JOB}
@@ -135,7 +163,7 @@ def job_settings(saved: JobSettings, choices: Mapping[str, Any]) -> JobSettings:
 def saved_form(settings: JobSettings) -> dict[str, Any]:
     """The settings as the settings file keeps them: its version first, then every setting
     but one job's choices."""
-    return {"version": CONFIG_VERSION, **_form(settings, SAVED_SETTINGS)}
+    return {"version": CONFIG_VERSION, **_form(settings, SAVED_SETTINGS, saved=True)}
 
 
 def record_form(settings: JobSettings) -> dict[str, Any]:
@@ -150,13 +178,27 @@ def board_form(settings: JobSettings) -> dict[str, Any]:
     return _form(settings, SETTING_NAMES)
 
 
-def _form(settings: JobSettings, names: tuple[str, ...]) -> dict[str, Any]:
+def _form(settings: JobSettings, names: tuple[str, ...], saved: bool = False) -> dict[str, Any]:
     """The values of `names` as JSON keeps them, in the order of JobSettings' fields. The
-    plugin switch comes last and only when off, so every record made with the plugins reads
-    as before (#667)."""
-    data = {name: _plain(getattr(settings, name)) for name in names if name != "plugins"}
+    plugin switch comes after them and only when off, so every record made with the plugins
+    reads as before (#667). The AI switch comes last and only when on, so every file made
+    without it reads as before, the made-with hash included (#1650): the model with the
+    switch, the limit with the switch once it is set. The settings file (`saved`) keeps a
+    model chosen while the switch is off: there the model is written when it is not the
+    default."""
+    data = {
+        name: _plain(getattr(settings, name))
+        for name in names
+        if name != "plugins" and name not in _AI
+    }
     if "plugins" in names and not settings.plugins:
         data["plugins"] = False
+    if settings.ai:
+        data["ai"] = True
+    if settings.ai_model != DEFAULT_MODEL if saved else settings.ai:
+        data["ai_model"] = settings.ai_model
+    if "ai_limit" in names and settings.ai and settings.ai_limit is not None:
+        data["ai_limit"] = settings.ai_limit
     return data
 
 

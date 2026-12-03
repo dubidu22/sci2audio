@@ -1279,7 +1279,10 @@ function documentPage() {
       // remembered only in place of a voice of the same language (or none): a German book
       // read by the German voice keeps the English voice chosen before (#211)
       // the text's language belongs to this document and is not remembered (D-521)
+      // a saved setting this page does not show stays as saved: the body is every saved
+      // setting, and one left out would go back to its default (#1650)
       const remembered = {
+        ...saved.settings,
         ...settings,
         language: saved.settings.language,
         voice: rememberedVoice(saved.settings.voice),

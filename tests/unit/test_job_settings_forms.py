@@ -37,10 +37,13 @@ from sci2audio.app import (
     JobRunner,
     JobSettings,
     ScriptJob,
+    board_form,
     load_settings,
+    record_form,
     run_script_job,
     save_settings,
 )
+from sci2audio.app.cost import CHEAPER_MODEL, DEFAULT_MODEL
 from sci2audio.app.settings import LETTER_PACES
 from sci2audio.cli import CliEnv, run
 from sci2audio.textprep import BUILT_IN_STEPS, DEFAULT_SWITCHED_OFF, Category
@@ -60,9 +63,15 @@ class Kept(Enum):
     ALWAYS = "always"
     NEVER = "never"
     WHEN_OFF = "only when off"  # a switch that is on by default
+    WHEN_ON = "only when on"  # a switch that is off by default
+    WHEN_CHANGED = "only when not its default"
+    WHEN_AI = "only when the AI switch is on"
+    WHEN_AI_AND_SET = "only when the AI switch is on and the setting is set"
 
 
 ALWAYS, NEVER, WHEN_OFF = Kept.ALWAYS, Kept.NEVER, Kept.WHEN_OFF
+WHEN_ON, WHEN_CHANGED = Kept.WHEN_ON, Kept.WHEN_CHANGED
+WHEN_AI, WHEN_AI_AND_SET = Kept.WHEN_AI, Kept.WHEN_AI_AND_SET
 SCRIPT_AND_CONVERT = ("script", "convert")
 CONVERT = ("convert",)
 # a full path on every system, never made: no test here writes into it
@@ -103,6 +112,32 @@ WHY_SUBTITLES_NOT_IN_THE_REPORT = (
     "audiobook again in the made-with record through the output settings"
 )
 WHY_NO_FOLDER_IN_THE_REPORT = "a folder is machine-specific and not part of what the job decides"
+WHY_AI_WHEN_ON = (
+    "named only when on, so every settings file, report and record made without the AI "
+    "chooser reads as before, and the made-with hash of such an audiobook stays (#1650)"
+)
+WHY_AI_MODEL_SAVED_WHEN_CHANGED = (
+    "the settings file names the model only when it is not the default, so a file saved "
+    "before the AI chooser comes back byte for byte; it keeps a model chosen while the "
+    "switch is off (#1650)"
+)
+WHY_AI_MODEL_WITH_THE_SWITCH = (
+    "the model decides nothing while the switch is off: named only with it, the default "
+    "model too, so a record says which model its readings came from (#1650)"
+)
+WHY_AI_LIMIT_ONE_JOB = (
+    "the spending limit is agreed for one job, never saved: the settings file never keeps "
+    "it (#1650)"
+)
+WHY_AI_LIMIT_NOT_RECORDED = (
+    "the limit decides how much is asked, not how a spot reads: the report and the job "
+    "record leave it out, and it is not in the made-with hash (#1650)"
+)
+WHY_AI_LIMIT_ON_THE_BOARD = (
+    "Resume and Make it again send it back; named only when the switch is on and a limit "
+    "is set, so a job without the AI chooser reads as before (#1650)"
+)
+WHY_NO_AI_FLAG_YET = "ticket cli: the command line gets --ai, --ai-model and --ai-limit there"
 
 SETTINGS: dict[str, Setting] = {
     "language": Setting(
@@ -194,6 +229,47 @@ SETTINGS: dict[str, Setting] = {
         commands=SCRIPT_AND_CONVERT,
         why={RECORD: WHY_NO_FOLDER_IN_THE_REPORT},
     ),
+    "ai": Setting(
+        other=True,
+        written=True,
+        saved=WHEN_ON,
+        record=WHEN_ON,
+        board=WHEN_ON,
+        flags=(),
+        commands=(),
+        why={SAVED: WHY_AI_WHEN_ON, RECORD: WHY_AI_WHEN_ON, BOARD: WHY_AI_WHEN_ON},
+        why_no_flag=WHY_NO_AI_FLAG_YET,
+    ),
+    "ai_model": Setting(
+        other=CHEAPER_MODEL,
+        written=CHEAPER_MODEL,
+        saved=WHEN_CHANGED,
+        record=WHEN_AI,
+        board=WHEN_AI,
+        flags=(),
+        commands=(),
+        why={
+            SAVED: WHY_AI_MODEL_SAVED_WHEN_CHANGED,
+            RECORD: WHY_AI_MODEL_WITH_THE_SWITCH,
+            BOARD: WHY_AI_MODEL_WITH_THE_SWITCH,
+        },
+        why_no_flag=WHY_NO_AI_FLAG_YET,
+    ),
+    "ai_limit": Setting(
+        other=0.5,
+        written=0.5,
+        saved=NEVER,
+        record=NEVER,
+        board=WHEN_AI_AND_SET,
+        flags=(),
+        commands=(),
+        why={
+            SAVED: WHY_AI_LIMIT_ONE_JOB,
+            RECORD: WHY_AI_LIMIT_NOT_RECORDED,
+            BOARD: WHY_AI_LIMIT_ON_THE_BOARD,
+        },
+        why_no_flag=WHY_NO_AI_FLAG_YET,
+    ),
 }
 
 # more flags of a setting than the one in its row: (setting, arguments, the value chosen)
@@ -214,9 +290,30 @@ SAVED_KEYS = [
     "letter_pace",
     "subtitles",
     "output_folder",
+    "ai",
+    "ai_model",
 ]
-SAVED_KEYS_OF_THE_DEFAULTS = SAVED_KEYS
-RECORD_KEYS = ["language", "switched_off", "chapters", "voice", "speed", "letter_pace", "plugins"]
+SAVED_KEYS_OF_THE_DEFAULTS = [
+    "version",
+    "language",
+    "switched_off",
+    "voice",
+    "speed",
+    "letter_pace",
+    "subtitles",
+    "output_folder",
+]
+RECORD_KEYS = [
+    "language",
+    "switched_off",
+    "chapters",
+    "voice",
+    "speed",
+    "letter_pace",
+    "plugins",
+    "ai",
+    "ai_model",
+]
 RECORD_KEYS_OF_THE_DEFAULTS = [
     "language",
     "switched_off",
@@ -235,6 +332,9 @@ BOARD_KEYS = [
     "subtitles",
     "output_folder",
     "plugins",
+    "ai",
+    "ai_model",
+    "ai_limit",
 ]
 BOARD_KEYS_OF_THE_DEFAULTS = [
     "language",
@@ -256,8 +356,12 @@ def in_form(form: str, settings: JobSettings) -> set[str]:
     named = set()
     for name, setting in SETTINGS.items():
         kept = setting.kept(form)
-        if kept is ALWAYS or (
-            kept is WHEN_OFF and getattr(settings, name) != getattr(DEFAULTS, name)
+        changed = getattr(settings, name) != getattr(DEFAULTS, name)
+        if (
+            kept is ALWAYS
+            or (kept in (WHEN_OFF, WHEN_ON, WHEN_CHANGED) and changed)
+            or (kept is WHEN_AI and settings.ai)
+            or (kept is WHEN_AI_AND_SET and settings.ai and changed)
         ):
             named.add(name)
     return named
@@ -347,6 +451,64 @@ def test_the_settings_file_brings_back_every_saved_setting_byte_for_byte(tmp_pat
     assert again.read_bytes() == file.read_bytes()
 
 
+# the settings file of the defaults, as every version before the AI switch wrote it (#1650)
+DEFAULTS_FILE = """{
+  "version": 1,
+  "language": "",
+  "switched_off": [
+    "footnote-texts"
+  ],
+  "voice": "",
+  "speed": 1.0,
+  "letter_pace": "normal",
+  "subtitles": false,
+  "output_folder": null
+}
+"""
+AI_LINES = {
+    "defaults": "",
+    "on": ',\n  "ai": true',
+    "on-cheaper": f',\n  "ai": true,\n  "ai_model": "{CHEAPER_MODEL}"',
+    "off-cheaper": f',\n  "ai_model": "{CHEAPER_MODEL}"',
+}
+
+
+@pytest.mark.parametrize(
+    ("settings", "lines"),
+    [
+        (DEFAULTS, "defaults"),
+        (JobSettings(ai=True), "on"),
+        (JobSettings(ai=True, ai_model=CHEAPER_MODEL), "on-cheaper"),
+        (JobSettings(ai_model=CHEAPER_MODEL), "off-cheaper"),
+    ],
+    ids=list(AI_LINES),
+)
+def test_the_settings_file_with_the_ai_switch_reads_as_before_plus_its_own_lines(
+    tmp_path: Path, settings: JobSettings, lines: str
+) -> None:
+    file, again = tmp_path / "settings.json", tmp_path / "again.json"
+    save_settings(settings, file)
+    expected = DEFAULTS_FILE.replace("null\n}", "null" + AI_LINES[lines] + "\n}")
+    assert file.read_text(encoding="utf-8") == expected
+    loaded, warnings = load_settings(file)
+    assert (loaded, warnings) == (settings, [])
+    save_settings(loaded, again)
+    assert again.read_bytes() == file.read_bytes()
+
+
+def test_the_default_model_is_named_in_a_record_only_with_the_switch(tmp_path: Path) -> None:
+    on = JobSettings(ai=True)
+    assert on.ai_model == DEFAULT_MODEL == "claude-opus-5-5"
+    assert list(record_form(on)) == [*RECORD_KEYS_OF_THE_DEFAULTS, "ai", "ai_model"]
+    assert record_form(on)["ai_model"] == DEFAULT_MODEL
+    assert list(board_form(on)) == [*BOARD_KEYS_OF_THE_DEFAULTS, "ai", "ai_model"]
+    # a model or a limit chosen while the switch is off is in no record and not on the board
+    off = JobSettings(ai_model=CHEAPER_MODEL, ai_limit=0.5)
+    assert record_form(off) == record_form(DEFAULTS)
+    assert board_form(off) == board_form(DEFAULTS)
+    assert board_form(replace(on, ai_limit="proposed"))["ai_limit"] == "proposed"
+
+
 # ---- the form of the report and the job record ----------------------------------------------
 
 
@@ -428,7 +590,8 @@ def test_the_board_form_and_the_settings_a_job_of_the_api_is_given(
 # A job that chooses nothing is given the saved settings, the ones never saved at their
 # defaults: an overlay that ignores a saved value, or a flag whose default is a value
 # instead of "not given", fails here.
-SAVED_OTHER = replace(OTHER, chapters=None, plugins=True)
+SAVED_OTHER = replace(OTHER, chapters=None, plugins=True, ai_limit=None)
+BOARD_KEYS_OF_THE_SAVED = [*BOARD_KEYS_OF_THE_DEFAULTS, "ai", "ai_model"]
 
 
 def test_a_job_of_the_api_that_chooses_nothing_keeps_every_saved_setting(tmp_path: Path) -> None:
@@ -441,7 +604,7 @@ def test_a_job_of_the_api_that_chooses_nothing_keeps_every_saved_setting(tmp_pat
     assert response.status_code == 202, response.text
     job = response.json()
     board = job["settings"]
-    assert list(board) == BOARD_KEYS_OF_THE_DEFAULTS
+    assert list(board) == BOARD_KEYS_OF_THE_SAVED
     assert board == {**{name: SETTINGS[name].written for name in board}, "chapters": None}
     wait(client, job["id"])
     # a script job of the interface writes into the document's own folder; the board shows

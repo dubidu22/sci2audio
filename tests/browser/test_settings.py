@@ -4,11 +4,16 @@ other settings; a bad folder explained; axe in English and German."""
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 from playwright.sync_api import Page, expect
 from test_keyboard import press_on, tab_to
+from web_helpers import paper_bytes
 
-from conftest import Live, at_rest, check_axe, saving
+from conftest import Live, at_rest, check_axe, saving, settled
 from sci2audio.app import JobSettings, load_settings, save_settings
+from sci2audio.app.cost import CHEAPER_MODEL
 from sci2audio.textprep import Category
 from sci2audio.web.i18n import ANNOUNCE_COOKIE, COOKIE, KEYS_COOKIE, THEME_COOKIE
 
@@ -84,6 +89,41 @@ def test_the_defaults_are_saved_and_every_other_setting_is_kept(
     page.reload()
     expect(page.get_by_label("Audiobook folder")).to_have_value(str(folder))
     check_axe(page, "settings after saving")
+
+
+def test_making_an_audiobook_keeps_the_saved_settings_its_page_does_not_show(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#1650: the page remembers its choices with every saved setting in the body, so one it
+    has no control for (the AI switch and its model) must come from the saved settings."""
+    page = signed_in
+    live.install_voice()
+    save_settings(JobSettings(ai=True, ai_model=CHEAPER_MODEL), live.config.config_file)
+    pdf = tmp_path / "paper.pdf"
+    pdf.write_bytes(paper_bytes())
+    page.set_input_files("#file", files=[str(pdf)])
+    page.get_by_role("button", name="Open and analyse").click()
+    page.wait_for_url(re.compile(r"/documents/[0-9a-f]{16}"))
+    expect(page.locator("#summary")).to_be_visible()
+    settled(page)
+    page.get_by_role("checkbox", name="Also write subtitles (SRT and WebVTT)").check()
+    page.get_by_role("button", name="Make the audiobook").click()
+    expect(page.locator("#result")).to_have_text("Your audiobook is ready")
+    saved, warnings = load_settings(live.config.config_file)
+    assert warnings == []
+    assert saved.subtitles is True  # the page's own choice is remembered (D-246)
+    assert (saved.ai, saved.ai_model) == (True, CHEAPER_MODEL)
+
+
+def test_saving_the_defaults_keeps_the_ai_switch_and_its_model(signed_in: Page, live: Live) -> None:
+    page = signed_in
+    save_settings(JobSettings(ai=True, ai_model=CHEAPER_MODEL), live.config.config_file)
+    page.goto(live.url + "/settings")
+    page.get_by_label("Audiobook folder").fill(str(live.config.output_folder.parent / "Books"))
+    press_on(page, "Save the defaults")
+    expect(page.locator("#message")).to_have_text("Saved. New audiobooks use these defaults.")
+    saved, _ = load_settings(live.config.config_file)
+    assert (saved.ai, saved.ai_model) == (True, CHEAPER_MODEL)
 
 
 def test_a_folder_that_is_no_full_path_is_explained(signed_in: Page, live: Live) -> None:

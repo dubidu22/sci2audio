@@ -21,6 +21,7 @@ from sci2audio.app import (
     kept_settings_or_own,
 )
 from sci2audio.app.audio import JOB_OUTPUT
+from sci2audio.app.cost import CHEAPER_MODEL, DEFAULT_MODEL
 from sci2audio.app.playable import (
     RECORD,
     ChapterRecord,
@@ -155,6 +156,26 @@ def test_a_runs_made_with_record_is_what_its_chapters_record_keeps() -> None:
     assert run.key == MADE_SHA256
 
 
+def test_a_run_with_the_ai_switch_on_is_made_with_other_settings() -> None:
+    voice = FakeVoice().source()
+
+    def run(settings: JobSettings) -> MadeWith:
+        return MadeWith.for_run(settings, voice, "af_heart", JOB_OUTPUT, book())
+
+    # a model or a limit chosen while the switch is off changes nothing (#1650)
+    off = run(JobSettings(ai_model=CHEAPER_MODEL, ai_limit=0.5))
+    assert (off.raw, off.key) == (MADE, MADE_SHA256)
+    on = run(JobSettings(ai=True))
+    assert on.raw == {
+        **MADE,
+        "settings": {**MADE["settings"], "ai": True, "ai_model": DEFAULT_MODEL},
+    }
+    assert on.key != MADE_SHA256
+    # the limit is how much is asked, not what the chapters are made with
+    assert run(JobSettings(ai=True, ai_limit=0.5)).key == on.key
+    assert run(JobSettings(ai=True, ai_model=CHEAPER_MODEL)).key not in (on.key, MADE_SHA256)
+
+
 def test_a_runs_made_with_record_keeps_the_version_of_its_own_voice() -> None:
     voice = replace(FakeVoice().source(), versions={"af_heart": "fake-1-heart"})
     run = MadeWith.for_run(JobSettings(), voice, "af_heart", JOB_OUTPUT, book())
@@ -208,6 +229,31 @@ def test_a_record_without_the_plugins_field_keeps_them_on() -> None:
     kept, _ = MadeWith(made()).kept_settings(replace(ASKED, plugins=False))
     assert kept.plugins is True
     assert MadeWith(made()).kept_or_own(replace(ASKED, plugins=False)).plugins is True
+
+
+def test_a_record_without_the_ai_fields_keeps_the_switch_off() -> None:
+    asked = replace(ASKED, ai=True, ai_model=CHEAPER_MODEL, ai_limit=0.5)
+    kept, _ = MadeWith(made()).kept_settings(asked)
+    # the limit is the job's, like the chapters and the folder
+    assert (kept.ai, kept.ai_model, kept.ai_limit) == (False, DEFAULT_MODEL, 0.5)
+    loose = MadeWith(made()).kept_or_own(asked)
+    assert (loose.ai, loose.ai_model, loose.ai_limit) == (False, DEFAULT_MODEL, 0.5)
+
+
+def test_a_record_made_with_the_ai_switch_keeps_it_and_its_model() -> None:
+    raw = made(lambda data: data["settings"].update(ai=True, ai_model=CHEAPER_MODEL))
+    kept, _ = MadeWith(raw).kept_settings(ASKED)
+    assert (kept.ai, kept.ai_model, kept.ai_limit) == (True, CHEAPER_MODEL, None)
+    loose = MadeWith(raw).kept_or_own(ASKED)
+    assert (loose.ai, loose.ai_model) == (True, CHEAPER_MODEL)
+
+
+def test_a_record_naming_a_model_this_version_has_no_price_for_is_not_read() -> None:
+    raw = made(lambda data: data["settings"].update(ai=True, ai_model="claude-later"))
+    with pytest.raises(OutputExistsError) as raised:
+        MadeWith(raw).kept_settings(ASKED)
+    assert str(raised.value) == UNREADABLE_SETTINGS
+    assert MadeWith(raw).kept_or_own(ASKED) == ASKED
 
 
 def test_a_version_1_record_refuses_the_kept_settings_as_made_by_an_earlier_version() -> None:

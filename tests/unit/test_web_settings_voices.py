@@ -57,6 +57,8 @@ def test_settings_start_from_the_defaults_with_every_choice(server: tuple[FastAP
         "letter_pace": "normal",
         "subtitles": False,
         "output_folder": None,
+        "ai": False,
+        "ai_model": "claude-opus-5-5",
     }
     assert data["warnings"] == []
     assert [c["id"] for c in data["categories"]] == [str(c) for c in Category]
@@ -88,6 +90,8 @@ def test_settings_are_saved_to_the_settings_file(server: tuple[FastAPI, Any]) ->
         "letter_pace": "slower",
         "subtitles": True,
         "output_folder": folder,
+        "ai": True,
+        "ai_model": "claude-haiku-5-5",
     }
     response = client.put("/api/v1/settings", json=chosen)
     assert response.status_code == 200
@@ -97,6 +101,7 @@ def test_settings_are_saved_to_the_settings_file(server: tuple[FastAPI, Any]) ->
     assert saved["letter_pace"] == "slower"
     assert saved["subtitles"] is True
     assert saved["output_folder"] == folder
+    assert (saved["ai"], saved["ai_model"]) == (True, "claude-haiku-5-5")
     assert client.get("/api/v1/settings").json()["settings"] == response.json()
 
 
@@ -126,6 +131,11 @@ def test_a_broken_settings_file_is_reported_not_fatal(server: tuple[FastAPI, Any
         {"output_folder": "relative"},
         {"output_folder": "/books\u0000/x"},
         {"chapters": [1]},  # not a kept setting
+        {"ai": 1},  # strict: only true or false
+        {"ai": "on"},
+        {"ai_model": "gpt"},
+        {"ai_model": None},
+        {"ai_limit": 0.5},  # one job's, not a kept setting
         {"unknown": True},
     ],
 )
@@ -174,6 +184,8 @@ SETTINGS = st.fixed_dictionaries(
         "speed": st.floats(0.0, 3.0) | st.integers(-1, 3),
         "letter_pace": st.sampled_from(["normal", "slower", "slowest", "fast", ""]),
         "subtitles": st.booleans() | st.sampled_from([0, 1, "true", None]),
+        "ai": st.booleans() | st.sampled_from([0, 1, "true", None]),
+        "ai_model": st.sampled_from(["claude-opus-5-5", "claude-haiku-5-5", "gpt", "", None]),
         "output_folder": st.none()
         | st.sampled_from(["/books", "books", "", "/a\u0000b"])
         | st.text(max_size=8).map(lambda text: "/" + text),
