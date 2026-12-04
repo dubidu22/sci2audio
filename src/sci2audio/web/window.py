@@ -180,7 +180,10 @@ def on_main_thread(call: Callable[..., Any], *args: Any) -> None:
     its own with (PyObjC's AppHelper, which the engine brings: no dependency of our own)."""
     from webview.platforms import cocoa  # pyright: ignore[reportMissingImports]
 
-    cocoa.AppHelper.callAfter(call, *args)
+    helper = getattr(cocoa, "AppHelper", None)  # imported there, not exported
+    if helper is None:
+        raise RuntimeError("pywebview's Cocoa engine brought no AppHelper")
+    helper.callAfter(call, *args)
 
 
 def watch_quit(finish: Callable[[], None]) -> None:
