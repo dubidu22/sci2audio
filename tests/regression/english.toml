@@ -6124,6 +6124,14 @@ blocks = [{ kind = "paragraph", text = "We train a Multi-Layer Perceptron (MLP).
 expected = ["We train a Multi-Layer Perceptron (MLP). The MLP has two layers."]
 
 [[case]]
+id = "acronyms-a-use-that-starts-a-sentence-is-said-with-a-capital"
+audit = 0
+issue = 1701
+goal = "The long form as printed, with a capital where the use starts a sentence, so the cutter still ends the sentence before it; inside a sentence it keeps its small letter."
+blocks = [{ kind = "paragraph", text = "We use pre-trained language models (PLMs) (Devlin et al., 2019). PLMs are new, and the PLMs are many." }]
+expected = ["We use pre-trained language models, abbreviated as PLMs. Pre-trained language models are new, and the pre-trained language models are many."]
+
+[[case]]
 id = "units-a-letter-after-a-reference-number-is-no-unit"
 audit = 0
 issue = 405

@@ -29,7 +29,8 @@ after the definition: glued to no letter, digit, hyphen, slash or apostrophe, an
 "a" or "an", which would need the other article before the long form. Plurals, possessives,
 compounds and the article are #1702's; until then they are read as printed. The long form is
 said as the other inline steps read it at the definition (`readings.read_in_place`), in its
-printed case, so a second run finds the words the first run wrote and no bracket: it
+printed case (with a capital where the use starts a sentence, so the cutter still finds the
+sentence there), so a second run finds the words the first run wrote and no bracket: it
 proposes nothing (D-577).
 """
 
@@ -43,6 +44,7 @@ from sci2audio.core import Document, Edit, EditKind, Span
 from sci2audio.textprep.readings import Reading, inline_code_in, read_in_place, second_run
 from sci2audio.textprep.references import listed_blocks
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
+from sci2audio.textprep.utterances import sentence_starts
 
 # words a long form may hold that give the short form no letter, by language
 SMALL_WORDS = {"en": frozenset({"of", "and", "for", "the", "in"})}
@@ -316,6 +318,7 @@ def _found(
         else:
             edits.append(Edit(close, EditKind.REMOVE, reason, AcronymStep.id))
     taken = [(found.bracket, found.rest) for found in definitions]
+    starts: frozenset[int] | None = None
     for form, (long, begin) in known.items():
         reason = f'"{form}" is said in full, as the paper defines it: "{long}"'
         for use in _uses(form).finditer(text, begin):
@@ -323,7 +326,11 @@ def _found(
                 continue
             if _ARTICLE_BEFORE.search(text, max(0, use.start() - 4), use.start()):
                 continue
-            edits.append(_replace(index, use.start(), use.end(), long, reason))
+            if starts is None:
+                starts = sentence_starts(text, language)
+            # the cutter takes a small letter after a full stop for no sentence's start
+            said = long[:1].upper() + long[1:] if use.start() in starts else long
+            edits.append(_replace(index, use.start(), use.end(), said, reason))
             taken.append(use.span())
     yield from sorted(edits, key=lambda edit: edit.span.start)
 

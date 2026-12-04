@@ -413,6 +413,20 @@ def sentence_end(
     return _past_removed(run.end_of(last - 1), gaps)
 
 
+def sentence_starts(text: str, language: str) -> frozenset[int]:
+    """Where each sentence of a block's text starts, past the white space before it, by the
+    cutter's own sentence rule (as `sentence_end`): a step that writes words at a sentence's
+    start writes them so the cutter still finds it there (#1701)."""
+    if not text.strip():
+        return frozenset()
+    run = _Run(0, text, ((0, ScriptPiece(text, Span(0, 0, len(text)))),), (True,))
+    abbreviations = ABBREVIATIONS.get(language.split("-", 1)[0].lower(), frozenset())
+    return frozenset(
+        start + len(text[start:end]) - len(text[start:end].lstrip())
+        for start, end in _sentences(run, abbreviations, language)
+    )
+
+
 def _past_removed(position: int, gaps: Sequence[tuple[int, int]]) -> int:
     """`position`, moved past removed ranges that start right there."""
     for start, end in gaps:

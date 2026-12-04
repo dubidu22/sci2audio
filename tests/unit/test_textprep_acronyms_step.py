@@ -16,6 +16,7 @@ from sci2audio.testing.regression import render
 from sci2audio.textprep import (
     DEFAULT_SWITCHED_OFF,
     TEXT_STEP_API,
+    cut_utterances,
     registry,
     run_steps,
     spoken_text,
@@ -114,7 +115,7 @@ def test_each_edit_s_span_is_the_printed_bracket_or_the_printed_short_form() -> 
         (
             "We use recurrent neural network grammars (RNNGs; Dyer et al., 2016; Kuncoro et "
             "al., 2017) here. RNNGs are slow.",
-            "We use recurrent neural network grammars, abbreviated as RNNGs, here. recurrent "
+            "We use recurrent neural network grammars, abbreviated as RNNGs, here. Recurrent "
             "neural network grammars are slow.",
         ),
         # ... or with words, which stay, the bracket's signs said as commas
@@ -341,3 +342,37 @@ def test_a_second_run_over_the_script_reads_the_same(texts: list[str]) -> None:
     first = run_steps(document, context, strict=True)
     second = run_steps(rebuilt_from_script(document, first.script()), context, strict=True)
     assert spoken_text(second.script()) == spoken_text(first.script())
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        (
+            "We use pre-trained language models (PLMs) (Devlin et al., 2019). PLMs are new.",
+            "We use pre-trained language models, abbreviated as PLMs. Pre-trained language "
+            "models are new.",
+        ),
+        # inside a sentence and after an abbreviation's full stop, the case as printed
+        (
+            "We use pre-trained language models (PLMs), e.g. PLMs and the PLMs here.",
+            "We use pre-trained language models, abbreviated as PLMs, for example pre-trained "
+            "language models and the pre-trained language models here.",
+        ),
+    ],
+)
+def test_a_use_that_starts_a_sentence_is_said_with_a_capital(printed: str, said: str) -> None:
+    """The long form as printed, but a capital where the use starts a sentence: the cutter
+    takes a small letter after a full stop for no sentence start (#1701)."""
+    assert read(printed) == said
+
+
+def test_a_use_that_starts_a_sentence_starts_an_utterance() -> None:
+    document = make_document(
+        [(BlockKind.PARAGRAPH, "We use pre-trained language models (PLMs). PLMs are new.")]
+    )
+    run = run_steps(document, StepContext("en"), strict=True)
+    said = [utterance.text for utterance in cut_utterances(document, run.script())]
+    assert said == [
+        "We use pre-trained language models, abbreviated as PLMs.",
+        "Pre-trained language models are new.",
+    ]
