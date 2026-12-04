@@ -109,12 +109,13 @@ def _hearings(
     at = 0
     events: list[tuple[int, str, int | None]] = []
     bridges: list[tuple[int, str]] = []  # where each definition's bridge is, and its term
-    block = None
+    last = None
     for piece in pieces:
-        if run.read_at(piece.span.block) not in chapter:
+        block = piece.span.block
+        if run.read_at(block) not in chapter:
             continue
-        if piece.span.block != block:  # a long form is counted inside one block only
-            block = piece.span.block
+        if block != last:  # a long form is counted inside one block only
+            last = block
             text.append(_GAP)
             at += 1
         mine = found.get(piece.span)
