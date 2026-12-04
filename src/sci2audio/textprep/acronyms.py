@@ -29,9 +29,10 @@ after the definition: glued to no letter, digit, hyphen, slash or apostrophe, an
 "a" or "an", which would need the other article before the long form. Plurals, possessives,
 compounds and the article are #1702's; until then they are read as printed. The long form is
 said as the other inline steps read it at the definition (`readings.read_in_place`), in its
-printed case (with a capital where the use starts a sentence, so the cutter still finds the
-sentence there), so a second run finds the words the first run wrote and no bracket: it
-proposes nothing (D-577).
+printed case, so a second run finds the words the first run wrote and no bracket: it
+proposes nothing (D-577). Only a capital the long form has from the start of its sentence is
+said small inside a sentence, and a use that starts a sentence is said with a capital, so the
+cutter still finds the sentence there.
 """
 
 from __future__ import annotations
@@ -222,15 +223,21 @@ class AcronymStep(TextStep):
         code = inline_code_in(document)
         defined: list[tuple[int, Definition]] = []
         printed: dict[tuple[int, int], tuple[int, int]] = {}  # of each long form
+        opening: set[tuple[int, int]] = set()  # the long forms that start a sentence
         for view in views:
             if "(" not in view.block.text:
                 continue
+            starts: frozenset[int] | None = None
             for found in find_definitions(view.read, language):
                 start, end = view.printed_span(found.start, found.end)
                 if any(low < end and start < high for low, high in code.get(view.index, ())):
                     continue
                 defined.append((view.index, found))
                 printed[view.index, found.bracket] = view.printed_span(found.start, found.bracket)
+                if starts is None:
+                    starts = sentence_starts(view.read, language)
+                if found.start in starts:
+                    opening.add((view.index, found.bracket))
         terms = _terms(defined)
         if not terms:
             # no use to say in full: the bridges alone, which need no long form
@@ -246,7 +253,10 @@ class AcronymStep(TextStep):
             for block, found in terms.values()
         ]
         said = read_in_place(document, context, wanted, without=self.id)
-        longs = {form: " ".join(long.split()) for form, long in zip(terms, said, strict=True)}
+        longs = {
+            form: _inside_a_sentence(long, (block, found.bracket) in opening)
+            for (form, (block, found)), long in zip(terms.items(), said, strict=True)
+        }
         edits = []
         for view in views:
             known = {
@@ -296,8 +306,9 @@ def _found(
         return
     definitions = find_definitions(text, language) if "(" in text else []
     if known is None:
+        opening = sentence_starts(text, language) if definitions else frozenset()
         known = {
-            form: (found.long, found.end)
+            form: (_inside_a_sentence(found.long, found.start in opening), found.end)
             for form, (_, found) in _terms([(0, found) for found in definitions]).items()
         }
     edits = []
@@ -333,6 +344,18 @@ def _found(
             edits.append(_replace(index, use.start(), use.end(), said, reason))
             taken.append(use.span())
     yield from sorted(edits, key=lambda edit: edit.span.start)
+
+
+def _inside_a_sentence(long: str, opens: bool) -> str:
+    """A long form as said inside a sentence, its white space collapsed. One printed at a
+    sentence's start (`opens`) has its first letter small where that capital is the
+    sentence's alone ("Natural language understanding (NLU)"); a capital on a later word or
+    inside the first ("Hidden Markov Models", "RoBERTa models") is the term's own and stays."""
+    long = " ".join(long.split())
+    first, *rest = re.split(r"[\s\-\u2010]+", long)
+    if not opens or first[1:] != first[1:].lower() or any(word[:1].isupper() for word in rest):
+        return long
+    return long[:1].lower() + long[1:]
 
 
 def _replace(index: int, start: int, end: int, said: str, reason: str) -> Edit:

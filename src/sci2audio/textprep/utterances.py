@@ -888,6 +888,11 @@ def _outside_replacement(run: _Run, start: int, cut: int, counts: list[int], max
     if inside is None:
         return cut
     before, after = inside
+    # a replacement that opens with a clause mark of its own (the bridge ", abbreviated as
+    # MLP,") keeps a cut right after it: a second run cuts the plain words there, and a cut
+    # moved before the mark would start the next utterance with it (#1701)
+    if cut == before + 1 and run.text[before] in ",;:":
+        return cut
     if before > start and counts[before - start] > 0:
         return before
     if after - start < len(counts) and counts[after - start] <= max_chars:

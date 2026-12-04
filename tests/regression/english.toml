@@ -6132,6 +6132,33 @@ blocks = [{ kind = "paragraph", text = "We use pre-trained language models (PLMs
 expected = ["We use pre-trained language models, abbreviated as PLMs. Pre-trained language models are new, and the pre-trained language models are many."]
 
 [[case]]
+id = "acronyms-a-term-defined-at-a-sentence-s-start-is-said-small-inside-one"
+audit = 0
+issue = 1701
+goal = "A capital the long form has only from the sentence's start is said small inside a later sentence and as a capital at the start of one; a capital on a later word is the term's own."
+blocks = [{ kind = "paragraph", text = "Natural language understanding (NLU) is old. Work on NLU is new. NLU is here. Hidden Markov Models (HMMs) are old. We use HMMs." }]
+expected = ["Natural language understanding, abbreviated as NLU, is old. Work on natural language understanding is new. Natural language understanding is here. Hidden Markov Models, abbreviated as HMMs, are old. We use Hidden Markov Models."]
+
+[[case]]
+id = "acronyms-a-long-sentence-is-cut-after-the-bridge-s-comma"
+audit = 0
+issue = 1701
+goal = "A sentence too long for one utterance is cut after the bridge's own comma, as a second run cuts the plain words, and no utterance starts with a comma."
+blocks = [
+    { kind = "paragraph", text = "Work on natural language understanding (NLU) is old." },
+    { kind = "paragraph", text = "To address these problems and encourage research to develop NLU technologies in the privacy policy domain, we introduce the Privacy Policy Language Understanding Evaluation (PLUE) benchmark, to evaluate the privacy policy language understanding across six tasks, including text classification, question answering, semantic parsing, and named-entity recognition." },
+]
+expected = [
+    "Work on natural language understanding, abbreviated as NLU, is old.",
+    "To address these problems and encourage research to develop natural language understanding technologies in the privacy policy domain, we introduce the Privacy Policy Language Understanding Evaluation, abbreviated as PLUE, benchmark, to evaluate the privacy policy language understanding across six tasks, including text classification, question answering, semantic parsing, and named-entity recognition.",
+]
+utterances = [
+    "Work on natural language understanding, abbreviated as NLU, is old.",
+    "To address these problems and encourage research to develop natural language understanding technologies in the privacy policy domain, we introduce the Privacy Policy Language Understanding Evaluation,",
+    "abbreviated as PLUE, benchmark, to evaluate the privacy policy language understanding across six tasks, including text classification, question answering, semantic parsing, and named-entity recognition.",
+]
+
+[[case]]
 id = "units-a-letter-after-a-reference-number-is-no-unit"
 audit = 0
 issue = 405

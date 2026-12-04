@@ -376,3 +376,39 @@ def test_a_use_that_starts_a_sentence_starts_an_utterance() -> None:
         "We use pre-trained language models, abbreviated as PLMs.",
         "Pre-trained language models are new.",
     ]
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # the capital came from the sentence's start: the term is said small inside one
+        (
+            "Natural language understanding (NLU) is old. Work on NLU is new. NLU is here.",
+            "Natural language understanding, abbreviated as NLU, is old. Work on natural "
+            "language understanding is new. Natural language understanding is here.",
+        ),
+        (
+            "Pre-trained language models (PLMs) are large. We use PLMs.",
+            "Pre-trained language models, abbreviated as PLMs, are large. We use pre-trained "
+            "language models.",
+        ),
+        # a capital on a later word is the term's own: every capital stays
+        (
+            "Hidden Markov Models (HMMs) are old. We use HMMs.",
+            "Hidden Markov Models, abbreviated as HMMs, are old. We use Hidden Markov Models.",
+        ),
+        # inside a sentence the case is the printed one
+        (
+            "We use Natural language understanding (NLU). Work on NLU is new.",
+            "We use Natural language understanding, abbreviated as NLU. Work on Natural "
+            "language understanding is new.",
+        ),
+    ],
+)
+def test_a_definition_that_starts_a_sentence_gives_its_term_in_the_sentence_s_case(
+    printed: str, said: str
+) -> None:
+    assert read(printed) == said
+    assert [reading.words for reading in readings_of("acronyms", printed, "en")] == [
+        edit.replacement for edit in edits(printed)
+    ]
