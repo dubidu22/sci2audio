@@ -1390,9 +1390,63 @@ def test_the_smoke_tests_cover_every_system_and_every_check() -> None:
         "unins000.exe",
     ):
         assert step in job, step
-    # an elevated WebView2 ignores it on the hosted runners; the app never opens a port
+
+
+def test_on_windows_playwright_attaches_to_the_window_of_a_standard_user() -> None:
+    """#654: the hosted runner's own processes are elevated, and an elevated WebView2
+    ignores the debugging port, so the app is started as a standard user by a task."""
+    job = INSTALLERS[INSTALLERS.index("  smoke:") :]
+    step = job[job.index("Playwright in the installed app's window") :]
+    step = step[: step.index("      - name:")]
+    assert "if: runner.os == 'Windows'" in step
+    assert "shell: powershell" in step  # Windows PowerShell has the local-account commands
+    assert "scripts/window_as_user.ps1 start -App $env:APP -Port $port" in step
+    assert '$env:SCI2AUDIO_APP_CDP = "http://127.0.0.1:$port"' in step
+    assert "uv run pytest tests/browser/test_installed_window.py -p no:randomly -v" in step
+    # the app is stopped whatever the tests said: the uninstaller after it needs the files
+    assert step.index("finally") < step.index("scripts/window_as_user.ps1 stop")
+    assert job.index("window_as_user.ps1 stop") < job.index("unins000.exe")
+    # the debugging port is the test's, set for that one start; the app never opens one
     steps = "\n".join(line for line in job.splitlines() if not line.lstrip().startswith("#"))
     assert "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS" not in steps
+    app = (ROOT / "src" / "sci2audio" / "web" / "window.py").read_text(encoding="utf-8")
+    assert "remote-debugging-port" not in app
+
+
+def test_the_standard_user_gets_a_password_nobody_reads_and_a_task_without_elevation() -> None:
+    script = (ROOT / "scripts" / "window_as_user.ps1").read_text(encoding="utf-8")
+    code = "\n".join(line for line in script.splitlines() if not line.lstrip().startswith("#"))
+    # made in the step from the system's random numbers, masked before any use
+    assert "RandomNumberGenerator" in code
+    assert code.index('Write-Output "::add-mask::$password"') < code.index("New-LocalUser")
+    for line in code.splitlines():  # never printed, never written to a file
+        if "$password" in line and "add-mask" not in line:
+            assert not re.search(r"Write-|Out-File|Set-Content|Add-Content|echo ", line), line
+    assert "Add-LocalGroupMember -Group $users" in code  # S-1-5-32-545: a standard user
+    assert "S-1-5-32-544" not in code  # never an administrator
+    assert "-RunLevel Limited" in code
+    assert "-RunLevel Highest" not in code
+    assert "Register-ScheduledTask" in code
+    assert "Start-ScheduledTask" in code
+    # a task with a stored password logs on as a batch job, which the runner's policy grants
+    # administrators only: without the right the task never starts (0x80070569)
+    assert "SeBatchLogonRight" in code
+    grant = code.index('Grant-BatchLogon "$env:COMPUTERNAME\\$name"')
+    assert grant < code.index("Register-ScheduledTask -TaskName")
+    for done in ("Unregister-ScheduledTask", "Remove-LocalUser"):
+        assert done in code, done
+
+
+def test_the_window_step_reads_the_engines_command_line() -> None:
+    """The proof that the engine took the switches (#654, #644): its own command line,
+    with the debugging port and with SmartScreen off, in a process that is not elevated."""
+    script = (ROOT / "scripts" / "window_as_user.ps1").read_text(encoding="utf-8")
+    assert "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=$Port" in script
+    assert "msedgewebview2.exe" in script
+    assert '"--remote-debugging-port=$Port"' in script
+    assert '"msSmartScreenProtection"' in script
+    assert "S-1-16-8192" in script  # Medium Mandatory Level
+    assert "GetOwner" in script
 
 
 def test_the_release_attests_every_file_it_publishes() -> None:
