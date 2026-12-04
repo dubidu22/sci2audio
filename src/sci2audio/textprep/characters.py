@@ -11,8 +11,9 @@ The step runs last among the inline steps (D-150): every other rule that rewrite
 text wins, and writes plain text itself.
 
 One mathematical letter stays as printed (#1087): a slanted one ("2 𝑚 + 1") that the units
-step would read as a unit once it is plain. Slanted, it is a variable to that step on every
-run; plain, a second run would read "2 metres + 1". The voices say it as its plain letter.
+step would read as a unit once it is plain, or as "times" ("1𝑥", #1730). Slanted, it is a
+variable to that step on every run; plain, a second run would read "2 metres + 1". The
+voices say it as its plain letter.
 So do the letters of the slanted alphabets among the letterlike symbols ("ℎ", the italic h)
 and a slanted letter after "per", "pro" or "je" ("per 𝑚", #1709).
 """
@@ -273,8 +274,9 @@ def _after_per(language: str) -> re.Pattern[str]:
 def _variables(text: str, language: str) -> frozenset[int]:
     """Where a slanted maths letter stands right after a number that the units step would
     read as a unit, or as the start of one, once it is plain ("2 𝑚 + 1", "5 𝑚²", "a 3-𝑚
-    pole"): a variable, which stays as printed so that a second run finds it slanted too
-    (#1087). A letter further into a unit is read plain ("5 𝐦/𝑠" is "5 metres/s").
+    pole"; "1𝑥", which it reads "times", #1730): a variable, which stays as printed so that
+    a second run finds it slanted too (#1087). A letter further into a unit is read plain
+    ("5 𝐦/𝑠" is "5 metres/s").
 
     Each letter is judged with the others still slanted, as the units step judges the one
     it has a doubt about (#1655), so a letter it asks about is always one of these."""
