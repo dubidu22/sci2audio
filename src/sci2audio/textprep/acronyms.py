@@ -54,7 +54,13 @@ from dataclasses import dataclass
 from functools import cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
-from sci2audio.textprep.readings import Reading, inline_code_in, read_in_place, second_run
+from sci2audio.textprep.readings import (
+    BlockView,
+    Reading,
+    inline_code_in,
+    read_in_place,
+    second_run,
+)
 from sci2audio.textprep.references import listed_blocks
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import sentence_starts
@@ -419,16 +425,54 @@ class AcronymStep(TextStep):
         language = context.language.split("-", 1)[0].lower()
         if language not in BRIDGES:
             return []
+        paper = _Paper.of(document, context, language)
+        firsts = _firsts(paper.defined)
+        shorts = frozenset(found.short for _, found in paper.defined)
+        terms = [
+            _term(found, long, language)
+            for (_, found), long in zip(firsts, paper.said(firsts), strict=True)
+        ]
+        listed = acronym_list(language)
+        respelled = [*listed.said, *(short for short in listed.spelled if short in shorts)]
+        edits = []
+        for view in paper.views:
+            text = view.block.text
+            if terms or "(" in text or any(short in text for short in respelled):
+                edits += view.edits(
+                    lambda read, at=view.index: _found(at, read, language, terms, shorts)
+                )
+        return edits
+
+
+_Spans = tuple[tuple[int, int], tuple[int, int], tuple[int, int]]
+
+
+@dataclass(frozen=True)
+class _Paper:
+    """The definitions the step finds in a document, read as a second run reads them, and
+    where each is printed: for the step's edits and for the glossary (#1705)."""
+
+    document: Document
+    context: StepContext
+    views: list[BlockView]
+    defined: list[tuple[int, Definition]]  # each definition, with its block, in text order
+    # of each definition, by its block and bracket: the long form as printed, the short form
+    # as printed, and the whole definition, each a (start, end) of the block's printed text
+    printed: dict[tuple[int, int], _Spans]
+    opening: frozenset[tuple[int, int]]  # the long forms that start a sentence
+
+    @classmethod
+    def of(cls, document: Document, context: StepContext, language: str) -> _Paper:
         listed = listed_blocks(document, context.language)
         views = [
             view
-            for view in second_run(self.id, document, context).blocks()
+            for view in second_run(AcronymStep.id, document, context).blocks()
             if view.index not in listed
         ]
         code = inline_code_in(document)
         defined: list[tuple[int, Definition]] = []
-        printed: dict[tuple[int, int], tuple[int, int]] = {}  # of each long form
-        opening: set[tuple[int, int]] = set()  # the long forms that start a sentence
+        printed: dict[tuple[int, int], _Spans] = {}
+        opening: set[tuple[int, int]] = set()
         for view in views:
             if "(" not in view.block.text:
                 continue
@@ -438,37 +482,88 @@ class AcronymStep(TextStep):
                 if any(low < end and start < high for low, high in code.get(view.index, ())):
                     continue
                 defined.append((view.index, found))
-                printed[view.index, found.bracket] = view.printed_span(*found.long_span)
+                printed[view.index, found.bracket] = (
+                    view.printed_span(*found.long_span),
+                    view.printed_span(*found.short_span),
+                    (start, end),
+                )
                 if found.short_first:
                     continue
                 if starts is None:
                     starts = sentence_starts(view.read, language)
                 if found.start in starts:
                     opening.add((view.index, found.bracket))
-        firsts = _firsts(defined)
-        shorts = frozenset(found.short for _, found in defined)
-        terms: list[_Term] = []
-        if firsts:
-            blocks = document.blocks
-            wanted = [
-                (blocks[block], blocks[block].text[slice(*printed[block, found.bracket])])
-                for block, found in firsts
-            ]
-            said = read_in_place(document, context, wanted, without=self.id)
-            terms = [
-                _term(found, _inside_a_sentence(long, (block, found.bracket) in opening), language)
-                for (block, found), long in zip(firsts, said, strict=True)
-            ]
-        listed = acronym_list(language)
-        respelled = [*listed.said, *(short for short in listed.spelled if short in shorts)]
-        edits = []
-        for view in views:
-            text = view.block.text
-            if terms or "(" in text or any(short in text for short in respelled):
-                edits += view.edits(
-                    lambda read, at=view.index: _found(at, read, language, terms, shorts)
-                )
-        return edits
+        return cls(document, context, views, defined, printed, frozenset(opening))
+
+    def long_form(self, block: int, found: Definition) -> str:
+        """A definition's long form as printed in its block."""
+        return self.document.blocks[block].text[slice(*self.printed[block, found.bracket][0])]
+
+    def said(self, firsts: Sequence[tuple[int, Definition]]) -> list[str]:
+        """Each definition's long form as the other inline steps read it where it is printed,
+        as said inside a sentence: what a use says in full."""
+        if not firsts:
+            return []
+        blocks = self.document.blocks
+        wanted = [(blocks[block], self.long_form(block, found)) for block, found in firsts]
+        said = read_in_place(self.document, self.context, wanted, without=AcronymStep.id)
+        return [
+            _inside_a_sentence(long, (block, found.bracket) in self.opening)
+            for (block, found), long in zip(firsts, said, strict=True)
+        ]
+
+
+@dataclass(frozen=True)
+class DefinedTerm:
+    """A term the paper defines, as the glossary names it (#1705): one per short form and
+    long form, at its first definition with that long form."""
+
+    short: str  # without a plural "s"
+    said: str  # the long form as said inside a sentence, in the number it is defined in
+    printed: str  # the long form as printed at the first definition, white space collapsed
+    singular: str | None  # as a use says it, where the step says it in full; else None
+    plural: str | None
+    first: Span  # the first definition: from what comes first to after the bracket
+    definitions: tuple[Span, ...]  # the short form as printed in each of its definitions
+    in_full: bool  # False for a short form defined with two long forms: no use is said in full
+
+
+def defined_terms(document: Document, context: StepContext) -> list[DefinedTerm]:
+    """The terms the paper defines, in the order of their first definitions: those the step
+    says in full, with the long forms it says, and those of a short form defined with two
+    long forms, which it introduces and never says in full (spec decision 7)."""
+    language = context.language.split("-", 1)[0].lower()
+    if language not in BRIDGES:
+        return []
+    paper = _Paper.of(document, context, language)
+    firsts = _firsts(paper.defined)
+    said = dict(zip(firsts, paper.said(firsts), strict=True))
+    groups: dict[tuple[str, str], list[tuple[int, Definition]]] = {}
+    for block, found in paper.defined:
+        groups.setdefault((found.short, found.key), []).append((block, found))
+    others = [group[0] for group in groups.values() if group[0] not in said]
+    said.update(zip(others, paper.said(others), strict=True))
+    out = []
+    for group in groups.values():
+        block, found = group[0]
+        long = said[block, found]
+        term = _term(found, long, language) if (block, found) in firsts else None
+        _, _, whole = paper.printed[block, found.bracket]
+        out.append(
+            DefinedTerm(
+                short=found.short,
+                said=_listed(long, language),
+                printed=" ".join(paper.long_form(block, found).split()),
+                singular=None if term is None else term.singular,
+                plural=None if term is None else term.plural,
+                first=Span(block, *whole),
+                definitions=tuple(
+                    Span(at, *paper.printed[at, each.bracket][1]) for at, each in group
+                ),
+                in_full=term is not None,
+            )
+        )
+    return out
 
 
 def find_readings(text: str, language: str) -> list[Reading]:

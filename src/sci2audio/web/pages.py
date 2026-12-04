@@ -15,7 +15,7 @@ import math
 import os
 import stat
 import unicodedata
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.resources import files
@@ -50,7 +50,13 @@ from sci2audio.app.settings import LETTER_PACES, MAX_SPEED, MIN_SPEED
 from sci2audio.app.updates import RELEASES_URL, Outcome, release_page
 from sci2audio.app.voice import primary_language
 from sci2audio.core import CaptureType, Document
-from sci2audio.textprep import DEFAULT_SWITCHED_OFF, PAUSE_MARK, Category
+from sci2audio.textprep import (
+    ACRONYM_FULL_USES,
+    ACRONYM_SCOPES,
+    DEFAULT_SWITCHED_OFF,
+    PAUSE_MARK,
+    Category,
+)
 from sci2audio.voices import (
     DEFAULT_VOICE,
     DEFAULT_VOICES,
@@ -69,6 +75,7 @@ from sci2audio.web.captures import CapturingOff, captures_or_off
 from sci2audio.web.config import UPLOAD_LIMIT, app_log_file
 from sci2audio.web.documents import StoredDocument, supported_suffixes
 from sci2audio.web.figures import source_matches
+from sci2audio.web.glossary import glossary_of, term_rows
 from sci2audio.web.i18n import (
     ANNOUNCE_COOKIE,
     COOKIE,
@@ -1382,10 +1389,17 @@ def _prepare(
     plugins = report_settings.get("plugins") is not False
     made_with_ai = _ai_choice(report_settings.get("ai"), report_settings.get("ai_model"))
     saved_ai = _ai_choice(saved.ai, saved.ai_model)
+    full_uses, scope = _acronym_choice(report_settings if report else None, saved)
     shown: dict[str, Any] = {
         "switched_off": sorted(switched_off),
         "chapters": chosen,
         "language": language,
+        # named only when not the defaults, as the records name them (#1703, #1706)
+        **(
+            {"acronym_full_uses": full_uses, "acronym_scope": scope}
+            if (full_uses, scope) != (_DEFAULTS.acronym_full_uses, _DEFAULTS.acronym_scope)
+            else {}
+        ),
         **({"plugins": plugins} if loaded else {}),
         **made_with_ai,
     }
@@ -1435,6 +1449,7 @@ def _prepare(
         kinds_empty=[view for view in kinds if not view.total],
         ai_decided=_decided_as_printed(report),
         kinds_empty_open=_fold_open(view for view in kinds if not view.total),
+        acronyms=_acronyms(s, found, chapters, full_uses, scope) if report else None,
         chapters=chapters,
         ordered_chapters=ordered,
         chosen_chapters=len(shown["chapters"]),
@@ -1473,6 +1488,72 @@ def _prepare(
         books=books,
         **extra,
     )
+
+
+_DEFAULTS = JobSettings()
+
+
+def _acronym_choice(
+    report_settings: Mapping[str, Any] | None, saved: JobSettings
+) -> tuple[int, str]:
+    """How often a defined term is said in full and where that is counted (#1703), as the
+    controls start (#1706): as the report on screen was made, which names them only when
+    not the defaults (D-245); before any report, as saved. A value no job takes (a report
+    edited by hand) counts as the default."""
+    if report_settings is None:
+        return saved.acronym_full_uses, saved.acronym_scope
+    uses = report_settings.get("acronym_full_uses", _DEFAULTS.acronym_full_uses)
+    scope = report_settings.get("acronym_scope", _DEFAULTS.acronym_scope)
+    if isinstance(uses, bool) or uses not in ACRONYM_FULL_USES:
+        uses = _DEFAULTS.acronym_full_uses
+    if scope not in ACRONYM_SCOPES:
+        scope = _DEFAULTS.acronym_scope
+    return int(uses), str(scope)
+
+
+def _acronyms(
+    s: Strings,
+    found: StoredDocument,
+    chapters: Sequence[Mapping[str, Any]],
+    full_uses: int,
+    scope: str,
+) -> dict[str, Any]:
+    """Prepare's acronym settings below the "Acronyms" switch (#1706, spec on #346, decision
+    14; design section 8): the explanation of the choice on screen and of every other, for
+    the page to show while the person chooses, the two controls, and the terms the last
+    analysis found (its `glossary.json`)."""
+    texts = {
+        f"{n} {where}": s(f"check.acronyms_explained.{where}", n=n)
+        for n in ACRONYM_FULL_USES
+        for where in ACRONYM_SCOPES
+    }
+    glossary = glossary_of(found.folder)
+    spans = []
+    for chapter in chapters:
+        blocks = chapter.get("blocks")
+        if (
+            isinstance(blocks, list)
+            and len(blocks) == 2
+            and all(isinstance(b, int) for b in blocks)
+        ):
+            spans.append((blocks[0], blocks[1], str(chapter.get("title", ""))))
+    return {
+        "explained": texts[f"{full_uses} {scope}"],
+        "texts": texts,
+        "uses": [
+            {
+                "value": n,
+                "label": s("check.acronym_full_uses_option", n=n),
+                "selected": n == full_uses,
+            }
+            for n in ACRONYM_FULL_USES
+        ],
+        "scopes": [
+            {"value": where, "label": s(f"check.acronym_scope_{where}"), "selected": where == scope}
+            for where in ACRONYM_SCOPES
+        ],
+        "terms": [] if glossary is None else term_rows(glossary, spans),
+    }
 
 
 def _ai_choice(on: Any, model: Any) -> dict[str, Any]:

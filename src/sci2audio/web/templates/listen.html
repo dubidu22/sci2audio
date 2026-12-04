@@ -4,6 +4,7 @@
 {% from "_keys.html" import key with context %}
 {% from "_speed.html" import speed_field with context %}
 {% from "_download.html" import book_box with context %}
+{% from "_glossary.html" import glossary_list with context %}
 {#- the document's title, as on Prepare, so the tab keeps its name between the two (#1613) #}
 {% block title %}{{ t('listen.title', name=head.title) }} · {{ t('common.app') }}{% endblock %}
 {% block scripts %}{% if view %}<script src="/static/player.js" defer></script>{% endif %}{% endblock %}
@@ -91,6 +92,9 @@
 <article class="sheet" aria-labelledby="listen-title">
   <span class="now-bar" id="now-bar" aria-hidden="true" hidden></span>
   <span class="capture-flags" id="capture-flags" aria-hidden="true"></span>
+  {#- what the paper defines a short form as, over the short form the pointer is on (#1706);
+      player.js fills it from the glossary panel's row of its term -#}
+  <div class="term-tip" id="term-tip" role="tooltip" hidden></div>
   <div class="sheet-top">
     <p class="ai-notice">{{ t('listen.ai_notice', voice=voice) }}</p>
     <button type="button" class="sm" id="focus-on"{% if keys %} aria-keyshortcuts="F"{% endif %} disabled>{{ icon('focus', 's') }}<span>{{ t('listen.focus') }}</span></button>
@@ -154,6 +158,19 @@
       </li>
     {% endfor %}
     </ul>
+    {#- the terms the paper defines (#1706), read-only, below the changes as on Prepare below
+        the Acronyms switch: the keyboard's way to what the tooltip over a short form shows,
+        since sentences are no tab stops (D-298). It holds no control, so it takes the focus
+        itself. Not a tab of its own: the tabs stay on one line (#889, #1000) -#}
+    <section class="glossary" id="glossary" aria-labelledby="glossary-heading" tabindex="0">
+      <h2 id="glossary-heading">{{ t('listen.glossary') }}</h2>
+      {%- if view.glossary %}
+      <p class="hint">{{ t('listen.glossary_hint') }}</p>
+      {{ glossary_list(view.glossary, view.language, 'glossary-term') }}
+      {%- else %}
+      <p class="hint" id="glossary-empty">{{ t('listen.glossary_none') }}</p>
+      {%- endif %}
+    </section>
   </div>
   <div class="context-body" role="tabpanel" id="panel-outline" aria-labelledby="tab-outline">
     <nav aria-labelledby="chapters-heading">

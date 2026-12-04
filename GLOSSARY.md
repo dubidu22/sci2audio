@@ -100,6 +100,10 @@ _Avoid_: acronym dictionary, glossary, meanings list
 A short form written with a dot between its letters ("W.E.I.R.D"), so the voice says its letters one by one; letter pace slows it like a spelled word (#1704).
 _Avoid_: respelling with periods, initialism
 
+**Paper's glossary**:
+The terms a paper defines, each with its long form as said and as printed, where it is first defined, and every use with what the listener hears there (`full`, `introduced`, `short`, `printed`, `not_read`); `glossary.json` in the working folder, written by the script job and replaced on every run (#1705). It holds only what the paper itself defines, never a meaning sci2audio supplies.
+_Avoid_: acronym list, dictionary, abbreviation table
+
 **Edition signal**:
 A bracketed pair of years, the later more than a year after the first ("(1988/2019)"), that shows a document cites two editions of a work; only then is a bare pair of pages ("(153/150)") a page reference (D-812).
 _Avoid_: reprint marker, edition hint
