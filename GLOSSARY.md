@@ -84,6 +84,14 @@ _Avoid_: removal, gap, cut
 The text steps run again over the listening script as if it were printed; a reading is stable when the second run speaks the same words.
 _Avoid_: idempotency run, re-run
 
+**Hearing**:
+One time a listener hears a term the paper defines in full: a use said in full, the definition with its bridge, or the long form written out in the text; counted in the order the chosen chapters are read, per chapter or over the audiobook (#1703).
+_Avoid_: mention, occurrence, expansion
+
+**Kept short**:
+What becomes of a use of a defined term once its hearings in the scope reach the number the job allows: read as printed, with its own status in the report (#1703).
+_Avoid_: collapsed, decayed, abbreviated
+
 **Edition signal**:
 A bracketed pair of years, the later more than a year after the first ("(1988/2019)"), that shows a document cites two editions of a work; only then is a bare pair of pages ("(153/150)") a page reference (D-812).
 _Avoid_: reprint marker, edition hint

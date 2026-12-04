@@ -55,6 +55,8 @@ def test_settings_start_from_the_defaults_with_every_choice(server: tuple[FastAP
         "voice": "",
         "speed": 1.0,
         "letter_pace": "normal",
+        "acronym_full_uses": 1,
+        "acronym_scope": "chapter",
         "subtitles": False,
         "output_folder": None,
         "ai": False,
@@ -88,6 +90,8 @@ def test_settings_are_saved_to_the_settings_file(server: tuple[FastAPI, Any]) ->
         "voice": "bm_george",
         "speed": 1.25,
         "letter_pace": "slower",
+        "acronym_full_uses": 2,
+        "acronym_scope": "audiobook",
         "subtitles": True,
         "output_folder": folder,
         "ai": True,
@@ -100,6 +104,7 @@ def test_settings_are_saved_to_the_settings_file(server: tuple[FastAPI, Any]) ->
     assert saved["voice"] == "bm_george"
     assert saved["letter_pace"] == "slower"
     assert saved["subtitles"] is True
+    assert (saved["acronym_full_uses"], saved["acronym_scope"]) == (2, "audiobook")
     assert saved["output_folder"] == folder
     assert (saved["ai"], saved["ai_model"]) == (True, "claude-haiku-5-5")
     assert client.get("/api/v1/settings").json()["settings"] == response.json()

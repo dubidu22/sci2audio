@@ -175,13 +175,15 @@
     'counts': dict({
       'abbreviations': dict({
         'applied': 10,
+        'kept_short': 0,
         'label': 'Abbreviations',
         'not_spoken': 0,
         'set_aside': 0,
         'switched_off': 0,
       }),
       'acronyms': dict({
-        'applied': 5,
+        'applied': 3,
+        'kept_short': 2,
         'label': 'Acronyms',
         'not_spoken': 0,
         'set_aside': 0,
@@ -189,6 +191,7 @@
       }),
       'characters': dict({
         'applied': 80,
+        'kept_short': 0,
         'label': 'Characters and hyphenation',
         'not_spoken': 0,
         'set_aside': 14,
@@ -196,6 +199,7 @@
       }),
       'citations': dict({
         'applied': 17,
+        'kept_short': 0,
         'label': 'Citations',
         'not_spoken': 0,
         'set_aside': 0,
@@ -203,6 +207,7 @@
       }),
       'code': dict({
         'applied': 0,
+        'kept_short': 0,
         'label': 'Code blocks',
         'not_spoken': 0,
         'set_aside': 0,
@@ -210,6 +215,7 @@
       }),
       'footnote-texts': dict({
         'applied': 0,
+        'kept_short': 0,
         'label': 'Footnote texts',
         'not_spoken': 0,
         'set_aside': 0,
@@ -217,6 +223,7 @@
       }),
       'footnotes': dict({
         'applied': 4,
+        'kept_short': 0,
         'label': 'Footnotes',
         'not_spoken': 0,
         'set_aside': 0,
@@ -224,6 +231,7 @@
       }),
       'formulas': dict({
         'applied': 0,
+        'kept_short': 0,
         'label': 'Formulas',
         'not_spoken': 0,
         'set_aside': 0,
@@ -231,6 +239,7 @@
       }),
       'links': dict({
         'applied': 3,
+        'kept_short': 0,
         'label': 'URLs, DOIs and e-mail addresses',
         'not_spoken': 0,
         'set_aside': 3,
@@ -238,6 +247,7 @@
       }),
       'numbers-and-units': dict({
         'applied': 0,
+        'kept_short': 0,
         'label': 'Numbers, symbols, units and statistics',
         'not_spoken': 0,
         'set_aside': 12,
@@ -245,6 +255,7 @@
       }),
       'page-furniture': dict({
         'applied': 11,
+        'kept_short': 0,
         'label': 'Page furniture',
         'not_spoken': 1,
         'set_aside': 0,
@@ -252,6 +263,7 @@
       }),
       'references': dict({
         'applied': 0,
+        'kept_short': 0,
         'label': 'Reference list',
         'not_spoken': 17,
         'set_aside': 0,
@@ -259,6 +271,7 @@
       }),
       'tables-and-figures': dict({
         'applied': 11,
+        'kept_short': 0,
         'label': 'Tables and figures',
         'not_spoken': 0,
         'set_aside': 0,
@@ -2078,15 +2091,16 @@
         'category': 'acronyms',
         'chapter': 4,
         'end': 434,
+        'kept_short': 'chapter',
         'kind': 'replace',
         'original': 'VPE',
         'page': 3,
         'printed_page': '41',
-        'reason': '"VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis"',
-        'said': 'Verb Phrase Ellipsis',
-        'spoken': True,
+        'reason': 'said as VPE: heard in full earlier in this chapter',
+        'said': 'VPE',
+        'spoken': False,
         'start': 431,
-        'status': 'accepted',
+        'status': 'kept-short',
         'step': 'acronyms',
       }),
       dict({
@@ -2094,15 +2108,16 @@
         'category': 'acronyms',
         'chapter': 4,
         'end': 472,
+        'kept_short': 'chapter',
         'kind': 'replace',
         'original': 'VPE',
         'page': 3,
         'printed_page': '41',
-        'reason': '"VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis"',
-        'said': 'Verb Phrase Ellipsis',
-        'spoken': True,
+        'reason': 'said as VPE: heard in full earlier in this chapter',
+        'said': 'VPE',
+        'spoken': False,
         'start': 469,
-        'status': 'accepted',
+        'status': 'kept-short',
         'step': 'acronyms',
       }),
       dict({
@@ -4072,21 +4087,21 @@
   
   ## Edits per category
   
-  | Category | Applied | Not spoken (chapter not chosen) | Set aside | Switched off |
-  |---|---|---|---|---|
-  | Page furniture | 11 | 1 | 0 | 0 |
-  | Characters and hyphenation | 80 | 0 | 14 | 0 |
-  | Footnotes | 4 | 0 | 0 | 0 |
-  | Footnote texts | 0 | 0 | 0 | 2 |
-  | Citations | 17 | 0 | 0 | 0 |
-  | URLs, DOIs and e-mail addresses | 3 | 0 | 3 | 0 |
-  | Formulas | 0 | 0 | 0 | 0 |
-  | Tables and figures | 11 | 0 | 0 | 0 |
-  | Code blocks | 0 | 0 | 0 | 0 |
-  | Reference list | 0 | 17 | 0 | 0 |
-  | Abbreviations | 10 | 0 | 0 | 0 |
-  | Acronyms | 5 | 0 | 0 | 0 |
-  | Numbers, symbols, units and statistics | 0 | 0 | 12 | 0 |
+  | Category | Applied | Not spoken (chapter not chosen) | Set aside | Switched off | Kept short |
+  |---|---|---|---|---|---|
+  | Page furniture | 11 | 1 | 0 | 0 | 0 |
+  | Characters and hyphenation | 80 | 0 | 14 | 0 | 0 |
+  | Footnotes | 4 | 0 | 0 | 0 | 0 |
+  | Footnote texts | 0 | 0 | 0 | 2 | 0 |
+  | Citations | 17 | 0 | 0 | 0 | 0 |
+  | URLs, DOIs and e-mail addresses | 3 | 0 | 3 | 0 | 0 |
+  | Formulas | 0 | 0 | 0 | 0 | 0 |
+  | Tables and figures | 11 | 0 | 0 | 0 | 0 |
+  | Code blocks | 0 | 0 | 0 | 0 | 0 |
+  | Reference list | 0 | 17 | 0 | 0 | 0 |
+  | Abbreviations | 10 | 0 | 0 | 0 | 0 |
+  | Acronyms | 3 | 0 | 0 | 0 | 2 |
+  | Numbers, symbols, units and statistics | 0 | 0 | 12 | 0 | 0 |
   
   ## Page furniture (12)
   
@@ -4293,8 +4308,8 @@
   - page 1 (printed 39), chapter 3, applied: “(VPE)” → read as “, abbreviated as VPE”. Reason: the definition "(VPE)" is read ", abbreviated as VPE". Step: acronyms.
   - page 2 (printed 40), chapter 4, applied: “VPE” → read as “Verb Phrase Ellipsis”. Reason: "VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis". Step: acronyms.
   - page 3 (printed 41), chapter 5, applied: “VPE” → read as “Verb Phrase Ellipsis”. Reason: "VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis". Step: acronyms.
-  - page 3 (printed 41), chapter 5, applied: “VPE” → read as “Verb Phrase Ellipsis”. Reason: "VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis". Step: acronyms.
-  - page 3 (printed 41), chapter 5, applied: “VPE” → read as “Verb Phrase Ellipsis”. Reason: "VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis". Step: acronyms.
+  - page 3 (printed 41), chapter 5, kept short: “VPE” → read as “VPE”. Reason: said as VPE: heard in full earlier in this chapter. Step: acronyms.
+  - page 3 (printed 41), chapter 5, kept short: “VPE” → read as “VPE”. Reason: said as VPE: heard in full earlier in this chapter. Step: acronyms.
   
   ## Numbers, symbols, units and statistics (12)
   
@@ -4438,6 +4453,7 @@
     'counts': dict({
       'abbreviations': dict({
         'applied': 144,
+        'kept_short': 0,
         'label': 'Abbreviations',
         'not_spoken': 0,
         'set_aside': 5,
@@ -4445,6 +4461,7 @@
       }),
       'acronyms': dict({
         'applied': 4,
+        'kept_short': 0,
         'label': 'Acronyms',
         'not_spoken': 0,
         'set_aside': 0,
@@ -4452,6 +4469,7 @@
       }),
       'characters': dict({
         'applied': 38,
+        'kept_short': 0,
         'label': 'Characters and hyphenation',
         'not_spoken': 0,
         'set_aside': 0,
@@ -4459,6 +4477,7 @@
       }),
       'citations': dict({
         'applied': 10,
+        'kept_short': 0,
         'label': 'Citations',
         'not_spoken': 0,
         'set_aside': 8,
@@ -4466,6 +4485,7 @@
       }),
       'code': dict({
         'applied': 0,
+        'kept_short': 0,
         'label': 'Code blocks',
         'not_spoken': 0,
         'set_aside': 0,
@@ -4473,6 +4493,7 @@
       }),
       'footnote-texts': dict({
         'applied': 0,
+        'kept_short': 0,
         'label': 'Footnote texts',
         'not_spoken': 0,
         'set_aside': 0,
@@ -4480,6 +4501,7 @@
       }),
       'footnotes': dict({
         'applied': 80,
+        'kept_short': 0,
         'label': 'Footnotes',
         'not_spoken': 0,
         'set_aside': 10,
@@ -4487,6 +4509,7 @@
       }),
       'formulas': dict({
         'applied': 0,
+        'kept_short': 0,
         'label': 'Formulas',
         'not_spoken': 0,
         'set_aside': 0,
@@ -4494,6 +4517,7 @@
       }),
       'links': dict({
         'applied': 15,
+        'kept_short': 0,
         'label': 'URLs, DOIs and e-mail addresses',
         'not_spoken': 0,
         'set_aside': 1,
@@ -4501,6 +4525,7 @@
       }),
       'numbers-and-units': dict({
         'applied': 28,
+        'kept_short': 0,
         'label': 'Numbers, symbols, units and statistics',
         'not_spoken': 0,
         'set_aside': 7,
@@ -4508,6 +4533,7 @@
       }),
       'page-furniture': dict({
         'applied': 13,
+        'kept_short': 0,
         'label': 'Page furniture',
         'not_spoken': 0,
         'set_aside': 0,
@@ -4515,6 +4541,7 @@
       }),
       'references': dict({
         'applied': 0,
+        'kept_short': 0,
         'label': 'Reference list',
         'not_spoken': 9,
         'set_aside': 0,
@@ -4522,6 +4549,7 @@
       }),
       'tables-and-figures': dict({
         'applied': 1,
+        'kept_short': 0,
         'label': 'Tables and figures',
         'not_spoken': 0,
         'set_aside': 0,
@@ -11730,21 +11758,21 @@
   
   ## Edits per category
   
-  | Category | Applied | Not spoken (chapter not chosen) | Set aside | Switched off |
-  |---|---|---|---|---|
-  | Page furniture | 13 | 0 | 0 | 0 |
-  | Characters and hyphenation | 38 | 0 | 0 | 0 |
-  | Footnotes | 80 | 0 | 10 | 0 |
-  | Footnote texts | 0 | 0 | 0 | 30 |
-  | Citations | 10 | 0 | 8 | 0 |
-  | URLs, DOIs and e-mail addresses | 15 | 0 | 1 | 0 |
-  | Formulas | 0 | 0 | 0 | 0 |
-  | Tables and figures | 1 | 0 | 0 | 0 |
-  | Code blocks | 0 | 0 | 0 | 0 |
-  | Reference list | 0 | 9 | 0 | 0 |
-  | Abbreviations | 144 | 0 | 5 | 0 |
-  | Acronyms | 4 | 0 | 0 | 0 |
-  | Numbers, symbols, units and statistics | 28 | 0 | 7 | 0 |
+  | Category | Applied | Not spoken (chapter not chosen) | Set aside | Switched off | Kept short |
+  |---|---|---|---|---|---|
+  | Page furniture | 13 | 0 | 0 | 0 | 0 |
+  | Characters and hyphenation | 38 | 0 | 0 | 0 | 0 |
+  | Footnotes | 80 | 0 | 10 | 0 | 0 |
+  | Footnote texts | 0 | 0 | 0 | 30 | 0 |
+  | Citations | 10 | 0 | 8 | 0 | 0 |
+  | URLs, DOIs and e-mail addresses | 15 | 0 | 1 | 0 | 0 |
+  | Formulas | 0 | 0 | 0 | 0 | 0 |
+  | Tables and figures | 1 | 0 | 0 | 0 | 0 |
+  | Code blocks | 0 | 0 | 0 | 0 | 0 |
+  | Reference list | 0 | 9 | 0 | 0 | 0 |
+  | Abbreviations | 144 | 0 | 5 | 0 | 0 |
+  | Acronyms | 4 | 0 | 0 | 0 | 0 |
+  | Numbers, symbols, units and statistics | 28 | 0 | 7 | 0 | 0 |
   
   ## Page furniture (13)
   
@@ -12282,6 +12310,7 @@
     'counts': dict({
       'abbreviations': dict({
         'applied': 1,
+        'kept_short': 0,
         'label': 'Abbreviations',
         'not_spoken': 0,
         'set_aside': 0,
@@ -12289,6 +12318,7 @@
       }),
       'acronyms': dict({
         'applied': 0,
+        'kept_short': 0,
         'label': 'Acronyms',
         'not_spoken': 0,
         'set_aside': 0,
@@ -12296,6 +12326,7 @@
       }),
       'characters': dict({
         'applied': 11,
+        'kept_short': 0,
         'label': 'Characters and hyphenation',
         'not_spoken': 0,
         'set_aside': 0,
@@ -12303,6 +12334,7 @@
       }),
       'citations': dict({
         'applied': 10,
+        'kept_short': 0,
         'label': 'Citations',
         'not_spoken': 0,
         'set_aside': 0,
@@ -12310,6 +12342,7 @@
       }),
       'code': dict({
         'applied': 1,
+        'kept_short': 0,
         'label': 'Code blocks',
         'not_spoken': 0,
         'set_aside': 0,
@@ -12317,6 +12350,7 @@
       }),
       'footnote-texts': dict({
         'applied': 0,
+        'kept_short': 0,
         'label': 'Footnote texts',
         'not_spoken': 0,
         'set_aside': 0,
@@ -12324,6 +12358,7 @@
       }),
       'footnotes': dict({
         'applied': 2,
+        'kept_short': 0,
         'label': 'Footnotes',
         'not_spoken': 0,
         'set_aside': 0,
@@ -12331,6 +12366,7 @@
       }),
       'formulas': dict({
         'applied': 0,
+        'kept_short': 0,
         'label': 'Formulas',
         'not_spoken': 0,
         'set_aside': 0,
@@ -12338,6 +12374,7 @@
       }),
       'links': dict({
         'applied': 1,
+        'kept_short': 0,
         'label': 'URLs, DOIs and e-mail addresses',
         'not_spoken': 0,
         'set_aside': 6,
@@ -12345,6 +12382,7 @@
       }),
       'numbers-and-units': dict({
         'applied': 0,
+        'kept_short': 0,
         'label': 'Numbers, symbols, units and statistics',
         'not_spoken': 0,
         'set_aside': 6,
@@ -12352,6 +12390,7 @@
       }),
       'page-furniture': dict({
         'applied': 26,
+        'kept_short': 0,
         'label': 'Page furniture',
         'not_spoken': 3,
         'set_aside': 0,
@@ -12359,6 +12398,7 @@
       }),
       'references': dict({
         'applied': 0,
+        'kept_short': 0,
         'label': 'Reference list',
         'not_spoken': 9,
         'set_aside': 0,
@@ -12366,6 +12406,7 @@
       }),
       'tables-and-figures': dict({
         'applied': 1,
+        'kept_short': 0,
         'label': 'Tables and figures',
         'not_spoken': 0,
         'set_aside': 0,
@@ -13872,21 +13913,21 @@
   
   ## Edits per category
   
-  | Category | Applied | Not spoken (chapter not chosen) | Set aside | Switched off |
-  |---|---|---|---|---|
-  | Page furniture | 26 | 3 | 0 | 0 |
-  | Characters and hyphenation | 11 | 0 | 0 | 0 |
-  | Footnotes | 2 | 0 | 0 | 0 |
-  | Footnote texts | 0 | 0 | 0 | 0 |
-  | Citations | 10 | 0 | 0 | 0 |
-  | URLs, DOIs and e-mail addresses | 1 | 0 | 6 | 0 |
-  | Formulas | 0 | 0 | 0 | 0 |
-  | Tables and figures | 1 | 0 | 0 | 0 |
-  | Code blocks | 1 | 0 | 0 | 0 |
-  | Reference list | 0 | 9 | 0 | 0 |
-  | Abbreviations | 1 | 0 | 0 | 0 |
-  | Acronyms | 0 | 0 | 0 | 0 |
-  | Numbers, symbols, units and statistics | 0 | 0 | 6 | 0 |
+  | Category | Applied | Not spoken (chapter not chosen) | Set aside | Switched off | Kept short |
+  |---|---|---|---|---|---|
+  | Page furniture | 26 | 3 | 0 | 0 | 0 |
+  | Characters and hyphenation | 11 | 0 | 0 | 0 | 0 |
+  | Footnotes | 2 | 0 | 0 | 0 | 0 |
+  | Footnote texts | 0 | 0 | 0 | 0 | 0 |
+  | Citations | 10 | 0 | 0 | 0 | 0 |
+  | URLs, DOIs and e-mail addresses | 1 | 0 | 6 | 0 | 0 |
+  | Formulas | 0 | 0 | 0 | 0 | 0 |
+  | Tables and figures | 1 | 0 | 0 | 0 | 0 |
+  | Code blocks | 1 | 0 | 0 | 0 | 0 |
+  | Reference list | 0 | 9 | 0 | 0 | 0 |
+  | Abbreviations | 1 | 0 | 0 | 0 | 0 |
+  | Acronyms | 0 | 0 | 0 | 0 | 0 |
+  | Numbers, symbols, units and statistics | 0 | 0 | 6 | 0 | 0 |
   
   ## Page furniture (29)
   
@@ -14118,7 +14159,7 @@
   Furthermore, each ellipsis example is paired with a non-ellipsis version.
   The first two structures, Separate Sentence, and Conjoined Sentence, involve two adjacent main clauses.
   This is followed by two structures in which either the Verb Phrase Ellipsis or antecedent occur in a subordinate clause.
-  There is a Backwards structure where the Verb Phrase Ellipsis precedes the antecedent; here the Verb Phrase Ellipsis is in a subordinate clause.
+  There is a Backwards structure where the VPE precedes the antecedent; here the VPE is in a subordinate clause.
   Finally, we have a Two Actions structure; that is, two ellipsis occurrences each with their respective antecedent VPs.
   We have two versions: one in which the target question has a correct answer of “Yes", shown in table 1, and another where the target question has a correct answer of “No", shown in table 2.
   

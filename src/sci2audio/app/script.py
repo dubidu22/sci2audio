@@ -5,6 +5,10 @@ complete and a chapter choice needs no second analysis. The chapter choice appli
 the script is cut into utterances: only the chosen chapters' pieces are cut, and the
 report marks the edits in the other chapters as not spoken. A block a move reads elsewhere
 belongs to the chapter it is read in (`StepRun.read_at`, #213).
+
+How often a term the paper defines is said in full is chosen on the final run, once the
+chapters and their order are known (`choose_expansions`, #1703): the steps say every use in
+full, and the uses past the job's `acronym_full_uses` in each scope are read as printed.
 """
 
 from __future__ import annotations
@@ -23,6 +27,7 @@ from sci2audio.textprep import (
     StepRun,
     TextStep,
     Utterance,
+    choose_expansions,
     cut_utterances,
     run_steps,
 )
@@ -91,6 +96,7 @@ def prepare_script(
     first (#1645): stored answers are taken, the chooser's decider is asked about the rest
     of the chosen chapters within its limit, and the steps run a second time with the
     choices. A doubt that only shows in that second run keeps its rule: there is no third.
+    The uses of a defined term past the job's `acronym_full_uses` are then kept short.
     """
     context = StepContext(language=document.language)
     run = run_steps(document, context, steps, switched_off=settings.switched_off)
@@ -112,6 +118,12 @@ def prepare_script(
                 steps,
                 switched_off=settings.switched_off,
             )
+    run = choose_expansions(
+        run,
+        [range(chapters[index].start, chapters[index].end) for index in chosen],
+        settings.acronym_full_uses,
+        settings.acronym_scope,
+    )
     pieces = run.script()
     scripts = {}
     for chapter in chapters:

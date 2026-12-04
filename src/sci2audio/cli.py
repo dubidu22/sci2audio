@@ -99,7 +99,7 @@ from sci2audio.app.settings import (
 )
 from sci2audio.core import Document
 from sci2audio.output import OutputSettings
-from sci2audio.textprep import BUILT_IN_STEPS, Category
+from sci2audio.textprep import ACRONYM_FULL_USES, ACRONYM_SCOPES, BUILT_IN_STEPS, Category
 from sci2audio.voices import (
     DEFAULT_VOICE,
     DEFAULT_VOICES,
@@ -365,6 +365,19 @@ def speed(text: str) -> float:
     return value
 
 
+def _full_uses(text: str) -> int:
+    """The value of --acronym-full-uses: a whole number from 1 to 5 (#1703)."""
+    try:
+        value = int(text)
+    except ValueError:
+        value = 0
+    if value not in ACRONYM_FULL_USES:
+        raise argparse.ArgumentTypeError(
+            f"the number must be a whole number from 1 to 5, got {text!r}"
+        )
+    return value
+
+
 def dollars(text: str) -> float:
     """The value of --ai-limit: dollars, 0 or more."""
     try:
@@ -424,6 +437,19 @@ def _add_job_options(parser: _Parser) -> None:
         default=[],
         metavar="CATEGORY",
         help="switch a text-step category off: its text is read as printed",
+    )
+    parser.add_argument(
+        "--acronym-full-uses",
+        type=_full_uses,
+        metavar="N",
+        help="say a term the text defines in full the first N times it is heard, 1 to 5, "
+        "and as printed after that (default: as saved, else 1)",
+    )
+    parser.add_argument(
+        "--acronym-scope",
+        choices=ACRONYM_SCOPES,
+        help="count those times per chapter or over the whole audiobook "
+        "(default: as saved, else chapter)",
     )
     parser.add_argument(
         "--language",

@@ -203,6 +203,10 @@ class AudioRecord:
     # made by the rules alone
     ai: bool = False
     ai_model: str = ""
+    # how often a defined term was said in full (#1703): the Listen page keeps the uses
+    # the audiobook kept short unmarked; a record without them was made with the defaults
+    acronym_full_uses: int = 1
+    acronym_scope: str = "chapter"
 
     @property
     def names(self) -> frozenset[str]:
@@ -231,6 +235,11 @@ def audio_record_of(text: str, document_id: str) -> AudioRecord:
         files = data["files"]
         settings = data["settings"]
         ai = settings.get("ai") is True and isinstance(settings.get("ai_model"), str)
+        # checked as a job takes them: a value a job would refuse makes the record broken
+        acronyms = JobSettings(
+            acronym_full_uses=settings.get("acronym_full_uses", 1),
+            acronym_scope=settings.get("acronym_scope", "chapter"),
+        )
         record = AudioRecord(
             voice=str(data["voice"]),
             switched_off=frozenset(str(c) for c in data["settings"]["switched_off"]),
@@ -243,6 +252,8 @@ def audio_record_of(text: str, document_id: str) -> AudioRecord:
             plugins=frozenset(str(plugin["step"]) for plugin in data.get("plugins", ())),
             ai=ai,
             ai_model=settings["ai_model"] if ai else "",
+            acronym_full_uses=acronyms.acronym_full_uses,
+            acronym_scope=acronyms.acronym_scope,
         )
     except PlayerError:
         raise
