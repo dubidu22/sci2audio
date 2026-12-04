@@ -6,8 +6,9 @@ name: Installers
 # short English and German audiobook, offline (Linux), the start through Launch Services as
 # Finder starts it and the quit by the Dock's Apple Event, which must log "stopped" (macOS,
 # #716, #717), the app's window (macOS, Windows, read by its own self test), the browser
-# with Quit and Playwright (Linux) and the uninstaller (Windows). The release workflow calls
-# it, so a release ships what was tested here. On a PR it runs only with the label
+# with Quit and Playwright (Linux), Playwright in the window of a standard user (Windows,
+# #654) and the uninstaller (Windows). The release workflow calls it, so a release ships
+# what was tested here. On a PR it runs only with the label
 # "ci:installers" (when added, and on each push while it is on); it is a workflow of its
 # own, so it never cancels a CI run (#360), and no job of it is a required check.
 #
@@ -333,11 +334,9 @@ jobs:
           APP: ${{ steps.installed.outputs.app }}
         run: uv run --no-project python scripts/installer_smoke.py browser "$APP" "$WORK/browser.json"
       # Playwright on the installed app's pages "where possible" (#13 AC-2): on Linux, in
-      # Chromium opened on the app's own start link, ending with Quit. Not on Windows: the
-      # hosted runners' processes are elevated, and an elevated WebView2 ignores the
-      # debugging port of WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, which the app never opens
-      # itself; not on macOS, where WKWebView has none. The self test above reads the
-      # window's page there.
+      # Chromium opened on the app's own start link, ending with Quit; on Windows attached
+      # to the window's WebView2 (the step after it). Not on macOS, where WKWebView has no
+      # debugging port: the self test above reads the window's page there.
       - name: Playwright on the installed app's pages, ending with Quit (Linux)
         if: runner.os == 'Linux'
         env:
@@ -355,6 +354,31 @@ jobs:
           for _ in $(seq 60); do kill -0 "$app" 2>/dev/null || break; sleep 1; done
           if kill -0 "$app" 2>/dev/null; then kill "$app"; echo "Quit did not stop the app"; exit 1; fi
           wait "$app"
+      # The hosted runner's processes are elevated, and an elevated WebView2 ignores the
+      # debugging port of WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, which the app never opens
+      # itself (#654). So the app is started as a standard local user made here, by a
+      # scheduled task without elevation; the script checks the engine's command line (the
+      # port, and SmartScreen off, #644) before Playwright attaches. The password is made
+      # in the script, masked, and never leaves it.
+      - name: Playwright in the installed app's window, started as a standard user (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          APP: ${{ steps.installed.outputs.app }}
+        run: |
+          uv sync --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $port = 9222
+          $failed = 1
+          try {
+            ./scripts/window_as_user.ps1 start -App $env:APP -Port $port
+            $env:SCI2AUDIO_APP_CDP = "http://127.0.0.1:$port"
+            uv run pytest tests/browser/test_installed_window.py -p no:randomly -v
+            $failed = $LASTEXITCODE
+          } finally {
+            ./scripts/window_as_user.ps1 stop
+          }
+          exit $failed
       - name: The uninstaller keeps the person's files (Windows)
         if: runner.os == 'Windows'
         env:
