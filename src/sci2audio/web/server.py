@@ -22,7 +22,7 @@ from sci2audio import __version__
 from sci2audio.app import JobRunner, VoiceSource
 from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.updates import UpdateCheck
-from sci2audio.web import api, pages
+from sci2audio.web import api, instance, pages
 from sci2audio.web.captures import CaptureBook
 from sci2audio.web.config import ServerConfig
 from sci2audio.web.limits import BodyLimit
@@ -95,6 +95,7 @@ def create_app(
     app.state.sci2audio = state
     app.include_router(api.router)
     app.include_router(pages.router)
+    app.include_router(instance.router)
     static = files("sci2audio.web") / "static"
     # the bundled fonts (#385): not in every system's table of types (Windows, older Pythons)
     mimetypes.add_type("font/woff2", ".woff2")

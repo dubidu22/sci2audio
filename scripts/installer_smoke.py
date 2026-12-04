@@ -2,7 +2,7 @@
 macOS, Windows and Linux after installing the installer as a person does.
 
     python scripts/installer_smoke.py cli PROGRAM VERSION --models FOLDER --work FOLDER [--offline]
-    python scripts/installer_smoke.py window APP REPORT
+    python scripts/installer_smoke.py window APP REPORT [--log FILE]
     python scripts/installer_smoke.py browser APP REPORT
     python scripts/installer_smoke.py launch BUNDLE [--log FILE] [--timeout SECONDS]
 
@@ -21,6 +21,13 @@ report also holds WebView2's reputation-check setting as the app read it back (#
 `browser` starts the app where it has no window (Linux): a stand-in browser (this script,
 named in BROWSER) gets the start page, follows its start link, opens the library, finds
 Quit, presses it and writes REPORT; the app must then stop by itself.
+
+Both then start the app twice (#641). `window`, before the self test: the app is started
+as a person starts it, then once more; the second start must end with 0 after the first
+logged that its window was brought forward. The first is then ended without a goodbye, so
+the self test that follows also shows that the lock it left behind is replaced. `browser`,
+after the Quit check: the second start must end with 0 and the running app must open its
+page again; that second page presses Quit, and the app must then stop by itself.
 
 `launch` starts the macOS bundle as Finder does, through Launch Services (`open -a`, no
 program path, no arguments), waits for the app's start line "running in a window" in its
@@ -67,6 +74,19 @@ LOCAL = re.compile(r"^http://127\.0\.0\.1:\d+$")
 START_LINE = "running in a window"  # sci2audio.web.window.run_window
 STOP_LINE = "INFO stopped"  # its last line, as "<time> INFO stopped"
 MAC_LOG = Path.home() / "Library" / "Logs" / "sci2audio" / "app.log"
+ALREADY_LINE = "sci2audio is already running: it was asked to show itself"  # the second start
+FORWARD_LINE = "another start asked: the window was brought forward"  # the first, AppWindow.show
+NOT_FORWARD_LINE = "the window could not be brought forward"
+
+
+def app_log(platform: str = sys.platform) -> Path:
+    """The app's start-up log (`sci2audio.web.config.app_log_file`, platformdirs)."""
+    if platform == "darwin":
+        return MAC_LOG
+    if platform == "win32":
+        return Path(os.environ.get("LOCALAPPDATA", "")) / "sci2audio" / "Logs" / "app.log"
+    state = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    return Path(state) / "sci2audio" / "log" / "app.log"
 
 
 class Failed(Exception):
@@ -228,6 +248,126 @@ def smoke_window(app: Path, report: Path, timeout: float = 300) -> None:
     check(not problems, "; ".join(problems))
     check(done.returncode == 0, f"the app ended with {done.returncode}")
     say("the window opened the interface on 127.0.0.1")
+
+
+# ---- the app started twice (#641) -----------------------------------------------------------
+
+
+def wait_for(found: Any, timeout: float, poll: float) -> bool:
+    deadline = time.monotonic() + timeout
+    while not found():
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(poll)
+    return True
+
+
+def end(process: subprocess.Popen[Any]) -> None:
+    """End a started app without a goodbye, as a crash or a kill does."""
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(30)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(30)
+
+
+def twice_problems(lines: str, code: int | None) -> list[str]:
+    """What is wrong after the app was started a second time: empty when the second start
+    ended with 0 having found the first, which brought its window forward."""
+    problems = []
+    if code is None:
+        problems.append("the second start did not end: it started a second app")
+    elif code != 0:
+        problems.append(f"the second start ended with {code}, not 0")
+    if lines.count(START_LINE) != 1:
+        problems.append(f"{lines.count(START_LINE)} apps started a window, not 1")
+    if ALREADY_LINE not in lines:
+        problems.append("the second start did not log that sci2audio runs already")
+    if NOT_FORWARD_LINE in lines:
+        problems.append("the running app could not bring its window forward")
+    elif FORWARD_LINE not in lines:
+        problems.append("the running app did not log that its window came forward")
+    return problems
+
+
+def smoke_twice_window(app: Path, log: Path, timeout: float = 120, poll: float = 0.5) -> None:
+    offset = log_size(log)
+    say(f"$ {app}  (and once more while it runs)")
+    first = subprocess.Popen([str(app)])
+    code: int | None = None
+    try:
+        started = wait_for(lambda: START_LINE in new_lines(log, offset), timeout, poll)
+        check(started, f"no start line in {log} within {timeout:.0f} s: {new_lines(log, offset)}")
+        check(first.poll() is None, f"the app ended with {first.returncode} right after starting")
+        try:
+            code = subprocess.run([str(app)], timeout=timeout, check=False).returncode
+        except subprocess.TimeoutExpired:
+            code = None  # run() has ended it
+        wait_for(lambda: FORWARD_LINE in new_lines(log, offset), 10, poll)
+        still = first.poll() is None
+    finally:
+        end(first)
+    written = new_lines(log, offset)
+    problems = twice_problems(written, code)
+    check(not problems, "; ".join(problems) + f"; new lines: {written.strip() or 'none'}")
+    check(still, f"the first app ended with {first.returncode} when the second started")
+    say("a second start found the running app, which brought its window forward, and ended")
+
+
+def opened(counter: Path) -> int:
+    return len(counter.read_text(encoding="utf-8").splitlines()) if counter.is_file() else 0
+
+
+def smoke_twice_browser(app: Path, report: Path, timeout: float = 120, poll: float = 0.5) -> None:
+    report.unlink(missing_ok=True)
+    counter = report.with_suffix(".opened")
+    counter.unlink(missing_ok=True)
+    again = f'"{sys.executable}" "{Path(__file__).resolve()}" again "{report}" %s'
+    env = {**os.environ, "BROWSER": again}
+    say(f"$ BROWSER=<stand-in> {app}  (and once more while it runs)")
+    first = subprocess.Popen([str(app)], env=env)
+    try:
+        check(wait_for(lambda: opened(counter) >= 1, timeout, poll), "the app opened no page")
+        try:
+            code: int | None = subprocess.run(
+                [str(app)], env=env, timeout=timeout, check=False
+            ).returncode
+        except subprocess.TimeoutExpired:
+            code = None
+        check(code is not None, "the second start did not end: it started a second app")
+        check(code == 0, f"the second start ended with {code}, not 0")
+        check(
+            wait_for(lambda: opened(counter) >= 2, 30, poll),
+            "the running app did not open its page again for the second start",
+        )
+        # the second page presses Quit: the one app that runs must then stop by itself
+        try:
+            first.wait(timeout)
+        except subprocess.TimeoutExpired as error:
+            seen = report.read_text(encoding="utf-8") if report.is_file() else "nothing"
+            raise Failed(f"the app did not stop after Quit; the second page saw: {seen}") from error
+    finally:
+        end(first)
+    check(opened(counter) == 2, f"{opened(counter)} pages were opened, not 2: a second app ran")
+    check(report.is_file(), "the second page never pressed Quit")
+    found = json.loads(report.read_text(encoding="utf-8"))
+    print(json.dumps(found, indent=2), flush=True)
+    check("error" not in found, f"the second page failed: {found.get('error')}")
+    check(found.get("quit") == 202, f"Quit answered {found.get('quit')}")
+    check(first.returncode == 0, f"the app ended with {first.returncode} after Quit")
+    say("a second start found the running app, which opened its page again, and ended")
+
+
+def again(report: Path, url: str) -> None:
+    """Named in BROWSER for the second-start check: counts the pages the app opens (never
+    their address, which leads to the token) and has the second one press Quit."""
+    counter = report.with_suffix(".opened")
+    with counter.open("a", encoding="utf-8") as file:
+        file.write("opened\n")
+    if opened(counter) >= 2:
+        stand_in(report, url)
 
 
 # ---- launch -------------------------------------------------------------------------------
@@ -417,11 +557,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         part = sub.add_parser(name)
         part.add_argument("app", type=Path)
         part.add_argument("report", type=Path)
+        part.add_argument("--log", type=Path, default=app_log())
     launch = sub.add_parser("launch")
     launch.add_argument("bundle", type=Path)
     launch.add_argument("--log", type=Path, default=MAC_LOG)
     launch.add_argument("--timeout", type=float, default=30)
     helper = sub.add_parser("stand-in")
+    helper.add_argument("report", type=Path)
+    helper.add_argument("url")
+    helper = sub.add_parser("again")
     helper.add_argument("report", type=Path)
     helper.add_argument("url")
     helper = sub.add_parser("record")
@@ -435,9 +579,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.action == "cli":
             smoke_cli(args.program, args.version, args.models, args.work, args.offline)
         elif args.action == "window":
-            smoke_window(args.app, args.report)
+            smoke_twice_window(args.app, args.log)
+            smoke_window(args.app, args.report)  # after an app that was ended: its lock is stale
         elif args.action == "browser":
             smoke_browser(args.app, args.report)
+            smoke_twice_browser(args.app, args.report.with_name("twice-" + args.report.name))
+        elif args.action == "again":
+            again(args.report, args.url)
         elif args.action == "launch":
             smoke_launch(args.bundle, args.log, args.timeout)
         elif args.action == "stand-in":
