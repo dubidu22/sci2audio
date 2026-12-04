@@ -8,12 +8,11 @@ the printed edition that starts there. Most are empty elements whose number is o
 
 from __future__ import annotations
 
-import time
-
 import pytest
 from epub_maker import make_epub
 from hypothesis import given
 from hypothesis import strategies as st
+from linear_time import assert_linear
 
 from sci2audio.core import Content, PageMarker
 from sci2audio.extraction import ExtractionError, read_epub
@@ -151,10 +150,10 @@ def test_markers_count_towards_the_books_items(monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_many_markers_in_one_line_are_read_in_linear_time() -> None:
-    body = "<p>" + 'x <span epub:type="pagebreak" title="2"/>' * 40_000 + "</p>"
-    started = time.perf_counter()
-    (page,) = read(body).pages
-    assert time.perf_counter() - started < 20
+    def book(size: int) -> str:
+        return "<p>" + 'x <span epub:type="pagebreak" title="2"/>' * size + "</p>"
+
+    (page,) = assert_linear(read, book, 40_000).pages
     assert len(page.markers) == 40_000
     assert page.markers[-1].offset == len(page.lines[0].text)
 
