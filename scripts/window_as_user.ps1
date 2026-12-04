@@ -24,6 +24,7 @@ $name = 's2a-window'  # the user and the task
 $folder = Join-Path $env:SystemDrive 's2a-window'  # the task's start file and what it wrote
 $engine = 'msedgewebview2.exe'
 $medium = 'S-1-16-8192'  # Medium Mandatory Level: not elevated
+$scheduler = 'Microsoft-Windows-TaskScheduler/Operational'
 
 function Say([string]$text) { Write-Host "window_as_user: $text" }
 
@@ -45,8 +46,14 @@ function Get-Engine {
 
 function Show-State {
     Say 'what is known:'
+    $task = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+    if ($task) { Say "the task is $($task.State), logon type $($task.Principal.LogonType)" }
     $info = Get-ScheduledTaskInfo -TaskName $name -ErrorAction SilentlyContinue
     if ($info) { Say ('the task last ended with 0x{0:X}' -f $info.LastTaskResult) }
+    # a task that never starts says why only here (enabled in Start-Window)
+    Get-WinEvent -LogName $scheduler -MaxEvents 200 -ErrorAction SilentlyContinue |
+        Where-Object { $_.Message -match $name } | Sort-Object TimeCreated |
+        ForEach-Object { Say "event $($_.Id): $($_.Message -replace '\s+', ' ')" }
     $groups = Join-Path $folder 'groups.txt'
     if (Test-Path $groups) { Get-Content $groups | Write-Host }
     Get-Owned "Name LIKE '%'" | ForEach-Object { Say "$($_.Name): $($_.CommandLine)" }
@@ -83,6 +90,7 @@ function Start-Window {
     if ($LASTEXITCODE) { throw "icacls on the program folder ended with $LASTEXITCODE" }
 
     # the debugging port is the test's, for this one start; the app adds its own switches
+    wevtutil set-log $scheduler /enabled:true
     $start = Join-Path $folder 'start.cmd'
     Set-Content -Path $start -Encoding ASCII -Value @(
         '@echo off',
