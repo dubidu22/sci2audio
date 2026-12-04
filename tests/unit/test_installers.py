@@ -1341,6 +1341,11 @@ def test_the_standard_user_gets_a_password_nobody_reads_and_a_task_without_eleva
     assert "-RunLevel Highest" not in code
     assert "Register-ScheduledTask" in code
     assert "Start-ScheduledTask" in code
+    # a task with a stored password logs on as a batch job, which the runner's policy grants
+    # administrators only: without the right the task never starts (0x80070569)
+    assert "SeBatchLogonRight" in code
+    grant = code.index('Grant-BatchLogon "$env:COMPUTERNAME\\$name"')
+    assert grant < code.index("Register-ScheduledTask -TaskName")
     for done in ("Unregister-ScheduledTask", "Remove-LocalUser"):
         assert done in code, done
 
