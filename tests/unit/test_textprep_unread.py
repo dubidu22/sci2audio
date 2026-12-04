@@ -75,7 +75,8 @@ ANYWAY = "regardless of the switches"
 # what each step read through before the view (#1516): the old helpers each step called.
 # Since then: the abbreviations step's rules ask where citations go (#405), the units
 # step's what the links step removes (#540), and the numbers step's rules both, as the units
-# step's (#1735).
+# step's (#1735); the statistics step finds the abbreviations in the abbreviations step's
+# own view, with the accents dropped after them (#1742).
 READ_THROUGH_TODAY = {
     "abbreviations": {
         "reads": [*MARKS, CLEAN_UP],
@@ -96,6 +97,7 @@ READ_THROUGH_TODAY = {
     "statistics": {
         "reads": [*MARKS, "dropped accents", CLEAN_UP],
         "set derivation": ["hidden runs"],
+        "set abbreviations": [*MARKS, CLEAN_UP],
         "view of links": ["links (in the whole tag)"],
         "rules": [f"links ({ANYWAY})"],
     },

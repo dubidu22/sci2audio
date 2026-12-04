@@ -61,6 +61,7 @@ from sci2audio.textprep.notation import (
 )
 from sci2audio.textprep.readings import (
     BEFORE_CITATIONS,
+    BlockView,
     Reading,
     SecondRun,
     Words,
@@ -243,8 +244,11 @@ class StatisticsStep(TextStep):
             if not view.block.text:
                 continue
             index = view.index
+            said = _abbreviations_read(view, context.language)
             for pieces in view.pieces(
-                lambda read, index=index: to_edits(index, find(read), self.id)
+                lambda read, index=index, said=said: to_edits(
+                    index, find(read, abbreviations=said), self.id
+                )
             ):
                 # the runner settles each piece alone: one set aside beside a link would
                 # leave the others read, where the text without the hidden run, whose match
@@ -254,6 +258,30 @@ class StatisticsStep(TextStep):
                     continue
                 edits += pieces
         return edits
+
+
+def _abbreviations_read(view: BlockView, language: str) -> tuple[Reading, ...] | None:
+    """The abbreviations the abbreviations step reads in the block, placed in the text this
+    step reads, where the two texts differ: this step reads without the accents the clean-up
+    drops, which may glue an abbreviation to the word before it ("AA¨e.g." is "AAe.g.",
+    whose "e.g." the abbreviations step reads after the accent, #1742). None where the texts
+    are the same, so the rules ask the abbreviations step in the text itself."""
+    theirs = view.through("abbreviations")
+    if theirs.read == view.read:
+        return None
+    at = {printed: position for position, printed in enumerate(view.kept)}
+    kept = theirs.kept
+    placed = []
+    for reading in readings_of(BEFORE_CITATIONS, theirs.read, _language_of(language)):
+        start = at.get(kept[reading.start])
+        last = at.get(kept[reading.end - 1]) if reading.end > reading.start else None
+        if start is not None and last is not None:
+            placed.append(Reading(start, last + 1, reading.words, reading.category))
+    return tuple(placed)
+
+
+def _language_of(language: str) -> str:
+    return "de" if _is_german(language) else "en"
 
 
 def _is_german(language: str) -> bool:
@@ -289,16 +317,26 @@ def words(language: str) -> Words:
     return WORDS_DE if _is_german(language) else _WORDS
 
 
-def _found(text: str, language: str, derivation: bool = False) -> list[Candidate]:
+def _found(
+    text: str,
+    language: str,
+    derivation: bool = False,
+    abbreviations: tuple[Reading, ...] | None = None,
+) -> list[Candidate]:
     """The step's edits for one block's text; with `derivation`, in a document that names a
-    derivation (`names_derivation`). Readings asked of the step (`find_readings`) know no
-    document and read every arrow as one of logic."""
+    derivation (`names_derivation`), and with `abbreviations`, the abbreviations read in the
+    text where they are not those found in it (`_abbreviations_read`). Readings asked of the
+    step (`find_readings`) know no document and read every arrow as one of logic."""
     if _is_german(language):
-        return _german(text, DERIVES_DE if derivation else None)
-    return _english(text, DERIVES if derivation else None)
+        return _german(text, DERIVES_DE if derivation else None, abbreviations)
+    return _english(text, DERIVES if derivation else None, abbreviations)
 
 
-def _german(text: str, derives: Mapping[str, str] | None = None) -> list[Candidate]:
+def _german(
+    text: str,
+    derives: Mapping[str, str] | None = None,
+    abbreviations: tuple[Reading, ...] | None = None,
+) -> list[Candidate]:
     """The German statistics edits (statistics_de.py, #130) for one block's text."""
     plain = fold(text)
     return pick(
@@ -312,12 +350,17 @@ def _german(text: str, derives: Mapping[str, str] | None = None) -> list[Candida
                 word_stop=True,
                 language="de",
                 derives=derives,
+                abbreviations=abbreviations,
             ),
         ]
     )
 
 
-def _english(text: str, derives: Mapping[str, str] | None = None) -> list[Candidate]:
+def _english(
+    text: str,
+    derives: Mapping[str, str] | None = None,
+    abbreviations: tuple[Reading, ...] | None = None,
+) -> list[Candidate]:
     """The statistics edits for one block's text, without overlap, in text order."""
     plain = fold(text)
     return pick(
@@ -326,7 +369,7 @@ def _english(text: str, derives: Mapping[str, str] | None = None) -> list[Candid
             *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
             *_confidence_intervals(text, plain),
             *odds_ratios(plain, _ODDS_RATIO_WORDS),
-            *_operators(text, plain, derives=derives),
+            *_operators(text, plain, derives=derives, abbreviations=abbreviations),
         ]
     )
 
@@ -414,6 +457,7 @@ def _operators(
     word_stop: bool = False,
     language: str = "en",
     derives: Mapping[str, str] | None = None,
+    abbreviations: tuple[Reading, ...] | None = None,
 ) -> list[Candidate]:
     """The comparison signs and the arrows of logic (S6) read as words. With `word_stop`
     (German), "=" needs nothing on its left: after "Jh.=1" (#130), a footnote's "=1" (#212)
@@ -421,7 +465,8 @@ def _operators(
     start there. In both languages an abbreviation the abbreviations step reads with its full
     stop ends an operand, as its words do on a second run ("e.g.=1", "Jh.⇒1", #924, #972).
     With `derives`, in a document that names a derivation, "⇒" and the starred "∗⇒"
-    between symbol strings read those words (#845)."""
+    between symbol strings read those words (#845). `abbreviations` are the abbreviations
+    read in the text where they are not those found in it (`_abbreviations_read`)."""
     found = []
     tags = [m.span() for m in _TAG.finditer(plain)]  # in text order, never overlapping
     tag_starts = [a for a, _ in tags]
@@ -455,7 +500,7 @@ def _operators(
                 continue
             # an abbreviation read as words ends an operand: a second run sees its words
             read_abbreviation = (
-                _abbreviation_before(plain, left, language)
+                _abbreviation_before(plain, left, language, abbreviations)
                 if _LINE_BREAKS.isdisjoint(plain[left:start])
                 else None
             )
@@ -467,7 +512,7 @@ def _operators(
                 plain,
                 left,
                 right_start,
-                said_before=read_abbreviation,
+                said_before=None if read_abbreviation is None else read_abbreviation[1],
                 language=language,
                 named_end=named_end,
             ):
@@ -486,7 +531,13 @@ def _operators(
                     right_start,
                     derived_end,
                     said_before=read_abbreviation,
-                    read_before=found[-1].start if found and left == read_end else None,
+                    # a numeric citation between goes, so the sign read before it is beside
+                    # the arrow on a second run ("A⇒[1]∗⇒A", #1595)
+                    read_before=(
+                        found[-1].start
+                        if found and read_end in (left, _before_citations(plain, left, language))
+                        else None
+                    ),
                     language=language,
                 )
             ):
@@ -526,7 +577,7 @@ def _operators(
             and not word_stop
             and left != read_end
             and not (left and _LEFT_OF_EQUALS.match(plain[left - 1]))
-            and not _read_abbreviation_before(plain, left, language)
+            and not _read_abbreviation_before(plain, left, language, abbreviations)
         ):
             continue
         if op in "<>" and not (
@@ -618,7 +669,7 @@ def _derivation_step(
     right_start: int,
     derived_end: int,
     *,
-    said_before: str | None = None,
+    said_before: tuple[int, str] | None = None,
     read_before: int | None = None,
     language: str = "en",
 ) -> bool:
@@ -629,13 +680,20 @@ def _derivation_step(
     derivation step before it, which ended at `derived_end` ("S ⇒ aSb ⇒ aabb"). Between
     prose words ("training ⇒ X", "If it rains ⇒ wet") or beside a number or a bracket ("x >
     0 ⇒ y", "(a) ⇒ b") it is one of logic. The words are those a second run sees: an
-    abbreviation read before the arrow is its words (`said_before`), and a numeric citation
-    beside it, which the citations step removes, is passed over. A sign beside it, which a
-    second run may see as words, is passed over too: one read just before, whose span starts
-    at `read_before`, and one after it. Passing over finds more symbols than a second run, never
-    fewer, so an arrow left as printed is left so on a second run ("A ∗⇒[1]⇒A")."""
+    abbreviation read before the arrow is its words (`said_before`, with where they start),
+    and the word before them where they are one ("S cf. ∗⇒ NP" is "S compare ∗⇒ NP"), and
+    a numeric citation beside it, which the citations step removes, is passed over. A sign
+    beside it, which a second run may see as words, is passed over too: one read just before,
+    with or without a numeric citation between, whose span starts at `read_before`, and one
+    after it. Passing over finds more symbols than a second run, never fewer, so an arrow left
+    as printed is left so on a second run ("A ∗⇒[1]⇒A")."""
     if said_before is not None:
-        before = said_before.split()[::-1][:_SYMBOL_REACH]
+        said_start, said = said_before
+        before = said.split()[::-1]
+        if said_start and plain[said_start - 1] in " \t":
+            beyond = _before_citations(plain, said_start - 1, language)
+            before += _words_beside(plain, beyond, -1)
+        before = before[:_SYMBOL_REACH]
     else:
         end = left if read_before is None else _left_end(plain, read_before)
         before = _words_beside(plain, _before_citations(plain, end, language), -1)
@@ -742,19 +800,33 @@ def _operand_before_arrow(
     return bool(_LEFT_OF_ARROW.match(plain, left - 1))
 
 
-def _read_abbreviation_before(plain: str, left: int, language: str) -> bool:
+def _read_abbreviation_before(
+    plain: str, left: int, language: str, abbreviations: tuple[Reading, ...] | None = None
+) -> bool:
     """True if an abbreviation the abbreviations step reads with its full stop ends at `left`:
     it is an operand before an arrow or "=", since a second run sees its words there ("Jh.⇒1"
     is "Jahrhundert⇒1" then, #924; "e.g.=1" is "for example=1", #972)."""
-    return _abbreviation_before(plain, left, language) is not None
+    return _abbreviation_before(plain, left, language, abbreviations) is not None
 
 
-def _abbreviation_before(plain: str, left: int, language: str) -> str | None:
-    """The words of the abbreviation `_read_abbreviation_before` finds, or None."""
+def _abbreviation_before(
+    plain: str, left: int, language: str, abbreviations: tuple[Reading, ...] | None = None
+) -> tuple[int, str] | None:
+    """The words of the abbreviation `_read_abbreviation_before` finds as a second run sees
+    them, with where they start, or None. A word glued before the abbreviation is glued to
+    its first word then ("AA¨e.g." is "AAfor example" without the accent the clean-up drops,
+    #1742)."""
     if left <= 0 or plain[left - 1] != ".":
         return None
-    reading = ending_at(readings_of(BEFORE_CITATIONS, plain, language), left)
-    return reading.words if reading is not None else None
+    if abbreviations is None:
+        abbreviations = readings_of(BEFORE_CITATIONS, plain, language)
+    reading = ending_at(abbreviations, left)
+    if reading is None:
+        return None
+    start = reading.start
+    while start and reading.start - start < _PROSE_REACH and _symbol_char(plain[start - 1]):
+        start -= 1
+    return start, plain[start : reading.start] + reading.words
 
 
 def _named_in_prose(
