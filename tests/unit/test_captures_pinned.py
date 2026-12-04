@@ -380,8 +380,12 @@ def row(
         "sentence": shown(anchor),
         "note": note,
         "listen": [f"/documents/{KEY}/listen#capture-{capture_id}"] if listen else [],
-        "buttons": [["Remove", False], ["Restore", True]],
+        # a note's Edit (#1727) before Remove; Restore waits hidden (#704)
+        "buttons": [*([["Edit note", False]] if kind == "note" else []), *BUTTONS],
     }
+
+
+BUTTONS = [["Remove", False], ["Restore", True]]
 
 
 NOT_READ = "Not read in this audiobook. The sentence and what you wrote are kept."
@@ -481,17 +485,18 @@ def test_the_captures_page_in_german(shelf: Shelf) -> None:
     assert group is not None
     assert group["count"] == "6 Fundstücke"
     buttons = [["Entfernen", False], ["Wiederherstellen", True]]
+    edited = [["Notiz bearbeiten", False], *buttons]  # #1727
     assert [(r["label"], r["where"], r["buttons"]) for r in group["rows"]] == [
         ("Zitat zum Belegen", "Kapitel 1 · 0:03", buttons),
         ("Marke", "Kapitel 1 · 0:03", buttons),
-        ("Notiz", "Kapitel 2 · 0:06", buttons),
+        ("Notiz", "Kapitel 2 · 0:06", edited),
         ("Marke", "Kapitel 2 · 0:06", buttons),
         ("Zitat zum Belegen", "Kapitel 2 · 0:07", buttons),
         (
             "Notiz",
             "In diesem Hörbuch nicht gefunden. "
             "Der Satz und was Sie geschrieben haben bleiben erhalten.",
-            buttons,
+            edited,
         ),
     ]
     assert listen_shows(shelf, key)["tab"] == "Fundstücke (6)"
@@ -555,8 +560,9 @@ def test_without_an_audiobook_every_row_says_so_in_the_files_order(shelf: Shelf)
 
 def test_without_an_audiobook_a_row_is_removed_and_put_back(shelf: Shelf) -> None:
     """#398, #704: a removal answers 200 with state `no-audiobook`, Undo 201 and Restore
-    200 with the same answer, each in its place in the file. Adding a capture and changing
-    a note need an audiobook: 404."""
+    200 with the same answer, each in its place in the file. Adding a capture needs an
+    audiobook: 404. A note's text changes without one, as the Captures page edits what it
+    lists (#1727): 200 with state `no-audiobook`."""
     key = shelf.sleep()
     work, client = shelf.work(key), shelf.client
     (work / "audio.json").unlink()
@@ -596,7 +602,18 @@ def test_without_an_audiobook_a_row_is_removed_and_put_back(shelf: Shelf) -> Non
     add = client.post(url, json={"type": "mark", "chunk": 0, "audiobook": "0" * 16})
     assert (add.status_code, add.json()) == (404, refused)
     note = client.patch(f"{url}/00000000000000a3", json={"text": "x"})
-    assert (note.status_code, note.json()) == (404, refused)
+    assert note.status_code == 200, note.text
+    said = {k: note.json()[k] for k in ("id", "type", "text", "chunk", "state", "page")}
+    assert said == {
+        "id": "00000000000000a3",
+        "type": "note",
+        "text": "x",
+        "chunk": None,
+        "state": "no-audiobook",
+        "page": None,
+    }
+    file = json.loads((work / "captures.json").read_text(encoding="utf-8"))
+    assert [c["text"] for c in file["captures"] if c["id"] == "00000000000000a3"] == ["x"]
 
 
 def ids_listed(shelf: Shelf, key: str) -> list[str]:

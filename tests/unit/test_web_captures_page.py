@@ -131,9 +131,15 @@ def rows(root: Node, shown: bool = True) -> list[dict[str, Any]]:
                 "at": at[0].text if at else "",
                 "state": state[0].text if state else "",
                 "listen": [a.attrs.get("href") for a in row.all(tag="a")],
-                # the buttons shown; Restore waits hidden until a removal (#704)
-                "remove": [b.text for b in row.all(tag="button") if "hidden" not in b.attrs],
+                # Remove shown; Restore waits hidden until a removal (#704)
+                "remove": [
+                    b.text
+                    for b in row.all(tag="button")
+                    if "data-remove" in b.attrs and "hidden" not in b.attrs
+                ],
                 "restore": [b.text for b in row.all(tag="button") if "hidden" in b.attrs],
+                # a note's or a card's Edit (#1727)
+                "edit": [b.text for b in row.all(tag="button") if "data-edit" in b.attrs],
             }
         )
     return found
@@ -359,6 +365,59 @@ def test_without_an_audiobook_the_captures_stay_listed_and_can_be_removed_and_pu
     back = client.post(f"{url}/restore")
     assert (back.status_code, back.json()) == (201, removed.json())
     assert ids["quote"] in {r["id"] for r in rows(page(client))}
+
+
+def test_a_note_and_a_card_have_edit_drawn_disabled_and_a_mark_and_a_quote_none(
+    studied: dict[str, Any],
+) -> None:
+    """#1727: the page edits a note's text and a card's back; a mark and a quote have no text
+    of their own to edit. Edit is drawn disabled until app.js is in (#350), its name the
+    Listen page's."""
+    client, doc, ids, work = (studied[k] for k in ("client", "doc", "ids", "work"))
+    card = with_card(work)
+    before = (work / CAPTURES).read_bytes()
+    root = page(client, **{"from": doc})
+    edits = {r["id"]: r["edit"] for r in rows(root)}
+    assert edits == {
+        ids["note"]: ["Edit note"],
+        ids["mark"]: [],
+        ids["quote"]: [],
+        card: ["Edit card"],
+    }
+    buttons = [b for b in root.all(tag="button") if "data-edit" in b.attrs]
+    assert sorted(b.attrs["data-edit"] or "" for b in buttons) == sorted([ids["note"], card])
+    assert all("disabled" in b.attrs and "hidden" not in b.attrs for b in buttons)
+    german = Tree(client.get("/captures", headers={"accept-language": "de"}).text).root
+    assert sorted(r["edit"][0] for r in rows(german) if r["edit"]) == [
+        "Karte bearbeiten",
+        "Notiz bearbeiten",
+    ]
+    assert (work / CAPTURES).read_bytes() == before
+
+
+def test_without_an_audiobook_a_note_and_a_card_are_edited(studied: dict[str, Any]) -> None:
+    """#1727: the page lists a capture whose document has no audiobook now and removes it
+    (#398); it edits a note's text and a card's back there too, which stay unplaced."""
+    client, doc, ids, work = (studied[k] for k in ("client", "doc", "ids", "work"))
+    card = with_card(work)
+    (work / AUDIO_RECORD).unlink()
+    for capture_id, words in ((ids["note"], "Ask Kim."), (card, "Ten points.")):
+        changed = client.patch(
+            f"/api/v1/documents/{doc}/captures/{capture_id}", json={"text": words}
+        )
+        assert changed.status_code == 200, changed.text
+        said = changed.json()
+        assert (said["id"], said["text"], said["state"], said["chunk"], said["page"]) == (
+            capture_id,
+            words,
+            "no-audiobook",
+            None,
+            None,
+        )
+    shown = {r["id"]: r for r in rows(page(client, **{"from": doc}))}
+    assert (shown[ids["note"]]["note"], shown[card]["note"]) == ("Ask Kim.", "Ten points.")
+    refused = client.patch(f"/api/v1/documents/{doc}/captures/{ids['mark']}", json={"text": "x"})
+    assert refused.status_code == 422, refused.text
 
 
 @pytest.mark.parametrize("shift", [(0, 0), (1, 0), (0, -1), (2, -2)])

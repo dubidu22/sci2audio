@@ -826,9 +826,10 @@ def write_capture_note(
     given: models.CaptureTextIn,
 ) -> models.CaptureOut:
     """Plain text, at most 4000 characters; a note or a card without text is removed
-    instead. A card's front, the sentence, never changes."""
-    book = _book(lookup, document_id)
-    found = book.book
+    instead. A card's front, the sentence, never changes. A document without an audiobook
+    now answers it with state `no-audiobook`, since the Captures page edits what it lists
+    (#1727)."""
+    found, book = _book_or_none(lookup, document_id)
     capture = _capturing(
         lambda: state.captures.write_note(found.work, found.document, capture_id, given.text)
     )

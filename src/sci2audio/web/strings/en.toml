@@ -550,6 +550,7 @@ review_got = "Got it"
 review_done = "Done for now"
 review_finished.one = "The card is done."
 review_finished.other = "All {n} cards done."
+save = "Save"  # a note's or a card's box in its row: no voice to go on, unlike the Listen page's (#1727)
 
 [export]  # the Captures page saves its captures as files (#399, ADR-008 2.1 item 7)
 title = "Save as files"

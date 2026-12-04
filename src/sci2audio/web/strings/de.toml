@@ -555,6 +555,7 @@ review_got = "Gewusst"
 review_done = "Für jetzt fertig"
 review_finished.one = "Die Karte ist fertig."
 review_finished.other = "Alle {n} Karten fertig."
+save = "Speichern"  # das Feld einer Notiz oder Karte in ihrer Zeile: keine Stimme, die weiterliest (#1727)
 
 [export]  # die Seite Fundstücke speichert ihre Fundstücke als Dateien (#399, ADR-008 2.1 Punkt 7)
 title = "Als Dateien speichern"
