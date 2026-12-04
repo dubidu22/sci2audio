@@ -53,11 +53,12 @@ class ExportFormat(StrEnum):
 class ExportLabels:
     """The words a heading of a capture is made of, in the interface's language. `page`
     holds `{page}` where the page number goes. The CSV's `type` column is data and always
-    `mark`, `note` or `quote`."""
+    `mark`, `note`, `quote` or `card`."""
 
     mark: str = "Mark"
     note: str = "Note"
     quote: str = "Quote"
+    card: str = "Card"
     page: str = "p. {page}"
 
 
@@ -156,6 +157,7 @@ def _heading(capture: ExportedCapture, labels: ExportLabels) -> str:
         CaptureType.MARK: labels.mark,
         CaptureType.NOTE: labels.note,
         CaptureType.QUOTE: labels.quote,
+        CaptureType.CARD: labels.card,
     }[capture.capture.type]
     if capture.page is None:
         return word

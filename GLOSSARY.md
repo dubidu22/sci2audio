@@ -145,8 +145,12 @@ _Avoid_: audiobook id, book hash, version
 ### Captures
 
 **Capture**:
-A mark, note or quote a listener makes at a printed sentence (ADR-008).
+A mark, note, quote or card a listener makes at a printed sentence (ADR-008, #702).
 _Avoid_: marker (v1.3's, which the captures replace), annotation, bookmark
+
+**Card**:
+A capture for later review: its front is the anchor's sentence as printed, its back the listener's own text (#702).
+_Avoid_: flashcard, question
 
 **Anchor**:
 The printed sentence a capture holds: block, start, end and the text as printed; never a place in one audiobook, and never rewritten.

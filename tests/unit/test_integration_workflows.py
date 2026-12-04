@@ -449,6 +449,27 @@ def test_a_live_promotion_that_worked_closes_the_owners_issue() -> None:
     assert "continue-on-error: true" in done
 
 
+def test_a_promotion_that_moved_main_closes_the_issues_its_commits_name() -> None:
+    """GitHub closes no issue for the App's push (#1562). The step knows the old main from the
+    step that pushed, so it never runs when nothing moved, and it uses the job's own token:
+    the App's can move main and is asked for nothing more."""
+    promote = block(FULL, "  promote:")
+    push = promote[promote.index("Move main to this commit") :].split("- name:")[0]
+    script = push.split("run: |")[1]
+    assert script.index("git push") < script.index('echo "MOVED_FROM=') < script.index("main moved")
+    assert script.index("nothing to move") < script.index("exit 0") < script.index("MOVED_FROM=")
+    assert code(promote).count("MOVED_FROM=") == 1
+    closes = promote[promote.index("Close the issues the promoted commits name") :]
+    closes = closes.split("- name:")[0]
+    assert promote.index("Move main to this commit") < promote.index("Close the issues the")
+    assert "env.PROMOTE == 'live' && env.MOVED_FROM != ''" in closes
+    assert 'integration_report.py --promoted "$MOVED_FROM"' in closes
+    assert "GH_TOKEN: ${{ github.token }}" in closes
+    assert "steps.app" not in closes
+    # main has moved by then: trouble here is not a promotion that failed
+    assert "continue-on-error: true" in closes
+
+
 def test_a_failed_promotion_asks_the_owner_once() -> None:
     promote = block(FULL, "  promote:")
     failed = promote[promote.index("Ask the owner to look") :]

@@ -120,7 +120,8 @@ def refusals(
 def closing_lines(body: str) -> str:
     """The squash commit's text: one "Closes #N" for each issue the PR body closes. GitHub
     ignores the PR's own closing words when the PR targets a branch other than the default
-    one, but honours them in a commit that reaches it, so the issue closes when main moves."""
+    one; the promotion reads these lines in the commits it moves and closes the issues when
+    main moves (#1562)."""
     numbers = sorted({int(number) for number in CLOSES.findall(body)})
     return "\n".join(f"Closes #{number}" for number in numbers)
 

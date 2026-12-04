@@ -259,7 +259,7 @@ def marker_contrasts(css: str) -> dict[str, dict[str, float]]:
             "icon on body": contrast(rgb(tokens["--on-hl"], tokens), body),
         }
         # the note's and the quote's flags and ticks (#397), on the same grounds
-        for kind in ("note", "quote"):
+        for kind in ("note", "quote", "card"):
             edge = rgb(tokens[f"--{kind}-edge"], tokens)
             body = rgb(tokens[f"--hl-{kind}"], tokens)
             found[theme] |= {
@@ -289,6 +289,10 @@ def test_the_contrast_check_finds_a_marker_edge_in_the_mark_orange_on_white() ->
         "--quote-edge: #1D6797", "--quote-edge: var(--hl-quote)", 1
     )
     assert marker_contrasts(css)["light"]["quote edge on paper"] < 3
+    css = SERVED_CSS.read_text(encoding="utf-8").replace(
+        "--card-edge: #A3246A", "--card-edge: var(--hl-card)", 1
+    )
+    assert marker_contrasts(css)["light"]["card edge on paper"] < 3
 
 
 def test_one_mark_for_the_sheet_and_focus() -> None:
