@@ -80,7 +80,7 @@
   </main>
 </div>
 {#- The keyboard shortcuts sheet (#394): ? opens it on every page, as does the rail's item.
-    N, Q, C and M join it with the study layer (#397). -#}
+    N, Q, C and M join it with the study layer (#397), the card review's keys with #703. -#}
 <dialog id="keys" class="keys-sheet" aria-labelledby="keys-title">
   <header>
     <h2 id="keys-title">{{ t('keys.title') }}</h2>
@@ -100,6 +100,13 @@
       <div><dt>{{ t('keys.quote_key') }}</dt><dd>{{ key('Q') }}</dd></div>
       <div><dt>{{ t('keys.card_key') }}</dt><dd>{{ key('C') }}</dd></div>
       <div><dt>{{ t('keys.mark_key') }}</dt><dd>{{ key('M') }}</dd></div>
+    </dl>
+    <h3>{{ t('keys.review') }}</h3>
+    <dl>
+      <div><dt>{{ t('keys.review_show') }}</dt><dd>{{ key('space') }} {{ key('enter') }}</dd></div>
+      <div><dt>{{ t('keys.review_again') }}</dt><dd>{{ key('1') }}</dd></div>
+      <div><dt>{{ t('keys.review_got') }}</dt><dd>{{ key('2') }}</dd></div>
+      <div><dt>{{ t('keys.review_done') }}</dt><dd>{{ key('Esc') }}</dd></div>
     </dl>
     <h3>{{ t('keys.move') }}</h3>
     <dl>
