@@ -1369,6 +1369,7 @@ function readAlong() {
   growing = data.growing ? grow() : null;
   seek(0, chapters[0].start, false);
   const panel = contextPanel();
+  termTips();
   panelByKey = panel?.byKey;
   showCaptures = panel?.show;
   drawCaptures();
@@ -1745,6 +1746,69 @@ function contextPanel() {
       if (toggle.getAttribute("aria-expanded") !== "true") set(true, true);
     },
   };
+}
+
+// ---- the paper's own terms (#1706) ---------------------------------------------------------
+// Over a printed short form of a term the paper defines, a tooltip shows the glossary panel's
+// row of its term: on hover, and on a tap or click, which also plays the sentence as ever.
+// It stays while the pointer moves onto it, and Esc closes it (WCAG 1.4.13). Sentences are
+// no tab stops (D-298): the keyboard reaches the same rows in the Glossary tab.
+function termTips() {
+  const text = document.getElementById("text");
+  const tip = document.getElementById("term-tip");
+  const sheet = tip && tip.offsetParent ? tip.offsetParent : document.querySelector(".sheet");
+  if (!text || !tip || !sheet) return;
+  let leaving = 0;
+  function show(term) {
+    const row = document.getElementById(`glossary-term-${term.dataset.term}`);
+    if (!row) return;
+    clearTimeout(leaving);
+    tip.replaceChildren();
+    for (const part of row.children) {
+      const copy = tip.appendChild(document.createElement(part.tagName === "DT" ? "b" : "span"));
+      copy.className = part.className;
+      if (part.lang) copy.lang = part.lang;
+      copy.textContent = part.textContent;
+    }
+    tip.hidden = false;
+    const box = sheet.getBoundingClientRect();
+    const at = term.getBoundingClientRect();
+    const left = Math.min(at.left - box.left - sheet.clientLeft, sheet.clientWidth - tip.offsetWidth);
+    tip.style.left = `${Math.max(0, left)}px`;
+    tip.style.top = `${at.bottom - box.top - sheet.clientTop + 6}px`;
+  }
+  function hide() {
+    clearTimeout(leaving);
+    tip.hidden = true;
+  }
+  function later() {
+    clearTimeout(leaving);
+    leaving = setTimeout(hide, 300);
+  }
+  const termOf = (event) => (event.target instanceof Element ? event.target.closest(".term") : null);
+  text.addEventListener("pointerover", (event) => {
+    const term = termOf(event);
+    if (term && event.pointerType === "mouse") show(term);
+  });
+  text.addEventListener("pointerout", (event) => {
+    const term = termOf(event);
+    if (term && !term.contains(event.relatedTarget)) later();
+  });
+  text.addEventListener("click", (event) => {
+    const term = termOf(event);
+    if (term) show(term);
+  });
+  tip.addEventListener("pointerover", () => clearTimeout(leaving));
+  tip.addEventListener("pointerout", (event) => {
+    if (!tip.contains(event.relatedTarget)) later();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !tip.hidden) hide();
+  });
+  // a tap elsewhere closes it
+  document.addEventListener("pointerdown", (event) => {
+    if (!tip.hidden && !tip.contains(event.target) && !termOf(event)) hide();
+  });
 }
 
 document.addEventListener("DOMContentLoaded", readAlong);

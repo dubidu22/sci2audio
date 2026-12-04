@@ -166,6 +166,20 @@ status_set_aside = "set aside: the change of step {step} won"
 status_switched_off = "switched off"
 status_kept_short_chapter = "said as printed: heard in full earlier in this chapter"  # #1703
 status_kept_short_audiobook = "said as printed: heard in full earlier in this audiobook"
+# the "Acronyms" switch (#1706): its explanation for each choice of the two settings below it
+acronyms_explained.chapter.one = "The voice says the full term the first time in each chapter and the short form after that. The text shows what is printed."
+acronyms_explained.chapter.other = "The voice says the full term the first {n} times in each chapter and the short form after that. The text shows what is printed."
+acronyms_explained.audiobook.one = "The voice says the full term the first time in the audiobook and the short form after that. The text shows what is printed."
+acronyms_explained.audiobook.other = "The voice says the full term the first {n} times in the audiobook and the short form after that. The text shows what is printed."
+acronym_full_uses = "Say the full term"
+acronym_full_uses_option.one = "the first time"
+acronym_full_uses_option.other = "the first {n} times"
+acronym_scope = "Count the times"
+acronym_scope_chapter = "in each chapter"
+acronym_scope_audiobook = "in the audiobook"
+acronyms_found.one = "1 abbreviation found"
+acronyms_found.other = "{n} abbreviations found"
+acronyms_review = "Review"
 decided = "decided by AI"  # a change that comes from a reading a model chose (#1660)
 decided_list = "Decided by AI ({n})"
 decided_hint = "Spots a model decided to read as printed. The rules alone would have changed them."
@@ -464,6 +478,9 @@ change_off = "Off"
 change_count.one = "1 change"
 change_count.other = "{n} changes"
 focus = "Focus listening"  # the mode with the sentence alone, in large type (#394)
+glossary = "Glossary"  # the terms the paper defines (#1706)
+glossary_hint = "The abbreviations this text defines, as it defines them. Point at one in the text to see its long form there."
+glossary_none = "This text defines no abbreviations."
 
 [capture]  # marks, notes, quotes and cards while listening (#397, ADR-008); "marks" alone are the audiobook's edits
 group = "Capture"
@@ -888,6 +905,10 @@ ai_price = "{name} {input} sent and {output} answered"
 ai_ready = "A key was found in {variable}, and Anthropic’s client library is installed."
 ai_no_key = "No key was found in {variable}. Until sci2audio is started with one, nothing is sent and the rules decide every unsure spot."
 ai_no_library = "A key was found in {variable}, but Anthropic’s client library (the extra named ai) is not installed. Until it is, nothing is sent and the rules decide every unsure spot."
+
+[glossary]  # the terms a paper defines, on Prepare and Listen (#1706)
+defined_page = "Defined on page {page}"
+defined_in = "Defined in"  # a chapter's title follows
 
 [paper]  # the header of a document's pages, Prepare and Listen (#391)
 tabs = "Prepare or listen"

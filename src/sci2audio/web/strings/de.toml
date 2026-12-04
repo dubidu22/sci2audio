@@ -171,6 +171,20 @@ status_set_aside = "zurückgestellt: die Änderung des Schritts {step} hatte Vor
 status_switched_off = "ausgeschaltet"
 status_kept_short_chapter = "wie gedruckt gelesen: vorher in diesem Kapitel ausgeschrieben gehört"  # #1703
 status_kept_short_audiobook = "wie gedruckt gelesen: vorher in diesem Hörbuch ausgeschrieben gehört"
+# der Schalter „Akronyme“ (#1706): seine Erklärung für jede Wahl der beiden Einstellungen darunter
+acronyms_explained.chapter.one = "Die Stimme sagt den vollen Begriff beim ersten Mal in jedem Kapitel und danach die Kurzform. Der Text zeigt, was gedruckt ist."
+acronyms_explained.chapter.other = "Die Stimme sagt den vollen Begriff die ersten {n} Male in jedem Kapitel und danach die Kurzform. Der Text zeigt, was gedruckt ist."
+acronyms_explained.audiobook.one = "Die Stimme sagt den vollen Begriff beim ersten Mal im Hörbuch und danach die Kurzform. Der Text zeigt, was gedruckt ist."
+acronyms_explained.audiobook.other = "Die Stimme sagt den vollen Begriff die ersten {n} Male im Hörbuch und danach die Kurzform. Der Text zeigt, was gedruckt ist."
+acronym_full_uses = "Den vollen Begriff sagen"
+acronym_full_uses_option.one = "beim ersten Mal"
+acronym_full_uses_option.other = "die ersten {n} Male"
+acronym_scope = "Die Male zählen"
+acronym_scope_chapter = "in jedem Kapitel"
+acronym_scope_audiobook = "im Hörbuch"
+acronyms_found.one = "1 Abkürzung gefunden"
+acronyms_found.other = "{n} Abkürzungen gefunden"
+acronyms_review = "Prüfen"
 decided = "von der KI entschieden"  # a change that comes from a reading a model chose (#1660)
 decided_list = "Von der KI entschieden ({n})"
 decided_hint = "Stellen, die ein Modell wie gedruckt lesen lässt. Die Regeln allein hätten sie geändert."
@@ -469,6 +483,9 @@ change_off = "Aus"
 change_count.one = "1 Änderung"
 change_count.other = "{n} Änderungen"
 focus = "Fokus-Hören"  # der Modus mit dem Satz allein, groß gesetzt (#394)
+glossary = "Glossar"  # die Begriffe, die der Text definiert (#1706)
+glossary_hint = "Die Abkürzungen, die dieser Text definiert, so wie er sie definiert. Zeigen Sie im Text auf eine, um ihre Langform zu sehen."
+glossary_none = "Dieser Text definiert keine Abkürzungen."
 
 [capture]  # Marken, Notizen, Zitate und Lernkarten beim Hören (#397, ADR-008)
 group = "Festhalten"
@@ -893,6 +910,10 @@ ai_price = "{name} {input} gesendet und {output} geantwortet"
 ai_ready = "Ein Schlüssel wurde in {variable} gefunden, und die Client-Bibliothek von Anthropic ist installiert."
 ai_no_key = "In {variable} wurde kein Schlüssel gefunden. Bis sci2audio mit einem gestartet wird, wird nichts gesendet, und die Regeln entscheiden jede unsichere Stelle."
 ai_no_library = "Ein Schlüssel wurde in {variable} gefunden, aber die Client-Bibliothek von Anthropic (das Extra namens ai) ist nicht installiert. Bis dahin wird nichts gesendet, und die Regeln entscheiden jede unsichere Stelle."
+
+[glossary]  # die Begriffe, die ein Text definiert, unter Vorbereiten und Anhören (#1706)
+defined_page = "Definiert auf Seite {page}"
+defined_in = "Definiert in"  # es folgt der Titel eines Kapitels
 
 [paper]  # der Kopf der Seiten eines Dokuments, Vorbereiten und Anhören (#391)
 tabs = "Vorbereiten oder anhören"

@@ -73,6 +73,7 @@ from sci2audio.textprep import (
     Category,
     CodeNoticeStep,
     FormulaNoticeStep,
+    Glossary,
     LineEndHyphenStep,
     PluginInfo,
     Status,
@@ -80,11 +81,13 @@ from sci2audio.textprep import (
     StepRun,
     TableFigureNoticeStep,
     TextStep,
+    build_glossary,
     choose_expansions,
     run_steps,
     unspoken,
 )
 from sci2audio.web.figures import Catalog, Shown
+from sci2audio.web.glossary import TermRow, term_marks, term_rows
 
 RECORD = "audiobook.json"  # the web's own record of where the audiobook went (D-295)
 RECORD_FORMAT = "sci2audio-web-audiobook"
@@ -372,11 +375,13 @@ def planned_chapters(record: ChapterRecord, document: Document) -> list[Planned]
 class Part:
     """A stretch of a piece as the voice treated it (#392, D-665 conflict 2): `mark` is ""
     for text read as printed, "cut" for text the voice left out and "said" for text it read
-    differently, `said` being what it read."""
+    differently, `said` being what it read. `term` is the number of the glossary's term
+    whose short form the stretch holds, where it holds one (#1706), else None."""
 
     text: str
     mark: str = ""
     said: str = ""
+    term: int | None = None
 
 
 @dataclass(frozen=True)
@@ -447,6 +452,7 @@ class PlayerView:
     changes: list[ChangeView] = field(default_factory=list)
     # a book still growing (#724): every chapter the job was asked for; empty once done
     planned: list[Planned] = field(default_factory=list)
+    glossary: list[TermRow] = field(default_factory=list)  # the terms the paper defines (#1706)
 
     @property
     def growing(self) -> bool:
@@ -501,6 +507,7 @@ def build_view(
     run: StepRun | None = None,
     sentences: SentenceMap | None = None,
     answers: Answers | None = None,
+    glossary: Glossary | None = None,
 ) -> PlayerView:
     """The page for this audiobook (D-297, D-299). PlayerError("listen.mismatch") if a span
     points outside its block (the read-along file belongs to another document).
@@ -518,7 +525,11 @@ def build_view(
     `steps` with the record's categories, when the caller kept one (`StepRuns`, #443); else
     it is made here, with the stored `answers` the audiobook's script took, if any (#1660).
     `sentences` is the document's sentence map in this audiobook, when the caller places
-    captures in it too (#1540); else it is made here."""
+    captures in it too (#1540); else it is made here. `glossary` is the paper's glossary
+    (#1706): the panel lists its terms and the text marks each printed short form, whatever
+    the voice said there, since a term the paper defines is the paper's own. Tests pass one;
+    else it is built here from the run that draws the page, as the script job builds
+    `glossary.json`, so a later analysis changes it no more than the marks (#444)."""
     for chunk in readalong.chunks:
         try:
             document.check_span(chunk.span)
@@ -549,6 +560,10 @@ def build_view(
     # version of sci2audio made it: otherwise no mark is drawn (D-704b)
     marked = bool(record.made_with) and record.made_with == __version__
     marks = _marks(document, run) if marked else {}
+    if glossary is None:
+        glossary = _glossary(document, run, record.switched_off, chapters, read)
+    terms = term_marks(glossary, document)
+    rows = term_rows(glossary, ((c.start, c.end, c.title) for c in chapters))
     moved = _heard_moves(run, readalong)
     moved_into: dict[int, list[int]] = {}  # block -> the blocks read inside it, in order
     for block, target in sorted(moved.items()):
@@ -594,6 +609,7 @@ def build_view(
                     firsts,
                     leaders,
                     inside.get(shown_here, ()),
+                    terms.get(shown_here, ()),
                 )
                 view.heading = levels.get(shown_here, 0) if shown_here == number else 0
                 view.page = pages.get(shown_here, "")
@@ -636,7 +652,24 @@ def build_view(
         marked=marked,
         made_with=record.made_with,
         changes=_changes(document, run, record.switched_off, heard_blocks, marked, notices, moved),
+        glossary=rows,
     )
+
+
+def _glossary(
+    document: Document,
+    run: StepRun,
+    switched_off: frozenset[str],
+    chapters: Sequence[Chapter],
+    read: Collection[Chapter],
+) -> Glossary:
+    """The paper's glossary as the audiobook's own run gives it (#1706): with its language
+    and switches, its chapters in printed order and those it reads."""
+    off = frozenset(Category(value) for value in switched_off if value in _CATEGORIES)
+    context = StepContext(document.language, switched_off=off)
+    numbers = {chapter.index for chapter in read}
+    chosen = {n for n, chapter in enumerate(chapters) if chapter.index in numbers}
+    return build_glossary(run, context, [range(c.start, c.end) for c in chapters], chosen)
 
 
 def _changes(
@@ -740,12 +773,15 @@ def _parts(
     joined: frozenset[int],
     marks: Sequence[tuple[int, int, str, str]],
     pages: Sequence[tuple[int, str]] = (),
+    terms: Sequence[tuple[int, int, int]] = (),
 ) -> tuple[Part, ...]:
-    """Characters `start` to `end` of a block's text split at the marks they overlap and
-    the `pages` (character, label) that start in them, each a part of its own with no text
-    ("page", its label as `said`); () when they hold neither. The parts' texts join up to
-    `shown(text, start, end, joined)`. A page that starts inside a marked stretch is put
-    before it, so the stretch stays one."""
+    """Characters `start` to `end` of a block's text split at the marks they overlap, the
+    `terms` (start, end, number) printed whole in text read as printed, and the `pages`
+    (character, label) that start in them, each a part of its own with no text ("page", its
+    label as `said`); () when they hold none of them. A term inside a stretch read
+    differently gives that stretch its number (#1706). The parts' texts join up to
+    `shown(text, start, end, joined)`. A page that starts inside a marked stretch or a term
+    is put before it, so the stretch stays one."""
     stretches: list[tuple[int, int, str, str]] = []
     position = start
     for low, high, mark, said in marks:
@@ -756,23 +792,48 @@ def _parts(
             stretches.append((position, low, "", ""))
         stretches.append((low, high, mark, said))
         position = high
-    here = [(at, label) for at, label in pages if start <= at < end]
-    if not stretches and not here:
-        return ()
-    if position < end:
+    if stretches and position < end:
         stretches.append((position, end, "", ""))
+    named = _named(stretches or [(start, end, "", "")], terms)
+    here = [(at, label) for at, label in pages if start <= at < end]
+    if not here and all(not mark and term is None for _, _, mark, _, term in named):
+        return ()
     parts: list[Part] = []
-    for low, high, mark, said in stretches:
+    for low, high, mark, said, term in named:
         cut = low
         for at, label in here:
             if not low <= at < high:
                 continue
-            if not mark and at > cut:
+            if not mark and term is None and at > cut:
                 parts.append(Part(shown(text, cut, at, joined)))
                 cut = at
             parts.append(Part("", "page", label))
-        parts.append(Part(shown(text, cut, high, joined), mark, said))
+        parts.append(Part(shown(text, cut, high, joined), mark, said, term))
     return tuple(p for p in parts if p.text or p.mark == "page")
+
+
+def _named(
+    stretches: Sequence[tuple[int, int, str, str]], terms: Sequence[tuple[int, int, int]]
+) -> list[tuple[int, int, str, str, int | None]]:
+    """The stretches with the terms printed in them (#1706): a stretch read as printed is
+    split around each term printed whole inside it; one read differently takes the number
+    of the first term inside it; a cut holds none, since nothing of it is heard."""
+    named: list[tuple[int, int, str, str, int | None]] = []
+    for low, high, mark, said in stretches:
+        inside = [(a, b, n) for a, b, n in terms if low <= a and b <= high]
+        if mark:
+            term = inside[0][2] if inside and mark == "said" else None
+            named.append((low, high, mark, said, term))
+            continue
+        cut = low
+        for a, b, n in inside:
+            if a > cut:
+                named.append((cut, a, "", "", None))
+            named.append((a, b, "", "", n))
+            cut = b
+        if cut < high:
+            named.append((cut, high, "", "", None))
+    return named
 
 
 def _heard_moves(run: StepRun, readalong: ReadAlong) -> dict[int, int]:
@@ -1158,6 +1219,7 @@ def _block_view(
     firsts: Sequence[int] = (),
     leaders: frozenset[int] = frozenset(),
     pages: Sequence[tuple[int, str]] = (),  # the printed pages that start inside it
+    terms: Sequence[tuple[int, int, int]] = (),  # the glossary's uses printed in it (#1706)
 ) -> BlockView:
     block = document.blocks[number]
     view = BlockView(number, str(block.kind))
@@ -1202,12 +1264,14 @@ def _block_view(
             del view.pieces[index:]
             element_of[n] = last_element
             view.pieces.append(
-                _piece(text, start, span.end, joined, marks, last_element, first, pages)
+                _piece(text, start, span.end, joined, marks, last_element, first, pages, terms)
             )
             position = span.end
             continue
         if span.start > position:
-            view.pieces.append(_piece(text, position, span.start, joined, marks, pages=pages))
+            view.pieces.append(
+                _piece(text, position, span.start, joined, marks, pages=pages, terms=terms)
+            )
         last_element = f"s{n}"
         element_of[n] = last_element
         for early in (*waiting, *quiet, *leading):
@@ -1215,11 +1279,13 @@ def _block_view(
         waiting, quiet, leading = [], [], []
         sentence = (n, span.start, len(view.pieces))
         view.pieces.append(
-            _piece(text, span.start, span.end, joined, marks, last_element, n, pages)
+            _piece(text, span.start, span.end, joined, marks, last_element, n, pages, terms)
         )
         position = span.end
     if position < len(text):
-        view.pieces.append(_piece(text, position, len(text), joined, marks, pages=pages))
+        view.pieces.append(
+            _piece(text, position, len(text), joined, marks, pages=pages, terms=terms)
+        )
     for early in waiting:  # the block has no sentence: the block is what they read
         element_of[early] = f"b{number}"
     if not view.read and any(element_of[n] == f"b{number}" for n in chunk_numbers):
@@ -1255,8 +1321,10 @@ def _piece(
     element: str | None = None,
     chunk: int | None = None,
     pages: Sequence[tuple[int, str]] = (),
+    terms: Sequence[tuple[int, int, int]] = (),
 ) -> Piece:
-    parts = _parts(text, start, end, joined, marks, pages) if marks or pages else ()
+    found = marks or pages or terms
+    parts = _parts(text, start, end, joined, marks, pages, terms) if found else ()
     return Piece(shown(text, start, end, joined), element, chunk, parts)
 
 
