@@ -60,7 +60,6 @@ from sci2audio.core import (
     CaptureFormatError,
     CaptureType,
     Document,
-    SourceFormat,
     SpanError,
 )
 from sci2audio.output import BookKind
@@ -709,11 +708,10 @@ def _capture_out(book: _Book | None, capture: Capture) -> models.CaptureOut:
     )
 
 
-def _capture_page(document: Document, capture: Capture) -> int | None:
-    """The PDF page on which the capture's sentence starts, found as the files find it
-    (#399), so the toast (#888) and a saved file name the same page; None without pages."""
-    if document.content.source.format is not SourceFormat.PDF:
-        return None
+def _capture_page(document: Document, capture: Capture) -> int | str | None:
+    """The page on which the capture's sentence starts (a PDF's page, or the printed page
+    an EPUB's page markers name, #135), found as the files find it (#399), so the toast
+    (#888) and a saved file name the same page; None without pages."""
     where = finder(document)(capture.anchor)
     return None if where is None else PageFinder(document).page(*where)
 

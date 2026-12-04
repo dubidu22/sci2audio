@@ -22,6 +22,10 @@ _Avoid_: middle figure, gutter float
 A figure that opens its column, with the rows lying on it read right after it as blocks of their own, never in the paragraph of the column before (#932).
 _Avoid_: top figure, header figure
 
+**Page marker**:
+A place in an EPUB's text where the file says a page of the printed edition starts, with that page's label as printed ("xii", "47"). Recorded beside the text, never in it.
+_Avoid_: page break, page anchor
+
 **Label**:
 A row of a gutter figure's text read into the figure's block: on the figure or close by it (#932, #945); the rows on a column-top figure are column-top labels and stay blocks of their own.
 _Avoid_: annotation, figure caption

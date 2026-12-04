@@ -414,10 +414,11 @@ class CaptureOut(BaseModel):
         description="found; in text this audiobook does not read; not found in it; or the "
         "document has no audiobook now (a removal or an Undo from the Captures page, #398)"
     )
-    page: int | None = Field(
+    page: int | str | None = Field(
         default=None,
-        description="the PDF page on which its sentence starts (#888); null for a document "
-        "without pages, a sentence not found, or no audiobook now",
+        description="the page on which its sentence starts (#888): a PDF's page number, or "
+        "the printed page an EPUB's page markers name, as printed (#135); null for a "
+        "document without pages, a sentence not found, or no audiobook now",
     )
 
 

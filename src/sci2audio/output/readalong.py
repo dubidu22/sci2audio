@@ -7,7 +7,8 @@ original text it reads with its span: block index and character offsets into the
 text, so the player (#78) highlights the document's own words. A newer version that changes
 the meaning of a field gets a new version number; readers refuse versions they don't know.
 A field a reader may ignore keeps version 1: `joins` (#480) marks a chunk that goes on with
-the sentence of the chunk before it, and is left out when false.
+the sentence of the chunk before it, and is left out when false; `pages` (#135) lists where
+each printed page starts that the file marks in its text, and is left out when it marks none.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sci2audio.core import Span
+from sci2audio.core import PageStart, Span
 from sci2audio.output.model import Spoken
 from sci2audio.output.timeline import Timeline
 
@@ -55,12 +56,20 @@ class ReadAlong:
     m4b: str | None
     chapters: tuple[ChapterTimes, ...]
     chunks: tuple[ChunkTimes, ...]
+    # where each printed page starts, in reading order (#135); empty for a file that marks none
+    pages: tuple[PageStart, ...] = ()
 
 
 def build(
-    timeline: Timeline, spoken: Sequence[Spoken], m4b: str | None, mp3s: Sequence[str] | None
+    timeline: Timeline,
+    spoken: Sequence[Spoken],
+    m4b: str | None,
+    mp3s: Sequence[str] | None,
+    pages: Sequence[PageStart] = (),
 ) -> ReadAlong:
-    """The read-along data for a timeline; `mp3s` holds one file name per chapter."""
+    """The read-along data for a timeline; `mp3s` holds one file name per chapter and
+    `pages` the places where the document's printed pages start (the whole document's,
+    also while the book is written chapter by chapter)."""
     rate = timeline.rate
     chapters = tuple(
         ChapterTimes(
@@ -78,7 +87,7 @@ def build(
         )
         for p, s in zip(timeline.chunks, spoken, strict=True)
     )
-    return ReadAlong(rate, _seconds(timeline.total, rate), m4b, chapters, chunks)
+    return ReadAlong(rate, _seconds(timeline.total, rate), m4b, chapters, chunks, tuple(pages))
 
 
 def to_json(data: ReadAlong) -> str:
@@ -101,6 +110,10 @@ def to_json(data: ReadAlong) -> str:
         ],
         "chunks": [_chunk_json(c) for c in data.chunks],
     }
+    if data.pages:  # left out when empty: a file without page markers is as before (#135)
+        out["pages"] = [
+            {"label": p.label, "block": p.block, "start_char": p.offset} for p in data.pages
+        ]
     # compact: a long book has tens of thousands of chunks
     return json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n"
 
@@ -124,6 +137,19 @@ def _joins(chunk: dict[str, Any]) -> bool:
     if not isinstance(value, bool):
         raise ValueError(f"'joins' must be true or false, got {value!r}")
     return value
+
+
+def _pages(data: dict[str, Any]) -> tuple[PageStart, ...]:
+    pages = data.get("pages", [])
+    if not isinstance(pages, list):
+        raise ValueError(f"'pages' must be a list, got {pages!r}")
+    found = []
+    for page in pages:
+        label, block, start = page["label"], page["block"], page["start_char"]
+        if not isinstance(label, str) or type(block) is not int or type(start) is not int:
+            raise ValueError(f"bad page {page!r}")
+        found.append(PageStart(label, block, start))
+    return tuple(found)
 
 
 def from_json(text: str) -> ReadAlong:
@@ -161,6 +187,7 @@ def from_json(text: str) -> ReadAlong:
                 )
                 for c in data["chunks"]
             ),
+            _pages(data),
         )
     except ReadAlongError:
         raise

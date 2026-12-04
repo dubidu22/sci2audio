@@ -9,7 +9,9 @@ with `Span`s, so the original stays available for read-along and the "what chang
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -176,6 +178,31 @@ def _check_ranges(sections: tuple[Section, ...], start: int, end: int, where: st
         position = section.end
 
 
+@dataclass(frozen=True)
+class PageStart:
+    """Where a printed page starts in the reading document (#135): the page's label as
+    printed ("xii", "47") and the place of its first character, a block's index and the
+    characters of that block's text before it. Made from the file's page markers
+    (`Document.page_starts`)."""
+
+    label: str
+    block: int  # index into Document.blocks
+    offset: int
+
+    def __post_init__(self) -> None:
+        if not self.label or self.block < 0 or self.offset < 0:
+            raise ValueError(f"a page start needs a label, block >= 0 and offset >= 0, got {self}")
+
+
+def printed_page_at(starts: Sequence[PageStart], block: int, offset: int) -> str:
+    """The printed page that holds the character at `offset` of block `block`: the label of
+    the last of `starts` (in reading order, as `Document.page_starts` gives them) at or
+    before it; "" before the first one and where there are none."""
+    places = [(start.block, start.offset) for start in starts]
+    found = bisect_right(places, (block, offset))
+    return starts[found - 1].label if found else ""
+
+
 class LanguageSource(StrEnum):
     """Where a document's language came from (D-494)."""
 
@@ -268,6 +295,34 @@ class Document:
         if not 1 <= number <= len(self.content.pages):
             raise ValueError(f"page {number} is not in 1..{len(self.content.pages)}")
         return self.page_labels[number - 1] if self.page_labels else ""
+
+    def page_starts(self) -> tuple[PageStart, ...]:
+        """Where each printed page starts that the file marks in its text (an EPUB's page
+        markers, #135), in reading order; empty for a file without markers. A marker after
+        the last item of its page starts its printed page at the block after it, and none
+        when no block follows."""
+        if not any(page.markers for page in self.content.pages):
+            return ()
+        places = {
+            part.item: (index, part.start)
+            for index, block in enumerate(self.blocks)
+            for part in block.parts
+        }
+        found = []
+        last = -1  # the last block holding an item of the pages so far
+        for page in self.content.pages:
+            on_page = [places[item.id][0] for item in (*page.lines, *page.pictures, *page.drawings)]
+            last = max([last, *on_page])
+            for marker in page.markers:
+                if not marker.item:
+                    block, offset = last + 1, 0
+                else:
+                    block, start = places[marker.item]
+                    offset = min(start + marker.offset, len(self.blocks[block].text))
+                if block < len(self.blocks):
+                    found.append(PageStart(marker.label, block, offset))
+        found.sort(key=lambda start: (start.block, start.offset))
+        return tuple(found)
 
     def check_span(self, span: Span) -> None:
         """Raise SpanError unless the span lies inside the text of its block."""

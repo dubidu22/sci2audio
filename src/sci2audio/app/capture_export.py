@@ -2,8 +2,9 @@
 Obsidian, RIS for Zotero and a CSV, each to a folder the person chooses.
 
 The caller hands over what to write: each document's reference (its title as the Library
-shows it) and its captures in reading order, each with the PDF page on which its sentence
-starts. Nothing here reads a work folder or a setting, and nothing makes a network call.
+shows it) and its captures in reading order, each with the page on which its sentence
+starts: a PDF's page, or the printed page an EPUB's page markers name (#135). Nothing here
+reads a work folder or a setting, and nothing makes a network call.
 
 Sentences and notes are written as they are (D-57); only what a format cannot hold as it
 is changes, and in a way a reader can undo:
@@ -38,7 +39,14 @@ from pathlib import Path
 
 from sci2audio.app.files import write_bytes_atomically
 from sci2audio.app.report import Pages
-from sci2audio.core import Capture, CaptureType, Content, Document, SourceFormat
+from sci2audio.core import (
+    Capture,
+    CaptureType,
+    Content,
+    Document,
+    SourceFormat,
+    printed_page_at,
+)
 
 
 class ExportFormat(StrEnum):
@@ -84,14 +92,18 @@ class Reference:
 
 @dataclass(frozen=True)
 class ExportedCapture:
-    """A capture and the PDF page on which its sentence starts; None for EPUB, Markdown
-    and text, and where the sentence is not found in the document."""
+    """A capture and the page on which its sentence starts: a PDF's page as a number, or
+    the printed page as the file's page markers state it ("xii", #135); None for a document
+    with neither, and where the sentence is not found in the document."""
 
     capture: Capture
-    page: int | None = None
+    page: int | str | None = None
 
     def __post_init__(self) -> None:
-        if self.page is not None and self.page < 1:
+        if isinstance(self.page, str):
+            if not self.page:
+                raise ValueError("a printed page has a label, never an empty one")
+        elif self.page is not None and self.page < 1:
             raise ValueError(f"a page is counted from 1, not {self.page}")
 
 
@@ -122,19 +134,24 @@ def reference_of(title: str, content: Content) -> Reference:
 
 
 class PageFinder:
-    """The PDF page on which a sentence starts, for one document."""
+    """The page on which a sentence starts, for one document: a PDF's page, or the printed
+    page the file's page markers name (an EPUB, #135)."""
 
     def __init__(self, document: Document) -> None:
         self._document = document
         pdf = document.content.source.format is SourceFormat.PDF
         self._pages = Pages(document) if pdf else None
+        self._starts = () if pdf else document.page_starts()
 
-    def page(self, block: int, start: int) -> int | None:
+    def page(self, block: int, start: int) -> int | str | None:
         """The page of the character at `start` in block `block` (where the interface
-        found the capture's sentence); None for a document without pages or a place the
-        document does not have."""
-        if self._pages is None or not 0 <= block < len(self._document.blocks):
+        found the capture's sentence): a PDF's page number, or the printed page as the last
+        page marker at or before that place states it; None for a document without pages,
+        a place before its first marker or a place the document does not have."""
+        if not 0 <= block < len(self._document.blocks):
             return None
+        if self._pages is None:
+            return printed_page_at(self._starts, block, start) or None
         part = self._document.blocks[block].part_at(start)
         return self._pages.items.get(part.item) if part else None
 
@@ -221,7 +238,8 @@ def csv_text(documents: Sequence[ExportedDocument]) -> str:
     for document in documents:
         for item in document.captures:
             capture = item.capture
-            page = "" if item.page is None else str(item.page)
+            # a printed page is the file's own text: guarded as every other cell
+            page = "" if item.page is None else _cell(str(item.page))
             writer.writerow(
                 [
                     _cell(document.reference.title),

@@ -15,6 +15,7 @@ import re
 import shutil
 import socket
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -48,6 +49,7 @@ from sci2audio.core import (
     Document,
     Metadata,
     Page,
+    PageMarker,
     Part,
     Source,
     SourceFormat,
@@ -425,6 +427,40 @@ def test_the_page_is_the_pdf_page_on_which_the_sentence_starts() -> None:
 
 def test_an_epub_markdown_or_text_has_no_page() -> None:
     assert PageFinder(two_pages(SourceFormat.EPUB)).page(1, 8) is None
+
+
+def marked_epub() -> Document:
+    """`two_pages` as an EPUB whose page markers say "xii" starts at "Runs on" and "=1"
+    inside the second line."""
+    plain = two_pages(SourceFormat.EPUB)
+    (page,) = plain.content.pages
+    marked = replace(page, markers=(PageMarker("xii", "b"), PageMarker("=1", "c", 3)))
+    return replace(plain, content=replace(plain.content, pages=(marked,)))
+
+
+def test_an_epub_with_page_markers_names_the_printed_page_as_printed() -> None:
+    """#135: the page is the label of the last marker at or before the sentence's start."""
+    pages = PageFinder(marked_epub())
+    assert pages.page(0, 0) is None  # before the first marker: not known
+    assert pages.page(1, 0) == "xii"
+    assert pages.page(1, 10) == "xii"
+    assert pages.page(1, 11) == "=1"
+    assert pages.page(9, 0) is None
+
+
+def test_a_printed_page_reaches_each_file_as_printed_and_never_as_a_formula() -> None:
+    mark = capture(9, CaptureType.MARK, "Runs on to page two.")
+    roman = ExportedDocument(Reference("Two"), (ExportedCapture(mark, "xii"),))
+    assert "## Mark · p. xii\n" in markdown_text([roman])
+    assert "N1  - Mark · p. xii\r\n" in ris_text([roman])
+    assert csv_text([roman]).splitlines()[1] == "Two,mark,xii,Runs on to page two.,"
+    formula = ExportedDocument(Reference("Two"), (ExportedCapture(mark, "=1"),))
+    assert csv_text([formula]).splitlines()[1] == "Two,mark,'=1,Runs on to page two.,"
+
+
+def test_a_printed_page_is_never_empty() -> None:
+    with pytest.raises(ValueError, match="page"):
+        ExportedCapture(capture(9, CaptureType.MARK, "Runs on."), "")
 
 
 # ---- the file: name, folder, never overwriting ------------------------------------------------

@@ -1444,6 +1444,7 @@ class _Chapters:
                 vouch=self._vouch,
                 numbers=self.plan.planned_numbers(),
                 count=self.plan.count,
+                pages=self.document.page_starts(),
             )
             waiting, self.waiting = self.waiting, []
             for index, spoken, fingerprint in waiting:

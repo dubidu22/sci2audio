@@ -32,6 +32,9 @@ order.
     {"chapter": 0, "start": 2.0, "end": 2.1, "block": 0, "start_char": 0, "end_char": 5},
     {"chapter": 0, "start": 2.35, "end": 2.45, "block": 0, "start_char": 6, "end_char": 11,
      "joins": true}
+  ],
+  "pages": [
+    {"label": "xii", "block": 0, "start_char": 0}
   ]
 }
 ```
@@ -56,6 +59,10 @@ order.
 | `chunks[].block`, `start_char`, `end_char` | The original text the chunk reads: block index in the document, and the character offsets `[start_char, end_char)` in that block's text (a core `Span`). |
 | `chunks[].joins` | Optional, added by #480 (after v1.1). `true` when the chunk goes on with the sentence of the chunk before it: the voice can speak only so much text at once, so a long sentence is cut at a clause, and each piece after the first is its own chunk. Left out when `false`; a file without it (made by an earlier sci2audio) means no chunk joins. A player can show the joined chunks as one sentence. It is never set on a chapter's first chunk and only joins a chunk to the one before it in the same block; a reader treats any other `joins` as false. |
 
+| `pages[]` | Optional, added by #135 (after v1.5). Where each printed page starts that the source file marks in its text (an EPUB's page markers), in reading order: the whole document's, also while the book is written chapter by chapter. Left out when the file marks none (every PDF, Markdown and text file, and an EPUB without page markers). |
+| `pages[].label` | The page as printed, never changed into a number: `"xii"`, `"47"`. |
+| `pages[].block`, `start_char` | The place of the page's first character: block index in the document and the character offset in that block's text, as a chunk's `block` and `start_char`. A chunk is on the last page that starts at or before its own start; a chunk before the first entry is on a page the file does not name. |
+
 ## Times
 
 - Times are in seconds, rounded to 3 decimals (1 ms).
@@ -73,4 +80,5 @@ speech that is kept, so they stay exact.
 
 A change that adds a field a reader may ignore keeps version 1. A change that removes a field or changes its meaning gets version 2, and this file is updated in the same pull request.
 
+- #135 (after v1.5): optional `pages[]`. Still version 1: a reader of version 1 ignores the key, and a new reader takes a file without it as a document whose printed pages are not known.
 - #480 (after v1.1): optional `chunks[].joins`. Still version 1: a reader of version 1 ignores keys it does not know, and a new reader takes a file without the key as before.

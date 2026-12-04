@@ -3,8 +3,9 @@
 Shared by the EPUB reader (one spine document per page) and the Markdown reader, which renders
 Markdown to HTML first (D-340), so both give layout the same shape: one text line per block
 element, made of styled runs whose tags are the markup around them (D-307), bold and italic
-from the HTML default rendering (D-308), pictures with their alternative text and `ref`, and
-`Page.order` for where they stand between the lines. The HTML parser is a copy of CPython
+from the HTML default rendering (D-308), pictures with their alternative text and `ref`,
+`Page.order` for where they stand between the lines, and the page-break markers with the
+place where each stands (#135). The HTML parser is a copy of CPython
 3.13.18's (`htmlparser`), so broken markup reads the same on every Python version (#175); it
 recovers from malformed markup and never expands custom entities or fetches anything.
 """
@@ -17,7 +18,7 @@ from collections import Counter
 from dataclasses import dataclass, field, replace
 from urllib.parse import unquote, urlsplit
 
-from sci2audio.core import Page, Picture, TextLine, TextRun
+from sci2audio.core import Page, PageMarker, Picture, TextLine, TextRun
 from sci2audio.extraction.htmlparser import HTMLParser, endtagopen, locatetagend
 
 MAX_TAGGED = 100  # nested elements that add tags; deeper ones add none
@@ -58,6 +59,10 @@ _VOID = frozenset(
 _SKIPPED = frozenset({"head", "script", "style", "template"})
 _BOLD = frozenset({"b", "strong", "th", "h1", "h2", "h3", "h4", "h5", "h6"})
 _ITALIC = frozenset({"i", "em", "cite", "dfn", "var", "address"})
+# a printed page's label ("xii", "A-12") is short: a longer one is not a page label, as for
+# a PDF's page-label table (#41)
+MAX_PAGE_LABEL = 64
+_PAGE_BREAK_TYPE, _PAGE_BREAK_ROLE = "pagebreak", "doc-pagebreak"
 _WHITE_CHARS = " \t\n\r\f"  # HTML's ASCII white space; a no-break space is text
 _WHITE = re.compile(f"[{_WHITE_CHARS}]+")
 
@@ -117,6 +122,30 @@ class _Element:
     bold: bool
     italic: bool
     tagged: int  # elements on the way down that added tags, this one included
+
+
+@dataclass
+class _Marker:
+    """A page-break marker being read (#135): the label its attributes state, else the text
+    it holds, and its place once the line it stands in has ended."""
+
+    label: str  # as `aria-label` or `title` states it; "" when neither does
+    cut: int | None = None  # pieces of the line being read that came before it
+    item: str = ""
+    offset: int = 0
+    text: list[str] = field(default_factory=list)  # what it holds, read only without a label
+    length: int = 0
+
+    def hold(self, text: str) -> None:
+        if self.length <= MAX_PAGE_LABEL:  # more than a label holds is not kept
+            self.text.append(text)
+            self.length += len(text)
+
+    def marker(self) -> PageMarker | None:
+        label = self.label or fold("".join(self.text))
+        if not label or len(label) > MAX_PAGE_LABEL:
+            return None
+        return PageMarker(label, self.item, self.offset)
 
 
 _LINK = "\x00link:"  # a placeholder tag, replaced once every page is read
@@ -243,6 +272,10 @@ class PageReader(TagLimitedParser):
         # dict here (#1121); None keeps none, so reading a file holds no address in memory
         self.embedded: dict[str, str] | None = None
         self.pending: list[str] = []  # anchors waiting for the next item
+        self.markers: list[_Marker] = []  # the page-break markers, in the file's order
+        self.unplaced: list[_Marker] = []  # markers waiting for the next item
+        self.inline: list[_Marker] = []  # markers inside the line being read
+        self.holding: list[tuple[int, _Marker]] = []  # open markers read for their text
         self.continues = False  # the next line continues an element after a <br>
         self.in_line = False  # text that is kept came since the last line ended (#328)
         self.line_length = 0  # characters of the line being read, as the file stores them
@@ -255,11 +288,14 @@ class PageReader(TagLimitedParser):
     def page(self) -> Page:
         for anchor in self.pending:  # anchors after the last item point at the whole page
             self.anchors.items.setdefault((self.path, anchor), f"p{self.number}")
+        # a marker after the last item keeps no item: its page starts after this one
+        markers = tuple(found for marker in self.markers if (found := marker.marker()))
         return Page(
             self.number,
             lines=tuple(self.lines),
             pictures=tuple(self.pictures),
             order=tuple(self.order),
+            markers=markers,
         )
 
     @property
@@ -337,6 +373,7 @@ class PageReader(TagLimitedParser):
         if anchor := attrs.get("id"):
             self.budget.spend()  # kept for the whole book, in `anchors.items`
             self.pending.append(anchor)
+        marker = self.page_break(attrs)
         if tag in ("img", "image"):
             self.picture(attrs)
         if tag in _VOID:
@@ -357,6 +394,29 @@ class PageReader(TagLimitedParser):
         )
         if tag == "svg":
             self.svgs.append(_Svg())
+        if marker is not None and not marker.label:
+            self.holding.append((len(self.stack), marker))
+
+    def page_break(self, attrs: dict[str, str | None]) -> _Marker | None:
+        """The marker an element with a page-break token starts (#135), placed where the
+        element starts: inside the line being read, or before the next item. Its label is
+        its `aria-label`, else its `title` (the accessible name, as a screen reader takes
+        it), white space folded."""
+        if (
+            _PAGE_BREAK_TYPE not in (attrs.get("epub:type") or "").split()
+            and _PAGE_BREAK_ROLE not in (attrs.get("role") or "").split()
+        ):
+            return None
+        self.budget.spend()  # kept for the whole book
+        label = fold(attrs.get("aria-label") or "") or fold(attrs.get("title") or "")
+        marker = _Marker(label)
+        self.markers.append(marker)
+        if self.in_line:
+            marker.cut = len(self.segments)
+            self.inline.append(marker)
+        else:
+            self.unplaced.append(marker)
+        return marker
 
     def push(self, element: _Element) -> None:
         if len(self.stack) >= self.budget.limit:  # unclosed elements: one limit for all
@@ -365,6 +425,8 @@ class PageReader(TagLimitedParser):
         self.open[element.name] += 1
 
     def closed(self, element: _Element) -> None:
+        while self.holding and self.holding[-1][0] > len(self.stack):
+            self.holding.pop()
         self.open[element.name] -= 1
         if not self.open[element.name]:  # names of closed elements are not kept
             del self.open[element.name]
@@ -417,6 +479,8 @@ class PageReader(TagLimitedParser):
             return
         if self.folded_away(text):  # it does not start a line either: a picture after it
             return  # goes before the line, as a browser shows it (#328)
+        for _, marker in self.holding:
+            marker.hold(text)
         self.in_line = True
         self.line_length += len(text)
         check_line(self.line_length)
@@ -442,7 +506,10 @@ class PageReader(TagLimitedParser):
 
     def flush(self, continued: bool = False) -> None:
         """End the line being read; `continued` when a <br> or a line feed in <pre> ends it."""
-        runs = _runs(self.segments, keep_white=self.open["pre"] > 0)
+        keep_white = self.open["pre"] > 0
+        runs = _runs(self.segments, keep_white)
+        cuts = _cuts(self.segments, keep_white) if self.inline and runs else []
+        inline, self.inline = self.inline, []
         self.segments = []
         self.in_line = False
         self.line_length = 0
@@ -452,10 +519,18 @@ class PageReader(TagLimitedParser):
                 runs = [replace(run, tags=self.intern((*run.tags, "br"))) for run in runs]
             line = TextLine(f"p{self.number}-l{len(self.lines) + 1}", tuple(runs))
             self.lines.append(line)
+            text = line.text
+            for marker in inline:
+                offset = min(cuts[marker.cut or 0], len(text))
+                if not keep_white and text[offset : offset + 1] == " ":
+                    offset += 1  # the page starts with the word after the space
+                marker.item, marker.offset = line.id, offset
             self.place(line.id)
             self.continues = continued
-        elif not continued:
-            self.continues = False
+        else:
+            self.unplaced += inline  # a line of white space only: the next item's
+            if not continued:
+                self.continues = False
         for picture in self.waiting:
             self.place(picture.id)
         self.waiting = []
@@ -465,6 +540,9 @@ class PageReader(TagLimitedParser):
         for anchor in self.pending:
             self.anchors.items.setdefault((self.path, anchor), item)
         self.pending = []
+        for marker in self.unplaced:
+            marker.item = item
+        self.unplaced = []
 
 
 def _runs(
@@ -498,6 +576,23 @@ def _runs(
         else:
             runs.append(TextRun(text, bold=bold, italic=italic, tags=tags))
     return runs
+
+
+def _cuts(segments: list[tuple[str, tuple[str, ...], bool, bool]], keep_white: bool) -> list[int]:
+    """How many characters of the line `_runs` makes come from the first n pieces, for each
+    n: the white space folded as there, but for the spaces `_runs` takes off the line's
+    end. One pass, so a line of many markers is read in linear time."""
+    cuts = [0]
+    spaced = True  # the line so far is empty or ends in a space
+    for text, *_ in segments:
+        if not keep_white:
+            text = _WHITE.sub(" ", text)
+            if text.startswith(" ") and spaced:
+                text = text[1:]
+        if text:
+            spaced = text.endswith(" ")
+        cuts.append(cuts[-1] + len(text))
+    return cuts
 
 
 def resolve_links(pages: tuple[Page, ...], anchors: Anchors) -> tuple[Page, ...]:

@@ -34,6 +34,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from sci2audio import __version__
+from sci2audio.core import PageStart
 from sci2audio.output import readalong, subtitles
 from sci2audio.output.ffmpeg import Ffmpeg, find_ffmpeg
 from sci2audio.output.model import (
@@ -256,7 +257,9 @@ class BookWriter:
     n of n when left out). They fix every file's name (`audiobook_targets`), each MP3's
     track number and each chapter's fingerprint. `add` counts chapters among `titles`.
     An existing target is replaced only with `overwrite` or when it is in `keep` (files
-    the caller vouches for: its own from an earlier run). Raises as `write_audiobook` does.
+    the caller vouches for: its own from an earlier run). `pages` are the places where the
+    document's printed pages start, for the read-along file (#135). Raises as
+    `write_audiobook` does.
     """
 
     def __init__(
@@ -273,7 +276,9 @@ class BookWriter:
         vouch: Vouch | None = None,
         numbers: Sequence[int] | None = None,
         count: int | None = None,
+        pages: Sequence[PageStart] = (),
     ) -> None:
+        self.pages = tuple(pages)
         if not titles:
             raise ValueError("a book needs at least one chapter")
         self.numbers, self.count = chapter_numbers(len(titles), numbers, count)
@@ -434,7 +439,7 @@ class BookWriter:
         self, timeline: Timeline, spoken: Sequence[Spoken], m4b: str | None
     ) -> None:
         names = [p.name for c in self.chapters if (p := self.mp3(c.number)) is not None]
-        data = readalong.build(timeline, spoken, m4b, names or None)
+        data = readalong.build(timeline, spoken, m4b, names or None, self.pages)
         with self._atomic(self.targets.readalong) as partial:
             partial.write_text(readalong.to_json(data), encoding="utf-8")
 
