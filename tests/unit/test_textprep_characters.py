@@ -421,3 +421,58 @@ def test_every_other_maths_letter_is_still_read_plain(printed: str, spoken: str)
 def test_a_block_full_of_slanted_letters_is_read_once_and_keeps_them() -> None:
     text = f"where 2 {SLANTED_M} + 1 holds. " * 2000
     assert read(text) == text.strip()
+
+
+def read_in(text: str, language: str) -> str:
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    return spoken_text(apply_edits(document, STEP.find(document, StepContext(language))))
+
+
+@pytest.mark.parametrize(
+    ("language", "text"),
+    [
+        ("en", "after 2 ℎ later."),  # the italic h, U+210E
+        ("en", "with 5 ℊ of it"),  # script g
+        ("en", "with 5 ℒ of it"),  # script capital L
+        ("en", "with 5 ℕ of it"),  # double-struck N
+        ("en", "a 2 ⅆ grid"),  # double-struck italic d
+        ("de", "Es dauert 2 ℎ hier."),
+    ],
+)
+def test_a_letterlike_slanted_letter_a_second_run_would_read_as_a_unit_stays(
+    language: str, text: str
+) -> None:
+    """#1709: the letters of the slanted alphabets that Unicode keeps among the letterlike
+    symbols are variables after a number, as #1087 keeps the others."""
+    assert read_in(text, language) == text
+
+
+@pytest.mark.parametrize(
+    ("language", "text"),
+    [
+        ("en", f"per {SLANTED_M} of it"),
+        ("en", "per ℎ here"),
+        ("de", f"pro {SLANTED_M} hier"),
+        ("de", f"je {SLANTED_M} hier"),
+    ],
+)
+def test_a_slanted_letter_after_per_stays_a_variable(language: str, text: str) -> None:
+    """#1709: plain, a second run would read the unit the units step reads after "per"."""
+    assert read_in(text, language) == text
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "spoken"),
+    [
+        ("en", f"super {SLANTED_M} here", "super m here"),  # no "per" word
+        ("en", f"per {SLANTED_M}{SLANTED_M} here", "per mm here"),  # the units step's to read
+        ("en", "per \U0001d467 here", "per z here"),  # no unit plain either
+        ("de", f"per {SLANTED_M} hier", "per m hier"),  # not a German word before a unit
+        ("en", "the ℓ₂ norm", "the l₂ norm"),  # the litre sign after no number
+        ("en", "the ℎ of it", "the h of it"),  # after no number
+    ],
+)
+def test_other_slanted_and_letterlike_letters_are_still_read_plain(
+    language: str, printed: str, spoken: str
+) -> None:
+    assert read_in(printed, language) == spoken

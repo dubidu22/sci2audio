@@ -13,6 +13,8 @@ text wins, and writes plain text itself.
 One mathematical letter stays as printed (#1087): a slanted one ("2 𝑚 + 1") that the units
 step would read as a unit once it is plain. Slanted, it is a variable to that step on every
 run; plain, a second run would read "2 metres + 1". The voices say it as its plain letter.
+So do the letters of the slanted alphabets among the letterlike symbols ("ℎ", the italic h)
+and a slanted letter after "per", "pro" or "je" ("per 𝑚", #1709).
 """
 
 from __future__ import annotations
@@ -23,8 +25,15 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
-from sci2audio.textprep.notation import upright
-from sci2audio.textprep.readings import Unread, ending_at, holding, readings_of, unread_in
+from sci2audio.textprep.notation import SLANTED_LETTERLIKE, upright
+from sci2audio.textprep.readings import (
+    Unread,
+    ending_at,
+    holding,
+    readings_of,
+    unread_in,
+    words_of,
+)
 from sci2audio.textprep.steps import ANY_LANGUAGE, Category, Stage, StepContext, TextStep
 
 SOFT_HYPHEN = "\u00ad"
@@ -232,6 +241,8 @@ def _unit(text: str, i: int, language: str | None) -> _Run | None:
         return _Run("math", i, i + 1, folded)
     # letterlike symbols (ℓ ℎ ℝ): only those that are one plain letter
     if char != _INFORMATION_SOURCE and folded.isascii() and folded.isalpha():
+        if char in SLANTED_LETTERLIKE and language is not None and i in _variables(text, language):
+            return None
         return _Run("math", i, i + 1, folded)
     return None
 
@@ -244,6 +255,20 @@ _ONE_BY_ONE = 8
 _NUMBER_NEAR = 3
 
 
+# as far before a letter as the units step's words before a unit with no number reach
+_PER_NEAR = 8
+
+
+@lru_cache(maxsize=8)
+def _after_per(language: str) -> re.Pattern[str]:
+    """The units step's words before a unit with no number ("per", "pro", "je"), as it
+    finds them, right before the end of the text searched."""
+    words = words_of("units", language).per
+    if not words:
+        return re.compile(r"(?!)")
+    return re.compile(rf"(?<![\w-])(?:{'|'.join(map(re.escape, words))}) \Z")
+
+
 @lru_cache(maxsize=256)
 def _variables(text: str, language: str) -> frozenset[int]:
     """Where a slanted maths letter stands right after a number that the units step would
@@ -253,13 +278,19 @@ def _variables(text: str, language: str) -> frozenset[int]:
 
     Each letter is judged with the others still slanted, as the units step judges the one
     it has a doubt about (#1655), so a letter it asks about is always one of these."""
+    per = _after_per(language)
     near = [
         at
         for at, char in enumerate(text)
-        if "\U0001d400" <= char <= "\U0001d7ff"
-        and upright(char) == char
+        if (
+            ("\U0001d400" <= char <= "\U0001d7ff" and upright(char) == char)
+            or char in SLANTED_LETTERLIKE
+        )
         and len(unicodedata.normalize("NFKC", char)) == 1
-        and any(before.isdigit() for before in upright(text[max(0, at - _NUMBER_NEAR) : at]))
+        and (
+            any(before.isdigit() for before in upright(text[max(0, at - _NUMBER_NEAR) : at]))
+            or per.search(text, max(0, at - _PER_NEAR), at) is not None
+        )
     ]
     if not near:
         return frozenset()
