@@ -299,10 +299,15 @@ def _finders() -> dict[str, Finder]:
         # a finder sees one block's text, no document: in a document that names a derivation
         # the statistics step's edits say "derives" where its readings say "implies", and
         # read a starred arrow its readings leave as printed (#845)
+        # the citation guess asks these, so they ask the abbreviations before citations: a
+        # read abbreviation right before a sign has no citation after it (#405)
         "statistics": Finder(
-            statistics.find_readings, asks=("abbreviations",), words=statistics.words
+            statistics.find_readings, asks=(BEFORE_CITATIONS,), words=statistics.words
         ),
         "abbreviations": Finder(abbreviations.find_readings),
+        # with every citation still in the text: where citations go is decided with these,
+        # and the step's own readings ask where citations go (#405)
+        BEFORE_CITATIONS: Finder(abbreviations.find_readings_before_citations),
         "numbers": Finder(
             numbers.find_readings,
             asks=("units", "statistics", "abbreviations"),
@@ -310,6 +315,10 @@ def _finders() -> dict[str, Finder]:
         ),
     }
 
+
+# the abbreviations step's readings with every citation still in the text: a question of its
+# own, which the citations step's rules ask (#405)
+BEFORE_CITATIONS = "abbreviations before citations"
 
 _local = threading.local()  # each job's thread asks along its own chain
 
@@ -457,7 +466,7 @@ _KINDS: dict[str, Kind] = {
         guess=True,
         # its rules read a bracket's interval through the clean-up characters (#208), which
         # ask nothing
-        asks=("links", "clean-up characters", "statistics", "abbreviations"),
+        asks=("links", "clean-up characters", "statistics", BEFORE_CITATIONS),
     ),
 }
 
@@ -482,14 +491,19 @@ _CLEAN_UP = Read(Unread.CLEAN_UP, regardless=True)
 _ROWS: dict[str, Row] = {
     "abbreviations": Row(
         reads=(*_MARKS, _CLEAN_UP),
-        # an abbreviation before a link reads as before what follows it (#253)
-        rules=(Read(Unread.LINKS, regardless=True, whole_tag=True),),
+        # an abbreviation before a link reads as before what follows it (#253), and so does
+        # one before a citation (#405)
+        rules=(
+            Read(Unread.LINKS, regardless=True, whole_tag=True),
+            Read(Unread.CITATION_GUESS, regardless=True),
+        ),
     ),
     "slashes": Row(reads=(*_MARKS, _CLEAN_UP)),
     "units": Row(
         reads=(*_MARKS, _CLEAN_UP),
-        # a citation between a word and "<" goes, so the sign compares the word (#1032)
-        rules=(Read(Unread.CITATION_GUESS, regardless=True),),
+        # a citation between a word and "<" goes, so the sign compares the word (#1032); a
+        # unit after a removed link is the unit of the number before the link (#540)
+        rules=(Read(Unread.CITATION_GUESS, regardless=True), Read(Unread.LINKS, regardless=True)),
     ),
     "numbers": Row(
         reads=(*_MARKS, _CLEAN_UP),

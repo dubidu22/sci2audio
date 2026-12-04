@@ -18,6 +18,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -333,7 +334,14 @@ def test_no_installer_for_another_system() -> None:
         build.system_of("freebsd14")
 
 
-def frozen(folder: Path, system: str, *, imageio: bool = False) -> Path:
+JITER = {
+    "macos": "jiter.cpython-312-darwin.so",
+    "windows": "jiter.cp312-win_amd64.pyd",
+    "linux": "jiter.cpython-312-x86_64-linux-gnu.so",
+}
+
+
+def frozen(folder: Path, system: str, *, imageio: bool = False, ai: bool = True) -> Path:
     suffix = ".exe" if system == "windows" else ""
     internal = folder / "_internal"
     for program in ("sci2audio", "sci2audio-app"):
@@ -350,12 +358,37 @@ def frozen(folder: Path, system: str, *, imageio: bool = False) -> Path:
     if imageio:
         (internal / "imageio_ffmpeg" / "binaries").mkdir(parents=True)
         (internal / "imageio_ffmpeg" / "binaries" / "ffmpeg-linux-x86_64-v9.0.2").write_bytes(b"x")
+    if ai:
+        (internal / "jiter").mkdir()
+        (internal / "jiter" / JITER[system]).write_bytes(b"x")
     return folder
 
 
 @pytest.mark.parametrize("system", ["macos", "windows", "linux"])
 def test_a_complete_frozen_folder_passes(tmp_path: Path, system: str) -> None:
     assert build.check_bundle(frozen(tmp_path / "sci2audio", system), system) == []
+
+
+@pytest.mark.parametrize("system", ["macos", "windows", "linux"])
+def test_a_frozen_folder_without_the_ai_choosers_client_library_fails(
+    tmp_path: Path, system: str
+) -> None:
+    """The library's Python files are inside the program's archive; its JSON reader's
+    compiled module is the one file of it the folder shows (#1677)."""
+    folder = frozen(tmp_path / "sci2audio", system, ai=False)
+    problem = "the AI chooser's client library is missing (no compiled module in jiter/)"
+    assert build.check_bundle(folder, system) == [problem]
+    (folder / "_internal" / "jiter").mkdir()
+    (folder / "_internal" / "jiter" / "py.typed").write_bytes(b"")
+    assert build.check_bundle(folder, system) == [problem]
+
+
+def test_the_installers_are_built_with_the_window_and_the_ai_extra() -> None:
+    """What PyInstaller freezes is what this environment holds: no other list names the
+    packages (#1677)."""
+    syncs = [line.strip() for line in INSTALLERS.splitlines() if "--group installer" in line]
+    assert syncs == ["run: uv sync --locked --no-dev --extra window --extra ai --group installer"]
+    assert syncs[0].removeprefix("run: ") in (build.__doc__ or "")
 
 
 def test_imageio_ffmpegs_program_in_the_folder_fails_the_build(tmp_path: Path) -> None:
@@ -1087,13 +1120,21 @@ def test_an_app_that_outlives_the_wait_fails_with_the_stand_ins_report(
         smoke.smoke_browser(tmp_path / "sci2audio-app", report)
 
 
-def installed(version: str, *, mp3: bool) -> object:
+def installed(
+    version: str, *, mp3: bool, ai: str = "", asked: list[tuple[Any, Any]] | None = None
+) -> object:
     """A stand-in for the installed command line: prints `version`, writes a script and
-    an M4B, and MP3s only when `mp3`."""
+    an M4B, and MP3s only when `mp3`; a run with --ai prints `ai` and is noted in `asked`
+    with the environment it was given."""
+    asked = [] if asked is None else asked
 
-    def call(program: Path, *args: str | Path, timeout: float = 900) -> str:
+    def call(
+        program: Path, *args: str | Path, timeout: float = 900, env: dict[str, str] | None = None
+    ) -> str:
         if args[0] == "--version":
             return f"sci2audio {version}\n"
+        if "--ai" in args:
+            asked.append((args, env))
         out = Path(args[args.index("-o") + 1])
         out.mkdir(parents=True, exist_ok=True)
         if args[0] == "script":
@@ -1105,22 +1146,68 @@ def installed(version: str, *, mp3: bool) -> object:
             (out / f"{stem}.m4b").write_bytes(b"\0\0\0\x20ftypM4A " + b"\0" * 20_000)
             if mp3:
                 (out / f"{stem}-01.mp3").write_bytes(b"ID3" + b"\0" * 20_000)
-        return ""
+        return ai if "--ai" in args else ""
 
     return call
+
+
+AI_READY = (
+    "sci2audio: warning: The AI chooser stopped at its spending limit of $0.00: 1 unsure spot "
+    "was not asked about and is read as the rules decide.\n"
+)
+AI_NO_LIBRARY = (
+    "sci2audio: warning: the ai extra is not installed: the AI chooser sends no request and "
+    "the rules decide the unsure spots that have no stored answer\n"
+)
 
 
 def test_the_command_line_check_passes_a_working_program(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(smoke, "call", installed("1.4.0", mp3=True))
+    asked: list[tuple[Any, Any]] = []
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "the-persons-own")
+    monkeypatch.setattr(smoke, "call", installed("1.4.0", mp3=True, ai=AI_READY, asked=asked))
     smoke.smoke_cli(tmp_path / "sci2audio", "1.4.0", tmp_path / "models", tmp_path / "w", False)
+    # one run with the chooser on, with a limit that lets no request through and a key that
+    # is no key: the runner's own, if it had one, is never passed on
+    [(args, env)] = asked
+    assert args[0] == "convert"
+    assert args[args.index("--ai-limit") + 1] == "0"
+    assert env["ANTHROPIC_API_KEY"] == smoke.NO_KEY
+    assert os.environ["ANTHROPIC_API_KEY"] == "the-persons-own"
+
+
+def test_the_command_line_check_fails_without_the_ai_choosers_client_library(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(smoke, "call", installed("1.4.0", mp3=True, ai=AI_NO_LIBRARY))
+    with pytest.raises(smoke.Failed, match="does not find the AI chooser's client library"):
+        smoke.smoke_cli(tmp_path / "sci2audio", "1.4.0", tmp_path / "models", tmp_path / "w", False)
+
+
+def test_the_command_line_check_fails_when_the_ai_chooser_planned_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run that says neither proves nothing: the chooser was off or found no unsure spot."""
+    monkeypatch.setattr(smoke, "call", installed("1.4.0", mp3=True, ai=""))
+    with pytest.raises(smoke.Failed, match="did not stop at its spending limit"):
+        smoke.smoke_cli(tmp_path / "sci2audio", "1.4.0", tmp_path / "models", tmp_path / "w", False)
+
+
+def test_the_command_line_check_knows_the_programs_own_words() -> None:
+    from sci2audio import cli
+    from sci2audio.app import report
+
+    assert cli._AI_LACKS["library"] == smoke.AI_NO_LIBRARY
+    assert report._STOPPED["limit"].format(limit=0) == smoke.AI_AT_LIMIT
+    assert smoke.AI_NO_LIBRARY in AI_NO_LIBRARY
+    assert smoke.AI_AT_LIMIT in AI_READY
 
 
 def test_the_command_line_check_fails_on_another_version(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(smoke, "call", installed("1.3.9", mp3=True))
+    monkeypatch.setattr(smoke, "call", installed("1.3.9", mp3=True, ai=AI_READY))
     with pytest.raises(smoke.Failed, match=re.escape("version 'sci2audio 1.3.9', expected 1.4.0")):
         smoke.smoke_cli(tmp_path / "sci2audio", "1.4.0", tmp_path / "models", tmp_path / "w", False)
 
@@ -1128,7 +1215,7 @@ def test_the_command_line_check_fails_on_another_version(
 def test_the_command_line_check_fails_when_only_the_m4b_is_written(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(smoke, "call", installed("1.4.0", mp3=False))
+    monkeypatch.setattr(smoke, "call", installed("1.4.0", mp3=False, ai=AI_READY))
     with pytest.raises(smoke.Failed, match="no MP3 of the en text"):
         smoke.smoke_cli(tmp_path / "sci2audio", "1.4.0", tmp_path / "models", tmp_path / "w", False)
 

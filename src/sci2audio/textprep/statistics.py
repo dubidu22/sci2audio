@@ -60,6 +60,7 @@ from sci2audio.textprep.notation import (
     to_edits,
 )
 from sci2audio.textprep.readings import (
+    BEFORE_CITATIONS,
     Reading,
     SecondRun,
     Words,
@@ -752,7 +753,7 @@ def _abbreviation_before(plain: str, left: int, language: str) -> str | None:
     """The words of the abbreviation `_read_abbreviation_before` finds, or None."""
     if left <= 0 or plain[left - 1] != ".":
         return None
-    reading = ending_at(readings_of("abbreviations", plain, language), left)
+    reading = ending_at(readings_of(BEFORE_CITATIONS, plain, language), left)
     return reading.words if reading is not None else None
 
 

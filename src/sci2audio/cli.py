@@ -971,10 +971,16 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
     work = _work_folder(args, env, source)
     lacking_ai = _ai_lacks(env) if settings.ai else ""
     if lacking_ai:
-        # before any work, so a run of an hour is not started in the belief that it asks
+        # before any work, so a run of an hour is not started in the belief that it asks.
+        # The key alone gets nothing asked once this run is through: its finished audiobook
+        # is refused before the chooser asks (D-163); a run stopped earlier asks without
+        # --overwrite, hence "once"
         env.err.write(
             f"{PROG}: warning: {lacking_ai}: the AI chooser sends no request and the rules "
-            "decide the unsure spots that have no stored answer\n"
+            "decide the unsure spots that have no stored answer; to have them asked, "
+            f"{_AI_REMEDY.get(lacking_ai, 'set the key')} and run again, with --overwrite "
+            f"once this run has finished its audiobook (`{PROG} script --ai` shows how many "
+            "there are without making audio)\n"
         )
     output = OutputSettings(mp3=args.format != "m4b", m4b=args.format != "mp3")
     existing: list[str] = []
@@ -1064,6 +1070,7 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
 
 
 _AI_LACKS = {"library": "the ai extra is not installed"}
+_AI_REMEDY = {_AI_LACKS["library"]: "install the ai extra"}
 
 
 def _ai_lacks(env: CliEnv) -> str:

@@ -51,7 +51,7 @@
   --cobalt: #2340A8; --cobalt-deep: #1A3087; --cobalt-line: #3A56BE; --on-cobalt: #FFFFFF; --on-cobalt-2: #CCD5F4;
   --hl-read: #FFE94A; --hl-note: #7BE38A; --hl-quote: #6CC4FF; --hl-card: #FF8FC8; --hl-mark: #FFB347;
   --on-hl: #16181D; --now: color-mix(in srgb, var(--hl-read) 30%, var(--paper)); --on-now: var(--ink); --now-bar: #9A7400;
-  --marker: var(--hl-mark); --marker-edge: #9A5800; --note-edge: #2E7536; --quote-edge: #1D6797;
+  --marker: var(--hl-mark); --marker-edge: #9A5800; --note-edge: #2E7536; --quote-edge: #1D6797; --card-edge: #A3246A;
   --error: #B42318; --error-wash: #FDECEA; --wait: #7A4B00; --wait-wash: #FFF3DC;
   --focus: var(--cobalt); --switch-on: var(--cobalt);
   --sheet-shadow: 0 1px 2px rgba(22,24,29,.06), 0 8px 24px -12px rgba(22,24,29,.18);
@@ -74,7 +74,7 @@
     --hl-read: #F2DC3A; --hl-note: #6CD27C; --hl-quote: #5FB6F0; --hl-card: #F07DB8; --hl-mark: #F0A53C;
     --error: #FF8A80; --error-wash: #3A1A18; --wait: #FFC870; --wait-wash: #33280F;
     --now: color-mix(in srgb, var(--hl-read) 18%, var(--paper)); --on-now: var(--ink); --now-bar: var(--hl-read);
-    --marker: var(--hl-mark); --marker-edge: var(--hl-mark); --note-edge: var(--hl-note); --quote-edge: var(--hl-quote);
+    --marker: var(--hl-mark); --marker-edge: var(--hl-mark); --note-edge: var(--hl-note); --quote-edge: var(--hl-quote); --card-edge: var(--hl-card);
     --focus: var(--hl-quote); --switch-on: var(--hl-quote);
     --sheet-shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.6);
     --pop-shadow: 0 2px 6px rgba(0,0,0,.4), 0 16px 40px -16px rgba(0,0,0,.7);
@@ -89,7 +89,7 @@
     --hl-read: #F2DC3A; --hl-note: #6CD27C; --hl-quote: #5FB6F0; --hl-card: #F07DB8; --hl-mark: #F0A53C;
     --error: #FF8A80; --error-wash: #3A1A18; --wait: #FFC870; --wait-wash: #33280F;
     --now: color-mix(in srgb, var(--hl-read) 18%, var(--paper)); --on-now: var(--ink); --now-bar: var(--hl-read);
-    --marker: var(--hl-mark); --marker-edge: var(--hl-mark); --note-edge: var(--hl-note); --quote-edge: var(--hl-quote);
+    --marker: var(--hl-mark); --marker-edge: var(--hl-mark); --note-edge: var(--hl-note); --quote-edge: var(--hl-quote); --card-edge: var(--hl-card);
     --focus: var(--hl-quote); --switch-on: var(--hl-quote);
     --sheet-shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.6);
     --pop-shadow: 0 2px 6px rgba(0,0,0,.4), 0 16px 40px -16px rgba(0,0,0,.7);
@@ -333,6 +333,7 @@ td.text { white-space: pre-wrap; overflow-wrap: anywhere; }
   background: var(--c); color: var(--on-hl); border: 1.5px solid var(--edge); border-left-width: 0; border-radius: 0 3px 3px 0;
 }
 .flag.f-quote { --c: var(--hl-quote); --edge: var(--quote-edge); }
+.flag.f-card { --c: var(--hl-card); --edge: var(--card-edge); }
 .flag.f-mark { --c: var(--marker); --edge: var(--marker-edge); }
 .flag svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2.2; fill: none; }
 .flag.f-mark svg { fill: currentColor; stroke: none; }
