@@ -194,6 +194,7 @@ def read_in_place(
             pictures=tuple(picture for picture in page.pictures if picture.id in used),
             drawings=tuple(drawing for drawing in page.drawings if drawing.id in used),
             order=tuple(item for item in page.order if item in used),
+            markers=tuple(marker for marker in page.markers if marker.item in used),
         )
         for page in document.content.pages
     )

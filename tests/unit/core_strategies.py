@@ -22,6 +22,7 @@ from sci2audio.core import (
     Metadata,
     OutlineEntry,
     Page,
+    PageMarker,
     Part,
     Picture,
     Section,
@@ -83,6 +84,12 @@ def pages(draw: st.DrawFn, number: int, ids: Callable[[], str]) -> Page:
         for _ in range(draw(st.integers(0, 2)))
     )
     every = [item.id for item in (*lines, *pictures, *drawings)]
+    markers = []
+    for _ in range(draw(st.integers(0, 2))):
+        label = draw(st.sampled_from(["xii", "47", "A-1"]))
+        on = draw(st.sampled_from([None, *lines, *pictures]))
+        offset = draw(st.integers(0, len(on.text))) if isinstance(on, TextLine) else 0
+        markers.append(PageMarker(label, on.id if on else "", offset))
     return Page(
         number=number,
         lines=lines,
@@ -92,6 +99,7 @@ def pages(draw: st.DrawFn, number: int, ids: Callable[[], str]) -> Page:
         height=size[1] if size else None,
         order=tuple(draw(st.permutations(every))) if draw(st.booleans()) else (),
         stated_label=draw(st.sampled_from(["", "iii", "A-1", " 7 "])),
+        markers=tuple(markers),
     )
 
 

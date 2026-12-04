@@ -1,6 +1,7 @@
 """A readable description of `Content` for golden files (D-317, D-349): source, metadata and
 outline, then each page's items in stored order, every line in full with its runs' tags and
-style, every picture with its path and alternative text. Shared by the EPUB, Markdown and
+style, every picture with its path and alternative text, then the page's page markers (#135).
+Shared by the EPUB, Markdown and
 text golden files.
 """
 
@@ -34,6 +35,12 @@ def describe(content: Content) -> str:
                 out.append(f"{item.id}  {_runs(item)}")
             else:
                 out.append(f"{item.id}  picture ref={item.ref!r} alt={item.alt!r}")
+        # only where a page has page markers (#135), so every other golden file stays
+        out.extend(
+            f"marker {marker.label!r} at {marker.item or 'the end'}"
+            + (f"+{marker.offset}" if marker.offset else "")
+            for marker in page.markers
+        )
     return "\n".join(out) + "\n"
 
 
