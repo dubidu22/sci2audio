@@ -22,6 +22,7 @@ import uvicorn
 from starlette.types import ASGIApp
 
 from sci2audio.app.claude import claude_source
+from sci2audio.web import instance
 from sci2audio.web.config import HOST, OutsideJob, ServerConfig, server_config
 from sci2audio.web.jobs import JobKind
 from sci2audio.web.server import create_app
@@ -202,6 +203,13 @@ def serve(
             else:
                 webbrowser.open(page)
 
+    def show() -> None:
+        """A second start asked (#641): the page again, also where this one was started
+        with --no-browser, since that start wants to see it."""
+        state.start_page.remove()  # one start page at a time
+        webbrowser.open(state.start_page.write(config.start_url))
+
+    state.show = show
     server = _Server(uvicorn_config(app), started)
     ended = threading.Event()
     if config.launched_as == "browser":
@@ -261,6 +269,46 @@ class Background:
         _wind_down(self.state)
 
 
+ALREADY_RUNNING = "sci2audio is already running on this computer"
+
+
+def run_alone(
+    *,
+    open_browser: bool = True,
+    say: Callable[[str], None] = print,
+    outside: tuple[OutsideJob, ...] = (),
+    launched_as: str = "terminal",
+    before: Callable[[], None] = lambda: None,
+) -> bool:
+    """Bind, configure with the default folders and serve, unless a sci2audio with the
+    interface runs already (#641): then that one is asked to show itself and this answers
+    False, having started nothing. `before` is called once it is known that this one
+    serves. With `outside` (`sci2audio listen`, the command line's own player, #154) no
+    lock is looked at or taken: a running app cannot show that audiobook."""
+    sock = bind()
+    port = sock.getsockname()[1]
+    if outside:
+        before()
+        config = server_config(port, outside=outside, launched_as=launched_as)
+        serve(sock, config, open_browser=open_browser, say=say)
+        return True
+    held = instance.take(port, show=open_browser)
+    if held is None:
+        sock.close()
+        if open_browser:
+            say(f"{ALREADY_RUNNING}; it was asked to show its page.")
+        else:
+            say(f"{ALREADY_RUNNING}; run `sci2audio ui` without --no-browser to see its page.")
+        return False
+    try:
+        before()
+        config = server_config(port, launched_as=launched_as, instance=held.token)
+        serve(sock, config, open_browser=open_browser, say=say)
+    finally:
+        instance.release(held)
+    return True
+
+
 def run(
     *,
     open_browser: bool = True,
@@ -268,11 +316,8 @@ def run(
     outside: tuple[OutsideJob, ...] = (),
     launched_as: str = "terminal",
 ) -> int:
-    """`sci2audio ui`: bind, configure with the default folders, serve. `sci2audio listen`
-    passes the command-line job it opens in the player (#154); the app without a window
-    passes "browser" (#215)."""
-    sock = bind()
-    port = sock.getsockname()[1]
-    config = server_config(port, outside=outside, launched_as=launched_as)
-    serve(sock, config, open_browser=open_browser, say=say)
+    """`sci2audio ui`: serve, or show the sci2audio that runs already (`run_alone`); 0
+    either way. `sci2audio listen` passes the command-line job it opens in the player
+    (#154)."""
+    run_alone(open_browser=open_browser, say=say, outside=outside, launched_as=launched_as)
     return 0

@@ -21,6 +21,10 @@ written to it: no requests, no start-up token, no file names (the privacy page s
 When the app cannot start at all it says so in a native message naming that log (Windows
 and macOS; on Linux, where there is no dependable way without a GUI toolkit, the log only).
 
+Only one sci2audio with the interface runs at a time (#641): a second start finds the
+running one through its lock (`instance.py`), asks it to show itself and ends with 0. The
+running app then brings its window forward (`AppWindow.show`).
+
 `--selftest REPORT` is for the installers' smoke tests (#13): the app starts as usual,
 checks the page the window loaded, writes what it found to REPORT as JSON and quits; with
 no window to open it writes that and fails. Without a window the smoke tests drive the
@@ -50,7 +54,8 @@ from sci2audio import __version__
 from sci2audio.app import own_warnings_only
 from sci2audio.web.config import ServerConfig, app_log_file, server_config
 from sci2audio.web.i18n import DEFAULT_LANGUAGE, LANGUAGES, Strings, strings
-from sci2audio.web.launch import Background, bind, run
+from sci2audio.web.instance import release, take
+from sci2audio.web.launch import Background, bind, run_alone
 
 WINDOW_SYSTEMS = frozenset({"darwin", "win32"})  # where pywebview has a bundled engine
 TITLE = "sci2audio"
@@ -66,6 +71,9 @@ NO_SMARTSCREEN = "--disable-features=msSmartScreenProtection"
 # An elevated process ignores that variable (Microsoft's WebView2 flags page), so once the
 # control is ready the app also switches the checks off in the control's own settings (#644).
 REPUTATION_CHECKS = "IsReputationCheckingRequired"
+# the installers' smoke test reads this line in the log (#641)
+ALREADY_RUNNING = "sci2audio is already running: it was asked to show itself"
+MINIMISED = 1  # System.Windows.Forms.FormWindowState.Minimized
 
 # What the self test reads in the window: the page's title and language, whether the rail
 # is drawn and where the page is. JSON, so the window hands back one string. A plain
@@ -165,6 +173,17 @@ def load_appkit(platform: str = sys.platform) -> Any | None:
     except ImportError:
         return None
     return getattr(cocoa, "AppKit", None)
+
+
+def on_main_thread(call: Callable[..., Any], *args: Any) -> None:
+    """Run an AppKit call on the main thread with the helper pywebview's Cocoa engine runs
+    its own with (PyObjC's AppHelper, which the engine brings: no dependency of our own)."""
+    from webview.platforms import cocoa  # pyright: ignore[reportMissingImports]
+
+    helper = getattr(cocoa, "AppHelper", None)  # imported there, not exported
+    if helper is None:
+        raise RuntimeError("pywebview's Cocoa engine brought no AppHelper")
+    helper.callAfter(call, *args)
 
 
 def watch_quit(finish: Callable[[], None]) -> None:
@@ -278,9 +297,40 @@ class AppWindow:
         self.window.events.loaded += self.loaded
         self.window.events.before_show += self.before_show
         self.server.state.save_dialog = NativeSaveDialog(self.webview, self.window)
+        self.server.state.show = self.show
         storage = webview_storage()
         storage.mkdir(parents=True, exist_ok=True)
         self.webview.start(private_mode=False, storage_path=str(storage))
+
+    def show(self) -> None:
+        """Bring the window forward: a second start of the app asked (#641). Called from
+        the server's request thread; pywebview hands each call to the GUI thread. A
+        minimised window is put back first. On macOS the app itself is then made the
+        active one. On Windows a window that is maximised keeps its size, and the window
+        is put on top for a moment, which raises it even where Windows would only flash
+        its taskbar button. Never raises: the second start waits for the answer."""
+        try:
+            if self.platform != "win32" or self._minimised():
+                self.window.restore()
+            self.window.show()
+            if self.platform == "win32":
+                self.window.on_top = True
+                self.window.on_top = False
+            elif self.platform == "darwin":
+                appkit = load_appkit()
+                if appkit is not None:
+                    on_main_thread(appkit.NSApp.activateIgnoringOtherApps_, True)
+        except Exception as error:  # the engine's own errors (COM, .NET, Cocoa)
+            log.warning("the window could not be brought forward: %s", _reason(error))
+        else:
+            log.info("another start asked: the window was brought forward")
+
+    def _minimised(self) -> bool:
+        """On Windows: is the window minimised? True where that cannot be read."""
+        try:
+            return int(self.window.native.WindowState) == MINIMISED
+        except Exception:
+            return True
 
     def before_show(self) -> None:
         """On Windows, once pywebview made the window and its WebView2 control, which is not
@@ -385,11 +435,22 @@ def run_window(webview: Any, *, selftest: Path | None = None) -> int:
     """The app with its window. Returns the exit code; raises what the window engine
     raises when it can't start, so `main` can fall back to the browser."""
     sock = bind()
-    config = server_config(sock.getsockname()[1], launched_as="window")
+    port = sock.getsockname()[1]
+    held = take(port)
+    if held is None:  # a sci2audio runs already and came forward (#641)
+        sock.close()
+        log.info(ALREADY_RUNNING)
+        if selftest is None:
+            return 0
+        # the smoke tests must test the copy they started, never pass on another's
+        selftest.write_text(json.dumps({"already_running": True}), encoding="utf-8")
+        return 1
+    config = server_config(port, launched_as="window", instance=held.token)
     server = Background(sock, config)
     if not server.start():
         log.error("the server did not start: %r", server.error)
         server.stop()
+        release(held)
         return 1
     log.info("running in a window on %s", config.origin)
     stopping = threading.Lock()
@@ -404,6 +465,7 @@ def run_window(webview: Any, *, selftest: Path | None = None) -> int:
                 return
             stopped = True
             server.stop()
+            release(held)
             if say:
                 log.info("stopped")
 
@@ -422,10 +484,13 @@ def run_window(webview: Any, *, selftest: Path | None = None) -> int:
 
 def run_browser() -> int:
     """The app without a window: the browser, a Quit item, and a stop when idle."""
-    log.info("running in the browser")
-    code = run(launched_as="browser", say=lambda text: None)  # nobody reads a terminal here
-    log.info("stopped")
-    return code
+    served = run_alone(
+        launched_as="browser",
+        say=lambda text: None,  # nobody reads a terminal here
+        before=lambda: log.info("running in the browser"),
+    )
+    log.info("stopped" if served else ALREADY_RUNNING)  # (#641)
+    return 0
 
 
 # ---- the program --------------------------------------------------------------------------
