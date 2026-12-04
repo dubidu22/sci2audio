@@ -1,6 +1,6 @@
 """The acronyms in Chromium (#1706, spec on #346, decisions 14 and 19): Prepare's settings
 below the "Acronyms" switch reach the next analysis and the audiobook; the terms the paper
-defines open from one line there and stand in the Listen page's Glossary tab, which the
+defines open from one line there and stand below the Listen page's changes, which the
 keyboard reaches; a tooltip over a printed short form shows its term; the highlight stays on
 the printed sentence while the voice says the long form; axe finds nothing.
 
@@ -92,21 +92,21 @@ def test_the_glossary_by_keyboard_and_the_tooltip_over_a_short_form(
 ) -> None:
     page = signed_in
     listen_to(page, live, tmp_path / "paper.md", PAPER.encode("utf-8"))
-    # the panel's tabs are one tab stop; the arrow keys move between them (APG tabs)
+    # in the Changes tab: the arrow keys reach it (APG tabs), then Tab the list itself
     page.locator("#panel-toggle").focus()
     page.keyboard.press(tab_key(page))
     expect(page.locator("#tab-outline")).to_be_focused()
-    page.keyboard.press("End")
-    expect(page.locator("#tab-glossary")).to_be_focused()
-    expect(page.locator("#tab-glossary")).to_have_attribute("aria-selected", "true")
-    panel = page.locator("#panel-glossary")
-    expect(panel).to_be_visible()
-    for _ in range(3):  # past the panel's close button, the panel itself
+    page.keyboard.press("Home")
+    expect(page.locator("#tab-changes")).to_be_focused()
+    expect(page.locator("#tab-changes")).to_have_attribute("aria-selected", "true")
+    glossary = page.locator("#glossary")
+    expect(glossary).to_be_visible()
+    for _ in range(4):  # past the panel's close button and the link to Prepare
         page.keyboard.press(tab_key(page))
-        if page.evaluate("() => document.activeElement.id") == "panel-glossary":
+        if page.evaluate("() => document.activeElement.id") == "glossary":
             break
-    expect(panel).to_be_focused()
-    expect(panel.locator("#glossary-term-0")).to_have_text(
+    expect(glossary).to_be_focused()
+    expect(glossary.locator("#glossary-term-0")).to_have_text(
         re.compile(r"MLP\s*Multi-Layer Perceptron\s*Defined on page 1 · Learning")
     )
     check_axe(page, "listen with the glossary")
@@ -162,7 +162,7 @@ def test_a_paper_with_no_definition_has_no_review_line_and_an_empty_glossary(
 ) -> None:
     page = signed_in
     listen_to(page, live, tmp_path / "plain.md", NO_DEFINITION.encode("utf-8"))
-    page.get_by_role("tab", name="Glossary").click()
+    page.get_by_role("tab", name="Changes").click()
     expect(page.locator("#glossary-empty")).to_have_text("This text defines no abbreviations.")
     expect(page.locator("#text .term")).to_have_count(0)
     check_axe(page, "listen with an empty glossary")

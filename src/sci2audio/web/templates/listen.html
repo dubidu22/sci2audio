@@ -144,7 +144,6 @@
       <button type="button" role="tab" id="tab-changes" aria-controls="panel-changes" aria-selected="false" tabindex="-1" disabled>{{ t('listen.changes') }}</button>
       <button type="button" role="tab" id="tab-outline" aria-controls="panel-outline" aria-selected="true" disabled>{{ t('listen.chapters') }}</button>
       <button type="button" role="tab" id="tab-captures" aria-controls="panel-captures" aria-selected="false" tabindex="-1" disabled>{{ t('capture.tab_count', n=captures|length) }}</button>
-      <button type="button" role="tab" id="tab-glossary" aria-controls="panel-glossary" aria-selected="false" tabindex="-1" disabled>{{ t('listen.glossary') }}</button>
     </div>
     <button type="button" class="icon-btn" id="panel-close" aria-label="{{ t('listen.panel_hide') }}" title="{{ t('listen.panel_hide') }}" disabled>{{ icon('x', 's') }}</button>
   </div>
@@ -159,6 +158,19 @@
       </li>
     {% endfor %}
     </ul>
+    {#- the terms the paper defines (#1706), read-only, below the changes as on Prepare below
+        the Acronyms switch: the keyboard's way to what the tooltip over a short form shows,
+        since sentences are no tab stops (D-298). It holds no control, so it takes the focus
+        itself. Not a tab of its own: the tabs stay on one line (#889, #1000) -#}
+    <section class="glossary" id="glossary" aria-labelledby="glossary-heading" tabindex="0">
+      <h2 id="glossary-heading">{{ t('listen.glossary') }}</h2>
+      {%- if view.glossary %}
+      <p class="hint">{{ t('listen.glossary_hint') }}</p>
+      {{ glossary_list(view.glossary, view.language, 'glossary-term') }}
+      {%- else %}
+      <p class="hint" id="glossary-empty">{{ t('listen.glossary_none') }}</p>
+      {%- endif %}
+    </section>
   </div>
   <div class="context-body" role="tabpanel" id="panel-outline" aria-labelledby="tab-outline">
     <nav aria-labelledby="chapters-heading">
@@ -205,17 +217,6 @@
     <div id="capture-composer"></div>
     <p class="hint" id="captures-empty"{% if captures %} hidden{% endif %}>{{ t('capture.empty') }}</p>
     <ol class="capture-list" id="capture-list" aria-labelledby="captures-heading"></ol>
-  </div>
-  {#- the terms the paper defines (#1706), read-only: the keyboard's way to what the tooltip
-      over a short form shows, since sentences are no tab stops (D-298). It holds no
-      control, so the panel itself takes the focus (APG tabs) -#}
-  <div class="context-body" role="tabpanel" id="panel-glossary" aria-labelledby="tab-glossary" tabindex="0" hidden>
-    {%- if view.glossary %}
-    <p class="hint">{{ t('listen.glossary_hint') }}</p>
-    {{ glossary_list(view.glossary, view.language, 'glossary-term') }}
-    {%- else %}
-    <p class="hint" id="glossary-empty">{{ t('listen.glossary_none') }}</p>
-    {%- endif %}
   </div>
 </aside>
 </div>

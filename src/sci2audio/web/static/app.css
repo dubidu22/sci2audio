@@ -567,6 +567,8 @@ button.speed { min-height: 34px; padding: 4px 10px; font-weight: 700; font-varia
 .chg.off .chg-name { color: var(--pencil); text-decoration: line-through; text-decoration-color: var(--pencil); }
 .chg.off .chg-state { color: var(--pencil); }
 .chg-count { grid-column: 1 / -1; color: var(--pencil); font-size: 13px; }
+.context-body .glossary { margin: 16px 0 0; }
+.context-body .glossary h2 { font-size: 15px; margin: 0 0 4px; }
 
 /* ---------- Settings (#388): paper sections on the desk ---------- */
 .panel { background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r); padding: 20px 22px; margin: 0 0 24px; max-width: 640px; }

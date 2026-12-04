@@ -191,8 +191,10 @@ def test_listen_lists_the_glossary_and_marks_each_printed_short_form(tmp_path: P
     client, _config = server(tmp_path)
     doc = made(client)
     page = client.get(f"/documents/{doc}/listen").text
-    assert re.search(r'<button type="button" role="tab" id="tab-glossary"', page)
-    panel = part(page, 'id="panel-glossary"', "</aside>")
+    # in the Changes tab, below the changes: the panel's tabs stay on one line (#889, #1000)
+    changes = part(page, 'id="panel-changes"', 'id="panel-outline"')
+    assert '<section class="glossary" id="glossary" aria-labelledby="glossary-heading"' in changes
+    panel = part(changes, 'id="glossary"', "</section>")
     assert '<dl class="glossary-list"' in panel
     entry = part(panel, 'id="glossary-term-0"', "</div>")
     assert words(entry.split(">", 1)[1]) == (
@@ -213,7 +215,7 @@ def test_listen_says_when_the_paper_defines_nothing(tmp_path: Path) -> None:
     client, _config = server(tmp_path)
     doc = made(client, NO_DEFINITION)
     page = client.get(f"/documents/{doc}/listen").text
-    panel = part(page, 'id="panel-glossary"', "</aside>")
+    panel = part(page, 'id="glossary"', "</section>")
     assert "This text defines no abbreviations." in panel
     assert 'class="glossary-list"' not in panel
     assert 'class="term"' not in page
@@ -228,7 +230,7 @@ def test_listen_builds_its_glossary_from_the_audiobook_not_the_last_analysis(
     doc = made(client)
     (work_of(config, doc) / "glossary.json").unlink()
     page = client.get(f"/documents/{doc}/listen").text
-    panel = part(page, 'id="panel-glossary"', "</aside>")
+    panel = part(page, 'id="glossary"', "</section>")
     assert "Multi-Layer Perceptron" in panel
     assert len(re.findall(r'<span class="term" data-term="0">', page)) == 4
 
@@ -238,8 +240,8 @@ def test_listen_in_german(tmp_path: Path) -> None:
     doc = made(client)
     client.cookies.set("sci2audio-language", "de")
     page = client.get(f"/documents/{doc}/listen").text
-    assert re.search(r'id="tab-glossary"[^>]*>Glossar</button>', page)
-    assert "Definiert auf Seite 1 · Learning" in words(part(page, 'id="panel-glossary"', "</dl>"))
+    assert '<h2 id="glossary-heading">Glossar</h2>' in page
+    assert "Definiert auf Seite 1 · Learning" in words(part(page, 'id="glossary"', "</dl>"))
 
 
 # ---- the marks, from hand-made data -------------------------------------------------------
