@@ -66,6 +66,27 @@ function Stop-With([string]$problem) {
     throw "window_as_user: $problem"
 }
 
+function Grant-BatchLogon([string]$account) {
+    # a task with a stored password logs on as a batch job, a right the runner's policy
+    # gives administrators only: without it the task never starts (event 101, 0x80070569)
+    $sid = (New-Object Security.Principal.NTAccount $account).Translate(
+        [Security.Principal.SecurityIdentifier]).Value
+    $inf = Join-Path $folder 'rights.inf'
+    secedit /export /cfg $inf /areas USER_RIGHTS | Out-Null
+    if ($LASTEXITCODE) { throw "secedit /export ended with $LASTEXITCODE" }
+    $right = 'SeBatchLogonRight'
+    $lines = @(Get-Content $inf)
+    if ($lines -match "^$right\s*=") {
+        $lines = $lines | ForEach-Object { if ($_ -match "^$right\s*=") { "$_,*$sid" } else { $_ } }
+    } else {
+        $lines = $lines | ForEach-Object { $_; if ($_ -eq '[Privilege Rights]') { "$right = *$sid" } }
+    }
+    Set-Content -Path $inf -Value $lines -Encoding Unicode
+    secedit /configure /db (Join-Path $folder 'rights.sdb') /cfg $inf /areas USER_RIGHTS |
+        Out-Null
+    if ($LASTEXITCODE) { throw "secedit /configure ended with $LASTEXITCODE" }
+}
+
 function Start-Window {
     $program = (Resolve-Path $App).Path
     $bytes = New-Object byte[] 24
@@ -88,6 +109,7 @@ function Start-Window {
     if ($LASTEXITCODE) { throw "icacls $folder ended with $LASTEXITCODE" }
     icacls (Split-Path $program) /grant "${name}:(OI)(CI)RX" | Out-Null
     if ($LASTEXITCODE) { throw "icacls on the program folder ended with $LASTEXITCODE" }
+    Grant-BatchLogon "$env:COMPUTERNAME\$name"
 
     # the debugging port is the test's, for this one start; the app adds its own switches
     wevtutil set-log $scheduler /enabled:true
@@ -108,9 +130,11 @@ function Start-Window {
     foreach ($try in 1..180) {
         $found = Get-Engine
         if ($found) { break }
+        # a task that is not running any more starts no engine
+        if ($try -gt 10 -and (Get-ScheduledTask -TaskName $name).State -ne 'Running') { break }
         Start-Sleep -Seconds 1
     }
-    if (-not $found) { Stop-With 'the app opened no WebView2 window within 180 s' }
+    if (-not $found) { Stop-With 'the app opened no WebView2 window' }
     Say "the engine's command line: $($found.CommandLine)"
 
     $groups = Join-Path $folder 'groups.txt'
