@@ -215,6 +215,7 @@ def used_keys() -> set[str]:
     found |= {f"capture.{word}_{kind}" for word in ("saved", "removed", "kind") for kind in kinds}
     found |= {f"capture.saved_{kind}_page" for kind in kinds}  # with a PDF's page (#888)
     found |= {"capture.unreadable", "capture.markers", "capture.unsaved"}
+    found |= {"capture.kind_card"}  # a card's row on the Captures page (#1690), by its type
     # why the Captures page shows none of a document's captures (#398), named in captures.html
     found |= {"captures.unreadable", "captures.markers", "captures.unsaved"}
     return found

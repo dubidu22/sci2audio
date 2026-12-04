@@ -240,14 +240,14 @@ def test_the_cheaper_model_is_not_recommended_to_itself(tmp_path: Path, source: 
 
 
 @pytest.mark.parametrize(
-    ("missing", "words"),
+    ("missing", "words", "remedy"),
     [
-        ("key", "no key in ANTHROPIC_API_KEY"),
-        ("library", "the ai extra is not installed"),
+        ("key", "no key in ANTHROPIC_API_KEY", "set the key"),
+        ("library", "the ai extra is not installed", "install the ai extra"),
     ],
 )
 def test_without_a_key_or_the_library_the_rules_decide(
-    tmp_path: Path, source: Path, missing: str, words: str
+    tmp_path: Path, source: Path, missing: str, words: str, remedy: str
 ) -> None:
     cli = cli_with(tmp_path, missing=missing)
     result = cli("convert", source, "-o", tmp_path / "out", "--language", "en", "--ai")
@@ -258,12 +258,33 @@ def test_without_a_key_or_the_library_the_rules_decide(
     warnings = [line for line in result.err.splitlines() if "warning" in line]
     assert warnings == [
         f"sci2audio: warning: {words}: the AI chooser sends no request and the rules decide "
-        "the unsure spots that have no stored answer"
+        f"the unsure spots that have no stored answer; to have them asked, {remedy} and run "
+        "again, with --overwrite once this run has finished its audiobook (`sci2audio script "
+        "--ai` shows how many there are without making audio)"
     ]
     assert result.err.index("warning") < result.err.index("Reading the file")
     assert "AI: 0 decided, 0 tokens, $0.00" in result.out
     # the rule removes the brackets
     assert not any("Summer, 2019" in text for text in cli.voice.texts)
+
+
+def test_what_the_warning_advises_gets_the_spots_asked(tmp_path: Path, source: Path) -> None:
+    cli = cli_with(tmp_path, missing="key")
+    flags = ("-o", tmp_path / "out", "--language", "en", "--ai")
+    assert cli("convert", source, *flags).code == 0
+    counted = cli("script", source, *flags)
+    assert counted.code == 0, counted.err
+    assert "AI: 2 unsure spots, 0 already decided" in counted.out
+    assert cli.decider is not None
+    cli.decider.missing = ""
+    # the finished audiobook is refused before anything is asked: the key alone is not enough
+    refused = cli("convert", source, *flags)
+    assert refused.code == 7
+    assert calls(cli) == 0
+    asked = cli("convert", source, *flags, "--overwrite")
+    assert asked.code == 0, asked.err
+    assert calls(cli) == 1
+    assert "AI: 2 of 2 decided" in asked.err
 
 
 def test_an_environment_without_a_source_is_one_without_a_key(tmp_path: Path, source: Path) -> None:

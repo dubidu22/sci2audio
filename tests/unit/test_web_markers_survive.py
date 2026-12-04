@@ -202,8 +202,11 @@ def test_the_removal_box_counts_the_captures_by_type_and_not_the_markers_beside_
     assert "remove-captures" not in page.get("/").text
     (work / CAPTURES).write_text("{broken", encoding="utf-8")
     for address in ("/", f"/documents/{doc}"):
-        assert "Your file of marks, notes and quotes goes too." in page.get(address).text
+        assert "Your file of marks, notes, quotes and cards goes too." in page.get(address).text
     german = page.get("/", headers={"Accept-Language": "de"}).text
-    assert "Ihre Datei mit Markierungen, Notizen und Zitaten wird ebenfalls entfernt." in german
+    assert (
+        "Ihre Datei mit Markierungen, Notizen, Zitaten und Lernkarten wird ebenfalls entfernt."
+        in german
+    )
     assert (work / CAPTURES).read_text(encoding="utf-8") == "{broken"
     assert (work / MARKERS).read_bytes() == marked["bytes"]

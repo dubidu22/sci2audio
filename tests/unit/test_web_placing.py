@@ -46,7 +46,8 @@ def book() -> ReadAlong:
 def capture(n: int, kind: str, block: int, start: int, end: int, text: str = "") -> Capture:
     printed = text or (CUT, OTHER)[block][start:end]
     anchor = Anchor(block, start, end, printed)
-    return Capture(f"{n:016x}", CaptureType(kind), "2026-12-02T10:00:00Z", "", anchor)
+    back = "A back." if kind == "card" else ""  # a card is never without one (#1690)
+    return Capture(f"{n:016x}", CaptureType(kind), "2026-12-02T10:00:00Z", "", anchor, back)
 
 
 AFTER = capture(1, "mark", 0, 66, 75)  # "After it."
@@ -161,7 +162,7 @@ def test_of_two_on_one_sentence_the_first_placed_holds_it(
 def test_a_capture_not_read_or_not_found_holds_no_sentence() -> None:
     assert [holds([UNREAD, LOST], chunk, kind) for chunk in range(5) for kind in CaptureType] == [
         None
-    ] * 15
+    ] * (5 * len(CaptureType))
 
 
 SENTENCE = (0, 11, 65)
@@ -226,7 +227,8 @@ def books_and_captures(draw: st.DrawFn) -> tuple[Document, ReadAlong, list[Captu
             continue
         kind = draw(st.sampled_from(CaptureType))
         anchor = Anchor(block + draw(st.integers(0, 1)), start, end, printed)
-        captures.append(Capture(f"{n:016x}", kind, "t", "", anchor))
+        back = "A back." if kind is CaptureType.CARD else ""
+        captures.append(Capture(f"{n:016x}", kind, "t", "", anchor, back))
     document = make_document([("paragraph", text) for text in texts])
     return document, readalong(spans, joins=joins), captures
 

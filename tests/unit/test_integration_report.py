@@ -465,6 +465,225 @@ def test_each_action_becomes_one_gh_call() -> None:
     ]
 
 
+# ---- a promotion closes the issues its commits name (#1562) -----------------------------------
+
+
+@pytest.mark.parametrize(
+    ("message", "numbers"),
+    [
+        ("web: a title (#12) (#34)\n\nCloses #12", [12]),
+        ("t\n\nCloses #3, #1 and #2.", [3, 1, 2]),
+        ("t\n\nCloses #1, closes #2", [1, 2]),
+        ("t\n\nCloses #1\nFixes #2\nresolved #3", [1, 2, 3]),
+        ("t\n\nSome words first.\nFIXES: #7\nAnd words after.", [7]),
+        ("t\n\nCloses #5\nCloses #5", [5]),
+        ("t\n\nNo line at all, though it mentions #9.", []),
+        ("", []),
+    ],
+)
+def test_a_closing_line_names_one_or_several_issues(message: str, numbers: list[int]) -> None:
+    assert REPORT.closing_numbers(message) == numbers
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "web: this fixes #12 for good",  # a sentence, not a line of its own
+        "t\n\nThis closes #12.",
+        "t\n\nCloses #12 partly",  # a line that says more than the link is a sentence
+        "t\n\nCloses 12",
+        "t\n\nCloses other/repo#12",
+        "t\n\nCloses #12abc",
+        "t\n\nEncloses #12",
+        "t\n\n```\nCloses #12\n```",
+        "t\n\n~~~text\nCloses #12\n~~~",
+        "t\n\n    Closes #12",  # indented as code
+        "t\n\n\tCloses #12",
+        'Revert "web: a title (#30)"\n\n> web: a title (#30)\n>\n> Closes #12',
+        'Revert "web: a title (#30)"\n\nThis reverts commit 0123abc.',
+    ],
+)
+def test_a_closing_word_in_a_sentence_in_code_or_in_a_quote_closes_nothing(message: str) -> None:
+    """The commit that undoes a change quotes it; closing the quoted issue again would hide
+    that it is open once more. Missing a link costs a click, a wrong close hides work."""
+    assert REPORT.closing_numbers(message) == []
+
+
+def test_a_closing_line_after_a_code_block_counts_again() -> None:
+    assert REPORT.closing_numbers("t\n\n```\nCloses #1\n```\nCloses #2") == [2]
+
+
+def test_a_code_block_ends_only_at_its_own_marker() -> None:
+    longer = "t\n\n````\n```\nCloses #1\n```\nCloses #2\n````\nCloses #3"
+    assert REPORT.closing_numbers(longer) == [3]
+    assert REPORT.closing_numbers("t\n\n```\n~~~\nCloses #1\n```\nCloses #2") == [2]
+
+
+COMMITS = [
+    ("aaaaaaa", "web: one (#1) (#10)", "Closes #1"),
+    ("bbbbbbb", "web: two (#2) (#11)", "Closes #2\nCloses #3"),
+    ("ccccccc", "web: more of one (#1) (#12)", "Closes #1"),
+    ("ddddddd", "docs: nothing", ""),
+]
+
+
+def promoted(states: dict[int, str], fail: frozenset[int] = frozenset()):
+    closed: list[tuple[int, str]] = []
+
+    def look(number: int) -> str:
+        if states[number] == "boom":
+            raise RuntimeError("HTTP 502")
+        return states[number]
+
+    def close(number: int, body: str) -> None:
+        if number in fail:
+            raise RuntimeError("HTTP 403: Resource not accessible by integration")
+        closed.append((number, body))
+
+    lines, failed = REPORT.close_promoted(COMMITS, run_url="https://x/1", look=look, close=close)
+    return closed, lines, failed
+
+
+def test_a_promotion_closes_each_open_issue_once_and_names_its_commits() -> None:
+    closed, lines, failed = promoted({1: "open", 2: "open", 3: "open"})
+    assert [number for number, _ in closed] == [1, 2, 3]
+    body = dict(closed)[1]
+    # the subject outside the code marks, so GitHub links the PR it names
+    assert body == (
+        "On `main` ([run](https://x/1)):\n\n"
+        "- `aaaaaaa` web: one (#1) (#10)\n"
+        "- `ccccccc` web: more of one (#1) (#12)"
+    )
+    assert not failed
+    assert lines == ["Closed #1.", "Closed #2.", "Closed #3."]
+
+
+def test_a_closed_issue_a_pull_request_and_a_missing_number_are_skipped() -> None:
+    closed, lines, failed = promoted({1: "closed", 2: "pull request", 3: "missing"})
+    assert closed == []
+    assert not failed
+    assert lines == [
+        "#1 is closed already: left alone.",
+        "#2 is a pull request: left alone.",
+        "#3 is missing: left alone.",
+    ]
+
+
+def test_an_issue_that_cannot_be_read_or_closed_is_reported_and_the_rest_still_close() -> None:
+    closed, lines, failed = promoted({1: "boom", 2: "open", 3: "open"}, fail=frozenset({2}))
+    assert [number for number, _ in closed] == [3]
+    assert failed
+    assert lines == [
+        "#1 could not be closed: HTTP 502",
+        "#2 could not be closed: HTTP 403: Resource not accessible by integration",
+        "Closed #3.",
+    ]
+
+
+def test_a_promotion_that_names_no_issue_says_so() -> None:
+    lines, failed = REPORT.close_promoted(
+        [("ddddddd", "docs: nothing", "")], run_url="u", look=lambda n: "open", close=print
+    )
+    assert (lines, failed) == (["The promoted commits name no issue to close."], False)
+
+
+class Done:
+    def __init__(self, returncode: int = 0, stdout: str = "", stderr: str = "") -> None:
+        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+
+
+@pytest.mark.parametrize(
+    ("done", "state"),
+    [
+        (Done(stdout="open false\n"), "open"),
+        (Done(stdout="closed false\n"), "closed"),
+        (Done(stdout="open true\n"), "pull request"),
+        (Done(stdout="closed true\n"), "pull request"),
+        (Done(1, stderr="gh: Not Found (HTTP 404)"), "missing"),
+        (Done(1, stderr="gh: This issue was deleted (HTTP 410)"), "missing"),
+    ],
+)
+def test_an_issue_is_open_closed_a_pull_request_or_missing(done: Done, state: str) -> None:
+    calls: list[tuple[str, ...]] = []
+
+    def run(*args: str) -> Done:
+        calls.append(args)
+        return done
+
+    assert REPORT.issue_state("o/r", 12, run) == state
+    assert calls[0][:2] == ("api", "repos/o/r/issues/12")
+
+
+def test_an_issue_that_cannot_be_read_is_an_error_and_not_missing() -> None:
+    with pytest.raises(RuntimeError, match="502"):
+        REPORT.issue_state("o/r", 12, lambda *args: Done(1, stderr="gh: Bad Gateway (HTTP 502)"))
+
+
+@pytest.mark.parametrize("answer", ["", "open", "open false extra", "null false"])
+def test_an_answer_that_is_no_state_is_that_issues_trouble_only(answer: str) -> None:
+    """Any other error would end the step before the remaining issues and the summary."""
+    with pytest.raises(RuntimeError, match="gh answered"):
+        REPORT.issue_state("o/r", 12, lambda *args: Done(stdout=answer))
+
+
+def test_the_promote_job_closes_what_the_commits_since_the_old_main_name(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """The whole second form, on a real history: two commits past the old main, read with git
+    as the job reads them."""
+
+    def git(*args: str) -> str:
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.org"]
+        return subprocess.run(
+            ["git", "-C", str(tmp_path), *who, *args],  # noqa: S607
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    git("init", "-q")
+    git("commit", "-q", "--allow-empty", "-m", "old\n\nCloses #1")
+    old = git("rev-parse", "HEAD")
+    git("commit", "-q", "--allow-empty", "-m", "web: two (#2) (#20)\n\na\x1fb\n\nCloses #2")
+    git("commit", "-q", "--allow-empty", "-m", "web: three (#3) (#30)\n\nCloses #3\nCloses #4")
+    new = git("rev-parse", "HEAD")
+    calls: list[tuple[str, ...]] = []
+
+    def quiet(*args: str) -> Done:
+        calls.append(args)
+        if args[0] == "api":
+            return Done(stdout="closed false\n" if args[1].endswith("/3") else "open false\n")
+        return Done(1, stderr="HTTP 403") if args[2] == "4" else Done()
+
+    summary = tmp_path / "summary.md"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(REPORT, "quiet_gh", quiet)
+    monkeypatch.setenv("REPO", "o/r")
+    monkeypatch.setenv("SHA", new)
+    monkeypatch.setenv("RUN_URL", "https://x/1")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.setattr(sys, "argv", ["integration_report.py", "--promoted", old])
+    with pytest.raises(SystemExit) as stopped:
+        REPORT.main()
+    assert stopped.value.code == 1  # one issue could not be closed; the step is allowed to fail
+    closes = [call for call in calls if call[:2] == ("issue", "close")]
+    assert [call[2] for call in closes] == ["2", "4"]  # 1 is before the old main, 3 is closed
+    assert "web: two (#2) (#20)" in closes[0][closes[0].index("--comment") + 1]
+    assert summary.read_text(encoding="utf-8").splitlines() == [
+        "Closed #2.",
+        "#3 is closed already: left alone.",
+        "#4 could not be closed: HTTP 403",
+    ]
+
+
+def test_the_promote_job_must_name_the_old_main(monkeypatch) -> None:
+    monkeypatch.setenv("REPO", "o/r")
+    monkeypatch.setenv("SHA", "f" * 40)
+    monkeypatch.setattr(sys, "argv", ["integration_report.py", "--promoted"])
+    with pytest.raises(SystemExit, match="--promoted OLD_MAIN"):
+        REPORT.main()
+
+
 def test_no_run_reruns_a_test_until_the_full_run_on_integration_asks_for_it() -> None:
     """The plugin is installed but unloaded by default, so the precheck, the PR run, the
     nightly and the isolate runs still show every flake (docs/adr/0001)."""

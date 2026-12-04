@@ -5318,3 +5318,62 @@ blocks = [
 expected = [
     "Es gilt Quelle 12, Seite 3, und Quelle 4 oder Quelle 5 hier.",
 ]
+
+[[case]]
+id = "de-abbreviations-before-a-removed-citation-read-as-before-what-follows-it"
+audit = 0
+issue = 405
+goal = "Eine Abkürzung, die nur vor einer Zahl gelesen wird, wird am Text nach dem Entfernen des Zitats beurteilt, wie ein zweiter Lauf ihn sieht und wie vor einem entfernten Link (#253): 'Zwischen S. [12] 2021).' ist in beiden Läufen 'Zwischen Seite 2021).'; 'Müller (2019)' wird weiter als Zitat entfernt (#405)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Zwischen S. [12] 2021)." },
+    { kind = "paragraph", text = "Es wiegt max. (Müller, 2019) 5 kg hier." },
+    { kind = "paragraph", text = "Zwischen S. [12] und hier." },
+    { kind = "paragraph", text = "Wie Müller (2019) zeigt, 5 mg hier." },
+]
+expected = [
+    "Zwischen Seite 2021).",
+    "Es wiegt maximal 5 Kilogramm hier.",
+    "Zwischen S. und hier.",
+    "Wie Müller zeigt, 5 Milligramm hier.",
+]
+
+[[case]]
+id = "de-units-a-letter-after-a-reference-number-is-no-unit"
+audit = 0
+issue = 405
+goal = "Ein Zitat, gelesen als 'Quelle 12', nummeriert eine Quelle und ist keine Größe: ein Einheitenzeichen danach bleibt wie gedruckt, auch nach einer Liste oder einem Bereich von Quellen und nach gedrucktem 'Quelle 12', in beiden Läufen gleich (#405, Entscheidung vom 4. Dez. 2026)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "siehe [12] mg hier." },
+    { kind = "paragraph", text = "siehe [3] m² hier." },
+    { kind = "paragraph", text = "siehe [12, 13] mg und [2–6] kg hier." },
+    { kind = "paragraph", text = "siehe [12] oder [13] mg hier." },
+    { kind = "paragraph", text = "In Quelle 12 mg hier." },
+    { kind = "paragraph", text = "In [12] 5 kg hier." },
+]
+expected = [
+    "siehe Quelle 12 mg hier.",
+    "siehe Quelle 3 m Quadrat hier.",
+    "siehe Quellen 12 und 13 mg und Quellen 2 bis 6 kg hier.",
+    "siehe Quellen 12 oder 13 mg hier.",
+    "In Quelle 12 mg hier.",
+    "In Quelle 12 5 Kilogramm hier.",
+]
+
+[[case]]
+id = "de-units-a-unit-after-a-removed-link-is-read"
+audit = 0
+issue = 540
+goal = "Eine Einheit, deren Zahl vor einem entfernten Link steht, wird schon im ersten Lauf gelesen, wie ein zweiter Lauf ohne den Link sie liest; eine Zahl vor einem Link ohne Einheit danach liest wie bisher (#540)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "bei 20 https://x.org/a km/h hier." },
+    { kind = "paragraph", text = "nach 1 https://x.org/a m hier." },
+    { kind = "paragraph", text = "ab 20 https://x.org/a hier." },
+]
+expected = [
+    "bei 20 Kilometer pro Stunde hier.",
+    "nach einem Meter hier.",
+    "ab 20 hier.",
+]
