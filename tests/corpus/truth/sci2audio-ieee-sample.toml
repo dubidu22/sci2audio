@@ -1,0 +1,105 @@
+# Ground truth for papers/sci2audio-ieee-sample.pdf. Format: README.md.
+file = "papers/sci2audio-ieee-sample.pdf"
+# Written for sci2audio (#799) in the IEEE conference class; checked against its own LaTeX
+# source, latex/sci2audio-ieee-sample.tex.
+drafted_from = ["pdf", "latex"]
+title = "Hearing the Outline: Numbered Headings in Spoken Papers"
+
+pages = 3
+# Two columns throughout; the title block on page 1 runs across the full width.
+columns = [2, 2, 2]
+# No page column is cut again into columns inside it (#32, #982).
+nested_columns = []
+
+# IEEE numbering at every level (#49, #798): Roman sections in small capitals, lettered
+# subsections in italics, and "1)" parts in italics run into their paragraph. A run-in part
+# heading prints a colon after its title ("1) Section Numbers:"); the heading's text is
+# without it, as the section title drops it (#963). "Abstract—" and "Index Terms—" are
+# run-in heads of their paragraphs, not headings. "Acknowledgment" and "References" are
+# set like the sections, without a number.
+headings = [
+  { level = 1, text = "I. Introduction" },
+  { level = 1, text = "II. Background" },
+  { level = 2, text = "A. Three Levels of Numbers" },
+  { level = 2, text = "B. Why the Numbers Are Easy to Misread" },
+  { level = 2, text = "C. Headings in Other Formats" },
+  { level = 1, text = "III. Method" },
+  { level = 2, text = "A. Reading the Numbers in Order" },
+  { level = 3, text = "1) Section Numbers" },
+  { level = 3, text = "2) Parts Below a Subsection" },
+  { level = 3, text = "3) Headings That Run Into the Text" },
+  { level = 2, text = "B. Telling Headings From Lists" },
+  { level = 2, text = "C. Estimating the Listening Time" },
+  { level = 1, text = "IV. Results" },
+  { level = 2, text = "A. A Worked Example" },
+  { level = 2, text = "B. What the Listener Hears" },
+  { level = 3, text = "1) Numerals Found" },
+  { level = 3, text = "2) Parts Found" },
+  { level = 2, text = "C. What the Listener Does Not Hear" },
+  { level = 1, text = "V. Discussion" },
+  { level = 2, text = "A. Limits of the Rule" },
+  { level = 2, text = "B. Faithful Reading" },
+  { level = 2, text = "C. Further Work" },
+  { level = 2, text = "D. Other Numbering Styles" },
+  { level = 2, text = "E. Testing the Rule" },
+  { level = 1, text = "VI. Conclusion" },
+  { level = 1, text = "Acknowledgment" },
+  { level = 1, text = "References" },
+]
+
+# The conference class prints no page numbers, running heads or footers.
+furniture = []
+
+footnotes = [
+  { page = 1, marks = ["1"] },
+]
+# IEEE sets the label in capitals over the caption, "TABLE I".
+tables = [
+  { page = 1, labels = ["TABLE I"] },
+]
+figures = []
+algorithms = []
+formula_numbers = [
+  { page = 2, numbers = ["1"] },
+]
+unnumbered_formulas = []
+code_blocks = []
+
+# No abbreviation is explained in text that is read: PDF and IEEE are never written out,
+# and "Web Content Accessibility Guidelines (WCAG)" stands in the reference list.
+abbreviation = []
+
+[[verbatim]]
+where = "plain"
+page = 1
+text = "Many people would rather listen to a paper than read it on a screen."
+
+[[verbatim]]
+where = "footnote-mark"
+page = 1
+text = "A program that reads the paper aloud has to find these numbers, decide which ones really number a heading and pass the depth of each heading on to the audio file, where it becomes a chapter mark.1"
+
+[[verbatim]]
+where = "page-break"
+page = 1
+text = "In both cases the depth of a heading is written down in the file itself, and a reading program needs no guessing to find it."
+
+[[verbatim]]
+# The sentence runs on after "has" from the foot of page 2's left column into the right one.
+where = "column-break"
+page = 2
+text = "The pause matters more than one might think: it is the moment in which the listener notices that a new part has begun."
+
+[[verbatim]]
+# A fragment: the sentence runs into the display formula (1). The maths letters are the
+# characters the PDF gives (unicode-math): 𝑤, 𝑟 and 𝑡 are U+1D464, U+1D45F and U+1D461,
+# outside the Basic Multilingual Plane; ℎ is U+210E. "pause" is the subscript of 𝑡.
+# No hyphenation entry: the source turns off hyphenation, so no word is split at a line end.
+where = "inline-maths"
+page = 2
+text = "If a paper has 𝑤 spoken words, a voice speaks at 𝑟 words per minute and each of ℎ headings is followed by a pause of 𝑡pause minutes"
+
+[[verbatim]]
+where = "plain"
+page = 3
+text = "A rule like this one is easy to state and easy to get wrong."

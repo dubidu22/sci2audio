@@ -38,16 +38,38 @@ PAPERS = sorted((CORPUS / "papers").glob("*.pdf"))
 IDS = [paper.stem for paper in PAPERS]
 MAX_GAPS = 2  # times a sentence may be interrupted: a float, a footnote, a page's top
 MAX_SKIPPED_LINES = 10  # lines in one gap (2 at most in the corpus since #34)
+# The IEEE sample's inline-maths sentence: extraction drops its maths letters, which lie
+# outside the Basic Multilingual Plane (#1764).
+IEEE_MATHS = (
+    "sci2audio-ieee-sample",
+    2,
+    "If a paper has \N{MATHEMATICAL ITALIC SMALL W} spoken words, a voice speaks at"
+    " \N{MATHEMATICAL ITALIC SMALL R} words per minute and each of \N{PLANCK CONSTANT} headings"
+    " is followed by a pause of \N{MATHEMATICAL ITALIC SMALL T}pause minutes",
+)
 # Sentences not yet inside one block, each with the Issue that brings it there.
-NOT_YET_ONE_BLOCK: dict[tuple[str, int, str], int] = {}
+NOT_YET_ONE_BLOCK: dict[tuple[str, int, str], int] = {IEEE_MATHS: 1764}
+# Sentences not yet read in order, each with the Issue that brings it there.
+NOT_YET_IN_ORDER: dict[tuple[str, int, str], int] = {IEEE_MATHS: 1764}
 MIN_START = 8  # letters a sentence's start must have at a line's end to be found there
 # Pages whose column count is not yet the truth's: the count layout gives today, and the
 # Issue that brings it to the truth. Empty since #238: the labels of the PrivacyScore
 # diagram, in three columns above its caption, are no longer counted (D-508).
 NOT_YET_COLUMNS: dict[tuple[str, int], tuple[int, int]] = {}
-# Truth headings not yet found, each with the Issue that brings it there. Empty since #48
-# (D-385): the ACL checklist titles are found by the rule drawn under them.
-NOT_YET_HEADINGS: dict[tuple[str, str], int] = {}
+# Truth headings not yet found, each with the Issue that brings it there. Every heading of
+# the IEEE sample, set at body size in small capitals and italics (#1763); the ACL checklist
+# titles are found by the rule drawn under them since #48 (D-385).
+NOT_YET_HEADINGS: dict[tuple[str, str], int] = {
+    ("sci2audio-ieee-sample", heading["text"]): 1763
+    for heading in tomllib.loads(
+        (CORPUS / "truth" / "sci2audio-ieee-sample.toml").read_text(encoding="utf-8")
+    )["headings"]
+}
+# Truth footnotes, and caption labels of truth tables and figures, not yet found, as
+# (paper, page, mark or label), each with the Issue that brings it there: the IEEE sample's
+# footnote, printed without a rule, and its "TABLE I" with its caption over it (#1765).
+NOT_YET_FOOTNOTES: dict[tuple[str, int, str], int] = {("sci2audio-ieee-sample", 1, "1"): 1765}
+NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {("sci2audio-ieee-sample", 1, "TABLE I"): 1765}
 # Algorithms printed inside a figure, by page: the figure, and the algorithms it holds,
 # whose FIGURE block is the figure's (D-89).
 ALGORITHMS_IN_FIGURES = {
@@ -248,7 +270,7 @@ def test_verbatim_sentences_read_in_order(paper: Path) -> None:
         for item in truth(paper)["verbatim"]
         if not _reads_in_order(letters(item["text"]), item["page"], lines)
     ]
-    assert missing == []
+    assert missing == [(page, text) for stem, page, text in NOT_YET_IN_ORDER if stem == paper.stem]
 
 
 def printed_lines(doc: Document, block: Block) -> list[tuple[int, str]]:
@@ -326,7 +348,8 @@ def test_each_heading_is_a_block_of_its_own(paper: Path) -> None:
     joined_or_split = [
         heading["text"]
         for heading in truth(paper)["headings"]
-        if not any(word_for_word(heading["text"]).fullmatch(text) for text in blocks)
+        if (paper.stem, heading["text"]) not in NOT_YET_HEADINGS
+        and not any(word_for_word(heading["text"]).fullmatch(text) for text in blocks)
     ]
     assert joined_or_split == []
 
@@ -426,7 +449,11 @@ def test_the_footnotes_are_the_truth_footnotes(paper: Path) -> None:
     for block in doc.blocks:
         if block.kind is BlockKind.FOOTNOTE:
             found.setdefault(page_of(doc, block), []).append(block.label)
-    expected = {note["page"]: note["marks"] for note in truth(paper)["footnotes"]}
+    expected: dict[int, list[str]] = {}
+    for note in truth(paper)["footnotes"]:
+        for mark in note["marks"]:
+            if (paper.stem, note["page"], mark) not in NOT_YET_FOOTNOTES:
+                expected.setdefault(note["page"], []).append(mark)
     assert found == expected
 
 
@@ -451,7 +478,11 @@ def test_the_captions_are_the_truth_captions(paper: Path) -> None:
     expected: dict[int, list[str]] = {}
     for key in ("tables", "figures", "algorithms"):
         for entry in truth(paper).get(key, []):
-            labels = [label for label in entry["labels"] if label]
+            labels = [
+                label
+                for label in entry["labels"]
+                if label and found_yet(paper, entry["page"], label)
+            ]
             if labels:
                 expected.setdefault(entry["page"], []).extend(labels)
     assert {page: sorted(labels) for page, labels in found.items()} == {
@@ -468,8 +499,17 @@ def placeholders(doc: Document, kind: BlockKind) -> dict[int, int]:
     return found
 
 
+def found_yet(paper: Path, page: int, label: str) -> bool:
+    """Whether layout should find the truth caption label: not a known gap."""
+    return (paper.stem, page, label) not in NOT_YET_CAPTIONS
+
+
 def truth_count(paper: Path, key: str) -> dict[int, int]:
-    return {entry["page"]: len(entry["labels"]) for entry in truth(paper).get(key, [])}
+    counts = {
+        entry["page"]: sum(found_yet(paper, entry["page"], label) for label in entry["labels"])
+        for entry in truth(paper).get(key, [])
+    }
+    return {page: count for page, count in counts.items() if count}
 
 
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)
@@ -529,6 +569,8 @@ def test_each_truth_caption_names_a_block_of_its_kind(paper: Path) -> None:
         for entry in truth(paper).get(key, []):
             kind = BlockKind.TABLE if key == "tables" else BlockKind.FIGURE
             for label in filter(None, entry["labels"]):
+                if not found_yet(paper, entry["page"], label):
+                    continue
                 if named.get((entry["page"], label)) != (entry["page"], kind):
                     wrong.append((entry["page"], label))
     assert wrong == []

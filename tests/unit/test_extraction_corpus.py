@@ -84,6 +84,7 @@ OUTLINES: dict[str, tuple[OutlineEntry, ...]] = {
         OutlineEntry("Acknowledgements", 1, 2),
         OutlineEntry("References", 1, 2),
     ),
+    "sci2audio-ieee-sample": (),  # typeset without hyperref: no bookmarks (#799)
 }
 # Outline entries that are not truth headings, with the reason (D-269). The liu paper is set in
 # PRL style: its truth has no headings at all.
@@ -95,6 +96,14 @@ NOT_TRUTH_HEADINGS = {
     ("arxiv2024-liu-orbital-hall", 3): "not printed",
 }
 PRINTED_NUMBER = re.compile(r"^(?:\d+|[A-Z])(?:\.\d+)* ")  # "2.1 ", "A ": at the start only
+# Words of the verbatim sentences not yet recorded, as (paper, page, word in `letters`), each
+# with the Issue that records them: the IEEE sample's maths letters (unicode-math) lie
+# outside the Basic Multilingual Plane, and extraction drops them (#1764).
+NOT_YET_RECORDED: dict[tuple[str, int, str], int] = {
+    ("sci2audio-ieee-sample", 2, "\N{MATHEMATICAL ITALIC SMALL W}"): 1764,
+    ("sci2audio-ieee-sample", 2, "\N{MATHEMATICAL ITALIC SMALL R}"): 1764,
+    ("sci2audio-ieee-sample", 2, "\N{MATHEMATICAL ITALIC SMALL T}pause"): 1764,
+}
 
 
 @cache
@@ -155,7 +164,8 @@ def test_every_word_of_the_verbatim_sentences_is_recorded(paper: Path) -> None:
         for word in filter(None, map(letters, item["text"].split())):
             if word not in stream and not _split_across_lines(word, lines):
                 missing.append((item["page"], word))
-    assert missing == []
+    # a known gap stays listed only while it is one
+    assert missing == [(page, word) for stem, page, word in NOT_YET_RECORDED if stem == paper.stem]
 
 
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)
@@ -196,6 +206,7 @@ STATED_LABELS: dict[str, int | None] = {
     "arxiv2024-liu-orbital-hall": 1,  # hyperref's table; the first page prints no number
     "joss2021-waskom-seaborn": None,
     "joss2022-biggs-pymedphys": None,
+    "sci2audio-ieee-sample": None,
 }
 
 
@@ -218,6 +229,7 @@ def test_a_printed_number_is_taken_off_the_front_only() -> None:
 def test_outlines_named_here_are_the_corpus_papers() -> None:
     assert sorted(OUTLINES) == IDS
     assert sorted(STATED_LABELS) == IDS
+    assert all(stem in IDS for stem, _, _ in NOT_YET_RECORDED)
     assert all(stem in IDS for stem, _ in NOT_TRUTH_HEADINGS)
 
 
