@@ -597,7 +597,9 @@ function readAlong() {
   const NOTE_LIMIT = 4000;
   const TONES = { note: 660, quote: 880, mark: 990 }; // Hz, as the design's prototype
   const MOD = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘" : tr("capture.ctrl");
-  let captures = data.captures || []; // {id, type, sentence, text, chunk, state}, in reading order
+  // {id, type, sentence, text, chunk, state}, in reading order; a card has no key here yet,
+  // so it is not drawn (#1690; #1691 adds it)
+  let captures = (data.captures || []).filter((capture) => KINDS.includes(capture.type));
   let undo = null; // what the toast's Undo does
   let toastTimer = 0;
   let editing = null; // the note whose box is open in its row

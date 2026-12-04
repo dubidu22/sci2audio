@@ -140,7 +140,7 @@ def test_the_page_by_keyboard(signed_in: Page, live: Live) -> None:
     open_captures(page)
     key = tab_key(page)
     page.locator('.cap-kinds button[data-kind="all"]').focus()
-    for _ in range(3):  # All, Note, Quote
+    for _ in range(4):  # All, Note, Quote, Card
         page.keyboard.press(key)
     expect(page.locator('.cap-kinds button[data-kind="mark"]')).to_be_focused()
     page.keyboard.press("Enter")

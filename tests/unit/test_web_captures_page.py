@@ -212,7 +212,7 @@ def test_the_page_lists_every_capture_by_document_in_reading_order(
     summary = root.by_id("captures-summary")
     assert summary is not None
     assert summary.text == "4 captures from 2 documents"
-    assert counts(root) == {"all": "4", "note": "1", "quote": "2", "mark": "1"}
+    assert counts(root) == {"all": "4", "note": "1", "quote": "2", "card": "0", "mark": "1"}
     # the rail names the page, and marks it as the one shown
     link = root.by_id("nav-captures")
     assert link is not None
@@ -233,7 +233,7 @@ def test_the_filters_show_one_type_and_one_document(studied: dict[str, Any]) -> 
     assert pressed == ["quote"]
     mine = page(client, **{"from": doc})
     assert [r["id"] for r in rows(mine)] == [ids["note"], ids["mark"], ids["quote"]]
-    assert counts(mine) == {"all": "3", "note": "1", "quote": "1", "mark": "1"}
+    assert counts(mine) == {"all": "3", "note": "1", "quote": "1", "card": "0", "mark": "1"}
     chosen = [o.attrs.get("value") for o in mine.all(tag="option") if "selected" in o.attrs]
     assert chosen == [doc]
     both = page(client, type="mark", **{"from": other})
@@ -243,7 +243,59 @@ def test_the_filters_show_one_type_and_one_document(studied: dict[str, Any]) -> 
     assert not none.hidden
     assert none.text == "No captures of this kind yet."
     # anything else is the whole list
-    assert len(rows(page(client, type="card", **{"from": "f" * 16}))) == 4
+    assert len(rows(page(client, type="cards", **{"from": "f" * 16}))) == 4
+
+
+def with_card(work: Path, back: str = "By how much?\nTwelve points.") -> str:
+    """Write a card onto the quote's sentence into the file, as #1691's C key will; its id."""
+    data = file_of(work)
+    quote = next(c for c in data["captures"] if c["type"] == "quote")
+    card = {**quote, "id": "00000000000000cd", "type": "card", "text": back}
+    data["captures"].append(card)
+    data["version"] = 2
+    text = json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+    (work / CAPTURES).write_text(text, encoding="utf-8")
+    return "00000000000000cd"
+
+
+def test_a_card_is_listed_counted_filtered_and_removed_and_put_back(
+    studied: dict[str, Any],
+) -> None:
+    """#1690: every reader of the file takes a card; it stands between the quote and the
+    mark, the dock's order (note, quote, card, mark)."""
+    client, doc, ids, work = (studied[k] for k in ("client", "doc", "ids", "work"))
+    card = with_card(work)
+    before = (work / CAPTURES).read_bytes()
+    root = page(client)
+    assert counts(root) == {"all": "5", "note": "1", "quote": "2", "card": "1", "mark": "1"}
+    mine = [r for r in rows(root) if r["document"] == doc]
+    assert [r["id"] for r in mine] == [ids["note"], ids["mark"], ids["quote"], card]
+    row = mine[-1]
+    assert (row["kind"], row["label"]) == ("card", "Card to review")
+    assert row["note"] == "By how much? Twelve points."
+    assert row["sentence"] == next(r for r in mine if r["id"] == ids["quote"])["sentence"]
+    assert [r["id"] for r in rows(page(client, type="card"))] == [card]
+    # the Listen page's data, the library's flag strip and the removal box name it
+    assert "card" in [c["type"] for c in page_data(client, doc)["captures"]]
+    library = client.get("/").text
+    assert "1 note, 1 quote, 1 card, 1 mark" in library
+    assert "Your card goes too." in library
+    german = client.get("/", headers={"accept-language": "de"}).text
+    assert "1 Notiz, 1 Zitat, 1 Karte, 1 Marke" in german
+    assert (work / CAPTURES).read_bytes() == before  # reading wrote nothing
+    # removed, the file is version 1 again; Undo and Restore put the card back as it was
+    url = f"/api/v1/documents/{doc}/captures/{card}"
+    removed = client.delete(url)
+    assert removed.status_code == 200, removed.text
+    assert removed.json()["type"] == "card"
+    assert file_of(work)["version"] == 1
+    back = client.post(f"{url}/restore")
+    assert back.status_code == 201, back.text
+    assert (work / CAPTURES).read_bytes() == before
+    held = client.delete(url).json()
+    restored = client.put(url, json=held["record"])
+    assert restored.status_code in (200, 201), restored.text
+    assert (work / CAPTURES).read_bytes() == before
 
 
 def test_a_capture_the_audiobook_does_not_read_is_listed_as_not_read(
