@@ -504,7 +504,7 @@ def build_view(
     figures: bool = True,
     pictures: Path | None = None,
     embedded: Path | None = None,
-    run: StepRun | None = None,
+    settled: Settled | None = None,
     sentences: SentenceMap | None = None,
     answers: Answers | None = None,
     glossary: Glossary | None = None,
@@ -520,10 +520,11 @@ def build_view(
     `figures`, a figure, table or formula read as its notice shows itself in its notice box
     (#293); a Markdown file's pictures only from `pictures`, the working folder of a
     command-line job, where the command line kept them (#579), and the pictures it holds
-    itself from `embedded`, the working folder of either kind of job (#1121). `run` is the
-    settled run of
-    `steps` with the record's categories, when the caller kept one (`StepRuns`, #443); else
-    it is made here, with the stored `answers` the audiobook's script took, if any (#1660).
+    itself from `embedded`, the working folder of either kind of job (#1121). `settled` is
+    the settled run of `steps` with the record's categories, when the caller kept one
+    (`StepRuns`, #443); else it is made here, with the stored `answers` the audiobook's
+    script took, if any (#1660). Its context, with those answers' choices, names the
+    glossary's terms (#1754).
     `sentences` is the document's sentence map in this audiobook, when the caller places
     captures in it too (#1540); else it is made here. `glossary` is the paper's glossary
     (#1706): the panel lists its terms and the text marks each printed short form, whatever
@@ -540,8 +541,9 @@ def build_view(
     for number, chunk in enumerate(readalong.chunks):
         by_block.setdefault(chunk.span.block, []).append(number)
     notices = _notices(document, record.switched_off)
-    if run is None:
-        run = _settled(document, record.switched_off, steps, answers)
+    if settled is None:
+        settled = _settled(document, record.switched_off, steps, answers)
+    run = settled.run
     # a defined term is marked only where the audiobook said it in full (#1703): its uses
     # are counted as the job counted them, in the chapters in the order they were read
     read = [
@@ -561,7 +563,7 @@ def build_view(
     marked = bool(record.made_with) and record.made_with == __version__
     marks = _marks(document, run) if marked else {}
     if glossary is None:
-        glossary = _glossary(document, run, record.switched_off, chapters, read)
+        glossary = _glossary(run, settled.context, chapters, read)
     terms = term_marks(glossary, document)
     rows = term_rows(glossary, ((c.start, c.end, c.title) for c in chapters))
     moved = _heard_moves(run, readalong)
@@ -657,16 +659,14 @@ def build_view(
 
 
 def _glossary(
-    document: Document,
     run: StepRun,
-    switched_off: frozenset[str],
+    context: StepContext,
     chapters: Sequence[Chapter],
     read: Collection[Chapter],
 ) -> Glossary:
-    """The paper's glossary as the audiobook's own run gives it (#1706): with its language
-    and switches, its chapters in printed order and those it reads."""
-    off = frozenset(Category(value) for value in switched_off if value in _CATEGORIES)
-    context = StepContext(document.language, switched_off=off)
+    """The paper's glossary as the audiobook's own run gives it (#1706): with the context
+    its last run was made with (language, switches and the stored answers' choices, #1754),
+    its chapters in printed order and those it reads."""
     numbers = {chapter.index for chapter in read}
     chosen = {n for n, chapter in enumerate(chapters) if chapter.index in numbers}
     return build_glossary(run, context, [range(c.start, c.end) for c in chapters], chosen)
@@ -999,7 +999,7 @@ def joined_hyphens(
     line-end-hyphens step's joins that the settled run of `steps` accepted, with the job's
     categories (#286, #666). A join set aside because an earlier step won (a link, a
     citation, the reference list) is not one: that text shows as printed."""
-    return _joins(_settled(document, switched_off, steps))
+    return _joins(_settled(document, switched_off, steps).run)
 
 
 @dataclass(frozen=True)
@@ -1020,24 +1020,34 @@ def answers_of(record: AudioRecord, work: Path | None) -> Answers | None:
     return Answers(record.ai_model, ChoiceFile(work / CHOICES_FILE))
 
 
+@dataclass(frozen=True)
+class Settled:
+    """A settled run and the context its last run was made with: what reads the run again
+    (the glossary's long forms, #1754) reads it with the same choices, not the rules'."""
+
+    run: StepRun
+    context: StepContext
+
+
 def _settled(
     document: Document,
     switched_off: frozenset[str],
     steps: Sequence[TextStep],
     answers: Answers | None = None,
-) -> StepRun:
+) -> Settled:
     """The settled run of the steps with the job's categories, and with the stored
     `answers` as the job's script took them (`prepare_script`): the steps run, then once
     more with the choices when a stored answer differs from a rule."""
-    off = {Category(value) for value in switched_off if value in _CATEGORIES}
-    context = StepContext(document.language)
+    off = frozenset(Category(value) for value in switched_off if value in _CATEGORIES)
+    context = StepContext(document.language, switched_off=off)
     run = run_steps(document, context, steps, off)
     if answers is None:
-        return run
+        return Settled(run, context)
     choices = stored_choices(questions_of(run, answers.model), answers.store)
     if not choices:
-        return run
-    return run_steps(document, replace(context, choices=choices), steps, off)
+        return Settled(run, context)
+    context = replace(context, choices=choices)
+    return Settled(run_steps(document, context, steps, off), context)
 
 
 # a run holds its document, so a few books' worth: enough to go back and forth between
@@ -1046,8 +1056,9 @@ STEP_RUNS = 4
 
 
 class StepRuns:
-    """The settled runs the Listen page made, kept in memory so the next load of the same
-    book reuses its run (#443), least recently used first out past `size`. One per server.
+    """The settled runs the Listen page made, each with its context, kept in memory so the
+    next load of the same book reuses its run (#443), least recently used first out past
+    `size`. One per server.
 
     A run is kept under everything it depends on: `source` (the document's id, the hash of
     its `document.json` and the audiobook's stamp), the switched-off categories, the steps
@@ -1057,7 +1068,7 @@ class StepRuns:
 
     def __init__(self, size: int = STEP_RUNS) -> None:
         self._size = size
-        self._runs: OrderedDict[Hashable, StepRun] = OrderedDict()
+        self._runs: OrderedDict[Hashable, Settled] = OrderedDict()
         self._lock = threading.Lock()  # the server's pages run in threads
 
     def __len__(self) -> int:
@@ -1070,8 +1081,9 @@ class StepRuns:
         switched_off: frozenset[str],
         steps: Sequence[TextStep],
         answers: Answers | None = None,
-    ) -> StepRun:
-        """The settled run of `steps` over `document`, the kept one if its key matches."""
+    ) -> Settled:
+        """The settled run of `steps` over `document` and its context, the kept one if its
+        key matches."""
         key: tuple[Hashable, ...] = (
             source,
             frozenset(switched_off),
@@ -1380,9 +1392,9 @@ def player_of(
         step for step in steps if getattr(step, "plugin", None) is None or step.id in record.plugins
     )
     answers = answers_of(record, work)
-    run = None
+    settled = None
     if runs is not None and stamp is not None:
-        run = runs.settled(
+        settled = runs.settled(
             (document_id, digest, stamp), document, record.switched_off, steps, answers
         )
     sentences = sentence_map(document, located.readalong)
@@ -1394,7 +1406,7 @@ def player_of(
         figures=figures,
         pictures=pictures,
         embedded=work,
-        run=run,
+        settled=settled,
         sentences=sentences,
         answers=answers,
     )

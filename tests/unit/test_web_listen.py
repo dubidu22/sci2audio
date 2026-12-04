@@ -374,7 +374,7 @@ def test_benchmark_a_second_view_of_a_thousand_page_book(benchmark) -> None:  # 
 
     def again() -> PlayerView:
         run = runs.settled(source, document, played.switched_off, BUILT_IN_STEPS)
-        return build_view(document, played, data, list(BUILT_IN_STEPS), run=run)
+        return build_view(document, played, data, list(BUILT_IN_STEPS), settled=run)
 
     first = again()
     view = benchmark.pedantic(again, rounds=3, iterations=1)
@@ -445,7 +445,7 @@ def test_the_run_is_made_again_when_the_step_set_changes() -> None:
     runs = StepRuns()
     runs.settled(SOURCE, paper(), frozenset(), steps_with(counted))
     without = runs.settled(SOURCE, paper(), frozenset(), BUILT_IN_STEPS)
-    assert not any(edit.step == counted.id for edit in without.accepted)
+    assert not any(edit.step == counted.id for edit in without.run.accepted)
     runs.settled(SOURCE, paper(), frozenset(), steps_with(counted))
     assert counted.runs == 1  # its own key is still kept
 
@@ -494,7 +494,7 @@ def test_the_view_is_the_same_with_and_without_the_kept_run() -> None:
             played,
             data,
             steps,
-            run=runs.settled(SOURCE, paper(), played.switched_off, steps),
+            settled=runs.settled(SOURCE, paper(), played.switched_off, steps),
         )
         for _ in range(2)
     ]
