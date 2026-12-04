@@ -453,3 +453,45 @@ def test_the_forms_name_the_switch_and_the_model_last_and_only_when_on() -> None
         ("ai_model", CHEAPER_MODEL),
         ("ai_limit", 1.0),
     ]
+
+
+def test_the_full_term_is_said_once_per_chapter_by_default() -> None:
+    """#1703: the first hearing of a term in each chapter is in full."""
+    settings = JobSettings()
+    assert (settings.acronym_full_uses, settings.acronym_scope) == (1, "chapter")
+    assert JobSettings(acronym_full_uses=5, acronym_scope="audiobook").acronym_full_uses == 5
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("acronym_full_uses", 0),
+        ("acronym_full_uses", 6),
+        ("acronym_full_uses", True),
+        ("acronym_full_uses", 1.0),
+        ("acronym_scope", "paragraph"),
+        ("acronym_scope", "Chapter"),
+    ],
+)
+def test_acronym_settings_out_of_range_are_refused(field: str, value: object) -> None:
+    with pytest.raises(ValueError, match=field):
+        JobSettings(**{field: value})  # type: ignore[arg-type]
+
+
+def test_a_file_and_a_record_from_before_the_acronym_settings_read_the_defaults(
+    tmp_path: Path,
+) -> None:
+    """#1703: the settings are named only when not their default, so every file and record
+    made before reads as before, and loads with the defaults."""
+    file = tmp_path / "settings.json"
+    file.write_text('{"version": 1, "letter_pace": "slower"}', encoding="utf-8")
+    settings, warnings = load_settings(file)
+    assert (settings.acronym_full_uses, settings.acronym_scope, warnings) == (1, "chapter", [])
+    for form in (saved_form, record_form, board_form):
+        assert not {"acronym_full_uses", "acronym_scope"} & set(form(JobSettings()))
+    changed = JobSettings(acronym_full_uses=3, acronym_scope="audiobook")
+    for form in (saved_form, record_form, board_form):
+        data = form(changed)
+        assert (data["acronym_full_uses"], data["acronym_scope"]) == (3, "audiobook")
+    save_settings(changed, file)
+    assert load_settings(file) == (changed, [])

@@ -482,7 +482,7 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
       <tr><td><code>Span</code></td><td><code>core/document.py</code></td><td>Stays inside one block. An empty span is a position.</td></tr>
       <tr><td><code>ScriptPiece</code></td><td><code>core/edits.py</code></td><td>The listening script, mapped back to the page.</td></tr>
       <tr><td><code>StepContext</code></td><td><code>textprep/steps.py</code></td><td>An empty language raises <code>ValueError</code>.</td></tr>
-      <tr><td><code>Outcome</code></td><td><code>textprep/runner.py</code></td><td><code>Status</code> is <code>accepted</code>, <code>set-aside</code> or <code>switched-off</code>.</td></tr>
+      <tr><td><code>Outcome</code></td><td><code>textprep/runner.py</code></td><td><code>Status</code> is <code>accepted</code>, <code>set-aside</code> or <code>switched-off</code>; after the run, <code>choose_expansions</code> (<code>textprep/expansions.py</code>) makes a use of a defined term heard in full often enough before <code>kept-short</code>, read as printed (#1703).</td></tr>
       <tr><td><code>StepRun</code></td><td><code>textprep/runner.py</code></td><td>Also gives <code>accepted</code>, <code>script()</code>, <code>moved</code> and <code>read_at(block)</code>.</td></tr>
       <tr><td><code>StepProblem</code></td><td><code>textprep/runner.py</code></td><td><code>step</code> and <code>message</code>.</td></tr>
       <tr><td><code>Utterance</code></td><td><code>textprep/utterances.py</code></td><td>One voice call.</td></tr>

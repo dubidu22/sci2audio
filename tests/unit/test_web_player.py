@@ -1444,3 +1444,53 @@ def test_the_listen_tab_is_named_by_the_documents_title_as_prepare_is(
     assert ": Sleep & reaction time · sci2audio" in tab(f"/documents/{doc}")
     (work_of(config, doc) / ABOUT).unlink()
     assert tab(f"/documents/{doc}/listen") == f"{word}: paper.pdf · sci2audio"
+
+
+def test_the_read_along_marks_a_defined_term_only_where_it_was_said_in_full() -> None:
+    """#1703: a use the audiobook kept short is shown as printed, with no mark; the chapters
+    are counted in the order the read-along has them, as the job counted them."""
+    first = "A Multi-Layer Perceptron (MLP) is ours. The MLP works."
+    second = "The MLP is old. The MLP is new."
+    document = make_document(
+        [("heading", "1 One"), ("paragraph", first), ("heading", "2 Two"), ("paragraph", second)],
+        sections=(Section("1 One", 1, 0, 2), Section("2 Two", 1, 2, 4)),
+    )
+    data = readalong(
+        [(0, 0, 5), (1, 0, len(first)), (2, 0, 5), (3, 0, len(second))],
+        chapters=(("One", 0), ("Two", 2)),
+        chapter_of=(0, 0, 1, 1),
+    )
+    made = record(chunks=4, made_with=__version__)
+    long = "Multi-Layer Perceptron"
+    assert said_parts(build_view(document, made, data)) == [
+        (" (MLP)", ", abbreviated as MLP,"),
+        ("MLP", long),
+    ]
+    twice = record(chunks=4, made_with=__version__, acronym_full_uses=2)
+    assert said_parts(build_view(document, twice, data)) == [
+        (" (MLP)", ", abbreviated as MLP,"),
+        ("MLP", long),
+        ("MLP", long),
+        ("MLP", long),
+    ]
+    whole = record(chunks=4, made_with=__version__, acronym_scope="audiobook")
+    assert said_parts(build_view(document, whole, data)) == [(" (MLP)", ", abbreviated as MLP,")]
+
+
+def test_the_audio_record_keeps_the_acronym_settings_and_reads_old_ones_as_the_defaults(
+    tmp_path: Path,
+) -> None:
+    client, config = server(tmp_path)
+    made = make(client)
+    doc = made["doc"]["id"]
+    data = json.loads((work_of(config, doc) / "audio.json").read_text(encoding="utf-8"))
+    assert "acronym_full_uses" not in data["settings"]  # named only when not the default
+    old = audio_record_of(json.dumps(data), doc)
+    assert (old.acronym_full_uses, old.acronym_scope) == (1, "chapter")
+    data["settings"].update(acronym_full_uses=3, acronym_scope="audiobook")
+    new = audio_record_of(json.dumps(data), doc)
+    assert (new.acronym_full_uses, new.acronym_scope) == (3, "audiobook")
+    for broken in ({"acronym_full_uses": 9}, {"acronym_scope": "page"}):
+        data["settings"].update({"acronym_full_uses": 1, "acronym_scope": "chapter", **broken})
+        with pytest.raises(PlayerError):
+            audio_record_of(json.dumps(data), doc)

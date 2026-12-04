@@ -623,3 +623,49 @@ def _inside_a_sentence(long: str, opens: bool) -> str:
 
 def _replace(index: int, start: int, end: int, said: str, reason: str) -> Edit:
     return Edit(Span(index, start, end), EditKind.REPLACE, reason, AcronymStep.id, said)
+
+
+@dataclass(frozen=True)
+class Heard:
+    """What one of the step's edits makes heard of a term: its definition, or a use said in
+    full with the long form in the forms it may be written out in (#1703)."""
+
+    short: str  # the short form, without a plural "s"
+    definition: bool
+    forms: tuple[str, ...] = ()  # a use: the long form as said, in each number a rule is sure of
+
+
+_ARTICLE_AT_START = re.compile(r"[Aa]n?[ \u00a0\n]+")
+
+
+def heard(text: str, edit: Edit, language: str) -> Heard | None:
+    """What `edit`, an edit of this step in a block of `text`, makes heard, found again from
+    its printed span: a bracket is a definition's bridge, a short form a use; None for the
+    closing bracket of a definition and any other edit. `choose_expansions` counts by it."""
+    if edit.step != AcronymStep.id or edit.kind is not EditKind.REPLACE:
+        return None
+    start, end = edit.span.start, edit.span.end
+    printed = text[start:end]
+    if "(" in printed:
+        held = re.search(rf"\(({_LETTER}+)", printed)
+        if held is None:  # `ABBR (Long Form)`: the short form stands right before the bracket
+            held = re.search(rf"({_LETTER}+)\Z", text[:start])
+        return None if held is None else Heard(_singular_short(held.group(1)), True)
+    article = _ARTICLE_AT_START.match(printed)
+    form = printed[article.end() if article else 0 :].rstrip(_HYPHENS)
+    if not form[:1].isalpha():
+        return None
+    said = edit.replacement or ""
+    if article:  # the article chosen for the long form is no part of it
+        said = said.split(None, 1)[-1]
+    said = " ".join(said.split())
+    plural = form != _singular_short(form)
+    other = None
+    if language.split("-", 1)[0].lower() == "en":
+        other = _singular(said) if plural else _plural(said)
+    return Heard(_singular_short(form), False, tuple(f for f in (said, other) if f))
+
+
+def _singular_short(form: str) -> str:
+    """A short form without its plural "s" ("MLPs" is "MLP")."""
+    return form[:-1] if len(form) > 2 and form[-1] == "s" and form[-2].isupper() else form

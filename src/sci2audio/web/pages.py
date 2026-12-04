@@ -695,6 +695,10 @@ def _status(edit: Mapping[str, Any], s: Strings) -> str:
     if status == "set-aside":
         won = edit.get("won_by") or {}
         return s("check.status_set_aside", step=won.get("step", "?"))
+    if status == "kept-short":  # a defined term heard in full before (#1703)
+        if edit.get("kept_short") == "audiobook":
+            return s("check.status_kept_short_audiobook")
+        return s("check.status_kept_short_chapter")
     return s("check.status_switched_off")
 
 
@@ -762,11 +766,13 @@ def _decided_as_printed(report: Mapping[str, Any] | None) -> list[dict[str, str]
 def _counts(count: Mapping[str, Any], s: Strings) -> str:
     """A kind's counts that are not zero: four zeros beside every kind hid the few numbers
     that say something (#1513)."""
-    applied, not_spoken, set_aside, switched_off = (
-        int(count.get(key, 0)) for key in ("applied", "not_spoken", "set_aside", "switched_off")
+    applied, not_spoken, set_aside, switched_off, kept_short = (
+        int(count.get(key, 0))
+        for key in ("applied", "not_spoken", "set_aside", "switched_off", "kept_short")
     )
     parts = [
         s("check.count_applied", n=applied) if applied else "",
+        s("check.count_kept_short", n=kept_short) if kept_short else "",
         s("check.count_not_spoken", n=not_spoken) if not_spoken else "",
         s("check.count_set_aside", n=set_aside) if set_aside else "",
         s("check.count_switched_off", n=switched_off) if switched_off else "",

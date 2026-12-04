@@ -80,6 +80,7 @@ from sci2audio.textprep import (
     StepRun,
     TableFigureNoticeStep,
     TextStep,
+    choose_expansions,
     run_steps,
     unspoken,
 )
@@ -530,6 +531,19 @@ def build_view(
     notices = _notices(document, record.switched_off)
     if run is None:
         run = _settled(document, record.switched_off, steps, answers)
+    # a defined term is marked only where the audiobook said it in full (#1703): its uses
+    # are counted as the job counted them, in the chapters in the order they were read
+    read = [
+        _chapter_of(chapters, run.read_at(readalong.chunks[times.first_chunk].span.block))
+        for times in readalong.chapters
+        if 0 <= times.first_chunk < len(readalong.chunks)
+    ]
+    run = choose_expansions(
+        run,
+        [range(chapter.start, chapter.end) for chapter in dict.fromkeys(read)],
+        record.acronym_full_uses,
+        record.acronym_scope,
+    )
     joined = _joins(run)
     # the steps that rebuild the run are the ones that made the audio only when the same
     # version of sci2audio made it: otherwise no mark is drawn (D-704b)

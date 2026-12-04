@@ -18,6 +18,13 @@ PREVIEW_LIMIT = 300
 LetterPace = Literal["normal", "slower", "slowest"]
 LETTER_PACE_HELP = "how fast the voice reads letters it spells out, as in NLP (#295)"
 SUBTITLES_HELP = "also write SRT and WebVTT subtitles next to the audio files (#214)"
+# how often a term the text defines is said in full (#1703), as app's JobSettings
+AcronymScope = Literal["chapter", "audiobook"]
+ACRONYM_FULL_USES_HELP = (
+    "say a term the text defines in full the first 1 to 5 times it is heard in each scope, "
+    "as printed after that (#1703)"
+)
+ACRONYM_SCOPE_HELP = "where those times are counted: in each chapter or over the audiobook"
 AI_HELP = "let a model decide the readings the rules are unsure of (#1645); off by default"
 AI_MODEL_HELP = "the model that decides them: one the app has a price for"
 
@@ -126,6 +133,10 @@ class SettingsModel(Strict):
     voice: str = Field(default="", max_length=64)
     speed: float = Field(default=1.0, strict=True)  # true is no speed (#295 found it)
     letter_pace: LetterPace = Field(default="normal", description=LETTER_PACE_HELP)
+    acronym_full_uses: int = Field(
+        default=1, ge=1, le=5, strict=True, description=ACRONYM_FULL_USES_HELP
+    )
+    acronym_scope: AcronymScope = Field(default="chapter", description=ACRONYM_SCOPE_HELP)
     subtitles: StrictBool = Field(default=False, description=SUBTITLES_HELP)
     output_folder: str | None = Field(default=None, max_length=4096)
     ai: StrictBool = Field(default=False, description=AI_HELP)
@@ -221,6 +232,10 @@ class JobSettingsIn(Strict):
     voice: str | None = Field(default=None, max_length=64)
     speed: float | None = Field(default=None, strict=True)
     letter_pace: LetterPace | None = Field(default=None, description=LETTER_PACE_HELP)
+    acronym_full_uses: int | None = Field(
+        default=None, ge=1, le=5, strict=True, description=ACRONYM_FULL_USES_HELP
+    )
+    acronym_scope: AcronymScope | None = Field(default=None, description=ACRONYM_SCOPE_HELP)
     subtitles: StrictBool | None = Field(default=None, description=SUBTITLES_HELP)
     output_folder: str | None = Field(default=None, max_length=4096)
     plugins: StrictBool | None = Field(
