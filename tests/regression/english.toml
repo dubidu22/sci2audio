@@ -6375,3 +6375,45 @@ expected = [
     "We introduce Policy Language Understanding Evaluation. It is new.",
     "The Policy Language Understanding Evaluation tasks are six. We call it the Policy Language Understanding Evaluation, abbreviated as PLUE.",
 ]
+
+[[case]]
+id = "units-x-between-numbers-past-a-removed-citation-or-link"
+audit = 0
+issue = 1716
+goal = "A letter 'x' between two numbers is read 'times' on the first run when a citation or link the citations or links step removes stands between the first number and the 'x', or between the 'x' and the second number, as a second run, without them, reads it; as the units step looks past such removals for a unit (#540, #1710). The sign '×' keeps its reading; an 'x' that a second run leaves as printed ('5 x speedup', '5 x y', 'y = 5 x + 1') stays, and so does one after a bracket that is kept (#1716, ruling of 4 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "5 [12] x 3 here" },
+    { kind = "paragraph", text = "5 (Smith, 2019) x 3" },
+    { kind = "paragraph", text = "5 https://x.org/a x 3 here" },
+    { kind = "paragraph", text = "5 (Smith, 2019) (Jones, 2020) x 3 here" },
+    { kind = "paragraph", text = "5 https://x.org/a [12] x 3 here" },
+    { kind = "paragraph", text = "5 [12]x 3 here" },
+    { kind = "paragraph", text = "a 5(Smith, 2019)x 3 here" },
+    { kind = "paragraph", text = "5 [12] X 3 here" },
+    { kind = "paragraph", text = "5 x [13] 3 here" },
+    { kind = "paragraph", text = "5 [12] x [13] 3 here" },
+    { kind = "paragraph", text = "a 2 [12] × 3 grid" },
+    { kind = "paragraph", text = "a 5 [12]x speedup" },
+    { kind = "paragraph", text = "5 [12] x y here" },
+    { kind = "paragraph", text = "5 (n=3) x 3 here" },
+    { kind = "paragraph", text = "y = 5 [12] x + 1" },
+    { kind = "paragraph", text = "5[12] x 3 here" },
+]
+expected = [
+    "5 times 3 here",
+    "5 times 3",
+    "5 times 3 here",
+    "5 times 3 here",
+    "5 times 3 here",
+    "5 times 3 here",
+    "a 5 times 3 here",
+    "5 times 3 here",
+    "5 times 3 here",
+    "5 times 3 here",
+    "a 2 times 3 grid",
+    "a 5 x speedup",
+    "5 x y here",
+    "5 (n equals 3) x 3 here",
+    "y equals 5 x + 1",
+    "5[12] x 3 here",
+]

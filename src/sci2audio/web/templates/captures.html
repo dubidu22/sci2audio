@@ -5,13 +5,19 @@
     form that works without the script; app.js filters in place. Remove takes the capture out
     of its file at once, with Undo in the toast (D-723 ruling 1); its row stays in place,
     struck through with a dashed rule and Restore, until the page is left (#704, DESIGN.md
-    "Cancels"): the page holds the capture, the disk never does. -#}
+    "Cancels"): the page holds the capture, the disk never does. Card review (#703) goes
+    through the cards of the documents in view one at a time in place of the list; it lives
+    in the page alone and writes nothing. -#}
 {% block title %}{{ t('captures.title') }} · {{ t('common.app') }}{% endblock %}
 {% block main %}
 <div id="captures">
 <header class="view-head">
   <h1 id="captures-title" tabindex="-1">{{ t('captures.title') }}</h1>
   <p class="sub" id="captures-summary">{{ summary }}</p>
+  {%- if groups %}
+  {#- drawn disabled: the review is the script's, and it waits for a card to review -#}
+  <p class="review-open"><button type="button" class="primary" id="review-start" disabled>{{ icon('card', 's') }}<span>{{ t('captures.review') }}</span> <span class="num" id="review-count">{{ review_count }}</span></button></p>
+  {%- endif %}
 </header>
 {% if groups %}
 <form class="cap-filters" id="capture-filters" action="/captures" method="get">
@@ -34,6 +40,21 @@
     <button type="submit" class="sm" id="capture-show" name="type" value="{{ kind }}">{{ t('captures.show') }}</button>
   </span>
 </form>
+{#- one card at a time (#703, DESIGN.md: 24px front, 17px back): the front is the sentence
+    as printed (D-57), the back the person's text; filled by app.js from the rows -#}
+<section class="review" id="card-review" aria-labelledby="review-title" hidden>
+  <div class="review-head">
+    <span class="flag f-card" aria-hidden="true">{{ icon('card', 's') }}</span>
+    <h2 id="review-title">{{ t('captures.review') }}</h2>
+    <p class="review-pos" id="review-pos"></p>
+  </div>
+  <p class="review-from" id="review-from"></p>
+  <blockquote class="review-front" id="review-front" tabindex="-1"></blockquote>
+  <p class="review-back" id="review-back" tabindex="-1" hidden></p>
+  <p class="buttons" id="review-ask"><button type="button" class="primary" id="review-show" aria-keyshortcuts="Space Enter">{{ t('captures.review_show') }} <kbd aria-hidden="true">{{ t('keys.space') }}</kbd></button></p>
+  <p class="buttons" id="review-rate" hidden><button type="button" id="review-again"{% if keys is not sameas false %} aria-keyshortcuts="1"{% endif %}>{{ t('captures.review_again') }}{% if keys is not sameas false %} <kbd aria-hidden="true">1</kbd>{% endif %}</button> <button type="button" class="primary" id="review-got"{% if keys is not sameas false %} aria-keyshortcuts="2"{% endif %}>{{ t('captures.review_got') }}{% if keys is not sameas false %} <kbd aria-hidden="true">2</kbd>{% endif %}</button></p>
+  <p class="buttons"><button type="button" class="quiet" id="review-done" aria-keyshortcuts="Escape">{{ t('captures.review_done') }} <kbd aria-hidden="true">Esc</kbd></button></p>
+</section>
 {% endif %}
 <p id="message" class="message" role="status" tabindex="-1"></p>
 <div class="capview">
@@ -51,7 +72,7 @@
   {% if group.rows %}
   <ol class="capture-list" aria-labelledby="group-{{ group.id }}-title">
     {%- for row in group.rows %}
-    <li class="capture-row" id="capture-{{ row.id }}" data-capture="{{ row.id }}" data-kind="{{ row.type }}" data-document="{{ group.id }}"{% if row.hidden %} hidden{% endif %}>
+    <li class="capture-row" id="capture-{{ row.id }}" data-capture="{{ row.id }}" data-kind="{{ row.type }}" data-document="{{ group.id }}"{% if row.review is not none %} data-review="{{ row.review }}"{% endif %}{% if row.hidden %} hidden{% endif %}>
       <span class="flag f-{{ row.type }}" aria-hidden="true">{{ icon(row.type, 's') }}</span>
       <p class="cp-kind">{{ t('capture.kind_' ~ row.type) }}</p>
       {%- if row.state == 'found' %}

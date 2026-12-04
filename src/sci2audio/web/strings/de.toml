@@ -543,6 +543,15 @@ no_audiobook = "Dieses Dokument hat gerade kein Hörbuch. Der Satz und was Sie g
 unreadable = "Die Fundstücke dieses Dokuments ließen sich nicht lesen, daher wird keines gezeigt. Die Datei bleibt, wie sie ist: {file}"
 markers = "Die Markierungen dieses Dokuments aus einer früheren Version ließen sich nicht übernehmen, daher wird keine gezeigt. Die Datei bleibt, wie sie ist: {file}"
 unsaved = "Die Markierungen dieses Dokuments aus einer früheren Version ließen sich nicht als Fundstücke speichern, daher wird keine gezeigt. Die Datei der Markierungen bleibt unverändert: {file}"
+review = "Karten wiederholen"  # Karte für Karte, nur in der Seite: nichts wird geschrieben (#703)
+review_of = "{a} von {b}"
+review_from = "Aus {paper}"
+review_show = "Antwort zeigen"
+review_again = "Nochmal"
+review_got = "Gewusst"
+review_done = "Für jetzt fertig"
+review_finished.one = "Die Karte ist fertig."
+review_finished.other = "Alle {n} Karten fertig."
 
 [export]  # die Seite Fundstücke speichert ihre Fundstücke als Dateien (#399, ADR-008 2.1 Punkt 7)
 title = "Als Dateien speichern"
@@ -815,13 +824,19 @@ note_key = "Notiz (pausiert)"
 quote_key = "Zitat (läuft weiter)"
 card_key = "Karte (pausiert)"
 mark_key = "Marke (läuft weiter)"
+review = "Karten wiederholen"  # auf der Seite Fundstücke (#703)
+review_show = "Antwort zeigen"
+review_again = "Nochmal"
+review_got = "Gewusst"
+review_done = "Für jetzt fertig"
 help = "Diese Liste"
 esc = "Schließen, abbrechen oder Fokus verlassen"
-note = "? öffnet diese Liste auf jeder Seite. Die anderen Tasten wirken auf der Seite „Anhören“, nicht beim Tippen in ein Feld und nie mit gedrückter ⌘-, Strg- oder Alt-Taste. In den Einstellungen lassen sich diese Tasten ausschalten; Esc wirkt immer."
+note = "? öffnet diese Liste auf jeder Seite. Die anderen Tasten wirken auf der Seite „Anhören“ und beim Wiederholen von Karten, nicht beim Tippen in ein Feld und nie mit gedrückter ⌘-, Strg- oder Alt-Taste. In den Einstellungen lassen sich diese Tasten ausschalten; Esc wirkt immer."
 space = "Leertaste"
 shift = "Umschalt"
 left = "Pfeil nach links"
 right = "Pfeil nach rechts"
+enter = "Eingabetaste"
 
 [shelf]  # die Einträge unter „Gerade und zuletzt“ (#387)
 made = "{phase}, {n}\u00A0% fertig"

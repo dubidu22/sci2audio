@@ -538,6 +538,15 @@ no_audiobook = "This document has no audiobook now. The sentence and what you wr
 unreadable = "The captures of this document could not be read, so none are shown. The file is left as it is: {file}"
 markers = "The markers of this document from an earlier version could not be carried over, so none are shown. The file is left as it is: {file}"
 unsaved = "The markers of this document from an earlier version could not be saved as captures, so none are shown. The markers file is unchanged: {file}"
+review = "Review cards"  # one card at a time, in the page alone: nothing is written (#703)
+review_of = "{a} of {b}"
+review_from = "From {paper}"
+review_show = "Show the answer"
+review_again = "Again"
+review_got = "Got it"
+review_done = "Done for now"
+review_finished.one = "The card is done."
+review_finished.other = "All {n} cards done."
 
 [export]  # the Captures page saves its captures as files (#399, ADR-008 2.1 item 7)
 title = "Save as files"
@@ -810,13 +819,19 @@ note_key = "Note (pauses)"
 quote_key = "Quote (keeps playing)"
 card_key = "Card (pauses)"
 mark_key = "Mark (keeps playing)"
+review = "Reviewing cards"  # on the Captures page (#703)
+review_show = "Show the answer"
+review_again = "Again"
+review_got = "Got it"
+review_done = "Done for now"
 help = "This list"
 esc = "Close, cancel or leave focus"
-note = "? opens this list on every page. The other keys work on the Listen page, not while you type in a field, and never with ⌘, Ctrl or Alt held. Settings can switch these keys off; Esc works either way."
+note = "? opens this list on every page. The other keys work on the Listen page and in a card review, not while you type in a field, and never with ⌘, Ctrl or Alt held. Settings can switch these keys off; Esc works either way."
 space = "Space"
 shift = "Shift"
 left = "Left arrow"
 right = "Right arrow"
+enter = "Enter"
 
 [shelf]  # the items of "Reading and recent" (#387)
 made = "{phase}, {n}\u00A0% done"
