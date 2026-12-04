@@ -1,6 +1,7 @@
 """The eval of the shipped AI chooser prompt (#1682): its cases each raise the doubt they
 name, a dry run sends nothing, and a run scores what a decider answers. Every decider here
-is a fake; nothing opens a connection and no key is read."""
+is a fake, but for one test that puts the shipped one on a transport that is a function;
+nothing opens a connection and no key is read."""
 
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import anthropic
+import httpx2
 import pytest
 from chooser_helpers import MODEL, FakeDecider
 
@@ -22,6 +25,7 @@ from sci2audio import cli
 from sci2audio.app import chooser, claude, cost, prompt
 from sci2audio.app.chooser import DeciderSource, Question, Reply
 from sci2audio.app.cost import Usage
+from sci2audio.testing.text_steps import no_network
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "chooser_eval.py"
 MARCH = "On March 12, 2019 patients were enrolled at all three sites."
@@ -572,3 +576,59 @@ def test_a_run_asks_through_the_deciders_decide_only() -> None:
     run("--yes", "--batch", decider=Recording())
     assert [tuple(questions) for questions in seen] == [item.questions for item in ITEMS]
     assert ev.questions_of is chooser.questions_of
+
+
+def test_a_run_with_the_shipped_decider_sends_the_shipped_request() -> None:
+    """The whole way from the command line to the wire, on the client library's own
+    transport: each body is the one `ClaudeDecider` is pinned to send for those questions
+    (`test_app_claude.py`), byte for byte, and it goes to the one host."""
+
+    def decider_on(sent: list[httpx2.Request]) -> claude.ClaudeDecider:
+        def service(request: httpx2.Request) -> httpx2.Response:
+            sent.append(request)
+            return httpx2.Response(
+                200,
+                json={
+                    "id": "msg_01",
+                    "type": "message",
+                    "role": "assistant",
+                    "model": MODEL,
+                    "content": [{"type": "text", "text": '{"answers": []}'}],
+                    "stop_reason": "end_turn",
+                    "stop_sequence": None,
+                    "usage": {"input_tokens": 1, "output_tokens": 1},
+                },
+            )
+
+        client = anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(service))
+        return claude.ClaudeDecider(MODEL, "not-a-key", http_client=client)
+
+    by_eval: list[httpx2.Request] = []
+    source = DeciderSource(lambda model: decider_on(by_eval), lambda: True, claude.HOST)
+    args = ["--yes", "--kind", "year-or-count", "--variant", "misleading", "--batch"]
+    with no_network() as attempts:
+        status = ev.main(args, source=source, out=io.StringIO())
+        items = [
+            item
+            for item in ITEMS
+            if item.case.kind == "year-or-count" and item.variant in ("misleading", "batch")
+        ]
+        direct: list[httpx2.Request] = []
+        for item in items:
+            decider_on(direct).decide(item.questions)
+    assert status == 0
+    assert attempts == []
+    assert {len(item.questions) for item in items} == {1, 2}
+    assert [request.content for request in by_eval] == [request.content for request in direct]
+    for request, item in zip(by_eval, items, strict=True):
+        assert str(request.url) == f"https://{claude.HOST}/v1/messages"
+        assert json.loads(request.content) == {
+            "model": MODEL,
+            "max_tokens": cost.max_tokens(len(item.questions)),
+            "system": prompt.SYSTEM,
+            "output_config": {
+                "effort": claude.EFFORT,
+                "format": {"type": "json_schema", "schema": prompt.SCHEMA},
+            },
+            "messages": [{"role": "user", "content": prompt.user_message(item.questions)}],
+        }
