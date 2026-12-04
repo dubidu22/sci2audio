@@ -18,6 +18,10 @@ from pathlib import Path
 import pytest
 from hypothesis import HealthCheck, settings
 
+# imported here, not in the lock fixture: the first test to ask for the app would pay its
+# import (0.4 s on a CI runner) inside the time limit (#1730)
+from sci2audio.app import instance
+
 pytest_plugins = ["pytester"]  # tests/unit/test_quarantine.py runs pytest on made-up tests
 
 settings.register_profile("dev", max_examples=50)
@@ -204,8 +208,6 @@ def _no_real_app_lock(
     tmp_path_factory: pytest.TempPathFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from sci2audio.app import instance
-
     # a folder per test, made only when a test writes a lock
     name = hashlib.sha256(request.node.nodeid.encode()).hexdigest()[:16]
     path = tmp_path_factory.getbasetemp() / "app-lock" / name / instance.LOCK_NAME
