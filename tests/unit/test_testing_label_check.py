@@ -201,6 +201,24 @@ def test_the_script_prints_the_report_for_a_document(
     assert "arxiv2017-maass-privacyscore.pdf p. 3 'Besucher': column top: not a label" in printed
 
 
+def test_the_script_reads_a_paper_kept_for_the_label_check(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#1600: a paper outside `papers/` is named as any document. This one puts the column-top
+    rule and the caption rule to the same rows on five pages, where the eight papers of
+    `papers/` do so on four, and the two agree on every row."""
+    script = load_script()
+    paper = PAPERS.parent / "label-check" / "arxiv2021-jones-scaling-laws.pdf"
+    monkeypatch.setattr(sys, "argv", ["label_check.py", str(paper)])
+
+    assert script.main() == 0
+
+    printed = capsys.readouterr().out
+    assert "documents: 1\n" in printed
+    assert "arxiv2021-jones-scaling-laws.pdf p. 4: column top / captioned 0 of 24" in printed
+    assert "disagreements (0;" in printed
+
+
 # ---- the totals for the owner (#1547) -------------------------------------------------------
 
 
