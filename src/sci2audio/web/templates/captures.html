@@ -88,6 +88,7 @@
       <p class="cp-gone" hidden>{{ icon('info', 's') }}<span>{{ t('captures.removed') }}</span></p>
       <p class="cp-actions">
         {%- if row.href %}<a class="btn sm quiet" href="{{ row.href }}">{{ icon('play', 's') }}<span>{{ t('captures.listen') }}</span></a>{% endif -%}
+        {%- if row.type in ('note', 'card') %}<button type="button" class="sm quiet" data-edit="{{ row.id }}" disabled>{{ icon('text', 's') }}<span>{{ t('capture.edit_' ~ row.type) }}</span></button>{% endif -%}
         <button type="button" class="sm quiet" data-remove="{{ row.id }}" disabled>{{ icon('x', 's') }}<span>{{ t('capture.remove') }}</span></button>
         <button type="button" class="sm quiet" data-restore="{{ row.id }}" hidden>{{ icon('undo', 's') }}<span>{{ t('captures.restore') }}</span></button>
       </p>

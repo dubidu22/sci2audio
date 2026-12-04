@@ -279,9 +279,21 @@ READ_AFTER = _md(
 READ_UNCHANGED = _md(
     "paper", ("Mark", A, ""), ("Note", B, "Ask Sam."), ("Quote", G, ""), ("Note", L, "Still mine.")
 )
+# a note's text changes without an audiobook too (#1727)
+READ_NOTED = _md(
+    "paper",
+    ("Mark", A, ""),
+    ("Note", B, "Ask Sam again."),
+    ("Quote", G, ""),
+    ("Note", L, "Still mine."),
+)
 # no document to place them in: the file's order
 FILES_ORDER = _md(
-    "paper", ("Quote", G, ""), ("Mark", A, ""), ("Note", L, "Still mine."), ("Note", B, "Ask Sam.")
+    "paper",
+    ("Quote", G, ""),
+    ("Mark", A, ""),
+    ("Note", L, "Still mine."),
+    ("Note", B, "Ask Sam again."),
 )
 
 PAGE_WHOLE = (
@@ -323,6 +335,9 @@ KEPT_AFTER = (
     (NEW, ""),
 )
 KEPT_UNCHANGED = tuple((c[0], c[3]) for c in CAPTURES)
+KEPT_NOTED = tuple(
+    (i, "Ask Sam again." if i == "00000000000000b2" else t) for i, t in KEPT_UNCHANGED
+)
 
 
 def _plays(page: Any, note: int | None, gamma: int | None, **more: Any) -> dict[str, Any]:
@@ -348,24 +363,24 @@ def _plays(page: Any, note: int | None, gamma: int | None, **more: Any) -> dict[
 
 
 def _plays_nothing(**more: Any) -> dict[str, Any]:
-    """The answers where nothing plays: no capture is added or changed, each is removed
-    and put back as having no audiobook (#398)."""
+    """The answers where nothing plays: no capture is added; each is removed and put back
+    as having no audiobook (#398), and a note's text changes as having none (#1727)."""
     return {
         "page": PAGE_NONE,
         "listen": (200,),
         "add": NOT_HERE,
         "toggle": NOT_HERE,
         "other": NOT_HERE,
-        "note": NOT_HERE,
+        "note": (200, "00000000000000b2", None, "no-audiobook", None),
         "remove": (200, "00000000000000b3", None, "no-audiobook", None, 0),
         "undo": (201, "00000000000000b3", None, "no-audiobook", None, 0),
         "removed": (200, "00000000000000b4", None, "no-audiobook", None, 2),
         "put": (200, "00000000000000b4", None, "no-audiobook", None, 2),
-        "markdown": READ_UNCHANGED,
+        "markdown": READ_NOTED,
         "files": (GONE, GONE, GONE, GONE),
         "book": (404, "not-found", "paper.md has no audiobook yet"),
         **more,
-        "kept": KEPT_UNCHANGED,
+        "kept": KEPT_NOTED,
     }
 
 
@@ -527,9 +542,9 @@ REMEMBERED = {
     "unreadable": {
         "add": NOT_HERE,
         "toggle": NOT_HERE,
-        "note": NOT_HERE,
+        "note": (200, "00000000000000b2", None, "no-audiobook", None),  # #1727
         "remove": (200, "00000000000000b3", None, "no-audiobook", None, 0),
-        "kept": KEPT_UNCHANGED[1:],  # the quote removed
+        "kept": KEPT_NOTED[1:],  # the quote removed, the note changed
     },
     "rewritten-in-place": {
         "add": OTHER,

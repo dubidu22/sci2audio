@@ -474,6 +474,8 @@ button.play svg { fill: currentColor; stroke: none; }
 .view .capture-row .cp-gone { color: var(--pencil); font-size: 13px; margin: 6px 0 0; }
 .view .capture-row .cp-gone svg.i { vertical-align: -3px; margin-right: 4px; }
 .capture-row .cp-gone[hidden], .capture-row .cp-actions [hidden] { display: none; }
+/* a note's or a card's box open in its row (#1727): its text and its buttons give way */
+.capture-row .cp-note[hidden], .capture-row .cp-actions[hidden] { display: none; }
 /* card review (#703, DESIGN.md "Reading": review cards 24px front, 17px back); Card Pink
    stands on its flag alone (the Highlighter Rule) */
 .view-head .review-open { margin: 14px 0 0; }
