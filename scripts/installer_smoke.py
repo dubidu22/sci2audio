@@ -8,9 +8,11 @@ macOS, Windows and Linux after installing the installer as a person does.
 
 `cli` checks the command line of the installed copy: its version, a listening script of a
 corpus PDF and, with the voice files in FOLDER, a short English and a short German audiobook
-(this is where a data file missing from the bundle shows). With --offline it first checks
-that nothing outside the computer can be reached (the workflow runs it in a network
-namespace without a network).
+(this is where a data file missing from the bundle shows). Then it makes one more audiobook
+with the AI chooser on, a key that is no key and a spending limit of 0, which lets no request
+through: the program must say that it stopped at that limit, not that the client library is
+missing (#1677). With --offline it first checks that nothing outside the computer can be
+reached (the workflow runs it in a network namespace without a network).
 
 `window` starts the app with `--selftest`: the window opens on 127.0.0.1, the interface
 loads, and the app writes what it saw to REPORT and quits (macOS, Windows); on Windows the
@@ -55,6 +57,12 @@ TEXTS = {
     "en": "# A short test\n\nThis is the installed sci2audio. It reads two sentences aloud.\n",
     "de": "# Ein kurzer Test\n\nDas ist das installierte sci2audio. Es liest zwei Sätze vor.\n",
 }
+# A text with one spot the rules are unsure of (a citation or a date), for the AI chooser.
+AI_TEXT = "# A short test\n\nThe effect was first seen in the field (Summer, 2019).\n"
+KEY_VARIABLE = "ANTHROPIC_API_KEY"
+NO_KEY = "no-key-the-installer-smoke-test-sends-nothing"
+AI_NO_LIBRARY = "the ai extra is not installed"  # sci2audio.cli, when the library is not found
+AI_AT_LIMIT = "stopped at its spending limit of $0.00"  # sci2audio.app.report: found, and ready
 LOCAL = re.compile(r"^http://127\.0\.0\.1:\d+$")
 START_LINE = "running in a window"  # sci2audio.web.window.run_window
 STOP_LINE = "INFO stopped"  # its last line, as "<time> INFO stopped"
@@ -74,10 +82,14 @@ def say(text: str) -> None:
     print(f"installer_smoke: {text}", flush=True)
 
 
-def call(program: Path, *args: str | Path, timeout: float = 900) -> str:
+def call(
+    program: Path, *args: str | Path, timeout: float = 900, env: dict[str, str] | None = None
+) -> str:
     command = [str(program), *(str(a) for a in args)]
     say("$ " + " ".join(command))
-    done = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
+    done = subprocess.run(
+        command, capture_output=True, text=True, timeout=timeout, check=False, env=env
+    )
     output = done.stdout + done.stderr
     print(output, flush=True)
     check(done.returncode == 0, f"{command[1:]} ended with {done.returncode}")
@@ -142,7 +154,33 @@ def smoke_cli(program: Path, version: str, models: Path, work: Path, offline: bo
         mp3s = sorted(out.glob("*.mp3"))
         check(mp3s and all(is_mp3(p) for p in mp3s), f"no MP3 of the {language} text")
         say(f"{language}: {m4b.name} {m4b.stat().st_size} bytes, {len(mp3s)} MP3")
+    smoke_ai(program, models, work)
     say(f"the command line works{' offline' if offline else ''}: sci2audio {version}")
+
+
+def smoke_ai(program: Path, models: Path, work: Path) -> None:
+    """The installed program finds the AI chooser's client library (#1677). `script --ai`
+    cannot show it, since it prints the same with and without the library; `convert --ai`
+    warns before any work when the library is missing. The limit of 0 lets no request
+    through, so nothing is sent and the key is never used: it is a placeholder, set for
+    this one run only, and replaces any key the runner's environment holds."""
+    source = work / "ai.md"
+    source.write_text(AI_TEXT, encoding="utf-8")
+    output = call(
+        program, "convert", source, "-o", work / "audio-ai", "--work-folder", work / "w-ai",
+        "--ignore-settings", "--models-folder", models, "--language", "en", "-q",
+        "--ai", "--ai-limit", "0",
+        env={**os.environ, KEY_VARIABLE: NO_KEY},
+    )  # fmt: skip
+    check(
+        AI_NO_LIBRARY not in output,
+        "the installed program does not find the AI chooser's client library",
+    )
+    check(
+        AI_AT_LIMIT in output,
+        "the AI chooser did not stop at its spending limit of 0: was it on, with an unsure spot?",
+    )
+    say("the AI chooser finds its client library and sends nothing at a limit of 0")
 
 
 # ---- window -------------------------------------------------------------------------------
