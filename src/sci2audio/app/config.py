@@ -42,6 +42,8 @@ class _Kept(TypedDict, total=False):
     voice: str
     speed: float
     letter_pace: str
+    acronym_full_uses: int
+    acronym_scope: str
     subtitles: bool
     output_folder: Path | None
     ai: bool
@@ -188,6 +190,10 @@ def _convert(key: str, value: object) -> _Kept:
         return {"ai": value}
     if key == "speed":
         return {"speed": _speed(value)}
+    if key == "acronym_full_uses":
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError(f"expected a whole number, got {value!r}")
+        return {"acronym_full_uses": value}
     if not isinstance(value, str):
         raise ValueError(f"expected text, got {value!r}")
     if key == "language":
@@ -201,6 +207,8 @@ def _convert(key: str, value: object) -> _Kept:
         return {"voice": value}
     if key == "letter_pace":
         return {"letter_pace": value}
+    if key == "acronym_scope":
+        return {"acronym_scope": value}
     if key == "ai_model":
         return {"ai_model": value}
     raise ValueError(f"{key!r} is not a kept setting")

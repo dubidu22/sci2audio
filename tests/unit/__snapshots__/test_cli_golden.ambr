@@ -2,9 +2,11 @@
 # name: test_command_help_text[command0]
   '''
   usage: sci2audio script [-h] [-o FOLDER] [--chapters LIST] [--on CATEGORY]
-                          [--off CATEGORY] [--language TAG] [--overwrite]
-                          [--work-folder FOLDER] [--ignore-settings]
-                          [--no-plugins] [--ai] [--ai-model ID] [-q]
+                          [--off CATEGORY] [--acronym-full-uses N]
+                          [--acronym-scope {chapter,audiobook}] [--language TAG]
+                          [--overwrite] [--work-folder FOLDER]
+                          [--ignore-settings] [--no-plugins] [--ai]
+                          [--ai-model ID] [-q]
                           FILE
   
   Read FILE and write what the voice would say (FILE.script.txt) and the report
@@ -25,6 +27,13 @@
                           with commas)
     --off CATEGORY        switch a text-step category off: its text is read as
                           printed
+    --acronym-full-uses N
+                          say a term the text defines in full the first N times
+                          it is heard, 1 to 5, and as printed after that
+                          (default: as saved, else 1)
+    --acronym-scope {chapter,audiobook}
+                          count those times per chapter or over the whole
+                          audiobook (default: as saved, else chapter)
     --language TAG        the text's language, also of its spoken notices: en,
                           en-GB, de, ... (default: the file's own, else guessed
                           from the text: en or de)
@@ -65,10 +74,11 @@
 # name: test_command_help_text[command1]
   '''
   usage: sci2audio convert [-h] [-o FOLDER] [--chapters LIST] [--on CATEGORY]
-                           [--off CATEGORY] [--language TAG] [--overwrite]
-                           [--work-folder FOLDER] [--ignore-settings]
-                           [--no-plugins] [--ai] [--ai-model ID] [-q]
-                           [--voice ID] [--speed X]
+                           [--off CATEGORY] [--acronym-full-uses N]
+                           [--acronym-scope {chapter,audiobook}]
+                           [--language TAG] [--overwrite] [--work-folder FOLDER]
+                           [--ignore-settings] [--no-plugins] [--ai]
+                           [--ai-model ID] [-q] [--voice ID] [--speed X]
                            [--letter-pace {normal,slower,slowest}]
                            [--format {both,m4b,mp3}]
                            [--subtitles | --no-subtitles] [--ai-limit DOLLARS]
@@ -93,6 +103,13 @@
                           with commas)
     --off CATEGORY        switch a text-step category off: its text is read as
                           printed
+    --acronym-full-uses N
+                          say a term the text defines in full the first N times
+                          it is heard, 1 to 5, and as printed after that
+                          (default: as saved, else 1)
+    --acronym-scope {chapter,audiobook}
+                          count those times per chapter or over the whole
+                          audiobook (default: as saved, else chapter)
     --language TAG        the text's language, also of its spoken notices: en,
                           en-GB, de, ... (default: the file's own, else guessed
                           from the text: en or de)

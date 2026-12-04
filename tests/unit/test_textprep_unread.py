@@ -74,7 +74,8 @@ ANYWAY = "regardless of the switches"
 
 # what each step read through before the view (#1516): the old helpers each step called.
 # Since then: the abbreviations step's rules ask where citations go (#405), the units
-# step's what the links step removes (#540).
+# step's what the links step removes (#540), and the numbers step's rules both, as the units
+# step's (#1735).
 READ_THROUGH_TODAY = {
     "abbreviations": {
         "reads": [*MARKS, CLEAN_UP],
@@ -87,7 +88,11 @@ READ_THROUGH_TODAY = {
         "reads": [*MARKS, CLEAN_UP],
         "rules": [f"citation guess ({ANYWAY})", f"links ({ANYWAY})"],
     },
-    "numbers": {"reads": [*MARKS, CLEAN_UP], "set editions": ["links", *MARKS, CLEAN_UP]},
+    "numbers": {
+        "reads": [*MARKS, CLEAN_UP],
+        "set editions": ["links", *MARKS, CLEAN_UP],
+        "rules": [f"citation guess ({ANYWAY})", f"links ({ANYWAY})"],
+    },
     "statistics": {
         "reads": [*MARKS, "dropped accents", CLEAN_UP],
         "set derivation": ["hidden runs"],
@@ -326,9 +331,11 @@ def test_the_guess_asking_the_units_step_would_be_refused(
 
 def test_a_step_s_readings_ask_the_kinds_its_rules_name() -> None:
     """The abbreviations step's readings ask where the links step removes text (#253), which
-    its row names; the numbers step's readings name no kind."""
+    its row names, and so do the numbers step's (#1735); the acronyms step's readings name no
+    kind."""
     assert readings._may_ask("abbreviations", Unread.LINKS)
-    assert not readings._may_ask("numbers", Unread.LINKS)
+    assert readings._may_ask("numbers", Unread.LINKS)
+    assert not readings._may_ask("acronyms", Unread.LINKS)
     assert readings._may_ask("citation guess", "statistics")
     assert not readings._may_ask("citation guess", "units")
 

@@ -139,6 +139,8 @@ class MadeWith:
                 voice=data["voice"],
                 speed=data["speed"],
                 letter_pace=data["letter_pace"],
+                acronym_full_uses=data.get("acronym_full_uses", 1),
+                acronym_scope=data.get("acronym_scope", "chapter"),
                 subtitles=output["subtitles"],
                 plugins=data.get("plugins", True),
                 output_folder=settings.output_folder,

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from sci2audio.app.cost import DEFAULT_MODEL, PRICES
-from sci2audio.textprep import DEFAULT_SWITCHED_OFF, Category
+from sci2audio.textprep import ACRONYM_FULL_USES, ACRONYM_SCOPES, DEFAULT_SWITCHED_OFF, Category
 
 MIN_SPEED = 0.5
 MAX_SPEED = 2.0
@@ -51,14 +51,16 @@ class JobSettings:
     means the default choice: every chapter but the reference list (Q6); EVERY_CHAPTER every
     one, which the job turns into their indices (#112). `voice` and `speed` are for
     the audio job (#71), `letter_pace` too: how fast the voice says letters it spells out,
-    one of LETTER_PACES (#295). `subtitles` adds SRT and WebVTT files to the audiobook
-    (#214, D-606). `plugins` false runs the built-in text steps only, without the
-    installed text-step plugins (#667); like the chapters it belongs to one job and is not
-    kept in the settings file. Without an `output_folder`, files go next to the source file.
-    `ai` lets a model decide the readings the rules are unsure of (ADR 0002), `ai_model`
-    names the model, and `ai_limit` is the most the document's requests may cost in
-    dollars, all of them counted: None sends none, "proposed" takes the limit worked out
-    from the document. The limit is agreed for one job and never kept.
+    one of LETTER_PACES (#295). A term the paper defines is said in full the first
+    `acronym_full_uses` times (1 to 5) it is heard in each `acronym_scope`, "chapter" or
+    "audiobook", and read as printed after that (#1703). `subtitles` adds SRT and WebVTT
+    files to the audiobook (#214, D-606). `plugins` false runs the built-in text steps
+    only, without the installed text-step plugins (#667); like the chapters it belongs to
+    one job and is not kept in the settings file. Without an `output_folder`, files go next
+    to the source file. `ai` lets a model decide the readings the rules are unsure of (ADR
+    0002), `ai_model` names the model, and `ai_limit` is the most the document's requests
+    may cost in dollars, all of them counted: None sends none, "proposed" takes the limit
+    worked out from the document. The limit is agreed for one job and never kept.
     """
 
     # BCP 47 tag ("en", "en-GB"); "" = the file's own, else guessed from the text ("en" or
@@ -70,6 +72,8 @@ class JobSettings:
     voice: str = ""  # "" = the default voice (#71)
     speed: float = 1.0  # MIN_SPEED to MAX_SPEED (#71)
     letter_pace: str = "normal"  # a key of LETTER_PACES (#295)
+    acronym_full_uses: int = 1  # hearings of a defined term said in full per scope (#1703)
+    acronym_scope: str = "chapter"  # one of ACRONYM_SCOPES (#1703)
     subtitles: bool = False  # .srt and .vtt next to the audio files (#214)
     plugins: bool = True  # the installed text-step plugins run too (#667)
     output_folder: Path | None = None
@@ -105,6 +109,14 @@ class JobSettings:
         if not isinstance(self.letter_pace, str) or self.letter_pace not in LETTER_PACES:
             raise ValueError(
                 f"letter_pace must be one of {', '.join(LETTER_PACES)}, got {self.letter_pace!r}"
+            )
+        uses = self.acronym_full_uses
+        if isinstance(uses, bool) or not isinstance(uses, int) or uses not in ACRONYM_FULL_USES:
+            raise ValueError(f"acronym_full_uses must be 1 to 5, got {uses!r}")
+        if not isinstance(self.acronym_scope, str) or self.acronym_scope not in ACRONYM_SCOPES:
+            raise ValueError(
+                f"acronym_scope must be one of {', '.join(ACRONYM_SCOPES)}, "
+                f"got {self.acronym_scope!r}"
             )
         if not isinstance(self.subtitles, bool):
             raise ValueError(f"subtitles must be true or false, got {self.subtitles!r}")
@@ -144,6 +156,9 @@ ONE_JOB = ("chapters", "plugins", "ai_limit")
 NOT_RECORDED = ("subtitles", "output_folder", "ai_limit")
 # Written after every other setting and only as far as the switch is on (`_form`).
 _AI = ("ai", "ai_model", "ai_limit")
+# Written only when not their default, so every file made before them reads as before, the
+# made-with hash included (#1703).
+_ONLY_CHANGED = ("acronym_full_uses", "acronym_scope")
 SETTING_NAMES = tuple(field.name for field in fields(JobSettings))
 SAVED_SETTINGS = tuple(name for name in SETTING_NAMES if name not in ONE_JOB)
 _DEFAULTS = JobSettings()
@@ -183,13 +198,16 @@ def _form(settings: JobSettings, names: tuple[str, ...], saved: bool = False) ->
     plugin switch comes after them and only when off, so every record made with the plugins
     reads as before (#667). The AI switch comes last and only when on, so every file made
     without it reads as before, the made-with hash included (#1650): the model with the
-    switch, the limit with the switch once it is set. The settings file (`saved`) keeps a
+    switch, the limit with the switch once it is set. The acronym settings are written only
+    when not their default (#1703). The settings file (`saved`) keeps a
     model chosen while the switch is off: there the model is written when it is not the
     default."""
     data = {
         name: _plain(getattr(settings, name))
         for name in names
-        if name != "plugins" and name not in _AI
+        if name != "plugins"
+        and name not in _AI
+        and (name not in _ONLY_CHANGED or getattr(settings, name) != getattr(_DEFAULTS, name))
     }
     if "plugins" in names and not settings.plugins:
         data["plugins"] = False

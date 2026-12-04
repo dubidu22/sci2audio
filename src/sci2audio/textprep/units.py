@@ -81,6 +81,7 @@ from sci2audio.textprep.notation import (
 from sci2audio.textprep.readings import (
     BlockView,
     Reading,
+    Removed,
     Unread,
     Words,
     holding,
@@ -564,7 +565,7 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
     k = 0
     dashes = sorted(c.start for c in english_ranges(text)) if table.language == "en" else []
     numbers = list(table.number.finditer(text))
-    removed = _Removed(text, table.language)
+    removed = Removed(text, table.language)
     if table.language == "en":
         after_ratio = [_RATIO_SECOND.match(text, found.end) for found in ratios(text)]
         numbers = sorted(
@@ -625,7 +626,7 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
             yield _symbol(text, x, said)
 
 
-def _x_past_removed(text: str, table: _Table, removed: _Removed) -> Iterator[tuple[int, str]]:
+def _x_past_removed(text: str, table: _Table, removed: Removed) -> Iterator[tuple[int, str]]:
     """Where an "x" after a number is read as words only past a link or citation that its
     step removes between the number and the x, or between the x and the number after it,
     and those words: a second run, without them, reads "5 [12] x 3" as "5 x 3", "5 times 3"
@@ -849,84 +850,12 @@ def _boundary(text: str, position: int) -> bool:
     return not (char.isalnum() or char == "_" or unicodedata.category(char).startswith("M"))
 
 
-class _Removed:
-    """Where the links step and the citations step remove text in a block's text, found once
-    and only when a link or a bracket may start right after a number: a unit after a removed
-    link is its number's, as a second run, without the link, reads it ("20 https://x.org/a
-    km/h" is "20 km/h" then, #540), and so is one after a removed citation ("20 [12] km/h",
-    "20 (Smith, 2019) km/h", #1710). A citation that stays is read as a source's number, and
-    a unit after that stays as printed (`_numbers_a_source`, #405)."""
-
-    def __init__(self, text: str, language: str) -> None:
-        self._text = text
-        self._language = language
-        self._links: dict[int, int] | None = None
-        self._citations: tuple[tuple[int, int], ...] | None = None
-        self._left: dict[int, tuple[int, str]] = {}
-
-    def past(self, end: int) -> tuple[int, bool]:
-        """Where the text reads on after `end`: the end of the removals that start right
-        there, one after another, or `end` itself; and whether white space is left between
-        `end` and that place, where a removal starts at its bracket ("20(Smith, 2019) km/h"
-        has none, "20 [12]km/h" has)."""
-        stop, kept = self.left(end)
-        return stop, bool(kept)
-
-    def left(self, end: int) -> tuple[int, str]:
-        """`past`, with the white space the removals leave between `end` and that place."""
-        if end in self._left:
-            return self._left[end]  # the units and the "x" between numbers ask the same ends
-        at, kept = end, ""
-        while True:
-            stop = self._past_link(at)
-            if stop == at:
-                start, stop = self._past_citation(at)
-                kept += self._text[at:start]
-            if stop == at:
-                self._left[end] = at, kept
-                return at, kept
-            at = stop
-
-    def _past_link(self, end: int) -> int:
-        if self._links is None:
-            # cheap: the links step's pass over the text runs only once a link starts close by
-            if not _LINK_NEAR.search(self._text, end, end + _LINK_LEAD):
-                return end
-            self._links = dict(unread_in(Unread.LINKS, self._text, self._language))
-        return self._links.get(end, end)
-
-    def _past_citation(self, end: int) -> tuple[int, int]:
-        """Where the citation removed right after `end` starts and ends, or `end` twice: the
-        removal takes the white space before its bracket or starts at the bracket, leaving
-        that space."""
-        text = self._text
-        bracket = end
-        while bracket < len(text) and bracket - end < 2 and text[bracket] in _GAP:
-            bracket += 1
-        if text[bracket : bracket + 1] not in ("(", "["):
-            return end, end
-        if self._citations is None:
-            # the citation guess runs only once a bracket stands right after a number
-            self._citations = unread_in(Unread.CITATION_GUESS, text, self._language)
-        at = bisect.bisect_left(self._citations, (end, end))
-        if at < len(self._citations):
-            start, stop = self._citations[at]
-            if start <= bracket < stop:
-                return start, stop
-        return end, end
-
-
-_LINK_LEAD = 48  # white space, an opener and lead words the links step removes before a link
-# what a link or an e-mail address may start with or hold early
-_LINK_NEAR = re.compile(r"https?:|ftp:|mailto:|www\.|doi|@|[\w-]+(?:\.[\w-]+)+[/:]", re.I)
-
-
 def _unit_after(
     text: str,
     number: re.Match[str],
     table: _Table,
     dashes: Sequence[int] = (),
-    removed: _Removed | None = None,
+    removed: Removed | None = None,
 ) -> tuple[int, int, str, str] | None:
     """The unit expression right after a number, or after the links and citations their
     steps remove right after it (`removed`): its span and reading, and the gender of the

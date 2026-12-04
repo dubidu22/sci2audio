@@ -130,6 +130,7 @@ def test_the_json_has_a_fixed_shape() -> None:
     assert list(data["counts"]) == [str(c) for c in Category]
     assert data["counts"]["citations"] == {
         "label": "Citations", "applied": 3, "not_spoken": 1, "set_aside": 0, "switched_off": 0,
+        "kept_short": 0,
     }  # fmt: skip
     assert data["edits"][2] == {
         "category": "citations",

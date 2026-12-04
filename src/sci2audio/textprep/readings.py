@@ -41,6 +41,7 @@ This module is internal to text preparation; it is no part of the public text-st
 from __future__ import annotations
 
 import bisect
+import re
 import threading
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -539,6 +540,9 @@ _ROWS: dict[str, Row] = {
         reads=(*_MARKS, _CLEAN_UP),
         # a page pair after a removed link is read as after what stands before it (D-812)
         sets={"editions": (Read(Unread.LINKS), *_MARKS, _CLEAN_UP)},
+        # a four-digit number is a count by what follows it past a removed citation or link,
+        # as the units step reads a unit there (#1735)
+        rules=(Read(Unread.CITATION_GUESS, regardless=True), Read(Unread.LINKS, regardless=True)),
     ),
     "statistics": Row(
         # an accent dropped after a unit hides no sign (#1333)
@@ -658,6 +662,92 @@ def unread_in(
         return _left_out(len(text), kept, frozenset())
     finally:
         asking.pop()
+
+
+_NUMBER_GAP = " \u00a0\u2009\u202f\u2007\n"  # what may stand between a number and its unit
+
+
+class Removed:
+    """Where the links step and the citations step remove text in a block's text, found once
+    and only when a link or a bracket may start right after a number: what follows a number
+    past them is what a second run, without them, reads after it. So a unit after a removed
+    link is its number's ("20 https://x.org/a km/h" is "20 km/h" then, #540), and so is one
+    after a removed citation ("20 [12] km/h", "20 (Smith, 2019) km/h", #1710), an "x" read
+    "times" (#1716), and the sign, unit or plural that makes a four-digit number a count
+    ("1234 [12] = 5" is "1,234 equals 5", #1735). The units step reads a unit after a citation
+    that stays, a source's number, as printed (`_numbers_a_source`, #405)."""
+
+    def __init__(self, text: str, language: str) -> None:
+        self._text = text
+        self._language = language
+        self._links: dict[int, int] | None = None
+        self._citations: tuple[tuple[int, int], ...] | None = None
+        self._left: dict[int, tuple[int, str]] = {}
+
+    def past(self, end: int) -> tuple[int, bool]:
+        """Where the text reads on after `end`: the end of the removals that start right
+        there, one after another, or `end` itself; and whether white space is left between
+        `end` and that place, where a removal starts at its bracket ("20(Smith, 2019) km/h"
+        has none, "20 [12]km/h" has)."""
+        stop, kept = self.left(end)
+        return stop, bool(kept)
+
+    def left(self, end: int) -> tuple[int, str]:
+        """`past`, with the white space the removals leave between `end` and that place."""
+        if end in self._left:
+            return self._left[end]  # the units and the "x" between numbers ask the same ends
+        at, kept = end, ""
+        while True:
+            stop = self._past_link(at)
+            if stop == at:
+                start, stop = self._past_citation(at)
+                kept += self._text[at:start]
+            if stop == at:
+                self._left[end] = at, kept
+                return at, kept
+            at = stop
+
+    def seen_after(self, end: int) -> str:
+        """The text with the removals that start right at `end` cut out and the white space
+        they leave kept: the text as a second run reads it after the number ending there. It
+        is copied only where something is removed, which is rare."""
+        stop, kept = self.left(end)
+        if stop == end:
+            return self._text
+        return self._text[:end] + kept + self._text[stop:]
+
+    def _past_link(self, end: int) -> int:
+        if self._links is None:
+            # cheap: the links step's pass over the text runs only once a link starts close by
+            if not _LINK_NEAR.search(self._text, end, end + _LINK_LEAD):
+                return end
+            self._links = dict(unread_in(Unread.LINKS, self._text, self._language))
+        return self._links.get(end, end)
+
+    def _past_citation(self, end: int) -> tuple[int, int]:
+        """Where the citation removed right after `end` starts and ends, or `end` twice: the
+        removal takes the white space before its bracket or starts at the bracket, leaving
+        that space."""
+        text = self._text
+        bracket = end
+        while bracket < len(text) and bracket - end < 2 and text[bracket] in _NUMBER_GAP:
+            bracket += 1
+        if text[bracket : bracket + 1] not in ("(", "["):
+            return end, end
+        if self._citations is None:
+            # the citation guess runs only once a bracket stands right after a number
+            self._citations = unread_in(Unread.CITATION_GUESS, text, self._language)
+        at = bisect.bisect_left(self._citations, (end, end))
+        if at < len(self._citations):
+            start, stop = self._citations[at]
+            if start <= bracket < stop:
+                return start, stop
+        return end, end
+
+
+_LINK_LEAD = 48  # white space, an opener and lead words the links step removes before a link
+# what a link or an e-mail address may start with or hold early
+_LINK_NEAR = re.compile(r"https?:|ftp:|mailto:|www\.|doi|@|[\w-]+(?:\.[\w-]+)+[/:]", re.I)
 
 
 def through_clean_up(
