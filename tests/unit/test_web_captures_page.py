@@ -558,3 +558,70 @@ def test_the_page_in_german(studied: dict[str, Any]) -> None:
     nav = root.by_id("nav-captures")
     assert nav is not None
     assert nav.text == "Fundstücke"
+
+
+def card_on(work: Path, kind: str, card_id: str, back: str) -> str:
+    """A card on the sentence of the document's first capture of `kind`, written after the
+    others, as the C key appends it; its id."""
+    data = file_of(work)
+    there = next(c for c in data["captures"] if c["type"] == kind)
+    data["captures"].append({**there, "id": card_id, "type": "card", "text": back})
+    data["version"] = 2
+    text = json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+    (work / CAPTURES).write_text(text, encoding="utf-8", newline="\n")
+    return card_id
+
+
+def reviewed(root: Node) -> list[str]:
+    """The cards a review takes, in the order it takes them: document by document as the
+    page lists them, each document's by its `data-review` place."""
+    order = []
+    for group in root.all("capture-group"):
+        cards = [r for r in group.all("capture-row") if r.attrs.get("data-kind") == "card"]
+        cards.sort(key=lambda r: int(r.attrs["data-review"] or ""))
+        order += [r.attrs["data-capture"] or "" for r in cards]
+    return order
+
+
+@pytest.mark.parametrize("audiobook", [True, False])
+def test_card_review_takes_the_cards_in_document_order_and_waits_for_the_script(
+    studied: dict[str, Any], audiobook: bool
+) -> None:
+    """#703: "Review cards" over the cards of the document in view, or of all; documents as
+    the library lists them, each one's cards by block and offset (not as the file keeps them,
+    and with no audiobook to place them too). The button is drawn disabled until app.js is
+    in, the review drawn hidden."""
+    client, doc, other, work = (studied[k] for k in ("client", "doc", "other", "work"))
+    later = card_on(work, "quote", "00000000000000c1", "Later.")  # the second sentence
+    earlier = card_on(work, "mark", "00000000000000c2", "Earlier.")  # the first
+    elsewhere = card_on(work_of(studied["config"], other), "quote", "00000000000000c3", "Else.")
+    if not audiobook:
+        (work / AUDIO_RECORD).unlink()
+    before = (work / CAPTURES).read_bytes()
+    root = page(client)
+    groups = [g.attrs["data-document"] for g in root.all("capture-group")]
+    mine = [earlier, later]
+    assert reviewed(root) == ([*mine, elsewhere] if groups == [doc, other] else [elsewhere, *mine])
+    start = root.by_id("review-start")
+    assert start is not None
+    assert start.tag == "button"
+    assert "disabled" in start.attrs
+    assert start.text == "Review cards 3"
+    review = root.by_id("card-review")
+    assert review is not None
+    assert review.hidden
+    # the document in view: its cards alone
+    one = page(client, **{"from": other})
+    assert (one.by_id("review-start") or Node("", {}, None)).text == "Review cards 1"
+    # a filter by type leaves the cards of the documents in view to review
+    notes = page(client, type="note")
+    assert (notes.by_id("review-start") or Node("", {}, None)).text == "Review cards 3"
+    assert (work / CAPTURES).read_bytes() == before  # reading wrote nothing
+
+
+def test_with_no_card_the_review_button_stays_disabled(studied: dict[str, Any]) -> None:
+    root = page(studied["client"])
+    start = root.by_id("review-start")
+    assert start is not None
+    assert start.text == "Review cards 0"
+    assert "disabled" in start.attrs

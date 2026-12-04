@@ -49,7 +49,7 @@ from sci2audio.app.sentences import SentenceMap
 from sci2audio.app.settings import LETTER_PACES, MAX_SPEED, MIN_SPEED
 from sci2audio.app.updates import RELEASES_URL, Outcome, release_page
 from sci2audio.app.voice import primary_language
-from sci2audio.core import Document
+from sci2audio.core import CaptureType, Document
 from sci2audio.textprep import DEFAULT_SWITCHED_OFF, PAUSE_MARK, Category
 from sci2audio.voices import (
     DEFAULT_VOICE,
@@ -2169,6 +2169,8 @@ def captures_page(
                 "only": "card",  # it saves the cards alone, so with none shown it saves nothing
             },
         ],
+        # card review (#703) takes the cards of the documents in view, whatever type is shown
+        review_count=counts["card"],
         export_count=counts[kind],
         export_cards=counts["card"] if kind in ("all", "card") else 0,
         export_folder=str(saved.output_folder or state.config.output_folder),
@@ -2210,6 +2212,13 @@ def _capture_group(
     sentences = found.sentences  # None: no audiobook now, nowhere to place them
     if sentences is not None:
         group["language"] = sentences.document.language
+    # card review's order (#703): by block and offset, as the text has them, whether or not
+    # this audiobook places them, and never as the file happens to keep them
+    cards = sorted(
+        (c for c in file.captures if c.type is CaptureType.CARD),
+        key=lambda c: (c.anchor.block, c.anchor.start, c.anchor.end, c.id),
+    )
+    review = {card.id: n for n, card in enumerate(cards)}
     rows = []
     for placed in place(file.captures, sentences):
         capture, first = placed.capture, placed.chunk
@@ -2222,6 +2231,7 @@ def _capture_group(
             "first": first,
             "at": "",
             "href": "",
+            "review": review.get(capture.id),
         }
         if first is not None and sentences is not None:
             times = sentences.readalong.chunks[first]  # the sentence's start (#480)

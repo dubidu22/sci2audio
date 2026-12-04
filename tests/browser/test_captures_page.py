@@ -516,3 +516,206 @@ def test_a_card_set_with_c_is_shown_removed_and_restored_like_a_note(
     expect(card).to_have_class("capture-row")
     expect(said(page)).to_have_text("Put back.")
     assert path.read_bytes() == before  # the same record, in its place
+
+
+# ---- card review (#703) ------------------------------------------------------------------------
+
+
+def with_cards(page: Page, live: Live) -> dict[str, Any]:
+    """`captured`, and two cards set through the API as the C key sets them: the first on the
+    later sentence, the second on the earlier one, so the file keeps them out of the text's
+    order. The page is left on the Listen page."""
+    made = captured(page, live)
+    data = page.evaluate("() => JSON.parse(document.getElementById('player-data').textContent)")
+    firsts = sorted({chunk for chunk, at in enumerate(data["sentences"]) if at == chunk})
+    starts = [n for n in firsts if data["chunks"][n][3]][1:3]
+    url = f"{live.url}/api/v1/documents/{made['document']}/captures"
+    cards = {}
+    for name, chunk, text in (
+        ("later", starts[1], "Second back."),
+        ("earlier", starts[0], "First back."),
+    ):
+        body = {"type": "card", "chunk": chunk, "audiobook": data["audiobook"], "text": text}
+        answer = page.request.post(url, data=body, headers={"Origin": live.url})
+        assert answer.status == 201, answer.text()
+        cards[name] = answer.json()["id"]
+    printed = {
+        c["id"]: c["anchor"]["text"]
+        for c in json.loads(made["file"].read_text(encoding="utf-8"))["captures"]
+    }
+    return made | {"cards": cards, "fronts": {k: printed[v] for k, v in cards.items()}}
+
+
+def front(page: Page) -> Any:
+    return page.locator("#review-front")
+
+
+def back(page: Page) -> Any:
+    return page.locator("#review-back")
+
+
+def test_review_goes_card_by_card_in_document_order_and_writes_nothing(
+    signed_in: Page, live: Live
+) -> None:
+    """#703: the front is the sentence as printed; Space or Enter shows the back; Again (1)
+    puts the card at the end of this session's queue, Got it (2) takes it out; with the queue
+    empty, "All N cards done" and back to the list. Esc ends the session. No request goes to
+    the server and captures.json is never changed."""
+    page = signed_in
+    made = with_cards(page, live)
+    path, fronts = made["file"], made["fronts"]
+    before = path.read_bytes()
+    open_captures(page)
+    start = page.locator("#review-start")
+    expect(start).to_be_enabled()
+    expect(start).to_have_text("Review cards 2")
+    title = page.locator(".capture-group h2").first.inner_text()
+    asked: list[str] = []
+    page.on("request", lambda request: asked.append(request.url))
+    start.click()
+    review = page.get_by_role("region", name="Review cards")
+    expect(review).to_be_visible()
+    expect(page.locator(".capview")).to_be_hidden()  # no back shown in a row below
+    expect(page.locator("#capture-filters")).to_be_hidden()
+    expect(start).to_be_hidden()
+    # the earlier sentence first: the text's order, not the file's
+    expect(front(page)).to_have_text(fronts["earlier"])
+    expect(front(page)).to_be_focused()
+    expect(page.locator("#review-pos")).to_have_text("1 of 2")
+    expect(page.locator("#review-from")).to_have_text(f"From {title}")
+    expect(back(page)).to_be_hidden()
+    expect(page.get_by_role("button", name="Got it")).to_be_hidden()
+    page.keyboard.press(" ")
+    expect(back(page)).to_have_text("First back.")
+    expect(back(page)).to_be_focused()
+    expect(page.get_by_role("button", name="Show the answer")).to_be_hidden()
+    page.keyboard.press("1")  # Again: to the end of the queue
+    expect(front(page)).to_have_text(fronts["later"])
+    expect(front(page)).to_be_focused()
+    expect(back(page)).to_be_hidden()
+    expect(page.locator("#review-pos")).to_have_text("1 of 2")
+    page.keyboard.press("2")  # Got it waits for the answer
+    expect(front(page)).to_have_text(fronts["later"])
+    page.keyboard.press("Enter")
+    expect(back(page)).to_have_text("Second back.")
+    page.keyboard.press("2")  # Got it: out of the queue
+    expect(front(page)).to_have_text(fronts["earlier"])
+    expect(page.locator("#review-pos")).to_have_text("2 of 2")
+    page.get_by_role("button", name="Show the answer").click()
+    expect(back(page)).to_have_text("First back.")
+    page.get_by_role("button", name="Got it").click()
+    expect(page.locator("#message")).to_have_text("All 2 cards done.")
+    expect(review).to_be_hidden()
+    expect(page.locator(".capview")).to_be_visible()
+    expect(page.locator("#capture-filters")).to_be_visible()
+    expect(start).to_be_focused()
+    # Done for now (Esc) ends a session at any card
+    start.click()
+    expect(front(page)).to_have_text(fronts["earlier"])
+    page.keyboard.press(" ")
+    page.keyboard.press("Escape")
+    expect(review).to_be_hidden()
+    expect(start).to_be_focused()
+    start.click()  # a new session starts from the first card, its answer hidden
+    expect(front(page)).to_have_text(fronts["earlier"])
+    expect(back(page)).to_be_hidden()
+    page.get_by_role("button", name="Done for now").click()
+    expect(review).to_be_hidden()
+    assert [url for url in asked if "/api/" in url] == []
+    assert path.read_bytes() == before
+
+
+def test_review_takes_the_cards_kept_in_view_and_keys_switched_off_leave_the_buttons(
+    signed_in: Page, live: Live
+) -> None:
+    """The cards of the documents in view, whatever type is shown, and never one removed;
+    with the page's keys switched off, 1 and 2 do nothing and the buttons say no key, while
+    Space, Enter and Esc work as on any button (#394)."""
+    page = signed_in
+    made = with_cards(page, live)
+    open_captures(page)
+    start = page.locator("#review-start")
+    page.locator('.cap-kinds button[data-kind="note"]').click()
+    expect(start).to_have_text("Review cards 2")
+    page.locator(f"#capture-{made['ids']['note']}").get_by_role("button", name="Remove").click()
+    page.locator('.cap-kinds button[data-kind="card"]').click()
+    page.locator(f"#capture-{made['cards']['earlier']}").get_by_role(
+        "button", name="Remove"
+    ).click()
+    expect(said(page)).to_have_text("Card removed.")
+    expect(start).to_have_text("Review cards 1")
+    start.click()
+    expect(front(page)).to_have_text(made["fronts"]["later"])
+    expect(page.locator("#review-pos")).to_have_text("1 of 1")
+    expect(page.locator("#capture-toast")).to_be_hidden()
+    page.keyboard.press("Enter")
+    page.keyboard.press("2")
+    expect(page.locator("#message")).to_have_text("The card is done.")
+    # removed, the last card leaves nothing to review
+    page.locator(f"#capture-{made['cards']['later']}").get_by_role("button", name="Remove").click()
+    expect(start).to_have_text("Review cards 0")
+    expect(start).to_be_disabled()
+    page.locator(f"#capture-{made['cards']['later']}").get_by_role("button", name="Restore").click()
+    expect(start).to_be_enabled()
+    # the keys switched off
+    page.goto(f"{live.url}/appearance?keys=off&back=/captures")
+    expect(page.locator("html")).to_have_attribute("data-keys", "off")
+    start = page.locator("#review-start")
+    expect(start).to_be_enabled()
+    start.click()
+    expect(page.locator("#review-again kbd, #review-got kbd")).to_have_count(0)
+    page.keyboard.press(" ")
+    expect(back(page)).to_be_visible()
+    page.keyboard.press("2")
+    expect(back(page)).to_be_visible()  # still the same card
+    page.get_by_role("button", name="Got it").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#message")).to_have_text("The card is done.")
+    start.click()
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("region", name="Review cards")).to_be_hidden()
+
+
+def test_review_with_axe_in_light_dark_and_german_and_nothing_moves(
+    signed_in: Page, live: Live
+) -> None:
+    page = signed_in
+    with_cards(page, live)
+    page.emulate_media(reduced_motion="reduce")
+    open_captures(page)
+    page.locator("#review-start").click()
+    check_axe(page, "card review, the front")
+    page.keyboard.press(" ")
+    expect(back(page)).to_be_visible()
+    check_axe(page, "card review, the back")
+    assert page.evaluate("() => document.getAnimations().length") == 0
+    durations = page.evaluate(
+        """() => [...document.querySelectorAll('#card-review, #card-review *')]
+            .map((e) => getComputedStyle(e).transitionDuration)"""
+    )
+    assert set(durations) <= {"0s"}, set(durations)
+    sizes = page.evaluate(
+        """() => ['#review-front', '#review-back'].map((s) => {
+            const style = getComputedStyle(document.querySelector(s));
+            return [style.fontSize, style.fontFamily.split(',')[0].replaceAll('"', '')];
+        })"""
+    )
+    assert sizes == [["24px", "Literata"], ["17px", "Literata"]], sizes
+    page.emulate_media(reduced_motion="no-preference")
+    page.set_extra_http_headers({"Accept-Language": "de"})
+    page.goto(f"{live.url}/captures")
+    start = page.locator("#review-start")
+    expect(start).to_have_text("Karten wiederholen 2")
+    start.click()
+    expect(page.locator("#review-pos")).to_have_text("1 von 2")
+    expect(page.get_by_role("button", name="Antwort zeigen")).to_be_visible()
+    page.keyboard.press(" ")
+    expect(page.get_by_role("button", name="Nochmal")).to_be_visible()
+    expect(page.get_by_role("button", name="Gewusst")).to_be_visible()
+    expect(page.get_by_role("button", name="Für jetzt fertig")).to_be_visible()
+    check_axe(page, "card review, German")
+    page.keyboard.press("2")
+    page.keyboard.press(" ")
+    page.keyboard.press("2")
+    expect(page.locator("#message")).to_have_text("Alle 2 Karten fertig.")
+    page.set_extra_http_headers({})

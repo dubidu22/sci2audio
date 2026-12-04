@@ -414,14 +414,24 @@ function capturesPage() {
   const TOAST_FOR = 60000; // ms the toast's Undo stays, as on the Listen page
   let kind = kinds.find((button) => button.getAttribute("aria-pressed") === "true")?.dataset.kind || "all";
   const files = captureExport(() => ({ type: kind, document: from.value }));
+  const rowsOf = (group) => [...group.querySelectorAll(".capture-row")];
+  const kept = (row) => row.dataset.gone === undefined;
+  // the cards of the documents in view, whatever type is shown, in the order the review
+  // takes them: the documents as listed, each one's cards by their place in its text
+  const review = cardReview(form, () =>
+    groups
+      .filter((group) => !from.value || group.dataset.document === from.value)
+      .flatMap((group) =>
+        rowsOf(group)
+          .filter((row) => row.dataset.kind === "card" && kept(row))
+          .sort((a, b) => Number(a.dataset.review) - Number(b.dataset.review)),
+      ),
+  );
   let queue = Promise.resolve();
   let undo = null; // what the toast's Undo does
   let back = null; // where the focus goes when the toast it is in goes away
   let toastTimer = 0;
   const held = new Map(); // the page, not the disk, keeps what was removed (#704)
-
-  const rowsOf = (group) => [...group.querySelectorAll(".capture-row")];
-  const kept = (row) => row.dataset.gone === undefined;
 
   function filter() {
     const chosen = from.value;
@@ -456,6 +466,7 @@ function capturesPage() {
     }
     none.hidden = anyShown;
     files.shown(counts[kind], kind === "all" || kind === "card" ? counts.card : 0);
+    review.counted(counts.card);
     summary.textContent = tr("captures.summary", {
       count: tr("captures.count", { n: total }),
       documents: tr("captures.documents", { n: documents }),
@@ -586,6 +597,120 @@ function capturesPage() {
   });
   // drawn disabled: a click before this script ran would be lost (#350)
   for (const button of root.querySelectorAll("button[data-remove]")) button.disabled = false;
+  review.start.addEventListener("click", hideToast, { capture: true }); // its Undo is for the list
+  review.counted(review.cards().length);
+}
+
+// ---- card review on the Captures page (#703, the cards spec on #702) ---------------------------
+// One card at a time in place of the list, which would show each back in its row: the front,
+// the sentence as printed (D-57), then the back on "Show the answer" (Space or Enter). Again
+// (1) puts the card at the end of this session's queue, Got it (2) takes it out; Done for now
+// (Esc) ends the session, as does the queue running empty. The session lives in the page
+// alone: nothing is sent and nothing written. 1 and 2 follow the page's keys switch (#394);
+// Space, Enter and Esc are no character keys and work either way, and on a button they are
+// the button's.
+function cardReview(form, cards) {
+  const start = document.getElementById("review-start");
+  const box = document.getElementById("card-review");
+  const none = { start: document.createElement("button"), cards, counted() {} };
+  if (!start || !box) return none;
+  const opener = start.parentElement;
+  const list = document.querySelector("#captures .capview");
+  const count = document.getElementById("review-count");
+  const position = document.getElementById("review-pos");
+  const source = document.getElementById("review-from");
+  const front = document.getElementById("review-front");
+  const back = document.getElementById("review-back");
+  const ask = document.getElementById("review-ask");
+  const rate = document.getElementById("review-rate");
+  let session = null; // { queue, total, done, shown }
+
+  function counted(n) {
+    count.textContent = n;
+    start.disabled = n === 0;
+  }
+
+  function answered(shown) {
+    session.shown = shown;
+    back.hidden = !shown;
+    ask.hidden = shown;
+    rate.hidden = !shown;
+  }
+
+  function draw() {
+    const row = session.queue[0];
+    const quote = row.querySelector(".cp-text");
+    front.textContent = quote.textContent.replace(/^“|”$/g, ""); // the row's own quotation marks
+    if (quote.lang) front.lang = quote.lang;
+    else front.removeAttribute("lang");
+    back.textContent = row.querySelector(".cp-note")?.textContent ?? "";
+    const paper = row.closest(".capture-group").querySelector("h2").textContent;
+    source.textContent = tr("captures.review_from", { paper });
+    position.textContent = tr("captures.review_of", { a: session.done + 1, b: session.total });
+    answered(false);
+    front.focus();
+  }
+
+  function open() {
+    const queue = cards();
+    if (!queue.length) return;
+    session = { queue, total: queue.length, done: 0, shown: false };
+    say("");
+    form.hidden = true;
+    list.hidden = true;
+    opener.hidden = true;
+    box.hidden = false;
+    draw();
+  }
+
+  function close(said) {
+    session = null;
+    box.hidden = true;
+    front.textContent = "";
+    back.textContent = "";
+    form.hidden = false;
+    list.hidden = false;
+    opener.hidden = false;
+    if (said) say(said);
+    start.focus();
+  }
+
+  function reveal() {
+    if (!session || session.shown) return;
+    answered(true);
+    back.focus();
+  }
+
+  function next(gotIt) {
+    if (!session || !session.shown) return;
+    const card = session.queue.shift();
+    if (gotIt) session.done += 1;
+    else session.queue.push(card);
+    if (session.queue.length) draw();
+    else close(tr("captures.review_finished", { n: session.total }));
+  }
+
+  start.addEventListener("click", open);
+  document.getElementById("review-show").addEventListener("click", reveal);
+  document.getElementById("review-again").addEventListener("click", () => next(false));
+  document.getElementById("review-got").addEventListener("click", () => next(true));
+  document.getElementById("review-done").addEventListener("click", () => close());
+  document.addEventListener("keydown", (event) => {
+    if (!session || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (document.querySelector("dialog[open]")) return; // the shortcuts sheet takes its keys
+    const control = event.target instanceof Element && event.target.closest("button, a, input, select, textarea");
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+    } else if ((event.key === " " || event.key === "Enter") && !control) {
+      event.preventDefault();
+      reveal();
+    } else if ((event.key === "1" || event.key === "2") && shortcutsOn() && !typing(event.target)) {
+      event.preventDefault();
+      next(event.key === "2");
+    }
+  });
+  return { start, cards, counted };
 }
 
 // ---- the Captures page's files (#399, ADR-008 2.1 item 7) -------------------------------------
