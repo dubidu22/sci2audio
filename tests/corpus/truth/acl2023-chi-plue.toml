@@ -123,3 +123,56 @@ text = "This work focuses on the English language only, and the findings may not
 where = "footnote-mark"
 page = 5
 text = "Therefore, the training would emit only 9kg of carbon into the environment.3"
+
+# Abbreviations the paper explains (README.md): the short form as printed where it is
+# explained, the words it stands for as printed there, and the page of the first such place.
+# Not listed: BERT, GPU, GDPR, QA and the other short forms the paper never writes out; "PP-"
+# in "PP-BERT", which it only names; "MAPS, the mobile application privacy policy corpus" and
+# "APP-350, a collection of mobile application privacy policies", which describe a name; the
+# conference names of the reference list.
+# The abstract and the introduction print "Privacy" before it; the letters and the heading of
+# section 2 ("Policy Language Understanding Evaluation (PLUE) Benchmark") give this long form.
+[[abbreviation]]
+short = "PLUE"
+long = "Policy Language Understanding Evaluation"
+page = 1
+
+# Abstract: "Natural language understanding (NLU) technologies"; again in the introduction.
+[[abbreviation]]
+short = "NLU"
+long = "Natural language understanding"
+page = 1
+
+[[abbreviation]]
+short = "NLP"
+long = "natural language processing"
+page = 1
+
+# A data set's name: "presented 115 Online Privacy Policies (OPP-115)".
+[[abbreviation]]
+short = "OPP-115"
+long = "115 Online Privacy Policies"
+page = 2
+
+[[abbreviation]]
+short = "NER"
+long = "named-entity recognition"
+page = 2
+
+# Explained in the plural; again on page 3.
+[[abbreviation]]
+short = "PLMs"
+long = "pre-trained language models"
+page = 2
+
+# A licence's code.
+[[abbreviation]]
+short = "CC BY-NC"
+long = "Creative Commons Attribution-NonCommercial License"
+page = 5
+
+# Used on page 3 ("models using MLM"), explained only in Appendix C.
+[[abbreviation]]
+short = "MLM"
+long = "masked language modeling"
+page = 9

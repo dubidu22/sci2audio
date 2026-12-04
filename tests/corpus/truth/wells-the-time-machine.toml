@@ -16,3 +16,6 @@ chapters = [
 endnotes = [
   { chapter = "VIII", text = "It may be, of course, that the floor did not slope, but that the museum was built into the side of a hill. —Ed." },
 ]
+
+# The novel explains no abbreviation.
+abbreviation = []

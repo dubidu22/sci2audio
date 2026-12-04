@@ -110,3 +110,68 @@ text = "Wie viele andere Sicherheitswerkzeuge auch ist PrivacyScore demnach ein 
 where = "page-break"
 page = 12
 text = "Das Ziel des PrivacyScore-Projekts besteht darin, Transparenz herzustellen und Öffentlichkeit zu generieren."
+
+# Abbreviations the paper explains (README.md): the short form as printed where it is
+# explained, the words it stands for as printed there, and the page of the first such place.
+# Not listed: "Transportverschlüsselung (STARTTLS)", where the bracket names a protocol and
+# abbreviates nothing; UrhG, GG, BGH, OLG, HTTP and the other short forms never written out.
+[[abbreviation]]
+short = "TLS"
+long = "Transport-Layer-Security"
+page = 5
+
+[[abbreviation]]
+short = "HSTS"
+long = "HTTP Strict Transport Security"
+page = 5
+
+[[abbreviation]]
+short = "DNS"
+long = "Domain-Name-System"
+page = 5
+
+# Explained in the plural.
+[[abbreviation]]
+short = "CDNs"
+long = "Content-Distribution-Networks"
+page = 5
+
+# In the genitive: "gemäß § 903 des Bürgerlichen Gesetzbuches (BGB)".
+[[abbreviation]]
+short = "BGB"
+long = "Bürgerlichen Gesetzbuches"
+page = 7
+
+[[abbreviation]]
+short = "StGB"
+long = "Strafgesetzbuch"
+page = 7
+
+[[abbreviation]]
+short = "UWG"
+long = "Gesetz gegen den unlauteren Wettbewerb"
+page = 7
+
+[[abbreviation]]
+short = "TMG"
+long = "Telemediengesetz"
+page = 10
+
+# A draft regulation's short name: "des Entwurfs der Verordnung über Privatsphäre und
+# elektronische Kommunikation (e-Privacy-VO-E)".
+[[abbreviation]]
+short = "e-Privacy-VO-E"
+long = "Entwurfs der Verordnung über Privatsphäre und elektronische Kommunikation"
+page = 10
+
+# As printed: "§ 9 Bundesdatenschutz (BDSG)", without "gesetz".
+[[abbreviation]]
+short = "BDSG"
+long = "Bundesdatenschutz"
+page = 10
+
+# Used from page 1 on (keywords), explained here.
+[[abbreviation]]
+short = "DSGVO"
+long = "Datenschutz-Grundverordnung"
+page = 10
