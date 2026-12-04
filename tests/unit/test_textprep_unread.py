@@ -78,6 +78,8 @@ READ_THROUGH_TODAY = {
         "reads": [*MARKS, CLEAN_UP],
         "rules": [f"links ({ANYWAY}, in the whole tag)"],
     },
+    # new with its step (#1701): a bracket as a second run sees it, the citations gone
+    "acronyms": {"reads": [*MARKS, "citation guess", CLEAN_UP]},
     "slashes": {"reads": [*MARKS, CLEAN_UP]},
     "units": {"reads": [*MARKS, CLEAN_UP], "rules": [f"citation guess ({ANYWAY})"]},
     "numbers": {"reads": [*MARKS, CLEAN_UP], "set editions": ["links", *MARKS, CLEAN_UP]},

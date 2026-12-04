@@ -207,6 +207,7 @@ tables-and-figures = "Tabellen und Abbildungen: mit einem kurzen Hinweis übersp
 code = "Codeblöcke: mit einem kurzen Hinweis übersprungen, der Code im Player gezeigt"
 references = "Literaturverzeichnis: weggelassen"
 abbreviations = "Abkürzungen: ausgeschrieben vorgelesen"
+acronyms = "Akronyme: ein Begriff, den der Text einführt, wird angekündigt und danach ausgeschrieben vorgelesen"
 numbers-and-units = "Zahlen, Symbole, Einheiten und Statistik: ausgesprochen"
 
 [voice]

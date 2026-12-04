@@ -10,7 +10,8 @@ here so every rule PR places its step deliberately. Planned order for v1.0:
 - inline: hidden runs and inline page-break markers (#193), first so that nothing inside
   them wins over them; URLs, DOIs and e-mail addresses, citations (#66), footnote marks
   (#64), affiliation marks of the title block (#93), statistics
-  then numbers (#67, D-190), symbols and units, abbreviations (#68), and last characters and
+  then numbers (#67, D-190), symbols and units, abbreviations (#68), the paper's own
+  acronyms (#346), and last characters and
   hyphenation (#65): a one-character fix placed earlier would block the rules after it, so it
   only applies where no other rule rewrote the text (D-150). So the rules before it see the
   printed characters (ligatures, maths letters, TeX accents set apart, "eV˚A") and must
@@ -28,6 +29,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from sci2audio.textprep.abbreviations import AbbreviationStep
+from sci2audio.textprep.acronyms import AcronymStep
 from sci2audio.textprep.characters import UnicodeStep
 from sci2audio.textprep.citations import CitationStep
 from sci2audio.textprep.footnotes import (
@@ -68,6 +70,9 @@ BUILT_IN_STEPS: tuple[TextStep, ...] = (
     # units then abbreviations (#68), after the numbers and statistics steps (#67, D-190)
     UnitStep(),
     AbbreviationStep(),
+    # the paper's own terms after every step that reads a short form of its own ("95% CI",
+    # a unit, a Roman numeral), which wins an overlap, and before the slashes (#346)
+    AcronymStep(),
     # a slash between words after every step that reads a slash of its own (#653)
     SlashStep(),
     # characters and hyphenation stay the last inline steps (D-150)

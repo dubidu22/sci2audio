@@ -59,9 +59,32 @@ def test_a_long_form_before_a_bracket_with_its_letters_is_a_definition(
 def test_a_definition_says_where_its_long_form_and_its_bracket_stand() -> None:
     text = "We train a Multi-Layer Perceptron (MLP). The MLP has two layers."
     assert find_definitions(text, "en") == [
-        Definition("MLP", "Multi-Layer Perceptron", plural=False, start=11, bracket=33, end=39)
+        Definition(
+            "MLP", "Multi-Layer Perceptron", plural=False, start=11, bracket=33, rest=38, end=39
+        )
     ]
     assert text[33:39] == " (MLP)"
+
+
+@pytest.mark.parametrize(
+    ("text", "short", "rest"),
+    [
+        # the ruling of 4 Dec 2026 on #1701: the short form is the bracket's first item
+        (
+            "recurrent neural network grammars (RNNGs; Dyer et al., 2016; Kuncoro et al., 2017)",
+            "RNNG",
+            "; Dyer et al., 2016; Kuncoro et al., 2017",
+        ),
+        ("a Multi-Layer Perceptron (MLP, Rosenblatt 1958) is", "MLP", ", Rosenblatt 1958"),
+        ("a Multi-Layer Perceptron (MLP; see Smith (2019)) is", "MLP", "; see Smith (2019)"),
+    ],
+)
+def test_a_bracket_may_go_on_after_the_short_form_with_a_semicolon_or_comma(
+    text: str, short: str, rest: str
+) -> None:
+    (found,) = find_definitions(text, "en")
+    assert found.short == short
+    assert text[found.rest : found.end] == rest + ")"
 
 
 def test_a_word_split_at_a_line_end_is_one_word_of_the_long_form() -> None:
@@ -85,8 +108,11 @@ def test_a_bracket_with_a_plural_s_defines_the_short_form_without_it() -> None:
     [
         "The MLP has two layers.",  # no bracket
         "our model (MLP) is small",  # no long form before it
-        "a Multi-Layer Perceptron (MLP; Rosenblatt, 1958) is",  # the bracket holds more
-        "a verb-phrase ellipsis (VP ellipsis) requires",
+        "a verb-phrase ellipsis (VP ellipsis) requires",  # the bracket holds more
+        "a Multi-Layer Perceptron (MLP: Rosenblatt, 1958) is",  # goes on with no ";" or ","
+        "a Multi-Layer Perceptron (MLP / perceptron) is",
+        "a Multi-Layer Perceptron (MLP; Rosenblatt, 1958 is",  # never closed
+        "a Multi-Layer Perceptron (Rosenblatt, 1958; MLP) is",  # not the first item
         "a text-to-text transformer (T5A) is",  # a digit
         "115 Online Privacy Policies (OPP-115)",
         "a Convolutional Network (ConvNet) is",  # letters from inside a word
