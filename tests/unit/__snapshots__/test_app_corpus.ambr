@@ -182,7 +182,7 @@
         'switched_off': 0,
       }),
       'acronyms': dict({
-        'applied': 3,
+        'applied': 4,
         'kept_short': 2,
         'label': 'Acronyms',
         'not_spoken': 0,
@@ -2051,6 +2051,22 @@
         'said': ', abbreviated as VPE',
         'spoken': True,
         'start': 244,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 25,
+        'category': 'acronyms',
+        'chapter': 3,
+        'end': 176,
+        'kind': 'replace',
+        'original': 'BERT',
+        'page': 2,
+        'printed_page': '40',
+        'reason': '"BERT" is said "Bert", as researchers say it',
+        'said': 'Bert',
+        'spoken': True,
+        'start': 172,
         'status': 'accepted',
         'step': 'acronyms',
       }),
@@ -4100,7 +4116,7 @@
   | Code blocks | 0 | 0 | 0 | 0 | 0 |
   | Reference list | 0 | 17 | 0 | 0 | 0 |
   | Abbreviations | 10 | 0 | 0 | 0 | 0 |
-  | Acronyms | 3 | 0 | 0 | 0 | 2 |
+  | Acronyms | 4 | 0 | 0 | 0 | 2 |
   | Numbers, symbols, units and statistics | 0 | 0 | 12 | 0 | 0 |
   
   ## Page furniture (12)
@@ -4303,9 +4319,10 @@
   - page 9 (printed 47), chapter 13, applied: “e.g.” → read as “for example”. Reason: abbreviation "e.g." read as "for example". Step: abbreviations.
   - page 9 (printed 47), chapter 13, applied: “e.g.” → read as “for example”. Reason: abbreviation "e.g." read as "for example". Step: abbreviations.
   
-  ## Acronyms (5)
+  ## Acronyms (6)
   
   - page 1 (printed 39), chapter 3, applied: “(VPE)” → read as “, abbreviated as VPE”. Reason: the definition "(VPE)" is read ", abbreviated as VPE". Step: acronyms.
+  - page 2 (printed 40), chapter 4, applied: “BERT” → read as “Bert”. Reason: "BERT" is said "Bert", as researchers say it. Step: acronyms.
   - page 2 (printed 40), chapter 4, applied: “VPE” → read as “Verb Phrase Ellipsis”. Reason: "VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis". Step: acronyms.
   - page 3 (printed 41), chapter 5, applied: “VPE” → read as “Verb Phrase Ellipsis”. Reason: "VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis". Step: acronyms.
   - page 3 (printed 41), chapter 5, kept short: “VPE” → read as “VPE”. Reason: said as VPE: heard in full earlier in this chapter. Step: acronyms.
@@ -14116,7 +14133,7 @@
   Humans understand this because of general, commonsense knowledge about what would reasonably explain the refusal of a permit in the two cases.
   It is difficult to ensure that such examples can only be solved through such sophisticated reasoning, and, according to Kocijan et al., “Solving Winograd schemas is not a surrogate for the ability to do commonsense reasoning".
   
-  A different approach is exemplified by Lin et al.: here, examples are constructed which test specific aspects of linguistic knowledge of a system, namely, whether BERT embeddings “encode hierarchical information".
+  A different approach is exemplified by Lin et al.: here, examples are constructed which test specific aspects of linguistic knowledge of a system, namely, whether Bert embeddings “encode hierarchical information".
   For example, a task is defined to identify the main auxiliary verb in a sentence, even in cases where the main auxiliary is not the first auxiliary verb to appear.
   Training and testing datasets are automatically generated using a context-free grammar for several such tasks involving hierarchical syntactic information.
   
