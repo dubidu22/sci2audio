@@ -378,7 +378,7 @@ class CaptureIn(Strict):
     """A capture on the sentence the page was reading (#397, ADR-008): the page names its
     chunk, never a span or a sentence's text."""
 
-    type: Literal["mark", "note", "quote"] = Field(description="what is captured")
+    type: Literal["mark", "note", "quote", "card"] = Field(description="what is captured")
     chunk: int = Field(
         ge=0, le=10_000_000, strict=True, description="the read-along chunk of the sentence"
     )
@@ -390,13 +390,16 @@ class CaptureIn(Strict):
         default="",
         max_length=4000,
         pattern=r"^[^\x00]*$",
-        description='a note\'s text, plain text; "" for a mark and a quote',
+        description="a note's text or a card's back, plain text; \"\" for a mark and a quote",
     )
 
 
 class CaptureTextIn(Strict):
     text: str = Field(
-        min_length=1, max_length=4000, pattern=r"^[^\x00]*$", description="the note's new text"
+        min_length=1,
+        max_length=4000,
+        pattern=r"^[^\x00]*$",
+        description="the note's new text or the card's new back",
     )
 
 

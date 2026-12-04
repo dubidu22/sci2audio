@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 from playwright.sync_api import Page, expect
+from test_captures import at_sentence
 from test_player import make_audiobook, paused
 
 from conftest import Live, check_axe, tab_key
@@ -474,3 +475,44 @@ def test_two_struck_through_in_light_and_dark_and_restore_by_keyboard(
     page.keyboard.press("Enter")
     expect(quote).to_have_class("capture-row")
     expect(quote.get_by_role("button", name="Remove")).to_be_focused()
+
+
+def test_a_card_set_with_c_is_shown_removed_and_restored_like_a_note(
+    signed_in: Page, live: Live
+) -> None:
+    """#1691: a card the C key set is a row of the Captures page with its Card Pink flag, its
+    front the sentence as printed and its back below it, never a field; Remove and Restore
+    treat it as a note; axe is clean in light and dark."""
+    page = signed_in
+    made = captured(page, live)
+    path = made["file"]
+    at_sentence(page, 3)
+    page.keyboard.press("c")
+    page.get_by_role("textbox", name="The back of your card").fill("Why so?")
+    page.keyboard.press("Control+Enter")
+    expect(page.locator("#capture-said")).to_have_text("Card saved: page 1.")
+    before = path.read_bytes()
+    [card_id] = [
+        c["id"] for c in json.loads(before.decode("utf-8"))["captures"] if c["type"] == "card"
+    ]
+    open_captures(page)
+    card = page.locator(f"#capture-{card_id}")
+    expect(card.locator(".flag")).to_have_class("flag f-card")
+    expect(card.locator(".cp-kind")).to_have_text("Card to review")
+    expect(card.locator("blockquote")).not_to_be_empty()
+    expect(card.locator(".cp-note")).to_have_text("Why so?")
+    expect(card.locator("textarea, input, [contenteditable]")).to_have_count(0)
+    expect(page.locator('[data-count="card"]')).to_have_text("1")
+    for theme in ("light", "dark"):
+        page.emulate_media(color_scheme=theme)
+        check_axe(page, f"captures, a card, {theme}")
+    page.emulate_media(color_scheme="light")
+    card.get_by_role("button", name="Remove").click()
+    expect(card).to_have_class("capture-row cancelled")
+    assert card_id not in stored(path)
+    expect(said(page)).to_have_text("Card removed.")
+    expect(page.locator('[data-count="card"]')).to_have_text("0")
+    card.get_by_role("button", name="Restore").click()
+    expect(card).to_have_class("capture-row")
+    expect(said(page)).to_have_text("Put back.")
+    assert path.read_bytes() == before  # the same record, in its place
