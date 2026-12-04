@@ -331,6 +331,11 @@ jobs:
         env:
           BUNDLE: ${{ steps.installed.outputs.bundle }}
         run: uv run --no-project python scripts/installer_smoke.py launch "$BUNDLE"
+      - name: The Finder hands the app a file, at its start and while it runs (macOS)
+        if: runner.os == 'macOS'
+        env:
+          BUNDLE: ${{ steps.installed.outputs.bundle }}
+        run: uv run --no-project python scripts/installer_smoke.py finder "$BUNDLE" "$WORK/finder.json"
       - name: The app's window opens the interface (macOS, Windows)
         if: runner.os != 'Linux'
         env:

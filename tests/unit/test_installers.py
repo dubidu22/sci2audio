@@ -577,6 +577,35 @@ def test_the_mac_app_bundle_starts_the_app_not_the_command_line(
     assert sorted(programs) == ["sci2audio", "sci2audio-app"]  # the command line stays
 
 
+def test_the_mac_app_is_a_choice_in_open_with_for_its_four_types_never_their_default(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Finder lists the app under "Open with" for PDF, EPUB, Markdown and text files and
+    hands it the file as an Apple Event (#1728); which app opens a type by default stays the
+    person's choice (LSHandlerRank Alternate)."""
+    bundle = run_spec(monkeypatch, tmp_path, "darwin")["app"]
+    assert isinstance(bundle, Step)
+    info = bundle.kwargs["info_plist"]
+    assert isinstance(info, dict)
+    types = info["CFBundleDocumentTypes"]
+    found = sorted(kind for entry in types for kind in entry["LSItemContentTypes"])
+    # Markdown as plain text, not by its own type: claimed by its own type, even as an
+    # Alternate, the app became the default for .md files on a Mac whose editor claims
+    # them as plain text (Launch Services prefers the closer type over the rank)
+    assert found == ["com.adobe.pdf", "org.idpf.epub-container", "public.plain-text"]
+    for entry in types:
+        assert entry["LSHandlerRank"] == "Alternate"
+        assert entry["CFBundleTypeRole"] == "Viewer"  # it reads the file, never writes it
+        assert entry["CFBundleTypeName"]
+    # Markdown's type, imported, so that a .md file is plain text where macOS does not
+    # declare the type itself; a type the system declares wins over it
+    (markdown,) = info["UTImportedTypeDeclarations"]
+    assert markdown["UTTypeIdentifier"] == "net.daringfireball.markdown"
+    assert markdown["UTTypeConformsTo"] == ["public.plain-text"]
+    tags = markdown["UTTypeTagSpecification"]
+    assert tags["public.filename-extension"] == ["md", "markdown"]
+
+
 def mac_app(tmp_path: Path, **info: object) -> Path:
     """A built sci2audio.app as far as `check_app` looks at it."""
     app = tmp_path / "sci2audio.app"
@@ -1539,6 +1568,222 @@ def test_the_launch_check_starts_the_bundle_through_launch_services(
     ]  # as Finder: no program path
 
 
+# ---- the Finder hands the app a file (#1728) --------------------------------------------------
+
+
+FINDER_STARTED = "09:00 INFO running in a window on http://127.0.0.1:6\n"
+FINDER_OPENED = (
+    "09:01 INFO an Apple Event handed over a file: the window shows its page\n"
+    "09:01 INFO another start asked: the window was brought forward\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("lines", "problem"),
+    [
+        (FINDER_STARTED + FINDER_OPENED, None),
+        (
+            FINDER_STARTED,
+            "the running app did not log that an Apple Event handed it the file;"
+            " the running app did not log that its window came forward",
+        ),
+        (
+            FINDER_STARTED + FINDER_STARTED + FINDER_OPENED,
+            "2 apps started a window, not 1",
+        ),
+        (
+            FINDER_STARTED + FINDER_OPENED.splitlines(keepends=True)[0],
+            "the running app did not log that its window came forward",
+        ),
+        (
+            FINDER_STARTED
+            + FINDER_OPENED.splitlines(keepends=True)[0]
+            + "09:01 WARNING the window could not be brought forward: x\n",
+            "the running app could not bring its window forward",
+        ),
+    ],
+    ids=["shown", "no event", "a second app", "not forward", "forward failed"],
+)
+def test_the_running_app_must_show_the_page_of_the_file_the_finder_handed_it(
+    lines: str, problem: str | None
+) -> None:
+    assert "; ".join(smoke.finder_problems(lines)) == (problem or "")
+
+
+class Finder(LaunchServices):
+    """Launch Services with a file: `open -a BUNDLE` starts the app (the start line), and
+    `open -a BUNDLE FILE` sends the running app the Apple Event (`opened`)."""
+
+    def __init__(self, log: Path, opened: str | None) -> None:
+        super().__init__(log, FINDER_STARTED)
+        self.opened = opened
+
+    def __call__(self, command: list[str], **kwargs: object) -> Ran:
+        if command[0] == "/usr/bin/open" and self.running and len(command) > 3:
+            self.commands.append(command)
+            self.write(self.opened)
+            return Ran(0)
+        return super().__call__(command, **kwargs)
+
+
+def finder_setup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, opened: str | None
+) -> tuple[Path, Path, Finder]:
+    bundle, log, _ = launch_setup(tmp_path, monkeypatch, None)
+    services = Finder(log, opened)
+    monkeypatch.setattr(smoke.subprocess, "run", services)
+    return bundle, log, services
+
+
+def test_the_running_app_check_hands_it_the_corpus_pdf_through_launch_services(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bundle, log, services = finder_setup(tmp_path, monkeypatch, FINDER_OPENED)
+    smoke.smoke_finder_running(bundle, log, timeout=5, poll=0.05)
+    assert services.commands[0] == ["/usr/bin/open", "-a", str(bundle)]
+    assert services.commands[1] == ["/usr/bin/open", "-a", str(bundle), str(smoke.PDF)]
+    assert not services.running  # quit as the Dock does
+
+
+def test_the_running_app_check_fails_when_no_apple_event_reaches_the_app(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bundle, log, services = finder_setup(tmp_path, monkeypatch, None)
+    with pytest.raises(smoke.Failed, match="did not log that an Apple Event handed it the file"):
+        smoke.smoke_finder_running(bundle, log, timeout=0.3, poll=0.05)
+    assert not services.running
+
+
+def test_the_start_check_opens_the_corpus_pdf_with_open_a_and_reads_the_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`open -a BUNDLE FILE` hands the file over as an Apple Event, never on the command
+    line; `--args` gives the self test its report, and `-W` waits for the app to quit."""
+    report = tmp_path / "finder.json"
+    bundle = tmp_path / "sci2audio.app"
+    commands: list[list[str]] = []
+    opened = good_report()
+    opened["page"] = {**opened["page"], "path": "/documents/0123456789abcdef"}  # type: ignore[dict-item]
+
+    def run(command: list[str], **kwargs: object) -> Ran:
+        commands.append(command)
+        report.write_text(json.dumps(opened), encoding="utf-8")
+        return Ran(0)
+
+    monkeypatch.setattr(smoke.subprocess, "run", run)
+    smoke.smoke_finder(bundle, report)
+    assert commands == [
+        [
+            "/usr/bin/open",
+            "-W",
+            "-a",
+            str(bundle),
+            str(smoke.PDF),
+            "--args",
+            "--selftest",
+            str(report),
+        ]
+    ]
+    opened["page"] = {**opened["page"], "path": "/"}  # type: ignore[dict-item]
+    with pytest.raises(smoke.Failed, match="not the opened file's page"):
+        smoke.smoke_finder(bundle, report)
+
+
+def test_the_start_check_ends_an_app_that_never_quits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ended: list[Path] = []
+
+    def hangs(command: list[str], **kwargs: object) -> Ran:
+        raise smoke.subprocess.TimeoutExpired(command, 3)
+
+    monkeypatch.setattr(smoke.subprocess, "run", hangs)
+    monkeypatch.setattr(smoke, "kill", ended.append)
+    with pytest.raises(smoke.Failed, match="the app did not quit within 3 s"):
+        smoke.smoke_finder(tmp_path / "sci2audio.app", tmp_path / "r.json", timeout=3)
+    assert ended == [tmp_path / "sci2audio.app"]
+
+
+def offered(bundle: Path, default: str = "/System/Applications/Preview.app") -> dict:
+    return {kind: {"apps": [default, str(bundle)], "default": default} for kind in TYPES}
+
+
+TYPES = (".pdf", ".epub", ".md", ".txt")
+
+
+def test_open_with_must_offer_the_app_for_each_type_and_never_as_the_default(
+    tmp_path: Path,
+) -> None:
+    bundle = tmp_path / "sci2audio.app"
+    assert smoke.open_with_problems(offered(bundle), bundle) == []
+    found = offered(bundle)
+    found[".md"]["apps"] = ["/System/Applications/TextEdit.app"]
+    found[".txt"]["default"] = str(bundle)
+    found.pop(".epub")
+    assert smoke.open_with_problems(found, bundle) == [
+        "Open with does not offer sci2audio for .epub files",
+        "Open with does not offer sci2audio for .md files",
+        "sci2audio became the default app for .txt files",
+    ]
+
+
+def test_the_open_with_check_asks_launch_services_for_a_file_of_each_type(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bundle = tmp_path / "sci2audio.app"
+    asked: list[list[str]] = []
+
+    def run(command: list[str], **kwargs: object) -> Any:
+        asked.append(command)
+        files = command[5:]
+        assert sorted(Path(file).suffix for file in files) == sorted(TYPES)
+        assert all(Path(file).is_file() for file in files)
+        answer = {file: offered(bundle)[Path(file).suffix] for file in files}
+        return subprocess.CompletedProcess(command, 0, stdout=json.dumps(answer))
+
+    monkeypatch.setattr(smoke.subprocess, "run", run)
+    smoke.smoke_open_with(bundle, timeout=1, poll=0.05)
+    (command,) = asked
+    assert command[:4] == ["/usr/bin/osascript", "-l", "JavaScript", "-e"]
+
+
+def test_the_open_with_check_fails_when_launch_services_never_offers_the_app(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bundle = tmp_path / "sci2audio.app"
+
+    def run(command: list[str], **kwargs: object) -> Any:
+        answer = {file: {"apps": [], "default": None} for file in command[5:]}
+        return subprocess.CompletedProcess(command, 0, stdout=json.dumps(answer))
+
+    monkeypatch.setattr(smoke.subprocess, "run", run)
+    with pytest.raises(
+        smoke.Failed, match=re.escape("Open with does not offer sci2audio for .pdf files")
+    ):
+        smoke.smoke_open_with(bundle, timeout=0.2, poll=0.05)
+
+
+def test_the_finder_check_runs_all_three(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    ran: list[str] = []
+    monkeypatch.setattr(smoke, "smoke_finder", lambda bundle, report: ran.append("start"))
+    monkeypatch.setattr(smoke, "smoke_finder_running", lambda bundle, log: ran.append("running"))
+    monkeypatch.setattr(smoke, "smoke_open_with", lambda bundle: ran.append("open with"))
+    bundle = tmp_path / "sci2audio.app"
+    assert smoke.main(["finder", str(bundle), str(tmp_path / "r.json")]) == 0
+    assert ran == ["start", "running", "open with"]
+
+
+def test_the_macos_smoke_test_hands_the_app_a_file_as_the_finder_does() -> None:
+    job = INSTALLERS[INSTALLERS.index("  smoke:") :]
+    step = job[job.index("The Finder hands the app a file") :]
+    step = step[: step.index("      - name:")]
+    assert "if: runner.os == 'macOS'" in step
+    assert "BUNDLE: ${{ steps.installed.outputs.bundle }}" in step
+    assert 'installer_smoke.py finder "$BUNDLE" "$WORK/finder.json"' in step
+    # after the first start, which Finder makes as after a person's install
+    assert job.index("installer_smoke.py launch") < job.index("installer_smoke.py finder")
+
+
 # ---- the workflows ------------------------------------------------------------------------
 
 
@@ -2068,6 +2313,13 @@ def test_the_open_with_lines_the_smoke_test_reads_are_the_apps_own() -> None:
     assert smoke.HANDED_LINE == window.HANDED
     source = Path(window.__file__).read_text(encoding="utf-8")
     assert f'log.info("{smoke.OPENED_LINE}")' in source
+
+
+def test_the_apple_event_line_the_smoke_test_reads_is_the_apps_own() -> None:
+    from sci2audio.web import window
+
+    source = Path(window.__file__).read_text(encoding="utf-8")
+    assert f'log.info("{smoke.APPLE_EVENT_LINE}")' in source
 
 
 def test_the_uninstall_check_looks_for_open_with_entries_left_behind() -> None:
