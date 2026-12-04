@@ -16,7 +16,10 @@ Order of checks for every HTTP request:
 4. `/start?token=…` trades the token for the cookie and redirects to `/`. From the start
    page it answers with a page that goes on to `/` itself: after a redirect the request
    would stay cross-site, and the browser would not send the Strict cookie with it.
-5. Every other path needs the token: the cookie or `Authorization: Bearer <token>`,
+5. `/instance` and what is under it (#641) need the token in the running app's lock as
+   `Authorization: Bearer`, else 401; no cookie and no other token opens them, and that
+   token opens nothing else. A second start of sci2audio asks there, never a page.
+6. Every other path needs the token: the cookie or `Authorization: Bearer <token>`,
    else 401. A cookie-authenticated request that is not GET or HEAD must carry a
    matching `Origin` (browsers always send one there), else 403.
 
@@ -34,7 +37,7 @@ from urllib.parse import parse_qs
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from sci2audio.web.config import ServerConfig
+from sci2audio.web.config import INSTANCE_PATH, ServerConfig
 from sci2audio.web.i18n import COOKIE, language_from, strings
 
 SAFE_METHODS = frozenset({"GET", "HEAD"})
@@ -187,7 +190,12 @@ class LocalOnly:
             return self._start(scope, method, step=from_start_page)
         authorization = _one(headers, "authorization") or ""
         scheme, _, bearer = authorization.partition(" ")
-        if scheme.lower() == "bearer" and _same(bearer.strip(), config.token):
+        given = bearer.strip() if scheme.lower() == "bearer" else None
+        if path == INSTANCE_PATH or path.startswith(INSTANCE_PATH + "/"):
+            if config.instance is not None and _same(given, config.instance):
+                return None
+            return _error(401, "no-token", "only a second start of sci2audio may ask this")
+        if _same(given, config.token):
             return None
         if any(_same(value, config.token) for value in _cookies(headers, config.cookie_name)):
             if method not in SAFE_METHODS and origin is None:

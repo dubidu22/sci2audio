@@ -25,6 +25,9 @@ TOKEN_BYTES = 32  # 256 bits (D-193)
 # (Linux, or no window engine): it opens the browser, has a Quit item in the rail and stops
 # by itself when nothing has asked for anything for a while.
 LAUNCHES = frozenset({"terminal", "window", "browser"})
+# Where a second start asks the running sci2audio who it is and to show itself (#641); the
+# routes are in `instance.py`, and `security.py` opens them to the lock's token alone.
+INSTANCE_PATH = "/instance"
 
 
 def new_token() -> str:
@@ -98,6 +101,9 @@ class ServerConfig:
     # where they are until they could be moved; None: there are none (the tests' default)
     legacy_root: Path | None = None
     launched_as: str = "terminal"  # one of LAUNCHES
+    # the token in the running app's lock (#641), which a second start asks with; None: this
+    # server holds no lock (`sci2audio listen`) and answers no such question
+    instance: str | None = None
 
     def __post_init__(self) -> None:
         if self.launched_as not in LAUNCHES:
@@ -106,6 +112,8 @@ class ServerConfig:
             )
         if len(self.token) < 32:
             raise ValueError("the start-up token must be at least 32 characters")
+        if self.instance is not None and len(self.instance) < 32:
+            raise ValueError("the lock's token must be at least 32 characters")
         if not 0 < self.port < 65536:
             raise ValueError(f"port must be between 1 and 65535, got {self.port}")
 
@@ -141,6 +149,7 @@ def server_config(
     token: str | None = None,
     outside: tuple[OutsideJob, ...] = (),
     launched_as: str = "terminal",
+    instance: str | None = None,
 ) -> ServerConfig:
     """The configuration of a server run with the default folders."""
     return ServerConfig(
@@ -153,4 +162,5 @@ def server_config(
         outside=outside,
         legacy_root=default_legacy_root(),
         launched_as=launched_as,
+        instance=instance,
     )

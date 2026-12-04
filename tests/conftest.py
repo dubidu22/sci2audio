@@ -193,6 +193,25 @@ def pytest_report_collectionfinish(config: pytest.Config, items: list[pytest.Ite
     return [f"{banner} (D-374, D-739):", *lines]
 
 
+# --- the running app's lock (#641) -----------------------------------------------------------
+# The app and `sci2audio ui` look for a running sci2audio in the user data folder and ask it
+# to show itself. No test may find the person's own running app there, or leave a lock behind.
+
+
+@pytest.fixture(autouse=True)
+def _no_real_app_lock(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sci2audio.app import instance
+
+    # a folder per test, made only when a test writes a lock
+    name = hashlib.sha256(request.node.nodeid.encode()).hexdigest()[:16]
+    path = tmp_path_factory.getbasetemp() / "app-lock" / name / instance.LOCK_NAME
+    monkeypatch.setattr(instance, "default_instance_file", lambda: path)
+
+
 # --- PDF reader processes (D-581) ----------------------------------------------------------
 # Every PDF is read in a child process, about 0.2 s each; the job, web and command-line tests
 # read the same few files hundreds of times. Each distinct file (its bytes, name and the
