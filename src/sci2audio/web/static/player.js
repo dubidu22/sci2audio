@@ -576,23 +576,6 @@ function readAlong() {
   // only on those flags and ticks (DESIGN.md, the Highlighter Rule).
   const KINDS = ["note", "quote", "card", "mark"]; // the dock's order
   const BOXED = ["note", "card"]; // the kinds that open a box for the person's text
-  // what a box says, by the kind it is for
-  const BOX_WORDS = {
-    note: () => ({
-      label: tr("capture.note_label"),
-      placeholder: tr("capture.note_placeholder"),
-      removing: tr("capture.removing"),
-      open: tr("capture.draft_open"),
-      edit: tr("capture.edit_note"),
-    }),
-    card: () => ({
-      label: tr("capture.card_label"),
-      placeholder: tr("capture.card_placeholder"),
-      removing: tr("capture.removing_card"),
-      open: tr("capture.draft_open_card"),
-      edit: tr("capture.edit_card"),
-    }),
-  };
   const captureButtons = Object.fromEntries(KINDS.map((kind) => [kind, document.getElementById(`capture-${kind}`)]));
   const captureList = document.getElementById("capture-list");
   const capturesTab = document.getElementById("tab-captures");
@@ -614,9 +597,7 @@ function readAlong() {
   const sounding = document.getElementById("listen")?.dataset.sounds === "on"; // Settings (#397)
   const CAPTURE_BACK = 1.2; // seconds into a sentence in which a key takes the one that just ended
   const TOAST_FOR = 60000; // ms the toast's Undo stays
-  const NOTE_LIMIT = 4000;
   const TONES = { note: 660, quote: 880, card: 770, mark: 990 }; // Hz, as the design's prototype
-  const MOD = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘" : tr("capture.ctrl");
   let captures = data.captures || []; // {id, type, sentence, text, chunk, state}, in reading order
   let undo = null; // what the toast's Undo does
   let toastTimer = 0;
@@ -832,7 +813,7 @@ function readAlong() {
     if (!box) return false;
     showCaptures?.();
     box.focus();
-    say(BOX_WORDS[box.dataset.kind]().open);
+    say(CAPTURE_BOX_WORDS[box.dataset.kind]().open);
     return true;
   }
 
@@ -1008,11 +989,7 @@ function readAlong() {
 
   // the open box of a note or card being removed: read-only, its live line saying so
   function holdBox(area, on) {
-    area.readOnly = on;
-    area.setAttribute("aria-busy", String(on));
-    const left = document.getElementById(`${area.id}-left`);
-    if (on && left) left.textContent = BOX_WORDS[area.dataset.kind]().removing;
-    if (!on) area.dispatchEvent(new Event("input")); // the count of what is left again
+    holdCaptureBox(area, on, CAPTURE_BOX_WORDS[area.dataset.kind]().removing);
   }
 
   // an icon of the page's sprite, small, as templates/_icons.html draws it
@@ -1078,7 +1055,7 @@ function readAlong() {
       actions.append(action(tr("capture.go_to"), () => playFrom(firstOf[capture.chunk], !audio.paused)));
     }
     if (BOXED.includes(capture.type)) {
-      const edit = action(BOX_WORDS[capture.type]().edit, () => openNote(capture.id));
+      const edit = action(CAPTURE_BOX_WORDS[capture.type]().edit, () => openNote(capture.id));
       edit.classList.add("cp-edit-box");
       actions.append(edit);
     }
@@ -1087,49 +1064,11 @@ function readAlong() {
     return item;
   }
 
-  // a note's box, or the box of a card's back: ⌘ or Ctrl+Enter saves, Esc cancels
+  // a note's box, or the box of a card's back, as on the Captures page (app.js), with the
+  // voice's pause said above it
   function noteBox(kind, value, key, save, cancel) {
-    const words = BOX_WORDS[kind]();
-    const box = made("div", "cp-edit");
-    const id = `${kind}-${key}`;
     const paused = made("p", "cp-paused", tr("capture.paused"));
-    const label = made("label", "", words.label);
-    label.htmlFor = id;
-    const area = made("textarea");
-    area.id = id;
-    area.dataset.kind = kind;
-    area.rows = 4;
-    area.maxLength = NOTE_LIMIT;
-    area.placeholder = words.placeholder;
-    area.value = value;
-    const hint = made("p", "hint cp-hint", tr("capture.save_hint", { mod: MOD }));
-    hint.id = `${id}-hint`;
-    const left = made("p", "hint cp-left");
-    left.id = `${id}-left`;
-    left.setAttribute("aria-live", "polite");
-    area.setAttribute("aria-describedby", `${hint.id} ${left.id}`);
-    const count = () => {
-      const rest = NOTE_LIMIT - area.value.length;
-      left.textContent = rest <= 400 ? tr("capture.note_left", { n: rest }) : "";
-    };
-    area.addEventListener("input", count);
-    count();
-    area.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-        event.preventDefault();
-        save(area.value);
-      } else if (event.key === "Escape") {
-        event.preventDefault(); // the panel stays open, and Focus is not left
-        event.stopPropagation();
-        cancel();
-      }
-    });
-    const buttons = made("p", "buttons");
-    const saveButton = action(tr("capture.save"), () => save(area.value));
-    saveButton.classList.replace("quiet", "primary");
-    buttons.append(saveButton, action(tr("capture.cancel"), cancel));
-    box.append(paused, label, area, hint, left, buttons);
-    return box;
+    return captureBox(kind, value, key, { save, cancel, saving: tr("capture.save"), before: [paused] });
   }
 
   function drawComposer() {
