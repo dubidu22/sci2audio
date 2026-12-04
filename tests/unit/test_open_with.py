@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 import urllib.parse
@@ -494,3 +495,22 @@ def test_a_second_start_without_a_window_hands_its_files_over_too(
     assert len(shown) == 1
     assert ui["served"] == []
     assert "sci2audio is already running: it was handed the files" in log_text(folders)
+
+
+# ---- why a second start got no answer (#640, seen on the Windows installers' smoke test) ---------
+
+
+def test_a_second_start_logs_why_the_app_the_lock_names_did_not_answer(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In the app's start-up log (a child of its logger), never with the token."""
+    monkeypatch.setattr(launch, "SHUTDOWN_WAIT", 0.5)
+    caplog.set_level(logging.INFO, logger="sci2audio.app")
+    assert not instance.ask(Instance(closed_port(), os.getpid(), TOKEN), show=True)
+    with running(tmp_path, token="w" * 43) as server:
+        assert not instance.ask(Instance(server.state.config.port, os.getpid(), TOKEN), show=True)
+    reasons = [r.getMessage() for r in caplog.records if r.name == "sci2audio.app.second-start"]
+    assert len(reasons) == 2
+    assert reasons[0].startswith("the app the lock names did not answer: ConnectionRefusedError")
+    assert reasons[1] == "the app the lock names did not answer: it answered 401"
+    assert all(TOKEN not in reason for reason in reasons)

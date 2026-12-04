@@ -60,6 +60,8 @@ ASK_AGAIN = 0.5  # seconds between two questions to an app that is still startin
 GUARD_WAIT = STARTING + 15  # seconds for another start that is looking at the lock
 
 logger = logging.getLogger(__name__)
+# a child of the app's logger, so the app's start-up log (`window.open_log`) has these lines
+notes = logging.getLogger("sci2audio.app.second-start")
 # not in the API document: these are no routes for programs or pages (as the pages are not)
 router = APIRouter(include_in_schema=False)
 State = Annotated[ServerState, state_of]
@@ -153,17 +155,26 @@ def ask(instance: Instance, *, show: bool) -> bool:
         connection.request("GET", INSTANCE_PATH, headers=headers)
         answer = connection.getresponse()
         body = answer.read()
-        if answer.status != 200 or json.loads(body).get("app") != APP:
-            return False
+        if answer.status != 200:
+            return _no_answer(f"it answered {answer.status}")
+        if json.loads(body).get("app") != APP:
+            return _no_answer("another program answered")
         if show:
             _let_come_forward(instance.pid)
             connection.request("POST", SHOW_PATH, headers=headers)
             connection.getresponse().read()  # shown or not, it is running
         return True
-    except (OSError, http.client.HTTPException, ValueError, AttributeError):
-        return False
+    except (OSError, http.client.HTTPException, ValueError, AttributeError) as error:
+        return _no_answer(f"{type(error).__name__}: {error}")
     finally:
         connection.close()
+
+
+def _no_answer(reason: str) -> bool:
+    """Why the question went unanswered, for the app's start-up log (the app's logger takes
+    its children's lines; elsewhere nobody shows them): never the token, never a file."""
+    notes.info("the app the lock names did not answer: %s", reason)
+    return False
 
 
 def hand_over(instance: Instance, files: Sequence[Path]) -> list[Problem]:
