@@ -540,7 +540,8 @@ def build_view(
     for block, target in sorted(moved.items()):
         moved_into.setdefault(target, []).append(block)
     levels = _heading_levels(document)
-    pages = _page_starts(document, moved.keys())
+    boxed = {n for n in notices if document.blocks[n].is_placeholder and by_block.get(n)}
+    pages, inside = _printed_pages(document, moved.keys(), boxed)
     catalog = Catalog(document, pictures, embedded) if figures else None
     code_lines = _code_lines(document)
     code_pages = _code_pages(document, code_lines)
@@ -578,6 +579,7 @@ def build_view(
                     marks.get(shown_here, ()),
                     firsts,
                     leaders,
+                    inside.get(shown_here, ()),
                 )
                 view.heading = levels.get(shown_here, 0) if shown_here == number else 0
                 view.page = pages.get(shown_here, "")
@@ -723,24 +725,40 @@ def _parts(
     end: int,
     joined: frozenset[int],
     marks: Sequence[tuple[int, int, str, str]],
+    pages: Sequence[tuple[int, str]] = (),
 ) -> tuple[Part, ...]:
-    """Characters `start` to `end` of a block's text split at the marks they overlap; ()
-    when they overlap none. The parts' texts join up to `shown(text, start, end, joined)`."""
-    parts: list[Part] = []
+    """Characters `start` to `end` of a block's text split at the marks they overlap and
+    the `pages` (character, label) that start in them, each a part of its own with no text
+    ("page", its label as `said`); () when they hold neither. The parts' texts join up to
+    `shown(text, start, end, joined)`. A page that starts inside a marked stretch is put
+    before it, so the stretch stays one."""
+    stretches: list[tuple[int, int, str, str]] = []
     position = start
     for low, high, mark, said in marks:
         low, high = max(low, start), min(high, end)
         if low >= high:
             continue
         if low > position:
-            parts.append(Part(shown(text, position, low, joined)))
-        parts.append(Part(shown(text, low, high, joined), mark, said))
+            stretches.append((position, low, "", ""))
+        stretches.append((low, high, mark, said))
         position = high
-    if not parts:
+    here = [(at, label) for at, label in pages if start <= at < end]
+    if not stretches and not here:
         return ()
     if position < end:
-        parts.append(Part(shown(text, position, end, joined)))
-    return tuple(p for p in parts if p.text)
+        stretches.append((position, end, "", ""))
+    parts: list[Part] = []
+    for low, high, mark, said in stretches:
+        cut = low
+        for at, label in here:
+            if not low <= at < high:
+                continue
+            if not mark and at > cut:
+                parts.append(Part(shown(text, cut, at, joined)))
+                cut = at
+            parts.append(Part("", "page", label))
+        parts.append(Part(shown(text, cut, high, joined), mark, said))
+    return tuple(p for p in parts if p.text or p.mark == "page")
 
 
 def _heard_moves(run: StepRun, readalong: ReadAlong) -> dict[int, int]:
@@ -819,6 +837,45 @@ def _heading_levels(document: Document) -> dict[int, int]:
         if block.kind is BlockKind.HEADING and number not in levels:
             levels[number] = min(inside.get(number, 1) + 2, 6)
     return levels
+
+
+def _printed_pages(
+    document: Document, moved: Collection[int], boxed: Collection[int]
+) -> tuple[dict[int, str], dict[int, tuple[tuple[int, str], ...]]]:
+    """The printed pages the page marks: the block before which each starts, and the
+    pages that start inside a block, at their characters. Where the file marks where its
+    printed pages start (an EPUB's page markers, #135, #1718), those, else every page of the
+    file at its first block (`_page_starts`)."""
+    starts = document.page_starts()
+    if not starts:
+        return _page_starts(document, moved), {}
+    blocks = document.blocks
+
+    def shown_here(number: int) -> bool:
+        block = blocks[number]
+        return block.kind is not BlockKind.FURNITURE and bool(block.parts) and number not in moved
+
+    before: dict[int, str] = {}
+    inside: dict[int, dict[int, str]] = {}
+    for start in starts:  # in reading order: of two at one place, the later one is kept
+        number, offset = start.block, start.offset
+        if (
+            not shown_here(number)
+            or offset >= len(blocks[number].text)
+            or (offset and number in boxed)
+        ):
+            # nothing of the page is shown in this block (furniture, a note shown where it
+            # is read, a notice box, the block's end): it starts with the next block shown
+            number, offset = number + 1, 0
+            while number < len(blocks) and not shown_here(number):
+                number += 1
+            if number == len(blocks):
+                continue
+        if offset:
+            inside.setdefault(number, {})[offset] = start.label
+        else:
+            before[number] = start.label
+    return before, {number: tuple(sorted(at.items())) for number, at in inside.items()}
 
 
 def _page_starts(document: Document, moved: Collection[int] = ()) -> dict[int, str]:
@@ -1086,6 +1143,7 @@ def _block_view(
     marks: Sequence[tuple[int, int, str, str]] = (),
     firsts: Sequence[int] = (),
     leaders: frozenset[int] = frozenset(),
+    pages: Sequence[tuple[int, str]] = (),  # the printed pages that start inside it
 ) -> BlockView:
     block = document.blocks[number]
     view = BlockView(number, str(block.kind))
@@ -1129,21 +1187,25 @@ def _block_view(
             first, start, index = sentence
             del view.pieces[index:]
             element_of[n] = last_element
-            view.pieces.append(_piece(text, start, span.end, joined, marks, last_element, first))
+            view.pieces.append(
+                _piece(text, start, span.end, joined, marks, last_element, first, pages)
+            )
             position = span.end
             continue
         if span.start > position:
-            view.pieces.append(_piece(text, position, span.start, joined, marks))
+            view.pieces.append(_piece(text, position, span.start, joined, marks, pages=pages))
         last_element = f"s{n}"
         element_of[n] = last_element
         for early in (*waiting, *quiet, *leading):
             element_of[early] = last_element
         waiting, quiet, leading = [], [], []
         sentence = (n, span.start, len(view.pieces))
-        view.pieces.append(_piece(text, span.start, span.end, joined, marks, last_element, n))
+        view.pieces.append(
+            _piece(text, span.start, span.end, joined, marks, last_element, n, pages)
+        )
         position = span.end
     if position < len(text):
-        view.pieces.append(_piece(text, position, len(text), joined, marks))
+        view.pieces.append(_piece(text, position, len(text), joined, marks, pages=pages))
     for early in waiting:  # the block has no sentence: the block is what they read
         element_of[early] = f"b{number}"
     if not view.read and any(element_of[n] == f"b{number}" for n in chunk_numbers):
@@ -1178,8 +1240,9 @@ def _piece(
     marks: Sequence[tuple[int, int, str, str]],
     element: str | None = None,
     chunk: int | None = None,
+    pages: Sequence[tuple[int, str]] = (),
 ) -> Piece:
-    parts = _parts(text, start, end, joined, marks) if marks else ()
+    parts = _parts(text, start, end, joined, marks, pages) if marks or pages else ()
     return Piece(shown(text, start, end, joined), element, chunk, parts)
 
 

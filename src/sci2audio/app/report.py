@@ -16,6 +16,7 @@ import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any
 
 from sci2audio import __version__
@@ -33,7 +34,16 @@ from sci2audio.app.readability import (
     warning,
 )
 from sci2audio.app.script import ScriptResult
-from sci2audio.core import Document, EditKind, LanguageGuess, LanguageSource, Source, Span
+from sci2audio.core import (
+    Document,
+    EditKind,
+    LanguageGuess,
+    LanguageSource,
+    PageStart,
+    Source,
+    Span,
+    printed_page_at,
+)
 from sci2audio.textprep import PAUSE_MARK, Category, Doubt, Outcome, PluginInfo, Status
 
 FORMAT = "sci2audio-report"
@@ -719,10 +729,20 @@ class Pages:
         self.document = document
         self.items = {item: page.number for item, (page, _) in document.content.items().items()}
 
+    @cached_property
+    def starts(self) -> tuple[PageStart, ...]:
+        return self.document.page_starts()
+
     def where(self, span: Span) -> Where:
+        """A file that marks where its printed pages start (an EPUB's page markers) names the
+        printed page by them, as a capture's citation does (#135, #1718): a spine document's
+        label says nothing about the printed book."""
         part = self.document.blocks[span.block].part_at(span.start)
         page = self.items[part.item] if part else None
-        printed = self.document.page_label(page) if page is not None else ""
+        if self.starts:
+            printed = printed_page_at(self.starts, span.block, span.start)
+        else:
+            printed = self.document.page_label(page) if page is not None else ""
         return Where(span, page, printed)
 
     def first_page(self, chapter: Chapter) -> int | None:
