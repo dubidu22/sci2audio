@@ -123,6 +123,14 @@ Release checksums as published on npm: `@fontsource/atkinson-hyperlegible@5.3.0`
 
 Carlito is under the SIL Open Font License 1.1: its drawings are output made from the font, not the font or a modified version of it, so the OFL's conditions for the font itself (shipping the licence beside it, the Reserved Font Name) do not apply to the data file (D-789); the row above names the font and its licence all the same.
 
+## Data written for sci2audio (no third-party content)
+
+Listed so the licence of shipped data is named in one place; nothing here is copied from another list or source.
+
+| Data | Licence | Notes |
+|---|---|---|
+| The acronyms step's pronunciation lists, `src/sci2audio/textprep/data/en/acronyms.toml` and `de/acronyms.toml` (#1704) | GPL-3.0-or-later, as sci2audio | Written by the project: which acronyms are said as words and with what spelling ("BERT" as "Bert"), and which defined terms are spelled ("WEIRD"). They hold no meanings (D-573). Each entry was measured with the voices' own front ends and is pinned by a nightly test |
+
 ## Models and voices (downloaded on first use, never bundled)
 
 Fetched only when the user starts the voice download (`sci2audio.voices.download_voice_files`), pinned by revision and sha256; the licences are shown before the download (VA-03).

@@ -54,6 +54,7 @@ from sci2audio.textprep.readings import Reading, inline_code_in, read_in_place, 
 from sci2audio.textprep.references import listed_blocks
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import sentence_starts
+from sci2audio.textprep.wordlists import acronym_list
 
 # words a long form may hold that give the short form no letter, by language
 SMALL_WORDS = {
@@ -117,6 +118,11 @@ _GENITIVE_BEFORE = frozenset({
 # article and its noun ("des alten DNS")
 _DECLINED = re.compile(r"[a-zäöüß]+(?:e|en|em|er|es)")
 _SHORT_LENGTH = range(2, 11)
+# a listed short form as a word of its own: glued to no letter, digit, slash or at sign, and
+# to no full stop inside a name after it ("BERT.py"), maybe with a plural "s"; a hyphen, an
+# apostrophe or a full stop may stand before it (a removed citation may leave "e.g.BERT")
+_ALONE_BEFORE = r"\w/\\@"
+_ALONE_AFTER = r"(?![\w/\\@]|\.\w)"
 _WINDOW = 400  # characters before a bracket in which its long form is looked for
 
 
@@ -354,27 +360,28 @@ class AcronymStep(TextStep):
                 if found.start in starts:
                     opening.add((view.index, found.bracket))
         firsts = _firsts(defined)
-        if not firsts:
-            # no use to say in full: the bridges alone, which need no long form
-            return [
-                edit
-                for view in views
-                if "(" in view.block.text
-                for edit in view.edits(lambda read, at=view.index: _found(at, read, language, ()))
+        shorts = frozenset(found.short for _, found in defined)
+        terms: list[_Term] = []
+        if firsts:
+            blocks = document.blocks
+            wanted = [
+                (blocks[block], blocks[block].text[slice(*printed[block, found.bracket])])
+                for block, found in firsts
             ]
-        blocks = document.blocks
-        wanted = [
-            (blocks[block], blocks[block].text[slice(*printed[block, found.bracket])])
-            for block, found in firsts
-        ]
-        said = read_in_place(document, context, wanted, without=self.id)
-        terms = [
-            _term(found, _inside_a_sentence(long, (block, found.bracket) in opening), language)
-            for (block, found), long in zip(firsts, said, strict=True)
-        ]
+            said = read_in_place(document, context, wanted, without=self.id)
+            terms = [
+                _term(found, _inside_a_sentence(long, (block, found.bracket) in opening), language)
+                for (block, found), long in zip(firsts, said, strict=True)
+            ]
+        listed = acronym_list(language)
+        respelled = [*listed.said, *(short for short in listed.spelled if short in shorts)]
         edits = []
         for view in views:
-            edits += view.edits(lambda read, at=view.index: _found(at, read, language, terms))
+            text = view.block.text
+            if terms or "(" in text or any(short in text for short in respelled):
+                edits += view.edits(
+                    lambda read, at=view.index: _found(at, read, language, terms, shorts)
+                )
         return edits
 
 
@@ -401,8 +408,11 @@ def _firsts(defined: Sequence[tuple[int, Definition]]) -> list[tuple[int, Defini
 
 
 def _term(found: Definition, long: str, language: str) -> _Term:
-    """The term a definition makes, its long form as said. German: only a long form of one
-    word, defined in the singular, is said, where no ending can change (spec decision 11)."""
+    """The term a definition makes, its long form as said, with an acronym of the list's
+    [said] table in it said as a word, as it is where it is printed. German: only a long form
+    of one word, defined in the singular, is said, where no ending can change (spec decision
+    11)."""
+    long = _listed(long, language)
     if language == "de":
         one_word = not found.plural and len(long.split()) == 1
         return _Term(found.short, long if one_word else None, None)
@@ -411,15 +421,23 @@ def _term(found: Definition, long: str, language: str) -> _Term:
     return _Term(found.short, long, _plural(long))
 
 
-def _found(index: int, text: str, language: str, terms: Sequence[_Term] | None) -> Iterator[Edit]:
+def _found(
+    index: int,
+    text: str,
+    language: str,
+    terms: Sequence[_Term] | None,
+    defined: frozenset[str] | None = None,
+) -> Iterator[Edit]:
     """The step's one finder: its edits in one block's text, in text order. `terms` gives
-    each term said in full, its long form as said; None for a text that stands alone, whose
-    own definitions say."""
+    each term said in full, its long form as said, and `defined` every short form the paper
+    defines; None for a text that stands alone, whose own definitions say."""
     language = language.split("-", 1)[0].lower()
     bridge = BRIDGES.get(language)
     if bridge is None:
         return
     definitions = find_definitions(text, language) if "(" in text else []
+    if defined is None:
+        defined = frozenset(found.short for found in definitions)
     if terms is None:
         opening = sentence_starts(text, language) if definitions else frozenset()
         terms = [
@@ -433,14 +451,17 @@ def _found(index: int, text: str, language: str, terms: Sequence[_Term] | None) 
         following = text[found.end :].lstrip()[:1]
         comma = "" if not following or following in _NO_COMMA_BEFORE else ","
         form = text[slice(*found.short_span)]
+        short = _said_form(form, language, defined=True)
         if found.short_first:
             said = SHORT_FIRST_BRIDGES[language]
             long = text[found.inside : found.rest]
-            reason = f'the definition "{form} ({long})" is read "{form}{said}{long}"'
+            reason = f'the definition "{form} ({long})" is read "{short or form}{said}{long}"'
+            if short is not None:
+                edits.append(_replace(index, found.start, found.bracket, short, reason))
             edits.append(_replace(index, found.bracket, found.inside, said, reason))
             taken += [(found.start, found.inside), (found.end - 1, found.end)]
         else:
-            said = bridge.format(short=form)
+            said = bridge.format(short=short or form)
             reason = f'the definition "({form})" is read "{said}"'
             taken.append((found.bracket, found.rest))
             if found.rest == found.end - 1:
@@ -473,7 +494,89 @@ def _found(index: int, text: str, language: str, terms: Sequence[_Term] | None) 
             reason = f'"{use.group()}" is said in full, as the paper defines it: "{long}"'
             edits.append(_replace(index, start, end, said, reason))
             taken.append((start, end))
+    # what is still said short, as the list says it: a [said] acronym wherever it stands, a
+    # [spelled] one where the paper defines it
+    listed = acronym_list(language)
+    for short in [*listed.said, *(short for short in listed.spelled if short in defined)]:
+        if short not in text:
+            continue
+        for use in _alone(short).finditer(text):
+            start, end = use.span()
+            if any(low < end and start < high for low, high in taken):
+                continue
+            said = _said_form(use.group(), language, defined=True) or use.group()
+            edits.append(_replace(index, start, end, said, _said_reason(use.group(), said)))
+            taken.append((start, end))
     yield from sorted(edits, key=lambda edit: edit.span.start)
+
+
+def dotted(short: str) -> str:
+    """A short form said letter by letter, a dot between its letters ("W.E.I.R.D"): both
+    voices spell it (measured, #1704). No dot after the last letter, so none is doubled
+    before a printed full stop and none is taken for a sentence's end."""
+    return ".".join(short)
+
+
+def said_short(short: str, language: str, defined: bool) -> str | None:
+    """How a short form without a plural "s" is said where it is said short, as the list
+    says it: a [said] acronym as its word ("BERT" as "Bert"); a [spelled] one with dots, where
+    the paper defines it (`defined`); None for as printed."""
+    listed = acronym_list(language)
+    if short in listed.said:
+        return listed.said[short]
+    if defined and short in listed.spelled:
+        return dotted(short)
+    return None
+
+
+def _said_form(form: str, language: str, defined: bool) -> str | None:
+    """`said_short` of a printed form that may carry a plural "s". English says an "s"
+    glued to a dotted form's last letter as the letter S (measured), so it becomes "'s"
+    there, which it says as the ending; German says a plural "s" after letters as the letter
+    S in "PCs" too, so it stays."""
+    short = _singular_short(form)
+    said = said_short(short, language, defined)
+    if said is None or form == short:
+        return said
+    dots = language.split("-", 1)[0].lower() == "en" and said == dotted(short)
+    return said + ("'s" if dots else form[len(short) :])
+
+
+def _said_reason(form: str, said: str) -> str:
+    if said.startswith(dotted(_singular_short(form))):
+        return f'"{form}" is said letter by letter, "{said}": the voice would say it as a word'
+    return f'"{form}" is said "{said}", as researchers say it'
+
+
+@cache
+def _alone(short: str) -> re.Pattern[str]:
+    """A listed short form as a word of its own, maybe with a plural "s"."""
+    return re.compile(rf"(?<![{_ALONE_BEFORE}]){re.escape(short)}s?{_ALONE_AFTER}")
+
+
+def _listed(text: str, language: str) -> str:
+    """`text` with each [said] acronym of the list said as its word."""
+    for short in acronym_list(language).said:
+        if short in text:
+            text = _alone(short).sub(
+                lambda match: _said_form(match.group(), language, False) or match.group(), text
+            )
+    return text
+
+
+def said_when_kept_short(text: str, edit: Edit, language: str) -> Edit | None:
+    """For an edit of this step that says a use in full and is kept short, read as printed:
+    the edit that says its short form as the list's [said] table does ("BERT" as "Bert"),
+    over the short form alone, or None where the printed form is what is said."""
+    start, end = edit.span.start, edit.span.end
+    printed = text[start:end]
+    article = _ARTICLE_AT_START.match(printed)
+    offset = start + (article.end() if article else 0)
+    form = text[offset:end].rstrip(_HYPHENS)
+    said = _said_form(form, language, defined=False)
+    if said is None:
+        return None
+    return _replace(edit.span.block, offset, offset + len(form), said, _said_reason(form, said))
 
 
 def _use(short: str) -> re.Pattern[str]:
@@ -646,6 +749,8 @@ def heard(text: str, edit: Edit, language: str) -> Heard | None:
         return None
     start, end = edit.span.start, edit.span.end
     printed = text[start:end]
+    if edit.replacement == _said_form(printed, language, defined=True):
+        return None  # a short form said as the list says it: no hearing of its long form
     if "(" in printed:
         held = re.search(rf"\(({_LETTER}+)", printed)
         if held is None:  # `ABBR (Long Form)`: the short form stands right before the bracket

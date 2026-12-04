@@ -1,0 +1,26 @@
+# English pronunciation list of the acronyms step (#346, #1704, folds in #296).
+# Written for sci2audio, GPL-3.0-or-later; no entry is copied from another list.
+#
+# It says how an acronym is pronounced, never what it means (D-573): a term the paper does
+# not define is read as printed, and its meaning is never said.
+#
+# [said]     acronyms researchers say as words that the English voice (misaki) spells, each
+#            with the spelling that makes the voice say it as a word. Used wherever the
+#            listed form is said short, defined or not: "BERT" is said "Bert".
+# [spelled]  forms the English voice says as ordinary words ("WEIRD" as "weird"). Used only
+#            for a term the paper defines: it is said with dots ("W.E.I.R.D") at its bridge
+#            and wherever a use cannot be said in full, and in full wherever it can.
+#
+# Each entry is measured with the voice's own front end, and pinned by a `slow` test
+# (tests/integration/test_voice_acronym_list.py): a [said] spelling is said as a word, the
+# printed form spelled; a [spelled] form is said as a word, its dotted form as letters.
+
+[said]
+BERT = "Bert"
+BLEU = "Bleu"
+GAN = "Gan"
+PRISMA = "Prisma"
+SHAP = "Shap"
+
+[spelled]
+forms = ["AIM", "SMART", "WEIRD"]
