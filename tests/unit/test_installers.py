@@ -1343,3 +1343,126 @@ def test_the_installers_workflow_keeps_its_lines_short() -> None:
     for number, line in enumerate(INSTALLERS.splitlines(), 1):
         if line.lstrip().startswith("#"):
             assert len(line) <= 100, f"installers.yml:{number}"
+
+
+# ---- the app started twice (#641) -----------------------------------------------------------
+
+TWICE = (
+    "09:00 INFO sci2audio 2.0.0 starting on darwin\n"
+    "09:01 INFO running in a window on http://127.0.0.1:6\n"
+    "09:02 INFO sci2audio 2.0.0 starting on darwin\n"
+    "09:02 INFO another start asked: the window was brought forward\n"
+    "09:02 INFO sci2audio is already running: it was asked to show itself\n"
+)
+
+
+def test_the_lines_the_smoke_test_reads_are_the_apps_own() -> None:
+    from sci2audio.web import window
+
+    assert smoke.ALREADY_LINE == window.ALREADY_RUNNING
+    source = Path(window.__file__).read_text(encoding="utf-8")
+    assert f'log.info("{smoke.FORWARD_LINE}")' in source
+    assert f'log.warning("{smoke.NOT_FORWARD_LINE}: %s"' in source
+    assert f'log.info("{smoke.START_LINE} on %s"' in source
+
+
+@pytest.mark.parametrize(
+    ("lines", "code", "problem"),
+    [
+        (TWICE, 0, None),
+        (TWICE, 1, "the second start ended with 1, not 0"),
+        (TWICE, None, "the second start did not end: it started a second app"),
+        (
+            TWICE.replace(smoke.ALREADY_LINE, "running in a window on http://127.0.0.1:7"),
+            0,
+            "2 apps started a window, not 1; "
+            "the second start did not log that sci2audio runs already",
+        ),
+        (
+            TWICE.replace(
+                f"INFO {smoke.FORWARD_LINE}",
+                f"WARNING {smoke.NOT_FORWARD_LINE}: COMError: gone",
+            ),
+            0,
+            "the running app could not bring its window forward",
+        ),
+        (
+            TWICE.replace(f"09:02 INFO {smoke.FORWARD_LINE}\n", ""),
+            0,
+            "the running app did not log that its window came forward",
+        ),
+    ],
+)
+def test_a_second_start_must_end_with_0_and_bring_the_first_forward(
+    lines: str, code: int | None, problem: str | None
+) -> None:
+    assert "; ".join(smoke.twice_problems(lines, code)) == (problem or "")
+
+
+class Started:
+    """An app the smoke test started and left running."""
+
+    def __init__(self, log: Path, lines: str) -> None:
+        with log.open("a", encoding="utf-8") as file:
+            file.write(lines)
+        self.returncode: int | None = None
+        self.ended = False
+
+    def poll(self) -> int | None:
+        return self.returncode
+
+    def terminate(self) -> None:
+        self.ended = True
+        self.returncode = -15
+
+    def wait(self, timeout: float) -> int | None:
+        return self.returncode
+
+
+def test_the_window_check_starts_the_app_twice_and_ends_the_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = tmp_path / "app.log"
+    log.write_text("08:00 INFO running in a window on http://127.0.0.1:5\n", encoding="utf-8")
+    first, second = TWICE.splitlines(keepends=True)[:2], TWICE.splitlines(keepends=True)[2:]
+    started: list[Started] = []
+
+    def popen(command: list[str], **kwargs: object) -> Started:
+        started.append(Started(log, "".join(first)))
+        return started[-1]
+
+    def run(command: list[str], **kwargs: object) -> Ran:
+        with log.open("a", encoding="utf-8") as file:
+            file.write("".join(lines))
+        return Ran(0)
+
+    monkeypatch.setattr(smoke.subprocess, "Popen", popen)
+    monkeypatch.setattr(smoke.subprocess, "run", run)
+    lines = second
+    smoke.smoke_twice_window(tmp_path / "sci2audio-app", log, timeout=5, poll=0.01)
+    assert started[0].ended  # never left running for the steps after it
+    # a second start that opened a window of its own: only the lines of this check count
+    lines = ["09:02 INFO running in a window on http://127.0.0.1:7\n"]
+    with pytest.raises(smoke.Failed, match="2 apps started a window, not 1"):
+        smoke.smoke_twice_window(tmp_path / "sci2audio-app", log, timeout=5, poll=0.01)
+    assert started[1].ended
+
+
+def test_the_second_page_the_app_opens_presses_quit_and_no_address_is_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = tmp_path / "twice.json"
+    visited: list[tuple[Path, str]] = []
+    monkeypatch.setattr(smoke, "stand_in", lambda report, url: visited.append((report, url)))
+    assert smoke.main(["again", str(report), "file:///run/start-1.html"]) == 0
+    assert visited == []
+    assert smoke.opened(report.with_suffix(".opened")) == 1
+    assert smoke.main(["again", str(report), "file:///run/start-2.html"]) == 0
+    assert visited == [(report, "file:///run/start-2.html")]
+    assert report.with_suffix(".opened").read_text(encoding="utf-8") == "opened\nopened\n"
+
+
+def test_the_smoke_test_finds_the_apps_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", "C:/Users/a/AppData/Local")
+    assert smoke.app_log("darwin") == smoke.MAC_LOG
+    assert smoke.app_log("win32") == Path("C:/Users/a/AppData/Local/sci2audio/Logs/app.log")
