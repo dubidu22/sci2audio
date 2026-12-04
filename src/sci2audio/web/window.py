@@ -176,10 +176,11 @@ def load_appkit(platform: str = sys.platform) -> Any | None:
 
 
 def on_main_thread(call: Callable[..., Any], *args: Any) -> None:
-    """Run an AppKit call on the main thread, as pywebview's Cocoa engine runs its own."""
-    from PyObjCTools import AppHelper  # pyright: ignore[reportMissingImports]
+    """Run an AppKit call on the main thread with the helper pywebview's Cocoa engine runs
+    its own with (PyObjC's AppHelper, which the engine brings: no dependency of our own)."""
+    from webview.platforms import cocoa  # pyright: ignore[reportMissingImports]
 
-    AppHelper.callAfter(call, *args)
+    cocoa.AppHelper.callAfter(call, *args)
 
 
 def watch_quit(finish: Callable[[], None]) -> None:
