@@ -17,7 +17,10 @@ from typing import Any
 
 import pytest
 from audio_fakes import FakeVoice
+from epub_maker import make_epub
 from pdf_maker import Text, make_pdf
+from test_epub_page_markers_golden import BACK as EPUB_BACK
+from test_epub_page_markers_golden import CHAPTER, FRONT
 from test_web_captures_api import capture, file_of, page_data, sentences
 from test_web_captures_page import page
 from test_web_player import make, work_of
@@ -184,7 +187,7 @@ def test_the_filters_choose_what_is_saved_and_one_document_names_the_file(
     unknown = export(client, folder, "ris", 404, document="f" * 16)
     assert unknown["error"] == "not-found"
     refused = client.post(URL, json={"format": "apkg", "folder": str(folder)})
-    assert refused.status_code == 422  # no Anki file (D-850)
+    assert refused.status_code == 422  # no .apkg: the Anki file is text (#1692)
 
 
 COPY = "/api/v1/captures/markdown"
@@ -290,6 +293,25 @@ def test_a_capture_answer_names_the_pdf_page_where_its_sentence_starts(
     text_data = page_data(client, text)
     answer = capture(client, text, "mark", sentences(text_data)[0], text_data["audiobook"])
     assert answer["page"] is None
+
+
+def test_an_epub_with_page_markers_names_the_printed_page_in_the_answer_and_the_file(
+    studied: dict[str, Any],
+) -> None:
+    """#135: the printed page as the file's page markers state it, in the toast's answer
+    and in a saved file alike."""
+    client, folder = studied["client"], studied["folder"]
+    book = make(client, make_epub(FRONT, CHAPTER, EPUB_BACK), "markers.epub")["doc"]["id"]
+    data = page_data(client, book)
+    first, last = sentences(data)[0], sentences(data)[-1]
+    assert capture(client, book, "mark", first, data["audiobook"])["page"] == "xi"
+    assert capture(client, book, "quote", last, data["audiobook"])["page"] == "4"
+    export(client, folder, "csv")
+    rows = rows_of(folder / "Captures.csv")
+    assert [row[:3] for row in rows if not row[0].endswith(".pdf")][1:] == [
+        ["markers.epub", "mark", "xi"],
+        ["markers.epub", "quote", "4"],
+    ]
 
 
 def test_a_yes_for_another_file_asks_again_only_when_the_new_file_is_there(
@@ -642,7 +664,7 @@ def test_an_unreadable_captures_file_is_left_out_and_left_as_it_is(
 # ---- the page ---------------------------------------------------------------------------
 
 
-def test_the_page_offers_the_two_files_each_with_its_folder(studied: dict[str, Any]) -> None:
+def test_the_page_offers_the_three_files_each_with_its_folder(studied: dict[str, Any]) -> None:
     client, config = studied["client"], studied["config"]
     root = page(client)
     aside = root.by_id("capture-export")
@@ -653,8 +675,9 @@ def test_the_page_offers_the_two_files_each_with_its_folder(studied: dict[str, A
     assert count.text == "Saves the 4 captures shown."
     targets = aside.all("target")
     # no Zotero (RIS) file while that export is on hold (#1050); the API still writes one
-    assert [t.attrs.get("data-format") for t in targets] == ["md", "csv"]
-    assert [t.one(tag="h3").text for t in targets] == ["Obsidian", "Table"]
+    # and the cards' file for Anki (#1692)
+    assert [t.attrs.get("data-format") for t in targets] == ["md", "csv", "anki"]
+    assert [t.one(tag="h3").text for t in targets] == ["Obsidian", "Table", "Anki"]
     for target in targets:
         form = target.attrs["data-format"]
         field = target.by_id(f"export-folder-{form}")
@@ -686,7 +709,7 @@ def test_the_export_in_german(studied: dict[str, Any]) -> None:
     aside = root.by_id("capture-export")
     assert aside is not None
     assert aside.one(tag="h2").text == "Als Dateien speichern"
-    assert [t.one(tag="h3").text for t in aside.all("target")] == ["Obsidian", "Tabelle"]
+    assert [t.one(tag="h3").text for t in aside.all("target")] == ["Obsidian", "Tabelle", "Anki"]
     state = aside.by_id("export-state-csv")
     assert state is not None
     assert state.text == "Noch nicht gespeichert"
@@ -993,3 +1016,122 @@ def test_the_page_says_how_save_as_saves(studied: dict[str, Any], elsewhere: Pat
     button = page(client).by_id("export-save-as-md")
     assert button is not None
     assert button.text == "Speichern unter …"
+
+
+# ---- cards (#1692) ---------------------------------------------------------------------------
+
+BACK = 'How often?\n"Twice",\tthe text says.'
+
+
+def with_card(work: Path) -> str:
+    """A card on the quote's sentence (page 2), written into the file as the C key will."""
+    data = file_of(work)
+    quote = next(c for c in data["captures"] if c["type"] == "quote")
+    data["captures"].append({**quote, "id": "00000000000000cd", "type": "card", "text": BACK})
+    data["version"] = 2
+    text = json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+    (work / CAPTURES).write_text(text, encoding="utf-8")
+    return str(quote["anchor"]["text"])
+
+
+def test_the_anki_file_holds_the_cards_alone_and_is_never_replaced_without_a_yes(
+    studied: dict[str, Any],
+) -> None:
+    client, folder, work, doc = (studied[k] for k in ("client", "folder", "work", "doc"))
+    front = with_card(work)
+    before = (work / CAPTURES).read_bytes()
+    saved = export(client, folder, "anki")
+    assert saved == {
+        "file": "Captures-anki.txt",
+        "folder": str(folder),
+        "path": str(folder / "Captures-anki.txt"),
+        "count": 1,
+    }
+    expected = (
+        "#separator:tab\n#html:false\n#tags column:3\n"
+        f'{front}\t"How often? ""Twice"", the text says."\tsci2audio sleep.pdf\n'
+    ).encode()
+    assert (folder / "Captures-anki.txt").read_bytes() == expected
+    # one document names the file; the type filter "card" shows the same cards
+    one = export(client, folder, "anki", document=doc, type="card")
+    assert (one["file"], one["count"]) == ("sleep.pdf-anki.txt", 1)
+    assert (folder / "sleep.pdf-anki.txt").read_bytes() == expected
+    # a file there is asked about, and replaced only for the yes to that file
+    (folder / "Captures-anki.txt").write_bytes(b"mine")
+    there = export(client, folder, "anki", 409)
+    assert (there["error"], there["file"]) == ("export-exists", "Captures-anki.txt")
+    assert (folder / "Captures-anki.txt").read_bytes() == b"mine"
+    other_yes = export(client, folder, "anki", 409, overwrite=True, file="Captures.csv")
+    assert other_yes["error"] == "export-exists"
+    assert (folder / "Captures-anki.txt").read_bytes() == b"mine"
+    export(client, folder, "anki", overwrite=True, file="Captures-anki.txt")
+    assert (folder / "Captures-anki.txt").read_bytes() == expected
+    assert sorted(p.name for p in folder.iterdir()) == ["Captures-anki.txt", "sleep.pdf-anki.txt"]
+    assert (work / CAPTURES).read_bytes() == before  # saving reads only
+
+
+def test_an_anki_file_of_no_card_is_not_saved(studied: dict[str, Any]) -> None:
+    client, folder, work, other = (studied[k] for k in ("client", "folder", "work", "other"))
+    assert export(client, folder, "anki", 422)["error"] == "export-empty"  # no card yet
+    with_card(work)
+    assert export(client, folder, "anki", 422, type="note")["error"] == "export-empty"
+    assert export(client, folder, "anki", 422, document=other)["error"] == "export-empty"
+    assert list(folder.iterdir()) == []
+
+
+def test_cards_in_the_markdown_and_csv_files_and_none_in_the_ris_file(
+    studied: dict[str, Any],
+) -> None:
+    client, folder, work, ids = (studied[k] for k in ("client", "folder", "work", "ids"))
+    doc = studied["doc"]
+    front = with_card(work)
+    first = sentence_of(work, ids["mark"])
+    assert export(client, folder, "md", document=doc)["count"] == 4
+    assert (folder / "sleep.pdf.md").read_text(encoding="utf-8") == (
+        f"# sleep.pdf\n\n## Note · p. 1\n\n> {first}\n\n=1+1, ask Sam.\n\n"
+        f"## Mark · p. 1\n\n> {first}\n\n## Quote · p. 2\n\n> {front}\n\n"
+        f'## Cards\n\n### Card · p. 2\n\n> {front}\n\nHow often?\n"Twice",\tthe text says.\n'
+    )
+    assert export(client, folder, "csv", document=doc)["count"] == 4
+    header, *rows = rows_of(folder / "sleep.pdf.csv")
+    assert header == ["document", "type", "page", "sentence", "text"]
+    # on one sentence the dock's order: the quote, then the card
+    assert [row[1] for row in rows] == ["note", "mark", "quote", "card"]
+    assert rows[3] == ["sleep.pdf", "card", "2", front, BACK]
+    ris = export(client, folder, "ris", document=doc)
+    assert ris["count"] == 3
+    text = (folder / "sleep.pdf.ris").read_text(encoding="utf-8")
+    assert "Card" not in text
+    assert "How often?" not in text
+    assert export(client, folder, "ris", 422, type="card")["error"] == "export-empty"
+    german = client.post(
+        URL,
+        json={"format": "md", "folder": str(folder), "type": "card"},
+        headers={"accept-language": "de"},
+    )
+    assert german.status_code == 201, german.text
+    assert (folder / "Fundstücke.md").read_text(encoding="utf-8") == (
+        f"# sleep.pdf\n\n## Lernkarten\n\n### Karte · S. 2\n\n> {front}\n\n"
+        'How often?\n"Twice",\tthe text says.\n'
+    )
+
+
+def test_the_anki_file_downloads_under_its_name_and_the_page_offers_it(
+    studied: dict[str, Any],
+) -> None:
+    client, work = studied["client"], studied["work"]
+    html = client.get("/captures").text
+    assert 'id="export-anki" data-format="anki" data-only="card"' in html
+    assert 'data-cards="0"' in html
+    assert "Save Anki file" in html
+    with_card(work)
+    assert 'data-cards="1"' in client.get("/captures").text
+    assert 'data-cards="0"' in client.get("/captures", params={"type": "note"}).text
+    assert 'data-cards="1"' in client.get("/captures", params={"type": "card"}).text
+    assert "Anki-Datei speichern" in client.get("/captures", headers={"accept-language": "de"}).text
+    got = client.get("/api/v1/captures/file", params={"format": "anki"})
+    assert got.status_code == 200, got.text
+    assert got.headers["content-type"] == "text/plain; charset=utf-8"
+    assert 'filename="Captures-anki.txt"' in got.headers["content-disposition"]
+    assert got.content.startswith(b"#separator:tab\n#html:false\n#tags column:3\n")
+    assert got.content.count(b"\n") == 4

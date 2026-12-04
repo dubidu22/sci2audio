@@ -18,6 +18,10 @@ from pathlib import Path
 import pytest
 from hypothesis import HealthCheck, settings
 
+# imported here, not in the lock fixture: the first test to ask for the app would pay its
+# import (0.4 s on a CI runner) inside the time limit (#1730)
+from sci2audio.app import instance
+
 pytest_plugins = ["pytester"]  # tests/unit/test_quarantine.py runs pytest on made-up tests
 
 settings.register_profile("dev", max_examples=50)
@@ -191,6 +195,23 @@ def pytest_report_collectionfinish(config: pytest.Config, items: list[pytest.Ite
         return []
     banner = f"{len(lines)} quarantined test(s), each to be fixed before the next release"
     return [f"{banner} (D-374, D-739):", *lines]
+
+
+# --- the running app's lock (#641) -----------------------------------------------------------
+# The app and `sci2audio ui` look for a running sci2audio in the user data folder and ask it
+# to show itself. No test may find the person's own running app there, or leave a lock behind.
+
+
+@pytest.fixture(autouse=True)
+def _no_real_app_lock(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # a folder per test, made only when a test writes a lock
+    name = hashlib.sha256(request.node.nodeid.encode()).hexdigest()[:16]
+    path = tmp_path_factory.getbasetemp() / "app-lock" / name / instance.LOCK_NAME
+    monkeypatch.setattr(instance, "default_instance_file", lambda: path)
 
 
 # --- PDF reader processes (D-581) ----------------------------------------------------------

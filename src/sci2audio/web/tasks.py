@@ -55,7 +55,9 @@ from sci2audio.app import (
 from sci2audio.app import UnsupportedFileError as AppUnsupportedFileError
 from sci2audio.app.audiobook import Bounds, Made, PlayerError, Position
 from sci2audio.app.chooser import DeciderSource
+from sci2audio.app.pictures import keep_pictures
 from sci2audio.app.report import document_language
+from sci2audio.core import Content
 from sci2audio.output import BookKind, Ffmpeg, book_subtitles
 from sci2audio.voices import (
     DownloadError,
@@ -125,6 +127,16 @@ class KeptVoice:
             release(engine)
 
 
+def _keep_embedded(document: StoredDocument, content: Content) -> None:
+    """Keep the pictures a Markdown file holds as `data:` addresses, for the player (#1121),
+    once a job has read the file; those beside an upload never came with it (#579). One
+    left out costs only itself and is named in the log: the interface has no place for it."""
+    for name, why in keep_pictures(
+        document.source, content, document.folder, beside=False
+    ).left_out:
+        logger.warning("the picture %r is left out of the player: %s", name, why)
+
+
 def script_work(
     runner: JobRunner, document: StoredDocument, settings: JobSettings
 ) -> Callable[[JobRecord], Sequence[Path]]:
@@ -139,6 +151,7 @@ def script_work(
         result = runner.run_script(
             document.source, own, document.folder, overwrite=True, progress=progress, pages=pages
         )
+        _keep_embedded(document, result.result.document.content)
         # what the library lists (#389); writing it never fails the job
         write_about(document.folder, about_of(result.result.run.document))
         return result.files.outputs
@@ -253,6 +266,10 @@ def audio_work(
             }
         )
         written = result.written
+        try:
+            _keep_embedded(document, load_document(document.folder).content)
+        except PlayerError as error:
+            logger.warning("could not keep the document's pictures: %s", error)
         try:
             # where the player finds the audiobook (D-295); the audiobook is complete
             # either way, and without the record the player looks in the saved and the

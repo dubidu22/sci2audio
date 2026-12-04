@@ -88,11 +88,11 @@
 <aside class="export" id="capture-export" aria-labelledby="export-title" data-save-as="{{ save_as }}">
   <h2 id="export-title">{{ t('export.title') }}</h2>
   <p class="hint">{{ t('export.hint') }}</p>
-  <p class="export-count" id="export-count" data-n="{{ export_count }}">{{ t('export.count', n=export_count) }}</p>
+  <p class="export-count" id="export-count" data-n="{{ export_count }}" data-cards="{{ export_cards }}">{{ t('export.count', n=export_count) }}</p>
   <p class="hint" id="export-folder-hint">{{ t('export.folder_hint') }}</p>
   <p class="hint" id="export-save-as-hint">{{ t('export.save_as_dialog') if save_as == 'dialog' else t('export.save_as_download') }}</p>
   {%- for target in export_targets %}
-  <section class="target" id="export-{{ target.id }}" data-format="{{ target.id }}" aria-labelledby="export-{{ target.id }}-name">
+  <section class="target" id="export-{{ target.id }}" data-format="{{ target.id }}"{% if target.only %} data-only="{{ target.only }}"{% endif %} aria-labelledby="export-{{ target.id }}-name">
     <h3 id="export-{{ target.id }}-name">{{ icon(target.icon) }}<span>{{ target.name }}</span></h3>
     <p class="target-text">{{ target.text }}</p>
     <label for="export-folder-{{ target.id }}" id="export-folder-{{ target.id }}-label">{{ t('export.folder') }}</label>

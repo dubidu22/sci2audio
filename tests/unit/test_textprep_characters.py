@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 from sci2audio.core import BlockKind, EditKind, Span, apply_edits
 from sci2audio.testing import check_text_step, make_document
 from sci2audio.textprep import StepContext, UnicodeStep, spoken_text
-from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN, _read_on
+from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN, _read_on, _variables
 
 EN = StepContext("en")
 STEP = UnicodeStep()
@@ -309,8 +309,12 @@ def test_the_step_keeps_the_contract_on_any_text(blocks: list[str]) -> None:
 @given(texts)
 def test_no_ligature_math_letter_soft_hyphen_or_invisible_character_is_left(text: str) -> None:
     spoken = read(text)
-    assert not set(spoken) & NOT_LEFT
-    assert "\U0001d6fc" not in spoken  # math alpha folded to the Greek letter
+    # a slanted letter after a number that the units step reads once plain is a variable,
+    # left as printed on both runs (#1087; "1𝑥" plain is "1 times" on a second run, #1730)
+    variables = {text[at] for at in _variables(text, "en")}
+    assert not set(spoken) & NOT_LEFT - variables
+    if "\U0001d6fc" not in variables:
+        assert "\U0001d6fc" not in spoken  # math alpha folded to the Greek letter
 
 
 @given(texts)
@@ -372,3 +376,53 @@ def test_an_apostrophe_accent_before_a_contraction_stays() -> None:
 )
 def test_reading_on_composes_accents_as_the_step_does(text: str, read_on: str) -> None:
     assert _read_on(text, 0) == read_on
+
+
+SLANTED_M = "\U0001d45a"  # MATHEMATICAL ITALIC SMALL M
+BOLD_M = "\U0001d426"  # MATHEMATICAL BOLD SMALL M: upright
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"where 2 {SLANTED_M} + 1 holds.",
+        f"a 3-{SLANTED_M} pole",
+        f"({SLANTED_M} is no unit, 5 {SLANTED_M} may be)",
+        f"it is 5 {SLANTED_M}² big",
+        "with 5 \U0001d441 samples",  # italic N
+        "is 5 \U0001d4c1 full",  # script l
+        "over 5 \U0001d6fa load",  # italic capital omega
+        "so 1\U0001d465 here",  # glued italic x: plain, a second run reads "times" (#1730)
+    ],
+)
+def test_a_slanted_letter_a_second_run_would_read_as_a_unit_stays_as_printed(text: str) -> None:
+    """#1087: slanted after a number it is a variable to the units step on every run; plain,
+    a second run would read a unit."""
+    document = make_document([(BlockKind.PARAGRAPH, text)])
+    spans = [(e.span.start, e.span.end) for e in STEP.find(document, EN)]
+    kept = max(at for at, char in enumerate(text) if char > "\U0001d3ff")
+    assert all(not start <= kept < end for start, end in spans)
+    assert read(text)[kept] == text[kept]
+    earlier = [at for at, char in enumerate(text[:kept]) if char > "\U0001d3ff"]
+    assert all(read(text)[at].isascii() for at in earlier)
+
+
+@pytest.mark.parametrize(
+    ("printed", "spoken"),
+    [
+        (f"speed {SLANTED_M} and 5 \U0001d467", "speed m and 5 z"),  # no number, no unit
+        (f"5 {BOLD_M} long", "5 m long"),  # upright: the units step reads it, here it is "m"
+        (f"5 {BOLD_M}/\U0001d460", "5 m/s"),  # further into a unit
+        (f"5 {SLANTED_M} \U0001d45b terms", f"5 {SLANTED_M} n terms"),
+        (f"5 kg {SLANTED_M}", "5 kg m"),  # after a unit, not a number
+        (f"5   {SLANTED_M}", "5 m"),  # too far from its number for a unit
+        (f"12{SLANTED_M}", "12m"),  # glued: no unit to the units step
+    ],
+)
+def test_every_other_maths_letter_is_still_read_plain(printed: str, spoken: str) -> None:
+    assert read(printed) == spoken
+
+
+def test_a_block_full_of_slanted_letters_is_read_once_and_keeps_them() -> None:
+    text = f"where 2 {SLANTED_M} + 1 holds. " * 2000
+    assert read(text) == text.strip()

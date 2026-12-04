@@ -496,6 +496,7 @@ def build_view(
     *,
     figures: bool = True,
     pictures: Path | None = None,
+    embedded: Path | None = None,
     run: StepRun | None = None,
     sentences: SentenceMap | None = None,
     answers: Answers | None = None,
@@ -510,7 +511,9 @@ def build_view(
     was made with: the server's runner's, plugins included (#666; tests pass others). With
     `figures`, a figure, table or formula read as its notice shows itself in its notice box
     (#293); a Markdown file's pictures only from `pictures`, the working folder of a
-    command-line job, where the command line kept them (#579). `run` is the settled run of
+    command-line job, where the command line kept them (#579), and the pictures it holds
+    itself from `embedded`, the working folder of either kind of job (#1121). `run` is the
+    settled run of
     `steps` with the record's categories, when the caller kept one (`StepRuns`, #443); else
     it is made here, with the stored `answers` the audiobook's script took, if any (#1660).
     `sentences` is the document's sentence map in this audiobook, when the caller places
@@ -538,7 +541,7 @@ def build_view(
         moved_into.setdefault(target, []).append(block)
     levels = _heading_levels(document)
     pages = _page_starts(document, moved.keys())
-    catalog = Catalog(document, pictures) if figures else None
+    catalog = Catalog(document, pictures, embedded) if figures else None
     code_lines = _code_lines(document)
     code_pages = _code_pages(document, code_lines)
 
@@ -1225,7 +1228,8 @@ def player_of(
     `runs` the settled run is kept there for the next call (#443). `stamp` is
     the audiobook's stamp, which its settled run is kept by (None: nothing to key on).
     `work` is the document's work folder: an audiobook made with the AI chooser is drawn
-    with the answers stored there, as its script took them (#1660); nothing is asked."""
+    with the answers stored there, as its script took them (#1660); nothing is asked. It
+    is also where the pictures a Markdown file holds itself are kept (#1121)."""
     record, located = current.record, current.located
     steps = tuple(
         step for step in steps if getattr(step, "plugin", None) is None or step.id in record.plugins
@@ -1244,6 +1248,7 @@ def player_of(
         steps,
         figures=figures,
         pictures=pictures,
+        embedded=work,
         run=run,
         sentences=sentences,
         answers=answers,

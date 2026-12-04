@@ -414,10 +414,11 @@ class CaptureOut(BaseModel):
         description="found; in text this audiobook does not read; not found in it; or the "
         "document has no audiobook now (a removal or an Undo from the Captures page, #398)"
     )
-    page: int | None = Field(
+    page: int | str | None = Field(
         default=None,
-        description="the PDF page on which its sentence starts (#888); null for a document "
-        "without pages, a sentence not found, or no audiobook now",
+        description="the page on which its sentence starts (#888): a PDF's page number, or "
+        "the printed page an EPUB's page markers name, as printed (#135); null for a "
+        "document without pages, a sentence not found, or no audiobook now",
     )
 
 
@@ -463,8 +464,9 @@ class CaptureHeldOut(CaptureOut):
 class CaptureExportIn(Strict):
     """Save the captures the Captures page shows as one file (#399, ADR-008 2.1 item 7)."""
 
-    format: Literal["md", "ris", "csv"] = Field(
-        description="md: Markdown (Obsidian); ris: RIS (Zotero); csv: the table of captures"
+    format: Literal["md", "ris", "csv", "anki"] = Field(
+        description="md: Markdown (Obsidian); ris: RIS (Zotero), without the cards; csv: the "
+        "table of captures; anki: the cards alone as Anki's text import"
     )
     folder: str = Field(
         max_length=4096,
@@ -493,8 +495,9 @@ class CaptureSaveAsIn(Strict):
     """Save as… in the app window (#1049): what the page shows; the server's save dialog
     chooses where, never the page."""
 
-    format: Literal["md", "ris", "csv"] = Field(
-        description="md: Markdown (Obsidian); ris: RIS (Zotero); csv: the table of captures"
+    format: Literal["md", "ris", "csv", "anki"] = Field(
+        description="md: Markdown (Obsidian); ris: RIS (Zotero), without the cards; csv: the "
+        "table of captures; anki: the cards alone as Anki's text import"
     )
     type: Literal["all", "note", "quote", "card", "mark"] = Field(
         default="all", description="the page's type filter"

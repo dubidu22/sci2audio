@@ -25,6 +25,10 @@ whole by other steps and skipped.
 An abbreviation right before a link or a citation that its step removes is judged before
 what follows the removal, as a second run reads it: "Kap. https://x.org/a (ebd.)" is
 "Kapitel (ebenda)" (#253), "S. [12] 2021" is "Seite 2021" (#405).
+An abbreviation read only after a number ("f." after a page number, "Hs." after a
+sentence's, "S." as "Satz" after a paragraph's) is judged the same way on what stands before
+it once the citations removed there are gone: "S. (Müller, 2019) 12 f." is "Seite 12
+folgende" (#1710).
 """
 
 from __future__ import annotations
@@ -119,8 +123,14 @@ class AbbreviationStep(TextStep):
                     entry
                     for entry in by_form[_key(printed)]
                     if _case_fits(printed, entry)
-                    and (not entry.after_page or _after_page(text, match.start()))
-                    and (not entry.after_sentence or _after_sentence(text, match.start()))
+                    and (
+                        not entry.after_page
+                        or _stands_after(_PAGE_BEFORE, text, match.start(), removals)
+                    )
+                    and (
+                        not entry.after_sentence
+                        or _stands_after(_SENTENCE_BEFORE, text, match.start(), removals)
+                    )
                     and (
                         _place_fits(text, match.end(), entry, any_capital)
                         or (
@@ -144,7 +154,8 @@ class AbbreviationStep(TextStep):
             if entry.before_year and _YEAR_AFTER.match(text, end) and _after_name(text, start):
                 reads = entry.before_year
             if entry.after_paragraph and (
-                _after_paragraph(text, start) or _HALF_SENTENCE_AFTER.match(text, end)
+                _stands_after(_PARAGRAPH_BEFORE, text, start, removals)
+                or _HALF_SENTENCE_AFTER.match(text, end)
             ):
                 reads = entry.after_paragraph
             if not entry.exact_case:
@@ -299,6 +310,34 @@ class _Removals:
             read_to = stop
         return rest + text[read_to : read_to + _AROUND]
 
+    def before_without_citations(self, start: int) -> str | None:
+        """What stands right before `start` once the citations that end close before it are
+        gone, as far back as any rule looks (`_BACK`), or None if no citation ends there:
+        the text a second run judges an abbreviation after ("S. (Müller, 2019) 12 f." is "S.
+        12 f." then, #1710)."""
+        text = self._text
+        low = max(0, start - _BACK)
+        if self._citations == () or not any(text.find(c, low, start) >= 0 for c in ")]"):
+            return None
+        if self._citations is None:
+            language = self._language.split("-", 1)[0].lower()
+            self._citations = unread_in(Unread.CITATION_GUESS, text, language)
+        at = bisect_left(self._citations, (start, start))
+        if at == 0 or self._citations[at - 1][1] <= low:
+            return None
+        pieces: list[str] = []
+        left, read_from = _BACK, start
+        while at > 0 and left > 0:
+            at -= 1
+            begin, stop = self._citations[at]
+            stop = min(stop, read_from)  # a citation never holds the abbreviation
+            pieces.append(text[max(stop, read_from - left) : read_from])
+            left -= read_from - stop
+            read_from = begin
+        if left > 0:
+            pieces.append(text[max(0, read_from - left) : read_from])
+        return "".join(reversed(pieces))
+
 
 _LEAD = 48  # an opener and lead words the links step removes before a link, at most
 _LINK_WINDOW = 512  # enough to see that a link starts
@@ -362,8 +401,21 @@ def _ends_sentence(text: str, end: int, any_capital: bool = False) -> bool:
 _PAGE_BEFORE = re.compile(r"(?:(?<![^\W\d_])S\.|\bSeiten?)\s*\d+(?:\s*[-\u2013\u2014]\s*\d+)?\s+\Z")
 
 
-def _after_page(text: str, start: int) -> bool:
-    return _PAGE_BEFORE.search(text, max(0, start - 32), start) is not None
+def _stands_after(
+    before: re.Pattern[str], text: str, start: int, removals: _Removals | None
+) -> bool:
+    """True if what `before` finds stands right before `start`, as printed or once the
+    citations the citations step removes there are gone, between "S." and the page number
+    or between the number and the abbreviation: a second run judges that text (#1710)."""
+    if before.search(text, max(0, start - _BACK), start) is not None:
+        return True
+    if removals is None:
+        return False
+    rest = removals.before_without_citations(start)
+    return rest is not None and before.search(rest) is not None
+
+
+_BACK = 32  # how far back a number's label and the number stand: "Seiten 123 bis 125 "
 
 
 # a paragraph's number after "Abs." or "Absatz", right before "S." (#264)
@@ -374,16 +426,8 @@ _PARAGRAPH_BEFORE = re.compile(r"(?:(?<![^\W\d_])Abs\.|\bAbsatz)\s*\d+[a-z]?\s+\
 _HALF_SENTENCE_AFTER = re.compile(r"\s*\d+\s+Hs\.")
 
 
-def _after_paragraph(text: str, start: int) -> bool:
-    return _PARAGRAPH_BEFORE.search(text, max(0, start - 32), start) is not None
-
-
 # a sentence's number after "S." or "Satz", right before "Hs." (#264)
 _SENTENCE_BEFORE = re.compile(r"(?:(?<![^\W\d_])S\.|\bSatz)\s*\d+\s+\Z")
-
-
-def _after_sentence(text: str, start: int) -> bool:
-    return _SENTENCE_BEFORE.search(text, max(0, start - 32), start) is not None
 
 
 # what goes on with a law citation after "a. F." (#264): a word in capitals

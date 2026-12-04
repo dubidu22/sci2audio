@@ -13,7 +13,8 @@ never attacks. The script
    `Host: 127.0.0.1:<port>`, D-194);
 3. walks the main flow through that proxy in Chromium (Playwright), as a person does, in
    English and in German: open files, the analysis, the voice set-up and download, a
-   preview, the audiobook, the player, every API route, the language switch, and the
+   preview, the audiobook, the player, every API route, a second start's two questions, the
+   language switch, and the
    answers without the start cookie (401) and to a wrong Host (421);
 4. lets ZAP's spider crawl from `/` with the start cookie, in both languages;
 5. waits for the passive scan, then judges the alerts (D-367): High and Medium always
@@ -530,7 +531,8 @@ def local_server(work: Path) -> Iterator[tuple[Any, Any, Any]]:
     for module in (download_module, api, pages):
         module.download_plan = lambda: plan  # type: ignore[attr-defined]
     sock = bind()
-    config = make_config(work, port=sock.getsockname()[1])
+    # a lock token, as a server that holds the app's lock has one (#641)
+    config = make_config(work, port=sock.getsockname()[1], instance=secrets.token_urlsafe(32))
     voice = FakeVoice()
     fetch = browser_fixtures.SlowFetch()
     from sci2audio.app.updates import STATE_NAME, UpdateCheck
@@ -616,6 +618,7 @@ def walk(config: Any, proxy: str, chromium: str | None) -> None:
             page = context.new_page()
             page.set_default_timeout(60_000)
             ids = _walk_english(page, context, origin, config.start_url, paper, note)
+            _second_start(context, origin, config.instance)
             # the language switch, a GET form on the Settings page (D-321, D-673)
             page.goto(f"{origin}/settings")
             page.locator("#languages button[value=de]").click()
@@ -941,6 +944,26 @@ def _every_api_route(context: Any, origin: str, ids: Ids) -> None:
     _check(back.headers.get("location") == "/", "the Settings forms left the server")
 
 
+def _second_start(context: Any, origin: str, token: str) -> None:
+    """What a second start of sci2audio asks the running one (#641), with the token of the
+    app's lock: who it is, and to show itself (the scan's server has nothing to show).
+    Without that token, and with the start cookie alone, both are refused."""
+    lock = {"Authorization": f"Bearer {token}"}
+    for method, path, wanted in (
+        ("GET", "/instance", {"app": "sci2audio"}),
+        ("POST", "/instance/show", {"shown": False}),
+    ):
+        refused = context.request.fetch(origin + path, method=method)
+        _check(refused.status == 401, f"{method} {path} without the lock's token: {refused.status}")
+        answer = context.request.fetch(origin + path, method=method, headers=lock)
+        _check(answer.status == 200, f"{method} {path} answered {answer.status}")
+        found = answer.json()
+        _check(
+            all(found.get(key) == value for key, value in wanted.items()),
+            f"{method} {path} answered {found}",
+        )
+
+
 def _names(record: dict[str, Any], key: str) -> list[str]:
     files = record.get(key) or []
     return [str(f["name"]) for f in files if isinstance(f, dict) and "name" in f]
@@ -995,6 +1018,8 @@ def run(image: str, out: Path, accepted_file: Path, chromium: str | None) -> int
     # the start link's token is spent once the server stops; it still stays out of reports
     raw = json.loads(json.dumps(raw).replace(config.token, "<token>"))
     report = report.replace(config.token, "&lt;token&gt;")
+    raw = json.loads(json.dumps(raw).replace(config.instance, "<lock token>"))
+    report = report.replace(config.instance, "&lt;lock token&gt;")
     (out / "zap-report.html").write_text(report, "utf-8")
     alerts = [Alert.from_zap(item) for item in raw]
     verdict = judge(alerts, accepted, gaps_in(routes, seen))

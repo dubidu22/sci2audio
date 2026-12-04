@@ -6,8 +6,8 @@ the other way with its own readings."""
 import pytest
 
 from sci2audio.core import Block, BlockKind, Document, Edit, EditKind
-from sci2audio.testing import SAMPLE_DOCUMENTS, check_text_step, make_document
-from sci2audio.textprep import Doubt, StepContext, UnitStep
+from sci2audio.testing import SAMPLE_DOCUMENTS, check_text_step, make_document, rebuilt_from_script
+from sci2audio.textprep import Doubt, StepContext, UnitStep, run_steps, spoken_text
 from sci2audio.textprep.readings import readings_of
 
 STEP = UnitStep()
@@ -276,3 +276,34 @@ def test_the_sample_documents_read_as_before() -> None:
         if STEP.handles(sample.language):
             context = StepContext(sample.language)
             assert STEP.examine(sample, context).edits == STEP.find(sample, context)
+
+
+@pytest.mark.parametrize(
+    ("language", "text", "unit"),
+    [
+        ("en", f"where 2 {SLANTED_M} + 1 holds.", "where 2 metres + 1 holds."),
+        ("en", f"We set {SLANTED_X} = 2 {SLANTED_S} here.", "We set x equals 2 seconds here."),
+        ("de", f"mit 5 {SLANTED_M} Abstand.", "mit 5 Meter Abstand."),
+    ],
+)
+def test_a_slanted_letter_reads_the_same_on_a_second_run_whatever_is_chosen(
+    language: str, text: str, unit: str
+) -> None:
+    """#1087: the characters step leaves the letter the doubt is about as printed, so a
+    second run finds it slanted, raises the same doubt and the rule reads a variable again;
+    a chosen unit is words on the first run, which no run reads again."""
+    paper = document(text, language)
+    by_rule = run_steps(paper, StepContext(language), strict=True)
+    (doubt,) = by_rule.doubts
+    assert (doubt.doubt.kind, doubt.doubt.rule) == (KIND, "b")
+    kept = spoken_text(by_rule.script())
+    assert SLANTED_M in kept or SLANTED_S in kept
+    again = run_steps(rebuilt_from_script(paper, by_rule.script()), StepContext(language))
+    assert spoken_text(again.script()) == kept
+    assert [(d.doubt.kind, d.doubt.rule) for d in again.doubts] == [(KIND, "b")]
+
+    as_unit = StepContext(language, choices=((doubt.doubt.id, "a"),))
+    first = run_steps(paper, as_unit, strict=True)
+    assert spoken_text(first.script()) == unit
+    second = run_steps(rebuilt_from_script(paper, first.script()), StepContext(language))
+    assert spoken_text(second.script()) == unit

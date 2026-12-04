@@ -1,4 +1,5 @@
 """Kokoro adapter on a fake pipeline: contract, voices, local files only (VA-01, VA-04)."""
+# ruff: noqa: RUF001 (the texts hold the mathematical letters the voices make plain)
 
 from __future__ import annotations
 
@@ -6,6 +7,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -40,6 +42,8 @@ from sci2audio.voices import (
 from sci2audio.voices import espeak as espeak_module
 from sci2audio.voices import kokoro_engine as kokoro_module
 from sci2audio.voices.download import german_dir
+from sci2audio.voices.kokoro_german import GermanPipeline
+from sci2audio.voices.letters import plain_letters
 
 
 def request(text: str, voice: str = DEFAULT_VOICE, **parameters: object) -> SynthesisRequest:
@@ -135,6 +139,66 @@ def test_voice_is_passed_as_a_local_file_never_a_name(
     assert Path(call["voice"]) == kokoro_module.kokoro_dir(tmp_path) / "voices" / "bm_george.pt"
     assert call["speed"] == 1.25
     assert call["split"] is None
+
+
+@pytest.mark.parametrize(
+    ("printed", "spoken"),
+    [
+        ("where 2 𝑚 + 1 holds.", "where 2 m + 1 holds."),
+        ("mit 5 𝑁 Proben.", "mit 5 N Proben."),
+        ("𝐀 𝒃 𝓬 𝔡 𝕖 𝖿 𝗴 𝘩 𝙞 𝚓", "A b c d e f g h i j"),  # every maths alphabet
+        ("5 𝛺 and 𝜇 and 𝟏𝟚", "5 Ω and μ and 12"),  # Greek letters and maths digits
+        ("ℎ ℓ ℝ ℂ", "h l R C"),  # letterlike symbols that are one plain letter
+        ("ℹ ™ ² ﬁ é Å 10 m", "ℹ ™ ² ﬁ é Å 10 m"),  # nothing else changes
+    ],
+)
+def test_a_mathematical_letter_is_spoken_as_its_plain_letter(printed: str, spoken: str) -> None:
+    """#1087: the script keeps a slanted maths letter after a number, so the voices make it
+    a letter they can say, one character for one: no offset into the text moves."""
+    assert plain_letters(printed) == spoken
+    assert len(spoken) == len(printed)
+    assert plain_letters(spoken) == spoken
+
+
+@pytest.mark.parametrize(
+    ("voice", "code", "parameters"),
+    [
+        (DEFAULT_VOICE, "a", {}),
+        (GERMAN_DEFAULT_VOICE, "d", {}),
+        (GERMAN_DEFAULT_VOICE, "d", {"letter_speed": 0.7}),
+    ],
+)
+def test_both_voices_get_mathematical_letters_as_plain_ones(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    voice: str,
+    code: str,
+    parameters: dict[str, object],
+) -> None:
+    factory = FakeFactory()
+    session = make_fake_engine(tmp_path, monkeypatch, factory).createSession()
+    session.synthesize(request("where 2 𝑚 + 1 holds.", voice, **parameters))
+    assert factory.pipelines[code].calls[-1]["text"] == "where 2 m + 1 holds."
+
+
+def test_the_english_voice_spells_slowly_from_plain_letters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = make_fake_engine(tmp_path, monkeypatch).createSession()
+    result = session.synthesize(request("with 5 𝑁 samples.", letter_speed=0.7))
+    assert [token.text for token in result.segments[0].tokens] == ["with", "5", "N", "samples", "."]
+
+
+def test_the_german_pipeline_phonemizes_plain_letters() -> None:
+    asked: list[str] = []
+
+    def g2p(text: str) -> tuple[str, None]:
+        asked.append(text)
+        return "a", None
+
+    pipeline = GermanPipeline(model=SimpleNamespace(vocab={"a": 1}), g2p=g2p)
+    assert pipeline.sounds("mit 5 𝑁 Proben.") == "a"
+    assert asked == ["mit 5 N Proben."]
 
 
 def test_one_pipeline_per_accent_made_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

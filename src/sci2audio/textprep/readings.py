@@ -194,6 +194,7 @@ def read_in_place(
             pictures=tuple(picture for picture in page.pictures if picture.id in used),
             drawings=tuple(drawing for drawing in page.drawings if drawing.id in used),
             order=tuple(item for item in page.order if item in used),
+            markers=tuple(marker for marker in page.markers if marker.item in used),
         )
         for page in document.content.pages
     )
@@ -502,7 +503,8 @@ _ROWS: dict[str, Row] = {
     "units": Row(
         reads=(*_MARKS, _CLEAN_UP),
         # a citation between a word and "<" goes, so the sign compares the word (#1032); a
-        # unit after a removed link is the unit of the number before the link (#540)
+        # unit after a removed link or citation is the unit of the number before it (#540,
+        # #1710)
         rules=(Read(Unread.CITATION_GUESS, regardless=True), Read(Unread.LINKS, regardless=True)),
     ),
     "numbers": Row(
