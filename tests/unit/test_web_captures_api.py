@@ -102,10 +102,16 @@ def test_captures_are_kept_and_shown_on_the_page_by_their_sentence(
     assert not (listening["work"] / MARKERS).exists()
     page = client.get(f"/documents/{doc}/listen").text
     assert "Captures (3)" in page
-    for kind, letter in (("note", "N"), ("quote", "Q"), ("mark", "M")):
+    # the dock's four keys in the design's order (#1691)
+    keys = (("note", "N"), ("quote", "Q"), ("card", "C"), ("mark", "M"))
+    for kind, letter in keys:
         assert f'id="capture-{kind}" data-kind="{kind}"' in page
         assert f'aria-keyshortcuts="{letter}"' in page
-    assert 'aria-keyshortcuts="C"' not in page
+    places = [page.index(f'id="capture-{kind}" data-kind="{kind}"') for kind, _ in keys]
+    assert places == sorted(places)
+    # a card is pressed for nothing: like N, C opens a box
+    card = page[places[2] : page.index("</button>", places[2])]
+    assert "aria-pressed" not in card
 
 
 def test_one_capture_of_each_type_per_sentence(listening: dict[str, Any]) -> None:
@@ -132,7 +138,9 @@ def test_wrong_requests_are_refused_and_the_file_kept(listening: dict[str, Any])
     assert (beyond.status_code, beyond.json()["error"]) == (422, "no-such-sentence")
     chunk = sentences(data)[3]
     for body in (
-        {"type": "card", "chunk": chunk, "audiobook": stamp},  # no card in v1.5 (ADR-008)
+        {"type": "card", "chunk": chunk, "audiobook": stamp},  # a card holds its back (#1691)
+        {"type": "card", "chunk": chunk, "audiobook": stamp, "text": " \n "},
+        {"type": "card", "chunk": chunk, "audiobook": stamp, "text": "x" * 4001},
         {"type": "mark", "chunk": chunk, "audiobook": stamp, "text": "x"},
         {"type": "note", "chunk": chunk, "audiobook": stamp},
         {"type": "note", "chunk": chunk, "audiobook": stamp, "text": "a\x00b"},
@@ -171,6 +179,34 @@ def test_a_chunk_whose_span_is_empty_or_outside_the_document_is_no_sentence(
     answer = client.post(f"/api/v1/documents/{doc}/captures", json=body)
     assert (answer.status_code, answer.json()["error"]) == (422, "no-such-sentence"), case
     assert (listening["work"] / CAPTURES).read_bytes() == listening["bytes"]
+
+
+def test_a_card_is_captured_with_its_back_one_per_sentence_and_its_back_changes(
+    listening: dict[str, Any],
+) -> None:
+    """C at a sentence (#1691): the card's back is the person's text, its front the
+    sentence as printed; a second card on the sentence is refused, never answered with the
+    first, so the back typed is never lost; its back changes as a note's text does."""
+    client, doc, data = listening["client"], listening["doc"], listening["data"]
+    first = listening["chunks"][0]
+    url = f"/api/v1/documents/{doc}/captures"
+    card = capture(client, doc, "card", first, data["audiobook"], "Who is Sam?")
+    assert (card["type"], card["text"], card["state"]) == ("card", "Who is Sam?", "found")
+    saved = file_of(listening["work"])
+    assert saved["version"] == 2  # a file that holds a card (#1690)
+    [stored] = [c for c in saved["captures"] if c["type"] == "card"]
+    assert stored["anchor"]["text"] == card["sentence"]
+    before = (listening["work"] / CAPTURES).read_bytes()
+    again = capture(client, doc, "card", first, data["audiobook"], "Other.", status=409)
+    assert again["error"] == "card-exists"
+    assert (listening["work"] / CAPTURES).read_bytes() == before
+    changed = client.patch(f"{url}/{card['id']}", json={"text": "Who is Kim?"})
+    assert (changed.status_code, changed.json()["text"]) == (200, "Who is Kim?")
+    assert changed.json()["sentence"] == card["sentence"]  # the front is never changed
+    for body in ({"text": ""}, {"text": "  "}, {"text": "x" * 4001}):
+        assert client.patch(f"{url}/{card['id']}", json=body).status_code == 422, body
+    page = page_data(client, doc)
+    assert [c["type"] for c in page["captures"] if c["chunk"] == first] == ["mark", "note", "card"]
 
 
 def test_a_notes_text_changes_and_a_mark_takes_none(listening: dict[str, Any]) -> None:

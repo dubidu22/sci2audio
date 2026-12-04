@@ -413,6 +413,20 @@ def sentence_end(
     return _past_removed(run.end_of(last - 1), gaps)
 
 
+def sentence_starts(text: str, language: str) -> frozenset[int]:
+    """Where each sentence of a block's text starts, past the white space before it, by the
+    cutter's own sentence rule (as `sentence_end`): a step that writes words at a sentence's
+    start writes them so the cutter still finds it there (#1701)."""
+    if not text.strip():
+        return frozenset()
+    run = _Run(0, text, ((0, ScriptPiece(text, Span(0, 0, len(text)))),), (True,))
+    abbreviations = ABBREVIATIONS.get(language.split("-", 1)[0].lower(), frozenset())
+    return frozenset(
+        start + len(text[start:end]) - len(text[start:end].lstrip())
+        for start, end in _sentences(run, abbreviations, language)
+    )
+
+
 def _past_removed(position: int, gaps: Sequence[tuple[int, int]]) -> int:
     """`position`, moved past removed ranges that start right there."""
     for start, end in gaps:
@@ -874,6 +888,11 @@ def _outside_replacement(run: _Run, start: int, cut: int, counts: list[int], max
     if inside is None:
         return cut
     before, after = inside
+    # a replacement that opens with a clause mark of its own (the bridge ", abbreviated as
+    # MLP,") keeps a cut right after it: a second run cuts the plain words there, and a cut
+    # moved before the mark would start the next utterance with it (#1701)
+    if cut == before + 1 and run.text[before] in ",;:":
+        return cut
     if before > start and counts[before - start] > 0:
         return before
     if after - start < len(counts) and counts[after - start] <= max_chars:

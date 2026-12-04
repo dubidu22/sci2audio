@@ -163,6 +163,7 @@ def read_in_place(
     wanted: Sequence[tuple[Block, str]],
     *,
     printed_if_left_out: bool = True,
+    without: str | None = None,
 ) -> list[str]:
     """Each (block, name) with the name as the built-in inline steps read it in that block,
     with the job's language and switches: a caption's label in its caption, as a second run
@@ -170,7 +171,9 @@ def read_in_place(
     notice ("Formel 3 Punkt 2", #362). The blocks are read on their own, in a small document
     of them (a caption with the placeholder it describes). A name a replacement runs past,
     or one the steps leave out, keeps its printed form (D-707); with `printed_if_left_out`
-    False, one the steps leave out reads "" (a figure's alt text that is only a link, #464)."""
+    False, one the steps leave out reads "" (a figure's alt text that is only a link, #464).
+    `without` names an inline step that asks and is left out of the set: the acronyms step
+    asks how the others read a long form, which it says at each use (#346)."""
     if not wanted:
         return []
     # the step table imports every step module, and those import this one
@@ -180,7 +183,14 @@ def read_in_place(
     blocks: list[Block] = []
     where = []
     described: dict[int, int] = {}  # a described placeholder's index here, by its own
+    placed: dict[int, int] = {}  # a block asked about twice stands here once
     for block, _ in wanted:
+        if id(block) in placed:
+            where.append(placed[id(block)])
+            continue
+        placed[id(block)] = len(blocks) + (
+            block.describes is not None and block.describes not in described
+        )
         if (target := block.describes) is not None:
             if target not in described:
                 described[target] = len(blocks)
@@ -202,7 +212,7 @@ def read_in_place(
     )
     content = replace(document.content, pages=pages, outline=())
     small = replace(document, content=content, blocks=tuple(blocks), sections=())
-    inline = [step for step in BUILT_IN_STEPS if step.stage is Stage.INLINE]
+    inline = [step for step in BUILT_IN_STEPS if step.stage is Stage.INLINE and step.id != without]
     script = run_steps(small, context, inline, context.switched_off).script()
     read = []
     for (block, name), position in zip(wanted, where, strict=True):
@@ -216,6 +226,16 @@ def read_in_place(
         else:
             read.append(" ".join(reading.split()) or name)
     return read
+
+
+def inline_code_in(document: Document) -> Mapping[int, Sequence[tuple[int, int]]]:
+    """Where each block holds inline code, as the runner finds it to drop the edits that
+    touch it (#854): for a step that must know more than that its edit there is dropped (a
+    term defined in inline code defines nothing, #346)."""
+    # the runner imports every step module through the step table, as `read_in_place` says
+    from sci2audio.textprep.runner import inline_code
+
+    return inline_code(document)
 
 
 def read_over(printed: str, script: Sequence[ScriptPiece], start: int, end: int) -> str | None:
@@ -291,7 +311,7 @@ def _finders() -> dict[str, Finder]:
     # the steps import this module to ask for readings, so their finders can only be
     # reached once every step module is loaded: the local imports of step modules are here,
     # and in `_producers` for the unread spans
-    from sci2audio.textprep import abbreviations, numbers, statistics, units
+    from sci2audio.textprep import abbreviations, acronyms, numbers, statistics, units
 
     return {
         # the units step asks where citations go, which asks whether an abbreviation before
@@ -311,6 +331,9 @@ def _finders() -> dict[str, Finder]:
         # with every citation still in the text: where citations go is decided with these,
         # and the step's own readings ask where citations go (#405)
         BEFORE_CITATIONS: Finder(abbreviations.find_readings_before_citations),
+        # a finder sees one block's text: it answers for the terms that text itself defines,
+        # where the step knows the whole document's (#346)
+        "acronyms": Finder(acronyms.find_readings),
         "numbers": Finder(
             numbers.find_readings,
             asks=("units", "statistics", "abbreviations"),
@@ -501,6 +524,9 @@ _ROWS: dict[str, Row] = {
             Read(Unread.CITATION_GUESS, regardless=True),
         ),
     ),
+    # a bracket after a citation that goes, or with only citations after its short form, is
+    # the bracket a second run sees ("(VPE)(Bos, 2011):", "(RNNGs; Dyer et al., 2016)", #1701)
+    "acronyms": Row(reads=(*_MARKS, Read(Unread.CITATION_GUESS), _CLEAN_UP)),
     "slashes": Row(reads=(*_MARKS, _CLEAN_UP)),
     "units": Row(
         reads=(*_MARKS, _CLEAN_UP),

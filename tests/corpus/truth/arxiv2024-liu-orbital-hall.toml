@@ -76,3 +76,25 @@ text = "In the spin Hall effect disorder corrections cancel the intrinsic contri
 where = "column-break"
 page = 4
 text = "For a more generic disorder model, although we do not expect the results to change qualitatively, the RHS of Eqs. (6) and (7) will depend on the angular characteristics of the scattering potential."
+
+# Abbreviations the paper explains (README.md): the short form as printed where it is
+# explained, the words it stands for as printed there, and the page of the first such place.
+# Not listed: "OH" in "OH-conductance", never written out; EF, JE and the other letters of
+# the formulas.
+# Abstract; again in the introduction.
+[[abbreviation]]
+short = "OHE"
+long = "orbital Hall effect"
+page = 1
+
+# Abstract; again in the introduction.
+[[abbreviation]]
+short = "OAM"
+long = "orbital angular momentum"
+page = 1
+
+# Explained in the plural.
+[[abbreviation]]
+short = "TMDs"
+long = "transition metal dichalcogenides"
+page = 1

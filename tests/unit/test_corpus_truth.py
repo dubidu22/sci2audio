@@ -58,10 +58,12 @@ PAPER_KEYS = COMMON_KEYS | {
     "unnumbered_formulas",
     "code_blocks",
     "verbatim",
+    "abbreviation",
 }
-EPUB_KEYS = COMMON_KEYS | {"chapters", "endnotes"}
+EPUB_KEYS = COMMON_KEYS | {"chapters", "endnotes", "abbreviation"}
 OWN_KEYS = COMMON_KEYS | {
     *("headings", "footnotes", "tables", "code_blocks", "figures", "formulas", "verbatim"),
+    "abbreviation",
 }
 OWN_PLACES = {"plain", "hyphenation", "footnote-mark", "inline-maths"}  # one page
 
@@ -139,6 +141,39 @@ def check_nested_columns(nested: object, columns: list[int], last_page: int) -> 
             f"nested_columns: leave out pages without a nested cut: {entry}"
         )
     check_page_order(nested, "nested_columns")
+
+
+def check_abbreviations(entries: object, place: str | None) -> None:
+    """A list of { short, long } tables, each with `place` ("page", "chapter") if given: the
+    abbreviations a corpus file explains (#1701), one entry per short form and meaning."""
+    assert isinstance(entries, list), "abbreviation must be a list (empty if none is explained)"
+    keys = {"short", "long"} | ({place} if place else set())
+    for entry in entries:
+        assert isinstance(entry, dict), f"abbreviation entries are tables: {entry!r}"
+        assert set(entry) == keys, f"abbreviation needs {sorted(keys)}: {entry}"
+        for key in ("short", "long"):
+            assert is_text(entry[key]), f"abbreviation: {key} must be non-empty text: {entry}"
+            assert "\n" not in entry[key], f"abbreviation: {key} is one line: {entry}"
+        assert entry["short"] != entry["long"], f"abbreviation explains nothing: {entry}"
+    explained = [(entry["short"], entry["long"]) for entry in entries]
+    assert len(set(explained)) == len(explained), "abbreviation lists a short form twice"
+
+
+@pytest.mark.parametrize(
+    "entries",
+    [
+        {"short": "MLP"},
+        ["MLP"],
+        [{"short": "MLP", "long": "Multi-Layer Perceptron"}],
+        [{"short": "MLP", "long": "", "page": 1}],
+        [{"short": "MLP", "long": "MLP", "page": 1}],
+        [{"short": "MLP", "long": "Multi-Layer Perceptron", "page": 1}] * 2,
+    ],
+    ids=repr,
+)
+def test_a_malformed_abbreviation_section_fails_with_a_message(entries: object) -> None:
+    with pytest.raises(AssertionError, match="abbreviation"):
+        check_abbreviations(entries, "page")
 
 
 def footnote_marks(truth: dict[str, Any], page: int) -> set[str]:
@@ -283,6 +318,11 @@ def test_paper_truth_follows_format(path: Path) -> None:
         check_pages(entry["pages"], pages, f"furniture {entry['text']!r}")
         assert is_text(entry["text"]), "furniture text must be non-empty, without outer spaces"
 
+    check_abbreviations(truth["abbreviation"], "page")
+    explained_on = [entry["page"] for entry in truth["abbreviation"]]
+    check_pages(explained_on or [1], pages, "abbreviation")
+    assert explained_on == sorted(explained_on), "abbreviation: entries in page order"
+
 
 @pytest.mark.parametrize("path", EPUBS, ids=lambda path: path.name)
 def test_epub_truth_follows_format(path: Path) -> None:
@@ -301,6 +341,10 @@ def test_epub_truth_follows_format(path: Path) -> None:
         assert set(note) == {"chapter", "text"}, f"endnote needs chapter and text: {note}"
         assert note["chapter"] in chapters, f"endnote names unknown chapter {note['chapter']!r}"
         assert is_text(note["text"]), "endnote text must be non-empty"
+
+    check_abbreviations(truth["abbreviation"], "chapter")
+    for entry in truth["abbreviation"]:
+        assert entry["chapter"] in chapters, f"abbreviation names unknown chapter: {entry}"
 
 
 @pytest.mark.parametrize("path", OWN, ids=lambda path: path.name)
@@ -326,6 +370,7 @@ def test_own_sample_truth_follows_format(path: Path) -> None:
         assert set(formula) == {"display", "text"}, f"formula needs display and text: {formula}"
         assert type(formula["display"]) is bool, f"display must be true or false: {formula}"
         assert is_text(formula["text"]), f"formula text must be non-empty: {formula}"
+    check_abbreviations(truth["abbreviation"], None)
     verbatim = truth["verbatim"]
     assert MIN_VERBATIM <= len(verbatim) <= MAX_VERBATIM, f"{len(verbatim)} verbatim sentences"
     for entry in verbatim:

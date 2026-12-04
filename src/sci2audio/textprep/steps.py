@@ -43,6 +43,7 @@ class Category(StrEnum):
     CODE = "code"  # code blocks (D-545)
     REFERENCES = "references"  # TP-06
     ABBREVIATIONS = "abbreviations"  # TP-08
+    ACRONYMS = "acronyms"  # the paper's own terms, introduced and said in full (#346)
     NUMBERS_AND_UNITS = "numbers-and-units"  # TP-09, TP-10, TP-11
 
     @property
@@ -68,6 +69,7 @@ _LABELS = {
     Category.CODE: "Code blocks",
     Category.REFERENCES: "Reference list",
     Category.ABBREVIATIONS: "Abbreviations",
+    Category.ACRONYMS: "Acronyms",
     Category.NUMBERS_AND_UNITS: "Numbers, symbols, units and statistics",
 }
 

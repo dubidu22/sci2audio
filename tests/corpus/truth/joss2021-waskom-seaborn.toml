@@ -57,6 +57,10 @@ code_blocks = [
   { page = 2, count = 1 },  # the Python example above Figure 1
 ]
 
+# No abbreviation is explained: API and GUI are never written out, and "CC BY 4.0" stands in
+# the sidebar, which is not read.
+abbreviation = []
+
 # No footnote-mark or inline-maths sentence: the paper has no footnotes and no inline maths
 # (the numbers after the author names are affiliation marks, not sentences).
 [[verbatim]]

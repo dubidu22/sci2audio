@@ -46,6 +46,7 @@ def test_the_categories_are_the_fixed_list_with_labels_people_know() -> None:
         "code",  # #280, D-545
         "references",
         "abbreviations",
+        "acronyms",  # #346, #1701
         "numbers-and-units",
     ]
     labels = [category.label for category in Category]
@@ -119,6 +120,7 @@ def test_the_built_in_registry_is_valid() -> None:
         "numbers",
         "units",
         "abbreviations",
+        "acronyms",  # after every step that reads a short form of its own (#346)
         "slashes",  # after every step that reads a slash of its own (#653)
         "unicode-clean-up",  # characters and hyphenation run last (D-150)
         "line-end-hyphens",

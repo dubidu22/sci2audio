@@ -161,6 +161,16 @@ def test_a_file_without_the_switches_starts_from_the_default_ones(tmp_path: Path
     assert load_settings(file)[0].switched_off == frozenset()  # every category on, as chosen
 
 
+def test_a_file_from_before_the_acronyms_reads_them_on(tmp_path: Path) -> None:
+    """A file written before the category existed (#1701) names what was off then: the new
+    category is on, as by default."""
+    file = tmp_path / "settings.json"
+    file.write_text('{"version": 1, "switched_off": ["references", "code"]}', encoding="utf-8")
+    settings, warnings = load_settings(file)
+    assert (settings.switched_off, warnings) == ({Category.REFERENCES, Category.CODE}, [])
+    assert Category.ACRONYMS not in DEFAULT_SWITCHED_OFF
+
+
 @pytest.mark.parametrize(
     ("text", "warning"),
     [
