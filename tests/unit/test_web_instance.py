@@ -117,9 +117,10 @@ def test_a_server_that_takes_the_connection_and_never_answers_is_given_up(
         silent.listen(1)  # another program that got the port: it takes the connection only
         lock.write(Instance(silent.getsockname()[1], os.getpid(), TOKEN))
         aged(lock)
-        started = time.monotonic()
-        mine = instance.take(8123, file=lock)
-        assert time.monotonic() - started < 5
+        slept: list[float] = []
+        # a hang here is caught by the suite's time limit; the answer wait is what ends it
+        mine = instance.take(8123, file=lock, sleep=slept.append)
+    assert slept == []  # asked once, given up: not taken for an app still starting
     assert mine is not None
     assert lock.read() == mine
 

@@ -742,15 +742,29 @@ def test_what_the_privacy_page_says_is_what_the_code_does(tmp_path: Path) -> Non
         for path in package.rglob("*.py")
         if network_uses(path.read_text(encoding="utf-8"))
     }
-    # launch opens the 127.0.0.1 socket; testing refuses connections in tests; claude is
-    # the AI chooser's client (2d)
+    # launch opens the 127.0.0.1 socket; instance asks the running app there (2e);
+    # testing refuses connections in tests; claude is the AI chooser's client (2d)
     assert networked <= {
         "voices/download.py",
         "app/updates.py",
         "app/claude.py",
         "web/launch.py",
+        "web/instance.py",
         "testing/text_steps.py",
     }
+    # 2e: a second start asks the running sci2audio on 127.0.0.1 alone, with the key in the
+    # lock it names, to show itself (#641)
+    from sci2audio.app.instance import LOCK_NAME
+    from sci2audio.web import instance
+
+    assert instance.HOST == "127.0.0.1"
+    for table in (EN, DE):
+        point = table["privacy.interface_second"]
+        assert LOCK_NAME in point
+        assert "127.0.0.1" in point
+    assert "privacy.interface_second" in (
+        files("sci2audio.web") / "templates" / "privacy.html"
+    ).read_text(encoding="utf-8")
     # 2b: the update check is off until turned on, asks one host, sends two headers
     assert updates.UpdateState().enabled is False
     assert updates.RELEASES_URL.startswith("https://api.github.com/")

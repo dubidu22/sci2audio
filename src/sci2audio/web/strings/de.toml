@@ -731,6 +731,7 @@ telemetry_title = "Die Telemetrie des Web-Frameworks ist ausgeschaltet"
 telemetry = "Die Oberfläche läuft mit FastAPI, einem Web-Framework, in das OpenTelemetry eingebaut ist, eine Technik, mit der ein Programm aufzeichnet, was es tut. sci2audio schaltet all das in seinem Code aus, und seine Tests prüfen, dass nichts aufgezeichnet wird."
 interface_title = "Die Oberfläche ist nur für Sie da"
 interface_local = "Ihr Server lauscht nur unter 127.0.0.1, einer Adresse, die nur dieser Computer erreicht, und zwar an einem Port, den das System bei jedem Start von sci2audio neu wählt."
+interface_second = "Solange sci2audio läuft, hält es diesen Port in einer kleinen Datei in seinem Datenordner fest, app.lock, mit einem eigenen Schlüssel, der sonst nichts öffnet. Starten Sie sci2audio ein zweites Mal, bittet der neue Start das laufende sci2audio unter 127.0.0.1 mit diesem Schlüssel, sich zu zeigen, und endet dann."  # #641
 interface_key = "Der Link, den sci2audio im Terminal anzeigt, enthält einen Schlüssel, der bei jedem Start neu ist. Ihr Browser tauscht ihn gegen ein Cookie; ohne den Schlüssel liefert der Server nichts aus."
 interface_key_app = "Die Adresse, die die App öffnet, enthält einen Schlüssel, der bei jedem Start neu ist. Das Fenster oder Ihr Browser tauscht ihn gegen ein Cookie; ohne den Schlüssel liefert der Server nichts aus."
 interface_pages = "Anfragen von anderen Webseiten werden abgewiesen, und diese Seiten laden nichts aus dem Internet: keine Schriften, Skripte oder Bilder von anderswo."
