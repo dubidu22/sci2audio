@@ -4746,15 +4746,34 @@ expected = [
 id = "de-a-maths-italic-letter-after-a-number-is-no-unit"
 audit = 0
 issue = 1082
-goal = "An italic maths letter after a number names a variable, not a unit (units are set upright, ISO 80000), so the units step does not read it on the first run: 'mit 5 𝑁 Proben' is 'mit 5 N Proben', as on main. The characters step makes it a plain 'N', which a second run reads as a unit; that stays as on main and is the owner's to decide (listed in SECOND_RUN_EXCEPTIONS, #1082)."
+goal = "An italic maths letter after a number names a variable, not a unit (units are set upright, ISO 80000), so the units step does not read it. The characters step leaves it as printed, since a plain 'N' is what a second run would read as a unit: 'mit 5 𝑁 Proben' stays on both runs, and the voice says the letter; the '𝑥' after no number is still read plain (#1082, ruled in #1087)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "mit 5 𝑁 Proben" },
     { kind = "paragraph", text = "Es gilt 𝑥 = 2 𝑠 + 1" },
 ]
 expected = [
-    "mit 5 N Proben",
-    "Es gilt x gleich 2 s + 1",
+    "mit 5 𝑁 Proben",
+    "Es gilt x gleich 2 𝑠 + 1",
+]
+
+[[case]]
+id = "de-a-slanted-maths-letter-a-second-run-would-read-as-a-unit-stays-as-printed"
+audit = 0
+issue = 1087
+goal = "A slanted maths letter right after a number is a variable on both runs (ruling of 4 Dec 2026, #1087): the characters step does not make it the plain letter the units step would read as a unit on a second run, so 'mit 5 𝑁 Proben.' and 'Bei einer Masse von 5 𝑚 im Modell' stay as printed, also after a decimal comma. A letter that is no unit ('5 𝑧') is still read plain, and a bold one is the unit it shows ('5 𝐦' is '5 Meter')."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "mit 5 𝑁 Proben." },
+    { kind = "paragraph", text = "Bei einer Masse von 5 𝑚 im Modell" },
+    { kind = "paragraph", text = "Ein Gitter mit 2,5 𝑚 und 5 𝑧 hier." },
+    { kind = "paragraph", text = "Es ist 5 𝐦 lang." },
+]
+expected = [
+    "mit 5 𝑁 Proben.",
+    "Bei einer Masse von 5 𝑚 im Modell",
+    "Ein Gitter mit 2 Komma 5 𝑚 und 5 z hier.",
+    "Es ist 5 Meter lang.",
 ]
 
 [[case]]

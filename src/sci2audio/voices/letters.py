@@ -20,12 +20,16 @@ time.
 
 Mixed case ("RoBERTa"), single letters, dotted forms ("i.i.d.") and letters with digits
 ("GPT-4") are not slowed.
+
+It also makes mathematical letters plain ones a voice can say (`plain_letters`, #1087).
 """
+# ruff: noqa: RUF002, RUF003 (the docstrings and comments name the letters made plain)
 
 from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
@@ -43,6 +47,29 @@ _EDGE_CHARS = " \t\n.,;:!?\u2026\u2014\u2013-'\"()\u201c\u201d"
 _EDGE = "".join(re.escape(char) for char in _EDGE_CHARS)
 # a plural or possessive ending adds at most two sounds (a "z" or "s", maybe a vowel)
 _ENDING = 2
+
+
+def plain_letters(text: str) -> str:
+    """`text` with each mathematical letter or digit ("𝑚", "𝐀", "𝛺", "𝟏") and each
+    letterlike symbol that is one plain letter ("ℎ", "ℝ") as that plain character, which
+    is what a voice can say: the script keeps a slanted letter after a number as printed,
+    a variable ("2 𝑚 + 1", #1087). One character for one, so no offset into the text moves.
+    """
+    if text.isascii():
+        return text
+    return "".join(_plain_letter(char) if char > "\u20ff" else char for char in text)
+
+
+def _plain_letter(char: str) -> str:
+    plain = unicodedata.normalize("NFKC", char)
+    if len(plain) != 1:
+        return char
+    if "\U0001d400" <= char <= "\U0001d7ff":
+        return plain
+    # the letterlike symbols; "ℹ" is a sign, not a letter of a formula
+    if "\u2100" <= char <= "\u214f" and char != "\u2139" and plain.isascii() and plain.isalpha():
+        return plain
+    return char
 
 
 def letter_speed(value: Any) -> float:

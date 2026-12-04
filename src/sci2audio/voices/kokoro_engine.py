@@ -69,7 +69,13 @@ from sci2audio.voices.download import (
 from sci2audio.voices.engine import API_VERSION
 from sci2audio.voices.errors import EngineError, InvalidInputError, ModelNotFoundError
 from sci2audio.voices.espeak import hand_espeak_data
-from sci2audio.voices.letters import english_spans, letter_speed, per_sound, speed_tensor
+from sci2audio.voices.letters import (
+    english_spans,
+    letter_speed,
+    per_sound,
+    plain_letters,
+    speed_tensor,
+)
 from sci2audio.voices.runtime import prepare_environment
 from sci2audio.voices.types import (
     PCM_FLOAT32,
@@ -348,6 +354,8 @@ class KokoroSession:
             raise InvalidInputError(f"unknown Kokoro voice {request.voice.key!r}")
         speed = _speed(request.parameters.values.get("speed", 1.0))
         letters = letter_speed(request.parameters.values.get("letter_speed", 1.0))
+        # a maths letter the script keeps as printed ("2 𝑚 + 1") is said as its letter (#1087)
+        text = plain_letters(request.text)
 
         try:
             code = engine_language(voice.language)
@@ -358,19 +366,17 @@ class KokoroSession:
             # split_pattern=None: the caller sends one utterance; kokoro still cuts text
             # that is too long for one pass at its own punctuation-based limits.
             if letters == 1.0:  # as before #295, so the audio stays the same
-                results = pipeline(request.text, voice=voice_file, speed=speed, split_pattern=None)
+                results = pipeline(text, voice=voice_file, speed=speed, split_pattern=None)
             elif _PACK_OF_CODE[code] == GERMAN:
                 results = pipeline(
-                    request.text,
+                    text,
                     voice=voice_file,
                     speed=speed,
                     split_pattern=None,
                     letter_speed=letters,
                 )
             else:
-                results = _english_letters_slowed(
-                    pipeline, request.text, voice_file, speed, letters
-                )
+                results = _english_letters_slowed(pipeline, text, voice_file, speed, letters)
             for segment in results:
                 audio = segment.audio
                 if audio is None:
