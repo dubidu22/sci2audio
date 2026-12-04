@@ -462,9 +462,13 @@ jobs:
         run: |
           # shellcheck disable=SC2086 # REMOVE is a program and its option
           docker exec box $REMOVE sci2audio
-          docker exec box sh -ec '
+          if ! docker exec box sh -ec '
             test ! -e /opt/sci2audio
-            test ! -e /usr/bin/sci2audio && test ! -L /usr/bin/sci2audio'
+            test ! -e /usr/bin/sci2audio && test ! -L /usr/bin/sci2audio'; then
+            echo "::error::The removal left these behind:"
+            docker exec box sh -c 'ls -ld /usr/bin/sci2audio; find /opt/sci2audio | head -20'
+            exit 1
+          fi
           sudo chown -R "$(id -u):$(id -g)" "$MODELS" "$WORK"  # written by the container's root
           test -s "$WORK/offline/audio-en/en.m4b"
           test -n "$(ls -A "$MODELS")"

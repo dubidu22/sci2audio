@@ -335,6 +335,9 @@ def nfpm_config(version: str, folder: Path) -> str:
         "homepage": REPOSITORY,
         "license": "GPL-3.0-or-later",
         "contents": [
+            # rpm removes only folders the package owns; the tree's own folders are owned,
+            # their parent is not unless named
+            {"dst": "/opt/sci2audio", "type": "dir"},
             {"src": str(folder), "dst": "/opt/sci2audio/sci2audio", "type": "tree"},
             {
                 "src": str(packaging / "linux" / "AppRun"),

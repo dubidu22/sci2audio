@@ -724,12 +724,16 @@ def test_the_packages_install_the_frozen_folder_under_opt_with_a_link_on_the_pat
 ) -> None:
     contents = package_contents(tmp_path)
     assert set(contents) == {
+        "/opt/sci2audio",
         "/opt/sci2audio/sci2audio",
         "/opt/sci2audio/AppRun",
         "/usr/bin/sci2audio",
         "/usr/share/applications/sci2audio.desktop",
         "/usr/share/icons/hicolor/512x512/apps/sci2audio.png",
     }
+    # rpm removes only the folders a package owns, and nFPM lets the package own the tree's
+    # folders but not their parent: without this entry `rpm -e` left /opt/sci2audio behind
+    assert contents["/opt/sci2audio"] == {"dst": "/opt/sci2audio", "type": "dir"}
     folder = contents["/opt/sci2audio/sci2audio"]
     assert folder["type"] == "tree"  # the folder the AppImage holds, not a second build
     assert folder["src"] == str(tmp_path / "dist" / "sci2audio")
