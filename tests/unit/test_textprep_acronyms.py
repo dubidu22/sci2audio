@@ -1,5 +1,6 @@
-"""The definitions a paper makes of its own terms, `Long Form (ABBR)` (#346, #1701): the
-strict match of the spec's decisions 4 to 6. Anything looser defines nothing."""
+"""The definitions a paper makes of its own terms, `Long Form (ABBR)` (#346, #1701) and
+`ABBR (Long Form)` (#1702), in English and German: the strict match of the spec's decisions 4
+to 6. Anything looser defines nothing."""
 
 import pytest
 
@@ -60,10 +61,134 @@ def test_a_definition_says_where_its_long_form_and_its_bracket_stand() -> None:
     text = "We train a Multi-Layer Perceptron (MLP). The MLP has two layers."
     assert find_definitions(text, "en") == [
         Definition(
-            "MLP", "Multi-Layer Perceptron", plural=False, start=11, bracket=33, rest=38, end=39
+            "MLP",
+            "Multi-Layer Perceptron",
+            plural=False,
+            start=11,
+            bracket=33,
+            inside=35,
+            rest=38,
+            end=39,
         )
     ]
     assert text[33:39] == " (MLP)"
+    assert text[35:38] == "MLP"
+
+
+def test_a_definition_with_the_short_form_first_says_where_both_stand() -> None:
+    text = "We train an MLP (Multi-Layer Perceptron) on it."
+    (found,) = find_definitions(text, "en")
+    assert found == Definition(
+        "MLP",
+        "Multi-Layer Perceptron",
+        plural=False,
+        start=12,
+        bracket=15,
+        inside=17,
+        rest=39,
+        end=40,
+        short_first=True,
+    )
+    assert (text[12:15], text[15:17], text[17:39]) == ("MLP", " (", "Multi-Layer Perceptron")
+
+
+@pytest.mark.parametrize(
+    ("text", "short", "long", "plural"),
+    [
+        ("We train an MLP (Multi-Layer Perceptron) here.", "MLP", "Multi-Layer Perceptron", False),
+        ("the ROI (Region of Interest) is", "ROI", "Region of Interest", False),
+        ("PLMs (pre-trained language models) are", "PLM", "pre-trained language models", True),
+        (
+            "an MLP (Multi-Layer Perceptron; Rosenblatt, 1958) is",
+            "MLP",
+            "Multi-Layer Perceptron",
+            False,
+        ),
+        ("an MLP\n(Multi-Layer Perceptron) is", "MLP", "Multi-Layer Perceptron", False),
+        (
+            "the PLUE (Policy Language Understanding Evalua-\ntion) is",
+            "PLUE",
+            "Policy Language Understanding Evalua- tion",
+            False,
+        ),
+    ],
+)
+def test_a_short_form_before_a_bracket_with_its_long_form_is_a_definition(
+    text: str, short: str, long: str, plural: bool
+) -> None:
+    (found,) = find_definitions(text, "en")
+    assert (found.short, found.long, found.plural, found.short_first) == (short, long, plural, True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # the bracket must hold the long form and nothing before it, all of whose words fit
+        "an MLP (the Multi-Layer Perceptron) is",
+        "an MLP (a Multi-Layer Perceptron) is",
+        "the PLUE (Privacy Policy Language Understanding Evaluation) is",
+        "an MLP (Multi-Layer big Perceptron) is",
+        "an MLP (Multi-Layer Perceptron of) is",
+        "an MLP (see Multi-Layer Perceptron) is",
+        "an MLP (Multi-Layer Perceptron is",  # never closed
+        # the short form is a word of its own with at least two capitals
+        "an eMLP-MLP (Multi-Layer Perceptron) is",
+        "the Mlp (Multi-Layer Perceptron) is",
+        "the T5A (text-to-text transformer) is",
+        "the XML (eXtensible Markup Language) is",
+        "the MLP (2 layers) is",
+    ],
+)
+def test_a_short_form_first_with_anything_looser_defines_nothing(text: str) -> None:
+    assert _found(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "short", "long"),
+    [
+        (
+            "ob die Transport-Layer-Security (TLS) korrekt ist",
+            "TLS",
+            "Transport-Layer-Security",
+        ),
+        ("das Domain-Name-System (DNS) ist alt", "DNS", "Domain-Name-System"),
+        (
+            "mit HTTP Strict Transport Security (HSTS) gesichert",
+            "HSTS",
+            "HTTP Strict Transport Security",
+        ),
+        ("Content-Distribution-Networks (CDNs) liefern", "CDN", "Content-Distribution-Networks"),
+        # German small words give a letter or none
+        ("der Verband der Elektrotechnik (VDE) prüft", "VDE", "Verband der Elektrotechnik"),
+        (
+            "die Gesellschaft für Informatik und Recht (GIR) tagt",
+            "GIR",
+            "Gesellschaft für Informatik und Recht",
+        ),
+        ("ob TLS (Transport-Layer-Security) korrekt ist", "TLS", "Transport-Layer-Security"),
+    ],
+)
+def test_a_german_definition_is_the_same_strict_match_with_german_small_words(
+    text: str, short: str, long: str
+) -> None:
+    assert _found(text, "de") == [(short, long)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # letters from inside a compound define nothing in German either (#1702)
+        "gemäß § 903 des Bürgerlichen Gesetzbuches (BGB) gilt",
+        "nach dem Strafgesetzbuch (StGB) strafbar",
+        "das Telemediengesetz (TMG) gilt",
+        "die Datenschutz-Grundverordnung (DSGVO) gilt",
+        "nach § 9 Bundesdatenschutz (BDSG) gilt",
+        "das Gesetz gegen den unlauteren Wettbewerb (UWG) gilt",
+        "die Transportverschlüsselung (STARTTLS) fehlt",
+    ],
+)
+def test_a_german_short_form_from_inside_a_compound_defines_nothing(text: str) -> None:
+    assert _found(text, "de") == []
 
 
 @pytest.mark.parametrize(
@@ -147,5 +272,8 @@ def test_each_definition_of_a_text_is_found_in_order() -> None:
 
 
 def test_a_language_without_its_small_words_here_has_no_definitions() -> None:
-    assert _found("Transport-Layer-Security (TLS)", "de") == []
+    assert _found("Transport-Layer-Security (TLS)", "fr") == []
+    assert _found("Transport-Layer-Security (TLS)", "de-AT") == [
+        ("TLS", "Transport-Layer-Security")
+    ]
     assert _found("Multi-Layer Perceptron (MLP)", "en-GB") == [("MLP", "Multi-Layer Perceptron")]
