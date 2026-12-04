@@ -5590,3 +5590,38 @@ expected = [
     "es wuchs 1987 Kilometer hier",
     "es wuchs 1987 Kilometer hier",
 ]
+
+[[case]]
+id = "de-numbers-a-year-word-a-number-past-a-removed-citation-or-link"
+audit = 0
+issue = 1744
+goal = "Nach einem Jahreswort entscheidet, was nach der Zahl steht, wie ohne den entfernten Beleg oder Link dazwischen, wie es ein zweiter Lauf liest: vor einem Nomen oder einer Einheit bleibt '1998' eine Anzahl ('seit 1998 [12] Probanden' wie 'seit 1998 Probanden'), vor einem kleingeschriebenen Wort ein Jahr; vor einem 'x', das der Einheitenschritt stehen lässt, bleibt sie wie gedruckt; eine verbundene Folge und 'Auflage 1985 [3])' ebenso (#1744, wie die englische Anzahlregel seit #1735)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "seit 1998 [12] Probanden hier" },
+    { kind = "paragraph", text = "seit 1998 [12] km hier" },
+    { kind = "paragraph", text = "seit 1998 (Müller, 2019) Probanden hier" },
+    { kind = "paragraph", text = "seit 1998 www.example.org/a Probanden hier" },
+    { kind = "paragraph", text = "seit 1998 [12] kWh hier" },
+    { kind = "paragraph", text = "seit 1.998 [12] Probanden hier" },
+    { kind = "paragraph", text = "seit 1998 [12] gibt es das" },
+    { kind = "paragraph", text = "zwischen 1990 und 1995 [3] Probanden hier" },
+    { kind = "paragraph", text = "zwischen 1990 [3] und 1995 Probanden hier" },
+    { kind = "paragraph", text = "zwischen 1990 [3] und 1995 gab es das" },
+    { kind = "paragraph", text = "Die dritte Auflage 1985 [3]) liegt vor." },
+    { kind = "paragraph", text = "seit 1998 [12] x hier" },
+]
+expected = [
+    "seit 1998 Probanden hier",
+    "seit 1998 Kilometer hier",
+    "seit 1998 Probanden hier",
+    "seit 1998 Probanden hier",
+    "seit 1998 Kilowattstunden hier",
+    "seit 1998 Probanden hier",
+    "seit 19 hundert 98 gibt es das",
+    "zwischen 1990 und 1995 Probanden hier",
+    "zwischen 1990 und 1995 Probanden hier",
+    "zwischen 19 hundert 90 und 19 hundert 95 gab es das",
+    "Die dritte Auflage 19 hundert 85) liegt vor.",
+    "seit 1998 x hier",
+]
