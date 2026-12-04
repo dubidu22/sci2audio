@@ -88,7 +88,7 @@ jobs:
     permissions:
       contents: read
       actions: read  # the jobs of this run: did every one pass, or lack only a macOS runner
-      issues: write  # one issue for the owner when a promotion fails, closed when one works
+      issues: write  # the owner's issue for a failed promotion; closes what a promotion names
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -145,6 +145,7 @@ jobs:
             echo "main is at $SHA already: nothing to move." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          old=$(git rev-parse origin/main)
           if ! git push "https://x-access-token:${TOKEN}@github.com/${REPO}.git" "${SHA}:refs/heads/main" 2> push.txt; then
             sed "s/${TOKEN}/***/g" push.txt
             # what GitHub said, on one line: the last line alone is git's "failed to push"
@@ -153,6 +154,7 @@ jobs:
             echo "WHY=GitHub refused the push to main: ${said:-see the log of the run}" >> "$GITHUB_ENV"
             exit 1
           fi
+          echo "MOVED_FROM=${old}" >> "$GITHUB_ENV"
           echo "main moved to $SHA." | tee -a "$GITHUB_STEP_SUMMARY"
       # main has moved by now: a hiccup while closing the issue must not read as a failed promotion
       - name: Close the owner's issue when a promotion worked
@@ -164,6 +166,19 @@ jobs:
           SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python3 .github/scripts/integration_report.py --promotion done
+      # GitHub closes no issue for the App's push, whatever the commits say (#1562). The job's
+      # own token closes them, so the App's stays one that moves main and does nothing else.
+      # Only after a push of this run: MOVED_FROM is the main it moved from. An issue that
+      # could not be closed fails this step alone and is named in the summary.
+      - name: Close the issues the promoted commits name
+        if: steps.allowed.outputs.promote == 'true' && env.PROMOTE == 'live' && env.MOVED_FROM != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 .github/scripts/integration_report.py --promoted "$MOVED_FROM"
       - name: Ask the owner to look when the promotion failed
         if: failure()
         env:
