@@ -81,6 +81,7 @@ SAME_IN_GERMAN = {
     "listen.speed_value",  # the number and the times sign, the number in the page language (#152)
     "library.minutes",  # "min" (#389)
     "export.md",  # "Obsidian"
+    "export.anki",  # "Anki"
 }
 
 

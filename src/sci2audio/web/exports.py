@@ -1,5 +1,6 @@
 """Captures saved as files from the Captures page (#399, ADR-008 2.1 item 7, D-850):
-Markdown for Obsidian, RIS for Zotero and the CSV, each into a folder the person types.
+Markdown for Obsidian, RIS for Zotero, the CSV and the cards for Anki (#1692), each into a
+folder the person types.
 `app.capture_export` writes the file, whole or not at all, and never over an existing one
 unless the person said yes; this module only gathers what goes in.
 
@@ -43,6 +44,7 @@ def labels(s: Strings) -> ExportLabels:
         note=s("capture.note"),
         quote=s("capture.quote"),
         card=s("capture.card"),
+        cards=s("export.cards"),
         page=s("export.page"),
     )
 

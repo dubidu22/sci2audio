@@ -539,10 +539,13 @@ md = "Obsidian"
 md_text = "A Markdown file for your vault: each document a heading, each sentence a quote, your note below it."
 csv = "Table"
 csv_text = "A CSV file with the document, type, page, sentence and note of each capture, for a spreadsheet or Anki’s own import."
+anki = "Anki"
+anki_text = "A text file for Anki’s import with your cards alone: each card a line with its front, the sentence as printed, its back and its tags."
 folder = "Folder"
 folder_hint = "A full path to a folder that exists. A file there is never replaced unless you say so."
 save_md = "Save Markdown file"
 save_csv = "Save CSV file"
+save_anki = "Save Anki file"
 save_as = "Save as…"  # beside each file's Save: the place and name chosen in a dialog (#1049)
 save_as_dialog = "Save as… lets you choose the folder and the name in your system’s save dialog."
 save_as_download = "Save as… downloads the file: your browser puts it in its downloads folder, or asks you where."
@@ -566,6 +569,7 @@ refused = "sci2audio may not replace {file}, so it stays as it was. It may be lo
 failed = "Not saved."
 stem = "Captures"  # the file's name when it holds more than one document
 page = "p. {page}"  # in each capture's heading in the Markdown and RIS file
+cards = "Cards"  # the heading over a document's cards in the Markdown file (#1692)
 
 [player]  # the player's script (#78)
 play = "Play"
