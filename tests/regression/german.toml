@@ -5543,3 +5543,26 @@ expected = [
     "Wir nutzen die Allgemeine-Index-Methode, kurz A.I.M. Die Allgemeine-Index-Methode hilft, die Rolle des A.I.M bleibt, zwei A.I.Ms auch.",
     "Das UWG und die WEIRD Studie setzen SMART Ziele.",
 ]
+
+[[case]]
+id = "de-numbers-a-four-digit-number-past-a-removed-citation-or-link"
+audit = 0
+issue = 1735
+goal = "German writes a count of four digits without a separator, so a citation or link removed between the number and '×', '=', an 'x' the units step reads or a unit changes nothing a second run reads: both runs read the number as printed (#1735, checked with the English count rule's fix)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "es wuchs 1234 [12] × 5 hier" },
+    { kind = "paragraph", text = "es wuchs 1234 [12] x 5 hier" },
+    { kind = "paragraph", text = "es wuchs 1234 [12] = 5 hier" },
+    { kind = "paragraph", text = "es wuchs 1234 [12] km hier" },
+    { kind = "paragraph", text = "es wuchs 1987 (Müller, 2019) km hier" },
+    { kind = "paragraph", text = "es wuchs 1987 www.example.org/a km hier" },
+]
+expected = [
+    "es wuchs 1234 mal 5 hier",
+    "es wuchs 1234 mal 5 hier",
+    "es wuchs 1234 gleich 5 hier",
+    "es wuchs 1234 Kilometer hier",
+    "es wuchs 1987 Kilometer hier",
+    "es wuchs 1987 Kilometer hier",
+]

@@ -6469,3 +6469,49 @@ expected = [
     "y equals 5 x + 1",
     "5[12] x 3 here",
 ]
+
+[[case]]
+id = "numbers-a-count-past-a-removed-citation-or-link"
+audit = 0
+issue = 1735
+goal = "A four-digit number is a count, read with its comma, by what follows it past a citation or link its step removes ('×', '=', an 'x' the units step reads, a unit, a plural), as a second run, without them, reads it; as the units step looks past such removals (#540, #1710, #1716). The first four blocks are the issue's rows. A year stays a year where the word before decides ('in 2019'), a size's first number stays as printed, a kept bracket ('(n=3)') hides what follows as on a second run, and a link whose own text ends in 's' ('https') is no plural (#1735, ruling of 4 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "it grew 1234 [12] × 5 here" },
+    { kind = "paragraph", text = "it grew 1234 [12] x 5 here" },
+    { kind = "paragraph", text = "it grew 1234 [12] = 5 here" },
+    { kind = "paragraph", text = "it grew 1234 [12] km here" },
+    { kind = "paragraph", text = "it grew 1234 (Smith, 2019) × 5 here" },
+    { kind = "paragraph", text = "it grew 1234 [12] (Jones, 2020) = 5 here" },
+    { kind = "paragraph", text = "it grew 1234 www.example.org/a km here" },
+    { kind = "paragraph", text = "it grew 1234 [12]km here" },
+    { kind = "paragraph", text = "it grew 1234 [12] studies" },
+    { kind = "paragraph", text = "a 2019 [12] × 3 grid" },
+    { kind = "paragraph", text = "in 2019 [12] = 5 here" },
+    { kind = "paragraph", text = "in 2019 [12] × 5 here" },
+    { kind = "paragraph", text = "a 1920 [12] x 1080 screen" },
+    { kind = "paragraph", text = "it grew 1234 [12] x faster" },
+    { kind = "paragraph", text = "it grew 1234 [12] here" },
+    { kind = "paragraph", text = "it grew 1234 https://x.org/a here" },
+    { kind = "paragraph", text = "it grew 1234 (n=3) × 5 here" },
+    { kind = "paragraph", text = "reference 1234 [12] km" },
+]
+expected = [
+    "it grew 1,234 times 5 here",
+    "it grew 1,234 times 5 here",
+    "it grew 1,234 equals 5 here",
+    "it grew 1,234 kilometres here",
+    "it grew 1,234 times 5 here",
+    "it grew 1,234 equals 5 here",
+    "it grew 1,234 kilometres here",
+    "it grew 1,234 kilometres here",
+    "it grew 1,234 studies",
+    "a 2,019 times 3 grid",
+    "in 2019 equals 5 here",
+    "in 2019 times 5 here",
+    "a 1920 times 1080 screen",
+    "it grew 1234 x faster",
+    "it grew 1234 here",
+    "it grew 1234 here",
+    "it grew 1234 (n equals 3) times 5 here",
+    "reference 1234 km",
+]
