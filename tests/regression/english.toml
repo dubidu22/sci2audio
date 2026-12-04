@@ -6072,3 +6072,41 @@ expected = [
     "Supplementary Figure 3 shows it.",
     "It weighs ca. and more.",
 ]
+
+[[case]]
+id = "units-a-unit-after-a-removed-citation-is-read"
+audit = 0
+issue = 1710
+goal = "A unit whose number stands before a citation the citations step removes is read on the first run, as a second run, without the citation, reads it and as past a removed link (#540): after a numeric and an author-year citation, two in a row, a citation glued to the number or the unit, and a link and a citation one after the other. A citation that is kept ('reference 12') keeps a unit after it as printed (#405), a label's letter stays, and an author's year is still removed (#1710, ruling of 4 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "at 20 [12] km/h here." },
+    { kind = "paragraph", text = "at 20 (Smith, 2019) km/h here." },
+    { kind = "paragraph", text = "at 20 (Smith, 2019) (Jones, 2020) km/h here." },
+    { kind = "paragraph", text = "It took 1 (Smith, 2019) m here." },
+    { kind = "paragraph", text = "at 20(Smith, 2019) km/h here." },
+    { kind = "paragraph", text = "at 20 [12]km/h here." },
+    { kind = "paragraph", text = "at 20 https://x.org/a [12] km/h here." },
+    { kind = "paragraph", text = "at 20 [12] https://x.org/a km/h here." },
+    { kind = "paragraph", text = "a 5 [12] km race and 20–30 [12] km/h here." },
+    { kind = "paragraph", text = "at 20 km/h" },
+    { kind = "paragraph", text = "see [12] mg here." },
+    { kind = "paragraph", text = "see Figure 2 [12] A here." },
+    { kind = "paragraph", text = "It rose to 20 [12] and more." },
+    { kind = "paragraph", text = "Müller (2019) showed 5 mg here." },
+]
+expected = [
+    "at 20 kilometres per hour here.",
+    "at 20 kilometres per hour here.",
+    "at 20 kilometres per hour here.",
+    "It took 1 metre here.",
+    "at 20 kilometres per hour here.",
+    "at 20 kilometres per hour here.",
+    "at 20 kilometres per hour here.",
+    "at 20 kilometres per hour here.",
+    "a 5 kilometre race and 20 to 30 kilometres per hour here.",
+    "at 20 kilometres per hour",
+    "see reference 12 mg here.",
+    "see Figure 2 A here.",
+    "It rose to 20 and more.",
+    "Müller showed 5 milligrams here.",
+]

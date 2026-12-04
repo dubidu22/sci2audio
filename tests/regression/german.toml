@@ -5358,3 +5358,53 @@ expected = [
     "nach einem Meter hier.",
     "ab 20 hier.",
 ]
+
+[[case]]
+id = "de-units-a-unit-after-a-removed-citation-is-read"
+audit = 0
+issue = 1710
+goal = "Eine Einheit, deren Zahl vor einem entfernten Zitat steht, wird schon im ersten Lauf gelesen, wie ein zweiter Lauf ohne das Zitat sie liest und wie nach einem entfernten Link (#540); ein Zitat, das bleibt ('Quelle 12'), lässt die Einheit danach wie gedruckt (#405), und 'Müller (2019)' wird weiter entfernt (#1710, Entscheidung vom 4. Dez. 2026)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "bei 20 [12] km/h hier." },
+    { kind = "paragraph", text = "bei 20 (Müller, 2019) km/h hier." },
+    { kind = "paragraph", text = "nach 1 [12] m hier." },
+    { kind = "paragraph", text = "bei 20 km/h" },
+    { kind = "paragraph", text = "siehe [12] mg hier." },
+    { kind = "paragraph", text = "Wie Müller (2019) zeigt, 5 mg hier." },
+]
+expected = [
+    "bei 20 Kilometer pro Stunde hier.",
+    "bei 20 Kilometer pro Stunde hier.",
+    "nach einem Meter hier.",
+    "bei 20 Kilometer pro Stunde",
+    "siehe Quelle 12 mg hier.",
+    "Wie Müller zeigt, 5 Milligramm hier.",
+]
+
+[[case]]
+id = "de-abbreviations-after-a-number-past-a-removed-citation"
+audit = 0
+issue = 1710
+goal = "Eine Abkürzung, die nur nach einer Seitenzahl, einer Absatz- oder Satznummer gelesen wird, wird am Text ohne die entfernten Zitate davor beurteilt, wie ein zweiter Lauf ihn sieht: 'S. (Müller, 2019) 12 f.' ist in beiden Läufen 'Seite 12 folgende', auch mit dem Zitat zwischen Zahl und 'f.' und nach zwei Zitaten; ohne Seitenzahl bleibt 'f.' wie gedruckt (#1710, Entscheidung vom 4. Dez. 2026)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "vgl. S. (Müller, 2019) 12 f. hier." },
+    { kind = "paragraph", text = "vgl. S. [3] 12 f. hier." },
+    { kind = "paragraph", text = "vgl. S. 12 (Müller, 2019) f. hier." },
+    { kind = "paragraph", text = "vgl. S. (Müller, 2019) (Meier, 2020) 12 f. hier." },
+    { kind = "paragraph", text = "Abs. 2 S. [12] 1 Hs. 2 gilt." },
+    { kind = "paragraph", text = "§ 3 Abs. [12] 2 S. 1 gilt." },
+    { kind = "paragraph", text = "vgl. S. 12 f. hier." },
+    { kind = "paragraph", text = "Das (Müller, 2019) 12 f. hier." },
+]
+expected = [
+    "vergleiche Seite 12 folgende hier.",
+    "vergleiche Seite 12 folgende hier.",
+    "vergleiche Seite 12 folgende hier.",
+    "vergleiche Seite 12 folgende hier.",
+    "Absatz 2 Satz 1 Halbsatz 2 gilt.",
+    "§ 3 Absatz 2 Satz 1 gilt.",
+    "vergleiche Seite 12 folgende hier.",
+    "Das 12 f. hier.",
+]

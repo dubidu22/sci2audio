@@ -502,7 +502,8 @@ _ROWS: dict[str, Row] = {
     "units": Row(
         reads=(*_MARKS, _CLEAN_UP),
         # a citation between a word and "<" goes, so the sign compares the word (#1032); a
-        # unit after a removed link is the unit of the number before the link (#540)
+        # unit after a removed link or citation is the unit of the number before it (#540,
+        # #1710)
         rules=(Read(Unread.CITATION_GUESS, regardless=True), Read(Unread.LINKS, regardless=True)),
     ),
     "numbers": Row(
