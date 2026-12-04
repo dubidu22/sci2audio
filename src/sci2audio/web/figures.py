@@ -5,11 +5,13 @@ A PDF placeholder is shown as a crop of its page: one region a page its parts li
 union of their boxes with a small margin, rendered by extraction in the PDF reader's child
 process (`extract_pdf_regions`). An EPUB picture is read from the book by its `ref`
 (`extract_epub_picture`, D-310); an EPUB table or formula without a picture keeps its text
-view. Plain text shows none, and nor does a Markdown file uploaded: sci2audio keeps only the
-text file, not the pictures beside it (D-771 Q1). A Markdown file the command line opened by
+view. Plain text shows none, and a Markdown file uploaded shows none of the pictures beside
+it: sci2audio keeps only the text file (D-771 Q1). A Markdown file the command line opened by
 its path has its pictures copied into its working folder (`app.pictures`, #579), and a
-command-line job shows those. Nothing here takes a path from a request: the address names a
-block and an image by number, and everything else comes from the project's own records.
+command-line job shows those. A picture a Markdown file holds itself, as a `data:` address,
+is kept in the working folder of either, and both show it (#1121). Nothing here takes a
+path from a request: the address names a block and an image by number, and everything else
+comes from the project's own records.
 
 A command-line job (`sci2audio listen`, #580) has no project and its folders are read-only
 to the server: its images come from the file `listen` was given, only while that file's
@@ -38,7 +40,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sci2audio.app.config import file_id
-from sci2audio.app.pictures import has_picture, read_picture
+from sci2audio.app.pictures import has_picture, picture_key, read_picture
 from sci2audio.core import BlockKind, Box, Document, Picture, SourceFormat
 from sci2audio.extraction import Region, extract_epub_picture, extract_pdf_regions
 
@@ -62,7 +64,7 @@ _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 class Shown:
     """One image of a placeholder block: `n` counts the block's images from 0. A PDF crop has
     its `region` and its size in CSS pixels; an EPUB picture its `ref` and no size (unknown
-    until read)."""
+    until read); a Markdown picture the key of its kept copy (`app.pictures.picture_key`)."""
 
     block: int
     n: int
@@ -83,11 +85,16 @@ class _Item:
 class Catalog:
     """Where a document's items lie, gathered once, for the images of all its blocks.
     `pictures` is the working folder of a command-line job, whose Markdown pictures the
-    command line kept there (#579); None for the web's own documents."""
+    command line kept there (#579); None for the web's own documents. `embedded` is the
+    working folder that keeps the pictures a Markdown file holds itself (#1121), of either
+    kind of job; None shows none."""
 
-    def __init__(self, document: Document, pictures: Path | None = None) -> None:
+    def __init__(
+        self, document: Document, pictures: Path | None = None, embedded: Path | None = None
+    ) -> None:
         self.document = document
         self.pictures = pictures
+        self.embedded = embedded
         self.format = document.content.source.format
         self.items: dict[str, _Item] = {}
         self.pages: dict[int, tuple[float, float]] = {}
@@ -121,15 +128,19 @@ class Catalog:
         items = [self.items[part.item] for part in block.parts if part.item in self.items]
         if self.format is SourceFormat.PDF:
             return self._crops(index, items, caption or notice)
-        if self.format is SourceFormat.MARKDOWN and self.pictures is not None:
-            work, document_id = self.pictures, self.document.content.source.sha256[:16]
-            pictures = [
-                item.picture
-                for item in items
-                if item.picture and has_picture(work, document_id, item.picture.ref)
-            ]
+        if self.format is SourceFormat.MARKDOWN:
+            document_id = self.document.content.source.sha256[:16]
+            pictures = []
+            for item in items:
+                if item.picture is None:
+                    continue
+                # a copy made from a file beside the Markdown and one decoded from its text
+                # are told apart by the record, so an upload never shows the first (#579)
+                work = self.pictures if item.picture.ref else self.embedded
+                if work and has_picture(work, document_id, picture_key(item.picture)):
+                    pictures.append(item.picture)
             return [
-                Shown(index, n, _fold(p.alt) or caption or notice, ref=p.ref)
+                Shown(index, n, _fold(p.alt) or caption or notice, ref=picture_key(p))
                 for n, p in enumerate(_unique(pictures)[:MAX_IMAGES])
             ]
         if self.format is SourceFormat.EPUB and block.kind is not BlockKind.TABLE:
@@ -234,11 +245,14 @@ class Figures:
         gone, D-356)."""
         if document.content.source.sha256[:16] != document_id:
             return None
-        catalog = Catalog(document)
+        catalog = Catalog(document, embedded=folder)
         found = [shown for shown in catalog.images(block) if shown.n == n]
         if not found:
             return None
         shown = found[0]
+        if shown.region is None and catalog.format is SourceFormat.MARKDOWN:
+            kept = read_picture(folder, document_id, shown.ref)  # only read, as it was kept
+            return None if kept is None else Image(*kept)
         if shown.region is None:
             # the reader holds the whole book in memory: one read a document at a time, so
             # a page of lazy images does not hold it six times over (#582)
@@ -281,7 +295,7 @@ class Figures:
         folder (#579), read under the same checks."""
         if document.content.source.sha256[:16] != document_id:
             return None
-        found = [shown for shown in Catalog(document, work).images(block) if shown.n == n]
+        found = [shown for shown in Catalog(document, work, work).images(block) if shown.n == n]
         if not found:
             return None
         shown = found[0]

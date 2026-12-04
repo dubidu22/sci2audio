@@ -16,7 +16,11 @@ from sci2audio.extraction.epub import (
 )
 from sci2audio.extraction.errors import ExtractionError, ReadCancelled
 from sci2audio.extraction.legibility import PageLegibility, legibility
-from sci2audio.extraction.markdown import extract_markdown, read_markdown
+from sci2audio.extraction.markdown import (
+    extract_markdown,
+    markdown_data_pictures,
+    read_markdown,
+)
 from sci2audio.extraction.pdf import (
     Region,
     extract_pdf,
@@ -43,6 +47,7 @@ __all__ = [
     "extract_pdf_regions",
     "extract_text",
     "legibility",
+    "markdown_data_pictures",
     "read_epub",
     "read_markdown",
     "read_pdf",

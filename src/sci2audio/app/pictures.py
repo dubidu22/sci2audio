@@ -10,24 +10,39 @@ All of one document's copies together stay within `PICTURES_LIMIT`, the figures 
 project. A picture that fails a check is left out and named with why; a picture that can't
 be read or written costs only that picture, never the job (a full disk among them).
 
-An upload carries no path, so this is never run for one: its project shows no pictures, as
-before (#579). The `ref` is the file's own text: it is only ever a name below the file's
-folder, and the copy's name is a hash of it and the document's id, so the player looks a
-copy up by the record alone and never by a path from a request.
+An upload carries no path, so no picture beside it is looked for: its project shows none of
+those, as before (#579). The `ref` is the file's own text: it is only ever a name below the
+file's folder, and the copy's name is a hash of it and the document's id, so the player
+looks a copy up by the record alone and never by a path from a request.
+
+A picture the file holds itself, as a `data:` address (Markdown from a notebook or an
+editor), is kept too, for an upload as well: it travels in the text (#1121). The record
+keeps no address (its `ref` is empty, D-340), so the file is read once more, only when it
+is still the file the record was made from, and extraction says which address belongs to
+which picture by its id; if the addresses found are not exactly the record's pictures
+without a `ref`, none is kept, since pairing them would be a guess. An address is decoded
+only as base64 of a declared `image/jpeg` or `image/png` (never SVG, which can carry
+scripts), then checked as a copied picture is and counted in the same limit. Its copy's
+name is a hash of the document's id and `data:` with the picture's id, a key no `ref` has.
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import contextlib
 import hashlib
 import os
 import re
 import stat
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote
 
 from sci2audio.app.files import real_folder, write_bytes_atomically
-from sci2audio.core import Content, SourceFormat
+from sci2audio.core import Content, Picture, SourceFormat
+from sci2audio.extraction import ExtractionError, markdown_data_pictures
 from sci2audio.extraction.cover import JPEG, PNG, media_type, small_enough
 from sci2audio.extraction.epub import MAX_COVER
 
@@ -48,11 +63,25 @@ TOO_MANY_PIXELS = "it is larger than 10,000 pixels a side or 25 megapixels"
 OVER_LIMIT = f"the document's pictures together would pass {PICTURES_LIMIT // (1024 * 1024)} MB"
 NOT_READ = "it could not be read"
 NOT_KEPT = "it could not be kept"
+NOT_BASE64 = "it is a data: address that is not valid base64"
+CHANGED = "the file is no longer the one that was read"
+ALL_DATA = "data:"  # the name `left_out` gives all the file's `data:` pictures together
+_SHOWN = 40  # characters of a `data:` address a message names it by
+
+
+def unpaired(found: int, listed: int) -> str:
+    """Why no `data:` picture is kept when they can't be told apart without a guess."""
+    return (
+        f"the file holds {found} of them where its record lists {listed} pictures without a"
+        " file, so pairing them would be a guess"
+    )
 
 
 @dataclass(frozen=True)
 class KeptPictures:
-    """The refs copied, and those left out with why, in the order the file names them."""
+    """The refs copied, and those left out with why, in the order the file names them; then
+    the `data:` pictures, each named by the start of its address (`ALL_DATA` where none of
+    them could be read)."""
 
     kept: tuple[str, ...] = ()
     left_out: tuple[tuple[str, str], ...] = ()
@@ -70,17 +99,32 @@ def picture_name(document_id: str, ref: str) -> str:
     return hashlib.sha256(f"{document_id}\0{ref}".encode()).hexdigest()[:32]
 
 
+def picture_key(picture: Picture) -> str:
+    """What names a picture's copy beside the document's id: its `ref`, or `data:` and its
+    id for a picture the file holds itself (no `ref` starts so: extraction keeps none)."""
+    return picture.ref or f"data:{picture.id}"
+
+
 def keep_pictures(
-    source: Path, content: Content, work: Path, *, limit: int = PICTURES_LIMIT
+    source: Path,
+    content: Content,
+    work: Path,
+    *,
+    limit: int = PICTURES_LIMIT,
+    beside: bool = True,
 ) -> KeptPictures:
     """Copy the pictures the Markdown file `source` names, as `content` (read from it) lists
-    them, into `work`'s `pictures/`; nothing for any other kind of file or a file naming
-    none. `work` is the job's working folder, made by the job already; `pictures/` is made
-    in it, never through a link."""
+    them, into `work`'s `pictures/`, and the pictures it holds as `data:` addresses; nothing
+    for any other kind of file or a file with none. `work` is the job's working folder, made
+    by the job already; `pictures/` is made in it, never through a link. Without `beside`
+    (an upload, whose own copy stands in a folder of sci2audio's) no picture beside the
+    file is looked for."""
     if content.source.format is not SourceFormat.MARKDOWN:
         return KeptPictures()
-    refs = list(dict.fromkeys(p.ref for page in content.pages for p in page.pictures if p.ref))
-    if not refs:
+    pictures = [p for page in content.pages for p in page.pictures]
+    refs = list(dict.fromkeys(p.ref for p in pictures if p.ref)) if beside else []
+    inside = [p.id for p in pictures if not p.ref]
+    if not refs and not inside:
         return KeptPictures()
     document_id = content.source.sha256[:16]
     base = source.absolute().parent
@@ -88,20 +132,85 @@ def keep_pictures(
     kept: list[str] = []
     left_out: list[tuple[str, str]] = []
     total = 0
-    for ref in refs:
-        target = folder / picture_name(document_id, ref)
+
+    def keep(name: str, key: str, read: Callable[[], bytes]) -> None:
+        nonlocal total
+        target = folder / picture_name(document_id, key)
         try:
-            data = _read(base, ref)
+            data = read()
             if total + len(data) > limit:
                 raise _Refused(OVER_LIMIT)
             _store(folder, target, data)
         except _Refused as refused:
-            left_out.append((ref, refused.why))
+            left_out.append((name, refused.why))
             _forget(folder, target)  # a copy an earlier run kept is not shown any more
-            continue
+            return
         total += len(data)
-        kept.append(ref)
+        kept.append(name)
+
+    for ref in refs:
+        keep(ref, ref, lambda ref=ref: _read(base, ref))
+    if inside:
+        try:
+            addresses = _addresses(source, content, inside)
+        except _Refused as refused:
+            left_out.append((ALL_DATA, refused.why))
+            for item in inside:
+                _forget(folder, folder / picture_name(document_id, f"data:{item}"))
+        else:
+            for item in inside:
+                address = addresses[item]
+                shown = address if len(address) <= _SHOWN else address[:_SHOWN] + "…"
+                keep(shown, f"data:{item}", lambda address=address: _decoded(address))
     return KeptPictures(tuple(kept), tuple(left_out))
+
+
+def _addresses(source: Path, content: Content, inside: list[str]) -> dict[str, str]:
+    """The `data:` address of each picture in `inside` (ids), or _Refused saying why the
+    file's addresses are not theirs."""
+    try:
+        data = source.read_bytes()
+    except OSError as error:
+        raise _Refused(f"{NOT_READ} ({error.strerror or error})") from None
+    if hashlib.sha256(data).hexdigest() != content.source.sha256:
+        raise _Refused(CHANGED)
+    try:
+        found = markdown_data_pictures(data, content.source.name)
+    except ExtractionError as error:
+        raise _Refused(f"{NOT_READ} ({error})") from None
+    if set(found) != set(inside):
+        raise _Refused(unpaired(len(found), len(inside)))
+    return found
+
+
+def _decoded(address: str) -> bytes:
+    """The picture a `data:` address holds, or _Refused saying why not."""
+    header, comma, payload = address.partition(",")
+    fields = [field.strip().lower() for field in header[len("data:") :].split(";")]
+    if not comma or fields[-1] != "base64":
+        raise _Refused(NOT_BASE64)
+    if fields[0] not in _KINDS:
+        raise _Refused(NOT_A_PICTURE)
+    # as a browser reads it: percent escapes resolved, white space and missing padding
+    # forgiven; any other character outside base64 refuses it
+    payload = "".join(unquote(payload).split())
+    if len(payload) > (MAX_COVER + 2) // 3 * 4:
+        raise _Refused(TOO_LARGE)
+    try:
+        data = base64.b64decode(payload + "=" * (-len(payload) % 4), validate=True)
+    except (binascii.Error, ValueError):
+        raise _Refused(NOT_BASE64) from None
+    return _checked(data)
+
+
+def _checked(data: bytes) -> bytes:
+    if len(data) > MAX_COVER:
+        raise _Refused(TOO_LARGE)
+    if media_type(data) not in _KINDS:
+        raise _Refused(NOT_A_PICTURE)
+    if not small_enough(data):
+        raise _Refused(TOO_MANY_PIXELS)
+    return data
 
 
 def _read(base: Path, ref: str) -> bytes:
@@ -136,14 +245,7 @@ def _read(base: Path, ref: str) -> bytes:
         raise _Refused(NOT_A_FILE)
     if info.st_size > MAX_COVER:
         raise _Refused(TOO_LARGE)
-    data = _read_file(path, info, (base, parts))
-    if len(data) > MAX_COVER:
-        raise _Refused(TOO_LARGE)
-    if media_type(data) not in _KINDS:
-        raise _Refused(NOT_A_PICTURE)
-    if not small_enough(data):
-        raise _Refused(TOO_MANY_PIXELS)
-    return data
+    return _checked(_read_file(path, info, (base, parts)))
 
 
 def _read_file(

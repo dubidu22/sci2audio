@@ -235,13 +235,17 @@ def test_other_files_and_markdown_without_pictures_write_nothing(tmp_path: Path)
     assert list(work.iterdir()) == []
 
 
-def test_a_data_picture_is_left_alone(tmp_path: Path) -> None:
-    """`data:` pictures are #1121's: not copied, not named."""
-    source = paper(tmp_path / "in", "data:image/png;base64,iVBORw0KGgo=")
+def test_a_data_picture_is_not_looked_for_as_a_file(tmp_path: Path) -> None:
+    """A `data:` picture is never a path: it is decoded from the text (#1121,
+    `test_app_data_pictures.py`), and this one, a PNG's first eight bytes with no size, is
+    left out as a file of those bytes would be. Until #1121 it was not named at all."""
+    address = "data:image/png;base64,iVBORw0KGgo="
+    source = paper(tmp_path / "in", address)
     work = tmp_path / "work"
     work.mkdir()
     kept = keep_pictures(source, content_of(source), work)
-    assert (kept.kept, kept.left_out) == ((), ())
+    assert (kept.kept, kept.left_out) == ((), ((address, pictures.TOO_MANY_PIXELS),))
+    assert list(work.iterdir()) == []
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="symbolic links need rights on Windows")
