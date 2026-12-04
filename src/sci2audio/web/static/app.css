@@ -350,6 +350,9 @@ td.text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .page-mark { display: flex; align-items: center; gap: 12px; color: var(--pencil); font: 700 12.5px/1 var(--ui); margin: 30px 0 26px; }
 .view .read-along .page-mark { max-width: none; margin: 30px 0 26px; }
 .page-mark::before, .page-mark::after { content: ""; flex: 1; border-top: 1px dashed var(--rule-strong); }
+/* a printed page that starts inside a paragraph (an EPUB's page marker, #1718): the style
+   sheet draws its label, so the sentence's text (the reading line, a capture) never holds it */
+.page-at::before { content: attr(data-page); display: inline-block; margin: 0 .4em; padding: 2px 6px; border: 1px dashed var(--rule-strong); border-radius: 4px; color: var(--pencil); font: 700 11.5px/1.2 var(--ui); white-space: nowrap; vertical-align: .1em; }
 /* a spoken notice: a dashed line ("not here"), in the interface's type */
 .notice { border: 1px dashed var(--rule-strong); border-radius: var(--r); padding: 10px 14px; margin: 0 0 22px; font: 400 14.5px/1.45 var(--ui); color: var(--ink-2); }
 .view .notice p { display: flex; gap: 12px; align-items: flex-start; margin: 0; max-width: none; }
