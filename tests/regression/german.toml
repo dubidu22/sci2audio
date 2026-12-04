@@ -5545,6 +5545,30 @@ expected = [
 ]
 
 [[case]]
+id = "de-acronyms-a-long-form-printed-as-a-list-defines-its-acronym"
+audit = 0
+issue = 1747
+goal = "Eine als Aufzählung gedruckte Langform aus drei oder mehr Gliedern, deren Wörter je einen Buchstaben geben, mit Kommas und 'und'/'oder' vor dem letzten Glied, definiert ihre Kurzform: SMART und WEIRD werden an der Brücke mit Punkten gesprochen; eine Langform aus mehreren Wörtern wird im Deutschen nicht ausgeschrieben, die Kurzform bleibt mit Punkten (Entscheid vom 4. Dez. 2026 zu #1747)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Ziele, die spezifisch, messbar, attraktiv, realistisch und terminiert (SMART) sind, helfen. SMART Ziele sind gut." },
+    { kind = "paragraph", text = "Western, Educated, Industrialized, Rich und Democratic (WEIRD) Gruppen sind selten." },
+]
+expected = [
+    "Ziele, die spezifisch, messbar, attraktiv, realistisch und terminiert, kurz S.M.A.R.T, sind, helfen. S.M.A.R.T Ziele sind gut.",
+    "Western, Educated, Industrialized, Rich und Democratic, kurz W.E.I.R.D, Gruppen sind selten.",
+]
+
+[[case]]
+id = "de-acronyms-a-list-that-is-no-long-form-defines-nothing"
+audit = 0
+issue = 1747
+goal = "Eine Aufzählung definiert nichts, wo 'und' oder 'oder' einen Buchstaben geben müsste oder sie nur zwei Glieder hat: sie wird wie gedruckt gelesen (Entscheid vom 4. Dez. 2026 zu #1747)."
+language = "de"
+blocks = [{ kind = "paragraph", text = "Bund, Länder oder Gemeinden (BLOG) und Bund, Länder (BL) zahlen; BLOG und BL auch." }]
+expected = ["Bund, Länder oder Gemeinden (BLOG) und Bund, Länder (BL) zahlen; BLOG und BL auch."]
+
+[[case]]
 id = "de-numbers-a-four-digit-number-past-a-removed-citation-or-link"
 audit = 0
 issue = 1735

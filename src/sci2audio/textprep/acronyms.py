@@ -19,6 +19,10 @@ A definition stands inside one block (spec of #346, decisions 4 to 8):
   "for", "the", "in"; German "der", "des", "für", "und", "von"). Before the bracket the long
   form starts at the start of the word that gives the first letter and is the shortest that
   fits; inside it, it is the whole first item.
+- before the bracket the long form may be printed as a list of three items or more, parted by
+  commas and maybe "and" or "or" ("und", "oder") before its last item ("Western, Educated,
+  Industrialized, Rich, and Democratic (WEIRD)", the ruling of 4 Dec 2026 on #1747): the list
+  word gives no letter, every other word gives one, and a part after a hyphen one or none.
 
 Anything looser defines nothing and is read as printed: letters from inside a word, in German
 too ("Strafgesetzbuch (StGB)"), digits ("T5A"), a bracket that goes on with words ("(VP
@@ -60,6 +64,11 @@ from sci2audio.textprep.wordlists import acronym_list
 SMALL_WORDS = {
     "en": frozenset({"of", "and", "for", "the", "in"}),
     "de": frozenset({"der", "des", "für", "und", "von"}),
+}
+# words that may stand before the last item of a long form printed as a list, giving no letter
+LIST_WORDS = {
+    "en": frozenset({"and", "or"}),
+    "de": frozenset({"und", "oder"}),
 }
 
 _LETTER = r"[^\W\d_]"
@@ -146,8 +155,9 @@ class Definition:
     def key(self) -> str:
         """What two definitions of one short form are compared by: the letters of the long
         form without case and a plural "s" at its end, so a word split at a line end
-        ("gram-" / "mar") and a plural ("grammars") are the same long form."""
-        return re.sub(r"[-\u2010\s]+", "", self.long).lower().removesuffix("s")
+        ("gram-" / "mar"), a plural ("grammars") and a list printed with commas or without
+        are the same long form."""
+        return re.sub(r"[-\u2010\s,]+", "", self.long).lower().removesuffix("s")
 
     @property
     def long_span(self) -> tuple[int, int]:
@@ -179,10 +189,15 @@ def find_definitions(text: str, language: str) -> list[Definition]:
         if end is None:
             continue
         words = _words_before(text, match.start())
+        listed: list[_Word | None] | None = None
         for short, plural in _short_forms(held):
             first = _fit(short, words, small)
-            if first is not None:
-                start = words[first].start
+            start = None if first is None else words[first].start
+            if start is None and "," in text[max(0, match.start() - _WINDOW) : match.start()]:
+                if listed is None:
+                    listed = _list_before(text, match.start())
+                start = _list_start(short, listed, LIST_WORDS[language.split("-", 1)[0].lower()])
+            if start is not None:
                 long = " ".join(text[start : match.start()].split())
                 found.append(
                     Definition(
@@ -261,6 +276,77 @@ def _words_before(text: str, end: int) -> list[_Word]:
         else:
             break
     return words
+
+
+def _list_before(text: str, end: int) -> list[_Word | None]:
+    """The words that run up to `end` with white space, hyphens, and a comma glued to the
+    word before it and followed by white space between them, the nearest first; None stands
+    for each comma."""
+    begin = max(0, end - _WINDOW)
+    tokens = list(_TOKEN.finditer(text, begin, end))
+    if begin and tokens and tokens[0].lastgroup == "word":
+        tokens = tokens[1:]
+    found: list[_Word | None] = []
+    wanted = "word"
+    for number in range(len(tokens) - 1, -1, -1):
+        token = tokens[number]
+        kind = token.lastgroup
+        if wanted in ("word", "word or comma") and kind == "word":
+            before = tokens[number - 1].lastgroup if number else None
+            found.append(_Word(token.group(), token.start(), part=before == "hyphen"))
+            wanted = "between"
+        elif wanted == "word or comma" and token.group() == ",":
+            found.append(None)
+            wanted = "word"
+        elif wanted == "between" and kind in ("gap", "hyphen"):
+            wanted = "word or comma" if kind == "gap" else "word"
+        else:
+            break
+    while found and found[-1] is None:
+        found.pop()
+    return found
+
+
+def _list_start(
+    short: str, listed: Sequence[_Word | None], list_words: frozenset[str]
+) -> int | None:
+    """Where a long form for `short` printed as a list starts in `listed` (`_list_before`),
+    the shortest one, or None. A list has three items or more, parted by commas and maybe a
+    list word ("and", "or") before its last item, which gives no letter; every other word
+    gives the next letter, and a part after a hyphen gives one or none (spec of #346, the
+    ruling of 4 Dec 2026 on #1747). Nothing but words, white space, hyphens and commas stands
+    in it, so it lies inside one sentence."""
+
+    @cache
+    def start(at: int, letter: int, parted: int, comma: bool, listing: str) -> int | None:
+        # `parted` counts the commas and the list word crossed, a list word and the comma
+        # before it once; `listing` is "" before the list word, "just" right after it, then
+        # "past"
+        if at >= len(listed):
+            return None
+        word = listed[at]
+        if word is None:
+            more = listing != "just"
+            return start(at + 1, letter, parted + more, True, listing and "past")
+        if not word.part and word.text.lower() in list_words:
+            # only before the last item, which has a word
+            if parted or listing or not at:
+                return None
+            return start(at + 1, letter, 1, comma, "just")
+        listing = listing and "past"
+        ways: list[int | None] = []
+        if word.text[0].lower() == short[letter].lower():
+            if letter:
+                ways.append(start(at + 1, letter - 1, parted, comma, listing))
+            elif not word.part and comma and parted >= 2:
+                ways.append(at)
+        if word.part:
+            ways.append(start(at + 1, letter, parted, comma, listing))
+        return min((way for way in ways if way is not None), default=None)
+
+    first = start(0, len(short) - 1, 0, False, "")
+    word = None if first is None else listed[first]
+    return None if word is None else word.start
 
 
 def _words_inside(text: str, begin: int) -> tuple[list[_Word], int] | None:
@@ -629,7 +715,7 @@ def _article(long: str) -> str | None:
     """ "a" or "an" before an English long form, or None where its first letters do not tell
     its first sound: a letter said by its name ("X-ray", "HTTP"), "hour", "European",
     "one-shot" against "onerous", "unified" against "unsupervised"."""
-    first = re.split(r"[\s\-\u2010]+", long, maxsplit=1)[0]
+    first = re.split(r"[\s,\-\u2010]+", long, maxsplit=1)[0]
     if len(first) < 2 or not first.isalpha() or first.isupper():
         return None
     word = first.lower()
@@ -659,7 +745,10 @@ def _head(words: list[str]) -> int:
 
 def _plural(long: str) -> str | None:
     """An English long form in the plural, the plural on its head noun, or None where the
-    rule is not sure of it."""
+    rule is not sure of it: a list has no head noun ("Western, Educated, ..., and
+    Democratic")."""
+    if "," in long:
+        return None
     words = long.split(" ")
     at = _head(words)
     *parts, last = re.split(r"([-\u2010])", words[at])
@@ -687,7 +776,10 @@ def _plural_word(word: str) -> str | None:
 
 def _singular(long: str) -> str | None:
     """An English long form printed in the plural, in the singular: only where taking its
-    head noun's "s" off gives a word whose plural is the printed one (spec decision 11)."""
+    head noun's "s" off gives a word whose plural is the printed one (spec decision 11); a
+    list has no head noun."""
+    if "," in long:
+        return None
     words = long.split(" ")
     at = _head(words)
     *parts, last = re.split(r"([-\u2010])", words[at])
