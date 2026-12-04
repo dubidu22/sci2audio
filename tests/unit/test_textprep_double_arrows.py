@@ -130,6 +130,7 @@ def arrow_texts(draw: st.DrawFn) -> str:
 @example("A > 3x", "en")  # #988
 @example("e.g. < 3x", "en")  # #988
 @example("A = \u2212 3x", "en")  # #997
+@example("AA\u00a8cf. \u21d2 marks", "en")  # #1742: "AA\u00a8compare" is no prose word
 def test_arrows_and_signs_read_the_same_on_a_second_run(text: str, language: str) -> None:
     """D-577 for #796: whether an arrow is read depends on nothing a first run changes."""
     first, second = first_and_second_run(text, language)
@@ -373,6 +374,16 @@ def test_a_named_starred_arrow_stays_as_printed(language: str, printed: str) -> 
         ("en", "In a derivation, S ∗⇒ aSb ⇒ aabb.",
          "In a derivation, S derives in several steps aSb derives aabb."),  # a chain
         ("de", "Also z. B. ∗⇒ x hier.", "Also zum Beispiel ∗⇒ x hier."),
+        # a word glued before the abbreviation, past an accent the clean-up drops, is the
+        # first of its words on a second run ("AAfor", a symbol) (#1742)
+        ("en", "AA¨e.g. ∗⇒A", "AAfor example derives in several steps A"),
+        ("en", "So x¨e.g. ∗⇒ y.", "So xfor example ∗⇒ y."),  # "xfor" is a prose word
+        # an abbreviation read as one word leaves room for the word before it (#1742)
+        ("en", "So S cf. ∗⇒ NP.", "So S compare derives in several steps NP."),
+        # an arrow read before a removed citation is a word beside the starred one, which
+        # judges the word before it, as on a second run (#1595)
+        ("en", "A⇒[1]∗⇒A", "A implies derives in several steps A"),
+        ("en", "So S ⇒ [4] ∗⇒ NP.", "So S implies derives in several steps NP."),
     ],
 )  # fmt: skip
 def test_a_starred_arrow_is_judged_on_the_words_a_second_run_sees(
@@ -478,6 +489,9 @@ def derivation_texts(draw: st.DrawFn) -> str:
 @example("So e.g. ∗⇒ x.", "en")  # the abbreviation's words are an operand
 @example("So S ∗⇒[1] NP.", "en")  # the citation goes, NP is the operand
 @example("Also z. B. ∗⇒ x.", "de")
+@example("AA¨e.g. ∗⇒A", "en")  # #1742: the word glued before the abbreviation is its first
+@example("A⇒[1]∗⇒A", "en")  # #1595: the arrow read before the citation is a word then
+@example("So S cf. ∗⇒ NP.", "en")  # #1742: one word read, the word before it is the second
 def test_arrows_in_a_derivation_read_the_same_on_a_second_run(text: str, language: str) -> None:
     """D-577 for #845: the signal and the symbol strings depend on nothing a first run
     changes."""
