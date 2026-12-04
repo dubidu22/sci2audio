@@ -87,6 +87,7 @@ from sci2audio.textprep.numbers_de import (
 from sci2audio.textprep.readings import (
     BlockView,
     Reading,
+    Removed,
     Words,
     ending_at,
     first_from,
@@ -882,22 +883,26 @@ def _counts(
     counts it; `forced` says for such a number whether it is a count, whatever the rule
     says (#1654)."""
     found = []
+    removed = Removed(text, "en")
     for match in _FOUR_DIGITS.finditer(text):
         number = match.group()
         value = int(number)
         if value % 100 == 0:
             continue  # "1000", "1200": read right as a year and as a number
         before = text_before(text, match.start())
-        if _size_by(text, match.end()):
+        # what follows is judged past the citations and links removed after the number, as a
+        # second run sees it: "1234 [12] × 5" is "1234 × 5" then (#1735)
+        seen = removed.seen_after(match.end())
+        if _size_by(seen, match.end()):
             continue  # "1920x1080", "1024X768": a size, its digits read as printed (#1037)
-        x_after = _X_AFTER.match(text, match.end())
-        times_x = x_after is not None and x_read_after(text, match.end(), "en")
+        x_after = _X_AFTER.match(seen, match.end())
+        times_x = x_after is not None and x_read_after(seen, match.end(), "en")
         if x_after is not None and not x_after.group().startswith(" ") and not times_x:
             continue  # "1234xy": no "times", so no number the voice reads apart
         counted, unsure = True, False
         if not _AFTER_OPERATOR.search(before):
             counted, unsure = _counted_before_sign(
-                text, match.end(), before, value, x_after if times_x else None
+                seen, match.end(), before, value, x_after if times_x else None
             )
         if unsure:
             if spots is not None:
