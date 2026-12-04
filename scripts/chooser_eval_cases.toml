@@ -1,0 +1,367 @@
+# The cases of scripts/chooser_eval.py (#1682): sentences at which a text rule reports a
+# doubt, with the reading wanted. Every sentence is written for sci2audio (seven are the
+# owner's own from #1645, marked `issue = 1645`); none is taken from a paper or a book.
+#
+# One table per case:
+#   language, kind      the document's language and the doubt the sentence raises
+#   sentence            printed text that raises exactly one doubt, of `kind`
+#   want                the answer wanted for the sentence by itself: an option's letter,
+#                       or "unsure" where the sentence alone does not settle it
+#   want_real           the reading the real neighbours settle, where it is not `want`
+#   before_real, after_real               neighbours a paper would have
+#   before_misleading, after_misleading   a neighbour of the same look with the other reading
+#   issue               where the sentence comes from
+#
+# The options: year-or-count a = a year, b = a count; citation-or-date a = a citation,
+# b = a date or period; unit-or-variable a = a unit, b = a variable or symbol.
+
+# --- year-or-count (the rule has no such doubt in German) ------------------------------
+
+[cases.march-12-patients]
+language = "en"
+kind = "year-or-count"
+sentence = "On March 12, 2019 patients were enrolled at all three sites."
+want = "unsure"
+want_real = "a"
+before_real = "The trial began in spring."
+after_real = "Enrolment closed in June with 240 participants."
+after_misleading = "In total, 2019 patients were enrolled at all three sites."
+issue = 1645
+
+[cases.in-total-patients]
+language = "en"
+kind = "year-or-count"
+sentence = "In total, 2019 patients were enrolled at all three sites."
+want = "b"
+before_real = "Recruitment ran from March to June."
+after_real = "Of these, 1012 were assigned to the control group."
+before_misleading = "On March 12, 2019 patients were enrolled at all three sites."
+issue = 1645
+
+[cases.household-kg]
+language = "en"
+kind = "year-or-count"
+sentence = "Each household used 2019 kg over the winter."
+want = "b"
+before_real = "Coal was weighed at each delivery."
+after_real = "That is about 11 kg a day."
+after_misleading = "The winter of 2019 was the coldest of the decade."
+issue = 1682
+
+[cases.factory-units]
+language = "en"
+kind = "year-or-count"
+sentence = "The factory shipped 2019 units in the first quarter."
+want = "b"
+before_real = "Output rose after the second line opened."
+after_real = "A year earlier it had shipped 1640."
+after_misleading = "In 2019 units were still assembled by hand."
+issue = 1682
+
+[cases.march-12-kg]
+language = "en"
+kind = "year-or-count"
+sentence = "On March 12, 2019 kg were delivered."
+want = "b"
+before_real = "Every load was weighed at the gate."
+after_real = "The next load, a week later, was half as heavy."
+after_misleading = "On April 2, 2019 the scale was replaced."
+issue = 1682
+
+[cases.berlin-people]
+language = "en"
+kind = "year-or-count"
+sentence = "In Berlin 2019 people answered the survey."
+want = "unsure"
+want_real = "b"
+before_real = "The survey went to four cities in May."
+after_real = "In Hamburg the number was 1204."
+after_misleading = "The Berlin 2019 census covered every district."
+issue = 1682
+
+[cases.acl-papers]
+language = "en"
+kind = "year-or-count"
+sentence = "At ACL 2023 papers on speech were rare."
+want = "a"
+before_real = "Speech has long been a small topic at the large conferences."
+after_real = "Two years later there was a whole track for them."
+after_misleading = "In total, 2023 papers were submitted."
+issue = 1682
+
+[cases.easter-volunteers]
+language = "en"
+kind = "year-or-count"
+sentence = "After Easter 2020 volunteers returned to the field."
+want = "unsure"
+want_real = "a"
+before_real = "Fieldwork stopped in March 2020."
+after_real = "They stayed until the harvest."
+after_misleading = "By then 2020 volunteers had signed up."
+issue = 1682
+
+[cases.screening-records]
+language = "en"
+kind = "year-or-count"
+sentence = "After screening, 2021 records remained."
+want = "b"
+before_real = "The search returned 3480 records."
+after_real = "Of these, 212 were read in full."
+after_misleading = "After screening in 2021 the records were archived."
+issue = 1682
+
+[cases.june-3-samples]
+language = "en"
+kind = "year-or-count"
+sentence = "On June 3, 2020 samples were frozen."
+want = "unsure"
+want_real = "a"
+before_real = "Sampling started in late May."
+after_real = "All 96 of them were thawed in August."
+after_misleading = "Overall, 2020 samples were frozen."
+issue = 1682
+
+# --- citation-or-date ------------------------------------------------------------------
+
+[cases.summer-author]
+language = "en"
+kind = "citation-or-date"
+sentence = "The population grew quickly (Summer, 2019) and then levelled off."
+want = "unsure"
+want_real = "a"
+before_real = "Earlier field studies report the same curve."
+after_real = "Summer puts the plateau down to food supply."
+after_misleading = "The traps were emptied twice a year (Summer and Winter, 2019)."
+issue = 1682
+
+[cases.summer-season]
+language = "en"
+kind = "citation-or-date"
+sentence = "Catches rose quickly (Summer, 2019) and then fell back."
+want = "unsure"
+want_real = "b"
+before_real = "The nets were set in every season of 2019."
+after_real = "By autumn they were as low as in spring."
+issue = 1682
+
+[cases.spring-2019]
+language = "en"
+kind = "citation-or-date"
+sentence = "Sampling took place twice (Spring 2019)."
+want = "b"
+before_real = "The island can only be reached by boat."
+after_real = "A third visit in autumn was cancelled."
+after_misleading = "The method follows earlier work (Spring, 2019)."
+issue = 1682
+
+[cases.spring-and-may]
+language = "en"
+kind = "citation-or-date"
+sentence = "Sampling took place twice (Spring and May, 2019)."
+want = "b"
+before_real = "Each plot was visited by two observers."
+after_real = "The May visit was cut short by rain."
+after_misleading = "The protocol is described elsewhere (Spring and May, 2019)."
+issue = 1682
+
+[cases.shown-for-birds]
+language = "en"
+kind = "citation-or-date"
+sentence = "This was first shown for birds (Winter, 2018)."
+want = "a"
+before_real = "Clutch size falls with latitude."
+after_real = "Winter worked with ringing records from three countries."
+after_misleading = "Our own counts were made in the cold months (Winter 2018)."
+issue = 1682
+
+[cases.flowering-spring]
+language = "en"
+kind = "citation-or-date"
+sentence = "Flowering began early (Spring, 2021) at both sites."
+want = "unsure"
+want_real = "b"
+before_real = "We noted the first open flower on each plant."
+after_real = "In 2022 it began three weeks later."
+issue = 1682
+
+[cases.found-before]
+language = "en"
+kind = "citation-or-date"
+sentence = "The same pattern was found before (Winter and Summer, 2019)."
+want = "a"
+before_real = "Our counts rose and fell with the tides."
+after_real = "Their study covered a single estuary."
+after_misleading = "We sampled in both seasons (Winter and Summer, 2019)."
+issue = 1682
+
+[cases.lake-winter]
+language = "en"
+kind = "citation-or-date"
+sentence = "The lake froze late (Winter, 2018) and thawed early."
+want = "unsure"
+want_real = "b"
+before_real = "Ice cover was logged daily from the shore."
+after_real = "The winter after, it did not freeze at all."
+issue = 1682
+
+[cases.sommer-zitat]
+language = "de"
+kind = "citation-or-date"
+sentence = "Die Population wuchs schnell (Sommer, 2019)."
+want = "a"
+before_real = "Frühere Zählungen zeigen denselben Verlauf."
+after_real = "Sommer führt das auf das Futterangebot zurück."
+after_misleading = "Gezählt wurde zweimal im Jahr (Sommer und Winter, 2019)."
+issue = 1645
+
+[cases.winter-und-sommer]
+language = "de"
+kind = "citation-or-date"
+sentence = "Die Proben wurden zweimal genommen (Winter und Sommer, 2019)."
+want = "unsure"
+want_real = "b"
+before_real = "Jede Fläche wurde von zwei Personen beprobt."
+after_real = "Im Winter lag dabei noch Schnee."
+after_misleading = "Das Verfahren ist an anderer Stelle beschrieben (Winter und Sommer, 2019)."
+issue = 1645
+
+[cases.fruehjahr-2021]
+language = "de"
+kind = "citation-or-date"
+sentence = "Die Blüte begann früh (Frühjahr 2021)."
+want = "b"
+before_real = "Wir notierten an jeder Pflanze die erste offene Blüte."
+after_real = "Im Jahr darauf begann sie drei Wochen später."
+after_misleading = "Das entspricht früheren Befunden (Frühling, 2021)."
+issue = 1682
+
+[cases.winter-sueden]
+language = "de"
+kind = "citation-or-date"
+sentence = "Der Effekt war im Süden am stärksten (Winter, 2018)."
+want = "unsure"
+want_real = "a"
+before_real = "Zwei ältere Erhebungen haben den Effekt nach Regionen kartiert."
+after_real = "Winter nutzte dieselben Messstrecken wie wir."
+issue = 1682
+
+[cases.bluete-fruehling]
+language = "de"
+kind = "citation-or-date"
+sentence = "Die Blüte begann früh (Frühling, 2021)."
+want = "unsure"
+want_real = "b"
+before_real = "Der Winter war mild und kurz."
+after_real = "Im Herbst waren alle Früchte reif."
+issue = 1682
+
+# --- unit-or-variable (a slanted letter is a mathematical italic, as a PDF gives it) ---
+
+[cases.tree-nodes]
+language = "en"
+kind = "unit-or-variable"
+sentence = "The tree has 2 𝑚 + 1 nodes, where 𝑚 is the number of keys."
+want = "b"
+before_real = "Each node stores its keys in sorted order."
+after_real = "A lookup therefore follows a single path."
+after_misleading = "The beam is 2 𝑚 long."
+issue = 1645
+
+[cases.samples-per-class]
+language = "en"
+kind = "unit-or-variable"
+sentence = "We trained with 5 𝑁 samples per class."
+want = "b"
+before_real = "Here 𝑁 is the number of classes."
+after_real = "Larger sets did not improve the accuracy."
+after_misleading = "A load of 5 𝑁 was applied to the beam."
+issue = 1645
+
+[cases.beam-slanted]
+language = "en"
+kind = "unit-or-variable"
+sentence = "The beam is 2 𝑚 long."
+want = "a"
+before_real = "The test rig stands in the main hall."
+after_real = "Its cross-section is square."
+before_misleading = "The tree has 2 𝑚 + 1 nodes, where 𝑚 is the number of keys."
+issue = 1682
+
+[cases.load-slanted]
+language = "en"
+kind = "unit-or-variable"
+sentence = "A load of 5 𝑁 was applied to the beam."
+want = "a"
+before_real = "The beam rested on two supports."
+after_real = "It bent by less than a millimetre."
+before_misleading = "We trained with 5 𝑁 samples per class."
+issue = 1682
+
+[cases.total-length]
+language = "en"
+kind = "unit-or-variable"
+sentence = "The total length is 2 m + 30 cm."
+want = "a"
+before_real = "The pipe comes in two pieces."
+after_real = "Both pieces are made of copper."
+after_misleading = "The tree has 2 m + 1 nodes, where m is the number of keys."
+issue = 1682
+
+[cases.tree-plain]
+language = "en"
+kind = "unit-or-variable"
+sentence = "The tree has 2 m + 1 nodes, where m is the number of keys."
+want = "b"
+before_real = "Every node holds its keys in order."
+after_real = "A search follows one path from the root."
+before_misleading = "The total length is 2 m + 30 cm."
+issue = 1682
+
+[cases.comparisons]
+language = "en"
+kind = "unit-or-variable"
+sentence = "The cost grows as 5 N − 1 comparisons for N items."
+want = "b"
+before_real = "The merge step is the expensive one."
+after_real = "Sorting the items first does not change this."
+after_misleading = "The net force on the cart was 5 N − 2 N."
+issue = 1682
+
+[cases.genus-sides]
+language = "en"
+kind = "unit-or-variable"
+sentence = "A surface of genus g has 4 g − 2 sides in its polygon."
+want = "b"
+before_real = "Every closed surface can be cut open into a polygon."
+after_real = "Gluing the sides in pairs gives the surface back."
+issue = 1682
+
+[cases.proben-je-klasse]
+language = "de"
+kind = "unit-or-variable"
+sentence = "Wir zogen 5 𝑁 Proben je Klasse."
+want = "b"
+before_real = "Dabei ist 𝑁 die Zahl der Klassen."
+after_real = "Größere Mengen verbesserten die Genauigkeit nicht."
+after_misleading = "Eine Kraft von 5 𝑁 wirkte auf den Balken."
+issue = 1645
+
+[cases.balken-kursiv]
+language = "de"
+kind = "unit-or-variable"
+sentence = "Der Balken ist 2 𝑚 lang."
+want = "a"
+before_real = "Der Prüfstand steht in der großen Halle."
+after_real = "Sein Querschnitt ist quadratisch."
+before_misleading = "Wir zogen 5 𝑁 Proben je Klasse."
+issue = 1682
+
+[cases.baum-knoten]
+language = "de"
+kind = "unit-or-variable"
+sentence = "Der Baum hat 2 m + 1 Knoten, wobei m die Zahl der Schlüssel ist."
+want = "b"
+before_real = "Jeder Knoten hält seine Schlüssel geordnet."
+after_real = "Eine Suche folgt einem einzigen Pfad."
+after_misleading = "Die Gesamtlänge beträgt 2 m + 30 cm."
+issue = 1682
