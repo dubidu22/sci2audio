@@ -4444,7 +4444,7 @@
         'switched_off': 0,
       }),
       'acronyms': dict({
-        'applied': 0,
+        'applied': 4,
         'label': 'Acronyms',
         'not_spoken': 0,
         'set_aside': 0,
@@ -10172,6 +10172,70 @@
         }),
       }),
       dict({
+        'block': 42,
+        'category': 'acronyms',
+        'chapter': 4,
+        'end': 385,
+        'kind': 'replace',
+        'original': ' (TLS)',
+        'page': 5,
+        'printed_page': '5',
+        'reason': 'the definition "(TLS)" is read ", kurz TLS"',
+        'said': ', kurz TLS,',
+        'spoken': True,
+        'start': 379,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 42,
+        'category': 'acronyms',
+        'chapter': 4,
+        'end': 536,
+        'kind': 'replace',
+        'original': ' (HSTS)',
+        'page': 5,
+        'printed_page': '5',
+        'reason': 'the definition "(HSTS)" is read ", kurz HSTS"',
+        'said': ', kurz HSTS,',
+        'spoken': True,
+        'start': 529,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 42,
+        'category': 'acronyms',
+        'chapter': 4,
+        'end': 757,
+        'kind': 'replace',
+        'original': ' (DNS)',
+        'page': 5,
+        'printed_page': '5',
+        'reason': 'the definition "(DNS)" is read ", kurz DNS"',
+        'said': ', kurz DNS',
+        'spoken': True,
+        'start': 751,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 44,
+        'category': 'acronyms',
+        'chapter': 4,
+        'end': 59,
+        'kind': 'replace',
+        'original': ' (CDNs)',
+        'page': 5,
+        'printed_page': '5',
+        'reason': 'the definition "(CDNs)" is read ", kurz CDNs"',
+        'said': ', kurz CDNs',
+        'spoken': True,
+        'start': 52,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
         'block': 3,
         'category': 'characters',
         'chapter': 0,
@@ -11620,7 +11684,6 @@
     }),
     'language_source': 'text',
     'not_run': list([
-      'acronyms',
     ]),
     'problems': list([
     ]),
@@ -11680,7 +11743,7 @@
   | Code blocks | 0 | 0 | 0 | 0 |
   | Reference list | 0 | 9 | 0 | 0 |
   | Abbreviations | 144 | 0 | 5 | 0 |
-  | Acronyms | 0 | 0 | 0 | 0 |
+  | Acronyms | 4 | 0 | 0 | 0 |
   | Numbers, symbols, units and statistics | 28 | 0 | 7 | 0 |
   
   ## Page furniture (13)
@@ -12074,6 +12137,13 @@
   - page 13, chapter 9, set aside: the remove edit of step reference-list (page 13) won: “S.” → read as “Seite”. Reason: abbreviation "S." read as "Seite". Step: abbreviations.
   - page 13, chapter 9, set aside: the remove edit of step reference-list (page 13) won: “S.” → read as “Seite”. Reason: abbreviation "S." read as "Seite". Step: abbreviations.
   
+  ## Acronyms (4)
+  
+  - page 5, chapter 5, applied: “(TLS)” → read as “, kurz TLS,”. Reason: the definition "(TLS)" is read ", kurz TLS". Step: acronyms.
+  - page 5, chapter 5, applied: “(HSTS)” → read as “, kurz HSTS,”. Reason: the definition "(HSTS)" is read ", kurz HSTS". Step: acronyms.
+  - page 5, chapter 5, applied: “(DNS)” → read as “, kurz DNS”. Reason: the definition "(DNS)" is read ", kurz DNS". Step: acronyms.
+  - page 5, chapter 5, applied: “(CDNs)” → read as “, kurz CDNs”. Reason: the definition "(CDNs)" is read ", kurz CDNs". Step: acronyms.
+  
   ## Numbers, symbols, units and statistics (35)
   
   - page 7, chapter 7, applied: “28.08.2008” → read as “achtundzwanzigsten August 2008”. Reason: date "28.08.2008" read as "achtundzwanzigsten August 2008". Step: numbers.
@@ -12111,10 +12181,6 @@
   - page 13, chapter 9, set aside: the remove edit of step reference-list (page 13) won: “:” → read as “zu”. Reason: ratio "70:10" read as "70 zu 10". Step: numbers.
   - page 13, chapter 9, set aside: the remove edit of step reference-list (page 13) won: “–” → read as “bis”. Reason: range "10–15" read with "bis". Step: numbers.
   - page 13, chapter 9, set aside: the remove edit of step reference-list (page 13) won: “–” → read as “bis”. Reason: range "1151–1160" read with "bis". Step: numbers.
-  
-  ## Problems
-  
-  - Step acronyms does not handle this language.
   
   '''
 # ---
@@ -14487,16 +14553,16 @@
   Im Folgenden stellen wir einen Teil der Tests vor, die in Quelle MH17 beschrieben sind.
   Unsichere Webseiten setzen ihre Besucherinnen Risiken aus, etwa dem Abhören durch bösartige WLAN-Betreiber.
   Unsere Sicherheitstests prüfen, ob Seitenbetreiber anerkannte Methoden zur Absicherung ihrer Webseite und des Datenverkehrs verwenden.
-  PrivacyScore prüft unter anderem, ob Transport-Layer-Security (TLS) korrekt eingesetzt wird, das heißt ob geeignete Protokollversionen, kryptographische Verfahren und HTTP-Header wie HTTP Strict Transport Security (HSTS) verwendet werden.
+  PrivacyScore prüft unter anderem, ob Transport-Layer-Security, kurz TLS, korrekt eingesetzt wird, das heißt ob geeignete Protokollversionen, kryptographische Verfahren und HTTP-Header wie HTTP Strict Transport Security, kurz HSTS, verwendet werden.
   Darüber hinaus werden die Mailserver überprüft, indem unter anderem Verfügbarkeit und Güte der Transportverschlüsselung (STARTTLS) abgeklärt wird.
-  Untersucht werden auch die Einträge im Domain-Name-System (DNS), insbesondere die Verwendung von DNSSEC, und die Aktualität der Server-Software, sofern feststellbar.
+  Untersucht werden auch die Einträge im Domain-Name-System, kurz DNS, insbesondere die Verwendung von DNSSEC, und die Aktualität der Server-Software, sofern feststellbar.
   
   Privatheitstests untersuchen hingegen, ob eine Webseite aktiv die Privatheit ihrer Besucherinnen verletzt oder gefährdet, etwa durch die Verwendung von Analyse- und Werbediensten.
   PrivacyScore erkennt diese Dienste in einem zweistufigen Verfahren: Zunächst werden auf einer Webseite alle von externen Anbietern eingebetteten Ressourcen gesammelt.
   Diese werden in einem zweiten Schritt dann mit einer Liste bekannter Werbe- und Analysedienste abgeglichen.
   PrivacyScore wird außerdem eine Reihe von Tracking-Technologien erkennen (insbesondere Cookies, Flash-Cookies, und Browser-Fingerprinting).
   
-  Viele Webseiten nutzen Content-Distribution-Networks (CDNs), um die Zuverlässigkeit und Geschwindigkeit ihrer Webseite zu optimieren.
+  Viele Webseiten nutzen Content-Distribution-Networks, kurz CDNs, um die Zuverlässigkeit und Geschwindigkeit ihrer Webseite zu optimieren.
   Diese Dienste können allerdings ebenfalls eine Gefahr für die Privatheit und Sicherheit darstellen.
   PrivacyScore versucht daher die Verwendung von CDNs zu erkennen.
   Eine weitere relevante Information ist der Ort, an dem eine Webseite betrieben wird.

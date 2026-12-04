@@ -6025,9 +6025,10 @@ expected = [
 ]
 
 # ---- acronyms: a term the paper defines (#346, #1701) ------------------------------------
-# The paper's own `Long Form (ABBR)` is read with a bridge and each later bare use is said in
-# full; anything the paper does not define strictly is read as printed. The forms of #1702
-# (plural, possessive, compound, the article) are read as printed until that ticket.
+# The paper's own `Long Form (ABBR)` and `ABBR (Long Form)` (#1702) are read with a bridge and
+# each use is said in full, before the definition too, with its plural, possessive, compound
+# and article (#1702) where a rule is sure of them; anything the paper does not define
+# strictly, and any form no rule is sure of, is read as printed.
 
 [[case]]
 id = "acronyms-a-defined-term-is-introduced-and-then-said-in-full"
@@ -6041,7 +6042,7 @@ expected = ["We train a Multi-Layer Perceptron, abbreviated as MLP. The Multi-La
 id = "acronyms-a-bridge-closes-with-a-comma-inside-a-sentence"
 audit = 0
 issue = 1701
-goal = "A closing comma where words follow the bracket, none before a punctuation mark or the block's end; a use in a later block is said in full, one before the definition is read as printed."
+goal = "A closing comma where words follow the bracket, none before a punctuation mark or the block's end; a use in a later block is said in full, and so is one before the definition (spec decision 12, #1702)."
 blocks = [
     { kind = "heading", text = "The MLP" },
     { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP) is trained on a Hidden Markov Model (HMM): both are old" },
@@ -6049,7 +6050,7 @@ blocks = [
     { kind = "paragraph", text = "HMM states are hidden, and the MLP (two layers) is small." },
 ]
 expected = [
-    "The MLP",
+    "The Multi-Layer Perceptron",
     "A Multi-Layer Perceptron, abbreviated as MLP, is trained on a Hidden Markov Model, abbreviated as HMM: both are old",
     "Why the Multi-Layer Perceptron",
     "Hidden Markov Model states are hidden, and the Multi-Layer Perceptron (two layers) is small.",
@@ -6089,9 +6090,9 @@ expected = [
 id = "acronyms-only-a-bare-use-is-said-in-full"
 audit = 0
 issue = 1701
-goal = "The plural, the possessive, a compound, a use after 'a' or 'an' and a short form glued to a slash, a digit or a name's full stop are read as printed until #1702; a term defined in the plural is said in full where the plural is printed."
+goal = "A short form glued to a slash, a digit or a name's full stop is read as printed; the plural, the possessive, a compound and a use after 'a' or 'an' are said with the long form (#1702), and a term defined in the plural is said in the singular where taking the ending off gives back the printed plural."
 blocks = [{ kind = "paragraph", text = "A Multi-Layer Perceptron (MLP) and pre-trained language models (PLMs) are used. MLPs are old, the MLP's layers and MLP-based models too; an MLP is small. See MLP/CNN, MLP.py and MLP2. The PLMs are large; a PLM is not." }]
-expected = ["A Multi-Layer Perceptron, abbreviated as MLP, and pre-trained language models, abbreviated as PLMs, are used. MLPs are old, the MLP's layers and MLP-based models too; an MLP is small. See MLP/CNN, MLP.py and MLP2. The pre-trained language models are large; a PLM is not."]
+expected = ["A Multi-Layer Perceptron, abbreviated as MLP, and pre-trained language models, abbreviated as PLMs, are used. Multi-Layer Perceptrons are old, the Multi-Layer Perceptron's layers and Multi-Layer Perceptron based models too; a Multi-Layer Perceptron is small. See MLP/CNN, MLP.py and MLP2. The pre-trained language models are large; a pre-trained language model is not."]
 
 [[case]]
 id = "acronyms-the-long-form-is-said-as-the-steps-read-it-at-the-definition"
@@ -6279,4 +6280,66 @@ expected = [
     "see Figure 2 A here.",
     "It rose to 20 and more.",
     "Müller showed 5 milligrams here.",
+]
+
+[[case]]
+id = "acronyms-a-short-form-first-is-read-short-for"
+audit = 0
+issue = 1702
+goal = "The form 'ABBR (Long Form)' is read 'MLP, short for Multi-Layer Perceptron,' with no closing comma before a punctuation mark, and each use is said in full (spec decision 9)."
+blocks = [{ kind = "paragraph", text = "We train an MLP (Multi-Layer Perceptron) on the data and a CNN (Convolutional Neural Network). The MLP is small." }]
+expected = ["We train an MLP, short for Multi-Layer Perceptron, on the data and a CNN, short for Convolutional Neural Network. The Multi-Layer Perceptron is small."]
+
+[[case]]
+id = "acronyms-the-english-forms-are-said-with-the-long-form"
+audit = 0
+issue = 1702
+goal = "The plural on the head noun ('ROIs' is 'Regions of Interest'), the possessive, a hyphen compound ('MLP-based' is 'Multi-Layer Perceptron based') and 'a'/'an' chosen for the long form, the article's capital kept (spec decision 11)."
+blocks = [
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP) is used. MLPs are old, the MLP's layers and MLP-based models too; an MLP is small. An MLP is fast." },
+    { kind = "paragraph", text = "A Region of Interest (ROI) is drawn, then two ROIs; a region of interest (RI) and two RIs. A orbital Hall effect (OHE) and a OHE." },
+]
+expected = [
+    "A Multi-Layer Perceptron, abbreviated as MLP, is used. Multi-Layer Perceptrons are old, the Multi-Layer Perceptron's layers and Multi-Layer Perceptron based models too; a Multi-Layer Perceptron is small. A Multi-Layer Perceptron is fast.",
+    "A Region of Interest, abbreviated as ROI, is drawn, then two Regions of Interest; a region of interest, abbreviated as RI, and two regions of interest. A orbital Hall effect, abbreviated as OHE, and an orbital Hall effect.",
+]
+
+[[case]]
+id = "acronyms-a-term-defined-in-the-plural-is-said-in-the-singular-where-sure"
+audit = 0
+issue = 1702
+goal = "A term defined in the plural is said in the singular where taking the ending off gives back the printed plural ('models', 'dichalcogenides'); where the singular may end in '-e' or not ('policies', 'analyses') the singular use is read as printed (spec decision 11)."
+blocks = [{ kind = "paragraph", text = "We use pre-trained language models (PLMs) and transition metal dichalcogenides (TMDs), under Data Policies (DPs) and Statistical Analyses (SAs). A PLM, the PLM's size, the PLMs' sizes, a TMD, a DP and an SA." }]
+expected = ["We use pre-trained language models, abbreviated as PLMs, and transition metal dichalcogenides, abbreviated as TMDs, under Data Policies, abbreviated as DPs, and Statistical Analyses, abbreviated as SAs. A pre-trained language model, the pre-trained language model's size, the pre-trained language models' sizes, a transition metal dichalcogenide, a DP and an SA."]
+
+[[case]]
+id = "acronyms-a-form-no-rule-is-sure-of-is-read-as-printed"
+audit = 0
+issue = 1702
+goal = "A plural no rule is sure of ('analyses', 'corpora', 'processing'), an article the first letters do not decide ('hour', 'European', 'unified', a letter's name, an all-capital word), the article before a plural, and a compound with a capital, a digit or a name after the hyphen are read as printed."
+blocks = [
+    { kind = "paragraph", text = "A Statistical Analysis (SA), a Text Corpus (TC) and Natural Language Processing (NLP): two SAs, two TCs and two NLPs." },
+    { kind = "paragraph", text = "An Hour Glass Model (HGM), a European Data Space (EDS), a unified Data Model (UDM), an X-ray Image Set (XIS) and an HTTP Server Log (HSL): an HGM, an EDS, a UDM, an XIS and an HSL." },
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP), a MLPs, MLP-Mixer, MLP-2 and MLP-CNN models." },
+]
+expected = [
+    "A Statistical Analysis, abbreviated as SA, a Text Corpus, abbreviated as TC, and Natural Language Processing, abbreviated as NLP: two SAs, two TCs and two NLPs.",
+    "An Hour Glass Model, abbreviated as HGM, a European Data Space, abbreviated as EDS, a unified Data Model, abbreviated as UDM, an X-ray Image Set, abbreviated as XIS, and an HTTP Server Log, abbreviated as HSL: an HGM, an EDS, a UDM, an XIS and an HSL.",
+    "A Multi-Layer Perceptron, abbreviated as MLP, a MLPs, MLP-Mixer, MLP-2 and MLP-CNN models.",
+]
+
+[[case]]
+id = "acronyms-a-use-before-the-definition-is-said-in-full"
+audit = 0
+issue = 1702
+goal = "A use in the title, the abstract or earlier in the definition's own block is said in full, like a later one, when the paper defines the term on a later page (spec decision 12)."
+blocks = [
+    { kind = "heading", text = "PLUE: A Multi-Task Benchmark" },
+    { kind = "paragraph", text = "We introduce PLUE. It is new." },
+    { kind = "paragraph", text = "The PLUE tasks are six. We call it the Policy Language Understanding Evaluation (PLUE)." },
+]
+expected = [
+    "Policy Language Understanding Evaluation: A Multi-Task Benchmark",
+    "We introduce Policy Language Understanding Evaluation. It is new.",
+    "The Policy Language Understanding Evaluation tasks are six. We call it the Policy Language Understanding Evaluation, abbreviated as PLUE.",
 ]

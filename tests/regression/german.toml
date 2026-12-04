@@ -5427,3 +5427,54 @@ expected = [
     "vergleiche Seite 12 folgende hier.",
     "Das 12 f. hier.",
 ]
+
+# ---- acronyms: a term the paper defines (#346, #1702) ------------------------------------
+# Die Definition wird mit einer Brücke gelesen (", kurz TLS,", "TLS, kurz für ..."); eine
+# Verwendung wird nur ausgeschrieben, wo sich keine Endung ändern kann: die Langform ist ein
+# Wort, die Verwendung die bloße Kurzform, und kein Genitivartikel und keine
+# Genitivpräposition steht davor. Alles andere wird wie gedruckt gelesen.
+
+[[case]]
+id = "de-acronyms-a-defined-term-is-introduced-and-then-said-in-full"
+audit = 0
+issue = 1702
+goal = "Beide Definitionsformen bekommen ihre Brücke (', kurz TLS,' und 'TLS, kurz für Transport-Layer-Security,'); eine bloße Verwendung einer einwortigen Langform wird ausgeschrieben, auch vor der Definition (Spezifikation von #346, Entscheidungen 9, 11 und 12)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Wir nutzen DNS." },
+    { kind = "paragraph", text = "PrivacyScore prüft, ob Transport-Layer-Security (TLS) korrekt eingesetzt wird. TLS ist sicher." },
+    { kind = "paragraph", text = "PrivacyScore prüft, ob DNS (Domain-Name-System) korrekt eingesetzt wird." },
+]
+expected = [
+    "Wir nutzen Domain-Name-System.",
+    "PrivacyScore prüft, ob Transport-Layer-Security, kurz TLS, korrekt eingesetzt wird. Transport-Layer-Security ist sicher.",
+    "PrivacyScore prüft, ob DNS, kurz für Domain-Name-System, korrekt eingesetzt wird.",
+]
+
+[[case]]
+id = "de-acronyms-where-an-ending-may-change-the-short-form-stays"
+audit = 0
+issue = 1702
+goal = "Nach einem Genitivartikel oder einer Genitivpräposition (auch mit Adjektiv dazwischen), bei einer Langform mit mehr als einem Wort ('Künstliche Intelligenz'), im Plural, bei einem im Plural definierten Begriff und in einem Kompositum wird die Kurzform wie gedruckt gelesen; die Definition bekommt trotzdem ihre Brücke."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Das Domain-Name-System (DNS) ist alt. Die Rolle des DNS, des alten DNS und wegen DNS bleibt; das DNS ist alt." },
+    { kind = "paragraph", text = "Die Künstliche Intelligenz (KI) ist neu. Die KI lernt." },
+    { kind = "paragraph", text = "Ein Content-Distribution-Network (CDN) liefert. Zwei CDNs liefern, die CDN-Anbieter nicht." },
+    { kind = "paragraph", text = "Transport-Layer-Protocols (TLPs) antworten. Ein TLP und die TLPs antworten." },
+]
+expected = [
+    "Das Domain-Name-System, kurz DNS, ist alt. Die Rolle des DNS, des alten DNS und wegen DNS bleibt; das Domain-Name-System ist alt.",
+    "Die Künstliche Intelligenz, kurz KI, ist neu. Die KI lernt.",
+    "Ein Content-Distribution-Network, kurz CDN, liefert. Zwei CDNs liefern, die CDN-Anbieter nicht.",
+    "Transport-Layer-Protocols, kurz TLPs, antworten. Ein TLP und die TLPs antworten.",
+]
+
+[[case]]
+id = "de-acronyms-letters-from-inside-a-compound-define-nothing"
+audit = 0
+issue = 1702
+goal = "Eine Kurzform aus Buchstaben im Inneren eines Kompositums ('Strafgesetzbuch (StGB)', 'Telemediengesetz (TMG)', 'Datenschutz-Grundverordnung (DSGVO)') definiert nichts und wird wie gedruckt gelesen (docs/decisions/2026-12-04-1702.md)."
+language = "de"
+blocks = [{ kind = "paragraph", text = "Nach dem Strafgesetzbuch (StGB), dem Telemediengesetz (TMG) und der Datenschutz-Grundverordnung (DSGVO) gilt: StGB, TMG und DSGVO." }]
+expected = ["Nach dem Strafgesetzbuch (StGB), dem Telemediengesetz (TMG) und der Datenschutz-Grundverordnung (DSGVO) gilt: StGB, TMG und DSGVO."]

@@ -1,45 +1,53 @@
-"""A term the paper defines, introduced and then said in full (#346, #1701, D-573).
+"""A term the paper defines, introduced and then said in full (#346, #1701, #1702, D-573).
 
-A paper that writes "Multi-Layer Perceptron (MLP)" defines a term. The voice reads the bracket
-with a bridge ("Multi-Layer Perceptron, abbreviated as MLP,") and says each later "MLP" in
-full, while the text shown stays as printed. A term the paper does not define is read as
-printed: no list of meanings is shipped (D-573).
+A paper that writes "Multi-Layer Perceptron (MLP)" or "MLP (Multi-Layer Perceptron)" defines a
+term. The voice reads the bracket with a bridge ("Multi-Layer Perceptron, abbreviated as
+MLP,", "MLP, short for Multi-Layer Perceptron,"; German ", kurz TLS," and "TLS, kurz für
+Transport-Layer-Security,") and says each use in full, before the definition too, while the
+text shown stays as printed. A term the paper does not define is read as printed: no list of
+meanings is shipped (D-573).
 
-A definition is the form `Long Form (ABBR)` inside one block (spec of #346, decisions 4 to 8):
+A definition stands inside one block (spec of #346, decisions 4 to 8):
 
-- the bracket holds the short form alone, or with a plural "s" ("(MLPs)"), or goes on after
-  it with ";" or "," ("(RNNGs; Dyer et al., 2016)", the ruling of 4 Dec 2026 on #1701): the
-  short form is the bracket's first item, and what follows is the citations step's;
+- the bracket's first item is the short form, alone or with a plural "s" ("(MLPs)"), or the
+  long form; it may go on after that item with ";" or "," ("(RNNGs; Dyer et al., 2016)", the
+  ruling of 4 Dec 2026 on #1701), and what follows is the citations step's;
 - the short form is 2 to 10 letters with at least two capitals;
 - each of its letters, in order, is the first letter of a word of the long form. The parts of
   a hyphenated word are words, and a part after a hyphen may give no letter ("pre-trained
   language models (PLMs)", a word split at a line end); so may a small word ("of", "and",
-  "for", "the", "in"). The long form starts at the start of the word that gives the first
-  letter and is the shortest that fits.
+  "for", "the", "in"; German "der", "des", "für", "und", "von"). Before the bracket the long
+  form starts at the start of the word that gives the first letter and is the shortest that
+  fits; inside it, it is the whole first item.
 
-Anything looser defines nothing and is read as printed: letters from inside a word, digits
-("T5A"), a bracket that goes on with words ("(VP ellipsis)"). A wrong definition would be
-heard through a whole paper, which is why the match is strict. So a definition in inline
-code or the reference list defines nothing, and a short form defined twice with different long
-forms gets both bridges and no use said in full. English only so far (#1702 adds German and
-the form `ABBR (Long Form)`).
+Anything looser defines nothing and is read as printed: letters from inside a word, in German
+too ("Strafgesetzbuch (StGB)"), digits ("T5A"), a bracket that goes on with words ("(VP
+ellipsis)"). A wrong definition would be heard through a whole paper, which is why the match
+is strict. So a definition in inline code or the reference list defines nothing, and a short
+form defined twice with different long forms gets both bridges and no use said in full.
 
-A use is the short form as its bracket prints it ("PLMs" after "(PLMs)"), a word of its own
-after the definition: glued to no letter, digit, hyphen, slash or apostrophe, and not after
-"a" or "an", which would need the other article before the long form. Plurals, possessives,
-compounds and the article are #1702's; until then they are read as printed. The long form is
-said as the other inline steps read it at the definition (`readings.read_in_place`), in its
-printed case, so a second run finds the words the first run wrote and no bracket: it
-proposes nothing (D-577). Only a capital the long form has from the start of its sentence is
-said small inside a sentence, and a use that starts a sentence is said with a capital, so the
-cutter still finds the sentence there.
+A use is the short form as a word of its own: glued to no letter, digit, slash or full stop
+inside a name. In English it may carry a plural "s" (said on the long form's head noun,
+"regions of interest"), a possessive or a hyphen before a small word ("MLP-based" is
+"Multi-Layer Perceptron based"), and "a" or "an" before it is chosen again for the long form,
+the edit covering the article. A term defined in the plural is said in the singular only
+where taking the ending off gives back the printed plural. In German a use is said in full
+only where no ending can change: a long form of one word, defined in the singular, the bare
+short form, and no genitive article or preposition before it. Wherever a rule cannot be sure
+(an irregular plural, an article the first letters do not decide), the use is read as
+printed. The long form is said as the other inline steps read it at the definition
+(`readings.read_in_place`), in its printed case, so a second run finds the words the first
+run wrote and no bracket: it proposes nothing (D-577). Only a capital the long form has from
+the start of its sentence is said small inside a sentence, and a use that starts a sentence
+is said with a capital, so the cutter still finds the sentence there.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from functools import cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
 from sci2audio.textprep.readings import Reading, inline_code_in, read_in_place, second_run
@@ -48,12 +56,19 @@ from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import sentence_starts
 
 # words a long form may hold that give the short form no letter, by language
-SMALL_WORDS = {"en": frozenset({"of", "and", "for", "the", "in"})}
+SMALL_WORDS = {
+    "en": frozenset({"of", "and", "for", "the", "in"}),
+    "de": frozenset({"der", "des", "für", "und", "von"}),
+}
 
 _LETTER = r"[^\W\d_]"
 # a bracket that starts with letters only, right after a word, with at most one space or line
 # break, and closes after them or goes on with ";" or ","
 _BRACKET = re.compile(rf"(?<={_LETTER})([ \u00a0\n]?)\(({_LETTER}{{2,11}})(?=[);,])")
+# a short form standing as a word of its own before a bracket that starts with a letter
+_SHORT_FIRST = re.compile(
+    rf"(?<![\w\-\u2010/\\@.'\u2019])({_LETTER}{{2,11}})([ \u00a0\n]?)\((?={_LETTER})"
+)
 _REST = 400  # characters after the short form in which a bracket that goes on must close
 # what a long form is made of: words, the white space between them, and hyphens (one at a
 # line end with its line break); any other character ends it
@@ -61,30 +76,65 @@ _TOKEN = re.compile(
     rf"(?P<word>{_LETTER}+)|(?P<gap>[ \u00a0\n]+)|(?P<hyphen>[-\u2010]\n?)|(?P<other>.)",
     re.DOTALL,
 )
-# what a bridge says in place of the bracket's opening, by language (spec decision 9)
-BRIDGES = {"en": ", abbreviated as {short}"}
+# what a bridge says in place of the bracket's opening, by language (spec decision 9): after
+# a long form, and after a short form, where it opens the long form
+BRIDGES = {"en": ", abbreviated as {short}", "de": ", kurz {short}"}
+SHORT_FIRST_BRIDGES = {"en": ", short for ", "de": ", kurz für "}
 # after these no closing comma is said, so no ",." is heard
 _NO_COMMA_BEFORE = frozenset(".,;:!?)]}\u2013\u2014")
 # a bare use stands glued to no letter, digit, hyphen, slash, at sign or apostrophe, and to no
 # full stop inside a name ("MLP.py")
 _GLUED = r"\w/\\@\-\u2010\u2011\u2013'\u2019"
-_ARTICLE_BEFORE = re.compile(r"(?<![^\W\d_])[Aa]n?[ \u00a0\n]+\Z")
+_ARTICLE_BEFORE = re.compile(r"(?<![^\W\d_])([Aa]n?)[ \u00a0\n]+\Z")
+_APOSTROPHES = "'\u2019"
+_HYPHENS = "-\u2010"
+# English: the word before these is a long form's head noun ("regions of interest")
+_AFTER_THE_HEAD = frozenset({"of", "for", "in"})
+# English head nouns whose plural a rule cannot be sure of ("analyses", "corpora", "spectra",
+# "matrices", "criteria", "women", "leaves", "potatoes", "epochs"), or that may have none
+# ("processing")
+_PLURAL_UNSURE = (
+    "is", "us", "um", "ix", "ex", "a", "o", "f", "fe", "man", "ing", "rion", "enon", "och",
+    "mach", "z",
+)  # fmt: skip
+# English plurals whose singular may or may not end in "e" ("policies"/"movies",
+# "analyses"/"databases", "indexes"/"axes", "approaches"/"caches"), or in "f" ("leaves")
+_SINGULAR_UNSURE = ("ss", "ies", "ses", "xes", "zes", "ches", "shes", "ves", "us", "is")
+# English words after "a"/"an" whose sound the first letters do not tell
+_ARTICLE_UNSURE = ("hour", "honest", "honor", "honour", "heir", "herb", "eu", "ewe")
+# German: before these a masculine or neuter noun takes a genitive ending ("des
+# Domain-Name-Systems"); the determiners in "-es" may be nominative too, read as printed alike
+_GENITIVE_BEFORE = frozenset({
+    "des", "eines", "dieses", "jenes", "jedes", "keines", "meines", "deines", "seines",
+    "ihres", "unseres", "eures", "welches", "manches", "wegen", "trotz", "während",
+    "aufgrund", "anhand", "mittels", "infolge", "innerhalb", "außerhalb", "oberhalb",
+    "unterhalb", "bezüglich", "hinsichtlich", "zugunsten", "seitens", "statt", "anstatt",
+    "angesichts", "anlässlich", "mangels", "kraft", "laut", "gemäß", "abzüglich",
+    "zuzüglich", "einschließlich", "ausschließlich", "inklusive", "exklusive", "jenseits",
+    "diesseits", "unweit",
+})  # fmt: skip
+# German: a small word ending like a declined adjective, which may stand between a genitive
+# article and its noun ("des alten DNS")
+_DECLINED = re.compile(r"[a-zäöüß]+(?:e|en|em|er|es)")
 _SHORT_LENGTH = range(2, 11)
 _WINDOW = 400  # characters before a bracket in which its long form is looked for
 
 
 @dataclass(frozen=True)
 class Definition:
-    """One `Long Form (ABBR)` in a text: the short form without a plural "s", the long form
-    as printed with its white space collapsed, and where both stand."""
+    """One definition in a text: the short form without a plural "s", the long form as
+    printed with its white space collapsed, and where both stand. `Long Form (ABBR)` by
+    default; `ABBR (Long Form)` with `short_first`."""
 
     short: str
     long: str
-    plural: bool  # the bracket holds the short form with a plural "s"
-    start: int  # of the long form
+    plural: bool  # the short form is printed with a plural "s"
+    start: int  # of what comes first: the long form, or the short form with `short_first`
     bracket: int  # of the white space before the bracket, or of the bracket
-    rest: int  # after the short form: of the closing bracket, or of the ";" or "," it goes on with
+    inside: int  # of the bracket's first item: the short form, or the long form
+    rest: int  # after the first item: of the closing bracket, or of the ";" or "," it goes on with
     end: int  # after the bracket
+    short_first: bool = False
 
     @property
     def key(self) -> str:
@@ -92,6 +142,16 @@ class Definition:
         form without case and a plural "s" at its end, so a word split at a line end
         ("gram-" / "mar") and a plural ("grammars") are the same long form."""
         return re.sub(r"[-\u2010\s]+", "", self.long).lower().removesuffix("s")
+
+    @property
+    def long_span(self) -> tuple[int, int]:
+        """Where the long form is printed."""
+        return (self.inside, self.rest) if self.short_first else (self.start, self.bracket)
+
+    @property
+    def short_span(self) -> tuple[int, int]:
+        """Where the short form is printed, with its plural "s"."""
+        return (self.start, self.bracket) if self.short_first else (self.inside, self.rest)
 
 
 @dataclass(frozen=True)
@@ -119,15 +179,36 @@ def find_definitions(text: str, language: str) -> list[Definition]:
                 start = words[first].start
                 long = " ".join(text[start : match.start()].split())
                 found.append(
-                    Definition(short, long, plural, start, match.start(), match.end(), end)
+                    Definition(
+                        short, long, plural, start, match.start(), match.start(2), match.end(), end
+                    )
                 )
                 break
-    return found
+    for match in _SHORT_FIRST.finditer(text):
+        held = match.group(1)
+        inside = match.end()
+        item = _words_inside(text, inside)
+        if item is None:
+            continue
+        words, rest = item
+        end = _closed(text, rest)
+        if end is None:
+            continue
+        for short, plural in _short_forms(held):
+            if len(words) - 1 in _fits(short, words, small):
+                long = " ".join(text[inside:rest].split())
+                found.append(
+                    Definition(
+                        short, long, plural, match.start(), match.end(1), inside, rest, end, True
+                    )
+                )
+                break
+    return sorted(found, key=lambda definition: definition.start)
 
 
 def _closed(text: str, rest: int) -> int | None:
-    """Where the bracket whose short form ends at `rest` ends, or None if it never closes:
-    brackets inside what follows the short form close first ("(MLP; see Smith (2019))")."""
+    """Where the bracket whose first item ends at `rest` ends, or None if it never closes:
+    brackets inside what follows the first item close first ("(MLP; see Smith (2019))")."""
     depth = 1
     for at in range(rest, min(len(text), rest + _REST)):
         if text[at] == "(":
@@ -176,37 +257,69 @@ def _words_before(text: str, end: int) -> list[_Word]:
     return words
 
 
+def _words_inside(text: str, begin: int) -> tuple[list[_Word], int] | None:
+    """The words a bracket's first item holds from `begin`, the nearest the bracket's end
+    first, and where the item ends: at the closing bracket, or at the ";" or "," it goes on
+    with. None if anything but words, white space and hyphens stands before that."""
+    words: list[_Word] = []
+    before = None
+    for token in _TOKEN.finditer(text, begin, min(len(text), begin + _WINDOW)):
+        kind = token.lastgroup
+        if kind == "word":
+            words.append(_Word(token.group(), token.start(), part=before == "hyphen"))
+        elif kind == "other":
+            if token.group() in ");," and before == "word":
+                return words[::-1], token.start()
+            return None
+        before = kind
+    return None
+
+
 def _fit(short: str, words: list[_Word], small: frozenset[str]) -> int | None:
     """The index in `words` (nearest first) of the word a long form for `short` starts at,
     the shortest one, or None: every letter is the first of a word, in order."""
+    return min(_fits(short, words, small), default=None)
 
-    def starts(letter: int, at: int) -> int | None:
+
+def _fits(short: str, words: list[_Word], small: frozenset[str]) -> frozenset[int]:
+    """Every index in `words` (nearest first) a long form for `short` may start at."""
+
+    @cache
+    def starts(letter: int, at: int) -> frozenset[int]:
         if at >= len(words):
-            return None
+            return frozenset()
         word = words[at]
-        best = None
+        found: frozenset[int] = frozenset()
         if word.text[0].lower() == short[letter].lower():
             if letter == 0:
                 if not word.part:
-                    return at
+                    found = frozenset({at})
             else:
-                best = starts(letter - 1, at + 1)
+                found = starts(letter - 1, at + 1)
         # the word nearest the bracket gives the last letter, unless it is the rest of a
         # split word ("Evalua-" / "tion (PLUE)")
         if word.part or (at and word.text.lower() in small):
-            skipped = starts(letter, at + 1)
-            if skipped is not None and (best is None or skipped < best):
-                best = skipped
-        return best
+            found |= starts(letter, at + 1)
+        return found
 
     return starts(len(short) - 1, 0)
 
 
+@dataclass(frozen=True)
+class _Term:
+    """A term said in full: its short form, and its long form as said in the singular and
+    in the plural, None where no rule is sure of it."""
+
+    short: str
+    singular: str | None
+    plural: str | None
+
+
 class AcronymStep(TextStep):
-    """Read a definition's bracket with a bridge and say each later bare use in full."""
+    """Read a definition's bracket with a bridge and say each use in full."""
 
     id = "acronyms"
-    languages = ("en",)
+    languages = ("en", "de")
     category = Category.ACRONYMS
     stage = Stage.INLINE
 
@@ -233,38 +346,35 @@ class AcronymStep(TextStep):
                 if any(low < end and start < high for low, high in code.get(view.index, ())):
                     continue
                 defined.append((view.index, found))
-                printed[view.index, found.bracket] = view.printed_span(found.start, found.bracket)
+                printed[view.index, found.bracket] = view.printed_span(*found.long_span)
+                if found.short_first:
+                    continue
                 if starts is None:
                     starts = sentence_starts(view.read, language)
                 if found.start in starts:
                     opening.add((view.index, found.bracket))
-        terms = _terms(defined)
-        if not terms:
+        firsts = _firsts(defined)
+        if not firsts:
             # no use to say in full: the bridges alone, which need no long form
             return [
                 edit
                 for view in views
                 if "(" in view.block.text
-                for edit in view.edits(lambda read, at=view.index: _found(at, read, language, {}))
+                for edit in view.edits(lambda read, at=view.index: _found(at, read, language, ()))
             ]
         blocks = document.blocks
         wanted = [
             (blocks[block], blocks[block].text[slice(*printed[block, found.bracket])])
-            for block, found in terms.values()
+            for block, found in firsts
         ]
         said = read_in_place(document, context, wanted, without=self.id)
-        longs = {
-            form: _inside_a_sentence(long, (block, found.bracket) in opening)
-            for (form, (block, found)), long in zip(terms.items(), said, strict=True)
-        }
+        terms = [
+            _term(found, _inside_a_sentence(long, (block, found.bracket) in opening), language)
+            for (block, found), long in zip(firsts, said, strict=True)
+        ]
         edits = []
         for view in views:
-            known = {
-                form: (longs[form], found.end if block == view.index else 0)
-                for form, (block, found) in terms.items()
-                if block <= view.index
-            }
-            edits += view.edits(lambda read, at=view.index, k=known: _found(at, read, language, k))
+            edits += view.edits(lambda read, at=view.index: _found(at, read, language, terms))
         return edits
 
 
@@ -279,71 +389,224 @@ def find_readings(text: str, language: str) -> list[Reading]:
     ]
 
 
-def _terms(defined: Sequence[tuple[int, Definition]]) -> dict[str, tuple[int, Definition]]:
-    """The terms a use is said in full for, each by the form its first definition's bracket
-    prints, with that definition and its block: none for a short form defined with two long
-    forms (spec decision 7)."""
+def _firsts(defined: Sequence[tuple[int, Definition]]) -> list[tuple[int, Definition]]:
+    """The first definition of each term a use is said in full for, with its block: none for
+    a short form defined with two long forms (spec decision 7)."""
     keys: dict[str, set[str]] = {}
     first: dict[str, tuple[int, Definition]] = {}
     for block, found in defined:
         keys.setdefault(found.short, set()).add(found.key)
         first.setdefault(found.short, (block, found))
-    return {
-        found.short + ("s" if found.plural else ""): (block, found)
-        for short, (block, found) in first.items()
-        if len(keys[short]) == 1
-    }
+    return [first[short] for short in first if len(keys[short]) == 1]
 
 
-def _found(
-    index: int, text: str, language: str, known: Mapping[str, tuple[str, int]] | None
-) -> Iterator[Edit]:
-    """The step's one finder: its edits in one block's text, in text order. `known` gives
-    each term said in full here, by its form, with its long form as said and where in this
-    text its uses start; None for a text that stands alone, whose own definitions say."""
-    bridge = BRIDGES.get(language.split("-", 1)[0].lower())
+def _term(found: Definition, long: str, language: str) -> _Term:
+    """The term a definition makes, its long form as said. German: only a long form of one
+    word, defined in the singular, is said, where no ending can change (spec decision 11)."""
+    if language == "de":
+        one_word = not found.plural and len(long.split()) == 1
+        return _Term(found.short, long if one_word else None, None)
+    if found.plural:
+        return _Term(found.short, _singular(long), long)
+    return _Term(found.short, long, _plural(long))
+
+
+def _found(index: int, text: str, language: str, terms: Sequence[_Term] | None) -> Iterator[Edit]:
+    """The step's one finder: its edits in one block's text, in text order. `terms` gives
+    each term said in full, its long form as said; None for a text that stands alone, whose
+    own definitions say."""
+    language = language.split("-", 1)[0].lower()
+    bridge = BRIDGES.get(language)
     if bridge is None:
         return
     definitions = find_definitions(text, language) if "(" in text else []
-    if known is None:
+    if terms is None:
         opening = sentence_starts(text, language) if definitions else frozenset()
-        known = {
-            form: (_inside_a_sentence(found.long, found.start in opening), found.end)
-            for form, (_, found) in _terms([(0, found) for found in definitions]).items()
-        }
+        terms = [
+            _term(found, _inside_a_sentence(found.long, opens), language)
+            for _, found in _firsts([(0, found) for found in definitions])
+            for opens in [not found.short_first and found.start in opening]
+        ]
     edits = []
+    taken: list[tuple[int, int]] = []
     for found in definitions:
-        form = text[found.bracket : found.rest].lstrip().removeprefix("(")
-        said = bridge.format(short=form)
-        reason = f'the definition "({form})" is read "{said}"'
         following = text[found.end :].lstrip()[:1]
         comma = "" if not following or following in _NO_COMMA_BEFORE else ","
-        if found.rest == found.end - 1:
-            edits.append(_replace(index, found.bracket, found.end, said + comma, reason))
-            continue
-        # the bracket goes on: what follows the short form stays, between commas
-        edits.append(_replace(index, found.bracket, found.rest, said, reason))
+        form = text[slice(*found.short_span)]
+        if found.short_first:
+            said = SHORT_FIRST_BRIDGES[language]
+            long = text[found.inside : found.rest]
+            reason = f'the definition "{form} ({long})" is read "{form}{said}{long}"'
+            edits.append(_replace(index, found.bracket, found.inside, said, reason))
+            taken += [(found.start, found.inside), (found.end - 1, found.end)]
+        else:
+            said = bridge.format(short=form)
+            reason = f'the definition "({form})" is read "{said}"'
+            taken.append((found.bracket, found.rest))
+            if found.rest == found.end - 1:
+                edits.append(_replace(index, found.bracket, found.end, said + comma, reason))
+                continue
+            # the bracket goes on: what follows the short form stays, between commas
+            edits.append(_replace(index, found.bracket, found.rest, said, reason))
         close = Span(index, found.end - 1, found.end)
         if comma:
             edits.append(Edit(close, EditKind.REPLACE, reason, AcronymStep.id, comma))
         else:
             edits.append(Edit(close, EditKind.REMOVE, reason, AcronymStep.id))
-    taken = [(found.bracket, found.rest) for found in definitions]
     starts: frozenset[int] | None = None
-    for form, (long, begin) in known.items():
-        reason = f'"{form}" is said in full, as the paper defines it: "{long}"'
-        for use in _uses(form).finditer(text, begin):
-            if any(low < use.end() and use.start() < high for low, high in taken):
+    for term in terms:
+        if term.singular is None and term.plural is None:
+            continue
+        for use in _use(term.short).finditer(text):
+            found = _form(text, use, term, language)
+            if found is None:
                 continue
-            if _ARTICLE_BEFORE.search(text, max(0, use.start() - 4), use.start()):
+            start, end, said, long = found
+            if any(low < end and start < high for low, high in taken):
                 continue
-            if starts is None:
-                starts = sentence_starts(text, language)
-            # the cutter takes a small letter after a full stop for no sentence's start
-            said = long[:1].upper() + long[1:] if use.start() in starts else long
-            edits.append(_replace(index, use.start(), use.end(), said, reason))
-            taken.append(use.span())
+            if start == use.start():
+                if starts is None:
+                    starts = sentence_starts(text, language)
+                # the cutter takes a small letter after a full stop for no sentence's start
+                if start in starts:
+                    said = said[:1].upper() + said[1:]
+            reason = f'"{use.group()}" is said in full, as the paper defines it: "{long}"'
+            edits.append(_replace(index, start, end, said, reason))
+            taken.append((start, end))
     yield from sorted(edits, key=lambda edit: edit.span.start)
+
+
+def _use(short: str) -> re.Pattern[str]:
+    """The short form as a word of its own, with a plural "s" or none."""
+    return re.compile(rf"(?<![{_GLUED}.]){re.escape(short)}(s?)")
+
+
+def _form(
+    text: str, use: re.Match[str], term: _Term, language: str
+) -> tuple[int, int, str, str] | None:
+    """What a use says, and the span it says it over, or None where it is read as printed:
+    the start (the article's where one is chosen), the end, the said words, and the long form
+    in the number said."""
+    plural = bool(use.group(1))
+    after = text[use.end() : use.end() + 3]
+    end, tail = use.end(), ""
+    if after[:1] and after[:1] in _APOSTROPHES:
+        # a possessive: "MLP's", "MLPs'"
+        possessive = after[1:2] == "s" and not plural
+        if not (possessive or plural) or re.match(r"\w", after[1 + possessive : 2 + possessive]):
+            return None
+        if language != "en":
+            return None
+    elif after[:1] and after[:1] in _HYPHENS:
+        # a compound: "MLP-based" is "Multi-Layer Perceptron based"
+        if plural or language != "en" or not after[1:2].islower():
+            return None
+        end, tail = end + 1, " "
+    elif re.match(rf"[{_GLUED}]|\.\w", after):
+        return None
+    if language == "de" and (plural or _genitive_before(text, use.start())):
+        return None
+    long = term.plural if plural else term.singular
+    if long is None:
+        return None
+    start = use.start()
+    if language == "en":
+        article = _ARTICLE_BEFORE.search(text, max(0, start - 4), start)
+        if article is not None:
+            chosen = None if plural else _article(long)
+            if chosen is None:
+                return None
+            if article.group(1)[0].isupper():
+                chosen = chosen.capitalize()
+            return article.start(), end, chosen + " " + long + tail, long
+    return start, end, long + tail, long
+
+
+def _article(long: str) -> str | None:
+    """ "a" or "an" before an English long form, or None where its first letters do not tell
+    its first sound: a letter said by its name ("X-ray", "HTTP"), "hour", "European",
+    "one-shot" against "onerous", "unified" against "unsupervised"."""
+    first = re.split(r"[\s\-\u2010]+", long, maxsplit=1)[0]
+    if len(first) < 2 or not first.isalpha() or first.isupper():
+        return None
+    word = first.lower()
+    if word.startswith(_ARTICLE_UNSURE):
+        return None
+    if word[0] in "ai":
+        return "an"
+    if word[0] == "e":
+        return "an"
+    if word[0] == "o":
+        if word in ("one", "once"):
+            return "a"
+        return None if word.startswith("on") and word[2:3] == "e" else "an"
+    if word[0] == "u":
+        return "an" if word.startswith("un") and word[2:3] not in "aeiouy" else None
+    return "a"
+
+
+def _head(words: list[str]) -> int:
+    """The index of an English long form's head noun: the word before the first "of", "for"
+    or "in", or the last word."""
+    for at, word in enumerate(words[1:], 1):
+        if word in _AFTER_THE_HEAD:
+            return at - 1
+    return len(words) - 1
+
+
+def _plural(long: str) -> str | None:
+    """An English long form in the plural, the plural on its head noun, or None where the
+    rule is not sure of it."""
+    words = long.split(" ")
+    at = _head(words)
+    *parts, last = re.split(r"([-\u2010])", words[at])
+    plural = _plural_word(last)
+    if plural is None:
+        return None
+    words[at] = "".join(parts) + plural
+    return " ".join(words)
+
+
+def _plural_word(word: str) -> str | None:
+    if not word.isalpha() or not word[-1].islower():
+        return None
+    lower = word.lower()
+    if lower.endswith(_PLURAL_UNSURE):
+        return None
+    if lower.endswith("s"):
+        return word + "es" if lower.endswith("ss") else None
+    if lower.endswith(("x", "ch", "sh")):
+        return word + "es"
+    if lower.endswith("y") and lower[-2:-1] not in ("a", "e", "i", "o", "u"):
+        return word[:-1] + "ies"
+    return word + "s"
+
+
+def _singular(long: str) -> str | None:
+    """An English long form printed in the plural, in the singular: only where taking its
+    head noun's "s" off gives a word whose plural is the printed one (spec decision 11)."""
+    words = long.split(" ")
+    at = _head(words)
+    *parts, last = re.split(r"([-\u2010])", words[at])
+    lower = last.lower()
+    if not lower.endswith("s") or lower.endswith(_SINGULAR_UNSURE):
+        return None
+    if _plural_word(last[:-1]) != last:
+        return None
+    words[at] = "".join(parts) + last[:-1]
+    return " ".join(words)
+
+
+def _genitive_before(text: str, start: int) -> bool:
+    """Whether a German genitive article or preposition stands before `start`, maybe with
+    declined adjectives between ("des alten DNS"), so the noun may take an ending."""
+    for word in reversed(re.findall(r"[^\W\d_]+", text[max(0, start - 80) : start])[-4:]):
+        lower = word.lower()
+        if lower in _GENITIVE_BEFORE:
+            return True
+        if not (word.islower() and _DECLINED.fullmatch(word)):
+            return False
+    return False
 
 
 def _inside_a_sentence(long: str, opens: bool) -> str:
@@ -360,7 +623,3 @@ def _inside_a_sentence(long: str, opens: bool) -> str:
 
 def _replace(index: int, start: int, end: int, said: str, reason: str) -> Edit:
     return Edit(Span(index, start, end), EditKind.REPLACE, reason, AcronymStep.id, said)
-
-
-def _uses(form: str) -> re.Pattern[str]:
-    return re.compile(rf"(?<![{_GLUED}.]){re.escape(form)}(?![{_GLUED}]|\.\w)")
