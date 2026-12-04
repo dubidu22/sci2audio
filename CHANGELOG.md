@@ -7,7 +7,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Added
 
 - One running sci2audio at a time: starting the app (or `sci2audio ui`) while it runs brings the running one's window forward, or opens its page in the browser again, and starts no second server on the same library. Command-line jobs and `sci2audio listen` work as before (#641).
-- An optional AI chooser, off by default: where a rule cannot tell from the letters which reading is meant (a citation or a date, a year or a count, a unit or a variable), a Claude model chooses among the readings the rule offers. It needs the new `ai` extra (`pip install "sci2audio[ai]"`), your own Anthropic API key in `ANTHROPIC_API_KEY` and a spending limit you set; it sends only the sentences around each such spot to `api.anthropic.com`, keeps the answers with the document and names every decided spot in the report. Without it everything works as before, offline (#1645).
+- An optional AI chooser, off by default: where a rule cannot tell from the letters which reading is meant (a citation or a date, a year or a count, a unit or a variable), a Claude model chooses among the readings the rule offers. It needs the new `ai` extra (`pip install "sci2audio[ai]"`; the installers include it, #1677), your own Anthropic API key in `ANTHROPIC_API_KEY` and a spending limit you set; it sends only the sentences around each such spot to `api.anthropic.com`, keeps the answers with the document and names every decided spot in the report. Without it everything works as before, offline (#1645).
 
 ## [1.5.0] - 2026-11-26
 
