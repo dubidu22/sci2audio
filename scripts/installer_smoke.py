@@ -5,6 +5,7 @@ macOS, Windows and Linux after installing the installer as a person does.
     python scripts/installer_smoke.py window APP REPORT [--log FILE]
     python scripts/installer_smoke.py browser APP REPORT
     python scripts/installer_smoke.py launch BUNDLE [--log FILE] [--timeout SECONDS]
+    python scripts/installer_smoke.py finder BUNDLE REPORT [--log FILE]
     python scripts/installer_smoke.py unregistered
 
 `cli` checks the command line of the installed copy: its version, a listening script of a
@@ -44,6 +45,15 @@ app.log (#716: 1.4.0's bundle started the command line, which quit at once), qui
 the quit Apple Event as the Dock does, and checks that app.log then ends with "stopped"
 (#717: such a quit ended the process before the app could say so).
 
+`finder` hands the macOS bundle the corpus PDF as the Finder's "Open with" does (#1728):
+through Launch Services, `open -a BUNDLE FILE`, which sends the app an "open documents"
+Apple Event and puts nothing on its command line. First at its start, with the self test's
+report as its only argument (`--args`): the window must report the file's document page.
+Then while it runs: started by `open -a BUNDLE`, it is handed the file the same way and
+must log that its window showed the file's page and came forward, with no second app
+started. Last it asks Launch Services which apps "Open with" offers for a PDF, EPUB,
+Markdown and text file: sci2audio for each, and the default for none.
+
 Only the standard library: it runs on the runner's Python, outside the installed program.
 """
 
@@ -59,6 +69,7 @@ import re
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -88,6 +99,7 @@ FORWARD_LINE = "another start asked: the window was brought forward"  # the firs
 NOT_FORWARD_LINE = "the window could not be brought forward"
 HANDED_LINE = "sci2audio is already running: it was handed the files"  # a second start, #640
 OPENED_LINE = "another start handed over a file: the window shows its page"  # AppWindow.open_page
+APPLE_EVENT_LINE = "an Apple Event handed over a file: the window shows its page"  # #1728
 DOCUMENT_PAGE = re.compile(r"^/documents/[0-9a-f]{16}$")
 OPENED_TYPES = (".pdf", ".epub", ".md", ".txt")
 
@@ -542,6 +554,127 @@ def smoke_launch(bundle: Path, log: Path, timeout: float = 30, poll: float = 0.5
     say("Launch Services started the app in a window; the quit Apple Event stopped it")
 
 
+# ---- the Finder hands the app a file (macOS, #1728) -----------------------------------------
+
+
+# JavaScript for Automation: the apps Launch Services offers under "Open with" for each file
+# named, and its default app, as JSON
+OPEN_WITH = """
+ObjC.import("AppKit");
+function run(argv) {
+  const workspace = $.NSWorkspace.sharedWorkspace;
+  const found = {};
+  for (const path of argv) {
+    const url = $.NSURL.fileURLWithPath(path);
+    const offered = workspace.URLsForApplicationsToOpenURL(url);
+    const apps = [];
+    for (let i = 0; i < offered.count; i++) apps.push(offered.objectAtIndex(i).path.js);
+    const standard = workspace.URLForApplicationToOpenURL(url);
+    found[path] = {apps: apps, default: standard.isNil() ? null : standard.path.js};
+  }
+  return JSON.stringify(found);
+}
+"""
+
+
+def smoke_finder(bundle: Path, report: Path, timeout: float = 300) -> None:
+    """The app started by Launch Services with the corpus PDF as an Apple Event: its self
+    test must find the file's page in the window."""
+    report.unlink(missing_ok=True)
+    command = ["/usr/bin/open", "-W", "-a", str(bundle), str(PDF)]
+    command += ["--args", "--selftest", str(report)]
+    say("$ " + " ".join(command))
+    try:
+        done = subprocess.run(command, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired as error:
+        kill(bundle)  # so the steps after this one start clean
+        raise Failed(f"the app did not quit within {timeout:.0f} s of open -a") from error
+    check(report.is_file(), f"the app wrote no report (open -a ended with {done.returncode})")
+    found = json.loads(report.read_text(encoding="utf-8"))
+    print(json.dumps(found, indent=2), flush=True)
+    problems = window_problems(found, opened=True)
+    check(not problems, "; ".join(problems))
+    say("Launch Services handed the starting app the PDF: its window showed the file's page")
+
+
+def finder_problems(lines: str) -> list[str]:
+    """What is wrong after Launch Services handed the running app a file: empty when one
+    app started a window and an Apple Event made it show the file's page and come forward."""
+    problems = []
+    if lines.count(START_LINE) != 1:
+        problems.append(f"{lines.count(START_LINE)} apps started a window, not 1")
+    if APPLE_EVENT_LINE not in lines:
+        problems.append("the running app did not log that an Apple Event handed it the file")
+    if NOT_FORWARD_LINE in lines:
+        problems.append("the running app could not bring its window forward")
+    elif FORWARD_LINE not in lines:
+        problems.append("the running app did not log that its window came forward")
+    return problems
+
+
+def smoke_finder_running(bundle: Path, log: Path, timeout: float = 60, poll: float = 0.5) -> None:
+    info = plistlib.loads((bundle / "Contents" / "Info.plist").read_bytes())
+    offset = log_size(log)
+    say(f"$ open -a {bundle}  (and once it runs: open -a {bundle} {PDF})")
+    try:
+        subprocess.run(["/usr/bin/open", "-a", str(bundle)], timeout=60, check=False)
+        started = wait_for(lambda: START_LINE in new_lines(log, offset), timeout, poll)
+        if started:
+            handed = ["/usr/bin/open", "-a", str(bundle), str(PDF)]
+            subprocess.run(handed, timeout=60, check=False)
+            wait_for(lambda: FORWARD_LINE in new_lines(log, offset), timeout, poll)
+    except subprocess.TimeoutExpired as error:
+        kill(bundle)
+        raise Failed("open -a did not return within 60 s") from error
+    written = new_lines(log, offset)
+    problem = quit_app(bundle, info["CFBundleIdentifier"], timeout, poll)
+    check(started, f"no start line in {log} within {timeout:.0f} s: {written.strip() or 'none'}")
+    problems = finder_problems(written)
+    check(not problems, "; ".join(problems) + f"; new lines: {written.strip() or 'none'}")
+    check(problem is None, str(problem))
+    check(ends_stopped(new_lines(log, offset)), f"{log} does not end with the line 'stopped'")
+    say("Launch Services handed the running app the PDF: its window showed the file's page")
+
+
+def open_with_problems(found: dict[str, Any], bundle: Path) -> list[str]:
+    """What is wrong with "Open with" as Launch Services answered it per file type
+    (`found`: the apps it offers and the default app, by the file's suffix): sci2audio must
+    be offered for each of the four types and be the default for none."""
+    ours = bundle.resolve()
+    problems = []
+    for suffix in OPENED_TYPES:
+        entry = found.get(suffix) or {}
+        if ours not in [Path(app).resolve() for app in entry.get("apps", [])]:
+            problems.append(f"Open with does not offer sci2audio for {suffix} files")
+        standard = entry.get("default")
+        if standard and Path(standard).resolve() == ours:
+            problems.append(f"sci2audio became the default app for {suffix} files")
+    return problems
+
+
+def smoke_open_with(bundle: Path, timeout: float = 60, poll: float = 2) -> None:
+    """Ask Launch Services for "Open with" until it offers the app (it registers the bundle
+    on its first start, a moment after it)."""
+    with tempfile.TemporaryDirectory() as folder:
+        files = [Path(folder) / f"opened{suffix}" for suffix in OPENED_TYPES]
+        for file in files:
+            file.write_text("A short text.\n", encoding="utf-8")
+        command = ["/usr/bin/osascript", "-l", "JavaScript", "-e", OPEN_WITH]
+        command += [str(file) for file in files]
+        say("$ osascript -l JavaScript (NSWorkspace: the apps offered to open each file)")
+        deadline = time.monotonic() + timeout
+        while True:
+            answer = subprocess.run(command, capture_output=True, text=True, check=False)
+            found = {Path(path).suffix: entry for path, entry in json.loads(answer.stdout).items()}
+            problems = open_with_problems(found, bundle)
+            if not problems or time.monotonic() > deadline:
+                break
+            time.sleep(poll)
+    print(json.dumps(found, indent=2), flush=True)
+    check(not problems, "; ".join(problems))
+    say("Open with offers sci2audio for PDF, EPUB, Markdown and text files, as no default")
+
+
 # ---- browser ------------------------------------------------------------------------------
 
 
@@ -658,6 +791,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     launch.add_argument("bundle", type=Path)
     launch.add_argument("--log", type=Path, default=MAC_LOG)
     launch.add_argument("--timeout", type=float, default=30)
+    finder = sub.add_parser("finder")
+    finder.add_argument("bundle", type=Path)
+    finder.add_argument("report", type=Path)
+    finder.add_argument("--log", type=Path, default=MAC_LOG)
     sub.add_parser("unregistered")
     helper = sub.add_parser("stand-in")
     helper.add_argument("report", type=Path)
@@ -692,6 +829,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             again(args.report, args.url)
         elif args.action == "launch":
             smoke_launch(args.bundle, args.log, args.timeout)
+        elif args.action == "finder":
+            smoke_finder(args.bundle, args.report)
+            smoke_finder_running(args.bundle, args.log)
+            smoke_open_with(args.bundle)
         elif args.action == "stand-in":
             stand_in(args.report, args.url)
         elif args.action == "record":

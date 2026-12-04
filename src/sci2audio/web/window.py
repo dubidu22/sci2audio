@@ -32,6 +32,10 @@ one's document page. A second start hands its files to the running app instead, 
 shows that page (`AppWindow.open_page`). A file that cannot be opened is said in a native
 message by the start the person made (the log gets its error kind, never its name).
 
+On macOS the Finder hands the app a file as an Apple Event instead, at its start and while
+it runs (#1728, `apple_events.py`): the window opens it as above and goes to its page
+(`AppWindow.handed`).
+
 `--selftest REPORT` is for the installers' smoke tests (#13): the app starts as usual,
 checks the page the window loaded, writes what it found to REPORT as JSON and quits; with
 no window to open it writes that and fails. Without a window the smoke tests drive the
@@ -52,6 +56,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Callable, MutableMapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePath
 from typing import Any
 
@@ -59,6 +64,7 @@ import platformdirs
 
 from sci2audio import __version__
 from sci2audio.app import own_warnings_only
+from sci2audio.web import apple_events
 from sci2audio.web.config import ServerConfig, app_log_file, server_config
 from sci2audio.web.i18n import DEFAULT_LANGUAGE, LANGUAGES, Strings, strings
 from sci2audio.web.instance import Problem, full_paths, open_files, release, take
@@ -209,6 +215,21 @@ def watch_quit(finish: Callable[[], None]) -> None:
     )
 
 
+def watch_opened(receive: apple_events.Receive) -> Any | None:
+    """Hand `receive` the files the Finder hands the app (#1728), on macOS; returns what must
+    be kept while the app runs, or None where there is nothing to watch (other systems) or
+    the handler could not be installed (then the Finder's files reach no window, which the
+    log says, and the app runs on)."""
+    appkit = load_appkit()
+    if appkit is None:
+        return None
+    try:
+        return apple_events.install(receive, appkit)
+    except Exception as error:  # an engine without these classes: the app still runs
+        log.warning("files handed over by the Finder cannot be received: %s", _reason(error))
+        return None
+
+
 # ---- the window --------------------------------------------------------------------------
 
 
@@ -282,6 +303,12 @@ class AppWindow:
         # WebView2's reputation checks as read back once the control was ready (#644), for
         # the self test's report on Windows; None until then, or where they could not be set
         self.reputation_checks: bool | None = None
+        # the files Apple Events hand over (#1728): opened one handover after the other, in
+        # the order they came, never on the main thread, where Cocoa delivers them
+        self._opening = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sci2audio-open")
+        # set while a handed file is on its way: the self test then waits for its page
+        self._awaiting_document = threading.Event()
+        self.finder: Any = None  # the Apple Event handler, kept while the window runs
 
     def strings(self) -> Strings:
         """The language of the page the window showed last, else the system's (#631)."""
@@ -312,7 +339,11 @@ class AppWindow:
         self.server.state.open_page = self.open_page
         storage = webview_storage()
         storage.mkdir(parents=True, exist_ok=True)
-        self.webview.start(private_mode=False, storage_path=str(storage))
+        self.finder = watch_opened(self.handed)
+        try:
+            self.webview.start(private_mode=False, storage_path=str(storage))
+        finally:
+            self._opening.shutdown(wait=False, cancel_futures=True)
 
     def show(self) -> None:
         """Bring the window forward: a second start of the app asked (#641). Called from
@@ -339,16 +370,49 @@ class AppWindow:
 
     def open_page(self, page: str) -> None:
         """Go to one of the app's pages and come forward: a second start handed over a file,
-        now opened (#640). Called from the server's request thread; pywebview hands the
-        load to the GUI thread. Never raises; the page is not logged (it names the file's
-        document)."""
-        try:
-            self.window.load_url(self.config.origin + page)
-        except Exception as error:  # the engine's own errors
-            log.warning("the window could not show the opened file: %s", _reason(error))
-        else:
+        now opened (#640). Called from the server's request thread."""
+        if self._go(self.config.origin + page):
             log.info("another start handed over a file: the window shows its page")
         self.show()
+
+    def _go(self, url: str) -> bool:
+        """Load `url`; pywebview hands the load to the GUI thread. Never raises; the address
+        is not logged (it names the file's document)."""
+        try:
+            self.window.load_url(url)
+        except Exception as error:  # the engine's own errors
+            log.warning("the window could not show the opened file: %s", _reason(error))
+            return False
+        return True
+
+    def handed(self, paths: list[Path]) -> None:
+        """Files an Apple Event handed over (#1728). Cocoa calls this on the main thread,
+        which must not wait for a copy into the library: the files are opened on a thread
+        of the window's own."""
+        self._awaiting_document.set()
+        self._opening.submit(self._open_handed, list(paths))
+
+    def _open_handed(self, paths: list[Path]) -> None:
+        """Open the files as `sci2audio-app FILE` does and go to the last one's page;
+        what could not be opened is said (logged only in the self test). Through the start
+        link, not the page itself: at the app's start the window may not yet have traded
+        it for its cookie, and a load of the page alone would end that trade."""
+        try:
+            opened = open_files(self.server.state, paths)
+            if opened.problems:
+                # never a message in the self test: nobody is there to close it
+                (log_problems if self.selftest is not None else tell_problems)(opened.problems)
+            if opened.page is not None:
+                if self._go(self.config.start_url_to(opened.page)):
+                    log.info("an Apple Event handed over a file: the window shows its page")
+                self.show()
+                return
+            self._awaiting_document.clear()
+            self.show()
+            if self.selftest is not None:
+                self.loaded()  # the page that loaded meanwhile was left for this one
+        except Exception as error:  # a thread of its own: nobody else would see it
+            log.warning("the handed files could not be opened (%s)", type(error).__name__)
 
     def _minimised(self) -> bool:
         """On Windows: is the window minimised? True where that cannot be read."""
@@ -426,6 +490,9 @@ class AppWindow:
             # about:blank: a load that ended before any page, as the first start link does
             # when `engine_ready` opens it again (#644)
             return
+        awaited = "error" not in found and self._awaiting_document.is_set()
+        if awaited and not str(found.get("path", "")).startswith("/documents/"):
+            return  # the library, before the page of the file an Apple Event handed over
         self._checked.set()
         engine = None
         if self.platform == "win32":
