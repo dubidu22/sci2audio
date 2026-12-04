@@ -19,11 +19,17 @@ pywebview's.
 
 The handler runs on the main thread, where Cocoa calls it: it only reads the paths. Opening
 them is the window's work, off that thread.
+
+When another sci2audio holds the lock (`sci2audio ui`, #641), macOS still starts the app and
+sends it the event, which only comes once NSApplication finished launching. Such a start
+opens no window: it finishes launching without one, collects the events' files for
+`COLLECT_SECONDS` (`collect`) and hands them to the running sci2audio (#1746).
 """
 
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -39,6 +45,10 @@ OPEN_DOCUMENTS = _code("odoc")  # kAEOpenDocuments
 DIRECT_OBJECT = _code("----")  # keyDirectObject: the files
 SELECTOR = "handleOpenDocuments:withReplyEvent:"
 HANDLER_CLASS = "Sci2audioOpenDocuments"  # Objective-C class names are one per process
+# How long a start that opens no window waits for the Finder's files: the event that
+# started the app is already queued when it finishes launching; the Finder sends one event
+# per kind of file right after it
+COLLECT_SECONDS = 2.0
 
 # a child of the app's logger, so the app's start-up log (`window.open_log`) has these lines
 log = logging.getLogger("sci2audio.app.apple-events")
@@ -92,3 +102,28 @@ def install(receive: Receive, appkit: Any) -> Any:
         appkit.NSApplicationWillFinishLaunchingNotification, None, None, put_in_place
     )
     return handler
+
+
+def collect(
+    appkit: Any, seconds: float = COLLECT_SECONDS, clock: Callable[[], float] = time.monotonic
+) -> list[Path]:
+    """The files the open documents events of the next `seconds` hand a start that opens no
+    window (#1746), in the order they came: NSApplication finishes launching (the events
+    come only after that), then its events are fetched, which dispatches each Apple Event
+    to its handler, until the time is up. Never in front: no Dock icon, no menu bar, so
+    the running sci2audio's window stays where it was brought."""
+    received: list[Path] = []
+    handler = install(received.extend, appkit)
+    app = appkit.NSApplication.sharedApplication()
+    app.setActivationPolicy_(appkit.NSApplicationActivationPolicyProhibited)
+    app.finishLaunching()
+    deadline = clock() + seconds
+    while (left := deadline - clock()) > 0:
+        until = appkit.NSDate.dateWithTimeIntervalSinceNow_(left)
+        event = app.nextEventMatchingMask_untilDate_inMode_dequeue_(
+            appkit.NSEventMaskAny, until, appkit.NSDefaultRunLoopMode, True
+        )
+        if event is not None:
+            app.sendEvent_(event)
+    del handler  # kept until here: the event manager does not keep it
+    return received
