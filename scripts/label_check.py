@@ -3,6 +3,9 @@ figure's label is disagree. Beside `scripts/settle_check.py`.
 
     uv run python scripts/label_check.py tests/corpus/papers/acl2023-hardt-ellipsis.pdf
     uv run python scripts/label_check.py --most 40 tests/corpus/papers/*.pdf
+    uv run python scripts/label_check.py tests/corpus/label-check/*.pdf
+
+`tests/corpus/label-check/` holds papers kept for this check alone (#1600).
 
 Prints the totals, each pair of rules (rows they disagree on, of the rows both were asked
 about) over all the documents and on each page, and every row the rules disagree on, with
