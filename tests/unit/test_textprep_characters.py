@@ -372,3 +372,52 @@ def test_an_apostrophe_accent_before_a_contraction_stays() -> None:
 )
 def test_reading_on_composes_accents_as_the_step_does(text: str, read_on: str) -> None:
     assert _read_on(text, 0) == read_on
+
+
+SLANTED_M = "\U0001d45a"  # MATHEMATICAL ITALIC SMALL M
+BOLD_M = "\U0001d426"  # MATHEMATICAL BOLD SMALL M: upright
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"where 2 {SLANTED_M} + 1 holds.",
+        f"a 3-{SLANTED_M} pole",
+        f"({SLANTED_M} is no unit, 5 {SLANTED_M} may be)",
+        f"it is 5 {SLANTED_M}² big",
+        "with 5 \U0001d441 samples",  # italic N
+        "is 5 \U0001d4c1 full",  # script l
+        "over 5 \U0001d6fa load",  # italic capital omega
+    ],
+)
+def test_a_slanted_letter_a_second_run_would_read_as_a_unit_stays_as_printed(text: str) -> None:
+    """#1087: slanted after a number it is a variable to the units step on every run; plain,
+    a second run would read a unit."""
+    document = make_document([(BlockKind.PARAGRAPH, text)])
+    spans = [(e.span.start, e.span.end) for e in STEP.find(document, EN)]
+    kept = max(at for at, char in enumerate(text) if char > "\U0001d3ff")
+    assert all(not start <= kept < end for start, end in spans)
+    assert read(text)[kept] == text[kept]
+    earlier = [at for at, char in enumerate(text[:kept]) if char > "\U0001d3ff"]
+    assert all(read(text)[at].isascii() for at in earlier)
+
+
+@pytest.mark.parametrize(
+    ("printed", "spoken"),
+    [
+        (f"speed {SLANTED_M} and 5 \U0001d467", "speed m and 5 z"),  # no number, no unit
+        (f"5 {BOLD_M} long", "5 m long"),  # upright: the units step reads it, here it is "m"
+        (f"5 {BOLD_M}/\U0001d460", "5 m/s"),  # further into a unit
+        (f"5 {SLANTED_M} \U0001d45b terms", f"5 {SLANTED_M} n terms"),
+        (f"5 kg {SLANTED_M}", "5 kg m"),  # after a unit, not a number
+        (f"5   {SLANTED_M}", "5 m"),  # too far from its number for a unit
+        (f"12{SLANTED_M}", "12m"),  # glued: no unit to the units step
+    ],
+)
+def test_every_other_maths_letter_is_still_read_plain(printed: str, spoken: str) -> None:
+    assert read(printed) == spoken
+
+
+def test_a_block_full_of_slanted_letters_is_read_once_and_keeps_them() -> None:
+    text = f"where 2 {SLANTED_M} + 1 holds. " * 2000
+    assert read(text) == text.strip()

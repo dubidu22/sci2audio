@@ -33,7 +33,7 @@ A unit right after a number is read in words, "1" by the unit's gender and case 
 | `Eine Dosis von 1 mg galt` | "von einem Milligramm" | handled: units |
 | `nach 1 Stunde wurde erneut gemessen` | "nach einer Stunde"; today left as printed (a word, no unit symbol), the voice says "nach eins Stunde" | new |
 | `der Druck lag bei ≈ 2 bar.` | "ungefähr 2 Bar" | handled: units |
-| `Bei einer Masse von 5 𝑚 im Modell` | no ruling yet whether an italic maths letter after a number is a unit or a variable; today "5 m" on the first run, "5 Meter" on the second | undecided: #1087 |
+| `Bei einer Masse von 5 𝑚 im Modell` | "von 5 m im Modell": a slanted maths letter after a number is a variable, kept as printed in the script and said as its letter by the voice (#1087) | handled: unicode-clean-up |
 | `fiel auf −12 °C, und` | "minus 12 Grad Celsius" | handled: units, voice |
 | `das Isotop ⁴⁰K diente als Tracer` | "Kalium-40", or "40 K"; never "40 tausend"; today left as printed (#449), and the German voice drops the raised digits: only "Ka" is heard | new |
 | `Der Schallpegel betrug 65 dB(A) am` | "65 De Be A" (or "Dezibel A") | handled: voice |

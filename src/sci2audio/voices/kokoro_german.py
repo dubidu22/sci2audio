@@ -37,7 +37,7 @@ from typing import Any
 
 from sci2audio.voices.errors import InvalidInputError, ModelLoadError
 from sci2audio.voices.espeak import espeak_g2p
-from sci2audio.voices.letters import german_spans, per_sound, speed_tensor
+from sci2audio.voices.letters import german_spans, per_sound, plain_letters, speed_tensor
 
 MAX_PHONEMES = 510  # kokoro's limit per call (its context of 512 minus the two pad tokens)
 
@@ -246,7 +246,7 @@ class GermanPipeline:
 
     def sounds(self, text: str) -> str:
         """The Kokoro phonemes of `text`, uncut."""
-        raw, _ = self.g2p(text)
+        raw, _ = self.g2p(plain_letters(text))
         return to_kokoro_phonemes(raw or "", self.model.vocab)
 
     def _pack(self, voice: str) -> Any:

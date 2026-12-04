@@ -5352,14 +5352,50 @@ expected = [
 id = "maths-italic-letter-after-a-number-is-no-unit"
 audit = 0
 issue = 1082
-goal = "An italic maths letter after a number names a variable, not a unit (units are set upright, ISO 80000), so the units step does not read it on the first run: 'with 5 𝑁 samples' is 'with 5 N samples', as on main, while an upright one is a unit ('2 𝐬' is '2 seconds'). The characters step makes the italic letter a plain 'N', which a second run reads as a unit; that stays as on main and is the owner's to decide (listed in SECOND_RUN_EXCEPTIONS, #1082)."
+goal = "An italic maths letter after a number names a variable, not a unit (units are set upright, ISO 80000), so the units step does not read it, while an upright one is a unit ('2 𝐬' is '2 seconds'). The characters step leaves the italic letter as printed, since a plain 'N' is what a second run would read as a unit: 'with 5 𝑁 samples' stays on both runs, and the voice says the letter (#1082, ruled in #1087)."
 blocks = [
     { kind = "paragraph", text = "with 5 𝑁 samples" },
     { kind = "paragraph", text = "where 2 𝑚 + 1" },
 ]
 expected = [
-    "with 5 N samples",
-    "where 2 m + 1",
+    "with 5 𝑁 samples",
+    "where 2 𝑚 + 1",
+]
+
+[[case]]
+id = "a-slanted-maths-letter-a-second-run-would-read-as-a-unit-stays-as-printed"
+audit = 0
+issue = 1087
+goal = "A slanted maths letter right after a number is a variable on both runs (ruling of 4 Dec 2026, #1087): the characters step does not make it the plain letter the units step would read as a unit on a second run, so 'where 2 𝑚 + 1 holds.' and 'a 2 𝑑 grid.' stay as printed, also after a hyphen ('a 3-𝑚 pole'), in brackets, before a power ('5 𝑚²') and for a Greek letter ('5 𝛺'). Every other maths letter is still read plain: one after no number ('𝑥 = 2 𝑠' keeps the '𝑠' only), one that is no unit ('5 𝑧'), the second letter of '5 𝑚/𝑠' and of '5 𝑚 𝑛'. A bold or upright one is the unit it shows ('5 𝐦' is '5 metres', '5 𝐦/𝑠' is '5 metres/s')."
+blocks = [
+    { kind = "paragraph", text = "where 2 𝑚 + 1 holds." },
+    { kind = "paragraph", text = "with 5 𝑁 samples." },
+    { kind = "paragraph", text = "a 2 𝑑 grid." },
+    { kind = "paragraph", text = "A mass of 5 𝑚 in the model is a variable" },
+    { kind = "paragraph", text = "A turn with a 2 𝑚 pause" },
+    { kind = "paragraph", text = "a 3-𝑚 pole and (5 𝑚) here." },
+    { kind = "paragraph", text = "We set 𝑥 = 2 𝑠 for 5 𝑧 and 𝑣 here." },
+    { kind = "paragraph", text = "It is 5 𝑚² big at 5 𝛺 load." },
+    { kind = "paragraph", text = "5 𝑚, 6 𝑠 and 7 𝐾." },
+    { kind = "paragraph", text = "It moves 5 𝑚/𝑠 over 5 𝑚 𝑛 terms." },
+    { kind = "paragraph", text = "It is 5 𝐦 long." },
+    { kind = "paragraph", text = "It moves 5 𝐦/𝑠 fast." },
+    { kind = "heading", text = "A 2 𝑑 grid" },
+]
+expected = [
+    "where 2 𝑚 + 1 holds.",
+    "with 5 𝑁 samples.",
+    "a 2 𝑑 grid.",
+    "A mass of 5 𝑚 in the model is a variable",
+    "A turn with a 2 𝑚 pause",
+    "a 3-𝑚 pole and (5 𝑚) here.",
+    "We set x equals 2 𝑠 for 5 z and v here.",
+    "It is 5 𝑚² big at 5 𝛺 load.",
+    "5 𝑚, 6 𝑠 and 7 𝐾.",
+    "It moves 5 𝑚/s over 5 𝑚 n terms.",
+    "It is 5 metres long.",
+    "It moves 5 metres/s fast.",
+    "A 2 𝑑 grid",
 ]
 
 [[case]]
