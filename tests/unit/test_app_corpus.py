@@ -121,9 +121,12 @@ def test_the_report_is_as_recorded(stem: str, out: Path, snapshot: SnapshotAsser
 GLOSSARY_PAPER = "acl2023-hardt-ellipsis"
 
 
-def test_the_glossary_is_as_recorded(out: Path, snapshot: SnapshotAssertion) -> None:
-    done = job(GLOSSARY_PAPER, out)
-    assert done.files.glossary.parent == out / "work"
+def test_the_glossary_is_as_recorded(tmp_path: Path, snapshot: SnapshotAssertion) -> None:
+    # a working folder of its own: the cached jobs share one, and each replaces the glossary
+    work = tmp_path / "work"
+    source = CORPUS / "papers" / f"{GLOSSARY_PAPER}.pdf"
+    done = run_script_job(source, JobSettings(output_folder=tmp_path), work)
+    assert done.files.glossary == work / "glossary.json"
     assert json.loads(done.files.glossary.read_text(encoding="utf-8")) == snapshot(name="json")
 
 
