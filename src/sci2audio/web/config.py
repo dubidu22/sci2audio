@@ -9,6 +9,7 @@ from __future__ import annotations
 import secrets
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import quote
 
 import platformdirs
 
@@ -141,6 +142,14 @@ class ServerConfig:
     def start_url(self) -> str:
         """The link the terminal prints and the browser opens."""
         return f"{self.origin}/start?token={self.token}"
+
+    def start_url_to(self, page: str) -> str:
+        """The start link that leads on to `page` instead of the library: the document page
+        of a file the app was handed (#640). `/start` leads nowhere else
+        (`security.NEXT_PAGE`)."""
+        if page == "/":
+            return self.start_url
+        return f"{self.start_url}&next={quote(page, safe='/')}"
 
 
 def server_config(

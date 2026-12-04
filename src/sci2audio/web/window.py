@@ -25,6 +25,13 @@ Only one sci2audio with the interface runs at a time (#641): a second start find
 running one through its lock (`instance.py`), asks it to show itself and ends with 0. The
 running app then brings its window forward (`AppWindow.show`).
 
+`sci2audio-app FILE...` opens files, as "Open with sci2audio" in the file manager starts it
+(#640; the Windows installer and the AppImage register it for that, never as the default):
+each is opened as a file opened in the interface is, and the window starts on the last
+one's document page. A second start hands its files to the running app instead, which
+shows that page (`AppWindow.open_page`). A file that cannot be opened is said in a native
+message by the start the person made (the log gets its error kind, never its name).
+
 `--selftest REPORT` is for the installers' smoke tests (#13): the app starts as usual,
 checks the page the window loaded, writes what it found to REPORT as JSON and quits; with
 no window to open it writes that and fails. Without a window the smoke tests drive the
@@ -54,7 +61,7 @@ from sci2audio import __version__
 from sci2audio.app import own_warnings_only
 from sci2audio.web.config import ServerConfig, app_log_file, server_config
 from sci2audio.web.i18n import DEFAULT_LANGUAGE, LANGUAGES, Strings, strings
-from sci2audio.web.instance import release, take
+from sci2audio.web.instance import Problem, full_paths, open_files, release, take
 from sci2audio.web.launch import Background, bind, run_alone
 
 WINDOW_SYSTEMS = frozenset({"darwin", "win32"})  # where pywebview has a bundled engine
@@ -71,8 +78,9 @@ NO_SMARTSCREEN = "--disable-features=msSmartScreenProtection"
 # An elevated process ignores that variable (Microsoft's WebView2 flags page), so once the
 # control is ready the app also switches the checks off in the control's own settings (#644).
 REPUTATION_CHECKS = "IsReputationCheckingRequired"
-# the installers' smoke test reads this line in the log (#641)
+# the installers' smoke test reads these lines in the log (#641, #640)
 ALREADY_RUNNING = "sci2audio is already running: it was asked to show itself"
+HANDED = "sci2audio is already running: it was handed the files"
 MINIMISED = 1  # System.Windows.Forms.FormWindowState.Minimized
 
 # What the self test reads in the window: the page's title and language, whether the rail
@@ -260,10 +268,13 @@ class AppWindow:
         *,
         selftest: Path | None = None,
         platform: str | None = None,
+        page: str = "/",
     ) -> None:
         self.webview = webview
         self.server = server
         self.config = config
+        # the start link, on to the page of a file the app was handed (#640)
+        self.first = config.start_url_to(page)
         self.selftest = selftest
         self.platform = platform or sys.platform
         self._checked = threading.Event()
@@ -284,7 +295,7 @@ class AppWindow:
         settings["OPEN_DEVTOOLS_IN_DEBUG"] = False
         self.window = self.webview.create_window(
             TITLE,
-            self.config.start_url,
+            self.first,
             width=SIZE[0],
             height=SIZE[1],
             min_size=MIN_SIZE,
@@ -298,6 +309,7 @@ class AppWindow:
         self.window.events.before_show += self.before_show
         self.server.state.save_dialog = NativeSaveDialog(self.webview, self.window)
         self.server.state.show = self.show
+        self.server.state.open_page = self.open_page
         storage = webview_storage()
         storage.mkdir(parents=True, exist_ok=True)
         self.webview.start(private_mode=False, storage_path=str(storage))
@@ -324,6 +336,19 @@ class AppWindow:
             log.warning("the window could not be brought forward: %s", _reason(error))
         else:
             log.info("another start asked: the window was brought forward")
+
+    def open_page(self, page: str) -> None:
+        """Go to one of the app's pages and come forward: a second start handed over a file,
+        now opened (#640). Called from the server's request thread; pywebview hands the
+        load to the GUI thread. Never raises; the page is not logged (it names the file's
+        document)."""
+        try:
+            self.window.load_url(self.config.origin + page)
+        except Exception as error:  # the engine's own errors
+            log.warning("the window could not show the opened file: %s", _reason(error))
+        else:
+            log.info("another start handed over a file: the window shows its page")
+        self.show()
 
     def _minimised(self) -> bool:
         """On Windows: is the window minimised? True where that cannot be read."""
@@ -362,7 +387,7 @@ class AppWindow:
         if self.reputation_checks is not False:
             return
         try:
-            core.Navigate(self.config.start_url)
+            core.Navigate(self.first)
         except Exception as error:  # the first navigation goes on as pywebview started it
             log.warning("the start link could not be opened again: %s", _reason(error))
 
@@ -431,15 +456,25 @@ def write_report(
     path.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
 
-def run_window(webview: Any, *, selftest: Path | None = None) -> int:
-    """The app with its window. Returns the exit code; raises what the window engine
-    raises when it can't start, so `main` can fall back to the browser."""
+def tell_problems(problems: Sequence[Problem]) -> None:
+    """Say which handed files could not be opened (#640), in a native message in the
+    system's language; the log gets each error kind, never a file name."""
+    for problem in problems:
+        log.warning("a file could not be opened (%s)", problem.kind)
+    s = strings(system_language())
+    text = "\n\n".join(f"{s(f'error.{p.kind}')}\n{p.message}" for p in problems)
+    show_message(s("app.open_failed_title"), text)
+
+
+def run_window(webview: Any, *, selftest: Path | None = None, files: Sequence[Path] = ()) -> int:
+    """The app with its window, opening `files` (#640). Returns the exit code; raises what
+    the window engine raises when it can't start, so `main` can fall back to the browser."""
     sock = bind()
     port = sock.getsockname()[1]
-    held = take(port)
+    held = take(port, files=files, tell=tell_problems)
     if held is None:  # a sci2audio runs already and came forward (#641)
         sock.close()
-        log.info(ALREADY_RUNNING)
+        log.info(HANDED if files else ALREADY_RUNNING)
         if selftest is None:
             return 0
         # the smoke tests must test the copy they started, never pass on another's
@@ -453,6 +488,13 @@ def run_window(webview: Any, *, selftest: Path | None = None) -> int:
         release(held)
         return 1
     log.info("running in a window on %s", config.origin)
+    page = "/"
+    if files:
+        opened = open_files(server.state, files)
+        if opened.problems:
+            # never a message in the self test: nobody is there to close it
+            (log_problems if selftest is not None else tell_problems)(opened.problems)
+        page = opened.page or "/"
     stopping = threading.Lock()
     stopped = False
 
@@ -471,7 +513,7 @@ def run_window(webview: Any, *, selftest: Path | None = None) -> int:
 
     try:
         watch_quit(finish)
-        AppWindow(webview, server, config, selftest=selftest).open()
+        AppWindow(webview, server, config, selftest=selftest, page=page).open()
     except BaseException:
         finish(say=False)
         raise
@@ -482,14 +524,22 @@ def run_window(webview: Any, *, selftest: Path | None = None) -> int:
 # ---- without a window --------------------------------------------------------------------
 
 
-def run_browser() -> int:
-    """The app without a window: the browser, a Quit item, and a stop when idle."""
+def log_problems(problems: Sequence[Problem]) -> None:
+    for problem in problems:
+        log.warning("a file could not be opened (%s)", problem.kind)
+
+
+def run_browser(files: Sequence[Path] = ()) -> int:
+    """The app without a window: the browser, a Quit item, and a stop when idle; it opens
+    `files` and the browser goes to the last one's page (#640)."""
     served = run_alone(
         launched_as="browser",
         say=lambda text: None,  # nobody reads a terminal here
         before=lambda: log.info("running in the browser"),
+        files=files,
+        tell=tell_problems,  # a message on Windows; on Linux only the log has it
     )
-    log.info("stopped" if served else ALREADY_RUNNING)  # (#641)
+    log.info("stopped" if served else HANDED if files else ALREADY_RUNNING)  # (#641)
     return 0
 
 
@@ -540,24 +590,32 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="sci2audio-app", description=description)
     parser.add_argument("--version", action="version", version=f"sci2audio {__version__}")
     parser.add_argument("--selftest", type=Path, metavar="REPORT", help=argparse.SUPPRESS)
+    parser.add_argument(
+        "files",
+        nargs="*",
+        type=Path,
+        metavar="FILE",
+        help="files to open: PDF, EPUB, Markdown or text (as Open with sci2audio does)",
+    )
     args = parser.parse_args(argv)
     open_log(app_log_file())
     log.info("sci2audio %s starting on %s", __version__, sys.platform)
     try:
-        return _start(args.selftest)
+        return _start(args.selftest, args.files)
     except Exception as error:  # nothing else would ever show it: no terminal, no window
         log.exception("the app stopped with an error")
         return could_not_start(f"{type(error).__name__}: {error}")
 
 
-def _start(selftest: Path | None) -> int:
+def _start(selftest: Path | None, files: Sequence[Path] = ()) -> int:
+    files = full_paths(files)  # from where the start was made, before any server has them
     engine_settings(os.environ)
     webview = load_webview()
     if webview is None:
         log.info("no window engine on this system")
     else:
         try:
-            code = run_window(webview, selftest=selftest)
+            code = run_window(webview, selftest=selftest, files=files)
         except Exception as error:  # the engine could not start (WebView2 missing, ...)
             reason = f"{type(error).__name__}: {error}"
             log.error("the window could not open (%s); using the browser", reason)
@@ -568,7 +626,7 @@ def _start(selftest: Path | None) -> int:
     if selftest is not None:  # the smoke tests asked for a window and got none
         selftest.write_text(json.dumps({"launched_as": "browser"}), encoding="utf-8")
         return 1
-    return run_browser()
+    return run_browser(files)
 
 
 if __name__ == "__main__":

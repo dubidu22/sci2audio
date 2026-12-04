@@ -757,6 +757,131 @@ def test_the_windows_entries_and_the_appimage_start_the_app() -> None:
     assert 'exec "$here/sci2audio/sci2audio-app"' in no_arguments
 
 
+# ---- "Open with sci2audio" (#640) ------------------------------------------------------------
+
+OPENED = (".pdf", ".epub", ".md", ".txt")
+ENTRY = re.compile(r'(\w+): ("(?:[^"]|"")*"|[^;]*)')
+
+
+def registry() -> list[dict[str, str]]:
+    """The Windows installer's [Registry] entries, each as its parameters (quotes taken off)."""
+    script = (PACKAGING / "windows" / "sci2audio.iss").read_text(encoding="utf-8")
+    part = script[script.index("[Registry]") :]
+    part = part[: part.index("\n[", 1)]
+    entries = []
+    for line in part.splitlines():
+        if line.startswith("Root:"):
+            found = {key: value.strip() for key, value in ENTRY.findall(line)}
+            entries.append(
+                {
+                    key: value[1:-1].replace('""', '"') if value.startswith('"') else value
+                    for key, value in found.items()
+                }
+            )
+    return entries
+
+
+def test_windows_lists_the_app_under_open_with_for_the_four_types_for_this_person_only() -> None:
+    entries = registry()
+    assert entries
+    assert {entry["Root"] for entry in entries} == {"HKCU"}  # never for all users (#635)
+    classes = "Software\\Classes\\"
+    application = classes + "Applications\\sci2audio-app.exe"
+    supported = {
+        entry["ValueName"]
+        for entry in entries
+        if entry["Subkey"] == application + "\\SupportedTypes"
+    }
+    assert supported == set(OPENED)
+    progids = {
+        entry["Subkey"].removeprefix(classes).removesuffix("\\OpenWithProgids")
+        for entry in entries
+        if entry["Subkey"].endswith("\\OpenWithProgids")
+    }
+    assert progids == set(OPENED)
+    command = '"{app}\\sci2audio-app.exe" -- "%1"'  # the file after "--": never an option
+    commands = [entry for entry in entries if entry["Subkey"].endswith("\\shell\\open\\command")]
+    assert {entry["Subkey"] for entry in commands} == {
+        application + "\\shell\\open\\command",
+        classes + "sci2audio.document\\shell\\open\\command",
+    }
+    assert {entry["ValueData"] for entry in commands} == {command}
+    script = (PACKAGING / "windows" / "sci2audio.iss").read_text(encoding="utf-8")
+    assert re.search(r"^ChangesAssociations=yes$", script, re.M)
+
+
+def test_windows_never_makes_the_app_a_types_default() -> None:
+    """Only "Open with": no file type's own default value, and never the person's choice."""
+    for entry in registry():
+        key = entry["Subkey"]
+        assert "UserChoice" not in key
+        assert "FileExts" not in key
+        if key.removeprefix("Software\\Classes\\").startswith("."):
+            assert key.endswith("\\OpenWithProgids"), key
+            assert entry["ValueName"] == "sci2audio.document"
+
+
+def test_the_windows_uninstaller_takes_the_open_with_entries_away_and_nothing_else() -> None:
+    for entry in registry():
+        key = entry["Subkey"].removeprefix("Software\\Classes\\")
+        flags = entry.get("Flags", "")
+        if key.startswith("."):  # the type's key is shared with every other program
+            assert flags == "uninsdeletevalue", entry
+        elif key in ("Applications\\sci2audio-app.exe", "sci2audio.document"):
+            assert flags == "uninsdeletekey", entry
+        else:  # below one of those two: goes with it
+            assert key.startswith(("Applications\\sci2audio-app.exe\\", "sci2audio.document\\"))
+            assert flags == "", entry
+
+
+def test_the_linux_desktop_entry_offers_the_app_for_the_four_types() -> None:
+    desktop = (PACKAGING / "linux" / "sci2audio.desktop").read_text(encoding="utf-8")
+    lines = dict(line.split("=", 1) for line in desktop.splitlines() if "=" in line)
+    assert lines["Exec"] == "sci2audio --open %F"
+    assert lines["MimeType"].split(";") == [
+        "application/pdf",
+        "application/epub+zip",
+        "text/markdown",
+        "text/plain",
+        "",
+    ]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the AppImage's start is a shell script")
+@pytest.mark.parametrize(
+    ("arguments", "started"),
+    [
+        ([], "sci2audio-app"),
+        (["--open"], "sci2audio-app --"),  # the desktop entry started with no file
+        (["--open", "/home/a/b c.pdf", "/x.md"], "sci2audio-app --|/home/a/b c.pdf|/x.md"),
+        (["--open", "--version"], "sci2audio-app --|--version"),  # a file of that name
+        (["convert", "a.pdf"], "sci2audio convert|a.pdf"),
+        (["--version"], "sci2audio --version"),
+    ],
+)
+def test_the_appimage_opens_handed_files_in_the_app(
+    tmp_path: Path, arguments: list[str], started: str
+) -> None:
+    folder = tmp_path / "AppDir"
+    (folder / "sci2audio").mkdir(parents=True)
+    shutil.copy2(PACKAGING / "linux" / "AppRun", folder / "AppRun")
+    for program in ("sci2audio", "sci2audio-app"):
+        path = folder / "sci2audio" / program
+        path.write_text(
+            f'#!/bin/sh\nprintf "{program}"\n[ "$#" -gt 0 ] && printf " %s" "$1" && shift\n'
+            'for a in "$@"; do printf "|%s" "$a"; done\n',
+            encoding="utf-8",
+        )
+        path.chmod(0o755)
+    done = subprocess.run(
+        ["/bin/sh", str(folder / "AppRun"), *arguments],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert done.stdout == started
+
+
 def test_the_refusals_match_the_ci_licences_job() -> None:
     ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
     assert f'--fail-on="{build.REFUSED}"' in ci
@@ -1553,3 +1678,175 @@ def test_the_smoke_test_finds_the_apps_log(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setenv("LOCALAPPDATA", "C:/Users/a/AppData/Local")
     assert smoke.app_log("darwin") == smoke.MAC_LOG
     assert smoke.app_log("win32") == Path("C:/Users/a/AppData/Local/sci2audio/Logs/app.log")
+
+
+# ---- a file handed to the app (#640) ----------------------------------------------------------
+
+DOCUMENT = "/documents/0123456789abcdef"
+
+
+def opened_report() -> dict[str, Any]:
+    report = good_report()
+    report["page"] = {**report["page"], "path": DOCUMENT}  # type: ignore[dict-item]
+    return report
+
+
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
+def test_the_window_report_of_an_opened_file_must_show_its_page(platform: str) -> None:
+    assert smoke.window_problems(opened_report(), platform, opened=True) == []
+    assert smoke.window_problems(good_report(), platform, opened=True) == [
+        "the window shows '/', not the opened file's page"
+    ]
+    assert smoke.window_problems(opened_report(), platform) == [
+        f"the window shows {DOCUMENT!r}, not the library"
+    ]
+
+
+def test_the_window_check_hands_the_app_its_file_after_a_double_dash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = tmp_path / "report.json"
+    commands: list[list[str]] = []
+
+    def app(command: list[str], **kwargs: object) -> Ran:
+        commands.append(command)
+        report.write_text(json.dumps(shown), encoding="utf-8")
+        return Ran(0)
+
+    monkeypatch.setattr(smoke.subprocess, "run", app)
+    shown = opened_report()
+    smoke.smoke_window(tmp_path / "sci2audio-app", report, files=[smoke.PDF])
+    assert commands[-1][-2:] == ["--", str(smoke.PDF)]
+    shown = good_report()  # the app started on the library: the file was not opened
+    with pytest.raises(smoke.Failed, match="not the opened file's page"):
+        smoke.smoke_window(tmp_path / "sci2audio-app", report, files=[smoke.PDF])
+
+
+HANDED = (
+    "09:00 INFO sci2audio 2.0.0 starting on win32\n"
+    "09:01 INFO running in a window on http://127.0.0.1:6\n"
+    "09:02 INFO sci2audio 2.0.0 starting on win32\n"
+    "09:02 INFO another start handed over a file: the window shows its page\n"
+    "09:02 INFO another start asked: the window was brought forward\n"
+    "09:02 INFO sci2audio is already running: it was handed the files\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("lines", "problem"),
+    [
+        (HANDED, None),
+        (
+            HANDED.replace(f"09:02 INFO {smoke.OPENED_LINE}\n", ""),
+            "the running app did not log that it showed the handed file's page",
+        ),
+        (
+            HANDED.replace(smoke.HANDED_LINE, smoke.ALREADY_LINE),
+            "the second start did not log that sci2audio runs already",
+        ),
+    ],
+)
+def test_a_second_start_with_a_file_must_have_the_running_app_show_its_page(
+    lines: str, problem: str | None
+) -> None:
+    assert "; ".join(smoke.twice_problems(lines, 0, opened=True)) == (problem or "")
+
+
+def test_the_window_check_starts_the_app_a_second_time_with_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = tmp_path / "app.log"
+    first, second = HANDED.splitlines(keepends=True)[:2], HANDED.splitlines(keepends=True)[2:]
+    commands: list[list[str]] = []
+
+    def popen(command: list[str], **kwargs: object) -> Started:
+        return Started(log, "".join(first))
+
+    def run(command: list[str], **kwargs: object) -> Ran:
+        commands.append(command)
+        with log.open("a", encoding="utf-8") as file:
+            file.write("".join(second))
+        return Ran(0)
+
+    monkeypatch.setattr(smoke.subprocess, "Popen", popen)
+    monkeypatch.setattr(smoke.subprocess, "run", run)
+    app = tmp_path / "sci2audio-app"
+    smoke.smoke_twice_window(app, log, timeout=5, poll=0.01, files=[smoke.PDF])
+    assert commands == [[str(app), "--", str(smoke.PDF)]]
+
+
+def test_the_browser_check_starts_the_appimage_as_its_desktop_entry_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = tmp_path / "report.json"
+    commands: list[list[str]] = []
+
+    def app(command: list[str], **kwargs: object) -> Ran:
+        commands.append(command)
+        found = {"library": landed, "quit_in_rail": True, "quit": 202}
+        report.write_text(json.dumps(found), encoding="utf-8")
+        return Ran(0)
+
+    monkeypatch.setattr(smoke.subprocess, "run", app)
+    landed = DOCUMENT
+    image = tmp_path / "sci2audio.AppImage"
+    smoke.smoke_browser(image, report, files=[smoke.PDF])
+    assert commands == [[str(image), "--open", str(smoke.PDF)]]
+    landed = "/"
+    with pytest.raises(smoke.Failed, match="led to '/', not the opened file's page"):
+        smoke.smoke_browser(image, report, files=[smoke.PDF])
+
+
+def windows_registry(folder: str) -> dict[tuple[str, str], str]:
+    """The entries the installer writes (sci2audio.iss), as a fake registry."""
+    classes = "Software\\Classes\\"
+    application = classes + "Applications\\sci2audio-app.exe"
+    command = f'"{folder}\\sci2audio-app.exe" -- "%1"'
+    values = {
+        (application, "FriendlyAppName"): "sci2audio",
+        (application + "\\shell\\open\\command", ""): command,
+        (classes + "sci2audio.document\\shell\\open\\command", ""): command,
+        (classes + ".pdf", ""): "AcroExch.Document.DC",  # another program's default stays
+    }
+    for suffix in smoke.OPENED_TYPES:
+        values[(application + "\\SupportedTypes", suffix)] = ""
+        values[(classes + suffix + "\\OpenWithProgids", "sci2audio.document")] = ""
+    return values
+
+
+def test_the_open_with_entries_are_read_back_from_the_registry() -> None:
+    folder = "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\sci2audio"
+    values = windows_registry(folder)
+    read = lambda key, name: values.get((key, name))  # noqa: E731
+    assert smoke.registered_problems(Path(folder.replace("\\", "/")), read) == []
+    assert smoke.registered_problems(Path(folder.upper().replace("\\", "/")), read) == []
+    del values[("Software\\Classes\\.md\\OpenWithProgids", "sci2audio.document")]
+    values[("Software\\Classes\\.txt", "")] = "sci2audio.document"
+    assert smoke.registered_problems(Path(folder), read) == [
+        "HKCU\\Software\\Classes\\.md\\OpenWithProgids sci2audio.document is None, not ''",
+        "sci2audio is the default for .txt",
+    ]
+
+
+def test_after_the_uninstaller_no_open_with_entry_is_left() -> None:
+    values: dict[tuple[str, str], str] = {("Software\\Classes\\.pdf", ""): "AcroExch.Document.DC"}
+    read = lambda key, name: values.get((key, name))  # noqa: E731
+    assert smoke.registered_problems(None, read) == []
+    values[("Software\\Classes\\.epub\\OpenWithProgids", "sci2audio.document")] = ""
+    assert smoke.registered_problems(None, read) == [
+        "HKCU\\Software\\Classes\\.epub\\OpenWithProgids sci2audio.document is '', not None"
+    ]
+
+
+def test_the_open_with_lines_the_smoke_test_reads_are_the_apps_own() -> None:
+    from sci2audio.web import window
+
+    assert smoke.HANDED_LINE == window.HANDED
+    source = Path(window.__file__).read_text(encoding="utf-8")
+    assert f'log.info("{smoke.OPENED_LINE}")' in source
+
+
+def test_the_uninstall_check_looks_for_open_with_entries_left_behind() -> None:
+    step = INSTALLERS[INSTALLERS.index("The uninstaller keeps the person's files") :]
+    step = step[: step.index('echo "Uninstalled')]
+    assert step.index("unins000.exe") < step.index("installer_smoke.py unregistered")

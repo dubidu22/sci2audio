@@ -691,6 +691,7 @@ no-token = "Open the link sci2audio showed in the terminal when it started."
 not-buildable = "This audiobook can't be made into one file."
 settings-changed = "The chapters made so far were made with other settings."
 not-cancellable = "An analysis takes seconds and can't be stopped. Wait for it."
+not-answered = "sci2audio is running, but it did not take the file. Open the file from its library."  # #640
 not-found = "That doesn't exist in this run of sci2audio."
 not-saved = "sci2audio could not keep where you stopped listening."
 other-audiobook = "The audiobook was made again since this page was opened. Reload the page."
@@ -730,7 +731,7 @@ telemetry_title = "The web framework’s telemetry is switched off"
 telemetry = "The interface runs on FastAPI, a web framework that comes with OpenTelemetry built in, a way of recording what a program does. sci2audio switches all of it off in its code, and its tests check that nothing is recorded."
 interface_title = "The interface is for you only"
 interface_local = "Its server listens only on 127.0.0.1, an address that only this computer can reach, on a port the system picks anew each time sci2audio starts."
-interface_second = "While it runs, sci2audio keeps that port in a small file in its data folder, app.lock, with a key of its own that opens nothing else. When you start sci2audio a second time, the new start asks the running one at 127.0.0.1, with that key, to show itself, and then ends."  # #641
+interface_second = "While it runs, sci2audio keeps that port in a small file in its data folder, app.lock, with a key of its own that opens nothing else. When you start sci2audio a second time, the new start asks the running one at 127.0.0.1, with that key, to show itself, and then ends. When you open a file with sci2audio from your file manager while it runs, the new start sends the running one the file’s location the same way, and the running one opens the file."  # #641, #640
 interface_key = "The link sci2audio shows in the terminal carries a key that is new for each start. Your browser trades it for a cookie; without the key the server serves nothing."
 interface_key_app = "The address the app opens carries a key that is new for each start. The window or your browser trades it for a cookie; without the key the server serves nothing."
 interface_pages = "Requests from other web pages are refused, and these pages load nothing from the internet: no fonts, scripts or images from elsewhere."
@@ -760,6 +761,7 @@ close_quit = "Quit sci2audio"
 close_cancel = "Keep it open"
 failed_title = "sci2audio could not start"
 failed = "sci2audio could not start. The reason is in its start-up log: {path}. Please attach that file to a report."
+open_failed_title = "sci2audio could not open a file"  # a file handed to the app (#640)
 
 [quit]  # the app without a window (#215, D-797)
 title = "Quit sci2audio"

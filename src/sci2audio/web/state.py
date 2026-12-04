@@ -152,6 +152,9 @@ class ServerState:
     # how this run shows itself when a second start asks (#641): the window comes forward,
     # or the page opens in the browser again; set by the launcher, None until it can
     show: Callable[[], None] | None = None
+    # how this run shows a page of its own when a second start hands it a file (#640): the
+    # window goes there and comes forward, or the browser opens it; None until it can
+    open_page: Callable[[str], None] | None = None
     # seals each removed capture the page holds for Restore (#704), so a PUT can only write
     # back what this run removed, never a record a page made up; new on every run
     seal_key: bytes = field(default_factory=lambda: secrets.token_bytes(32))

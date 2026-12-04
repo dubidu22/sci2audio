@@ -76,6 +76,8 @@ The speech cache (the spoken sentences kept for a quick rerun, often hundreds of
 
 Only one sci2audio with the interface runs at a time: starting it again brings the running one's window forward (or opens its page in the browser again) and ends. While it runs it keeps a small file, `app.lock`, in the second folder above, so that a second start can find it; a lock left behind by a crash is replaced at the next start.
 
+On Windows the installer adds sci2audio to the "Open with" list of PDF, EPUB, Markdown and text files, for you only and never as the default program; the uninstaller takes it away again. The AppImage's desktop entry offers the same once a tool such as AppImageLauncher has added it to your menu. Opening a file with sci2audio starts it on that file's page, or, while it runs, the running sci2audio opens the file. On macOS, open files from the library for now. From a terminal, `sci2audio-app FILE...` does the same.
+
 The privacy page in sci2audio lists the folders on your computer. Uninstalling removes the program only and keeps all of these; delete the folders by hand to remove them too.
 
 The start-up log holds when the app started and stopped, its version, whether it opened a window or the browser, and why it could not start. It holds no file names, no text and no requests. Attach it to a tester report if sci2audio does not start.

@@ -769,7 +769,7 @@ def test_the_app_falls_back_to_the_browser_when_the_window_cannot_open(
 
     ran: list[str] = []
     monkeypatch.setattr(window, "load_webview", lambda: FakeWebview(broken))
-    monkeypatch.setattr(window, "run_browser", lambda: ran.append("browser") or 0)
+    monkeypatch.setattr(window, "run_browser", lambda files: ran.append("browser") or 0)
     assert window.main([]) == 0
     assert ran == ["browser"]
     text = (folders / "logs" / "app.log").read_text(encoding="utf-8")
@@ -782,7 +782,8 @@ def test_a_self_test_without_a_window_says_so_and_fails(
     folders: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(window, "load_webview", lambda: None)
-    monkeypatch.setattr(window, "run_browser", lambda: pytest.fail("no browser in a self test"))
+    no_browser = lambda files: pytest.fail("no browser in a self test")  # noqa: E731
+    monkeypatch.setattr(window, "run_browser", no_browser)
     report = folders / "report.json"
     assert window.main(["--selftest", str(report)]) == 1
     assert json.loads(report.read_text(encoding="utf-8")) == {"launched_as": "browser"}
@@ -1018,7 +1019,7 @@ def messages(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
 def test_an_error_ends_the_app_with_its_reason_in_the_log_and_a_message_naming_it(
     folders: Path, monkeypatch: pytest.MonkeyPatch, messages: list[tuple[str, str]]
 ) -> None:
-    def broken() -> int:
+    def broken(files: Any) -> int:
         raise OSError("no free port")
 
     monkeypatch.setattr(window, "load_webview", lambda: None)
@@ -1039,7 +1040,7 @@ def test_a_normal_stop_shows_no_message(
     folders: Path, monkeypatch: pytest.MonkeyPatch, messages: list[tuple[str, str]]
 ) -> None:
     monkeypatch.setattr(window, "load_webview", lambda: None)
-    monkeypatch.setattr(window, "run_browser", lambda: 0)
+    monkeypatch.setattr(window, "run_browser", lambda files: 0)
     assert window.main([]) == 0
     monkeypatch.setattr(window, "load_webview", FakeWebview)
     assert window.main([]) == 0  # the window opened and was closed
@@ -1154,7 +1155,7 @@ def test_the_app_switches_smartscreen_off_before_the_window_engine_starts(
     seen: list[str | None] = []
     monkeypatch.setattr(window, "load_webview", FakeWebview)
 
-    def run_window(webview: Any, *, selftest: Path | None = None) -> int:
+    def run_window(webview: Any, *, selftest: Path | None = None, files: Any = ()) -> int:
         seen.append(os.environ.get(window.WEBVIEW2_ARGUMENTS))
         return 0
 

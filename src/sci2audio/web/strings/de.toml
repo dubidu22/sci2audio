@@ -696,6 +696,7 @@ no-token = "Öffnen Sie den Link, den sci2audio beim Start im Terminal angezeigt
 not-buildable = "Aus diesem Hörbuch lässt sich keine einzelne Datei machen."
 settings-changed = "Die bisherigen Kapitel wurden mit anderen Einstellungen erstellt."
 not-cancellable = "Eine Analyse dauert Sekunden und lässt sich nicht abbrechen. Warten Sie, bis sie fertig ist."
+not-answered = "sci2audio läuft, hat die Datei aber nicht angenommen. Öffnen Sie die Datei in seiner Bibliothek."  # #640
 not-found = "Das gibt es in diesem Lauf von sci2audio nicht."
 not-saved = "sci2audio konnte nicht festhalten, wo Sie aufgehört haben."
 other-audiobook = "Das Hörbuch wurde neu erstellt, seit diese Seite geöffnet wurde. Laden Sie die Seite neu."
@@ -735,7 +736,7 @@ telemetry_title = "Die Telemetrie des Web-Frameworks ist ausgeschaltet"
 telemetry = "Die Oberfläche läuft mit FastAPI, einem Web-Framework, in das OpenTelemetry eingebaut ist, eine Technik, mit der ein Programm aufzeichnet, was es tut. sci2audio schaltet all das in seinem Code aus, und seine Tests prüfen, dass nichts aufgezeichnet wird."
 interface_title = "Die Oberfläche ist nur für Sie da"
 interface_local = "Ihr Server lauscht nur unter 127.0.0.1, einer Adresse, die nur dieser Computer erreicht, und zwar an einem Port, den das System bei jedem Start von sci2audio neu wählt."
-interface_second = "Solange sci2audio läuft, hält es diesen Port in einer kleinen Datei in seinem Datenordner fest, app.lock, mit einem eigenen Schlüssel, der sonst nichts öffnet. Starten Sie sci2audio ein zweites Mal, bittet der neue Start das laufende sci2audio unter 127.0.0.1 mit diesem Schlüssel, sich zu zeigen, und endet dann."  # #641
+interface_second = "Solange sci2audio läuft, hält es diesen Port in einer kleinen Datei in seinem Datenordner fest, app.lock, mit einem eigenen Schlüssel, der sonst nichts öffnet. Starten Sie sci2audio ein zweites Mal, bittet der neue Start das laufende sci2audio unter 127.0.0.1 mit diesem Schlüssel, sich zu zeigen, und endet dann. Öffnen Sie eine Datei aus Ihrem Dateimanager mit sci2audio, während es läuft, schickt der neue Start dem laufenden auf demselben Weg den Ort der Datei, und das laufende öffnet sie."  # #641, #640
 interface_key = "Der Link, den sci2audio im Terminal anzeigt, enthält einen Schlüssel, der bei jedem Start neu ist. Ihr Browser tauscht ihn gegen ein Cookie; ohne den Schlüssel liefert der Server nichts aus."
 interface_key_app = "Die Adresse, die die App öffnet, enthält einen Schlüssel, der bei jedem Start neu ist. Das Fenster oder Ihr Browser tauscht ihn gegen ein Cookie; ohne den Schlüssel liefert der Server nichts aus."
 interface_pages = "Anfragen von anderen Webseiten werden abgewiesen, und diese Seiten laden nichts aus dem Internet: keine Schriften, Skripte oder Bilder von anderswo."
@@ -765,6 +766,7 @@ close_quit = "sci2audio beenden"
 close_cancel = "Geöffnet lassen"
 failed_title = "sci2audio konnte nicht starten"
 failed = "sci2audio konnte nicht starten. Der Grund steht in seinem Startprotokoll: {path}. Bitte hängen Sie diese Datei an eine Meldung an."
+open_failed_title = "sci2audio konnte eine Datei nicht öffnen"  # eine der App übergebene Datei (#640)
 
 [quit]  # die App ohne Fenster (#215, D-797)
 title = "sci2audio beenden"

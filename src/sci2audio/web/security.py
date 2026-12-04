@@ -13,9 +13,11 @@ Order of checks for every HTTP request:
 3. `Sec-Fetch-Site`, when present, must be `same-origin` or `none`, else 403; but for
    `/start`, `cross-site` too: the start page on disk (#117) comes from a `file:` page,
    which every browser sends as cross-site, and the token is the check there.
-4. `/start?token=…` trades the token for the cookie and redirects to `/`. From the start
-   page it answers with a page that goes on to `/` itself: after a redirect the request
-   would stay cross-site, and the browser would not send the Strict cookie with it.
+4. `/start?token=…` trades the token for the cookie and redirects to `/`, or with
+   `next=/documents/<id>` to that document's page and nowhere else (a file the app was
+   handed, #640). From the start page it answers with a page that goes on there itself:
+   after a redirect the request would stay cross-site, and the browser would not send the
+   Strict cookie with it.
 5. `/instance` and what is under it (#641) need the token in the running app's lock as
    `Authorization: Bearer`, else 401; no cookie and no other token opens them, and that
    token opens nothing else. A second start of sci2audio asks there, never a page.
@@ -31,6 +33,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 import secrets
 from collections.abc import Callable, Iterable
 from urllib.parse import parse_qs
@@ -41,12 +44,21 @@ from sci2audio.web.config import INSTANCE_PATH, ServerConfig
 from sci2audio.web.i18n import COOKIE, language_from, strings
 
 SAFE_METHODS = frozenset({"GET", "HEAD"})
-# what `/start` answers the start page with: on to "/" from the server's own page (#117)
-_STEP_PAGE = (
-    b'<!doctype html>\n<html><head><meta charset="utf-8">'
-    b'<meta http-equiv="refresh" content="0;url=/"><title>sci2audio</title></head>'
-    b'<body><a href="/">sci2audio</a></body></html>\n'
-)
+# where `/start` may lead on to besides the library: a document's page, for a file the app
+# was handed (#640); never another site, nor a step the person did not ask for
+NEXT_PAGE = re.compile(r"/documents/[0-9a-f]{16}")
+
+
+def _step_page(page: str) -> bytes:
+    """What `/start` answers the start page with: on to `page` from the server's own page
+    (#117). `page` is "/" or matches `NEXT_PAGE`, so it needs no escaping."""
+    return (
+        '<!doctype html>\n<html><head><meta charset="utf-8">'
+        f'<meta http-equiv="refresh" content="0;url={page}"><title>sci2audio</title></head>'
+        f'<body><a href="{page}">sci2audio</a></body></html>\n'
+    ).encode()
+
+
 FETCH_SITES = frozenset({"same-origin", "none"})
 
 CSP = (
@@ -212,10 +224,13 @@ class LocalOnly:
             return _unauthorised("/start", _headers(scope))
         self.on_start()
         cookie = f"{self.config.cookie_name}={self.config.token}; HttpOnly; SameSite=Strict; Path=/"
+        nexts = query.get("next", [])
+        page = nexts[0] if len(nexts) == 1 and NEXT_PAGE.fullmatch(nexts[0]) else "/"
         if step:
-            return _respond(200, _STEP_PAGE, "text/html; charset=utf-8", [("set-cookie", cookie)])
+            body = _step_page(page)
+            return _respond(200, body, "text/html; charset=utf-8", [("set-cookie", cookie)])
         return _respond(
-            303, b"", "text/plain; charset=utf-8", [("location", "/"), ("set-cookie", cookie)]
+            303, b"", "text/plain; charset=utf-8", [("location", page), ("set-cookie", cookie)]
         )
 
 
