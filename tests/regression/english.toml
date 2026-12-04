@@ -5399,6 +5399,38 @@ expected = [
 ]
 
 [[case]]
+id = "slanted-units-letterlike-letters-and-a-slanted-letter-after-per-read-the-same-on-both-runs"
+audit = 0
+issue = 1709
+goal = "Ruling of 4 Dec 2026 (#1709), each shape the same on both runs: a slanted unit of two or more letters right after a number is a unit set in italics ('5 𝑘𝑔' is '5 kilograms', '5 𝜇𝑚' and '5 µ𝑚' '5 micrometres', also after a hyphen and after 'per'); one that is no unit ('5 𝑚𝑛') and one after no number ('the 𝑘𝑔 axis') are read plain. 'ℓ' is the litre sign ('5 ℓ' is '5 litres', '5 mℓ' '5 millilitres', 'per ℓ' 'per litre'). 'ℎ' is the italic h and, like the other letterlike letters of the slanted alphabets ('ℊ', 'ℒ', 'ℕ', 'ⅆ'), a variable right after a number, kept as printed. A single slanted letter after 'per' stays a variable. '°' before a slanted letter makes it a temperature unit ('5 °𝐶' is '5 degrees Celsius'). #1087's single slanted letter after a number stays a variable."
+blocks = [
+    { kind = "paragraph", text = "took 5 𝑘𝑔 of it." },
+    { kind = "paragraph", text = "about 5 𝑚𝑚 thick." },
+    { kind = "paragraph", text = "5 𝜇𝑚 thick and 5 µ𝑚 thin." },
+    { kind = "paragraph", text = "a 5-𝑘𝑔 bag at 2 𝑘𝑔 per 𝑘𝑔 of it." },
+    { kind = "paragraph", text = "We set 5 𝑚𝑛 terms on the 𝑘𝑔 axis." },
+    { kind = "paragraph", text = "after 2 ℎ later." },
+    { kind = "paragraph", text = "with 5 ℊ, 5 ℒ, 5 ℕ and a 2 ⅆ grid." },
+    { kind = "paragraph", text = "is 5 ℓ full, 5 mℓ of it, 2 g per ℓ." },
+    { kind = "paragraph", text = "per 𝑚 of it, per ℎ here." },
+    { kind = "paragraph", text = "5 °𝐶 warm" },
+    { kind = "paragraph", text = "where 2 𝑚 + 1 holds." },
+]
+expected = [
+    "took 5 kilograms of it.",
+    "about 5 millimetres thick.",
+    "5 micrometres thick and 5 micrometres thin.",
+    "a 5-kilogram bag at 2 kilograms per kilogram of it.",
+    "We set 5 mn terms on the kg axis.",
+    "after 2 ℎ later.",
+    "with 5 ℊ, 5 ℒ, 5 ℕ and a 2 ⅆ grid.",
+    "is 5 litres full, 5 millilitres of it, 2 grams per litre.",
+    "per 𝑚 of it, per ℎ here.",
+    "5 degrees Celsius warm",
+    "where 2 𝑚 + 1 holds.",
+]
+
+[[case]]
 id = "a-glued-size-of-two-whole-numbers-reads-by"
 audit = 0
 issue = 1037

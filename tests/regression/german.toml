@@ -4777,6 +4777,31 @@ expected = [
 ]
 
 [[case]]
+id = "de-slanted-units-letterlike-letters-and-a-slanted-letter-after-pro-read-the-same-on-both-runs"
+audit = 0
+issue = 1709
+goal = "Ruling of 4 Dec 2026 (#1709), each shape the same on both runs: a slanted unit of two or more letters right after a number is a unit set in italics ('5 𝑘𝑔 schwer' is '5 Kilogramm schwer', '5 𝜇𝑚' '5 Mikrometer'); 'ℓ' is the litre sign ('5 ℓ' is '5 Liter'); 'ℎ' is the italic h, a variable right after a number, kept as printed; a single slanted letter after 'pro' or 'je' stays a variable; '°' before a slanted letter makes it a temperature unit ('5 °𝐶' is '5 Grad Celsius'). #1087's single slanted letter after a number stays a variable."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "5 𝑘𝑔 schwer" },
+    { kind = "paragraph", text = "Es ist 5 𝜇𝑚 dick." },
+    { kind = "paragraph", text = "Es ist 5 ℓ voll." },
+    { kind = "paragraph", text = "Es dauert 2 ℎ hier." },
+    { kind = "paragraph", text = "Es sind pro 𝑚 hier und je 𝑚 dort." },
+    { kind = "paragraph", text = "Es ist 5 °𝐶 warm." },
+    { kind = "paragraph", text = "mit 5 𝑁 Proben." },
+]
+expected = [
+    "5 Kilogramm schwer",
+    "Es ist 5 Mikrometer dick.",
+    "Es ist 5 Liter voll.",
+    "Es dauert 2 ℎ hier.",
+    "Es sind pro 𝑚 hier und je 𝑚 dort.",
+    "Es ist 5 Grad Celsius warm.",
+    "mit 5 𝑁 Proben.",
+]
+
+[[case]]
 id = "de-shapes-left-from-1082-read-the-same-on-a-second-run"
 audit = 0
 issue = 1083

@@ -17,8 +17,10 @@ from typing import Any
 
 import pdf_maker
 import pytest
+from epub_maker import make_epub
 from pdf_maker import Rect, Text, make_pdf
 from playwright.sync_api import Page, expect
+from test_epub_page_markers_golden import BACK, CHAPTER, FRONT
 from test_flow import open_paper
 
 from conftest import Live, at_rest, check_axe, settled, tab_key
@@ -446,6 +448,24 @@ def test_a_skipped_figure_shows_and_lights_up_its_notice(
         f"() => document.getElementById('{chunk_id(page, 'Figure 1: A grey box.')}')"
         ".classList.contains('now')"
     )
+
+
+def test_an_epubs_printed_pages_show_where_they_start(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#1718: the pages an EPUB marks show where they start, before a block or inside its
+    sentence; inside, the style sheet draws the label, so the sentence's text never holds it
+    (the reading line and a capture's sentence take that text)."""
+    page = signed_in
+    listen_to(page, live, tmp_path / "markers.epub", make_epub(FRONT, CHAPTER, BACK))
+    expect(page.locator(".page-mark")).to_have_text(["Page xi", "Page 1", "Page 4"])
+    inside = page.locator(".page-at")
+    expect(inside).to_have_count(3)
+    drawn = inside.evaluate_all("all => all.map(e => getComputedStyle(e, '::before').content)")
+    assert drawn == ['"Page xii"', '"Page 2"', '"Page 3"']
+    sentence = page.locator(".s:has(.page-at)").first
+    assert sentence.text_content() == "It has a preface of two pages and one chapter of three."
+    check_axe(page, "player with pages that start inside a paragraph")
 
 
 def test_a_footnote_lights_up_after_the_sentence_with_its_mark(

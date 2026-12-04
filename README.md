@@ -46,7 +46,7 @@ sci2audio runs on Macs with Apple chips (macOS 14 or newer), Windows and Linux. 
 
 ### The installers (the easy way)
 
-Download the file for your system from the [latest release](https://github.com/dubidu22/sci2audio/releases/latest): a `.dmg` for macOS, a `setup.exe` for Windows, an AppImage for Linux. Python, sci2audio and ffmpeg are inside. The installers are not signed with a paid certificate, so macOS and Windows warn the first time; [docs/installing.md](docs/installing.md) shows how to get past that once, where your files go, and how to check a download.
+Download the file for your system from the [latest release](https://github.com/dubidu22/sci2audio/releases/latest): a `.dmg` for macOS, a `setup.exe` for Windows, an AppImage for Linux (from the release after 1.5.0 also a `.deb` and an `.rpm`). Python, sci2audio and ffmpeg are inside. The installers are not signed with a paid certificate, so macOS and Windows warn the first time; [docs/installing.md](docs/installing.md) shows how to get past that once, where your files go, and how to check a download.
 
 The first time it asks to download the voices (the Kokoro model, its English voices and a spaCy English model, about 355 MB; the German voice Thorsten by Thorsten-Voice, about 330 MB). It shows every file with its size and licence first and downloads only after you agree. After that, sci2audio works without a network.
 

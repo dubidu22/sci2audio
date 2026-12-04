@@ -307,3 +307,53 @@ def test_a_slanted_letter_reads_the_same_on_a_second_run_whatever_is_chosen(
     assert spoken_text(first.script()) == unit
     second = run_steps(rebuilt_from_script(paper, first.script()), StepContext(language))
     assert spoken_text(second.script()) == unit
+
+
+@pytest.mark.parametrize(
+    ("language", "text", "reads"),
+    [
+        ("en", "took 5 \U0001d458\U0001d454 of it.", [("\U0001d458\U0001d454", "kilograms")]),
+        (
+            "en",
+            f"about 5 {SLANTED_M}{SLANTED_M} thick",
+            [(f"{SLANTED_M}{SLANTED_M}", "millimetres")],
+        ),
+        ("en", f"5 \U0001d707{SLANTED_M} thick", [(f"\U0001d707{SLANTED_M}", "micrometres")]),
+        ("en", f"5 µ{SLANTED_M} thick", [(f"µ{SLANTED_M}", "micrometres")]),
+        ("en", f"5 {BOLD_M}{SLANTED_S} later", [(f"{BOLD_M}{SLANTED_S}", "milliseconds")]),
+        ("en", "5 \u00b0\U0001d436 warm", [("\u00b0\U0001d436", "degrees Celsius")]),
+        ("en", "is 5 \u2113 full", [("\u2113", "litres")]),
+        ("en", "5 m\u2113 of it", [("m\u2113", "millilitres")]),
+        ("de", "5 \U0001d458\U0001d454 schwer", [("\U0001d458\U0001d454", "Kilogramm")]),
+        ("de", "5 \u2113 voll", [("\u2113", "Liter")]),
+    ],
+)
+def test_a_slanted_unit_of_several_letters_and_the_litre_sign_are_read(
+    language: str, text: str, reads: list[tuple[str, str]]
+) -> None:
+    """#1709: a unit set in italics is a unit, and no doubt; one slanted letter stays a
+    variable (#1087)."""
+    assert said(text, as_today(text, language)) == reads
+    assert doubts(text, language) == ()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"We set 5 {SLANTED_M}\U0001d45b terms",  # "mn" is no unit
+        "5 \U0001d458\U0001d454s here",  # a plain letter after it: one word, no unit
+        "on the \U0001d458\U0001d454 axis",  # after no number
+        "5 \u00b0\U0001d465 here",  # "\u00b0x" is no unit
+    ],
+)
+def test_a_slanted_word_that_is_no_unit_after_a_number_is_not_read(text: str) -> None:
+    assert as_today(text) == []
+
+
+def test_the_italic_h_raises_the_doubt_a_slanted_letter_does() -> None:
+    """#1709: U+210E is the italic h, a variable to the rule as a slanted letter is."""
+    text = "where 2 \u210e + 1 holds"
+    (doubt,) = doubts(text)
+    assert (doubt.kind, doubt.rule) == (KIND, "b")
+    assert as_today(text) == []
+    assert said(text, chosen(text, "a")) == [("\u210e", "hours")]
