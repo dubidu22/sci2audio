@@ -504,7 +504,7 @@ def build_view(
     figures: bool = True,
     pictures: Path | None = None,
     embedded: Path | None = None,
-    run: Settled | None = None,
+    settled: Settled | None = None,
     sentences: SentenceMap | None = None,
     answers: Answers | None = None,
     glossary: Glossary | None = None,
@@ -520,11 +520,11 @@ def build_view(
     `figures`, a figure, table or formula read as its notice shows itself in its notice box
     (#293); a Markdown file's pictures only from `pictures`, the working folder of a
     command-line job, where the command line kept them (#579), and the pictures it holds
-    itself from `embedded`, the working folder of either kind of job (#1121). `run` is the
-    settled run of
-    `steps` with the record's categories, when the caller kept one (`StepRuns`, #443); else
-    it is made here, with the stored `answers` the audiobook's script took, if any (#1660).
-    Its context, with those answers' choices, names the glossary's terms (#1754).
+    itself from `embedded`, the working folder of either kind of job (#1121). `settled` is
+    the settled run of `steps` with the record's categories, when the caller kept one
+    (`StepRuns`, #443); else it is made here, with the stored `answers` the audiobook's
+    script took, if any (#1660). Its context, with those answers' choices, names the
+    glossary's terms (#1754).
     `sentences` is the document's sentence map in this audiobook, when the caller places
     captures in it too (#1540); else it is made here. `glossary` is the paper's glossary
     (#1706): the panel lists its terms and the text marks each printed short form, whatever
@@ -541,7 +541,8 @@ def build_view(
     for number, chunk in enumerate(readalong.chunks):
         by_block.setdefault(chunk.span.block, []).append(number)
     notices = _notices(document, record.switched_off)
-    settled = run if run is not None else _settled(document, record.switched_off, steps, answers)
+    if settled is None:
+        settled = _settled(document, record.switched_off, steps, answers)
     run = settled.run
     # a defined term is marked only where the audiobook said it in full (#1703): its uses
     # are counted as the job counted them, in the chapters in the order they were read
@@ -1391,9 +1392,9 @@ def player_of(
         step for step in steps if getattr(step, "plugin", None) is None or step.id in record.plugins
     )
     answers = answers_of(record, work)
-    run = None
+    settled = None
     if runs is not None and stamp is not None:
-        run = runs.settled(
+        settled = runs.settled(
             (document_id, digest, stamp), document, record.switched_off, steps, answers
         )
     sentences = sentence_map(document, located.readalong)
@@ -1405,7 +1406,7 @@ def player_of(
         figures=figures,
         pictures=pictures,
         embedded=work,
-        run=run,
+        settled=settled,
         sentences=sentences,
         answers=answers,
     )
