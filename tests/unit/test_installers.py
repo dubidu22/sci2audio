@@ -693,6 +693,112 @@ def test_the_appimage_folder_holds_apprun_the_desktop_file_and_the_icon(tmp_path
     assert 'exec "$here/sci2audio/sci2audio" "$@"' in run  # arguments: the command line
 
 
+def test_nfpm_is_the_release_its_pin_names_and_has_its_licence_row() -> None:
+    tools = pins(PACKAGING / "tools.env")
+    version = tools["NFPM_VERSION"]
+    assert tools["NFPM_URL"] == (
+        "https://github.com/goreleaser/nfpm/releases/download/"
+        f"v{version}/nfpm_{version}_Linux_x86_64.tar.gz"
+    )
+    third = (ROOT / "THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8")
+    row = next(line for line in third.splitlines() if "goreleaser/nfpm" in line)
+    assert f"nFPM](https://github.com/goreleaser/nfpm) {version}" in row
+    assert "| MIT |" in row
+
+
+def test_the_linux_packages_have_their_systems_names() -> None:
+    names = build.package_names("1.4.0")
+    assert names == {"deb": "sci2audio_1.4.0_amd64.deb", "rpm": "sci2audio-1.4.0-1.x86_64.rpm"}
+    release = RELEASE.replace("${version}", "1.4.0").replace("$version", "1.4.0")
+    for name in names.values():
+        assert name in release  # the release checks each is there
+
+
+def package_contents(tmp_path: Path) -> dict[str, dict[str, object]]:
+    config = json.loads(build.nfpm_config("1.4.0", tmp_path / "dist" / "sci2audio"))
+    return {entry["dst"]: entry for entry in config["contents"]}
+
+
+def test_the_packages_install_the_frozen_folder_under_opt_with_a_link_on_the_path(
+    tmp_path: Path,
+) -> None:
+    contents = package_contents(tmp_path)
+    assert set(contents) == {
+        "/opt/sci2audio/sci2audio",
+        "/opt/sci2audio/AppRun",
+        "/usr/bin/sci2audio",
+        "/usr/share/applications/sci2audio.desktop",
+        "/usr/share/icons/hicolor/512x512/apps/sci2audio.png",
+    }
+    folder = contents["/opt/sci2audio/sci2audio"]
+    assert folder["type"] == "tree"  # the folder the AppImage holds, not a second build
+    assert folder["src"] == str(tmp_path / "dist" / "sci2audio")
+    start = contents["/opt/sci2audio/AppRun"]
+    assert start["src"] == str(PACKAGING / "linux" / "AppRun")  # the AppImage's own start
+    assert start["file_info"] == {"mode": 0o755}
+    link = contents["/usr/bin/sci2audio"]
+    assert (link["type"], link["src"]) == ("symlink", "/opt/sci2audio/AppRun")
+    desktop = contents["/usr/share/applications/sci2audio.desktop"]
+    assert desktop["src"] == str(PACKAGING / "linux" / "sci2audio.desktop")
+    # the desktop entry starts what the link names, and shows the installed icon
+    entry = (PACKAGING / "linux" / "sci2audio.desktop").read_text(encoding="utf-8")
+    assert "Exec=sci2audio\n" in entry
+    assert "Icon=sci2audio\n" in entry
+    icon = contents["/usr/share/icons/hicolor/512x512/apps/sci2audio.png"]
+    assert icon["src"] == str(PACKAGING / "icons" / "sci2audio.png")
+    assert Path(str(icon["src"])).read_bytes()[16:24] == (512).to_bytes(4, "big") * 2
+
+
+def test_the_packages_run_no_script_and_ask_for_no_other_package(tmp_path: Path) -> None:
+    """Nothing runs at install or removal, so nothing can reach the network then (#643); the
+    frozen folder brings what it needs, as in the AppImage."""
+    config = json.loads(build.nfpm_config("1.4.0", tmp_path))
+    assert set(config) == {
+        "name", "arch", "platform", "version", "version_schema", "release", "section",
+        "maintainer", "description", "homepage", "license", "contents",
+    }  # fmt: skip
+    assert (config["name"], config["arch"], config["platform"]) == ("sci2audio", "amd64", "linux")
+    assert (config["version"], config["version_schema"]) == ("1.4.0", "none")  # as it is
+    assert config["license"] == "GPL-3.0-or-later"
+    assert "@" not in config["maintainer"]  # no person's address in a package
+
+
+def test_both_packages_are_made_by_nfpm_from_one_configuration(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    ran: list[tuple[str, ...]] = []
+
+    def made(*args: str | Path, env: dict[str, str] | None = None) -> None:
+        ran.append(tuple(str(a) for a in args))
+        Path(str(args[-1])).write_bytes(b"package")
+
+    monkeypatch.setattr(build, "run", made)
+    out = tmp_path / "out"
+    out.mkdir()
+    files = build.linux_packages(
+        tmp_path / "dist" / "sci2audio", tmp_path / "work", out, "1.4.0", Path("nfpm")
+    )
+    config = tmp_path / "work" / "nfpm.yaml"
+    assert json.loads(config.read_text(encoding="utf-8"))["version"] == "1.4.0"
+    assert [path.name for path in files] == [
+        "sci2audio_1.4.0_amd64.deb",
+        "sci2audio-1.4.0-1.x86_64.rpm",
+    ]
+    assert ran == [
+        ("nfpm", "package", "--config", str(config), "--packager", kind, "--target", str(path))
+        for kind, path in zip(("deb", "rpm"), files, strict=True)
+    ]
+
+
+def test_every_file_made_gets_its_checksum_beside_it(tmp_path: Path) -> None:
+    made = tmp_path / "sci2audio_1.4.0_amd64.deb"
+    made.write_bytes(b"package")
+    build.write_checksum(made)
+    assert (tmp_path / "sci2audio_1.4.0_amd64.deb.sha256").read_text(encoding="utf-8") == (
+        f"{sha(made)}  sci2audio_1.4.0_amd64.deb\n"
+    )
+
+
 def test_the_windows_installer_is_per_user_and_its_uninstaller_keeps_the_persons_files() -> None:
     script = (PACKAGING / "windows" / "sci2audio.iss").read_text(encoding="utf-8")
     assert "PrivilegesRequired=lowest" in script
@@ -1306,6 +1412,65 @@ def test_the_smoke_tests_cover_every_system_and_every_check() -> None:
     # an elevated WebView2 ignores it on the hosted runners; the app never opens a port
     steps = "\n".join(line for line in job.splitlines() if not line.lstrip().startswith("#"))
     assert "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS" not in steps
+
+
+def test_the_linux_build_makes_the_packages_with_the_pinned_nfpm() -> None:
+    job = INSTALLERS[INSTALLERS.index("  build:") : INSTALLERS.index("  smoke:")]
+    assert 'get "$NFPM_URL" "$NFPM_SHA256" nfpm.tar.gz' in job  # refused when the hash differs
+    assert 'tar -xzf "$tools/nfpm.tar.gz" -C "$tools" nfpm' in job
+    assert "--nfpm $tools/nfpm" in job
+
+
+def packages_job() -> str:
+    return INSTALLERS[INSTALLERS.index("\n  packages:\n") :]
+
+
+def test_each_package_is_installed_and_tested_in_a_container_of_its_system() -> None:
+    job = packages_job()
+    assert "    needs: build\n" in job
+    assert "    runs-on: ubuntu-22.04\n" in job
+    assert '- {image: "ubuntu:22.04", kind: deb, install: dpkg -i, remove: dpkg -r}' in job
+    assert '- {image: "fedora:39", kind: rpm, install: rpm -i, remove: rpm -e}' in job
+    for step in (
+        "name: installer-Linux",
+        "docker run -d --name box",
+        '"$IMAGE" sleep infinity',
+        'docker exec box $INSTALL "$package"',
+        "installer_smoke.py cli /usr/bin/sci2audio",
+        "--offline",
+        "installer_smoke.py browser /usr/bin/sci2audio",
+        "docker exec box $REMOVE sci2audio",
+    ):
+        assert step in job, step
+
+
+def test_a_package_is_installed_and_run_with_no_network() -> None:
+    """The container loses its network before the package is installed and gets it back
+    only to fetch the voice files when no run before this one kept them (#643)."""
+    job = packages_job()
+    cut = job.index("docker network disconnect bridge box")
+    assert cut < job.index("docker exec box $INSTALL")
+    fetch = job[job.index("Download the voice files") :]
+    fetch = fetch[: fetch.index("      - name:")]
+    assert "if: steps.voices.outputs.cache-hit != 'true'" in fetch
+    assert fetch.index("docker network connect bridge box") < fetch.index("voices download")
+    assert fetch.index("voices download") < fetch.index("docker network disconnect bridge box")
+    assert fetch.count("docker network") == 2
+    assert job.count("docker network connect") == 1
+
+
+def test_an_installed_package_is_where_a_person_finds_it_and_leaves_nothing_behind() -> None:
+    job = packages_job()
+    for check in (
+        'test "$(readlink -f /usr/bin/sci2audio)" = /opt/sci2audio/AppRun',
+        "test -s /usr/share/applications/sci2audio.desktop",
+        "test -s /usr/share/icons/hicolor/512x512/apps/sci2audio.png",
+        "test ! -e /opt/sci2audio",  # after removal: the program is gone
+        "test ! -e /usr/bin/sci2audio && test ! -L /usr/bin/sci2audio",
+        'test -s "$WORK/offline/audio-en/en.m4b"',  # the audiobooks stay
+        'test -n "$(ls -A "$MODELS")"',  # the voice files stay
+    ):
+        assert check in job, check
 
 
 def test_the_release_attests_every_file_it_publishes() -> None:

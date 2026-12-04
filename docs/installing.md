@@ -48,6 +48,15 @@ On Linux sci2audio opens in your default browser. The menu has **Quit sci2audio*
 
 With arguments, the same file is the command line: `./sci2audio-1.5.0-linux-x86_64.AppImage --help`.
 
+### With your package manager (from the release after 1.5.0)
+
+The release page also holds a `.deb` (Ubuntu 22.04 and later, Debian 12 and later) and an `.rpm` (Fedora 39 and later) of the same program:
+
+- Ubuntu, Debian: `sudo apt install ./sci2audio_<version>_amd64.deb`
+- Fedora: `sudo dnf install ./sci2audio-<version>-1.x86_64.rpm`
+
+The package puts sci2audio in `/opt/sci2audio`, the command `sci2audio` on your PATH and an entry in your desktop's application menu. It needs no other package, runs no script while it installs, and uses no network. `sci2audio` alone opens the app in your browser; with arguments it is the command line (`sci2audio --help`). To remove it: `sudo apt remove sci2audio` or `sudo dnf remove sci2audio`; your audiobooks, voice files, library and settings stay.
+
 ## The voices: the one download
 
 The first time you make an audiobook, sci2audio asks to download the voices: the Kokoro model with its English voices and a spaCy English model (about 355 MB, from huggingface.co and github.com), and the German voice Thorsten (about 330 MB, from huggingface.co). It lists every file with its size and licence and downloads only after you agree. You can fetch one language only. Apart from the update check you can turn on in Settings, this is the only time sci2audio uses the internet, and only when you ask; everything else, the reading and the speaking, happens on your computer.
