@@ -17,6 +17,19 @@ from sci2audio.textprep.doubts import MAX_OPTIONS, Doubt, Findings, Option
 from sci2audio.textprep.expansions import ACRONYM_FULL_USES, ACRONYM_SCOPES, choose_expansions
 from sci2audio.textprep.footnotes import AffiliationMarkStep, FootnoteStep, FootnoteTextStep
 from sci2audio.textprep.furniture import FurnitureStep, HiddenRunStep
+from sci2audio.textprep.glossary import (
+    GLOSSARY_FORMAT,
+    GLOSSARY_VERSION,
+    DefinedAt,
+    Glossary,
+    GlossaryError,
+    GlossaryTerm,
+    TermUse,
+    UseHeard,
+    build_glossary,
+    glossary_data,
+    glossary_from_data,
+)
 from sci2audio.textprep.hyphens import LineEndHyphenStep
 from sci2audio.textprep.links import LinkStep
 from sci2audio.textprep.numbers import NumbersStep
@@ -86,6 +99,8 @@ __all__ = [
     "DEFAULT_MAX_CHARS",
     "DEFAULT_SWITCHED_OFF",
     "GERMAN_REFERENCE_TITLES",
+    "GLOSSARY_FORMAT",
+    "GLOSSARY_VERSION",
     "MAX_OPTIONS",
     "PAUSE_MARK",
     "PLUGIN_GROUP",
@@ -99,6 +114,7 @@ __all__ = [
     "Category",
     "CitationStep",
     "CodeNoticeStep",
+    "DefinedAt",
     "Doubt",
     "DoubtOutcome",
     "Findings",
@@ -106,6 +122,9 @@ __all__ = [
     "FootnoteTextStep",
     "FormulaNoticeStep",
     "FurnitureStep",
+    "Glossary",
+    "GlossaryError",
+    "GlossaryTerm",
     "HiddenRunStep",
     "InstalledSteps",
     "LineEndHyphenStep",
@@ -125,14 +144,19 @@ __all__ = [
     "StepProblem",
     "StepRun",
     "TableFigureNoticeStep",
+    "TermUse",
     "TextStep",
     "UnicodeStep",
     "UnitStep",
+    "UseHeard",
     "Utterance",
     "Wording",
+    "build_glossary",
     "check_registry",
     "choose_expansions",
     "cut_utterances",
+    "glossary_data",
+    "glossary_from_data",
     "installed_steps",
     "is_reference_title",
     "load_plugin_steps",

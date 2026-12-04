@@ -9,8 +9,9 @@ only when it cannot go on: a file type it can't read, a file it can't open or th
 damaged, or a write that fails (a full disk).
 
 Files: `<name>.script.txt`, `<name>.report.json` and `<name>.report.md` in the output folder
-(`<name>` is the source's file name without its extension), and `job.json` in the working
-folder, written last: the record the audio job (#71) resumes from.
+(`<name>` is the source's file name without its extension), and in the working folder the
+paper's glossary, `glossary.json` (#1705), and `job.json`, written last: the record the
+audio job (#71) resumes from. Both are replaced on every run.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from typing import Any
 from sci2audio import __version__
 from sci2audio.app.chapters import resolved
 from sci2audio.app.choices import stored_only
-from sci2audio.app.files import write_text_atomically, write_texts
+from sci2audio.app.files import write_texts
 from sci2audio.app.report import (
     Report,
     build_report,
@@ -51,11 +52,20 @@ from sci2audio.extraction import (
 )
 from sci2audio.layout import LayoutSettings, build_document
 from sci2audio.output.names import clean, refused, retried
-from sci2audio.textprep import BUILT_IN_STEPS, DEFAULT_MAX_CHARS, TextStep
+from sci2audio.textprep import (
+    BUILT_IN_STEPS,
+    DEFAULT_MAX_CHARS,
+    Glossary,
+    GlossaryError,
+    TextStep,
+    glossary_data,
+    glossary_from_data,
+)
 
 RECORD = "job.json"
 RECORD_FORMAT = "sci2audio-job"
 RECORD_VERSION = 1
+GLOSSARY = "glossary.json"  # the paper's glossary, for the player (#1705)
 
 # extraction by file suffix (D-350); pasted text is kept as a .txt file, so it reads as text
 EXTRACTORS: Mapping[str, Callable[[Path], Content]] = {
@@ -166,6 +176,7 @@ class ScriptFiles:
     report_json: Path
     report_markdown: Path
     record: Path  # in the working folder
+    glossary: Path  # in the working folder
 
     @property
     def outputs(self) -> tuple[Path, Path, Path]:
@@ -195,6 +206,7 @@ def script_files(source: Path, settings: JobSettings, work: Path) -> ScriptFiles
         report_json=folder / f"{name}.report.json",
         report_markdown=folder / f"{name}.report.md",
         record=work / RECORD,
+        glossary=work / GLOSSARY,
     )
 
 
@@ -282,7 +294,13 @@ def _write(
     try:
         write_texts(texts, overwrite=overwrite)
         record = _record(files, result, settings)
-        write_text_atomically(files.record, json_text(record), overwrite=True)
+        write_texts(
+            {
+                files.glossary: json_text(glossary_data(result.glossary())),
+                files.record: json_text(record),
+            },
+            overwrite=True,
+        )
     except FileExistsError as error:
         target = error.filename2 or error.filename
         name = PurePath(str(target)).name if target else "an output file"
@@ -291,6 +309,24 @@ def _write(
         where = PurePath(str(error.filename)).name if error.filename else "the output"
         raise JobError(f"could not write {where}: {error.strerror or error}") from error
     return files
+
+
+def read_glossary(work: Path) -> Glossary | None:
+    """The glossary the last script job wrote in the working folder, or None if there is
+    none; JobError, naming the file, for one this version cannot read."""
+    path = work / GLOSSARY
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        raise JobError(f"could not read {GLOSSARY}: {error.strerror or error}") from error
+    try:
+        return glossary_from_data(json.loads(text))
+    except json.JSONDecodeError as error:
+        raise JobError(f"{GLOSSARY}: this file is not a sci2audio glossary") from error
+    except GlossaryError as error:
+        raise JobError(f"{GLOSSARY}: {error}") from error
 
 
 def _not_in_place(texts: dict[Path, str]) -> dict[Path, str]:

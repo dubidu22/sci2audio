@@ -1366,17 +1366,32 @@ function chosen(name) {
   return Array.from(document.querySelectorAll(`input[name=${name}]`));
 }
 
+// how often a term the paper defines is said in full and where that is counted (#1706),
+// as chosen below the Acronyms switch, else as `shown` has them; the defaults when it names
+// none, as the page names them only when not the defaults
+const ACRONYM_DEFAULTS = { acronym_full_uses: 1, acronym_scope: "chapter" };
+function acronymChoice(shown) {
+  const uses = document.getElementById("acronym-full-uses");
+  const scope = document.querySelector('input[name="acronym-scope"]:checked');
+  return {
+    acronym_full_uses: uses ? Number(uses.value) : (shown.acronym_full_uses ?? ACRONYM_DEFAULTS.acronym_full_uses),
+    acronym_scope: scope ? scope.value : (shown.acronym_scope ?? ACRONYM_DEFAULTS.acronym_scope),
+  };
+}
+
 // the choices on the check form, in the order of the page's `shown` block; the text's
 // language is part of them: changing it needs a new analysis (#212)
 function controls(shown) {
   const language = document.getElementById("language");
   // drawn only while a text-step plugin is loaded (#688)
   const noPlugins = document.getElementById("no-plugins");
+  const acronyms = acronymChoice(shown);
   return {
     switched_off: chosen("category").filter((c) => !c.checked).map((c) => c.value).sort(),
     // in the list's order: the order they are read in (#119)
     chapters: chosen("chapter").filter((c) => c.checked).map((c) => Number(c.value)),
     language: language ? language.value : shown.language,
+    ...(same(acronyms, ACRONYM_DEFAULTS) ? {} : acronyms),
     plugins: noPlugins ? !noPlugins.checked : shown.plugins,
     // the AI chooser's saved switch and model (#1659): chosen in Settings, compared here
     // like the choices above; drawn only while the report or the settings have it on
@@ -1465,6 +1480,17 @@ function documentPage() {
   if (languageChoice) languageChoice.addEventListener("change", refresh);
   const pluginChoice = document.getElementById("no-plugins");
   if (pluginChoice) pluginChoice.addEventListener("change", refresh);
+  // the explanation below the Acronyms switch follows the choice being made (#1706)
+  const explained = document.getElementById("acronyms-explained");
+  for (const input of [document.getElementById("acronym-full-uses"), ...chosen("acronym-scope")]) {
+    if (!input) continue;
+    input.addEventListener("change", () => {
+      const now = acronymChoice(shown);
+      const texts = JSON.parse(explained.dataset.texts);
+      explained.textContent = texts[`${now.acronym_full_uses} ${now.acronym_scope}`];
+      refresh();
+    });
+  }
   const all = document.getElementById("choose-all");
   const none = document.getElementById("choose-none");
   chapterOrder(refresh);
@@ -1633,6 +1659,9 @@ function documentPage() {
       const settings = {
         language: shown.language,
         switched_off: shown.switched_off,
+        // as the report on screen was made, like the switches (#1706)
+        acronym_full_uses: shown.acronym_full_uses ?? ACRONYM_DEFAULTS.acronym_full_uses,
+        acronym_scope: shown.acronym_scope ?? ACRONYM_DEFAULTS.acronym_scope,
         voice: voice.value,
         speed: speed(),
         letter_pace: letterPace(),

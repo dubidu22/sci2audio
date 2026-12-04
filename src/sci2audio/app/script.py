@@ -14,7 +14,7 @@ full, and the uses past the job's `acronym_full_uses` in each scope are read as 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from sci2audio.app.chapters import Chapter, find_chapters, selected
 from sci2audio.app.chooser import Chooser, Choosing, choose
@@ -23,10 +23,12 @@ from sci2audio.core import Document, ScriptPiece
 from sci2audio.textprep import (
     BUILT_IN_STEPS,
     DEFAULT_MAX_CHARS,
+    Glossary,
     StepContext,
     StepRun,
     TextStep,
     Utterance,
+    build_glossary,
     choose_expansions,
     cut_utterances,
     run_steps,
@@ -58,6 +60,8 @@ class ScriptResult:
     ignored_chapters: tuple[int, ...] = ()  # chosen indices the document doesn't have
     # what the AI chooser did (#1645); None when the job has it off or was handed none
     choosing: Choosing | None = None
+    # what the final run was made with: the language, the switches and the choices
+    context: StepContext = field(kw_only=True)
 
     @property
     def reordered(self) -> bool:
@@ -73,6 +77,17 @@ class ScriptResult:
     def utterances(self) -> tuple[Utterance, ...]:
         """Every utterance of the chosen chapters, in order."""
         return tuple(u for chapter in self.chapters for u in chapter.utterances)
+
+    def glossary(self) -> Glossary:
+        """The terms the paper defines and what is heard of each use, in the chapters as
+        chosen (#1705); a chapter's number is its place in printed order."""
+        printed = sorted(self.chapters, key=lambda script: script.chapter.index)
+        return build_glossary(
+            self.run,
+            self.context,
+            [range(script.chapter.start, script.chapter.end) for script in printed],
+            {script.chapter.index for script in printed if script.selected},
+        )
 
     def chapter_of(self, block: int) -> ChapterScript:
         """The chapter that holds block number `block`."""
@@ -98,7 +113,7 @@ def prepare_script(
     choices. A doubt that only shows in that second run keeps its rule: there is no third.
     The uses of a defined term past the job's `acronym_full_uses` are then kept short.
     """
-    context = StepContext(language=document.language)
+    context = StepContext(language=document.language, switched_off=settings.switched_off)
     run = run_steps(document, context, steps, switched_off=settings.switched_off)
     chapters = find_chapters(document)
     chosen, ignored = selected(chapters, settings.chapters)
@@ -112,12 +127,8 @@ def prepare_script(
             lambda block: any(chapter.holds(first.read_at(block)) for chapter in read),
         )
         if choices:
-            run = run_steps(
-                document,
-                replace(context, choices=choices),
-                steps,
-                switched_off=settings.switched_off,
-            )
+            context = replace(context, choices=choices)
+            run = run_steps(document, context, steps, switched_off=settings.switched_off)
     run = choose_expansions(
         run,
         [range(chapters[index].start, chapters[index].end) for index in chosen],
@@ -136,7 +147,7 @@ def prepare_script(
     order = [c.index for c in chapters]
     if list(chosen) != sorted(chosen):  # another order than printed (#119)
         order = [*chosen, *(n for n in order if n not in set(chosen))]
-    return ScriptResult(run, tuple(scripts[n] for n in order), ignored, choosing)
+    return ScriptResult(run, tuple(scripts[n] for n in order), ignored, choosing, context=context)
 
 
 def _pieces_in(chapter: Chapter, pieces: Sequence[ScriptPiece], run: StepRun) -> list[ScriptPiece]:
