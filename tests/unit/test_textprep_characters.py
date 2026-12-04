@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 from sci2audio.core import BlockKind, EditKind, Span, apply_edits
 from sci2audio.testing import check_text_step, make_document
 from sci2audio.textprep import StepContext, UnicodeStep, spoken_text
-from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN, _read_on
+from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN, _read_on, _variables
 
 EN = StepContext("en")
 STEP = UnicodeStep()
@@ -309,8 +309,12 @@ def test_the_step_keeps_the_contract_on_any_text(blocks: list[str]) -> None:
 @given(texts)
 def test_no_ligature_math_letter_soft_hyphen_or_invisible_character_is_left(text: str) -> None:
     spoken = read(text)
-    assert not set(spoken) & NOT_LEFT
-    assert "\U0001d6fc" not in spoken  # math alpha folded to the Greek letter
+    # a slanted letter after a number that the units step reads once plain is a variable,
+    # left as printed on both runs (#1087; "1𝑥" plain is "1 times" on a second run, #1730)
+    variables = {text[at] for at in _variables(text, "en")}
+    assert not set(spoken) & NOT_LEFT - variables
+    if "\U0001d6fc" not in variables:
+        assert "\U0001d6fc" not in spoken  # math alpha folded to the Greek letter
 
 
 @given(texts)
@@ -388,6 +392,7 @@ BOLD_M = "\U0001d426"  # MATHEMATICAL BOLD SMALL M: upright
         "with 5 \U0001d441 samples",  # italic N
         "is 5 \U0001d4c1 full",  # script l
         "over 5 \U0001d6fa load",  # italic capital omega
+        "so 1\U0001d465 here",  # glued italic x: plain, a second run reads "times" (#1730)
     ],
 )
 def test_a_slanted_letter_a_second_run_would_read_as_a_unit_stays_as_printed(text: str) -> None:
