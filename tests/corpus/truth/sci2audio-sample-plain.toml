@@ -13,6 +13,9 @@ code_blocks = 0
 figures = []
 formulas = []
 
+# The text explains no abbreviation.
+abbreviation = []
+
 [[verbatim]]
 where = "plain"  # wrapped by hand over two lines
 text = "Every sentence in it is our own, and its lines are wrapped by hand at about seventy characters, as plain-text files often are."

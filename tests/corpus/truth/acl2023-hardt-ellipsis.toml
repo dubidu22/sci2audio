@@ -103,3 +103,19 @@ text = "The substitution lists are given in the appendix, along with samples of 
 where = "plain"
 page = 4
 text = "Most of the current rapid progress in NLP is due to pre-trained large language models."
+
+# Abbreviations the paper explains (README.md): the short form as printed where it is
+# explained, the words it stands for as printed there, and the page of the first such place.
+# Not listed: "GPT-3 models (GPT)", a short name that is part of its own long form; NLP, AI
+# and BERT, never written out.
+[[abbreviation]]
+short = "VPE"
+long = "Verb Phrase Ellipsis"
+page = 1
+
+# Inside a quotation: "Interpreting a verb-phrase ellipsis (VP ellipsis) requires". "VP" is used
+# before it on page 1.
+[[abbreviation]]
+short = "VP"
+long = "verb-phrase"
+page = 2

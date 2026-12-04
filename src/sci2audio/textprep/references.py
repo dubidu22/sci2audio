@@ -146,6 +146,13 @@ def _listed(document: Document, language: str) -> tuple[list[int], bool]:
     return sorted(unheaded_list(document.blocks, language)), False
 
 
+def listed_blocks(document: Document, language: str) -> frozenset[int]:
+    """The blocks of the document's reference list, whatever the switch of its category
+    says: what stands in them is the cited works' text, not the paper's (a term defined in a
+    cited title defines nothing, #346)."""
+    return frozenset(_listed(document, language)[0])
+
+
 def numbered_entries(document: Document, language: str) -> tuple[int, frozenset[int]]:
     """How many entries the document's reference list numbers, and its blocks; 0 entries when
     the list is not numbered 1, 2, 3 … without a gap (#100).

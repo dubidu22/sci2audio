@@ -317,7 +317,8 @@ ARGPARSE_REFUSED = [
         ["--off", "nothing"],
         "sci2audio convert: error: argument --off: unknown category 'nothing'; the categories "
         "are: page-furniture, characters, footnotes, footnote-texts, citations, links, "
-        "formulas, tables-and-figures, code, references, abbreviations, numbers-and-units\n",
+        "formulas, tables-and-figures, code, references, abbreviations, acronyms, "
+        "numbers-and-units\n",
     ),
     (
         ["--chapters", "0"],

@@ -107,6 +107,13 @@ class NoteThere(CaptureError):
     kind = "note-exists"
 
 
+class CardThere(NoteThere):
+    """The sentence has a card already: the back typed for a new one is kept the same way
+    (#1691)."""
+
+    kind = "card-exists"
+
+
 class CapturedAgain(CaptureError):
     """The sentence got a capture of this type again since this one was removed."""
 
@@ -209,15 +216,17 @@ class CaptureBook:
         existing: Callable[[list[Capture]], Capture | None],
     ) -> tuple[Capture, bool]:
         """A capture of `kind` on the sentence `anchor` names: the mark or quote `existing`
-        finds already there (False, unchanged), or a new one (True). A note needs text; a
-        mark and a quote hold none. Raises NoteThere for a note on a sentence that has one,
-        so its text is never lost (ADR-008 2.2 B)."""
+        finds already there (False, unchanged), or a new one (True). A note and a card need
+        text; a mark and a quote hold none. Raises NoteThere (CardThere) for a note (a card)
+        on a sentence that has one, so its text is never lost (ADR-008 2.2 B, #1691)."""
         _check_text(kind, text)
 
         def edit(captures: list[Capture]) -> tuple[list[Capture] | None, tuple[Capture, bool]]:
             there = existing(captures)
             if there is not None and kind is CaptureType.NOTE:
                 raise NoteThere("the sentence has a note already")
+            if there is not None and kind is CaptureType.CARD:
+                raise CardThere("the sentence has a card already")
             if there is not None:
                 return None, (there, False)
             if len(captures) >= MAX_CAPTURES:
@@ -233,13 +242,14 @@ class CaptureBook:
         return self.change(work, document_id, edit)
 
     def write_note(self, work: Path, document_id: str, capture_id: str, text: str) -> Capture:
-        """The note with its text replaced. Raises TextRefused for empty text (a note is
-        removed instead) or a capture that is not a note."""
+        """The note with its text, or the card with its back, replaced; a card's front is its
+        anchor and never changes. Raises TextRefused for empty text (the capture is removed
+        instead) or a capture that is neither."""
         _check_text(CaptureType.NOTE, text)
 
         def edit(captures: list[Capture]) -> tuple[list[Capture] | None, Capture]:
             at = _index(captures, capture_id)
-            if captures[at].type is not CaptureType.NOTE:
+            if captures[at].type not in (CaptureType.NOTE, CaptureType.CARD):
                 raise TextRefused(f"a {captures[at].type} holds no text")
             if captures[at].text == text:
                 return None, captures[at]
