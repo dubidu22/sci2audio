@@ -10,6 +10,7 @@
 {%- if piece.parts -%}
 {%- for part in piece.parts -%}
 {%- if part.mark == 'cut' -%}<s class="cut">{{ part.text }}</s><span class="visually-hidden"> {{ t('listen.cut_hidden') }}</span>
+{%- elif part.mark == 'page' -%}<span class="page-at" data-page="{{ t('listen.page', page=part.said) }}"></span>
 {%- elif part.mark == 'said' -%}<span class="said" title="{{ t('listen.said_as', said=part.said) }}">{{ part.text }}</span><span class="visually-hidden"> {{ t('listen.said_as_hidden', said=part.said) }}</span>
 {%- else -%}{{ part.text }}{%- endif -%}
 {%- endfor -%}
