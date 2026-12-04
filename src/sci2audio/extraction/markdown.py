@@ -85,6 +85,21 @@ def extract_markdown(path: Path) -> Content:
 
 def read_markdown(data: bytes, name: str) -> Content:
     """Read Markdown bytes into `Content`; `name` is the bare file name the source keeps."""
+    return _read(data, name, None)
+
+
+def markdown_data_pictures(data: bytes, name: str) -> dict[str, str]:
+    """The `data:` address of each picture of the Markdown `data` that has one, as the file
+    stores it, by the id `read_markdown` gives that picture (#1121). The `Content` keeps no
+    address (D-340), so the file is read once more for them, the same way: a picture is
+    paired with its address by the reader that numbers it, never by a guess.
+    ExtractionError as `read_markdown`."""
+    embedded: dict[str, str] = {}
+    _read(data, name, embedded)
+    return embedded
+
+
+def _read(data: bytes, name: str, embedded: dict[str, str] | None) -> Content:
     decoded = decode_text(data, name)
     check_lines(decoded.text, name, MAX_LINES, "Markdown")
     if sum(decoded.text.count(mark) for mark in _MARKS) > MAX_MARKS:
@@ -110,6 +125,7 @@ def read_markdown(data: bytes, name: str) -> Content:
     anchors = Anchors()
     anchors.pages[name] = 1
     reader = PageReader(1, name, anchors, Budget())
+    reader.embedded = embedded
     try:
         reader.read(html)
     except TooMuchText as error:

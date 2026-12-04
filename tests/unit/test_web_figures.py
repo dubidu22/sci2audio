@@ -4,6 +4,7 @@ them under the D-310 checks."""
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -20,6 +21,7 @@ import pytest
 from cli_helpers import Cli
 from epub_maker import Item, make_epub
 from pdf_maker import Rect, Text, make_pdf
+from test_app_pictures import jpeg
 from test_extraction_cover import gif, webp_extended, webp_lossless, webp_lossy
 from test_web_player import make, server, work_of
 from web_helpers import (
@@ -48,6 +50,7 @@ from sci2audio.web.figures import (
 pytestmark = [pytest.mark.timeout(120), pytest.mark.usefixtures("offline")]
 
 PNG = png(2, 1, b"\x00\x00\x00\xff\xff\xff", 6)
+JPEG = jpeg()
 CHART = Rect(100, 150, 400, 350)
 TABLE_RULE = Rect(100, 500, 400, 501)
 
@@ -1057,3 +1060,81 @@ def test_an_uploaded_markdown_file_shows_no_picture_even_where_a_copy_is_kept(
     block = _figure_of(config, doc)
     assert '<img class="figure"' not in client.get(f"/documents/{doc}/listen").text
     assert client.get(f"/api/v1/documents/{doc}/figures/{block}/0").status_code == 404
+
+
+# ---- the pictures a Markdown file holds itself, as data: addresses (#1121) ------------------
+
+
+def _data(data: bytes, kind: str) -> bytes:
+    return f"data:{kind};base64,{base64.b64encode(data).decode()}".encode()
+
+
+SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'
+EMBEDDED = (
+    b"# Paper\n\nThings happen and the chart shows them.\n\n![A chart of things]("
+    + _data(PNG, "image/png")
+    + b")\n\nA photo follows the chart.\n\n![A photo of things]("
+    + _data(JPEG, "image/jpeg")
+    + b')\n\nA drawing follows the photo.\n\n<img alt="A drawing" src="'
+    + _data(SVG, "image/svg+xml")
+    + b'">\n\nThe end.\n'
+)
+
+
+def _figures_of(work: Path) -> list[int]:
+    data = json.loads((work / "document.json").read_text(encoding="utf-8"))
+    return [n for n, block in enumerate(data["blocks"]) if block["kind"] == "figure"]
+
+
+def test_an_uploaded_markdown_files_data_pictures_show_with_their_alt_text(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A `data:` picture travels in the text, so an upload keeps it: the PNG and the JPEG
+    show in their notice boxes; the SVG is left out, named with why, and shows its notice."""
+    from sci2audio.app import pictures
+
+    with caplog.at_level("WARNING", logger="sci2audio.web.tasks"):
+        client, config, doc = _made(tmp_path, EMBEDDED, "paper.md")
+    work = work_of(config, doc)
+    chart, photo, drawing = _figures_of(work)
+    page = client.get(f"/documents/{doc}/listen").text
+    for block, alt in ((chart, "A chart of things"), (photo, "A photo of things")):
+        assert (
+            f'<img class="figure" src="/api/v1/documents/{doc}/figures/{block}/0"'
+            f' alt="{alt}" loading="lazy" decoding="async">'
+        ) in page
+    assert f"/figures/{drawing}/" not in page
+    answer = client.get(f"/api/v1/documents/{doc}/figures/{chart}/0")
+    assert answer.status_code == 200, answer.text
+    assert (answer.headers["content-type"], answer.content) == ("image/png", PNG)
+    assert answer.headers["x-content-type-options"] == "nosniff"
+    answer = client.get(f"/api/v1/documents/{doc}/figures/{photo}/0")
+    assert (answer.headers["content-type"], answer.content) == ("image/jpeg", JPEG)
+    assert client.get(f"/api/v1/documents/{doc}/figures/{drawing}/0").status_code == 404
+    assert client.get(f"/api/v1/documents/{doc}/figures/{chart}/1").status_code == 404
+    assert len(list((work / pictures.PICTURES_FOLDER).iterdir())) == 2
+    left_out = [r.getMessage() for r in caplog.records if "left out of the player" in r.message]
+    assert len(left_out) == 1
+    assert "data:image/svg+xml;base64," in left_out[0]
+    assert left_out[0].endswith(pictures.NOT_A_PICTURE)
+
+
+def test_an_uploaded_markdown_file_without_data_pictures_makes_no_pictures_folder(
+    tmp_path: Path,
+) -> None:
+    from sci2audio.app.pictures import PICTURES_FOLDER
+
+    _client, config, doc = _made(tmp_path, MARKDOWN, "paper.md")
+    assert not (work_of(config, doc) / PICTURES_FOLDER).exists()
+
+
+def test_a_command_line_markdown_files_data_pictures_show_too(tmp_path: Path) -> None:
+    job, client, _source = _outside(tmp_path, EMBEDDED, "paper.md")
+    chart, photo, drawing = _figures_of(job.work)
+    page = client.get(f"/documents/{job.id}/listen").text
+    assert f'src="/api/v1/documents/{job.id}/figures/{chart}/0" alt="A chart of things"' in page
+    assert f"/figures/{drawing}/" not in page
+    answer = client.get(f"/api/v1/documents/{job.id}/figures/{photo}/0")
+    assert answer.status_code == 200, answer.text
+    assert (answer.headers["content-type"], answer.content) == ("image/jpeg", JPEG)
+    assert client.get(f"/api/v1/documents/{job.id}/figures/{drawing}/0").status_code == 404

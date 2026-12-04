@@ -15,6 +15,7 @@ import re
 import shutil
 import socket
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -31,12 +32,15 @@ from sci2audio.app.capture_export import (
     ExportLabels,
     PageFinder,
     Reference,
+    anki_text,
     csv_text,
     export_captures,
+    file_name,
     file_stem,
     markdown_text,
     reference_of,
     ris_text,
+    written,
 )
 from sci2audio.core import (
     Anchor,
@@ -48,6 +52,7 @@ from sci2audio.core import (
     Document,
     Metadata,
     Page,
+    PageMarker,
     Part,
     Source,
     SourceFormat,
@@ -325,7 +330,7 @@ def test_the_type_is_gen_since_extraction_records_no_type() -> None:
 # ---- verbatim (D-57) -------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("form", list(ExportFormat))
+@pytest.mark.parametrize("form", [ExportFormat.MARKDOWN, ExportFormat.RIS, ExportFormat.CSV])
 def test_sentences_and_notes_are_written_verbatim(tmp_path: Path, form: ExportFormat) -> None:
     sentence = "*p* < .05, [Fig. 2] & `x_1` — #tag {α} \\ ü"
     note = "My # note with <b>tags</b> and $x$"
@@ -427,16 +432,60 @@ def test_an_epub_markdown_or_text_has_no_page() -> None:
     assert PageFinder(two_pages(SourceFormat.EPUB)).page(1, 8) is None
 
 
+def marked_epub() -> Document:
+    """`two_pages` as an EPUB whose page markers say "xii" starts at "Runs on" and "=1"
+    inside the second line."""
+    plain = two_pages(SourceFormat.EPUB)
+    (page,) = plain.content.pages
+    marked = replace(page, markers=(PageMarker("xii", "b"), PageMarker("=1", "c", 3)))
+    return replace(plain, content=replace(plain.content, pages=(marked,)))
+
+
+def test_an_epub_with_page_markers_names_the_printed_page_as_printed() -> None:
+    """#135: the page is the label of the last marker at or before the sentence's start."""
+    pages = PageFinder(marked_epub())
+    assert pages.page(0, 0) is None  # before the first marker: not known
+    assert pages.page(1, 0) == "xii"
+    assert pages.page(1, 10) == "xii"
+    assert pages.page(1, 11) == "=1"
+    assert pages.page(9, 0) is None
+
+
+def test_a_printed_page_reaches_each_file_as_printed_and_never_as_a_formula() -> None:
+    mark = capture(9, CaptureType.MARK, "Runs on to page two.")
+    roman = ExportedDocument(Reference("Two"), (ExportedCapture(mark, "xii"),))
+    assert "## Mark · p. xii\n" in markdown_text([roman])
+    assert "N1  - Mark · p. xii\r\n" in ris_text([roman])
+    assert csv_text([roman]).splitlines()[1] == "Two,mark,xii,Runs on to page two.,"
+    formula = ExportedDocument(Reference("Two"), (ExportedCapture(mark, "=1"),))
+    assert csv_text([formula]).splitlines()[1] == "Two,mark,'=1,Runs on to page two.,"
+
+
+def test_a_printed_page_is_never_empty() -> None:
+    with pytest.raises(ValueError, match="page"):
+        ExportedCapture(capture(9, CaptureType.MARK, "Runs on."), "")
+
+
 # ---- the file: name, folder, never overwriting ------------------------------------------------
 
 
 def test_each_format_is_written_to_the_given_folder_under_its_extension(tmp_path: Path) -> None:
-    written = {form: export_captures(tmp_path, "Sleep", form, [SLEEP]) for form in ExportFormat}
-    assert {path.name for path in written.values()} == {"Sleep.md", "Sleep.ris", "Sleep.csv"}
-    assert written[ExportFormat.CSV].read_bytes() == b"\xef\xbb\xbf" + csv_text([SLEEP]).encode()
-    assert written[ExportFormat.RIS].read_bytes() == ris_text([SLEEP]).encode()
-    assert written[ExportFormat.MARKDOWN].read_bytes() == markdown_text([SLEEP]).encode()
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["Sleep.csv", "Sleep.md", "Sleep.ris"]
+    files_written = {
+        form: export_captures(tmp_path, "Sleep", form, [SLEEP]) for form in ExportFormat
+    }
+    names = {"Sleep.md", "Sleep.ris", "Sleep.csv", "Sleep-anki.txt"}
+    assert {path.name for path in files_written.values()} == names
+    assert (
+        files_written[ExportFormat.CSV].read_bytes() == b"\xef\xbb\xbf" + csv_text([SLEEP]).encode()
+    )
+    assert files_written[ExportFormat.RIS].read_bytes() == ris_text([SLEEP]).encode()
+    assert files_written[ExportFormat.MARKDOWN].read_bytes() == markdown_text([SLEEP]).encode()
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "Sleep-anki.txt",
+        "Sleep.csv",
+        "Sleep.md",
+        "Sleep.ris",
+    ]
 
 
 def test_the_labels_reach_the_file(tmp_path: Path) -> None:
@@ -653,3 +702,182 @@ def test_a_crash_before_the_rename_leaves_the_old_file_and_no_partial_file(
         export_captures(tmp_path, "Sleep", ExportFormat.MARKDOWN, [SLEEP], overwrite=True)
     assert target.read_bytes() == b"old"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["Sleep.md"]
+
+
+# ---- cards (#1692, the cards spec on #702) ---------------------------------------------------
+
+CARD_FRONT = "Recall fell by 12 %\tin the α-group."
+CARD_BACK = 'How much did recall fall?\n"12 %", in the α-group.'
+STUDY = ExportedDocument(
+    Reference("Sleep and  memory: a study", ("Ana Ruiz",), "2024"),
+    (
+        ExportedCapture(capture(1, CaptureType.QUOTE, QUOTE_SENTENCE), 4),
+        ExportedCapture(capture(5, CaptureType.CARD, CARD_FRONT, CARD_BACK), 6),
+        ExportedCapture(capture(2, CaptureType.NOTE, NOTE_SENTENCE, NOTE), 5),
+        ExportedCapture(capture(6, CaptureType.CARD, "#1 is sleep.", "What comes first?")),
+    ),
+)
+ONLY_CARD = ExportedDocument(
+    Reference("Ein Buch"),
+    (ExportedCapture(capture(7, CaptureType.CARD, "Größe: α ≥ 0,5.", "Wie groß?")),),
+)
+
+
+def test_the_anki_file_is_a_line_per_card_front_back_and_tags() -> None:
+    """Anki's own text import: its header lines, then front, back and tags by tabs. A tab
+    or a line break inside a field is one space; a field holding a double quote, or opening
+    with `#`, is quoted as Anki reads it, so no card is taken for a header line."""
+    assert anki_text([STUDY, BOOK, ONLY_CARD]) == (
+        "#separator:tab\n"
+        "#html:false\n"
+        "#tags column:3\n"
+        "Recall fell by 12 % in the α-group.\t"
+        '"How much did recall fall? ""12 %"", in the α-group."\t'
+        "sci2audio Sleep_and_memory:_a_study\n"
+        '"#1 is sleep."\tWhat comes first?\tsci2audio Sleep_and_memory:_a_study\n'
+        "Größe: α ≥ 0,5.\tWie groß?\tsci2audio Ein_Buch\n"
+    )
+
+
+def test_an_anki_file_without_a_card_holds_its_header_only() -> None:
+    assert anki_text([SLEEP, BOOK]) == "#separator:tab\n#html:false\n#tags column:3\n"
+    assert anki_text([]) == "#separator:tab\n#html:false\n#tags column:3\n"
+
+
+_fields = st.text(
+    st.characters(exclude_categories=("Cs",), exclude_characters="\x00"), min_size=1, max_size=40
+)
+
+
+@given(_fields, _fields.filter(lambda back: bool(back.strip())), _fields)
+@example("#separator:comma", '"', "a\tb")
+@example("a\r\nb", "c d", "e\x0bf")
+def test_every_card_is_one_line_of_three_fields_whatever_it_holds(
+    front: str, back: str, title: str
+) -> None:
+    document = ExportedDocument(
+        Reference(title), (ExportedCapture(capture(1, CaptureType.CARD, front, back)),)
+    )
+    *header, line, last = anki_text([document]).split("\n")
+    assert header == ["#separator:tab", "#html:false", "#tags column:3"]
+    assert last == ""
+    assert not line.startswith("#")
+    (row,) = csv.reader(io.StringIO(line, newline=""), delimiter="\t")
+    assert len(row) == 3
+    flat = str.maketrans(dict.fromkeys("\t\n\r\x0b\x0c\x1c\x1d\x1e\x85  ", " "))
+    assert row[0] == front.replace("\r\n", " ").translate(flat)
+    assert row[1] == back.replace("\r\n", " ").translate(flat)
+    assert row[2].split(" ")[0] == "sci2audio"
+    assert len(row[2].split(" ")) <= 2  # the title is one tag, or none if it is all white space
+
+
+def test_the_markdown_file_has_the_cards_in_a_section_of_their_own_per_document() -> None:
+    assert markdown_text([STUDY, BOOK, ONLY_CARD]) == (
+        "# Sleep and  memory: a study\n"
+        "\n"
+        "## Quote · p. 4\n"
+        "\n"
+        "> Sleep loss lowered recall by 12 % (p < .01).\n"
+        "\n"
+        "## Note · p. 5\n"
+        "\n"
+        "> Runs on\n"
+        "> to page two.\n"
+        "\n"
+        'Compare with "Ode 2021", p. 3\n'
+        "\n"
+        "## Cards\n"
+        "\n"
+        "### Card · p. 6\n"
+        "\n"
+        "> Recall fell by 12 %\tin the α-group.\n"
+        "\n"
+        "How much did recall fall?\n"
+        '"12 %", in the α-group.\n'
+        "\n"
+        "### Card\n"
+        "\n"
+        "> #1 is sleep.\n"
+        "\n"
+        "What comes first?\n"
+        "\n"
+        "# Ein Buch\n"
+        "\n"
+        "## Quote\n"
+        "\n"
+        "> Größe: α ≥ 0,5.\n"
+        "\n"
+        "# Ein Buch\n"
+        "\n"
+        "## Cards\n"
+        "\n"
+        "### Card\n"
+        "\n"
+        "> Größe: α ≥ 0,5.\n"
+        "\n"
+        "Wie groß?\n"
+    )
+    german = ExportLabels(card="Karte", cards="Karten", page="S. {page}")
+    assert "## Karten\n\n### Karte · S. 6\n" in markdown_text([STUDY], german)
+
+
+def test_a_card_is_a_csv_row_of_type_card_with_its_back_in_the_text_column() -> None:
+    header, *rows = list(csv.reader(io.StringIO(csv_text([STUDY]), newline="")))
+    assert header == ["document", "type", "page", "sentence", "text"]  # ADR-008 2.2 C: unchanged
+    assert rows[1] == ["Sleep and  memory: a study", "card", "6", CARD_FRONT, CARD_BACK]
+    assert rows[3] == [
+        "Sleep and  memory: a study",
+        "card",
+        "",
+        "#1 is sleep.",
+        "What comes first?",
+    ]
+
+
+def test_the_ris_file_leaves_cards_out() -> None:
+    """RIS is for a source and what was noted on it; a card is a question for review."""
+    without = ExportedDocument(STUDY.reference, (STUDY.captures[0], STUDY.captures[2]))
+    assert ris_text([STUDY]) == ris_text([without])
+    assert "Card" not in ris_text([STUDY, ONLY_CARD])
+    assert ris_text([ONLY_CARD]) == "TY  - GEN\r\nTI  - Ein Buch\r\nER  - \r\n"
+
+
+def test_what_a_format_writes_is_what_it_counts() -> None:
+    cards = written(ExportFormat.ANKI, [STUDY, BOOK, ONLY_CARD])
+    assert [len(d.captures) for d in cards] == [2, 1]
+    assert [d.reference.title for d in cards] == ["Sleep and  memory: a study", "Ein Buch"]
+    assert all(c.capture.type is CaptureType.CARD for d in cards for c in d.captures)
+    sources = written(ExportFormat.RIS, [STUDY, BOOK, ONLY_CARD])
+    assert [len(d.captures) for d in sources] == [2, 1]
+    for form in (ExportFormat.MARKDOWN, ExportFormat.CSV):
+        assert written(form, [STUDY, BOOK, ONLY_CARD]) == [STUDY, BOOK, ONLY_CARD]
+
+
+def test_the_anki_file_is_named_after_its_stem_and_never_replaced_without_a_yes(
+    tmp_path: Path,
+) -> None:
+    assert file_name("Sleep", ExportFormat.ANKI) == "Sleep-anki.txt"
+    assert file_name("Sleep", ExportFormat.CSV) == "Sleep.csv"
+    path = export_captures(tmp_path, "Sleep", ExportFormat.ANKI, [STUDY])
+    assert path == tmp_path / "Sleep-anki.txt"
+    assert path.read_bytes() == anki_text([STUDY]).encode("utf-8")  # no byte-order mark
+    with pytest.raises(FileExistsError):
+        export_captures(tmp_path, "Sleep", ExportFormat.ANKI, [ONLY_CARD])
+    assert path.read_bytes() == anki_text([STUDY]).encode("utf-8")
+    export_captures(tmp_path, "Sleep", ExportFormat.ANKI, [ONLY_CARD], overwrite=True)
+    assert path.read_bytes() == anki_text([ONLY_CARD]).encode("utf-8")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["Sleep-anki.txt"]
+
+
+@pytest.mark.parametrize("form", [ExportFormat.MARKDOWN, ExportFormat.CSV])
+def test_a_cards_front_and_back_are_written_verbatim(tmp_path: Path, form: ExportFormat) -> None:
+    front = "*p* < .05, [Fig. 2] & `x_1` — #tag {α} \\ ü"
+    back = "My # answer with <b>tags</b> and $x$"
+    document = ExportedDocument(
+        Reference("R"), (ExportedCapture(capture(1, CaptureType.CARD, front, back), 2),)
+    )
+    text = export_captures(tmp_path, "out", form, [document]).read_bytes().decode("utf-8-sig")
+    assert front in text
+    assert back in text
+    anki = export_captures(tmp_path, "out", ExportFormat.ANKI, [document]).read_text("utf-8")
+    assert f"{front}\t{back}\tsci2audio R\n" in anki

@@ -306,7 +306,7 @@ def test_the_captures_page_lists_the_documents_in_order_and_filters_them(
         (sleep, f"00000000000000a{n}") for n in (6, 4, 3, 2, 1, 5)
     ]
     assert shown_rows(root) == every
-    assert kinds(root) == {"all": "10", "note": "3", "quote": "3", "mark": "4"}
+    assert kinds(root) == {"all": "10", "note": "3", "quote": "3", "card": "0", "mark": "4"}
     summary = root.by_id("captures-summary")
     assert summary is not None
     assert summary.text == "10 captures from 2 documents"
@@ -318,7 +318,7 @@ def test_the_captures_page_lists_the_documents_in_order_and_filters_them(
     ]
     mine = page.captures_page(**{"from": rest})
     assert shown_rows(mine) == [r for r in every if r[0] == rest]
-    assert kinds(mine) == {"all": "4", "note": "1", "quote": "1", "mark": "2"}
+    assert kinds(mine) == {"all": "4", "note": "1", "quote": "1", "card": "0", "mark": "2"}
     both = page.captures_page(type="mark", **{"from": sleep})
     assert shown_rows(both) == [(sleep, "00000000000000a4"), (sleep, "00000000000000a2")]
     for key in (sleep, rest, other):

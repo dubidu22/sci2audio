@@ -30,7 +30,7 @@ The double arrows of logic between two operands read "implies", "is implied by",
 | `a change in topic → a longer gap` | "a change in topic leads to a longer gap"; today "→" as printed | new |
 | `short(g) ⇒ smooth(t), as Lindqvist argued` | "short g implies smooth t" | handled: statistics |
 | `interrupt(t) ⇒ g(t) ≤ 0 [4].` | "interrupt t implies g t less than or equal to 0.", the citation gone | handled: citations |
-| `A turn with a 2 𝑚 pause` | run 1 "2 m pause", run 2 "2 metre pause"; how an italic maths letter after a number reads is not ruled | undecided: #1087 |
+| `A turn with a 2 𝑚 pause` | "a 2 m pause": a slanted maths letter after a number is a variable, kept as printed in the script and said as its letter by the voice (#1087) | handled: unicode-clean-up |
 | `The relation ⇒ holds only` | an arrow named in prose stays as printed; today "The relation implies holds" | open: #1411 |
 | `a lone arrow ⇐= [5] in the appendix` | the same on both runs; today run 1 "is implied by [5]", run 2 "is implied by reference 5" (a named arrow, #1411, before a citation) | open: #1408 |
 | `smooth turns ⇔ short gaps, roughly` | "smooth turns if and only if short gaps" | handled: statistics |

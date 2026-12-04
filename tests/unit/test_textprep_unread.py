@@ -72,16 +72,21 @@ MARKS = ["footnote marks", "hidden runs", "affiliation marks", "superscript cita
 CLEAN_UP = "clean-up characters (regardless of the switches)"
 ANYWAY = "regardless of the switches"
 
-# what each step read through before the view (#1516): the old helpers each step called
+# what each step read through before the view (#1516): the old helpers each step called.
+# Since then: the abbreviations step's rules ask where citations go (#405), the units
+# step's what the links step removes (#540).
 READ_THROUGH_TODAY = {
     "abbreviations": {
         "reads": [*MARKS, CLEAN_UP],
-        "rules": [f"links ({ANYWAY}, in the whole tag)"],
+        "rules": [f"links ({ANYWAY}, in the whole tag)", f"citation guess ({ANYWAY})"],
     },
     # new with its step (#1701): a bracket as a second run sees it, the citations gone
     "acronyms": {"reads": [*MARKS, "citation guess", CLEAN_UP]},
     "slashes": {"reads": [*MARKS, CLEAN_UP]},
-    "units": {"reads": [*MARKS, CLEAN_UP], "rules": [f"citation guess ({ANYWAY})"]},
+    "units": {
+        "reads": [*MARKS, CLEAN_UP],
+        "rules": [f"citation guess ({ANYWAY})", f"links ({ANYWAY})"],
+    },
     "numbers": {"reads": [*MARKS, CLEAN_UP], "set editions": ["links", *MARKS, CLEAN_UP]},
     "statistics": {
         "reads": [*MARKS, "dropped accents", CLEAN_UP],
@@ -765,7 +770,8 @@ def test_the_abbreviations_step_reads_through_its_row(monkeypatch: pytest.Monkey
 
 def test_the_abbreviations_step_assembles_no_unread_spans_and_maps_no_positions() -> None:
     """It imports no other step's unread spans and no mapping helper; its rules still ask
-    where the links step removes text, the #1112 exception, as the readings do."""
+    where the links step removes text, the #1112 exception, as the readings do, and where
+    citations go, through the readings module as the units step's rules ask it (#405)."""
     import ast
     from pathlib import Path
 
@@ -785,7 +791,9 @@ def test_the_abbreviations_step_assembles_no_unread_spans_and_maps_no_positions(
             "sci2audio.textprep.links.find_links",  # #1112
             "sci2audio.textprep.links.link_removals",  # #1112
             "sci2audio.textprep.readings.Reading",
+            "sci2audio.textprep.readings.Unread",  # #405: the citation guess, asked in a text
             "sci2audio.textprep.readings.second_run",
+            "sci2audio.textprep.readings.unread_in",  # #405
             "sci2audio.textprep.steps.Category",
             "sci2audio.textprep.steps.Stage",
             "sci2audio.textprep.steps.StepContext",

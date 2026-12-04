@@ -21,6 +21,14 @@ an abbreviation is any upper-case letter ("Dr. Özdemir"). An abbreviation that 
 sentence and stands at the end of the block or before a capital letter keeps its full stop as
 printed, so the sentence still ends there (D-234). Furniture and placeholder blocks are claimed
 whole by other steps and skipped.
+
+An abbreviation right before a link or a citation that its step removes is judged before
+what follows the removal, as a second run reads it: "Kap. https://x.org/a (ebd.)" is
+"Kapitel (ebenda)" (#253), "S. [12] 2021" is "Seite 2021" (#405).
+An abbreviation read only after a number ("f." after a page number, "Hs." after a
+sentence's, "S." as "Satz" after a paragraph's) is judged the same way on what stands before
+it once the citations removed there are gone: "S. (Müller, 2019) 12 f." is "Seite 12
+folgende" (#1710).
 """
 
 from __future__ import annotations
@@ -32,7 +40,7 @@ from functools import cache
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
 from sci2audio.textprep.links import find_links, link_removals
-from sci2audio.textprep.readings import Reading, second_run
+from sci2audio.textprep.readings import Reading, Unread, second_run, unread_in
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.wordlists import Abbreviation, abbreviations
 
@@ -115,14 +123,25 @@ class AbbreviationStep(TextStep):
                     entry
                     for entry in by_form[_key(printed)]
                     if _case_fits(printed, entry)
-                    and (not entry.after_page or _after_page(text, match.start()))
-                    and (not entry.after_sentence or _after_sentence(text, match.start()))
+                    and (
+                        not entry.after_page
+                        or _stands_after(_PAGE_BEFORE, text, match.start(), removals)
+                    )
+                    and (
+                        not entry.after_sentence
+                        or _stands_after(_SENTENCE_BEFORE, text, match.start(), removals)
+                    )
                     and (
                         _place_fits(text, match.end(), entry, any_capital)
                         or (
                             removals is not None
                             and (after := removals.past(match.end())) is not None
                             and _place_fits(text, after, entry, any_capital)
+                        )
+                        or (
+                            removals is not None
+                            and (rest := removals.without_citation(match.end())) is not None
+                            and _place_fits(rest, 0, entry, any_capital)
                         )
                     )
                 ),
@@ -135,7 +154,8 @@ class AbbreviationStep(TextStep):
             if entry.before_year and _YEAR_AFTER.match(text, end) and _after_name(text, start):
                 reads = entry.before_year
             if entry.after_paragraph and (
-                _after_paragraph(text, start) or _HALF_SENTENCE_AFTER.match(text, end)
+                _stands_after(_PARAGRAPH_BEFORE, text, start, removals)
+                or _HALF_SENTENCE_AFTER.match(text, end)
             ):
                 reads = entry.after_paragraph
             if not entry.exact_case:
@@ -161,21 +181,40 @@ class AbbreviationStep(TextStep):
 def find_readings(text: str, language: str) -> list[Reading]:
     """The step's readings in `text`, one per edit it makes there, in text order: the rules
     the step's edits and every other step's questions both come from (#1112). The text is
-    read as a paragraph's, past what the links step removes from it."""
+    read as a paragraph's, past what the links step and the citations step remove from it."""
     return [
         Reading(e.span.start, e.span.end, e.replacement or "", AbbreviationStep.category)
         for e in _found(0, text, language, BlockKind.PARAGRAPH, "")
     ]
 
 
-def _found(index: int, text: str, language: str, kind: BlockKind, label: str) -> Iterator[Edit]:
+def find_readings_before_citations(text: str, language: str) -> list[Reading]:
+    """`find_readings` with every citation still in the text: what the citations step's
+    rules and the statistics step's, which those rules ask, hear of this step. Where
+    citations go is decided with these readings (whether a full stop before one is an
+    abbreviation's, #227), so they cannot wait for that decision (#405)."""
+    return [
+        Reading(e.span.start, e.span.end, e.replacement or "", AbbreviationStep.category)
+        for e in _found(0, text, language, BlockKind.PARAGRAPH, "", past_citations=False)
+    ]
+
+
+def _found(
+    index: int,
+    text: str,
+    language: str,
+    kind: BlockKind,
+    label: str,
+    *,
+    past_citations: bool = True,
+) -> Iterator[Edit]:
     """The step's one finder: its edits in one block's text."""
     entries = abbreviations(language)
     if not entries:
         return iter(())
     pattern, by_form = _compiled(entries)
     any_capital = language.split("-", 1)[0].lower() != "en"
-    removals = _Removals(text, kind, label, language)
+    removals = _Removals(text, kind, label, language, past_citations)
     return AbbreviationStep()._edits(index, text, pattern, by_form, any_capital, removals)
 
 
@@ -202,18 +241,22 @@ _AROUND = 96  # more than any form and the look back of `_after_name`
 
 
 class _Removals:
-    """Where the links step removes text in a block, found once and only when asked: an
-    abbreviation before a removed link reads as it does before what follows the link ("Kap.
-    https://x.org/a (ebd.)" is "Kapitel (ebenda)", as a second run, without the link, reads
-    it; #253)."""
+    """Where the links step and the citations step remove text in a block, found once and
+    only when asked: an abbreviation before a removed link reads as it does before what
+    follows the link ("Kap. https://x.org/a (ebd.)" is "Kapitel (ebenda)", as a second run,
+    without the link, reads it; #253), and so does one before a removed citation ("S. [12]
+    2021" is "Seite 2021", #405). With `citations` False only the links are looked at."""
 
-    def __init__(self, text: str, kind: BlockKind, label: str, language: str) -> None:
+    def __init__(
+        self, text: str, kind: BlockKind, label: str, language: str, citations: bool = True
+    ) -> None:
         self._text = text
         self._kind = kind
         self._label = label
         self._language = language
         self._spans: list[tuple[int, int]] | None = None
         self._starts: list[int] = []
+        self._citations: tuple[tuple[int, int], ...] | None = None if citations else ()
 
     def past(self, end: int) -> int | None:
         """The end of the removal that starts right after `end`, white space between. The
@@ -239,6 +282,61 @@ class _Removals:
             if start <= position < stop:
                 return stop
         return None
+
+    def without_citation(self, end: int) -> str | None:
+        """What follows `end` once the citation that starts right after it is gone, white
+        space between, and the citations after that one: the text a second run judges the
+        abbreviation before, as far as any rule reads on. A removal may take the space
+        before the bracket or the one after it, so the place is judged on what is left of
+        both."""
+        text = self._text
+        position = end
+        while position < len(text) and text[position] in " \t\u00a0":
+            position += 1
+        if text[position : position + 1] not in ("(", "[") or self._citations == ():
+            return None
+        if self._citations is None:
+            # the citations step's rules run only once a bracket stands here
+            language = self._language.split("-", 1)[0].lower()
+            self._citations = unread_in(Unread.CITATION_GUESS, text, language)
+        at = bisect_left(self._citations, (end, end))
+        if at == len(self._citations) or not self._citations[at][0] <= position:
+            return None
+        rest, read_to = "", end
+        for start, stop in self._citations[at:]:
+            if start - read_to + len(rest) > _AROUND:
+                break
+            rest += text[read_to:start]
+            read_to = stop
+        return rest + text[read_to : read_to + _AROUND]
+
+    def before_without_citations(self, start: int) -> str | None:
+        """What stands right before `start` once the citations that end close before it are
+        gone, as far back as any rule looks (`_BACK`), or None if no citation ends there:
+        the text a second run judges an abbreviation after ("S. (Müller, 2019) 12 f." is "S.
+        12 f." then, #1710)."""
+        text = self._text
+        low = max(0, start - _BACK)
+        if self._citations == () or not any(text.find(c, low, start) >= 0 for c in ")]"):
+            return None
+        if self._citations is None:
+            language = self._language.split("-", 1)[0].lower()
+            self._citations = unread_in(Unread.CITATION_GUESS, text, language)
+        at = bisect_left(self._citations, (start, start))
+        if at == 0 or self._citations[at - 1][1] <= low:
+            return None
+        pieces: list[str] = []
+        left, read_from = _BACK, start
+        while at > 0 and left > 0:
+            at -= 1
+            begin, stop = self._citations[at]
+            stop = min(stop, read_from)  # a citation never holds the abbreviation
+            pieces.append(text[max(stop, read_from - left) : read_from])
+            left -= read_from - stop
+            read_from = begin
+        if left > 0:
+            pieces.append(text[max(0, read_from - left) : read_from])
+        return "".join(reversed(pieces))
 
 
 _LEAD = 48  # an opener and lead words the links step removes before a link, at most
@@ -303,8 +401,21 @@ def _ends_sentence(text: str, end: int, any_capital: bool = False) -> bool:
 _PAGE_BEFORE = re.compile(r"(?:(?<![^\W\d_])S\.|\bSeiten?)\s*\d+(?:\s*[-\u2013\u2014]\s*\d+)?\s+\Z")
 
 
-def _after_page(text: str, start: int) -> bool:
-    return _PAGE_BEFORE.search(text, max(0, start - 32), start) is not None
+def _stands_after(
+    before: re.Pattern[str], text: str, start: int, removals: _Removals | None
+) -> bool:
+    """True if what `before` finds stands right before `start`, as printed or once the
+    citations the citations step removes there are gone, between "S." and the page number
+    or between the number and the abbreviation: a second run judges that text (#1710)."""
+    if before.search(text, max(0, start - _BACK), start) is not None:
+        return True
+    if removals is None:
+        return False
+    rest = removals.before_without_citations(start)
+    return rest is not None and before.search(rest) is not None
+
+
+_BACK = 32  # how far back a number's label and the number stand: "Seiten 123 bis 125 "
 
 
 # a paragraph's number after "Abs." or "Absatz", right before "S." (#264)
@@ -315,16 +426,8 @@ _PARAGRAPH_BEFORE = re.compile(r"(?:(?<![^\W\d_])Abs\.|\bAbsatz)\s*\d+[a-z]?\s+\
 _HALF_SENTENCE_AFTER = re.compile(r"\s*\d+\s+Hs\.")
 
 
-def _after_paragraph(text: str, start: int) -> bool:
-    return _PARAGRAPH_BEFORE.search(text, max(0, start - 32), start) is not None
-
-
 # a sentence's number after "S." or "Satz", right before "Hs." (#264)
 _SENTENCE_BEFORE = re.compile(r"(?:(?<![^\W\d_])S\.|\bSatz)\s*\d+\s+\Z")
-
-
-def _after_sentence(text: str, start: int) -> bool:
-    return _SENTENCE_BEFORE.search(text, max(0, start - 32), start) is not None
 
 
 # what goes on with a law citation after "a. F." (#264): a word in capitals

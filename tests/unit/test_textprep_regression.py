@@ -25,11 +25,6 @@ CASES = load_cases(CASES_FILE)
 
 # cases that do not read the same on a second run, each with the reason (D-577)
 SECOND_RUN_EXCEPTIONS: dict[str, str] = {
-    "maths-italic-letter-after-a-number-is-no-unit": (
-        "an italic maths letter after a number is a variable, so the first run leaves it; the "
-        "characters step makes it a plain letter, which a second run reads as a unit (as on "
-        "main; the owner decides, #1082)"
-    ),
     "units-a-caret-power-after-a-true-minus": (
         "the units step reads 's^-1' with a minus sign U+2212 as 'per second', but its edit "
         "loses to the minus rule over that sign, so the numbers step reads the power on a "

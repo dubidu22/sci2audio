@@ -7,7 +7,9 @@ expression, magnitude letter or symbol, with the words of `data/<language>/units
 - **Units** only right after a number (digits, maybe a decimal part, a range "1–2" or an
   exponent "10⁸"): "3.5 mg/kg" reads "3.5 milligrams per kilogram". A unit of one ASCII
   letter needs a space after the number ("5 m", never "1990s" or "2D"); longer units may be
-  glued ("9kg" reads "9 kilograms"). No unit is read after a label word ("Figure 2 A").
+  glued ("9kg" reads "9 kilograms"). No unit is read after a label word ("Figure 2 A"), nor
+  after the number of a source as the citations step reads a numeric citation ("reference 12
+  mg", "Quellen 2 bis 6 kg"; printed so too): it numbers a source and is no quantity (#405).
 - **Plural agreement:** singular after exactly "1", plural otherwise; singular when the
   number and unit are joined by a hyphen or follow "a"/"an" ("a 5-km race" reads "a
   5-kilometre race"); every unit after "per" is singular.
@@ -84,6 +86,7 @@ from sci2audio.textprep.readings import (
     words_of,
 )
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
+from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import Unit, UnitList, opens_sentence, units
 
 MICRO_SIGN = "\u00b5"
@@ -233,6 +236,9 @@ class _Table:
     magnitude: re.Pattern[str]
     number: re.Pattern[str]  # a number as the language prints it
     label_list: re.Pattern[str]  # labels in a list, right before a number
+    # the same for the numbers of sources, a range's "to" among the joins (#405)
+    source_list: re.Pattern[str]
+    sources: frozenset[str]  # "reference", "references": the citations step's words
     # the comparison signs as the statistics step reads them, which count as signs around
     # "2x" ("gleich 2x" as "=2x"; English "equals 4x" as "= 4x", #320)
     said_operators: re.Pattern[str] = re.compile(r"(?!)")
@@ -512,6 +518,7 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
     k = 0
     dashes = sorted(c.start for c in english_ranges(text)) if table.language == "en" else []
     numbers = list(table.number.finditer(text))
+    removed = _Removed(text, table.language)
     if table.language == "en":
         after_ratio = [_RATIO_SECOND.match(text, found.end) for found in ratios(text)]
         numbers = sorted(
@@ -522,7 +529,7 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
             k += 1  # numbers come in text order: one walk over the spans (linear)
         if k < len(kept) and kept[k][0] <= match.start():
             continue  # "Az. 13 W 17/12": a court's file number, no "13 Watt" (#243)
-        found = _unit_after(text, match, table, dashes)
+        found = _unit_after(text, match, table, dashes, removed)
         if found is None:
             continue
         start, end, reads, gender = found
@@ -617,6 +624,7 @@ def _compiled(language: str) -> _Table | None:
     magnitudes = sorted(listed.magnitudes, key=len, reverse=True)
     magnitude = re.compile("|".join(map(re.escape, magnitudes)) or r"(?!)")
     number = _NUMBER_DECIMAL_COMMA if listed.decimal == "," else _NUMBER
+    wording = wording_for(language)
     german = language.split("-", 1)[0].lower() == "de"
     said_words = (
         sorted(set(words_of("statistics", "de").signs.values()), key=len, reverse=True)
@@ -634,6 +642,8 @@ def _compiled(language: str) -> _Table | None:
         magnitude,
         number,
         _label_list(listed.label_joins),
+        _label_list((*listed.label_joins, wording.range_to)),
+        frozenset((wording.reference.lower(), wording.references.lower())),
         said,
         kept,
         language.split("-", 1)[0].lower(),
@@ -745,20 +755,121 @@ def _boundary(text: str, position: int) -> bool:
     return not (char.isalnum() or char == "_" or unicodedata.category(char).startswith("M"))
 
 
+class _Removed:
+    """Where the links step and the citations step remove text in a block's text, found once
+    and only when a link or a bracket may start right after a number: a unit after a removed
+    link is its number's, as a second run, without the link, reads it ("20 https://x.org/a
+    km/h" is "20 km/h" then, #540), and so is one after a removed citation ("20 [12] km/h",
+    "20 (Smith, 2019) km/h", #1710). A citation that stays is read as a source's number, and
+    a unit after that stays as printed (`_numbers_a_source`, #405)."""
+
+    def __init__(self, text: str, language: str) -> None:
+        self._text = text
+        self._language = language
+        self._links: dict[int, int] | None = None
+        self._citations: tuple[tuple[int, int], ...] | None = None
+
+    def past(self, end: int) -> tuple[int, bool]:
+        """Where the text reads on after `end`: the end of the removals that start right
+        there, one after another, or `end` itself; and whether white space is left between
+        `end` and that place, where a removal starts at its bracket ("20(Smith, 2019) km/h"
+        has none, "20 [12]km/h" has)."""
+        apart = False
+        while True:
+            stop = self._past_link(end)
+            if stop == end:
+                stop, spaced = self._past_citation(end)
+                apart = apart or spaced
+            if stop == end:
+                return end, apart
+            end = stop
+
+    def _past_link(self, end: int) -> int:
+        if self._links is None:
+            # cheap: the links step's pass over the text runs only once a link starts close by
+            if not _LINK_NEAR.search(self._text, end, end + _LINK_LEAD):
+                return end
+            self._links = dict(unread_in(Unread.LINKS, self._text, self._language))
+        return self._links.get(end, end)
+
+    def _past_citation(self, end: int) -> tuple[int, bool]:
+        """The end of the citation removed right after `end`, and whether white space is
+        left before it: the removal takes the space before its bracket or starts at the
+        bracket."""
+        text = self._text
+        bracket = end
+        while bracket < len(text) and bracket - end < 2 and text[bracket] in _GAP:
+            bracket += 1
+        if text[bracket : bracket + 1] not in ("(", "["):
+            return end, False
+        if self._citations is None:
+            # the citation guess runs only once a bracket stands right after a number
+            self._citations = unread_in(Unread.CITATION_GUESS, text, self._language)
+        at = bisect.bisect_left(self._citations, (end, end))
+        if at < len(self._citations):
+            start, stop = self._citations[at]
+            if start <= bracket < stop:
+                return stop, start > end
+        return end, False
+
+
+_LINK_LEAD = 48  # white space, an opener and lead words the links step removes before a link
+# what a link or an e-mail address may start with or hold early
+_LINK_NEAR = re.compile(r"https?:|ftp:|mailto:|www\.|doi|@|[\w-]+(?:\.[\w-]+)+[/:]", re.I)
+
+
 def _unit_after(
-    text: str, number: re.Match[str], table: _Table, dashes: Sequence[int] = ()
+    text: str,
+    number: re.Match[str],
+    table: _Table,
+    dashes: Sequence[int] = (),
+    removed: _Removed | None = None,
 ) -> tuple[int, int, str, str] | None:
-    """The unit expression right after a number: its span and reading, and the gender of
-    the unit "1" is read with ("" if "1" stays as printed). `dashes` are where the English
+    """The unit expression right after a number, or after the links and citations their
+    steps remove right after it (`removed`): its span and reading, and the gender of the
+    unit "1" is read with ("" if "1" stays as printed). `dashes` are where the English
     ranges' dashes start, in order."""
-    end = number.end()
+    end, apart = (number.end(), False) if removed is None else removed.past(number.end())
+    found = _unit_after_quantity(text, number, end, table, dashes, apart)
+    if found is not None and _numbers_a_source(text, number.start(), table):
+        return None
+    return found
+
+
+def _numbers_a_source(text: str, start: int, table: _Table) -> bool:
+    """True for a number after the word the citations step reads a numeric citation with, or
+    in the list or range after it: "reference 12", "references 12, 13 and 14", "Quellen 2 bis
+    6". It numbers a source, so a letter after it is no unit of it ("[12] A." is more likely
+    an initial or a sentence start than amperes), on a first run, where the bracket hides the
+    number, and on a second; a printed "Reference 3 kg" stays as printed too (#405)."""
+    word = table.source_list.search(text, max(0, start - _SOURCES_BACK), start)
+    if word is None:
+        word = _WORD_BEFORE.search(text, max(0, start - 24), start)
+    return word is not None and word.group(1).lower() in table.sources
+
+
+_SOURCES_BACK = 256  # a long list of sources: "references 2, 5, 7 to 9, 11, ... and 31"
+
+
+def _unit_after_quantity(
+    text: str,
+    number: re.Match[str],
+    end: int,
+    table: _Table,
+    dashes: Sequence[int],
+    apart: bool = False,
+) -> tuple[int, int, str, str] | None:
+    """`_unit_after` for a number that is a quantity, the text after it read from `end`;
+    `apart` if white space stands between the number and `end`, before what is removed
+    there, so what starts at `end` is not glued to the number."""
     gap = end
     while gap < len(text) and gap - end < 2 and text[gap] in _GAP:
         gap += 1
-    hyphen = gap == end and text[end : end + 1] == "-"
+    spaced = apart or gap > end
+    hyphen = not spaced and text[end : end + 1] == "-"
     start = end + 1 if hyphen else gap
     # a panel letter glued to the end of a range ("Figures 2-3B") stays the label's
-    glued_letter = text[end : end + 1].isalpha()
+    glued_letter = not apart and text[end : end + 1].isalpha()
     if _is_label(text, number.start(), table, () if glued_letter else dashes):
         return None
     if _in_name(text, number.start()):
@@ -778,7 +889,7 @@ def _unit_after(
         terms, stop = parsed
         first = terms[0].unit
         single = _single_letter(text[start:stop], first)
-        glued = start == end
+        glued = not spaced and not hyphen
         if (single and glued and not powered) or _word_not_unit(text, terms, stop):
             parsed = None
         else:
@@ -804,13 +915,13 @@ def _unit_after(
                 # space too) becomes the compound's hyphen, so the edit starts at it (#233)
                 return end, stop, f"-{reads}", _COMPOUND
             return start, stop, (" " if glued else "") + reads, gender
-    if powered and gap == end:
+    if powered and not spaced:
         magnitude = table.magnitude.match(text, end)
         if magnitude and _boundary(text, magnitude.end()):
             # "10⁶M": after a power the letter is no "million"; set apart, it stays as printed
             # and a second run does not read "6M" as "6 million" (#576)
             return end, magnitude.end(), f" {magnitude.group()}", ""
-    if gap == end and not number["exponent"]:
+    if not spaced and not number["exponent"]:
         magnitude = table.magnitude.match(text, end)
         if (
             magnitude

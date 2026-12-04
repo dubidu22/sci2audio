@@ -46,8 +46,10 @@ from sci2audio.app.capture_export import (
     PageFinder,
     export_captures,
     export_text,
+    file_name,
     markdown_text,
     save_captures,
+    written,
 )
 from sci2audio.app.claude import HOST as CLAUDE_HOST
 from sci2audio.app.cost import MODEL_NAMES, PRICES, PRICES_DATE
@@ -60,7 +62,6 @@ from sci2audio.core import (
     CaptureFormatError,
     CaptureType,
     Document,
-    SourceFormat,
     SpanError,
 )
 from sci2audio.output import BookKind
@@ -709,11 +710,10 @@ def _capture_out(book: _Book | None, capture: Capture) -> models.CaptureOut:
     )
 
 
-def _capture_page(document: Document, capture: Capture) -> int | None:
-    """The PDF page on which the capture's sentence starts, found as the files find it
-    (#399), so the toast (#888) and a saved file name the same page; None without pages."""
-    if document.content.source.format is not SourceFormat.PDF:
-        return None
+def _capture_page(document: Document, capture: Capture) -> int | str | None:
+    """The page on which the capture's sentence starts (a PDF's page, or the printed page
+    an EPUB's page markers name, #135), found as the files find it (#399), so the toast
+    (#888) and a saved file name the same page; None without pages."""
     where = finder(document)(capture.anchor)
     return None if where is None else PageFinder(document).page(*where)
 
@@ -951,27 +951,29 @@ def _held_open(error: PermissionError, target: Path) -> bool:
         409: {"model": models.ExportExistsOut, "description": "a file of that name is there"},
         423: {"model": models.ExportHeldOut, "description": "another program holds the file"},
     },
-    summary="Save the captures as a Markdown, RIS or CSV file in a folder",
+    summary="Save the captures as a Markdown, RIS, CSV or Anki file in a folder",
 )
 def export_captures_file(
     request: Request, state: State, lookup: Lookup, given: models.CaptureExportIn
 ) -> models.CaptureExportOut:
     """The captures the Captures page shows (`type`, `document`), in reading order, as
     `<folder>/<name>.<format>`: the document's title for one document, else "Captures" in
-    the page's language (#399, ADR-008 2.1 item 7). A file of that name is never replaced
-    without `overwrite` (409 `export-exists`, nothing written), and `overwrite` replaces only
-    the `file` the 409 answer named: if the request would write another file now, that one
-    is written only if it is not there, else asked about (#975). A file another program
+    the page's language (#399, ADR-008 2.1 item 7). The Anki file is `<name>-anki.txt` and
+    holds the cards among them (#1692); RIS leaves the cards out. A file of that name is
+    never replaced without `overwrite` (409 `export-exists`, nothing written), and
+    `overwrite` replaces only the `file` the 409 answer named: if the request would write
+    another file now, that one is written only if it is not there, else asked about (#975).
+    A file another program
     holds open is named (423 `export-file-held`, #990), not the folder, and so is a
     replace refused for another reason (403 `export-file-refused`, #1003); the file is
     written whole or not at all. No network call."""
     folder = Path(given.folder)
     if not given.folder or not folder.is_absolute():
         raise ApiError(422, "export-folder-needed", f"the folder must be a full path: {folder}")
-    documents, count, s = _shown(request, state, lookup, given.type, given.document)
     form = ExportFormat(given.format)
+    documents, count, s = _shown(request, state, lookup, given.type, given.document, form)
     name = exports.stem(s, documents, bool(given.document))
-    file = f"{name}.{form.value}"
+    file = file_name(name, form)
     there = ApiError(
         409,
         "export-exists",
@@ -1000,14 +1002,20 @@ def export_captures_file(
 
 
 def _shown(
-    request: Request, state: ServerState, lookup: Audiobooks, kind: str, document: str
+    request: Request,
+    state: ServerState,
+    lookup: Audiobooks,
+    kind: str,
+    document: str,
+    form: ExportFormat,
 ) -> tuple[list[ExportedDocument], int, Strings]:
-    """The documents with the captures the Captures page shows for its filters, how many
+    """The documents with the captures the Captures page shows for its filters that the
+    format `form` writes (the Anki file the cards only, RIS all but the cards), how many
     captures that is, and the page's strings; 404 for a document it does not list, 422
-    `export-empty` when none is shown."""
+    `export-empty` when there is none."""
     if document and document not in exports.keys(state):
         raise ApiError(404, "not-found", f"no document {document}")
-    documents = exports.exported(state, lookup, kind, document)
+    documents = written(form, exports.exported(state, lookup, kind, document))
     count = sum(len(found.captures) for found in documents)
     if not count:
         raise ApiError(422, "export-empty", "no captures are shown, so there is nothing to save")
@@ -1086,9 +1094,9 @@ def save_captures_as(
         raise ApiError(
             409, "save-dialog-unavailable", "there is no app window to open a save dialog in"
         )
-    documents, count, s = _shown(request, state, lookup, given.type, given.document)
     form = ExportFormat(given.format)
-    name = f"{exports.stem(s, documents, bool(given.document))}.{form.value}"
+    documents, count, s = _shown(request, state, lookup, given.type, given.document, form)
+    name = file_name(exports.stem(s, documents, bool(given.document)), form)
     if not state.dialog_open.acquire(blocking=False):
         raise ApiError(409, "save-dialog-open", "a save dialog is open already")
     try:
@@ -1118,6 +1126,7 @@ _EXPORT_MEDIA = {
     ExportFormat.MARKDOWN: "text/markdown; charset=utf-8",
     ExportFormat.CSV: "text/csv; charset=utf-8",
     ExportFormat.RIS: "application/x-research-info-systems",
+    ExportFormat.ANKI: "text/plain; charset=utf-8",
 }
 
 
@@ -1144,15 +1153,15 @@ def captures_file(
     request: Request,
     state: State,
     lookup: Lookup,
-    format: Annotated[Literal["md", "ris", "csv"], Query()],
-    type: Annotated[Literal["all", "note", "quote", "mark"], Query()] = "all",
+    format: Annotated[Literal["md", "ris", "csv", "anki"], Query()],
+    type: Annotated[Literal["all", "note", "quote", "card", "mark"], Query()] = "all",
     document: Annotated[str, Query(max_length=200)] = "",
 ) -> Response:
     """Save as… without an app window (#1049): the bytes the folder export writes, as a
     download the browser saves under the same name. Reads only; no network call."""
-    documents, _, s = _shown(request, state, lookup, type, document)
     form = ExportFormat(format)
-    name = f"{exports.stem(s, documents, bool(document))}.{form.value}"
+    documents, _, s = _shown(request, state, lookup, type, document, form)
+    name = file_name(exports.stem(s, documents, bool(document)), form)
     data = export_text(form, documents, exports.labels(s))
     return Response(
         data, media_type=_EXPORT_MEDIA[form], headers={"Content-Disposition": _attachment(name)}
@@ -1169,7 +1178,7 @@ def captures_markdown(
     request: Request,
     state: State,
     lookup: Lookup,
-    type: Annotated[Literal["all", "note", "quote", "mark"], Query()] = "all",
+    type: Annotated[Literal["all", "note", "quote", "card", "mark"], Query()] = "all",
     document: Annotated[str, Query(max_length=200)] = "",
 ) -> models.CaptureTextOut:
     """What the Markdown file of the same filters holds (#1048): the page writes it to the

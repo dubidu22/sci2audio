@@ -1,5 +1,6 @@
-"""The Captures page's files (#399, ADR-008 2.1 item 7, D-850): Obsidian (Markdown) and
-the table (CSV), Zotero (RIS) on hold (#1050), each saved into a folder typed beside it; a
+"""The Captures page's files (#399, ADR-008 2.1 item 7, D-850): Obsidian (Markdown), the
+table (CSV) and the cards for Anki (#1692), Zotero (RIS) on hold (#1050), each saved into a
+folder typed beside it; a
 file already there is replaced only after "Replace it", "Keep it" and Escape leave it; a
 folder that is not there is named. By keyboard, with axe in light, dark and German, reduced
 motion, no highlighter on a button, and at 1440 and 1280 px."""
@@ -7,11 +8,12 @@ motion, no highlighter on a button, and at 1440 and 1280 px."""
 from __future__ import annotations
 
 import errno
+import json
 from pathlib import Path
 
 import pytest
 from playwright.sync_api import Page, Route, expect
-from test_captures_page import HIGHLIGHTERS, captured, open_captures
+from test_captures_page import HIGHLIGHTERS, captured, open_captures, shown
 
 from conftest import Live, check_axe, tab_key
 
@@ -26,7 +28,7 @@ def state(page: Page, form: str) -> object:
     return page.locator(f"#export-state-{form}")
 
 
-def test_the_files_offered_are_obsidian_and_the_table_in_english_and_german(
+def test_the_files_offered_are_obsidian_the_table_and_anki_in_english_and_german(
     signed_in: Page, live: Live
 ) -> None:
     """#1050: the Zotero export is on hold by Colin's decision (24 Nov 2026), so the page
@@ -35,18 +37,85 @@ def test_the_files_offered_are_obsidian_and_the_table_in_english_and_german(
     captured(page, live)
     open_captures(page)
     targets = page.locator("#capture-export .target")
-    for language, names in (("en", ["Obsidian", "Table"]), ("de", ["Obsidian", "Tabelle"])):
+    offered = (("en", ["Obsidian", "Table", "Anki"]), ("de", ["Obsidian", "Tabelle", "Anki"]))
+    for language, names in offered:
         page.set_extra_http_headers({"Accept-Language": language})
         page.reload()
         page.wait_for_load_state("load")
         expect(page.locator("html")).to_have_attribute("lang", language)
-        expect(targets).to_have_count(2)
+        expect(targets).to_have_count(3)
         expect(targets.locator("h3")).to_have_text(names)
-        assert targets.evaluate_all("(ts) => ts.map((t) => t.dataset.format)") == ["md", "csv"]
+        formats = targets.evaluate_all("(ts) => ts.map((t) => t.dataset.format)")
+        assert formats == ["md", "csv", "anki"]
         expect(page.locator("#export-folder-ris")).to_have_count(0)
         expect(page.locator("#capture-export")).not_to_contain_text("Zotero")
         expect(page.locator("#capture-export")).not_to_contain_text("RIS")
     page.set_extra_http_headers({})
+
+
+def add_card(file: Path) -> None:
+    """A card on the quote's sentence, written into the file as the C key will (#1691)."""
+    data = json.loads(file.read_text(encoding="utf-8"))
+    quote = next(c for c in data["captures"] if c["type"] == "quote")
+    back = "What does it say?\nThis."
+    data["captures"].append({**quote, "id": "00000000000000cd", "type": "card", "text": back})
+    data["version"] = 2
+    file.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def test_the_anki_file_saves_the_cards_shown_and_nothing_without_one(
+    signed_in: Page, live: Live
+) -> None:
+    """#1692: the Anki target saves the cards alone, so its buttons are off while the
+    filters show none; with a card it saves `Captures-anki.txt` and asks before replacing
+    it. By keyboard, with axe in light and dark."""
+    page = signed_in
+    made = captured(page, live)
+    open_captures(page)
+    folder = folder_of(live)
+    save, save_as = page.locator("#export-save-anki"), page.locator("#export-save-as-anki")
+    expect(page.locator("#export-folder-anki")).to_have_accessible_name("Folder Anki")
+    expect(save).to_have_text("Save Anki file")
+    expect(save).to_be_disabled()
+    expect(save_as).to_be_disabled()
+    expect(page.locator("#export-save-md")).to_be_enabled()
+    add_card(made["file"])
+    page.reload()
+    page.wait_for_load_state("load")
+    expect(page.locator("button[data-remove]").first).to_be_enabled()
+    expect(page.locator('.cap-kinds [data-count="card"]')).to_have_text("1")
+    expect(save).to_be_enabled()
+    expect(save_as).to_be_enabled()
+    # a filter that shows no card: nothing to save for Anki, the others still save
+    page.locator('.cap-kinds button[data-kind="note"]').click()
+    expect(page.locator('.cap-kinds [data-count="card"]')).to_have_text("1")
+    expect(save).to_be_disabled()
+    expect(page.locator("#export-save-md")).to_be_enabled()
+    page.locator('.cap-kinds button[data-kind="card"]').click()
+    expect(shown(page)).to_have_count(1)
+    expect(page.locator("#export-count")).to_have_text("Saves the capture shown.")
+    expect(save).to_be_enabled()
+    # by keyboard: the folder typed, Enter saves
+    field = page.locator("#export-folder-anki")
+    field.fill(str(folder))
+    field.press("Enter")
+    expect(state(page, "anki")).to_have_text(f"Saved as Captures-anki.txt in {folder}.")
+    target = folder / "Captures-anki.txt"
+    lines = target.read_text(encoding="utf-8").split("\n")
+    assert lines[:3] == ["#separator:tab", "#html:false", "#tags column:3"]
+    assert lines[3].endswith("\tWhat does it say? This.\tsci2audio paper")
+    assert lines[4:] == [""]
+    # there already: asked first, kept on "Keep it"
+    target.write_bytes(b"mine")
+    save.focus()
+    page.keyboard.press("Enter")
+    ask = page.locator("#export-ask-anki")
+    expect(ask).to_be_visible()
+    expect(ask.locator(".ask-title")).to_have_text("Captures-anki.txt is in this folder already.")
+    check_axe(page, "the Anki file's question")
+    ask.get_by_role("button", name="Keep it").click()
+    expect(state(page, "anki")).to_have_text("Nothing saved. Captures-anki.txt stays as it was.")
+    assert target.read_bytes() == b"mine"
 
 
 def test_save_ask_before_replacing_keep_and_a_missing_folder(signed_in: Page, live: Live) -> None:

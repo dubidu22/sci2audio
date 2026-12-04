@@ -27,7 +27,7 @@ A unit right after a number is read in words, singular after exactly "1"; "/" an
 | `gave a 10x speedup over the serial one` | "a 10 times speedup" | handled: units |
 | `A run took ~5 hours on 64 cores, ∼ 20 GB of memory and roughly 3 TB of disk.` | "about 5 hours ... about 20 gigabytes ... 3 terabytes" | handled: units |
 | `The voltage was 3.3 V, and the current 15 mA.` | "3.3 volts ... 15 milliamperes" | handled: units |
-| `A mass of 5 𝑚 in the model is a variable` | no ruling yet whether an italic maths letter after a number is a unit or a variable; today "5 m" on the first run, "5 metres" on the second | undecided: #1087 |
+| `A mass of 5 𝑚 in the model is a variable` | "a mass of 5 m in the model": a slanted maths letter after a number is a variable, kept as printed in the script and said as its letter by the voice (#1087) | handled: unicode-clean-up |
 | `and a value of 2 n is twice the sample size` | "2 n" | handled: units |
 | `The pressure in the chamber was 101.3 kPa, and the flow 3 L/min.` | "101.3 kilopascals ... 3 litres per minute" | handled: units |
 | `The density, 1.05 g/cm³, matches` | "1.05 grams per cubic centimetre" | handled: units |

@@ -2089,7 +2089,7 @@ def _captures_data(
 
 # --- the Captures page (#398, ADR-008) ---------------------------------------------------
 
-CAPTURE_KINDS = ("note", "quote", "mark")  # the dock's order (ADR-008 2.2 B)
+CAPTURE_KINDS = ("note", "quote", "card", "mark")  # the dock's order (ADR-008 2.2 B, #702)
 
 
 @router.get("/captures", response_class=HTMLResponse)
@@ -2160,8 +2160,17 @@ def captures_page(
                 "text": s("export.csv_text"),
                 "save": s("export.save_csv"),
             },
+            {
+                "id": "anki",
+                "icon": "card",
+                "name": s("export.anki"),
+                "text": s("export.anki_text"),
+                "save": s("export.save_anki"),
+                "only": "card",  # it saves the cards alone, so with none shown it saves nothing
+            },
         ],
         export_count=counts[kind],
+        export_cards=counts["card"] if kind in ("all", "card") else 0,
         export_folder=str(saved.output_folder or state.config.output_folder),
         # Save as… (#1049): the app window's save dialog, else a download in the browser
         save_as="download" if state.save_dialog is None else "dialog",

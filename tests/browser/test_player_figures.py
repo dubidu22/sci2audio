@@ -256,3 +256,35 @@ def test_a_gif_and_a_webp_picture_of_an_epub_show_in_their_notice_boxes(
         )
     assert shown == [["A chequered square", 3, 2], ["Six coloured dots", 3, 2]]
     assert not live.outside
+
+
+def test_an_uploaded_markdown_files_data_picture_shows_in_its_notice_box(
+    signed_in: Page, live: Live, tmp_path: Path
+) -> None:
+    """#1121: a picture the Markdown file holds as a `data:` address is kept with the
+    project and shown from the server; the page asks for nothing else and passes axe."""
+    import base64
+
+    from sci2audio.extraction.cover import png
+
+    picture = base64.b64encode(png(40, 20, b"\x20\x60\xa0" * 800, 120)).decode()
+    text = (
+        "# Paper\n\nThings happen and the chart below shows them.\n\n"
+        f"![A chart of things](data:image/png;base64,{picture})\n\n"
+        "More text follows the chart here.\n"
+    )
+    page = signed_in
+    listen_to(page, live, tmp_path / "paper.md", text.encode())
+    at_rest(page)
+    figure = page.locator(FIGURE)
+    expect(figure).to_have_count(1)
+    figure.scroll_into_view_if_needed()
+    shown = figure.evaluate(
+        """async (i) => {
+            if (!i.complete) await new Promise((r) => i.addEventListener('load', r));
+            return [i.alt, i.naturalWidth, i.naturalHeight, i.src.startsWith('data:')];
+        }"""
+    )
+    assert shown == ["A chart of things", 40, 20, False]
+    check_axe(page, "listen page of a Markdown file with a data: picture")
+    assert not live.outside

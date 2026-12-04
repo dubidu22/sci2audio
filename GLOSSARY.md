@@ -22,6 +22,10 @@ _Avoid_: middle figure, gutter float
 A figure that opens its column, with the rows lying on it read right after it as blocks of their own, never in the paragraph of the column before (#932).
 _Avoid_: top figure, header figure
 
+**Page marker**:
+A place in an EPUB's text where the file says a page of the printed edition starts, with that page's label as printed ("xii", "47"). Recorded beside the text, never in it.
+_Avoid_: page break, page anchor
+
 **Label**:
 A row of a gutter figure's text read into the figure's block: on the figure or close by it (#932, #945); the rows on a column-top figure are column-top labels and stay blocks of their own.
 _Avoid_: annotation, figure caption
@@ -145,8 +149,12 @@ _Avoid_: audiobook id, book hash, version
 ### Captures
 
 **Capture**:
-A mark, note or quote a listener makes at a printed sentence (ADR-008).
+A mark, note, quote or card a listener makes at a printed sentence (ADR-008, #702).
 _Avoid_: marker (v1.3's, which the captures replace), annotation, bookmark
+
+**Card**:
+A capture for later review: its front is the anchor's sentence as printed, its back the listener's own text (#702).
+_Avoid_: flashcard, question
 
 **Anchor**:
 The printed sentence a capture holds: block, start, end and the text as printed; never a place in one audiobook, and never rewritten.

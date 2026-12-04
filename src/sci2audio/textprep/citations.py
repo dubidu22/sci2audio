@@ -74,6 +74,7 @@ from sci2audio.textprep.notation import (
 )
 from sci2audio.textprep.numbers_de import YEAR_WORDS
 from sci2audio.textprep.readings import (
+    BEFORE_CITATIONS,
     BlockView,
     Unread,
     ending_at,
@@ -2600,8 +2601,10 @@ class _Rules:
     def _reads_full_stop(self, text: str, end: int) -> bool:
         """True if the abbreviations step reads an abbreviation that ends at `end` with its
         full stop ("Kap." as "Kapitel"): a citation after it then leaves the full stop, or
-        the sentence would lose its end ("Siehe Kap. (Müller, 2019). Dann", #227)."""
-        return ending_at(readings_of("abbreviations", text, self.language), end) is not None
+        the sentence would lose its end ("Siehe Kap. (Müller, 2019). Dann", #227). Asked
+        with the citations still in the text: that step's own readings ask where they go
+        (#405)."""
+        return ending_at(readings_of(BEFORE_CITATIONS, text, self.language), end) is not None
 
     def _is_citation(self, text: str, part: tuple[int, int]) -> bool:
         piece = text[part[0] : part[1]]

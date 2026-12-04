@@ -38,6 +38,15 @@ NOTE = Capture(
 )
 QUOTE = Capture("00000000000000c3", CaptureType.QUOTE, TIME, TIME, Anchor(1, 0, 44, SENTENCE))
 THREE = CaptureFile(DOC, (MARK, NOTE, QUOTE))
+CARD = Capture(
+    "00000000000000e5",
+    CaptureType.CARD,
+    TIME,
+    TIME,
+    Anchor(1, 0, 44, SENTENCE),
+    "By how much did recall fall?\n12 %.",
+)
+FOUR = CaptureFile(DOC, (MARK, NOTE, QUOTE, CARD))
 
 # the person's other files in the working folder, which a captures write never touches;
 # not markers.json, beside which no captures.json is created before its carry-over (#875):
@@ -84,6 +93,33 @@ def test_the_file_text_golden_file(work: Path, snapshot: SnapshotAssertion) -> N
     assert read_captures(work, DOC) == carried
 
 
+def test_a_file_with_a_card_golden_file(work: Path, snapshot: SnapshotAssertion) -> None:
+    """#1690: version 2 while the file holds a card; version 1, byte for byte the file
+    v1.5 wrote, once the card is out again."""
+    write_captures(work, THREE)
+    v15 = (work / CAPTURES).read_bytes()
+    write_captures(work, FOUR)
+    text = (work / CAPTURES).read_text(encoding="utf-8")
+    assert text == snapshot
+    assert '"version": 2' in text
+    assert read_captures(work, DOC) == FOUR
+    write_captures(work, THREE)
+    assert (work / CAPTURES).read_bytes() == v15
+    _neighbours_untouched(work)
+
+
+def test_a_v15_file_reads_and_writes_back_byte_identical(work: Path) -> None:
+    for file in (THREE, CaptureFile(DOC), CaptureFile(DOC, (MARK, NOTE), "markers.json")):
+        (work / CAPTURES).unlink(missing_ok=True)
+        write_captures(work, file)
+        before = (work / CAPTURES).read_bytes()
+        assert b'"version": 1' in before
+        read = read_captures(work, DOC)
+        assert read is not None
+        write_captures(work, read)
+        assert (work / CAPTURES).read_bytes() == before
+
+
 def test_the_file_stays_when_it_holds_no_capture_any_more(work: Path) -> None:
     write_captures(work, THREE)
     write_captures(work, CaptureFile(DOC))
@@ -107,9 +143,12 @@ BROKEN = {
     "not utf-8": b'{"format": "sci2audio-captures", "x": "\xff"}',
     "a list": b"[]",
     "another format": GOOD.replace(b"sci2audio-captures", b"sci2audio-web-markers"),
-    "a later version": GOOD.replace(b'"version": 1', b'"version": 2'),
+    "a later version": GOOD.replace(b'"version": 1', b'"version": 3'),
+    "a card in a version 1 file": captures_text(FOUR)
+    .encode()
+    .replace(b'"version": 2', b'"version": 1'),
     "another document": GOOD.replace(DOC.encode(), b"fedcba9876543210"),
-    "a card": GOOD.replace(b'"type": "quote"', b'"type": "card"'),
+    "a card without a back": GOOD.replace(b'"type": "quote"', b'"type": "card"'),
     "a nan": GOOD.replace(b'"block": 2', b'"block": NaN'),
     "nested too deeply": b"[" * 100_000 + b"]" * 100_000,
     "empty": b"",
