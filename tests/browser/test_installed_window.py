@@ -7,9 +7,9 @@ tests open it in Playwright's Chromium, as a person's browser would, and end wit
 
 Windows (`SCI2AUDIO_APP_CDP`): WebView2 is Chromium, so a window started with a debugging
 port (set through `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, never by the app) can be attached
-to. The hosted runners can't use it: their processes are elevated, and an elevated WebView2
-ignores that variable, so there the window is checked by the app's own self test only.
-macOS's WKWebView has no such port. Everywhere else these tests are skipped.
+to. An elevated WebView2 ignores that variable, and the hosted runners' processes are
+elevated, so the workflow starts the app as a standard user (`scripts/window_as_user.ps1`,
+#654). macOS's WKWebView has no such port. Everywhere else these tests are skipped.
 """
 
 from __future__ import annotations
