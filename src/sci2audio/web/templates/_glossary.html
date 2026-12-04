@@ -1,0 +1,12 @@
+{#- The terms the paper defines (#1706): its short form, the long form the voice says and
+    where the paper defines it first. Prepare's review list and the Listen page's panel draw
+    them with this macro; the Listen page's tooltip shows the row of its term. Import it
+    "with context" (it needs `t`). -#}
+{% macro glossary_list(rows, language, prefix) -%}
+<dl class="glossary-list">
+{%- for row in rows %}
+<div class="term-row" id="{{ prefix }}-{{ loop.index0 }}"><dt lang="{{ language }}">{{ row.short }}</dt><dd class="long" lang="{{ language }}">{{ row.long }}</dd>
+{%- if row.page or row.chapter %}<dd class="where">{% if row.page %}{{ t('glossary.defined_page', page=row.page) }}{% if row.chapter %} · {% endif %}{% else %}{{ t('glossary.defined_in') }} {% endif %}{% if row.chapter %}<span lang="{{ language }}">{{ row.chapter }}</span>{% endif %}</dd>{% endif %}</div>
+{%- endfor %}
+</dl>
+{%- endmacro %}

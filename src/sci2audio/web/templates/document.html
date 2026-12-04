@@ -4,6 +4,7 @@
 {% from "_paper.html" import paper_head, folder_lost_text with context %}
 {% from "_making.html" import making, renamed_notice with context %}
 {% from "_icons.html" import icon %}
+{% from "_glossary.html" import glossary_list with context %}
 {% block title %}{{ card.heading if card else t('paper.prepare') }}: {{ head.title }} · {{ t('common.app') }}{% endblock %}
 {% block view_class %} wide{% endblock %}
 {% block main %}
@@ -111,14 +112,39 @@
   <fieldset class="field">
     <legend>{{ t('check.switches') }}</legend>
     <p class="hint">{{ t('check.switches_hint') }}</p>
+    {#- below the "Acronyms" switch (#1706; design section 8): what it does with the two
+        settings as they stand, the settings, and the terms the analysis found. app.js shows
+        the explanation of the choice being made from `data-texts` -#}
+    {% macro acronym_settings() %}
+        <div class="acronym-settings" id="acronym-settings">
+          <p class="hint" id="acronyms-explained" data-texts="{{ acronyms.texts | tojson | forceescape }}">{{ acronyms.explained }}</p>
+          <div class="acronym-choices">
+            <p class="acronym-uses"><label for="acronym-full-uses">{{ t('check.acronym_full_uses') }}</label>
+            <select id="acronym-full-uses" name="acronym_full_uses">{% for option in acronyms.uses %}<option value="{{ option.value }}"{% if option.selected %} selected{% endif %}>{{ option.label }}</option>{% endfor %}</select></p>
+            <fieldset class="acronym-scope">
+              <legend>{{ t('check.acronym_scope') }}</legend>
+              {%- for option in acronyms.scopes %}
+              <span class="choice"><input type="radio" id="acronym-scope-{{ option.value }}" name="acronym-scope" value="{{ option.value }}"{% if option.selected %} checked{% endif %}><label for="acronym-scope-{{ option.value }}">{{ option.label }}</label></span>
+              {%- endfor %}
+            </fieldset>
+          </div>
+          {%- if acronyms.terms %}
+          <details class="acronym-review" id="acronym-review">
+            <summary>{{ icon('chev', 's') }}<span>{{ t('check.acronyms_found', n=acronyms.terms|length) }} · <span class="review-word">{{ t('check.acronyms_review') }}</span></span></summary>
+            {{ glossary_list(acronyms.terms, text_language, 'review-term') }}
+          </details>
+          {%- endif %}
+        </div>
+    {% endmacro %}
     {#- one kind of change: its switch, its counts and, when it has changes, their list #}
     {% macro kind(category) %}
       <li class="cat{% if not category.on %} off{% endif %}">
         <div class="cat-row">
-          <input type="checkbox" role="switch" class="switch" id="category-{{ category.id }}" name="category" value="{{ category.id }}"{% if category.on %} checked{% endif %} aria-describedby="counts-{{ category.id }}">
+          <input type="checkbox" role="switch" class="switch" id="category-{{ category.id }}" name="category" value="{{ category.id }}"{% if category.on %} checked{% endif %} aria-describedby="counts-{{ category.id }}{% if category.id == 'acronyms' and acronyms %} acronyms-explained{% endif %}">
           <label for="category-{{ category.id }}">{{ category.label }}</label>
           <span class="hint cn" id="counts-{{ category.id }}">{{ category.counts }}</span>
         </div>
+        {% if category.id == 'acronyms' and acronyms %}{{ acronym_settings() }}{% endif %}
         {% if category.total %}
         <details class="examples">
           {#- the kind's name stands on the switch above: here it is for a screen reader only,

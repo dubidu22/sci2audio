@@ -268,7 +268,7 @@
         <tr><td><code>/</code></td><td>Library</td><td>Open a file or paste text, search, rows with progress and capture flags, a first-run voice notice</td></tr>
         <tr><td><code>/documents/{id}</code></td><td>Prepare</td><td>Steps 1 to 3, the inline making card, Remove</td></tr>
         <tr><td><code>/jobs/{id}</code></td><td>Job page</td><td>An audio job of a known document shows on Prepare instead; other jobs get <code>job.html</code></td></tr>
-        <tr><td><code>/documents/{id}/listen</code></td><td>Listen</td><td>Player dock, read-along text, a tabs panel (Changes, Chapters, Captures), Focus view, resume prompt</td></tr>
+        <tr><td><code>/documents/{id}/listen</code></td><td>Listen</td><td>Player dock, read-along text, a tabs panel (Changes, Chapters, Captures, Glossary), Focus view, resume prompt</td></tr>
         <tr><td><code>/documents/{id}/listen/chapters/{n}</code></td><td>(JSON)</td><td>Hands the page the next chapter while the book is still being made</td></tr>
         <tr><td><code>/captures</code></td><td>Captures</td><td>All captures, filtered; exports as Markdown, RIS and CSV</td></tr>
         <tr><td><code>/voice</code></td><td>Voices</td><td>Voice packs, sample cards, the download plan</td></tr>
@@ -410,7 +410,7 @@ data: {"phase": "speaking", ...}
 
 <section class="sec" id="interface-player"><h2>The player and the read-along</h2>
   <figure class="screen"><img src="screens/listen-1280.jpg" alt="Listen: the paper's Results chapter as a page of text, one sentence highlighted, a resume prompt, a side panel with captures, and the player dock at the bottom" loading="lazy" width="1100" height="688"><figcaption>Listen. From the design prototype, not the shipped interface: the prototype sweeps a yellow fill along the sentence, the shipped player marks it whole.</figcaption></figure>
-  <p>Listen shows the original text, laid out as a page, and plays the audiobook in a dock at the bottom. The sentence being spoken is marked as it plays, and the text scrolls to keep it in view. A side panel has tabs for Changes, Chapters and Captures, and a prompt offers to continue where you stopped.</p>
+  <p>Listen shows the original text, laid out as a page, and plays the audiobook in a dock at the bottom. The sentence being spoken is marked as it plays, and the text scrolls to keep it in view. A side panel has tabs for Changes, Chapters, Captures and Glossary (the abbreviations the paper defines; pointing at one in the text shows its long form), and a prompt offers to continue where you stopped.</p>
 
   <h3>How the page knows which sentence is spoken</h3>
   <figure class="diagram">

@@ -11,7 +11,11 @@
 {%- for part in piece.parts -%}
 {%- if part.mark == 'cut' -%}<s class="cut">{{ part.text }}</s><span class="visually-hidden"> {{ t('listen.cut_hidden') }}</span>
 {%- elif part.mark == 'page' -%}<span class="page-at" data-page="{{ t('listen.page', page=part.said) }}"></span>
+{#- a printed short form of a term the paper defines carries the term's number (#1706): its
+    tooltip takes the place of the title of what was said, which would show beside it -#}
+{%- elif part.mark == 'said' and part.term is not none -%}<span class="term" data-term="{{ part.term }}"><span class="said">{{ part.text }}</span></span><span class="visually-hidden"> {{ t('listen.said_as_hidden', said=part.said) }}</span>
 {%- elif part.mark == 'said' -%}<span class="said" title="{{ t('listen.said_as', said=part.said) }}">{{ part.text }}</span><span class="visually-hidden"> {{ t('listen.said_as_hidden', said=part.said) }}</span>
+{%- elif part.term is not none -%}<span class="term" data-term="{{ part.term }}">{{ part.text }}</span>
 {%- else -%}{{ part.text }}{%- endif -%}
 {%- endfor -%}
 {%- else -%}{{ piece.text }}{%- endif -%}
