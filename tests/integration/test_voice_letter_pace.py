@@ -29,9 +29,11 @@ from sci2audio.voices import (
     speak_to_wav,
 )
 
+# "W.E.I.R.D" is the dotted form the acronyms step writes for a term the voice would say as a
+# word (#1704): it is slowed as "NLP" is
 CARRIERS = {
-    "af_heart": ("We use {} here.", ["NLP", "LSTM", "FKZ"]),
-    "dm_thorsten": ("Wir nutzen {} hier.", ["NLP", "LSTM", "FKZ"]),
+    "af_heart": ("We use {} here.", ["NLP", "LSTM", "FKZ", "W.E.I.R.D"]),
+    "dm_thorsten": ("Wir nutzen {} hier.", ["NLP", "LSTM", "FKZ", "W.E.I.R.D"]),
 }
 
 
@@ -81,7 +83,7 @@ def test_spelled_letters_slow_down_at_each_pace(engine: KokoroEngine, voice: str
             extra = spoken_seconds(say(engine, carrier.format(word), voice, letters)) - (
                 spoken_seconds(say(engine, empty, voice, letters))
             )
-            rates.append(len(word) / extra)
+            rates.append(sum(char.isalpha() for char in word) / extra)
         normal, slower, slowest = rates
         assert slower < 0.9 * normal, (word, rates)
         assert slowest < 0.85 * slower, (word, rates)

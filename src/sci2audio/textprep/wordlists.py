@@ -1,7 +1,8 @@
 """The word lists the abbreviation and unit steps read, kept as data (TP-08, D-229).
 
 One folder per language under `textprep/data/` (`en/abbreviations.toml`, `en/units.toml`;
-German also `de/sentence_openers.toml`, #227; `clause_openers.toml`, #460),
+German also `de/sentence_openers.toml`, #227; `clause_openers.toml`, #460; the acronyms
+step's pronunciation list `acronyms.toml`, #1704),
 written for sci2audio. A list is read once and checked as it is read: a missing field, a
 wrong type or a form listed twice raises `ValueError` naming the file and the entry, so a
 broken list fails the first test that loads it, never a job. A language without a folder
@@ -79,6 +80,14 @@ class UnitList:
     accusative: frozenset[str] = frozenset()  # words before "1" that ask for the accusative
     # words that join labels in a list besides ",", "&", a dash, "and" and "or" ("bzw.")
     label_joins: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class AcronymList:
+    """How the acronyms step pronounces a short form (#1704): never what it means."""
+
+    said: dict[str, str]  # printed -> the spelling the voice says as a word ("BERT": "Bert")
+    spelled: frozenset[str]  # said as an ordinary word by the voice, so spelled where defined
 
 
 _WORDS = ("per", "square", "cubic", "squared", "cubed", "approximately", "about", "times")
@@ -191,6 +200,42 @@ def clause_openers(language: str) -> frozenset[str]:
     long sentence is cut best before one of them (#460). Empty for a language without a list."""
     source = _source(language, "clause_openers.toml")
     return frozenset() if source is None else parse_clause_openers(*source)
+
+
+@cache
+def acronym_list(language: str) -> AcronymList:
+    """The acronyms step's pronunciation list for a language ("en-GB" uses "en"); empty for a
+    language without one."""
+    source = _source(language, "acronyms.toml")
+    return AcronymList({}, frozenset()) if source is None else parse_acronyms(*source)
+
+
+def parse_acronyms(where: str, text: str) -> AcronymList:
+    """Read and check a pronunciation list: a [said] table of short forms and the one word
+    each is said as, and a [spelled] list of short forms; none listed twice."""
+    data = _load(where, text)
+    _no_extra(where, data, {"said", "spelled"})
+    said_table = data.get("said", {})
+    if not isinstance(said_table, dict):
+        raise ValueError(f"{where}: said must be a table, got {said_table!r}")
+    spelled_table = data.get("spelled", {})
+    if not isinstance(spelled_table, dict):
+        raise ValueError(f"{where}: spelled must be a table, got {spelled_table!r}")
+    _no_extra(f"{where}, spelled", spelled_table, {"forms"})
+    spelled = _strings(f"{where}, spelled", spelled_table, "forms") if spelled_table else ()
+    said: dict[str, str] = {}
+    for short, word in said_table.items():
+        at = f"{where}, said {short}"
+        if not isinstance(word, str) or not word.isalpha() or word.isupper():
+            raise ValueError(
+                f"{at}: give the one word it is said as, not in capitals, got {word!r}"
+            )
+        said[short] = word
+    for short in [*said, *spelled]:
+        if not (short.isalpha() and short.isupper() and 2 <= len(short) <= 10):
+            raise ValueError(f"{where}: {short!r} is not two to ten capital letters")
+    _once(where, [*said, *spelled])
+    return AcronymList(said, frozenset(spelled))
 
 
 # white space, maybe an opening quote or bracket, then a word that is not the first part of

@@ -1377,7 +1377,7 @@ audit = 0
 issue = 66
 goal = "A citation inside another bracket is removed; the outer bracket stays (TP-03)."
 blocks = [{ kind = "paragraph", text = "We use language models (e.g., BERT (Devlin et al., 2019)) as a baseline." }]
-expected = ["We use language models (for example, BERT) as a baseline."]
+expected = ["We use language models (for example, Bert) as a baseline."]
 
 [[case]]
 id = "author-year-nested-years"
@@ -6190,6 +6190,58 @@ utterances = [
     "To address these problems and encourage research to develop natural language understanding technologies in the privacy policy domain, we introduce the Privacy Policy Language Understanding Evaluation,",
     "abbreviated as PLUE, benchmark, to evaluate the privacy policy language understanding across six tasks, including text classification, question answering, semantic parsing, and named-entity recognition.",
 ]
+
+# ---- acronyms: the pronunciation list (#346, #1704) --------------------------------------
+# `textprep/data/en/acronyms.toml`: an acronym researchers say as a word is given the spelling
+# the voice says as one ("BERT" as "Bert") wherever it is said short, defined or not; a term
+# the paper defines that the voice would say as an ordinary word (WEIRD, SMART, AIM) is said
+# with dots at its bridge and in full at every use. The list holds no meanings.
+
+[[case]]
+id = "acronyms-an-acronym-said-as-a-word-is-said-so-wherever-it-is-said-short"
+audit = 0
+issue = 1704
+goal = "'BERT', which the paper does not define, is said 'Bert', in its plural, possessive and compounds too, and inside a long form where it is printed and where the long form is said for a use; a name it is glued into ('RoBERTa', 'mBERT', 'BERT2', 'BERT.py') is read as printed (spec decision 15 of #346)."
+blocks = [
+    { kind = "paragraph", text = "We fine-tune BERT, two BERTs and BERT-based models; BERT's layers are deep. RoBERTa, mBERT, BERT2 and BERT.py stay." },
+    { kind = "paragraph", text = "A BERT Score Metric (BSM) is used. The BSM works." },
+]
+expected = [
+    "We fine-tune Bert, two Berts and Bert-based models; Bert's layers are deep. RoBERTa, mBERT, BERT2 and BERT.py stay.",
+    "A Bert Score Metric, abbreviated as BSM, is used. The Bert Score Metric works.",
+]
+
+[[case]]
+id = "acronyms-a-defined-acronym-said-as-a-word-is-said-so-at-its-bridge"
+audit = 0
+issue = 1704
+goal = "Where the paper defines 'BERT', both bridges say 'Bert' (spec decision 15 of #346)."
+blocks = [{ kind = "paragraph", text = "A Big Encoder Representing Text (BERT) is ours. BERT (Big Encoder Representing Text) again." }]
+expected = ["A Big Encoder Representing Text, abbreviated as Bert, is ours. Bert, short for Big Encoder Representing Text, again."]
+
+[[case]]
+id = "acronyms-a-defined-term-the-voice-says-as-a-word-is-spelled-at-its-bridge"
+audit = 0
+issue = 1704
+goal = "A paper that defines WEIRD hears 'W.E.I.R.D' at the bridge and the long form at every use; no full stop is doubled before a printed one; 'LEGAL', 'PLOS ONE', 'SMART' and 'AIM', which this paper does not define, are read as printed (spec decision 15 of #346)."
+blocks = [
+    { kind = "paragraph", text = "We study Western Educated Industrialized Rich Democratic (WEIRD) people. WEIRD samples are rare; a WEIRD one is odd." },
+    { kind = "paragraph", text = "Most are WEIRD (Western Educated Industrialized Rich Democratic). A LEGAL NOTE in PLOS ONE sets SMART goals and an AIM." },
+    { kind = "paragraph", text = "They are Western Educated Industrialized Rich Democratic (WEIRD)." },
+]
+expected = [
+    "We study Western Educated Industrialized Rich Democratic, abbreviated as W.E.I.R.D, people. Western Educated Industrialized Rich Democratic samples are rare; a Western Educated Industrialized Rich Democratic one is odd.",
+    "Most are W.E.I.R.D, short for Western Educated Industrialized Rich Democratic. A LEGAL NOTE in PLOS ONE sets SMART goals and an AIM.",
+    "They are Western Educated Industrialized Rich Democratic, abbreviated as W.E.I.R.D.",
+]
+
+[[case]]
+id = "acronyms-a-spelled-term-that-cannot-be-said-in-full-is-dotted"
+audit = 0
+issue = 1704
+goal = "Where a use of a defined WEIRD cannot be said in full (two long forms, a hyphen before it), it is said with dots; its plural 's' is said as the ending ('W.E.I.R.D's'), not as the letter S (spec decision 15 of #346)."
+blocks = [{ kind = "paragraph", text = "Western Educated Industrialized Rich Democratic (WEIRD) and Wild Extra Iconic Robust Data (WEIRD) differ. WEIRD is odd, the WEIRD's ends, the WEIRDs and non-WEIRD ones too." }]
+expected = ["Western Educated Industrialized Rich Democratic, abbreviated as W.E.I.R.D, and Wild Extra Iconic Robust Data, abbreviated as W.E.I.R.D, differ. W.E.I.R.D is odd, the W.E.I.R.D's ends, the W.E.I.R.D's and non-W.E.I.R.D ones too."]
 
 [[case]]
 id = "units-a-letter-after-a-reference-number-is-no-unit"

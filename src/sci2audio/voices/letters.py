@@ -18,8 +18,10 @@ time.
   are then found in the sentence's sounds, between word boundaries; where espeak-ng said
   them otherwise in the sentence, the word keeps the voice's pace.
 
-Mixed case ("RoBERTa"), single letters, dotted forms ("i.i.d.") and letters with digits
-("GPT-4") are not slowed.
+A dotted form of capitals ("W.E.I.R.D", "U.S.") is slowed like the word: the acronyms step
+writes one to make the voice spell a term it would say as a word (#1704), and both voices
+spell it (measured). Mixed case ("RoBERTa"), single letters, small dotted letters ("i.i.d.")
+and letters with digits ("GPT-4") are not slowed.
 
 It also makes mathematical letters plain ones a voice can say (`plain_letters`, #1087).
 """
@@ -40,6 +42,10 @@ LETTER_SPEED_MAX = 1.0
 
 # two or more letters, all capitals, maybe a plural or possessive "s"
 _CAPITALS = re.compile(r"\A([^\W\d_]{2,}?)(s|['\u2019]s)?\Z")
+# two or more letters with a full stop between them, maybe one after the last, maybe a plural
+# or possessive "s" ("W.E.I.R.D", "U.S.", "W.E.I.R.D's")
+_DOTTED = r"(?:[^\W\d_]\.)+[^\W\d_]\.?(?:s|['\u2019]s)?"
+_DOTTED_WORD = re.compile(rf"\A{_DOTTED}\Z")
 # what does not count when sounds are compared: stress, length, white space, punctuation
 _MARKS = re.compile(r"[\u02c8\u02cc\u02d0\s.,;:!?\u2026\u2014\u2013\-'\"()\u201c\u201d]")
 # a word boundary in espeak-ng's sounds: start, end, white space or punctuation
@@ -88,7 +94,13 @@ def letter_speed(value: Any) -> float:
 
 
 def capitals(word: str) -> str | None:
-    """The letters of an all-capitals word ("GPUs" → "GPU"), else None."""
+    """The letters of an all-capitals word ("GPUs" → "GPU") or of a dotted form of capitals
+    ("W.E.I.R.D's" → "WEIRD"), else None."""
+    if "." in word:
+        if _DOTTED_WORD.match(word) is None:
+            return None
+        letters = "".join(char for char in word.rstrip("s'\u2019.") if char != ".")
+        return letters if letters.isupper() else None
     match = _CAPITALS.match(word)
     if match is None or not match.group(1).isupper():
         return None
@@ -130,7 +142,9 @@ def german_spans(text: str, sounds: str, phonemize: Callable[[str], str]) -> lis
     """Where in `sounds` (part of the sounds of `text`) the voice spells letters;
     `phonemize` gives the voice's sounds of any text."""
     forms: set[str] = set()
-    for word in set(re.findall(r"[^\W\d_]+(?:['\u2019]s)?", text)):
+    for word in set(
+        re.findall(rf"(?<![^\W\d_.]){_DOTTED}(?![^\W\d_])|[^\W\d_]+(?:['\u2019]s)?", text)
+    ):
         letters = capitals(word)
         if letters is None:
             continue

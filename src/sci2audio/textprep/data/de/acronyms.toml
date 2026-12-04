@@ -1,0 +1,22 @@
+# German pronunciation list of the acronyms step (#346, #1704, folds in #296).
+# Written for sci2audio, GPL-3.0-or-later; no entry is copied from another list.
+#
+# It says how an acronym is pronounced, never what it means (D-573): a term the paper does
+# not define is read as printed, and its meaning is never said.
+#
+# [said]     acronyms researchers say as words that the German voice (espeak-ng) spells, each
+#            with the spelling that makes the voice say it as a word. Used wherever the
+#            listed form is said short, defined or not. Empty: the German voice already says
+#            the forms the English list holds as words ("BERT" as "Bert"), measured.
+# [spelled]  forms the German voice says as ordinary words ("WEIRD" as "weird", "UWG" as
+#            "Uwg"). Used only for a term the paper defines: it is said with dots ("U.W.G")
+#            at its bridge and wherever a use cannot be said in full, and in full wherever it
+#            can.
+#
+# Each entry is measured with the voice's own front end, and pinned by a `slow` test
+# (tests/integration/test_voice_acronym_list.py).
+
+[said]
+
+[spelled]
+forms = ["AIM", "SMART", "UWG", "WEIRD"]

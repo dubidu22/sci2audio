@@ -85,6 +85,18 @@ def test_letter_speed_refuses_anything_else(value: object) -> None:
         ("A100", None),
         ("i.i.d.", None),
         ("", None),
+        # a dotted form the acronyms step writes to force letters (#1704), or as printed
+        ("W.E.I.R.D", "WEIRD"),
+        ("W.E.I.R.D.", "WEIRD"),
+        ("W.E.I.R.D's", "WEIRD"),
+        ("A.I.Ms", "AIM"),
+        ("U.S.", "US"),
+        ("Ö.P.N.V", "ÖPNV"),
+        ("W.e.I", None),
+        ("W..E", None),
+        ("W.EI", None),
+        ("A.", None),
+        ("e.g.", None),
     ],
 )
 def test_capitals_are_two_or_more_capital_letters(word: str, letters: str | None) -> None:
@@ -122,6 +134,7 @@ def token(text: str, phonemes: str | None, whitespace: str = " ") -> SimpleNames
 
 
 SPELLINGS = {
+    "WEIRD": "dˌʌbᵊljuˌiˌIˌɑɹdˈi",
     "GPU": "ʤˌipˌijˈu",
     "NASA": "ˌɛnˌAˌɛsˈA",
     "LSTM": "ˌɛlˌɛstˌiˈɛm",
@@ -147,6 +160,22 @@ def test_english_spans_are_the_sounds_of_spelled_tokens() -> None:
     sounds = tokens_to_ps(tokens)
     spans = english_spans(tokens, SPELLINGS.get)
     assert [sounds[a:b] for a, b in spans] == ["ʤˌipˌijˈuz", "ˌɛlˌɛstˌiˈɛm"]
+
+
+def test_english_spans_take_a_dotted_form_as_spelled_letters() -> None:
+    """misaki says "W.E.I.R.D" as its letters, "WEIRD" as the word (measured, #1704): the
+    dotted form is slowed like "NLP", the word is not."""
+    tokens = [
+        token("They", "ðˌA"),
+        token("are", "ɑɹ"),
+        token("W.E.I.R.D's", "dˌʌbᵊljuˌiˌIˈɑɹdˌiz"),
+        token("not", "nˈɑt"),
+        token("WEIRD", "wˈɪɹd", ""),
+        token(".", ".", ""),
+    ]
+    sounds = tokens_to_ps(tokens)
+    spans = english_spans(tokens, SPELLINGS.get)
+    assert [sounds[a:b] for a, b in spans] == ["dˌʌbᵊljuˌiˌIˈɑɹdˌiz"]
 
 
 def test_english_without_capitals_has_no_spans() -> None:
@@ -176,6 +205,20 @@ def test_german_spans_are_spelled_words_found_in_the_sentence() -> None:
     found = [sentence[a:b] for a, b in spans]
     assert found == [sounds("NLP").strip(), sounds("FKZ").strip(), sounds("NLP").strip()]
     assert all(sounds("BERT").strip() not in part for part in found)
+
+
+def test_german_spans_take_a_dotted_form_as_spelled_letters() -> None:
+    """With the real espeak-ng: "W.E.I.R.D" and "U.W.G" are spelled, with a dot between the
+    letters' sounds; "WEIRD" and "UWG" are said as words (measured, #1704)."""
+    from test_voices_german import VOCAB
+
+    sounds = german_sounds(espeak_german(), VOCAB)
+    text = "Die W.E.I.R.D Gruppe nutzt das U.W.G, nicht WEIRD und UWG."
+    sentence = sounds(text)
+    spans = german_spans(text, sentence, sounds)
+    found = [sentence[a:b] for a, b in spans]
+    assert found == [sounds("W.E.I.R.D").strip(), sounds("U.W.G").strip()]
+    assert "." in found[0]
 
 
 def test_german_spans_need_word_boundaries_and_skip_what_is_not_found() -> None:

@@ -8,7 +8,10 @@ mark is), it counts the hearings of each term per scope, a chapter or the audiob
 hearing is a use said in full, a definition (the bridge is the paper's own text and is
 always read), or the long form written out in the text, in either number and any case. The
 first `full_uses` hearings in a scope are said in full; every later use is kept short
-(`Status.KEPT_SHORT`) and read as printed.
+(`Status.KEPT_SHORT`) and read as printed, or as the pronunciation list says it ("BERT" as
+"Bert", #1704): that reading is an edit of its own beside the use kept short. A term of the
+list's [spelled] table, which the voice would say as an ordinary word ("WEIRD"), is never kept
+short: it is said in full wherever it can be (spec decision 15 of #346).
 
 What the script does not read counts as nothing: a chapter not chosen, a block or a stretch
 another step took out or reads otherwise, inline code, and an edit set aside or switched
@@ -25,8 +28,9 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from sci2audio.core import ScriptPiece, Span
-from sci2audio.textprep.acronyms import AcronymStep, Heard, heard
-from sci2audio.textprep.runner import Status, StepRun, inline_code
+from sci2audio.textprep.acronyms import AcronymStep, Heard, heard, said_when_kept_short
+from sci2audio.textprep.runner import Outcome, Status, StepRun, inline_code
+from sci2audio.textprep.wordlists import acronym_list
 
 ACRONYM_SCOPES = ("chapter", "audiobook")  # where hearings are counted
 ACRONYM_FULL_USES = range(1, 6)  # how many hearings in a scope are said in full
@@ -64,23 +68,30 @@ def choose_expansions(
     written = {short: _written(long_forms) for short, long_forms in forms.items()}
     pieces = run.script()
     code = inline_code(document)
+    spelled = acronym_list(document.language).spelled
     kept: set[int] = set()
     counts: dict[str, int] = {}
     for chapter in chapters:
         if scope == "chapter":
             counts = {}
         for _, short, number in _hearings(run, pieces, chapter, found, written, code):
-            if number is not None and counts.get(short, 0) >= full_uses:
+            if number is not None and short not in spelled and counts.get(short, 0) >= full_uses:
                 kept.add(number)
             else:
                 counts[short] = counts.get(short, 0) + 1
     if not kept:
         return run
-    outcomes = tuple(
-        replace(outcome, status=Status.KEPT_SHORT) if number in kept else outcome
-        for number, outcome in enumerate(run.outcomes)
-    )
-    return replace(run, outcomes=outcomes)
+    outcomes: list[Outcome] = []
+    for number, outcome in enumerate(run.outcomes):
+        if number not in kept:
+            outcomes.append(outcome)
+            continue
+        outcomes.append(replace(outcome, status=Status.KEPT_SHORT))
+        edit = outcome.edit
+        short = said_when_kept_short(document.blocks[edit.span.block].text, edit, document.language)
+        if short is not None:
+            outcomes.append(Outcome(short, outcome.category, Status.ACCEPTED))
+    return replace(run, outcomes=tuple(outcomes))
 
 
 def _written(long_forms: set[str]) -> re.Pattern[str]:

@@ -5528,3 +5528,18 @@ goal = "Eine Kurzform aus Buchstaben im Inneren eines Kompositums ('Strafgesetzb
 language = "de"
 blocks = [{ kind = "paragraph", text = "Nach dem Strafgesetzbuch (StGB), dem Telemediengesetz (TMG) und der Datenschutz-Grundverordnung (DSGVO) gilt: StGB, TMG und DSGVO." }]
 expected = ["Nach dem Strafgesetzbuch (StGB), dem Telemediengesetz (TMG) und der Datenschutz-Grundverordnung (DSGVO) gilt: StGB, TMG und DSGVO."]
+
+[[case]]
+id = "de-acronyms-a-defined-term-the-voice-says-as-a-word-is-spelled"
+audit = 0
+issue = 1704
+goal = "Eine definierte Kurzform, die die Stimme als Wort spräche (AIM, UWG, WEIRD, SMART), wird an der Brücke und wo sie nicht ausgeschrieben werden kann mit Punkten gesprochen ('A.I.M'), sonst ausgeschrieben; ein Plural-s bleibt wie in 'PCs'. Ohne Definition wird sie wie gedruckt gelesen (Spezifikation von #346, Entscheidung 15)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Wir nutzen die Allgemeine-Index-Methode (AIM). Die AIM hilft, die Rolle des AIM bleibt, zwei AIMs auch." },
+    { kind = "paragraph", text = "Das UWG und die WEIRD Studie setzen SMART Ziele." },
+]
+expected = [
+    "Wir nutzen die Allgemeine-Index-Methode, kurz A.I.M. Die Allgemeine-Index-Methode hilft, die Rolle des A.I.M bleibt, zwei A.I.Ms auch.",
+    "Das UWG und die WEIRD Studie setzen SMART Ziele.",
+]

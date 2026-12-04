@@ -457,18 +457,21 @@ _PIECES = st.sampled_from([
     "a model (MLP; see below)", "an MLP (Multi-Layer Perceptron)",
     "PLMs (pre-trained language models; Devlin, 2019)", "MLP", "PLMs", "PLM", "MLPs", "an MLP",
     "the MLP's", "the PLMs'", "MLP-based", "(Smith, 2019)", "is", "The", "and", ".", ",", ":",
-    "(", ")", "e.g.", "5 km", "\n",
+    "(", ")", "e.g.", "5 km", "\n", "BERT", "BERTs", "a BERT", "BERT's", "non-WEIRD",
+    "Western Educated Industrialized Rich Democratic (WEIRD)", "WEIRD", "WEIRDs", "a WEIRD",
 ])  # fmt: skip
 _GERMAN_PIECES = st.sampled_from([
     "die Transport-Layer-Security (TLS)", "TLS (Transport-Layer-Security)",
     "Domain-Name-System (DNS)", "Content-Distribution-Networks (CDNs)", "TLS", "DNS", "CDNs",
     "des DNS", "wegen TLS", "TLS-Verbindung", "(Müller, 2019)", "ist", "Die", "und", ".", ",",
-    "(", ")", "z. B.", "5 km", "\n",
+    "(", ")", "z. B.", "5 km", "\n", "Allgemeine-Index-Methode (AIM)", "AIM", "AIMs", "des AIM",
+    "UWG",
 ])  # fmt: skip
 _GAPS = st.sampled_from([" ", " ", "", "\n"])
 _EDITED = {
     "(MLP)", "(PLMs)", "(RNNGs)", "(RNNGs", "(MLP", ")", "(", "MLP", "PLMs", "PLM", "MLPs",
-    "an MLP", "MLP-", "(TLS)", "(DNS)", "(CDNs)", "TLS", "DNS",
+    "an MLP", "MLP-", "(TLS)", "(DNS)", "(CDNs)", "TLS", "DNS", "BERT", "BERTs", "(WEIRD)",
+    "(WEIRD", "WEIRD", "WEIRDs", "a WEIRD", "WEIRD-", "(AIM)", "(AIM", "AIM", "AIMs",
 }  # fmt: skip
 
 
