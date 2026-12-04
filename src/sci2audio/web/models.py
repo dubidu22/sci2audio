@@ -402,11 +402,11 @@ class CaptureTextIn(Strict):
 
 class CaptureOut(BaseModel):
     id: str = Field(description="16 hex digits")
-    type: Literal["mark", "note", "quote"] = Field(description="what was captured")
+    type: Literal["mark", "note", "quote", "card"] = Field(description="what was captured")
     created: str = Field(description="when it was set, UTC")
     changed: str = Field(description="when it last changed, UTC")
     sentence: str = Field(description="the sentence as printed when it was captured")
-    text: str = Field(description='a note\'s text ("" for a mark and a quote)')
+    text: str = Field(description="a note's text or a card's back (\"\" for a mark and a quote)")
     chunk: int | None = Field(
         description="the first chunk of its sentence in this audiobook, or null"
     )
@@ -433,12 +433,14 @@ class CaptureRecord(Strict):
     removal answers, so the Captures page can hold it and Restore it later (#704). Nothing
     removed is kept on disk; the page keeps it until it is left."""
 
-    type: Literal["mark", "note", "quote"] = Field(description="what was captured")
+    type: Literal["mark", "note", "quote", "card"] = Field(description="what was captured")
     created: str = Field(max_length=40, description="when it was set, UTC")
     changed: str = Field(max_length=40, description="when it last changed, UTC")
     anchor: AnchorRecord = Field(description="the sentence, as stored")
     text: str = Field(
-        max_length=4000, pattern=r"^[^\x00]*$", description='a note\'s text ("" for others)'
+        max_length=4000,
+        pattern=r"^[^\x00]*$",
+        description="a note's text or a card's back (\"\" for others)",
     )
     at: int = Field(
         ge=0, le=6000, strict=True, description="its place in the file's order (0 is first)"
@@ -469,7 +471,7 @@ class CaptureExportIn(Strict):
         pattern=r"^[^\x00]*$",
         description="the folder to save into, a full path; it must exist",
     )
-    type: Literal["all", "note", "quote", "mark"] = Field(
+    type: Literal["all", "note", "quote", "card", "mark"] = Field(
         default="all", description="the page's type filter"
     )
     document: str = Field(
@@ -494,7 +496,7 @@ class CaptureSaveAsIn(Strict):
     format: Literal["md", "ris", "csv"] = Field(
         description="md: Markdown (Obsidian); ris: RIS (Zotero); csv: the table of captures"
     )
-    type: Literal["all", "note", "quote", "mark"] = Field(
+    type: Literal["all", "note", "quote", "card", "mark"] = Field(
         default="all", description="the page's type filter"
     )
     document: str = Field(

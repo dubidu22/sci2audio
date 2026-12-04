@@ -8,7 +8,7 @@ type and document as the page's filters are. A document's title is the Library's
 captures are put in reading order by where their sentence is found in the document now,
 with the finder the pages place captures with, so a sentence the layout has moved is
 still in its place; those not found follow in the order they were captured, and have no
-page. On one sentence the dock's order holds (note, quote, mark), as on the page.
+page. On one sentence the dock's order holds (note, quote, card, mark), as on the page.
 
 A document whose captures file can't be read has nothing that could be saved; the page
 names it, and it is left out here and left as it is.
@@ -33,7 +33,7 @@ from sci2audio.web.i18n import Strings
 from sci2audio.web.library import read_about
 from sci2audio.web.state import ServerState
 
-KINDS = ("note", "quote", "mark")  # the dock's order (ADR-008 2.2 B)
+KINDS = ("note", "quote", "card", "mark")  # the dock's order (ADR-008 2.2 B, #702)
 
 
 def labels(s: Strings) -> ExportLabels:
@@ -42,6 +42,7 @@ def labels(s: Strings) -> ExportLabels:
         mark=s("capture.mark"),
         note=s("capture.note"),
         quote=s("capture.quote"),
+        card=s("capture.card"),
         page=s("export.page"),
     )
 

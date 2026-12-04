@@ -155,8 +155,10 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: false
-      - name: The run-time environment with the window and PyInstaller
-        run: uv sync --locked --no-dev --extra window --group installer
+      # what PyInstaller freezes is what this environment holds: the ai extra puts the AI
+      # chooser's client library into the installers (#1677)
+      - name: The run-time environment with the window, the AI chooser's client and PyInstaller
+        run: uv sync --locked --no-dev --extra window --extra ai --group installer
       - name: The installer tools, checked against their pins
         id: tools
         run: |

@@ -374,7 +374,24 @@ def test_the_links_step_alone_asks_the_abbreviations_step_past_the_readings() ->
     assert callers == ["links.py"]
     asks = readings.dependencies()
     assert asks["abbreviations"] == ()
-    assert "abbreviations" in asks["statistics"]
+    assert readings.BEFORE_CITATIONS in asks["statistics"]
+
+
+def test_the_citation_rules_hear_the_abbreviations_with_the_citations_still_there() -> None:
+    """#405: an abbreviation before a removed citation is read as before what follows the
+    citation, so the step's readings ask where citations go; where they go is decided with
+    the readings that leave every citation in the text, which the statistics step asks too,
+    as the citation guess asks it."""
+    text = "Zwischen S. [12] 2021) und ca. 5 kg."
+    full = readings_of("abbreviations", text, "de")
+    before = readings_of(readings.BEFORE_CITATIONS, text, "de")
+    assert [(r.start, r.end, r.words) for r in full] == [(9, 11, "Seite"), (27, 30, "zirka")]
+    assert [(r.start, r.end, r.words) for r in before] == [(27, 30, "zirka")]
+    asked = readings.questions()
+    assert "citation guess" in asked["abbreviations"]
+    assert asked[readings.BEFORE_CITATIONS] == ()
+    assert readings.BEFORE_CITATIONS in asked["citation guess"]
+    assert "abbreviations" not in (*asked["citation guess"], *asked["statistics"])
 
 
 # ---- the numbers step's readings and words (#1114) --------------------------------------

@@ -2089,7 +2089,7 @@ def _captures_data(
 
 # --- the Captures page (#398, ADR-008) ---------------------------------------------------
 
-CAPTURE_KINDS = ("note", "quote", "mark")  # the dock's order (ADR-008 2.2 B)
+CAPTURE_KINDS = ("note", "quote", "card", "mark")  # the dock's order (ADR-008 2.2 B, #702)
 
 
 @router.get("/captures", response_class=HTMLResponse)

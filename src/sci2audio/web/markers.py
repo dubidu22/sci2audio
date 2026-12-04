@@ -24,7 +24,7 @@ from sci2audio.core import CaptureType
 
 
 def count_captures(work: Path, document_id: str) -> dict[str, Any]:
-    """The document's captures by type (`note`, `quote`, `mark`), for the removal box
+    """The document's captures by type (`note`, `quote`, `card`, `mark`), for the removal box
     (ADR-008 2.1 item 4, #396), counted as the box is drawn: from `captures.json`, or,
     while there is none, the v1.3 markers as the carry-over (#475) would make them, with
     nothing written. `unread` names the file that is there but can't be used (`captures`

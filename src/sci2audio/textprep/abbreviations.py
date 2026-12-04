@@ -21,6 +21,10 @@ an abbreviation is any upper-case letter ("Dr. Özdemir"). An abbreviation that 
 sentence and stands at the end of the block or before a capital letter keeps its full stop as
 printed, so the sentence still ends there (D-234). Furniture and placeholder blocks are claimed
 whole by other steps and skipped.
+
+An abbreviation right before a link or a citation that its step removes is judged before
+what follows the removal, as a second run reads it: "Kap. https://x.org/a (ebd.)" is
+"Kapitel (ebenda)" (#253), "S. [12] 2021" is "Seite 2021" (#405).
 """
 
 from __future__ import annotations
@@ -32,7 +36,7 @@ from functools import cache
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
 from sci2audio.textprep.links import find_links, link_removals
-from sci2audio.textprep.readings import Reading, second_run
+from sci2audio.textprep.readings import Reading, Unread, second_run, unread_in
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.wordlists import Abbreviation, abbreviations
 
@@ -124,6 +128,11 @@ class AbbreviationStep(TextStep):
                             and (after := removals.past(match.end())) is not None
                             and _place_fits(text, after, entry, any_capital)
                         )
+                        or (
+                            removals is not None
+                            and (rest := removals.without_citation(match.end())) is not None
+                            and _place_fits(rest, 0, entry, any_capital)
+                        )
                     )
                 ),
                 None,
@@ -161,21 +170,40 @@ class AbbreviationStep(TextStep):
 def find_readings(text: str, language: str) -> list[Reading]:
     """The step's readings in `text`, one per edit it makes there, in text order: the rules
     the step's edits and every other step's questions both come from (#1112). The text is
-    read as a paragraph's, past what the links step removes from it."""
+    read as a paragraph's, past what the links step and the citations step remove from it."""
     return [
         Reading(e.span.start, e.span.end, e.replacement or "", AbbreviationStep.category)
         for e in _found(0, text, language, BlockKind.PARAGRAPH, "")
     ]
 
 
-def _found(index: int, text: str, language: str, kind: BlockKind, label: str) -> Iterator[Edit]:
+def find_readings_before_citations(text: str, language: str) -> list[Reading]:
+    """`find_readings` with every citation still in the text: what the citations step's
+    rules and the statistics step's, which those rules ask, hear of this step. Where
+    citations go is decided with these readings (whether a full stop before one is an
+    abbreviation's, #227), so they cannot wait for that decision (#405)."""
+    return [
+        Reading(e.span.start, e.span.end, e.replacement or "", AbbreviationStep.category)
+        for e in _found(0, text, language, BlockKind.PARAGRAPH, "", past_citations=False)
+    ]
+
+
+def _found(
+    index: int,
+    text: str,
+    language: str,
+    kind: BlockKind,
+    label: str,
+    *,
+    past_citations: bool = True,
+) -> Iterator[Edit]:
     """The step's one finder: its edits in one block's text."""
     entries = abbreviations(language)
     if not entries:
         return iter(())
     pattern, by_form = _compiled(entries)
     any_capital = language.split("-", 1)[0].lower() != "en"
-    removals = _Removals(text, kind, label, language)
+    removals = _Removals(text, kind, label, language, past_citations)
     return AbbreviationStep()._edits(index, text, pattern, by_form, any_capital, removals)
 
 
@@ -202,18 +230,22 @@ _AROUND = 96  # more than any form and the look back of `_after_name`
 
 
 class _Removals:
-    """Where the links step removes text in a block, found once and only when asked: an
-    abbreviation before a removed link reads as it does before what follows the link ("Kap.
-    https://x.org/a (ebd.)" is "Kapitel (ebenda)", as a second run, without the link, reads
-    it; #253)."""
+    """Where the links step and the citations step remove text in a block, found once and
+    only when asked: an abbreviation before a removed link reads as it does before what
+    follows the link ("Kap. https://x.org/a (ebd.)" is "Kapitel (ebenda)", as a second run,
+    without the link, reads it; #253), and so does one before a removed citation ("S. [12]
+    2021" is "Seite 2021", #405). With `citations` False only the links are looked at."""
 
-    def __init__(self, text: str, kind: BlockKind, label: str, language: str) -> None:
+    def __init__(
+        self, text: str, kind: BlockKind, label: str, language: str, citations: bool = True
+    ) -> None:
         self._text = text
         self._kind = kind
         self._label = label
         self._language = language
         self._spans: list[tuple[int, int]] | None = None
         self._starts: list[int] = []
+        self._citations: tuple[tuple[int, int], ...] | None = None if citations else ()
 
     def past(self, end: int) -> int | None:
         """The end of the removal that starts right after `end`, white space between. The
@@ -239,6 +271,33 @@ class _Removals:
             if start <= position < stop:
                 return stop
         return None
+
+    def without_citation(self, end: int) -> str | None:
+        """What follows `end` once the citation that starts right after it is gone, white
+        space between, and the citations after that one: the text a second run judges the
+        abbreviation before, as far as any rule reads on. A removal may take the space
+        before the bracket or the one after it, so the place is judged on what is left of
+        both."""
+        text = self._text
+        position = end
+        while position < len(text) and text[position] in " \t\u00a0":
+            position += 1
+        if text[position : position + 1] not in ("(", "[") or self._citations == ():
+            return None
+        if self._citations is None:
+            # the citations step's rules run only once a bracket stands here
+            language = self._language.split("-", 1)[0].lower()
+            self._citations = unread_in(Unread.CITATION_GUESS, text, language)
+        at = bisect_left(self._citations, (end, end))
+        if at == len(self._citations) or not self._citations[at][0] <= position:
+            return None
+        rest, read_to = "", end
+        for start, stop in self._citations[at:]:
+            if start - read_to + len(rest) > _AROUND:
+                break
+            rest += text[read_to:start]
+            read_to = stop
+        return rest + text[read_to : read_to + _AROUND]
 
 
 _LEAD = 48  # an opener and lead words the links step removes before a link, at most

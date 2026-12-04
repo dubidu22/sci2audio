@@ -122,6 +122,8 @@ _FOUR_DIGITS = re.compile(
 _DOUBT = "year-or-count"
 _YEAR, _COUNT = "a", "b"
 _YEAR_OPTION = Option(_YEAR, "a year")
+# on German text, where the year is the reading in words and the count stays (#1676)
+_COUNT_OPTION = Option(_COUNT, "a count, read as printed")
 _DOUBT_QUESTION = "Is this number a year, or a count of what follows it?"
 _AFTER_OPERATOR = re.compile(r"[=<>\u2264\u2265\u2248~]\s*\Z")
 # a sign after the number that the statistics step reads "equals", or that word as a second
@@ -383,7 +385,7 @@ class NumbersStep(TextStep):
             ) -> list[Candidate]:
                 def base(read: str) -> list[Candidate]:  # German rules: numbers_de.py
                     if german:
-                        return find_numbers_de(read)
+                        return find_numbers_de(read, forced=forced, spots=spots)
                     return find_numbers(read, context.language, forced=forced, spots=spots)
 
                 found = _placed(view, base, self.id)
@@ -395,7 +397,7 @@ class NumbersStep(TextStep):
             spots: dict[tuple[int, int], bool] = {}
             found = made(None, spots)
             if spots:
-                found, unsure = self._with_doubts(view, spots, found, made, context)
+                found, unsure = self._with_doubts(view, spots, found, made, context, german)
                 doubts += unsure
             edits += to_edits(index, found, self.id)
         return Findings(edits, tuple(doubts))
@@ -407,28 +409,35 @@ class NumbersStep(TextStep):
         found: list[Candidate],
         made: Callable[[Mapping[tuple[int, int], bool]], list[Candidate]],
         context: StepContext,
+        german: bool,
     ) -> tuple[list[Candidate], list[Doubt]]:
         """A block's candidates under the context's choices, and its doubts: one for each
-        number of `spots` (its place in the text read: whether the rule counts it) whose
-        count is among the block's edits when every such number is counted and that no edit
-        touches when each is a year; `found` are the rule's own candidates and `made` those
-        with numbers forced to a count (True) or a year (False).
+        number of `spots` (its place in the text read: whether the rule counts it) that one
+        reading edits and the other leaves as printed. English edits a count ("2,019") and
+        leaves a year, German edits a year ("19 hundert 87") and leaves a count: the number
+        is a doubt where that edit is among the block's edits when every such number is read
+        so and no edit touches it when each is read the other way. `found` are the rule's own
+        candidates and `made` those with numbers forced to a count (True) or a year (False).
 
-        Where the two readings differ in anything but those counts (another rule's edit
-        gives way to a count), the block raises no doubt and the rule decides: no edit
-        outside a doubt's span may hang on its choice."""
+        Where the two readings differ in anything but those edits (another rule's edit
+        gives way to one), the block raises no doubt and the rule decides: no edit outside a
+        doubt's span may hang on its choice."""
         years = made(dict.fromkeys(spots, False))
         counts = made(dict.fromkeys(spots, True))
+        edited, printed = (years, counts) if german else (counts, years)
         unsure: dict[tuple[int, int], tuple[Doubt, Candidate]] = {}
-        as_counts = {c.start: c for c in counts}
-        as_years = {c.start for c in years}
+        as_edited = {c.start: c for c in edited}
+        as_printed = {c.start for c in printed}
         for at, counted in spots.items():
             start, end = view.printed_span(*at)
-            said = as_counts.get(start)
-            if said is None or said.end != end or start in as_years:
-                continue  # another rule reads the number, or its count is cut in pieces
+            said = as_edited.get(start)
+            if said is None or said.end != end or start in as_printed:
+                continue  # another rule reads the number, or its reading is cut in pieces
             span = Span(view.index, start, end)
-            options = (_YEAR_OPTION, Option(_COUNT, f'a count, read as "{said.replacement}"'))
+            if german:
+                options = (Option(_YEAR, f'a year, read as "{said.replacement}"'), _COUNT_OPTION)
+            else:
+                options = (_YEAR_OPTION, Option(_COUNT, f'a count, read as "{said.replacement}"'))
             rule = _COUNT if counted else _YEAR
             doubt = Doubt(
                 doubt_id(self.id, _DOUBT, span),
@@ -441,8 +450,8 @@ class NumbersStep(TextStep):
             )
             unsure[at] = (doubt, said)
         apart = {c for _, c in unsure.values()}
-        rest = [c for c in counts if c not in apart]
-        if len(rest) != len(years) or set(rest) != set(years):
+        rest = [c for c in edited if c not in apart]
+        if len(rest) != len(printed) or set(rest) != set(printed):
             return found, []
         forced = {
             at: option == _COUNT
