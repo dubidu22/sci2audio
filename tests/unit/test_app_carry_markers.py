@@ -473,6 +473,7 @@ def test_peeking_at_v1_markers_shows_what_the_carry_over_makes_and_writes_nothin
         CaptureType.NOTE: 1,
         CaptureType.QUOTE: 0,
         CaptureType.MARK: 2,
+        CaptureType.CARD: 0,
     }
     assert _folder(work) == before
     assert not (work / CAPTURES).exists()

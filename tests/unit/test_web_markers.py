@@ -135,12 +135,24 @@ def test_the_file_holds_every_field_as_v13_wrote_it(work: Path) -> None:
         "note": "Check the second cohort.\nLine two: ✓",
     }
     assert read_markers(work, DOC) == [marker]
-    assert count_captures(work, DOC) == {"note": 1, "quote": 0, "mark": 0, "unread": None}
+    assert count_captures(work, DOC) == {
+        "note": 1,
+        "quote": 0,
+        "card": 0,
+        "mark": 0,
+        "unread": None,
+    }
 
 
 def test_no_file_is_no_markers_and_is_not_made_by_reading(work: Path) -> None:
     assert read_markers(work, DOC) == []
-    assert count_captures(work, DOC) == {"note": 0, "quote": 0, "mark": 0, "unread": None}
+    assert count_captures(work, DOC) == {
+        "note": 0,
+        "quote": 0,
+        "card": 0,
+        "mark": 0,
+        "unread": None,
+    }
     assert not (work / MARKERS).exists()
 
 
@@ -255,7 +267,13 @@ def test_markers_the_carry_over_refuses_count_as_unread_as_a_load_finds_them(
     assert len(read_markers(work, DOC)) == 1  # v1.3 reads it
     with pytest.raises(MarkersNotCarried):
         peek_captures(work, DOC)
-    assert count_captures(work, DOC) == {"note": 0, "quote": 0, "mark": 0, "unread": "markers"}
+    assert count_captures(work, DOC) == {
+        "note": 0,
+        "quote": 0,
+        "card": 0,
+        "mark": 0,
+        "unread": "markers",
+    }
     assert (work / MARKERS).read_bytes() == raw
     assert sorted(p.name for p in work.iterdir()) == [MARKERS]
 
@@ -275,7 +293,13 @@ def test_a_file_that_cant_be_read_at_all_is_named_in_the_count(
         return real(self)
 
     monkeypatch.setattr(Path, "read_bytes", read_bytes)
-    assert count_captures(work, DOC) == {"note": 0, "quote": 0, "mark": 0, "unread": named}
+    assert count_captures(work, DOC) == {
+        "note": 0,
+        "quote": 0,
+        "card": 0,
+        "mark": 0,
+        "unread": named,
+    }
 
 
 def test_only_the_carry_over_reads_the_markers_file(

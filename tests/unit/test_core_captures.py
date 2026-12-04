@@ -44,11 +44,20 @@ NOTE = Capture(
     "Check the appendix: were naps\nreally left out?",
 )
 QUOTE = Capture("00000000000000c3", CaptureType.QUOTE, TIME, TIME, ANCHOR)
+CARD = Capture(
+    "00000000000000d4",
+    CaptureType.CARD,
+    TIME,
+    TIME,
+    ANCHOR,
+    "By how much did sleep loss lower recall?\n12 %, in the α-group.",
+)
 FILE = CaptureFile(DOC, (MARK, NOTE, QUOTE))
+WITH_CARD = CaptureFile(DOC, (MARK, NOTE, QUOTE, CARD))
 
 
-def test_the_three_types_are_mark_note_and_quote() -> None:
-    assert [t.value for t in CaptureType] == ["mark", "note", "quote"]
+def test_the_four_types_are_mark_note_quote_and_card() -> None:
+    assert [t.value for t in CaptureType] == ["mark", "note", "quote", "card"]
 
 
 def test_the_json_form_golden_file(snapshot: SnapshotAssertion) -> None:
@@ -64,6 +73,68 @@ def test_the_json_form_golden_file(snapshot: SnapshotAssertion) -> None:
     assert captures_from_data(forms["three types"]) == FILE
     assert captures_from_data(forms["carried over from markers.json"]) == carried
     assert captures_from_data(forms["no capture"]) == CaptureFile(DOC)
+
+
+def test_a_file_with_a_card_golden_file(snapshot: SnapshotAssertion) -> None:
+    """#1690: the form of a file that holds a card, version 2; the card's front is its
+    anchor's sentence as printed, its back the person's text in `text`."""
+    form = captures_to_data(WITH_CARD)
+    assert form == snapshot
+    assert captures_from_data(form) == WITH_CARD
+    assert form["captures"][3]["anchor"]["text"] == SENTENCE  # the front, never edited (D-57)
+
+
+def test_the_file_is_version_2_only_while_it_holds_a_card() -> None:
+    """Every v1.5 file is written as it was: version 1, byte for byte the same data."""
+    assert captures_to_data(FILE)["version"] == 1
+    assert captures_to_data(CaptureFile(DOC))["version"] == 1
+    with_card = captures_to_data(WITH_CARD)
+    assert with_card["version"] == 2
+    assert list(with_card) == ["format", "version", "document", "captures"]
+    without = CaptureFile(DOC, WITH_CARD.captures[:3])  # the card removed again
+    assert captures_to_data(without) == captures_to_data(FILE)
+
+
+def test_a_version_2_file_without_a_card_reads_and_is_written_back_as_version_1() -> None:
+    data = _changed(("version",), 2)
+    assert captures_from_data(data) == FILE
+    assert captures_to_data(captures_from_data(data))["version"] == 1
+
+
+def test_a_version_1_file_holds_no_card() -> None:
+    data = captures_to_data(WITH_CARD)
+    data["version"] = 1
+    with pytest.raises(CaptureFormatError, match="version 1 file holds no card"):
+        captures_from_data(data)
+
+
+@pytest.mark.parametrize("version", [0, 3, -1, 2.0, "2", True, None])
+def test_an_unknown_version_is_refused(version: object) -> None:
+    for file in (FILE, WITH_CARD):
+        data = captures_to_data(file)
+        data["version"] = version
+        with pytest.raises(CaptureFormatError, match="this version reads 1 and 2"):
+            captures_from_data(data)
+
+
+@pytest.mark.parametrize("back", ["", " ", "\n\t ", "x" * (TEXT_LIMIT + 1), "a NUL\x00", "\ud800"])
+def test_a_card_without_a_back_or_with_one_the_file_cannot_hold_is_refused(back: str) -> None:
+    with pytest.raises(CaptureFormatError, match=r"\w"):
+        replace(CARD, text=back)
+    data = captures_to_data(WITH_CARD)
+    data["captures"][3]["text"] = back
+    with pytest.raises(CaptureFormatError, match=r"\w"):
+        captures_from_data(data)
+
+
+def test_a_card_without_a_back_says_so() -> None:
+    with pytest.raises(CaptureFormatError, match="a card holds its back"):
+        Capture("00000000000000d4", CaptureType.CARD, TIME, TIME, ANCHOR)
+
+
+def test_a_cards_back_holds_up_to_the_limit() -> None:
+    assert len(replace(CARD, text="x" * TEXT_LIMIT).text) == TEXT_LIMIT
+    assert replace(CARD, text="x").text == "x"
 
 
 def test_the_json_form_keeps_a_fixed_key_order_and_no_time_of_the_audiobook() -> None:
@@ -97,12 +168,15 @@ def test_counts_by_type_name_every_type() -> None:
         CaptureType.MARK: 0,
         CaptureType.NOTE: 0,
         CaptureType.QUOTE: 0,
+        CaptureType.CARD: 0,
     }
     assert CaptureFile(DOC, (MARK, NOTE, replace(QUOTE, id="00000000000000d4"))).count() == {
         CaptureType.MARK: 1,
         CaptureType.NOTE: 1,
         CaptureType.QUOTE: 1,
+        CaptureType.CARD: 0,
     }
+    assert WITH_CARD.count()[CaptureType.CARD] == 1
 
 
 # ---- what is refused -------------------------------------------------------------------------
@@ -126,7 +200,7 @@ def _changed(path: tuple[Any, ...], value: object) -> dict[str, Any]:
     ("path", "value"),
     [
         (("format",), "sci2audio-web-markers"),
-        (("version",), 2),
+        (("version",), 3),
         (("version",), True),
         (("version",), "1"),
         (("document",), 7),
@@ -232,6 +306,8 @@ _anchors = st.builds(
 def _captures(draw: st.DrawFn) -> Capture:
     kind = draw(st.sampled_from(CaptureType))
     text = draw(_texts) if kind is CaptureType.NOTE else ""
+    if kind is CaptureType.CARD:  # a card always has a back
+        text = draw(_texts.filter(lambda back: bool(back.strip())))
     return Capture(
         draw(st.text("0123456789abcdef", min_size=16, max_size=16)),
         kind,

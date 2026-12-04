@@ -1145,7 +1145,7 @@ def captures_file(
     state: State,
     lookup: Lookup,
     format: Annotated[Literal["md", "ris", "csv"], Query()],
-    type: Annotated[Literal["all", "note", "quote", "mark"], Query()] = "all",
+    type: Annotated[Literal["all", "note", "quote", "card", "mark"], Query()] = "all",
     document: Annotated[str, Query(max_length=200)] = "",
 ) -> Response:
     """Save as… without an app window (#1049): the bytes the folder export writes, as a
@@ -1169,7 +1169,7 @@ def captures_markdown(
     request: Request,
     state: State,
     lookup: Lookup,
-    type: Annotated[Literal["all", "note", "quote", "mark"], Query()] = "all",
+    type: Annotated[Literal["all", "note", "quote", "card", "mark"], Query()] = "all",
     document: Annotated[str, Query(max_length=200)] = "",
 ) -> models.CaptureTextOut:
     """What the Markdown file of the same filters holds (#1048): the page writes it to the

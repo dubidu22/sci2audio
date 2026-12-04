@@ -1,4 +1,4 @@
-"""The server's store of captures (#397, ADR-008 2.1): marks, notes and quotes set at a
+"""The server's store of captures (#397, ADR-008 2.1): marks, notes, quotes and cards set at a
 sentence while listening, kept in the document's `captures.json` through `app.captures`.
 
 Every change is one read, one change and one atomic write under a lock per working folder
@@ -84,7 +84,8 @@ class CapturesTooLarge(CaptureLimit):
 
 
 class TextRefused(CaptureError):
-    """A note's text the file can't hold, or text on a mark or a quote."""
+    """A note's text or a card's back the file can't hold, text on a mark or a quote, or
+    a card without a back."""
 
     kind = "invalid"
 
@@ -352,12 +353,12 @@ def _put(captures: list[Capture], capture: Capture, at: int) -> list[Capture]:
 
 
 def _check_text(kind: CaptureType, text: str) -> None:
-    if kind is not CaptureType.NOTE:
+    if kind not in (CaptureType.NOTE, CaptureType.CARD):
         if text:
             raise TextRefused(f"a {kind} holds no text; only a note does")
         return
     if not text.strip():
-        raise TextRefused("a note holds text; an empty note is removed instead")
+        raise TextRefused(f"a {kind} holds text; an empty {kind} is removed instead")
     problem = text_problem(text)
     if problem:
         raise TextRefused(problem)
