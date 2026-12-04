@@ -32,6 +32,9 @@ formulas = [
   { display = true, text = '\bar{x} = \frac{1}{n} \sum_{i=1}^{n} x_i' },
 ]
 
+# The note explains no abbreviation.
+abbreviation = []
+
 [[verbatim]]
 where = "plain"  # runs over a soft line break in the source
 text = "Spoken text runs at about 150 words per minute, so a 6,000-word paper takes 40 minutes."

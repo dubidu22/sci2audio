@@ -68,3 +68,23 @@ text = "This is particularly true in the field of radiation oncology, where the 
 where = "page-break"
 page = 1
 text = "These solutions can be broadly categorised in two areas: data extraction/conversion of proprietary formats from a variety of radiotherapy systems, and manipulation of standard radiotherapy data to perform quality assurance (QA) tasks that are otherwise time-consuming or lack commercial solutions with the desired flexibility or true function."
+
+# Abbreviations the paper explains (README.md): the short form as printed where it is
+# explained, the words it stands for as printed there, and the page of the first such place.
+# Not listed: "CC BY 4.0" in the sidebar, which is not read; CT, EPID, VMAT and MLC, never
+# written out.
+[[abbreviation]]
+short = "QA"
+long = "quality assurance"
+page = 2
+
+[[abbreviation]]
+short = "DTA"
+long = "distance to agreement"
+page = 2
+
+# An organisation's name; never used again.
+[[abbreviation]]
+short = "ESTRO"
+long = "European Society for Radiotherapy and Oncology"
+page = 2

@@ -127,7 +127,8 @@ def _sample_documents() -> tuple[Document, ...]:
             "Data are at https://doi.org/10.1000/xyz123 and www.example.org/data.\n"
             "Contact: j.doe@uni-example.edu. In total n = 35 (p < .05, 95% CI [1.2, 3.4]);\n"
             "3.5 mg/kg at 37 °C, approx. 1,234 participants (± 12%) vs. 980 aged ≥ 18.\n"
-            "Their input/output was logged.",
+            "Their input/output was logged by a Data Logging Unit (DLU), and the DLU ran all\n"
+            "day.",
         ),
         Block(BlockKind.FOOTNOTE, "1 See the appendix.", label="1"),
         (BlockKind.TABLE, "Group n Mean\nA 12 3.4\nB 15 2.9"),
@@ -249,8 +250,9 @@ def _sample_documents() -> tuple[Document, ...]:
 
 
 # documents every step is checked on: every block kind and furniture role, empty blocks,
-# scientific notation, English, British English and German, a title block, hidden text, a
-# figure's alt text and placeholders whose printed text a step cleans
+# scientific notation, a term the paper defines (#1701), English, British English and
+# German, a title block, hidden text, a figure's alt text and placeholders whose printed text
+# a step cleans
 SAMPLE_DOCUMENTS: tuple[Document, ...] = _sample_documents()
 
 

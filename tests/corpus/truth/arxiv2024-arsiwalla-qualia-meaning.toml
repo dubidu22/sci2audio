@@ -139,3 +139,13 @@ text = "In our case here, the collections of objects in both, ObjP and ObjM are 
 where = "plain"
 page = 18
 text = "This work posits that subjectively attributed meaning is ubiquitous in conscious experiences."
+
+# Abbreviations the paper explains (README.md): the short form as printed where it is
+# explained, the words it stands for as printed there, and the page of the first such place.
+# Not listed: the letters of the diagrams (ObjP, RelM, AP, ...); the conference names of the
+# reference list.
+# Explained and never used again.
+[[abbreviation]]
+short = "AGI"
+long = "Artificial General Intelligence"
+page = 17

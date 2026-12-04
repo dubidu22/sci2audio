@@ -180,6 +180,13 @@
         'set_aside': 0,
         'switched_off': 0,
       }),
+      'acronyms': dict({
+        'applied': 5,
+        'label': 'Acronyms',
+        'not_spoken': 0,
+        'set_aside': 0,
+        'switched_off': 0,
+      }),
       'characters': dict({
         'applied': 80,
         'label': 'Characters and hyphenation',
@@ -2014,6 +2021,89 @@
         'start': 196,
         'status': 'accepted',
         'step': 'abbreviations',
+      }),
+      dict({
+        'block': 6,
+        'category': 'acronyms',
+        'chapter': 2,
+        'end': 250,
+        'kind': 'replace',
+        'original': '''
+          
+          (VPE)
+        ''',
+        'page': 1,
+        'printed_page': '39',
+        'reason': 'the definition "(VPE)" is read ", abbreviated as VPE"',
+        'said': ', abbreviated as VPE',
+        'spoken': True,
+        'start': 244,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 29,
+        'category': 'acronyms',
+        'chapter': 3,
+        'end': 519,
+        'kind': 'replace',
+        'original': 'VPE',
+        'page': 2,
+        'printed_page': '40',
+        'reason': '"VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis"',
+        'said': 'Verb Phrase Ellipsis',
+        'spoken': True,
+        'start': 516,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 35,
+        'category': 'acronyms',
+        'chapter': 4,
+        'end': 342,
+        'kind': 'replace',
+        'original': 'VPE',
+        'page': 3,
+        'printed_page': '41',
+        'reason': '"VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis"',
+        'said': 'Verb Phrase Ellipsis',
+        'spoken': True,
+        'start': 339,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 35,
+        'category': 'acronyms',
+        'chapter': 4,
+        'end': 434,
+        'kind': 'replace',
+        'original': 'VPE',
+        'page': 3,
+        'printed_page': '41',
+        'reason': '"VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis"',
+        'said': 'Verb Phrase Ellipsis',
+        'spoken': True,
+        'start': 431,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 35,
+        'category': 'acronyms',
+        'chapter': 4,
+        'end': 472,
+        'kind': 'replace',
+        'original': 'VPE',
+        'page': 3,
+        'printed_page': '41',
+        'reason': '"VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis"',
+        'said': 'Verb Phrase Ellipsis',
+        'spoken': True,
+        'start': 469,
+        'status': 'accepted',
+        'step': 'acronyms',
       }),
       dict({
         'block': 10,
@@ -3995,6 +4085,7 @@
   | Code blocks | 0 | 0 | 0 | 0 |
   | Reference list | 0 | 17 | 0 | 0 |
   | Abbreviations | 10 | 0 | 0 | 0 |
+  | Acronyms | 5 | 0 | 0 | 0 |
   | Numbers, symbols, units and statistics | 0 | 0 | 12 | 0 |
   
   ## Page furniture (12)
@@ -4197,6 +4288,14 @@
   - page 9 (printed 47), chapter 13, applied: “e.g.” → read as “for example”. Reason: abbreviation "e.g." read as "for example". Step: abbreviations.
   - page 9 (printed 47), chapter 13, applied: “e.g.” → read as “for example”. Reason: abbreviation "e.g." read as "for example". Step: abbreviations.
   
+  ## Acronyms (5)
+  
+  - page 1 (printed 39), chapter 3, applied: “(VPE)” → read as “, abbreviated as VPE”. Reason: the definition "(VPE)" is read ", abbreviated as VPE". Step: acronyms.
+  - page 2 (printed 40), chapter 4, applied: “VPE” → read as “Verb Phrase Ellipsis”. Reason: "VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis". Step: acronyms.
+  - page 3 (printed 41), chapter 5, applied: “VPE” → read as “Verb Phrase Ellipsis”. Reason: "VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis". Step: acronyms.
+  - page 3 (printed 41), chapter 5, applied: “VPE” → read as “Verb Phrase Ellipsis”. Reason: "VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis". Step: acronyms.
+  - page 3 (printed 41), chapter 5, applied: “VPE” → read as “Verb Phrase Ellipsis”. Reason: "VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis". Step: acronyms.
+  
   ## Numbers, symbols, units and statistics (12)
   
   - page 5 (printed 43), chapter 11, set aside: the remove edit of step reference-list (page 5 (printed 43)) won: “2023- 01-10” → read as “10 January 2023”. Reason: date "2023-
@@ -4342,6 +4441,13 @@
         'label': 'Abbreviations',
         'not_spoken': 0,
         'set_aside': 5,
+        'switched_off': 0,
+      }),
+      'acronyms': dict({
+        'applied': 0,
+        'label': 'Acronyms',
+        'not_spoken': 0,
+        'set_aside': 0,
         'switched_off': 0,
       }),
       'characters': dict({
@@ -11514,6 +11620,7 @@
     }),
     'language_source': 'text',
     'not_run': list([
+      'acronyms',
     ]),
     'problems': list([
     ]),
@@ -11573,6 +11680,7 @@
   | Code blocks | 0 | 0 | 0 | 0 |
   | Reference list | 0 | 9 | 0 | 0 |
   | Abbreviations | 144 | 0 | 5 | 0 |
+  | Acronyms | 0 | 0 | 0 | 0 |
   | Numbers, symbols, units and statistics | 28 | 0 | 7 | 0 |
   
   ## Page furniture (13)
@@ -12004,6 +12112,10 @@
   - page 13, chapter 9, set aside: the remove edit of step reference-list (page 13) won: “–” → read as “bis”. Reason: range "10–15" read with "bis". Step: numbers.
   - page 13, chapter 9, set aside: the remove edit of step reference-list (page 13) won: “–” → read as “bis”. Reason: range "1151–1160" read with "bis". Step: numbers.
   
+  ## Problems
+  
+  - Step acronyms does not handle this language.
+  
   '''
 # ---
 # name: test_the_report_is_as_recorded[joss2021-waskom-seaborn][json]
@@ -12105,6 +12217,13 @@
       'abbreviations': dict({
         'applied': 1,
         'label': 'Abbreviations',
+        'not_spoken': 0,
+        'set_aside': 0,
+        'switched_off': 0,
+      }),
+      'acronyms': dict({
+        'applied': 0,
+        'label': 'Acronyms',
         'not_spoken': 0,
         'set_aside': 0,
         'switched_off': 0,
@@ -13700,6 +13819,7 @@
   | Code blocks | 1 | 0 | 0 | 0 |
   | Reference list | 0 | 9 | 0 | 0 |
   | Abbreviations | 1 | 0 | 0 | 0 |
+  | Acronyms | 0 | 0 | 0 | 0 |
   | Numbers, symbols, units and statistics | 0 | 0 | 6 | 0 |
   
   ## Page furniture (29)
@@ -13838,7 +13958,7 @@
   1 Introduction
   
   Ellipsis is a fundamental feature of human language, occurring in all registers, where parts of sentences are omitted, although the missing parts are essential for understanding the meaning.
-  The following is an example of Verb Phrase Ellipsis (VPE):
+  The following is an example of Verb Phrase Ellipsis, abbreviated as VPE:
   
   (1) William went running.
   Harold did too.
@@ -13905,7 +14025,7 @@
   There has been substantial work on ellipsis as a discrete NLP task.
   Vanderlyn et al. surveys a variety of forms of what they call “implicit reference", which includes ellipsis and related phenomena.
   Aralikatte et al. frame ellipsis as a question-answering task, that is, a task of locating an antecedent, understood as a span of tokens in context.
-  Aralikatte et al. report token F1 scores of 78.66 for VPE and 86.01 for sluicing, another form of ellipsis.
+  Aralikatte et al. report token F1 scores of 78.66 for Verb Phrase Ellipsis and 86.01 for sluicing, another form of ellipsis.
   It’s important to note that the task here, of antecedent identification, is a sub-part of the ellipsis challenge.
   Before the antecedent is identified, an ellipsis occurrence must be identified, and after the antecedent is identified, it must be interpreted, or “reconstructed", at the ellipsis site.
   
@@ -13931,8 +14051,8 @@
   In all structures, there is an ellipsis occurrence, and the question targets the ellipsis occurrence.
   Furthermore, each ellipsis example is paired with a non-ellipsis version.
   The first two structures, Separate Sentence, and Conjoined Sentence, involve two adjacent main clauses.
-  This is followed by two structures in which either the VPE or antecedent occur in a subordinate clause.
-  There is a Backwards structure where the VPE precedes the antecedent; here the VPE is in a subordinate clause.
+  This is followed by two structures in which either the Verb Phrase Ellipsis or antecedent occur in a subordinate clause.
+  There is a Backwards structure where the Verb Phrase Ellipsis precedes the antecedent; here the Verb Phrase Ellipsis is in a subordinate clause.
   Finally, we have a Two Actions structure; that is, two ellipsis occurrences each with their respective antecedent VPs.
   We have two versions: one in which the target question has a correct answer of “Yes", shown in table 1, and another where the target question has a correct answer of “No", shown in table 2.
   

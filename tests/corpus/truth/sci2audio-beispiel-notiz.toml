@@ -29,6 +29,9 @@ formulas = [
   { display = true, text = '\bar{x} = \frac{1}{n} \sum_{i=1}^{n} x_i' },
 ]
 
+# Die Notiz erklärt keine Abkürzung.
+abbreviation = []
+
 [[verbatim]]
 where = "plain"  # runs over a soft line break in the source
 text = "Gesprochener Text läuft mit etwa 150 Wörtern pro Minute, daher dauert ein Artikel mit 6.000 Wörtern rund 40 Minuten."

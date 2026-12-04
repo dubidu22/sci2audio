@@ -1369,7 +1369,7 @@ audit = 0
 issue = 66
 goal = "In a bracket that also holds other text only the citations go (TP-03)."
 blocks = [{ kind = "paragraph", text = "We use recurrent neural network grammars (RNNGs; Dyer et al., 2016; Kim et al., 2019) here." }]
-expected = ["We use recurrent neural network grammars (RNNGs) here."]
+expected = ["We use recurrent neural network grammars, abbreviated as RNNGs, here."]
 
 [[case]]
 id = "author-year-nested"
@@ -6022,6 +6022,140 @@ blocks = [
 ]
 expected = [
     "It holds reference 12, page 3, and reference 4 or reference 5 here.",
+]
+
+# ---- acronyms: a term the paper defines (#346, #1701) ------------------------------------
+# The paper's own `Long Form (ABBR)` is read with a bridge and each later bare use is said in
+# full; anything the paper does not define strictly is read as printed. The forms of #1702
+# (plural, possessive, compound, the article) are read as printed until that ticket.
+
+[[case]]
+id = "acronyms-a-defined-term-is-introduced-and-then-said-in-full"
+audit = 0
+issue = 1701
+goal = "The bracket is read ', abbreviated as MLP' with no closing comma before the full stop, and the later 'MLP' is the long form as printed (spec decisions 9 and 10 of #346)."
+blocks = [{ kind = "paragraph", text = "We train a Multi-Layer Perceptron (MLP). The MLP has two layers." }]
+expected = ["We train a Multi-Layer Perceptron, abbreviated as MLP. The Multi-Layer Perceptron has two layers."]
+
+[[case]]
+id = "acronyms-a-bridge-closes-with-a-comma-inside-a-sentence"
+audit = 0
+issue = 1701
+goal = "A closing comma where words follow the bracket, none before a punctuation mark or the block's end; a use in a later block is said in full, one before the definition is read as printed."
+blocks = [
+    { kind = "heading", text = "The MLP" },
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP) is trained on a Hidden Markov Model (HMM): both are old" },
+    { kind = "heading", text = "Why the MLP" },
+    { kind = "paragraph", text = "HMM states are hidden, and the MLP (two layers) is small." },
+]
+expected = [
+    "The MLP",
+    "A Multi-Layer Perceptron, abbreviated as MLP, is trained on a Hidden Markov Model, abbreviated as HMM: both are old",
+    "Why the Multi-Layer Perceptron",
+    "Hidden Markov Model states are hidden, and the Multi-Layer Perceptron (two layers) is small.",
+]
+
+[[case]]
+id = "acronyms-an-undefined-or-loosely-defined-term-is-read-as-printed"
+audit = 0
+issue = 1701
+goal = "No definition, a digit, a mixed-case form, a letter from inside a word and a bracket that goes on with words define nothing: every use is read as printed (spec decision 6)."
+blocks = [{ kind = "paragraph", text = "The CNN is new. A text-to-text transformer (T5A) and a Convolutional Network (ConvNet) are used with the eXtensible Markup Language (XML) and a verb-phrase ellipsis (VP ellipsis). The T5A, the ConvNet, XML and a VP stay." }]
+expected = ["The CNN is new. A text-to-text transformer (T5A) and a Convolutional Network (ConvNet) are used with the eXtensible Markup Language (XML) and a verb-phrase ellipsis (VP ellipsis). The T5A, the ConvNet, XML and a VP stay."]
+
+[[case]]
+id = "acronyms-a-bracket-that-goes-on-after-the-short-form"
+audit = 0
+issue = 1701
+goal = "The short form is the bracket's first item (ruling of 4 Dec 2026 on #1701): citations after it go as before, words after it stay between commas, and the bracket's own signs are not read."
+blocks = [{ kind = "paragraph", text = "We use recurrent neural network grammars (RNNGs; Dyer et al., 2016) and a Multi-Layer Perceptron (MLP; see Section 2) with Verb Phrase Ellipsis (VPE)(Bos and Spenader, 2011): RNNGs, the MLP and VPE." }]
+expected = ["We use recurrent neural network grammars, abbreviated as RNNGs, and a Multi-Layer Perceptron, abbreviated as MLP; see Section 2, with Verb Phrase Ellipsis, abbreviated as VPE: recurrent neural network grammars, the Multi-Layer Perceptron and Verb Phrase Ellipsis."]
+
+[[case]]
+id = "acronyms-a-short-form-with-two-long-forms-is-never-said-in-full"
+audit = 0
+issue = 1701
+goal = "Both definitions get their bridge and no use is said in full, before, between or after them (spec decision 7); the same long form in another case or number is one term."
+blocks = [
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP) is used. The MLP is small. A pre-trained language model (PLM) is large." },
+    { kind = "paragraph", text = "The Maximum Likelihood Principle (MLP) holds. The MLP is old. Pre-Trained Language Models (PLMs) are many; the PLM is here." },
+]
+expected = [
+    "A Multi-Layer Perceptron, abbreviated as MLP, is used. The MLP is small. A pre-trained language model, abbreviated as PLM, is large.",
+    "The Maximum Likelihood Principle, abbreviated as MLP, holds. The MLP is old. Pre-Trained Language Models, abbreviated as PLMs, are many; the pre-trained language model is here.",
+]
+
+[[case]]
+id = "acronyms-only-a-bare-use-is-said-in-full"
+audit = 0
+issue = 1701
+goal = "The plural, the possessive, a compound, a use after 'a' or 'an' and a short form glued to a slash, a digit or a name's full stop are read as printed until #1702; a term defined in the plural is said in full where the plural is printed."
+blocks = [{ kind = "paragraph", text = "A Multi-Layer Perceptron (MLP) and pre-trained language models (PLMs) are used. MLPs are old, the MLP's layers and MLP-based models too; an MLP is small. See MLP/CNN, MLP.py and MLP2. The PLMs are large; a PLM is not." }]
+expected = ["A Multi-Layer Perceptron, abbreviated as MLP, and pre-trained language models, abbreviated as PLMs, are used. MLPs are old, the MLP's layers and MLP-based models too; an MLP is small. See MLP/CNN, MLP.py and MLP2. The pre-trained language models are large; a PLM is not."]
+
+[[case]]
+id = "acronyms-the-long-form-is-said-as-the-steps-read-it-at-the-definition"
+audit = 0
+issue = 1701
+goal = "A long form split at a line end is said joined, as the line-end hyphen step reads it at the definition, so a second run finds the words the first run wrote (spec decision 10, D-577)."
+blocks = [{ kind = "paragraph", text = "the Policy Language Understanding Evalua-\ntion (PLUE) benchmark. PLUE is new." }]
+expected = ["the Policy Language Understanding Evaluation, abbreviated as PLUE, benchmark. Policy Language Understanding Evaluation is new."]
+
+[[case]]
+id = "acronyms-a-definition-in-inline-code-or-the-reference-list-defines-nothing"
+audit = 0
+issue = 1701
+goal = "A definition inside inline code or the reference list defines nothing, so the later uses are read as printed (spec decision 8)."
+blocks = [
+    { kind = "paragraph", runs = ["We call ", { text = "Abstract Syntax Tree (AST)", tags = ["code"] }, " here. The AST and the MLP are small."] },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "Smith, J. (2019). The Multi-Layer Perceptron (MLP). Journal of Things, 3." },
+]
+sections = [{ title = "References", level = 1, start = 1, end = 3 }]
+expected = ["We call Abstract Syntax Tree (AST) here. The AST and the MLP are small."]
+
+[[case]]
+id = "acronyms-switched-off-reads-as-printed"
+audit = 0
+issue = 1701
+goal = "With the category 'Acronyms' off the bracket and every use are read as printed."
+switched_off = ["acronyms"]
+blocks = [{ kind = "paragraph", text = "We train a Multi-Layer Perceptron (MLP). The MLP has two layers." }]
+expected = ["We train a Multi-Layer Perceptron (MLP). The MLP has two layers."]
+
+[[case]]
+id = "acronyms-a-use-that-starts-a-sentence-is-said-with-a-capital"
+audit = 0
+issue = 1701
+goal = "The long form as printed, with a capital where the use starts a sentence, so the cutter still ends the sentence before it; inside a sentence it keeps its small letter."
+blocks = [{ kind = "paragraph", text = "We use pre-trained language models (PLMs) (Devlin et al., 2019). PLMs are new, and the PLMs are many." }]
+expected = ["We use pre-trained language models, abbreviated as PLMs. Pre-trained language models are new, and the pre-trained language models are many."]
+
+[[case]]
+id = "acronyms-a-term-defined-at-a-sentence-s-start-is-said-small-inside-one"
+audit = 0
+issue = 1701
+goal = "A capital the long form has only from the sentence's start is said small inside a later sentence and as a capital at the start of one; a capital on a later word is the term's own."
+blocks = [{ kind = "paragraph", text = "Natural language understanding (NLU) is old. Work on NLU is new. NLU is here. Hidden Markov Models (HMMs) are old. We use HMMs." }]
+expected = ["Natural language understanding, abbreviated as NLU, is old. Work on natural language understanding is new. Natural language understanding is here. Hidden Markov Models, abbreviated as HMMs, are old. We use Hidden Markov Models."]
+
+[[case]]
+id = "acronyms-a-long-sentence-is-cut-after-the-bridge-s-comma"
+audit = 0
+issue = 1701
+goal = "A sentence too long for one utterance is cut after the bridge's own comma, as a second run cuts the plain words, and no utterance starts with a comma."
+blocks = [
+    { kind = "paragraph", text = "Work on natural language understanding (NLU) is old." },
+    { kind = "paragraph", text = "To address these problems and encourage research to develop NLU technologies in the privacy policy domain, we introduce the Privacy Policy Language Understanding Evaluation (PLUE) benchmark, to evaluate the privacy policy language understanding across six tasks, including text classification, question answering, semantic parsing, and named-entity recognition." },
+]
+expected = [
+    "Work on natural language understanding, abbreviated as NLU, is old.",
+    "To address these problems and encourage research to develop natural language understanding technologies in the privacy policy domain, we introduce the Privacy Policy Language Understanding Evaluation, abbreviated as PLUE, benchmark, to evaluate the privacy policy language understanding across six tasks, including text classification, question answering, semantic parsing, and named-entity recognition.",
+]
+utterances = [
+    "Work on natural language understanding, abbreviated as NLU, is old.",
+    "To address these problems and encourage research to develop natural language understanding technologies in the privacy policy domain, we introduce the Privacy Policy Language Understanding Evaluation,",
+    "abbreviated as PLUE, benchmark, to evaluate the privacy policy language understanding across six tasks, including text classification, question answering, semantic parsing, and named-entity recognition.",
 ]
 
 [[case]]
