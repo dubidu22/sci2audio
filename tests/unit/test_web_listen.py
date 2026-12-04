@@ -445,7 +445,7 @@ def test_the_run_is_made_again_when_the_step_set_changes() -> None:
     runs = StepRuns()
     runs.settled(SOURCE, paper(), frozenset(), steps_with(counted))
     without = runs.settled(SOURCE, paper(), frozenset(), BUILT_IN_STEPS)
-    assert not any(edit.step == counted.id for edit in without.accepted)
+    assert not any(edit.step == counted.id for edit in without.run.accepted)
     runs.settled(SOURCE, paper(), frozenset(), steps_with(counted))
     assert counted.runs == 1  # its own key is still kept
 

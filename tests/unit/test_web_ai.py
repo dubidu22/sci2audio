@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ from chooser_helpers import FakeDecider, MemoryStore
 from cli_helpers import FakeSource
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from test_web_player import readalong, record
 from web_helpers import (
     ORIGIN,
     browser,
@@ -27,6 +29,7 @@ from web_helpers import (
 from sci2audio import __version__
 from sci2audio.app.audiobook import Made
 from sci2audio.app.choices import CHOICES_FILE
+from sci2audio.app.chooser import questions_of
 from sci2audio.app.claude import HOST, KEY_VARIABLE, claude_source
 from sci2audio.app.cost import CHEAPER_MODEL, DEFAULT_MODEL, MODEL_NAMES, PRICES, PRICES_DATE
 from sci2audio.testing.documents import make_document
@@ -34,7 +37,16 @@ from sci2audio.textprep import BUILT_IN_STEPS
 from sci2audio.web import create_app, pages
 from sci2audio.web.i18n import strings
 from sci2audio.web.jobs import JobKind, JobRecord
-from sci2audio.web.player import RECORD, Answers, StepRuns, _steps_key, web_record_of, write_record
+from sci2audio.web.player import (
+    RECORD,
+    Answers,
+    StepRuns,
+    _settled,
+    _steps_key,
+    build_view,
+    web_record_of,
+    write_record,
+)
 
 pytestmark = pytest.mark.usefixtures("offline")
 
@@ -648,6 +660,47 @@ def test_listen_reads_no_stored_answer_for_an_audiobook_made_without_the_chooser
     assert listen(client, document).count('<s class="cut">') == 2
 
 
+# a defined long form holding a doubt: the rule reads the "m" after "2" as metres, the fake
+# answers "b", a variable read as printed; the paper's first block, so the long form's
+# reading takes the choice (#1754)
+DEFINED = "Here x = 2 m Mean Error (MME) holds. The MME fell.\n"
+
+
+def glossary_entry(page: str) -> str:
+    entry = page.split('id="glossary-term-0"', 1)[1].split("</div>", 1)[0]
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", entry.split(">", 1)[1])).split())
+
+
+def test_listen_names_a_term_as_the_stored_answers_read_its_long_form(server: Server) -> None:
+    client = server.client()
+    response = client.post(
+        "/api/v1/documents", files={"file": ("paper.md", DEFINED.encode(), "text/markdown")}
+    )
+    assert response.status_code == 201, response.text
+    document = str(response.json()["id"])
+    assert job(client, "audio", document)["state"] == "done"
+    assert glossary_entry(listen(client, document)).startswith("MME metres Mean Error")
+    assert job(client, "audio", document, ai=True, ai_limit=0.5)["state"] == "done"
+    assert server.calls == 1
+    page = listen(client, document)
+    assert "read as “metres”" not in page  # the voice said the "m" as printed
+    # the panel, and the tooltip, which shows the panel's entry
+    assert glossary_entry(page).startswith("MME m Mean Error")
+    assert glossary_entry(listen(client, document)) == glossary_entry(page)  # the kept run
+
+
+def test_a_view_drawn_without_a_kept_run_names_the_term_as_the_stored_answers_read_it() -> None:
+    document = make_document([("paragraph", DEFINED.strip())])
+    run = _settled(document, frozenset(), BUILT_IN_STEPS).run
+    [(doubt, question)] = questions_of(run, DEFAULT_MODEL)
+    store = MemoryStore({question.key: "b"})
+    data = readalong([(0, 0, len(DEFINED.strip()))])
+    played = record(chunks=1, made_with=__version__, switched_off=frozenset())
+    view = build_view(document, played, data, BUILT_IN_STEPS, answers=Answers(DEFAULT_MODEL, store))
+    assert doubt.doubt.rule == "a"  # the rule's unit, "metres"
+    assert [(row.short, row.long) for row in view.glossary] == [("MME", "m Mean Error")]
+
+
 def test_the_kept_runs_key_is_as_before_without_the_chooser() -> None:
     document = make_document([("paragraph", "We met again (Summer, 2019) at the lake.")])
     kept = StepRuns()
@@ -660,7 +713,7 @@ def test_the_kept_runs_key_is_as_before_without_the_chooser() -> None:
     other = kept.settled(("id", "digest", "stamp"), document, frozenset(), BUILT_IN_STEPS, answers)
     assert other is not run
     assert len(kept) == 2
-    assert list(other.accepted) == list(run.accepted)
+    assert list(other.run.accepted) == list(run.run.accepted)
 
 
 def test_the_webs_record_names_the_chooser_only_when_it_is_on(tmp_path: Path) -> None:
