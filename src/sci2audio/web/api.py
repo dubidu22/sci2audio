@@ -780,15 +780,15 @@ _CAPTURE_ID = Annotated[str, Path_(pattern=r"^[0-9a-f]{16}$", description="the c
         200: {"model": models.CaptureOut, "description": "the sentence's capture of that type"},
         **_errors(404, 409, 503),
     },
-    summary="Capture a mark, a note or a quote at a sentence of the document's audiobook",
+    summary="Capture a mark, a note, a quote or a card at a sentence of the document's audiobook",
 )
 def add_capture(
     state: State, lookup: Lookup, document_id: str, given: models.CaptureIn, response: Response
 ) -> models.CaptureOut:
     """A capture on the sentence the page reads: chunk `chunk` of the audiobook the page was
     drawn for (409 if it was made again since). A sentence that has a mark or a quote
-    answers it unchanged (200), and the page toggles; a new note on a sentence that has one
-    is refused (409 `note-exists`), so its text is never dropped."""
+    answers it unchanged (200), and the page toggles; a new note or card on a sentence that
+    has one is refused (409 `note-exists`, `card-exists`), so its text is never dropped."""
     book = _book(lookup, document_id)
     if given.audiobook != book.stamp:
         raise ApiError(409, "other-audiobook", "the audiobook was made again since this page")
@@ -816,7 +816,7 @@ def add_capture(
 @router.patch(
     "/documents/{document_id}/captures/{capture_id}",
     responses=_errors(404, 409, 503),
-    summary="Change a note's text",
+    summary="Change a note's text or a card's back",
 )
 def write_capture_note(
     state: State,
@@ -825,7 +825,8 @@ def write_capture_note(
     capture_id: _CAPTURE_ID,
     given: models.CaptureTextIn,
 ) -> models.CaptureOut:
-    """Plain text, at most 4000 characters; a note without text is removed instead."""
+    """Plain text, at most 4000 characters; a note or a card without text is removed
+    instead. A card's front, the sentence, never changes."""
     book = _book(lookup, document_id)
     found = book.book
     capture = _capturing(

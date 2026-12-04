@@ -1,6 +1,6 @@
-"""Capture while listening (#397, ADR-008; built on the v1.3 marker, #474): N, Q and M and
-the dock's three keys, the flags and the ticks, the Captures tab, the note box, the toast's
-Undo, the sounds, reduced motion and the highlighter rule."""
+"""Capture while listening (#397, ADR-008; built on the v1.3 marker, #474): N, Q, C and M
+and the dock's four keys, the flags and the ticks, the Captures tab, the note and card boxes,
+the toast's Undo, the sounds, reduced motion and the highlighter rule."""
 
 from __future__ import annotations
 
@@ -234,6 +234,156 @@ def test_n_pauses_opens_the_box_and_saves_with_ctrl_enter(signed_in: Page, live:
     page.reload()
     page.locator("#tab-captures").click()
     expect(rows(page).first.locator(".cp-note")).to_have_text("n q m and space are letters here")
+
+
+def test_c_pauses_opens_the_card_box_with_its_front_and_saves_with_ctrl_enter(
+    signed_in: Page, live: Live
+) -> None:
+    """#1691: C at the sentence being read pauses the voice and opens the card box: its front
+    the sentence as printed, shown and never a field, its back a text field; ⌘/Ctrl+Enter
+    saves, Esc cancels, the focus comes back as for a note. The card's flag, its tick and
+    its toast are Card Pink; C on a sentence with a card opens that card."""
+    page = signed_in
+    make_audiobook(page, live)
+    # the dock's four keys in the design's order; Card opens a box, so it is never pressed
+    keys = page.locator(".capkeys button")
+    expect(keys).to_have_count(4)
+    assert [keys.nth(n).get_attribute("id") for n in range(4)] == [
+        "capture-note",
+        "capture-quote",
+        "capture-card",
+        "capture-mark",
+    ]
+    card_key = page.locator("#capture-card")
+    assert card_key.get_attribute("aria-pressed") is None
+    expect(card_key).to_have_attribute("aria-keyshortcuts", "C")
+    expect(card_key.locator("kbd")).to_have_text("C")
+    # Esc on a new card keeps nothing and gives the focus back to the Card key
+    at_sentence(page)
+    nobody_focused(page)
+    page.keyboard.press("c")
+    back = page.get_by_role("textbox", name="The back of your card")
+    expect(back).to_be_focused()
+    back.fill("Not this one.")
+    page.keyboard.press("Escape")
+    expect(page.locator("#capture-composer textarea")).to_have_count(0)
+    expect(card_key).to_be_focused()
+    expect(tab(page)).to_have_text("Captures (0)")
+    # C while the voice reads: it pauses, and the front is the sentence, not a field
+    sentence = at_sentence(page, 1)
+    nobody_focused(page)
+    page.keyboard.press(" ")
+    page.wait_for_function("() => !document.getElementById('audio').paused")
+    page.keyboard.press("c")
+    back = page.get_by_role("textbox", name="The back of your card")
+    expect(back).to_be_focused()
+    assert paused(page)
+    composer = page.locator("#capture-composer")
+    expect(composer.locator(".flag")).to_have_class("flag f-card")
+    expect(composer.locator(".cp-kind")).to_have_text("Card to review")
+    expect(composer).to_contain_text("Paused while you write")
+    expect(composer).to_contain_text(re.compile(r"(⌘|Ctrl)\+Enter saves, Esc cancels"))
+    expect(composer.locator("textarea, input, [contenteditable]")).to_have_count(1)
+    front = composer.locator("blockquote").inner_text()
+    assert front.strip()
+    # the front in the reading face, the back in the interface's
+    faces = page.evaluate(
+        """() => [document.querySelector('#capture-composer blockquote'),
+                  document.querySelector('#capture-composer textarea')]
+            .map((e) => getComputedStyle(e).fontFamily)"""
+    )
+    assert "Literata" in faces[0], faces
+    assert "Literata" not in faces[1], faces
+    back.fill("c n q m are letters here")
+    expect(tab(page)).to_have_text("Captures (0)")  # no key acted while typing
+    page.keyboard.press("Control+Enter")
+    told(page, "Card saved: page 1.")
+    expect(page.locator("#capture-toast-flag")).to_have_class("flag f-card")
+    card = page.locator('#capture-list > li[data-kind="card"]')
+    expect(card.locator(".cp-note")).to_have_text("c n q m are letters here")
+    expect(card.locator("blockquote")).to_have_text(front)
+    expect(card.get_by_role("button", name="Edit card")).to_be_focused()
+    page.wait_for_function("() => !document.getElementById('audio').paused")  # goes on
+    page.locator("#play").click()
+    # its flag and its tick in Card Pink
+    carded = page.locator('#capture-flags [data-kind="card"]').get_attribute("data-for")
+    assert carded in (sentence, *order(page))
+    pink = page.evaluate(
+        """() => {
+            const probe = document.createElement('span');
+            probe.style.background = 'var(--hl-card)';
+            document.body.append(probe);
+            const colour = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            return colour;
+        }"""
+    )
+    assert [f["background"] for f in flags_at(page, str(carded))] == [pink]
+    tick = page.locator("#capture-ticks rect.f-card")
+    expect(tick).to_have_count(1)
+    assert (
+        page.evaluate(
+            "() => getComputedStyle(document.querySelector('#capture-ticks rect.f-card')).fill"
+        )
+        == pink
+    )
+    # C on a sentence with a card opens that card; Esc leaves it unchanged
+    page.locator(f"#{carded}").click()
+    page.locator("#play").click()
+    nobody_focused(page)
+    page.keyboard.press("c")
+    back = page.get_by_role("textbox", name="The back of your card")
+    expect(back).to_have_value("c n q m are letters here")
+    back.fill("Changed, then not.")
+    page.keyboard.press("Escape")
+    expect(card.locator(".cp-note")).to_have_text("c n q m are letters here")
+    expect(card.get_by_role("button", name="Edit card")).to_be_focused()
+    # its back is edited; the front is never a field
+    card.get_by_role("button", name="Edit card").click()
+    back = page.get_by_role("textbox", name="The back of your card")
+    expect(card.locator("textarea")).to_have_count(1)
+    back.fill("Who wrote it?")
+    page.keyboard.press("Control+Enter")
+    told(page, "Card saved: page 1.")
+    expect(card.locator(".cp-note")).to_have_text("Who wrote it?")
+    # emptied and saved, the card is removed, with Undo
+    card.get_by_role("button", name="Edit card").click()
+    page.get_by_role("textbox", name="The back of your card").fill("  ")
+    page.get_by_role("button", name="Save and continue").click()
+    told(page, "Card removed.")
+    expect(card_key).to_be_focused()
+    expect(card).to_have_count(0)
+    page.locator("#capture-undo").click()
+    expect(card.locator(".cp-note")).to_have_text("Who wrote it?")
+    page.reload()
+    page.locator("#tab-captures").click()
+    expect(card.locator(".cp-note")).to_have_text("Who wrote it?")
+
+
+def test_an_open_card_is_never_thrown_away_by_n_or_c(signed_in: Page, live: Live) -> None:
+    """A draft is never dropped without asking (#921): while a card's box is open, N and C go
+    back to it and say it is still open, as they do for a note's."""
+    page = signed_in
+    make_audiobook(page, live)
+    at_sentence(page)
+    page.keyboard.press("c")
+    back = page.get_by_role("textbox", name="The back of your card")
+    back.fill("Half a thought")
+    page.locator("#capture-note").focus()
+    page.locator("#capture-note").click()
+    expect(back).to_be_focused()
+    expect(back).to_have_value("Half a thought")
+    expect(page.locator("#message")).to_have_text(
+        "Your card is still open. Save it or cancel it first."
+    )
+    page.keyboard.press("Escape")
+    page.keyboard.press("n")
+    page.get_by_role("textbox", name="Your note on this sentence").fill("A note")
+    page.locator("#capture-card").click()
+    expect(page.get_by_role("textbox", name="Your note on this sentence")).to_be_focused()
+    expect(page.locator("#message")).to_have_text(
+        "Your note is still open. Save it or cancel it first."
+    )
 
 
 def test_a_new_note_cancelled_or_left_empty_keeps_nothing(signed_in: Page, live: Live) -> None:
@@ -751,7 +901,7 @@ def test_no_highlighter_on_a_button_and_every_state_has_a_word(signed_in: Page, 
     after = colours(page, "#capture-mark")
     assert before[0] == after[0]  # the button's own background does not change
     highlighters = page.evaluate(
-        """() => ['--hl-read', '--hl-note', '--hl-quote', '--hl-mark'].map((name) => {
+        """() => ['--hl-read', '--hl-note', '--hl-quote', '--hl-card', '--hl-mark'].map((name) => {
             const probe = document.createElement('span');
             probe.style.background = `var(${name})`;
             document.body.append(probe);
@@ -765,7 +915,7 @@ def test_no_highlighter_on_a_button_and_every_state_has_a_word(signed_in: Page, 
             .map((e) => getComputedStyle(e).backgroundColor)"""
     )
     assert not set(backgrounds) & set(highlighters)
-    for kind, word in (("note", "Note"), ("quote", "Quote"), ("mark", "Mark")):
+    for kind, word in (("note", "Note"), ("quote", "Quote"), ("card", "Card"), ("mark", "Mark")):
         key = page.locator(f"#capture-{kind}")
         expect(key).to_have_accessible_name(re.compile(word))
         expect(key.locator("svg")).to_have_count(1)  # an icon and a word
@@ -788,7 +938,12 @@ def test_at_1440_and_1280_px_the_keys_and_flags_fit_and_below_the_panel_overlays
         page.get_by_role("textbox", name="Your note on this sentence").fill("Fits.")
         page.keyboard.press("Control+Enter")
         expect(said(page)).to_have_text("Note saved: page 1.")
-        assert [f["kind"] for f in flags_at(page, sentence)] == ["note", "quote", "mark"]
+        page.keyboard.press("c")  # four flags side by side (#1691)
+        page.get_by_role("textbox", name="The back of your card").fill("Fits too.")
+        page.keyboard.press("Control+Enter")
+        expect(said(page)).to_have_text("Card saved: page 1.")
+        flags = [f["kind"] for f in flags_at(page, sentence)]
+        assert flags == ["note", "quote", "card", "mark"]
         assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
         panel = page.locator("#context").bounding_box()
         for flag in page.locator(f'#capture-flags [data-for="{sentence}"]').all():
@@ -804,7 +959,9 @@ def test_at_1440_and_1280_px_the_keys_and_flags_fit_and_below_the_panel_overlays
         for key in "qm":  # clear the sentence for the next width
             page.keyboard.press(key)
         page.locator("#tab-captures").click()
-        rows(page).first.get_by_role("button", name="Remove").click()
+        for left in (1, 0):
+            rows(page).first.get_by_role("button", name="Remove").click()
+            expect(rows(page)).to_have_count(left)
     # below 1280 px the panel opens over the page and the reading column stays as it is
     page.set_viewport_size({"width": 1024, "height": 768})
     page.evaluate("() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
@@ -822,13 +979,17 @@ CAPTURE_WORDS = {
     "en": {
         "box": "Your note on this sentence",
         "saved": "Note saved: page 1.",
-        "keys": ("Note", "Quote", "Mark"),
+        "card_box": "The back of your card",
+        "card_saved": "Card saved: page 1.",
+        "keys": ("Note", "Quote", "Card", "Mark"),
         "remove": "Remove",
     },
     "de": {
         "box": "Ihre Notiz zu diesem Satz",
         "saved": "Notiz gespeichert: Seite 1.",
-        "keys": ("Notiz", "Zitat", "Marke"),
+        "card_box": "Die Rückseite Ihrer Karte",
+        "card_saved": "Karte gespeichert: Seite 1.",
+        "keys": ("Notiz", "Zitat", "Karte", "Marke"),
         "remove": "Entfernen",
     },
 }
@@ -838,8 +999,9 @@ CAPTURE_WORDS = {
 def test_at_1440_and_1280_px_the_capture_ui_fits_in_dark_and_german_with_axe(
     signed_in: Page, live: Live, language: str, scheme: str
 ) -> None:
-    """#912: the dock's keys, the flags, the ticks and the note box at 1440 and 1280 px in
-    dark and in German (light English: the test above), each with axe in that scheme."""
+    """#912: the dock's keys, the flags, the ticks and the note and card boxes at 1440 and
+    1280 px in dark and in German (light English: the test above), each with axe in that
+    scheme."""
     page = signed_in
     words = CAPTURE_WORDS[language]
     make_audiobook(page, live)
@@ -855,7 +1017,7 @@ def test_at_1440_and_1280_px_the_capture_ui_fits_in_dark_and_german_with_axe(
         page.evaluate(
             "() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))"
         )
-        for kind, word in zip(("note", "quote", "mark"), words["keys"], strict=True):
+        for kind, word in zip(("note", "quote", "card", "mark"), words["keys"], strict=True):
             key = page.locator(f"#capture-{kind}")
             expect(key).to_be_visible()
             expect(key).to_have_accessible_name(re.compile(word))
@@ -869,14 +1031,22 @@ def test_at_1440_and_1280_px_the_capture_ui_fits_in_dark_and_german_with_axe(
         problems += axe_problems(page, f"{where}, the note box")
         page.keyboard.press("Control+Enter")
         expect(said(page)).to_have_text(words["saved"])
-        assert [f["kind"] for f in flags_at(page, sentence)] == ["note", "quote", "mark"], where
+        page.keyboard.press("c")
+        card = page.get_by_role("textbox", name=words["card_box"])
+        expect(card).to_be_focused()
+        card.fill("Fits.")
+        problems += axe_problems(page, f"{where}, the card box")
+        page.keyboard.press("Control+Enter")
+        expect(said(page)).to_have_text(words["card_saved"])
+        kinds = [f["kind"] for f in flags_at(page, sentence)]
+        assert kinds == ["note", "quote", "card", "mark"], where
         assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), where
         panel = page.locator("#context").bounding_box()
         for flag in page.locator(f'#capture-flags [data-for="{sentence}"]').all():
             flag_box = flag.bounding_box()
             assert flag_box is not None
             assert panel is None or flag_box["x"] + flag_box["width"] <= panel["x"], where
-        for kind in ("note", "quote", "mark"):
+        for kind in ("note", "quote", "card", "mark"):
             tick = page.locator(f"#capture-ticks rect.f-{kind}")
             expect(tick).to_have_count(1)
             tick_box = tick.bounding_box()
@@ -886,8 +1056,9 @@ def test_at_1440_and_1280_px_the_capture_ui_fits_in_dark_and_german_with_axe(
         for key in "qm":  # clear the sentence for the next width
             page.keyboard.press(key)
         page.locator("#tab-captures").click()
-        rows(page).first.get_by_role("button", name=words["remove"]).click()
-        expect(rows(page)).to_have_count(0)
+        for left in (1, 0):
+            rows(page).first.get_by_role("button", name=words["remove"]).click()
+            expect(rows(page)).to_have_count(left)
     assert problems == []
     page.emulate_media(color_scheme="light")
     page.set_extra_http_headers({})
@@ -929,6 +1100,14 @@ def test_the_captures_tab_passes_axe_in_light_dark_and_german(signed_in: Page, l
     check_axe(page, "listen, the note box")
     page.keyboard.press("Control+Enter")
     expect(rows(page).first.locator(".cp-note")).to_have_text("A note.")  # stored (#506)
+    page.keyboard.press("c")
+    page.get_by_role("textbox", name="The back of your card").fill("A card.")
+    for theme in ("light", "dark"):
+        page.emulate_media(color_scheme=theme)
+        check_axe(page, f"listen, the card box, {theme}")
+    page.emulate_media(color_scheme="light")
+    page.keyboard.press("Control+Enter")
+    expect(page.locator('#capture-list > li[data-kind="card"] .cp-note')).to_have_text("A card.")
     for theme in ("light", "dark"):
         page.emulate_media(color_scheme=theme)
         check_axe(page, f"listen, captures tab, {theme}")
@@ -936,10 +1115,12 @@ def test_the_captures_tab_passes_axe_in_light_dark_and_german(signed_in: Page, l
     page.set_extra_http_headers({"Accept-Language": "de"})
     page.reload()
     page.locator("#tab-captures").click()
-    expect(tab(page)).to_have_text("Fundstücke (3)")
+    expect(tab(page)).to_have_text("Fundstücke (4)")
     expect(rows(page).first.get_by_role("button", name="Notiz bearbeiten")).to_be_visible()
+    card_row = page.locator('#capture-list > li[data-kind="card"]')
+    expect(card_row.get_by_role("button", name="Karte bearbeiten")).to_be_visible()
     expect(page.locator(".capkeys")).to_have_attribute("aria-label", "Festhalten")
-    for kind, word in (("note", "Notiz"), ("quote", "Zitat"), ("mark", "Marke")):
+    for kind, word in (("note", "Notiz"), ("quote", "Zitat"), ("card", "Karte"), ("mark", "Marke")):
         expect(page.locator(f"#capture-{kind}")).to_contain_text(word)
     check_axe(page, "listen, captures tab, German")
     page.set_extra_http_headers({})

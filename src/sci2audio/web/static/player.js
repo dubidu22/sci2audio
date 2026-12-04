@@ -564,15 +564,35 @@ function readAlong() {
   document.fonts?.ready.then(placeBars);
 
   // ---- captures (#397, ADR-008) ---------------------------------------------------------
-  // N, Q and M (or the dock's three keys) capture a note, a quote or a mark at the sentence
-  // being read. A quote and a mark are saved at once while the voice goes on, with a short
-  // sound and a toast whose Undo takes them back; pressed again on the same sentence they
-  // are removed. A note pauses the voice and opens a box in the panel (on the sentence's
-  // note if it has one). The server keeps them in the working folder and places each in
+  // N, Q, C and M (or the dock's four keys) capture a note, a quote, a card or a mark at the
+  // sentence being read. A quote and a mark are saved at once while the voice goes on, with
+  // a short sound and a toast whose Undo takes them back; pressed again on the same sentence
+  // they are removed. A note and a card pause the voice and open a box in the panel (on the
+  // sentence's note or card if it has one): a card's front is the sentence as printed, shown
+  // and never edited (D-57), its back what the person types (#1691). The server keeps them
+  // in the working folder and places each in
   // this audiobook; the page draws a flag per type at the sheet edge beside its sentence, a
   // tick per type above the timeline and a row in the panel. The highlighter colours stand
   // only on those flags and ticks (DESIGN.md, the Highlighter Rule).
-  const KINDS = ["note", "quote", "mark"]; // the dock's order
+  const KINDS = ["note", "quote", "card", "mark"]; // the dock's order
+  const BOXED = ["note", "card"]; // the kinds that open a box for the person's text
+  // what a box says, by the kind it is for
+  const BOX_WORDS = {
+    note: () => ({
+      label: tr("capture.note_label"),
+      placeholder: tr("capture.note_placeholder"),
+      removing: tr("capture.removing"),
+      open: tr("capture.draft_open"),
+      edit: tr("capture.edit_note"),
+    }),
+    card: () => ({
+      label: tr("capture.card_label"),
+      placeholder: tr("capture.card_placeholder"),
+      removing: tr("capture.removing_card"),
+      open: tr("capture.draft_open_card"),
+      edit: tr("capture.edit_card"),
+    }),
+  };
   const captureButtons = Object.fromEntries(KINDS.map((kind) => [kind, document.getElementById(`capture-${kind}`)]));
   const captureList = document.getElementById("capture-list");
   const capturesTab = document.getElementById("tab-captures");
@@ -595,17 +615,15 @@ function readAlong() {
   const CAPTURE_BACK = 1.2; // seconds into a sentence in which a key takes the one that just ended
   const TOAST_FOR = 60000; // ms the toast's Undo stays
   const NOTE_LIMIT = 4000;
-  const TONES = { note: 660, quote: 880, mark: 990 }; // Hz, as the design's prototype
+  const TONES = { note: 660, quote: 880, card: 770, mark: 990 }; // Hz, as the design's prototype
   const MOD = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘" : tr("capture.ctrl");
-  // {id, type, sentence, text, chunk, state}, in reading order; a card has no key here yet,
-  // so it is not drawn (#1690; #1691 adds it)
-  let captures = (data.captures || []).filter((capture) => KINDS.includes(capture.type));
+  let captures = data.captures || []; // {id, type, sentence, text, chunk, state}, in reading order
   let undo = null; // what the toast's Undo does
   let toastTimer = 0;
-  let editing = null; // the note whose box is open in its row
-  let removing = null; // the note whose removal is on its way: its box takes no typing
-  let composing = null; // a new note's box: {chunk, id, sentence}
-  let draft = null; // the text typed in a note's open box in its row, while it is drawn again
+  let editing = null; // the note or card whose box is open in its row
+  let removing = null; // the note or card whose removal is on its way: its box takes no typing
+  let composing = null; // a new note's or card's box: {kind, chunk, id, sentence}
+  let draft = null; // the text typed in an open box in its row, while it is drawn again
   let resumeAfterNote = false;
   let showCaptures = null; // opens the panel on the Captures tab (contextPanel)
   let captureQueue = Promise.resolve(); // the changes the keys and the buttons asked for
@@ -741,7 +759,7 @@ function readAlong() {
   }
 
   async function removeCapture(capture) {
-    // only the toast's Undo of "Note saved." reaches a note whose box is open (#921): text
+    // only the toast's Undo of "Note saved." reaches a note (or card) whose box is open (#921): text
     // typed there is never dropped without asking, so the Undo goes back to the box
     const open = editing === capture.id ? openBox() : null;
     if (open && open.value !== (captures.find((c) => c.id === capture.id)?.text ?? capture.text)) {
@@ -800,26 +818,26 @@ function readAlong() {
     });
   }
 
-  // the note box open now, if one is: a new note's, or a note's in its row
+  // the box open now, if one is: a new note's or card's, or one in its row
   function openBox() {
     if (composing) return composerBox.querySelector("textarea");
     if (editing !== null) return rowOf(editing)?.querySelector("textarea") || null;
     return null;
   }
 
-  // a draft is never thrown away without asking: while a box is open, N,
-  // the Note key and another note's Edit note go back to it
+  // a draft is never thrown away without asking: while a box is open, N and C, the Note and
+  // Card keys and another capture's Edit go back to it
   function toOpenBox() {
     const box = openBox();
     if (!box) return false;
     showCaptures?.();
     box.focus();
-    say(tr("capture.draft_open"));
+    say(BOX_WORDS[box.dataset.kind]().open);
     return true;
   }
 
-  // N: the voice pauses and the box opens, on the sentence's note if it has one
-  function startNote() {
+  // N and C: the voice pauses and the box opens, on the sentence's note or card if it has one
+  function startBox(kind) {
     if (capturesOff) {
       say(tr(offSaid[capturesOff] ?? "error.captures-unreadable"), true);
       return;
@@ -829,22 +847,30 @@ function readAlong() {
     if (!target) return;
     captureQueue = captureQueue.then(() => {
       if (toOpenBox()) return;
-      const there = capturesOn(target.id, "note")[0];
+      const there = capturesOn(target.id, kind)[0];
       if (there) {
         openNote(there.id);
         return;
       }
       pauseForNote();
       editing = null;
-      composing = { chunk: target.chunk, id: target.id, sentence: target.element.textContent.trim() };
+      composing = { kind, chunk: target.chunk, id: target.id, sentence: printedOf(target.element) };
       drawComposer();
       showCaptures?.();
       composerBox.querySelector("textarea")?.focus();
     });
   }
 
+  // the sentence as printed, which a card's front is (D-57): without the words the sheet
+  // adds for screen readers, such as "(not read)" after a cut, or its "Not read:" tag
+  function printedOf(element) {
+    const copy = element.cloneNode(true);
+    copy.querySelectorAll(".visually-hidden, .unread-tag").forEach((added) => added.remove());
+    return copy.textContent.trim();
+  }
+
   for (const kind of KINDS) {
-    captureButtons[kind].addEventListener("click", () => (kind === "note" ? startNote() : toggleCapture(kind)));
+    captureButtons[kind].addEventListener("click", () => (BOXED.includes(kind) ? startBox(kind) : toggleCapture(kind)));
   }
 
   // the keys are pressed while the sentence being read has a quote or a mark
@@ -853,7 +879,7 @@ function readAlong() {
     for (const kind of KINDS) {
       const button = captureButtons[kind];
       button.disabled = Boolean(capturesOff) || !id;
-      if (kind !== "note") button.setAttribute("aria-pressed", String(capturesOn(id, kind).length > 0));
+      if (!BOXED.includes(kind)) button.setAttribute("aria-pressed", String(capturesOn(id, kind).length > 0));
     }
   }
 
@@ -869,6 +895,15 @@ function readAlong() {
       found.get(id).set(capture.type, capture.id);
     }
     return found;
+  }
+
+  // where the flags must end: the left edge of the panel while it stands beside the desk;
+  // over the page (below 1280 px) or hidden it takes no room from them
+  function flagRoom() {
+    const panel = document.getElementById("context");
+    if (!panel || getComputedStyle(panel).position !== "sticky") return Infinity;
+    const at = panel.getBoundingClientRect();
+    return at.width ? at.left : Infinity;
   }
 
   function placeFlags() {
@@ -899,11 +934,18 @@ function readAlong() {
     });
     for (const flag of old.values()) flag.remove();
     flags.replaceChildren(...drawn);
+    const room = flagRoom() - column.right - 8; // to the panel beside the desk, if one is
     for (const flag of drawn) {
       if (flag.hidden) continue;
-      const first = lines.get(flag.dataset.for).lines[0];
+      const at = lines.get(flag.dataset.for);
+      const first = at.lines[0];
       const height = flag.offsetHeight;
-      const step = flag.offsetWidth + 2; // side by side, in the dock's order
+      const width = flag.offsetWidth;
+      // side by side, in the dock's order; four on one sentence may not fit before the panel,
+      // so they overlap like stacked index tabs, each later one over the free edge of the one
+      // before, its icon still clear (#1691)
+      const squeezed = at.n > 1 ? (room - width) / (at.n - 1) : Infinity;
+      const step = Math.max(Math.min(width + 2, squeezed), width / 2);
       flag.style.top = `${first.top - box.top - sheet.clientTop + (first.height - height) / 2}px`;
       flag.style.left = `${column.right - box.left - sheet.clientLeft + 8 + Number(flag.dataset.n) * step}px`;
     }
@@ -964,12 +1006,12 @@ function readAlong() {
     return button;
   }
 
-  // the open box of a note being removed: read-only, its live line saying so
+  // the open box of a note or card being removed: read-only, its live line saying so
   function holdBox(area, on) {
     area.readOnly = on;
     area.setAttribute("aria-busy", String(on));
     const left = document.getElementById(`${area.id}-left`);
-    if (on && left) left.textContent = tr("capture.removing");
+    if (on && left) left.textContent = BOX_WORDS[area.dataset.kind]().removing;
     if (!on) area.dispatchEvent(new Event("input")); // the count of what is left again
   }
 
@@ -1025,7 +1067,7 @@ function readAlong() {
     }
     if (editing === capture.id) {
       const value = draft ?? capture.text;
-      const box = noteBox(value, capture.id, (words) => saveNote(capture, words), () => closeNote(capture.id));
+      const box = noteBox(capture.type, value, capture.id, (words) => saveNote(capture, words), () => closeNote(capture.id));
       if (removing === capture.id) holdBox(box.querySelector("textarea"), true);
       item.append(box);
       return item;
@@ -1035,9 +1077,9 @@ function readAlong() {
     if (capture.state === "found") {
       actions.append(action(tr("capture.go_to"), () => playFrom(firstOf[capture.chunk], !audio.paused)));
     }
-    if (capture.type === "note") {
-      const edit = action(tr("capture.edit_note"), () => openNote(capture.id));
-      edit.classList.add("cp-edit-note");
+    if (BOXED.includes(capture.type)) {
+      const edit = action(BOX_WORDS[capture.type]().edit, () => openNote(capture.id));
+      edit.classList.add("cp-edit-box");
       actions.append(edit);
     }
     actions.append(action(tr("capture.remove"), () => (captureQueue = captureQueue.then(() => removeCapture(capture)))));
@@ -1045,18 +1087,20 @@ function readAlong() {
     return item;
   }
 
-  // a note's box: ⌘ or Ctrl+Enter saves, Esc cancels
-  function noteBox(value, key, save, cancel) {
+  // a note's box, or the box of a card's back: ⌘ or Ctrl+Enter saves, Esc cancels
+  function noteBox(kind, value, key, save, cancel) {
+    const words = BOX_WORDS[kind]();
     const box = made("div", "cp-edit");
-    const id = `note-${key}`;
+    const id = `${kind}-${key}`;
     const paused = made("p", "cp-paused", tr("capture.paused"));
-    const label = made("label", "", tr("capture.note_label"));
+    const label = made("label", "", words.label);
     label.htmlFor = id;
     const area = made("textarea");
     area.id = id;
+    area.dataset.kind = kind;
     area.rows = 4;
     area.maxLength = NOTE_LIMIT;
-    area.placeholder = tr("capture.note_placeholder");
+    area.placeholder = words.placeholder;
     area.value = value;
     const hint = made("p", "hint cp-hint", tr("capture.save_hint", { mod: MOD }));
     hint.id = `${id}-hint`;
@@ -1098,11 +1142,12 @@ function readAlong() {
     }
     capturesEmpty.hidden = true;
     composerBox.className = "capture-composer";
+    const kind = composing.kind;
     composerBox.replaceChildren(
-      flagOf("note"),
-      made("p", "cp-kind", tr("capture.kind_note")),
-      quoted(composing.sentence),
-      noteBox("", "new", saveNewNote, () => closeComposer(true)),
+      flagOf(kind),
+      made("p", "cp-kind", tr(`capture.kind_${kind}`)),
+      quoted(composing.sentence), // a card's front: shown, never a field
+      noteBox(kind, "", "new", saveNewNote, () => closeComposer(true)),
     );
   }
 
@@ -1110,7 +1155,7 @@ function readAlong() {
     return captureList.querySelector(`li[data-capture="${CSS.escape(id)}"]`);
   }
 
-  // the voice pauses while a note's box is open and goes on after it closes (#397)
+  // the voice pauses while a note's or card's box is open and goes on after it closes (#397)
   function pauseForNote() {
     if (focusing) setFocus(false);
     if (editing === null && composing === null) resumeAfterNote = !audio.paused;
@@ -1123,7 +1168,7 @@ function readAlong() {
   }
 
   function openNote(id) {
-    if (!captures.some((c) => c.id === id && c.type === "note")) return;
+    if (!captures.some((c) => c.id === id && BOXED.includes(c.type))) return;
     if (toOpenBox()) return;
     pauseForNote();
     composing = null;
@@ -1139,14 +1184,15 @@ function readAlong() {
     editing = null;
     draft = null;
     drawList();
-    rowOf(id)?.querySelector(".cp-edit-note")?.focus();
+    rowOf(id)?.querySelector(".cp-edit-box")?.focus();
     resumeVoice();
   }
 
   function closeComposer(back) {
+    const kind = composing?.kind ?? "note";
     composing = null;
     drawComposer();
-    if (back) captureButtons.note.focus();
+    if (back) captureButtons[kind].focus();
     resumeVoice();
   }
 
@@ -1158,20 +1204,20 @@ function readAlong() {
       return;
     }
     note.saving = true;
-    const capture = await addCapture("note", note.chunk, value);
+    const capture = await addCapture(note.kind, note.chunk, value);
     note.saving = false;
     if (!capture) return;
     closeComposer(false);
-    rowOf(capture.id)?.querySelector(".cp-edit-note")?.focus();
+    rowOf(capture.id)?.querySelector(".cp-edit-box")?.focus();
   }
 
   async function saveNote(capture, value) {
     if (removing === capture.id) return; // its removal is on its way: the box says so
     if (!value.trim()) {
-      editing = null; // a note emptied is removed, with Undo
+      editing = null; // a note or card emptied is removed, with Undo
       draft = null;
       await removeCapture(capture);
-      captureButtons.note.focus();
+      captureButtons[capture.type].focus();
       resumeVoice();
       return;
     }
@@ -1180,8 +1226,8 @@ function readAlong() {
     editing = null;
     draft = null;
     keepCapture(saved);
-    sound("note");
-    tell(savedWords("note", saved.page), "note");
+    sound(saved.type);
+    tell(savedWords(saved.type, saved.page), saved.type);
     closeNote(capture.id);
   }
 
@@ -1298,7 +1344,9 @@ function readAlong() {
     } else if (key === "q" || key === "Q") {
       if (once) toggleCapture("quote"); // also in Focus (#397)
     } else if (key === "n" || key === "N") {
-      if (once) startNote(); // leaves Focus: the box is in the panel (#397)
+      if (once) startBox("note"); // leaves Focus: the box is in the panel (#397)
+    } else if (key === "c" || key === "C") {
+      if (once) startBox("card"); // as N (#1691)
     } else return;
     event.preventDefault();
   });

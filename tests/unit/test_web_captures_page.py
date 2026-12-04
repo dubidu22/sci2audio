@@ -539,7 +539,7 @@ def test_with_nothing_captured_the_page_says_how_to_capture(tmp_path: Path) -> N
     assert rows(root, shown=False) == []
     empty = root.by_id("captures-empty")
     assert empty is not None
-    assert "N, Q or M" in empty.text
+    assert "N, Q, C or M" in empty.text  # the four keys (#1691)
     assert root.by_id("capture-filters") is None
 
 
