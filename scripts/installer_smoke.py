@@ -5,6 +5,7 @@ macOS, Windows and Linux after installing the installer as a person does.
     python scripts/installer_smoke.py window APP REPORT [--log FILE]
     python scripts/installer_smoke.py browser APP REPORT
     python scripts/installer_smoke.py launch BUNDLE [--log FILE] [--timeout SECONDS]
+    python scripts/installer_smoke.py unregistered
 
 `cli` checks the command line of the installed copy: its version, a listening script of a
 corpus PDF and, with the voice files in FOLDER, a short English and a short German audiobook
@@ -28,6 +29,14 @@ logged that its window was brought forward. The first is then ended without a go
 the self test that follows also shows that the lock it left behind is replaced. `browser`,
 after the Quit check: the second start must end with 0 and the running app must open its
 page again; that second page presses Quit, and the app must then stop by itself.
+
+Both also hand the app a file at its start (#640), as "Open with sci2audio" does: `window`
+starts it with the corpus PDF and the self test must report that file's document page;
+`browser` starts the AppImage with `--open` and the PDF, as its desktop entry does, and the
+start link must lead to that page. `window` also starts the app twice with the file: the
+running app must log that it showed the handed file's page. On Windows `window` first reads
+the "Open with" entries the installer wrote for this person; `unregistered`, run after the
+uninstaller, checks that they are gone.
 
 `launch` starts the macOS bundle as Finder does, through Launch Services (`open -a`, no
 program path, no arguments), waits for the app's start line "running in a window" in its
@@ -55,7 +64,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Sequence
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -77,6 +86,10 @@ MAC_LOG = Path.home() / "Library" / "Logs" / "sci2audio" / "app.log"
 ALREADY_LINE = "sci2audio is already running: it was asked to show itself"  # the second start
 FORWARD_LINE = "another start asked: the window was brought forward"  # the first, AppWindow.show
 NOT_FORWARD_LINE = "the window could not be brought forward"
+HANDED_LINE = "sci2audio is already running: it was handed the files"  # a second start, #640
+OPENED_LINE = "another start handed over a file: the window shows its page"  # AppWindow.open_page
+DOCUMENT_PAGE = re.compile(r"^/documents/[0-9a-f]{16}$")
+OPENED_TYPES = (".pdf", ".epub", ".md", ".txt")
 
 
 def app_log(platform: str = sys.platform) -> Path:
@@ -206,10 +219,13 @@ def smoke_ai(program: Path, models: Path, work: Path) -> None:
 # ---- window -------------------------------------------------------------------------------
 
 
-def window_problems(report: dict[str, Any], platform: str = sys.platform) -> list[str]:
+def window_problems(
+    report: dict[str, Any], platform: str = sys.platform, *, opened: bool = False
+) -> list[str]:
     """What is wrong with the app's self-test report: empty when the window showed the
-    library, served from 127.0.0.1, and on Windows WebView2's own settings read back with
-    its reputation checks off (#644: an elevated app ignores the environment switch)."""
+    library (`opened`: the handed file's document page, #640), served from 127.0.0.1, and on
+    Windows WebView2's own settings read back with its reputation checks off (#644: an
+    elevated app ignores the environment switch)."""
     problems = []
     if platform == "win32":
         engine = report.get("engine") or {}
@@ -224,7 +240,9 @@ def window_problems(report: dict[str, Any], platform: str = sys.platform) -> lis
         problems.append(f"the server is at {origin!r}, not on 127.0.0.1")
     if page.get("host") != origin.removeprefix("http://"):
         problems.append(f"the window shows {page.get('host')!r}, not the app's server")
-    if page.get("path") != "/":
+    if opened and not DOCUMENT_PAGE.match(str(page.get("path"))):
+        problems.append(f"the window shows {page.get('path')!r}, not the opened file's page")
+    elif not opened and page.get("path") != "/":
         problems.append(f"the window shows {page.get('path')!r}, not the library")
     if "sci2audio" not in str(page.get("title", "")):
         problems.append(f"the page title is {page.get('title')!r}")
@@ -237,17 +255,76 @@ def window_problems(report: dict[str, Any], platform: str = sys.platform) -> lis
     return problems
 
 
-def smoke_window(app: Path, report: Path, timeout: float = 300) -> None:
+def smoke_window(app: Path, report: Path, timeout: float = 300, files: Sequence[Path] = ()) -> None:
     report.unlink(missing_ok=True)
-    say(f"$ {app} --selftest {report}")
-    done = subprocess.run([str(app), "--selftest", str(report)], timeout=timeout, check=False)
+    handed = ["--", *(str(file) for file in files)] if files else []
+    command = [str(app), "--selftest", str(report), *handed]
+    say("$ " + " ".join(command))
+    done = subprocess.run(command, timeout=timeout, check=False)
     check(report.is_file(), f"the app wrote no report (exit code {done.returncode})")
     found = json.loads(report.read_text(encoding="utf-8"))
     print(json.dumps(found, indent=2), flush=True)
-    problems = window_problems(found)
+    problems = window_problems(found, opened=bool(files))
     check(not problems, "; ".join(problems))
     check(done.returncode == 0, f"the app ended with {done.returncode}")
-    say("the window opened the interface on 127.0.0.1")
+    shown = "the handed file's page" if files else "the interface"
+    say(f"the window opened {shown} on 127.0.0.1")
+
+
+# ---- "Open with" on Windows (#640) ----------------------------------------------------------
+
+
+def registered_problems(folder: Path | None, read: Any = None) -> list[str]:
+    """What is wrong with the "Open with" entries for this person (HKCU): with the install
+    `folder`, each of the four types must list sci2audio and none may have it as its
+    default; with None (after the uninstaller) none of them may be left. `read(key, name)`
+    answers a value, or None when there is none (tests pass a fake)."""
+    read = read or read_registry
+    classes = "Software\\Classes\\"
+    application = classes + "Applications\\sci2audio-app.exe"
+    program = None if folder is None else PureWindowsPath(folder) / "sci2audio-app.exe"
+    command = None if program is None else f'"{program}" -- "%1"'
+    wanted: dict[tuple[str, str], str | None] = {
+        (application, "FriendlyAppName"): None if folder is None else "sci2audio",
+        (application + "\\shell\\open\\command", ""): command,
+        (classes + "sci2audio.document\\shell\\open\\command", ""): command,
+    }
+    for suffix in OPENED_TYPES:
+        wanted[(application + "\\SupportedTypes", suffix)] = None if folder is None else ""
+        wanted[(classes + suffix + "\\OpenWithProgids", "sci2audio.document")] = (
+            None if folder is None else ""
+        )
+    problems = []
+    for (key, name), value in wanted.items():
+        found = read(key, name)
+        if found != value and (found is None or value is None or found.lower() != value.lower()):
+            # Windows paths are the same in any case
+            problems.append(f"HKCU\\{key} {name or '(default)'} is {found!r}, not {value!r}")
+    for suffix in OPENED_TYPES:
+        default = read(classes + suffix, "")
+        if default == "sci2audio.document":
+            problems.append(f"sci2audio is the default for {suffix}")
+    return problems
+
+
+def read_registry(key: str, name: str) -> str | None:
+    import winreg  # Windows only
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as opened:
+            value, _ = winreg.QueryValueEx(opened, name)
+    except OSError:
+        return None
+    return str(value)
+
+
+def smoke_registered(folder: Path | None) -> None:
+    problems = registered_problems(folder)
+    check(not problems, "; ".join(problems))
+    if folder is None:
+        say("the uninstaller took the Open with entries away")
+    else:
+        say("sci2audio is under Open with for PDF, EPUB, Markdown and text, and no default")
 
 
 # ---- the app started twice (#641) -----------------------------------------------------------
@@ -273,9 +350,10 @@ def end(process: subprocess.Popen[Any]) -> None:
             process.wait(30)
 
 
-def twice_problems(lines: str, code: int | None) -> list[str]:
+def twice_problems(lines: str, code: int | None, *, opened: bool = False) -> list[str]:
     """What is wrong after the app was started a second time: empty when the second start
-    ended with 0 having found the first, which brought its window forward."""
+    ended with 0 having found the first, which brought its window forward (`opened`: having
+    handed it a file, whose page it showed, #640)."""
     problems = []
     if code is None:
         problems.append("the second start did not end: it started a second app")
@@ -283,8 +361,10 @@ def twice_problems(lines: str, code: int | None) -> list[str]:
         problems.append(f"the second start ended with {code}, not 0")
     if lines.count(START_LINE) != 1:
         problems.append(f"{lines.count(START_LINE)} apps started a window, not 1")
-    if ALREADY_LINE not in lines:
+    if (HANDED_LINE if opened else ALREADY_LINE) not in lines:
         problems.append("the second start did not log that sci2audio runs already")
+    if opened and OPENED_LINE not in lines:
+        problems.append("the running app did not log that it showed the handed file's page")
     if NOT_FORWARD_LINE in lines:
         problems.append("the running app could not bring its window forward")
     elif FORWARD_LINE not in lines:
@@ -292,9 +372,12 @@ def twice_problems(lines: str, code: int | None) -> list[str]:
     return problems
 
 
-def smoke_twice_window(app: Path, log: Path, timeout: float = 120, poll: float = 0.5) -> None:
+def smoke_twice_window(
+    app: Path, log: Path, timeout: float = 120, poll: float = 0.5, files: Sequence[Path] = ()
+) -> None:
     offset = log_size(log)
-    say(f"$ {app}  (and once more while it runs)")
+    second = [str(app), *(["--", *(str(file) for file in files)] if files else [])]
+    say(f"$ {app}  (and once more while it runs: {' '.join(second)})")
     first = subprocess.Popen([str(app)])
     code: int | None = None
     try:
@@ -302,7 +385,7 @@ def smoke_twice_window(app: Path, log: Path, timeout: float = 120, poll: float =
         check(started, f"no start line in {log} within {timeout:.0f} s: {new_lines(log, offset)}")
         check(first.poll() is None, f"the app ended with {first.returncode} right after starting")
         try:
-            code = subprocess.run([str(app)], timeout=timeout, check=False).returncode
+            code = subprocess.run(second, timeout=timeout, check=False).returncode
         except subprocess.TimeoutExpired:
             code = None  # run() has ended it
         wait_for(lambda: FORWARD_LINE in new_lines(log, offset), 10, poll)
@@ -310,10 +393,13 @@ def smoke_twice_window(app: Path, log: Path, timeout: float = 120, poll: float =
     finally:
         end(first)
     written = new_lines(log, offset)
-    problems = twice_problems(written, code)
+    problems = twice_problems(written, code, opened=bool(files))
     check(not problems, "; ".join(problems) + f"; new lines: {written.strip() or 'none'}")
     check(still, f"the first app ended with {first.returncode} when the second started")
-    say("a second start found the running app, which brought its window forward, and ended")
+    if files:
+        say("a second start handed its file to the running app, which showed its page")
+    else:
+        say("a second start found the running app, which brought its window forward, and ended")
 
 
 def opened(counter: Path) -> int:
@@ -501,14 +587,18 @@ def visit(start: str, report: Path) -> None:
     report.write_text(json.dumps(found, indent=2), encoding="utf-8")
 
 
-def smoke_browser(app: Path, report: Path, timeout: float = 300) -> None:
+def smoke_browser(
+    app: Path, report: Path, timeout: float = 300, files: Sequence[Path] = ()
+) -> None:
     report.unlink(missing_ok=True)
     stand_in = f'"{sys.executable}" "{Path(__file__).resolve()}" stand-in "{report}" %s'
     env = {**os.environ, "BROWSER": stand_in}
-    say(f"$ BROWSER=<stand-in> {app}")
+    # with files as the AppImage's desktop entry starts it: "Open with" (#640)
+    command = [str(app), *(["--open", *(str(file) for file in files)] if files else [])]
+    say("$ BROWSER=<stand-in> " + " ".join(command))
     started = time.monotonic()
     try:
-        done = subprocess.run([str(app)], env=env, timeout=timeout, check=False)
+        done = subprocess.run(command, env=env, timeout=timeout, check=False)
     except subprocess.TimeoutExpired as error:  # run() has killed the app
         seen = report.read_text(encoding="utf-8") if report.is_file() else "nothing"
         raise Failed(
@@ -519,7 +609,13 @@ def smoke_browser(app: Path, report: Path, timeout: float = 300) -> None:
     found = json.loads(report.read_text(encoding="utf-8"))
     print(json.dumps(found, indent=2), flush=True)
     check("error" not in found, f"the stand-in browser failed: {found.get('error')}")
-    check(found.get("library") == "/", f"the start link led to {found.get('library')!r}")
+    if files:
+        check(
+            DOCUMENT_PAGE.match(str(found.get("library"))),
+            f"the start link led to {found.get('library')!r}, not the opened file's page",
+        )
+    else:
+        check(found.get("library") == "/", f"the start link led to {found.get('library')!r}")
     check(found.get("quit_in_rail"), "the rail has no Quit item")
     check(found.get("quit") == 202, f"Quit answered {found.get('quit')}")
     check(done.returncode == 0, f"the app ended with {done.returncode} after Quit")
@@ -562,6 +658,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     launch.add_argument("bundle", type=Path)
     launch.add_argument("--log", type=Path, default=MAC_LOG)
     launch.add_argument("--timeout", type=float, default=30)
+    sub.add_parser("unregistered")
     helper = sub.add_parser("stand-in")
     helper.add_argument("report", type=Path)
     helper.add_argument("url")
@@ -579,11 +676,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.action == "cli":
             smoke_cli(args.program, args.version, args.models, args.work, args.offline)
         elif args.action == "window":
+            if sys.platform == "win32":
+                smoke_registered(args.app.parent)
             smoke_twice_window(args.app, args.log)
+            smoke_twice_window(args.app, args.log, files=[PDF])
             smoke_window(args.app, args.report)  # after an app that was ended: its lock is stale
+            smoke_window(args.app, args.report.with_name("open-" + args.report.name), files=[PDF])
         elif args.action == "browser":
             smoke_browser(args.app, args.report)
+            smoke_browser(args.app, args.report.with_name("open-" + args.report.name), files=[PDF])
             smoke_twice_browser(args.app, args.report.with_name("twice-" + args.report.name))
+        elif args.action == "unregistered":
+            smoke_registered(None)
         elif args.action == "again":
             again(args.report, args.url)
         elif args.action == "launch":

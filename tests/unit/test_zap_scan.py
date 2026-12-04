@@ -251,6 +251,7 @@ def test_every_route_of_the_app_is_listed(tmp_path: Path) -> None:
     # what a second start asks (#641): not in the API document, but scanned like every route
     assert routes[("GET", "/instance")] is False
     assert routes[("POST", "/instance/show")] is False
+    assert routes[("POST", "/instance/open")] is False  # a file handed to a second start (#640)
     assert not any(method == "HEAD" for method, _ in routes)
     pages = {template for (method, template), page in routes.items() if page}
     assert pages == {

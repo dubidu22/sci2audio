@@ -13,7 +13,7 @@ never attacks. The script
    `Host: 127.0.0.1:<port>`, D-194);
 3. walks the main flow through that proxy in Chromium (Playwright), as a person does, in
    English and in German: open files, the analysis, the voice set-up and download, a
-   preview, the audiobook, the player, every API route, a second start's two questions, the
+   preview, the audiobook, the player, every API route, a second start's three questions, the
    language switch, and the
    answers without the start cookie (401) and to a wrong Host (421);
 4. lets ZAP's spider crawl from `/` with the start cookie, in both languages;
@@ -946,16 +946,18 @@ def _every_api_route(context: Any, origin: str, ids: Ids) -> None:
 
 def _second_start(context: Any, origin: str, token: str) -> None:
     """What a second start of sci2audio asks the running one (#641), with the token of the
-    app's lock: who it is, and to show itself (the scan's server has nothing to show).
-    Without that token, and with the start cookie alone, both are refused."""
+    app's lock: who it is, to show itself (the scan's server has nothing to show) and to
+    open the files it was handed (#640; none here, so nothing on disk is read). Without
+    that token, and with the start cookie alone, each is refused."""
     lock = {"Authorization": f"Bearer {token}"}
-    for method, path, wanted in (
-        ("GET", "/instance", {"app": "sci2audio"}),
-        ("POST", "/instance/show", {"shown": False}),
+    for method, path, wanted, body in (
+        ("GET", "/instance", {"app": "sci2audio"}, None),
+        ("POST", "/instance/show", {"shown": False}, None),
+        ("POST", "/instance/open", {"opened": [], "problems": []}, {"paths": []}),
     ):
-        refused = context.request.fetch(origin + path, method=method)
+        refused = context.request.fetch(origin + path, method=method, data=body)
         _check(refused.status == 401, f"{method} {path} without the lock's token: {refused.status}")
-        answer = context.request.fetch(origin + path, method=method, headers=lock)
+        answer = context.request.fetch(origin + path, method=method, headers=lock, data=body)
         _check(answer.status == 200, f"{method} {path} answered {answer.status}")
         found = answer.json()
         _check(
