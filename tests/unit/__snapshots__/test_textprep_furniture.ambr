@@ -2,7 +2,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[acl2023-chi-plue]
   dict({
     'abbreviations: accepted': 23,
-    'acronyms: accepted': 57,
+    'acronyms: accepted': 84,
     'characters: accepted': 108,
     'characters: set-aside': 64,
     'citations: accepted': 48,
@@ -21,7 +21,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[acl2023-hardt-ellipsis]
   dict({
     'abbreviations: accepted': 10,
-    'acronyms: accepted': 5,
+    'acronyms: accepted': 6,
     'characters: accepted': 80,
     'characters: set-aside': 14,
     'citations: accepted': 17,
