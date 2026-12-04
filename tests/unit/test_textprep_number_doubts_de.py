@@ -249,3 +249,32 @@ def test_the_german_sample_documents_read_as_before() -> None:
     for sample in german:
         context = StepContext(sample.language)
         assert STEP.examine(sample, context).edits == STEP.find(sample, context)
+
+
+@pytest.mark.parametrize(
+    ("text", "rule"),
+    [
+        ("Seit 1987 [12] Studien dazu fehlen, ist die Lage unklar.", "b"),
+        ("Seit 1987 (Müller, 2019) Studien dazu fehlen, ist die Lage unklar.", "b"),
+        ("Im Mai 1968 [3] Studenten demonstrierten.", "a"),
+    ],
+)
+def test_what_follows_the_number_is_read_past_a_removed_citation(text: str, rule: str) -> None:
+    """The doubt asks what a second run reads after the number, without the citation the
+    citations step removes there (#1744): the same doubt as without it."""
+    (doubt,) = doubts(text)
+    assert doubt.rule == rule
+    assert text[doubt.span.start : doubt.span.end] in ("1987", "1968")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Seit 1987 [12] fehlen Studien dazu.",  # a lowercase word past the citation
+        "Jeder Haushalt verbrauchte 1987 [12] kWh.",  # a unit past it
+        "Zwischen 1987 [3] und 1990 Patienten nahmen teil.",  # a joined run past it
+        "Zwischen 1987 und 1990 [3] Patienten nahmen teil.",
+    ],
+)
+def test_past_a_removed_citation_other_numbers_raise_no_doubt(text: str) -> None:
+    assert doubts(text) == ()

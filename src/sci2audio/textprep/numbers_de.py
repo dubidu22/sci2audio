@@ -15,7 +15,8 @@ reason quotes the printed text (in English, as every reason in the report).
 - N-de-2: thousands points "1.234" read "1234".
 - N-de-3 (D-479): 1100 to 1999 read as a year, "19 hundert 98", after a year word; "1990er".
   Before a capitalised word, 1500 to 1999 may as well be a count: the step reports that as a
-  doubt (`_year_or_count`, #1676).
+  doubt (`_year_or_count`, #1676). What follows the number is read past a citation or link
+  removed after it, as a second run reads it (#1744).
 - N-de-4: ranges read "bis".
 - N-de-5, N-de-6: ordinals and dates with the ending the word before asks for ("am 3. Mai" is
   "am dritten Mai", "12.03.2019" "zwölfter März 2019", "2019-03-12" the same).
@@ -76,6 +77,7 @@ from sci2audio.textprep.notation import (
 )
 from sci2audio.textprep.readings import (
     Reading,
+    Removed,
     first_from,
     holding,
     last_before,
@@ -211,13 +213,21 @@ _JOINED_NEXT = re.compile(
 
 
 def _is_year(
-    text: str, start: int, end: int, years: list[tuple[int, int]], worded: Container[int] = ()
+    text: str,
+    start: int,
+    end: int,
+    years: list[tuple[int, int]],
+    worded: Container[int] = (),
+    removed: Removed | None = None,
 ) -> bool:
     """True if the number at start:end is read as a year (N-de-3). `worded` are the ends of
-    the caret powers whose exponent is read into a word (`_power_read_as_word`)."""
+    the caret powers whose exponent is read into a word (`_power_read_as_word`). What follows
+    a number is judged past the citations and links removed right after it, as a second run
+    sees it there (`Removed`, #1744): "seit 1998 [12] Probanden" is "seit 1998 Probanden"."""
+    removed = removed or Removed(text, "de")
     before = text_before(text, start)
     joined = [end_ for _, end_ in years if end_ <= start]
-    if joined and _JOINED_YEAR.fullmatch(text, joined[-1], start):
+    if joined and _joined_year(text, joined[-1], start, removed):
         return True
     # "Stand: 1998" as "Stand 1998" (#782), but "Anzahl: 1998" and "seit: 1998" stay counts
     colon = _COLON_WORD.search(before)
@@ -241,13 +251,12 @@ def _is_year(
             return False  # "1 bis 1234": a range ("1–1234" on the first run), not "bis 1998"
     # "zwischen 1234 und 1567 Probanden": the word after the last number of a joined run
     # decides for the whole run, as on a second run, where "1234 und" has no year before it
-    while joined_next := _JOINED_NEXT.match(text, end):
-        end = joined_next.end()
+    seen, end = _run_end(text, end, removed)
     if word == _PRINT_RUN:
-        return _PHRASE_END.match(text, end) is not None
-    if _unit_follows(text, end):
+        return _PHRASE_END.match(seen, end) is not None
+    if _unit_follows(seen, end):
         return False  # "seit 1998 %": the units step's ("1998 Prozent", a capital after it)
-    following = _NEXT_WORD.match(text, end)
+    following = _NEXT_WORD.match(seen, end)
     # "seit 1998x" is "seit 1998 mal" after the units step, which a second run reads alike
     times = words_of("units", "de").signs["\u00d7"]
     return following is None or not (following["word"][0].isupper() or following["word"] == times)
@@ -262,27 +271,69 @@ _NUMBER_JOINED_ON = re.compile(
 )
 
 
-def _year_or_count(text: str, start: int, end: int) -> bool:
+def _year_or_count(text: str, start: int, end: int, removed: Removed | None = None) -> bool:
     """True if the number at start:end may be a year or a count of what follows it, and
     only the word before it decides (#1676): a number of `_YEAR_OR_COUNT` before a
     capitalised word that is no unit, printed or as the units step reads it ("1987 kWh" is
     "1987 Kilowattstunden" to a second run). One joined to another number, or after an
-    edition word, is the rule's alone."""
+    edition word, is the rule's alone. Both are judged past the citations and links removed
+    after a number, as `_is_year` judges them (#1744)."""
     if int(text[start:end]) not in _YEAR_OR_COUNT:
         return False
-    following = _NEXT_WORD.match(text, end)
-    if following is None or not following["word"][0].isupper() or _unit_follows(text, end):
+    removed = removed or Removed(text, "de")
+    seen = removed.seen_after(end)
+    following = _NEXT_WORD.match(seen, end)
+    if following is None or not following["word"][0].isupper() or _unit_follows(seen, end):
         return False
     if following["word"] in words_of("units", "de").measures:
         return False
     before = text_before(text, start)
-    if _NUMBER_JOINED_ON.search(before):
+    if _NUMBER_JOINED_ON.search(before) or _joined_past_removal(text, start, removed):
         return False
     previous = _COLON_WORD.search(before) or _PREVIOUS_WORD.search(before)
     if previous is None:
         return True
     word = previous["word"]
     return not (word[0].isupper() and word.lower() in _EDITION_WORDS | {_PRINT_RUN})
+
+
+def _run_end(text: str, end: int, removed: Removed) -> tuple[str, int]:
+    """The text as a second run reads it after the last number of the joined run whose first
+    number ends at `end`, and where that number ends in it: past the citations and links
+    removed after each number of the run ("1990 [3] und 1995 [4] Probanden" is "1990 und
+    1995 Probanden" then)."""
+    while True:
+        seen = removed.seen_after(end)
+        joined_next = _JOINED_NEXT.match(seen, end)
+        if joined_next is None:
+            return seen, end
+        # the run's next number lies past the removal, which shifts the text after it
+        end = joined_next.end() - len(seen) + len(text)
+
+
+def _joined_year(text: str, year_end: int, start: int, removed: Removed) -> bool:
+    """True if the number at `start` is joined on to the year that ends at `year_end`, past
+    the citations and links removed right after that year ("1990 [3] und 1995")."""
+    stop, kept = removed.left(year_end)
+    if stop > start:
+        return False
+    return _JOINED_YEAR.fullmatch(kept + text[stop:start]) is not None
+
+
+_NUMBER_END = re.compile(r"\d(?!\d)")
+
+
+def _joined_past_removal(text: str, start: int, removed: Removed) -> bool:
+    """True if the number at `start` is joined on to a number before it once the citations
+    and links removed right after that number are cut out ("1987 [3] und 1990"); the digits
+    in the removed text ("[3]") join nothing."""
+    for number in _NUMBER_END.finditer(text, max(0, start - WINDOW), start):
+        stop, kept = removed.left(number.end())
+        if number.end() < stop <= start and _NUMBER_JOINED_ON.fullmatch(
+            number[0] + kept + text[stop:start]
+        ):
+            return True
+    return False
 
 
 # not after a full stop, but for one that ends a word: the abbreviations step reads "Abb.1:1"
@@ -666,6 +717,7 @@ def _years(
     asked = forced is not None or spots is not None
     found = []
     spans: list[tuple[int, int]] = []
+    removed = Removed(text, "de")
     for match in _DECADE.finditer(text):
         start, end = match.span("year")
         words = year_words(int(match["year"]))
@@ -675,13 +727,13 @@ def _years(
         if match["er"]:
             continue  # a decade, above
         start, end = match.span("year")
-        year = _is_year(text, start, end, spans, worded)
-        if asked and _year_or_count(text, start, end):
+        year = _is_year(text, start, end, spans, worded, removed)
+        if asked and _year_or_count(text, start, end, removed):
             if spots is not None:
                 spots[start, end] = not year
             if forced is not None:
                 year = not forced.get((start, end), not year)
-        if not year or _x_left_alone(text, end):
+        if not year or _x_left_alone(removed.seen_after(end), end):
             continue
         words = year_words(int(match["year"]))
         found.append(Candidate(start, end, words, f'year "{match["year"]}" read as "{words}"'))
