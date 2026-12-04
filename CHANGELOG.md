@@ -7,7 +7,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Added
 
 - An EPUB that marks the pages of its printed edition (`epub:type="pagebreak"`, `role="doc-pagebreak"`) keeps them: the read-along file lists where each printed page starts, and a capture saved from such a book names its printed page as printed ("p. xii"), in the toast and in the Markdown, RIS and CSV files. A marker's `aria-label` or `title` is enough, it need not hold text (#135).
-- An optional AI chooser, off by default: where a rule cannot tell from the letters which reading is meant (a citation or a date, a year or a count, a unit or a variable), a Claude model chooses among the readings the rule offers. It needs the new `ai` extra (`pip install "sci2audio[ai]"`), your own Anthropic API key in `ANTHROPIC_API_KEY` and a spending limit you set; it sends only the sentences around each such spot to `api.anthropic.com`, keeps the answers with the document and names every decided spot in the report. Without it everything works as before, offline (#1645).
+- An optional AI chooser, off by default: where a rule cannot tell from the letters which reading is meant (a citation or a date, a year or a count, a unit or a variable), a Claude model chooses among the readings the rule offers. It needs the new `ai` extra (`pip install "sci2audio[ai]"`; the installers include it, #1677), your own Anthropic API key in `ANTHROPIC_API_KEY` and a spending limit you set; it sends only the sentences around each such spot to `api.anthropic.com`, keeps the answers with the document and names every decided spot in the report. Without it everything works as before, offline (#1645).
 
 ## [1.5.0] - 2026-11-26
 

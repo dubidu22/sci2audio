@@ -48,6 +48,16 @@ On Linux sci2audio opens in your default browser. The menu has **Quit sci2audio*
 
 With arguments, the same file is the command line: `./sci2audio-1.5.0-linux-x86_64.AppImage --help`.
 
+## The AI chooser's key
+
+The AI chooser is off unless you turn it on (see Privacy in the README). The installers after 1.5.0 include Anthropic's client library, which it needs; the key of your own Anthropic account they cannot include. sci2audio reads it from the environment variable `ANTHROPIC_API_KEY` of the program it runs as, never from a file, so the variable must be set where sci2audio is started. Settings says whether a key was found.
+
+- **macOS:** an app opened from Finder, the Dock or Launchpad does not see variables set in a shell profile such as `~/.zshrc`. Either run `launchctl setenv ANTHROPIC_API_KEY your-key` in Terminal and then open sci2audio (quit it first if it is open; the setting lasts until you log out or restart), or set the variable in Terminal and start the command line inside the app from there: `/Applications/sci2audio.app/Contents/MacOS/sci2audio convert paper.pdf --ai`.
+- **Windows:** set a user environment variable: search the Start menu for "Edit environment variables for your account" and add `ANTHROPIC_API_KEY`, or run `setx ANTHROPIC_API_KEY "your-key"` in a terminal. Then start sci2audio again; programs that were already open do not see the new variable.
+- **Linux:** it depends on how your session starts programs. Started from a terminal, the AppImage sees the variables of that shell (`export ANTHROPIC_API_KEY=your-key`, then `./sci2audio-1.5.0-linux-x86_64.AppImage`). Started from a desktop launcher or file manager, it sees only what the desktop session was given, which a shell profile often is not; on a systemd desktop, a line `ANTHROPIC_API_KEY=your-key` in a file under `~/.config/environment.d/` reaches it after you log in again.
+
+A command typed in a terminal can stay in the shell's history, and a variable set for your whole session can be read by every program you start. Whether sci2audio should take the key another way is open (#1689).
+
 ## The voices: the one download
 
 The first time you make an audiobook, sci2audio asks to download the voices: the Kokoro model with its English voices and a spaCy English model (about 355 MB, from huggingface.co and github.com), and the German voice Thorsten (about 330 MB, from huggingface.co). It lists every file with its size and licence and downloads only after you agree. You can fetch one language only. Apart from the update check you can turn on in Settings, this is the only time sci2audio uses the internet, and only when you ask; everything else, the reading and the speaking, happens on your computer.
