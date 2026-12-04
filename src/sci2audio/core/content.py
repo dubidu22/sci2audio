@@ -4,7 +4,8 @@ Extraction reads a file into `Content` and decides nothing about it (D-63): no r
 no headings, nothing left out. Each page keeps its text lines (made of styled runs), pictures
 and drawings with their boxes, in the order the file stores them, which is only a hint. The
 file's own outline (PDF bookmarks, an EPUB's table of contents) is kept as it is stored, as a
-hint for headings (#24), and so is each page's label in a PDF's page-label table (#41). The
+hint for headings (#24), and so is each page's label in a PDF's page-label table (#41) and
+each place where an EPUB marks the start of a printed page (#135). The
 layout stage turns this into a `Document`; every item has an id the document points back to.
 """
 
@@ -153,6 +154,34 @@ class Drawing:
 
 
 @dataclass(frozen=True)
+class PageMarker:
+    """A place where the file says a printed page starts (#135): an EPUB's page-break marker
+    (`epub:type="pagebreak"`, `role="doc-pagebreak"`), which names the page of the printed
+    edition whose text starts there. An EPUB's own pages are its spine documents, so the
+    marker stands at a place inside one, where a PDF states one label per page
+    (`Page.stated_label`).
+
+    `label` is the page as printed ("xii", "47"), never changed into a number. `item` is the
+    id of the item on the marker's page it stands in or before, and `offset` the characters
+    of that line's text before it (0 for a picture); an empty `item` is a marker after the
+    page's last item, whose printed page starts with the text that follows the page.
+    """
+
+    label: str
+    item: str = ""
+    offset: int = 0
+
+    def __post_init__(self) -> None:
+        if not self.label or self.label != self.label.strip() or len(self.label.splitlines()) != 1:
+            raise ValueError(f"a page marker's label is one trimmed line, got {self.label!r}")
+        if self.offset < 0 or (self.offset and not self.item):
+            raise ValueError(
+                f"page marker {self.label!r} needs an offset >= 0 inside an item, got"
+                f" {self.offset} in {self.item!r}"
+            )
+
+
+@dataclass(frozen=True)
 class Page:
     """One page of a PDF, one spine document of an EPUB, or the whole of a text file.
 
@@ -178,6 +207,9 @@ class Page:
     the page prints: in a PDF, the label its page-label table gives ("iii", "A-1"), as PDFium
     reads it (#41). It is a hint for layout, which keeps a page number the page prints over
     it. Empty where the file states none.
+
+    `markers` are the places on the page where the file says a printed page starts, in the
+    order the file stores them (#135); only an EPUB has them.
     """
 
     number: int  # 1 = first page
@@ -190,6 +222,7 @@ class Page:
     unmapped: int = 0
     recovered: int = 0
     stated_label: str = ""
+    markers: tuple[PageMarker, ...] = ()
 
     def __post_init__(self) -> None:
         if self.number < 1:
@@ -213,6 +246,19 @@ class Page:
             raise ValueError(
                 f"page {self.number} order must list each of its item ids once, got {self.order}"
             )
+        if self.markers:
+            self._check_markers()
+
+    def _check_markers(self) -> None:
+        lengths = {
+            item.id: len(item.text) if isinstance(item, TextLine) else 0 for item in _items(self)
+        }
+        for marker in self.markers:
+            if marker.item and marker.offset > lengths.get(marker.item, -1):
+                raise ValueError(
+                    f"page {self.number} marker {marker.label!r} points at character"
+                    f" {marker.offset} of item {marker.item!r}, which the page does not have"
+                )
 
     @property
     def characters(self) -> int:

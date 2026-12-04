@@ -31,6 +31,7 @@ from sci2audio.core.content import (
     Metadata,
     OutlineEntry,
     Page,
+    PageMarker,
     Picture,
     Source,
     SourceFormat,
@@ -45,10 +46,12 @@ from sci2audio.core.document import (
     FurnitureRole,
     LanguageGuess,
     LanguageSource,
+    PageStart,
     Part,
     Section,
     Span,
     SpanError,
+    printed_page_at,
 )
 from sci2audio.core.edits import (
     Edit,
@@ -84,6 +87,8 @@ __all__ = [
     "OutlineEntry",
     "OverlappingEditsError",
     "Page",
+    "PageMarker",
+    "PageStart",
     "Part",
     "Picture",
     "ScriptPiece",
@@ -99,5 +104,6 @@ __all__ = [
     "captures_to_data",
     "check_edits",
     "from_data",
+    "printed_page_at",
     "to_data",
 ]

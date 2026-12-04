@@ -17,7 +17,9 @@ from typing import Any
 
 import pytest
 from audio_fakes import FakeVoice
+from epub_maker import make_epub
 from pdf_maker import Text, make_pdf
+from test_epub_page_markers_golden import BACK, CHAPTER, FRONT
 from test_web_captures_api import capture, file_of, page_data, sentences
 from test_web_captures_page import page
 from test_web_player import make, work_of
@@ -290,6 +292,25 @@ def test_a_capture_answer_names_the_pdf_page_where_its_sentence_starts(
     text_data = page_data(client, text)
     answer = capture(client, text, "mark", sentences(text_data)[0], text_data["audiobook"])
     assert answer["page"] is None
+
+
+def test_an_epub_with_page_markers_names_the_printed_page_in_the_answer_and_the_file(
+    studied: dict[str, Any],
+) -> None:
+    """#135: the printed page as the file's page markers state it, in the toast's answer
+    and in a saved file alike."""
+    client, folder = studied["client"], studied["folder"]
+    book = make(client, make_epub(FRONT, CHAPTER, BACK), "markers.epub")["doc"]["id"]
+    data = page_data(client, book)
+    first, last = sentences(data)[0], sentences(data)[-1]
+    assert capture(client, book, "mark", first, data["audiobook"])["page"] == "xi"
+    assert capture(client, book, "quote", last, data["audiobook"])["page"] == "4"
+    export(client, folder, "csv")
+    rows = rows_of(folder / "Captures.csv")
+    assert [row[:3] for row in rows if not row[0].endswith(".pdf")][1:] == [
+        ["markers.epub", "mark", "xi"],
+        ["markers.epub", "quote", "4"],
+    ]
 
 
 def test_a_yes_for_another_file_asks_again_only_when_the_new_file_is_there(

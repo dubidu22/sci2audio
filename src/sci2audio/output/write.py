@@ -25,6 +25,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from sci2audio import __version__
+from sci2audio.core import PageStart
 from sci2audio.output import names, readalong, subtitles
 from sci2audio.output.ffmpeg import LOCAL_ONLY, Ffmpeg, find_ffmpeg
 from sci2audio.output.model import (
@@ -73,8 +74,11 @@ def write_audiobook(
     *,
     ffmpeg: Ffmpeg | None = None,
     overwrite: bool = False,
+    pages: Sequence[PageStart] = (),
 ) -> Written:
     """Write the audiobook of `spoken` into `out_folder` and return the files written.
+    `pages` are the places where the document's printed pages start, for the read-along
+    file (#135).
 
     Chunk files are relative to `job_folder` (core `AudioChunk.file`) and must be 16-bit mono
     PCM WAV at one sample rate. Raises ValueError for bad input (before anything is written),
@@ -130,7 +134,11 @@ def write_audiobook(
     try:
         _write_subtitles(timeline, spoken, subtitle_files, len(mp3s), overwrite, committed)
         data = readalong.build(
-            timeline, spoken, m4b.name if m4b else None, [p.name for p in mp3s] if mp3s else None
+            timeline,
+            spoken,
+            m4b.name if m4b else None,
+            [p.name for p in mp3s] if mp3s else None,
+            pages,
         )
         with _atomic(json_file, overwrite) as partial:
             partial.write_text(readalong.to_json(data), encoding="utf-8")

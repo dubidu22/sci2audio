@@ -1,0 +1,32 @@
+# serializer version: 1
+# name: test_golden_file
+  '''
+  metadata: title='A Made-Up Book' authors=[] date='' identifier='urn:uuid:00000000-0000-4000-8000-000000000000' language='en'
+  outline:
+  == page 1  lines 2  pictures 0
+  p1-l1  {section epub:preface h1; b}Preface
+  p1-l2  {section epub:preface p}This small book was written to test page markers. It has a preface of two pages and one chapter of three.
+  marker 'xi' at p1-l1
+  marker 'xii' at p1-l2+80
+  == page 2  lines 3  pictures 0
+  p2-l1  {section epub:chapter h1; b}1 Walking and listening
+  p2-l2  {section epub:chapter p}A listener who walks hears about one hundred and fifty words in a minute, so a page of four hundred words takes less than three minutes.
+  p2-l3  {section epub:chapter p}Some editions print the number in the text itself. {section epub:chapter p span #pg-3 epub:pagebreak}3{section epub:chapter p} The last page is short.
+  marker '1' at p2-l1
+  marker '2' at p2-l2+112
+  marker '3' at p2-l3+51
+  marker '4' at the end
+  == page 3  lines 2  pictures 0
+  p3-l1  {h1; b}Afterword
+  p3-l2  {p}Nothing here was taken from another book.
+  
+  page starts
+    'xi'  block 0+0  'Preface'
+    'xii'  block 1+80  'and one chapter of three.'
+    '1'  block 2+0  '1 Walking and listening'
+    '2'  block 3+112  'less than three minutes.'
+    '3'  block 4+51  '3 The last page is short.'
+    '4'  block 5+0  'Afterword'
+  
+  '''
+# ---
