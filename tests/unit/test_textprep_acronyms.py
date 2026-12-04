@@ -277,3 +277,92 @@ def test_a_language_without_its_small_words_here_has_no_definitions() -> None:
         ("TLS", "Transport-Layer-Security")
     ]
     assert _found("Multi-Layer Perceptron (MLP)", "en-GB") == [("MLP", "Multi-Layer Perceptron")]
+
+
+@pytest.mark.parametrize(
+    ("text", "language", "short", "long"),
+    [
+        # the ruling of 4 Dec 2026 on #1747: a long form printed as a list of three or more
+        # items, each of whose words gives a letter, with "and"/"or" before its last item
+        (
+            "on Western, Educated, Industrialized, Rich, and Democratic (WEIRD) samples",
+            "en",
+            "WEIRD",
+            "Western, Educated, Industrialized, Rich, and Democratic",
+        ),
+        (
+            "Western, Educated, Industrialized, Rich and Democratic (WEIRD)",
+            "en",
+            "WEIRD",
+            "Western, Educated, Industrialized, Rich and Democratic",
+        ),
+        (
+            "set Specific, Measurable, Achievable, Relevant, Time-bound (SMART) goals",
+            "en",
+            "SMART",
+            "Specific, Measurable, Achievable, Relevant, Time-bound",
+        ),
+        ("Findable, Accessible, Interoperable, or Reusable (FAIR)", "en", "FAIR", None),
+        # an item of several words, each of which gives a letter, and a line break
+        (
+            "Strengths, Weaknesses,\nOpportunities, and Threats (SWOT)",
+            "en",
+            "SWOT",
+            "Strengths, Weaknesses, Opportunities, and Threats",
+        ),
+        ("Natural Language, Vision, and Speech (NLVS) work", "en", "NLVS", None),
+        (
+            "Ziele, die spezifisch, messbar, attraktiv, realistisch und terminiert (SMART) sind",
+            "de",
+            "SMART",
+            "spezifisch, messbar, attraktiv, realistisch und terminiert",
+        ),
+        ("Bund, Länder, Kreise oder Gemeinden (BLKG)", "de", "BLKG", None),
+    ],
+)
+def test_a_long_form_printed_as_a_list_defines_its_short_form(
+    text: str, language: str, short: str, long: str | None
+) -> None:
+    (found,) = find_definitions(text, language)
+    assert found.short == short
+    expected = long or text[: text.index(" (")]
+    assert found.long == expected
+    assert text[found.start : found.bracket].split() == expected.split()
+
+
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [
+        # two items are no list
+        ("a Multi-Layer, Perceptron (MLP)", "en"),
+        ("Rich, and Democratic (RD)", "en"),
+        # the list word gives no letter
+        ("Rich, Old, and Rare (ROAR)", "en"),
+        ("Bund, Länder oder Gemeinden (BLOG)", "de"),
+        # a word that gives no letter, a small word too
+        ("Western, Educated, very Rich, and Democratic (WERD)", "en"),
+        ("Western, Educated, Industrialized, Rich, and Democratic (WEIRDX)", "en"),
+        ("Rules of Law, Order, and Justice (RLOJ)", "en"),
+        # "and" or "or" before an item that is not the last one
+        ("Western and Educated, Industrialized, Rich (WEIR)", "en"),
+        ("Western, Educated, Industrialized and Rich, Democratic (WEIRD)", "en"),
+        ("Western, and Educated, and Industrialized (WEI)", "en"),
+        # a list across a sentence's end, or with anything but a comma between items
+        ("Western. Educated, Industrialized, Rich, and Democratic (WEIRD)", "en"),
+        ("Western; Educated, Industrialized, Rich, and Democratic (WEIRD)", "en"),
+        ("Western ,Educated, Industrialized, Rich, and Democratic (WEIRD)", "en"),
+        ("Western,Educated, Industrialized, Rich, and Democratic (WEIRD)", "en"),
+        # a list word in the wrong language
+        ("Western, Educated, Industrialized, Rich, und Democratic (WEIRD)", "en"),
+        # the short form comes first: its bracket's first item ends at the first comma
+        ("WEIRD (Western, Educated, Industrialized, Rich, and Democratic) samples", "en"),
+    ],
+)
+def test_a_list_that_is_not_a_long_form_defines_nothing(text: str, language: str) -> None:
+    assert _found(text, language) == []
+
+
+def test_a_long_form_printed_as_a_list_is_the_same_long_form_without_its_commas() -> None:
+    listed = "Western, Educated, Industrialized, Rich and Democratic (WEIRD)"
+    plain = "Western Educated Industrialized Rich and Democratic (WEIRD)"
+    assert find_definitions(listed, "en")[0].key == find_definitions(plain, "en")[0].key

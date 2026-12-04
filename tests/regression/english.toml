@@ -6244,6 +6244,28 @@ blocks = [{ kind = "paragraph", text = "Western Educated Industrialized Rich Dem
 expected = ["Western Educated Industrialized Rich Democratic, abbreviated as W.E.I.R.D, and Wild Extra Iconic Robust Data, abbreviated as W.E.I.R.D, differ. W.E.I.R.D is odd, the W.E.I.R.D's ends, the W.E.I.R.D's and non-W.E.I.R.D ones too."]
 
 [[case]]
+id = "acronyms-a-long-form-printed-as-a-list-defines-its-acronym"
+audit = 0
+issue = 1747
+goal = "A long form printed as a list of three or more items, each of whose words gives a letter, with commas and 'and'/'or' before its last item, defines its acronym: WEIRD and SMART are spelled at the bridge and their uses are said in full, 'a' chosen again for the long form; a plural of a list is read as printed (ruling of 4 Dec 2026 on #1747)."
+blocks = [
+    { kind = "paragraph", text = "We study Western, Educated, Industrialized, Rich, and Democratic (WEIRD) people. WEIRD samples are rare; a WEIRD one is odd, two WEIRDs too." },
+    { kind = "paragraph", text = "Goals are Specific, Measurable, Achievable, Relevant and Time-bound (SMART). An SMART goal helps." },
+]
+expected = [
+    "We study Western, Educated, Industrialized, Rich, and Democratic, abbreviated as W.E.I.R.D, people. Western, Educated, Industrialized, Rich, and Democratic samples are rare; a Western, Educated, Industrialized, Rich, and Democratic one is odd, two W.E.I.R.D's too.",
+    "Goals are Specific, Measurable, Achievable, Relevant and Time-bound, abbreviated as S.M.A.R.T. A Specific, Measurable, Achievable, Relevant and Time-bound goal helps.",
+]
+
+[[case]]
+id = "acronyms-a-list-that-is-no-long-form-defines-nothing"
+audit = 0
+issue = 1747
+goal = "A list defines nothing where it has two items, where 'and' or 'or' would have to give a letter, or where a word gives none: it is read as printed (ruling of 4 Dec 2026 on #1747)."
+blocks = [{ kind = "paragraph", text = "Rich, Old, and Rare (ROAR) and Western, Educated, very Rich, and Democratic (WERD) and Multi-Layer, Perceptron (MLP) stay; ROAR, WERD and MLP too." }]
+expected = ["Rich, Old, and Rare (ROAR) and Western, Educated, very Rich, and Democratic (WERD) and Multi-Layer, Perceptron (MLP) stay; ROAR, WERD and MLP too."]
+
+[[case]]
 id = "units-a-letter-after-a-reference-number-is-no-unit"
 audit = 0
 issue = 405

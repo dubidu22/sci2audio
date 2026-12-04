@@ -39,8 +39,8 @@ from web_helpers import (
 import sci2audio.web
 from sci2audio.app import audiobook, updates
 from sci2audio.app.settings import LETTER_PACES
+from sci2audio.textprep import ACRONYM_SCOPES, Category
 from sci2audio.textprep import BUILT_IN_STEPS as BUILT_IN
-from sci2audio.textprep import Category
 from sci2audio.voices import PACKS, VOICES, download_plan
 from sci2audio.web import exports, i18n, instance, library, pages, player, server, window
 from sci2audio.web.api import REDIRECTS, plan_hosts
@@ -198,6 +198,9 @@ def used_keys() -> set[str]:
     found |= {f"setup.pack_{language}" for language in PACKS}
     found |= {f"error.{kind}" for kind in error_kinds()}
     found |= {f"voice.letter_pace_{pace}" for pace in LETTER_PACES}  # pages names each pace
+    # the explanation below the Acronyms switch and its scopes, named by each choice (#1706)
+    found |= {f"check.acronyms_explained.{scope}" for scope in ACRONYM_SCOPES}
+    found |= {f"check.acronym_scope_{scope}" for scope in ACRONYM_SCOPES}
     found |= {f"library.state_{key}" for key in pages.CHIPS}  # a chip's word (#389)
     found |= {f"library.when_{kind}" for kind in ("today", "yesterday")}  # library.when
     found |= {f"library.{kind}s" for kind in pages.CAPTURE_KINDS}  # a flag strip's words (#418)
