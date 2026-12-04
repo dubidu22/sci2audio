@@ -14,6 +14,7 @@ from sci2audio.textprep.abbreviations import AbbreviationStep
 from sci2audio.textprep.characters import UnicodeStep
 from sci2audio.textprep.citations import CitationStep
 from sci2audio.textprep.doubts import MAX_OPTIONS, Doubt, Findings, Option
+from sci2audio.textprep.expansions import ACRONYM_FULL_USES, ACRONYM_SCOPES, choose_expansions
 from sci2audio.textprep.footnotes import AffiliationMarkStep, FootnoteStep, FootnoteTextStep
 from sci2audio.textprep.furniture import FurnitureStep, HiddenRunStep
 from sci2audio.textprep.hyphens import LineEndHyphenStep
@@ -78,6 +79,8 @@ from sci2audio.textprep.wording import WORDING, Wording, wording_for
 
 __all__ = [
     "ABBREVIATIONS",
+    "ACRONYM_FULL_USES",
+    "ACRONYM_SCOPES",
     "ANY_LANGUAGE",
     "BUILT_IN_STEPS",
     "DEFAULT_MAX_CHARS",
@@ -128,6 +131,7 @@ __all__ = [
     "Utterance",
     "Wording",
     "check_registry",
+    "choose_expansions",
     "cut_utterances",
     "installed_steps",
     "is_reference_title",

@@ -139,6 +139,10 @@ WHY_AI_LIMIT_ON_THE_BOARD = (
     "Resume and Make it again send it back; named only when the switch is on and a limit "
     "is set, so a job without the AI chooser reads as before (#1650)"
 )
+WHY_ACRONYMS_WHEN_CHANGED = (
+    "named only when not its default, so every settings file, report and record made before "
+    "#1703 reads as before, and the made-with hash of such an audiobook stays"
+)
 # `convert --ai` without a limit takes the proposed one; the model and the limit are only
 # taken with --ai, which they therefore come with (#1658)
 PROPOSED = {"ai_limit": "proposed"}
@@ -198,6 +202,34 @@ SETTINGS: dict[str, Setting] = {
         board=ALWAYS,
         flags=("--letter-pace", "slowest"),
         commands=CONVERT,
+    ),
+    "acronym_full_uses": Setting(
+        other=3,
+        written=3,
+        saved=WHEN_CHANGED,
+        record=WHEN_CHANGED,
+        board=WHEN_CHANGED,
+        flags=("--acronym-full-uses", "3"),
+        commands=SCRIPT_AND_CONVERT,
+        why={
+            SAVED: WHY_ACRONYMS_WHEN_CHANGED,
+            RECORD: WHY_ACRONYMS_WHEN_CHANGED,
+            BOARD: WHY_ACRONYMS_WHEN_CHANGED,
+        },
+    ),
+    "acronym_scope": Setting(
+        other="audiobook",
+        written="audiobook",
+        saved=WHEN_CHANGED,
+        record=WHEN_CHANGED,
+        board=WHEN_CHANGED,
+        flags=("--acronym-scope", "audiobook"),
+        commands=SCRIPT_AND_CONVERT,
+        why={
+            SAVED: WHY_ACRONYMS_WHEN_CHANGED,
+            RECORD: WHY_ACRONYMS_WHEN_CHANGED,
+            BOARD: WHY_ACRONYMS_WHEN_CHANGED,
+        },
     ),
     "subtitles": Setting(
         other=True,
@@ -292,6 +324,8 @@ SAVED_KEYS = [
     "voice",
     "speed",
     "letter_pace",
+    "acronym_full_uses",
+    "acronym_scope",
     "subtitles",
     "output_folder",
     "ai",
@@ -314,6 +348,8 @@ RECORD_KEYS = [
     "voice",
     "speed",
     "letter_pace",
+    "acronym_full_uses",
+    "acronym_scope",
     "plugins",
     "ai",
     "ai_model",
@@ -333,6 +369,8 @@ BOARD_KEYS = [
     "voice",
     "speed",
     "letter_pace",
+    "acronym_full_uses",
+    "acronym_scope",
     "subtitles",
     "output_folder",
     "plugins",
@@ -595,7 +633,7 @@ def test_the_board_form_and_the_settings_a_job_of_the_api_is_given(
 # defaults: an overlay that ignores a saved value, or a flag whose default is a value
 # instead of "not given", fails here.
 SAVED_OTHER = replace(OTHER, chapters=None, plugins=True, ai_limit=None)
-BOARD_KEYS_OF_THE_SAVED = [*BOARD_KEYS_OF_THE_DEFAULTS, "ai", "ai_model"]
+BOARD_KEYS_OF_THE_SAVED = [key for key in BOARD_KEYS if key not in ("plugins", "ai_limit")]
 
 
 def test_a_job_of_the_api_that_chooses_nothing_keeps_every_saved_setting(tmp_path: Path) -> None:

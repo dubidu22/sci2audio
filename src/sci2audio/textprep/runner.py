@@ -79,6 +79,8 @@ class Status(StrEnum):
     ACCEPTED = "accepted"  # goes into the script
     SET_ASIDE = "set-aside"  # overlaps an edit of an earlier step, which won
     SWITCHED_OFF = "switched-off"  # its category is switched off
+    # a term said in full often enough before: read as printed (`choose_expansions`, #1703)
+    KEPT_SHORT = "kept-short"
 
 
 @dataclass(frozen=True)

@@ -2,8 +2,9 @@
 
 The report lists every edit the text steps proposed: its category, step, reason, the
 original text and what is said instead, the page it is printed on, its chapter and what
-became of it (applied, set aside by the overlap rule with the edit that won, switched off),
-and whether it is spoken (not when its chapter is not chosen). It counts the edits per
+became of it (applied, set aside by the overlap rule with the edit that won, switched off,
+kept short: a defined term heard in full often enough before, #1703), and whether it is
+spoken (not when its chapter is not chosen). It counts the edits per
 category and names the chapters, the steps that failed and the steps not run for the
 language. JSON format "sci2audio-report", version 1, owned by the app; a Markdown version
 for reading. Chapters are counted from 0 in the JSON (as `JobSettings.chapters`) and
@@ -122,6 +123,8 @@ class ReportEdit:
     # the model whose choice made this edit (#1645): an accepted edit of a doubt's step,
     # inside the doubt's span, where the option chosen is not the rule's own; else ""
     decided: str = ""
+    # kept short (#1703): where the term was heard in full before, "chapter" or "audiobook"
+    kept_short: str = ""
 
 
 @dataclass(frozen=True)
@@ -131,6 +134,7 @@ class CategoryCount:
     not_spoken: int = 0  # accepted, but its chapter is not chosen
     set_aside: int = 0
     switched_off: int = 0
+    kept_short: int = 0  # a defined term read as printed: heard in full before (#1703)
 
 
 @dataclass(frozen=True)
@@ -261,7 +265,10 @@ def build_report(
         if row.by == "ai" and row.chosen != row.doubt.rule
     ]
     model = choosing.spending.model if choosing is not None else ""
-    edits = tuple(_edit(result, outcome, pages, chosen, model) for outcome in result.run.outcomes)
+    scope = str(settings.get("acronym_scope", "chapter"))
+    edits = tuple(
+        _edit(result, outcome, pages, chosen, model, scope) for outcome in result.run.outcomes
+    )
     counts = []
     for category in Category:
         mine = [edit for edit in edits if edit.category is category]
@@ -273,6 +280,7 @@ def build_report(
                 not_spoken=sum(not edit.spoken for edit in accepted),
                 set_aside=sum(edit.status is Status.SET_ASIDE for edit in mine),
                 switched_off=sum(edit.status is Status.SWITCHED_OFF for edit in mine),
+                kept_short=sum(edit.status is Status.KEPT_SHORT for edit in mine),
             )
         )
     chapters = tuple(
@@ -519,6 +527,7 @@ def report_data(report: Report) -> dict[str, Any]:
                 "not_spoken": count.not_spoken,
                 "set_aside": count.set_aside,
                 "switched_off": count.switched_off,
+                "kept_short": count.kept_short,
             }
             for count in report.counts
         },
@@ -637,13 +646,14 @@ def report_markdown(report: Report) -> str:
         "",
         "## Edits per category",
         "",
-        "| Category | Applied | Not spoken (chapter not chosen) | Set aside | Switched off |",
-        "|---|---|---|---|---|",
+        "| Category | Applied | Not spoken (chapter not chosen) | Set aside | Switched off "
+        "| Kept short |",
+        "|---|---|---|---|---|---|",
     ]
     for count in report.counts:
         out.append(
             f"| {count.category.label} | {count.applied} | {count.not_spoken} "
-            f"| {count.set_aside} | {count.switched_off} |"
+            f"| {count.set_aside} | {count.switched_off} | {count.kept_short} |"
         )
     for count in report.counts:
         mine = [edit for edit in report.edits if edit.category is count.category]
@@ -758,6 +768,7 @@ def _edit(
     pages: Pages,
     chosen: Sequence[Doubt] = (),  # the doubts whose chosen option is not the rule's own
     model: str = "",  # the model that chose
+    scope: str = "chapter",  # where a defined term's hearings are counted (#1703)
 ) -> ReportEdit:
     edit = outcome.edit
     span = edit.span
@@ -781,11 +792,16 @@ def _edit(
         EditKind.ASK: original,
         EditKind.MOVE: "",
     }[edit.kind]
+    reason, kept_short = edit.reason, ""
+    if outcome.status is Status.KEPT_SHORT:
+        # read as printed; the step's reason says why it would be said in full
+        said, kept_short = original, scope
+        reason = f"said as {_one_line(original)}: heard in full earlier in this {scope}"
     return ReportEdit(
         category=outcome.category,
         step=edit.step,
         kind=edit.kind,
-        reason=edit.reason,
+        reason=reason,
         status=outcome.status,
         spoken=outcome.status is Status.ACCEPTED and chapter.selected,
         original=original,
@@ -795,6 +811,7 @@ def _edit(
         won_by=won_by,
         to=pages.where(edit.to) if edit.to is not None else None,
         decided=model if decided else "",
+        kept_short=kept_short,
     )
 
 
@@ -828,6 +845,8 @@ def _edit_data(edit: ReportEdit) -> dict[str, Any]:
         data["to"] = where_data(edit.to)
     if edit.decided:
         data["decided"] = {"by": edit.decided}
+    if edit.kept_short:
+        data["kept_short"] = edit.kept_short
     return data
 
 
@@ -846,6 +865,8 @@ def _edit_line(edit: ReportEdit) -> str:
         status = f"set aside: the {kind} edit of step {_md(step)} ({_page_text(where)}) won"
     elif edit.status is Status.SWITCHED_OFF:
         status = "switched off"
+    elif edit.status is Status.KEPT_SHORT:
+        status = "kept short"
     elif not edit.spoken:
         status = "not spoken (chapter not chosen)"
     else:
