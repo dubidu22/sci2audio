@@ -75,7 +75,7 @@ from sci2audio.app.chooser import DeciderSource, Spending
 from sci2audio.app.chunks import CHUNKS, cache_size
 from sci2audio.app.claude import KEY_VARIABLE, claude_source
 from sci2audio.app.cost import CHEAPER_MODEL, MODEL_NAMES, PRICES
-from sci2audio.app.pictures import keep_pictures
+from sci2audio.app.pictures import ALL_DATA, keep_pictures
 from sci2audio.app.projects import project_work_folder
 from sci2audio.app.readability import (
     picture_pages,
@@ -896,10 +896,14 @@ def run_script_command(args: argparse.Namespace, env: CliEnv) -> Exit:
 
 
 def _keep_pictures(env: CliEnv, source: Path, document: Document, work: Path) -> None:
-    """Keep the pictures a Markdown file names for the player, once the job has read the
-    file and made its working folder (#579), and name each one left out."""
+    """Keep the pictures a Markdown file names or holds for the player, once the job has
+    read the file and made its working folder (#579, #1121), and name each one left out."""
     for ref, why in keep_pictures(source, document.content, work).left_out:
-        env.err.write(f"{PROG}: warning: the picture {ref!r} is left out of the player: {why}\n")
+        if ref == ALL_DATA:
+            what = "the pictures the file holds as data: addresses are"
+        else:
+            what = f"the picture {ref!r} is"
+        env.err.write(f"{PROG}: warning: {what} left out of the player: {why}\n")
 
 
 def _print_script(env: CliEnv, job: ScriptJob) -> None:

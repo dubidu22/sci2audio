@@ -13,7 +13,7 @@ from cli_helpers import Cli
 from test_app_pictures import PNG, jpeg
 
 from sci2audio.app import files, pictures
-from sci2audio.app.pictures import PICTURES_FOLDER, picture_name, read_picture
+from sci2audio.app.pictures import PICTURES_FOLDER, has_picture, picture_name, read_picture
 
 pytestmark = pytest.mark.timeout(120)
 
@@ -122,3 +122,38 @@ def test_convert_writing_only_the_script_keeps_the_pictures_too(tmp_path: Path) 
     assert result.code == 0, result.err
     assert "only its script and report were written" in result.out
     assert read_picture(work, doc, "chart.png") == (PNG, "image/png")
+
+
+def test_the_command_line_keeps_data_pictures_and_names_those_left_out(tmp_path: Path) -> None:
+    """#1121: a picture the file holds as a `data:` address is kept as one beside it is; an
+    SVG is left out by the start of its address, and pictures that can't be paired without
+    a guess are left out together."""
+    import base64
+
+    def uri(data: bytes, kind: str) -> str:
+        return f"data:{kind};base64,{base64.b64encode(data).decode()}"
+
+    svg = uri(b"<svg xmlns='http://www.w3.org/2000/svg'/>", "image/svg+xml")
+    text = (
+        f"# Paper\n\nThings happen.\n\n![A chart]({uri(PNG, 'image/png')})\n\n"
+        f'More things happen.\n\n<img alt="A drawing" src="{svg}">\n\nThe end.\n'
+    )
+    cli = Cli(tmp_path / "cli")
+    source = paper(tmp_path / "in", text)
+    result = cli("script", source, "-o", tmp_path / "out", "-q")
+    assert result.code == 0, result.err
+    work, doc = cli.work(source), doc_of(source)
+    assert read_picture(work, doc, "data:p1-i1") == (PNG, "image/png")
+    assert len(list((work / PICTURES_FOLDER).iterdir())) == 1
+    assert (
+        f"warning: the picture '{svg[:40]}…' is left out of the player: {pictures.NOT_A_PICTURE}"
+    ) in result.err
+
+    source.write_text(text + '\n<img alt="Nothing">\n', encoding="utf-8")
+    result = cli("script", source, "-o", tmp_path / "out2", "-q")
+    assert result.code == 0, result.err
+    assert (
+        "warning: the pictures the file holds as data: addresses are left out of the player: "
+        + pictures.unpaired(2, 3)
+    ) in result.err
+    assert not has_picture(cli.work(source), doc_of(source), "data:p1-i1")

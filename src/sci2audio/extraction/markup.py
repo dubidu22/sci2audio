@@ -239,6 +239,9 @@ class PageReader(TagLimitedParser):
         self.pictures: list[Picture] = []
         self.order: list[str] = []
         self.waiting: list[Picture] = []  # pictures inside the line being read
+        # the `data:` address of each picture that has one, by its id, once a caller sets a
+        # dict here (#1121); None keeps none, so reading a file holds no address in memory
+        self.embedded: dict[str, str] | None = None
         self.pending: list[str] = []  # anchors waiting for the next item
         self.continues = False  # the next line continues an element after a <br>
         self.in_line = False  # text that is kept came since the last line ended (#328)
@@ -399,6 +402,8 @@ class PageReader(TagLimitedParser):
         self.budget.spend()
         number = len(self.pictures) + 1
         picture = Picture(f"p{self.number}-i{number}", alt=attrs.get("alt") or "", ref=ref)
+        if self.embedded is not None and source.startswith("data:"):
+            self.embedded[picture.id] = source
         if self.svgs:
             self.svgs[-1].pictures.append(len(self.pictures))
         self.pictures.append(picture)
