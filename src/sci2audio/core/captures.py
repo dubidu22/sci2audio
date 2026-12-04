@@ -1,10 +1,16 @@
-"""Captures of the study layer (ADR-008, D-850, D-854): a mark, a note or a quote set at
-a sentence while listening, and the JSON form of a document's `captures.json`.
+"""Captures of the study layer (ADR-008, D-850, D-854): a mark, a note, a quote or a card
+set at a sentence while listening, and the JSON form of a document's `captures.json`.
 
 A capture is tied to the text, never to one audiobook: its anchor is the sentence's
 block, its character offsets in that block's text and the sentence as printed, never its
 spoken form (D-57). No time is stored; whoever shows a capture finds its sentence again
 in the audiobook at hand. The stored anchor is never rewritten.
+
+A card (#702, #1690) is a question for later review: its front is the sentence as printed,
+which is its anchor's text and so never edited (D-57), and its back is the person's own
+text, kept in `text` as a note's is. A file is version 1 while it holds no card, as v1.5
+wrote it, and version 2 once it holds one: a v1.5 app refuses version 2 and leaves the
+file alone, where it would otherwise have to guess what a card is.
 
 This module holds the data objects and their JSON form as pure functions to and from a
 dict, with the format checks. Reading and writing the file is the app's (`app.captures`).
@@ -17,7 +23,8 @@ from enum import StrEnum
 from typing import Any
 
 CAPTURES_FORMAT = "sci2audio-captures"
-CAPTURES_VERSION = 1
+CAPTURES_VERSION = 1  # a file without a card: the form v1.5 reads and writes
+CARD_VERSION = 2  # a file that holds a card (#1690)
 MIGRATED_FROM = ("markers.json",)  # the files a captures file may say it was made from (#475)
 MAX_CAPTURES = 6000  # room for the 2000 markers of v1.3 and three types
 TEXT_LIMIT = 4000  # characters in a note, as the v1.3 marker's note
@@ -36,11 +43,12 @@ class CaptureFormatError(ValueError):
 
 
 class CaptureType(StrEnum):
-    """What a capture is; the keys are M, N and Q (ADR-008 2.1 item 1, 2.2 B)."""
+    """What a capture is; the keys are M, N, Q and C (ADR-008 2.1 item 1, 2.2 B, #702)."""
 
     MARK = "mark"
     NOTE = "note"
     QUOTE = "quote"
+    CARD = "card"
 
 
 @dataclass(frozen=True)
@@ -67,8 +75,9 @@ class Anchor:
 
 @dataclass(frozen=True)
 class Capture:
-    """One capture. `text` is the note's text, empty for a mark and a quote; `created`
-    and `changed` are UTC times as `2026-11-20T19:04:00Z`."""
+    """One capture. `text` is a note's text or a card's back, empty for a mark and a
+    quote and never empty for a card; `created` and `changed` are UTC times as
+    `2026-11-20T19:04:00Z`."""
 
     id: str
     type: CaptureType
@@ -81,7 +90,9 @@ class Capture:
         if len(self.id) != ID_LENGTH or not set(self.id) <= _HEX:
             raise CaptureFormatError(f"a capture's id is {ID_LENGTH} hex digits, not {self.id!r}")
         if not isinstance(self.type, CaptureType):
-            raise CaptureFormatError(f"a capture's type is mark, note or quote, not {self.type!r}")
+            raise CaptureFormatError(
+                f"a capture's type is mark, note, quote or card, not {self.type!r}"
+            )
         if len(self.created) > TIME_LIMIT or len(self.changed) > TIME_LIMIT:
             raise CaptureFormatError(f"a capture's times are at most {TIME_LIMIT} characters")
         if _has_surrogate(self.created) or _has_surrogate(self.changed):
@@ -89,8 +100,11 @@ class Capture:
         problem = text_problem(self.text)
         if problem:
             raise CaptureFormatError(problem)
-        if self.text and self.type is not CaptureType.NOTE:
-            raise CaptureFormatError(f"a {self.type} holds no text; only a note does")
+        if self.type is CaptureType.CARD:
+            if not self.text.strip():
+                raise CaptureFormatError("a card holds its back, the person's text; this has none")
+        elif self.text and self.type is not CaptureType.NOTE:
+            raise CaptureFormatError(f"a {self.type} holds no text; only a note and a card do")
 
 
 @dataclass(frozen=True)
@@ -123,7 +137,7 @@ class CaptureFile:
 
 
 def text_problem(text: str) -> str | None:
-    """Why a note's text can't be kept, or None."""
+    """Why a note's text or a card's back can't be kept, or None."""
     if len(text) > TEXT_LIMIT:
         return f"a note holds at most {TEXT_LIMIT} characters"
     if "\x00" in text:
@@ -149,13 +163,18 @@ def captures_to_data(captures: CaptureFile) -> dict[str, Any]:
     """The plain data of a captures file, keys in a fixed order (`json.dumps` it as is)."""
     data: dict[str, Any] = {
         "format": CAPTURES_FORMAT,
-        "version": CAPTURES_VERSION,
+        "version": _version(captures),
         "document": captures.document,
     }
     if captures.migrated_from is not None:
         data["migrated_from"] = captures.migrated_from
     data["captures"] = [_capture_data(capture) for capture in captures.captures]
     return data
+
+
+def _version(captures: CaptureFile) -> int:
+    holds_card = any(capture.type is CaptureType.CARD for capture in captures.captures)
+    return CARD_VERSION if holds_card else CAPTURES_VERSION
 
 
 def _capture_data(capture: Capture) -> dict[str, Any]:
@@ -183,8 +202,9 @@ def captures_from_data(data: object) -> CaptureFile:
         )
     if data["format"] != CAPTURES_FORMAT:
         raise CaptureFormatError(f"not a {CAPTURES_FORMAT} file")
-    if type(data["version"]) is not int or data["version"] != CAPTURES_VERSION:
-        raise CaptureFormatError(f"version {data['version']!r}; this version reads 1")
+    version = data["version"]
+    if type(version) is not int or version not in (CAPTURES_VERSION, CARD_VERSION):
+        raise CaptureFormatError(f"version {version!r}; this version reads 1 and 2")
     document, entries = data["document"], data["captures"]
     migrated = data.get("migrated_from")
     if not isinstance(document, str):
@@ -195,7 +215,12 @@ def captures_from_data(data: object) -> CaptureFile:
         raise CaptureFormatError("the captures are a list")
     if len(entries) > MAX_CAPTURES:
         raise CaptureFormatError(f"a document holds at most {MAX_CAPTURES} captures")
-    return CaptureFile(document, tuple(_capture(entry) for entry in entries), migrated)
+    captures = CaptureFile(document, tuple(_capture(entry) for entry in entries), migrated)
+    # version 2 without a card reads (its last card was taken out by hand, say); version 1
+    # with one is no file any version wrote
+    if version == CAPTURES_VERSION and _version(captures) != CAPTURES_VERSION:
+        raise CaptureFormatError("a version 1 file holds no card; one with a card is version 2")
+    return captures
 
 
 def _capture(data: object) -> Capture:
@@ -208,7 +233,7 @@ def _capture(data: object) -> Capture:
         kind = CaptureType(data["type"])
     except ValueError:
         raise CaptureFormatError(
-            f"a capture's type is mark, note or quote, not {data['type']!r}"
+            f"a capture's type is mark, note, quote or card, not {data['type']!r}"
         ) from None
     return Capture(
         data["id"], kind, data["created"], data["changed"], _anchor(data["anchor"]), data["text"]
