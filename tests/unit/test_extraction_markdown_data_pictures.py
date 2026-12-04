@@ -3,7 +3,11 @@ id `read_markdown` gives that picture (#1121); what `read_markdown` records does
 
 from __future__ import annotations
 
+import pytest
+
 from sci2audio.extraction import markdown_data_pictures, read_markdown
+
+pytestmark = pytest.mark.timeout(60)
 
 A = "data:image/png;base64,AAAA"
 B = "data:image/jpeg;base64,BBBB"
