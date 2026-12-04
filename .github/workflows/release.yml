@@ -2,7 +2,8 @@ name: Release
 
 # A tag vX.Y.Z builds the package, installs the built wheel on Linux, macOS and Windows with
 # uv and with pipx and runs it on a corpus PDF, builds and tests the installers on all three
-# systems (installers.yml: installed, speaking, offline, the window, #215, #13, D-797), and
+# systems (installers.yml: installed, speaking, offline, the window, #215, #13, D-797; on
+# Linux an AppImage, a .deb and an .rpm, #643), and
 # only then publishes to PyPI; after that it makes the GitHub release from the changelog,
 # with the wheel, the sdist, the installers, their source archive, SHA256SUMS.txt and build
 # provenance attestations, and installs the release from PyPI on all three systems
@@ -166,7 +167,8 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   # The GitHub release: the tag's section of CHANGELOG.md, with the sdist and wheel (D-486),
-  # the three installers and the source archive of the programs inside them (#215, D-798),
+  # the installers (with the Linux .deb and .rpm, #643) and the source archive of the
+  # programs inside them (#215, D-798),
   # SHA256SUMS.txt and a build provenance attestation of every file (`gh attestation verify`).
   github-release:
     name: GitHub release
@@ -201,7 +203,8 @@ jobs:
           version="${TAG#v}"
           rm -f dist/*.sha256
           for file in "sci2audio-$version-macos-arm64.dmg" "sci2audio-$version-windows-x64-setup.exe" \
-                      "sci2audio-$version-linux-x86_64.AppImage" "sci2audio-$version-sources.tar"; do
+                      "sci2audio-$version-linux-x86_64.AppImage" "sci2audio_${version}_amd64.deb" \
+                      "sci2audio-$version-1.x86_64.rpm" "sci2audio-$version-sources.tar"; do
             test -s "dist/$file"
           done
           (cd dist && sha256sum -- * > SHA256SUMS.txt)

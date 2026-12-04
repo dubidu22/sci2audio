@@ -43,9 +43,11 @@ and skipped. The edits come from the step's readings (`find_readings`), which ar
 the other steps learn of it through the readings module (#1107).
 
 **Doubts** (#1655): one letter after a number may be a unit or a variable. A slanted maths
-letter ("2 𝑚") is a variable to the rule and a plain one a unit, also beside an operator
+letter ("2 𝑚", "2 ℎ") is a variable to the rule and a plain one a unit, also beside an operator
 ("2 m + 1"); both are reported as a doubt, and a choice reads the letter the other way. The
-readings other steps ask for know no choice.
+readings other steps ask for know no choice. A unit of two or more slanted letters ("5 𝑘𝑔",
+"5 𝜇𝑚"), and one after a degree sign ("5 °𝐶"), is a unit set in italics and read so with no
+doubt; "ℓ" is the litre sign (#1709).
 """
 # ruff: noqa: RUF002 (the docstrings name the symbols this step reads)
 
@@ -67,11 +69,13 @@ from sci2audio.textprep.notation import (
     DOUBLE_ARROW,
     FILE_NUMBER_DE,
     LEFT_ARROW_TAIL,
+    SLANTED_LETTERLIKE,
     UNSIGNED,
     english_ranges,
     fold,
     in_ascii_run,
     ratios,
+    slanted_letter,
     upright,
 )
 from sci2audio.textprep.readings import (
@@ -291,8 +295,8 @@ class UnitStep(TextStep):
             printed = view.standing_in(as_superscripts(text, exponents.get(index, ())))
             # upright maths letters as the plain letters the characters step makes of them
             # last (D-150): a bold "1 s" is "1 s" to a second run, which reads "eine Sekunde"
-            # (#1082)
-            plain = upright(printed.read)
+            # (#1082); so are slanted units of more than one letter (#1709)
+            plain = _as_read(printed.read, table)
             readings: Sequence[Reading] = readings_of(self.id, printed.read, context.language)
             spots = _spots(plain, readings, table, context.language)
             if spots:
@@ -439,7 +443,7 @@ def _spots(plain: str, readings: Sequence[Reading], table: _Table, language: str
     slanted = [
         (at, letter)
         for at, char in enumerate(plain)
-        if "\U0001d400" <= char <= "\U0001d7ff" and (letter := fold(char)) in letters
+        if slanted_letter(char) and (letter := fold(char)) in letters
     ]
     if not slanted:
         return spots
@@ -509,7 +513,46 @@ def find_readings(text: str, language: str) -> list[Reading]:
         return []
     # upright maths letters as the plain letters the characters step makes of them, so a
     # step that asks about a bold "2,55 m" hears what this step says there (#1083)
-    return _without_overlaps(_found(upright(text), table))
+    return _without_overlaps(_found(_as_read(text, table), table))
+
+
+# a run of maths letters that may be a unit set in italics, maybe after a micro sign or a
+# Greek mu ("µ𝑚"), and the degree sign that may stand before it ("°C" set in italics)
+_MATHS_RUN = re.compile(
+    "(?P<degree>[\u00b0\u02da\u00ba])?(?P<run>[\u00b5\u03bc]?"
+    f"[\U0001d400-\U0001d7ff{''.join(sorted(SLANTED_LETTERLIKE))}]+)"
+)
+_MICRO = "\u00b5\u03bc"
+
+
+def _as_read(text: str, table: _Table) -> str:
+    """`text` as the step reads it, same length: upright maths letters plain (`upright`),
+    and slanted ones plain where they print a unit set in italics (#1709). That is a word of
+    two or more maths letters, maybe after a micro sign, that is a unit as plain letters
+    ("5 𝑘𝑔", "5 𝜇𝑚", "5 µ𝑚", "5 𝑘𝑔²"), or maths letters after a degree sign that are a
+    temperature with it ("5 °𝐶"). One slanted letter is a variable (#1087) and stays."""
+    plain = upright(text)
+    if plain.isascii():
+        return plain
+    pieces = []
+    at = 0
+    for found in _MATHS_RUN.finditer(text):
+        start, end = found.span("run")
+        run = found["run"]
+        letters = run.lstrip(_MICRO)
+        if (
+            (start and text[start - 1].isalpha())
+            or text[end : end + 1].isalpha()
+            or not letters.isalpha()
+        ):
+            continue
+        unit = fold(run)
+        if (len(run) > 1 and unit in table.by_form) or (
+            found["degree"] and found["degree"] + unit in table.by_form
+        ):
+            pieces += [plain[at:start], unit]
+            at = end
+    return "".join(pieces) + plain[at:] if pieces else plain
 
 
 def _found(text: str, table: _Table) -> Iterator[Reading]:
@@ -737,6 +780,7 @@ def words(language: str) -> Words:
         labels=listed.labels,
         measures=frozenset(read | powered),
         ones=frozenset(word for by_gender in listed.ones.values() for word in by_gender.values()),
+        per=_PER_WORDS.get(language.split("-", 1)[0].lower(), ()),
     )
 
 

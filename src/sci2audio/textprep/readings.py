@@ -80,6 +80,8 @@ class Words:
     # "square metres", "Quadratmeter") and the words it says for a "1" before one ("ein")
     measures: frozenset[str] = frozenset()
     ones: frozenset[str] = frozenset()
+    # ... and the words after which it reads a unit with no number: "per", "pro", "je"
+    per: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

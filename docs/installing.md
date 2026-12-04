@@ -48,6 +48,15 @@ On Linux sci2audio opens in your default browser. The menu has **Quit sci2audio*
 
 With arguments, the same file is the command line: `./sci2audio-1.5.0-linux-x86_64.AppImage --help`.
 
+### With your package manager (from the release after 1.5.0)
+
+The release page also holds a `.deb` (Ubuntu 22.04 and later, Debian 12 and later) and an `.rpm` (Fedora 39 and later) of the same program:
+
+- Ubuntu, Debian: `sudo apt install ./sci2audio_<version>_amd64.deb`
+- Fedora: `sudo dnf install ./sci2audio-<version>-1.x86_64.rpm`
+
+The package puts sci2audio in `/opt/sci2audio`, the command `sci2audio` on your PATH and an entry in your desktop's application menu. It needs no other package, runs no script while it installs, and uses no network. `sci2audio` alone opens the app in your browser; with arguments it is the command line (`sci2audio --help`). To remove it: `sudo apt remove sci2audio` or `sudo dnf remove sci2audio`; your audiobooks, voice files, library and settings stay.
+
 ## The AI chooser's key
 
 The AI chooser is off unless you turn it on (see Privacy in the README). The installers after 1.5.0 include Anthropic's client library, which it needs; the key of your own Anthropic account they cannot include. sci2audio reads it from the environment variable `ANTHROPIC_API_KEY` of the program it runs as, never from a file, so the variable must be set where sci2audio is started. Settings says whether a key was found.

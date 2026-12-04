@@ -180,25 +180,25 @@ gender = "n"
 
 # volume
 [[unit]]
-printed = ["L", "l"]
+printed = ["L", "l", "ℓ"]
 singular = "Liter"
 plural = "Liter"
 gender = "m"
 
 [[unit]]
-printed = ["mL", "ml"]
+printed = ["mL", "ml", "mℓ"]
 singular = "Milliliter"
 plural = "Milliliter"
 gender = "m"
 
 [[unit]]
-printed = ["µL", "μL", "µl", "μl"]
+printed = ["µL", "μL", "µl", "μl", "µℓ", "μℓ"]
 singular = "Mikroliter"
 plural = "Mikroliter"
 gender = "m"
 
 [[unit]]
-printed = ["dL", "dl"]
+printed = ["dL", "dl", "dℓ"]
 singular = "Deziliter"
 plural = "Deziliter"
 gender = "m"

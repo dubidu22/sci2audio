@@ -7,8 +7,10 @@ name: Installers
 # Finder starts it and the quit by the Dock's Apple Event, which must log "stopped" (macOS,
 # #716, #717), the app's window (macOS, Windows, read by its own self test), the browser
 # with Quit and Playwright (Linux), Playwright in the window of a standard user (Windows,
-# #654) and the uninstaller (Windows). The release workflow calls it, so a release ships
-# what was tested here. On a PR it runs only with the label
+# #654) and the uninstaller (Windows). The Linux build also packs its frozen folder into a
+# .deb and an .rpm (#643); each is installed in a container of its system (ubuntu:22.04,
+# fedora:39) that has no network, tested there and removed. The release workflow calls it,
+# so a release ships what was tested here. On a PR it runs only with the label
 # "ci:installers" (when added, and on each push while it is on); it is a workflow of its
 # own, so it never cancels a CI run (#360), and no job of it is a required check.
 #
@@ -175,8 +177,11 @@ jobs:
               sudo apt-get install -y --no-install-recommends desktop-file-utils  # appimagetool checks the .desktop file
               get "$APPIMAGETOOL_URL" "$APPIMAGETOOL_SHA256" appimagetool
               get "$APPIMAGE_RUNTIME_URL" "$APPIMAGE_RUNTIME_SHA256" runtime
+              get "$NFPM_URL" "$NFPM_SHA256" nfpm.tar.gz
+              tar -xzf "$tools/nfpm.tar.gz" -C "$tools" nfpm
               chmod +x "$tools/appimagetool"
-              echo "args=--appimagetool $tools/appimagetool --runtime $tools/runtime" >> "$GITHUB_OUTPUT"
+              appimage="--appimagetool $tools/appimagetool --runtime $tools/runtime"
+              echo "args=$appimage --nfpm $tools/nfpm" >> "$GITHUB_OUTPUT"
               ;;
             Windows)
               get "$INNO_SETUP_URL" "$INNO_SETUP_SHA256" innosetup.exe
@@ -395,3 +400,101 @@ jobs:
           log="$(cygpath -m "$LOCALAPPDATA")/sci2audio/Logs/app.log"
           test -s "$log"
           echo "Uninstalled: the program folder is gone, the voice files, audiobooks and log stay."
+
+  # The .deb and the .rpm (#643), each installed in a container of its system by that
+  # system's package program, tested as the AppImage is, and removed. The container loses
+  # its network before the install and keeps none to the end, so neither the install nor
+  # the program can reach one; it gets it back only to fetch the voice files when no run
+  # before this one kept them.
+  packages:
+    name: installed package (${{ matrix.image }})
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {image: "ubuntu:22.04", kind: deb, install: dpkg -i, remove: dpkg -r}
+          - {image: "fedora:39", kind: rpm, install: rpm -i, remove: rpm -e}
+    env:
+      IMAGE: ${{ matrix.image }}
+      KIND: ${{ matrix.kind }}
+      INSTALL: ${{ matrix.install }}
+      REMOVE: ${{ matrix.remove }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false  # for the corpus PDF and the smoke script only
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-Linux
+          path: installers/
+      - name: Folders outside the checkout, and a Python for the smoke script
+        run: |
+          base=$(cd "$RUNNER_TEMP" && pwd)
+          mkdir -p "$base/smoke" "$base/models"
+          uv python install
+          {
+            echo "WORK=$base/smoke"
+            echo "MODELS=$base/models"
+            echo "PYTHON=$(uv python find)"
+            echo "PYTHONS=$(uv python dir)"
+            echo "VERSION=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/sci2audio/__init__.py)"
+          } >> "$GITHUB_ENV"
+      - name: The voice files (cached between runs; never part of a package)
+        id: voices
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # zizmor: ignore[cache-poisoning] test input only, never shipped v6.1.0
+        with:
+          path: ${{ env.MODELS }}
+          key: voices-${{ runner.os }}-${{ hashFiles('src/sci2audio/voices/download.py') }}
+      # the checkout and the Python are read-only in it; the smoke script runs on that
+      # Python, so the image needs none and nothing is installed in it but the package
+      - name: A container of the system, cut off from the network
+        run: |
+          docker run -d --name box -e LANG=C.UTF-8 -w "$GITHUB_WORKSPACE" \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE:ro" -v "$PYTHONS:$PYTHONS:ro" \
+            -v "$MODELS:$MODELS" -v "$WORK:$WORK" "$IMAGE" sleep infinity
+          docker network disconnect bridge box
+      - name: Install the package with the system's package program
+        run: |
+          package=$(ls "$PWD"/installers/*."$KIND")
+          # shellcheck disable=SC2086 # INSTALL is a program and its option
+          docker exec box $INSTALL "$package"
+          docker exec box sh -ec '
+            test "$(readlink -f /usr/bin/sci2audio)" = /opt/sci2audio/AppRun
+            test -s /usr/share/applications/sci2audio.desktop
+            test -s /usr/share/icons/hicolor/512x512/apps/sci2audio.png
+            sci2audio --version'
+      - name: Download the voice files with the installed program (the one step with a network)
+        if: steps.voices.outputs.cache-hit != 'true'
+        run: |
+          docker network connect bridge box
+          docker exec box sci2audio voices download --yes --models-folder "$MODELS"
+          docker network disconnect bridge box
+      - name: The command line, a script and an English and a German audiobook, offline
+        run: |
+          docker exec box "$PYTHON" scripts/installer_smoke.py cli /usr/bin/sci2audio \
+            "$VERSION" --models "$MODELS" --work "$WORK/offline" --offline
+      - name: The app in the browser, stopped by Quit
+        run: |
+          docker exec box "$PYTHON" scripts/installer_smoke.py browser /usr/bin/sci2audio \
+            "$WORK/browser.json"
+      - name: Removing the package keeps the person's files
+        run: |
+          # shellcheck disable=SC2086 # REMOVE is a program and its option
+          docker exec box $REMOVE sci2audio
+          if ! docker exec box sh -ec '
+            test ! -e /opt/sci2audio
+            test ! -e /usr/bin/sci2audio && test ! -L /usr/bin/sci2audio'; then
+            echo "::error::The removal left these behind:"
+            docker exec box sh -c 'ls -ld /usr/bin/sci2audio; find /opt/sci2audio | head -20'
+            exit 1
+          fi
+          sudo chown -R "$(id -u):$(id -g)" "$MODELS" "$WORK"  # written by the container's root
+          test -s "$WORK/offline/audio-en/en.m4b"
+          test -n "$(ls -A "$MODELS")"
+          echo "Removed: the program and its link are gone, the voice files and audiobooks stay."

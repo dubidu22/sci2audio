@@ -12,8 +12,8 @@ Copy this list into the release Issue and tick each item.
 - [ ] **OWASP ZAP baseline scan** (#12, D-364 to D-372): the last run of the "ZAP baseline scan" workflow on `main` is green (no High or Medium alert, every Low one accepted with a reason in `scripts/zap/accepted.toml`, every route scanned in English and German). Paste its `zap-summary.md` (the run's summary page) into the release Issue. Start a run by hand (Actions → ZAP baseline scan → Run workflow) if the last one is older than the release candidate.
 - [ ] The ZAP image pinned in `scripts/zap_scan.py` is less than three months old; if not, update the digest in a PR of its own and let the scan run on it (D-370).
 
-- [ ] **Installers** (#215, #13): the last `ci:installers` run of the release candidate is green on all four runners (built on macOS, Windows and ubuntu-22.04; installed and tested on those and ubuntu-24.04: command line, an English and a German audiobook, offline, the window's self test or the browser with Quit, Playwright on the Linux app's pages, the uninstaller). The release workflow runs the same workflow again from the tag before publishing; nothing is published unless it passes.
-- [ ] The pins in `packaging/ffmpeg/sources.env` and `packaging/tools.env` are current: FFmpeg's latest point release of its series, Inno Setup's and appimagetool's latest release. A newer one goes in a PR of its own with its SHA-256.
+- [ ] **Installers** (#215, #13): the last `ci:installers` run of the release candidate is green on all four runners (built on macOS, Windows and ubuntu-22.04; installed and tested on those and ubuntu-24.04: command line, an English and a German audiobook, offline, the window's self test or the browser with Quit, Playwright on the Linux app's pages, the uninstaller), and both jobs "installed package" are green: the `.deb` in an `ubuntu:22.04` container and the `.rpm` in a `fedora:39` container, installed, tested and removed with no network (#643). The release workflow runs the same workflow again from the tag before publishing; nothing is published unless it passes.
+- [ ] The pins in `packaging/ffmpeg/sources.env` and `packaging/tools.env` are current: FFmpeg's latest point release of its series, Inno Setup's, appimagetool's and nFPM's latest release. A newer one goes in a PR of its own with its SHA-256.
 
 ## By hand (about an hour)
 
@@ -31,7 +31,7 @@ For a tester release (as 1.4.0, D-797 q5) the listening test, the screen-reader 
 
 - [ ] `CHANGELOG.md` updated, and the version's heading carries the release date: `## [X.Y.Z] - YYYY-MM-DD` (the release workflow refuses a tag whose version has no dated heading); version bumped in `src/sci2audio/__init__.py`.
 - [ ] Before the tag, the release workflow run by hand on the release branch (Actions → Release → Run workflow; it publishes nothing) is green: the built wheel installed with uv (`installed wheel`) and with the README's pipx line on Python 3.12 (`installed wheel with pipx`, #1122) on Linux, macOS and Windows, each run on a corpus PDF.
-- [ ] Tag `vX.Y.Z` pushed; the release workflow installs the built wheel with uv and with pipx again, builds and tests the installers, publishes to PyPI only when all of them passed and after the `pypi` environment's approval, and makes the GitHub release with the wheel, sdist, installers, `sci2audio-X.Y.Z-sources.tar`, `SHA256SUMS.txt` and attestations.
+- [ ] Tag `vX.Y.Z` pushed; the release workflow installs the built wheel with uv and with pipx again, builds and tests the installers, publishes to PyPI only when all of them passed and after the `pypi` environment's approval, and makes the GitHub release with the wheel, sdist, installers (on Linux the AppImage, the `.deb` and the `.rpm`), `sci2audio-X.Y.Z-sources.tar`, `SHA256SUMS.txt` and attestations.
 - [ ] The release page's download table names the installers' sizes (from the release run's summary).
 - [ ] Learning note for the phase written in `docs/learning/`.
 
