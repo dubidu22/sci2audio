@@ -897,6 +897,15 @@ function readAlong() {
     return found;
   }
 
+  // where the flags must end: the left edge of the panel while it stands beside the desk;
+  // over the page (below 1280 px) or hidden it takes no room from them
+  function flagRoom() {
+    const panel = document.getElementById("context");
+    if (!panel || getComputedStyle(panel).position !== "sticky") return Infinity;
+    const at = panel.getBoundingClientRect();
+    return at.width ? at.left : Infinity;
+  }
+
   function placeFlags() {
     const box = sheet.getBoundingClientRect();
     const column = text.getBoundingClientRect();
@@ -925,11 +934,18 @@ function readAlong() {
     });
     for (const flag of old.values()) flag.remove();
     flags.replaceChildren(...drawn);
+    const room = flagRoom() - column.right - 8; // to the panel beside the desk, if one is
     for (const flag of drawn) {
       if (flag.hidden) continue;
-      const first = lines.get(flag.dataset.for).lines[0];
+      const at = lines.get(flag.dataset.for);
+      const first = at.lines[0];
       const height = flag.offsetHeight;
-      const step = flag.offsetWidth + 2; // side by side, in the dock's order
+      const width = flag.offsetWidth;
+      // side by side, in the dock's order; four on one sentence may not fit before the panel,
+      // so they overlap like stacked index tabs, each later one over the free edge of the one
+      // before, its icon still clear (#1691)
+      const squeezed = at.n > 1 ? (room - width) / (at.n - 1) : Infinity;
+      const step = Math.max(Math.min(width + 2, squeezed), width / 2);
       flag.style.top = `${first.top - box.top - sheet.clientTop + (first.height - height) / 2}px`;
       flag.style.left = `${column.right - box.left - sheet.clientLeft + 8 + Number(flag.dataset.n) * step}px`;
     }
