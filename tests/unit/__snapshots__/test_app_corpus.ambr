@@ -1,4 +1,86 @@
 # serializer version: 1
+# name: test_the_glossary_is_as_recorded[json]
+  dict({
+    'format': 'sci2audio-glossary',
+    'language': 'en',
+    'terms': list([
+      dict({
+        'defined_at': dict({
+          'block': 6,
+          'end': 250,
+          'page': 1,
+          'printed_page': '39',
+          'start': 224,
+        }),
+        'long': 'Verb Phrase Ellipsis',
+        'long_as_printed': 'Verb Phrase Ellipsis',
+        'plural': None,
+        'say': 'voice',
+        'short': 'VPE',
+        'source': 'paper',
+        'uses': list([
+          dict({
+            'block': 6,
+            'chapter': 2,
+            'end': 249,
+            'form': 'VPE',
+            'heard': 'introduced',
+            'start': 246,
+          }),
+          dict({
+            'block': 29,
+            'chapter': 3,
+            'end': 519,
+            'form': 'VPE',
+            'heard': 'full',
+            'start': 516,
+          }),
+          dict({
+            'block': 35,
+            'chapter': 4,
+            'end': 342,
+            'form': 'VPE',
+            'heard': 'full',
+            'start': 339,
+          }),
+          dict({
+            'block': 35,
+            'chapter': 4,
+            'end': 434,
+            'form': 'VPE',
+            'heard': 'short',
+            'start': 431,
+          }),
+          dict({
+            'block': 35,
+            'chapter': 4,
+            'end': 472,
+            'form': 'VPE',
+            'heard': 'short',
+            'start': 469,
+          }),
+          dict({
+            'block': 37,
+            'chapter': 4,
+            'end': 230,
+            'form': 'VPE',
+            'heard': 'not_read',
+            'start': 227,
+          }),
+          dict({
+            'block': 43,
+            'chapter': 5,
+            'end': 235,
+            'form': 'VPE',
+            'heard': 'not_read',
+            'start': 232,
+          }),
+        ]),
+      }),
+    ]),
+    'version': 1,
+  })
+# ---
 # name: test_the_report_is_as_recorded[acl2023-hardt-ellipsis][json]
   dict({
     'chapters': list([

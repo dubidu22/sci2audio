@@ -53,6 +53,7 @@ from sci2audio.app.job import (
     UnreadableFileError,
     UnreadableTextError,
     UnsupportedFileError,
+    read_glossary,
     run_script_job,
     script_files,
 )
@@ -134,6 +135,7 @@ __all__ = [
     "own_warnings_only",
     "plan_audio",
     "prepare_script",
+    "read_glossary",
     "record_form",
     "report_data",
     "report_markdown",

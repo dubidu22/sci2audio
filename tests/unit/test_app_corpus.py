@@ -6,6 +6,7 @@ change with `uv run pytest --snapshot-update` and explain the diff in the PR.
 """
 
 import json
+from collections.abc import Sequence
 from functools import cache
 from pathlib import Path
 
@@ -13,6 +14,8 @@ import pytest
 from syrupy.assertion import SnapshotAssertion
 
 from sci2audio.app import JobSettings, ScriptJob, run_script_job
+from sci2audio.core import ScriptPiece
+from sci2audio.textprep import TermUse, UseHeard
 
 pytestmark = pytest.mark.timeout(120)
 
@@ -112,6 +115,55 @@ def test_the_report_is_as_recorded(stem: str, out: Path, snapshot: SnapshotAsser
     data["sci2audio"] = "<version>"  # changes with every release, not with the job
     assert data == snapshot(name="json")
     assert done.files.report_markdown.read_text(encoding="utf-8") == snapshot(name="markdown")
+
+
+# the paper's glossary (#1705): two terms, one said in full and one only introduced
+GLOSSARY_PAPER = "acl2023-hardt-ellipsis"
+
+
+def test_the_glossary_is_as_recorded(tmp_path: Path, snapshot: SnapshotAssertion) -> None:
+    # a working folder of its own: the cached jobs share one, and each replaces the glossary
+    work = tmp_path / "work"
+    source = CORPUS / "papers" / f"{GLOSSARY_PAPER}.pdf"
+    done = run_script_job(source, JobSettings(output_folder=tmp_path), work)
+    assert done.files.glossary == work / "glossary.json"
+    assert json.loads(done.files.glossary.read_text(encoding="utf-8")) == snapshot(name="json")
+
+
+@pytest.mark.parametrize("stem", sorted(CHAPTERS))
+def test_every_paper_s_glossary_agrees_with_its_script(stem: str, out: Path) -> None:
+    done = job(stem, out)
+    run = done.result.run
+    chosen = {c.chapter.index for c in done.result.chapters if c.selected}
+    for term in done.result.glossary().terms:
+        longs = [form.lower() for form in (term.long, term.plural) if form]
+        for use in term.uses:
+            said = said_over(run.script(), run.document.blocks[use.block].text, use).lower()
+            if use.heard is UseHeard.FULL:
+                assert any(long in said for long in longs), (stem, use, said)
+            elif use.heard is UseHeard.SHORT:
+                assert not any(long in said for long in longs), (stem, use, said)
+            elif use.heard is UseHeard.NOT_READ:
+                assert use.chapter not in chosen or use.form.lower() not in said, (stem, use)
+            else:  # the bridge stands around the short form
+                assert use.heard is UseHeard.INTRODUCED
+                around = said_over(run.script(), run.document.blocks[use.block].text, use, 1)
+                assert ", abbreviated as" in around or "short for" in around or "kurz" in around
+
+
+def said_over(script: Sequence[ScriptPiece], printed: str, use: TermUse, wider: int = 0) -> str:
+    """What the script says over a use's characters, `wider` more on each side."""
+    start, end = use.start - wider, use.end + wider
+    out = []
+    for piece in script:
+        span = piece.span
+        if span.block != use.block or not (span.start < end and start < span.end):
+            continue
+        if piece.text == printed[span.start : span.end]:
+            out.append(printed[max(span.start, start) : min(span.end, end)])
+        else:
+            out.append(piece.text)
+    return "".join(out)
 
 
 @pytest.mark.benchmark
