@@ -42,7 +42,7 @@ from sci2audio.app.settings import LETTER_PACES
 from sci2audio.textprep import BUILT_IN_STEPS as BUILT_IN
 from sci2audio.textprep import Category
 from sci2audio.voices import PACKS, VOICES, download_plan
-from sci2audio.web import exports, i18n, library, pages, player, server, window
+from sci2audio.web import exports, i18n, instance, library, pages, player, server, window
 from sci2audio.web.api import REDIRECTS, plan_hosts
 from sci2audio.web.config import HOST
 from sci2audio.web.i18n import (
@@ -165,6 +165,7 @@ def error_kinds() -> set[str]:
     kinds |= set(re.findall(r'^\s*\("([a-z-]+)",\s*\w+', tasks, re.M))  # tasks._KINDS
     kinds |= set(re.findall(r'^\s*kind = "([a-z-]+)"', code, re.M))  # documents' errors
     kinds |= set(server._STATUS_KINDS.values()) | {"error", "invalid", "disk-full"}
+    kinds |= {instance.NOT_ANSWERED}  # a second start's own, said in the app's message (#640)
     return kinds
 
 

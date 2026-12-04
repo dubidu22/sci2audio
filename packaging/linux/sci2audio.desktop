@@ -5,8 +5,11 @@ GenericName=Audiobook maker
 GenericName[de]=Hörbuch-Ersteller
 Comment=Turn scientific texts into faithful audiobooks, offline
 Comment[de]=Wissenschaftliche Texte offline in getreue Hörbücher verwandeln
-Exec=sci2audio
+Exec=sci2audio --open %F
 Icon=sci2audio
 Terminal=false
 Categories=AudioVideo;Audio;Education;
 Keywords=audiobook;PDF;EPUB;text to speech;
+# "Open with" for PDF, EPUB, Markdown and text files (#640); which program opens a type
+# by default stays the person's choice
+MimeType=application/pdf;application/epub+zip;text/markdown;text/plain;

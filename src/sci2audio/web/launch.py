@@ -15,7 +15,8 @@ import socket
 import threading
 import time
 import webbrowser
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
+from pathlib import Path
 from types import FrameType
 
 import uvicorn
@@ -174,22 +175,42 @@ def _stop_on_signals(server: uvicorn.Server) -> Iterator[None]:
             signal.signal(sig, signal.SIG_DFL if handler is None else handler)
 
 
+def saying(say: Callable[[str], None]) -> instance.Tell:
+    """Tell the person what could not be opened in lines of text (the terminal)."""
+
+    def tell(problems: list[instance.Problem]) -> None:
+        for problem in problems:
+            say(f"sci2audio could not open a file: {problem.message}")
+
+    return tell
+
+
 def serve(
     sock: socket.socket,
     config: ServerConfig,
     *,
     open_browser: bool = True,
     say: Callable[[str], None] = print,
+    files: Sequence[Path] = (),
+    tell: instance.Tell | None = None,
 ) -> None:
     """Run the server on `sock` until Ctrl-C or a `STOP_SIGNALS` one; the running job is
     cancelled on the way out.
     The link is printed, and the browser opened, once the server has started (#161): at the
-    start page, so no command line holds the token (#117). Launched as "browser", a `Watch`
-    also ends it on Quit or when idle (#215)."""
+    start page, so no command line holds the token (#117). `files` the app was handed are
+    opened first, and the browser goes on to the last one's page (#640); `tell` (else
+    `say`) is given what could not be opened. Launched as "browser", a `Watch` also ends it
+    on Quit or when idle (#215)."""
     # the launch is where the real decider source comes in (ADR 0002): the key is read
     # from this process's environment here and nowhere else in the server
     app = create_app(config, decider=claude_source(os.environ))
     state = app.state.sci2audio
+    first = "/"
+    if files:
+        opened = instance.open_files(state, files)
+        if opened.problems:
+            (tell or saying(say))(opened.problems)
+        first = opened.page or "/"
 
     def started() -> None:
         say(f"sci2audio is running at {config.start_url}")
@@ -197,7 +218,7 @@ def serve(
             say("Keep this window open while you use sci2audio; press Ctrl-C to stop it.")
         if open_browser:
             try:
-                page = state.start_page.write(config.start_url)
+                page = state.start_page.write(config.start_url_to(first))
             except OSError as error:  # the link above still works
                 say(f"Open the link above in your browser (no start page: {error.strerror}).")
             else:
@@ -206,10 +227,15 @@ def serve(
     def show() -> None:
         """A second start asked (#641): the page again, also where this one was started
         with --no-browser, since that start wants to see it."""
+        open_page("/")
+
+    def open_page(page: str) -> None:
+        """A second start handed over a file (#640): the browser opens its page."""
         state.start_page.remove()  # one start page at a time
-        webbrowser.open(state.start_page.write(config.start_url))
+        webbrowser.open(state.start_page.write(config.start_url_to(page)))
 
     state.show = show
+    state.open_page = open_page
     server = _Server(uvicorn_config(app), started)
     ended = threading.Event()
     if config.launched_as == "browser":
@@ -279,12 +305,16 @@ def run_alone(
     outside: tuple[OutsideJob, ...] = (),
     launched_as: str = "terminal",
     before: Callable[[], None] = lambda: None,
+    files: Sequence[Path] = (),
+    tell: instance.Tell | None = None,
 ) -> bool:
     """Bind, configure with the default folders and serve, unless a sci2audio with the
-    interface runs already (#641): then that one is asked to show itself and this answers
-    False, having started nothing. `before` is called once it is known that this one
-    serves. With `outside` (`sci2audio listen`, the command line's own player, #154) no
-    lock is looked at or taken: a running app cannot show that audiobook."""
+    interface runs already (#641): then that one is asked to show itself, or handed
+    `files` to open (#640), and this answers False, having started nothing. `before` is
+    called once it is known that this one serves. `tell` (else `say`) is given the files
+    that could not be opened. With `outside` (`sci2audio listen`, the command line's own
+    player, #154) no lock is looked at or taken: a running app cannot show that
+    audiobook."""
     sock = bind()
     port = sock.getsockname()[1]
     if outside:
@@ -292,10 +322,13 @@ def run_alone(
         config = server_config(port, outside=outside, launched_as=launched_as)
         serve(sock, config, open_browser=open_browser, say=say)
         return True
-    held = instance.take(port, show=open_browser)
+    tell = tell or saying(say)
+    held = instance.take(port, show=open_browser, files=files, tell=tell)
     if held is None:
         sock.close()
-        if open_browser:
+        if files:
+            say(f"{ALREADY_RUNNING}; it was handed the files to open.")
+        elif open_browser:
             say(f"{ALREADY_RUNNING}; it was asked to show its page.")
         else:
             say(f"{ALREADY_RUNNING}; run `sci2audio ui` without --no-browser to see its page.")
@@ -303,7 +336,7 @@ def run_alone(
     try:
         before()
         config = server_config(port, launched_as=launched_as, instance=held.token)
-        serve(sock, config, open_browser=open_browser, say=say)
+        serve(sock, config, open_browser=open_browser, say=say, files=files, tell=tell)
     finally:
         instance.release(held)
     return True

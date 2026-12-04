@@ -7,10 +7,11 @@ name: Installers
 # Finder starts it and the quit by the Dock's Apple Event, which must log "stopped" (macOS,
 # #716, #717), the app's window (macOS, Windows, read by its own self test), the browser
 # with Quit and Playwright (Linux), Playwright in the window of a standard user (Windows,
-# #654) and the uninstaller (Windows). The Linux build also packs its frozen folder into a
-# .deb and an .rpm (#643); each is installed in a container of its system (ubuntu:22.04,
-# fedora:39) that has no network, tested there and removed. The release workflow calls it,
-# so a release ships what was tested here. On a PR it runs only with the label
+# #654), a file handed to the app at its start and the "Open with" entries (#640), and the
+# uninstaller (Windows). The Linux build also packs its frozen folder into a .deb and an
+# .rpm (#643); each is installed in a container of its system (ubuntu:22.04, fedora:39)
+# that has no network, tested there and removed. The release workflow calls it, so a
+# release ships what was tested here. On a PR it runs only with the label
 # "ci:installers" (when added, and on each push while it is on); it is a workflow of its
 # own, so it never cancels a CI run (#360), and no job of it is a required check.
 #
@@ -394,6 +395,7 @@ jobs:
           "$FOLDER/unins000.exe" //VERYSILENT //SUPPRESSMSGBOXES //NORESTART
           for _ in $(seq 60); do [ -d "$FOLDER" ] || break; sleep 2; done
           test ! -e "$FOLDER"
+          uv run --no-project python scripts/installer_smoke.py unregistered  # Open with (#640)
           ls "$MODELS" | head
           test -n "$(ls -A "$MODELS")"
           test -s "$WORK/online/audio-en/en.m4b"
