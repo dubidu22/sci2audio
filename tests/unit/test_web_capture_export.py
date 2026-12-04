@@ -19,7 +19,8 @@ import pytest
 from audio_fakes import FakeVoice
 from epub_maker import make_epub
 from pdf_maker import Text, make_pdf
-from test_epub_page_markers_golden import BACK, CHAPTER, FRONT
+from test_epub_page_markers_golden import BACK as EPUB_BACK
+from test_epub_page_markers_golden import CHAPTER, FRONT
 from test_web_captures_api import capture, file_of, page_data, sentences
 from test_web_captures_page import page
 from test_web_player import make, work_of
@@ -300,7 +301,7 @@ def test_an_epub_with_page_markers_names_the_printed_page_in_the_answer_and_the_
     """#135: the printed page as the file's page markers state it, in the toast's answer
     and in a saved file alike."""
     client, folder = studied["client"], studied["folder"]
-    book = make(client, make_epub(FRONT, CHAPTER, BACK), "markers.epub")["doc"]["id"]
+    book = make(client, make_epub(FRONT, CHAPTER, EPUB_BACK), "markers.epub")["doc"]["id"]
     data = page_data(client, book)
     first, last = sentences(data)[0], sentences(data)[-1]
     assert capture(client, book, "mark", first, data["audiobook"])["page"] == "xi"
