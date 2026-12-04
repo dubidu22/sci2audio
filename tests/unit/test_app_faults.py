@@ -69,14 +69,15 @@ def test_a_full_disk_fails_the_job_and_leaves_no_file(
     assert sorted(contents(tmp_path)) == ["note.pdf"]
 
 
-@pytest.mark.parametrize("at", [1, 2, 3, 4])
+@pytest.mark.parametrize("at", [1, 2, 3, 4, 5])
 def test_a_full_disk_leaves_the_files_of_the_last_run_as_they_were(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, at: int
 ) -> None:
     source = small_pdf(tmp_path, text="The first version.")
     run_script_job(source, JobSettings(), tmp_path / "work")
     before = contents(tmp_path)
-    small_pdf(tmp_path, text="The second version.")
+    # a term the paper defines: the glossary changes too (#1705)
+    small_pdf(tmp_path, text="The second version of a Multi-Layer Perceptron (MLP).")
     fail_on_write(monkeypatch, at)
     with pytest.raises(JobError, match="No space left on device"):
         run_script_job(source, JobSettings(), tmp_path / "work", overwrite=True)
@@ -84,8 +85,10 @@ def test_a_full_disk_leaves_the_files_of_the_last_run_as_they_were(
     del before["note.pdf"], after["note.pdf"]
     if at <= 3:  # the outputs are written together: none changes
         assert after == before
-    else:  # the job record is written after them: the outputs are new, the record is old
+    else:  # the glossary and the job record are written after them, together: the outputs
+        # are new, the glossary and the record old
         assert after["work/job.json"] == before["work/job.json"]
+        assert after["work/glossary.json"] == before["work/glossary.json"]
         assert b"second version" in after["note.script.txt"]
     assert not [name for name in after if name.endswith(".partial")]
 
@@ -184,7 +187,7 @@ run_script_job(Path(sys.argv[1]), JobSettings(), Path(sys.argv[2]))
 """
 
 
-@pytest.mark.parametrize("at", [1, 3, 4])
+@pytest.mark.parametrize("at", [1, 3, 4, 5])
 def test_a_run_killed_outright_can_be_run_again(tmp_path: Path, at: int) -> None:
     clean, killed = tmp_path / "clean", tmp_path / "killed"
     clean.mkdir()
@@ -204,7 +207,8 @@ def test_a_run_killed_outright_can_be_run_again(tmp_path: Path, at: int) -> None
     targets = sorted(n for n in left if not n.endswith(".partial") and n != "note.pdf")
     if at <= 3:  # killed while writing the outputs: none is in place, partial files only
         assert targets == []
-    else:  # killed while writing the record: the outputs are complete, the record missing
+    else:  # killed while writing the glossary or the record: the outputs are complete, the
+        # glossary and the record missing
         assert targets == ["note.report.json", "note.report.md", "note.script.txt"]
         assert all(left[name] == contents(clean)[name] for name in targets)
     # a leftover is swept once it is an hour old (a process id means little in a shared
