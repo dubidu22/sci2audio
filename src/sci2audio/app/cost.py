@@ -119,9 +119,10 @@ def estimate_cost(batches: Sequence[tuple[int, int]], model: str) -> CostEstimat
 
 def proposed_limit(spent: float, worst: float) -> float:
     """The limit proposed for a document: what it has cost so far plus the worst case of
-    what is left to ask, rounded up to 10 cents, and at least 10 cents above what is spent
-    when anything is left. Up to this limit no request is cut (`Budget`)."""
-    wanted = max(spent + worst, spent + 0.10) if worst > 0 else spent
+    what is left to ask, rounded up to 10 cents, and at least 10 cents in all when
+    anything is left: the limit is the document's, so what an earlier model spent is no
+    reason to propose more. Up to this limit no request is cut (`Budget`)."""
+    wanted = max(spent + worst, 0.10) if worst > 0 else spent
     return math.ceil(wanted * 10 - _ROUNDING) / 10
 
 

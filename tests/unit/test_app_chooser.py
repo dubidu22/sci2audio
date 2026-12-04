@@ -543,6 +543,27 @@ def test_a_limit_at_or_above_the_proposed_one_cuts_no_request(
     assert {row.by for row in choosing.rows} == {"ai"}
 
 
+def test_the_proposed_limit_after_another_models_spend_still_sends_every_request() -> None:
+    store = MemoryStore()
+    store.put(MODEL, {}, Usage(20_000, 0, requests=1))  # 8 cents
+    found = questions_of(run_steps(spots(45), StepContext("en"), STEPS), CHEAPER_MODEL)
+    # every request costs all it can: nothing of the limit is left over by luck
+    decider = FakeDecider(
+        "b",
+        model=CHEAPER_MODEL,
+        usage=lambda questions: Usage(
+            request_bytes(questions) + OVERHEAD_TOKENS, max_tokens(len(questions)), requests=1
+        ),
+    )
+    choosing = settle(Chooser(CHEAPER_MODEL, store, decider, "proposed"), found)
+    assert choosing.spending.spent_before == pytest.approx(0.08)
+    assert choosing.spending.limit == choosing.spending.proposed == 0.1
+    assert [len(call) for call in decider.calls] == [20, 20, 5]
+    assert choosing.spending.stopped == ""
+    assert {row.by for row in choosing.rows} == {"ai"}
+    assert sum(cost(usage, model) for model, usage in store.spent().items()) <= 0.1
+
+
 def test_the_budget_allows_a_request_only_within_the_limit() -> None:
     budget = Budget(0.5, 0.2)
     assert budget.allows(0.3)
@@ -617,7 +638,8 @@ def test_the_estimate_is_near_what_a_measured_request_cost_and_never_under_it(
         (0.0, 0.1, 0.1),
         (0.0, 0.31, 0.4),
         (0.2, 0.1, 0.3),
-        (0.07, 0.01, 0.2),  # at least 10 cents above what is spent
+        (0.07, 0.01, 0.1),  # 10 cents in all, not 10 cents above what is spent
+        (0.0062, 0.001, 0.1),  # the calibration run: Opus had spent, Haiku was asked next
         (0.12, 0.0, 0.2),
         (1.0, 0.25, 1.3),
     ],
