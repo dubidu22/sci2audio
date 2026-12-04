@@ -1,5 +1,6 @@
 """Captures written as files (ADR-008 2.1 item 7, 2.2 A and C, #399): Markdown for
-Obsidian, RIS for Zotero and a CSV, each to a folder the person chooses.
+Obsidian, RIS for Zotero, a CSV and the cards as a text file for Anki (#1692), each to a
+folder the person chooses.
 
 The caller hands over what to write: each document's reference (its title as the Library
 shows it) and its captures in reading order, each with the page on which its sentence
@@ -18,7 +19,14 @@ is changes, and in a way a reader can undo:
   note as HTML, where that space does not show.
 - Markdown: the sentence is a block quote, line by line. Markdown characters in it are not
   escaped, since escaping would change the quote; only a heading, which holds one line,
-  has its line breaks written as spaces.
+  has its line breaks written as spaces. Cards stand in a section of their own at the end
+  of their document, the front as the block quote and the back below it.
+- Anki: the file is Anki's own text import (its header lines, then front, back and tags by
+  tabs), one line per card, so a tab or a line break inside a field becomes one space. A
+  field that holds a double quote is written in double quotes with each one doubled, as
+  Anki reads it back, and so is one that opens with `#`, which Anki would take for a
+  header line. The tags are `sci2audio` and the document's title as one tag, its white
+  space as `_`. RIS leaves cards out: it describes a source, and a card is a question.
 
 An existing file is never replaced unless the caller says so (`overwrite`): the interface
 asks the person first. The file is written whole or not at all (`files`). A file the person
@@ -50,11 +58,18 @@ from sci2audio.core import (
 
 
 class ExportFormat(StrEnum):
-    """The three files; the value is the file's extension."""
+    """The four files; `file_name` gives each its name."""
 
     MARKDOWN = "md"
     RIS = "ris"
     CSV = "csv"
+    ANKI = "anki"
+
+
+def file_name(stem: str, form: ExportFormat) -> str:
+    """The file's name: the stem and the format's extension; the Anki file is plain text,
+    so its name says what it is for (`<stem>-anki.txt`)."""
+    return f"{stem}-anki.txt" if form is ExportFormat.ANKI else f"{stem}.{form.value}"
 
 
 @dataclass(frozen=True)
@@ -67,6 +82,7 @@ class ExportLabels:
     note: str = "Note"
     quote: str = "Quote"
     card: str = "Card"
+    cards: str = "Cards"
     page: str = "p. {page}"
 
 
@@ -183,18 +199,35 @@ def _heading(capture: ExportedCapture, labels: ExportLabels) -> str:
 
 def markdown_text(documents: Sequence[ExportedDocument], labels: ExportLabels = ENGLISH) -> str:
     """One Markdown text: a `#` heading per document, a `##` heading per capture, its
-    sentence as a block quote and a note's text below it."""
+    sentence as a block quote and a note's text below it; then the document's cards under
+    one `##` heading, a `###` heading per card, its front as the block quote and its back
+    below it."""
     out: list[str] = []
     for document in documents:
         if out:
             out.append("")
         out += [f"# {_one_line(document.reference.title)}"]
+        cards = [item for item in document.captures if _is_card(item)]
         for item in document.captures:
-            out += ["", f"## {_one_line(_heading(item, labels))}", ""]
-            out += [f"> {line}" if line else ">" for line in _lines(item.capture.anchor.text)]
-            if item.capture.text:
-                out += ["", *_lines(item.capture.text)]
+            if not _is_card(item):
+                out += _markdown_capture(item, labels, "##")
+        if cards:
+            out += ["", f"## {_one_line(labels.cards)}"]
+        for item in cards:
+            out += _markdown_capture(item, labels, "###")
     return "".join(f"{line}\n" for line in out)
+
+
+def _markdown_capture(item: ExportedCapture, labels: ExportLabels, level: str) -> list[str]:
+    out = ["", f"{level} {_one_line(_heading(item, labels))}", ""]
+    out += [f"> {line}" if line else ">" for line in _lines(item.capture.anchor.text)]
+    if item.capture.text:
+        out += ["", *_lines(item.capture.text)]
+    return out
+
+
+def _is_card(item: ExportedCapture) -> bool:
+    return item.capture.type is CaptureType.CARD
 
 
 def _one_line(text: str) -> str:
@@ -203,7 +236,7 @@ def _one_line(text: str) -> str:
 
 def ris_text(documents: Sequence[ExportedDocument], labels: ExportLabels = ENGLISH) -> str:
     """One RIS record per document, a new item for Zotero: its reference and one `N1`
-    note per capture (its heading, its sentence, a note's text)."""
+    note per capture (its heading, its sentence, a note's text). Cards are left out."""
     records = []
     for document in documents:
         ref = document.reference
@@ -213,6 +246,8 @@ def ris_text(documents: Sequence[ExportedDocument], labels: ExportLabels = ENGLI
         fields: list[tuple[str, list[str]]] = []
         fields += [(tag, _lines(value)) for tag, value in references]
         for item in document.captures:
+            if _is_card(item):
+                continue
             # each part is split on its own: a sentence ending in "\r" and the line end
             # after it must not merge into one "\r\n"
             note = [_heading(item, labels), *_lines(item.capture.anchor.text)]
@@ -256,6 +291,45 @@ def _cell(text: str) -> str:
     return "'" + text if text.startswith(_FORMULA_STARTS) else text
 
 
+ANKI_HEADER = ("#separator:tab", "#html:false", "#tags column:3")
+ANKI_TAG = "sci2audio"
+
+
+def anki_text(documents: Sequence[ExportedDocument]) -> str:
+    """Anki's text import: its header lines, then one line per card with its front, its
+    back and its tags; captures that are no cards are left out."""
+    lines: list[str] = list(ANKI_HEADER)
+    for document in documents:
+        tags = " ".join(filter(None, (ANKI_TAG, "_".join(document.reference.title.split()))))
+        for item in document.captures:
+            if _is_card(item):
+                fields = (item.capture.anchor.text, item.capture.text, tags)
+                lines.append("\t".join(_anki_field(field) for field in fields))
+    return "".join(f"{line}\n" for line in lines)
+
+
+def _anki_field(text: str) -> str:
+    flat = _BREAK.sub(" ", text).replace("\t", " ")
+    if '"' in flat or flat.startswith("#"):
+        return '"' + flat.replace('"', '""') + '"'
+    return flat
+
+
+def written(form: ExportFormat, documents: Sequence[ExportedDocument]) -> list[ExportedDocument]:
+    """`documents` with the captures the format writes: the Anki file the cards only, RIS
+    all but the cards, the others every one; a document left with none is left out."""
+    if form in (ExportFormat.MARKDOWN, ExportFormat.CSV):
+        return list(documents)
+    cards = form is ExportFormat.ANKI
+    kept = [
+        ExportedDocument(
+            document.reference, tuple(c for c in document.captures if _is_card(c) is cards)
+        )
+        for document in documents
+    ]
+    return [document for document in kept if document.captures]
+
+
 # ---- the file -------------------------------------------------------------------------------
 
 STEM_BYTES = 120
@@ -297,6 +371,8 @@ def export_text(
         return csv_text(documents).encode("utf-8-sig")
     if form is ExportFormat.RIS:
         return ris_text(documents, labels).encode("utf-8")
+    if form is ExportFormat.ANKI:
+        return anki_text(documents).encode("utf-8")
     return markdown_text(documents, labels).encode("utf-8")
 
 
@@ -309,8 +385,8 @@ def export_captures(
     overwrite: bool = False,
     labels: ExportLabels = ENGLISH,
 ) -> Path:
-    """Write `documents` as `<folder>/<stem>.<extension>` and return its path, the whole
-    file or nothing.
+    """Write `documents` as `<folder>/<file_name(stem, form)>` and return its path, the
+    whole file or nothing.
 
     Raises ValueError if `stem` is not a safe file name (`file_stem`), NotADirectoryError
     if `folder` is not a folder, FileExistsError (nothing written) if the file is there and
@@ -320,7 +396,7 @@ def export_captures(
         raise ValueError(f"{stem!r} is not a safe file name; file_stem gives one")
     if not folder.is_dir():
         raise NotADirectoryError(errno.ENOTDIR, "not a folder", str(folder))
-    target = folder / f"{stem}.{form.value}"
+    target = folder / file_name(stem, form)
     if not overwrite and (target.exists() or target.is_symlink()):
         raise FileExistsError(errno.EEXIST, "the file is there already", str(target))
     write_bytes_atomically(target, export_text(form, list(documents), labels), overwrite=overwrite)

@@ -425,7 +425,7 @@ function capturesPage() {
 
   function filter() {
     const chosen = from.value;
-    const counts = { all: 0, note: 0, quote: 0, mark: 0 };
+    const counts = { all: 0, note: 0, quote: 0, card: 0, mark: 0 };
     let total = 0;
     let documents = 0;
     let anyShown = false;
@@ -455,7 +455,7 @@ function capturesPage() {
       button.querySelector("[data-count]").textContent = counts[button.dataset.kind];
     }
     none.hidden = anyShown;
-    files.shown(counts[kind]);
+    files.shown(counts[kind], kind === "all" || kind === "card" ? counts.card : 0);
     summary.textContent = tr("captures.summary", {
       count: tr("captures.count", { n: total }),
       documents: tr("captures.documents", { n: documents }),
@@ -609,6 +609,9 @@ function captureExport(current) {
   const count = document.getElementById("export-count");
   const targets = [...aside.querySelectorAll(".target")];
   let shownNow = Number(count.dataset.n);
+  let cardsNow = Number(count.dataset.cards); // the Anki file saves the cards alone (#1692)
+  // how many captures a target would save: none, and its buttons are off
+  const savedBy = (target) => (target.dataset.only === "card" ? cardsNow : shownNow);
   const questions = []; // each target's way to end its open question as kept
   let shownFor = current();
   // taken from an icon on the page: the script names no address, not even a namespace's
@@ -791,10 +794,10 @@ function captureExport(current) {
       event.preventDefault();
       save(null);
     });
-    button.disabled = shownNow === 0; // drawn disabled: a click before this ran would be lost (#350)
+    button.disabled = savedBy(target) === 0; // drawn disabled: a click before this ran would be lost (#350)
     const saveAsButton = document.getElementById(`export-save-as-${format}`);
     saveAsButton.addEventListener("click", saveAs);
-    saveAsButton.disabled = shownNow === 0;
+    saveAsButton.disabled = savedBy(target) === 0;
 
     const copy = document.getElementById(`export-copy-${format}`);
     if (!copy) continue;
@@ -837,22 +840,23 @@ function captureExport(current) {
       }
     }
     copy.addEventListener("click", copyText);
-    copy.disabled = shownNow === 0;
+    copy.disabled = savedBy(target) === 0;
   }
 
   return {
     // what the filters show now: the count line, and no button that would save nothing; a
     // question asked about what they showed before ends as kept
-    shown(n) {
+    shown(n, cards) {
       const now = current();
-      if (n !== shownNow || now.type !== shownFor.type || now.document !== shownFor.document) {
+      if (n !== shownNow || cards !== cardsNow || now.type !== shownFor.type || now.document !== shownFor.document) {
         for (const end of questions) end();
       }
       shownNow = n;
+      cardsNow = cards;
       shownFor = current();
       count.textContent = tr("export.count", { n });
       for (const button of aside.querySelectorAll("button[data-export], button[data-copy], button[data-save-as]")) {
-        button.disabled = n === 0;
+        button.disabled = savedBy(button.closest(".target")) === 0;
       }
     },
   };

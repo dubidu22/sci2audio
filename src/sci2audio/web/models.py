@@ -464,8 +464,9 @@ class CaptureHeldOut(CaptureOut):
 class CaptureExportIn(Strict):
     """Save the captures the Captures page shows as one file (#399, ADR-008 2.1 item 7)."""
 
-    format: Literal["md", "ris", "csv"] = Field(
-        description="md: Markdown (Obsidian); ris: RIS (Zotero); csv: the table of captures"
+    format: Literal["md", "ris", "csv", "anki"] = Field(
+        description="md: Markdown (Obsidian); ris: RIS (Zotero), without the cards; csv: the "
+        "table of captures; anki: the cards alone as Anki's text import"
     )
     folder: str = Field(
         max_length=4096,
@@ -494,8 +495,9 @@ class CaptureSaveAsIn(Strict):
     """Save as… in the app window (#1049): what the page shows; the server's save dialog
     chooses where, never the page."""
 
-    format: Literal["md", "ris", "csv"] = Field(
-        description="md: Markdown (Obsidian); ris: RIS (Zotero); csv: the table of captures"
+    format: Literal["md", "ris", "csv", "anki"] = Field(
+        description="md: Markdown (Obsidian); ris: RIS (Zotero), without the cards; csv: the "
+        "table of captures; anki: the cards alone as Anki's text import"
     )
     type: Literal["all", "note", "quote", "card", "mark"] = Field(
         default="all", description="the page's type filter"
