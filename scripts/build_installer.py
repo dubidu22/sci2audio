@@ -4,8 +4,9 @@
         --ffmpeg FOLDER --out FOLDER [--iscc ISCC.exe] [--appimagetool TOOL --runtime FILE]
 
 FOLDER of --ffmpeg is what packaging/ffmpeg/build.sh made: the audio-only FFmpeg and its
-licences. The environment is the locked run-time one with the `window` extra and the
-`installer` group (`uv sync --locked --no-dev --extra window --group installer`).
+licences. The environment is the locked run-time one with the `window` and `ai` extras and
+the `installer` group (`uv sync --locked --no-dev --extra window --extra ai --group installer`):
+what it holds is what the installer carries, the AI chooser's client library included (#1677).
 
 Steps: the licences folder (the bundle's `licenses/`; fails on a refused licence, as CI's
 licences job does), PyInstaller (packaging/sci2audio.spec), a check of the frozen folder,
@@ -162,6 +163,11 @@ def check_bundle(folder: Path, system: str) -> list[str]:
     for program in ("sci2audio", "sci2audio-app"):
         if not (folder / f"{program}{suffix}").is_file():
             problems.append(f"{program}{suffix} is missing")
+    # the client library's Python files are inside the program's archive; the compiled
+    # module of its JSON reader is the one file of it that the folder shows (#1677)
+    jiter = internal / "jiter"
+    if not (jiter.is_dir() and any(p.suffix in (".so", ".pyd") for p in jiter.iterdir())):
+        problems.append("the AI chooser's client library is missing (no compiled module in jiter/)")
     problems += torch_problems(internal / "torch", system)
     problems += [
         f"{' and '.join(names)} are the same file of {size // 1_000_000} MB (#635 F2)"
