@@ -254,7 +254,8 @@ def with_card(work: Path, back: str = "By how much?\nTwelve points.") -> str:
     data["captures"].append(card)
     data["version"] = 2
     text = json.dumps(data, ensure_ascii=False, indent=1) + "\n"
-    (work / CAPTURES).write_text(text, encoding="utf-8")
+    # as the app writes it: on Windows text mode would turn each newline into CRLF
+    (work / CAPTURES).write_text(text, encoding="utf-8", newline="\n")
     return "00000000000000cd"
 
 
