@@ -7,7 +7,9 @@ expression, magnitude letter or symbol, with the words of `data/<language>/units
 - **Units** only right after a number (digits, maybe a decimal part, a range "1–2" or an
   exponent "10⁸"): "3.5 mg/kg" reads "3.5 milligrams per kilogram". A unit of one ASCII
   letter needs a space after the number ("5 m", never "1990s" or "2D"); longer units may be
-  glued ("9kg" reads "9 kilograms"). No unit is read after a label word ("Figure 2 A").
+  glued ("9kg" reads "9 kilograms"). No unit is read after a label word ("Figure 2 A"), nor
+  after the number of a source as the citations step reads a numeric citation ("reference 12
+  mg", "Quellen 2 bis 6 kg"; printed so too): it numbers a source and is no quantity (#405).
 - **Plural agreement:** singular after exactly "1", plural otherwise; singular when the
   number and unit are joined by a hyphen or follow "a"/"an" ("a 5-km race" reads "a
   5-kilometre race"); every unit after "per" is singular.
@@ -84,6 +86,7 @@ from sci2audio.textprep.readings import (
     words_of,
 )
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
+from sci2audio.textprep.wording import wording_for
 from sci2audio.textprep.wordlists import Unit, UnitList, opens_sentence, units
 
 MICRO_SIGN = "\u00b5"
@@ -233,6 +236,9 @@ class _Table:
     magnitude: re.Pattern[str]
     number: re.Pattern[str]  # a number as the language prints it
     label_list: re.Pattern[str]  # labels in a list, right before a number
+    # the same for the numbers of sources, a range's "to" among the joins (#405)
+    source_list: re.Pattern[str]
+    sources: frozenset[str]  # "reference", "references": the citations step's words
     # the comparison signs as the statistics step reads them, which count as signs around
     # "2x" ("gleich 2x" as "=2x"; English "equals 4x" as "= 4x", #320)
     said_operators: re.Pattern[str] = re.compile(r"(?!)")
@@ -512,6 +518,7 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
     k = 0
     dashes = sorted(c.start for c in english_ranges(text)) if table.language == "en" else []
     numbers = list(table.number.finditer(text))
+    links = _Links(text, table.language)
     if table.language == "en":
         after_ratio = [_RATIO_SECOND.match(text, found.end) for found in ratios(text)]
         numbers = sorted(
@@ -522,7 +529,7 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
             k += 1  # numbers come in text order: one walk over the spans (linear)
         if k < len(kept) and kept[k][0] <= match.start():
             continue  # "Az. 13 W 17/12": a court's file number, no "13 Watt" (#243)
-        found = _unit_after(text, match, table, dashes)
+        found = _unit_after(text, match, table, dashes, links)
         if found is None:
             continue
         start, end, reads, gender = found
@@ -617,6 +624,7 @@ def _compiled(language: str) -> _Table | None:
     magnitudes = sorted(listed.magnitudes, key=len, reverse=True)
     magnitude = re.compile("|".join(map(re.escape, magnitudes)) or r"(?!)")
     number = _NUMBER_DECIMAL_COMMA if listed.decimal == "," else _NUMBER
+    wording = wording_for(language)
     german = language.split("-", 1)[0].lower() == "de"
     said_words = (
         sorted(set(words_of("statistics", "de").signs.values()), key=len, reverse=True)
@@ -634,6 +642,8 @@ def _compiled(language: str) -> _Table | None:
         magnitude,
         number,
         _label_list(listed.label_joins),
+        _label_list((*listed.label_joins, wording.range_to)),
+        frozenset((wording.reference.lower(), wording.references.lower())),
         said,
         kept,
         language.split("-", 1)[0].lower(),
@@ -745,13 +755,72 @@ def _boundary(text: str, position: int) -> bool:
     return not (char.isalnum() or char == "_" or unicodedata.category(char).startswith("M"))
 
 
+class _Links:
+    """Where the links step removes text in a block's text, found once and only when a link
+    may start right after a number: a unit after a removed link is its number's, as a second
+    run, without the link, reads it ("20 https://x.org/a km/h" is "20 km/h" then, #540)."""
+
+    def __init__(self, text: str, language: str) -> None:
+        self._text = text
+        self._language = language
+        self._ends: dict[int, int] | None = None
+
+    def past(self, end: int) -> int:
+        """Where the text reads on after `end`: the end of the removals that start right
+        there, one after another, or `end` itself."""
+        text = self._text
+        if self._ends is None:
+            # cheap: the links step's pass over the text runs only once a link starts close by
+            if not _LINK_NEAR.search(text, end, end + _LINK_LEAD):
+                return end
+            self._ends = dict(unread_in(Unread.LINKS, text, self._language))
+        while (stop := self._ends.get(end, end)) > end:
+            end = stop
+        return end
+
+
+_LINK_LEAD = 48  # white space, an opener and lead words the links step removes before a link
+# what a link or an e-mail address may start with or hold early
+_LINK_NEAR = re.compile(r"https?:|ftp:|mailto:|www\.|doi|@|[\w-]+(?:\.[\w-]+)+[/:]", re.I)
+
+
 def _unit_after(
-    text: str, number: re.Match[str], table: _Table, dashes: Sequence[int] = ()
+    text: str,
+    number: re.Match[str],
+    table: _Table,
+    dashes: Sequence[int] = (),
+    links: _Links | None = None,
 ) -> tuple[int, int, str, str] | None:
-    """The unit expression right after a number: its span and reading, and the gender of
-    the unit "1" is read with ("" if "1" stays as printed). `dashes` are where the English
-    ranges' dashes start, in order."""
-    end = number.end()
+    """The unit expression right after a number, or after the links the links step removes
+    right after it (`links`): its span and reading, and the gender of the unit "1" is read
+    with ("" if "1" stays as printed). `dashes` are where the English ranges' dashes start,
+    in order."""
+    end = number.end() if links is None else links.past(number.end())
+    found = _unit_after_quantity(text, number, end, table, dashes)
+    if found is not None and _numbers_a_source(text, number.start(), table):
+        return None
+    return found
+
+
+def _numbers_a_source(text: str, start: int, table: _Table) -> bool:
+    """True for a number after the word the citations step reads a numeric citation with, or
+    in the list or range after it: "reference 12", "references 12, 13 and 14", "Quellen 2 bis
+    6". It numbers a source, so a letter after it is no unit of it ("[12] A." is more likely
+    an initial or a sentence start than amperes), on a first run, where the bracket hides the
+    number, and on a second; a printed "Reference 3 kg" stays as printed too (#405)."""
+    word = table.source_list.search(text, max(0, start - _SOURCES_BACK), start)
+    if word is None:
+        word = _WORD_BEFORE.search(text, max(0, start - 24), start)
+    return word is not None and word.group(1).lower() in table.sources
+
+
+_SOURCES_BACK = 256  # a long list of sources: "references 2, 5, 7 to 9, 11, ... and 31"
+
+
+def _unit_after_quantity(
+    text: str, number: re.Match[str], end: int, table: _Table, dashes: Sequence[int]
+) -> tuple[int, int, str, str] | None:
+    """`_unit_after` for a number that is a quantity, the text after it read from `end`."""
     gap = end
     while gap < len(text) and gap - end < 2 and text[gap] in _GAP:
         gap += 1
