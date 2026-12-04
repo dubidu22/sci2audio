@@ -5864,16 +5864,20 @@ expected = [
 id = "derivation-starred-arrow-after-an-abbreviation-glued-to-a-word"
 audit = 0
 issue = 1742
-goal = "In a document that names a derivation, an abbreviation read as words before a starred arrow and glued to a word through an accent the clean-up drops ('AA¨e.g. ∗⇒A') is judged with that word glued to its first word, as a second run sees it ('AAfor example'): a symbol there makes it 'derives in several steps', a prose word ('xfor') leaves it as printed, on both runs (D-577, #1742)."
+goal = "In a document that names a derivation, an abbreviation read as words before a starred arrow and glued to a word through an accent the clean-up drops ('AA¨e.g. ∗⇒A') is judged with that word glued to its first word, as a second run sees it ('AAfor example'): a symbol there makes it 'derives in several steps', a prose word ('xfor') leaves it as printed; an abbreviation read as one word ('cf.', 'compare') leaves room for the word before it, a symbol there makes it derive ('S compare ∗⇒ NP'); and a word glued so is no prose word that names a plain arrow ('AA¨compare ⇒ marks' reads 'implies'); all on both runs (D-577, #1742)."
 blocks = [
     { kind = "paragraph", text = "A derivation rewrites one non-terminal at a time." },
     { kind = "paragraph", text = "AA¨e.g. ∗⇒A" },
     { kind = "paragraph", text = "So x¨e.g. ∗⇒ y." },
+    { kind = "paragraph", text = "So S cf. ∗⇒ NP." },
+    { kind = "paragraph", text = "So AA¨cf. ⇒ marks it." },
 ]
 expected = [
     "A derivation rewrites one non-terminal at a time.",
     "AAfor example derives in several steps A",
     "So xfor example ∗⇒ y.",
+    "So S compare derives in several steps NP.",
+    "So AA¨compare implies marks it.",
 ]
 
 # ---- #650 page pairs and year-page groups after an edition signal (D-812) --------------------

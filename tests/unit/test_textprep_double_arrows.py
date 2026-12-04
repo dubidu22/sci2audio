@@ -130,6 +130,7 @@ def arrow_texts(draw: st.DrawFn) -> str:
 @example("A > 3x", "en")  # #988
 @example("e.g. < 3x", "en")  # #988
 @example("A = \u2212 3x", "en")  # #997
+@example("AA\u00a8cf. \u21d2 marks", "en")  # #1742: "AA\u00a8compare" is no prose word
 def test_arrows_and_signs_read_the_same_on_a_second_run(text: str, language: str) -> None:
     """D-577 for #796: whether an arrow is read depends on nothing a first run changes."""
     first, second = first_and_second_run(text, language)
@@ -377,6 +378,8 @@ def test_a_named_starred_arrow_stays_as_printed(language: str, printed: str) -> 
         # first of its words on a second run ("AAfor", a symbol) (#1742)
         ("en", "AA¨e.g. ∗⇒A", "AAfor example derives in several steps A"),
         ("en", "So x¨e.g. ∗⇒ y.", "So xfor example ∗⇒ y."),  # "xfor" is a prose word
+        # an abbreviation read as one word leaves room for the word before it (#1742)
+        ("en", "So S cf. ∗⇒ NP.", "So S compare derives in several steps NP."),
         # an arrow read before a removed citation is a word beside the starred one, which
         # judges the word before it, as on a second run (#1595)
         ("en", "A⇒[1]∗⇒A", "A implies derives in several steps A"),
@@ -488,6 +491,7 @@ def derivation_texts(draw: st.DrawFn) -> str:
 @example("Also z. B. ∗⇒ x.", "de")
 @example("AA¨e.g. ∗⇒A", "en")  # #1742: the word glued before the abbreviation is its first
 @example("A⇒[1]∗⇒A", "en")  # #1595: the arrow read before the citation is a word then
+@example("So S cf. ∗⇒ NP.", "en")  # #1742: one word read, the word before it is the second
 def test_arrows_in_a_derivation_read_the_same_on_a_second_run(text: str, language: str) -> None:
     """D-577 for #845: the signal and the symbol strings depend on nothing a first run
     changes."""
