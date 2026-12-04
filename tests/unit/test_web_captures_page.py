@@ -131,9 +131,15 @@ def rows(root: Node, shown: bool = True) -> list[dict[str, Any]]:
                 "at": at[0].text if at else "",
                 "state": state[0].text if state else "",
                 "listen": [a.attrs.get("href") for a in row.all(tag="a")],
-                # the buttons shown; Restore waits hidden until a removal (#704)
-                "remove": [b.text for b in row.all(tag="button") if "hidden" not in b.attrs],
+                # Remove shown; Restore waits hidden until a removal (#704)
+                "remove": [
+                    b.text
+                    for b in row.all(tag="button")
+                    if "data-remove" in b.attrs and "hidden" not in b.attrs
+                ],
                 "restore": [b.text for b in row.all(tag="button") if "hidden" in b.attrs],
+                # a note's or a card's Edit (#1727)
+                "edit": [b.text for b in row.all(tag="button") if "data-edit" in b.attrs],
             }
         )
     return found
@@ -361,6 +367,59 @@ def test_without_an_audiobook_the_captures_stay_listed_and_can_be_removed_and_pu
     assert ids["quote"] in {r["id"] for r in rows(page(client))}
 
 
+def test_a_note_and_a_card_have_edit_drawn_disabled_and_a_mark_and_a_quote_none(
+    studied: dict[str, Any],
+) -> None:
+    """#1727: the page edits a note's text and a card's back; a mark and a quote have no text
+    of their own to edit. Edit is drawn disabled until app.js is in (#350), its name the
+    Listen page's."""
+    client, doc, ids, work = (studied[k] for k in ("client", "doc", "ids", "work"))
+    card = with_card(work)
+    before = (work / CAPTURES).read_bytes()
+    root = page(client, **{"from": doc})
+    edits = {r["id"]: r["edit"] for r in rows(root)}
+    assert edits == {
+        ids["note"]: ["Edit note"],
+        ids["mark"]: [],
+        ids["quote"]: [],
+        card: ["Edit card"],
+    }
+    buttons = [b for b in root.all(tag="button") if "data-edit" in b.attrs]
+    assert sorted(b.attrs["data-edit"] or "" for b in buttons) == sorted([ids["note"], card])
+    assert all("disabled" in b.attrs and "hidden" not in b.attrs for b in buttons)
+    german = Tree(client.get("/captures", headers={"accept-language": "de"}).text).root
+    assert sorted(r["edit"][0] for r in rows(german) if r["edit"]) == [
+        "Karte bearbeiten",
+        "Notiz bearbeiten",
+    ]
+    assert (work / CAPTURES).read_bytes() == before
+
+
+def test_without_an_audiobook_a_note_and_a_card_are_edited(studied: dict[str, Any]) -> None:
+    """#1727: the page lists a capture whose document has no audiobook now and removes it
+    (#398); it edits a note's text and a card's back there too, which stay unplaced."""
+    client, doc, ids, work = (studied[k] for k in ("client", "doc", "ids", "work"))
+    card = with_card(work)
+    (work / AUDIO_RECORD).unlink()
+    for capture_id, words in ((ids["note"], "Ask Kim."), (card, "Ten points.")):
+        changed = client.patch(
+            f"/api/v1/documents/{doc}/captures/{capture_id}", json={"text": words}
+        )
+        assert changed.status_code == 200, changed.text
+        said = changed.json()
+        assert (said["id"], said["text"], said["state"], said["chunk"], said["page"]) == (
+            capture_id,
+            words,
+            "no-audiobook",
+            None,
+            None,
+        )
+    shown = {r["id"]: r for r in rows(page(client, **{"from": doc}))}
+    assert (shown[ids["note"]]["note"], shown[card]["note"]) == ("Ask Kim.", "Ten points.")
+    refused = client.patch(f"/api/v1/documents/{doc}/captures/{ids['mark']}", json={"text": "x"})
+    assert refused.status_code == 422, refused.text
+
+
 @pytest.mark.parametrize("shift", [(0, 0), (1, 0), (0, -1), (2, -2)])
 def test_without_an_audiobook_undo_is_refused_when_the_sentence_has_its_type_again(
     studied: dict[str, Any], shift: tuple[int, int]
@@ -539,7 +598,7 @@ def test_with_nothing_captured_the_page_says_how_to_capture(tmp_path: Path) -> N
     assert rows(root, shown=False) == []
     empty = root.by_id("captures-empty")
     assert empty is not None
-    assert "N, Q or M" in empty.text
+    assert "N, Q, C or M" in empty.text  # the four keys (#1691)
     assert root.by_id("capture-filters") is None
 
 
@@ -558,3 +617,70 @@ def test_the_page_in_german(studied: dict[str, Any]) -> None:
     nav = root.by_id("nav-captures")
     assert nav is not None
     assert nav.text == "Fundstücke"
+
+
+def card_on(work: Path, kind: str, card_id: str, back: str) -> str:
+    """A card on the sentence of the document's first capture of `kind`, written after the
+    others, as the C key appends it; its id."""
+    data = file_of(work)
+    there = next(c for c in data["captures"] if c["type"] == kind)
+    data["captures"].append({**there, "id": card_id, "type": "card", "text": back})
+    data["version"] = 2
+    text = json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+    (work / CAPTURES).write_text(text, encoding="utf-8", newline="\n")
+    return card_id
+
+
+def reviewed(root: Node) -> list[str]:
+    """The cards a review takes, in the order it takes them: document by document as the
+    page lists them, each document's by its `data-review` place."""
+    order = []
+    for group in root.all("capture-group"):
+        cards = [r for r in group.all("capture-row") if r.attrs.get("data-kind") == "card"]
+        cards.sort(key=lambda r: int(r.attrs["data-review"] or ""))
+        order += [r.attrs["data-capture"] or "" for r in cards]
+    return order
+
+
+@pytest.mark.parametrize("audiobook", [True, False])
+def test_card_review_takes_the_cards_in_document_order_and_waits_for_the_script(
+    studied: dict[str, Any], audiobook: bool
+) -> None:
+    """#703: "Review cards" over the cards of the document in view, or of all; documents as
+    the library lists them, each one's cards by block and offset (not as the file keeps them,
+    and with no audiobook to place them too). The button is drawn disabled until app.js is
+    in, the review drawn hidden."""
+    client, doc, other, work = (studied[k] for k in ("client", "doc", "other", "work"))
+    later = card_on(work, "quote", "00000000000000c1", "Later.")  # the second sentence
+    earlier = card_on(work, "mark", "00000000000000c2", "Earlier.")  # the first
+    elsewhere = card_on(work_of(studied["config"], other), "quote", "00000000000000c3", "Else.")
+    if not audiobook:
+        (work / AUDIO_RECORD).unlink()
+    before = (work / CAPTURES).read_bytes()
+    root = page(client)
+    groups = [g.attrs["data-document"] for g in root.all("capture-group")]
+    mine = [earlier, later]
+    assert reviewed(root) == ([*mine, elsewhere] if groups == [doc, other] else [elsewhere, *mine])
+    start = root.by_id("review-start")
+    assert start is not None
+    assert start.tag == "button"
+    assert "disabled" in start.attrs
+    assert start.text == "Review cards 3"
+    review = root.by_id("card-review")
+    assert review is not None
+    assert review.hidden
+    # the document in view: its cards alone
+    one = page(client, **{"from": other})
+    assert (one.by_id("review-start") or Node("", {}, None)).text == "Review cards 1"
+    # a filter by type leaves the cards of the documents in view to review
+    notes = page(client, type="note")
+    assert (notes.by_id("review-start") or Node("", {}, None)).text == "Review cards 3"
+    assert (work / CAPTURES).read_bytes() == before  # reading wrote nothing
+
+
+def test_with_no_card_the_review_button_stays_disabled(studied: dict[str, Any]) -> None:
+    root = page(studied["client"])
+    start = root.by_id("review-start")
+    assert start is not None
+    assert start.text == "Review cards 0"
+    assert "disabled" in start.attrs

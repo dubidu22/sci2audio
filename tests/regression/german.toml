@@ -4777,6 +4777,31 @@ expected = [
 ]
 
 [[case]]
+id = "de-slanted-units-letterlike-letters-and-a-slanted-letter-after-pro-read-the-same-on-both-runs"
+audit = 0
+issue = 1709
+goal = "Ruling of 4 Dec 2026 (#1709), each shape the same on both runs: a slanted unit of two or more letters right after a number is a unit set in italics ('5 𝑘𝑔 schwer' is '5 Kilogramm schwer', '5 𝜇𝑚' '5 Mikrometer'); 'ℓ' is the litre sign ('5 ℓ' is '5 Liter'); 'ℎ' is the italic h, a variable right after a number, kept as printed; a single slanted letter after 'pro' or 'je' stays a variable; '°' before a slanted letter makes it a temperature unit ('5 °𝐶' is '5 Grad Celsius'). #1087's single slanted letter after a number stays a variable."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "5 𝑘𝑔 schwer" },
+    { kind = "paragraph", text = "Es ist 5 𝜇𝑚 dick." },
+    { kind = "paragraph", text = "Es ist 5 ℓ voll." },
+    { kind = "paragraph", text = "Es dauert 2 ℎ hier." },
+    { kind = "paragraph", text = "Es sind pro 𝑚 hier und je 𝑚 dort." },
+    { kind = "paragraph", text = "Es ist 5 °𝐶 warm." },
+    { kind = "paragraph", text = "mit 5 𝑁 Proben." },
+]
+expected = [
+    "5 Kilogramm schwer",
+    "Es ist 5 Mikrometer dick.",
+    "Es ist 5 Liter voll.",
+    "Es dauert 2 ℎ hier.",
+    "Es sind pro 𝑚 hier und je 𝑚 dort.",
+    "Es ist 5 Grad Celsius warm.",
+    "mit 5 𝑁 Proben.",
+]
+
+[[case]]
 id = "de-shapes-left-from-1082-read-the-same-on-a-second-run"
 audit = 0
 issue = 1083
@@ -5402,6 +5427,31 @@ expected = [
 ]
 
 [[case]]
+id = "de-units-x-between-numbers-past-a-removed-citation-or-link"
+audit = 0
+issue = 1716
+goal = "Ein 'x' zwischen zwei Zahlen wird schon im ersten Lauf 'mal' gelesen, wenn zwischen der ersten Zahl und dem 'x' oder zwischen dem 'x' und der zweiten Zahl ein Zitat oder Link steht, den die Schritte entfernen, wie ein zweiter Lauf ohne sie es liest; das Zeichen '×' bleibt bei 'mal', und ein 'x', das ein zweiter Lauf wie gedruckt lässt ('5 x y'), bleibt (#1716, Entscheidung vom 4. Dez. 2026)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "5 [12] x 3 hier" },
+    { kind = "paragraph", text = "5 (Müller, 2019) x 3 hier" },
+    { kind = "paragraph", text = "5 https://x.org/a x 3 hier" },
+    { kind = "paragraph", text = "es wuchs 2,5 [12] x 3 hier" },
+    { kind = "paragraph", text = "5 x [13] 3 hier" },
+    { kind = "paragraph", text = "ein 2 [12] × 3 Gitter" },
+    { kind = "paragraph", text = "5 [12] x y hier" },
+]
+expected = [
+    "5 mal 3 hier",
+    "5 mal 3 hier",
+    "5 mal 3 hier",
+    "es wuchs 2 Komma 5 mal 3 hier",
+    "5 mal 3 hier",
+    "ein 2 mal 3 Gitter",
+    "5 x y hier",
+]
+
+[[case]]
 id = "de-abbreviations-after-a-number-past-a-removed-citation"
 audit = 0
 issue = 1710
@@ -5427,3 +5477,54 @@ expected = [
     "vergleiche Seite 12 folgende hier.",
     "Das 12 f. hier.",
 ]
+
+# ---- acronyms: a term the paper defines (#346, #1702) ------------------------------------
+# Die Definition wird mit einer Brücke gelesen (", kurz TLS,", "TLS, kurz für ..."); eine
+# Verwendung wird nur ausgeschrieben, wo sich keine Endung ändern kann: die Langform ist ein
+# Wort, die Verwendung die bloße Kurzform, und kein Genitivartikel und keine
+# Genitivpräposition steht davor. Alles andere wird wie gedruckt gelesen.
+
+[[case]]
+id = "de-acronyms-a-defined-term-is-introduced-and-then-said-in-full"
+audit = 0
+issue = 1702
+goal = "Beide Definitionsformen bekommen ihre Brücke (', kurz TLS,' und 'TLS, kurz für Transport-Layer-Security,'); eine bloße Verwendung einer einwortigen Langform wird ausgeschrieben, auch vor der Definition (Spezifikation von #346, Entscheidungen 9, 11 und 12)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Wir nutzen DNS." },
+    { kind = "paragraph", text = "PrivacyScore prüft, ob Transport-Layer-Security (TLS) korrekt eingesetzt wird. TLS ist sicher." },
+    { kind = "paragraph", text = "PrivacyScore prüft, ob DNS (Domain-Name-System) korrekt eingesetzt wird." },
+]
+expected = [
+    "Wir nutzen Domain-Name-System.",
+    "PrivacyScore prüft, ob Transport-Layer-Security, kurz TLS, korrekt eingesetzt wird. Transport-Layer-Security ist sicher.",
+    "PrivacyScore prüft, ob DNS, kurz für Domain-Name-System, korrekt eingesetzt wird.",
+]
+
+[[case]]
+id = "de-acronyms-where-an-ending-may-change-the-short-form-stays"
+audit = 0
+issue = 1702
+goal = "Nach einem Genitivartikel oder einer Genitivpräposition (auch mit Adjektiv dazwischen), bei einer Langform mit mehr als einem Wort ('Künstliche Intelligenz'), im Plural, bei einem im Plural definierten Begriff und in einem Kompositum wird die Kurzform wie gedruckt gelesen; die Definition bekommt trotzdem ihre Brücke."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Das Domain-Name-System (DNS) ist alt. Die Rolle des DNS, des alten DNS und wegen DNS bleibt; das DNS ist alt." },
+    { kind = "paragraph", text = "Die Künstliche Intelligenz (KI) ist neu. Die KI lernt." },
+    { kind = "paragraph", text = "Ein Content-Distribution-Network (CDN) liefert. Zwei CDNs liefern, die CDN-Anbieter nicht." },
+    { kind = "paragraph", text = "Transport-Layer-Protocols (TLPs) antworten. Ein TLP und die TLPs antworten." },
+]
+expected = [
+    "Das Domain-Name-System, kurz DNS, ist alt. Die Rolle des DNS, des alten DNS und wegen DNS bleibt; das Domain-Name-System ist alt.",
+    "Die Künstliche Intelligenz, kurz KI, ist neu. Die KI lernt.",
+    "Ein Content-Distribution-Network, kurz CDN, liefert. Zwei CDNs liefern, die CDN-Anbieter nicht.",
+    "Transport-Layer-Protocols, kurz TLPs, antworten. Ein TLP und die TLPs antworten.",
+]
+
+[[case]]
+id = "de-acronyms-letters-from-inside-a-compound-define-nothing"
+audit = 0
+issue = 1702
+goal = "Eine Kurzform aus Buchstaben im Inneren eines Kompositums ('Strafgesetzbuch (StGB)', 'Telemediengesetz (TMG)', 'Datenschutz-Grundverordnung (DSGVO)') definiert nichts und wird wie gedruckt gelesen (docs/decisions/2026-12-04-1702.md)."
+language = "de"
+blocks = [{ kind = "paragraph", text = "Nach dem Strafgesetzbuch (StGB), dem Telemediengesetz (TMG) und der Datenschutz-Grundverordnung (DSGVO) gilt: StGB, TMG und DSGVO." }]
+expected = ["Nach dem Strafgesetzbuch (StGB), dem Telemediengesetz (TMG) und der Datenschutz-Grundverordnung (DSGVO) gilt: StGB, TMG und DSGVO."]

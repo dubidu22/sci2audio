@@ -157,25 +157,25 @@ plural = "ounces"
 
 # volume
 [[unit]]
-printed = ["L", "l"]
+printed = ["L", "l", "ℓ"]
 singular = "litre"
 plural = "litres"
 region.US = { singular = "liter", plural = "liters" }
 
 [[unit]]
-printed = ["mL", "ml"]
+printed = ["mL", "ml", "mℓ"]
 singular = "millilitre"
 plural = "millilitres"
 region.US = { singular = "milliliter", plural = "milliliters" }
 
 [[unit]]
-printed = ["µL", "μL", "µl", "μl"]
+printed = ["µL", "μL", "µl", "μl", "µℓ", "μℓ"]
 singular = "microlitre"
 plural = "microlitres"
 region.US = { singular = "microliter", plural = "microliters" }
 
 [[unit]]
-printed = ["dL", "dl"]
+printed = ["dL", "dl", "dℓ"]
 singular = "decilitre"
 plural = "decilitres"
 region.US = { singular = "deciliter", plural = "deciliters" }

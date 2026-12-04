@@ -180,6 +180,30 @@ def _plain(char: str) -> str:
 
 # the maths alphabets set slanted or ornate: their letters are variables, not units (ISO 80000)
 _SLANTED = ("ITALIC", "SCRIPT", "FRAKTUR", "DOUBLE-STRUCK")
+# the letters of those alphabets that Unicode gives among the letterlike symbols, in the gaps
+# of U+1D400 to U+1D7FF ("ℎ" is the italic h, "ℛ" the script R, "ℭ" the fraktur C, "ℝ" the
+# double-struck R): variables as the alphabets' other letters are (#1709). Not "ℓ", the litre
+# sign, nor the upright kelvin sign "K".
+SLANTED_LETTERLIKE = frozenset(
+    char
+    for char in map(chr, range(0x2100, 0x2150))
+    if len(plain := unicodedata.normalize("NFKC", char)) == 1
+    and plain.isascii()
+    and plain.isalpha()
+    and char != "ℓ"
+    and any(
+        style in unicodedata.name(char, "")
+        for style in ("SCRIPT", "BLACK-LETTER", "DOUBLE-STRUCK", "PLANCK CONSTANT")
+    )
+)
+
+
+def slanted_letter(char: str) -> bool:
+    """True for a maths letter set slanted or ornate ("𝑚", "𝓂", "𝔪", "𝕞", "ℎ"): a variable
+    to the units step, which `upright` leaves as printed."""
+    if "\U0001d400" <= char <= "\U0001d7ff":
+        return char.isalpha() and _upright_char(char) == char
+    return char in SLANTED_LETTERLIKE
 
 
 def upright(text: str) -> str:

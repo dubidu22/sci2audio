@@ -68,6 +68,7 @@ step later leaves it out of the script (TP-05): the truth describes what layout 
 
 | `verbatim` | list of tables, 3 to 7 | Sentences that must come out word for word (see below) |
 | `furniture` | list of tables | Text that must not be read aloud (see below) |
+| `abbreviation` | list of tables | Abbreviations the paper explains (see below); empty, with a comment, when it explains none |
 
 `nested_columns` and the lists from `footnotes` to `code_blocks` may be empty. Each names a page at most
 once, in page order.
@@ -91,12 +92,33 @@ Each `furniture` entry (an inline table, one per line):
 | `pages` | list of integers | Pages it appears on, counted from 1 |
 | `text` | string | The text as printed on those pages. Tying it to pages keeps short strings such as a page number checkable |
 
+Each `[[abbreviation]]` entry (#346, #1701) is a short form the paper explains: printed
+together with the words it abbreviates, in either order, in text that is read (not in the
+reference list, in furniture or in a table). One entry per short form, in the order of the
+pages; a short form the paper explains with two different meanings gets two.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `short` | string | The short form as printed where it is explained, with a plural "s" if it has one there ("PLMs") |
+| `long` | string | The words it stands for, as printed there ("pre-trained language models"), without a line-end hyphen that only splits a word |
+| `page` | integer | The page of the first place that explains it, counted from 1 |
+
+Not listed: a short form the paper never writes out (BERT, DSGVO in a paper that only uses
+it), a name that comes with a description only ("MAPS, the mobile application privacy policy
+corpus"), a short name that is part of its own long form ("GPT-3 models (GPT)"), a bracket
+that names something without abbreviating the words before it ("Transportverschlüsselung
+(STARTTLS)"), and the letters of formulas. A comment above the section names what was left
+out and why. The section says what the paper explains, whatever a text step can find: an
+entry whose letters come from inside a word ("Telemediengesetz (TMG)") or whose bracket
+holds more than the short form is listed all the same.
+
 ### EPUB (`epub/*.epub`)
 
 | Key | Type | Meaning |
 |---|---|---|
 | `chapters` | list of strings | Chapter titles in reading order, as printed |
 | `endnotes` | list of `{ chapter, text }` | Each endnote: the chapter title it is referenced from, and its text |
+| `abbreviation` | list of `{ short, long, chapter }` | Abbreviations the book explains, as for papers, with the chapter title in place of the page; empty when it explains none |
 
 ### Own samples (`markdown/*.md`, `text/*.txt`)
 
@@ -111,6 +133,7 @@ have one page, so nothing is tied to pages.
 | `code_blocks` | integer | Number of code blocks (fenced or indented in Markdown) |
 | `figures` | list of strings | Each image's alternative text in reading order; `""` for one without |
 | `formulas` | list of `{ display, text }` | Each formula in reading order: `display` true for one on its own line (`$$`), its TeX as typed |
+| `abbreviation` | list of `{ short, long }` | Abbreviations the sample explains, as for papers, without `page`; empty when it explains none |
 | `verbatim` | list of tables, 3 to 7 | `{ where, text }` as for papers, without `page` |
 
 ## Drafting and checking

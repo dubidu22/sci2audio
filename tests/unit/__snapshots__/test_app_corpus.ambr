@@ -180,6 +180,13 @@
         'set_aside': 0,
         'switched_off': 0,
       }),
+      'acronyms': dict({
+        'applied': 5,
+        'label': 'Acronyms',
+        'not_spoken': 0,
+        'set_aside': 0,
+        'switched_off': 0,
+      }),
       'characters': dict({
         'applied': 80,
         'label': 'Characters and hyphenation',
@@ -2014,6 +2021,89 @@
         'start': 196,
         'status': 'accepted',
         'step': 'abbreviations',
+      }),
+      dict({
+        'block': 6,
+        'category': 'acronyms',
+        'chapter': 2,
+        'end': 250,
+        'kind': 'replace',
+        'original': '''
+          
+          (VPE)
+        ''',
+        'page': 1,
+        'printed_page': '39',
+        'reason': 'the definition "(VPE)" is read ", abbreviated as VPE"',
+        'said': ', abbreviated as VPE',
+        'spoken': True,
+        'start': 244,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 29,
+        'category': 'acronyms',
+        'chapter': 3,
+        'end': 519,
+        'kind': 'replace',
+        'original': 'VPE',
+        'page': 2,
+        'printed_page': '40',
+        'reason': '"VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis"',
+        'said': 'Verb Phrase Ellipsis',
+        'spoken': True,
+        'start': 516,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 35,
+        'category': 'acronyms',
+        'chapter': 4,
+        'end': 342,
+        'kind': 'replace',
+        'original': 'VPE',
+        'page': 3,
+        'printed_page': '41',
+        'reason': '"VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis"',
+        'said': 'Verb Phrase Ellipsis',
+        'spoken': True,
+        'start': 339,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 35,
+        'category': 'acronyms',
+        'chapter': 4,
+        'end': 434,
+        'kind': 'replace',
+        'original': 'VPE',
+        'page': 3,
+        'printed_page': '41',
+        'reason': '"VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis"',
+        'said': 'Verb Phrase Ellipsis',
+        'spoken': True,
+        'start': 431,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 35,
+        'category': 'acronyms',
+        'chapter': 4,
+        'end': 472,
+        'kind': 'replace',
+        'original': 'VPE',
+        'page': 3,
+        'printed_page': '41',
+        'reason': '"VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis"',
+        'said': 'Verb Phrase Ellipsis',
+        'spoken': True,
+        'start': 469,
+        'status': 'accepted',
+        'step': 'acronyms',
       }),
       dict({
         'block': 10,
@@ -3995,6 +4085,7 @@
   | Code blocks | 0 | 0 | 0 | 0 |
   | Reference list | 0 | 17 | 0 | 0 |
   | Abbreviations | 10 | 0 | 0 | 0 |
+  | Acronyms | 5 | 0 | 0 | 0 |
   | Numbers, symbols, units and statistics | 0 | 0 | 12 | 0 |
   
   ## Page furniture (12)
@@ -4197,6 +4288,14 @@
   - page 9 (printed 47), chapter 13, applied: “e.g.” → read as “for example”. Reason: abbreviation "e.g." read as "for example". Step: abbreviations.
   - page 9 (printed 47), chapter 13, applied: “e.g.” → read as “for example”. Reason: abbreviation "e.g." read as "for example". Step: abbreviations.
   
+  ## Acronyms (5)
+  
+  - page 1 (printed 39), chapter 3, applied: “(VPE)” → read as “, abbreviated as VPE”. Reason: the definition "(VPE)" is read ", abbreviated as VPE". Step: acronyms.
+  - page 2 (printed 40), chapter 4, applied: “VPE” → read as “Verb Phrase Ellipsis”. Reason: "VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis". Step: acronyms.
+  - page 3 (printed 41), chapter 5, applied: “VPE” → read as “Verb Phrase Ellipsis”. Reason: "VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis". Step: acronyms.
+  - page 3 (printed 41), chapter 5, applied: “VPE” → read as “Verb Phrase Ellipsis”. Reason: "VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis". Step: acronyms.
+  - page 3 (printed 41), chapter 5, applied: “VPE” → read as “Verb Phrase Ellipsis”. Reason: "VPE" is said in full, as the paper defines it: "Verb Phrase Ellipsis". Step: acronyms.
+  
   ## Numbers, symbols, units and statistics (12)
   
   - page 5 (printed 43), chapter 11, set aside: the remove edit of step reference-list (page 5 (printed 43)) won: “2023- 01-10” → read as “10 January 2023”. Reason: date "2023-
@@ -4342,6 +4441,13 @@
         'label': 'Abbreviations',
         'not_spoken': 0,
         'set_aside': 5,
+        'switched_off': 0,
+      }),
+      'acronyms': dict({
+        'applied': 4,
+        'label': 'Acronyms',
+        'not_spoken': 0,
+        'set_aside': 0,
         'switched_off': 0,
       }),
       'characters': dict({
@@ -10066,6 +10172,70 @@
         }),
       }),
       dict({
+        'block': 42,
+        'category': 'acronyms',
+        'chapter': 4,
+        'end': 385,
+        'kind': 'replace',
+        'original': ' (TLS)',
+        'page': 5,
+        'printed_page': '5',
+        'reason': 'the definition "(TLS)" is read ", kurz TLS"',
+        'said': ', kurz TLS,',
+        'spoken': True,
+        'start': 379,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 42,
+        'category': 'acronyms',
+        'chapter': 4,
+        'end': 536,
+        'kind': 'replace',
+        'original': ' (HSTS)',
+        'page': 5,
+        'printed_page': '5',
+        'reason': 'the definition "(HSTS)" is read ", kurz HSTS"',
+        'said': ', kurz HSTS,',
+        'spoken': True,
+        'start': 529,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 42,
+        'category': 'acronyms',
+        'chapter': 4,
+        'end': 757,
+        'kind': 'replace',
+        'original': ' (DNS)',
+        'page': 5,
+        'printed_page': '5',
+        'reason': 'the definition "(DNS)" is read ", kurz DNS"',
+        'said': ', kurz DNS',
+        'spoken': True,
+        'start': 751,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
+        'block': 44,
+        'category': 'acronyms',
+        'chapter': 4,
+        'end': 59,
+        'kind': 'replace',
+        'original': ' (CDNs)',
+        'page': 5,
+        'printed_page': '5',
+        'reason': 'the definition "(CDNs)" is read ", kurz CDNs"',
+        'said': ', kurz CDNs',
+        'spoken': True,
+        'start': 52,
+        'status': 'accepted',
+        'step': 'acronyms',
+      }),
+      dict({
         'block': 3,
         'category': 'characters',
         'chapter': 0,
@@ -11573,6 +11743,7 @@
   | Code blocks | 0 | 0 | 0 | 0 |
   | Reference list | 0 | 9 | 0 | 0 |
   | Abbreviations | 144 | 0 | 5 | 0 |
+  | Acronyms | 4 | 0 | 0 | 0 |
   | Numbers, symbols, units and statistics | 28 | 0 | 7 | 0 |
   
   ## Page furniture (13)
@@ -11966,6 +12137,13 @@
   - page 13, chapter 9, set aside: the remove edit of step reference-list (page 13) won: “S.” → read as “Seite”. Reason: abbreviation "S." read as "Seite". Step: abbreviations.
   - page 13, chapter 9, set aside: the remove edit of step reference-list (page 13) won: “S.” → read as “Seite”. Reason: abbreviation "S." read as "Seite". Step: abbreviations.
   
+  ## Acronyms (4)
+  
+  - page 5, chapter 5, applied: “(TLS)” → read as “, kurz TLS,”. Reason: the definition "(TLS)" is read ", kurz TLS". Step: acronyms.
+  - page 5, chapter 5, applied: “(HSTS)” → read as “, kurz HSTS,”. Reason: the definition "(HSTS)" is read ", kurz HSTS". Step: acronyms.
+  - page 5, chapter 5, applied: “(DNS)” → read as “, kurz DNS”. Reason: the definition "(DNS)" is read ", kurz DNS". Step: acronyms.
+  - page 5, chapter 5, applied: “(CDNs)” → read as “, kurz CDNs”. Reason: the definition "(CDNs)" is read ", kurz CDNs". Step: acronyms.
+  
   ## Numbers, symbols, units and statistics (35)
   
   - page 7, chapter 7, applied: “28.08.2008” → read as “achtundzwanzigsten August 2008”. Reason: date "28.08.2008" read as "achtundzwanzigsten August 2008". Step: numbers.
@@ -12105,6 +12283,13 @@
       'abbreviations': dict({
         'applied': 1,
         'label': 'Abbreviations',
+        'not_spoken': 0,
+        'set_aside': 0,
+        'switched_off': 0,
+      }),
+      'acronyms': dict({
+        'applied': 0,
+        'label': 'Acronyms',
         'not_spoken': 0,
         'set_aside': 0,
         'switched_off': 0,
@@ -13700,6 +13885,7 @@
   | Code blocks | 1 | 0 | 0 | 0 |
   | Reference list | 0 | 9 | 0 | 0 |
   | Abbreviations | 1 | 0 | 0 | 0 |
+  | Acronyms | 0 | 0 | 0 | 0 |
   | Numbers, symbols, units and statistics | 0 | 0 | 6 | 0 |
   
   ## Page furniture (29)
@@ -13838,7 +14024,7 @@
   1 Introduction
   
   Ellipsis is a fundamental feature of human language, occurring in all registers, where parts of sentences are omitted, although the missing parts are essential for understanding the meaning.
-  The following is an example of Verb Phrase Ellipsis (VPE):
+  The following is an example of Verb Phrase Ellipsis, abbreviated as VPE:
   
   (1) William went running.
   Harold did too.
@@ -13905,7 +14091,7 @@
   There has been substantial work on ellipsis as a discrete NLP task.
   Vanderlyn et al. surveys a variety of forms of what they call “implicit reference", which includes ellipsis and related phenomena.
   Aralikatte et al. frame ellipsis as a question-answering task, that is, a task of locating an antecedent, understood as a span of tokens in context.
-  Aralikatte et al. report token F1 scores of 78.66 for VPE and 86.01 for sluicing, another form of ellipsis.
+  Aralikatte et al. report token F1 scores of 78.66 for Verb Phrase Ellipsis and 86.01 for sluicing, another form of ellipsis.
   It’s important to note that the task here, of antecedent identification, is a sub-part of the ellipsis challenge.
   Before the antecedent is identified, an ellipsis occurrence must be identified, and after the antecedent is identified, it must be interpreted, or “reconstructed", at the ellipsis site.
   
@@ -13931,8 +14117,8 @@
   In all structures, there is an ellipsis occurrence, and the question targets the ellipsis occurrence.
   Furthermore, each ellipsis example is paired with a non-ellipsis version.
   The first two structures, Separate Sentence, and Conjoined Sentence, involve two adjacent main clauses.
-  This is followed by two structures in which either the VPE or antecedent occur in a subordinate clause.
-  There is a Backwards structure where the VPE precedes the antecedent; here the VPE is in a subordinate clause.
+  This is followed by two structures in which either the Verb Phrase Ellipsis or antecedent occur in a subordinate clause.
+  There is a Backwards structure where the Verb Phrase Ellipsis precedes the antecedent; here the Verb Phrase Ellipsis is in a subordinate clause.
   Finally, we have a Two Actions structure; that is, two ellipsis occurrences each with their respective antecedent VPs.
   We have two versions: one in which the target question has a correct answer of “Yes", shown in table 1, and another where the target question has a correct answer of “No", shown in table 2.
   
@@ -14367,16 +14553,16 @@
   Im Folgenden stellen wir einen Teil der Tests vor, die in Quelle MH17 beschrieben sind.
   Unsichere Webseiten setzen ihre Besucherinnen Risiken aus, etwa dem Abhören durch bösartige WLAN-Betreiber.
   Unsere Sicherheitstests prüfen, ob Seitenbetreiber anerkannte Methoden zur Absicherung ihrer Webseite und des Datenverkehrs verwenden.
-  PrivacyScore prüft unter anderem, ob Transport-Layer-Security (TLS) korrekt eingesetzt wird, das heißt ob geeignete Protokollversionen, kryptographische Verfahren und HTTP-Header wie HTTP Strict Transport Security (HSTS) verwendet werden.
+  PrivacyScore prüft unter anderem, ob Transport-Layer-Security, kurz TLS, korrekt eingesetzt wird, das heißt ob geeignete Protokollversionen, kryptographische Verfahren und HTTP-Header wie HTTP Strict Transport Security, kurz HSTS, verwendet werden.
   Darüber hinaus werden die Mailserver überprüft, indem unter anderem Verfügbarkeit und Güte der Transportverschlüsselung (STARTTLS) abgeklärt wird.
-  Untersucht werden auch die Einträge im Domain-Name-System (DNS), insbesondere die Verwendung von DNSSEC, und die Aktualität der Server-Software, sofern feststellbar.
+  Untersucht werden auch die Einträge im Domain-Name-System, kurz DNS, insbesondere die Verwendung von DNSSEC, und die Aktualität der Server-Software, sofern feststellbar.
   
   Privatheitstests untersuchen hingegen, ob eine Webseite aktiv die Privatheit ihrer Besucherinnen verletzt oder gefährdet, etwa durch die Verwendung von Analyse- und Werbediensten.
   PrivacyScore erkennt diese Dienste in einem zweistufigen Verfahren: Zunächst werden auf einer Webseite alle von externen Anbietern eingebetteten Ressourcen gesammelt.
   Diese werden in einem zweiten Schritt dann mit einer Liste bekannter Werbe- und Analysedienste abgeglichen.
   PrivacyScore wird außerdem eine Reihe von Tracking-Technologien erkennen (insbesondere Cookies, Flash-Cookies, und Browser-Fingerprinting).
   
-  Viele Webseiten nutzen Content-Distribution-Networks (CDNs), um die Zuverlässigkeit und Geschwindigkeit ihrer Webseite zu optimieren.
+  Viele Webseiten nutzen Content-Distribution-Networks, kurz CDNs, um die Zuverlässigkeit und Geschwindigkeit ihrer Webseite zu optimieren.
   Diese Dienste können allerdings ebenfalls eine Gefahr für die Privatheit und Sicherheit darstellen.
   PrivacyScore versucht daher die Verwendung von CDNs zu erkennen.
   Eine weitere relevante Information ist der Ort, an dem eine Webseite betrieben wird.

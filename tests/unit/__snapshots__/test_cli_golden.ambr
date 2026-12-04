@@ -55,6 +55,7 @@
     code                 Code blocks (starts on)
     references           Reference list (starts on)
     abbreviations        Abbreviations (starts on)
+    acronyms             Acronyms (starts on)
     numbers-and-units    Numbers, symbols, units and statistics (starts on)
     "on" means sci2audio handles that kind of text (e.g. citations are left out);
     "off" means it is read as printed.
@@ -143,6 +144,7 @@
     code                 Code blocks (starts on)
     references           Reference list (starts on)
     abbreviations        Abbreviations (starts on)
+    acronyms             Acronyms (starts on)
     numbers-and-units    Numbers, symbols, units and statistics (starts on)
     "on" means sci2audio handles that kind of text (e.g. citations are left out);
     "off" means it is read as printed.

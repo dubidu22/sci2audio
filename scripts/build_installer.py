@@ -1,7 +1,8 @@
 """Builds sci2audio's installer for the system it runs on (#215, D-797, D-798).
 
     uv run --no-sync --with pip-licenses python scripts/build_installer.py \
-        --ffmpeg FOLDER --out FOLDER [--iscc ISCC.exe] [--appimagetool TOOL --runtime FILE]
+        --ffmpeg FOLDER --out FOLDER [--iscc ISCC.exe] \
+        [--appimagetool TOOL --runtime FILE --nfpm TOOL]
 
 FOLDER of --ffmpeg is what packaging/ffmpeg/build.sh made: the audio-only FFmpeg and its
 licences. The environment is the locked run-time one with the `window` and `ai` extras and
@@ -11,13 +12,15 @@ what it holds is what the installer carries, the AI chooser's client library inc
 Steps: the licences folder (the bundle's `licenses/`; fails on a refused licence, as CI's
 licences job does), PyInstaller (packaging/sci2audio.spec), a check of the frozen folder,
 then the system's installer: a .dmg with the ad-hoc signed sci2audio.app (macOS), a per-user
-setup.exe from Inno Setup (Windows) or an AppImage (Linux). Prints the file and its SHA-256.
+setup.exe from Inno Setup (Windows) or, on Linux, an AppImage and a .deb and an .rpm of the
+same frozen folder, made by nFPM (#643). Prints each file and its SHA-256.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import plistlib
 import re
@@ -63,6 +66,11 @@ def installer_name(version: str, system: str) -> str:
         "windows": f"sci2audio-{version}-windows-x64-setup.exe",
         "linux": f"sci2audio-{version}-linux-x86_64.AppImage",
     }[system]
+
+
+def package_names(version: str) -> dict[str, str]:
+    """The Linux packages, named as Debian and Fedora name theirs (#643)."""
+    return {"deb": f"sci2audio_{version}_amd64.deb", "rpm": f"sci2audio-{version}-1.x86_64.rpm"}
 
 
 def ffmpeg_name(system: str) -> str:
@@ -314,6 +322,67 @@ def linux_appimage(folder: Path, work: Path, out: Path, tool: Path, runtime: Pat
     out.chmod(0o755)
 
 
+def nfpm_config(version: str, folder: Path) -> str:
+    """What nFPM packs into the .deb and the .rpm (#643), as JSON, which is YAML too: the
+    frozen folder under /opt/sci2audio beside the AppImage's own start, `sci2audio` on the
+    PATH as a link to that start, the desktop entry and the icon. No script runs at install
+    or removal and no other package is asked for, so installing reaches no network."""
+    packaging = ROOT / "packaging"
+    config = {
+        "name": "sci2audio",
+        "arch": "amd64",
+        "platform": "linux",
+        "version": version,
+        "version_schema": "none",  # the package's version as it is, never rewritten
+        "release": "1",
+        "section": "sound",
+        "maintainer": f"sci2audio <{REPOSITORY}>",
+        "description": "Turns scientific texts into faithful audiobooks, offline.",
+        "homepage": REPOSITORY,
+        "license": "GPL-3.0-or-later",
+        "contents": [
+            # rpm removes only folders the package owns; the tree's own folders are owned,
+            # their parent is not unless named
+            {"dst": "/opt/sci2audio", "type": "dir"},
+            {"src": str(folder), "dst": "/opt/sci2audio/sci2audio", "type": "tree"},
+            {
+                "src": str(packaging / "linux" / "AppRun"),
+                "dst": "/opt/sci2audio/AppRun",
+                "file_info": {"mode": 0o755},
+            },
+            {"src": "/opt/sci2audio/AppRun", "dst": "/usr/bin/sci2audio", "type": "symlink"},
+            {
+                "src": str(packaging / "linux" / "sci2audio.desktop"),
+                "dst": "/usr/share/applications/sci2audio.desktop",
+                "file_info": {"mode": 0o644},
+            },
+            {
+                "src": str(packaging / "icons" / "sci2audio.png"),
+                "dst": "/usr/share/icons/hicolor/512x512/apps/sci2audio.png",
+                "file_info": {"mode": 0o644},
+            },
+        ],
+    }
+    return json.dumps(config, indent=2) + "\n"
+
+
+def linux_packages(folder: Path, work: Path, out: Path, version: str, nfpm: Path) -> list[Path]:
+    work.mkdir(parents=True, exist_ok=True)
+    config = work / "nfpm.yaml"
+    config.write_text(nfpm_config(version, folder), encoding="utf-8")
+    made = []
+    for kind, name in package_names(version).items():
+        run(nfpm, "package", "--config", config, "--packager", kind, "--target", out / name)
+        made.append(out / name)
+    return made
+
+
+def write_checksum(path: Path) -> None:
+    digest = sha256(path)
+    Path(f"{path}.sha256").write_text(f"{digest}  {path.name}\n", encoding="utf-8")
+    print(f"{path.name}: {path.stat().st_size / 1e6:.0f} MB, SHA-256 {digest}")
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as file:
@@ -332,6 +401,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--iscc", type=Path, help="Inno Setup's ISCC.exe (Windows)")
     parser.add_argument("--appimagetool", type=Path, help="appimagetool (Linux)")
     parser.add_argument("--runtime", type=Path, help="the AppImage type-2 runtime (Linux)")
+    parser.add_argument("--nfpm", type=Path, help="nFPM, for the .deb and the .rpm (Linux)")
     args = parser.parse_args(argv)
     system = system_of()
     version = package_version()
@@ -339,6 +409,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     out = args.out.resolve() / installer_name(version, system)
     out.parent.mkdir(parents=True, exist_ok=True)
     folder = freeze(work, args.ffmpeg.resolve(), version, system)
+    made = [out]
     if system == "macos":
         macos_dmg(work, out)
     elif system == "windows":
@@ -346,12 +417,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error("--iscc is needed on Windows")
         windows_setup(folder, out, version, args.iscc)
     else:
-        if args.appimagetool is None or args.runtime is None:
-            parser.error("--appimagetool and --runtime are needed on Linux")
+        if args.appimagetool is None or args.runtime is None or args.nfpm is None:
+            parser.error("--appimagetool, --runtime and --nfpm are needed on Linux")
         linux_appimage(folder, work, out, args.appimagetool, args.runtime)
-    digest = sha256(out)
-    Path(f"{out}.sha256").write_text(f"{digest}  {out.name}\n", encoding="utf-8")
-    print(f"{out.name}: {out.stat().st_size / 1e6:.0f} MB, SHA-256 {digest}")
+        made += linux_packages(folder, work, out.parent, version, args.nfpm)
+    for file in made:
+        write_checksum(file)
     return 0
 
 

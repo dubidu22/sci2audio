@@ -2,6 +2,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[acl2023-chi-plue]
   dict({
     'abbreviations: accepted': 23,
+    'acronyms: accepted': 57,
     'characters: accepted': 108,
     'characters: set-aside': 64,
     'citations: accepted': 48,
@@ -20,6 +21,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[acl2023-hardt-ellipsis]
   dict({
     'abbreviations: accepted': 10,
+    'acronyms: accepted': 5,
     'characters: accepted': 80,
     'characters: set-aside': 14,
     'citations: accepted': 17,
@@ -37,6 +39,7 @@
   dict({
     'abbreviations: accepted': 45,
     'abbreviations: set-aside': 1,
+    'acronyms: accepted': 43,
     'characters: accepted': 43,
     'characters: set-aside': 44,
     'citations: accepted': 29,
@@ -55,6 +58,7 @@
   dict({
     'abbreviations: accepted': 144,
     'abbreviations: set-aside': 5,
+    'acronyms: accepted': 4,
     'characters: accepted': 38,
     'citations: accepted': 10,
     'citations: set-aside': 8,
@@ -73,6 +77,7 @@
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2024-arsiwalla-qualia-meaning]
   dict({
     'abbreviations: accepted': 15,
+    'acronyms: accepted': 1,
     'characters: accepted': 62,
     'characters: set-aside': 27,
     'citations: accepted': 93,
@@ -93,6 +98,7 @@
   dict({
     'abbreviations: accepted': 6,
     'abbreviations: set-aside': 5,
+    'acronyms: accepted': 42,
     'characters: accepted': 74,
     'characters: set-aside': 30,
     'citations: accepted': 43,
@@ -124,6 +130,7 @@
 # ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[joss2022-biggs-pymedphys]
   dict({
+    'acronyms: accepted': 5,
     'characters: accepted': 2,
     'characters: set-aside': 2,
     'citations: accepted': 5,

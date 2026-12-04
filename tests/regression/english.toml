@@ -1369,7 +1369,7 @@ audit = 0
 issue = 66
 goal = "In a bracket that also holds other text only the citations go (TP-03)."
 blocks = [{ kind = "paragraph", text = "We use recurrent neural network grammars (RNNGs; Dyer et al., 2016; Kim et al., 2019) here." }]
-expected = ["We use recurrent neural network grammars (RNNGs) here."]
+expected = ["We use recurrent neural network grammars, abbreviated as RNNGs, here."]
 
 [[case]]
 id = "author-year-nested"
@@ -5399,6 +5399,38 @@ expected = [
 ]
 
 [[case]]
+id = "slanted-units-letterlike-letters-and-a-slanted-letter-after-per-read-the-same-on-both-runs"
+audit = 0
+issue = 1709
+goal = "Ruling of 4 Dec 2026 (#1709), each shape the same on both runs: a slanted unit of two or more letters right after a number is a unit set in italics ('5 𝑘𝑔' is '5 kilograms', '5 𝜇𝑚' and '5 µ𝑚' '5 micrometres', also after a hyphen and after 'per'); one that is no unit ('5 𝑚𝑛') and one after no number ('the 𝑘𝑔 axis') are read plain. 'ℓ' is the litre sign ('5 ℓ' is '5 litres', '5 mℓ' '5 millilitres', 'per ℓ' 'per litre'). 'ℎ' is the italic h and, like the other letterlike letters of the slanted alphabets ('ℊ', 'ℒ', 'ℕ', 'ⅆ'), a variable right after a number, kept as printed. A single slanted letter after 'per' stays a variable. '°' before a slanted letter makes it a temperature unit ('5 °𝐶' is '5 degrees Celsius'). #1087's single slanted letter after a number stays a variable."
+blocks = [
+    { kind = "paragraph", text = "took 5 𝑘𝑔 of it." },
+    { kind = "paragraph", text = "about 5 𝑚𝑚 thick." },
+    { kind = "paragraph", text = "5 𝜇𝑚 thick and 5 µ𝑚 thin." },
+    { kind = "paragraph", text = "a 5-𝑘𝑔 bag at 2 𝑘𝑔 per 𝑘𝑔 of it." },
+    { kind = "paragraph", text = "We set 5 𝑚𝑛 terms on the 𝑘𝑔 axis." },
+    { kind = "paragraph", text = "after 2 ℎ later." },
+    { kind = "paragraph", text = "with 5 ℊ, 5 ℒ, 5 ℕ and a 2 ⅆ grid." },
+    { kind = "paragraph", text = "is 5 ℓ full, 5 mℓ of it, 2 g per ℓ." },
+    { kind = "paragraph", text = "per 𝑚 of it, per ℎ here." },
+    { kind = "paragraph", text = "5 °𝐶 warm" },
+    { kind = "paragraph", text = "where 2 𝑚 + 1 holds." },
+]
+expected = [
+    "took 5 kilograms of it.",
+    "about 5 millimetres thick.",
+    "5 micrometres thick and 5 micrometres thin.",
+    "a 5-kilogram bag at 2 kilograms per kilogram of it.",
+    "We set 5 mn terms on the kg axis.",
+    "after 2 ℎ later.",
+    "with 5 ℊ, 5 ℒ, 5 ℕ and a 2 ⅆ grid.",
+    "is 5 litres full, 5 millilitres of it, 2 grams per litre.",
+    "per 𝑚 of it, per ℎ here.",
+    "5 degrees Celsius warm",
+    "where 2 𝑚 + 1 holds.",
+]
+
+[[case]]
 id = "a-glued-size-of-two-whole-numbers-reads-by"
 audit = 0
 issue = 1037
@@ -6024,6 +6056,141 @@ expected = [
     "It holds reference 12, page 3, and reference 4 or reference 5 here.",
 ]
 
+# ---- acronyms: a term the paper defines (#346, #1701) ------------------------------------
+# The paper's own `Long Form (ABBR)` and `ABBR (Long Form)` (#1702) are read with a bridge and
+# each use is said in full, before the definition too, with its plural, possessive, compound
+# and article (#1702) where a rule is sure of them; anything the paper does not define
+# strictly, and any form no rule is sure of, is read as printed.
+
+[[case]]
+id = "acronyms-a-defined-term-is-introduced-and-then-said-in-full"
+audit = 0
+issue = 1701
+goal = "The bracket is read ', abbreviated as MLP' with no closing comma before the full stop, and the later 'MLP' is the long form as printed (spec decisions 9 and 10 of #346)."
+blocks = [{ kind = "paragraph", text = "We train a Multi-Layer Perceptron (MLP). The MLP has two layers." }]
+expected = ["We train a Multi-Layer Perceptron, abbreviated as MLP. The Multi-Layer Perceptron has two layers."]
+
+[[case]]
+id = "acronyms-a-bridge-closes-with-a-comma-inside-a-sentence"
+audit = 0
+issue = 1701
+goal = "A closing comma where words follow the bracket, none before a punctuation mark or the block's end; a use in a later block is said in full, and so is one before the definition (spec decision 12, #1702)."
+blocks = [
+    { kind = "heading", text = "The MLP" },
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP) is trained on a Hidden Markov Model (HMM): both are old" },
+    { kind = "heading", text = "Why the MLP" },
+    { kind = "paragraph", text = "HMM states are hidden, and the MLP (two layers) is small." },
+]
+expected = [
+    "The Multi-Layer Perceptron",
+    "A Multi-Layer Perceptron, abbreviated as MLP, is trained on a Hidden Markov Model, abbreviated as HMM: both are old",
+    "Why the Multi-Layer Perceptron",
+    "Hidden Markov Model states are hidden, and the Multi-Layer Perceptron (two layers) is small.",
+]
+
+[[case]]
+id = "acronyms-an-undefined-or-loosely-defined-term-is-read-as-printed"
+audit = 0
+issue = 1701
+goal = "No definition, a digit, a mixed-case form, a letter from inside a word and a bracket that goes on with words define nothing: every use is read as printed (spec decision 6)."
+blocks = [{ kind = "paragraph", text = "The CNN is new. A text-to-text transformer (T5A) and a Convolutional Network (ConvNet) are used with the eXtensible Markup Language (XML) and a verb-phrase ellipsis (VP ellipsis). The T5A, the ConvNet, XML and a VP stay." }]
+expected = ["The CNN is new. A text-to-text transformer (T5A) and a Convolutional Network (ConvNet) are used with the eXtensible Markup Language (XML) and a verb-phrase ellipsis (VP ellipsis). The T5A, the ConvNet, XML and a VP stay."]
+
+[[case]]
+id = "acronyms-a-bracket-that-goes-on-after-the-short-form"
+audit = 0
+issue = 1701
+goal = "The short form is the bracket's first item (ruling of 4 Dec 2026 on #1701): citations after it go as before, words after it stay between commas, and the bracket's own signs are not read."
+blocks = [{ kind = "paragraph", text = "We use recurrent neural network grammars (RNNGs; Dyer et al., 2016) and a Multi-Layer Perceptron (MLP; see Section 2) with Verb Phrase Ellipsis (VPE)(Bos and Spenader, 2011): RNNGs, the MLP and VPE." }]
+expected = ["We use recurrent neural network grammars, abbreviated as RNNGs, and a Multi-Layer Perceptron, abbreviated as MLP; see Section 2, with Verb Phrase Ellipsis, abbreviated as VPE: recurrent neural network grammars, the Multi-Layer Perceptron and Verb Phrase Ellipsis."]
+
+[[case]]
+id = "acronyms-a-short-form-with-two-long-forms-is-never-said-in-full"
+audit = 0
+issue = 1701
+goal = "Both definitions get their bridge and no use is said in full, before, between or after them (spec decision 7); the same long form in another case or number is one term."
+blocks = [
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP) is used. The MLP is small. A pre-trained language model (PLM) is large." },
+    { kind = "paragraph", text = "The Maximum Likelihood Principle (MLP) holds. The MLP is old. Pre-Trained Language Models (PLMs) are many; the PLM is here." },
+]
+expected = [
+    "A Multi-Layer Perceptron, abbreviated as MLP, is used. The MLP is small. A pre-trained language model, abbreviated as PLM, is large.",
+    "The Maximum Likelihood Principle, abbreviated as MLP, holds. The MLP is old. Pre-Trained Language Models, abbreviated as PLMs, are many; the pre-trained language model is here.",
+]
+
+[[case]]
+id = "acronyms-only-a-bare-use-is-said-in-full"
+audit = 0
+issue = 1701
+goal = "A short form glued to a slash, a digit or a name's full stop is read as printed; the plural, the possessive, a compound and a use after 'a' or 'an' are said with the long form (#1702), and a term defined in the plural is said in the singular where taking the ending off gives back the printed plural."
+blocks = [{ kind = "paragraph", text = "A Multi-Layer Perceptron (MLP) and pre-trained language models (PLMs) are used. MLPs are old, the MLP's layers and MLP-based models too; an MLP is small. See MLP/CNN, MLP.py and MLP2. The PLMs are large; a PLM is not." }]
+expected = ["A Multi-Layer Perceptron, abbreviated as MLP, and pre-trained language models, abbreviated as PLMs, are used. Multi-Layer Perceptrons are old, the Multi-Layer Perceptron's layers and Multi-Layer Perceptron based models too; a Multi-Layer Perceptron is small. See MLP/CNN, MLP.py and MLP2. The pre-trained language models are large; a pre-trained language model is not."]
+
+[[case]]
+id = "acronyms-the-long-form-is-said-as-the-steps-read-it-at-the-definition"
+audit = 0
+issue = 1701
+goal = "A long form split at a line end is said joined, as the line-end hyphen step reads it at the definition, so a second run finds the words the first run wrote (spec decision 10, D-577)."
+blocks = [{ kind = "paragraph", text = "the Policy Language Understanding Evalua-\ntion (PLUE) benchmark. PLUE is new." }]
+expected = ["the Policy Language Understanding Evaluation, abbreviated as PLUE, benchmark. Policy Language Understanding Evaluation is new."]
+
+[[case]]
+id = "acronyms-a-definition-in-inline-code-or-the-reference-list-defines-nothing"
+audit = 0
+issue = 1701
+goal = "A definition inside inline code or the reference list defines nothing, so the later uses are read as printed (spec decision 8)."
+blocks = [
+    { kind = "paragraph", runs = ["We call ", { text = "Abstract Syntax Tree (AST)", tags = ["code"] }, " here. The AST and the MLP are small."] },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "Smith, J. (2019). The Multi-Layer Perceptron (MLP). Journal of Things, 3." },
+]
+sections = [{ title = "References", level = 1, start = 1, end = 3 }]
+expected = ["We call Abstract Syntax Tree (AST) here. The AST and the MLP are small."]
+
+[[case]]
+id = "acronyms-switched-off-reads-as-printed"
+audit = 0
+issue = 1701
+goal = "With the category 'Acronyms' off the bracket and every use are read as printed."
+switched_off = ["acronyms"]
+blocks = [{ kind = "paragraph", text = "We train a Multi-Layer Perceptron (MLP). The MLP has two layers." }]
+expected = ["We train a Multi-Layer Perceptron (MLP). The MLP has two layers."]
+
+[[case]]
+id = "acronyms-a-use-that-starts-a-sentence-is-said-with-a-capital"
+audit = 0
+issue = 1701
+goal = "The long form as printed, with a capital where the use starts a sentence, so the cutter still ends the sentence before it; inside a sentence it keeps its small letter."
+blocks = [{ kind = "paragraph", text = "We use pre-trained language models (PLMs) (Devlin et al., 2019). PLMs are new, and the PLMs are many." }]
+expected = ["We use pre-trained language models, abbreviated as PLMs. Pre-trained language models are new, and the pre-trained language models are many."]
+
+[[case]]
+id = "acronyms-a-term-defined-at-a-sentence-s-start-is-said-small-inside-one"
+audit = 0
+issue = 1701
+goal = "A capital the long form has only from the sentence's start is said small inside a later sentence and as a capital at the start of one; a capital on a later word is the term's own."
+blocks = [{ kind = "paragraph", text = "Natural language understanding (NLU) is old. Work on NLU is new. NLU is here. Hidden Markov Models (HMMs) are old. We use HMMs." }]
+expected = ["Natural language understanding, abbreviated as NLU, is old. Work on natural language understanding is new. Natural language understanding is here. Hidden Markov Models, abbreviated as HMMs, are old. We use Hidden Markov Models."]
+
+[[case]]
+id = "acronyms-a-long-sentence-is-cut-after-the-bridge-s-comma"
+audit = 0
+issue = 1701
+goal = "A sentence too long for one utterance is cut after the bridge's own comma, as a second run cuts the plain words, and no utterance starts with a comma."
+blocks = [
+    { kind = "paragraph", text = "Work on natural language understanding (NLU) is old." },
+    { kind = "paragraph", text = "To address these problems and encourage research to develop NLU technologies in the privacy policy domain, we introduce the Privacy Policy Language Understanding Evaluation (PLUE) benchmark, to evaluate the privacy policy language understanding across six tasks, including text classification, question answering, semantic parsing, and named-entity recognition." },
+]
+expected = [
+    "Work on natural language understanding, abbreviated as NLU, is old.",
+    "To address these problems and encourage research to develop natural language understanding technologies in the privacy policy domain, we introduce the Privacy Policy Language Understanding Evaluation, abbreviated as PLUE, benchmark, to evaluate the privacy policy language understanding across six tasks, including text classification, question answering, semantic parsing, and named-entity recognition.",
+]
+utterances = [
+    "Work on natural language understanding, abbreviated as NLU, is old.",
+    "To address these problems and encourage research to develop natural language understanding technologies in the privacy policy domain, we introduce the Privacy Policy Language Understanding Evaluation,",
+    "abbreviated as PLUE, benchmark, to evaluate the privacy policy language understanding across six tasks, including text classification, question answering, semantic parsing, and named-entity recognition.",
+]
+
 [[case]]
 id = "units-a-letter-after-a-reference-number-is-no-unit"
 audit = 0
@@ -6145,4 +6312,108 @@ expected = [
     "see Figure 2 A here.",
     "It rose to 20 and more.",
     "Müller showed 5 milligrams here.",
+]
+
+[[case]]
+id = "acronyms-a-short-form-first-is-read-short-for"
+audit = 0
+issue = 1702
+goal = "The form 'ABBR (Long Form)' is read 'MLP, short for Multi-Layer Perceptron,' with no closing comma before a punctuation mark, and each use is said in full (spec decision 9)."
+blocks = [{ kind = "paragraph", text = "We train an MLP (Multi-Layer Perceptron) on the data and a CNN (Convolutional Neural Network). The MLP is small." }]
+expected = ["We train an MLP, short for Multi-Layer Perceptron, on the data and a CNN, short for Convolutional Neural Network. The Multi-Layer Perceptron is small."]
+
+[[case]]
+id = "acronyms-the-english-forms-are-said-with-the-long-form"
+audit = 0
+issue = 1702
+goal = "The plural on the head noun ('ROIs' is 'Regions of Interest'), the possessive, a hyphen compound ('MLP-based' is 'Multi-Layer Perceptron based') and 'a'/'an' chosen for the long form, the article's capital kept (spec decision 11)."
+blocks = [
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP) is used. MLPs are old, the MLP's layers and MLP-based models too; an MLP is small. An MLP is fast." },
+    { kind = "paragraph", text = "A Region of Interest (ROI) is drawn, then two ROIs; a region of interest (RI) and two RIs. A orbital Hall effect (OHE) and a OHE." },
+]
+expected = [
+    "A Multi-Layer Perceptron, abbreviated as MLP, is used. Multi-Layer Perceptrons are old, the Multi-Layer Perceptron's layers and Multi-Layer Perceptron based models too; a Multi-Layer Perceptron is small. A Multi-Layer Perceptron is fast.",
+    "A Region of Interest, abbreviated as ROI, is drawn, then two Regions of Interest; a region of interest, abbreviated as RI, and two regions of interest. A orbital Hall effect, abbreviated as OHE, and an orbital Hall effect.",
+]
+
+[[case]]
+id = "acronyms-a-term-defined-in-the-plural-is-said-in-the-singular-where-sure"
+audit = 0
+issue = 1702
+goal = "A term defined in the plural is said in the singular where taking the ending off gives back the printed plural ('models', 'dichalcogenides'); where the singular may end in '-e' or not ('policies', 'analyses') the singular use is read as printed (spec decision 11)."
+blocks = [{ kind = "paragraph", text = "We use pre-trained language models (PLMs) and transition metal dichalcogenides (TMDs), under Data Policies (DPs) and Statistical Analyses (SAs). A PLM, the PLM's size, the PLMs' sizes, a TMD, a DP and an SA." }]
+expected = ["We use pre-trained language models, abbreviated as PLMs, and transition metal dichalcogenides, abbreviated as TMDs, under Data Policies, abbreviated as DPs, and Statistical Analyses, abbreviated as SAs. A pre-trained language model, the pre-trained language model's size, the pre-trained language models' sizes, a transition metal dichalcogenide, a DP and an SA."]
+
+[[case]]
+id = "acronyms-a-form-no-rule-is-sure-of-is-read-as-printed"
+audit = 0
+issue = 1702
+goal = "A plural no rule is sure of ('analyses', 'corpora', 'processing'), an article the first letters do not decide ('hour', 'European', 'unified', a letter's name, an all-capital word), the article before a plural, and a compound with a capital, a digit or a name after the hyphen are read as printed."
+blocks = [
+    { kind = "paragraph", text = "A Statistical Analysis (SA), a Text Corpus (TC) and Natural Language Processing (NLP): two SAs, two TCs and two NLPs." },
+    { kind = "paragraph", text = "An Hour Glass Model (HGM), a European Data Space (EDS), a unified Data Model (UDM), an X-ray Image Set (XIS) and an HTTP Server Log (HSL): an HGM, an EDS, a UDM, an XIS and an HSL." },
+    { kind = "paragraph", text = "A Multi-Layer Perceptron (MLP), a MLPs, MLP-Mixer, MLP-2 and MLP-CNN models." },
+]
+expected = [
+    "A Statistical Analysis, abbreviated as SA, a Text Corpus, abbreviated as TC, and Natural Language Processing, abbreviated as NLP: two SAs, two TCs and two NLPs.",
+    "An Hour Glass Model, abbreviated as HGM, a European Data Space, abbreviated as EDS, a unified Data Model, abbreviated as UDM, an X-ray Image Set, abbreviated as XIS, and an HTTP Server Log, abbreviated as HSL: an HGM, an EDS, a UDM, an XIS and an HSL.",
+    "A Multi-Layer Perceptron, abbreviated as MLP, a MLPs, MLP-Mixer, MLP-2 and MLP-CNN models.",
+]
+
+[[case]]
+id = "acronyms-a-use-before-the-definition-is-said-in-full"
+audit = 0
+issue = 1702
+goal = "A use in the title, the abstract or earlier in the definition's own block is said in full, like a later one, when the paper defines the term on a later page (spec decision 12)."
+blocks = [
+    { kind = "heading", text = "PLUE: A Multi-Task Benchmark" },
+    { kind = "paragraph", text = "We introduce PLUE. It is new." },
+    { kind = "paragraph", text = "The PLUE tasks are six. We call it the Policy Language Understanding Evaluation (PLUE)." },
+]
+expected = [
+    "Policy Language Understanding Evaluation: A Multi-Task Benchmark",
+    "We introduce Policy Language Understanding Evaluation. It is new.",
+    "The Policy Language Understanding Evaluation tasks are six. We call it the Policy Language Understanding Evaluation, abbreviated as PLUE.",
+]
+
+[[case]]
+id = "units-x-between-numbers-past-a-removed-citation-or-link"
+audit = 0
+issue = 1716
+goal = "A letter 'x' between two numbers is read 'times' on the first run when a citation or link the citations or links step removes stands between the first number and the 'x', or between the 'x' and the second number, as a second run, without them, reads it; as the units step looks past such removals for a unit (#540, #1710). The sign '×' keeps its reading; an 'x' that a second run leaves as printed ('5 x speedup', '5 x y', 'y = 5 x + 1') stays, and so does one after a bracket that is kept (#1716, ruling of 4 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "5 [12] x 3 here" },
+    { kind = "paragraph", text = "5 (Smith, 2019) x 3" },
+    { kind = "paragraph", text = "5 https://x.org/a x 3 here" },
+    { kind = "paragraph", text = "5 (Smith, 2019) (Jones, 2020) x 3 here" },
+    { kind = "paragraph", text = "5 https://x.org/a [12] x 3 here" },
+    { kind = "paragraph", text = "5 [12]x 3 here" },
+    { kind = "paragraph", text = "a 5(Smith, 2019)x 3 here" },
+    { kind = "paragraph", text = "5 [12] X 3 here" },
+    { kind = "paragraph", text = "5 x [13] 3 here" },
+    { kind = "paragraph", text = "5 [12] x [13] 3 here" },
+    { kind = "paragraph", text = "a 2 [12] × 3 grid" },
+    { kind = "paragraph", text = "a 5 [12]x speedup" },
+    { kind = "paragraph", text = "5 [12] x y here" },
+    { kind = "paragraph", text = "5 (n=3) x 3 here" },
+    { kind = "paragraph", text = "y = 5 [12] x + 1" },
+    { kind = "paragraph", text = "5[12] x 3 here" },
+]
+expected = [
+    "5 times 3 here",
+    "5 times 3",
+    "5 times 3 here",
+    "5 times 3 here",
+    "5 times 3 here",
+    "5 times 3 here",
+    "a 5 times 3 here",
+    "5 times 3 here",
+    "5 times 3 here",
+    "5 times 3 here",
+    "a 2 times 3 grid",
+    "a 5 x speedup",
+    "5 x y here",
+    "5 (n equals 3) x 3 here",
+    "y equals 5 x + 1",
+    "5[12] x 3 here",
 ]

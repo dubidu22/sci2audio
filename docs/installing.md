@@ -48,6 +48,15 @@ On Linux sci2audio opens in your default browser. The menu has **Quit sci2audio*
 
 With arguments, the same file is the command line: `./sci2audio-1.5.0-linux-x86_64.AppImage --help`.
 
+### With your package manager (from the release after 1.5.0)
+
+The release page also holds a `.deb` (Ubuntu 22.04 and later, Debian 12 and later) and an `.rpm` (Fedora 39 and later) of the same program:
+
+- Ubuntu, Debian: `sudo apt install ./sci2audio_<version>_amd64.deb`
+- Fedora: `sudo dnf install ./sci2audio-<version>-1.x86_64.rpm`
+
+The package puts sci2audio in `/opt/sci2audio`, the command `sci2audio` on your PATH and an entry in your desktop's application menu. It needs no other package, runs no script while it installs, and uses no network. `sci2audio` alone opens the app in your browser; with arguments it is the command line (`sci2audio --help`). To remove it: `sudo apt remove sci2audio` or `sudo dnf remove sci2audio`; your audiobooks, voice files, library and settings stay.
+
 ## The AI chooser's key
 
 The AI chooser is off unless you turn it on (see Privacy in the README). The installers after 1.5.0 include Anthropic's client library, which it needs; the key of your own Anthropic account they cannot include. sci2audio reads it from the environment variable `ANTHROPIC_API_KEY` of the program it runs as, never from a file, so the variable must be set where sci2audio is started. Settings says whether a key was found.
@@ -76,7 +85,7 @@ The speech cache (the spoken sentences kept for a quick rerun, often hundreds of
 
 Only one sci2audio with the interface runs at a time: starting it again brings the running one's window forward (or opens its page in the browser again) and ends. While it runs it keeps a small file, `app.lock`, in the second folder above, so that a second start can find it; a lock left behind by a crash is replaced at the next start.
 
-On Windows the installer adds sci2audio to the "Open with" list of PDF, EPUB, Markdown and text files, for you only and never as the default program; the uninstaller takes it away again. The AppImage's desktop entry offers the same once a tool such as AppImageLauncher has added it to your menu. Opening a file with sci2audio starts it on that file's page, or, while it runs, the running sci2audio opens the file. On macOS, open files from the library for now. From a terminal, `sci2audio-app FILE...` does the same.
+On Windows the installer adds sci2audio to the "Open with" list of PDF, EPUB, Markdown and text files, for you only and never as the default program; the uninstaller takes it away again. On Linux the `.deb` and `.rpm` offer the same through their desktop entry, and the AppImage once a tool such as AppImageLauncher has added it to your menu. Opening a file with sci2audio starts it on that file's page, or, while it runs, the running sci2audio opens the file. On macOS, open files from the library for now. From a terminal, `sci2audio-app FILE...` does the same.
 
 The privacy page in sci2audio lists the folders on your computer. Uninstalling removes the program only and keeps all of these; delete the folders by hand to remove them too.
 

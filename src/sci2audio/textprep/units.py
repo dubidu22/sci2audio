@@ -43,9 +43,11 @@ and skipped. The edits come from the step's readings (`find_readings`), which ar
 the other steps learn of it through the readings module (#1107).
 
 **Doubts** (#1655): one letter after a number may be a unit or a variable. A slanted maths
-letter ("2 𝑚") is a variable to the rule and a plain one a unit, also beside an operator
+letter ("2 𝑚", "2 ℎ") is a variable to the rule and a plain one a unit, also beside an operator
 ("2 m + 1"); both are reported as a doubt, and a choice reads the letter the other way. The
-readings other steps ask for know no choice.
+readings other steps ask for know no choice. A unit of two or more slanted letters ("5 𝑘𝑔",
+"5 𝜇𝑚"), and one after a degree sign ("5 °𝐶"), is a unit set in italics and read so with no
+doubt; "ℓ" is the litre sign (#1709).
 """
 # ruff: noqa: RUF002 (the docstrings name the symbols this step reads)
 
@@ -67,11 +69,13 @@ from sci2audio.textprep.notation import (
     DOUBLE_ARROW,
     FILE_NUMBER_DE,
     LEFT_ARROW_TAIL,
+    SLANTED_LETTERLIKE,
     UNSIGNED,
     english_ranges,
     fold,
     in_ascii_run,
     ratios,
+    slanted_letter,
     upright,
 )
 from sci2audio.textprep.readings import (
@@ -157,10 +161,13 @@ def _label_list(joins: tuple[str, ...]) -> re.Pattern[str]:
 _TILDE = re.compile(r"[~\u223c](?=[ \u00a0]{0,2}(?:[+\u2212]\n?|-\n?)?\.?\d)")
 # a number, then x; the number may follow another "x" of a chain ("5x86x86")
 # and may end in a power the numbers step reads ("10⁶ x1" is "10 hoch 6 x1" after it, #253)
-_LETTER_X = re.compile(
+_X_NUMBER = (
     r"(?:(?<![\w.,/-])|(?<=[\d⁰¹²³⁴⁵⁶⁷⁸⁹][xX])|(?<=[\d⁰¹²³⁴⁵⁶⁷⁸⁹] [xX]))"
-    r"(?P<number>\d+(?:[.,]\d+)*(?:[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?)(?P<space> ?)(?P<x>[xX])"
+    r"(?P<number>\d+(?:[.,]\d+)*(?:[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?)"
 )
+_LETTER_X = re.compile(_X_NUMBER + r"(?P<space> ?)(?P<x>[xX])")
+# a number a removed link or citation may follow, white space or its bracket next (#1716)
+_NUMBER_BEFORE_REMOVED = re.compile(_X_NUMBER + r"(?=[\s(\[])")
 # a size: two whole numbers of two or more digits joined by a glued x or times sign, in no
 # chain and no decimal ("1920x1080", "32x32"); English reads it "by" (#1037), German "mal"
 _GLUED_SIZE = re.compile(
@@ -291,8 +298,8 @@ class UnitStep(TextStep):
             printed = view.standing_in(as_superscripts(text, exponents.get(index, ())))
             # upright maths letters as the plain letters the characters step makes of them
             # last (D-150): a bold "1 s" is "1 s" to a second run, which reads "eine Sekunde"
-            # (#1082)
-            plain = upright(printed.read)
+            # (#1082); so are slanted units of more than one letter (#1709)
+            plain = _as_read(printed.read, table)
             readings: Sequence[Reading] = readings_of(self.id, printed.read, context.language)
             spots = _spots(plain, readings, table, context.language)
             if spots:
@@ -439,7 +446,7 @@ def _spots(plain: str, readings: Sequence[Reading], table: _Table, language: str
     slanted = [
         (at, letter)
         for at, char in enumerate(plain)
-        if "\U0001d400" <= char <= "\U0001d7ff" and (letter := fold(char)) in letters
+        if slanted_letter(char) and (letter := fold(char)) in letters
     ]
     if not slanted:
         return spots
@@ -509,7 +516,46 @@ def find_readings(text: str, language: str) -> list[Reading]:
         return []
     # upright maths letters as the plain letters the characters step makes of them, so a
     # step that asks about a bold "2,55 m" hears what this step says there (#1083)
-    return _without_overlaps(_found(upright(text), table))
+    return _without_overlaps(_found(_as_read(text, table), table))
+
+
+# a run of maths letters that may be a unit set in italics, maybe after a micro sign or a
+# Greek mu ("µ𝑚"), and the degree sign that may stand before it ("°C" set in italics)
+_MATHS_RUN = re.compile(
+    "(?P<degree>[\u00b0\u02da\u00ba])?(?P<run>[\u00b5\u03bc]?"
+    f"[\U0001d400-\U0001d7ff{''.join(sorted(SLANTED_LETTERLIKE))}]+)"
+)
+_MICRO = "\u00b5\u03bc"
+
+
+def _as_read(text: str, table: _Table) -> str:
+    """`text` as the step reads it, same length: upright maths letters plain (`upright`),
+    and slanted ones plain where they print a unit set in italics (#1709). That is a word of
+    two or more maths letters, maybe after a micro sign, that is a unit as plain letters
+    ("5 𝑘𝑔", "5 𝜇𝑚", "5 µ𝑚", "5 𝑘𝑔²"), or maths letters after a degree sign that are a
+    temperature with it ("5 °𝐶"). One slanted letter is a variable (#1087) and stays."""
+    plain = upright(text)
+    if plain.isascii():
+        return plain
+    pieces = []
+    at = 0
+    for found in _MATHS_RUN.finditer(text):
+        start, end = found.span("run")
+        run = found["run"]
+        letters = run.lstrip(_MICRO)
+        if (
+            (start and text[start - 1].isalpha())
+            or text[end : end + 1].isalpha()
+            or not letters.isalpha()
+        ):
+            continue
+        unit = fold(run)
+        if (len(run) > 1 and unit in table.by_form) or (
+            found["degree"] and found["degree"] + unit in table.by_form
+        ):
+            pieces += [plain[at:start], unit]
+            at = end
+    return "".join(pieces) + plain[at:] if pieces else plain
 
 
 def _found(text: str, table: _Table) -> Iterator[Reading]:
@@ -558,8 +604,10 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
         after_number = head[-1:].isascii() and head[-1:].isdigit()
         if not after_number or max(0, match.start() - 3) + len(head) in unit_ends:
             yield _symbol(text, match.start(), words["about"], before_number=True)
+    read_x = set()
     for match in _LETTER_X.finditer(text):
         if match.start("x") in sizes:
+            read_x.add(match.start("x"))
             yield _symbol(text, match.start("x"), _BY)
         elif _times_x(
             text,
@@ -570,7 +618,52 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
             table.compared,
             english=english,
         ):
+            read_x.add(match.start("x"))
             yield _symbol(text, match.start("x"), words["times"])
+    for x, said in _x_past_removed(text, table, removed):
+        if x not in read_x:
+            yield _symbol(text, x, said)
+
+
+def _x_past_removed(text: str, table: _Table, removed: _Removed) -> Iterator[tuple[int, str]]:
+    """Where an "x" after a number is read as words only past a link or citation that its
+    step removes between the number and the x, or between the x and the number after it,
+    and those words: a second run, without them, reads "5 [12] x 3" as "5 x 3", "5 times 3"
+    (#1716), as a unit is read past them (#540, #1710). Whether it is read is asked of the
+    text as a second run sees it there, the removals cut out and the white space they leave
+    kept."""
+    words = table.words.words
+    english = table.language == "en"
+    for number in _NUMBER_BEFORE_REMOVED.finditer(text):
+        past, kept = removed.left(number.end())
+        # the text is copied only where something is removed: rare, so no time over a block
+        seen = text if past == number.end() else text[: number.end()] + kept + text[past:]
+        found = _LETTER_X.match(seen, number.start())
+        if found is None:
+            continue
+        x = found.start("x") + past - number.end() - len(kept)  # back in `text`
+        after, kept_after = removed.left(x + 1)
+        if after == x + 1:
+            if seen is text:
+                continue  # nothing removed: read with the other "x"s
+        else:
+            seen = seen[: found.end("x")] + kept_after + text[after:]
+        found = _LETTER_X.match(seen, number.start())
+        if found is None:
+            continue
+        size = _GLUED_SIZE.match(seen, number.start()) if english else None
+        if size is not None and size.start("x") == found.start("x"):
+            yield x, _BY
+        elif _times_x(
+            seen,
+            found,
+            words["times"],
+            table.said_operators,
+            table.words.decimal,
+            table.compared,
+            english=english,
+        ):
+            yield x, words["times"]
 
 
 def _reads(start: int, end: int, words: str) -> Reading:
@@ -737,6 +830,7 @@ def words(language: str) -> Words:
         labels=listed.labels,
         measures=frozenset(read | powered),
         ones=frozenset(word for by_gender in listed.ones.values() for word in by_gender.values()),
+        per=_PER_WORDS.get(language.split("-", 1)[0].lower(), ()),
     )
 
 
@@ -768,21 +862,30 @@ class _Removed:
         self._language = language
         self._links: dict[int, int] | None = None
         self._citations: tuple[tuple[int, int], ...] | None = None
+        self._left: dict[int, tuple[int, str]] = {}
 
     def past(self, end: int) -> tuple[int, bool]:
         """Where the text reads on after `end`: the end of the removals that start right
         there, one after another, or `end` itself; and whether white space is left between
         `end` and that place, where a removal starts at its bracket ("20(Smith, 2019) km/h"
         has none, "20 [12]km/h" has)."""
-        apart = False
+        stop, kept = self.left(end)
+        return stop, bool(kept)
+
+    def left(self, end: int) -> tuple[int, str]:
+        """`past`, with the white space the removals leave between `end` and that place."""
+        if end in self._left:
+            return self._left[end]  # the units and the "x" between numbers ask the same ends
+        at, kept = end, ""
         while True:
-            stop = self._past_link(end)
-            if stop == end:
-                stop, spaced = self._past_citation(end)
-                apart = apart or spaced
-            if stop == end:
-                return end, apart
-            end = stop
+            stop = self._past_link(at)
+            if stop == at:
+                start, stop = self._past_citation(at)
+                kept += self._text[at:start]
+            if stop == at:
+                self._left[end] = at, kept
+                return at, kept
+            at = stop
 
     def _past_link(self, end: int) -> int:
         if self._links is None:
@@ -792,16 +895,16 @@ class _Removed:
             self._links = dict(unread_in(Unread.LINKS, self._text, self._language))
         return self._links.get(end, end)
 
-    def _past_citation(self, end: int) -> tuple[int, bool]:
-        """The end of the citation removed right after `end`, and whether white space is
-        left before it: the removal takes the space before its bracket or starts at the
-        bracket."""
+    def _past_citation(self, end: int) -> tuple[int, int]:
+        """Where the citation removed right after `end` starts and ends, or `end` twice: the
+        removal takes the white space before its bracket or starts at the bracket, leaving
+        that space."""
         text = self._text
         bracket = end
         while bracket < len(text) and bracket - end < 2 and text[bracket] in _GAP:
             bracket += 1
         if text[bracket : bracket + 1] not in ("(", "["):
-            return end, False
+            return end, end
         if self._citations is None:
             # the citation guess runs only once a bracket stands right after a number
             self._citations = unread_in(Unread.CITATION_GUESS, text, self._language)
@@ -809,8 +912,8 @@ class _Removed:
         if at < len(self._citations):
             start, stop = self._citations[at]
             if start <= bracket < stop:
-                return stop, start > end
-        return end, False
+                return start, stop
+        return end, end
 
 
 _LINK_LEAD = 48  # white space, an opener and lead words the links step removes before a link

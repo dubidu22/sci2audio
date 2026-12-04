@@ -387,6 +387,95 @@ function librarySearch() {
   });
 }
 
+// ---- a note's box, or the box of a card's back (#397, #1691) --------------------------------
+// The Listen page's Captures tab and the Captures page (#1727) open the same box: its label,
+// the text, ⌘ or Ctrl+Enter saves, Esc cancels, and near the server's limit what is left.
+const CAPTURE_TEXT_LIMIT = 4000; // characters, as the server takes them
+// what a box says, by the kind it is for
+const CAPTURE_BOX_WORDS = {
+  note: () => ({
+    label: tr("capture.note_label"),
+    placeholder: tr("capture.note_placeholder"),
+    removing: tr("capture.removing"),
+    open: tr("capture.draft_open"),
+    edit: tr("capture.edit_note"),
+  }),
+  card: () => ({
+    label: tr("capture.card_label"),
+    placeholder: tr("capture.card_placeholder"),
+    removing: tr("capture.removing_card"),
+    open: tr("capture.draft_open_card"),
+    edit: tr("capture.edit_card"),
+  }),
+};
+
+// `key` makes the field's id; `saving` names the save button, `before` goes above the label
+function captureBox(kind, value, key, { save, cancel, saving, before = [] }) {
+  const words = CAPTURE_BOX_WORDS[kind]();
+  const mod = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘" : tr("capture.ctrl");
+  const made = (tag, className, text) => {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  };
+  const button = (className, text, then) => {
+    const pressed = made("button", className, text);
+    pressed.type = "button";
+    pressed.addEventListener("click", then);
+    return pressed;
+  };
+  const box = made("div", "cp-edit");
+  const id = `${kind}-${key}`;
+  const label = made("label", "", words.label);
+  label.htmlFor = id;
+  const area = made("textarea");
+  area.id = id;
+  area.dataset.kind = kind;
+  area.rows = 4;
+  area.maxLength = CAPTURE_TEXT_LIMIT;
+  area.placeholder = words.placeholder;
+  area.value = value;
+  const hint = made("p", "hint cp-hint", tr("capture.save_hint", { mod }));
+  hint.id = `${id}-hint`;
+  const left = made("p", "hint cp-left");
+  left.id = `${id}-left`;
+  left.setAttribute("aria-live", "polite");
+  area.setAttribute("aria-describedby", `${hint.id} ${left.id}`);
+  const count = () => {
+    const rest = CAPTURE_TEXT_LIMIT - area.value.length;
+    left.textContent = rest <= 400 ? tr("capture.note_left", { n: rest }) : "";
+  };
+  area.addEventListener("input", count);
+  count();
+  area.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      save(area.value);
+    } else if (event.key === "Escape") {
+      event.preventDefault(); // the Listen page's panel stays open, and Focus is not left
+      event.stopPropagation();
+      cancel();
+    }
+  });
+  const buttons = made("p", "buttons");
+  buttons.append(
+    button("sm primary", saving, () => save(area.value)),
+    button("sm quiet", tr("capture.cancel"), cancel),
+  );
+  box.append(...before, label, area, hint, left, buttons);
+  return box;
+}
+
+// the open box of a note or card being removed or saved: read-only, its live line saying why
+function holdCaptureBox(area, on, said = "") {
+  area.readOnly = on;
+  area.setAttribute("aria-busy", String(on));
+  const left = document.getElementById(`${area.id}-left`);
+  if (on && left && said) left.textContent = said;
+  if (!on) area.dispatchEvent(new Event("input")); // the count of what is left again
+}
+
 // ---- the Captures page (#398, ADR-008) ------------------------------------------------------
 // Filters the rows in place by type and document; the form itself still works (GET /captures).
 // Remove takes a capture out of its file at once; the toast's Undo puts it back (D-723 ruling
@@ -395,7 +484,9 @@ function librarySearch() {
 // disk, and Restore hands it back to be written where it was. A removed row is shown but not
 // counted, and no file holds it. The changes go to the server one at a time, in the order
 // asked, as on the Listen page (#397), so an Undo never runs before the removal it undoes
-// has come back.
+// has come back. Edit opens the Listen page's box in a note's or a card's row (#1727), one
+// at a time: a draft is never thrown away without asking, so while one is open another Edit
+// and Review cards go back to it, and a filter leaves its row shown.
 function capturesPage() {
   const root = document.getElementById("captures");
   const form = document.getElementById("capture-filters");
@@ -414,14 +505,28 @@ function capturesPage() {
   const TOAST_FOR = 60000; // ms the toast's Undo stays, as on the Listen page
   let kind = kinds.find((button) => button.getAttribute("aria-pressed") === "true")?.dataset.kind || "all";
   const files = captureExport(() => ({ type: kind, document: from.value }));
+  const rowsOf = (group) => [...group.querySelectorAll(".capture-row")];
+  const kept = (row) => row.dataset.gone === undefined;
+  // the cards of the documents in view, whatever type is shown, in the order the review
+  // takes them: the documents as listed, each one's cards by their place in its text
+  const review = cardReview(
+    form,
+    () =>
+      groups
+        .filter((group) => !from.value || group.dataset.document === from.value)
+        .flatMap((group) =>
+          rowsOf(group)
+            .filter((row) => row.dataset.kind === "card" && kept(row))
+            .sort((a, b) => Number(a.dataset.review) - Number(b.dataset.review)),
+        ),
+    () => !toOpenBox(), // its rows would hide a box open in one
+  );
   let queue = Promise.resolve();
   let undo = null; // what the toast's Undo does
   let back = null; // where the focus goes when the toast it is in goes away
   let toastTimer = 0;
   const held = new Map(); // the page, not the disk, keeps what was removed (#704)
-
-  const rowsOf = (group) => [...group.querySelectorAll(".capture-row")];
-  const kept = (row) => row.dataset.gone === undefined;
+  let editing = null; // the row whose box is open: {row, box, saving}
 
   function filter() {
     const chosen = from.value;
@@ -435,7 +540,8 @@ function capturesPage() {
       let visible = 0;
       for (const row of rowsOf(group)) {
         // a removed row stays where it was, so Restore is found where the capture was
-        row.hidden = !mine || (kind !== "all" && row.dataset.kind !== kind);
+        const out = !mine || (kind !== "all" && row.dataset.kind !== kind);
+        row.hidden = out && row !== editing?.row;
         if (!row.hidden) visible += 1;
       }
       if (mine) {
@@ -447,7 +553,7 @@ function capturesPage() {
       total += rows.length;
       if (rows.length) documents += 1;
       group.querySelector("[data-group-count]").textContent = tr("captures.count", { n: rows.length });
-      group.hidden = !mine || !(visible || (group.dataset.off && kind === "all"));
+      group.hidden = !(visible || (mine && group.dataset.off && kind === "all"));
       if (!group.hidden) anyShown = true;
     }
     for (const button of kinds) {
@@ -456,6 +562,7 @@ function capturesPage() {
     }
     none.hidden = anyShown;
     files.shown(counts[kind], kind === "all" || kind === "card" ? counts.card : 0);
+    review.counted(counts.card);
     summary.textContent = tr("captures.summary", {
       count: tr("captures.count", { n: total }),
       documents: tr("captures.documents", { n: documents }),
@@ -537,6 +644,8 @@ function capturesPage() {
     row.querySelector(".cp-gone").hidden = !gone;
     row.querySelector("button[data-remove]").hidden = gone;
     row.querySelector("button[data-restore]").hidden = !gone;
+    const edit = row.querySelector("button[data-edit]");
+    if (edit) edit.hidden = gone;
     const listen = row.querySelector(".cp-actions a");
     if (listen) listen.hidden = gone;
   }
@@ -577,7 +686,89 @@ function capturesPage() {
     if (capture) putBack(row, capture);
   }
 
+  // ---- a note's text and a card's back, in its row (#1727) ----
+
+  function openArea() {
+    return editing?.box.querySelector("textarea") ?? null;
+  }
+
+  function toOpenBox() {
+    const area = openArea();
+    if (!area) return false;
+    area.focus();
+    say(CAPTURE_BOX_WORDS[area.dataset.kind]().open);
+    return true;
+  }
+
+  function edit(row) {
+    if (!kept(row) || toOpenBox()) return;
+    const note = row.querySelector(".cp-note");
+    const actions = row.querySelector(".cp-actions");
+    const box = captureBox(row.dataset.kind, note?.textContent ?? "", row.dataset.capture, {
+      save: (words) => {
+        hideToast(); // the toast's Undo was for the change before this one
+        queue = queue.then(() => saveText(row, words));
+      },
+      cancel: () => closeBox(),
+      saving: tr("captures.save"),
+    });
+    editing = { row, box, saving: false };
+    if (note) note.hidden = true;
+    actions.hidden = true;
+    actions.before(box);
+    say("");
+    box.querySelector("textarea").focus();
+  }
+
+  // the focus goes back to Edit, or with the row filtered away, to the page's heading
+  function closeBox() {
+    if (!editing) return;
+    const { row, box } = editing;
+    editing = null;
+    const inside = box.contains(document.activeElement);
+    box.remove();
+    const note = row.querySelector(".cp-note");
+    if (note) note.hidden = false;
+    row.querySelector(".cp-actions").hidden = false;
+    filter();
+    if (inside) (row.hidden ? heading : row.querySelector("button[data-edit]")).focus();
+  }
+
+  // through the Listen page's endpoint; a note or a card emptied is removed, with Undo
+  async function saveText(row, words) {
+    if (editing?.row !== row || editing.saving) return; // a second ⌘/Ctrl+Enter sends one
+    if (!words.trim()) {
+      closeBox();
+      await remove(row);
+      return;
+    }
+    const area = openArea();
+    editing.saving = true;
+    holdCaptureBox(area, true); // what is typed while it is sent would go with the box
+    const saved = await call(urlOf(row), json("PATCH", { text: words }));
+    editing.saving = false;
+    if (!saved) {
+      holdCaptureBox(area, false);
+      return;
+    }
+    let note = row.querySelector(".cp-note");
+    if (!note) {
+      note = document.createElement("p");
+      note.className = "cp-note";
+      row.querySelector(".cp-gone").before(note);
+    }
+    note.textContent = saved.text;
+    closeBox();
+    const told = saved.page ? `capture.saved_${saved.type}_page` : `capture.saved_${saved.type}`;
+    tell(tr(told, { page: saved.page }), saved.type); // the Listen page's words
+  }
+
   root.addEventListener("click", (event) => {
+    const editButton = event.target.closest("button[data-edit]");
+    if (editButton) {
+      edit(editButton.closest(".capture-row"));
+      return;
+    }
     const button = event.target.closest("button[data-remove], button[data-restore]");
     if (!button) return;
     const row = button.closest(".capture-row");
@@ -585,7 +776,122 @@ function capturesPage() {
     queue = queue.then(() => (button.dataset.remove ? remove(row) : writeBack(row)));
   });
   // drawn disabled: a click before this script ran would be lost (#350)
-  for (const button of root.querySelectorAll("button[data-remove]")) button.disabled = false;
+  for (const button of root.querySelectorAll("button[data-remove], button[data-edit]")) button.disabled = false;
+  review.start.addEventListener("click", hideToast, { capture: true }); // its Undo is for the list
+  review.counted(review.cards().length);
+}
+
+// ---- card review on the Captures page (#703, the cards spec on #702) ---------------------------
+// One card at a time in place of the list, which would show each back in its row: the front,
+// the sentence as printed (D-57), then the back on "Show the answer" (Space or Enter). Again
+// (1) puts the card at the end of this session's queue, Got it (2) takes it out; Done for now
+// (Esc) ends the session, as does the queue running empty. The session lives in the page
+// alone: nothing is sent and nothing written. 1 and 2 follow the page's keys switch (#394);
+// Space, Enter and Esc are no character keys and work either way, and on a button they are
+// the button's. `ready` says whether a session may start now.
+function cardReview(form, cards, ready) {
+  const start = document.getElementById("review-start");
+  const box = document.getElementById("card-review");
+  const none = { start: document.createElement("button"), cards, counted() {} };
+  if (!start || !box) return none;
+  const opener = start.parentElement;
+  const list = document.querySelector("#captures .capview");
+  const count = document.getElementById("review-count");
+  const position = document.getElementById("review-pos");
+  const source = document.getElementById("review-from");
+  const front = document.getElementById("review-front");
+  const back = document.getElementById("review-back");
+  const ask = document.getElementById("review-ask");
+  const rate = document.getElementById("review-rate");
+  let session = null; // { queue, total, done, shown }
+
+  function counted(n) {
+    count.textContent = n;
+    start.disabled = n === 0;
+  }
+
+  function answered(shown) {
+    session.shown = shown;
+    back.hidden = !shown;
+    ask.hidden = shown;
+    rate.hidden = !shown;
+  }
+
+  function draw() {
+    const row = session.queue[0];
+    const quote = row.querySelector(".cp-text");
+    front.textContent = quote.textContent.replace(/^“|”$/g, ""); // the row's own quotation marks
+    if (quote.lang) front.lang = quote.lang;
+    else front.removeAttribute("lang");
+    back.textContent = row.querySelector(".cp-note")?.textContent ?? "";
+    const paper = row.closest(".capture-group").querySelector("h2").textContent;
+    source.textContent = tr("captures.review_from", { paper });
+    position.textContent = tr("captures.review_of", { a: session.done + 1, b: session.total });
+    answered(false);
+    front.focus();
+  }
+
+  function open() {
+    if (!ready()) return;
+    const queue = cards();
+    if (!queue.length) return;
+    session = { queue, total: queue.length, done: 0, shown: false };
+    say("");
+    form.hidden = true;
+    list.hidden = true;
+    opener.hidden = true;
+    box.hidden = false;
+    draw();
+  }
+
+  function close(said) {
+    session = null;
+    box.hidden = true;
+    front.textContent = "";
+    back.textContent = "";
+    form.hidden = false;
+    list.hidden = false;
+    opener.hidden = false;
+    if (said) say(said);
+    start.focus();
+  }
+
+  function reveal() {
+    if (!session || session.shown) return;
+    answered(true);
+    back.focus();
+  }
+
+  function next(gotIt) {
+    if (!session || !session.shown) return;
+    const card = session.queue.shift();
+    if (gotIt) session.done += 1;
+    else session.queue.push(card);
+    if (session.queue.length) draw();
+    else close(tr("captures.review_finished", { n: session.total }));
+  }
+
+  start.addEventListener("click", open);
+  document.getElementById("review-show").addEventListener("click", reveal);
+  document.getElementById("review-again").addEventListener("click", () => next(false));
+  document.getElementById("review-got").addEventListener("click", () => next(true));
+  document.getElementById("review-done").addEventListener("click", () => close());
+  document.addEventListener("keydown", (event) => {
+    if (!session || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (document.querySelector("dialog[open]")) return; // the shortcuts sheet takes its keys
+    const control = event.target instanceof Element && event.target.closest("button, a, input, select, textarea");
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+    } else if ((event.key === " " || event.key === "Enter") && !control) {
+      event.preventDefault();
+      reveal();
+    } else if ((event.key === "1" || event.key === "2") && shortcutsOn() && !typing(event.target)) {
+      event.preventDefault();
+      next(event.key === "2");
+    }
+  });
+  return { start, cards, counted };
 }
 
 // ---- the Captures page's files (#399, ADR-008 2.1 item 7) -------------------------------------

@@ -488,8 +488,8 @@ def test_the_rail_marks_the_current_page(tmp_path: Path, path: str, current: str
 @pytest.mark.parametrize("path", ["/", "/voice", "/settings", "/privacy", "/jobs/nothing"])
 def test_every_page_has_the_shortcuts_sheet(tmp_path: Path, path: str) -> None:
     """#394: a closed dialog, its Close drawn disabled until app.js wires it; the keys of
-    Listen and Focus with their names for screen readers; N, Q and M capture (#397); C is
-    not bound (ADR-008 2.2 B)."""
+    Listen and Focus with their names for screen readers; N, Q, C and M capture (#397,
+    #1691), in the dock's order; then the card review's keys (#703)."""
     page = client_of(server(tmp_path)).get(path).text
     sheet = page.split('<dialog id="keys"')[1].split("</dialog>")[0]
     assert ' aria-labelledby="keys-title">' in sheet.split("\n")[0]
@@ -506,7 +506,12 @@ def test_every_page_has_the_shortcuts_sheet(tmp_path: Path, path: str) -> None:
         "Slower / faster",
         "Note (pauses)",
         "Quote (keeps playing)",
+        "Card (pauses)",
         "Mark (keeps playing)",
+        "Show the answer",
+        "Again",
+        "Got it",
+        "Done for now",
         "Focus listening",
         "Show or hide the side panel",
         "This list",
@@ -516,9 +521,10 @@ def test_every_page_has_the_shortcuts_sheet(tmp_path: Path, path: str) -> None:
     left = '<span aria-hidden="true">←</span><span class="visually-hidden">Left arrow</span>'
     assert left in sheet
     assert '<span class="visually-hidden">Shift</span>' in sheet
-    for capture in ("<kbd>N</kbd>", "<kbd>Q</kbd>", "<kbd>M</kbd>"):
+    for capture in ("<kbd>N</kbd>", "<kbd>Q</kbd>", "<kbd>C</kbd>", "<kbd>M</kbd>"):
         assert capture in sheet
-    assert "<kbd>C</kbd>" not in sheet
+    for review in ("<kbd>Enter</kbd>", "<kbd>1</kbd>", "<kbd>2</kbd>"):
+        assert review in sheet
     german_client = client_of(server(tmp_path))
     german_client.cookies.set("sci2audio-language", "de")
     german = german_client.get(path).text

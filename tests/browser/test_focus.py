@@ -368,9 +368,14 @@ def test_the_shortcuts_sheet_opens_on_every_page_and_gives_the_focus_back(
     expect(page.locator("#keys-close")).to_be_focused()
     expect(sheet).to_contain_text("Play or pause")
     expect(sheet).to_contain_text("Previous / next chapter")
-    for capture in ("Capturing", "Note (pauses)", "Quote (keeps playing)", "Mark (keeps playing)"):
+    for capture in (
+        "Capturing",
+        "Note (pauses)",
+        "Quote (keeps playing)",
+        "Card (pauses)",  # v2 (#1691)
+        "Mark (keeps playing)",
+    ):
         expect(sheet).to_contain_text(capture)  # the study layer (#397)
-    expect(sheet).not_to_contain_text("Card")  # v2 (ADR-008)
     check_axe(page, "the shortcuts sheet")
     page.keyboard.press("Escape")
     expect(sheet).to_be_hidden()

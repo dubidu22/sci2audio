@@ -267,10 +267,15 @@ def test_no_such_sentence_another_audiobook_and_no_such_document(sleep: dict[str
             422,
             error("invalid", "text: String should have at most 4000 characters"),
         ),
-        (
+        (  # a card holds its back (#1691); a type it does not know is still refused
             {"type": "card"},
             422,
-            error("invalid", "type: Input should be 'mark', 'note' or 'quote'"),
+            error("invalid", "a card holds text; an empty card is removed instead"),
+        ),
+        (
+            {"type": "flashcard"},
+            422,
+            error("invalid", "type: Input should be 'mark', 'note', 'quote' or 'card'"),
         ),
         (
             {"type": "mark", "chunk": -1},
@@ -287,6 +292,7 @@ def test_no_such_sentence_another_audiobook_and_no_such_document(sleep: dict[str
         "nul",
         "too-long",
         "card",
+        "unknown-type",
         "negative",
     ],
 )
