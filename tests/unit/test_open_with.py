@@ -511,6 +511,10 @@ def test_a_second_start_logs_why_the_app_the_lock_names_did_not_answer(
         assert not instance.ask(Instance(server.state.config.port, os.getpid(), TOKEN), show=True)
     reasons = [r.getMessage() for r in caplog.records if r.name == "sci2audio.app.second-start"]
     assert len(reasons) == 2
-    assert reasons[0].startswith("the app the lock names did not answer: ConnectionRefusedError")
+    # Windows tries a refused connection again, so there the answer wait runs out first
+    refused = ("ConnectionRefusedError", "TimeoutError")
+    assert reasons[0].startswith(
+        tuple(f"the app the lock names did not answer: {r}" for r in refused)
+    )
     assert reasons[1] == "the app the lock names did not answer: it answered 401"
     assert all(TOKEN not in reason for reason in reasons)
