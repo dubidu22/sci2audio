@@ -14,6 +14,8 @@ reason quotes the printed text (in English, as every reason in the report).
   point after a label word ("Abschnitt 2.5") reads "Punkt". Any other point is left as printed.
 - N-de-2: thousands points "1.234" read "1234".
 - N-de-3 (D-479): 1100 to 1999 read as a year, "19 hundert 98", after a year word; "1990er".
+  Before a capitalised word, 1500 to 1999 may as well be a count: the step reports that as a
+  doubt (`_year_or_count`, #1676).
 - N-de-4: ranges read "bis".
 - N-de-5, N-de-6: ordinals and dates with the ending the word before asks for ("am 3. Mai" is
   "am dritten Mai", "12.03.2019" "zwölfter März 2019", "2019-03-12" the same).
@@ -41,7 +43,7 @@ from __future__ import annotations
 
 import calendar
 import re
-from collections.abc import Container, Sequence
+from collections.abc import Container, Mapping, Sequence
 from functools import cache
 
 from sci2audio.textprep.notation import (
@@ -249,6 +251,38 @@ def _is_year(
     # "seit 1998x" is "seit 1998 mal" after the units step, which a second run reads alike
     times = words_of("units", "de").signs["\u00d7"]
     return following is None or not (following["word"][0].isupper() or following["word"] == times)
+
+
+# the years a count is as likely as: English's range, up to the last year read in hundreds;
+# below it ("1234 Probanden") a count is far likelier, and from 2000 both read alike (#1676)
+_YEAR_OR_COUNT = range(1500, 2000)
+# a number, or a year a first run read in hundreds, joined on before this one
+_NUMBER_JOINED_ON = re.compile(
+    r"(?:\d|\d hundert)(?:\s*[\u2013\u2012\u2014-]\s*|\s+(?:und|oder|bis|bzw\.)\s+)\Z"
+)
+
+
+def _year_or_count(text: str, start: int, end: int) -> bool:
+    """True if the number at start:end may be a year or a count of what follows it, and
+    only the word before it decides (#1676): a number of `_YEAR_OR_COUNT` before a
+    capitalised word that is no unit, printed or as the units step reads it ("1987 kWh" is
+    "1987 Kilowattstunden" to a second run). One joined to another number, or after an
+    edition word, is the rule's alone."""
+    if int(text[start:end]) not in _YEAR_OR_COUNT:
+        return False
+    following = _NEXT_WORD.match(text, end)
+    if following is None or not following["word"][0].isupper() or _unit_follows(text, end):
+        return False
+    if following["word"] in words_of("units", "de").measures:
+        return False
+    before = text_before(text, start)
+    if _NUMBER_JOINED_ON.search(before):
+        return False
+    previous = _COLON_WORD.search(before) or _PREVIOUS_WORD.search(before)
+    if previous is None:
+        return True
+    word = previous["word"]
+    return not (word[0].isupper() and word.lower() in _EDITION_WORDS | {_PRINT_RUN})
 
 
 # not after a full stop, but for one that ends a word: the abbreviations step reads "Abb.1:1"
@@ -620,7 +654,16 @@ _DECADE = re.compile(
 )
 
 
-def _years(text: str, worded: Container[int] = ()) -> list[Candidate]:
+def _years(
+    text: str,
+    worded: Container[int] = (),
+    forced: Mapping[tuple[int, int], bool] | None = None,
+    spots: dict[tuple[int, int], bool] | None = None,
+) -> list[Candidate]:
+    """The years read in hundreds. A number that may as well be a count (`_year_or_count`)
+    is put in `spots`, where one is given, with whether the rule leaves it a count;
+    `forced` says for such a number whether it is a count, whatever the rule says."""
+    asked = forced is not None or spots is not None
     found = []
     spans: list[tuple[int, int]] = []
     for match in _DECADE.finditer(text):
@@ -632,7 +675,13 @@ def _years(text: str, worded: Container[int] = ()) -> list[Candidate]:
         if match["er"]:
             continue  # a decade, above
         start, end = match.span("year")
-        if not _is_year(text, start, end, spans, worded) or _x_left_alone(text, end):
+        year = _is_year(text, start, end, spans, worded)
+        if asked and _year_or_count(text, start, end):
+            if spots is not None:
+                spots[start, end] = not year
+            if forced is not None:
+                year = not forced.get((start, end), not year)
+        if not year or _x_left_alone(text, end):
             continue
         words = year_words(int(match["year"]))
         found.append(Candidate(start, end, words, f'year "{match["year"]}" read as "{words}"'))
@@ -1815,8 +1864,16 @@ def _ordinal_on_a_second_run(plain: str, start: int, end: int, digits: str) -> b
 # --- all rules -------------------------------------------------------------------------------
 
 
-def find_numbers_de(text: str) -> list[Candidate]:
+def find_numbers_de(
+    text: str,
+    *,
+    forced: Mapping[tuple[int, int], bool] | None = None,
+    spots: dict[tuple[int, int], bool] | None = None,
+) -> list[Candidate]:
     """The German number edits for one block's text, without overlap, in text order.
+
+    `forced` and `spots` are the step's own, for its doubts (`_years`); the readings other
+    steps ask for pass neither, so no choice ever reaches them (#1676).
 
     Rules come most specific first: a date is not also read as ordinals or a range, a label's
     "2.5" not as a decimal.
@@ -1842,7 +1899,7 @@ def find_numbers_de(text: str) -> list[Candidate]:
             *_times(text),
             *_decimals(text, after),
             *_thousands(text, worded, after),
-            *_years(text, worded),
+            *_years(text, worded, forced, spots),
             *_ranges(text, worded, after),
             *_ratios(text, after),
             *_fractions(text, after),

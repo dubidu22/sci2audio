@@ -73,7 +73,7 @@ from sci2audio.app.prompt import (
 from sci2audio.app.script import ScriptResult
 from sci2audio.core import Document, Edit, Section
 from sci2audio.testing import make_document, no_network
-from sci2audio.textprep import Category, Stage, StepContext, TextStep, run_steps
+from sci2audio.textprep import Category, NumbersStep, Stage, StepContext, TextStep, run_steps
 
 P, H = "paragraph", "heading"
 AI = JobSettings(ai=True)
@@ -946,3 +946,16 @@ def test_the_choosers_modules_import_nothing_that_reaches_the_network(module: st
         elif isinstance(node, ast.ImportFrom) and node.module:
             imported.add(node.module.split(".")[0])
     assert not imported & set(NETWORK)
+
+
+def test_a_german_year_or_count_doubt_becomes_a_question_in_german_text() -> None:
+    document = make_document([(P, "Zuvor. Es nahmen 1987 Personen teil. Danach.")], "de")
+    ((outcome, question),) = questions_of(
+        run_steps(document, StepContext("de"), [NumbersStep()]), MODEL
+    )
+    assert (outcome.doubt.rule, question.kind, question.language) == ("b", "year-or-count", "de")
+    assert question.sentence == f"Es nahmen {OPEN}1987{CLOSE} Personen teil."
+    assert [(option.id, option.label) for option in question.options] == [
+        ("a", 'a year, read as "19 hundert 87"'),
+        ("b", "a count, read as printed"),
+    ]
