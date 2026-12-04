@@ -5427,6 +5427,31 @@ expected = [
 ]
 
 [[case]]
+id = "de-units-x-between-numbers-past-a-removed-citation-or-link"
+audit = 0
+issue = 1716
+goal = "Ein 'x' zwischen zwei Zahlen wird schon im ersten Lauf 'mal' gelesen, wenn zwischen der ersten Zahl und dem 'x' oder zwischen dem 'x' und der zweiten Zahl ein Zitat oder Link steht, den die Schritte entfernen, wie ein zweiter Lauf ohne sie es liest; das Zeichen '×' bleibt bei 'mal', und ein 'x', das ein zweiter Lauf wie gedruckt lässt ('5 x y'), bleibt (#1716, Entscheidung vom 4. Dez. 2026)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "5 [12] x 3 hier" },
+    { kind = "paragraph", text = "5 (Müller, 2019) x 3 hier" },
+    { kind = "paragraph", text = "5 https://x.org/a x 3 hier" },
+    { kind = "paragraph", text = "es wuchs 2,5 [12] x 3 hier" },
+    { kind = "paragraph", text = "5 x [13] 3 hier" },
+    { kind = "paragraph", text = "ein 2 [12] × 3 Gitter" },
+    { kind = "paragraph", text = "5 [12] x y hier" },
+]
+expected = [
+    "5 mal 3 hier",
+    "5 mal 3 hier",
+    "5 mal 3 hier",
+    "es wuchs 2 Komma 5 mal 3 hier",
+    "5 mal 3 hier",
+    "ein 2 mal 3 Gitter",
+    "5 x y hier",
+]
+
+[[case]]
 id = "de-abbreviations-after-a-number-past-a-removed-citation"
 audit = 0
 issue = 1710
