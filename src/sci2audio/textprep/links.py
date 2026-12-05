@@ -351,6 +351,14 @@ WORDS = {
     for language, row in WORDS.items()
 }
 
+
+def words_for(language: str) -> LinkWords:
+    """The lead and join words of a language tag: its language's ("de-AT" reads as "de"),
+    wherever links are found, so a step asking in the job's whole tag is told what this step
+    removes (#1567); English for a language without its own."""
+    return WORDS.get(language.split("-", 1)[0].lower(), WORDS["en"])
+
+
 # top-level domains for a bare "host.tld/path" without "www." or a scheme
 _TLDS = (
     "ai|app|at|au|be|ca|ch|cn|co|com|cz|de|dev|dk|edu|es|eu|fi|fr|gov|info|int|io|it|jp|kr|"
@@ -437,7 +445,7 @@ class LinkStep(TextStep):
     stage = Stage.INLINE
 
     def find(self, document: Document, context: StepContext) -> list[Edit]:
-        words = WORDS[context.language.split("-", 1)[0].lower()]
+        words = words_for(context.language)
         edits = []
         # furniture goes whole and a placeholder's notice covers it (D-128), unless a table or
         # figure is read as a paragraph with its notice off (#487); read without the hidden
@@ -464,11 +472,9 @@ def link_edits(
 ) -> list[Edit]:
     """This step's edits in the text of block `index`, of `kind` and `label`: what it
     proposes and, through `link_removals`, where other steps learn it removes text, so the
-    two cannot drift apart. `words` default to the language's, English for one it lacks:
-    a regional tag ("de-AT", "de-DE") is such a language, so a step asking with the job's
-    whole tag judges links with the English lead words (#1567)."""
+    two cannot drift apart. `words` default to the language's (`words_for`)."""
     if words is None:
-        words = WORDS.get(language, WORDS["en"])
+        words = words_for(language)
     links = _with_access_notes(
         text, find_links(text, _after_label(text, kind, label), words), words
     )
@@ -1175,7 +1181,7 @@ def only_links_before(text: str, position: int, language: str = "en") -> bool:
     it, not the comma the link's removal already took, #101)."""
     window = max(0, position - _LOOK_BACK)
     before = text[window:position]
-    words = WORDS.get(language, WORDS["en"])
+    words = words_for(language)
     ends = [
         end
         for end in _SENTENCE_END.finditer(before)
@@ -1192,7 +1198,7 @@ def only_links_after(text: str, position: int, language: str = "en") -> bool:
     join or point to them: this step removes them with the punctuation before them, so a
     removal ending at `position` leaves that punctuation alone ("(Smith, 2020),
     https://x.org/a.", #101)."""
-    words = WORDS.get(language, WORDS["en"])
+    words = words_for(language)
     ending = _STOP.search(text, position, position + _LOOK_BACK)
     rest = text[position : ending.start() if ending else position + _LOOK_BACK]
     return bool(find_links(rest, words=words)) and _link_words_only(rest, words)
@@ -1200,7 +1206,7 @@ def only_links_after(text: str, position: int, language: str = "en") -> bool:
 
 def without_links(text: str, language: str = "en") -> str:
     """The text with each link blanked out (one space in its place)."""
-    return _without_links(text, WORDS.get(language, WORDS["en"]))
+    return _without_links(text, words_for(language))
 
 
 def _without_links(rest: str, words: LinkWords) -> str:

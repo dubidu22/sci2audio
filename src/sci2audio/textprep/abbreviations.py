@@ -274,7 +274,8 @@ class _Removals:
             window = self._text[position : position + _LINK_WINDOW]
             if not any(link.start < _LEAD for link in find_links(window)[:1]):
                 return None
-            self._spans = link_removals(self._text, self._kind, self._label, self._language)
+            language = self._language.split("-", 1)[0].lower()
+            self._spans = link_removals(self._text, self._kind, self._label, language)
             self._starts = [start for start, _ in self._spans]
         at = bisect_left(self._starts, end)
         if at < len(self._spans):

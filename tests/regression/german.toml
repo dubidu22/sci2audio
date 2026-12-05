@@ -5826,3 +5826,43 @@ expected = [
     "Es ist 5 Quadratmeter.45 zu 1 hier.",
     "Das ist 2 mal m^2.",
 ]
+
+# ---- #1567 a regional tag reads links as its language --------------------------------------
+
+[[case]]
+id = "de-at-links-with-a-german-lead-word"
+audit = 0
+issue = 1567
+language = "de-AT"
+goal = "In a 'de-AT' job every step judges a link with the German lead words, as the links step removes it, so each block reads as under 'de', on both runs: an abbreviation before a removed '(siehe …)' reads as before what follows it ('S.' as 'Seite', was 'S.'), and an accent glued before a removed 'siehe …' or before a removed citation holding one is the lone accent the clean-up drops beside a sign, a word or a citation (was printed on the first run only, or kept on both)."
+blocks = [
+    { kind = "paragraph", text = "Auf S. (siehe https://x.org/a) 12 steht es." },
+    { kind = "paragraph", text = "Es gilt M =´siehe https://x.org/a 3 hier." },
+    { kind = "paragraph", text = "Es ist Wert´siehe https://x.org/a hier." },
+    { kind = "paragraph", text = "So ist es¸ (siehe https://x.org/a; Müller, 2019) hier." },
+]
+expected = [
+    "Auf Seite 12 steht es.",
+    "Es gilt M gleich 3 hier.",
+    "Es ist Wert hier.",
+    "So ist es hier.",
+]
+
+[[case]]
+id = "de-de-links-with-a-german-lead-word"
+audit = 0
+issue = 1567
+language = "de-DE"
+goal = "As under 'de-AT': a 'de-DE' job reads the links of a German lead word as a 'de' job does, the abbreviation, the sign beside a glued accent, the accent before a word and the citation beside an accent alike (#1567)."
+blocks = [
+    { kind = "paragraph", text = "Auf S. (siehe https://x.org/a) 12 steht es." },
+    { kind = "paragraph", text = "Es gilt M =´siehe https://x.org/a 3 hier." },
+    { kind = "paragraph", text = "Es ist Wert´siehe https://x.org/a hier." },
+    { kind = "paragraph", text = "So ist es¸ (siehe https://x.org/a; Müller, 2019) hier." },
+]
+expected = [
+    "Auf Seite 12 steht es.",
+    "Es gilt M gleich 3 hier.",
+    "Es ist Wert hier.",
+    "So ist es hier.",
+]

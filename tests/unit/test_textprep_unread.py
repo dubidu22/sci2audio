@@ -83,11 +83,12 @@ ANYWAY = "regardless of the switches"
 # step's what the links step removes (#540), and the numbers step's rules both, as the units
 # step's (#1735); the statistics step finds the abbreviations in the abbreviations step's
 # own view, with the accents dropped after them (#1742). Every step that read the marks, and the
-# citations step, reads a note without its back-links (#1568).
+# citations step, reads a note without its back-links (#1568). No step asks for links in the
+# job's whole tag: a tag with a region reads them as its language (#1567).
 READ_THROUGH_TODAY = {
     "abbreviations": {
         "reads": [*MARKS, CLEAN_UP],
-        "rules": [f"links ({ANYWAY}, in the whole tag)", f"citation guess ({ANYWAY})"],
+        "rules": [f"links ({ANYWAY})", f"citation guess ({ANYWAY})"],
     },
     # new with its step (#1701): a bracket as a second run sees it, the citations gone
     "acronyms": {"reads": [*MARKS, "citation guess", CLEAN_UP]},
@@ -105,7 +106,7 @@ READ_THROUGH_TODAY = {
         "reads": [*MARKS, "dropped accents", CLEAN_UP],
         "set derivation": ["hidden runs"],
         "set abbreviations": [*MARKS, CLEAN_UP],
-        "view of links": ["links (in the whole tag)"],
+        "view of links": ["links"],
         "rules": [f"links ({ANYWAY})"],
     },
     "citations": {
@@ -132,7 +133,7 @@ READ_THROUGH_TODAY = {
     "unicode-clean-up": {
         "reads": [],
         "rules": [
-            f"links ({ANYWAY}, in the whole tag)",
+            f"links ({ANYWAY})",
             f"citation guess ({ANYWAY}, in the whole tag)",
         ],
     },
@@ -604,10 +605,14 @@ def test_a_result_is_put_back_in_the_pieces_beside_the_spans_it_crosses(
 
 # ---- agreement: each kind is what its own step removes ------------------------------------
 
+# a tag with a region reads as its language unless a rule says otherwise (#1567)
+LANGUAGE_TAGS = ["en", "de", "de-AT", "de-DE", "en-GB"]
+
 _TEXT = st.sampled_from(
     ["Noise", "matters", "before.", "e.g.", "Fig. 3", "5 kg", "´", "¨", "Garc´ıa", "´e", "x ¯ 3",
      "\u200b", "\u00ad", "lo\u00ad\ngo", "https://x.org/a", "see https://x.org/b,", "doi:10.1/x",
-     "matters¹", "before.²", "shown³", "noise¹,²", " ", " ", ", ", "Ann", "and"]
+     "matters¹", "before.²", "shown³", "noise¹,²", " ", " ", ", ", "Ann", "and",
+     "(siehe https://x.org/c)", "vgl. https://x.org/d"]
 )  # fmt: skip
 _ROLES = st.sampled_from(["plain", "plain", "plain", "hidden", "page", "noteref", "sup", "back"])
 _BACK_LINK = ("a", "role:doc-backlink", "link:b0l0")
@@ -663,7 +668,8 @@ def _kind_documents(draw: st.DrawFn) -> Document:
     text, back_links = draw(_NOTES)
     blocks.append(Block(BlockKind.FOOTNOTE, text, label="9"))
     tags[note] = [(start, end, _BACK_LINK) for start, end in back_links]
-    return make_document(blocks, draw(st.sampled_from(["en", "de"])), tags=tags, sections=sections)
+    tag = draw(st.sampled_from(LANGUAGE_TAGS))
+    return make_document(blocks, tag, tags=tags, sections=sections)
 
 
 def _removed(document: Document, step: str, off: frozenset[Category]) -> list[Edit]:
@@ -827,6 +833,48 @@ def test_each_kind_is_found_and_is_what_its_own_step_removes(kind: Unread, switc
     found = _module(kind, document, off)
     assert bool(found) is (kinds()[kind].category not in off)
     assert found == _owned(kind, document, off)
+
+
+_LINKED = st.sampled_from(
+    ["Die Daten", "Data", "S.", "sind hier.", "are here.", ",", "´", "(Müller, 2019)",
+     "https://x.org/a", "(siehe https://x.org/b)", "siehe https://x.org/c", "vgl. https://x.org/d",
+     "(see https://x.org/e)", "see https://x.org/f", "unter https://x.org/g", "at https://x.org/h"]
+)  # fmt: skip
+
+
+def _asking_for_links() -> list[tuple[str, Read]]:
+    """Every entry of the table that asks where the links step removes text: in a step's
+    view, its other sets and views, or its rules."""
+    return [
+        (step, read)
+        for step, row in rows().items()
+        for read in (
+            *row.reads,
+            *(read for reads in row.sets.values() for read in reads),
+            *row.views.values(),
+            *row.rules,
+        )
+        if read.kind is Unread.LINKS
+    ]
+
+
+@pytest.mark.parametrize("tag", LANGUAGE_TAGS)
+@given(pieces=st.lists(_LINKED, min_size=1, max_size=8))
+def test_every_asker_is_told_the_links_the_links_step_removes_in_any_tag(
+    tag: str, pieces: list[str]
+) -> None:
+    """#1567: a step that asked in the job's whole tag ("de-AT") was told the links of the
+    English lead words, where the links step removes those of its language ("(siehe …)")."""
+    text = " ".join(pieces)
+    document = make_document([(BlockKind.PARAGRAPH, text)], tag)
+    removed = _owned(Unread.LINKS, document, frozenset()).get(0, ())
+    language = tag.split("-", 1)[0].lower()
+    assert _asking_for_links()
+    for step, read in _asking_for_links():
+        asked = tag if read.whole_tag else language
+        assert unread_in(Unread.LINKS, text, asked) == removed, step
+    # the links finder reads any form of the tag as its language
+    assert unread_in(Unread.LINKS, text, tag) == removed
 
 
 # ---- the steps that read through the view ------------------------------------------------

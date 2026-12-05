@@ -566,10 +566,7 @@ _ROWS: dict[str, Row] = {
         reads=(*_MARKS, _CLEAN_UP),
         # an abbreviation before a link reads as before what follows it (#253), and so does
         # one before a citation (#405)
-        rules=(
-            Read(Unread.LINKS, regardless=True, whole_tag=True),
-            Read(Unread.CITATION_GUESS, regardless=True),
-        ),
+        rules=(Read(Unread.LINKS, regardless=True), Read(Unread.CITATION_GUESS, regardless=True)),
     ),
     # a bracket after a citation that goes, or with only citations after its short form, is
     # the bracket a second run sees ("(VPE)(Bos, 2011):", "(RNNGs; Dyer et al., 2016)", #1701)
@@ -601,7 +598,7 @@ _ROWS: dict[str, Row] = {
             "abbreviations": (*_MARKS, _CLEAN_UP),
         },
         # a reading cut by a hidden run is set aside whole where a link takes a piece (#567)
-        views={"links": Read(Unread.LINKS, whole_tag=True)},
+        views={"links": Read(Unread.LINKS)},
         # a German interval's bracket after a removed link (#101)
         rules=(Read(Unread.LINKS, regardless=True),),
     ),
@@ -635,10 +632,12 @@ _ROWS: dict[str, Row] = {
     # its rules read the printed text; only where the German statistics step reads a sign
     # after a word split at a line end is asked through the clean-up characters
     "line-end-hyphens": Row(sets={"signs": (_CLEAN_UP,)}),
-    # an accent glued before a link or a citation is judged past it (#1329)
+    # an accent glued before a link or a citation is judged past it (#1329); the guess is
+    # asked in the job's whole tag, as the citations step reads a unit's words by the tag's
+    # region ("en-US", #1495), its other words by its language
     "unicode-clean-up": Row(
         rules=(
-            Read(Unread.LINKS, regardless=True, whole_tag=True),
+            Read(Unread.LINKS, regardless=True),
             Read(Unread.CITATION_GUESS, regardless=True, whole_tag=True),
         )
     ),
