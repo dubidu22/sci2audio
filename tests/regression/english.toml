@@ -7397,3 +7397,43 @@ expected = [
     "The information, language, different research and understanding: information, language, different, research, understanding.",
     "After a burn-in period, 1,234 wo-men and a follow-up study came.",
 ]
+
+[[case]]
+id = "numbers-a-ratio-glued-after-n-times"
+audit = 0
+issue = 1875
+goal = "A ratio glued after an 'Nx' whose x the units step reads ('1x2:1', '3:1x2:1') is read 'to' on the first run, as a second run reads it after the x's words (ruling of 5 Dec 2026, #1875): '1x2:1' was read '1 times 2:1' and then '1 times 2 to 1'. After a spaced or capital x, a power's x, a size's x ('by'), decimals, before a comma, a full stop, the end of the text, another x or a unit, which is read after the ratio as a second run reads it. Where the units step leaves the x as printed ('0x2:1') or no number stands before it ('ax2:1'), so is the ratio, on both runs; a time stays a time ('1x12:30 pm'), and a volume and its pages stay as printed ('1x8:64-77')."
+blocks = [
+    { kind = "paragraph", text = "It is 1x2:1 here." },
+    { kind = "paragraph", text = "It is 3:1x2:1 here." },
+    { kind = "paragraph", text = "It is 1 x2:1 and 1X2:1 here." },
+    { kind = "paragraph", text = "It is 2²x2:1 here." },
+    { kind = "paragraph", text = "It is 12x34:1 here." },
+    { kind = "paragraph", text = "It is 1.5x2:1 and 1x2.5:1.5 here." },
+    { kind = "paragraph", text = "It is 1x2:1, then." },
+    { kind = "paragraph", text = "It is 1x2:1." },
+    { kind = "paragraph", text = "It is 1x2:1" },
+    { kind = "paragraph", text = "It is 1x2:1x3 here." },
+    { kind = "paragraph", text = "It is 5x86:1 mg here." },
+    { kind = "paragraph", text = "We met at 1x3:15 here." },
+    { kind = "paragraph", text = "It is 0x2:1 and ax2:1 here." },
+    { kind = "paragraph", text = "It is 1x12:30 pm." },
+    { kind = "paragraph", text = "It is 1x8:64-77 here." },
+]
+expected = [
+    "It is 1 times 2 to 1 here.",
+    "It is 3 to 1 times 2 to 1 here.",
+    "It is 1 times 2 to 1 and 1 times 2 to 1 here.",
+    "It is 2² times 2 to 1 here.",
+    "It is 12 by 34 to 1 here.",
+    "It is 1.5 times 2 to 1 and 1 times 2.5 to 1.5 here.",
+    "It is 1 times 2 to 1, then.",
+    "It is 1 times 2 to 1.",
+    "It is 1 times 2 to 1",
+    "It is 1 times 2 to 1 times 3 here.",
+    "It is 5 times 86 to 1 milligram here.",
+    "We met at 1 times 3 to 15 here.",
+    "It is 0x2:1 and ax2:1 here.",
+    "It is 1 times 12:30 pm.",
+    "It is 1 times 8:64-77 here.",
+]
