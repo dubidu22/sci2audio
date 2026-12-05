@@ -9,10 +9,11 @@ One column between x 70 and x 526, body text in 10 point on a 14 point line pitc
 import dataclasses
 import itertools
 
+import pytest
 from core_strategies import contents
 from hypothesis import example, given
 from hypothesis import strategies as st
-from test_layout import LEFT, MIDDLE, RIGHT, content
+from test_layout import GUTTER, LEFT, MIDDLE, RIGHT, content
 
 from sci2audio.app import default_selection, find_chapters
 from sci2audio.core import (
@@ -1477,6 +1478,179 @@ def test_a_run_in_head_under_a_body_size_letter_is_level_three_not_a_list_item()
         [("A. Setup", 2), [("1) Hardware", 3), ("2) Software", 3)], ("B. Data", 2)],
     ]
     assert not [b for b in doc.blocks if b.kind is BlockKind.LIST_ITEM]
+
+
+# A heading at the foot of a column (#1778, Jones p8): in a paper whose sections are found by
+# their number and place (#1763), an italic subsection heading stands at the foot of the left
+# column over one sentence, while the paragraph it interrupted goes on at the top of the
+# right column. Two columns with a 16 point gutter, as in `test_layout`.
+
+
+class Column:
+    """Lines set from the top of one column of a two-column page down."""
+
+    def __init__(self, x0: float, x1: float) -> None:
+        self.x0, self.x1, self.y = x0, x1, 80.0
+        self.lines: list[TextLine] = []
+
+    def _set(self, text: str, x0: float, x1: float, italic: bool = False) -> None:
+        run = TextRun(text, "Times-Italic" if italic else "Times", 10.0, italic=italic)
+        box = Box(x0, self.y, x1, self.y + 10.0)
+        self.lines.append(TextLine(f"c{next(_ids)}", (run,), box))
+
+    def centred(self, text: str) -> "Column":
+        self.y += 8
+        middle, half = (self.x0 + self.x1) / 2, 2.5 * len(text)
+        self._set(text, middle - half, middle + half)
+        self.y += 16
+        return self
+
+    def italic(self, text: str) -> "Column":
+        """A line in italics at the column's left edge, a little white above and under it."""
+        self.y += 2
+        self._set(text, self.x0, self.x0 + 5.0 * len(text), italic=True)
+        self.y += PITCH + 2
+        return self
+
+    def paragraph(self, *printed: str, runs_on: bool = False, indent: bool = True) -> "Column":
+        """A paragraph of these printed lines: the first indented, full lines, the last
+        ending halfway unless the paragraph `runs_on` into the next column."""
+        for k, text in enumerate(printed):
+            last = k == len(printed) - 1
+            x0 = self.x0 + (10.0 if k == 0 and indent else 0.0)
+            x1 = self.x1 if not last or runs_on else (self.x0 + self.x1) / 2
+            self._set(text, x0, x1)
+            self.y += PITCH
+        return self
+
+
+FOOT_INTERRUPTED = (
+    "As discussed above, the ratings are not",
+    "transitive. One worry we had was that the",
+    "frontiers might be a product of this and the",
+    "numbers of agents at each size. To resolve",
+)
+FOOT_GOES_ON = ("this worry we also tried evaluating every", "agent against one top-rated agent.")
+
+
+def foot_page(
+    interrupted: tuple[str, ...] = FOOT_INTERRUPTED,
+    goes_on: tuple[str, ...] = FOOT_GOES_ON,
+    head: str = "C. Alternate curve models",
+    centred_sections: bool = True,
+    more_below: bool = False,
+) -> Document:
+    """Two columns: IEEE sections and subsections in the body size, the subsection `head`
+    at the foot of the left column over one sentence, after the paragraph `interrupted`,
+    which fills its last line; the right column opens with `goes_on`, not indented.
+    `more_below` sets a second paragraph under that sentence: the head is then no longer at
+    the column's foot."""
+    left, right = Column(LEFT, MIDDLE - GUTTER / 2), Column(MIDDLE + GUTTER / 2, RIGHT)
+    section = left.centred if centred_sections else left.paragraph
+    section("I. INTRODUCTION")
+    left.paragraph(
+        "Scaling laws describe how the error of a",
+        "model falls as its compute grows, and they",
+        "help to plan the size of larger models.",
+    )
+    section("II. METHODS")
+    left.paragraph(
+        "We train agents on boards of several sizes",
+        "and rate each of them against the others.",
+    )
+    left.italic("A. Setup").paragraph(
+        "Each agent plays a fixed number of games",
+        "on one board size against all the others.",
+    )
+    left.italic("B. Handling non-transitivity").paragraph(*interrupted, runs_on=True)
+    left.italic(head).paragraph("We tried several forms for the frontiers.")
+    if more_below:
+        left.paragraph("Each form was fitted to the frontiers of", "all board sizes at once.")
+    right.paragraph(*goes_on, indent=False)
+    right.paragraph(
+        "Linear models were our first choice, but",
+        "they fit the ends of each curve badly.",
+    )
+    right.italic("D. Software").paragraph(
+        "This work depended on several libraries",
+        "for numbers, for tables and for plots.",
+    )
+    (right.centred if centred_sections else right.paragraph)("III. RESULTS")
+    right.paragraph(
+        "The frontiers of all board sizes share one",
+        "form, and their slopes are nearly equal.",
+    )
+    return build_document(content([*left.lines, *right.lines]))
+
+
+def text_blocks(doc: Document) -> list[str]:
+    return [b.text for b in doc.blocks if b.kind in (BlockKind.PARAGRAPH, BlockKind.HEADING)]
+
+
+def test_a_subsection_heading_at_the_foot_of_a_column_is_a_heading_of_its_own() -> None:
+    doc = foot_page()
+    assert [label for _, label in headings(doc)] == ["I", "II", "A", "B", "C", "D", "III"]
+    assert tree(doc.sections)[2] == [
+        ("A. Setup", 2),
+        ("B. Handling non-transitivity", 2),
+        ("C. Alternate curve models", 2),
+        ("D. Software", 2),
+    ]
+
+
+def test_the_paragraph_a_heading_at_a_column_foot_interrupts_runs_on_in_the_next_column() -> None:
+    found = text_blocks(foot_page())
+    at = found.index("B. Handling non-transitivity")
+    assert found[at + 1 : at + 5] == [
+        "\n".join(FOOT_INTERRUPTED + FOOT_GOES_ON),
+        "C. Alternate curve models",
+        "We tried several forms for the frontiers.",
+        "Linear models were our first choice, but\nthey fit the ends of each curve badly.",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("ending", "opening", "runs_on"),
+    [
+        ("of agents at each size, and to resolve", "this worry we also tried", True),
+        ("of agents at each size, and to resolve", "Elo ratings we also tried", True),
+        ("of agents at each size, to resolve it.", "this worry we also tried", True),
+        ("of agents at each size, to resolve it.", "Elo ratings we also tried", False),
+    ],
+)
+def test_the_paragraph_runs_on_only_when_the_next_column_goes_on_with_its_sentence(
+    ending: str, opening: str, runs_on: bool
+) -> None:
+    """It goes on when the next column's first line opens in lower case, or when the
+    paragraph above ends without a full stop."""
+    interrupted = (*FOOT_INTERRUPTED[:-1], ending)
+    goes_on = (f"{opening} evaluating every", FOOT_GOES_ON[1])
+    found = text_blocks(foot_page(interrupted, goes_on))
+    at = found.index("B. Handling non-transitivity")
+    assert found[at + 2] == "C. Alternate curve models"
+    together = "\n".join(interrupted + goes_on)
+    assert (found[at + 1] == together) is runs_on
+    if not runs_on:
+        assert found[at + 1] == "\n".join(interrupted)
+        assert "\n".join(goes_on) in found
+
+
+def test_a_letter_out_of_running_order_at_a_column_foot_stays_in_its_paragraph() -> None:
+    found = text_blocks(foot_page(head="E. Alternate curve models"))
+    assert "\n".join((*FOOT_INTERRUPTED, "E. Alternate curve models")) in found
+    assert "E. Alternate curve models" not in found
+
+
+def test_without_sections_found_by_their_place_a_line_at_a_column_foot_stays_as_it_is() -> None:
+    doc = foot_page(centred_sections=False)
+    assert headings(doc) == []
+    assert "\n".join((*FOOT_INTERRUPTED, "C. Alternate curve models")) in text_blocks(doc)
+
+
+def test_a_letter_line_with_more_than_one_paragraph_under_it_in_its_column_is_not_cut() -> None:
+    found = text_blocks(foot_page(more_below=True))
+    assert "\n".join((*FOOT_INTERRUPTED, "C. Alternate curve models")) in found
+    assert "\n".join(FOOT_GOES_ON) in found
 
 
 # The publisher's front matter named by the outline (#456, D-755)
