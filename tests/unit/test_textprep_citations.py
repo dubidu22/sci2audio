@@ -1625,8 +1625,8 @@ def test_a_page_reference_is_read_once_the_signal_is_gone() -> None:
     a second run, which sees no signal, has nothing left to decide. Where citations are read,
     the signal stays and the references are read in words."""
     blocks = [_SIGNAL["en"], "It holds (153/150) and (1998, 195; 2019, 150) here."]
-    assert _runs(blocks, "en", False) == ("Ruthard describes it.It holds and here.",) * 2
-    read = "Ruthard (1988/2019) describes it.It holds (page 153, or 150) and (1998, page 195; "
+    assert _runs(blocks, "en", False) == ("Ruthard describes it. It holds and here.",) * 2
+    read = "Ruthard (1988/2019) describes it. It holds (page 153, or 150) and (1998, page 195; "
     assert _runs(blocks, "en", True) == (read + "2019, page 150) here.",) * 2
 
 
@@ -1721,9 +1721,10 @@ _RAISED = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 
 
 def _citing_all(entries: int) -> str:
-    """A paragraph that cites every entry by superscript, so the document passes the gate."""
+    """A paragraph that cites every entry by superscript in three places, so the document
+    passes the gate (#1506)."""
     cited = "1" if entries == 1 else f"1-{entries}"
-    return f"Noise matters.{cited.translate(_RAISED).replace('-', '⁻')} Then more."
+    return f"Noise matters.{cited.translate(_RAISED).replace('-', '⁻')} Then more.¹ Again.¹"
 
 
 def _with_list(
@@ -1808,6 +1809,8 @@ def test_a_superscript_citation_of_numbered_entries_goes_on_both_runs(
         # superscripts joined by a comma and a space are one list: 13 is no entry
         "It was shown before¹, ¹³ and more.",
         "It was shown before¹, 12 and more.",  # joined to a plain number
+        # superscripts with only a space between them are one list too (#1506)
+        "It was shown before¹ ¹³ and more.",
     ],
 )
 def test_a_superscript_that_stands_as_no_citation_reads_as_without_a_list(printed: str) -> None:
@@ -1837,18 +1840,110 @@ def test_a_german_exponent_after_a_function_or_a_unit_name_stays(
 @pytest.mark.parametrize(
     ("entries", "said"),
     [
-        (5, "Shown before.¹ Then more, as in lux²."),  # 2 of 5 named: under half
-        (12, "Shown before.¹ Then more, as in lux²."),
-        (4, "Shown before. Then more, as in lux."),  # 2 of 4: the residual risk (#100)
-        (2, "Shown before. Then more, as in lux."),
+        (5, "Shown before.¹ Then more, as in lux². Again.¹"),  # 2 of 5 named: under half
+        (12, "Shown before.¹ Then more, as in lux². Again.¹"),
+        (4, "Shown before. Then more, as in lux. Again."),  # 2 of 4: the residual risk (#100)
+        (2, "Shown before. Then more, as in lux. Again."),
     ],
 )
 def test_superscripts_go_only_where_they_name_half_of_the_list_or_more(
     entries: int, said: str
 ) -> None:
-    printed = "Shown before.¹ Then more, as in lux²."
+    printed = "Shown before.¹ Then more, as in lux². Again.¹"
     document = _with_list([(BlockKind.PARAGRAPH, printed)], entries, backed=False)
     assert _read_twice(document) == (said, said)
+
+
+@pytest.mark.parametrize(
+    ("entries", "printed"),
+    [
+        # two places name half of the list or all of it, but two places are too few (#1506)
+        (4, "Shown before.¹ Then more, as in lux²."),
+        (2, "Shown before.¹ Then more, as in lux²."),
+        (3, "The area² rose and the volume³ fell."),
+        # one range naming the whole list is one place
+        (140, "Prior work.¹⁻¹⁴⁰ Then more."),
+        (14, "Noise matters.¹⁻¹⁴ Then more."),
+    ],
+)
+def test_superscripts_in_fewer_than_three_places_are_read_as_printed(
+    entries: int, printed: str
+) -> None:
+    document = _with_list([(BlockKind.PARAGRAPH, printed)], entries, backed=False)
+    assert _read_twice(document) == (printed, printed)
+
+
+@pytest.mark.parametrize(
+    ("entries", "printed", "said"),
+    [
+        (3, "The area² rose, the volume³ fell and the mass¹ held.",
+         "The area rose, the volume fell and the mass held."),
+        (4, "Shown before.¹ Then more.²⁻⁴ Again.¹", "Shown before. Then more. Again."),
+    ],
+)  # fmt: skip
+def test_superscripts_in_three_places_naming_half_of_the_list_go(
+    entries: int, printed: str, said: str
+) -> None:
+    document = _with_list([(BlockKind.PARAGRAPH, printed)], entries, backed=False)
+    assert _read_twice(document) == (said, said)
+
+
+@pytest.mark.parametrize(
+    ("entries", "blocks", "said"),
+    [
+        # citations printed as "[N]": a short list's exponents stay (#1506, shape 1)
+        (3, ["The area² rose, the volume³ fell and the mass¹ held [1]."],
+         "The area² rose, the volume³ fell and the mass¹ held."),
+        (6, ["The area², volume³ and term⁴ grew [1–3]."],
+         "The area², volume³ and term⁴ grew."),
+        # endnote marks the footnotes step does not pair, in a paper citing "[5]" (shape 2)
+        (6, ["Noise disturbs sleep.¹ It lowers mood.² It raises the rate³ as shown [5]."],
+         "Noise disturbs sleep.¹ It lowers mood.² It raises the rate³ as shown."),
+        # the bracket in another block of running text
+        (6, ["Noise disturbs sleep.¹ It lowers mood.² It raises the rate³ here.",
+             "As shown [2, 5]."],
+         "Noise disturbs sleep.¹ It lowers mood.² It raises the rate³ here."),
+    ],
+)  # fmt: skip
+def test_a_document_that_cites_its_list_by_bracket_number_reads_its_superscripts(
+    entries: int, blocks: list[str], said: str
+) -> None:
+    document = _with_list([(BlockKind.PARAGRAPH, b) for b in blocks], entries, backed=False)
+    assert _read_twice(document) == (said, said)
+
+
+@pytest.mark.parametrize(
+    "bracket",
+    [
+        "[7]",  # names no entry of the six
+        "[0, 1]",  # an interval: 0 is no entry
+        "[1.5]",
+        "[a]",
+        "[Doe 2020]",
+    ],
+)
+def test_a_bracket_that_names_no_entry_leaves_the_superscripts_going(bracket: str) -> None:
+    printed = f"Noise disturbs sleep.¹ It lowers mood.² It raises the rate³ in {bracket}."
+    document = _with_list([(BlockKind.PARAGRAPH, printed)], 6, backed=False)
+    first, second = _read_twice(document)
+    assert first == second
+    assert "¹" not in first
+    assert "²" not in first
+    assert "³" not in first
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("It was shown before¹ ² and more.", "It was shown before and more."),
+        ("It was shown before¹ ²˒³ and more.", "It was shown before and more."),
+        ("It was shown before.¹  ² Then more.", "It was shown before. Then more."),
+    ],
+)
+def test_superscripts_with_only_a_space_between_them_are_one_citation(
+    printed: str, said: str
+) -> None:
+    assert _read_twice(_with_list([(BlockKind.PARAGRAPH, printed)], 12)) == (said, said)
 
 
 @pytest.mark.parametrize(
@@ -1861,6 +1956,9 @@ def test_superscripts_go_only_where_they_name_half_of_the_list_or_more(
         (["It was shown in language", " 5", "."], "It was shown in language."),
         (["It was shown before", "1", ", ", "2", " and more."], "It was shown before and more."),
         (["It was seen then", "1", ", ", "13", " and more."], "It was seen then1, 13 and more."),
+        # raised runs with only a space between them are one list, all or nothing (#1506)
+        (["It was shown before", "1", " ", "2", " and more."], "It was shown before and more."),
+        (["It was seen then", "1", " ", "13", " and more."], "It was seen then1 13 and more."),
     ],
 )  # fmt: skip
 def test_a_raised_citation_keeps_one_space_between_the_words_around_it(
@@ -1956,7 +2054,8 @@ def test_numbered_entries_count_a_list_numbered_from_one_without_a_gap(
 def test_a_markdown_numbered_list_counts_and_its_superscripts_go(tmp_path: Path) -> None:
     path = tmp_path / "note.md"
     path.write_text(
-        "# A note\n\nIt was shown before.² Then more<sup>3</sup>.\n\n## References\n\n"
+        # three places: the gate's floor (#1506)
+        "# A note\n\nIt was shown before.² Then more<sup>3</sup>. Again.¹\n\n## References\n\n"
         "1. Doe, J. A first study. 2020.\n2. Roe, R. A second study. 2021.\n"
         "3. Poe, E. A third study. 2022.\n",
         encoding="utf-8",
@@ -1964,7 +2063,7 @@ def test_a_markdown_numbered_list_counts_and_its_superscripts_go(tmp_path: Path)
     document = build_document(extract_markdown(path))
     assert numbered_entries(document, "en")[0] == 3
     first = run_steps(document, EN, strict=True)
-    assert render(first) == ["A note", "It was shown before. Then more."]
+    assert render(first) == ["A note", "It was shown before. Then more. Again."]
     second = run_steps(rebuilt_from_script(document, first.script()), EN, strict=True)
     assert render(second) == render(first)
 

@@ -1392,11 +1392,11 @@ expected = [
 id = "de-superscript-exponents-stay-where-the-document-cites-by-superscript"
 audit = 0
 issue = 100
-goal = "In a document that cites its numbered list by superscript, an exponent after a unit's name or a maths function is read as before ('5 Meter²', 'sin² x', 'cos' and a raised 2), while the citation '¹⁻⁴' goes (decided by the lead session, 1 Dec 2026, #100)."
+goal = "In a document that cites its numbered list by superscript, an exponent after a unit's name or a maths function is read as before ('5 Meter²', 'sin² x', 'cos' and a raised 2), while the citations '¹⁻⁴', '¹' and '²' go, three places that open the gate (decided by the lead session, 1 Dec 2026, #100, #1506)."
 language = "de"
 blocks = [
     { kind = "heading", text = "1 Einleitung" },
-    { kind = "paragraph", text = "Lärm stört den Schlaf.¹⁻⁴ Die Fläche misst 5 Meter² und sin² x." },
+    { kind = "paragraph", text = "Lärm stört den Schlaf.¹⁻⁴ Er sinkt.¹ Er steigt.² Die Fläche misst 5 Meter² und sin² x." },
     { kind = "paragraph", runs = ["Sie gilt für cos", { sup = "2" }, " θ."] },
     { kind = "heading", text = "Literatur" },
     { kind = "paragraph", text = "1. Doe, J. Eine erste Studie. Z. Beispiele 1, 1–9 (2020)." },
@@ -1410,7 +1410,7 @@ sections = [
 ]
 expected = [
     "1 Einleitung",
-    "Lärm stört den Schlaf. Die Fläche misst 5 Meter² und sin² x.",
+    "Lärm stört den Schlaf. Er sinkt. Er steigt. Die Fläche misst 5 Meter² und sin² x.",
     "Sie gilt für cos2 θ.",
 ]
 
@@ -6311,4 +6311,23 @@ expected = [
     "Die Relation ⇒ gilt.",
     "Der Operator ⇔ bindet am schwächsten.",
     "Also A daraus folgt B.",
+]
+
+[[case]]
+id = "de-a-number-at-a-line-end-never-joins-the-next-lines-number"
+audit = 0
+issue = 1879
+goal = "A number at the end of a line or a block never joins the next line's number into one: '1–1' then '1125 m^{-3}' is '1 bis 1' then '1125 pro Kubikmeter', a count before 'pro' on a second run too (not '11 hundert 25 pro Kubikmeter')."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "1–1\n1125 m^{-3}" },
+    { kind = "paragraph", text = "1–1" },
+    { kind = "paragraph", text = "1125 m^{-3}" },
+    { kind = "paragraph", text = "Es gab 1500 pro Jahr und seit 1125 s^{-1} mehr." },
+]
+expected = [
+    "1 bis 1 1125 pro Kubikmeter",
+    "1 bis 1",
+    "1125 pro Kubikmeter",
+    "Es gab 1500 pro Jahr und seit 1125 pro Sekunde mehr.",
 ]

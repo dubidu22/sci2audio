@@ -1408,7 +1408,7 @@ expected = ["It was shown before.1 Then more.", "It holds in rats.² Then more."
 id = "superscript-numbers-that-are-no-citations-stay"
 audit = 0
 issue = 100
-goal = "In a document that cites its numbered reference list by superscript, a superscript that does not stand where a footnote mark could is read as before: an exponent after a number or a unit symbol ('10²', 'm²', '5 cm³', '100 deg²', '5 Mpc³', '5 km' and a raised 2), after a unit's name in full ('5 metres²', '3 seconds³', a raised 2 after 'metres'), after a maths function or a spelled-out Greek letter ('log² n', 'sin² x', 'cos' and a raised 2, 'tanh' and a raised 2, 'chi²'), after a variable or a closing bracket ('x²', 'N' and a raised 3, 'mc' and a raised 2, '(a+b)²'), before a maths sign or glued to a letter after it, an isotope or a charge ('¹⁴C', 'Ca²⁺'), an ordinal ('1ˢᵗ'), and one at a block's start or after an opening bracket; the citation '¹⁻¹⁴' goes (#100)."
+goal = "In a document that cites its numbered reference list by superscript, a superscript that does not stand where a footnote mark could is read as before: an exponent after a number or a unit symbol ('10²', 'm²', '5 cm³', '100 deg²', '5 Mpc³', '5 km' and a raised 2), after a unit's name in full ('5 metres²', '3 seconds³', a raised 2 after 'metres'), after a maths function or a spelled-out Greek letter ('log² n', 'sin² x', 'cos' and a raised 2, 'tanh' and a raised 2, 'chi²'), after a variable or a closing bracket ('x²', 'N' and a raised 3, 'mc' and a raised 2, '(a+b)²'), before a maths sign or glued to a letter after it, an isotope or a charge ('¹⁴C', 'Ca²⁺'), an ordinal ('1ˢᵗ'), and one at a block's start or after an opening bracket; the citations '¹⁻¹⁴', '¹' and '²' go, three places that open the gate (#100, #1506)."
 blocks = [
     { kind = "paragraph", text = "The area is 10² m² or 5 cm³, and x² and (a+b)² grow; it spans 100 deg² and 5 Mpc³." },
     { kind = "paragraph", text = "The ¹⁴C and Ca²⁺ levels rose on the 1ˢᵗ day." },
@@ -1419,7 +1419,7 @@ blocks = [
     { kind = "paragraph", runs = ["It holds for cos", { sup = "2" }, " θ and for tanh", { sup = "2" }, " x."] },
     { kind = "paragraph", text = "It spans 5 metres² or 3 seconds³ and 2 m per sec² here." },
     { kind = "paragraph", runs = ["It spans 5 metres", { sup = "2" }, " here."] },
-    { kind = "paragraph", text = "Noise matters.¹⁻¹⁴ Then more." },
+    { kind = "paragraph", text = "Noise matters.¹⁻¹⁴ Then more.¹ Again.²" },
     { kind = "heading", text = "References" },
     { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
     { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
@@ -1447,7 +1447,7 @@ expected = [
     "It holds for cos2 θ and for tanh2 x.",
     "It spans 5 metres² or 3 seconds³ and 2 metres per sec² here.",
     "It spans 5 metres2 here.",
-    "Noise matters. Then more.",
+    "Noise matters. Then more. Again.",
 ]
 
 [[case]]
@@ -1486,9 +1486,9 @@ expected = [
 id = "superscript-citations-read-where-the-document-cites-by-superscript"
 audit = 0
 issue = 100
-goal = "A document whose superscripts name at least half of its numbered list's entries cites by superscript: there they go, while exponents after a maths function or a unit's name stay ('log² n', 'sin² x', '5 metres²'; decided by the lead session, 1 Dec 2026, #100)."
+goal = "A document whose superscripts stand in three places or more and name at least half of its numbered list's entries cites by superscript: there they go, while exponents after a maths function or a unit's name stay ('log² n', 'sin² x', '5 metres²'; decided by the lead session, 1 Dec 2026, #100, #1506)."
 blocks = [
-    { kind = "paragraph", text = "Noise affects sleep.¹ It lasts for years.²⁻⁴ It grows as n log² n, sin² x and 5 metres²." },
+    { kind = "paragraph", text = "Noise affects sleep.¹ It lasts for years.²⁻⁴ It was seen again.³ It grows as n log² n, sin² x and 5 metres²." },
     { kind = "heading", text = "References" },
     { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
     { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
@@ -1496,7 +1496,7 @@ blocks = [
     { kind = "paragraph", text = "4. Loe, L. A fourth study. J. Examples 4, 30–39 (2023)." },
 ]
 sections = [{ title = "References", level = 1, start = 1, end = 6 }]
-expected = ["Noise affects sleep. It lasts for years. It grows as n log² n, sin² x and 5 metres²."]
+expected = ["Noise affects sleep. It lasts for years. It was seen again. It grows as n log² n, sin² x and 5 metres²."]
 
 [[case]]
 id = "superscript-citations-keep-the-white-space-between-words"
@@ -1538,13 +1538,13 @@ expected = [
 id = "superscript-citations-affiliation-marks-stay-with-their-step"
 audit = 0
 issue = 100
-goal = "The affiliation marks of the title block stay with their step, which removes them, while a superscript citation in the text goes (#93, #100)."
+goal = "The affiliation marks of the title block stay with their step, which removes them, while the superscript citations in the text go (#93, #100; three of them, the gate's floor, #1506)."
 blocks = [
     { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, " and Ann Lee", { sup = "2" }] },
     { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab, Example University"] },
     { kind = "paragraph", runs = [{ sup = "2" }, "Data Institute"] },
     { kind = "heading", text = "1 Introduction" },
-    { kind = "paragraph", runs = ["Noise affects sleep.", { sup = "1" }, " Then more."] },
+    { kind = "paragraph", runs = ["Noise affects sleep.", { sup = "1" }, " It rose.", { sup = "2" }, " Then more", { sup = "1" }, "."] },
     { kind = "heading", text = "References" },
     { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
     { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
@@ -1558,21 +1558,21 @@ expected = [
     "AI Lab, Example University",
     "Data Institute",
     "1 Introduction",
-    "Noise affects sleep. Then more.",
+    "Noise affects sleep. It rose. Then more.",
 ]
 
 [[case]]
 id = "superscript-citations-with-footnotes-off-marks-are-read"
 audit = 0
 issue = 100
-goal = "With the Footnotes category off, affiliation marks and a footnote mark are read as printed, as before (D-595), though the numbered list holds their numbers; a superscript citation in the text still goes (#100)."
+goal = "With the Footnotes category off, affiliation marks and a footnote mark are read as printed, as before (D-595), though the numbered list holds their numbers; the superscript citations in the text still go (#100; three of them, the gate's floor, #1506)."
 switched_off = ["footnotes"]
 blocks = [
     { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, " and Ann Lee", { sup = "2" }] },
     { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab, Example University"] },
     { kind = "paragraph", runs = [{ sup = "2" }, "Data Institute"] },
     { kind = "heading", text = "1 Introduction" },
-    { kind = "paragraph", runs = ["Noise affects sleep.", { sup = "1" }, " It rose.", { sup = "2" }, " The scale has eight items", { sup = "3" }, " in all."] },
+    { kind = "paragraph", runs = ["Noise affects sleep.", { sup = "1" }, " It rose.", { sup = "2" }, " It held.", { sup = "1" }, " The scale has eight items", { sup = "3" }, " in all."] },
     { kind = "footnote", text = "3 Translated from the German original.", label = "3" },
     { kind = "heading", text = "References" },
     { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
@@ -1588,7 +1588,7 @@ expected = [
     "1AI Lab, Example University",
     "2Data Institute",
     "1 Introduction",
-    "Noise affects sleep. It rose. The scale has eight items3 in all.",
+    "Noise affects sleep. It rose. It held. The scale has eight items3 in all.",
     "3 Translated from the German original.",
 ]
 
@@ -1612,20 +1612,104 @@ expected = ["It was shown before.1 Then more.", "It holds in rats.² Then more."
 id = "superscript-citations-in-a-kept-reference-list-stay"
 audit = 0
 issue = 100
-goal = "With the reference list kept, a superscript inside the list is read as before; one in the text still goes (#100)."
+goal = "With the reference list kept, a superscript inside the list is read as before; the ones in the text still go (#100; three of them, the gate's floor, #1506)."
 switched_off = ["references"]
 blocks = [
-    { kind = "paragraph", runs = ["It was shown before.", { sup = "1" }, " Then more."] },
+    { kind = "paragraph", runs = ["It was shown before.", { sup = "1" }, " It rose.", { sup = "2" }, " Then more.", { sup = "1" }] },
     { kind = "heading", text = "References" },
     { kind = "paragraph", text = "1. Doe, J. The first study.² J. Examples 1, 1–9 (2020)." },
     { kind = "paragraph", runs = ["2. Roe, R. The second study", { sup = "1" }, ". J. Examples 2, 10–19 (2021)."] },
 ]
 sections = [{ title = "References", level = 1, start = 1, end = 4 }]
 expected = [
-    "It was shown before. Then more.",
+    "It was shown before. It rose. Then more.",
     "References",
     "1. Doe, J. The first study.² J. Examples 1, 1 to 9 (2020).",
     "2. Roe, R. The second study1. J. Examples 2, 10 to 19 (2021).",
+]
+
+[[case]]
+id = "superscript-citations-read-where-the-text-cites-by-bracket-number"
+audit = 0
+issue = 1506
+goal = "A paper cites one way: where the running text cites the numbered list by bracket number ('[1]'), a short list's exponents after words ('area²', 'volume³', 'mass¹') are read as printed, though they stand in three places and name the whole list (ruled 5 Dec 2026, #1506)."
+blocks = [
+    { kind = "paragraph", text = "The area² rose, the volume³ fell and the mass¹ held [1]." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Doe, J. A second study. J. Examples 2, 1–9 (2020)." },
+    { kind = "paragraph", text = "3. Doe, J. A third study. J. Examples 3, 1–9 (2020)." },
+]
+sections = [{ title = "References", level = 1, start = 1, end = 5 }]
+expected = ["The area² rose, the volume³ fell and the mass¹ held."]
+
+[[case]]
+id = "superscript-note-marks-read-where-the-text-cites-by-bracket-number"
+audit = 0
+issue = 1506
+goal = "Endnote marks the footnotes step does not pair ('sleep.¹', 'mood.²', a notes section printed as numbered paragraphs) no longer open the gate for an exponent ('rate³') in a paper that cites its numbered list as '[5]': every superscript is read as printed (ruled 5 Dec 2026, #1506)."
+blocks = [
+    { kind = "paragraph", text = "Noise disturbs sleep.¹ It lowers mood.² It raises the heart rate³ as shown [5]." },
+    { kind = "heading", text = "Notes" },
+    { kind = "paragraph", text = "1 Measured at night." },
+    { kind = "paragraph", text = "2 Reported by the participants." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Doe, J. A second study. J. Examples 2, 1–9 (2020)." },
+    { kind = "paragraph", text = "3. Doe, J. A third study. J. Examples 3, 1–9 (2020)." },
+    { kind = "paragraph", text = "4. Doe, J. A fourth study. J. Examples 4, 1–9 (2020)." },
+    { kind = "paragraph", text = "5. Doe, J. A fifth study. J. Examples 5, 1–9 (2020)." },
+    { kind = "paragraph", text = "6. Doe, J. A sixth study. J. Examples 6, 1–9 (2020)." },
+]
+sections = [
+    { title = "Notes", level = 1, start = 1, end = 4 },
+    { title = "References", level = 1, start = 4, end = 11 },
+]
+expected = [
+    "Noise disturbs sleep.¹ It lowers mood.² It raises the heart rate³ as shown.",
+    "Notes",
+    "1 Measured at night.",
+    "2 Reported by the participants.",
+]
+
+[[case]]
+id = "superscript-citations-in-fewer-than-three-places-are-read"
+audit = 0
+issue = 1506
+goal = "Superscripts must stand in at least three places to open the gate: one range naming the whole list ('¹⁻⁵') is one place, and with an exponent after a word ('lux²') two; both are read as printed (ruled 5 Dec 2026, #1506)."
+blocks = [
+    { kind = "paragraph", text = "Prior work.¹⁻⁵ Then more." },
+    { kind = "paragraph", text = "The light in lux² grew." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Doe, J. A second study. J. Examples 2, 1–9 (2020)." },
+    { kind = "paragraph", text = "3. Doe, J. A third study. J. Examples 3, 1–9 (2020)." },
+    { kind = "paragraph", text = "4. Doe, J. A fourth study. J. Examples 4, 1–9 (2020)." },
+    { kind = "paragraph", text = "5. Doe, J. A fifth study. J. Examples 5, 1–9 (2020)." },
+]
+sections = [{ title = "References", level = 1, start = 2, end = 8 }]
+expected = ["Prior work.¹⁻⁵ Then more.", "The light in lux² grew."]
+
+[[case]]
+id = "superscript-citations-with-only-a-space-between-them-are-one-list"
+audit = 0
+issue = 1506
+goal = "Superscripts with only a space between them are one list, all or nothing: 'before¹ ²' and a raised '1', a space and a raised '2' go whole, 'then¹ ⁵' against a list of four is read as printed (ruled 5 Dec 2026, #1506)."
+blocks = [
+    { kind = "paragraph", text = "It was shown before¹ ² and more. It held.³ Then.⁴" },
+    { kind = "paragraph", runs = ["It was shown again", { sup = "1" }, " ", { sup = "2" }, " here."] },
+    { kind = "paragraph", text = "It was seen then¹ ⁵ in mice." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Doe, J. A second study. J. Examples 2, 1–9 (2020)." },
+    { kind = "paragraph", text = "3. Doe, J. A third study. J. Examples 3, 1–9 (2020)." },
+    { kind = "paragraph", text = "4. Doe, J. A fourth study. J. Examples 4, 1–9 (2020)." },
+]
+sections = [{ title = "References", level = 1, start = 3, end = 8 }]
+expected = [
+    "It was shown before and more. It held. Then.",
+    "It was shown again here.",
+    "It was seen then¹ ⁵ in mice.",
 ]
 
 [[case]]
@@ -7642,6 +7726,22 @@ expected = [
     "The operator ⇔ binds weakest.",
     "The relations ⇒ and ⇔ differ.",
     "So A implies B.",
+]
+
+[[case]]
+id = "a-number-at-a-line-end-never-joins-the-next-lines-number"
+audit = 0
+issue = 1879
+goal = "A number at the end of a line or a block never joins the next line's number into one: '1–1' then '1125 m^{-3}' is '1 to 1' then '1,125 per cubic metre'."
+blocks = [
+    { kind = "paragraph", text = "1–1\n1125 m^{-3}" },
+    { kind = "paragraph", text = "1–1" },
+    { kind = "paragraph", text = "1125 m^{-3}" },
+]
+expected = [
+    "1 to 1 1,125 per cubic metre",
+    "1 to 1",
+    "1,125 per cubic metre",
 ]
 
 [[case]]

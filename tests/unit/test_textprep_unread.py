@@ -799,9 +799,11 @@ def test_each_kind_is_what_its_own_step_removes_when_run_alone(
 
 
 def _every_kind() -> Document:
-    """A document holding every kind that is not a guess."""
+    """A document holding every kind that is not a guess (superscript citations in three
+    places, the gate's floor: #1506)."""
     body = (
-        "Noise matters¹ and was shown before.² See https://x.org/a here. Garc´ıa said x ¯ 3 "
+        "Noise matters¹ and was shown before.² It held.³ See https://x.org/a here. Garc´ıa "
+        "said x ¯ 3 "
         "lo\u00adgo\u200b now. Note9 here [hidden] end."
     )
     mark, hidden = body.index("Note9") + 4, body.index("[hidden]")
