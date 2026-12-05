@@ -580,6 +580,79 @@ def test_an_issue_that_cannot_be_read_or_closed_is_reported_and_the_rest_still_c
     ]
 
 
+def closes(commits: list[tuple[str, str, str]]) -> tuple[list[int], list[str]]:
+    closed: list[int] = []
+    lines, _ = REPORT.close_promoted(
+        commits, run_url="u", look=lambda n: "open", close=lambda n, _body: closed.append(n)
+    )
+    return closed, lines
+
+
+A = "a1b2c3d" + "4" * 33  # the full hash a revert names; the log gives its short form
+
+
+def test_a_commit_reverted_in_the_same_window_closes_nothing() -> None:
+    """A fix PR reverted A, so A's work is not on main, though both commits move (#1685)."""
+    closed, lines = closes(
+        [
+            ("a1b2c3d", "web: one (#12) (#30)", "Closes #12\nCloses #13"),
+            ("bbbbbbb", "web: two (#14) (#31)", "Closes #14"),
+            ("ccccccc", "ci: the fix (#41) (#32)", f"Closes #41\nReverts {A} (#12, #13)"),
+        ]
+    )
+    assert closed == [14, 41]
+    assert lines == [
+        "#12 left open: only reverted commits name it.",
+        "#13 left open: only reverted commits name it.",
+        "Closed #14.",
+        "Closed #41.",
+    ]
+
+
+def test_an_issue_another_promoted_commit_closes_still_closes() -> None:
+    """The change landed again after its revert: that commit's line counts."""
+    closed, lines = closes(
+        [
+            ("a1b2c3d", "web: one (#12) (#30)", "Closes #12"),
+            ("ccccccc", "ci: the fix (#41) (#32)", f"Reverts {A} (#12)"),
+            ("ddddddd", "web: one again (#12) (#33)", "Closes #12"),
+        ]
+    )
+    assert (closed, lines) == ([12], ["Closed #12."])
+
+
+def test_a_reverted_revert_gives_the_first_commit_its_lines_back() -> None:
+    fix = "c" * 7 + "9" * 33
+    closed, _ = closes(
+        [
+            ("a1b2c3d", "web: one (#12) (#30)", "Closes #12"),
+            ("ccccccc", "ci: the fix (#32)", f"Reverts {A} (#12)"),
+            ("eeeeeee", "ci: undo the fix (#33)", f"Reverts {fix}"),
+        ]
+    )
+    assert closed == [12]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"The fix reverts {A}.",
+        f"> Reverts {A} (#12)",
+        f"```\nReverts {A} (#12)\n```",
+        f"Reverts {A} and more",
+        "Reverts a1b2c3",  # too short to name a commit
+        f"Reverts {'f' * 40} (#12)",  # a commit this promotion does not move
+    ],
+)
+def test_only_a_revert_line_of_its_own_for_a_promoted_commit_keeps_an_issue_open(
+    body: str,
+) -> None:
+    closed, _ = closes(
+        [("a1b2c3d", "web: one (#12) (#30)", "Closes #12"), ("ccccccc", "ci: fix", body)]
+    )
+    assert closed == [12]
+
+
 def test_a_promotion_that_names_no_issue_says_so() -> None:
     lines, failed = REPORT.close_promoted(
         [("ddddddd", "docs: nothing", "")], run_url="u", look=lambda n: "open", close=print
