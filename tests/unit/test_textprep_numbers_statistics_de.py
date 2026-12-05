@@ -331,9 +331,12 @@ def test_german_ordinal_guards_and_bounds(printed: str, said: str) -> None:
         ("%.3/4 und am 3.4. 1/2 Tag", "%.3/4 und am dritten April ein halb Tag"),
         ("12.03.2019 1 und 2", "zwölfter März 2019 1 und 2"),
         ("am 3.4. 1 und 2 und 12.03.2019", "am 3.4. 1 und 2 und zwölfter März 2019"),
-        ("am 3.4. ⇒ M und am 5.4.", "am 3.4. ⇒ M und am fünften April"),
-        ("am 3.4. ⇒ x = 1", "am 3.4. ⇒ x = 1"),
-        ("am 3.11. ⇒ M", "am 3.11. ⇒ M"),
+        # ... before an arrow the statistics step reads after the month: read with it (#1383)
+        ("am 3.4. ⇒ M und am 5.4.", "am dritten April daraus folgt M und am fünften April"),
+        ("am 3.4. ⇒ x = 1", "am dritten April daraus folgt x = 1"),
+        ("am 3.11. ⇒ M", "am dritten November daraus folgt M"),
+        ("am 3.4. =⇒ M", "am dritten April daraus folgt M"),
+        ("am 3.4. ⇒ bezeichnet", "am dritten April ⇒ bezeichnet"),
         (
             "Kapitel I. Vom 3.4.2019-5.4. an.",
             "Kapitel 1. Vom dritten April 2019 bis fünften April an.",
@@ -862,6 +865,8 @@ def test_the_numbers_step_alone_keeps_the_contract_after_a_glued_full_stop(print
 @example(make_document([(BlockKind.PARAGRAPH, "am 3.\n3. Mai und der 98. 30. Jahr")], "de"))
 @example(make_document([(BlockKind.PARAGRAPH, "zum 3. 4. Mal und an der 3. 4. Stelle")], "de"))
 @example(make_document([(BlockKind.PARAGRAPH, "am 3. Mai/\u03c7\u00b2(1)=1")], "de"))  # #1328
+@example(make_document([(BlockKind.PARAGRAPH, "Wert/=1")], "de"))  # #1449
+@example(make_document([(BlockKind.PARAGRAPH, "am 3. Mai/=1")], "de"))  # #1449
 @example(make_document([(BlockKind.PARAGRAPH, "10\u207b\u00b3 d. h. 12/20 d. h. 0,05 d.h.")], "de"))
 def test_a_german_job_reads_the_same_on_a_second_run(document: Document) -> None:
     context = StepContext(document.language)

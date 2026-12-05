@@ -20,6 +20,8 @@ and "Lehrer/-innen" have no word after the slash). So are numbers, dates, units,
 and acronyms ("1998/2019", "km/h", "docs/kb", "TCP/IP"); the steps that read them run first
 and win where they edit. A statistic read by name counts by its words as an abbreviation does:
 "Mai/χ²(1)=1" is "Mai und Chi-Quadrat …", as a second run reads "Mai/Chi-Quadrat" (#1328).
+So does a sign read as a word, on either side: "Wert/=1" is "Wert und gleich 1", as a second
+run reads "Wert/ gleich 1" (#1449).
 Names glued to a slash before a bracket the citations step takes for a narrative citation's
 year stay as printed too ("Heydorn/Koneffke (1964)", "Smith/Jones (in press)", #455).
 """
@@ -161,10 +163,14 @@ def _found(index: int, text: str, words: SlashWords, language: str) -> Iterator[
         spoken = _spoken(shown, said)
         reason = f'slash between words "{printed}" read as "{spoken}"'
         for separator, replacement in zip(_SEPARATOR.finditer(match.group()), said, strict=True):
-            start, end = (
-                view.at(match.start() + separator.start()),
-                view.at(match.start() + separator.end()),
-            )
+            low, high = match.start() + separator.start(), match.start() + separator.end()
+            start, end = view.at(low), view.at(high)
+            # a space a reading's words begin or end with is the reading's: "Wert/=1" is "Wert/
+            # gleich 1" in the view, and the reading says the space before "gleich" (#1449)
+            if end is None and view.text[high - 1] in " \u00a0":
+                end, replacement = view.at(high - 1), replacement.removesuffix(" ")
+            if start is None and view.text[low] in " \u00a0":
+                start, replacement = view.at(low + 1), replacement.removeprefix(" ")
             if start is None or end is None:
                 continue
             yield Edit(Span(index, start, end), EditKind.REPLACE, reason, SlashStep.id, replacement)

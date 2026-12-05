@@ -72,6 +72,14 @@ def edits(text: str, language: str = "en") -> list[Edit]:
         ("de", "Wert/\u03b7\u00b2=.10", "Wert und Eta-Quadrat gleich 0 Komma 1 0"),
         ("en", "on 3 May/\u03c7\u00b2(1)=1", "on 3 May and chi-square of 1 equals 1"),
         ("en", "value/\u03b7\u00b2=.10", "value and eta squared equals .10"),
+        # a sign read as a word counts by that word, as a second run reads it (#1449)
+        ("de", "Wert/=1", "Wert und gleich 1"),
+        ("de", "am 3. Mai/=1", "am dritten Mai und gleich 1"),
+        ("de", "Wert/= 1 und Wert/=x", "Wert und gleich 1 und Wert und gleich x"),
+        ("de", "Wert/\u22601 und Wert/<1", "Wert und ungleich 1 und Wert und kleiner als 1"),
+        ("en", "value/<1", "value and less than 1"),
+        # ... before the slash too: "≈" is " ungefähr " (#1449)
+        ("de", "Wert\u2248/Gruppe", "Wert ungefähr und Gruppe"),
     ],
 )
 def test_a_slash_between_words_is_read(language: str, printed: str, said: str) -> None:
@@ -140,6 +148,12 @@ def test_a_slash_between_words_is_read(language: str, printed: str, said: str) -
         ),
         ("de", "Wie Heydorn/Koneffke (o. J.) zeigen.", "Wie Heydorn/Koneffke (o. J.) zeigen."),
         ("de", "Das zeigen auch (Heydorn/Koneffke 1964) hier.", "Das zeigen auch hier."),
+        # a sign still a letter or a sign after the steps before keeps the slash (#1328, #1449)
+        ("de", "Wert/\u03b1=.05", "Wert/\u03b1 gleich 0 Komma 0 5"),
+        ("de", "Mai/t(1)=1", "Mai/t mit 1 Freiheitsgrad gleich 1"),
+        ("de", "Wert/\u00b11", "Wert/ plus minus 1"),
+        # English reads no "=" after a slash on either run
+        ("en", "value/=1", "value/=1"),
     ],
 )
 def test_a_slash_the_rule_leaves(language: str, printed: str, said: str) -> None:

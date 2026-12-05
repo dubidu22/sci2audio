@@ -4413,7 +4413,7 @@ expected = [
 id = "de-a-date-or-an-ordinal-before-a-sign-or-a-one"
 audit = 0
 issue = 970
-goal = "A date or an ordinal ending in a full stop is read on the first run as a second run reads it after the words before it: an ordinal before a sign the statistics step reads takes the sign's words as its next word ('am 3. < =1' is 'am dritten kleiner als gleich 1'); a date or an ordinal before a '1' the units step reads as a word before its unit is read ('am 3.4. 1 N'), one before '2 N' stays as printed. A date without its year before an arrow the statistics step leaves after its full stop stays as printed with it, as a second run would read the arrow after 'April' (#970)."
+goal = "A date or an ordinal ending in a full stop is read on the first run as a second run reads it after the words before it: an ordinal before a sign the statistics step reads takes the sign's words as its next word ('am 3. < =1' is 'am dritten kleiner als gleich 1'); a date or an ordinal before a '1' the units step reads as a word before its unit is read ('am 3.4. 1 N'), one before '2 N' stays as printed. A date without its year before an arrow the statistics step leaves after its full stop is read with the arrow, as a second run reads the arrow after 'April' (#970, #1383)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "am 3.4. =⇒ M" },
@@ -4424,7 +4424,7 @@ blocks = [
     { kind = "paragraph", text = "am 3.<1 und am 3.4. < 5" },
 ]
 expected = [
-    "am 3.4. ⇒ M",
+    "am dritten April daraus folgt M",
     "am dritten April ein Newton",
     "am dritten ein Newton",
     "am 3.4. 2 Newton",
@@ -4520,18 +4520,63 @@ expected = [
 [[case]]
 id = "de-a-date-before-an-arrow-between-prose-words"
 audit = 0
-issue = 970
-goal = "A date without its year before an arrow stays as printed where a second run would read the arrow after the month: since #867 an arrow between two words is read unless one names it, so 'am 3.4. ⇒ Mai' is as 'am 3.4. ⇒ M' (#970, #867)."
+issue = 1383
+goal = "A date without its year read in words before a double arrow of logic after its full stop is read with the arrow, as the same text reads with the month written out: the statistics step leaves the arrow after the full stop, a second run reads it after the month ('am 3.4. ⇒ Mai' is 'am dritten April daraus folgt Mai' like 'am 3. April ⇒ Mai'), with the statistics step's words for each arrow; '29.2.' is read without a year as anywhere else (#1383, replacing #970's date left as printed; #867)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "am 3.4. ⇒ Mai" },
     { kind = "paragraph", text = "am 3.4. ⇒ Die Studie" },
     { kind = "paragraph", text = "am 3.4. ⇒ M" },
+    { kind = "paragraph", text = "am 3.4. =⇒ M" },
+    { kind = "paragraph", text = "am 3.4. ⇔ Mai" },
+    { kind = "paragraph", text = "am 3.4. ⇐ Mai" },
+    { kind = "paragraph", text = "am 3.4. ⇒ ¬B" },
+    { kind = "paragraph", text = "am 3.4. ⇒ x = 1" },
+    { kind = "paragraph", text = "am 3.11. ⇒ M" },
+    { kind = "paragraph", text = "am 3.4. ⇒ M und am 5.4." },
+    { kind = "paragraph", text = "(Abgabe am 3.4. ⇒ Mai verlegt)" },
+    { kind = "paragraph", text = "am 29.2. ⇒ Mai" },
 ]
 expected = [
-    "am 3.4. ⇒ Mai",
-    "am 3.4. ⇒ Die Studie",
-    "am 3.4. ⇒ M",
+    "am dritten April daraus folgt Mai",
+    "am dritten April daraus folgt Die Studie",
+    "am dritten April daraus folgt M",
+    "am dritten April daraus folgt M",
+    "am dritten April genau dann, wenn Mai",
+    "am dritten April folgt aus Mai",
+    "am dritten April daraus folgt ¬B",
+    "am dritten April daraus folgt x gleich 1",
+    "am dritten November daraus folgt M",
+    "am dritten April daraus folgt M und am fünften April",
+    "(Abgabe am dritten April daraus folgt Mai verlegt)",
+    "am neunundzwanzigsten Februar daraus folgt Mai",
+]
+
+[[case]]
+id = "de-a-date-before-an-arrow-it-does-not-read"
+audit = 0
+issue = 1383
+goal = "Where the arrow after a date's full stop is no arrow the statistics step reads after the month, or the text before it is no date read in words, the reading stays as before #1383: a named arrow, a sentence full stop, a label's number, a day the month does not have ('31.4.'), an arrow at the start of a line (a bullet), a single arrow, a date with its year (read already) and an ordinal before an arrow (out of #1383's scope)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "am 3.4. ⇒ bezeichnet" },
+    { kind = "paragraph", text = "Satz. ⇒ Mai" },
+    { kind = "paragraph", text = "Abschnitt 3.4. ⇒ Mai" },
+    { kind = "paragraph", text = "am 31.4. ⇒ Mai" },
+    { kind = "paragraph", text = "am 3.4.\n⇒ Mai" },
+    { kind = "paragraph", text = "am 3.4. → Mai" },
+    { kind = "paragraph", text = "am 3.4.2026 ⇒ Mai" },
+    { kind = "paragraph", text = "am 3. ⇒ M" },
+]
+expected = [
+    "am dritten April ⇒ bezeichnet",
+    "Satz. ⇒ Mai",
+    "Abschnitt 3 Punkt 4. ⇒ Mai",
+    "am 31.4. ⇒ Mai",
+    "am dritten April ⇒ Mai",
+    "am dritten April → Mai",
+    "am dritten April 2026 daraus folgt Mai",
+    "am 3. ⇒ M",
 ]
 
 [[case]]
@@ -5688,4 +5733,25 @@ expected = [
     "Im Jahr 19 hundert 87 Kilowattstunden.",
     "Sie nutzten 2019 bis 2020 Kilogramm.",
     "Es waren 1234 bis 1250 Teilnehmer.",
+]
+
+[[case]]
+id = "de-a-slash-before-a-sign-read-as-a-word-reads-und"
+audit = 0
+issue = 1449
+goal = "A sign the steps before read as a word counts by that word after a slash, as a unit, an abbreviation and a statistic read by name do (#1328): 'Wert/=1' reads 'Wert und gleich 1' on the first run as on the second, where 'Wert/ gleich' is a slash between words, and 'Wert≈/Gruppe' reads 'Wert ungefähr und Gruppe'; a part still a letter or a sign keeps the slash ('Wert/α=.05', 'Mai/t(1)=1') (#1449)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt Wert/=1." },
+    { kind = "paragraph", text = "Gemessen am 3. Mai/=1." },
+    { kind = "paragraph", text = "Der Wert/≠1 und der Wert/<1." },
+    { kind = "paragraph", text = "Der Wert/α=.05 und Mai/t(1)=1." },
+    { kind = "paragraph", text = "Es gilt Wert≈/Gruppe hier." },
+]
+expected = [
+    "Es gilt Wert und gleich 1.",
+    "Gemessen am dritten Mai und gleich 1.",
+    "Der Wert und ungleich 1 und der Wert und kleiner als 1.",
+    "Der Wert/α gleich 0 Komma 0 5 und Mai/t mit 1 Freiheitsgrad gleich 1.",
+    "Es gilt Wert ungefähr und Gruppe hier.",
 ]
