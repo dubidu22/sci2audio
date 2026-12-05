@@ -548,6 +548,11 @@ name = "sci2audio-ieee-sample"
 # Typeset with hyphenation turned off (#799): no hyphen stands at a line end.
 hyphens = []
 
+[[paper]]
+name = "sci2audio-sample-superscript-citations"
+# Typeset with hyphenation turned off (#1505): no hyphen stands at a line end.
+hyphens = []
+
 [[miss]]
 paper = "acl2023-chi-plue"
 before = "(domain-"
