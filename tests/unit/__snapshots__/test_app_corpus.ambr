@@ -13850,15 +13850,15 @@
         'end': 435,
         'kind': 'remove',
         'original': '''
-          
+          -
   
         ''',
         'page': 4,
         'printed_page': '4',
-        'reason': 'hyphen at a line end kept, read as one word: "passed-through" (TeX\'s American hyphenation patterns allow no break there)',
+        'reason': 'word split at a line end joined: "passedthrough"',
         'said': '',
         'spoken': True,
-        'start': 434,
+        'start': 433,
         'status': 'accepted',
         'step': 'line-end-hyphens',
       }),
@@ -14067,7 +14067,7 @@
   - page 3, chapter 5, applied: “↵” → left out. Reason: hyphen at a line end kept, read as one word: "long-form" (the document prints it so). Step: line-end-hyphens.
   - page 3, chapter 5, applied: “-↵” → left out. Reason: word split at a line end joined: "appearance" (the document prints it so). Step: line-end-hyphens.
   - page 4, chapter 5, applied: “-↵” → left out. Reason: word split at a line end joined: "customization" (the document prints it so). Step: line-end-hyphens.
-  - page 4, chapter 5, applied: “↵” → left out. Reason: hyphen at a line end kept, read as one word: "passed-through" (TeX's American hyphenation patterns allow no break there). Step: line-end-hyphens.
+  - page 4, chapter 5, applied: “-↵” → left out. Reason: word split at a line end joined: "passedthrough". Step: line-end-hyphens.
   - page 4, chapter 5, applied: “-↵” → left out. Reason: word split at a line end joined: "systems". Step: line-end-hyphens.
   - page 4, chapter 5, applied: “-↵” → left out. Reason: word split at a line end joined: "formal". Step: line-end-hyphens.
   - page 4, chapter 5, applied: “-↵” → left out. Reason: word split at a line end joined: "opinionated" (the document prints it so). Step: line-end-hyphens.
@@ -15040,7 +15040,7 @@
   
   seaborn does not aim to completely encapsulate or replace matplotlib.
   Many useful graphs can be created through the seaborn interface, but more advanced applications – such as defining composite figures with multiple arbitrary plot types – will require importing and using matplotlib as well.
-  Even when calling only seaborn functions, deeper customization of the plot appearance is achieved by specifying parameters that are passed-through to the underlying matplotlib functions, and tweaks to the default axis limits, ticks, and labels are made by calling methods on the matplotlib object that axes-level seaborn functions return.
+  Even when calling only seaborn functions, deeper customization of the plot appearance is achieved by specifying parameters that are passedthrough to the underlying matplotlib functions, and tweaks to the default axis limits, ticks, and labels are made by calling methods on the matplotlib object that axes-level seaborn functions return.
   This approach is distinct from other statistical graphing systems, such as ggplot2.
   While seaborn offers some similar features and, in some cases, uses similar terminology to ggplot2, it does not implement the formal Grammar of Graphics and cannot be used to produce arbitrary visualizations.
   Rather, its aim is to facilitate rapid exploration and prototyping through named functions and opinionated defaults while allowing the user to leverage the considerable flexibility of matplotlib to create more domain-specific graphics and to polish figures for publication.
