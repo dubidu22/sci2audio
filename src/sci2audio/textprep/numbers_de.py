@@ -30,7 +30,10 @@ the units step's (#113). One reading of the units step's is proposed here, for E
 (`tildes_read_after`, used by numbers.py): a "~" after a number this step reads in words, which
 the units step leaves after the printed digits and reads after the words ("1/2 ~ 2" is "ein
 halb etwa 2", #1234). The dashes of a run of Roman numerals are decided here for both languages
-too (`dash_run_read`, #1231), so one rule holds for every dash in each.
+too (`dash_run_read`, #1231), so one rule holds for every dash in each. One reading of the
+statistics step's is proposed here as well: an arrow of logic after a date without its year
+read in words, which the statistics step leaves after the date's full stop and reads after the
+month ("am 3.4. ⇒ Mai" is "am dritten April daraus folgt Mai", #1383).
 
 Every rule decides the same on the printed text and on the script a run made of it, so a second
 run changes nothing. Where a reading would give another rule or step something new to read, the
@@ -1157,15 +1160,6 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         one = None if match["y"] else _ONE_AHEAD.match(text, match.end())
         if one is not None and not after.one_read_as_word(one.end()):
             continue  # "am 3.4. 1 und 2": no "1" read "ein" before a unit, so the date stays
-        if (
-            not match["y"]
-            and after.unread_arrow(text, match.end())
-            and after.reads_arrow_after(MONTHS[month - 1], match.end())
-        ):
-            # "am 3.4. ⇒ M": the arrow after a full stop is not read, but after "April" a
-            # second run reads it; so the date stays as printed with it. Before a prose word
-            # ("am 3.4. ⇒ Mai") a second run leaves the arrow too, so the date is read (#970)
-            continue
         words = _date_words(text, match.start(), day, month, match["y"], paired=paired)
         if words and not _year_left_alone(text, match.end()):
             found.append(_date(match, words))
@@ -1277,12 +1271,17 @@ class _AfterNumber:
         at = _SPACES.match(text, end).end()  # type: ignore[union-attr]
         return _ARROW_AHEAD.match(self.printed, at) is not None and self._sign_at(at) is None
 
-    def reads_arrow_after(self, word: str, end: int) -> bool:
-        """True if the statistics step reads the arrow after `end` once a second run sees
-        `word` (the reading's last word) before it. Only a window after `end` is looked at."""
+    def arrow_read_after(self, word: str, end: int) -> tuple[int, int, str] | None:
+        """The span on the printed text and the words of the arrow after `end` as the
+        statistics step reads it once a second run sees `word` (the reading's last word)
+        before it, or None. Only a window after `end` is looked at."""
         around = word + self.printed[end : end + WINDOW]
         at = _SPACES.match(around, len(word)).end()  # type: ignore[union-attr]
-        return holding(readings_of("statistics", around, "de"), at) is not None
+        read = holding(readings_of("statistics", around, "de"), at)
+        if read is None or read.start < len(word):
+            return None
+        shift = end - len(word)
+        return read.start + shift, read.end + shift, read.words
 
 
 # the dash between the two dates of a range: a hyphen or en dash glued to both, an em dash
@@ -1330,6 +1329,8 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     # from the last one back: "am 3. 3. Mai" is "am 3. dritter Mai" after the first run, whose
     # first "3." a second run reads "dritten", so the second ordinal's words decide it (#592)
     read_at: dict[int, str] = {}
+    # where the digits of each ordinal read start: its place in `found` and its number
+    placed_at: dict[int, tuple[int, int]] = {}
     for match in reversed(list(_ordinal().finditer(text))):
         n = int(match["n"])
         if not 0 < n <= MAX_ORDINAL:
@@ -1357,12 +1358,16 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         if previous is not None and previous["word"] in _MONTH_FORMS:
             continue  # "März 2019. Auflage": a date's year (read from "12.03.2019. Auflage")
         following = _NEXT_WORD.match(text, match.end())
+        ahead = None  # where the digits of an ordinal read right after this one start
         if following is not None:
             noun, noun_dot = following["word"], bool(following["dot"])
         else:
             # "am 3. < 1" is "am 3. kleiner als 1" after the first run, whose "3." a second
             # run reads "dritten"; a sign the statistics step leaves is no word (#970)
-            said = after.word(text, match.end()) or _ordinal_ahead(text, match.end(), read_at)
+            said = after.word(text, match.end())
+            if said is None:
+                ahead = _ordinal_ahead(text, match.end(), read_at)
+                said = None if ahead is None else read_at[ahead]
             if said is None:
                 continue
             noun, noun_dot = said, False
@@ -1378,7 +1383,7 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             # run, as "Kapitel XIV. Kap. 3" is; where the abbreviations step leaves "Kap."
             # ("Kap. drei") it is the same label on both runs alike (#1082)
             continue
-        ending = _ending(text, match.start(), day=month)
+        ending = set_by_word = _ending(text, match.start(), day=month)
         if (
             ending is None
             and not _after_preposition(text, match.start())
@@ -1395,16 +1400,30 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             continue
         words = ordinal(n, ending)
         read_at[match.start("n")] = words
+        placed_at[match.start("n")] = (len(found), n)
         found.append(
             Candidate(*match.span(), words, f'ordinal "{match.group()}" read as "{words}"')
         )
+        if ahead is not None and set_by_word is not None:
+            # "am 3. 4. Mai": the word before the first ordinal sets the case of both, so the
+            # second shares its ending ("am dritten vierten Mai", not "vierter", #1374)
+            place, second = placed_at[ahead]
+            read = found[place]
+            said = ordinal(second, set_by_word)
+            read_at[ahead] = said
+            printed = text[read.start : read.end]
+            found[place] = Candidate(
+                read.start, read.end, said, f'ordinal "{printed}" read as "{said}"'
+            )
     return found[::-1]
 
 
-def _ordinal_ahead(text: str, end: int, read_at: dict[int, str]) -> str | None:
-    """The words of the ordinal read right after `end`, past white space, or None."""
+def _ordinal_ahead(text: str, end: int, read_at: Container[int]) -> int | None:
+    """Where the digits of the ordinal read right after `end`, past white space, start."""
     digit = _DIGIT_AHEAD.match(text, end)
-    return read_at.get(digit.end()) if digit is not None and digit.end() > end else None
+    if digit is not None and digit.end() > end and digit.end() in read_at:
+        return digit.end()
+    return None
 
 
 # --- N-de-7 fractions, N-de-8 ratios and times ----------------------------------------------
@@ -1940,10 +1959,11 @@ def find_numbers_de(
     worded = _WordedPowers(after, powers)
     labelled, kept = _labelled(text)
     kept = sorted(kept + _file_numbers(text))
+    dates = _dates(text, after)
     found = pick(
         [
             *found_arrows,
-            *_dates(text, after),
+            *dates,
             *_ordinals(text, after),
             *_roman_numerals(plain),
             *labelled,
@@ -1960,7 +1980,40 @@ def find_numbers_de(
     # a label's run left as printed ("Abschnitt 2.5 und 2.612-1") is left whole: "2612" read
     # alone would make "2.5" a label's number on a second run
     found = _outside(found, kept)
-    return pick([*found, *tildes_read_after(after.printed, found, "de")])
+    # an arrow read after a date comes first: it is the whole arrow, "=⇒" too, where the
+    # arrows rule would only join its pieces
+    return pick(
+        [
+            *_arrows_read_after_dates(text, after, found, dates),
+            *found,
+            *tildes_read_after(after.printed, found, "de"),
+        ]
+    )
+
+
+def _arrows_read_after_dates(
+    text: str, after: _AfterNumber, found: Sequence[Candidate], dates: Sequence[Candidate]
+) -> list[Candidate]:
+    """The statistics step's reading of an arrow of logic after a date without its year that
+    this step reads in words, where the statistics step leaves it after the date's full stop:
+    a second run reads it after the month ("am 3.4. ⇒ Mai" is "am dritten April daraus folgt
+    Mai", as "am 3. April ⇒ Mai" is), so this run does too, with the statistics step's words
+    (#1383). A named arrow ("am 3.4. ⇒ bezeichnet") is left after the month too."""
+    read_dates = set(dates)
+    arrows = []
+    for c in found:
+        if c not in read_dates or text[c.end - 1 : c.end] != ".":
+            continue  # with its year ("3.4.2026 ⇒") the statistics step reads the arrow
+        if not after.unread_arrow(text, c.end):
+            continue
+        read = after.arrow_read_after(c.replacement.split()[-1], c.end)
+        if read is None:
+            continue
+        start, end, words = read
+        printed = after.printed[start:end]
+        reason = f'arrow "{printed}" after a date read in words read as "{words}"'
+        arrows.append(Candidate(start, end, words, reason))
+    return arrows
 
 
 # a "~" or "∼" after a number, spaced or glued
