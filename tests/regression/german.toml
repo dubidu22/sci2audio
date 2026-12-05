@@ -5978,3 +5978,67 @@ expected = [
     "Es ist Wert hier.",
     "So ist es hier.",
 ]
+
+[[case]]
+id = "de-back-link-number-before-a-link-at-a-note-s-start"
+audit = 0
+issue = 1828
+goal = "A German note that opens with its number as the back-link and then a link keeps its introduction 'Fußnote 1.' on both runs: the footnotes step puts it at the note's own start, where the link's removal with the white space before it cannot cover it (#1828)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Die Daten sind frei.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " Wir nutzten sie."] },
+    { kind = "footnote", page = 2, runs = [{ text = "1", tags = ["a", "role:doc-backlink", "link:b0l0"] }, " www.example.org hat sie."] },
+]
+expected = [
+    "Die Daten sind frei.",
+    "Fußnote 1. hat sie.",
+    "Wir nutzten sie.",
+]
+
+[[case]]
+id = "de-back-link-number-before-a-web-address-at-a-note-s-start"
+audit = 0
+issue = 1828
+goal = "As the case before, with a full web address after the back-link number (#1828)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Der Effekt hält.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " Wir prüften ihn."] },
+    { kind = "footnote", page = 2, runs = [{ text = "1", tags = ["a", "role:doc-backlink", "link:b0l0"] }, " https://example.org/data zeigt ihn."] },
+]
+expected = [
+    "Der Effekt hält.",
+    "Fußnote 1. zeigt ihn.",
+    "Wir prüften ihn.",
+]
+
+[[case]]
+id = "de-note-of-a-back-link-and-a-link-only"
+audit = 0
+issue = 1828
+goal = "A German note that holds only its bracketed back-link and a link still gets its introduction: 'Fußnote 1.' alone, on both runs (#1828)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Die Daten sind online.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " Wir nutzten sie."] },
+    { kind = "footnote", page = 2, runs = [{ text = "[1]", tags = ["a", "role:doc-backlink", "link:b0l0"] }, " https://example.org/data"] },
+]
+expected = [
+    "Die Daten sind online.",
+    "Fußnote 1.",
+    "Wir nutzten sie.",
+]
+
+[[case]]
+id = "de-note-opening-with-white-space-and-a-link"
+audit = 0
+issue = 1828
+goal = "A German note with no back-link whose text opens with white space and then a link keeps its introduction, put before the white space the link's removal takes (#1828)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Die Daten sind frei.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " Wir nutzten sie."] },
+    { kind = "footnote", page = 2, runs = [" www.example.org hat sie."] },
+]
+expected = [
+    "Die Daten sind frei.",
+    "Fußnote 1. hat sie.",
+    "Wir nutzten sie.",
+]
