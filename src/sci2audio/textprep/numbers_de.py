@@ -1594,8 +1594,9 @@ _CARET = re.compile(
     r"(?P<exp>\^(?:\{(?P<braced>[+\u2212-]?\d+)\}|\((?P<paren>[+\u2212-]?\d+)\)|(?P<bare>[+\u2212-]?\d+)))"
     # but an x and a digit, which the units step may read "mal" ("10^2x1"; `_x_left_alone`
     # keeps the power as printed where it does not, #253), and a letter glued on where the
-    # units step reads a unit (`unit_glued`)
-    r"(?:(?!(?![xX]\d)[\w.,⁺⁻])|(?P<unit>(?=[^\W\d_])))"
+    # units step reads a unit (`unit_glued`); and a "." or "," only with a letter or digit after
+    # it ("10^2,5"), not one that ends a sentence or clause ("Nimm x^2, dann", #1354)
+    r"(?:(?!(?![xX]\d)[\w⁺⁻]|[.,]\w)|(?P<unit>(?=[^\W\d_])))"
 )
 _TIMES_TEN = re.compile(r"(?<=\d)\s*[×x]\s*(?P<base>10)(?P<exp>[\u2212-]\d{1,3})(?![\w⁺⁻]|[.,]\d)")
 # not after a number and a space ("5 m²", the units step's), but after a time ("24:00 n²",

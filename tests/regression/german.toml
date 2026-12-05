@@ -5755,3 +5755,26 @@ expected = [
     "Der Wert/α gleich 0 Komma 0 5 und Mai/t mit 1 Freiheitsgrad gleich 1.",
     "Es gilt Wert ungefähr und Gruppe hier.",
 ]
+
+[[case]]
+id = "de-a-caret-power-before-a-full-stop-or-comma"
+audit = 0
+issue = 1354
+language = "de"
+goal = "A caret power is read before a full stop or a comma that no letter or digit follows, as it is before a space (ruling of 4 Dec 2026, #1354): 'Nimm x^2.' and 'Nimm x^2, dann y.' were left as printed, since the caret rule refused any '.' or ',' after the exponent so as not to read '10^2,5'. A '.' or ',' with a letter or digit after it still keeps the power as printed ('10^2,5 hier', '5 m^{2}.45:1'); every other guard stays, and 'Nx' before a letter power keeps its reading ('2 mal m^2.'). Each row reads the same on a second run."
+blocks = [
+    { kind = "paragraph", text = "Nimm x^2." },
+    { kind = "paragraph", text = "Nimm x^2, dann y." },
+    { kind = "paragraph", text = "Es ist 10^3." },
+    { kind = "paragraph", text = "Es ist 10^2,5 hier." },
+    { kind = "paragraph", text = "Es ist 5 m^{2}.45:1 hier." },
+    { kind = "paragraph", text = "Das ist 2x m^2." },
+]
+expected = [
+    "Nimm x Quadrat.",
+    "Nimm x Quadrat, dann y.",
+    "Es ist 10 hoch 3.",
+    "Es ist 10^2,5 hier.",
+    "Es ist 5 Quadratmeter.45 zu 1 hier.",
+    "Das ist 2 mal m^2.",
+]

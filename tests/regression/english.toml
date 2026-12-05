@@ -2419,9 +2419,12 @@ expected = [
 id = "units-a-caret-power-after-a-true-minus"
 audit = 0
 issue = 379
-goal = "A caret power after a minus sign U+2212 on a one-letter unit keeps the numbers step's reading, as before #379: the units step reads 's^−1' as 'per second', but its edit loses to the minus rule. A second run reads 'seconds' there (#1363)."
-blocks = [{ kind = "paragraph", text = "2 s^−1 here." }]
-expected = ["2 s to the power of minus 1 here."]
+goal = "A caret power after a minus sign U+2212 on a one-letter unit keeps the numbers step's reading, as before #379: the units step reads 's^−1' as 'per second', but its edit loses to the minus rule. A second run reads 'seconds' there (#1363). Before a sentence-end full stop it reads the same since #1354."
+blocks = [
+    { kind = "paragraph", text = "2 s^−1 here." },
+    { kind = "paragraph", text = "2 s^−1." },
+]
+expected = ["2 s to the power of minus 1 here.", "2 s to the power of minus 1."]
 
 [[case]]
 id = "citations-after-a-read-abbreviation-keep-the-sentence-end"
@@ -6965,4 +6968,54 @@ expected = [
     "We use m Mean Error, abbreviated as MME, here. We saw 3 𝑚 Mean Errors and the m Mean Error there.",
     "We use s Mean Error, abbreviated as SME, here. We count per 𝑠 Mean Error there.",
     "We use q Mean Error, abbreviated as QME, here. We saw 3 q Mean Error there.",
+]
+
+[[case]]
+id = "numbers-a-caret-power-before-a-sentence-end"
+audit = 0
+issue = 1354
+goal = "A caret power is read before a full stop that no letter or digit follows, as it is before a space (ruling of 4 Dec 2026, #1354): 'Take x^2.' was left as printed, since the caret rule refused any full stop after the exponent so as not to read '10^2.5' (#67). A full stop with a letter or digit after it still keeps the power as printed ('10^2.5 here', 'x^2.e here'); every other guard of the caret rule stays. Each row reads the same on a second run."
+blocks = [
+    { kind = "paragraph", text = "2x m^2." },
+    { kind = "paragraph", text = "It is 2x m^2." },
+    { kind = "paragraph", text = "2 × m^2." },
+    { kind = "paragraph", text = "Take x^2." },
+    { kind = "paragraph", text = "Take x^{2}." },
+    { kind = "paragraph", text = "Take x^(2)." },
+    { kind = "paragraph", text = "It is 10^3." },
+    { kind = "paragraph", text = "Rates fell to 10^-2." },
+    { kind = "paragraph", text = "It is 2^10 000 000 and 2^20." },
+    { kind = "paragraph", text = "2 m^5." },
+    { kind = "paragraph", text = "Take x^2..." },
+    { kind = "paragraph", text = "2 m^2." },
+    { kind = "paragraph", text = "A 2 m^2 area." },
+    { kind = "paragraph", text = "per m^2." },
+    { kind = "paragraph", text = "It is 10^2.5 here." },
+    { kind = "paragraph", text = "It is x^2.5 here." },
+    { kind = "paragraph", text = "Take x^2.e here." },
+    { kind = "paragraph", text = "It weighs 10^2m." },
+    { kind = "paragraph", text = "It is 3 × 10−410^2." },
+    { kind = "paragraph", text = "Set f(x)^2." },
+]
+expected = [
+    "2 times m squared.",
+    "It is 2 times m squared.",
+    "2 times m squared.",
+    "Take x squared.",
+    "Take x squared.",
+    "Take x squared.",
+    "It is 10 to the power of 3.",
+    "Rates fell to 10 to the power of minus 2.",
+    "It is 2 to the power of 10,000,000 and 2 to the power of 20.",
+    "2 metres to the power of 5.",
+    "Take x squared...",
+    "2 square metres.",
+    "A 2 square metre area.",
+    "per square metre.",
+    "It is 10^2.5 here.",
+    "It is x^2.5 here.",
+    "Take x^2.e here.",
+    "It weighs 10^2m.",
+    "It is 3 times 10−410^2.",
+    "Set f(x)^2.",
 ]
