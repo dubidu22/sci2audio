@@ -461,7 +461,7 @@ def _without_dropped(text: str) -> tuple[str, tuple[int, ...]]:
 def _past_link(text: str, j: int, language: str) -> int:
     """`j`, or the end of a link the links step removes from there ("Marasovic´https://…"),
     past the accents this step drops right after it."""
-    for start, end in unread_in(Unread.LINKS, text, language):
+    for start, end in unread_in(Unread.LINKS, text, language.split("-", 1)[0].lower()):
         if start == j:
             j = _skip_forward(text, end)
             while text[j : j + 1] in ACCENTS and _is_dropped(text, j, None):
