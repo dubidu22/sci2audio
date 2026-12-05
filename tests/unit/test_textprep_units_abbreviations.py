@@ -9,7 +9,7 @@ import os
 import random
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from linear_time import assert_linear
 
@@ -1155,17 +1155,42 @@ def test_both_steps_keep_the_contract_on_any_german_document(document: Document)
 
 
 @given(german_unit_documents())
+# the "1" that opens a hyphenated compound inside a sentence (#1589)
+@example(make_document([(BlockKind.PARAGRAPH, "5 nach 1 h, 2,5 mg/kg, z. B. 1-m-")], "de"))
+@example(make_document([(BlockKind.PARAGRAPH, "die 1 %-Hürde")], "de"))
 def test_german_edits_add_no_digit_and_take_a_number_only_for_one(document: Document) -> None:
     """Replacements hold no digit except a unit's "hoch 2"; the only number a unit edit
-    takes is a bare "1", read "ein", "eine", "einem", "einer" or "einen"."""
-    for edit in ABBREVIATIONS.find(document, DE) + UNITS.find(document, DE):
+    takes is a bare "1", read "ein", "eine", "einem", "einer" or "einen", or "Ein" where it
+    opens a hyphenated compound noun, which German writes with a capital ("Ein-Meter-Stab",
+    "Ein-Prozent-Hürde") wherever it stands in the sentence (#1589)."""
+    unit_edits = UNITS.find(document, DE)
+    for edit in ABBREVIATIONS.find(document, DE) + unit_edits:
         assert not _digits(edit.replacement.replace("hoch 2", "").replace("hoch 3", "")), edit
-        removed = document.blocks[edit.span.block].text[edit.span.start : edit.span.end]
+        text = document.blocks[edit.span.block].text
+        removed = text[edit.span.start : edit.span.end]
         if edit.step == "abbreviations":
             assert not _digits(removed), edit
         elif removed[:1] in "0123456789":
             assert removed == "1", edit
-            assert edit.replacement in ("ein", "eine", "einem", "einer", "einen"), edit
+            if edit.replacement == "Ein":
+                assert _opens_a_compound(edit, unit_edits, text), edit
+            else:
+                assert edit.replacement in ("ein", "eine", "einem", "einer", "einen"), edit
+
+
+def _opens_a_compound(one: Edit, unit_edits: list[Edit], text: str) -> bool:
+    """The unit read right after the "1" (past its hyphen, or a space read as one) is
+    followed by a hyphen, so the "1" starts a compound."""
+    end = one.span.end
+    return any(
+        unit.span.block == one.span.block
+        and (
+            (unit.span.start == end + 1 and text[end] == "-")
+            or (unit.span.start == end and unit.replacement.startswith("-"))
+        )
+        and text[unit.span.end : unit.span.end + 1] == "-"
+        for unit in unit_edits
+    )
 
 
 @given(german_unit_documents())
