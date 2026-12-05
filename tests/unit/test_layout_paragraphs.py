@@ -468,6 +468,51 @@ def test_reference_entries_ending_without_a_full_stop_stay_apart() -> None:
     assert paragraphs(doc) == [joined(entry) for entry in entries]
 
 
+def sentences(name: str, top: float, count: int, indent: float = 0.0, last: float = 1.0) -> list:
+    """A paragraph of `count` 10 point lines from `top` whose lines each start upper case and
+    end a sentence, so only its shape can end it; `indent` and `last` as in `lines`."""
+    found = []
+    for k in range(count):
+        start = LEFT + (indent if k == 0 else 0.0)
+        end = RIGHT if k < count - 1 else LEFT + last * (RIGHT - LEFT)
+        found.append(line(f"Line {name}{k} of the running text.", start, top + PITCH * k, end))
+    return found
+
+
+def test_indented_paragraphs_stay_apart_beside_a_longer_reference_list_in_smaller_type() -> None:
+    """#1835: the LaTeX `article` class marks a paragraph by its first-line indent alone, with
+    no white above it. A short paper whose reference list is set in 9 point has more 9 point
+    letters than 10 point ones; the 10 point running text is still running text, not a title
+    whose lines only a change of style ends: an indent or a short last line ends its
+    paragraphs, after a full last line or a short one."""
+    heading = bold("1 Introduction", LEFT, 100, LEFT + 90)
+    first = sentences("a", 100 + PITCH, 4)
+    second = sentences("b", 100 + 5 * PITCH, 4, indent=15, last=0.6)
+    third = sentences("c", 100 + 9 * PITCH, 3, indent=15, last=0.4)
+    fourth = sentences("d", 100 + 12 * PITCH, 3)
+    entries = [
+        line(
+            f"{k}. Author, A. and Writer, B. A made-up study of things in many places. "
+            f"J. Invent. Res. {k}, 1-9 (2020).",
+            LEFT,
+            100 + 11 * k,
+            RIGHT - 60,
+            size=9.0,
+        )
+        for k in range(1, 41)
+    ]
+    pages = [[heading, *first, *second, *third, *fourth], entries]
+    letters = {
+        size: sum(
+            len(run.text) for page in pages for li in page for run in li.runs if run.size == size
+        )
+        for size in (9.0, 10.0)
+    }
+    assert letters[9.0] > letters[10.0]  # (as in the issue's draft)
+    found = paragraphs(build_document(content(*pages)))
+    assert found[:5] == [heading.text, joined(first), joined(second), joined(third), joined(fourth)]
+
+
 # Across columns and pages
 
 
