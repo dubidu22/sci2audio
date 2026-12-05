@@ -128,13 +128,20 @@ def library_row(page: str, key: str) -> Row:
 
 
 def shelf_item(page: str, key: str) -> str:
-    """The rail's item for a document opened lately: where it leads and what it says; for
-    the document of the running job, that job's own item."""
+    """The rail's item for a document opened lately: where it leads and what it says, and
+    the chip and length of a book that plays in part (#1834, after a "|"); for the
+    document of the running job, that job's own item."""
     rail = page.split('<nav class="rail"')[1].split("</nav>")[0]
-    item = rf'<a href="/documents/{key}(/listen)?" class="recent".*?<span class="m">(.*?)</span>'
+    item = rf'<a href="/documents/{key}(/listen)?" class="recent"(.*?)</a>'
     match = re.search(item, rail, re.S)
     if match is not None:
-        return f"{'listen' if match[1] else 'document'}: {_text(match[2])}"
+        said = _text(_found(r'<span class="m">(.*?)</span>', match[2]))
+        chip = _found(r'(<span class="chip [^"]*" data-state="[^"]*">.*?</span>)', match[2])
+        if chip:
+            state = _found(r'data-state="([^"]*)"', chip)
+            length = _text(_found(r'<span class="len">(.*?)</span>', match[2]))
+            said += f" | {state}: {_text(chip)}, {length}"
+        return f"{'listen' if match[1] else 'document'}: {said}"
     job = _found(r'<span class="m" id="shelf-job-state">(.*?)</span>', rail)
     return f"job: {_text(job)}" if job else ""
 
@@ -357,7 +364,7 @@ def test_one_mp3_deleted(bench: Bench, key: str) -> None:
     again = "rest [1] into <root>/out; buttons 1"
     assert told(bench, key) == Told(
         Row("partly: 2 of 3 chapters ready", "1 min", "listen", "Not started"),
-        "listen: Not started",
+        "listen: Not started | partly: 2 of 3 chapters ready, 1 min",
         Prepare("link", True, some, again, box_with(3)),
         Listen("plays 2 chapters of 6.6 s", ("not generated",), "1 min of audio", again),
         Api(has_audio=True, chapters=some),
@@ -426,7 +433,7 @@ def test_a_record_of_another_document(bench: Bench, key: str) -> None:
 GROWN_ONE = ("generated", "not-generated", "not-generated")
 STOPPED = Told(
     Row("partly: 1 of 3 chapters ready", "1 min", "listen", "Not started"),
-    "listen: Not started",
+    "listen: Not started | partly: 1 of 3 chapters ready, 1 min",
     # the job wrote no file list yet, which only its end writes: no audiobook goes (#470)
     Prepare("link", False, GROWN_ONE, "rest [1, 2] into <root>/out; buttons 1 2", BOX),
     Listen(

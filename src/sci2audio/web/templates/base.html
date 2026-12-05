@@ -1,4 +1,4 @@
-{% from "_icons.html" import icon, sprite, flagstrip %}{% from "_keys.html" import key with context %}<!doctype html>
+{% from "_icons.html" import icon, sprite, flagstrip, partly %}{% from "_keys.html" import key with context %}<!doctype html>
 <html lang="{{ t('common.language') }}"{% if theme != 'system' %} data-theme="{{ theme }}"{% endif %}{% if keys is sameas false %} data-keys="off"{% endif %}>
 <head>
   <meta charset="utf-8">
@@ -35,6 +35,7 @@
           <span class="k">{{ icon('play', 's') }}{{ t('shelf.continue_head') }}</span>
           <span class="t">{{ item.title }}</span>
           <span class="m">{{ item.text }}</span>
+          {% if item.partly %}{{ partly(item.partly) }}{% endif %}
           <progress class="meter listened" max="100" value="{{ item.percent }}" aria-hidden="true"></progress>
           {% if item.captures.kinds %}{{ flagstrip(item.captures) }}{% endif %}
         </a></li>
@@ -50,6 +51,7 @@
         <li><a href="{{ item.href }}" class="recent"{% if item.current %} aria-current="page"{% endif %}>
           <span class="t">{{ item.title }}</span>
           <span class="m">{{ item.text }}</span>
+          {% if item.partly %}{{ partly(item.partly) }}{% endif %}
           {% if item.percent is not none %}<progress class="meter listened" max="100" value="{{ item.percent }}" aria-hidden="true"></progress>{% endif %}
           {% if item.captures.kinds %}{{ flagstrip(item.captures) }}{% endif %}
         </a></li>

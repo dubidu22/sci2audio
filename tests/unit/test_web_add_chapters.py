@@ -193,7 +193,9 @@ def test_a_finished_book_with_a_chapter_file_deleted_reads_partly_in_the_library
     (#1066). #1296: the chapters left play, so the row and the rail's "Reading and recent"
     lead to the Listen page, the row with the length of what plays; the shelf item says
     how far it was heard, as a growing book's does (decided under #1296). Before, both led
-    to the document page and the shelf said "2 of 3 chapters ready", since nothing played."""
+    to the document page and the shelf said "2 of 3 chapters ready", since nothing played.
+    #1834: the shelf item says that too, with the length of what plays, so the listener
+    sees the book is partial before pressing play."""
     client, config, doc, _gate = project(tmp_path, [0, 1, 2])
     client.cookies.set("sci2audio-language", language)
     client.get(f"/documents/{doc}/listen")  # opened: on the shelf
@@ -209,6 +211,10 @@ def test_a_finished_book_with_a_chapter_file_deleted_reads_partly_in_the_library
     shelf = rail_of(page)
     assert f'<a href="/documents/{doc}/listen" class="recent"' in shelf
     assert not_started in shelf
+    assert partly in shelf
+    item = shelf.split(f'<a href="/documents/{doc}/listen" class="recent"')[1].split("</a>")[0]
+    assert '<span class="chip ready" data-state="partly">' in item
+    assert "1\N{NO-BREAK SPACE}min" in item  # the length of what plays, as on the row
 
 
 def _save(client: Any, doc: str, chapter: int, within: float) -> dict[str, Any]:
@@ -285,6 +291,28 @@ def test_a_position_on_the_whole_book_is_kept_on_the_book_with_a_chapter_gone(
     assert 'id="resume-continue"' not in client.get(f"/documents/{doc}/listen").text
     page = client.get("/").text
     assert 'id="shelf-continue"' not in rail_of(page)
+
+
+def test_continue_listening_on_the_book_with_a_chapter_gone_says_it_is_partly_ready(
+    tmp_path: Path,
+) -> None:
+    """#1834 (decided under it): the shelf's Continue listening leads to play as its recent
+    item does, so it too says "2 of 3 chapters ready" with the length of what plays; a
+    whole book's Continue listening says neither."""
+    client, config, doc, _gate = project(tmp_path, [0, 1, 2])
+    _save(client, doc, 2, 0.3)
+
+    def continued() -> str:
+        rail = rail_of(client.get("/").text)
+        return rail.split('id="shelf-continue"')[1].split("</a>")[0]
+
+    assert "chapters ready" not in continued()
+    assert 'class="chip' not in continued()
+    (book_folder(config.output_folder) / "paper - 02 Methods.mp3").unlink()
+    item = continued()
+    assert '<span class="chip ready" data-state="partly">' in item
+    assert "2 of 3 chapters ready" in item
+    assert "1\N{NO-BREAK SPACE}min" in item
 
 
 def test_a_capture_on_the_book_with_a_chapter_gone_is_on_its_sentence_once_it_is_made_again(

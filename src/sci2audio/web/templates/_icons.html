@@ -49,3 +49,8 @@
   {%- for kind, n in captures.kinds %}<span class="fs"><span class="flag f-{{ kind }}">{{ icon(kind, 's') }}</span><span class="num">{{ n }}</span></span>{% endfor -%}
 </span> <span class="visually-hidden">{{ captures.said }}</span>
 {%- endmacro %}
+{#- A shelf item's book that plays in part (#1834): the library row's chip, its icon and
+    words, and the length of what plays. -#}
+{% macro partly(said) -%}
+<span class="s"><span class="chip {{ said.chip[0] }}" data-state="partly">{{ icon(said.chip[1], 's') }}{{ said.said }}</span>{% if said.length %} <span class="len">{{ said.length }}</span>{% endif %}</span>
+{%- endmacro %}
