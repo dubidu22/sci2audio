@@ -1972,7 +1972,8 @@ def tildes_read_after(printed: str, found: Sequence[Candidate], language: str) -
     units step leaves it after the printed digits ("5~10" stays): a second run sees the words
     before it and reads it ("1/2 ~ 2" is "1 half about 2", "ein halb etwa 2"), so this run does
     too, with the units step's words (#1083, #1234). Only a window after each reading is
-    looked at, so long blocks stay linear."""
+    looked at, so long blocks stay linear. Borrowing the units step's words is bound by "A step
+    that proposes another step's reading" in `readings.py`."""
     tildes = []
     units: Sequence[Reading] | None = None
     for c in found:

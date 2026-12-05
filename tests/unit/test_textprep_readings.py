@@ -537,6 +537,16 @@ def test_no_step_readings_ask_in_a_loop() -> None:
         walk(step, ())
 
 
+def test_the_numbers_step_borrows_the_units_steps_tilde_only_under_one_switch() -> None:
+    # `tildes_read_after` proposes the units step's "about" as the numbers step's own edit,
+    # which is sound only while one category switch keeps or drops both (#1297)
+    assert NumbersStep.category is UnitStep.category, (
+        "the numbers step proposes the units step's reading of a tilde; with two switches it "
+        "may not borrow it: see 'A step that proposes another step's reading' in "
+        "sci2audio/textprep/readings.py"
+    )
+
+
 @pytest.fixture
 def table(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[..., None]]:
     """Adds fake steps to the readings table, with nothing cached before or after."""
