@@ -413,6 +413,66 @@ def test_the_whole_chain_reads_a_hyphen_range_after_an_abbreviation_the_same_on_
     assert spoken_text(run_steps(again, StepContext(language), strict=True).script()) == once
 
 
+# #1861: English leaves a run glued to a word's full stop that mixes a hyphen and another dash
+# for the citations step, as the pure forms (#1807, #1839), so one citation shape is not read
+# two ways
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "We cite them.1-3,5–8 Then",
+        "We cite them.1-3,5–8.",
+        "We cite them.1-3,5–8,10 Then",
+        "We cite them.1-3,5—8 Then",  # an em dash
+        "We cite them.1-3,5‒8 Then",  # a figure dash
+        "We cite them.3-1,5–8 Then",  # a falling pair first, left as with en dashes alone
+        "We cite them.1-3,5–10 ms Then",  # the units step reads the unit after it
+    ],
+)
+def test_an_english_run_mixing_a_hyphen_and_a_dash_glued_to_a_word_is_left_on_every_run(
+    printed: str,
+) -> None:
+    assert read_in(printed, "en") == printed
+    check_text_step(STEP, [make_document([(BlockKind.PARAGRAPH, printed)], "en")])
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # after a full stop and a space, or a space inside the run, the dash is read as before
+        ("It ended. 1-3,5–8 people came.", "It ended. 1-3,5 to 8 people came."),
+        ("We cite them.1-3, 5–8 Then", "We cite them.1-3, 5 to 8 Then"),
+        # ... and after a listed abbreviation, which the abbreviations step reads with a space
+        ("See Fig.1-3,5–8 here.", "See Fig.1-3,5 to 8 here."),
+        # ... and after a word of one or two letters: a page or a number
+        ("See pp.1-3,5–8 here.", "See pp.1-3,5 to 8 here."),
+        # ... and at a line's end, as an en dash alone is there
+        ("We cite them.1-3,5–\n8 Then", "We cite them.1-3,5 to 8 Then"),
+    ],
+)
+def test_an_english_mixed_dash_run_after_a_space_an_abbreviation_or_a_short_word_is_read(
+    printed: str, said: str
+) -> None:
+    assert read_in(printed, "en") == said
+    assert read_in(said, "en") == said
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("The house is our own.1-3,5–8 What", "The house is our own.1-3,5–8 What"),
+        ("See Fig.5-8 and Fig.1-3,5–8 here.", "See Figure 5 to 8 and Figure 1-3,5 to 8 here."),
+    ],
+)
+def test_the_whole_chain_reads_an_english_mixed_dash_run_the_same_on_a_second_run(
+    printed: str, said: str
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, printed)], "en")
+    once = spoken_text(run_steps(document, StepContext("en"), strict=True).script())
+    assert once == said
+    again = make_document([(BlockKind.PARAGRAPH, once)], "en")
+    assert spoken_text(run_steps(again, StepContext("en"), strict=True).script()) == once
+
+
 # #1856: German leaves a hyphen range glued to a word's full stop for the citations step, as
 # the en dash one (#1807), so one citation shape is not read two ways
 @pytest.mark.parametrize(

@@ -402,8 +402,10 @@ _HYPHEN_RANGE = re.compile(
 # or two letters ("pp.", "Nr.") the range is a page's or a number's, as no citation is taken
 # to follow it without a raise, and so after an abbreviation the abbreviations step may read
 # glued ("Fig.5–8" is "Figure 5–8", whose range a second run reads). German reads a hyphen
-# range after a full stop, so its hyphen joins the run too ("Haus.5-8", #1856); English's
-# hyphen range rule already reads none there but an abbreviation's (#1839).
+# range after a full stop, so its hyphen joins the run too ("Haus.5-8", #1856). English's
+# hyphen range rule reads none there but an abbreviation's (#1839), yet a run that starts
+# with a hyphen would end before an en dash, which a range rule would then read
+# ("own.1-3,5–8"), so its hyphen joins the run as well (#1861).
 def _glued_pattern(dashes: str) -> re.Pattern[str]:
     return re.compile(
         r"(?<!\w)(?P<word>[^\W\d_]{3,}\.)"
@@ -411,7 +413,7 @@ def _glued_pattern(dashes: str) -> re.Pattern[str]:
     )
 
 
-_GLUED_TO_A_WORD = {"en": _glued_pattern("‒–—"), "de": _glued_pattern("‒–—-")}
+_GLUED_TO_A_WORD = {"en": _glued_pattern("‒–—-"), "de": _glued_pattern("‒–—-")}
 
 
 @cache
