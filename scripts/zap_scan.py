@@ -75,6 +75,9 @@ REFUSALS = frozenset({401, 403, 421})
 NO_DOCUMENT = "0" * 16  # a document id that is never opened: the "not found" page
 # a name that points at 127.0.0.1 inside ZAP's container only: DNS rebinding (D-194)
 REBOUND = "rebound.example"
+# the key the walk stores and removes again (#1817): made up, in a store in memory, and
+# not shaped like any provider's key
+MADE_UP_KEY = "zap-scan-made-up-key-0000"
 
 
 # --- judging (pure; tests/unit/test_zap_scan.py) ------------------------------------------
@@ -520,6 +523,7 @@ def local_server(work: Path) -> Iterator[tuple[Any, Any, Any]]:
     sys.path[:0] = [str(ROOT / "tests" / "unit"), str(ROOT / "tests" / "browser")]
     import uvicorn
     from audio_fakes import FakeVoice
+    from chooser_helpers import MemoryKeys
     from web_helpers import make_config
 
     import conftest as browser_fixtures  # tests/browser/conftest.py: fakes, small plan
@@ -541,7 +545,15 @@ def local_server(work: Path) -> Iterator[tuple[Any, Any, Any]]:
     updates = UpdateCheck(
         config.config_file.parent / STATE_NAME, fetch=lambda: b'{"tag_name": "v9.0.0"}'
     )
-    app = create_app(config, fetch=fetch, voice=lambda models_dir: voice.source(), updates=updates)
+    # the walk stores a made-up key (#1817): in memory, never the system keychain; no
+    # decider is handed in, so the chooser it turns on has no model to ask
+    app = create_app(
+        config,
+        fetch=fetch,
+        voice=lambda models_dir: voice.source(),
+        updates=updates,
+        keys=MemoryKeys(),
+    )
     server = uvicorn.Server(uvicorn_config(app))
     thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
     thread.start()
@@ -869,6 +881,18 @@ def _every_api_route(context: Any, origin: str, ids: Ids) -> None:
     call("GET", f"{api}/jobs/{ids.audio_job}/events", 200)
     call("GET", f"{api}/voices", 200)
     settings = call("GET", f"{api}/settings", 200).json()["settings"]
+    call("PUT", f"{api}/settings", 200, data=settings, headers=same)
+    # the AI chooser's key (#1689, #1817): with the chooser off only where it is; on, a
+    # made-up key is stored, shown as stored and removed; then the settings are as before
+    call("GET", f"{api}/ai/key", 200)
+    call("PUT", f"{api}/settings", 200, data={**settings, "ai": True}, headers=same)
+    call("GET", f"{api}/ai/key", 200)
+    key = {"key": MADE_UP_KEY}
+    _check(call("POST", f"{api}/ai/key", 200, data=key, headers=same).json().get("stored"),
+           "the made-up key was not stored")  # fmt: skip
+    _check(call("GET", f"{api}/ai/key", 200).json().get("stored"), "no key shown as stored")
+    removed = call("DELETE", f"{api}/ai/key", 200, headers=same).json()
+    _check(removed.get("stored") is False, "the made-up key was not removed")
     call("PUT", f"{api}/settings", 200, data=settings, headers=same)
     call("PUT", f"{api}/player/speed", 200, data={"speed": 1.25}, headers=same)  # (#651)
     call("GET", f"{api}/updates", 200)

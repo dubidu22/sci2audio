@@ -525,3 +525,70 @@ def test_the_walks_uploads_are_the_same_bytes_on_every_call() -> None:
         document = pdfium.PdfDocument(upload["buffer"])  # still a PDF PDFium reads
         assert len(document) == 1
         document.close()
+
+
+def test_the_api_walk_stores_and_removes_a_made_up_key_with_the_chooser_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1817: the key routes (#1689) answer for real only with the AI chooser on, so the
+    walk asks where the key is with it off, turns it on, stores a made-up key, asks again,
+    removes it and puts the settings back as they were before the German walk."""
+    asked: list[tuple[str, str, object]] = []
+
+    class Request:
+        def fetch(self, url: str, method: str, **options: object) -> _Answer:
+            path = url.removeprefix("http://127.0.0.1:1")
+            asked.append((method, path, options.get("data")))
+            expected = 409 if url.endswith(("/cancel", "/save-as")) else 200
+            return _Answer(expected)
+
+    context = type("Context", (), {"request": Request()})()
+    monkeypatch.setattr(zap, "_check", lambda condition, message: None)
+    ids = zap.Ids("0123456789abcdef", "fedcba9876543210", "s-1", "a-1", "v-1")
+    zap._every_api_route(context, "http://127.0.0.1:1", ids)
+    key = "/api/v1/ai/key"
+    keyed = [i for i, (method, path, _) in enumerate(asked) if path == key]
+    assert [asked[i][0] for i in keyed] == ["GET", "GET", "POST", "GET", "DELETE"]
+    turned = [(i, data) for i, (method, path, data) in enumerate(asked)
+              if (method, path) == ("PUT", "/api/v1/settings")]  # fmt: skip
+    on = next(i for i, data in turned if isinstance(data, dict) and data.get("ai") is True)
+    back = next(i for i, data in turned if i > on)
+    assert keyed[0] < on < keyed[1]
+    assert keyed[-1] < back
+    assert asked[back][2] == {}  # the settings the walk read, as they were
+    stored = asked[keyed[2]][2]
+    assert stored == {"key": zap.MADE_UP_KEY}
+    assert not zap.MADE_UP_KEY.startswith("sk-")  # nothing that looks like a provider's key
+
+
+def test_the_scans_server_keeps_a_key_in_memory_and_asks_no_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1817: the scanned server stores the walk's made-up key in a store in memory, never
+    the system keychain (the conftest fails a test that reaches it), and has no decider, so
+    turning the chooser on can't ask a model."""
+    from fastapi.testclient import TestClient
+
+    from sci2audio.voices import download as download_module
+    from sci2audio.web import api, pages
+
+    # what `local_server` changes for the scan, put back after the test
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    # it imports tests/browser/conftest.py as `conftest`, the name pytest gave tests/conftest.py
+    monkeypatch.delitem(sys.modules, "conftest", raising=False)
+    for module in (download_module, api, pages):
+        monkeypatch.setattr(module, "download_plan", module.download_plan)
+    with zap.local_server(tmp_path) as (app, config, _):
+        state = app.state.sci2audio
+        assert state.decider is None
+        bearer = {"Authorization": f"Bearer {config.token}"}
+        client = TestClient(app, base_url=config.origin, headers=bearer)
+        settings = client.get("/api/v1/settings").json()["settings"]
+        assert client.put("/api/v1/settings", json={**settings, "ai": True}).status_code == 200
+        stored = client.post("/api/v1/ai/key", json={"key": zap.MADE_UP_KEY})
+        assert stored.status_code == 200, stored.text
+        assert stored.json()["stored"] is True
+        assert state.keys.get() == zap.MADE_UP_KEY
+        removed = client.delete("/api/v1/ai/key")
+        assert removed.status_code == 200, removed.text
+        assert removed.json()["stored"] is False
