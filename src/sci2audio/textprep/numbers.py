@@ -68,6 +68,8 @@ from sci2audio.textprep.notation import (
     english_ranges,
     exponent_words,
     fold,
+    glued_to_a_word,
+    outside_glued_runs,
     pick,
     ratios,
     roman_candidates,
@@ -573,6 +575,8 @@ def find_numbers(
             *_fractions(text),
         ]
     )
+    # a range glued to a word's full stop is left whole, for the citations step (#1807)
+    found = outside_glued_runs(found, glued_to_a_word(text, "en"))
     return pick([*found, *tildes_read_after(text, found, "en")])
 
 
