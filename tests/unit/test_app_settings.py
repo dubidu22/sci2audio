@@ -332,6 +332,10 @@ def test_the_plugin_switch_is_not_kept(tmp_path: Path) -> None:
         ("ai_model", "gpt"),
         ("ai_limit", 0.5),  # not kept, so never read from the file (#1650)
         ("output_folder", 3),
+        # longer than the API takes, so `GET /settings` could not show it (#1619)
+        pytest.param("language", "en" + "-abcdefgh" * 7, id="language-over-64"),
+        pytest.param("voice", "v" * 65, id="voice-over-64"),
+        pytest.param("output_folder", "/" + "f" * 4096, id="output-folder-over-4096"),
     ],
 )
 def test_a_wrong_typed_setting_gives_its_default_and_a_warning(

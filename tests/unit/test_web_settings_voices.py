@@ -16,6 +16,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from web_helpers import (
     app_and_config,
+    browser,
     make_config,
     offline,  # noqa: F401 - fixture
     program,
@@ -121,6 +122,28 @@ def test_a_broken_settings_file_is_reported_not_fatal(server: tuple[FastAPI, Any
 
 
 @pytest.mark.parametrize(
+    "kept",
+    [
+        pytest.param({"language": "en" + "-abcdefgh" * 7}, id="language-over-64"),
+        pytest.param({"voice": "v" * 65}, id="voice-over-64"),
+        pytest.param({"output_folder": "/" + "f" * 4096}, id="output-folder-over-4096"),
+    ],
+)
+def test_a_saved_value_too_long_for_the_api_is_left_out_not_a_500(
+    server: tuple[FastAPI, Any], kept: dict[str, str]
+) -> None:
+    """#1619: the file loaded, the model refused the value on the way out (500)."""
+    app, config = server
+    config.config_file.parent.mkdir(parents=True)
+    config.config_file.write_text(json.dumps({"version": 1, **kept}), encoding="utf-8")
+    response = program(app, config).get("/api/v1/settings")
+    assert response.status_code == 200, response.text
+    (key,) = kept
+    assert response.json()["settings"][key] in ("", None)
+    assert [w for w in response.json()["warnings"] if repr(key) in w]
+
+
+@pytest.mark.parametrize(
     "body",
     [
         {"speed": 3},
@@ -135,6 +158,9 @@ def test_a_broken_settings_file_is_reported_not_fatal(server: tuple[FastAPI, Any
         {"language": "English!"},
         {"output_folder": "relative"},
         {"output_folder": "/books\u0000/x"},
+        {"language": "en" + "-abcdefgh" * 7},  # 65 characters (#1619)
+        {"voice": "v" * 65},
+        {"output_folder": "/" + "f" * 4096},  # 4097 characters
         {"chapters": [1]},  # not a kept setting
         {"ai": 1},  # strict: only true or false
         {"ai": "on"},
@@ -210,6 +236,47 @@ def test_any_settings_body_is_saved_and_read_back_or_refused(tmp_path: Path, bod
         assert client.get("/api/v1/settings").json()["settings"] == response.json()
     else:
         assert not config.config_file.exists()
+
+
+# a settings file as a hand or another version may leave it: right values, wrong ones, and
+# texts on either side of the API's limits (#1619)
+LONG = st.integers(60, 70) | st.integers(4090, 4100)
+SETTINGS_FILE = st.fixed_dictionaries(
+    {},
+    optional={
+        "version": st.sampled_from([1, 2, None, True]),
+        "language": st.from_regex(r"\A[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,12}\Z")
+        | LONG.map(lambda n: "en" + "-ab" * (n // 3)),
+        "switched_off": st.lists(st.sampled_from([*map(str, Category), "nothing"]), max_size=20),
+        "voice": st.sampled_from(["", "af_heart", "dm_thorsten", "nobody"]) | LONG.map("v".__mul__),
+        "speed": st.floats(0.0, 3.0) | st.integers(-1, 3),
+        "letter_pace": st.sampled_from(["normal", "slower", "slowest", "fast"]),
+        "acronym_full_uses": st.integers(0, 6),
+        "acronym_scope": st.sampled_from(["chapter", "audiobook", "book"]),
+        "subtitles": st.booleans() | st.just("on"),
+        "output_folder": st.none()
+        | st.sampled_from(["", "/books", "books"])
+        | LONG.map(lambda n: "/" + "f" * (n - 1)),
+        "ai": st.booleans(),
+        "ai_model": st.sampled_from(["claude-opus-5-5", "claude-haiku-5-5", "gpt"])
+        | LONG.map("m".__mul__),
+        "other": JSON,
+    },
+)
+
+
+@settings(suppress_health_check=[HealthCheck.function_scoped_fixture], deadline=None)
+@given(data=SETTINGS_FILE | JSON)
+def test_every_settings_file_the_reader_takes_is_shown(
+    server: tuple[FastAPI, Any], data: Any
+) -> None:
+    """#1619: `GET /settings` and the Settings page answer for whatever the file holds."""
+    app, config = server
+    config.config_file.parent.mkdir(parents=True, exist_ok=True)
+    config.config_file.write_text(json.dumps(data), encoding="utf-8")
+    response = program(app, config).get("/api/v1/settings")
+    assert response.status_code == 200, response.text
+    assert browser(app, config).get("/settings").status_code == 200
 
 
 # --- voices -----------------------------------------------------------------------------
