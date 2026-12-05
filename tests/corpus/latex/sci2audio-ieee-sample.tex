@@ -1,0 +1,187 @@
+% Written for the sci2audio test corpus (#799); no third-party text.
+% Released under CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+% Typeset with Tectonic 0.17.0 (its bundle fetched on first use):
+%   SOURCE_DATE_EPOCH=1796428800 tectonic sci2audio-ieee-sample.tex
+% The class is IEEEtran (LPPL-1.3c) from the TeX bundle; the fonts are Libertinus
+% Serif, Sans and Math (OFL-1.1), so no Times clone or GUST font is embedded.
+\documentclass[conference]{IEEEtran}
+\usepackage{fontspec}
+\usepackage{unicode-math}
+\setmainfont{LibertinusSerif}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]
+\setsansfont{LibertinusSans}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic]
+\setmathfont{LibertinusMath-Regular.otf}
+\usepackage{url}
+% No word is split at a line end: the sample is about headings, and the corpus already
+% holds hundreds of line-end hyphens with their hand-checked readings.
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\special{pdf:docinfo <</Title (Hearing the Outline: Numbered Headings in Spoken Papers)
+  /Author (The sci2audio project)>>}
+
+
+\begin{document}
+
+\title{Hearing the Outline: Numbered Headings\\in Spoken Papers}
+
+\author{\IEEEauthorblockN{The sci2audio project}
+\IEEEauthorblockA{A made-up sample paper written for the sci2audio tests\\
+Released under CC0 1.0}}
+
+\maketitle
+
+\begin{abstract}
+A listener cannot glance back at a page. When a paper is read aloud, its headings are the only map the listener has, and their numbers tell how deep each part sits. This note describes how a reading program can keep that map intact for papers in the IEEE style, where sections carry Roman numerals, subsections carry capital letters and the parts below them carry a number with a closing parenthesis. We describe the three levels, a simple rule that tells them apart from lists, and a way to estimate how long a spoken paper takes. Everything in this note was written for the sci2audio tests; it reports no real study.
+\end{abstract}
+
+\begin{IEEEkeywords}
+audiobooks, accessibility, document structure, headings, speech synthesis
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Many people would rather listen to a paper than read it on a screen. They listen while they walk to work, while they cook or while their eyes rest after a long day. Some cannot read a screen for long at all, and for them a spoken paper is the only way in. A paper read aloud keeps every sentence, but it loses the page: the listener hears no bold type, no indentation and no white space around a heading.
+
+What remains is the order of the words and the numbers printed before the headings. A heading such as \emph{II.~Method} followed by \emph{A.~Setup} tells a reader at once that the setup belongs to the method. A program that reads the paper aloud has to find these numbers, decide which ones really number a heading and pass the depth of each heading on to the audio file, where it becomes a chapter mark.\footnote{An audiobook player shows chapter marks as a list the listener can jump through, much like the bookmarks of a PDF viewer.}
+
+Getting this wrong costs the listener more than it costs a reader. A reader who meets a stray heading in the middle of a list sees at once that it is a list and reads on. A listener who jumps to the next chapter and lands in the middle of a list has lost the thread, and has to find the way back by ear, one chapter at a time.
+
+This note looks at one numbering style in detail, the one used by many engineering conferences. Section~\ref{sec:background} describes the style and why it is easy to misread. Section~\ref{sec:method} gives the rule a reading program can follow. Section~\ref{sec:results} works through an example, and Section~\ref{sec:discussion} names what the rule cannot do. Section~\ref{sec:conclusion} sums up.
+
+\section{Background}
+\label{sec:background}
+
+\subsection{Three Levels of Numbers}
+
+In the IEEE style a section is numbered with a Roman numeral and a full stop, as in \emph{III.~Method}. A subsection is numbered with a capital letter and a full stop, and the letters start again at \emph{A} in each section. A part below a subsection is numbered with an Arabic number and a closing parenthesis, and its title runs into the first line of its paragraph, ending in a colon. The style guide of the society describes these levels and how they are set~\cite{ieee-style}.
+
+Table~\ref{tab:styles} compares this style with two others a reading program meets often. Each style marks the depth of a heading in its own way, and only the first one mixes three kinds of numbers.
+
+\begin{table}[t]
+\caption{Heading Numbers in Three Common Styles}
+\label{tab:styles}
+\centering
+\begin{tabular}{llll}
+\hline
+Style & Level 1 & Level 2 & Level 3\\
+\hline
+IEEE & IV. & B. & 2)\\
+Decimal & 4 & 4.2 & 4.2.2\\
+Unnumbered & bold & italic & run-in\\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Why the Numbers Are Easy to Misread}
+
+Roman numerals are written with ordinary capital letters. The heading \emph{I.~Introduction} starts with the same letter as a subsection that might be numbered \emph{I.} under a section with many parts. A list item numbered with a closing parenthesis looks like a part heading as well. A program that reads every capital letter with a full stop as a heading number will cut the paper into far too many pieces.
+
+The style also sets its headings in small capitals or in italics rather than in a larger size. A rule that looks only for large type finds none of them, so the numbers have to carry most of the weight. Small capitals bring a problem of their own: a program that copies the text off the page may see the small letters as capitals, and a heading such as \emph{Results} may come out as a word in capitals that a voice spells out letter by letter.
+
+\subsection{Headings in Other Formats}
+
+Not every paper comes as a printed page. An electronic book marks its headings in its markup, and a plain text note marks them with signs at the start of a line. In both cases the depth of a heading is written down in the file itself, and a reading program needs no guessing to find it. The printed page is the hard case, because the depth is shown only by the type and by the numbers, and a reading program has to work it out again from what it sees. Where the same paper comes in more than one of these formats, a reading program can use the easier one as a check on the harder one.
+
+\section{Method}
+\label{sec:method}
+
+\subsection{Reading the Numbers in Order}
+
+The rule we describe reads the numbers in the order a listener would hear them. A Roman numeral counts as a section number only when the numerals of the whole paper count up from one without a gap and without a repeat. A capital letter with a full stop counts as a subsection number inside such a paper, unless it is the next Roman numeral in the count.
+
+\subsubsection{Section Numbers}
+The count is what makes a Roman numeral safe to trust. A single \emph{I.} could be a letter or a numeral, but a run of numerals from one to six, each standing over its own stretch of text, is very unlikely to be anything but the sections of the paper.
+
+\subsubsection{Parts Below a Subsection}
+A number with a closing parenthesis counts as a heading only after a lettered subsection in the same section, and only when it is set like the other headings of its level. In front of the first letter of a section it stays a list item, because the style never puts such a part directly under a section.
+
+\subsubsection{Headings That Run Into the Text}
+A part heading ends in a colon and runs into its paragraph. The rule takes the words up to the colon as the heading and leaves the rest of the line to the paragraph, so the listener hears the title of the part, then a short pause, then the text.
+
+\subsection{Telling Headings From Lists}
+
+Lists are the main source of mistakes. A list in this style may number its items with Arabic numbers and a closing parenthesis, exactly like the parts below a subsection. The rule tells the two apart by what stands before them and by how they are set. A part heading stands under a lettered subsection and is set in italics like its neighbours; a list item stands anywhere and is set like the running text around it.
+
+A second check looks at the text after the number. A part heading is short and ends in a colon, while a list item is often a whole sentence. The rule does not rely on this check alone, because some authors write long part headings, but it settles the cases in which the type gives no answer.
+
+\subsection{Estimating the Listening Time}
+
+A listener likes to know how long a paper will take before pressing play. If a paper has $w$ spoken words, a voice speaks at $r$ words per minute and each of $h$ headings is followed by a pause of $t_{\mathrm{pause}}$ minutes, the listening time in minutes is
+\begin{equation}
+T = \frac{w}{r} + h\,t_{\mathrm{pause}}.
+\label{eq:time}
+\end{equation}
+The pause matters more than one might think: it is the moment in which the listener notices that a new part has begun. A pause that is too short runs the heading into the text, and one that is too long sounds like the end of the recording.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{A Worked Example}
+
+Take a paper of six thousand spoken words with twenty headings, read at one hundred and fifty words per minute with a pause of one twentieth of a minute after each heading. By \eqref{eq:time} it takes forty minutes of speech and one minute of pauses, so the whole paper lasts forty one minutes. The pauses add less than three percent to the length, yet they mark every boundary the printed page marks with white space.
+
+A paper with many short parts changes the picture only a little. With sixty headings instead of twenty, the pauses add three minutes rather than one, and the listener gains a chapter mark for every part of the paper.
+
+\subsection{What the Listener Hears}
+
+With the rule in place, the chapter list of the audio file repeats the outline of the paper. The listener sees \emph{III.~Method} with its three subsections below it, and the three parts of the first subsection one step further in. Without the rule, the same list would show every numbered list item as a chapter of its own, and the depth of the parts would be lost.
+
+\subsubsection{Numerals Found}
+Every Roman numeral of the example is found, because the six sections count up from one without a gap. The numeral is kept as printed, so the chapter list shows the same numbers the paper prints.
+
+\subsubsection{Parts Found}
+The parts below the subsections are found as well, each one level deeper than its letter. A numbered list inside a paragraph is left alone, because no lettered subsection stands before it in its section.
+
+\subsection{What the Listener Does Not Hear}
+
+The rule leaves out nothing that the page prints as text. The running heads, the page numbers and the notes at the foot of a page are handled by other steps of the reading program, which decide where a note is read and which lines are not read at all. The headings are only one part of the work, but they are the part a listener uses to find the way.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Limits of the Rule}
+
+The rule trusts the printed numbers. A paper that skips a section number, or numbers its appendices with Roman numerals of their own, breaks the count, and the rule then falls back to reading the headings by their type alone. A paper written in two styles at once, such as a thesis that quotes a conference paper, may confuse it as well.
+
+\subsection{Faithful Reading}
+
+A reading program should never rewrite what the author wrote. The rule changes no word of the paper: it only decides which lines are headings and how deep they sit. The words of each heading are spoken exactly as printed, numbers included, so a listener can still say \emph{Section~IV} to a colleague and be understood. Guidelines for accessible content ask for the same thing in other words: the structure a reader sees must be there for every reader~\cite{wcag}.
+
+\subsection{Further Work}
+
+Two questions remain open. The first is how a voice should speak a Roman numeral: as a number, as letters, or as the word section followed by a number. The second is how long the pause after a heading should be for a listener who knows the paper well and only wants to find one part again. Both are questions for listeners rather than for the rule.
+
+\subsection{Other Numbering Styles}
+
+Some engineering papers mix the styles of Table~\ref{tab:styles}. A paper may number its sections in Roman numerals but its subsections in Arabic numbers, or leave the parts below its subsections without any number at all. The rule handles the first case as long as the Roman count holds, because it reads each kind of number on its own. The second case gives the rule nothing to count, and the parts are found only when they are set in a type of their own.
+
+Theses and books bring a different difficulty. They are long, they number their chapters again in each part, and they often put a table of contents in front that repeats every heading with a page number. A listener does not want to hear that table read aloud, since the chapter list of the audio file already does its job. Telling such a table apart from the text is a task for another step of the program, and we leave it out of this note.
+
+\subsection{Testing the Rule}
+
+A rule like this one is easy to state and easy to get wrong. We test it in two ways. Small pages made up for each case check every part of the rule on its own: a numeral that breaks the count, a letter that looks like a numeral, a list in front of the first letter of a section. A set of real papers then checks that the parts work together on pages that nobody made up for the test. This paper is meant to be one of them, which is why it uses every level of the style at least once and puts a footnote, a table and an equation where a reading program has to step around them.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Numbered headings are the outline a listener hears. In the IEEE style the outline uses three kinds of numbers, and a reading program can keep all three apart by reading them in order and by checking what stands before each one. The result is an audio file whose chapter list matches the paper, which is what a listener needs to find a part again. We hope this sample helps to test exactly that~\cite{sci2audio}.
+
+The same care applies to every other part of a paper that the page shows by its looks alone: the notes at the foot of a page, the captions over tables and the numbers beside equations. Each of them needs a rule of its own, and each rule needs real pages to be tested on.
+
+\section*{Acknowledgment}
+
+This paper was written for the sci2audio test corpus. It describes no real study, and every number in it is an example.
+
+\begin{thebibliography}{1}
+
+\bibitem{ieee-style}
+IEEE Periodicals, \emph{IEEE Editorial Style Manual for Authors}. Piscataway, NJ, USA: IEEE, 2023.
+
+\bibitem{wcag}
+World Wide Web Consortium, ``Web Content Accessibility Guidelines (WCAG) 2.1,'' W3C Recommendation, Jun. 2018.
+
+\bibitem{sci2audio}
+The sci2audio project, ``sci2audio: turning scientific texts into faithful audiobooks,'' 2026. [Online]. Available: \url{https://github.com/dubidu22/sci2audio}
+
+\end{thebibliography}
+
+\end{document}
