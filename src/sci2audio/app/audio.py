@@ -143,6 +143,10 @@ COVER_NAMES = ("cover.jpg", "cover.png")  # the cover in the working folder (D-3
 # before any speech (#134)
 CONVERTED_COVERS = (".gif", ".webp")
 CONVERTING_COVER = ".cover.png.partial"
+# each cover run decodes one frame of at most `MAX_COVER_PIXELS`, well under a second; a
+# slow laptop's first ffmpeg start under a virus scanner can take seconds, and a run past
+# this limit counts as a damaged cover (#1400)
+COVER_SECONDS = 15.0
 ESTIMATE_MIN_CHARACTERS = 1000  # measured before the first estimate (D-159, D-382)
 WARM_UP_CALLS = 4  # the voice's first calls are slower; they are not measured (D-381)
 FAILURES_IN_A_ROW = 5  # the voice is taken as broken after this many (D-162)
@@ -385,7 +389,9 @@ def usable_cover(cover: Path | None, exe: Path) -> Path | None:
     if cover.suffix in CONVERTED_COVERS:
         return _converted_cover(cover, exe)
     try:
-        Ffmpeg(exe).run([*LOCAL_ONLY, "-i", str(cover), "-frames:v", "1", "-f", "null", "-"])
+        Ffmpeg(exe, timeout=COVER_SECONDS).run(
+            [*LOCAL_ONLY, "-i", str(cover), "-frames:v", "1", "-f", "null", "-"]
+        )
     except (FfmpegError, OSError):
         with contextlib.suppress(OSError):
             cover.unlink(missing_ok=True)
@@ -403,7 +409,7 @@ def _converted_cover(picture: Path, exe: Path) -> Path | None:
     target = picture.with_name("cover.png")
     partial = picture.with_name(CONVERTING_COVER)
     try:
-        Ffmpeg(exe).run(
+        Ffmpeg(exe, timeout=COVER_SECONDS).run(
             [
                 *LOCAL_ONLY,
                 "-i",

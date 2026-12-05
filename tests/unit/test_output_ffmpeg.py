@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import itertools
 import subprocess
+import time
 from dataclasses import replace
 from pathlib import Path
 
@@ -26,7 +27,13 @@ from output_helpers import (
 )
 
 from sci2audio.output import AI_LABEL, OutputSettings, read_readalong, write_audiobook
-from sci2audio.output.ffmpeg import LOCAL_ONLY, Ffmpeg, FfmpegError, find_ffmpeg
+from sci2audio.output.ffmpeg import (
+    LOCAL_ONLY,
+    Ffmpeg,
+    FfmpegError,
+    FfmpegTimeoutError,
+    find_ffmpeg,
+)
 from sci2audio.output.timeline import plan_timeline
 
 
@@ -160,6 +167,28 @@ def test_ffmpeg_refuses_a_network_address(tmp_path: Path) -> None:
         Ffmpeg(find_ffmpeg()).run(
             [*LOCAL_ONLY, "-i", "http://127.0.0.1:9/a.wav", "-f", "null", "-"]
         )
+
+
+@pytest.mark.timeout(30)  # without the limit this run never ends
+def test_a_run_over_its_time_limit_is_stopped(tmp_path: Path) -> None:
+    """A cover check that hangs must not block the job before the first chunk (#1400)."""
+    started = time.monotonic()
+    with pytest.raises(FfmpegTimeoutError, match=r"within 0\.5 s") as raised:
+        Ffmpeg(find_ffmpeg(), timeout=0.5).run(
+            ["-f", "lavfi", "-i", "anullsrc=r=8000", "-f", "null", "-"]
+        )
+    assert time.monotonic() - started < 10
+    assert isinstance(raised.value, FfmpegError)  # every `except FfmpegError` handles it
+    assert raised.value.returncode == -1
+    assert raised.value.seconds == 0.5
+
+
+def test_a_run_within_its_time_limit_returns(cover: Path) -> None:
+    printed = Ffmpeg(find_ffmpeg(), timeout=15).run(
+        [*LOCAL_ONLY, "-i", str(cover), "-frames:v", "1", "-f", "null", "-"]
+    )
+    assert printed == ""
+    assert Ffmpeg(find_ffmpeg()).timeout is None  # no limit unless a caller sets one
 
 
 def test_percent_signs_in_names_are_taken_literally(tmp_path: Path) -> None:

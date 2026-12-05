@@ -22,6 +22,7 @@ from sci2audio.app import audio as audio_module
 from sci2audio.app import files as files_module
 from sci2audio.extraction import Cover
 from sci2audio.output import OutputSettings, find_ffmpeg
+from sci2audio.output.ffmpeg import Ffmpeg, FfmpegTimeoutError
 
 CORPUS = Path(__file__).resolve().parents[1] / "corpus"
 TIME_MACHINE = CORPUS / "epub" / "wells-the-time-machine.epub"
@@ -360,3 +361,39 @@ def test_a_converted_cover_over_the_size_limit_is_dropped(
     monkeypatch.setattr(audio_module, "MAX_COVER", size)
     (tmp_path / "cover.webp").write_bytes(WEBP_LOSSLESS)
     assert audio_module.usable_cover(tmp_path / "cover.webp", find_ffmpeg()) == converted
+
+
+def _hanging(limits: list[float | None]):  # type: ignore[no-untyped-def]
+    """`Ffmpeg.run` as if ffmpeg had hung until its time limit; a conversion has started
+    its partial PNG by then."""
+
+    def run(self: Ffmpeg, args, feed=()):  # type: ignore[no-untyped-def]
+        limits.append(self.timeout)
+        if "-y" in args:
+            Path(args[-1]).write_bytes(b"\x89PNG\r\n\x1a\n half")
+        raise FfmpegTimeoutError(self.timeout or 0.0)
+
+    return run
+
+
+def test_a_cover_check_over_its_time_limit_gives_no_cover(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A cover over the limit counts as a damaged one: no cover, the job goes on (#1400)."""
+    limits: list[float | None] = []
+    monkeypatch.setattr(Ffmpeg, "run", _hanging(limits))
+    (tmp_path / "cover.jpg").write_bytes(cover_jpeg())
+    assert audio_module.usable_cover(tmp_path / "cover.jpg", find_ffmpeg()) is None
+    assert list(tmp_path.iterdir()) == []
+    assert limits == [audio_module.COVER_SECONDS]
+
+
+def test_a_conversion_over_its_time_limit_leaves_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    limits: list[float | None] = []
+    monkeypatch.setattr(Ffmpeg, "run", _hanging(limits))
+    (tmp_path / "cover.gif").write_bytes(real_gif(8, 6, [0]))
+    assert audio_module.usable_cover(tmp_path / "cover.gif", find_ffmpeg()) is None
+    assert list(tmp_path.iterdir()) == []  # no GIF, no partial PNG, no cover.png
+    assert limits == [audio_module.COVER_SECONDS]
