@@ -1329,6 +1329,8 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     # from the last one back: "am 3. 3. Mai" is "am 3. dritter Mai" after the first run, whose
     # first "3." a second run reads "dritten", so the second ordinal's words decide it (#592)
     read_at: dict[int, str] = {}
+    # where the digits of each ordinal read start: its place in `found` and its number
+    placed_at: dict[int, tuple[int, int]] = {}
     for match in reversed(list(_ordinal().finditer(text))):
         n = int(match["n"])
         if not 0 < n <= MAX_ORDINAL:
@@ -1356,12 +1358,16 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         if previous is not None and previous["word"] in _MONTH_FORMS:
             continue  # "März 2019. Auflage": a date's year (read from "12.03.2019. Auflage")
         following = _NEXT_WORD.match(text, match.end())
+        ahead = None  # where the digits of an ordinal read right after this one start
         if following is not None:
             noun, noun_dot = following["word"], bool(following["dot"])
         else:
             # "am 3. < 1" is "am 3. kleiner als 1" after the first run, whose "3." a second
             # run reads "dritten"; a sign the statistics step leaves is no word (#970)
-            said = after.word(text, match.end()) or _ordinal_ahead(text, match.end(), read_at)
+            said = after.word(text, match.end())
+            if said is None:
+                ahead = _ordinal_ahead(text, match.end(), read_at)
+                said = None if ahead is None else read_at[ahead]
             if said is None:
                 continue
             noun, noun_dot = said, False
@@ -1377,7 +1383,7 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             # run, as "Kapitel XIV. Kap. 3" is; where the abbreviations step leaves "Kap."
             # ("Kap. drei") it is the same label on both runs alike (#1082)
             continue
-        ending = _ending(text, match.start(), day=month)
+        ending = set_by_word = _ending(text, match.start(), day=month)
         if (
             ending is None
             and not _after_preposition(text, match.start())
@@ -1394,16 +1400,30 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             continue
         words = ordinal(n, ending)
         read_at[match.start("n")] = words
+        placed_at[match.start("n")] = (len(found), n)
         found.append(
             Candidate(*match.span(), words, f'ordinal "{match.group()}" read as "{words}"')
         )
+        if ahead is not None and set_by_word is not None:
+            # "am 3. 4. Mai": the word before the first ordinal sets the case of both, so the
+            # second shares its ending ("am dritten vierten Mai", not "vierter", #1374)
+            place, second = placed_at[ahead]
+            read = found[place]
+            said = ordinal(second, set_by_word)
+            read_at[ahead] = said
+            printed = text[read.start : read.end]
+            found[place] = Candidate(
+                read.start, read.end, said, f'ordinal "{printed}" read as "{said}"'
+            )
     return found[::-1]
 
 
-def _ordinal_ahead(text: str, end: int, read_at: dict[int, str]) -> str | None:
-    """The words of the ordinal read right after `end`, past white space, or None."""
+def _ordinal_ahead(text: str, end: int, read_at: Container[int]) -> int | None:
+    """Where the digits of the ordinal read right after `end`, past white space, start."""
     digit = _DIGIT_AHEAD.match(text, end)
-    return read_at.get(digit.end()) if digit is not None and digit.end() > end else None
+    if digit is not None and digit.end() > end and digit.end() in read_at:
+        return digit.end()
+    return None
 
 
 # --- N-de-7 fractions, N-de-8 ratios and times ----------------------------------------------

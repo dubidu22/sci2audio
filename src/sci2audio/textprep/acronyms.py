@@ -44,7 +44,9 @@ printed. The long form is said as the other inline steps read it at the definiti
 run wrote and no bracket: it proposes nothing (D-577). A maths letter in it is said as the
 characters step reads it where the use stands, so a letter slanted after its number at the
 definition is plain at a use after no number (#1772) and slanted at a use right after one
-(#1785). Only a capital the long form has from
+(#1785). A plain letter that is the long form's first word, no unit at the definition, is
+written slanted at a use right after a number or after "per", where a second run would read
+it plain as a unit (#1795). Only a capital the long form has from
 the start of its sentence is said small inside a sentence, and a use that starts a sentence
 is said with a capital, so the cutter still finds the sentence there.
 """
@@ -58,6 +60,7 @@ from functools import cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
 from sci2audio.textprep.characters import maths_letters_plain
+from sci2audio.textprep.notation import italic
 from sci2audio.textprep.readings import (
     BlockView,
     Reading,
@@ -711,6 +714,7 @@ def _found(
                 # the cutter takes a small letter after a full stop for no sentence's start
                 if start in starts:
                     said = said[:1].upper() + said[1:]
+            said = _slanted_in_place(text, start, end, said, language)
             reason = f'"{use.group()}" is said in full, as the paper defines it: "{long}"'
             edits.append(_replace(index, start, end, said, reason))
             taken.append((start, end))
@@ -852,6 +856,20 @@ def _plain_in_place(text: str, start: int, end: int, said: str, language: str) -
         return said
     written = text[:start] + said + text[end:]
     return maths_letters_plain(written, language)[start : start + len(said)]
+
+
+def _slanted_in_place(text: str, start: int, end: int, said: str, language: str) -> str:
+    """`said`, written over `text` from `start` to `end`, with a plain letter that is its
+    first word slanted where the characters step keeps it slanted there: right after a
+    number or after "per", where a second run reads the plain letter as a unit (#1795)."""
+    letter = said[:1]
+    if not (letter.isascii() and letter.isalpha()) or said[1:2].isalnum():
+        return said
+    slanted = italic(letter) + said[1:]
+    written = text[:start] + slanted + text[end:]
+    if maths_letters_plain(written, language)[start] == letter:
+        return said
+    return slanted
 
 
 def _article(long: str) -> str | None:

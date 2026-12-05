@@ -4781,7 +4781,7 @@ expected = [
 id = "de-an-ordinal-before-a-second-ordinal"
 audit = 0
 issue = 592
-goal = "An ordinal before a second ordinal the numbers step reads takes the second one's first word as its next word, as a second run sees it, as an ordinal before a date does (#1082): 'am 3. 3. Mai' is 'am dritten dritter Mai' on both runs, also with a line break between the two numbers, before a year and in a heading; the first number's ending comes from the word before it as before ('der', 'das'). Where the first number has no word that sets its ending it stays ('Es waren 3. 3. Mai'), and so does a number before two ordinals ('am 3. 3. 3. Mai', whose middle '3.' has no word before it). Real ordinals read as before (#592)."
+goal = "An ordinal before a second ordinal the numbers step reads takes the second one's first word as its next word, as a second run sees it, as an ordinal before a date does (#1082), and the second ordinal takes the ending the word before the first one sets for it (#1374): 'am 3. 4. Mai' is 'am dritten vierten Mai' on both runs, also after 'im', 'zum', 'vom', 'an der', 'der' and 'das', with a line break between the two numbers, before a year and in a heading. Where the first number has no word that sets its ending it stays, and the second keeps its own reading ('Es waren 3. 3. Mai', 'in 3. 4. Auflage', 'Kapitel 3. 4. Mai', 'Fußnote 1. 3. Mai'), and so does a number before two ordinals ('am 3. 3. 3. Mai', whose middle '3.' has no word before it). Real ordinals read as before (#592)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "am 3. 3. Mai" },
@@ -4793,17 +4793,41 @@ blocks = [
     { kind = "paragraph", text = "Es waren 3. 3. Mai" },
     { kind = "paragraph", text = "am 3. 3. 3. Mai" },
     { kind = "paragraph", text = "am 3. Mai und das 98. Jahr" },
+    { kind = "paragraph", text = "am 3. 4. Mai" },
+    { kind = "paragraph", text = "das 3. 4. Kapitel" },
+    { kind = "paragraph", text = "zum 3. 4. Mal" },
+    { kind = "paragraph", text = "im 3. 4. Kapitel" },
+    { kind = "paragraph", text = "an der 3. 4. Stelle" },
+    { kind = "paragraph", text = "vom 3. 4. Mai" },
+    { kind = "paragraph", text = "der 3. 4. Mai" },
+    { kind = "paragraph", text = "am 3.\n4. Mai" },
+    { kind = "paragraph", text = "in 3. 4. Auflage" },
+    { kind = "paragraph", text = "Fußnote 1. 3. Mai" },
+    { kind = "paragraph", text = "Kapitel 3. 4. Mai" },
+    { kind = "paragraph", text = "die 3. 4. Auflage" },
 ]
 expected = [
-    "am dritten dritter Mai",
-    "der achtundneunzigste dreißigstes Jahr",
-    "das tausendneunhundertachtundneunzigste dritter Mai",
-    "am dritten dritter Mai 2019",
-    "am dritten dritter Mai",
-    "am dritten dritter Mai",
+    "am dritten dritten Mai",
+    "der achtundneunzigste dreißigste Jahr",
+    "das tausendneunhundertachtundneunzigste dritte Mai",
+    "am dritten dritten Mai 2019",
+    "am dritten dritten Mai",
+    "am dritten dritten Mai",
     "Es waren 3. dritter Mai",
     "am 3. 3. dritter Mai",
     "am dritten Mai und das achtundneunzigste Jahr",
+    "am dritten vierten Mai",
+    "das dritte vierte Kapitel",
+    "zum dritten vierten Mal",
+    "im dritten vierten Kapitel",
+    "an der dritten vierten Stelle",
+    "vom dritten vierten Mai",
+    "der dritte vierte Mai",
+    "am dritten vierten Mai",
+    "in 3. vierte Auflage",
+    "Fußnote 1. dritter Mai",
+    "Kapitel 3. vierter Mai",
+    "die dritte vierte Auflage",
 ]
 
 [[case]]
@@ -5688,4 +5712,25 @@ expected = [
     "zwischen 19 hundert 90 und 19 hundert 95 gab es das",
     "Die dritte Auflage 19 hundert 85) liegt vor.",
     "seit 1998 x hier",
+]
+
+[[case]]
+id = "de-numbers-a-four-digit-number-before-a-unit-and-in-a-range"
+audit = 0
+issue = 1349
+goal = "Eine vierstellige Zahl vor einer Einheit bleibt wie gedruckt, also eine Anzahl, auch vor einer Einheit, deren Lesung kein Plural ist ('1987 kWh'); nach einem Jahreswort wird sie als Jahr gelesen. Ein Bereich liest beide Enden gleich (Zwilling der englischen Regel, #1349, #1676)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Jeder Haushalt verbrauchte 1987 kWh." },
+    { kind = "paragraph", text = "Jeder Haushalt verbrauchte 2019 kWh." },
+    { kind = "paragraph", text = "Im Jahr 1987 kWh." },
+    { kind = "paragraph", text = "Sie nutzten 2019–2020 kg." },
+    { kind = "paragraph", text = "Es waren 1234–1250 Teilnehmer." },
+]
+expected = [
+    "Jeder Haushalt verbrauchte 1987 Kilowattstunden.",
+    "Jeder Haushalt verbrauchte 2019 Kilowattstunden.",
+    "Im Jahr 19 hundert 87 Kilowattstunden.",
+    "Sie nutzten 2019 bis 2020 Kilogramm.",
+    "Es waren 1234 bis 1250 Teilnehmer.",
 ]

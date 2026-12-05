@@ -11,13 +11,14 @@ quotes the printed text.
 - N2 (D-183): ranges read "to": "3–5", "1.2–3.4", "2010–15", and "18-25" with a hyphen
   between plain numbers only.
 - N3 (D-182): misaki reads every bare four-digit number as a year; one that the context
-  marks as a count gets a thousands comma ("1234 participants" → "1,234"), a unit the units
-  step reads with a plural word too ("2019 kg" → "2,019 kilograms", #563), and so does one
-  before "=" or "equals" unless it is year-like (#844), and one before "×", the word "times"
-  or an "x" the units step reads "times" (glued, spaced, capital, before a digit; #844, #870);
-  a year-like one there too ("2,019 times", "2,019 times 3"), unless a number of three or more
-  digits follows (a size, "1920x1080", #870) or a word before makes it a year ("in 2019
-  times", #871).
+  marks as a count gets a thousands comma ("1234 participants" → "1,234"), before any unit
+  the units step reads too ("2019 kg" → "2,019 kilograms", #563; "2019 kWh", #1349), and so
+  does one before "=" or "equals" unless it is year-like (#844), and one before "×", the word
+  "times" or an "x" the units step reads "times" (glued, spaced, capital, before a digit;
+  #844, #870); a year-like one there too ("2,019 times", "2,019 times 3"), unless a number of
+  three or more digits follows (a size, "1920x1080", #870) or a word before makes it a year
+  ("in 2019 times", #871). A range of them is judged as one number, both ends alike ("2,019
+  to 2,020 kilograms", "In 2019 to 2020 patients", #1349).
 - N4 (D-184): trailing zeros kept ("2.50" → "2 point 5 0"); misaki drops them.
 - N5, N6 (D-187): powers: "10⁶", "10^-4", "× 10−4", "x²", and "(I − P)⁻¹" (#589). An
   exponent whose raise only its run shows (a `sup` tag, or set small and raised:
@@ -900,39 +901,68 @@ def _counts(
     """The four-digit numbers read as counts. A year-like number that only the word before
     it decides (`_counted`) is put in `spots`, where one is given, with whether the rule
     counts it; `forced` says for such a number whether it is a count, whatever the rule
-    says (#1654)."""
+    says (#1654).
+
+    A range of them is judged as one number and its ends read alike (#1349): "2019–2020 kg"
+    is no year at one end and a count at the other. It raises no doubt, since a choice for
+    one end would split it."""
     found = []
     removed = Removed(text, "en")
-    for match in _FOUR_DIGITS.finditer(text):
-        number = match.group()
-        value = int(number)
-        if value % 100 == 0:
+    for run in _ranged(text):
+        last = run[-1]
+        if len(run) == 1 and int(last.group()) % 100 == 0:
             continue  # "1000", "1200": read right as a year and as a number
-        before = text_before(text, match.start())
-        # what follows is judged past the citations and links removed after the number, as a
-        # second run sees it: "1234 [12] × 5" is "1234 × 5" then (#1735)
-        seen = removed.seen_after(match.end())
-        if _size_by(seen, match.end()):
-            continue  # "1920x1080", "1024X768": a size, its digits read as printed (#1037)
-        x_after = _X_AFTER.match(seen, match.end())
-        times_x = x_after is not None and x_read_after(seen, match.end(), "en")
-        if x_after is not None and not x_after.group().startswith(" ") and not times_x:
-            continue  # "1234xy": no "times", so no number the voice reads apart
-        counted, unsure = True, False
-        if not _AFTER_OPERATOR.search(before):
-            counted, unsure = _counted_before_sign(
-                seen, match.end(), before, value, x_after if times_x else None
-            )
-        if unsure:
+        judged = _judged(removed, text_before(text, run[0].start()), last)
+        if judged is None:
+            continue
+        counted, unsure = judged
+        if unsure and len(run) == 1:
             if spots is not None:
-                spots[match.span()] = counted
+                spots[last.span()] = counted
             if forced is not None:
-                counted = forced.get(match.span(), counted)
+                counted = forced.get(last.span(), counted)
         if not counted:
             continue
-        words = f"{number[0]},{number[1:]}"
-        found.append(Candidate(*match.span(), words, f'"{number}" read as a number, not a year'))
+        for match in run:
+            number = match.group()
+            if int(number) % 100 == 0:
+                continue  # a range's "1900": read right either way, as on its own
+            words = f"{number[0]},{number[1:]}"
+            reason = f'"{number}" read as a number, not a year'
+            found.append(Candidate(*match.span(), words, reason))
     return found
+
+
+def _ranged(text: str) -> list[list[re.Match[str]]]:
+    """The four-digit numbers in runs: those joined by a dash N2 reads "to" share a run, so
+    a second run, seeing "to" between them, reads them as the first one does."""
+    joins = {(c.start, c.end) for c in english_ranges(text)}
+    runs: list[list[re.Match[str]]] = []
+    for match in _FOUR_DIGITS.finditer(text):
+        if runs and (runs[-1][-1].end(), match.start()) in joins:
+            runs[-1].append(match)
+        else:
+            runs.append([match])
+    return runs
+
+
+def _judged(removed: Removed, before: str, match: re.Match[str]) -> tuple[bool, bool] | None:
+    """Whether the four-digit number of `match`, after `before`, is a count, and whether
+    that is unsure; None where it is no number the voice reads apart."""
+    # what follows is judged past the citations and links removed after the number, as a
+    # second run sees it: "1234 [12] × 5" is "1234 × 5" then (#1735)
+    seen = removed.seen_after(match.end())
+    if _size_by(seen, match.end()):
+        return None  # "1920x1080", "1024X768": a size, its digits read as printed (#1037)
+    x_after = _X_AFTER.match(seen, match.end())
+    times_x = x_after is not None and x_read_after(seen, match.end(), "en")
+    if x_after is not None and not x_after.group().startswith(" ") and not times_x:
+        return None  # "1234xy": no "times", so no number the voice reads apart
+    if _AFTER_OPERATOR.search(before):
+        return True, False
+    return _counted_before_sign(
+        seen, match.end(), before, int(match.group()), x_after if times_x else None
+    )
 
 
 def _size_by(text: str, end: int) -> bool:
@@ -1000,13 +1030,12 @@ def _unit_after(text: str, end: int) -> Reading | None:
 def _counted(text: str, end: int, before: str, value: int) -> tuple[bool, bool]:
     """Whether a plural word follows and no word before makes the number a year, and whether
     that is unsure: a year-like number before a plural, with no year word before it, may be
-    either, and only a capital before it makes the rule say year (#1654). Where the
-    units step reads a unit after the number, its first word is the word that follows, since
-    a second run sees it there ("2019 kg" is "2019 kilograms", #563)."""
+    either, and only a capital before it makes the rule say year (#1654). A unit the units
+    step reads after the number is as a plural, whatever its first word: a number of what it
+    measures ("2019 kg", #563; "2019 kWh", "2019 Hz", #1349)."""
     unit = _unit_after(text, end)
     if unit is not None:
-        said = unit.words.split()
-        if not (said and _plural(said[0])):
+        if not unit.words.split():
             return False, False
     else:
         following = _NEXT_WORD.match(text, end)

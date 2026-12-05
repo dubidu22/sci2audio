@@ -103,6 +103,36 @@ def test_a_plural_unit_reading_after_the_number_is_a_doubt() -> None:
     assert on(text, chosen(text, "a"), "2019") == []
 
 
+def test_a_unit_reading_with_no_plural_word_is_a_doubt_too() -> None:
+    """Any unit reading counts, whatever its first word (#1349): "2019 kWh" raises the doubt
+    "2019 kg" does."""
+    text = "We used 2019 kWh here."
+    as_today = STEP.find(document(text), StepContext("en"))
+    assert [e.replacement for e in on(text, as_today, "2019")] == ["2,019"]
+    (doubt,) = doubts(text)
+    assert doubt.rule == "b"
+    assert text[doubt.span.start : doubt.span.end] == "2019"
+    assert on(text, chosen(text, "a"), "2019") == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "In 2019\u20132020 patients were enrolled.",
+        "We saw 2019\u20132020 patients.",
+        "ACL 2019\u20132020 papers were read.",
+        "They used 2019-2020 kg here.",
+    ],
+)
+def test_a_range_of_four_digit_numbers_raises_no_doubt(text: str) -> None:
+    """The rule judges a range once and reads both ends alike; a choice could split it
+    (#1349)."""
+    assert doubts(text) == ()
+    spots: dict[tuple[int, int], bool] = {}
+    find_numbers(text, "en", spots=spots)
+    assert spots == {}
+
+
 @pytest.mark.parametrize("option", ["a", "b"])
 def test_the_doubt_is_the_same_with_and_without_a_choice(option: str) -> None:
     text = "We saw 2019 patients. ACL 2023 papers were read."
