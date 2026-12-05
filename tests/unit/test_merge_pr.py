@@ -52,6 +52,7 @@ def pr(*labels: str, **changes: object) -> dict[str, object]:
         "labels": [{"name": label} for label in labels],
         "body": "A change.",
         "statusCheckRollup": [gate()],
+        "commits": [{"oid": HEAD, "messageHeadline": "A change", "messageBody": ""}],
     } | changes
 
 
@@ -137,10 +138,81 @@ def test_the_changed_files_are_read_whole_and_a_moved_file_under_both_names() ->
 def test_the_squash_commit_names_the_issues_the_pr_closes() -> None:
     """A PR into integration closes nothing by itself; the commit does when main moves."""
     calls: list[tuple[str, ...]] = []
-    body = "Closes #1440. Part of #1435.\n\nSee #7; fixes #12 as well."
+    body = "Closes #1440. Part of #1435.\n\nSee #7.\n\nCloses #1440\nfixes #12"
     MERGE.main(["7"], gh_for(pr(body=body), calls), lambda _repo: CLOSED)
     merge = calls[-1]
     assert merge[merge.index("--body") + 1] == "Closes #12\nCloses #1440"
+
+
+def commit_text(body: str, commits: list[dict[str, str]] | None = None, **messages: str) -> str:
+    """The squash commit's text for a PR body; `messages` are the commits GitHub knows, by sha."""
+    calls: list[tuple[str, ...]] = []
+    item = pr(body=body) if commits is None else pr(body=body, commits=commits)
+    MERGE.main(["7"], gh_for(item, calls, messages), lambda _repo: CLOSED)
+    return calls[-1][calls[-1].index("--body") + 1]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "This does not fix #12 yet.\n\nCloses #1440",  # #1685: a sentence closed #12 at promotion
+        "Closes #1440\n\n```\nCloses #12\n```",
+        "Closes #1440\n\n> Fixes #12",
+        "Closes #1440\n\n    Fixes #12",
+        "Closes #1440\n\nFixes #12 later, in another PR",
+    ],
+)
+def test_a_closing_word_outside_a_line_of_its_own_closes_nothing(body: str) -> None:
+    """The promotion closes what the commit's lines name, so the commit names only what the
+    body closes on a line of its own, as the promotion itself reads a line (#1685)."""
+    assert commit_text(body) == "Closes #1440"
+
+
+def test_one_closing_line_may_name_several_issues() -> None:
+    assert commit_text("Closes #3, #1 and #2.") == "Closes #1\nCloses #2\nCloses #3"
+
+
+OURS = "f" * 40
+UNDONE = "c" * 40
+
+
+def reverting(*shas: str) -> list[dict[str, str]]:
+    return [
+        {"oid": OURS, "messageHeadline": 'Revert "web: one"', "messageBody": ""},
+        *(
+            {"oid": f"{n}" * 40, "messageHeadline": "Revert", "messageBody": body}
+            for n, body in enumerate(f"This reverts commit {sha}.\n" for sha in shas)
+        ),
+    ]
+
+
+def test_a_revert_names_the_commit_it_undoes_and_the_issues_that_stay_open() -> None:
+    """The promotion moves the undone commit too; this line keeps its closing lines from
+    closing work that is gone (#1685)."""
+    text = commit_text(
+        "Reverts the culprit.\n\nFixes #41",
+        reverting(UNDONE),
+        **{UNDONE: "web: one (#12) (#30)\n\nCloses #12\nCloses #13"},
+    )
+    assert text == f"Closes #41\nReverts {UNDONE} (#12, #13)"
+
+
+def test_a_reverted_commit_that_closed_nothing_is_named_alone() -> None:
+    text = commit_text("Fixes #41", reverting(UNDONE), **{UNDONE: "docs: words (#31)"})
+    assert text == f"Closes #41\nReverts {UNDONE}"
+
+
+def test_a_revert_of_a_commit_of_the_pr_itself_names_nothing() -> None:
+    """Undone before it ever reached integration: there is nothing to keep open."""
+    assert commit_text("Closes #12", reverting(OURS)) == "Closes #12"
+
+
+def test_a_revert_quoted_or_mentioned_in_a_commit_message_is_no_revert() -> None:
+    commits = [
+        {"oid": OURS, "messageHeadline": "fix", "messageBody": f"> This reverts commit {UNDONE}."},
+        {"oid": "e" * 40, "messageHeadline": "fix", "messageBody": f"As {UNDONE} did."},
+    ]
+    assert commit_text("Closes #12", commits) == "Closes #12"
 
 
 def test_a_pr_that_closes_no_issue_gets_an_empty_commit_text() -> None:
@@ -256,13 +328,17 @@ def test_every_reason_is_named_at_once() -> None:
     assert len(refusals(bad, OPEN)) == 4
 
 
-def gh_for(item: dict[str, object], calls: list[tuple[str, ...]]):
+def gh_for(
+    item: dict[str, object], calls: list[tuple[str, ...]], messages: dict[str, str] | None = None
+):
     def run(*args: str) -> str:
         calls.append(args)
         if args[:2] == ("pr", "view"):
             return json.dumps(item)
         if args[:2] == ("repo", "view"):
             return json.dumps({"nameWithOwner": "o/r"})
+        if args[0] == "api" and args[1].startswith("repos/o/r/commits/"):
+            return (messages or {})[args[1].rsplit("/", 1)[1]] + "\n"
         return ""
 
     return run

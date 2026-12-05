@@ -25,7 +25,9 @@ it; WHY says what failed.
 
 The third form is the promote job's too, after `main` has moved from OLD_MAIN to SHA: it closes
 every open issue that a closing line of a promoted commit names, with a comment naming the
-commits. GitHub does not do this for the promotion's push (#1562). What it did is written to
+commits. GitHub does not do this for the promotion's push (#1562). A commit that a later promoted
+commit reverts ("Reverts <hash>", written by merge_pr.py) closes nothing: its work is not on
+`main` (#1685). What it did is written to
 the job's summary; an issue it could not close makes it exit 1 after trying the rest.
 
 REPO, RUN_ID, SHA, RUN_URL and GH_TOKEN come from the environment. Standard library and gh only.
@@ -42,7 +44,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -72,6 +74,9 @@ CLOSING_LINE = re.compile(
     rf" {{0,3}}{_WORD} +#\d+(?:(?:, ?and | and |, ?)(?:{_WORD} +)?#\d+)*\.?\s*", re.IGNORECASE
 )
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
+# merge_pr.py writes this line into a revert's squash commit: the commit it undoes, then the
+# issues that commit closed, for the reader. The promotion goes by the hash alone.
+REVERTS_LINE = re.compile(r"Reverts ([0-9a-f]{7,40})(?: \(#\d+(?:, #\d+)*\))?\s*")
 SKIPPED = {"closed": "closed already", "pull request": "a pull request", "missing": "missing"}
 
 Issue = dict[str, object]
@@ -304,11 +309,8 @@ def promotion_plan(
     return [Action("create", title=title, body=body, labels=(HUMAN,))]
 
 
-def closing_numbers(message: str) -> list[int]:
-    """The issues a commit message closes, in the order it names them. A closing word in a
-    sentence, in a code block or in a quoted message (a revert quoting what it undoes) names
-    none: a link that is missed costs a click, an issue closed by mistake hides open work."""
-    numbers: list[int] = []
+def outside_code(message: str) -> Iterator[str]:
+    """The message's lines that are not inside a fenced code block, fence lines left out."""
     fence = ""  # the marker that opened the code block this line is in
     for line in message.splitlines():
         marker = FENCE.match(line)
@@ -316,9 +318,41 @@ def closing_numbers(message: str) -> list[int]:
             fence = marker[1]
         elif marker and marker[1].startswith(fence):  # the same sign, at least as long
             fence = ""
-        elif not fence and CLOSING_LINE.fullmatch(line):
-            numbers += [int(number) for number in re.findall(r"#(\d+)", line)]
+        elif not fence:
+            yield line
+
+
+def closing_numbers(message: str) -> list[int]:
+    """The issues a commit message closes, in the order it names them. A closing word in a
+    sentence, in a code block or in a quoted message (a revert quoting what it undoes) names
+    none: a link that is missed costs a click, an issue closed by mistake hides open work."""
+    numbers = [
+        int(number)
+        for line in outside_code(message)
+        if CLOSING_LINE.fullmatch(line)
+        for number in re.findall(r"#(\d+)", line)
+    ]
     return list(dict.fromkeys(numbers))
+
+
+def reverted_hashes(message: str) -> list[str]:
+    """The commits a commit message says it reverts, on a line of its own (#1685)."""
+    found = (REVERTS_LINE.fullmatch(line) for line in outside_code(message))
+    return [match[1] for match in found if match]
+
+
+def undone(commits: list[Commit]) -> set[str]:
+    """The short hashes of the commits a later one of them reverts. Read from the newest back,
+    so a revert that is itself reverted undoes nothing. A hash of a commit this promotion does
+    not move is ignored: the fix flow reverts within the window since main."""
+    gone: set[str] = set()
+    hashes: list[str] = []  # the reverts read so far, all of newer commits
+    for short, subject, body in reversed(commits):
+        if any(full.startswith(short) for full in hashes):
+            gone.add(short)
+        else:
+            hashes += reverted_hashes(f"{subject}\n\n{body}")
+    return gone
 
 
 def close_promoted(
@@ -330,12 +364,19 @@ def close_promoted(
 ) -> tuple[list[str], bool]:
     """Closes the open issues the promoted commits name. Returns what happened, one line per
     issue, and whether any could not be closed; no issue's trouble stops the next one."""
+    commits = list(commits)
+    gone = undone(commits)
     named: dict[int, list[str]] = {}
     for short, subject, body in commits:
         for number in closing_numbers(f"{subject}\n\n{body}"):
-            named.setdefault(number, []).append(f"- `{short}` {subject}")
+            named.setdefault(number, [])
+            if short not in gone:
+                named[number].append(f"- `{short}` {subject}")
     lines, failed = [], False
     for number, by in named.items():
+        if not by:
+            lines.append(f"#{number} left open: only reverted commits name it.")
+            continue
         try:
             state = look(number)
             if state == "open":
