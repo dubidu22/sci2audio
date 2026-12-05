@@ -7082,3 +7082,21 @@ expected = [
     "The day ended. 5 to 8 people stayed.",
     "See Figure 5 to 8 and pp.5 to 8 here.",
 ]
+
+[[case]]
+id = "hyphen-range-glued-to-an-abbreviation"
+audit = 0
+issue = 1839
+goal = "A hyphen range glued to an abbreviation's full stop ('Fig.5-8') is read 'to' on the first run, as the en dash one is: the abbreviations step reads 'Fig.' as 'Figure ' with a space, so a second run reads the range there. Glued to a word's full stop, or in a dotted number, it stays as printed (#1839)."
+blocks = [
+    { kind = "paragraph", text = "Fig.5-8 x shows the trend." },
+    { kind = "paragraph", text = "See Sec.5-8 and Eqs.2-4 here." },
+    { kind = "paragraph", text = "The house is our own.5-8 What matters is the street." },
+    { kind = "paragraph", text = "Version 1.2.3-4 is out." },
+]
+expected = [
+    "Figure 5 to 8 x shows the trend.",
+    "See Section 5 to 8 and Equations 2 to 4 here.",
+    "The house is our own.5-8 What matters is the street.",
+    "Version 1.2.3-4 is out.",
+]

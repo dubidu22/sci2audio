@@ -361,6 +361,58 @@ def test_the_whole_chain_reads_a_glued_range_the_same_on_a_second_run(
     assert spoken_text(run_steps(again, StepContext(language), strict=True).script()) == once
 
 
+# #1839: a hyphen range glued to an abbreviation's full stop is read as the en dash one is, as
+# the abbreviations step reads "Fig." with a space and a second run then reads the range
+@pytest.mark.parametrize(
+    ("printed", "language", "said"),
+    [
+        ("See Fig.5-8 here.", "en", "See Fig.5 to 8 here."),
+        ("See Eqs.5-8 here.", "en", "See Eqs.5 to 8 here."),
+        ("See e. g.5-8 here.", "en", "See e. g.5 to 8 here."),
+        ("See Fig.5-8.", "en", "See Fig.5 to 8."),
+        # ... and after one it leaves as printed, as the en dash one is read there (#1807)
+        ("See approx.5-8 here.", "en", "See approx.5 to 8 here."),
+        ("Siehe Abb.5-8 hier.", "de", "Siehe Abb.5 bis 8 hier."),
+    ],
+)
+def test_a_hyphen_range_after_an_abbreviation_s_full_stop_is_read(
+    printed: str, language: str, said: str
+) -> None:
+    assert read_in(printed, language) == said
+    assert read_in(said, language) == said
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "The house is our own.5-8 What matters is",  # a word's full stop: a citation's shape
+        "Version 1.2.3-4 is out.",  # a dotted number's last part
+        "See Fig.3-1 here.",  # a score or a code
+        "See Fig.5-8a here.",  # a label
+    ],
+)
+def test_a_hyphen_range_after_a_full_stop_but_an_abbreviation_s_is_left(printed: str) -> None:
+    assert read_in(printed, "en") == printed
+
+
+@pytest.mark.parametrize(
+    ("printed", "language", "said"),
+    [
+        ("Fig.5-8 x", "en", "Figure 5 to 8 x"),
+        ("See Sec.5-8 and Ref.2-4 here.", "en", "See Section 5 to 8 and Reference 2 to 4 here."),
+        ("Siehe Abb.5-8 hier.", "de", "Siehe Abbildung 5 bis 8 hier."),
+    ],
+)
+def test_the_whole_chain_reads_a_hyphen_range_after_an_abbreviation_the_same_on_a_second_run(
+    printed: str, language: str, said: str
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, printed)], language)
+    once = spoken_text(run_steps(document, StepContext(language), strict=True).script())
+    assert once == said
+    again = make_document([(BlockKind.PARAGRAPH, once)], language)
+    assert spoken_text(run_steps(again, StepContext(language), strict=True).script()) == once
+
+
 @pytest.mark.parametrize(
     "kind", [BlockKind.FURNITURE, BlockKind.TABLE, BlockKind.FORMULA, BlockKind.FIGURE]
 )
