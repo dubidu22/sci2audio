@@ -6042,3 +6042,51 @@ expected = [
     "Fußnote 1. hat sie.",
     "Wir nutzten sie.",
 ]
+
+[[case]]
+id = "de-comparison-sign-after-white-space-at-a-note-s-start"
+audit = 0
+issue = 1829
+goal = "A German note whose text opens with white space and then a comparison sign reads the sign as words, as it reads one at the note's very start, on both runs (#1829)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Die Schranke ist scharf.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " Wir bewiesen sie."] },
+    { kind = "footnote", page = 2, runs = [" < 2 galt."] },
+]
+expected = [
+    "Die Schranke ist scharf.",
+    "Fußnote 1. kleiner als 2 galt.",
+    "Wir bewiesen sie.",
+]
+
+[[case]]
+id = "de-back-link-number-before-a-comparison-sign-at-a-note-s-start"
+audit = 0
+issue = 1829
+goal = "A German note that opens with its number as the back-link and then a comparison sign reads the sign as words on both runs (#1829)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Die Schranke ist scharf.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " Wir bewiesen sie."] },
+    { kind = "footnote", page = 2, runs = [{ text = "1", tags = ["a", "role:doc-backlink", "link:b0l0"] }, " < 2 galt."] },
+]
+expected = [
+    "Die Schranke ist scharf.",
+    "Fußnote 1. kleiner als 2 galt.",
+    "Wir bewiesen sie.",
+]
+
+[[case]]
+id = "de-comparison-sign-at-a-note-s-very-start"
+audit = 0
+issue = 1829
+goal = "A German note whose text opens with a comparison sign reads it as words on both runs, as the two cases before read it (#1829)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Die Schranke ist scharf.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " Wir bewiesen sie."] },
+    { kind = "footnote", page = 2, runs = ["< 2 galt."] },
+]
+expected = [
+    "Die Schranke ist scharf.",
+    "Fußnote 1. kleiner als 2 galt.",
+    "Wir bewiesen sie.",
+]

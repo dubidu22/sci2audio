@@ -7208,3 +7208,48 @@ expected = [
     "Footnote 1. has it.",
     "We used them.",
 ]
+
+[[case]]
+id = "comparison-sign-after-white-space-at-a-note-s-start"
+audit = 0
+issue = 1829
+goal = "A note whose text opens with white space and then a comparison sign reads the sign as words, as it reads one at the note's very start, on both runs (#1829)."
+blocks = [
+    { kind = "paragraph", runs = ["The bound is tight.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " We proved it."] },
+    { kind = "footnote", page = 2, runs = [" < 2 held."] },
+]
+expected = [
+    "The bound is tight.",
+    "Footnote 1. less than 2 held.",
+    "We proved it.",
+]
+
+[[case]]
+id = "back-link-number-before-a-comparison-sign-at-a-note-s-start"
+audit = 0
+issue = 1829
+goal = "A note that opens with its number as the back-link and then a comparison sign reads the sign as words on both runs: the removed back-link leaves the white space of the case before (#1829)."
+blocks = [
+    { kind = "paragraph", runs = ["The bound is tight.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " We proved it."] },
+    { kind = "footnote", page = 2, runs = [{ text = "1", tags = ["a", "role:doc-backlink", "link:b0l0"] }, " < 2 held."] },
+]
+expected = [
+    "The bound is tight.",
+    "Footnote 1. less than 2 held.",
+    "We proved it.",
+]
+
+[[case]]
+id = "comparison-sign-at-a-note-s-very-start"
+audit = 0
+issue = 1829
+goal = "A note whose text opens with a comparison sign reads it as words on both runs, as the two cases before read it (#1829)."
+blocks = [
+    { kind = "paragraph", runs = ["The bound is tight.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " We proved it."] },
+    { kind = "footnote", page = 2, runs = ["< 2 held."] },
+]
+expected = [
+    "The bound is tight.",
+    "Footnote 1. less than 2 held.",
+    "We proved it.",
+]
