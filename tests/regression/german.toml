@@ -6176,3 +6176,20 @@ expected = [
     "Es gilt x gleich y hier.",
     "Es gilt x gleich und y hier.",
 ]
+
+[[case]]
+id = "de-citation-glued-to-a-link-before-an-identifier"
+audit = 0
+issue = 1509
+goal = "A citation glued to a link with a bracketed identifier after it ('(vgl. Ml 2019)http://g (18026)') goes with the link and the identifier, as with ordinary spacing, where the citations step never returned (#1509)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt (vgl. Ml 2019)http://g (18026) hier." },
+    { kind = "paragraph", text = "Es gilt (Sh 2019)http://x (27794) hier." },
+    { kind = "paragraph", text = "Es gilt (Müller, 2019)https://x.org (527794) hier." },
+]
+expected = [
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+]
