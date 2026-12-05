@@ -620,6 +620,44 @@ def test_a_long_form_reads_a_stored_choice_at_its_definition_and_its_uses_in_any
 
 
 @pytest.mark.parametrize(
+    ("printed", "variable", "unit"),
+    [
+        (
+            "Here x = 2 m Mean Error (MME) holds. We saw 3 MME there.",
+            "Here x equals 2 {m} Mean Error, abbreviated as MME, holds. "
+            "We saw 3 {m} Mean Error there.",
+            "Here x equals 2 metres Mean Error, abbreviated as MME, holds. "
+            "We saw 3 metres Mean Error there.",
+        ),
+        (
+            "Here x = 2 m Mean Error (MME) holds. We saw 3 MMEs and the MME.",
+            "Here x equals 2 {m} Mean Error, abbreviated as MME, holds. "
+            "We saw 3 {m} Mean Errors and the m Mean Error.",
+            "Here x equals 2 metres Mean Error, abbreviated as MME, holds. "
+            "We saw 3 metres Mean Errors and the metres Mean Error.",
+        ),
+    ],
+)
+def test_a_use_right_after_a_number_keeps_the_slant_of_a_letter_chosen_a_variable(
+    printed: str, variable: str, unit: str
+) -> None:
+    """#1785: a use said in full is judged in its place: right after a number, the letter
+    chosen a variable at the definition (#1772) stays slanted, as a second run, which knows
+    no choice, reads it; after no number it is plain. With no choice or a unit chosen the
+    use reads as before."""
+    variable = variable.format(m="\U0001d45a")
+    document = make_document([(BlockKind.PARAGRAPH, printed)])
+    by_rule = run_steps(document, StepContext("en"), strict=True)
+    [doubt] = [found.doubt for found in by_rule.doubts if found.doubt.step == "units"]
+    for choices, reads in (((), unit), (((doubt.id, "a"),), unit), (((doubt.id, "b"),), variable)):
+        first = run_steps(document, StepContext("en", choices=choices), strict=True)
+        second = run_steps(
+            rebuilt_from_script(document, first.script()), StepContext("en"), strict=True
+        )
+        assert render(first) == render(second) == [reads]
+
+
+@pytest.mark.parametrize(
     ("printed", "said"),
     [
         (

@@ -6800,3 +6800,20 @@ expected = [
     "We use m Mean Error, abbreviated as MME, here. The m Mean Error fell.",
     "We use 2 𝑠 Mean Error (SME) here. The SME fell.",
 ]
+
+[[case]]
+id = "acronyms-a-use-right-after-a-number-keeps-a-variable-slanted"
+audit = 0
+issue = 1785
+goal = "A long form said in full at a use is judged in its place (ruling of 5 Dec 2026, #1785): a letter the unit-or-variable doubt's answer made a variable at the definition (#1772, written slanted) stays slanted at a use right after a number ('We saw 3 𝑚 Mean Error there.'), as a second run with no stored answer reads it, and is plain at a use after no number ('the m Mean Error'). With no answer the letter is the unit at both (the last block)."
+choices = [
+    ["units:unit-or-variable:0:9-12", "b"],
+]
+blocks = [
+    { kind = "paragraph", text = "Here x = 2 m Mean Error (MME) holds. We saw 3 MME and the MME there." },
+    { kind = "paragraph", text = "Here z = 4 m Square Error (MSE) holds. We saw 5 MSE there." },
+]
+expected = [
+    "Here x equals 2 𝑚 Mean Error, abbreviated as MME, holds. We saw 3 𝑚 Mean Error and the m Mean Error there.",
+    "Here z equals 4 metres Square Error, abbreviated as MSE, holds. We saw 5 metres Square Error there.",
+]

@@ -42,8 +42,9 @@ short form, and no genitive article or preposition before it. Wherever a rule ca
 printed. The long form is said as the other inline steps read it at the definition
 (`readings.read_in_place`), in its printed case, so a second run finds the words the first
 run wrote and no bracket: it proposes nothing (D-577). A maths letter in it is said as the
-characters step reads it there, so a letter slanted after its number at the definition is
-plain at a use, after no number (#1772). Only a capital the long form has from
+characters step reads it where the use stands, so a letter slanted after its number at the
+definition is plain at a use after no number (#1772) and slanted at a use right after one
+(#1785). Only a capital the long form has from
 the start of its sentence is said small inside a sentence, and a use that starts a sentence
 is said with a capital, so the cutter still finds the sentence there.
 """
@@ -457,7 +458,7 @@ class AcronymStep(TextStep):
         shorts = frozenset(found.short for _, found in paper.defined)
         terms = [
             _term(found, long, language)
-            for (_, found), long in zip(firsts, paper.said(firsts), strict=True)
+            for (_, found), long in zip(firsts, paper.said(firsts, in_place=True), strict=True)
         ]
         listed = acronym_list(language)
         respelled = [*listed.said, *(short for short in listed.spelled if short in shorts)]
@@ -526,20 +527,21 @@ class _Paper:
         """A definition's long form as printed in its block."""
         return self.document.blocks[block].text[slice(*self.printed[block, found.bracket][0])]
 
-    def said(self, firsts: Sequence[tuple[int, Definition]]) -> list[str]:
+    def said(self, firsts: Sequence[tuple[int, Definition]], in_place: bool = False) -> list[str]:
         """Each definition's long form as the other inline steps read it where it is printed,
-        as said inside a sentence: what a use says in full."""
+        as said inside a sentence: what a use says in full. Its maths letters are plain where
+        the characters step reads them so in the long form alone; `in_place` keeps them as
+        read at the definition, for each use to judge where it stands (#1785)."""
         if not firsts:
             return []
         blocks = self.document.blocks
         wanted = [(blocks[block], self.long_form(block, found)) for block, found in firsts]
         said = read_in_place(self.document, self.context, wanted, without=AcronymStep.id)
-        # a letter written slanted after its number at the definition, a variable as chosen
-        # there (#1772), stands after no number at a use, where a second run reads it plain
         language = self.context.language
         return [
             _inside_a_sentence(
-                maths_letters_plain(long, language), (block, found.bracket) in self.opening
+                long if in_place else maths_letters_plain(long, language),
+                (block, found.bracket) in self.opening,
             )
             for (block, found), long in zip(firsts, said, strict=True)
         ]
@@ -698,6 +700,11 @@ def _found(
             start, end, said, long = found
             if any(low < end and start < high for low, high in taken):
                 continue
+            # a letter written slanted after its number at the definition, a variable as
+            # chosen there (#1772), is read where the use stands, as a second run reads it:
+            # plain after no number, slanted right after one (#1785)
+            said = _plain_in_place(text, start, end, said, language)
+            long = maths_letters_plain(long, language)
             if start == use.start():
                 if starts is None:
                     starts = sentence_starts(text, language)
@@ -829,13 +836,22 @@ def _form(
     if language == "en":
         article = _ARTICLE_BEFORE.search(text, max(0, start - 4), start)
         if article is not None:
-            chosen = None if plural else _article(long)
+            chosen = None if plural else _article(maths_letters_plain(long, language))
             if chosen is None:
                 return None
             if article.group(1)[0].isupper():
                 chosen = chosen.capitalize()
             return article.start(), end, chosen + " " + long + tail, long
     return start, end, long + tail, long
+
+
+def _plain_in_place(text: str, start: int, end: int, said: str, language: str) -> str:
+    """`said`, written over `text` from `start` to `end`, with its maths letters plain where
+    the characters step reads them so there."""
+    if said.isascii():
+        return said
+    written = text[:start] + said + text[end:]
+    return maths_letters_plain(written, language)[start : start + len(said)]
 
 
 def _article(long: str) -> str | None:
