@@ -11,7 +11,7 @@ from dataclasses import fields, replace
 from pathlib import Path
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from sci2audio.core import Block, BlockKind, Document, Edit, EditKind, Section, Span
@@ -491,7 +491,14 @@ def _cut_blocks(draw: st.DrawFn) -> Document:
     return make_document([(BlockKind.PARAGRAPH, text)], tags={0: ranges})
 
 
+# a hidden run that starts with an accent the characters step drops: two cut spans start at
+# the same place, the hidden run and the accent (#1584)
+_ACCENT_HIDDEN = make_document([(BlockKind.PARAGRAPH, "ab´.cd")], tags={0: [(2, 4, "hidden")]})
+
+
 @given(_cut_blocks(), st.sampled_from(["abbreviations", "statistics", "links"]))
+@example(_ACCENT_HIDDEN, "abbreviations")
+@example(_ACCENT_HIDDEN, "statistics")
 def test_no_edit_overlaps_a_cut_span_and_a_result_across_one_comes_back_in_pieces(
     document: Document, step: str
 ) -> None:
@@ -541,6 +548,13 @@ def test_no_edit_overlaps_a_cut_span_and_a_result_across_one_comes_back_in_piece
         ("aXYb", [(1, 3), (2, 3)], None, [(0, 1, "R"), (3, 4, "")]),
         ("aXYb", [(1, 2), (2, 3)], None, [(0, 1, "R"), (3, 4, "")]),
         ("aXYb", [(1, 2), (1, 1), (2, 3)], None, [(0, 1, "R"), (3, 4, "")]),
+        # whatever their order and nesting: one starting where another does, one inside
+        # another, one starting inside another and ending after it (#1584)
+        ("aXYb", [(1, 2), (1, 3)], None, [(0, 1, "R"), (3, 4, "")]),
+        ("aXYZb", [(1, 4), (2, 3)], None, [(0, 1, "R"), (4, 5, "")]),
+        ("aXYZb", [(1, 4), (1, 2), (2, 3)], None, [(0, 1, "R"), (4, 5, "")]),
+        ("aXYZb", [(1, 3), (2, 4)], None, [(0, 1, "R"), (4, 5, "")]),
+        ("aXYbZc", [(1, 2), (1, 3), (4, 5)], None, [(0, 1, "R"), (3, 4, ""), (5, 6, "")]),
         ("ab", [(1, 1)], None, [(0, 2, "R")]),  # an empty span cuts nothing
         ("aXbc", [(1, 2), (3, 3)], None, [(0, 1, "R"), (2, 4, "")]),
         # a span at the start or the end lies outside the result, which is not cut

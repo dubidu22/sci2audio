@@ -3716,6 +3716,14 @@ blocks = [
 ]
 expected = ["Abb. + + 10 less than", "Abstract"]
 
+[[case]]
+id = "hidden-run-starting-with-a-dropped-accent-inside-a-power"
+audit = 0
+issue = 1584
+goal = "A hidden run that starts with a lone accent the characters step drops, inside 'R²': 'R squared' with the '²' not read again ('R squared²' before #1584)."
+blocks = [{ kind = "paragraph", runs = ["We had R", { text = "´.", tags = ["p", "span", "hidden"] }, "² = .5 here."] }]
+expected = ["We had R squared equals .5 here."]
+
 # Affiliation marks in the title block (#93, D-692): the first page's paragraphs before the
 # first heading. A mark set small and raised (here tagged `sup`) of digits, commas and note
 # symbols, after a name or before an affiliation, is not read. Names and affiliations made
