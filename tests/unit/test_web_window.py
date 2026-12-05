@@ -115,6 +115,8 @@ def folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     monkeypatch.setattr(launch, "SHUTDOWN_WAIT", 0.5)
     # never pywebview's real Cocoa engine or a real observer in the test process (#717)
     monkeypatch.setattr(window, "load_appkit", lambda: None)
+    # never the system's own window calls on a fake window's handle (Windows, #1749)
+    monkeypatch.setattr(window, "put_on_top", lambda handle: None)
     handlers = list(window.log.handlers)
     yield tmp_path
     for handler in window.log.handlers:

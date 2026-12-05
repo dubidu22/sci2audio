@@ -446,6 +446,18 @@ def test_the_server_shows_itself_by_opening_its_page_in_the_browser_again(
 # ---- the app's window --------------------------------------------------------------------
 
 
+class FakeHandle:
+    def ToInt64(self) -> int:
+        return 4711
+
+
+class FakeForm:
+    """The window's WinForms form (`native`) as bringing it forward reads it on Windows."""
+
+    WindowState = 0  # normal
+    Handle = FakeHandle()
+
+
 class ShownWindow(FakeWindow):
     """pywebview's window with what bringing it forward uses."""
 
@@ -453,6 +465,7 @@ class ShownWindow(FakeWindow):
         super().__init__(*args, **options)
         self.calls: list[str] = []
         self._on_top = False
+        self.native = FakeForm()
 
     def restore(self) -> None:
         self.calls.append("restore")
@@ -636,13 +649,8 @@ def test_on_windows_a_window_that_is_not_minimised_keeps_its_size(
     `on_top`: that sets the form's TopMost from this thread with the lock held, while the
     GUI thread needs the lock for its own callbacks, and the window hung (#1749)."""
 
-    class NativeHandle:
-        def ToInt64(self) -> int:
-            return 4711
-
-    class Form:
+    class Form(FakeForm):
         WindowState = 2  # maximised
-        Handle = NativeHandle()
 
     raised: list[int] = []
     monkeypatch.setattr(window, "put_on_top", raised.append)
