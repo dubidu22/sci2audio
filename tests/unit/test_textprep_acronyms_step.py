@@ -595,3 +595,22 @@ def test_a_definition_that_starts_a_sentence_gives_its_term_in_the_sentence_s_ca
     assert [reading.words for reading in readings_of("acronyms", printed, "en")] == [
         edit.replacement for edit in edits(printed)
     ]
+
+
+@pytest.mark.parametrize("first", [True, False])
+def test_a_long_form_reads_a_stored_choice_at_its_definition_and_its_uses_in_any_block(
+    first: bool,
+) -> None:
+    """#1758: the long form holds a doubt of the units step, chosen "b" (read as printed);
+    the use said in full reads it as the definition does, wherever the paragraph stands."""
+    paragraph = "Here x = 2 m Mean Error (MME) holds. The MME fell."
+    texts = [paragraph, "Intro"] if first else ["Intro", paragraph]
+    document = make_document([(BlockKind.PARAGRAPH, text) for text in texts])
+    by_rule = run_steps(document, StepContext("en"), strict=True)
+    [doubt] = [found.doubt for found in by_rule.doubts if found.doubt.step == "units"]
+    context = StepContext("en", choices=((doubt.id, "b"),))
+    chosen = render(run_steps(document, context, strict=True))
+    said = "Here x equals 2 m Mean Error, abbreviated as MME, holds. The m Mean Error fell."
+    assert said in chosen
+    by_rules = said.replace("2 m", "2 metres").replace("The m", "The metres")
+    assert by_rules in render(by_rule)
