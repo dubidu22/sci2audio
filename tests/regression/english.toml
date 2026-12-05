@@ -7643,3 +7643,33 @@ expected = [
     "The relations ⇒ and ⇔ differ.",
     "So A implies B.",
 ]
+
+[[case]]
+id = "minus-after-an-accent-stands-apart"
+audit = 0
+issue = 1395
+goal = "The 'minus' read for a minus sign glued after a spacing accent stands apart from what is before it, whether the characters step keeps the accent or drops it: '3˙−3' reads '3˙ minus 3' on both runs, not '3˙minus 3' and then '3ṁinus 3' (the accent joined to the m), and '5 m˙−3' reads '5 metres minus 3', not '5 metresminus 3'. A minus sign glued after a unit with no accent between is the units step's question and stays as printed ('5 m−3')."
+blocks = [
+    { kind = "paragraph", text = "3˙−3" },
+    { kind = "paragraph", text = "x˙−3" },
+    { kind = "paragraph", text = "R²˙−3" },
+    { kind = "paragraph", text = "5 m3˙−3" },
+    { kind = "paragraph", text = "3´−3" },
+    { kind = "paragraph", text = "5 m˙−3" },
+    { kind = "paragraph", text = "3˙− 3" },
+    { kind = "paragraph", text = "3˙‒3" },
+    { kind = "paragraph", text = "a ˙−3" },
+    { kind = "paragraph", text = "5 m−3" },
+]
+expected = [
+    "3˙ minus 3",
+    "x˙ minus 3",
+    "R squared˙ minus 3",
+    "5 cubic metres˙ minus 3",
+    "3´ minus 3",
+    "5 metres minus 3",
+    "3˙ minus 3",
+    "3˙ minus 3",
+    "a minus 3",
+    "5 metres−3",
+]
