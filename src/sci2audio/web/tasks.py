@@ -406,7 +406,6 @@ def _keep_position_by_chapter(
     and the write take one turn with the player's saves (#790); the audiobook is looked at
     here, before the job writes anything. Raises OSError."""
     book = audiobook_of(document.folder, document.id, [folder])
-    book.raise_undecodable()
     current = book.plays
     if current is None:
         return

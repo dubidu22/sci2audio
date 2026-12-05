@@ -388,23 +388,7 @@ def _chapter_states(lookup: Audiobooks, document_id: str) -> ChaptersTold | None
     if document_id.startswith(OUTSIDE_PREFIX):
         return None
     book = lookup(document_id)
-    if book is None:
-        return None
-    record = book.chapter_record
-    if record is not None and record.chapters:
-        # the old readers fail on a file that is not UTF-8 only on their way past a
-        # chapter record with chapters (#1579)
-        book.raise_undecodable()
-    return book.chapters_told
-
-
-def _looked_up(lookup: Audiobooks, document_id: str) -> Audiobook | None:
-    """The document's audiobook as this request sees it; None for no such document. A file
-    that is not UTF-8 raises as the old readers raise it (#1579)."""
-    book = lookup(document_id)
-    if book is not None:
-        book.raise_undecodable()
-    return book
+    return None if book is None else book.chapters_told
 
 
 @router.get(
@@ -439,7 +423,7 @@ def audiobook(
     own audiobook folders (D-749), the saved or the default output folder, and only once
     the read-along file there agrees with the record. Range requests answer 206, so the
     player can seek."""
-    book = _looked_up(lookup, document_id)
+    book = lookup(document_id)
     if book is None:
         raise ApiError(404, "not-found", f"no document {document_id}")
     current = book.plays
@@ -473,7 +457,7 @@ def whole_audiobook(
     document = _document(state, document_id)
     if state.board.current is not None:
         raise ApiError(409, "busy", "a job is running; wait until it has finished")
-    found = _looked_up(lookup, document_id)
+    found = lookup(document_id)
     if found is None:
         raise ApiError(404, "not-found", f"no document {document_id}; open the file again")
     current = found.plays
@@ -586,7 +570,7 @@ def save_position(state: State, lookup: Lookup, document_id: str, given: models.
     keeps its position in its working folder too (#154): with the default folders that is
     the file's cache folder, shared with the interface's document of the same file, whose
     Listen page offers the position only for the same read-along file (#381)."""
-    book = _looked_up(lookup, document_id)
+    book = lookup(document_id)
     if book is None:
         raise ApiError(404, "not-found", f"no document {document_id}")
     current = book.plays
@@ -642,12 +626,10 @@ class _Book:
 
 
 def _document_of(lookup: Audiobooks, document_id: str) -> Audiobook:
-    """The document's audiobook as this request sees it; 404 for no such document. A file
-    that is not UTF-8 fails the request as the old readers failed it (#1579)."""
+    """The document's audiobook as this request sees it; 404 for no such document."""
     book = lookup(document_id)
     if book is None:
         raise ApiError(404, "not-found", f"no document {document_id}")
-    book.raise_undecodable()
     return book
 
 

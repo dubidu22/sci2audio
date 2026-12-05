@@ -250,7 +250,6 @@ NOT_FOUND = "Not found in this audiobook. The sentence and what you wrote are ke
 NO_AUDIOBOOK = "This document has no audiobook now. The sentence and what you wrote are kept."
 OTHER = (409, "other-audiobook", "the audiobook was made again since this page")
 NOT_HERE = (404, "not-found", "paper.md has no audiobook")
-FAILS = (500, "UnicodeDecodeError")
 SERVED, GONE = (200, 206), (404, 404)
 EVERY = (SERVED, SERVED, SERVED, SERVED)
 FIRST = (SERVED, GONE, GONE, SERVED)  # the first chapter's MP3 and the read-along file
@@ -398,19 +397,6 @@ def _plays_nothing(**more: Any) -> dict[str, Any]:
     }
 
 
-def _fails() -> dict[str, Any]:
-    """A file that is not UTF-8 fails every route that finds the audiobook (#1579)."""
-    return {
-        "page": FAILS,
-        "listen": FAILS,
-        **dict.fromkeys(("add", "toggle", "other", "note", "remove", "undo", "removed"), FAILS),
-        "markdown": READ_UNCHANGED,
-        "files": ((*FAILS, *FAILS),) * 4,
-        "book": FAILS,
-        "kept": KEPT_UNCHANGED,
-    }
-
-
 PINNED: dict[str, dict[str, Any]] = {
     "whole": _plays(PAGE_WHOLE, 5, 7, files=EVERY, **BUILT_FILE),
     "growing-stopped": _plays(
@@ -443,8 +429,9 @@ PINNED: dict[str, dict[str, Any]] = {
     "folder-moved": _plays_nothing(),
     "readalong-gone": _plays_nothing(),
     "readalong-unreadable": _plays_nothing(),
-    "readalong-not-utf8": _fails(),
-    "record-not-utf8": _fails(),
+    # a file that is not UTF-8 is broken as any other (#1579)
+    "readalong-not-utf8": _plays_nothing(),
+    "record-not-utf8": _plays_nothing(),
     # a book made before #723: its stamp is the read-along file's hash
     "no-chapter-record": _plays(
         PAGE_WHOLE,
