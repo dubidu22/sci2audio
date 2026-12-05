@@ -8638,3 +8638,296 @@
   
   '''
 # ---
+# name: test_golden_file[sci2audio-ieee-sample]
+  '''
+  sci2audio-ieee-sample.pdf  sha256 96edd770c76bf6e5
+  metadata: title='Hearing the Outline: Numbered Headings in Spoken Papers' authors=['The sci2audio project'] date='2026-12-05' language=''
+  == page 1  612 x 792  lines 103  pictures 0  drawings 3
+  p1-l1  [97 50 515 78]  {LibertinusSerif-Regular 23.9}Hearing the Outline: Numbered Headings
+  p1-l2  [219 78 393 105]  {LibertinusSerif-Regular 23.9}in Spoken Papers
+  p1-l3  [257 121 355 134]  {LibertinusSerif-Regular 11}The sci2audio project
+  p1-l4  [189 134 423 145]  {LibertinusSerif-Regular 10}A made-up sample paper written for the sci2audio tests
+  p1-l5  [257 146 355 157]  {LibertinusSerif-Regular 10}Released under CC0 1.0
+  p1-l6  [59 182 300 193]  {LibertinusSerif-BoldItalic 9 b i}Abstract{LibertinusSerif-Bold 9 b}—A listener cannot glance back at a page. When
+  p1-l7  [49 192 300 203]  {LibertinusSerif-Bold 9 b}a paper is read aloud, its headings are the only map the
+  p1-l8  [49 202 300 213]  {LibertinusSerif-Bold 9 b}listener has, and their numbers tell how deep each part sits.
+  p1-l9  [49 212 300 223]  {LibertinusSerif-Bold 9 b}This note describes how a reading program can keep that
+  p1-l10  [49 222 300 233]  {LibertinusSerif-Bold 9 b}map intact for papers in the IEEE style, where sections carry
+  p1-l11  [49 232 300 243]  {LibertinusSerif-Bold 9 b}Roman numerals, subsections carry capital letters and the
+  p1-l12  [49 242 300 252]  {LibertinusSerif-Bold 9 b}parts below them carry a number with a closing parenthesis.
+  p1-l13  [49 252 300 262]  {LibertinusSerif-Bold 9 b}We describe the three levels, a simple rule that tells them
+  p1-l14  [49 262 300 272]  {LibertinusSerif-Bold 9 b}apart from lists, and a way to estimate how long a spoken
+  p1-l15  [49 272 300 282]  {LibertinusSerif-Bold 9 b}paper takes. Everything in this note was written for the
+  p1-l16  [49 282 214 292]  {LibertinusSerif-Bold 9 b}sci2audio tests; it reports no real study.
+  p1-l17  [59 294 81 304]  {LibertinusSerif-BoldItalic 9 b i}Index
+  p1-l18  [97 294 177 304]  {LibertinusSerif-BoldItalic 9 b i}Terms{LibertinusSerif-Bold 9 b}—audiobooks,
+  p1-l19  [192 294 244 304]  {LibertinusSerif-Bold 9 b}accessibility,
+  p1-l20  [259 294 300 304]  {LibertinusSerif-Bold 9 b}document
+  p1-l21  [49 304 202 314]  {LibertinusSerif-Bold 9 b}structure, headings, speech synthesis
+  p1-l22  [139 339 210 350]  {LibertinusSerif-Regular 10}I. Introduction
+  p1-l23  [59 364 300 376]  {LibertinusSerif-Regular 10}Many people would rather listen to a paper than read it
+  p1-l24  [49 376 300 388]  {LibertinusSerif-Regular 10}on a screen. They listen while they walk to work, while they
+  p1-l25  [49 388 300 400]  {LibertinusSerif-Regular 10}cook or while their eyes rest after a long day. Some cannot
+  p1-l26  [49 400 300 412]  {LibertinusSerif-Regular 10}read a screen for long at all, and for them a spoken paper is
+  p1-l27  [49 412 300 424]  {LibertinusSerif-Regular 10}the only way in. A paper read aloud keeps every sentence,
+  p1-l28  [49 424 300 436]  {LibertinusSerif-Regular 10}but it loses the page: the listener hears no bold type, no
+  p1-l29  [49 436 259 447]  {LibertinusSerif-Regular 10}indentation and no white space around a heading.
+  p1-l30  [59 450 300 461]  {LibertinusSerif-Regular 10}What remains is the order of the words and the numbers
+  p1-l31  [49 462 301 473]  {LibertinusSerif-Regular 10}printed before the headings. A heading such as{LibertinusSerif-Italic 10 i} II. Method
+  p1-l32  [49 474 300 485]  {LibertinusSerif-Regular 10}followed by{LibertinusSerif-Italic 10 i} A. Setup{LibertinusSerif-Regular 10} tells a reader at once that the setup
+  p1-l33  [49 486 300 497]  {LibertinusSerif-Regular 10}belongs to the method. A program that reads the paper aloud
+  p1-l34  [49 498 300 509]  {LibertinusSerif-Regular 10}has to find these numbers, decide which ones really number
+  p1-l35  [49 510 300 521]  {LibertinusSerif-Regular 10}a heading and pass the depth of each heading on to the audio
+  p1-l36  [49 520 213 533]  {LibertinusSerif-Regular 10}file, where it becomes a chapter mark.{LibertinusSerif-Regular 8}1
+  p1-l37  [59 535 300 547]  {LibertinusSerif-Regular 10}Getting this wrong costs the listener more than it costs a
+  p1-l38  [49 547 301 559]  {LibertinusSerif-Regular 10}reader. A reader who meets a stray heading in the middle of
+  p1-l39  [49 559 300 571]  {LibertinusSerif-Regular 10}a list sees at once that it is a list and reads on. A listener
+  p1-l40  [49 571 300 583]  {LibertinusSerif-Regular 10}who jumps to the next chapter and lands in the middle of a
+  p1-l41  [49 583 300 594]  {LibertinusSerif-Regular 10}list has lost the thread, and has to find the way back by ear,
+  p1-l42  [49 595 141 606]  {LibertinusSerif-Regular 10}one chapter at a time.
+  p1-l43  [59 609 300 620]  {LibertinusSerif-Regular 10}This note looks at one numbering style in detail, the one
+  p1-l44  [49 621 300 632]  {LibertinusSerif-Regular 10}used by many engineering conferences. Section II describes
+  p1-l45  [49 633 300 644]  {LibertinusSerif-Regular 10}the style and why it is easy to misread. Section III gives the
+  p1-l46  [49 645 300 656]  {LibertinusSerif-Regular 10}rule a reading program can follow. Section IV works through
+  p1-l47  [49 657 300 668]  {LibertinusSerif-Regular 10}an example, and Section V names what the rule cannot do.
+  p1-l48  [49 669 132 680]  {LibertinusSerif-Regular 10}Section VI sums up.
+  p1-l49  [57 699 300 710]  {LibertinusSerif-Regular 6}1{LibertinusSerif-Regular 8}An audiobook player shows chapter marks as a list the listener can jump
+  p1-l50  [49 709 223 718]  {LibertinusSerif-Regular 8}through, much like the bookmarks of a PDF viewer.
+  p1-l51  [423 183 452 192]  {LibertinusSerif-Regular 8}TABLE I
+  p1-l52  [362 192 513 201]  {LibertinusSerif-Regular 8}Heading Numbers in Three Common Styles
+  p1-l53  [363 210 379 219]  {LibertinusSerif-Regular 8}Style
+  p1-l54  [417 210 441 219]  {LibertinusSerif-Regular 8}Level 1
+  p1-l55  [453 210 477 219]  {LibertinusSerif-Regular 8}Level 2
+  p1-l56  [489 210 512 219]  {LibertinusSerif-Regular 8}Level 3
+  p1-l57  [363 219 378 228]  {LibertinusSerif-Regular 8}IEEE
+  p1-l58  [417 219 426 228]  {LibertinusSerif-Regular 8}IV.
+  p1-l59  [453 219 459 228]  {LibertinusSerif-Regular 8}B.
+  p1-l60  [489 219 495 228]  {LibertinusSerif-Regular 8}2)
+  p1-l61  [363 228 389 237]  {LibertinusSerif-Regular 8}Decimal
+  p1-l62  [417 228 421 237]  {LibertinusSerif-Regular 8}4
+  p1-l63  [453 228 462 237]  {LibertinusSerif-Regular 8}4.2
+  p1-l64  [489 228 503 237]  {LibertinusSerif-Regular 8}4.2.2
+  p1-l65  [363 237 405 246]  {LibertinusSerif-Regular 8}Unnumbered
+  p1-l66  [417 237 431 246]  {LibertinusSerif-Regular 8}bold
+  p1-l67  [453 237 469 246]  {LibertinusSerif-Regular 8}italic
+  p1-l68  [489 237 509 246]  {LibertinusSerif-Regular 8}run-in
+  p1-l69  [404 269 471 281]  {LibertinusSerif-Regular 10}II. Background
+  p1-l70  [312 285 426 297]  {LibertinusSerif-Italic 10 i}A. Three Levels of Numbers
+  p1-l71  [322 301 563 312]  {LibertinusSerif-Regular 10}In the IEEE style a section is numbered with a Roman
+  p1-l72  [312 313 563 324]  {LibertinusSerif-Regular 10}numeral and a full stop, as in{LibertinusSerif-Italic 10 i} III. Method{LibertinusSerif-Regular 10}. A subsection is
+  p1-l73  [312 325 563 336]  {LibertinusSerif-Regular 10}numbered with a capital letter and a full stop, and the letters
+  p1-l74  [312 337 563 348]  {LibertinusSerif-Regular 10}start again at{LibertinusSerif-Italic 10 i} A{LibertinusSerif-Regular 10} in each section. A part below a subsection is
+  p1-l75  [312 349 563 360]  {LibertinusSerif-Regular 10}numbered with an Arabic number and a closing parenthesis,
+  p1-l76  [312 361 563 372]  {LibertinusSerif-Regular 10}and its title runs into the first line of its paragraph, ending in
+  p1-l77  [312 373 563 384]  {LibertinusSerif-Regular 10}a colon. The style guide of the society describes these levels
+  p1-l78  [312 385 418 396]  {LibertinusSerif-Regular 10}and how they are set [1].
+  p1-l79  [322 397 563 408]  {LibertinusSerif-Regular 10}Table I compares this style with two others a reading
+  p1-l80  [312 409 563 420]  {LibertinusSerif-Regular 10}program meets often. Each style marks the depth of a heading
+  p1-l81  [312 421 564 432]  {LibertinusSerif-Regular 10}in its own way, and only the first one mixes three kinds of
+  p1-l82  [312 433 350 444]  {LibertinusSerif-Regular 10}numbers.
+  p1-l83  [312 453 484 464]  {LibertinusSerif-Italic 10 i}B. Why the Numbers Are Easy to Misread
+  p1-l84  [322 468 563 480]  {LibertinusSerif-Regular 10}Roman numerals are written with ordinary capital letters.
+  p1-l85  [312 480 563 492]  {LibertinusSerif-Regular 10}The heading{LibertinusSerif-Italic 10 i} I. Introduction{LibertinusSerif-Regular 10} starts with the same letter as a
+  p1-l86  [312 492 563 504]  {LibertinusSerif-Regular 10}subsection that might be numbered{LibertinusSerif-Italic 10 i} I.{LibertinusSerif-Regular 10} under a section with
+  p1-l87  [312 504 563 516]  {LibertinusSerif-Regular 10}many parts. A list item numbered with a closing parenthesis
+  p1-l88  [312 516 563 528]  {LibertinusSerif-Regular 10}looks like a part heading as well. A program that reads every
+  p1-l89  [312 528 563 540]  {LibertinusSerif-Regular 10}capital letter with a full stop as a heading number will cut
+  p1-l90  [312 540 460 552]  {LibertinusSerif-Regular 10}the paper into far too many pieces.
+  p1-l91  [322 552 563 564]  {LibertinusSerif-Regular 10}The style also sets its headings in small capitals or in italics
+  p1-l92  [312 564 563 576]  {LibertinusSerif-Regular 10}rather than in a larger size. A rule that looks only for large
+  p1-l93  [312 576 563 588]  {LibertinusSerif-Regular 10}type finds none of them, so the numbers have to carry most
+  p1-l94  [312 588 563 600]  {LibertinusSerif-Regular 10}of the weight. Small capitals bring a problem of their own: a
+  p1-l95  [312 600 563 612]  {LibertinusSerif-Regular 10}program that copies the text off the page may see the small
+  p1-l96  [312 612 563 623]  {LibertinusSerif-Regular 10}letters as capitals, and a heading such as{LibertinusSerif-Italic 10 i} Results{LibertinusSerif-Regular 10} may come
+  p1-l97  [312 624 563 635]  {LibertinusSerif-Regular 10}out as a word in capitals that a voice spells out letter by
+  p1-l98  [312 636 335 647]  {LibertinusSerif-Regular 10}letter.
+  p1-l99  [312 656 435 667]  {LibertinusSerif-Italic 10 i}C. Headings in Other Formats
+  p1-l100  [322 672 563 683]  {LibertinusSerif-Regular 10}Not every paper comes as a printed page. An electronic
+  p1-l101  [312 684 563 695]  {LibertinusSerif-Regular 10}book marks its headings in its markup, and a plain text note
+  p1-l102  [312 696 563 707]  {LibertinusSerif-Regular 10}marks them with signs at the start of a line. In both cases
+  p1-l103  [312 708 563 719]  {LibertinusSerif-Regular 10}the depth of a heading is written down in the file itself, and
+  p1-d1  [356 210 519 211]  drawing
+  p1-d2  [356 219 519 220]  drawing
+  p1-d3  [356 246 519 247]  drawing
+  == page 2  612 x 792  lines 108  pictures 0  drawings 1
+  p2-l1  [49 50 300 61]  {LibertinusSerif-Regular 10}a reading program needs no guessing to find it. The printed
+  p2-l2  [49 62 300 73]  {LibertinusSerif-Regular 10}page is the hard case, because the depth is shown only by
+  p2-l3  [49 74 300 85]  {LibertinusSerif-Regular 10}the type and by the numbers, and a reading program has to
+  p2-l4  [49 86 300 97]  {LibertinusSerif-Regular 10}work it out again from what it sees. Where the same paper
+  p2-l5  [49 98 300 109]  {LibertinusSerif-Regular 10}comes in more than one of these formats, a reading program
+  p2-l6  [49 110 270 121]  {LibertinusSerif-Regular 10}can use the easier one as a check on the harder one.
+  p2-l7  [149 128 200 140]  {LibertinusSerif-Regular 10}III. Method
+  p2-l8  [49 143 188 154]  {LibertinusSerif-Italic 10 i}A. Reading the Numbers in Order
+  p2-l9  [59 158 300 169]  {LibertinusSerif-Regular 10}The rule we describe reads the numbers in the order a
+  p2-l10  [49 170 300 181]  {LibertinusSerif-Regular 10}listener would hear them. A Roman numeral counts as a
+  p2-l11  [49 182 300 193]  {LibertinusSerif-Regular 10}section number only when the numerals of the whole paper
+  p2-l12  [49 194 300 205]  {LibertinusSerif-Regular 10}count up from one without a gap and without a repeat. A
+  p2-l13  [49 206 300 217]  {LibertinusSerif-Regular 10}capital letter with a full stop counts as a subsection number
+  p2-l14  [49 218 300 229]  {LibertinusSerif-Regular 10}inside such a paper, unless it is the next Roman numeral in
+  p2-l15  [49 230 91 241]  {LibertinusSerif-Regular 10}the count.
+  p2-l16  [59 242 142 253]  {LibertinusSerif-Italic 10 i}1) Section Numbers:
+  p2-l16b  [148 242 300 253]  {LibertinusSerif-Regular 10}The count is what makes a Roman
+  p2-l17  [49 254 300 265]  {LibertinusSerif-Regular 10}numeral safe to trust. A single{LibertinusSerif-Italic 10 i} I.{LibertinusSerif-Regular 10} could be a letter or a
+  p2-l18  [49 266 300 277]  {LibertinusSerif-Regular 10}numeral, but a run of numerals from one to six, each standing
+  p2-l19  [49 278 300 289]  {LibertinusSerif-Regular 10}over its own stretch of text, is very unlikely to be anything
+  p2-l20  [49 290 171 301]  {LibertinusSerif-Regular 10}but the sections of the paper.
+  p2-l21  [59 301 180 313]  {LibertinusSerif-Italic 10 i}2) Parts Below a Subsection:
+  p2-l21b  [187 301 300 313]  {LibertinusSerif-Regular 10}A number with a closing
+  p2-l22  [49 313 300 325]  {LibertinusSerif-Regular 10}parenthesis counts as a heading only after a lettered
+  p2-l23  [49 325 300 337]  {LibertinusSerif-Regular 10}subsection in the same section, and only when it is set like
+  p2-l24  [49 337 300 349]  {LibertinusSerif-Regular 10}the other headings of its level. In front of the first letter of a
+  p2-l25  [49 349 300 361]  {LibertinusSerif-Regular 10}section it stays a list item, because the style never puts such
+  p2-l26  [49 361 178 373]  {LibertinusSerif-Regular 10}a part directly under a section.
+  p2-l27  [59 373 208 385]  {LibertinusSerif-Italic 10 i}3) Headings That Run Into the Text:
+  p2-l27b  [214 373 300 385]  {LibertinusSerif-Regular 10}A part heading ends
+  p2-l28  [49 385 300 396]  {LibertinusSerif-Regular 10}in a colon and runs into its paragraph. The rule takes the
+  p2-l29  [49 397 301 408]  {LibertinusSerif-Regular 10}words up to the colon as the heading and leaves the rest of
+  p2-l30  [49 409 301 420]  {LibertinusSerif-Regular 10}the line to the paragraph, so the listener hears the title of
+  p2-l31  [49 421 227 432]  {LibertinusSerif-Regular 10}the part, then a short pause, then the text.
+  p2-l32  [49 439 174 451]  {LibertinusSerif-Italic 10 i}B. Telling Headings From Lists
+  p2-l33  [59 454 300 466]  {LibertinusSerif-Regular 10}Lists are the main source of mistakes. A list in this style
+  p2-l34  [49 466 300 478]  {LibertinusSerif-Regular 10}may number its items with Arabic numbers and a closing
+  p2-l35  [49 478 300 489]  {LibertinusSerif-Regular 10}parenthesis, exactly like the parts below a subsection. The
+  p2-l36  [49 490 300 501]  {LibertinusSerif-Regular 10}rule tells the two apart by what stands before them and by
+  p2-l37  [49 502 300 513]  {LibertinusSerif-Regular 10}how they are set. A part heading stands under a lettered
+  p2-l38  [49 514 300 525]  {LibertinusSerif-Regular 10}subsection and is set in italics like its neighbours; a list item
+  p2-l39  [49 526 297 537]  {LibertinusSerif-Regular 10}stands anywhere and is set like the running text around it.
+  p2-l40  [59 538 300 549]  {LibertinusSerif-Regular 10}A second check looks at the text after the number. A part
+  p2-l41  [49 550 300 561]  {LibertinusSerif-Regular 10}heading is short and ends in a colon, while a list item is often
+  p2-l42  [49 562 300 573]  {LibertinusSerif-Regular 10}a whole sentence. The rule does not rely on this check alone,
+  p2-l43  [49 574 300 585]  {LibertinusSerif-Regular 10}because some authors write long part headings, but it settles
+  p2-l44  [49 586 237 597]  {LibertinusSerif-Regular 10}the cases in which the type gives no answer.
+  p2-l45  [49 604 184 615]  {LibertinusSerif-Italic 10 i}C. Estimating the Listening Time
+  p2-l46  [59 619 300 630]  {LibertinusSerif-Regular 10}A listener likes to know how long a paper will take before
+  p2-l47  [49 631 165 642]  {LibertinusSerif-Regular 10}pressing play. If a paper has
+  p2-l48  [178 631 300 642]  {LibertinusSerif-Regular 10}spoken words, a voice speaks
+  p2-l49  [49 643 57 654]  {LibertinusSerif-Regular 10}at
+  p2-l50  [67 643 300 654]  {LibertinusSerif-Regular 10}words per minute and each of{LibertinusMath-Regular 10} ℎ{LibertinusSerif-Regular 10} headings is followed by
+  p2-l51  [49 655 290 668]  {LibertinusSerif-Regular 10}a pause of{LibertinusSerif-Regular 8} pause{LibertinusSerif-Regular 10} minutes, the listening time in minutes is
+  p2-l52  [149 675 155 687]  {LibertinusMath-Regular 10}=
+  p2-l53  [170 675 209 688]  {LibertinusMath-Regular 10}+ ℎ{LibertinusSerif-Regular 8} pause{LibertinusMath-Regular 10}.
+  p2-l54  [289 675 300 687]  {LibertinusSerif-Regular 10}(1)
+  p2-l55  [49 696 300 707]  {LibertinusSerif-Regular 10}The pause matters more than one might think: it is the
+  p2-l56  [49 708 300 719]  {LibertinusSerif-Regular 10}moment in which the listener notices that a new part has
+  p2-l57  [312 50 563 61]  {LibertinusSerif-Regular 10}begun. A pause that is too short runs the heading into the
+  p2-l58  [312 62 563 73]  {LibertinusSerif-Regular 10}text, and one that is too long sounds like the end of the
+  p2-l59  [312 74 353 85]  {LibertinusSerif-Regular 10}recording.
+  p2-l60  [413 101 462 112]  {LibertinusSerif-Regular 10}IV. Results
+  p2-l61  [312 122 404 133]  {LibertinusSerif-Italic 10 i}A. A Worked Example
+  p2-l62  [322 140 563 152]  {LibertinusSerif-Regular 10}Take a paper of six thousand spoken words with twenty
+  p2-l63  [312 152 563 164]  {LibertinusSerif-Regular 10}headings, read at one hundred and fifty words per minute
+  p2-l64  [312 164 563 176]  {LibertinusSerif-Regular 10}with a pause of one twentieth of a minute after each heading.
+  p2-l65  [312 176 564 187]  {LibertinusSerif-Regular 10}By (1) it takes forty minutes of speech and one minute of
+  p2-l66  [312 188 563 199]  {LibertinusSerif-Regular 10}pauses, so the whole paper lasts forty one minutes. The
+  p2-l67  [312 200 563 211]  {LibertinusSerif-Regular 10}pauses add less than three percent to the length, yet they
+  p2-l68  [312 212 563 223]  {LibertinusSerif-Regular 10}mark every boundary the printed page marks with white
+  p2-l69  [312 224 336 235]  {LibertinusSerif-Regular 10}space.
+  p2-l70  [322 237 563 248]  {LibertinusSerif-Regular 10}A paper with many short parts changes the picture only
+  p2-l71  [312 249 563 260]  {LibertinusSerif-Regular 10}a little. With sixty headings instead of twenty, the pauses
+  p2-l72  [312 261 563 272]  {LibertinusSerif-Regular 10}add three minutes rather than one, and the listener gains a
+  p2-l73  [312 273 485 284]  {LibertinusSerif-Regular 10}chapter mark for every part of the paper.
+  p2-l74  [312 300 424 311]  {LibertinusSerif-Italic 10 i}B. What the Listener Hears
+  p2-l75  [322 318 563 329]  {LibertinusSerif-Regular 10}With the rule in place, the chapter list of the audio file
+  p2-l76  [312 330 564 341]  {LibertinusSerif-Regular 10}repeats the outline of the paper. The listener sees{LibertinusSerif-Italic 10 i} III. Method
+  p2-l77  [312 342 564 353]  {LibertinusSerif-Regular 10}with its three subsections below it, and the three parts of
+  p2-l78  [312 354 563 365]  {LibertinusSerif-Regular 10}the first subsection one step further in. Without the rule, the
+  p2-l79  [312 366 563 377]  {LibertinusSerif-Regular 10}same list would show every numbered list item as a chapter
+  p2-l80  [312 378 533 389]  {LibertinusSerif-Regular 10}of its own, and the depth of the parts would be lost.
+  p2-l81  [322 391 402 403]  {LibertinusSerif-Italic 10 i}1) Numerals Found:
+  p2-l81b  [407 391 563 403]  {LibertinusSerif-Regular 10}Every Roman numeral of the example
+  p2-l82  [312 403 563 415]  {LibertinusSerif-Regular 10}is found, because the six sections count up from one without
+  p2-l83  [312 415 563 427]  {LibertinusSerif-Regular 10}a gap. The numeral is kept as printed, so the chapter list
+  p2-l84  [312 427 490 439]  {LibertinusSerif-Regular 10}shows the same numbers the paper prints.
+  p2-l85  [322 441 384 452]  {LibertinusSerif-Italic 10 i}2) Parts Found:
+  p2-l85b  [388 441 563 452]  {LibertinusSerif-Regular 10}The parts below the subsections are found
+  p2-l86  [312 453 563 464]  {LibertinusSerif-Regular 10}as well, each one level deeper than its letter. A numbered
+  p2-l87  [312 465 563 476]  {LibertinusSerif-Regular 10}list inside a paragraph is left alone, because no lettered
+  p2-l88  [312 477 482 488]  {LibertinusSerif-Regular 10}subsection stands before it in its section.
+  p2-l89  [312 503 461 515]  {LibertinusSerif-Italic 10 i}C. What the Listener Does Not Hear
+  p2-l90  [322 522 563 533]  {LibertinusSerif-Regular 10}The rule leaves out nothing that the page prints as text.
+  p2-l91  [312 534 563 545]  {LibertinusSerif-Regular 10}The running heads, the page numbers and the notes at the
+  p2-l92  [312 546 563 557]  {LibertinusSerif-Regular 10}foot of a page are handled by other steps of the reading
+  p2-l93  [312 558 563 569]  {LibertinusSerif-Regular 10}program, which decide where a note is read and which lines
+  p2-l94  [312 570 563 581]  {LibertinusSerif-Regular 10}are not read at all. The headings are only one part of the
+  p2-l95  [312 582 559 593]  {LibertinusSerif-Regular 10}work, but they are the part a listener uses to find the way.
+  p2-l96  [407 608 468 620]  {LibertinusSerif-Regular 10}V. Discussion
+  p2-l97  [312 629 399 641]  {LibertinusSerif-Italic 10 i}A. Limits of the Rule
+  p2-l98  [322 648 563 659]  {LibertinusSerif-Regular 10}The rule trusts the printed numbers. A paper that skips
+  p2-l99  [312 660 563 671]  {LibertinusSerif-Regular 10}a section number, or numbers its appendices with Roman
+  p2-l100  [312 672 563 683]  {LibertinusSerif-Regular 10}numerals of their own, breaks the count, and the rule then
+  p2-l101  [312 684 563 695]  {LibertinusSerif-Regular 10}falls back to reading the headings by their type alone. A paper
+  p2-l102  [312 696 563 707]  {LibertinusSerif-Regular 10}written in two styles at once, such as a thesis that quotes a
+  p2-l103  [312 708 485 719]  {LibertinusSerif-Regular 10}conference paper, may confuse it as well.
+  p2-d1  [159 681 167 682]  drawing
+  == page 3  612 x 792  lines 68  pictures 0  drawings 0
+  p3-l1  [49 50 129 61]  {LibertinusSerif-Italic 10 i}B. Faithful Reading
+  p3-l2  [59 65 300 77]  {LibertinusSerif-Regular 10}A reading program should never rewrite what the author
+  p3-l3  [49 77 300 89]  {LibertinusSerif-Regular 10}wrote. The rule changes no word of the paper: it only decides
+  p3-l4  [49 89 300 101]  {LibertinusSerif-Regular 10}which lines are headings and how deep they sit. The words
+  p3-l5  [49 101 300 113]  {LibertinusSerif-Regular 10}of each heading are spoken exactly as printed, numbers
+  p3-l6  [49 113 300 125]  {LibertinusSerif-Regular 10}included, so a listener can still say{LibertinusSerif-Italic 10 i} Section IV{LibertinusSerif-Regular 10} to a colleague
+  p3-l7  [49 125 300 137]  {LibertinusSerif-Regular 10}and be understood. Guidelines for accessible content ask for
+  p3-l8  [49 137 300 149]  {LibertinusSerif-Regular 10}the same thing in other words: the structure a reader sees
+  p3-l9  [49 149 195 161]  {LibertinusSerif-Regular 10}must be there for every reader [2].
+  p3-l10  [49 169 116 180]  {LibertinusSerif-Italic 10 i}C. Further Work
+  p3-l11  [59 184 300 195]  {LibertinusSerif-Regular 10}Two questions remain open. The first is how a voice should
+  p3-l12  [49 196 300 207]  {LibertinusSerif-Regular 10}speak a Roman numeral: as a number, as letters, or as the
+  p3-l13  [49 208 300 219]  {LibertinusSerif-Regular 10}word section followed by a number. The second is how long
+  p3-l14  [49 220 300 231]  {LibertinusSerif-Regular 10}the pause after a heading should be for a listener who knows
+  p3-l15  [49 232 300 243]  {LibertinusSerif-Regular 10}the paper well and only wants to find one part again. Both
+  p3-l16  [49 244 261 255]  {LibertinusSerif-Regular 10}are questions for listeners rather than for the rule.
+  p3-l17  [49 263 160 275]  {LibertinusSerif-Italic 10 i}D. Other Numbering Styles
+  p3-l18  [59 279 300 290]  {LibertinusSerif-Regular 10}Some engineering papers mix the styles of Table I. A
+  p3-l19  [49 291 300 302]  {LibertinusSerif-Regular 10}paper may number its sections in Roman numerals but its
+  p3-l20  [49 303 300 314]  {LibertinusSerif-Regular 10}subsections in Arabic numbers, or leave the parts below its
+  p3-l21  [49 315 300 326]  {LibertinusSerif-Regular 10}subsections without any number at all. The rule handles the
+  p3-l22  [49 327 300 338]  {LibertinusSerif-Regular 10}first case as long as the Roman count holds, because it reads
+  p3-l23  [49 339 300 350]  {LibertinusSerif-Regular 10}each kind of number on its own. The second case gives the
+  p3-l24  [49 350 300 362]  {LibertinusSerif-Regular 10}rule nothing to count, and the parts are found only when
+  p3-l25  [49 362 197 374]  {LibertinusSerif-Regular 10}they are set in a type of their own.
+  p3-l26  [59 375 300 386]  {LibertinusSerif-Regular 10}Theses and books bring a different difficulty. They are long,
+  p3-l27  [49 386 300 398]  {LibertinusSerif-Regular 10}they number their chapters again in each part, and they often
+  p3-l28  [49 398 300 410]  {LibertinusSerif-Regular 10}put a table of contents in front that repeats every heading
+  p3-l29  [49 410 300 422]  {LibertinusSerif-Regular 10}with a page number. A listener does not want to hear that
+  p3-l30  [49 422 300 434]  {LibertinusSerif-Regular 10}table read aloud, since the chapter list of the audio file already
+  p3-l31  [49 434 300 446]  {LibertinusSerif-Regular 10}does its job. Telling such a table apart from the text is a task
+  p3-l32  [49 446 300 458]  {LibertinusSerif-Regular 10}for another step of the program, and we leave it out of this
+  p3-l33  [49 458 69 470]  {LibertinusSerif-Regular 10}note.
+  p3-l34  [49 478 126 489]  {LibertinusSerif-Italic 10 i}E. Testing the Rule
+  p3-l35  [59 493 300 504]  {LibertinusSerif-Regular 10}A rule like this one is easy to state and easy to get wrong.
+  p3-l36  [49 505 300 516]  {LibertinusSerif-Regular 10}We test it in two ways. Small pages made up for each case
+  p3-l37  [49 517 300 528]  {LibertinusSerif-Regular 10}check every part of the rule on its own: a numeral that breaks
+  p3-l38  [49 529 301 540]  {LibertinusSerif-Regular 10}the count, a letter that looks like a numeral, a list in front of
+  p3-l39  [49 541 300 552]  {LibertinusSerif-Regular 10}the first letter of a section. A set of real papers then checks
+  p3-l40  [49 553 300 564]  {LibertinusSerif-Regular 10}that the parts work together on pages that nobody made up
+  p3-l41  [49 565 300 576]  {LibertinusSerif-Regular 10}for the test. This paper is meant to be one of them, which is
+  p3-l42  [49 577 300 588]  {LibertinusSerif-Regular 10}why it uses every level of the style at least once and puts a
+  p3-l43  [49 589 300 600]  {LibertinusSerif-Regular 10}footnote, a table and an equation where a reading program
+  p3-l44  [49 601 153 612]  {LibertinusSerif-Regular 10}has to step around them.
+  p3-l45  [140 620 209 632]  {LibertinusSerif-Regular 10}VI. Conclusion
+  p3-l46  [59 636 300 647]  {LibertinusSerif-Regular 10}Numbered headings are the outline a listener hears. In the
+  p3-l47  [49 648 300 659]  {LibertinusSerif-Regular 10}IEEE style the outline uses three kinds of numbers, and a
+  p3-l48  [49 660 300 671]  {LibertinusSerif-Regular 10}reading program can keep all three apart by reading them
+  p3-l49  [49 672 300 683]  {LibertinusSerif-Regular 10}in order and by checking what stands before each one. The
+  p3-l50  [49 684 300 695]  {LibertinusSerif-Regular 10}result is an audio file whose chapter list matches the paper,
+  p3-l51  [49 696 300 707]  {LibertinusSerif-Regular 10}which is what a listener needs to find a part again. We hope
+  p3-l52  [49 708 220 719]  {LibertinusSerif-Regular 10}this sample helps to test exactly that [3].
+  p3-l53  [322 50 563 61]  {LibertinusSerif-Regular 10}The same care applies to every other part of a paper that
+  p3-l54  [312 62 563 73]  {LibertinusSerif-Regular 10}the page shows by its looks alone: the notes at the foot
+  p3-l55  [312 74 563 85]  {LibertinusSerif-Regular 10}of a page, the captions over tables and the numbers beside
+  p3-l56  [312 86 563 97]  {LibertinusSerif-Regular 10}equations. Each of them needs a rule of its own, and each
+  p3-l57  [312 98 469 109]  {LibertinusSerif-Regular 10}rule needs real pages to be tested on.
+  p3-l58  [398 116 477 128]  {LibertinusSerif-Regular 10}Acknowledgment
+  p3-l59  [322 131 563 143]  {LibertinusSerif-Regular 10}This paper was written for the sci2audio test corpus. It
+  p3-l60  [312 143 563 155]  {LibertinusSerif-Regular 10}describes no real study, and every number in it is an example.
+  p3-l61  [413 162 462 173]  {LibertinusSerif-Regular 10}References
+  p3-l62  [312 178 563 187]  {LibertinusSerif-Regular 8}[1] IEEE Periodicals,{LibertinusSerif-Italic 8 i} IEEE Editorial Style Manual for Authors{LibertinusSerif-Regular 8}. Piscataway,
+  p3-l63  [326 187 395 196]  {LibertinusSerif-Regular 8}NJ, USA: IEEE, 2023.
+  p3-l64  [312 196 563 205]  {LibertinusSerif-Regular 8}[2] World Wide Web Consortium, “Web Content Accessibility Guidelines
+  p3-l65  [326 205 486 214]  {LibertinusSerif-Regular 8}(WCAG) 2.1,” W3C Recommendation, Jun. 2018.
+  p3-l66  [312 214 563 223]  {LibertinusSerif-Regular 8}[3] The sci2audio project, “sci2audio: turning scientific texts into faithful
+  p3-l67  [326 223 563 232]  {LibertinusSerif-Regular 8}audiobooks,” 2026. [Online]. Available: https://github.com/dubidu22/
+  p3-l68  [326 232 357 241]  {LibertinusSerif-Regular 8}sci2audio
+  
+  '''
+# ---

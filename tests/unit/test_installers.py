@@ -11,6 +11,7 @@ import os
 import plistlib
 import re
 import runpy
+import shlex
 import shutil
 import subprocess
 import sys
@@ -18,7 +19,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 
@@ -1763,14 +1764,151 @@ def test_the_open_with_check_fails_when_launch_services_never_offers_the_app(
         smoke.smoke_open_with(bundle, timeout=0.2, poll=0.05)
 
 
-def test_the_finder_check_runs_all_three(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+BESIDE_UI = "09:02 INFO sci2audio is already running: it was handed the files\n"
+PAGE = "/documents/0123456789abcdef"
+
+
+@pytest.mark.parametrize(
+    ("lines", "page", "running", "problem"),
+    [
+        (BESIDE_UI, PAGE, False, None),
+        (
+            "09:02 INFO sci2audio is already running: it was asked to show itself\n",
+            None,
+            False,
+            "the app did not log that it handed the file to sci2audio ui; "
+            "sci2audio ui did not open the file's page",
+        ),
+        (
+            FINDER_STARTED,
+            None,
+            True,
+            "the app started a window of its own beside sci2audio ui; "
+            "the app did not log that it handed the file to sci2audio ui; "
+            "sci2audio ui did not open the file's page; "
+            "the app was still running",
+        ),
+        (
+            "09:02 WARNING a file could not be opened (not-answered)\n" + BESIDE_UI,
+            None,
+            False,
+            "the app said the file could not be opened (not-answered); "
+            "sci2audio ui did not open the file's page",
+        ),
+    ],
+    ids=["handed", "not collected", "a window of its own", "not taken"],
+)
+def test_the_app_beside_sci2audio_ui_must_hand_it_the_finders_file(
+    lines: str, page: str | None, running: bool, problem: str | None
+) -> None:
+    found = smoke.beside_ui_problems(lines, page, running=running)
+    assert "; ".join(found) == (problem or "")
+
+
+class UI:
+    """`sci2audio ui` as `subprocess.Popen` starts it: it opens its start page in the
+    browser named in BROWSER (here: what the smoke test records) and runs until ended."""
+
+    started: ClassVar[list[UI]] = []
+
+    def __init__(self, command: list[str], env: dict[str, str], **kwargs: object) -> None:
+        self.command = command
+        self.record = Path(shlex.split(env["BROWSER"])[3])
+        self.ended = False
+        UI.started.append(self)
+        self.open("/")
+
+    def open(self, page: str) -> None:
+        start = "http://127.0.0.1:5/start?token=t"
+        start += "" if page == "/" else f"&next={page}"
+        smoke.record(self.record, StartPage(self.record.parent / "runtime").write(start))
+
+    def poll(self) -> int | None:
+        return 0 if self.ended else None
+
+    def terminate(self) -> None:
+        self.ended = True
+
+    def wait(self, timeout: float | None = None) -> int:
+        return 0
+
+
+def beside_ui_setup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, handed: bool
+) -> tuple[Path, Path, list[list[str]]]:
+    """Launch Services starts the app for `open -a BUNDLE FILE`; the app hands the file to
+    the running `sci2audio ui` (`handed`), which opens its page, and ends."""
+    bundle = tmp_path / "sci2audio.app"
+    log = tmp_path / "app.log"
+    log.write_text(FINDER_STARTED, encoding="utf-8")  # an earlier step's lines
+    UI.started = []
+    commands: list[list[str]] = []
+
+    def run(command: list[str], **kwargs: object) -> Ran:
+        commands.append(command)
+        if command[0] == "/usr/bin/open":
+            (ui,) = UI.started
+            ui.open("/")  # asked to show itself first
+            if handed:
+                ui.open(PAGE)
+                with log.open("a", encoding="utf-8") as file:
+                    file.write(BESIDE_UI)
+        if command[0] == "/usr/bin/pgrep":
+            return Ran(1)  # the app has ended
+        return Ran(0)
+
+    monkeypatch.setattr(smoke.subprocess, "run", run)
+    monkeypatch.setattr(smoke.subprocess, "Popen", UI)
+    return bundle, log, commands
+
+
+def test_the_check_beside_sci2audio_ui_starts_it_and_hands_the_app_the_pdf(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`sci2audio ui` is the bundle's command line: no app Launch Services knows of, so
+    `open -a` starts the app, which finds the lock held (#1746)."""
+    bundle, log, commands = beside_ui_setup(tmp_path, monkeypatch, handed=True)
+    smoke.smoke_finder_beside_ui(bundle, log, timeout=5, poll=0.05)
+    (ui,) = UI.started
+    assert ui.command == [str(bundle / "Contents" / "MacOS" / "sci2audio"), "ui"]
+    assert ["/usr/bin/open", "-a", str(bundle), str(smoke.PDF)] in commands
+    assert ui.ended  # the next steps find no lock
+
+
+def test_the_check_beside_sci2audio_ui_fails_when_the_file_is_lost(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bundle, log, _ = beside_ui_setup(tmp_path, monkeypatch, handed=False)
+    with pytest.raises(smoke.Failed, match="did not log that it handed the file"):
+        smoke.smoke_finder_beside_ui(bundle, log, timeout=0.3, poll=0.05)
+    (ui,) = UI.started
+    assert ui.ended
+
+
+def test_the_recorded_page_is_where_the_start_link_leads_on_to(tmp_path: Path) -> None:
+    record = tmp_path / "page"
+    assert smoke.recorded_page(record) is None
+    runtime = tmp_path / "runtime"
+    start = "http://127.0.0.1:5/start?token=t"
+    smoke.record(record, StartPage(runtime).write(start))
+    assert smoke.recorded_page(record) == "/"
+    smoke.record(record, StartPage(runtime).write(f"{start}&next={PAGE}"))
+    assert smoke.recorded_page(record) == PAGE
+    smoke.record(record, (runtime / "gone.html").as_uri())
+    assert smoke.recorded_page(record) is None
+
+
+def test_the_finder_check_runs_all_four(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     ran: list[str] = []
     monkeypatch.setattr(smoke, "smoke_finder", lambda bundle, report: ran.append("start"))
     monkeypatch.setattr(smoke, "smoke_finder_running", lambda bundle, log: ran.append("running"))
+    monkeypatch.setattr(
+        smoke, "smoke_finder_beside_ui", lambda bundle, log: ran.append("beside ui")
+    )
     monkeypatch.setattr(smoke, "smoke_open_with", lambda bundle: ran.append("open with"))
     bundle = tmp_path / "sci2audio.app"
     assert smoke.main(["finder", str(bundle), str(tmp_path / "r.json")]) == 0
-    assert ran == ["start", "running", "open with"]
+    assert ran == ["start", "running", "beside ui", "open with"]
 
 
 def test_the_macos_smoke_test_hands_the_app_a_file_as_the_finder_does() -> None:

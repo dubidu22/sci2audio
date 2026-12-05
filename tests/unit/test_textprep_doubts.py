@@ -24,6 +24,7 @@ from sci2audio.textprep import (
     api,
     run_steps,
 )
+from sci2audio.textprep.doubts import choices_moved
 from sci2audio.textprep.utterances import sentence_window
 
 EN = StepContext("en")
@@ -408,3 +409,20 @@ def test_an_empty_block_gives_three_empty_ranges() -> None:
 def test_a_range_outside_the_text_is_refused(start: int, end: int) -> None:
     with pytest.raises(ValueError, match="outside"):
         sentence_window(THREE, start, end, "en")
+
+
+def test_choices_move_to_their_blocks_places_in_a_smaller_document() -> None:
+    """#1758: a doubt's id names its block; a smaller document numbers its blocks anew."""
+    choices = (
+        ("units:unit-or-variable:1:9-12", "b"),
+        ("citations:citation-or-date:4:0-7", "a"),
+        ("units:unit-or-variable:7:2-3", "a"),
+        ("units:unit-or-variable:x:2-3", "a"),
+        ("unnamed", "a"),
+    )
+    assert choices_moved(choices, {1: [0, 2], 4: [1]}) == (
+        ("citations:citation-or-date:1:0-7", "a"),
+        ("units:unit-or-variable:0:9-12", "b"),
+        ("units:unit-or-variable:2:9-12", "b"),
+    )
+    assert choices_moved(choices, {}) == ()

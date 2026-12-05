@@ -21,12 +21,13 @@ repos:
         exclude: ^tests/(corpus/|stress/|.*/__snapshots__/)
       - id: trailing-whitespace
         exclude: ^tests/(corpus/|stress/|.*/__snapshots__/)
-  # The layer rules (D-46) take a few seconds, so they run on every commit; the tests stay in CI
+  # The layer rules (D-46) take a few seconds, so they run on every commit; the tests stay in CI.
+  # A git worktree runs them from the clone's .venv instead of building its own (#1761)
   - repo: local
     hooks:
       - id: lint-imports
         name: lint-imports (layer rules)
-        entry: uv run lint-imports
+        entry: scripts/lint_imports_hook.sh
         language: system
         pass_filenames: false
         types: [python]

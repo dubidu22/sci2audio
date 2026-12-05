@@ -5,6 +5,7 @@ became of them, so later rule PRs show their effect on real papers as a small di
 Accept a wanted change with `uv run pytest --snapshot-update` and explain it in the PR.
 """
 
+import tomllib
 from collections import Counter
 from functools import cache
 from pathlib import Path
@@ -80,4 +81,8 @@ def test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed(
     assert not everything.problems
     summary = Counter(f"{o.category}: {o.status}" for o in everything.outcomes)
     assert dict(sorted(summary.items())) == snapshot
-    assert summary[f"page-furniture: {Status.ACCEPTED}"] > 0
+    # a paper that prints furniture has it removed; the IEEE sample prints none (#799)
+    truth = tomllib.loads(
+        paper.parents[1].joinpath("truth", f"{paper.stem}.toml").read_text("utf-8")
+    )
+    assert (summary[f"page-furniture: {Status.ACCEPTED}"] > 0) == bool(truth["furniture"])

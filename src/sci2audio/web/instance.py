@@ -233,13 +233,17 @@ def take(
     hand: Hand = hand_over,
     runs: Callable[[int], bool] = process_runs,
     sleep: Callable[[float], None] = time.sleep,
+    later: Callable[[], Sequence[Path]] = tuple,
 ) -> Instance | None:
     """Take the lock for this process, whose server will listen on `port`. None when a
     running sci2audio holds it: that one was asked to show itself (`show`), or handed
     `files` to open (#640; `tell` is given what it could not open), and this start has
     nothing to do. Else the lock now names this process (a stale one was replaced) and
     the `Instance` returned holds the token the server answers to; `release` it when the
-    server has stopped. A lock that cannot be written never stops the start."""
+    server has stopped. A lock that cannot be written never stops the start.
+
+    A start without `files` asks `later` for them once it found the lock held: on macOS
+    the Finder hands the app its files as Apple Events, which only come after (#1746)."""
     file = file or InstanceFile(lock.default_instance_file())
     with file.guard(wait=GUARD_WAIT):  # not held after the wait: go on all the same
         found = _running(file, show and not files, ask, runs, sleep)
@@ -250,6 +254,7 @@ def take(
             except OSError as error:
                 logger.warning("the app's lock could not be written: %s", error.strerror or error)
             return mine
+    files = files or later()
     if files:  # outside the guard: copying them in may take the running app a while
         problems = hand(found, files)
         if problems:

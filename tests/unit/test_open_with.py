@@ -276,6 +276,73 @@ def test_a_running_app_that_stops_answering_is_said_to_have_got_nothing(
     assert problem.kind == "not-answered"
 
 
+def test_files_that_come_once_the_lock_was_found_held_are_handed_over_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On macOS the Finder hands the app its files as Apple Events, which come only after
+    the start found the lock held (#1746): asked for then, they go the same way."""
+    monkeypatch.setattr(launch, "SHUTDOWN_WAIT", 0.5)
+    lock = InstanceFile(tmp_path / "data" / "app.lock")
+    shown: list[str] = []
+    told: list[list[Problem]] = []
+    path = a_pdf(tmp_path / "files")
+    with running(tmp_path / "first") as server:
+        server.state.show = lambda: shown.append("shown")
+        server.state.open_page = shown.append
+        lock.write(Instance(server.state.config.port, os.getpid(), TOKEN))
+        held = instance.take(8123, tell=told.append, file=lock, later=lambda: [path])
+        assert held is None
+        documents = server.state.store.all()
+    assert [document.name for document in documents] == ["paper.pdf"]
+    assert shown == ["shown", f"/documents/{documents[0].id}"]
+    assert told == []
+
+
+def test_files_that_come_later_and_find_nobody_are_said_to_have_got_nothing(
+    tmp_path: Path,
+) -> None:
+    lock = InstanceFile(tmp_path / "data" / "app.lock")
+    lock.write(Instance(8123, os.getpid(), TOKEN))
+    told: list[list[Problem]] = []
+
+    def gone(found: Instance, files: Any) -> list[Problem]:
+        return instance.hand_over(Instance(closed_port(), found.pid, found.token), files)
+
+    held = instance.take(
+        8124,
+        tell=told.append,
+        file=lock,
+        ask=lambda instance, *, show: True,
+        hand=gone,
+        later=lambda: [tmp_path / "a.pdf"],
+    )
+    assert held is None
+    ((problem,),) = told
+    assert problem.kind == "not-answered"
+    assert "a.pdf" in problem.message
+
+
+def test_a_start_that_takes_the_lock_waits_for_no_later_files(tmp_path: Path) -> None:
+    """The window opens the files the Finder hands it itself (#1728)."""
+    lock = InstanceFile(tmp_path / "data" / "app.lock")
+    assert instance.take(8123, file=lock, ask=never, later=never) is not None
+
+
+def test_a_start_with_files_asks_for_no_later_ones(tmp_path: Path) -> None:
+    lock = InstanceFile(tmp_path / "data" / "app.lock")
+    lock.write(Instance(8123, os.getpid(), TOKEN))
+    handed: list[list[Path]] = []
+
+    def hand(found: Instance, files: Any) -> list[Problem]:
+        handed.append(list(files))
+        return []
+
+    ask = lambda instance, *, show: True  # noqa: E731
+    files = [tmp_path / "a.pdf"]
+    assert instance.take(8124, files=files, file=lock, ask=ask, hand=hand, later=never) is None
+    assert handed == [files]
+
+
 def test_a_first_start_with_files_asks_nobody_and_takes_the_lock(tmp_path: Path) -> None:
     lock = InstanceFile(tmp_path / "data" / "app.lock")
     held = instance.take(8123, files=[tmp_path / "a.pdf"], tell=never, file=lock, ask=never)

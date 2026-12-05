@@ -654,3 +654,14 @@
     "33 citations accepted: …erts in Radiotherapy[ (Bert et al., 2021)].… -> ''",
   ])
 # ---
+# name: test_every_citation_and_link_edit_is_as_recorded[sci2audio-ieee-sample]
+  list([
+    "80 links accepted: … [Online]. Available[: https://github.com/dubidu22/ sci2audio]… -> ''",
+    "30 citations accepted: …and how they are set[ [1]].… -> ''",
+    "64 citations accepted: …ere for every reader[ [2]].… -> ''",
+    "73 citations accepted: …to test exactly that[ [3]].… -> ''",
+    "78 citations accepted: …[[1] ]IEEE Periodicals, IE… -> ''",
+    "79 citations accepted: …[[2] ]World Wide Web Conso… -> ''",
+    "80 citations accepted: …[[3] ]The sci2audio projec… -> ''",
+  ])
+# ---
