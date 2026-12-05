@@ -328,8 +328,19 @@ def test_c_pauses_opens_the_card_box_with_its_front_and_saves_with_ctrl_enter(
         == pink
     )
     # C on a sentence with a card opens that card; Esc leaves it unchanged
+    # a click plays from the sentence only once its seek is done, so #play pressed sooner
+    # plays on instead of pausing (#1762); a sentence over before the pause is gone back to
     page.locator(f"#{carded}").click()
+    page.wait_for_function("() => !document.getElementById('audio').paused")
     page.locator("#play").click()
+    page.wait_for_function("() => document.getElementById('audio').paused")
+    sentences = order(page)
+    while highlighted_sentence(page) != carded:
+        assert sentences.index(highlighted_sentence(page)) > sentences.index(str(carded))
+        now = highlighted_sentence(page)
+        nobody_focused(page)
+        page.keyboard.press("ArrowLeft")
+        page.wait_for_function("(s) => document.querySelector('#text .s.now')?.id !== s", now)
     nobody_focused(page)
     page.keyboard.press("c")
     back = page.get_by_role("textbox", name="The back of your card")
