@@ -7317,7 +7317,71 @@ expected = [
     "The house is our own.1-3,5–8 What matters is the street.",
     "Children share bedrooms.9-11,13–15 Larger rooms help.",
     "The day ended. 1-3,5 to 8 people stayed.",
-    "See Figure 5 to 8 and Figure 1-3,5 to 8 here.",
+    "See Figure 5 to 8 and Figure 1 to 3,5 to 8 here.",
+]
+
+[[case]]
+id = "numbers-a-ratio-glued-before-n-times"
+audit = 0
+issue = 1850
+goal = "A ratio glued before an 'x' the units step reads 'times' ('3:1x2', '3:1x faster') is read 'to' on the first run, as a second run reads it before the x's words (ruling of 5 Dec 2026, #1850): '3:1x2' was read '3:1 times 2' and then '3 to 1 times 2'. Before a number, a word, a power, a comma, a sentence-end full stop or another x. Where the units step leaves the x as printed ('3:0x2', '3:1xa', '3:1xyz'), so is the ratio, on both runs; a time stays a time ('at 3:15x2'), and a spaced x or times sign reads as before."
+blocks = [
+    { kind = "paragraph", text = "It is 3:1x2 here." },
+    { kind = "paragraph", text = "It is 3:1x faster." },
+    { kind = "paragraph", text = "It is 3:1x10^3 here." },
+    { kind = "paragraph", text = "It is 3:1X2 and 0:1x2 here." },
+    { kind = "paragraph", text = "It is 3:1.5x2 and 2.5:1x2 here." },
+    { kind = "paragraph", text = "It is 3:1x, then." },
+    { kind = "paragraph", text = "It is 3:1x." },
+    { kind = "paragraph", text = "It is 3:1x" },
+    { kind = "paragraph", text = "It is 3:1x2x3 here." },
+    { kind = "paragraph", text = "It is 3:1x2^3 here." },
+    { kind = "paragraph", text = "It is 3:1 x2 and 3:1×2 here." },
+    { kind = "paragraph", text = "It is 3:0x2 here." },
+    { kind = "paragraph", text = "It is 3:1xa and 3:1xyz here." },
+    { kind = "paragraph", text = "We met at 3:15x2 here." },
+]
+expected = [
+    "It is 3 to 1 times 2 here.",
+    "It is 3 to 1 times faster.",
+    "It is 3 to 1 times 10 to the power of 3 here.",
+    "It is 3 to 1 times 2 and 0 to 1 times 2 here.",
+    "It is 3 to 1.5 times 2 and 2.5 to 1 times 2 here.",
+    "It is 3 to 1 times, then.",
+    "It is 3 to 1 times.",
+    "It is 3 to 1 times",
+    "It is 3 to 1 times 2 times 3 here.",
+    "It is 3 to 1 times 2 to the power of 3 here.",
+    "It is 3 to 1 times 2 and 3 to 1 times 2 here.",
+    "It is 3:0x2 here.",
+    "It is 3:1xa and 3:1xyz here.",
+    "We met at 3:15 times 2 here.",
+]
+
+[[case]]
+id = "comma-list-of-hyphen-ranges-after-a-label"
+audit = 0
+issue = 1867
+goal = "A comma list of hyphen ranges of small whole numbers (at most three digits) after a label word or a listed abbreviation ('Figures 1-3,5-8', 'Fig.1-3,5–8', 'pp. 1-3,5-8') is read 'to' as the en dash list is, where it was left as printed or read half. A grouped number ('1,000-2,000'), a decimal, a falling pair, a list after no label word and a run glued to a word's full stop keep their reading (#1867)."
+blocks = [
+    { kind = "paragraph", text = "See Figures 1-3,5-8 here." },
+    { kind = "paragraph", text = "See Figures 1–3,5–8 here." },
+    { kind = "paragraph", text = "See Fig.1-3,5–8 and Sections 2-4,6 here." },
+    { kind = "paragraph", text = "See pp. 100-120,130-145 here." },
+    { kind = "paragraph", text = "It cost 1,000-2,000 and pages 1,000-2,000 here." },
+    { kind = "paragraph", text = "See Figures 1.5-3,5-8 and Figure 3-1,5-8 here." },
+    { kind = "paragraph", text = "The values 1-3,5-8 were taken." },
+    { kind = "paragraph", text = "The house is our own.1-3,5-8 What matters is the street." },
+]
+expected = [
+    "See Figures 1 to 3,5 to 8 here.",
+    "See Figures 1 to 3,5 to 8 here.",
+    "See Figure 1 to 3,5 to 8 and Sections 2 to 4,6 here.",
+    "See pp. 100 to 120,130 to 145 here.",
+    "It cost 1,000-2,000 and pages 1,000-2,000 here.",
+    "See Figures 1.5-3,5-8 and Figure 3-1,5-8 here.",
+    "The values 1-3,5-8 were taken.",
+    "The house is our own.1-3,5-8 What matters is the street.",
 ]
 
 [[case]]

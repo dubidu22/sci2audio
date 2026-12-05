@@ -21,7 +21,7 @@ from __future__ import annotations
 import bisect
 import re
 import unicodedata
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
 
@@ -393,6 +393,18 @@ _HYPHEN_RANGE = re.compile(
     r"(?<![\w,/:-])(?<!-\n)(?P<a>\d{1,4}(?:\.\d+)?)(?P<dash>-\n?)(?P<b>\d{1,4}(?:\.\d+)?)"
     r"(?![\w/:-]|[.,]\d)"
 )
+# ... which a comma glued to it stops, as "1,000-2,000" holds grouped digits; but a comma list
+# of small whole numbers after a label ("Figures 1-3,5-8", "Fig.1-3,5–8") is read as the en
+# dash list is (#1867): a leading zero ("000"), a decimal, a number of four digits or a letter
+# in it is no such list, nor is one with a falling pair, a score or a code ("3-1")
+_LIST_ITEM = r"[1-9]\d{0,2}(?:[-‒–—][1-9]\d{0,2})?"
+_LIST_JOIN = r"(?:, ?|,? (?:and|or|&) )"
+_COMMA_LIST = re.compile(
+    rf"(?<![\w,/:-]){_LIST_ITEM}(?:{_LIST_JOIN}{_LIST_ITEM})*(?![\w/:-]|[.,]\d)"
+)
+_LIST_PAIR = re.compile(r"(?P<a>\d+)(?P<dash>[-‒–—])(?P<b>\d+)")
+_WORD_BEFORE = re.compile(r"(?<![\w.])(?P<word>[^\W\d_][\w.]*) \Z")
+_PAGES = frozenset({"p.", "pp."})
 
 
 # A range glued to a word's full stop ("own.5–8", "bedrooms.9,11–13") is a superscript
@@ -489,7 +501,40 @@ def english_ranges(text: str) -> list[Candidate]:
             continue
         start, end = match.span("dash")
         found.append(Candidate(start, end, " to ", range_reason(text, start, end, "to")))
+    read = {candidate.start for candidate in found}
+    for start in _label_list_hyphens(text):
+        if start not in read:
+            found.append(
+                Candidate(start, start + 1, " to ", range_reason(text, start, start + 1, "to"))
+            )
     return found
+
+
+def _label_list_hyphens(text: str) -> list[int]:
+    """Where the hyphens of each comma list of ranges after a label stand (`_COMMA_LIST`)."""
+    found = []
+    for match in _COMMA_LIST.finditer(text):
+        pairs = list(_LIST_PAIR.finditer(match.group()))
+        if "," not in match.group() or not pairs or not _after_a_label(text, match.start()):
+            continue
+        if any(int(pair["a"]) >= int(pair["b"]) for pair in pairs):
+            continue
+        found += [match.start() + pair.start("dash") for pair in pairs if pair["dash"] == "-"]
+    return found
+
+
+def _after_a_label(text: str, start: int) -> bool:
+    """True if a label word or a listed abbreviation stands right before `start`, glued to an
+    abbreviation's full stop as "Fig.5-8" is read (#1839), or after a space."""
+    if text[start - 1 : start] == ".":
+        return _is_abbreviation(text, start, "en")
+    word = _WORD_BEFORE.search(text, max(0, start - 24), start)
+    if word is None:
+        return False
+    listed = units("en")
+    labels = listed.labels if listed is not None else frozenset()
+    lowered = word["word"].lower()
+    return lowered in labels or lowered in _PAGES or _is_abbreviation(text, word.end("word"), "en")
 
 
 # Roman numerals
@@ -586,9 +631,11 @@ def odds_ratios(plain: str, words: str) -> list[Candidate]:
 # the numbers step reads the colon "to", and the units step reads a unit after the number
 # behind it, as a second run reads it after "3 to 4" (#565): one rule for both
 UNSIGNED = r"\d+(?:\.\d+)?"
-# a ratio not after a hyphen: "10-23:3" is a hyphenated pair, left as printed
+# a ratio not after a hyphen: "10-23:3" is a hyphenated pair, left as printed; before a glued
+# "x" only where the caller says the units step reads it (`x_read`)
 _RATIO = re.compile(
-    r"(?<![\w.:/,-])(?<!-\n)(?P<a>" + UNSIGNED + r"):(?P<b>" + UNSIGNED + r")(?![\w:/^]|[.,]\d)"
+    r"(?<![\w.:/,-])(?<!-\n)(?P<a>" + UNSIGNED + r"):(?P<b>" + UNSIGNED + r")"
+    r"(?:(?![\w:/^]|[.,]\d)|(?P<x>(?=[xX])))"
 )
 _TIME_BEFORE = re.compile(
     r"(?i:\b(?:at|from|until|till|by|before|after|around|between|and|to)\s+)\Z"
@@ -599,10 +646,16 @@ _TIME_AFTER = re.compile(r"\s*(?:[ap]\.?m\b\.?|h\b|hrs?\b|hours?\b|o'clock)", re
 _RANGE_AFTER = re.compile(r"\s*(?:[\u2013\u2012\u2014-]|\s+to\s)\s*\d")
 
 
-def ratios(text: str) -> list[Candidate]:
-    """Each English ratio's colon read as " to " ("3:1" as "3 to 1")."""
+def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[Candidate]:
+    """Each English ratio's colon read as " to " ("3:1" as "3 to 1").
+
+    A ratio glued before an "x" is read only if `x_read(text, end)` says the units step reads
+    that x "times": a second run finds "3:1 times 2" and reads the ratio there (#1850). The
+    units step itself passes none, since it is what `x_read` asks."""
     found = []
     for match in _RATIO.finditer(text):
+        if match["x"] is not None and (x_read is None or not x_read(text, match.end())):
+            continue  # "3:0x2": the units step leaves the x as printed, so is the ratio
         if _RANGE_AFTER.match(text, match.end()):
             continue  # "8:64–77": a volume and its pages
         if _is_time(text, match):

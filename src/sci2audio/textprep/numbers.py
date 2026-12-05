@@ -577,7 +577,7 @@ def find_numbers(
             *ranges,
             *_trailing_zeros(text, _range_joins(text, ranges)),
             *_counts(text, forced, spots),
-            *ratios(text),
+            *ratios(text, _x_read),
             *_fractions(text),
         ]
     )
@@ -747,7 +747,7 @@ def _ratio_after(words: str, text: str, end: int) -> bool:
     """True if `ratios` reads the colon at `end` once what ends there is read as `words`, as
     a second run sees it. Only a window after `end` is looked at (linear on long blocks)."""
     around = words + text[end : end + WINDOW]
-    return any(c.start == len(words) for c in ratios(around))
+    return any(c.start == len(words) for c in ratios(around, _x_read))
 
 
 def _roman_numerals(plain: str, text: str) -> list[Candidate]:
@@ -869,6 +869,11 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         if base is None
         or not (_joined_before(text, base) or GLUED_MINUS.match(text, max(0, base - 2), base))
     ]
+
+
+def _x_read(text: str, end: int) -> bool:
+    """True if the units step reads the "x" right after the number that ends at `end`."""
+    return x_read_after(text, end, "en")
 
 
 def _x_unread_before(text: str, base: int) -> bool:

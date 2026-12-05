@@ -34,9 +34,9 @@ def pages_then_rest(count: int, pause: float, rest: float) -> int:
 def page_then_hang(folder: str, seconds: float) -> str:
     """Report one page, mark the start in `folder`, then hang for `seconds`."""
     isolate.report("page 1 of 1")
-    Path(folder, "started").write_text(str(os.getpid()))
+    Path(folder, "started").write_text(str(os.getpid()), encoding="utf-8")
     time.sleep(seconds)
-    Path(folder, "finished").write_text("")
+    Path(folder, "finished").write_text("", encoding="utf-8")
     return "finished"
 
 

@@ -40,6 +40,7 @@ from types import MappingProxyType
 
 from sci2audio.core import Document, Edit
 from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN
+from sci2audio.textprep.citations import WORDS as CITATION_WORDS
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
     BEFORE_CI_THING,
@@ -505,7 +506,7 @@ def _operators(
         before = plain[start - 1] if start and start != read_end else ""
         left = _left_end(plain, start)
         seen = _seen_after_sign(plain, end, removed)
-        cut = seen is not plain or _join_word_goes(plain, end, removed)
+        cut = seen is not plain or _join_word_goes(plain, end, removed, language)
         after = seen[end] if end < len(seen) else ""
         right_start = _SPACE.match(seen, end).end()  # type: ignore[union-attr]
         if match["arrow"]:
@@ -660,12 +661,17 @@ def _angle_pair(plain: str, at: int, sign: str) -> bool:
     return False
 
 
-# a join word after the white space after a sign (`citations._joins_apart`, its English
-# join words)
-_JOIN_WORD = re.compile(r"\s+(?:and|or|nor|&)(?!\w)", re.IGNORECASE)
+# a join word after the white space after a sign, by language: the citations step's own
+# words, read from its table and not asked of its readings, which ask this step's (#1874)
+_JOIN_WORDS = MappingProxyType(
+    {
+        language: re.compile(rf"\s+(?:{words.join_words})(?!\w)", re.IGNORECASE)
+        for language, words in CITATION_WORDS.items()
+    }
+)
 
 
-def _join_word_goes(plain: str, end: int, removed: Removed | None) -> bool:
+def _join_word_goes(plain: str, end: int, removed: Removed | None, language: str) -> bool:
     """True if a join word stands after the white space after the sign ending at `end`, and
     a bracket or a link the links step removes after it: the citations step removes a
     citation between two join words with the white space and the join word before it, and
@@ -674,7 +680,7 @@ def _join_word_goes(plain: str, end: int, removed: Removed | None) -> bool:
     run finds a join word after the sign either way, so the sign is judged as printed; only
     its reading keeps clear of that white space. Where the bracket holds no citation that
     goes, the white space stays all the same."""
-    join = _JOIN_WORD.match(plain, end)
+    join = _JOIN_WORDS[_language_of(language)].match(plain, end)
     if join is None:
         return False
     at = _SPACE.match(plain, join.end()).end()  # type: ignore[union-attr]

@@ -102,6 +102,9 @@ def test_the_main_flow(signed_in: Page, live: Live) -> None:
     with page.expect_download() as saved:
         page.get_by_role("link", name="report to read").click()
     assert saved.value.suggested_filename == "paper.report.md"
+    # each link's name begins with what it shows, so voice control reaches it (#1821)
+    for shown, name in (("JSON", "JSON, report as data"), ("TXT", "TXT, listening script")):
+        expect(page.get_by_role("link", name=name, exact=True)).to_have_text(shown)
 
     # the voice: the whole download first, nothing without consent (VA-03, D-252)
     page.get_by_role("link", name="Set up the voice").first.click()

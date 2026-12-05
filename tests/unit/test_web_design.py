@@ -533,14 +533,35 @@ def test_every_page_has_the_shortcuts_sheet(tmp_path: Path, path: str) -> None:
 
 
 def test_the_library_counts_its_documents_in_words_too(tmp_path: Path) -> None:
+    # the link's name begins with its visible text, "Library 3", so a person using voice
+    # control reaches it by what they see (WCAG 2.5.3, #1821); the word after the count is
+    # for the screen reader only
     from web_helpers import paper_bytes, upload
 
+    def library_link(rail: str) -> str:
+        return rail.split('id="nav-library"')[1].split("</a>")[0]
+
     client = client_of(server(tmp_path))
-    assert 'aria-label="Library, 0 documents"' in rail_of(client.get("/voice").text)
+    link = library_link(rail_of(client.get("/voice").text))
+    assert "aria-label" not in link
+    assert (
+        '<span>Library</span> <span class="count">0</span>'
+        '<span class="visually-hidden"> documents</span>'
+    ) in link
     upload(client, paper_bytes(), "paper.pdf")
-    rail = rail_of(client.get("/voice").text)
-    assert '<span class="count" aria-hidden="true">1</span>' in rail
-    assert 'aria-label="Library, 1 document"' in rail
+    link = library_link(rail_of(client.get("/voice").text))
+    assert "aria-hidden" not in link.split('class="count"')[1]
+    assert (
+        '<span>Library</span> <span class="count">1</span>'
+        '<span class="visually-hidden"> document</span>'
+    ) in link
+    german_client = client_of(server(tmp_path))
+    german_client.cookies.set("sci2audio-language", "de")
+    link = library_link(rail_of(german_client.get("/voice").text))
+    assert (
+        '<span>Bibliothek</span> <span class="count">1</span>'
+        '<span class="visually-hidden"> Dokument</span>'
+    ) in link
 
 
 @pytest.mark.parametrize(
