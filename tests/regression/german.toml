@@ -5670,7 +5670,7 @@ expected = [
 ]
 
 [[case]]
-id = "vierstellige-zahl-vor-einer-einheit-und-im-bereich"
+id = "de-numbers-a-four-digit-number-before-a-unit-and-in-a-range"
 audit = 0
 issue = 1349
 goal = "Eine vierstellige Zahl vor einer Einheit bleibt wie gedruckt, also eine Anzahl, auch vor einer Einheit, deren Lesung kein Plural ist ('1987 kWh'); nach einem Jahreswort wird sie als Jahr gelesen. Ein Bereich liest beide Enden gleich (Zwilling der englischen Regel, #1349, #1676)."
