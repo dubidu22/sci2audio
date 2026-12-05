@@ -122,11 +122,17 @@ _CITED_NUMBER = r"[1-9][0-9]{0,3}"
 _CITED_DASH = rf"[{_DASHES}-]"
 _CITED_ITEM = re.compile(rf"({_CITED_NUMBER})(?:\s*{_CITED_DASH}\s*({_CITED_NUMBER}))?")
 _ONE_ITEM = rf"{_CITED_NUMBER}(?:\s*{_CITED_DASH}\s*{_CITED_NUMBER})?"
-_CITED = re.compile(rf"{_ONE_ITEM}(?:\s*,\s*{_ONE_ITEM})*")
+# items joined by commas, or by white space alone: superscripts with only a space between
+# them are one list (#1506)
+_CITED = re.compile(rf"{_ONE_ITEM}(?:(?:\s*,\s*|\s+){_ONE_ITEM})*")
+# the running text cites the list by bracket number: "[5]", "[1, 3]", "[2-4]" (#1506)
+_BRACKET_CITATION = re.compile(rf"\[\s*({_ONE_ITEM}(?:\s*,\s*{_ONE_ITEM})*)\s*\]")
 # what may stand between two superscripts of one citation: nothing, a comma or a dash, or a
 # comma and a space ("before¹, ²"): one list, all or nothing
 _JOINS = frozenset({"", ",", "˒", "-", *_DASHES})
 _LIST_GAP = re.compile(r"[,˒]\s")
+# between two superscripts found the same way, white space alone joins them too (#1506)
+_SPACE_GAP = re.compile(r"\s+")
 _ANY_DIGIT = re.compile(rf"[0-9{_DIGIT}]")
 _LOOKED_AT = 80  # characters read on each side of a superscript
 # a comma or dash that joins a superscript to a plain number: "¹,12", "12, ¹"
@@ -135,6 +141,9 @@ _NUMBER_JOINED_BEFORE = re.compile(rf"[0-9{_DIGIT}][,˒{_DASHES}-]\s?\Z")
 # a document cites by superscript when its candidates name at least this share of the list's
 # entries; below it a superscript after a word is more likely an exponent (#100)
 _CITED_SHARE = 0.5
+# ... and when they stand in at least this many places: a short list's two exponents, or one
+# range naming the whole list, are no such evidence (#1506)
+_CITED_PLACES = 3
 # maths functions and spelled-out Greek letters: a superscript after one is an exponent
 # ("log² n", "sin² x", "chi²", "sigma²"), in English and German text alike
 _GREEK = (
@@ -270,8 +279,9 @@ def superscript_citations(
     A superscript is a run tagged `sup`, set small and raised, or raised in the text's own
     size (as a footnote mark is found), or superscript digits in the text ("before.¹²"; the
     `^{12}` notation is no superscript). Runs side by side, or with a comma or dash between
-    them (a comma and a space too: "before¹, ²"), are one. It is read as printed, as
-    before, unless all of this holds:
+    them (a comma and a space too: "before¹, ²"), are one, and so are two found the same way
+    (both raised runs, or both superscript digits) with only white space between them
+    ("before¹ ²", #1506). It is read as printed, as before, unless all of this holds:
 
     - the Citations category is on and the job's language is English or German;
     - the list numbers its entries 1 to N without a gap, and every number cited is one of
@@ -291,12 +301,14 @@ def superscript_citations(
       sign (`_not_maths`): "Ca²⁺" and "size² + 1" are read;
     - no comma or dash joins it to a number before or after it, which a second run, seeing
       no run tags, would cut off another way;
-    - the document cites by superscript: the superscripts that pass all the above name,
-      their lists' and ranges' numbers counted, at least half of the list's entries
-      (`_CITED_SHARE`). A paper that cites its list as "[12]" or by author and year names
-      few of them, and every exponent after a word there is read as printed. Inside a
-      document that passes, an exponent after any other word ("rate²") is taken for a
-      citation: the accepted risk.
+    - the document cites by superscript: the superscripts that pass all the above stand in
+      at least three places (`_CITED_PLACES`) and name, their lists' and ranges' numbers
+      counted, at least half of the list's entries (`_CITED_SHARE`), and the running text
+      cites none of the list's entries by bracket number ("[5]", "[1, 3]"; `_cites_by_
+      bracket`), since a paper cites one way (#1506). A paper that cites its list as "[12]"
+      or by author and year names few of them, and every exponent after a word there is
+      read as printed. Inside a document that passes, an exponent after any other word
+      ("rate²") is taken for a citation: the accepted risk.
 
     The white space a raised run carries goes with it unless it is the only space between
     it and the word after it (`_removed_span`). `taken` is what the footnote and
@@ -334,7 +346,9 @@ def superscript_citations(
         for index, start, end, named in candidates
         if not any(s < end and start < e for s, e in taken.get(index, ()))
     ]
-    if not _cites_by_superscript(kept, entries):
+    if not _cites_by_superscript(kept, entries) or _cites_by_bracket(
+        document, entries, listed, taken
+    ):
         return {}
     found: dict[int, list[tuple[int, int]]] = {}
     for index, start, end, _ in kept:
@@ -361,11 +375,38 @@ def _taken(document: Document, context: StepContext) -> dict[int, list[tuple[int
 def _cites_by_superscript(
     candidates: Iterable[tuple[int, int, int, set[int]]], entries: int
 ) -> bool:
-    """The candidates name at least `_CITED_SHARE` of the list's entries."""
+    """The candidates stand in at least `_CITED_PLACES` places and name at least
+    `_CITED_SHARE` of the list's entries."""
     named: set[int] = set()
+    places = 0
     for *_, numbers in candidates:
         named |= numbers
-    return len(named) >= _CITED_SHARE * entries
+        places += 1
+    return places >= _CITED_PLACES and len(named) >= _CITED_SHARE * entries
+
+
+def _cites_by_bracket(
+    document: Document,
+    entries: int,
+    listed: Collection[int],
+    taken: Mapping[int, Collection[tuple[int, int]]],
+) -> bool:
+    """The running text outside the list cites one of its entries by bracket number: a
+    square bracket of numbers, lists and ranges that all lie in 1 to `entries`, which is no
+    footnote mark, affiliation mark or hidden run, and stands after no maths sign (#1506)."""
+    for index, block in enumerate(document.blocks):
+        if index in listed or block.kind not in MARKED_KINDS or "[" not in block.text:
+            continue
+        for bracket in _BRACKET_CITATION.finditer(block.text):
+            start, end = bracket.span()
+            if any(s < end and start < e for s, e in taken.get(index, ())):
+                continue
+            before = block.text[max(0, start - _LOOKED_AT) : start].rstrip()
+            if before[-1:] and before[-1] in _OPERATORS:
+                continue
+            if _cited(bracket[1], entries) is not None:
+                return True
+    return False
 
 
 def _removed_span(text: str, start: int, end: int) -> tuple[int, int]:
@@ -415,7 +456,9 @@ def _superscripts(items: Mapping[str, tuple[Page, Item]], block: Block) -> list[
         start, end = digits.span()
         if not any(s < end and start < e for s, e in spans):
             spans.append((start, end))
+    raised = set(spans)
     joined: list[tuple[int, int]] = []
+    last_raised = False
     for start, end in sorted(spans):
         # what stands between the two, white space at the runs' edges counted: a raised " 5"
         # after "¹,³" is no part of that list, as a second run, with no run tags, reads it
@@ -427,10 +470,18 @@ def _superscripts(items: Mapping[str, tuple[Page, Item]], block: Block) -> list[
                 + block.text[joined[-1][1] : start]
                 + after[: len(after) - len(after.lstrip())]
             )
-        if gap is not None and (gap in _JOINS or _LIST_GAP.fullmatch(gap)):
+        # white space alone joins two found the same way: one raised run and superscript
+        # digits would read apart on a second run, where the run is plain digits
+        is_raised = (start, end) in raised
+        if gap is not None and (
+            gap in _JOINS
+            or _LIST_GAP.fullmatch(gap)
+            or (_SPACE_GAP.fullmatch(gap) and is_raised == last_raised)
+        ):
             joined[-1] = (joined[-1][0], end)
         else:
             joined.append((start, end))
+        last_raised = is_raised
     return joined
 
 
