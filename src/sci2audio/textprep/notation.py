@@ -21,7 +21,7 @@ from __future__ import annotations
 import bisect
 import re
 import unicodedata
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
 
@@ -586,9 +586,11 @@ def odds_ratios(plain: str, words: str) -> list[Candidate]:
 # the numbers step reads the colon "to", and the units step reads a unit after the number
 # behind it, as a second run reads it after "3 to 4" (#565): one rule for both
 UNSIGNED = r"\d+(?:\.\d+)?"
-# a ratio not after a hyphen: "10-23:3" is a hyphenated pair, left as printed
+# a ratio not after a hyphen: "10-23:3" is a hyphenated pair, left as printed; before a glued
+# "x" only where the caller says the units step reads it (`x_read`)
 _RATIO = re.compile(
-    r"(?<![\w.:/,-])(?<!-\n)(?P<a>" + UNSIGNED + r"):(?P<b>" + UNSIGNED + r")(?![\w:/^]|[.,]\d)"
+    r"(?<![\w.:/,-])(?<!-\n)(?P<a>" + UNSIGNED + r"):(?P<b>" + UNSIGNED + r")"
+    r"(?:(?![\w:/^]|[.,]\d)|(?P<x>(?=[xX])))"
 )
 _TIME_BEFORE = re.compile(
     r"(?i:\b(?:at|from|until|till|by|before|after|around|between|and|to)\s+)\Z"
@@ -599,10 +601,16 @@ _TIME_AFTER = re.compile(r"\s*(?:[ap]\.?m\b\.?|h\b|hrs?\b|hours?\b|o'clock)", re
 _RANGE_AFTER = re.compile(r"\s*(?:[\u2013\u2012\u2014-]|\s+to\s)\s*\d")
 
 
-def ratios(text: str) -> list[Candidate]:
-    """Each English ratio's colon read as " to " ("3:1" as "3 to 1")."""
+def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[Candidate]:
+    """Each English ratio's colon read as " to " ("3:1" as "3 to 1").
+
+    A ratio glued before an "x" is read only if `x_read(text, end)` says the units step reads
+    that x "times": a second run finds "3:1 times 2" and reads the ratio there (#1850). The
+    units step itself passes none, since it is what `x_read` asks."""
     found = []
     for match in _RATIO.finditer(text):
+        if match["x"] is not None and (x_read is None or not x_read(text, match.end())):
+            continue  # "3:0x2": the units step leaves the x as printed, so is the ratio
         if _RANGE_AFTER.match(text, match.end()):
             continue  # "8:64–77": a volume and its pages
         if _is_time(text, match):
