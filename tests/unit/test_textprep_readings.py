@@ -46,6 +46,7 @@ _MARKS = (
     Unread.HIDDEN_RUNS,
     Unread.AFFILIATION_MARKS,
     Unread.SUPERSCRIPT_CITATIONS,
+    Unread.BACK_LINKS,
 )
 
 
@@ -535,6 +536,23 @@ def test_no_step_readings_ask_in_a_loop() -> None:
 
     for step in asks:
         walk(step, ())
+
+
+@pytest.mark.parametrize(
+    "lender",
+    [
+        pytest.param(UnitStep, id="units: the tilde of tildes_read_after"),
+        pytest.param(StatisticsStep, id="statistics: the arrow of _arrows_read_after_dates"),
+    ],
+)
+def test_a_step_borrows_another_steps_reading_only_under_one_switch(lender) -> None:
+    # the numbers step proposes these steps' words as its own edits, which is sound only while
+    # one category switch keeps or drops both (#1297)
+    assert NumbersStep.category is lender.category, (
+        f"the numbers step proposes a reading of {lender.__name__}; with two switches it may "
+        "not borrow it: see 'A step that proposes another step's reading' in "
+        "sci2audio/textprep/readings.py"
+    )
 
 
 @pytest.fixture

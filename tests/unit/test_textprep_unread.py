@@ -11,10 +11,10 @@ from dataclasses import fields, replace
 from pathlib import Path
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
-from sci2audio.core import Block, BlockKind, Document, Edit, EditKind, Section, Span
+from sci2audio.core import Block, BlockKind, Document, Edit, EditKind, Section, Span, TextLine
 from sci2audio.testing import make_document
 from sci2audio.textprep import BUILT_IN_STEPS, StepContext, readings, run_steps
 from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN
@@ -68,7 +68,13 @@ def _described(row: Row) -> dict[str, list[str]]:
     return described
 
 
-MARKS = ["footnote marks", "hidden runs", "affiliation marks", "superscript citations"]
+MARKS = [
+    "footnote marks",
+    "hidden runs",
+    "affiliation marks",
+    "superscript citations",
+    "back-links",
+]
 CLEAN_UP = "clean-up characters (regardless of the switches)"
 ANYWAY = "regardless of the switches"
 
@@ -76,7 +82,8 @@ ANYWAY = "regardless of the switches"
 # Since then: the abbreviations step's rules ask where citations go (#405), the units
 # step's what the links step removes (#540), and the numbers step's rules both, as the units
 # step's (#1735); the statistics step finds the abbreviations in the abbreviations step's
-# own view, with the accents dropped after them (#1742).
+# own view, with the accents dropped after them (#1742). Every step that read the marks, and the
+# citations step, reads a note without its back-links (#1568).
 READ_THROUGH_TODAY = {
     "abbreviations": {
         "reads": [*MARKS, CLEAN_UP],
@@ -110,6 +117,7 @@ READ_THROUGH_TODAY = {
             "hidden runs",
             "affiliation marks",
             "superscript citations",
+            "back-links",
         ],
         "set marked": [
             "hidden runs",
@@ -491,7 +499,14 @@ def _cut_blocks(draw: st.DrawFn) -> Document:
     return make_document([(BlockKind.PARAGRAPH, text)], tags={0: ranges})
 
 
+# a hidden run that starts with an accent the characters step drops: two cut spans start at
+# the same place, the hidden run and the accent (#1584)
+_ACCENT_HIDDEN = make_document([(BlockKind.PARAGRAPH, "ab´.cd")], tags={0: [(2, 4, "hidden")]})
+
+
 @given(_cut_blocks(), st.sampled_from(["abbreviations", "statistics", "links"]))
+@example(_ACCENT_HIDDEN, "abbreviations")
+@example(_ACCENT_HIDDEN, "statistics")
 def test_no_edit_overlaps_a_cut_span_and_a_result_across_one_comes_back_in_pieces(
     document: Document, step: str
 ) -> None:
@@ -541,6 +556,13 @@ def test_no_edit_overlaps_a_cut_span_and_a_result_across_one_comes_back_in_piece
         ("aXYb", [(1, 3), (2, 3)], None, [(0, 1, "R"), (3, 4, "")]),
         ("aXYb", [(1, 2), (2, 3)], None, [(0, 1, "R"), (3, 4, "")]),
         ("aXYb", [(1, 2), (1, 1), (2, 3)], None, [(0, 1, "R"), (3, 4, "")]),
+        # whatever their order and nesting: one starting where another does, one inside
+        # another, one starting inside another and ending after it (#1584)
+        ("aXYb", [(1, 2), (1, 3)], None, [(0, 1, "R"), (3, 4, "")]),
+        ("aXYZb", [(1, 4), (2, 3)], None, [(0, 1, "R"), (4, 5, "")]),
+        ("aXYZb", [(1, 4), (1, 2), (2, 3)], None, [(0, 1, "R"), (4, 5, "")]),
+        ("aXYZb", [(1, 3), (2, 4)], None, [(0, 1, "R"), (4, 5, "")]),
+        ("aXYbZc", [(1, 2), (1, 3), (4, 5)], None, [(0, 1, "R"), (3, 4, ""), (5, 6, "")]),
         ("ab", [(1, 1)], None, [(0, 2, "R")]),  # an empty span cuts nothing
         ("aXbc", [(1, 2), (3, 3)], None, [(0, 1, "R"), (2, 4, "")]),
         # a span at the start or the end lies outside the result, which is not cut
@@ -587,20 +609,34 @@ _TEXT = st.sampled_from(
      "\u200b", "\u00ad", "lo\u00ad\ngo", "https://x.org/a", "see https://x.org/b,", "doi:10.1/x",
      "matters¹", "before.²", "shown³", "noise¹,²", " ", " ", ", ", "Ann", "and"]
 )  # fmt: skip
-_ROLES = st.sampled_from(["plain", "plain", "plain", "hidden", "page", "noteref", "sup"])
+_ROLES = st.sampled_from(["plain", "plain", "plain", "hidden", "page", "noteref", "sup", "back"])
+_BACK_LINK = ("a", "role:doc-backlink", "link:b0l0")
 _TAGS = {
     "hidden": ("span", "hidden"),
     "page": ("span", "epub:pagebreak", "role:doc-pagebreak"),
     "sup": ("sup",),
+    "back": _BACK_LINK,  # a back-link outside a note is read (#1568)
 }
+# the note the noterefs link to, and where its back-links stand: none, after its text (glued
+# or not, one or two), or its number as one at its start
+_NOTES = st.sampled_from(
+    [
+        ("9 A note.", ()),
+        ("9 A note. \u21a9\ufe0e", ((10, 12),)),
+        ("9 A note.\u21a9", ((9, 10),)),
+        ("9 A note. \u21a9 \u21a9", ((10, 11), (12, 13))),
+        ("9 A note. [back]", ((10, 16),)),
+        ("9 A note.", ((0, 1),)),
+    ]
+)
 
 
 @st.composite
 def _kind_documents(draw: st.DrawFn) -> Document:
     """A title block (an author with an affiliation mark), body paragraphs of words, links,
-    accents and clean-up characters, some runs hidden, page breaks, noterefs or raised, a
-    numbered reference list or none, and the note the noterefs link to; no back-links (the
-    footnotes step removes those too, and no kind reads through them, #1516)."""
+    accents and clean-up characters, some runs hidden, page breaks, noterefs, raised or
+    tagged as back-links, a numbered reference list or none, and the note the noterefs link
+    to, with its back-links or none (#1568)."""
     body = draw(st.integers(1, 3))
     listed = draw(st.sampled_from([0, 3]))
     note = 1 + body + (1 + listed if listed else 0)
@@ -624,7 +660,9 @@ def _kind_documents(draw: st.DrawFn) -> Document:
             for n in range(1, listed + 1)
         ]
         sections = [Section("References", 1, start, len(blocks))]
-    blocks.append(Block(BlockKind.FOOTNOTE, "9 A note.", label="9"))
+    text, back_links = draw(_NOTES)
+    blocks.append(Block(BlockKind.FOOTNOTE, text, label="9"))
+    tags[note] = [(start, end, _BACK_LINK) for start, end in back_links]
     return make_document(blocks, draw(st.sampled_from(["en", "de"])), tags=tags, sections=sections)
 
 
@@ -646,8 +684,22 @@ def _owned(
 ) -> dict[int, tuple[tuple[int, int], ...]]:
     """The spans of `kind` its owning step removes when run alone: its remove edits, and of
     the Unicode step's edits the accents it drops, the accents it joins and the invisible
-    characters and soft hyphens it leaves out."""
+    characters and soft hyphens it leaves out; of the footnotes step's remove edits, those of
+    back-link runs are the back-links and the others the marks."""
     edits = _removed(document, kinds()[kind].owner, off)
+    if kind in (Unread.FOOTNOTE_MARKS, Unread.BACK_LINKS):
+        back = _back_link_characters(document)
+        edits = [
+            e
+            for e in edits
+            if e.kind is EditKind.REMOVE
+            and (kind is Unread.BACK_LINKS)
+            is all(
+                (e.span.block, at) in back
+                for at in range(e.span.start, e.span.end)
+                if not document.blocks[e.span.block].text[at].isspace()
+            )
+        ]
     text = {e: document.blocks[e.span.block].text[e.span.start : e.span.end] for e in edits}
     if kind is Unread.DROPPED_ACCENTS:
         chosen = [e for e in edits if e.kind is EditKind.REMOVE and text[e] in ACCENTS]
@@ -673,6 +725,23 @@ def _owned(
     else:
         chosen = [e for e in edits if e.kind is EditKind.REMOVE]
     return _by_block([(e.span.block, e.span.start, e.span.end) for e in chosen])
+
+
+def _back_link_characters(document: Document) -> set[tuple[int, int]]:
+    """(block, offset) of every character in a run tagged as a back-link."""
+    items = document.content.items()
+    found = set()
+    for index, block in enumerate(document.blocks):
+        for part in block.parts:
+            line = items[part.item][1]
+            if not isinstance(line, TextLine):
+                continue
+            at = part.start
+            for run in line.runs:
+                if "role:doc-backlink" in run.tags:
+                    found |= {(index, offset) for offset in range(at, at + len(run.text))}
+                at += len(run.text)
+    return found
 
 
 def _cleaned(text: str, at: int) -> bool:
@@ -735,7 +804,7 @@ def _every_kind() -> Document:
         (BlockKind.PARAGRAPH, body),
         (BlockKind.HEADING, "References"),
         *((BlockKind.PARAGRAPH, f"{n}. Doe, J. Study {n}. J. Ex. {n}, 1–9.") for n in (1, 2, 3)),
-        Block(BlockKind.FOOTNOTE, "9 A note.", label="9"),
+        Block(BlockKind.FOOTNOTE, "9 A note. \u21a9", label="9"),
     ]
     tags: dict[int, list[tuple[int, int, str | tuple[str, ...]]]] = {
         0: [(7, 8, "sup")],
@@ -743,6 +812,7 @@ def _every_kind() -> Document:
             (mark, mark + 1, ("sup", "role:doc-noteref", "link:b6l0")),
             (hidden, hidden + 8, "hidden"),
         ],
+        6: [(10, 11, _BACK_LINK)],
     }
     return make_document(blocks, tags=tags, sections=[Section("References", 1, 2, 6)])
 

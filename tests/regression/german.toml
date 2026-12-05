@@ -1073,6 +1073,54 @@ blocks = [
 expected = ["Er wurde im Lauf am Sonntag 3. Sieger.", "Fußnote 4. Laut Veranstalter.", "Danach ruhte er."]
 
 [[case]]
+id = "de-back-link-after-ebd"
+audit = 0
+issue = 1568
+goal = "A German note ending in an abbreviation before its back-link ('Vgl. ebd. ↩') keeps the abbreviation's full stop as the note's sentence end, as a second run, without the back-link, reads it (#1568)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Das ist belegt.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " Es hielt."] },
+    { kind = "footnote", page = 2, runs = ["Vgl. ebd. ", { text = "\u21A9\uFE0E", tags = ["a", "role:doc-backlink", "link:b0l0"] }] },
+]
+expected = [
+    "Das ist belegt.",
+    "Fußnote 1. Vergleiche ebenda.",
+    "Es hielt.",
+]
+
+[[case]]
+id = "de-back-link-after-a-unit-with-a-full-stop"
+audit = 0
+issue = 1568
+goal = "A note ending in a unit abbreviated with a full stop ('5 Min.') before its back-link ends its sentence, as without the back-link (#1568)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Die Messung war kurz.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " Sie wurde wiederholt."] },
+    { kind = "footnote", page = 2, runs = ["Sie dauerte 5 Min. ", { text = "\u21A9\uFE0E", tags = ["a", "role:doc-backlink", "link:b0l0"] }] },
+]
+expected = [
+    "Die Messung war kurz.",
+    "Fußnote 1. Sie dauerte 5 Minuten.",
+    "Sie wurde wiederholt.",
+]
+
+[[case]]
+id = "de-back-link-after-f"
+audit = 0
+issue = 1568
+goal = "A page reference ending in 'f.' before the back-link reads 'folgende.' with its sentence end (#1568)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Das steht im Buch.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " Mehr dazu später."] },
+    { kind = "footnote", page = 2, runs = ["Siehe S. 5 f. ", { text = "\u21A9\uFE0E", tags = ["a", "role:doc-backlink", "link:b0l0"] }] },
+]
+expected = [
+    "Das steht im Buch.",
+    "Fußnote 1. Siehe Seite 5 folgende.",
+    "Mehr dazu später.",
+]
+
+[[case]]
 id = "de-footnote-that-starts-with-a-unit"
 audit = 0
 issue = 566
@@ -5754,4 +5802,27 @@ expected = [
     "Der Wert und ungleich 1 und der Wert und kleiner als 1.",
     "Der Wert/α gleich 0 Komma 0 5 und Mai/t mit 1 Freiheitsgrad gleich 1.",
     "Es gilt Wert ungefähr und Gruppe hier.",
+]
+
+[[case]]
+id = "de-a-caret-power-before-a-full-stop-or-comma"
+audit = 0
+issue = 1354
+language = "de"
+goal = "A caret power is read before a full stop or a comma that no letter or digit follows, as it is before a space (ruling of 4 Dec 2026, #1354): 'Nimm x^2.' and 'Nimm x^2, dann y.' were left as printed, since the caret rule refused any '.' or ',' after the exponent so as not to read '10^2,5'. A '.' or ',' with a letter or digit after it still keeps the power as printed ('10^2,5 hier', '5 m^{2}.45:1'); every other guard stays, and 'Nx' before a letter power keeps its reading ('2 mal m^2.'). Each row reads the same on a second run."
+blocks = [
+    { kind = "paragraph", text = "Nimm x^2." },
+    { kind = "paragraph", text = "Nimm x^2, dann y." },
+    { kind = "paragraph", text = "Es ist 10^3." },
+    { kind = "paragraph", text = "Es ist 10^2,5 hier." },
+    { kind = "paragraph", text = "Es ist 5 m^{2}.45:1 hier." },
+    { kind = "paragraph", text = "Das ist 2x m^2." },
+]
+expected = [
+    "Nimm x Quadrat.",
+    "Nimm x Quadrat, dann y.",
+    "Es ist 10 hoch 3.",
+    "Es ist 10^2,5 hier.",
+    "Es ist 5 Quadratmeter.45 zu 1 hier.",
+    "Das ist 2 mal m^2.",
 ]
