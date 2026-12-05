@@ -507,7 +507,10 @@ def _operators(
         before = plain[start - 1] if start and start != read_end else ""
         left = _left_end(plain, start)
         seen = _seen_after_sign(plain, end, removed)
-        cut = seen is not plain or _join_word_goes(plain, end, removed, language)
+        # a join word that goes leaves the one after the removal, a word to a second run
+        # however the first is printed ("x = & [1] and" is "x = and", #1896)
+        joined = _join_word_goes(plain, end, removed, language)
+        cut = seen is not plain or joined
         after = seen[end] if end < len(seen) else ""
         right_start = _SPACE.match(seen, end).end()  # type: ignore[union-attr]
         if match["arrow"]:
@@ -522,7 +525,7 @@ def _operators(
                 left = _left_end(plain, start)
             # a negated operand too: "A ⇒ ¬B", but a negation sign with nothing to negate is
             # no operand ("A ⇒ ¬.", #853)
-            if not _OPERAND.match(seen, _past_negations(seen, right_start, language)):
+            if not (joined or _OPERAND.match(seen, _past_negations(seen, right_start, language))):
                 continue
             # an abbreviation read as words ends an operand: a second run sees its words
             read_abbreviation = (
@@ -541,6 +544,7 @@ def _operators(
                 said_before=None if read_abbreviation is None else read_abbreviation[1],
                 language=language,
                 named_end=named_end,
+                joined=joined,
             ):
                 named_end = end
                 continue  # "where ⇒ marks", "The arrow ⇒ denotes": the symbol itself
@@ -594,7 +598,7 @@ def _operators(
         past = links_at.get(end, end) if links_at and not cut else end
         if past != end:
             after = plain[past] if past < len(plain) else ""
-        if not (_OPERAND.match(seen, _SPACE.match(seen, past).end()) or minus_read):  # type: ignore[union-attr]
+        if not (joined or _OPERAND.match(seen, _SPACE.match(seen, past).end()) or minus_read):  # type: ignore[union-attr]
             continue
         if op in "<>=" and (
             (before in ARROW_JOINS and not LEFT_ARROW_TAIL.search(plain, max(0, start - 16), start))
@@ -923,6 +927,7 @@ def _named_in_prose(
     said_before: str | None = None,
     language: str = "en",
     named_end: int = -1,
+    joined: bool = False,
 ) -> bool:
     """True if an ordinary prose word ends at `left` and another starts at `right_start`
     and one of them names the arrow between them ("where ⇒ marks", "The arrow ⇒ denotes",
@@ -932,12 +937,15 @@ def _named_in_prose(
     #924). The "Uhr" of a German clock time with minutes is none: the numbers step reads
     "13:30 Uhr" as "13 Uhr 30", so a second run sees the minutes before the arrow (#970).
     An arrow after "and" or "or" right after the arrow named before it, which ended at
-    `named_end`, is named with it ("The symbols ⇒ and ⇔ are used.")."""
+    `named_end`, is named with it ("The symbols ⇒ and ⇔ are used."). With `joined` the join
+    word at `right_start` goes with a removal after it (`_join_word_goes`), and a second run
+    finds the join word after that removal there, a word that names nothing, however either
+    is printed ("The arrow ⇒ & [1] and B", #1896)."""
     after = right_start
     while after < len(plain) and after - right_start < _PROSE_REACH and _in_word(plain[after]):
         after += 1
-    word_after = plain[right_start:after]
-    if not _prose_word(word_after):
+    word_after = "" if joined else plain[right_start:after]
+    if not (joined or _prose_word(word_after)):
         return False
     if said_before is not None:
         words = said_before.split()

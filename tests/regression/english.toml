@@ -7955,3 +7955,23 @@ blocks = [
     { kind = "paragraph", runs = ["It holds at 10", { sup = "4" }, " here."] },
 ]
 expected = ["It holds for x¹112 here.", "It holds for x¹112 here.", "It holds at 10 to the power of 4 here."]
+
+[[case]]
+id = "a-sign-before-an-ampersand-that-goes-with-a-citation"
+audit = 0
+issue = 1896
+goal = "'&' is one of the citations step's join words though it is no word: before a citation between two join words it goes with that citation, and a second run finds the join word after it beside the sign. So a sign before it is read on both runs, as before 'and': 'x = & [1] and.' reads 'x equals and.'; an arrow named in prose before it stays as printed, as before the join word a second run finds there (#1896)."
+blocks = [
+    { kind = "paragraph", text = "x = & [1] and." },
+    { kind = "paragraph", text = "It holds x < & (Smith, 2019) and 3 here." },
+    { kind = "paragraph", text = "It holds A ⇒ & [1] and B here." },
+    { kind = "paragraph", text = "It holds A ⇒ & (Smith, 2019) & B here." },
+    { kind = "paragraph", text = "The arrow ⇒ & [1] and B here." },
+]
+expected = [
+    "x equals and.",
+    "It holds x less than and 3 here.",
+    "It holds A implies and B here.",
+    "It holds A implies & B here.",
+    "The arrow ⇒ and B here.",
+]
