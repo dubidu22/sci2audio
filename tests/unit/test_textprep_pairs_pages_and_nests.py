@@ -7,7 +7,7 @@ read by the whole chain, and a second run reads it the same."""
 import re
 
 import pytest
-from hypothesis import assume, given
+from hypothesis import assume, example, given
 from hypothesis import strategies as st
 
 from sci2audio.core import BlockKind
@@ -854,6 +854,8 @@ _RISKY = st.sampled_from(
 
 
 @given(st.lists(_RISKY, min_size=1, max_size=10), st.sampled_from(["en", "de"]))
+# a sign before a nest the citations step removes with the join word before it (#1853)
+@example(pieces=["x =", "and", "((Smith, 2019) and/or (Lee, 2018))", "and"], language="en")
 def test_label_words_signs_runs_and_nests_read_the_same_on_a_second_run(
     pieces: list[str], language: str
 ) -> None:
@@ -863,6 +865,27 @@ def test_label_words_signs_runs_and_nests_read_the_same_on_a_second_run(
     # on main already ("Fig. ((Smith, 2019); Jones, 2020) Müller", #405)
     assume(not re.search(r"vgl\.\s+[(\[]", text))
     read_all(text, language)
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("en", "x = and ((Smith, 2019) and/or (Lee, 2018)) and.", "x equals and."),
+        ("en", "It holds x = and (Smith, 2019) and y here.", "It holds x equals and y here."),
+        ("en", "It holds x < and (Smith, 2019) and 3 here.", "It holds x less than and 3 here."),
+        ("en", "x ≤ or (Smith, 2019) or y here.", "x less than or equal to or y here."),
+        ("en", "It holds A ⇒ and (Smith, 2019) and B here.", "It holds A implies and B here."),
+        ("en", "It holds x = and https://x.org/a and y here.", "It holds x equals and y here."),
+        ("de", "Es gilt x = und (Smith, 2019) und y hier.", "Es gilt x gleich und y hier."),
+    ],
+)  # fmt: skip
+def test_a_sign_before_a_removal_that_takes_its_join_word_is_read_on_both_runs(
+    language: str, printed: str, said: str
+) -> None:
+    """#1853: the citations or links step removes the join word after a sign with the
+    citation or link after it ("and (Smith, 2019)" between two "and"); the sign is judged
+    past that removal, as a second run sees it, and its reading is not set aside for it."""
+    assert read_all(printed, language) == said
 
 
 _HEADS = {
