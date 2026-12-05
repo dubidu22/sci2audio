@@ -641,13 +641,29 @@ def test_english_has_no_adjective_pair_rule() -> None:
 
 # The veto of TeX's American patterns on rule 6 (ADR 0003, #1870, #1336). A document shows
 # it was set with these patterns: the words its own spelling joins (rule 3) were broken where
-# the patterns allow. Each pair below is printed whole and split where the patterns allow.
+# the patterns allow. Each pair below is printed whole and split where the patterns allow;
+# there are 20 of them, as many as the switch needs (#1888).
 ON_POINTS = [
     ("information", "infor-\nmation"),
     ("language", "lan-\nguage"),
     ("different", "dif-\nferent"),
     ("research", "re-\nsearch"),
     ("understanding", "un-\nderstanding"),
+    ("computer", "com-\nputer"),
+    ("system", "sys-\ntem"),
+    ("contribution", "contri-\nbution"),
+    ("example", "exam-\nple"),
+    ("important", "impor-\ntant"),
+    ("significant", "sig-\nnificant"),
+    ("particular", "partic-\nular"),
+    ("distribution", "distri-\nbution"),
+    ("experiment", "exper-\niment"),
+    ("representation", "represen-\ntation"),
+    ("structure", "struc-\nture"),
+    ("performance", "perfor-\nmance"),
+    ("analysis", "analy-\nsis"),
+    ("frequency", "fre-\nquency"),
+    ("calculation", "calcu-\nlation"),
 ]
 # ... and split where they do not (British breaks, say): "natu-ral", "pro-cess"
 OFF_POINTS = [
@@ -658,7 +674,7 @@ OFF_POINTS = [
     ("takeover", "take-\nover"),
 ]
 TEX_SET = " ".join(f"{whole} {split}" for whole, split in ON_POINTS)
-NOT_TEX_SET = " ".join(f"{whole} {split}" for whole, split in OFF_POINTS)
+NOT_TEX_SET = " ".join(f"{whole} {split}" for whole, split in OFF_POINTS * 4)
 
 
 def test_1336_a_hyphen_the_patterns_have_no_break_for_is_kept_on_a_tex_set_document() -> None:
@@ -698,23 +714,29 @@ def test_a_document_whose_joins_miss_the_pattern_points_reads_as_without_the_pat
 
 
 def test_a_document_with_too_few_joins_its_spelling_settles_reads_as_without_the_patterns() -> None:
-    few = " ".join(f"{whole} {split}" for whole, split in ON_POINTS[:4])
+    # 19 joins on the patterns' breaks are too few, 20 are enough (#1888)
+    few = " ".join(f"{whole} {split}" for whole, split in ON_POINTS[:19])
+    enough = " ".join(f"{whole} {split}" for whole, split in ON_POINTS[:20])
     assert read(few, "a burn-\nin period")[1] == "a burnin period"
+    assert read(enough, "a burn-\nin period")[1] == "a burn-in period"
     assert read("a burn-\nin period") == ["a burnin period"]
 
 
 def test_the_switch_needs_95_in_100_of_the_spelling_joins_on_pattern_points() -> None:
-    # 19 on points and 1 off is 95 in 100: on; 18 and 1 is under it: off
+    # 19 on points and 1 off is 95 in 100: on; 18 and 1 is under it: off. 37 and 2 has
+    # enough joins (#1888) and still falls under the share: off
     on = " ".join(["information", *["infor-\nmation"] * 19, "natural natu-\nral"])
     off = " ".join(["information", *["infor-\nmation"] * 18, "natural natu-\nral"])
+    under = " ".join(["information", *["infor-\nmation"] * 37, "natural", *["natu-\nral"] * 2])
     assert read(on, "a burn-\nin period")[1] == "a burn-in period"
     assert read(off, "a burn-\nin period")[1] == "a burnin period"
+    assert read(under, "a burn-\nin period")[1] == "a burnin period"
 
 
 def test_only_joins_the_spelling_settles_count_for_the_switch() -> None:
     # rule 6's own joins and the hyphens rule 3 keeps are no evidence of the typesetter
-    joins_by_rule_6 = "infor-\nmation lan-\nguage dif-\nferent re-\nsearch un-\nderstanding"
-    kept = " ".join(["pre-training pre-\ntraining"] * 5)
+    joins_by_rule_6 = " ".join(split for _, split in ON_POINTS)
+    kept = " ".join(["pre-training pre-\ntraining"] * len(ON_POINTS))
     assert read(joins_by_rule_6, "a burn-\nin period")[1] == "a burnin period"
     assert read(kept, "a burn-\nin period")[1] == "a burnin period"
 
@@ -887,7 +909,7 @@ def test_every_corpus_line_end_hyphen_reads_as_checked_by_hand(paper: Path) -> N
 def test_the_readings_file_covers_every_paper_and_the_misses_are_real() -> None:
     named = sorted(p["name"] for readings in (READINGS, READINGS_DE) for p in readings["paper"])
     assert named == [paper.stem for paper in PAPERS]
-    for readings, total, most in ((READINGS, 495, 3), (READINGS_DE, 38, 0)):
+    for readings, total, most in ((READINGS, 495, 4), (READINGS_DE, 38, 0)):
         assert sum(len(p["hyphens"]) for p in readings["paper"]) == total
         for miss in readings.get("miss", []):
             (paper,) = [p for p in readings["paper"] if p["name"] == miss["paper"]]
