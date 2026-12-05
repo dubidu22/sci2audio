@@ -583,8 +583,15 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
     dashes = sorted(c.start for c in english_ranges(text)) if table.language == "en" else []
     numbers = list(table.number.finditer(text))
     removed = Removed(text, table.language)
-    if table.language == "en":
-        after_ratio = [_RATIO_SECOND.match(text, found.end) for found in ratios(text)]
+    words = table.words.words
+    english = table.language == "en"
+    sizes = {m.start("x") for m in _GLUED_SIZE.finditer(text)} if english else set()
+    letter_x = _letter_x(text, table, sizes)
+    if english:
+        # a ratio by a number's glued x only where this step reads the x, as the numbers step
+        # judges it: "5x86:1 mg" is "5 times 86 to 1 milligram" on both runs (#1850, #1875)
+        found_ratios = ratios(text, lambda _, end: _x_at(text, end) in letter_x)
+        after_ratio = [_RATIO_SECOND.match(text, found.end) for found in found_ratios]
         numbers = sorted(
             [*numbers, *(m for m in after_ratio if m is not None)], key=lambda m: m.start()
         )
@@ -601,9 +608,6 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
         yield _reads(start, end, reads)
         if gender and (one := _one(text, match, table, gender)) is not None:
             yield _reads(match.start(), match.end(), one)
-    words = table.words.words
-    english = table.language == "en"
-    sizes = {m.start("x") for m in _GLUED_SIZE.finditer(text)} if english else set()
     for position, char in enumerate(text):
         if char == "\u00d7" and _single(text, position, "\u00d7"):
             yield _symbol(text, position, _BY if position in sizes else words["times"])
@@ -622,25 +626,37 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
         after_number = head[-1:].isascii() and head[-1:].isdigit()
         if not after_number or max(0, match.start() - 3) + len(head) in unit_ends:
             yield _symbol(text, match.start(), words["about"], before_number=True)
-    read_x = set()
+    for x, said in letter_x.items():
+        yield _symbol(text, x, said)
+    for x, said in _x_past_removed(text, table, removed):
+        if x not in letter_x:
+            yield _symbol(text, x, said)
+
+
+def _letter_x(text: str, table: _Table, sizes: Collection[int]) -> dict[int, str]:
+    """Each letter "x" after a number that is read as words, by where it stands, in text
+    order: "by" in a glued size, "times" where it stands for that (`_times_x`)."""
+    times = table.words.words["times"]
+    read: dict[int, str] = {}
     for match in _LETTER_X.finditer(text):
         if match.start("x") in sizes:
-            read_x.add(match.start("x"))
-            yield _symbol(text, match.start("x"), _BY)
+            read[match.start("x")] = _BY
         elif _times_x(
             text,
             match,
-            words["times"],
+            times,
             table.said_operators,
             table.words.decimal,
             table.compared,
-            english=english,
+            english=table.language == "en",
         ):
-            read_x.add(match.start("x"))
-            yield _symbol(text, match.start("x"), words["times"])
-    for x, said in _x_past_removed(text, table, removed):
-        if x not in read_x:
-            yield _symbol(text, x, said)
+            read[match.start("x")] = times
+    return read
+
+
+def _x_at(text: str, end: int) -> int:
+    """Where the "x" stands that follows the number ending at `end`, glued or after a space."""
+    return end + 1 if text[end : end + 1] == " " else end
 
 
 def _x_past_removed(text: str, table: _Table, removed: Removed) -> Iterator[tuple[int, str]]:
