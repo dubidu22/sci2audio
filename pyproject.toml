@@ -145,7 +145,15 @@ src = ["src", "tests"]
 extend-exclude = ["governance", ".claude"]
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "PT", "S"]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "PT", "S", "PLW1514"]
+# PLW1514 is a preview rule: Windows reads and writes text as cp1252 when no encoding is
+# given, and only the full run on integration meets Windows (#1822, #1824). Preview stays
+# off for every rule not named in select.
+preview = true
+explicit-preview-rules = true
+# Preview also widens RUF001-RUF003 to the micro sign, which science texts and the unit tests
+# use on purpose; this keeps those rules where they were before preview (#1824).
+allowed-confusables = ["µ"]
 
 [tool.ruff.lint.per-file-ignores]
 # assert is how pytest checks; subprocess in tests runs our own CLI.
