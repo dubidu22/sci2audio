@@ -2404,7 +2404,7 @@ blocks = [
 ]
 expected = [
     "Das war tausendfünfzigstes Kapitel 3 folgt.",
-    "Das war 1100. Kapitel 3 folgt.",
+    "Das war 11 hundert. Kapitel 3 folgt.",
 ]
 
 # ---- #193 hidden runs and inline page-break markers (D-692) ---------------------------------
@@ -5163,7 +5163,7 @@ expected = [
     "Wir sahen 0 Komma 0 5 das heißt viel.",
     "Das war seit 19 hundert 98 das heißt lange.",
     "Am dritten April 2019 das heißt früh.",
-    "Es waren 1234 das heißt viele.",
+    "Es waren 1 234 das heißt viele.",
     "Es waren 2 hoch 3 das heißt viele.",
     "Es war 12 zu 30 das heißt früh.",
     "Es galt p kleiner als 0 Komma 0 5 das heißt viel.",
@@ -5776,15 +5776,15 @@ blocks = [
     { kind = "paragraph", text = "Das Bild entstand 1500 v. Chr. in Rom." },
 ]
 expected = [
-    "Die Studie erschien 1987.",
-    "Die Studie wurde 1987 veröffentlicht.",
-    "Er gründete 1987 die Firma.",
-    "Das Gesetz trat 1987 in Kraft.",
-    "Es nahmen 1987 teil.",
-    "Wie Müller et al. 1987 zeigten, gilt das.",
-    "Das gilt (vergleiche 1987).",
-    "Die Studie erschien 1987.",
-    "Das Bild entstand 1500 vor Christus in Rom.",
+    "Die Studie erschien 19 hundert 87.",
+    "Die Studie wurde 19 hundert 87 veröffentlicht.",
+    "Er gründete 19 hundert 87 die Firma.",
+    "Das Gesetz trat 19 hundert 87 in Kraft.",
+    "Es nahmen 19 hundert 87 teil.",
+    "Wie Müller et al. 19 hundert 87 zeigten, gilt das.",
+    "Das gilt (vergleiche 19 hundert 87).",
+    "Die Studie erschien 19 hundert 87.",
+    "Das Bild entstand 15 hundert vor Christus in Rom.",
 ]
 
 [[case]]
@@ -5800,10 +5800,10 @@ blocks = [
     { kind = "paragraph", text = "1987 wurde das Verfahren zugelassen." },
 ]
 expected = [
-    "Die 1987 veröffentlichte Studie zeigt das.",
-    "Erst 1987 wurde das Verfahren zugelassen.",
-    "In 1987 wurden Patienten aufgenommen.",
-    "1987 wurde das Verfahren zugelassen.",
+    "Die 19 hundert 87 veröffentlichte Studie zeigt das.",
+    "Erst 19 hundert 87 wurde das Verfahren zugelassen.",
+    "In 19 hundert 87 wurden Patienten aufgenommen.",
+    "19 hundert 87 wurde das Verfahren zugelassen.",
 ]
 
 [[case]]
@@ -5819,10 +5819,10 @@ blocks = [
     { kind = "paragraph", text = "Sie lebte 1890-1987 in Wien." },
 ]
 expected = [
-    "Gegründet wurde sie 1987, aufgelöst 1999.",
-    "Die Studien erschienen 1987 und 1990.",
-    "Sie lebte 1890 bis 1987 in Wien.",
-    "Sie lebte 1890 bis 1987 in Wien.",
+    "Gegründet wurde sie 19 hundert 87, aufgelöst 19 hundert 99.",
+    "Die Studien erschienen 19 hundert 87 und 19 hundert 90.",
+    "Sie lebte 18 hundert 90 bis 19 hundert 87 in Wien.",
+    "Sie lebte 18 hundert 90 bis 19 hundert 87 in Wien.",
 ]
 
 [[case]]
@@ -5851,7 +5851,7 @@ blocks = [
 ]
 expected = [
     "Seit 19 hundert 87 fehlen Studien dazu.",
-    "Es gab 1500 weitere.",
+    "Es gab 1 500 weitere.",
     "Siehe Seite 1234.",
     "Müller 1987 zeigte das.",
     "Die Anzahl: 1998 war hoch.",

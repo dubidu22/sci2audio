@@ -13,10 +13,13 @@ reason quotes the printed text (in English, as every reason in the report).
   a point decimal after a comparison sign, or with a leading point ("r = .45"), the same; a
   point after a label word ("Abschnitt 2.5") reads "Punkt". Any other point is left as printed.
 - N-de-2: thousands points "1.234" read "1234".
-- N-de-3 (D-479): 1100 to 1999 read as a year, "19 hundert 98", after a year word; "1990er".
-  Before a capitalised word, 1500 to 1999 may as well be a count: the step reports that as a
-  doubt (`_year_or_count`, #1676). What follows the number is read past a citation or link
-  removed after it, as a second run reads it (#1744).
+- N-de-3 (D-479): 1100 to 1999 read as a year, "19 hundert 98", after a year word; "1990er";
+  and with no year word before a lowercase word or a phrase end, after a lowercase word but a
+  sign's, a listed capitalised word or at a sentence start ("Die Studie erschien 1987.",
+  `_bare_year`, #1688), while a label, sign, colon, bracket or number before it leaves it as
+  printed. Before a capitalised word, 1500 to 1999 may as well be a count: the step reports
+  that as a doubt (`_year_or_count`, #1676). What stands around the number is read past a
+  citation or link removed next to it, as a second run reads it (#1744).
 - N-de-4: ranges read "bis".
 - N-de-5, N-de-6: ordinals and dates with the ending the word before asks for ("am 3. Mai" is
   "am dritten Mai", "12.03.2019" "zwölfter März 2019", "2019-03-12" the same).
@@ -298,6 +301,81 @@ def _year_or_count(text: str, start: int, end: int, removed: Removed | None = No
         return True
     word = previous["word"]
     return not (word[0].isupper() and word.lower() in _EDITION_WORDS | {_PRINT_RUN})
+
+
+# capitalised words after which a number may be a year as after a lowercase word (#1688): an
+# article, "In" and the time words; any other capital makes it a label ("Seite 1234")
+_BARE_YEAR_CAPITALS = frozenset(
+    {"der", "die", "das", "den", "dem", "des", "in", "erst", "bereits", "schon", "noch"}
+    | {"auch", "damals", "spätestens", "frühestens", "nach", "vor", "gegen"}
+)
+# lowercase words that mark an approximate count, printed or as the abbreviations step reads
+# "ca."
+_APPROXIMATE = frozenset({"etwa", "ungefähr", "ca", "zirka", "circa"})
+_SENTENCE_END = re.compile(r"[.!?]\s+\Z")
+# a thousands number joined on after it: "1234-12.345"
+_JOINED_THOUSANDS = re.compile(r"(\d{1,2})\.(\d{3})\Z")
+# "1234 bis 1" is the range "1234–1" a first run read
+_RANGE_READ_AFTER = re.compile(r"\s+bis\s+[−-]?[.,]?\d")
+
+
+@cache
+def _sign_words(last: bool) -> frozenset[str]:
+    """The lowercase words next to which a number stays as printed (#1688): the word the
+    statistics and units steps say a sign or an arrow with, its last before the number
+    ("n = 1523" is "n gleich 1523"), its first after it ("1987 ⇒ x" is "1987 daraus folgt
+    x"), so both runs read alike; before it also the words of an approximate count."""
+    said = [
+        *words_of("statistics", "de").signs.values(),
+        *words_of("statistics", "de").arrows.values(),
+        *words_of("units", "de").signs.values(),
+    ]
+    words = frozenset(reading.split()[-1 if last else 0].lower() for reading in said)
+    return words | _APPROXIMATE if last else words
+
+
+def _bare_year(text: str, start: int, end: int, removed: Removed) -> bool:
+    """True if the number at start:end, which no year word makes a year, is read as one
+    (#1688, widening D-479): before a phrase end or a lowercase word that is no unit, and
+    after a lowercase word but a sign's or an approximate count's, a listed capitalised word
+    (`_BARE_YEAR_CAPITALS`) or at a sentence's start. A label ("Seite 1234"), a sign, colon,
+    bracket, comma or number before it leaves it as printed. Both sides are judged as a
+    second run sees them, past the citations and links removed there."""
+    joined = _JOINED_NEXT.match(removed.seen_after(end), end)
+    thousands = _JOINED_THOUSANDS.search(joined[0]) if joined is not None else None
+    if thousands is not None and not 1100 <= int(thousands[1] + thousands[2]) <= 1999:
+        return False  # "1234-12.345" is a range of counts, "1234 bis 12345" on a second run
+    seen, end = _run_end(text, end, removed)
+    if _unit_follows(seen, end) or _RANGE_READ_AFTER.match(seen, end):
+        return False
+    following = _NEXT_WORD.match(seen, end)
+    if following is None:
+        if _PHRASE_END.match(seen, end) is None:
+            return False
+    elif (
+        not following["word"][0].islower()
+        or following["word"] in _sign_words(last=False)
+        or following["word"] == "x"
+    ):
+        return False  # "1987 x 5" is "1987 mal 5" after the units step, or a variable
+    if _joined_past_removal(text, start, removed):
+        return False
+    seen_before, at_start = removed.seen_before(start)
+    before = seen_before[-WINDOW:]
+    if _NUMBER_JOINED_ON.search(before):
+        return False
+    previous = _PREVIOUS_WORD.search(before)
+    if previous is None:
+        return at_start or _SENTENCE_END.search(before) is not None
+    word = previous["word"]
+    if word.lower() in YEAR_WORDS | _MAYBE_YEAR_WORDS:
+        return False  # their own rule (`_is_year`): "1 bis 1234" is a range
+    if word[0].isupper():
+        return word.lower() in _BARE_YEAR_CAPITALS
+    # "3 zu 1987" is the ratio "3:1987" a first run read: a word between numbers joins them
+    return word not in _sign_words(last=True) and not _DIGIT_BEFORE.search(
+        before, 0, previous.start()
+    )
 
 
 def _run_end(text: str, end: int, removed: Removed) -> tuple[str, int]:
@@ -691,8 +769,12 @@ def _thousands(
             continue  # "M = 2.345": a point decimal, read by N-de-1 (or left as printed)
         # in round brackets "(12.345)" reads "(12 345)", as the voice reads "1 234" well: read
         # "(12345)", "(Projekt 12345)" or "(12345-mal)", the citations step would take it for
-        # an identifier on a second run (#285)
-        words = number.replace(".", " " if _in_round_bracket(text, match.start()) else "")
+        # an identifier on a second run (#285). So does a count a second run would read as a
+        # year: "gab 1.500 weitere" is "gab 1 500 weitere", not "15 hundert" (#1688)
+        spaced = _in_round_bracket(text, match.start()) or (
+            1100 <= value <= 1999 and _bare_year(text, *match.span(), Removed(text, "de"))
+        )
+        words = number.replace(".", " " if spaced else "")
         found.append(Candidate(*match.span(), words, f'"{number}" read as the number "{words}"'))
     return found
 
@@ -730,7 +812,9 @@ def _years(
         if match["er"]:
             continue  # a decade, above
         start, end = match.span("year")
-        year = _is_year(text, start, end, spans, worded, removed)
+        year = _is_year(text, start, end, spans, worded, removed) or _bare_year(
+            text, start, end, removed
+        )
         if asked and _year_or_count(text, start, end, removed):
             if spots is not None:
                 spots[start, end] = not year
