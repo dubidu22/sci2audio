@@ -4221,7 +4221,7 @@ expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2", "Example St
 id = "affiliation-numbers-not-a-number-in-a-title-block-sentence"
 audit = 0
 issue = 431
-goal = "A number in a title-block sentence is read, after the affiliations and right after the author line alike."
+goal = "A number in a title-block sentence is read, after the affiliations and right after the author line alike; one of the marks' numbers before a capitalised word there ('and 1 Panel') reads the list as printed too (#1501)."
 blocks = [
     { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
     { kind = "paragraph", text = "1 Example University 2 Example Institute" },
@@ -4229,7 +4229,114 @@ blocks = [
     { kind = "paragraph", runs = ["Bo Kim", { sup = "1" }] },
     { kind = "paragraph", text = "1 participant listened." },
 ]
-expected = ["Jane Roe, Ann Lee", "Example University Example Institute", "We asked 2 participants and 1 Panel.", "Bo Kim", "1 participant listened."]
+expected = ["Jane Roe, Ann Lee", "1 Example University 2 Example Institute", "We asked 2 participants and 1 Panel.", "Bo Kim", "1 participant listened."]
+
+# After the list, any later number of the marks standing before a capitalised word cancels
+# the list, whatever comes before it, so every number is read as printed; only a date's day
+# before a month and a day or year ("2 March 2020") does not (#1501).
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-full-stop"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a full stop, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street, Example City. 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street, Example City. 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-postcode"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a postcode, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street, Stanford, CA 94305 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street, Stanford, CA 94305 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-bracket"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a closing bracket, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street (Example State) 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street (Example State) 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-dash"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a dash, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street – 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street – 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-colon"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a colon, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street" },
+    { kind = "paragraph", text = "Also at: 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street", "Also at: 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-lower-case-word"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a lower-case word, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street, city centre 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street, city centre 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-before-a-month-like-word"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number before a month's name that opens no date ('2 March Institute'), leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street" },
+    { kind = "paragraph", text = "2 March Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street", "2 March Institute"]
+
+[[case]]
+id = "affiliation-numbers-a-date-after-the-list"
+audit = 0
+issue = 1501
+goal = "A date whose day is one of the marks' numbers ('2 March 2020', '1 Mar. 2021') after the list leaves the list unread: a day before a month and a day or year is no affiliation number."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University 2 Example Institute" },
+    { kind = "paragraph", text = "Received 2 March 2020; accepted 1 Mar. 2021" },
+]
+expected = ["Jane Roe, Ann Lee", "Example University Example Institute", "Received 2 March 2020; accepted 1 Mar. 2021"]
+
+[[case]]
+id = "affiliation-numbers-a-title-block-sentence-whose-numbers-stand-before-lower-case-words"
+audit = 0
+issue = 1501
+goal = "A title-block sentence whose marks' numbers stand before lower-case words is read as printed and leaves the list unread."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University 2 Example Institute" },
+    { kind = "paragraph", text = "We asked 2 participants and 1 panel." },
+]
+expected = ["Jane Roe, Ann Lee", "Example University Example Institute", "We asked 2 participants and 1 panel."]
 
 # Figure and table notices name the figure by its caption label as the caption reads it, on
 # both runs (#374, D-707): a range, a fraction, a power or a multiplier in the label is read
