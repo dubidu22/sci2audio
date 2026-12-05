@@ -354,8 +354,8 @@ def test_the_window_gives_the_server_its_save_dialog_and_the_page_no_bridge(
 def test_the_save_dialog_suggests_the_name_and_answers_the_path_or_none(
     answer: Any, chosen: Path | None, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Nothing answered is Cancel, or on Windows a failure the engine swallowed: logged at
-    debug level, without a path."""
+    """Nothing answered, with no engine error on the dialog's thread, is Cancel: logged at
+    debug level, without a path (a failure is below, #1434)."""
     win = DialogWindow("sci2audio", "http://127.0.0.1:1/", answer=answer)
     webview = FakeWebview()
     webview.FileDialog = FileDialog  # type: ignore[attr-defined]
@@ -370,6 +370,120 @@ def test_the_save_dialog_suggests_the_name_and_answers_the_path_or_none(
             "file_types": ("CSV (*.csv)",),
         }
     ]
+
+
+class WinformsDialogWindow(DialogWindow):
+    """A window whose save dialog behaves as pywebview's winforms engine (6.x) does: shown
+    on the calling thread, an error in it logged to pywebview's logger with the exception
+    and answered None, as a Cancel is (#1434). `fails` is the engine's error, if any."""
+
+    def __init__(self, *args: Any, fails: Exception | None = None, **options: Any) -> None:
+        super().__init__(*args, **options)
+        self.fails = fails
+
+    def create_file_dialog(self, dialog_type: Any, **options: Any) -> Any:
+        self.dialogs.append({"type": dialog_type, **options})
+        try:
+            if self.fails is not None:
+                raise self.fails
+            return None  # Cancel
+        except Exception as e:
+            logging.getLogger("pywebview").exception(f"Error invoking {dialog_type} dialog: {e}")
+            return None
+
+
+PRIVATE_PATH = "C:/Users/me/Geheim/Fundstücke.csv"
+
+
+def test_a_save_dialog_that_fails_to_open_on_windows_is_no_cancel(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The engine swallows its own error and answers None; the dialog still tells it apart
+    from Cancel (#1434) and raises, so Save as… answers its "could not save" error. The
+    app's log says so without the path."""
+    win = WinformsDialogWindow(
+        "sci2audio", "http://127.0.0.1:1/", fails=OSError(f"cannot show {PRIVATE_PATH}")
+    )
+    webview = FakeWebview()
+    webview.FileDialog = FileDialog  # type: ignore[attr-defined]
+    with (
+        caplog.at_level(logging.DEBUG, logger="sci2audio.app"),
+        pytest.raises(window.SaveDialogFailed) as failed,
+    ):
+        window.NativeSaveDialog(webview, win).ask("Fundstücke.csv")
+    assert len(win.dialogs) == 1
+    said = [r for r in caplog.records if r.name == "sci2audio.app"]
+    assert [r.levelno for r in said] == [logging.WARNING]
+    assert "could not open" in said[0].getMessage()
+    assert "OSError" in said[0].getMessage()
+    for record in said:
+        assert "Geheim" not in record.getMessage()
+        assert "Fundstücke" not in record.getMessage()
+        assert record.exc_info is None  # no traceback, which would carry the path
+    assert "Geheim" not in str(failed.value)
+
+
+def test_a_save_dialog_cancelled_on_windows_is_still_a_silent_cancel(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    win = WinformsDialogWindow("sci2audio", "http://127.0.0.1:1/")
+    webview = FakeWebview()
+    webview.FileDialog = FileDialog  # type: ignore[attr-defined]
+    with caplog.at_level(logging.DEBUG, logger="sci2audio.app"):
+        assert window.NativeSaveDialog(webview, win).ask("Fundstücke.csv") is None
+    said = [r.getMessage() for r in caplog.records if r.name == "sci2audio.app"]
+    assert said == ["the save dialog answered nothing"]
+
+
+def test_an_engine_error_on_another_thread_leaves_a_cancel_a_cancel() -> None:
+    """Only an error on the thread that showed the dialog is its failure: one the GUI
+    thread logs meanwhile (as on macOS, where the dialog is shown there) is not (#1434)."""
+
+    class Busy(DialogWindow):
+        def create_file_dialog(self, dialog_type: Any, **options: Any) -> Any:
+            def elsewhere() -> None:
+                try:
+                    raise RuntimeError("something else on the GUI thread")
+                except RuntimeError:
+                    logging.getLogger("pywebview").exception("unrelated")
+
+            gui = threading.Thread(target=elsewhere)
+            gui.start()
+            gui.join()
+            return None
+
+    win = Busy("sci2audio", "http://127.0.0.1:1/")
+    webview = FakeWebview()
+    webview.FileDialog = FileDialog  # type: ignore[attr-defined]
+    assert window.NativeSaveDialog(webview, win).ask("Fundstücke.csv") is None
+
+
+def test_a_chosen_file_is_kept_whatever_the_engine_logged() -> None:
+    class Chose(DialogWindow):
+        def create_file_dialog(self, dialog_type: Any, **options: Any) -> Any:
+            try:
+                raise RuntimeError("a warning the dialog survived")
+            except RuntimeError:
+                logging.getLogger("pywebview").exception("survived")
+            return ("C:/Users/me/Captures.md",)
+
+    win = Chose("sci2audio", "http://127.0.0.1:1/")
+    webview = FakeWebview()
+    webview.FileDialog = FileDialog  # type: ignore[attr-defined]
+    chosen = window.NativeSaveDialog(webview, win).ask("Captures.md")
+    assert chosen == Path("C:/Users/me/Captures.md")
+
+
+def test_the_engine_logger_is_left_as_it_was() -> None:
+    engine = logging.getLogger("pywebview")
+    before = list(engine.handlers)
+    win = WinformsDialogWindow("sci2audio", "http://127.0.0.1:1/", fails=OSError("no"))
+    webview = FakeWebview()
+    webview.FileDialog = FileDialog  # type: ignore[attr-defined]
+    with pytest.raises(window.SaveDialogFailed):
+        window.NativeSaveDialog(webview, win).ask("Captures.md")
+    assert window.NativeSaveDialog(webview, DialogWindow("s", "u")).ask("x.md") is None
+    assert engine.handlers == before
 
 
 def test_save_as_in_the_window_opens_no_dialog_while_nothing_is_shown(folders: Path) -> None:
