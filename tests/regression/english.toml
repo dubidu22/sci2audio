@@ -6868,3 +6868,19 @@ expected = [
     "Here x equals 2 𝑚 Mean Error, abbreviated as MME, holds. We saw 3 𝑚 Mean Error and the m Mean Error there.",
     "Here z equals 4 metres Square Error, abbreviated as MSE, holds. We saw 5 metres Square Error there.",
 ]
+
+[[case]]
+id = "acronyms-a-use-right-after-a-number-writes-a-plain-letter-slanted"
+audit = 0
+issue = 1795
+goal = "A long form whose first word is a letter the definition reads plain and as no unit, printed plain or slanted after no number (#1786), is said with that letter slanted at a use right after a number, or after 'per', where the characters step keeps a slanted letter (ruling of 5 Dec 2026, #1795): 'We saw 3 𝑚 Mean Error there.' A second run, which would read '3 m' as '3 metres', reads it the same. After no number the letter is plain; a letter that is no unit ('3 q Mean Error') stays plain."
+blocks = [
+    { kind = "paragraph", text = "We use m Mean Error (MME) here. We saw 3 MMEs and the MME there." },
+    { kind = "paragraph", text = "We use 𝑠 Mean Error (SME) here. We count per SME there." },
+    { kind = "paragraph", text = "We use q Mean Error (QME) here. We saw 3 QME there." },
+]
+expected = [
+    "We use m Mean Error, abbreviated as MME, here. We saw 3 𝑚 Mean Errors and the m Mean Error there.",
+    "We use s Mean Error, abbreviated as SME, here. We count per 𝑠 Mean Error there.",
+    "We use q Mean Error, abbreviated as QME, here. We saw 3 q Mean Error there.",
+]
