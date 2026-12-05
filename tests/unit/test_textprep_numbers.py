@@ -413,6 +413,63 @@ def test_the_whole_chain_reads_a_hyphen_range_after_an_abbreviation_the_same_on_
     assert spoken_text(run_steps(again, StepContext(language), strict=True).script()) == once
 
 
+# #1883: a hyphen range glued to "p." or "pp." is read as the en dash one is, and so is a
+# comma list of ranges glued to it, as a page range is not to read two ways
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("See pp.5-8 here.", "See pp.5 to 8 here."),
+        ("See p.5-8 here.", "See p.5 to 8 here."),
+        ("See PP.5-8 here.", "See PP.5 to 8 here."),
+        ("See pp.5-8.", "See pp.5 to 8."),
+        ("(pp.5-8)", "(pp.5 to 8)"),
+        ("See pp.1.2-3 here.", "See pp.1.2 to 3 here."),  # as with an en dash, or "Fig."
+        ("See pp.1-3,5-8 here.", "See pp.1 to 3,5 to 8 here."),
+        ("See pp.1-3,5–8 here.", "See pp.1 to 3,5 to 8 here."),
+        ("See pp.1–3,5-8 here.", "See pp.1 to 3,5 to 8 here."),
+        ("See p.1-3, 5-8 and 10 here.", "See p.1 to 3, 5 to 8 and 10 here."),
+    ],
+)
+def test_an_english_hyphen_range_glued_to_a_page_abbreviation_is_read(
+    printed: str, said: str
+) -> None:
+    assert read_in(printed, "en") == said
+    assert read_in(said, "en") == said
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "Give it a lap.5-8 What then",  # a word's full stop: a citation's shape (#1807)
+        "So said Krupp.5-8 Then",  # ... a word ending in "pp."
+        "Turn it up.5-8 Then",  # ... a word ending in "p."
+        "See pp.8-5 here.",  # a falling pair: a score or a code
+        "See pp.5-8a here.",  # a label
+    ],
+)
+def test_an_english_hyphen_range_after_a_word_ending_like_a_page_abbreviation_is_left(
+    printed: str,
+) -> None:
+    assert read_in(printed, "en") == printed
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("See pp.5-8 here.", "See pp.5 to 8 here."),
+        ("See p.5-8 and pp.1-3,5–8 here.", "See p.5 to 8 and pp.1 to 3,5 to 8 here."),
+    ],
+)
+def test_the_whole_chain_reads_a_hyphen_range_glued_to_a_page_abbreviation_the_same_twice(
+    printed: str, said: str
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, printed)], "en")
+    once = spoken_text(run_steps(document, StepContext("en"), strict=True).script())
+    assert once == said
+    again = make_document([(BlockKind.PARAGRAPH, once)], "en")
+    assert spoken_text(run_steps(again, StepContext("en"), strict=True).script()) == once
+
+
 # #1861: English leaves a run glued to a word's full stop that mixes a hyphen and another dash
 # for the citations step, as the pure forms (#1807, #1839), so one citation shape is not read
 # two ways
@@ -445,7 +502,7 @@ def test_an_english_run_mixing_a_hyphen_and_a_dash_glued_to_a_word_is_left_on_ev
         # its hyphen too, as the list is a label's (#1867)
         ("See Fig.1-3,5–8 here.", "See Fig.1 to 3,5 to 8 here."),
         # ... and after a word of one or two letters: a page or a number
-        ("See pp.1-3,5–8 here.", "See pp.1-3,5 to 8 here."),
+        ("See pp.1-3,5–8 here.", "See pp.1 to 3,5 to 8 here."),
         # ... and at a line's end, as an en dash alone is there
         ("We cite them.1-3,5–\n8 Then", "We cite them.1-3,5 to 8 Then"),
     ],
@@ -516,7 +573,6 @@ def test_a_comma_list_of_hyphen_ranges_after_a_label_is_read(printed: str, said:
         "See Figures 1-3,5-8a here.",  # a label with a letter
         "See Figures 1-3,1000-1200 here.",  # a number of four digits
         "See Figures 01-03,05-08 here.",  # a leading zero, as a grouped number's part has
-        "See pp.1-3,5-8 here.",  # glued to an unlisted abbreviation, as "pp.5-8" is (#1839)
         "The house is our own.1-3,5-8 What",  # glued to a word: the citations step's (#1807)
     ],
 )
