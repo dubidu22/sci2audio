@@ -206,6 +206,15 @@ def slanted_letter(char: str) -> bool:
     return char in SLANTED_LETTERLIKE
 
 
+def italic(letter: str) -> str:
+    """The mathematical italic form of a plain ASCII letter ("m" as "𝑚"; "h" as "ℎ", the
+    letterlike sign Unicode gives the italic h in place of U+1D455)."""
+    if letter == "h":
+        return "ℎ"
+    case = "SMALL" if letter.islower() else "CAPITAL"
+    return unicodedata.lookup(f"MATHEMATICAL ITALIC {case} {letter.upper()}")
+
+
 def upright(text: str) -> str:
     """The text with upright maths letters and digits as plain ones ("𝐬" as "s", "𝟏" as "1");
     same length. An italic one ("𝑠") stays: it names a variable, and units are set upright."""

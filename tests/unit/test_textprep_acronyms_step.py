@@ -610,7 +610,10 @@ def test_a_long_form_reads_a_stored_choice_at_its_definition_and_its_uses_in_any
     [doubt] = [found.doubt for found in by_rule.doubts if found.doubt.step == "units"]
     context = StepContext("en", choices=((doubt.id, "b"),))
     chosen = render(run_steps(document, context, strict=True))
-    said = "Here x equals 2 m Mean Error, abbreviated as MME, holds. The m Mean Error fell."
+    # the letter is written slanted after its number, plain at the use (#1772)
+    said = (
+        "Here x equals 2 \U0001d45a Mean Error, abbreviated as MME, holds. The m Mean Error fell."
+    )
     assert said in chosen
-    by_rules = said.replace("2 m", "2 metres").replace("The m", "The metres")
+    by_rules = said.replace("2 \U0001d45a", "2 metres").replace("The m", "The metres")
     assert by_rules in render(by_rule)

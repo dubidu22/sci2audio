@@ -6630,3 +6630,23 @@ expected = [
     "it grew 1234 (n equals 3) times 5 here",
     "reference 1234 km",
 ]
+
+[[case]]
+id = "units-a-plain-letter-chosen-a-variable-is-written-slanted"
+audit = 0
+issue = 1772
+goal = "A plain letter after a number that the unit-or-variable doubt's answer makes a variable (#1655, option 'b') is written as its mathematical italic letter, the slant a second run with no stored answer reads as a variable too (ruling of 5 Dec 2026, #1772): 'x = 2 m' reads 'x equals 2 𝑚' on both runs; a long form said at a use writes it plain, as it stands after no number there ('The m Mean Error fell.'). With no answer the letter is the unit (the last block)."
+choices = [
+    ["units:unit-or-variable:0:9-12", "b"],
+    ["units:unit-or-variable:1:9-12", "b"],
+]
+blocks = [
+    { kind = "paragraph", text = "Here x = 2 m holds." },
+    { kind = "paragraph", text = "Here y = 3 m Mean Error (MME) holds. The MME fell." },
+    { kind = "paragraph", text = "Here z = 4 m holds." },
+]
+expected = [
+    "Here x equals 2 𝑚 holds.",
+    "Here y equals 3 𝑚 Mean Error, abbreviated as MME, holds. The m Mean Error fell.",
+    "Here z equals 4 metres holds.",
+]

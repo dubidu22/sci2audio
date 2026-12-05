@@ -107,6 +107,27 @@ def test_a_case_may_switch_categories_off_besides_the_defaults(tmp_path: Path) -
             load_cases(good)
 
 
+def test_a_case_may_answer_doubts_on_its_first_run_only(tmp_path: Path) -> None:
+    """#1772: a stored answer is the first run's; a second run over its script, as the app
+    makes it, knows no choice, so a case shows what the answer leaves for it to read."""
+    good = tmp_path / "good.toml"
+    good.write_text(
+        '[[case]]\nid = "one"\naudit = 0\nissue = 1772\ngoal = "g"\n'
+        'choices = [["units:unit-or-variable:0:4-7", "a"]]\n'
+        'blocks = [{ kind = "paragraph", text = "x = 2 m here" }]\nexpected = []\n'
+    )
+    (case,) = load_cases(good)
+    assert case.choices == (("units:unit-or-variable:0:4-7", "a"),)
+    assert render(run_case(case)) == ["x equals 2 metres here"]
+    first, second = read_twice(case)
+    assert first == second == ["x equals 2 metres here"]
+    for value in ('"b"', '[["a:b:0:1-2"]]', '[["a:b:0:1-2", 2]]', '[[1, "b"]]'):
+        good.write_text('[[case]]\nid = "one"\naudit = 0\nissue = 1\ngoal = "g"\n'
+                        f'choices = {value}\nblocks = []\nexpected = []\n')  # fmt: skip
+        with pytest.raises(ValueError, match="case one: choices must be"):
+            load_cases(good)
+
+
 def test_the_diff_shows_before_and_after() -> None:
     shown = diff(["Keep.", "Old line."], ["Keep.", "New line."])
     assert "-Old line." in shown

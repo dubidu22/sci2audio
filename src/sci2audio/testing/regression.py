@@ -11,6 +11,9 @@ A case file is TOML with one `[[case]]` table per case:
     blocks = [{ kind = "paragraph", text = "..." }]  # optional: role, label, describes
     sections = [{ title = "References", level = 1, start = 2, end = 5 }]  # optional
     switched_off = ["tables-and-figures"]  # optional: categories off besides the defaults
+    choices = [["units:unit-or-variable:0:9-12", "b"]]  # optional: stored answers (doubt id,
+                                  # option id) for the first run only; a second run over its
+                                  # script knows none, as in the app (#1772)
     expected = ["..."]            # the script today, one line per block that is read (a
                                   # block read inside another splits its line, #213)
     utterances = ["...", "..."]   # optional: how the cutter cuts the script, where it matters
@@ -59,7 +62,7 @@ from sci2audio.textprep import (
 _CASE_ID = re.compile(r"\A[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 _CASE_KEYS = {
     "id", "audit", "issue", "goal", "language", "blocks", "sections", "expected", "utterances",
-    "switched_off",
+    "switched_off", "choices",
 }  # fmt: skip
 _BLOCK_KEYS = {"kind", "text", "runs", "role", "label", "describes", "page", "pictures"}
 _SECTION_KEYS = {"title", "level", "start", "end"}
@@ -78,6 +81,8 @@ class Case:
     utterances: tuple[str, ...] | None = None  # None: not checked for this case
     # the categories the case runs without: the defaults and those the case names (#463)
     switched_off: frozenset[Category] = DEFAULT_SWITCHED_OFF
+    # the stored answers of the first run, (doubt id, option id), sorted (#1772)
+    choices: tuple[tuple[str, str], ...] = ()
 
 
 def load_cases(path: Path) -> list[Case]:
@@ -152,6 +157,12 @@ def _case(raw: dict) -> Case:
     off = raw.get("switched_off", [])
     if not isinstance(off, list) or not all(isinstance(name, str) for name in off):
         raise TypeError("switched_off must be a list of category names")
+    choices = raw.get("choices", [])
+    if not isinstance(choices, list) or not all(
+        isinstance(pair, list) and len(pair) == 2 and all(isinstance(i, str) for i in pair)
+        for pair in choices
+    ):
+        raise TypeError('choices must be a list of ["doubt id", "option id"] pairs')
     return Case(
         id=raw["id"],
         audit=int(raw["audit"]),
@@ -169,6 +180,7 @@ def _case(raw: dict) -> Case:
         expected=tuple(expected),
         utterances=None if utterances is None else tuple(utterances),
         switched_off=DEFAULT_SWITCHED_OFF | {Category(name) for name in off},
+        choices=tuple(sorted((doubt, option) for doubt, option in choices)),
     )
 
 
@@ -223,14 +235,16 @@ def said(run: StepRun) -> list[str]:
 
 
 def run_case(case: Case) -> StepRun:
-    """The built-in steps on the case's document, strict, with the case's switches."""
-    context = StepContext(case.document.language)
+    """The built-in steps on the case's document, strict, with the case's switches and
+    stored answers."""
+    context = StepContext(case.document.language, choices=case.choices)
     return run_steps(case.document, context, switched_off=case.switched_off, strict=True)
 
 
 def second_run(case: Case, first: StepRun) -> StepRun:
     """The built-in steps on the first run's script (`rebuilt_from_script`), with the case's
-    switches, as a second run reads it (D-577)."""
+    switches and no stored answer, as a second run reads it (D-577): an answer's doubt id
+    names the printed text of the first run (#1772)."""
     context = StepContext(case.document.language, switched_off=case.switched_off)
     # a placeholder whose notice is off is read as printed, so it comes back as read (#463)
     read = [
