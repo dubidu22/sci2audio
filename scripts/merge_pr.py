@@ -23,7 +23,12 @@ the breaker opened. GitHub is told the head commit that was checked (`--match-he
 a push between the checks and the merge stops the merge.
 
 A fix PR names its issue on a line of its own ("Fixes #41"), as `scripts/claim_fix.py` writes
-it; a sentence that merely mentions fixing an issue does not link it.
+it; a sentence that merely mentions fixing an issue does not link it. The squash commit's
+closing lines are read the same way, with the promotion's own reader (#1685).
+
+A revert made with `git revert` is named in the squash commit ("Reverts <hash> (#12)"): the
+promotion moves the undone commit too, and that line keeps its closing lines from closing
+issues whose work is gone (#1685).
 """
 
 from __future__ import annotations
@@ -37,6 +42,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".github" / "scripts"))
 import breaker
+from integration_report import closing_numbers
 
 BASE = "integration"
 GATE = "gate passed"  # the required check on integration; its name must not change
@@ -49,10 +55,12 @@ OWNER_ONLY = re.compile(
     r"|scripts/merge_pr\.py|\.github/scripts/breaker\.py|\.github/labeler\.yml"
     r"|\.github/workflows/(gate|integration|labeler)\.yml"
 )
-CLOSES = re.compile(r"\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?):? #(\d+)", re.IGNORECASE)
 GATE_WORKFLOW = "Gate"  # the workflow that owns that check; a like-named job elsewhere is not it
-LINK = re.compile(r"(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?):? #(\d+)\.?", re.IGNORECASE)
-FIELDS = "number,isCrossRepository,isDraft,baseRefName,headRefOid,labels,body,statusCheckRollup"
+# what `git revert` writes into the commit it makes; a quote of it starts with "> "
+REVERTS = re.compile(r"^This reverts commit ([0-9a-f]{7,40})\b", re.MULTILINE)
+FIELDS = (
+    "number,isCrossRepository,isDraft,baseRefName,headRefOid,labels,body,statusCheckRollup,commits"
+)
 
 PR = dict[str, object]
 Issue = dict[str, object]
@@ -77,9 +85,9 @@ def gate_is_green(pr: PR) -> bool:
 
 
 def linked(body: str) -> list[int]:
-    """The issues the PR body names on a line of their own with a closing word."""
-    found = (LINK.fullmatch(line.strip()) for line in body.splitlines())
-    return [int(match[1]) for match in found if match]
+    """The issues the PR body names on a line of their own with a closing word, outside code,
+    read as the promotion reads a commit, so both close the same issues."""
+    return closing_numbers(body)
 
 
 def refusals(
@@ -117,13 +125,28 @@ def refusals(
     return why
 
 
-def closing_lines(body: str) -> str:
-    """The squash commit's text: one "Closes #N" for each issue the PR body closes. GitHub
-    ignores the PR's own closing words when the PR targets a branch other than the default
-    one; the promotion reads these lines in the commits it moves and closes the issues when
-    main moves (#1562)."""
-    numbers = sorted({int(number) for number in CLOSES.findall(body)})
-    return "\n".join(f"Closes #{number}" for number in numbers)
+def reverted(pr: PR) -> list[str]:
+    """The commits the PR's own commits revert, not counting one of the PR's own."""
+    commits: list[dict[str, str]] = pr["commits"]  # type: ignore[assignment]
+    ours = [str(commit["oid"]) for commit in commits]
+    found = (sha for commit in commits for sha in REVERTS.findall(commit["messageBody"]))
+    undone = (sha for sha in found if not any(oid.startswith(sha) for oid in ours))
+    return list(dict.fromkeys(undone))
+
+
+def commit_text(pr: PR, message_of: Callable[[str], str]) -> str:
+    """The squash commit's text: one "Closes #N" for each issue the PR body closes on a line of
+    its own, then one "Reverts <hash> (#N, ...)" for each commit it reverts, with the issues
+    that commit closed; `message_of` reads a commit's message. GitHub ignores the PR's own
+    closing words when the PR targets a branch other than the default one; the promotion reads
+    these lines in the commits it moves and closes the issues when main moves (#1562). The
+    revert line carries no closing word: a reader that went by the word would close the very
+    issues the revert leaves open."""
+    lines = [f"Closes #{number}" for number in sorted(set(linked(str(pr["body"]))))]
+    for sha in reverted(pr):
+        numbers = ", ".join(f"#{number}" for number in closing_numbers(message_of(sha)))
+        lines.append(f"Reverts {sha} ({numbers})" if numbers else f"Reverts {sha}")
+    return "\n".join(lines)
 
 
 def gh(*args: str) -> str:
@@ -161,9 +184,12 @@ def main(
     )
     if why:
         sys.exit(f"PR {number} is not merged:\n" + "\n".join(f"- {reason}" for reason in why))
+    text = commit_text(
+        pr, lambda sha: run("api", f"repos/{repo}/commits/{sha}", "--jq", ".commit.message")
+    )
     run(
         "pr", "merge", number, "--squash", "--match-head-commit", str(pr["headRefOid"]),
-        "--body", closing_lines(str(pr["body"])),
+        "--body", text,
     )  # fmt: skip
     print(f"PR {number} is merged into {BASE} at {pr['headRefOid']}.")
 
