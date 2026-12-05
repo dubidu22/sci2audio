@@ -213,7 +213,8 @@ pytest_add_cli_args = [
 # (the docs, the archived KB, the packaging files, the changelog, the licence and the
 # project file), so the whole of tests/unit runs there (#1093), and the pre-commit hooks
 # whose excludes test_ci_workflows.py checks (#176, #633); the test rules whose time-limit
-# exceptions test_time_limit.py checks (#1020), not the rest of .claude.
+# exceptions test_time_limit.py checks (#1020), not the rest of .claude; and the lock, from
+# which test_third_party_licenses.py reads whether a package ships (#1485).
 also_copy = [
     ".claude/rules/",
     # the merge hook and its registration, which test_merge_guard_hook.py runs and reads
@@ -230,6 +231,7 @@ also_copy = [
     "CHANGELOG.md",
     "LICENSE",
     "pyproject.toml",
+    "uv.lock",
 ]
 
 [tool.deptry]
