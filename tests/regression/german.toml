@@ -6519,6 +6519,19 @@ blocks = [
 expected = ["Dann mehr.", "Fußnote 1. Eine Anmerkung.", "Dann mehr."]
 
 [[case]]
+id = "de-raised-run-after-a-superscript-digit-is-no-exponent"
+audit = 0
+issue = 1897
+goal = "Der Exponent einer Potenz ist nur, was hinter einer Grundzahl hochgestellt ist: ein hochgestellter Lauf direkt nach einer Hochzahl wie 'x¹' verlängert sie nicht zu einer Zahl 'x hoch 1112', die ein zweiter Lauf als '11 hundert 12' läse; 'x¹' vor der Zahl bleibt wie gedruckt, wie ohne die Läufe, auf beiden Läufen (D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Es gilt x¹", { sup = "1" }, { sup = "12" }, " hier."] },
+    { kind = "paragraph", text = "Es gilt x¹112 hier." },
+    { kind = "paragraph", runs = ["Es gilt 10", { sup = "4" }, " hier."] },
+]
+expected = ["Es gilt x¹112 hier.", "Es gilt x¹112 hier.", "Es gilt 10 hoch 4 hier."]
+
+[[case]]
 id = "de-a-sign-before-an-ampersand-that-goes-with-a-citation"
 audit = 0
 issue = 1896

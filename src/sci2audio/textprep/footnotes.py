@@ -104,6 +104,7 @@ _WORD_END = re.compile(r"[^\W\d_]{2,}\d*\Z")  # two letters or more, then maybe 
 _SPOKEN_MARK = re.compile(r"[0-9A-Za-z]+")  # a mark that can be read: a number or letters
 _MASS_NUMBER = re.compile(r"[0-9]{1,3}")  # an isotope's mass number has at most three digits
 _EXPONENT = re.compile(r"[0-9]{1,3}")  # a raised exponent after a number: "10⁴", #576
+_BASE_DIGITS = frozenset("0123456789")
 _SIGNED_EXPONENT = re.compile(r"[\u2212+-][0-9]{1,3}")  # "(I - P)⁻¹", "A⁻¹", "10⁻³": #589
 _SUPERSCRIPT = str.maketrans("0123456789\u2212-+", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁻⁺")
 _BRACKETED = re.compile(r"\[([^\[\]]+)\]|\(([^()]+)\)")  # "[1]" or "(1)": one pair
@@ -1097,8 +1098,9 @@ def raised_numbers(document: Document) -> dict[int, list[tuple[int, int]]]:
 def raised_exponents(document: Document) -> dict[int, list[tuple[int, int]]]:
     """Where each block holds an exponent whose raise only its runs show, by block: a run (or
     runs side by side) set small and raised, as `raised_numbers` asks, of one to three digits
-    glued after a digit ("10" and a raised "4", "10⁴", #576), or of a sign and one to three
-    digits glued after a digit, a letter, ")" or "]" ("(I - P)" and a raised "-1", #589).
+    glued after a digit that is no superscript ("10" and a raised "4", "10⁴", #576, #1897), or
+    of a sign and one to three digits glued after a digit, a letter, ")" or "]" ("(I - P)"
+    and a raised "-1", #589).
     A raised run after a space or a word's first letter is no exponent: a mass number ("⁴⁰K",
     #449) or a footnote mark."""
     items = document.content.items()
@@ -1119,7 +1121,9 @@ def raised_exponents(document: Document) -> dict[int, list[tuple[int, int]]]:
                 offset = end
         for start, end in spans:
             before = text[start - 1 : start]
-            if (_EXPONENT.fullmatch(text, start, end) and before.isdigit()) or (
+            # "¹" is a digit to `isdigit` too, but an exponent, not the number a raised run
+            # raises: "x¹" and a raised "112" is no "x¹¹¹²" (#1897)
+            if (_EXPONENT.fullmatch(text, start, end) and before in _BASE_DIGITS) or (
                 _SIGNED_EXPONENT.fullmatch(text, start, end)
                 and (before.isalnum() or before in (")", "]"))
             ):
