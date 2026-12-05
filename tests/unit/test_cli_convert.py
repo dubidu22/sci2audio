@@ -6,16 +6,19 @@ from __future__ import annotations
 
 import _thread
 import json
+import struct
 import subprocess
 import sys
 import threading
 import time
+import zipfile
 from pathlib import Path
 from typing import Any
 
 import pytest
 from audio_fakes import FakeVoice
-from cli_helpers import Cli, files_in, small_pdf
+from cli_helpers import CORPUS, Cli, files_in, small_pdf
+from epub_maker import Item, make_epub
 from output_helpers import chapters_of, ffmetadata, tags_of
 from syrupy.assertion import SnapshotAssertion
 from test_cli_script import AMPERSAND
@@ -846,3 +849,59 @@ def test_ctrl_c_that_ends_the_reader_while_it_starts_reads_as_cancelled(
         "run the same command again to continue\n"
     )
     assert "cannot be read" not in result.err
+
+
+# ---- a declared cover left out (#1397) ------------------------------------------------------
+
+
+def epub_with_cover(folder: Path, cover: bytes | None) -> Path:
+    items = (
+        [] if cover is None else [Item("c", "cover.img", "image/jpeg", "cover-image", cover, False)]
+    )
+    folder.mkdir(parents=True)
+    path = folder / "book.epub"
+    path.write_bytes(make_epub("<p>A short book.</p><p>It has two lines.</p>", items=items))
+    return path
+
+
+WARNING = "sci2audio: warning: the EPUB's cover picture is left out of the audiobook: "
+
+
+@pytest.mark.parametrize(
+    ("cover", "why"),
+    [
+        pytest.param(b"<svg/>", "it is not a JPEG, PNG, GIF or WebP picture", id="unsupported"),
+        pytest.param(
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR" + struct.pack(">II", 20_000, 20_000),
+            "it is larger than the cover limits (20 MB, 10,000 pixels a side, 25 megapixels)",
+            id="too-large",
+        ),
+        pytest.param(
+            b"\xff\xd8\xff" + b"junk" * 100, "it is damaged or could not be used", id="damaged"
+        ),
+    ],
+)
+def test_a_dropped_cover_is_one_warning(tmp_path: Path, cover: bytes, why: str) -> None:
+    dropped = Cli(tmp_path / "a")
+    result = dropped(
+        "convert", epub_with_cover(tmp_path / "a" / "in", cover), "-o", tmp_path / "a" / "b"
+    )
+    assert result.code == 0, result.err
+    assert result.err.count(WARNING) == 1
+    assert f"{WARNING}{why}\n" in result.err
+    without = Cli(tmp_path / "z")
+    plain = without(
+        "convert", epub_with_cover(tmp_path / "z" / "in", None), "-o", tmp_path / "z" / "b"
+    )
+    assert plain.code == 0, plain.err
+    assert "cover" not in plain.err
+    # stdout is the same as for a book without a cover
+    assert result.out.replace(str(tmp_path / "a"), "") == plain.out.replace(str(tmp_path / "z"), "")
+
+
+def test_a_cover_that_is_used_gives_no_warning(tmp_path: Path, cli: Cli) -> None:
+    with zipfile.ZipFile(CORPUS / "epub" / "wells-the-time-machine.epub") as archive:
+        image = archive.read("epub/images/cover.jpg")
+    result = cli("convert", epub_with_cover(tmp_path / "in", image), "-o", tmp_path / "b")
+    assert result.code == 0, result.err
+    assert "cover" not in result.err

@@ -34,6 +34,31 @@ rules that read a text no view hands them (`through_clean_up`). Step modules rea
 steps' unread spans through this one only, the abbreviations step's links question aside
 (#1112).
 
+A step that proposes another step's reading (#1297): a built-in step may propose another
+built-in step's reading, its words for a span, as an edit of its own only when all of these
+hold.
+
+1. Only the second run reads it: the other step leaves the span as printed in the printed
+   text and reads it once this step's words stand before it (the "~" after "1 half"). Where
+   the other step reads the span in the printed text already, this step leaves it alone.
+2. It cannot ask back: the other step cannot ask this one, because this step asks it in
+   `_finders()` and asking back would loop (`ReadingsLoopError`). That is the only reason to
+   borrow rather than let the other step read the span.
+3. The words are asked, never copied: they come from `readings_of(other, ...)` when the edit
+   is proposed, over this step's own words and a bounded window after them, and are never
+   written out in this step's tables; so the other step is in this step's `asks`.
+4. One category: both steps are in the same category, so one switch keeps or drops both
+   edits, as the readings' default switches assume. Steps in two categories may not borrow;
+   such a reading needs another design (moving the rule, splitting the question) and an
+   issue. `test_textprep_readings.py` checks it for the cases below.
+5. The edit is this step's: the report shows it under this step, with a reason naming the
+   borrowed reading ('"~" after a number read in words read as "about"'). Plugins are never
+   asked, as for every reading.
+6. Where it is done: only in the numbers step, in `numbers_de.tildes_read_after` (the units
+   step's "~" after a number it reads in words, #1234) and `numbers_de._arrows_read_after_dates`
+   (the statistics step's arrow after a German date it reads in words, #1383). A new case is
+   added to this list, and to the category test, in the pull request that makes it.
+
 This module is internal to text preparation; it is no part of the public text-step interface
 (`sci2audio.textprep.api`).
 """
@@ -390,6 +415,7 @@ class Unread(StrEnum):
     CLEAN_UP = "clean-up characters"  # invisible characters, soft hyphens, stray accents
     LINKS = "links"
     CITATION_GUESS = "citation guess"  # where citations go, without units' readings (#1510)
+    BACK_LINKS = "back-links"  # a note's links back to its mark (#1568)
 
 
 class Placement(Enum):
@@ -511,6 +537,7 @@ _KINDS: dict[str, Kind] = {
         # ask nothing
         asks=("links", "clean-up characters", "statistics", BEFORE_CITATIONS),
     ),
+    Unread.BACK_LINKS: Kind("footnotes", Category.FOOTNOTES, Placement.CUT, whole_document=True),
 }
 
 
@@ -519,11 +546,14 @@ def kinds() -> Mapping[str, Kind]:
     return MappingProxyType(_KINDS)
 
 
+# a note is read without its back-links, as a second run reads it: an abbreviation before a
+# "↩" ends the note's sentence, and a "[1]" back to the mark is no citation (#1568)
 _MARKS = (
     Read(Unread.FOOTNOTE_MARKS),
     Read(Unread.HIDDEN_RUNS),
     Read(Unread.AFFILIATION_MARKS),
     Read(Unread.SUPERSCRIPT_CITATIONS),
+    Read(Unread.BACK_LINKS),
 )
 _CLEAN_UP = Read(Unread.CLEAN_UP, regardless=True)
 
@@ -536,10 +566,7 @@ _ROWS: dict[str, Row] = {
         reads=(*_MARKS, _CLEAN_UP),
         # an abbreviation before a link reads as before what follows it (#253), and so does
         # one before a citation (#405)
-        rules=(
-            Read(Unread.LINKS, regardless=True, whole_tag=True),
-            Read(Unread.CITATION_GUESS, regardless=True),
-        ),
+        rules=(Read(Unread.LINKS, regardless=True), Read(Unread.CITATION_GUESS, regardless=True)),
     ),
     # a bracket after a citation that goes, or with only citations after its short form, is
     # the bracket a second run sees ("(VPE)(Bos, 2011):", "(RNNGs; Dyer et al., 2016)", #1701)
@@ -571,7 +598,7 @@ _ROWS: dict[str, Row] = {
             "abbreviations": (*_MARKS, _CLEAN_UP),
         },
         # a reading cut by a hidden run is set aside whole where a link takes a piece (#567)
-        views={"links": Read(Unread.LINKS, whole_tag=True)},
+        views={"links": Read(Unread.LINKS)},
         # a German interval's bracket after a removed link (#101)
         rules=(Read(Unread.LINKS, regardless=True),),
     ),
@@ -585,6 +612,7 @@ _ROWS: dict[str, Row] = {
             Read(Unread.HIDDEN_RUNS),
             Read(Unread.AFFILIATION_MARKS),
             Read(Unread.SUPERSCRIPT_CITATIONS),
+            Read(Unread.BACK_LINKS),
         ),
         # the links step reads the marks: where only links stand before a citation is judged
         # with them (#341), and the links it removes are found there, the switch aside (#628)
@@ -604,10 +632,12 @@ _ROWS: dict[str, Row] = {
     # its rules read the printed text; only where the German statistics step reads a sign
     # after a word split at a line end is asked through the clean-up characters
     "line-end-hyphens": Row(sets={"signs": (_CLEAN_UP,)}),
-    # an accent glued before a link or a citation is judged past it (#1329)
+    # an accent glued before a link or a citation is judged past it (#1329); the guess is
+    # asked in the job's whole tag, as the citations step reads a unit's words by the tag's
+    # region ("en-US", #1495), its other words by its language
     "unicode-clean-up": Row(
         rules=(
-            Read(Unread.LINKS, regardless=True, whole_tag=True),
+            Read(Unread.LINKS, regardless=True),
             Read(Unread.CITATION_GUESS, regardless=True, whole_tag=True),
         )
     ),
@@ -1147,11 +1177,13 @@ class _Made:
 
 def _pieces(start: int, end: int, cut: Sequence[tuple[int, int]]) -> list[tuple[int, int]]:
     """The span from `start` to `end` in the pieces beside the `cut` spans (in order) inside
-    it. Overlapping or touching cut spans need no joining: one that starts before the piece
-    under way is passed over, and one that starts where it does adds no empty piece."""
+    it. Overlapping, nested or touching cut spans need no joining: one that ends where the
+    piece under way starts or before is passed over, one that starts before it and ends after
+    moves that start to its end, so no piece overlaps one, and one that starts where the piece
+    does adds no empty piece (#1584)."""
     pieces, at = [], start
     for cut_start, cut_end in cut:
-        if at <= cut_start < cut_end <= end:
+        if start <= cut_start < cut_end <= end and cut_end > at:
             if cut_start > at:
                 pieces.append((at, cut_start))
             at = cut_end
@@ -1265,6 +1297,7 @@ def _whole_document(
         Unread.HIDDEN_RUNS,
         Unread.AFFILIATION_MARKS,
         Unread.SUPERSCRIPT_CITATIONS,
+        Unread.BACK_LINKS,
     )
     return {
         name: {index: tuple(spans) for index, spans in by_block.items()}

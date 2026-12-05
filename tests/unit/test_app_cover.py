@@ -20,7 +20,7 @@ from pdf_maker import Text, make_pdf
 from sci2audio.app import JobSettings, run_audio_job
 from sci2audio.app import audio as audio_module
 from sci2audio.app import files as files_module
-from sci2audio.extraction import Cover
+from sci2audio.extraction import Cover, CoverDropped, DropReason
 from sci2audio.output import OutputSettings, find_ffmpeg
 
 CORPUS = Path(__file__).resolve().parents[1] / "corpus"
@@ -360,3 +360,89 @@ def test_a_converted_cover_over_the_size_limit_is_dropped(
     monkeypatch.setattr(audio_module, "MAX_COVER", size)
     (tmp_path / "cover.webp").write_bytes(WEBP_LOSSLESS)
     assert audio_module.usable_cover(tmp_path / "cover.webp", find_ffmpeg()) == converted
+
+
+# ---- a declared cover left out, and why (#1397) ---------------------------------------------
+
+
+def test_a_cover_ffmpeg_cannot_decode_is_reported_damaged(tmp_path: Path) -> None:
+    job = run(small_epub(tmp_path, cover_jpeg()[:2000]), tmp_path)
+    assert job.cover_dropped == CoverDropped(DropReason.DAMAGED)
+    assert job.written.m4b is not None
+    assert not has_cover(job.written.m4b)
+
+
+def test_a_converted_cover_over_the_size_limit_is_reported_too_large(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(audio_module, "MAX_COVER", 10)
+    job = run(small_epub(tmp_path, WEBP_LOSSLESS, "image/webp"), tmp_path)
+    assert job.cover_dropped == CoverDropped(DropReason.TOO_LARGE)
+    assert covers(tmp_path) == []
+    assert job.record.is_file()
+
+
+@pytest.mark.parametrize(
+    ("image", "reason"),
+    [
+        pytest.param(b"<svg/>", DropReason.UNSUPPORTED, id="svg"),
+        pytest.param(_gif_too_large(), DropReason.TOO_LARGE, id="gif-over-the-pixel-limit"),
+        pytest.param(_gif_with_a_bad_code_size(), DropReason.DAMAGED, id="gif-bad-code-size"),
+    ],
+)
+def test_a_cover_dropped_before_or_in_the_conversion_says_why(
+    tmp_path: Path, image: bytes, reason: DropReason
+) -> None:
+    job = run(small_epub(tmp_path, image, "image/gif"), tmp_path)
+    assert job.cover_dropped == CoverDropped(reason)
+    assert job.record.is_file()
+
+
+def test_a_cover_function_that_fails_reports_a_damaged_cover(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(path: Path) -> Cover | None:
+        raise RuntimeError("a bug in the cover code")
+
+    monkeypatch.setitem(audio_module.COVERS, ".epub", broken)  # type: ignore[index]
+    job = run(small_epub(tmp_path, cover_jpeg()), tmp_path)
+    assert job.cover_dropped == CoverDropped(DropReason.DAMAGED)
+
+
+def test_a_cover_that_cannot_be_written_reports_a_damaged_cover(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(target: Path, content: bytes, *, overwrite: bool) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(audio_module, "write_bytes_atomically", full)
+    job = run(small_epub(tmp_path, cover_jpeg()), tmp_path)
+    assert job.cover_dropped == CoverDropped(DropReason.DAMAGED)
+
+
+def test_a_pdf_whose_rendered_cover_ffmpeg_refuses_reports_it_damaged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refused(path: Path) -> Cover:
+        return Cover(b"\x89PNG\r\n\x1a\n" + b"junk" * 100, "image/png")
+
+    monkeypatch.setitem(audio_module.COVERS, ".pdf", refused)  # type: ignore[index]
+    job = run(small_pdf(tmp_path), tmp_path)
+    assert job.cover_dropped == CoverDropped(DropReason.DAMAGED)
+
+
+def test_a_book_with_its_cover_or_without_one_reports_nothing(tmp_path: Path) -> None:
+    markdown = tmp_path / "notes.md"
+    markdown.write_text("# Notes\n\nA short note. It has two sentences.\n", encoding="utf-8")
+    for n, source in enumerate(
+        [
+            lambda folder: small_epub(folder, cover_jpeg()),
+            small_epub,
+            small_pdf,
+            lambda folder: markdown,
+        ]
+    ):
+        folder = tmp_path / str(n)
+        folder.mkdir()
+        job = run(source(folder), folder)
+        assert job.cover_dropped is None, n
