@@ -486,11 +486,10 @@ def test_a_sign_after_an_accent_dropped_after_a_unit_reads_the_same_twice(text: 
 
 
 # the risky pieces together: what another step reads as words, any accent, a sign glued or
-# spaced, and what follows. A slash is left out, a known limit (#1390): "00X\u00a8/here" reads
-# its X as times only because of the accent, and the slash step judges the printed X.
+# spaced, and what follows
 _READ_AS_WORDS = ["5 m", "5 m3", "x^2", "00X", "5 kg", "See 5 m", "5 \u00b0C", "4\u00d7", "R\u00b2",
                   "5 m\u00b2", "(5 m3", "5 Pa", "Marasovic", "x", "3"]  # fmt: skip
-_SIGNS = ["=", "<", ">", "\u2264", "\u2265", "\u2248", "\u00b1", "~", "\u00d7", "-", ""]
+_SIGNS = ["=", "<", ">", "\u2264", "\u2265", "\u2248", "\u00b1", "~", "\u00d7", "-", "/", ""]
 
 
 @given(
@@ -504,6 +503,7 @@ _SIGNS = ["=", "<", ">", "\u2264", "\u2265", "\u2248", "\u00b1", "~", "\u00d7", 
     ).map("".join),
     st.sampled_from(["en", "de"]),
 )
+@example("00X\u00a8/here", "en")  # #1390
 @settings(deadline=None)  # two full runs of every step per example
 def test_a_sign_after_a_dropped_accent_reads_the_same_twice(text: str, language: str):
     first, second = _two_runs(text, language)

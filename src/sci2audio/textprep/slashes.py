@@ -21,7 +21,9 @@ and acronyms ("1998/2019", "km/h", "docs/kb", "TCP/IP"); the steps that read the
 and win where they edit. A statistic read by name counts by its words as an abbreviation does:
 "Mai/χ²(1)=1" is "Mai und Chi-Quadrat …", as a second run reads "Mai/Chi-Quadrat" (#1328).
 So does a sign read as a word, on either side: "Wert/=1" is "Wert und gleich 1", as a second
-run reads "Wert/ gleich 1" (#1449).
+run reads "Wert/ gleich 1" (#1449). An accent the Unicode step drops after such a reading
+is no sign between it and the slash: "00X¨/here" is "00 times and here", as a second run
+reads "00 times /here", though the X is read "times" only because of the accent (#1390).
 Names glued to a slash before a bracket the citations step takes for a narrative citation's
 year stay as printed too ("Heydorn/Koneffke (1964)", "Smith/Jones (in press)", #455).
 """
@@ -35,7 +37,7 @@ from dataclasses import dataclass
 
 from sci2audio.core import Document, Edit, EditKind, Span
 from sci2audio.textprep.citations import WORDS as CITATION_WORDS
-from sci2audio.textprep.readings import Reading, readings_of, second_run
+from sci2audio.textprep.readings import Reading, Unread, readings_of, second_run, unread_in
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 
 
@@ -212,8 +214,8 @@ def _spoken(parts: Sequence[str], said: Sequence[str]) -> str:
 
 class _View:
     """The block's text with what the statistics, units and abbreviations steps read there put
-    in, as a second run sees it ("z. B./u. a." as "zum Beispiel/unter anderem"), and the way
-    back to the printed text."""
+    in, as a second run sees it ("z. B./u. a." as "zum Beispiel/unter anderem"), without the
+    accents the Unicode step drops, and the way back to the printed text."""
 
     def __init__(self, text: str, language: str) -> None:
         pieces: list[str] = []
@@ -256,7 +258,8 @@ class _View:
 
 def _readings(text: str, language: str) -> list[Reading]:
     """The readings of the statistics, units and abbreviations steps, apart, the earlier
-    step's where they overlap, as the steps run in that order."""
+    step's where they overlap, as the steps run in that order, and the accents the Unicode
+    step drops beside them."""
     taken: list[Reading] = []
     starts: list[int] = []
     for step in ("statistics", "units", "abbreviations"):
@@ -268,4 +271,29 @@ def _readings(text: str, language: str) -> list[Reading]:
                 continue
             taken.insert(at, reading)
             starts.insert(at, reading.start)
-    return taken
+    return _past_dropped(taken, unread_in(Unread.DROPPED_ACCENTS, text, language))
+
+
+def _past_dropped(readings: list[Reading], dropped: Sequence[tuple[int, int]]) -> list[Reading]:
+    """`readings` with each accent the Unicode step drops read as nothing: taken into a
+    reading right before it, or a reading of no words of its own.
+
+    The accents are judged on the printed text, where they make the units step read an X
+    before them as "times", and left out after that, as a second run no longer sees them:
+    "00X¨/here" is "00 times /here" then, whose slash joins two words (#1390). Taken into
+    the reading before it, the accent leaves no place between it and the slash, so the
+    slash's edit starts at the slash, after the accent the Unicode step removes.
+    """
+    ends = {reading.end: at for at, reading in enumerate(readings)}
+    found = list(readings)
+    for start, end in dropped:
+        if any(reading.start < end and start < reading.end for reading in found):
+            continue  # a reading holds it: "˚A" read as "ångström"
+        at = ends.pop(start, None)
+        if at is None:
+            found.append(Reading(start, end, "", Category.CHARACTERS))
+            continue
+        reading = found[at]
+        found[at] = Reading(reading.start, end, reading.words, reading.category)
+        ends[end] = at
+    return sorted(found, key=lambda reading: reading.start)
