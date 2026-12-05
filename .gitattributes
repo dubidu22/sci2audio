@@ -4,3 +4,6 @@ tests/corpus/** -text
 # Stress texts are stored byte for byte as written too: their hard wraps and line ends are
 # part of what they exercise (#1443).
 tests/stress/** -text
+# TeX's American hyphenation patterns ship unmodified (#1870): no line-end conversion, so a
+# test can check the file against its SHA-256 on every system.
+src/sci2audio/textprep/data/en/hyph-en-us.tex -text

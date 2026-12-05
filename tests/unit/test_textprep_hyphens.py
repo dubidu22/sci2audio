@@ -10,6 +10,7 @@ import re
 import tomllib
 from functools import cache
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from hypothesis import given
@@ -18,13 +19,14 @@ from hypothesis import strategies as st
 from sci2audio.core import BlockKind, Document, EditKind, Span, apply_edits
 from sci2audio.extraction import extract_pdf
 from sci2audio.layout import build_document
-from sci2audio.testing import check_text_step, make_document
+from sci2audio.testing import check_text_step, make_document, rebuilt_from_script
 from sci2audio.textprep import (
     BUILT_IN_STEPS,
     LineEndHyphenStep,
     Stage,
     StepContext,
     UnicodeStep,
+    hyphens,
     run_steps,
     spoken_text,
 )
@@ -637,6 +639,128 @@ def test_english_has_no_adjective_pair_rule() -> None:
     assert not HYPHEN_WORDS["en"].adjective_pairs
 
 
+# The veto of TeX's American patterns on rule 6 (ADR 0003, #1870, #1336). A document shows
+# it was set with these patterns: the words its own spelling joins (rule 3) were broken where
+# the patterns allow. Each pair below is printed whole and split where the patterns allow.
+ON_POINTS = [
+    ("information", "infor-\nmation"),
+    ("language", "lan-\nguage"),
+    ("different", "dif-\nferent"),
+    ("research", "re-\nsearch"),
+    ("understanding", "un-\nderstanding"),
+]
+# ... and split where they do not (British breaks, say): "natu-ral", "pro-cess"
+OFF_POINTS = [
+    ("natural", "natu-\nral"),
+    ("process", "pro-\ncess"),
+    ("knowledge", "know-\nledge"),
+    ("progress", "pro-\ngress"),
+    ("takeover", "take-\nover"),
+]
+TEX_SET = " ".join(f"{whole} {split}" for whole, split in ON_POINTS)
+NOT_TEX_SET = " ".join(f"{whole} {split}" for whole, split in OFF_POINTS)
+
+
+def test_1336_a_hyphen_the_patterns_have_no_break_for_is_kept_on_a_tex_set_document() -> None:
+    assert read(TEX_SET, "a burn-\nin period")[1] == "a burn-in period"
+
+
+@pytest.mark.parametrize(
+    ("printed", "spoken"),
+    [
+        # the four corpus misses the patterns fix (docs/research/word-knowledge.md, Q3)
+        ("models (domain-\nadaptive pre-training)", "models (domain-adaptive pre-training)"),
+        ("the domain-\nadapted model", "the domain-adapted model"),
+        ("a content-\naddressable memory", "a content-addressable memory"),
+        ("the data passed-\nthrough the plot", "the data passed-through the plot"),
+        ("a follow-\nup study", "a follow-up study"),
+        # where the patterns allow the break, rule 6 joins as before
+        ("the set-\nup of it", "the setup of it"),
+        ("a bet-\nter one", "a better one"),
+        ("chil-\ndren", "children"),
+    ],
+)
+def test_the_patterns_veto_a_join_on_a_tex_set_document(printed: str, spoken: str) -> None:
+    assert read(TEX_SET, printed)[1] == spoken
+
+
+def test_the_veto_says_why_the_hyphen_is_kept() -> None:
+    reasons = [reason for _, reason in edits_of(TEX_SET, "a burn-\nin period")]
+    assert reasons[-1] == (
+        'hyphen at a line end kept, read as one word: "burn-in" '
+        "(TeX's American hyphenation patterns allow no break there)"
+    )
+
+
+def test_a_document_whose_joins_miss_the_pattern_points_reads_as_without_the_patterns() -> None:
+    assert read(NOT_TEX_SET, "a burn-\nin period")[1] == "a burnin period"
+    assert read(NOT_TEX_SET, "a content-\naddressable memory")[1] == "a contentaddressable memory"
+
+
+def test_a_document_with_too_few_joins_its_spelling_settles_reads_as_without_the_patterns() -> None:
+    few = " ".join(f"{whole} {split}" for whole, split in ON_POINTS[:4])
+    assert read(few, "a burn-\nin period")[1] == "a burnin period"
+    assert read("a burn-\nin period") == ["a burnin period"]
+
+
+def test_the_switch_needs_95_in_100_of_the_spelling_joins_on_pattern_points() -> None:
+    # 19 on points and 1 off is 95 in 100: on; 18 and 1 is under it: off
+    on = " ".join(["information", *["infor-\nmation"] * 19, "natural natu-\nral"])
+    off = " ".join(["information", *["infor-\nmation"] * 18, "natural natu-\nral"])
+    assert read(on, "a burn-\nin period")[1] == "a burn-in period"
+    assert read(off, "a burn-\nin period")[1] == "a burnin period"
+
+
+def test_only_joins_the_spelling_settles_count_for_the_switch() -> None:
+    # rule 6's own joins and the hyphens rule 3 keeps are no evidence of the typesetter
+    joins_by_rule_6 = "infor-\nmation lan-\nguage dif-\nferent re-\nsearch un-\nderstanding"
+    kept = " ".join(["pre-training pre-\ntraining"] * 5)
+    assert read(joins_by_rule_6, "a burn-\nin period")[1] == "a burnin period"
+    assert read(kept, "a burn-\nin period")[1] == "a burnin period"
+
+
+def test_the_switch_is_one_for_the_whole_document() -> None:
+    assert read("a burn-\nin period", "x", TEX_SET)[0] == "a burn-in period"
+
+
+def test_the_patterns_never_join_a_hyphen_a_rule_keeps() -> None:
+    printed = [
+        "a non-\nEnglish one",
+        "self-\naware",
+        "x-\naxis",
+        "domain-\nbased",
+        "pre-\nand post-",
+    ]
+    assert read(TEX_SET, *printed)[1:] == read(*printed)
+
+
+def test_german_has_no_patterns() -> None:
+    assert read_de(TEX_SET, "a burn-\nin period")[1] == "a burnin period"
+    assert not HYPHEN_WORDS["de"].tex_patterns
+    assert HYPHEN_WORDS["en"].tex_patterns
+
+
+def test_british_english_takes_the_patterns_when_its_document_was_set_with_them() -> None:
+    document = make_document([(BlockKind.PARAGRAPH, TEX_SET + " a burn-\nin period")], "en-GB")
+    script = apply_edits(document, STEP.find(document, StepContext("en-GB")))
+    assert spoken_text(script).endswith("a burn-in period")
+
+
+def test_a_word_of_other_letters_than_a_to_z_is_joined_as_before() -> None:
+    # the patterns know only a to z; a break next to another letter is not theirs to judge
+    assert read(TEX_SET, "the na-\nïve one")[1] == "the naïve one"
+    assert read(TEX_SET, "Schrö-\ndinger")[1] == "Schrödinger"
+
+
+def test_the_veto_reads_the_same_on_a_second_run() -> None:
+    document = make_document([(BlockKind.PARAGRAPH, TEX_SET + " a burn-\nin period")])
+    first = run_steps(document, EN, strict=True).script()
+    again = rebuilt_from_script(document, first)
+    second = run_steps(again, EN, strict=True).script()
+    assert spoken_text(first) == spoken_text(second)
+    assert spoken_text(first).endswith("a burn-in period")
+
+
 # Property tests: words joined mostly by line-end hyphens, so most examples exercise the rule
 # (about 3 in 4 propose an edit; the Unicode tests reach about the same).
 WORDS = ["ab", "cd", "x", "Ab", "and", "self", "based", "pre", "pre-train", "1", ".", "ﬁ",
@@ -763,7 +887,7 @@ def test_every_corpus_line_end_hyphen_reads_as_checked_by_hand(paper: Path) -> N
 def test_the_readings_file_covers_every_paper_and_the_misses_are_real() -> None:
     named = sorted(p["name"] for readings in (READINGS, READINGS_DE) for p in readings["paper"])
     assert named == [paper.stem for paper in PAPERS]
-    for readings, total, most in ((READINGS, 495, 7), (READINGS_DE, 38, 0)):
+    for readings, total, most in ((READINGS, 495, 3), (READINGS_DE, 38, 0)):
         assert sum(len(p["hyphens"]) for p in readings["paper"]) == total
         for miss in readings.get("miss", []):
             (paper,) = [p for p in readings["paper"] if p["name"] == miss["paper"]]
@@ -810,3 +934,21 @@ def test_characters_and_hyphenation_run_last() -> None:
     inline = [step.id for step in BUILT_IN_STEPS if step.stage is not Stage.MOVE]
     assert inline[-3:] == ["unicode-clean-up", "line-end-hyphens", "caption-pauses"]
     assert [step.id for step in BUILT_IN_STEPS][-1] == "footnote-places"
+
+
+@given(st.lists(texts, min_size=1, max_size=3))
+def test_the_patterns_only_ever_keep_a_hyphen_rule_6_would_join(blocks: list[str]) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, text) for text in [TEX_SET, *blocks]])
+    with_veto = {edit.span: edit for edit in STEP.find(document, EN)}
+    with patch.object(hyphens, "VETO_MIN_JOINS", 10**9):
+        without = {edit.span: edit for edit in STEP.find(document, EN)}
+    joins_kept = {
+        (span.block, span.start) for span in set(without) - set(with_veto)
+    }  # a join's span starts at the hyphen
+    keeps_added = {(span.block, span.start - 1) for span in set(with_veto) - set(without)}
+    assert joins_kept == keeps_added
+    for span, edit in with_veto.items():
+        if span in without:
+            assert edit == without[span]
+        else:
+            assert "patterns" in edit.reason

@@ -39,6 +39,7 @@ def test_the_word_lists_are_in_the_wheel() -> None:
         "sci2audio/textprep/data/de/sentence_openers.toml",
         "sci2audio/textprep/data/en/acronyms.toml",  # #1704
         "sci2audio/textprep/data/de/acronyms.toml",
+        "sci2audio/textprep/data/en/hyph-en-us.tex",  # TeX's American patterns (#1870)
     } <= shipped()
 
 
@@ -65,7 +66,7 @@ def test_the_fonts_and_their_licences_are_in_the_wheel() -> None:
 
 
 def test_the_wheel_names_the_font_licence_and_carries_its_texts(tmp_path: Path) -> None:
-    # the wheel holds GPL code and OFL fonts: its metadata says both (#409)
+    # the wheel holds GPL code and OFL fonts: its metadata says both (#409),
     built = Path(
         next(WheelBuilder(str(ROOT)).build(directory=str(tmp_path), versions=["standard"]))
     )
@@ -73,7 +74,10 @@ def test_the_wheel_names_the_font_licence_and_carries_its_texts(tmp_path: Path) 
         names = wheel.namelist()
         info = next(name for name in names if name.endswith(".dist-info/METADATA"))
         metadata = Parser().parsestr(wheel.read(info).decode("utf-8"))
-    assert metadata["License-Expression"] == "GPL-3.0-or-later AND OFL-1.1"
+    # and TeX's American hyphenation patterns, which carry their notice inside (#1870)
+    assert metadata["License-Expression"] == (
+        "GPL-3.0-or-later AND OFL-1.1 AND FSFAP-no-warranty-disclaimer"
+    )
     assert set(metadata.get_all("License-File") or []) >= {
         "src/sci2audio/web/static/fonts/OFL-atkinson.txt",
         "src/sci2audio/web/static/fonts/OFL-literata.txt",

@@ -128,6 +128,12 @@ Release checksums as published on npm: `@fontsource/atkinson-hyperlegible@5.3.0`
 
 Carlito is under the SIL Open Font License 1.1: its drawings are output made from the font, not the font or a modified version of it, so the OFL's conditions for the font itself (shipping the licence beside it, the Reserved Font Name) do not apply to the data file (D-789); the row above names the font and its licence all the same.
 
+## Bundled data (shipped in the wheel)
+
+| Data | Source and version | Licence | Where in this repo and why |
+|---|---|---|---|
+| TeX's American English hyphenation patterns, `hyph-en-us.tex` (Gerard D.C. Kuiken's `ushyphmax`, with Liang's and Knuth's patterns and Knuth's exceptions from `hyphen.tex`), version 2005-05-30, patterns unchanged since 1990; 34 128 bytes, SHA-256 `f4ffcd96c5cbc886bdad23f95dcae8edc3cd3620eae62f7946eceda97c4e68f8` | [hyphenation/tex-hyphen](https://github.com/hyphenation/tex-hyphen) (hyph-utf8), `hyph-utf8/tex/generic/hyph-utf8/patterns/tex/hyph-en-us.tex`, last changed in commit `dce23b4eb2df218ec6893b851562316d7cf37355` (30 Dec 2018). Copied from the Tectonic default bundle v33 already on the developer's machine, after checking that it is byte for byte the file at hyph-utf8's `master` (commit `5684c0f51c0b81133db2efbe60a408b4155a3ff5`, 5 Dec 2026) | `FSFAP-no-warranty-disclaimer`, © 1990, 2004, 2005 Gerard D.C. Kuiken: "Copying and distribution of this file, with or without modification, are permitted in any medium without royalty provided the copyright notice and this notice are preserved" (the notice is kept in the file's header) | `src/sci2audio/textprep/data/en/hyph-en-us.tex`, unmodified (`.gitattributes` keeps its bytes; a test checks its SHA-256 and notice). The line-end hyphens step asks it where its rules would join an English word by default: a hyphen at a break the patterns forbid is kept, on a document set with these patterns (ADR 0003, #1870) |
+
 ## Data written for sci2audio (no third-party content)
 
 Listed so the licence of shipped data is named in one place; nothing here is copied from another list or source.

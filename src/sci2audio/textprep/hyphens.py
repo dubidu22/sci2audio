@@ -31,14 +31,22 @@ next line, the first rule that applies decides:
    *before*'s last part is lower case and ends in an adjective ending (`ADJECTIVE_ENDINGS`)
    after at least 3 letters, and *after* ends in one with an inflection (`INFLECTIONS`) after
    at least 4 letters. A capital *after* was kept by rule 4 already.
-6. Otherwise join.
+6. Otherwise join. English, in a document set with TeX's American hyphenation patterns
+   (ADR 0003, #1870): keep the hyphen where the patterns allow no break in the joined word
+   ("burn-/in" is "burn-in": "burnin" has no break after "burn", #1336). A document was set
+   with them when at least `VETO_MIN_JOINS` of the words its own spelling joins (rule 3)
+   are words the patterns know, and `VETO_SHARE` percent of those were split at a break the
+   patterns allow; otherwise rule 6 joins as before. The patterns only ever keep a hyphen
+   rule 6 would join (`hyphenation`).
 
 Joining removes the hyphen and the line break; keeping removes only the line break, so
 "state-of-the-art" is read as one word. English (D-152) and German (#96, D-475): the words
 of rules 2 and 5 come from the language's row of `WORDS`; the rest is the same rule. Rule 4's
 capital test holds for German too: a line-end split never capitalises the rest of a word, so
 "Corona-/Pandemie" is a hyphen the author wrote and "Sozial-/arbeit" a split word. No word
-list of the language's vocabulary (D-149). Runs last among the inline steps (D-150).
+list of the language's vocabulary (D-149, amended by ADR 0003: the patterns say where a
+typesetter may break a word, not which words there are). Runs last among the inline steps
+(D-150).
 """
 
 from __future__ import annotations
@@ -50,6 +58,7 @@ from dataclasses import dataclass
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
 from sci2audio.textprep.characters import ACCENTS
+from sci2audio.textprep.hyphenation import american
 from sci2audio.textprep.readings import BlockView, readings_of, second_run
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 
@@ -87,6 +96,7 @@ class HyphenWords:
     # rule 4 (#423): a hyphenated *before* is joined only on the document's spelling
     split_by_spelling: bool = False
     adjective_pairs: bool = False  # rule 5 (#223)
+    tex_patterns: bool = False  # rule 6: TeX's American patterns may veto a join (#1870)
 
 
 WORDS: dict[str, HyphenWords] = {
@@ -96,6 +106,7 @@ WORDS: dict[str, HyphenWords] = {
         SECOND_WORDS,
         chain_words=CHAIN_WORDS_EN,
         split_by_spelling=True,
+        tex_patterns=True,
     ),
     # "Kinder-/und Jugendhilfe", "Ein-/oder Ausgang", "Haus-/noch Gartenarbeit" (#96);
     # "Kinder-/u. Jugendhilfe", "Lehr-/vs. Lernprozesse", "sowohl Lehr-/als auch Lernprozesse"
@@ -143,6 +154,24 @@ _SPLIT_TOKEN = re.compile(rf"\S*[{HYPHENS}\u00ad]\n\S*")
 _TOKEN_BEFORE = re.compile(r"\S+\Z")
 _TOKEN_AFTER = re.compile(r"\S+")
 _LOOK_BACK = 200  # longest word looked at before a hyphen
+# rule 6's veto is on when at least this many of the document's spelling-settled joins, and
+# this share of them in percent, fall on a break of the patterns. Measured on the corpus
+# (docs/decisions/2026-12-05-1870.md): the shortest TeX-set paper has 5 such joins, the
+# TeX-set papers put 97.5 to 100 percent of them on the patterns' breaks, the German paper 53
+VETO_MIN_JOINS = 5
+VETO_SHARE = 95
+
+
+@dataclass(frozen=True)
+class _Decision:
+    """What the rules decided for one line-end hyphen, and what the patterns say of it."""
+
+    edit: Edit | None
+    by_spelling: bool = False  # rule 3 joined it
+    # for a join by rule 3 or 6: True if the patterns allow the break, None if not theirs to
+    # judge (German, or a letter other than a to z)
+    on_a_break: bool | None = None
+    veto: Edit | None = None  # the keep that replaces rule 6's join when the veto is on
 
 
 class LineEndHyphenStep(TextStep):
@@ -159,7 +188,7 @@ class LineEndHyphenStep(TextStep):
         spelling: Counter[str] | None = None
         parts: Counter[str] | None = None
         run = second_run(self.id, document, context)
-        edits = []
+        decisions: list[_Decision] = []
         for index, block in enumerate(document.blocks):
             if block.kind in SKIPPED_KINDS or not _LINE_END.search(block.text):
                 continue
@@ -173,12 +202,18 @@ class LineEndHyphenStep(TextStep):
                     if signs is None:
                         signs = _signs_read(run.block(index))
                     sign_after = match.end() in signs
-                edit = self._decide(
-                    block.text, match.start(), index, spelling, words, sign_after, parts
+                decisions.append(
+                    self._decide(
+                        block.text, match.start(), index, spelling, words, sign_after, parts
+                    )
                 )
-                if edit is not None:
-                    edits.append(edit)
-        return edits
+        # the switch needs every spelling-settled join of the document, so it comes last
+        veto = _set_with_the_patterns(decisions)
+        edits = [
+            decision.veto if veto and decision.veto is not None else decision.edit
+            for decision in decisions
+        ]
+        return [edit for edit in edits if edit is not None]
 
     def _decide(
         self,
@@ -189,10 +224,11 @@ class LineEndHyphenStep(TextStep):
         words: HyphenWords,
         sign_after: bool = False,
         parts: Counter[str] | None = None,
-    ) -> Edit | None:
-        """The edit for the hyphen at `hyphen` (a line break follows it), if any. With
-        `sign_after` a sign the German statistics step reads as words starts the next line;
-        `parts` counts the parts of the printed words where rule 4 asks them (English)."""
+    ) -> _Decision:
+        """The edit for the hyphen at `hyphen` (a line break follows it), if any, and what the
+        patterns say of a join. With `sign_after` a sign the German statistics step reads as
+        words starts the next line; `parts` counts the parts of the printed words where rule
+        4 asks them (English)."""
         line_break = hyphen + 1
         previous = text[hyphen - 1 : hyphen]
         following = text[line_break + 1 : line_break + 2]
@@ -201,17 +237,17 @@ class LineEndHyphenStep(TextStep):
             # break, its words would be decided by the rules on a second run ("Abb.-\n≠" is
             # "Abb.-\nungleich" then, #970)
             if not previous or previous.isspace() or not (following.isalnum() or sign_after):
-                return None  # a dash between words, or nothing to join to
+                return _Decision(None)  # a dash between words, or nothing to join to
             before = _TOKEN_BEFORE.search(text, max(0, hyphen - _LOOK_BACK), hyphen)
             after = _TOKEN_AFTER.match(text, line_break + 1)
             word = (
                 f"{before.group() if before else ''}{text[hyphen]}{after.group() if after else ''}"
             )
-            return self._keep(block, line_break, word, "next to a digit or mark")
+            return _Decision(self._keep(block, line_break, word, "next to a digit or mark"))
         before_match = _BEFORE.search(text, max(0, hyphen - _LOOK_BACK), hyphen)
         after_match = _AFTER.match(text, line_break + 1)
         if before_match is None or after_match is None:  # unreachable: letters on both sides
-            return None
+            return _Decision(None)
         before, after = before_match.group(), after_match.group()
         # the parts as they are read: accents left out, ligatures as their letters
         first_after = _plain(re.split(f"[{HYPHENS}]", after, maxsplit=1)[0])
@@ -223,13 +259,15 @@ class LineEndHyphenStep(TextStep):
         if _suspended(first_after.lower(), text, after_match.end(), words) and (
             one_word and not split_again
         ):
-            return None
+            return _Decision(None)
         joined_count = spelling[_key(before + after)]
         hyphenated_count = spelling[_key(hyphenated)]
         if joined_count or hyphenated_count:
             if hyphenated_count >= joined_count:
-                return self._keep(block, line_break, hyphenated, "the document prints it so")
-            return self._join(block, hyphen, before + after, "the document prints it so")
+                keep = self._keep(block, line_break, hyphenated, "the document prints it so")
+                return _Decision(keep)
+            join = self._join(block, hyphen, before + after, "the document prints it so")
+            return _Decision(join, True, _on_a_break(before, after, words))
         last_part = re.split(f"[{HYPHENS}]", before)[-1]  # as printed
         chained = re.search(f"[{HYPHENS}]", before) is not None
         if chained and words.split_again:  # a capital after keeps it below anyway
@@ -238,19 +276,26 @@ class LineEndHyphenStep(TextStep):
         elif chained and parts is not None and last_part.casefold() not in words.chain_words:
             joined = _split_again_printed(last_before, first_after, parts)
             if joined is not None:
-                return self._join(block, hyphen, before + after, f'the document prints "{joined}"')
+                why = f'the document prints "{joined}"'
+                return _Decision(self._join(block, hyphen, before + after, why))
         if (
             len(last_before) == 1
             or last_before[-1:].isupper()
             or chained
             or first_after[:1].isupper()
         ):
-            return self._keep(block, line_break, hyphenated, "a compound")
+            return _Decision(self._keep(block, line_break, hyphenated, "a compound"))
         if last_before.lower() in words.self_words or first_after.lower() in words.second_words:
-            return self._keep(block, line_break, hyphenated, "a compound")
+            return _Decision(self._keep(block, line_break, hyphenated, "a compound"))
         if words.adjective_pairs and _adjective_pair(last_part, after):
-            return self._keep(block, line_break, hyphenated, "an adjective pair")
-        return self._join(block, hyphen, before + after, "")
+            return _Decision(self._keep(block, line_break, hyphenated, "an adjective pair"))
+        join = self._join(block, hyphen, before + after, "")
+        on_a_break = _on_a_break(before, after, words)
+        if on_a_break is not False:
+            return _Decision(join, on_a_break=on_a_break)
+        why = "TeX's American hyphenation patterns allow no break there"
+        keep = self._keep(block, line_break, hyphenated, why)
+        return _Decision(join, on_a_break=False, veto=keep)
 
     def _keep(self, block: int, line_break: int, word: str, why: str) -> Edit:
         return Edit(
@@ -268,6 +313,30 @@ class LineEndHyphenStep(TextStep):
             reason=f'word split at a line end joined: "{word}"{because}',
             step=self.id,
         )
+
+
+def _on_a_break(before: str, after: str, words: HyphenWords) -> bool | None:
+    """For a join of *before*'s last part and *after*'s first part, as printed: True if TeX's
+    American patterns allow a break between them, False if not; None where they are not
+    asked: a language without them, or a letter other than a to z, which the patterns do not
+    know ("naïve"). A ligature counts as its letters: TeX set them after it hyphenated."""
+    if not words.tex_patterns:
+        return None
+    last = unicodedata.normalize("NFKC", re.split(f"[{HYPHENS}]", before)[-1])
+    first = unicodedata.normalize("NFKC", re.split(f"[{HYPHENS}]", after, maxsplit=1)[0])
+    word = last + first
+    if not (word.isascii() and word.isalpha()):
+        return None
+    return len(last) in american().breaks(word)
+
+
+def _set_with_the_patterns(decisions: list[_Decision]) -> bool:
+    """True if the document's own spelling-settled joins show it was set with TeX's American
+    patterns: at least `VETO_MIN_JOINS` of them the patterns judge, and `VETO_SHARE` percent
+    of those on a break the patterns allow."""
+    judged = [d.on_a_break for d in decisions if d.by_spelling and d.on_a_break is not None]
+    on_breaks = sum(1 for on in judged if on)
+    return len(judged) >= VETO_MIN_JOINS and 100 * on_breaks >= VETO_SHARE * len(judged)
 
 
 # a character that may start a sign the German statistics step reads as words ("≠", "<", "⇒")
