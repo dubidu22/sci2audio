@@ -2364,3 +2364,65 @@ def test_readings_the_mutant_search_found(language: str, off: str, printed: str,
     run = run_steps(document, StepContext(language), (STEP,), switched_off, strict=True)
     lines = render(run)
     assert (lines[0] if lines else "") == said
+
+
+# ---- the job's whole language tag (#1495) ---------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("tag", "said"),
+    [("en-US", "5 meters"), ("en", "5 metres"), ("en-GB", "5 metres"), ("en-AU", "5 metres")],
+)
+def test_the_rules_know_the_unit_names_of_the_jobs_region(tag: str, said: str) -> None:
+    # every unit name is lower case, so no bracket's reading shows it today: a second run of
+    # an en-US job reads "5 meters (2019)", which is a measure before a year bracket (#1329)
+    assert citations._Rules(tag)._after_a_measure(f"The rod was {said}")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Das zeigte (Müller u. a., 2019) schon.",
+        "Das zeigte (vgl. Müller und Schmidt, 2019, S. 4) schon.",
+        "Es wog 5 Kilogramm (2019) mehr.",
+    ],
+)
+@pytest.mark.parametrize("tag", ["de-DE", "de-AT", "DE-at"])
+def test_the_guess_reads_a_regional_german_tag_as_german(tag: str, text: str) -> None:
+    assert citations.citation_removals(text, [], tag) == citations.citation_removals(text, [], "de")
+
+
+def test_the_guess_finds_a_german_citation_under_a_regional_tag() -> None:
+    assert citations.citation_removals("Das zeigte (Müller u. a., 2019) schon.", [], "de-DE") == [
+        (10, 31)
+    ]
+    assert citations.citation_removals("Es wog 5 Kilogramm (2019) mehr.", [], "de-DE") == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["It was 5 meters (2019) long.", "It was 5 metres (2019) long.", "Smith (2019) showed it."],
+)
+@pytest.mark.parametrize("tag", ["en-US", "en-GB"])
+def test_the_guess_reads_a_regional_english_tag_as_english(tag: str, text: str) -> None:
+    assert citations.citation_removals(text, [], tag) == citations.citation_removals(text, [], "en")
+
+
+@pytest.mark.parametrize(
+    ("tag", "printed", "said"),
+    [
+        ("en-US", "The rod was 5 m (2019) long.", "The rod was 5 meters (2019) long."),
+        ("en-GB", "The rod was 5 m (2019) long.", "The rod was 5 metres (2019) long."),
+        ("en-US", "It held 2 L (Smith 2019) of water.", "It held 2 liters of water."),
+        ("de", "Das zeigte (Müller u. a., 2019) schon.", "Das zeigte schon."),
+        ("de-DE", "Das zeigte (Müller u. a., 2019) schon.", "Das zeigte schon."),
+    ],
+)
+def test_a_regional_tag_reads_as_its_language_does_and_a_second_run_the_same(
+    tag: str, printed: str, said: str
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, printed)], tag)
+    first = run_steps(document, StepContext(tag), strict=True)
+    assert spoken_text(first.script()) == said
+    again = run_steps(rebuilt_from_script(document, first.script()), StepContext(tag), strict=True)
+    assert spoken_text(again.script()) == said

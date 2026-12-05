@@ -11,8 +11,8 @@ decided later, with the numbers of the settle check (#1522).
 The two steps ask the guess in two forms: the units step in the job's language without its
 region ("de" for "de-AT"), the Unicode step in the job's whole language tag ("de-AT", its
 row's `whole_tag`). The corpus comparison asks in both forms against the same recorded
-differences; each made-up block asks as the units step does, but for the block of the cause
-"the job's whole language tag", which asks as the Unicode step does.
+differences; each made-up block asks as the units step does. Both forms read a tag's
+language words ("de-AT" as "de", #1495), so they agree on a regional tag.
 """
 # ruff: noqa: RUF001 (the made-up blocks hold accents and superscripts)
 
@@ -44,11 +44,7 @@ EDITIONS = "edition signal"  # the document cites two editions: page pairs cite 
 BLOCK = "block kind and label"  # the step reads only the blocks read as prose
 SWITCHES = "switches"  # the job's category switches (#628)
 PIECES = "pieces beside a dropped accent"  # the step's edit is cut around it (#127)
-# the guess looks its words up by the language it is asked in, English for one it lacks, so
-# asked in a regional tag ("de-AT") it judges with English words where the step judges with
-# German ones (as the links do, #1567)
-WHOLE_TAG = "the job's whole language tag"
-CAUSES = (READINGS, HIDDEN, SUPERSCRIPTS, KEYS, EDITIONS, BLOCK, SWITCHES, PIECES, WHOLE_TAG)
+CAUSES = (READINGS, HIDDEN, SUPERSCRIPTS, KEYS, EDITIONS, BLOCK, SWITCHES, PIECES)
 
 # the two forms in which steps ask the guess
 AS_UNITS = "as the units step asks"  # in the job's language without its region
@@ -208,14 +204,6 @@ CASES = {
         ((GUESS, " (Lee´, 2020)"), (STEP, " (Lee"), (STEP, ", 2020)")),
         make_document([(BlockKind.PARAGRAPH, "By García (Lee, 2020) here.")]),
     ),
-    # "u. a." is no English citation word; the step reads German words in any German tag
-    "a German citation under a regional tag": _Case(
-        WHOLE_TAG,
-        make_document([(BlockKind.PARAGRAPH, _GERMAN)], "de-AT"),
-        ((STEP, " (Müller u. a., 2019)"),),
-        make_document([(BlockKind.PARAGRAPH, _GERMAN)], "de"),
-        asked=AS_UNICODE,
-    ),
 }
 
 
@@ -223,6 +211,15 @@ CASES = {
 def test_the_guess_strays_from_the_step_for_each_known_cause(case: _Case) -> None:
     assert _differences(case.strays, case.switched_off, case.asked) == Counter(case.differences)
     assert _differences(case.agrees, asked=case.asked) == Counter()  # without the cause
+
+
+@pytest.mark.parametrize("asked", [AS_UNITS, AS_UNICODE])
+@pytest.mark.parametrize("tag", ["de", "de-AT", "de-DE"])
+def test_the_guess_reads_a_regional_tag_by_its_language(tag: str, asked: str) -> None:
+    # asked in the whole tag, the guess once judged "de-AT" with English words, where "u. a."
+    # is no citation word; it reads its language's words in any tag, as the step does (#1495)
+    document = make_document([(BlockKind.PARAGRAPH, _GERMAN)], tag)
+    assert _differences(document, asked=asked) == Counter()
 
 
 def test_every_known_cause_has_a_made_up_block() -> None:
