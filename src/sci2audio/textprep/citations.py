@@ -373,6 +373,7 @@ _WORD = rf"{_LETTER}+(?:(?:[’'-]|-\n){_LETTER}+)*"
 _SPACE = re.compile(r"\s+")
 _FIVE_DIGITS = re.compile(r"\d{5}")  # every identifier holds a run of five digits (#313)
 _PUNCTUATION_ONLY = re.compile(r"[\s,;:.]+")  # between and after lead words
+_SEPARATORS_ONLY = re.compile(r"[\s,;]+")  # what two removals may both take along (#1508)
 _DECIMAL_COMMA = re.compile(r"\d,\d")
 _SQUARE = re.compile(r"\[([^\[\]]*)\]")  # what a square bracket holds
 _UNREAD = re.compile(r"[\s.,;:!?]*")  # what a removal may leave to a link's
@@ -911,6 +912,8 @@ class _Rules:
         # what a removal at a bracket's start may stand after, and what it then leaves hanging
         self.lead_before = re.compile(rf"\(\s*(?:(?:{leads})\s*)*\Z", re.IGNORECASE)
         self.hung_ahead = re.compile(rf"\s*(?:{joins})(?=\s*[^\s)\]])", re.IGNORECASE)
+        # ... and one between two removals, which hangs before the text after the second
+        self.hung_between = re.compile(rf"\s*(?:{joins})\s*", re.IGNORECASE)
         # a separator before a removal at a bracket's end
         self.hung_behind = re.compile(rf"\s*(?:{joins})\s*\Z", re.IGNORECASE)
         self.lead_only = {
@@ -1160,6 +1163,7 @@ class _Rules:
         result: list[_Found] = []
         firsts: list[int] = []  # where the run of removals of each kept edit starts
         lasts: list[int] = []  # where the kept text before that run ends
+        took: list[bool] = []  # whether that run took a separator after lead words along
         for number, (start, end, kind, replacement, reason) in enumerate(found):
             if kind is EditKind.REMOVE and self._would_glue(text, start, end):
                 continue
@@ -1168,20 +1172,26 @@ class _Rules:
                 and result[-1][2] is EditKind.REMOVE
                 and _adjacent(text, result[-1][1], start)
             ):
-                first, last = firsts[-1], lasts[-1]
+                first, last, taken = firsts[-1], lasts[-1], took[-1]
             else:
-                first, last = start, result[-1][1] if result else 0
+                first, last, taken = start, result[-1][1] if result else 0, False
             if kind is EditKind.REMOVE:
                 following = found[number + 1][0] if number + 1 < len(found) else len(text)
                 beyond = found[after[number]][0] if after[number] < len(found) else len(text)
-                ahead = self.hung_ahead.match(text, end, following)
+                ahead = self.hung_ahead.match(text, end, following) or self._hung_between(
+                    text, found, number, past, after
+                )
                 lead = ahead and self.lead_before.search(text, max(last, first - _LOOK_BACK), first)
                 closing = _CLOSE_AHEAD.match(text, past[number], beyond)
                 # `lead` is only looked for once `ahead` matched
                 if ahead and lead and pairs.get(lead.start(), -1) >= past[number]:
                     end = ahead.end()  # "(see (527794) and Lee": " and" goes with it
-                    if not text[start].isspace():  # "((527794); 2019)": the space after "; "
+                    if not text[first].isspace():  # "((527794); 2019)": the space after "; "
                         end += len(text[end:following]) - len(text[end:following].lstrip())
+                    taken = True
+                elif taken and past[number] == end and not text[first].isspace():
+                    # "((Smith, 2019), [3] Lee)" is "(Lee)", as "((Smith, 2019), Lee)" is
+                    end += len(text[end:following]) - len(text[end:following].lstrip())
                 elif (
                     closing
                     and pairs.get(closing.end() - 1, len(text)) < first
@@ -1195,7 +1205,24 @@ class _Rules:
             result.append((start, end, kind, replacement, reason))
             firsts.append(first)
             lasts.append(last)
+            took.append(taken)
         return result
+
+    def _hung_between(
+        self, text: str, found: list[_Found], number: int, past: list[int], after: list[int]
+    ) -> re.Match[str] | None:
+        """The separator between the removal `found[number]` and the next one, if only it
+        stands between them and kept text follows the next one's run: "((Smith, 2019), [3]
+        Lee)" leaves "," hanging as "((Smith, 2019), Lee)" does (#1508)."""
+        ahead = number + 1
+        if ahead >= len(found) or found[ahead][2] is not EditKind.REMOVE:
+            return None
+        hung = self.hung_between.fullmatch(text, found[number][1], found[ahead][0])
+        tail = found[after[ahead]][0] if after[ahead] < len(found) else len(text)
+        if hung is None or not text[past[ahead] : tail].strip():
+            return None
+        kept = text[past[ahead] : tail].lstrip()
+        return hung if kept[0] not in ")]" else None
 
     def _would_glue(self, text: str, start: int, end: int) -> bool:
         """True if removing text[start:end] joins a full stop, comma or digit to a digit after
@@ -2194,9 +2221,7 @@ class _Rules:
                 last, items, joins = self._run(text, squares, first, pages=False)
                 paged = [False] * len(items)
             # a lone range has nothing after it to be joined on to
-            if last > first and (
-                len(items) == 1 or not self.or_after.match(text, squares[last].close + 1)
-            ):
+            if last > first and (len(items) == 1 or not self._or_after(text, squares, last)):
                 lists[head.open] = squares[first + 1 : last + 1]
                 self._insides[head.open] = (
                     self._paged_groups(text, items, paged)
@@ -2207,6 +2232,15 @@ class _Rules:
                     self._pair_joins[head.open] = joins[0]
             first = last + 1
         return lists
+
+    def _or_after(self, text: str, squares: list[_Bracket], last: int) -> bool:
+        """True if "or" joins the run that ends at `squares[last]` to a further bracket that
+        is an item of a list, so the run is no list (#414); "[a]", no item, takes nothing
+        from it: "See [1], [2] or [a]" reads "references 1 and 2 or [a]" (#1508)."""
+        joined = self.or_after.match(text, squares[last].close + 1)
+        if joined is None or last + 1 >= len(squares):
+            return joined is not None
+        return self._item_kind(text, squares[last + 1], pages=True) is not None
 
     def _run(
         self, text: str, squares: list[_Bracket], first: int, pages: bool
@@ -3410,16 +3444,44 @@ def _before(text: str, position: int) -> str:
 
 
 def _settled(text: str, found: list[_Found]) -> list[_Found]:
-    """Drop edits that overlap an earlier one (white space taken along twice)."""
+    """Drop edits that overlap an earlier one (white space taken along twice); a removal
+    that shares only a separator with an earlier removal keeps what it removes beyond it,
+    as both go (#1508)."""
     result: list[_Found] = []
     for item in sorted(found, key=lambda item: (item[0], item[1])):
         if result and item[0] < result[-1][1]:
             start = result[-1][1]
-            if start >= item[1] or text[item[0] : start].strip():
+            if start >= item[1]:
                 continue
+            if text[item[0] : start].strip():
+                if (
+                    item[2] is not EditKind.REMOVE
+                    or result[-1][2] is not EditKind.REMOVE
+                    or not _SEPARATORS_ONLY.fullmatch(text, item[0], start)
+                ):
+                    continue
+                # "(ibid. (Smith, 2019); Scott 2020)": the inner citation took "; " as a
+                # sentence's punctuation (after "ibid."), the outer edit "; Scott 2020"; both
+                # go, and the bracket then closes after "ibid." as in "(ibid.; Scott 2020)"
+                floor = result[-2][1] if len(result) > 1 else 0
+                result[-1] = _closing_after(text, result[-1], item[1], floor)
             item = (start, *item[1:])
         result.append(item)
     return result
+
+
+def _closing_after(text: str, earlier: _Found, end: int, floor: int) -> _Found:
+    """`earlier` starting at the white space before it if removals up to `end` leave
+    nothing before a closing bracket there but that white space; never before `floor`,
+    where the edit before it ends."""
+    if text[end : end + 1] not in (")", "]"):
+        return earlier
+    start = earlier[0]
+    while start > floor and text[start - 1].isspace():
+        start -= 1
+    if start == earlier[0] or start == floor or text[start - 1] in "([":
+        return earlier
+    return (start, *earlier[1:])
 
 
 def _printed(text: str) -> str:

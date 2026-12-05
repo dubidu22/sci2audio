@@ -6232,3 +6232,39 @@ expected = [
     "Siehe Abschnitt 1 Punkt 234. Teil zwei folgt.",
     "Es gilt M gleich 2 Komma 3 4 5. Mal sehen.",
 ]
+
+[[case]]
+id = "de-citation-separator-hanging-between-two-removals"
+audit = 0
+issue = 1508
+goal = "A separator left between two removed citations goes with them, as '((Smith, 2019), Lee)' reads '(Lee)': no '(, Lee)' or '(, 2017)' (#1508)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt ((Smith, 2019), [3] Lee) hier." },
+    { kind = "paragraph", text = "Es galt ((Smith, 2019), (Lee, 2020); 2017) dort." },
+]
+expected = [
+    "Es gilt (Lee) hier.",
+    "Es galt (2017) dort.",
+]
+
+[[case]]
+id = "de-citation-run-before-oder-and-a-bracket-that-is-no-citation"
+audit = 0
+issue = 1508
+goal = "A run of numeric citations joined by 'oder' to a bracket that is no citation ('[a]') is read whole, as before 'oder Lee': no source dropped ('Siehe Quelle 1, oder [a]' before #1508)."
+language = "de"
+blocks = [{ kind = "paragraph", text = "Siehe [1], [2] oder [a] dazu." }]
+expected = ["Siehe Quellen 1 und 2 oder [a] dazu."]
+
+[[case]]
+id = "de-citation-after-ebd-goes-with-the-citation-after-it"
+audit = 0
+issue = 1508
+goal = "An inner citation after 'ebd.' and the citation after it both go, as in '(Abb. 2; (Smith, 2019); Scott 2020)': 'Scott 2020' is not kept ('(ebenda. Scott 2020)' before #1508)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "(ebd. (Smith, 2019); Scott 2020)" },
+    { kind = "paragraph", text = "(Abb. 2; (Smith, 2019); Scott 2020)" },
+]
+expected = ["(ebenda.)", "(Abbildung 2)"]
