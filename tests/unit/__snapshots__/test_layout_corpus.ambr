@@ -1553,3 +1553,75 @@
   
   '''
 # ---
+# name: test_golden_file[sci2audio-sample-superscript-citations]
+  '''
+  sci2audio-sample-superscript-citations.pdf  language en  blocks 57
+  page labels  1 2
+  0  p1  paragraph  [p1-l1..p1-l2 (2)]  Quiet Nights: Traffic Noise and Sleep\nin Cities and in the Laboratory
+  1  p1  paragraph  [p1-l3]  Ilsa Brannock1 and Odo Fenwick2
+  2  p1  paragraph  [p1-l4..p1-l5 (2)]  1Institute of Invented Acoustics, Example City\n2Department of Made-up Sleep Research, Sample Town
+  3  p1  paragraph  [p1-l6]  A made-up sample paper written for the sci2audio tests, released under CC0 1.0
+  4  p1  heading  [p1-l7]  Abstract
+  5  p1  paragraph  [p1-l8..p1-l12 (5)]  Traffic noise at night is one of the most common complaints of people who live in cities. This made-up\nreview brings together the kinds of study that look at how noise at night changes sleep: surveys of people at\nhome, recordings in their bedrooms and experiments with animals in the laboratory. It describes what each\nkind of study can show, where the studies agree and where they still leave questions open. Every study and\nevery reference in this paper is invented for the sci2audio tests; the paper reports no real result.
+  6  p1  heading (1)  [p1-l13..p1-l14 (2)]  1 Introduction
+  7  p1  paragraph  [p1-l15..p1-l17 (3)]  Noise affects sleep in cities.1 Earlier work found the same effect in mice2 and in rats.3,4 Cars, trains and aircraft\nall add to the noise of a night, and each of them has been studied on its own.5–8 What the studies share is the\nquestion of how much noise a sleeper can bear before the night is lost.
+  8  p1  paragraph  [p1-l18..p1-l21 (4)]  A single loud event can wake a sleeper even when the average level of a night is low.9 Some authors argue\nthat the number of such events matters more than their loudness10 and that a quiet night with a few loud\ntrucks is worse than a steady hum. Both points were confirmed in field studies with sound meters placed in\nbedrooms.9,11–13 Larger surveys followed,14 and reviews summed them up.15
+  9  p1  paragraph  [p1-l22]  This paper looks at the three kinds of study one after the other and asks what each of them adds to the picture.
+  10  p1  heading (2)  [p1-l23..p1-l24 (2)]  2 Surveys at Home
+  11  p1  paragraph  [p1-l25..p1-l28 (4)]  The oldest studies simply ask people how well they slept. They are cheap, they reach thousands of households\nand they can be repeated every few years.16,17 Their weakness is memory: a person who is annoyed by a road\nmay remember a night as worse than it was. Surveys near airports show this most clearly, because the people\nwho complain most often live where the flights are most visible rather than where they are loudest.18–21
+  12  p1  paragraph  [p1-l29..p1-l30 (2)]  Even so, surveys remain the only way to follow a whole city over many years. A survey that is repeated\nbefore and after a new road opens shows a change that no single night in a laboratory can show.22
+  13  p1  heading (3)  [p1-l31..p1-l32 (2)]  3 Recordings in the Bedroom
+  14  p1  paragraph  [p1-l33..p1-l36 (4)]  A recording in the bedroom measures the noise and the sleep at the same time. A small meter on the window\nsill records every passing car, and a band on the wrist of the sleeper records each time the sleeper moves or\nwakes.23 Studies of this kind found that a sleeper often wakes without noticing it and remembers nothing of it\nin the morning.24,25
+  15  p1  paragraph  [p1-l37..p1-l39 (3)]  Recordings also show how the room itself shapes the noise. In one invented study a bedroom of 5 m2 with\nits window open let in far more noise from the street than a larger room facing a courtyard.26–28 Closing the\nwindow helped, but many sleepers opened it again because the room grew too warm.
+  16  p1  heading (4)  [p1-l40..p1-l41 (2)]  4 Experiments in the Laboratory
+  17  p1  paragraph  [p1-l42..p2-l2 (4)]  Animals let researchers control the noise exactly. Mice kept in a quiet room and mice played the recorded noise\nof a street were compared over several weeks.29 The animals that heard the street showed more cells at work\nduring the night in the region of the brain that keeps an animal awake.30 In each brain sample about 103 cells of\nthis region were counted.
+  18  p1  furniture/page-number  [p1-l44]  1
+  19  p2  paragraph  [p2-l3..p2-l4 (2)]  Such results cannot be carried over to people one by one. They do show, however, that noise changes sleep\neven in an animal that has no reason to be annoyed by it.
+  20  p2  heading (5)  [p2-l5..p2-l6 (2)]  5 Discussion
+  21  p2  paragraph  [p2-l7..p2-l10 (4)]  The three kinds of study answer different questions. Surveys show how a whole city sleeps, recordings show\nwhat happens in a single room, and experiments show what noise does to the body when nothing else changes.\nTaken together they make a strong case that noise at night harms sleep, and that the harm is not only a matter\nof annoyance.31,32
+  22  p2  paragraph  [p2-l11..p2-l12 (2)]  Every study cited here is made up. The paper exists to test how a reading program handles citations printed\nas small raised numbers, and none of its numbers should be read aloud.
+  23  p2  heading  [p2-l13]  References
+  24  p2  list_item (1.)  [p2-l14]  1. Brannock, I. Night noise in twelve invented cities. J. Imag. Acoust. 4, 11–19 (2019).
+  25  p2  list_item (2.)  [p2-l15]  2. Quill, T. & Harrow, M. Sleep of mice beside a busy road. Fict. Rodent Sci. 2, 30–38 (2018).
+  26  p2  list_item (3.)  [p2-l16]  3. Ostley, P. Rats that sleep through the rush hour. Fict. Rodent Sci. 3, 5–12 (2019).
+  27  p2  list_item (4.)  [p2-l17]  4. Ostley, P. & Vane, L. Rats, trucks and the length of a night. Fict. Rodent Sci. 5, 41–47 (2021).
+  28  p2  list_item (5.)  [p2-l18]  5. Marrow, G. Car noise and waking at night. Ann. Invent. Noise Res. 7, 101–110 (2017).
+  29  p2  list_item (6.)  [p2-l19]  6. Pell, S. & Dunmore, A. Trains passing a sleeping town. Ann. Invent. Noise Res. 8, 14–22 (2018).
+  30  p2  list_item (7.)  [p2-l20]  7. Kestle, R. Aircraft over a made-up suburb. Sample Stud. Urban Health 1, 3–9 (2016).
+  31  p2  list_item (8.)  [p2-l21]  8. Kestle, R. & Brannock, I. Three sources of noise compared. J. Imag. Acoust. 6, 55–63 (2020).
+  32  p2  list_item (9.)  [p2-l22]  9. Fenwick, O. Single loud events and the sleeper. Made-up Sleep Lett. 9, 70–76 (2015).
+  33  p2  list_item (10.)  [p2-l23]  10. Thorne, B. Counting events rather than measuring levels. Made-up Sleep Lett. 10, 1–8 (2016).
+  34  p2  list_item (11.)  [p2-l24]  11. Wilde, C. & Fenwick, O. Sound meters in forty bedrooms. J. Imag. Acoust. 5, 88–95 (2019).
+  35  p2  list_item (12.)  [p2-l25]  12. Arden, J. A winter of recordings near a ring road. Sample Stud. Urban Health 3, 44–51 (2018).
+  36  p2  list_item (13.)  [p2-l26]  13. Arden, J. & Thorne, B. Trucks at night in a small town. Sample Stud. Urban Health 4, 20–27 (2019).
+  37  p2  list_item (14.)  [p2-l27]  14. Lomax, D. A survey of ten thousand homes. Ann. Invent. Noise Res. 11, 120–131 (2020).
+  38  p2  list_item (15.)  [p2-l28]  15. Penrith, F. Noise and sleep: a made-up review. Rev. Fict. Med. 2, 1–20 (2021).
+  39  p2  list_item (16.)  [p2-l29]  16. Hale, N. Asking a city how it slept. Sample Stud. Urban Health 2, 60–66 (2017).
+  40  p2  list_item (17.)  [p2-l30]  17. Hale, N. & Lomax, D. The same survey ten years later. Sample Stud. Urban Health 6, 12–18 (2021).
+  41  p2  list_item (18.)  [p2-l31]  18. Corbel, E. Complaints near an invented airport. Ann. Invent. Noise Res. 9, 33–40 (2018).
+  42  p2  list_item (19.)  [p2-l32]  19. Corbel, E. & Pell, S. Where the flights are seen. Ann. Invent. Noise Res. 10, 77–84 (2019).
+  43  p2  list_item (20.)  [p2-l33]  20. Graves, U. Memory and the noisy night. Made-up Sleep Lett. 12, 9–15 (2018).
+  44  p2  list_item (21.)  [p2-l34]  21. Ibbot, K. Annoyance is not loudness. J. Imag. Acoust. 7, 101–107 (2021).
+  45  p2  list_item (22.)  [p2-l35]  22. Merrin, W. Before and after a new road. Sample Stud. Urban Health 5, 70–79 (2020).
+  46  p2  list_item (23.)  [p2-l36]  23. Sallow, H. A band on the wrist and a meter on the sill. Made-up Sleep Lett. 13, 40–47 (2019).
+  47  p2  list_item (24.)  [p2-l37]  24. Dunmore, A. Waking without knowing it. Made-up Sleep Lett. 14, 22–29 (2020).
+  48  p2  list_item (25.)  [p2-l38]  25. Vane, L. & Sallow, H. What the morning forgets. Rev. Fict. Med. 3, 31–38 (2022).
+  49  p2  list_item (26.)  [p2-l39]  26. Rook, M. Small rooms and open windows. J. Imag. Acoust. 8, 12–19 (2021).
+  50  p2  list_item (27.)  [p2-l40]  27. Rook, M. & Merrin, W. Rooms facing a courtyard. J. Imag. Acoust. 9, 5–11 (2022).
+  51  p2  list_item (28.)  [p2-l41]  28. Ibbot, K. & Graves, U. Warm rooms and the open window. Rev. Fict. Med. 4, 50–57 (2022).
+  52  p2  list_item (29.)  [p2-l42]  29. Harrow, M. Mice and the sound of a street. Fict. Rodent Sci. 6, 61–69 (2021).
+  53  p2  list_item (30.)  [p2-l43]  30. Quill, T. Counting waking cells in mice. Fict. Rodent Sci. 7, 15–23 (2022).
+  54  p2  list_item (31.)  [p2-l44]  31. Penrith, F. & Wilde, C. Noise, sleep and the body. Rev. Fict. Med. 5, 1–12 (2023).
+  55  p2  list_item (32.)  [p2-l45]  32. Thorne, B. & Corbel, E. Quiet nights for every city. Ann. Invent. Noise Res. 14, 1–10 (2023).
+  56  p2  furniture/page-number  [p2-l46]  2
+  sections
+    1  blocks 4-6  Abstract
+    1  blocks 6-10  1 Introduction
+    1  blocks 10-13  2 Surveys at Home
+    1  blocks 13-16  3 Recordings in the Bedroom
+    1  blocks 16-20  4 Experiments in the Laboratory
+    1  blocks 20-23  5 Discussion
+    1  blocks 23-57  References
+  
+  '''
+# ---

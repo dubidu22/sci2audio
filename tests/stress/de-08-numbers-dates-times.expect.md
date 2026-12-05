@@ -10,9 +10,9 @@ The German voice reads whole numbers, counts and most years itself; the numbers 
 | `am 3.4.-5.4.2019 in Göttingen` | "am dritten April bis fünften April 2019" | handled: numbers N-de-4, N-de-6 |
 | `begannen um 13:30 Uhr` | "um 13 Uhr 30" | handled: numbers N-de-8 |
 | `bereits um 9.15 Uhr` | "um 9 Uhr 15" | handled: numbers N-de-8 |
-| `ein Termin am 3. 4. Mai musste` | "am dritten vierten Mai"; today "am dritten vierter Mai", the second ordinal with its own ending | open: #1374 |
+| `ein Termin am 3. 4. Mai musste` | "am dritten vierten Mai" | handled: numbers N-de-5 |
 | `ein anderer am 3. 3–4. Mai fiel` | "am dritten, dritten bis vierten Mai" on both runs; today "am 3. 3 bis 4. Mai", then "am 3. 3 bis vierten Mai" on the second run | open: #1375 |
-| `(Abgabe am 3.4. ⇒ Mai verlegt)` | "am dritten April ⇒ Mai"; today the date stays as printed and the voice says "drei vier" | open: #1383 |
+| `(Abgabe am 3.4. ⇒ Mai verlegt)` | "am dritten April daraus folgt Mai" on both runs, as "am 3. April ⇒ Mai" reads | handled: numbers N-de-6 (#1383) |
 | `trägt das Datum 03/04/2019,` | by the document's locale, in German "dritten April 2019"; today left as printed, the voice says "null drei null vier zweitausendneunzehn" | open: #131 |
 | `Am 2019-06-14 lag die Rücklaufquote erst bei 1/12.` | "Am vierzehnten Juni 2019 ... bei 1 von 12" on both runs (the #1128 shape, a fraction after an ISO date, reads right here) | handled: numbers N-de-6, N-de-7 |
 | `Insgesamt gingen 1.234 Protokolle ein` | "1234", "eintausendzweihundertvierunddreißig" | handled: numbers N-de-2 |

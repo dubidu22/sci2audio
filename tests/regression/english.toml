@@ -5528,7 +5528,7 @@ expected = [
 id = "four-digit-count-before-a-unit-symbol"
 audit = 0
 issue = 563
-goal = "A four-digit number before a unit symbol that the units step reads with a plural word is a count, read with its comma on both runs ('2,019 kilograms'), as it is before that word; spaced, glued or a unit chain. After a word that makes it a year ('In 2019 kg') or a capitalised word it is left as printed, and before a unit read as no plural ('2019 %') too (#563)."
+goal = "A four-digit number before a unit symbol that the units step reads with a plural word is a count, read with its comma on both runs ('2,019 kilograms'), as it is before that word; spaced, glued or a unit chain. After a word that makes it a year ('In 2019 kg') or a capitalised word it is left as printed, and before '%' too ('2019 %'), which the units step reads as no unit (#563; any unit reading counts since #1349)."
 blocks = [
     { kind = "paragraph", text = "It weighs 2019 kg here." },
     { kind = "paragraph", text = "They walked 2019 km in total." },
@@ -5542,6 +5542,80 @@ expected = [
     "It weighs 1,234 kilograms, 2,019 kilograms and 2,019 kilograms.",
     "It ran at 2,019 metres per second and 2,019 degrees Celsius.",
     "In 2019 kilograms were sold; in 2019 studies, Smith 2019 kilograms and 2019 % here.",
+]
+
+[[case]]
+id = "four-digit-count-before-any-unit-reading"
+audit = 0
+issue = 1349
+goal = "A four-digit number right before a unit the units step reads is judged as before a plural word, whatever that reading's first word is: '2019 kWh' reads '2,019 kilowatt hours' as '2019 kg' reads '2,019 kilograms', glued or spaced, a unit chain or a 'per' too, and '1234 kWh' below the year-like band (was left as printed, heard as a year). A year word or a capital before it still makes it a year; '%', currency and a label leave it as printed, since the units step reads no unit there (ruling of 4 Dec 2026, #1349)."
+blocks = [
+    { kind = "paragraph", text = "Each household used 2019 kWh over the winter." },
+    { kind = "paragraph", text = "They used 2019 N m here." },
+    { kind = "paragraph", text = "They used 2019 m² here." },
+    { kind = "paragraph", text = "They used 2019 Hz here, 2019 K, 2019 Gy and 2019 nM." },
+    { kind = "paragraph", text = "They used 2019kWh here." },
+    { kind = "paragraph", text = "They used 2019 kWh/year here." },
+    { kind = "paragraph", text = "They used 1234 kWh here." },
+    { kind = "paragraph", text = "We saw 3456 Hz here." },
+    { kind = "paragraph", text = "It used 2019 kWh and 2019 W." },
+    { kind = "paragraph", text = "2019 kWh were used." },
+    { kind = "paragraph", text = "In 2019 kWh were saved." },
+    { kind = "paragraph", text = "Smith 2019 kWh." },
+    { kind = "paragraph", text = "They used 2019 % here, 2019 € and 2019 USD." },
+    { kind = "paragraph", text = "Table 2019 kWh." },
+    { kind = "paragraph", text = "It weighs 2019 kg here." },
+]
+expected = [
+    "Each household used 2,019 kilowatt hours over the winter.",
+    "They used 2,019 newton metres here.",
+    "They used 2,019 square metres here.",
+    "They used 2,019 hertz here, 2,019 kelvin, 2,019 gray and 2,019 nanomolar.",
+    "They used 2,019 kilowatt hours here.",
+    "They used 2,019 kilowatt hours per year here.",
+    "They used 1,234 kilowatt hours here.",
+    "We saw 3,456 hertz here.",
+    "It used 2,019 kilowatt hours and 2,019 watts.",
+    "2,019 kilowatt hours were used.",
+    "In 2019 kilowatt hours were saved.",
+    "Smith 2019 kilowatt hours.",
+    "They used 2019 % here, 2019 € and 2019 USD.",
+    "Table 2019 kWh.",
+    "It weighs 2,019 kilograms here.",
+]
+
+[[case]]
+id = "four-digit-range-reads-both-ends-alike"
+audit = 0
+issue = 1349
+goal = "Two four-digit numbers joined by a dash read 'to' are judged as one number: the word before the first end, what follows the second end and the second end's value decide, and both ends get that reading, both counts with their commas or both left as printed (was '2019 to 2,020 kilograms', 'In 2019 to 2,020 patients'). A range raises no doubt. An end that is a multiple of 100 stays as printed, read right either way (ruling of 4 Dec 2026, #1349)."
+blocks = [
+    { kind = "paragraph", text = "They used 2019–2020 kg here." },
+    { kind = "paragraph", text = "We saw 2019 – 2020 patients." },
+    { kind = "paragraph", text = "They used 1234–1250 participants." },
+    { kind = "paragraph", text = "They used 1234-1250 participants." },
+    { kind = "paragraph", text = "They used 2019–2020 kWh." },
+    { kind = "paragraph", text = "Values: 1234–1250 kg." },
+    { kind = "paragraph", text = "In 2019–2020 patients were enrolled." },
+    { kind = "paragraph", text = "During 2019–2020 people moved." },
+    { kind = "paragraph", text = "In 1987–1990 studies were run." },
+    { kind = "paragraph", text = "ACL 2019–2020 papers were read." },
+    { kind = "paragraph", text = "It rose by 2019–2020 %." },
+    { kind = "paragraph", text = "We saw 1900–1950 patients." },
+]
+expected = [
+    "They used 2,019 to 2,020 kilograms here.",
+    "We saw 2,019 to 2,020 patients.",
+    "They used 1,234 to 1,250 participants.",
+    "They used 1,234 to 1,250 participants.",
+    "They used 2,019 to 2,020 kilowatt hours.",
+    "Values: 1,234 to 1,250 kilograms.",
+    "In 2019 to 2020 patients were enrolled.",
+    "During 2019 to 2020 people moved.",
+    "In 1987 to 1990 studies were run.",
+    "ACL 2019 to 2020 papers were read.",
+    "It rose by 2019 to 2020 %.",
+    "We saw 1900 to 1,950 patients.",
 ]
 
 [[case]]
@@ -6867,4 +6941,20 @@ blocks = [
 expected = [
     "Here x equals 2 𝑚 Mean Error, abbreviated as MME, holds. We saw 3 𝑚 Mean Error and the m Mean Error there.",
     "Here z equals 4 metres Square Error, abbreviated as MSE, holds. We saw 5 metres Square Error there.",
+]
+
+[[case]]
+id = "acronyms-a-use-right-after-a-number-writes-a-plain-letter-slanted"
+audit = 0
+issue = 1795
+goal = "A long form whose first word is a letter the definition reads plain and as no unit, printed plain or slanted after no number (#1786), is said with that letter slanted at a use right after a number, or after 'per', where the characters step keeps a slanted letter (ruling of 5 Dec 2026, #1795): 'We saw 3 𝑚 Mean Error there.' A second run, which would read '3 m' as '3 metres', reads it the same. After no number the letter is plain; a letter that is no unit ('3 q Mean Error') stays plain."
+blocks = [
+    { kind = "paragraph", text = "We use m Mean Error (MME) here. We saw 3 MMEs and the MME there." },
+    { kind = "paragraph", text = "We use 𝑠 Mean Error (SME) here. We count per SME there." },
+    { kind = "paragraph", text = "We use q Mean Error (QME) here. We saw 3 QME there." },
+]
+expected = [
+    "We use m Mean Error, abbreviated as MME, here. We saw 3 𝑚 Mean Errors and the m Mean Error there.",
+    "We use s Mean Error, abbreviated as SME, here. We count per 𝑠 Mean Error there.",
+    "We use q Mean Error, abbreviated as QME, here. We saw 3 q Mean Error there.",
 ]

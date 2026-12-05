@@ -4,8 +4,10 @@
 
 import datetime
 import re
+import tomllib
 import unicodedata
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 from hypothesis import example, given
@@ -1068,3 +1070,28 @@ def test_every_real_date_reads_its_day_month_and_year(
 def read_in(text: str, language: str) -> str:
     document = make_document([(BlockKind.PARAGRAPH, text)], language)
     return spoken_text(apply_edits(document, STEP.find(document, StepContext(language))))
+
+
+def test_the_unit_questions_need_no_region_of_the_tag() -> None:
+    """The numbers step asks the units step's readings in "en" whatever the job's region (a
+    span, the times sign and whether the reading's first word is a plural), so a region's own
+    unit names must agree with the base ones on that plural check (#1495)."""
+    from sci2audio.textprep import numbers
+    from sci2audio.textprep.wordlists import units
+
+    listed = tomllib.loads(
+        (Path(numbers.__file__).parent / "data/en/units.toml").read_text(encoding="utf-8")
+    )
+    regions = sorted({region for unit in listed["unit"] for region in unit.get("region", {})})
+    assert regions == ["US"]  # a region added to the list is checked here too
+    base = units("en")
+    assert base is not None
+    for region in regions:
+        regional = units(f"en-{region}")
+        assert regional is not None
+        for own, theirs in zip(base.units, regional.units, strict=True):
+            for word, other in ((own.plural, theirs.plural), (own.singular, theirs.singular)):
+                assert numbers._plural(word.split()[0]) == numbers._plural(other.split()[0]), (
+                    word,
+                    other,
+                )
