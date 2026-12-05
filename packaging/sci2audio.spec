@@ -50,6 +50,38 @@ binaries.append((str(FFMPEG), "ffmpeg"))
 datas.append((str(LICENSES), "licenses"))
 
 
+# The types the macOS app is an "Open with" choice for (#1728), by their names in the Finder.
+# Markdown as plain text: claimed by its own type the app became the default for .md files
+# where an editor claims them as plain text (Launch Services prefers the closer type).
+OPENED_TYPES = {
+    "PDF document": "com.adobe.pdf",
+    "EPUB book": "org.idpf.epub-container",
+    "Text or Markdown": "public.plain-text",
+}
+# Markdown's type, imported, so that a .md file is plain text where macOS does not declare
+# the type itself; a macOS that does keeps its own declaration
+MARKDOWN = {
+    "UTTypeIdentifier": "net.daringfireball.markdown",
+    "UTTypeDescription": "Markdown text",
+    "UTTypeConformsTo": ["public.plain-text"],
+    "UTTypeTagSpecification": {
+        "public.filename-extension": ["md", "markdown"],
+        "public.mime-type": ["text/markdown"],
+    },
+}
+
+
+def document_type(name, kind):
+    """One type in CFBundleDocumentTypes: the app reads such a file and is never the default
+    app for it."""
+    return {
+        "CFBundleTypeName": name,
+        "CFBundleTypeRole": "Viewer",
+        "LSHandlerRank": "Alternate",
+        "LSItemContentTypes": [kind],
+    }
+
+
 def without_imageio_ffmpeg(toc):
     """imageio-ffmpeg's own FFmpeg is a GPL build with ~70 libraries whose source the
     installers could not offer (D-798): it never goes into the bundle."""
@@ -165,5 +197,12 @@ if sys.platform == "darwin":
             "LSMinimumSystemVersion": "14.0",  # torch and onnxruntime wheels: macosx_14_0_arm64
             "NSHighResolutionCapable": True,
             "LSApplicationCategoryType": "public.app-category.education",
+            # "Open with sci2audio" in the Finder (#1728): the file reaches the app as an
+            # Apple Event (sci2audio.web.apple_events); Alternate, so the default app for
+            # each type stays the person's choice
+            "CFBundleDocumentTypes": [
+                document_type(name, kind) for name, kind in OPENED_TYPES.items()
+            ],
+            "UTImportedTypeDeclarations": [MARKDOWN],
         },
     )

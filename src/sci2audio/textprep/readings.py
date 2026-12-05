@@ -547,8 +547,13 @@ _ROWS: dict[str, Row] = {
     "statistics": Row(
         # an accent dropped after a unit hides no sign (#1333)
         reads=(*_MARKS, Read(Unread.DROPPED_ACCENTS), _CLEAN_UP),
-        # a derivation is named in the text without hidden runs (#845)
-        sets={"derivation": (Read(Unread.HIDDEN_RUNS),)},
+        # a derivation is named in the text without hidden runs (#845); an abbreviation is
+        # read where the abbreviations step reads it, beside the accents the clean-up drops
+        # only once it has read the abbreviation (#1742)
+        sets={
+            "derivation": (Read(Unread.HIDDEN_RUNS),),
+            "abbreviations": (*_MARKS, _CLEAN_UP),
+        },
         # a reading cut by a hidden run is set aside whole where a link takes a piece (#567)
         views={"links": Read(Unread.LINKS, whole_tag=True)},
         # a German interval's bracket after a removed link (#101)
