@@ -864,6 +864,113 @@ def test_character_codes(code: int, hyphen: bool, text: str | None) -> None:
     assert _char_text(code, hyphen) == text
 
 
+PDF_BOX = tuple[float, float, float, float]  # left, top, right, bottom, y upwards
+HIGH_W, LOW_W = 0xD835, 0xDC64  # U+1D464 MATHEMATICAL ITALIC SMALL W in UTF-16
+PAGE_TOP = 800.0
+
+
+class _UnitsPage:
+    """A text page as PDFium gives it: UTF-16 code units, each at its own index, with the
+    loose box PDFium gives that index (None: no box)."""
+
+    def __init__(self, units: list[tuple[int, PDF_BOX | None]]) -> None:
+        self.units = units
+        self.raw = object()
+
+    def count_chars(self) -> int:
+        return len(self.units)
+
+
+def chars_of(
+    monkeypatch: pytest.MonkeyPatch, units: list[tuple[int, PDF_BOX | None]]
+) -> list[tuple[str, tuple[float, float, float, float]] | str]:
+    """What `_chars` yields for the units: (text, box from the top left) or a separator."""
+    page = _UnitsPage(units)
+
+    def loose_box(_handle: object, index: int, rect: ctypes.Structure) -> int:
+        box = page.units[index][1]
+        if box is None:
+            return 0
+        rect.left, rect.top, rect.right, rect.bottom = box  # type: ignore[attr-defined]
+        return 1
+
+    plain = {
+        "FPDFText_GetUnicode": lambda _h, i: page.units[i][0],
+        "FPDFText_IsHyphen": lambda _h, _i: 0,
+        "FPDFText_IsGenerated": lambda _h, _i: 0,
+        "FPDFText_HasUnicodeMapError": lambda _h, _i: 0,
+        "FPDFText_GetLooseCharBox": loose_box,
+        "FPDFText_GetFontInfo": lambda *_args: 0,  # no font name: no font program looked at
+        "FPDFText_GetFontSize": lambda _h, _i: 10.0,
+        "FPDFText_GetMatrix": lambda *_args: 0,
+        "FPDFText_GetFontWeight": lambda _h, _i: 400,
+        "FPDFText_GetCharAngle": lambda _h, _i: 0.0,
+        "FPDFText_GetCharOrigin": lambda *_args: 0,
+    }
+    for name, function in plain.items():
+        monkeypatch.setattr(pdf.raw, name, function)
+    frame = pdf._Frame(0.0, PAGE_TOP, 600.0, PAGE_TOP)
+    return [
+        item if isinstance(item, str) else (item.text, item.box)
+        for item in pdf._chars(page, frame, pdf._Sourceless())  # type: ignore[arg-type]
+    ]
+
+
+def shown(box: PDF_BOX) -> tuple[float, float, float, float]:
+    """The PDF box as `_Char.box` holds it: from the top left, y downwards."""
+    left, top, right, bottom = box
+    return left, PAGE_TOP - top, right, PAGE_TOP - bottom
+
+
+def test_a_character_outside_the_bmp_is_one_character_over_both_boxes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """PDFium gives a character above U+FFFF as a high and a low surrogate at two indices
+    (unicode-math's maths letters); it is the one character they make, over the union of
+    their boxes, and the characters around it are read as before (#1764)."""
+    a, b = (100.0, 710.0, 105.0, 700.0), (120.0, 710.0, 125.0, 700.0)
+    high, low = (106.0, 712.0, 112.0, 699.0), (107.0, 711.0, 113.0, 698.0)
+    units = [(ord("a"), a), (HIGH_W, high), (LOW_W, low), (ord("b"), b)]
+    assert chars_of(monkeypatch, units) == [
+        ("a", shown(a)),
+        ("\N{MATHEMATICAL ITALIC SMALL W}", shown((106.0, 712.0, 113.0, 698.0))),
+        ("b", shown(b)),
+    ]
+
+
+def test_a_pair_whose_second_index_has_no_box_takes_the_first_s(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    high = (106.0, 712.0, 112.0, 699.0)
+    units = [(HIGH_W, high), (LOW_W, None)]
+    assert chars_of(monkeypatch, units) == [("\N{MATHEMATICAL ITALIC SMALL W}", shown(high))]
+
+
+def test_a_pair_whose_first_index_has_no_box_takes_the_second_s(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The ruling of #1764 names only the second index without a box; the character is
+    kept wherever one of its indices has a box (docs/decisions/2026-12-05-1764.md)."""
+    low = (107.0, 711.0, 113.0, 698.0)
+    units = [(HIGH_W, None), (LOW_W, low)]
+    assert chars_of(monkeypatch, units) == [("\N{MATHEMATICAL ITALIC SMALL W}", shown(low))]
+
+
+@pytest.mark.parametrize(
+    "codes",
+    [
+        pytest.param([HIGH_W, ord("b")], id="high-before-a-letter"),
+        pytest.param([HIGH_W, HIGH_W, ord("b")], id="high-before-a-high-before-a-letter"),
+        pytest.param([LOW_W, ord("b")], id="low-alone"),
+        pytest.param([ord("b"), HIGH_W], id="high-at-the-page-end"),
+    ],
+)
+def test_a_lone_surrogate_stays_a_space(monkeypatch: pytest.MonkeyPatch, codes: list[int]) -> None:
+    box = (120.0, 710.0, 125.0, 700.0)
+    expected = [("b", shown(box)) if code == ord("b") else _SPACE for code in codes]
+    assert chars_of(monkeypatch, [(code, box) for code in codes]) == expected
+
+
 @pytest.mark.parametrize(
     ("font", "weight", "flags", "bold", "italic"),
     [
