@@ -2322,8 +2322,10 @@ _SEARCHED = [
     ("de", "characters", "Es gilt (v.(Maier, 2019); hier.", "Es gilt (v.; hier."),
     # _abbreviation_before 11
     ("de", "", "Es gilt (g.(Shaw, 2019); hier.", "Es gilt (g.; hier."),
-    # _only_links_before 7, _only_links_before 10
-    ("de", "links", "(siehe https://x.org)(Müller, 2019) e", "(siehe https://x.org)e"),
+    # _only_links_before 7, _only_links_before 10; with the links read, the bracket before
+    # is no sentence of links only, so the citation takes no space after it (#1493)
+    ("de", "", "(siehe https://x.org)(Müller, 2019) e", "(siehe https://x.org)e"),
+    ("de", "links", "(siehe https://x.org)(Müller, 2019) e", "(siehe https://x.org) e"),
     # _Cuts.read 1
     ("de", "", "(18026)https://y.org (Stein, 2019) n", "https://y.org n"),
     # _Cuts.read 6

@@ -995,13 +995,13 @@ expected = [
 id = "de-footnote-mark-before-a-removed-link-and-a-citation"
 audit = 0
 issue = 341
-goal = "A mark before a link the links step removes loses no full stop: the citations step asks whether only links stand around a citation of the text as the links step reads it, with the mark. The citation is judged without the mark, so after 'Siehe' it is read, as 'Siehe [3].' is (#341)."
+goal = "A mark never changes what counts as a sentence of nothing but links: the links step reads past the marks, as the citations step does, so 'Siehe¹ https://example.org/a [3].' goes whole, as without the mark, and the note is introduced after the block (#1492, replacing the 'Siehe Quelle 3.' of #341)."
 language = "de"
 blocks = [
     { kind = "paragraph", runs = ["Siehe", { sup = "1" }, " https://example.org/a [3]. Dann mehr."] },
     { kind = "footnote", text = "1 Eine Anmerkung.", label = "1" },
 ]
-expected = ["Siehe Quelle 3.", "Fußnote 1. Eine Anmerkung.", "Dann mehr."]
+expected = ["Dann mehr.", "Fußnote 1. Eine Anmerkung."]
 
 [[case]]
 id = "de-footnote-mark-in-z-b-and-before-a-citation"
@@ -6332,6 +6332,112 @@ expected = [
     "Es gab 1500 pro Jahr und seit 1125 pro Sekunde mehr.",
 ]
 
+[[case]]
+id = "de-footnote-mark-inside-a-ki-interval"
+audit = 0
+issue = 1493
+goal = "A footnote mark inside a confidence interval's bracket is a mark wherever it stands, after a bound, after the separator or before the closing bracket: 'KI [1¹; 2]' reads 'Konfidenzintervall 1 bis 2' and its note is introduced after the sentence, on both runs (D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Groß (95 % KI [1", { sup = "1" }, "; 2]). Es hielt."] },
+    { kind = "footnote", text = "1 Eine erste Anmerkung.", label = "1" },
+    { kind = "paragraph", runs = ["Groß (95 % KI [1; 2", { sup = "2" }, "]). Es hielt."] },
+    { kind = "footnote", text = "2 Eine zweite Anmerkung.", label = "2" },
+    { kind = "paragraph", runs = ["Groß (95 % KI [1;", { sup = "3" }, " 2]). Es hielt."] },
+    { kind = "footnote", text = "3 Eine dritte Anmerkung.", label = "3" },
+    { kind = "paragraph", runs = ["Groß (95 % KI [1,2", { sup = "4" }, "; 3,4]). Es hielt."] },
+    { kind = "footnote", text = "4 Eine vierte Anmerkung.", label = "4" },
+]
+expected = [
+    "Groß (95 Prozent Konfidenzintervall 1 bis 2).",
+    "Fußnote 1. Eine erste Anmerkung.",
+    "Es hielt.",
+    "Groß (95 Prozent Konfidenzintervall 1 bis 2).",
+    "Fußnote 2. Eine zweite Anmerkung.",
+    "Es hielt.",
+    "Groß (95 Prozent Konfidenzintervall 1 bis 2).",
+    "Fußnote 3. Eine dritte Anmerkung.",
+    "Es hielt.",
+    "Groß (95 Prozent Konfidenzintervall 1 Komma 2 bis 3 Komma 4).",
+    "Fußnote 4. Eine vierte Anmerkung.",
+    "Es hielt.",
+]
+
+[[case]]
+id = "de-footnote-mark-after-a-citation-before-a-link-only-sentence"
+audit = 0
+issue = 1493
+goal = "A mark after a citation's full stop keeps no piece of the link-only sentence after it: 'Fertig. (Müller, 2019).¹ https://example.org/a. Dann.' reads 'Fertig. Dann.' with the note introduced, as without the mark, on both runs (#1492, D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Fertig. (Müller, 2019).", { sup = "1" }, " https://example.org/a. Dann."] },
+    { kind = "footnote", text = "1 Eine Anmerkung.", label = "1" },
+    { kind = "paragraph", text = "Fertig. (Müller, 2019). https://example.org/a. Dann." },
+]
+expected = [
+    "Fertig. Dann.",
+    "Fußnote 1. Eine Anmerkung.",
+    "Fertig. Dann.",
+]
+
+[[case]]
+id = "de-citation-after-a-link-read-with-links-off"
+audit = 0
+issue = 1493
+goal = "With the Links category off a link is read, so a citation after it is an aside in a sentence that goes on: it goes without the sentence's full stop, with or without a footnote mark: 'Siehe https://example.org/a [3]. Dann mehr.' reads 'Siehe https://example.org/a. Dann mehr.' on both runs (D-577)."
+language = "de"
+switched_off = ["links"]
+blocks = [
+    { kind = "paragraph", text = "Siehe https://example.org/a [3]. Dann mehr." },
+    { kind = "paragraph", runs = ["Siehe https://example.org/a [3].", { sup = "1" }, " Dann mehr."] },
+    { kind = "footnote", text = "1 Eine erste Anmerkung.", label = "1" },
+    { kind = "paragraph", runs = ["Siehe", { sup = "2" }, " https://example.org/a [3]. Dann mehr."] },
+    { kind = "footnote", text = "2 Eine zweite Anmerkung.", label = "2" },
+    { kind = "paragraph", text = "Online: https://example.org/a (Müller, 2019). Dann mehr." },
+    { kind = "paragraph", text = "Siehe https://example.org/a (Müller, 2019). Dann mehr." },
+]
+expected = [
+    "Siehe https://example.org/a. Dann mehr.",
+    "Siehe https://example.org/a.",
+    "Fußnote 1. Eine erste Anmerkung.",
+    "Dann mehr.",
+    "Siehe https://example.org/a.",
+    "Fußnote 2. Eine zweite Anmerkung.",
+    "Dann mehr.",
+    "Online: https://example.org/a. Dann mehr.",
+    "Siehe https://example.org/a. Dann mehr.",
+]
+
+[[case]]
+id = "de-citation-after-a-labelled-link"
+audit = 0
+issue = 1493
+goal = "A citation after a link whose label the links step removes ('Online:', 'Code:') ends a sentence of nothing but the link: the citation takes the sentence's full stop, so no stray '.' is left: 'Online: https://example.org/a (Müller, 2019). Dann mehr.' reads 'Dann mehr.' (D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Online: https://example.org/a (Müller, 2019). Dann mehr." },
+    { kind = "paragraph", text = "Code: https://example.org/a [3]. Dann mehr." },
+]
+expected = [
+    "Dann mehr.",
+    "Dann mehr.",
+]
+
+[[case]]
+id = "de-citation-before-a-link-at-a-block-end"
+audit = 0
+issue = 1493
+goal = "A citation that starts a sentence holding nothing but it and a link is no subject: 'Fertig. (Müller, 2019) https://example.org/a' reads 'Fertig.', with no name of the citation left (D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Fertig. (Müller, 2019) https://example.org/a" },
+    { kind = "paragraph", text = "Fertig. (Müller, 2019) https://example.org/a. Dann." },
+]
+expected = [
+    "Fertig.",
+    "Fertig. Dann.",
+]
+
 # ---- #1890 a German ordinal with a thousands point after a date without its year -------------
 
 [[case]]
@@ -6356,3 +6462,41 @@ expected = [
     "Es war am 3.4. 1234 Mal so.",
     "Es war am 3.4. 3. Mai so.",
 ]
+
+# ---- #1892 a German count before a unit symbol the units step leaves as printed -------------
+
+[[case]]
+id = "de-numbers-a-count-before-a-unit-symbol-left-as-printed"
+audit = 0
+issue = 1892
+goal = "Eine Zahl von 1100 bis 1999 direkt vor einem Einheitenzeichen bleibt eine Anzahl wie gedruckt, auf beiden Läufen, auch wo der Einheitenschritt das Zeichen nicht liest ('1234 t', '1234 a', '1234 kB'): '5 m^2 und 1234 t' ist '5 Quadratmeter und 1234 t', nicht '12 hundert 34 t' auf einem zweiten Lauf; vor einem Wort bleibt das Jahr ('1234 tat')."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es waren 5 m^2 und 1234 t." },
+    { kind = "paragraph", text = "m^2 t 1234 t" },
+    { kind = "paragraph", text = "Es wog 1234 t, seit 1234 t mehr." },
+    { kind = "paragraph", text = "Die Halbwertszeit ist 1234 a und die Datei 1234 kB groß." },
+    { kind = "paragraph", text = "Es waren 5 m^2 und 1234 kg." },
+    { kind = "paragraph", text = "Erst 1234 tat er es." },
+]
+expected = [
+    "Es waren 5 Quadratmeter und 1234 t.",
+    "m Quadrat t 1234 t",
+    "Es wog 1234 t, seit 1234 t mehr.",
+    "Die Halbwertszeit ist 1234 a und die Datei 1234 kB groß.",
+    "Es waren 5 Quadratmeter und 1234 Kilogramm.",
+    "Erst 12 hundert 34 tat er es.",
+]
+
+[[case]]
+id = "de-footnote-mark-before-a-removed-link-and-an-author-year-citation"
+audit = 0
+issue = 1492
+goal = "Ein Fußnotenzeichen ändert nie, was als Satz nur aus Links zählt: 'Siehe¹ auch https://… (Jones, 2020).' geht ganz, wie ohne das Zeichen, und die Anmerkung folgt nach dem Absatz, auf beiden Läufen (#1492; der deutsche Zwilling der zweiten Zeile des englischen Falls)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Siehe", { sup = "1" }, " auch https://example.org/a (Jones, 2020). Dann mehr."] },
+    { kind = "footnote", text = "1 Eine Anmerkung.", label = "1" },
+    { kind = "paragraph", runs = ["Siehe auch https://example.org/a (Jones, 2020). Dann mehr."] },
+]
+expected = ["Dann mehr.", "Fußnote 1. Eine Anmerkung.", "Dann mehr."]
