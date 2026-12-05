@@ -10,7 +10,8 @@ the `installer` group (`uv sync --locked --no-dev --extra window --extra ai --gr
 what it holds is what the installer carries, the AI chooser's client library included (#1677).
 
 Steps: the licences folder (the bundle's `licenses/`; fails on a refused licence, as CI's
-licences job does), PyInstaller (packaging/sci2audio.spec), a check of the frozen folder,
+licences job does), PyInstaller (packaging/sci2audio.spec), a check of the frozen folder
+(and of each program's archive: the system keychain's backend, #1689),
 then the system's installer: a .dmg with the ad-hoc signed sci2audio.app (macOS), a per-user
 setup.exe from Inno Setup (Windows) or, on Linux, an AppImage and a .deb and an .rpm of the
 same frozen folder, made by nFPM (#643). Prints each file and its SHA-256.
@@ -152,6 +153,28 @@ def licences(dest: Path, ffmpeg: Path, version: str, system: str) -> None:
     )  # fmt: skip
 
 
+# The system keychain that holds the key stored in Settings (#1689, app/keystore.py):
+# keyring's backend, which keyring loads by name inside a function, and what it reaches the
+# keychain through. Python files, so inside each program's archive, not in the folder.
+KEYCHAIN_MODULES = {
+    "macos": ("keyring.backends.macOS", "keyring.backends.macOS.api"),
+    "windows": ("keyring.backends.Windows", "win32ctypes.pywin32.win32cred"),
+    "linux": ("keyring.backends.SecretService", "secretstorage", "jeepney"),
+}
+
+
+def frozen_modules(program: Path) -> set[str]:
+    """The Python modules in a frozen program's archive (PyInstaller's PYZ inside it)."""
+    from PyInstaller.archive.readers import PKG_ITEM_PYZ, CArchiveReader
+
+    archive = CArchiveReader(str(program))
+    modules: set[str] = set()
+    for name, entry in archive.toc.items():
+        if entry[-1] == PKG_ITEM_PYZ:
+            modules.update(archive.open_embedded_archive(name).toc)
+    return modules
+
+
 def check_bundle(folder: Path, system: str) -> list[str]:
     """What is wrong with the frozen folder (`dist/sci2audio`): empty when it is right."""
     internal = folder / "_internal" if (folder / "_internal").is_dir() else folder
@@ -171,6 +194,18 @@ def check_bundle(folder: Path, system: str) -> list[str]:
     for program in ("sci2audio", "sci2audio-app"):
         if not (folder / f"{program}{suffix}").is_file():
             problems.append(f"{program}{suffix} is missing")
+            continue
+        try:
+            held = frozen_modules(folder / f"{program}{suffix}")
+        except Exception:
+            problems.append(f"{program}{suffix} has no archive PyInstaller could read (#1689)")
+            continue
+        lacking = [name for name in KEYCHAIN_MODULES[system] if name not in held]
+        if lacking:
+            problems.append(
+                f"{program}{suffix} lacks the system keychain's backend: "
+                f"{', '.join(lacking)} (#1689)"
+            )
     # the client library's Python files are inside the program's archive; the compiled
     # module of its JSON reader is the one file of it that the folder shows (#1677)
     jiter = internal / "jiter"

@@ -6,9 +6,10 @@ person who turned the chooser on, gave a key and set a spending limit; every tes
 a stand-in.
 
 What a request may depend on is fixed here, not left to the surroundings: the key comes
-from the mapping handed in, the address is `HOST`, and the client library is told to take
-no proxy, no other address and no other credential from the environment, to follow no
-redirect and to record no telemetry, so the privacy page can name one host and be right.
+from the mapping handed in, else from the key store handed in (#1689), the address is
+`HOST`, and the client library is told to take no proxy, no other address and no other
+credential from the environment, to follow no redirect and to record no telemetry, so the
+privacy page can name one host and be right.
 
 The client library is the optional extra `ai`. It is imported inside the functions that
 need it, so sci2audio starts and runs without it; then the source is not available and
@@ -28,6 +29,7 @@ from typing import Any
 from sci2audio.app import prompt
 from sci2audio.app.chooser import DeciderSource, Question, Reply
 from sci2audio.app.cost import Usage, max_tokens
+from sci2audio.app.keystore import KeyStore
 
 HOST = "api.anthropic.com"
 KEY_VARIABLE = "ANTHROPIC_API_KEY"
@@ -43,21 +45,38 @@ _CUT_OFF = "max_tokens"
 _ENDED = "end_turn"
 
 
-def claude_source(environ: Mapping[str, str]) -> DeciderSource:
+def claude_source(environ: Mapping[str, str], keys: KeyStore | None = None) -> DeciderSource:
     """The source of Claude deciders for the key in `environ`, the process's environment
-    at the entry points. It is available when a key is set and the client library is
-    installed."""
-    key = environ.get(KEY_VARIABLE, "").strip()
+    at the entry points, else the key stored in `keys`, the system keychain (#1689). It is
+    available when a key is set and the client library is installed.
+
+    The key is looked up on every call, so a key stored in Settings works without a restart;
+    the store is looked in only when the variable holds no key. A store that fails is no
+    key, and nothing of its error is kept."""
+
+    def variable() -> str:
+        return environ.get(KEY_VARIABLE, "").strip()
+
+    def key() -> str:
+        given = variable()
+        if given or keys is None:
+            return given
+        try:
+            return keys.get().strip()
+        except Exception:
+            return ""
 
     def make(model: str) -> ClaudeDecider:
-        return ClaudeDecider(model, key)
+        return ClaudeDecider(model, key())
 
     def missing() -> str:
-        if not key:
+        if not key():
             return "key"
         return "" if _library_loads() else "library"
 
-    return DeciderSource(make, lambda: not missing(), HOST, missing)
+    return DeciderSource(
+        make, lambda: not missing(), HOST, missing, in_environment=lambda: bool(variable())
+    )
 
 
 def _library_loads() -> bool:

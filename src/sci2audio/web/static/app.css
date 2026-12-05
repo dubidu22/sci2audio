@@ -203,7 +203,7 @@ button[disabled], button[aria-disabled="true"] { opacity: .5; cursor: not-allowe
 label { font-weight: 700; font-size: 14px; }
 .choices label, label.check { font-weight: 400; font-size: 15px; }
 .hint { color: var(--pencil); font-size: 13.5px; }
-input:not([type]), input[type="text"], input[type="number"], input[type="file"], select, textarea {
+input:not([type]), input[type="text"], input[type="password"], input[type="number"], input[type="file"], select, textarea {
   font: inherit; color: var(--ink); background: var(--paper);
   min-height: 38px; padding: 7px 10px; border: 1px solid var(--rule-strong); border-radius: var(--r);
   max-width: 100%;
@@ -582,6 +582,8 @@ button.speed { min-height: 34px; padding: 4px 10px; font-weight: 700; font-varia
 .setting-switch label { font-size: 15px; }
 .setting-switch .hint { display: block; margin: 2px 0 0; }
 .setting-switch .ai-model { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 0; }
+.ai-key > p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 0; }
+input#settings-ai-key { width: 24rem; }
 #ai-status { margin: 8px 0 0; }
 #ai-warning-region:empty { display: none; }
 .step #ai-cost { margin-top: 18px; }

@@ -19,6 +19,7 @@ from playwright.sync_api import FilePayload, Page, expect
 
 from conftest import Hold, Live, at_rest, check_axe, settled
 from sci2audio.app import JobSettings, load_settings, save_settings
+from sci2audio.app.claude import claude_source
 from sci2audio.app.cost import CHEAPER_MODEL, DEFAULT_MODEL, PRICES_DATE
 from sci2audio.web.i18n import COOKIE
 
@@ -363,3 +364,71 @@ def test_prepare_lists_what_was_decided_and_listen_shows_it_as_read(
     expect(page.locator("s.cut")).to_have_count(0)  # the rules alone would cut both
     expect(page.locator("main")).to_contain_text("We met again (Summer, 2019) at the lake.")
     assert len(live.ai_calls) == asked  # the pages asked nothing
+
+
+STORED = "sk-ant-test-3141592653-typed-into-settings"  # made up: no key of anyone
+
+
+def test_a_key_is_stored_in_the_keychain_and_removed_from_settings(
+    signed_in: Page, live: Live
+) -> None:
+    """The key's field (#1689): drawn hidden while the switch is off, and nothing looks in
+    the store; shown when the switch is turned on; storing and removing change the status
+    line; the key is never on the page."""
+    page = signed_in
+    keys = live.keys
+    live.state.decider = claude_source({}, keys)  # the real source, on an empty environment
+    page.goto(live.url + "/settings")
+    at_rest(page)
+    form = page.locator("#ai-key")
+    expect(form).to_be_hidden()
+    assert keys.calls == []
+
+    switch = page.get_by_role("switch", name=SWITCH)
+    with page.expect_response(
+        lambda r: r.url.endswith("/api/v1/ai/key") and r.request.method == "GET"
+    ):
+        switch.check()
+    expect(form).to_be_visible()
+    status = page.locator("#ai-status")
+    expect(status).to_contain_text(
+        "No key was found in ANTHROPIC_API_KEY or in the system keychain."
+    )
+    field = page.get_by_label("Anthropic API key")
+    expect(field).to_have_attribute("type", "password")
+    expect(field).to_have_value("")
+    remove = page.get_by_role("button", name="Remove the stored key")
+    expect(remove).to_be_hidden()
+    check_axe(page, "settings, the key's field")
+
+    field.fill(STORED)
+    page.get_by_role("button", name="Store the key").click()
+    expect(page.locator("#message")).to_have_text("The key is stored in the system keychain.")
+    expect(status).to_have_text("The key stored in the system keychain is used.")
+    expect(field).to_have_value("")
+    expect(remove).to_be_visible()
+    assert keys.key == STORED
+    assert keys.calls.count("put") == 1
+    assert STORED not in page.content()
+
+    page.reload()
+    expect(page.locator("#ai-status")).to_have_text(
+        "The key stored in the system keychain is used."
+    )
+    expect(page.get_by_label("Anthropic API key")).to_have_value("")
+    assert STORED not in page.content()
+
+    page.get_by_role("button", name="Remove the stored key").click()
+    expect(page.locator("#message")).to_have_text(
+        "The stored key is removed from the system keychain."
+    )
+    expect(page.locator("#ai-status")).to_contain_text("No key was found in ANTHROPIC_API_KEY")
+    expect(page.get_by_role("button", name="Remove the stored key")).to_be_hidden()
+    assert keys.key == ""
+
+    with page.expect_response(
+        lambda r: r.url.endswith("/api/v1/ai/key") and r.request.method == "GET"
+    ):
+        page.get_by_role("switch", name=SWITCH).uncheck()
+    expect(page.locator("#ai-key")).to_be_hidden()
+    expect(page.locator("#ai-status")).to_contain_text("No key was found in ANTHROPIC_API_KEY.")

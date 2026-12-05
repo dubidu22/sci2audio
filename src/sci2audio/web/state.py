@@ -24,6 +24,7 @@ from sci2audio.app import JobRunner, JobSettings, VoiceSource, kokoro_voice, loa
 from sci2audio.app.audiobook import FileMemory
 from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.files import real_folder
+from sci2audio.app.keystore import KeyStore
 from sci2audio.app.projects import Moved, mark_project_caches, migrate_all
 from sci2audio.app.updates import STATE_NAME, UpdateCheck
 from sci2audio.output import BookKind, Ffmpeg
@@ -112,6 +113,15 @@ class SaveDialog(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class KeyPlaces:
+    """Where the AI chooser's key is (#1689)."""
+
+    variable: bool  # in ANTHROPIC_API_KEY, which comes first
+    stored: bool  # in the system keychain, stored in Settings
+    usable: bool  # this computer has a keychain sci2audio can store a key in
+
+
 @dataclass
 class ServerState:
     config: ServerConfig
@@ -121,6 +131,8 @@ class ServerState:
     voice: Callable[[Path], VoiceSource] = kokoro_voice
     # where the AI chooser's deciders come from (#1645, ADR 0002); None asks no model
     decider: DeciderSource | None = None
+    # where Settings stores the key: the system keychain (#1689); None: no keychain
+    keys: KeyStore | None = None
     store: DocumentStore = field(init=False)
     board: JobBoard = field(init=False)
     kept: KeptVoice = field(init=False)  # one engine for previews and audio jobs (D-250)
@@ -250,19 +262,43 @@ class ServerState:
             on_failure=self.kept.dispose,
         )
 
-    def ai_lacks(self) -> str:
+    def ai_lacks(self, *, keychain: bool) -> str:
         """What this server lacks to ask a model (#1645): "key", "library" or "" for
         nothing. A server without a source, and a source that fails, lack the key: the
-        jobs take them so too."""
+        jobs take them so too. Without `keychain` (the chooser is off) only the environment
+        is looked in, so no keychain is opened and no system dialog shows (#1689)."""
         source = self.decider
         if source is None:
             return "key"
         try:
+            if not keychain and source.in_environment is not None and not source.in_environment():
+                return "key"
             if source.available():
                 return ""
             return (source.missing() if source.missing is not None else "") or "key"
         except Exception:
             return "key"
+
+    def ai_key(self) -> KeyPlaces:
+        """Where a key is, for Settings with the chooser on (#1689): this opens the system
+        keychain. A store that fails holds no key and is not usable; its words are dropped."""
+        source = self.decider
+        try:
+            variable = bool(source and source.in_environment and source.in_environment())
+        except Exception:
+            variable = False
+        keys = self.keys
+        if keys is None:
+            return KeyPlaces(variable, stored=False, usable=False)
+        try:
+            stored = bool(keys.get())
+        except Exception:
+            stored = False
+        try:
+            usable = keys.usable()
+        except Exception:
+            usable = False
+        return KeyPlaces(variable, stored, usable)
 
     def running_audio(self, document_id: str) -> JobRecord | None:
         """The audio job running for this document, if one is."""
