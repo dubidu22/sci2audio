@@ -7811,3 +7811,21 @@ expected = [
     "00X/here",
     "5 cubic metres/day",
 ]
+
+[[case]]
+id = "a-comparison-before-a-link-the-links-step-removes"
+audit = 0
+issue = 1382
+goal = "A comparison sign read as words is not set aside because the links step, removing the link after it, takes the line break or space the reading touches: 'values < ⏎www.x.org/a and more' and 'values < www.x.org/a and more' read 'values less than and more' on both runs, as a second run reads them once the link is gone, not 'values < and more' on the first. A '<' before a number or a variable keeps its reading (#1382)."
+blocks = [
+    { kind = "paragraph", text = "values < \nwww.x.org/a and more" },
+    { kind = "paragraph", text = "values < www.x.org/a and more" },
+    { kind = "paragraph", text = "values < \n3 and more" },
+    { kind = "paragraph", text = "values < x and more" },
+]
+expected = [
+    "values less than and more",
+    "values less than and more",
+    "values less than 3 and more",
+    "values less than x and more",
+]
