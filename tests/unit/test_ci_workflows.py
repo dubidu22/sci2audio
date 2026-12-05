@@ -739,13 +739,8 @@ def test_the_shard_collects_tests_with_golden_files(tmp_path: Path) -> None:
     assert all(test.startswith(f"{golden}::") for test in tests)
 
 
-@pytest.mark.quarantined(
-    issue=1790,
-    reason="the collection error now and then lacks the broken file's name",
-    platform="win32",
-)
 def test_a_collection_that_fails_prints_what_pytest_said(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A test file that fails to import fails the shard step with pytest's own words (the
     file and the error), not only a CalledProcessError (#1256).
@@ -759,6 +754,11 @@ def test_a_collection_that_fails_prints_what_pytest_said(
     checkout.mkdir()
     broken = checkout / "test_zz_broken.py"
     broken.write_text("def test_x(:\n    pass\n", encoding="utf-8")
+    # From the checkout, as CI runs the shard step: from the repository, on Windows
+    # (repository on D:, temporary folder on C:) pytest would root at the repository and
+    # collect every folder of C: down to the file, the temporary folder other processes
+    # change all the time included (#1790).
+    monkeypatch.chdir(checkout)
     with pytest.raises(SystemExit) as stopped:
         shard_script().collect_only(["-m", FAST, str(broken)])
     assert stopped.value.code != 0
