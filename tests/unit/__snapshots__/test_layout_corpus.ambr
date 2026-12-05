@@ -1450,7 +1450,7 @@
 # ---
 # name: test_golden_file[sci2audio-ieee-sample]
   '''
-  sci2audio-ieee-sample.pdf  language en  blocks 86
+  sci2audio-ieee-sample.pdf  language en  blocks 70
   page labels  - - -
   0  p1  paragraph  [p1-l1..p1-l2 (2)]  Hearing the Outline: Numbered Headings\nin Spoken Papers
   1  p1  paragraph  [p1-l3]  The sci2audio project
@@ -1461,111 +1461,95 @@
   6  p1  paragraph  [p1-l30..p1-l36 (7)]  What remains is the order of the words and the numbers\nprinted before the headings. A heading such as II. Method\nfollowed by A. Setup tells a reader at once that the setup\nbelongs to the method. A program that reads the paper aloud\nhas to find these numbers, decide which ones really number\na heading and pass the depth of each heading on to the audio\nfile, where it becomes a chapter mark.1
   7  p1  paragraph  [p1-l37..p1-l42 (6)]  Getting this wrong costs the listener more than it costs a\nreader. A reader who meets a stray heading in the middle of\na list sees at once that it is a list and reads on. A listener\nwho jumps to the next chapter and lands in the middle of a\nlist has lost the thread, and has to find the way back by ear,\none chapter at a time.
   8  p1  paragraph  [p1-l43..p1-l48 (6)]  This note looks at one numbering style in detail, the one\nused by many engineering conferences. Section II describes\nthe style and why it is easy to misread. Section III gives the\nrule a reading program can follow. Section IV works through\nan example, and Section V names what the rule cannot do.\nSection VI sums up.
-  9  p1  paragraph  [p1-l49..p1-l50 (2)]  1An audiobook player shows chapter marks as a list the listener can jump\nthrough, much like the bookmarks of a PDF viewer.
-  10  p1  paragraph  [p1-l51]  TABLE I
-  11  p1  paragraph  [p1-l52]  Heading Numbers in Three Common Styles
-  12  p1  paragraph  [p1-l53..p1-d1 (2)]  {p1-d1@5}  Style
-  13  p1  paragraph  [p1-l54]  Level 1
-  14  p1  paragraph  [p1-l55]  Level 2
-  15  p1  paragraph  [p1-l56]  Level 3
-  16  p1  paragraph  [p1-l57..p1-d2 (2)]  {p1-d2@4}  IEEE
-  17  p1  paragraph  [p1-l58]  IV.
-  18  p1  paragraph  [p1-l59]  B.
-  19  p1  paragraph  [p1-l60]  2)
-  20  p1  paragraph  [p1-l61]  Decimal
-  21  p1  paragraph  [p1-l62]  4
-  22  p1  paragraph  [p1-l63]  4.2
-  23  p1  paragraph  [p1-l64]  4.2.2
-  24  p1  paragraph  [p1-l65]  Unnumbered
-  25  p1  paragraph  [p1-l66]  bold
-  26  p1  paragraph  [p1-l67]  italic
-  27  p1  paragraph  [p1-l68..p1-d3 (2)]  {p1-d3@6}  run-in
-  28  p1  heading (II)  [p1-l69]  II. Background
-  29  p1  heading (A)  [p1-l70]  A. Three Levels of Numbers
-  30  p1  paragraph  [p1-l71..p1-l78 (8)]  In the IEEE style a section is numbered with a Roman\nnumeral and a full stop, as in III. Method. A subsection is\nnumbered with a capital letter and a full stop, and the letters\nstart again at A in each section. A part below a subsection is\nnumbered with an Arabic number and a closing parenthesis,\nand its title runs into the first line of its paragraph, ending in\na colon. The style guide of the society describes these levels\nand how they are set [1].
-  31  p1  paragraph  [p1-l79..p1-l82 (4)]  Table I compares this style with two others a reading\nprogram meets often. Each style marks the depth of a heading\nin its own way, and only the first one mixes three kinds of\nnumbers.
-  32  p1  heading (B)  [p1-l83]  B. Why the Numbers Are Easy to Misread
-  33  p1  paragraph  [p1-l84..p1-l90 (7)]  Roman numerals are written with ordinary capital letters.\nThe heading I. Introduction starts with the same letter as a\nsubsection that might be numbered I. under a section with\nmany parts. A list item numbered with a closing parenthesis\nlooks like a part heading as well. A program that reads every\ncapital letter with a full stop as a heading number will cut\nthe paper into far too many pieces.
-  34  p1  paragraph  [p1-l91..p1-l98 (8)]  The style also sets its headings in small capitals or in italics\nrather than in a larger size. A rule that looks only for large\ntype finds none of them, so the numbers have to carry most\nof the weight. Small capitals bring a problem of their own: a\nprogram that copies the text off the page may see the small\nletters as capitals, and a heading such as Results may come\nout as a word in capitals that a voice spells out letter by\nletter.
-  35  p1  heading (C)  [p1-l99]  C. Headings in Other Formats
-  36  p1  paragraph  [p1-l100..p2-l6 (10)]  Not every paper comes as a printed page. An electronic\nbook marks its headings in its markup, and a plain text note\nmarks them with signs at the start of a line. In both cases\nthe depth of a heading is written down in the file itself, and\na reading program needs no guessing to find it. The printed\npage is the hard case, because the depth is shown only by\nthe type and by the numbers, and a reading program has to\nwork it out again from what it sees. Where the same paper\ncomes in more than one of these formats, a reading program\ncan use the easier one as a check on the harder one.
-  37  p2  heading (III)  [p2-l7]  III. Method
-  38  p2  heading (A)  [p2-l8]  A. Reading the Numbers in Order
-  39  p2  paragraph  [p2-l9..p2-l15 (7)]  The rule we describe reads the numbers in the order a\nlistener would hear them. A Roman numeral counts as a\nsection number only when the numerals of the whole paper\ncount up from one without a gap and without a repeat. A\ncapital letter with a full stop counts as a subsection number\ninside such a paper, unless it is the next Roman numeral in\nthe count.
-  40  p2  heading (1))  [p2-l16]  1) Section Numbers:
-  41  p2  paragraph  [p2-l16b..p2-l20 (5)]  The count is what makes a Roman\nnumeral safe to trust. A single I. could be a letter or a\nnumeral, but a run of numerals from one to six, each standing\nover its own stretch of text, is very unlikely to be anything\nbut the sections of the paper.
-  42  p2  heading (2))  [p2-l21]  2) Parts Below a Subsection:
-  43  p2  paragraph  [p2-l21b..p2-l26 (6)]  A number with a closing\nparenthesis counts as a heading only after a lettered\nsubsection in the same section, and only when it is set like\nthe other headings of its level. In front of the first letter of a\nsection it stays a list item, because the style never puts such\na part directly under a section.
-  44  p2  heading (3))  [p2-l27]  3) Headings That Run Into the Text:
-  45  p2  paragraph  [p2-l27b..p2-l31 (5)]  A part heading ends\nin a colon and runs into its paragraph. The rule takes the\nwords up to the colon as the heading and leaves the rest of\nthe line to the paragraph, so the listener hears the title of\nthe part, then a short pause, then the text.
-  46  p2  heading (B)  [p2-l32]  B. Telling Headings From Lists
-  47  p2  paragraph  [p2-l33..p2-l39 (7)]  Lists are the main source of mistakes. A list in this style\nmay number its items with Arabic numbers and a closing\nparenthesis, exactly like the parts below a subsection. The\nrule tells the two apart by what stands before them and by\nhow they are set. A part heading stands under a lettered\nsubsection and is set in italics like its neighbours; a list item\nstands anywhere and is set like the running text around it.
-  48  p2  paragraph  [p2-l40..p2-l44 (5)]  A second check looks at the text after the number. A part\nheading is short and ends in a colon, while a list item is often\na whole sentence. The rule does not rely on this check alone,\nbecause some authors write long part headings, but it settles\nthe cases in which the type gives no answer.
-  49  p2  heading (C)  [p2-l45]  C. Estimating the Listening Time
-  50  p2  paragraph  [p2-l46..p2-l49 (4)]  A listener likes to know how long a paper will take before\npressing play. If a paper has 𝑤 spoken words, a voice speaks\nat 𝑟 words per minute and each of ℎ headings is followed by\na pause of 𝑡pause minutes, the listening time in minutes is
-  51  p2  formula (1)  [p2-l50..p2-d1 (3)]  {p2-d1@23}  𝑇 = 𝑤 𝑟 + ℎ 𝑡pause. (1)
-  52  p2  paragraph  [p2-l52..p2-l56 (5)]  The pause matters more than one might think: it is the\nmoment in which the listener notices that a new part has\nbegun. A pause that is too short runs the heading into the\ntext, and one that is too long sounds like the end of the\nrecording.
-  53  p2  heading (IV)  [p2-l57]  IV. Results
-  54  p2  heading (A)  [p2-l58]  A. A Worked Example
-  55  p2  paragraph  [p2-l59..p2-l66 (8)]  Take a paper of six thousand spoken words with twenty\nheadings, read at one hundred and fifty words per minute\nwith a pause of one twentieth of a minute after each heading.\nBy (1) it takes forty minutes of speech and one minute of\npauses, so the whole paper lasts forty one minutes. The\npauses add less than three percent to the length, yet they\nmark every boundary the printed page marks with white\nspace.
-  56  p2  paragraph  [p2-l67..p2-l70 (4)]  A paper with many short parts changes the picture only\na little. With sixty headings instead of twenty, the pauses\nadd three minutes rather than one, and the listener gains a\nchapter mark for every part of the paper.
-  57  p2  heading (B)  [p2-l71]  B. What the Listener Hears
-  58  p2  paragraph  [p2-l72..p2-l77 (6)]  With the rule in place, the chapter list of the audio file\nrepeats the outline of the paper. The listener sees III. Method\nwith its three subsections below it, and the three parts of\nthe first subsection one step further in. Without the rule, the\nsame list would show every numbered list item as a chapter\nof its own, and the depth of the parts would be lost.
-  59  p2  heading (1))  [p2-l78]  1) Numerals Found:
-  60  p2  paragraph  [p2-l78b..p2-l81 (4)]  Every Roman numeral of the example\nis found, because the six sections count up from one without\na gap. The numeral is kept as printed, so the chapter list\nshows the same numbers the paper prints.
-  61  p2  heading (2))  [p2-l82]  2) Parts Found:
-  62  p2  paragraph  [p2-l82b..p2-l85 (4)]  The parts below the subsections are found\nas well, each one level deeper than its letter. A numbered\nlist inside a paragraph is left alone, because no lettered\nsubsection stands before it in its section.
-  63  p2  heading (C)  [p2-l86]  C. What the Listener Does Not Hear
-  64  p2  paragraph  [p2-l87..p2-l92 (6)]  The rule leaves out nothing that the page prints as text.\nThe running heads, the page numbers and the notes at the\nfoot of a page are handled by other steps of the reading\nprogram, which decide where a note is read and which lines\nare not read at all. The headings are only one part of the\nwork, but they are the part a listener uses to find the way.
-  65  p2  heading (V)  [p2-l93]  V. Discussion
-  66  p2  heading (A)  [p2-l94]  A. Limits of the Rule
-  67  p2  paragraph  [p2-l95..p2-l100 (6)]  The rule trusts the printed numbers. A paper that skips\na section number, or numbers its appendices with Roman\nnumerals of their own, breaks the count, and the rule then\nfalls back to reading the headings by their type alone. A paper\nwritten in two styles at once, such as a thesis that quotes a\nconference paper, may confuse it as well.
-  68  p3  heading (B)  [p3-l1]  B. Faithful Reading
-  69  p3  paragraph  [p3-l2..p3-l9 (8)]  A reading program should never rewrite what the author\nwrote. The rule changes no word of the paper: it only decides\nwhich lines are headings and how deep they sit. The words\nof each heading are spoken exactly as printed, numbers\nincluded, so a listener can still say Section IV to a colleague\nand be understood. Guidelines for accessible content ask for\nthe same thing in other words: the structure a reader sees\nmust be there for every reader [2].
-  70  p3  heading (C)  [p3-l10]  C. Further Work
-  71  p3  paragraph  [p3-l11..p3-l16 (6)]  Two questions remain open. The first is how a voice should\nspeak a Roman numeral: as a number, as letters, or as the\nword section followed by a number. The second is how long\nthe pause after a heading should be for a listener who knows\nthe paper well and only wants to find one part again. Both\nare questions for listeners rather than for the rule.
-  72  p3  heading (D)  [p3-l17]  D. Other Numbering Styles
-  73  p3  paragraph  [p3-l18..p3-l25 (8)]  Some engineering papers mix the styles of Table I. A\npaper may number its sections in Roman numerals but its\nsubsections in Arabic numbers, or leave the parts below its\nsubsections without any number at all. The rule handles the\nfirst case as long as the Roman count holds, because it reads\neach kind of number on its own. The second case gives the\nrule nothing to count, and the parts are found only when\nthey are set in a type of their own.
-  74  p3  paragraph  [p3-l26..p3-l33 (8)]  Theses and books bring a different difficulty. They are long,\nthey number their chapters again in each part, and they often\nput a table of contents in front that repeats every heading\nwith a page number. A listener does not want to hear that\ntable read aloud, since the chapter list of the audio file already\ndoes its job. Telling such a table apart from the text is a task\nfor another step of the program, and we leave it out of this\nnote.
-  75  p3  heading (E)  [p3-l34]  E. Testing the Rule
-  76  p3  paragraph  [p3-l35..p3-l44 (10)]  A rule like this one is easy to state and easy to get wrong.\nWe test it in two ways. Small pages made up for each case\ncheck every part of the rule on its own: a numeral that breaks\nthe count, a letter that looks like a numeral, a list in front of\nthe first letter of a section. A set of real papers then checks\nthat the parts work together on pages that nobody made up\nfor the test. This paper is meant to be one of them, which is\nwhy it uses every level of the style at least once and puts a\nfootnote, a table and an equation where a reading program\nhas to step around them.
-  77  p3  heading (VI)  [p3-l45]  VI. Conclusion
-  78  p3  paragraph  [p3-l46..p3-l52 (7)]  Numbered headings are the outline a listener hears. In the\nIEEE style the outline uses three kinds of numbers, and a\nreading program can keep all three apart by reading them\nin order and by checking what stands before each one. The\nresult is an audio file whose chapter list matches the paper,\nwhich is what a listener needs to find a part again. We hope\nthis sample helps to test exactly that [3].
-  79  p3  paragraph  [p3-l53..p3-l57 (5)]  The same care applies to every other part of a paper that\nthe page shows by its looks alone: the notes at the foot\nof a page, the captions over tables and the numbers beside\nequations. Each of them needs a rule of its own, and each\nrule needs real pages to be tested on.
-  80  p3  heading  [p3-l58]  Acknowledgment
-  81  p3  paragraph  [p3-l59..p3-l60 (2)]  This paper was written for the sci2audio test corpus. It\ndescribes no real study, and every number in it is an example.
-  82  p3  heading  [p3-l61]  References
-  83  p3  paragraph  [p3-l62..p3-l63 (2)]  [1] IEEE Periodicals, IEEE Editorial Style Manual for Authors. Piscataway,\nNJ, USA: IEEE, 2023.
-  84  p3  paragraph  [p3-l64..p3-l65 (2)]  [2] World Wide Web Consortium, “Web Content Accessibility Guidelines\n(WCAG) 2.1,” W3C Recommendation, Jun. 2018.
-  85  p3  paragraph  [p3-l66..p3-l68 (3)]  [3] The sci2audio project, “sci2audio: turning scientific texts into faithful\naudiobooks,” 2026. [Online]. Available: https://github.com/dubidu22/\nsci2audio
+  9  p1  footnote (1)  [p1-l49..p1-l50 (2)]  1An audiobook player shows chapter marks as a list the listener can jump\nthrough, much like the bookmarks of a PDF viewer.
+  10  p1  caption (TABLE I) -> 11  [p1-l51..p1-l52 (2)]  TABLE I\nHeading Numbers in Three Common Styles
+  11  p1  table  [p1-l53..p1-d3 (19)]  {p1-d1@29 p1-d2@44 p1-d3@94}  Style Level 1 Level 2 Level 3\nIEEE IV. B. 2)\nDecimal 4 4.2 4.2.2\nUnnumbered bold italic run-in
+  12  p1  heading (II)  [p1-l69]  II. Background
+  13  p1  heading (A)  [p1-l70]  A. Three Levels of Numbers
+  14  p1  paragraph  [p1-l71..p1-l78 (8)]  In the IEEE style a section is numbered with a Roman\nnumeral and a full stop, as in III. Method. A subsection is\nnumbered with a capital letter and a full stop, and the letters\nstart again at A in each section. A part below a subsection is\nnumbered with an Arabic number and a closing parenthesis,\nand its title runs into the first line of its paragraph, ending in\na colon. The style guide of the society describes these levels\nand how they are set [1].
+  15  p1  paragraph  [p1-l79..p1-l82 (4)]  Table I compares this style with two others a reading\nprogram meets often. Each style marks the depth of a heading\nin its own way, and only the first one mixes three kinds of\nnumbers.
+  16  p1  heading (B)  [p1-l83]  B. Why the Numbers Are Easy to Misread
+  17  p1  paragraph  [p1-l84..p1-l90 (7)]  Roman numerals are written with ordinary capital letters.\nThe heading I. Introduction starts with the same letter as a\nsubsection that might be numbered I. under a section with\nmany parts. A list item numbered with a closing parenthesis\nlooks like a part heading as well. A program that reads every\ncapital letter with a full stop as a heading number will cut\nthe paper into far too many pieces.
+  18  p1  paragraph  [p1-l91..p1-l98 (8)]  The style also sets its headings in small capitals or in italics\nrather than in a larger size. A rule that looks only for large\ntype finds none of them, so the numbers have to carry most\nof the weight. Small capitals bring a problem of their own: a\nprogram that copies the text off the page may see the small\nletters as capitals, and a heading such as Results may come\nout as a word in capitals that a voice spells out letter by\nletter.
+  19  p1  heading (C)  [p1-l99]  C. Headings in Other Formats
+  20  p1  paragraph  [p1-l100..p2-l6 (10)]  Not every paper comes as a printed page. An electronic\nbook marks its headings in its markup, and a plain text note\nmarks them with signs at the start of a line. In both cases\nthe depth of a heading is written down in the file itself, and\na reading program needs no guessing to find it. The printed\npage is the hard case, because the depth is shown only by\nthe type and by the numbers, and a reading program has to\nwork it out again from what it sees. Where the same paper\ncomes in more than one of these formats, a reading program\ncan use the easier one as a check on the harder one.
+  21  p2  heading (III)  [p2-l7]  III. Method
+  22  p2  heading (A)  [p2-l8]  A. Reading the Numbers in Order
+  23  p2  paragraph  [p2-l9..p2-l15 (7)]  The rule we describe reads the numbers in the order a\nlistener would hear them. A Roman numeral counts as a\nsection number only when the numerals of the whole paper\ncount up from one without a gap and without a repeat. A\ncapital letter with a full stop counts as a subsection number\ninside such a paper, unless it is the next Roman numeral in\nthe count.
+  24  p2  heading (1))  [p2-l16]  1) Section Numbers:
+  25  p2  paragraph  [p2-l16b..p2-l20 (5)]  The count is what makes a Roman\nnumeral safe to trust. A single I. could be a letter or a\nnumeral, but a run of numerals from one to six, each standing\nover its own stretch of text, is very unlikely to be anything\nbut the sections of the paper.
+  26  p2  heading (2))  [p2-l21]  2) Parts Below a Subsection:
+  27  p2  paragraph  [p2-l21b..p2-l26 (6)]  A number with a closing\nparenthesis counts as a heading only after a lettered\nsubsection in the same section, and only when it is set like\nthe other headings of its level. In front of the first letter of a\nsection it stays a list item, because the style never puts such\na part directly under a section.
+  28  p2  heading (3))  [p2-l27]  3) Headings That Run Into the Text:
+  29  p2  paragraph  [p2-l27b..p2-l31 (5)]  A part heading ends\nin a colon and runs into its paragraph. The rule takes the\nwords up to the colon as the heading and leaves the rest of\nthe line to the paragraph, so the listener hears the title of\nthe part, then a short pause, then the text.
+  30  p2  heading (B)  [p2-l32]  B. Telling Headings From Lists
+  31  p2  paragraph  [p2-l33..p2-l39 (7)]  Lists are the main source of mistakes. A list in this style\nmay number its items with Arabic numbers and a closing\nparenthesis, exactly like the parts below a subsection. The\nrule tells the two apart by what stands before them and by\nhow they are set. A part heading stands under a lettered\nsubsection and is set in italics like its neighbours; a list item\nstands anywhere and is set like the running text around it.
+  32  p2  paragraph  [p2-l40..p2-l44 (5)]  A second check looks at the text after the number. A part\nheading is short and ends in a colon, while a list item is often\na whole sentence. The rule does not rely on this check alone,\nbecause some authors write long part headings, but it settles\nthe cases in which the type gives no answer.
+  33  p2  heading (C)  [p2-l45]  C. Estimating the Listening Time
+  34  p2  paragraph  [p2-l46..p2-l49 (4)]  A listener likes to know how long a paper will take before\npressing play. If a paper has 𝑤 spoken words, a voice speaks\nat 𝑟 words per minute and each of ℎ headings is followed by\na pause of 𝑡pause minutes, the listening time in minutes is
+  35  p2  formula (1)  [p2-l50..p2-d1 (3)]  {p2-d1@23}  𝑇 = 𝑤 𝑟 + ℎ 𝑡pause. (1)
+  36  p2  paragraph  [p2-l52..p2-l56 (5)]  The pause matters more than one might think: it is the\nmoment in which the listener notices that a new part has\nbegun. A pause that is too short runs the heading into the\ntext, and one that is too long sounds like the end of the\nrecording.
+  37  p2  heading (IV)  [p2-l57]  IV. Results
+  38  p2  heading (A)  [p2-l58]  A. A Worked Example
+  39  p2  paragraph  [p2-l59..p2-l66 (8)]  Take a paper of six thousand spoken words with twenty\nheadings, read at one hundred and fifty words per minute\nwith a pause of one twentieth of a minute after each heading.\nBy (1) it takes forty minutes of speech and one minute of\npauses, so the whole paper lasts forty one minutes. The\npauses add less than three percent to the length, yet they\nmark every boundary the printed page marks with white\nspace.
+  40  p2  paragraph  [p2-l67..p2-l70 (4)]  A paper with many short parts changes the picture only\na little. With sixty headings instead of twenty, the pauses\nadd three minutes rather than one, and the listener gains a\nchapter mark for every part of the paper.
+  41  p2  heading (B)  [p2-l71]  B. What the Listener Hears
+  42  p2  paragraph  [p2-l72..p2-l77 (6)]  With the rule in place, the chapter list of the audio file\nrepeats the outline of the paper. The listener sees III. Method\nwith its three subsections below it, and the three parts of\nthe first subsection one step further in. Without the rule, the\nsame list would show every numbered list item as a chapter\nof its own, and the depth of the parts would be lost.
+  43  p2  heading (1))  [p2-l78]  1) Numerals Found:
+  44  p2  paragraph  [p2-l78b..p2-l81 (4)]  Every Roman numeral of the example\nis found, because the six sections count up from one without\na gap. The numeral is kept as printed, so the chapter list\nshows the same numbers the paper prints.
+  45  p2  heading (2))  [p2-l82]  2) Parts Found:
+  46  p2  paragraph  [p2-l82b..p2-l85 (4)]  The parts below the subsections are found\nas well, each one level deeper than its letter. A numbered\nlist inside a paragraph is left alone, because no lettered\nsubsection stands before it in its section.
+  47  p2  heading (C)  [p2-l86]  C. What the Listener Does Not Hear
+  48  p2  paragraph  [p2-l87..p2-l92 (6)]  The rule leaves out nothing that the page prints as text.\nThe running heads, the page numbers and the notes at the\nfoot of a page are handled by other steps of the reading\nprogram, which decide where a note is read and which lines\nare not read at all. The headings are only one part of the\nwork, but they are the part a listener uses to find the way.
+  49  p2  heading (V)  [p2-l93]  V. Discussion
+  50  p2  heading (A)  [p2-l94]  A. Limits of the Rule
+  51  p2  paragraph  [p2-l95..p2-l100 (6)]  The rule trusts the printed numbers. A paper that skips\na section number, or numbers its appendices with Roman\nnumerals of their own, breaks the count, and the rule then\nfalls back to reading the headings by their type alone. A paper\nwritten in two styles at once, such as a thesis that quotes a\nconference paper, may confuse it as well.
+  52  p3  heading (B)  [p3-l1]  B. Faithful Reading
+  53  p3  paragraph  [p3-l2..p3-l9 (8)]  A reading program should never rewrite what the author\nwrote. The rule changes no word of the paper: it only decides\nwhich lines are headings and how deep they sit. The words\nof each heading are spoken exactly as printed, numbers\nincluded, so a listener can still say Section IV to a colleague\nand be understood. Guidelines for accessible content ask for\nthe same thing in other words: the structure a reader sees\nmust be there for every reader [2].
+  54  p3  heading (C)  [p3-l10]  C. Further Work
+  55  p3  paragraph  [p3-l11..p3-l16 (6)]  Two questions remain open. The first is how a voice should\nspeak a Roman numeral: as a number, as letters, or as the\nword section followed by a number. The second is how long\nthe pause after a heading should be for a listener who knows\nthe paper well and only wants to find one part again. Both\nare questions for listeners rather than for the rule.
+  56  p3  heading (D)  [p3-l17]  D. Other Numbering Styles
+  57  p3  paragraph  [p3-l18..p3-l25 (8)]  Some engineering papers mix the styles of Table I. A\npaper may number its sections in Roman numerals but its\nsubsections in Arabic numbers, or leave the parts below its\nsubsections without any number at all. The rule handles the\nfirst case as long as the Roman count holds, because it reads\neach kind of number on its own. The second case gives the\nrule nothing to count, and the parts are found only when\nthey are set in a type of their own.
+  58  p3  paragraph  [p3-l26..p3-l33 (8)]  Theses and books bring a different difficulty. They are long,\nthey number their chapters again in each part, and they often\nput a table of contents in front that repeats every heading\nwith a page number. A listener does not want to hear that\ntable read aloud, since the chapter list of the audio file already\ndoes its job. Telling such a table apart from the text is a task\nfor another step of the program, and we leave it out of this\nnote.
+  59  p3  heading (E)  [p3-l34]  E. Testing the Rule
+  60  p3  paragraph  [p3-l35..p3-l44 (10)]  A rule like this one is easy to state and easy to get wrong.\nWe test it in two ways. Small pages made up for each case\ncheck every part of the rule on its own: a numeral that breaks\nthe count, a letter that looks like a numeral, a list in front of\nthe first letter of a section. A set of real papers then checks\nthat the parts work together on pages that nobody made up\nfor the test. This paper is meant to be one of them, which is\nwhy it uses every level of the style at least once and puts a\nfootnote, a table and an equation where a reading program\nhas to step around them.
+  61  p3  heading (VI)  [p3-l45]  VI. Conclusion
+  62  p3  paragraph  [p3-l46..p3-l52 (7)]  Numbered headings are the outline a listener hears. In the\nIEEE style the outline uses three kinds of numbers, and a\nreading program can keep all three apart by reading them\nin order and by checking what stands before each one. The\nresult is an audio file whose chapter list matches the paper,\nwhich is what a listener needs to find a part again. We hope\nthis sample helps to test exactly that [3].
+  63  p3  paragraph  [p3-l53..p3-l57 (5)]  The same care applies to every other part of a paper that\nthe page shows by its looks alone: the notes at the foot\nof a page, the captions over tables and the numbers beside\nequations. Each of them needs a rule of its own, and each\nrule needs real pages to be tested on.
+  64  p3  heading  [p3-l58]  Acknowledgment
+  65  p3  paragraph  [p3-l59..p3-l60 (2)]  This paper was written for the sci2audio test corpus. It\ndescribes no real study, and every number in it is an example.
+  66  p3  heading  [p3-l61]  References
+  67  p3  paragraph  [p3-l62..p3-l63 (2)]  [1] IEEE Periodicals, IEEE Editorial Style Manual for Authors. Piscataway,\nNJ, USA: IEEE, 2023.
+  68  p3  paragraph  [p3-l64..p3-l65 (2)]  [2] World Wide Web Consortium, “Web Content Accessibility Guidelines\n(WCAG) 2.1,” W3C Recommendation, Jun. 2018.
+  69  p3  paragraph  [p3-l66..p3-l68 (3)]  [3] The sci2audio project, “sci2audio: turning scientific texts into faithful\naudiobooks,” 2026. [Online]. Available: https://github.com/dubidu22/\nsci2audio
   sections
-    1  blocks 4-28  I. Introduction
-    1  blocks 28-37  II. Background
-      2  blocks 29-32  A. Three Levels of Numbers
-      2  blocks 32-35  B. Why the Numbers Are Easy to Misread
-      2  blocks 35-37  C. Headings in Other Formats
-    1  blocks 37-53  III. Method
-      2  blocks 38-46  A. Reading the Numbers in Order
-        3  blocks 40-42  1) Section Numbers
-        3  blocks 42-44  2) Parts Below a Subsection
-        3  blocks 44-46  3) Headings That Run Into the Text
-      2  blocks 46-49  B. Telling Headings From Lists
-      2  blocks 49-53  C. Estimating the Listening Time
-    1  blocks 53-65  IV. Results
-      2  blocks 54-57  A. A Worked Example
-      2  blocks 57-63  B. What the Listener Hears
-        3  blocks 59-61  1) Numerals Found
-        3  blocks 61-63  2) Parts Found
-      2  blocks 63-65  C. What the Listener Does Not Hear
-    1  blocks 65-77  V. Discussion
-      2  blocks 66-68  A. Limits of the Rule
-      2  blocks 68-70  B. Faithful Reading
-      2  blocks 70-72  C. Further Work
-      2  blocks 72-75  D. Other Numbering Styles
-      2  blocks 75-77  E. Testing the Rule
-    1  blocks 77-80  VI. Conclusion
-    1  blocks 80-82  Acknowledgment
-    1  blocks 82-86  References
+    1  blocks 4-12  I. Introduction
+    1  blocks 12-21  II. Background
+      2  blocks 13-16  A. Three Levels of Numbers
+      2  blocks 16-19  B. Why the Numbers Are Easy to Misread
+      2  blocks 19-21  C. Headings in Other Formats
+    1  blocks 21-37  III. Method
+      2  blocks 22-30  A. Reading the Numbers in Order
+        3  blocks 24-26  1) Section Numbers
+        3  blocks 26-28  2) Parts Below a Subsection
+        3  blocks 28-30  3) Headings That Run Into the Text
+      2  blocks 30-33  B. Telling Headings From Lists
+      2  blocks 33-37  C. Estimating the Listening Time
+    1  blocks 37-49  IV. Results
+      2  blocks 38-41  A. A Worked Example
+      2  blocks 41-47  B. What the Listener Hears
+        3  blocks 43-45  1) Numerals Found
+        3  blocks 45-47  2) Parts Found
+      2  blocks 47-49  C. What the Listener Does Not Hear
+    1  blocks 49-61  V. Discussion
+      2  blocks 50-52  A. Limits of the Rule
+      2  blocks 52-54  B. Faithful Reading
+      2  blocks 54-56  C. Further Work
+      2  blocks 56-59  D. Other Numbering Styles
+      2  blocks 59-61  E. Testing the Rule
+    1  blocks 61-64  VI. Conclusion
+    1  blocks 64-66  Acknowledgment
+    1  blocks 66-70  References
   
   '''
 # ---

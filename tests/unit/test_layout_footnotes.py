@@ -197,7 +197,7 @@ def test_the_text_below_a_rule_without_a_mark_is_one_note_without_a_label() -> N
     assert footnotes(build(notes, rule())) == [("", "Code at a public site.\nData too.")]
 
 
-def test_a_page_without_a_rule_has_no_footnotes() -> None:
+def test_a_page_without_a_rule_or_the_mark_in_its_text_has_no_footnotes() -> None:
     doc = build([note("1", " A small line at the foot.", RULE_Y + 6)])
     assert footnotes(doc) == []
 
@@ -489,3 +489,85 @@ def test_a_mark_at_the_start_of_a_longer_line_is_no_hanging_label() -> None:
     ]
     doc = build_document(content([*body_with_marks("1"), *lines], drawings=(rule(),)))
     assert [label for label, _ in footnotes(doc)] == ["1"]
+
+
+# Notes without a rule (#1765)
+
+
+def small_note(mark: str, text: str, y: float, mark_size: float = 6.0, size: float = 8.0):
+    """A note line at the left column's foot, its mark set close to its first word."""
+    runs = (TextRun(mark, "Times", mark_size), TextRun(text, "Times", size))
+    return TextLine(f"q{next(_ids)}", runs, Box(LEFT + 8, y, LEFT_END, y + size))
+
+
+def test_a_note_without_a_rule_whose_mark_the_text_prints_is_a_footnote() -> None:
+    """#1765, as in the IEEE sample: the conference class draws no rule over its notes. A
+    block at the foot of a column, set smaller than the body, opening with a smaller mark
+    the page's text prints as a superscript, is a footnote all the same."""
+    notes = [
+        small_note("1", "An audiobook player shows chapter marks", RULE_Y + 6),
+        note("", "as a list.", RULE_Y + 16),
+    ]
+    doc = build_document(content([*body_with_marks("1"), *notes]))
+    assert footnotes(doc) == [("1", "1An audiobook player shows chapter marks\nas a list.")]
+
+
+def test_a_note_without_a_rule_in_the_right_column_is_a_footnote() -> None:
+    """The left column runs on to the foot; the right column's note is found alone."""
+    left_foot = [line(f"left foot {k}", LEFT, RULE_Y + 6 + 14 * k, LEFT_END) for k in range(3)]
+    notes = [note("1", " A note on the right.", RULE_Y + 6, RIGHT_START, RIGHT)]
+    doc = build_document(content([*body_with_marks("1"), *left_foot, *notes]))
+    assert footnotes(doc) == [("1", "1 A note on the right.")]
+    assert {kind_of(doc, li.id) for li in left_foot} == {BlockKind.PARAGRAPH}
+
+
+def test_a_note_without_a_rule_needs_the_mark_in_the_text() -> None:
+    """No superscript "2" in the page's text: no rule is guessed, the block stays a
+    paragraph."""
+    lines = [small_note("2", "A small line at the foot.", RULE_Y + 6)]
+    doc = build_document(content([*body_with_marks("1"), *lines]))
+    assert footnotes(doc) == []
+    assert kind_of(doc, lines[0].id) is BlockKind.PARAGRAPH
+
+
+def test_a_block_without_a_rule_set_near_the_body_size_is_no_footnote() -> None:
+    """9 point under a 10 point body is more than 0.85 of it."""
+    lines = [small_note("1", "A line almost in the body size.", RULE_Y + 6, size=9.0)]
+    doc = build_document(content([*body_with_marks("1"), *lines]))
+    assert footnotes(doc) == []
+
+
+def test_a_block_without_a_rule_opening_with_a_number_in_its_own_size_is_no_footnote() -> None:
+    """A mark neither smaller than the note's text nor raised: a small table's "1" row."""
+    lines = [small_note("1", " case in a small line.", RULE_Y + 6, mark_size=8.0)]
+    doc = build_document(content([*body_with_marks("1"), *lines]))
+    assert footnotes(doc) == []
+
+
+def test_a_note_like_block_with_body_text_below_it_is_no_footnote() -> None:
+    """Not at the foot of its column: the column's text goes on below it."""
+    lines = [
+        small_note("1", "A small line inside the column.", RULE_Y + 6),
+        *[line(f"more body {k}", LEFT, RULE_Y + 30 + 14 * k, LEFT_END) for k in range(3)],
+    ]
+    doc = build_document(content([*body_with_marks("1"), *lines]))
+    assert footnotes(doc) == []
+    assert kind_of(doc, lines[0].id) is BlockKind.PARAGRAPH
+
+
+def test_a_note_like_block_high_on_the_page_is_no_footnote() -> None:
+    """An affiliation under the authors ("1University of ...") in the upper half of the
+    page is no note at a column's foot, whatever stands below it."""
+    left, right = two_columns(f"h{next(_ids)}", 300, 10)
+    marked = TextLine(
+        "author",
+        (TextRun("A. Author", "Times", 10.0), TextRun("1", "Times", 6.0)),
+        Box(200, 80, 300, 90),
+    )
+    affiliation = TextLine(
+        "affil",
+        (TextRun("1", "Times", 6.0), TextRun("University of Somewhere", "Times", 8.0)),
+        Box(200, 100, 380, 108),
+    )
+    doc = build_document(content([marked, affiliation, *left, *right]))
+    assert footnotes(doc) == []

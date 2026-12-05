@@ -167,6 +167,61 @@ def test_text_after_the_white_below_a_table_is_not_part_of_it() -> None:
     assert of(doc, BlockKind.PARAGRAPH)[-1].text == "\n".join(a.text for a in after)
 
 
+def centred(text: str, y: float, size: float = 8.0, width: float = 0.0) -> TextLine:
+    """A line centred in the column, `width` wide (5 points a letter if 0)."""
+    half = (width or 0.5 * size * len(text)) / 2
+    middle = (LEFT + RIGHT) / 2
+    return line(text, middle - half, y, middle + half, size=size)
+
+
+def ieee_table(label: str = "TABLE I", x_label: float | None = None) -> tuple[list, list]:
+    """#1765, as in the IEEE sample: the label in capitals and the title on the line below
+    it, both centred over the table and set in 8 point, the table's three rules (`\\hline`)
+    as wide as the table only, its cells in 8 point; running text after it."""
+    head = centred(label, 290)
+    if x_label is not None:
+        head = line(label, x_label, 290, x_label + 30, size=8.0)
+    title = centred("Scores of the Models", 299)
+    rules = [rule(200, 316, 400), rule(200, 325.5, 400), rule(200, 353, 400)]
+    cells = [
+        line(cell, 205 + 60 * c, 316 + 9.2 * r, 245 + 60 * c, size=8.0)
+        for r, row in enumerate(ROWS)
+        for c, cell in enumerate(row)
+    ]
+    return [head, title, *cells, *rules, *running(top=380, count=3)], cells
+
+
+def test_an_ieee_table_label_over_its_title_is_a_caption_naming_the_table_below() -> None:
+    """#1765: "TABLE I", centred, then its title: one caption labelled "TABLE I"; the
+    cells below it, up to the table's last rule, are one TABLE block it names."""
+    items, cells = ieee_table()
+    doc = build([*running(), *items])
+    assert [(c.label, c.text) for c in of(doc, BlockKind.CAPTION)] == [
+        ("TABLE I", "TABLE I\nScores of the Models")
+    ]
+    found = named(doc, "TABLE I")
+    assert (found.kind, found.text) == (BlockKind.TABLE, READ)
+    assert {c.id for c in cells} <= {part.item for part in found.parts}
+
+
+def test_any_roman_numeral_numbers_an_ieee_table() -> None:
+    for label in ("TABLE II", "TABLE IV", "TABLE XIV"):
+        items, _ = ieee_table(label)
+        assert named(build([*running(), *items]), label).kind is BlockKind.TABLE
+
+
+def test_a_table_label_that_is_not_centred_is_no_caption() -> None:
+    """At the column's left edge "TABLE I" may be a line of running text."""
+    items, _ = ieee_table(x_label=LEFT)
+    assert of(build([*running(), *items]), BlockKind.CAPTION) == []
+
+
+def test_a_centred_table_label_with_no_title_below_is_no_caption() -> None:
+    lone = centred("TABLE I", 290)
+    doc = build([*running(), lone, *running(top=330, count=3)])
+    assert of(doc, BlockKind.CAPTION) == []
+
+
 # Figures
 
 

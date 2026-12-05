@@ -11,7 +11,14 @@ raised, or in the text's size as a line of its own before the note's indented te
 the page's text above prints that mark, #457). A
 note's lines are joined into one block even where the paragraph step left them apart
 (#37: a note in a narrow column, cut into pieces at its wide word gaps). Text below a
-rule with no mark is one note without a label. A page without a rule has no footnotes.
+rule with no mark is one note without a label.
+
+Some classes draw no rule (IEEE's conference class, #1765). A paragraph block in the lower
+half of a page is a column's notes without one when it is set at most `footnote_size` of
+the body size, opens with a mark set smaller than its text or raised, and the page's text
+prints that mark as a superscript; nothing but such small text stands below it in its
+column, and no graphic. Without the mark in the text it stays a paragraph: no rule is
+guessed.
 """
 
 from __future__ import annotations
@@ -68,6 +75,14 @@ def find_footnotes(
             marks = _body_marks(page, zone, settings)
             replaced[inside[0]] = _notes(lines, settings, page_bars(page, settings), marks)
             dropped.update(inside[1:])
+        # then the notes under no rule, from the highest down (#1765)
+        for zone in _foot_zones(page, blocks, owner, text, body, settings):
+            inside = _blocks_in(zone, page, blocks, owner, body, settings, small=True)
+            if not inside or any(k in replaced or k in dropped for k in inside):
+                continue
+            lines = [on_page[part.item] for k in inside for part in blocks[k].parts]
+            replaced[inside[0]] = _notes(lines, settings, page_bars(page, settings))
+            dropped.update(inside[1:])
     out: list[Block] = []
     for k, block in enumerate(blocks):
         if k in replaced:
@@ -98,6 +113,65 @@ def _zones(page: Page, text: list[TextLine], body: float, settings: LayoutSettin
     return found
 
 
+def _foot_zones(
+    page: Page,
+    blocks: list[Block],
+    owner: dict[str, int],
+    text: list[TextLine],
+    body: float,
+    settings: LayoutSettings,
+) -> list[_Zone]:
+    """The notes areas of the page that no rule opens, highest first (#1765): each from
+    the top of a small paragraph block in the lower half of the page whose first row opens
+    with a mark the page's text prints as a superscript, across the column the block's
+    lines start in, and holding no graphic. That nothing in body size stands in the area
+    is `_blocks_in`'s check."""
+    printed = _text_marks(page, body, settings)
+    if not printed:
+        return []
+    reach, band = settings.footnote_reach * body, settings.footnote_band * (page.height or 0.0)
+    on_page = {line.id: line for line in page.lines}
+    graphics = [g.box for g in (*page.pictures, *page.drawings) if g.box]
+    found = []
+    for block in blocks:
+        lines = [on_page.get(part.item) for part in block.parts]
+        boxes = [line.box for line in lines if line and line.box]
+        if (
+            block.kind is not BlockKind.PARAGRAPH
+            or not boxes
+            or len(boxes) < len(block.parts)
+            or min(box.y0 for box in boxes) < band
+            or any(_size(line.runs) > settings.footnote_size * body for line in lines if line)
+        ):
+            continue
+        top, left = min(box.y0 for box in boxes), min(box.x0 for box in boxes)
+        first = next(iter(rows([line for line in lines if line], settings.row_overlap)))
+        if _mark(first, settings) not in printed:
+            continue
+        column = [li.box.x1 for li in text if li.box and abs(li.box.x0 - left) <= reach]
+        zone = _Zone(top, left - reach, max(median(column), max(box.x1 for box in boxes)))
+        if not any(box.y1 > top and zone.left <= box.x0 < zone.right for box in graphics):
+            found.append(zone)
+    return sorted(found, key=lambda z: z.top)
+
+
+def _text_marks(page: Page, body: float, settings: LayoutSettings) -> frozenset[str]:
+    """The note marks the page's text prints as superscripts: numbers or note symbols set
+    smaller than the line around them, in a line set larger than a note under no rule."""
+    found = set()
+    for line in page.lines:
+        if len(line.runs) < 2:
+            continue
+        size = _size(line.runs)
+        if size <= settings.footnote_size * body:
+            continue
+        for run in line.runs:
+            mark = run.text.strip()
+            if run.size < (1 - settings.size_change) * size and _MARK.fullmatch(mark):
+                found.add(mark)
+    return frozenset(found)
+
+
 def _thin(box: Box, page: Page, settings: LayoutSettings) -> bool:
     """True for a thin horizontal line in the lower half of the page."""
     return box.y1 - box.y0 <= settings.footnote_rule_height and box.y0 >= settings.footnote_band * (
@@ -112,10 +186,18 @@ def _blocks_in(
     owner: dict[str, int],
     body: float,
     settings: LayoutSettings,
+    small: bool = False,
 ) -> list[int]:
     """The paragraph blocks that lie wholly in the zone, in reading order; none if the zone
-    holds a line in body size (the rule is not a footnote rule)."""
-    smaller = (1 - settings.size_change) * body
+    holds a line in body size (the rule is not a footnote rule), or with `small` a line
+    set larger than `footnote_size` of it (a zone no rule opens, #1765)."""
+
+    def too_large(line: TextLine) -> bool:
+        size = _size(line.runs)
+        if small:
+            return size > settings.footnote_size * body
+        return size >= (1 - settings.size_change) * body
+
     below = [
         line
         for line in page.lines
@@ -125,7 +207,7 @@ def _blocks_in(
         and line.id in owner
         and blocks[owner[line.id]].kind is not BlockKind.FURNITURE
     ]
-    if any(_size(line.runs) >= smaller for line in below):
+    if any(too_large(line) for line in below):
         return []
     ids = {line.id for line in below}
     found = sorted({owner[line.id] for line in below})

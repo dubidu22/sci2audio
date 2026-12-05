@@ -54,10 +54,10 @@ NOT_YET_COLUMNS: dict[tuple[str, int], tuple[int, int]] = {}
 # (D-385).
 NOT_YET_HEADINGS: dict[tuple[str, str], int] = {}
 # Truth footnotes, and caption labels of truth tables and figures, not yet found, as
-# (paper, page, mark or label), each with the Issue that brings it there: the IEEE sample's
-# footnote, printed without a rule, and its "TABLE I" with its caption over it (#1765).
-NOT_YET_FOOTNOTES: dict[tuple[str, int, str], int] = {("sci2audio-ieee-sample", 1, "1"): 1765}
-NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {("sci2audio-ieee-sample", 1, "TABLE I"): 1765}
+# (paper, page, mark or label), each with the Issue that brings it there. Empty since #1765
+# found the IEEE sample's footnote, printed without a rule, and its "TABLE I".
+NOT_YET_FOOTNOTES: dict[tuple[str, int, str], int] = {}
+NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {}
 # Algorithms printed inside a figure, by page: the figure, and the algorithms it holds,
 # whose FIGURE block is the figure's (D-89).
 ALGORITHMS_IN_FIGURES = {

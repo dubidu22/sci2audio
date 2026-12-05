@@ -147,9 +147,12 @@
     'characters: set-aside': 5,
     'citations: accepted': 3,
     'citations: set-aside': 3,
+    'footnote-texts: switched-off': 1,
+    'footnotes: accepted': 3,
     'formulas: accepted': 1,
     'links: set-aside': 1,
     'numbers-and-units: accepted': 9,
     'references: accepted': 4,
+    'tables-and-figures: accepted': 1,
   })
 # ---
