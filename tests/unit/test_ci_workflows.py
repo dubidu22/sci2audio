@@ -748,8 +748,16 @@ def test_a_collection_that_fails_prints_what_pytest_said(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A test file that fails to import fails the shard step with pytest's own words (the
-    file and the error), not only a CalledProcessError (#1256)."""
-    broken = tmp_path / "test_zz_broken.py"
+    file and the error), not only a CalledProcessError (#1256).
+
+    The conftest.py above the checkout stands in for the busy temporary folder of #1790:
+    the collection reads nothing above the folder it runs in."""
+    (tmp_path / "conftest.py").write_text(
+        'raise RuntimeError("a folder above the checkout was read")\n', encoding="utf-8"
+    )
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    broken = checkout / "test_zz_broken.py"
     broken.write_text("def test_x(:\n    pass\n", encoding="utf-8")
     with pytest.raises(SystemExit) as stopped:
         shard_script().collect_only(["-m", FAST, str(broken)])
