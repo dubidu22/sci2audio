@@ -683,23 +683,13 @@ class CitationStep(TextStep):
             index, block = view.index, view.block
             if not block.text.strip():
                 continue
-            # the links step reads the marks, so its removals are found where it finds them,
-            # or a sentence it keeps would lose its full stop here ("See¹ https://x.org [3].")
-            marked = view.through("marked")
-            text = view.read
-            links = _moved(marked.unread(Unread.LINKS), view.kept)
-            links_view = (
-                _LinksView(text, marked.read, view.kept, marked.kept, rules.language)
-                if len(text) < len(marked.read)
-                else None
-            )
+            links = _moved(view.through("links").unread(Unread.LINKS), view.kept)
 
             def made(
                 forced: Mapping[int, bool] | None = None,
                 *,
                 view: BlockView = view,
                 links: list[tuple[int, int]] = links,
-                links_view: _LinksView | None = links_view,
             ) -> list[Edit]:
                 return view.edits(
                     lambda read: [
@@ -707,7 +697,7 @@ class CitationStep(TextStep):
                         if kind is EditKind.REPLACE
                         else Edit(Span(view.index, start, end), kind, reason, self.id)
                         for start, end, kind, replacement, reason in rules.block(
-                            read, links, links_view, forced
+                            read, links, forced
                         )
                     ]
                 )
@@ -791,32 +781,6 @@ class CitationStep(TextStep):
 
 
 _Found = tuple[int, int, EditKind, str, str]  # start, end, kind, replacement, reason
-
-
-@dataclass(frozen=True)
-class _LinksView:
-    """A block's text as this step reads it (`read`, without the marks later steps remove)
-    and as the links step reads it (`marked`, with them), each with its printed positions
-    (`kept` of its second-run view). Whether only links stand before or after a citation is
-    asked of `marked`: a mark makes "See¹ https://x.org" a sentence of its own, which the
-    links step keeps, so the citation after it leaves its full stop (#341)."""
-
-    read: str
-    marked: str
-    kept: Sequence[int]
-    kept_marked: Sequence[int]
-    language: str
-
-    def before(self, position: int) -> bool:
-        """`only_links_before` at `position` of `read`, the marks before it counted."""
-        at = bisect.bisect_left(self.kept_marked, self.kept[position])
-        return only_links_before(self.marked, at, self.language)
-
-    def after(self, position: int) -> bool:
-        """`only_links_after` at `position` of `read`, the marks after it counted."""
-        printed = self.kept[position - 1] + 1 if position else 0
-        at = bisect.bisect_left(self.kept_marked, printed)
-        return only_links_after(self.marked, at, self.language)
 
 
 def _moved(spans: Sequence[tuple[int, int]], target: Sequence[int]) -> list[tuple[int, int]]:
@@ -962,9 +926,6 @@ class _Rules:
             word for name in said.squared for word in name.split() if word[0].isupper()
         ) - {"R"}
         self.language = language
-        # the links step reads past no mark, so whether only links stand around a citation
-        # is asked of the text it reads
-        self._view: _LinksView | None = None
         # the brackets of the block last read that may cite or date (#1653): where each
         # opens, its end with a glued page, and whether the rule dates it
         self.spots: dict[int, tuple[int, bool]] = {}
@@ -977,13 +938,12 @@ class _Rules:
         self,
         text: str,
         links: list[tuple[int, int]] | None = None,
-        view: _LinksView | None = None,
         forced: Mapping[int, bool] | None = None,
     ) -> list[_Found]:
-        """The edits for one block's text; `links` are the spans the links step removes, and
-        `view` the text as it reads it, where that has marks this text leaves out. `forced`
-        says for brackets of `spots`, by where they open, whether each dates (True) or cites
-        (False) in place of what the rule says; `spots` is the same whatever is forced.
+        """The edits for one block's text; `links` are the spans the links step removes.
+        `forced` says for brackets of `spots`, by where they open, whether each dates (True)
+        or cites (False) in place of what the rule says; `spots` is the same whatever is
+        forced.
 
         A second run sees the text without this step's removals and the links': "Lee (Smith,
         2019) (2019)" is "Lee (2019)" then, "(Smith, 2019, https://x.org)" is "(Smith, 2019)"
@@ -995,7 +955,6 @@ class _Rules:
         as printed, so no shape costs quadratic time (D-599).
         """
         links = sorted(links or [])
-        self._view = view
         self.spots, self._forced, self._block_text = {}, forced or {}, text
         found = self._once(text, links, ())
         looks = len(_LOOK_BRACKETS.findall(text))
@@ -1102,7 +1061,41 @@ class _Rules:
         found.sort()
         settled = _settled(text, self._unhung(text, _settled(text, found), _pairs(roots)))
         tidied = self._joins_apart(text, _shells(text, self._tidied(text, settled)))
-        return _clear_of_links(text, tidied, links)
+        if self.links_read:
+            # a link that is read takes no white space or punctuation from a citation (#1493)
+            return tidied
+        return _clear_of_links(text, self._sentence_ends_after_links(text, tidied, links), links)
+
+    def _sentence_ends_after_links(
+        self, text: str, found: list[_Found], links: list[tuple[int, int]]
+    ) -> list[_Found]:
+        """A removal that starts a sentence followed by nothing but the links the links step
+        removes takes the sentence's end along: "Done. (Smith, 2019) https://x.org. Then"
+        reads "Done. Then", not "Done. . Then" (#1493)."""
+        if not links:
+            return found
+        starts = [start for start, _ in links]
+        taken = sorted((start, end) for start, end, *_ in found)
+        extra: list[_Found] = []
+        for start, end, kind, _, reason in found:
+            if kind is not EditKind.REMOVE or not self._starts_sentence(text, start):
+                continue
+            position, passed = end, False
+            while True:
+                at = bisect.bisect_right(starts, position) - 1
+                if at >= 0 and links[at][0] <= position < links[at][1]:
+                    position, passed = links[at][1], True
+                elif position < len(text) and text[position].isspace():
+                    position += 1
+                else:
+                    break
+            stop = _AFTER_START.match(text, position)
+            if not (passed and stop and text[position] in ".!?"):
+                continue
+            at = bisect.bisect_left(taken, (stop.end(), stop.end()))
+            if at == 0 or taken[at - 1][1] <= position:  # no removal of its own holds it
+                extra.append((position, stop.end(), EditKind.REMOVE, "", reason))
+        return sorted(found + extra) if extra else found
 
     def _joins_apart(self, text: str, found: list[_Found]) -> list[_Found]:
         """A removal between two join words takes the one before along: "Then it and (Lee,
@@ -2832,9 +2825,12 @@ class _Rules:
         return page.end() if page else end
 
     def _is_subject(self, text: str, start: int, end: int) -> bool:
-        """True if the citation starts a sentence (or a bracket) and a lower-case word follows."""
+        """True if the citation starts a sentence (or a bracket) and a lower-case word follows,
+        not only links the links step removes ("(Smith, 2019) https://x.org", #1493)."""
         starts = self._starts_sentence(text, start) or _before(text, start).rstrip().endswith("(")
-        return starts and bool(_LOWER_NEXT.match(text, end))
+        return (
+            starts and bool(_LOWER_NEXT.match(text, end)) and not self._only_links_after(text, end)
+        )
 
     def _starts_sentence(self, text: str, position: int) -> bool:
         """True at the start of the block or after a sentence end, but not after an
@@ -2950,13 +2946,14 @@ class _Rules:
         return after is not None and text[after.end() : after.end() + 1] in self.signs_read_alone
 
     def _only_links_before(self, text: str, position: int) -> bool:
-        if self._view is not None and text == self._view.read:
-            return self._view.before(position)
+        # a link that is read is part of its sentence (#1493)
+        if self.links_read:
+            return False
         return only_links_before(text, position, self.language)
 
     def _only_links_after(self, text: str, position: int) -> bool:
-        if self._view is not None and text == self._view.read:
-            return self._view.after(position)
+        if self.links_read:
+            return False
         return only_links_after(text, position, self.language)
 
     def _with_space_around(self, text: str, start: int, end: int) -> tuple[int, int]:

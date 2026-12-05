@@ -76,6 +76,16 @@ MARKS = [
     "back-links",
 ]
 CLEAN_UP = "clean-up characters (regardless of the switches)"
+CITATIONS_READ = [
+    "hidden runs",
+    "dropped accents (apart)",
+    "joined accents (apart)",
+    "footnote marks (apart)",
+    "hidden runs",
+    "affiliation marks",
+    "superscript citations",
+    "back-links",
+]
 ANYWAY = "regardless of the switches"
 
 # what each step read through before the view (#1516): the old helpers each step called.
@@ -84,7 +94,9 @@ ANYWAY = "regardless of the switches"
 # step's (#1735); the statistics step finds the abbreviations in the abbreviations step's
 # own view, with the accents dropped after them (#1742). Every step that read the marks, and the
 # citations step, reads a note without its back-links (#1568). No step asks for links in the
-# job's whole tag: a tag with a region reads them as its language (#1567).
+# job's whole tag: a tag with a region reads them as its language (#1567). The links step
+# reads past the marks, as the steps after it do, so the citations step finds its links in
+# its own reading, with the marks left out (#1492).
 READ_THROUGH_TODAY = {
     "abbreviations": {
         "reads": [*MARKS, CLEAN_UP],
@@ -110,25 +122,11 @@ READ_THROUGH_TODAY = {
         "rules": [f"links ({ANYWAY})"],
     },
     "citations": {
-        "reads": [
-            "hidden runs",
-            "dropped accents (apart)",
-            "joined accents (apart)",
-            "footnote marks (apart)",
-            "hidden runs",
-            "affiliation marks",
-            "superscript citations",
-            "back-links",
-        ],
-        "set marked": [
-            "hidden runs",
-            "dropped accents (apart)",
-            "joined accents (apart)",
-            f"links ({ANYWAY}, left in)",
-        ],
+        "reads": CITATIONS_READ,
+        "set links": [*CITATIONS_READ, f"links ({ANYWAY}, left in)"],
         "rules": [f"links ({ANYWAY})", CLEAN_UP],
     },
-    "links": {"reads": ["hidden runs"]},
+    "links": {"reads": MARKS},
     "line-end-hyphens": {"reads": [], "set signs": [CLEAN_UP]},
     "unicode-clean-up": {
         "reads": [],
