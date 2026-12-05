@@ -415,6 +415,7 @@ class Unread(StrEnum):
     CLEAN_UP = "clean-up characters"  # invisible characters, soft hyphens, stray accents
     LINKS = "links"
     CITATION_GUESS = "citation guess"  # where citations go, without units' readings (#1510)
+    BACK_LINKS = "back-links"  # a note's links back to its mark (#1568)
 
 
 class Placement(Enum):
@@ -536,6 +537,7 @@ _KINDS: dict[str, Kind] = {
         # ask nothing
         asks=("links", "clean-up characters", "statistics", BEFORE_CITATIONS),
     ),
+    Unread.BACK_LINKS: Kind("footnotes", Category.FOOTNOTES, Placement.CUT, whole_document=True),
 }
 
 
@@ -544,11 +546,14 @@ def kinds() -> Mapping[str, Kind]:
     return MappingProxyType(_KINDS)
 
 
+# a note is read without its back-links, as a second run reads it: an abbreviation before a
+# "↩" ends the note's sentence, and a "[1]" back to the mark is no citation (#1568)
 _MARKS = (
     Read(Unread.FOOTNOTE_MARKS),
     Read(Unread.HIDDEN_RUNS),
     Read(Unread.AFFILIATION_MARKS),
     Read(Unread.SUPERSCRIPT_CITATIONS),
+    Read(Unread.BACK_LINKS),
 )
 _CLEAN_UP = Read(Unread.CLEAN_UP, regardless=True)
 
@@ -610,6 +615,7 @@ _ROWS: dict[str, Row] = {
             Read(Unread.HIDDEN_RUNS),
             Read(Unread.AFFILIATION_MARKS),
             Read(Unread.SUPERSCRIPT_CITATIONS),
+            Read(Unread.BACK_LINKS),
         ),
         # the links step reads the marks: where only links stand before a citation is judged
         # with them (#341), and the links it removes are found there, the switch aside (#628)
@@ -1254,6 +1260,7 @@ def _whole_document(
         Unread.HIDDEN_RUNS,
         Unread.AFFILIATION_MARKS,
         Unread.SUPERSCRIPT_CITATIONS,
+        Unread.BACK_LINKS,
     )
     return {
         name: {index: tuple(spans) for index, spans in by_block.items()}

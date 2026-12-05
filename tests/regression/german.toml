@@ -1073,6 +1073,54 @@ blocks = [
 expected = ["Er wurde im Lauf am Sonntag 3. Sieger.", "Fußnote 4. Laut Veranstalter.", "Danach ruhte er."]
 
 [[case]]
+id = "de-back-link-after-ebd"
+audit = 0
+issue = 1568
+goal = "A German note ending in an abbreviation before its back-link ('Vgl. ebd. ↩') keeps the abbreviation's full stop as the note's sentence end, as a second run, without the back-link, reads it (#1568)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Das ist belegt.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " Es hielt."] },
+    { kind = "footnote", page = 2, runs = ["Vgl. ebd. ", { text = "\u21A9\uFE0E", tags = ["a", "role:doc-backlink", "link:b0l0"] }] },
+]
+expected = [
+    "Das ist belegt.",
+    "Fußnote 1. Vergleiche ebenda.",
+    "Es hielt.",
+]
+
+[[case]]
+id = "de-back-link-after-a-unit-with-a-full-stop"
+audit = 0
+issue = 1568
+goal = "A note ending in a unit abbreviated with a full stop ('5 Min.') before its back-link ends its sentence, as without the back-link (#1568)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Die Messung war kurz.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " Sie wurde wiederholt."] },
+    { kind = "footnote", page = 2, runs = ["Sie dauerte 5 Min. ", { text = "\u21A9\uFE0E", tags = ["a", "role:doc-backlink", "link:b0l0"] }] },
+]
+expected = [
+    "Die Messung war kurz.",
+    "Fußnote 1. Sie dauerte 5 Minuten.",
+    "Sie wurde wiederholt.",
+]
+
+[[case]]
+id = "de-back-link-after-f"
+audit = 0
+issue = 1568
+goal = "A page reference ending in 'f.' before the back-link reads 'folgende.' with its sentence end (#1568)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Das steht im Buch.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " Mehr dazu später."] },
+    { kind = "footnote", page = 2, runs = ["Siehe S. 5 f. ", { text = "\u21A9\uFE0E", tags = ["a", "role:doc-backlink", "link:b0l0"] }] },
+]
+expected = [
+    "Das steht im Buch.",
+    "Fußnote 1. Siehe Seite 5 folgende.",
+    "Mehr dazu später.",
+]
+
+[[case]]
 id = "de-footnote-that-starts-with-a-unit"
 audit = 0
 issue = 566

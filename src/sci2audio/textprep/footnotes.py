@@ -207,13 +207,14 @@ ByBlock = dict[int, list[tuple[int, int]]]
 
 def marks_by_kind(
     document: Document, context: StepContext
-) -> tuple[ByBlock, ByBlock, ByBlock, ByBlock]:
+) -> tuple[ByBlock, ByBlock, ByBlock, ByBlock, ByBlock]:
     """What the inline steps read a block without, as a second run reads it (D-577), each
     kind by block and found once: the footnote marks (`found_marks`), the hidden runs (#193),
-    the affiliation marks (#93) and the superscript citations (`superscript_citations`,
-    #100), each following its own step's switch. The second-run view
-    (`readings.second_run`) reads them kind by kind; no other step asks for them here."""
+    the affiliation marks (#93), the superscript citations (`superscript_citations`, #100)
+    and the notes' back-links (#1568), each following its own step's switch. The second-run
+    view (`readings.second_run`) reads them kind by kind; no other step asks for them here."""
     marks = found_marks(document, context)
+    back_links = _found_back_links(document, context)
     hidden_on = HiddenRunStep.category not in context.switched_off
     affiliations_on = AffiliationMarkStep.category not in context.switched_off
     hidden = _by_block(HiddenRunStep().find(document, context)) if hidden_on else {}
@@ -228,7 +229,25 @@ def marks_by_kind(
         for spans in (marks, hidden, affiliations):
             for index, kind in spans.items():
                 taken.setdefault(index, []).extend(kind)
-    return marks, hidden, affiliations, superscript_citations(document, context, taken)
+    citations = superscript_citations(document, context, taken)
+    return marks, hidden, affiliations, citations, back_links
+
+
+def _found_back_links(document: Document, context: StepContext) -> ByBlock:
+    """The back-links the footnotes step removes, by block: a step that reads a note reads
+    it without them, as a second run does, so an "Ebd." before a "↩" ends its sentence and a
+    "[1]" back to the mark is no citation (#1568). None while the "Footnotes" category is
+    off: the back-links then stay and are read, as the marks are (D-595)."""
+    step = FootnoteStep()
+    if not step.handles(context.language) or step.category in context.switched_off:
+        return {}
+    items = document.content.items()
+    return _by_block(
+        edit
+        for index, block in enumerate(document.blocks)
+        if block.kind is BlockKind.FOOTNOTE
+        for edit in step._backlinks(items, index, block)
+    )
 
 
 def _by_block(edits: Iterable[Edit]) -> ByBlock:

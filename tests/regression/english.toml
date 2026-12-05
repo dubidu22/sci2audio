@@ -585,6 +585,51 @@ utterances = [
 ]
 
 [[case]]
+id = "back-link-after-an-acronym-s-long-form"
+audit = 0
+issue = 1568
+goal = "A note ending in a definition before its back-link reads as it would without the back-link: the long form ends the note, with no comma after it, as a second run reads it (#1568)."
+blocks = [
+    { kind = "paragraph", runs = ["The work was funded.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " It ran for two years."] },
+    { kind = "footnote", page = 2, runs = ["Funded by the NIH (National Institutes of Health) ", { text = "\u21A9\uFE0E", tags = ["a", "role:doc-backlink", "link:b0l0"] }] },
+]
+expected = [
+    "The work was funded.",
+    "Footnote 1. Funded by the NIH, short for National Institutes of Health",
+    "It ran for two years.",
+]
+
+[[case]]
+id = "back-link-number-before-an-author-year-citation"
+audit = 0
+issue = 1568
+goal = "A note that opens with its number as the back-link, then a citation in subject place: the citations step reads the note without the back-link, so the citation is the subject ('Smith') and the note keeps its introduction (#1568)."
+blocks = [
+    { kind = "paragraph", runs = ["The effect is known.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " We confirm it."] },
+    { kind = "footnote", page = 2, runs = [{ text = "1", tags = ["a", "role:doc-backlink", "link:b0l0"] }, " (Smith, 2020) shows the same effect."] },
+]
+expected = [
+    "The effect is known.",
+    "Footnote 1. Smith shows the same effect.",
+    "We confirm it.",
+]
+
+[[case]]
+id = "back-link-in-brackets-is-no-citation"
+audit = 0
+issue = 1568
+goal = "A bracketed number back to the mark at a note's start is the back-link, not a numeric citation read as part of the sentence ('Reference 1' before a lower-case word): the note is introduced and its text read, as a second run reads it (#1568)."
+blocks = [
+    { kind = "paragraph", runs = ["The groups differed.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " We report both."] },
+    { kind = "footnote", page = 2, runs = [{ text = "[1]", tags = ["a", "role:doc-backlink", "link:b0l0"] }, " p values were corrected for multiple tests."] },
+]
+expected = [
+    "The groups differed.",
+    "Footnote 1. p values were corrected for multiple tests.",
+    "We report both.",
+]
+
+[[case]]
 id = "noteref-to-a-paragraph-is-kept"
 audit = 0
 issue = 189
