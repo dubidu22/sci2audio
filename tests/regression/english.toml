@@ -802,6 +802,87 @@ expected = [
 ]
 
 [[case]]
+id = "slash-dates-in-a-row-en-us"
+audit = 0
+issue = 1502
+goal = "A document tagged en-US reads slash dates in a row separated only by whitespace (a flattened table row) all, or none of them: a number in figures before the first, an impossible date or a count after the last keeps the whole row as printed; a slash date after '3 ×' or an en dash reads as before, as an ISO date does (ruled at triage on 4 Dec 2026, #1502, extending #131)."
+language = "en-US"
+blocks = [
+    { kind = "paragraph", text = "Days 03/12/2019 04/12/2019 05/12/2019" },
+    { kind = "paragraph", text = "Days 03/12/2019 04/12/2019 patients" },
+    { kind = "paragraph", text = "03/12/2019 13/13/2019" },
+    { kind = "paragraph", text = "Days 2 03/12/2019 04/12/2019" },
+    { kind = "paragraph", text = "03/12/19 04/12/2019" },
+    { kind = "paragraph", text = "3 × 03/12/2019" },
+    { kind = "paragraph", text = "–03/12/2019" },
+    { kind = "paragraph", text = "−03/12/2019" },
+]
+expected = [
+    "Days March 12, 2019 April 12, 2019 May 12, 2019",
+    "Days 03/12/2019 04/12/2019 patients",
+    "03/12/2019 13/13/2019",
+    "Days 2 03/12/2019 04/12/2019",
+    "03/12/19 04/12/2019",
+    "3 times March 12, 2019",
+    "–March 12, 2019",
+    "minus 03/12/2019",
+]
+
+[[case]]
+id = "slash-dates-in-a-row-en-gb"
+audit = 0
+issue = 1502
+goal = "A document tagged en-GB reads slash dates in a row separated only by whitespace (a flattened table row) all, or none of them: a number in figures before the first or an impossible date keeps the whole row as printed; a slash date after '3 ×' or an en dash reads as before, as an ISO date does (ruled at triage on 4 Dec 2026, #1502, extending #131)."
+language = "en-GB"
+blocks = [
+    { kind = "paragraph", text = "Days 03/12/2019 04/12/2019 05/12/2019" },
+    { kind = "paragraph", text = "Days 03/12/2019 04/12/2019 patients" },
+    { kind = "paragraph", text = "03/12/2019 13/13/2019" },
+    { kind = "paragraph", text = "Days 2 03/12/2019 04/12/2019" },
+    { kind = "paragraph", text = "03/12/19 04/12/2019" },
+    { kind = "paragraph", text = "3 × 03/12/2019" },
+    { kind = "paragraph", text = "–03/12/2019" },
+    { kind = "paragraph", text = "−03/12/2019" },
+]
+expected = [
+    "Days 3 December 2019 4 December 2019 5 December 2019",
+    "Days 3 December 2019 4 December 2019 patients",
+    "03/12/2019 13/13/2019",
+    "Days 2 03/12/2019 04/12/2019",
+    "03/12/19 04/12/2019",
+    "3 times 3 December 2019",
+    "–3 December 2019",
+    "minus 03/12/2019",
+]
+
+[[case]]
+id = "slash-dates-in-a-row-en"
+audit = 0
+issue = 1502
+goal = "A document tagged plain en, with no region, leaves slash dates in a row as printed, as before: their order is ambiguous (D-188, #131, #1502)."
+language = "en"
+blocks = [
+    { kind = "paragraph", text = "Days 03/12/2019 04/12/2019 05/12/2019" },
+    { kind = "paragraph", text = "Days 03/12/2019 04/12/2019 patients" },
+    { kind = "paragraph", text = "03/12/2019 13/13/2019" },
+    { kind = "paragraph", text = "Days 2 03/12/2019 04/12/2019" },
+    { kind = "paragraph", text = "03/12/19 04/12/2019" },
+    { kind = "paragraph", text = "3 × 03/12/2019" },
+    { kind = "paragraph", text = "–03/12/2019" },
+    { kind = "paragraph", text = "−03/12/2019" },
+]
+expected = [
+    "Days 03/12/2019 04/12/2019 05/12/2019",
+    "Days 03/12/2019 04/12/2019 patients",
+    "03/12/2019 13/13/2019",
+    "Days 2 03/12/2019 04/12/2019",
+    "03/12/19 04/12/2019",
+    "3 times 03/12/2019",
+    "–03/12/2019",
+    "minus 03/12/2019",
+]
+
+[[case]]
 id = "four-digit-count"
 audit = 0
 issue = 67
