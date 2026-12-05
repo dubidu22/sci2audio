@@ -30,6 +30,14 @@ ellipsis)"). A wrong definition would be heard through a whole paper, which is w
 is strict. So a definition in inline code or the reference list defines nothing, and a short
 form defined twice with different long forms gets both bridges and no use said in full.
 
+A loose definition (#1707) is still read as printed, and reported as a doubt over its long form
+and bracket: its short form's letters come in order from the long form, some from inside a word
+("Strafgesetzbuch (StGB)", "eXtensible Markup Language (XML)"), or its bracket holds the short
+form and more words ("Support Vector Machine (SVM classifier)"). Chosen a definition, it gets
+its bridge there and nothing else: no use is said in full from it, as for a short form defined
+twice, so every option's edits stay inside the doubt's span. A short form the paper defines
+strictly raises no such doubt: its uses, inside the loose bracket too, are said in full.
+
 A use is the short form as a word of its own: glued to no letter, digit, slash or full stop
 inside a name. In English it may carry a plural "s" (said on the long form's head noun,
 "regions of interest"), a possessive or a hyphen before a small word ("MLP-based" is
@@ -60,6 +68,7 @@ from functools import cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
 from sci2audio.textprep.characters import maths_letters_plain
+from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.notation import italic
 from sci2audio.textprep.readings import (
     BlockView,
@@ -146,6 +155,15 @@ _SHORT_LENGTH = range(2, 11)
 _ALONE_BEFORE = r"\w/\\@"
 _ALONE_AFTER = r"(?![\w/\\@]|\.\w)"
 _WINDOW = 400  # characters before a bracket in which its long form is looked for
+# a bracket whose first item is a short form and more words ("(SVM classifier)",
+# "(TLS-Protokoll)"): a loose definition at best (#1707)
+_BRACKET_MORE = re.compile(
+    rf"(?<={_LETTER})([ \u00a0\n]?)\(({_LETTER}{{2,11}})(?=[ \u00a0\-\u2010]{_LETTER})"
+)
+# the doubt a loose definition raises (#1707), and its options: the rule's own first
+DOUBT = "loose-definition"
+NOT_A_DEFINITION = "a"
+A_DEFINITION = "b"
 
 
 @dataclass(frozen=True)
@@ -262,6 +280,151 @@ def find_definitions(text: str, language: str) -> list[Definition]:
                 )
                 break
     return sorted(found, key=lambda definition: definition.start)
+
+
+def find_loose_definitions(
+    text: str, language: str, strict: Sequence[Definition] | None = None
+) -> list[Definition]:
+    """The loose definitions in `text`, in order (#1707): brackets the strict match of
+    `find_definitions` (or `strict`, what it found in `text`) does not take, where the short
+    form's letters come in order from the long form and some come from inside a word
+    ("Strafgesetzbuch (StGB)", "eXtensible Markup Language (XML)"), or where the bracket holds
+    the short form and more words ("Support Vector Machine (SVM classifier)"). The step reads
+    them as printed and asks whether they define their short forms."""
+    language = language.split("-", 1)[0].lower()
+    small = SMALL_WORDS.get(language)
+    if small is None:
+        return []
+    if strict is None:
+        strict = find_definitions(text, language)
+    opened = {found.inside - 1 for found in strict}  # where each strict bracket opens
+    plain = maths_letters_plain(text, language)
+    found: list[Definition] = []
+    for match in _BRACKET.finditer(text):
+        end = _closed(text, match.end())
+        if match.start(2) - 1 not in opened and end is not None:
+            found += _loose_before(text, plain, match, match.end(), end, small, more=False)
+    for match in _BRACKET_MORE.finditer(text):
+        item = _words_inside(plain, match.end(2))
+        end = None if item is None else _closed(text, item[1])
+        if match.start(2) - 1 not in opened and end is not None:
+            found += _loose_before(text, plain, match, match.end(2), end, small, more=True)
+    for match in _SHORT_FIRST.finditer(text):
+        inside = match.end()
+        item = None if inside - 1 in opened else _words_inside(plain, inside)
+        if item is None:
+            continue
+        words, rest = item
+        end = _closed(text, rest)
+        if end is None:
+            continue
+        for short, plural in _short_forms(match.group(1)):
+            if len(words) <= _most_words(short) and _loose(short, words[::-1], small, plain):
+                found.append(
+                    Definition(
+                        short,
+                        " ".join(text[inside:rest].split()),
+                        plural,
+                        match.start(),
+                        match.end(1),
+                        inside,
+                        rest,
+                        end,
+                        True,
+                        plain=" ".join(plain[inside:rest].split()),
+                    )
+                )
+                break
+    kept: list[Definition] = []
+    for each in sorted(found, key=lambda definition: definition.start):
+        if not any(each.start < other.end and other.start < each.end for other in [*strict, *kept]):
+            kept.append(each)
+    return kept
+
+
+def _loose_before(
+    text: str,
+    plain: str,
+    match: re.Match[str],
+    rest: int,
+    end: int,
+    small: frozenset[str],
+    *,
+    more: bool,
+) -> list[Definition]:
+    """The loose definition whose bracket `match` opens before its long form, or none: a
+    bracket that holds `more` than the short form may have a strict long form too."""
+    words = _words_before(plain, match.start())
+    for short, plural in _short_forms(match.group(2)):
+        first = _fit(short, words, small) if more else None
+        if first is None:
+            first = _loose_fit(short, words, small, plain)
+        if first is not None:
+            start = words[first].start
+            return [
+                Definition(
+                    short,
+                    " ".join(text[start : match.start()].split()),
+                    plural,
+                    start,
+                    match.start(),
+                    match.start(2),
+                    rest,
+                    end,
+                    plain=" ".join(plain[start : match.start()].split()),
+                )
+            ]
+    return []
+
+
+def _most_words(short: str) -> int:
+    """The most words a loose long form may have (Schwartz and Hearst, 2003)."""
+    return min(len(short) + 5, 2 * len(short))
+
+
+def _loose_fit(short: str, words: list[_Word], small: frozenset[str], text: str) -> int | None:
+    """The index in `words` (nearest first) of the word a loose long form for `short` starts
+    at, the shortest one, or None."""
+    for first in range(min(len(words), _most_words(short))):
+        if _loose(short, words[first::-1], small, text):
+            return first
+    return None
+
+
+def _loose(short: str, words: Sequence[_Word], small: frozenset[str], text: str) -> bool:
+    """Whether `words`, in reading order, are a loose long form for `short`: its first letter
+    is the first word's first letter, or a capital inside that word ("eXtensible"); each
+    later letter, in order, is any letter of a later place, in any case; and every word gives
+    a letter but a small word and the later part of a hyphenated word, the last word
+    unless it is the rest of a word split at a line end."""
+    head = words[0]
+    if head.part or head.text.lower() in small:
+        return False
+    last = len(words) - 1
+
+    def needs(at: int) -> bool:
+        word = words[at]
+        if at == last:
+            return not (word.part and text[word.start - 1 : word.start] == "\n")
+        return not (word.part or word.text.lower() in small)
+
+    @cache
+    def fits(letter: int, at: int, place: int, gave: bool) -> bool:
+        word = words[at].text
+        if letter == len(short):
+            return (gave or not needs(at)) and not any(map(needs, range(at + 1, len(words))))
+        if place == len(word):
+            if at == last or (needs(at) and not gave):
+                return False
+            return fits(letter, at + 1, 0, False)
+        if word[place].lower() == short[letter].lower() and fits(letter + 1, at, place + 1, True):
+            return True
+        return fits(letter, at, place + 1, gave)
+
+    word = head.text
+    places = [0] if word[0].lower() == short[0].lower() else []
+    places += [at for at in range(1, len(word)) if word[at].isupper() and word[at] == short[0]]
+    return any(fits(1, 0, place + 1, True) for place in places)
 
 
 def _closed(text: str, rest: int) -> int | None:
@@ -453,9 +616,15 @@ class AcronymStep(TextStep):
     stage = Stage.INLINE
 
     def find(self, document: Document, context: StepContext) -> list[Edit]:
+        return self.examine(document, context).edits
+
+    def examine(self, document: Document, context: StepContext) -> Findings:
+        """The step's edits, and a doubt at each loose definition (#1707): the rule reads it
+        as printed, and a run that chooses it a definition adds its bridge there, never a
+        use said in full, so every option's edits stay inside the doubt's span."""
         language = context.language.split("-", 1)[0].lower()
         if language not in BRIDGES:
-            return []
+            return Findings([])
         paper = _Paper.of(document, context, language)
         firsts = _firsts(paper.defined)
         shorts = frozenset(found.short for _, found in paper.defined)
@@ -465,14 +634,50 @@ class AcronymStep(TextStep):
         ]
         listed = acronym_list(language)
         respelled = [*listed.said, *(short for short in listed.spelled if short in shorts)]
+        doubts: list[Doubt] = []
+        bridged: dict[int, list[Definition]] = {}
+        for view in paper.views:
+            for found in paper.loose.get(view.index, ()):
+                doubt = _loose_doubt(view, found, language)
+                doubts.append(doubt)
+                if context.chosen(doubt.id) == A_DEFINITION:
+                    bridged.setdefault(view.index, []).append(found)
         edits = []
         for view in paper.views:
             text = view.block.text
             if terms or "(" in text or any(short in text for short in respelled):
                 edits += view.edits(
-                    lambda read, at=view.index: _found(at, read, language, terms, shorts)
+                    lambda read, at=view.index: _found(
+                        at, read, language, terms, shorts, bridged.get(at, ())
+                    )
                 )
-        return edits
+        return Findings(edits, tuple(doubts))
+
+
+def _loose_doubt(view: BlockView, found: Definition, language: str) -> Doubt:
+    """The doubt of a loose definition in the text `view` reads: over its long form and its
+    bracket, with the reading it would have as a definition in option b's label."""
+    text = view.read
+    bridge, _ = _bridge(0, text, found, language)
+    said = text[found.start : found.end]
+    for edit in sorted(bridge, key=lambda edit: -edit.span.start):
+        start, end = edit.span.start - found.start, edit.span.end - found.start
+        said = said[:start] + (edit.replacement or "") + said[end:]
+    span = Span(view.index, *view.printed_span(found.start, found.end))
+    form = text[slice(*found.short_span)]
+    bracket = text[found.inside - 1 : found.end]
+    return Doubt(
+        doubt_id(AcronymStep.id, DOUBT, span),
+        AcronymStep.id,
+        DOUBT,
+        span,
+        f'Does "{bracket}" define the short form "{form}"?',
+        (
+            Option(NOT_A_DEFINITION, "not a definition, read as printed"),
+            Option(A_DEFINITION, f'a definition, read as "{" ".join(said.split())}"'),
+        ),
+        NOT_A_DEFINITION,
+    )
 
 
 _Spans = tuple[tuple[int, int], tuple[int, int], tuple[int, int]]
@@ -491,6 +696,8 @@ class _Paper:
     # as printed, and the whole definition, each a (start, end) of the block's printed text
     printed: dict[tuple[int, int], _Spans]
     opening: frozenset[tuple[int, int]]  # the long forms that start a sentence
+    # each block's loose definitions (#1707), of no short form the paper defines strictly
+    loose: dict[int, list[Definition]]
 
     @classmethod
     def of(cls, document: Document, context: StepContext, language: str) -> _Paper:
@@ -504,14 +711,24 @@ class _Paper:
         defined: list[tuple[int, Definition]] = []
         printed: dict[tuple[int, int], _Spans] = {}
         opening: set[tuple[int, int]] = set()
+        loose: dict[int, list[Definition]] = {}
         for view in views:
             if "(" not in view.block.text:
                 continue
             starts: frozenset[int] | None = None
-            for found in find_definitions(view.read, language):
+            strict = find_definitions(view.read, language)
+
+            def in_code(found: Definition, view: BlockView = view) -> bool:
                 start, end = view.printed_span(found.start, found.end)
-                if any(low < end and start < high for low, high in code.get(view.index, ())):
+                return any(low < end and start < high for low, high in code.get(view.index, ()))
+
+            for found in find_loose_definitions(view.read, language, strict):
+                if not in_code(found):
+                    loose.setdefault(view.index, []).append(found)
+            for found in strict:
+                if in_code(found):
                     continue
+                start, end = view.printed_span(found.start, found.end)
                 defined.append((view.index, found))
                 printed[view.index, found.bracket] = (
                     view.printed_span(*found.long_span),
@@ -524,7 +741,13 @@ class _Paper:
                     starts = sentence_starts(view.read, language)
                 if found.start in starts:
                     opening.add((view.index, found.bracket))
-        return cls(document, context, views, defined, printed, frozenset(opening))
+        shorts = {found.short for _, found in defined}
+        loose = {
+            block: kept
+            for block, found in loose.items()
+            if (kept := [each for each in found if each.short not in shorts])
+        }
+        return cls(document, context, views, defined, printed, frozenset(opening), loose)
 
     def long_form(self, block: int, found: Definition) -> str:
         """A definition's long form as printed in its block."""
@@ -645,13 +868,15 @@ def _found(
     language: str,
     terms: Sequence[_Term] | None,
     defined: frozenset[str] | None = None,
+    bridged: Sequence[Definition] = (),
 ) -> Iterator[Edit]:
     """The step's one finder: its edits in one block's text, in text order. `terms` gives
     each term said in full, its long form as said, and `defined` every short form the paper
-    defines; None for a text that stands alone, whose own definitions say."""
+    defines; None for a text that stands alone, whose own definitions say. `bridged` are the
+    loose definitions chosen definitions there (#1707): each gets its bridge and nothing
+    more."""
     language = language.split("-", 1)[0].lower()
-    bridge = BRIDGES.get(language)
-    if bridge is None:
+    if language not in BRIDGES:
         return
     definitions = find_definitions(text, language) if "(" in text else []
     if defined is None:
@@ -665,33 +890,10 @@ def _found(
         ]
     edits = []
     taken: list[tuple[int, int]] = []
-    for found in definitions:
-        following = text[found.end :].lstrip()[:1]
-        comma = "" if not following or following in _NO_COMMA_BEFORE else ","
-        form = text[slice(*found.short_span)]
-        short = _said_form(form, language, defined=True)
-        if found.short_first:
-            said = SHORT_FIRST_BRIDGES[language]
-            long = text[found.inside : found.rest]
-            reason = f'the definition "{form} ({long})" is read "{short or form}{said}{long}"'
-            if short is not None:
-                edits.append(_replace(index, found.start, found.bracket, short, reason))
-            edits.append(_replace(index, found.bracket, found.inside, said, reason))
-            taken += [(found.start, found.inside), (found.end - 1, found.end)]
-        else:
-            said = bridge.format(short=short or form)
-            reason = f'the definition "({form})" is read "{said}"'
-            taken.append((found.bracket, found.rest))
-            if found.rest == found.end - 1:
-                edits.append(_replace(index, found.bracket, found.end, said + comma, reason))
-                continue
-            # the bracket goes on: what follows the short form stays, between commas
-            edits.append(_replace(index, found.bracket, found.rest, said, reason))
-        close = Span(index, found.end - 1, found.end)
-        if comma:
-            edits.append(Edit(close, EditKind.REPLACE, reason, AcronymStep.id, comma))
-        else:
-            edits.append(Edit(close, EditKind.REMOVE, reason, AcronymStep.id))
+    for found in [*definitions, *bridged]:
+        bridge, spans = _bridge(index, text, found, language)
+        edits += bridge
+        taken += spans
     starts: frozenset[int] | None = None
     for term in terms:
         if term.singular is None and term.plural is None:
@@ -732,6 +934,41 @@ def _found(
             edits.append(_replace(index, start, end, said, _said_reason(use.group(), said)))
             taken.append((start, end))
     yield from sorted(edits, key=lambda edit: edit.span.start)
+
+
+def _bridge(
+    index: int, text: str, found: Definition, language: str
+) -> tuple[list[Edit], list[tuple[int, int]]]:
+    """The edits that read a definition's bracket with its bridge, and the stretches of
+    `text` they take."""
+    following = text[found.end :].lstrip()[:1]
+    comma = "" if not following or following in _NO_COMMA_BEFORE else ","
+    form = text[slice(*found.short_span)]
+    short = _said_form(form, language, defined=True)
+    edits = []
+    if found.short_first:
+        said = SHORT_FIRST_BRIDGES[language]
+        long = text[found.inside : found.rest]
+        reason = f'the definition "{form} ({long})" is read "{short or form}{said}{long}"'
+        if short is not None:
+            edits.append(_replace(index, found.start, found.bracket, short, reason))
+        edits.append(_replace(index, found.bracket, found.inside, said, reason))
+        taken = [(found.start, found.inside), (found.end - 1, found.end)]
+    else:
+        said = BRIDGES[language].format(short=short or form)
+        reason = f'the definition "({form})" is read "{said}"'
+        taken = [(found.bracket, found.rest)]
+        if found.rest == found.end - 1:
+            edits.append(_replace(index, found.bracket, found.end, said + comma, reason))
+            return edits, taken
+        # the bracket goes on: what follows the short form stays, between commas
+        edits.append(_replace(index, found.bracket, found.rest, said, reason))
+    close = Span(index, found.end - 1, found.end)
+    if comma:
+        edits.append(Edit(close, EditKind.REPLACE, reason, AcronymStep.id, comma))
+    else:
+        edits.append(Edit(close, EditKind.REMOVE, reason, AcronymStep.id))
+    return edits, taken
 
 
 def dotted(short: str) -> str:
