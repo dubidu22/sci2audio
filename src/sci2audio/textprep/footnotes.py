@@ -18,9 +18,10 @@ A mark is found from what extraction recorded (D-143): a run of its own that is 
 superscript (EPUB, Markdown), set smaller than the block's main size (PDF) or set in that
 size but raised over the run beside it (a superior figure, #212), whose text is the label of
 a note on the same page (a printed asterisk matches a note marked by the asterisk operator),
-after a word of at least two letters (digits may follow: "Ahmad3" before an asterisk mark) or
-closing punctuation (the German closing quote too), and not followed by a maths operator. So
-"N3" and "|N|3" in a formula set in line stay. Each label is taken once per page, at its
+after a word of at least two letters (digits may follow: "Ahmad3" before an asterisk mark),
+closing punctuation (the German closing quote too) or a bound inside a confidence interval's
+bracket ("CI [1¹, 2]", #1493), and not followed by a maths operator. So "N3" and "|N|3" in a
+formula set in line stay. Each label is taken once per page, at its
 first match in reading order. A note whose mark is not found is still read.
 
 EPUB and Markdown tie a mark to its note by tags instead (D-428): a run tagged
@@ -106,6 +107,14 @@ _EXPONENT = re.compile(r"[0-9]{1,3}")  # a raised exponent after a number: "10�
 _SIGNED_EXPONENT = re.compile(r"[\u2212+-][0-9]{1,3}")  # "(I - P)⁻¹", "A⁻¹", "10⁻³": #589
 _SUPERSCRIPT = str.maketrans("0123456789\u2212-+", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁻⁺")
 _BRACKETED = re.compile(r"\[([^\[\]]+)\]|\(([^()]+)\)")  # "[1]" or "(1)": one pair
+# "CI" or "KI" (a German job's), maybe a plural, "=" or ":", then an interval's bracket up to
+# a bound, maybe the separator and the second bound: what stands before a mark inside the
+# interval ("95% CI [1", "KI [1,2; 3,4")
+_IN_INTERVAL = re.compile(
+    r"(?<![\w\u2032'])[CK]Is?\s*(?:[=:]\s*)?[\[(]\s*[-+\u2212]?[0-9][0-9.,]*"
+    r"(?:\s*[,;]\s*[-+\u2212]?[0-9][0-9.,]*)?\Z"
+)
+_INTERVAL_LOOK = 60  # how far back the bracket of an interval may open
 # what a mark's removal says about its note (#213)
 _READ_AFTER = "the note is read after the sentence that holds it"
 
@@ -837,7 +846,7 @@ class FootnoteStep(TextStep):
             end = start + len(mark)
             if (
                 (_set_small(run, main) or _raised(run, neighbours, main))
-                and _after_word(block.text[:start])
+                and (_after_word(block.text[:start]) or _in_interval(block.text[:start]))
                 and _not_maths(block.text[end:])
             ):
                 found.add(key)
@@ -1435,6 +1444,13 @@ def _after_word(before: str) -> bool:
         return False
     last = words[-1]
     return last[-1] in _CLOSING or _WORD_END.search(last) is not None
+
+
+def _in_interval(before: str) -> bool:
+    """True if a mark stands inside the bracket of a confidence interval, after a bound
+    ("CI [1¹, 2]", "KI [1; 2¹]"): there it is no exponent, so it is a mark wherever it
+    stands in the interval (#1493)."""
+    return _IN_INTERVAL.search(before[-_INTERVAL_LOOK:]) is not None
 
 
 def _not_maths(after: str) -> bool:

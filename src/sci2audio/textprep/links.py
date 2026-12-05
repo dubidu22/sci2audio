@@ -449,7 +449,7 @@ class LinkStep(TextStep):
         edits = []
         # furniture goes whole and a placeholder's notice covers it (D-128), unless a table or
         # figure is read as a paragraph with its notice off (#487); read without the hidden
-        # runs, as a second run reads (#434)
+        # runs and the marks, as a second run reads (#434, #1492)
         for view in second_run(self.id, document, context).blocks():
             block = view.block
             if not block.text.strip():
@@ -1190,7 +1190,23 @@ def only_links_before(text: str, position: int, language: str = "en") -> bool:
     if window > 0 and not ends:
         return False
     stretch = before[ends[-1].end() :] if ends else before
-    return bool(find_links(stretch, words=words)) and _link_words_only(stretch, words)
+    # a label that starts the sentence goes with the link after it ("Online: https://x.org
+    # (Smith, 2019).", #1493)
+    links = find_links(stretch, words=words)
+    label = _leading_label(words).match(stretch)
+    if label and links and links[0].start == label.end():
+        stretch = stretch[label.end() :]
+    return bool(links) and _link_words_only(stretch, words)
+
+
+@cache
+def _leading_label(words: LinkWords) -> re.Pattern[str]:
+    """A label and its colon at the start of a text, maybe with a pointer after it, up to
+    what follows: the links step removes them with a link that follows right there
+    ("Contact: j.doe@x.org", "Code: see https://x.org")."""
+    labels = "|".join(re.escape(label) for label in sorted(words.labels, key=len, reverse=True))
+    pointers = "|".join(re.escape(word) for word in sorted(words.pointers, key=len, reverse=True))
+    return re.compile(rf"\s*(?:{labels})\s*\*?\s*:\s*(?:(?:{pointers})\s+)?", re.IGNORECASE)
 
 
 def only_links_after(text: str, position: int, language: str = "en") -> bool:
