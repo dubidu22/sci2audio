@@ -1,8 +1,10 @@
 """What the voice says for a stretch of the listening script.
 
 Line breaks inside a block are where the printed lines ended, not something to hear: they
-are read as spaces here, not changed by an edit (Q4). Every run of white space becomes one
-space and the ends are trimmed. The text in the script itself stays as it is, so read-along
+are read as spaces here, not changed by an edit (Q4). A block break is a word break as well:
+the voice reads each block on its own, so "1" at one block's end and "1125" at the next one's
+start are two numbers, never "11125" (#1879). Every run of white space becomes one space and
+the ends are trimmed. The text in the script itself stays as it is, so read-along
 still points at the original characters.
 
 `unspoken` tells a stretch with nothing in it for a voice to say: no letter, digit or symbol
@@ -24,12 +26,17 @@ _WHITE_SPACE = re.compile(r"\s+")
 
 
 def spoken_text(pieces: Iterable[ScriptPiece], *, show_pauses: bool = False) -> str:
-    """The text the voice reads for these pieces, white space as single spaces.
+    """The text the voice reads for these pieces, white space and block breaks as single
+    spaces.
 
     With `show_pauses`, each pause shows as PAUSE_MARK (for reports and regression cases).
     """
     parts = []
+    block: int | None = None
     for piece in pieces:
+        if block is not None and piece.span.block != block:
+            parts.append(" ")
+        block = piece.span.block
         if piece.pause:
             if show_pauses:
                 parts.append(f" {PAUSE_MARK} ")

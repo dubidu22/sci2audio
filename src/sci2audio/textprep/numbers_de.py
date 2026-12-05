@@ -19,7 +19,8 @@ reason quotes the printed text (in English, as every reason in the report).
   `_bare_year`, #1688), while a label, sign, colon, bracket or number before it leaves it as
   printed. Before a capitalised word, 1500 to 1999 may as well be a count: the step reports
   that as a doubt (`_year_or_count`, #1676). What stands around the number is read past a
-  citation or link removed next to it, as a second run reads it (#1744).
+  citation or link removed next to it, as a second run reads it (#1744). Before "pro" or "je"
+  it is a rate's count, never a year (#1879).
 - N-de-4: ranges read "bis".
 - N-de-5, N-de-6: ordinals and dates with the ending the word before asks for ("am 3. Mai" is
   "am dritten Mai", "12.03.2019" "zwölfter März 2019", "2019-03-12" the same).
@@ -267,6 +268,8 @@ def _is_year(
     if _unit_follows(seen, end):
         return False  # "seit 1998 %": the units step's ("1998 Prozent", a capital after it)
     following = _NEXT_WORD.match(seen, end)
+    if following is not None and following["word"] in words_of("units", "de").per:
+        return False  # "seit 1125 m^{-3}" is "seit 1125 pro Kubikmeter" to a second run (#1879)
     # "seit 1998x" is "seit 1998 mal" after the units step, which a second run reads alike
     times = words_of("units", "de").signs["\u00d7"]
     return following is None or not (following["word"][0].isupper() or following["word"] == times)
@@ -346,13 +349,14 @@ def _bare_year(
     text: str, start: int, end: int, removed: Removed, after: _AfterNumber | None = None
 ) -> bool:
     """True if the number at start:end, which no year word makes a year, is read as one
-    (#1688, widening D-479): before a phrase end or a lowercase word that is no unit, and
-    after a lowercase word but a sign's or an approximate count's, a listed capitalised word
-    (`_BARE_YEAR_CAPITALS`) or at a sentence's start. A label ("Seite 1234"), a sign, colon,
-    bracket, comma or number before it leaves it as printed. Both sides are judged as a
-    second run sees them, past the citations and links removed there, and the word after it
-    as this step reads a date, an ordinal or a fraction there (`_word_ahead`, with `after`
-    made for `text`): "1234 12.03.2019" is "1234 zwölfter März 2019" then."""
+    (#1688, widening D-479): before a phrase end or a lowercase word that is no unit and no
+    "pro" or "je" (#1879), and after a lowercase word but a sign's or an approximate count's,
+    a listed capitalised word (`_BARE_YEAR_CAPITALS`) or at a sentence's start. A label
+    ("Seite 1234"), a sign, colon, bracket, comma or number before it leaves it as printed.
+    Both sides are judged as a second run sees them, past the citations and links removed
+    there, and the word after it as this step reads a date, an ordinal or a fraction there
+    (`_word_ahead`, with `after` made for `text`): "1234 12.03.2019" is "1234 zwölfter März
+    2019" then."""
     joined = _JOINED_NEXT.match(removed.seen_after(end), end)
     thousands = _JOINED_THOUSANDS.search(joined[0]) if joined is not None else None
     if thousands is not None and not 1100 <= int(thousands[1] + thousands[2]) <= 1999:
@@ -379,6 +383,8 @@ def _bare_year(
             return False
     elif not word_after[0].islower() or word_after in _sign_words(last=False) or word_after == "x":
         return False  # "1987 x 5" is "1987 mal 5" after the units step, or a variable
+    elif word_after in words_of("units", "de").per:
+        return False  # a rate: "1125 m^{-3}" is "1125 pro Kubikmeter" to a second run (#1879)
     if _joined_past_removal(text, start, removed):
         return False
     seen_before, at_start = removed.seen_before(start)

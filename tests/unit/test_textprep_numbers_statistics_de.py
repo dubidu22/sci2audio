@@ -878,6 +878,9 @@ def test_the_numbers_step_alone_keeps_the_contract_after_a_glued_full_stop(print
 @example(make_document([(BlockKind.PARAGRAPH, "im Jahr 1500 gibtseit 1998")], "de"))  # #1688
 @example(make_document([(BlockKind.PARAGRAPH, "Kapitel XIV. 1234")], "de"))  # #1688
 @example(make_document([(BlockKind.PARAGRAPH, "Kapitel I tseit 1.998. Jahr")], "de"))  # #1877
+@example(
+    make_document([(BlockKind.PARAGRAPH, "1–1"), (BlockKind.PARAGRAPH, "1125 m^{-3}")], "de")
+)  # #1879
 @example(make_document([(BlockKind.PARAGRAPH, "am 3.4. 1.234. Mal")], "de"))  # #1890
 def test_a_german_job_reads_the_same_on_a_second_run(document: Document) -> None:
     context = StepContext(document.language)
@@ -1088,6 +1091,28 @@ def test_a_bare_year_before_a_lowercase_word_or_a_phrase_end(printed: str, said:
     """#1688: 1100 to 1999 with no year word before it is read as a year before a lowercase
     word or a phrase end, after a lowercase word but a sign's, a listed capitalised word or
     at a sentence start; both runs read it alike."""
+    assert read_all(printed) == said
+    assert read_all(said) == said
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # a number before a unit the units step reads "pro Kubikmeter" is a count, and so on a
+        # second run, where "pro" follows it: never "11 hundert 25 pro Kubikmeter"
+        ("1125 m^{-3}", "1125 pro Kubikmeter"),
+        ("Es gab 1125 s^{-1}.", "Es gab 1125 pro Sekunde."),
+        ("seit 1125 m^{-3}", "seit 1125 pro Kubikmeter"),
+        # ... and before a printed "pro" or "je": a rate, never a year
+        ("Es gab 1500 pro Jahr.", "Es gab 1500 pro Jahr."),
+        ("Es gab 1500 je Teilnehmer.", "Es gab 1500 je Teilnehmer."),
+        # a year word still makes it a year, whatever follows
+        ("im Jahr 1990 pro Kopf", "im Jahr 19 hundert 90 pro Kopf"),
+    ],
+)
+def test_a_number_before_pro_is_a_count(printed: str, said: str) -> None:
+    """#1879: a number before "pro" or "je" (the units step's words before a unit) counts
+    something per unit; both runs read it alike."""
     assert read_all(printed) == said
     assert read_all(said) == said
 
