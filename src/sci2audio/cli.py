@@ -1252,6 +1252,11 @@ def _print_audio(env: CliEnv, job: AudioJob, script: ScriptJob | None, work: Pat
     )
     if job.ai is not None:
         out.write(_ai_result(job.ai) + "\n")
+    if job.cover_dropped is not None:
+        env.err.write(
+            f"{PROG}: warning: the EPUB's cover picture is left out of the audiobook: "
+            f"{_COVER_DROPPED[job.cover_dropped.reason]}\n"
+        )
     for item in job.skipped:
         page = f" on page {item.printed_page or item.page}" if item.page else ""
         env.err.write(
@@ -1274,6 +1279,14 @@ def _print_audio(env: CliEnv, job: AudioJob, script: ScriptJob | None, work: Pat
             f"The speech cache in {work} holds {_mb(cache)}; it makes a rerun quick. "
             f"`{PROG} clean {_quoted(job.result.document.content.source.name)}` removes it.\n"
         )
+
+
+# why a declared cover is not in the audiobook (#1397), by `DropReason`
+_COVER_DROPPED = {
+    "unsupported": "it is not a JPEG, PNG, GIF or WebP picture",
+    "too_large": "it is larger than the cover limits (20 MB, 10,000 pixels a side, 25 megapixels)",
+    "damaged": "it is damaged or could not be used",
+}
 
 
 def _ai_result(spending: Spending) -> str:

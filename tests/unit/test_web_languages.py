@@ -205,6 +205,7 @@ def used_keys() -> set[str]:
     found |= {f"library.when_{kind}" for kind in ("today", "yesterday")}  # library.when
     found |= {f"library.{kind}s" for kind in pages.CAPTURE_KINDS}  # a flag strip's words (#418)
     found |= {f"ai.stopped_{why}" for why in pages.AI_STOPS}  # why the chooser stopped (#1660)
+    found |= {f"job.cover_{why}" for why in pages.COVER_DROPPED}  # a cover left out (#1397)
     # api: where the AI chooser's key is, in words, for Settings and its script (#1689)
     for module in (pages, i18n, window, exports, api):
         path = Path(str(module.__file__))

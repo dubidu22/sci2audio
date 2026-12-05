@@ -42,7 +42,10 @@ from sci2audio.extraction.cover import (
     JPEG,
     PNG,
     Cover,
+    CoverDropped,
+    DropReason,
     PictureFile,
+    dropped_reason,
     first_frame,
     picture_type,
     small_enough,
@@ -114,28 +117,41 @@ def extract_epub_cover(path: Path) -> Cover | PictureFile | None:
     cover never stops a job). A GIF or WebP comes as a `PictureFile` of its first frame
     (`cover.first_frame`), for the app to convert to PNG (#134): output embeds only JPEG
     and PNG."""
+    found = find_epub_cover(path)
+    return None if isinstance(found, CoverDropped) else found
+
+
+def find_epub_cover(path: Path) -> Cover | PictureFile | CoverDropped | None:
+    """`extract_epub_cover`, telling a declared cover it leaves out apart from no cover
+    (#1397): None when the EPUB declares none or its package can't be read, as nobody
+    needs to hear of a cover the book never had."""
     try:
         data = path.read_bytes()
         book = _open(data, path.name)
     except (OSError, ExtractionError):
         return None
     try:
-        package = book.package()
-        item = package.cover()
+        try:
+            item = book.package().cover()
+        except ExtractionError:
+            return None
         if item is None:
             return None
-        image = book.read(item.path, limit=MAX_COVER, missing_ok=True)
-    except ExtractionError:
-        return None
+        image = book.read(item.path, limit=MAX_COVER)
+    except _TooLarge:
+        return CoverDropped(DropReason.TOO_LARGE)
+    except ExtractionError:  # missing from the zip, or a member that can't be unpacked
+        return CoverDropped(DropReason.DAMAGED)
     finally:
         book.close()
-    kind = picture_type(image) if image else None
-    if not image or kind is None or not small_enough(image):
-        return None
+    kind = picture_type(image)
+    reason = dropped_reason(image)
+    if reason is not None or kind is None:  # no kind always has a reason
+        return CoverDropped(reason or DropReason.UNSUPPORTED)
     if kind in (JPEG, PNG):
         return Cover(image, kind)
     still = first_frame(image)
-    return PictureFile(still, kind) if still else None
+    return PictureFile(still, kind) if still else CoverDropped(DropReason.DAMAGED)
 
 
 def extract_epub_picture(path: Path, ref: str) -> PictureFile | None:
@@ -164,6 +180,11 @@ def extract_epub_picture(path: Path, ref: str) -> PictureFile | None:
 
 
 # ---- the zip -------------------------------------------------------------------------
+
+
+class _TooLarge(ExtractionError):
+    """A member, or all read so far, unpacks to more than its limit: a cover's reason
+    differs from a damaged one's (#1397)."""
 
 
 def _open(data: bytes, name: str) -> _Book:
@@ -224,7 +245,7 @@ class _Book:
                     size += len(chunk)
                     self.total += len(chunk)
                     if size > limit or self.total > MAX_TOTAL:
-                        raise ExtractionError(f"{self.name}: the EPUB is too large or damaged")
+                        raise _TooLarge(f"{self.name}: the EPUB is too large or damaged")
                     chunks.append(chunk)
         except ExtractionError:
             raise

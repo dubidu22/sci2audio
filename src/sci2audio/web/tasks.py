@@ -263,6 +263,12 @@ def audio_work(
                 ],
                 # the chooser's totals, only for a job that had it on (#1660)
                 **({} if result.ai is None else {"ai": dataclasses.asdict(result.ai)}),
+                # why the book's own cover is not in the audiobook, only when it is not (#1397)
+                **(
+                    {}
+                    if result.cover_dropped is None
+                    else {"cover_dropped": str(result.cover_dropped.reason)}
+                ),
             }
         )
         written = result.written

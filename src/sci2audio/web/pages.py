@@ -50,6 +50,7 @@ from sci2audio.app.settings import LETTER_PACES, MAX_SPEED, MIN_SPEED
 from sci2audio.app.updates import RELEASES_URL, Outcome, release_page
 from sci2audio.app.voice import primary_language
 from sci2audio.core import CaptureType, Document
+from sci2audio.extraction import DropReason
 from sci2audio.textprep import (
     ACRONYM_FULL_USES,
     ACRONYM_SCOPES,
@@ -1267,6 +1268,7 @@ def making_card(
         folder = view["files"][0]["folder"] if view["files"] else ""
         card.update(
             heading=s("job.done_title"),
+            cover=_cover_dropped(s, progress.get("cover_dropped")),
             skipped=progress.get("skipped", []),
             folder=folder,
             renamed=_renamed(document, _report(document), Path(folder), view["files"])
@@ -1274,6 +1276,16 @@ def making_card(
             else Shortened(),
         )
     return card
+
+
+# why the book's own cover is not in the audiobook (#1397), as the done event names it
+COVER_DROPPED = frozenset(DropReason)
+
+
+def _cover_dropped(s: Strings, reason: Any) -> str:
+    """The done card's line on a cover the book declares and the audiobook goes without;
+    empty when there is none, or when the event names a reason it does not know."""
+    return s(f"job.cover_{reason}") if reason in COVER_DROPPED else ""
 
 
 def _renamed(
