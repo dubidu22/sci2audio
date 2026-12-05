@@ -27,9 +27,10 @@ quotes the printed text.
   or in the units step reads is written so ("2⁸"), since "28" is another number (#576).
 - N7, N8 (D-186): ratios "3:1" read "3 to 1"; fractions "1/2" read "1 half", "17/20" read
   "17 out of 20".
-- N9 (D-188): ISO dates read "12 March 2019". A slash date's order is the language tag's
-  region's alone (#131): en-US reads "03/12/2019" "March 12, 2019", en-GB "3 December 2019";
-  every other tag leaves it as printed, as do a two-digit year and an impossible date.
+- N9 (D-188): ISO dates read "12 March 2019", and an "x" between one and a number "times"
+  (#1500). A slash date's order is the language tag's region's alone (#131): en-US reads
+  "03/12/2019" "March 12, 2019", en-GB "3 December 2019"; every other tag leaves it as
+  printed, as do a two-digit year and an impossible date.
 - N10 (D-189): digits grouped by thin or no-break spaces ("50 000") read as one number.
 - R1 (D-185): Roman numerals after "Phase", "Type", "War" and similar read as numbers.
 - E1 (D-812): in a document that cites two editions, a page reference "(153/150)" read
@@ -44,7 +45,7 @@ from __future__ import annotations
 
 import calendar
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from functools import cache
 from types import MappingProxyType
 
@@ -568,10 +569,11 @@ def find_numbers(
     """
     plain = fold(text)
     ranges = english_ranges(text)
+    dates = _iso_dates(text)
     found = pick(
         [
             *arrows(text),
-            *_iso_dates(text),
+            *dates,
             *_slash_dates(text, region_of(language)),
             *_unjoined(text, _roman_numerals(plain, text)),
             *_grouped_digits(text),
@@ -586,7 +588,10 @@ def find_numbers(
     )
     # a range glued to a word's full stop is left whole, for the citations step (#1807)
     found = outside_glued_runs(found, glued_to_a_word(text, "en"))
-    return pick([*found, *tildes_read_after(text, found, "en")])
+    read_dates = [c for c in found if c in dates]
+    return pick(
+        [*found, *tildes_read_after(text, found, "en"), *_xs_read_after_dates(text, read_dates)]
+    )
 
 
 # a number joined to the next or the last one by a dash, colon or slash, by a space, or by
@@ -633,6 +638,33 @@ def _iso_dates(text: str) -> list[Candidate]:
             continue  # "1999-02-01:3": "1 February 1999:3" would be a ratio next time (#1053)
         found.append(Candidate(*match.span(), words, f'date "{match.group()}" read as "{words}"'))
     return found
+
+
+def _xs_read_after_dates(printed: str, dates: list[Candidate]) -> list[Candidate]:
+    """The units step's "times" for an "x" between an ISO date this step reads and a number,
+    which the units step leaves after the date's hyphen ("2019-12-03 x 3"): a second run sees
+    the year before it and reads it ("3 December 2019 times 3"), so this run does too, with
+    the units step's words (#1500), as "2019-12-03 × 3" reads. Only a window after each date
+    is looked at. Borrowing the units step's words is bound by "A step that proposes another
+    step's reading" in `readings.py`."""
+    xs = []
+    units: Sequence[Reading] | None = None
+    for c in dates:
+        at = c.end + 1 if printed[c.end : c.end + 1] == " " else c.end
+        if printed[at : at + 1] not in ("x", "X"):
+            continue
+        if units is None:
+            units = readings_of("units", printed, "en")
+        if holding(units, at) is not None:
+            continue  # read by the units step already
+        around = c.replacement + printed[c.end : c.end + WINDOW]
+        shifted = len(c.replacement) + at - c.end
+        read = holding(readings_of("units", around, "en"), shifted)
+        if read is None or (read.start, read.end) != (shifted, shifted + 1):
+            continue
+        reason = f'"{printed[at]}" after a date read in words read as "{read.words.strip()}"'
+        xs.append(Candidate(at, at + 1, read.words, reason))
+    return xs
 
 
 def _slash_dates(text: str, region: str) -> list[Candidate]:
