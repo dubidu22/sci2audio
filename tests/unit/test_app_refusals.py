@@ -220,8 +220,13 @@ def _bad_category(data: dict[str, Any]) -> None:
     data["made"]["settings"]["switched_off"] = ["no-such-category"]
 
 
-UNREADABLE = [_unknown_output_field, _no_speed, _bad_category]
-UNREADABLE_IDS = ["unknown-output-field", "no-speed", "unknown-category"]
+def _list_bitrate(data: dict[str, Any]) -> None:
+    # raised a bare AttributeError before #1572
+    data["made"]["output"]["mp3_bitrate"] = ["64k"]
+
+
+UNREADABLE = [_unknown_output_field, _no_speed, _bad_category, _list_bitrate]
+UNREADABLE_IDS = ["unknown-output-field", "no-speed", "unknown-category", "list-bitrate"]
 
 
 @pytest.mark.parametrize("change", UNREADABLE, ids=UNREADABLE_IDS)
@@ -254,15 +259,15 @@ def test_kept_settings_that_cannot_be_read_are_refused(tmp_path: Path, change: A
 
 
 @pytest.mark.parametrize("part", ["settings", "output"])
-def test_a_made_with_record_missing_a_whole_part_fails_as_it_always_did(
+def test_the_kept_settings_of_a_made_with_record_missing_a_whole_part_are_refused(
     tmp_path: Path, part: str
 ) -> None:
-    # not a refusal but a KeyError, which the command line reports as a bug: kept as it
-    # is, since only a record changed by hand lacks a part (#1524 changes no behaviour)
+    # a bare KeyError before #1572, which the command line reported as a bug
     run(tmp_path, FakeVoice(), (0,))
     change_record(tmp_path, lambda data: data["made"].pop(part))
-    with pytest.raises(KeyError):
+    with pytest.raises(OutputExistsError) as raised:
         kept_settings(tmp_path / "work", JobSettings(chapters=(1,)))
+    assert refusal(raised) == (OutputExistsError, UNREADABLE_SETTINGS)
 
 
 # ---- the finished check of `convert --with-script` ----------------------------------------
@@ -323,8 +328,8 @@ def _empty_title(data: dict[str, Any]) -> None:
 
 @pytest.mark.parametrize(
     "change",
-    [_book_of_two, _unknown_book_output_field, _no_book, _empty_title],
-    ids=["book-of-two", "unknown-output-field", "no-book", "empty-title"],
+    [_book_of_two, _unknown_book_output_field, _no_book, _empty_title, _list_bitrate],
+    ids=["book-of-two", "unknown-output-field", "no-book", "empty-title", "list-bitrate"],
 )
 def test_building_the_book_from_a_record_that_cannot_be_read_is_refused(
     tmp_path: Path, change: Any
@@ -416,26 +421,67 @@ def test_a_version_1_record_read_and_written_again_is_written_as_version_2_witho
 
 
 @pytest.mark.parametrize("part", ["settings", "output"])
-def test_a_job_keeping_settings_of_a_record_missing_a_whole_part_fails_with_a_bare_key_error(
+def test_a_job_keeping_settings_of_a_record_missing_a_whole_part_is_refused(
     tmp_path: Path, part: str
 ) -> None:
-    # outside the refusals, as `kept_settings` above: kept as it is (#1524)
+    # a bare KeyError before #1572, as `kept_settings` above
     run(tmp_path, FakeVoice(), (0,))
     change_record(tmp_path, lambda data: data["made"].pop(part))
-    with pytest.raises(KeyError) as raised:
+    with pytest.raises(OutputExistsError) as raised:
         run(tmp_path, FakeVoice(), (1,), keep_settings=True)
-    assert refusal(raised) == (KeyError, repr(part))
+    assert refusal(raised) == (OutputExistsError, UNREADABLE_SETTINGS)
 
 
 @pytest.mark.parametrize("part", ["settings", "output"])
-def test_the_finished_check_keeping_settings_of_a_record_missing_a_whole_part_fails_alike(
+def test_the_finished_check_keeping_settings_of_a_record_missing_a_whole_part_refuses_alike(
     tmp_path: Path, part: str
 ) -> None:
     run(tmp_path, FakeVoice(), (0, 1))
     change_record(tmp_path, lambda data: data["made"].pop(part))
-    with pytest.raises(KeyError) as raised:
+    with pytest.raises(OutputExistsError) as raised:
         finished(tmp_path, (0, 1), keep_settings=True)
-    assert refusal(raised) == (KeyError, repr(part))
+    assert refusal(raised) == (OutputExistsError, UNREADABLE_SETTINGS)
+
+
+# ---- book details that cannot be compared (#1572) ------------------------------------------
+
+
+def _book_as_mapping(data: dict[str, Any]) -> None:
+    # raised a bare KeyError or TypeError in the same-book check before #1572
+    data["made"]["book"] = {"title": "book", "authors": []}
+
+
+@pytest.mark.parametrize("keep", [False, True], ids=["plain", "keep-settings"])
+def test_a_job_on_a_record_whose_book_details_cannot_be_compared_is_refused(
+    tmp_path: Path, keep: bool
+) -> None:
+    run(tmp_path, FakeVoice(), (0,))
+    change_record(tmp_path, _book_as_mapping)
+    with pytest.raises(OutputExistsError) as raised:
+        run(tmp_path, FakeVoice(), (1,), keep_settings=keep)
+    assert refusal(raised) == (OutputExistsError, UNREADABLE_SETTINGS)
+
+
+@pytest.mark.parametrize("keep", [False, True], ids=["plain", "keep-settings"])
+def test_the_finished_check_of_a_record_whose_book_details_cannot_be_compared_refuses(
+    tmp_path: Path, keep: bool
+) -> None:
+    run(tmp_path, FakeVoice(), (0, 1))
+    change_record(tmp_path, _book_as_mapping)
+    with pytest.raises(OutputExistsError) as raised:
+        finished(tmp_path, (0, 1), keep_settings=keep)
+    assert refusal(raised) == (OutputExistsError, UNREADABLE_SETTINGS)
+
+
+def test_a_job_replacing_a_record_whose_book_details_cannot_be_compared_replaces_it(
+    tmp_path: Path,
+) -> None:
+    # the refusal says to replace them, so replacing is never refused for it; the same-book
+    # check is not asked, as replacing answers before it (#1572)
+    run(tmp_path, FakeVoice(), (0,))
+    change_record(tmp_path, _book_as_mapping)
+    run(tmp_path, FakeVoice(), (1,), overwrite=True)
+    assert record_data(tmp_path)["made"] == MADE
 
 
 # ---- the audio job, when no chapter made so far is still its own (#1527) -------------------

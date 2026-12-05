@@ -7,12 +7,15 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 from audio_fakes import FakeVoice
+from hypothesis import given
+from hypothesis import strategies as st
 
 from sci2audio.app import (
     JobSettings,
@@ -202,6 +205,26 @@ def test_a_version_1_record_does_not_say_which_book_it_is() -> None:
     assert MadeWith(None).same_book(book()) is None
 
 
+@pytest.mark.parametrize(
+    "details", [{"title": "book"}, None, 7], ids=["a-mapping", "null", "a-number"]
+)
+def test_book_details_that_cannot_be_compared_refuse_as_settings_that_cannot_be_read(
+    details: Any,
+) -> None:
+    # a mapping raised a bare KeyError or TypeError here, a null or a number TypeError (#1572)
+    view = MadeWith(made(lambda data: data.update(book=details)))
+    with pytest.raises(OutputExistsError) as raised:
+        view.same_book(book())
+    assert (type(raised.value), str(raised.value)) == (OutputExistsError, UNREADABLE_SETTINGS)
+
+
+def test_book_details_of_another_shape_that_compare_still_answer_as_before() -> None:
+    # a text slices as a list does: never this book, as before (#1572 refuses only what
+    # raised)
+    assert MadeWith(made(lambda data: data.update(book="book"))).same_book(book()) is False
+    assert MadeWith(made(lambda data: data.update(book=[]))).same_book(book()) is False
+
+
 # ---- the kept settings, refusing ----------------------------------------------------------
 
 
@@ -285,10 +308,37 @@ def test_an_unreadable_output_part_refuses_the_kept_settings_and_not_the_loose_o
     assert loose == replace(ASKED, voice="", switched_off=frozenset({Category.FOOTNOTE_TEXTS}))
 
 
-@pytest.mark.parametrize("part", ["settings", "output"])
-def test_a_record_missing_a_whole_part_raises_a_key_error_as_it_always_did(part: str) -> None:
-    with pytest.raises(KeyError):
-        MadeWith(made(lambda data: data.pop(part))).kept_settings(ASKED)
+def _list_bitrate(data: dict[str, Any]) -> None:
+    data["output"]["mp3_bitrate"] = ["64k"]
+
+
+def _pause_beyond_float(data: dict[str, Any]) -> None:
+    data["output"]["chapter_pause"] = 10**400  # JSON keeps an integer of any size
+
+
+def _speed_beyond_float(data: dict[str, Any]) -> None:
+    data["settings"]["speed"] = 10**400
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda data: data.pop("settings"),
+        lambda data: data.pop("output"),
+        _list_bitrate,
+        _pause_beyond_float,
+        _speed_beyond_float,
+    ],
+    ids=["no-settings", "no-output", "list-bitrate", "pause-beyond-float", "speed-beyond-float"],
+)
+def test_a_record_damaged_past_the_shapes_once_caught_refuses_the_kept_settings(
+    change: Any,
+) -> None:
+    # a whole part missing raised a bare KeyError, a list bit rate AttributeError and a
+    # number past a float OverflowError, which the command line reported as bugs (#1572)
+    with pytest.raises(OutputExistsError) as raised:
+        MadeWith(made(change)).kept_settings(ASKED)
+    assert (type(raised.value), str(raised.value)) == (OutputExistsError, UNREADABLE_SETTINGS)
 
 
 # ---- the kept settings, never refusing --------------------------------------------------
@@ -360,8 +410,19 @@ def test_the_book_details_are_those_the_chapters_were_made_with() -> None:
         lambda data: data.update(book=["book", []]),
         lambda data: data["book"].__setitem__(0, " "),
         _bogus_output,
+        _list_bitrate,
+        _pause_beyond_float,
+        lambda data: data.pop("output"),
     ],
-    ids=["no-book", "book-of-two", "empty-title", "unknown-output-field"],
+    ids=[
+        "no-book",
+        "book-of-two",
+        "empty-title",
+        "unknown-output-field",
+        "list-bitrate",
+        "pause-beyond-float",
+        "no-output",
+    ],
 )
 def test_book_details_that_cannot_be_read_raise_value_error(change: Any) -> None:
     # the whole message, not a part of it: the book builder words its own refusal
@@ -369,6 +430,86 @@ def test_book_details_that_cannot_be_read_raise_value_error(change: Any) -> None
         MadeWith(made(change)).book_details()
     with pytest.raises(ValueError, match=r"^a version 1 record keeps no book details$"):
         MadeWith(None).book_details()
+
+
+# ---- a record damaged in any way (#1572) ---------------------------------------------------
+
+# any value JSON holds, an integer past a float's range among them
+_JSON_LEAF = st.one_of(
+    st.none(),
+    st.booleans(),
+    st.integers(),
+    st.just(10**400),
+    st.floats(allow_nan=False),
+    st.text(max_size=8),
+)
+_JSON = st.recursive(
+    _JSON_LEAF,
+    lambda inner: (
+        st.lists(inner, max_size=3) | st.dictionaries(st.text(max_size=8), inner, max_size=3)
+    ),
+    max_leaves=6,
+)
+
+
+def _places(data: Any, path: tuple[Any, ...] = ()) -> Iterator[tuple[Any, ...]]:
+    """Every place in `data`, as the keys and indices leading to it."""
+    yield path
+    items = (
+        data.items()
+        if isinstance(data, dict)
+        else enumerate(data)
+        if isinstance(data, list)
+        else ()
+    )
+    for key, value in items:
+        yield from _places(value, (*path, key))
+
+
+@st.composite
+def damaged_records(draw: st.DrawFn) -> dict[str, Any]:
+    """MADE with a few places removed or given a value of another kind."""
+    data = made()
+    for _ in range(draw(st.integers(1, 3))):
+        places = [p for p in _places(data) if p]
+        if not places:
+            break
+        *parents, last = draw(st.sampled_from(places))
+        holder = data
+        for key in parents:
+            holder = holder[key]
+        if draw(st.booleans()):
+            del holder[last]
+        else:
+            holder[last] = draw(_JSON)
+    return data
+
+
+def _answer(ask: Callable[[], Any]) -> Any:
+    """What `ask` gives, or the refusal it raises; any other error fails the test."""
+    try:
+        return ask()
+    except ValueError as error:  # OutputExistsError is not one
+        return (ValueError, str(error))
+    except OutputExistsError as error:
+        return (type(error), str(error))
+
+
+@given(damaged_records())
+def test_a_damaged_record_gives_an_answer_or_one_of_the_two_refusals(raw: dict[str, Any]) -> None:
+    view = MadeWith(raw)
+    unreadable = (OutputExistsError, UNREADABLE_SETTINGS)
+    kept = _answer(lambda: view.kept_settings(ASKED))
+    assert kept == unreadable or [type(k) for k in kept] == [JobSettings, OutputSettings]
+    assert type(view.kept_or_own(ASKED)) is JobSettings
+    assert _answer(lambda: view.same_book(book())) in (True, False, unreadable)
+    details = _answer(view.book_details)
+    assert details == (ValueError, "the book details cannot be read") or [
+        type(d) for d in details
+    ] == [BookInfo, OutputSettings]
+    # what differs is said in words, whatever the record holds
+    assert isinstance(view.changes(MadeWith(made())), list)
+    assert isinstance(view.settings_changed(MadeWith(made())), SettingsChangedError)
 
 
 # ---- what differs -----------------------------------------------------------------------
