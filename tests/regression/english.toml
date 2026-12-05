@@ -338,6 +338,61 @@ blocks = [
 ]
 expected = ["Algorithm 1 The first pass.", "Algorithm 1 and Figure 1 are skipped.", "Figure 1: Both passes."]
 
+# A caption label on a line of its own, its title on the next with no punctuation between
+# them (IEEE's "TABLE I", #1765), gets a marked pause after the label, so it is heard as
+# "Table 2:" is (#1781, ruling of 5 Dec 2026). A full stop or colon after the label, or a
+# title on the label's own line, changes nothing.
+
+[[case]]
+id = "caption-label-on-its-own-line-pauses"
+audit = 0
+issue = 1781
+goal = "A pause after a caption label printed on a line of its own above its title with no punctuation between them ('TABLE I', 'Fig. 3'), the way 'Table 2:' is heard; the reason is 'caption label on its own line' (D-57)."
+blocks = [
+    { kind = "caption", text = "TABLE I\nHeading Numbers in Three Common Styles", label = "TABLE I", describes = 1 },
+    { kind = "table", text = "Style Level\nIEEE I" },
+    { kind = "figure", text = "0 10 20" },
+    { kind = "caption", text = "Fig. 3\nResponse over time.", label = "Fig. 3", describes = 2 },
+]
+expected = [
+    "TABLE 1 [pause] Heading Numbers in Three Common Styles",
+    "TABLE 1 is skipped.",
+    "Figure 3 is skipped.",
+    "Figure 3 [pause] Response over time.",
+]
+utterances = [
+    "TABLE 1",
+    "[pause]",
+    "Heading Numbers in Three Common Styles",
+    "TABLE 1 is skipped.",
+    "Figure 3 is skipped.",
+    "Figure 3",
+    "[pause]",
+    "Response over time.",
+]
+
+[[case]]
+id = "caption-label-with-its-punctuation-or-title-on-its-line-does-not-pause"
+audit = 0
+issue = 1781
+goal = "No pause where a full stop or colon follows the label, even over a line break, nor where the title runs on the label's own line (#1781)."
+blocks = [
+    { kind = "caption", text = "Table 2:\nMean scores by group.", label = "Table 2", describes = 1 },
+    { kind = "table", text = "Group n Mean" },
+    { kind = "figure", text = "0 10 20" },
+    { kind = "caption", text = "Fig. 3.\nResponse over time.", label = "Fig. 3", describes = 2 },
+    { kind = "figure", text = "0 5" },
+    { kind = "caption", text = "Fig. 4 Response\nat rest.", label = "Fig. 4", describes = 4 },
+]
+expected = [
+    "Table 2: Mean scores by group.",
+    "Table 2 is skipped.",
+    "Figure 3 is skipped.",
+    "Figure 3. Response over time.",
+    "Figure 4 is skipped.",
+    "Figure 4 Response at rest.",
+]
+
 [[case]]
 id = "numbered-formula"
 audit = 0

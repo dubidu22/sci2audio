@@ -181,7 +181,7 @@ def _sample_documents() -> tuple[Document, ...]:
     german_mark = len(german[4][1]) - 1  # type: ignore[index]
     german_tags = {4: [(german_mark, german_mark + 1, "sup")]}
     # a title block with affiliation marks (#93), then text with a hidden run and an inline
-    # page-break marker (#193)
+    # page-break marker (#193), then a table with IEEE's caption
     title = [
         Block(BlockKind.FURNITURE, "arXiv:2401.00002v1", role=FurnitureRole.SIDE_STAMP),
         (BlockKind.PARAGRAPH, "Listening to Papers"),
@@ -190,6 +190,9 @@ def _sample_documents() -> tuple[Document, ...]:
         Block(BlockKind.FOOTNOTE, "\u2217Corresponding author.", label="\u2217"),
         (BlockKind.HEADING, "Abstract"),
         (BlockKind.PARAGRAPH, "We read 13 it aloud SECRET today."),
+        # IEEE's table label on a line of its own over its title (#1765, #1781)
+        Block(BlockKind.CAPTION, "TABLE I\nHeadings Read Aloud", describes=8, label="TABLE I"),
+        (BlockKind.TABLE, "Style Level\nIEEE I"),
     ]
     title_tags: dict[int, list[tuple[int, int, str | tuple[str, ...]]]] = {
         2: [(8, 11, "sup"), (20, 21, "sup"), (21, 22, "sup")],

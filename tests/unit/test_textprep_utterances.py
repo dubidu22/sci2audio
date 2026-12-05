@@ -1057,7 +1057,8 @@ def test_every_corpus_paper_cuts_into_utterances_under_the_limit(paper: Path) ->
     document, script = paper_script(paper)
     utterances = cut_utterances(document, script)
     assert utterances
-    assert all(0 < len(u.text) <= DEFAULT_MAX_CHARS for u in utterances)
+    # a pause is an utterance with no text (a caption label's, #1781); every other has some
+    assert all(not u.text if u.pause else 0 < len(u.text) <= DEFAULT_MAX_CHARS for u in utterances)
     for utterance in utterances:
         document.check_span(utterance.span)
     for index in range(len(document.blocks)):

@@ -15,7 +15,8 @@ here so every rule PR places its step deliberately. Planned order for v1.0:
   hyphenation (#65): a one-character fix placed earlier would block the rules after it, so it
   only applies where no other rule rewrote the text (D-150). So the rules before it see the
   printed characters (ligatures, maths letters, TeX accents set apart, "eV˚A") and must
-  match those forms themselves
+  match those forms themselves; after them only the pause after a caption label on a line
+  of its own (#1781), which takes no text
 - move (#213): footnote places, which reads each footnote after the sentence holding its
   mark; moves run last, so they never block a rule about the text
 
@@ -30,6 +31,7 @@ from collections.abc import Sequence
 
 from sci2audio.textprep.abbreviations import AbbreviationStep
 from sci2audio.textprep.acronyms import AcronymStep
+from sci2audio.textprep.captions import CaptionPauseStep
 from sci2audio.textprep.characters import UnicodeStep
 from sci2audio.textprep.citations import CitationStep
 from sci2audio.textprep.footnotes import (
@@ -78,6 +80,9 @@ BUILT_IN_STEPS: tuple[TextStep, ...] = (
     # characters and hyphenation stay the last inline steps (D-150)
     UnicodeStep(),
     LineEndHyphenStep(),
+    # a pause after a caption label last: an empty edit that loses to any reading over the
+    # label's end, so it never takes text from a rule (#1781)
+    CaptionPauseStep(),
     # moves last: a footnote is read after the sentence with its mark (#213, D-558)
     FootnotePlaceStep(),
 )

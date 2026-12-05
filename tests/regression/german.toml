@@ -908,6 +908,25 @@ blocks = [
 expected = ["Algorithmus 1 Der erste Durchlauf.", "Algorithmus 1 und Abbildung 1 werden übersprungen.", "Abbildung 1: Beide Durchläufe."]
 
 [[case]]
+id = "de-caption-label-on-its-own-line-pauses"
+audit = 0
+issue = 1781
+goal = "A German caption label on a line of its own above its title, no punctuation between them, gets a pause after it, as 'Abbildung 2:' is heard (#1781); 'Abb. 3' printed so too."
+language = "de"
+blocks = [
+    { kind = "figure", text = "0 10 20" },
+    { kind = "caption", text = "Abbildung 2\nVerlauf über die Zeit", label = "Abbildung 2", describes = 0 },
+    { kind = "figure", text = "0 5" },
+    { kind = "caption", text = "Abb. 3\nVerlauf in Ruhe", label = "Abb. 3", describes = 2 },
+]
+expected = [
+    "Abbildung 2 wird übersprungen.",
+    "Abbildung 2 [pause] Verlauf über die Zeit",
+    "Abbildung 3 wird übersprungen.",
+    "Abbildung 3 [pause] Verlauf in Ruhe",
+]
+
+[[case]]
 id = "de-notice-figure-without-caption"
 audit = 0
 issue = 212

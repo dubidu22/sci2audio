@@ -53,7 +53,8 @@ furniture = []
 footnotes = [
   { page = 1, marks = ["1"] },
 ]
-# IEEE sets the label in capitals over the caption, "TABLE I".
+# IEEE sets the label in capitals over the caption, "TABLE I", on a line of its own with no
+# punctuation before the title below it: it is read with a pause after it (#1781).
 tables = [
   { page = 1, labels = ["TABLE I"] },
 ]
