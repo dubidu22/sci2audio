@@ -115,6 +115,8 @@ def folders(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     monkeypatch.setattr(launch, "SHUTDOWN_WAIT", 0.5)
     # never pywebview's real Cocoa engine or a real observer in the test process (#717)
     monkeypatch.setattr(window, "load_appkit", lambda: None)
+    # never the system's own window calls on a fake window's handle (Windows, #1749)
+    monkeypatch.setattr(window, "put_on_top", lambda handle: None)
     handlers = list(window.log.handlers)
     yield tmp_path
     for handler in window.log.handlers:
@@ -489,6 +491,35 @@ def test_a_quit_watch_that_fails_still_stops_the_server(
     with pytest.raises(RuntimeError):  # `main` then falls back to the browser
         window.run_window(FakeWebview())
     assert not answers(urls[0])  # and no second server runs beside the window's
+
+
+def test_the_window_engine_is_loaded_before_the_server_can_be_asked(
+    folders: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Loading the engine (WebView2's .NET libraries through pythonnet) holds Python's
+    interpreter lock as long as it takes: while the server ran beside it, a second start
+    once got no answer for 30 s (#1749). One that cannot load starts no server at all."""
+    order: list[str] = []
+    webview = FakeWebview(lambda win: order.append("window"))
+    webview.initialize = lambda: order.append("engine")  # type: ignore[attr-defined]
+    real_bind = window.bind
+
+    def bind_and_note() -> Any:
+        order.append("server")
+        return real_bind()
+
+    monkeypatch.setattr(window, "bind", bind_and_note)
+    assert window.run_window(webview) == 0
+    assert order == ["engine", "server", "window"]
+
+    def broken() -> None:
+        raise RuntimeError("WebView2 is missing")
+
+    order.clear()
+    webview.initialize = broken  # type: ignore[attr-defined]
+    with pytest.raises(RuntimeError):  # `main` then falls back to the browser
+        window.run_window(webview)
+    assert order == []
 
 
 def test_appkit_is_loaded_only_on_macos_and_only_from_the_window_engine(

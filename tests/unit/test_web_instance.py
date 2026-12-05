@@ -446,6 +446,18 @@ def test_the_server_shows_itself_by_opening_its_page_in_the_browser_again(
 # ---- the app's window --------------------------------------------------------------------
 
 
+class FakeHandle:
+    def ToInt64(self) -> int:
+        return 4711
+
+
+class FakeForm:
+    """The window's WinForms form (`native`) as bringing it forward reads it on Windows."""
+
+    WindowState = 0  # normal
+    Handle = FakeHandle()
+
+
 class ShownWindow(FakeWindow):
     """pywebview's window with what bringing it forward uses."""
 
@@ -453,6 +465,7 @@ class ShownWindow(FakeWindow):
         super().__init__(*args, **options)
         self.calls: list[str] = []
         self._on_top = False
+        self.native = FakeForm()
 
     def restore(self) -> None:
         self.calls.append("restore")
@@ -491,9 +504,15 @@ def test_the_app_holds_the_lock_while_its_window_is_open(
         seen["lock"] = file.read()
         port = int(win.url.split(":")[2].split("/")[0])
         seen["port"] = port
-        # a second start, as it asks: the running app brings its window forward
+        win.events.loaded.fire()  # the window can take calls
+        # a second start, as it asks: the running app brings its window forward, on the
+        # window's own thread (#1749)
         seen["second"] = instance.take(8123, file=file)
-        seen["calls"] = list(win.calls)  # type: ignore[attr-defined]
+        calls: list[str] = win.calls  # type: ignore[attr-defined]
+        deadline = time.monotonic() + 10
+        while "show" not in calls and time.monotonic() < deadline:
+            time.sleep(0.01)
+        seen["calls"] = list(calls)
 
     webview = ShownWebview(while_open)
     assert window.run_window(webview) == 0
@@ -582,7 +601,7 @@ def test_a_window_that_cannot_be_brought_forward_is_logged_and_stays(
     try:
         app_window = window.AppWindow(FakeWebview(), launch.Background(sock, config), config)
         app_window.window = FakeWindow("sci2audio", config.start_url)  # no restore, no show
-        app_window.show()  # never raises: the answer to the second start must still go out
+        app_window.bring_forward()  # never raises: the window's own thread goes on
     finally:
         sock.close()
     assert "the window could not be brought forward" in log_text(folders)
@@ -612,7 +631,7 @@ def test_on_macos_the_app_itself_comes_forward(
             FakeWebview(), launch.Background(sock, config), config, platform="darwin"
         )
         app_window.window = ShownWindow("sci2audio", config.start_url)
-        app_window.show()
+        app_window.bring_forward()
     finally:
         sock.close()
     assert app_window.window.calls == ["restore", "show"]  # no on-top trick on macOS
@@ -623,10 +642,18 @@ def test_on_macos_the_app_itself_comes_forward(
 
 def test_on_windows_a_window_that_is_not_minimised_keeps_its_size(
     folders: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    class Form:
+    """The window is put on top for a moment through the system's call, which lets go of
+    Python's interpreter lock while the GUI thread handles it, never through pywebview's
+    `on_top`: that sets the form's TopMost from this thread with the lock held, while the
+    GUI thread needs the lock for its own callbacks, and the window hung (#1749)."""
+
+    class Form(FakeForm):
         WindowState = 2  # maximised
 
+    raised: list[int] = []
+    monkeypatch.setattr(window, "put_on_top", raised.append)
     sock = bind()
     config = make_config(folders, port=sock.getsockname()[1], launched_as="window")
     try:
@@ -636,11 +663,37 @@ def test_on_windows_a_window_that_is_not_minimised_keeps_its_size(
         win = ShownWindow("sci2audio", config.start_url)
         win.native = Form()  # type: ignore[attr-defined]
         app_window.window = win
-        app_window.show()
-        assert win.calls == ["show", "on_top=True", "on_top=False"]
+        app_window.bring_forward()
+        assert win.calls == ["show"]  # never on_top
+        assert raised == [4711]
         win.calls.clear()
         Form.WindowState = 1  # minimised
-        app_window.show()
-        assert win.calls == ["restore", "show", "on_top=True", "on_top=False"]
+        app_window.bring_forward()
+        assert win.calls == ["restore", "show"]
+        assert raised == [4711, 4711]
     finally:
         sock.close()
+
+
+class User32:
+    """The system's user32 as `put_on_top` calls it."""
+
+    def __init__(self, answer: int = 1) -> None:
+        self.calls: list[tuple[Any, ...]] = []
+        self.answer = answer
+
+    def SetWindowPos(self, *args: Any) -> int:
+        self.calls.append(args)
+        return self.answer
+
+
+def test_putting_on_top_raises_the_window_for_a_moment_without_moving_or_activating_it() -> None:
+    user32 = User32()
+    window.put_on_top(4711, user32)
+    flags = window.SWP_NOSIZE | window.SWP_NOMOVE | window.SWP_NOACTIVATE
+    assert user32.calls == [
+        (4711, window.HWND_TOPMOST, 0, 0, 0, 0, flags),
+        (4711, window.HWND_NOTOPMOST, 0, 0, 0, 0, flags),
+    ]
+    with pytest.raises(OSError, match="SetWindowPos refused"):  # bring_forward logs it
+        window.put_on_top(4711, User32(answer=0))
