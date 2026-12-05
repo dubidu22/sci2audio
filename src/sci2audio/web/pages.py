@@ -424,14 +424,29 @@ def _when_text(s: Strings, moment: datetime | None) -> str:
     return value if kind == "date" else s(f"library.when_{kind}", value=value)  # ISO (D-290)
 
 
+def _length(s: Strings, got: Heard | None) -> str:
+    if got is None or got.duration <= 0:
+        return ""
+    return length_text(got.duration, s("library.hours"), s("library.minutes"))
+
+
+def _shelf_partly(s: Strings, key: str, got: Heard | None) -> dict[str, Any] | None:
+    """The library row's "2 of 3 chapters ready" chip and the length of what plays, for a
+    shelf item of a book that plays in part: the item leads to play, and the listener sees
+    the book is partial before pressing it (#1834)."""
+    if key != "partly" or got is None or got.chapters is None:
+        return None
+    return {"chip": CHIPS[key], "said": _state_text(s, key, got), "length": _length(s, got)}
+
+
 def _meta(s: Strings, authors: tuple[str, ...], pages: int | None, got: Heard | None) -> str:
     parts = []
     if authors:
         parts.append(", ".join(authors))
     if pages:
         parts.append(s("library.pages", n=pages))
-    if got is not None and got.duration > 0:
-        parts.append(length_text(got.duration, s("library.hours"), s("library.minutes")))
+    if length := _length(s, got):
+        parts.append(length)
     return " · ".join(parts)
 
 
@@ -544,6 +559,7 @@ def _shelf(
     documents = state.store.all()
     places = [(d.folder, d.id, d.id) for d in documents]
     places += [(j.work, j.document, j.id) for j in state.config.outside]
+    stored = {d.id: d for d in documents}
     titles = {d.id: (read_about(d.folder) or None) for d in documents}
     names = {d.id: d.name for d in documents} | {j.id: j.name for j in state.config.outside}
 
@@ -552,20 +568,25 @@ def _shelf(
         return about.title if about else names[key]
 
     keep = None
-    for work, document, key in sorted(places, key=lambda p: -position_age(p[0])):
+    for work, document_key, key in sorted(places, key=lambda p: -position_age(p[0])):
         if not position_age(work):
             break
-        got = _now(books, key, left=False).got
+        now = _now(books, key, left=False)
+        got = now.got
         part = None if got is None else got.fraction
         if got is not None and got.resume and got.time is not None and part is not None:
+            # a command-line book's row says "From the command line" whatever plays (#1296)
+            found = stored.get(key)
+            shown_as = "cli" if found is None else _state_of(state, found, got, book=now.book)
             keep = {
                 "id": key,
                 "title": title(key),
                 "href": f"/documents/{key}/listen#continue",
                 "text": s("shelf.continue", time=clock(got.time)),
                 "percent": _percent(part),
+                "partly": _shelf_partly(s, shown_as, got),
                 "current": key == here,
-                "captures": _capture_flags(s, counted, work, document),
+                "captures": _capture_flags(s, counted, work, document_key),
             }
             break
 
@@ -602,6 +623,7 @@ def _shelf(
                 "href": f"/documents/{document.id}/listen" if got else f"/documents/{document.id}",
                 "text": text,
                 "percent": _percent(part) if got is not None else None,
+                "partly": _shelf_partly(s, key, got),
                 "current": document.id == here,
                 "captures": _capture_flags(s, counted, document.folder, document.id),
             }

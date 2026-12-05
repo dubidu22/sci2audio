@@ -507,7 +507,8 @@ def test_a_finished_book_with_a_chapter_file_deleted_is_partly_ready(
     """#1304 (ruled by Colin): a finished book with one chapter's MP3 deleted shows the
     "partly" chip in the library, in English and German. #1296: the chapters left play, so
     its row and its shelf item lead to the Listen page, the shelf item saying how far it
-    was heard as a growing book's does (they led to the document page before)."""
+    was heard as a growing book's does (they led to the document page before). #1834: the
+    shelf item says "2 of 3 chapters ready" too, with the length of what plays."""
     page = signed_in
     document = first_chapter_only(page, live, left_out=())
     (methods,) = Path(live.config.output_folder).rglob("* - 02 Methods.mp3")
@@ -521,9 +522,14 @@ def test_a_finished_book_with_a_chapter_file_deleted_is_partly_ready(
     expect(chip.locator("svg")).to_have_count(1)  # an icon beside the words
     expect(row.locator("a.title")).to_have_attribute("href", f"/documents/{document}/listen")
     expect(recent).to_contain_text("Not started")
+    expect(recent).to_contain_text("2 of 3 chapters ready")
+    expect(recent.locator(".chip svg")).to_have_count(1)  # an icon beside the words
+    expect(recent).to_contain_text("1\N{NO-BREAK SPACE}min")  # the length of what plays
     check_axe(page, "library with a finished book's chapter file deleted")
     page.goto(f"{live.url}/language?language=de&back=/")
     expect(chip).to_have_text("2 von 3 Kapiteln bereit")
     expect(recent).to_contain_text("Nicht begonnen")
+    expect(recent).to_contain_text("2 von 3 Kapiteln bereit")
+    expect(recent).to_contain_text("1\N{NO-BREAK SPACE}min")
     check_axe(page, "de: library with a finished book's chapter file deleted")
     page.goto(f"{live.url}/language?language=en&back=/")

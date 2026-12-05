@@ -401,10 +401,17 @@ _HYPHEN_RANGE = re.compile(
 # its dashes, on any run (#1807). After a word of one
 # or two letters ("pp.", "Nr.") the range is a page's or a number's, as no citation is taken
 # to follow it without a raise, and so after an abbreviation the abbreviations step may read
-# glued ("Fig.5–8" is "Figure 5–8", whose range a second run reads).
-_GLUED_TO_A_WORD = re.compile(
-    r"(?<!\w)(?P<word>[^\W\d_]{3,}\.)(?P<numbers>\d+(?:,\d+)*[‒–—]\d+(?:[,‒–—]\d+)*)"
-)
+# glued ("Fig.5–8" is "Figure 5–8", whose range a second run reads). German reads a hyphen
+# range after a full stop, so its hyphen joins the run too ("Haus.5-8", #1856); English's
+# hyphen range rule already reads none there but an abbreviation's (#1839).
+def _glued_pattern(dashes: str) -> re.Pattern[str]:
+    return re.compile(
+        r"(?<!\w)(?P<word>[^\W\d_]{3,}\.)"
+        rf"(?P<numbers>\d+(?:,\d+)*[{dashes}]\d+(?:[,{dashes}]\d+)*)"
+    )
+
+
+_GLUED_TO_A_WORD = {"en": _glued_pattern("‒–—"), "de": _glued_pattern("‒–—-")}
 
 
 @cache
@@ -430,7 +437,7 @@ def glued_to_a_word(text: str, language: str) -> list[tuple[int, int]]:
     order, which no rule reads in `language`."""
     return [
         match.span("numbers")
-        for match in _GLUED_TO_A_WORD.finditer(text)
+        for match in _GLUED_TO_A_WORD[language].finditer(text)
         if not _is_abbreviation(text, match.end("word"), language)
     ]
 
