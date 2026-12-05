@@ -2712,6 +2712,31 @@ blocks = [
 expected = ["Jana Rot, Anna Lee", "1 Universität Hamburg, Gebäude 2 Raum 3", "2 Universität Bremen"]
 
 [[case]]
+id = "de-affiliation-numbers-a-date-with-maer-after-the-list"
+audit = 0
+issue = 1501
+goal = "A German date whose day is one of the marks' numbers, its month shortened to 'Mär', after the list leaves the list unread (#1501)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Jana Rot", { sup = "1" }, ", Anna Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Universität Hamburg 2 Universität Bremen" },
+    { kind = "paragraph", text = "Eingereicht 2 Mär 2020" },
+]
+expected = ["Jana Rot, Anna Lee", "Universität Hamburg Universität Bremen", "Eingereicht 2 Mär 2020"]
+
+[[case]]
+id = "de-affiliation-numbers-the-real-number-after-a-full-stop"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a full stop, leaves every number read as printed (#1501)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Jana Rot", { sup = "1" }, ", Anna Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Universität Hamburg, Gebäude 2 Raum 3, Hamburg. 2 Universität Bremen" },
+]
+expected = ["Jana Rot, Anna Lee", "1 Universität Hamburg, Gebäude 2 Raum 3, Hamburg. 2 Universität Bremen"]
+
+[[case]]
 id = "de-notice-label-read-as-its-caption"
 audit = 0
 issue = 370
