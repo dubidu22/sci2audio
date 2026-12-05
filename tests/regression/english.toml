@@ -7599,3 +7599,19 @@ expected = [
     "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency: computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency.",
     "After a burnin period came.",
 ]
+
+[[case]]
+id = "numbers-an-iso-date-before-x-and-a-number-reads-times"
+audit = 0
+issue = 1500
+goal = "An 'x' between an ISO date and a number is read 'times' on the first run, as a second run reads it after the date's words and as '×' there is read (ruling of 5 Dec 2026, #1500): '2019-12-03 x 3' reads '3 December 2019 times 3' on both runs (was '3 December 2019 x 3' first, '… times 3' second); the year stays a year. A glued 'x' is no date's end, so '2019-12-03x3' stays as printed."
+blocks = [
+    { kind = "paragraph", text = "On 2019-12-03 x 3 doses were given." },
+    { kind = "paragraph", text = "On 2019-12-03 X 3 doses and 2019-12-03 × 3 doses." },
+    { kind = "paragraph", text = "Code 2019-12-03x3 held." },
+]
+expected = [
+    "On 3 December 2019 times 3 doses were given.",
+    "On 3 December 2019 times 3 doses and 3 December 2019 times 3 doses.",
+    "Code 2019-12-03x3 held.",
+]
