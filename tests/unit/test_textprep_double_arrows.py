@@ -247,6 +247,28 @@ def test_a_glued_sign_reads_the_same_on_a_second_run(text: str, language: str) -
     assert second == first
 
 
+@st.composite
+def ratios_after_nx(draw: st.DrawFn) -> str:
+    return (
+        draw(st.sampled_from(["It is ", "It is 3:1", "at ", "So a", "We met at 1"]))
+        + draw(st.sampled_from(["1", "0", "2.5", "2²", "12", ""]))
+        + draw(st.sampled_from(["x", " x", "X", "×"]))
+        + draw(st.sampled_from(["2:1", "34:1", "3:15", "8:64", "2.5:1.5", "02:1", "1F:2"]))
+        + draw(st.sampled_from(["", ".", " here.", ", then", " mm", " pm", "-77", "x3", "x"]))
+    )
+
+
+@given(ratios_after_nx())
+@example("It is 1x2:1 here.")  # #1875
+@example("It is 3:11x2:1 here.")  # #1875
+@example("It is 5x86:1 mm")  # #1875: a unit after the ratio
+def test_a_ratio_after_nx_reads_the_same_on_a_second_run(text: str) -> None:
+    """D-577 for #1875: a ratio glued after "Nx" is read "to" exactly where the units step
+    reads the x, as a second run reads it after the x's words."""
+    first, second = first_and_second_run(text, "en")
+    assert second == first
+
+
 @pytest.mark.parametrize(
     ("language", "printed"),
     [
