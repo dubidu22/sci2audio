@@ -17,6 +17,7 @@ on:
       - "tests/browser/conftest.py"
       - "tests/unit/web_helpers.py"
       - "tests/unit/audio_fakes.py"
+      - "tests/unit/chooser_helpers.py"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/zap.yml"
