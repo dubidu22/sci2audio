@@ -162,9 +162,10 @@ _YEAR_WORDS = frozenset(
 # --- N4 trailing zeros -----------------------------------------------------------------------
 # at most four digits after the point, not inside an identifier such as "arXiv:2401.17620",
 # and not over a slash ("2.50/3" has no fraction reading, so it is left as printed) or in an
-# exponent ("10^22.50", "10−42.50")
+# exponent ("10^22.50", "10−42.50"); after a hyphen ("10-42.50") it is joined, and only a
+# label's range reads it (`_trailing_zeros`)
 _TRAILING_ZERO = re.compile(
-    r"(?<![\w.,/^])(?<![^\W\d_]:)(?<!\d[\u2212-])(?P<whole>\d{1,3}(?:,\d{3})*|\d+)\.(?P<fraction>\d{0,3}0)"
+    r"(?<![\w.,/^])(?<![^\W\d_]:)(?<!\d\u2212)(?P<whole>\d{1,3}(?:,\d{3})*|\d+)\.(?P<fraction>\d{0,3}0)"
     r"(?![\w]|[.,/]\d)"
 )
 # a label's or a version's parts are whole numbers, its zeros too ("Section 3.10" is "3 point
@@ -176,11 +177,18 @@ _TRAILING_ZERO = re.compile(
 # of one shape: "Section 2, 1.50 of the" holds a value. Software is told by a short written
 # list, with its capitals, since "3.10" has the shape of a decimal; "R" is left out, a
 # statistic's letter too.
+# A range goes on as a list does, both its ends labels (#1380): a range dash N2 reads "to",
+# the printed "to" or "through", or a range dash before a bracket ("Eqs. (2.10)–(3.10)"); a
+# spaced hyphen or a minus is no range.
 _LABEL_WORD = re.compile(r"(?<![\w.])(?P<word>[^\W\d_][\w.]*)\s+\(?\Z")
 _LISTED_AFTER = re.compile(
     r"(?<![\w.])(?P<number>\d+(?:\.\d+)?)\)?"
-    r"(?:(?P<comma>\s*,\s*)|\s*&\s*|,?\s+(?:and|or)\s+)\(?\Z"
+    r"(?:(?P<comma>\s*,\s*)|\s*&\s*|,?\s+(?:and|or)\s+"
+    r"|(?P<range>\s*[\u2013\u2012-]\s*|\u2014|\s+(?:to|through)\s+))\(?\Z"
 )
+# from a run's first space, so a long run of spaces is tried once
+_WORD_RANGE = re.compile(r"(?<!\s)\s+(?:to|through)\s+")
+_BRACKET_RANGE = re.compile(r"(?<=[\d)])(?:\s*[\u2013\u2012]\s*|\u2014)(?=\()")
 _STRUCTURAL = frozenset(
     {"section", "sections", "sec.", "secs.", "chapter", "chapters", "figure", "figures"}
     | {"fig.", "figs.", "table", "tables", "tab.", "tabs.", "equation", "equations", "eq."}
@@ -545,6 +553,7 @@ def find_numbers(
     minus is not also read as a minus sign.
     """
     plain = fold(text)
+    ranges = english_ranges(text)
     found = pick(
         [
             *arrows(text),
@@ -554,8 +563,8 @@ def find_numbers(
             *_grouped_digits(text),
             *_unjoined(text, _powers(text, plain), POWER_RANGE),
             *_minus_signs(text),
-            *english_ranges(text),
-            *_unjoined(text, _trailing_zeros(text)),
+            *ranges,
+            *_trailing_zeros(text, _range_joins(text, ranges)),
             *_counts(text, forced, spots),
             *ratios(text),
             *_fractions(text),
@@ -1039,10 +1048,33 @@ def _plural(word: str) -> bool:
     )
 
 
-def _trailing_zeros(text: str) -> list[Candidate]:
+def _range_joins(text: str, ranges: list[Candidate]) -> frozenset[tuple[int, int]]:
+    """The spans that join a label's range: N2's range dashes, the printed "to" and
+    "through", and a range dash before a bracket (#1380)."""
+    return frozenset(
+        {(c.start, c.end) for c in ranges}
+        | {m.span() for m in _WORD_RANGE.finditer(text)}
+        | {m.span() for m in _BRACKET_RANGE.finditer(text)}
+    )
+
+
+def _trailing_zeros(text: str, joins: frozenset[tuple[int, int]]) -> list[Candidate]:
+    """The numbers with trailing zeros that stand on their own (`_unjoined`), read with their
+    zeros, or as a label's whole numbers.
+
+    A label's number joined by a range is read all the same (#1380): its range is read "to"
+    in the same run, and a second run sees no point left, so it reads the same.
+    """
+    starts, ends = {s for s, _ in joins}, {e for _, e in joins}
     found = []
     for match in _TRAILING_ZERO.finditer(text):
-        if _labelled(text, match.start()):
+        start, end = match.span()
+        labelled = _labelled(text, start, joins)
+        if (_JOINED_AFTER.match(text, end) and not (labelled and end in starts)) or (
+            _joined_before(text, start) and not (labelled and start in ends)
+        ):
+            continue
+        if labelled:
             words = f"{match['whole']} point {match['fraction']}"
             reason = f'"{match.group()}" read as a label or version, "{words}"'
         else:
@@ -1052,7 +1084,7 @@ def _trailing_zeros(text: str) -> list[Candidate]:
     return found
 
 
-def _labelled(text: str, start: int) -> bool:
+def _labelled(text: str, start: int, joins: frozenset[tuple[int, int]]) -> bool:
     number = _NUMBER_AT.match(text, start)
     if number is None or not _label_shaped(number.group()):
         return False
@@ -1065,6 +1097,11 @@ def _labelled(text: str, start: int) -> bool:
                 word["word"] in _SOFTWARE or word["word"].lower() in _structural_labels()
             )
         if listed["comma"] and _shape(listed["number"]) != _shape(number.group()):
+            return False
+        # a range's first end is a label itself ("Sections 0.10–3.20" holds values)
+        if listed["range"] is not None and (
+            listed.span("range") not in joins or not _label_shaped(listed["number"])
+        ):
             return False
         start = listed.start()
     return False

@@ -959,6 +959,60 @@ expected = [
 ]
 
 [[case]]
+id = "label-number-ranges"
+audit = 0
+issue = 1380
+goal = "A range after a structural label word or a software name reads both ends as labels, as a list does, through a range dash, 'to' or 'through': 'Sections 3 point 10 to 3 point 20'; a list goes on after the range. A value range, a range after a value after a comma, a number with a whole part 0 and a minus keep today's reading."
+blocks = [
+    { kind = "paragraph", text = "Sections 3.10–3.20" },
+    { kind = "paragraph", text = "Table 1.10–1.20" },
+    { kind = "paragraph", text = "Sections 3.10-3.20" },
+    { kind = "paragraph", text = "Sections 3.10 – 3.20" },
+    { kind = "paragraph", text = "Chapters 1.10—1.20" },
+    { kind = "paragraph", text = "Fig. 2.10–2.20" },
+    { kind = "paragraph", text = "Section 3.10–4.10" },
+    { kind = "paragraph", text = "Sections 3.10 to 3.20" },
+    { kind = "paragraph", text = "Sections 3.10 through 3.20" },
+    { kind = "paragraph", text = "Pages 1.10–1.20" },
+    { kind = "paragraph", text = "Sections 3.10–3.20 and 4.10" },
+    { kind = "paragraph", text = "Sections 3.10 and 3.20–3.30" },
+    { kind = "paragraph", text = "Sections 3.10–12" },
+    { kind = "paragraph", text = "Sections 2.5–2.10" },
+    { kind = "paragraph", text = "Python 3.10–3.12" },
+    { kind = "paragraph", text = "Eqs. (2.10)–(3.10)" },
+    { kind = "paragraph", text = "values 3.10–3.20 here" },
+    { kind = "paragraph", text = "a range of 3.10–3.20 m" },
+    { kind = "paragraph", text = "In Section 2, 1.50–2.50 of the runs" },
+    { kind = "paragraph", text = "Sections 0.10–0.20" },
+    { kind = "paragraph", text = "Sections 3.10 − 3.20" },
+    { kind = "paragraph", text = "Sections 3 point 10 to 3 point 20" },
+]
+expected = [
+    "Sections 3 point 10 to 3 point 20",
+    "Table 1 point 10 to 1 point 20",
+    "Sections 3 point 10 to 3 point 20",
+    "Sections 3 point 10 to 3 point 20",
+    "Chapters 1 point 10 to 1 point 20",
+    "Figure 2 point 10 to 2 point 20",
+    "Section 3 point 10 to 4 point 10",
+    "Sections 3 point 10 to 3 point 20",
+    "Sections 3 point 10 through 3 point 20",
+    "Pages 1 point 10 to 1 point 20",
+    "Sections 3 point 10 to 3 point 20 and 4 point 10",
+    "Sections 3 point 10 and 3 point 20 to 3 point 30",
+    "Sections 3 point 10 to 12",
+    "Sections 2.5 to 2 point 10",
+    "Python 3 point 10 to 3.12",
+    "Equations (2 point 10)–(3 point 10)",
+    "values 3.10 to 3.20 here",
+    "a range of 3.10 to 3.20 metres",
+    "In Section 2, 1.50 to 2.50 of the runs",
+    "Sections 0.10 to 0.20",
+    "Sections 3 point 10 minus 3 point 2 0",
+    "Sections 3 point 10 to 3 point 20",
+]
+
+[[case]]
 id = "powers"
 audit = 0
 issue = 67
