@@ -77,6 +77,11 @@ CHAPTERS = {
         "II. Background", "III. Method", "IV. Results", "V. Discussion", "VI. Conclusion",
         "Acknowledgment", "*References",
     ],
+    "sci2audio-sample-superscript-citations": [
+        "Quiet Nights: Traffic Noise and Sleep in Cities and in the Laboratory", "Abstract",
+        "1 Introduction", "2 Surveys at Home", "3 Recordings in the Bedroom",
+        "4 Experiments in the Laboratory", "5 Discussion", "*References",
+    ],
 }  # fmt: skip
 
 

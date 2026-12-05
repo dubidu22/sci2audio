@@ -85,6 +85,7 @@ OUTLINES: dict[str, tuple[OutlineEntry, ...]] = {
         OutlineEntry("References", 1, 2),
     ),
     "sci2audio-ieee-sample": (),  # typeset without hyperref: no bookmarks (#799)
+    "sci2audio-sample-superscript-citations": (),  # without hyperref too (#1505)
 }
 # Outline entries that are not truth headings, with the reason (D-269). The liu paper is set in
 # PRL style: its truth has no headings at all.
@@ -212,6 +213,7 @@ STATED_LABELS: dict[str, int | None] = {
     "joss2021-waskom-seaborn": None,
     "joss2022-biggs-pymedphys": None,
     "sci2audio-ieee-sample": None,
+    "sci2audio-sample-superscript-citations": None,
 }
 
 

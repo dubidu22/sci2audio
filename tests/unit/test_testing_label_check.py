@@ -232,7 +232,8 @@ def test_report_the_label_rules_on_the_corpus() -> None:
     }
 
     print("\n".join(["corpus papers:", *describe_labels(reports)]))
-    assert len(reports) == 9  # the IEEE sample (#799) has no figure
+    # the IEEE sample (#799) and the superscript-citation sample (#1505) have no figure
+    assert len(reports) == 10
 
 
 def test_report_the_label_rules_on_the_generated_figure_pages() -> None:

@@ -105,3 +105,7 @@
     'hapter mark.[1]',
   ])
 # ---
+# name: test_every_footnote_is_introduced_and_its_mark_left_out[sci2audio-sample-superscript-citations]
+  list([
+  ])
+# ---

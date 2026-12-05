@@ -255,6 +255,15 @@ ON_THE_CORPUS = (
     # the running head "Journal of Examples (2024) 3:1-9"
     ("furniture.txt", GUESS, " (2024)", 1, BLOCK),
     ("paper.txt", GUESS, " (2024)", 1, BLOCK),
+    # every raised citation of the superscript-citation sample (#1505): the guess, judging
+    # the text alone, sees plain digits after a word or a full stop
+    *(
+        ("sci2audio-sample-superscript-citations.pdf", STEP, printed, 1, SUPERSCRIPTS)
+        for printed in (
+            *("1", "2", "3,4", "5–8", "9", "10", "9,11–13", "14", "15", "16,17", "18–21"),
+            *("22", "23", "24,25", "26–28", "29", "30", "31,32"),
+        )
+    ),
 )
 
 CORPUS = Path(__file__).resolve().parents[1] / "corpus"

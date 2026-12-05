@@ -181,5 +181,87 @@ def test_the_corpus_has_the_citations_and_links_the_plan_counted() -> None:
     # the German paper (#101) adds 15 links and 10 alphanumeric keys ("[MH17]", #254), three
     # of them read ("in Quelle MH17"); Waskom's two grant numbers in brackets go too (#285).
     # The IEEE sample (#799) adds its three citations; its reference list, under its
-    # "References" heading since #1763, adds none.
-    assert counts == {"links": 26, "citations": 258, "read as references": 23, "names kept": 38}
+    # "References" heading since #1763, adds none. The superscript-citation sample (#1505)
+    # adds its 18 raised citations, which name all 32 entries of its list.
+    assert counts == {"links": 26, "citations": 276, "read as references": 23, "names kept": 38}
+
+
+# The superscript-citation sample (#1505): every citation as the page prints it, in reading
+# order, from its LaTeX source (`tests/corpus/latex/`).
+SUPERSCRIPT_SAMPLE = PAPERS[0].parent / "sci2audio-sample-superscript-citations.pdf"
+PRINTED_CITATIONS = (
+    *("1", "2", "3,4", "5–8", "9", "10", "9,11–13", "14", "15", "16,17", "18–21", "22"),
+    *("23", "24,25", "26–28", "29", "30", "31,32"),
+)
+
+
+def running_text(paper: Path, *, off: bool = False) -> list[str]:
+    """What is read of the paper's running text: its paragraphs from the first heading on,
+    outside the reference list (so not the title block, its affiliation marks or a heading's
+    number)."""
+    doc = document(paper)
+    first = next(k for k, block in enumerate(doc.blocks) if block.kind is BlockKind.HEADING)
+    skip = reference_list(doc)
+    return [
+        text
+        for index, text in enumerate(said(paper, off=off))
+        if index > first and index not in skip and doc.blocks[index].kind is BlockKind.PARAGRAPH
+    ]
+
+
+def numbers_in(read: str) -> list[str]:
+    """The numbers read, in order; the project's name ("sci2audio") holds none."""
+    return re.findall(r"[0-9]+", read.replace("sci2audio", ""))
+
+
+def test_each_superscript_citation_of_the_sample_is_removed_once_as_printed() -> None:
+    doc = document(SUPERSCRIPT_SAMPLE)
+    removed = [
+        (doc.blocks[edit.span.block].text[edit.span.start : edit.span.end].strip(), edit.reason)
+        for edit in run(SUPERSCRIPT_SAMPLE).accepted
+        if edit.step == "citations"
+    ]
+    assert removed == [
+        (
+            printed,
+            f'superscript citation "{printed}" is not read; '
+            "the numbered reference list holds it (TP-03)",
+        )
+        for printed in PRINTED_CITATIONS
+    ]
+
+
+def test_the_sample_reads_no_citation_number_but_its_exponent_and_unit() -> None:
+    read = " ".join(running_text(SUPERSCRIPT_SAMPLE))
+    # the only numbers left are the unit's and the exponent's, read as they are today
+    assert numbers_in(read) == ["5", "10", "3"]
+    assert "a bedroom of 5 square metres with its window open" in read
+    assert "about 10 to the power of 3 cells of this region were counted" in read
+    # the words around each citation are unchanged: no doubled space, no lost or doubled
+    # punctuation
+    for sentence in (
+        "Noise affects sleep in cities. Earlier work found the same effect in mice and in rats. ",
+        "each of them has been studied on its own. What the studies share",
+        "the number of such events matters more than their loudness and that a quiet night",
+        "with sound meters placed in bedrooms. Larger surveys followed, and reviews summed",
+        "where they are loudest.",
+        "a larger room facing a courtyard. Closing the window helped",
+    ):
+        assert sentence in read
+    assert "  " not in read
+    assert all(leftover not in read for leftover in LEFTOVERS)
+
+
+def test_the_samples_affiliation_marks_are_no_citations() -> None:
+    doc = document(SUPERSCRIPT_SAMPLE)
+    first = next(k for k, block in enumerate(doc.blocks) if block.kind is BlockKind.HEADING)
+    edits = run(SUPERSCRIPT_SAMPLE).accepted
+    assert [e.step for e in edits if e.span.block < first and e.step in STEPS] == []
+    marks = [e.reason for e in edits if e.span.block < first and e.step == "affiliation-marks"]
+    assert marks == [f'affiliation mark "{mark}" is not read' for mark in "1212"]
+
+
+def test_with_citations_off_the_sample_reads_every_cited_number() -> None:
+    read = " ".join(running_text(SUPERSCRIPT_SAMPLE, off=True))
+    cited = re.findall(r"[0-9]+", " ".join(PRINTED_CITATIONS))
+    assert sorted(numbers_in(read)) == sorted([*cited, "5", "10", "3"])

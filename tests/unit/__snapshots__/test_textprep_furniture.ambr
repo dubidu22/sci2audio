@@ -156,3 +156,13 @@
     'tables-and-figures: accepted': 2,
   })
 # ---
+# name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[sci2audio-sample-superscript-citations]
+  dict({
+    'citations: accepted': 18,
+    'footnotes: accepted': 4,
+    'numbers-and-units: accepted': 2,
+    'numbers-and-units: set-aside': 32,
+    'page-furniture: accepted': 2,
+    'references: accepted': 33,
+  })
+# ---
