@@ -882,6 +882,7 @@ def test_the_numbers_step_alone_keeps_the_contract_after_a_glued_full_stop(print
     make_document([(BlockKind.PARAGRAPH, "1–1"), (BlockKind.PARAGRAPH, "1125 m^{-3}")], "de")
 )  # #1879
 @example(make_document([(BlockKind.PARAGRAPH, "am 3.4. 1.234. Mal")], "de"))  # #1890
+@example(make_document([(BlockKind.PARAGRAPH, "1\u201311115 m^2 t 1234 t")], "de"))  # #1892
 def test_a_german_job_reads_the_same_on_a_second_run(document: Document) -> None:
     context = StepContext(document.language)
     first = run_steps(document, context, strict=True)

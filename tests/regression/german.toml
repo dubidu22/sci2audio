@@ -6462,3 +6462,28 @@ expected = [
     "Es war am 3.4. 1234 Mal so.",
     "Es war am 3.4. 3. Mai so.",
 ]
+
+# ---- #1892 a German count before a unit symbol the units step leaves as printed -------------
+
+[[case]]
+id = "de-numbers-a-count-before-a-unit-symbol-left-as-printed"
+audit = 0
+issue = 1892
+goal = "Eine Zahl von 1100 bis 1999 direkt vor einem Einheitenzeichen bleibt eine Anzahl wie gedruckt, auf beiden Läufen, auch wo der Einheitenschritt das Zeichen nicht liest ('1234 t', '1234 a', '1234 kB'): '5 m^2 und 1234 t' ist '5 Quadratmeter und 1234 t', nicht '12 hundert 34 t' auf einem zweiten Lauf; vor einem Wort bleibt das Jahr ('1234 tat')."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es waren 5 m^2 und 1234 t." },
+    { kind = "paragraph", text = "m^2 t 1234 t" },
+    { kind = "paragraph", text = "Es wog 1234 t, seit 1234 t mehr." },
+    { kind = "paragraph", text = "Die Halbwertszeit ist 1234 a und die Datei 1234 kB groß." },
+    { kind = "paragraph", text = "Es waren 5 m^2 und 1234 kg." },
+    { kind = "paragraph", text = "Erst 1234 tat er es." },
+]
+expected = [
+    "Es waren 5 Quadratmeter und 1234 t.",
+    "m Quadrat t 1234 t",
+    "Es wog 1234 t, seit 1234 t mehr.",
+    "Die Halbwertszeit ist 1234 a und die Datei 1234 kB groß.",
+    "Es waren 5 Quadratmeter und 1234 Kilogramm.",
+    "Erst 12 hundert 34 tat er es.",
+]

@@ -265,7 +265,7 @@ def _is_year(
     seen, end = _run_end(text, end, removed)
     if word == _PRINT_RUN:
         return _PHRASE_END.match(seen, end) is not None
-    if _unit_follows(seen, end):
+    if _unit_follows(seen, end) or _UNREAD_UNIT.match(seen, end):
         return False  # "seit 1998 %": the units step's ("1998 Prozent", a capital after it)
     following = _NEXT_WORD.match(seen, end)
     if following is not None and following["word"] in words_of("units", "de").per:
@@ -320,6 +320,12 @@ _BARE_YEAR_CAPITALS = frozenset(
 # "ca."
 _APPROXIMATE = frozenset({"etwa", "ungefähr", "ca", "zirka", "circa"})
 _SENTENCE_END = re.compile(r"[.!?]\s+\Z")
+# the unit symbols de/units.toml leaves out on purpose, "t" (Tonne), "a" (Jahr) and "kB": the
+# units step reads them on neither run, so a number before one is a count on both, as before a
+# unit it reads ("1234 kg"); judged by what follows, it would be a year where a first run sees
+# a number joined on before it ("m^2 und 1234 t") and a second run a word ("Quadratmeter und
+# 1234 t", #1892)
+_UNREAD_UNIT = re.compile(r"\s{1,2}(?:t|a|kB)(?![^\W\d_])")
 # a thousands number joined on after it: "1234-12.345"
 _JOINED_THOUSANDS = re.compile(r"(\d{1,2})\.(\d{3})\Z")
 # "1234 bis 1" is the range "1234–1" a first run read
@@ -362,7 +368,7 @@ def _bare_year(
     if thousands is not None and not 1100 <= int(thousands[1] + thousands[2]) <= 1999:
         return False  # "1234-12.345" is a range of counts, "1234 bis 12345" on a second run
     seen, end = _run_end(text, end, removed)
-    if _unit_follows(seen, end):
+    if _unit_follows(seen, end) or _UNREAD_UNIT.match(seen, end):
         return False
     reader = after if after is not None and seen is text else _AfterNumber(seen)
     range_after = _RANGE_READ_AFTER.match(seen, end) or _RANGE_DASH_AFTER.match(seen, end)
