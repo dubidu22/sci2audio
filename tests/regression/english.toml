@@ -7791,3 +7791,23 @@ expected = [
     "See pp.1 to 3,5 to 8 here.",
     "So said Krupp.5-8 What matters is the street.",
 ]
+
+[[case]]
+id = "slash-after-an-accent-dropped-after-a-word-read"
+audit = 0
+issue = 1390
+goal = "A slash after an accent the characters step drops only because another step reads what is before it as words (an X read as times) is judged from those words, as a second run judges it once the accent is gone: '00X¨/here' reads '00 times and here' on both runs, not '00 times /here' and then '00 times and here'. An X with no accent after it is read by no step and its slash stays ('00X/here'), as does an X after which the accent is dropped on the printed text alone ('00X´/here'), and a rate after a unit stays a rate ('5 m3´/day')."
+blocks = [
+    { kind = "paragraph", text = "00X¨/here" },
+    { kind = "paragraph", text = "a 3X¨/here" },
+    { kind = "paragraph", text = "00X/here" },
+    { kind = "paragraph", text = "00X´/here" },
+    { kind = "paragraph", text = "5 m3´/day" },
+]
+expected = [
+    "00 times and here",
+    "a 3 times and here",
+    "00X/here",
+    "00X/here",
+    "5 cubic metres/day",
+]

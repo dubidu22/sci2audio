@@ -574,7 +574,9 @@ _ROWS: dict[str, Row] = {
     # a bracket after a citation that goes, or with only citations after its short form, is
     # the bracket a second run sees ("(VPE)(Bos, 2011):", "(RNNGs; Dyer et al., 2016)", #1701)
     "acronyms": Row(reads=(*_MARKS, Read(Unread.CITATION_GUESS), _CLEAN_UP)),
-    "slashes": Row(reads=(*_MARKS, _CLEAN_UP)),
+    # a slash is judged past an accent dropped after a word another step reads, the accent
+    # judged with that reading (#1390)
+    "slashes": Row(reads=(*_MARKS, _CLEAN_UP), rules=(Read(Unread.DROPPED_ACCENTS),)),
     "units": Row(
         reads=(*_MARKS, _CLEAN_UP),
         # a citation between a word and "<" goes, so the sign compares the word (#1032); a
