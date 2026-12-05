@@ -18,6 +18,7 @@ from notation_texts import notation_documents
 from sci2audio.core import Block, BlockKind, Document, EditKind, Span, apply_edits
 from sci2audio.testing import check_text_step, make_document, rebuilt_from_script
 from sci2audio.textprep import NumbersStep, StepContext, run_steps, spoken_text
+from sci2audio.textprep.characters import _shown as read_by_a_second_run
 
 EN = StepContext("en")
 STEP = NumbersStep()
@@ -463,9 +464,14 @@ def digits(text: str) -> str:
 
 
 @given(notation_documents())
+@example(make_document([(BlockKind.PARAGRAPH, "03/02/19\u00ad18")], "en-GB"))  # #1810
+@example(make_document([(BlockKind.PARAGRAPH, "1\u00ad999-02-0\u200b1")]))  # #1810
 def test_the_step_keeps_every_digit_except_where_it_says_why(document: Document) -> None:
     for edit in STEP.find(document, StepContext(document.language)):
         printed = document.text_of(edit.span)
+        # a date is compared as a second run reads it, after the Unicode step dropped the soft
+        # hyphens and invisible characters inside it ("19\u00ad18" is the year 1918, #1810)
+        read = read_by_a_second_run(printed)
         if edit.reason.startswith("fraction"):  # "/2" read "half": the denominator is a word
             assert digits(edit.replacement) == ""
             assert printed.startswith("/")
@@ -476,11 +482,11 @@ def test_the_step_keeps_every_digit_except_where_it_says_why(document: Document)
             assert digits(printed) in ("2", "3")
             assert digits(edit.replacement) == ""
         elif edit.reason.startswith("date"):  # "2019-03-12": the same year and day, a month name
-            year, _, day = printed.split("-")
+            year, _, day = read.split("-")
             assert edit.replacement.startswith(f"{int(day)} ")
             assert edit.replacement.endswith(f" {year}")
         elif edit.reason.startswith("slash date"):  # "03/12/2019": the day and year, a month
-            first, second, year = printed.split("/")
+            first, second, year = read.split("/")
             day = first if edit.replacement[0].isdigit() else second
             assert str(int(day)) in edit.replacement.split(",")[0].split()
             assert edit.replacement.endswith(f" {year}")
