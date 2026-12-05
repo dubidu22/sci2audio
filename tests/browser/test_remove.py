@@ -81,6 +81,9 @@ def test_removing_from_the_start_page_by_keyboard(signed_in: Page, live: Live) -
     expect(page.get_by_role("link", name="second.pdf")).to_be_visible()
     assert not (live.config.work_root / first).exists()
     assert (live.config.work_root / second / "source" / "second.pdf").is_file()
+    # the rail's count follows, its name still beginning with what it shows (#1821)
+    rail = page.locator("#nav-library")
+    expect(rail).to_have_accessible_name("Library 1 document")
     check_axe(page, "start page after a removal")
 
     press_on(page, "Remove second.pdf…")
@@ -89,6 +92,7 @@ def test_removing_from_the_start_page_by_keyboard(signed_in: Page, live: Live) -
     expect(message).to_be_focused()
     expect(page.locator("#documents")).to_have_count(0)
     expect(page.get_by_role("heading", name="Your library is empty")).to_be_visible()
+    expect(rail).to_have_accessible_name("Library 0 documents")
     check_axe(page, "start page, the last document removed")
 
 

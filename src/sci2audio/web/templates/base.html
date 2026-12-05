@@ -18,7 +18,9 @@
   <nav class="rail" aria-label="{{ t('nav.label') }}">
     <a class="wordmark" href="/" aria-label="{{ t('nav.wordmark') }}">sci<span class="two">2</span>audio</a>
     <ul class="nav">
-      <li><a href="/" id="nav-library" aria-label="{{ t('nav.library') }}, {{ t('nav.documents', n=library_count) }}"{% if nav == 'library' %} aria-current="page"{% endif %}>{{ icon('library') }}<span>{{ t('nav.library') }}</span><span class="count" aria-hidden="true">{{ library_count }}</span></a></li>
+      {#- the name begins with what the link shows, "Library 3", so voice control reaches it by
+          those words (WCAG 2.5.3, #1821); the word after the count is for screen readers #}
+      <li><a href="/" id="nav-library"{% if nav == 'library' %} aria-current="page"{% endif %}>{{ icon('library') }}<span>{{ t('nav.library') }}</span> <span class="count">{{ library_count }}</span><span class="visually-hidden"> {{ t('nav.document') if library_count == 1 else t('nav.documents') }}</span></a></li>
       {#- every document's captures (#398); no count here, so no page reads every captures file #}
       <li><a href="/captures" id="nav-captures"{% if nav == 'captures' %} aria-current="page"{% endif %}>{{ icon('captures') }}<span>{{ t('nav.captures') }}</span></a></li>
       <li><a href="/#open-file">{{ icon('open') }}<span>{{ t('nav.open') }}</span></a></li>

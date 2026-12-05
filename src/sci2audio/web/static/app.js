@@ -1240,9 +1240,10 @@ function removal() {
       if (count) count.textContent = tr("library.sub", { n: left });
       const rail = document.getElementById("nav-library");
       if (rail) {
-        rail.setAttribute("aria-label", `${tr("nav.library")}, ${tr("nav.documents", { n: left })}`);
         const number = rail.querySelector(".count");
         if (number) number.textContent = String(left);
+        const words = rail.querySelector(".visually-hidden");
+        if (words) words.textContent = ` ${tr(left === 1 ? "nav.document" : "nav.documents")}`;
       }
       if (table && !left) {
         document.getElementById("library").remove();
