@@ -189,6 +189,7 @@ _DF_BRACKET = (
     r"(?:,\s*(?:(?P<n>[Nn]\s*=\s*\d[\d,]*)|(?P<b>" + _NUMBER + r")))?\s*\))"
 )
 _DF = re.compile(TEST_STATISTIC + _DF_BRACKET + THEN_OPERATOR)
+_DF_WORD = "of"  # its df read after this
 # ... and set apart by a space, only before "=", so prose such as "t (34 s)" is not read
 # (#1120, ruled by Colin on 26 Nov 2026)
 _DF_SPACED = re.compile(TEST_STATISTIC + r"(?P<gap> )" + _DF_BRACKET + r"(?=\s*=)")
@@ -213,6 +214,7 @@ _WORDS = Words(
     names=_SQUARED_WORDS | {*_CI_WORDS, _ODDS_RATIO_WORDS},
     squared=_SQUARED_WORDS,
     joined=frozenset(said for said in DERIVES.values() if " " in said),
+    before_number=frozenset({_DF_WORD}),
 )
 
 # S4: confidence intervals
@@ -382,11 +384,11 @@ def _degrees_of_freedom(text: str, plain: str) -> list[Candidate]:
             start = match.start("gap")  # "t (34)" reads "t of 34", one space
         if match["n"]:
             n = re.sub(r"\s*=\s*", " equals ", match["n"])
-            words = f" of {match['a']}, {n}"
+            words = f" {_DF_WORD} {match['a']}, {n}"
         elif match["b"]:
-            words = f" of {match['a']} and {match['b']}"
+            words = f" {_DF_WORD} {match['a']} and {match['b']}"
         else:
-            words = f" of {match['a']}"
+            words = f" {_DF_WORD} {match['a']}"
         printed = text[start:end]
         found.append(
             Candidate(

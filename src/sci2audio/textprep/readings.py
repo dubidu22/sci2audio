@@ -101,6 +101,9 @@ class Words:
     squared: frozenset[str] = frozenset()  # of those, a squared statistic's: "R squared"
     # readings of more than one word the step says whole: "to the power of", "ein Drittel"
     joined: frozenset[str] = frozenset()
+    # words it writes right before a number it reads, but a sign's: the "mit" of "t mit 34
+    # Freiheitsgraden" a df bracket reads, before which a second run must not see a year (#1688)
+    before_number: frozenset[str] = frozenset()
     months: tuple[str, ...] = ()  # the month names its dates are read with
     labels: frozenset[str] = frozenset()  # words making a number after them a label: "fig."
     # of the units step: its readings of a unit after a number ("degrees Celsius", "Meter",
@@ -766,6 +769,44 @@ class Removed:
         if stop == end:
             return self._text
         return self._text[:end] + kept + self._text[stop:]
+
+    def seen_before(self, start: int) -> tuple[str, bool]:
+        """The text before `start` as a second run reads it there: with the citations and
+        links removed right before `start`, one before another, cut out and the white space
+        they leave kept ("gezeigt [12] 1987" is "gezeigt 1987" then, #1688); and whether only
+        white space is left before it, as at a block's start ("Siehe https://x.org/ 1987")."""
+        text = self._text
+        at, kept = start, ""
+        while True:
+            stop = at
+            removal = self._removal_ending(stop)
+            if removal is None:
+                stop = len(text[:at].rstrip())
+                removal = self._removal_ending(stop) if stop < at else None
+            if removal is None:
+                break
+            if at == start:
+                kept = text[stop:start]
+            at = removal
+        if at == start:
+            return text[:start], not text[:start].strip()
+        return text[:at] + kept, not text[:at].strip()
+
+    def _removal_ending(self, end: int) -> int | None:
+        """The start of a citation or link removed that ends at `end`, if one does."""
+        if end and self._text[end - 1] in ")]":
+            if self._citations is None:
+                self._citations = unread_in(Unread.CITATION_GUESS, self._text, self._language)
+            for start, stop in self._citations:
+                if stop == end:
+                    return start
+        if _LINK_NEAR.search(self._text, 0, end):
+            if self._links is None:
+                self._links = dict(unread_in(Unread.LINKS, self._text, self._language))
+            for start, stop in self._links.items():
+                if stop == end and start < end:
+                    return start
+        return None
 
     def _past_link(self, end: int) -> int:
         if self._links is None:

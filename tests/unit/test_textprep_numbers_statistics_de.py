@@ -24,7 +24,8 @@ from sci2audio.textprep import (
     spoken_text,
 )
 from sci2audio.textprep.abbreviations import _Removals
-from sci2audio.textprep.numbers_de import _abbreviated_nouns, ordinal, year_words
+from sci2audio.textprep.numbers_de import _abbreviated_nouns, _sign_words, ordinal, year_words
+from sci2audio.textprep.readings import words_of
 from sci2audio.textprep.statistics_de import say_decimal
 
 DE = StepContext("de")
@@ -194,7 +195,9 @@ def test_what_the_voice_reads_right_or_is_unclear_is_left_alone(printed: str) ->
 
 
 def test_english_rules_are_not_used_for_german() -> None:
-    assert read(NUMBERS, "1234 participants and 2.50") == "1234 participants and 2.50"
+    # "1234" before a lowercase word at a block's start is a German year (#1688), not "1,234"
+    said = "12 hundert 34 participants and 2.50"
+    assert read(NUMBERS, "1234 participants and 2.50") == said
     assert NUMBERS.handles("de-AT")
 
 
@@ -272,7 +275,8 @@ def test_german_ordinal_guards_and_bounds(printed: str, said: str) -> None:
         ("N = 0.123", "N = 0 Komma 1 2 3"),
         ("N = 1.234 und = .5", "N = 1234 und = 0 Komma 5"),
         # thousands, in round brackets with a space
-        ("1.234abc und 1.234", "1.234abc und 1234"),
+        # ... and spaced where a second run would read "1234" as a year after a word (#1688)
+        ("1.234abc und 1.234", "1.234abc und 1 234"),
         ("%.1.234 und 1.234", "%.1.234 und 1234"),
         ("Box.1.234 und 1.234", "Box.1.234 und 1234"),
         ("M = 2.345 und 1.234", "M = 2 Komma 3 4 5 und 1234"),
@@ -868,6 +872,11 @@ def test_the_numbers_step_alone_keeps_the_contract_after_a_glued_full_stop(print
 @example(make_document([(BlockKind.PARAGRAPH, "Wert/=1")], "de"))  # #1449
 @example(make_document([(BlockKind.PARAGRAPH, "am 3. Mai/=1")], "de"))  # #1449
 @example(make_document([(BlockKind.PARAGRAPH, "10\u207b\u00b3 d. h. 12/20 d. h. 0,05 d.h.")], "de"))
+@example(make_document([(BlockKind.PARAGRAPH, "t(1234, 1)=1")], "de"))  # #1688
+@example(make_document([(BlockKind.PARAGRAPH, "1–1am 3.4. 1234 12.03.2019")], "de"))  # #1688
+@example(make_document([(BlockKind.PARAGRAPH, "1–1am 3.4. 1234 bis 12.03.2019")], "de"))
+@example(make_document([(BlockKind.PARAGRAPH, "im Jahr 1500 gibtseit 1998")], "de"))  # #1688
+@example(make_document([(BlockKind.PARAGRAPH, "Kapitel XIV. 1234")], "de"))  # #1688
 def test_a_german_job_reads_the_same_on_a_second_run(document: Document) -> None:
     context = StepContext(document.language)
     first = run_steps(document, context, strict=True)
@@ -939,8 +948,9 @@ def test_thousands_and_joined_numbers_after_a_year_word(printed: str, said: str)
         ("Ausgabe 1500 m", "Ausgabe 1500 Meter"),
         ("Version 1234 läuft", "Version 1234 läuft"),
         ("Version 1234 von", "Version 1234 von"),
-        # the verb "stand" is no edition word; a year outside 1100 to 1999 is left alone
-        ("er stand 1500 dort", "er stand 1500 dort"),
+        # the verb "stand" is no edition word, but a lowercase word: a year before one
+        # (#1688); a year outside 1100 to 1999 is left alone
+        ("er stand 1500 dort", "er stand 15 hundert dort"),
         ("(Ausgabe 2018)", "(Ausgabe 2018)"),
         # #782: with a colon after the edition word, as without; after another word a count
         ("(Stand: 1998)", "(Stand: 19 hundert 98)"),
@@ -967,6 +977,131 @@ def test_a_year_after_an_edition_word(printed: str, said: str) -> None:
     """#591: after "Ausgabe", "Stand", "Fassung", "Jahrgang", "Auflage" or "Version"."""
     assert read_all(printed) == said
     assert read_all(said) == said
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # read as a year: after a lowercase word, a listed capital or a sentence end
+        ("Es kam bereits 1987 an.", "Es kam bereits 19 hundert 87 an."),
+        ("Damals 1987 kam es.", "Damals 19 hundert 87 kam es."),
+        ("Es war hoch. 1987 kam es.", "Es war hoch. 19 hundert 87 kam es."),
+        ("Wirklich? 1987 kam es.", "Wirklich? 19 hundert 87 kam es."),
+        # ... as after a number's full stop, and a Roman numeral this step reads in digits
+        ("Kapitel 14. 1234 hier.", "Kapitel 14. 12 hundert 34 hier."),
+        ("Kapitel XIV. 1234 hier.", "Kapitel 14. 12 hundert 34 hier."),
+        ("Teil II. 1987 kam es.", "Teil 2. 19 hundert 87 kam es."),
+        ("Es kam XIV. 1987 hier.", "Es kam XIV. 1987 hier."),
+        ("Es erschien 1987 bzw. 1990.", "Es erschien 19 hundert 87 beziehungsweise 19 hundert 90."),
+        # ... and judged past a citation or link removed before it, as a second run sees it
+        ("Wie gezeigt [12] 1987 kam es.", "Wie gezeigt 19 hundert 87 kam es."),
+        ("Wie gezeigt (Müller, 2019) 1987 kam es.", "Wie gezeigt 19 hundert 87 kam es."),
+        ("Siehe https://x.org/a/ 1987 kam es.", "19 hundert 87 kam es."),
+        # 2a: a lowercase word a step writes a sign as, its last word before the number
+        # (statistics: "gleich", "als", "minus"; arrows: "folgt"; units: "mal", "ungefähr")
+        ("Es galt p ≪ 1500 hier.", "Es galt p viel kleiner als 1500 hier."),
+        ("Es galt p viel kleiner als 1500 hier.", "Es galt p viel kleiner als 1500 hier."),
+        ("Es galt d ± 1500 hier.", "Es galt d plus minus 1500 hier."),
+        ("Es galt 3 ⇒ 1987 hier.", "Es galt 3 daraus folgt 1987 hier."),
+        ("Es galt 3 × 1987 hier.", "Es galt 3 mal 1987 hier."),
+        ("Es galt x ≈ 1500 hier.", "Es galt x ungefähr 1500 hier."),
+        ("Es galt x ≠ 1500 hier.", "Es galt x ungleich 1500 hier."),
+        ("Es galt d ∓ 1500 hier.", "Es galt d minus plus 1500 hier."),
+        # ... or that marks an approximate count
+        ("Es waren circa 1500.", "Es waren circa 1500."),
+        ("Es waren zirka 1500.", "Es waren zirka 1500."),
+        ("Es waren ungefähr 1500.", "Es waren ungefähr 1500."),
+        # ... or the word the statistics step writes before a df bracket's number
+        ("t(1234, 1)=1", "t mit 1234 und 1 Freiheitsgraden gleich 1"),
+        ("F(1234, 3) = 2 und", "F mit 1234 und 3 Freiheitsgraden gleich 2 und"),
+        ("χ²(1234, 3) = 5 war", "Chi-Quadrat mit 1234 und 3 Freiheitsgraden gleich 5 war"),
+        ("t(1234; 5) = 2 hier", "t mit 1234 und 5 Freiheitsgraden gleich 2 hier"),
+        ("t(1.234, 1) = 2 hier", "t mit 1234 und 1 Freiheitsgraden gleich 2 hier"),
+        ("t(1, 1234) = 1 war", "t mit 1 und 1234 Freiheitsgraden gleich 1 war"),
+        ("t (1234) = 2 hier", "t mit 1234 Freiheitsgraden gleich 2 hier"),
+        ("t(34, n = 1234) = 2 hier", "t mit 34 Freiheitsgraden, n gleich 1234 gleich 2 hier"),
+        # ... so a printed "mit" leaves it as printed too: a second run cannot tell them apart
+        ("Er kam mit 1987 an.", "Er kam mit 1987 an."),
+        # the other readings of the statistics and units steps with a word before a number
+        ("Es galt r = 1234 hier.", "Es galt r gleich 1234 hier."),
+        ("Es galt R² = 1234 hier.", "Es galt R Quadrat gleich 1234 hier."),
+        ("OR = 1500 war hoch.", "Odds Ratio gleich 1500 war hoch."),
+        ("Es galt N = 1523 hier.", "Es galt N gleich 1523 hier."),
+        ("Es galt p ≥ 1500 hier.", "Es galt p größer oder gleich 1500 hier."),
+        ("Das KI [1234; 1500] war breit.", "Das Konfidenzintervall 1234 bis 1500 war breit."),
+        ("Das 95 %-KI [1100, 1999] war.", "Das 95 Prozent Konfidenzintervall 1100 bis 1999 war."),
+        ("Es galt 3 ⇐ 1987 hier.", "Es galt 3 folgt aus 1987 hier."),
+        ("Es galt 3 ⇔ 1987 hier.", "Es galt 3 genau dann, wenn 1987 hier."),
+        ("Es galt ∼1500 hier.", "Es galt etwa 1500 hier."),
+        ("Es galt 3x1987 hier.", "Es galt 3 mal 1987 hier."),
+        # a range of two such numbers is read in hundreds, a range with a small one as printed
+        ("Es lag bei 1234–1500 hier.", "Es lag bei 12 hundert 34 bis 15 hundert hier."),
+        ("Es lag bei 5–1500 hier.", "Es lag bei 5 bis 1500 hier."),
+        ("Es lag bei 1500–5 hier.", "Es lag bei 1500 bis 5 hier."),
+        # what follows is the numbers step's own reading of a date or a fraction after it,
+        # a lowercase word a second run sees
+        ("Es war 1234 12.03.2019 hier.", "Es war 12 hundert 34 zwölfter März 2019 hier."),
+        ("Es war 1234 2019-03-12 hier.", "Es war 12 hundert 34 zwölfter März 2019 hier."),
+        ("Es war 1234 3. Mai hier.", "Es war 12 hundert 34 dritter Mai hier."),
+        ("Es war 1234 1/2 hier.", "Es war 12 hundert 34 ein halb hier."),
+        ("Es war 1234 3/4 hier.", "Es war 1234 3 Viertel hier."),
+        # ... and after a "bis" or a range's dash, which a second run sees before that word
+        ("Es war 1234 bis 12.03.2019 hier.", "Es war 12 hundert 34 bis zwölften März 2019 hier."),
+        ("Es war 1234 bis 3. Mai hier.", "Es war 12 hundert 34 bis dritten Mai hier."),
+        ("Es war 1234–1/2 hier.", "Es war 12 hundert 34 bis ein halb hier."),
+        ("Es war 1234—2019-03-12 hier.", "Es war 12 hundert 34 bis zwölften März 2019 hier."),
+        ("Es war 1234 – −3 hier.", "Es war 1234 bis −3 hier."),
+        ("Es war 1234–3/4 hier.", "Es war 1234 bis 3 Viertel hier."),
+        # ... and after it, the first word of a sign's reading, or an "x"
+        ("Es lag bei 1987 = x hier.", "Es lag bei 1987 gleich x hier."),
+        ("Es galt 1987 ⇒ x hier.", "Es galt 1987 daraus folgt x hier."),
+        ("Es lag bei 1987 ± 3 hier.", "Es lag bei 1987 plus minus 3 hier."),
+        ("es wuchs 1234 [12] x 5 hier", "es wuchs 1234 mal 5 hier"),
+        ("Er kam 1987 x zurück.", "Er kam 1987 x zurück."),
+        # a word between two numbers joins them: "3:1987" is "3 zu 1987" after the first run
+        ("Das Verhältnis war 3:1987 hier.", "Das Verhältnis war 3 zu 1987 hier."),
+        # ... and so does a round year a first run read in hundreds ("1500" is "15 hundert")
+        ("Im Jahr 1500 kam er 1998 an.", "Im Jahr 15 hundert kam er 19 hundert 98 an."),
+        ("Im Jahr 1500 kam 1998 an.", "Im Jahr 15 hundert kam 1998 an."),
+        # 3: a capital not in the list, a colon, bracket, comma, quote or number before it
+        ("Kapitel 1987 zeigt das.", "Kapitel 1987 zeigt das."),
+        ("Das sagte Müller. 1987 kam es.", "Das sagte Müller. 1987 kam es."),
+        ("Es galt ISO 1999 hier.", "Es galt ISO 1999 hier."),
+        ("Er schrieb: 1987 kam es.", "Er schrieb: 1987 kam es."),
+        ("Er schrieb „1987 kam es“.", "Er schrieb „1987 kam es“."),
+        ("Es war BLK-Heft 72 1999 hier.", "Es war BLK-Heft 72 1999 hier."),
+        ("Er kam [12], 1987 kam es.", "Er kam, 1987 kam es."),
+        # ... before anything but a lowercase word or a phrase end
+        ("Er schrieb 1987 – damals jung – ein Buch.", "Er schrieb 1987 – damals jung – ein Buch."),
+        ("Er zahlte 1500 € hier.", "Er zahlte 1500 Euro hier."),
+        # the year words keep their own rule: "1 bis 1234" is a range
+        ("Es gab 1 bis 1234 hier.", "Es gab 1 bis 1234 hier."),
+        # a thousands point is a count; spaced, so a second run reads no year either
+        ("Es gab 1.500 weitere.", "Es gab 1 500 weitere."),
+        ("Es gab 1.500 bis 1.600 hier.", "Es gab 1 500 bis 1600 hier."),
+        ("Es gab 1.500 Proben.", "Es gab 1500 Proben."),
+    ],
+)
+def test_a_bare_year_before_a_lowercase_word_or_a_phrase_end(printed: str, said: str) -> None:
+    """#1688: 1100 to 1999 with no year word before it is read as a year before a lowercase
+    word or a phrase end, after a lowercase word but a sign's, a listed capitalised word or
+    at a sentence start; both runs read it alike."""
+    assert read_all(printed) == said
+    assert read_all(said) == said
+
+
+def test_the_sign_words_come_from_the_steps_tables() -> None:
+    """#1688: the words a bare year stays as printed next to are the statistics and units
+    steps' readings of their signs, not a copied list."""
+    assert {"gleich", "als", "minus", "plus", "folgt", "mal", "etwa", "ungefähr"} <= (
+        _sign_words(last=True)
+    )
+    assert {"gleich", "kleiner", "plus", "daraus", "mal"} <= _sign_words(last=False)
+    assert {"ca", "zirka", "circa"} <= _sign_words(last=True) - _sign_words(last=False)
+    # the df bracket's word ("t mit 34 Freiheitsgraden"), from the step's table too
+    assert words_of("statistics", "de").before_number == {"mit"}
+    assert words_of("statistics", "en").before_number == {"of"}
+    assert "mit" in _sign_words(last=True) - _sign_words(last=False)
 
 
 @pytest.mark.parametrize(

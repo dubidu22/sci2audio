@@ -257,7 +257,8 @@ def test_the_new_list_fields_are_read() -> None:
     ("printed", "said"),
     [
         ("Das war 2019. Kapitel 3 zeigt mehr.", "Das war 2019. Kapitel 3 zeigt mehr."),
-        ("Das war 1100. Auflage 3 folgte.", "Das war 1100. Auflage 3 folgte."),
+        # 1100 ends the sentence after a lowercase word: a year, read in hundreds (#1688)
+        ("Das war 1100. Auflage 3 folgte.", "Das war 11 hundert. Auflage 3 folgte."),
         ("Das war 2099. Teil 3 folgte.", "Das war 2099. Teil 3 folgte."),
         # not a year: 1099, 2100, three digits, two digits; an article sets the ending
         ("Es war die 1099. Auflage.", "Es war die tausendneunundneunzigste Auflage."),
