@@ -7945,16 +7945,24 @@ expected = [
 ]
 
 [[case]]
-id = "raised-run-after-a-superscript-digit-is-no-exponent"
+id = "raised-run-after-a-superscript-digit-lengthens-the-exponent"
 audit = 0
 issue = 1897
-goal = "A power's exponent is only what is raised after its base: a raised run glued after a superscript digit, as in 'x¹', does not lengthen it into one number 'x to the power of 1112'; the glued number stays as printed, as without the runs, on both runs (D-577; the English twin of the German case)."
+goal = "A raised run glued after a superscript digit goes on with the exponent: 'x¹' and a raised '1' and '12' is the power 'x¹¹¹²', 'x to the power of 1112', and '10¹' and a raised '12' is '10 to the power of 112'. After 'to the power of', the words a power says before its exponent, a second run reads no count '1,112' before a plural either. Without the runs, 'x¹112' stays as printed. The same on both runs (D-577; the corrected ruling on #1897, the English twin of the German case)."
 blocks = [
     { kind = "paragraph", runs = ["It holds for x¹", { sup = "1" }, { sup = "12" }, " here."] },
     { kind = "paragraph", text = "It holds for x¹112 here." },
     { kind = "paragraph", runs = ["It holds at 10", { sup = "4" }, " here."] },
+    { kind = "paragraph", runs = ["It holds at 10¹", { sup = "12" }, " here."] },
+    { kind = "paragraph", runs = ["It holds for x¹", { sup = "1" }, { sup = "12" }, " participants."] },
 ]
-expected = ["It holds for x¹112 here.", "It holds for x¹112 here.", "It holds at 10 to the power of 4 here."]
+expected = [
+    "It holds for x to the power of 1112 here.",
+    "It holds for x¹112 here.",
+    "It holds at 10 to the power of 4 here.",
+    "It holds at 10 to the power of 112 here.",
+    "It holds for x to the power of 1112 participants.",
+]
 
 [[case]]
 id = "a-sign-before-an-ampersand-that-goes-with-a-citation"

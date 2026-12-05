@@ -18,7 +18,8 @@ quotes the printed text.
   #844, #870); a year-like one there too ("2,019 times", "2,019 times 3"), unless a number of
   three or more digits follows (a size, "1920x1080", #870) or a word before makes it a year
   ("in 2019 times", #871). A range of them is judged as one number, both ends alike ("2,019
-  to 2,020 kilograms", "In 2019 to 2020 patients", #1349).
+  to 2,020 kilograms", "In 2019 to 2020 patients", #1349). A power's exponent is no count:
+  "x¹¹¹² participants" is "x to the power of 1112 participants" on both runs (#1897).
 - N4 (D-184): trailing zeros kept ("2.50" → "2 point 5 0"); misaki drops them.
 - N5, N6 (D-187): powers: "10⁶", "10^-4", "× 10−4", "x²", and "(I − P)⁻¹" (#589). An
   exponent whose raise only its run shows (a `sup` tag, or set small and raised:
@@ -1009,6 +1010,8 @@ def _judged(removed: Removed, before: str, match: re.Match[str]) -> tuple[bool, 
     times_x = x_after is not None and x_read_after(seen, match.end(), "en")
     if x_after is not None and not x_after.group().startswith(" ") and not times_x:
         return None  # "1234xy": no "times", so no number the voice reads apart
+    if _after_power().search(before):
+        return None  # "x to the power of 1112" is the exponent of "x¹¹¹²" a first run read
     if _AFTER_OPERATOR.search(before):
         return True, False
     return _counted_before_sign(
@@ -1035,6 +1038,12 @@ def _before_equals() -> re.Pattern[str]:
 def _before_times() -> re.Pattern[str]:
     said = words_of("units", "en").signs["\u00d7"]
     return re.compile(_BEFORE_TIMES.replace("{times}", re.escape(said)))
+
+
+@cache
+def _after_power() -> re.Pattern[str]:
+    """What this step writes right before a power's exponent, at the end of a text (#1897)."""
+    return re.compile(rf"\b{re.escape(words('en').signs['^'])}\s+\Z")
 
 
 @cache

@@ -65,15 +65,16 @@ def test_an_exponent_is_a_raised_run_glued_after_a_digit_or_a_signed_one_after_a
     assert found == ["4", "−1", "-2", "+1", "−3"]
 
 
-def test_a_raised_run_glued_after_a_superscript_digit_is_no_exponent() -> None:
-    """#1897: "x¹" and a raised "112" are no power "x¹¹¹²", nor "10¹" and a raised "12" one
-    "10¹¹²": a superscript digit is an exponent, not the number a raised run raises. Read as
-    one, "x hoch 1112" read "x hoch 11 hundert 12" on a German second run."""
+def test_a_raised_run_glued_after_a_superscript_digit_lengthens_the_exponent() -> None:
+    """#1897 (the corrected ruling): "x¹" and a raised "1" and "12" are the power "x¹¹¹²",
+    and "10¹" and a raised "12" the power "10¹¹²": a raised run glued after a superscript
+    digit goes on with the exponent. Both runs read it alike, so a German second run reads
+    no year "11 hundert 12" after "hoch"."""
     document = tagged(" x¹", ("1",), ("12",), " and 10¹", ("12",), " and 10", ("4",))
     text = document.blocks[0].text
-    assert [text[start:end] for start, end in raised_exponents(document)[0]] == ["4"]
-    for language, power in (("en", "10 to the power of 4"), ("de", "10 hoch 4")):
-        said = f"x¹112 and 10¹12 and {power}"
+    assert [text[start:end] for start, end in raised_exponents(document)[0]] == ["112", "12", "4"]
+    for language, power in (("en", "to the power of"), ("de", "hoch")):
+        said = f"x {power} 1112 and 10 {power} 112 and 10 {power} 4"
         assert read_twice(document, language) == (said, said)
 
 
