@@ -387,9 +387,10 @@ POWER_RANGE = re.compile(
     + f"|(?:{AFTER_A_POWER_OF_TEN})"
     + r"-\n?)(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹])"
 )
-# a hyphen between two plain numbers that are not part of a longer chain
+# a hyphen between two plain numbers that are not part of a longer chain; after a full stop
+# only an abbreviation's (`english_ranges`)
 _HYPHEN_RANGE = re.compile(
-    r"(?<![\w.,/:-])(?<!-\n)(?P<a>\d{1,4}(?:\.\d+)?)(?P<dash>-\n?)(?P<b>\d{1,4}(?:\.\d+)?)"
+    r"(?<![\w,/:-])(?<!-\n)(?P<a>\d{1,4}(?:\.\d+)?)(?P<dash>-\n?)(?P<b>\d{1,4}(?:\.\d+)?)"
     r"(?![\w/:-]|[.,]\d)"
 )
 
@@ -471,6 +472,12 @@ def english_ranges(text: str) -> list[Candidate]:
     for match in _HYPHEN_RANGE.finditer(text):
         if float(match["a"]) >= float(match["b"]):
             continue  # "3-1" is a score or a code, not a range
+        if text[match.start() - 1 : match.start()] == "." and not _is_abbreviation(
+            text, match.start(), "en"
+        ):
+            # "1.2.3-4" is a dotted number's last part; but "Fig.5-8" is read as "Fig.5–8" is,
+            # as the abbreviations step reads it "Figure 5-8", whose range a second run reads
+            continue
         start, end = match.span("dash")
         found.append(Candidate(start, end, " to ", range_reason(text, start, end, "to")))
     return found

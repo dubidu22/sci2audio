@@ -710,7 +710,10 @@ class FootnoteStep(TextStep):
         put before a note without one; none for a note already introduced or empty.
         `linked` is the first mark that links to the note; `removed` are the spans other
         edits remove from it (back-links, marks of other notes): the note starts after them,
-        and a printed mark that overlaps one is not read as the note's mark."""
+        and a printed mark that overlaps one is not read as the note's mark. An introduction
+        with no printed mark to replace goes at the block's own start, before any white
+        space: a later step's removal of a link with the white space before it would
+        otherwise cover it, and the note would lose it on one run only (#1828)."""
         text = block.text
         lead = _lead(text, removed)
         if lead == len(text) or _introduced(wording).match(_without(text, removed, lead)):
@@ -741,14 +744,14 @@ class FootnoteStep(TextStep):
                 else wording.footnote_unnamed
             )
             return Edit(
-                Span(index, lead, lead),
+                Span(index, 0, 0),
                 EditKind.REPLACE,
                 reason=f"footnote {linked} is introduced by the mark that links to it",
                 step=self.id,
                 replacement=spoken + " ",
             )
         return Edit(
-            Span(index, lead, lead),
+            Span(index, 0, 0),
             EditKind.REPLACE,
             reason="a footnote is introduced",
             step=self.id,
