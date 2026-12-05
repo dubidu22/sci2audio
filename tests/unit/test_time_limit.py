@@ -1,8 +1,8 @@
 """The time limit of a fast test (#1020), checked in a separate pytest process: with
 `--time-limit RULES` an unmarked test whose setup, call and teardown together take longer
-than the limit RULES states fails the run; a test RULES lists as an exception, and a `slow`
-or `benchmark` test, does not. Without the option nothing is timed, so a loaded laptop or a
-slower system never fails on time."""
+than the limit RULES states fails the run; a test RULES lists as an exception fails only over
+the ceiling its exception names (#1347), and a `slow` or `benchmark` test never does. Without
+the option nothing is timed, so a loaded laptop or a slower system never fails on time."""
 
 from __future__ import annotations
 
@@ -29,8 +29,9 @@ MADE_UP_RULES = """# Tests
 
 - An unmarked test takes at most **0.3 s** on Linux CI.
 - Exceptions:
-  - `test_made_up.py::test_listed`: made up, slow on purpose
-  - `test_made_up.py::test_listed_cases`: every case of it
+  - `test_made_up.py::test_listed`: made up, slow on purpose; at most **1 s**
+  - `test_made_up.py::test_listed_cases`: every case of it, at most **1 s**
+  - `test_made_up.py::test_listed_over_its_ceiling`: made up, at most **1 s**
 
 ## Quarantine
 
@@ -64,9 +65,14 @@ def test_listed():
     time.sleep(0.4)
 
 
-@pytest.mark.parametrize("case", [1, 2])
+# together over the ceiling, each case under it
+@pytest.mark.parametrize("case", [1, 2, 3])
 def test_listed_cases(case):
     time.sleep(0.4)
+
+
+def test_listed_over_its_ceiling():
+    time.sleep(1.1)
 
 
 def test_over_and_failing():
@@ -107,7 +113,7 @@ def made_up(pytester: pytest.Pytester, rules: str = MADE_UP_RULES) -> None:
 def test_an_unmarked_test_over_the_limit_fails_the_run(pytester: pytest.Pytester) -> None:
     made_up(pytester)
     result = pytester.runpytest_subprocess("--time-limit", "tests.md")
-    result.assert_outcomes(passed=8, failed=1, errors=2)
+    result.assert_outcomes(passed=10, failed=1, errors=3)
     result.stdout.fnmatch_lines(
         [
             "*ERROR at teardown of test_over *",
@@ -119,24 +125,39 @@ def test_an_unmarked_test_over_the_limit_fails_the_run(pytester: pytest.Pytester
     assert "ERROR at teardown of test_over_and_failing " not in result.stdout.str()
     for spared in ("test_fast", "test_listed", "test_marked_slow", "test_marked_benchmark"):
         assert f"ERROR at teardown of {spared} " not in result.stdout.str()
+    assert "ERROR at teardown of test_listed_cases" not in result.stdout.str()
+
+
+def test_a_listed_test_over_its_ceiling_fails_the_run(pytester: pytest.Pytester) -> None:
+    """An exception spares a test up to the ceiling it names, not whatever it takes: a
+    listed test that grew from 25 s to 120 s would otherwise go unnoticed (#1347)."""
+    made_up(pytester)
+    result = pytester.runpytest_subprocess("--time-limit", "tests.md")
+    result.stdout.fnmatch_lines(
+        [
+            "*ERROR at teardown of test_listed_over_its_ceiling *",
+            "*test_made_up.py::test_listed_over_its_ceiling took *s, over the 1 s ceiling its "
+            "exception names under 'Time limit' in .claude/rules/tests.md (#1347)*",
+        ]
+    )
 
 
 def test_without_the_option_nothing_is_timed(pytester: pytest.Pytester) -> None:
     made_up(pytester)
     result = pytester.runpytest_subprocess()
-    result.assert_outcomes(passed=8, failed=1)
+    result.assert_outcomes(passed=10, failed=1)
 
 
 def test_the_limit_holds_under_xdist(pytester: pytest.Pytester) -> None:
     made_up(pytester)
     result = pytester.runpytest_subprocess("--time-limit", "tests.md", "-n", "2")
-    result.assert_outcomes(passed=8, failed=1, errors=2)
+    result.assert_outcomes(passed=10, failed=1, errors=3)
 
 
 # The two files below sleep for seconds, not tenths, under a limit of 2 s: a loaded runner
 # adds half a second to a test in parts (seen on macOS, #1477), which a limit of 0.3 s
 # cannot tell from the time counted twice.
-ROOMY_RULES = MADE_UP_RULES.replace("**0.3 s**", "**2 s**")
+ROOMY_RULES = MADE_UP_RULES.replace("**0.3 s**", "**2 s**").replace("**1 s**", "**4 s**")
 
 SUBTESTS = """
 import time
@@ -202,8 +223,21 @@ def test_a_second_try_is_timed_on_its_own(pytester: pytest.Pytester) -> None:
         "# Tests\n\n- An unmarked test takes at most **0.3 s** on Linux CI.\n",
         "# Tests\n\n## Time limit\n\n- An unmarked test is quick.\n",
         "# Tests\n\n## Time limit\n\n- at most **0.3 s**\n  - `test_made_up.py::test_listed`\n",
+        "# Tests\n\n## Time limit\n\n- at most **0.3 s**\n"
+        "  - `test_made_up.py::test_listed`: why\n",
+        "# Tests\n\n## Time limit\n\n- at most **0.3 s**\n"
+        "  - `test_made_up.py::test_listed`: why, at most **0.3 s**\n",
+        "# Tests\n\n## Time limit\n\n- An unmarked test is quick.\n"
+        "  - `test_made_up.py::test_listed`: why, at most **1 s**\n",
     ],
-    ids=["no section", "no number", "an exception without its reason"],
+    ids=[
+        "no section",
+        "no number",
+        "an exception without its reason",
+        "an exception without its ceiling",
+        "a ceiling not above the limit",
+        "a number only in an exception",
+    ],
 )
 def test_rules_the_check_cannot_read_stop_the_run(pytester: pytest.Pytester, rules: str) -> None:
     made_up(pytester, rules)
@@ -215,15 +249,29 @@ def test_rules_the_check_cannot_read_stop_the_run(pytester: pytest.Pytester, rul
 def test_every_exception_in_the_rules_names_a_test_that_exists() -> None:
     """A renamed or removed test would leave its exception behind, unseen, since a shard
     holds a third of the tests and an unknown name spares nothing."""
-    _, exceptions = conftest().read_time_limit(RULES)  # the check's own reading of the rules
+    limit, exceptions = conftest().read_time_limit(RULES)  # the check's own reading
     assert exceptions
-    for exception in exceptions:
+    for exception, ceiling in exceptions.items():
+        assert ceiling > limit, exception  # a ceiling at or under the limit spares nothing
         path, *scopes = exception.split("::")
         source = (ROOT / path).read_text(encoding="utf-8")
         *classes, name = scopes
         for scope in classes:
             assert re.search(rf"^class {re.escape(scope)}\b", source, re.M), exception
         assert re.search(rf"^\s*(async )?def {re.escape(name)}\(", source, re.M), exception
+
+
+def test_the_limit_is_never_read_from_an_exception_bullet(tmp_path: Path) -> None:
+    """The limit and a ceiling are written alike; the order of the bullets must not swap
+    them."""
+    rules = tmp_path / "tests.md"
+    rules.write_text(
+        "# Tests\n\n## Time limit\n\n- Exceptions:\n"
+        "  - `a.py::test_b`: why, at most **60 s**\n"
+        "- An unmarked test takes at most **30 s** on Linux CI.\n",
+        encoding="utf-8",
+    )
+    assert conftest().read_time_limit(rules) == (30.0, {"a.py::test_b": 60.0})
 
 
 def test_an_exception_bullet_never_runs_past_a_blank_line() -> None:

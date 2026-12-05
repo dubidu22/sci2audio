@@ -40,15 +40,16 @@ from sci2audio.app.settings import JobSettings, record_form
 from sci2audio.core import Content, Document
 from sci2audio.extraction import (
     Cover,
+    CoverDropped,
     ExtractionError,
     PictureFile,
     ReadCancelled,
     extract_epub,
-    extract_epub_cover,
     extract_markdown,
     extract_pdf,
     extract_pdf_cover,
     extract_text,
+    find_epub_cover,
 )
 from sci2audio.layout import LayoutSettings, build_document
 from sci2audio.output.names import clean, refused, retried
@@ -75,10 +76,10 @@ EXTRACTORS: Mapping[str, Callable[[Path], Content]] = {
     ".pdf": extract_pdf,
     ".txt": extract_text,
 }
-# the cover image a file type gives, or None (D-313), a GIF or WebP one to convert (#134);
-# a type without one has no entry
-COVERS: Mapping[str, Callable[[Path], Cover | PictureFile | None]] = {
-    ".epub": extract_epub_cover,
+# the cover image a file type gives, or None (D-313), a GIF or WebP one to convert (#134),
+# or why a declared one is left out (#1397); a type without one has no entry
+COVERS: Mapping[str, Callable[[Path], Cover | PictureFile | CoverDropped | None]] = {
+    ".epub": find_epub_cover,
     ".pdf": extract_pdf_cover,
 }
 

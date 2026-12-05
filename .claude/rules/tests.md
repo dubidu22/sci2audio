@@ -20,11 +20,11 @@ Testing strategy: D-58. One runner (pytest) for everything except the browser, w
 
 `--time-limit .claude/rules/tests.md` (`tests/conftest.py`, #1020) reads this section; only the Linux shards of the fast suite pass it, so a laptop under load, macOS, Windows and Python 3.13 never fail on time.
 
-- An unmarked test takes at most **30 s** on Linux CI, its setup and teardown counted (fixtures, the PDF child process). Over it, the test errors at teardown: make it faster, mark it `slow`, or list it below with its reason. `slow` and `benchmark` tests are exempt.
+- An unmarked test takes at most **30 s** on Linux CI, its setup and teardown counted (fixtures, the PDF child process). Over it, the test errors at teardown: make it faster, mark it `slow`, or list it below with its reason and a ceiling of its own, `at most **N s**`, about twice its slowest measured time rounded up to a whole 10 s; over its ceiling a listed test errors the same way (#1347). `slow` and `benchmark` tests are exempt.
 - Why 30 s: the slowest test outside the exceptions took 17.8 s in 6 runs of `main` (29 Nov 2026, 18 shard runs; the German voice tests' weights fixture), and one test's time swung up to 1.9 times from run to run, so 30 s leaves room for that swing (1.7 times 17.8 s).
-- Exceptions (a listed id spares every case of a parametrized test):
-  - `tests/unit/test_textprep_plugins.py::test_the_guard_changes_no_edit`: a property test over every built-in step, 100 Hypothesis examples under `ci`; 17 to 30 s.
-  - `tests/unit/test_textprep_conformance.py::test_the_steps_reading_notice_off_tables_and_figures_keep_the_contract_on_the_corpus`: reads every corpus paper once, never sampled (#1134); 15 to 28 s.
+- Exceptions (a listed id holds each case of a parametrized test to its ceiling on its own):
+  - `tests/unit/test_textprep_plugins.py::test_the_guard_changes_no_edit`: a property test over every built-in step, 100 Hypothesis examples under `ci`; 17 to 30 s, at most **60 s**.
+  - `tests/unit/test_textprep_conformance.py::test_the_steps_reading_notice_off_tables_and_figures_keep_the_contract_on_the_corpus`: reads every corpus paper once, never sampled (#1134); 15 to 28 s, at most **60 s**.
 
 ## Quarantine
 

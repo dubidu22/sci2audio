@@ -1594,8 +1594,9 @@ _CARET = re.compile(
     r"(?P<exp>\^(?:\{(?P<braced>[+\u2212-]?\d+)\}|\((?P<paren>[+\u2212-]?\d+)\)|(?P<bare>[+\u2212-]?\d+)))"
     # but an x and a digit, which the units step may read "mal" ("10^2x1"; `_x_left_alone`
     # keeps the power as printed where it does not, #253), and a letter glued on where the
-    # units step reads a unit (`unit_glued`)
-    r"(?:(?!(?![xX]\d)[\w.,⁺⁻])|(?P<unit>(?=[^\W\d_])))"
+    # units step reads a unit (`unit_glued`); and a "." or "," only with a letter or digit after
+    # it ("10^2,5"), not one that ends a sentence or clause ("Nimm x^2, dann", #1354)
+    r"(?:(?!(?![xX]\d)[\w⁺⁻]|[.,]\w)|(?P<unit>(?=[^\W\d_])))"
 )
 _TIMES_TEN = re.compile(r"(?<=\d)\s*[×x]\s*(?P<base>10)(?P<exp>[\u2212-]\d{1,3})(?![\w⁺⁻]|[.,]\d)")
 # not after a number and a space ("5 m²", the units step's), but after a time ("24:00 n²",
@@ -1998,7 +1999,9 @@ def _arrows_read_after_dates(
     this step reads in words, where the statistics step leaves it after the date's full stop:
     a second run reads it after the month ("am 3.4. ⇒ Mai" is "am dritten April daraus folgt
     Mai", as "am 3. April ⇒ Mai" is), so this run does too, with the statistics step's words
-    (#1383). A named arrow ("am 3.4. ⇒ bezeichnet") is left after the month too."""
+    (#1383). A named arrow ("am 3.4. ⇒ bezeichnet") is left after the month too. Borrowing
+    the statistics step's words is bound by "A step that proposes another step's reading" in
+    `readings.py`."""
     read_dates = set(dates)
     arrows = []
     for c in found:
@@ -2025,7 +2028,8 @@ def tildes_read_after(printed: str, found: Sequence[Candidate], language: str) -
     units step leaves it after the printed digits ("5~10" stays): a second run sees the words
     before it and reads it ("1/2 ~ 2" is "1 half about 2", "ein halb etwa 2"), so this run does
     too, with the units step's words (#1083, #1234). Only a window after each reading is
-    looked at, so long blocks stay linear."""
+    looked at, so long blocks stay linear. Borrowing the units step's words is bound by "A step
+    that proposes another step's reading" in `readings.py`."""
     tildes = []
     units: Sequence[Reading] | None = None
     for c in found:

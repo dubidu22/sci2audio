@@ -10,6 +10,8 @@ An EPUB's pictures, shown in the player (#293), pass the same checks but may als
 WebP (`PictureFile`, #581): the browser decodes them, not ffmpeg. SVG never passes: served
 from the app's own address, its script would run there. A GIF or WebP cover comes as a
 `PictureFile` of its first frame only (`first_frame`, #134), which the app converts to PNG.
+A declared cover the audiobook goes without is a `CoverDropped` with its reason (#1397), for
+the person to be told.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from __future__ import annotations
 import struct
 import zlib
 from dataclasses import dataclass
+from enum import StrEnum
 
 JPEG = "image/jpeg"
 PNG = "image/png"
@@ -80,6 +83,33 @@ class PictureFile:
 
 
 _SUFFIXES = {JPEG: ".jpg", PNG: ".png", GIF: ".gif", WEBP: ".webp"}
+
+
+class DropReason(StrEnum):
+    """Why a declared cover is not in the audiobook (#1397)."""
+
+    UNSUPPORTED = "unsupported"  # not a JPEG, PNG, GIF or WebP by its bytes
+    TOO_LARGE = "too_large"  # over `MAX_COVER` bytes or the pixel limits
+    DAMAGED = "damaged"  # any other way it is lost: unreadable, cut off, refused by ffmpeg
+
+
+@dataclass(frozen=True)
+class CoverDropped:
+    """A cover the file declares that the audiobook goes without, and why (#1397): told
+    apart from a file without a cover, which nobody needs to hear about."""
+
+    reason: DropReason
+
+
+def dropped_reason(data: bytes) -> DropReason | None:
+    """Why `data` cannot be a cover, by its first bytes and its header; None when it can."""
+    if not data:
+        return DropReason.DAMAGED
+    if picture_type(data) is None:
+        return DropReason.UNSUPPORTED
+    if pixel_size(data) is None:
+        return DropReason.DAMAGED
+    return None if small_enough(data) else DropReason.TOO_LARGE
 
 
 def media_type(data: bytes) -> str | None:
