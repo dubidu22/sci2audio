@@ -1524,3 +1524,60 @@ def test_a_shard_warns_of_unused_snapshots_and_a_whole_run_fails_on_them() -> No
     )
     assert 'then set -- "@$RUNNER_TEMP/shard.txt" --snapshot-warn-unused; fi' in fast
     assert fast.count("--snapshot-warn-unused") == 1  # only inside the shard's branch
+
+
+CODEQL_STEP = re.compile(r"^\s+(?:- )?uses: (github/codeql-action/[\w-]+)@(\S+)", re.M)
+
+NEW_PIN, OLD_PIN = (
+    "915412ff23e8b7659517e607487dbeae018f2934",
+    "0d0fd3d3a7b1a2c6e4f7f3c1d2b6a9e8f7c6b5a4",
+)
+MIXED_CODEQL = f"""\
+jobs:
+  analyze:
+    steps:
+      - uses: github/codeql-action/init@{NEW_PIN} # v4.39.5
+      - uses: github/codeql-action/analyze@{OLD_PIN} # v4.39.4
+"""
+
+
+def codeql_pins(workflow: str) -> set[str]:
+    """The pins a workflow's `github/codeql-action/*` steps run: the action refuses a
+    workflow whose steps run different versions (#1482)."""
+    return {pin for _, pin in CODEQL_STEP.findall(workflow)}
+
+
+def test_a_workflow_whose_codeql_steps_run_different_pins_is_told_apart() -> None:
+    assert codeql_pins(MIXED_CODEQL) == {NEW_PIN, OLD_PIN}
+    assert codeql_pins(MIXED_CODEQL.replace(OLD_PIN, NEW_PIN)) == {NEW_PIN}
+
+
+def test_every_codeql_step_of_a_workflow_runs_the_same_pin() -> None:
+    """#1482: Dependabot bumped `init` and `analyze` in two PRs (#1466, #1467); each alone
+    failed every Analyze job while its gate stayed green."""
+    seen = 0
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        seen += len(CODEQL_STEP.findall(text))
+        assert len(codeql_pins(text)) <= 1, (path.name, codeql_pins(text))
+    assert seen >= 2  # init and analyze at least
+
+
+def test_dependabot_bumps_every_codeql_step_in_one_pr() -> None:
+    """#1482: one group holds every `github/codeql-action/*` step, so a bump arrives as one
+    PR; the uv groups stay as they were."""
+    dependabot = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    actions = block(dependabot, "  - package-ecosystem: github-actions")
+    group = block(block(actions, "    groups:"), "      codeql-action:")
+    patterns = re.fullmatch(r'\s+patterns: \["([^"]+)"\]', group)
+    assert patterns, group
+    steps = {
+        name
+        for path in WORKFLOWS.glob("*.yml")
+        for name, _ in CODEQL_STEP.findall(path.read_text(encoding="utf-8"))
+    }
+    assert steps >= {"github/codeql-action/init", "github/codeql-action/analyze"}
+    assert all(fnmatch.fnmatchcase(step, patterns[1]) for step in steps), steps
+    assert not fnmatch.fnmatchcase("actions/checkout", patterns[1])
+    uv = block(dependabot, "  - package-ecosystem: uv")
+    assert code_of(block(uv, "    groups:")) == "dev-tools:\ndependency-type: development"
