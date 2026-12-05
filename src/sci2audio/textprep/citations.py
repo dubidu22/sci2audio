@@ -40,8 +40,9 @@ stays as printed. Without the signal a slash pair stays as printed, so fractions
 
 A superscript number, list or range ("before.¹²", a raised "1,3" or "12–15") that names only
 entries of the document's numbered reference list, matches no footnote and stands glued
-where a footnote mark could stand goes too, in a document whose superscripts name at least
-half of the list's entries (#100, Nature style); `footnotes.superscript_citations` finds
+where a footnote mark could stand goes too, in a document whose superscripts stand in three
+places or more and name at least half of the list's entries, and whose running text cites
+none of them as "[N]" (#100, Nature style; #1506); `footnotes.superscript_citations` finds
 them, so that every inline step reads the text without them, as a second run does. Anything
 else raised, an exponent or a mass number, is read as before.
 
