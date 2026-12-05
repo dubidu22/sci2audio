@@ -113,6 +113,7 @@ def key(bench: Bench) -> str:
 
 WHOLE = 10.0  # seconds of fake speech in the three chapters
 FIRST = 3.3  # in the first chapter alone
+TWO = 6.6  # in two of the three chapters: what plays with one chapter's MP3 deleted (#1296)
 MADE = ("generated", "generated", "generated")
 GROWN_ONE = ("generated", "not-generated", "not-generated")
 
@@ -127,9 +128,10 @@ def test_a_finished_audiobook(bench: Bench, key: str, answers: Ask) -> None:
 
 
 def test_one_mp3_deleted(bench: Bench, key: str, answers: Ask) -> None:
+    """#1296: the two chapters left play, with the length of what plays."""
     remove_one_mp3(finished(bench, key))
     some = ("generated", "not-generated", "generated")
-    assert answers(bench, key) == Answers(True, WHOLE, "listen.missing", some)
+    assert answers(bench, key) == Answers(True, TWO, "plays", some)
 
 
 def test_every_file_deleted(bench: Bench, key: str, answers: Ask) -> None:
@@ -234,7 +236,9 @@ def test_a_command_line_audiobook_with_files_deleted(
     for path in doomed:
         path.unlink()
     one = ("generated", "not-generated", "generated")
-    expected = Answers(None, WHOLE, "listen.missing", one if gone == "one MP3" else None)
+    expected = Answers(None, WHOLE, "listen.missing", None)
+    if gone == "one MP3":  # #1296: the chapters left play on the command line too
+        expected = Answers(None, TWO, "plays", one)
     assert outside_answers(job) == expected
 
 

@@ -7,9 +7,10 @@ for it. It is built from the chunk cache, with each chapter's chunk list the job
 and no text step runs, and the M4B is the one the job would have written for the same
 chapters (output's `write_book_file`).
 
-- Only the chapters made go in, in the book's order. Chosen chapters not made yet, and
-  made chapters whose chunks were cleaned out of the cache, are named; the file is then
-  built only when a partial book is asked for, and named partial.
+- Only the chapters made go in, in the book's order. Chosen chapters not made yet, made
+  chapters whose files are no longer in the output folder as made (#1296), and made
+  chapters whose chunks were cleaned out of the cache, are named; the file is then built
+  only when a partial book is asked for, and named partial.
 - The file goes into the project's output folder and into the chapter record (`built`,
   with the fingerprints of the chapters it holds) after `vouch` named it there before the
   rename, as every file of the job (#723). A file of that name the record does not vouch
@@ -129,9 +130,13 @@ def build_book(
                 "keep what the whole audiobook is built from; make the chapters again"
             )
         book, settings = _book(work, made_with)
-        chapters, unavailable = _chapters(work, record)
-        made = {c.index for c in record.chapters}
+        # a chapter whose files are no longer in the folder as made is not made (#1296)
+        there = [c for c in record.chapters if all(f.matches(out_folder) for f in c.files)]
+        chapters, unavailable = _chapters(work, there)
+        made = {c.index for c in there}
+        gone = [c.index for c in record.chapters if c.index not in made]
         missing = tuple(i for i in record.planned if i not in made)
+        missing += tuple(i for i in gone if i not in missing)
         if not chapters:
             raise MissingChaptersError(missing, unavailable)
         partial = bool(missing or unavailable)
@@ -184,12 +189,12 @@ def _book(work: Path, made_with: MadeWith) -> tuple[BookInfo, OutputSettings]:
 
 
 def _chapters(
-    work: Path, record: ChapterRecord
+    work: Path, made: Sequence[PlayableChapter]
 ) -> tuple[list[tuple[PlayableChapter, tuple[Spoken, ...]]], tuple[int, ...]]:
-    """The made chapters whose chunk list and chunks are all in the working folder, in
+    """The `made` chapters whose chunk list and chunks are all in the working folder, in
     the book's order, and the indices of those whose are not."""
     out, unavailable = [], []
-    for chapter in record.chapters:
+    for chapter in made:
         spoken = read_spoken(work, chapter.index, chapter.spoken)
         if spoken is None or not all(is_finished(work / s.chunk.file) for s in spoken):
             unavailable.append(chapter.index)

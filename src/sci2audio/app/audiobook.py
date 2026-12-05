@@ -37,7 +37,7 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Hashable, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from functools import cached_property
 from pathlib import Path, PurePath
@@ -50,7 +50,7 @@ from sci2audio.app.settings import JobSettings
 from sci2audio.core import Document
 from sci2audio.core.export import from_data
 from sci2audio.output import ReadAlong, ReadAlongError
-from sci2audio.output.readalong import from_json
+from sci2audio.output.readalong import from_json, keep_chapters
 from sci2audio.textprep import Category
 
 AUDIO_RECORD = "audio.json"  # the audio job's records (D-165)
@@ -348,6 +348,10 @@ class Current:
     record: AudioRecord
     located: Located
     growing: ChapterRecord | None = None
+    # the document's chapters that play, in the read-along file's order, while a finished
+    # book has some chapter's files gone (#1296): its record and read-along are then those
+    # of these chapters alone. None: every chapter the record names plays
+    kept: tuple[int, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -412,12 +416,14 @@ class AudiobookState(StrEnum):
     # made with (#724)
     GROWING = "growing"
     WHOLE = "whole"  # finished and whole: it plays
+    # finished, some chapter's files gone, and the chapters still vouched for play (#1296)
+    PARTIAL = "partial"
     FILES_GONE = "files-gone"  # finished, nothing plays, some chapter still vouched for (#1304)
     NOTHING_PLAYS = "nothing-plays"  # finished, and no chapter is vouched for (#1260)
     UNREADABLE = "unreadable"  # the record can't be read, or is another file's
 
 
-PLAYS = frozenset({AudiobookState.GROWING, AudiobookState.WHOLE})
+PLAYS = frozenset({AudiobookState.GROWING, AudiobookState.WHOLE, AudiobookState.PARTIAL})
 
 
 @dataclass(frozen=True)
@@ -612,8 +618,9 @@ class Judgement:
     @cached_property
     def state(self) -> AudiobookState:
         if self.plays is not None:
-            growing = self.plays.growing is not None
-            return AudiobookState.GROWING if growing else AudiobookState.WHOLE
+            if self.plays.growing is not None:
+                return AudiobookState.GROWING
+            return AudiobookState.WHOLE if self.plays.kept is None else AudiobookState.PARTIAL
         audio = self.look.audio
         if audio.record is None:
             return AudiobookState.UNREADABLE if audio.problem == BROKEN else AudiobookState.NONE
@@ -629,8 +636,9 @@ class Judgement:
 
     @property
     def plays(self) -> Current | None:
-        """What plays: the finished book whose files are all there, else the book an audio
-        job is making once a chapter of it plays (#724). Today's "whether it plays"."""
+        """What plays: the finished book whose files are all there, or the chapters of it
+        still vouched for while some chapter's files are gone (#1296), else the book an
+        audio job is making once a chapter of it plays (#724). Today's "whether it plays"."""
         found = self._found
         return found if isinstance(found, Current) else None
 
@@ -695,20 +703,31 @@ class Judgement:
 
     def place(self, index: int) -> int | None:
         """The place in the read-along file of the document's chapter `index`, as the
-        chapter record says; None without a record, or while that chapter is not playable.
-        A listening position kept by index is placed with it."""
-        record = self.look.chapters
-        if record is None:
+        chapter record says, counting only the chapters that play of a book with some
+        chapter's files gone (#1296); None without a record, or while that chapter is not
+        playable. A listening position kept by index is placed with it."""
+        order = self._order
+        if order is None or index not in order:
             return None
-        return next((n for n, c in enumerate(record.chapters) if c.index == index), None)
+        return order.index(index)
 
     def index_at(self, place: int) -> int | None:
         """The document's index of the chapter at `place` in the read-along file, as the
-        chapter record says; None without one."""
-        record = self.look.chapters
-        if record is None or not 0 <= place < len(record.chapters):
+        chapter record says (`place`); None without one."""
+        order = self._order
+        if order is None or not 0 <= place < len(order):
             return None
-        return record.chapters[place].index
+        return order[place]
+
+    @cached_property
+    def _order(self) -> tuple[int, ...] | None:
+        """The document's index of each chapter in the read-along file that plays, in its
+        order; None without a chapter record."""
+        current = self.plays
+        if current is not None and current.kept is not None:
+            return current.kept
+        record = self.look.chapters
+        return None if record is None else tuple(c.index for c in record.chapters)
 
     @cached_property
     def undecodable(self) -> UnicodeDecodeError | None:
@@ -754,6 +773,8 @@ class Judgement:
         audio = self.look.audio
         if audio.record is None:
             return self._listed_growing()
+        if self._partial is not None:
+            return self._listed_partial(self._partial)
         record = audio.record
         for folder in self.look.folders:
             if folder is None or not folder.is_absolute():
@@ -884,7 +905,57 @@ class Judgement:
                 continue
             key = self._key_for(folder, record.readalong)
             return Current(record, Located(folder, data, record.readalong, key))
+        if not changed and first is not None:
+            partial = self._partial_in(record, first)
+            if partial is not None:
+                return partial
         return Cause(CHANGED if changed else MISSING, str(first or ""))
+
+    @property
+    def _partial(self) -> Current | None:
+        """What plays of a finished book some of whose chapter files are gone (#1296)."""
+        current = self.plays
+        return current if current is not None and current.kept is not None else None
+
+    def _partial_in(self, record: AudioRecord, folder: Path) -> Current | None:
+        """The chapters still vouched for of a finished book whose files are not all in
+        `folder`, the first one looked in (#1296): only while its chapter record is
+        complete and vouches for its read-along file there, which agrees with the record
+        and names an MP3 for each of the record's chapters in their order, and only while
+        some chapter, not every one, is vouched for. A chapter whose file is there but
+        changed is gone too. The book plays from a read-along made in memory of these
+        chapters alone; nothing is written."""
+        chapters = self.look.chapters
+        if chapters is None or not chapters.complete or not chapters.chapters:
+            return None
+        seen = self.look.file(folder, record.readalong)
+        data = None if seen is None else seen.readalong
+        if data is None or not readalong_agrees(record, data):
+            return None
+        key = self._key_for(folder, record.readalong)
+        if not key or len(data.chapters) != len(chapters.chapters):
+            return None
+        for times, chapter in zip(data.chapters, chapters.chapters, strict=True):
+            if times.mp3 is None or times.mp3 not in {f.name for f in chapter.files}:
+                return None
+        places = [
+            n
+            for n, chapter in enumerate(chapters.chapters)
+            if chapter.files
+            and all(self.vouched(folder, f.name, f.bytes, f.sha256) for f in chapter.files)
+        ]
+        if not places or len(places) == len(chapters.chapters):
+            return None
+        kept = keep_chapters(data, places)
+        audio = replace(
+            record,
+            duration=kept.duration,
+            chunks=len(kept.chunks),
+            m4b=None,
+            mp3s=tuple(c.mp3 for c in kept.chapters if c.mp3 is not None),
+        )
+        located = Located(folder, kept, record.readalong, key)
+        return Current(audio, located, kept=tuple(chapters.chapters[n].index for n in places))
 
     def _growing(self) -> Current | None:
         """The book an audio job is making, once a chapter of it plays (#724): the chapter
@@ -931,6 +1002,16 @@ class Judgement:
             )
             return Current(audio, Located(folder, data, entry.name, book_key(record)), record)
         return None
+
+    def _listed_partial(self, current: Current) -> Listed:
+        """The library's length of a finished book that plays some of its chapters: what
+        plays, with its chapters ready and the chapters it has (#1296, #1304)."""
+        states = self.chapter_states
+        planned = len(current.kept or ()) if states is None else len(states.planned)
+        chapters = len(current.kept or ()), planned
+        stamps = self._stamps_of(current.located.key)
+        bounds = Bounds.of(current.located.readalong)
+        return Listed(current.record.duration, stamps, bounds, chapters)
 
     def _listed_growing(self) -> Listed | None:
         """The library's length of a book that plays without a record: one that grows."""
