@@ -13,6 +13,19 @@ number is an unnumbered formula if at least `math_share` of its letters are set 
 font (`math_fonts`) or are math symbols, and one of its lines is set at body size (a lone
 subscript is not one).
 
+A display may also be set in words, the text's font for its terms and a math font only for
+its signs (Jones p4: "plateau = m … + c", #1697), too few math letters for that share. Such
+a run of rows is found by its form instead: no row runs on as running text, each relates a
+term to what follows a relation sign ("=", "<", "≤", …) or opens with a sign, the rows stand
+within `float_gap` of each other, the run stands centred in its column (within `align` em
+of its middle, white on each side), and more white than the column's usual white between
+rows, by `paragraph_space` em, stands above and below it (TeX's skips around a display).
+Each row that relates a term is one unnumbered formula, as the text names each line an
+equation of its own; a row opening with a sign ("= c") goes on with the formula above. A
+line of words at the column's left edge (a paragraph's short last line "so x = 5.") is not
+centred, a block set in from both sides (liu's abstract, "≈ 95%") stands on its usual
+spacing, and a centred line without a relation sign is a motto's, not a formula.
+
 A formula holds the graphics drawn inside it (a fraction bar, an arrow), taken from the
 blocks they joined, and a figure no caption names that stands on its number's row
 (arsiwalla's Eq. (4) is a picture). Only lines of paragraphs are taken: text in a caption,
@@ -28,17 +41,24 @@ text unchanged. A formula the reading order already read across both columns of 
 
 from __future__ import annotations
 
+import itertools
+import math
 import re
+import unicodedata
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field, replace
+from statistics import median
 
 from sci2audio.core import Block, BlockKind, Box, Content, Page, Part, TextLine
-from sci2audio.layout.geometry import VerticalIndex, boxed, line_size, union
+from sci2audio.layout.geometry import VerticalIndex, boxed, line_size, rows, union
 from sci2audio.layout.maths import math_letters, number_alone, number_at_end
 from sci2audio.layout.settings import LayoutSettings
 from sci2audio.layout.split import kept, read_rows
 
 Edges = tuple[float, float]
+# relation signs: = < > and less or equal, greater or equal, not equal, almost equal,
+# identical, tilde operator, proportional to
+_SIGNS = "=<>\u2264\u2265\u2260\u2248\u2261\u223c\u221d"
 _LIST_MARK = re.compile(
     r"[\N{BULLET}\N{WHITE BULLET}\N{BLACK SMALL SQUARE}\N{TRIANGULAR BULLET}]\s"
 )
@@ -176,7 +196,89 @@ def _on_page(page: Page, state: _State) -> list[_Formula]:
             for formula in formulas:
                 state.taken |= {li.id for li in formula.lines} | {g for g, _ in formula.graphics}
             found += formulas
+        for formula in _worded(members, edges, numbers, state):
+            state.taken |= {li.id for li in formula.lines}
+            found.append(formula)
     return found
+
+
+def _worded(
+    members: list[TextLine], edges: Edges, numbers: dict[str, str], state: _State
+) -> list[_Formula]:
+    """The column's displays set in words (module docstring, #1697): runs of rows, each
+    within `float_gap` of the one above, none of them running text, each relating a term
+    (`_relates`) or opening with a sign (the rest of the formula above), the first relating
+    one; the run stands centred in its column (`_centred`) and apart from the rows above and
+    below it (`_apart`). Each relating row opens one unnumbered formula, the rows opening
+    with a sign go on with it."""
+    left, right = edges
+    settings = state.settings
+    gap, slack = settings.float_gap * state.body, settings.fill_slack * state.body
+    lines = rows(members, settings.row_overlap)
+    boxes = [union([boxed(li) for li in row]) for row in lines]
+    found: list[_Formula] = []
+    run: list[int] = []  # the rows of the run, by index
+    for k in range(len(lines) + 1):
+        display = (
+            k < len(lines)
+            and not (boxes[k].x0 - left <= slack and right - boxes[k].x1 <= slack)  # running
+            and all(
+                state.kind(li.id) is BlockKind.PARAGRAPH
+                and li.id not in state.taken
+                and li.id not in numbers
+                for li in lines[k]
+            )
+        )
+        text = " ".join(li.text for li in lines[k]).strip() if display else ""
+        opens = display and _relates(text)
+        goes_on = opens or (display and unicodedata.category(text[0]) == "Sm")
+        if goes_on and run and boxes[k].y0 - boxes[run[-1]].y1 <= gap:
+            run.append(k)
+            continue
+        if (
+            run
+            and _centred([boxes[n] for n in run], edges, settings.align * state.body)
+            and _apart(run[0], run[-1], boxes, settings.paragraph_space * state.body)
+        ):
+            found += _per_relation([lines[n] for n in run])
+        run = [k] if opens else []
+    return found
+
+
+def _apart(first: int, last: int, boxes: list[Box], space: float) -> bool:
+    """True if more white than the column's usual white between rows, by `space`, stands
+    above the first row and below the last (TeX's skips around a display): the rows of a
+    paragraph set in from both sides stand on its usual spacing (liu's abstract)."""
+    white = [lower.y0 - upper.y1 for upper, lower in itertools.pairwise(boxes)]
+    usual = median(white) if white else 0.0
+    above = boxes[first].y0 - boxes[first - 1].y1 if first > 0 else math.inf
+    below = boxes[last + 1].y0 - boxes[last].y1 if last + 1 < len(boxes) else math.inf
+    return min(above, below) > usual + space
+
+
+def _relates(text: str) -> bool:
+    """True if the text relates a term to what follows a relation sign: a letter or digit
+    stands before its first sign ("elo = incline.clamp(plateau, 0)", not "= c")."""
+    first = next((k for k, ch in enumerate(text) if ch in _SIGNS), None)
+    return first is not None and any(ch.isalnum() for ch in text[:first])
+
+
+def _centred(run: list[Box], edges: Edges, reach: float) -> bool:
+    """True if the rows stand in the middle of their column, white on each side, within
+    `reach` of it (as an IEEE table label or section heading, #1765, #1763)."""
+    left, right = edges
+    box = union(run)
+    return box.x0 - left > reach and abs((box.x0 + box.x1) / 2 - (left + right) / 2) <= reach
+
+
+def _per_relation(run: list[list[TextLine]]) -> list[_Formula]:
+    """One formula per row that relates a term, the rows opening with a sign in it."""
+    formulas: list[_Formula] = []
+    for row in run:
+        if not formulas or _relates(" ".join(li.text for li in row)):
+            formulas.append(_Formula(""))
+        formulas[-1].lines += row
+    return formulas
 
 
 def _holds_more(formula: _Formula) -> bool:
