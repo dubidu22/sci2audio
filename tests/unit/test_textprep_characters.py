@@ -245,6 +245,30 @@ def test_an_acute_glued_before_a_link_is_judged_as_after_the_link() -> None:
     assert read("Marasovic\u00b4https://a.org/x") == "Marasovichttps://a.org/x"
 
 
+@pytest.mark.parametrize(
+    ("printed", "language"),
+    [
+        ("Es ist x\u00b8(siehe https://x.org/a)Lee.", "de"),
+        ("Es ist Wert\u00b4(siehe https://x.org/a)e hier.", "de"),
+        ("Es gilt x <\u00b4(siehe https://x.org/a)3 hier.", "de"),
+        ("It is x\u00b8(see https://x.org/a)Lee here.", "en"),
+        ("It is Wert\u00b4(see https://x.org/a)e here.", "en"),
+        ("It holds x <\u00b4(see https://x.org/a)3 here.", "en"),
+    ],
+)
+def test_an_accent_glued_before_a_removed_link_glued_to_a_word_is_not_read(
+    printed: str, language: str
+) -> None:
+    # the links step removes the link, after which a second run would join the accent to
+    # the letter after it, which this run cannot do across the link: as before a citation
+    # (#1329), it is not read (#1833)
+    document = make_document([(BlockKind.PARAGRAPH, printed)])
+    at = printed.index("(") - 1
+    assert [(e.span, e.kind) for e in STEP.find(document, StepContext(language))] == [
+        (Span(0, at, at + 1), EditKind.REMOVE)
+    ]
+
+
 def test_an_acute_after_a_superscript_digit_is_not_read() -> None:
     # "²" is read "squared", after which a second run finds the acute after a letter
     assert read("R\u00b2\u00b4 = 0.5") == "R\u00b2 = 0.5"
