@@ -88,8 +88,7 @@ SCRIPT_KEYS = (
     "shelf.",
     "library.search_none",  # the search, filtered in place (#416)
     "library.sub",
-    "nav.library",
-    "nav.documents",
+    "nav.document",  # and nav.documents: the word after the rail's count (#1821)
     "settings.saved",
     "settings.saving",
 )

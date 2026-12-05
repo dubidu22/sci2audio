@@ -201,7 +201,7 @@ def test_settings_in_german(signed_in: Page, live: Live) -> None:
     announce = page.get_by_role("switch", name="Gelesenen Satz für Screenreader ansagen")
     expect(announce).to_be_visible()
     expect(page.get_by_role("switch", name="Tastenkürzel")).to_be_checked()
-    expect(page.get_by_role("link", name="Bibliothek, 0 Dokumente", exact=True)).to_be_visible()
+    expect(page.get_by_role("link", name="Bibliothek 0 Dokumente", exact=True)).to_be_visible()
     check_axe(page, "de: settings")
 
 
