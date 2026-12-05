@@ -338,6 +338,61 @@ blocks = [
 ]
 expected = ["Algorithm 1 The first pass.", "Algorithm 1 and Figure 1 are skipped.", "Figure 1: Both passes."]
 
+# A caption label on a line of its own, its title on the next with no punctuation between
+# them (IEEE's "TABLE I", #1765), gets a marked pause after the label, so it is heard as
+# "Table 2:" is (#1781, ruling of 5 Dec 2026). A full stop or colon after the label, or a
+# title on the label's own line, changes nothing.
+
+[[case]]
+id = "caption-label-on-its-own-line-pauses"
+audit = 0
+issue = 1781
+goal = "A pause after a caption label printed on a line of its own above its title with no punctuation between them ('TABLE I', 'Fig. 3'), the way 'Table 2:' is heard; the reason is 'caption label on its own line' (D-57)."
+blocks = [
+    { kind = "caption", text = "TABLE I\nHeading Numbers in Three Common Styles", label = "TABLE I", describes = 1 },
+    { kind = "table", text = "Style Level\nIEEE I" },
+    { kind = "figure", text = "0 10 20" },
+    { kind = "caption", text = "Fig. 3\nResponse over time.", label = "Fig. 3", describes = 2 },
+]
+expected = [
+    "TABLE 1 [pause] Heading Numbers in Three Common Styles",
+    "TABLE 1 is skipped.",
+    "Figure 3 is skipped.",
+    "Figure 3 [pause] Response over time.",
+]
+utterances = [
+    "TABLE 1",
+    "[pause]",
+    "Heading Numbers in Three Common Styles",
+    "TABLE 1 is skipped.",
+    "Figure 3 is skipped.",
+    "Figure 3",
+    "[pause]",
+    "Response over time.",
+]
+
+[[case]]
+id = "caption-label-with-its-punctuation-or-title-on-its-line-does-not-pause"
+audit = 0
+issue = 1781
+goal = "No pause where a full stop or colon follows the label, even over a line break, nor where the title runs on the label's own line (#1781)."
+blocks = [
+    { kind = "caption", text = "Table 2:\nMean scores by group.", label = "Table 2", describes = 1 },
+    { kind = "table", text = "Group n Mean" },
+    { kind = "figure", text = "0 10 20" },
+    { kind = "caption", text = "Fig. 3.\nResponse over time.", label = "Fig. 3", describes = 2 },
+    { kind = "figure", text = "0 5" },
+    { kind = "caption", text = "Fig. 4 Response\nat rest.", label = "Fig. 4", describes = 4 },
+]
+expected = [
+    "Table 2: Mean scores by group.",
+    "Table 2 is skipped.",
+    "Figure 3 is skipped.",
+    "Figure 3. Response over time.",
+    "Figure 4 is skipped.",
+    "Figure 4 Response at rest.",
+]
+
 [[case]]
 id = "numbered-formula"
 audit = 0
@@ -744,6 +799,87 @@ expected = [
     "Visits fell on 2/29/2020, 29/2/2020, 2/29/2019 and 4/31/2019.",
     "From 3/1/2019 to 03/05/2019, then 3/1 to 3/5/2019.",
     "About 3 quarters of them, 1/2/3 in all and 24/7.",
+]
+
+[[case]]
+id = "slash-dates-in-a-row-en-us"
+audit = 0
+issue = 1502
+goal = "A document tagged en-US reads slash dates in a row separated only by whitespace (a flattened table row) all, or none of them: a number in figures before the first, an impossible date or a count after the last keeps the whole row as printed; a slash date after '3 ×' or an en dash reads as before, as an ISO date does (ruled at triage on 4 Dec 2026, #1502, extending #131)."
+language = "en-US"
+blocks = [
+    { kind = "paragraph", text = "Days 03/12/2019 04/12/2019 05/12/2019" },
+    { kind = "paragraph", text = "Days 03/12/2019 04/12/2019 patients" },
+    { kind = "paragraph", text = "03/12/2019 13/13/2019" },
+    { kind = "paragraph", text = "Days 2 03/12/2019 04/12/2019" },
+    { kind = "paragraph", text = "03/12/19 04/12/2019" },
+    { kind = "paragraph", text = "3 × 03/12/2019" },
+    { kind = "paragraph", text = "–03/12/2019" },
+    { kind = "paragraph", text = "−03/12/2019" },
+]
+expected = [
+    "Days March 12, 2019 April 12, 2019 May 12, 2019",
+    "Days 03/12/2019 04/12/2019 patients",
+    "03/12/2019 13/13/2019",
+    "Days 2 03/12/2019 04/12/2019",
+    "03/12/19 04/12/2019",
+    "3 times March 12, 2019",
+    "–March 12, 2019",
+    "minus 03/12/2019",
+]
+
+[[case]]
+id = "slash-dates-in-a-row-en-gb"
+audit = 0
+issue = 1502
+goal = "A document tagged en-GB reads slash dates in a row separated only by whitespace (a flattened table row) all, or none of them: a number in figures before the first or an impossible date keeps the whole row as printed; a slash date after '3 ×' or an en dash reads as before, as an ISO date does (ruled at triage on 4 Dec 2026, #1502, extending #131)."
+language = "en-GB"
+blocks = [
+    { kind = "paragraph", text = "Days 03/12/2019 04/12/2019 05/12/2019" },
+    { kind = "paragraph", text = "Days 03/12/2019 04/12/2019 patients" },
+    { kind = "paragraph", text = "03/12/2019 13/13/2019" },
+    { kind = "paragraph", text = "Days 2 03/12/2019 04/12/2019" },
+    { kind = "paragraph", text = "03/12/19 04/12/2019" },
+    { kind = "paragraph", text = "3 × 03/12/2019" },
+    { kind = "paragraph", text = "–03/12/2019" },
+    { kind = "paragraph", text = "−03/12/2019" },
+]
+expected = [
+    "Days 3 December 2019 4 December 2019 5 December 2019",
+    "Days 3 December 2019 4 December 2019 patients",
+    "03/12/2019 13/13/2019",
+    "Days 2 03/12/2019 04/12/2019",
+    "03/12/19 04/12/2019",
+    "3 times 3 December 2019",
+    "–3 December 2019",
+    "minus 03/12/2019",
+]
+
+[[case]]
+id = "slash-dates-in-a-row-en"
+audit = 0
+issue = 1502
+goal = "A document tagged plain en, with no region, leaves slash dates in a row as printed, as before: their order is ambiguous (D-188, #131, #1502)."
+language = "en"
+blocks = [
+    { kind = "paragraph", text = "Days 03/12/2019 04/12/2019 05/12/2019" },
+    { kind = "paragraph", text = "Days 03/12/2019 04/12/2019 patients" },
+    { kind = "paragraph", text = "03/12/2019 13/13/2019" },
+    { kind = "paragraph", text = "Days 2 03/12/2019 04/12/2019" },
+    { kind = "paragraph", text = "03/12/19 04/12/2019" },
+    { kind = "paragraph", text = "3 × 03/12/2019" },
+    { kind = "paragraph", text = "–03/12/2019" },
+    { kind = "paragraph", text = "−03/12/2019" },
+]
+expected = [
+    "Days 03/12/2019 04/12/2019 05/12/2019",
+    "Days 03/12/2019 04/12/2019 patients",
+    "03/12/2019 13/13/2019",
+    "Days 2 03/12/2019 04/12/2019",
+    "03/12/19 04/12/2019",
+    "3 times 03/12/2019",
+    "–03/12/2019",
+    "minus 03/12/2019",
 ]
 
 [[case]]
@@ -6703,4 +6839,35 @@ expected = [
     "Here x equals 2 𝑚 holds.",
     "Here y equals 3 𝑚 Mean Error, abbreviated as MME, holds. The m Mean Error fell.",
     "Here z equals 4 metres holds.",
+]
+
+[[case]]
+id = "acronyms-a-long-form-matches-its-maths-letters-as-read"
+audit = 0
+issue = 1786
+goal = "The acronyms step matches a short form's letters against a long form with its maths letters as the characters step reads them there (ruling of 5 Dec 2026, #1786), so a first run finds the definition a second run finds: a slanted letter after no number is plain, '𝑚 Mean Error (MME)' is defined. After a number the letter stays slanted, a variable (#1087), and gives no 's' on either run (the second block)."
+blocks = [
+    { kind = "paragraph", text = "We use 𝑚 Mean Error (MME) here. The MME fell." },
+    { kind = "paragraph", text = "We use 2 𝑠 Mean Error (SME) here. The SME fell." },
+]
+expected = [
+    "We use m Mean Error, abbreviated as MME, here. The m Mean Error fell.",
+    "We use 2 𝑠 Mean Error (SME) here. The SME fell.",
+]
+
+[[case]]
+id = "acronyms-a-use-right-after-a-number-keeps-a-variable-slanted"
+audit = 0
+issue = 1785
+goal = "A long form said in full at a use is judged in its place (ruling of 5 Dec 2026, #1785): a letter the unit-or-variable doubt's answer made a variable at the definition (#1772, written slanted) stays slanted at a use right after a number ('We saw 3 𝑚 Mean Error there.'), as a second run with no stored answer reads it, and is plain at a use after no number ('the m Mean Error'). With no answer the letter is the unit at both (the last block)."
+choices = [
+    ["units:unit-or-variable:0:9-12", "b"],
+]
+blocks = [
+    { kind = "paragraph", text = "Here x = 2 m Mean Error (MME) holds. We saw 3 MME and the MME there." },
+    { kind = "paragraph", text = "Here z = 4 m Square Error (MSE) holds. We saw 5 MSE there." },
+]
+expected = [
+    "Here x equals 2 𝑚 Mean Error, abbreviated as MME, holds. We saw 3 𝑚 Mean Error and the m Mean Error there.",
+    "Here z equals 4 metres Square Error, abbreviated as MSE, holds. We saw 5 metres Square Error there.",
 ]

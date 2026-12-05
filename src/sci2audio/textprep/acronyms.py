@@ -42,8 +42,9 @@ short form, and no genitive article or preposition before it. Wherever a rule ca
 printed. The long form is said as the other inline steps read it at the definition
 (`readings.read_in_place`), in its printed case, so a second run finds the words the first
 run wrote and no bracket: it proposes nothing (D-577). A maths letter in it is said as the
-characters step reads it there, so a letter slanted after its number at the definition is
-plain at a use, after no number (#1772). Only a capital the long form has from
+characters step reads it where the use stands, so a letter slanted after its number at the
+definition is plain at a use after no number (#1772) and slanted at a use right after one
+(#1785). Only a capital the long form has from
 the start of its sentence is said small inside a sentence, and a use that starts a sentence
 is said with a capital, so the cutter still finds the sentence there.
 """
@@ -52,7 +53,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
@@ -159,14 +160,18 @@ class Definition:
     rest: int  # after the first item: of the closing bracket, or of the ";" or "," it goes on with
     end: int  # after the bracket
     short_first: bool = False
+    # the long form as matched: `long` with its maths letters as the characters step reads
+    # them there, as a second run finds it (#1786)
+    plain: str = field(kw_only=True)
 
     @property
     def key(self) -> str:
         """What two definitions of one short form are compared by: the letters of the long
-        form without case and a plural "s" at its end, so a word split at a line end
-        ("gram-" / "mar"), a plural ("grammars") and a list printed with commas or without
-        are the same long form."""
-        return re.sub(r"[-\u2010\s,]+", "", self.long).lower().removesuffix("s")
+        form as matched, without case and a plural "s" at its end, so a word split at a line
+        end ("gram-" / "mar"), a plural ("grammars"), a list printed with commas or without
+        and a letter printed slanted or plain where both are read plain are the same long
+        form."""
+        return re.sub(r"[-\u2010\s,]+", "", self.plain).lower().removesuffix("s")
 
     @property
     def long_span(self) -> tuple[int, int]:
@@ -191,33 +196,44 @@ def find_definitions(text: str, language: str) -> list[Definition]:
     small = SMALL_WORDS.get(language.split("-", 1)[0].lower())
     if small is None:
         return []
+    # the letters are matched as the characters step reads them, as a second run finds them
+    # (#1786): "𝑚 Mean Error (MME)" is "m Mean Error"; a letter it keeps slanted stays
+    plain = maths_letters_plain(text, language.split("-", 1)[0].lower())
     found = []
     for match in _BRACKET.finditer(text):
         held = match.group(2)
         end = _closed(text, match.end())
         if end is None:
             continue
-        words = _words_before(text, match.start())
+        words = _words_before(plain, match.start())
         listed: list[_Word | None] | None = None
         for short, plural in _short_forms(held):
             first = _fit(short, words, small)
             start = None if first is None else words[first].start
             if start is None and "," in text[max(0, match.start() - _WINDOW) : match.start()]:
                 if listed is None:
-                    listed = _list_before(text, match.start())
+                    listed = _list_before(plain, match.start())
                 start = _list_start(short, listed, LIST_WORDS[language.split("-", 1)[0].lower()])
             if start is not None:
                 long = " ".join(text[start : match.start()].split())
                 found.append(
                     Definition(
-                        short, long, plural, start, match.start(), match.start(2), match.end(), end
+                        short,
+                        long,
+                        plural,
+                        start,
+                        match.start(),
+                        match.start(2),
+                        match.end(),
+                        end,
+                        plain=" ".join(plain[start : match.start()].split()),
                     )
                 )
                 break
     for match in _SHORT_FIRST.finditer(text):
         held = match.group(1)
         inside = match.end()
-        item = _words_inside(text, inside)
+        item = _words_inside(plain, inside)
         if item is None:
             continue
         words, rest = item
@@ -229,7 +245,16 @@ def find_definitions(text: str, language: str) -> list[Definition]:
                 long = " ".join(text[inside:rest].split())
                 found.append(
                     Definition(
-                        short, long, plural, match.start(), match.end(1), inside, rest, end, True
+                        short,
+                        long,
+                        plural,
+                        match.start(),
+                        match.end(1),
+                        inside,
+                        rest,
+                        end,
+                        True,
+                        plain=" ".join(plain[inside:rest].split()),
                     )
                 )
                 break
@@ -433,7 +458,7 @@ class AcronymStep(TextStep):
         shorts = frozenset(found.short for _, found in paper.defined)
         terms = [
             _term(found, long, language)
-            for (_, found), long in zip(firsts, paper.said(firsts), strict=True)
+            for (_, found), long in zip(firsts, paper.said(firsts, in_place=True), strict=True)
         ]
         listed = acronym_list(language)
         respelled = [*listed.said, *(short for short in listed.spelled if short in shorts)]
@@ -502,20 +527,21 @@ class _Paper:
         """A definition's long form as printed in its block."""
         return self.document.blocks[block].text[slice(*self.printed[block, found.bracket][0])]
 
-    def said(self, firsts: Sequence[tuple[int, Definition]]) -> list[str]:
+    def said(self, firsts: Sequence[tuple[int, Definition]], in_place: bool = False) -> list[str]:
         """Each definition's long form as the other inline steps read it where it is printed,
-        as said inside a sentence: what a use says in full."""
+        as said inside a sentence: what a use says in full. Its maths letters are plain where
+        the characters step reads them so in the long form alone; `in_place` keeps them as
+        read at the definition, for each use to judge where it stands (#1785)."""
         if not firsts:
             return []
         blocks = self.document.blocks
         wanted = [(blocks[block], self.long_form(block, found)) for block, found in firsts]
         said = read_in_place(self.document, self.context, wanted, without=AcronymStep.id)
-        # a letter written slanted after its number at the definition, a variable as chosen
-        # there (#1772), stands after no number at a use, where a second run reads it plain
         language = self.context.language
         return [
             _inside_a_sentence(
-                maths_letters_plain(long, language), (block, found.bracket) in self.opening
+                long if in_place else maths_letters_plain(long, language),
+                (block, found.bracket) in self.opening,
             )
             for (block, found), long in zip(firsts, said, strict=True)
         ]
@@ -674,6 +700,11 @@ def _found(
             start, end, said, long = found
             if any(low < end and start < high for low, high in taken):
                 continue
+            # a letter written slanted after its number at the definition, a variable as
+            # chosen there (#1772), is read where the use stands, as a second run reads it:
+            # plain after no number, slanted right after one (#1785)
+            said = _plain_in_place(text, start, end, said, language)
+            long = maths_letters_plain(long, language)
             if start == use.start():
                 if starts is None:
                     starts = sentence_starts(text, language)
@@ -805,13 +836,22 @@ def _form(
     if language == "en":
         article = _ARTICLE_BEFORE.search(text, max(0, start - 4), start)
         if article is not None:
-            chosen = None if plural else _article(long)
+            chosen = None if plural else _article(maths_letters_plain(long, language))
             if chosen is None:
                 return None
             if article.group(1)[0].isupper():
                 chosen = chosen.capitalize()
             return article.start(), end, chosen + " " + long + tail, long
     return start, end, long + tail, long
+
+
+def _plain_in_place(text: str, start: int, end: int, said: str, language: str) -> str:
+    """`said`, written over `text` from `start` to `end`, with its maths letters plain where
+    the characters step reads them so there."""
+    if said.isascii():
+        return said
+    written = text[:start] + said + text[end:]
+    return maths_letters_plain(written, language)[start : start + len(said)]
 
 
 def _article(long: str) -> str | None:

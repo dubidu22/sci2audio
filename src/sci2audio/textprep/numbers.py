@@ -299,9 +299,13 @@ _SIGNS_BESIDE = "=<>≤≥⩽⩾≦≧≠±∓≪≫"
 # finds one read and one printed ("03/12/2019–05/12/2019 patients"); joined to a number that
 # is no slash date ("03–05/12/2019", "03/12/2019–5") the date stays as printed
 _DATE_JOIN = r"(?:\s*[‒–—−-]\s*|\s+(?:to|minus)\s+)"
-_DATES_JOINED = re.compile(_DATE_JOIN)
 _NUMBER_JOINED_BEFORE = re.compile(r"\d" + _DATE_JOIN + r"\Z")
 _NUMBER_JOINED_AFTER = re.compile(_DATE_JOIN + r"\.?\d")
+# slash dates separated by nothing but whitespace (a flattened table row) are one run too, as
+# ISO dates in a row all read: the year before a later date is no number before it, and the
+# row reads all or none, so an impossible date or a count after the last never leaves it half
+# read (#1502); a ";" or "," between dates keeps them apart
+_DATES_JOINED = re.compile(_DATE_JOIN + r"|\s+")
 # a number right before a slash date: the rules read what it ends ("1/2" as "1 out of 2")
 # otherwise before a number than before a word, so whether the date reads would depend on
 # the run; in figures on both runs, it keeps the date as printed
@@ -620,7 +624,7 @@ def _slash_dates(text: str, region: str) -> list[Candidate]:
     if month_first is None or "/" not in text:
         return []  # plain "en", another region: the order is unknown, so as printed (D-188)
     matches = list(_SLASH_DATE.finditer(text))
-    runs: list[list[re.Match[str]]] = []  # dates joined into a range, one run each
+    runs: list[list[re.Match[str]]] = []  # dates joined into a range or a row, one run each
     for match in matches:
         if runs and _DATES_JOINED.fullmatch(text, runs[-1][-1].end(), match.start()):
             runs[-1].append(match)
@@ -633,7 +637,9 @@ def _slash_dates(text: str, region: str) -> list[Candidate]:
             continue
         if _NUMBER_JOINED_AFTER.match(text, end):
             continue
-        said = [_slash_date_words(text, match, month_first) for match in run]
+        said = [
+            _slash_date_words(text, match, month_first, opens_run=match is run[0]) for match in run
+        ]
         if None in said:
             continue
         spoken = [str(words) for words in said]
@@ -649,9 +655,12 @@ def _slash_dates(text: str, region: str) -> list[Candidate]:
     return found
 
 
-def _slash_date_words(text: str, match: re.Match[str], month_first: bool) -> str | None:
+def _slash_date_words(
+    text: str, match: re.Match[str], month_first: bool, *, opens_run: bool
+) -> str | None:
     """The words a slash date reads as, or None where it stays as printed: no date in the
-    region's order, a sign beside it, or a year a second run would read on."""
+    region's order, a sign beside it, a number before the date that `opens_run`, or a year a
+    second run would read on."""
     first, second, year = int(match["a"]), int(match["b"]), int(match["y"])
     month, day = (first, second) if month_first else (second, first)
     if not 1 <= month <= 12 or not 1 <= day <= calendar.monthrange(year, month)[1]:
@@ -660,7 +669,7 @@ def _slash_date_words(text: str, match: re.Match[str], month_first: bool) -> str
     window = text_before(text, match.start())
     if before.search(window) or after.match(text, match.end()):
         return None
-    if _NUMBER_BEFORE_DATE.search(window):
+    if opens_run and _NUMBER_BEFORE_DATE.search(window):
         return None
     name = calendar.month_name[month]
     words = f"{name} {day}, {year}" if month_first else f"{day} {name} {year}"

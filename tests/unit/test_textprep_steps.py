@@ -124,6 +124,7 @@ def test_the_built_in_registry_is_valid() -> None:
         "slashes",  # after every step that reads a slash of its own (#653)
         "unicode-clean-up",  # characters and hyphenation run last (D-150)
         "line-end-hyphens",
+        "caption-pauses",  # a pause takes no text, so it loses every overlap (#1781)
         "footnote-places",  # moves run last (#213)
     ]
 

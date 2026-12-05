@@ -855,6 +855,95 @@ def test_a_slash_date_a_second_run_would_read_otherwise_stays_as_printed(
     assert _both_runs(printed, language) == (said, said)
 
 
+# slash dates separated by nothing but whitespace (a flattened table row) are one run, as a
+# range is: they all read, or all stay as printed, as ISO dates in a row all read (#1502)
+@pytest.mark.parametrize(
+    ("printed", "language", "said"),
+    [
+        (
+            "Days 03/12/2019 04/12/2019 05/12/2019.",
+            "en-US",
+            "Days March 12, 2019 April 12, 2019 May 12, 2019.",
+        ),
+        (
+            "Days 03/12/2019 04/12/2019 05/12/2019.",
+            "en-GB",
+            "Days 3 December 2019 4 December 2019 5 December 2019.",
+        ),
+        *[
+            (
+                "Days 03/12/2019 04/12/2019 05/12/2019.",
+                tag,
+                "Days 03/12/2019 04/12/2019 05/12/2019.",
+            )
+            for tag in ("en", "en-AU")
+        ],
+        ("Tage 03/12/2019 04/12/2019.", "de", "Tage 03/12/2019 04/12/2019."),
+        # a tab, a line break or several spaces inside the run
+        ("Days 3/12/2019\t4/12/2019.", "en-US", "Days March 12, 2019 April 12, 2019."),
+        ("Days 03/12/2019\n04/12/2019.", "en-GB", "Days 3 December 2019 4 December 2019."),
+        ("Days 03/12/2019   04/12/2019.", "en-US", "Days March 12, 2019 April 12, 2019."),
+        # a range inside the run joins it too
+        (
+            "Days 03/12/2019 04/12/2019–05/12/2019.",
+            "en-GB",
+            "Days 3 December 2019 4 December 2019 to 5 December 2019.",
+        ),
+        # all or none: an impossible date anywhere in the run
+        ("03/12/2019 13/13/2019", "en-US", "03/12/2019 13/13/2019"),
+        ("13/13/2019 03/12/2019", "en-US", "13/13/2019 03/12/2019"),
+        (
+            "Days 03/12/2019 31/04/2019 05/12/2019.",
+            "en-GB",
+            "Days 03/12/2019 31/04/2019 05/12/2019.",
+        ),
+        # all or none: a count after the last date (en-US only), a unit after it
+        (
+            "Days 03/12/2019 04/12/2019 patients.",
+            "en-US",
+            "Days 03/12/2019 04/12/2019 patients.",
+        ),
+        (
+            "Days 03/12/2019 04/12/2019 patients.",
+            "en-GB",
+            "Days 3 December 2019 4 December 2019 patients.",
+        ),
+        ("Days 03/12/2019 04/12/2019 kg.", "en-GB", "Days 03/12/2019 04/12/2019 kg."),
+        ("Days 03/12/2019 04/12/2019 x 3.", "en-US", "Days 03/12/2019 04/12/2019 x 3."),
+        # all or none: a number in figures, or a sign, before the first date
+        ("Days 2 03/12/2019 04/12/2019.", "en-US", "Days 2 03/12/2019 04/12/2019."),
+        ("Days 2 03/12/2019 04/12/2019.", "en-GB", "Days 2 03/12/2019 04/12/2019."),
+        ("p = 03/12/2019 04/12/2019.", "en-US", "p equals 03/12/2019 04/12/2019."),
+        # a two-digit year is no slash date, so it stays a number before the next one
+        ("03/12/19 04/12/2019", "en-US", "03/12/19 04/12/2019"),
+        ("03/12/19 04/12/2019", "en-GB", "03/12/19 04/12/2019"),
+        # dates separated by ";" or "," stay independent
+        (
+            "Days 03/12/2019; 04/12/2019 patients.",
+            "en-US",
+            "Days March 12, 2019; 04/12/2019 patients.",
+        ),
+        (
+            "Days 03/12/2019, 04/12/2019 patients.",
+            "en-US",
+            "Days March 12, 2019, 04/12/2019 patients.",
+        ),
+        ("03/12/2019, 13/13/2019", "en-US", "March 12, 2019, 13/13/2019"),
+        ("03/12/2019; 13/13/2019", "en-GB", "3 December 2019; 13/13/2019"),
+        # after "3 times" or an en dash a slash date reads, as an ISO date does; a true minus
+        # sign keeps it as printed
+        ("3 × 03/12/2019", "en-US", "3 times March 12, 2019"),
+        ("3 × 03/12/2019", "en-GB", "3 times 3 December 2019"),
+        ("3 x 03/12/2019", "en-US", "3 times March 12, 2019"),
+        ("–03/12/2019", "en-US", "–March 12, 2019"),
+        ("–03/12/2019", "en-GB", "–3 December 2019"),
+        ("−03/12/2019", "en-US", "minus 03/12/2019"),
+    ],
+)
+def test_slash_dates_in_a_row_read_all_or_none(printed: str, language: str, said: str) -> None:
+    assert _both_runs(printed, language) == (said, said)
+
+
 _TAGS = st.sampled_from(["en-US", "en-GB", "en", "en-AU", "en-Latn-US", "de"])
 _BEFORE = st.sampled_from(
     ["On ", "(", "[", "", "x", "/", "-", "–", "p = ", "equals ", "~", "−", "1 ", ": ",
@@ -916,6 +1005,48 @@ def test_a_slash_date_keeps_the_contract_and_reads_the_same_on_a_second_run(
     check_text_step(STEP, [document], allow_ask=False)
     first, second = _both_runs(document.blocks[0].text, document.language)
     assert first == second
+
+
+_GAPS = st.sampled_from([" ", "  ", "\t", "\n", " \n"])
+# what may stand beside a row without being glued to its first or last date, so the row is
+# one run: its dates all read or all stay as printed
+_BESIDE_ROW = (
+    st.sampled_from(["", "Days ", "(", "\n", "2 ", "1/2 ", "p = ", "\u2013", "3 \u00d7 "]),
+    st.sampled_from(["", ".", ",", ")", "\n", " patients", " kg", " x 3", ":3", " = 3"]),
+)
+_PRINTED_DATE = re.compile(r"(?<![\d/])\d\d/\d\d/(?:1|2)\d+")
+
+
+@st.composite
+def _slash_date_rows(draw: st.DrawFn, beside: tuple[st.SearchStrategy[str], ...]) -> Document:
+    dates = []
+    for _ in range(draw(st.integers(2, 3))):
+        first, second = draw(st.integers(1, 13)), draw(st.integers(1, 31))
+        dates.append(f"{first:02d}/{second:02d}/{draw(st.sampled_from([19, 2019, 2020]))}")
+    row = dates[0] + "".join(draw(_GAPS) + date for date in dates[1:])
+    text = draw(beside[0]) + row + draw(beside[1])
+    return make_document([(BlockKind.PARAGRAPH, text)], draw(st.sampled_from(["en-US", "en-GB"])))
+
+
+@given(_slash_date_rows((_BEFORE, _AFTER)))
+@example(make_document([(BlockKind.PARAGRAPH, "Days 03/12/2019 04/12/2019 patients")], "en-US"))
+@example(make_document([(BlockKind.PARAGRAPH, "03/12/2019 13/13/2019")], "en-GB"))
+def test_a_row_of_slash_dates_keeps_the_contract_and_reads_the_same_on_a_second_run(
+    document: Document,
+) -> None:
+    check_text_step(STEP, [document], allow_ask=False)
+    first, second = _both_runs(document.blocks[0].text, document.language)
+    assert first == second
+
+
+@given(_slash_date_rows(_BESIDE_ROW))
+@example(make_document([(BlockKind.PARAGRAPH, "Days 2 03/12/2019 04/12/2019")], "en-GB"))
+def test_a_row_of_slash_dates_reads_all_or_none(document: Document) -> None:
+    printed = _PRINTED_DATE.findall(document.blocks[0].text)
+    if any(date.endswith("/19") for date in printed):
+        return  # a two-digit year is no slash date: the row is two runs, or none
+    first, _ = _both_runs(document.blocks[0].text, document.language)
+    assert len(_PRINTED_DATE.findall(first)) in (0, len(printed))
 
 
 @given(

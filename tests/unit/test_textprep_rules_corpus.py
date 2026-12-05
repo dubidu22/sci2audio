@@ -21,6 +21,7 @@ from sci2audio.extraction import extract_epub, extract_markdown, extract_pdf, ex
 from sci2audio.layout import build_document
 from sci2audio.testing import rebuilt_from_script
 from sci2audio.textprep import (
+    Status,
     StepContext,
     StepRun,
     is_reference_title,
@@ -136,6 +137,33 @@ def test_no_placeholder_text_is_read_and_each_notice_names_the_truth_item(paper:
     unnumbered = sum(entry["count"] for entry in facts.get("unnumbered_formulas", []))
     assert kinds[BlockKind.FORMULA] == unnumbered
     assert names == expected
+
+
+# The captions whose label stands on a line of its own over its title, with no punctuation
+# between them, by paper: each gets a pause after its label (#1781). Every other caption
+# prints a full stop or colon after its label, or its title on the label's line.
+PAUSED_LABELS: dict[str, list[str]] = {"sci2audio-ieee-sample": ["TABLE I"]}
+
+
+@pytest.mark.parametrize("paper", PAPERS, ids=IDS)
+def test_a_caption_label_on_a_line_of_its_own_is_followed_by_a_pause(paper: Path) -> None:
+    doc, done = document(paper), run(paper)
+    paused = [
+        doc.blocks[edit.span.block].label
+        for edit in done.edits(Status.ACCEPTED)
+        if edit.step == "caption-pauses"
+    ]
+    assert paused == PAUSED_LABELS.get(paper.stem, [])
+    facts = truth(paper)
+    printed = {
+        label for key in ("tables", "figures") for e in facts.get(key, []) for label in e["labels"]
+    }
+    assert set(paused) <= printed
+    for label in paused:  # read "TABLE 1", then the pause, then its title
+        block = next(b for b in doc.blocks if b.label == label)
+        script = [p for p in done.script() if p.span.block == doc.blocks.index(block)]
+        heard = spoken_text(script, show_pauses=True)
+        assert heard.startswith(f"{label_read(label, doc.language)} [pause] "), heard
 
 
 def all_sections(sections: tuple[Section, ...]) -> list[Section]:
