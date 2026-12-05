@@ -7437,3 +7437,40 @@ expected = [
     "It is 1 times 12:30 pm.",
     "It is 1 times 8:64-77 here.",
 ]
+
+[[case]]
+id = "citation-separator-hanging-between-two-removals"
+audit = 0
+issue = 1508
+goal = "A separator left between two removed citations goes with them, as '((Smith, 2019), Lee)' reads '(Lee)': no '(, Lee)' or '(, 2017)'; after 'Data' the year left alone in brackets then goes as after a name, as 'Data ((Smith, 2019); 2017)' reads 'Data' (#1508)."
+blocks = [
+    { kind = "paragraph", text = "It holds ((Smith, 2019), [3] Lee) here." },
+    { kind = "paragraph", text = "It held ((Smith, 2019), (Lee, 2020); 2017) there." },
+    { kind = "paragraph", text = "Data ((Smith, 2019), (Lee, 2020); 2017)" },
+    { kind = "paragraph", text = "It holds ((Smith, 2019); (Lee, 2020), Kim) here." },
+]
+expected = [
+    "It holds (Lee) here.",
+    "It held (2017) there.",
+    "Data",
+    "It holds (Kim) here.",
+]
+
+[[case]]
+id = "citation-run-before-or-and-a-bracket-that-is-no-citation"
+audit = 0
+issue = 1508
+goal = "A run of numeric citations joined by 'or' to a bracket that is no citation ('[a]') is read whole, as before 'or Lee': no reference dropped ('See reference 1, or [a]' before #1508)."
+blocks = [{ kind = "paragraph", text = "See [1], [2] or [a] for it." }]
+expected = ["See references 1 and 2 or [a] for it."]
+
+[[case]]
+id = "citation-after-ibid-goes-with-the-citation-after-it"
+audit = 0
+issue = 1508
+goal = "An inner citation after 'ibid.' and the citation after it both go, as in '(ibid.; Scott 2020)' and '(Fig. 2; (Smith, 2019); Scott 2020)': 'Scott 2020' is not kept ('(ibid. Scott 2020)' before #1508)."
+blocks = [
+    { kind = "paragraph", text = "(ibid. (Smith, 2019); Scott 2020)" },
+    { kind = "paragraph", text = "(Fig. 2; (Smith, 2019); Scott 2020)" },
+]
+expected = ["(ibid.)", "(Figure 2)"]
