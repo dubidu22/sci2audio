@@ -202,7 +202,7 @@ def test_a_code_block_inside_a_note_leaves_the_note_whole_and_is_read_as_printed
     ]
     run = run_steps(doc, StepContext("en"), BUILT_IN_STEPS, strict=True)
     assert not run.problems
-    assert spoken_text(run.script()) == f"A claim.Footnote 1. {read}Next sentence."
+    assert spoken_text(run.script()) == f"A claim. Footnote 1. {read} Next sentence."
 
 
 def test_the_text_steps_still_read_the_prose_of_a_note_that_holds_code() -> None:

@@ -1625,8 +1625,8 @@ def test_a_page_reference_is_read_once_the_signal_is_gone() -> None:
     a second run, which sees no signal, has nothing left to decide. Where citations are read,
     the signal stays and the references are read in words."""
     blocks = [_SIGNAL["en"], "It holds (153/150) and (1998, 195; 2019, 150) here."]
-    assert _runs(blocks, "en", False) == ("Ruthard describes it.It holds and here.",) * 2
-    read = "Ruthard (1988/2019) describes it.It holds (page 153, or 150) and (1998, page 195; "
+    assert _runs(blocks, "en", False) == ("Ruthard describes it. It holds and here.",) * 2
+    read = "Ruthard (1988/2019) describes it. It holds (page 153, or 150) and (1998, page 195; "
     assert _runs(blocks, "en", True) == (read + "2019, page 150) here.",) * 2
 
 

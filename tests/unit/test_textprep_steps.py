@@ -156,3 +156,18 @@ def test_spoken_text_reads_line_breaks_as_spaces() -> None:
         spoken_text(pieces, show_pauses=True) == f"Exposure to trauma may {PAUSE_MARK} interfere."
     )
     assert spoken_text(()) == ""
+
+
+def test_spoken_text_reads_a_block_break_as_a_word_break() -> None:
+    """#1879: the voice reads each block on its own, so the number at one block's end and the
+    number at the next one's start stay two numbers ("1" and "1125", never "11125"); pieces
+    of one block still join as printed."""
+    pieces = (
+        ScriptPiece("1", Span(0, 2, 3)),
+        ScriptPiece("1125 ", Span(1, 0, 5)),
+        ScriptPiece("pro", Span(1, 5, 11)),
+    )
+    assert spoken_text(pieces) == "1 1125 pro"
+    assert spoken_text((ScriptPiece("1", Span(0, 0, 1)), ScriptPiece("125", Span(0, 1, 4)))) == (
+        "1125"
+    )
