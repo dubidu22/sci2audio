@@ -6268,3 +6268,28 @@ blocks = [
     { kind = "paragraph", text = "(Abb. 2; (Smith, 2019); Scott 2020)" },
 ]
 expected = ["(ebenda.)", "(Abbildung 2)"]
+
+[[case]]
+id = "de-implication-arrows-named-after-sei-naming-verbs-and-nouns"
+audit = 0
+issue = 1411
+goal = "Ein im Text benannter Pfeil nach 'sei', nach einem Verb des Benennens ('bezeichnet', 'bezeichnen') oder nach einem Nomen, das ihn benennt ('Relation', 'Operator', wie 'Pfeil' und 'Symbol'), ist das Zeichen selbst und bleibt in beiden Läufen wie gedruckt; zwischen zwei Operanden wird er weiter gelesen ('Hier sei daraus folgt der Abschluss.' und 'Er bezeichnet daraus folgt den Abschluss.' vor #1411)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Hier sei ⇒ der Abschluss." },
+    { kind = "paragraph", text = "Sei ⇐ die Umkehrung." },
+    { kind = "paragraph", text = "Er bezeichnet ⇒ den Abschluss." },
+    { kind = "paragraph", text = "Wir bezeichnen ⇔ als Äquivalenz." },
+    { kind = "paragraph", text = "Die Relation ⇒ gilt." },
+    { kind = "paragraph", text = "Der Operator ⇔ bindet am schwächsten." },
+    { kind = "paragraph", text = "Also A ⇒ B." },
+]
+expected = [
+    "Hier sei ⇒ der Abschluss.",
+    "Sei ⇐ die Umkehrung.",
+    "Er bezeichnet ⇒ den Abschluss.",
+    "Wir bezeichnen ⇔ als Äquivalenz.",
+    "Die Relation ⇒ gilt.",
+    "Der Operator ⇔ bindet am schwächsten.",
+    "Also A daraus folgt B.",
+]

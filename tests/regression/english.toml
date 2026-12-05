@@ -7599,3 +7599,25 @@ expected = [
     "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency: computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency.",
     "After a burnin period came.",
 ]
+
+[[case]]
+id = "implication-arrows-named-after-let-and-nouns-naming-them"
+audit = 0
+issue = 1411
+goal = "An arrow named in prose after 'let' or after a noun naming it ('relation', 'operator', as 'arrow' and 'symbol' do) is the symbol itself and stays as printed on both runs; an arrow between two operands still reads its logic reading ('let implies be the closure.' and 'the relation implies holds.' before #1411)."
+blocks = [
+    { kind = "paragraph", text = "let ⇒ be the closure." },
+    { kind = "paragraph", text = "Let ⇐ be its converse." },
+    { kind = "paragraph", text = "the relation ⇒ holds." },
+    { kind = "paragraph", text = "The operator ⇔ binds weakest." },
+    { kind = "paragraph", text = "The relations ⇒ and ⇔ differ." },
+    { kind = "paragraph", text = "So A ⇒ B." },
+]
+expected = [
+    "let ⇒ be the closure.",
+    "Let ⇐ be its converse.",
+    "the relation ⇒ holds.",
+    "The operator ⇔ binds weakest.",
+    "The relations ⇒ and ⇔ differ.",
+    "So A implies B.",
+]

@@ -20,10 +20,11 @@ printed; the numbers themselves stay digits for the voice (D-176).
   operands: "⇒" "implies", "⇐" "is implied by", "⇔" "if and only if"; so are their pieced
   forms ("=⇒", "⇐=", "⇐=⇒", #590) and the ASCII "=>" and "<=>". An arrow without an operand
   on its line before it, or without one after it (a list bullet, a figure label), is left as
-  printed, and so is one the text names ("where ⇒ marks", "The arrow ⇒ denotes", #867);
-  lowercase operands are read like any others ("ab ⇒ ba", "training ⇒ inference"); code
-  blocks are never read here. In a document that names a derivation, "⇒" between symbol
-  strings reads "derives" and the starred "∗⇒" "derives in several steps" (#845).
+  printed, and so is one the text names ("where ⇒ marks", "The arrow ⇒ denotes", #867; "let
+  ⇒ be", "the relation ⇒ holds", #1411); lowercase operands are read like any others ("ab ⇒
+  ba", "training ⇒ inference"); code blocks are never read here. In a document that names a
+  derivation, "⇒" between symbol strings reads "derives" and the starred "∗⇒" "derives in
+  several steps" (#845).
 
 The step's edits and its readings (`find_readings`), which the other steps learn of it through
 the readings module (#1107), come from the same rules; so do the words it says for its signs
@@ -141,14 +142,14 @@ _LEFT_OF_EQUALS = re.compile(
 ARROWS = {"⇒": "implies", "⇐": "is implied by", "⇔": "if and only if"}
 # ... whatever its operands are ("ab ⇒ ba", "sin ⇒ cos", "training ⇒ inference"), unless the
 # text names the arrow (#867): after a word that introduces a symbol ("where ⇒", "We write
-# ⇒", "The arrow ⇒") or before a verb that says what it stands for ("⇒ denotes", "⇒ is");
-# an article before it makes it a noun ("the ⇒"), but "This ⇒ the claim" in a proof note
-# is "implies". Lowercase. A word list, not a test that tells a symbol string from a word,
-# as ruled for #867
+# ⇒", "let ⇒ be", #1411) or a noun naming it ("The arrow ⇒", "the relation ⇒ holds", #1411)
+# or before a verb that says what it stands for ("⇒ denotes", "⇒ is"); an article before it
+# makes it a noun ("the ⇒"), but "This ⇒ the claim" in a proof note is "implies".
+# Lowercase. A word list, not a test that tells a symbol string from a word, as ruled for #867
 _NAMED_BEFORE = frozenset(
-    {"where", "here", "write", "writes", "wrote", "written", "arrow", "arrows", "symbol",
-     "symbols", "sign", "signs", "notation", "denote", "denotes", "denoted", "by", "the", "an",
-     "use", "uses", "used", "using"}
+    {"where", "here", "let", "write", "writes", "wrote", "written", "arrow", "arrows", "symbol",
+     "symbols", "sign", "signs", "notation", "relation", "relations", "operator", "operators",
+     "denote", "denotes", "denoted", "by", "the", "an", "use", "uses", "used", "using"}
 )  # fmt: skip
 # a second arrow named in one breath with the first ("The symbols ⇒ and ⇔ are used.")
 _NAMED_TOO = frozenset({"and", "or", "und", "oder"})
