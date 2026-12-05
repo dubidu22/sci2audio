@@ -24,7 +24,9 @@ from sci2audio.app import instance, keystore
 
 pytest_plugins = ["pytester"]  # tests/unit/test_quarantine.py runs pytest on made-up tests
 
-settings.register_profile("dev", max_examples=50)
+# no deadline in any profile: precheck runs under `dev` on a busy machine, where load alone
+# pushed a 4 ms example past the 200 ms default into a FlakyFailure (#1291)
+settings.register_profile("dev", max_examples=50, deadline=None)
 settings.register_profile(
     "ci",
     max_examples=100,
