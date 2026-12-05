@@ -76,6 +76,16 @@ MARKS = [
     "back-links",
 ]
 CLEAN_UP = "clean-up characters (regardless of the switches)"
+CITATIONS_READ = [
+    "hidden runs",
+    "dropped accents (apart)",
+    "joined accents (apart)",
+    "footnote marks (apart)",
+    "hidden runs",
+    "affiliation marks",
+    "superscript citations",
+    "back-links",
+]
 ANYWAY = "regardless of the switches"
 
 # what each step read through before the view (#1516): the old helpers each step called.
@@ -84,7 +94,9 @@ ANYWAY = "regardless of the switches"
 # step's (#1735); the statistics step finds the abbreviations in the abbreviations step's
 # own view, with the accents dropped after them (#1742). Every step that read the marks, and the
 # citations step, reads a note without its back-links (#1568). No step asks for links in the
-# job's whole tag: a tag with a region reads them as its language (#1567).
+# job's whole tag: a tag with a region reads them as its language (#1567). The links step
+# reads past the marks, as the steps after it do, so the citations step finds its links in
+# its own reading, with the marks left out (#1492).
 READ_THROUGH_TODAY = {
     "abbreviations": {
         "reads": [*MARKS, CLEAN_UP],
@@ -92,7 +104,8 @@ READ_THROUGH_TODAY = {
     },
     # new with its step (#1701): a bracket as a second run sees it, the citations gone
     "acronyms": {"reads": [*MARKS, "citation guess", CLEAN_UP]},
-    "slashes": {"reads": [*MARKS, CLEAN_UP]},
+    # its rules judge a slash past an accent dropped after a word read (#1390)
+    "slashes": {"reads": [*MARKS, CLEAN_UP], "rules": ["dropped accents"]},
     "units": {
         "reads": [*MARKS, CLEAN_UP],
         "rules": [f"citation guess ({ANYWAY})", f"links ({ANYWAY})"],
@@ -110,25 +123,11 @@ READ_THROUGH_TODAY = {
         "rules": [f"links ({ANYWAY})"],
     },
     "citations": {
-        "reads": [
-            "hidden runs",
-            "dropped accents (apart)",
-            "joined accents (apart)",
-            "footnote marks (apart)",
-            "hidden runs",
-            "affiliation marks",
-            "superscript citations",
-            "back-links",
-        ],
-        "set marked": [
-            "hidden runs",
-            "dropped accents (apart)",
-            "joined accents (apart)",
-            f"links ({ANYWAY}, left in)",
-        ],
+        "reads": CITATIONS_READ,
+        "set links": [*CITATIONS_READ, f"links ({ANYWAY}, left in)"],
         "rules": [f"links ({ANYWAY})", CLEAN_UP],
     },
-    "links": {"reads": ["hidden runs"]},
+    "links": {"reads": MARKS},
     "line-end-hyphens": {"reads": [], "set signs": [CLEAN_UP]},
     "unicode-clean-up": {
         "reads": [],
@@ -799,9 +798,11 @@ def test_each_kind_is_what_its_own_step_removes_when_run_alone(
 
 
 def _every_kind() -> Document:
-    """A document holding every kind that is not a guess."""
+    """A document holding every kind that is not a guess (superscript citations in three
+    places, the gate's floor: #1506)."""
     body = (
-        "Noise matters¹ and was shown before.² See https://x.org/a here. Garc´ıa said x ¯ 3 "
+        "Noise matters¹ and was shown before.² It held.³ See https://x.org/a here. Garc´ıa "
+        "said x ¯ 3 "
         "lo\u00adgo\u200b now. Note9 here [hidden] end."
     )
     mark, hidden = body.index("Note9") + 4, body.index("[hidden]")

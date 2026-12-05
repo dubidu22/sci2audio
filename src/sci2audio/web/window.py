@@ -311,14 +311,38 @@ FILE_TYPES = {"md": "Markdown", "csv": "CSV", "ris": "RIS"}
 """The save dialog's file type for each export's extension, as pywebview writes one."""
 
 
+ENGINE_LOG = "pywebview"
+"""pywebview's own logger, where its engines report an error they swallowed."""
+
+
+class SaveDialogFailed(RuntimeError):
+    """The system's save dialog could not be shown: Save as… answers its "could not save"
+    error (503 `save-dialog-unavailable`), never the silence of a Cancel (#1434)."""
+
+
+class _EngineErrors(logging.Handler):
+    """The errors pywebview's engine logs on one thread while it shows a dialog there."""
+
+    def __init__(self, thread: int) -> None:
+        super().__init__(logging.ERROR)
+        self.thread = thread
+        self.errors: list[BaseException | None] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if record.thread == self.thread:
+            self.errors.append(record.exc_info[1] if record.exc_info else None)
+
+
 class NativeSaveDialog:
     """The system's save dialog, opened through the window (pywebview's file dialog): the
     `SaveDialog` the server asks for Save as… (#1049). It is called from the server's
     request thread. On macOS pywebview hands the dialog to the GUI thread and waits for it;
     on Windows its winforms engine shows the dialog on the calling thread and answers None
-    for any failure there, so a dialog that failed reads as Cancel (logged at debug level,
-    never with the path). The dialog asks before an existing file is chosen (NSSavePanel
-    on macOS, the Windows save dialog's overwrite prompt)."""
+    for any failure there, as for a Cancel, logging the error to pywebview's logger. So an
+    error logged on the calling thread while nothing was chosen is the dialog failing
+    (#1434): it raises `SaveDialogFailed` and is logged without the path. The dialog asks
+    before an existing file is chosen (NSSavePanel on macOS, the Windows save dialog's
+    overwrite prompt)."""
 
     def __init__(self, webview: Any, window: Any) -> None:
         self.webview = webview
@@ -328,13 +352,24 @@ class NativeSaveDialog:
         save = self.webview.FileDialog.SAVE
         extension = PurePath(name).suffix.lstrip(".")
         types = (f"{FILE_TYPES[extension]} (*.{extension})",) if extension in FILE_TYPES else ()
-        chosen = self.window.create_file_dialog(save, save_filename=name, file_types=types)
+        engine = logging.getLogger(ENGINE_LOG)
+        errors = _EngineErrors(threading.get_ident())
+        engine.addHandler(errors)
+        try:
+            chosen = self.window.create_file_dialog(save, save_filename=name, file_types=types)
+        finally:
+            engine.removeHandler(errors)
         if isinstance(chosen, (list, tuple)):  # the engines answer a text or a sequence
             chosen = chosen[0] if chosen else None
-        if not chosen:  # Cancel, or on Windows a failure the engine swallowed
-            log.debug("the save dialog answered nothing")
-            return None
-        return Path(chosen)
+        if chosen:
+            return Path(chosen)
+        if errors.errors:
+            # the error's type only: its message may carry the suggested name or a folder
+            kind = type(errors.errors[0]).__name__ if errors.errors[0] else "an error"
+            log.warning("the save dialog could not open: %s", kind)
+            raise SaveDialogFailed(f"the system's save dialog could not open ({kind})")
+        log.debug("the save dialog answered nothing")
+        return None
 
 
 class AppWindow:

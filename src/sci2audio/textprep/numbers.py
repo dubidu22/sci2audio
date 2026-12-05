@@ -48,6 +48,7 @@ from functools import cache
 from types import MappingProxyType
 
 from sci2audio.core import Document, Edit, Span
+from sci2audio.textprep.characters import ACCENTS
 from sci2audio.textprep.citations import edition_readings, edition_signal
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents
@@ -111,6 +112,7 @@ from sci2audio.textprep.wordlists import region_of
 # its raise in its run it is a power, #589);
 # "←−0" is one arrow and a number (`arrows`, the first rule)
 _MINUS = re.compile(r"(?<![\w.,)\]}])(?:\u2212|(?<!\d)(?<!\d\s)\u2012)(?P<space> ?|\n)(?=\.?\d)")
+_ACCENT_CHARS = "".join(ACCENTS)
 
 # --- N2 ranges: `english_ranges` in notation, shared with the units step (#617) -------------
 
@@ -921,9 +923,25 @@ def _power_reason(text: str, match: re.Match[str], words: str) -> str:
 def _minus_signs(text: str) -> list[Candidate]:
     # the reason quotes the sign as printed: the minus sign or a figure dash
     return [
-        Candidate(m.start(), m.end(), "minus ", f'"{m[0].strip()}" before a number read as "minus"')
+        Candidate(
+            m.start(),
+            m.end(),
+            " minus " if _after_accent(text, m.start()) else "minus ",
+            f'"{m[0].strip()}" before a number read as "minus"',
+        )
         for m in _MINUS.finditer(text)
     ]
+
+
+def _after_accent(text: str, at: int) -> bool:
+    """True if the sign at `at` is glued after spacing accents that follow something printed.
+
+    Its "minus" then stands apart: a kept accent would join the "m" on a second run ("3˙minus
+    3" as "3ṁinus 3"), and a dropped one glues the words before it ("5 metresminus 3"). After
+    accents at a text's start or a space, the characters step drops them and nothing is left
+    to glue (#1395)."""
+    before = text[:at].rstrip(_ACCENT_CHARS)
+    return len(before) < at and before[-1:].strip() != ""
 
 
 def _counts(

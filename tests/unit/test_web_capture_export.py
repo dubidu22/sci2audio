@@ -10,6 +10,7 @@ import csv
 import errno
 import io
 import json
+import logging
 import os
 import sys
 from pathlib import Path
@@ -39,7 +40,7 @@ from sci2audio.app import capture_export
 from sci2audio.app.captures import CAPTURES
 from sci2audio.app.placing import finder
 from sci2audio.core import Anchor
-from sci2audio.web import create_app, exports
+from sci2audio.web import create_app, exports, window
 from sci2audio.web.audiobook import Audiobooks
 from sci2audio.web.i18n import strings
 from sci2audio.web.player import load_document
@@ -901,6 +902,33 @@ def test_without_a_window_or_with_a_dialog_that_fails_nothing_is_written(
     assert save_as(client, "md", 503)["error"] == "save-dialog-unavailable"
     assert list(elsewhere.iterdir()) == []
     assert not Path("relative.md").exists()
+
+
+class SwallowingEngine:
+    """A window whose save dialog, as pywebview's winforms engine does on Windows, logs its
+    own error to pywebview's logger and answers None, as a Cancel does (#1434)."""
+
+    class FileDialog:
+        SAVE = 30
+
+    def create_file_dialog(self, dialog_type: Any, **options: Any) -> Any:
+        try:
+            raise OSError("ShowDialog failed")
+        except OSError as e:
+            logging.getLogger("pywebview").exception(f"Error invoking {dialog_type} dialog: {e}")
+            return None
+
+
+def test_a_window_dialog_that_failed_to_open_says_nothing_was_saved(
+    studied: dict[str, Any], elsewhere: Path
+) -> None:
+    """Through the window's own dialog (#1434): the page gets the "could not save" error,
+    not the silence of a Cancel."""
+    engine = SwallowingEngine()
+    studied["app"].state.sci2audio.save_dialog = window.NativeSaveDialog(engine, engine)
+    answer = save_as(studied["client"], "md", 503)
+    assert answer["error"] == "save-dialog-unavailable"
+    assert list(elsewhere.iterdir()) == []
 
 
 def test_one_save_dialog_at_a_time(studied: dict[str, Any], elsewhere: Path) -> None:

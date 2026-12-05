@@ -18,9 +18,10 @@ A mark is found from what extraction recorded (D-143): a run of its own that is 
 superscript (EPUB, Markdown), set smaller than the block's main size (PDF) or set in that
 size but raised over the run beside it (a superior figure, #212), whose text is the label of
 a note on the same page (a printed asterisk matches a note marked by the asterisk operator),
-after a word of at least two letters (digits may follow: "Ahmad3" before an asterisk mark) or
-closing punctuation (the German closing quote too), and not followed by a maths operator. So
-"N3" and "|N|3" in a formula set in line stay. Each label is taken once per page, at its
+after a word of at least two letters (digits may follow: "Ahmad3" before an asterisk mark),
+closing punctuation (the German closing quote too) or a bound inside a confidence interval's
+bracket ("CI [1¹, 2]", #1493), and not followed by a maths operator. So "N3" and "|N|3" in a
+formula set in line stay. Each label is taken once per page, at its
 first match in reading order. A note whose mark is not found is still read.
 
 EPUB and Markdown tie a mark to its note by tags instead (D-428): a run tagged
@@ -106,6 +107,14 @@ _EXPONENT = re.compile(r"[0-9]{1,3}")  # a raised exponent after a number: "10�
 _SIGNED_EXPONENT = re.compile(r"[\u2212+-][0-9]{1,3}")  # "(I - P)⁻¹", "A⁻¹", "10⁻³": #589
 _SUPERSCRIPT = str.maketrans("0123456789\u2212-+", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁻⁺")
 _BRACKETED = re.compile(r"\[([^\[\]]+)\]|\(([^()]+)\)")  # "[1]" or "(1)": one pair
+# "CI" or "KI" (a German job's), maybe a plural, "=" or ":", then an interval's bracket up to
+# a bound, maybe the separator and the second bound: what stands before a mark inside the
+# interval ("95% CI [1", "KI [1,2; 3,4")
+_IN_INTERVAL = re.compile(
+    r"(?<![\w\u2032'])[CK]Is?\s*(?:[=:]\s*)?[\[(]\s*[-+\u2212]?[0-9][0-9.,]*"
+    r"(?:\s*[,;]\s*[-+\u2212]?[0-9][0-9.,]*)?\Z"
+)
+_INTERVAL_LOOK = 60  # how far back the bracket of an interval may open
 # what a mark's removal says about its note (#213)
 _READ_AFTER = "the note is read after the sentence that holds it"
 
@@ -122,11 +131,17 @@ _CITED_NUMBER = r"[1-9][0-9]{0,3}"
 _CITED_DASH = rf"[{_DASHES}-]"
 _CITED_ITEM = re.compile(rf"({_CITED_NUMBER})(?:\s*{_CITED_DASH}\s*({_CITED_NUMBER}))?")
 _ONE_ITEM = rf"{_CITED_NUMBER}(?:\s*{_CITED_DASH}\s*{_CITED_NUMBER})?"
-_CITED = re.compile(rf"{_ONE_ITEM}(?:\s*,\s*{_ONE_ITEM})*")
+# items joined by commas, or by white space alone: superscripts with only a space between
+# them are one list (#1506)
+_CITED = re.compile(rf"{_ONE_ITEM}(?:(?:\s*,\s*|\s+){_ONE_ITEM})*")
+# the running text cites the list by bracket number: "[5]", "[1, 3]", "[2-4]" (#1506)
+_BRACKET_CITATION = re.compile(rf"\[\s*({_ONE_ITEM}(?:\s*,\s*{_ONE_ITEM})*)\s*\]")
 # what may stand between two superscripts of one citation: nothing, a comma or a dash, or a
 # comma and a space ("before¹, ²"): one list, all or nothing
 _JOINS = frozenset({"", ",", "˒", "-", *_DASHES})
 _LIST_GAP = re.compile(r"[,˒]\s")
+# between two superscripts found the same way, white space alone joins them too (#1506)
+_SPACE_GAP = re.compile(r"\s+")
 _ANY_DIGIT = re.compile(rf"[0-9{_DIGIT}]")
 _LOOKED_AT = 80  # characters read on each side of a superscript
 # a comma or dash that joins a superscript to a plain number: "¹,12", "12, ¹"
@@ -135,6 +150,9 @@ _NUMBER_JOINED_BEFORE = re.compile(rf"[0-9{_DIGIT}][,˒{_DASHES}-]\s?\Z")
 # a document cites by superscript when its candidates name at least this share of the list's
 # entries; below it a superscript after a word is more likely an exponent (#100)
 _CITED_SHARE = 0.5
+# ... and when they stand in at least this many places: a short list's two exponents, or one
+# range naming the whole list, are no such evidence (#1506)
+_CITED_PLACES = 3
 # maths functions and spelled-out Greek letters: a superscript after one is an exponent
 # ("log² n", "sin² x", "chi²", "sigma²"), in English and German text alike
 _GREEK = (
@@ -270,8 +288,9 @@ def superscript_citations(
     A superscript is a run tagged `sup`, set small and raised, or raised in the text's own
     size (as a footnote mark is found), or superscript digits in the text ("before.¹²"; the
     `^{12}` notation is no superscript). Runs side by side, or with a comma or dash between
-    them (a comma and a space too: "before¹, ²"), are one. It is read as printed, as
-    before, unless all of this holds:
+    them (a comma and a space too: "before¹, ²"), are one, and so are two found the same way
+    (both raised runs, or both superscript digits) with only white space between them
+    ("before¹ ²", #1506). It is read as printed, as before, unless all of this holds:
 
     - the Citations category is on and the job's language is English or German;
     - the list numbers its entries 1 to N without a gap, and every number cited is one of
@@ -291,12 +310,14 @@ def superscript_citations(
       sign (`_not_maths`): "Ca²⁺" and "size² + 1" are read;
     - no comma or dash joins it to a number before or after it, which a second run, seeing
       no run tags, would cut off another way;
-    - the document cites by superscript: the superscripts that pass all the above name,
-      their lists' and ranges' numbers counted, at least half of the list's entries
-      (`_CITED_SHARE`). A paper that cites its list as "[12]" or by author and year names
-      few of them, and every exponent after a word there is read as printed. Inside a
-      document that passes, an exponent after any other word ("rate²") is taken for a
-      citation: the accepted risk.
+    - the document cites by superscript: the superscripts that pass all the above stand in
+      at least three places (`_CITED_PLACES`) and name, their lists' and ranges' numbers
+      counted, at least half of the list's entries (`_CITED_SHARE`), and the running text
+      cites none of the list's entries by bracket number ("[5]", "[1, 3]"; `_cites_by_
+      bracket`), since a paper cites one way (#1506). A paper that cites its list as "[12]"
+      or by author and year names few of them, and every exponent after a word there is
+      read as printed. Inside a document that passes, an exponent after any other word
+      ("rate²") is taken for a citation: the accepted risk.
 
     The white space a raised run carries goes with it unless it is the only space between
     it and the word after it (`_removed_span`). `taken` is what the footnote and
@@ -334,7 +355,9 @@ def superscript_citations(
         for index, start, end, named in candidates
         if not any(s < end and start < e for s, e in taken.get(index, ()))
     ]
-    if not _cites_by_superscript(kept, entries):
+    if not _cites_by_superscript(kept, entries) or _cites_by_bracket(
+        document, entries, listed, taken
+    ):
         return {}
     found: dict[int, list[tuple[int, int]]] = {}
     for index, start, end, _ in kept:
@@ -361,11 +384,38 @@ def _taken(document: Document, context: StepContext) -> dict[int, list[tuple[int
 def _cites_by_superscript(
     candidates: Iterable[tuple[int, int, int, set[int]]], entries: int
 ) -> bool:
-    """The candidates name at least `_CITED_SHARE` of the list's entries."""
+    """The candidates stand in at least `_CITED_PLACES` places and name at least
+    `_CITED_SHARE` of the list's entries."""
     named: set[int] = set()
+    places = 0
     for *_, numbers in candidates:
         named |= numbers
-    return len(named) >= _CITED_SHARE * entries
+        places += 1
+    return places >= _CITED_PLACES and len(named) >= _CITED_SHARE * entries
+
+
+def _cites_by_bracket(
+    document: Document,
+    entries: int,
+    listed: Collection[int],
+    taken: Mapping[int, Collection[tuple[int, int]]],
+) -> bool:
+    """The running text outside the list cites one of its entries by bracket number: a
+    square bracket of numbers, lists and ranges that all lie in 1 to `entries`, which is no
+    footnote mark, affiliation mark or hidden run, and stands after no maths sign (#1506)."""
+    for index, block in enumerate(document.blocks):
+        if index in listed or block.kind not in MARKED_KINDS or "[" not in block.text:
+            continue
+        for bracket in _BRACKET_CITATION.finditer(block.text):
+            start, end = bracket.span()
+            if any(s < end and start < e for s, e in taken.get(index, ())):
+                continue
+            before = block.text[max(0, start - _LOOKED_AT) : start].rstrip()
+            if before[-1:] and before[-1] in _OPERATORS:
+                continue
+            if _cited(bracket[1], entries) is not None:
+                return True
+    return False
 
 
 def _removed_span(text: str, start: int, end: int) -> tuple[int, int]:
@@ -415,7 +465,9 @@ def _superscripts(items: Mapping[str, tuple[Page, Item]], block: Block) -> list[
         start, end = digits.span()
         if not any(s < end and start < e for s, e in spans):
             spans.append((start, end))
+    raised = set(spans)
     joined: list[tuple[int, int]] = []
+    last_raised = False
     for start, end in sorted(spans):
         # what stands between the two, white space at the runs' edges counted: a raised " 5"
         # after "¹,³" is no part of that list, as a second run, with no run tags, reads it
@@ -427,10 +479,18 @@ def _superscripts(items: Mapping[str, tuple[Page, Item]], block: Block) -> list[
                 + block.text[joined[-1][1] : start]
                 + after[: len(after) - len(after.lstrip())]
             )
-        if gap is not None and (gap in _JOINS or _LIST_GAP.fullmatch(gap)):
+        # white space alone joins two found the same way: one raised run and superscript
+        # digits would read apart on a second run, where the run is plain digits
+        is_raised = (start, end) in raised
+        if gap is not None and (
+            gap in _JOINS
+            or _LIST_GAP.fullmatch(gap)
+            or (_SPACE_GAP.fullmatch(gap) and is_raised == last_raised)
+        ):
             joined[-1] = (joined[-1][0], end)
         else:
             joined.append((start, end))
+        last_raised = is_raised
     return joined
 
 
@@ -786,7 +846,7 @@ class FootnoteStep(TextStep):
             end = start + len(mark)
             if (
                 (_set_small(run, main) or _raised(run, neighbours, main))
-                and _after_word(block.text[:start])
+                and (_after_word(block.text[:start]) or _in_interval(block.text[:start]))
                 and _not_maths(block.text[end:])
             ):
                 found.add(key)
@@ -816,15 +876,16 @@ _AFFILIATION = re.compile(r" ?([^\W\d_]{2,})")
 _NUMBER_TOKEN = re.compile(r"(?<!\S)[0-9]{1,3}(?!\S)")
 # the word after it, past the white space, or opening the next paragraph
 _CAPITALISED = re.compile(r"\s*([^\W\d_]{2,})")
-# the word before a number that may be the real affiliation number after the list's end
-_LAST_WORD = re.compile(r"[^\W\d_]+\Z")
-# a number before a month is a date's day ("15 February 2022", "26. Mai"), English and German
+# a number before a month and a day or year is a date's day ("15 February 2022", "1 Mar.
+# 2021"); before a month alone it may be an affiliation's ("2 March Institute", #1501)
+_DATE = re.compile(r"\s*([^\W\d_]{2,})\.?,?\s+(?:[0-9]{4}|[0-9]{1,2})(?![0-9])")
+# English and German
 # fmt: off
 _MONTHS = frozenset({
     "January", "February", "March", "April", "May", "June", "July", "August", "September",
     "October", "November", "December", "Januar", "Februar", "März", "Juni", "Juli", "Mai",
     "Oktober", "Dezember", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Sept",
-    "Oct", "Nov", "Dec", "Okt", "Dez",
+    "Oct", "Nov", "Dec", "Okt", "Dez", "Mär",
 })
 # fmt: on
 # the chemical elements whose symbol has two letters: a raised number before one is its mass
@@ -1174,25 +1235,29 @@ def _stands(text: str, end: int, opening: str) -> bool:
 
 def _list_ends(texts: list[str], end: int, numbers: Collection[int]) -> bool:
     """No number of the marks stands as an affiliation's anywhere after the list's last one,
-    which ends at `end` in `texts[0]`, up to the title block's end: at a paragraph's start,
-    or after a comma, a semicolon or a capitalised word, where the real affiliation number
-    stands when a building or house number ("Building 2 Example Street") was taken for it.
-    Then the list is not the one the author line vouches for. A number after a lower-case
-    word ("and 1 Panel") stands in a sentence, and one before a month in a date ("15
-    February 2022"), so neither counts."""
+    which ends at `end` in `texts[0]`, up to the title block's end: before a capitalised
+    word, whatever comes before it, as the real affiliation number does when a building or
+    house number ("Building 2 Example Street") was taken for it, after a full stop, a
+    postcode, a bracket or a lower-case word as much as after a comma (#1501). Then the list
+    may not be the one the author line vouches for, and every number is read. Only a date's
+    day ("2 March 2020") does not count."""
     for position, text in enumerate(texts):
         opening = texts[position + 1] if position + 1 < len(texts) else ""
         for token in _NUMBER_TOKEN.finditer(text, end if position == 0 else 0):
             if int(token[0]) not in numbers:
                 continue
-            word = _word_after(text, token.end(), opening)
-            if word is None or word in _MONTHS:
+            if _word_after(text, token.end(), opening) is None:
                 continue
-            before = text[: token.start()].rstrip()
-            last = _LAST_WORD.search(before)
-            if not before or before[-1] in ",;" or (last is not None and last[0][0].isupper()):
+            if not _a_day(text, token.end(), opening):
                 return False
     return True
+
+
+def _a_day(text: str, end: int, opening: str) -> bool:
+    """The number ending at `end` is a date's day: a month and a day or year follow it, in
+    its paragraph or, when it ends its paragraph, opening the next (`opening`)."""
+    date = _DATE.match(text, end) if text[end:].strip() else _DATE.match(opening)
+    return date is not None and date[1] in _MONTHS
 
 
 class FootnotePlaceStep(TextStep):
@@ -1379,6 +1444,13 @@ def _after_word(before: str) -> bool:
         return False
     last = words[-1]
     return last[-1] in _CLOSING or _WORD_END.search(last) is not None
+
+
+def _in_interval(before: str) -> bool:
+    """True if a mark stands inside the bracket of a confidence interval, after a bound
+    ("CI [1¹, 2]", "KI [1; 2¹]"): there it is no exponent, so it is a mark wherever it
+    stands in the interval (#1493)."""
+    return _IN_INTERVAL.search(before[-_INTERVAL_LOOK:]) is not None
 
 
 def _not_maths(after: str) -> bool:

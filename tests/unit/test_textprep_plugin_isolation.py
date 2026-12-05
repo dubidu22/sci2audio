@@ -219,6 +219,89 @@ def collector_busy(monkeypatch):
             gc.enable()
 
 
+# What the guard's `_cycles_left` takes from CPython's collector, one assumption per test, so
+# that a new CPython (3.14's nightly job, #1428) names the one it breaks.
+
+
+@pytest.fixture
+def no_automatic_collection():
+    """No collection starts unless a test calls one, so the counters move only for it."""
+    was_enabled = gc.isenabled()
+    gc.disable()
+    gc.collect()  # what earlier tests left is not counted as a test's own
+    yield
+    if was_enabled:
+        gc.enable()
+
+
+def test_assumed_a_collection_while_another_thread_collects_frees_nothing_at_once(
+    collector_busy,
+) -> None:
+    """#804: while another thread is inside a collection, `gc.collect()` returns 0 at once."""
+    collector_busy(until_worker_tried=False)
+    canary = plugins._canary()
+    started = time.monotonic()
+    assert gc.collect() == 0
+    assert canary() is not None
+    # clock-bound: the other thread stays inside until the test ends; 2 s is a bound only
+    assert time.monotonic() - started < 2
+
+
+def test_assumed_a_full_collection_is_counted_as_it_ends(no_automatic_collection) -> None:
+    """Two full collections that ended after the guard began prove the second started after
+    it began; that holds only if a collection is counted at its end, never at its start."""
+    full, ended = plugins._full_collections(), plugins._collections()
+    inside, release = threading.Event(), threading.Event()
+
+    def hold() -> None:
+        _Held(inside, release)
+        gc.collect()
+
+    other = threading.Thread(target=hold, name="busy collector", daemon=True)
+    other.start()
+    try:
+        assert inside.wait(10)
+        assert (plugins._full_collections(), plugins._collections()) == (full, ended)
+    finally:
+        release.set()
+        other.join(10)
+    assert plugins._full_collections() == full + 1
+    assert plugins._collections() == ended + 1
+
+
+class _MakesACanary:
+    """A cycle whose finalizer leaves a new cycle, a canary, in the collection that runs it."""
+
+    def __init__(self, made: list[object]) -> None:
+        self.made, self.me = made, self
+
+    def __del__(self) -> None:
+        self.made.append(plugins._canary())
+
+
+def test_assumed_a_young_collection_frees_a_cycle_a_finalizer_made(
+    no_automatic_collection,
+) -> None:
+    """#961: what a finalizer makes during a full collection is left for later, and the young
+    collection the guard runs after its full one frees it."""
+    made: list[object] = []
+    _MakesACanary(made)
+    assert gc.collect() >= 1
+    [canary] = made
+    assert canary() is not None
+    assert gc.collect(1) == plugins._CANARY_SIZE
+    assert canary() is None
+
+
+@pytest.mark.parametrize("generation", [None, 1], ids=["full", "young"])
+def test_assumed_a_canary_counts_as_one_object(no_automatic_collection, generation) -> None:
+    """The guard is done when a young collection finds its canary alone (`_CANARY_SIZE`)."""
+    canary = plugins._canary()
+    found = gc.collect() if generation is None else gc.collect(generation)
+    assert found == plugins._CANARY_SIZE == 1
+    assert canary() is None
+
+
 @pytest.mark.parametrize("busy", [False, True], ids=["alone", "another-thread-collecting"])
 @pytest.mark.parametrize("attribute", ["CyclicPlantStep", "CyclicErrorStep"])
 def test_an_object_in_a_reference_cycle_is_freed_in_the_worker(

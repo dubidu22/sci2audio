@@ -205,6 +205,24 @@ def test_the_nightly_runs_the_fast_suite_on_python_3_13() -> None:
     assert "      py313:" in block(NIGHTLY, "on:")
 
 
+def test_the_nightly_runs_the_plugin_guard_tests_on_python_3_14() -> None:
+    """#1428: the plugin guard leans on how CPython's garbage collector counts and frees,
+    `requires-python` allows 3.14, and no other job runs 3.14; its isolation tests are the
+    proof, run there every night and by hand behind their own switch."""
+    job = block(NIGHTLY, "  plugin-guard-py314:")
+    assert "    name: plugin guard (ubuntu-latest, py3.14)" in job
+    assert "    runs-on: ubuntu-latest" in job
+    assert '          python-version: "3.14"' in job
+    assert "          cache-suffix: py3.14" in job
+    version = block(job, "      - name: The tests run on Python 3.14")
+    assert "sys.version_info[:2] == (3, 14)" in version
+    guard = block(job, "      - name: The plugin guard's tests on Python 3.14")
+    assert "uv run pytest tests/unit/test_textprep_plugin_isolation.py" in guard
+    switch = r"^    if: github\.event_name != 'workflow_dispatch' \|\| inputs\.py314$"
+    assert re.search(switch, job, re.M), job
+    assert "      py314:" in block(NIGHTLY, "on:")
+
+
 def load_ci_passed():
     path = ROOT / ".github" / "scripts" / "ci_passed.py"
     spec = importlib.util.spec_from_file_location("sci2audio_ci_passed", path)
@@ -779,64 +797,96 @@ def pr_wait_script():  # type: ignore[no-untyped-def]
 
 
 def pr_run(conclusion: str = "success") -> dict:
-    return {"run_started_at": "2026-11-28T10:00:00Z", "conclusion": conclusion}
+    return {"run_started_at": "2026-12-05T10:00:00Z", "conclusion": conclusion}
 
 
 def ended(name: str, at: str, conclusion: str = "success") -> dict:
     return {"name": name, "status": "completed", "conclusion": conclusion, "completed_at": at}
 
 
-def test_a_runs_wait_is_from_its_start_to_the_end_of_ci_passed() -> None:
+def test_the_wait_is_read_from_the_gates_pull_request_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1464: since the cutover (ADR 0001) a PR into integration waits for the gate, not for
+    CI, so the wait is read from the gate workflow's own pull-request runs."""
+    script = pr_wait_script()
+    asked: list[str] = []
+
+    def gh(path: str) -> dict:
+        asked.append(path)
+        return {"workflow_runs": []}
+
+    monkeypatch.setattr(script, "gh", gh)
+    script.fetch_runs("owner/repo")
+    assert len(asked) == 1
+    assert asked[0].startswith("repos/owner/repo/actions/workflows/gate.yml/runs?")
+    assert "event=pull_request" in asked[0]
+    assert "status=completed" in asked[0]
+
+
+def test_the_job_it_waits_for_is_the_gates_required_check() -> None:
+    """The ruleset on integration requires the job "gate passed"; the wait is measured to
+    the end of that job, so the name must be the gate's own."""
+    gate = (WORKFLOWS / "gate.yml").read_text(encoding="utf-8")
+    assert pr_wait_script().SELF == "gate passed"
+    assert "    name: gate passed" in gate.splitlines()
+
+
+def test_a_runs_wait_is_from_its_start_to_the_end_of_gate_passed() -> None:
     jobs = [
-        ended("tests (ubuntu-latest, 1/3)", "2026-11-28T10:04:00Z"),
-        ended("CI passed", "2026-11-28T10:05:30Z"),
-        ended("browser (Linux, webkit, 1/2, reported only)", "2026-11-28T10:09:00Z", "failure"),
+        ended("lint and layers", "2026-12-05T10:01:40Z"),
+        ended("gate passed", "2026-12-05T10:02:30Z"),
+        ended("types (pyright)", "2026-12-05T10:02:10Z"),
     ]
-    assert pr_wait_script().minutes_to_ci_passed(pr_run(), jobs) == 5.5
+    assert pr_wait_script().minutes_to_gate_passed(pr_run(), jobs) == 2.5
 
 
 @pytest.mark.parametrize(
     "jobs",
     [
-        [ended("lint and layers", "2026-11-28T10:01:00Z")],  # no "CI passed" at all
-        [ended("CI passed", "2026-11-28T10:02:00Z", "skipped")],
-        [{"name": "CI passed", "status": "in_progress", "conclusion": None, "completed_at": None}],
-        [  # a full run (ci:full) waits for macOS and Windows: not an ordinary PR's wait
-            ended("tests (macos-latest)", "2026-11-28T10:13:00Z"),
-            ended("CI passed", "2026-11-28T10:15:00Z"),
+        [ended("lint and layers", "2026-12-05T10:01:00Z")],  # no "gate passed" at all
+        [ended("gate passed", "2026-12-05T10:02:00Z", "skipped")],
+        [
+            {
+                "name": "gate passed",
+                "status": "in_progress",
+                "conclusion": None,
+                "completed_at": None,
+            }
         ],
+        [ended("CI passed", "2026-12-05T10:05:00Z")],  # CI's check is not the gate's
     ],
 )
-def test_a_run_without_a_finished_ci_passed_or_a_full_run_is_left_out(jobs: list[dict]) -> None:
-    assert pr_wait_script().minutes_to_ci_passed(pr_run(), jobs) is None
+def test_a_run_without_a_finished_gate_passed_is_left_out(jobs: list[dict]) -> None:
+    assert pr_wait_script().minutes_to_gate_passed(pr_run(), jobs) is None
 
 
 def test_a_run_cancelled_by_a_newer_push_is_left_out() -> None:
-    """The job "CI passed" runs `if: always()`, so in a run a newer push cancelled it still
-    ends, red, minutes later: that is the time to the next push, not a wait for CI."""
-    jobs = [ended("CI passed", "2026-11-28T10:02:00Z", "failure")]
-    assert pr_wait_script().minutes_to_ci_passed(pr_run("cancelled"), jobs) is None
+    """The job "gate passed" runs `if: always()`, so in a run a newer push cancelled it still
+    ends, red, minutes later: that is the time to the next push, not a wait for the gate."""
+    jobs = [ended("gate passed", "2026-12-05T10:02:00Z", "failure")]
+    assert pr_wait_script().minutes_to_gate_passed(pr_run("cancelled"), jobs) is None
 
 
-def test_a_red_ci_passed_still_counts_as_a_wait() -> None:
-    jobs = [ended("CI passed", "2026-11-28T10:07:00Z", "failure")]
-    assert pr_wait_script().minutes_to_ci_passed(pr_run(), jobs) == 7
+def test_a_red_gate_passed_still_counts_as_a_wait() -> None:
+    jobs = [ended("gate passed", "2026-12-05T10:03:00Z", "failure")]
+    assert pr_wait_script().minutes_to_gate_passed(pr_run(), jobs) == 3
 
 
 def test_the_budget_judges_the_median_wait_not_one_slow_run() -> None:
-    waits = [5.0] * 10 + [5.5] * 9 + [40.0]  # one runner that was slow to start
-    assert pr_wait_script().verdict(waits) == (5.25, True)
+    waits = [2.0] * 10 + [2.5] * 9 + [40.0]  # one runner that was slow to start
+    assert pr_wait_script().verdict(waits) == (2.25, True)
 
 
-@pytest.mark.parametrize(("median", "within"), [(6.0, True), (6.01, False)])
-def test_a_median_above_6_minutes_fails_and_one_at_6_passes(median: float, within: bool) -> None:
+@pytest.mark.parametrize(("median", "within"), [(3.0, True), (3.01, False)])
+def test_a_median_above_3_minutes_fails_and_one_at_3_passes(median: float, within: bool) -> None:
     assert pr_wait_script().verdict([median - 1, median, median + 1]) == (median, within)
 
 
 def run_pr_wait(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, waits: list[float | None]
 ) -> tuple[str, list[int]]:
-    """Runs `main` on fake API answers, newest run first: a number is a run whose "CI
+    """Runs `main` on fake API answers, newest run first: a number is a run whose "gate
     passed" ended that many minutes after its start, None a run cancelled by a newer push.
     Returns the job summary and the runs whose jobs were read."""
     summary = tmp_path / "summary.md"
@@ -853,9 +903,9 @@ def run_pr_wait(
         read.append(run_id)
         minutes = waits[run_id]
         if minutes is None:
-            return [ended("CI passed", "2026-11-28T10:01:00Z", "failure")]
+            return [ended("gate passed", "2026-12-05T10:01:00Z", "failure")]
         seconds = round(minutes * 60)
-        return [ended("CI passed", f"2026-11-28T10:{seconds // 60:02d}:{seconds % 60:02d}Z")]
+        return [ended("gate passed", f"2026-12-05T10:{seconds // 60:02d}:{seconds % 60:02d}Z")]
 
     try:
         pr_wait_script().main(runs=lambda repo: runs, jobs=jobs)
@@ -867,41 +917,42 @@ def run_pr_wait(
 def test_the_nightly_takes_the_median_of_the_last_20_runs_that_finished(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    waits: list[float | None] = [None, *[5.0] * 10, None, *[5.5] * 10, *[30.0] * 5]
+    waits: list[float | None] = [None, *[2.0] * 10, None, *[2.5] * 10, *[30.0] * 5]
     summary, read = run_pr_wait(monkeypatch, tmp_path, waits)
     assert read == list(range(22))  # no run older than the 20th that finished is read
-    assert "median 5.25 min" in summary  # of the 20 newest that finished, not the 30s
+    assert "median 2.25 min" in summary  # of the 20 newest that finished, not the 30s
     assert "20 runs" in summary
-    assert "budget 6 min" in summary
+    assert "'gate passed'" in summary
+    assert "budget 3 min" in summary
 
 
 def test_with_fewer_than_20_runs_it_uses_those_there_are_and_says_how_many(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    summary, _ = run_pr_wait(monkeypatch, tmp_path, [4.0, None, 5.0, 6.0])
-    assert "median 5.00 min" in summary
+    summary, _ = run_pr_wait(monkeypatch, tmp_path, [1.0, None, 2.0, 3.0])
+    assert "median 2.00 min" in summary
     assert "3 runs" in summary
 
 
 def test_a_median_above_the_budget_fails_the_nightly_after_writing_the_summary(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    with pytest.raises(SystemExit, match=r"median wait 7\.00 min .* above the budget of 6 min"):
-        run_pr_wait(monkeypatch, tmp_path, [7.0, 7.0, 6.0])
-    assert "median 7.00 min" in (tmp_path / "summary.md").read_text(encoding="utf-8")
+    with pytest.raises(SystemExit, match=r"median wait 4\.00 min .* above the budget of 3 min"):
+        run_pr_wait(monkeypatch, tmp_path, [4.0, 4.0, 3.0])
+    assert "median 4.00 min" in (tmp_path / "summary.md").read_text(encoding="utf-8")
 
 
 def test_no_finished_run_is_no_pass(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    no_run = "no pull-request run since 2026-11-27 16:04 UTC has a finished"
+    no_run = "no pull-request run since 2026-11-30 21:15 UTC has a finished 'gate passed'"
     with pytest.raises(SystemExit, match=no_run):
         run_pr_wait(monkeypatch, tmp_path, [None, None])
 
 
 def test_the_nightly_checks_the_pr_wait_with_read_rights_only() -> None:
-    """#1133: the budget check reads this repository's CI runs and may write nothing, so a
+    """#1133: the budget check reads this repository's gate runs and may write nothing, so a
     red budget is a person's call to act on, never a CI job opening issues itself."""
     job = block(NIGHTLY, "  pr-wait:")
-    assert "name: pull-request wait (budget 6 min)" in job
+    assert "name: pull-request wait (budget 3 min)" in job
     permissions = block(job, "    permissions:").strip().splitlines()
     assert [line.split("#")[0].strip() for line in permissions] == [
         "contents: read",
@@ -914,32 +965,32 @@ def test_the_nightly_checks_the_pr_wait_with_read_rights_only() -> None:
     assert "persist-credentials: false" in job
 
 
-def test_runs_from_before_the_three_shards_are_not_counted(
+def test_runs_from_before_the_gate_are_not_counted(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Runs from before the #1132 merge waited for the old layout; counted, they kept the
-    nightly red for the first 20 pull requests after it."""
+    """#1464: before the cutover (30 Nov 2026, 21:14:58 UTC) no PR waited for the gate; its
+    earlier runs were the rehearsal's, and counted they would say nothing of a PR's wait."""
     monkeypatch.setenv("REPO", "owner/repo")
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
     runs = [
-        {"id": 1, "run_started_at": "2026-11-28T10:00:00Z", "conclusion": "success"},
-        {"id": 2, "run_started_at": "2026-11-27T16:05:00Z", "conclusion": "success"},
-        {"id": 3, "run_started_at": "2026-11-27T16:00:00Z", "conclusion": "success"},
-        {"id": 4, "run_started_at": "2026-11-27T15:00:00Z", "conclusion": "success"},
+        {"id": 1, "run_started_at": "2026-12-05T10:00:00Z", "conclusion": "success"},
+        {"id": 2, "run_started_at": "2026-11-30T21:15:53Z", "conclusion": "success"},
+        {"id": 3, "run_started_at": "2026-11-30T17:54:42Z", "conclusion": "success"},
+        {"id": 4, "run_started_at": "2026-11-30T16:11:39Z", "conclusion": "success"},
     ]
-    ends = {1: "2026-11-28T10:05:00Z", 2: "2026-11-27T16:10:00Z", 3: "2026-11-27T16:12:00Z"}
+    ends = {1: "2026-12-05T10:02:00Z", 2: "2026-11-30T21:17:53Z", 3: "2026-11-30T18:04:42Z"}
     read: list[int] = []
 
     def jobs(repo: str, run_id: int) -> list[dict]:
         read.append(run_id)
-        return [ended("CI passed", ends[run_id])]
+        return [ended("gate passed", ends[run_id])]
 
     pr_wait_script().main(runs=lambda repo: runs, jobs=jobs)
     assert read == [1, 2]  # the runs are newest first, so the first older one ends the walk
     summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
-    assert "median 5.00 min" in summary
+    assert "median 2.00 min" in summary
     assert "2 runs" in summary
-    assert "since 2026-11-27 16:04 UTC" in summary
+    assert "since 2026-11-30 21:15 UTC" in summary
 
 
 def mutation_script():  # type: ignore[no-untyped-def]
@@ -1524,3 +1575,60 @@ def test_a_shard_warns_of_unused_snapshots_and_a_whole_run_fails_on_them() -> No
     )
     assert 'then set -- "@$RUNNER_TEMP/shard.txt" --snapshot-warn-unused; fi' in fast
     assert fast.count("--snapshot-warn-unused") == 1  # only inside the shard's branch
+
+
+CODEQL_STEP = re.compile(r"^\s+(?:- )?uses: (github/codeql-action/[\w-]+)@(\S+)", re.M)
+
+NEW_PIN, OLD_PIN = (
+    "915412ff23e8b7659517e607487dbeae018f2934",
+    "0d0fd3d3a7b1a2c6e4f7f3c1d2b6a9e8f7c6b5a4",
+)
+MIXED_CODEQL = f"""\
+jobs:
+  analyze:
+    steps:
+      - uses: github/codeql-action/init@{NEW_PIN} # v4.39.5
+      - uses: github/codeql-action/analyze@{OLD_PIN} # v4.39.4
+"""
+
+
+def codeql_pins(workflow: str) -> set[str]:
+    """The pins a workflow's `github/codeql-action/*` steps run: the action refuses a
+    workflow whose steps run different versions (#1482)."""
+    return {pin for _, pin in CODEQL_STEP.findall(workflow)}
+
+
+def test_a_workflow_whose_codeql_steps_run_different_pins_is_told_apart() -> None:
+    assert codeql_pins(MIXED_CODEQL) == {NEW_PIN, OLD_PIN}
+    assert codeql_pins(MIXED_CODEQL.replace(OLD_PIN, NEW_PIN)) == {NEW_PIN}
+
+
+def test_every_codeql_step_of_a_workflow_runs_the_same_pin() -> None:
+    """#1482: Dependabot bumped `init` and `analyze` in two PRs (#1466, #1467); each alone
+    failed every Analyze job while its gate stayed green."""
+    seen = 0
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        seen += len(CODEQL_STEP.findall(text))
+        assert len(codeql_pins(text)) <= 1, (path.name, codeql_pins(text))
+    assert seen >= 2  # init and analyze at least
+
+
+def test_dependabot_bumps_every_codeql_step_in_one_pr() -> None:
+    """#1482: one group holds every `github/codeql-action/*` step, so a bump arrives as one
+    PR; the uv groups stay as they were."""
+    dependabot = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    actions = block(dependabot, "  - package-ecosystem: github-actions")
+    group = block(block(actions, "    groups:"), "      codeql-action:")
+    patterns = re.fullmatch(r'\s+patterns: \["([^"]+)"\]', group)
+    assert patterns, group
+    steps = {
+        name
+        for path in WORKFLOWS.glob("*.yml")
+        for name, _ in CODEQL_STEP.findall(path.read_text(encoding="utf-8"))
+    }
+    assert steps >= {"github/codeql-action/init", "github/codeql-action/analyze"}
+    assert all(fnmatch.fnmatchcase(step, patterns[1]) for step in steps), steps
+    assert not fnmatch.fnmatchcase("actions/checkout", patterns[1])
+    uv = block(dependabot, "  - package-ecosystem: uv")
+    assert code_of(block(uv, "    groups:")) == "dev-tools:\ndependency-type: development"

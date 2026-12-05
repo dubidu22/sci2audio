@@ -99,7 +99,7 @@ _LISTED = [
     (BlockKind.PARAGRAPH, "1. Doe, J. Study 1. J. Ex. 1, 1–9."),
     (BlockKind.PARAGRAPH, "2. Roe, J. Study 2. J. Ex. 2, 1–9."),
 ]
-_RAISED = "Noise was shown before.1 and later.2"
+_RAISED = "Noise was shown before.1 and later.2 Again.1"  # three places: the gate (#1506)
 _KEYED = "As shown [MH17], it holds."
 _PAGES = "As said (153/150), it holds."
 _JOINED = "Then it and https://x.org/a (Lee, 2019) and more."
@@ -136,10 +136,10 @@ CASES = {
         SUPERSCRIPTS,
         make_document(
             [(BlockKind.PARAGRAPH, _RAISED), *_LISTED],
-            tags={0: [(23, 24, "sup"), (35, 36, "sup")]},
+            tags={0: [(23, 24, "sup"), (35, 36, "sup"), (43, 44, "sup")]},
             sections=[Section("References", 1, 1, 4)],
         ),
-        ((STEP, "1"), (STEP, "2")),
+        ((STEP, "1"), (STEP, "2"), (STEP, "1")),
         make_document(
             [(BlockKind.PARAGRAPH, _RAISED), *_LISTED], sections=[Section("References", 1, 1, 4)]
         ),

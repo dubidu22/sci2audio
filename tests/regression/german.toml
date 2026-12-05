@@ -995,13 +995,13 @@ expected = [
 id = "de-footnote-mark-before-a-removed-link-and-a-citation"
 audit = 0
 issue = 341
-goal = "A mark before a link the links step removes loses no full stop: the citations step asks whether only links stand around a citation of the text as the links step reads it, with the mark. The citation is judged without the mark, so after 'Siehe' it is read, as 'Siehe [3].' is (#341)."
+goal = "A mark never changes what counts as a sentence of nothing but links: the links step reads past the marks, as the citations step does, so 'Siehe¹ https://example.org/a [3].' goes whole, as without the mark, and the note is introduced after the block (#1492, replacing the 'Siehe Quelle 3.' of #341)."
 language = "de"
 blocks = [
     { kind = "paragraph", runs = ["Siehe", { sup = "1" }, " https://example.org/a [3]. Dann mehr."] },
     { kind = "footnote", text = "1 Eine Anmerkung.", label = "1" },
 ]
-expected = ["Siehe Quelle 3.", "Fußnote 1. Eine Anmerkung.", "Dann mehr."]
+expected = ["Dann mehr.", "Fußnote 1. Eine Anmerkung."]
 
 [[case]]
 id = "de-footnote-mark-in-z-b-and-before-a-citation"
@@ -1392,11 +1392,11 @@ expected = [
 id = "de-superscript-exponents-stay-where-the-document-cites-by-superscript"
 audit = 0
 issue = 100
-goal = "In a document that cites its numbered list by superscript, an exponent after a unit's name or a maths function is read as before ('5 Meter²', 'sin² x', 'cos' and a raised 2), while the citation '¹⁻⁴' goes (decided by the lead session, 1 Dec 2026, #100)."
+goal = "In a document that cites its numbered list by superscript, an exponent after a unit's name or a maths function is read as before ('5 Meter²', 'sin² x', 'cos' and a raised 2), while the citations '¹⁻⁴', '¹' and '²' go, three places that open the gate (decided by the lead session, 1 Dec 2026, #100, #1506)."
 language = "de"
 blocks = [
     { kind = "heading", text = "1 Einleitung" },
-    { kind = "paragraph", text = "Lärm stört den Schlaf.¹⁻⁴ Die Fläche misst 5 Meter² und sin² x." },
+    { kind = "paragraph", text = "Lärm stört den Schlaf.¹⁻⁴ Er sinkt.¹ Er steigt.² Die Fläche misst 5 Meter² und sin² x." },
     { kind = "paragraph", runs = ["Sie gilt für cos", { sup = "2" }, " θ."] },
     { kind = "heading", text = "Literatur" },
     { kind = "paragraph", text = "1. Doe, J. Eine erste Studie. Z. Beispiele 1, 1–9 (2020)." },
@@ -1410,7 +1410,7 @@ sections = [
 ]
 expected = [
     "1 Einleitung",
-    "Lärm stört den Schlaf. Die Fläche misst 5 Meter² und sin² x.",
+    "Lärm stört den Schlaf. Er sinkt. Er steigt. Die Fläche misst 5 Meter² und sin² x.",
     "Sie gilt für cos2 θ.",
 ]
 
@@ -2710,6 +2710,31 @@ blocks = [
     { kind = "paragraph", text = "2 Universität Bremen" },
 ]
 expected = ["Jana Rot, Anna Lee", "1 Universität Hamburg, Gebäude 2 Raum 3", "2 Universität Bremen"]
+
+[[case]]
+id = "de-affiliation-numbers-a-date-with-maer-after-the-list"
+audit = 0
+issue = 1501
+goal = "A German date whose day is one of the marks' numbers, its month shortened to 'Mär', after the list leaves the list unread (#1501)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Jana Rot", { sup = "1" }, ", Anna Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Universität Hamburg 2 Universität Bremen" },
+    { kind = "paragraph", text = "Eingereicht 2 Mär 2020" },
+]
+expected = ["Jana Rot, Anna Lee", "Universität Hamburg Universität Bremen", "Eingereicht 2 Mär 2020"]
+
+[[case]]
+id = "de-affiliation-numbers-the-real-number-after-a-full-stop"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a full stop, leaves every number read as printed (#1501)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Jana Rot", { sup = "1" }, ", Anna Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Universität Hamburg, Gebäude 2 Raum 3, Hamburg. 2 Universität Bremen" },
+]
+expected = ["Jana Rot, Anna Lee", "1 Universität Hamburg, Gebäude 2 Raum 3, Hamburg. 2 Universität Bremen"]
 
 [[case]]
 id = "de-notice-label-read-as-its-caption"
@@ -6193,3 +6218,302 @@ expected = [
     "Es gilt hier.",
     "Es gilt hier.",
 ]
+
+# ---- #1877 a German ordinal printed with a thousands point -----------------------------------
+
+[[case]]
+id = "de-numbers-an-ordinal-with-a-thousands-point"
+audit = 0
+issue = 1877
+goal = "Eine Zahl mit Tausenderpunkt und Ordnungspunkt vor einem Nomen ist eine Ordnungszahl, auf beiden Läufen: '1.998. Jahr' ist das 1998. Jahr, mit oder ohne Wort davor, auch nach dem Jahreswort 'Im', nicht '1 998. Jahr'; eine Anzahl mit Tausenderpunkt bleibt gesperrt, auch am Satzende, die Nummer nach einem Label bleibt 'Punkt' und ein Punktdezimal nach einem Zeichen bleibt ein Dezimal (#1877)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es lief 1.998. Jahr um Jahr." },
+    { kind = "paragraph", text = "Es war das 1.998. Jahr der Zählung." },
+    { kind = "paragraph", text = "Im 1.998. Jahr galt das." },
+    { kind = "paragraph", text = "Der 2.000. Besucher kam." },
+    { kind = "paragraph", text = "Zum 12.345. Mal lief es." },
+    { kind = "paragraph", text = "Es gab 1.500 weitere." },
+    { kind = "paragraph", text = "Es gab 1.500. Danach kam nichts." },
+    { kind = "paragraph", text = "Siehe Abschnitt 1.234. Teil zwei folgt." },
+    { kind = "paragraph", text = "Es gilt M = 2.345. Mal sehen." },
+]
+expected = [
+    "Es lief tausendneunhundertachtundneunzigstes Jahr um Jahr.",
+    "Es war das tausendneunhundertachtundneunzigste Jahr der Zählung.",
+    "Im tausendneunhundertachtundneunzigsten Jahr galt das.",
+    "Der zweitausendste Besucher kam.",
+    "Zum zwölftausenddreihundertfünfundvierzigsten Mal lief es.",
+    "Es gab 1 500 weitere.",
+    "Es gab 1 500. Danach kam nichts.",
+    "Siehe Abschnitt 1 Punkt 234. Teil zwei folgt.",
+    "Es gilt M gleich 2 Komma 3 4 5. Mal sehen.",
+]
+
+[[case]]
+id = "de-units-no-x-after-the-number-of-a-source"
+audit = 0
+issue = 1884
+goal = "Ein 'x' nach der Nummer einer Quelle, wie der Zitatschritt ein Nummernzitat liest ('Quelle 1', eine Liste oder ein Bereich von Quellen, auch ein gedrucktes 'Quelle 3'), ist kein 'mal', so dass beide Läufe 'Quelle 1 x2' lesen: im ersten Lauf stand die Klammer zwischen Zahl und x (#1884, Entscheidung vom 5. Dez. 2026; die Regel des Einheitenschritts aus #405). Eine Zahl nach der Quellennummer ist eine Größe, ihr 'x' bleibt 'mal'."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "[1] x2" },
+    { kind = "paragraph", text = "Wie in [1, 2] x 2 und [2–6] x2 gezeigt." },
+    { kind = "paragraph", text = "Wie in Quelle 3 x2 gezeigt." },
+    { kind = "paragraph", text = "Wie in [1] 5x schneller." },
+]
+expected = [
+    "Quelle 1 x2",
+    "Wie in Quellen 1 und 2 x 2 und Quellen 2 bis 6 x2 gezeigt.",
+    "Wie in Quelle 3 x2 gezeigt.",
+    "Wie in Quelle 1 5 mal schneller.",
+]
+
+[[case]]
+id = "de-citation-separator-hanging-between-two-removals"
+audit = 0
+issue = 1508
+goal = "A separator left between two removed citations goes with them, as '((Smith, 2019), Lee)' reads '(Lee)': no '(, Lee)' or '(, 2017)' (#1508)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt ((Smith, 2019), [3] Lee) hier." },
+    { kind = "paragraph", text = "Es galt ((Smith, 2019), (Lee, 2020); 2017) dort." },
+]
+expected = [
+    "Es gilt (Lee) hier.",
+    "Es galt (2017) dort.",
+]
+
+[[case]]
+id = "de-citation-run-before-oder-and-a-bracket-that-is-no-citation"
+audit = 0
+issue = 1508
+goal = "A run of numeric citations joined by 'oder' to a bracket that is no citation ('[a]') is read whole, as before 'oder Lee': no source dropped ('Siehe Quelle 1, oder [a]' before #1508)."
+language = "de"
+blocks = [{ kind = "paragraph", text = "Siehe [1], [2] oder [a] dazu." }]
+expected = ["Siehe Quellen 1 und 2 oder [a] dazu."]
+
+[[case]]
+id = "de-citation-after-ebd-goes-with-the-citation-after-it"
+audit = 0
+issue = 1508
+goal = "An inner citation after 'ebd.' and the citation after it both go, as in '(Abb. 2; (Smith, 2019); Scott 2020)': 'Scott 2020' is not kept ('(ebenda. Scott 2020)' before #1508)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "(ebd. (Smith, 2019); Scott 2020)" },
+    { kind = "paragraph", text = "(Abb. 2; (Smith, 2019); Scott 2020)" },
+]
+expected = ["(ebenda.)", "(Abbildung 2)"]
+
+[[case]]
+id = "de-implication-arrows-named-after-sei-naming-verbs-and-nouns"
+audit = 0
+issue = 1411
+goal = "Ein im Text benannter Pfeil nach 'sei', nach einem Verb des Benennens ('bezeichnet', 'bezeichnen') oder nach einem Nomen, das ihn benennt ('Relation', 'Operator', wie 'Pfeil' und 'Symbol'), ist das Zeichen selbst und bleibt in beiden Läufen wie gedruckt; zwischen zwei Operanden wird er weiter gelesen ('Hier sei daraus folgt der Abschluss.' und 'Er bezeichnet daraus folgt den Abschluss.' vor #1411)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Hier sei ⇒ der Abschluss." },
+    { kind = "paragraph", text = "Sei ⇐ die Umkehrung." },
+    { kind = "paragraph", text = "Er bezeichnet ⇒ den Abschluss." },
+    { kind = "paragraph", text = "Wir bezeichnen ⇔ als Äquivalenz." },
+    { kind = "paragraph", text = "Die Relation ⇒ gilt." },
+    { kind = "paragraph", text = "Der Operator ⇔ bindet am schwächsten." },
+    { kind = "paragraph", text = "Also A ⇒ B." },
+]
+expected = [
+    "Hier sei ⇒ der Abschluss.",
+    "Sei ⇐ die Umkehrung.",
+    "Er bezeichnet ⇒ den Abschluss.",
+    "Wir bezeichnen ⇔ als Äquivalenz.",
+    "Die Relation ⇒ gilt.",
+    "Der Operator ⇔ bindet am schwächsten.",
+    "Also A daraus folgt B.",
+]
+
+[[case]]
+id = "de-a-number-at-a-line-end-never-joins-the-next-lines-number"
+audit = 0
+issue = 1879
+goal = "A number at the end of a line or a block never joins the next line's number into one: '1–1' then '1125 m^{-3}' is '1 bis 1' then '1125 pro Kubikmeter', a count before 'pro' on a second run too (not '11 hundert 25 pro Kubikmeter')."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "1–1\n1125 m^{-3}" },
+    { kind = "paragraph", text = "1–1" },
+    { kind = "paragraph", text = "1125 m^{-3}" },
+    { kind = "paragraph", text = "Es gab 1500 pro Jahr und seit 1125 s^{-1} mehr." },
+]
+expected = [
+    "1 bis 1 1125 pro Kubikmeter",
+    "1 bis 1",
+    "1125 pro Kubikmeter",
+    "Es gab 1500 pro Jahr und seit 1125 pro Sekunde mehr.",
+]
+
+[[case]]
+id = "de-footnote-mark-inside-a-ki-interval"
+audit = 0
+issue = 1493
+goal = "A footnote mark inside a confidence interval's bracket is a mark wherever it stands, after a bound, after the separator or before the closing bracket: 'KI [1¹; 2]' reads 'Konfidenzintervall 1 bis 2' and its note is introduced after the sentence, on both runs (D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Groß (95 % KI [1", { sup = "1" }, "; 2]). Es hielt."] },
+    { kind = "footnote", text = "1 Eine erste Anmerkung.", label = "1" },
+    { kind = "paragraph", runs = ["Groß (95 % KI [1; 2", { sup = "2" }, "]). Es hielt."] },
+    { kind = "footnote", text = "2 Eine zweite Anmerkung.", label = "2" },
+    { kind = "paragraph", runs = ["Groß (95 % KI [1;", { sup = "3" }, " 2]). Es hielt."] },
+    { kind = "footnote", text = "3 Eine dritte Anmerkung.", label = "3" },
+    { kind = "paragraph", runs = ["Groß (95 % KI [1,2", { sup = "4" }, "; 3,4]). Es hielt."] },
+    { kind = "footnote", text = "4 Eine vierte Anmerkung.", label = "4" },
+]
+expected = [
+    "Groß (95 Prozent Konfidenzintervall 1 bis 2).",
+    "Fußnote 1. Eine erste Anmerkung.",
+    "Es hielt.",
+    "Groß (95 Prozent Konfidenzintervall 1 bis 2).",
+    "Fußnote 2. Eine zweite Anmerkung.",
+    "Es hielt.",
+    "Groß (95 Prozent Konfidenzintervall 1 bis 2).",
+    "Fußnote 3. Eine dritte Anmerkung.",
+    "Es hielt.",
+    "Groß (95 Prozent Konfidenzintervall 1 Komma 2 bis 3 Komma 4).",
+    "Fußnote 4. Eine vierte Anmerkung.",
+    "Es hielt.",
+]
+
+[[case]]
+id = "de-footnote-mark-after-a-citation-before-a-link-only-sentence"
+audit = 0
+issue = 1493
+goal = "A mark after a citation's full stop keeps no piece of the link-only sentence after it: 'Fertig. (Müller, 2019).¹ https://example.org/a. Dann.' reads 'Fertig. Dann.' with the note introduced, as without the mark, on both runs (#1492, D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Fertig. (Müller, 2019).", { sup = "1" }, " https://example.org/a. Dann."] },
+    { kind = "footnote", text = "1 Eine Anmerkung.", label = "1" },
+    { kind = "paragraph", text = "Fertig. (Müller, 2019). https://example.org/a. Dann." },
+]
+expected = [
+    "Fertig. Dann.",
+    "Fußnote 1. Eine Anmerkung.",
+    "Fertig. Dann.",
+]
+
+[[case]]
+id = "de-citation-after-a-link-read-with-links-off"
+audit = 0
+issue = 1493
+goal = "With the Links category off a link is read, so a citation after it is an aside in a sentence that goes on: it goes without the sentence's full stop, with or without a footnote mark: 'Siehe https://example.org/a [3]. Dann mehr.' reads 'Siehe https://example.org/a. Dann mehr.' on both runs (D-577)."
+language = "de"
+switched_off = ["links"]
+blocks = [
+    { kind = "paragraph", text = "Siehe https://example.org/a [3]. Dann mehr." },
+    { kind = "paragraph", runs = ["Siehe https://example.org/a [3].", { sup = "1" }, " Dann mehr."] },
+    { kind = "footnote", text = "1 Eine erste Anmerkung.", label = "1" },
+    { kind = "paragraph", runs = ["Siehe", { sup = "2" }, " https://example.org/a [3]. Dann mehr."] },
+    { kind = "footnote", text = "2 Eine zweite Anmerkung.", label = "2" },
+    { kind = "paragraph", text = "Online: https://example.org/a (Müller, 2019). Dann mehr." },
+    { kind = "paragraph", text = "Siehe https://example.org/a (Müller, 2019). Dann mehr." },
+]
+expected = [
+    "Siehe https://example.org/a. Dann mehr.",
+    "Siehe https://example.org/a.",
+    "Fußnote 1. Eine erste Anmerkung.",
+    "Dann mehr.",
+    "Siehe https://example.org/a.",
+    "Fußnote 2. Eine zweite Anmerkung.",
+    "Dann mehr.",
+    "Online: https://example.org/a. Dann mehr.",
+    "Siehe https://example.org/a. Dann mehr.",
+]
+
+[[case]]
+id = "de-citation-after-a-labelled-link"
+audit = 0
+issue = 1493
+goal = "A citation after a link whose label the links step removes ('Online:', 'Code:') ends a sentence of nothing but the link: the citation takes the sentence's full stop, so no stray '.' is left: 'Online: https://example.org/a (Müller, 2019). Dann mehr.' reads 'Dann mehr.' (D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Online: https://example.org/a (Müller, 2019). Dann mehr." },
+    { kind = "paragraph", text = "Code: https://example.org/a [3]. Dann mehr." },
+]
+expected = [
+    "Dann mehr.",
+    "Dann mehr.",
+]
+
+[[case]]
+id = "de-citation-before-a-link-at-a-block-end"
+audit = 0
+issue = 1493
+goal = "A citation that starts a sentence holding nothing but it and a link is no subject: 'Fertig. (Müller, 2019) https://example.org/a' reads 'Fertig.', with no name of the citation left (D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Fertig. (Müller, 2019) https://example.org/a" },
+    { kind = "paragraph", text = "Fertig. (Müller, 2019) https://example.org/a. Dann." },
+]
+expected = [
+    "Fertig.",
+    "Fertig. Dann.",
+]
+
+# ---- #1890 a German ordinal with a thousands point after a date without its year -------------
+
+[[case]]
+id = "de-numbers-a-thousands-ordinal-after-a-date-without-its-year"
+audit = 0
+issue = 1890
+goal = "Eine Ordnungszahl mit Tausenderpunkt nach einem Datum ohne Jahr ist eine Ordnungszahl, auf beiden Läufen: '1.234. Mal' ist das 1234. Mal; das Datum davor wird dann gelesen, wo ein Wort davor es zum Datum macht ('am 3.4.'), wie ein zweiter Lauf es vor dem gelesenen Wort tut, sonst bleibt es wie gedruckt; eine Ordnungszahl, die nicht gelesen wird, bleibt eine gesperrte Anzahl und das Datum wie gedruckt (#1890)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es war am 3.4. 1.234. Mal so." },
+    { kind = "paragraph", text = "Es war 3.4. 1.234. Mal so." },
+    { kind = "paragraph", text = "Vom 3.4.2019-5.4. 1.234. Mal so." },
+    { kind = "paragraph", text = "Es kam am 3.4. 1.234. Besucher." },
+    { kind = "paragraph", text = "Es war am 3.4. 1.234 Mal so." },
+    { kind = "paragraph", text = "Es war am 3.4. 3. Mai so." },
+]
+expected = [
+    "Es war am dritten April tausendzweihundertvierunddreißigstes Mal so.",
+    "Es war 3.4. tausendzweihundertvierunddreißigstes Mal so.",
+    "Vom dritten April 2019 bis fünften April tausendzweihundertvierunddreißigstes Mal so.",
+    "Es kam am 3.4. 1 234. Besucher.",
+    "Es war am 3.4. 1234 Mal so.",
+    "Es war am 3.4. 3. Mai so.",
+]
+
+# ---- #1892 a German count before a unit symbol the units step leaves as printed -------------
+
+[[case]]
+id = "de-numbers-a-count-before-a-unit-symbol-left-as-printed"
+audit = 0
+issue = 1892
+goal = "Eine Zahl von 1100 bis 1999 direkt vor einem Einheitenzeichen bleibt eine Anzahl wie gedruckt, auf beiden Läufen, auch wo der Einheitenschritt das Zeichen nicht liest ('1234 t', '1234 a', '1234 kB'): '5 m^2 und 1234 t' ist '5 Quadratmeter und 1234 t', nicht '12 hundert 34 t' auf einem zweiten Lauf; vor einem Wort bleibt das Jahr ('1234 tat')."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es waren 5 m^2 und 1234 t." },
+    { kind = "paragraph", text = "m^2 t 1234 t" },
+    { kind = "paragraph", text = "Es wog 1234 t, seit 1234 t mehr." },
+    { kind = "paragraph", text = "Die Halbwertszeit ist 1234 a und die Datei 1234 kB groß." },
+    { kind = "paragraph", text = "Es waren 5 m^2 und 1234 kg." },
+    { kind = "paragraph", text = "Erst 1234 tat er es." },
+]
+expected = [
+    "Es waren 5 Quadratmeter und 1234 t.",
+    "m Quadrat t 1234 t",
+    "Es wog 1234 t, seit 1234 t mehr.",
+    "Die Halbwertszeit ist 1234 a und die Datei 1234 kB groß.",
+    "Es waren 5 Quadratmeter und 1234 Kilogramm.",
+    "Erst 12 hundert 34 tat er es.",
+]
+
+[[case]]
+id = "de-footnote-mark-before-a-removed-link-and-an-author-year-citation"
+audit = 0
+issue = 1492
+goal = "Ein Fußnotenzeichen ändert nie, was als Satz nur aus Links zählt: 'Siehe¹ auch https://… (Jones, 2020).' geht ganz, wie ohne das Zeichen, und die Anmerkung folgt nach dem Absatz, auf beiden Läufen (#1492; der deutsche Zwilling der zweiten Zeile des englischen Falls)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Siehe", { sup = "1" }, " auch https://example.org/a (Jones, 2020). Dann mehr."] },
+    { kind = "footnote", text = "1 Eine Anmerkung.", label = "1" },
+    { kind = "paragraph", runs = ["Siehe auch https://example.org/a (Jones, 2020). Dann mehr."] },
+]
+expected = ["Dann mehr.", "Fußnote 1. Eine Anmerkung.", "Dann mehr."]

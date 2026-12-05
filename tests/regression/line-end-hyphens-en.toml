@@ -573,3 +573,10 @@ before = "side-"
 after = "jump,"
 rule_gives = "join"
 why = "a compound the paper prints only here; TeX's American patterns allow a break in 'sidejump' after 'side', so their veto (#1870) does not keep it"
+
+[[miss]]
+paper = "joss2021-waskom-seaborn"
+before = "passed-"
+after = "through"
+rule_gives = "join"
+why = "a compound the paper prints only here; TeX's American patterns allow no break in 'passedthrough' after 'passed', but the paper has only 5 joins its spelling settles, too few for their veto (#1888)"

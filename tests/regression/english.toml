@@ -1408,7 +1408,7 @@ expected = ["It was shown before.1 Then more.", "It holds in rats.² Then more."
 id = "superscript-numbers-that-are-no-citations-stay"
 audit = 0
 issue = 100
-goal = "In a document that cites its numbered reference list by superscript, a superscript that does not stand where a footnote mark could is read as before: an exponent after a number or a unit symbol ('10²', 'm²', '5 cm³', '100 deg²', '5 Mpc³', '5 km' and a raised 2), after a unit's name in full ('5 metres²', '3 seconds³', a raised 2 after 'metres'), after a maths function or a spelled-out Greek letter ('log² n', 'sin² x', 'cos' and a raised 2, 'tanh' and a raised 2, 'chi²'), after a variable or a closing bracket ('x²', 'N' and a raised 3, 'mc' and a raised 2, '(a+b)²'), before a maths sign or glued to a letter after it, an isotope or a charge ('¹⁴C', 'Ca²⁺'), an ordinal ('1ˢᵗ'), and one at a block's start or after an opening bracket; the citation '¹⁻¹⁴' goes (#100)."
+goal = "In a document that cites its numbered reference list by superscript, a superscript that does not stand where a footnote mark could is read as before: an exponent after a number or a unit symbol ('10²', 'm²', '5 cm³', '100 deg²', '5 Mpc³', '5 km' and a raised 2), after a unit's name in full ('5 metres²', '3 seconds³', a raised 2 after 'metres'), after a maths function or a spelled-out Greek letter ('log² n', 'sin² x', 'cos' and a raised 2, 'tanh' and a raised 2, 'chi²'), after a variable or a closing bracket ('x²', 'N' and a raised 3, 'mc' and a raised 2, '(a+b)²'), before a maths sign or glued to a letter after it, an isotope or a charge ('¹⁴C', 'Ca²⁺'), an ordinal ('1ˢᵗ'), and one at a block's start or after an opening bracket; the citations '¹⁻¹⁴', '¹' and '²' go, three places that open the gate (#100, #1506)."
 blocks = [
     { kind = "paragraph", text = "The area is 10² m² or 5 cm³, and x² and (a+b)² grow; it spans 100 deg² and 5 Mpc³." },
     { kind = "paragraph", text = "The ¹⁴C and Ca²⁺ levels rose on the 1ˢᵗ day." },
@@ -1419,7 +1419,7 @@ blocks = [
     { kind = "paragraph", runs = ["It holds for cos", { sup = "2" }, " θ and for tanh", { sup = "2" }, " x."] },
     { kind = "paragraph", text = "It spans 5 metres² or 3 seconds³ and 2 m per sec² here." },
     { kind = "paragraph", runs = ["It spans 5 metres", { sup = "2" }, " here."] },
-    { kind = "paragraph", text = "Noise matters.¹⁻¹⁴ Then more." },
+    { kind = "paragraph", text = "Noise matters.¹⁻¹⁴ Then more.¹ Again.²" },
     { kind = "heading", text = "References" },
     { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
     { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
@@ -1447,7 +1447,7 @@ expected = [
     "It holds for cos2 θ and for tanh2 x.",
     "It spans 5 metres² or 3 seconds³ and 2 metres per sec² here.",
     "It spans 5 metres2 here.",
-    "Noise matters. Then more.",
+    "Noise matters. Then more. Again.",
 ]
 
 [[case]]
@@ -1486,9 +1486,9 @@ expected = [
 id = "superscript-citations-read-where-the-document-cites-by-superscript"
 audit = 0
 issue = 100
-goal = "A document whose superscripts name at least half of its numbered list's entries cites by superscript: there they go, while exponents after a maths function or a unit's name stay ('log² n', 'sin² x', '5 metres²'; decided by the lead session, 1 Dec 2026, #100)."
+goal = "A document whose superscripts stand in three places or more and name at least half of its numbered list's entries cites by superscript: there they go, while exponents after a maths function or a unit's name stay ('log² n', 'sin² x', '5 metres²'; decided by the lead session, 1 Dec 2026, #100, #1506)."
 blocks = [
-    { kind = "paragraph", text = "Noise affects sleep.¹ It lasts for years.²⁻⁴ It grows as n log² n, sin² x and 5 metres²." },
+    { kind = "paragraph", text = "Noise affects sleep.¹ It lasts for years.²⁻⁴ It was seen again.³ It grows as n log² n, sin² x and 5 metres²." },
     { kind = "heading", text = "References" },
     { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
     { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
@@ -1496,7 +1496,7 @@ blocks = [
     { kind = "paragraph", text = "4. Loe, L. A fourth study. J. Examples 4, 30–39 (2023)." },
 ]
 sections = [{ title = "References", level = 1, start = 1, end = 6 }]
-expected = ["Noise affects sleep. It lasts for years. It grows as n log² n, sin² x and 5 metres²."]
+expected = ["Noise affects sleep. It lasts for years. It was seen again. It grows as n log² n, sin² x and 5 metres²."]
 
 [[case]]
 id = "superscript-citations-keep-the-white-space-between-words"
@@ -1538,13 +1538,13 @@ expected = [
 id = "superscript-citations-affiliation-marks-stay-with-their-step"
 audit = 0
 issue = 100
-goal = "The affiliation marks of the title block stay with their step, which removes them, while a superscript citation in the text goes (#93, #100)."
+goal = "The affiliation marks of the title block stay with their step, which removes them, while the superscript citations in the text go (#93, #100; three of them, the gate's floor, #1506)."
 blocks = [
     { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, " and Ann Lee", { sup = "2" }] },
     { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab, Example University"] },
     { kind = "paragraph", runs = [{ sup = "2" }, "Data Institute"] },
     { kind = "heading", text = "1 Introduction" },
-    { kind = "paragraph", runs = ["Noise affects sleep.", { sup = "1" }, " Then more."] },
+    { kind = "paragraph", runs = ["Noise affects sleep.", { sup = "1" }, " It rose.", { sup = "2" }, " Then more", { sup = "1" }, "."] },
     { kind = "heading", text = "References" },
     { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
     { kind = "paragraph", text = "2. Roe, R. A second study. J. Examples 2, 10–19 (2021)." },
@@ -1558,21 +1558,21 @@ expected = [
     "AI Lab, Example University",
     "Data Institute",
     "1 Introduction",
-    "Noise affects sleep. Then more.",
+    "Noise affects sleep. It rose. Then more.",
 ]
 
 [[case]]
 id = "superscript-citations-with-footnotes-off-marks-are-read"
 audit = 0
 issue = 100
-goal = "With the Footnotes category off, affiliation marks and a footnote mark are read as printed, as before (D-595), though the numbered list holds their numbers; a superscript citation in the text still goes (#100)."
+goal = "With the Footnotes category off, affiliation marks and a footnote mark are read as printed, as before (D-595), though the numbered list holds their numbers; the superscript citations in the text still go (#100; three of them, the gate's floor, #1506)."
 switched_off = ["footnotes"]
 blocks = [
     { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, " and Ann Lee", { sup = "2" }] },
     { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab, Example University"] },
     { kind = "paragraph", runs = [{ sup = "2" }, "Data Institute"] },
     { kind = "heading", text = "1 Introduction" },
-    { kind = "paragraph", runs = ["Noise affects sleep.", { sup = "1" }, " It rose.", { sup = "2" }, " The scale has eight items", { sup = "3" }, " in all."] },
+    { kind = "paragraph", runs = ["Noise affects sleep.", { sup = "1" }, " It rose.", { sup = "2" }, " It held.", { sup = "1" }, " The scale has eight items", { sup = "3" }, " in all."] },
     { kind = "footnote", text = "3 Translated from the German original.", label = "3" },
     { kind = "heading", text = "References" },
     { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
@@ -1588,7 +1588,7 @@ expected = [
     "1AI Lab, Example University",
     "2Data Institute",
     "1 Introduction",
-    "Noise affects sleep. It rose. The scale has eight items3 in all.",
+    "Noise affects sleep. It rose. It held. The scale has eight items3 in all.",
     "3 Translated from the German original.",
 ]
 
@@ -1612,20 +1612,104 @@ expected = ["It was shown before.1 Then more.", "It holds in rats.² Then more."
 id = "superscript-citations-in-a-kept-reference-list-stay"
 audit = 0
 issue = 100
-goal = "With the reference list kept, a superscript inside the list is read as before; one in the text still goes (#100)."
+goal = "With the reference list kept, a superscript inside the list is read as before; the ones in the text still go (#100; three of them, the gate's floor, #1506)."
 switched_off = ["references"]
 blocks = [
-    { kind = "paragraph", runs = ["It was shown before.", { sup = "1" }, " Then more."] },
+    { kind = "paragraph", runs = ["It was shown before.", { sup = "1" }, " It rose.", { sup = "2" }, " Then more.", { sup = "1" }] },
     { kind = "heading", text = "References" },
     { kind = "paragraph", text = "1. Doe, J. The first study.² J. Examples 1, 1–9 (2020)." },
     { kind = "paragraph", runs = ["2. Roe, R. The second study", { sup = "1" }, ". J. Examples 2, 10–19 (2021)."] },
 ]
 sections = [{ title = "References", level = 1, start = 1, end = 4 }]
 expected = [
-    "It was shown before. Then more.",
+    "It was shown before. It rose. Then more.",
     "References",
     "1. Doe, J. The first study.² J. Examples 1, 1 to 9 (2020).",
     "2. Roe, R. The second study1. J. Examples 2, 10 to 19 (2021).",
+]
+
+[[case]]
+id = "superscript-citations-read-where-the-text-cites-by-bracket-number"
+audit = 0
+issue = 1506
+goal = "A paper cites one way: where the running text cites the numbered list by bracket number ('[1]'), a short list's exponents after words ('area²', 'volume³', 'mass¹') are read as printed, though they stand in three places and name the whole list (ruled 5 Dec 2026, #1506)."
+blocks = [
+    { kind = "paragraph", text = "The area² rose, the volume³ fell and the mass¹ held [1]." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Doe, J. A second study. J. Examples 2, 1–9 (2020)." },
+    { kind = "paragraph", text = "3. Doe, J. A third study. J. Examples 3, 1–9 (2020)." },
+]
+sections = [{ title = "References", level = 1, start = 1, end = 5 }]
+expected = ["The area² rose, the volume³ fell and the mass¹ held."]
+
+[[case]]
+id = "superscript-note-marks-read-where-the-text-cites-by-bracket-number"
+audit = 0
+issue = 1506
+goal = "Endnote marks the footnotes step does not pair ('sleep.¹', 'mood.²', a notes section printed as numbered paragraphs) no longer open the gate for an exponent ('rate³') in a paper that cites its numbered list as '[5]': every superscript is read as printed (ruled 5 Dec 2026, #1506)."
+blocks = [
+    { kind = "paragraph", text = "Noise disturbs sleep.¹ It lowers mood.² It raises the heart rate³ as shown [5]." },
+    { kind = "heading", text = "Notes" },
+    { kind = "paragraph", text = "1 Measured at night." },
+    { kind = "paragraph", text = "2 Reported by the participants." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Doe, J. A second study. J. Examples 2, 1–9 (2020)." },
+    { kind = "paragraph", text = "3. Doe, J. A third study. J. Examples 3, 1–9 (2020)." },
+    { kind = "paragraph", text = "4. Doe, J. A fourth study. J. Examples 4, 1–9 (2020)." },
+    { kind = "paragraph", text = "5. Doe, J. A fifth study. J. Examples 5, 1–9 (2020)." },
+    { kind = "paragraph", text = "6. Doe, J. A sixth study. J. Examples 6, 1–9 (2020)." },
+]
+sections = [
+    { title = "Notes", level = 1, start = 1, end = 4 },
+    { title = "References", level = 1, start = 4, end = 11 },
+]
+expected = [
+    "Noise disturbs sleep.¹ It lowers mood.² It raises the heart rate³ as shown.",
+    "Notes",
+    "1 Measured at night.",
+    "2 Reported by the participants.",
+]
+
+[[case]]
+id = "superscript-citations-in-fewer-than-three-places-are-read"
+audit = 0
+issue = 1506
+goal = "Superscripts must stand in at least three places to open the gate: one range naming the whole list ('¹⁻⁵') is one place, and with an exponent after a word ('lux²') two; both are read as printed (ruled 5 Dec 2026, #1506)."
+blocks = [
+    { kind = "paragraph", text = "Prior work.¹⁻⁵ Then more." },
+    { kind = "paragraph", text = "The light in lux² grew." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Doe, J. A second study. J. Examples 2, 1–9 (2020)." },
+    { kind = "paragraph", text = "3. Doe, J. A third study. J. Examples 3, 1–9 (2020)." },
+    { kind = "paragraph", text = "4. Doe, J. A fourth study. J. Examples 4, 1–9 (2020)." },
+    { kind = "paragraph", text = "5. Doe, J. A fifth study. J. Examples 5, 1–9 (2020)." },
+]
+sections = [{ title = "References", level = 1, start = 2, end = 8 }]
+expected = ["Prior work.¹⁻⁵ Then more.", "The light in lux² grew."]
+
+[[case]]
+id = "superscript-citations-with-only-a-space-between-them-are-one-list"
+audit = 0
+issue = 1506
+goal = "Superscripts with only a space between them are one list, all or nothing: 'before¹ ²' and a raised '1', a space and a raised '2' go whole, 'then¹ ⁵' against a list of four is read as printed (ruled 5 Dec 2026, #1506)."
+blocks = [
+    { kind = "paragraph", text = "It was shown before¹ ² and more. It held.³ Then.⁴" },
+    { kind = "paragraph", runs = ["It was shown again", { sup = "1" }, " ", { sup = "2" }, " here."] },
+    { kind = "paragraph", text = "It was seen then¹ ⁵ in mice." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Doe, J. A second study. J. Examples 2, 1–9 (2020)." },
+    { kind = "paragraph", text = "3. Doe, J. A third study. J. Examples 3, 1–9 (2020)." },
+    { kind = "paragraph", text = "4. Doe, J. A fourth study. J. Examples 4, 1–9 (2020)." },
+]
+sections = [{ title = "References", level = 1, start = 3, end = 8 }]
+expected = [
+    "It was shown before and more. It held. Then.",
+    "It was shown again here.",
+    "It was seen then¹ ⁵ in mice.",
 ]
 
 [[case]]
@@ -2712,7 +2796,7 @@ expected = [
 id = "footnote-mark-before-a-removed-link-and-a-citation"
 audit = 0
 issue = 341
-goal = "A mark before a link the links step removes loses no full stop or comma: the citations step asks whether only links stand around a citation of the text as the links step reads it, with the mark, which keeps 'See¹' as a sentence of its own. The citation is judged without the mark, so after 'See' it is read, as 'See [3].' is (#341)."
+goal = "A mark never changes what counts as a sentence of nothing but links: the links step reads past the marks, as the citations step does, so each row reads as the same text without the mark, and the note is introduced after the block, the sentence that held its mark gone (#1492, replacing the 'See reference 3.' of #341)."
 blocks = [
     { kind = "paragraph", runs = ["See", { sup = "1" }, " https://example.org/a [3]. Then more."] },
     { kind = "footnote", text = "1 A first note.", label = "1" },
@@ -2724,16 +2808,13 @@ blocks = [
     { kind = "footnote", text = "4 A fourth note.", label = "4" },
 ]
 expected = [
-    "See reference 3.",
+    "Then more.",
     "Footnote 1. A first note.",
     "Then more.",
-    "See also.",
     "Footnote 2. A second note.",
     "Then more.",
-    "Available online.",
     "Footnote 3. A third note.",
-    "Then more.",
-    "See reference 3, which helps.",
+    "which helps.",
     "Footnote 4. A fourth note.",
 ]
 
@@ -4221,7 +4302,7 @@ expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2", "Example St
 id = "affiliation-numbers-not-a-number-in-a-title-block-sentence"
 audit = 0
 issue = 431
-goal = "A number in a title-block sentence is read, after the affiliations and right after the author line alike."
+goal = "A number in a title-block sentence is read, after the affiliations and right after the author line alike; one of the marks' numbers before a capitalised word there ('and 1 Panel') reads the list as printed too (#1501)."
 blocks = [
     { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
     { kind = "paragraph", text = "1 Example University 2 Example Institute" },
@@ -4229,7 +4310,114 @@ blocks = [
     { kind = "paragraph", runs = ["Bo Kim", { sup = "1" }] },
     { kind = "paragraph", text = "1 participant listened." },
 ]
-expected = ["Jane Roe, Ann Lee", "Example University Example Institute", "We asked 2 participants and 1 Panel.", "Bo Kim", "1 participant listened."]
+expected = ["Jane Roe, Ann Lee", "1 Example University 2 Example Institute", "We asked 2 participants and 1 Panel.", "Bo Kim", "1 participant listened."]
+
+# After the list, any later number of the marks standing before a capitalised word cancels
+# the list, whatever comes before it, so every number is read as printed; only a date's day
+# before a month and a day or year ("2 March 2020") does not (#1501).
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-full-stop"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a full stop, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street, Example City. 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street, Example City. 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-postcode"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a postcode, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street, Stanford, CA 94305 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street, Stanford, CA 94305 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-bracket"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a closing bracket, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street (Example State) 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street (Example State) 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-dash"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a dash, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street – 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street – 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-colon"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a colon, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street" },
+    { kind = "paragraph", text = "Also at: 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street", "Also at: 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-lower-case-word"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a lower-case word, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street, city centre 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street, city centre 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-before-a-month-like-word"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number before a month's name that opens no date ('2 March Institute'), leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street" },
+    { kind = "paragraph", text = "2 March Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street", "2 March Institute"]
+
+[[case]]
+id = "affiliation-numbers-a-date-after-the-list"
+audit = 0
+issue = 1501
+goal = "A date whose day is one of the marks' numbers ('2 March 2020', '1 Mar. 2021') after the list leaves the list unread: a day before a month and a day or year is no affiliation number."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University 2 Example Institute" },
+    { kind = "paragraph", text = "Received 2 March 2020; accepted 1 Mar. 2021" },
+]
+expected = ["Jane Roe, Ann Lee", "Example University Example Institute", "Received 2 March 2020; accepted 1 Mar. 2021"]
+
+[[case]]
+id = "affiliation-numbers-a-title-block-sentence-whose-numbers-stand-before-lower-case-words"
+audit = 0
+issue = 1501
+goal = "A title-block sentence whose marks' numbers stand before lower-case words is read as printed and leaves the list unread."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University 2 Example Institute" },
+    { kind = "paragraph", text = "We asked 2 participants and 1 panel." },
+]
+expected = ["Jane Roe, Ann Lee", "Example University Example Institute", "We asked 2 participants and 1 panel."]
 
 # Figure and table notices name the figure by its caption label as the caption reads it, on
 # both runs (#374, D-707): a range, a fraction, a power or a multiplier in the label is read
@@ -7388,13 +7576,15 @@ expected = [
 id = "line-end-hyphen-the-american-patterns-allow-no-break-for-is-kept"
 audit = 0
 issue = 1870
-goal = "In a document set with TeX's American hyphenation patterns (its own spelling joins split words where the patterns allow a break), a hyphen at a line end that no earlier rule decides is kept where the patterns allow no break in the joined word: 'burn-' and 'in' is 'burn-in', 'wo-' and 'men' is 'wo-men', still a count after a number, 'follow-' and 'up' is 'follow-up' (ADR 0003, #1336, #1870)."
+goal = "In a document set with TeX's American hyphenation patterns (its own spelling joins split words where the patterns allow a break), a hyphen at a line end that no earlier rule decides is kept where the patterns allow no break in the joined word: 'burn-' and 'in' is 'burn-in', 'wo-' and 'men' is 'wo-men', still a count after a number, 'follow-' and 'up' is 'follow-up' (ADR 0003, #1336, #1870). The document shows this with at least 20 such joins, 95 in 100 of them on a break of the patterns (#1888)."
 blocks = [
     { kind = "paragraph", text = "The information, language, different research and understanding: infor-\nmation, lan-\nguage, dif-\nferent, re-\nsearch, un-\nderstanding." },
+    { kind = "paragraph", text = "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis, frequency and calculation: com-\nputer, sys-\ntem, contri-\nbution, exam-\nple, impor-\ntant, sig-\nnificant, partic-\nular, distri-\nbution, exper-\niment, represen-\ntation, struc-\nture, perfor-\nmance, analy-\nsis, fre-\nquency and calcu-\nlation." },
     { kind = "paragraph", text = "After a burn-\nin period, 1234 wo-\nmen and a follow-\nup study came." },
 ]
 expected = [
     "The information, language, different research and understanding: information, language, different, research, understanding.",
+    "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis, frequency and calculation: computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis, frequency and calculation.",
     "After a burn-in period, 1,234 wo-men and a follow-up study came.",
 ]
 
@@ -7450,4 +7640,306 @@ blocks = [
 expected = [
     "It holds here.",
     "It holds here.",
+]
+
+[[case]]
+id = "units-no-x-after-the-number-of-a-source"
+audit = 0
+issue = 1884
+goal = "An 'x' after the number of a source, as the citations step reads a numeric citation ('reference 1', a list or a range of references, and a printed 'reference 3'), is no 'times', so both runs read 'Reference 1 x2': on the first run the bracket stood between the number and the x (#1884, ruling of 5 Dec 2026; the units step's rule of #405). A number after the source's is a quantity, and its 'x' still reads 'times'."
+blocks = [
+    { kind = "paragraph", text = "[1] x2" },
+    { kind = "paragraph", text = "[1] x2 here." },
+    { kind = "paragraph", text = "As in [1, 2] x2 and [1-3] x 2 here." },
+    { kind = "paragraph", text = "In reference 3 x2 here." },
+    { kind = "paragraph", text = "In reference 3 (Smith, 2019) x 2 here." },
+    { kind = "paragraph", text = "In [1] 5x faster and [1] 5 x 2 here." },
+]
+expected = [
+    "Reference 1 x2",
+    "Reference 1 x2 here.",
+    "As in references 1 and 2 x2 and references 1 to 3 x 2 here.",
+    "In reference 3 x2 here.",
+    "In reference 3 x 2 here.",
+    "In reference 1 5 times faster and reference 1 5 times 2 here.",
+]
+
+[[case]]
+id = "citation-separator-hanging-between-two-removals"
+audit = 0
+issue = 1508
+goal = "A separator left between two removed citations goes with them, as '((Smith, 2019), Lee)' reads '(Lee)': no '(, Lee)' or '(, 2017)'; after 'Data' the year left alone in brackets then goes as after a name, as 'Data ((Smith, 2019); 2017)' reads 'Data' (#1508)."
+blocks = [
+    { kind = "paragraph", text = "It holds ((Smith, 2019), [3] Lee) here." },
+    { kind = "paragraph", text = "It held ((Smith, 2019), (Lee, 2020); 2017) there." },
+    { kind = "paragraph", text = "Data ((Smith, 2019), (Lee, 2020); 2017)" },
+    { kind = "paragraph", text = "It holds ((Smith, 2019); (Lee, 2020), Kim) here." },
+]
+expected = [
+    "It holds (Lee) here.",
+    "It held (2017) there.",
+    "Data",
+    "It holds (Kim) here.",
+]
+
+[[case]]
+id = "citation-run-before-or-and-a-bracket-that-is-no-citation"
+audit = 0
+issue = 1508
+goal = "A run of numeric citations joined by 'or' to a bracket that is no citation ('[a]') is read whole, as before 'or Lee': no reference dropped ('See reference 1, or [a]' before #1508)."
+blocks = [{ kind = "paragraph", text = "See [1], [2] or [a] for it." }]
+expected = ["See references 1 and 2 or [a] for it."]
+
+[[case]]
+id = "citation-after-ibid-goes-with-the-citation-after-it"
+audit = 0
+issue = 1508
+goal = "An inner citation after 'ibid.' and the citation after it both go, as in '(ibid.; Scott 2020)' and '(Fig. 2; (Smith, 2019); Scott 2020)': 'Scott 2020' is not kept ('(ibid. Scott 2020)' before #1508)."
+blocks = [
+    { kind = "paragraph", text = "(ibid. (Smith, 2019); Scott 2020)" },
+    { kind = "paragraph", text = "(Fig. 2; (Smith, 2019); Scott 2020)" },
+]
+expected = ["(ibid.)", "(Figure 2)"]
+
+[[case]]
+id = "line-end-hyphen-a-document-with-19-joins-its-spelling-settles-takes-no-veto"
+audit = 0
+issue = 1888
+goal = "TeX's American patterns keep a hyphen only in a document with at least 20 joins its own spelling settles: with 19, all on a break of the patterns, 'burn-' and 'in' is joined as before, so a short document hyphenated by other software rarely switches the veto on by chance (ADR 0003, #1870, #1888)."
+blocks = [
+    { kind = "paragraph", text = "The information, language, different research and understanding: infor-\nmation, lan-\nguage, dif-\nferent, re-\nsearch, un-\nderstanding." },
+    { kind = "paragraph", text = "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency: com-\nputer, sys-\ntem, contri-\nbution, exam-\nple, impor-\ntant, sig-\nnificant, partic-\nular, distri-\nbution, exper-\niment, represen-\ntation, struc-\nture, perfor-\nmance, analy-\nsis and fre-\nquency." },
+    { kind = "paragraph", text = "After a burn-\nin period came." },
+]
+expected = [
+    "The information, language, different research and understanding: information, language, different, research, understanding.",
+    "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency: computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency.",
+    "After a burnin period came.",
+]
+
+[[case]]
+id = "implication-arrows-named-after-let-and-nouns-naming-them"
+audit = 0
+issue = 1411
+goal = "An arrow named in prose after 'let' or after a noun naming it ('relation', 'operator', as 'arrow' and 'symbol' do) is the symbol itself and stays as printed on both runs; an arrow between two operands still reads its logic reading ('let implies be the closure.' and 'the relation implies holds.' before #1411)."
+blocks = [
+    { kind = "paragraph", text = "let ⇒ be the closure." },
+    { kind = "paragraph", text = "Let ⇐ be its converse." },
+    { kind = "paragraph", text = "the relation ⇒ holds." },
+    { kind = "paragraph", text = "The operator ⇔ binds weakest." },
+    { kind = "paragraph", text = "The relations ⇒ and ⇔ differ." },
+    { kind = "paragraph", text = "So A ⇒ B." },
+]
+expected = [
+    "let ⇒ be the closure.",
+    "Let ⇐ be its converse.",
+    "the relation ⇒ holds.",
+    "The operator ⇔ binds weakest.",
+    "The relations ⇒ and ⇔ differ.",
+    "So A implies B.",
+]
+
+[[case]]
+id = "a-number-at-a-line-end-never-joins-the-next-lines-number"
+audit = 0
+issue = 1879
+goal = "A number at the end of a line or a block never joins the next line's number into one: '1–1' then '1125 m^{-3}' is '1 to 1' then '1,125 per cubic metre'."
+blocks = [
+    { kind = "paragraph", text = "1–1\n1125 m^{-3}" },
+    { kind = "paragraph", text = "1–1" },
+    { kind = "paragraph", text = "1125 m^{-3}" },
+]
+expected = [
+    "1 to 1 1,125 per cubic metre",
+    "1 to 1",
+    "1,125 per cubic metre",
+]
+
+[[case]]
+id = "minus-after-an-accent-stands-apart"
+audit = 0
+issue = 1395
+goal = "The 'minus' read for a minus sign glued after a spacing accent stands apart from what is before it, whether the characters step keeps the accent or drops it: '3˙−3' reads '3˙ minus 3' on both runs, not '3˙minus 3' and then '3ṁinus 3' (the accent joined to the m), and '5 m˙−3' reads '5 metres minus 3', not '5 metresminus 3'. A minus sign glued after a unit with no accent between is the units step's question and stays as printed ('5 m−3')."
+blocks = [
+    { kind = "paragraph", text = "3˙−3" },
+    { kind = "paragraph", text = "x˙−3" },
+    { kind = "paragraph", text = "R²˙−3" },
+    { kind = "paragraph", text = "5 m3˙−3" },
+    { kind = "paragraph", text = "3´−3" },
+    { kind = "paragraph", text = "5 m˙−3" },
+    { kind = "paragraph", text = "3˙− 3" },
+    { kind = "paragraph", text = "3˙‒3" },
+    { kind = "paragraph", text = "a ˙−3" },
+    { kind = "paragraph", text = "5 m−3" },
+]
+expected = [
+    "3˙ minus 3",
+    "x˙ minus 3",
+    "R squared˙ minus 3",
+    "5 cubic metres˙ minus 3",
+    "3´ minus 3",
+    "5 metres minus 3",
+    "3˙ minus 3",
+    "3˙ minus 3",
+    "a minus 3",
+    "5 metres−3",
+]
+
+[[case]]
+id = "footnote-mark-inside-a-ci-interval"
+audit = 0
+issue = 1493
+goal = "A footnote mark inside a confidence interval's bracket is a mark wherever it stands, after a bound, after the comma or before the closing bracket, so it is removed and never read as a raised number: 'CI [1¹, 2]' reads 'confidence interval 1 to 2' and its note is introduced after the sentence, on both runs (D-577)."
+blocks = [
+    { kind = "paragraph", runs = ["Large (95% CI [1", { sup = "1" }, ", 2]). It held."] },
+    { kind = "footnote", text = "1 A first note.", label = "1" },
+    { kind = "paragraph", runs = ["Large (95% CI [1, 2", { sup = "2" }, "]). It held."] },
+    { kind = "footnote", text = "2 A second note.", label = "2" },
+    { kind = "paragraph", runs = ["Large (95% CI [1,", { sup = "3" }, " 2]). It held."] },
+    { kind = "footnote", text = "3 A third note.", label = "3" },
+    { kind = "paragraph", runs = ["Large (95% CI [1.2", { sup = "4" }, ", 3.4]). It held."] },
+    { kind = "footnote", text = "4 A fourth note.", label = "4" },
+]
+expected = [
+    "Large (95% confidence interval 1 to 2).",
+    "Footnote 1. A first note.",
+    "It held.",
+    "Large (95% confidence interval 1 to 2).",
+    "Footnote 2. A second note.",
+    "It held.",
+    "Large (95% confidence interval 1 to 2).",
+    "Footnote 3. A third note.",
+    "It held.",
+    "Large (95% confidence interval 1.2 to 3.4).",
+    "Footnote 4. A fourth note.",
+    "It held.",
+]
+
+[[case]]
+id = "footnote-mark-after-a-citation-before-a-link-only-sentence"
+audit = 0
+issue = 1493
+goal = "A mark after a citation's full stop keeps no piece of the link-only sentence after it: 'Done. (Smith, 2019).¹ https://example.org/a. Then.' reads 'Done. Then.' with the note introduced, as without the mark, on both runs (#1492, D-577)."
+blocks = [
+    { kind = "paragraph", runs = ["Done. (Smith, 2019).", { sup = "1" }, " https://example.org/a. Then."] },
+    { kind = "footnote", text = "1 A note.", label = "1" },
+    { kind = "paragraph", text = "Done. (Smith, 2019). https://example.org/a. Then." },
+]
+expected = [
+    "Done. Then.",
+    "Footnote 1. A note.",
+    "Done. Then.",
+]
+
+[[case]]
+id = "citation-after-a-link-read-with-links-off"
+audit = 0
+issue = 1493
+goal = "With the Links category off a link is read, so a citation after it is an aside in a sentence that goes on: it goes without the sentence's full stop, with or without a footnote mark: 'See https://example.org/a [3]. Then more.' reads 'See https://example.org/a. Then more.' on both runs (D-577)."
+switched_off = ["links"]
+blocks = [
+    { kind = "paragraph", text = "See https://example.org/a [3]. Then more." },
+    { kind = "paragraph", runs = ["See https://example.org/a [3].", { sup = "1" }, " Then more."] },
+    { kind = "footnote", text = "1 A first note.", label = "1" },
+    { kind = "paragraph", runs = ["See", { sup = "2" }, " https://example.org/a [3]. Then more."] },
+    { kind = "footnote", text = "2 A second note.", label = "2" },
+    { kind = "paragraph", text = "Online: https://example.org/a (Smith, 2019). Then more." },
+    { kind = "paragraph", text = "See https://example.org/a (Smith, 2019). Then more." },
+]
+expected = [
+    "See https://example.org/a. Then more.",
+    "See https://example.org/a.",
+    "Footnote 1. A first note.",
+    "Then more.",
+    "See https://example.org/a.",
+    "Footnote 2. A second note.",
+    "Then more.",
+    "Online: https://example.org/a. Then more.",
+    "See https://example.org/a. Then more.",
+]
+
+[[case]]
+id = "citation-after-a-labelled-link"
+audit = 0
+issue = 1493
+goal = "A citation after a link whose label the links step removes ('Online:', 'Available online:') ends a sentence of nothing but the link: the citation takes the sentence's full stop, so no stray '.' is left: 'Online: https://example.org/a (Smith, 2019). Then more.' reads 'Then more.' (D-577)."
+blocks = [
+    { kind = "paragraph", text = "Online: https://example.org/a (Smith, 2019). Then more." },
+    { kind = "paragraph", text = "Available online: https://example.org/a [3]. Then more." },
+    { kind = "paragraph", text = "Code: https://example.org/a (Smith, 2019), then more." },
+]
+expected = [
+    "Then more.",
+    "Then more.",
+    "then more.",
+]
+
+[[case]]
+id = "citation-before-a-link-at-a-block-end"
+audit = 0
+issue = 1493
+goal = "A citation that starts a sentence holding nothing but it and a link is no subject: 'Done. (Smith, 2019) https://example.org/a' reads 'Done.', with no name of the citation left (D-577)."
+blocks = [
+    { kind = "paragraph", text = "Done. (Smith, 2019) https://example.org/a" },
+    { kind = "paragraph", text = "Done. (Smith, 2019) https://example.org/a. Then." },
+]
+expected = [
+    "Done.",
+    "Done. Then.",
+]
+
+[[case]]
+id = "hyphen-range-glued-to-a-page-abbreviation"
+audit = 0
+issue = 1883
+goal = "A hyphen range glued to 'p.' or 'pp.' is read 'to' on both runs, as the en dash one is ('pp.5–8', #1807) and as one glued to a listed abbreviation is ('Fig.5-8', #1839), and a comma list of ranges glued there is read whole, hyphens and en dashes alike ('pp.1-3,5–8' was read 'pp.1-3,5 to 8'). Glued to a longer word's full stop it stays as printed (#1807)."
+blocks = [
+    { kind = "paragraph", text = "See pp.5-8 and p.12-14 here." },
+    { kind = "paragraph", text = "See pp.1-3,5–8 here." },
+    { kind = "paragraph", text = "See pp.1-3,5-8 here." },
+    { kind = "paragraph", text = "So said Krupp.5-8 What matters is the street." },
+]
+expected = [
+    "See pp.5 to 8 and p.12 to 14 here.",
+    "See pp.1 to 3,5 to 8 here.",
+    "See pp.1 to 3,5 to 8 here.",
+    "So said Krupp.5-8 What matters is the street.",
+]
+
+[[case]]
+id = "slash-after-an-accent-dropped-after-a-word-read"
+audit = 0
+issue = 1390
+goal = "A slash after an accent the characters step drops only because another step reads what is before it as words (an X read as times) is judged from those words, as a second run judges it once the accent is gone: '00X¨/here' reads '00 times and here' on both runs, not '00 times /here' and then '00 times and here'. An X with no accent after it is read by no step and its slash stays ('00X/here'), as does an X after which the accent is dropped on the printed text alone ('00X´/here'), and a rate after a unit stays a rate ('5 m3´/day')."
+blocks = [
+    { kind = "paragraph", text = "00X¨/here" },
+    { kind = "paragraph", text = "a 3X¨/here" },
+    { kind = "paragraph", text = "00X/here" },
+    { kind = "paragraph", text = "00X´/here" },
+    { kind = "paragraph", text = "5 m3´/day" },
+]
+expected = [
+    "00 times and here",
+    "a 3 times and here",
+    "00X/here",
+    "00X/here",
+    "5 cubic metres/day",
+]
+
+[[case]]
+id = "a-comparison-before-a-link-the-links-step-removes"
+audit = 0
+issue = 1382
+goal = "A comparison sign read as words is not set aside because the links step, removing the link after it, takes the line break or space the reading touches: 'values < ⏎www.x.org/a and more' and 'values < www.x.org/a and more' read 'values less than and more' on both runs, as a second run reads them once the link is gone, not 'values < and more' on the first. A '<' before a number or a variable keeps its reading (#1382)."
+blocks = [
+    { kind = "paragraph", text = "values < \nwww.x.org/a and more" },
+    { kind = "paragraph", text = "values < www.x.org/a and more" },
+    { kind = "paragraph", text = "values < \n3 and more" },
+    { kind = "paragraph", text = "values < x and more" },
+]
+expected = [
+    "values less than and more",
+    "values less than and more",
+    "values less than 3 and more",
+    "values less than x and more",
 ]

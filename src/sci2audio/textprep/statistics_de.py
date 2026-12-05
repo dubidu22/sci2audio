@@ -71,12 +71,14 @@ DERIVES_DE = {"⇒": "ergibt", "∗⇒": "ergibt in mehreren Schritten"}
 # limit of the signal
 DERIVATION_DE = re.compile("ableitung", re.IGNORECASE)
 # ... unless the text names the arrow (#867): after a word that introduces a symbol ("wobei
-# ⇒", "Der Pfeil ⇒", "Wir schreiben ⇒") or before a verb that says what it stands for ("⇒
+# ⇒", "Wir schreiben ⇒", "Hier sei ⇒", "Er bezeichnet ⇒", #1411) or a noun naming it ("Der
+# Pfeil ⇒", "Die Relation ⇒ gilt", #1411) or before a verb that says what it stands for ("⇒
 # bezeichnet", "⇒ steht für"). Lowercase
 NAMED_BEFORE_DE = frozenset(
-    {"wobei", "wo", "hier", "schreiben", "schreibt", "schreibe", "pfeil", "pfeile", "pfeils",
-     "symbol", "symbole", "symbols", "zeichen", "mit", "verwenden", "verwendet", "benutzen",
-     "benutzt"}
+    {"wobei", "wo", "hier", "sei", "seien", "schreiben", "schreibt", "schreibe", "bezeichnet",
+     "bezeichnen", "bezeichne", "pfeil", "pfeile", "pfeils", "symbol", "symbole", "symbols",
+     "zeichen", "relation", "relationen", "operator", "operatoren", "operators", "mit",
+     "verwenden", "verwendet", "benutzen", "benutzt"}
 )  # fmt: skip
 # an article before the arrow makes it a noun only before a capital ("das ⇒ Symbol"); before
 # a lowercase word it is a pronoun ending a clause ("Es regnet, das ⇒ nasse Straßen.")

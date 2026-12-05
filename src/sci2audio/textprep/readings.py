@@ -559,6 +559,17 @@ _MARKS = (
     Read(Unread.BACK_LINKS),
 )
 _CLEAN_UP = Read(Unread.CLEAN_UP, regardless=True)
+# a mark inside a hidden run or on a dropped accent goes with it (#341)
+_CITATIONS_READ = (
+    Read(Unread.HIDDEN_RUNS),
+    Read(Unread.DROPPED_ACCENTS, apart=True),
+    Read(Unread.JOINED_ACCENTS, apart=True),
+    Read(Unread.FOOTNOTE_MARKS, apart=True),
+    Read(Unread.HIDDEN_RUNS),
+    Read(Unread.AFFILIATION_MARKS),
+    Read(Unread.SUPERSCRIPT_CITATIONS),
+    Read(Unread.BACK_LINKS),
+)
 
 # Each step's row reproduces the set it reads through before #1515 (#1516): where two rows
 # differ, or a row takes a kind regardless of the switches or in the job's whole tag, that is
@@ -574,7 +585,9 @@ _ROWS: dict[str, Row] = {
     # a bracket after a citation that goes, or with only citations after its short form, is
     # the bracket a second run sees ("(VPE)(Bos, 2011):", "(RNNGs; Dyer et al., 2016)", #1701)
     "acronyms": Row(reads=(*_MARKS, Read(Unread.CITATION_GUESS), _CLEAN_UP)),
-    "slashes": Row(reads=(*_MARKS, _CLEAN_UP)),
+    # a slash is judged past an accent dropped after a word another step reads, the accent
+    # judged with that reading (#1390)
+    "slashes": Row(reads=(*_MARKS, _CLEAN_UP), rules=(Read(Unread.DROPPED_ACCENTS),)),
     "units": Row(
         reads=(*_MARKS, _CLEAN_UP),
         # a citation between a word and "<" goes, so the sign compares the word (#1032); a
@@ -606,32 +619,16 @@ _ROWS: dict[str, Row] = {
         rules=(Read(Unread.LINKS, regardless=True),),
     ),
     "citations": Row(
-        # a mark inside a hidden run or on a dropped accent goes with it (#341)
-        reads=(
-            Read(Unread.HIDDEN_RUNS),
-            Read(Unread.DROPPED_ACCENTS, apart=True),
-            Read(Unread.JOINED_ACCENTS, apart=True),
-            Read(Unread.FOOTNOTE_MARKS, apart=True),
-            Read(Unread.HIDDEN_RUNS),
-            Read(Unread.AFFILIATION_MARKS),
-            Read(Unread.SUPERSCRIPT_CITATIONS),
-            Read(Unread.BACK_LINKS),
-        ),
-        # the links step reads the marks: where only links stand before a citation is judged
-        # with them (#341), and the links it removes are found there, the switch aside (#628)
-        sets={
-            "marked": (
-                Read(Unread.HIDDEN_RUNS),
-                Read(Unread.DROPPED_ACCENTS, apart=True),
-                Read(Unread.JOINED_ACCENTS, apart=True),
-                Read(Unread.LINKS, regardless=True, left_in=True),
-            )
-        },
+        reads=_CITATIONS_READ,
+        # the links the links step removes are found in the text this step reads, which
+        # reads past the marks as it does (#1492), the switch aside (#628)
+        sets={"links": (*_CITATIONS_READ, Read(Unread.LINKS, regardless=True, left_in=True))},
         # a bracket opens an interval as the statistics step reads it, through the clean-up
         # characters (#208)
         rules=(Read(Unread.LINKS, regardless=True), _CLEAN_UP),
     ),
-    "links": Row(reads=(Read(Unread.HIDDEN_RUNS),)),  # #434
+    # a mark never changes what counts as a sentence of nothing but links (#434, #1492)
+    "links": Row(reads=_MARKS),
     # its rules read the printed text; only where the German statistics step reads a sign
     # after a word split at a line end is asked through the clean-up characters
     "line-end-hyphens": Row(sets={"signs": (_CLEAN_UP,)}),

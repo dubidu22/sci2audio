@@ -19,7 +19,8 @@ reason quotes the printed text (in English, as every reason in the report).
   `_bare_year`, #1688), while a label, sign, colon, bracket or number before it leaves it as
   printed. Before a capitalised word, 1500 to 1999 may as well be a count: the step reports
   that as a doubt (`_year_or_count`, #1676). What stands around the number is read past a
-  citation or link removed next to it, as a second run reads it (#1744).
+  citation or link removed next to it, as a second run reads it (#1744). Before "pro" or "je"
+  it is a rate's count, never a year (#1879).
 - N-de-4: ranges read "bis".
 - N-de-5, N-de-6: ordinals and dates with the ending the word before asks for ("am 3. Mai" is
   "am dritten Mai", "12.03.2019" "zwölfter März 2019", "2019-03-12" the same).
@@ -50,7 +51,7 @@ from __future__ import annotations
 
 import calendar
 import re
-from collections.abc import Container, Mapping, Sequence
+from collections.abc import Container, Iterator, Mapping, Sequence
 from functools import cache
 
 from sci2audio.textprep.notation import (
@@ -264,9 +265,11 @@ def _is_year(
     seen, end = _run_end(text, end, removed)
     if word == _PRINT_RUN:
         return _PHRASE_END.match(seen, end) is not None
-    if _unit_follows(seen, end):
+    if _unit_follows(seen, end) or _UNREAD_UNIT.match(seen, end):
         return False  # "seit 1998 %": the units step's ("1998 Prozent", a capital after it)
     following = _NEXT_WORD.match(seen, end)
+    if following is not None and following["word"] in words_of("units", "de").per:
+        return False  # "seit 1125 m^{-3}" is "seit 1125 pro Kubikmeter" to a second run (#1879)
     # "seit 1998x" is "seit 1998 mal" after the units step, which a second run reads alike
     times = words_of("units", "de").signs["\u00d7"]
     return following is None or not (following["word"][0].isupper() or following["word"] == times)
@@ -317,6 +320,12 @@ _BARE_YEAR_CAPITALS = frozenset(
 # "ca."
 _APPROXIMATE = frozenset({"etwa", "ungefähr", "ca", "zirka", "circa"})
 _SENTENCE_END = re.compile(r"[.!?]\s+\Z")
+# the unit symbols de/units.toml leaves out on purpose, "t" (Tonne), "a" (Jahr) and "kB": the
+# units step reads them on neither run, so a number before one is a count on both, as before a
+# unit it reads ("1234 kg"); judged by what follows, it would be a year where a first run sees
+# a number joined on before it ("m^2 und 1234 t") and a second run a word ("Quadratmeter und
+# 1234 t", #1892)
+_UNREAD_UNIT = re.compile(r"\s{1,2}(?:t|a|kB)(?![^\W\d_])")
 # a thousands number joined on after it: "1234-12.345"
 _JOINED_THOUSANDS = re.compile(r"(\d{1,2})\.(\d{3})\Z")
 # "1234 bis 1" is the range "1234–1" a first run read
@@ -346,19 +355,20 @@ def _bare_year(
     text: str, start: int, end: int, removed: Removed, after: _AfterNumber | None = None
 ) -> bool:
     """True if the number at start:end, which no year word makes a year, is read as one
-    (#1688, widening D-479): before a phrase end or a lowercase word that is no unit, and
-    after a lowercase word but a sign's or an approximate count's, a listed capitalised word
-    (`_BARE_YEAR_CAPITALS`) or at a sentence's start. A label ("Seite 1234"), a sign, colon,
-    bracket, comma or number before it leaves it as printed. Both sides are judged as a
-    second run sees them, past the citations and links removed there, and the word after it
-    as this step reads a date, an ordinal or a fraction there (`_word_ahead`, with `after`
-    made for `text`): "1234 12.03.2019" is "1234 zwölfter März 2019" then."""
+    (#1688, widening D-479): before a phrase end or a lowercase word that is no unit and no
+    "pro" or "je" (#1879), and after a lowercase word but a sign's or an approximate count's,
+    a listed capitalised word (`_BARE_YEAR_CAPITALS`) or at a sentence's start. A label
+    ("Seite 1234"), a sign, colon, bracket, comma or number before it leaves it as printed.
+    Both sides are judged as a second run sees them, past the citations and links removed
+    there, and the word after it as this step reads a date, an ordinal or a fraction there
+    (`_word_ahead`, with `after` made for `text`): "1234 12.03.2019" is "1234 zwölfter März
+    2019" then."""
     joined = _JOINED_NEXT.match(removed.seen_after(end), end)
     thousands = _JOINED_THOUSANDS.search(joined[0]) if joined is not None else None
     if thousands is not None and not 1100 <= int(thousands[1] + thousands[2]) <= 1999:
         return False  # "1234-12.345" is a range of counts, "1234 bis 12345" on a second run
     seen, end = _run_end(text, end, removed)
-    if _unit_follows(seen, end):
+    if _unit_follows(seen, end) or _UNREAD_UNIT.match(seen, end):
         return False
     reader = after if after is not None and seen is text else _AfterNumber(seen)
     range_after = _RANGE_READ_AFTER.match(seen, end) or _RANGE_DASH_AFTER.match(seen, end)
@@ -379,6 +389,8 @@ def _bare_year(
             return False
     elif not word_after[0].islower() or word_after in _sign_words(last=False) or word_after == "x":
         return False  # "1987 x 5" is "1987 mal 5" after the units step, or a variable
+    elif word_after in words_of("units", "de").per:
+        return False  # a rate: "1125 m^{-3}" is "1125 pro Kubikmeter" to a second run (#1879)
     if _joined_past_removal(text, start, removed):
         return False
     seen_before, at_start = removed.seen_before(start)
@@ -728,14 +740,19 @@ def _decimal_reason(printed: str, words: str) -> str:
     return f'decimal "{printed}" read as "{words}"'
 
 
+def _label_runs(text: str) -> Iterator[re.Match[str]]:
+    """The dotted numbers after a label ("Abschnitt 2.5", "Abb. 3.1"), with their label."""
+    for match in _LABEL_RUN.finditer(text):
+        label = match["label"].lower()
+        if label in _SHORT_LABELS if match["dot"] else label in _LABELS:
+            yield match
+
+
 def _labelled(text: str) -> tuple[list[Candidate], list[tuple[int, int]]]:
     """The points of a label's numbers read "Punkt", and the label runs left as printed."""
     found = []
     kept = []
-    for match in _LABEL_RUN.finditer(text):
-        label = match["label"].lower()
-        if not (label in _SHORT_LABELS if match["dot"] else label in _LABELS):
-            continue
+    for match in _label_runs(text):
         end = match.end("run")
         if (
             _LABEL_JOINED_AFTER.match(text, end)
@@ -814,12 +831,7 @@ def _thousands(
                 Candidate(*match.span(), words, f'"{number}" read as "{words}" after a year word')
             )
             continue
-        before = text_before(text, match.start())
-        if (
-            number.count(".") == 1
-            and _sign_before().search(before)
-            and not _count_letter().search(before)
-        ):
+        if _point_decimal(text, match.start(), number):
             continue  # "M = 2.345": a point decimal, read by N-de-1 (or left as printed)
         # in round brackets "(12.345)" reads "(12 345)", as the voice reads "1 234" well: read
         # "(12345)", "(Projekt 12345)" or "(12345-mal)", the citations step would take it for
@@ -1109,7 +1121,8 @@ def _ordinal() -> re.Pattern[str]:
         # after an en dash too, which `_ordinals` reads only where a range reads it "bis"
         r"(?<![^\WxX])(?<![,/:-])"
         + _STOP
-        + r"(?P<n>\d{1,6})\.(?=\s+[^\W\d_]|\s*"
+        # a thousands point too: "1.998. Jahr" is the 1998th year, never a year (#1877)
+        + r"(?P<n>\d{1,3}(?:\.\d{3})+|\d{1,6})\.(?=\s+[^\W\d_]|\s*"
         + _sign_start()
         + r"|\s*"
         + _UNIT_SIGN
@@ -1125,6 +1138,8 @@ _ISO_DATE = re.compile(
     + r"(?P<y>1[5-9]\d\d|20\d\d)-\n?(?P<m>0[1-9]|1[0-2])-\n?(?P<d>0[1-9]|[12]\d|3[01])"
     r"(?![\d_]|[⁺⁻^-]|[.,:/]\d)"  # a letter after it: `_year_left_alone` decides
 )
+_THOUSANDS_ORDINAL = r"\d{1,3}(?:\.\d{3})+\.(?!\d)"
+_THOUSANDS_ORDINAL_AHEAD = re.compile(r"\s*(?=" + _THOUSANDS_ORDINAL + ")")
 # a full date ahead: "am 3.4. 12.03.2019" reads the first date too, as a second run, after
 # "zwölfter März 2019", would (#303)
 _DATE_AHEAD = (
@@ -1132,6 +1147,9 @@ _DATE_AHEAD = (
     r"|(?:1[5-9]\d\d|20\d\d)-\n?(?:0[1-9]|1[0-2])-"
     # ... or a fraction that may be read "ein halb" (`_dates` checks that it is, #310)
     r"|1/\d{1,2}(?!\d)"
+    # ... or a number with a thousands point and an ordinal full stop, which a second run sees
+    # as the words of an ordinal ("am 3.4. 1.234. Mal"; `_dates` checks that it is, #1890)
+    r"|" + _THOUSANDS_ORDINAL
 )
 # a full dotted date, not glued to more digits: what a hyphen range of dates joins (a third
 # date may follow it: "3.4.2019-5.4.2019-7.4.2019")
@@ -1269,6 +1287,8 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
                     read_as_ein = _read_as_ein(text)
                 if ahead.end() not in read_as_ein:
                     continue  # "3.4.2019-5.4. 1/12": no range, as a second run sees "1 von 12"
+            if _unread_ordinal_ahead(text, end.end()):
+                continue  # "3.4.2019-5.4. 1.234. Besucher": no range, as on a second run
         dash = text[match.start() - 1 : match.start()]
         # the second date of a range: read only if the date before the dash is ("3.4.-5.4.",
         # "3.4.–5.4.2019", "3.4.2019–5.4."; #318), also across a spaced en dash or hyphen
@@ -1298,6 +1318,8 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
                 read_as_ein = _read_as_ein(text)
             if ahead.end() not in read_as_ein:
                 continue
+        if not match["y"] and _unread_ordinal_ahead(text, match.end()):
+            continue  # "am 3.4. 1.234. Besucher": "1 234. Besucher" on both runs, after "3.4."
         one = None if match["y"] else _ONE_AHEAD.match(text, match.end())
         if one is not None and not after.one_read_as_word(one.end()):
             continue  # "am 3.4. 1 und 2": no "1" read "ein" before a unit, so the date stays
@@ -1320,6 +1342,19 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
 
 _FRACTION_AHEAD = re.compile(r"\s*(?=1/)")
 _ONE_AHEAD = re.compile(r"\s*(?=1(?![\d.,/]))")
+
+
+def _unread_ordinal_ahead(text: str, end: int) -> bool:
+    """True if a number with a thousands point and an ordinal full stop follows `end` that the
+    ordinals rule leaves ("1.234. Besucher" with no article): a second run sees its digits
+    after a date there, not the words of an ordinal. Only the text from `end` on is looked at
+    (the date before decides nothing of the ordinal), so a date ahead of it is looked at in a
+    shorter text, and long blocks stay linear."""
+    ahead = _THOUSANDS_ORDINAL_AHEAD.match(text, end)
+    if ahead is None:
+        return False
+    at = ahead.end() - end
+    return not any(c.start == at for c in _ordinals(text[end : end + 2 * WINDOW]))
 
 
 @cache
@@ -1477,10 +1512,18 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     # where the digits of each ordinal read start: its place in `found` and its number
     placed_at: dict[int, tuple[int, int]] = {}
     glued: list[tuple[int, int]] | None = None  # the ranges glued to a word's full stop
+    labels: list[tuple[int, int]] | None = None  # the label runs ("Abschnitt 1.234")
     for match in reversed(list(_ordinal().finditer(text))):
-        n = int(match["n"])
+        n = int(match["n"].replace(".", ""))
         if not 0 < n <= MAX_ORDINAL:
             continue
+        if "." in match["n"]:
+            if not _thousands_number(text, match.span("n")):
+                continue  # "M = 2.345. Mal": a point decimal, which the thousands rule leaves
+            if labels is None:
+                labels = [m.span("run") for m in _label_runs(text)]
+            if any(start <= match.start("n") < end for start, end in labels):
+                continue  # "Abschnitt 1.234. Teil": a section number, "1 Punkt 234"
         # the text before as a second run sees it: "5–3. Mai" is "5 bis 3. Mai" then (#1841)
         seen, at = text, match.start()
         if text[at - 1 : at] == "\u2013":
@@ -1495,8 +1538,12 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             at = len(seen)
         if _AFTER_KOMMA.search(text, max(0, match.start() - WINDOW), match.start()):
             continue  # "0 Komma 0 5. Jahr": the decimal ".05" read, not an ordinal
-        if _DATE_BEFORE.search(text, max(0, match.start() - 16), match.start()):
-            continue  # "am 3.4. 3. Mai": the date before is left as printed, and so is this
+        if "." not in match["n"] and _DATE_BEFORE.search(
+            text, max(0, match.start() - 16), match.start()
+        ):
+            # "am 3.4. 3. Mai": the date before is left as printed, and so is this; "am 3.4.
+            # 1.234. Mal" is read, and the date with it, as a second run reads both (#1890)
+            continue
         window = max(0, match.start() - _UHR_WINDOW)
         if _AFTER_UHR.search(text, window, match.start()) and not _CLOCK_UHR.search(
             text, window, match.start()
@@ -1574,6 +1621,27 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
                 read.start, read.end, said, f'ordinal "{printed}" read as "{said}"'
             )
     return found[::-1]
+
+
+def _thousands_number(text: str, span: tuple[int, int]) -> bool:
+    """True if the thousands rule reads the number at `span` as one number (`_thousands`)."""
+    match = _THOUSANDS.match(text, span[0])
+    if match is None or match.span() != span or match["symbol"] is not None:
+        return False
+    if _LEADING_POINT.search(text, max(0, span[0] - 2), span[0]):
+        return False
+    return not _point_decimal(text, span[0], text[span[0] : span[1]])
+
+
+def _point_decimal(text: str, start: int, number: str) -> bool:
+    """True if `number`, a thousands number at `start`, is a point decimal after a sign
+    ("M = 2.345"), not a count ("N = 2.345")."""
+    before = text_before(text, start)
+    return (
+        number.count(".") == 1
+        and _sign_before().search(before) is not None
+        and not _count_letter().search(before)
+    )
 
 
 def _range_dash_ending_at(text: str, end: int) -> int | None:
