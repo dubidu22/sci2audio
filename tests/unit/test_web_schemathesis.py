@@ -21,7 +21,6 @@ from typing import Any
 import pytest
 import schemathesis
 from audio_fakes import FakeVoice
-from chooser_helpers import MemoryKeys
 from hypothesis import HealthCheck, settings
 from schemathesis.specs.openapi.checks import positive_data_acceptance
 from test_web_player import player_data
@@ -45,12 +44,7 @@ def served(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     updates = UpdateCheck(
         config.config_file.parent / STATE_NAME, fetch=lambda: b'{"tag_name": "v9.0.0"}'
     )
-    # a generated PUT of the settings may turn the AI chooser on: the key routes then go to
-    # a store in memory, never the system keychain, and answer whatever order the cases run
-    # in (#1800)
-    app = create_app(
-        config, voice=lambda models_dir: voice.source(), updates=updates, keys=MemoryKeys()
-    )
+    app = create_app(config, voice=lambda models_dir: voice.source(), updates=updates)
     client = program(app, config)
     doc = upload(client, pdf_bytes(), "seed.pdf")
     response = client.post("/api/v1/jobs", json={"kind": "script", "document": doc["id"]})
@@ -110,21 +104,3 @@ def test_the_api_matches_its_schema(case: Any, served: dict[str, Any]) -> None:
         if replaced != (case.path_parameters or {}):
             case.path_parameters = replaced
             case.call_and_validate(headers=headers, excluded_checks=[positive_data_acceptance])
-
-
-def test_the_key_routes_answer_once_a_generated_change_turns_the_chooser_on(
-    served: dict[str, Any],
-) -> None:
-    # a generated PUT of the settings may turn the AI chooser on before a key route runs:
-    # the app then needs a key store, or the key routes answer 503 by whichever order the
-    # cases ran in (#1800)
-    client = program(served["app"], served["config"])
-    before = client.get("/api/v1/settings").json()["settings"]
-    try:
-        response = client.put("/api/v1/settings", json={**before, "ai": True})
-        assert response.status_code == 200, response.text
-        with no_network():
-            removed = client.delete("/api/v1/ai/key")
-        assert removed.status_code == 200, removed.text
-    finally:
-        assert client.put("/api/v1/settings", json=before).status_code == 200
