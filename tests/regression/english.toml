@@ -6786,3 +6786,17 @@ expected = [
     "Here y equals 3 𝑚 Mean Error, abbreviated as MME, holds. The m Mean Error fell.",
     "Here z equals 4 metres holds.",
 ]
+
+[[case]]
+id = "acronyms-a-long-form-matches-its-maths-letters-as-read"
+audit = 0
+issue = 1786
+goal = "The acronyms step matches a short form's letters against a long form with its maths letters as the characters step reads them there (ruling of 5 Dec 2026, #1786), so a first run finds the definition a second run finds: a slanted letter after no number is plain, '𝑚 Mean Error (MME)' is defined. After a number the letter stays slanted, a variable (#1087), and gives no 's' on either run (the second block)."
+blocks = [
+    { kind = "paragraph", text = "We use 𝑚 Mean Error (MME) here. The MME fell." },
+    { kind = "paragraph", text = "We use 2 𝑠 Mean Error (SME) here. The SME fell." },
+]
+expected = [
+    "We use m Mean Error, abbreviated as MME, here. The m Mean Error fell.",
+    "We use 2 𝑠 Mean Error (SME) here. The SME fell.",
+]
