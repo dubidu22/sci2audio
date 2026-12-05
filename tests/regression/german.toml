@@ -5668,3 +5668,24 @@ expected = [
     "Die dritte Auflage 19 hundert 85) liegt vor.",
     "seit 1998 x hier",
 ]
+
+[[case]]
+id = "de-numbers-a-four-digit-number-before-a-unit-and-in-a-range"
+audit = 0
+issue = 1349
+goal = "Eine vierstellige Zahl vor einer Einheit bleibt wie gedruckt, also eine Anzahl, auch vor einer Einheit, deren Lesung kein Plural ist ('1987 kWh'); nach einem Jahreswort wird sie als Jahr gelesen. Ein Bereich liest beide Enden gleich (Zwilling der englischen Regel, #1349, #1676)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Jeder Haushalt verbrauchte 1987 kWh." },
+    { kind = "paragraph", text = "Jeder Haushalt verbrauchte 2019 kWh." },
+    { kind = "paragraph", text = "Im Jahr 1987 kWh." },
+    { kind = "paragraph", text = "Sie nutzten 2019–2020 kg." },
+    { kind = "paragraph", text = "Es waren 1234–1250 Teilnehmer." },
+]
+expected = [
+    "Jeder Haushalt verbrauchte 1987 Kilowattstunden.",
+    "Jeder Haushalt verbrauchte 2019 Kilowattstunden.",
+    "Im Jahr 19 hundert 87 Kilowattstunden.",
+    "Sie nutzten 2019 bis 2020 Kilogramm.",
+    "Es waren 1234 bis 1250 Teilnehmer.",
+]
