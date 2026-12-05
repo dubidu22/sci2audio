@@ -141,3 +141,14 @@
     'references: accepted': 31,
   })
 # ---
+# name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[sci2audio-ieee-sample]
+  dict({
+    'acronyms: accepted': 1,
+    'characters: accepted': 4,
+    'characters: set-aside': 5,
+    'citations: accepted': 6,
+    'formulas: accepted': 1,
+    'links: accepted': 1,
+    'numbers-and-units: accepted': 9,
+  })
+# ---

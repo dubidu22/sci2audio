@@ -35,7 +35,9 @@ message by the start the person made (the log gets its error kind, never its nam
 
 On macOS the Finder hands the app a file as an Apple Event instead, at its start and while
 it runs (#1728, `apple_events.py`): the window opens it as above and goes to its page
-(`AppWindow.handed`).
+(`AppWindow.handed`). A start that finds another sci2audio holding the lock (`sci2audio ui`)
+opens no window: it collects the Finder's files and hands them over as a second start with
+files does (#1746, `finder_files`).
 
 `--selftest REPORT` is for the installers' smoke tests (#13): the app starts as usual,
 checks the page the window loaded, writes what it found to REPORT as JSON and quits; with
@@ -277,6 +279,20 @@ def watch_opened(receive: apple_events.Receive) -> Any | None:
     except Exception as error:  # an engine without these classes: the app still runs
         log.warning("files handed over by the Finder cannot be received: %s", _reason(error))
         return None
+
+
+def finder_files() -> list[Path]:
+    """The files the Finder hands a start that found another sci2audio holding the lock
+    (#1746), on macOS; none on other systems, or where they cannot be received (the log
+    says so)."""
+    appkit = load_appkit()
+    if appkit is None:
+        return []
+    try:
+        return apple_events.collect(appkit)
+    except Exception as error:  # an engine without these classes: the start still ends
+        log.warning("files handed over by the Finder cannot be received: %s", _reason(error))
+        return []
 
 
 # ---- the window --------------------------------------------------------------------------
@@ -636,10 +652,16 @@ def run_window(webview: Any, *, selftest: Path | None = None, files: Sequence[Pa
     load_engine(webview)
     sock = bind()
     port = sock.getsockname()[1]
-    held = take(port, files=files, tell=tell_problems)
+    later: list[Path] = []  # the Finder's files, which come once the lock was found (#1746)
+
+    def collected() -> list[Path]:
+        later.extend(finder_files())
+        return later
+
+    held = take(port, files=files, tell=tell_problems, later=collected)
     if held is None:  # a sci2audio runs already and came forward (#641)
         sock.close()
-        log.info(HANDED if files else ALREADY_RUNNING)
+        log.info(HANDED if files or later else ALREADY_RUNNING)
         if selftest is None:
             return 0
         # the smoke tests must test the copy they started, never pass on another's

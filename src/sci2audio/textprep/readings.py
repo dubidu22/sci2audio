@@ -50,6 +50,7 @@ from functools import cache, lru_cache
 from types import MappingProxyType
 
 from sci2audio.core import Block, BlockKind, Document, Edit, EditKind, ScriptPiece, Span
+from sci2audio.textprep.doubts import choices_moved
 from sci2audio.textprep.steps import Category, Stage, StepContext
 
 
@@ -170,9 +171,12 @@ def read_in_place(
     with the job's language and switches: a caption's label in its caption, as a second run
     names the figure by the caption's reading (#374, #370), or a formula's name in its own
     notice ("Formel 3 Punkt 2", #362). The blocks are read on their own, in a small document
-    of them (a caption with the placeholder it describes). A name a replacement runs past,
-    or one the steps leave out, keeps its printed form (D-707); with `printed_if_left_out`
-    False, one the steps leave out reads "" (a figure's alt text that is only a link, #464).
+    of them (a caption with the placeholder it describes), with the job's choices for the
+    doubts in the paper's blocks among them, so a long form reads at its uses as a stored
+    answer reads it at its definition, wherever it stands (#1758). A name a replacement
+    runs past, or one the steps leave out, keeps its printed form (D-707); with
+    `printed_if_left_out` False, one the steps leave out reads "" (a figure's alt text that
+    is only a link, #464).
     `without` names an inline step that asks and is left out of the set: the acronyms step
     asks how the others read a long form, which it says at each use (#346)."""
     if not wanted:
@@ -185,6 +189,12 @@ def read_in_place(
     where = []
     described: dict[int, int] = {}  # a described placeholder's index here, by its own
     placed: dict[int, int] = {}  # a block asked about twice stands here once
+    # a doubt's id names its block in the paper (#1758); a block made up for the question
+    # (a formula's notice, an alt text) holds no spot a choice was made for
+    in_paper: dict[int, int] = {}
+    for index, block in enumerate(document.blocks):
+        in_paper.setdefault(id(block), index)
+    places: dict[int, list[int]] = {}
     for block, _ in wanted:
         if id(block) in placed:
             where.append(placed[id(block)])
@@ -195,10 +205,15 @@ def read_in_place(
         if (target := block.describes) is not None:
             if target not in described:
                 described[target] = len(blocks)
+                places.setdefault(target, []).append(len(blocks))
                 blocks.append(document.blocks[target])
-            block = replace(block, describes=described[target])
+            block_here = replace(block, describes=described[target])
+        else:
+            block_here = block
+        if (index := in_paper.get(id(block))) is not None:
+            places.setdefault(index, []).append(len(blocks))
         where.append(len(blocks))
-        blocks.append(block)
+        blocks.append(block_here)
     used = {part.item for block in blocks for part in block.parts}
     pages = tuple(
         replace(
@@ -214,7 +229,8 @@ def read_in_place(
     content = replace(document.content, pages=pages, outline=())
     small = replace(document, content=content, blocks=tuple(blocks), sections=())
     inline = [step for step in BUILT_IN_STEPS if step.stage is Stage.INLINE and step.id != without]
-    script = run_steps(small, context, inline, context.switched_off).script()
+    moved = replace(context, choices=choices_moved(context.choices, places))
+    script = run_steps(small, moved, inline, context.switched_off).script()
     read = []
     for (block, name), position in zip(wanted, where, strict=True):
         start = block.text.find(name)
