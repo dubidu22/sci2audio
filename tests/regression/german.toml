@@ -6517,3 +6517,20 @@ blocks = [
     { kind = "paragraph", runs = ["Siehe auch https://example.org/a (Jones, 2020). Dann mehr."] },
 ]
 expected = ["Dann mehr.", "Fußnote 1. Eine Anmerkung.", "Dann mehr."]
+
+[[case]]
+id = "de-a-sign-before-an-ampersand-that-goes-with-a-citation"
+audit = 0
+issue = 1896
+goal = "'&' ist ein Bindewort des Zitatschritts, obwohl es kein Wort ist: vor einem Zitat zwischen zwei Bindewörtern geht es mit diesem, und ein zweiter Lauf findet das Bindewort danach neben dem Zeichen. Ein Zeichen davor wird darum auf beiden Läufen gelesen, wie vor 'und': 'x = & [1] und.' liest 'x gleich und.' (#1896)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "x = & [1] und." },
+    { kind = "paragraph", text = "Es gilt x = & [1] und y hier." },
+    { kind = "paragraph", text = "Es gilt A ⇒ & [1] und B hier." },
+]
+expected = [
+    "x gleich und.",
+    "Es gilt x gleich und y hier.",
+    "Es gilt A daraus folgt und B hier.",
+]

@@ -856,6 +856,8 @@ _RISKY = st.sampled_from(
 @given(st.lists(_RISKY, min_size=1, max_size=10), st.sampled_from(["en", "de"]))
 # a sign before a nest the citations step removes with the join word before it (#1853)
 @example(pieces=["x =", "and", "((Smith, 2019) and/or (Lee, 2018))", "and"], language="en")
+# ... and before "&", which is no word: a second run finds the join word after it (#1896)
+@example(pieces=["x =", "&", "[1]", "and"], language="en")
 def test_label_words_signs_runs_and_nests_read_the_same_on_a_second_run(
     pieces: list[str], language: str
 ) -> None:
@@ -877,6 +879,16 @@ def test_label_words_signs_runs_and_nests_read_the_same_on_a_second_run(
         ("en", "It holds A ⇒ and (Smith, 2019) and B here.", "It holds A implies and B here."),
         ("en", "It holds x = and https://x.org/a and y here.", "It holds x equals and y here."),
         ("de", "Es gilt x = und (Smith, 2019) und y hier.", "Es gilt x gleich und y hier."),
+        # "&" is a join word too, though no word: the sign before it is read as before "and"
+        ("en", "x = & [1] and.", "x equals and."),
+        ("en", "It holds x < & (Smith, 2019) and 3 here.", "It holds x less than and 3 here."),
+        ("en", "It holds A ⇒ & [1] and B here.", "It holds A implies and B here."),
+        ("en", "It holds A ⇒ & (Smith, 2019) & B here.", "It holds A implies & B here."),
+        ("de", "Es gilt x = & [1] und y hier.", "Es gilt x gleich und y hier."),
+        ("de", "Es gilt A ⇒ & [1] und B hier.", "Es gilt A daraus folgt und B hier."),
+        # the arrow named in prose stays as printed, as before the join word a second run
+        # finds there
+        ("en", "The arrow ⇒ & [1] and B here.", "The arrow ⇒ and B here."),
     ],
 )  # fmt: skip
 def test_a_sign_before_a_removal_that_takes_its_join_word_is_read_on_both_runs(
