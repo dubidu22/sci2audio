@@ -210,7 +210,15 @@ def test_convert_reads_markdown(tmp_path: Path) -> None:
     converted = run(convert_args(out, work, source=OWN_MARKDOWN))
     assert converted.returncode == 0, converted.stderr
     assert "Traceback" not in converted.stderr
-    assert "sci2audio: warning" not in converted.stderr  # UTF-8: no guessed encoding (D-346)
+    assert "is not saved as UTF-8" not in converted.stderr  # no guessed encoding (D-346)
+    # the note names two pictures the corpus does not ship, and the player must say so (#1490)
+    warnings = [
+        line for line in converted.stderr.splitlines() if line.startswith("sci2audio: warning")
+    ]
+    assert warnings == [
+        f"sci2audio: warning: the picture {name!r} is left out of the player: there is no such file"
+        for name in ("figures/minutes.png", "figures/decoration.png")
+    ]
     spoke, total, reused = spoken_and_reused(converted.stdout)
     assert spoke + reused == total
     assert spoke > 0
