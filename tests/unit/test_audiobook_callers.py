@@ -2,11 +2,11 @@
 the pins of #1533 leave open (#1537, #1532), before they ask the audiobook module.
 
 Each pins today's answer: a finished book without a chapter record whose `audio.json` is not
-UTF-8 (the chapters API answers 200, #1579); what the documents API reads for `has_audio`
-(each record once, to tell one that can't be read, #1529), also in a working folder that
-can't be listed; `sci2audio listen` on a web document's book that is still growing in the working
-folder it shares (#1530); and the web's own record as a job writes it, while it runs and
-once it is done. And that a job's end looks at the audiobook afresh.
+UTF-8 (the chapters API answers 200, as with one, #1579); what the documents API reads for
+`has_audio` (each record once, to tell one that can't be read, #1529), also in a working
+folder that can't be listed; `sci2audio listen` on a web document's book that is still
+growing in the working folder it shares (#1530); and the web's own record as a job writes
+it, while it runs and once it is done. And that a job's end looks at the audiobook afresh.
 """
 
 from __future__ import annotations
@@ -66,8 +66,8 @@ def test_a_book_without_a_chapter_record_and_an_audio_record_not_utf8(
     bench: Bench, key: str
 ) -> None:
     """As made before #723: the chapter states are None before `audio.json` is read, so the
-    chapters API answers 200 with no state, where a book with a chapter record fails (#1579,
-    `test_audiobook_undecodable.py`)."""
+    chapters API answers 200 with no state; a book with a chapter record answers 200 too
+    (#1579, `test_audiobook_undecodable.py`)."""
     work = finished(bench, key).work
     (work / "chapters.json").unlink()
     (work / "audio.json").write_bytes(b"\xff" + (work / "audio.json").read_bytes())

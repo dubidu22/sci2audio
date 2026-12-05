@@ -314,6 +314,5 @@ def forget_other_position(
     with the player's saves (#839). The audiobook is looked at afresh, after the job's
     writes. Raises OSError, also when the read-along file can't be read for its stamp."""
     book = audiobook_of(work, document_id, [folder])
-    book.raise_undecodable()
     stamp = "" if book.plays is None else stamp_of(book)
     positions.forget_unless(work, document_id, stamp)

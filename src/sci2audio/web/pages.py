@@ -349,7 +349,6 @@ def _now(books: Audiobooks, key: str, *, left: bool = True) -> _Now:
     book = books(key)
     if book is None:  # removed since the store listed it
         return _Now(AudiobookState.NONE, None)
-    book.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled
     shown = book.playing
     got = None
     if shown is not None:
@@ -1385,7 +1384,6 @@ def _prepare(
     chosen_voice = state.kept.source().voice_for(saved.voice, report_language(report))
     installed = _installed(state)
     about = read_about(found.folder)
-    book.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled
     got, states = book.playing, _states_shown(book)
     # the language the report was made with ("" = automatic); a job made from this page
     # uses it, and it is not remembered for other documents (#212, D-521)
@@ -1872,7 +1870,6 @@ def _played(
         "runs": state.step_runs,
         "work": found.work,
     }
-    book.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled
     if book.cause is not None:
         raise book.cause.error()
     current, document, digest = book.plays, book.laid_out, book.laid_out_digest
@@ -2317,7 +2314,6 @@ def _capture_group(
         return group | {"off": file.reason, "file": str(file.file)}
     if file is None or not file.captures:
         return None
-    found.raise_undecodable()  # a file that is not UTF-8 fails the page until #1579 is ruled
     sentences = found.sentences  # None: no audiobook now, nowhere to place them
     if sentences is not None:
         group["language"] = sentences.document.language

@@ -1457,14 +1457,7 @@ def _listen_problem(book: Audiobook, document: str) -> str | None:
     """Why `sci2audio listen` can't open `book`, the audiobook of the file `document` in the
     one folder given, as a key of `_LISTEN_ERRORS`; None when it can. It opens what plays:
     a finished audiobook whose files are all there, or the chapters an unfinished run made
-    so far, as the Listen page plays them (#1530); its laid-out document must be readable.
-    A file that is not UTF-8 raises, as it always has (#1579)."""
-    if book.record_file:
-        # only `audio.json` and that record's read-along file (#1579). A growing book's
-        # read-along file is whatever its chapter record vouches for, which a run writes as
-        # UTF-8 but a record made by hand need not: one that is not UTF-8 is read as no
-        # read-along file, so nothing grows and the answer is "no audiobook", not a raise
-        book.raise_undecodable()
+    so far, as the Listen page plays them (#1530); its laid-out document must be readable."""
     current = book.plays
     if current is None:
         cause = book.cause

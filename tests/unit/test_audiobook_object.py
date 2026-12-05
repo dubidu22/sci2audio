@@ -1009,7 +1009,7 @@ def _not_utf8(path: Path) -> None:
 
 
 @pytest.mark.parametrize("file", ["audio.json", "read-along"])
-def test_a_file_that_is_not_utf8_is_told_apart(bench: Bench, key: str, file: str) -> None:
+def test_a_file_that_is_not_utf8_is_read_as_broken(bench: Bench, key: str, file: str) -> None:
     built = finished(bench, key)
     readalong = next(built.folder.glob("*.readalong.json"))
     _not_utf8(built.work / "audio.json" if file == "audio.json" else readalong)
@@ -1022,33 +1022,3 @@ def test_a_file_that_is_not_utf8_is_told_apart(bench: Bench, key: str, file: str
         else Cause("listen.changed", str(built.folder))
     )
     assert book.cause == expected
-    assert isinstance(book.undecodable, UnicodeDecodeError)
-    with pytest.raises(UnicodeDecodeError):
-        book.raise_undecodable()
-
-
-@pytest.mark.parametrize("make", SITUATIONS.values(), ids=list(SITUATIONS))
-def test_any_other_book_has_nothing_undecodable(
-    bench: Bench, key: str, make: Callable[[Bench, str], object]
-) -> None:
-    make(bench, key)
-    book = Audiobooks(bench.state)(key)
-    assert book is not None
-    assert book.undecodable is None
-    book.raise_undecodable()
-
-
-def test_an_undecodable_read_along_file_counts_only_where_the_old_readers_read_it() -> None:
-    error = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
-    here = dict(files())
-    here[(FOLDER, READALONG)] = SeenFile(53, "e" * 64, None, error)
-    assert (
-        judge(Seen(FINISHED, chapter_record(), folders=(FOLDER,), files=here)).undecodable is error
-    )
-    # a later folder the player never reaches: the book plays from the first
-    other = FOLDER.with_name("other")
-    later = {**files(), (other, READALONG): SeenFile(53, "e" * 64, None, error)}
-    whole = judge(Seen(FINISHED, chapter_record(), folders=(FOLDER, other), files=later))
-    assert (whole.state, whole.undecodable) == (State.WHOLE, None)
-    broken = AudioSeen(True, None, "listen.broken", undecodable=error)
-    assert judge(Seen(broken)).undecodable is error
