@@ -97,13 +97,9 @@ NOT_TRUTH_HEADINGS = {
 }
 PRINTED_NUMBER = re.compile(r"^(?:\d+|[A-Z])(?:\.\d+)* ")  # "2.1 ", "A ": at the start only
 # Words of the verbatim sentences not yet recorded, as (paper, page, word in `letters`), each
-# with the Issue that records them: the IEEE sample's maths letters (unicode-math) lie
-# outside the Basic Multilingual Plane, and extraction drops them (#1764).
-NOT_YET_RECORDED: dict[tuple[str, int, str], int] = {
-    ("sci2audio-ieee-sample", 2, "\N{MATHEMATICAL ITALIC SMALL W}"): 1764,
-    ("sci2audio-ieee-sample", 2, "\N{MATHEMATICAL ITALIC SMALL R}"): 1764,
-    ("sci2audio-ieee-sample", 2, "\N{MATHEMATICAL ITALIC SMALL T}pause"): 1764,
-}
+# with the Issue that records them. Empty since #1764: the IEEE sample's maths letters
+# (unicode-math), outside the Basic Multilingual Plane, are read.
+NOT_YET_RECORDED: dict[tuple[str, int, str], int] = {}
 
 
 @cache
@@ -166,6 +162,15 @@ def test_every_word_of_the_verbatim_sentences_is_recorded(paper: Path) -> None:
                 missing.append((item["page"], word))
     # a known gap stays listed only while it is one
     assert missing == [(page, word) for stem, page, word in NOT_YET_RECORDED if stem == paper.stem]
+
+
+def test_maths_letters_outside_the_bmp_are_read_word_for_word() -> None:
+    """unicode-math sets the IEEE sample's maths letters as Unicode mathematical italics
+    above U+FFFF, which PDFium gives as two UTF-16 code units each (#1764)."""
+    paper = CORPUS / "papers" / "sci2audio-ieee-sample.pdf"
+    sentence = next(v["text"] for v in truth(paper)["verbatim"] if v["where"] == "inline-maths")
+    page = content(paper).pages[1]
+    assert " ".join(sentence.split()) in " ".join(page_text(page).split())
 
 
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)
