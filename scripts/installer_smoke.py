@@ -95,10 +95,10 @@ START_LINE = "running in a window"  # sci2audio.web.window.run_window
 STOP_LINE = "INFO stopped"  # its last line, as "<time> INFO stopped"
 MAC_LOG = Path.home() / "Library" / "Logs" / "sci2audio" / "app.log"
 ALREADY_LINE = "sci2audio is already running: it was asked to show itself"  # the second start
-FORWARD_LINE = "another start asked: the window was brought forward"  # the first, AppWindow.show
+FORWARD_LINE = "another start asked: the window was brought forward"  # AppWindow.bring_forward
 NOT_FORWARD_LINE = "the window could not be brought forward"
 HANDED_LINE = "sci2audio is already running: it was handed the files"  # a second start, #640
-OPENED_LINE = "another start handed over a file: the window shows its page"  # AppWindow.open_page
+OPENED_LINE = "another start handed over a file: the window shows its page"  # AppWindow.go_to
 APPLE_EVENT_LINE = "an Apple Event handed over a file: the window shows its page"  # #1728
 DOCUMENT_PAGE = re.compile(r"^/documents/[0-9a-f]{16}$")
 OPENED_TYPES = (".pdf", ".epub", ".md", ".txt")
@@ -400,7 +400,9 @@ def smoke_twice_window(
             code = subprocess.run(second, timeout=timeout, check=False).returncode
         except subprocess.TimeoutExpired:
             code = None  # run() has ended it
-        wait_for(lambda: FORWARD_LINE in new_lines(log, offset), 10, poll)
+        # the window comes forward once it can take calls, which may be after the second
+        # start ended (#1749)
+        wait_for(lambda: FORWARD_LINE in new_lines(log, offset), timeout, poll)
         still = first.poll() is None
     finally:
         end(first)

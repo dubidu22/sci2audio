@@ -11,8 +11,11 @@ import json
 import logging
 import os
 import re
+import threading
+import time
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -383,10 +386,12 @@ def test_the_running_window_shows_the_handed_files_page(folders: Path) -> None: 
         win = PagedWindow("sci2audio", config.start_url)
         app_window.window = win
         app_window.open_page("/documents/0123456789abcdef")
+        app_window.window_ready()  # done on the window's own thread (#1749)
+        assert until(lambda: "show" in win.calls)
     finally:
         sock.close()
-    assert win.calls[0] == f"load_url {config.origin}/documents/0123456789abcdef"
-    assert "show" in win.calls
+    # through the start link: the window may not yet have traded it for its cookie
+    assert win.calls[0] == f"load_url {config.start_url_to('/documents/0123456789abcdef')}"
     text = log_text(folders)
     assert "another start handed over a file: the window shows its page" in text
     assert "0123456789abcdef" not in text
@@ -405,6 +410,98 @@ def test_the_app_takes_the_files_it_is_started_with(monkeypatch: pytest.MonkeyPa
     assert seen == {"selftest": None, "files": [Path("/a/b.pdf"), Path("-c.md")]}
     assert window.main(["--selftest", "r.json", "x.txt"]) == 0
     assert seen == {"selftest": Path("r.json"), "files": [Path("x.txt")]}
+
+
+# ---- a second start while the window starts or is busy (#1749) ---------------------------------
+
+
+class BusyWindow(PagedWindow):
+    """pywebview's window on Windows while WebView2 starts: each call waits for the GUI
+    thread (`Invoke`), which is busy until `free` is set."""
+
+    def __init__(self, *args: Any, **options: Any) -> None:
+        super().__init__(*args, **options)
+        self.free = threading.Event()
+
+    def _wait(self) -> None:
+        assert self.free.wait(60), "the GUI thread stayed busy"
+
+    def load_url(self, url: str) -> None:
+        self._wait()
+        super().load_url(url)
+
+    def restore(self) -> None:
+        self._wait()
+        super().restore()
+
+    def show(self) -> None:
+        self._wait()
+        super().show()
+
+
+class BusyWebview(FakeWebview):
+    def create_window(self, title: str, url: str, **options: Any) -> FakeWindow:
+        self.windows.append(BusyWindow(title, url, **options))
+        return self.windows[-1]
+
+
+def until(found: Callable[[], bool], timeout: float = 10) -> bool:
+    deadline = time.monotonic() + timeout
+    while not found():
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.01)
+    return True
+
+
+@pytest.mark.parametrize("handed", [False, True], ids=["without-a-file", "with-a-file"])
+def test_a_second_start_gets_its_answer_while_the_window_is_busy_and_is_shown_once_ready(
+    folders: Path,  # noqa: F811
+    handed: bool,
+) -> None:
+    """The server's request thread never waits on the window's GUI thread: a second start
+    while WebView2 still starts gets its answer at once, and the window shows the handed
+    page, or comes forward, once it is ready; so does one while the GUI thread is busy."""
+    window.open_log(folders / "logs" / "app.log")
+    file = InstanceFile(lock_module.default_instance_file())
+    files = [a_pdf(folders / "files")] if handed else []
+    seen: dict[str, Any] = {}
+
+    def second_start() -> float:
+        began = time.monotonic()
+        assert instance.take(8123, files=files, file=file, tell=never) is None
+        return time.monotonic() - began
+
+    def while_open(win: FakeWindow) -> None:
+        assert isinstance(win, BusyWindow)
+        seen["starting"] = second_start()  # nothing loaded yet: WebView2 is starting
+        seen["while starting"] = list(win.calls)
+        win.events.loaded.fire()  # the first page loaded; the GUI thread is busy again
+        seen["busy"] = second_start()
+        win.free.set()
+        seen["shown"] = until(lambda: win.calls.count("show") == 2)
+        seen["calls"] = list(win.calls)
+
+    assert window.run_window(BusyWebview(while_open)) == 0
+    assert seen["starting"] < instance.ANSWER_WAIT
+    assert seen["busy"] < instance.ANSWER_WAIT
+    assert seen["while starting"] == []
+    assert seen["shown"]
+    loads = [call.removeprefix("load_url ") for call in seen["calls"] if "load_url" in call]
+    if handed:
+        # through the start link: the window may not yet have traded it for its cookie
+        assert len(loads) == 2
+        for url in loads:
+            start, _, page = url.partition("&next=")
+            assert start.startswith("http://127.0.0.1:")
+            assert "/start?token=" in start
+            assert PAGE.match(page)
+    else:
+        assert loads == []
+    text = log_text(folders)
+    assert text.count("another start asked: the window was brought forward") == 2
+    opened = text.count("another start handed over a file: the window shows its page")
+    assert opened == (2 if handed else 0)
 
 
 # ---- the app without a window ------------------------------------------------------------------

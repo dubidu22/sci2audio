@@ -491,9 +491,15 @@ def test_the_app_holds_the_lock_while_its_window_is_open(
         seen["lock"] = file.read()
         port = int(win.url.split(":")[2].split("/")[0])
         seen["port"] = port
-        # a second start, as it asks: the running app brings its window forward
+        win.events.loaded.fire()  # the window can take calls
+        # a second start, as it asks: the running app brings its window forward, on the
+        # window's own thread (#1749)
         seen["second"] = instance.take(8123, file=file)
-        seen["calls"] = list(win.calls)  # type: ignore[attr-defined]
+        calls: list[str] = win.calls  # type: ignore[attr-defined]
+        deadline = time.monotonic() + 10
+        while "show" not in calls and time.monotonic() < deadline:
+            time.sleep(0.01)
+        seen["calls"] = list(calls)
 
     webview = ShownWebview(while_open)
     assert window.run_window(webview) == 0
@@ -582,7 +588,7 @@ def test_a_window_that_cannot_be_brought_forward_is_logged_and_stays(
     try:
         app_window = window.AppWindow(FakeWebview(), launch.Background(sock, config), config)
         app_window.window = FakeWindow("sci2audio", config.start_url)  # no restore, no show
-        app_window.show()  # never raises: the answer to the second start must still go out
+        app_window.bring_forward()  # never raises: the window's own thread goes on
     finally:
         sock.close()
     assert "the window could not be brought forward" in log_text(folders)
@@ -612,7 +618,7 @@ def test_on_macos_the_app_itself_comes_forward(
             FakeWebview(), launch.Background(sock, config), config, platform="darwin"
         )
         app_window.window = ShownWindow("sci2audio", config.start_url)
-        app_window.show()
+        app_window.bring_forward()
     finally:
         sock.close()
     assert app_window.window.calls == ["restore", "show"]  # no on-top trick on macOS
@@ -636,11 +642,11 @@ def test_on_windows_a_window_that_is_not_minimised_keeps_its_size(
         win = ShownWindow("sci2audio", config.start_url)
         win.native = Form()  # type: ignore[attr-defined]
         app_window.window = win
-        app_window.show()
+        app_window.bring_forward()
         assert win.calls == ["show", "on_top=True", "on_top=False"]
         win.calls.clear()
         Form.WindowState = 1  # minimised
-        app_window.show()
+        app_window.bring_forward()
         assert win.calls == ["restore", "show", "on_top=True", "on_top=False"]
     finally:
         sock.close()
