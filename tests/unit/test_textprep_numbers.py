@@ -601,7 +601,6 @@ def _both_runs(text: str, language: str) -> tuple[str, str]:
         ("From 03/12/2019–05/12/2019.", "en-GB", "From 3 December 2019 to 5 December 2019."),
         # what a slash date is glued to, or a sign before it, leaves it as printed
         ("It is 03/12/2019-05/12/2019.", "en-GB", "It is 03/12/2019-05/12/2019."),
-        ("It is 3/12/2019 and 03/2/2019.", "en-GB", "It is 3/12/2019 and 03/2/2019."),
         (
             "It is v03/12/2019, a/03/12/2019 and 03/12/2019/x.",
             "en-US",
@@ -621,6 +620,62 @@ def _both_runs(text: str, language: str) -> tuple[str, str]:
         # fractions and slash chains that are no date read as before
         ("It is 3/4, 12/20 and 24/7.", "en-US", "It is 3 quarters, 12 out of 20 and 24/7."),
         ("It is 3/4, 12/20 and 24/7.", "en-GB", "It is 3 quarters, 12 out of 20 and 24/7."),
+        # a day or month of one digit reads as the two-digit form, never with a leading zero
+        # (#1499)
+        ("It opened on 3/12/2019.", "en-US", "It opened on March 12, 2019."),
+        ("On 03/2/2019 and 3/2/2019.", "en-US", "On March 2, 2019 and March 2, 2019."),
+        ("On 3/02/2019.", "en-US", "On March 2, 2019."),
+        ("On 2/29/2020.", "en-US", "On February 29, 2020."),
+        (
+            "On 2/29/2019, 4/31/2019, 13/1/2019, 0/12/2019 and 12/0/2019.",
+            "en-US",
+            "On 2/29/2019, 4/31/2019, 13/1/2019, 0/12/2019 and 12/0/2019.",
+        ),
+        ("It opened on 3/12/2019.", "en-GB", "It opened on 3 December 2019."),
+        ("On 03/2/2019 and 3/2/2019.", "en-GB", "On 3 February 2019 and 3 February 2019."),
+        ("On 3/02/2019.", "en-GB", "On 3 February 2019."),
+        ("On 29/2/2020 and 13/1/2019.", "en-GB", "On 29 February 2020 and 13 January 2019."),
+        (
+            "On 1/13/2019, 29/2/2019, 0/12/2019 and 12/0/2019.",
+            "en-GB",
+            "On 1/13/2019, 29/2/2019, 0/12/2019 and 12/0/2019.",
+        ),
+        *[
+            (
+                "On 3/12/2019, 03/2/2019, 3/2/2019 and 29/2/2020.",
+                tag,
+                "On 3/12/2019, 03/2/2019, 3/2/2019 and 29/2/2020.",
+            )
+            for tag in ("en", "en-AU", "en-CA", "de", "de-DE")
+        ],
+        *[
+            (
+                "On 3/12/19, 3/12/02019, 1/1/1499 and 1/1/2100.",
+                tag,
+                "On 3/12/19, 3/12/02019, 1/1/1499 and 1/1/2100.",
+            )
+            for tag in ("en-US", "en-GB")
+        ],
+        *[
+            (
+                "It is 003/12/2019, 3/123/2019, v3/12/2019, a/3/12/2019, 3/12/2019/x and "
+                "3/12/2019-4/12/2019.",
+                tag,
+                "It is 003/12/2019, 3/123/2019, v3/12/2019, a/3/12/2019, 3/12/2019/x and "
+                "3/12/2019-4/12/2019.",
+            )
+            for tag in ("en-US", "en-GB")
+        ],
+        ("From 3/1/2019–03/05/2019.", "en-US", "From March 1, 2019 to March 5, 2019."),
+        ("From 3/1/2019–03/05/2019.", "en-GB", "From 3 January 2019 to 3 May 2019."),
+        *[
+            (
+                "About 3/4 of them, 12/20 in all, 1/2/3 and 24/7.",
+                tag,
+                "About 3 quarters of them, 12 out of 20 in all, 1/2/3 and 24/7.",
+            )
+            for tag in ("en-US", "en-GB", "en")
+        ],
     ],
 )
 def test_a_slash_date_reads_by_the_region_of_the_tag(
@@ -728,6 +783,43 @@ def test_a_slash_date_reads_by_the_region_of_the_tag(
             "It is 2 03/12/2019 and 0.5 03/12/2019.",
         ),
         ("It is 1 out of 2 03/12/2019.", "en-US", "It is 1 out of 2 03/12/2019."),
+        # every guard holds for a day or month of one digit (#1499)
+        ("From 3/1–3/5/2019.", "en-US", "From 3/1 to 3/5/2019."),
+        ("From 3/1–3/5/2019.", "en-GB", "From 3/1 to 3/5/2019."),
+        ("From 3/12/2019–5.", "en-US", "From 3/12/2019 to 5."),
+        ("From 3/12/2019–5.", "en-GB", "From 3/12/2019 to 5."),
+        ("From 3/1/2019–03/05/2019 kg.", "en-GB", "From 3/1/2019 to 03/05/2019 kg."),
+        (
+            "It is p = 3/12/2019 and p equals 3/2/2019.",
+            "en-US",
+            "It is p equals 3/12/2019 and p equals 3/2/2019.",
+        ),
+        (
+            "It is p = 3/12/2019 and p equals 3/2/2019.",
+            "en-GB",
+            "It is p equals 3/12/2019 and p equals 3/2/2019.",
+        ),
+        ("It was 3/2/2000 = 0.0004.", "en-US", "It was 3/2/2000 equals 0.0004."),
+        ("It is −3/12/2019.", "en-GB", "It is minus 3/12/2019."),
+        ("It is minus 3/2/2019.", "en-US", "It is minus 3/2/2019."),
+        ("It is minus 3/2/2019.", "en-GB", "It is minus 3/2/2019."),
+        (
+            "Patient 7 scored 1/2 3/12/2019 at baseline.",
+            "en-GB",
+            "Patient 7 scored 1 out of 2 3/12/2019 at baseline.",
+        ),
+        ("It is 2 3/2/2019 and 0.5 3/2/2019.", "en-US", "It is 2 3/2/2019 and 0.5 3/2/2019."),
+        ("On 3/12/2019 kg.", "en-GB", "On 3/12/2019 kg."),
+        ("On 3/2/2019 Hz.", "en-US", "On 3/2/2019 Hz."),
+        ("It is 3/12/2019 x 3.", "en-GB", "It is 3/12/2019 x 3."),
+        ("It is 3/12/2019 × 3.", "en-US", "It is 3/12/2019 times 3."),
+        ("On 3/12/2019 patients came.", "en-US", "On 3/12/2019 patients came."),
+        ("On 3/12/2019 patients came.", "en-GB", "On 3 December 2019 patients came."),
+        ("On 3/12/2019:3 here.", "en-GB", "On 3/12/2019:3 here."),
+        ("On 3/2/2019:3 here.", "en-US", "On 3/2/2019:3 here."),
+        ("Phase I 3/2/2019 here.", "en-US", "Phase I 3/2/2019 here."),
+        ("It is 10⁶ 3/2/2019 here.", "en-US", "It is 10⁶ 3/2/2019 here."),
+        ("Phase I 3/2/2019 here.", "en-GB", "Phase I 3 February 2019 here."),
     ],
 )
 def test_a_slash_date_a_second_run_would_read_otherwise_stays_as_printed(
@@ -745,7 +837,9 @@ _BEFORE = st.sampled_from(
      "03/12/2019–", "03/12/2019 to ", "13/13/2019–", "5 to ", "3 - ", "3 − ", "Vol. ",
      # a fraction, a bare number or a minus sign before it, which a first run rewrites
      "1/2 ", "17/20 ", "3/4 ", "2 ", "0.5 ", "2.50 ", "1 out of 2 ", "− ", "−", "minus ",
-     "x − ", "7 scored 1/2 ", "Phase I ", "10⁶ "]
+     "x − ", "7 scored 1/2 ", "Phase I ", "10⁶ ",
+     # a slash date of one-digit parts joined before it (#1499)
+     "3/1/2019–", "3/1–", "3/1/2019 to "]
 )  # fmt: skip
 _AFTER = st.sampled_from(
     [".", ",", ")", "", " patients", " is", ":3", ": x", "–3", "-1", "/x", "x", "¹",
@@ -753,20 +847,27 @@ _AFTER = st.sampled_from(
      # a unit, "x N", a sign or a dash-joined part after it
      " kg", " s", " °C", " Hz", " K", " μm", "%", " x 3", " times 3", " = 0.5", " < 3",
      " equals 3", " less than 3", " ≥ 2", "–5", " to 5", " - 5", " − 5", " to 05/12/2019",
-     "–05/12/2019 kg", "–05/12/2019 patients", "–13/13/2019", "–05/12/19", " x"]
+     "–05/12/2019 kg", "–05/12/2019 patients", "–13/13/2019", "–05/12/19", " x",
+     # a slash date of one-digit parts joined after it (#1499)
+     "–3/5/2019", " to 3/5/2019", "–3/5/2019 kg", "–13/1/2019", "–3/5"]
 )  # fmt: skip
+
+
+_WIDTH = st.sampled_from([1, 2])
 
 
 @st.composite
 def _slash_dates(draw: st.DrawFn) -> Document:
     if draw(st.booleans()):  # a real date, in either order, so most examples read one
         day = draw(st.dates(datetime.date(1500, 1, 1), datetime.date(2099, 12, 31)))
-        date = f"{day:%m/%d/%Y}" if draw(st.booleans()) else f"{day:%d/%m/%Y}"
+        first, second = (day.month, day.day) if draw(st.booleans()) else (day.day, day.month)
+        year = day.year
     else:
         first = draw(st.integers(0, 32))
         second = draw(st.integers(0, 32))
         year = draw(st.sampled_from([19, 1499, 1500, 1900, 2000, 2019, 2020, 2099, 2100]))
-        date = f"{first:02d}/{second:02d}/{year}"
+    # a part of one or two digits, with or without a leading zero (#1499)
+    date = f"{first:0{draw(_WIDTH)}d}/{second:0{draw(_WIDTH)}d}/{year}"
     text = draw(_BEFORE) + date + draw(_AFTER)
     return make_document([(BlockKind.PARAGRAPH, text)], draw(_TAGS))
 
@@ -780,6 +881,8 @@ def _slash_dates(draw: st.DrawFn) -> Document:
 @example(make_document([(BlockKind.PARAGRAPH, "10/12/2000 = 0.0004")], "en-US"))
 @example(make_document([(BlockKind.PARAGRAPH, "1/2 03/12/2019")], "en-US"))
 @example(make_document([(BlockKind.PARAGRAPH, "\u221203/12/2019")], "en-US"))
+@example(make_document([(BlockKind.PARAGRAPH, "3/1/2019\u201303/05/2019")], "en-US"))
+@example(make_document([(BlockKind.PARAGRAPH, "Phase I 3/2/2019 here")], "en-US"))
 def test_a_slash_date_keeps_the_contract_and_reads_the_same_on_a_second_run(
     document: Document,
 ) -> None:
@@ -788,10 +891,18 @@ def test_a_slash_date_keeps_the_contract_and_reads_the_same_on_a_second_run(
     assert first == second
 
 
-@given(st.dates(min_value=datetime.date(1500, 1, 1), max_value=datetime.date(2099, 12, 31)))
-def test_every_real_date_reads_its_day_month_and_year(day: datetime.date) -> None:
-    us = read_in(f"On {day:%m/%d/%Y}.", "en-US")
-    gb = read_in(f"On {day:%d/%m/%Y}.", "en-GB")
+@given(
+    st.dates(min_value=datetime.date(1500, 1, 1), max_value=datetime.date(2099, 12, 31)),
+    _WIDTH,
+    _WIDTH,
+)
+def test_every_real_date_reads_its_day_month_and_year(
+    day: datetime.date, day_width: int, month_width: int
+) -> None:
+    # a day or month of one digit reads as one of two (#1499)
+    d, m = f"{day.day:0{day_width}d}", f"{day.month:0{month_width}d}"
+    us = read_in(f"On {m}/{d}/{day.year}.", "en-US")
+    gb = read_in(f"On {d}/{m}/{day.year}.", "en-GB")
     assert us == f"On {day:%B} {day.day}, {day.year}."
     assert gb == f"On {day.day} {day:%B} {day.year}."
 
