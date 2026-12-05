@@ -656,12 +656,12 @@
 # ---
 # name: test_every_citation_and_link_edit_is_as_recorded[sci2audio-ieee-sample]
   list([
-    "80 links accepted: … [Online]. Available[: https://github.com/dubidu22/ sci2audio]… -> ''",
+    "85 links set-aside: … [Online]. Available[: https://github.com/dubidu22/ sci2audio]… -> ''",
     "30 citations accepted: …and how they are set[ [1]].… -> ''",
-    "64 citations accepted: …ere for every reader[ [2]].… -> ''",
-    "73 citations accepted: …to test exactly that[ [3]].… -> ''",
-    "78 citations accepted: …[[1] ]IEEE Periodicals, IE… -> ''",
-    "79 citations accepted: …[[2] ]World Wide Web Conso… -> ''",
-    "80 citations accepted: …[[3] ]The sci2audio projec… -> ''",
+    "69 citations accepted: …ere for every reader[ [2]].… -> ''",
+    "78 citations accepted: …to test exactly that[ [3]].… -> ''",
+    "83 citations set-aside: …[[1] ]IEEE Periodicals, IE… -> ''",
+    "84 citations set-aside: …[[2] ]World Wide Web Conso… -> ''",
+    "85 citations set-aside: …[[3] ]The sci2audio projec… -> ''",
   ])
 # ---

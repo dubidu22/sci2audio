@@ -43,9 +43,9 @@ IDS = [paper.stem for paper in PAPERS]
 GERMAN_PAPERS = {"arxiv2017-maass-privacyscore"}
 GERMAN_LATER: dict[str, int] = {}
 # Truth items layout does not find yet, as (paper, heading or caption label), each with the
-# Issue that finds it: the IEEE sample's "References" heading (#1763), so its reference list
-# is read, and its "TABLE I" (#1765), so no notice names it.
-NOT_YET_HEADINGS: dict[tuple[str, str], int] = {("sci2audio-ieee-sample", "References"): 1763}
+# Issue that finds it: the IEEE sample's "TABLE I" (#1765), so no notice names it. No heading
+# since #1763 found the IEEE sample's "References".
+NOT_YET_HEADINGS: dict[tuple[str, str], int] = {}
 NOT_YET_CAPTIONS: dict[tuple[str, str], int] = {("sci2audio-ieee-sample", "TABLE I"): 1765}
 
 

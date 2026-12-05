@@ -12,7 +12,7 @@ import itertools
 from core_strategies import contents
 from hypothesis import example, given
 from hypothesis import strategies as st
-from test_layout import LEFT, RIGHT, content
+from test_layout import LEFT, MIDDLE, RIGHT, content
 
 from sci2audio.app import default_selection, find_chapters
 from sci2audio.core import (
@@ -1332,6 +1332,151 @@ def test_body_style_numbered_items_stay_list_items_beside_run_in_headings() -> N
     items = [b.text for b in doc.blocks if b.kind is BlockKind.LIST_ITEM]
     assert items == ["1) The first entry of the list.", "2) The second entry of the list."]
     assert [label for _, label in headings(doc)] == ["I", "II", "A", "1)", "2)", "B"]
+
+
+# IEEE headings set at body size (#1763): Roman sections centred in their column, lettered
+# subsections in italics, both in the font and size of the running text, so no font rule
+# keeps them. They are found by their number and their place.
+
+
+def centred(page: Page, text: str, size: float = 10.0) -> Page:
+    """A line in the body text's font and size, centred in the column, white above it."""
+    page.y += 8
+    half = 2.5 * len(text)
+    box = Box(MIDDLE - half, page.y, MIDDLE + half, page.y + 10.0)
+    page.lines.append(TextLine(f"h{next(_ids)}", (TextRun(text, "Times", size),), box))
+    page.y += 16
+    return page
+
+
+def italic(page: Page, text: str) -> Page:
+    """A line in the body size in italics at the column's left edge, white above it."""
+    page.y += 8
+    box = Box(LEFT, page.y, LEFT + 5.0 * len(text), page.y + 10.0)
+    run = TextRun(text, "Times-Italic", 10.0, italic=True)
+    page.lines.append(TextLine(f"h{next(_ids)}", (run,), box))
+    page.y += 16
+    return page
+
+
+def body_size_ieee(*sections: str) -> Page:
+    """Roman sections centred, two italic subsections under the second, then the
+    unnumbered back matter set like the sections."""
+    page = Page()
+    for k, name in enumerate(sections):
+        centred(page, name).body(2)
+        if k == 1:
+            italic(page, "A. Setup").body(2)
+            italic(page, "B. Data").body(2)
+    centred(page, "Acknowledgment").body(2)
+    return centred(page, "References").body(2)
+
+
+def test_body_size_roman_sections_centred_in_their_column_are_level_one() -> None:
+    doc = body_size_ieee("I. Introduction", "II. Method", "III. Results").build()
+    assert tree(doc.sections) == [
+        ("I. Introduction", 1),
+        ("II. Method", 1),
+        [("A. Setup", 2), ("B. Data", 2)],
+        ("III. Results", 1),
+        ("Acknowledgment", 1),
+        ("References", 1),
+    ]
+    assert [label for _, label in headings(doc)] == ["I", "II", "A", "B", "III", "", ""]
+
+
+def test_a_centred_roman_section_in_another_size_than_the_others_is_found_by_its_place() -> None:
+    """Small capitals: in "III. METHODS" most letters may be the capitals' 10 point, in
+    "I. INTRODUCTION" the small capitals' 8 point. The place decides, not the style vote."""
+    page = centred(Page(), "I. INTRODUCTION", 8.0).body(2)
+    centred(page, "II. BACKGROUND", 8.0).body(2)
+    centred(page, "III. METHODS").body(2)
+    italic(page, "A. Setup").body(2)
+    centred(page, "REFERENCES", 8.0).body(2)
+    assert tree(page.build().sections) == [
+        ("I. INTRODUCTION", 1),
+        ("II. BACKGROUND", 1),
+        ("III. METHODS", 1),
+        [("A. Setup", 2)],
+        ("REFERENCES", 1),
+    ]
+
+
+def test_body_size_roman_lines_at_the_column_edge_are_no_headings() -> None:
+    page = plain(Page(), "I. Introduction").body(2)
+    plain(page, "II. Method").body(2)
+    italic(page, "A. Setup").body(2)
+    centred(page, "References").body(2)
+    assert headings(page.build()) == []
+
+
+def test_one_centred_roman_line_is_no_heading() -> None:
+    assert headings(body_size_ieee("I. Introduction").build()) == []
+
+
+def test_centred_roman_lines_out_of_sequence_are_no_headings() -> None:
+    assert headings(body_size_ieee("I. Introduction", "III. Method").build()) == []
+
+
+def test_centred_back_matter_in_a_paper_without_roman_sections_by_place_is_no_heading() -> None:
+    page = Page().heading("1 Introduction").body(2).heading("2 Method").body(2)
+    centred(page, "Acknowledgment").body(2)
+    centred(page, "References").body(2)
+    assert headings(page.build()) == [("1 Introduction", "1"), ("2 Method", "2")]
+
+
+def test_a_centred_line_that_names_no_back_matter_is_no_heading() -> None:
+    page = centred(Page(), "I. Introduction").body(2)
+    centred(page, "II. Method").body(2)
+    centred(page, "Closing Remarks").body(2)
+    assert [label for _, label in headings(page.build())] == ["I", "II"]
+
+
+def test_a_body_size_letter_out_of_running_order_is_no_subsection() -> None:
+    page = centred(Page(), "I. Introduction").body(2)
+    italic(page, "B. Setup").body(2)
+    centred(page, "II. Method").body(2)
+    italic(page, "A. Setup").body(2)
+    italic(page, "C. Data").body(2)
+    assert [label for _, label in headings(page.build())] == ["I", "II", "A"]
+
+
+def test_a_body_size_letter_counts_again_from_a_under_each_section() -> None:
+    page = centred(Page(), "I. Introduction").body(2)
+    italic(page, "A. Scope").body(2)
+    italic(page, "B. Terms").body(2)
+    centred(page, "II. Method").body(2)
+    italic(page, "A. Setup").body(2)
+    assert [label for _, label in headings(page.build())] == ["I", "A", "B", "II", "A"]
+
+
+def test_an_upright_letter_on_a_line_of_its_own_before_a_new_paragraph_is_a_subsection() -> None:
+    page = centred(Page(), "I. Introduction").body(2)
+    centred(page, "II. Method").body(2)
+    plain(page, "A. Setup").body(2)
+    plain(page, "B. Data").body(2)
+    doc = page.build()
+    assert tree(doc.sections) == [
+        ("I. Introduction", 1),
+        ("II. Method", 1),
+        [("A. Setup", 2), ("B. Data", 2)],
+    ]
+
+
+def test_a_run_in_head_under_a_body_size_letter_is_level_three_not_a_list_item() -> None:
+    page = centred(Page(), "I. Introduction").body(2)
+    centred(page, "II. Method").body(2)
+    italic(page, "A. Setup").body(2)
+    run_in(page, "1) Hardware:", italic=True)
+    run_in(page, "2) Software:", "The code is written in a language of its own", True)
+    italic(page, "B. Data").body(2)
+    doc = page.build()
+    assert tree(doc.sections) == [
+        ("I. Introduction", 1),
+        ("II. Method", 1),
+        [("A. Setup", 2), [("1) Hardware", 3), ("2) Software", 3)], ("B. Data", 2)],
+    ]
+    assert not [b for b in doc.blocks if b.kind is BlockKind.LIST_ITEM]
 
 
 # The publisher's front matter named by the outline (#456, D-755)
