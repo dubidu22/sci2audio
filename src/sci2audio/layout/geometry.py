@@ -147,11 +147,14 @@ def text_area(lines: list[TextLine], share: float) -> tuple[float, float]:
     return lefts[cut], rights[len(rights) - 1 - cut]
 
 
-def body_size(content: Content) -> float:
-    """The font size most of the text is set in (0 if the file has no sizes)."""
+def body_size(content: Content, leaving_out: frozenset[str] = frozenset()) -> float:
+    """The font size most of the text is set in, the lines whose ids are `leaving_out` not
+    counted (0 if the lines counted have no sizes)."""
     sizes: Counter[float] = Counter()
     for page in content.pages:
         for line in page.lines:
+            if line.id in leaving_out:
+                continue
             for run in line.runs:
                 sizes[run.size] += len(run.text)
     return sizes.most_common(1)[0][0] if sizes else 0.0
