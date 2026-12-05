@@ -1998,7 +1998,9 @@ def _arrows_read_after_dates(
     this step reads in words, where the statistics step leaves it after the date's full stop:
     a second run reads it after the month ("am 3.4. ⇒ Mai" is "am dritten April daraus folgt
     Mai", as "am 3. April ⇒ Mai" is), so this run does too, with the statistics step's words
-    (#1383). A named arrow ("am 3.4. ⇒ bezeichnet") is left after the month too."""
+    (#1383). A named arrow ("am 3.4. ⇒ bezeichnet") is left after the month too. Borrowing
+    the statistics step's words is bound by "A step that proposes another step's reading" in
+    `readings.py`."""
     read_dates = set(dates)
     arrows = []
     for c in found:

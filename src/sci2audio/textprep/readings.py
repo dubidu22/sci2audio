@@ -50,13 +50,14 @@ hold.
 4. One category: both steps are in the same category, so one switch keeps or drops both
    edits, as the readings' default switches assume. Steps in two categories may not borrow;
    such a reading needs another design (moving the rule, splitting the question) and an
-   issue. `test_textprep_readings.py` checks it for the one case below.
+   issue. `test_textprep_readings.py` checks it for the cases below.
 5. The edit is this step's: the report shows it under this step, with a reason naming the
    borrowed reading ('"~" after a number read in words read as "about"'). Plugins are never
    asked, as for every reading.
-6. Where it is done: only in `numbers_de.tildes_read_after` (the units step's "~" after a
-   number the numbers step reads in words, #1234). A new case is added to this list in the
-   pull request that makes it.
+6. Where it is done: only in the numbers step, in `numbers_de.tildes_read_after` (the units
+   step's "~" after a number it reads in words, #1234) and `numbers_de._arrows_read_after_dates`
+   (the statistics step's arrow after a German date it reads in words, #1383). A new case is
+   added to this list, and to the category test, in the pull request that makes it.
 
 This module is internal to text preparation; it is no part of the public text-step interface
 (`sci2audio.textprep.api`).
