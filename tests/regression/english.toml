@@ -7629,6 +7629,20 @@ expected = [
 ]
 
 [[case]]
+id = "citation-glued-to-a-link-before-an-identifier"
+audit = 0
+issue = 1509
+goal = "A citation glued to a link with a bracketed identifier after it ('(Sh 2019)http://x (27794)') goes with the link and the identifier, as with ordinary spacing, where the citations step never returned (#1509)."
+blocks = [
+    { kind = "paragraph", text = "It holds (Sh 2019)http://x (27794) here." },
+    { kind = "paragraph", text = "It holds (Müller, 2019)https://x.org (527794) here." },
+]
+expected = [
+    "It holds here.",
+    "It holds here.",
+]
+
+[[case]]
 id = "units-no-x-after-the-number-of-a-source"
 audit = 0
 issue = 1884

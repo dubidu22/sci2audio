@@ -759,6 +759,28 @@ def test_identifier_brackets_add_no_second_run_change(case: tuple[str, str], lan
     assert read_all(once, language) == once, (text, once)
 
 
+@pytest.mark.timeout(10)
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("en", "(Sh 2019)http://x (27794)", ""),
+        ("de", "(Sh 2019)http://x (27794)", ""),
+        ("de", "(vgl. Ml 2019)http://g (18026)", ""),
+        ("en", "It holds (Sh 2019)http://x (27794) here.", "It holds here."),
+        ("de", "Es gilt (vgl. Ml 2019)http://g (18026) hier.", "Es gilt hier."),
+    ],
+)  # fmt: skip
+def test_a_citation_glued_to_a_link_before_an_identifier_returns(
+    language: str, printed: str, said: str
+) -> None:
+    """Without the identifier the link's span came out empty, its end at its own start, and
+    the walk past the removed links never ended (#1509). The citation, the link and the
+    identifier go, as with "(Müller, 2019)https://x.org (527794)", on both runs."""
+    once = read_all(printed, language)
+    assert once == said
+    assert read_all(once, language) == once
+
+
 def test_a_deep_nest_of_brackets_does_not_crash() -> None:  # M3
     text = "(" * 5000 + "Smith, 2019" + ")" * 5000
     document = make_document([(BlockKind.PARAGRAPH, text)])

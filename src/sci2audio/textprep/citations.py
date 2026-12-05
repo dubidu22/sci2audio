@@ -1106,17 +1106,9 @@ class _Rules:
         result: list[_Found] = []
         kept_end = 0
         for start, end, kind, replacement, reason in found:
-            after = end  # past the removed links right after it
-            while not self.links_read and after in self._link_ends:
-                after = self._link_ends[after]
+            after = self._past_links(end)
             if kind is EditKind.REMOVE and self.join_after.match(text, after):
-                before = start  # past the removed links right before it
-                while (
-                    not self.links_read
-                    and before in self._link_starts
-                    and self._link_starts[before] >= kept_end
-                ):
-                    before = self._link_starts[before]
+                before = self._before_links(start, kept_end)
                 window = max(kept_end, before - _LOOK_BACK)
                 left = self.join_before.search(text, window, before)
                 if (
@@ -2978,6 +2970,31 @@ class _Rules:
             return start, end
         return _with_space(text, start, end)
 
+    def _past_links(self, position: int) -> int:
+        """`position` past the removed links that start there, one after another. A look past
+        the removed identifiers can see a link's span come out empty, its end at its own start
+        ("(Sh 2019)http://x (27794)"): such a span ends the walk, and no end is visited twice,
+        so the walk always returns (#1509)."""
+        seen: set[int] = set()
+        while not self.links_read and position in self._link_ends and position not in seen:
+            seen.add(position)
+            position = self._link_ends[position]
+        return position
+
+    def _before_links(self, position: int, floor: int) -> int:
+        """`position` before the removed links that end there and start at `floor` or later,
+        one after another; as `_past_links`, an empty span ends the walk (#1509)."""
+        seen: set[int] = set()
+        while (
+            not self.links_read
+            and position in self._link_starts
+            and self._link_starts[position] >= floor
+            and position not in seen
+        ):
+            seen.add(position)
+            position = self._link_starts[position]
+        return position
+
     def _said_as_a_word(self, text: str, position: int) -> bool:
         """True if the units step reads the number at `position` as a word: German "[1]1 kg"
         is "[1]ein Kilogramm" after a first run, whose "[1]" a second run removes before the
@@ -2992,8 +3009,7 @@ class _Rules:
         """True if a word stands right at `position`, past the removed links that start there,
         or past a square bracket glued to a number said as a word, which goes too:
         "(Müller, 2019)[2]1 K" reads "ein Kelvin" after the space before it (#1232)."""
-        while not self.links_read and position in self._link_ends:
-            position = self._link_ends[position]
+        position = self._past_links(position)
         square = _SQUARE.match(text, position)
         if (
             square is not None
