@@ -13,13 +13,14 @@ from typing import Any
 
 import pytest
 from audio_fakes import FakeVoice
-from chooser_helpers import FakeDecider, MemoryStore
+from chooser_helpers import FakeDecider, MemoryKeys, MemoryStore
 from cli_helpers import FakeSource
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_web_player import readalong, record
 from web_helpers import (
     ORIGIN,
+    anonymous,
     browser,
     make_config,
     offline,  # noqa: F401 - fixture
@@ -59,7 +60,9 @@ SECRET = "sk-ant-test-0123456789-never-shown"  # noqa: S105 - no key of anyone: 
 
 
 class Server:
-    def __init__(self, tmp_path: Path, missing: str = "", source: Any = "fake") -> None:
+    def __init__(
+        self, tmp_path: Path, missing: str = "", source: Any = "fake", keys: Any = None
+    ) -> None:
         self.config = make_config(tmp_path)
         self.fake = FakeSource(FakeDecider("b"), missing)
         self.voice = FakeVoice()
@@ -67,6 +70,7 @@ class Server:
             self.config,
             voice=lambda models_dir: self.voice.source(),
             decider=self.fake.source() if source == "fake" else source,
+            keys=keys,
         )
 
     @property
@@ -730,3 +734,306 @@ def test_the_webs_record_names_the_chooser_only_when_it_is_on(tmp_path: Path) ->
     data = json.loads(text)
     data["made"]["ai"] = "yes"
     assert web_record_of(json.dumps(data), "0123456789abcdef")[1] == off
+
+
+# --- the key stored in the system keychain (#1689) -------------------------------------------
+
+STORED = "sk-ant-test-5555555555-kept-in-the-keychain"
+NAMED = "sk-ant-test-7777777777-in-the-variable"
+TROUBLE = "keychain says: user canceled (sk-ant-trouble-text)"
+
+
+def keyed(tmp_path: Path, keys: MemoryKeys, environ: dict[str, str] | None = None) -> Server:
+    """A server with the real source on a made-up environment and a store in memory."""
+    return Server(tmp_path, source=claude_source(environ or {}, keys), keys=keys)
+
+
+def status_of(page: str) -> str:
+    return html.unescape(panel(page).split('id="ai-status">')[1].split("</p>")[0])
+
+
+def key_form(page: str) -> str:
+    return panel(page).split('id="ai-key"')[1].split("</form>")[0]
+
+
+def test_with_the_switch_off_nothing_looks_in_the_store(tmp_path: Path) -> None:
+    keys = MemoryKeys(STORED)
+    server = keyed(tmp_path, keys)
+    client = server.client()
+    page = client.get("/settings").text
+    assert 'id="ai-key"' in panel(page)
+    assert key_form(page).split(">")[0].endswith(" hidden")  # drawn, not shown
+    assert status_of(page).startswith(f"No key was found in {KEY_VARIABLE}")  # as before
+    assert client.get("/api/v1/settings").json()["ai"]["key"] is False
+    view = client.get("/api/v1/ai/key").json()
+    assert view["shown"] is False
+    assert (view["stored"], view["usable"]) == (False, False)
+    document = open_book(client)
+    assert job(client, "script", document)["state"] == "done"
+    assert job(client, "audio", document, ai_limit=1.0)["state"] == "done"
+    for path in ("/", f"/documents/{document}", "/privacy"):
+        assert client.get(path).status_code == 200
+    assert keys.calls == []
+
+
+def test_a_page_of_a_report_made_with_the_chooser_reads_no_store_once_it_is_off(
+    tmp_path: Path,
+) -> None:
+    keys = MemoryKeys(STORED)
+    server = keyed(tmp_path, keys)
+    client = server.client()
+    turn_on(client)
+    document = open_book(client)
+    assert job(client, "script", document)["state"] == "done"
+    response = client.put("/api/v1/settings", json={**saved(client), "ai": False})
+    assert response.status_code == 200
+    keys.calls.clear()
+    assert client.get(f"/documents/{document}").status_code == 200
+    assert client.get("/api/v1/settings").status_code == 200
+    assert keys.calls == []
+
+
+def test_with_the_switch_on_the_field_is_shown_empty(tmp_path: Path) -> None:
+    keys = MemoryKeys(STORED)
+    client = keyed(tmp_path, keys).client()
+    turn_on(client)
+    form = key_form(client.get("/settings").text)
+    assert " hidden" not in form.split(">")[0]
+    field = form.split('id="settings-ai-key"')[1].split(">")[0]
+    assert 'type="password"' in form.split('id="settings-ai-key"')[0].split("<input")[-1] + field
+    assert 'autocomplete="off"' in field
+    assert "value=" not in field
+    assert 'id="ai-key-remove"' in form
+    assert " hidden" not in form.split('id="ai-key-remove"')[1].split(">")[0]
+
+
+def test_storing_a_key_puts_it_once_and_the_answer_does_not_hold_it(tmp_path: Path) -> None:
+    keys = MemoryKeys()
+    client = keyed(tmp_path, keys).client()
+    turn_on(client)
+    remove = key_form(client.get("/settings").text).split('id="ai-key-remove"')[1]
+    assert remove.split(">")[0].endswith(" hidden")  # nothing stored yet
+    keys.calls.clear()
+    response = client.post("/api/v1/ai/key", json={"key": f"  {STORED}\n"})
+    assert response.status_code == 200, response.text
+    assert keys.calls.count("put") == 1
+    assert keys.key == STORED
+    assert STORED not in response.text
+    assert response.json()["stored"] is True
+    assert "system keychain is used" in response.json()["status"]
+    assert "system keychain is used" in status_of(client.get("/settings").text)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"key": "sk-ant secret-with-a-space"},
+        {"key": "sk-ant-sécret-not-ascii"},
+        {"key": "sk-ant-" + "s" * 600},
+        {"key": "sk-ant-secret\u0000control"},
+        {"key": ""},
+        {"key": "   "},
+        {"key": 4242424242},
+        {"key": ["sk-ant-secret-in-a-list"]},
+        {"key": {"sk-ant-secret-as-a-name": 1}},
+        {"other": "sk-ant-secret-elsewhere"},
+    ],
+)
+def test_a_key_that_is_no_key_is_refused_without_repeating_it(
+    tmp_path: Path, body: dict[str, Any]
+) -> None:
+    keys = MemoryKeys()
+    client = keyed(tmp_path, keys).client()
+    turn_on(client)
+    keys.calls.clear()
+    response = client.post("/api/v1/ai/key", json=body)
+    assert response.status_code == 422, response.text
+    assert "put" not in keys.calls
+    for value in body.values():
+        for part in re.findall(r"[\w-]{6,}", json.dumps(value)):
+            assert part not in response.text
+    assert "secret" not in response.text
+
+
+def test_a_body_that_is_no_json_is_refused_without_repeating_it(tmp_path: Path) -> None:
+    keys = MemoryKeys()
+    client = keyed(tmp_path, keys).client()
+    turn_on(client)
+    response = client.post(
+        "/api/v1/ai/key",
+        content=b'{"key": "sk-ant-secret-unterminated',
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 422, response.text
+    assert "secret" not in response.text
+    assert "put" not in keys.calls
+
+
+def test_storing_needs_the_token_and_the_origin(tmp_path: Path) -> None:
+    keys = MemoryKeys()
+    server = keyed(tmp_path, keys)
+    turn_on(server.client())
+    body = {"key": STORED}
+    assert anonymous(server.app).post("/api/v1/ai/key", json=body).status_code == 401
+    cookie_only = browser(server.app, server.config)  # no Origin
+    assert cookie_only.post("/api/v1/ai/key", json=body).status_code == 403
+    assert cookie_only.delete("/api/v1/ai/key").status_code == 403
+    other = browser(server.app, server.config)
+    other.headers["Origin"] = "http://127.0.0.1:1"
+    assert other.post("/api/v1/ai/key", json=body).status_code == 403
+    assert "put" not in keys.calls
+    assert "remove" not in keys.calls
+
+
+def test_removing_the_key_removes_it(tmp_path: Path) -> None:
+    keys = MemoryKeys(STORED)
+    client = keyed(tmp_path, keys).client()
+    turn_on(client)
+    response = client.delete("/api/v1/ai/key")
+    assert response.status_code == 200, response.text
+    assert keys.calls.count("remove") == 1
+    assert keys.key == ""
+    assert response.json()["stored"] is False
+    assert status_of(client.get("/settings").text).startswith("No key was found")
+
+
+def test_with_the_switch_off_the_key_is_neither_stored_nor_removed(tmp_path: Path) -> None:
+    keys = MemoryKeys(STORED)
+    client = keyed(tmp_path, keys).client()
+    for response in (
+        client.post("/api/v1/ai/key", json={"key": NAMED}),
+        client.delete("/api/v1/ai/key"),
+    ):
+        assert response.status_code == 409, response.text
+        assert response.json()["error"] == "ai-off"
+    assert keys.calls == []
+    assert keys.key == STORED
+
+
+def test_a_store_that_fails_is_no_key_and_its_words_show_nowhere(tmp_path: Path) -> None:
+    keys = MemoryKeys(STORED, failing=TROUBLE)
+    client = keyed(tmp_path, keys).client()
+    turn_on(client)
+    page = client.get("/settings")
+    assert page.status_code == 200
+    assert status_of(page.text).startswith("No key was found")
+    stored = client.post("/api/v1/ai/key", json={"key": NAMED})
+    removed = client.delete("/api/v1/ai/key")
+    for response in (stored, removed):
+        assert response.status_code == 503, response.text
+        assert response.json()["error"] == "keychain-failed"
+    for text in (page.text, stored.text, removed.text, client.get("/api/v1/ai/key").text):
+        assert "user canceled" not in text
+        assert "sk-ant-trouble-text" not in text
+        assert NAMED not in text
+
+
+def test_a_server_without_a_store_has_no_usable_keychain(tmp_path: Path) -> None:
+    client = Server(tmp_path, source=claude_source({})).client()
+    turn_on(client)
+    view = client.get("/api/v1/ai/key").json()
+    assert (view["shown"], view["usable"], view["stored"]) == (True, False, False)
+    response = client.post("/api/v1/ai/key", json={"key": NAMED})
+    assert response.status_code == 503
+    assert response.json()["error"] == "keychain-failed"
+
+
+@pytest.mark.parametrize(
+    ("environ", "stored", "can", "english", "german"),
+    [
+        (
+            {KEY_VARIABLE: NAMED},
+            "",
+            True,
+            f"The key in {KEY_VARIABLE} is used.",
+            f"Der Schlüssel in {KEY_VARIABLE} wird verwendet.",
+        ),
+        (
+            {KEY_VARIABLE: NAMED},
+            STORED,
+            True,
+            f"The key in {KEY_VARIABLE} is used. The key stored in the system keychain is used "
+            f"when {KEY_VARIABLE} is not set.",
+            f"Der Schlüssel in {KEY_VARIABLE} wird verwendet. Der im Schlüsselbund des Systems "
+            f"gespeicherte Schlüssel wird verwendet, wenn {KEY_VARIABLE} nicht gesetzt ist.",
+        ),
+        (
+            {},
+            STORED,
+            True,
+            "The key stored in the system keychain is used.",
+            "Der im Schlüsselbund des Systems gespeicherte Schlüssel wird verwendet.",
+        ),
+        (
+            {},
+            "",
+            True,
+            f"No key was found in {KEY_VARIABLE} or in the system keychain.",
+            f"Weder in {KEY_VARIABLE} noch im Schlüsselbund des Systems wurde ein Schlüssel "
+            "gefunden.",
+        ),
+        (
+            {},
+            "",
+            False,
+            "This computer has no system keychain sci2audio can use",
+            "Dieser Computer hat keinen Schlüsselbund, den sci2audio verwenden kann",
+        ),
+    ],
+)
+def test_the_status_names_where_the_key_comes_from(
+    tmp_path: Path,
+    environ: dict[str, str],
+    stored: str,
+    can: bool,
+    english: str,
+    german: str,
+) -> None:
+    keys = MemoryKeys(stored, can=can)
+    client = keyed(tmp_path, keys, environ).client()
+    turn_on(client)
+    assert english in status_of(client.get("/settings").text)
+    assert english in client.get("/api/v1/ai/key").json()["status"]
+    client.cookies.set("sci2audio-language", "de")
+    assert german in status_of(client.get("/settings").text)
+    assert german in client.get("/api/v1/ai/key").json()["status"]
+    form = key_form(client.get("/settings").text)
+    assert f'data-usable="{"yes" if can else "no"}"' in form
+    if not can:
+        assert KEY_VARIABLE in status_of(client.get("/settings").text)
+        assert "docs/installing.md" in status_of(client.get("/settings").text)
+
+
+def test_the_stored_key_is_in_no_page_answer_or_file(tmp_path: Path) -> None:
+    """A sentinel key in the store: nothing the server answers or writes holds it."""
+    keys = MemoryKeys()
+    server = keyed(tmp_path, keys)
+    client = server.client()
+    turn_on(client)
+    stored = client.post("/api/v1/ai/key", json={"key": STORED})
+    assert stored.status_code == 200
+    document = open_book(client)
+    assert job(client, "script", document)["state"] == "done"
+    assert job(client, "audio", document)["state"] == "done"  # no limit: no request
+    seen = [stored.text, client.get("/api/v1/settings").text, client.get("/openapi.json").text]
+    seen += [client.get("/api/v1/ai/key").text]
+    seen += [client.get(f"/api/v1/documents/{document}/report").text]
+    for path in ("/", "/settings", "/privacy", f"/documents/{document}"):
+        for language in ("en", "de"):
+            client.cookies.set("sci2audio-language", language)
+            answer = client.get(path)
+            assert answer.status_code == 200, path
+            seen.append(answer.text)
+    seen.append(client.delete("/api/v1/ai/key").text)
+    for folder in (server.config.config_file.parent, server.config.work_root):
+        seen += [
+            file.read_text(encoding="utf-8", errors="replace")
+            for file in folder.rglob("*")
+            if file.is_file()
+        ]
+    assert server.config.config_file.is_file()
+    assert len(seen) > 14
+    for text in seen:
+        assert STORED not in text
+        assert STORED[:16] not in text
+        assert STORED[-12:] not in text

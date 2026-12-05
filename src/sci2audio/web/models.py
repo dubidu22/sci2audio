@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 
 from sci2audio.app.cost import DEFAULT_MODEL
 from sci2audio.core.captures import TEXT_LIMIT
@@ -200,7 +200,10 @@ class AiOut(BaseModel):
     """What the AI chooser has on this computer (#1645). The key itself is never sent."""
 
     available: bool = Field(description="a key is set and the client library can be loaded")
-    key: bool = Field(description="a key is set in the environment sci2audio was started in")
+    key: bool = Field(
+        description="a key is set in the environment sci2audio was started in, or, with the "
+        "chooser on, stored in the system keychain (#1689)"
+    )
     sdk: bool = Field(
         description="false: a key is set and the client library is not installed; "
         "without a key the library is not looked for"
@@ -208,6 +211,27 @@ class AiOut(BaseModel):
     host: str = Field(description="the one host its requests go to")
     prices_date: str = Field(description="the day the prices below were read")
     models: list[AiModelOut]
+
+
+class AiKeyIn(Strict):
+    """The key to store in the system keychain (#1689). An answer never repeats it, not
+    even when it is refused."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    key: StrictStr = Field(
+        description="1 to 512 characters of printable ASCII without spaces, once stripped"
+    )
+
+
+class AiKeyOut(BaseModel):
+    """Where the AI chooser's key is, never the key (#1689). With the chooser off only the
+    environment is looked in: no keychain is opened."""
+
+    shown: bool = Field(description="the chooser is on, so Settings shows the key's field")
+    status: str = Field(description="where the key is, in words in the page's language")
+    stored: bool = Field(description="a key is stored in the system keychain")
+    usable: bool = Field(description="this computer has a system keychain sci2audio can use")
 
 
 class SettingsOut(BaseModel):

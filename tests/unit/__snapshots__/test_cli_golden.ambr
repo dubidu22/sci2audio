@@ -46,8 +46,9 @@
                           text-step plugins
     --ai                  let the AI chooser decide the spots the rules are
                           unsure of, among the readings the rules offer; needs
-                          the ai extra and a key in ANTHROPIC_API_KEY (default:
-                          off, whatever the saved settings say)
+                          the ai extra and a key in ANTHROPIC_API_KEY or stored
+                          in Settings (default: off, whatever the saved settings
+                          say)
     --ai-model ID         with --ai: the model to ask, claude-opus-5-5 or
                           claude-haiku-5-5 (default: as saved, else the first)
     -q, --quiet           no progress lines
@@ -122,8 +123,9 @@
                           text-step plugins
     --ai                  let the AI chooser decide the spots the rules are
                           unsure of, among the readings the rules offer; needs
-                          the ai extra and a key in ANTHROPIC_API_KEY (default:
-                          off, whatever the saved settings say)
+                          the ai extra and a key in ANTHROPIC_API_KEY or stored
+                          in Settings (default: off, whatever the saved settings
+                          say)
     --ai-model ID         with --ai: the model to ask, claude-opus-5-5 or
                           claude-haiku-5-5 (default: as saved, else the first)
     -q, --quiet           no progress lines

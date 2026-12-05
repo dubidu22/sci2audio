@@ -20,9 +20,11 @@ from pathlib import Path
 from types import FrameType
 
 import uvicorn
+from fastapi import FastAPI
 from starlette.types import ASGIApp
 
 from sci2audio.app.claude import claude_source
+from sci2audio.app.keystore import SystemKeyStore
 from sci2audio.web import instance
 from sci2audio.web.config import HOST, OutsideJob, ServerConfig, server_config
 from sci2audio.web.jobs import JobKind
@@ -185,6 +187,15 @@ def saying(say: Callable[[str], None]) -> instance.Tell:
     return tell
 
 
+def _app(config: ServerConfig) -> FastAPI:
+    """The server's app with the real decider source and key store (ADR 0002, #1689): the key
+    is read from this process's environment, else from the system keychain, here and nowhere
+    else in the server. Making the store opens no keychain: only Settings with the chooser
+    on, and a job that asks, look in it."""
+    keys = SystemKeyStore()
+    return create_app(config, decider=claude_source(os.environ, keys), keys=keys)
+
+
 def serve(
     sock: socket.socket,
     config: ServerConfig,
@@ -201,9 +212,7 @@ def serve(
     opened first, and the browser goes on to the last one's page (#640); `tell` (else
     `say`) is given what could not be opened. Launched as "browser", a `Watch` also ends it
     on Quit or when idle (#215)."""
-    # the launch is where the real decider source comes in (ADR 0002): the key is read
-    # from this process's environment here and nowhere else in the server
-    app = create_app(config, decider=claude_source(os.environ))
+    app = _app(config)
     state = app.state.sci2audio
     first = "/"
     if files:
@@ -259,7 +268,7 @@ class Background:
     `stop()` ends it as Ctrl-C would and waits for it."""
 
     def __init__(self, sock: socket.socket, config: ServerConfig) -> None:
-        self.app = create_app(config, decider=claude_source(os.environ))  # as `serve` does
+        self.app = _app(config)  # as `serve` does
         self.state: ServerState = self.app.state.sci2audio
         self._ready = threading.Event()
         self._server = _Server(uvicorn_config(self.app), self._ready.set)

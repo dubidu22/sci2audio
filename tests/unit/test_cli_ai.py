@@ -11,11 +11,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from chooser_helpers import Brackets, FakeDecider
+from chooser_helpers import Brackets, FakeDecider, MemoryKeys
 from cli_helpers import Cli, FakeSource
 
 from sci2audio.app import JobSettings, save_settings
 from sci2audio.app.chooser import DeciderSource, Reply
+from sci2audio.app.claude import claude_source
 from sci2audio.app.cost import CHEAPER_MODEL, DEFAULT_MODEL, PRICES_DATE, Usage
 from sci2audio.cli import CliEnv
 from sci2audio.testing import no_network
@@ -26,6 +27,7 @@ BOOK = (
 )
 # big enough that one request uses up a limit of a few cents
 COSTLY = Usage(5000, 1000, requests=1)
+STORED = "sk-ant-test-2718281828-stored-in-settings"  # made up: no key of anyone
 
 
 @pytest.fixture(autouse=True)
@@ -86,6 +88,55 @@ def test_the_real_environment_is_the_only_one_with_the_real_source(tmp_path: Pat
     real = CliEnv.real().decider
     assert isinstance(real, DeciderSource)
     assert real.host
+
+
+# --- the key stored in Settings (#1689) ---------------------------------------------------
+
+
+class StoredKey:
+    """The real source on an empty environment, with a key store in memory."""
+
+    def __init__(self, keys: MemoryKeys) -> None:
+        self.keys = keys
+        self.made: list[str] = []
+
+    def source(self) -> DeciderSource:
+        return claude_source({}, self.keys)
+
+
+@pytest.mark.parametrize("command", ["script", "convert"])
+def test_a_command_without_ai_never_looks_in_the_store(
+    tmp_path: Path, source: Path, command: str
+) -> None:
+    keys = MemoryKeys(STORED)
+    cli = Cli(tmp_path, steps=[Brackets()], decider=StoredKey(keys))  # type: ignore[arg-type]
+    save_settings(JobSettings(ai=True), cli.config)  # the saved switch alone opens nothing
+    result = cli(command, source, "-o", tmp_path / "out", "--language", "en")
+    assert result.code == 0, result.err
+    assert keys.calls == []
+
+
+def test_with_ai_the_stored_key_is_found(tmp_path: Path, source: Path) -> None:
+    keys = MemoryKeys(STORED)
+    cli = Cli(tmp_path, steps=[Brackets()], decider=StoredKey(keys))  # type: ignore[arg-type]
+    flags = ("-o", tmp_path / "out", "--language", "en", "--ai", "--ai-limit", "0")
+    result = cli("convert", source, *flags)  # a limit of zero: nothing is sent
+    assert result.code == 0, result.err
+    assert "get" in keys.calls
+    assert "no key" not in result.err
+    assert STORED not in result.out + result.err
+
+
+def test_a_store_that_fails_is_no_key_and_its_words_are_not_printed(
+    tmp_path: Path, source: Path
+) -> None:
+    keys = MemoryKeys(STORED, failing="keychain locked: sk-ant-from-the-error")
+    cli = Cli(tmp_path, steps=[Brackets()], decider=StoredKey(keys))  # type: ignore[arg-type]
+    result = cli("convert", source, "-o", tmp_path / "out", "--language", "en", "--ai")
+    assert result.code == 0, result.err
+    assert "warning: no key in ANTHROPIC_API_KEY or in the system keychain" in result.err
+    assert "keychain locked" not in result.out + result.err
+    assert "sk-ant-from-the-error" not in result.out + result.err
 
 
 # --- script: the figures, and nothing sent ------------------------------------------------
@@ -242,7 +293,7 @@ def test_the_cheaper_model_is_not_recommended_to_itself(tmp_path: Path, source: 
 @pytest.mark.parametrize(
     ("missing", "words", "remedy"),
     [
-        ("key", "no key in ANTHROPIC_API_KEY", "set the key"),
+        ("key", "no key in ANTHROPIC_API_KEY or in the system keychain", "set the key"),
         ("library", "the ai extra is not installed", "install the ai extra"),
     ],
 )
@@ -291,7 +342,10 @@ def test_an_environment_without_a_source_is_one_without_a_key(tmp_path: Path, so
     cli = Cli(tmp_path, steps=[Brackets()])
     result = cli("convert", source, "-o", tmp_path / "out", "--language", "en", "--ai")
     assert result.code == 0, result.err
-    assert "warning: no key in ANTHROPIC_API_KEY: the AI chooser sends no request" in result.err
+    assert (
+        "warning: no key in ANTHROPIC_API_KEY or in the system keychain: the AI chooser sends "
+        "no request" in result.err
+    )
 
 
 @pytest.mark.parametrize(

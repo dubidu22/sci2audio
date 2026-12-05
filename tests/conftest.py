@@ -20,7 +20,7 @@ from hypothesis import HealthCheck, settings
 
 # imported here, not in the lock fixture: the first test to ask for the app would pay its
 # import (0.4 s on a CI runner) inside the time limit (#1730)
-from sci2audio.app import instance
+from sci2audio.app import instance, keystore
 
 pytest_plugins = ["pytester"]  # tests/unit/test_quarantine.py runs pytest on made-up tests
 
@@ -212,6 +212,20 @@ def _no_real_app_lock(
     name = hashlib.sha256(request.node.nodeid.encode()).hexdigest()[:16]
     path = tmp_path_factory.getbasetemp() / "app-lock" / name / instance.LOCK_NAME
     monkeypatch.setattr(instance, "default_instance_file", lambda: path)
+
+
+# --- the system keychain (#1689) -----------------------------------------------------------
+# The entry points make the real key store, and tests run them, so making it is allowed;
+# what reaches a keychain of this computer is not. The guard fails the test with pytest's
+# own exception, which no `except Exception` of the code under test can take for "no key".
+
+
+@pytest.fixture(autouse=True)
+def _no_real_keychain(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refused(module: str, name: str) -> object:
+        pytest.fail(f"a test reached the system keychain ({module}.{name}): use MemoryKeys")
+
+    monkeypatch.setattr(keystore, "_load", refused)
 
 
 # --- PDF reader processes (D-581) ----------------------------------------------------------
