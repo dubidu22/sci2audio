@@ -4,6 +4,8 @@ Pages are 600 x 800 points with body text in 10 point on a 14 point line pitch, 
 between x 70 and x 526 or two columns with a 16 point gutter, as in `test_layout`.
 """
 
+from dataclasses import replace
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -19,6 +21,7 @@ from sci2audio.core import (
     Metadata,
     Page,
     Part,
+    Picture,
     Source,
     SourceFormat,
     TextLine,
@@ -555,6 +558,40 @@ def test_a_footnote_does_not_cut_a_paragraph_and_follows_it() -> None:
     doc = build_document(content([*left, note, *right], drawings=(rule,)))
     assert [b.text for b in doc.blocks] == [joined(left, right), note.text]
     assert [p.item for p in doc.blocks[-1].parts] == ["rule", note.id]  # #51
+
+
+def test_a_footnote_printed_without_a_rule_does_not_cut_a_paragraph_either() -> None:
+    """IEEE's conference class draws no rule over its notes (#1697): the smaller lines at
+    the column's foot, under the paragraph's full last line, interrupt it as a ruled note
+    does."""
+    left, right = two_column_text(left_count=10)
+    note = line("1 A note in small letters.", LEFT, 705, LEFT + 120, size=8)
+    doc = build_document(content([*left, note, *right]))
+    assert paragraphs(doc) == [joined(left, right), note.text]
+
+
+def test_a_sentence_runs_on_past_a_note_without_a_rule_and_a_figure_at_the_next_page_s_top():
+    """Jones p1 to p2 (#1697): the sentence ends page 1 above a note printed without a rule,
+    and goes on under the figure and caption that open page 2."""
+    first = worded(lines("a", LEFT, LEFT_END, 100, 10, last=1.0))
+    note = line("1 A note in small letters.", LEFT, 705, LEFT + 120, size=8)
+    picture = Picture("hex", Box(LEFT, 80, LEFT_END, 180))
+    caption = line("Fig. 1. A board.", LEFT, 190, LEFT + 100, size=8)
+    rest = worded(lines("b", LEFT, LEFT_END, 220, 4))
+    second = Page(2, (caption, *rest), width=600, height=800, pictures=(picture,))
+    pages = content([*first, note])
+    doc = build_document(replace(pages, pages=(*pages.pages, second)))
+    assert paragraphs(doc) == [joined(first, rest), note.text, caption.text]
+
+
+def test_smaller_lines_under_a_paragraph_inside_its_column_do_not_set_it_aside() -> None:
+    """Only at the column's foot are smaller lines a note: with running text under them in
+    the column, the paragraph above ends there, as before (#1697)."""
+    first = lines("a", LEFT, LEFT_END, 100, 4, last=1.0)
+    small = line("A remark in small letters.", LEFT, 100 + 4 * PITCH + 4, LEFT + 120, size=8)
+    after = lines("b", LEFT, LEFT_END, 100 + 6 * PITCH, 3)
+    doc = build_document(content([*first, small, *after]))
+    assert paragraphs(doc) == [joined(first), small.text, joined(after)]
 
 
 def test_a_table_at_the_top_of_the_next_page_does_not_cut_a_paragraph() -> None:

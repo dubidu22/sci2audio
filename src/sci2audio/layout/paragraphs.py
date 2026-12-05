@@ -20,7 +20,10 @@ change between italic and upright ends the paragraph (#454).
 A paragraph goes on across a column or page break when its last line fills the column and
 the next column starts with a line in the same style that is not indented. Figures and
 furniture met while a paragraph is open wait until it closes, and so does text that
-interrupts it (`Paragraphs`): a paragraph is never cut by a footnote or a float. Text under
+interrupts it (`Paragraphs`): a paragraph is never cut by a footnote or a float. Notes may
+stand under no rule (IEEE's conference class, #1697): smaller lines right under the
+paragraph's last line interrupt it as a note when they and every line under them in their
+column on the page are smaller, the notes at the column's foot. Text under
 a float's caption in a column printed between the paragraph's column and the one it would
 go on in is no float's but that column's: the paragraph ends before it, and the columns are
 read in their order (#966). Of what waited, the marks drawn in the paragraph's own lines (a
@@ -652,7 +655,18 @@ class Paragraphs:
             return False  # (a figure's rows in a gutter neither set aside nor are, #958)
         if not self._interrupts(row, last):
             return False
-        return self.figure or not below(last, row, self.settings)
+        return self.figure or not below(last, row, self.settings) or self._notes(row, last)
+
+    def _notes(self, row: Row, last: Row) -> bool:
+        """True if the row and every row read after it in its column on its page are set
+        smaller than the paragraph's last row: notes at the column's foot, which a class
+        may print without a rule over them (IEEE's conference class, #1697)."""
+        under: Row | None = row
+        while under is not None and below(last, under, self.settings):
+            if not self.rules.smaller(under, last):
+                return False
+            under = self.rules.later.get(id(under))
+        return True
 
     def _resumes(self, row: Row) -> bool:
         """True if the row goes on with the set-aside paragraph as running text (it fills its

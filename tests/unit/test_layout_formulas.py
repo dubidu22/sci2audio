@@ -307,6 +307,63 @@ def test_a_centred_line_of_words_is_no_formula() -> None:
     assert formulas(doc) == []
 
 
+# A display set in words (#1697)
+
+
+def worded_display(x0: float = 180.0) -> list[TextLine]:
+    """Jones p4: three aligned rows set in the text's font, but for their signs, the whole
+    centred in the column (70 to 526, middle 298) when `x0` is 180, with white above and
+    below it between paragraphs at 100 and 230 (TeX's skips around a display)."""
+    return [
+        line("plateau = m", x0 + 10, 170, x0 + 70),
+        line("boardsize · boardsize + c", x0 + 72, 171, x0 + 200),
+        line("incline = m boardsize · boardsize + m flops · log flop + c", x0, 186, x0 + 236),
+        line("elo = incline.clamp(plateau, 0)", x0 + 25, 202, x0 + 150),
+    ]
+
+
+def test_centred_rows_of_words_and_relations_are_one_unnumbered_formula_each() -> None:
+    """Each row relates a term to what follows its sign: the text calls them the first,
+    second and third equation, so each is one formula (#1697)."""
+    before, after = paragraph(100, 4), paragraph(230, 3)
+    doc = build([*before, *worded_display(), *after])
+    assert formulas(doc) == [
+        ("", "plateau = m boardsize · boardsize + c"),
+        ("", "incline = m boardsize · boardsize + m flops · log flop + c"),
+        ("", "elo = incline.clamp(plateau, 0)"),
+    ]
+    assert paragraph_texts(doc) == [joined(before), joined(after)]
+
+
+def test_a_row_opening_with_a_relation_goes_on_with_the_formula_above() -> None:
+    rows = [line("cost = a + b", 230, 170, 360), line("= c", 290, 186, 310)]
+    doc = build([*paragraph(100, 4), *rows, *paragraph(220, 3)])
+    assert formulas(doc) == [("", "cost = a + b\n= c")]
+
+
+def test_rows_of_words_and_relations_off_the_column_s_middle_are_no_formula() -> None:
+    """Not centred, the rows are a paragraph's: its short last line ("so x = 5."), or a
+    narrow block of settings set in from the left."""
+    doc = build([*paragraph(100, 4), *worded_display(x0=100.0), *paragraph(230, 3)])
+    assert formulas(doc) == []
+
+
+def test_a_relation_in_a_block_set_in_from_both_sides_is_no_formula() -> None:
+    """liu's abstract, narrower than the page's text, says "provide ≈ 95% of the OHE" on a
+    line centred like a display, but on the lines' usual spacing: no white sets it apart."""
+    page = [*paragraph(60, 3), line("Abstract", 260, 104, 336)]
+    abstract = [line(f"Abstract text, line {k}.", 120, 120 + 14 * k, 476) for k in range(5)]
+    abstract[2] = line("side jump) provide ≈ 95% of the OHE. This", 120, 148, 476)
+    doc = build([*page, *abstract, *paragraph(200, 4)])
+    assert formulas(doc) == []
+
+
+def test_a_centred_row_of_words_without_a_relation_is_no_formula() -> None:
+    rows = [line("plateau and incline", 240, 170, 356)]
+    doc = build([*paragraph(100, 4), *rows, *paragraph(220, 3)])
+    assert formulas(doc) == []
+
+
 # A formula across both columns (#34)
 
 
