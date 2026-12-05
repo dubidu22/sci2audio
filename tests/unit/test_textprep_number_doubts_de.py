@@ -136,6 +136,8 @@ def test_the_word_before_the_number_says_which_option_the_rule_takes(text: str, 
         "Stand 1500 Punkte",  # an edition word
         "(Auflage 1985)",
         "Die Auflage 1500 Stück wurde verkauft.",
+        "Es galt x^{1600} Proben.",  # a power's exponent, on both runs (#1897)
+        "Es galt x hoch 1600 Proben.",
     ],
 )
 def test_other_numbers_raise_no_doubt(text: str) -> None:

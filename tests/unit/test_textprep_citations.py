@@ -2136,9 +2136,9 @@ def _superscript_texts(draw: st.DrawFn) -> tuple[str, list[tuple[int, int, str]]
 @example((" noise¹,³ 51111", [(9, 11, "sup"), (11, 15, "sup")]), 4, "en", False, False)
 # ... nor is a raised comma and space that holds no digit
 @example((" noise¹,³,  noise111", [(9, 11, "sup"), (17, 20, "sup")]), 4, "en", False, False)
-# a raised run glued after a superscript digit lengthens no exponent: " x¹" and a raised "112"
-# read "x hoch 1112", which a second run read "x hoch 11 hundert 12" (found by this property
-# under the nightly profile, #1897)
+# " x¹" and a raised "112" is the power "x hoch 1112", whose exponent a second run read as a
+# year after "hoch", "x hoch 11 hundert 12" (found by this property under the nightly
+# profile, #1897)
 @example((" x¹112", [(3, 4, "sup"), (4, 6, "sup")]), None, "de", False, False)
 def test_superscript_citations_keep_the_contract_and_read_the_same_on_a_second_run(
     case: tuple[str, list[tuple[int, int, str]]],

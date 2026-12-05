@@ -932,6 +932,29 @@ def test_the_whole_chain_reads_these_the_same_on_a_second_run(printed: str) -> N
 @pytest.mark.parametrize(
     ("printed", "said"),
     [
+        # #1897: a power's exponent of four digits before a plural is no count, so a second
+        # run, which sees the number after "to the power of", reads it as the first does
+        ("It held x¹¹¹² participants.", "It held x to the power of 1112 participants."),
+        ("It held x^1112 participants.", "It held x to the power of 1112 participants."),
+        ("It held x^2019 participants.", "It held x to the power of 2019 participants."),
+        (
+            "It held x to the power of 1112 participants.",
+            "It held x to the power of 1112 participants.",
+        ),
+        # a count after any other word is read as before
+        ("It held 1112 participants.", "It held 1,112 participants."),
+        ("It held the power of 1112 participants.", "It held the power of 1,112 participants."),
+    ],
+)
+def test_a_power_s_exponent_is_no_count_on_either_run(printed: str, said: str) -> None:
+    first = _read_all(printed)
+    assert first == said
+    assert _read_all(first) == first
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
         # #335 (D-605): a unit power after a fraction read as words is the units step's, as
         # after the printed fraction on the first run
         ("It is 1 half s⁻¹ here.", "It is 1 half s⁻¹ here."),

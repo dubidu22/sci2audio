@@ -288,9 +288,10 @@ def _year_or_count(text: str, start: int, end: int, removed: Removed | None = No
     """True if the number at start:end may be a year or a count of what follows it, and
     only the word before it decides (#1676): a number of `_YEAR_OR_COUNT` before a
     capitalised word that is no unit, printed or as the units step reads it ("1987 kWh" is
-    "1987 Kilowattstunden" to a second run). One joined to another number, or after an
-    edition word, is the rule's alone. Both are judged past the citations and links removed
-    after a number, as `_is_year` judges them (#1744)."""
+    "1987 Kilowattstunden" to a second run). One joined to another number, after an edition
+    word or after a power's "hoch" (an exponent, "x hoch 1600 Proben", #1897) is the rule's
+    alone. Both are judged past the citations and links removed after a number, as
+    `_is_year` judges them (#1744)."""
     if int(text[start:end]) not in _YEAR_OR_COUNT:
         return False
     removed = removed or Removed(text, "de")
@@ -307,6 +308,8 @@ def _year_or_count(text: str, start: int, end: int, removed: Removed | None = No
     if previous is None:
         return True
     word = previous["word"]
+    if previous[0].rstrip() == _power_word():
+        return False  # no full stop or colon after it: "x hoch 1600 Proben" is a power
     return not (word[0].isupper() and word.lower() in _EDITION_WORDS | {_PRINT_RUN})
 
 
@@ -339,8 +342,9 @@ def _sign_words(last: bool) -> frozenset[str]:
     """The lowercase words next to which a number stays as printed (#1688): the word the
     statistics and units steps say a sign or an arrow with, its last before the number
     ("n = 1523" is "n gleich 1523"), its first after it ("1987 ⇒ x" is "1987 daraus folgt
-    x"), so both runs read alike; before it also the words of an approximate count and the
-    word a step writes before a number it reads ("t(1234, 1)" is "t mit 1234 und 1 …")."""
+    x"), so both runs read alike; before it also the words of an approximate count, the
+    word a step writes before a number it reads ("t(1234, 1)" is "t mit 1234 und 1 …") and
+    the word this step writes before a power's exponent ("x¹¹¹²" is "x hoch 1112", #1897)."""
     statistics = words_of("statistics", "de")
     said = [
         *statistics.signs.values(),
@@ -348,7 +352,15 @@ def _sign_words(last: bool) -> frozenset[str]:
         *words_of("units", "de").signs.values(),
     ]
     words = frozenset(reading.split()[-1 if last else 0].lower() for reading in said)
-    return words | _APPROXIMATE | statistics.before_number if last else words
+    if not last:
+        return words
+    return words | _APPROXIMATE | statistics.before_number | {_power_word()}
+
+
+@cache
+def _power_word() -> str:
+    """The word this step writes right before a power's exponent, from its own table."""
+    return words_of("numbers", "de").signs["^"].split()[-1]
 
 
 def _bare_year(
@@ -407,11 +419,11 @@ def _bare_year(
         return True  # "Kapitel XIV. 1234" is "Kapitel 14. 1234" then, a number's full stop
     if word[0].isupper():
         return word.lower() in _BARE_YEAR_CAPITALS
+    # a power's "hoch" has no full stop after it: "Es war hoch. 1987" starts a sentence
+    sign = word in _sign_words(last=True) and not (previous["dot"] and word == _power_word())
     # "3 zu 1987" is the ratio "3:1987" a first run read: a word between numbers joins them,
     # one after "15 hundert" too, which a second run sees for "1500"
-    return word not in _sign_words(last=True) and not _NUMBER_OR_HUNDREDS_BEFORE.search(
-        before, 0, previous.start()
-    )
+    return not sign and not _NUMBER_OR_HUNDREDS_BEFORE.search(before, 0, previous.start())
 
 
 def _roman_read_at(text: str, offset: int, word: re.Match[str]) -> bool:

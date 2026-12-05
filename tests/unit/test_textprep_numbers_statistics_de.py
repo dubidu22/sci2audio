@@ -1028,6 +1028,10 @@ def test_a_year_after_an_edition_word(printed: str, said: str) -> None:
         ("t(34, n = 1234) = 2 hier", "t mit 34 Freiheitsgraden, n gleich 1234 gleich 2 hier"),
         # ... so a printed "mit" leaves it as printed too: a second run cannot tell them apart
         ("Er kam mit 1987 an.", "Er kam mit 1987 an."),
+        # ... and the word the numbers step writes before a power's exponent (#1897): "x hoch
+        # 1112" is the power "x¹¹¹²" a first run read, never "x hoch 11 hundert 12"
+        ("Es galt x¹¹¹² hier.", "Es galt x hoch 1112 hier."),
+        ("Es galt x^{1987}.", "Es galt x hoch 1987."),
         # the other readings of the statistics and units steps with a word before a number
         ("Es galt r = 1234 hier.", "Es galt r gleich 1234 hier."),
         ("Es galt R² = 1234 hier.", "Es galt R Quadrat gleich 1234 hier."),
@@ -1130,6 +1134,9 @@ def test_the_sign_words_come_from_the_steps_tables() -> None:
     assert words_of("statistics", "de").before_number == {"mit"}
     assert words_of("statistics", "en").before_number == {"of"}
     assert "mit" in _sign_words(last=True) - _sign_words(last=False)
+    # the word the numbers step writes before a power's exponent ("x hoch 1112", #1897)
+    assert words_of("numbers", "de").signs["^"] == "hoch"
+    assert "hoch" in _sign_words(last=True) - _sign_words(last=False)
 
 
 @pytest.mark.parametrize(
