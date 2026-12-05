@@ -340,14 +340,15 @@ expected = ["Algorithm 1 The first pass.", "Algorithm 1 and Figure 1 are skipped
 
 # A caption label on a line of its own, its title on the next with no punctuation between
 # them (IEEE's "TABLE I", #1765), gets a marked pause after the label, so it is heard as
-# "Table 2:" is (#1781, ruling of 5 Dec 2026). A full stop or colon after the label, or a
-# title on the label's own line, changes nothing.
+# "Table 2:" is (#1781, ruling of 5 Dec 2026): a colon added after it, so the voice makes
+# its own colon pause (#1792, ruling of 5 Dec 2026). A full stop or colon after the label,
+# or a title on the label's own line, changes nothing.
 
 [[case]]
 id = "caption-label-on-its-own-line-pauses"
 audit = 0
-issue = 1781
-goal = "A pause after a caption label printed on a line of its own above its title with no punctuation between them ('TABLE I', 'Fig. 3'), the way 'Table 2:' is heard; the reason is 'caption label on its own line' (D-57)."
+issue = 1792
+goal = "A pause after a caption label printed on a line of its own above its title with no punctuation between them ('TABLE I', 'Fig. 3'), the way 'Table 2:' is heard (#1781): a marked colon added after the label, its reason says it is read as 'Table 2:' (D-57, #1792)."
 blocks = [
     { kind = "caption", text = "TABLE I\nHeading Numbers in Three Common Styles", label = "TABLE I", describes = 1 },
     { kind = "table", text = "Style Level\nIEEE I" },
@@ -355,20 +356,16 @@ blocks = [
     { kind = "caption", text = "Fig. 3\nResponse over time.", label = "Fig. 3", describes = 2 },
 ]
 expected = [
-    "TABLE 1 [pause] Heading Numbers in Three Common Styles",
+    "TABLE 1: Heading Numbers in Three Common Styles",
     "TABLE 1 is skipped.",
     "Figure 3 is skipped.",
-    "Figure 3 [pause] Response over time.",
+    "Figure 3: Response over time.",
 ]
 utterances = [
-    "TABLE 1",
-    "[pause]",
-    "Heading Numbers in Three Common Styles",
+    "TABLE 1: Heading Numbers in Three Common Styles",
     "TABLE 1 is skipped.",
     "Figure 3 is skipped.",
-    "Figure 3",
-    "[pause]",
-    "Response over time.",
+    "Figure 3: Response over time.",
 ]
 
 [[case]]
@@ -956,6 +953,60 @@ expected = [
     "Figures 2 point 10 and 3 point 20 were run in Python 3 point 10 (version 1 point 10).",
     "The rod was 3 point 1 0 metres long, a value of 3 point 1 0 in Section 2, and Python gave 2 point 5 0.",
     "In Section 2, 1 point 5 0 of the runs used Equations (2 point 10) and (3 point 10) at a significance level 0 point 0 5 0.",
+]
+
+[[case]]
+id = "label-number-ranges"
+audit = 0
+issue = 1380
+goal = "A range after a structural label word or a software name reads both ends as labels, as a list does, through a range dash, 'to' or 'through': 'Sections 3 point 10 to 3 point 20'; a list goes on after the range. A value range, a range after a value after a comma, a number with a whole part 0 and a minus keep today's reading."
+blocks = [
+    { kind = "paragraph", text = "Sections 3.10–3.20" },
+    { kind = "paragraph", text = "Table 1.10–1.20" },
+    { kind = "paragraph", text = "Sections 3.10-3.20" },
+    { kind = "paragraph", text = "Sections 3.10 – 3.20" },
+    { kind = "paragraph", text = "Chapters 1.10—1.20" },
+    { kind = "paragraph", text = "Fig. 2.10–2.20" },
+    { kind = "paragraph", text = "Section 3.10–4.10" },
+    { kind = "paragraph", text = "Sections 3.10 to 3.20" },
+    { kind = "paragraph", text = "Sections 3.10 through 3.20" },
+    { kind = "paragraph", text = "Pages 1.10–1.20" },
+    { kind = "paragraph", text = "Sections 3.10–3.20 and 4.10" },
+    { kind = "paragraph", text = "Sections 3.10 and 3.20–3.30" },
+    { kind = "paragraph", text = "Sections 3.10–12" },
+    { kind = "paragraph", text = "Sections 2.5–2.10" },
+    { kind = "paragraph", text = "Python 3.10–3.12" },
+    { kind = "paragraph", text = "Eqs. (2.10)–(3.10)" },
+    { kind = "paragraph", text = "values 3.10–3.20 here" },
+    { kind = "paragraph", text = "a range of 3.10–3.20 m" },
+    { kind = "paragraph", text = "In Section 2, 1.50–2.50 of the runs" },
+    { kind = "paragraph", text = "Sections 0.10–0.20" },
+    { kind = "paragraph", text = "Sections 3.10 − 3.20" },
+    { kind = "paragraph", text = "Sections 3 point 10 to 3 point 20" },
+]
+expected = [
+    "Sections 3 point 10 to 3 point 20",
+    "Table 1 point 10 to 1 point 20",
+    "Sections 3 point 10 to 3 point 20",
+    "Sections 3 point 10 to 3 point 20",
+    "Chapters 1 point 10 to 1 point 20",
+    "Figure 2 point 10 to 2 point 20",
+    "Section 3 point 10 to 4 point 10",
+    "Sections 3 point 10 to 3 point 20",
+    "Sections 3 point 10 through 3 point 20",
+    "Pages 1 point 10 to 1 point 20",
+    "Sections 3 point 10 to 3 point 20 and 4 point 10",
+    "Sections 3 point 10 and 3 point 20 to 3 point 30",
+    "Sections 3 point 10 to 12",
+    "Sections 2.5 to 2 point 10",
+    "Python 3 point 10 to 3.12",
+    "Equations (2 point 10)–(3 point 10)",
+    "values 3.10 to 3.20 here",
+    "a range of 3.10 to 3.20 metres",
+    "In Section 2, 1.50 to 2.50 of the runs",
+    "Sections 0.10 to 0.20",
+    "Sections 3 point 10 minus 3 point 2 0",
+    "Sections 3 point 10 to 3 point 20",
 ]
 
 [[case]]
@@ -6799,4 +6850,21 @@ blocks = [
 expected = [
     "We use m Mean Error, abbreviated as MME, here. The m Mean Error fell.",
     "We use 2 𝑠 Mean Error (SME) here. The SME fell.",
+]
+
+[[case]]
+id = "acronyms-a-use-right-after-a-number-keeps-a-variable-slanted"
+audit = 0
+issue = 1785
+goal = "A long form said in full at a use is judged in its place (ruling of 5 Dec 2026, #1785): a letter the unit-or-variable doubt's answer made a variable at the definition (#1772, written slanted) stays slanted at a use right after a number ('We saw 3 𝑚 Mean Error there.'), as a second run with no stored answer reads it, and is plain at a use after no number ('the m Mean Error'). With no answer the letter is the unit at both (the last block)."
+choices = [
+    ["units:unit-or-variable:0:9-12", "b"],
+]
+blocks = [
+    { kind = "paragraph", text = "Here x = 2 m Mean Error (MME) holds. We saw 3 MME and the MME there." },
+    { kind = "paragraph", text = "Here z = 4 m Square Error (MSE) holds. We saw 5 MSE there." },
+]
+expected = [
+    "Here x equals 2 𝑚 Mean Error, abbreviated as MME, holds. We saw 3 𝑚 Mean Error and the m Mean Error there.",
+    "Here z equals 4 metres Square Error, abbreviated as MSE, holds. We saw 5 metres Square Error there.",
 ]
