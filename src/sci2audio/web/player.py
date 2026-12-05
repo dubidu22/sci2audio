@@ -258,19 +258,25 @@ def continued_position(
     (`Audiobook.stamps`, `Audiobook.place`, #1536), worth offering to continue from: None
     if there is no such record, it does not fit, or nothing is left to continue, before
     the first sentence ended or after the last one ended."""
-    position = _placed(kept_position(work, document_id, stamps), bounds, place)
+    position = placed_position(kept_position(work, document_id, stamps), bounds, place)
     if position is None or not bounds.continues(position):
         return None
     return position
 
 
-def _placed(
+def placed_position(
     position: Position | None, bounds: Bounds, place: Callable[[int], int | None]
 ) -> Position | None:
+    """`position` placed by its chapter's index and the time inside it, where it keeps
+    them (D-909): a chapter added or gone before it moves its place and its book time.
+    None for one in a chapter that does not play now (#1296), which nothing is made up for;
+    a position without an index is as it was kept."""
     if position is None or position.index is None or position.within is None:
         return position
     at = place(position.index)
-    if at is None or at >= len(bounds.starts):
+    if at is None:
+        return None
+    if at >= len(bounds.starts):
         return position
     return replace(position, chapter=at, time=bounds.starts[at] + position.within)
 
@@ -1423,7 +1429,14 @@ def audiobook_file_of(
     there); else None."""
     if name in current.record.names:
         return in_folder(current.located.folder, name)
-    return _built(record, current.located.folder, name, vouched)
+    found = _built(record, current.located.folder, name, vouched)
+    if found is None or record is None or current.kept is None:
+        return found
+    # of a book with a chapter's files gone, only a whole-book file of chapters that play
+    # (#1296)
+    playing = {c.fingerprint for c in record.chapters if c.index in current.kept}
+    held = next(entry.chapters for entry in record.built if entry.file.name == name)
+    return found if set(held) <= playing else None
 
 
 # ---- the whole book, built on request (#725, LW-03) ---------------------------------------
@@ -1452,7 +1465,9 @@ def whole_book(
 ) -> WholeBook:
     """The document's whole-book file of `kind` ("m4b" or "mp3") in the folder its
     audiobook is in, as its chapter record (`record`) names it and `vouched` vouches for
-    it; `document` gives the chosen chapters their titles (None: it can't be read)."""
+    it; `document` gives the chosen chapters their titles (None: it can't be read). A
+    chapter whose files are gone from a finished book is not made (#1296): it is missing,
+    and no file holding it is offered."""
     if record is None:
         old = current.record.m4b if kind == "m4b" else None
         return WholeBook((), old, buildable=False)
@@ -1460,9 +1475,15 @@ def whole_book(
         planned = [Planned(index, "", None) for index in record.planned]
     else:
         planned = planned_chapters(record, document)
-    made = {chapter.index for chapter in record.chapters}
-    missing = tuple(p.title or str(p.index + 1) for p in planned if p.index not in made)
-    held = tuple(chapter.fingerprint for chapter in record.chapters)
+    kept = current.kept
+    chapters = [c for c in record.chapters if kept is None or c.index in kept]
+    made = {chapter.index for chapter in chapters}
+    gone = [c.index for c in record.chapters if c.index not in made]
+    asked = [p.index for p in planned]
+    titles = {c.index: c.title for c in record.chapters} | {p.index: p.title for p in planned}
+    asked += [i for i in gone if i not in asked]
+    missing = tuple(titles.get(i) or str(i + 1) for i in asked if i not in made)
+    held = tuple(chapter.fingerprint for chapter in chapters)
     folder = current.located.folder
     for entry in record.built:
         if entry.kind != kind or entry.chapters != held:

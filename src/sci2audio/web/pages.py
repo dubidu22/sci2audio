@@ -121,6 +121,7 @@ from sci2audio.web.player import (
     chapter_data,
     continued_position,
     kept_position,
+    placed_position,
     player_of,
 )
 from sci2audio.web.project import PROJECT, Shortened, read_project, shortened_names
@@ -351,7 +352,10 @@ def _now(books: Audiobooks, key: str, *, left: bool = True) -> _Now:
     shown = book.playing
     got = None
     if shown is not None:
-        got = shown.heard(kept_position(book.work, book.document, shown.stamps))
+        kept = kept_position(book.work, book.document, shown.stamps)
+        if shown.bounds is not None:  # by its chapter, as the Listen page places it (D-909)
+            kept = placed_position(kept, shown.bounds, book.place)
+        got = shown.heard(kept)
     return _Now(book.state, got, book.left if left else None)
 
 
@@ -1377,9 +1381,10 @@ def _prepare(
     ordered, chosen = _chapter_order(chapters, report_settings.get("chapters"))
     made = _made_chapters(state, states, chapters)
     card = None if job is None else making_card(state, s, job, found)
-    if card is not None and card["state"] == "done" and book.plays is None:
-        # the audiobook the job made is no longer there to listen to or save (#1638): the
-        # page reads as it does in the next run of sci2audio, which has no card either
+    if card is not None and card["state"] == "done" and (book.plays is None or book.plays.kept):
+        # the audiobook the job made is no longer there to listen to or save (#1638), or
+        # some chapter's files of it are gone (#1296): the page reads as it does in the
+        # next run of sci2audio, which has no card either
         card = None
     kinds = _categories(report, switched_off, s)
     # the switch shows only while a plugin is loaded (#688, ruled at triage); like the
@@ -2059,6 +2064,9 @@ def _outline_rows(
             rows.append(planned[index])
         elif states.of(index) == "not-generated" and said.get((index, chapter.title), True):
             row = {"index": index, "title": chapter.title, "chapter": None, "state": "missing"}
+            rows.append(row)
+        elif states.of(index) == "generating":  # a gone chapter its job makes again (#1296)
+            row = {"index": index, "title": chapter.title, "chapter": None, "state": "generating"}
             rows.append(row)
     return None if places else rows
 

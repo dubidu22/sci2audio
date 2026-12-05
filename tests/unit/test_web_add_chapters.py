@@ -144,33 +144,35 @@ def test_a_deleted_chapter_mp3_reads_as_not_generated_and_the_others_as_generate
     assert states(client, doc) == [(title, "generated") for title in TITLES]
 
 
-@pytest.mark.parametrize(
-    ("language", "said"),
-    [
-        ("en", "Generate them again"),
-        ("de", "Erstellen Sie sie neu"),
-    ],
-)
+@pytest.mark.parametrize("language", ["en", "de"])
 def test_the_listen_page_offers_a_deleted_chapter_again_and_the_tab_leads_there(
-    tmp_path: Path, language: str, said: str
+    tmp_path: Path, language: str
 ) -> None:
-    """#1244 (#770's Listen-page half): with one made chapter's MP3 deleted the book does
-    not play as a whole, but the Listen page names each chapter's state, offers Generate
-    for that one and includes it in "Generate the remaining chapters"; the document page's
-    Listen tab leads there instead of reading "No audio yet"."""
+    """#1244 (#770's Listen-page half): with one made chapter's MP3 deleted the Listen page
+    offers Generate for that one and includes it in "Generate the remaining chapters"; the
+    document page's Listen tab leads there instead of reading "No audio yet". #1296 changed
+    the rest: the chapters left play with read-along, the deleted one is a row in its place
+    with Generate, and no note says that chapters' files are gone (it said so, with no
+    player, before)."""
     client, config, doc, _gate = project(tmp_path, [0, 1, 2])
     client.cookies.set("sci2audio-language", language)
     (book_folder(config.output_folder) / "paper - 02 Methods.mp3").unlink()
     listen = client.get(f"/documents/{doc}/listen").text
-    problem = re.search(r'<p class="note" id="listen-problem">([^<]*)</p>', listen)
-    assert problem is not None
-    assert said in problem[1]
+    assert 'id="listen-problem"' not in listen
+    data = player_data(listen)
+    assert [(c["title"], c["index"]) for c in data["chapters"]] == [
+        ("Introduction", 0),
+        ("Results", 2),
+    ]
+    assert data["chapters"][1]["start"] == pytest.approx(3.015, abs=0.002)  # no gap
+    assert {chunk[2] for chunk in data["chunks"]} == {0, 1}
     assert listen.count('class="sm generate"') == 1
     assert re.search(r'<button type="button" class="sm generate" data-chapter="1"', listen)
     rest = re.search(r'<button[^>]*id="generate-rest"[^>]*>', listen)
     assert rest is not None
     assert 'data-chapters="[1]"' in rest[0]
-    assert re.findall(r'data-index="(\d)"', listen) == ["0", "1", "2"]
+    assert re.findall(r'class="chapter-later" data-index="(\d)"', listen) == ["1"]
+    assert re.findall(r'class="chapter-button" data-chapter="(\d)"', listen) == ["0", "1"]
     head = client.get(f"/documents/{doc}").text.split('<header class="paper-head">')[1]
     head = head.split("</header>")[0]
     assert f'<a href="/documents/{doc}/listen" id="tab-listen">' in head
@@ -178,15 +180,20 @@ def test_the_listen_page_offers_a_deleted_chapter_again_and_the_tab_leads_there(
 
 
 @pytest.mark.parametrize(
-    ("language", "partly"),
-    [("en", "2 of 3 chapters ready"), ("de", "2 von 3 Kapiteln bereit")],
+    ("language", "partly", "not_started"),
+    [
+        ("en", "2 of 3 chapters ready", "Not started"),
+        ("de", "2 von 3 Kapiteln bereit", "Nicht begonnen"),
+    ],
 )
 def test_a_finished_book_with_a_chapter_file_deleted_reads_partly_in_the_library(
-    tmp_path: Path, language: str, partly: str
+    tmp_path: Path, language: str, partly: str, not_started: str
 ) -> None:
-    """#1304 (ruled by Colin): the library row and the rail's "Reading and recent" show the
-    "partly" chip of a part-made book (#1066), as the document page lists the chapters
-    still made; the row still leads to the document page, since nothing plays (#1260)."""
+    """#1304 (ruled by Colin): the library row shows the "partly" chip of a part-made book
+    (#1066). #1296: the chapters left play, so the row and the rail's "Reading and recent"
+    lead to the Listen page, the row with the length of what plays; the shelf item says
+    how far it was heard, as a growing book's does (decided under #1296). Before, both led
+    to the document page and the shelf said "2 of 3 chapters ready", since nothing played."""
     client, config, doc, _gate = project(tmp_path, [0, 1, 2])
     client.cookies.set("sci2audio-language", language)
     client.get(f"/documents/{doc}/listen")  # opened: on the shelf
@@ -195,11 +202,137 @@ def test_a_finished_book_with_a_chapter_file_deleted_reads_partly_in_the_library
     row = row_of(page, doc)
     assert '<span class="chip ready" data-state="partly">' in row
     assert partly in row
-    assert f'href="/documents/{doc}/listen"' not in row
-    assert f'href="/documents/{doc}"' in row
+    assert f'<a class="title" href="/documents/{doc}/listen">' in row
+    meta = re.search(r'<span class="meta">(.*?)</span>', row, re.S)
+    assert meta is not None
+    assert "1\N{NO-BREAK SPACE}min" in meta[1]  # what plays: two chapters of about 3 s
     shelf = rail_of(page)
-    assert partly in shelf
-    assert f'href="/documents/{doc}"' in shelf
+    assert f'<a href="/documents/{doc}/listen" class="recent"' in shelf
+    assert not_started in shelf
+
+
+def _save(client: Any, doc: str, chapter: int, within: float) -> dict[str, Any]:
+    """Save a position `within` seconds into the chapter at `chapter` of what plays, as
+    the page saves it; the page's data."""
+    data = player_data(client.get(f"/documents/{doc}/listen").text)
+    shown = data["chapters"][chapter]
+    body = {
+        "chapter": chapter,
+        "time": shown["start"] + within,
+        "audiobook": data["audiobook"],
+        "index": shown["index"],
+        "within": within,
+    }
+    answer = client.post(f"/api/v1/documents/{doc}/position", json=body)
+    assert answer.status_code == 204, answer.text
+    return data
+
+
+def test_a_position_on_the_book_with_a_chapter_gone_is_kept_once_it_is_made_again(
+    tmp_path: Path,
+) -> None:
+    """#1296 decision 3: a position saved in Results on the book that plays without
+    Methods is offered in Results, at the same time inside it, once Methods is made again;
+    the stamp is the book's key throughout."""
+    client, config, doc, _gate = project(tmp_path, [0, 1, 2])
+    whole = player_data(client.get(f"/documents/{doc}/listen").text)["audiobook"]
+    (book_folder(config.output_folder) / "paper - 02 Methods.mp3").unlink()
+    within = 0.3
+    data = _save(client, doc, 1, within)
+    assert data["audiobook"] == whole
+    assert resume_of(client.get(f"/documents/{doc}/listen").text) == (
+        1,
+        pytest.approx(data["chapters"][1]["start"] + within, abs=0.01),
+    )
+    assert audio(client, doc, [1])["state"] == "done"
+    data = player_data(client.get(f"/documents/{doc}/listen").text)
+    assert [c["title"] for c in data["chapters"]] == TITLES
+    assert data["audiobook"] == whole
+    chapter, at = resume_of(client.get(f"/documents/{doc}/listen").text)
+    assert chapter == 2
+    assert at == pytest.approx(data["chapters"][2]["start"] + within, abs=0.01)
+
+
+def test_a_position_on_the_whole_book_is_kept_on_the_book_with_a_chapter_gone(
+    tmp_path: Path,
+) -> None:
+    """#1296 decision 3, the other way: a position in Results on the whole book is offered
+    in Results at the same time inside it once Methods' file is gone, in the library and on
+    the shelf too; one in Methods is not offered, as that chapter does not play."""
+    client, config, doc, _gate = project(tmp_path, [0, 1, 2])
+    within = 0.3
+    _save(client, doc, 2, within)
+    folder = book_folder(config.output_folder)
+    methods = folder / "paper - 02 Methods.mp3"
+    kept = methods.read_bytes()
+    methods.unlink()
+    data = player_data(client.get(f"/documents/{doc}/listen").text)
+    at = data["chapters"][1]["start"] + within
+    assert resume_of(client.get(f"/documents/{doc}/listen").text) == (
+        1,
+        pytest.approx(at, abs=0.01),
+    )
+    listen = client.get(f"/documents/{doc}/listen").text
+    length = re.search(r'id="timeline" min="0" max="([^"]*)"', listen)
+    assert length is not None
+    page = client.get("/").text
+    assert f"{int(100 * at / float(length[1]))}\N{NO-BREAK SPACE}% listened" in row_of(page, doc)
+    assert 'id="shelf-continue"' in rail_of(page)
+    # a position in the chapter that does not play is not offered anywhere
+    methods.write_bytes(kept)
+    _save(client, doc, 1, within)
+    methods.unlink()
+    assert 'id="resume-continue"' not in client.get(f"/documents/{doc}/listen").text
+    page = client.get("/").text
+    assert 'id="shelf-continue"' not in rail_of(page)
+
+
+def test_a_capture_on_the_book_with_a_chapter_gone_is_on_its_sentence_once_it_is_made_again(
+    tmp_path: Path,
+) -> None:
+    """#1296: captures are kept by their sentence, so one made in Results while Methods'
+    file is gone is on the same sentence of the whole book once Methods is made again."""
+    client, config, doc, _gate = project(tmp_path, [0, 1, 2])
+    (book_folder(config.output_folder) / "paper - 02 Methods.mp3").unlink()
+    data = player_data(client.get(f"/documents/{doc}/listen").text)
+    first = data["chapters"][1]["first"]
+    body = {"type": "mark", "chunk": first, "audiobook": data["audiobook"], "text": ""}
+    answer = client.post(f"/api/v1/documents/{doc}/captures", json=body)
+    assert answer.status_code == 201, answer.text
+    made = answer.json()
+    assert (made["chunk"], made["state"]) == (first, "found")
+    assert audio(client, doc, [1])["state"] == "done"
+    whole = player_data(client.get(f"/documents/{doc}/listen").text)
+    (shown,) = [c for c in whole["captures"] if c["id"] == made["id"]]
+    assert shown["chunk"] == whole["chapters"][2]["first"]
+    assert shown["sentence"] == made["sentence"]
+
+
+def test_the_whole_book_file_never_holds_a_chapter_whose_file_is_gone(tmp_path: Path) -> None:
+    """#1296 decision 6: the download dialog lists the gone chapter as missing, as for a
+    part-made book; the file built before from every chapter is not offered, and the one
+    built holds only the chapters that play."""
+    client, config, doc, _gate = project(tmp_path, [0, 1, 2])
+    book = f"/api/v1/documents/{doc}/book"
+    answer = client.post(book, json={"kind": "mp3"})
+    assert answer.status_code == 202, answer.text
+    done = wait(client, answer.json()["job"]["id"])
+    assert done["state"] == "done", done["error"]
+    whole = done["progress"]["name"]
+    (book_folder(config.output_folder) / "paper - 02 Methods.mp3").unlink()
+    answer = client.post(book, json={"kind": "mp3"})
+    assert answer.status_code == 409, answer.text
+    assert answer.json()["error"] == "missing-chapters"
+    assert answer.json()["chapters"] == ["Methods"]
+    answer = client.post(book, json={"kind": "mp3", "partial_ok": True})
+    assert answer.status_code == 202, answer.text
+    assert answer.json()["partial"] is True
+    done = wait(client, answer.json()["job"]["id"])
+    assert done["state"] == "done", done["error"]
+    assert done["progress"]["missing"] == ["Methods"]
+    assert done["progress"]["name"] != whole
+    assert "partial" in done["progress"]["name"]
+    assert client.get(f"/api/v1/documents/{doc}/audiobook/{whole}").status_code == 404
 
 
 def test_a_finished_book_with_every_chapter_file_deleted_reads_as_analysed(

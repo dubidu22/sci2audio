@@ -906,6 +906,7 @@ class _Char:
 
 # what stands between two characters: a space the file holds, or one PDFium added itself
 _SPACE, _GENERATED = "space", "generated"
+_HIGH_SURROGATES, _LOW_SURROGATES = (0xD800, 0xDBFF), (0xDC00, 0xDFFF)  # UTF-16 code units
 
 
 @dataclass
@@ -1168,8 +1169,18 @@ def _chars(
     rect = raw.FS_RECTF()
     matrix = raw.FS_MATRIX()
     origin_x, origin_y = ctypes.c_double(), ctypes.c_double()
-    for i in range(textpage.count_chars()):
+    count = textpage.count_chars()
+    indices = iter(range(count))
+    for i in indices:
         code = raw.FPDFText_GetUnicode(handle, i)
+        pair = None
+        if _HIGH_SURROGATES[0] <= code <= _HIGH_SURROGATES[1] and i + 1 < count:
+            low = raw.FPDFText_GetUnicode(handle, i + 1)
+            if _LOW_SURROGATES[0] <= low <= _LOW_SURROGATES[1]:
+                # PDFium gives UTF-16 code units: a character above U+FFFF (unicode-math's
+                # maths letters) is a high and a low surrogate at two indices (#1764)
+                code = 0x10000 + ((code - _HIGH_SURROGATES[0]) << 10) + (low - _LOW_SURROGATES[0])
+                pair = next(indices)
         hyphen = raw.FPDFText_IsHyphen(handle, i) == 1
         text = _char_text(code, hyphen)
         generated = raw.FPDFText_IsGenerated(handle, i) == 1
@@ -1182,7 +1193,7 @@ def _chars(
             sourceless.gap()
             yield _GENERATED if generated else _SPACE
             continue
-        if not raw.FPDFText_GetLooseCharBox(handle, i, rect):
+        if not _loose_box(handle, i, pair, rect):
             continue
         coords = (*frame.point(rect.left, rect.top), *frame.point(rect.right, rect.bottom))
         if not all(math.isfinite(c) for c in coords):
@@ -1222,6 +1233,22 @@ def _chars(
             sourceless.note(key, code, _width(handle, i, rect, points, matrix))
         unmapped = key is not None
         yield _Char(text, style, (x0, y0, x1, y1), angle, u0, u1, v0, v1, base, unmapped, recovered)
+
+
+def _loose_box(handle: object, index: int, pair: int | None, rect: raw.FS_RECTF) -> bool:
+    """The character's loose box into `rect`, False if PDFium gives none. A character
+    PDFium gives at two indices (`pair`: the second) is over both its boxes, or over the one
+    PDFium gives (#1764)."""
+    found = bool(raw.FPDFText_GetLooseCharBox(handle, index, rect))
+    other = raw.FS_RECTF()
+    if pair is None or not raw.FPDFText_GetLooseCharBox(handle, pair, other):
+        return found
+    if found:
+        xs = (rect.left, rect.right, other.left, other.right)
+        ys = (rect.bottom, rect.top, other.bottom, other.top)
+        other.left, other.right, other.bottom, other.top = min(xs), max(xs), min(ys), max(ys)
+    rect.left, rect.right, rect.bottom, rect.top = other.left, other.right, other.bottom, other.top
+    return True
 
 
 def _font_name(

@@ -90,6 +90,32 @@ def build(
     return ReadAlong(rate, _seconds(timeline.total, rate), m4b, chapters, chunks, tuple(pages))
 
 
+def keep_chapters(data: ReadAlong, places: Sequence[int]) -> ReadAlong:
+    """The read-along data of the chapters at `places` alone (increasing places in `data`):
+    what plays of a book some of whose chapter files are gone (#1296). Each kept chapter
+    moves earlier by the length of the left-out chapters before it, so they follow each
+    other with no gap and a time inside a chapter's MP3 stays the same; chunks keep their
+    spans and are numbered by the kept chapters. No M4B holds just these, so `m4b` is None;
+    the pages are the whole document's, as they always are."""
+    chapters: list[ChapterTimes] = []
+    chunks: list[ChunkTimes] = []
+    at = 0.0
+    for n, place in enumerate(places):
+        chapter = data.chapters[place]
+        shift = chapter.start - at
+        end = round(at + chapter.end - chapter.start, 3)
+        chapters.append(ChapterTimes(chapter.title, chapter.mp3, at, end, len(chunks)))
+        after = place + 1
+        last = data.chapters[after].first_chunk if after < len(data.chapters) else None
+        chunks.extend(
+            ChunkTimes(n, round(c.start - shift, 3), round(c.end - shift, 3), c.span, c.joins)
+            for c in data.chunks[chapter.first_chunk : last]
+            if c.chapter == place
+        )
+        at = end
+    return ReadAlong(data.sample_rate, at, None, tuple(chapters), tuple(chunks), data.pages)
+
+
 def to_json(data: ReadAlong) -> str:
     """The file's text, keys in a fixed order."""
     out: dict[str, Any] = {

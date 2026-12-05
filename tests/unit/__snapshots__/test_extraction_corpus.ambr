@@ -8749,7 +8749,7 @@
   p1-d1  [356 210 519 211]  drawing
   p1-d2  [356 219 519 220]  drawing
   p1-d3  [356 246 519 247]  drawing
-  == page 2  612 x 792  lines 108  pictures 0  drawings 1
+  == page 2  612 x 792  lines 105  pictures 0  drawings 1
   p2-l1  [49 50 300 61]  {LibertinusSerif-Regular 10}a reading program needs no guessing to find it. The printed
   p2-l2  [49 62 300 73]  {LibertinusSerif-Regular 10}page is the hard case, because the depth is shown only by
   p2-l3  [49 74 300 85]  {LibertinusSerif-Regular 10}the type and by the numbers, and a reading program has to
@@ -8799,65 +8799,62 @@
   p2-l44  [49 586 237 597]  {LibertinusSerif-Regular 10}the cases in which the type gives no answer.
   p2-l45  [49 604 184 615]  {LibertinusSerif-Italic 10 i}C. Estimating the Listening Time
   p2-l46  [59 619 300 630]  {LibertinusSerif-Regular 10}A listener likes to know how long a paper will take before
-  p2-l47  [49 631 165 642]  {LibertinusSerif-Regular 10}pressing play. If a paper has
-  p2-l48  [178 631 300 642]  {LibertinusSerif-Regular 10}spoken words, a voice speaks
-  p2-l49  [49 643 57 654]  {LibertinusSerif-Regular 10}at
-  p2-l50  [67 643 300 654]  {LibertinusSerif-Regular 10}words per minute and each of{LibertinusMath-Regular 10} ℎ{LibertinusSerif-Regular 10} headings is followed by
-  p2-l51  [49 655 290 668]  {LibertinusSerif-Regular 10}a pause of{LibertinusSerif-Regular 8} pause{LibertinusSerif-Regular 10} minutes, the listening time in minutes is
-  p2-l52  [149 675 155 687]  {LibertinusMath-Regular 10}=
-  p2-l53  [170 675 209 688]  {LibertinusMath-Regular 10}+ ℎ{LibertinusSerif-Regular 8} pause{LibertinusMath-Regular 10}.
-  p2-l54  [289 675 300 687]  {LibertinusSerif-Regular 10}(1)
-  p2-l55  [49 696 300 707]  {LibertinusSerif-Regular 10}The pause matters more than one might think: it is the
-  p2-l56  [49 708 300 719]  {LibertinusSerif-Regular 10}moment in which the listener notices that a new part has
-  p2-l57  [312 50 563 61]  {LibertinusSerif-Regular 10}begun. A pause that is too short runs the heading into the
-  p2-l58  [312 62 563 73]  {LibertinusSerif-Regular 10}text, and one that is too long sounds like the end of the
-  p2-l59  [312 74 353 85]  {LibertinusSerif-Regular 10}recording.
-  p2-l60  [413 101 462 112]  {LibertinusSerif-Regular 10}IV. Results
-  p2-l61  [312 122 404 133]  {LibertinusSerif-Italic 10 i}A. A Worked Example
-  p2-l62  [322 140 563 152]  {LibertinusSerif-Regular 10}Take a paper of six thousand spoken words with twenty
-  p2-l63  [312 152 563 164]  {LibertinusSerif-Regular 10}headings, read at one hundred and fifty words per minute
-  p2-l64  [312 164 563 176]  {LibertinusSerif-Regular 10}with a pause of one twentieth of a minute after each heading.
-  p2-l65  [312 176 564 187]  {LibertinusSerif-Regular 10}By (1) it takes forty minutes of speech and one minute of
-  p2-l66  [312 188 563 199]  {LibertinusSerif-Regular 10}pauses, so the whole paper lasts forty one minutes. The
-  p2-l67  [312 200 563 211]  {LibertinusSerif-Regular 10}pauses add less than three percent to the length, yet they
-  p2-l68  [312 212 563 223]  {LibertinusSerif-Regular 10}mark every boundary the printed page marks with white
-  p2-l69  [312 224 336 235]  {LibertinusSerif-Regular 10}space.
-  p2-l70  [322 237 563 248]  {LibertinusSerif-Regular 10}A paper with many short parts changes the picture only
-  p2-l71  [312 249 563 260]  {LibertinusSerif-Regular 10}a little. With sixty headings instead of twenty, the pauses
-  p2-l72  [312 261 563 272]  {LibertinusSerif-Regular 10}add three minutes rather than one, and the listener gains a
-  p2-l73  [312 273 485 284]  {LibertinusSerif-Regular 10}chapter mark for every part of the paper.
-  p2-l74  [312 300 424 311]  {LibertinusSerif-Italic 10 i}B. What the Listener Hears
-  p2-l75  [322 318 563 329]  {LibertinusSerif-Regular 10}With the rule in place, the chapter list of the audio file
-  p2-l76  [312 330 564 341]  {LibertinusSerif-Regular 10}repeats the outline of the paper. The listener sees{LibertinusSerif-Italic 10 i} III. Method
-  p2-l77  [312 342 564 353]  {LibertinusSerif-Regular 10}with its three subsections below it, and the three parts of
-  p2-l78  [312 354 563 365]  {LibertinusSerif-Regular 10}the first subsection one step further in. Without the rule, the
-  p2-l79  [312 366 563 377]  {LibertinusSerif-Regular 10}same list would show every numbered list item as a chapter
-  p2-l80  [312 378 533 389]  {LibertinusSerif-Regular 10}of its own, and the depth of the parts would be lost.
-  p2-l81  [322 391 402 403]  {LibertinusSerif-Italic 10 i}1) Numerals Found:
-  p2-l81b  [407 391 563 403]  {LibertinusSerif-Regular 10}Every Roman numeral of the example
-  p2-l82  [312 403 563 415]  {LibertinusSerif-Regular 10}is found, because the six sections count up from one without
-  p2-l83  [312 415 563 427]  {LibertinusSerif-Regular 10}a gap. The numeral is kept as printed, so the chapter list
-  p2-l84  [312 427 490 439]  {LibertinusSerif-Regular 10}shows the same numbers the paper prints.
-  p2-l85  [322 441 384 452]  {LibertinusSerif-Italic 10 i}2) Parts Found:
-  p2-l85b  [388 441 563 452]  {LibertinusSerif-Regular 10}The parts below the subsections are found
-  p2-l86  [312 453 563 464]  {LibertinusSerif-Regular 10}as well, each one level deeper than its letter. A numbered
-  p2-l87  [312 465 563 476]  {LibertinusSerif-Regular 10}list inside a paragraph is left alone, because no lettered
-  p2-l88  [312 477 482 488]  {LibertinusSerif-Regular 10}subsection stands before it in its section.
-  p2-l89  [312 503 461 515]  {LibertinusSerif-Italic 10 i}C. What the Listener Does Not Hear
-  p2-l90  [322 522 563 533]  {LibertinusSerif-Regular 10}The rule leaves out nothing that the page prints as text.
-  p2-l91  [312 534 563 545]  {LibertinusSerif-Regular 10}The running heads, the page numbers and the notes at the
-  p2-l92  [312 546 563 557]  {LibertinusSerif-Regular 10}foot of a page are handled by other steps of the reading
-  p2-l93  [312 558 563 569]  {LibertinusSerif-Regular 10}program, which decide where a note is read and which lines
-  p2-l94  [312 570 563 581]  {LibertinusSerif-Regular 10}are not read at all. The headings are only one part of the
-  p2-l95  [312 582 559 593]  {LibertinusSerif-Regular 10}work, but they are the part a listener uses to find the way.
-  p2-l96  [407 608 468 620]  {LibertinusSerif-Regular 10}V. Discussion
-  p2-l97  [312 629 399 641]  {LibertinusSerif-Italic 10 i}A. Limits of the Rule
-  p2-l98  [322 648 563 659]  {LibertinusSerif-Regular 10}The rule trusts the printed numbers. A paper that skips
-  p2-l99  [312 660 563 671]  {LibertinusSerif-Regular 10}a section number, or numbers its appendices with Roman
-  p2-l100  [312 672 563 683]  {LibertinusSerif-Regular 10}numerals of their own, breaks the count, and the rule then
-  p2-l101  [312 684 563 695]  {LibertinusSerif-Regular 10}falls back to reading the headings by their type alone. A paper
-  p2-l102  [312 696 563 707]  {LibertinusSerif-Regular 10}written in two styles at once, such as a thesis that quotes a
-  p2-l103  [312 708 485 719]  {LibertinusSerif-Regular 10}conference paper, may confuse it as well.
+  p2-l47  [49 631 300 642]  {LibertinusSerif-Regular 10}pressing play. If a paper has{LibertinusMath-Regular 10} 𝑤{LibertinusSerif-Regular 10} spoken words, a voice speaks
+  p2-l48  [49 643 300 654]  {LibertinusSerif-Regular 10}at{LibertinusMath-Regular 10} 𝑟{LibertinusSerif-Regular 10} words per minute and each of{LibertinusMath-Regular 10} ℎ{LibertinusSerif-Regular 10} headings is followed by
+  p2-l49  [49 655 290 668]  {LibertinusSerif-Regular 10}a pause of{LibertinusMath-Regular 10} 𝑡{LibertinusSerif-Regular 8}pause{LibertinusSerif-Regular 10} minutes, the listening time in minutes is
+  p2-l50  [140 669 209 694]  {LibertinusMath-Regular 10}𝑇 = 𝑤 𝑟 + ℎ 𝑡{LibertinusSerif-Regular 8}pause{LibertinusMath-Regular 10}.
+  p2-l51  [289 675 300 687]  {LibertinusSerif-Regular 10}(1)
+  p2-l52  [49 696 300 707]  {LibertinusSerif-Regular 10}The pause matters more than one might think: it is the
+  p2-l53  [49 708 300 719]  {LibertinusSerif-Regular 10}moment in which the listener notices that a new part has
+  p2-l54  [312 50 563 61]  {LibertinusSerif-Regular 10}begun. A pause that is too short runs the heading into the
+  p2-l55  [312 62 563 73]  {LibertinusSerif-Regular 10}text, and one that is too long sounds like the end of the
+  p2-l56  [312 74 353 85]  {LibertinusSerif-Regular 10}recording.
+  p2-l57  [413 101 462 112]  {LibertinusSerif-Regular 10}IV. Results
+  p2-l58  [312 122 404 133]  {LibertinusSerif-Italic 10 i}A. A Worked Example
+  p2-l59  [322 140 563 152]  {LibertinusSerif-Regular 10}Take a paper of six thousand spoken words with twenty
+  p2-l60  [312 152 563 164]  {LibertinusSerif-Regular 10}headings, read at one hundred and fifty words per minute
+  p2-l61  [312 164 563 176]  {LibertinusSerif-Regular 10}with a pause of one twentieth of a minute after each heading.
+  p2-l62  [312 176 564 187]  {LibertinusSerif-Regular 10}By (1) it takes forty minutes of speech and one minute of
+  p2-l63  [312 188 563 199]  {LibertinusSerif-Regular 10}pauses, so the whole paper lasts forty one minutes. The
+  p2-l64  [312 200 563 211]  {LibertinusSerif-Regular 10}pauses add less than three percent to the length, yet they
+  p2-l65  [312 212 563 223]  {LibertinusSerif-Regular 10}mark every boundary the printed page marks with white
+  p2-l66  [312 224 336 235]  {LibertinusSerif-Regular 10}space.
+  p2-l67  [322 237 563 248]  {LibertinusSerif-Regular 10}A paper with many short parts changes the picture only
+  p2-l68  [312 249 563 260]  {LibertinusSerif-Regular 10}a little. With sixty headings instead of twenty, the pauses
+  p2-l69  [312 261 563 272]  {LibertinusSerif-Regular 10}add three minutes rather than one, and the listener gains a
+  p2-l70  [312 273 485 284]  {LibertinusSerif-Regular 10}chapter mark for every part of the paper.
+  p2-l71  [312 300 424 311]  {LibertinusSerif-Italic 10 i}B. What the Listener Hears
+  p2-l72  [322 318 563 329]  {LibertinusSerif-Regular 10}With the rule in place, the chapter list of the audio file
+  p2-l73  [312 330 564 341]  {LibertinusSerif-Regular 10}repeats the outline of the paper. The listener sees{LibertinusSerif-Italic 10 i} III. Method
+  p2-l74  [312 342 564 353]  {LibertinusSerif-Regular 10}with its three subsections below it, and the three parts of
+  p2-l75  [312 354 563 365]  {LibertinusSerif-Regular 10}the first subsection one step further in. Without the rule, the
+  p2-l76  [312 366 563 377]  {LibertinusSerif-Regular 10}same list would show every numbered list item as a chapter
+  p2-l77  [312 378 533 389]  {LibertinusSerif-Regular 10}of its own, and the depth of the parts would be lost.
+  p2-l78  [322 391 402 403]  {LibertinusSerif-Italic 10 i}1) Numerals Found:
+  p2-l78b  [407 391 563 403]  {LibertinusSerif-Regular 10}Every Roman numeral of the example
+  p2-l79  [312 403 563 415]  {LibertinusSerif-Regular 10}is found, because the six sections count up from one without
+  p2-l80  [312 415 563 427]  {LibertinusSerif-Regular 10}a gap. The numeral is kept as printed, so the chapter list
+  p2-l81  [312 427 490 439]  {LibertinusSerif-Regular 10}shows the same numbers the paper prints.
+  p2-l82  [322 441 384 452]  {LibertinusSerif-Italic 10 i}2) Parts Found:
+  p2-l82b  [388 441 563 452]  {LibertinusSerif-Regular 10}The parts below the subsections are found
+  p2-l83  [312 453 563 464]  {LibertinusSerif-Regular 10}as well, each one level deeper than its letter. A numbered
+  p2-l84  [312 465 563 476]  {LibertinusSerif-Regular 10}list inside a paragraph is left alone, because no lettered
+  p2-l85  [312 477 482 488]  {LibertinusSerif-Regular 10}subsection stands before it in its section.
+  p2-l86  [312 503 461 515]  {LibertinusSerif-Italic 10 i}C. What the Listener Does Not Hear
+  p2-l87  [322 522 563 533]  {LibertinusSerif-Regular 10}The rule leaves out nothing that the page prints as text.
+  p2-l88  [312 534 563 545]  {LibertinusSerif-Regular 10}The running heads, the page numbers and the notes at the
+  p2-l89  [312 546 563 557]  {LibertinusSerif-Regular 10}foot of a page are handled by other steps of the reading
+  p2-l90  [312 558 563 569]  {LibertinusSerif-Regular 10}program, which decide where a note is read and which lines
+  p2-l91  [312 570 563 581]  {LibertinusSerif-Regular 10}are not read at all. The headings are only one part of the
+  p2-l92  [312 582 559 593]  {LibertinusSerif-Regular 10}work, but they are the part a listener uses to find the way.
+  p2-l93  [407 608 468 620]  {LibertinusSerif-Regular 10}V. Discussion
+  p2-l94  [312 629 399 641]  {LibertinusSerif-Italic 10 i}A. Limits of the Rule
+  p2-l95  [322 648 563 659]  {LibertinusSerif-Regular 10}The rule trusts the printed numbers. A paper that skips
+  p2-l96  [312 660 563 671]  {LibertinusSerif-Regular 10}a section number, or numbers its appendices with Roman
+  p2-l97  [312 672 563 683]  {LibertinusSerif-Regular 10}numerals of their own, breaks the count, and the rule then
+  p2-l98  [312 684 563 695]  {LibertinusSerif-Regular 10}falls back to reading the headings by their type alone. A paper
+  p2-l99  [312 696 563 707]  {LibertinusSerif-Regular 10}written in two styles at once, such as a thesis that quotes a
+  p2-l100  [312 708 485 719]  {LibertinusSerif-Regular 10}conference paper, may confuse it as well.
   p2-d1  [159 681 167 682]  drawing
   == page 3  612 x 792  lines 68  pictures 0  drawings 0
   p3-l1  [49 50 129 61]  {LibertinusSerif-Italic 10 i}B. Faithful Reading

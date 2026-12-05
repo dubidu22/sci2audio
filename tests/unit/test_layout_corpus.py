@@ -38,19 +38,11 @@ PAPERS = sorted((CORPUS / "papers").glob("*.pdf"))
 IDS = [paper.stem for paper in PAPERS]
 MAX_GAPS = 2  # times a sentence may be interrupted: a float, a footnote, a page's top
 MAX_SKIPPED_LINES = 10  # lines in one gap (2 at most in the corpus since #34)
-# The IEEE sample's inline-maths sentence: extraction drops its maths letters, which lie
-# outside the Basic Multilingual Plane (#1764).
-IEEE_MATHS = (
-    "sci2audio-ieee-sample",
-    2,
-    "If a paper has \N{MATHEMATICAL ITALIC SMALL W} spoken words, a voice speaks at"
-    " \N{MATHEMATICAL ITALIC SMALL R} words per minute and each of \N{PLANCK CONSTANT} headings"
-    " is followed by a pause of \N{MATHEMATICAL ITALIC SMALL T}pause minutes",
-)
-# Sentences not yet inside one block, each with the Issue that brings it there.
-NOT_YET_ONE_BLOCK: dict[tuple[str, int, str], int] = {IEEE_MATHS: 1764}
-# Sentences not yet read in order, each with the Issue that brings it there.
-NOT_YET_IN_ORDER: dict[tuple[str, int, str], int] = {IEEE_MATHS: 1764}
+# Sentences not yet inside one block, each with the Issue that brings it there. Empty since
+# #1764 read the IEEE sample's maths letters, outside the Basic Multilingual Plane.
+NOT_YET_ONE_BLOCK: dict[tuple[str, int, str], int] = {}
+# Sentences not yet read in order, each with the Issue that brings it there. Empty since #1764.
+NOT_YET_IN_ORDER: dict[tuple[str, int, str], int] = {}
 MIN_START = 8  # letters a sentence's start must have at a line's end to be found there
 # Pages whose column count is not yet the truth's: the count layout gives today, and the
 # Issue that brings it to the truth. Empty since #238: the labels of the PrivacyScore

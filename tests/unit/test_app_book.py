@@ -155,6 +155,28 @@ def test_a_chapter_whose_cache_was_cleaned_is_named_not_available(tmp_path: Path
     assert built.path.name == "book (partial).m4b"
 
 
+@pytest.mark.parametrize("damage", ["deleted", "changed"])
+def test_a_chapter_whose_file_is_gone_is_not_made_and_never_built_in(
+    tmp_path: Path, damage: str
+) -> None:
+    """#1296 (decision 6): a made chapter whose MP3 is no longer the one the record vouches
+    for is not made, as for a part-made book, though its chunks are still in the cache."""
+    run(tmp_path, FakeVoice())
+    whole = build(tmp_path, BookKind.MP3)
+    beta = next((tmp_path / "out").glob("* - 02 Beta.mp3"))
+    if damage == "deleted":
+        beta.unlink()
+    else:
+        beta.write_bytes(beta.read_bytes() + b"x")
+    with pytest.raises(MissingChaptersError, match="1 of the chosen chapters") as raised:
+        build(tmp_path, BookKind.MP3)
+    assert (raised.value.missing, raised.value.unavailable) == ((1,), ())
+    built = build(tmp_path, BookKind.MP3, partial_ok=True)
+    assert (built.chapters, built.missing, built.partial) == ((0, 2), (1,), True)
+    assert built.path != whole.path
+    assert built.path.name == "book (partial).mp3"
+
+
 def test_a_file_of_that_name_not_from_this_project_is_refused(tmp_path: Path) -> None:
     run(tmp_path, FakeVoice())
     theirs = tmp_path / "out" / "book.m4b"
