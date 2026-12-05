@@ -862,6 +862,8 @@ def test_the_numbers_step_alone_keeps_the_contract_after_a_glued_full_stop(print
 @example(make_document([(BlockKind.PARAGRAPH, "am 3.\n3. Mai und der 98. 30. Jahr")], "de"))
 @example(make_document([(BlockKind.PARAGRAPH, "zum 3. 4. Mal und an der 3. 4. Stelle")], "de"))
 @example(make_document([(BlockKind.PARAGRAPH, "am 3. Mai/\u03c7\u00b2(1)=1")], "de"))  # #1328
+@example(make_document([(BlockKind.PARAGRAPH, "Wert/=1")], "de"))  # #1449
+@example(make_document([(BlockKind.PARAGRAPH, "am 3. Mai/=1")], "de"))  # #1449
 @example(make_document([(BlockKind.PARAGRAPH, "10\u207b\u00b3 d. h. 12/20 d. h. 0,05 d.h.")], "de"))
 def test_a_german_job_reads_the_same_on_a_second_run(document: Document) -> None:
     context = StepContext(document.language)
