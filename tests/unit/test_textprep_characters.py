@@ -3,7 +3,7 @@
 import unicodedata
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from sci2audio.core import BlockKind, EditKind, Span, apply_edits
@@ -301,6 +301,7 @@ NOT_LEFT = {SOFT_HYPHEN, *INVISIBLE, "\ufb00", "\ufb01", "\ufb03", "\U0001d400",
 
 
 @given(st.lists(texts, min_size=1, max_size=3))
+@example(blocks=["\ufb00\u00ad1\U0001d465"])  # a soft hyphen is no gap before "1𝑥" (#1780)
 def test_the_step_keeps_the_contract_on_any_text(blocks: list[str]) -> None:
     document = make_document([(BlockKind.PARAGRAPH, text) for text in blocks])
     check_text_step(STEP, [document], allow_ask=False)  # valid spans, same edits, idempotent
@@ -421,6 +422,28 @@ def test_a_slanted_letter_a_second_run_would_read_as_a_unit_stays_as_printed(tex
 )
 def test_every_other_maths_letter_is_still_read_plain(printed: str, spoken: str) -> None:
     assert read(printed) == spoken
+
+
+@pytest.mark.parametrize(
+    ("printed", "spoken"),
+    [
+        # "ff1x" is one word to the units step, which reads through the soft hyphen: no
+        # "times", so the letter is read plain, as in "12m" (#1780)
+        ("\ufb00\u00ad1\U0001d465", "ff1x"),
+        ("ab\u200b1\U0001d465", "ab1x"),
+        # "1x" is "1 times" once the zero-width space is gone: a variable, kept (#1087)
+        ("1\u200b\U0001d465", "1\U0001d465"),
+        (f"where 2\u00ad {SLANTED_M} + 1", f"where 2 {SLANTED_M} + 1"),
+    ],
+)
+def test_a_slanted_letter_is_judged_without_the_clean_up_characters(
+    printed: str, spoken: str
+) -> None:
+    """#1780: the units step reads through the characters this step removes, so whether it
+    would read the plain letter is judged as a second run finds the text."""
+    first = read(printed)
+    assert first == spoken
+    assert read(first) == first
 
 
 def test_a_block_full_of_slanted_letters_is_read_once_and_keeps_them() -> None:

@@ -32,6 +32,7 @@ from sci2audio.textprep.readings import (
     ending_at,
     holding,
     readings_of,
+    through_clean_up,
     unread_in,
     words_of,
 )
@@ -272,6 +273,16 @@ def _after_per(language: str) -> re.Pattern[str]:
 
 @lru_cache(maxsize=256)
 def _variables(text: str, language: str) -> frozenset[int]:
+    """`_slanted_variables` of `text` read without the clean-up characters, as the units
+    step reads it and a second run finds it: a soft hyphen or a zero-width space is no gap
+    between a word and the number glued to it ("ff\u00ad1𝑥" is "ff1𝑥", #1780)."""
+    found = through_clean_up(
+        text, lambda read: ((at, at + 1) for at in _slanted_variables(read, language))
+    )
+    return frozenset(start for start, _ in found)
+
+
+def _slanted_variables(text: str, language: str) -> frozenset[int]:
     """Where a slanted maths letter stands right after a number that the units step would
     read as a unit, or as the start of one, once it is plain ("2 𝑚 + 1", "5 𝑚²", "a 3-𝑚
     pole"; "1𝑥", which it reads "times", #1730): a variable, which stays as printed so that
