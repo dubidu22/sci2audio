@@ -315,6 +315,14 @@ def sentence_end(row: Row) -> bool:
     return text.endswith((".", "!", "?", ":")) and not _ABBREVIATION.search(text)
 
 
+def full_stop(text: str) -> bool:
+    """True if the text ends a sentence: in ".", "!" or "?", or in closing quotes,
+    guillemets or brackets right after one; not in the full stop of a common abbreviation
+    or a number (as `sentence_end`, but a colon ends no sentence here)."""
+    text = text.rstrip().rstrip(_CLOSING)
+    return text.endswith((".", "!", "?")) and not _ABBREVIATION.search(text)
+
+
 def ends(row: Row) -> bool:
     """True if the row ends a sentence or a proof, or announces what follows (a colon)."""
     return (

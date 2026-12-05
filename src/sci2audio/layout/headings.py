@@ -48,6 +48,17 @@ the body text: in italics, or followed by a new paragraph. "1)" headings under t
 letters are found as under any other. A document none of whose lines is placed so stays
 with the font rules alone, and so does one whose placed lines do not count up.
 
+In such a document a subsection heading may stand at the foot of a column, under a
+paragraph that goes on at the top of the next column (#1778, Jones p8). The paragraph
+builder reads the heading's line into that paragraph, so a paragraph's last printed line,
+a line of its own opening with a letter and its dot, with no more below it in its column on
+its page than the lines of the one paragraph read after it, is cut off and judged as any
+other letter: it stays a heading only when it is the next letter in running order, set
+apart from the body text. Then the paragraph it interrupted goes on with the next column's
+first line, when that line is no heading and goes on with the sentence: it opens in lower
+case, or the paragraph does not end in a full stop ("!" and "?" count, a full stop after
+an abbreviation does not). A cut not taken is joined again, as printed.
+
 A heading stands over text no larger than the body text, or over another heading: the
 title, the authors and their affiliations at the top of a paper are not headings.
 
@@ -100,6 +111,7 @@ from dataclasses import dataclass, replace
 
 from sci2audio.core import Block, BlockKind, Box, Content, OutlineEntry, Section, TextLine
 from sci2audio.layout.geometry import run_in_head, same_row, union
+from sci2audio.layout.rows import full_stop
 from sci2audio.layout.settings import LayoutSettings
 from sci2audio.layout.split import split_at
 
@@ -151,34 +163,249 @@ def find_headings(
 ) -> tuple[list[Block], tuple[Section, ...]]:
     """The blocks with their headings marked (kind, printed number as label), and the
     section tree the headings make. `columns` gives each line of running text its column's
-    left and right edge."""
+    left and right edge.
+
+    In a document whose sections are found by their place (#1763), a subsection heading
+    read into the paragraph above it at the foot of a column is cut off it, and that
+    paragraph goes on in the next column (`_feet`, #1778): the rules are asked again with
+    those cuts, and a cut the letter rules do not take is joined again, as printed."""
     lines = {line.id: line for page in content.pages for line in page.lines}
-    whole = blocks
-    blocks, heads_at = _run_ins(whole, lines, settings)
-    found = [
-        (index, block, _style(block, lines, settings))
-        for index, block in enumerate(blocks)
-        if (block.kind is BlockKind.PARAGRAPH or _numbered_item(block)) and block.text.strip()
-    ]
-    sizes = _same_sizes([style.size for _, _, style in found], settings.same_size)
-    texts = [
-        _Text(index, block, Style(sizes[style.size], style.bold)) for index, block, style in found
-    ]
-    drawings = {drawing.id: drawing.box for page in content.pages for drawing in page.drawings}
-    rules = _Headings(texts, body, settings, lines, drawings, set(heads_at.values()), columns)
-    levels = rules.levels()
-    levels |= _from_outline(texts, content, levels, rules)
-    blocks, levels, run_in = _rejoin(whole, blocks, heads_at, levels)
-    out = list(blocks)
+    found = _Found.of(blocks, content, lines, body, settings, columns)
+    if found.rules.placed:
+        cut, feet = _feet(blocks, content, lines, columns, settings)
+        if feet:
+            again = _Found.of(cut, content, lines, body, settings, columns)
+            found = again.footed(feet)
+    out = list(found.blocks)
     heads = []
-    for index, (level, label) in sorted(levels.items()):
-        out[index] = replace(blocks[index], kind=BlockKind.HEADING, label=label)
-        name = title(blocks[index].text)
-        heads.append((index, level, name[:-1].rstrip() if index in run_in else name))
-    front = front_matter(blocks, content, sorted(levels), settings)
+    for index, (level, label) in sorted(found.levels.items()):
+        out[index] = replace(found.blocks[index], kind=BlockKind.HEADING, label=label)
+        name = title(found.blocks[index].text)
+        heads.append((index, level, name[:-1].rstrip() if index in found.run_in else name))
+    front = front_matter(found.blocks, content, sorted(found.levels), settings)
     heads += [(start, 1, name) for start, (_, name) in front.items()]
-    tree = section_tree(sorted(heads), len(blocks))
+    tree = section_tree(sorted(heads), len(found.blocks))
     return out, _publisher(tree, {start: end for start, (end, _) in front.items()})
+
+
+@dataclass(frozen=True)
+class _Found:
+    """What the heading rules found: the blocks (run-in headings cut off their paragraphs
+    where the rules took them), the headings' levels and printed numbers by block index,
+    the indices of the run-in headings, and the rules themselves."""
+
+    blocks: list[Block]
+    levels: dict[int, tuple[int, str]]
+    run_in: set[int]
+    rules: _Headings
+
+    @staticmethod
+    def of(
+        whole: list[Block],
+        content: Content,
+        lines: dict[str, TextLine],
+        body: float,
+        settings: LayoutSettings,
+        columns: dict[str, tuple[float, float]],
+    ) -> _Found:
+        blocks, heads_at = _run_ins(whole, lines, settings)
+        found = [
+            (index, block, _style(block, lines, settings))
+            for index, block in enumerate(blocks)
+            if (block.kind is BlockKind.PARAGRAPH or _numbered_item(block)) and block.text.strip()
+        ]
+        sizes = _same_sizes([style.size for _, _, style in found], settings.same_size)
+        texts = [
+            _Text(index, block, Style(sizes[style.size], style.bold))
+            for index, block, style in found
+        ]
+        drawings = {d.id: d.box for page in content.pages for d in page.drawings}
+        rules = _Headings(texts, body, settings, lines, drawings, set(heads_at.values()), columns)
+        levels = rules.levels()
+        levels |= _from_outline(texts, content, levels, rules)
+        blocks, levels, run_in = _rejoin(whole, blocks, heads_at, levels)
+        return _Found(blocks, levels, run_in, rules)
+
+    def footed(self, feet: list[_Foot]) -> _Found:
+        """What was found with the cuts at the feet of columns (`_feet`): a cut heading the
+        rules took as a letter in running order stays cut, and the paragraph it interrupted
+        takes in the block it goes on with, unless that block is a heading; any other cut
+        is joined again, as printed."""
+        blocks, levels = self.blocks, self.levels
+        at = {block.parts[0].item: k for k, block in enumerate(blocks) if block.parts}
+        in_order = {self.rules.texts[k].block.parts[0].item for k in self.rules.in_order}
+        joins: dict[int, int] = {}  # a block's index -> the index of the block it goes on
+        for foot in feet:
+            head = at.get(foot.head)
+            if not head or blocks[head - 1].parts[-1].item != foot.before:
+                continue  # (another rule cut the block differently: it stays as found)
+            if head not in levels or foot.head not in in_order:
+                joins[head] = head - 1
+            elif foot.goes_on is not None and at.get(foot.goes_on) not in (None, *levels):
+                joins[at[foot.goes_on]] = head - 1
+        out: list[Block] = []
+        moved: dict[int, int] = {}  # index before the joins -> index after them
+        for k, block in enumerate(blocks):
+            if k in joins:
+                into = joins[k]
+                while into in joins:  # (a block that went on in one before it)
+                    into = joins[into]
+                out[moved[into]] = _joined(out[moved[into]], block)
+            else:
+                moved[k] = len(out)
+                out.append(block)
+        kept = {moved[k]: level for k, level in levels.items() if k in moved}
+        return _Found(out, kept, {moved[k] for k in self.run_in if k in moved}, self.rules)
+
+
+@dataclass(frozen=True)
+class _Foot:
+    """A heading line cut off the foot of a column from the paragraph it was read into
+    (`_feet`): the ids of its line and of the paragraph's line before it, and of the first
+    line of the block the paragraph goes on with in the next column, if it does."""
+
+    head: str
+    before: str
+    goes_on: str | None
+
+
+def _feet(
+    blocks: list[Block],
+    content: Content,
+    lines: dict[str, TextLine],
+    columns: dict[str, tuple[float, float]],
+    settings: LayoutSettings,
+) -> tuple[list[Block], list[_Foot]]:
+    """The blocks with each paragraph whose last printed line may be a subsection heading at
+    the foot of a column cut before that line, and the cuts (#1778, Jones p8). The line is a
+    line of its own that opens with a letter and its dot ("C. "), and below it in its column
+    on its page stand at most the lines of the one paragraph block read right after it; the
+    heading rules judge its letter and its looks (`_Headings._placed`). The paragraph goes
+    on with the block read next, past that one and the page's furniture, when that block is
+    a paragraph whose first line opens the next column and goes on with the sentence: it
+    opens in lower case, or the paragraph does not end a sentence (`full_stop`)."""
+    pages = {line.id: page.number for page in content.pages for line in page.lines}
+    out: list[Block] = []
+    feet: list[_Foot] = []
+    for index, block in enumerate(blocks):
+        cut = _foot_line(block, lines, settings)
+        below = _under(cut, block, lines, columns, pages) if cut is not None else None
+        under = blocks[index + 1] if index + 1 < len(blocks) else None
+        if cut is None or below is None or (below and not _holds(under, below)):
+            out.append(block)
+            continue
+        paragraph, head = split_at(block, [block.parts[cut].start])
+        after = _next(blocks, index + (1 if below else 0))
+        goes_on = None
+        if after is not None and _goes_on(paragraph, blocks[after], block, lines, columns, pages):
+            goes_on = blocks[after].parts[0].item
+        out += [paragraph, head]
+        feet.append(_Foot(block.parts[cut].item, block.parts[cut - 1].item, goes_on))
+    return out, feet
+
+
+def _foot_line(block: Block, lines: dict[str, TextLine], settings: LayoutSettings) -> int | None:
+    """Where the paragraph's last printed line starts among its parts, if that line is a
+    line of its own opening with a letter and its dot after a line break (`_feet`)."""
+    if block.kind is not BlockKind.PARAGRAPH or len(block.parts) < 2:
+        return None
+    boxes = [lines[p.item].box if p.item in lines else None for p in block.parts]
+    last = boxes[-1]
+    if last is None:
+        return None
+    first = len(boxes) - 1
+    while first > 0 and (box := boxes[first - 1]) is not None:
+        if not same_row(box, last, settings.row_overlap):
+            break
+        first -= 1
+    start = block.parts[first].start
+    text = block.text[start:]
+    if first == 0 or block.text[start - 1 : start] != "\n" or "\n" in text:
+        return None
+    return first if _LETTER_NUMBER.match(text) else None
+
+
+def _under(
+    cut: int,
+    block: Block,
+    lines: dict[str, TextLine],
+    columns: dict[str, tuple[float, float]],
+    pages: dict[str, int],
+) -> list[str] | None:
+    """The lines of running text below the block's line that starts at part `cut`, in its
+    column on its page; None if that line's place is not known."""
+    item = block.parts[cut].item
+    edges, box = columns.get(item), lines[item].box
+    if edges is None or box is None:
+        return None
+    return [
+        other
+        for other, found in columns.items()
+        if found == edges
+        and other in lines
+        and pages.get(other) == pages[item]
+        and (place := lines[other].box) is not None
+        and (place.y0 + place.y1) / 2 > box.y1
+    ]
+
+
+def _holds(block: Block | None, items: list[str]) -> bool:
+    """True if the block is a paragraph and holds all these lines."""
+    return (
+        block is not None
+        and block.kind is BlockKind.PARAGRAPH
+        and set(items) <= {part.item for part in block.parts}
+    )
+
+
+def _next(blocks: list[Block], index: int) -> int | None:
+    """The index of the first block after `index` that is not the page's furniture."""
+    return next(
+        (k for k in range(index + 1, len(blocks)) if blocks[k].kind is not BlockKind.FURNITURE),
+        None,
+    )
+
+
+def _goes_on(
+    paragraph: Block,
+    after: Block,
+    block: Block,
+    lines: dict[str, TextLine],
+    columns: dict[str, tuple[float, float]],
+    pages: dict[str, int],
+) -> bool:
+    """True if the paragraph cut off the foot of its column (`_feet`) goes on with the
+    block read after the heading's: a paragraph whose first line is the first of another
+    column, going on with the sentence."""
+    if after.kind is not BlockKind.PARAGRAPH or not after.parts:
+        return False
+    first, foot = after.parts[0].item, block.parts[-1].item
+    edges, box = columns.get(first), lines[first].box if first in lines else None
+    if edges is None or box is None:
+        return False
+    page, at = pages.get(first), pages.get(foot)
+    if page is None or at is None or page not in (at, at + 1):
+        return False
+    if (edges, page) == (columns.get(foot), at):
+        return False  # (the same column)
+    above = [
+        other
+        for other, found in columns.items()
+        if found == edges
+        and other in lines
+        and pages.get(other) == page
+        and (place := lines[other].box) is not None
+        and (place.y0 + place.y1) / 2 < box.y0
+    ]
+    opening = after.text.lstrip()[:1]
+    return not above and (opening.islower() or not full_stop(paragraph.text))
+
+
+def _joined(upper: Block, lower: Block) -> Block:
+    """The upper block with the lower one's lines after its own, a line break between."""
+    shift = len(upper.text) + 1
+    parts = upper.parts + tuple(replace(p, start=p.start + shift) for p in lower.parts)
+    return replace(upper, text=f"{upper.text}\n{lower.text}", parts=parts)
 
 
 def _run_ins(
@@ -381,11 +608,13 @@ class _Headings:
         self.drawings = drawings
         self.columns = columns
         font = [k for k, text in enumerate(texts) if self._short(text)]
+        # the letters `_placed` met in running order under a section found by its place
+        self.in_order: set[int] = set()
         placed = self._placed(set(font))
         self.short = sorted({*font, *placed})
         self._number()
         if placed and not self.roman:  # placed lines count only as Roman sections do
-            self.short, placed = font, set()
+            self.short, placed, self.in_order = font, set(), set()
             self._number()
         # found by their place, not their font: no style vote decides on them (small
         # capitals may set most letters of one in a smaller size than the next one's)
@@ -644,6 +873,7 @@ class _Headings:
                 and (k in font or (k in candidates and self._apart(k)))
             ):
                 found |= {k} - font
+                self.in_order.add(k)
                 expected = chr(ord(expected) + 1)
         return found
 
