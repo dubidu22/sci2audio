@@ -629,10 +629,23 @@ def test_on_macos_the_app_itself_comes_forward(
 
 def test_on_windows_a_window_that_is_not_minimised_keeps_its_size(
     folders: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """The window is put on top for a moment through the system's call, which lets go of
+    Python's interpreter lock while the GUI thread handles it, never through pywebview's
+    `on_top`: that sets the form's TopMost from this thread with the lock held, while the
+    GUI thread needs the lock for its own callbacks, and the window hung (#1749)."""
+
+    class NativeHandle:
+        def ToInt64(self) -> int:
+            return 4711
+
     class Form:
         WindowState = 2  # maximised
+        Handle = NativeHandle()
 
+    raised: list[int] = []
+    monkeypatch.setattr(window, "put_on_top", raised.append)
     sock = bind()
     config = make_config(folders, port=sock.getsockname()[1], launched_as="window")
     try:
@@ -643,10 +656,36 @@ def test_on_windows_a_window_that_is_not_minimised_keeps_its_size(
         win.native = Form()  # type: ignore[attr-defined]
         app_window.window = win
         app_window.bring_forward()
-        assert win.calls == ["show", "on_top=True", "on_top=False"]
+        assert win.calls == ["show"]  # never on_top
+        assert raised == [4711]
         win.calls.clear()
         Form.WindowState = 1  # minimised
         app_window.bring_forward()
-        assert win.calls == ["restore", "show", "on_top=True", "on_top=False"]
+        assert win.calls == ["restore", "show"]
+        assert raised == [4711, 4711]
     finally:
         sock.close()
+
+
+class User32:
+    """The system's user32 as `put_on_top` calls it."""
+
+    def __init__(self, answer: int = 1) -> None:
+        self.calls: list[tuple[Any, ...]] = []
+        self.answer = answer
+
+    def SetWindowPos(self, *args: Any) -> int:
+        self.calls.append(args)
+        return self.answer
+
+
+def test_putting_on_top_raises_the_window_for_a_moment_without_moving_or_activating_it() -> None:
+    user32 = User32()
+    window.put_on_top(4711, user32)
+    flags = window.SWP_NOSIZE | window.SWP_NOMOVE | window.SWP_NOACTIVATE
+    assert user32.calls == [
+        (4711, window.HWND_TOPMOST, 0, 0, 0, 0, flags),
+        (4711, window.HWND_NOTOPMOST, 0, 0, 0, 0, flags),
+    ]
+    with pytest.raises(OSError, match="SetWindowPos refused"):  # bring_forward logs it
+        window.put_on_top(4711, User32(answer=0))

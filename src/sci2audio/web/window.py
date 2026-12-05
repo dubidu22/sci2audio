@@ -89,6 +89,12 @@ REPUTATION_CHECKS = "IsReputationCheckingRequired"
 ALREADY_RUNNING = "sci2audio is already running: it was asked to show itself"
 HANDED = "sci2audio is already running: it was handed the files"
 MINIMISED = 1  # System.Windows.Forms.FormWindowState.Minimized
+# SetWindowPos: on top of all windows and back, keeping place, size and focus (#1749)
+HWND_TOPMOST = -1
+HWND_NOTOPMOST = -2
+SWP_NOSIZE = 0x0001
+SWP_NOMOVE = 0x0002
+SWP_NOACTIVATE = 0x0010
 
 # What the self test reads in the window: the page's title and language, whether the rail
 # is drawn and where the page is. JSON, so the window hands back one string. A plain
@@ -189,6 +195,35 @@ def load_engine(webview: Any) -> None:
     initialize = getattr(webview, "initialize", None)
     if initialize is not None:
         initialize()
+
+
+def put_on_top(handle: int, user32: Any = None) -> None:
+    """Put the window `handle` on top of all others for a moment and back (Windows), which
+    raises it even where Windows would only flash its taskbar button. Through ctypes, which
+    lets go of Python's interpreter lock while the GUI thread handles the call: pywebview's
+    `on_top` sets the form's TopMost from the calling thread with the lock held, and the
+    GUI thread, which needs the lock for its own callbacks while pages load, never got to
+    it; the window hung (#1749). Raises OSError when Windows refused."""
+    if user32 is None:
+        import ctypes
+        from ctypes import wintypes
+
+        # a library object of our own, so the argument types set here are nobody else's
+        user32 = ctypes.WinDLL("user32", use_last_error=True)  # type: ignore[attr-defined]
+        user32.SetWindowPos.argtypes = [
+            wintypes.HWND,
+            wintypes.HWND,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_uint,
+        ]
+        user32.SetWindowPos.restype = wintypes.BOOL
+    flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+    for after in (HWND_TOPMOST, HWND_NOTOPMOST):
+        if not user32.SetWindowPos(handle, after, 0, 0, 0, 0, flags):
+            raise OSError(f"SetWindowPos refused ({after})")
 
 
 def load_appkit(platform: str = sys.platform) -> Any | None:
@@ -383,8 +418,7 @@ class AppWindow:
                 self.window.restore()
             self.window.show()
             if self.platform == "win32":
-                self.window.on_top = True
-                self.window.on_top = False
+                put_on_top(int(self.window.native.Handle.ToInt64()))
             elif self.platform == "darwin":
                 appkit = load_appkit()
                 if appkit is not None:
