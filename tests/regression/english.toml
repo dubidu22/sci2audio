@@ -7082,3 +7082,63 @@ expected = [
     "The day ended. 5 to 8 people stayed.",
     "See Figure 5 to 8 and pp.5 to 8 here.",
 ]
+
+[[case]]
+id = "back-link-number-before-a-link-at-a-note-s-start"
+audit = 0
+issue = 1828
+goal = "A note that opens with its number as the back-link and then a link keeps its introduction: the footnotes step puts it at the note's own start, where the links step's removal of the link with the white space before it cannot cover it, so both runs read 'Footnote 1.' (#1828)."
+blocks = [
+    { kind = "paragraph", runs = ["The data are public.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " We used them."] },
+    { kind = "footnote", page = 2, runs = [{ text = "1", tags = ["a", "role:doc-backlink", "link:b0l0"] }, " www.example.org has it."] },
+]
+expected = [
+    "The data are public.",
+    "Footnote 1. has it.",
+    "We used them.",
+]
+
+[[case]]
+id = "back-link-number-before-a-web-address-at-a-note-s-start"
+audit = 0
+issue = 1828
+goal = "As the case before, with a full web address after the back-link number (#1828)."
+blocks = [
+    { kind = "paragraph", runs = ["The effect holds.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " We checked it."] },
+    { kind = "footnote", page = 2, runs = [{ text = "1", tags = ["a", "role:doc-backlink", "link:b0l0"] }, " https://example.org/data shows it."] },
+]
+expected = [
+    "The effect holds.",
+    "Footnote 1. shows it.",
+    "We checked it.",
+]
+
+[[case]]
+id = "note-of-a-back-link-and-a-link-only"
+audit = 0
+issue = 1828
+goal = "A note that holds only its bracketed back-link and a link still gets its introduction: 'Footnote 1.' alone, on both runs (#1828)."
+blocks = [
+    { kind = "paragraph", runs = ["The data are online.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " We used them."] },
+    { kind = "footnote", page = 2, runs = [{ text = "[1]", tags = ["a", "role:doc-backlink", "link:b0l0"] }, " https://example.org/data"] },
+]
+expected = [
+    "The data are online.",
+    "Footnote 1.",
+    "We used them.",
+]
+
+[[case]]
+id = "note-opening-with-white-space-and-a-link"
+audit = 0
+issue = 1828
+goal = "A note with no back-link whose text opens with white space and then a link keeps its introduction, put before the white space the link's removal takes (#1828)."
+blocks = [
+    { kind = "paragraph", runs = ["The data are public.", { text = "1", tags = ["sup", "a", "role:doc-noteref", "link:b1l0"] }, " We used them."] },
+    { kind = "footnote", page = 2, runs = [" www.example.org has it."] },
+]
+expected = [
+    "The data are public.",
+    "Footnote 1. has it.",
+    "We used them.",
+]
