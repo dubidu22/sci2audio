@@ -7,6 +7,10 @@ updates:
     schedule:
       interval: weekly
     labels: [chore]
+    groups:
+      # the action refuses a workflow whose steps run different versions (#1482)
+      codeql-action:
+        patterns: ["github/codeql-action*"]
   - package-ecosystem: uv
     directory: /
     # PRs go where every PR goes; main only moves by promotion (docs/adr/0001)
