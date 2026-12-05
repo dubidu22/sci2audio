@@ -6462,3 +6462,16 @@ expected = [
     "Es war am 3.4. 1234 Mal so.",
     "Es war am 3.4. 3. Mai so.",
 ]
+
+[[case]]
+id = "de-footnote-mark-before-a-removed-link-and-an-author-year-citation"
+audit = 0
+issue = 1492
+goal = "Ein Fußnotenzeichen ändert nie, was als Satz nur aus Links zählt: 'Siehe¹ auch https://… (Jones, 2020).' geht ganz, wie ohne das Zeichen, und die Anmerkung folgt nach dem Absatz, auf beiden Läufen (#1492; der deutsche Zwilling der zweiten Zeile des englischen Falls)."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Siehe", { sup = "1" }, " auch https://example.org/a (Jones, 2020). Dann mehr."] },
+    { kind = "footnote", text = "1 Eine Anmerkung.", label = "1" },
+    { kind = "paragraph", runs = ["Siehe auch https://example.org/a (Jones, 2020). Dann mehr."] },
+]
+expected = ["Dann mehr.", "Fußnote 1. Eine Anmerkung.", "Dann mehr."]
