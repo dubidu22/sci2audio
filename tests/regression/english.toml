@@ -7548,6 +7548,65 @@ expected = [
 ]
 
 [[case]]
+id = "units-no-x-after-the-number-of-a-source"
+audit = 0
+issue = 1884
+goal = "An 'x' after the number of a source, as the citations step reads a numeric citation ('reference 1', a list or a range of references, and a printed 'reference 3'), is no 'times', so both runs read 'Reference 1 x2': on the first run the bracket stood between the number and the x (#1884, ruling of 5 Dec 2026; the units step's rule of #405). A number after the source's is a quantity, and its 'x' still reads 'times'."
+blocks = [
+    { kind = "paragraph", text = "[1] x2" },
+    { kind = "paragraph", text = "[1] x2 here." },
+    { kind = "paragraph", text = "As in [1, 2] x2 and [1-3] x 2 here." },
+    { kind = "paragraph", text = "In reference 3 x2 here." },
+    { kind = "paragraph", text = "In reference 3 (Smith, 2019) x 2 here." },
+    { kind = "paragraph", text = "In [1] 5x faster and [1] 5 x 2 here." },
+]
+expected = [
+    "Reference 1 x2",
+    "Reference 1 x2 here.",
+    "As in references 1 and 2 x2 and references 1 to 3 x 2 here.",
+    "In reference 3 x2 here.",
+    "In reference 3 x 2 here.",
+    "In reference 1 5 times faster and reference 1 5 times 2 here.",
+]
+
+[[case]]
+id = "citation-separator-hanging-between-two-removals"
+audit = 0
+issue = 1508
+goal = "A separator left between two removed citations goes with them, as '((Smith, 2019), Lee)' reads '(Lee)': no '(, Lee)' or '(, 2017)'; after 'Data' the year left alone in brackets then goes as after a name, as 'Data ((Smith, 2019); 2017)' reads 'Data' (#1508)."
+blocks = [
+    { kind = "paragraph", text = "It holds ((Smith, 2019), [3] Lee) here." },
+    { kind = "paragraph", text = "It held ((Smith, 2019), (Lee, 2020); 2017) there." },
+    { kind = "paragraph", text = "Data ((Smith, 2019), (Lee, 2020); 2017)" },
+    { kind = "paragraph", text = "It holds ((Smith, 2019); (Lee, 2020), Kim) here." },
+]
+expected = [
+    "It holds (Lee) here.",
+    "It held (2017) there.",
+    "Data",
+    "It holds (Kim) here.",
+]
+
+[[case]]
+id = "citation-run-before-or-and-a-bracket-that-is-no-citation"
+audit = 0
+issue = 1508
+goal = "A run of numeric citations joined by 'or' to a bracket that is no citation ('[a]') is read whole, as before 'or Lee': no reference dropped ('See reference 1, or [a]' before #1508)."
+blocks = [{ kind = "paragraph", text = "See [1], [2] or [a] for it." }]
+expected = ["See references 1 and 2 or [a] for it."]
+
+[[case]]
+id = "citation-after-ibid-goes-with-the-citation-after-it"
+audit = 0
+issue = 1508
+goal = "An inner citation after 'ibid.' and the citation after it both go, as in '(ibid.; Scott 2020)' and '(Fig. 2; (Smith, 2019); Scott 2020)': 'Scott 2020' is not kept ('(ibid. Scott 2020)' before #1508)."
+blocks = [
+    { kind = "paragraph", text = "(ibid. (Smith, 2019); Scott 2020)" },
+    { kind = "paragraph", text = "(Fig. 2; (Smith, 2019); Scott 2020)" },
+]
+expected = ["(ibid.)", "(Figure 2)"]
+
+[[case]]
 id = "line-end-hyphen-a-document-with-19-joins-its-spelling-settles-takes-no-veto"
 audit = 0
 issue = 1888
@@ -7561,4 +7620,26 @@ expected = [
     "The information, language, different research and understanding: information, language, different, research, understanding.",
     "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency: computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency.",
     "After a burnin period came.",
+]
+
+[[case]]
+id = "implication-arrows-named-after-let-and-nouns-naming-them"
+audit = 0
+issue = 1411
+goal = "An arrow named in prose after 'let' or after a noun naming it ('relation', 'operator', as 'arrow' and 'symbol' do) is the symbol itself and stays as printed on both runs; an arrow between two operands still reads its logic reading ('let implies be the closure.' and 'the relation implies holds.' before #1411)."
+blocks = [
+    { kind = "paragraph", text = "let ⇒ be the closure." },
+    { kind = "paragraph", text = "Let ⇐ be its converse." },
+    { kind = "paragraph", text = "the relation ⇒ holds." },
+    { kind = "paragraph", text = "The operator ⇔ binds weakest." },
+    { kind = "paragraph", text = "The relations ⇒ and ⇔ differ." },
+    { kind = "paragraph", text = "So A ⇒ B." },
+]
+expected = [
+    "let ⇒ be the closure.",
+    "Let ⇐ be its converse.",
+    "the relation ⇒ holds.",
+    "The operator ⇔ binds weakest.",
+    "The relations ⇒ and ⇔ differ.",
+    "So A implies B.",
 ]
