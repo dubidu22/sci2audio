@@ -115,6 +115,8 @@ class LayoutSettings:
     #                                  raised this far above the text after it (#235)
     footnote_mark_gap: float = 1.0  # em: ... or, on the text's baseline, this far before
     #                                 the note's text, and printed in the text above (#457)
+    footnote_size: float = 0.85  # a note under no rule is set at most this share of the
+    #                              body size (#1765)
 
     # Tables, figures and algorithms (placeholders)
     caption_reach: float = 2.0  # em: a table or figure stands this close to its caption, ...
