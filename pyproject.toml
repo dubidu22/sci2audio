@@ -3,7 +3,7 @@ name = "sci2audio"
 dynamic = ["version"]
 description = "Turn scientific texts into faithful, offline audiobooks with local voices."
 readme = "README.md"
-license = "GPL-3.0-or-later AND OFL-1.1"  # OFL-1.1: the bundled interface fonts (D-670)
+license = "GPL-3.0-or-later AND OFL-1.1 AND FSFAP-no-warranty-disclaimer"  # OFL-1.1: the bundled interface fonts (D-670); FSFAP: TeX's American hyphenation patterns (#1870)
 license-files = [
   "LICENSE",
   "THIRD_PARTY_LICENSES.md",

@@ -7385,6 +7385,20 @@ expected = [
 ]
 
 [[case]]
+id = "line-end-hyphen-the-american-patterns-allow-no-break-for-is-kept"
+audit = 0
+issue = 1870
+goal = "In a document set with TeX's American hyphenation patterns (its own spelling joins split words where the patterns allow a break), a hyphen at a line end that no earlier rule decides is kept where the patterns allow no break in the joined word: 'burn-' and 'in' is 'burn-in', 'wo-' and 'men' is 'wo-men', still a count after a number, 'follow-' and 'up' is 'follow-up' (ADR 0003, #1336, #1870)."
+blocks = [
+    { kind = "paragraph", text = "The information, language, different research and understanding: infor-\nmation, lan-\nguage, dif-\nferent, re-\nsearch, un-\nderstanding." },
+    { kind = "paragraph", text = "After a burn-\nin period, 1234 wo-\nmen and a follow-\nup study came." },
+]
+expected = [
+    "The information, language, different research and understanding: information, language, different, research, understanding.",
+    "After a burn-in period, 1,234 wo-men and a follow-up study came.",
+]
+
+[[case]]
 id = "numbers-a-ratio-glued-after-n-times"
 audit = 0
 issue = 1875

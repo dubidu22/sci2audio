@@ -555,31 +555,10 @@ hyphens = []
 
 [[miss]]
 paper = "acl2023-chi-plue"
-before = "(domain-"
-after = "adaptive"
-rule_gives = "join"
-why = "a compound the paper prints only here"
-
-[[miss]]
-paper = "acl2023-chi-plue"
 before = "SciB-"
 after = "ERT:"
 rule_gives = "keep"
 why = "a model name split inside; the capital after the hyphen looks like a compound"
-
-[[miss]]
-paper = "acl2023-chi-plue"
-before = "domain-"
-after = "adapted"
-rule_gives = "join"
-why = "a compound the paper prints only here"
-
-[[miss]]
-paper = "acl2023-hardt-ellipsis"
-before = "content-"
-after = "addressable"
-rule_gives = "join"
-why = "a compound the paper prints only here"
 
 [[miss]]
 paper = "arxiv2024-arsiwalla-qualia-meaning"
@@ -593,11 +572,4 @@ paper = "arxiv2024-liu-orbital-hall"
 before = "side-"
 after = "jump,"
 rule_gives = "join"
-why = "a compound the paper prints only here"
-
-[[miss]]
-paper = "joss2021-waskom-seaborn"
-before = "passed-"
-after = "through"
-rule_gives = "join"
-why = "a compound the paper prints only here"
+why = "a compound the paper prints only here; TeX's American patterns allow a break in 'sidejump' after 'side', so their veto (#1870) does not keep it"
