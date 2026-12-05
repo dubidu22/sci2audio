@@ -1132,6 +1132,8 @@ _ISO_DATE = re.compile(
     + r"(?P<y>1[5-9]\d\d|20\d\d)-\n?(?P<m>0[1-9]|1[0-2])-\n?(?P<d>0[1-9]|[12]\d|3[01])"
     r"(?![\d_]|[⁺⁻^-]|[.,:/]\d)"  # a letter after it: `_year_left_alone` decides
 )
+_THOUSANDS_ORDINAL = r"\d{1,3}(?:\.\d{3})+\.(?!\d)"
+_THOUSANDS_ORDINAL_AHEAD = re.compile(r"\s*(?=" + _THOUSANDS_ORDINAL + ")")
 # a full date ahead: "am 3.4. 12.03.2019" reads the first date too, as a second run, after
 # "zwölfter März 2019", would (#303)
 _DATE_AHEAD = (
@@ -1139,6 +1141,9 @@ _DATE_AHEAD = (
     r"|(?:1[5-9]\d\d|20\d\d)-\n?(?:0[1-9]|1[0-2])-"
     # ... or a fraction that may be read "ein halb" (`_dates` checks that it is, #310)
     r"|1/\d{1,2}(?!\d)"
+    # ... or a number with a thousands point and an ordinal full stop, which a second run sees
+    # as the words of an ordinal ("am 3.4. 1.234. Mal"; `_dates` checks that it is, #1890)
+    r"|" + _THOUSANDS_ORDINAL
 )
 # a full dotted date, not glued to more digits: what a hyphen range of dates joins (a third
 # date may follow it: "3.4.2019-5.4.2019-7.4.2019")
@@ -1276,6 +1281,8 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
                     read_as_ein = _read_as_ein(text)
                 if ahead.end() not in read_as_ein:
                     continue  # "3.4.2019-5.4. 1/12": no range, as a second run sees "1 von 12"
+            if _unread_ordinal_ahead(text, end.end()):
+                continue  # "3.4.2019-5.4. 1.234. Besucher": no range, as on a second run
         dash = text[match.start() - 1 : match.start()]
         # the second date of a range: read only if the date before the dash is ("3.4.-5.4.",
         # "3.4.–5.4.2019", "3.4.2019–5.4."; #318), also across a spaced en dash or hyphen
@@ -1305,6 +1312,8 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
                 read_as_ein = _read_as_ein(text)
             if ahead.end() not in read_as_ein:
                 continue
+        if not match["y"] and _unread_ordinal_ahead(text, match.end()):
+            continue  # "am 3.4. 1.234. Besucher": "1 234. Besucher" on both runs, after "3.4."
         one = None if match["y"] else _ONE_AHEAD.match(text, match.end())
         if one is not None and not after.one_read_as_word(one.end()):
             continue  # "am 3.4. 1 und 2": no "1" read "ein" before a unit, so the date stays
@@ -1327,6 +1336,19 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
 
 _FRACTION_AHEAD = re.compile(r"\s*(?=1/)")
 _ONE_AHEAD = re.compile(r"\s*(?=1(?![\d.,/]))")
+
+
+def _unread_ordinal_ahead(text: str, end: int) -> bool:
+    """True if a number with a thousands point and an ordinal full stop follows `end` that the
+    ordinals rule leaves ("1.234. Besucher" with no article): a second run sees its digits
+    after a date there, not the words of an ordinal. Only the text from `end` on is looked at
+    (the date before decides nothing of the ordinal), so a date ahead of it is looked at in a
+    shorter text, and long blocks stay linear."""
+    ahead = _THOUSANDS_ORDINAL_AHEAD.match(text, end)
+    if ahead is None:
+        return False
+    at = ahead.end() - end
+    return not any(c.start == at for c in _ordinals(text[end : end + 2 * WINDOW]))
 
 
 @cache
@@ -1510,8 +1532,12 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             at = len(seen)
         if _AFTER_KOMMA.search(text, max(0, match.start() - WINDOW), match.start()):
             continue  # "0 Komma 0 5. Jahr": the decimal ".05" read, not an ordinal
-        if _DATE_BEFORE.search(text, max(0, match.start() - 16), match.start()):
-            continue  # "am 3.4. 3. Mai": the date before is left as printed, and so is this
+        if "." not in match["n"] and _DATE_BEFORE.search(
+            text, max(0, match.start() - 16), match.start()
+        ):
+            # "am 3.4. 3. Mai": the date before is left as printed, and so is this; "am 3.4.
+            # 1.234. Mal" is read, and the date with it, as a second run reads both (#1890)
+            continue
         window = max(0, match.start() - _UHR_WINDOW)
         if _AFTER_UHR.search(text, window, match.start()) and not _CLOCK_UHR.search(
             text, window, match.start()
