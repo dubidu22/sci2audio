@@ -41,7 +41,9 @@ short form, and no genitive article or preposition before it. Wherever a rule ca
 (an irregular plural, an article the first letters do not decide), the use is read as
 printed. The long form is said as the other inline steps read it at the definition
 (`readings.read_in_place`), in its printed case, so a second run finds the words the first
-run wrote and no bracket: it proposes nothing (D-577). Only a capital the long form has from
+run wrote and no bracket: it proposes nothing (D-577). A maths letter in it is said as the
+characters step reads it there, so a letter slanted after its number at the definition is
+plain at a use, after no number (#1772). Only a capital the long form has from
 the start of its sentence is said small inside a sentence, and a use that starts a sentence
 is said with a capital, so the cutter still finds the sentence there.
 """
@@ -54,6 +56,7 @@ from dataclasses import dataclass
 from functools import cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
+from sci2audio.textprep.characters import maths_letters_plain
 from sci2audio.textprep.readings import (
     BlockView,
     Reading,
@@ -507,8 +510,13 @@ class _Paper:
         blocks = self.document.blocks
         wanted = [(blocks[block], self.long_form(block, found)) for block, found in firsts]
         said = read_in_place(self.document, self.context, wanted, without=AcronymStep.id)
+        # a letter written slanted after its number at the definition, a variable as chosen
+        # there (#1772), stands after no number at a use, where a second run reads it plain
+        language = self.context.language
         return [
-            _inside_a_sentence(long, (block, found.bracket) in self.opening)
+            _inside_a_sentence(
+                maths_letters_plain(long, language), (block, found.bracket) in self.opening
+            )
             for (block, found), long in zip(firsts, said, strict=True)
         ]
 

@@ -199,3 +199,34 @@ class Brackets(TextStep):
 
     def find(self, document: Document, context: StepContext) -> list[Edit]:
         return self.examine(document, context).edits
+
+
+class MemoryKeys:
+    """A key store in memory (#1689) that notes every call, so a test can tell that nothing
+    looked into it. `failing`: every call but `usable` raises with that text, as a locked or
+    missing keychain does; `can`: what `usable` says."""
+
+    def __init__(self, key: str = "", *, can: bool = True, failing: str = "") -> None:
+        self.key, self.can, self.failing = key, can, failing
+        self.calls: list[str] = []
+
+    def _note(self, call: str) -> None:
+        self.calls.append(call)
+        if self.failing:
+            raise RuntimeError(self.failing)
+
+    def get(self) -> str:
+        self._note("get")
+        return self.key
+
+    def put(self, key: str) -> None:
+        self._note("put")
+        self.key = key
+
+    def remove(self) -> None:
+        self._note("remove")
+        self.key = ""
+
+    def usable(self) -> bool:
+        self.calls.append("usable")
+        return self.can

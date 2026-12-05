@@ -44,10 +44,12 @@ the other steps learn of it through the readings module (#1107).
 
 **Doubts** (#1655): one letter after a number may be a unit or a variable. A slanted maths
 letter ("2 𝑚", "2 ℎ") is a variable to the rule and a plain one a unit, also beside an operator
-("2 m + 1"); both are reported as a doubt, and a choice reads the letter the other way. The
-readings other steps ask for know no choice. A unit of two or more slanted letters ("5 𝑘𝑔",
-"5 𝜇𝑚"), and one after a degree sign ("5 °𝐶"), is a unit set in italics and read so with no
-doubt; "ℓ" is the litre sign (#1709).
+("2 m + 1"); both are reported as a doubt, and a choice reads the letter the other way. A
+plain letter chosen a variable is written as its mathematical italic letter ("m" as "𝑚", a
+marked edit): the slant is what a second run, which knows no choice, reads as a variable
+(#1772). The readings other steps ask for know no choice. A unit of two or more slanted
+letters ("5 𝑘𝑔", "5 𝜇𝑚"), and one after a degree sign ("5 °𝐶"), is a unit set in italics and
+read so with no doubt; "ℓ" is the litre sign (#1709).
 """
 # ruff: noqa: RUF002 (the docstrings name the symbols this step reads)
 
@@ -74,6 +76,7 @@ from sci2audio.textprep.notation import (
     english_ranges,
     fold,
     in_ascii_run,
+    italic,
     ratios,
     slanted_letter,
     upright,
@@ -272,6 +275,9 @@ class _Spot:
     # the readings a slanted letter gets as a unit (the rule reads none); empty for a plain
     # letter, which the rule reads as a unit
     unit: tuple[Reading, ...] = ()
+    # a plain letter chosen a variable is written as this, slanted, which a second run with
+    # no choice reads as a variable too (#1772); empty for a slanted letter
+    as_variable: Reading | None = None
 
 
 class UnitStep(TextStep):
@@ -303,12 +309,13 @@ class UnitStep(TextStep):
             plain = _as_read(printed.read, table)
             readings: Sequence[Reading] = readings_of(self.id, printed.read, context.language)
             spots = _spots(plain, readings, table, context.language)
+            chosen: frozenset[Reading] = frozenset()
             if spots:
-                readings, unsure = self._with_doubts(printed, spots, readings, context)
+                readings, unsure, chosen = self._with_doubts(printed, spots, readings, context)
                 doubts += unsure
             found = printed.edits(
-                lambda _, index=index, readings=readings, plain=plain: [
-                    self._edit(index, reading, plain) for reading in readings
+                lambda _, index=index, readings=readings, plain=plain, chosen=chosen: [
+                    self._edit(index, reading, plain, reading in chosen) for reading in readings
                 ]
             )
             edits += self._mass_numbers(text, found, raised.get(index, ()), table)
@@ -320,11 +327,13 @@ class UnitStep(TextStep):
         spots: Sequence[_Spot],
         readings: Sequence[Reading],
         context: StepContext,
-    ) -> tuple[Sequence[Reading], list[Doubt]]:
-        """A block's readings under the context's choices, and its doubts: one for each of
-        `spots`, over the number and its letter on the printed text. `readings` are the
-        rule's own. A chosen unit adds the spot's readings to them, a chosen variable takes
-        those inside the spot away, so no reading outside a spot hangs on its choice.
+    ) -> tuple[Sequence[Reading], list[Doubt], frozenset[Reading]]:
+        """A block's readings under the context's choices, its doubts, one for each of
+        `spots` over the number and its letter on the printed text, and the readings that
+        write a plain letter chosen a variable slanted. `readings` are the rule's own. A
+        chosen unit adds the spot's readings to them, a chosen variable takes those inside
+        the spot away, so no reading outside a spot hangs on its choice; a plain letter is
+        written slanted then, so a second run, which knows no choice, reads it so too (#1772).
 
         Two spots whose printed spans overlap raise no doubt: the rule decides there."""
         placed = sorted(
@@ -352,6 +361,7 @@ class UnitStep(TextStep):
             unsure.append((doubt, spot))
         added: list[Reading] = []
         dropped: list[_Spot] = []
+        slanted_ones: list[Reading] = []
         for doubt, spot in unsure:
             option = context.chosen(doubt.id)
             if option is None or not doubt.offers(option) or option == doubt.rule:
@@ -360,6 +370,9 @@ class UnitStep(TextStep):
                 added += spot.unit
             else:
                 dropped.append(spot)
+                if spot.as_variable is not None:
+                    slanted_ones.append(spot.as_variable)
+        added += slanted_ones
         if added or dropped:
             kept = [
                 reading
@@ -367,7 +380,7 @@ class UnitStep(TextStep):
                 if not any(s.start <= reading.start and reading.end <= s.end for s in dropped)
             ]
             readings = sorted([*kept, *added], key=lambda r: (r.start, r.end))
-        return readings, [doubt for doubt, _ in unsure]
+        return readings, [doubt for doubt, _ in unsure], frozenset(slanted_ones)
 
     def _mass_numbers(
         self, text: str, edits: list[Edit], raised: Collection[tuple[int, int]], table: _Table
@@ -401,13 +414,16 @@ class UnitStep(TextStep):
             )
         return kept
 
-    def _edit(self, index: int, found: Reading, text: str) -> Edit:
+    def _edit(self, index: int, found: Reading, text: str, chosen: bool = False) -> Edit:
         """The edit of one reading, whose reason names the printed text it replaces, with its
-        white space joined (the space a compound's hyphen takes in is no part of it)."""
+        white space joined (the space a compound's hyphen takes in is no part of it).
+        `chosen` marks a plain letter written slanted as the answer to its doubt (#1772)."""
         shown = " ".join(text[found.start : found.end].split())
         reads = found.words.strip()
         said = f'"{shown}" read as "{reads}"'
-        if found.words == GREEK_MU and shown == MICRO_SIGN:
+        if chosen:
+            said = f'"{shown}" written slanted: a variable, as chosen'
+        elif found.words == GREEK_MU and shown == MICRO_SIGN:
             said = f'micro sign "{MICRO_SIGN}" read as the Greek letter "{GREEK_MU}"'
         elif reads == shown:  # "10⁶M": the letter set apart from the power (#576)
             said = f'"{shown}" after a power is no magnitude: set apart, kept as printed'
@@ -441,7 +457,8 @@ def _spots(plain: str, readings: Sequence[Reading], table: _Table, language: str
             numbers = {found.end(): found.start() for found in table.number.finditer(plain)}
         start = _number_before(plain, at, numbers)
         if start is not None and _beside_operator(plain, start, at + 1):
-            spots.append(_Spot(start, at + 1, reading.words.strip()))
+            written = Reading(at, at + 1, italic(plain[at]), reading.category)
+            spots.append(_Spot(start, at + 1, reading.words.strip(), as_variable=written))
     if plain.isascii():
         return spots
     slanted = [
