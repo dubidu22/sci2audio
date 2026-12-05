@@ -33,7 +33,8 @@ expression, magnitude letter or symbol, with the words of `data/<language>/units
   `footnotes.raised_exponents`) is read as if printed in superscripts (#576, #589).
 - **Symbols:** "≈" reads "approximately" and "×" "times" (D-242: explicit, though espeak-ng
   says the same); "~" and "∼" read "about" right before a number; a letter "x" reads "times"
-  between two numbers or glued after one ("10x speedup"); the micro sign "µ" that is not a
+  between two numbers or glued after one ("10x speedup"), never after the number of a source
+  ("[1] x2" is "reference 1 x2" on both runs, #1884); the micro sign "µ" that is not a
   unit prefix becomes the Greek "μ", which the voice reads "mu". "%" is left to the voice.
 
 Edits cover the unit or symbol only, never the number, so they never overlap the number
@@ -639,6 +640,8 @@ def _letter_x(text: str, table: _Table, sizes: Collection[int]) -> dict[int, str
     times = table.words.words["times"]
     read: dict[int, str] = {}
     for match in _LETTER_X.finditer(text):
+        if _numbers_a_source(text, match.start("number"), table):
+            continue  # "Reference 1 x2" is a bracket's reading: "[1] x2", no "1 times 2" (#1884)
         if match.start("x") in sizes:
             read[match.start("x")] = _BY
         elif _times_x(
@@ -673,7 +676,7 @@ def _x_past_removed(text: str, table: _Table, removed: Removed) -> Iterator[tupl
         # the text is copied only where something is removed: rare, so no time over a block
         seen = text if past == number.end() else text[: number.end()] + kept + text[past:]
         found = _LETTER_X.match(seen, number.start())
-        if found is None:
+        if found is None or _numbers_a_source(text, number.start(), table):
             continue
         x = found.start("x") + past - number.end() - len(kept)  # back in `text`
         after, kept_after = removed.left(x + 1)
@@ -906,7 +909,8 @@ def _numbers_a_source(text: str, start: int, table: _Table) -> bool:
     in the list or range after it: "reference 12", "references 12, 13 and 14", "Quellen 2 bis
     6". It numbers a source, so a letter after it is no unit of it ("[12] A." is more likely
     an initial or a sentence start than amperes), on a first run, where the bracket hides the
-    number, and on a second; a printed "Reference 3 kg" stays as printed too (#405)."""
+    number, and on a second; a printed "Reference 3 kg" stays as printed too (#405). Nor is
+    an "x" after it "times": "[1] x2" is "Reference 1 x2" on both runs (#1884)."""
     word = table.source_list.search(text, max(0, start - _SOURCES_BACK), start)
     if word is None:
         word = _WORD_BEFORE.search(text, max(0, start - 24), start)

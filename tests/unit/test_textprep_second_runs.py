@@ -272,6 +272,24 @@ def _both_runs(text: str, language: str, kind: BlockKind = BlockKind.PARAGRAPH) 
         ("Also 5 A² K.", "de", "Also 5 Ampere hoch 2 K."),
         ("Also 10² K.", "de", "Also 10 hoch 2 Kelvin."),
         ("Also 2⁻¹x.", "de", "Also 2 hoch minus 1 mal."),
+        # #1884: an "x" after the number of a source, as the citations step reads a bracket,
+        # is no "times": the bracket stood between them on the first run
+        ("[1] x2", "en", "Reference 1 x2"),
+        ("[1] x2 here.", "en", "Reference 1 x2 here."),
+        ("As shown in [1] x2 here.", "en", "As shown in reference 1 x2 here."),
+        ("As in [1, 2] x2 here.", "en", "As in references 1 and 2 x2 here."),
+        ("As in [1-3] x 2 here.", "en", "As in references 1 to 3 x 2 here."),
+        ("In reference 3 x2 here.", "en", "In reference 3 x2 here."),
+        ("In reference 3 (Smith, 2019) x 2 here.", "en", "In reference 3 x 2 here."),
+        # ... while a number after the source's is a quantity, as before
+        ("In [1] 5x faster.", "en", "In reference 1 5 times faster."),
+        ("In [1] 5 x 2 here.", "en", "In reference 1 5 times 2 here."),
+        ("[1] x2", "de", "Quelle 1 x2"),
+        ("Wie in [1] x2 gezeigt.", "de", "Wie in Quelle 1 x2 gezeigt."),
+        ("Wie in [1, 2] x 2 gezeigt.", "de", "Wie in Quellen 1 und 2 x 2 gezeigt."),
+        ("Wie in [2–6] x2 gezeigt.", "de", "Wie in Quellen 2 bis 6 x2 gezeigt."),
+        ("Wie in Quelle 3 x2 gezeigt.", "de", "Wie in Quelle 3 x2 gezeigt."),
+        ("Wie in [1] 5x schneller.", "de", "Wie in Quelle 1 5 mal schneller."),
     ],
 )
 def test_the_reading_is_the_same_on_both_runs(printed: str, language: str, said: str) -> None:
