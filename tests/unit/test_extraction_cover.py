@@ -13,12 +13,19 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from epub_maker import Book, Item, make_epub, pack, xhtml
+from epub_maker import Book, Item, make_epub, pack, set_method, xhtml
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from pdf_maker import Text, make_pdf
 
-from sci2audio.extraction import Cover, extract_epub_cover, extract_pdf_cover
+from sci2audio.extraction import (
+    Cover,
+    CoverDropped,
+    DropReason,
+    extract_epub_cover,
+    extract_pdf_cover,
+    find_epub_cover,
+)
 from sci2audio.extraction import cover as cover_module
 from sci2audio.extraction import epub as epub_module
 from sci2audio.extraction.cover import (
@@ -638,3 +645,90 @@ def test_any_bytes_give_a_first_frame_or_none(data: bytes) -> None:
     for start in (b"GIF89a", b"RIFF\x00\x00\x00\x00WEBPVP8X"):
         kept = first_frame(start + data)
         assert kept is None or picture_type(kept) == picture_type(start + data)
+
+
+# ---- a declared cover left out, and why (#1397) ---------------------------------------------
+
+SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>'
+BMP = b"BM" + struct.pack("<IHHI", 70, 0, 0, 54) + bytes(60)
+
+
+@pytest.mark.parametrize(
+    ("image", "media", "reason"),
+    [
+        pytest.param(SVG, "image/svg+xml", DropReason.UNSUPPORTED, id="svg"),
+        pytest.param(BMP, "image/bmp", DropReason.UNSUPPORTED, id="bmp"),
+        pytest.param(b"a cover in words", "image/jpeg", DropReason.UNSUPPORTED, id="text"),
+        pytest.param(png_header(20_000, 20_000), "image/png", DropReason.TOO_LARGE, id="png-huge"),
+        pytest.param(gif(5_001, 5_000), "image/gif", DropReason.TOO_LARGE, id="gif-megapixels"),
+        pytest.param(jpeg(30, 20)[:-8], "image/jpeg", DropReason.DAMAGED, id="jpeg-no-header"),
+        pytest.param(gif(30, 20)[:-2], "image/gif", DropReason.DAMAGED, id="gif-cut-in-frame"),
+        pytest.param(gif(30, 20)[:30], "image/gif", DropReason.DAMAGED, id="gif-no-frame"),
+        pytest.param(b"", "image/jpeg", DropReason.DAMAGED, id="empty"),
+    ],
+)
+def test_a_declared_cover_left_out_says_why(
+    tmp_path: Path, image: bytes, media: str, reason: DropReason
+) -> None:
+    path = epub_with(tmp_path, image, media=media)
+    assert find_epub_cover(path) == CoverDropped(reason)
+    assert extract_epub_cover(path) is None
+
+
+def test_a_declared_cover_over_the_byte_limit_is_too_large(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(epub_module, "MAX_COVER", 10)
+    assert find_epub_cover(epub_with(tmp_path, JPEG)) == CoverDropped(DropReason.TOO_LARGE)
+
+
+def test_a_declared_cover_missing_from_the_zip_is_damaged(tmp_path: Path) -> None:
+    items = [Item("c", "cover.jpg", "image/jpeg", "cover-image", content=None, in_spine=False)]
+    path = tmp_path / "book.epub"
+    path.write_bytes(make_epub("<p>x</p>", items=items))
+    assert find_epub_cover(path) == CoverDropped(DropReason.DAMAGED)
+
+
+def test_a_cover_member_that_cannot_be_unpacked_is_damaged(tmp_path: Path) -> None:
+    path = epub_with(tmp_path, JPEG)
+    path.write_bytes(set_method(path.read_bytes(), "OEBPS/images/cover.img", 99))
+    assert find_epub_cover(path) == CoverDropped(DropReason.DAMAGED)
+
+
+@pytest.mark.parametrize(
+    ("properties", "metadata"),
+    [
+        pytest.param("", "", id="not-declared"),
+        pytest.param("", '<meta name="cover" content="nope"/>', id="meta-names-nothing"),
+    ],
+)
+def test_no_declared_cover_reports_nothing(tmp_path: Path, properties: str, metadata: str) -> None:
+    path = epub_with(tmp_path, JPEG, properties=properties, metadata=metadata)
+    assert find_epub_cover(path) is None
+
+
+def test_an_unreadable_epub_reports_nothing(tmp_path: Path) -> None:
+    path = tmp_path / "broken.epub"
+    path.write_bytes(b"not a zip")
+    assert find_epub_cover(path) is None
+    assert find_epub_cover(tmp_path / "missing.epub") is None
+
+
+def test_a_usable_cover_is_found_as_before(tmp_path: Path) -> None:
+    assert find_epub_cover(epub_with(tmp_path, JPEG)) == Cover(JPEG, "image/jpeg")
+    assert find_epub_cover(epub_with(tmp_path, PNG, media="image/png")) == Cover(PNG, "image/png")
+    found = find_epub_cover(epub_with(tmp_path, gif(30, 20), media="image/gif"))
+    assert found == PictureFile(gif(30, 20), "image/gif")
+
+
+@settings(deadline=None)
+@given(st.binary(max_size=600))
+def test_any_cover_bytes_give_a_cover_a_reason_or_nothing(
+    tmp_path_factory: pytest.TempPathFactory, data: bytes
+) -> None:
+    for start in (b"", JPEG[:3], PNG[:8], b"GIF89a"):
+        path = epub_with(tmp_path_factory.mktemp("any"), start + data)
+        found = find_epub_cover(path)
+        assert isinstance(found, Cover | PictureFile | CoverDropped)
+        expected = None if isinstance(found, CoverDropped) else found
+        assert extract_epub_cover(path) == expected

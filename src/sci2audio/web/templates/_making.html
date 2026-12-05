@@ -72,6 +72,7 @@
   </ul>
   {% if job.progress and job.progress.reused %}<p>{{ t('job.reused', n=job.progress.reused) }}</p>{% endif %}
   {% if card.ai %}<p id="job-ai">{{ card.ai }}</p>{% endif %}
+  {% if card.cover %}<p id="job-cover">{{ card.cover }}</p>{% endif %}
   {% if card.skipped %}
   <p>{{ t('job.skipped') }}</p>
   <ul>{% for item in card.skipped %}<li>{{ t('job.skipped_line', chapter=item.chapter + 1, page=item.printed_page or item.page or '?') }} <span lang="en">{{ item.text }}</span></li>{% endfor %}</ul>
