@@ -54,8 +54,8 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--time-limit",
         metavar="RULES",
-        help="fail an unmarked test over the limit and outside the exceptions RULES states "
-        "(.claude/rules/tests.md; Linux CI only, #1020)",
+        help="fail an unmarked test over the limit RULES states, or a listed exception over "
+        "its own ceiling (.claude/rules/tests.md; Linux CI only, #1020, #1347)",
     )
 
 
@@ -80,27 +80,42 @@ def _benchmarks_off(config: pytest.Config) -> str | None:
 # shards pass --time-limit: the number was measured there, and a laptop under load or a
 # slower system would fail tests that are fine.
 
-_LIMIT = pytest.StashKey[tuple[float, frozenset[str]]]()
+_LIMIT = pytest.StashKey[tuple[float, dict[str, float]]]()
 _SPENT = pytest.StashKey[dict[str, float]]()
 _FAILED = pytest.StashKey[bool]()
 # one bullet indented under "Exceptions"; [ \t] so a match never runs on past a blank line
 EXCEPTION = re.compile(r"^[ \t]+- `([^`]+)`(.*)$", re.M)
+SECONDS = re.compile(r"at most \*\*(\d+(?:\.\d+)?) s\*\*")
 
 
-def read_time_limit(rules: Path) -> tuple[float, frozenset[str]]:
-    """The seconds a fast test may take and the test ids exempt from it, from `rules`."""
+def read_time_limit(rules: Path) -> tuple[float, dict[str, float]]:
+    """The seconds a fast test may take, and the ceiling of each test id exempt from it,
+    from `rules`."""
     text = rules.read_text(encoding="utf-8")
     if "\n## Time limit\n" not in text:
         raise pytest.UsageError(f"{rules}: no '## Time limit' section")
     section = text.split("\n## Time limit\n", 1)[1].split("\n## ", 1)[0]
-    limit = re.search(r"at most \*\*(\d+(?:\.\d+)?) s\*\*", section)
+    # a ceiling is written like the limit: read the limit with the exceptions taken out, so
+    # the order of the bullets cannot swap the two
+    limit = SECONDS.search(EXCEPTION.sub("", section))
     if limit is None:
         raise pytest.UsageError(f"{rules}: the Time limit section names no 'at most **N s**'")
-    exceptions = EXCEPTION.findall(section)
-    for test_id, reason in exceptions:
+    ceilings: dict[str, float] = {}
+    for test_id, reason in EXCEPTION.findall(section):
         if not re.match(r":\s*\S", reason):  # an exception is spared only with its reason
             raise pytest.UsageError(f"{rules}: the exception {test_id} gives no reason")
-    return float(limit.group(1)), frozenset(test_id for test_id, _ in exceptions)
+        ceiling = SECONDS.search(reason)
+        if ceiling is None:  # else a listed test could grow without bound unseen (#1347)
+            raise pytest.UsageError(
+                f"{rules}: the exception {test_id} names no ceiling 'at most **N s**'"
+            )
+        if float(ceiling.group(1)) <= float(limit.group(1)):
+            raise pytest.UsageError(
+                f"{rules}: the ceiling of the exception {test_id} is not above the limit, "
+                "so it spares nothing"
+            )
+        ceilings[test_id] = float(ceiling.group(1))
+    return float(limit.group(1)), ceilings
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -131,14 +146,23 @@ def pytest_runtest_makereport(
         return report
     if item.get_closest_marker("slow") or item.get_closest_marker("benchmark"):
         return report
-    if item.nodeid in exceptions or item.nodeid.split("[", 1)[0] in exceptions:
+    # a listed id holds each case of a parametrized test to its ceiling on its own
+    ceiling = exceptions.get(item.nodeid, exceptions.get(item.nodeid.split("[", 1)[0]))
+    if ceiling is None:
+        report.longrepr = (
+            f"{item.nodeid} took {spent:.2f} s, over the {limit:g} s limit of a fast test "
+            "(setup, call and teardown). Make it faster, mark it slow, or list it with its "
+            "reason under 'Time limit' in .claude/rules/tests.md (#1020)."
+        )
+    elif spent <= ceiling:
         return report
+    else:
+        report.longrepr = (
+            f"{item.nodeid} took {spent:.2f} s, over the {ceiling:g} s ceiling its exception "
+            "names under 'Time limit' in .claude/rules/tests.md (#1347). Make it faster, mark "
+            "it slow, or measure it again and raise its ceiling with the new times."
+        )
     report.outcome = "failed"
-    report.longrepr = (
-        f"{item.nodeid} took {spent:.2f} s, over the {limit:g} s limit of a fast test "
-        "(setup, call and teardown). Make it faster, mark it slow, or list it with its reason "
-        "under 'Time limit' in .claude/rules/tests.md (#1020)."
-    )
     return report
 
 
