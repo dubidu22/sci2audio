@@ -6136,3 +6136,20 @@ expected = [
     "Es gilt x <.",
     "Es ist x¸ Lee.",
 ]
+
+[[case]]
+id = "de-a-sign-before-a-removed-link-after-its-white-space"
+audit = 0
+issue = 1853
+goal = "A sign before a link the links step removes after its white space is judged past the link, as a second run sees it: 'x = https://….' stays 'x =.' as 'x =.' does, and 'x = siehe https://… y' reads 'gleich'. A citation between two join words leaves the sign's reading as it was (#1853)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt x = https://x.org/a." },
+    { kind = "paragraph", text = "Es gilt x = siehe https://x.org/a y hier." },
+    { kind = "paragraph", text = "Es gilt x = und (Smith, 2019) und y hier." },
+]
+expected = [
+    "Es gilt x =.",
+    "Es gilt x gleich y hier.",
+    "Es gilt x gleich und y hier.",
+]

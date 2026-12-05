@@ -7271,3 +7271,33 @@ expected = [
     "It holds x less than 3 here.",
     "It holds x less than 3 here.",
 ]
+
+[[case]]
+id = "a-sign-before-a-removal-that-takes-its-join-word"
+audit = 0
+issue = 1853
+goal = "A sign before a citation or a link that its step removes with the join word before it ('and (Smith, 2019)' between two 'and') is judged past that removal, as a second run sees it, and read there: 'x = and ((Smith, 2019) and/or (Lee, 2018)) and.' reads 'x equals and.' on both runs; so is a sign before a link the links step removes after its white space ('x = https://… y' reads 'x equals y', 'x = https://….' stays 'x =.'). A bracket that stays leaves the sign's reading as it was (#1853)."
+blocks = [
+    { kind = "paragraph", text = "x = and ((Smith, 2019) and/or (Lee, 2018)) and." },
+    { kind = "paragraph", text = "It holds x = and (Smith, 2019) and y here." },
+    { kind = "paragraph", text = "It holds x < and (Smith, 2019) and 3 here." },
+    { kind = "paragraph", text = "It holds A ⇒ and (Smith, 2019) and B here." },
+    { kind = "paragraph", text = "It holds x = and https://x.org/a and y here." },
+    { kind = "paragraph", text = "It holds x = and https://x.org (Lee, 2019) and y here." },
+    { kind = "paragraph", text = "It holds x = https://x.org/a y here." },
+    { kind = "paragraph", text = "It holds A ⇒ https://x.org/a B here." },
+    { kind = "paragraph", text = "It holds x = https://x.org/a." },
+    { kind = "paragraph", text = "It holds x = and (a, b) and y here." },
+]
+expected = [
+    "x equals and.",
+    "It holds x equals and y here.",
+    "It holds x less than and 3 here.",
+    "It holds A implies and B here.",
+    "It holds x equals and y here.",
+    "It holds x equals and y here.",
+    "It holds x equals y here.",
+    "It holds A implies B here.",
+    "It holds x =.",
+    "It holds x equals and (a, b) and y here.",
+]
