@@ -1109,11 +1109,13 @@ class _Made:
 
 def _pieces(start: int, end: int, cut: Sequence[tuple[int, int]]) -> list[tuple[int, int]]:
     """The span from `start` to `end` in the pieces beside the `cut` spans (in order) inside
-    it. Overlapping or touching cut spans need no joining: one that starts before the piece
-    under way is passed over, and one that starts where it does adds no empty piece."""
+    it. Overlapping, nested or touching cut spans need no joining: one that ends where the
+    piece under way starts or before is passed over, one that starts before it and ends after
+    moves that start to its end, so no piece overlaps one, and one that starts where the piece
+    does adds no empty piece (#1584)."""
     pieces, at = [], start
     for cut_start, cut_end in cut:
-        if at <= cut_start < cut_end <= end:
+        if start <= cut_start < cut_end <= end and cut_end > at:
             if cut_start > at:
                 pieces.append((at, cut_start))
             at = cut_end
