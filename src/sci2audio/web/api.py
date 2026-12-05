@@ -1328,30 +1328,34 @@ def ai_key_view(state: ServerState, s: Strings, on: bool) -> models.AiKeyOut:
     words are those from before the keychain, from the environment alone, and nothing opens
     the keychain; on, they name the place the key is taken from (the variable comes first),
     and say when this computer has no keychain sci2audio can use."""
+    variable = KEY_VARIABLE
     if not on:
         lacks = state.ai_lacks(keychain=False)
-        name = {"library": "settings.ai_no_library", "key": "settings.ai_no_key"}
-        status = s(name.get(lacks, "settings.ai_ready"), variable=KEY_VARIABLE)
+        if lacks == "library":
+            status = s("settings.ai_no_library", variable=variable)
+        elif lacks:
+            status = s("settings.ai_no_key", variable=variable)
+        else:
+            status = s("settings.ai_ready", variable=variable)
         return models.AiKeyOut(shown=False, status=status, stored=False, usable=False)
     lacks = state.ai_lacks(keychain=True)
     places = state.ai_key()
-    if places.variable:
-        said = ["settings.ai_key_both" if places.stored else "settings.ai_key_variable"]
+    if places.variable and places.stored:
+        said = [s("settings.ai_key_both", variable=variable)]
+    elif places.variable:
+        said = [s("settings.ai_key_variable", variable=variable)]
     elif lacks != "key":
-        said = ["settings.ai_key_keychain"]
+        said = [s("settings.ai_key_keychain")]
     else:
-        said = ["settings.ai_key_none"]
+        said = [s("settings.ai_key_none", variable=variable)]
     if not places.usable:
-        said.append("settings.ai_key_no_keychain")
+        said.append(s("settings.ai_key_no_keychain", variable=variable))
     if lacks == "key":
-        said.append("settings.ai_key_nothing_sent")
+        said.append(s("settings.ai_key_nothing_sent"))
     elif lacks == "library":
-        said.append("settings.ai_key_no_library")
+        said.append(s("settings.ai_key_no_library"))
     return models.AiKeyOut(
-        shown=True,
-        status=" ".join(s(each, variable=KEY_VARIABLE) for each in said),
-        stored=places.stored,
-        usable=places.usable,
+        shown=True, status=" ".join(said), stored=places.stored, usable=places.usable
     )
 
 
