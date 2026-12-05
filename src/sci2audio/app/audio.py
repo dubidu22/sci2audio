@@ -711,8 +711,13 @@ def run_audio_job(
 
         document = read(settings)
         # the working folder's record is this book's, or another book's whose files are
-        # its own and whose settings are never this book's (#726)
-        same = record is not None and _same_book(record, book_info(document), out_folder)
+        # its own and whose settings are never this book's (#726); replacing asks neither,
+        # so a record whose book cannot be read is replaced, as its refusal says (#1572)
+        same = (
+            record is not None
+            and not overwrite
+            and _same_book(record, book_info(document), out_folder)
+        )
         if keep_settings and same:
             assert record is not None  # noqa: S101 (same implies a record)
             given = settings
