@@ -2452,7 +2452,7 @@ blocks = [
 ]
 expected = [
     "Das war tausendfünfzigstes Kapitel 3 folgt.",
-    "Das war 1100. Kapitel 3 folgt.",
+    "Das war 11 hundert. Kapitel 3 folgt.",
 ]
 
 # ---- #193 hidden runs and inline page-break markers (D-692) ---------------------------------
@@ -5211,7 +5211,7 @@ expected = [
     "Wir sahen 0 Komma 0 5 das heißt viel.",
     "Das war seit 19 hundert 98 das heißt lange.",
     "Am dritten April 2019 das heißt früh.",
-    "Es waren 1234 das heißt viele.",
+    "Es waren 1 234 das heißt viele.",
     "Es waren 2 hoch 3 das heißt viele.",
     "Es war 12 zu 30 das heißt früh.",
     "Es galt p kleiner als 0 Komma 0 5 das heißt viel.",
@@ -5802,6 +5802,118 @@ expected = [
     "Der Wert und ungleich 1 und der Wert und kleiner als 1.",
     "Der Wert/α gleich 0 Komma 0 5 und Mai/t mit 1 Freiheitsgrad gleich 1.",
     "Es gilt Wert ungefähr und Gruppe hier.",
+]
+
+# ---- #1688 a German bare year before a lowercase word or a phrase end (widens D-479) --------
+
+[[case]]
+id = "de-numbers-a-bare-year-after-a-lowercase-word"
+audit = 0
+issue = 1688
+goal = "Eine Zahl von 1100 bis 1999 nach einem kleingeschriebenen Wort, auch nach einer Abkürzung ('et al.', 'vgl.'), wird vor einem kleingeschriebenen Wort oder einem Satzzeichen als Jahr gelesen, auch hinter einem entfernten Zitat (#1688)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Die Studie erschien 1987." },
+    { kind = "paragraph", text = "Die Studie wurde 1987 veröffentlicht." },
+    { kind = "paragraph", text = "Er gründete 1987 die Firma." },
+    { kind = "paragraph", text = "Das Gesetz trat 1987 in Kraft." },
+    { kind = "paragraph", text = "Es nahmen 1987 teil." },
+    { kind = "paragraph", text = "Wie Müller et al. 1987 zeigten, gilt das." },
+    { kind = "paragraph", text = "Das gilt (vgl. 1987)." },
+    { kind = "paragraph", text = "Die Studie erschien 1987 [12]." },
+    { kind = "paragraph", text = "Das Bild entstand 1500 v. Chr. in Rom." },
+]
+expected = [
+    "Die Studie erschien 19 hundert 87.",
+    "Die Studie wurde 19 hundert 87 veröffentlicht.",
+    "Er gründete 19 hundert 87 die Firma.",
+    "Das Gesetz trat 19 hundert 87 in Kraft.",
+    "Es nahmen 19 hundert 87 teil.",
+    "Wie Müller et al. 19 hundert 87 zeigten, gilt das.",
+    "Das gilt (vergleiche 19 hundert 87).",
+    "Die Studie erschien 19 hundert 87.",
+    "Das Bild entstand 15 hundert vor Christus in Rom.",
+]
+
+[[case]]
+id = "de-numbers-a-bare-year-after-a-listed-capitalised-word-or-at-a-sentence-start"
+audit = 0
+issue = 1688
+goal = "Nach einem großgeschriebenen Wort der geschlossenen Liste ('Die', 'Erst', 'In') oder am Satzanfang wird eine Zahl von 1100 bis 1999 vor einem kleingeschriebenen Wort als Jahr gelesen (#1688)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Die 1987 veröffentlichte Studie zeigt das." },
+    { kind = "paragraph", text = "Erst 1987 wurde das Verfahren zugelassen." },
+    { kind = "paragraph", text = "In 1987 wurden Patienten aufgenommen." },
+    { kind = "paragraph", text = "1987 wurde das Verfahren zugelassen." },
+]
+expected = [
+    "Die 19 hundert 87 veröffentlichte Studie zeigt das.",
+    "Erst 19 hundert 87 wurde das Verfahren zugelassen.",
+    "In 19 hundert 87 wurden Patienten aufgenommen.",
+    "19 hundert 87 wurde das Verfahren zugelassen.",
+]
+
+[[case]]
+id = "de-numbers-bare-years-joined-into-a-run"
+audit = 0
+issue = 1688
+goal = "Zwei verbundene Zahlen von 1100 bis 1999 nach einem kleingeschriebenen Wort werden beide als Jahre gelesen, durch Komma, 'und' oder einen Strich verbunden (#1688)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Gegründet wurde sie 1987, aufgelöst 1999." },
+    { kind = "paragraph", text = "Die Studien erschienen 1987 und 1990." },
+    { kind = "paragraph", text = "Sie lebte 1890–1987 in Wien." },
+    { kind = "paragraph", text = "Sie lebte 1890-1987 in Wien." },
+]
+expected = [
+    "Gegründet wurde sie 19 hundert 87, aufgelöst 19 hundert 99.",
+    "Die Studien erschienen 19 hundert 87 und 19 hundert 90.",
+    "Sie lebte 18 hundert 90 bis 19 hundert 87 in Wien.",
+    "Sie lebte 18 hundert 90 bis 19 hundert 87 in Wien.",
+]
+
+[[case]]
+id = "de-numbers-labels-signs-and-counts-stay-as-printed"
+audit = 0
+issue = 1688
+goal = "Nach einem anderen großgeschriebenen Wort, einem Doppelpunkt, einer Klammer, einem Komma, einem Zeichen oder seiner Lesung ('gleich', 'etwa', 'kleiner als', 'zirka'), vor einer Einheit oder einem 'x', mit Tausenderpunkt und nach einer verbundenen Anzahl bleibt eine Zahl von 1100 bis 1999 wie gedruckt; nach einem Jahreswort ist sie wie bisher ein Jahr (#1688)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Seit 1987 fehlen Studien dazu." },
+    { kind = "paragraph", text = "Es gab 1.500 weitere." },
+    { kind = "paragraph", text = "Siehe Seite 1234." },
+    { kind = "paragraph", text = "Müller 1987 zeigte das." },
+    { kind = "paragraph", text = "Die Anzahl: 1998 war hoch." },
+    { kind = "paragraph", text = "Der Ort war Berlin, 1987." },
+    { kind = "paragraph", text = "Die Daten (1987) zeigen das." },
+    { kind = "paragraph", text = "Die Kohorte (n = 1523) war groß." },
+    { kind = "paragraph", text = "Der Wert lag bei ~1500." },
+    { kind = "paragraph", text = "Der Wert lag bei etwa 1500." },
+    { kind = "paragraph", text = "Es waren ca. 1500." },
+    { kind = "paragraph", text = "Es galt p < 1500 hier." },
+    { kind = "paragraph", text = "Er wog 1500 g und lief 1987 m weit." },
+    { kind = "paragraph", text = "Er wurde 1987x getestet." },
+    { kind = "paragraph", text = "Die Werte 1523, 1678 und 1987 sind Zählungen." },
+    { kind = "paragraph", text = "Er kam, als 1987 die Mauer stand." },
+]
+expected = [
+    "Seit 19 hundert 87 fehlen Studien dazu.",
+    "Es gab 1 500 weitere.",
+    "Siehe Seite 1234.",
+    "Müller 1987 zeigte das.",
+    "Die Anzahl: 1998 war hoch.",
+    "Der Ort war Berlin, 1987.",
+    "Die Daten (1987) zeigen das.",
+    "Die Kohorte (n gleich 1523) war groß.",
+    "Der Wert lag bei etwa 1500.",
+    "Der Wert lag bei etwa 1500.",
+    "Es waren zirka 1500.",
+    "Es galt p kleiner als 1500 hier.",
+    "Er wog 1500 Gramm und lief 1987 Meter weit.",
+    "Er wurde 1987 mal getestet.",
+    "Die Werte 1523, 1678 und 1987 sind Zählungen.",
+    "Er kam, als 1987 die Mauer stand.",
 ]
 
 [[case]]

@@ -100,6 +100,7 @@ _DF_BRACKET = (
     r"(?:" + _PAIR + r"(?:(?P<n>[Nn]\s*=\s*\d[\d.]*)|(?P<b>" + _NUMBER + r")))?\s*\))"
 )
 _DF = re.compile(TEST_STATISTIC + _DF_BRACKET + THEN_OPERATOR)
+_DF_WORD = "mit"  # its df read after this
 # ... and set apart by a space, only before "=", as in English (#1120)
 _DF_SPACED = re.compile(TEST_STATISTIC + r"(?P<gap> )" + _DF_BRACKET + r"(?=\s*=)")
 
@@ -122,6 +123,7 @@ WORDS_DE = Words(
     names=_SQUARED_WORDS | {*_CI_WORDS, _ODDS_RATIO_WORDS},
     squared=_SQUARED_WORDS,
     joined=frozenset(said for said in DERIVES_DE.values() if " " in said),
+    before_number=frozenset({_DF_WORD}),
 )
 
 # S-de-4: confidence intervals; "95 %-KI" puts a hyphen between
@@ -176,11 +178,11 @@ def _degrees_of_freedom(text: str, plain: str) -> list[Candidate]:
         a = _number(match["a"])
         if match["n"]:
             n = re.sub(r"\s*=\s*", " gleich ", match["n"]).replace(".", "")
-            words = f" mit {a} {_degrees(match['a'])}, {n}"
+            words = f" {_DF_WORD} {a} {_degrees(match['a'])}, {n}"
         elif match["b"]:
-            words = f" mit {a} und {_number(match['b'])} Freiheitsgraden"
+            words = f" {_DF_WORD} {a} und {_number(match['b'])} Freiheitsgraden"
         else:
-            words = f" mit {a} {_degrees(match['a'])}"
+            words = f" {_DF_WORD} {a} {_degrees(match['a'])}"
         found.append(
             Candidate(
                 start,
