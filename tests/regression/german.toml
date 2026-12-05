@@ -6287,3 +6287,22 @@ blocks = [
     { kind = "paragraph", text = "(Abb. 2; (Smith, 2019); Scott 2020)" },
 ]
 expected = ["(ebenda.)", "(Abbildung 2)"]
+
+[[case]]
+id = "de-a-number-at-a-line-end-never-joins-the-next-lines-number"
+audit = 0
+issue = 1879
+goal = "A number at the end of a line or a block never joins the next line's number into one: '1–1' then '1125 m^{-3}' is '1 bis 1' then '1125 pro Kubikmeter', a count before 'pro' on a second run too (not '11 hundert 25 pro Kubikmeter')."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "1–1\n1125 m^{-3}" },
+    { kind = "paragraph", text = "1–1" },
+    { kind = "paragraph", text = "1125 m^{-3}" },
+    { kind = "paragraph", text = "Es gab 1500 pro Jahr und seit 1125 s^{-1} mehr." },
+]
+expected = [
+    "1 bis 1 1125 pro Kubikmeter",
+    "1 bis 1",
+    "1125 pro Kubikmeter",
+    "Es gab 1500 pro Jahr und seit 1125 pro Sekunde mehr.",
+]

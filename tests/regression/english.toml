@@ -7621,3 +7621,19 @@ expected = [
     "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency: computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency.",
     "After a burnin period came.",
 ]
+
+[[case]]
+id = "a-number-at-a-line-end-never-joins-the-next-lines-number"
+audit = 0
+issue = 1879
+goal = "A number at the end of a line or a block never joins the next line's number into one: '1–1' then '1125 m^{-3}' is '1 to 1' then '1,125 per cubic metre'."
+blocks = [
+    { kind = "paragraph", text = "1–1\n1125 m^{-3}" },
+    { kind = "paragraph", text = "1–1" },
+    { kind = "paragraph", text = "1125 m^{-3}" },
+]
+expected = [
+    "1 to 1 1,125 per cubic metre",
+    "1 to 1",
+    "1,125 per cubic metre",
+]
