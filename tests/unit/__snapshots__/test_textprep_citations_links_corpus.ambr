@@ -665,3 +665,25 @@
     "69 citations set-aside: …[[3] ]The sci2audio projec… -> ''",
   ])
 # ---
+# name: test_every_citation_and_link_edit_is_as_recorded[sci2audio-sample-superscript-citations]
+  list([
+    "7 citations accepted: …cts sleep in cities.[1] Earlier work found … -> ''",
+    "7 citations accepted: … same effect in mice[2] and in rats.3,4 Car… -> ''",
+    "7 citations accepted: …n mice2 and in rats.[3,4] Cars, trains and ai… -> ''",
+    "7 citations accepted: … studied on its own.[5–8] What the studies sh… -> ''",
+    "8 citations accepted: …l of a night is low.[9] Some authors argue … -> ''",
+    "8 citations accepted: … than their loudness[10] and that a quiet ni… -> ''",
+    "8 citations accepted: … placed in bedrooms.[9,11–13] Larger surveys foll… -> ''",
+    "8 citations accepted: …er surveys followed,[14] and reviews summed … -> ''",
+    "8 citations accepted: …iews summed them up.[15]… -> ''",
+    "11 citations accepted: …ted every few years.[16,17] Their weakness is m… -> ''",
+    "11 citations accepted: …re they are loudest.[18–21]… -> ''",
+    "12 citations accepted: …laboratory can show.[22]… -> ''",
+    "14 citations accepted: …eper moves or wakes.[23] Studies of this kin… -> ''",
+    "14 citations accepted: …f it in the morning.[24,25]… -> ''",
+    "15 citations accepted: … facing a courtyard.[26–28] Closing the window … -> ''",
+    "17 citations accepted: … over several weeks.[29] The animals that he… -> ''",
+    "17 citations accepted: …eps an animal awake.[30] In each brain sampl… -> ''",
+    "21 citations accepted: …matter of annoyance.[31,32]… -> ''",
+  ])
+# ---

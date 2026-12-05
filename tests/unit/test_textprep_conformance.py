@@ -364,6 +364,10 @@ def test_a_step_cleaning_inside_placeholders_keeps_the_contract(step: TextStep) 
 
 # the inline steps that read a table or figure as a paragraph when its notice is off (#487)
 READ_AS_PROSE_STEPS = ("links", "citations", "statistics", "numbers", "units", "abbreviations")
+# A step that breaks the contract on one paper, with the Issue that fixes it: checked on
+# that paper in a test of its own that must fail until then, and on every other paper here.
+SUPERSCRIPT_SAMPLE = PAPERS / "sci2audio-sample-superscript-citations.pdf"
+NOT_YET_KEPT = {("numbers", SUPERSCRIPT_SAMPLE.name): 1807}
 
 
 def test_the_steps_reading_notice_off_tables_and_figures_keep_the_contract_on_the_corpus() -> None:
@@ -372,11 +376,17 @@ def test_the_steps_reading_notice_off_tables_and_figures_keep_the_contract_on_th
     nothing else breaks (#487, D-726). The check is not empty: with the notice off these
     steps edit inside tables and figures (79 edits in 5 papers when written); with it on,
     never. One test, so the papers are read once."""
-    papers = [build_document(extract_pdf(path)) for path in sorted(PAPERS.glob("*.pdf"))]
+    paths = sorted(PAPERS.glob("*.pdf"))
+    papers = [build_document(extract_pdf(path)) for path in paths]
     steps = [step for step in BUILT_IN_STEPS if step.id in READ_AS_PROSE_STEPS]
     assert len(steps) == len(READ_AS_PROSE_STEPS)
     for step in steps:
-        check_text_step(step, papers)
+        kept = [
+            paper
+            for path, paper in zip(paths, papers, strict=True)
+            if (step.id, path.name) not in NOT_YET_KEPT
+        ]
+        check_text_step(step, kept)
     inside = {}
     for switched_off in (frozenset({Category.TABLES_AND_FIGURES}), frozenset()):
         inside[switched_off] = [
@@ -389,6 +399,16 @@ def test_the_steps_reading_notice_off_tables_and_figures_keep_the_contract_on_th
         ]
     assert len(inside[frozenset({Category.TABLES_AND_FIGURES})]) >= 50
     assert inside[frozenset()] == []
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="#1807: a superscript citation's range the step leaves for the citations step "
+    "(a raised 5-8) is read 5 to 8 on its own output, which keeps no raise",
+)
+def test_the_numbers_step_keeps_the_contract_on_the_superscript_citation_sample() -> None:
+    (step,) = [step for step in BUILT_IN_STEPS if step.id == "numbers"]
+    check_text_step(step, [build_document(extract_pdf(SUPERSCRIPT_SAMPLE))])
 
 
 def test_the_corpus_paper_has_edits_inside_its_placeholders() -> None:

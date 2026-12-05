@@ -1,0 +1,84 @@
+# Ground truth for papers/sci2audio-sample-superscript-citations.pdf. Format: README.md.
+file = "papers/sci2audio-sample-superscript-citations.pdf"
+# Written for sci2audio (#1505) in the article class, citing by superscript number as
+# Nature-style journals do; checked against its own LaTeX source,
+# latex/sci2audio-sample-superscript-citations.tex.
+drafted_from = ["pdf", "latex"]
+title = "Quiet Nights: Traffic Noise and Sleep in Cities and in the Laboratory"
+
+pages = 2
+columns = [1, 1]
+# No page column is cut again into columns inside it (#32, #982).
+nested_columns = []
+
+# "Abstract" and "References" are set without a number; the article class sets the
+# abstract's head small and centred, the sections and "References" bold and large.
+headings = [
+  { level = 1, text = "Abstract" },
+  { level = 1, text = "1 Introduction" },
+  { level = 1, text = "2 Surveys at Home" },
+  { level = 1, text = "3 Recordings in the Bedroom" },
+  { level = 1, text = "4 Experiments in the Laboratory" },
+  { level = 1, text = "5 Discussion" },
+  { level = 1, text = "References" },
+]
+
+# The page number, centred at the foot of each page.
+furniture = [
+  { kind = "page-number", pages = [1], text = "1" },
+  { kind = "page-number", pages = [2], text = "2" },
+]
+
+# The paper has no footnotes, figures or tables: its raised numbers are the 18 superscript
+# citations of the running text, which name all 32 entries of its numbered reference list
+# ("1." to "32."), and the two affiliation marks of its title block.
+footnotes = []
+tables = []
+figures = []
+algorithms = []
+formula_numbers = []
+unnumbered_formulas = []
+code_blocks = []
+
+# No abbreviation is explained: the journal names in the reference list are abbreviated
+# without their long forms, and "CC0" is never written out.
+abbreviation = []
+
+# The citations are written in line as printed (README): "cities.1" for a raised 1 after a
+# full stop, "rats.3,4" for a raised list.
+[[verbatim]]
+where = "plain"
+page = 1
+text = "This paper looks at the three kinds of study one after the other and asks what each of them adds to the picture."
+
+[[verbatim]]
+# A raised citation after a full stop, after a word and as a list.
+where = "inline-maths"
+page = 1
+text = "Earlier work found the same effect in mice2 and in rats.3,4"
+
+[[verbatim]]
+# A raised list that names 9 again, with an en-dash range.
+where = "inline-maths"
+page = 1
+text = "Both points were confirmed in field studies with sound meters placed in bedrooms.9,11–13"
+
+[[verbatim]]
+# The exponent of 10³, set in maths.
+where = "inline-maths"
+page = 2
+text = "In each brain sample about 103 cells of this region were counted."
+
+[[verbatim]]
+# The unit m², its 2 raised in text, and a two-digit range at the sentence's end.
+where = "inline-maths"
+page = 1
+text = "In one invented study a bedroom of 5 m2 with its window open let in far more noise from the street than a larger room facing a courtyard.26–28"
+
+[[verbatim]]
+# The sentence runs from the last line of page 1 onto page 2 ("at work" / "during the").
+# No column-break entry (one column), no hyphenation entry (the source turns hyphenation
+# off, so no word is split at a line end) and no footnote-mark entry (no footnotes).
+where = "page-break"
+page = 1
+text = "The animals that heard the street showed more cells at work during the night in the region of the brain that keeps an animal awake.30"
