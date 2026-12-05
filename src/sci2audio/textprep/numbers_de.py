@@ -70,6 +70,7 @@ from sci2audio.textprep.notation import (
     as_one_arrow,
     exponent_words,
     fold,
+    glued_to_a_word,
     pick,
     range_reason,
     roman_candidates,
@@ -1959,7 +1960,8 @@ def find_numbers_de(
     powers = _powers(text, plain)
     worded = _WordedPowers(after, powers)
     labelled, kept = _labelled(text)
-    kept = sorted(kept + _file_numbers(text))
+    # a range glued to a word's full stop is left whole too, for the citations step (#1807)
+    kept = sorted(kept + _file_numbers(text) + glued_to_a_word(text, "de"))
     dates = _dates(text, after)
     found = pick(
         [

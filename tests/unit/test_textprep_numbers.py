@@ -293,6 +293,73 @@ def test_a_range_dash_at_a_line_end_takes_the_line_break() -> None:
     assert document.text_of(edit.span) == "-\n"
 
 
+# #1807: a range glued to a word's full stop is a superscript citation's shape (#100) once a
+# second run has lost its raise, so it is the citations step's on every run
+_GLUED_CITATION_RANGES = [
+    ("The house is our own.5–8 What matters is", "en"),
+    ("Children share bedrooms.9,11–13 Larger rooms", "en"),
+    ("Traffic was loudest.18–21", "en"),
+    ("They meet in the courtyard.26–28 Closing", "en"),
+    ("We cite them.1–3,5–8 Then", "en"),
+    ("Sie wohnen im Haus.5–8 Danach", "de"),
+    ("Kinder teilen Zimmer.9,11–13 Größere", "de"),
+]
+
+
+@pytest.mark.parametrize(("printed", "language"), _GLUED_CITATION_RANGES)
+def test_a_range_glued_to_a_word_s_full_stop_is_left_on_every_run(
+    printed: str, language: str
+) -> None:
+    assert read_in(printed, language) == printed
+    check_text_step(STEP, [make_document([(BlockKind.PARAGRAPH, printed)], language)])
+
+
+@pytest.mark.parametrize(
+    ("printed", "language", "said"),
+    [
+        # after a full stop and a space it is a range, as before
+        ("It ended. 5–8 people came.", "en", "It ended. 5 to 8 people came."),
+        ("Es endete. 5–8 Leute kamen.", "de", "Es endete. 5 bis 8 Leute kamen."),
+        # ... after an abbreviation that the abbreviations step reads glued ("Figure 5"), as
+        # a second run then sees a space before it
+        ("See Fig.5–8 here.", "en", "See Fig.5 to 8 here."),
+        ("See Eqs.5–8 here.", "en", "See Eqs.5 to 8 here."),
+        ("See approx.5–8 here.", "en", "See approx.5 to 8 here."),
+        ("Siehe Abb.5–8 hier.", "de", "Siehe Abb.5 bis 8 hier."),
+        # ... and after a word of one or two letters, which no citation is taken to follow
+        # without a raise: a page or a number ("pp." or "Nr." before it)
+        ("See pp.5–8 here.", "en", "See pp.5 to 8 here."),
+        ("Siehe Nr.5–8 hier.", "de", "Siehe Nr.5 bis 8 hier."),
+        # ... and a decimal, or a spaced dash, is no citation's shape
+        ("It rose from 0.5–0.8 here.", "en", "It rose from 0.5 to 0.8 here."),
+        ("It is our own.5 – 8 here.", "en", "It is our own.5 to 8 here."),
+    ],
+)
+def test_a_range_after_a_space_an_abbreviation_or_a_short_word_is_read(
+    printed: str, language: str, said: str
+) -> None:
+    assert read_in(printed, language) == said
+    assert read_in(said, language) == said
+
+
+@pytest.mark.parametrize(
+    ("printed", "language", "said"),
+    [
+        ("The house is our own.5–8 What", "en", "The house is our own.5–8 What"),
+        ("See Fig.5–8 here.", "en", "See Figure 5 to 8 here."),
+        ("Siehe Abb.5–8 hier.", "de", "Siehe Abbildung 5 bis 8 hier."),
+    ],
+)
+def test_the_whole_chain_reads_a_glued_range_the_same_on_a_second_run(
+    printed: str, language: str, said: str
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, printed)], language)
+    once = spoken_text(run_steps(document, StepContext(language), strict=True).script())
+    assert once == said
+    again = make_document([(BlockKind.PARAGRAPH, once)], language)
+    assert spoken_text(run_steps(again, StepContext(language), strict=True).script()) == once
+
+
 @pytest.mark.parametrize(
     "kind", [BlockKind.FURNITURE, BlockKind.TABLE, BlockKind.FORMULA, BlockKind.FIGURE]
 )
