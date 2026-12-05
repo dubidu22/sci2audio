@@ -40,10 +40,12 @@ from sci2audio.app.audiobook import (
     AudiobookState,
     AudioRecord,
     AudioSeen,
+    Bounds,
     Cause,
     Disk,
     FolderSeen,
     Heard,
+    Listed,
     Lost,
     Made,
     Position,
@@ -55,7 +57,7 @@ from sci2audio.app.audiobook import (
     legacy_book_key,
 )
 from sci2audio.app.playable import ChapterRecord, PlayableChapter, RecordedFile, read_record
-from sci2audio.core import Span
+from sci2audio.core import PageStart, Span
 from sci2audio.output import ChapterTimes, ChunkTimes, ReadAlong
 from sci2audio.web.audiobook import Audiobooks, audiobook_of, stamp_of
 from sci2audio.web.player import kept_position, load_document, write_position
@@ -108,6 +110,10 @@ def files(made: int = 3, *, gone: tuple[int, ...] = (), data: ReadAlong | None =
     }
     found[(FOLDER, READALONG)] = SeenFile(50 + made, "f" * 64, data or readalong(MP3S[:made]))
     return found
+
+
+def _without(found: dict[tuple[Path, str], SeenFile], *names: str) -> dict[Any, SeenFile]:
+    return {place: seen for place, seen in found.items() if place[1] not in names}
 
 
 GROWN = Seen(
@@ -168,8 +174,20 @@ ROWS = {
         (False, None, NONE.key, (GEN, NOT, NOT)),
     ),
     "finished and whole": Row(WHOLE, State.WHOLE, None, (True, 6.0, "plays", (GEN, GEN, GEN))),
+    # #1296: the chapters still vouched for play, re-timed with no gap
     "finished, one MP3 gone": Row(
         Seen(FINISHED, chapter_record(), folders=(FOLDER,), files=files(gone=(1,))),
+        State.PARTIAL,
+        None,
+        (True, 4.0, "plays", (GEN, NOT, GEN)),
+    ),
+    "finished, one MP3 gone and the read-along file too": Row(
+        Seen(
+            FINISHED,
+            chapter_record(),
+            folders=(FOLDER,),
+            files=_without(files(gone=(1,)), READALONG),
+        ),
         State.FILES_GONE,
         Cause("listen.missing", str(FOLDER)),
         (True, 6.0, "listen.missing", (GEN, NOT, GEN)),
@@ -240,7 +258,8 @@ def test_each_state_is_what_its_definition_says(row: Row) -> None:
     definitions = {
         State.NONE: not finished and audio.problem == "listen.no_audiobook" and plays is None,
         State.GROWING: not finished and plays is not None and plays.growing is not None,
-        State.WHOLE: finished and plays is not None and plays.growing is None,
+        State.WHOLE: finished and plays is not None and plays.kept is None,
+        State.PARTIAL: finished and plays is not None and plays.kept is not None,
         State.FILES_GONE: finished and plays is None and states is not None and bool(states.made),
         State.NOTHING_PLAYS: finished and plays is None and states is None,
         State.UNREADABLE: not finished and audio.problem == "listen.broken",
@@ -331,10 +350,6 @@ def test_a_book_without_a_chapter_record_is_kept_under_its_files_hash() -> None:
     assert judged.left is None
 
 
-def _without(found: dict[tuple[Path, str], SeenFile], *names: str) -> dict[Any, SeenFile]:
-    return {place: seen for place, seen in found.items() if place[1] not in names}
-
-
 def test_only_the_read_along_file_gone_is_told_apart() -> None:
     """The pages name the read-along file only while it alone is gone: every other file the
     record names is there and every chapter the chapter record made is still vouched for."""
@@ -359,9 +374,206 @@ def test_only_the_read_along_file_gone_is_told_apart() -> None:
 
 
 def test_the_chapters_left_of_a_finished_book_that_plays_nothing() -> None:
-    gone = judge(Seen(FINISHED, chapter_record(), folders=(FOLDER,), files=files(gone=(1,))))
+    """#1296 changed the book of this test: one with a chapter's MP3 gone plays the rest
+    now, so the book that plays nothing has its read-along file gone too."""
+    found = _without(files(gone=(1,)), READALONG)
+    gone = judge(Seen(FINISHED, chapter_record(), folders=(FOLDER,), files=found))
     assert (gone.playing, gone.left) == (None, (2, 3))
     assert judge(WHOLE).left is None
+
+
+# ---- a finished book with a chapter's files gone plays the rest (#1296) -------------------
+
+
+def _gone(
+    *gone: int, record: AudioRecord = RECORD, found: dict[str, SeenFile] | None = None
+) -> Seen:
+    """The finished book of three chapters with the MP3s `gone`, and the files `found`
+    (by name) in their place."""
+    seen = files(gone=gone)
+    seen.update({(FOLDER, name): file for name, file in (found or {}).items()})
+    return Seen(
+        AudioSeen(True, record, None, "doc"), chapter_record(), folders=(FOLDER,), files=seen
+    )
+
+
+def _times(data: ReadAlong) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
+    return (
+        [(c.title, c.mp3, c.start, c.end, c.first_chunk) for c in data.chapters],
+        [(c.chapter, c.start, c.end, c.span.block) for c in data.chunks],
+    )
+
+
+def test_a_finished_book_with_a_middle_chapter_gone_plays_the_others_with_no_gap() -> None:
+    judged = judge(_gone(1))
+    current = judged.plays
+    assert current is not None
+    assert judged.state is State.PARTIAL
+    assert current.kept == (0, 2)
+    data = current.located.readalong
+    assert _times(data) == (
+        [("C0", "1.mp3", 0.0, 2.0, 0), ("C2", "3.mp3", 2.0, 4.0, 1)],
+        [(0, 0.0, 1.0, 0), (1, 2.0, 3.0, 2)],
+    )
+    assert (data.duration, data.m4b) == (4.0, None)
+    assert (judged.index_at(1), judged.place(2)) == (2, 1)
+    assert (judged.index_at(0), judged.place(0), judged.place(1), judged.index_at(2)) == (
+        0,
+        0,
+        None,
+        None,
+    )
+    assert (current.record.mp3s, current.record.duration, current.record.chunks) == (
+        ("1.mp3", "3.mp3"),
+        4.0,
+        2,
+    )
+    assert current.record.names == {"1.mp3", "3.mp3", READALONG}  # what may be served
+    record = chapter_record()
+    assert judged.stamps == (book_key(record), legacy_book_key(record))  # the book's key
+    assert judged.folder == FOLDER
+    assert judged.listed == Listed(4.0, judged.stamps, Bounds.of(data), (2, 3))
+    assert judged.left is None
+
+
+def test_the_kept_chapters_are_re_timed_inside_and_keep_their_spans_and_pages() -> None:
+    """Chapters of different lengths with chunks inside them: each kept chapter moves
+    earlier by the length of the gone ones before it; the pages stay as they are."""
+    chapters = (
+        ChapterTimes("A", "1.mp3", 0.0, 1.5, 0),
+        ChapterTimes("B", "2.mp3", 1.5, 3.75, 2),
+        ChapterTimes("C", "3.mp3", 3.75, 6.0, 3),
+    )
+    chunks = (
+        ChunkTimes(0, 0.0, 0.5, Span(0, 0, 4)),
+        ChunkTimes(0, 0.5, 1.4, Span(0, 5, 9), joins=True),
+        ChunkTimes(1, 1.5, 3.5, Span(1, 0, 3)),
+        ChunkTimes(2, 3.85, 4.6, Span(2, 0, 7)),
+        ChunkTimes(2, 4.6, 5.95, Span(3, 2, 8)),
+    )
+    pages = (PageStart("2", 1, 0), PageStart("3", 2, 0))
+    data = ReadAlong(24000, 6.0, None, chapters, chunks, pages)
+    record = replace(RECORD, chunks=5)
+    found = SeenFile(53, "f" * 64, data)
+    judged = judge(_gone(1, record=record, found={READALONG: found}))
+    assert judged.plays is not None
+    kept = judged.plays.located.readalong
+    assert [(c.title, c.start, c.end, c.first_chunk) for c in kept.chapters] == [
+        ("A", 0.0, 1.5, 0),
+        ("C", 1.5, 3.75, 2),
+    ]
+    assert list(kept.chunks) == [
+        chunks[0],
+        chunks[1],
+        ChunkTimes(1, 1.6, 2.35, Span(2, 0, 7)),
+        ChunkTimes(1, 2.35, 3.7, Span(3, 2, 8)),
+    ]
+    assert (kept.duration, kept.pages) == (3.75, pages)
+
+
+def test_a_finished_book_with_its_first_chapter_gone_starts_at_the_second() -> None:
+    judged = judge(_gone(0))
+    assert judged.plays is not None
+    assert _times(judged.plays.located.readalong) == (
+        [("C1", "2.mp3", 0.0, 2.0, 0), ("C2", "3.mp3", 2.0, 4.0, 1)],
+        [(0, 0.0, 1.0, 1), (1, 2.0, 3.0, 2)],
+    )
+    assert (judged.index_at(0), judged.place(1), judged.place(0)) == (1, 0, None)
+
+
+def test_a_finished_book_with_two_of_three_chapters_gone_plays_the_one_left() -> None:
+    judged = judge(_gone(0, 2))
+    assert judged.plays is not None
+    assert _times(judged.plays.located.readalong) == (
+        [("C1", "2.mp3", 0.0, 2.0, 0)],
+        [(0, 0.0, 1.0, 1)],
+    )
+    assert judged.listed is not None
+    assert judged.listed.chapters == (1, 3)
+
+
+def test_an_mp3_there_but_changed_counts_as_gone_beside_one_gone() -> None:
+    judged = judge(_gone(1, found={MP3S[2]: SeenFile(102, "e" * 64)}))
+    assert judged.plays is not None
+    assert judged.plays.kept == (0,)
+    assert judged.plays.record.mp3s == ("1.mp3",)
+    assert judged.chapter_states is not None
+    assert [judged.chapter_states.of(n) for n in range(3)] == [GEN, NOT, NOT]
+
+
+M4B_RECORD = replace(RECORD, m4b="paper.m4b")
+
+
+def _m4b_only() -> Seen:
+    """A finished M4B-only book whose chapter record vouches for chapter files that are
+    not in its read-along file, and whose M4B is gone."""
+    chapters = tuple(
+        ChapterTimes(c.title, None, c.start, c.end, c.first_chunk) for c in readalong().chapters
+    )
+    data = replace(readalong(), chapters=chapters, m4b="paper.m4b")
+    record = replace(RECORD, m4b="paper.m4b", mp3s=())
+    return _gone(1, record=record, found={READALONG: SeenFile(53, "f" * 64, data)})
+
+
+NOTHING_PLAYS_YET = {
+    "every chapter gone": (_gone(0, 1, 2), State.NOTHING_PLAYS, "listen.missing"),
+    "the read-along file gone too": (
+        replace(_gone(1), files=_without(files(gone=(1,)), READALONG)),
+        State.FILES_GONE,
+        "listen.missing",
+    ),
+    "the read-along file another": (
+        _gone(1, found={READALONG: SeenFile(53, "f" * 64, readalong(duration=9.0))}),
+        State.FILES_GONE,
+        "listen.changed",
+    ),
+    # it agrees with audio.json, but the chapter record does not vouch for it
+    "the read-along file not the one the chapter record names": (
+        _gone(1, found={READALONG: SeenFile(53, "d" * 64, readalong())}),
+        State.FILES_GONE,
+        "listen.missing",
+    ),
+    "no chapter record (made before #723)": (
+        replace(_gone(1), chapters=None),
+        State.NOTHING_PLAYS,
+        "listen.missing",
+    ),
+    "the chapter record of a run not finished": (
+        replace(_gone(1), chapters=chapter_record(complete=False)),
+        State.FILES_GONE,
+        "listen.missing",
+    ),
+    "an M4B-only book": (_m4b_only(), State.FILES_GONE, "listen.missing"),
+    # every chapter is vouched for, so nothing is gone but the M4B: nothing to play in part
+    "only the M4B of a book with both gone": (
+        _gone(
+            record=M4B_RECORD,
+            found={READALONG: SeenFile(53, "f" * 64, replace(readalong(), m4b="paper.m4b"))},
+        ),
+        State.FILES_GONE,
+        "listen.missing",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", NOTHING_PLAYS_YET.values(), ids=list(NOTHING_PLAYS_YET))
+def test_a_finished_book_with_files_gone_plays_nothing_in_every_other_case(
+    case: tuple[Seen, State, str],
+) -> None:
+    seen, state, key = case
+    judged = judge(seen)
+    assert (judged.plays, judged.state, judged.cause) == (None, state, Cause(key, str(FOLDER)))
+
+
+def test_a_book_with_both_an_m4b_and_mp3s_plays_the_mp3s_left_without_the_m4b() -> None:
+    """Decided under #1296: such a book is in MP3 mode too, as its read-along file names an
+    MP3 for every chapter; the M4B holds the gone chapter, so it is not played."""
+    data = replace(readalong(), m4b="paper.m4b")
+    found = {READALONG: SeenFile(53, "f" * 64, data), "paper.m4b": SeenFile(900, "9" * 64)}
+    judged = judge(_gone(1, record=M4B_RECORD, found=found))
+    assert judged.plays is not None
+    assert judged.plays.located.readalong.m4b is None
+    assert judged.plays.record.names == {"1.mp3", "3.mp3", READALONG}
 
 
 # ---- the folder it was made in, not found or not readable (#1638) --------------------------
@@ -534,9 +746,10 @@ def test_a_request_reads_each_record_and_each_file_once(
 # voice's samples and rounded to 1 ms (`output.readalong`): the same on every system.
 FINISHED_LENGTH = 9.966
 GROWN_LENGTH = 3.322  # the first of three chapters
+PARTIAL_LENGTH = 6.644  # two of three chapters, the second one's MP3 deleted (#1296)
 PLAYING = {
     "finished": (Heard(FINISHED_LENGTH, None), None),
-    "one MP3 deleted": (None, (2, 3)),
+    "one MP3 deleted": (Heard(PARTIAL_LENGTH, None, chapters=(2, 3)), None),
     "every file deleted": (None, None),
     "a broken record": (None, None),
     "growing": (Heard(GROWN_LENGTH, None, chapters=(1, 3)), None),

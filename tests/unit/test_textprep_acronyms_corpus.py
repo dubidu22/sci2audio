@@ -34,11 +34,9 @@ BAR = 0.8
 # measured on 4 Dec 2026 (#1702): TLS, HSTS, DNS and CDNs of the German paper's 11
 GERMAN_FOUND = 4
 # False definitions found while a paper's reference list is not yet found, by paper, each with
-# the Issue that finds it: the IEEE sample's "References" heading is not yet found (#1763), so
-# its entry [2], "Web Content Accessibility Guidelines (WCAG)", is read as prose.
-NOT_YET_LISTED: dict[str, tuple[frozenset[tuple[str, str]], int]] = {
-    "sci2audio-ieee-sample": (frozenset({("WCAG", "webcontentaccessibilityguideline")}), 1763),
-}
+# the Issue that finds it. Empty since #1763 found the IEEE sample's "References" heading, so
+# its entry [2], "Web Content Accessibility Guidelines (WCAG)", is no longer read as prose.
+NOT_YET_LISTED: dict[str, tuple[frozenset[tuple[str, str]], int]] = {}
 
 
 @cache

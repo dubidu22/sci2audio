@@ -172,7 +172,12 @@ _FILE_ANSWERS: dict[int | str, dict[str, Any]] = {
 # an audiobook is there once a finished record can be read, whether or not its files still
 # play; a record that can't be read, or is another version's or document's, is none (#1529)
 FINISHED = frozenset(
-    {AudiobookState.WHOLE, AudiobookState.FILES_GONE, AudiobookState.NOTHING_PLAYS}
+    {
+        AudiobookState.WHOLE,
+        AudiobookState.PARTIAL,
+        AudiobookState.FILES_GONE,
+        AudiobookState.NOTHING_PLAYS,
+    }
 )
 
 

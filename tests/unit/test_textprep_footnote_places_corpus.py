@@ -1,10 +1,11 @@
 """Footnotes read after their mark's sentence on the corpus (#213, D-558, plan Q4, Q8).
 
-Measured before the step was written: on the corpus PDFs every one of the 69 labelled notes
-has its mark found, and the sentence holding it ends where the utterance cutter ends it. These
-tests keep both true: every note whose mark is found moves, no move is set aside, and each
-note is read where the cutter ends its mark's sentence (or at the block's end), past the marks
-that stand right there. The tagged samples (the Markdown note, The Time Machine) move every
+Measured before the step was written: on the corpus PDFs every one of the labelled notes (69
+then, 70 since #1765 found the IEEE sample's note under no rule) has its mark found, and the
+sentence holding it ends where the utterance cutter ends it. These tests keep both true:
+every note whose mark is found moves, no move is set aside, and each note is read where the
+cutter ends its mark's sentence (or at the block's end), past the marks that stand right
+there. The tagged samples (the Markdown note, The Time Machine) move every
 linked note to its first mark, an endnote into the chapter of its mark too.
 """
 
@@ -107,8 +108,8 @@ def test_every_note_with_a_found_mark_is_read_where_the_cutter_ends_its_sentence
         assert moved[note].start == cutter_end(paper, mark), document(paper).blocks[note].text
 
 
-def test_all_69_labelled_notes_of_the_corpus_papers_move() -> None:
-    assert sum(len(moves(paper)) for paper in PAPERS) == 69
+def test_all_70_labelled_notes_of_the_corpus_papers_move() -> None:
+    assert sum(len(moves(paper)) for paper in PAPERS) == 70  # the IEEE sample's since #1765
 
 
 @pytest.mark.parametrize("sample", [MARKDOWN, EPUB], ids=["markdown", "epub"])

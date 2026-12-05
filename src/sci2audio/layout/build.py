@@ -78,13 +78,13 @@ def build_document(content: Content, settings: LayoutSettings | None = None) -> 
         if isinstance(unit, Row)
         for piece in unit.pieces
     }
-    captioned = find_captions(blocks, content, layout.body)
+    captioned = find_captions(blocks, content, layout.body, columns, settings)
     blocks, links = find_graphics(captioned, content, layout.size, settings, figure_labels, columns)
     named = set(links.named.values())
     blocks = find_formulas(blocks, content, columns, named, layout.size, settings)
     blocks = find_lists(blocks, content, layout.body)
     blocks = _in_page_order(blocks, content)
-    blocks, sections = find_headings(blocks, content, layout.size, settings)
+    blocks, sections = find_headings(blocks, content, layout.size, settings, columns)
     blocks = link_captions(blocks, links)
     blocks, sections = find_code(blocks, sections, content, layout.body)
     language, source, guess = choose_language(content, settings)

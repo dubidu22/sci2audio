@@ -1170,7 +1170,12 @@ def test_a_link_out_of_the_folder_is_not_followed(tmp_path: Path) -> None:
     (book_folder(config.output_folder) / mp3).unlink()
     os.symlink(secret, book_folder(config.output_folder) / mp3)
     assert client.get(f"/api/v1/documents/{doc}/audiobook/{mp3}").status_code == 404
-    assert "no longer in" in client.get(f"/documents/{doc}/listen").text
+    # #1296: the linked chapter counts as gone and the others play without it (the page
+    # said the files were no longer there before)
+    page = client.get(f"/documents/{doc}/listen").text
+    files = [chapter["file"] for chapter in player_data(page)["chapters"]]
+    assert files
+    assert not any(mp3 in str(file) for file in files)
 
 
 def test_no_audiobook_yet(tmp_path: Path) -> None:

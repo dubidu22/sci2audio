@@ -69,7 +69,7 @@ from sci2audio.app import (
     own_warnings_only,
     script_files,
 )
-from sci2audio.app.audiobook import Audiobook, audiobook_in
+from sci2audio.app.audiobook import Audiobook, AudiobookState, audiobook_in
 from sci2audio.app.choices import CHOICES_FILE, ChoiceFile
 from sci2audio.app.chooser import DeciderSource, Spending
 from sci2audio.app.chunks import CHUNKS, cache_size
@@ -1489,7 +1489,13 @@ def run_listen_command(args: argparse.Namespace, env: CliEnv) -> Exit:
 
     job = sci2audio.web.OutsideJob(document, source.name, work, folder, source.absolute())
     listed = book.listed
-    if listed is not None and listed.chapters is not None:  # a book still growing
+    if listed is not None and listed.chapters is not None and book.state is AudiobookState.PARTIAL:
+        made, planned = listed.chapters
+        env.out.write(
+            f"{source.name}: its audiobook, {made} of {planned} chapters, is on the start page "
+            f"of the interface; the files of the others are no longer in {folder}.\n"
+        )
+    elif listed is not None and listed.chapters is not None:  # a book still growing
         made, planned = listed.chapters
         env.out.write(
             f"{source.name}: its audiobook so far, {made} of {planned} chapters, is on the "

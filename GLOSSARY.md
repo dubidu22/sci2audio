@@ -151,7 +151,7 @@ A chapter of an earlier run that this run does not speak again, because its numb
 _Avoid_: cached chapter, skipped chapter
 
 **Audiobook state**:
-What a document's audiobook is now, judged from what was seen on disk: none, growing, finished and whole, finished with files gone, recorded but nothing plays, or record unreadable.
+What a document's audiobook is now, judged from what was seen on disk: none, growing, finished and whole, finished with some chapters' files gone and the rest playing (#1296), finished with files gone, recorded but nothing plays, or record unreadable.
 _Avoid_: audio status, has audio, partly
 
 **Vouched file**:

@@ -254,6 +254,7 @@ FAILS = (500, "UnicodeDecodeError")
 SERVED, GONE = (200, 206), (404, 404)
 EVERY = (SERVED, SERVED, SERVED, SERVED)
 FIRST = (SERVED, GONE, GONE, SERVED)  # the first chapter's MP3 and the read-along file
+TWO = (SERVED, GONE, SERVED, SERVED)  # all but the second chapter's MP3 (#1296)
 BUILT = {"book": (202, None, False, True), "book again": (200, "paper.m4b", False, False)}
 BUILT_FILE = {**BUILT, "book file": SERVED}
 
@@ -316,6 +317,19 @@ PAGE_FIRST = (
     (
         ("00000000000000b1", "Chapter 1 · 0:03", True),
         ("00000000000000b3", NOT_READ, False),
+        ("00000000000000b2", NOT_READ, False),
+        ("00000000000000b4", NOT_FOUND, False),
+    ),
+)
+# #1296: Alpha and Gamma play, Gamma as the second chapter of what plays; Beta is not read
+PAGE_TWO = (
+    False,
+    None,
+    "4 captures",
+    None,
+    (
+        ("00000000000000b1", "Chapter 1 · 0:03", True),
+        ("00000000000000b3", "Chapter 2 · 0:06", True),
         ("00000000000000b2", NOT_READ, False),
         ("00000000000000b4", NOT_FOUND, False),
     ),
@@ -415,7 +429,14 @@ PINNED: dict[str, dict[str, Any]] = {
     ),
     "one-chapter": _plays(PAGE_FIRST, None, None, files=FIRST, **BUILT_FILE),
     "none": _plays_nothing(markdown=FILES_ORDER),
-    "one-mp3-gone": _plays_nothing(),
+    # #1296: the chapters left play; the gone one is not made, so no whole book holds it
+    "one-mp3-gone": _plays(
+        PAGE_TWO,
+        None,
+        4,
+        files=TWO,
+        book=(409, "missing-chapters", "these chapters are not made yet: Beta"),
+    ),
     "every-file-gone": _plays_nothing(),
     "broken-record": _plays_nothing(),
     "other-version": _plays_nothing(),

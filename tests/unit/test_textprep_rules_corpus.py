@@ -29,6 +29,7 @@ from sci2audio.textprep import (
     whole_block,
     wording_for,
 )
+from sci2audio.textprep.notation import roman_value
 from sci2audio.textprep.references import unheaded_list
 
 pytestmark = pytest.mark.timeout(120)
@@ -43,10 +44,10 @@ IDS = [paper.stem for paper in PAPERS]
 GERMAN_PAPERS = {"arxiv2017-maass-privacyscore"}
 GERMAN_LATER: dict[str, int] = {}
 # Truth items layout does not find yet, as (paper, heading or caption label), each with the
-# Issue that finds it: the IEEE sample's "References" heading (#1763), so its reference list
-# is read, and its "TABLE I" (#1765), so no notice names it.
-NOT_YET_HEADINGS: dict[tuple[str, str], int] = {("sci2audio-ieee-sample", "References"): 1763}
-NOT_YET_CAPTIONS: dict[tuple[str, str], int] = {("sci2audio-ieee-sample", "TABLE I"): 1765}
+# Issue that finds it. Empty since #1765 found the IEEE sample's "TABLE I"; no heading since
+# #1763 found the IEEE sample's "References".
+NOT_YET_HEADINGS: dict[tuple[str, str], int] = {}
+NOT_YET_CAPTIONS: dict[tuple[str, str], int] = {}
 
 
 def papers(test: str) -> list:
@@ -88,6 +89,15 @@ def truth(paper: Path) -> dict:
     return tomllib.loads((CORPUS / "truth" / f"{paper.stem}.toml").read_text(encoding="utf-8"))
 
 
+def label_read(label: str, language: str) -> str:
+    """A truth caption label as a notice reads it: with the first word in full, and a Roman
+    numeral after it as a number, as the caption itself is read (R1, D-185): IEEE's
+    "TABLE I" is read "TABLE 1" (#1765)."""
+    word, space, number = wording_for(language).label(label).partition(" ")
+    value = roman_value(number)
+    return f"{word}{space}{value}" if value else f"{word}{space}{number}"
+
+
 @pytest.mark.parametrize(
     "paper", papers("test_no_placeholder_text_is_read_and_each_notice_names_the_truth_item")
 )
@@ -113,7 +123,7 @@ def test_no_placeholder_text_is_read_and_each_notice_names_the_truth_item(paper:
     expected: Counter[str] = Counter()
     for key in ("tables", "figures", "algorithms"):
         expected.update(
-            wording.label(label)
+            label_read(label, doc.language)
             for entry in facts.get(key, [])
             for label in entry["labels"]
             if label and (paper.stem, label) not in NOT_YET_CAPTIONS
@@ -206,7 +216,7 @@ def test_every_footnote_is_introduced_and_its_mark_left_out(
             before = text[max(edit.span.start - 12, 0) : edit.span.start].replace("\n", " ")
             after = text[edit.span.end : edit.span.end + 12].replace("\n", " ")
             removed.append(f"{before}[{text[edit.span.start : edit.span.end]}]{after}")
-    # each labelled note's mark is found in the running text, once (all 39 on the corpus)
+    # each labelled note's mark is found in the running text, once (all 40 on the corpus)
     assert len(removed) == len(notes)
     assert removed == snapshot
 
@@ -219,7 +229,8 @@ def test_the_corpus_has_the_footnote_marks_the_plan_counted() -> None:
         )
         for german in (False, True)
     }  # fmt: skip
-    assert labelled == {False: 39, True: 30}  # the German paper: 29 notes and one star (#235)
+    # the German paper: 29 notes and one star (#235); the IEEE sample's note since #1765
+    assert labelled == {False: 40, True: 30}
 
 
 # every corpus document, not only the papers: the EPUB, Markdown and text samples carry labels

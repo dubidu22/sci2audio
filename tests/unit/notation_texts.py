@@ -57,8 +57,9 @@ def _expression(draw: st.DrawFn) -> str:
         f"{a}:{b}",
         f"{a}/{b}",
         f"{one('1999', '2019', '2023')}-{one('02', '03', '12')}-{one('01', '12', '29', '31')}",
-        # a slash date, read by the region of the tag (#131)
-        f"{one('03', '12', '29', '31', '02')}/{one('02', '03', '12', '13', '29')}/"
+        # a slash date, read by the region of the tag (#131), its day or month of one or
+        # two digits (#1499)
+        f"{one('03', '3', '12', '29', '31', '02', '0')}/{one('02', '2', '03', '12', '13', '29')}/"
         f"{one('2019', '2020', '1900', '19')}",
         f"{one('Phase', 'Type', 'War', 'part', 'Henry')} "
         f"{one('I', 'II', 'III', 'IV', 'I/II', 'I–III', 'IIX')}",

@@ -348,17 +348,18 @@ def test_a_finished_audiobook(bench: Bench, key: str) -> None:
 
 
 def test_one_mp3_deleted(bench: Bench, key: str) -> None:
-    """#1304: partly made, its chapters made listed and the other offered again into the
-    audiobook's output folder (#1244); the row leads to the document page, the tab to the
-    Listen page."""
+    """#1304: partly made, the other chapter offered again into the audiobook's output
+    folder (#1244). #1296: the two chapters left play, so the row and the shelf lead to the
+    Listen page with the length of what plays and how far it was heard, and the Listen
+    page plays them with the gone chapter's row offering Generate."""
     remove_one_mp3(finished(bench, key))
     some = ("generated", "not-generated", "generated")
     again = "rest [1] into <root>/out; buttons 1"
     assert told(bench, key) == Told(
-        Row("partly: 2 of 3 chapters ready", "", "document", "— no audiobook yet"),
-        "document: 2 of 3 chapters ready",
+        Row("partly: 2 of 3 chapters ready", "1 min", "listen", "Not started"),
+        "listen: Not started",
         Prepare("link", True, some, again, box_with(3)),
-        Listen(SOME_GONE, ("generated", "not generated", "generated"), "", again),
+        Listen("plays 2 chapters of 6.6 s", ("not generated",), "1 min of audio", again),
         Api(has_audio=True, chapters=some),
     )
 
@@ -581,8 +582,10 @@ def test_the_listen_page_of_a_running_job_leads_back_to_its_progress(
 def test_a_made_chapter_deleted_while_its_job_makes_it_again(bench: Bench, key: str) -> None:
     """A finished book made again with another speed ("replace"), its job held in the first
     chapter: that chapter's MP3 deleted now is one the job is making, so it reads as being
-    generated; the others are still the earlier book's, generated. The Listen page says the
-    audiobook is being made (#1640), not to make again what the job is making."""
+    generated; the others are still the earlier book's, generated. #1296 (decision 7): the
+    Listen page plays the chapters left, as it plays the whole earlier book while the job
+    runs, and draws the deleted one as being generated, never offering to make again what
+    the job is making. It said the audiobook was being made (#1640) before."""
     finished(bench, key)
     job = real_job(bench, key, hold_in=TITLES[0], settings={"speed": 1.2}, overwrite=True)
     try:
@@ -590,7 +593,10 @@ def test_a_made_chapter_deleted_while_its_job_makes_it_again(bench: Bench, key: 
         deleted = ("generating", "generated", "generated")
         found = told(bench, key)
         assert (found.prepare.chapters, found.api.chapters) == (deleted, deleted)
-        assert found.listen == Listen(BEING_MADE, (), "")  # no chapter to offer while it runs
+        # no chapter to offer while it runs
+        assert found.listen == Listen(
+            "plays 2 chapters of 6.6 s", ("being generated",), "1 min of audio"
+        )
     finally:
         end_job(bench, job)
 
@@ -880,7 +886,8 @@ def test_the_done_card_shows_only_while_the_audiobook_plays(
 ) -> None:
     """#1638 ruling 1: files deleted in a folder still there, or now another audiobook's,
     take the card away too; the page never says "ready" of a book the Listen page can't
-    play."""
+    play. #1296: with one MP3 deleted the chapters left play, but the book is not the one
+    the job made, so it has no card either and never reads "ready" (decided under #1296)."""
     real_job(bench, key)
     book = bench.built(key)
     if gone == "every file":
@@ -895,7 +902,11 @@ def test_the_done_card_shows_only_while_the_audiobook_plays(
         else:
             readalong.unlink()
     assert done_card(bench.client, key) == NO_CARD
-    assert not listen_page(bench.client, key, bench.root).plays.startswith("plays")
+    plays = listen_page(bench.client, key, bench.root).plays
+    if gone == "one MP3":
+        assert plays == "plays 2 chapters of 6.6 s"
+    else:
+        assert not plays.startswith("plays")
 
 
 @contextmanager
@@ -1091,11 +1102,6 @@ CLI_NOTHING = Row("analysed: Checked, no audio yet", "", "none", "— no audiobo
 @pytest.mark.parametrize(
     ("gone", "row", "said"),
     [
-        (
-            "one MP3",
-            Row("partly: 2 of 3 chapters ready", "", "none", "— no audiobook yet"),
-            CLI_FILES_GONE,
-        ),
         ("every MP3", CLI_NOTHING, CLI_FILES_GONE),
         ("every file", CLI_NOTHING, CLI_FILES_GONE),
         (
@@ -1130,6 +1136,24 @@ def test_a_command_line_audiobook_with_files_deleted(
         row, said, 3, "sci2audio: the audiobook files are not in <root>/book"
     )
     assert started == []
+
+
+def test_a_command_line_audiobook_with_one_mp3_deleted_plays_the_rest(
+    tmp_path: Path, started: list[dict[str, Any]]
+) -> None:
+    """#1296: the chapters left play, on the start page and through `sci2audio listen`,
+    which says the others' files are gone; nothing offers to make them (the server only
+    plays a command-line book). It read as a book that plays nothing before."""
+    job, source, cli = command_line(tmp_path)
+    sorted(job.folder.glob("*.mp3"))[1].unlink()
+    assert told_outside(tmp_path, job, source, cli) == Outside(
+        FROM_THE_COMMAND_LINE,
+        Listen("plays 2 chapters of 6.6 s", (), "1 min of audio"),
+        0,
+        "paper.md: its audiobook, 2 of 3 chapters, is on the start page of the interface; "
+        "the files of the others are no longer in <root>/book.",
+    )
+    assert len(started) == 1
 
 
 def _row_links(page: str, key: str) -> list[tuple[str, str]]:

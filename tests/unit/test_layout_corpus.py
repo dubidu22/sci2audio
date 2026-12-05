@@ -48,20 +48,16 @@ MIN_START = 8  # letters a sentence's start must have at a line's end to be foun
 # Issue that brings it to the truth. Empty since #238: the labels of the PrivacyScore
 # diagram, in three columns above its caption, are no longer counted (D-508).
 NOT_YET_COLUMNS: dict[tuple[str, int], tuple[int, int]] = {}
-# Truth headings not yet found, each with the Issue that brings it there. Every heading of
-# the IEEE sample, set at body size in small capitals and italics (#1763); the ACL checklist
-# titles are found by the rule drawn under them since #48 (D-385).
-NOT_YET_HEADINGS: dict[tuple[str, str], int] = {
-    ("sci2audio-ieee-sample", heading["text"]): 1763
-    for heading in tomllib.loads(
-        (CORPUS / "truth" / "sci2audio-ieee-sample.toml").read_text(encoding="utf-8")
-    )["headings"]
-}
+# Truth headings not yet found, each with the Issue that brings it there. Empty since #1763:
+# the IEEE sample's headings, set at body size in small capitals and italics, are found by
+# their number and place; the ACL checklist titles by the rule drawn under them since #48
+# (D-385).
+NOT_YET_HEADINGS: dict[tuple[str, str], int] = {}
 # Truth footnotes, and caption labels of truth tables and figures, not yet found, as
-# (paper, page, mark or label), each with the Issue that brings it there: the IEEE sample's
-# footnote, printed without a rule, and its "TABLE I" with its caption over it (#1765).
-NOT_YET_FOOTNOTES: dict[tuple[str, int, str], int] = {("sci2audio-ieee-sample", 1, "1"): 1765}
-NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {("sci2audio-ieee-sample", 1, "TABLE I"): 1765}
+# (paper, page, mark or label), each with the Issue that brings it there. Empty since #1765
+# found the IEEE sample's footnote, printed without a rule, and its "TABLE I".
+NOT_YET_FOOTNOTES: dict[tuple[str, int, str], int] = {}
+NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {}
 # Algorithms printed inside a figure, by page: the figure, and the algorithms it holds,
 # whose FIGURE block is the figure's (D-89).
 ALGORITHMS_IN_FIGURES = {
@@ -70,7 +66,9 @@ ALGORITHMS_IN_FIGURES = {
 # Truth figures printed with an equation number: the FORMULA with that number holds them (D-93).
 NUMBERED_AS_FORMULAS = {("arxiv2024-arsiwalla-qualia-meaning", 16): "4"}
 LINE_WIDTH = 10.0  # points: a drawing this thin is a line (`line_width` em at 10 point)
-PRINTED_NUMBER = re.compile(r"((?:\d+|[A-Z])(?:\.\d+)*) ")  # "2.1 Setup", "A Proofs"
+# "2.1 Setup", "A Proofs", and IEEE's "IV. Results", "A. Setup", "1) Hardware" (#1763)
+PRINTED_NUMBER = re.compile(r"((?:\d+|[A-Z])(?:\.\d+)*|[IVXL]+(?=\. )|\d{1,2}\))\.? ")
+RUN_IN_NUMBER = re.compile(r"\d{1,2}\) ")  # IEEE's third level, run into its paragraph
 
 
 @cache
@@ -341,9 +339,16 @@ def test_each_heading_is_a_block_of_its_own(paper: Path) -> None:
         heading["text"]
         for heading in truth(paper)["headings"]
         if (paper.stem, heading["text"]) not in NOT_YET_HEADINGS
-        and not any(word_for_word(heading["text"]).fullmatch(text) for text in blocks)
+        and not any(heading_block(heading["text"]).fullmatch(text) for text in blocks)
     ]
     assert joined_or_split == []
+
+
+def heading_block(heading: str) -> re.Pattern[str]:
+    """A truth heading as its block holds it: word for word (`word_for_word`), a run-in "1)"
+    heading with the colon it prints after its title, which the truth drops (#963, #1763)."""
+    found = word_for_word(heading)
+    return re.compile(found.pattern + ":") if RUN_IN_NUMBER.match(heading) else found
 
 
 def flattened(sections: tuple[Section, ...]) -> list[Section]:
@@ -430,6 +435,8 @@ def test_printed_numbers_follow_the_truth_text() -> None:
         "A.1",
     ]
     assert printed_numbers(["1 Intro", "A Note on Ethics"]) == ["1", ""]
+    ieee = ["I. Intro", "II. Method", "A. Setup", "1) Hardware", "IV. Results", "References"]
+    assert printed_numbers(ieee) == ["I", "II", "A", "1)", "IV", ""]
 
 
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)

@@ -35,6 +35,19 @@ opens with it is read as the heading and the rest (#963). The heading counts onl
 "1)" number, may end in its colon and be set in italic, and its title drops the colon; when
 the rules don't take it, its block stays whole, as printed.
 
+IEEE may set its headings in the body text's font and size: the sections centred in
+small capitals, which the font does not name, the subsections in italics (#1763). Then no
+font rule keeps them, and they are found by their number and their place instead. A line of
+its own, centred in its column, that opens with a Roman number, its dot and a space is a
+section number, when at least `heading_repeats` such lines count up as the Roman sections do
+above. Beside them, a line of its own centred in its column whose whole text is one of
+`back_matter_names` ("Acknowledgment", "References", "Appendix") is a level-1 heading
+without a number. Under such a heading a line of its own opening with a letter and its dot,
+the letters in running order from "A" under each, is a subsection when it is set apart from
+the body text: in italics, or followed by a new paragraph. "1)" headings under these
+letters are found as under any other. A document none of whose lines is placed so stays
+with the font rules alone, and so does one whose placed lines do not count up.
+
 A heading stands over text no larger than the body text, or over another heading: the
 title, the authors and their affiliations at the top of a paper are not headings.
 
@@ -130,10 +143,15 @@ class _Text:
 
 
 def find_headings(
-    blocks: list[Block], content: Content, body: float, settings: LayoutSettings
+    blocks: list[Block],
+    content: Content,
+    body: float,
+    settings: LayoutSettings,
+    columns: dict[str, tuple[float, float]],
 ) -> tuple[list[Block], tuple[Section, ...]]:
     """The blocks with their headings marked (kind, printed number as label), and the
-    section tree the headings make."""
+    section tree the headings make. `columns` gives each line of running text its column's
+    left and right edge."""
     lines = {line.id: line for page in content.pages for line in page.lines}
     whole = blocks
     blocks, heads_at = _run_ins(whole, lines, settings)
@@ -147,7 +165,7 @@ def find_headings(
         _Text(index, block, Style(sizes[style.size], style.bold)) for index, block, style in found
     ]
     drawings = {drawing.id: drawing.box for page in content.pages for drawing in page.drawings}
-    rules = _Headings(texts, body, settings, lines, drawings, set(heads_at.values()))
+    rules = _Headings(texts, body, settings, lines, drawings, set(heads_at.values()), columns)
     levels = rules.levels()
     levels |= _from_outline(texts, content, levels, rules)
     blocks, levels, run_in = _rejoin(whole, blocks, heads_at, levels)
@@ -353,6 +371,7 @@ class _Headings:
         lines: dict[str, TextLine],
         drawings: dict[str, Box],
         run_ins: set[int],
+        columns: dict[str, tuple[float, float]],
     ) -> None:
         self.texts = texts
         self.run_ins = run_ins  # block indices of headings run into paragraphs (`_run_ins`)
@@ -360,7 +379,24 @@ class _Headings:
         self.settings = settings
         self.lines = lines
         self.drawings = drawings
-        self.short = [k for k, text in enumerate(texts) if self._short(text)]
+        self.columns = columns
+        font = [k for k, text in enumerate(texts) if self._short(text)]
+        placed = self._placed(set(font))
+        self.short = sorted({*font, *placed})
+        self._number()
+        if placed and not self.roman:  # placed lines count only as Roman sections do
+            self.short, placed = font, set()
+            self._number()
+        # found by their place, not their font: no style vote decides on them (small
+        # capitals may set most letters of one in a smaller size than the next one's)
+        self.placed = placed
+        if self.roman:
+            self._parenthesised()
+
+    def _number(self) -> None:
+        """Reads the printed numbers of the blocks that may be headings (`short`): their
+        depths, and whether Roman numbers or letters number the document."""
+        texts, settings = self.texts, self.settings
         numbers = {
             k: found["label"]
             for k in self.short
@@ -392,8 +428,6 @@ class _Headings:
             self.lettered = True
             numbers, self.depths = roman
         self.numbers = numbers
-        if self.roman:
-            self._parenthesised()
 
     def _roman(self, arabic: int) -> tuple[dict[int, str], dict[int, int]] | None:
         """The numbers and depths of a document that numbers its sections in Roman, or None
@@ -493,7 +527,7 @@ class _Headings:
             text = self.texts[k].block.text.strip()
             if index in self.sections:
                 under = None
-            elif label is not None and styles[self._kind(k)] == self.texts[k].style:
+            elif label is not None and self._styled(k, styles):
                 self.letters[index], under = self.depths[k], k
             elif label is None and under is not None and (item := _PAREN_NUMBER.match(text)):
                 self.numbers[k], self.depths[k] = item["label"], self.depths[under] + 1
@@ -508,7 +542,7 @@ class _Headings:
         started = False  # the first numbered heading has come
         for k in self.short:
             style, label = self.texts[k].style, self.numbers.get(k)
-            if label is not None and styles[self._kind(k)] == style:
+            if label is not None and self._styled(k, styles):
                 found[k] = (self.depths[k] + shift, label)
                 started = True
             elif label is None and started and style > max(styles.values()):
@@ -517,9 +551,14 @@ class _Headings:
                     self.shift_from = self.texts[k].index
             elif label is None and started and self._ruled(k):
                 found[k] = (1, "")  # a part of its own: no shift, which goes on after it
-            elif label is None and (style == top or self._named(k)):
+            elif label is None and (style == top or self._named(k) or k in self.placed):
                 found[k] = (1 + shift, "")
         return found
+
+    def _styled(self, k: int, styles: dict[tuple[int, bool], Style]) -> bool:
+        """True if the numbered block is set in the style of its kind of number, or was
+        found by its place (`_placed`)."""
+        return k in self.placed or styles[self._kind(k)] == self.texts[k].style
 
     def _unnumbered(self) -> dict[int, tuple[int, str]]:
         """Headings in a document that numbers none: the larger-than-body styles that stand
@@ -561,14 +600,84 @@ class _Headings:
         """True if the block may be a heading: a few short lines with at least two letters,
         bold or larger than the body text, not ending as a sentence or a lead-in does. A
         heading run into its paragraph (bold or italic, ending in a colon) may be one too."""
-        words = text.block.text.strip()
         run_in = text.index in self.run_ins
+        return self._brief(text, run_in) and (text.style.bold or self._larger(text) or run_in)
+
+    def _brief(self, text: _Text, run_in: bool = False) -> bool:
+        """True if the block is as short as a heading, whatever its style (`_short`)."""
+        words = text.block.text.strip()
         return (
             words.count("\n") < self.settings.heading_lines
             and len(words.split()) <= self.settings.heading_words
             and sum(ch.isalpha() for ch in words) >= self.settings.heading_letters
-            and (text.style.bold or self._larger(text) or run_in)
             and (run_in or not words.endswith((".", ":", ";", ",")))
+        )
+
+    def _placed(self, font: set[int]) -> set[int]:
+        """The blocks, other than the `font` rules' candidates, that may be IEEE headings by
+        their number and place (#1763, module docstring): the centred Roman sections, when
+        there are at least `heading_repeats` of them, the centred back matter beside them,
+        and the letters in running order under either, set apart from the body text.
+        Whether the Roman numbers count up is left to `_roman`."""
+        lone = [
+            k
+            for k, text in enumerate(self.texts)
+            if k not in font and "\n" not in text.block.text.strip() and self._brief(text)
+        ]
+        centred = [k for k in lone if self._centred(k)]
+        romans = {k for k in centred if _ROMAN_NUMBER.match(self.texts[k].block.text.strip())}
+        if len(romans) < self.settings.heading_repeats:
+            return set()
+        names = {title_key(name) for name in self.settings.back_matter_names}
+        tops = romans | {k for k in centred if title_key(self.texts[k].block.text) in names}
+        found = set(tops)
+        candidates = set(lone)
+        expected: str | None = None  # the next letter, from "A" under each such heading
+        for k, text in enumerate(self.texts):
+            words = text.block.text.strip()
+            if k in tops or (k in font and _ROMAN_NUMBER.match(words)):
+                expected = "A"
+            elif (
+                expected is not None
+                and (letter := _LETTER_NUMBER.match(words)) is not None
+                and letter["label"] == expected
+                and (k in font or (k in candidates and self._apart(k)))
+            ):
+                found |= {k} - font
+                expected = chr(ord(expected) + 1)
+        return found
+
+    def _centred(self, k: int) -> bool:
+        """True if the block's line stands in the middle of its column, white on each side."""
+        block = self.texts[k].block
+        boxes = [self.lines[part.item].box for part in block.parts if part.item in self.lines]
+        edges = next((self.columns[p.item] for p in block.parts if p.item in self.columns), None)
+        if edges is None or not boxes or any(box is None for box in boxes):
+            return False
+        line = union([box for box in boxes if box is not None])
+        reach = self.settings.align * self.body
+        left, right = edges
+        middle = (line.x0 + line.x1) / 2
+        return line.x0 - left > reach and abs(middle - (left + right) / 2) <= reach
+
+    def _apart(self, k: int) -> bool:
+        """True if the block is set apart from the body text: wholly in italics, or followed
+        by a new paragraph."""
+        text = self.texts[k]
+        runs = [
+            run
+            for part in text.block.parts
+            if part.item in self.lines
+            for run in self.lines[part.item].runs
+            if run.text.strip()
+        ]
+        if runs and all(run.italic for run in runs):
+            return True
+        after = self.texts[k + 1] if k + 1 < len(self.texts) else None
+        return (
+            after is not None
+            and after.index == text.index + 1
+            and after.block.kind is BlockKind.PARAGRAPH
         )
 
     def _ruled(self, k: int) -> bool:
