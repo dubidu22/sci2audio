@@ -50,7 +50,7 @@ from __future__ import annotations
 
 import calendar
 import re
-from collections.abc import Container, Mapping, Sequence
+from collections.abc import Container, Iterator, Mapping, Sequence
 from functools import cache
 
 from sci2audio.textprep.notation import (
@@ -728,14 +728,19 @@ def _decimal_reason(printed: str, words: str) -> str:
     return f'decimal "{printed}" read as "{words}"'
 
 
+def _label_runs(text: str) -> Iterator[re.Match[str]]:
+    """The dotted numbers after a label ("Abschnitt 2.5", "Abb. 3.1"), with their label."""
+    for match in _LABEL_RUN.finditer(text):
+        label = match["label"].lower()
+        if label in _SHORT_LABELS if match["dot"] else label in _LABELS:
+            yield match
+
+
 def _labelled(text: str) -> tuple[list[Candidate], list[tuple[int, int]]]:
     """The points of a label's numbers read "Punkt", and the label runs left as printed."""
     found = []
     kept = []
-    for match in _LABEL_RUN.finditer(text):
-        label = match["label"].lower()
-        if not (label in _SHORT_LABELS if match["dot"] else label in _LABELS):
-            continue
+    for match in _label_runs(text):
         end = match.end("run")
         if (
             _LABEL_JOINED_AFTER.match(text, end)
@@ -814,12 +819,7 @@ def _thousands(
                 Candidate(*match.span(), words, f'"{number}" read as "{words}" after a year word')
             )
             continue
-        before = text_before(text, match.start())
-        if (
-            number.count(".") == 1
-            and _sign_before().search(before)
-            and not _count_letter().search(before)
-        ):
+        if _point_decimal(text, match.start(), number):
             continue  # "M = 2.345": a point decimal, read by N-de-1 (or left as printed)
         # in round brackets "(12.345)" reads "(12 345)", as the voice reads "1 234" well: read
         # "(12345)", "(Projekt 12345)" or "(12345-mal)", the citations step would take it for
@@ -1109,7 +1109,8 @@ def _ordinal() -> re.Pattern[str]:
         # after an en dash too, which `_ordinals` reads only where a range reads it "bis"
         r"(?<![^\WxX])(?<![,/:-])"
         + _STOP
-        + r"(?P<n>\d{1,6})\.(?=\s+[^\W\d_]|\s*"
+        # a thousands point too: "1.998. Jahr" is the 1998th year, never a year (#1877)
+        + r"(?P<n>\d{1,3}(?:\.\d{3})+|\d{1,6})\.(?=\s+[^\W\d_]|\s*"
         + _sign_start()
         + r"|\s*"
         + _UNIT_SIGN
@@ -1477,10 +1478,18 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     # where the digits of each ordinal read start: its place in `found` and its number
     placed_at: dict[int, tuple[int, int]] = {}
     glued: list[tuple[int, int]] | None = None  # the ranges glued to a word's full stop
+    labels: list[tuple[int, int]] | None = None  # the label runs ("Abschnitt 1.234")
     for match in reversed(list(_ordinal().finditer(text))):
-        n = int(match["n"])
+        n = int(match["n"].replace(".", ""))
         if not 0 < n <= MAX_ORDINAL:
             continue
+        if "." in match["n"]:
+            if not _thousands_number(text, match.span("n")):
+                continue  # "M = 2.345. Mal": a point decimal, which the thousands rule leaves
+            if labels is None:
+                labels = [m.span("run") for m in _label_runs(text)]
+            if any(start <= match.start("n") < end for start, end in labels):
+                continue  # "Abschnitt 1.234. Teil": a section number, "1 Punkt 234"
         # the text before as a second run sees it: "5–3. Mai" is "5 bis 3. Mai" then (#1841)
         seen, at = text, match.start()
         if text[at - 1 : at] == "\u2013":
@@ -1574,6 +1583,27 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
                 read.start, read.end, said, f'ordinal "{printed}" read as "{said}"'
             )
     return found[::-1]
+
+
+def _thousands_number(text: str, span: tuple[int, int]) -> bool:
+    """True if the thousands rule reads the number at `span` as one number (`_thousands`)."""
+    match = _THOUSANDS.match(text, span[0])
+    if match is None or match.span() != span or match["symbol"] is not None:
+        return False
+    if _LEADING_POINT.search(text, max(0, span[0] - 2), span[0]):
+        return False
+    return not _point_decimal(text, span[0], text[span[0] : span[1]])
+
+
+def _point_decimal(text: str, start: int, number: str) -> bool:
+    """True if `number`, a thousands number at `start`, is a point decimal after a sign
+    ("M = 2.345"), not a count ("N = 2.345")."""
+    before = text_before(text, start)
+    return (
+        number.count(".") == 1
+        and _sign_before().search(before) is not None
+        and not _count_letter().search(before)
+    )
 
 
 def _range_dash_ending_at(text: str, end: int) -> int | None:

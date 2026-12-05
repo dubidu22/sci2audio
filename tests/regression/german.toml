@@ -6176,3 +6176,34 @@ expected = [
     "Es gilt x gleich y hier.",
     "Es gilt x gleich und y hier.",
 ]
+
+# ---- #1877 a German ordinal printed with a thousands point -----------------------------------
+
+[[case]]
+id = "de-numbers-an-ordinal-with-a-thousands-point"
+audit = 0
+issue = 1877
+goal = "Eine Zahl mit Tausenderpunkt und Ordnungspunkt vor einem Nomen ist eine Ordnungszahl, auf beiden Läufen: '1.998. Jahr' ist das 1998. Jahr, mit oder ohne Wort davor, auch nach dem Jahreswort 'Im', nicht '1 998. Jahr'; eine Anzahl mit Tausenderpunkt bleibt gesperrt, auch am Satzende, die Nummer nach einem Label bleibt 'Punkt' und ein Punktdezimal nach einem Zeichen bleibt ein Dezimal (#1877)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es lief 1.998. Jahr um Jahr." },
+    { kind = "paragraph", text = "Es war das 1.998. Jahr der Zählung." },
+    { kind = "paragraph", text = "Im 1.998. Jahr galt das." },
+    { kind = "paragraph", text = "Der 2.000. Besucher kam." },
+    { kind = "paragraph", text = "Zum 12.345. Mal lief es." },
+    { kind = "paragraph", text = "Es gab 1.500 weitere." },
+    { kind = "paragraph", text = "Es gab 1.500. Danach kam nichts." },
+    { kind = "paragraph", text = "Siehe Abschnitt 1.234. Teil zwei folgt." },
+    { kind = "paragraph", text = "Es gilt M = 2.345. Mal sehen." },
+]
+expected = [
+    "Es lief tausendneunhundertachtundneunzigstes Jahr um Jahr.",
+    "Es war das tausendneunhundertachtundneunzigste Jahr der Zählung.",
+    "Im tausendneunhundertachtundneunzigsten Jahr galt das.",
+    "Der zweitausendste Besucher kam.",
+    "Zum zwölftausenddreihundertfünfundvierzigsten Mal lief es.",
+    "Es gab 1 500 weitere.",
+    "Es gab 1 500. Danach kam nichts.",
+    "Siehe Abschnitt 1 Punkt 234. Teil zwei folgt.",
+    "Es gilt M gleich 2 Komma 3 4 5. Mal sehen.",
+]
