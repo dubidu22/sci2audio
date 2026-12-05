@@ -96,6 +96,10 @@ _Avoid_: mention, occurrence, expansion
 What becomes of a use of a defined term once its hearings in the scope reach the number the job allows: read as printed, with its own status in the report (#1703), or as the pronunciation list says it ("Bert", #1704).
 _Avoid_: collapsed, decayed, abbreviated
 
+**Loose definition**:
+A bracket the acronyms step's strict match does not take as a definition but that may be one: the short form's letters come in order from the long form, some from inside a word ("Strafgesetzbuch (StGB)", "eXtensible Markup Language (XML)"), or the bracket holds more than the short form ("(SVM classifier)"). Read as printed, it is a doubt the chooser may settle; chosen a definition, it gets its bridge and no use is said in full (#1707).
+_Avoid_: fuzzy match, partial definition
+
 **Pronunciation list**:
 The acronyms step's list per language (`textprep/data/<language>/acronyms.toml`, #1704): how a short form is said, never what it means. Its `[said]` table gives acronyms researchers say as words the spelling the voice says as one ("BERT" as "Bert"), wherever they are said short; its `[spelled]` table names forms the voice would say as ordinary words (WEIRD, SMART, AIM), which are said as a dotted form or in full where the paper defines them.
 _Avoid_: acronym dictionary, glossary, meanings list
