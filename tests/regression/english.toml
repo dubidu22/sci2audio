@@ -2796,7 +2796,7 @@ expected = [
 id = "footnote-mark-before-a-removed-link-and-a-citation"
 audit = 0
 issue = 341
-goal = "A mark before a link the links step removes loses no full stop or comma: the citations step asks whether only links stand around a citation of the text as the links step reads it, with the mark, which keeps 'See¹' as a sentence of its own. The citation is judged without the mark, so after 'See' it is read, as 'See [3].' is (#341)."
+goal = "A mark never changes what counts as a sentence of nothing but links: the links step reads past the marks, as the citations step does, so each row reads as the same text without the mark, and the note is introduced after the block, the sentence that held its mark gone (#1492, replacing the 'See reference 3.' of #341)."
 blocks = [
     { kind = "paragraph", runs = ["See", { sup = "1" }, " https://example.org/a [3]. Then more."] },
     { kind = "footnote", text = "1 A first note.", label = "1" },
@@ -2808,16 +2808,13 @@ blocks = [
     { kind = "footnote", text = "4 A fourth note.", label = "4" },
 ]
 expected = [
-    "See reference 3.",
+    "Then more.",
     "Footnote 1. A first note.",
     "Then more.",
-    "See also.",
     "Footnote 2. A second note.",
     "Then more.",
-    "Available online.",
     "Footnote 3. A third note.",
-    "Then more.",
-    "See reference 3, which helps.",
+    "which helps.",
     "Footnote 4. A fourth note.",
 ]
 
@@ -7772,4 +7769,107 @@ expected = [
     "3˙ minus 3",
     "a minus 3",
     "5 metres−3",
+]
+
+[[case]]
+id = "footnote-mark-inside-a-ci-interval"
+audit = 0
+issue = 1493
+goal = "A footnote mark inside a confidence interval's bracket is a mark wherever it stands, after a bound, after the comma or before the closing bracket, so it is removed and never read as a raised number: 'CI [1¹, 2]' reads 'confidence interval 1 to 2' and its note is introduced after the sentence, on both runs (D-577)."
+blocks = [
+    { kind = "paragraph", runs = ["Large (95% CI [1", { sup = "1" }, ", 2]). It held."] },
+    { kind = "footnote", text = "1 A first note.", label = "1" },
+    { kind = "paragraph", runs = ["Large (95% CI [1, 2", { sup = "2" }, "]). It held."] },
+    { kind = "footnote", text = "2 A second note.", label = "2" },
+    { kind = "paragraph", runs = ["Large (95% CI [1,", { sup = "3" }, " 2]). It held."] },
+    { kind = "footnote", text = "3 A third note.", label = "3" },
+    { kind = "paragraph", runs = ["Large (95% CI [1.2", { sup = "4" }, ", 3.4]). It held."] },
+    { kind = "footnote", text = "4 A fourth note.", label = "4" },
+]
+expected = [
+    "Large (95% confidence interval 1 to 2).",
+    "Footnote 1. A first note.",
+    "It held.",
+    "Large (95% confidence interval 1 to 2).",
+    "Footnote 2. A second note.",
+    "It held.",
+    "Large (95% confidence interval 1 to 2).",
+    "Footnote 3. A third note.",
+    "It held.",
+    "Large (95% confidence interval 1.2 to 3.4).",
+    "Footnote 4. A fourth note.",
+    "It held.",
+]
+
+[[case]]
+id = "footnote-mark-after-a-citation-before-a-link-only-sentence"
+audit = 0
+issue = 1493
+goal = "A mark after a citation's full stop keeps no piece of the link-only sentence after it: 'Done. (Smith, 2019).¹ https://example.org/a. Then.' reads 'Done. Then.' with the note introduced, as without the mark, on both runs (#1492, D-577)."
+blocks = [
+    { kind = "paragraph", runs = ["Done. (Smith, 2019).", { sup = "1" }, " https://example.org/a. Then."] },
+    { kind = "footnote", text = "1 A note.", label = "1" },
+    { kind = "paragraph", text = "Done. (Smith, 2019). https://example.org/a. Then." },
+]
+expected = [
+    "Done. Then.",
+    "Footnote 1. A note.",
+    "Done. Then.",
+]
+
+[[case]]
+id = "citation-after-a-link-read-with-links-off"
+audit = 0
+issue = 1493
+goal = "With the Links category off a link is read, so a citation after it is an aside in a sentence that goes on: it goes without the sentence's full stop, with or without a footnote mark: 'See https://example.org/a [3]. Then more.' reads 'See https://example.org/a. Then more.' on both runs (D-577)."
+switched_off = ["links"]
+blocks = [
+    { kind = "paragraph", text = "See https://example.org/a [3]. Then more." },
+    { kind = "paragraph", runs = ["See https://example.org/a [3].", { sup = "1" }, " Then more."] },
+    { kind = "footnote", text = "1 A first note.", label = "1" },
+    { kind = "paragraph", runs = ["See", { sup = "2" }, " https://example.org/a [3]. Then more."] },
+    { kind = "footnote", text = "2 A second note.", label = "2" },
+    { kind = "paragraph", text = "Online: https://example.org/a (Smith, 2019). Then more." },
+    { kind = "paragraph", text = "See https://example.org/a (Smith, 2019). Then more." },
+]
+expected = [
+    "See https://example.org/a. Then more.",
+    "See https://example.org/a.",
+    "Footnote 1. A first note.",
+    "Then more.",
+    "See https://example.org/a.",
+    "Footnote 2. A second note.",
+    "Then more.",
+    "Online: https://example.org/a. Then more.",
+    "See https://example.org/a. Then more.",
+]
+
+[[case]]
+id = "citation-after-a-labelled-link"
+audit = 0
+issue = 1493
+goal = "A citation after a link whose label the links step removes ('Online:', 'Available online:') ends a sentence of nothing but the link: the citation takes the sentence's full stop, so no stray '.' is left: 'Online: https://example.org/a (Smith, 2019). Then more.' reads 'Then more.' (D-577)."
+blocks = [
+    { kind = "paragraph", text = "Online: https://example.org/a (Smith, 2019). Then more." },
+    { kind = "paragraph", text = "Available online: https://example.org/a [3]. Then more." },
+    { kind = "paragraph", text = "Code: https://example.org/a (Smith, 2019), then more." },
+]
+expected = [
+    "Then more.",
+    "Then more.",
+    "then more.",
+]
+
+[[case]]
+id = "citation-before-a-link-at-a-block-end"
+audit = 0
+issue = 1493
+goal = "A citation that starts a sentence holding nothing but it and a link is no subject: 'Done. (Smith, 2019) https://example.org/a' reads 'Done.', with no name of the citation left (D-577)."
+blocks = [
+    { kind = "paragraph", text = "Done. (Smith, 2019) https://example.org/a" },
+    { kind = "paragraph", text = "Done. (Smith, 2019) https://example.org/a. Then." },
+]
+expected = [
+    "Done.",
+    "Done. Then.",
 ]
