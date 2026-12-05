@@ -739,11 +739,6 @@ def test_the_shard_collects_tests_with_golden_files(tmp_path: Path) -> None:
     assert all(test.startswith(f"{golden}::") for test in tests)
 
 
-@pytest.mark.quarantined(
-    issue=1790,
-    reason="the collection error now and then lacks the broken file's name",
-    platform="win32",
-)
 def test_a_collection_that_fails_prints_what_pytest_said(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
