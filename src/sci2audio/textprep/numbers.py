@@ -205,12 +205,18 @@ _SOFTWARE = frozenset(
 _LONGEST_LIST = 8  # numbers looked back over, so a long list stays quick
 
 # --- N5, N6 powers ---------------------------------------------------------------------------
-_POWER_OF_TEN = re.compile(r"(?<![\w.,^])(?P<base>10)(?P<exp>" + SUPER + ")")
+# a number base glued after "Nx" too, which a second run finds after the x's words ("1x10^3"
+# is "1 times 10^3" then); kept only where the units step reads that x (`_x_unread_before`)
+_AFTER_X = r"|(?<=[\d" + SUPERSCRIPTS + r"][xX])|(?<=[\d" + SUPERSCRIPTS + r"] [xX])"
+_NUMBER_BEFORE_X = re.compile(r"[\d" + SUPERSCRIPTS + r"] ?[xX]\Z")
+_POWER_OF_TEN = re.compile(r"(?:(?<![\w.,^])" + _AFTER_X + r")(?P<base>10)(?P<exp>" + SUPER + ")")
 _SIGNED_POWER = re.compile(
-    r"(?<![\w.,^])(?P<base>\d+(?:\.\d+)?)(?P<exp>[⁺⁻][" + SUPERSCRIPTS + "]+)(?![⁺⁻^])"
+    r"(?:(?<![\w.,^])" + _AFTER_X + r")"
+    r"(?P<base>\d+(?:\.\d+)?)(?P<exp>[⁺⁻][" + SUPERSCRIPTS + "]+)(?![⁺⁻^])"
 )
 _CARET = re.compile(
-    r"(?<![\w.,])(?P<base>\d+(?:\.\d+)?|[^\W\d_" + SUPERSCRIPTS + r"])"
+    r"(?:(?<![\w.,])|(?=\d)(?:" + _AFTER_X[1:] + r"))"
+    r"(?P<base>\d+(?:\.\d+)?|[^\W\d_" + SUPERSCRIPTS + r"])"
     r"(?P<exp>\^(?:\{(?P<braced>[+\u2212-]?\d+)\}|\((?P<paren>[+\u2212-]?\d+)\)"
     # an exponent whose thousands are grouped as N10 groups them ("10^250 000 000", #210)
     # with a sign as a bare exponent takes it ("10^-250 000 000")
@@ -793,6 +799,8 @@ def _powers(text: str, plain: str) -> list[Candidate]:
     found: list[tuple[Candidate, int | None]] = []
     for pattern in (_POWER_OF_TEN, _SIGNED_POWER, _TIMES_TEN):
         for match in pattern.finditer(text):
+            if pattern is not _TIMES_TEN and _x_unread_before(text, match.start("base")):
+                continue  # "0x10²": the x is left as printed, so is the power after it
             start, end = match.span("exp")
             words = f" to the power of {exponent_words(match['exp'])}"
             found.append(
@@ -806,6 +814,8 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         words = f" to the power of {exponent_words(match['exp'])}"
         found.append((Candidate(start, end, words, _power_reason(text, match, words)), None))
     for match in _CARET.finditer(plain):
+        if _x_unread_before(text, match.start("base")):
+            continue  # "0x10^3": the x is left as printed, so is the power after it
         start, end = match.span("exp")
         grouped = match["grouped"]
         exponent = (
@@ -859,6 +869,18 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         if base is None
         or not (_joined_before(text, base) or GLUED_MINUS.match(text, max(0, base - 2), base))
     ]
+
+
+def _x_unread_before(text: str, base: int) -> bool:
+    """True if the power's base at `base` is glued after an "x" that follows a number and
+    that the units step leaves as printed: a second run finds "0x10^3" as printed too, while
+    an x it reads ("1x10^3", "1 times 10^3") leaves the base free on both runs (#1826)."""
+    if text[base - 1 : base] not in ("x", "X") or not _NUMBER_BEFORE_X.search(
+        text, max(0, base - 3), base
+    ):
+        return False
+    end = base - 2 if text[base - 2 : base - 1] == " " else base - 1
+    return not x_read_after(text, end, "en")
 
 
 def _after_sign(text: str, base: int) -> bool:

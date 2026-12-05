@@ -7100,3 +7100,51 @@ expected = [
     "The house is our own.5-8 What matters is the street.",
     "Version 1.2.3-4 is out.",
 ]
+
+[[case]]
+id = "numbers-a-power-glued-after-n-times"
+audit = 0
+issue = 1826
+goal = "A power whose number base is glued after 'Nx' is read on the first run where the units step reads that x ('times', or 'by' in a size), as a second run reads it after the x's words (ruling of 5 Dec 2026, #1826): '1x10^3' was read '1 times 10^3' and then '1 times 10 to the power of 3'. Caret, braced, bracketed and raised exponents alike, before a space, a comma, a sentence-end full stop or the end of the text. Where the units step leaves the x as printed ('0x10^3', '-2x10^3', 'ax10^3'), so is the power, on both runs; every other guard of the power rules stays ('5x10^3.5', '5x10^2m')."
+blocks = [
+    { kind = "paragraph", text = "It is 1x10^3 here." },
+    { kind = "paragraph", text = "It is 1x10² here." },
+    { kind = "paragraph", text = "It is 1x10^3, then." },
+    { kind = "paragraph", text = "It is 1x10^3." },
+    { kind = "paragraph", text = "It is 1x10²." },
+    { kind = "paragraph", text = "It is 1x10^3" },
+    { kind = "paragraph", text = "It is 1 x10^3 and 1X10^3 here." },
+    { kind = "paragraph", text = "It is 1.5x10^3 and 2x10⁻³ here." },
+    { kind = "paragraph", text = "It is 1x10^{3} and 1x10^(3) here." },
+    { kind = "paragraph", text = "Use 3x10^-4 M here." },
+    { kind = "paragraph", text = "It is 1x10^3x2 here." },
+    { kind = "paragraph", text = "It is 10²x10^3 here." },
+    { kind = "paragraph", text = "It is 1x10³ m here." },
+    { kind = "paragraph", text = "It is 2 x 10^3 and 2×10^3." },
+    { kind = "paragraph", text = "It is 0x10^3 and 0x10² here." },
+    { kind = "paragraph", text = "It is -2x10^3 here." },
+    { kind = "paragraph", text = "It is ax10^3 here." },
+    { kind = "paragraph", text = "It is 5x10^3.5 here." },
+    { kind = "paragraph", text = "It weighs 5x10^2m." },
+]
+expected = [
+    "It is 1 times 10 to the power of 3 here.",
+    "It is 1 times 10 to the power of 2 here.",
+    "It is 1 times 10 to the power of 3, then.",
+    "It is 1 times 10 to the power of 3.",
+    "It is 1 times 10 to the power of 2.",
+    "It is 1 times 10 to the power of 3",
+    "It is 1 times 10 to the power of 3 and 1 times 10 to the power of 3 here.",
+    "It is 1.5 times 10 to the power of 3 and 2 times 10 to the power of minus 3 here.",
+    "It is 1 times 10 to the power of 3 and 1 times 10 to the power of 3 here.",
+    "Use 3 times 10 to the power of minus 4 M here.",
+    "It is 1 times 10 to the power of 3 times 2 here.",
+    "It is 10 to the power of 2 times 10 to the power of 3 here.",
+    "It is 1 times 10 to the power of 3 metres here.",
+    "It is 2 times 10 to the power of 3 and 2 times 10 to the power of 3.",
+    "It is 0x10^3 and 0x10² here.",
+    "It is -2x10^3 here.",
+    "It is ax10^3 here.",
+    "It is 5 times 10^3.5 here.",
+    "It weighs 5 times 10^2m.",
+]
