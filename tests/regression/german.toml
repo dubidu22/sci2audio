@@ -6234,6 +6234,25 @@ expected = [
 ]
 
 [[case]]
+id = "de-units-no-x-after-the-number-of-a-source"
+audit = 0
+issue = 1884
+goal = "Ein 'x' nach der Nummer einer Quelle, wie der Zitatschritt ein Nummernzitat liest ('Quelle 1', eine Liste oder ein Bereich von Quellen, auch ein gedrucktes 'Quelle 3'), ist kein 'mal', so dass beide Läufe 'Quelle 1 x2' lesen: im ersten Lauf stand die Klammer zwischen Zahl und x (#1884, Entscheidung vom 5. Dez. 2026; die Regel des Einheitenschritts aus #405). Eine Zahl nach der Quellennummer ist eine Größe, ihr 'x' bleibt 'mal'."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "[1] x2" },
+    { kind = "paragraph", text = "Wie in [1, 2] x 2 und [2–6] x2 gezeigt." },
+    { kind = "paragraph", text = "Wie in Quelle 3 x2 gezeigt." },
+    { kind = "paragraph", text = "Wie in [1] 5x schneller." },
+]
+expected = [
+    "Quelle 1 x2",
+    "Wie in Quellen 1 und 2 x 2 und Quellen 2 bis 6 x2 gezeigt.",
+    "Wie in Quelle 3 x2 gezeigt.",
+    "Wie in Quelle 1 5 mal schneller.",
+]
+
+[[case]]
 id = "de-citation-separator-hanging-between-two-removals"
 audit = 0
 issue = 1508

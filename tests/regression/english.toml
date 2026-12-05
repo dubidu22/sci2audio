@@ -7548,6 +7548,28 @@ expected = [
 ]
 
 [[case]]
+id = "units-no-x-after-the-number-of-a-source"
+audit = 0
+issue = 1884
+goal = "An 'x' after the number of a source, as the citations step reads a numeric citation ('reference 1', a list or a range of references, and a printed 'reference 3'), is no 'times', so both runs read 'Reference 1 x2': on the first run the bracket stood between the number and the x (#1884, ruling of 5 Dec 2026; the units step's rule of #405). A number after the source's is a quantity, and its 'x' still reads 'times'."
+blocks = [
+    { kind = "paragraph", text = "[1] x2" },
+    { kind = "paragraph", text = "[1] x2 here." },
+    { kind = "paragraph", text = "As in [1, 2] x2 and [1-3] x 2 here." },
+    { kind = "paragraph", text = "In reference 3 x2 here." },
+    { kind = "paragraph", text = "In reference 3 (Smith, 2019) x 2 here." },
+    { kind = "paragraph", text = "In [1] 5x faster and [1] 5 x 2 here." },
+]
+expected = [
+    "Reference 1 x2",
+    "Reference 1 x2 here.",
+    "As in references 1 and 2 x2 and references 1 to 3 x 2 here.",
+    "In reference 3 x2 here.",
+    "In reference 3 x 2 here.",
+    "In reference 1 5 times faster and reference 1 5 times 2 here.",
+]
+
+[[case]]
 id = "citation-separator-hanging-between-two-removals"
 audit = 0
 issue = 1508
