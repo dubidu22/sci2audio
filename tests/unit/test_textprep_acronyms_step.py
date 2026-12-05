@@ -661,6 +661,53 @@ def test_a_use_right_after_a_number_keeps_the_slant_of_a_letter_chosen_a_variabl
     ("printed", "said"),
     [
         (
+            "We use m Mean Error (MME) here. We saw 3 MME there.",
+            "We use m Mean Error, abbreviated as MME, here. We saw 3 {m} Mean Error there.",
+        ),
+        (
+            "We use {m} Mean Error (MME) here. We saw 3 MME there.",
+            "We use m Mean Error, abbreviated as MME, here. We saw 3 {m} Mean Error there.",
+        ),
+        (
+            "We use m Mean Error (MME) here. We saw 3 MMEs and the MME.",
+            "We use m Mean Error, abbreviated as MME, here. "
+            "We saw 3 {m} Mean Errors and the m Mean Error.",
+        ),
+        (
+            "We use m Mean Error (MME) here. We count per MME there.",
+            "We use m Mean Error, abbreviated as MME, here. We count per {m} Mean Error there.",
+        ),
+        (
+            "We use q Mean Error (QME) here. We saw 3 QME there.",
+            "We use q Mean Error, abbreviated as QME, here. We saw 3 q Mean Error there.",
+        ),
+        (
+            "Here x = 2 {m} Mean Error (MME) holds. We saw 3 MME there.",
+            "Here x equals 2 {m} Mean Error (MME) holds. We saw 3 MME there.",
+        ),
+    ],
+)
+def test_a_use_right_after_a_number_writes_slanted_a_letter_read_plain_at_the_definition(
+    printed: str, said: str
+) -> None:
+    """#1795: a long form whose first word is a letter the definition reads plain, no unit,
+    is said with that letter slanted at a use where the characters step keeps a slanted
+    letter, right after a number or after "per", so a second run, which reads a plain letter
+    there as a unit, reads it the same. A letter that is no unit stays plain, and a long
+    form whose letter is a variable next to its number defines nothing on either run."""
+    printed, said = (text.format(m="\U0001d45a") for text in (printed, said))
+    document = make_document([(BlockKind.PARAGRAPH, printed)])
+    first = run_steps(document, StepContext("en"), strict=True)
+    second = run_steps(
+        rebuilt_from_script(document, first.script()), StepContext("en"), strict=True
+    )
+    assert render(first) == render(second) == [said]
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        (
             "We use \U0001d45a Mean Error (MME) here. The MME fell.",
             "We use m Mean Error, abbreviated as MME, here. The m Mean Error fell.",
         ),
