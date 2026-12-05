@@ -6042,3 +6042,22 @@ expected = [
     "Fußnote 1. hat sie.",
     "Wir nutzten sie.",
 ]
+
+[[case]]
+id = "de-hyphen-range-glued-to-a-word-s-full-stop"
+audit = 0
+issue = 1856
+goal = "A German hyphen range glued to a word's full stop ('Haus.5-8', 'Zimmer.9,11-13') is a superscript citation's shape, as the en dash one is (#1807): the numbers step leaves it as printed on every run, for the citations step to judge. After a full stop and a space, after an abbreviation of the list, or after a word of one or two letters, it is read 'bis' as before (#1856)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Sie wohnen im Haus.5-8 Danach zählt die Straße." },
+    { kind = "paragraph", text = "Kinder teilen Zimmer.9,11-13 Größere Räume helfen." },
+    { kind = "paragraph", text = "Der Tag endete. 5-8 Leute blieben." },
+    { kind = "paragraph", text = "Siehe Abb.5-8 und Nr.5-8 hier." },
+]
+expected = [
+    "Sie wohnen im Haus.5-8 Danach zählt die Straße.",
+    "Kinder teilen Zimmer.9,11-13 Größere Räume helfen.",
+    "Der Tag endete. 5 bis 8 Leute blieben.",
+    "Siehe Abbildung 5 bis 8 und Nummer 5 bis 8 hier.",
+]

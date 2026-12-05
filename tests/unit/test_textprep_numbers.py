@@ -413,6 +413,74 @@ def test_the_whole_chain_reads_a_hyphen_range_after_an_abbreviation_the_same_on_
     assert spoken_text(run_steps(again, StepContext(language), strict=True).script()) == once
 
 
+# #1856: German leaves a hyphen range glued to a word's full stop for the citations step, as
+# the en dash one (#1807), so one citation shape is not read two ways
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "Sie wohnen im Haus.5-8 Danach",
+        "Kinder teilen Zimmer.9,11-13 Größere",
+        "Es war am lautesten.18-21",
+        "Wir zitieren sie.1-3,5-8 Dann",
+        "Wir zitieren sie.1–3,5-8 Dann",  # an en dash and a hyphen in one run
+        "Wir zitieren sie.1-3,5–8 Dann",
+    ],
+)
+def test_a_german_hyphen_range_glued_to_a_word_s_full_stop_is_left_on_every_run(
+    printed: str,
+) -> None:
+    assert read_in(printed, "de") == printed
+    check_text_step(STEP, [make_document([(BlockKind.PARAGRAPH, printed)], "de")])
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # after a full stop and a space it is a range, as before
+        ("Es endete. 5-8 Leute kamen.", "Es endete. 5 bis 8 Leute kamen."),
+        # ... after a listed abbreviation, which the abbreviations step reads with a space
+        ("Siehe Abb.5-8 hier.", "Siehe Abb.5 bis 8 hier."),
+        # ... and after a word of one or two letters: a page or a number
+        ("Siehe Nr.5-8 hier.", "Siehe Nr.5 bis 8 hier."),
+        # ... and a decimal is no citation's shape
+        ("Er stieg von 0,5-0,8 hier.", "Er stieg von 0 Komma 5 bis 0 Komma 8 hier."),
+    ],
+)
+def test_a_german_hyphen_range_after_a_space_an_abbreviation_or_a_short_word_is_read(
+    printed: str, said: str
+) -> None:
+    assert read_in(printed, "de") == said
+    assert read_in(said, "de") == said
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "Im Haus.5 - 8 hier.",  # a spaced hyphen is no German range, glued or not
+        "Im Haus.8-5 hier.",  # a score or a code
+    ],
+)
+def test_a_german_hyphen_after_a_word_s_full_stop_that_was_no_range_stays(printed: str) -> None:
+    assert read_in(printed, "de") == printed
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("Sie wohnen im Haus.5-8 Danach.", "Sie wohnen im Haus.5-8 Danach."),
+        ("Siehe Abb.5-8 hier.", "Siehe Abbildung 5 bis 8 hier."),
+    ],
+)
+def test_the_whole_chain_reads_a_german_hyphen_range_glued_to_a_word_the_same_on_a_second_run(
+    printed: str, said: str
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, printed)], "de")
+    once = spoken_text(run_steps(document, StepContext("de"), strict=True).script())
+    assert once == said
+    again = make_document([(BlockKind.PARAGRAPH, once)], "de")
+    assert spoken_text(run_steps(again, StepContext("de"), strict=True).script()) == once
+
+
 @pytest.mark.parametrize(
     "kind", [BlockKind.FURNITURE, BlockKind.TABLE, BlockKind.FORMULA, BlockKind.FIGURE]
 )
