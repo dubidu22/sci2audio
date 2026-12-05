@@ -18,6 +18,7 @@ import pytest
 from audio_fakes import FakeVoice
 from chooser_helpers import FakeDecider
 from cli_helpers import FakeSource
+from epub_maker import Item, make_epub
 from fastapi.testclient import TestClient
 from output_helpers import refuse_newer_names
 from web_helpers import (  # noqa: F401
@@ -1114,3 +1115,62 @@ def test_a_saved_switch_the_report_was_not_made_with_asks_for_an_update(tmp_path
     page = client.get(f"/documents/{document}").text
     assert data_of(page, "data-saved-ai") == {"ai": False}
     assert data_of(page, "data-shown")["ai"] is True
+
+
+# ---- a declared cover left out (#1397) ------------------------------------------------------
+
+COVER_DROPPED = {
+    "unsupported": (
+        b"<svg/>",
+        "The book's cover picture is not in the audiobook: it is not a JPEG, PNG, GIF or WebP "
+        "picture.",
+        "Das Titelbild des Buchs ist nicht im Hörbuch: Es ist kein JPEG-, PNG-, GIF- oder "
+        "WebP-Bild.",
+    ),
+    "too_large": (
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR" + (20_000).to_bytes(4, "big") * 2,
+        "The book's cover picture is not in the audiobook: it is larger than sci2audio takes "
+        "(20\u00a0MB, 10,000 pixels a side, 25 megapixels).",
+        "Das Titelbild des Buchs ist nicht im Hörbuch: Es ist größer, als sci2audio annimmt "
+        "(20\u00a0MB, 10.000 Pixel je Seite, 25 Megapixel).",
+    ),
+    "damaged": (
+        b"\xff\xd8\xff" + b"junk" * 100,
+        "The book's cover picture is not in the audiobook: it is damaged or could not be used.",
+        "Das Titelbild des Buchs ist nicht im Hörbuch: Es ist beschädigt oder konnte nicht "
+        "verwendet werden.",
+    ),
+}
+
+
+def cover_line(page: str) -> str | None:
+    found = re.findall(r'<p id="job-cover">(.*?)</p>', card(page), re.S)
+    assert len(found) <= 1, found
+    return found[0] if found else None
+
+
+@pytest.mark.parametrize("reason", sorted(COVER_DROPPED))
+def test_the_done_card_says_the_cover_was_left_out(tmp_path: Path, reason: str) -> None:
+    image, english, german = COVER_DROPPED[reason]
+    items = [Item("c", "cover.img", "image/jpeg", "cover-image", image, False)]
+    _app, client = server(tmp_path, FakeVoice())
+    doc = upload(
+        client, make_epub("<p>A short book.</p><p>It has two lines.</p>", items=items), "book.epub"
+    )
+    job = start(client, doc["id"])
+    ended = wait(client, job)
+    assert ended["state"] == "done", ended
+    assert ended["progress"]["cover_dropped"] == reason
+    assert cover_line(client.get(f"/jobs/{job}").text) == english
+    client.cookies.set("sci2audio-language", "de")
+    assert cover_line(client.get(f"/jobs/{job}").text) == german
+
+
+def test_the_done_card_says_nothing_of_a_cover_that_was_not_dropped(tmp_path: Path) -> None:
+    _app, client = server(tmp_path, FakeVoice())
+    doc = upload(client, paper_bytes())
+    job = start(client, doc["id"])
+    ended = wait(client, job)
+    assert ended["state"] == "done", ended
+    assert "cover_dropped" not in ended["progress"]
+    assert cover_line(client.get(f"/jobs/{job}").text) is None

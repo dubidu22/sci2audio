@@ -31,7 +31,8 @@ final read-along file → the job's records.
   `cover.jpg` or `cover.png` and decoded once by ffmpeg before any speech, goes into every
   MP3 and the M4B; a GIF or WebP cover's first frame is converted to `cover.png` then
   (#134). A file without one, or a cover that cannot be read, decoded, converted or
-  written, gives an audiobook without a cover, never a failed job.
+  written, gives an audiobook without a cover, never a failed job; the job's result says
+  why a cover the file declares was left out (`AudioJob.cover_dropped`, #1397).
 """
 
 from __future__ import annotations
@@ -101,6 +102,7 @@ from sci2audio.app.settings import JobSettings, record_form
 from sci2audio.app.voice import VoiceSource
 from sci2audio.core import AudioChunk, BlockKind, Document, Span
 from sci2audio.core.export import to_data
+from sci2audio.extraction import CoverDropped, DropReason
 from sci2audio.extraction.epub import MAX_COVER
 from sci2audio.output import (
     BookInfo,
@@ -246,6 +248,9 @@ class AudioJob:
     document_file: Path
     # what the AI chooser did and spent in this run (#1645); None when the job has it off
     ai: Spending | None = None
+    # why the cover the file declares is not in the audiobook (#1397); None when it is, or
+    # when the file declares none
+    cover_dropped: CoverDropped | None = None
 
 
 # ---- planning (pure) -----------------------------------------------------------------
@@ -352,6 +357,12 @@ def write_cover(source: Path, work: Path) -> Path | None:
     read or written: a missing cover never stops a job. A cover left by an earlier run is
     removed first, so the audiobook never shows the cover of another file.
     """
+    written = _write_cover(source, work)
+    return written if isinstance(written, Path) else None
+
+
+def _write_cover(source: Path, work: Path) -> Path | CoverDropped | None:
+    """`write_cover`, with why a cover the file declares is left out (#1397)."""
     for name in (*COVER_NAMES, *(f"cover{s}" for s in CONVERTED_COVERS), CONVERTING_COVER):
         with contextlib.suppress(OSError):
             (work / name).unlink(missing_ok=True)
@@ -361,14 +372,14 @@ def write_cover(source: Path, work: Path) -> Path | None:
     try:
         cover = find(source)
     except Exception:  # the cover functions give None on any damage; a bug must not stop the job
-        return None
-    if cover is None:
-        return None
+        return CoverDropped(DropReason.DAMAGED)
+    if cover is None or isinstance(cover, CoverDropped):
+        return cover
     target = work / f"cover{cover.suffix}"
     try:
         write_bytes_atomically(target, cover.data, overwrite=True)
     except OSError:
-        return None
+        return CoverDropped(DropReason.DAMAGED)
     return target
 
 
@@ -382,6 +393,18 @@ def usable_cover(cover: Path | None, exe: Path) -> Path | None:
     """
     if cover is None:
         return None
+    used = _usable_cover(cover, exe)
+    return used if isinstance(used, Path) else None
+
+
+def job_cover(source: Path, work: Path, exe: Path) -> Path | CoverDropped | None:
+    """The cover the audio job embeds (`write_cover`, then `usable_cover`), or why the one
+    the file declares is left out (#1397); None for a file without one."""
+    written = _write_cover(source, work)
+    return _usable_cover(written, exe) if isinstance(written, Path) else written
+
+
+def _usable_cover(cover: Path, exe: Path) -> Path | CoverDropped:
     if cover.suffix in CONVERTED_COVERS:
         return _converted_cover(cover, exe)
     try:
@@ -389,13 +412,13 @@ def usable_cover(cover: Path | None, exe: Path) -> Path | None:
     except (FfmpegError, OSError):
         with contextlib.suppress(OSError):
             cover.unlink(missing_ok=True)
-        return None
+        return CoverDropped(DropReason.DAMAGED)
     return cover
 
 
-def _converted_cover(picture: Path, exe: Path) -> Path | None:
-    """`cover.png` made from the GIF or WebP `picture`'s first frame, or None (#134); the
-    picture is removed either way.
+def _converted_cover(picture: Path, exe: Path) -> Path | CoverDropped:
+    """`cover.png` made from the GIF or WebP `picture`'s first frame, or why not (#134,
+    #1397); the picture is removed either way.
 
     Extraction cut the picture to its first frame and checked its pixel size, so ffmpeg
     decodes one frame of at most `MAX_COVER_PIXELS`. The PNG is written under another name
@@ -425,10 +448,10 @@ def _converted_cover(picture: Path, exe: Path) -> Path | None:
         # a PNG can be far larger than the GIF or WebP it came from; covers stay within
         # the byte limit extraction holds them to
         if partial.stat().st_size > MAX_COVER:
-            return None
+            return CoverDropped(DropReason.TOO_LARGE)
         partial.replace(target)
     except (FfmpegError, OSError):
-        return None
+        return CoverDropped(DropReason.DAMAGED)
     finally:
         for left in (picture, partial):
             with contextlib.suppress(OSError):
@@ -750,7 +773,9 @@ def run_audio_job(
             )
         except FfmpegNotFoundError as error:
             raise JobError(str(error)) from error
-        book = replace(book, cover=usable_cover(write_cover(source, work), run.exe))
+        cover = job_cover(source, work, run.exe)
+        dropped = cover if isinstance(cover, CoverDropped) else None
+        book = replace(book, cover=cover if isinstance(cover, Path) else None)
         book_plan = _BookPlan.of(plan, result, book, output_settings, order, max_chars)
         titles = book_plan.titles
         found_files = _check_targets(
@@ -804,6 +829,7 @@ def run_audio_job(
             record=files[0],
             document_file=files[1],
             ai=None if result.choosing is None else result.choosing.spending,
+            cover_dropped=dropped,
         )
 
 
