@@ -816,15 +816,16 @@ _AFFILIATION = re.compile(r" ?([^\W\d_]{2,})")
 _NUMBER_TOKEN = re.compile(r"(?<!\S)[0-9]{1,3}(?!\S)")
 # the word after it, past the white space, or opening the next paragraph
 _CAPITALISED = re.compile(r"\s*([^\W\d_]{2,})")
-# the word before a number that may be the real affiliation number after the list's end
-_LAST_WORD = re.compile(r"[^\W\d_]+\Z")
-# a number before a month is a date's day ("15 February 2022", "26. Mai"), English and German
+# a number before a month and a day or year is a date's day ("15 February 2022", "1 Mar.
+# 2021"); before a month alone it may be an affiliation's ("2 March Institute", #1501)
+_DATE = re.compile(r"\s*([^\W\d_]{2,})\.?,?\s+(?:[0-9]{4}|[0-9]{1,2})(?![0-9])")
+# English and German
 # fmt: off
 _MONTHS = frozenset({
     "January", "February", "March", "April", "May", "June", "July", "August", "September",
     "October", "November", "December", "Januar", "Februar", "März", "Juni", "Juli", "Mai",
     "Oktober", "Dezember", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Sept",
-    "Oct", "Nov", "Dec", "Okt", "Dez",
+    "Oct", "Nov", "Dec", "Okt", "Dez", "Mär",
 })
 # fmt: on
 # the chemical elements whose symbol has two letters: a raised number before one is its mass
@@ -1174,25 +1175,29 @@ def _stands(text: str, end: int, opening: str) -> bool:
 
 def _list_ends(texts: list[str], end: int, numbers: Collection[int]) -> bool:
     """No number of the marks stands as an affiliation's anywhere after the list's last one,
-    which ends at `end` in `texts[0]`, up to the title block's end: at a paragraph's start,
-    or after a comma, a semicolon or a capitalised word, where the real affiliation number
-    stands when a building or house number ("Building 2 Example Street") was taken for it.
-    Then the list is not the one the author line vouches for. A number after a lower-case
-    word ("and 1 Panel") stands in a sentence, and one before a month in a date ("15
-    February 2022"), so neither counts."""
+    which ends at `end` in `texts[0]`, up to the title block's end: before a capitalised
+    word, whatever comes before it, as the real affiliation number does when a building or
+    house number ("Building 2 Example Street") was taken for it, after a full stop, a
+    postcode, a bracket or a lower-case word as much as after a comma (#1501). Then the list
+    may not be the one the author line vouches for, and every number is read. Only a date's
+    day ("2 March 2020") does not count."""
     for position, text in enumerate(texts):
         opening = texts[position + 1] if position + 1 < len(texts) else ""
         for token in _NUMBER_TOKEN.finditer(text, end if position == 0 else 0):
             if int(token[0]) not in numbers:
                 continue
-            word = _word_after(text, token.end(), opening)
-            if word is None or word in _MONTHS:
+            if _word_after(text, token.end(), opening) is None:
                 continue
-            before = text[: token.start()].rstrip()
-            last = _LAST_WORD.search(before)
-            if not before or before[-1] in ",;" or (last is not None and last[0][0].isupper()):
+            if not _a_day(text, token.end(), opening):
                 return False
     return True
+
+
+def _a_day(text: str, end: int, opening: str) -> bool:
+    """The number ending at `end` is a date's day: a month and a day or year follow it, in
+    its paragraph or, when it ends its paragraph, opening the next (`opening`)."""
+    date = _DATE.match(text, end) if text[end:].strip() else _DATE.match(opening)
+    return date is not None and date[1] in _MONTHS
 
 
 class FootnotePlaceStep(TextStep):
