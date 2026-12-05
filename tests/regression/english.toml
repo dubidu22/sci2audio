@@ -7253,3 +7253,21 @@ expected = [
     "Footnote 1. less than 2 held.",
     "We proved it.",
 ]
+
+[[case]]
+id = "an-accent-glued-before-a-removed-link"
+audit = 0
+issue = 1833
+goal = "An accent glued before a link the links step removes, with a letter or a digit glued after the link, is not read and joins no letter, on both runs, as before a removed citation (#1329): 'x¸(see …)Lee' reads 'xLee' as 'x¸(Smith, 2019)Lee' does. A comparison sign glued to a removed link, with or without an accent between, is judged by what follows the link, as a second run finds it: 'x <´see https://… 3' reads 'less than' (#1833)."
+blocks = [
+    { kind = "paragraph", text = "It is x¸(see https://x.org/a)Lee here." },
+    { kind = "paragraph", text = "It is Wert´(see https://x.org/a)e here." },
+    { kind = "paragraph", text = "It holds x <´see https://x.org/a 3 here." },
+    { kind = "paragraph", text = "It holds x <´(see https://x.org/a)3 here." },
+]
+expected = [
+    "It is xLee here.",
+    "It is Werte here.",
+    "It holds x less than 3 here.",
+    "It holds x less than 3 here.",
+]

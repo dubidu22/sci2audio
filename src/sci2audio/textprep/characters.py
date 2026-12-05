@@ -352,6 +352,12 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     char = text[i]
     j = _skip_forward(text, i + 1)
     k = _skip_back(text, i - 1)
+    past = _past_removals(text, j, language) if language is not None else j
+    if past != j and text[past : past + 1].isalnum():
+        # links and citations glued after it go, and a second run finds the accent before
+        # what follows them: joined to a letter there, which this run cannot do across
+        # them, so it is not read (#1329, #1833)
+        return _Run("stray", i, i + 1, "")
     if language is not None and text[j : j + 1].strip() and char == _ACUTE:
         # a link glued after it goes, after which a second run finds what follows the link
         j = _past_link(text, j, language)
@@ -468,6 +474,18 @@ def _past_link(text: str, j: int, language: str) -> int:
                 j = _skip_forward(text, j + 1)
             return j
     return j
+
+
+def _past_removals(text: str, j: int, language: str) -> int:
+    """`j`, or the end of the links and citations removed one after another from there
+    ("(siehe https://…)(Smith, 2019)"), as `_past_link` and `_past_citations` find each."""
+    while True:
+        past = _past_citations(text, j, language)
+        if text[past : past + 1].strip():
+            past = _past_link(text, past, language)
+        if past == j:
+            return j
+        j = past
 
 
 def _past_citations(text: str, j: int, language: str) -> int:

@@ -477,6 +477,39 @@ def test_a_german_tag_with_more_subtags_reads_german() -> None:
 
 
 @pytest.mark.parametrize(
+    ("printed", "language", "said"),
+    [
+        ("Es gilt x <siehe https://x.org/a 3 hier.", "de", "kleiner als"),
+        ("Es gilt x <https://x.org/a 3 hier.", "de", "kleiner als"),
+        ("It holds x <see https://x.org/a 3 here.", "en", "less than"),
+        ("It holds x >https://x.org/a 3 here.", "en", "greater than"),
+        ("It holds x <see https://x.org/a y here.", "en", "less than"),  # "x < y"
+    ],
+)
+def test_a_comparison_sign_glued_to_a_removed_link_is_judged_past_it(
+    printed: str, language: str, said: str
+) -> None:
+    # the links step removes the link, after which a second run finds the sign before what
+    # follows it ("x < 3"), so this run judges it there too (#1833)
+    readings = statistics.find_readings(printed, language)
+    sign = printed[printed.index("x ") + 2]
+    assert [(printed[r.start : r.end].strip(), r.words.strip()) for r in readings] == [(sign, said)]
+
+
+@pytest.mark.parametrize(
+    ("printed", "language"),
+    [
+        ("Es gilt x <siehe https://x.org/a.", "de"),  # "x <." on a second run
+        ("It holds x <see https://x.org/a, here.", "en"),
+    ],
+)
+def test_a_comparison_sign_glued_to_a_removed_link_before_no_operand_is_left(
+    printed: str, language: str
+) -> None:
+    assert statistics.find_readings(printed, language) == []
+
+
+@pytest.mark.parametrize(
     ("printed", "said"),
     [
         # a sign left as printed does not end the reading of the block: each later one is read

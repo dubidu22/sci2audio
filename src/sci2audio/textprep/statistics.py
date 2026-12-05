@@ -64,10 +64,12 @@ from sci2audio.textprep.readings import (
     BlockView,
     Reading,
     SecondRun,
+    Unread,
     Words,
     ending_at,
     readings_of,
     second_run,
+    unread_in,
 )
 from sci2audio.textprep.statistics_de import (
     ARROWS_DE,
@@ -476,6 +478,7 @@ def _operators(
     read_end = -1  # where the last sign read as words ended: it is a word for the next sign
     named_end = -1  # where the last arrow named in prose ended
     derived_end = -1  # where the last arrow read as a derivation step ended
+    links: dict[int, int] | None = None  # the links step's removals, by start, when needed
     for match in _SIGN.finditer(plain):
         op = match.group()
         start, end = match.span()
@@ -562,7 +565,14 @@ def _operators(
         # number is no arrow: a second run sees "A=minus 3" and reads "equals" there, so the
         # first does too (#1010)
         minus_read = op == "=" and language == "en" and bool(_MINUS_READ.match(plain, end))
-        if not (_OPERAND.match(plain, right_start) or minus_read):
+        # a link glued after the sign goes, after which a second run finds the sign before
+        # what follows the link ("x <siehe https://x.org 3" as "x < 3", #1833)
+        if links is None and after.strip():
+            links = dict(unread_in(Unread.LINKS, plain, language))
+        past = links.get(end, end) if links else end
+        if past != end:
+            after = plain[past] if past < len(plain) else ""
+        if not (_OPERAND.match(plain, _SPACE.match(plain, past).end()) or minus_read):  # type: ignore[union-attr]
             continue
         if op in "<>=" and (
             (before in ARROW_JOINS and not LEFT_ARROW_TAIL.search(plain, max(0, start - 16), start))
@@ -585,7 +595,7 @@ def _operators(
         if op in "<>" and not (
             after.isspace()
             or after in _SIGNS + _UNIT_SIGNS + _BRACKETS
-            or _starts_number(plain, end)
+            or _starts_number(plain, past)
         ):
             continue  # "a<b" or "<i>": not a comparison anyone reads aloud
         if op in "<>" and _angle_pair(plain, start, op):

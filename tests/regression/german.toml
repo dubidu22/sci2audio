@@ -6109,3 +6109,30 @@ expected = [
     "Der Tag endete. 5 bis 8 Leute blieben.",
     "Siehe Abbildung 5 bis 8 und Nummer 5 bis 8 hier.",
 ]
+
+[[case]]
+id = "de-accent-glued-before-a-removed-link"
+audit = 0
+issue = 1833
+goal = "An accent glued before a link the links step removes, with a letter or a digit glued after the link, is not read and joins no letter, on both runs, as before a removed citation (#1329): 'x¸(siehe …)Lee' reads 'xLee' as 'x¸(Smith, 2019)Lee' does. A comparison sign glued to a removed link, with or without an accent between, is judged by what follows the link, as a second run finds it: 'x <´siehe https://… 3' reads 'kleiner als' (#1833)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es ist x¸(siehe https://x.org/a)Lee." },
+    { kind = "paragraph", text = "Es ist x¸(Smith, 2019)Lee." },
+    { kind = "paragraph", text = "Es ist Wert´(siehe https://x.org/a)e hier." },
+    { kind = "paragraph", text = "Es gilt x <´siehe https://x.org/a 3 hier." },
+    { kind = "paragraph", text = "Es gilt x <siehe https://x.org/a 3 hier." },
+    { kind = "paragraph", text = "Es gilt x <´(siehe https://x.org/a)3 hier." },
+    { kind = "paragraph", text = "Es gilt x <siehe https://x.org/a." },
+    { kind = "paragraph", text = "Es ist x¸ https://x.org/a Lee." },
+]
+expected = [
+    "Es ist xLee.",
+    "Es ist xLee.",
+    "Es ist Werte hier.",
+    "Es gilt x kleiner als 3 hier.",
+    "Es gilt x kleiner als 3 hier.",
+    "Es gilt x kleiner als 3 hier.",
+    "Es gilt x <.",
+    "Es ist x¸ Lee.",
+]
