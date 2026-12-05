@@ -729,13 +729,16 @@ class Removed:
     after a removed citation ("20 [12] km/h", "20 (Smith, 2019) km/h", #1710), an "x" read
     "times" (#1716), and the sign, unit or plural that makes a four-digit number a count
     ("1234 [12] = 5" is "1,234 equals 5", #1735). The units step reads a unit after a citation
-    that stays, a source's number, as printed (`_numbers_a_source`, #405)."""
+    that stays, a source's number, as printed (`_numbers_a_source`, #405). Without
+    `citations` only the links step's removals count: for a step the citation guess asks,
+    which may not ask the guess in turn (the statistics step, #1853)."""
 
-    def __init__(self, text: str, language: str) -> None:
+    def __init__(self, text: str, language: str, *, citations: bool = True) -> None:
         self._text = text
         self._language = language
         self._links: dict[int, int] | None = None
-        self._citations: tuple[tuple[int, int], ...] | None = None
+        # no citation is removed where the guess is not asked
+        self._citations: tuple[tuple[int, int], ...] | None = None if citations else ()
         self._left: dict[int, tuple[int, str]] = {}
 
     def past(self, end: int) -> tuple[int, bool]:

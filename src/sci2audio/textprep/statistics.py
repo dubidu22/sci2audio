@@ -63,6 +63,7 @@ from sci2audio.textprep.readings import (
     BEFORE_CITATIONS,
     BlockView,
     Reading,
+    Removed,
     SecondRun,
     Unread,
     Words,
@@ -240,7 +241,12 @@ class StatisticsStep(TextStep):
 
     def find(self, document: Document, context: StepContext) -> list[Edit]:
         run = second_run(self.id, document, context)
-        find = partial(_found, language=context.language, derivation=names_derivation(run))
+        find = partial(
+            _found,
+            language=context.language,
+            derivation=names_derivation(run),
+            links=Category.LINKS not in context.switched_off,
+        )
         edits = []
         # an accent dropped after a unit or a power read as words ("5 m\u00b8 = 3" as "5
         # metres = 3") is gone on a second run, so it hides no sign on the first (#1333)
@@ -326,20 +332,24 @@ def _found(
     language: str,
     derivation: bool = False,
     abbreviations: tuple[Reading, ...] | None = None,
+    links: bool = True,
 ) -> list[Candidate]:
     """The step's edits for one block's text; with `derivation`, in a document that names a
     derivation (`names_derivation`), and with `abbreviations`, the abbreviations read in the
-    text where they are not those found in it (`_abbreviations_read`). Readings asked of the
-    step (`find_readings`) know no document and read every arrow as one of logic."""
+    text where they are not those found in it (`_abbreviations_read`); without `links`, in a
+    job that keeps its links, no sign is judged past a link after its white space
+    (`_seen_after_sign`). Readings asked of the step (`find_readings`) know no document and
+    read every arrow as one of logic."""
     if _is_german(language):
-        return _german(text, DERIVES_DE if derivation else None, abbreviations)
-    return _english(text, DERIVES if derivation else None, abbreviations)
+        return _german(text, DERIVES_DE if derivation else None, abbreviations, links)
+    return _english(text, DERIVES if derivation else None, abbreviations, links)
 
 
 def _german(
     text: str,
     derives: Mapping[str, str] | None = None,
     abbreviations: tuple[Reading, ...] | None = None,
+    links: bool = True,
 ) -> list[Candidate]:
     """The German statistics edits (statistics_de.py, #130) for one block's text."""
     plain = fold(text)
@@ -355,6 +365,7 @@ def _german(
                 language="de",
                 derives=derives,
                 abbreviations=abbreviations,
+                links=links,
             ),
         ]
     )
@@ -364,6 +375,7 @@ def _english(
     text: str,
     derives: Mapping[str, str] | None = None,
     abbreviations: tuple[Reading, ...] | None = None,
+    links: bool = True,
 ) -> list[Candidate]:
     """The statistics edits for one block's text, without overlap, in text order."""
     plain = fold(text)
@@ -373,7 +385,7 @@ def _english(
             *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
             *_confidence_intervals(text, plain),
             *odds_ratios(plain, _ODDS_RATIO_WORDS),
-            *_operators(text, plain, derives=derives, abbreviations=abbreviations),
+            *_operators(text, plain, derives=derives, abbreviations=abbreviations, links=links),
         ]
     )
 
@@ -462,6 +474,7 @@ def _operators(
     language: str = "en",
     derives: Mapping[str, str] | None = None,
     abbreviations: tuple[Reading, ...] | None = None,
+    links: bool = True,
 ) -> list[Candidate]:
     """The comparison signs and the arrows of logic (S6) read as words. With `word_stop`
     (German), "=" needs nothing on its left: after "Jh.=1" (#130), a footnote's "=1" (#212)
@@ -470,7 +483,8 @@ def _operators(
     stop ends an operand, as its words do on a second run ("e.g.=1", "Jh.⇒1", #924, #972).
     With `derives`, in a document that names a derivation, "⇒" and the starred "∗⇒"
     between symbol strings read those words (#845). `abbreviations` are the abbreviations
-    read in the text where they are not those found in it (`_abbreviations_read`)."""
+    read in the text where they are not those found in it (`_abbreviations_read`). Without
+    `links` no link after a sign's white space is looked past (`_seen_after_sign`)."""
     found = []
     tags = [m.span() for m in _TAG.finditer(plain)]  # in text order, never overlapping
     tag_starts = [a for a, _ in tags]
@@ -478,7 +492,10 @@ def _operators(
     read_end = -1  # where the last sign read as words ended: it is a word for the next sign
     named_end = -1  # where the last arrow named in prose ended
     derived_end = -1  # where the last arrow read as a derivation step ended
-    links: dict[int, int] | None = None  # the links step's removals, by start, when needed
+    # the citation guess asks this step's readings, so only the links step's removals are
+    # looked past here; a join word a citation takes along is `_join_word_goes`'s
+    removed = Removed(plain, language, citations=False) if links else None
+    links_at: dict[int, int] | None = None  # the links step's removals, by start, when needed
     for match in _SIGN.finditer(plain):
         op = match.group()
         start, end = match.span()
@@ -486,9 +503,11 @@ def _operators(
         if inside >= 0 and start < tags[inside][1]:
             continue  # "<i>", "</sup>": markup left in the text, not a comparison
         before = plain[start - 1] if start and start != read_end else ""
-        after = plain[end] if end < len(plain) else ""
         left = _left_end(plain, start)
-        right_start = _SPACE.match(plain, end).end()  # type: ignore[union-attr]
+        seen = _seen_after_sign(plain, end, removed)
+        cut = seen is not plain or _join_word_goes(plain, end, removed)
+        after = seen[end] if end < len(seen) else ""
+        right_start = _SPACE.match(seen, end).end()  # type: ignore[union-attr]
         if match["arrow"]:
             if in_ascii_run(plain, start, op):
                 continue  # "==>", ">=>": no arrow of logic
@@ -501,7 +520,7 @@ def _operators(
                 left = _left_end(plain, start)
             # a negated operand too: "A ⇒ ¬B", but a negation sign with nothing to negate is
             # no operand ("A ⇒ ¬.", #853)
-            if not _OPERAND.match(plain, _past_negations(plain, right_start, language)):
+            if not _OPERAND.match(seen, _past_negations(seen, right_start, language)):
                 continue
             # an abbreviation read as words ends an operand: a second run sees its words
             read_abbreviation = (
@@ -514,7 +533,7 @@ def _operators(
             ):
                 continue  # a list bullet, an arrow at a line start: no sentence word
             if left != read_end and _named_in_prose(
-                plain,
+                seen,
                 left,
                 right_start,
                 said_before=None if read_abbreviation is None else read_abbreviation[1],
@@ -530,7 +549,7 @@ def _operators(
                 derives is not None
                 and arrow == "⇒"
                 and _derivation_step(
-                    plain,
+                    seen,
                     left,
                     start,
                     right_start,
@@ -550,7 +569,8 @@ def _operators(
                 derived_end = end
             elif starred:
                 continue  # "the relation ∗⇒ holds", "let ∗⇒ be": as printed, as in any document
-            span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop)
+            span = _span(plain, left, start, end, right_start, taken, word_stop, cut)
+            span_start, span_end = span
             taken, read_end = span_end, end
             found.append(
                 Candidate(
@@ -564,20 +584,20 @@ def _operators(
         # an English "=" glued before a minus sign the numbers step reads apart from its
         # number is no arrow: a second run sees "A=minus 3" and reads "equals" there, so the
         # first does too (#1010)
-        minus_read = op == "=" and language == "en" and bool(_MINUS_READ.match(plain, end))
+        minus_read = op == "=" and language == "en" and bool(_MINUS_READ.match(seen, end))
         # a link glued after the sign goes, after which a second run finds the sign before
         # what follows the link ("x <siehe https://x.org 3" as "x < 3", #1833)
-        if links is None and after.strip():
-            links = dict(unread_in(Unread.LINKS, plain, language))
-        past = links.get(end, end) if links else end
+        if links_at is None and not cut and after.strip():
+            links_at = dict(unread_in(Unread.LINKS, plain, language))
+        past = links_at.get(end, end) if links_at and not cut else end
         if past != end:
             after = plain[past] if past < len(plain) else ""
-        if not (_OPERAND.match(plain, _SPACE.match(plain, past).end()) or minus_read):  # type: ignore[union-attr]
+        if not (_OPERAND.match(seen, _SPACE.match(seen, past).end()) or minus_read):  # type: ignore[union-attr]
             continue
         if op in "<>=" and (
             (before in ARROW_JOINS and not LEFT_ARROW_TAIL.search(plain, max(0, start - 16), start))
             or (after and after in "<>=")
-            or (_arrow_after(plain, end) and not minus_read)
+            or (_arrow_after(seen, end) and not minus_read)
         ):
             continue
         # German (`word_stop`) reads "=" whatever comes before it: what comes before can be
@@ -595,12 +615,12 @@ def _operators(
         if op in "<>" and not (
             after.isspace()
             or after in _SIGNS + _UNIT_SIGNS + _BRACKETS
-            or _starts_number(plain, past)
+            or _starts_number(seen, past)
         ):
             continue  # "a<b" or "<i>": not a comparison anyone reads aloud
         if op in "<>" and _angle_pair(plain, start, op):
             continue  # "<(1, 2)>", "Array<[string, number]>": angle brackets, no comparison
-        span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop)
+        span_start, span_end = _span(plain, left, start, end, right_start, taken, word_stop, cut)
         taken, read_end = span_end, end
         words = said[op]
         found.append(
@@ -640,24 +660,71 @@ def _angle_pair(plain: str, at: int, sign: str) -> bool:
     return False
 
 
+# a join word after the white space after a sign (`citations._joins_apart`, its English
+# join words)
+_JOIN_WORD = re.compile(r"\s+(?:and|or|nor|&)(?!\w)", re.IGNORECASE)
+
+
+def _join_word_goes(plain: str, end: int, removed: Removed | None) -> bool:
+    """True if a join word stands after the white space after the sign ending at `end`, and
+    a bracket or a link the links step removes after it: the citations step removes a
+    citation between two join words with the white space and the join word before it, and
+    so the join word before a link there (#628), so "x = and (Smith, 2019) and y" and "x =
+    and https://x.org (Lee, 2019) and y" are "x = and y" on a second run (#1853). A second
+    run finds a join word after the sign either way, so the sign is judged as printed; only
+    its reading keeps clear of that white space. Where the bracket holds no citation that
+    goes, the white space stays all the same."""
+    join = _JOIN_WORD.match(plain, end)
+    if join is None:
+        return False
+    at = _SPACE.match(plain, join.end()).end()  # type: ignore[union-attr]
+    if at < len(plain) and plain[at] in _BRACKETS:
+        return True
+    return removed is not None and removed.left(join.end())[0] != join.end()
+
+
 def _span(
-    plain: str, left: int, start: int, end: int, right_start: int, taken: int, word_stop: bool
+    plain: str,
+    left: int,
+    start: int,
+    end: int,
+    right_start: int,
+    taken: int,
+    word_stop: bool,
+    cut: bool = False,
 ) -> tuple[int, int]:
     """The span a sign's reading replaces: the sign and the white space around it. With
     `word_stop` (German) the white space next to the sign stays where it is: the step that
     removes a link, a citation or a sentence beside it may take that space along, and the
     sign's reading must not be set aside for it (#101). In English the white space before a
     bracket after the sign stays too, as the citations step takes it along with a citation
-    it removes there ("3x > (Smith, 2019) 2x", #1233)."""
+    it removes there ("3x > (Smith, 2019) 2x", #1233), and so does the white space a removal
+    right after the sign takes along with the words before its citation or link (`cut`,
+    `_join_word_goes`, `_seen_after_sign`, #1853)."""
     span_start, span_end = max(left, taken), right_start
     if word_stop:
         if left < start:
             span_start = max(start, taken)
         if right_start > end:
             span_end = end
-    elif plain[right_start : right_start + 1] in _BRACKETS:
+    elif cut or plain[right_start : right_start + 1] in _BRACKETS:
         span_end = end
     return span_start, span_end
+
+
+def _seen_after_sign(plain: str, end: int, removed: Removed | None) -> str:
+    """`plain` as a second run sees it after the sign ending at `end` where the links step
+    removes a link after the white space after the sign together with that white space and
+    the words before the link ("x = https://x.org y" is "x = y", "x = and https://x.org and
+    y" is "x = and y", #1853), or `plain` itself. A bracket right after the white space is
+    judged as printed (#1233), and a link glued to the sign as `_operators` finds it
+    (#1833)."""
+    if removed is None or not plain[end : end + 1].isspace():
+        return plain
+    at = _SPACE.match(plain, end).end()  # type: ignore[union-attr]
+    if at < len(plain) and plain[at] in _BRACKETS:
+        return plain
+    return removed.seen_after(end)
 
 
 def _one_arrow(glyphs: str) -> str:
