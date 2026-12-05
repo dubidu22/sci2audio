@@ -25,6 +25,7 @@ from sci2audio.textprep import (
     statistics,
     units,
 )
+from sci2audio.textprep.citations import WORDS as CITATION_WORDS
 from sci2audio.textprep.readings import readings_of
 from sci2audio.textprep.statistics import MAX_JOINED_INTERVALS
 
@@ -516,6 +517,23 @@ def test_a_sign_before_a_join_word_and_a_bracket_keeps_clear_of_the_white_space(
     printed = "x = and (Smith, 2019) and y"
     [reading] = statistics.find_readings(printed, "en")
     assert (reading.start, reading.end) == (1, 3)
+
+
+@pytest.mark.parametrize(
+    ("language", "word"),
+    [
+        (language, re.sub(r"\\(.)", r"\1", word))
+        for language in sorted(STEP.languages)
+        for word in CITATION_WORDS[language].join_words.split("|")
+    ],
+)
+def test_the_join_words_a_citation_takes_along_are_the_citations_steps_own(
+    language: str, word: str
+) -> None:
+    # read from the citations step's table, not a copy that could drift from it (#1874)
+    printed = f"x = {word} (Smith, 2019) {word} y"
+    assert statistics._join_word_goes(printed, 3, None, language)
+    assert not statistics._join_word_goes("x = but (Smith, 2019) but y", 3, None, language)
 
 
 @pytest.mark.parametrize(
