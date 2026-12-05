@@ -4221,7 +4221,7 @@ expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2", "Example St
 id = "affiliation-numbers-not-a-number-in-a-title-block-sentence"
 audit = 0
 issue = 431
-goal = "A number in a title-block sentence is read, after the affiliations and right after the author line alike."
+goal = "A number in a title-block sentence is read, after the affiliations and right after the author line alike; one of the marks' numbers before a capitalised word there ('and 1 Panel') reads the list as printed too (#1501)."
 blocks = [
     { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
     { kind = "paragraph", text = "1 Example University 2 Example Institute" },
@@ -4229,7 +4229,114 @@ blocks = [
     { kind = "paragraph", runs = ["Bo Kim", { sup = "1" }] },
     { kind = "paragraph", text = "1 participant listened." },
 ]
-expected = ["Jane Roe, Ann Lee", "Example University Example Institute", "We asked 2 participants and 1 Panel.", "Bo Kim", "1 participant listened."]
+expected = ["Jane Roe, Ann Lee", "1 Example University 2 Example Institute", "We asked 2 participants and 1 Panel.", "Bo Kim", "1 participant listened."]
+
+# After the list, any later number of the marks standing before a capitalised word cancels
+# the list, whatever comes before it, so every number is read as printed; only a date's day
+# before a month and a day or year ("2 March 2020") does not (#1501).
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-full-stop"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a full stop, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street, Example City. 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street, Example City. 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-postcode"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a postcode, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street, Stanford, CA 94305 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street, Stanford, CA 94305 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-bracket"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a closing bracket, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street (Example State) 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street (Example State) 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-dash"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a dash, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street – 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street – 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-colon"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a colon, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street" },
+    { kind = "paragraph", text = "Also at: 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street", "Also at: 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-after-a-lower-case-word"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number after a lower-case word, leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street, city centre 2 Other Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street, city centre 2 Other Institute"]
+
+[[case]]
+id = "affiliation-numbers-the-real-number-before-a-month-like-word"
+audit = 0
+issue = 1501
+goal = "A building number that would complete the list, with the real affiliation number before a month's name that opens no date ('2 March Institute'), leaves every number read as printed."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University, Building 2 Example Street" },
+    { kind = "paragraph", text = "2 March Institute" },
+]
+expected = ["Jane Roe, Ann Lee", "1 Example University, Building 2 Example Street", "2 March Institute"]
+
+[[case]]
+id = "affiliation-numbers-a-date-after-the-list"
+audit = 0
+issue = 1501
+goal = "A date whose day is one of the marks' numbers ('2 March 2020', '1 Mar. 2021') after the list leaves the list unread: a day before a month and a day or year is no affiliation number."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University 2 Example Institute" },
+    { kind = "paragraph", text = "Received 2 March 2020; accepted 1 Mar. 2021" },
+]
+expected = ["Jane Roe, Ann Lee", "Example University Example Institute", "Received 2 March 2020; accepted 1 Mar. 2021"]
+
+[[case]]
+id = "affiliation-numbers-a-title-block-sentence-whose-numbers-stand-before-lower-case-words"
+audit = 0
+issue = 1501
+goal = "A title-block sentence whose marks' numbers stand before lower-case words is read as printed and leaves the list unread."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, ", Ann Lee", { sup = "2" }] },
+    { kind = "paragraph", text = "1 Example University 2 Example Institute" },
+    { kind = "paragraph", text = "We asked 2 participants and 1 panel." },
+]
+expected = ["Jane Roe, Ann Lee", "Example University Example Institute", "We asked 2 participants and 1 panel."]
 
 # Figure and table notices name the figure by its caption label as the caption reads it, on
 # both runs (#374, D-707): a range, a fraction, a power or a multiplier in the label is read
@@ -7388,13 +7495,15 @@ expected = [
 id = "line-end-hyphen-the-american-patterns-allow-no-break-for-is-kept"
 audit = 0
 issue = 1870
-goal = "In a document set with TeX's American hyphenation patterns (its own spelling joins split words where the patterns allow a break), a hyphen at a line end that no earlier rule decides is kept where the patterns allow no break in the joined word: 'burn-' and 'in' is 'burn-in', 'wo-' and 'men' is 'wo-men', still a count after a number, 'follow-' and 'up' is 'follow-up' (ADR 0003, #1336, #1870)."
+goal = "In a document set with TeX's American hyphenation patterns (its own spelling joins split words where the patterns allow a break), a hyphen at a line end that no earlier rule decides is kept where the patterns allow no break in the joined word: 'burn-' and 'in' is 'burn-in', 'wo-' and 'men' is 'wo-men', still a count after a number, 'follow-' and 'up' is 'follow-up' (ADR 0003, #1336, #1870). The document shows this with at least 20 such joins, 95 in 100 of them on a break of the patterns (#1888)."
 blocks = [
     { kind = "paragraph", text = "The information, language, different research and understanding: infor-\nmation, lan-\nguage, dif-\nferent, re-\nsearch, un-\nderstanding." },
+    { kind = "paragraph", text = "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis, frequency and calculation: com-\nputer, sys-\ntem, contri-\nbution, exam-\nple, impor-\ntant, sig-\nnificant, partic-\nular, distri-\nbution, exper-\niment, represen-\ntation, struc-\nture, perfor-\nmance, analy-\nsis, fre-\nquency and calcu-\nlation." },
     { kind = "paragraph", text = "After a burn-\nin period, 1234 wo-\nmen and a follow-\nup study came." },
 ]
 expected = [
     "The information, language, different research and understanding: information, language, different, research, understanding.",
+    "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis, frequency and calculation: computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis, frequency and calculation.",
     "After a burn-in period, 1,234 wo-men and a follow-up study came.",
 ]
 
@@ -7474,3 +7583,19 @@ blocks = [
     { kind = "paragraph", text = "(Fig. 2; (Smith, 2019); Scott 2020)" },
 ]
 expected = ["(ibid.)", "(Figure 2)"]
+
+[[case]]
+id = "line-end-hyphen-a-document-with-19-joins-its-spelling-settles-takes-no-veto"
+audit = 0
+issue = 1888
+goal = "TeX's American patterns keep a hyphen only in a document with at least 20 joins its own spelling settles: with 19, all on a break of the patterns, 'burn-' and 'in' is joined as before, so a short document hyphenated by other software rarely switches the veto on by chance (ADR 0003, #1870, #1888)."
+blocks = [
+    { kind = "paragraph", text = "The information, language, different research and understanding: infor-\nmation, lan-\nguage, dif-\nferent, re-\nsearch, un-\nderstanding." },
+    { kind = "paragraph", text = "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency: com-\nputer, sys-\ntem, contri-\nbution, exam-\nple, impor-\ntant, sig-\nnificant, partic-\nular, distri-\nbution, exper-\niment, represen-\ntation, struc-\nture, perfor-\nmance, analy-\nsis and fre-\nquency." },
+    { kind = "paragraph", text = "After a burn-\nin period came." },
+]
+expected = [
+    "The information, language, different research and understanding: information, language, different, research, understanding.",
+    "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency: computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency.",
+    "After a burnin period came.",
+]
