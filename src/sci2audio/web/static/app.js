@@ -2260,6 +2260,54 @@ function updatesSwitch() {
   box.disabled = false;
 }
 
+// The AI chooser's key (#1689): the server stores it in the system keychain and answers
+// where the key is, never the key. The field is emptied once the key is stored. Returns
+// what shows the server's answer, so the switch can show the field when it is turned on.
+function aiKey() {
+  const form = document.getElementById("ai-key");
+  const field = document.getElementById("settings-ai-key");
+  const store = document.getElementById("ai-key-store");
+  const remove = document.getElementById("ai-key-remove");
+  const status = document.getElementById("ai-status");
+  if (!form || !field || !store || !remove || !status) return () => {};
+  function show(view) {
+    form.hidden = !view.shown;
+    status.textContent = view.status;
+    remove.hidden = !view.stored;
+    field.disabled = !view.usable;
+    store.disabled = !view.usable;
+    remove.disabled = false;
+  }
+  async function change(options, said) {
+    store.disabled = true;
+    remove.disabled = true;
+    try {
+      show(await send(form.dataset.api, options));
+      field.value = "";
+      say(said, true);
+    } catch (error) {
+      // the typed key stays in the field, to be put right
+      say(explain(error), true);
+      store.disabled = field.disabled;
+      remove.disabled = false;
+    }
+  }
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!field.value.trim()) {
+      field.focus();
+      return;
+    }
+    change(json("POST", { key: field.value }), tr("js.ai_key_stored"));
+  });
+  remove.addEventListener("click", () => change({ method: "DELETE" }, tr("js.ai_key_removed")));
+  const usable = form.dataset.usable === "yes";
+  field.disabled = !usable;
+  store.disabled = !usable;
+  remove.disabled = false;
+  return async () => show(await send(form.dataset.api));
+}
+
 // The AI chooser's switch and model (#1659): two saved settings, written with every other
 // saved setting as it is now. The page sends nothing to a model, and neither does this.
 function aiSwitch() {
@@ -2269,6 +2317,7 @@ function aiSwitch() {
   const model = document.getElementById("settings-ai-model");
   // the privacy page's heading has the form's id, and this runs on every page
   if (!box || !model) return;
+  const keyShown = aiKey();
   form.addEventListener("submit", (event) => event.preventDefault());
   async function save(said) {
     box.disabled = true;
@@ -2277,6 +2326,8 @@ function aiSwitch() {
       const saved = (await send(form.dataset.api)).settings;
       await send(form.dataset.api, json("PUT", { ...saved, ai: box.checked, ai_model: model.value }));
       say(said(), true);
+      // with the switch on the key's field shows; off, the status is the environment's
+      await keyShown().catch(() => {});
     } catch (error) {
       // show what is saved, not what was clicked
       const now = await send(form.dataset.api).then((got) => got.settings, () => null);

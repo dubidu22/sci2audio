@@ -68,6 +68,10 @@ _Avoid_: AI step, ai-chooser, checker, rewriter
 What answers the chooser's questions, behind a small interface: the Claude client in the program, a fake in every test (#1645).
 _Avoid_: model, client, LLM
 
+**Key store**:
+Where the API key a person gives in Settings is kept: the operating system's keychain, behind a small interface in `app`; the decider takes the key from `ANTHROPIC_API_KEY` first and from the key store second, and only while the chooser is on (#1689).
+_Avoid_: credentials file, secret, password store
+
 **Stored answer**:
 A decider's answer to one doubt, kept in the document's work folder under a key of the model, the sentences sent, the question and the options, and replayed so that a later run reads the same without a request (#1645).
 _Avoid_: cache, memo, saved choice

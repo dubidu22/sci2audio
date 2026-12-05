@@ -7,7 +7,7 @@
 - The server gets the fake voice, a fake voice download and a small download plan, so no
   test needs the 355 MB of voice files or the network; ffmpeg is real (a few seconds).
 - The AI chooser gets a fake decider that answers without a request (#1659): no test reads a
-  key of this computer or reaches a model.
+  key of this computer or reaches a model; the key store is one in memory (#1689).
 - The page may only talk to this server: every other request is aborted and fails the
   test, and the Python side runs under `no_network`.
 - `SCI2AUDIO_CHROMIUM` names a Chromium to launch instead of Playwright's own (a machine
@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "unit"))
 import uvicorn
 from audio_fakes import FakeVoice
 from axe_playwright_python.sync_playwright import Axe
-from chooser_helpers import FakeDecider
+from chooser_helpers import FakeDecider, MemoryKeys
 from cli_helpers import FakeSource
 from playwright.sync_api import Page, Route, expect
 from web_helpers import make_config, offline  # noqa: F401 - fixture
@@ -122,6 +122,8 @@ class Live:
     outside: list[str] = field(default_factory=list)  # requests the page tried elsewhere
     # the AI chooser's fake decider source (#1659): `ai.made` are the models asked for
     ai: FakeSource = field(default_factory=lambda: FakeSource(FakeDecider("b")))
+    # the key store in memory that stands for the system keychain (#1689)
+    keys: MemoryKeys = field(default_factory=MemoryKeys)
 
     @property
     def ai_calls(self) -> list[Any]:
@@ -149,11 +151,16 @@ def serve(
     `changes` go into its configuration (the app without a window: `launched_as`, #215).
     `ai` is the AI chooser's decider source, a fake that answers every question (#1659)."""
     chooser = ai or FakeSource(FakeDecider("b"))
+    keys = MemoryKeys()
     sock = bind()
     port = sock.getsockname()[1]
     config = make_config(tmp_path, port=port, **changes)
     app = create_app(
-        config, fetch=fetch, voice=lambda models_dir: voice.source(), decider=chooser.source()
+        config,
+        fetch=fetch,
+        voice=lambda models_dir: voice.source(),
+        decider=chooser.source(),
+        keys=keys,
     )
     server = uvicorn.Server(uvicorn_config(app))
     thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
@@ -164,7 +171,9 @@ def serve(
         time.sleep(0.01)
     state = app.state.sci2audio
     try:
-        yield Live(config.origin, config.start_url, config, state, voice, fetch, ai=chooser)
+        yield Live(
+            config.origin, config.start_url, config, state, voice, fetch, ai=chooser, keys=keys
+        )
     finally:
         state.stopping.set()
         state.board.shutdown(5)

@@ -61,8 +61,11 @@ window = [
 ]
 # The AI chooser's client (#1645, ADR 0002): only `app/claude.py` imports it, and only once a
 # person has turned the chooser on; without it the rules decide every reading as before.
+# keyring reaches the system keychain that holds a key stored in Settings (#1689); only
+# `app/keystore.py` imports it, under the same condition.
 ai = [
     "anthropic>=1,<2",
+    "keyring>=25.7,<26",
 ]
 
 [project.scripts]
@@ -73,7 +76,7 @@ sci2audio-app = "sci2audio.web.window:main"
 
 [dependency-groups]
 dev = [
-    # the `ai` extra's requirement again, so pyright and the tests see the client library
+    # the `ai` extra's requirements again, so pyright and the tests see the client library
     "anthropic>=1,<2",
     "axe-playwright-python>=0.1.8,<1",
     "deptry>=0.25",
@@ -81,6 +84,7 @@ dev = [
     "httpx>=0.28.1,<1",
     "hypothesis>=6.170.15",
     "import-linter>=2.16",
+    "keyring>=25.7,<26",
     "mutmut>=3.8.1",
     "pip-audit>=2.10.1",
     "pip-licenses>=5.5",

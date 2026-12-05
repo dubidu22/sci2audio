@@ -24,6 +24,7 @@ from typing import Any, ClassVar
 import pytest
 
 import sci2audio
+from sci2audio.app.keystore import backend_of
 from sci2audio.web.startpage import StartPage
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -365,6 +366,14 @@ def frozen(folder: Path, system: str, *, imageio: bool = False, ai: bool = True)
     return folder
 
 
+@pytest.fixture(autouse=True)
+def _archives_hold_the_keychain(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The programs of a made-up frozen folder are no archives: what PyInstaller put into
+    each is told here, with the system keychain's backend in it (#1689)."""
+    every = {name for names in build.KEYCHAIN_MODULES.values() for name in names}
+    monkeypatch.setattr(build, "frozen_modules", lambda program: every | {"sci2audio.cli"})
+
+
 @pytest.mark.parametrize("system", ["macos", "windows", "linux"])
 def test_a_complete_frozen_folder_passes(tmp_path: Path, system: str) -> None:
     assert build.check_bundle(frozen(tmp_path / "sci2audio", system), system) == []
@@ -382,6 +391,45 @@ def test_a_frozen_folder_without_the_ai_choosers_client_library_fails(
     (folder / "_internal" / "jiter").mkdir()
     (folder / "_internal" / "jiter" / "py.typed").write_bytes(b"")
     assert build.check_bundle(folder, system) == [problem]
+
+
+@pytest.mark.parametrize("system", ["macos", "windows", "linux"])
+def test_a_program_without_the_systems_keychain_fails_the_build(
+    tmp_path: Path, system: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The key stored in Settings needs keyring's backend of the system and what it
+    reaches the keychain through; keyring imports them by name, inside a function (#1689)."""
+    folder = frozen(tmp_path / "sci2audio", system)
+    needed = build.KEYCHAIN_MODULES[system]
+    other = next(s for s in build.KEYCHAIN_MODULES if s != system)
+    held = {"sci2audio.cli", *needed[1:], *build.KEYCHAIN_MODULES[other]}
+    monkeypatch.setattr(build, "frozen_modules", lambda program: held)
+    suffix = ".exe" if system == "windows" else ""
+    assert build.check_bundle(folder, system) == [
+        f"{program}{suffix} lacks the system keychain's backend: {needed[0]} (#1689)"
+        for program in ("sci2audio", "sci2audio-app")
+    ]
+
+
+def test_a_program_whose_archive_cannot_be_read_fails_the_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unreadable(program: Path) -> set[str]:
+        raise ValueError("Could not find COOKIE magic pattern!")
+
+    monkeypatch.setattr(build, "frozen_modules", unreadable)
+    folder = frozen(tmp_path / "sci2audio", "linux")
+    assert build.check_bundle(folder, "linux") == [
+        f"{program} has no archive PyInstaller could read (#1689)"
+        for program in ("sci2audio", "sci2audio-app")
+    ]
+
+
+@pytest.mark.parametrize("platform", ["darwin", "win32", "linux"])
+def test_the_bundle_check_asks_for_the_backend_the_key_store_uses(platform: str) -> None:
+    found = backend_of(platform)
+    assert found is not None
+    assert found[0] == build.KEYCHAIN_MODULES[build.system_of(platform)][0]
 
 
 def test_the_installers_are_built_with_the_window_and_the_ai_extra() -> None:

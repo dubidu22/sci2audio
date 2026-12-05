@@ -59,13 +59,17 @@ The package puts sci2audio in `/opt/sci2audio`, the command `sci2audio` on your 
 
 ## The AI chooser's key
 
-The AI chooser is off unless you turn it on (see Privacy in the README). The installers after 1.5.0 include Anthropic's client library, which it needs; the key of your own Anthropic account they cannot include. sci2audio reads it from the environment variable `ANTHROPIC_API_KEY` of the program it runs as, never from a file, so the variable must be set where sci2audio is started. Settings says whether a key was found.
+The AI chooser is off unless you turn it on (see Privacy in the README). The installers after 1.5.0 include Anthropic's client library, which it needs; the key of your own Anthropic account they cannot include. There are two ways to give it.
+
+**1. In Settings (every system).** Turn the AI chooser on in Settings; a field for the key appears under the switch. Paste the key and press "Store the key". sci2audio keeps it in the operating system's keychain: the Keychain on macOS, the Credential Manager on Windows, and a Secret Service such as GNOME Keyring or KWallet on Linux. It is never written to a file of sci2audio's, never shown again, and "Remove the stored key" takes it out. sci2audio looks in the keychain only while the chooser is on, and the command line only for a command given `--ai`. On macOS the system may ask once whether sci2audio may use the keychain, and again after each update of sci2audio, since every build is signed anew; choose "Always Allow". On Linux the field is greyed out when no Secret Service runs; then use the variable below.
+
+**2. The environment variable `ANTHROPIC_API_KEY`.** A key set there comes first: while it is set, a key stored in Settings waits. The variable must be set where sci2audio is started; Settings says which key is used.
 
 - **macOS:** an app opened from Finder, the Dock or Launchpad does not see variables set in a shell profile such as `~/.zshrc`. Either run `launchctl setenv ANTHROPIC_API_KEY your-key` in Terminal and then open sci2audio (quit it first if it is open; the setting lasts until you log out or restart), or set the variable in Terminal and start the command line inside the app from there: `/Applications/sci2audio.app/Contents/MacOS/sci2audio convert paper.pdf --ai`.
 - **Windows:** set a user environment variable: search the Start menu for "Edit environment variables for your account" and add `ANTHROPIC_API_KEY`, or run `setx ANTHROPIC_API_KEY "your-key"` in a terminal. Then start sci2audio again; programs that were already open do not see the new variable.
 - **Linux:** it depends on how your session starts programs. Started from a terminal, the AppImage sees the variables of that shell (`export ANTHROPIC_API_KEY=your-key`, then `./sci2audio-1.5.0-linux-x86_64.AppImage`). Started from a desktop launcher or file manager, it sees only what the desktop session was given, which a shell profile often is not; on a systemd desktop, a line `ANTHROPIC_API_KEY=your-key` in a file under `~/.config/environment.d/` reaches it after you log in again.
 
-A command typed in a terminal can stay in the shell's history, and a variable set for your whole session can be read by every program you start. Whether sci2audio should take the key another way is open (#1689).
+A command typed in a terminal can stay in the shell's history, and a variable set for your whole session can be read by every program you start; the keychain avoids both.
 
 ## The voices: the one download
 

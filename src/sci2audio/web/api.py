@@ -52,7 +52,9 @@ from sci2audio.app.capture_export import (
     written,
 )
 from sci2audio.app.claude import HOST as CLAUDE_HOST
+from sci2audio.app.claude import KEY_VARIABLE
 from sci2audio.app.cost import MODEL_NAMES, PRICES, PRICES_DATE
+from sci2audio.app.keystore import LONGEST, KeyStore, accepted_key
 from sci2audio.app.placing import clashes, finder, holder, place
 from sci2audio.app.sentences import SentenceMap
 from sci2audio.app.settings import MAX_SPEED, MIN_SPEED
@@ -1259,8 +1261,8 @@ def _voice_list() -> list[models.VoiceOut]:
     ]
 
 
-def _ai(state: ServerState) -> models.AiOut:
-    lacks = state.ai_lacks()
+def _ai(state: ServerState, on: bool) -> models.AiOut:
+    lacks = state.ai_lacks(keychain=on)
     return models.AiOut(
         available=not lacks,
         key=lacks != "key",
@@ -1293,7 +1295,7 @@ def get_settings(state: State) -> models.SettingsOut:
         ],
         speed=models.SpeedRange(min=MIN_SPEED, max=MAX_SPEED),
         voices=_voice_list(),
-        ai=_ai(state),
+        ai=_ai(state, settings.ai),
         default_voice=DEFAULT_VOICE,
         default_output_folder=str(state.config.output_folder),
     )
@@ -1316,6 +1318,105 @@ def put_settings(state: State, body: models.SettingsModel) -> models.SettingsMod
             507, "disk-full", f"could not save the settings: {error.strerror}"
         ) from error
     return _settings_model(settings)
+
+
+# --- the AI chooser's key in the system keychain (#1689) ------------------------------------
+
+
+def ai_key_view(state: ServerState, s: Strings, on: bool) -> models.AiKeyOut:
+    """Where the key is, in words, for Settings and its script. With the chooser off the
+    words are those from before the keychain, from the environment alone, and nothing opens
+    the keychain; on, they name the place the key is taken from (the variable comes first),
+    and say when this computer has no keychain sci2audio can use."""
+    if not on:
+        lacks = state.ai_lacks(keychain=False)
+        name = {"library": "settings.ai_no_library", "key": "settings.ai_no_key"}
+        status = s(name.get(lacks, "settings.ai_ready"), variable=KEY_VARIABLE)
+        return models.AiKeyOut(shown=False, status=status, stored=False, usable=False)
+    lacks = state.ai_lacks(keychain=True)
+    places = state.ai_key()
+    if places.variable:
+        said = ["settings.ai_key_both" if places.stored else "settings.ai_key_variable"]
+    elif lacks != "key":
+        said = ["settings.ai_key_keychain"]
+    else:
+        said = ["settings.ai_key_none"]
+    if not places.usable:
+        said.append("settings.ai_key_no_keychain")
+    if lacks == "key":
+        said.append("settings.ai_key_nothing_sent")
+    elif lacks == "library":
+        said.append("settings.ai_key_no_library")
+    return models.AiKeyOut(
+        shown=True,
+        status=" ".join(s(each, variable=KEY_VARIABLE) for each in said),
+        stored=places.stored,
+        usable=places.usable,
+    )
+
+
+def _key_store(state: ServerState) -> KeyStore:
+    """The store a change of the key goes to: only with the chooser on, and only where
+    there is one."""
+    settings, _ = load_settings(state.config.config_file)
+    if not settings.ai:
+        raise ApiError(409, "ai-off", "turn the AI chooser on in Settings first")
+    if state.keys is None:
+        raise ApiError(503, "keychain-failed", _KEYCHAIN_FAILED)
+    return state.keys
+
+
+# no text of the keychain's error: it could hold the system's message, or the key
+_KEYCHAIN_FAILED = "the system keychain did not take the change; nothing else was changed"
+
+
+@router.get(
+    "/ai/key",
+    response_model=models.AiKeyOut,
+    responses=_errors(),
+    summary="Where the AI chooser's key is, never the key",
+)
+def get_ai_key(request: Request, state: State) -> models.AiKeyOut:
+    settings, _ = load_settings(state.config.config_file)
+    return ai_key_view(state, strings_of(request), settings.ai)
+
+
+@router.post(
+    "/ai/key",
+    response_model=models.AiKeyOut,
+    responses=_errors(409, 503, *BODY),
+    summary="Store the AI chooser's key in the system keychain",
+)
+def store_ai_key(request: Request, state: State, body: models.AiKeyIn) -> models.AiKeyOut:
+    key = accepted_key(body.key)
+    if key is None:
+        raise ApiError(
+            422,
+            "bad-key",
+            f"an API key is 1 to {LONGEST} characters of letters, digits and signs, "
+            "without spaces; nothing was stored",
+        )
+    keys = _key_store(state)
+    try:
+        keys.put(key)
+    except Exception as error:
+        raise ApiError(503, "keychain-failed", _KEYCHAIN_FAILED) from error
+    return ai_key_view(state, strings_of(request), True)
+
+
+@router.delete(
+    "/ai/key",
+    response_model=models.AiKeyOut,
+    responses=_errors(409, 503),
+    summary="Remove the AI chooser's key from the system keychain",
+)
+def remove_ai_key(request: Request, state: State) -> models.AiKeyOut:
+    keys = _key_store(state)
+    try:
+        keys.remove()
+    except Exception as error:
+        raise ApiError(503, "keychain-failed", _KEYCHAIN_FAILED) from error
+    return ai_key_view(state, strings_of(request), True)
 
 
 def _updates(state: ServerState) -> models.UpdatesOut:

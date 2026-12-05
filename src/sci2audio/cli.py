@@ -75,6 +75,7 @@ from sci2audio.app.chooser import DeciderSource, Spending
 from sci2audio.app.chunks import CHUNKS, cache_size
 from sci2audio.app.claude import KEY_VARIABLE, claude_source
 from sci2audio.app.cost import CHEAPER_MODEL, MODEL_NAMES, PRICES
+from sci2audio.app.keystore import SystemKeyStore
 from sci2audio.app.pictures import ALL_DATA, keep_pictures
 from sci2audio.app.projects import project_work_folder
 from sci2audio.app.readability import (
@@ -209,7 +210,8 @@ class CliEnv:
             ask=_ask,
             interactive=_is_terminal(sys.stdin),
             live=_is_terminal(sys.stderr),
-            decider=claude_source(os.environ),
+            # the system keychain is opened only when a command with --ai looks for a key
+            decider=claude_source(os.environ, SystemKeyStore()),
         )
 
 
@@ -481,8 +483,8 @@ def _add_job_options(parser: _Parser) -> None:
         action="store_true",
         default=None,
         help="let the AI chooser decide the spots the rules are unsure of, among the "
-        f"readings the rules offer; needs the ai extra and a key in {KEY_VARIABLE} "
-        "(default: off, whatever the saved settings say)",
+        f"readings the rules offer; needs the ai extra and a key in {KEY_VARIABLE} or "
+        "stored in Settings (default: off, whatever the saved settings say)",
     )
     parser.add_argument(
         "--ai-model",
@@ -1103,18 +1105,21 @@ _AI_LACKS = {"library": "the ai extra is not installed"}
 _AI_REMEDY = {_AI_LACKS["library"]: "install the ai extra"}
 
 
+_NO_KEY = f"no key in {KEY_VARIABLE} or in the system keychain"
+
+
 def _ai_lacks(env: CliEnv) -> str:
     """What this run lacks to ask a model, in words, "" for nothing."""
     source = env.decider
     if source is None:
-        return f"no key in {KEY_VARIABLE}"
+        return _NO_KEY
     try:
         if source.available():
             return ""
         lacks = source.missing() if source.missing is not None else ""
     except Exception:  # as the job takes it: a source that fails is none
         lacks = ""
-    return _AI_LACKS.get(lacks, f"no key in {KEY_VARIABLE}")
+    return _AI_LACKS.get(lacks, _NO_KEY)
 
 
 def _ai_outcome(env: CliEnv, progress: Progress, job: AudioJob, work: Path, warned: bool) -> None:
