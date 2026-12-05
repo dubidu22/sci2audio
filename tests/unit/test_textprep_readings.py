@@ -46,6 +46,7 @@ _MARKS = (
     Unread.HIDDEN_RUNS,
     Unread.AFFILIATION_MARKS,
     Unread.SUPERSCRIPT_CITATIONS,
+    Unread.BACK_LINKS,
 )
 
 
