@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 
 from sci2audio.app.cost import DEFAULT_MODEL
+from sci2audio.app.settings import FOLDER_LIMIT, NAME_LIMIT
 from sci2audio.core.captures import TEXT_LIMIT
 from sci2audio.textprep import DEFAULT_SWITCHED_OFF, Category
 from sci2audio.voices import PREVIEW_TEXT
@@ -126,11 +127,11 @@ class ChapterOut(BaseModel):
 class SettingsModel(Strict):
     """The settings kept between runs (D-139): every job setting but the chapters."""
 
-    language: str = Field(default="", max_length=64)
+    language: str = Field(default="", max_length=NAME_LIMIT)
     switched_off: list[Category] = Field(
         default_factory=lambda: sorted(DEFAULT_SWITCHED_OFF), max_length=64
     )
-    voice: str = Field(default="", max_length=64)
+    voice: str = Field(default="", max_length=NAME_LIMIT)
     speed: float = Field(default=1.0, strict=True)  # true is no speed (#295 found it)
     letter_pace: LetterPace = Field(default="normal", description=LETTER_PACE_HELP)
     acronym_full_uses: int = Field(
@@ -138,9 +139,9 @@ class SettingsModel(Strict):
     )
     acronym_scope: AcronymScope = Field(default="chapter", description=ACRONYM_SCOPE_HELP)
     subtitles: StrictBool = Field(default=False, description=SUBTITLES_HELP)
-    output_folder: str | None = Field(default=None, max_length=4096)
+    output_folder: str | None = Field(default=None, max_length=FOLDER_LIMIT)
     ai: StrictBool = Field(default=False, description=AI_HELP)
-    ai_model: str = Field(default=DEFAULT_MODEL, max_length=64, description=AI_MODEL_HELP)
+    ai_model: str = Field(default=DEFAULT_MODEL, max_length=NAME_LIMIT, description=AI_MODEL_HELP)
 
 
 class UpdatesIn(Strict):
@@ -248,12 +249,12 @@ class SettingsOut(BaseModel):
 class JobSettingsIn(Strict):
     """The person's choices for one job; fields left out come from the saved settings."""
 
-    language: str | None = Field(default=None, max_length=64)
+    language: str | None = Field(default=None, max_length=NAME_LIMIT)
     switched_off: list[Category] | None = Field(default=None, max_length=64)
     chapters: list[int] | None = Field(
         default=None, max_length=10_000, description="chapter indices; null = the default"
     )
-    voice: str | None = Field(default=None, max_length=64)
+    voice: str | None = Field(default=None, max_length=NAME_LIMIT)
     speed: float | None = Field(default=None, strict=True)
     letter_pace: LetterPace | None = Field(default=None, description=LETTER_PACE_HELP)
     acronym_full_uses: int | None = Field(
@@ -261,14 +262,14 @@ class JobSettingsIn(Strict):
     )
     acronym_scope: AcronymScope | None = Field(default=None, description=ACRONYM_SCOPE_HELP)
     subtitles: StrictBool | None = Field(default=None, description=SUBTITLES_HELP)
-    output_folder: str | None = Field(default=None, max_length=4096)
+    output_folder: str | None = Field(default=None, max_length=FOLDER_LIMIT)
     plugins: StrictBool | None = Field(
         default=None,
         description="false: the built-in text steps only, without the loaded text-step "
         "plugins (#688); never saved, so null is true",
     )
     ai: StrictBool | None = Field(default=None, description=AI_HELP)
-    ai_model: str | None = Field(default=None, max_length=64, description=AI_MODEL_HELP)
+    ai_model: str | None = Field(default=None, max_length=NAME_LIMIT, description=AI_MODEL_HELP)
     ai_limit: float | None = Field(
         default=None,
         ge=0,

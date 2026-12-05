@@ -188,6 +188,10 @@ class LayoutSettings:
         "Appendix",
         "Appendices",
     )
+    # the `section_names` over an abstract or a reference list, which a journal may set in a
+    # smaller size than the running text: the heading rules measure the body size without
+    # the text under them (#1808)
+    unmeasured_names: tuple[str, ...] = ("Abstract", "References", "Bibliography")
     # whole texts of the unnumbered headings IEEE sets like its body-size Roman sections,
     # centred: found by their place only beside such sections (#1763). English only, as
     # `section_names`, which knows no German name yet

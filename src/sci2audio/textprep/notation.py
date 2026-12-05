@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from functools import cache
 
 from sci2audio.core import Edit, EditKind, Span
-from sci2audio.textprep.wordlists import units
+from sci2audio.textprep.wordlists import abbreviations, units
 
 
 @dataclass(frozen=True)
@@ -394,11 +394,79 @@ _HYPHEN_RANGE = re.compile(
 )
 
 
+# A range glued to a word's full stop ("own.5–8", "bedrooms.9,11–13") is a superscript
+# citation's shape (#100) even once a second run has lost its raise, so it is the citations
+# step's to judge: the numbers step leaves its whole run as printed and no range rule reads
+# its dashes, on any run (#1807). After a word of one
+# or two letters ("pp.", "Nr.") the range is a page's or a number's, as no citation is taken
+# to follow it without a raise, and so after an abbreviation the abbreviations step may read
+# glued ("Fig.5–8" is "Figure 5–8", whose range a second run reads).
+_GLUED_TO_A_WORD = re.compile(
+    r"(?<!\w)(?P<word>[^\W\d_]{3,}\.)(?P<numbers>\d+(?:,\d+)*[‒–—]\d+(?:[,‒–—]\d+)*)"
+)
+
+
+@cache
+def _abbreviated(language: str) -> tuple[str, ...]:
+    """The language's abbreviations that end in a full stop, lower case, as printed."""
+    listed = abbreviations(language) or ()
+    forms = {form.lower() for entry in listed for form in entry.printed if form.endswith(".")}
+    return tuple(sorted(forms))
+
+
+def _is_abbreviation(text: str, stop: int, language: str) -> bool:
+    """True if the text up to `stop` ends in one of the language's abbreviations."""
+    return any(
+        len(form) <= stop
+        and text[stop - len(form) : stop].lower() == form
+        and not text[max(0, stop - len(form) - 1) : stop - len(form)].isalpha()
+        for form in _abbreviated(language)
+    )
+
+
+def glued_to_a_word(text: str, language: str) -> list[tuple[int, int]]:
+    """The spans of the runs of numbers with a range in them glued to a word's full stop, in
+    order, which no rule reads in `language`."""
+    return [
+        match.span("numbers")
+        for match in _GLUED_TO_A_WORD.finditer(text)
+        if not _is_abbreviation(text, match.end("word"), language)
+    ]
+
+
+def _glued_run_from(glued: Sequence[tuple[int, int]], at: int) -> tuple[int, int]:
+    """The last of the `glued_to_a_word` runs that starts at or before `at`, or (0, 0)."""
+    i = bisect.bisect_left(glued, (at + 1,)) - 1
+    return glued[i] if i >= 0 else (0, 0)
+
+
+def in_a_glued_run(glued: Sequence[tuple[int, int]], at: int) -> bool:
+    """True if `at` lies inside one of the `glued_to_a_word` runs, after its first digit."""
+    start, end = _glued_run_from(glued, at)
+    return start < at < end
+
+
+def outside_glued_runs(
+    found: Sequence[Candidate], glued: Sequence[tuple[int, int]]
+) -> list[Candidate]:
+    """The candidates that lie in none of the `glued_to_a_word` runs."""
+    kept = []
+    for candidate in found:
+        start, end = _glued_run_from(glued, candidate.start)
+        if not start <= candidate.start < candidate.end <= end:
+            kept.append(candidate)
+    return kept
+
+
 def english_ranges(text: str) -> list[Candidate]:
-    """Each English range's dash read as " to " ("3–5" as "3 to 5")."""
+    """Each English range's dash read as " to " ("3–5" as "3 to 5"), but in a run of numbers
+    glued to a word's full stop (`glued_to_a_word`)."""
+    glued = glued_to_a_word(text, "en")
     found = []
     for match in (*_DASH_RANGE.finditer(text), *POWER_RANGE.finditer(text)):
         start, end = match.span("dash")
+        if in_a_glued_run(glued, start):
+            continue
         found.append(Candidate(start, end, " to ", range_reason(text, start, end, "to")))
     for match in _HYPHEN_RANGE.finditer(text):
         if float(match["a"]) >= float(match["b"]):

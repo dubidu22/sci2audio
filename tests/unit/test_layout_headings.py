@@ -34,7 +34,9 @@ from sci2audio.core import (
 from sci2audio.core import Page as PdfPage
 from sci2audio.layout import build_document
 from sci2audio.layout.build import columns_per_page
-from sci2audio.layout.headings import title
+from sci2audio.layout.geometry import body_size
+from sci2audio.layout.headings import title, unmeasured
+from sci2audio.layout.settings import LayoutSettings
 from sci2audio.layout.tagged import positioned
 
 PITCH = 14.0
@@ -1852,3 +1854,86 @@ def test_a_numbered_list_in_body_text_stays_a_list() -> None:
     doc = page.body().build()
     items = [b.text for b in doc.blocks if b.kind is BlockKind.LIST_ITEM]
     assert items == ["1. The first entry of the list.", "2. The second entry of the list."]
+
+
+# The body size of a short paper with a long reference list in smaller type (#1808)
+
+
+def references(page: Page, count: int, size: float = 9.0) -> Page:
+    """A reference list in `size` point: one full line per entry, each ending a sentence."""
+    for k in range(1, count + 1):
+        text = (
+            f"[{k}] A. Author and B. Writer. A study of things in many places. Journal {k}, 2020."
+        )
+        box = Box(LEFT, page.y, RIGHT, page.y + size)
+        page.lines.append(TextLine(f"r{next(_ids)}", (TextRun(text, "Times", size),), box))
+        page.y += size + 2
+    return page
+
+
+def short_paper() -> list[Page]:
+    """Two pages of 10 point running text under five numbered bold headings, its abstract
+    and its longer reference list set in 9 point, as the LaTeX `article` class sets them
+    with `\\small` (#1808): the 9 point letters outnumber the 10 point ones."""
+    first = Page().heading("A Study of Things", 17.0).heading("Abstract", 10.0).body(6, 9.0)
+    first.heading("1 Introduction", 14.3).body(8).heading("2 Surveys at Home", 14.3).body(8)
+    first.heading("3 Method", 14.3).body(8)
+    second = Page().heading("4 Results", 14.3).body(8).heading("5 Discussion", 14.3).body(8)
+    third = references(Page().heading("References", 14.3), 32)
+    return [first, second, third]
+
+
+def build_pages(pages: list[Page]) -> Document:
+    return build_document(content(*(page.lines for page in pages)))
+
+
+def test_a_long_reference_list_in_smaller_type_leaves_every_heading_over_the_text() -> None:
+    """The body size is measured without the abstract and the reference list, so the 10
+    point running text under each numbered heading is body text, not larger (#1808)."""
+    pages = short_paper()
+    letters = {
+        size: sum(
+            len(run.text) for p in pages for li in p.lines for run in li.runs if run.size == size
+        )
+        for size in (9.0, 10.0)
+    }
+    assert letters[9.0] > letters[10.0]  # (as in the issue's first draft)
+    assert headings(build_pages(pages)) == [
+        ("Abstract", ""),
+        ("1 Introduction", "1"),
+        ("2 Surveys at Home", "2"),
+        ("3 Method", "3"),
+        ("4 Results", "4"),
+        ("5 Discussion", "5"),
+        ("References", ""),
+    ]
+
+
+def line_ids(page: Page, first: int, last: int) -> set[str]:
+    return {li.id for li in page.lines[first:last]}
+
+
+def test_the_abstract_and_the_reference_list_end_at_a_heading_or_another_size() -> None:
+    """Left out of the body size: each name and the text under it, up to the next short bold
+    block or the next block in another size (#1808)."""
+    pages = short_paper()
+    doc = build_pages(pages)
+    lines = {li.id: li for p in pages for li in p.lines}
+    found = unmeasured(list(doc.blocks), lines, LayoutSettings())
+    first, third = pages[0], pages[2]
+    assert found == line_ids(first, 1, 8) | line_ids(third, 0, len(third.lines))
+    page = Page().heading("Abstract", 10.0).body(3, 9.0).body(3).heading("1 Data", 14.0).body()
+    found = unmeasured(
+        list(page.build().blocks), {li.id: li for li in page.lines}, LayoutSettings()
+    )
+    assert found == line_ids(page, 0, 4)
+
+
+def test_without_running_text_left_the_body_size_is_measured_over_every_line() -> None:
+    """A document that is only a reference list keeps the size of its every line (#1808)."""
+    page = references(Page().heading("References", 14.3), 3)
+    doc = page.build()
+    lines = {li.id: li for li in page.lines}
+    left_out = unmeasured(list(doc.blocks), lines, LayoutSettings())
+    assert body_size(doc.content, left_out) == 0.0
+    assert headings(doc) == [("References", "")]

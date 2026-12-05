@@ -60,7 +60,13 @@ case, or the paragraph does not end in a full stop ("!" and "?" count, a full st
 an abbreviation does not). A cut not taken is joined again, as printed.
 
 A heading stands over text no larger than the body text, or over another heading: the
-title, the authors and their affiliations at the top of a paper are not headings.
+title, the authors and their affiliations at the top of a paper are not headings. The body
+size these rules measure against leaves out the abstract and the reference list, which a
+journal may set smaller than the running text, so that a long reference list does not make
+the running text under each heading "larger" (#1808). Each is found by the name over it, a
+block whose whole text is one of `unmeasured_names`, and runs over the paragraphs and list
+items after it while they keep the size of the first of them and none of them is short and
+bold, as a heading is. Where nothing else is left, every line counts.
 
 A heading may also be marked by a rule drawn under it rather than by its style (#48, D-385
 to D-391). In a document that numbers its headings, after the first of them, a block that
@@ -110,7 +116,7 @@ from collections import Counter
 from dataclasses import dataclass, replace
 
 from sci2audio.core import Block, BlockKind, Box, Content, OutlineEntry, Section, TextLine
-from sci2audio.layout.geometry import run_in_head, same_row, union
+from sci2audio.layout.geometry import body_size, run_in_head, same_row, union
 from sci2audio.layout.rows import full_stop
 from sci2audio.layout.settings import LayoutSettings
 from sci2audio.layout.split import split_at
@@ -170,6 +176,7 @@ def find_headings(
     paragraph goes on in the next column (`_feet`, #1778): the rules are asked again with
     those cuts, and a cut the letter rules do not take is joined again, as printed."""
     lines = {line.id: line for page in content.pages for line in page.lines}
+    body = body_size(content, unmeasured(blocks, lines, settings)) or body
     found = _Found.of(blocks, content, lines, body, settings, columns)
     if found.rules.placed:
         cut, feet = _feet(blocks, content, lines, columns, settings)
@@ -406,6 +413,52 @@ def _joined(upper: Block, lower: Block) -> Block:
     shift = len(upper.text) + 1
     parts = upper.parts + tuple(replace(p, start=p.start + shift) for p in lower.parts)
     return replace(upper, text=f"{upper.text}\n{lower.text}", parts=parts)
+
+
+def unmeasured(
+    blocks: list[Block], lines: dict[str, TextLine], settings: LayoutSettings
+) -> frozenset[str]:
+    """The ids of the lines of each abstract and reference list, which the body size leaves
+    out (module docstring, #1808): the block that names it and the paragraphs and list items
+    after it while they keep the size of the first of them and none is short and bold or a
+    heading. Other blocks between them (furniture, a figure, a footnote) are passed over."""
+    names = {name.casefold() for name in settings.unmeasured_names}
+    out: set[str] = set()
+    inside = False
+    size = 0.0  # the size of the first block under the name
+    for block in blocks:
+        if not block.text.strip():
+            continue
+        if title(block.text).casefold() in names:
+            out |= {part.item for part in block.parts}
+            inside, size = True, 0.0
+            continue
+        if block.kind is BlockKind.HEADING:
+            inside = False
+        if not inside or block.kind not in (BlockKind.PARAGRAPH, BlockKind.LIST_ITEM):
+            continue
+        style = _style(block, lines, settings)
+        size = size or style.size
+        if abs(style.size - size) > settings.size_change * size or (
+            style.bold and brief(block.text, settings)
+        ):
+            inside = False
+            continue
+        out |= {part.item for part in block.parts}
+    return frozenset(out)
+
+
+def brief(text: str, settings: LayoutSettings, run_in: bool = False) -> bool:
+    """True if the text is as short as a heading, whatever its style: a few short lines with
+    at least two letters, not ending as a sentence or a lead-in does; a heading run into its
+    paragraph may end in its colon."""
+    words = text.strip()
+    return (
+        words.count("\n") < settings.heading_lines
+        and len(words.split()) <= settings.heading_words
+        and sum(ch.isalpha() for ch in words) >= settings.heading_letters
+        and (run_in or not words.endswith((".", ":", ";", ",")))
+    )
 
 
 def _run_ins(
@@ -834,13 +887,7 @@ class _Headings:
 
     def _brief(self, text: _Text, run_in: bool = False) -> bool:
         """True if the block is as short as a heading, whatever its style (`_short`)."""
-        words = text.block.text.strip()
-        return (
-            words.count("\n") < self.settings.heading_lines
-            and len(words.split()) <= self.settings.heading_words
-            and sum(ch.isalpha() for ch in words) >= self.settings.heading_letters
-            and (run_in or not words.endswith((".", ":", ";", ",")))
-        )
+        return brief(text.block.text, self.settings, run_in)
 
     def _placed(self, font: set[int]) -> set[int]:
         """The blocks, other than the `font` rules' candidates, that may be IEEE headings by
