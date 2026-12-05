@@ -1079,7 +1079,9 @@ def test_the_unit_questions_need_no_region_of_the_tag() -> None:
     from sci2audio.textprep import numbers
     from sci2audio.textprep.wordlists import units
 
-    listed = tomllib.loads((Path(numbers.__file__).parent / "data/en/units.toml").read_text())
+    listed = tomllib.loads(
+        (Path(numbers.__file__).parent / "data/en/units.toml").read_text(encoding="utf-8")
+    )
     regions = sorted({region for unit in listed["unit"] for region in unit.get("region", {})})
     assert regions == ["US"]  # a region added to the list is checked here too
     base = units("en")
