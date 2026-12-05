@@ -67,6 +67,10 @@ EARLIER_VERSION = (
 UNREADABLE_SETTINGS = (
     "the settings the chapters made so far were made with cannot be read; choose to replace them"
 )
+# what reading stored data that is not of the shape written can raise, short of a bug: a
+# part or field missing, a value of another kind (a list where a text belongs has no text
+# methods), an integer too large for a float (JSON keeps any) (#1572)
+_NOT_READ = (LookupError, TypeError, ValueError, AttributeError, ArithmeticError)
 PRINTED_ORDER_ONLY = (
     "chapters are added only to an audiobook read in printed order, and this one is read in "
     "the order chosen; choose to replace them"
@@ -117,21 +121,26 @@ class MadeWith:
 
     def same_book(self, book: BookInfo) -> bool | None:
         """True if the chapters are of `book` (its title and authors); None when the record
-        does not say (version 1)."""
+        does not say (version 1). OutputExistsError when the record's book details cannot
+        be compared (#1572); details of another shape that compare are another book's."""
         if self.raw is None:
             return None
-        return list(self.raw.get("book", [])[:2]) == [book.title, list(book.authors)]
+        try:
+            recorded = list(self.raw.get("book", [])[:2])
+        except _NOT_READ as error:
+            raise OutputExistsError(UNREADABLE_SETTINGS) from error
+        return recorded == [book.title, list(book.authors)]
 
     def kept_settings(self, settings: JobSettings) -> tuple[JobSettings, OutputSettings]:
         """The settings and output settings the chapters were made with, for a job that
         keeps them (#726): only `settings`' chapter choice, output folder and spending
         limit are the job's. A record from before the AI switch was made with it off.
         OutputExistsError when they cannot be brought back: made by an earlier version, or
-        not read. A record lacking a whole part raises KeyError, as it always did."""
+        not read, whatever is wrong with them (#1572)."""
         if self.raw is None:  # a version 1 record holds only their hash
             raise OutputExistsError(EARLIER_VERSION)
-        data, output = self.raw["settings"], self.raw["output"]
         try:
+            data, output = self.raw["settings"], self.raw["output"]
             kept = JobSettings(
                 language=data["language"],
                 switched_off=frozenset(Category(c) for c in data["switched_off"]),
@@ -149,7 +158,7 @@ class MadeWith:
                 ai_limit=settings.ai_limit,
             )
             kept_output = OutputSettings(**output)
-        except (KeyError, TypeError, ValueError) as error:
+        except _NOT_READ as error:
             raise OutputExistsError(UNREADABLE_SETTINGS) from error
         return kept, kept_output
 
@@ -173,7 +182,7 @@ class MadeWith:
                 ai=data.get("ai", False),
                 ai_model=data.get("ai_model", DEFAULT_MODEL),
             )
-        except (KeyError, TypeError, ValueError):
+        except _NOT_READ:
             return settings
 
     def book_details(self) -> tuple[BookInfo, OutputSettings]:
@@ -187,7 +196,7 @@ class MadeWith:
             book = BookInfo(
                 title=str(title), authors=tuple(str(a) for a in authors), language=str(language)
             )
-        except (KeyError, TypeError, ValueError) as error:
+        except _NOT_READ as error:
             raise ValueError("the book details cannot be read") from error
         return book, settings
 
