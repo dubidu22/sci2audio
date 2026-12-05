@@ -617,3 +617,40 @@ def test_a_long_form_reads_a_stored_choice_at_its_definition_and_its_uses_in_any
     assert said in chosen
     by_rules = said.replace("2 \U0001d45a", "2 metres").replace("The m", "The metres")
     assert by_rules in render(by_rule)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        (
+            "We use \U0001d45a Mean Error (MME) here. The MME fell.",
+            "We use m Mean Error, abbreviated as MME, here. The m Mean Error fell.",
+        ),
+        (
+            "We use the Mean \U0001d452rror (ME) here. The ME fell.",
+            "We use the Mean error, abbreviated as ME, here. The Mean error fell.",
+        ),
+        # after its number the letter stays slanted, a variable (#1087): no word of the long
+        # form starts with "m" on either run, so nothing is defined
+        (
+            "We use 2 \U0001d45a Mean Error (MME) here. The MME fell.",
+            "We use 2 \U0001d45a Mean Error (MME) here. The MME fell.",
+        ),
+        # defined twice, once slanted and once plain: one long form, as a second run finds
+        (
+            "We use \U0001d45a Mean Error (MME) here. The m Mean Error (MME) is new. The MME fell.",
+            "We use m Mean Error, abbreviated as MME, here. The m Mean Error, abbreviated as MME, "
+            "is new. The m Mean Error fell.",
+        ),
+    ],
+)
+def test_a_long_form_matches_its_maths_letters_as_the_characters_step_reads_them(
+    printed: str, said: str
+) -> None:
+    """#1786: the first run finds the definition a second run finds, where the characters
+    step has made the letter plain."""
+    document = make_document([(BlockKind.PARAGRAPH, printed)])
+    context = StepContext("en")
+    first = run_steps(document, context, strict=True)
+    second = run_steps(rebuilt_from_script(document, first.script()), context, strict=True)
+    assert render(first) == render(second) == [said]

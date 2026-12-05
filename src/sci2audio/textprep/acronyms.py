@@ -52,7 +52,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
@@ -159,14 +159,18 @@ class Definition:
     rest: int  # after the first item: of the closing bracket, or of the ";" or "," it goes on with
     end: int  # after the bracket
     short_first: bool = False
+    # the long form as matched: `long` with its maths letters as the characters step reads
+    # them there, as a second run finds it (#1786)
+    plain: str = field(kw_only=True)
 
     @property
     def key(self) -> str:
         """What two definitions of one short form are compared by: the letters of the long
-        form without case and a plural "s" at its end, so a word split at a line end
-        ("gram-" / "mar"), a plural ("grammars") and a list printed with commas or without
-        are the same long form."""
-        return re.sub(r"[-\u2010\s,]+", "", self.long).lower().removesuffix("s")
+        form as matched, without case and a plural "s" at its end, so a word split at a line
+        end ("gram-" / "mar"), a plural ("grammars"), a list printed with commas or without
+        and a letter printed slanted or plain where both are read plain are the same long
+        form."""
+        return re.sub(r"[-\u2010\s,]+", "", self.plain).lower().removesuffix("s")
 
     @property
     def long_span(self) -> tuple[int, int]:
@@ -191,33 +195,44 @@ def find_definitions(text: str, language: str) -> list[Definition]:
     small = SMALL_WORDS.get(language.split("-", 1)[0].lower())
     if small is None:
         return []
+    # the letters are matched as the characters step reads them, as a second run finds them
+    # (#1786): "𝑚 Mean Error (MME)" is "m Mean Error"; a letter it keeps slanted stays
+    plain = maths_letters_plain(text, language.split("-", 1)[0].lower())
     found = []
     for match in _BRACKET.finditer(text):
         held = match.group(2)
         end = _closed(text, match.end())
         if end is None:
             continue
-        words = _words_before(text, match.start())
+        words = _words_before(plain, match.start())
         listed: list[_Word | None] | None = None
         for short, plural in _short_forms(held):
             first = _fit(short, words, small)
             start = None if first is None else words[first].start
             if start is None and "," in text[max(0, match.start() - _WINDOW) : match.start()]:
                 if listed is None:
-                    listed = _list_before(text, match.start())
+                    listed = _list_before(plain, match.start())
                 start = _list_start(short, listed, LIST_WORDS[language.split("-", 1)[0].lower()])
             if start is not None:
                 long = " ".join(text[start : match.start()].split())
                 found.append(
                     Definition(
-                        short, long, plural, start, match.start(), match.start(2), match.end(), end
+                        short,
+                        long,
+                        plural,
+                        start,
+                        match.start(),
+                        match.start(2),
+                        match.end(),
+                        end,
+                        plain=" ".join(plain[start : match.start()].split()),
                     )
                 )
                 break
     for match in _SHORT_FIRST.finditer(text):
         held = match.group(1)
         inside = match.end()
-        item = _words_inside(text, inside)
+        item = _words_inside(plain, inside)
         if item is None:
             continue
         words, rest = item
@@ -229,7 +244,16 @@ def find_definitions(text: str, language: str) -> list[Definition]:
                 long = " ".join(text[inside:rest].split())
                 found.append(
                     Definition(
-                        short, long, plural, match.start(), match.end(1), inside, rest, end, True
+                        short,
+                        long,
+                        plural,
+                        match.start(),
+                        match.end(1),
+                        inside,
+                        rest,
+                        end,
+                        True,
+                        plain=" ".join(plain[inside:rest].split()),
                     )
                 )
                 break

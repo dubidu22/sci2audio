@@ -120,5 +120,15 @@
       <p id="ai-status">{{ ai.status }}</p>
     </div>
   </form>
+  {#- the key's field (#1689): shown with the switch on, always empty; it stores the key in
+      the system keychain and never shows it. With the switch off it is drawn hidden and
+      nothing looks in the keychain. Drawn disabled: app.js wires it. #}
+  <form id="ai-key" data-api="/api/v1/ai/key" class="ai-key" data-usable="{{ 'yes' if ai.key.usable else 'no' }}"{% if not ai.key.shown %} hidden{% endif %}>
+    <p><label for="settings-ai-key">{{ t('settings.ai_key') }}</label>
+    <input type="password" id="settings-ai-key" name="key" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="ai-key-hint ai-status" disabled>
+    <button type="submit" id="ai-key-store" class="sm" disabled>{{ t('settings.ai_key_store') }}</button>
+    <button type="button" id="ai-key-remove" class="sm" disabled{% if not ai.key.stored %} hidden{% endif %}>{{ t('settings.ai_key_remove') }}</button></p>
+    <p class="hint" id="ai-key-hint">{{ t('settings.ai_key_hint', variable=ai.variable) }}</p>
+  </form>
 </section>
 {% endblock %}

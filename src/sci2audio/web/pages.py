@@ -69,7 +69,7 @@ from sci2audio.voices import (
     preview_text,
     voice_pack,
 )
-from sci2audio.web.api import REDIRECTS, plan_hosts
+from sci2audio.web.api import REDIRECTS, ai_key_view, plan_hosts
 from sci2audio.web.audiobook import Audiobook, Audiobooks, audiobooks_of
 from sci2audio.web.captures import CapturingOff, captures_or_off
 from sci2audio.web.config import UPLOAD_LIMIT, app_log_file
@@ -1632,13 +1632,15 @@ def _ai_cost(
         stamp = ""
     asks = bool(mine["to_ask"])
     cheaper = CHEAPER_MODEL if CHEAPER_MODEL in models and models[CHEAPER_MODEL]["to_ask"] else ""
+    # the keychain is looked in only while the switch is on (#1689)
+    lacks = asks and state.ai_lacks(keychain=load_settings(state.config.config_file)[0].ai)
     return {
         "model": model,
         "summary": summary,
         "asks": asks,
         "spent": s("ai.spent", dollars=_dollars(s, _amount(chooser.get("spent")))),
-        "lacks": asks and bool(state.ai_lacks()),
-        "field": asks and not state.ai_lacks(),
+        "lacks": bool(lacks),
+        "field": asks and not lacks,
         "stale": chooser.get("answers", "") != stamp,
         "mine": mine,
         "cheaper": cheaper,
@@ -2552,14 +2554,9 @@ def settings_page(request: Request, state: State) -> HTMLResponse:
 
 def _ai_settings(state: ServerState, s: Strings, saved: JobSettings) -> dict[str, Any]:
     """The AI chooser's switch, its models with their prices, and what this computer has
-    for it, in words (#1659). The key is looked for, never shown."""
-    lacks = state.ai_lacks()
-    if lacks == "library":
-        status = s("settings.ai_no_library", variable=KEY_VARIABLE)
-    elif lacks:
-        status = s("settings.ai_no_key", variable=KEY_VARIABLE)
-    else:
-        status = s("settings.ai_ready", variable=KEY_VARIABLE)
+    for it, in words (#1659); with the switch on, the field that stores the key in the
+    system keychain (#1689). The key is looked for, never shown."""
+    key = ai_key_view(state, s, saved.ai)
     prices = [
         s(
             "settings.ai_price",
@@ -2575,7 +2572,9 @@ def _ai_settings(state: ServerState, s: Strings, saved: JobSettings) -> dict[str
             {"id": model, "name": MODEL_NAMES[model], "selected": model == saved.ai_model}
             for model in PRICES
         ],
-        "status": status,
+        "status": key.status,
+        "key": key,
+        "variable": KEY_VARIABLE,
         "prices": s("settings.ai_prices", date=PRICES_DATE, prices="; ".join(prices)),
     }
 

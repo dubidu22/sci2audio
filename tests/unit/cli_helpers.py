@@ -27,14 +27,18 @@ BROKEN = Path(__file__).resolve().parents[1] / "fixtures" / "broken"
 
 class FakeSource:
     """A decider source that hands out one fake decider and notes the models asked for.
-    `missing` is what it lacks ("key" or "library"); it is then not available."""
+    `missing` is what it lacks ("key" or "library"); it is then not available. Its key is
+    in the environment, as before the keychain (#1689): there whenever it is not missing."""
 
     def __init__(self, decider: Decider, missing: str = "") -> None:
         self.decider, self.missing, self.made = decider, missing, []
 
     def source(self) -> DeciderSource:
         return DeciderSource(
-            make=self.make, available=lambda: not self.missing, missing=lambda: self.missing
+            make=self.make,
+            available=lambda: not self.missing,
+            missing=lambda: self.missing,
+            in_environment=lambda: self.missing != "key",
         )
 
     def make(self, model: str) -> Decider:

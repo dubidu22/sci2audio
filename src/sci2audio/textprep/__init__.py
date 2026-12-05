@@ -11,6 +11,7 @@ Pipeline stage; may import only ``sci2audio.core``.
 """
 
 from sci2audio.textprep.abbreviations import AbbreviationStep
+from sci2audio.textprep.captions import CaptionPauseStep
 from sci2audio.textprep.characters import UnicodeStep
 from sci2audio.textprep.citations import CitationStep
 from sci2audio.textprep.doubts import MAX_OPTIONS, Doubt, Findings, Option
@@ -111,6 +112,7 @@ __all__ = [
     "WORDING",
     "AbbreviationStep",
     "AffiliationMarkStep",
+    "CaptionPauseStep",
     "Category",
     "CitationStep",
     "CodeNoticeStep",

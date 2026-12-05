@@ -230,6 +230,7 @@ def test_the_default_steps_are_the_built_in_ones() -> None:
             (BlockKind.PARAGRAPH, "Shown, not hidden."),
             (BlockKind.PARAGRAPH, "Its input/output."),
             (BlockKind.PARAGRAPH, "A Data Logging Unit (DLU) ran."),
+            Block(BlockKind.CAPTION, "TABLE I\nNoise levels", describes=6, label="TABLE I"),
         ],
         tags={1: [(8, 9, "sup")], 2: [(14, 15, "sup")], 14: [(5, 16, ("span", "hidden"))]},
         sections=[Section("References", 1, 8, 10)],

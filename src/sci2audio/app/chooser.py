@@ -97,6 +97,10 @@ class DeciderSource:
     # what a source that is not available lacks, for what the person is told: "key",
     # "library" or "" for nothing; None: the source does not say
     missing: Callable[[], str] | None = None
+    # whether the process's environment holds a key, told without looking anywhere else,
+    # so that nothing opens the system keychain for a person with the chooser off (#1689);
+    # None: the source does not say
+    in_environment: Callable[[], bool] | None = None
 
 
 class ChoiceStore(Protocol):
