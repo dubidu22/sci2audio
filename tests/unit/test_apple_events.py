@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import threading
 import time
@@ -15,9 +16,11 @@ from typing import Any
 
 import pytest
 from test_open_with import a_pdf
-from test_web_instance import ShownWindow
+from test_web_instance import TOKEN, ShownWindow, running
 from test_web_window import FakeWebview, FakeWindow, folders  # noqa: F401 (a fixture)
 
+from sci2audio.app import instance as lock_module
+from sci2audio.app.instance import Instance, InstanceFile
 from sci2audio.web import apple_events, instance, window
 
 # ---- the files an event names -----------------------------------------------------------------
@@ -414,3 +417,213 @@ def test_a_handler_that_cannot_be_installed_leaves_the_app_running(
     window.open_log(folders / "logs" / "app.log")
     assert window.run_window(LoadingWebview()) == 0
     assert "files handed over by the Finder cannot be received" in log_text(folders)
+
+
+# ---- another sci2audio holds the lock: the files are collected and handed over (#1746) ----------
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 100.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class FakeDate:
+    def __init__(self, at: float) -> None:
+        self.at = at
+
+
+class FakeApplication:
+    """NSApplication as a start that opens no window drives it: launching, then fetching
+    events until a date. An Apple Event is dispatched to its handler while the next event is
+    fetched, as Cocoa does; other events come back to be sent on."""
+
+    def __init__(self, appkit: LaunchingAppKit) -> None:
+        self.appkit = appkit
+        self.calls: list[str] = []
+        self.queue: list[tuple[float, Any]] = []  # (when it comes, an Apple Event or other)
+
+    def setActivationPolicy_(self, policy: int) -> bool:
+        self.calls.append(f"policy {policy}")
+        return True
+
+    def finishLaunching(self) -> None:
+        self.calls.append("finishLaunching")
+        self.appkit.finish_launching()
+        self.appkit.launched()
+
+    def nextEventMatchingMask_untilDate_inMode_dequeue_(
+        self, mask: int, until: FakeDate, mode: str, dequeue: bool
+    ) -> Any:
+        assert (mask, mode, dequeue) == (self.appkit.NSEventMaskAny, "kCFRunLoopDefaultMode", True)
+        clock = self.appkit.clock
+        if self.queue and self.queue[0][0] <= until.at:
+            at, event = self.queue.pop(0)
+            clock.now = max(clock.now, at)
+            if isinstance(event, FakeEvent):
+                self.appkit.manager.send(event)
+                return None
+            return event
+        clock.now = until.at  # nothing came: the wait ran to its end
+        return None
+
+    def sendEvent_(self, event: Any) -> None:
+        self.calls.append(f"sendEvent {event}")
+
+
+class LaunchingAppKit(FakeAppKit):
+    NSApplicationActivationPolicyProhibited = 2
+    NSEventMaskAny = 0xFFFFFFFFFFFFFFFF
+    NSDefaultRunLoopMode = "kCFRunLoopDefaultMode"
+
+    def __init__(self, launched: Callable[[], None] = lambda: None) -> None:
+        super().__init__()
+        self.clock = Clock()
+        self.app = FakeApplication(self)
+        self.launched = launched
+        app, clock = self.app, self.clock
+        self.NSApplication = type(
+            "NSApplication", (), {"sharedApplication": staticmethod(lambda: app)}
+        )
+        self.NSDate = type(
+            "NSDate",
+            (),
+            {"dateWithTimeIntervalSinceNow_": staticmethod(lambda s: FakeDate(clock.now + s))},
+        )
+
+    def comes(self, after: float, event: Any) -> None:
+        self.app.queue.append((self.clock.now + after, event))
+
+
+def test_the_files_of_the_events_that_come_within_two_seconds_are_collected() -> None:
+    appkit = LaunchingAppKit()
+    start = appkit.clock.now
+    appkit.comes(0.1, files("/Users/a/paper.pdf"))
+    appkit.comes(0.2, "a mouse event")
+    appkit.comes(1.5, files("/Users/a/notes.md", "/Users/a/more.txt"))
+    appkit.comes(2.5, files("/Users/a/too late.pdf"))
+    found = apple_events.collect(appkit, clock=appkit.clock)
+    assert found == [
+        Path("/Users/a/paper.pdf"),
+        Path("/Users/a/notes.md"),
+        Path("/Users/a/more.txt"),
+    ]
+    assert appkit.clock.now == start + apple_events.COLLECT_SECONDS == start + 2
+    # no Dock icon and no menu bar for a start that opens nothing: it was never in front
+    assert appkit.app.calls == ["policy 2", "finishLaunching", "sendEvent a mouse event"]
+
+
+def test_a_start_that_was_handed_no_file_collects_nothing_for_two_seconds() -> None:
+    appkit = LaunchingAppKit()
+    start = appkit.clock.now
+    assert apple_events.collect(appkit, clock=appkit.clock) == []
+    assert appkit.clock.now == start + 2
+
+
+def launching(monkeypatch: pytest.MonkeyPatch, appkit: LaunchingAppKit) -> LaunchingAppKit:
+    """The app's AppKit is `appkit`, whose clock the collecting goes by."""
+    collect = apple_events.collect
+    monkeypatch.setattr(window, "load_appkit", lambda: appkit)
+    monkeypatch.setattr(apple_events, "collect", lambda kit: collect(kit, clock=appkit.clock))
+    return appkit
+
+
+def holding_the_lock(server: Any) -> None:
+    """The running sci2audio (`sci2audio ui`, or another app) writes the lock."""
+    file = InstanceFile(lock_module.default_instance_file())
+    file.write(Instance(server.state.config.port, os.getpid(), TOKEN))
+
+
+def test_a_file_the_finder_hands_while_another_sci2audio_runs_is_handed_to_it(
+    folders: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`sci2audio ui` holds the lock; Open With starts the app, which finds the lock held:
+    it opens no window, collects the Finder's file and hands it to the running one."""
+    appkit = launching(monkeypatch, LaunchingAppKit())
+    window.open_log(folders / "logs" / "app.log")
+    path = a_pdf(folders / "files", "a private name.pdf")
+    appkit.comes(0.1, files(str(path)))
+    shown: list[str] = []
+    webview = FakeWebview()
+    with running(folders / "first") as server:
+        server.state.show = lambda: shown.append("shown")
+        server.state.open_page = shown.append
+        holding_the_lock(server)
+        assert window.run_window(webview) == 0
+        documents = server.state.store.all()
+    assert [document.name for document in documents] == ["a private name.pdf"]
+    assert shown == ["shown", f"/documents/{documents[0].id}"]
+    assert webview.windows == []
+    log = log_text(folders)
+    assert "sci2audio is already running: it was handed the files" in log
+    assert "running in a window" not in log
+    assert "a private name" not in log
+
+
+def test_a_start_the_finder_handed_no_file_only_asks_the_running_one_to_show_itself(
+    folders: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    appkit = launching(monkeypatch, LaunchingAppKit())
+    window.open_log(folders / "logs" / "app.log")
+    shown: list[str] = []
+    with running(folders / "first") as server:
+        server.state.show = lambda: shown.append("shown")
+        server.state.open_page = shown.append
+        holding_the_lock(server)
+        assert window.run_window(FakeWebview()) == 0
+    assert shown == ["shown"]
+    assert "finishLaunching" in appkit.app.calls
+    assert "sci2audio is already running: it was asked to show itself" in log_text(folders)
+
+
+def test_a_handed_file_the_running_one_did_not_take_is_said_in_an_alert(
+    folders: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The running sci2audio answered who it is, then stopped before the file came."""
+    said: list[tuple[str, str]] = []
+    monkeypatch.setattr(window, "show_message", lambda title, text: said.append((title, text)))
+    window.open_log(folders / "logs" / "app.log")
+    with running(folders / "first") as server:
+        server.state.show = lambda: None
+        holding_the_lock(server)
+        appkit = launching(monkeypatch, LaunchingAppKit(launched=server.stop))
+        appkit.comes(0.1, files(str(folders / "a private name.pdf")))
+        assert window.run_window(FakeWebview()) == 0
+    ((title, text),) = said
+    assert title == "sci2audio could not open a file"
+    assert "sci2audio is running, but it did not take the file" in text
+    assert "a private name.pdf" in text
+    log = log_text(folders)
+    assert "a file could not be opened (not-answered)" in log
+    assert "a private name" not in log
+
+
+def test_files_the_finder_hands_that_cannot_be_received_are_logged_and_the_start_ends(
+    folders: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An engine without these classes: the running one was still asked to show itself."""
+
+    class NoLaunch(LaunchingAppKit):
+        NSApplicationActivationPolicyProhibited = None  # type: ignore[assignment]
+
+        def __init__(self) -> None:
+            super().__init__()
+            del self.NSApplication
+
+    monkeypatch.setattr(window, "load_appkit", NoLaunch)
+    window.open_log(folders / "logs" / "app.log")
+    shown: list[str] = []
+    with running(folders / "first") as server:
+        server.state.show = lambda: shown.append("shown")
+        holding_the_lock(server)
+        assert window.run_window(FakeWebview()) == 0
+    assert shown == ["shown"]
+    log = log_text(folders)
+    assert "files handed over by the Finder cannot be received" in log
+    assert "sci2audio is already running: it was asked to show itself" in log

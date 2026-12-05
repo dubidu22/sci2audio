@@ -51,8 +51,12 @@ Apple Event and puts nothing on its command line. First at its start, with the s
 report as its only argument (`--args`): the window must report the file's document page.
 Then while it runs: started by `open -a BUNDLE`, it is handed the file the same way and
 must log that its window showed the file's page and came forward, with no second app
-started. Last it asks Launch Services which apps "Open with" offers for a PDF, EPUB,
-Markdown and text file: sci2audio for each, and the default for none.
+started. Then beside `sci2audio ui` (the bundle's command line, which holds the lock but is
+no app Launch Services knows of): `open -a BUNDLE FILE` starts the app, which must open no
+window and hand the file to `sci2audio ui`, which opens its page in the browser (#1746; the
+browser here is this script, recording the page). Last it asks Launch Services which apps
+"Open with" offers for a PDF, EPUB, Markdown and text file: sci2audio for each, and the
+default for none.
 
 Only the standard library: it runs on the runner's Python, outside the installed program.
 """
@@ -100,6 +104,7 @@ NOT_FORWARD_LINE = "the window could not be brought forward"
 HANDED_LINE = "sci2audio is already running: it was handed the files"  # a second start, #640
 OPENED_LINE = "another start handed over a file: the window shows its page"  # AppWindow.open_page
 APPLE_EVENT_LINE = "an Apple Event handed over a file: the window shows its page"  # #1728
+NOT_OPENED = re.compile(r"a file could not be opened \(([a-z-]+)\)")  # window.tell_problems
 DOCUMENT_PAGE = re.compile(r"^/documents/[0-9a-f]{16}$")
 OPENED_TYPES = (".pdf", ".epub", ".md", ".txt")
 
@@ -636,6 +641,83 @@ def smoke_finder_running(bundle: Path, log: Path, timeout: float = 60, poll: flo
     say("Launch Services handed the running app the PDF: its window showed the file's page")
 
 
+def recorded_page(record: Path) -> str | None:
+    """The page the start page the browser was last given leads on to ("/" for the
+    library); None while there is none to read."""
+    try:
+        link = start_link(record.read_text(encoding="utf-8"))
+    except (OSError, Failed):
+        return None
+    found = urllib.parse.parse_qs(urllib.parse.urlparse(link).query).get("next")
+    return found[0] if found else "/"
+
+
+def beside_ui_problems(lines: str, page: str | None, *, running: bool) -> list[str]:
+    """What is wrong after Launch Services started the app for a file while `sci2audio ui`
+    held the lock (#1746): empty when the app opened no window, logged that it handed the
+    file over and ended, and `sci2audio ui` opened the file's page (`page`)."""
+    problems = []
+    if START_LINE in lines:
+        problems.append("the app started a window of its own beside sci2audio ui")
+    not_opened = NOT_OPENED.search(lines)
+    if not_opened:
+        problems.append(f"the app said the file could not be opened ({not_opened.group(1)})")
+    elif HANDED_LINE not in lines:
+        problems.append("the app did not log that it handed the file to sci2audio ui")
+    if page is None or not DOCUMENT_PAGE.match(page):
+        problems.append("sci2audio ui did not open the file's page")
+    if running:
+        problems.append("the app was still running")
+    return problems
+
+
+def smoke_finder_beside_ui(bundle: Path, log: Path, timeout: float = 60, poll: float = 0.5) -> None:
+    cli = bundle / "Contents" / "MacOS" / "sci2audio"
+    app = f"{bundle}/Contents/MacOS/sci2audio-app"
+    offset = log_size(log)
+
+    def app_runs() -> bool:
+        found = subprocess.run(
+            ["/usr/bin/pgrep", "-f", app], stdout=subprocess.DEVNULL, check=False
+        )
+        return found.returncode == 0
+
+    with tempfile.TemporaryDirectory() as folder:
+        record = Path(folder) / "page"
+        browser = f'"{sys.executable}" "{Path(__file__).resolve()}" record "{record}" %s'
+        say(f"$ BROWSER=<recorder> {cli} ui  (and once it runs: open -a {bundle} {PDF})")
+        ui = subprocess.Popen(
+            [str(cli), "ui"],
+            env={**os.environ, "BROWSER": browser},
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            started = wait_for(record.is_file, timeout, poll)
+            check(started, f"sci2audio ui opened no page within {timeout:.0f} s")
+            handed = ["/usr/bin/open", "-a", str(bundle), str(PDF)]
+            subprocess.run(handed, timeout=60, check=False)
+
+            def done() -> bool:
+                page = recorded_page(record)
+                given_up = NOT_OPENED.search(new_lines(log, offset))
+                return bool(given_up) or (page is not None and page != "/")
+
+            wait_for(done, timeout, poll)
+            page = recorded_page(record)
+            ended = wait_for(lambda: not app_runs(), timeout, poll)
+        except subprocess.TimeoutExpired as error:
+            raise Failed("open -a did not return within 60 s") from error
+        finally:
+            end(ui)  # the steps after this one must find no lock
+    if not ended:
+        kill(bundle)
+    written = new_lines(log, offset)
+    problems = beside_ui_problems(written, page, running=not ended)
+    check(not problems, "; ".join(problems) + f"; new lines: {written.strip() or 'none'}")
+    say("beside sci2audio ui, the app handed it the PDF the Finder gave the app")
+
+
 def open_with_problems(found: dict[str, Any], bundle: Path) -> list[str]:
     """What is wrong with "Open with" as Launch Services answered it per file type
     (`found`: the apps it offers and the default app, by the file's suffix): sci2audio must
@@ -832,6 +914,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.action == "finder":
             smoke_finder(args.bundle, args.report)
             smoke_finder_running(args.bundle, args.log)
+            smoke_finder_beside_ui(args.bundle, args.log)
             smoke_open_with(args.bundle)
         elif args.action == "stand-in":
             stand_in(args.report, args.url)

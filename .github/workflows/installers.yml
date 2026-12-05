@@ -331,7 +331,7 @@ jobs:
         env:
           BUNDLE: ${{ steps.installed.outputs.bundle }}
         run: uv run --no-project python scripts/installer_smoke.py launch "$BUNDLE"
-      - name: The Finder hands the app a file, at its start and while it runs (macOS)
+      - name: The Finder hands the app a file, at its start, while it runs and beside sci2audio ui (macOS)
         if: runner.os == 'macOS'
         env:
           BUNDLE: ${{ steps.installed.outputs.bundle }}
