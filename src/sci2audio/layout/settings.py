@@ -186,3 +186,14 @@ class LayoutSettings:
         "Appendix",
         "Appendices",
     )
+    # whole texts of the unnumbered headings IEEE sets like its body-size Roman sections,
+    # centred: found by their place only beside such sections (#1763). English only, as
+    # `section_names`, which knows no German name yet
+    back_matter_names: tuple[str, ...] = (
+        "Acknowledgment",
+        "Acknowledgments",
+        "Acknowledgement",
+        "Acknowledgements",
+        "References",
+        "Appendix",
+    )

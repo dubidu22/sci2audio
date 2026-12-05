@@ -180,7 +180,6 @@ def test_the_corpus_has_the_citations_and_links_the_plan_counted() -> None:
             counts["names kept"] += edit.reason.startswith("year of the citation")
     # the German paper (#101) adds 15 links and 10 alphanumeric keys ("[MH17]", #254), three
     # of them read ("in Quelle MH17"); Waskom's two grant numbers in brackets go too (#285).
-    # The IEEE sample (#799) adds its three citations, and, while its "References" heading is
-    # not yet found (#1763), its reference list's three entry numbers and its one URL: with
-    # the heading found these are 26 links and 258 citations.
-    assert counts == {"links": 27, "citations": 261, "read as references": 23, "names kept": 38}
+    # The IEEE sample (#799) adds its three citations; its reference list, under its
+    # "References" heading since #1763, adds none.
+    assert counts == {"links": 26, "citations": 258, "read as references": 23, "names kept": 38}
