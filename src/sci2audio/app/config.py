@@ -21,8 +21,10 @@ import platformdirs
 from sci2audio.app.files import write_text_atomically
 from sci2audio.app.settings import (
     CONFIG_VERSION,
+    FOLDER_LIMIT,
     MAX_SPEED,
     MIN_SPEED,
+    NAME_LIMIT,
     SAVED_SETTINGS,
     JobSettings,
     saved_form,
@@ -179,7 +181,7 @@ def _convert(key: str, value: object) -> _Kept:
             return {"output_folder": None}
         if not isinstance(value, str) or not value:
             raise ValueError(f"expected a folder, got {value!r}")
-        return {"output_folder": Path(value)}
+        return {"output_folder": Path(_within(value, FOLDER_LIMIT))}
     if key == "subtitles":
         if not isinstance(value, bool):
             raise ValueError(f"expected true or false, got {value!r}")
@@ -197,21 +199,27 @@ def _convert(key: str, value: object) -> _Kept:
     if not isinstance(value, str):
         raise ValueError(f"expected text, got {value!r}")
     if key == "language":
-        return {"language": value}
+        return {"language": _within(value, NAME_LIMIT)}
     if key == "voice":
         # a name the voice table does not know (a file edited by hand, a voice of an older
         # version) is no saved voice: every voice chosen for a text then starts from none
         # (#1625). Names are matched as written.
         if value and value not in {voice.id for voice in VOICES}:
             raise ValueError(f"there is no voice {value!r}")
-        return {"voice": value}
+        return {"voice": _within(value, NAME_LIMIT)}
     if key == "letter_pace":
         return {"letter_pace": value}
     if key == "acronym_scope":
         return {"acronym_scope": value}
     if key == "ai_model":
-        return {"ai_model": value}
+        return {"ai_model": _within(value, NAME_LIMIT)}
     raise ValueError(f"{key!r} is not a kept setting")
+
+
+def _within(text: str, limit: int) -> str:
+    if len(text) > limit:
+        raise ValueError(f"expected at most {limit} characters, got {len(text)}")
+    return text
 
 
 def _speed(value: object) -> float:

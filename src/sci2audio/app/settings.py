@@ -21,6 +21,11 @@ MAX_SPEED = 2.0
 # measured English letters a second at speed 1.0: 5.8 to 7.0, 4.2 to 4.8, 2.9 to 3.5.
 LETTER_PACES: dict[str, float] = {"normal": 1.0, "slower": 0.7, "slowest": 0.5}
 CONFIG_VERSION = 1  # of the settings file's form
+# The longest text a kept setting may hold, in characters: the settings file's reader and
+# the API's models take the same limits, so every value the file gives can be shown (#1619).
+# PATH_MAX is 4096 on Linux and 1024 on macOS; the API never saved a longer folder.
+NAME_LIMIT = 64  # a language tag, a voice, a model
+FOLDER_LIMIT = 4096
 _LANGUAGE = re.compile(r"\A[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*\Z")
 
 
