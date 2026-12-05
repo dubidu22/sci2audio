@@ -13,7 +13,7 @@ has the same id in the run that asks and in the run that applies the answer.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
@@ -72,6 +72,23 @@ class Doubt:
 def doubt_id(step: str, kind: str, span: Span) -> str:
     """The id of a step's doubt of this kind over this span of the printed text."""
     return f"{step}:{kind}:{span.block}:{span.start}-{span.end}"
+
+
+def choices_moved(
+    choices: Sequence[tuple[str, str]], places: Mapping[int, Sequence[int]]
+) -> tuple[tuple[str, str], ...]:
+    """The choices (doubt id, option id) of a document for a smaller one made of some of its
+    blocks: `places` gives each block's positions there, by its position in the document. A
+    choice whose doubt id names no block in `places` is left out, as is an id that names no
+    block at all; the pairs come sorted, as `StepContext.choices` keeps them."""
+    moved = []
+    for doubt, option in choices:
+        head, _, rest = doubt.rpartition(":")
+        head, _, block = head.rpartition(":")
+        if not head or not block.isdigit():
+            continue
+        moved.extend((f"{head}:{place}:{rest}", option) for place in places.get(int(block), ()))
+    return tuple(sorted(moved))
 
 
 @dataclass(frozen=True)

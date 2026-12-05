@@ -661,8 +661,8 @@ def test_listen_reads_no_stored_answer_for_an_audiobook_made_without_the_chooser
 
 
 # a defined long form holding a doubt: the rule reads the "m" after "2" as metres, the fake
-# answers "b", a variable read as printed; the paper's first block, so the long form's
-# reading takes the choice (#1754)
+# answers "b", a variable read as printed, and the long form's reading takes the choice
+# (#1754, #1758)
 DEFINED = "Here x = 2 m Mean Error (MME) holds. The MME fell.\n"
 
 

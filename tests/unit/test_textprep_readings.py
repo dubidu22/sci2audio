@@ -648,3 +648,41 @@ def test_a_free_text_is_read_in_place_as_a_paragraph(
         read_as
     ]
     assert read_in_place(document, context, []) == []
+
+
+# a plain "m" after a number: the units rule reads metres; option "b" reads it as printed (#1655)
+MEASURED = "Here x = 2 m Mean Error (MME) holds."
+
+
+def _choice_of(document: Document, block: int) -> tuple[str, str]:
+    """The choice of "b" for the one doubt of the units step in `block`."""
+    findings = UnitStep().examine(document, StepContext("en"))
+    (doubt,) = (doubt for doubt in findings.doubts if doubt.span.block == block)
+    return (doubt.id, "b")
+
+
+@pytest.mark.parametrize("position", [0, 1, 2])
+def test_a_block_is_read_in_place_with_the_choices_of_its_own_spots(position: int) -> None:
+    """#1758: a doubt's id names its block in the paper; the small document numbers the
+    blocks it holds from 0, so each choice is moved to its block's place there."""
+    texts = ["Intro", "More"]
+    texts.insert(position, MEASURED)
+    document = make_document([(BlockKind.PARAGRAPH, text) for text in texts])
+    context = StepContext("en", choices=(_choice_of(document, position),))
+    block = document.blocks[position]
+    assert read_in_place(document, context, [(block, "2 m Mean Error")]) == ["2 m Mean Error"]
+    assert read_in_place(document, StepContext("en"), [(block, "2 m Mean Error")]) == [
+        "2 metres Mean Error"
+    ]
+
+
+def test_a_choice_of_a_block_not_read_in_place_reaches_no_block_read_there() -> None:
+    """#1758: block 1 stands first in the small document; block 0's choice is not its."""
+    document = make_document([(BlockKind.PARAGRAPH, MEASURED)] * 2)
+    context = StepContext("en", choices=(_choice_of(document, 0),))
+    assert read_in_place(document, context, [(document.blocks[1], "2 m Mean Error")]) == [
+        "2 metres Mean Error"
+    ]
+    assert read_in_place(
+        document, context, [(block, "2 m Mean Error") for block in document.blocks]
+    ) == ["2 m Mean Error", "2 metres Mean Error"]
