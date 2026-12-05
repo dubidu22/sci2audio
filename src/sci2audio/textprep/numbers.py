@@ -274,11 +274,12 @@ _ISO_DATE = re.compile(
     r"(?<![\w.:/-])(?P<y>1[5-9]\d\d|20\d\d)-\n?(?P<m>0[1-9]|1[0-2])-\n?(?P<d>0[1-9]|[12]\d|3[01])"
     r"(?![\w⁺⁻^-]|[.,]\d)"  # not before a power: "2019-03-12⁻⁴" is no date
 )
-# a slash date (#131) takes the ISO date's bounds: two-digit parts, a four-digit year from
-# 1500, no hyphen or other slash beside it ("03/12/2019-05/12/2019", "a/03/12/2019" and a
-# path stay as printed), but an en dash, which the range rule reads "to" between two dates
+# a slash date (#131) takes the ISO date's year: four digits from 1500, no hyphen or other
+# slash beside it ("03/12/2019-05/12/2019", "a/03/12/2019" and a path stay as printed), but
+# an en dash, which the range rule reads "to" between two dates; its day and month may have
+# one digit, as American print leaves out the leading zero ("3/12/2019", #1499)
 _SLASH_DATE = re.compile(
-    r"(?<![\w.,:/-])(?P<a>\d\d)/(?P<b>\d\d)/(?P<y>1[5-9]\d\d|20\d\d)(?![\w⁺⁻^/-]|[.,]\d)"
+    r"(?<![\w.,:/-])(?P<a>\d\d?)/(?P<b>\d\d?)/(?P<y>1[5-9]\d\d|20\d\d)(?![\w⁺⁻^/-]|[.,]\d)"
 )
 # the region whose order reads a slash date, and whether it puts the month first
 _SLASH_ORDER = MappingProxyType({"US": True, "GB": False})
