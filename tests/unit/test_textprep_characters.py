@@ -9,7 +9,14 @@ from hypothesis import strategies as st
 from sci2audio.core import BlockKind, EditKind, Span, apply_edits
 from sci2audio.testing import check_text_step, make_document
 from sci2audio.textprep import StepContext, UnicodeStep, spoken_text
-from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN, _read_on, _variables
+from sci2audio.textprep.characters import (
+    INVISIBLE,
+    SOFT_HYPHEN,
+    _read_on,
+    _variables,
+    maths_letters_plain,
+)
+from sci2audio.textprep.notation import fold, italic, slanted_letter
 
 EN = StepContext("en")
 STEP = UnicodeStep()
@@ -504,3 +511,23 @@ def test_other_slanted_and_letterlike_letters_are_still_read_plain(
     language: str, printed: str, spoken: str
 ) -> None:
     assert read_in(printed, language) == spoken
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_a_texts_maths_letters_read_plain_but_those_the_step_keeps(language: str) -> None:
+    """#1772: what a second run makes of a text written somewhere else, such as a long form
+    said at a use: the step's own reading of its maths letters, same length."""
+    text = "\U0001d45a Mean, 2 \U0001d45a + 1, \U0001d426 and ℎ at 5 ℎ"
+    plain = maths_letters_plain(text, language)
+    assert plain == "m Mean, 2 \U0001d45a + 1, m and h at 5 ℎ"
+    paper = make_document([(BlockKind.PARAGRAPH, text)], language)
+    assert spoken_text(apply_edits(paper, STEP.find(paper, StepContext(language)))) == plain
+    assert maths_letters_plain("plain 2 m", language) == "plain 2 m"
+
+
+@pytest.mark.parametrize("letter", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+def test_each_ascii_letter_has_an_italic_form(letter: str) -> None:
+    """#1772: the form the units step writes a plain letter chosen a variable in."""
+    written = italic(letter)
+    assert slanted_letter(written)
+    assert fold(written) == letter

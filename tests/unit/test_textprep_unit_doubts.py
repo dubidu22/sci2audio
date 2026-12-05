@@ -3,6 +3,9 @@ A slanted maths letter is a variable to the rule, a plain one beside an operator
 rule decides as before and reports the doubt, and a chosen option makes it read the letter
 the other way with its own readings."""
 
+import importlib.util
+from pathlib import Path
+
 import pytest
 
 from sci2audio.core import Block, BlockKind, Document, Edit, EditKind
@@ -16,6 +19,9 @@ SLANTED_M = "\U0001d45a"  # a mathematical italic m
 SLANTED_S = "\U0001d460"
 SLANTED_X = "\U0001d465"
 BOLD_M = "\U0001d426"  # a mathematical bold m: upright
+AS_CHOSEN = "a variable, as chosen"
+# the letters of the second-run cases: slanted as the step writes a variable, and one bold
+LETTERS = {"m": SLANTED_M, "s": SLANTED_S, "h": "\u210e", "K": "\U0001d43e", "bold": BOLD_M}
 
 
 def document(text: str, language: str = "en") -> Document:
@@ -82,7 +88,11 @@ def test_a_plain_letter_beside_an_operator_may_be_a_variable(
     today = as_today(text, language)
     assert said(text, today) == [(letter, words)]
     assert chosen(text, "a", language) == today
-    assert chosen(text, "b", language) == []
+    # #1772: chosen a variable, the letter is written slanted, the mark a second run reads
+    (edit,) = chosen(text, "b", language)
+    assert edit.kind is EditKind.REPLACE
+    assert said(text, [edit]) == [(letter, SLANTED_M)]
+    assert edit.reason == f'"m" written slanted: {AS_CHOSEN}'
 
 
 @pytest.mark.parametrize(
@@ -105,7 +115,14 @@ def test_an_operator_on_either_side_raises_the_doubt(text: str) -> None:
         if doubt.span.start <= e.span.start and e.span.end <= doubt.span.end
     ]
     assert inside
-    assert chosen(text, "b") == [e for e in as_today(text) if e not in inside]
+    as_variable = chosen(text, "b")
+    (slanted,) = [e for e in as_variable if e not in as_today(text)]
+    assert slanted.reason.endswith(AS_CHOSEN)
+    assert doubt.span.start <= slanted.span.start
+    assert slanted.span.end == doubt.span.end
+    assert [e for e in as_variable if e != slanted] == [
+        e for e in as_today(text) if e not in inside
+    ]
 
 
 @pytest.mark.parametrize(
@@ -175,7 +192,7 @@ def test_a_one_before_a_plain_german_unit_goes_with_it() -> None:
         ("s", "Sekunde"),
         ("kg", "Kilogramm"),
     ]
-    assert said(text, chosen(text, "b", "de")) == [("kg", "Kilogramm")]
+    assert said(text, chosen(text, "b", "de")) == [("s", SLANTED_S), ("kg", "Kilogramm")]
 
 
 @pytest.mark.parametrize("option", ["a", "b"])
@@ -195,6 +212,7 @@ def test_each_choice_changes_its_own_spot_only() -> None:
     both = StepContext("en", choices=((first.id, "a"), (second.id, "b")))
     assert said(text, STEP.find(document(text), both)) == [
         (SLANTED_M, "metres"),
+        ("s", SLANTED_S),
         ("kg", "kilograms"),
     ]
     one = StepContext("en", choices=((first.id, "a"),))
@@ -357,3 +375,73 @@ def test_the_italic_h_raises_the_doubt_a_slanted_letter_does() -> None:
     assert (doubt.kind, doubt.rule) == (KIND, "b")
     assert as_today(text) == []
     assert said(text, chosen(text, "a")) == [("\u210e", "hours")]
+
+
+@pytest.mark.parametrize(
+    ("language", "text", "unit", "variable"),
+    [
+        (
+            "en",
+            "Here x = 2 m holds.",
+            "Here x equals 2 metres holds.",
+            "Here x equals 2 {m} holds.",
+        ),
+        (
+            "en",
+            "Here x = 2 m Mean Error (MME) holds. The MME fell.",
+            "Here x equals 2 metres Mean Error, abbreviated as MME, holds. "
+            "The metres Mean Error fell.",
+            # at the use the letter stands after no number: plain, as a second run reads it
+            "Here x equals 2 {m} Mean Error, abbreviated as MME, holds. The m Mean Error fell.",
+        ),
+        ("en", "where 2 h + 1 holds", "where 2 hours + 1 holds", "where 2 {h} + 1 holds"),
+        ("en", "where 2 {bold} + 1 holds", "where 2 metres + 1 holds", "where 2 {m} + 1 holds"),
+        ("en", "(2 K > 0)", "(2 kelvin greater than 0)", "(2 {K} greater than 0)"),
+        (
+            "de",
+            "Hier gilt x = 2 m genau.",
+            "Hier gilt x gleich 2 Meter genau.",
+            "Hier gilt x gleich 2 {m} genau.",
+        ),
+        (
+            "de",
+            "t = 1 s und 2 kg",
+            "t gleich eine Sekunde und 2 Kilogramm",
+            "t gleich 1 {s} und 2 Kilogramm",
+        ),
+    ],
+)
+def test_a_plain_letter_reads_the_same_on_a_second_run_whatever_is_chosen(
+    language: str, text: str, unit: str, variable: str
+) -> None:
+    """#1772: a plain letter chosen a variable is written slanted, a mark the characters step
+    keeps (#1087), so a second run, which knows no choice, raises the doubt again with the
+    rule reading a variable; with no choice or a unit chosen it reads the unit as before."""
+    text, variable = (t.format(**LETTERS) for t in (text, variable))
+    paper = document(text, language)
+    by_rule = run_steps(paper, StepContext(language), strict=True)
+    (doubt,) = [d.doubt for d in by_rule.doubts if d.doubt.kind == KIND]
+    assert doubt.rule == "a"
+    for choices, reads in (((), unit), (((doubt.id, "a"),), unit), (((doubt.id, "b"),), variable)):
+        first = run_steps(paper, StepContext(language, choices=choices), strict=True)
+        assert spoken_text(first.script()) == reads
+        second = run_steps(rebuilt_from_script(paper, first.script()), StepContext(language))
+        assert spoken_text(second.script()) == reads
+    again = [d.doubt.rule for d in second.doubts if d.doubt.kind == KIND]
+    assert again == ["b"]
+
+
+def test_the_second_run_script_answers_every_doubt_with_a_chosen_option() -> None:
+    """#1772: `scripts/second_run.py --choose b` shows a stored answer's first and second
+    run, as the app makes them."""
+    path = Path(__file__).resolve().parents[2] / "scripts" / "second_run.py"
+    spec = importlib.util.spec_from_file_location("second_run_script", path)
+    assert spec is not None
+    assert spec.loader is not None
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    text = "Here x = 2 m holds."
+    as_variable = f"Here x equals 2 {SLANTED_M} holds."
+    assert script.both_runs(text, "en", BlockKind.PARAGRAPH, "b") == (as_variable, as_variable)
+    by_rule = "Here x equals 2 metres holds."
+    assert script.both_runs(text, "en", BlockKind.PARAGRAPH) == (by_rule, by_rule)

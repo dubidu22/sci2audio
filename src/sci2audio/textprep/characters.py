@@ -237,16 +237,7 @@ def _unit(text: str, i: int, language: str | None) -> _Run | None:
         return _Run("ligature", i, i + 1, folded)
     if len(folded) != 1 or folded == char:
         return None  # unassigned, or nothing plainer to read
-    if "\U0001d400" <= char <= "\U0001d7ff":
-        if language is not None and i in _variables(text, language):
-            return None
-        return _Run("math", i, i + 1, folded)
-    # letterlike symbols (ℓ ℎ ℝ): only those that are one plain letter
-    if char != _INFORMATION_SOURCE and folded.isascii() and folded.isalpha():
-        if char in SLANTED_LETTERLIKE and language is not None and i in _variables(text, language):
-            return None
-        return _Run("math", i, i + 1, folded)
-    return None
+    return _maths_letter(text, i, char, language)
 
 
 # as many slanted letters after a number as the units step asks about one by one in a block
@@ -269,6 +260,37 @@ def _after_per(language: str) -> re.Pattern[str]:
     if not words:
         return re.compile(r"(?!)")
     return re.compile(rf"(?<![\w-])(?:{'|'.join(map(re.escape, words))}) \Z")
+
+
+def maths_letters_plain(text: str, language: str) -> str:
+    """`text` with its maths letters plain where the step reads them so, same length: a
+    slanted letter the step keeps (#1087) stays. What a second run makes of a text written
+    as it stands, such as a long form said at a use (#1772)."""
+    if text.isascii():
+        return text
+    letters = list(text)
+    for at, char in enumerate(text):
+        if (run := _maths_letter(text, at, char, language)) is not None:
+            letters[at] = run.replacement
+    return "".join(letters)
+
+
+def _maths_letter(text: str, i: int, char: str, language: str | None) -> _Run | None:
+    """The run that reads the maths or letterlike letter at `i` plain, or None where it is no
+    such letter or a slanted one the step keeps."""
+    folded = unicodedata.normalize("NFKC", char)
+    if len(folded) != 1 or folded == char:
+        return None
+    if "\U0001d400" <= char <= "\U0001d7ff":
+        if language is not None and i in _variables(text, language):
+            return None
+        return _Run("math", i, i + 1, folded)
+    # letterlike symbols (ℓ ℎ ℝ): only those that are one plain letter
+    if char != _INFORMATION_SOURCE and folded.isascii() and folded.isalpha():
+        if char in SLANTED_LETTERLIKE and language is not None and i in _variables(text, language):
+            return None
+        return _Run("math", i, i + 1, folded)
+    return None
 
 
 @lru_cache(maxsize=256)
