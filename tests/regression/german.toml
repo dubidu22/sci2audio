@@ -910,8 +910,8 @@ expected = ["Algorithmus 1 Der erste Durchlauf.", "Algorithmus 1 und Abbildung 1
 [[case]]
 id = "de-caption-label-on-its-own-line-pauses"
 audit = 0
-issue = 1781
-goal = "A German caption label on a line of its own above its title, no punctuation between them, gets a pause after it, as 'Abbildung 2:' is heard (#1781); 'Abb. 3' printed so too."
+issue = 1792
+goal = "A German caption label on a line of its own above its title, no punctuation between them, gets a pause after it, as 'Abbildung 2:' is heard (#1781): a marked colon added after the label (#1792); 'Abb. 3' printed so too."
 language = "de"
 blocks = [
     { kind = "figure", text = "0 10 20" },
@@ -921,9 +921,9 @@ blocks = [
 ]
 expected = [
     "Abbildung 2 wird übersprungen.",
-    "Abbildung 2 [pause] Verlauf über die Zeit",
+    "Abbildung 2: Verlauf über die Zeit",
     "Abbildung 3 wird übersprungen.",
-    "Abbildung 3 [pause] Verlauf in Ruhe",
+    "Abbildung 3: Verlauf in Ruhe",
 ]
 
 [[case]]

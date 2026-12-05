@@ -340,14 +340,15 @@ expected = ["Algorithm 1 The first pass.", "Algorithm 1 and Figure 1 are skipped
 
 # A caption label on a line of its own, its title on the next with no punctuation between
 # them (IEEE's "TABLE I", #1765), gets a marked pause after the label, so it is heard as
-# "Table 2:" is (#1781, ruling of 5 Dec 2026). A full stop or colon after the label, or a
-# title on the label's own line, changes nothing.
+# "Table 2:" is (#1781, ruling of 5 Dec 2026): a colon added after it, so the voice makes
+# its own colon pause (#1792, ruling of 5 Dec 2026). A full stop or colon after the label,
+# or a title on the label's own line, changes nothing.
 
 [[case]]
 id = "caption-label-on-its-own-line-pauses"
 audit = 0
-issue = 1781
-goal = "A pause after a caption label printed on a line of its own above its title with no punctuation between them ('TABLE I', 'Fig. 3'), the way 'Table 2:' is heard; the reason is 'caption label on its own line' (D-57)."
+issue = 1792
+goal = "A pause after a caption label printed on a line of its own above its title with no punctuation between them ('TABLE I', 'Fig. 3'), the way 'Table 2:' is heard (#1781): a marked colon added after the label, its reason says it is read as 'Table 2:' (D-57, #1792)."
 blocks = [
     { kind = "caption", text = "TABLE I\nHeading Numbers in Three Common Styles", label = "TABLE I", describes = 1 },
     { kind = "table", text = "Style Level\nIEEE I" },
@@ -355,20 +356,16 @@ blocks = [
     { kind = "caption", text = "Fig. 3\nResponse over time.", label = "Fig. 3", describes = 2 },
 ]
 expected = [
-    "TABLE 1 [pause] Heading Numbers in Three Common Styles",
+    "TABLE 1: Heading Numbers in Three Common Styles",
     "TABLE 1 is skipped.",
     "Figure 3 is skipped.",
-    "Figure 3 [pause] Response over time.",
+    "Figure 3: Response over time.",
 ]
 utterances = [
-    "TABLE 1",
-    "[pause]",
-    "Heading Numbers in Three Common Styles",
+    "TABLE 1: Heading Numbers in Three Common Styles",
     "TABLE 1 is skipped.",
     "Figure 3 is skipped.",
-    "Figure 3",
-    "[pause]",
-    "Response over time.",
+    "Figure 3: Response over time.",
 ]
 
 [[case]]
