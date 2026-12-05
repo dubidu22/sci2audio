@@ -69,6 +69,7 @@ def test_a_definition_says_where_its_long_form_and_its_bracket_stand() -> None:
             inside=35,
             rest=38,
             end=39,
+            plain="Multi-Layer Perceptron",
         )
     ]
     assert text[33:39] == " (MLP)"
@@ -88,6 +89,7 @@ def test_a_definition_with_the_short_form_first_says_where_both_stand() -> None:
         rest=39,
         end=40,
         short_first=True,
+        plain="Multi-Layer Perceptron",
     )
     assert (text[12:15], text[15:17], text[17:39]) == ("MLP", " (", "Multi-Layer Perceptron")
 
