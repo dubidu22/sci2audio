@@ -6109,3 +6109,26 @@ expected = [
     "Der Tag endete. 5 bis 8 Leute blieben.",
     "Siehe Abbildung 5 bis 8 und Nummer 5 bis 8 hier.",
 ]
+
+[[case]]
+id = "de-ordinal-after-a-range-en-dash"
+audit = 0
+issue = 1841
+goal = "A German ordinal glued after the en dash of a range the numbers step reads 'bis' is read as the date it is on the first run, as the second run reads it after 'bis' ('5–3. Mai' is '5 bis dritten Mai'); a year read in hundreds before the dash follows it. A range whose first day has its own full stop ('vom 1.–3. Mai') stays as printed, as before, and so does one glued to a word's full stop, which is left whole for the citations step (#1807, #1841)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es war 5–3. Mai hier." },
+    { kind = "paragraph", text = "Es war 1234–3. Mai hier." },
+    { kind = "paragraph", text = "Es war 5 –30. Juni hier." },
+    { kind = "paragraph", text = "Es war 5–3. Kapitel hier." },
+    { kind = "paragraph", text = "Der Kurs lief vom 1.–3. Mai hier." },
+    { kind = "paragraph", text = "Sie wohnen im Haus.5–3. Mai hier." },
+]
+expected = [
+    "Es war 5 bis dritten Mai hier.",
+    "Es war 12 hundert 34 bis dritten Mai hier.",
+    "Es war 5 bis dreißigsten Juni hier.",
+    "Es war 5 bis 3. Kapitel hier.",
+    "Der Kurs lief vom 1.–3. Mai hier.",
+    "Sie wohnen im Haus.5–3. Mai hier.",
+]

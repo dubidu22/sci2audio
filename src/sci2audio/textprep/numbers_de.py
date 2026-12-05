@@ -74,6 +74,7 @@ from sci2audio.textprep.notation import (
     exponent_words,
     fold,
     glued_to_a_word,
+    in_a_glued_run,
     pick,
     range_reason,
     roman_candidates,
@@ -1105,7 +1106,8 @@ _UHR_WINDOW = 24  # characters looked back for "Uhr" and the clock time before i
 @cache
 def _ordinal() -> re.Pattern[str]:
     return re.compile(
-        r"(?<![^\WxX])(?<![,/:\u2013-])"
+        # after an en dash too, which `_ordinals` reads only where a range reads it "bis"
+        r"(?<![^\WxX])(?<![,/:-])"
         + _STOP
         + r"(?P<n>\d{1,6})\.(?=\s+[^\W\d_]|\s*"
         + _sign_start()
@@ -1474,10 +1476,23 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     read_at: dict[int, str] = {}
     # where the digits of each ordinal read start: its place in `found` and its number
     placed_at: dict[int, tuple[int, int]] = {}
+    glued: list[tuple[int, int]] | None = None  # the ranges glued to a word's full stop
     for match in reversed(list(_ordinal().finditer(text))):
         n = int(match["n"])
         if not 0 < n <= MAX_ORDINAL:
             continue
+        # the text before as a second run sees it: "5–3. Mai" is "5 bis 3. Mai" then (#1841)
+        seen, at = text, match.start()
+        if text[at - 1 : at] == "\u2013":
+            dash = _range_dash_ending_at(text, at)
+            if dash is None:
+                continue  # "vom 1.–3. Mai": no range reads the dash "bis", so it stays
+            if glued is None:
+                glued = glued_to_a_word(text, "de")
+            if in_a_glued_run(glued, at):
+                continue  # "Haus.5–3. Mai": left whole for the citations step (#1807)
+            seen = text_before(text, dash) + " bis "
+            at = len(seen)
         if _AFTER_KOMMA.search(text, max(0, match.start() - WINDOW), match.start()):
             continue  # "0 Komma 0 5. Jahr": the decimal ".05" read, not an ordinal
         if _DATE_BEFORE.search(text, max(0, match.start() - 16), match.start()):
@@ -1526,10 +1541,10 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             # run, as "Kapitel XIV. Kap. 3" is; where the abbreviations step leaves "Kap."
             # ("Kap. drei") it is the same label on both runs alike (#1082)
             continue
-        ending = set_by_word = _ending(text, match.start(), day=month)
+        ending = set_by_word = _ending(seen, at, day=month)
         if (
             ending is None
-            and not _after_preposition(text, match.start())
+            and not _after_preposition(seen, at)
             and not _YEAR_LIKE.fullmatch(match["n"])
         ):
             # a four-digit year before a noun with no word that sets the ending ends its
@@ -1559,6 +1574,15 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
                 read.start, read.end, said, f'ordinal "{printed}" read as "{said}"'
             )
     return found[::-1]
+
+
+def _range_dash_ending_at(text: str, end: int) -> int | None:
+    """Where the dash starts that the ranges rule reads "bis" (`_DASH_RANGE`, not before a
+    court's file number) and that ends at `end`, if one does."""
+    for match in _DASH_RANGE.finditer(text, max(0, end - WINDOW), end + 1):
+        if match.end("dash") == end and not _FILE_AFTER.match(text, end):
+            return match.start("dash")
+    return None
 
 
 def _ordinal_ahead(text: str, end: int, read_at: Container[int]) -> int | None:
