@@ -237,6 +237,19 @@ def test_bad_fields_fall_back_one_by_one(tmp_path: Path) -> None:
     assert any("'chapters'" in w for w in warnings)
 
 
+@pytest.mark.parametrize("folder", ["books", "./books", "../books", "books/audio", "."])
+def test_a_relative_output_folder_in_the_file_gives_the_default_and_a_warning(
+    tmp_path: Path, folder: str
+) -> None:
+    """#1620: the file has no folder of its own to be relative to, so a relative one would
+    land wherever the program was started."""
+    file = tmp_path / "settings.json"
+    file.write_text(json.dumps({"version": 1, "output_folder": folder}), encoding="utf-8")
+    settings, warnings = load_settings(file)
+    assert settings == JobSettings()
+    assert warnings == [f"setting 'output_folder' ignored: expected a full path, got {folder!r}"]
+
+
 def test_another_version_is_read_as_far_as_it_fits(tmp_path: Path) -> None:
     file = tmp_path / "settings.json"
     file.write_text(json.dumps({"version": 2, "speed": 1.5}), encoding="utf-8")
