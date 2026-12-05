@@ -154,11 +154,15 @@ _SPLIT_TOKEN = re.compile(rf"\S*[{HYPHENS}\u00ad]\n\S*")
 _TOKEN_BEFORE = re.compile(r"\S+\Z")
 _TOKEN_AFTER = re.compile(r"\S+")
 _LOOK_BACK = 200  # longest word looked at before a hyphen
-# rule 6's veto is on when at least this many of the document's spelling-settled joins, and
-# this share of them in percent, fall on a break of the patterns. Measured on the corpus
-# (docs/decisions/2026-12-05-1870.md): the shortest TeX-set paper has 5 such joins, the
-# TeX-set papers put 97.5 to 100 percent of them on the patterns' breaks, the German paper 53
-VETO_MIN_JOINS = 5
+# rule 6's veto is on when at least this many of the document's spelling-settled joins are
+# judged by the patterns, and this share of them in percent fall on their breaks. Measured
+# on the corpus (docs/decisions/2026-12-05-1870.md): the TeX-set papers put 97.5 to 100
+# percent of them on the patterns' breaks, the German paper 53. Not 5, which would fix the
+# short seaborn paper's one miss (#1888, docs/decisions/2026-12-05-1888.md): a short document
+# hyphenated by other software with 3 in 4 of its breaks on pattern points would switch the
+# veto on by chance about 1 time in 4 (0.75 to the 5th), and 20 brings that to about 2.4 in
+# 100 (19 or 20 of 20)
+VETO_MIN_JOINS = 20
 VETO_SHARE = 95
 
 
