@@ -909,6 +909,12 @@ def sentences(draw: st.DrawFn) -> tuple[str, list[str]]:
 
 
 YEAR_OR_NUMBER = re.compile(r"\((?:[^()]*\b(?:2019|2016|2022|2020)\b[^()]*)\)|\[\d[\d,;–\s-]*\]")
+# a bracket after a maths sign or "CI" is an interval, and so is one joined on by ",", "and" or
+# "or" to a bracket after a maths sign (#1812); after "CI" a joined bracket is read or goes
+# (#151), so one left there is still flagged
+INTERVAL_BEFORE = re.compile(
+    r"(?:[=∈]\s*(?:\[\d[\d,;–\s-]*\]\s*(?:,\s*(?:(?:and|or)\s+)?|(?:and|or)\s+))*|CI\s*)\Z"
+)
 
 
 def without_joins_of_removed_citations(text: str, placed: list[str], found: list[Edit]) -> str:
@@ -967,6 +973,10 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
 @given(sentences())
 @example(("[12]. [12]. [12], and [12].", ["[12]"] * 4))  # #1480: the "and" goes with them
 @example(("See [12], and [12].", ["[12]"] * 2))  # read: the "and" stays
+# #1812: a bracket joined on to an interval is one too, by ",", "and" or "or"
+@example(("[12]. = [12], [12].", ["[12]"] * 3))
+@example(("x = [12] and [2–6, 16, 17].", ["[12]", "[2–6, 16, 17]"]))
+@example(("x ∈ [12], or [5-12; 14].", ["[12]", "[5-12; 14]"]))
 def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) -> None:
     text, placed = case
     document = make_document([(BlockKind.PARAGRAPH, text)])
@@ -977,7 +987,7 @@ def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) ->
         # ... and a year after an article and a word: "the Smith (2019)" (D-448, #110)
         assert (
             left.group() in LEFT_ALONE
-            or re.search(r"(?:[=∈]|CI)\s*\Z", before)
+            or INTERVAL_BEFORE.search(before)
             or re.search(r"(?<!\S)the\s+Smith\s*\Z", before)
         ), (text, spoken)
     # every word outside the citations is still read, in order
@@ -986,6 +996,30 @@ def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) ->
     assert " ," not in spoken
     for doubled in ("..", ",.", ";."):  # ".," stays after "et al." ("et al., “Solving")
         assert spoken.count(doubled) <= text.count(doubled), (doubled, text, spoken)
+
+
+@pytest.mark.parametrize(
+    ("before", "interval"),
+    [  # #1812: what the property accepts before a square bracket the step left
+        ("x = ", True),
+        ("x ∈ ", True),
+        ("CI ", True),
+        ("= [12], ", True),
+        ("= [12] and ", True),
+        ("∈ [0, 1], or ", True),
+        ("= [12], [2–6, 16, 17] and ", True),
+        ("CI [12] and ", False),  # read one by one after a statistics word (#151)
+        ("CI [12], ", False),
+        ("= [12]; ", False),  # ";" and a full stop join nothing on
+        ("= [12]. ", False),
+        ("= [12] and noise ", False),
+        ("noise [12], ", False),
+    ],
+)
+def test_the_left_check_accepts_a_bracket_joined_on_to_an_interval(
+    before: str, interval: bool
+) -> None:
+    assert bool(INTERVAL_BEFORE.search(before)) is interval
 
 
 @pytest.mark.parametrize(
