@@ -181,7 +181,12 @@ def _convert(key: str, value: object) -> _Kept:
             return {"output_folder": None}
         if not isinstance(value, str) or not value:
             raise ValueError(f"expected a folder, got {value!r}")
-        return {"output_folder": Path(_within(value, FOLDER_LIMIT))}
+        folder = Path(_within(value, FOLDER_LIMIT))
+        if not folder.is_absolute():
+            # the file has no folder of its own to be relative to: a relative one would
+            # land wherever the program was started (#1620)
+            raise ValueError(f"expected a full path, got {value!r}")
+        return {"output_folder": folder}
     if key == "subtitles":
         if not isinstance(value, bool):
             raise ValueError(f"expected true or false, got {value!r}")

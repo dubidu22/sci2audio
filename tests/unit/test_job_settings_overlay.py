@@ -214,7 +214,8 @@ CLI_CHOICES = [
     ("convert", ["--no-plugins"], {"plugins": False}),
     ("script", ["-o", str(ELSEWHERE)], {"output_folder": ELSEWHERE}),
     ("convert", ["--output", str(ELSEWHERE)], {"output_folder": ELSEWHERE}),
-    ("script", ["-o", ""], {"output_folder": Path()}),
+    # `-o` names a folder from where the person is, and the job is given it in full (#1620)
+    ("script", ["-o", ""], {"output_folder": Path().absolute()}),
     ("convert", ["--voice", "af_heart"], {"voice": "af_heart"}),
     ("convert", ["--voice", ""], {"voice": ""}),
     ("convert", ["--speed", "1"], {"speed": 1.0}),
@@ -339,6 +340,56 @@ def test_a_wrong_flag_value_is_refused_before_the_settings_are_read(
     err = stderr.getvalue()
     assert err.startswith("usage: sci2audio convert ")
     assert err.splitlines(keepends=True)[-1].startswith(last_line)
+
+
+RELATIVE_FILE = SAVED_FILE.replace(json.dumps(str(BOOKS)), json.dumps("books"))
+RELATIVE_WARNING = "setting 'output_folder' ignored: expected a full path, got 'books'"
+
+
+@pytest.mark.parametrize(
+    ("flag", "folder"), [("books", "books"), ("../books", "../books"), (".", ".")]
+)
+def test_a_relative_folder_after_o_is_taken_from_where_the_person_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flag: str, folder: str
+) -> None:
+    """#1620: the job is given the folder in full, so nothing it writes or records depends
+    on where the job itself looks from."""
+    here = tmp_path / "here"
+    here.mkdir()
+    monkeypatch.chdir(here)
+    seen, code, err = given_on_the_command_line(tmp_path, "convert", ["-o", flag])
+    assert code == 1, err
+    assert seen == [replace(SAVED, output_folder=(here / folder).absolute())]
+    assert seen[0].output_folder is not None
+    assert seen[0].output_folder.is_absolute()
+
+
+def test_a_relative_folder_in_the_settings_file_is_left_out_with_a_warning(
+    tmp_path: Path,
+) -> None:
+    seen, code, err = given_on_the_command_line(tmp_path, "script", [], saved=RELATIVE_FILE)
+    assert code == 1, err
+    assert seen == [replace(SAVED, output_folder=None)]
+    assert err.startswith(f"sci2audio: warning: {RELATIVE_WARNING}\n")
+
+
+def test_a_relative_folder_in_the_settings_file_writes_nothing_where_the_program_started(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here = tmp_path / "here"
+    (here / "books").mkdir(parents=True)
+    monkeypatch.chdir(here)
+    source = two_chapters(tmp_path)
+    err = io.StringIO()
+    env = cli_env(tmp_path, JobRunner(BUILT_IN_STEPS), err)
+    env.config_file().parent.mkdir(parents=True)
+    env.config_file().write_text(
+        json.dumps({"version": 1, "output_folder": "books"}), encoding="utf-8"
+    )
+    assert run(["script", str(source)], env) == 0, err.getvalue()
+    assert (tmp_path / "note.script.txt").is_file()
+    assert [path.relative_to(here) for path in here.rglob("*")] == [Path("books")]
+    assert RELATIVE_WARNING in err.getvalue()
 
 
 # ---- the API --------------------------------------------------------------------------------
@@ -492,6 +543,20 @@ def test_a_job_of_the_api_takes_no_chapters_or_plugin_switch_from_the_settings_f
     response, seen = started(tmp_path, {}, saved=json.dumps(data))
     assert list(response.json()["settings"].items()) == list(SAVED_BOARD.items())
     assert [replace(given, output_folder=BOOKS) for given in seen] == [SAVED]
+
+
+def test_a_relative_folder_in_the_settings_file_gives_an_api_job_the_default_folder(
+    tmp_path: Path,
+) -> None:
+    response, seen = started(tmp_path, {}, kind="audio", saved=RELATIVE_FILE)
+    assert response.status_code == 202, response.text
+    # the server's default folder, which holds a folder per audiobook
+    assert [given.output_folder.parent for given in seen if given.output_folder] == [
+        tmp_path / "out"
+    ]
+    client, _ = server(tmp_path)
+    answer = client.get("/api/v1/settings").json()
+    assert (answer["settings"]["output_folder"], answer["warnings"]) == (None, [RELATIVE_WARNING])
 
 
 def test_a_job_of_the_api_with_no_settings_file_gets_the_defaults(tmp_path: Path) -> None:

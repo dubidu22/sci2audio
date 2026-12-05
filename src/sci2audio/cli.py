@@ -688,6 +688,10 @@ def _settings(args: argparse.Namespace, env: CliEnv) -> JobSettings:
         raise CliError(f"{names}: switched both on and off; choose one", Exit.USAGE)
     given = vars(args)
     chosen = {name: given[name] for name in SETTING_NAMES if given.get(name) is not None}
+    if "output_folder" in chosen:
+        # `-o` is relative to where the person is; the job is given it in full, so nothing
+        # it writes or records depends on where it looks from (#1620)
+        chosen["output_folder"] = chosen["output_folder"].absolute()
     chosen["switched_off"] = (saved.switched_off - on) | off
     for option in ("ai_model", "ai_limit"):
         if given.get(option) is not None and not args.ai:
