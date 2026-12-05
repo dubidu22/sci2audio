@@ -631,10 +631,12 @@ def odds_ratios(plain: str, words: str) -> list[Candidate]:
 # the numbers step reads the colon "to", and the units step reads a unit after the number
 # behind it, as a second run reads it after "3 to 4" (#565): one rule for both
 UNSIGNED = r"\d+(?:\.\d+)?"
-# a ratio not after a hyphen: "10-23:3" is a hyphenated pair, left as printed; before a glued
-# "x" only where the caller says the units step reads it (`x_read`)
+# a ratio not after a hyphen: "10-23:3" is a hyphenated pair, left as printed; before or after
+# a number's glued "x" only where the caller says the units step reads it (`x_read`)
 _RATIO = re.compile(
-    r"(?<![\w.:/,-])(?<!-\n)(?P<a>" + UNSIGNED + r"):(?P<b>" + UNSIGNED + r")"
+    r"(?:(?<![\w.:/,-])(?<!-\n)"
+    r"|(?<=[\d" + SUPERSCRIPTS + r"][xX])|(?<=[\d" + SUPERSCRIPTS + r"] [xX]))"
+    r"(?P<a>" + UNSIGNED + r"):(?P<b>" + UNSIGNED + r")"
     r"(?:(?![\w:/^]|[.,]\d)|(?P<x>(?=[xX])))"
 )
 _TIME_BEFORE = re.compile(
@@ -650,12 +652,17 @@ def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[
     """Each English ratio's colon read as " to " ("3:1" as "3 to 1").
 
     A ratio glued before an "x" is read only if `x_read(text, end)` says the units step reads
-    that x "times": a second run finds "3:1 times 2" and reads the ratio there (#1850). The
-    units step itself passes none, since it is what `x_read` asks."""
+    that x "times": a second run finds "3:1 times 2" and reads the ratio there (#1850). So is
+    one glued after a number's x, `end` then where that number ends: "1x2:1" is "1 times 2:1"
+    on a second run (#1875). The units step, which the numbers step's `x_read` asks, passes
+    its own look at the x; without `x_read` no such ratio is read."""
     found = []
     for match in _RATIO.finditer(text):
         if match["x"] is not None and (x_read is None or not x_read(text, match.end())):
             continue  # "3:0x2": the units step leaves the x as printed, so is the ratio
+        number_end = _number_before_x(text, match.start())
+        if number_end is not None and (x_read is None or not x_read(text, number_end)):
+            continue  # "0x2:1": likewise
         if _RANGE_AFTER.match(text, match.end()):
             continue  # "8:64–77": a volume and its pages
         if _is_time(text, match):
@@ -666,6 +673,14 @@ def ratios(text: str, x_read: Callable[[str, int], bool] | None = None) -> list[
             Candidate(start, start + 1, " to ", f'ratio "{match.group()}" read as "{words}"')
         )
     return found
+
+
+def _number_before_x(text: str, start: int) -> int | None:
+    """Where the number ends whose "x" stands right before the ratio at `start` ("1x" or
+    "1 x" before "2:1"), or None if no x does."""
+    if text[start - 1 : start] not in ("x", "X"):
+        return None
+    return start - 2 if text[start - 2 : start - 1] == " " else start - 1
 
 
 def _is_time(text: str, match: re.Match[str]) -> bool:
