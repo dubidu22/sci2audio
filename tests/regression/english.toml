@@ -7317,7 +7317,7 @@ expected = [
     "The house is our own.1-3,5–8 What matters is the street.",
     "Children share bedrooms.9-11,13–15 Larger rooms help.",
     "The day ended. 1-3,5 to 8 people stayed.",
-    "See Figure 5 to 8 and Figure 1-3,5 to 8 here.",
+    "See Figure 5 to 8 and Figure 1 to 3,5 to 8 here.",
 ]
 
 [[case]]
@@ -7356,6 +7356,32 @@ expected = [
     "It is 3:0x2 here.",
     "It is 3:1xa and 3:1xyz here.",
     "We met at 3:15 times 2 here.",
+]
+
+[[case]]
+id = "comma-list-of-hyphen-ranges-after-a-label"
+audit = 0
+issue = 1867
+goal = "A comma list of hyphen ranges of small whole numbers (at most three digits) after a label word or a listed abbreviation ('Figures 1-3,5-8', 'Fig.1-3,5–8', 'pp. 1-3,5-8') is read 'to' as the en dash list is, where it was left as printed or read half. A grouped number ('1,000-2,000'), a decimal, a falling pair, a list after no label word and a run glued to a word's full stop keep their reading (#1867)."
+blocks = [
+    { kind = "paragraph", text = "See Figures 1-3,5-8 here." },
+    { kind = "paragraph", text = "See Figures 1–3,5–8 here." },
+    { kind = "paragraph", text = "See Fig.1-3,5–8 and Sections 2-4,6 here." },
+    { kind = "paragraph", text = "See pp. 100-120,130-145 here." },
+    { kind = "paragraph", text = "It cost 1,000-2,000 and pages 1,000-2,000 here." },
+    { kind = "paragraph", text = "See Figures 1.5-3,5-8 and Figure 3-1,5-8 here." },
+    { kind = "paragraph", text = "The values 1-3,5-8 were taken." },
+    { kind = "paragraph", text = "The house is our own.1-3,5-8 What matters is the street." },
+]
+expected = [
+    "See Figures 1 to 3,5 to 8 here.",
+    "See Figures 1 to 3,5 to 8 here.",
+    "See Figure 1 to 3,5 to 8 and Sections 2 to 4,6 here.",
+    "See pp. 100 to 120,130 to 145 here.",
+    "It cost 1,000-2,000 and pages 1,000-2,000 here.",
+    "See Figures 1.5-3,5-8 and Figure 3-1,5-8 here.",
+    "The values 1-3,5-8 were taken.",
+    "The house is our own.1-3,5-8 What matters is the street.",
 ]
 
 [[case]]
