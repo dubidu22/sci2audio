@@ -177,6 +177,8 @@ def test_a_run_over_its_time_limit_is_stopped(tmp_path: Path) -> None:
         Ffmpeg(find_ffmpeg(), timeout=0.5).run(
             ["-f", "lavfi", "-i", "anullsrc=r=8000", "-f", "null", "-"]
         )
+    # the run ends near its 0.5 s limit, not when ffmpeg would; 20 times it leaves room for load
+    # clock-bound: a limit that is not enforced, which pytest-timeout would only catch at 30 s
     assert time.monotonic() - started < 10
     assert isinstance(raised.value, FfmpegError)  # every `except FfmpegError` handles it
     assert raised.value.returncode == -1
