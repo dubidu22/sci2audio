@@ -415,9 +415,9 @@ _PAGES = frozenset({"p.", "pp."})
 # to follow it without a raise, and so after an abbreviation the abbreviations step may read
 # glued ("Fig.5–8" is "Figure 5–8", whose range a second run reads). German reads a hyphen
 # range after a full stop, so its hyphen joins the run too ("Haus.5-8", #1856). English's
-# hyphen range rule reads none there but an abbreviation's (#1839), yet a run that starts
-# with a hyphen would end before an en dash, which a range rule would then read
-# ("own.1-3,5–8"), so its hyphen joins the run as well (#1861).
+# hyphen range rule reads none there but an abbreviation's or a page's (#1839, #1883), yet a
+# run that starts with a hyphen would end before an en dash, which a range rule would then
+# read ("own.1-3,5–8"), so its hyphen joins the run as well (#1861).
 def _glued_pattern(dashes: str) -> re.Pattern[str]:
     return re.compile(
         r"(?<!\w)(?P<word>[^\W\d_]{3,}\.)"
@@ -443,6 +443,16 @@ def _is_abbreviation(text: str, stop: int, language: str) -> bool:
         and text[stop - len(form) : stop].lower() == form
         and not text[max(0, stop - len(form) - 1) : stop - len(form)].isalpha()
         for form in _abbreviated(language)
+    )
+
+
+def _is_glued_label(text: str, stop: int) -> bool:
+    """True if the English text up to `stop` ends in a listed abbreviation or in "p." or "pp.",
+    after which a glued range is a figure's or a page's (#1839, #1883)."""
+    return _is_abbreviation(text, stop, "en") or any(
+        text[max(0, stop - len(form)) : stop].lower() == form
+        and not text[max(0, stop - len(form) - 1) : stop - len(form)].isalpha()
+        for form in _PAGES
     )
 
 
@@ -493,11 +503,12 @@ def english_ranges(text: str) -> list[Candidate]:
     for match in _HYPHEN_RANGE.finditer(text):
         if float(match["a"]) >= float(match["b"]):
             continue  # "3-1" is a score or a code, not a range
-        if text[match.start() - 1 : match.start()] == "." and not _is_abbreviation(
-            text, match.start(), "en"
+        if text[match.start() - 1 : match.start()] == "." and not _is_glued_label(
+            text, match.start()
         ):
             # "1.2.3-4" is a dotted number's last part; but "Fig.5-8" is read as "Fig.5–8" is,
-            # as the abbreviations step reads it "Figure 5-8", whose range a second run reads
+            # as the abbreviations step reads it "Figure 5-8", whose range a second run reads,
+            # and "pp.5-8" as "pp.5–8" is, so one page range does not read two ways
             continue
         start, end = match.span("dash")
         found.append(Candidate(start, end, " to ", range_reason(text, start, end, "to")))
@@ -525,9 +536,10 @@ def _label_list_hyphens(text: str) -> list[int]:
 
 def _after_a_label(text: str, start: int) -> bool:
     """True if a label word or a listed abbreviation stands right before `start`, glued to an
-    abbreviation's full stop as "Fig.5-8" is read (#1839), or after a space."""
+    abbreviation's or a page's full stop as "Fig.5-8" and "pp.5-8" are read (#1839, #1883), or
+    after a space."""
     if text[start - 1 : start] == ".":
-        return _is_abbreviation(text, start, "en")
+        return _is_glued_label(text, start)
     word = _WORD_BEFORE.search(text, max(0, start - 24), start)
     if word is None:
         return False
