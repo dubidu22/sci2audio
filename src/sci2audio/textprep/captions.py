@@ -3,13 +3,17 @@
 IEEE prints a table's label on a line of its own and its title on the line below, with no
 punctuation between them ("TABLE I", then "Heading Numbers in Three Common Styles"); layout
 makes both one caption (#1765). Read as printed, the label runs into the title. This step
-proposes a marked pause after the label (D-57), so it is heard the way "Table 2:" is: after
+proposes a marked colon after the label (D-57), so it is heard the way "Table 2:" is: after
 any caption whose label stands first and alone on its line, with the title on a later line
 opening with a letter, a digit, an opening bracket or an opening quote. Where a full stop,
 colon or other mark stands between them, the mark gives the pause, and nothing changes.
 
-Both runs read it alike: a second run's caption prints its label as the first run read it
-("TABLE 1"), still alone on its line, so it pauses again.
+A colon rather than a pause edit (#1792): the voice makes its own colon pause, while a pause
+edit ends the utterance and adds the voice's silence at both ends to it, measured with
+Kokoro at 1.3 s in English and 0.9 s in German, against 0.25 s and 0.06 s after "Table 2:".
+
+Both runs read it alike: a second run's caption prints its label as the first run read it,
+with the colon after it ("TABLE 1:"), so the colon gives the pause and nothing is added.
 """
 
 from __future__ import annotations
@@ -27,7 +31,7 @@ _OPENING = frozenset({"Ps", "Pi"})
 
 
 class CaptionPauseStep(TextStep):
-    """Pause after a caption label printed on a line of its own above its title."""
+    """Colon after a caption label printed on a line of its own above its title."""
 
     id = "caption-pauses"
     languages = ("en", "de")
@@ -48,9 +52,10 @@ class CaptionPauseStep(TextStep):
             edits.append(
                 Edit(
                     Span(index, len(label), len(label)),
-                    EditKind.PAUSE,
-                    reason="caption label on its own line",
+                    EditKind.REPLACE,
+                    reason="caption label on its own line: read as 'Table 2:'",
                     step=self.id,
+                    replacement=":",
                 )
             )
         return edits

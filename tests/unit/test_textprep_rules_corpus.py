@@ -140,8 +140,8 @@ def test_no_placeholder_text_is_read_and_each_notice_names_the_truth_item(paper:
 
 
 # The captions whose label stands on a line of its own over its title, with no punctuation
-# between them, by paper: each gets a pause after its label (#1781). Every other caption
-# prints a full stop or colon after its label, or its title on the label's line.
+# between them, by paper: each gets a colon after its label, its pause (#1781, #1792). Every
+# other caption prints a full stop or colon after its label, or its title on the label's line.
 PAUSED_LABELS: dict[str, list[str]] = {"sci2audio-ieee-sample": ["TABLE I"]}
 
 
@@ -159,11 +159,11 @@ def test_a_caption_label_on_a_line_of_its_own_is_followed_by_a_pause(paper: Path
         label for key in ("tables", "figures") for e in facts.get(key, []) for label in e["labels"]
     }
     assert set(paused) <= printed
-    for label in paused:  # read "TABLE 1", then the pause, then its title
+    for label in paused:  # read "TABLE 1:", then its title
         block = next(b for b in doc.blocks if b.label == label)
         script = [p for p in done.script() if p.span.block == doc.blocks.index(block)]
         heard = spoken_text(script, show_pauses=True)
-        assert heard.startswith(f"{label_read(label, doc.language)} [pause] "), heard
+        assert heard.startswith(f"{label_read(label, doc.language)}: "), heard
 
 
 def all_sections(sections: tuple[Section, ...]) -> list[Section]:

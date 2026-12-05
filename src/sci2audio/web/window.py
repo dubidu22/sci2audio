@@ -23,7 +23,8 @@ and macOS; on Linux, where there is no dependable way without a GUI toolkit, the
 
 Only one sci2audio with the interface runs at a time (#641): a second start finds the
 running one through its lock (`instance.py`), asks it to show itself and ends with 0. The
-running app then brings its window forward (`AppWindow.show`).
+running app then brings its window forward (`AppWindow.show`): its server answers at once,
+and the window comes forward on a thread of its own once it can take calls (#1749).
 
 `sci2audio-app FILE...` opens files, as "Open with sci2audio" in the file manager starts it
 (#640; the Windows installer and the AppImage register it for that, never as the default):
@@ -90,6 +91,12 @@ REPUTATION_CHECKS = "IsReputationCheckingRequired"
 ALREADY_RUNNING = "sci2audio is already running: it was asked to show itself"
 HANDED = "sci2audio is already running: it was handed the files"
 MINIMISED = 1  # System.Windows.Forms.FormWindowState.Minimized
+# SetWindowPos: on top of all windows and back, keeping place, size and focus (#1749)
+HWND_TOPMOST = -1
+HWND_NOTOPMOST = -2
+SWP_NOSIZE = 0x0001
+SWP_NOMOVE = 0x0002
+SWP_NOACTIVATE = 0x0010
 
 # What the self test reads in the window: the page's title and language, whether the rail
 # is drawn and where the page is. JSON, so the window hands back one string. A plain
@@ -177,6 +184,48 @@ def load_webview(platform: str = sys.platform) -> Any | None:
     except ImportError:
         return None
     return webview
+
+
+def load_engine(webview: Any) -> None:
+    """Load the window engine's GUI library (WinForms and WebView2 through pythonnet on
+    Windows, Cocoa on macOS) now, as `webview.start()` would later, on this same thread.
+    Loading .NET holds Python's interpreter lock as long as it takes, and on a fresh
+    Windows that kept a running server from answering a second start for 30 s (#1749):
+    before the server runs, nobody waits on it. Raises what the engine raises when it
+    cannot load. `initialize` is pywebview's own (`webview.guilib`), which `start()` calls
+    again, then finding the library loaded."""
+    initialize = getattr(webview, "initialize", None)
+    if initialize is not None:
+        initialize()
+
+
+def put_on_top(handle: int, user32: Any = None) -> None:
+    """Put the window `handle` on top of all others for a moment and back (Windows), which
+    raises it even where Windows would only flash its taskbar button. Through ctypes, which
+    lets go of Python's interpreter lock while the GUI thread handles the call: pywebview's
+    `on_top` sets the form's TopMost from the calling thread with the lock held, and the
+    GUI thread, which needs the lock for its own callbacks while pages load, never got to
+    it; the window hung (#1749). Raises OSError when Windows refused."""
+    if user32 is None:
+        import ctypes
+        from ctypes import wintypes
+
+        # a library object of our own, so the argument types set here are nobody else's
+        user32 = ctypes.WinDLL("user32", use_last_error=True)  # type: ignore[attr-defined]
+        user32.SetWindowPos.argtypes = [
+            wintypes.HWND,
+            wintypes.HWND,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_uint,
+        ]
+        user32.SetWindowPos.restype = wintypes.BOOL
+    flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+    for after in (HWND_TOPMOST, HWND_NOTOPMOST):
+        if not user32.SetWindowPos(handle, after, 0, 0, 0, 0, flags):
+            raise OSError(f"SetWindowPos refused ({after})")
 
 
 def load_appkit(platform: str = sys.platform) -> Any | None:
@@ -319,12 +368,17 @@ class AppWindow:
         # WebView2's reputation checks as read back once the control was ready (#644), for
         # the self test's report on Windows; None until then, or where they could not be set
         self.reputation_checks: bool | None = None
-        # the files Apple Events hand over (#1728): opened one handover after the other, in
-        # the order they came, never on the main thread, where Cocoa delivers them
+        # the window's own thread: the files Apple Events hand over (#1728) and what a second
+        # start asks (#1749), done one after the other in the order they came, never on the
+        # thread that asked (Cocoa's main thread, the server's request thread)
         self._opening = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sci2audio-open")
         # set while a handed file is on its way: the self test then waits for its page
         self._awaiting_document = threading.Event()
         self.finder: Any = None  # the Apple Event handler, kept while the window runs
+        # what other threads ask of the window (#1749), held until it can take calls: its
+        # first page loaded, or WebView2 is ready (#644); None from then on
+        self._held: list[Callable[[], None]] | None = []
+        self._holding = threading.Lock()
 
     def strings(self) -> Strings:
         """The language of the page the window showed last, else the system's (#631)."""
@@ -362,19 +416,25 @@ class AppWindow:
             self._opening.shutdown(wait=False, cancel_futures=True)
 
     def show(self) -> None:
-        """Bring the window forward: a second start of the app asked (#641). Called from
-        the server's request thread; pywebview hands each call to the GUI thread. A
-        minimised window is put back first. On macOS the app itself is then made the
-        active one. On Windows a window that is maximised keeps its size, and the window
-        is put on top for a moment, which raises it even where Windows would only flash
-        its taskbar button. Never raises: the second start waits for the answer."""
+        """Bring the window forward (`bring_forward`): a second start of the app asked
+        (#641). Called from the server's request thread, which must answer the second
+        start at once: each pywebview call waits for the GUI thread (on Windows through
+        `Invoke`), which is busy while WebView2 starts, and three Windows smoke tests hung
+        there (#1749). So it only queues the work for the window's own thread."""
+        self._post(self.bring_forward)
+
+    def bring_forward(self) -> None:
+        """Bring the window forward, on the window's own thread (`show`). A minimised
+        window is put back first. On macOS the app itself is then made the active one. On
+        Windows a window that is maximised keeps its size, and the window is put on top
+        for a moment, which raises it even where Windows would only flash its taskbar
+        button. Never raises: the log says what failed."""
         try:
             if self.platform != "win32" or self._minimised():
                 self.window.restore()
             self.window.show()
             if self.platform == "win32":
-                self.window.on_top = True
-                self.window.on_top = False
+                put_on_top(int(self.window.native.Handle.ToInt64()))
             elif self.platform == "darwin":
                 appkit = load_appkit()
                 if appkit is not None:
@@ -385,11 +445,38 @@ class AppWindow:
             log.info("another start asked: the window was brought forward")
 
     def open_page(self, page: str) -> None:
-        """Go to one of the app's pages and come forward: a second start handed over a file,
-        now opened (#640). Called from the server's request thread."""
-        if self._go(self.config.origin + page):
+        """Go to one of the app's pages and come forward (`go_to`): a second start handed
+        over a file, now opened (#640). Called from the server's request thread: queued for
+        the window's own thread, as `show` is."""
+        self._post(lambda: self.go_to(page))
+
+    def go_to(self, page: str) -> None:
+        """Go to `page` and come forward, on the window's own thread. Through the start
+        link, as `_open_handed` goes: once WebView2 is ready the window may not yet have
+        traded the first start link for its cookie."""
+        if self._go(self.config.start_url_to(page)):
             log.info("another start handed over a file: the window shows its page")
-        self.show()
+        self.bring_forward()
+
+    def _post(self, call: Callable[[], None]) -> None:
+        """Have the window's own thread do `call`, once the window can take calls; the
+        calls are done in the order they came, never on the asking thread."""
+        with self._holding:
+            if self._held is not None:
+                self._held.append(call)
+            else:
+                self._send(call)
+
+    def _send(self, call: Callable[[], None]) -> None:
+        with contextlib.suppress(RuntimeError):  # the window has closed: nothing to show
+            self._opening.submit(call)
+
+    def window_ready(self) -> None:
+        """The window can take calls: what was held for it is done now (#1749)."""
+        with self._holding:
+            held, self._held = self._held or [], None
+            for call in held:
+                self._send(call)
 
     def _go(self, url: str) -> bool:
         """Load `url`; pywebview hands the load to the GUI thread. Never raises; the address
@@ -421,10 +508,10 @@ class AppWindow:
             if opened.page is not None:
                 if self._go(self.config.start_url_to(opened.page)):
                     log.info("an Apple Event handed over a file: the window shows its page")
-                self.show()
+                self.bring_forward()  # on the window's own thread already, as before #1749
                 return
             self._awaiting_document.clear()
-            self.show()
+            self.bring_forward()
             if self.selftest is not None:
                 self.loaded()  # the page that loaded meanwhile was left for this one
         except Exception as error:  # a thread of its own: nobody else would see it
@@ -451,10 +538,18 @@ class AppWindow:
 
     def engine_ready(self, sender: Any, args: Any) -> None:
         """The WebView2 control is ready (after pywebview's own handler, which started
-        loading the start link): switch its reputation checks off. The setting holds from
-        the next navigation on, so once it is off the start link is opened again, and the
-        first page the person sees is loaded without the check too. The start token is not
-        single-use (`security.py`), so the second start link signs in as the first would."""
+        loading the start link): switch its reputation checks off (`set_up_engine`), then
+        the window takes the calls held for it (#1749)."""
+        try:
+            self.set_up_engine(sender, args)
+        finally:
+            self.window_ready()
+
+    def set_up_engine(self, sender: Any, args: Any) -> None:
+        """Switch the ready control's reputation checks off. The setting holds from the next
+        navigation on, so once it is off the start link is opened again, and the first page
+        the person sees is loaded without the check too. The start token is not single-use
+        (`security.py`), so the second start link signs in as the first would."""
         try:
             if not args.IsSuccess:  # pywebview logs why; there is no control to set up
                 return
@@ -489,7 +584,9 @@ class AppWindow:
     def loaded(self) -> None:
         """Each page load: the close question follows the page's language. In the self
         test, once the interface (not the start link, nor a load that ended on no page)
-        has loaded: read it, write the report and close."""
+        has loaded: read it, write the report and close. The first load also lets the
+        window take the calls held for it (#1749)."""
+        self.window_ready()
         self.localize()
         if self.selftest is None or self._checked.is_set():
             return
@@ -552,6 +649,7 @@ def tell_problems(problems: Sequence[Problem]) -> None:
 def run_window(webview: Any, *, selftest: Path | None = None, files: Sequence[Path] = ()) -> int:
     """The app with its window, opening `files` (#640). Returns the exit code; raises what
     the window engine raises when it can't start, so `main` can fall back to the browser."""
+    load_engine(webview)
     sock = bind()
     port = sock.getsockname()[1]
     later: list[Path] = []  # the Finder's files, which come once the lock was found (#1746)
