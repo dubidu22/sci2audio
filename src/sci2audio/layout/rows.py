@@ -201,7 +201,7 @@ class RowRules:
         last = rows[-1]
         if last.bold != next_row.bold:
             return True
-        if self._display(last):
+        if self._display(rows):
             return False
         shape = self._aligned(last, next_row)
         if shape is not None and _italic(last) != _italic(next_row):
@@ -250,10 +250,15 @@ class RowRules:
         middles = [(row.box.x0 + row.box.x1) / 2 for row in window]
         return "centred" if len(_places(middles, reach)) == 1 else None
 
-    def _display(self, row: Row) -> bool:
-        """True for a title or heading line: bigger than the body text, or bold. Its lines
-        are often centred or ragged, so only a change of style or white ends it."""
-        return row.bold or row.size > (1 + self.settings.size_change) * self.body
+    def _display(self, rows: list[Row]) -> bool:
+        """True for the lines of a title or heading: bold, or bigger than the body text with
+        none of them filling its column. Their lines are often centred or ragged, so only a
+        change of style or white ends them. Rows that fill their column are running text,
+        though bigger than a body size that a longer reference list or abstract in smaller
+        type sets (#1835): a short line or an indent still ends their paragraph."""
+        last = rows[-1]
+        bigger = last.size > (1 + self.settings.size_change) * self.body
+        return last.bold or (bigger and not any(self.runs_on(row) for row in rows))
 
     def _outdented(self, rows: list[Row], row: Row) -> bool:
         """True if the row starts further out than the paragraph's last row, and that row is
