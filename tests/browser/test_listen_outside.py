@@ -103,16 +103,18 @@ def test_an_audiobook_from_the_command_line_plays_with_its_text(
 def test_a_command_line_row_that_plays_nothing_leads_to_why_by_keyboard_and_pointer(
     signed_in: Page, live: Live, browser: Browser, tmp_path: Path
 ) -> None:
-    """#1640: a command-line audiobook with a chapter's file deleted plays nothing, so its
-    title is no link (#1295); the link after its status, "Why nothing plays", is reached
-    with the keyboard and the pointer, is a pointer target 24 px high (WCAG 2.5.8), passes
-    axe in English and German, and leads to the Listen page, which says why."""
+    """#1640: a command-line audiobook with its chapters' files deleted plays nothing, so
+    its title is no link (#1295); the link after its status, "Why nothing plays", is
+    reached with the keyboard and the pointer, is a pointer target 24 px high (WCAG 2.5.8),
+    passes axe in English and German, and leads to the Listen page, which says why. Every
+    MP3 is deleted since #1296: with one gone, the chapters left play."""
     document = make_audiobook(signed_in, live)
     stored = live.state.store.get(document)
     assert stored is not None
     folder = audiobook_of(stored.folder, document, []).recorded_folder
     assert folder is not None
-    sorted(folder.glob("*.mp3"))[0].unlink()
+    for mp3 in folder.glob("*.mp3"):
+        mp3.unlink()
     job = OutsideJob(document, "paper.pdf", stored.folder, folder)
     with listen_server(tmp_path / "listen", job, live) as (origin, start):
         context = browser.new_context()
