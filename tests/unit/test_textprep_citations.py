@@ -9,6 +9,7 @@ around citations.
 
 import re
 from collections.abc import Callable
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -910,26 +911,31 @@ def sentences(draw: st.DrawFn) -> tuple[str, list[str]]:
 YEAR_OR_NUMBER = re.compile(r"\((?:[^()]*\b(?:2019|2016|2022|2020)\b[^()]*)\)|\[\d[\d,;–\s-]*\]")
 
 
-@given(sentences())
-def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) -> None:
-    text, placed = case
-    document = make_document([(BlockKind.PARAGRAPH, text)])
-    check_text_step(STEP, [document], allow_ask=False)
-    spoken = " ".join(render(run_steps(document, EN, (STEP,), strict=True)))
-    for left in YEAR_OR_NUMBER.finditer(spoken):  # only maths, intervals and dates stay
-        before = spoken[: left.start()]
-        # ... and a year after an article and a word: "the Smith (2019)" (D-448, #110)
-        assert (
-            left.group() in LEFT_ALONE
-            or re.search(r"(?:[=∈]|CI)\s*\Z", before)
-            or re.search(r"(?<!\S)the\s+Smith\s*\Z", before)
-        ), (text, spoken)
-    # every word outside the citations is still read, in order
+def without_joins_of_removed_citations(text: str, placed: list[str], found: list[Edit]) -> str:
+    """`text` with each join word blanked that stands only between two citations that both
+    go: it goes with them, as a removed citation's edge words do (#305); an "and" read alone
+    is noise (#1480). A join word beside a spoken word or a read citation stays."""
+    gone = {i for e in found if e.kind is EditKind.REMOVE for i in range(e.span.start, e.span.end)}
+    spans, position = [], 0
+    for citation in placed:  # in order; no run of words prints a citation
+        start = text.index(citation, position)
+        position = start + len(citation)
+        spans.append((start, position, gone.issuperset(range(start, position))))
+    join = re.compile(rf"[\s,;.]*(?<!\w)({citations.WORDS['en'].join_words})(?!\w)[\s,;.]*")
+    for (_, end, first_goes), (start, _, second_goes) in pairwise(spans):
+        if first_goes and second_goes and (match := join.fullmatch(text, end, start)):
+            text = text[: match.start(1)] + " " * len(match[1]) + text[match.end(1) :]
+    return text
+
+
+def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]) -> str | None:
+    """The first word outside the citations that `spoken` does not read, in order."""
+    outside = without_joins_of_removed_citations(text, placed, found)
     # a bracket of lead words and citations goes whole: "( see [12])", "( [12], see [3])"
     # (D-172), and so does one of lead words and a narrative citation: "( e.g., Smith
     # (2019))" (D-447, #145)
     lead = r"(?:[\s,;]|see|also|e\.g\.,)*"
-    outside = re.sub(rf"\({lead}(?:\[\d[\d,;–\s-]*\]{lead})+\)", " ", text)
+    outside = re.sub(rf"\({lead}(?:\[\d[\d,;–\s-]*\]{lead})+\)", " ", outside)
     outside = re.sub(r"\((?:\s|see|also|e\.g\.,)*Smith\s\(2019\)\s*\)", " ", outside)
     for citation in placed:
         outside = outside.replace(citation, "\0")
@@ -952,12 +958,52 @@ def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) ->
     for word in (w for w in words if w):
         while position < len(said) and said[position] != word:
             position += 1
-        assert position < len(said), (word, text, spoken)
+        if position == len(said):
+            return word
         position += 1
+    return None
+
+
+@given(sentences())
+@example(("[12]. [12]. [12], and [12].", ["[12]"] * 4))  # #1480: the "and" goes with them
+@example(("See [12], and [12].", ["[12]"] * 2))  # read: the "and" stays
+def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) -> None:
+    text, placed = case
+    document = make_document([(BlockKind.PARAGRAPH, text)])
+    check_text_step(STEP, [document], allow_ask=False)
+    spoken = " ".join(render(run_steps(document, EN, (STEP,), strict=True)))
+    for left in YEAR_OR_NUMBER.finditer(spoken):  # only maths, intervals and dates stay
+        before = spoken[: left.start()]
+        # ... and a year after an article and a word: "the Smith (2019)" (D-448, #110)
+        assert (
+            left.group() in LEFT_ALONE
+            or re.search(r"(?:[=∈]|CI)\s*\Z", before)
+            or re.search(r"(?<!\S)the\s+Smith\s*\Z", before)
+        ), (text, spoken)
+    # every word outside the citations is still read, in order
+    assert first_word_lost(text, placed, spoken, edits(text)) is None, (text, spoken)
     assert " ." not in spoken
     assert " ," not in spoken
     for doubled in ("..", ",.", ";."):  # ".," stays after "et al." ("et al., “Solving")
         assert spoken.count(doubled) <= text.count(doubled), (doubled, text, spoken)
+
+
+@pytest.mark.parametrize(
+    ("text", "spoken", "lost"),
+    [  # #1480: the property still misses a join word beside what is read
+        ("See [12], and [12].", "See references 12 12.", "and"),  # between read citations
+        ("[12]. [12], and noise [12].", "noise.", "and"),  # a spoken word after it
+        ("noise [12] and [12] and noise", "noise noise", "and"),  # the second "and"
+        # only between citations that both go, it goes with them
+        ("[12]. [12]. [12], and [12].", "", None),
+        ("noise [12], and [12].", "noise.", None),
+    ],
+)
+def test_the_word_check_misses_a_join_word_only_between_removed_citations(
+    text: str, spoken: str, lost: str | None
+) -> None:
+    placed = re.findall(r"\[12\]", text)
+    assert first_word_lost(text, placed, spoken, edits(text)) == lost
 
 
 @given(st.text(alphabet=st.sampled_from("([])Smith, 2019;et al.&and e.g. 12–5\n"), max_size=80))
@@ -2318,3 +2364,65 @@ def test_readings_the_mutant_search_found(language: str, off: str, printed: str,
     run = run_steps(document, StepContext(language), (STEP,), switched_off, strict=True)
     lines = render(run)
     assert (lines[0] if lines else "") == said
+
+
+# ---- the job's whole language tag (#1495) ---------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("tag", "said"),
+    [("en-US", "5 meters"), ("en", "5 metres"), ("en-GB", "5 metres"), ("en-AU", "5 metres")],
+)
+def test_the_rules_know_the_unit_names_of_the_jobs_region(tag: str, said: str) -> None:
+    # every unit name is lower case, so no bracket's reading shows it today: a second run of
+    # an en-US job reads "5 meters (2019)", which is a measure before a year bracket (#1329)
+    assert citations._Rules(tag)._after_a_measure(f"The rod was {said}")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Das zeigte (Müller u. a., 2019) schon.",
+        "Das zeigte (vgl. Müller und Schmidt, 2019, S. 4) schon.",
+        "Es wog 5 Kilogramm (2019) mehr.",
+    ],
+)
+@pytest.mark.parametrize("tag", ["de-DE", "de-AT", "DE-at"])
+def test_the_guess_reads_a_regional_german_tag_as_german(tag: str, text: str) -> None:
+    assert citations.citation_removals(text, [], tag) == citations.citation_removals(text, [], "de")
+
+
+def test_the_guess_finds_a_german_citation_under_a_regional_tag() -> None:
+    assert citations.citation_removals("Das zeigte (Müller u. a., 2019) schon.", [], "de-DE") == [
+        (10, 31)
+    ]
+    assert citations.citation_removals("Es wog 5 Kilogramm (2019) mehr.", [], "de-DE") == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["It was 5 meters (2019) long.", "It was 5 metres (2019) long.", "Smith (2019) showed it."],
+)
+@pytest.mark.parametrize("tag", ["en-US", "en-GB"])
+def test_the_guess_reads_a_regional_english_tag_as_english(tag: str, text: str) -> None:
+    assert citations.citation_removals(text, [], tag) == citations.citation_removals(text, [], "en")
+
+
+@pytest.mark.parametrize(
+    ("tag", "printed", "said"),
+    [
+        ("en-US", "The rod was 5 m (2019) long.", "The rod was 5 meters (2019) long."),
+        ("en-GB", "The rod was 5 m (2019) long.", "The rod was 5 metres (2019) long."),
+        ("en-US", "It held 2 L (Smith 2019) of water.", "It held 2 liters of water."),
+        ("de", "Das zeigte (Müller u. a., 2019) schon.", "Das zeigte schon."),
+        ("de-DE", "Das zeigte (Müller u. a., 2019) schon.", "Das zeigte schon."),
+    ],
+)
+def test_a_regional_tag_reads_as_its_language_does_and_a_second_run_the_same(
+    tag: str, printed: str, said: str
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, printed)], tag)
+    first = run_steps(document, StepContext(tag), strict=True)
+    assert spoken_text(first.script()) == said
+    again = run_steps(rebuilt_from_script(document, first.script()), StepContext(tag), strict=True)
+    assert spoken_text(again.script()) == said

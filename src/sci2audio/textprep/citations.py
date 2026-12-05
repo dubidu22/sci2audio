@@ -86,7 +86,7 @@ from sci2audio.textprep.readings import (
 )
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import ABBREVIATIONS
-from sci2audio.textprep.wording import Wording, wording_for
+from sci2audio.textprep.wording import wording_for
 
 # looks at a block's brackets beyond the first: one per bracket the text holds, since each
 # look that changes something decides at least one more level of a nest (D-577, D-588)
@@ -663,13 +663,8 @@ class CitationStep(TextStep):
         return self.examine(document, context).edits
 
     def examine(self, document: Document, context: StepContext) -> Findings:
-        words = WORDS[context.language.split("-", 1)[0].lower()]
-        language = context.language.split("-", 1)[0].lower()
         rules = _Rules(
-            words,
-            wording_for(context.language),
-            ABBREVIATIONS.get(language, frozenset()) | words.abbreviations,
-            language,
+            context.language,
             listed_keys(document),
             editions=edition_signal(document),
             # with links switched off a link is read: no join word goes past it (#628)
@@ -692,7 +687,7 @@ class CitationStep(TextStep):
             text = view.read
             links = _moved(marked.unread(Unread.LINKS), view.kept)
             links_view = (
-                _LinksView(text, marked.read, view.kept, marked.kept, language)
+                _LinksView(text, marked.read, view.kept, marked.kept, rules.language)
                 if len(text) < len(marked.read)
                 else None
             )
@@ -840,23 +835,25 @@ def _moved(spans: Sequence[tuple[int, int]], target: Sequence[int]) -> list[tupl
 class _Rules:
     def __init__(
         self,
-        words: CitationWords,
-        wording: Wording,
-        abbreviations: frozenset[str],
-        language: str = "en",
+        tag: str = "en",
         keys: frozenset[str] = frozenset(),
         links_read: bool = False,
         units_read: bool = True,
         editions: bool = False,
     ) -> None:
+        # the job's whole language tag ("de-AT"): its words are those of its language, but
+        # the units step names a unit by the tag's region ("en-US" reads "meters", #1495)
+        language = tag.split("-", 1)[0].lower()
+        words = WORDS.get(language, WORDS["en"])
+        self.units_tag = tag if language in ("en", "de") else "en"
         self.words = words
         self.editions = editions  # the document cites two editions: page pairs cite (D-812)
         self.links_read = links_read  # the links category is off: links stay in the script
         # False where the units step asks this step, so this step must not ask it in turn
         self.units_read = units_read
         self.keys = keys  # the keys the document's entries print (#254, #377)
-        self.wording = wording
-        self.abbreviations = abbreviations
+        self.wording = wording_for(tag)
+        self.abbreviations = ABBREVIATIONS.get(language, frozenset()) | words.abbreviations
         self.part = _part_pattern(words)
         self.numeric_aside = _numeric_aside_pattern(words)
         years = rf"{_years(words)}{_locator(words)}"
@@ -953,7 +950,7 @@ class _Rules:
         # "(2019)" (#101)
         # a unit's reading after a number: a year bracket after it is content, not a
         # citation, before a second run too ("5 °C (2019)" as "5 degrees Celsius (2019)")
-        measured = words_of("units", "de" if language == "de" else "en")
+        measured = words_of("units", self.units_tag)
         self.measures = tuple(sorted(measured.measures, key=len, reverse=True))
         ones = "|".join(map(re.escape, sorted(measured.ones, key=len, reverse=True)))
         self.number_end = re.compile(rf"(?:\d|(?<!\w)(?:{ones}))\Z" if ones else r"\d\Z")
@@ -2760,7 +2757,7 @@ class _Rules:
         if not self.units_read:
             return before
         end = position - (len(before) - len(before.rstrip()))
-        reading = ending_at(readings_of("units", text, self.language), end)
+        reading = ending_at(readings_of("units", text, self.units_tag), end)
         if reading is None or reading.start < position - len(before):
             return before
         said = f"{text[position - len(before) : reading.start]}{reading.words.strip()}"
@@ -2956,7 +2953,7 @@ class _Rules:
         ask that step back ("[2]3x(Smith, 2019)", #1329): there it is False."""
         if not self.units_read:
             return False
-        found = first_from(readings_of("units", text, self.language), position)
+        found = first_from(readings_of("units", text, self.units_tag), position)
         return found is not None and found.start == position and found.words[:1].isalpha()
 
     def _glued_word(self, text: str, position: int) -> bool:
@@ -3341,15 +3338,7 @@ def citation_removals(
     the units step's readings, which ask the guess in turn (`readings.Unread.CITATION_GUESS`,
     #1510). The module reads the guess's text and puts these spans back on it. Keys are
     judged as if no reference list printed them."""
-    words = WORDS.get(language, WORDS["en"])
-    rules = _Rules(
-        words,
-        wording_for(language),
-        ABBREVIATIONS.get(language, frozenset()) | words.abbreviations,
-        language,
-        frozenset(),
-        units_read=False,
-    )
+    rules = _Rules(language, units_read=False)
     return [
         (start, end)
         for start, end, kind, *_ in rules.block(read, list(links))
