@@ -205,6 +205,24 @@ def test_the_nightly_runs_the_fast_suite_on_python_3_13() -> None:
     assert "      py313:" in block(NIGHTLY, "on:")
 
 
+def test_the_nightly_runs_the_plugin_guard_tests_on_python_3_14() -> None:
+    """#1428: the plugin guard leans on how CPython's garbage collector counts and frees,
+    `requires-python` allows 3.14, and no other job runs 3.14; its isolation tests are the
+    proof, run there every night and by hand behind their own switch."""
+    job = block(NIGHTLY, "  plugin-guard-py314:")
+    assert "    name: plugin guard (ubuntu-latest, py3.14)" in job
+    assert "    runs-on: ubuntu-latest" in job
+    assert '          python-version: "3.14"' in job
+    assert "          cache-suffix: py3.14" in job
+    version = block(job, "      - name: The tests run on Python 3.14")
+    assert "sys.version_info[:2] == (3, 14)" in version
+    guard = block(job, "      - name: The plugin guard's tests on Python 3.14")
+    assert "uv run pytest tests/unit/test_textprep_plugin_isolation.py" in guard
+    switch = r"^    if: github\.event_name != 'workflow_dispatch' \|\| inputs\.py314$"
+    assert re.search(switch, job, re.M), job
+    assert "      py314:" in block(NIGHTLY, "on:")
+
+
 def load_ci_passed():
     path = ROOT / ".github" / "scripts" / "ci_passed.py"
     spec = importlib.util.spec_from_file_location("sci2audio_ci_passed", path)
