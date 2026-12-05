@@ -498,6 +498,28 @@ def test_a_comparison_sign_glued_to_a_removed_link_is_judged_past_it(
 
 @pytest.mark.parametrize(
     ("printed", "language"),
+    [("It holds x = https://x.org/a.", "en"), ("Es gilt x = https://x.org/a.", "de")],
+)
+def test_a_sign_before_a_link_after_its_white_space_is_judged_past_it(
+    printed: str, language: str
+) -> None:
+    # the links step removes the link with the white space before it, after which a second
+    # run finds "x =." and reads no sign; a job that keeps its links reads it (#1853)
+    document = make_document([(BlockKind.PARAGRAPH, printed)], language)
+    assert STEP.find(document, StepContext(language)) == []
+    kept = StepContext(language, switched_off=frozenset({Category.LINKS}))
+    assert STEP.find(document, kept) != []
+
+
+def test_a_sign_before_a_join_word_and_a_bracket_keeps_clear_of_the_white_space() -> None:
+    # the citations step removes " and (Smith, 2019)" between two join words (#1853)
+    printed = "x = and (Smith, 2019) and y"
+    [reading] = statistics.find_readings(printed, "en")
+    assert (reading.start, reading.end) == (1, 3)
+
+
+@pytest.mark.parametrize(
+    ("printed", "language"),
     [
         ("Es gilt x <siehe https://x.org/a.", "de"),  # "x <." on a second run
         ("It holds x <see https://x.org/a, here.", "en"),

@@ -6111,6 +6111,29 @@ expected = [
 ]
 
 [[case]]
+id = "de-ordinal-after-a-range-en-dash"
+audit = 0
+issue = 1841
+goal = "A German ordinal glued after the en dash of a range the numbers step reads 'bis' is read as the date it is on the first run, as the second run reads it after 'bis' ('5–3. Mai' is '5 bis dritten Mai'); a year read in hundreds before the dash follows it. A range whose first day has its own full stop ('vom 1.–3. Mai') stays as printed, as before, and so does one glued to a word's full stop, which is left whole for the citations step (#1807, #1841)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es war 5–3. Mai hier." },
+    { kind = "paragraph", text = "Es war 1234–3. Mai hier." },
+    { kind = "paragraph", text = "Es war 5 –30. Juni hier." },
+    { kind = "paragraph", text = "Es war 5–3. Kapitel hier." },
+    { kind = "paragraph", text = "Der Kurs lief vom 1.–3. Mai hier." },
+    { kind = "paragraph", text = "Sie wohnen im Haus.5–3. Mai hier." },
+]
+expected = [
+    "Es war 5 bis dritten Mai hier.",
+    "Es war 12 hundert 34 bis dritten Mai hier.",
+    "Es war 5 bis dreißigsten Juni hier.",
+    "Es war 5 bis 3. Kapitel hier.",
+    "Der Kurs lief vom 1.–3. Mai hier.",
+    "Sie wohnen im Haus.5–3. Mai hier.",
+]
+
+[[case]]
 id = "de-accent-glued-before-a-removed-link"
 audit = 0
 issue = 1833
@@ -6135,4 +6158,21 @@ expected = [
     "Es gilt x kleiner als 3 hier.",
     "Es gilt x <.",
     "Es ist x¸ Lee.",
+]
+
+[[case]]
+id = "de-a-sign-before-a-removed-link-after-its-white-space"
+audit = 0
+issue = 1853
+goal = "A sign before a link the links step removes after its white space is judged past the link, as a second run sees it: 'x = https://….' stays 'x =.' as 'x =.' does, and 'x = siehe https://… y' reads 'gleich'. A citation between two join words leaves the sign's reading as it was (#1853)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt x = https://x.org/a." },
+    { kind = "paragraph", text = "Es gilt x = siehe https://x.org/a y hier." },
+    { kind = "paragraph", text = "Es gilt x = und (Smith, 2019) und y hier." },
+]
+expected = [
+    "Es gilt x =.",
+    "Es gilt x gleich y hier.",
+    "Es gilt x gleich und y hier.",
 ]

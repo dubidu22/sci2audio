@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted (Colin, 5 Dec 2026)
 ---
 
 # English line-end hyphens may ask TeX's hyphenation patterns; no word list of the vocabulary
