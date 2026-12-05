@@ -441,8 +441,9 @@ def test_an_english_run_mixing_a_hyphen_and_a_dash_glued_to_a_word_is_left_on_ev
         # after a full stop and a space, or a space inside the run, the dash is read as before
         ("It ended. 1-3,5–8 people came.", "It ended. 1-3,5 to 8 people came."),
         ("We cite them.1-3, 5–8 Then", "We cite them.1-3, 5 to 8 Then"),
-        # ... and after a listed abbreviation, which the abbreviations step reads with a space
-        ("See Fig.1-3,5–8 here.", "See Fig.1-3,5 to 8 here."),
+        # ... and after a listed abbreviation, which the abbreviations step reads with a space;
+        # its hyphen too, as the list is a label's (#1867)
+        ("See Fig.1-3,5–8 here.", "See Fig.1 to 3,5 to 8 here."),
         # ... and after a word of one or two letters: a page or a number
         ("See pp.1-3,5–8 here.", "See pp.1-3,5 to 8 here."),
         # ... and at a line's end, as an en dash alone is there
@@ -460,10 +461,82 @@ def test_an_english_mixed_dash_run_after_a_space_an_abbreviation_or_a_short_word
     ("printed", "said"),
     [
         ("The house is our own.1-3,5–8 What", "The house is our own.1-3,5–8 What"),
-        ("See Fig.5-8 and Fig.1-3,5–8 here.", "See Figure 5 to 8 and Figure 1-3,5 to 8 here."),
+        ("See Fig.5-8 and Fig.1-3,5–8 here.", "See Figure 5 to 8 and Figure 1 to 3,5 to 8 here."),
     ],
 )
 def test_the_whole_chain_reads_an_english_mixed_dash_run_the_same_on_a_second_run(
+    printed: str, said: str
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, printed)], "en")
+    once = spoken_text(run_steps(document, StepContext("en"), strict=True).script())
+    assert once == said
+    again = make_document([(BlockKind.PARAGRAPH, once)], "en")
+    assert spoken_text(run_steps(again, StepContext("en"), strict=True).script()) == once
+
+
+# #1867: a comma list of hyphen ranges of small whole numbers after a label word or a listed
+# abbreviation is read as the en dash list is, so one list does not read two ways
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("See Figures 1-3,5-8 here.", "See Figures 1 to 3,5 to 8 here."),
+        ("See Figures 1-3,5-8.", "See Figures 1 to 3,5 to 8."),
+        ("See Fig. 1-3,5-8 here.", "See Fig. 1 to 3,5 to 8 here."),
+        ("See Fig.1-3,5-8 here.", "See Fig.1 to 3,5 to 8 here."),
+        ("See Fig.1-3,5–8 here.", "See Fig.1 to 3,5 to 8 here."),
+        ("See Fig.1–3,5-8 here.", "See Fig.1 to 3,5 to 8 here."),
+        ("See Sections 1-3,5-8,10 here.", "See Sections 1 to 3,5 to 8,10 here."),
+        ("See Figures 1,2-4 here.", "See Figures 1,2 to 4 here."),
+        ("See Figures 1-3, 5-8,10-12 here.", "See Figures 1 to 3, 5 to 8,10 to 12 here."),
+        (
+            "See Figures 1-3,5-8 and 10-12,14-15 here.",
+            "See Figures 1 to 3,5 to 8 and 10 to 12,14 to 15 here.",
+        ),
+        ("See pp. 100-120,130-145 here.", "See pp. 100 to 120,130 to 145 here."),
+        ("See p. 1-3,5-8 here.", "See p. 1 to 3,5 to 8 here."),
+        ("See cf. 1-3,5-8 here.", "See cf. 1 to 3,5 to 8 here."),
+        ("In steps 1-3,5-8 we wait.", "In steps 1 to 3,5 to 8 we wait."),
+    ],
+)
+def test_a_comma_list_of_hyphen_ranges_after_a_label_is_read(printed: str, said: str) -> None:
+    assert read_in(printed, "en") == said
+    assert read_in(said, "en") == said
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "It cost 1,000-2,000 here.",  # no label word, and a grouped number
+        "See pages 1,000-2,000 here.",  # a grouped number: "000" is no label
+        "See pages 1,500-2,500 here.",  # ... and a falling pair "500-2" in it
+        "See Figures 1.5-3,5-8 here.",  # a decimal
+        "See Figures 1-3,5-8.5 here.",  # ... at its end
+        "See Figure 3-1,5-8 here.",  # a falling pair: a score or a code
+        "See values 1-3,5-8 here.",  # no label word
+        "See Figures 1-3,5-8a here.",  # a label with a letter
+        "See Figures 1-3,1000-1200 here.",  # a number of four digits
+        "See Figures 01-03,05-08 here.",  # a leading zero, as a grouped number's part has
+        "See pp.1-3,5-8 here.",  # glued to an unlisted abbreviation, as "pp.5-8" is (#1839)
+        "The house is our own.1-3,5-8 What",  # glued to a word: the citations step's (#1807)
+    ],
+)
+def test_a_comma_list_of_hyphen_ranges_but_a_label_s_is_left(printed: str) -> None:
+    assert read_in(printed, "en") == printed
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("See Figures 1-3,5-8 here.", "See Figures 1 to 3,5 to 8 here."),
+        ("See Fig.1-3,5–8 here.", "See Figure 1 to 3,5 to 8 here."),
+        (
+            "See Fig. 1-3,5-8 and Sec. 2-4,6 here.",
+            "See Figure 1 to 3,5 to 8 and Section 2 to 4,6 here.",
+        ),
+        ("See pp. 1-3,5-8 here.", "See pp. 1 to 3,5 to 8 here."),
+    ],
+)
+def test_the_whole_chain_reads_a_comma_list_of_hyphen_ranges_the_same_on_a_second_run(
     printed: str, said: str
 ) -> None:
     document = make_document([(BlockKind.PARAGRAPH, printed)], "en")
@@ -580,6 +653,11 @@ def test_a_long_block_is_quick() -> None:
         (lambda n: "a" + " " * n + "1234 participants", 100_000),
         # every way of joining a word split at many line ends is no list to go through (#1238)
         (lambda n: "It holds 1234 " + "a-\n" * n + "bs here.", 4000),
+        # a long comma list that a decimal at its end makes no label's list is looked at once,
+        # not again from each of its numbers (#1867)
+        (lambda n: "See Figures " + "1-2, " * n + "1.5 here.", 5000),
+        (lambda n: "See Figures " + "1-2 and " * n + "1.5 here.", 5000),
+        (lambda n: "See Figures " + "1-2," * n + "1.5 here.", 5000),
     ],
     ids=[
         "reference-lines",
@@ -589,6 +667,9 @@ def test_a_long_block_is_quick() -> None:
         "powers-and-zeros",
         "long-space",
         "many-line-end-splits",
+        "comma-list",
+        "and-list",
+        "glued-comma-list",
     ],
 )
 def test_pathological_blocks_take_linear_time(sized: Callable[[int], str], size: int) -> None:
