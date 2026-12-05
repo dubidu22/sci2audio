@@ -6312,3 +6312,28 @@ expected = [
     "Der Operator ⇔ bindet am schwächsten.",
     "Also A daraus folgt B.",
 ]
+
+# ---- #1890 a German ordinal with a thousands point after a date without its year -------------
+
+[[case]]
+id = "de-numbers-a-thousands-ordinal-after-a-date-without-its-year"
+audit = 0
+issue = 1890
+goal = "Eine Ordnungszahl mit Tausenderpunkt nach einem Datum ohne Jahr ist eine Ordnungszahl, auf beiden Läufen: '1.234. Mal' ist das 1234. Mal; das Datum davor wird dann gelesen, wo ein Wort davor es zum Datum macht ('am 3.4.'), wie ein zweiter Lauf es vor dem gelesenen Wort tut, sonst bleibt es wie gedruckt; eine Ordnungszahl, die nicht gelesen wird, bleibt eine gesperrte Anzahl und das Datum wie gedruckt (#1890)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es war am 3.4. 1.234. Mal so." },
+    { kind = "paragraph", text = "Es war 3.4. 1.234. Mal so." },
+    { kind = "paragraph", text = "Vom 3.4.2019-5.4. 1.234. Mal so." },
+    { kind = "paragraph", text = "Es kam am 3.4. 1.234. Besucher." },
+    { kind = "paragraph", text = "Es war am 3.4. 1.234 Mal so." },
+    { kind = "paragraph", text = "Es war am 3.4. 3. Mai so." },
+]
+expected = [
+    "Es war am dritten April tausendzweihundertvierunddreißigstes Mal so.",
+    "Es war 3.4. tausendzweihundertvierunddreißigstes Mal so.",
+    "Vom dritten April 2019 bis fünften April tausendzweihundertvierunddreißigstes Mal so.",
+    "Es kam am 3.4. 1 234. Besucher.",
+    "Es war am 3.4. 1234 Mal so.",
+    "Es war am 3.4. 3. Mai so.",
+]
