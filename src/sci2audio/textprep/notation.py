@@ -374,7 +374,9 @@ def range_reason(text: str, start: int, end: int, word: str) -> str:
 
 # --- English ranges (N2) -------------------------------------------------------------------
 # the numbers step reads the dash "to", and the units step ends a label list at it, as a
-# second run sees "to" there (#617): one rule for both
+# second run sees "to" there (#617): one rule for both; a list after a label word runs on
+# over that "to", so its end is a label's number on both runs (#1366)
+RANGE_TO_EN = "to"
 # an en dash or figure dash, spaces allowed around it, or an em dash without spaces
 _DASH_RANGE = re.compile(r"(?<=\d)(?P<dash>\s*[–‒]\s*|—)(?=[−-]?\.?\d)")
 # ... between a number's power and a power of ten: "10⁴–10⁶ K" is "10 to the power of 4 to
@@ -505,7 +507,9 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
         start, end = match.span("dash")
         if in_a_glued_run(glued, start):
             continue
-        found.append(Candidate(start, end, " to ", range_reason(text, start, end, "to")))
+        found.append(
+            Candidate(start, end, f" {RANGE_TO_EN} ", range_reason(text, start, end, RANGE_TO_EN))
+        )
     for match in _HYPHEN_RANGE.finditer(text):
         if float(match["a"]) >= float(match["b"]):
             continue  # "3-1" is a score or a code, not a range
@@ -521,12 +525,19 @@ def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) 
             # and "pp.5-8" as "pp.5–8" is, so one page range does not read two ways
             continue
         start, end = match.span("dash")
-        found.append(Candidate(start, end, " to ", range_reason(text, start, end, "to")))
+        found.append(
+            Candidate(start, end, f" {RANGE_TO_EN} ", range_reason(text, start, end, RANGE_TO_EN))
+        )
     read = {candidate.start for candidate in found}
     for start in _label_list_hyphens(text):
         if start not in read:
             found.append(
-                Candidate(start, start + 1, " to ", range_reason(text, start, start + 1, "to"))
+                Candidate(
+                    start,
+                    start + 1,
+                    f" {RANGE_TO_EN} ",
+                    range_reason(text, start, start + 1, RANGE_TO_EN),
+                )
             )
     return found
 

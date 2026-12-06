@@ -10,6 +10,9 @@ expression, magnitude letter or symbol, with the words of `data/<language>/units
   glued ("9kg" reads "9 kilograms"). No unit is read after a label word ("Figure 2 A"), nor
   after the number of a source as the citations step reads a numeric citation ("reference 12
   mg", "Quellen 2 bis 6 kg"; printed so too): it numbers a source and is no quantity (#405).
+  In English a list of labels runs on over a range ("Figs. 2–3", "Figures 2 to 3"): after a
+  number in it past the range, a letter, glued or set apart, is the label's ("Figures 2–3B",
+  "Figs. 1–3 s"), and a longer unit set apart is read ("Fig. 2 – 5 km", #617, #1366).
 - **Plural agreement:** singular after exactly "1", plural otherwise; singular when the
   number and unit are joined by a hyphen or follow "a"/"an" ("a 5-km race" reads "a
   5-kilometre race"); every unit after "per" is singular.
@@ -72,6 +75,7 @@ from sci2audio.textprep.notation import (
     DOUBLE_ARROW,
     FILE_NUMBER_DE,
     LEFT_ARROW_TAIL,
+    RANGE_TO_EN,
     SLANTED_LETTERLIKE,
     UNSIGNED,
     english_ranges,
@@ -150,6 +154,8 @@ _LABEL_JOIN = r"(?:\s*(?:,|&|[-\u2013\u2014])\s*|\s+(?:and|or)\s+|,\s*(?:and|or)
 _LABEL_LIST = re.compile(
     rf"(?<![\w.])([^\W\d_][\w.]*)\s+{_ONE_LABEL}(?:{_LABEL_JOIN}{_ONE_LABEL})*{_LABEL_JOIN}\Z"
 )
+# a letter set apart after a number, as one unit term ("3 s", "5 A."): a panel letter there
+_LONE_LETTER = re.compile(r"[A-Za-z]\.?")
 
 
 def _label_list(joins: tuple[str, ...]) -> re.Pattern[str]:
@@ -252,6 +258,8 @@ class _Table:
     # the same for the numbers of sources, a range's "to" among the joins (#405)
     source_list: re.Pattern[str]
     sources: frozenset[str]  # "reference", "references": the citations step's words
+    # a range's "to" between labels, as the numbers step writes it for the dash (#1366)
+    label_range: re.Pattern[str] = re.compile(r"(?!)")
     # the comparison signs as the statistics step reads them, which count as signs around
     # "2x" ("gleich 2x" as "=2x"; English "equals 4x" as "= 4x", #320)
     said_operators: re.Pattern[str] = re.compile(r"(?!)")
@@ -757,6 +765,7 @@ def _compiled(language: str) -> _Table | None:
     number = _NUMBER_DECIMAL_COMMA if listed.decimal == "," else _NUMBER
     wording = wording_for(language)
     german = language.split("-", 1)[0].lower() == "de"
+    english = language.split("-", 1)[0].lower() == "en"
     said_words = (
         sorted(set(words_of("statistics", "de").signs.values()), key=len, reverse=True)
         if german
@@ -772,9 +781,10 @@ def _compiled(language: str) -> _Table | None:
         pattern,
         magnitude,
         number,
-        _label_list(listed.label_joins),
+        _label_list((*listed.label_joins, *((RANGE_TO_EN,) if english else ()))),
         _label_list((*listed.label_joins, wording.range_to)),
         frozenset((wording.reference.lower(), wording.references.lower())),
+        re.compile(rf"\s{RANGE_TO_EN}\s") if english else re.compile(r"(?!)"),
         said,
         kept,
         language.split("-", 1)[0].lower(),
@@ -938,9 +948,8 @@ def _unit_after_quantity(
     spaced = apart or gap > end
     hyphen = not spaced and text[end : end + 1] == "-"
     start = end + 1 if hyphen else gap
-    # a panel letter glued to the end of a range ("Figures 2-3B") stays the label's
-    glued_letter = not apart and text[end : end + 1].isalpha()
-    if _is_label(text, number.start(), table, () if glued_letter else dashes):
+    letter = _letter_after(text, number, end, gap if spaced else None, table)
+    if _is_label(text, number.start(), table, dashes, letter):
         return None
     if _in_name(text, number.start()):
         return None
@@ -1086,27 +1095,53 @@ def _single_letter(printed: str, unit: Unit) -> bool:
     )
 
 
-def _is_label(text: str, start: int, table: _Table, dashes: Sequence[int] = ()) -> bool:
-    """True for a number after a label word, or in a list of labels after one: "Fig. 3B",
-    "Figures 2B and 3B", "panels A, 2C or 3B". A range's dash in the list ends it ("Sec. 3 –
-    2.5 m²"): the numbers step reads it "to", which a second run finds there (#617)."""
-    word = table.label_list.search(text, max(0, start - 64), start)
-    if word is not None and bisect.bisect_left(dashes, word.start()) < bisect.bisect_left(
-        dashes, start
-    ):
+def _letter_after(
+    text: str, number: re.Match[str], end: int, apart_at: int | None, table: _Table
+) -> bool:
+    """True if a letter follows a number: glued to it ("3B", "5km"), or set apart from a
+    whole number (`apart_at`, where it starts) as a unit term of one letter alone ("3 s",
+    "5 A."; not "5 m/s", "5 m²", "5 km", nor "2.5 s", as a decimal numbers no label)."""
+    if apart_at is None:
+        return text[end : end + 1].isalpha()
+    if not number.group().isdigit() or not _LONE_LETTER.match(text, apart_at):
         return False
+    parsed = _expression(text, apart_at, table)
+    if parsed is None:
+        return False
+    terms, stop = parsed
+    return (
+        len(terms) == 1
+        and terms[0].power == 1
+        and _LONE_LETTER.fullmatch(text, apart_at, stop) is not None
+    )
+
+
+def _is_label(
+    text: str, start: int, table: _Table, dashes: Sequence[int] = (), letter: bool = False
+) -> bool:
+    """True for a number after a label word, or in a list of labels after one: "Fig. 3B",
+    "Figures 2B and 3B", "panels A, 2C or 3B". In a list past a range's dash, or the "to" the
+    numbers step reads it with, the number is a label's only before a `letter` ("Figures 2–3B",
+    "Figs. 1–3 s"): a unit set apart after it is read ("Sec. 3 – 2.5 m²", #617), on both runs
+    (#1366)."""
+    word = table.label_list.search(text, max(0, start - 64), start)
+    if word is not None and (
+        bisect.bisect_left(dashes, word.start()) < bisect.bisect_left(dashes, start)
+        or table.label_range.search(text, word.start(), start)
+    ):
+        return letter and _names_a_label(word.group(1), table)
     if word is None:
         word = _WORD_BEFORE.search(text, max(0, start - 24), start)
     if word is None:  # a digit read alone: "Figure 0 point 5 0"
         return _label_point(text, start, table, dashes)
-    # what follows a full stop inside the word counts too: a times sign, ".Figure 5", and
-    # its reading "times.Figure 5" both hold the label "Figure" (#253)
-    lowered = word.group(1).lower()
-    return (
-        lowered in table.words.labels
-        or _AFTER_INNER_STOP.sub("", lowered) in table.words.labels
-        or _label_point(text, start, table, dashes)
-    )
+    return _names_a_label(word.group(1), table) or _label_point(text, start, table, dashes)
+
+
+def _names_a_label(word: str, table: _Table) -> bool:
+    """True for a label word; what follows a full stop inside the word counts too: a times
+    sign, ".Figure 5", and its reading "times.Figure 5" both hold the label "Figure" (#253)."""
+    lowered = word.lower()
+    return lowered in table.words.labels or _AFTER_INNER_STOP.sub("", lowered) in table.words.labels
 
 
 _AFTER_INNER_STOP = re.compile(r"\A.*\.(?=[^\W\d_])")
