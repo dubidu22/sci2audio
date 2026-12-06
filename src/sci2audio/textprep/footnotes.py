@@ -38,14 +38,16 @@ space before it (D-424); a note that holds nothing else gets no introduction.
 `AffiliationMarkStep` (#93) removes the marks that tie an author to an affiliation in a
 paper's title block ("Jianfeng Chi¹˒²", "¹Meta AI"), in the same "Footnotes" category. The
 title block is the first page's PARAGRAPH blocks up to the first heading. A mark there is a
-run of digits, commas and note symbols, set small and raised (a `sup` tag, or the size and
+run of digits, commas and note symbols, or a single letter that both ends a name and opens an
+affiliation ("Roeᵃ", "ᵃAI Lab", #1372), set small and raised (a `sup` tag, or the size and
 rise the footnote marks use), that is no footnote mark, and that stands after a name or
 before an affiliation (`_after_name`, `_before_affiliation`). A mark before an affiliation
 counts only after the author line: once a mark after a name (or a footnote mark after a
 name) has been seen in the title block, so a title's "¹³CO and C¹⁸O" keeps its mass
-numbers (#448). The title's note mark, the one mark after a name in the first paragraph and
-glued to its last word, opens no author line when a later paragraph holds an author mark, so
-a subtitle's "¹³CO" keeps its mass number (#586). Affiliation numbers printed in the text's
+numbers (#448). A title's note mark, the mark that ends a title paragraph before the author
+line glued to its last word or to punctuation after it ("Taurus¹", "Is Taurus?¹", "Gaia
+DR3¹", `_title_notes`), goes and opens no author line, so a subtitle's "¹³CO" keeps its
+mass number (#586, #1372). Affiliation numbers printed in the text's
 own size (JOSS: "1 Center for Neural Science") go only where the author line vouches for
 them (#431): in the paragraphs right after a paragraph whose marks after names the step
 removed, a number opening the first of them, and each one after it that stands alone before
@@ -879,6 +881,16 @@ class FootnoteStep(TextStep):
 _AFFILIATION_MARK = re.compile(r"\s*[0-9,\u2217*\u2020\u2021\u00a7\u00b6]+\s*")
 # a name before the mark: a capitalised word of two letters or more ("Chi", "Ångström")
 _NAME_END = re.compile(r"[^\W\d_]{2,}\Z")
+# a single raised letter, plain or a modifier letter, may be an affiliation mark (#1372)
+_LETTERS = frozenset(
+    "abcdefghijklmnopqrstuvwxyz"
+    "\u1d43\u1d47\u1d9c\u1d48\u1d49\u1da0\u1d4d\u02b0\u2071\u02b2\u1d4f\u02e1\u1d50"
+    "\u207f\u1d52\u1d56\u02b3\u02e2\u1d57\u1d58\u1d5b\u02b7\u02e3\u02b8\u1dbb"
+)
+# a mark's parts: its numbers, letters and symbols, the commas between them aside
+_MARK_PART = re.compile(r"[0-9]+|[^\s,0-9]")
+# a title's last word before its note mark, past any closing punctuation ("Taurus?", "DR3")
+_TITLE_END = re.compile(r"([^\W_]+)[?!.:;)\]\"'\u201d\u2019\u00bb\u00ab]*\Z")
 # after a name: the block's end, white space, a comma, a semicolon or a note mark
 _AFTER_NAME = re.compile(r"\Z|[\s,;\u2217*\u2020\u2021\u00a7\u00b6]")
 # an affiliation after the mark: a capital, after at most one space ("¹Meta AI", "² Univ")
@@ -935,7 +947,8 @@ class AffiliationMarkStep(TextStep):
         edits = []
         authors = False  # affiliations follow the authors (#448)
         title_block = list(_title_block(document, items))
-        title_note = _title_note(document, items, title_block, footnote_marks)
+        letters = _paired_letters(document, items, title_block, footnote_marks)
+        title_notes = _title_notes(document, items, title_block, footnote_marks, letters)
         named: dict[int, list[str]] = {}  # author line -> the marks after names it removed
         for index in title_block:
             block = document.blocks[index]
@@ -946,17 +959,17 @@ class AffiliationMarkStep(TextStep):
             noted = sorted(
                 (start, end)
                 for start, end in taken
-                if _after_name(block.text, start, end) and (index, start) != title_note
+                if _after_name(block.text, start, end) and (index, start) not in title_notes
             )
-            for start, end in _raised_marks(items, block, taken):
+            for start, end in _raised_marks(items, block, taken, letters):
                 if noted and noted[0][0] < start:
                     authors = True
                 mark = block.text[start:end].strip()
-                if _after_name(block.text, start, end):
-                    # a title's note mark is no author's, so it opens no author line (#586)
-                    if (index, start) != title_note:
-                        authors = True
-                        named.setdefault(index, []).append(mark)
+                if (index, start) in title_notes:
+                    pass  # a title's note mark is no author's, so it opens no author line (#586)
+                elif _after_name(block.text, start, end):
+                    authors = True
+                    named.setdefault(index, []).append(mark)
                 elif not (
                     authors and _before_affiliation(block.text, start, end, start in line_starts)
                 ):
@@ -975,7 +988,7 @@ class AffiliationMarkStep(TextStep):
             following = title_block[title_block.index(author_line) + 1 :]
             numbers = sorted({int(n) for mark in marks for n in re.findall(r"[0-9]+", mark)})
             for index, start, end in _affiliation_numbers(
-                document, items, following, numbers, footnote_marks
+                document, items, following, numbers, footnote_marks, letters
             ):
                 text = document.blocks[index].text
                 number = text[start:end]
@@ -1007,59 +1020,174 @@ def _title_block(document: Document, items: Mapping[str, tuple[Page, Item]]) -> 
             yield index
 
 
-def _title_note(
+def _title_notes(
     document: Document,
     items: Mapping[str, tuple[Page, Item]],
     title_block: list[int],
     footnote_marks: Mapping[int, Collection[tuple[int, int]]],
-) -> tuple[int, int] | None:
-    """Where the title's note mark starts, as (block, offset): the one mark after a name in
-    the title block's first paragraph, glued to its last word ("Taurus¹"), when a later
-    paragraph holds a mark after a name, the author line. A first paragraph with no later
-    author mark is itself the author line ("Jane Roe¹" before "¹AI Lab", #586), and so is
-    one whose mark comes back before an affiliation ahead of that author mark ("Jane Roe¹",
-    "¹AI Lab", "Ann Lee²"): a title's note is no affiliation."""
-    named = [
-        _named_marks(document.blocks[i], items, footnote_marks.get(i, [])) for i in title_block
-    ]
-    if not named or len(named[0]) != 1 or not any(named[1:]):
-        return None
-    text = document.blocks[title_block[0]].text
-    start, end = named[0][0]
-    if not text[start - 1 : start].isalpha() or text[end:].strip():
-        return None
-    mark = text[start:end].strip()
-    for index, marks in zip(title_block[1:], named[1:], strict=True):
-        if marks:
-            break
+    letters: Collection[str],
+) -> set[tuple[int, int]]:
+    """Where the titles' note marks start, as (block, offset): the end mark (`_end_mark`) of
+    each title paragraph before the author line (#586, #1372). Paragraphs with no mark after a
+    name and no end mark (a subtitle's "¹³CO maps") are passed over. A paragraph whose one
+    mark after a name, if any, is its end mark is a title's ("Taurus¹", "Is Taurus?¹", "Gaia
+    DR3¹", "Messungen gemessen¹") unless it is the author line: its mark comes back before an
+    affiliation ahead of the next paragraph with such a mark ("Jane Roe¹" before "¹AI Lab" or
+    "1 AI Lab"; a title's note is no affiliation), or no later paragraph holds such a mark and
+    it is not the title block's first paragraph ("Jane Roe³" after two titles), or a later
+    paragraph holds no mark at all, as an author line whose authors carry no marks does. The
+    first paragraph with any other mark after a name is the author line too."""
+    shapes = []  # per paragraph: its marks after a name and its end mark
+    unmarked = []  # per paragraph: it holds no mark at all
+    for index in title_block:
         block = document.blocks[index]
         taken = footnote_marks.get(index, [])
-        for s, e in _raised_marks(items, block, taken):
+        shapes.append(
+            (
+                _named_marks(block, items, taken, letters),
+                _end_mark(block, items, taken, letters),
+            )
+        )
+        unmarked.append(not taken and next(_raised_marks(items, block, taken), None) is None)
+    notes: set[tuple[int, int]] = set()
+    for position, (named, end_mark) in enumerate(shapes):
+        if not named and end_mark is None:
+            continue
+        if end_mark is None or any(mark != end_mark for mark in named):
+            break
+        later = next(
+            (p for p in range(position + 1, len(shapes)) if shapes[p][0] or shapes[p][1]), None
+        )
+        if later is None and (position or not any(unmarked[1:])):
+            break
+        text = document.blocks[title_block[position]].text
+        between = title_block[position + 1 : later]
+        if _comes_back(document, items, text[slice(*end_mark)], between, footnote_marks, letters):
+            break
+        notes.add((title_block[position], end_mark[0]))
+    return notes
+
+
+def _end_mark(
+    block: Block,
+    items: Mapping[str, tuple[Page, Item]],
+    taken: Collection[tuple[int, int]],
+    letters: Collection[str],
+) -> tuple[int, int] | None:
+    """The block's last mark, raised or a footnote mark, when it ends the block glued to a
+    word, or to punctuation other than a full stop after one, as a title's note mark is: a
+    capitalised word of two letters or more ("Taurus¹", "Is Taurus?¹"), a lower-case one of
+    three or more ("Messungen gemessen¹"), or a word of letters and digits ("Gaia DR3¹"),
+    that is no unit symbol, and no other mark in the block stands as a note's, glued before
+    white space ("before.¹ It"). A raised figure after a sentence ("small.¹"), a bare number
+    ("10⁶"), a variable ("x²", "mc²") or a unit ("cm²") is no title's note mark (D-57)."""
+    text = block.text
+    marks = sorted([*taken, *_raised_marks(items, block, taken, letters)])
+    if not marks:
+        return None
+    start, end = marks[-1]
+    if text[end:].strip() or not text[start - 1 : start].strip() or text[start - 1] == ".":
+        return None
+    if any(text[s - 1 : s].strip() and _AFTER_NAME.match(text, e) for s, e in marks[:-1]):
+        return None
+    word = _TITLE_END.search(text, 0, start)
+    if word is None or word[1] in _unit_symbols() or not any(c.isalpha() for c in word[1]):
+        return None
+    name = word[1]
+    if name.isalpha() and len(name) < (2 if name[0].isupper() else 3):
+        return None
+    return start, end
+
+
+def _comes_back(
+    document: Document,
+    items: Mapping[str, tuple[Page, Item]],
+    mark: str,
+    between: list[int],
+    footnote_marks: Mapping[int, Collection[tuple[int, int]]],
+    letters: Collection[str],
+) -> bool:
+    """A part of the mark opens a paragraph of `between` before an affiliation, raised
+    ("¹AI Lab", "¹,²" after "Roe¹˒²" too), or in the text's own size: a symbol before a
+    capitalised word ("* Corresponding author"), or a number opening the first paragraph ("1 AI
+    Lab", #431). Then the mark is an author's."""
+    parts = _mark_parts(mark)
+    for position, index in enumerate(between):
+        block = document.blocks[index]
+        taken = footnote_marks.get(index, [])
+        for start, end in _raised_marks(items, block, taken, letters):
             if (
-                not block.text[:s].strip()
-                and block.text[s:e].strip() == mark
-                and _before_affiliation(block.text, s, e, True)
+                not block.text[:start].strip()
+                and parts & _mark_parts(block.text[start:end])
+                and _before_affiliation(block.text, start, end, True)
             ):
-                return None
-    return title_block[0], start
+                return True
+        text = _same(block.text.lstrip())
+        word = _CAPITALISED.match(text, 1)
+        if text[:1] in parts and not text[:1].isalnum() and word and word[1][0].isupper():
+            return True
+        if position == 0:
+            number = _NUMBER_TOKEN.match(block.text, len(block.text) - len(block.text.lstrip()))
+            opening = document.blocks[between[1]].text if len(between) > 1 else ""
+            if number and number[0] in parts and _stands(block.text, number.end(), opening):
+                return True
+    return False
+
+
+def _mark_parts(mark: str) -> set[str]:
+    """A mark's numbers and symbols, each on its own ("1,2" is "1" and "2")."""
+    return set(_MARK_PART.findall(_same(mark)))
+
+
+def _paired_letters(
+    document: Document,
+    items: Mapping[str, tuple[Page, Item]],
+    title_block: list[int],
+    footnote_marks: Mapping[int, Collection[tuple[int, int]]],
+) -> frozenset[str]:
+    """The single raised letters ("a", "ᵃ") that are affiliation marks: each both ends a name
+    and opens an affiliation in the title block ("Jane Roeᵃ", "ᵃAI Lab", #1372). Any other
+    raised letter is read as printed (D-57)."""
+    after_names: set[str] = set()
+    before_affiliations: set[str] = set()
+    for index in title_block:
+        block = document.blocks[index]
+        line_starts = {offset for _, offset, _ in _lines(items, block)}
+        taken = footnote_marks.get(index, [])
+        for start, end in _raised_marks(items, block, taken, _LETTERS):
+            letter = block.text[start:end].strip()
+            if letter not in _LETTERS:
+                continue
+            if _after_name(block.text, start, end):
+                after_names.add(letter)
+            if _before_affiliation(block.text, start, end, start in line_starts):
+                before_affiliations.add(letter)
+    return frozenset(after_names & before_affiliations)
 
 
 def _named_marks(
-    block: Block, items: Mapping[str, tuple[Page, Item]], taken: Collection[tuple[int, int]]
+    block: Block,
+    items: Mapping[str, tuple[Page, Item]],
+    taken: Collection[tuple[int, int]],
+    letters: Collection[str] = (),
 ) -> list[tuple[int, int]]:
     """The block's marks after a name, raised ones and footnote marks, in text order."""
-    raised = list(_raised_marks(items, block, taken))
+    raised = list(_raised_marks(items, block, taken, letters))
     return sorted(
         (start, end) for start, end in [*taken, *raised] if _after_name(block.text, start, end)
     )
 
 
 def _raised_marks(
-    items: Mapping[str, tuple[Page, Item]], block: Block, taken: Collection[tuple[int, int]]
+    items: Mapping[str, tuple[Page, Item]],
+    block: Block,
+    taken: Collection[tuple[int, int]],
+    letters: Collection[str] = (),
 ) -> Iterator[tuple[int, int]]:
     """Where the block holds a run (or runs side by side) of mark characters set small and
     raised: tagged `sup`, or smaller than the block's main size and RISE em above a run in
-    the main size on its line. A run that overlaps a `taken` span is no such run."""
+    the main size on its line. A run of one of the `letters` alone counts as one too. A run
+    that overlaps a `taken` span is no such run."""
     lines = list(_lines(items, block))
     main = _main_size(run for _, _, line in lines for run in line.runs)
     open_mark: tuple[int, int] | None = None
@@ -1067,7 +1195,7 @@ def _raised_marks(
         for run in line.runs:
             end = offset + len(run.text)
             if (
-                _AFFILIATION_MARK.fullmatch(run.text)
+                (_AFFILIATION_MARK.fullmatch(run.text) or run.text.strip() in letters)
                 and _set_small(run, main)
                 and _superscript(run, line, main)
                 and not any(s < end and offset < e for s, e in taken)
@@ -1194,6 +1322,7 @@ def _affiliation_numbers(
     following: list[int],
     numbers: list[int],
     footnote_marks: Mapping[int, Collection[tuple[int, int]]],
+    letters: Collection[str],
 ) -> list[tuple[int, int, int]]:
     """Where the affiliation numbers set in the text's own size stand, as (block, start, end),
     in the title-block paragraphs `following` an author line whose marks hold `numbers`
@@ -1211,7 +1340,7 @@ def _affiliation_numbers(
         text = texts[position]
         opening = texts[position + 1] if position + 1 < len(texts) else ""
         taken = footnote_marks.get(index, [])
-        marks = [*taken, *_raised_marks(items, document.blocks[index], taken)]
+        marks = [*taken, *_raised_marks(items, document.blocks[index], taken, letters)]
         here = 0
         for token in _NUMBER_TOKEN.finditer(text):
             start, end = token.span()
