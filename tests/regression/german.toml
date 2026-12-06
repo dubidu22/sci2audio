@@ -6611,6 +6611,45 @@ expected = [
 ]
 
 [[case]]
+id = "de-citations-a-citation-after-a-citing-verb-is-its-object"
+audit = 0
+issue = 1426
+goal = "Eine Klammer direkt nach einem zitierenden Verb (erweitert, bestätigt, widerlegt, zitiert, verallgemeinert) ist sein Objekt und wird wie nach einer Präposition gelesen ('Dies erweitert Lee.', 'Quelle 12'). Steht die Form am Ende eines Satzteils, als Partizip nach einem Hilfsverb ('wurde bestätigt') oder in einem Nebensatz ('weil sie das Modell erweitert'), bleibt die Klammer ein Einschub, ebenso nach jedem anderen Verb (#1426)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Dies erweitert (Lee, 2018)." },
+    { kind = "paragraph", text = "Dies erweitert [12]." },
+    { kind = "paragraph", text = "Das bestätigt [1] und [3]." },
+    { kind = "paragraph", text = "Es widerlegt (Müller, 2018; Koch, 2020)." },
+    { kind = "paragraph", text = "Die Arbeit zitiert [4]–[6]." },
+    { kind = "paragraph", text = "Dies verallgemeinert (Müller et al., 2018) auf Graphen." },
+    { kind = "paragraph", text = "Dies wurde mehrfach bestätigt (Müller, 2018)." },
+    { kind = "paragraph", text = "Das Modell wurde getestet und erweitert [12]." },
+    { kind = "paragraph", text = "Die Studie, die das Modell erweitert (Müller, 2018), ist neu." },
+    { kind = "paragraph", text = "Die Studie, in der sie es erweitert [12], ist neu." },
+    { kind = "paragraph", text = "Es gilt, weil sie das Modell erweitert [12]." },
+    { kind = "paragraph", text = "Dass Lee dies bestätigt (Müller, 2018), ist klar." },
+    { kind = "paragraph", text = "Wie gezeigt wurde, erweitert [12] das Modell." },
+    { kind = "paragraph", text = "Das Rauschen wächst (Müller, 2018)." },
+]
+expected = [
+    "Dies erweitert Lee.",
+    "Dies erweitert Quelle 12.",
+    "Das bestätigt Quellen 1 und 3.",
+    "Es widerlegt Müller und Koch.",
+    "Die Arbeit zitiert Quellen 4 bis 6.",
+    "Dies verallgemeinert Müller et al. auf Graphen.",
+    "Dies wurde mehrfach bestätigt.",
+    "Das Modell wurde getestet und erweitert.",
+    "Die Studie, die das Modell erweitert, ist neu.",
+    "Die Studie, in der sie es erweitert, ist neu.",
+    "Es gilt, weil sie das Modell erweitert.",
+    "Dass Lee dies bestätigt, ist klar.",
+    "Wie gezeigt wurde, erweitert Quelle 12 das Modell.",
+    "Das Rauschen wächst.",
+]
+
+[[case]]
 id = "de-a-hyphen-after-a-thousands-number-is-a-range"
 audit = 0
 issue = 1934
