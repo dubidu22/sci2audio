@@ -1050,6 +1050,15 @@ class _Rules:
                     continue  # inside a reading of the look before: that reading stands
                 # a later edit never holds a link's span, which is the links step's own edit
                 pieces = _around(links, first, last)
+                if (
+                    self.links_read
+                    and pieces != [(first, last)]
+                    and reason.startswith(_LEAD_WORDS_REASON)
+                ):
+                    # a link that is read stays in the script, so a bracket of lead words
+                    # around it points to it, and no lone bracket or full stop of it goes:
+                    # "Noise(siehe https://x.org/c)\u200bvgl. https://x.org/d(…)" (#1909)
+                    continue
                 if kind is EditKind.REPLACE and len(pieces) != 1:
                     continue  # a reading cannot be split; the bracket stays as the look before
                 back += [(a, b, kind, replacement, reason) for a, b in pieces]
@@ -1380,7 +1389,7 @@ class _Rules:
             lead_only = len(node.children) == 1 and self._only_lead_left(
                 text[node.open + 1 : only.open] + text[only.close + 1 : node.close]
             )
-            what = "bracket of lead words" if lead_only else "citation"
+            what = _LEAD_WORDS_REASON if lead_only else "citation"
             return [self._removed(text, node.open, end, what)]
         decision = self._decided(text, node, decided, cuts, found)
         if decision is None and self._citation_left_hanging(text, node, decided):
@@ -1599,7 +1608,7 @@ class _Rules:
                 # ... and so does one: "((Smith, 2019)) is cited" reads "Smith" (#415, D-791)
                 return nest
             # "(see (527794))" without its identifier is "(see)": a pointer to nothing
-            return [self._removed(text, node.open, node.close + 1, "bracket of lead words")]
+            return [self._removed(text, node.open, node.close + 1, _LEAD_WORDS_REASON)]
         if self.numeric_aside.match(inside):
             if any(
                 self._decimal_interval(inner)
@@ -3102,6 +3111,7 @@ class _Rules:
 
 
 _IDENTIFIER_REASON = "identifier"  # how an identifier's removal starts its reason
+_LEAD_WORDS_REASON = "bracket of lead words"  # how a pointer to nothing starts its reason
 
 
 def _pairs(roots: list[_Bracket]) -> dict[int, int]:
