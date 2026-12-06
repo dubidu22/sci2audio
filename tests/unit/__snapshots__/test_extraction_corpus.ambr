@@ -5618,6 +5618,2286 @@
   
   '''
 # ---
+# name: test_golden_file[arxiv2021-jones-scaling-laws]
+  '''
+  arxiv2021-jones-scaling-laws.pdf  sha256 08332f49fc82b57d
+  metadata: title='' authors=[] date='2021-04-16' language=''
+  outline: level 1  page 1  'I Introduction'
+  outline: level 1  page 1  'II Background'
+  outline: level 2  page 1  'II-A Scaling Laws'
+  outline: level 2  page 1  'II-B AlphaZero'
+  outline: level 2  page 2  'II-C Hex'
+  outline: level 2  page 2  'II-D Ratings and Elo'
+  outline: level 1  page 2  'III Methods'
+  outline: level 2  page 2  'III-A AlphaZero'
+  outline: level 2  page 3  'III-B Models'
+  outline: level 3  page 3  'III-B1 Board size'
+  outline: level 3  page 3  'III-B2 Agent architecture'
+  outline: level 3  page 3  'III-B3 Run length'
+  outline: level 3  page 3  'III-B4 Snapshots'
+  outline: level 2  page 3  'III-C Evaluation'
+  outline: level 3  page 3  'III-C1 Hyperparameters'
+  outline: level 2  page 4  'III-D Hardware'
+  outline: level 2  page 4  'III-E Curve fitting'
+  outline: level 1  page 4  'IV Results'
+  outline: level 2  page 4  'IV-A Frontier parameters'
+  outline: level 3  page 4  'IV-A1 Slope'
+  outline: level 3  page 4  'IV-A2 Perfect play'
+  outline: level 3  page 4  'IV-A3 Takeoff'
+  outline: level 3  page 4  'IV-A4 Random play'
+  outline: level 2  page 4  'IV-B Predictive errors'
+  outline: level 2  page 4  'IV-C Train-test trade-off'
+  outline: level 1  page 5  'V Discussion'
+  outline: level 1  page 7  'Appendix'
+  outline: level 2  page 7  'A AlphaZero Implementation'
+  outline: level 3  page 7  'A1 Small networks'
+  outline: level 3  page 7  'A2 Vectorization'
+  outline: level 3  page 7  'A3 Regularized tree search'
+  outline: level 3  page 7  'A4 Large batches'
+  outline: level 3  page 7  'A5 Small buffer'
+  outline: level 3  page 7  'A6 Validity'
+  outline: level 2  page 8  'B Handling Non-Transitivity'
+  outline: level 2  page 8  'C Alternate curve models'
+  outline: level 2  page 8  'D Software'
+  == page 1  612 x 792  lines 95  pictures 0  drawings 0
+  p1-l1  [104 55 508 76]  {NimbusRomNo9L-Regu 23.9}Scaling Scaling Laws with Board Games
+  p1-l2  [273 95 339 105]  {NimbusRomNo9L-Regu 11}Andy L. Jones
+  p1-l3  [253 121 359 130]  {NimbusRomNo9L-Regu 10}London, United Kingdom
+  p1-l4  [264 133 348 142]  {NimbusRomNo9L-Regu 10}me@andyljones.com
+  p1-l5  [58 172 300 180]  {NimbusRomNo9L-MediItal 9 b i}Abstract{NimbusRomNo9L-Medi 9 b}—The largest experiments in machine learning now
+  p1-l6  [49 182 300 190]  {NimbusRomNo9L-Medi 9 b}require resources far beyond the budget of all but a few
+  p1-l7  [49 192 300 200]  {NimbusRomNo9L-Medi 9 b}institutions. Fortunately, it has recently been shown that the
+  p1-l8  [49 202 300 210]  {NimbusRomNo9L-Medi 9 b}results of these huge experiments can often be extrapolated from
+  p1-l9  [49 212 300 220]  {NimbusRomNo9L-Medi 9 b}the results of a sequence of far smaller, cheaper experiments. In
+  p1-l10  [49 222 300 230]  {NimbusRomNo9L-Medi 9 b}this work, we show that not only can the extrapolation be done
+  p1-l11  [49 232 300 240]  {NimbusRomNo9L-Medi 9 b}based on the size of the model, but on the size of the problem as
+  p1-l12  [49 242 300 250]  {NimbusRomNo9L-Medi 9 b}well. By conducting a sequence of experiments using AlphaZero
+  p1-l13  [49 252 300 260]  {NimbusRomNo9L-Medi 9 b}and Hex, we show that the performance achievable with a fixed
+  p1-l14  [49 262 300 270]  {NimbusRomNo9L-Medi 9 b}amount of compute degrades predictably as the game gets larger
+  p1-l15  [49 272 300 280]  {NimbusRomNo9L-Medi 9 b}and harder. Along with our main result, we further show that
+  p1-l16  [49 282 300 290]  {NimbusRomNo9L-Medi 9 b}the test-time and train-time compute available to an agent can
+  p1-l17  [49 292 229 300]  {NimbusRomNo9L-Medi 9 b}be traded off while maintaining performance.
+  p1-l18  [59 302 290 310]  {NimbusRomNo9L-MediItal 9 b i}Index Terms{NimbusRomNo9L-Medi 9 b}—Scaling Laws, Deep Reinforcement Learning
+  p1-l19  [136 323 213 332]  {NimbusRomNo9L-Regu 10}I. I{NimbusRomNo9L-Regu 8}NTRODUCTION
+  p1-l20  [59 339 300 348]  {NimbusRomNo9L-Regu 10}There is a concern that the state-of-the-art models studied by
+  p1-l21  [49 351 300 360]  {NimbusRomNo9L-Regu 10}the most well-resourced organisations are growing too expen-
+  p1-l22  [49 363 300 372]  {NimbusRomNo9L-Regu 10}sive for other researchers to keep pace [1]–[3]. Fortunately,
+  p1-l23  [49 375 300 384]  {NimbusRomNo9L-Regu 10}the recently-proposed paradigm of{NimbusRomNo9L-ReguItal 10 i} scaling laws{NimbusRomNo9L-Regu 10} proposes a
+  p1-l24  [49 387 301 396]  {NimbusRomNo9L-Regu 10}solution: that by studying the behaviour of a sequence of
+  p1-l25  [49 399 300 407]  {NimbusRomNo9L-Regu 10}small, cheap models, researchers can extrapolate the behaviour
+  p1-l26  [49 410 300 419]  {NimbusRomNo9L-Regu 10}of large, expensive models without having to explicitly train
+  p1-l27  [49 422 71 431]  {NimbusRomNo9L-Regu 10}them.
+  p1-l28  [59 434 300 443]  {NimbusRomNo9L-Regu 10}In the past year, scaling laws have been established over
+  p1-l29  [49 446 300 455]  {NimbusRomNo9L-Regu 10}a range of domains in machine learning [4]–[9]. These laws
+  p1-l30  [49 458 300 467]  {NimbusRomNo9L-Regu 10}show that the performance of each model in a family can
+  p1-l31  [49 470 300 479]  {NimbusRomNo9L-Regu 10}be well-characterised by a function some ‘size’ property (like
+  p1-l32  [49 482 300 491]  {NimbusRomNo9L-Regu 10}data or compute), and that the function behaves predictably
+  p1-l33  [49 494 239 503]  {NimbusRomNo9L-Regu 10}over many orders of magnitude in model size.
+  p1-l34  [59 506 300 515]  {NimbusRomNo9L-Regu 10}So far however these works have only considered scaling the
+  p1-l35  [49 518 300 527]  {NimbusRomNo9L-Regu 10}size of the model, leaving fixed the problem under consider-
+  p1-l36  [49 530 300 539]  {NimbusRomNo9L-Regu 10}ation. Our principal contribution is to generalise this, scaling
+  p1-l37  [49 542 300 551]  {NimbusRomNo9L-Regu 10}not only the model but the problem as well. In this work,
+  p1-l38  [49 554 300 563]  {NimbusRomNo9L-Regu 10}we show that the behaviour of a model on a small problem
+  p1-l39  [49 566 300 575]  {NimbusRomNo9L-Regu 10}instance predicts the behaviour of a model on a much larger
+  p1-l40  [49 578 121 587]  {NimbusRomNo9L-Regu 10}problem instance.
+  p1-l41  [59 590 300 599]  {NimbusRomNo9L-Regu 10}Our problem of choice is the board game Hex [10], a
+  p1-l42  [49 602 300 611]  {NimbusRomNo9L-Regu 10}strategic board game whose complexity can be easily ad-
+  p1-l43  [48 614 300 623]  {NimbusRomNo9L-Regu 10}justed by changing the board size. Using AlphaZero [11], we
+  p1-l44  [49 626 300 635]  {NimbusRomNo9L-Regu 10}train many different models on many different board sizes.
+  p1-l45  [49 638 300 647]  {NimbusRomNo9L-Regu 10}Analysed together, the performance of these models reveals a
+  p1-l46  [49 650 300 659]  {NimbusRomNo9L-ReguItal 10 i}compute frontier{NimbusRomNo9L-Regu 10} that bounds the performance a model from
+  p1-l47  [49 662 300 671]  {NimbusRomNo9L-Regu 10}our family in terms of the compute used to train it. These
+  p1-l48  [49 674 300 683]  {NimbusRomNo9L-Regu 10}compute frontiers are exponential in the desired performance,
+  p1-l49  [49 686 213 695]  {NimbusRomNo9L-Regu 10}and exponential again in the board size.
+  p1-l50  [59 698 300 707]  {NimbusRomNo9L-Regu 10}Building on these results, we show that compute frontiers
+  p1-l51  [49 710 300 719]  {NimbusRomNo9L-Regu 10}fitted at small board sizes are good predictors of the compute
+  p1-l52  [312 172 563 181]  {NimbusRomNo9L-Regu 10}frontiers discovered at large board sizes. More, the error in
+  p1-l53  [312 184 563 193]  {NimbusRomNo9L-Regu 10}the prediction drops exponentially as more small board sizes
+  p1-l54  [312 196 393 205]  {NimbusRomNo9L-Regu 10}are added to the fit.
+  p1-l55  [322 208 563 217]  {NimbusRomNo9L-Regu 10}Finally, while pursuing our main results we discovered
+  p1-l56  [312 220 563 229]  {NimbusRomNo9L-Regu 10}an independently-interesting result: that for each extra order
+  p1-l57  [312 232 563 241]  {NimbusRomNo9L-Regu 10}of magnitude of train-time compute, we can reduce test-
+  p1-l58  [312 244 563 252]  {NimbusRomNo9L-Regu 10}time compute by a similar factor while leaving performance
+  p1-l59  [312 255 358 264]  {NimbusRomNo9L-Regu 10}unchanged.
+  p1-l60  [322 266 563 276]  {NimbusRomNo9L-Regu 10}We have published our code, models and data on GitHub{NimbusRomNo9L-Regu 7}1{NimbusRomNo9L-Regu 10}.
+  p1-l61  [399 287 476 296]  {NimbusRomNo9L-Regu 10}II. B{NimbusRomNo9L-Regu 8}ACKGROUND
+  p1-l62  [311 303 380 312]  {NimbusRomNo9L-ReguItal 10 i}A. Scaling Laws
+  p1-l63  [322 319 563 328]  {NimbusRomNo9L-Regu 10}While the general idea of studying power laws in model
+  p1-l64  [312 331 563 339]  {NimbusRomNo9L-Regu 10}size stretches back to at least the 1980s [12], it was the work
+  p1-l65  [312 342 563 351]  {NimbusRomNo9L-Regu 10}of Hestness et al. [4] that first brought the phenomenon to
+  p1-l66  [312 354 563 363]  {NimbusRomNo9L-Regu 10}the attention of a contemporary audience. Their work showed
+  p1-l67  [312 366 563 375]  {NimbusRomNo9L-Regu 10}that over a range of network architectures, the performance
+  p1-l68  [312 378 563 387]  {NimbusRomNo9L-Regu 10}of a language model followed a power-law in the size of the
+  p1-l69  [312 390 415 399]  {NimbusRomNo9L-Regu 10}dataset it was trained on.
+  p1-l70  [322 402 563 411]  {NimbusRomNo9L-Regu 10}Later, Rosenfeld et al. [5] showed that the fit of the power
+  p1-l71  [312 414 563 423]  {NimbusRomNo9L-Regu 10}law could be substantially improved by taking into account
+  p1-l72  [312 426 563 435]  {NimbusRomNo9L-Regu 10}the size of the model, while Kaplan et al. [6] further added
+  p1-l73  [312 438 563 447]  {NimbusRomNo9L-Regu 10}the amount of compute spent training it. Then in Henighan
+  p1-l74  [312 450 563 459]  {NimbusRomNo9L-Regu 10}et al. [7], these laws were further shown to hold – with
+  p1-l75  [312 462 563 471]  {NimbusRomNo9L-Regu 10}varying coefficients – over a range of generative modelling
+  p1-l76  [312 474 563 483]  {NimbusRomNo9L-Regu 10}tasks, including video. Most recently Hernandez et al. [9] have
+  p1-l77  [312 486 563 495]  {NimbusRomNo9L-Regu 10}shown laws in fine-tuning, and Rosenfeld et al. [8] in pruning.
+  p1-l78  [322 498 563 507]  {NimbusRomNo9L-Regu 10}There has also been work on the theoretical underpinnings
+  p1-l79  [312 510 563 519]  {NimbusRomNo9L-Regu 10}of these laws. Hutter [13] is the most recent contribution in
+  p1-l80  [312 522 563 531]  {NimbusRomNo9L-Regu 10}the area, and its introduction provides an exhaustive overview
+  p1-l81  [312 534 369 543]  {NimbusRomNo9L-Regu 10}of prior work.
+  p1-l82  [322 546 563 555]  {NimbusRomNo9L-Regu 10}So far however, published work on scaling laws has exclu-
+  p1-l83  [312 558 563 567]  {NimbusRomNo9L-Regu 10}sively addressed images and language. The forthcoming Hilton
+  p1-l84  [312 570 563 579]  {NimbusRomNo9L-Regu 10}et al. [14] studies scaling laws in single-agent reinforcement
+  p1-l85  [312 582 563 591]  {NimbusRomNo9L-Regu 10}learning, but ours is the first work on scaling laws in multi-
+  p1-l86  [312 594 564 603]  {NimbusRomNo9L-Regu 10}agent reinforcement learning, and the first to scale the size of
+  p1-l87  [312 606 498 615]  {NimbusRomNo9L-Regu 10}the problem as well as the size of the model.
+  p1-l88  [312 626 368 634]  {NimbusRomNo9L-ReguItal 10 i}B. AlphaZero
+  p1-l89  [322 641 563 650]  {NimbusRomNo9L-Regu 10}AlphaZero [11] is an algorithm for teaching a neural net-
+  p1-l90  [312 653 563 662]  {NimbusRomNo9L-Regu 10}work to play a two-player zero-sum game entirely through
+  p1-l91  [312 665 563 674]  {NimbusRomNo9L-Regu 10}self-play. At each step in the training process, AlphaZero
+  p1-l92  [312 677 563 686]  {NimbusRomNo9L-Regu 10}augments the network-generated policy with a tree search.
+  p1-l93  [312 689 563 698]  {NimbusRomNo9L-Regu 10}The augmented policy is stronger than the original policy
+  p1-l94  [320 710 430 718]  {NimbusRomNo9L-Regu 6}1{NimbusRomNo9L-Regu 8}https://andyljones.com/boardlaw/
+  p1-l95  [box varies: font not embedded]  {Times-Roman 20}arXiv:2104.03113v2 [cs.LG] 15 Apr 2021
+  == page 2  612 x 792  lines 89  pictures 0  drawings 129
+  p2-l1  [49 211 300 219]  {NimbusRomNo9L-Regu 8}Fig. 1. A Hex game on a{CMR8 8} 9{CMSY8 8 i} ×{CMR8 8} 9{NimbusRomNo9L-Regu 8} board, won by black with the path in the
+  p2-l2  [49 221 100 228]  {NimbusRomNo9L-Regu 8}second column.
+  p2-l3  [49 249 300 258]  {NimbusRomNo9L-Regu 10}on its own, and consequently self-play games between the
+  p2-l4  [49 261 301 270]  {NimbusRomNo9L-Regu 10}augmented network and itself can be used as a source of
+  p2-l5  [49 273 300 282]  {NimbusRomNo9L-Regu 10}experience to train the network. This amplification process
+  p2-l6  [49 285 300 294]  {NimbusRomNo9L-Regu 10}[15] progressively bootstraps the network from a random
+  p2-l7  [49 297 300 306]  {NimbusRomNo9L-Regu 10}initialisation up to superhuman play, and - importantly - does
+  p2-l8  [49 309 245 318]  {NimbusRomNo9L-Regu 10}so in a way that requires no extra human input.
+  p2-l9  [49 327 79 336]  {NimbusRomNo9L-ReguItal 10 i}C. Hex
+  p2-l10  [59 342 300 351]  {NimbusRomNo9L-Regu 10}Hex [10] is a strategy game for two players. The players
+  p2-l11  [49 354 300 363]  {NimbusRomNo9L-Regu 10}take turns placing tokens on a rhombic board, and the first
+  p2-l12  [49 366 300 375]  {NimbusRomNo9L-Regu 10}player to connect their sides of the board is the winner (Fig
+  p2-l13  [49 378 300 387]  {NimbusRomNo9L-Regu 10}1). First developed by Hein in 1942 [16], Hex has enjoyed
+  p2-l14  [49 390 214 399]  {NimbusRomNo9L-Regu 10}niche popularity throughout its life [17].
+  p2-l15  [59 402 300 411]  {NimbusRomNo9L-Regu 10}Despite the simplicity of its rule set, Hex is considered to
+  p2-l16  [49 414 300 423]  {NimbusRomNo9L-Regu 10}be a complex strategic game [18]. In fact, despite sustained
+  p2-l17  [49 426 300 435]  {NimbusRomNo9L-Regu 10}attention from games researchers [19]–[21], computers only
+  p2-l18  [49 438 300 446]  {NimbusRomNo9L-Regu 10}surpassed human-level play at large board sizes in 2020 [22].
+  p2-l19  [59 449 300 458]  {NimbusRomNo9L-Regu 10}We chose Hex as the focus of our work because it is easy
+  p2-l20  [49 461 300 470]  {NimbusRomNo9L-Regu 10}to vary the size and complexity of the game, and because
+  p2-l21  [49 473 300 482]  {NimbusRomNo9L-Regu 10}it is easy to implement as a fast, parallelized GPU kernel.
+  p2-l22  [49 485 300 494]  {NimbusRomNo9L-Regu 10}More popular games such as Chess, Go and Shogi have
+  p2-l23  [49 497 300 506]  {NimbusRomNo9L-Regu 10}all accumulated minor rules - such as castling,{NimbusRomNo9L-ReguItal 10 i} ko¯{NimbusRomNo9L-Regu 10} or{NimbusRomNo9L-ReguItal 10 i} nifu
+  p2-l24  [49 509 300 518]  {NimbusRomNo9L-Regu 10}- that make for dramatically more complex and bug-prone
+  p2-l25  [49 521 138 530]  {NimbusRomNo9L-Regu 10}implementations [23].
+  p2-l26  [59 533 300 542]  {NimbusRomNo9L-Regu 10}One further simplification we make is that while human
+  p2-l27  [49 545 300 554]  {NimbusRomNo9L-Regu 10}games of Hex are typically played with the ‘pie rule’ as a
+  p2-l28  [49 557 300 566]  {NimbusRomNo9L-Regu 10}way to nullify first-mover advantage, in our implementation
+  p2-l29  [49 569 300 578]  {NimbusRomNo9L-Regu 10}we omit it. Instead, all evaluation matches are played as a
+  p2-l30  [49 581 300 590]  {NimbusRomNo9L-Regu 10}pair, with each agent playing black in one match and white in
+  p2-l31  [49 593 87 602]  {NimbusRomNo9L-Regu 10}the other.
+  p2-l32  [49 611 130 620]  {NimbusRomNo9L-ReguItal 10 i}D. Ratings and Elo
+  p2-l33  [59 626 300 635]  {NimbusRomNo9L-Regu 10}Unlike in regular reinforcement learning where performance
+  p2-l34  [49 638 300 647]  {NimbusRomNo9L-Regu 10}(reward) can be measured easily, the performance of an agent
+  p2-l35  [49 650 300 659]  {NimbusRomNo9L-Regu 10}in a multiplayer game depends on who the opponent is. As
+  p2-l36  [49 662 300 671]  {NimbusRomNo9L-Regu 10}such, any rating system needs to take account of not only the
+  p2-l37  [49 674 174 683]  {NimbusRomNo9L-Regu 10}player but also their opponent.
+  p2-l38  [59 686 300 695]  {NimbusRomNo9L-Regu 10}In human chess tournaments, the solution is the Elo system
+  p2-l39  [49 698 300 707]  {NimbusRomNo9L-Regu 10}[24]. The Elo system assigns each player a numerical ranking
+  p2-l40  [49 710 300 719]  {NimbusRomNo9L-Regu 10}- their{NimbusRomNo9L-ReguItal 10 i} Elo{NimbusRomNo9L-Regu 10} - in such a way that that the chance of one player
+  p2-l41  [333 189 350 199]  {DejaVuSerif 6.7}1000
+  p2-l42  [390 189 402 199]  {DejaVuSerif 6.7}500
+  p2-l43  [446 189 450 199]  {DejaVuSerif 6.7}0
+  p2-l44  [496 189 509 199]  {DejaVuSerif 6.7}500
+  p2-l45  [549 189 566 199]  {DejaVuSerif 6.7}1000
+  p2-l46  [385 197 504 207]  {DejaVuSerif 6.7}Own Elo relative to opponent's Elo
+  p2-l47  [317 147 332 157]  {DejaVuSerif 6.7}25%
+  p2-l48  [317 113 332 123]  {DejaVuSerif 6.7}50%
+  p2-l49  [317 79 332 89]  {DejaVuSerif 6.7}75%
+  p2-l50  [307 81 317 153]  {DejaVuSerif 6.7}Win rate v. opponent
+  p2-l51  [312 219 563 226]  {NimbusRomNo9L-Regu 8}Fig. 2. The Elo ratings of two players predict the outcome of a match between
+  p2-l52  [312 228 535 235]  {NimbusRomNo9L-Regu 8}them, with the player with the higher Elo being more likely to win.
+  p2-l53  [312 259 563 268]  {NimbusRomNo9L-Regu 10}winning over another can be calculated from the difference
+  p2-l54  [312 271 563 280]  {NimbusRomNo9L-Regu 10}between the two player’s Elos (Fig 2). Stronger players come
+  p2-l55  [312 283 563 292]  {NimbusRomNo9L-Regu 10}out of this system with high Elos; weak players with low Elos.
+  p2-l56  [322 295 563 304]  {NimbusRomNo9L-Regu 10}The central limitation of the Elo system is that it assumes
+  p2-l57  [312 307 563 315]  {NimbusRomNo9L-ReguItal 10 i}transitivity{NimbusRomNo9L-Regu 10}. This is not necessarily the case, and in fact there
+  p2-l58  [312 318 563 327]  {NimbusRomNo9L-Regu 10}are games - such as rock-paper-scissors - where the Elos
+  p2-l59  [312 330 561 339]  {NimbusRomNo9L-Regu 10}assigned to each player are entirely uninformative [25]–[27].
+  p2-l60  [322 342 563 351]  {NimbusRomNo9L-Regu 10}Elo is also a{NimbusRomNo9L-ReguItal 10 i} relative{NimbusRomNo9L-Regu 10} rating system, meaning that any set
+  p2-l61  [312 354 563 363]  {NimbusRomNo9L-Regu 10}of Elo ratings can be shifted up or down by a constant offset
+  p2-l62  [312 366 563 375]  {NimbusRomNo9L-Regu 10}without affecting their predictive ability. Fortunately, on our
+  p2-l63  [312 378 563 387]  {NimbusRomNo9L-Regu 10}board sizes there is an excellent choice of constant offset:
+  p2-l64  [312 390 563 399]  {NimbusRomNo9L-Regu 10}fixing perfect play to zero Elo. MoHex [19], [28]–[30] is an
+  p2-l65  [312 402 563 411]  {NimbusRomNo9L-Regu 10}algorithmic agent that can play perfectly on board sizes up to
+  p2-l66  [312 413 563 423]  {CMR10 10}9{CMSY10 10 i} ×{CMR10 10} 9{NimbusRomNo9L-Regu 10}, and we fix its play to zero for all Elo ratings reported
+  p2-l67  [312 426 339 435]  {NimbusRomNo9L-Regu 10}herein.
+  p2-l68  [322 438 563 447]  {NimbusRomNo9L-Regu 10}While Elo is the best known rating system of its type,
+  p2-l69  [312 450 563 459]  {NimbusRomNo9L-Regu 10}there are other more modern variations such as Glicko [31]
+  p2-l70  [312 462 563 471]  {NimbusRomNo9L-Regu 10}and TrueSkill [32]. These variations are all more complex
+  p2-l71  [312 474 563 483]  {NimbusRomNo9L-Regu 10}however, and the additional complexities would not improve
+  p2-l72  [312 486 464 495]  {NimbusRomNo9L-Regu 10}the analyses carried out in this work.
+  p2-l73  [406 505 469 514]  {NimbusRomNo9L-Regu 10}III. M{NimbusRomNo9L-Regu 8}ETHODS
+  p2-l74  [322 520 563 529]  {NimbusRomNo9L-Regu 10}We developed a fast, low-resource AlphaZero implementa-
+  p2-l75  [312 532 563 541]  {NimbusRomNo9L-Regu 10}tion (documented in Appendix A) and used it to train many
+  p2-l76  [312 544 563 553]  {NimbusRomNo9L-Regu 10}different models on many different board sizes. We then
+  p2-l77  [312 556 563 565]  {NimbusRomNo9L-Regu 10}evaluated the trained models against perfect play in order to
+  p2-l78  [312 568 563 577]  {NimbusRomNo9L-Regu 10}come up with compute frontiers at each board size. Finally,
+  p2-l79  [312 580 563 589]  {NimbusRomNo9L-Regu 10}we fitted a simple curve to these frontiers, to show that the
+  p2-l80  [312 592 492 601]  {NimbusRomNo9L-Regu 10}relationship is consistent across board sizes.
+  p2-l81  [311 611 368 620]  {NimbusRomNo9L-ReguItal 10 i}A. AlphaZero
+  p2-l82  [322 626 563 635]  {NimbusRomNo9L-Regu 10}Our implementation of AlphaZero can train an agent to
+  p2-l83  [312 638 563 647]  {NimbusRomNo9L-Regu 10}perfect play in time approximately exponential in board size
+  p2-l84  [312 649 563 659]  {NimbusRomNo9L-Regu 10}(Fig 3). In particular, perfect play on a{CMR10 10} 9{CMSY10 10 i} ×{CMR10 10} 9{NimbusRomNo9L-Regu 10} board takes
+  p2-l85  [312 662 563 671]  {NimbusRomNo9L-Regu 10}a little under 3 hours on a single RTX 2080 Ti. We have
+  p2-l86  [312 674 564 683]  {NimbusRomNo9L-Regu 10}not been able to find good baselines for the performance of
+  p2-l87  [312 685 563 695]  {NimbusRomNo9L-Regu 10}our implementation – the only other{CMR10 10} 9{CMSY10 10 i} ×{CMR10 10} 9{NimbusRomNo9L-Regu 10} AlphaZero Hex
+  p2-l88  [312 698 563 707]  {NimbusRomNo9L-Regu 10}implementation we know of is Polygames’ [22], and training
+  p2-l89  [312 710 511 719]  {NimbusRomNo9L-Regu 10}time figures have not been made available for it.
+  p2-d1  [46 51 303 199]  drawing
+  p2-d2  [59 51 215 66]  drawing
+  p2-d3  [59 58 141 195]  drawing
+  p2-d4  [134 184 290 198]  drawing
+  p2-d5  [208 55 290 192]  drawing
+  p2-d6  [63 55 81 76]  drawing
+  p2-d7  [80 55 98 76]  drawing
+  p2-d8  [97 55 115 76]  drawing
+  p2-d9  [114 55 132 76]  drawing
+  p2-d10  [131 55 149 76]  drawing
+  p2-d11  [148 55 166 76]  drawing
+  p2-d12  [166 55 183 76]  drawing
+  p2-d13  [183 55 201 76]  drawing
+  p2-d14  [200 55 218 76]  drawing
+  p2-d15  [71 70 89 91]  drawing
+  p2-d16  [89 70 106 91]  drawing
+  p2-d17  [106 70 124 91]  drawing
+  p2-d18  [123 70 141 91]  drawing
+  p2-d19  [140 70 158 91]  drawing
+  p2-d20  [157 70 175 91]  drawing
+  p2-d21  [174 70 192 91]  drawing
+  p2-d22  [191 70 209 91]  drawing
+  p2-d23  [208 70 226 91]  drawing
+  p2-d24  [80 85 98 105]  drawing
+  p2-d25  [97 85 115 105]  drawing
+  p2-d26  [114 85 132 105]  drawing
+  p2-d27  [131 85 149 105]  drawing
+  p2-d28  [148 85 166 105]  drawing
+  p2-d29  [166 85 183 105]  drawing
+  p2-d30  [183 85 201 105]  drawing
+  p2-d31  [200 85 218 105]  drawing
+  p2-d32  [217 85 235 105]  drawing
+  p2-d33  [89 100 106 120]  drawing
+  p2-d34  [106 100 124 120]  drawing
+  p2-d35  [123 100 141 120]  drawing
+  p2-d36  [140 100 158 120]  drawing
+  p2-d37  [157 100 175 120]  drawing
+  p2-d38  [174 100 192 120]  drawing
+  p2-d39  [191 100 209 120]  drawing
+  p2-d40  [208 100 226 120]  drawing
+  p2-d41  [225 100 243 120]  drawing
+  p2-d42  [97 114 115 135]  drawing
+  p2-d43  [114 114 132 135]  drawing
+  p2-d44  [131 114 149 135]  drawing
+  p2-d45  [148 114 166 135]  drawing
+  p2-d46  [166 114 183 135]  drawing
+  p2-d47  [183 114 201 135]  drawing
+  p2-d48  [200 114 218 135]  drawing
+  p2-d49  [217 114 235 135]  drawing
+  p2-d50  [234 114 252 135]  drawing
+  p2-d51  [106 129 124 150]  drawing
+  p2-d52  [123 129 141 150]  drawing
+  p2-d53  [140 129 158 150]  drawing
+  p2-d54  [157 129 175 150]  drawing
+  p2-d55  [174 129 192 150]  drawing
+  p2-d56  [191 129 209 150]  drawing
+  p2-d57  [208 129 226 150]  drawing
+  p2-d58  [225 129 243 150]  drawing
+  p2-d59  [243 129 260 150]  drawing
+  p2-d60  [114 144 132 165]  drawing
+  p2-d61  [131 144 149 165]  drawing
+  p2-d62  [148 144 166 165]  drawing
+  p2-d63  [166 144 183 165]  drawing
+  p2-d64  [183 144 201 165]  drawing
+  p2-d65  [200 144 218 165]  drawing
+  p2-d66  [217 144 235 165]  drawing
+  p2-d67  [234 144 252 165]  drawing
+  p2-d68  [251 144 269 165]  drawing
+  p2-d69  [123 159 141 180]  drawing
+  p2-d70  [140 159 158 180]  drawing
+  p2-d71  [157 159 175 180]  drawing
+  p2-d72  [174 159 192 180]  drawing
+  p2-d73  [191 159 209 180]  drawing
+  p2-d74  [208 159 226 180]  drawing
+  p2-d75  [225 159 243 180]  drawing
+  p2-d76  [243 159 260 180]  drawing
+  p2-d77  [260 159 278 180]  drawing
+  p2-d78  [131 174 149 194]  drawing
+  p2-d79  [148 174 166 194]  drawing
+  p2-d80  [166 174 183 194]  drawing
+  p2-d81  [183 174 201 194]  drawing
+  p2-d82  [200 174 218 194]  drawing
+  p2-d83  [217 174 235 194]  drawing
+  p2-d84  [234 174 252 194]  drawing
+  p2-d85  [251 174 269 194]  drawing
+  p2-d86  [268 174 286 194]  drawing
+  p2-d87  [309 51 566 206]  drawing
+  p2-d88  [339 51 557 185]  drawing
+  p2-d89  [338 51 339 185]  drawing
+  p2-d90  [338 184 340 190]  drawing
+  p2-d91  [328 194 332 195]  drawing
+  p2-d92  [393 51 394 185]  drawing
+  p2-d93  [392 184 394 190]  drawing
+  p2-d94  [385 194 389 195]  drawing
+  p2-d95  [448 51 448 185]  drawing
+  p2-d96  [447 184 449 190]  drawing
+  p2-d97  [502 51 503 185]  drawing
+  p2-d98  [502 184 503 190]  drawing
+  p2-d99  [557 51 557 185]  drawing
+  p2-d100  [556 184 558 190]  drawing
+  p2-d101  [366 51 366 185]  drawing
+  p2-d102  [365 184 367 188]  drawing
+  p2-d103  [420 51 421 185]  drawing
+  p2-d104  [420 184 421 188]  drawing
+  p2-d105  [475 51 475 185]  drawing
+  p2-d106  [474 184 476 188]  drawing
+  p2-d107  [529 51 530 185]  drawing
+  p2-d108  [529 184 530 188]  drawing
+  p2-d109  [338 151 557 152]  drawing
+  p2-d110  [334 151 340 153]  drawing
+  p2-d111  [338 118 557 118]  drawing
+  p2-d112  [334 117 340 119]  drawing
+  p2-d113  [338 84 557 85]  drawing
+  p2-d114  [334 83 340 85]  drawing
+  p2-d115  [338 168 557 169]  drawing
+  p2-d116  [336 168 339 169]  drawing
+  p2-d117  [338 135 557 135]  drawing
+  p2-d118  [336 134 339 136]  drawing
+  p2-d119  [338 101 557 101]  drawing
+  p2-d120  [336 100 339 102]  drawing
+  p2-d121  [338 67 557 68]  drawing
+  p2-d122  [336 67 339 68]  drawing
+  p2-d123  [338 50 558 186]  drawing
+  p2-d124  [447 50 449 186]  drawing
+  p2-d125  [338 50 339 186]  drawing
+  p2-d126  [557 50 558 186]  drawing
+  p2-d127  [338 185 558 186]  drawing
+  p2-d128  [338 50 558 52]  drawing
+  p2-d129  [338 117 558 119]  drawing
+  == page 3  612 x 792  lines 139  pictures 0  drawings 157
+  p3-l1  [125 188 129 197]  {DejaVuSerif 6.7}4
+  p3-l2  [190 188 194 197]  {DejaVuSerif 6.7}6
+  p3-l3  [255 188 260 197]  {DejaVuSerif 6.7}8
+  p3-l4  [171 195 206 204]  {DejaVuSerif 6.7}Board size
+  p3-l5  [65 153 78 162]  {DejaVuSerif 6.7}300
+  p3-l6  [61 119 78 128]  {DejaVuSerif 6.7}1000
+  p3-l7  [61 88 78 97]  {DejaVuSerif 6.7}3000
+  p3-l8  [57 54 78 62]  {DejaVuSerif 6.7}10000
+  p3-l9  [47 76 55 156]  {DejaVuSerif 6.7}Training time (seconds)
+  p3-l10  [49 217 300 224]  {NimbusRomNo9L-Regu 8}Fig. 3. The time taken to train an agent to -50 Elo (ie, almost equal to perfect
+  p3-l11  [49 225 300 233]  {NimbusRomNo9L-Regu 8}play) is roughly exponential in boardsize, with the fastest agent on a{CMR8 8} 9{CMSY8 8 i} ×{CMR8 8} 9
+  p3-l12  [49 235 140 242]  {NimbusRomNo9L-Regu 8}board taking about 3 hours.
+  p3-l13  [159 262 190 269]  {NimbusRomNo9L-Regu 8}TABLE I
+  p3-l14  [140 271 209 278]  {NimbusRomNo9L-Regu 8}H{NimbusRomNo9L-Regu 6.4}YPERPARAMETERS
+  p3-l15  [119 291 172 298]  {NimbusRomNo9L-Regu 8}Number of envs
+  p3-l16  [191 291 203 298]  {NimbusRomNo9L-Regu 8}32k
+  p3-l17  [119 300 153 307]  {NimbusRomNo9L-Regu 8}Batch size
+  p3-l18  [191 300 203 307]  {NimbusRomNo9L-Regu 8}32k
+  p3-l19  [119 309 155 316]  {NimbusRomNo9L-Regu 8}Buffer size
+  p3-l20  [191 309 230 316]  {NimbusRomNo9L-Regu 8}2m samples
+  p3-l21  [119 318 162 325]  {NimbusRomNo9L-Regu 8}Learning rate
+  p3-l22  [191 318 206 325]  {NimbusRomNo9L-Regu 8}1e-3
+  p3-l23  [119 327 179 334]  {NimbusRomNo9L-Regu 8}MCTS node count
+  p3-l24  [191 327 199 334]  {NimbusRomNo9L-Regu 8}64
+  p3-l25  [119 336 157 344]  {NimbusRomNo9L-Regu 8}MCTS{CMMI8 8 i} c{NimbusRomNo9L-Regu 6}puct
+  p3-l26  [191 335 205 343]  {CMR6 6}1{CMMI8 8 i}/{CMR6 6}16
+  p3-l27  [119 345 160 352]  {NimbusRomNo9L-Regu 8}MCTS noise
+  p3-l28  [191 344 202 352]  {CMR6 6}1{CMMI8 8 i}/{CMR6 6}4
+  p3-l29  [49 382 92 391]  {NimbusRomNo9L-ReguItal 10 i}B. Models
+  p3-l30  [59 401 300 410]  {NimbusRomNo9L-Regu 10}We used AlphaZero to train{CMSY10 10 i} ≈{CMR10 10} 200{NimbusRomNo9L-Regu 10} different models over
+  p3-l31  [49 413 300 422]  {NimbusRomNo9L-Regu 10}a range of hyperparameters. Most hyperparameters were held
+  p3-l32  [49 425 300 434]  {NimbusRomNo9L-Regu 10}constant across runs and are documented in Table I, while a
+  p3-l33  [49 437 300 446]  {NimbusRomNo9L-Regu 10}few - principally the network architectures and run duration -
+  p3-l34  [49 449 293 458]  {NimbusRomNo9L-Regu 10}varied with the board size, and are documented in Table II.
+  p3-l35  [59 462 300 471]  {NimbusRomNo9L-Regu 10}The independent variables for our analysis are board size
+  p3-l36  [49 474 300 483]  {NimbusRomNo9L-Regu 10}and compute. Varying board size is simple, but there are many
+  p3-l37  [49 486 300 495]  {NimbusRomNo9L-Regu 10}ways to vary the amount of compute involved in training a
+  p3-l38  [49 498 300 507]  {NimbusRomNo9L-Regu 10}model. We chose to explore three axes of compute variation:
+  p3-l39  [49 510 300 519]  {NimbusRomNo9L-Regu 10}the depth of the network, the width of the network, and the
+  p3-l40  [49 522 207 531]  {NimbusRomNo9L-Regu 10}length of the training run. Specifically,
+  p3-l41  [59 535 117 544]  {NimbusRomNo9L-ReguItal 10 i}1) Board size:
+  p3-l41b  [122 535 300 544]  {NimbusRomNo9L-Regu 10}Board sizes ranged from 3 to 9. The smallest
+  p3-l42  [49 547 300 556]  {NimbusRomNo9L-Regu 10}board used was{CMR10 10} 3{CMSY10 10 i}×{CMR10 10}3{NimbusRomNo9L-Regu 10}, as this is the smallest ‘interesting’ board
+  p3-l43  [49 559 300 568]  {NimbusRomNo9L-Regu 10}size. The largest board used was{CMR10 10} 9{CMSY10 10 i} ×{CMR10 10} 9{NimbusRomNo9L-Regu 10}, as this was the largest
+  p3-l44  [49 571 224 580]  {NimbusRomNo9L-Regu 10}board MoHex can achieve perfect play on.
+  p3-l45  [158 608 191 615]  {NimbusRomNo9L-Regu 8}TABLE II
+  p3-l46  [86 617 263 624]  {NimbusRomNo9L-Regu 8}B{NimbusRomNo9L-Regu 6.4}OARD SIZE{NimbusRomNo9L-Regu 8}-{NimbusRomNo9L-Regu 6.4}DEPENDENT HYPERPARAMETER LIMITS
+  p3-l47  [80 638 116 645]  {NimbusRomNo9L-Regu 8}Board Size
+  p3-l48  [128 638 155 645]  {NimbusRomNo9L-Regu 8}Neurons
+  p3-l49  [167 638 189 645]  {NimbusRomNo9L-Regu 8}Layers
+  p3-l50  [201 638 228 645]  {NimbusRomNo9L-Regu 8}Samples
+  p3-l51  [240 638 269 645]  {NimbusRomNo9L-Regu 8}Compute
+  p3-l52  [112 652 116 659]  {NimbusRomNo9L-Regu 8}3
+  p3-l53  [151 652 155 659]  {NimbusRomNo9L-Regu 8}2
+  p3-l54  [185 652 189 659]  {NimbusRomNo9L-Regu 8}4
+  p3-l55  [201 652 222 659]  {NimbusRomNo9L-Regu 8}4E+08
+  p3-l56  [240 652 261 659]  {NimbusRomNo9L-Regu 8}1E+12
+  p3-l57  [112 661 116 668]  {NimbusRomNo9L-Regu 8}4
+  p3-l58  [147 661 155 668]  {NimbusRomNo9L-Regu 8}16
+  p3-l59  [185 661 189 668]  {NimbusRomNo9L-Regu 8}4
+  p3-l60  [201 661 222 668]  {NimbusRomNo9L-Regu 8}2E+08
+  p3-l61  [240 661 261 668]  {NimbusRomNo9L-Regu 8}1E+13
+  p3-l62  [112 670 116 677]  {NimbusRomNo9L-Regu 8}5
+  p3-l63  [147 670 155 677]  {NimbusRomNo9L-Regu 8}16
+  p3-l64  [185 670 189 677]  {NimbusRomNo9L-Regu 8}8
+  p3-l65  [201 670 222 677]  {NimbusRomNo9L-Regu 8}3E+08
+  p3-l66  [240 670 261 677]  {NimbusRomNo9L-Regu 8}3E+13
+  p3-l67  [112 679 116 686]  {NimbusRomNo9L-Regu 8}6
+  p3-l68  [143 679 155 686]  {NimbusRomNo9L-Regu 8}128
+  p3-l69  [185 679 189 686]  {NimbusRomNo9L-Regu 8}8
+  p3-l70  [201 679 222 686]  {NimbusRomNo9L-Regu 8}6E+08
+  p3-l71  [240 679 261 686]  {NimbusRomNo9L-Regu 8}4E+14
+  p3-l72  [112 688 116 695]  {NimbusRomNo9L-Regu 8}7
+  p3-l73  [143 688 155 695]  {NimbusRomNo9L-Regu 8}512
+  p3-l74  [185 688 189 695]  {NimbusRomNo9L-Regu 8}8
+  p3-l75  [201 688 222 695]  {NimbusRomNo9L-Regu 8}1E+09
+  p3-l76  [240 688 261 695]  {NimbusRomNo9L-Regu 8}1E+16
+  p3-l77  [112 697 116 704]  {NimbusRomNo9L-Regu 8}8
+  p3-l78  [143 697 155 704]  {NimbusRomNo9L-Regu 8}512
+  p3-l79  [185 697 189 704]  {NimbusRomNo9L-Regu 8}8
+  p3-l80  [201 697 222 704]  {NimbusRomNo9L-Regu 8}1E+09
+  p3-l81  [240 697 261 704]  {NimbusRomNo9L-Regu 8}3E+16
+  p3-l82  [112 706 116 713]  {NimbusRomNo9L-Regu 8}9
+  p3-l83  [139 706 155 713]  {NimbusRomNo9L-Regu 8}1024
+  p3-l84  [185 706 189 713]  {NimbusRomNo9L-Regu 8}8
+  p3-l85  [201 706 222 713]  {NimbusRomNo9L-Regu 8}2E+09
+  p3-l86  [240 706 261 713]  {NimbusRomNo9L-Regu 8}1E+17
+  p3-l87  [388 191 393 201]  {DejaVuSerif 6.8}4
+  p3-l88  [450 191 455 201]  {DejaVuSerif 6.8}6
+  p3-l89  [512 191 516 201]  {DejaVuSerif 6.8}8
+  p3-l90  [431 199 467 209]  {DejaVuSerif 6.8}Board size
+  p3-l91  [320 176 335 186]  {DejaVuSerif 6.8}40%
+  p3-l92  [320 145 335 155]  {DejaVuSerif 6.8}45%
+  p3-l93  [320 114 335 124]  {DejaVuSerif 6.8}50%
+  p3-l94  [320 83 335 93]  {DejaVuSerif 6.8}55%
+  p3-l95  [320 52 335 62]  {DejaVuSerif 6.8}60%
+  p3-l96  [310 77 320 158]  {DejaVuSerif 6.8}Win rate v. perfect play
+  p3-l97  [312 221 563 228]  {NimbusRomNo9L-Regu 8}Fig. 4. Our best AlphaZero agents are on par with MoHex’s perfect play.
+  p3-l98  [312 230 563 237]  {NimbusRomNo9L-Regu 8}Shown are the 90% credible intervals on the best agents’ win rate against
+  p3-l99  [312 238 489 246]  {NimbusRomNo9L-Regu 8}MoHex after 128 games, assuming a Beta{CMR8 8}(1{CMMI8 8 i},{CMR8 8} 1){NimbusRomNo9L-Regu 8} prior.
+  p3-l100  [322 273 413 282]  {NimbusRomNo9L-ReguItal 10 i}2) Agent architecture:
+  p3-l100b  [418 273 563 282]  {NimbusRomNo9L-Regu 10}Agent architectures ranged in pow-
+  p3-l101  [312 285 563 294]  {NimbusRomNo9L-Regu 10}ers of 2 from 1 layer of 1 neuron through to 8 layers of 1024
+  p3-l102  [312 297 563 306]  {NimbusRomNo9L-Regu 10}neurons. The maximum agent size for each board size was
+  p3-l103  [312 309 563 318]  {NimbusRomNo9L-Regu 10}determined during preliminary work, and is listed in Table II.
+  p3-l104  [322 322 382 331]  {NimbusRomNo9L-ReguItal 10 i}3) Run length:
+  p3-l104b  [386 322 563 331]  {NimbusRomNo9L-Regu 10}Training runs were terminated when they hit
+  p3-l105  [312 334 563 343]  {NimbusRomNo9L-Regu 10}a certain number of samples or a certain number of FLOPS-
+  p3-l106  [312 346 563 355]  {NimbusRomNo9L-Regu 10}seconds. These limits were also determined during preliminary
+  p3-l107  [312 358 443 367]  {NimbusRomNo9L-Regu 10}work, and are listed in Table II.
+  p3-l108  [322 372 379 381]  {NimbusRomNo9L-ReguItal 10 i}4) Snapshots:
+  p3-l108b  [384 372 563 381]  {NimbusRomNo9L-Regu 10}Snapshots were taken from the training run
+  p3-l109  [312 384 563 393]  {NimbusRomNo9L-Regu 10}on a schedule exponential in compute. The schedule was
+  p3-l110  [312 396 563 405]  {NimbusRomNo9L-Regu 10}chosen so that a training run hitting the compute limit would
+  p3-l111  [312 408 563 417]  {NimbusRomNo9L-Regu 10}have 21 snapshots taken. Overall, we took 2,800 snapshots in
+  p3-l112  [312 420 332 429]  {NimbusRomNo9L-Regu 10}total.
+  p3-l113  [312 448 370 456]  {NimbusRomNo9L-ReguItal 10 i}C. Evaluation
+  p3-l114  [322 467 563 476]  {NimbusRomNo9L-Regu 10}We evaluated the agents by playing each agent against each
+  p3-l115  [312 479 563 488]  {NimbusRomNo9L-Regu 10}other agent for 1024 matches, with each agent playing black
+  p3-l116  [312 491 563 500]  {NimbusRomNo9L-Regu 10}for 512 of those matches and white for the other 512. We chose
+  p3-l117  [312 503 563 511]  {NimbusRomNo9L-Regu 10}this number of matches based on hardware, time constraints,
+  p3-l118  [312 514 563 523]  {NimbusRomNo9L-Regu 10}and the number of pairings that needed to be evaluated. We
+  p3-l119  [312 526 563 535]  {NimbusRomNo9L-Regu 10}then used the outcomes from the matches to calculate an Elo
+  p3-l120  [312 538 400 547]  {NimbusRomNo9L-Regu 10}rating for each agent.
+  p3-l121  [322 551 563 560]  {NimbusRomNo9L-Regu 10}Playing 1,024 matches between each pair of snapshots
+  p3-l122  [312 563 563 572]  {NimbusRomNo9L-Regu 10}means playing 700m matches overall. To accelerate the eval-
+  p3-l123  [312 575 563 584]  {NimbusRomNo9L-Regu 10}uation, we took groups of 64 agents and played all 2m
+  p3-l124  [312 587 563 596]  {NimbusRomNo9L-Regu 10}matches between them in parallel, batching the inferences for
+  p3-l125  [312 599 563 608]  {NimbusRomNo9L-Regu 10}evaluation on the GPU. By fully saturating the GPU, we found
+  p3-l126  [312 611 545 620]  {NimbusRomNo9L-Regu 10}we could play about 1k evaluation matches/GPU/second.
+  p3-l127  [322 624 563 633]  {NimbusRomNo9L-Regu 10}While the matches between AlphaZero agents can establish
+  p3-l128  [312 636 563 645]  {NimbusRomNo9L-Regu 10}the relative ratings, to fix the offset we also played the top-
+  p3-l129  [312 648 563 657]  {NimbusRomNo9L-Regu 10}ranking agents against MoHex. The top-ranking agents reliably
+  p3-l130  [312 660 563 669]  {NimbusRomNo9L-Regu 10}draw MoHex (Fig. 4), showing they are on par with perfect
+  p3-l131  [312 672 331 681]  {NimbusRomNo9L-Regu 10}play.
+  p3-l132  [322 686 409 695]  {NimbusRomNo9L-ReguItal 10 i}1) Hyperparameters:
+  p3-l132b  [416 686 563 695]  {NimbusRomNo9L-Regu 10}The same search hyperparameters
+  p3-l133  [312 698 563 707]  {NimbusRomNo9L-Regu 10}were used for evaluation as were used during training, as listed
+  p3-l134  [312 710 354 719]  {NimbusRomNo9L-Regu 10}in Table I.
+  p3-d1  [49 51 300 204]  drawing
+  p3-d2  [84 51 300 183]  drawing
+  p3-d3  [126 51 127 184]  drawing
+  p3-d4  [126 183 128 188]  drawing
+  p3-d5  [192 51 192 184]  drawing
+  p3-d6  [191 183 193 188]  drawing
+  p3-d7  [257 51 258 184]  drawing
+  p3-d8  [257 183 258 188]  drawing
+  p3-d9  [94 51 94 184]  drawing
+  p3-d10  [93 183 95 186]  drawing
+  p3-d11  [159 51 160 184]  drawing
+  p3-d12  [159 183 160 186]  drawing
+  p3-d13  [225 51 225 184]  drawing
+  p3-d14  [224 183 226 186]  drawing
+  p3-d15  [290 51 291 184]  drawing
+  p3-d16  [290 183 291 186]  drawing
+  p3-d17  [84 158 300 158]  drawing
+  p3-d18  [80 157 85 159]  drawing
+  p3-d19  [84 124 300 124]  drawing
+  p3-d20  [80 123 85 125]  drawing
+  p3-d21  [84 92 300 93]  drawing
+  p3-d22  [80 92 85 94]  drawing
+  p3-d23  [84 58 300 59]  drawing
+  p3-d24  [80 58 85 59]  drawing
+  p3-d25  [84 178 300 179]  drawing
+  p3-d26  [81 178 85 179]  drawing
+  p3-d27  [84 174 300 175]  drawing
+  p3-d28  [81 174 85 175]  drawing
+  p3-d29  [84 171 300 171]  drawing
+  p3-d30  [81 170 85 172]  drawing
+  p3-d31  [84 168 300 168]  drawing
+  p3-d32  [81 167 85 169]  drawing
+  p3-d33  [84 165 300 165]  drawing
+  p3-d34  [81 164 85 166]  drawing
+  p3-d35  [84 162 300 163]  drawing
+  p3-d36  [81 162 85 163]  drawing
+  p3-d37  [84 160 300 160]  drawing
+  p3-d38  [81 159 85 161]  drawing
+  p3-d39  [84 151 300 152]  drawing
+  p3-d40  [81 151 85 152]  drawing
+  p3-d41  [84 146 300 146]  drawing
+  p3-d42  [81 145 85 147]  drawing
+  p3-d43  [84 141 300 142]  drawing
+  p3-d44  [81 141 85 142]  drawing
+  p3-d45  [84 138 300 138]  drawing
+  p3-d46  [81 137 85 138]  drawing
+  p3-d47  [84 134 300 135]  drawing
+  p3-d48  [81 134 85 135]  drawing
+  p3-d49  [84 131 300 132]  drawing
+  p3-d50  [81 131 85 132]  drawing
+  p3-d51  [84 128 300 129]  drawing
+  p3-d52  [81 128 85 129]  drawing
+  p3-d53  [84 126 300 126]  drawing
+  p3-d54  [81 125 85 127]  drawing
+  p3-d55  [84 118 300 118]  drawing
+  p3-d56  [81 117 85 119]  drawing
+  p3-d57  [84 113 300 114]  drawing
+  p3-d58  [81 113 85 114]  drawing
+  p3-d59  [84 109 300 110]  drawing
+  p3-d60  [81 109 85 110]  drawing
+  p3-d61  [84 105 300 106]  drawing
+  p3-d62  [81 105 85 106]  drawing
+  p3-d63  [84 102 300 103]  drawing
+  p3-d64  [81 102 85 103]  drawing
+  p3-d65  [84 99 300 100]  drawing
+  p3-d66  [81 99 85 100]  drawing
+  p3-d67  [84 97 300 97]  drawing
+  p3-d68  [81 97 85 98]  drawing
+  p3-d69  [84 95 300 95]  drawing
+  p3-d70  [81 94 85 95]  drawing
+  p3-d71  [84 86 300 86]  drawing
+  p3-d72  [81 85 85 87]  drawing
+  p3-d73  [84 81 300 81]  drawing
+  p3-d74  [81 80 85 81]  drawing
+  p3-d75  [84 76 300 77]  drawing
+  p3-d76  [81 76 85 77]  drawing
+  p3-d77  [84 72 300 73]  drawing
+  p3-d78  [81 72 85 73]  drawing
+  p3-d79  [84 69 300 69]  drawing
+  p3-d80  [81 68 85 70]  drawing
+  p3-d81  [84 66 300 66]  drawing
+  p3-d82  [81 65 85 67]  drawing
+  p3-d83  [84 63 300 64]  drawing
+  p3-d84  [81 63 85 64]  drawing
+  p3-d85  [84 61 300 61]  drawing
+  p3-d86  [81 60 85 61]  drawing
+  p3-d87  [84 53 300 53]  drawing
+  p3-d88  [81 52 85 53]  drawing
+  p3-d89  [90 161 98 169]  drawing
+  p3-d90  [123 174 130 181]  drawing
+  p3-d91  [156 124 163 131]  drawing
+  p3-d92  [189 139 196 146]  drawing
+  p3-d93  [221 120 228 127]  drawing
+  p3-d94  [254 81 261 89]  drawing
+  p3-d95  [287 53 294 61]  drawing
+  p3-d96  [84 50 85 184]  drawing
+  p3-d97  [300 50 301 184]  drawing
+  p3-d98  [84 183 301 184]  drawing
+  p3-d99  [84 50 301 51]  drawing
+  p3-d100  [112 286 237 288]  drawing
+  p3-d101  [112 354 237 356]  drawing
+  p3-d102  [73 633 276 634]  drawing
+  p3-d103  [74 647 275 648]  drawing
+  p3-d104  [73 715 276 717]  drawing
+  p3-d105  [312 51 563 208]  drawing
+  p3-d106  [342 51 563 187]  drawing
+  p3-d107  [390 51 391 187]  drawing
+  p3-d108  [390 186 391 192]  drawing
+  p3-d109  [452 51 453 187]  drawing
+  p3-d110  [451 186 453 192]  drawing
+  p3-d111  [514 51 515 187]  drawing
+  p3-d112  [513 186 515 192]  drawing
+  p3-d113  [359 51 360 187]  drawing
+  p3-d114  [359 186 360 190]  drawing
+  p3-d115  [421 51 422 187]  drawing
+  p3-d116  [421 186 422 190]  drawing
+  p3-d117  [483 51 484 187]  drawing
+  p3-d118  [483 186 484 190]  drawing
+  p3-d119  [545 51 546 187]  drawing
+  p3-d120  [545 186 546 190]  drawing
+  p3-d121  [341 180 563 181]  drawing
+  p3-d122  [337 180 343 182]  drawing
+  p3-d123  [341 150 563 150]  drawing
+  p3-d124  [337 149 343 151]  drawing
+  p3-d125  [341 119 563 119]  drawing
+  p3-d126  [337 118 343 120]  drawing
+  p3-d127  [341 88 563 88]  drawing
+  p3-d128  [337 87 343 89]  drawing
+  p3-d129  [341 57 563 57]  drawing
+  p3-d130  [337 56 343 58]  drawing
+  p3-d131  [341 165 563 166]  drawing
+  p3-d132  [339 165 342 166]  drawing
+  p3-d133  [341 134 563 135]  drawing
+  p3-d134  [339 134 342 135]  drawing
+  p3-d135  [341 103 563 104]  drawing
+  p3-d136  [339 103 342 104]  drawing
+  p3-d137  [341 72 563 73]  drawing
+  p3-d138  [339 72 342 73]  drawing
+  p3-d139  [341 118 564 120]  drawing
+  p3-d140  [351 83 368 155]  drawing
+  p3-d141  [382 83 399 155]  drawing
+  p3-d142  [413 88 430 159]  drawing
+  p3-d143  [444 83 461 155]  drawing
+  p3-d144  [475 83 492 155]  drawing
+  p3-d145  [506 97 523 169]  drawing
+  p3-d146  [537 102 554 173]  drawing
+  p3-d147  [341 50 342 187]  drawing
+  p3-d148  [562 50 564 187]  drawing
+  p3-d149  [341 186 564 187]  drawing
+  p3-d150  [341 50 564 52]  drawing
+  p3-d151  [348 115 371 123]  drawing
+  p3-d152  [379 115 402 123]  drawing
+  p3-d153  [410 120 433 128]  drawing
+  p3-d154  [441 115 464 123]  drawing
+  p3-d155  [472 115 495 123]  drawing
+  p3-d156  [503 129 526 137]  drawing
+  p3-d157  [533 134 557 142]  drawing
+  == page 4  612 x 792  lines 121  pictures 0  drawings 385
+  p4-l1  [140 187 157 196]  {DejaVuSerif 6.6}1e11
+  p4-l2  [211 187 228 196]  {DejaVuSerif 6.6}1e14
+  p4-l3  [282 187 299 196]  {DejaVuSerif 6.6}1e17
+  p4-l4  [129 194 249 203]  {DejaVuSerif 6.6}Training compute (FLOPS-seconds)
+  p4-l5  [62 162 79 171]  {DejaVuSerif 6.6}2000
+  p4-l6  [62 134 79 143]  {DejaVuSerif 6.6}1500
+  p4-l7  [62 107 79 116]  {DejaVuSerif 6.6}1000
+  p4-l8  [66 80 79 88]  {DejaVuSerif 6.6}500
+  p4-l9  [75 52 79 61]  {DejaVuSerif 6.6}0
+  p4-l10  [47 85 55 146]  {DejaVuSerif 6.6}Elo v. perfect play
+  p4-l11  [93 66 97 75]  {DejaVuSerif 6.6}3
+  p4-l12  [117 86 121 95]  {DejaVuSerif 6.6}4
+  p4-l13  [140 97 145 106]  {DejaVuSerif 6.6}5
+  p4-l14  [140 117 145 126]  {DejaVuSerif 6.6}6
+  p4-l15  [140 137 145 152]  {DejaVuSerif 6.6}7 8
+  p4-l16  [164 159 168 168]  {DejaVuSerif 6.6}9
+  p4-l17  [49 216 300 223]  {NimbusRomNo9L-Regu 8}Fig. 5. Each training run (each faint line) of each differently-sized agent
+  p4-l18  [49 225 300 232]  {NimbusRomNo9L-Regu 8}follows a sigmoid, starting at random play and progressing up to some plateau.
+  p4-l19  [49 234 300 241]  {NimbusRomNo9L-Regu 8}The frontiers (dark lines) formed by taking a maximum across training runs
+  p4-l20  [49 243 205 250]  {NimbusRomNo9L-Regu 8}have a similar form across board sizes (colors).
+  p4-l21  [49 274 104 283]  {NimbusRomNo9L-ReguItal 10 i}D. Hardware
+  p4-l22  [59 290 300 299]  {NimbusRomNo9L-Regu 10}Each training run was conducted on a single RTX 2080
+  p4-l23  [49 302 300 310]  {NimbusRomNo9L-Regu 10}Ti, with many runs being carried out in parallel on machines
+  p4-l24  [49 313 300 322]  {NimbusRomNo9L-Regu 10}rented from vast.ai. In all, about 500 GPU-hours were used
+  p4-l25  [49 325 98 334]  {NimbusRomNo9L-Regu 10}for training.
+  p4-l26  [59 338 300 346]  {NimbusRomNo9L-Regu 10}Evaluation matches meanwhile were carried out on two in-
+  p4-l27  [49 349 285 358]  {NimbusRomNo9L-Regu 10}house RTX 2080 Tis, taking about 100 GPU-hours in all.
+  p4-l28  [49 369 114 378]  {NimbusRomNo9L-ReguItal 10 i}E. Curve fitting
+  p4-l29  [59 385 300 394]  {NimbusRomNo9L-Regu 10}Having trained and evaluated the agents, the final step is
+  p4-l30  [49 397 300 406]  {NimbusRomNo9L-Regu 10}to fit a functional form to the frontiers. The frontiers give the
+  p4-l31  [49 409 300 418]  {NimbusRomNo9L-Regu 10}maximum performance attained for each quantity of compute
+  p4-l32  [49 421 300 430]  {NimbusRomNo9L-Regu 10}at each board size, and can be roughly described as sequence
+  p4-l33  [49 433 300 442]  {NimbusRomNo9L-Regu 10}of parallel plateaus, leading up into a set of parallel inclines,
+  p4-l34  [49 445 238 454]  {NimbusRomNo9L-Regu 10}leading out onto a second plateau at zero Elo.
+  p4-l35  [59 457 300 466]  {NimbusRomNo9L-Regu 10}We explored several formalisations of this pattern (Ap-
+  p4-l36  [49 469 300 478]  {NimbusRomNo9L-Regu 10}pendix C) before settling on a five-parameter change-point
+  p4-l37  [49 481 77 490]  {NimbusRomNo9L-Regu 10}model:
+  p4-l38  [56 509 127 521]  {NimbusRomNo9L-Regu 10}plateau{CMR10 10} ={CMMI10 10 i} m{NimbusRomNo9L-Regu 7}plateau
+  p4-l39  [107 510 216 523]  {NimbusRomNo9L-Regu 7}boardsize{CMSY10 10 i} ·{NimbusRomNo9L-Regu 10} boardsize{CMR10 10} +{CMMI10 10 i} c{NimbusRomNo9L-Regu 7}plateau
+  p4-l40  [58 526 126 537]  {NimbusRomNo9L-Regu 10}incline{CMR10 10} ={CMMI10 10 i} m{NimbusRomNo9L-Regu 7}incline
+  p4-l41  [107 526 219 538]  {NimbusRomNo9L-Regu 7}boardsize{CMSY10 10 i} ·{NimbusRomNo9L-Regu 10} boardsize{CMR10 10} +{CMMI10 10 i} m{NimbusRomNo9L-Regu 7}incline
+  p4-l42  [200 526 292 538]  {NimbusRomNo9L-Regu 7}flops{CMSY10 10 i} ·{CMR10 10} log{NimbusRomNo9L-Regu 10} flop{CMR10 10} +{CMMI10 10 i} c{NimbusRomNo9L-Regu 7}incline
+  p4-l43  [73 542 198 552]  {NimbusRomNo9L-Regu 10}elo{CMR10 10} ={NimbusRomNo9L-Regu 10} incline{CMMI10 10 i}.{NimbusRomNo9L-Regu 10}clamp{CMR10 10}({NimbusRomNo9L-Regu 10}plateau{CMMI10 10 i},{CMR10 10} 0)
+  p4-l44  [59 562 300 571]  {NimbusRomNo9L-Regu 10}The first equation gives the lower set of parallel plateaus,
+  p4-l45  [49 574 300 583]  {NimbusRomNo9L-Regu 10}the second the parallel inclines, and the third combines them.
+  p4-l46  [49 586 179 595]  {NimbusRomNo9L-Regu 10}We fit the model with L-BFGS.
+  p4-l47  [146 606 203 615]  {NimbusRomNo9L-Regu 10}IV. R{NimbusRomNo9L-Regu 8}ESULTS
+  p4-l48  [48 622 144 631]  {NimbusRomNo9L-ReguItal 10 i}A. Frontier parameters
+  p4-l49  [59 638 300 647]  {NimbusRomNo9L-Regu 10}During training, the performance of each agent describes a
+  p4-l50  [49 650 300 659]  {NimbusRomNo9L-Regu 10}rough sigmoid in terms of compute spent (Fig. 5). Taking the
+  p4-l51  [49 662 300 671]  {NimbusRomNo9L-Regu 10}maximum across agents at each level of compute gives the
+  p4-l52  [49 674 288 683]  {NimbusRomNo9L-Regu 10}compute frontier, to which we fit our change-point model.
+  p4-l53  [59 686 300 695]  {NimbusRomNo9L-Regu 10}The fitted frontiers are shown in Fig. 6, and the parameters
+  p4-l54  [49 698 300 707]  {NimbusRomNo9L-Regu 10}of those fits in Table III. These parameters are easier to
+  p4-l55  [49 710 219 719]  {NimbusRomNo9L-Regu 10}understand in terms of derived quantities:
+  p4-l56  [403 187 420 196]  {DejaVuSerif 6.6}1e11
+  p4-l57  [474 187 491 196]  {DejaVuSerif 6.6}1e14
+  p4-l58  [545 187 562 196]  {DejaVuSerif 6.6}1e17
+  p4-l59  [392 194 512 203]  {DejaVuSerif 6.6}Training compute (FLOPS-seconds)
+  p4-l60  [325 175 342 184]  {DejaVuSerif 6.6}2000
+  p4-l61  [325 144 342 153]  {DejaVuSerif 6.6}1500
+  p4-l62  [325 114 342 122]  {DejaVuSerif 6.6}1000
+  p4-l63  [329 83 342 92]  {DejaVuSerif 6.6}500
+  p4-l64  [338 52 342 61]  {DejaVuSerif 6.6}0
+  p4-l65  [310 85 318 146]  {DejaVuSerif 6.6}Elo v. perfect play
+  p4-l66  [356 67 360 75]  {DejaVuSerif 6.6}3
+  p4-l67  [380 83 384 92]  {DejaVuSerif 6.6}4
+  p4-l68  [403 100 408 108]  {DejaVuSerif 6.6}5
+  p4-l69  [403 116 408 125]  {DejaVuSerif 6.6}6
+  p4-l70  [403 133 408 141]  {DejaVuSerif 6.6}7
+  p4-l71  [403 149 408 158]  {DejaVuSerif 6.6}8
+  p4-l72  [427 166 431 174]  {DejaVuSerif 6.6}9
+  p4-l73  [312 216 563 223]  {NimbusRomNo9L-Regu 8}Fig. 6. The compute-performance frontier follows the same sigmoid for each
+  p4-l74  [312 225 563 232]  {NimbusRomNo9L-Regu 8}board size 3 through 9, just scaled and shifted. The dotted lines give the fitted
+  p4-l75  [312 234 335 241]  {NimbusRomNo9L-Regu 8}curves.
+  p4-l76  [420 255 455 262]  {NimbusRomNo9L-Regu 8}TABLE III
+  p4-l77  [382 264 493 271]  {NimbusRomNo9L-Regu 8}F{NimbusRomNo9L-Regu 6.4}ITTED{NimbusRomNo9L-Regu 8} F{NimbusRomNo9L-Regu 6.4}RONTIER{NimbusRomNo9L-Regu 8} P{NimbusRomNo9L-Regu 6.4}ARAMETERS
+  p4-l78  [408 285 428 293]  {CMMI8 8 i}m{NimbusRomNo9L-Regu 6}flops
+  p4-l79  [440 285 470 293]  {CMMI8 8 i}m{NimbusRomNo9L-Regu 6}boardsize
+  p4-l80  [483 285 487 292]  {CMMI8 8 i}c
+  p4-l81  [374 299 397 306]  {NimbusRomNo9L-Regu 8}plateau
+  p4-l82  [440 299 455 306]  {NimbusRomNo9L-Regu 8}-270
+  p4-l83  [483 299 495 306]  {NimbusRomNo9L-Regu 8}570
+  p4-l84  [374 308 395 315]  {NimbusRomNo9L-Regu 8}incline
+  p4-l85  [408 308 420 315]  {NimbusRomNo9L-Regu 8}510
+  p4-l86  [440 308 455 315]  {NimbusRomNo9L-Regu 8}-430
+  p4-l87  [483 308 501 315]  {NimbusRomNo9L-Regu 8}-4400
+  p4-l88  [322 340 361 349]  {NimbusRomNo9L-ReguItal 10 i}1) Slope:
+  p4-l88b  [366 340 564 349]  {NimbusRomNo9L-Regu 10}The slope of the incline is{CMR10 10} 500{NimbusRomNo9L-Regu 10} Elo per order of
+  p4-l89  [312 352 563 361]  {NimbusRomNo9L-Regu 10}magnitude increase in compute. A more memorable interpre-
+  p4-l90  [312 364 563 373]  {NimbusRomNo9L-Regu 10}tation is that if you are in the linearly-increasing regime, then
+  p4-l91  [312 375 563 385]  {NimbusRomNo9L-Regu 10}you will need about{CMR10 10} 2{CMSY10 10 i}×{NimbusRomNo9L-Regu 10} as much compute as your opponent
+  p4-l92  [312 387 429 397]  {NimbusRomNo9L-Regu 10}to beat them{CMR7 7} 2{CMMI10 10 i}/{CMR7 7}3{NimbusRomNo9L-Regu 10} of the time.
+  p4-l93  [322 400 387 408]  {NimbusRomNo9L-ReguItal 10 i}2) Perfect play:
+  p4-l93b  [392 400 563 409]  {NimbusRomNo9L-Regu 10}The minimum compute needed for perfect
+  p4-l94  [312 411 524 420]  {NimbusRomNo9L-Regu 10}play increases{CMR10 10} 7{CMSY10 10 i}×{NimbusRomNo9L-Regu 10} for each increment in board size.
+  p4-l95  [322 423 367 432]  {NimbusRomNo9L-ReguItal 10 i}3) Takeoff:
+  p4-l95b  [373 423 563 432]  {NimbusRomNo9L-Regu 10}The minimum training compute needed to see
+  p4-l96  [312 434 563 444]  {NimbusRomNo9L-Regu 10}any improvement over random play increases by{CMR10 10} 4{CMSY10 10 i}×{NimbusRomNo9L-Regu 10} for each
+  p4-l97  [312 447 411 456]  {NimbusRomNo9L-Regu 10}increment of board size.
+  p4-l98  [322 459 391 467]  {NimbusRomNo9L-ReguItal 10 i}4) Random play:
+  p4-l98b  [395 459 563 468]  {NimbusRomNo9L-Regu 10}Finally, the distance between random play
+  p4-l99  [312 470 564 479]  {NimbusRomNo9L-Regu 10}and perfect play increases by{CMR10 10} 500{NimbusRomNo9L-Regu 10} Elo for each increment of
+  p4-l100  [312 482 563 491]  {NimbusRomNo9L-Regu 10}board size. Unlike the other quantities mentioned previously,
+  p4-l101  [312 494 564 503]  {NimbusRomNo9L-Regu 10}the distance between random and perfect play is a property of
+  p4-l102  [312 506 475 515]  {NimbusRomNo9L-Regu 10}the game itself rather than of the agent.
+  p4-l103  [312 524 394 533]  {NimbusRomNo9L-ReguItal 10 i}B. Predictive errors
+  p4-l104  [322 539 563 548]  {NimbusRomNo9L-Regu 10}While the model in the previous section was fitted across
+  p4-l105  [312 551 563 560]  {NimbusRomNo9L-Regu 10}all board sizes simultaneously, we can alternatively ask: if we
+  p4-l106  [312 563 563 572]  {NimbusRomNo9L-Regu 10}fit the model on data up to some small board size, how well
+  p4-l107  [312 575 563 584]  {NimbusRomNo9L-Regu 10}does the fit predict the data from higher, unseen board sizes?
+  p4-l108  [322 586 563 595]  {NimbusRomNo9L-Regu 10}As can be seen in Fig. 7, the frontiers found at smaller
+  p4-l109  [312 598 563 607]  {NimbusRomNo9L-Regu 10}board sizes accurately predict the frontiers that will be found
+  p4-l110  [312 610 563 619]  {NimbusRomNo9L-Regu 10}at larger board sizes. The error in the predicted frontier (as
+  p4-l111  [312 622 563 631]  {NimbusRomNo9L-Regu 10}measured by the residual variance) starts small and decays
+  p4-l112  [312 634 541 643]  {NimbusRomNo9L-Regu 10}exponentially as more small boards are added to the fit.
+  p4-l113  [312 652 404 661]  {NimbusRomNo9L-ReguItal 10 i}C. Train-test trade-off
+  p4-l114  [322 667 563 676]  {NimbusRomNo9L-Regu 10}While developing main results discussed above, a small
+  p4-l115  [312 679 563 688]  {NimbusRomNo9L-Regu 10}unit of extra work was suggested towards an independently
+  p4-l116  [312 689 386 700]  {NimbusRomNo9L-Regu 10}interesting result{NimbusRomNo9L-Regu 7}2{NimbusRomNo9L-Regu 10}.
+  p4-l117  [320 710 502 718]  {NimbusRomNo9L-Regu 6}2{NimbusRomNo9L-Regu 8}Thanks and credit to Jared Kaplan for suggesting this.
+  p4-d1  [49 51 300 204]  drawing
+  p4-d2  [85 51 300 183]  drawing
+  p4-d3  [148 51 149 183]  drawing
+  p4-d4  [147 182 149 187]  drawing
+  p4-d5  [219 51 220 183]  drawing
+  p4-d6  [218 182 220 187]  drawing
+  p4-d7  [290 51 291 183]  drawing
+  p4-d8  [289 182 291 187]  drawing
+  p4-d9  [126 51 126 183]  drawing
+  p4-d10  [125 182 127 186]  drawing
+  p4-d11  [133 51 133 183]  drawing
+  p4-d12  [132 182 134 186]  drawing
+  p4-d13  [137 51 137 183]  drawing
+  p4-d14  [136 182 138 186]  drawing
+  p4-d15  [140 51 140 183]  drawing
+  p4-d16  [139 182 141 186]  drawing
+  p4-d17  [142 51 143 183]  drawing
+  p4-d18  [142 182 143 186]  drawing
+  p4-d19  [144 51 144 183]  drawing
+  p4-d20  [144 182 145 186]  drawing
+  p4-d21  [145 51 146 183]  drawing
+  p4-d22  [145 182 146 186]  drawing
+  p4-d23  [147 51 147 183]  drawing
+  p4-d24  [146 182 148 186]  drawing
+  p4-d25  [197 51 197 183]  drawing
+  p4-d26  [196 182 197 186]  drawing
+  p4-d27  [204 51 204 183]  drawing
+  p4-d28  [203 182 205 186]  drawing
+  p4-d29  [208 51 208 183]  drawing
+  p4-d30  [207 182 209 186]  drawing
+  p4-d31  [211 51 211 183]  drawing
+  p4-d32  [210 182 212 186]  drawing
+  p4-d33  [213 51 214 183]  drawing
+  p4-d34  [213 182 214 186]  drawing
+  p4-d35  [215 51 215 183]  drawing
+  p4-d36  [214 182 216 186]  drawing
+  p4-d37  [216 51 217 183]  drawing
+  p4-d38  [216 182 217 186]  drawing
+  p4-d39  [218 51 218 183]  drawing
+  p4-d40  [217 182 219 186]  drawing
+  p4-d41  [268 51 268 183]  drawing
+  p4-d42  [267 182 268 186]  drawing
+  p4-d43  [275 51 275 183]  drawing
+  p4-d44  [274 182 276 186]  drawing
+  p4-d45  [279 51 279 183]  drawing
+  p4-d46  [278 182 280 186]  drawing
+  p4-d47  [282 51 282 183]  drawing
+  p4-d48  [281 182 283 186]  drawing
+  p4-d49  [284 51 285 183]  drawing
+  p4-d50  [284 182 285 186]  drawing
+  p4-d51  [286 51 286 183]  drawing
+  p4-d52  [285 182 287 186]  drawing
+  p4-d53  [287 51 288 183]  drawing
+  p4-d54  [287 182 288 186]  drawing
+  p4-d55  [289 51 289 183]  drawing
+  p4-d56  [288 182 290 186]  drawing
+  p4-d57  [85 166 300 167]  drawing
+  p4-d58  [81 166 86 167]  drawing
+  p4-d59  [57 167 61 167]  drawing
+  p4-d60  [85 139 300 139]  drawing
+  p4-d61  [81 138 86 140]  drawing
+  p4-d62  [57 139 61 140]  drawing
+  p4-d63  [85 111 300 112]  drawing
+  p4-d64  [81 111 86 113]  drawing
+  p4-d65  [57 112 61 112]  drawing
+  p4-d66  [85 84 300 85]  drawing
+  p4-d67  [81 83 86 85]  drawing
+  p4-d68  [61 85 66 85]  drawing
+  p4-d69  [85 57 300 57]  drawing
+  p4-d70  [81 56 86 58]  drawing
+  p4-d71  [85 180 300 181]  drawing
+  p4-d72  [83 180 86 181]  drawing
+  p4-d73  [85 153 300 153]  drawing
+  p4-d74  [83 152 86 154]  drawing
+  p4-d75  [85 125 300 126]  drawing
+  p4-d76  [83 125 86 126]  drawing
+  p4-d77  [85 98 300 98]  drawing
+  p4-d78  [83 97 86 99]  drawing
+  p4-d79  [85 70 300 71]  drawing
+  p4-d80  [83 70 86 71]  drawing
+  p4-d81  [101 62 173 75]  drawing
+  p4-d82  [101 61 173 71]  drawing
+  p4-d83  [101 62 172 71]  drawing
+  p4-d84  [101 57 173 73]  drawing
+  p4-d85  [101 57 172 72]  drawing
+  p4-d86  [102 57 173 71]  drawing
+  p4-d87  [148 92 178 115]  drawing
+  p4-d88  [148 97 178 104]  drawing
+  p4-d89  [148 100 178 114]  drawing
+  p4-d90  [148 98 178 106]  drawing
+  p4-d91  [148 85 184 106]  drawing
+  p4-d92  [148 90 184 108]  drawing
+  p4-d93  [148 84 187 100]  drawing
+  p4-d94  [148 81 184 102]  drawing
+  p4-d95  [148 77 190 102]  drawing
+  p4-d96  [148 76 190 104]  drawing
+  p4-d97  [148 77 193 102]  drawing
+  p4-d98  [148 76 193 104]  drawing
+  p4-d99  [148 65 199 105]  drawing
+  p4-d100  [148 66 199 106]  drawing
+  p4-d101  [148 65 202 106]  drawing
+  p4-d102  [148 64 205 106]  drawing
+  p4-d103  [148 58 207 106]  drawing
+  p4-d104  [148 58 208 107]  drawing
+  p4-d105  [148 61 205 104]  drawing
+  p4-d106  [148 57 208 109]  drawing
+  p4-d107  [148 133 196 143]  drawing
+  p4-d108  [148 133 196 148]  drawing
+  p4-d109  [148 131 196 144]  drawing
+  p4-d110  [148 130 196 145]  drawing
+  p4-d111  [148 131 202 143]  drawing
+  p4-d112  [148 131 202 140]  drawing
+  p4-d113  [148 132 202 142]  drawing
+  p4-d114  [148 114 208 143]  drawing
+  p4-d115  [148 119 208 144]  drawing
+  p4-d116  [148 114 208 141]  drawing
+  p4-d117  [148 124 202 145]  drawing
+  p4-d118  [148 111 208 141]  drawing
+  p4-d119  [148 105 214 143]  drawing
+  p4-d120  [148 107 214 144]  drawing
+  p4-d121  [148 104 214 146]  drawing
+  p4-d122  [148 93 226 144]  drawing
+  p4-d123  [148 95 226 144]  drawing
+  p4-d124  [149 87 232 147]  drawing
+  p4-d125  [148 84 232 144]  drawing
+  p4-d126  [149 74 238 145]  drawing
+  p4-d127  [149 76 238 144]  drawing
+  p4-d128  [149 72 238 145]  drawing
+  p4-d129  [148 89 226 145]  drawing
+  p4-d130  [149 66 244 148]  drawing
+  p4-d131  [152 66 249 145]  drawing
+  p4-d132  [149 63 244 147]  drawing
+  p4-d133  [154 62 249 147]  drawing
+  p4-d134  [149 58 255 146]  drawing
+  p4-d135  [154 59 255 148]  drawing
+  p4-d136  [160 59 261 148]  drawing
+  p4-d137  [148 105 220 144]  drawing
+  p4-d138  [148 96 220 141]  drawing
+  p4-d139  [171 154 208 163]  drawing
+  p4-d140  [171 163 208 172]  drawing
+  p4-d141  [171 159 208 166]  drawing
+  p4-d142  [171 163 214 176]  drawing
+  p4-d143  [171 152 208 160]  drawing
+  p4-d144  [171 156 214 173]  drawing
+  p4-d145  [171 146 220 160]  drawing
+  p4-d146  [171 154 214 168]  drawing
+  p4-d147  [171 156 220 167]  drawing
+  p4-d148  [171 163 220 175]  drawing
+  p4-d149  [171 161 214 171]  drawing
+  p4-d150  [172 145 226 164]  drawing
+  p4-d151  [171 139 226 167]  drawing
+  p4-d152  [171 151 220 172]  drawing
+  p4-d153  [171 136 226 162]  drawing
+  p4-d154  [171 137 232 167]  drawing
+  p4-d155  [171 132 232 163]  drawing
+  p4-d156  [171 125 238 163]  drawing
+  p4-d157  [172 128 238 162]  drawing
+  p4-d158  [171 122 238 165]  drawing
+  p4-d159  [171 120 244 166]  drawing
+  p4-d160  [171 115 244 166]  drawing
+  p4-d161  [172 109 250 164]  drawing
+  p4-d162  [172 115 244 167]  drawing
+  p4-d163  [171 109 250 167]  drawing
+  p4-d164  [171 101 250 167]  drawing
+  p4-d165  [172 95 255 168]  drawing
+  p4-d166  [172 86 261 168]  drawing
+  p4-d167  [171 91 261 170]  drawing
+  p4-d168  [172 79 261 169]  drawing
+  p4-d169  [172 72 267 172]  drawing
+  p4-d170  [172 64 273 172]  drawing
+  p4-d171  [172 77 267 170]  drawing
+  p4-d172  [174 66 273 171]  drawing
+  p4-d173  [175 59 279 173]  drawing
+  p4-d174  [174 58 285 172]  drawing
+  p4-d175  [176 69 279 173]  drawing
+  p4-d176  [175 59 285 171]  drawing
+  p4-d177  [181 58 291 175]  drawing
+  p4-d178  [187 57 291 171]  drawing
+  p4-d179  [182 64 291 174]  drawing
+  p4-d180  [188 58 291 170]  drawing
+  p4-d181  [194 57 291 177]  drawing
+  p4-d182  [201 58 291 173]  drawing
+  p4-d183  [124 81 168 94]  drawing
+  p4-d184  [124 83 171 91]  drawing
+  p4-d185  [124 80 171 92]  drawing
+  p4-d186  [124 75 175 91]  drawing
+  p4-d187  [124 74 175 92]  drawing
+  p4-d188  [124 72 179 91]  drawing
+  p4-d189  [125 61 182 91]  drawing
+  p4-d190  [124 62 182 91]  drawing
+  p4-d191  [125 61 186 92]  drawing
+  p4-d192  [124 59 189 93]  drawing
+  p4-d193  [125 59 193 93]  drawing
+  p4-d194  [125 59 193 93]  drawing
+  p4-d195  [126 57 196 92]  drawing
+  p4-d196  [126 57 196 91]  drawing
+  p4-d197  [126 56 196 91]  drawing
+  p4-d198  [148 111 187 121]  drawing
+  p4-d199  [148 116 187 125]  drawing
+  p4-d200  [148 114 187 131]  drawing
+  p4-d201  [148 103 187 130]  drawing
+  p4-d202  [148 109 196 122]  drawing
+  p4-d203  [148 109 196 123]  drawing
+  p4-d204  [148 115 196 130]  drawing
+  p4-d205  [148 115 196 132]  drawing
+  p4-d206  [148 94 200 122]  drawing
+  p4-d207  [148 93 200 124]  drawing
+  p4-d208  [148 96 200 124]  drawing
+  p4-d209  [148 95 204 125]  drawing
+  p4-d210  [148 86 209 124]  drawing
+  p4-d211  [148 81 209 126]  drawing
+  p4-d212  [148 81 209 123]  drawing
+  p4-d213  [148 84 213 129]  drawing
+  p4-d214  [148 76 217 124]  drawing
+  p4-d215  [148 73 217 125]  drawing
+  p4-d216  [148 71 217 126]  drawing
+  p4-d217  [149 71 221 126]  drawing
+  p4-d218  [148 67 226 125]  drawing
+  p4-d219  [148 65 226 127]  drawing
+  p4-d220  [149 65 230 125]  drawing
+  p4-d221  [148 63 234 129]  drawing
+  p4-d222  [149 63 230 126]  drawing
+  p4-d223  [152 60 234 127]  drawing
+  p4-d224  [150 61 234 127]  drawing
+  p4-d225  [153 61 234 128]  drawing
+  p4-d226  [150 60 234 128]  drawing
+  p4-d227  [155 59 234 128]  drawing
+  p4-d228  [153 60 234 129]  drawing
+  p4-d229  [159 57 234 129]  drawing
+  p4-d230  [148 140 201 157]  drawing
+  p4-d231  [148 140 201 163]  drawing
+  p4-d232  [148 143 201 154]  drawing
+  p4-d233  [148 140 201 152]  drawing
+  p4-d234  [148 138 207 152]  drawing
+  p4-d235  [148 142 207 157]  drawing
+  p4-d236  [148 135 207 155]  drawing
+  p4-d237  [148 139 207 151]  drawing
+  p4-d238  [148 135 214 152]  drawing
+  p4-d239  [148 137 214 153]  drawing
+  p4-d240  [148 122 214 148]  drawing
+  p4-d241  [148 117 214 150]  drawing
+  p4-d242  [148 104 233 152]  drawing
+  p4-d243  [148 104 233 152]  drawing
+  p4-d244  [148 96 240 151]  drawing
+  p4-d245  [153 74 253 154]  drawing
+  p4-d246  [150 88 246 152]  drawing
+  p4-d247  [148 85 246 153]  drawing
+  p4-d248  [150 75 253 155]  drawing
+  p4-d249  [151 81 246 153]  drawing
+  p4-d250  [148 92 240 154]  drawing
+  p4-d251  [149 91 240 153]  drawing
+  p4-d252  [154 73 253 153]  drawing
+  p4-d253  [150 67 259 154]  drawing
+  p4-d254  [154 65 266 152]  drawing
+  p4-d255  [160 63 266 154]  drawing
+  p4-d256  [157 65 266 153]  drawing
+  p4-d257  [161 59 272 152]  drawing
+  p4-d258  [167 58 278 155]  drawing
+  p4-d259  [173 58 278 157]  drawing
+  p4-d260  [169 60 278 152]  drawing
+  p4-d261  [174 58 278 152]  drawing
+  p4-d262  [180 58 278 154]  drawing
+  p4-d263  [187 58 278 155]  drawing
+  p4-d264  [148 119 220 152]  drawing
+  p4-d265  [148 119 220 153]  drawing
+  p4-d266  [148 114 220 150]  drawing
+  p4-d267  [148 115 227 150]  drawing
+  p4-d268  [148 109 227 153]  drawing
+  p4-d269  [148 109 227 153]  drawing
+  p4-d270  [167 59 267 146]  drawing
+  p4-d271  [168 60 267 147]  drawing
+  p4-d272  [161 58 267 147]  drawing
+  p4-d273  [156 60 261 145]  drawing
+  p4-d274  [174 58 267 146]  drawing
+  p4-d275  [180 58 267 146]  drawing
+  p4-d276  [100 56 173 72]  drawing
+  p4-d277  [123 56 197 92]  drawing
+  p4-d278  [147 57 208 103]  drawing
+  p4-d279  [147 56 235 123]  drawing
+  p4-d280  [147 58 268 143]  drawing
+  p4-d281  [147 57 279 149]  drawing
+  p4-d282  [171 57 291 165]  drawing
+  p4-d283  [85 50 86 183]  drawing
+  p4-d284  [299 50 301 183]  drawing
+  p4-d285  [85 182 301 183]  drawing
+  p4-d286  [85 50 301 51]  drawing
+  p4-d287  [312 51 563 204]  drawing
+  p4-d288  [348 51 563 183]  drawing
+  p4-d289  [411 51 412 183]  drawing
+  p4-d290  [410 182 412 187]  drawing
+  p4-d291  [482 51 483 183]  drawing
+  p4-d292  [481 182 483 187]  drawing
+  p4-d293  [553 51 554 183]  drawing
+  p4-d294  [552 182 554 187]  drawing
+  p4-d295  [389 51 389 183]  drawing
+  p4-d296  [388 182 390 186]  drawing
+  p4-d297  [396 51 396 183]  drawing
+  p4-d298  [395 182 397 186]  drawing
+  p4-d299  [400 51 400 183]  drawing
+  p4-d300  [399 182 401 186]  drawing
+  p4-d301  [403 51 403 183]  drawing
+  p4-d302  [402 182 404 186]  drawing
+  p4-d303  [405 51 406 183]  drawing
+  p4-d304  [405 182 406 186]  drawing
+  p4-d305  [407 51 407 183]  drawing
+  p4-d306  [407 182 408 186]  drawing
+  p4-d307  [409 51 409 183]  drawing
+  p4-d308  [408 182 409 186]  drawing
+  p4-d309  [410 51 410 183]  drawing
+  p4-d310  [409 182 411 186]  drawing
+  p4-d311  [460 51 460 183]  drawing
+  p4-d312  [459 182 460 186]  drawing
+  p4-d313  [467 51 467 183]  drawing
+  p4-d314  [466 182 468 186]  drawing
+  p4-d315  [471 51 471 183]  drawing
+  p4-d316  [470 182 472 186]  drawing
+  p4-d317  [474 51 474 183]  drawing
+  p4-d318  [473 182 475 186]  drawing
+  p4-d319  [476 51 477 183]  drawing
+  p4-d320  [476 182 477 186]  drawing
+  p4-d321  [478 51 478 183]  drawing
+  p4-d322  [478 182 479 186]  drawing
+  p4-d323  [479 51 480 183]  drawing
+  p4-d324  [479 182 480 186]  drawing
+  p4-d325  [481 51 481 183]  drawing
+  p4-d326  [480 182 482 186]  drawing
+  p4-d327  [531 51 531 183]  drawing
+  p4-d328  [530 182 531 186]  drawing
+  p4-d329  [538 51 538 183]  drawing
+  p4-d330  [537 182 539 186]  drawing
+  p4-d331  [542 51 542 183]  drawing
+  p4-d332  [541 182 543 186]  drawing
+  p4-d333  [545 51 545 183]  drawing
+  p4-d334  [544 182 546 186]  drawing
+  p4-d335  [547 51 548 183]  drawing
+  p4-d336  [547 182 548 186]  drawing
+  p4-d337  [549 51 549 183]  drawing
+  p4-d338  [548 182 550 186]  drawing
+  p4-d339  [550 51 551 183]  drawing
+  p4-d340  [550 182 551 186]  drawing
+  p4-d341  [552 51 552 183]  drawing
+  p4-d342  [551 182 553 186]  drawing
+  p4-d343  [348 180 563 180]  drawing
+  p4-d344  [344 179 349 181]  drawing
+  p4-d345  [320 180 324 181]  drawing
+  p4-d346  [348 149 563 149]  drawing
+  p4-d347  [344 148 349 150]  drawing
+  p4-d348  [320 149 324 150]  drawing
+  p4-d349  [348 118 563 119]  drawing
+  p4-d350  [344 118 349 119]  drawing
+  p4-d351  [320 119 324 119]  drawing
+  p4-d352  [348 87 563 88]  drawing
+  p4-d353  [344 87 349 89]  drawing
+  p4-d354  [324 88 329 88]  drawing
+  p4-d355  [348 57 563 57]  drawing
+  p4-d356  [344 56 349 58]  drawing
+  p4-d357  [348 164 563 165]  drawing
+  p4-d358  [346 164 349 165]  drawing
+  p4-d359  [348 134 563 134]  drawing
+  p4-d360  [346 133 349 134]  drawing
+  p4-d361  [348 103 563 103]  drawing
+  p4-d362  [346 102 349 104]  drawing
+  p4-d363  [348 72 563 73]  drawing
+  p4-d364  [346 72 349 73]  drawing
+  p4-d365  [363 56 436 74]  drawing
+  p4-d366  [386 56 460 96]  drawing
+  p4-d367  [410 57 471 108]  drawing
+  p4-d368  [410 56 498 131]  drawing
+  p4-d369  [410 58 531 153]  drawing
+  p4-d370  [410 57 542 160]  drawing
+  p4-d371  [434 57 554 178]  drawing
+  p4-d372  [364 56 436 72]  drawing
+  p4-d373  [387 56 459 88]  drawing
+  p4-d374  [411 56 470 105]  drawing
+  p4-d375  [411 56 497 121]  drawing
+  p4-d376  [411 56 530 138]  drawing
+  p4-d377  [411 56 541 154]  drawing
+  p4-d378  [435 56 554 171]  drawing
+  p4-d379  [348 50 349 183]  drawing
+  p4-d380  [563 50 564 183]  drawing
+  p4-d381  [348 182 564 183]  drawing
+  p4-d382  [348 50 564 51]  drawing
+  p4-d383  [367 280 508 281]  drawing
+  p4-d384  [367 294 508 295]  drawing
+  p4-d385  [367 317 508 319]  drawing
+  == page 5  612 x 792  lines 181  pictures 0  drawings 434
+  p5-l1  [90 189 94 199]  {DejaVuSerif 6.7}4
+  p5-l2  [129 189 133 199]  {DejaVuSerif 6.7}5
+  p5-l3  [167 189 171 199]  {DejaVuSerif 6.7}6
+  p5-l4  [205 189 210 199]  {DejaVuSerif 6.7}7
+  p5-l5  [244 189 248 199]  {DejaVuSerif 6.7}8
+  p5-l6  [282 189 287 199]  {DejaVuSerif 6.7}9
+  p5-l7  [145 196 230 206]  {DejaVuSerif 6.7}Max board size observed
+  p5-l8  [57 157 76 167]  {DejaVuSerif 6.7}0.003
+  p5-l9  [61 130 76 140]  {DejaVuSerif 6.7}0.01
+  p5-l10  [61 105 76 115]  {DejaVuSerif 6.7}0.03
+  p5-l11  [65 78 76 87]  {DejaVuSerif 6.7}0.1
+  p5-l12  [65 53 76 63]  {DejaVuSerif 6.7}0.3
+  p5-l13  [47 86 56 148]  {DejaVuSerif 6.7}Residual Variance
+  p5-l14  [96 141 100 150]  {DejaVuSerif 6.7}4
+  p5-l15  [134 120 139 130]  {DejaVuSerif 6.7}5
+  p5-l16  [173 125 177 135]  {DejaVuSerif 6.7}6
+  p5-l17  [211 149 215 159]  {DejaVuSerif 6.7}7
+  p5-l18  [250 145 254 155]  {DejaVuSerif 6.7}8
+  p5-l19  [288 173 292 183]  {DejaVuSerif 6.7}9
+  p5-l20  [49 218 300 225]  {NimbusRomNo9L-Regu 8}Fig. 7. The error in the prediction decays exponentially as more boards are
+  p5-l21  [49 227 300 234]  {NimbusRomNo9L-Regu 8}used. Each line gives the errors in the prediction for the frontier of a specific
+  p5-l22  [49 236 84 243]  {NimbusRomNo9L-Regu 8}board size.
+  p5-l23  [139 406 152 416]  {DejaVuSerif 6.6}1e5
+  p5-l24  [206 406 219 416]  {DejaVuSerif 6.6}1e7
+  p5-l25  [273 406 286 416]  {DejaVuSerif 6.6}1e9
+  p5-l26  [128 414 251 423]  {DejaVuSerif 6.6}Test-time compute (FLOPS-seconds)
+  p5-l27  [62 375 79 385]  {DejaVuSerif 6.6}2000
+  p5-l28  [62 344 79 353]  {DejaVuSerif 6.6}1500
+  p5-l29  [62 312 79 322]  {DejaVuSerif 6.6}1000
+  p5-l30  [66 281 79 291]  {DejaVuSerif 6.6}500
+  p5-l31  [47 304 56 365]  {DejaVuSerif 6.6}Elo v. perfect play
+  p5-l32  [180 375 186 382]  {DejaVuSerif 4.4}64
+  p5-l33  [131 394 134 400]  {DejaVuSerif 4.4}2
+  p5-l34  [142 393 144 400]  {DejaVuSerif 4.4}4
+  p5-l35  [152 391 154 397]  {DejaVuSerif 4.4}8
+  p5-l36  [160 386 166 392]  {DejaVuSerif 4.4}16
+  p5-l37  [189 373 198 379]  {DejaVuSerif 4.4}128
+  p5-l38  [170 380 176 386]  {DejaVuSerif 4.4}32
+  p5-l39  [199 371 218 378]  {DejaVuSerif 4.4}256 512
+  p5-l40  [121 394 124 401]  {DejaVuSerif 4.4}1
+  p5-l41  [218 342 223 349]  {DejaVuSerif 4.4}64
+  p5-l42  [169 363 172 369]  {DejaVuSerif 4.4}2
+  p5-l43  [179 361 182 368]  {DejaVuSerif 4.4}4
+  p5-l44  [189 357 192 363]  {DejaVuSerif 4.4}8
+  p5-l45  [198 354 203 360]  {DejaVuSerif 4.4}16
+  p5-l46  [208 347 213 354]  {DejaVuSerif 4.4}32
+  p5-l47  [226 337 255 346]  {DejaVuSerif 4.4}128 256 512
+  p5-l48  [159 363 161 370]  {DejaVuSerif 4.4}1
+  p5-l49  [237 316 243 323]  {DejaVuSerif 4.4}64
+  p5-l50  [198 335 201 342]  {DejaVuSerif 4.4}4
+  p5-l51  [217 327 223 333]  {DejaVuSerif 4.4}16
+  p5-l52  [188 337 191 344]  {DejaVuSerif 4.4}2
+  p5-l53  [208 331 211 338]  {DejaVuSerif 4.4}8
+  p5-l54  [227 322 233 328]  {DejaVuSerif 4.4}32
+  p5-l55  [246 312 275 320]  {DejaVuSerif 4.4}128 256 512
+  p5-l56  [178 337 181 344]  {DejaVuSerif 4.4}1
+  p5-l57  [257 282 263 289]  {DejaVuSerif 4.4}64
+  p5-l58  [218 308 221 315]  {DejaVuSerif 4.4}4
+  p5-l59  [208 312 211 319]  {DejaVuSerif 4.4}2
+  p5-l60  [237 297 243 303]  {DejaVuSerif 4.4}16
+  p5-l61  [266 279 274 286]  {DejaVuSerif 4.4}128
+  p5-l62  [228 303 231 310]  {DejaVuSerif 4.4}8
+  p5-l63  [247 289 253 295]  {DejaVuSerif 4.4}32
+  p5-l64  [276 278 294 284]  {DejaVuSerif 4.4}256 512
+  p5-l65  [198 314 201 321]  {DejaVuSerif 4.4}1
+  p5-l66  [180 375 186 382]  {DejaVuSerif 4.4}64
+  p5-l67  [131 394 134 400]  {DejaVuSerif 4.4}2
+  p5-l68  [142 393 144 400]  {DejaVuSerif 4.4}4
+  p5-l69  [152 391 154 397]  {DejaVuSerif 4.4}8
+  p5-l70  [160 386 166 392]  {DejaVuSerif 4.4}16
+  p5-l71  [189 373 198 379]  {DejaVuSerif 4.4}128
+  p5-l72  [170 380 176 386]  {DejaVuSerif 4.4}32
+  p5-l73  [199 371 218 378]  {DejaVuSerif 4.4}256 512
+  p5-l74  [121 394 124 401]  {DejaVuSerif 4.4}1
+  p5-l75  [218 342 223 349]  {DejaVuSerif 4.4}64
+  p5-l76  [169 363 172 369]  {DejaVuSerif 4.4}2
+  p5-l77  [179 361 182 368]  {DejaVuSerif 4.4}4
+  p5-l78  [189 357 192 363]  {DejaVuSerif 4.4}8
+  p5-l79  [198 354 203 360]  {DejaVuSerif 4.4}16
+  p5-l80  [208 347 213 354]  {DejaVuSerif 4.4}32
+  p5-l81  [226 337 255 346]  {DejaVuSerif 4.4}128 256 512
+  p5-l82  [159 363 161 370]  {DejaVuSerif 4.4}1
+  p5-l83  [237 316 243 323]  {DejaVuSerif 4.4}64
+  p5-l84  [198 335 201 342]  {DejaVuSerif 4.4}4
+  p5-l85  [217 327 223 333]  {DejaVuSerif 4.4}16
+  p5-l86  [188 337 191 344]  {DejaVuSerif 4.4}2
+  p5-l87  [208 331 211 338]  {DejaVuSerif 4.4}8
+  p5-l88  [227 322 233 328]  {DejaVuSerif 4.4}32
+  p5-l89  [246 312 275 320]  {DejaVuSerif 4.4}128 256 512
+  p5-l90  [178 337 181 344]  {DejaVuSerif 4.4}1
+  p5-l91  [257 282 263 289]  {DejaVuSerif 4.4}64
+  p5-l92  [218 308 221 315]  {DejaVuSerif 4.4}4
+  p5-l93  [208 312 211 319]  {DejaVuSerif 4.4}2
+  p5-l94  [237 297 243 303]  {DejaVuSerif 4.4}16
+  p5-l95  [266 279 274 286]  {DejaVuSerif 4.4}128
+  p5-l96  [228 303 231 310]  {DejaVuSerif 4.4}8
+  p5-l97  [247 289 253 295]  {DejaVuSerif 4.4}32
+  p5-l98  [276 278 294 284]  {DejaVuSerif 4.4}256 512
+  p5-l99  [198 314 201 321]  {DejaVuSerif 4.4}1
+  p5-l100  [105 387 119 397]  {DejaVuSerif 6.6}1×1
+  p5-l101  [139 356 157 366]  {DejaVuSerif 6.6}1×16
+  p5-l102  [158 330 176 340]  {DejaVuSerif 6.6}8×32
+  p5-l103  [174 307 196 317]  {DejaVuSerif 6.6}2×128
+  p5-l104  [49 435 300 442]  {NimbusRomNo9L-Regu 8}Fig. 8. A selection of snapshots trained on a{CMR8 8} 9{CMSY8 8 i} ×{CMR8 8} 9{NimbusRomNo9L-Regu 8} board, evaluated with
+  p5-l105  [49 444 300 451]  {NimbusRomNo9L-Regu 8}varying test-time tree sizes. These curves show that the performance of a
+  p5-l106  [49 453 300 460]  {NimbusRomNo9L-Regu 8}specific snapshot is sigmoid in the test-time compute budget. The lines are
+  p5-l107  [49 461 300 469]  {NimbusRomNo9L-Regu 8}labelled with the architecture of the snapshot, in the format depth{CMSY8 8 i} ×{NimbusRomNo9L-Regu 8} width.
+  p5-l108  [49 471 300 478]  {NimbusRomNo9L-Regu 8}Each point on the line is the Elo of that snapshot evaluated with a different
+  p5-l109  [49 480 261 487]  {NimbusRomNo9L-Regu 8}tree size, spaced logarithmically between 1 node and 512 nodes.
+  p5-l110  [59 525 300 534]  {NimbusRomNo9L-Regu 10}So far we have focused on the compute budget during
+  p5-l111  [49 537 300 546]  {NimbusRomNo9L-Regu 10}training, but another pertinent budget is the compute spent
+  p5-l112  [49 549 300 558]  {NimbusRomNo9L-Regu 10}during evaluation. All the results discussed previously have
+  p5-l113  [49 561 300 570]  {NimbusRomNo9L-Regu 10}used a tree search of size 64 during evaluation, the same as
+  p5-l114  [49 573 300 582]  {NimbusRomNo9L-Regu 10}used during training. But there is no reason that the train-time
+  p5-l115  [49 585 300 594]  {NimbusRomNo9L-Regu 10}search and test-time search have to be the same size, and so by
+  p5-l116  [49 597 300 606]  {NimbusRomNo9L-Regu 10}varying the size of the test-time compute budget we can see
+  p5-l117  [49 609 300 618]  {NimbusRomNo9L-Regu 10}in Fig. 8 that larger tree searches at test time can substantially
+  p5-l118  [49 621 204 630]  {NimbusRomNo9L-Regu 10}improve the performance of an agent.
+  p5-l119  [59 638 300 647]  {NimbusRomNo9L-Regu 10}Knowing now that compute can be spent in two places,
+  p5-l120  [49 650 300 659]  {NimbusRomNo9L-Regu 10}at train time and test time, the immediate question is: how do
+  p5-l121  [49 662 300 671]  {NimbusRomNo9L-Regu 10}these two budgets trade off? This is illustrated in Fig. 9, which
+  p5-l122  [49 674 300 683]  {NimbusRomNo9L-Regu 10}shows that the trade-off is linear in log-compute: for each
+  p5-l123  [49 685 300 695]  {NimbusRomNo9L-Regu 10}additional{CMR10 10} 10{CMSY10 10 i}×{NimbusRomNo9L-Regu 10} of train-time compute, about{CMR10 10} 15{CMSY10 10 i}×{NimbusRomNo9L-Regu 10} of test-time
+  p5-l124  [49 698 300 707]  {NimbusRomNo9L-Regu 10}compute can be eliminated, down to a floor of a single-node
+  p5-l125  [49 710 95 719]  {NimbusRomNo9L-Regu 10}tree search.
+  p5-l126  [395 193 412 202]  {DejaVuSerif 6.9}1e14
+  p5-l127  [460 193 477 202]  {DejaVuSerif 6.9}1e15
+  p5-l128  [525 193 542 202]  {DejaVuSerif 6.9}1e16
+  p5-l129  [382 200 513 210]  {DejaVuSerif 6.9}Train-time compute (FLOPS-seconds)
+  p5-l130  [320 165 333 174]  {DejaVuSerif 6.9}1e6
+  p5-l131  [320 134 333 144]  {DejaVuSerif 6.9}1e7
+  p5-l132  [320 104 333 113]  {DejaVuSerif 6.9}1e8
+  p5-l133  [320 73 333 83]  {DejaVuSerif 6.9}1e9
+  p5-l134  [310 55 319 182]  {DejaVuSerif 6.9}Test-time compute (FLOPS-seconds)
+  p5-l135  [348 118 368 128]  {DejaVuSerif 6.9}-1500
+  p5-l136  [380 100 400 109]  {DejaVuSerif 6.9}-1250
+  p5-l137  [413 85 433 94]  {DejaVuSerif 6.9}-1000
+  p5-l138  [448 76 463 85]  {DejaVuSerif 6.9}-750
+  p5-l139  [480 61 496 70]  {DejaVuSerif 6.9}-500
+  p5-l140  [513 64 528 73]  {DejaVuSerif 6.9}-250
+  p5-l141  [350 51 519 61]  {DejaVuSerif 6.9}log (test) = -1.2 · log (train) + 0.004 · elo + 29
+  p5-l142  [312 222 563 230]  {NimbusRomNo9L-Regu 8}Fig. 9. The trade-off between train-time compute and test-time compute. Each
+  p5-l143  [312 231 563 239]  {NimbusRomNo9L-Regu 8}dotted line gives the minimum train-test compute required for a certain Elo
+  p5-l144  [312 240 369 248]  {NimbusRomNo9L-Regu 8}on a{CMR8 8} 9{CMSY8 8 i} ×{CMR8 8} 9{NimbusRomNo9L-Regu 8} board
+  p5-l145  [404 269 471 278]  {NimbusRomNo9L-Regu 10}V. D{NimbusRomNo9L-Regu 8}ISCUSSION
+  p5-l146  [322 284 563 293]  {NimbusRomNo9L-Regu 10}Our central, concrete result is that when we train AlphaZero
+  p5-l147  [312 296 563 305]  {NimbusRomNo9L-Regu 10}to play Hex, the compute required can be calculated directly
+  p5-l148  [312 308 563 317]  {NimbusRomNo9L-Regu 10}from the board size and the desired performance. We have
+  p5-l149  [312 320 563 329]  {NimbusRomNo9L-Regu 10}also shown that compute during training and compute at test
+  p5-l150  [312 332 563 341]  {NimbusRomNo9L-Regu 10}time can be traded off according to simple relationship. These
+  p5-l151  [312 344 508 353]  {NimbusRomNo9L-Regu 10}results illuminate several intriguing phenomena.
+  p5-l152  [322 356 563 365]  {NimbusRomNo9L-Regu 10}First, the way in which performance scales with compute is
+  p5-l153  [312 368 563 377]  {NimbusRomNo9L-Regu 10}that an agent with twice as much compute as its opponent can
+  p5-l154  [312 379 563 389]  {NimbusRomNo9L-Regu 10}win roughly{CMR7 7} 2{CMMI10 10 i}/{CMR7 7}3{NimbusRomNo9L-Regu 10} of the time. This behaviour is strikingly similar
+  p5-l155  [312 392 563 401]  {NimbusRomNo9L-Regu 10}to that of a toy model where each player chooses as many
+  p5-l156  [312 403 563 412]  {NimbusRomNo9L-Regu 10}random numbers as they have compute, and the player with
+  p5-l157  [312 414 563 424]  {NimbusRomNo9L-Regu 10}the highest number wins{NimbusRomNo9L-Regu 7}3{NimbusRomNo9L-Regu 10}. In this toy model, doubling your
+  p5-l158  [312 427 563 436]  {NimbusRomNo9L-Regu 10}compute doubles how many random numbers you draw, and
+  p5-l159  [312 439 563 449]  {NimbusRomNo9L-Regu 10}the probability that you possess the largest number is{CMR7 7} 2{CMMI10 10 i}/{CMR7 7}3{NimbusRomNo9L-Regu 10}. This
+  p5-l160  [312 451 563 460]  {NimbusRomNo9L-Regu 10}suggests that the complex game play of Hex might actually
+  p5-l161  [312 463 563 472]  {NimbusRomNo9L-Regu 10}reduce to each agent having a ‘pool’ of strategies proportional
+  p5-l162  [312 475 563 484]  {NimbusRomNo9L-Regu 10}to its compute, and whoever picks the better strategy wins.
+  p5-l163  [312 487 563 496]  {NimbusRomNo9L-Regu 10}While on the basis of the evidence presented herein we can
+  p5-l164  [312 499 563 508]  {NimbusRomNo9L-Regu 10}only consider this to be serendipity, we are keen to see whether
+  p5-l165  [312 511 483 520]  {NimbusRomNo9L-Regu 10}the same behaviour holds in other games.
+  p5-l166  [322 523 563 532]  {NimbusRomNo9L-Regu 10}Second, both the relation of performance to board size
+  p5-l167  [312 535 563 544]  {NimbusRomNo9L-Regu 10}and the relation of performance to compute are smooth.
+  p5-l168  [312 547 563 556]  {NimbusRomNo9L-Regu 10}Before embarking on this project, a key unknown was whether
+  p5-l169  [312 559 563 568]  {NimbusRomNo9L-Regu 10}performance would show any ‘spikes’ with regards to compute
+  p5-l170  [312 571 563 580]  {NimbusRomNo9L-Regu 10}or board size. A spike with regards to compute might indicate
+  p5-l171  [312 583 563 592]  {NimbusRomNo9L-Regu 10}the model had achieved some key insight, while a spike with
+  p5-l172  [312 595 563 604]  {NimbusRomNo9L-Regu 10}regards to board size might indicate a minimum complexity
+  p5-l173  [312 607 563 616]  {NimbusRomNo9L-Regu 10}past which key insights are available for the model to discover.
+  p5-l174  [312 619 563 628]  {NimbusRomNo9L-Regu 10}As is however, models’ performance changes smoothly and
+  p5-l175  [312 631 563 639]  {NimbusRomNo9L-Regu 10}predictably with both increased compute and increased com-
+  p5-l176  [312 642 563 651]  {NimbusRomNo9L-Regu 10}plexity. However, this could plausibly be a property unique to
+  p5-l177  [312 654 563 663]  {NimbusRomNo9L-Regu 10}Hex and it’s simple rule set, and we would again be keen to
+  p5-l178  [312 666 535 675]  {NimbusRomNo9L-Regu 10}see whether the same behaviour holds in other games.
+  p5-l179  [322 678 563 687]  {NimbusRomNo9L-Regu 10}Finally, the simple relationship between compute at train
+  p5-l180  [312 690 563 699]  {NimbusRomNo9L-Regu 10}time and compute at test time was originally surprising to us.
+  p5-l181  [320 710 540 718]  {NimbusRomNo9L-Regu 6}3{NimbusRomNo9L-Regu 8}Thanks and credit to Paul Christiano for making us aware of this.
+  p5-d1  [49 51 300 206]  drawing
+  p5-d2  [82 51 300 185]  drawing
+  p5-d3  [92 51 93 185]  drawing
+  p5-d4  [91 184 93 189]  drawing
+  p5-d5  [130 51 131 185]  drawing
+  p5-d6  [130 184 132 189]  drawing
+  p5-d7  [169 51 169 185]  drawing
+  p5-d8  [168 184 170 189]  drawing
+  p5-d9  [207 51 208 185]  drawing
+  p5-d10  [207 184 208 189]  drawing
+  p5-d11  [246 51 246 185]  drawing
+  p5-d12  [245 184 247 189]  drawing
+  p5-d13  [284 51 285 185]  drawing
+  p5-d14  [283 184 285 189]  drawing
+  p5-d15  [111 51 112 185]  drawing
+  p5-d16  [111 184 112 188]  drawing
+  p5-d17  [150 51 150 185]  drawing
+  p5-d18  [149 184 151 188]  drawing
+  p5-d19  [188 51 189 185]  drawing
+  p5-d20  [188 184 189 188]  drawing
+  p5-d21  [226 51 227 185]  drawing
+  p5-d22  [226 184 227 188]  drawing
+  p5-d23  [265 51 265 185]  drawing
+  p5-d24  [265 184 266 188]  drawing
+  p5-d25  [82 162 300 163]  drawing
+  p5-d26  [78 161 83 163]  drawing
+  p5-d27  [82 135 300 135]  drawing
+  p5-d28  [78 134 83 136]  drawing
+  p5-d29  [82 110 300 110]  drawing
+  p5-d30  [78 109 83 111]  drawing
+  p5-d31  [82 82 300 83]  drawing
+  p5-d32  [78 82 83 84]  drawing
+  p5-d33  [82 57 300 58]  drawing
+  p5-d34  [78 57 83 59]  drawing
+  p5-d35  [82 182 300 183]  drawing
+  p5-d36  [79 182 83 183]  drawing
+  p5-d37  [82 179 300 179]  drawing
+  p5-d38  [79 178 83 180]  drawing
+  p5-d39  [82 175 300 176]  drawing
+  p5-d40  [79 175 83 176]  drawing
+  p5-d41  [82 173 300 173]  drawing
+  p5-d42  [79 172 83 174]  drawing
+  p5-d43  [82 170 300 171]  drawing
+  p5-d44  [79 170 83 171]  drawing
+  p5-d45  [82 168 300 168]  drawing
+  p5-d46  [79 167 83 169]  drawing
+  p5-d47  [82 166 300 166]  drawing
+  p5-d48  [79 165 83 167]  drawing
+  p5-d49  [82 164 300 164]  drawing
+  p5-d50  [79 163 83 165]  drawing
+  p5-d51  [82 157 300 157]  drawing
+  p5-d52  [79 156 83 158]  drawing
+  p5-d53  [82 153 300 153]  drawing
+  p5-d54  [79 152 83 154]  drawing
+  p5-d55  [82 149 300 150]  drawing
+  p5-d56  [79 149 83 150]  drawing
+  p5-d57  [82 146 300 146]  drawing
+  p5-d58  [79 146 83 147]  drawing
+  p5-d59  [82 143 300 144]  drawing
+  p5-d60  [79 143 83 144]  drawing
+  p5-d61  [82 141 300 141]  drawing
+  p5-d62  [79 140 83 142]  drawing
+  p5-d63  [82 139 300 139]  drawing
+  p5-d64  [79 138 83 139]  drawing
+  p5-d65  [82 137 300 137]  drawing
+  p5-d66  [79 136 83 137]  drawing
+  p5-d67  [82 130 300 131]  drawing
+  p5-d68  [79 130 83 131]  drawing
+  p5-d69  [82 126 300 127]  drawing
+  p5-d70  [79 126 83 127]  drawing
+  p5-d71  [82 123 300 124]  drawing
+  p5-d72  [79 123 83 124]  drawing
+  p5-d73  [82 120 300 121]  drawing
+  p5-d74  [79 120 83 121]  drawing
+  p5-d75  [82 118 300 118]  drawing
+  p5-d76  [79 117 83 119]  drawing
+  p5-d77  [82 115 300 116]  drawing
+  p5-d78  [79 115 83 116]  drawing
+  p5-d79  [82 113 300 114]  drawing
+  p5-d80  [79 113 83 114]  drawing
+  p5-d81  [82 111 300 112]  drawing
+  p5-d82  [79 111 83 112]  drawing
+  p5-d83  [82 104 300 105]  drawing
+  p5-d84  [79 104 83 105]  drawing
+  p5-d85  [82 100 300 101]  drawing
+  p5-d86  [79 100 83 101]  drawing
+  p5-d87  [82 97 300 97]  drawing
+  p5-d88  [79 96 83 98]  drawing
+  p5-d89  [82 94 300 94]  drawing
+  p5-d90  [79 93 83 94]  drawing
+  p5-d91  [82 91 300 91]  drawing
+  p5-d92  [79 90 83 92]  drawing
+  p5-d93  [82 88 300 89]  drawing
+  p5-d94  [79 88 83 89]  drawing
+  p5-d95  [82 86 300 87]  drawing
+  p5-d96  [79 86 83 87]  drawing
+  p5-d97  [82 84 300 85]  drawing
+  p5-d98  [79 84 83 85]  drawing
+  p5-d99  [82 78 300 78]  drawing
+  p5-d100  [79 77 83 79]  drawing
+  p5-d101  [82 74 300 75]  drawing
+  p5-d102  [79 74 83 75]  drawing
+  p5-d103  [82 71 300 71]  drawing
+  p5-d104  [79 70 83 72]  drawing
+  p5-d105  [82 68 300 68]  drawing
+  p5-d106  [79 67 83 69]  drawing
+  p5-d107  [82 65 300 66]  drawing
+  p5-d108  [79 65 83 66]  drawing
+  p5-d109  [82 63 300 64]  drawing
+  p5-d110  [79 63 83 64]  drawing
+  p5-d111  [82 61 300 62]  drawing
+  p5-d112  [79 61 83 62]  drawing
+  p5-d113  [82 59 300 60]  drawing
+  p5-d114  [79 59 83 60]  drawing
+  p5-d115  [82 52 300 53]  drawing
+  p5-d116  [79 52 83 53]  drawing
+  p5-d117  [91 96 132 127]  drawing
+  p5-d118  [91 88 171 132]  drawing
+  p5-d119  [91 77 209 156]  drawing
+  p5-d120  [91 70 247 152]  drawing
+  p5-d121  [91 56 286 180]  drawing
+  p5-d122  [82 50 83 185]  drawing
+  p5-d123  [299 50 301 185]  drawing
+  p5-d124  [82 184 301 185]  drawing
+  p5-d125  [82 50 301 52]  drawing
+  p5-d126  [90 144 95 148]  drawing
+  p5-d127  [90 96 95 100]  drawing
+  p5-d128  [128 123 133 128]  drawing
+  p5-d129  [90 87 95 92]  drawing
+  p5-d130  [128 97 133 102]  drawing
+  p5-d131  [167 129 171 133]  drawing
+  p5-d132  [90 76 95 80]  drawing
+  p5-d133  [128 83 133 88]  drawing
+  p5-d134  [167 117 171 122]  drawing
+  p5-d135  [205 153 210 157]  drawing
+  p5-d136  [90 69 95 74]  drawing
+  p5-d137  [128 86 133 90]  drawing
+  p5-d138  [167 92 171 96]  drawing
+  p5-d139  [205 114 210 118]  drawing
+  p5-d140  [244 149 248 153]  drawing
+  p5-d141  [90 55 95 59]  drawing
+  p5-d142  [128 95 133 100]  drawing
+  p5-d143  [167 100 171 104]  drawing
+  p5-d144  [205 105 210 109]  drawing
+  p5-d145  [244 150 248 155]  drawing
+  p5-d146  [282 176 287 181]  drawing
+  p5-d147  [49 270 300 423]  drawing
+  p5-d148  [85 270 300 402]  drawing
+  p5-d149  [145 270 146 402]  drawing
+  p5-d150  [145 401 146 407]  drawing
+  p5-d151  [212 270 213 402]  drawing
+  p5-d152  [212 401 213 407]  drawing
+  p5-d153  [279 270 280 402]  drawing
+  p5-d154  [279 401 280 407]  drawing
+  p5-d155  [114 270 115 402]  drawing
+  p5-d156  [114 401 115 405]  drawing
+  p5-d157  [124 270 124 402]  drawing
+  p5-d158  [123 401 125 405]  drawing
+  p5-d159  [129 270 130 402]  drawing
+  p5-d160  [129 401 130 405]  drawing
+  p5-d161  [134 270 134 402]  drawing
+  p5-d162  [133 401 134 405]  drawing
+  p5-d163  [137 270 137 402]  drawing
+  p5-d164  [136 401 138 405]  drawing
+  p5-d165  [139 270 140 402]  drawing
+  p5-d166  [139 401 140 405]  drawing
+  p5-d167  [142 270 142 402]  drawing
+  p5-d168  [141 401 142 405]  drawing
+  p5-d169  [143 270 144 402]  drawing
+  p5-d170  [143 401 144 405]  drawing
+  p5-d171  [181 270 182 402]  drawing
+  p5-d172  [181 401 182 405]  drawing
+  p5-d173  [191 270 191 402]  drawing
+  p5-d174  [190 401 192 405]  drawing
+  p5-d175  [196 270 197 402]  drawing
+  p5-d176  [196 401 197 405]  drawing
+  p5-d177  [201 270 201 402]  drawing
+  p5-d178  [200 401 201 405]  drawing
+  p5-d179  [204 270 204 402]  drawing
+  p5-d180  [203 401 205 405]  drawing
+  p5-d181  [206 270 207 402]  drawing
+  p5-d182  [206 401 207 405]  drawing
+  p5-d183  [209 270 209 402]  drawing
+  p5-d184  [208 401 209 405]  drawing
+  p5-d185  [210 270 211 402]  drawing
+  p5-d186  [210 401 211 405]  drawing
+  p5-d187  [248 270 249 402]  drawing
+  p5-d188  [248 401 249 405]  drawing
+  p5-d189  [258 270 258 402]  drawing
+  p5-d190  [257 401 259 405]  drawing
+  p5-d191  [263 270 264 402]  drawing
+  p5-d192  [263 401 264 405]  drawing
+  p5-d193  [268 270 268 402]  drawing
+  p5-d194  [267 401 268 405]  drawing
+  p5-d195  [271 270 271 402]  drawing
+  p5-d196  [270 401 272 405]  drawing
+  p5-d197  [273 270 274 402]  drawing
+  p5-d198  [273 401 274 405]  drawing
+  p5-d199  [276 270 276 402]  drawing
+  p5-d200  [275 401 276 405]  drawing
+  p5-d201  [277 270 278 402]  drawing
+  p5-d202  [277 401 278 405]  drawing
+  p5-d203  [85 380 300 380]  drawing
+  p5-d204  [81 379 86 381]  drawing
+  p5-d205  [57 380 61 381]  drawing
+  p5-d206  [85 348 300 349]  drawing
+  p5-d207  [81 348 86 349]  drawing
+  p5-d208  [57 349 61 349]  drawing
+  p5-d209  [85 317 300 317]  drawing
+  p5-d210  [81 316 86 318]  drawing
+  p5-d211  [57 317 61 318]  drawing
+  p5-d212  [85 286 300 286]  drawing
+  p5-d213  [81 285 86 287]  drawing
+  p5-d214  [61 286 66 286]  drawing
+  p5-d215  [85 395 300 396]  drawing
+  p5-d216  [83 395 86 396]  drawing
+  p5-d217  [85 364 300 364]  drawing
+  p5-d218  [83 363 86 365]  drawing
+  p5-d219  [85 333 300 333]  drawing
+  p5-d220  [83 332 86 333]  drawing
+  p5-d221  [85 301 300 302]  drawing
+  p5-d222  [83 301 86 302]  drawing
+  p5-d223  [85 270 300 270]  drawing
+  p5-d224  [83 269 86 271]  drawing
+  p5-d225  [181 372 185 376]  drawing
+  p5-d226  [131 390 135 394]  drawing
+  p5-d227  [141 390 145 394]  drawing
+  p5-d228  [151 387 155 391]  drawing
+  p5-d229  [161 382 165 386]  drawing
+  p5-d230  [191 369 195 373]  drawing
+  p5-d231  [171 376 175 380]  drawing
+  p5-d232  [201 368 205 372]  drawing
+  p5-d233  [211 368 216 372]  drawing
+  p5-d234  [121 391 125 395]  drawing
+  p5-d235  [219 339 223 343]  drawing
+  p5-d236  [168 359 172 363]  drawing
+  p5-d237  [178 357 182 362]  drawing
+  p5-d238  [188 353 192 357]  drawing
+  p5-d239  [198 350 202 354]  drawing
+  p5-d240  [208 344 213 348]  drawing
+  p5-d241  [229 336 233 340]  drawing
+  p5-d242  [249 334 253 338]  drawing
+  p5-d243  [239 334 243 338]  drawing
+  p5-d244  [158 359 162 364]  drawing
+  p5-d245  [238 313 242 317]  drawing
+  p5-d246  [198 332 202 336]  drawing
+  p5-d247  [218 323 222 327]  drawing
+  p5-d248  [188 334 192 338]  drawing
+  p5-d249  [208 328 212 332]  drawing
+  p5-d250  [228 318 232 322]  drawing
+  p5-d251  [248 310 252 314]  drawing
+  p5-d252  [258 308 262 312]  drawing
+  p5-d253  [268 308 272 312]  drawing
+  p5-d254  [178 334 182 338]  drawing
+  p5-d255  [258 278 262 283]  drawing
+  p5-d256  [218 305 222 309]  drawing
+  p5-d257  [208 308 212 313]  drawing
+  p5-d258  [238 293 242 297]  drawing
+  p5-d259  [268 276 272 280]  drawing
+  p5-d260  [228 300 232 304]  drawing
+  p5-d261  [248 285 252 289]  drawing
+  p5-d262  [288 274 292 278]  drawing
+  p5-d263  [278 274 282 278]  drawing
+  p5-d264  [198 311 202 315]  drawing
+  p5-d265  [122 369 215 394]  drawing
+  p5-d266  [159 335 252 363]  drawing
+  p5-d267  [179 309 271 337]  drawing
+  p5-d268  [198 275 291 314]  drawing
+  p5-d269  [85 269 86 402]  drawing
+  p5-d270  [299 269 301 402]  drawing
+  p5-d271  [85 401 301 402]  drawing
+  p5-d272  [85 269 301 271]  drawing
+  p5-d273  [312 51 563 210]  drawing
+  p5-d274  [339 51 563 188]  drawing
+  p5-d275  [403 51 403 189]  drawing
+  p5-d276  [402 187 404 193]  drawing
+  p5-d277  [468 51 469 189]  drawing
+  p5-d278  [467 187 469 193]  drawing
+  p5-d279  [533 51 534 189]  drawing
+  p5-d280  [532 187 534 193]  drawing
+  p5-d281  [357 51 358 189]  drawing
+  p5-d282  [357 188 358 191]  drawing
+  p5-d283  [369 51 369 189]  drawing
+  p5-d284  [368 188 370 191]  drawing
+  p5-d285  [377 51 378 189]  drawing
+  p5-d286  [377 188 378 191]  drawing
+  p5-d287  [383 51 384 189]  drawing
+  p5-d288  [383 188 384 191]  drawing
+  p5-d289  [388 51 389 189]  drawing
+  p5-d290  [388 188 389 191]  drawing
+  p5-d291  [393 51 393 189]  drawing
+  p5-d292  [392 188 394 191]  drawing
+  p5-d293  [397 51 397 189]  drawing
+  p5-d294  [396 188 398 191]  drawing
+  p5-d295  [400 51 401 189]  drawing
+  p5-d296  [400 188 401 191]  drawing
+  p5-d297  [423 51 423 189]  drawing
+  p5-d298  [422 188 423 191]  drawing
+  p5-d299  [434 51 435 189]  drawing
+  p5-d300  [434 188 435 191]  drawing
+  p5-d301  [442 51 443 189]  drawing
+  p5-d302  [442 188 443 191]  drawing
+  p5-d303  [448 51 449 189]  drawing
+  p5-d304  [448 188 449 191]  drawing
+  p5-d305  [454 51 454 189]  drawing
+  p5-d306  [453 188 455 191]  drawing
+  p5-d307  [458 51 458 189]  drawing
+  p5-d308  [458 188 459 191]  drawing
+  p5-d309  [462 51 462 189]  drawing
+  p5-d310  [461 188 463 191]  drawing
+  p5-d311  [465 51 466 189]  drawing
+  p5-d312  [465 188 466 191]  drawing
+  p5-d313  [488 51 488 189]  drawing
+  p5-d314  [487 188 489 191]  drawing
+  p5-d315  [499 51 500 189]  drawing
+  p5-d316  [499 188 500 191]  drawing
+  p5-d317  [507 51 508 189]  drawing
+  p5-d318  [507 188 508 191]  drawing
+  p5-d319  [513 51 514 189]  drawing
+  p5-d320  [513 188 514 191]  drawing
+  p5-d321  [519 51 519 189]  drawing
+  p5-d322  [518 188 520 191]  drawing
+  p5-d323  [523 51 524 189]  drawing
+  p5-d324  [523 188 524 191]  drawing
+  p5-d325  [527 51 527 189]  drawing
+  p5-d326  [526 188 528 191]  drawing
+  p5-d327  [530 51 531 189]  drawing
+  p5-d328  [530 188 531 191]  drawing
+  p5-d329  [553 51 553 189]  drawing
+  p5-d330  [552 188 554 191]  drawing
+  p5-d331  [339 170 563 170]  drawing
+  p5-d332  [334 169 340 171]  drawing
+  p5-d333  [339 139 563 140]  drawing
+  p5-d334  [334 138 340 140]  drawing
+  p5-d335  [339 109 563 109]  drawing
+  p5-d336  [334 108 340 110]  drawing
+  p5-d337  [339 78 563 79]  drawing
+  p5-d338  [334 78 340 79]  drawing
+  p5-d339  [339 185 563 186]  drawing
+  p5-d340  [336 185 340 186]  drawing
+  p5-d341  [339 182 563 182]  drawing
+  p5-d342  [336 181 340 183]  drawing
+  p5-d343  [339 179 563 179]  drawing
+  p5-d344  [336 178 340 180]  drawing
+  p5-d345  [339 176 563 177]  drawing
+  p5-d346  [336 176 340 177]  drawing
+  p5-d347  [339 174 563 175]  drawing
+  p5-d348  [336 174 340 175]  drawing
+  p5-d349  [339 173 563 173]  drawing
+  p5-d350  [336 172 340 173]  drawing
+  p5-d351  [339 171 563 172]  drawing
+  p5-d352  [336 171 340 172]  drawing
+  p5-d353  [339 160 563 161]  drawing
+  p5-d354  [336 160 340 161]  drawing
+  p5-d355  [339 155 563 156]  drawing
+  p5-d356  [336 155 340 156]  drawing
+  p5-d357  [339 151 563 152]  drawing
+  p5-d358  [336 151 340 152]  drawing
+  p5-d359  [339 148 563 149]  drawing
+  p5-d360  [336 148 340 149]  drawing
+  p5-d361  [339 146 563 146]  drawing
+  p5-d362  [336 145 340 147]  drawing
+  p5-d363  [339 144 563 144]  drawing
+  p5-d364  [336 143 340 145]  drawing
+  p5-d365  [339 142 563 143]  drawing
+  p5-d366  [336 142 340 143]  drawing
+  p5-d367  [339 140 563 141]  drawing
+  p5-d368  [336 140 340 141]  drawing
+  p5-d369  [339 130 563 131]  drawing
+  p5-d370  [336 130 340 131]  drawing
+  p5-d371  [339 125 563 125]  drawing
+  p5-d372  [336 124 340 126]  drawing
+  p5-d373  [339 121 563 121]  drawing
+  p5-d374  [336 120 340 122]  drawing
+  p5-d375  [339 118 563 118]  drawing
+  p5-d376  [336 117 340 119]  drawing
+  p5-d377  [339 115 563 116]  drawing
+  p5-d378  [336 115 340 116]  drawing
+  p5-d379  [339 113 563 114]  drawing
+  p5-d380  [336 113 340 114]  drawing
+  p5-d381  [339 112 563 112]  drawing
+  p5-d382  [336 111 340 113]  drawing
+  p5-d383  [339 110 563 111]  drawing
+  p5-d384  [336 110 340 111]  drawing
+  p5-d385  [339 99 563 100]  drawing
+  p5-d386  [336 99 340 100]  drawing
+  p5-d387  [339 94 563 95]  drawing
+  p5-d388  [336 94 340 95]  drawing
+  p5-d389  [339 90 563 91]  drawing
+  p5-d390  [336 90 340 91]  drawing
+  p5-d391  [339 87 563 88]  drawing
+  p5-d392  [336 87 340 88]  drawing
+  p5-d393  [339 85 563 86]  drawing
+  p5-d394  [336 85 340 86]  drawing
+  p5-d395  [339 83 563 83]  drawing
+  p5-d396  [336 83 340 84]  drawing
+  p5-d397  [339 81 563 82]  drawing
+  p5-d398  [336 81 340 82]  drawing
+  p5-d399  [339 80 563 80]  drawing
+  p5-d400  [336 79 340 81]  drawing
+  p5-d401  [339 69 563 70]  drawing
+  p5-d402  [336 69 340 70]  drawing
+  p5-d403  [339 64 563 64]  drawing
+  p5-d404  [336 63 340 65]  drawing
+  p5-d405  [339 60 563 60]  drawing
+  p5-d406  [336 59 340 61]  drawing
+  p5-d407  [339 57 563 57]  drawing
+  p5-d408  [336 57 340 58]  drawing
+  p5-d409  [339 54 563 55]  drawing
+  p5-d410  [336 54 340 55]  drawing
+  p5-d411  [339 52 563 53]  drawing
+  p5-d412  [336 52 340 53]  drawing
+  p5-d413  [339 51 563 51]  drawing
+  p5-d414  [336 50 340 52]  drawing
+  p5-d415  [357 129 457 183]  drawing
+  p5-d416  [389 111 489 165]  drawing
+  p5-d417  [421 95 502 153]  drawing
+  p5-d418  [454 86 554 141]  drawing
+  p5-d419  [486 71 554 113]  drawing
+  p5-d420  [519 74 554 95]  drawing
+  p5-d421  [357 126 456 182]  drawing
+  p5-d422  [389 114 488 170]  drawing
+  p5-d423  [422 102 502 147]  drawing
+  p5-d424  [455 90 554 146]  drawing
+  p5-d425  [487 79 554 116]  drawing
+  p5-d426  [520 67 554 86]  drawing
+  p5-d427  [339 50 340 189]  drawing
+  p5-d428  [562 50 564 189]  drawing
+  p5-d429  [339 188 564 189]  drawing
+  p5-d430  [339 50 564 52]  drawing
+  p5-d431  [361 56 363 59]  drawing
+  p5-d432  [363 56 366 59]  drawing
+  p5-d433  [426 56 427 59]  drawing
+  p5-d434  [428 56 431 59]  drawing
+  == page 6  612 x 792  lines 179  pictures 0  drawings 0
+  p6-l1  [49 52 300 61]  {NimbusRomNo9L-Regu 10}Our intuition was that test-time compute is much ‘cheaper’
+  p6-l2  [49 64 300 73]  {NimbusRomNo9L-Regu 10}than train-time compute, and so we were surprised that one
+  p6-l3  [49 76 300 85]  {NimbusRomNo9L-Regu 10}could easily substitute for the other. On reflection however,
+  p6-l4  [49 88 300 97]  {NimbusRomNo9L-Regu 10}we believe the key distinction is that an optimization at test-
+  p6-l5  [49 100 300 109]  {NimbusRomNo9L-Regu 10}time needs only optimise over one sample, while train-time
+  p6-l6  [49 112 300 121]  {NimbusRomNo9L-Regu 10}compute meanwhile must optimise over the entire distribution
+  p6-l7  [49 124 95 133]  {NimbusRomNo9L-Regu 10}of samples.
+  p6-l8  [59 136 300 145]  {NimbusRomNo9L-Regu 10}In all, these results demonstrate how a relationship between
+  p6-l9  [49 148 300 157]  {NimbusRomNo9L-Regu 10}compute and performance identified in small, cheap problems
+  p6-l10  [49 160 301 169]  {NimbusRomNo9L-Regu 10}carries directly over to problems sizes that are orders of
+  p6-l11  [49 172 300 181]  {NimbusRomNo9L-Regu 10}magnitude more expensive to explore. If this phenomenon
+  p6-l12  [49 184 300 193]  {NimbusRomNo9L-Regu 10}proves to be general, it opens the way for researchers to
+  p6-l13  [49 196 300 205]  {NimbusRomNo9L-Regu 10}contribute to the understanding of problems far larger than
+  p6-l14  [49 208 259 216]  {NimbusRomNo9L-Regu 10}the ones they themselves are able to directly study.
+  p6-l15  [126 226 223 235]  {NimbusRomNo9L-Regu 10}A{NimbusRomNo9L-Regu 8}CKNOWLEDGEMENTS
+  p6-l16  [59 241 300 250]  {NimbusRomNo9L-Regu 10}This work was funded by Survival & Flourishing. This work
+  p6-l17  [49 253 300 262]  {NimbusRomNo9L-Regu 10}has also benefited greatly from the advice of many friends
+  p6-l18  [49 265 300 274]  {NimbusRomNo9L-Regu 10}and colleagues. In particular, we wish to acknowledge the
+  p6-l19  [49 277 300 286]  {NimbusRomNo9L-Regu 10}invaluable input of Jared Kaplan, Jan Leike, Paul Christiano,
+  p6-l20  [49 289 300 298]  {NimbusRomNo9L-Regu 10}Danny Hernandez, Jacob Hilton, Matthew Rahtz, Marc Lanc-
+  p6-l21  [49 301 300 310]  {NimbusRomNo9L-Regu 10}tot, Max O. Smith, Ryan Hayward, Paul Lu, Adam Gleave,
+  p6-l22  [49 313 300 322]  {NimbusRomNo9L-Regu 10}Asya Bergal, Mario Lezcano Casado, Ben Wang, Jeremy
+  p6-l23  [49 325 219 334]  {NimbusRomNo9L-Regu 10}Salwen, Clemens Winter, and Ella Guest.
+  p6-l24  [147 344 202 353]  {NimbusRomNo9L-Regu 10}R{NimbusRomNo9L-Regu 8}EFERENCES
+  p6-l25  [53 357 62 364]  {NimbusRomNo9L-Regu 8}[1]
+  p6-l26  [72 357 300 364]  {NimbusRomNo9L-Regu 8}E. Strubell, A. Ganesh, and A. McCallum, “Energy and policy consid-
+  p6-l27  [72 366 300 373]  {NimbusRomNo9L-Regu 8}erations for deep learning in NLP,”{NimbusRomNo9L-ReguItal 8 i} arXiv preprint arXiv:1906.02243{NimbusRomNo9L-Regu 8},
+  p6-l28  [72 375 90 382]  {NimbusRomNo9L-Regu 8}2019.
+  p6-l29  [53 384 62 391]  {NimbusRomNo9L-Regu 8}[2]
+  p6-l30  [72 384 300 391]  {NimbusRomNo9L-Regu 8}NRC Letter Signatories, “National Research Cloud Call To Action,”
+  p6-l31  [72 393 300 400]  {NimbusRomNo9L-Regu 8}2020. [Online]. Available: https://hai.stanford.edu/national- research-
+  p6-l32  [72 402 129 409]  {NimbusRomNo9L-Regu 8}cloud-joint-letter.
+  p6-l33  [53 411 62 418]  {NimbusRomNo9L-Regu 8}[3]
+  p6-l34  [72 411 300 418]  {NimbusRomNo9L-Regu 8}UK Research and Innovation, “Transforming our world with AI,” 2021.
+  p6-l35  [53 420 62 427]  {NimbusRomNo9L-Regu 8}[4]
+  p6-l36  [72 420 300 427]  {NimbusRomNo9L-Regu 8}J. Hestness, S. Narang, N. Ardalani, G. Diamos, H. Jun, H. Kianinejad,
+  p6-l37  [72 429 300 436]  {NimbusRomNo9L-Regu 8}M. Patwary, M. Ali, Y. Yang, and Y. Zhou, “Deep learning scaling is
+  p6-l38  [72 438 287 445]  {NimbusRomNo9L-Regu 8}predictable, empirically,”{NimbusRomNo9L-ReguItal 8 i} arXiv preprint arXiv:1712.00409{NimbusRomNo9L-Regu 8}, 2017.
+  p6-l39  [53 447 62 454]  {NimbusRomNo9L-Regu 8}[5]
+  p6-l40  [72 447 300 454]  {NimbusRomNo9L-Regu 8}J. S. Rosenfeld, A. Rosenfeld, Y. Belinkov, and N. Shavit, “A con-
+  p6-l41  [72 456 300 463]  {NimbusRomNo9L-Regu 8}structive prediction of the generalization error across scales,”{NimbusRomNo9L-ReguItal 8 i} arXiv
+  p6-l42  [72 465 182 472]  {NimbusRomNo9L-ReguItal 8 i}preprint arXiv:1909.12673{NimbusRomNo9L-Regu 8}, 2019.
+  p6-l43  [53 474 62 481]  {NimbusRomNo9L-Regu 8}[6]
+  p6-l44  [72 474 300 481]  {NimbusRomNo9L-Regu 8}J. Kaplan, S. McCandlish, T. Henighan, T. B. Brown, B. Chess, R.
+  p6-l45  [72 483 300 490]  {NimbusRomNo9L-Regu 8}Child, S. Gray, A. Radford, J. Wu, and D. Amodei, “Scaling laws for
+  p6-l46  [72 492 287 499]  {NimbusRomNo9L-Regu 8}neural language models,”{NimbusRomNo9L-ReguItal 8 i} arXiv preprint arXiv:2001.08361{NimbusRomNo9L-Regu 8}, 2020.
+  p6-l47  [53 501 62 508]  {NimbusRomNo9L-Regu 8}[7]
+  p6-l48  [72 501 300 508]  {NimbusRomNo9L-Regu 8}T. Henighan, J. Kaplan, M. Katz, M. Chen, C. Hesse, J. Jackson,
+  p6-l49  [72 510 300 517]  {NimbusRomNo9L-Regu 8}H. Jun, T. B. Brown, P. Dhariwal, S. Gray,{NimbusRomNo9L-ReguItal 8 i} et al.{NimbusRomNo9L-Regu 8}, “Scaling laws for
+  p6-l50  [72 519 300 526]  {NimbusRomNo9L-Regu 8}autoregressive generative modeling,”{NimbusRomNo9L-ReguItal 8 i} arXiv preprint arXiv:2010.14701{NimbusRomNo9L-Regu 8},
+  p6-l51  [72 528 90 535]  {NimbusRomNo9L-Regu 8}2020.
+  p6-l52  [53 536 62 544]  {NimbusRomNo9L-Regu 8}[8]
+  p6-l53  [72 536 300 544]  {NimbusRomNo9L-Regu 8}J. S. Rosenfeld, J. Frankle, M. Carbin, and N. Shavit, “On the pre-
+  p6-l54  [72 545 300 553]  {NimbusRomNo9L-Regu 8}dictability of pruning across scales,”{NimbusRomNo9L-ReguItal 8 i} arXiv preprint arXiv:2006.10621{NimbusRomNo9L-Regu 8},
+  p6-l55  [72 554 90 562]  {NimbusRomNo9L-Regu 8}2020.
+  p6-l56  [53 563 62 571]  {NimbusRomNo9L-Regu 8}[9]
+  p6-l57  [72 563 300 571]  {NimbusRomNo9L-Regu 8}D. Hernandez, J. Kaplan, T. Henighan, and S. McCandlish, “Scaling
+  p6-l58  [72 572 264 579]  {NimbusRomNo9L-Regu 8}laws for transfer,”{NimbusRomNo9L-ReguItal 8 i} arXiv preprint arXiv:2102.01293{NimbusRomNo9L-Regu 8}, 2021.
+  p6-l59  [49 581 62 588]  {NimbusRomNo9L-Regu 8}[10]
+  p6-l60  [72 581 300 588]  {NimbusRomNo9L-Regu 8}Wikipedia contributors, “Hex — Wikipedia, the free encyclopedia,”
+  p6-l61  [72 590 300 597]  {NimbusRomNo9L-Regu 8}2020. [Online]. Available: https://en.wikipedia.org/w/index.php?title=
+  p6-l62  [72 599 166 606]  {NimbusRomNo9L-Regu 8}Hex%5C&oldid=996842461.
+  p6-l63  [49 608 62 615]  {NimbusRomNo9L-Regu 8}[11]
+  p6-l64  [72 608 300 615]  {NimbusRomNo9L-Regu 8}D. Silver, T. Hubert, J. Schrittwieser, I. Antonoglou, M. Lai, A. Guez,
+  p6-l65  [72 617 300 624]  {NimbusRomNo9L-Regu 8}M. Lanctot, L. Sifre, D. Kumaran, T. Graepel,{NimbusRomNo9L-ReguItal 8 i} et al.{NimbusRomNo9L-Regu 8}, “A general
+  p6-l66  [72 626 300 633]  {NimbusRomNo9L-Regu 8}reinforcement learning algorithm that masters chess, shogi, and go
+  p6-l67  [72 635 300 642]  {NimbusRomNo9L-Regu 8}through self-play,”{NimbusRomNo9L-ReguItal 8 i} Science{NimbusRomNo9L-Regu 8}, vol. 362, no. 6419, pp. 1140–1144, 2018.
+  p6-l68  [49 644 62 651]  {NimbusRomNo9L-Regu 8}[12]
+  p6-l69  [72 644 300 651]  {NimbusRomNo9L-Regu 8}R. A. DeVore, R. Howard, and C. Micchelli, “Optimal nonlinear
+  p6-l70  [72 653 300 660]  {NimbusRomNo9L-Regu 8}approximation,”{NimbusRomNo9L-ReguItal 8 i} Manuscripta mathematica{NimbusRomNo9L-Regu 8}, vol. 63, no. 4, pp. 469–478,
+  p6-l71  [72 662 90 669]  {NimbusRomNo9L-Regu 8}1989.
+  p6-l72  [49 671 62 678]  {NimbusRomNo9L-Regu 8}[13]
+  p6-l73  [72 671 300 678]  {NimbusRomNo9L-Regu 8}M. Hutter, “Learning curve theory,”{NimbusRomNo9L-ReguItal 8 i} arXiv preprint arXiv:2102.04074{NimbusRomNo9L-Regu 8},
+  p6-l74  [72 680 90 687]  {NimbusRomNo9L-Regu 8}2021.
+  p6-l75  [49 689 62 696]  {NimbusRomNo9L-Regu 8}[14]
+  p6-l76  [72 689 300 696]  {NimbusRomNo9L-Regu 8}J. Hilton and J. Tang, “Scaling laws for reinforcement learning,” In
+  p6-l77  [72 698 110 705]  {NimbusRomNo9L-Regu 8}preparation.
+  p6-l78  [312 53 325 61]  {NimbusRomNo9L-Regu 8}[15]
+  p6-l79  [335 53 563 61]  {NimbusRomNo9L-Regu 8}P. Christiano, “AlphaGo Zero and capability amplification,” 2019.
+  p6-l80  [335 62 563 70]  {NimbusRomNo9L-Regu 8}[Online]. Available: https : / / www . lesswrong . com / posts /
+  p6-l81  [335 71 555 79]  {NimbusRomNo9L-Regu 8}HA3oArypzNANvXC38/alphago-zero-and-capability-amplification.
+  p6-l82  [312 80 325 88]  {NimbusRomNo9L-Regu 8}[16]
+  p6-l83  [335 80 558 88]  {NimbusRomNo9L-Regu 8}P. Hein, “Vil de laere polygon?”{NimbusRomNo9L-ReguItal 8 i} Politiken{NimbusRomNo9L-Regu 8}, vol. December 26, 1942.
+  p6-l84  [312 89 325 96]  {NimbusRomNo9L-Regu 8}[17]
+  p6-l85  [335 89 558 97]  {NimbusRomNo9L-Regu 8}R. B. Hayward and B. Toft,{NimbusRomNo9L-ReguItal 8 i} Hex: The Full Story{NimbusRomNo9L-Regu 8}. CRC Press, 2019.
+  p6-l86  [312 98 325 105]  {NimbusRomNo9L-Regu 8}[18]
+  p6-l87  [335 98 563 105]  {NimbusRomNo9L-Regu 8}M. Seymour, “Hex: A strategy guide,” 2020. [Online]. Available: http:
+  p6-l88  [335 107 480 114]  {NimbusRomNo9L-Regu 8}//www.mseymour.ca/hex_book/hexstrat.html.
+  p6-l89  [312 116 325 123]  {NimbusRomNo9L-Regu 8}[19]
+  p6-l90  [335 116 563 123]  {NimbusRomNo9L-Regu 8}S.-C. Huang, B. Arneson, R. B. Hayward, M. Müller, and J. Pawlewicz,
+  p6-l91  [335 125 563 132]  {NimbusRomNo9L-Regu 8}“Mohex 2.0: A pattern-based mcts hex player,” in{NimbusRomNo9L-ReguItal 8 i} International Con-
+  p6-l92  [334 134 539 141]  {NimbusRomNo9L-ReguItal 8 i}ference on Computers and Games{NimbusRomNo9L-Regu 8}, Springer, 2013, pp. 60–71.
+  p6-l93  [312 143 325 150]  {NimbusRomNo9L-Regu 8}[20]
+  p6-l94  [335 143 563 150]  {NimbusRomNo9L-Regu 8}K. Young, G. Vasan, and R. Hayward, “Neurohex: A deep q-learning
+  p6-l95  [335 152 529 159]  {NimbusRomNo9L-Regu 8}hex agent,” in{NimbusRomNo9L-ReguItal 8 i} Computer Games{NimbusRomNo9L-Regu 8}, Springer, 2016, pp. 3–18.
+  p6-l96  [312 161 325 168]  {NimbusRomNo9L-Regu 8}[21]
+  p6-l97  [335 161 563 168]  {NimbusRomNo9L-Regu 8}T. Anthony, Z. Tian, and D. Barber, “Thinking fast and slow with deep
+  p6-l98  [335 170 551 177]  {NimbusRomNo9L-Regu 8}learning and tree search,”{NimbusRomNo9L-ReguItal 8 i} arXiv preprint arXiv:1705.08439{NimbusRomNo9L-Regu 8}, 2017.
+  p6-l99  [312 179 325 186]  {NimbusRomNo9L-Regu 8}[22]
+  p6-l100  [335 179 563 186]  {NimbusRomNo9L-Regu 8}T. Cazenave, Y.-C. Chen, G.-W. Chen, S.-Y. Chen, X.-D. Chiu, J.
+  p6-l101  [335 188 563 195]  {NimbusRomNo9L-Regu 8}Dehos, M. Elsa, Q. Gong, H. Hu, V. Khalidov, C.-L. Li, H.-I. Lin,
+  p6-l102  [335 197 563 204]  {NimbusRomNo9L-Regu 8}Y.-J. Lin, X. Martinet, V. Mella, J. Rapin, B. Roziere, G. Synnaeve,
+  p6-l103  [335 206 563 213]  {NimbusRomNo9L-Regu 8}F. Teytaud, O. Teytaud, S.-C. Ye, Y.-J. Ye, S.-J. Yen, and S. Zagoruyko,
+  p6-l104  [335 215 563 222]  {NimbusRomNo9L-Regu 8}“Polygames: Improved zero learning,” 2020. arXiv: 2001 . 09832
+  p6-l105  [335 224 371 231]  {NimbusMonL-Regu 8}[cs.LG]{NimbusRomNo9L-Regu 8}.
+  p6-l106  [312 233 325 240]  {NimbusRomNo9L-Regu 8}[23]
+  p6-l107  [335 233 563 240]  {NimbusRomNo9L-Regu 8}ChessProgramming contributors, “Engine testing,” 2020. [Online].
+  p6-l108  [335 242 555 249]  {NimbusRomNo9L-Regu 8}Available: https://www.chessprogramming.org/Engine%5C_Testing.
+  p6-l109  [312 251 325 258]  {NimbusRomNo9L-Regu 8}[24]
+  p6-l110  [335 251 563 258]  {NimbusRomNo9L-Regu 8}A. E. Elo,{NimbusRomNo9L-ReguItal 8 i} The rating of chessplayers, past and present{NimbusRomNo9L-Regu 8}. Arco Pub.,
+  p6-l111  [335 260 353 267]  {NimbusRomNo9L-Regu 8}1978.
+  p6-l112  [312 269 325 276]  {NimbusRomNo9L-Regu 8}[25]
+  p6-l113  [335 269 563 276]  {NimbusRomNo9L-Regu 8}D. Balduzzi, K. Tuyls, J. Perolat, and T. Graepel, “Re-evaluating
+  p6-l114  [335 278 496 285]  {NimbusRomNo9L-Regu 8}evaluation,” 2018. arXiv: 1806.02643{NimbusMonL-Regu 8} [cs.LG]{NimbusRomNo9L-Regu 8}.
+  p6-l115  [312 287 325 294]  {NimbusRomNo9L-Regu 8}[26]
+  p6-l116  [335 287 563 294]  {NimbusRomNo9L-Regu 8}M. Rowland, S. Omidshafiei, K. Tuyls, J. Perolat, M. Valko, G.
+  p6-l117  [335 296 563 303]  {NimbusRomNo9L-Regu 8}Piliouras, and R. Munos, “Multiagent evaluation under incomplete
+  p6-l118  [335 305 500 312]  {NimbusRomNo9L-Regu 8}information,” 2020. arXiv: 1909.09849{NimbusMonL-Regu 8} [cs.MA]{NimbusRomNo9L-Regu 8}.
+  p6-l119  [312 314 325 321]  {NimbusRomNo9L-Regu 8}[27]
+  p6-l120  [335 313 563 321]  {NimbusRomNo9L-Regu 8}W. M. Czarnecki, G. Gidel, B. Tracey, K. Tuyls, S. Omidshafiei, D.
+  p6-l121  [335 322 563 330]  {NimbusRomNo9L-Regu 8}Balduzzi, and M. Jaderberg, “Real world games look like spinning
+  p6-l122  [335 331 476 339]  {NimbusRomNo9L-Regu 8}tops,” 2020. arXiv: 2004.09468{NimbusMonL-Regu 8} [cs.LG]{NimbusRomNo9L-Regu 8}.
+  p6-l123  [312 340 325 348]  {NimbusRomNo9L-Regu 8}[28]
+  p6-l124  [335 340 563 348]  {NimbusRomNo9L-Regu 8}Henderson, Philip and Arneson, Broderick and Pawlewicz, Jakub
+  p6-l125  [335 349 563 357]  {NimbusRomNo9L-Regu 8}and Huang, Aja and Young, Kenny and Gao, Chao, “Mohex,” ver-
+  p6-l126  [335 358 563 365]  {NimbusRomNo9L-Regu 8}sion d450c01, Feb. 25, 2020. [Online]. Available: https://github.com/
+  p6-l127  [335 367 433 374]  {NimbusRomNo9L-Regu 8}cgao3/benzene-vanilla-cmake.
+  p6-l128  [312 376 325 383]  {NimbusRomNo9L-Regu 8}[29]
+  p6-l129  [335 376 563 383]  {NimbusRomNo9L-Regu 8}J. Pawlewicz, R. Hayward, P. Henderson, and B. Arneson, “Stronger
+  p6-l130  [335 385 563 392]  {NimbusRomNo9L-Regu 8}virtual connections in hex,”{NimbusRomNo9L-ReguItal 8 i} IEEE Transactions on Computational
+  p6-l131  [335 394 545 401]  {NimbusRomNo9L-ReguItal 8 i}Intelligence and AI in Games{NimbusRomNo9L-Regu 8}, vol. 7, no. 2, pp. 156–166, 2014.
+  p6-l132  [312 403 325 410]  {NimbusRomNo9L-Regu 8}[30]
+  p6-l133  [335 403 563 410]  {NimbusRomNo9L-Regu 8}J. Pawlewicz and R. B. Hayward, “Scalable parallel dfpn search,” in
+  p6-l134  [335 412 563 419]  {NimbusRomNo9L-ReguItal 8 i}International Conference on Computers and Games{NimbusRomNo9L-Regu 8}, Springer, 2013,
+  p6-l135  [335 421 378 428]  {NimbusRomNo9L-Regu 8}pp. 138–150.
+  p6-l136  [312 430 325 437]  {NimbusRomNo9L-Regu 8}[31]
+  p6-l137  [335 430 563 437]  {NimbusRomNo9L-Regu 8}M. E. Glickman, “The glicko system,”{NimbusRomNo9L-ReguItal 8 i} Boston University{NimbusRomNo9L-Regu 8}, vol. 16,
+  p6-l138  [335 439 391 446]  {NimbusRomNo9L-Regu 8}pp. 16–17, 1995.
+  p6-l139  [312 448 325 455]  {NimbusRomNo9L-Regu 8}[32]
+  p6-l140  [335 448 563 455]  {NimbusRomNo9L-Regu 8}T. Minka, T. Graepel, and R. Herbrich, “Trueskill tm: A bayesian skill
+  p6-l141  [335 457 563 464]  {NimbusRomNo9L-Regu 8}rating system,”{NimbusRomNo9L-ReguItal 8 i} Advances in neural information processing systems{NimbusRomNo9L-Regu 8},
+  p6-l142  [335 466 353 473]  {NimbusRomNo9L-Regu 8}2007.
+  p6-l143  [312 475 325 482]  {NimbusRomNo9L-Regu 8}[33]
+  p6-l144  [335 475 563 482]  {NimbusRomNo9L-Regu 8}O. Contributors, “Openspiel: A framework for reinforcement learning
+  p6-l145  [335 484 492 491]  {NimbusRomNo9L-Regu 8}in games,” 2020. arXiv: 1908.09453{NimbusMonL-Regu 8} [cs.LG]{NimbusRomNo9L-Regu 8}.
+  p6-l146  [312 493 325 500]  {NimbusRomNo9L-Regu 8}[34]
+  p6-l147  [335 493 563 500]  {NimbusRomNo9L-Regu 8}D. J. Wu, “Accelerating self-play learning in go,” 2020. arXiv: 1902.
+  p6-l148  [335 502 393 509]  {NimbusRomNo9L-Regu 8}10565{NimbusMonL-Regu 8} [cs.LG]{NimbusRomNo9L-Regu 8}.
+  p6-l149  [312 511 325 518]  {NimbusRomNo9L-Regu 8}[35]
+  p6-l150  [335 511 563 518]  {NimbusRomNo9L-Regu 8}Y. Tian, J. Ma, Q. Gong, S. Sengupta, Z. Chen, J. Pinkerton, and
+  p6-l151  [335 520 563 527]  {NimbusRomNo9L-Regu 8}C. L. Zitnick, “Elf opengo: An analysis and open reimplementation of
+  p6-l152  [335 529 494 536]  {NimbusRomNo9L-Regu 8}alphazero,” 2019. arXiv: 1902.04522{NimbusMonL-Regu 8} [cs.AI]{NimbusRomNo9L-Regu 8}.
+  p6-l153  [312 538 325 545]  {NimbusRomNo9L-Regu 8}[36]
+  p6-l154  [335 538 563 545]  {NimbusRomNo9L-Regu 8}S. Dalton, I. Frosio, and M. Garland, “Accelerating reinforcement
+  p6-l155  [335 547 563 554]  {NimbusRomNo9L-Regu 8}learning through gpu atari emulation,” 2020. arXiv: 1907 . 08467
+  p6-l156  [335 556 371 563]  {NimbusMonL-Regu 8}[cs.LG]{NimbusRomNo9L-Regu 8}.
+  p6-l157  [312 565 325 572]  {NimbusRomNo9L-Regu 8}[37]
+  p6-l158  [335 565 563 572]  {NimbusRomNo9L-Regu 8}Andy L Jones, “Megastep,” version 0.1, Jul. 7, 2020. [Online]. Avail-
+  p6-l159  [335 574 460 581]  {NimbusRomNo9L-Regu 8}able: https://andyljones.com/megastep.
+  p6-l160  [312 583 325 590]  {NimbusRomNo9L-Regu 8}[38]
+  p6-l161  [335 582 563 590]  {NimbusRomNo9L-Regu 8}J.-B. Grill, F. Altché, Y. Tang, T. Hubert, M. Valko, I. Antonoglou,
+  p6-l162  [335 591 563 599]  {NimbusRomNo9L-Regu 8}and R. Munos, “Monte-carlo tree search as regularized policy opti-
+  p6-l163  [335 600 491 608]  {NimbusRomNo9L-Regu 8}mization,” 2020. arXiv: 2007.12509{NimbusMonL-Regu 8} [cs.LG]{NimbusRomNo9L-Regu 8}.
+  p6-l164  [312 609 325 617]  {NimbusRomNo9L-Regu 8}[39]
+  p6-l165  [335 609 563 617]  {NimbusRomNo9L-Regu 8}A. Stooke and P. Abbeel, “Accelerated methods for deep reinforcement
+  p6-l166  [335 618 489 626]  {NimbusRomNo9L-Regu 8}learning,” 2019. arXiv: 1803.02811{NimbusMonL-Regu 8} [cs.LG]{NimbusRomNo9L-Regu 8}.
+  p6-l167  [312 627 325 634]  {NimbusRomNo9L-Regu 8}[40]
+  p6-l168  [335 627 563 634]  {NimbusRomNo9L-Regu 8}S. McCandlish, J. Kaplan, D. Amodei, and O. D. Team, “An empirical
+  p6-l169  [335 636 558 643]  {NimbusRomNo9L-Regu 8}model of large-batch training,” 2018. arXiv: 1812.06162{NimbusMonL-Regu 8} [cs.LG]{NimbusRomNo9L-Regu 8}.
+  p6-l170  [312 645 325 652]  {NimbusRomNo9L-Regu 8}[41]
+  p6-l171  [335 645 563 652]  {NimbusRomNo9L-Regu 8}O. Vinyals, I. Babuschkin, W. M. Czarnecki, M. Mathieu, A. Dudzik,
+  p6-l172  [335 654 563 661]  {NimbusRomNo9L-Regu 8}J. Chung, D. H. Choi, R. Powell, T. Ewalds, P. Georgiev,{NimbusRomNo9L-ReguItal 8 i} et al.{NimbusRomNo9L-Regu 8},
+  p6-l173  [335 663 563 670]  {NimbusRomNo9L-Regu 8}“Grandmaster level in starcraft ii using multi-agent reinforcement
+  p6-l174  [335 672 524 679]  {NimbusRomNo9L-Regu 8}learning,”{NimbusRomNo9L-ReguItal 8 i} Nature{NimbusRomNo9L-Regu 8}, vol. 575, no. 7782, pp. 350–354, 2019.
+  p6-l175  [312 681 325 688]  {NimbusRomNo9L-Regu 8}[42]
+  p6-l176  [335 681 563 688]  {NimbusRomNo9L-Regu 8}OpenAI, : C. Berner, G. Brockman, B. Chan, V. Cheung, P. D˛ebiak,
+  p6-l177  [335 690 563 697]  {NimbusRomNo9L-Regu 8}C. Dennison, D. Farhi, Q. Fischer, S. Hashme, C. Hesse, R. Józefowicz,
+  p6-l178  [335 699 563 706]  {NimbusRomNo9L-Regu 8}S. Gray, C. Olsson, J. Pachocki, M. Petrov, H. P. d. O. Pinto, J. Raiman,
+  p6-l179  [335 708 563 715]  {NimbusRomNo9L-Regu 8}T. Salimans, J. Schlatter, J. Schneider, S. Sidor, I. Sutskever, J. Tang,
+  == page 7  612 x 792  lines 140  pictures 0  drawings 0
+  p7-l1  [72 53 300 61]  {NimbusRomNo9L-Regu 8}F. Wolski, and S. Zhang, “Dota 2 with large scale deep reinforcement
+  p7-l2  [72 62 226 70]  {NimbusRomNo9L-Regu 8}learning,” 2019. arXiv: 1912.06680{NimbusMonL-Regu 8} [cs.LG]{NimbusRomNo9L-Regu 8}.
+  p7-l3  [49 71 62 79]  {NimbusRomNo9L-Regu 8}[43]
+  p7-l4  [72 71 300 79]  {NimbusRomNo9L-Regu 8}K. Cobbe, J. Hilton, O. Klimov, and J. Schulman, “Phasic policy
+  p7-l5  [72 80 226 88]  {NimbusRomNo9L-Regu 8}gradient,” 2020. arXiv: 2009.04416{NimbusMonL-Regu 8} [cs.LG]{NimbusRomNo9L-Regu 8}.
+  p7-l6  [49 89 62 96]  {NimbusRomNo9L-Regu 8}[44]
+  p7-l7  [72 89 99 97]  {NimbusRomNo9L-Regu 8}PyTorch
+  p7-l8  [107 89 150 96]  {NimbusRomNo9L-Regu 8}Contributors,
+  p7-l9  [158 89 189 97]  {NimbusRomNo9L-Regu 8}“Pytorch:
+  p7-l10  [197 89 207 96]  {NimbusRomNo9L-Regu 8}An
+  p7-l11  [215 89 249 96]  {NimbusRomNo9L-Regu 8}imperative
+  p7-l12  [258 89 275 97]  {NimbusRomNo9L-Regu 8}style,
+  p7-l13  [283 89 300 97]  {NimbusRomNo9L-Regu 8}high-
+  p7-l14  [72 98 300 105]  {NimbusRomNo9L-Regu 8}performance deep learning library,” in{NimbusRomNo9L-ReguItal 8 i} Advances in Neural
+  p7-l15  [72 107 300 114]  {NimbusRomNo9L-ReguItal 8 i}Information Processing Systems 32{NimbusRomNo9L-Regu 8}, H. Wallach, H. Larochelle,
+  p7-l16  [72 116 300 123]  {NimbusRomNo9L-Regu 8}A. Beygelzimer, F. d’Alché-Buc, E. Fox, and R. Garnett, Eds.,
+  p7-l17  [72 125 300 132]  {NimbusRomNo9L-Regu 8}Curran Associates, Inc., 2019, pp. 8024–8035. [Online]. Available:
+  p7-l18  [72 134 300 141]  {NimbusRomNo9L-Regu 8}http://papers.neurips.cc/paper/9015-pytorch-an-imperative-style-high-
+  p7-l19  [72 143 198 150]  {NimbusRomNo9L-Regu 8}performance-deep-learning-library.pdf.
+  p7-l20  [49 152 62 159]  {NimbusRomNo9L-Regu 8}[45]
+  p7-l21  [72 152 300 159]  {NimbusRomNo9L-Regu 8}M. Lezcano-Casado, “Trivializations for gradient-based optimization
+  p7-l22  [72 161 300 168]  {NimbusRomNo9L-Regu 8}on manifolds,” in{NimbusRomNo9L-ReguItal 8 i} Advances in Neural Information Processing Systems,
+  p7-l23  [72 170 176 177]  {NimbusRomNo9L-ReguItal 8 i}NeurIPS{NimbusRomNo9L-Regu 8}, 2019, pp. 9154–9164.
+  p7-l24  [49 179 62 186]  {NimbusRomNo9L-Regu 8}[46]
+  p7-l25  [72 179 300 186]  {NimbusRomNo9L-Regu 8}NumPy Contributors, “Array programming with NumPy,”{NimbusRomNo9L-ReguItal 8 i} Nature{NimbusRomNo9L-Regu 8},
+  p7-l26  [72 188 300 195]  {NimbusRomNo9L-Regu 8}vol. 585, no. 7825, pp. 357–362, Sep. 2020.{NimbusRomNo9L-Regu 6.4} DOI{NimbusRomNo9L-Regu 8}: 10.1038/s41586-
+  p7-l27  [72 197 300 204]  {NimbusRomNo9L-Regu 8}020-2649-2. [Online]. Available: https://doi.org/10.1038/s41586-020-
+  p7-l28  [72 206 97 213]  {NimbusRomNo9L-Regu 8}2649-2.
+  p7-l29  [49 215 62 222]  {NimbusRomNo9L-Regu 8}[47]
+  p7-l30  [72 215 300 222]  {NimbusRomNo9L-Regu 8}SciPy Contributors, “SciPy 1.0: Fundamental Algorithms for Scientific
+  p7-l31  [72 224 300 231]  {NimbusRomNo9L-Regu 8}Computing in Python,”{NimbusRomNo9L-ReguItal 8 i} Nature Methods{NimbusRomNo9L-Regu 8}, vol. 17, pp. 261–272, 2020.
+  p7-l32  [72 233 184 240]  {NimbusRomNo9L-Regu 6.4}DOI{NimbusRomNo9L-Regu 8}: 10.1038/s41592-019-0686-2.
+  p7-l33  [49 242 62 249]  {NimbusRomNo9L-Regu 8}[48]
+  p7-l34  [72 242 300 249]  {NimbusRomNo9L-Regu 8}Pandas Contributors,{NimbusRomNo9L-ReguItal 8 i} Pandas-dev/pandas: Pandas 1.0.3{NimbusRomNo9L-Regu 8}, version v1.0.3,
+  p7-l35  [72 251 300 258]  {NimbusRomNo9L-Regu 8}Mar. 2020.{NimbusRomNo9L-Regu 6.4} DOI{NimbusRomNo9L-Regu 8}: 10.5281/zenodo.3715232. [Online]. Available: https:
+  p7-l36  [72 260 185 267]  {NimbusRomNo9L-Regu 8}//doi.org/10.5281/zenodo.3715232.
+  p7-l37  [49 269 62 276]  {NimbusRomNo9L-Regu 8}[49]
+  p7-l38  [72 269 300 276]  {NimbusRomNo9L-Regu 8}F. Pérez and B. E. Granger, “IPython: A system for interactive scientific
+  p7-l39  [72 278 300 285]  {NimbusRomNo9L-Regu 8}computing,”{NimbusRomNo9L-ReguItal 8 i} Computing in Science and Engineering{NimbusRomNo9L-Regu 8}, vol. 9, no. 3,
+  p7-l40  [72 287 300 294]  {NimbusRomNo9L-Regu 8}pp. 21–29, May 2007,{NimbusRomNo9L-Regu 6.4} ISSN{NimbusRomNo9L-Regu 8}: 1521-9615.{NimbusRomNo9L-Regu 6.4} DOI{NimbusRomNo9L-Regu 8}: 10.1109/MCSE.2007.53.
+  p7-l41  [72 296 200 303]  {NimbusRomNo9L-Regu 8}[Online]. Available: https://ipython.org.
+  p7-l42  [49 304 62 312]  {NimbusRomNo9L-Regu 8}[50]
+  p7-l43  [72 305 300 312]  {NimbusRomNo9L-Regu 8}J. D. Hunter, “Matplotlib: A 2d graphics environment,”{NimbusRomNo9L-ReguItal 8 i} Computing in
+  p7-l44  [72 313 300 321]  {NimbusRomNo9L-ReguItal 8 i}Science & Engineering{NimbusRomNo9L-Regu 8}, vol. 9, no. 3, pp. 90–95, 2007.{NimbusRomNo9L-Regu 6.4} DOI{NimbusRomNo9L-Regu 8}: 10.1109/
+  p7-l45  [72 322 124 330]  {NimbusRomNo9L-Regu 8}MCSE.2007.55.
+  p7-l46  [49 331 62 339]  {NimbusRomNo9L-Regu 8}[51]
+  p7-l47  [72 331 300 339]  {NimbusRomNo9L-Regu 8}Plotnine Contributors,{NimbusRomNo9L-ReguItal 8 i} Has2k1/plotnine: V0.8.0{NimbusRomNo9L-Regu 8}, version v0.8.0, Mar.
+  p7-l48  [72 340 300 348]  {NimbusRomNo9L-Regu 8}2021.{NimbusRomNo9L-Regu 6.4} DOI{NimbusRomNo9L-Regu 8}: 10.5281/zenodo.4636791. [Online]. Available: https://doi.
+  p7-l49  [72 349 168 357]  {NimbusRomNo9L-Regu 8}org/10.5281/zenodo.4636791.
+  p7-l50  [152 367 197 376]  {NimbusRomNo9L-Regu 10}A{NimbusRomNo9L-Regu 8}PPENDIX
+  p7-l51  [48 383 171 392]  {NimbusRomNo9L-ReguItal 10 i}A. AlphaZero Implementation
+  p7-l52  [59 398 300 407]  {NimbusRomNo9L-Regu 10}While our implementation was heavily influenced by several
+  p7-l53  [49 410 300 419]  {NimbusRomNo9L-Regu 10}different open-source AlphaZero implementations [22], [33]–
+  p7-l54  [49 422 300 431]  {NimbusRomNo9L-Regu 10}[35], our unusual use-case - training small agents on small
+  p7-l55  [49 434 245 443]  {NimbusRomNo9L-Regu 10}boards - lead to some unusual design decisions.
+  p7-l56  [59 446 138 455]  {NimbusRomNo9L-ReguItal 10 i}1) Small networks:
+  p7-l56b  [144 446 300 455]  {NimbusRomNo9L-Regu 10}The original AlphaZero and its open-
+  p7-l57  [49 458 300 467]  {NimbusRomNo9L-Regu 10}source replications used very large residual convnets. ELF
+  p7-l58  [49 470 300 479]  {NimbusRomNo9L-Regu 10}OpenGo [35], for example, uses a 256-filter 20-block con-
+  p7-l59  [49 482 300 491]  {NimbusRomNo9L-Regu 10}volutional network, weighing in at roughly 20m parameters
+  p7-l60  [49 494 300 503]  {NimbusRomNo9L-Regu 10}and 2 GF-s for a forward pass on a single sample. In our
+  p7-l61  [49 506 300 515]  {NimbusRomNo9L-Regu 10}preliminary work however, we found that on the small boards
+  p7-l62  [49 518 300 527]  {NimbusRomNo9L-Regu 10}we work with, far smaller - and faster - networks could make
+  p7-l63  [49 530 119 539]  {NimbusRomNo9L-Regu 10}it to perfect play.
+  p7-l64  [59 541 300 551]  {NimbusRomNo9L-Regu 10}In particular, we found that perfect play on a{CMR10 10} 9{CMSY10 10 i}×{CMR10 10}9{NimbusRomNo9L-Regu 10} board can
+  p7-l65  [49 554 300 563]  {NimbusRomNo9L-Regu 10}be achieved by a fully-connected residual net with two layers
+  p7-l66  [49 566 300 575]  {NimbusRomNo9L-Regu 10}of 512 neurons, along with an input and output layer. This net
+  p7-l67  [49 578 300 587]  {NimbusRomNo9L-Regu 10}weighs in at 500k parameters and 500 KF-s for a forward pass,
+  p7-l68  [49 590 300 599]  {NimbusRomNo9L-Regu 10}a tiny fraction of the cost of the original AlphaZero networks.
+  p7-l69  [59 602 128 611]  {NimbusRomNo9L-ReguItal 10 i}2) Vectorization:
+  p7-l69b  [133 602 300 611]  {NimbusRomNo9L-Regu 10}These very-small networks open the way
+  p7-l70  [49 614 300 623]  {NimbusRomNo9L-Regu 10}to further speedups. When the neural networks involved in
+  p7-l71  [49 626 300 635]  {NimbusRomNo9L-Regu 10}a reinforcement learning problem are large, the time taken
+  p7-l72  [49 638 300 647]  {NimbusRomNo9L-Regu 10}to forward- and backward-propagate through the network
+  p7-l73  [49 650 300 659]  {NimbusRomNo9L-Regu 10}dominates the run time of the algorithm. As such, it doesn’t
+  p7-l74  [49 662 300 671]  {NimbusRomNo9L-Regu 10}often make sense to invest effort in speeding up other parts
+  p7-l75  [49 674 300 683]  {NimbusRomNo9L-Regu 10}of the implementation. When the neural networks are small
+  p7-l76  [49 686 229 695]  {NimbusRomNo9L-Regu 10}however, these other-parts come to the fore.
+  p7-l77  [59 698 300 707]  {NimbusRomNo9L-Regu 10}In contrast to other AlphaZero implementations, where the
+  p7-l78  [49 710 300 719]  {NimbusRomNo9L-Regu 10}environment and tree search are implemented on the CPU, our
+  p7-l79  [312 52 563 61]  {NimbusRomNo9L-Regu 10}implementation is wholly-GPU based. Both the rules of Hex
+  p7-l80  [312 64 563 73]  {NimbusRomNo9L-Regu 10}and the tree search codes are written in CUDA and carried out
+  p7-l81  [312 76 563 85]  {NimbusRomNo9L-Regu 10}on the GPU. This enables us to massively parallelise things,
+  p7-l82  [312 88 563 97]  {NimbusRomNo9L-Regu 10}with a typical training setup collecting experience from 32k
+  p7-l83  [312 100 406 109]  {NimbusRomNo9L-Regu 10}Hex boards in parallel.
+  p7-l84  [322 112 563 121]  {NimbusRomNo9L-Regu 10}This is a technique that has been implemented now for
+  p7-l85  [312 124 563 133]  {NimbusRomNo9L-Regu 10}a range of environments [36], [37], but ours is the first
+  p7-l86  [312 136 554 145]  {NimbusRomNo9L-Regu 10}application of the technique to board games and to MCTS.
+  p7-l87  [322 148 440 157]  {NimbusRomNo9L-ReguItal 10 i}3) Regularized tree search:
+  p7-l87b  [448 148 563 157]  {NimbusRomNo9L-Regu 10}If AlphaZero’s tree search
+  p7-l88  [312 160 563 169]  {NimbusRomNo9L-Regu 10}discovers a particularly high-value strategy during exploration,
+  p7-l89  [312 172 564 181]  {NimbusRomNo9L-Regu 10}it can take many, many simulations before the high value of
+  p7-l90  [312 184 563 193]  {NimbusRomNo9L-Regu 10}that strategy is fully reflected at the root node. This issue
+  p7-l91  [312 196 563 205]  {NimbusRomNo9L-Regu 10}was identified in Grill et al. [38], which also shows it can
+  p7-l92  [312 208 563 216]  {NimbusRomNo9L-Regu 10}be resolved by solving a simple optimization problem at each
+  p7-l93  [312 219 334 228]  {NimbusRomNo9L-Regu 10}node.
+  p7-l94  [322 231 563 240]  {NimbusRomNo9L-Regu 10}We found that adapting their solution let us use dramatically
+  p7-l95  [312 243 563 252]  {NimbusRomNo9L-Regu 10}fewer nodes in our search tree. We did however find that in
+  p7-l96  [312 255 563 264]  {NimbusRomNo9L-Regu 10}the small-network regime this work is concerned with, the
+  p7-l97  [312 267 563 276]  {NimbusRomNo9L-Regu 10}bisection search proposed by Grill et al. can be a significant
+  p7-l98  [312 279 563 288]  {NimbusRomNo9L-Regu 10}factor in the runtime. Fortunately this issue was easily resolved
+  p7-l99  [312 291 542 300]  {NimbusRomNo9L-Regu 10}by replacing the bisection search with a Newton search.
+  p7-l100  [322 303 563 312]  {NimbusRomNo9L-Regu 10}We also discovered that the ideal coefficient of exploration,
+  p7-l101  [312 315 563 325]  {CMMI10 10 i}c{NimbusRomNo9L-Regu 7}puct{NimbusRomNo9L-Regu 10}, was far lower than advertised elsewhere in the literature.
+  p7-l102  [312 327 563 336]  {NimbusRomNo9L-Regu 10}This corresponds to a lower emphasis on the prior policy
+  p7-l103  [312 339 563 348]  {NimbusRomNo9L-Regu 10}distribution versus the findings of the tree search. Our ideal
+  p7-l104  [312 350 563 360]  {NimbusRomNo9L-Regu 10}value was in the region of{CMR10 10} 1{CMMI10 10 i}/{CMR10 10}16{NimbusRomNo9L-Regu 10}, compared to the{CMR10 10} 2{NimbusRomNo9L-Regu 10} used in
+  p7-l105  [312 363 563 372]  {NimbusRomNo9L-Regu 10}prior work. We remain uncertain as to whether this is due to
+  p7-l106  [312 375 564 384]  {NimbusRomNo9L-Regu 10}some peculiarity of our setup, or a consequence of our use of
+  p7-l107  [312 387 406 396]  {NimbusRomNo9L-Regu 10}regularized tree search.
+  p7-l108  [322 399 395 408]  {NimbusRomNo9L-ReguItal 10 i}4) Large batches:
+  p7-l108b  [399 399 563 408]  {NimbusRomNo9L-Regu 10}It has been observed that many reinforce-
+  p7-l109  [312 411 563 420]  {NimbusRomNo9L-Regu 10}ment learning schemes are substantially faster and more stable
+  p7-l110  [312 423 465 432]  {NimbusRomNo9L-Regu 10}when large batch sizes are used [39].
+  p7-l111  [322 435 563 444]  {NimbusRomNo9L-Regu 10}In typical AlphaZero implementations however, the batch
+  p7-l112  [312 446 563 456]  {NimbusRomNo9L-Regu 10}size is typically{CMSY10 10 i} ≈{CMR10 10} 1000{NimbusRomNo9L-Regu 10} samples. We are not certain as to
+  p7-l113  [312 459 563 468]  {NimbusRomNo9L-Regu 10}why this is the case, but suspect it is a consequence of large
+  p7-l114  [312 471 563 480]  {NimbusRomNo9L-Regu 10}size of the value/policy network limiting how much can be
+  p7-l115  [312 482 563 491]  {NimbusRomNo9L-Regu 10}held in memory at once. With our particularly-small networks
+  p7-l116  [312 494 563 503]  {NimbusRomNo9L-Regu 10}however, this is much relaxed, and so our runs typically use
+  p7-l117  [312 506 563 515]  {NimbusRomNo9L-Regu 10}a batch size of 32k samples. This size was arrived at by
+  p7-l118  [312 518 563 527]  {NimbusRomNo9L-Regu 10}calculating the gradient noise scale [40], which is roughly 32k
+  p7-l119  [312 530 400 539]  {NimbusRomNo9L-Regu 10}on the largest boards.
+  p7-l120  [322 542 390 551]  {NimbusRomNo9L-ReguItal 10 i}5) Small buffer:
+  p7-l120b  [396 542 563 551]  {NimbusRomNo9L-Regu 10}A final discovery was that while many
+  p7-l121  [312 554 563 563]  {NimbusRomNo9L-Regu 10}other multi-agent training schemes include large replay buffers
+  p7-l122  [312 566 563 575]  {NimbusRomNo9L-Regu 10}[11], tournaments [41] and leagues [42] as a way to suppress
+  p7-l123  [312 578 563 587]  {NimbusRomNo9L-Regu 10}cyclic patterns during training, we found that none of these
+  p7-l124  [312 590 564 599]  {NimbusRomNo9L-Regu 10}were necessary in our implementation. We do not know if
+  p7-l125  [312 602 563 611]  {NimbusRomNo9L-Regu 10}this is a consequence of our choice of game, our small board
+  p7-l126  [312 614 563 623]  {NimbusRomNo9L-Regu 10}sizes, our small agents, or our large batches, but the outcome
+  p7-l127  [312 626 563 635]  {NimbusRomNo9L-Regu 10}is that we could use a very small replay buffer - 2m samples,
+  p7-l128  [312 638 563 647]  {NimbusRomNo9L-Regu 10}or 64 steps of our 32k-replica environment. This lead to a
+  p7-l129  [312 650 563 659]  {NimbusRomNo9L-Regu 10}dramatic speedup in training, plausibly due to the much lower
+  p7-l130  [312 662 553 671]  {NimbusRomNo9L-Regu 10}staleness of the samples ingested by the learner [42], [43].
+  p7-l131  [322 674 369 683]  {NimbusRomNo9L-ReguItal 10 i}6) Validity:
+  p7-l131b  [375 674 563 683]  {NimbusRomNo9L-Regu 10}In all we have made{NimbusRomNo9L-ReguItal 10 i} many{NimbusRomNo9L-Regu 10} novel adjustments
+  p7-l132  [312 686 563 695]  {NimbusRomNo9L-Regu 10}to AlphaZero in this work, and if we were claim superiority
+  p7-l133  [312 698 563 707]  {NimbusRomNo9L-Regu 10}over a more conventional implementation then we would be
+  p7-l134  [312 710 563 719]  {NimbusRomNo9L-Regu 10}obliged to present a wide array of baselines and ablations.
+  == page 8  612 x 792  lines 78  pictures 0  drawings 101
+  p8-l1  [140 187 157 196]  {DejaVuSerif 6.6}1e11
+  p8-l2  [211 187 228 196]  {DejaVuSerif 6.6}1e14
+  p8-l3  [282 187 299 196]  {DejaVuSerif 6.6}1e17
+  p8-l4  [129 194 249 203]  {DejaVuSerif 6.6}Training compute (FLOPS-seconds)
+  p8-l5  [62 157 79 166]  {DejaVuSerif 6.6}2000
+  p8-l6  [62 131 79 139]  {DejaVuSerif 6.6}1500
+  p8-l7  [62 104 79 113]  {DejaVuSerif 6.6}1000
+  p8-l8  [66 78 79 87]  {DejaVuSerif 6.6}500
+  p8-l9  [75 52 79 61]  {DejaVuSerif 6.6}0
+  p8-l10  [47 85 55 146]  {DejaVuSerif 6.6}Elo v. perfect play
+  p8-l11  [93 61 97 70]  {DejaVuSerif 6.6}3
+  p8-l12  [117 79 121 88]  {DejaVuSerif 6.6}4
+  p8-l13  [140 96 145 105]  {DejaVuSerif 6.6}5
+  p8-l14  [140 113 145 122]  {DejaVuSerif 6.6}6
+  p8-l15  [140 131 145 140]  {DejaVuSerif 6.6}7
+  p8-l16  [140 148 145 157]  {DejaVuSerif 6.6}8
+  p8-l17  [164 165 168 174]  {DejaVuSerif 6.6}9
+  p8-l18  [49 216 300 223]  {NimbusRomNo9L-Regu 8}Fig. 10. When computed using top-agent evaluation instead, the frontiers are
+  p8-l19  [49 225 298 232]  {NimbusRomNo9L-Regu 8}noisier than in league evaluation but display the same form and similar fits.
+  p8-l20  [156 249 193 256]  {NimbusRomNo9L-Regu 8}TABLE IV
+  p8-l21  [71 258 278 265]  {NimbusRomNo9L-Regu 8}F{NimbusRomNo9L-Regu 6.4}ITTED{NimbusRomNo9L-Regu 8} F{NimbusRomNo9L-Regu 6.4}RONTIER{NimbusRomNo9L-Regu 8} P{NimbusRomNo9L-Regu 6.4}ARAMETERS{NimbusRomNo9L-Regu 8} (T{NimbusRomNo9L-Regu 6.4}OP{NimbusRomNo9L-Regu 8}-A{NimbusRomNo9L-Regu 6.4}GENT{NimbusRomNo9L-Regu 8} E{NimbusRomNo9L-Regu 6.4}VALUATION{NimbusRomNo9L-Regu 8})
+  p8-l22  [145 280 165 288]  {CMMI8 8 i}m{NimbusRomNo9L-Regu 6}flops
+  p8-l23  [177 280 207 288]  {CMMI8 8 i}m{NimbusRomNo9L-Regu 6}boardsize
+  p8-l24  [220 280 224 287]  {CMMI8 8 i}c
+  p8-l25  [110 294 134 301]  {NimbusRomNo9L-Regu 8}plateau
+  p8-l26  [177 294 192 301]  {NimbusRomNo9L-Regu 8}-330
+  p8-l27  [220 294 232 301]  {NimbusRomNo9L-Regu 8}820
+  p8-l28  [110 303 132 310]  {NimbusRomNo9L-Regu 8}incline
+  p8-l29  [145 303 157 310]  {NimbusRomNo9L-Regu 8}600
+  p8-l30  [177 303 192 310]  {NimbusRomNo9L-Regu 8}-590
+  p8-l31  [220 303 238 310]  {NimbusRomNo9L-Regu 8}-4700
+  p8-l32  [49 337 300 346]  {NimbusRomNo9L-Regu 10}However, this work’s goal is not to present a fast Hex solver.
+  p8-l33  [49 349 300 358]  {NimbusRomNo9L-Regu 10}The critical property is simply whether our implementation
+  p8-l34  [49 361 300 370]  {NimbusRomNo9L-Regu 10}can achieve perfect play, and by comparison to MoHex we
+  p8-l35  [49 373 217 382]  {NimbusRomNo9L-Regu 10}find ourselves suitably convinced of this.
+  p8-l36  [49 392 169 401]  {NimbusRomNo9L-ReguItal 10 i}B. Handling Non-Transitivity
+  p8-l37  [59 407 300 416]  {NimbusRomNo9L-Regu 10}As discussed in §II-D, Elo ratings are non-transitive. One
+  p8-l38  [49 419 300 428]  {NimbusRomNo9L-Regu 10}worry we had was that the compute frontiers observed here
+  p8-l39  [49 431 300 440]  {NimbusRomNo9L-Regu 10}might be a product of this non-transitivity and the varying
+  p8-l40  [49 443 300 452]  {NimbusRomNo9L-Regu 10}numbers of agents used at different board sizes. To resolve
+  p8-l41  [49 457 157 466]  {NimbusRomNo9L-ReguItal 10 i}C. Alternate curve models
+  p8-l42  [59 472 300 481]  {NimbusRomNo9L-Regu 10}We experimented with several functional forms for the
+  p8-l43  [49 484 123 493]  {NimbusRomNo9L-Regu 10}compute frontiers.
+  p8-l44  [312 52 563 61]  {NimbusRomNo9L-Regu 10}this worry we also tried evaluating every agent directly against
+  p8-l45  [312 64 411 73]  {NimbusRomNo9L-Regu 10}a single top-rated agent.
+  p8-l46  [322 77 563 86]  {NimbusRomNo9L-Regu 10}This ‘top-agent’ evaluation has no transitivity issues, but
+  p8-l47  [312 89 563 98]  {NimbusRomNo9L-Regu 10}does require matchups between agents of vastly different skill
+  p8-l48  [312 101 563 110]  {NimbusRomNo9L-Regu 10}levels. The 2,000 Elo difference between random and perfect
+  p8-l49  [312 113 563 122]  {NimbusRomNo9L-Regu 10}play on a{CMR10 10} 9{CMSY10 10 i} ×{CMR10 10} 9{NimbusRomNo9L-Regu 10} board (Fig. 5) implies that the random agent
+  p8-l50  [312 125 563 134]  {NimbusRomNo9L-Regu 10}will win 1 in 1m games against the perfect agent. This means
+  p8-l51  [312 137 406 146]  {NimbusRomNo9L-Regu 10}we would need to play
+  p8-l52  [420 137 563 146]  {NimbusRomNo9L-Regu 10}10m games to properly resolve the
+  p8-l53  [312 149 424 158]  {NimbusRomNo9L-Regu 10}rating of the random agent.
+  p8-l54  [322 162 563 171]  {NimbusRomNo9L-Regu 10}While this is more than we could afford across the 2,800
+  p8-l55  [312 174 564 183]  {NimbusRomNo9L-Regu 10}agents in our stable, we decided to play a limited number of
+  p8-l56  [312 186 563 195]  {NimbusRomNo9L-Regu 10}games - 64k - between each agent and a top-rated agent. We
+  p8-l57  [312 198 563 207]  {NimbusRomNo9L-Regu 10}found that the frontiers derived using this setup were noisier
+  p8-l58  [312 210 563 219]  {NimbusRomNo9L-Regu 10}than the ones generated by playing every agent against every
+  p8-l59  [312 222 563 231]  {NimbusRomNo9L-Regu 10}other, but that the pattern was similar in form and fit. The
+  p8-l60  [312 234 563 243]  {NimbusRomNo9L-Regu 10}frontiers from this evaluation method can be seen in Fig. 10,
+  p8-l61  [312 246 487 255]  {NimbusRomNo9L-Regu 10}and give the fitted parameters in Table IV.
+  p8-l62  [322 259 563 268]  {NimbusRomNo9L-Regu 10}In all, we are convinced that the compute frontiers observed
+  p8-l63  [312 271 436 280]  {NimbusRomNo9L-Regu 10}are not due to non-transitivity.
+  p8-l64  [322 285 563 294]  {NimbusRomNo9L-Regu 10}Linear models were our first choice, but the notably non-
+  p8-l65  [312 297 563 306]  {NimbusRomNo9L-Regu 10}linear behaviour at the top and bottom of each curve damaged
+  p8-l66  [312 309 563 318]  {NimbusRomNo9L-Regu 10}the estimates of the slope of each frontier and the compute
+  p8-l67  [312 321 414 330]  {NimbusRomNo9L-Regu 10}required for perfect play.
+  p8-l68  [322 335 563 344]  {NimbusRomNo9L-Regu 10}Sigmoid models meanwhile were much better fits, and their
+  p8-l69  [312 347 563 355]  {NimbusRomNo9L-Regu 10}smoothness is arguably a better fit for the phenomena in
+  p8-l70  [312 358 563 367]  {NimbusRomNo9L-Regu 10}question. However, that same smoothness makes interpreting
+  p8-l71  [312 370 434 379]  {NimbusRomNo9L-Regu 10}their parameters much harder.
+  p8-l72  [322 384 563 393]  {NimbusRomNo9L-Regu 10}The change-point model used in the main text is as good of a
+  p8-l73  [312 396 563 405]  {NimbusRomNo9L-Regu 10}fit (in terms of MSE) as the sigmoid model, but its parameters
+  p8-l74  [312 408 427 417]  {NimbusRomNo9L-Regu 10}are much easier to interpret.
+  p8-l75  [312 438 362 447]  {NimbusRomNo9L-ReguItal 10 i}D. Software
+  p8-l76  [322 458 563 467]  {NimbusRomNo9L-Regu 10}This work depended principally on the libraries pytorch
+  p8-l77  [312 470 563 479]  {NimbusRomNo9L-Regu 10}[44], geotorch [45], numpy [46], scipy [47], pandas [48],
+  p8-l78  [312 482 506 491]  {NimbusRomNo9L-Regu 10}ipython [49], matplotlib [50] and plotnine [51].
+  p8-d1  [49 51 300 204]  drawing
+  p8-d2  [85 51 300 183]  drawing
+  p8-d3  [148 51 149 183]  drawing
+  p8-d4  [147 182 149 187]  drawing
+  p8-d5  [219 51 220 183]  drawing
+  p8-d6  [218 182 220 187]  drawing
+  p8-d7  [290 51 291 183]  drawing
+  p8-d8  [289 182 291 187]  drawing
+  p8-d9  [126 51 126 183]  drawing
+  p8-d10  [125 182 127 186]  drawing
+  p8-d11  [133 51 133 183]  drawing
+  p8-d12  [132 182 134 186]  drawing
+  p8-d13  [137 51 137 183]  drawing
+  p8-d14  [136 182 138 186]  drawing
+  p8-d15  [140 51 140 183]  drawing
+  p8-d16  [139 182 141 186]  drawing
+  p8-d17  [142 51 143 183]  drawing
+  p8-d18  [142 182 143 186]  drawing
+  p8-d19  [144 51 144 183]  drawing
+  p8-d20  [144 182 145 186]  drawing
+  p8-d21  [145 51 146 183]  drawing
+  p8-d22  [145 182 146 186]  drawing
+  p8-d23  [147 51 147 183]  drawing
+  p8-d24  [146 182 148 186]  drawing
+  p8-d25  [197 51 197 183]  drawing
+  p8-d26  [196 182 197 186]  drawing
+  p8-d27  [204 51 204 183]  drawing
+  p8-d28  [203 182 205 186]  drawing
+  p8-d29  [208 51 208 183]  drawing
+  p8-d30  [207 182 209 186]  drawing
+  p8-d31  [211 51 211 183]  drawing
+  p8-d32  [210 182 212 186]  drawing
+  p8-d33  [213 51 214 183]  drawing
+  p8-d34  [213 182 214 186]  drawing
+  p8-d35  [215 51 215 183]  drawing
+  p8-d36  [214 182 216 186]  drawing
+  p8-d37  [216 51 217 183]  drawing
+  p8-d38  [216 182 217 186]  drawing
+  p8-d39  [218 51 218 183]  drawing
+  p8-d40  [217 182 219 186]  drawing
+  p8-d41  [268 51 268 183]  drawing
+  p8-d42  [267 182 268 186]  drawing
+  p8-d43  [275 51 275 183]  drawing
+  p8-d44  [274 182 276 186]  drawing
+  p8-d45  [279 51 279 183]  drawing
+  p8-d46  [278 182 280 186]  drawing
+  p8-d47  [282 51 282 183]  drawing
+  p8-d48  [281 182 283 186]  drawing
+  p8-d49  [284 51 285 183]  drawing
+  p8-d50  [284 182 285 186]  drawing
+  p8-d51  [286 51 286 183]  drawing
+  p8-d52  [285 182 287 186]  drawing
+  p8-d53  [287 51 288 183]  drawing
+  p8-d54  [287 182 288 186]  drawing
+  p8-d55  [289 51 289 183]  drawing
+  p8-d56  [288 182 290 186]  drawing
+  p8-d57  [85 161 300 162]  drawing
+  p8-d58  [81 161 86 163]  drawing
+  p8-d59  [57 162 61 162]  drawing
+  p8-d60  [85 135 300 136]  drawing
+  p8-d61  [81 135 86 136]  drawing
+  p8-d62  [57 136 61 136]  drawing
+  p8-d63  [85 109 300 110]  drawing
+  p8-d64  [81 108 86 110]  drawing
+  p8-d65  [57 109 61 110]  drawing
+  p8-d66  [85 83 300 83]  drawing
+  p8-d67  [81 82 86 84]  drawing
+  p8-d68  [61 83 66 84]  drawing
+  p8-d69  [85 57 300 57]  drawing
+  p8-d70  [81 56 86 58]  drawing
+  p8-d71  [85 174 300 175]  drawing
+  p8-d72  [83 174 86 175]  drawing
+  p8-d73  [85 148 300 149]  drawing
+  p8-d74  [83 148 86 149]  drawing
+  p8-d75  [85 122 300 123]  drawing
+  p8-d76  [83 122 86 123]  drawing
+  p8-d77  [85 96 300 96]  drawing
+  p8-d78  [83 96 86 97]  drawing
+  p8-d79  [85 70 300 70]  drawing
+  p8-d80  [83 69 86 71]  drawing
+  p8-d81  [100 55 173 70]  drawing
+  p8-d82  [124 56 197 85]  drawing
+  p8-d83  [147 49 208 100]  drawing
+  p8-d84  [147 54 235 127]  drawing
+  p8-d85  [147 56 268 178]  drawing
+  p8-d86  [147 56 279 178]  drawing
+  p8-d87  [171 55 291 178]  drawing
+  p8-d88  [101 56 172 67]  drawing
+  p8-d89  [124 56 196 84]  drawing
+  p8-d90  [148 56 207 101]  drawing
+  p8-d91  [148 56 234 119]  drawing
+  p8-d92  [148 56 267 136]  drawing
+  p8-d93  [148 56 278 153]  drawing
+  p8-d94  [172 56 291 171]  drawing
+  p8-d95  [85 50 86 183]  drawing
+  p8-d96  [299 50 301 183]  drawing
+  p8-d97  [85 182 301 183]  drawing
+  p8-d98  [85 50 301 51]  drawing
+  p8-d99  [104 275 245 276]  drawing
+  p8-d100  [104 289 245 290]  drawing
+  p8-d101  [104 312 245 314]  drawing
+  
+  '''
+# ---
 # name: test_golden_file[arxiv2024-arsiwalla-qualia-meaning]
   '''
   arxiv2024-arsiwalla-qualia-meaning.pdf  sha256 5358bf0352ec8aa9

@@ -9,7 +9,8 @@
 # Words are the printed characters up to white space, punctuation included.
 #
 # How the readings were set: where the paper prints the same word elsewhere, joined or
-# hyphenated, its own spelling decides (374 of 495); the other 121 were read by hand. The
+# hyphenated, its own spelling decides (374 of the first 495); the other 121, and the 35 of
+# the Jones paper (#1697), were read by hand. The
 # [[miss]] tables list where `line-end-hyphens` reads differently today and why; the test
 # checks that each miss still reads as `rule_gives`, so a better rule shows up as a diff here.
 
@@ -343,6 +344,48 @@ hyphens = [
 ]
 
 [[paper]]
+name = "arxiv2021-jones-scaling-laws"
+# Joined in the URL on page 6 ("national-research-cloud-joint-letter"); "nonlinear" as the
+# title of reference [12] prints it; "-" / "varied" is a spaced dash at a line end (#1697).
+hyphens = [
+    ["expen-", "sive", "join"],
+    ["consider-", "ation.", "join"],
+    ["ad-", "justed", "join"],
+    ["test-", "time", "keep"],
+    ["exclu-", "sively", "join"],
+    ["multi-", "agent", "keep"],
+    ["net-", "work", "join"],
+    ["implementa-", "tion", "join"],
+    ["-", "varied", "none"],
+    ["pow-", "ers", "join"],
+    ["FLOPS-", "seconds.", "keep"],
+    ["eval-", "uation,", "join"],
+    ["top-", "ranking", "keep"],
+    ["in-", "house", "keep"],
+    ["(Ap-", "pendix", "join"],
+    ["interpre-", "tation", "join"],
+    ["com-", "plexity.", "join"],
+    ["test-", "time", "keep"],
+    ["Lanc-", "tot,", "join"],
+    ["consid-", "erations", "join"],
+    ["research-", "cloud-joint-letter.", "keep"],
+    ["con-", "structive", "join"],
+    ["pre-", "dictability", "join"],
+    ["Con-", "ference", "join"],
+    ["ver-", "sion", "join"],
+    ["Avail-", "able:", "join"],
+    ["opti-", "mization,”", "join"],
+    ["high-", "performance", "keep"],
+    ["http://papers.neurips.cc/paper/9015-pytorch-an-imperative-style-high-", "performance-deep-learning-library.pdf.", "keep"],
+    ["10.1038/s41586-", "020-2649-2.", "keep"],
+    ["https://doi.org/10.1038/s41586-020-", "2649-2.", "keep"],
+    ["open-", "source", "keep"],
+    ["con-", "volutional", "join"],
+    ["reinforce-", "ment", "join"],
+    ["non-", "linear", "join"],
+]
+
+[[paper]]
 name = "arxiv2024-arsiwalla-qualia-meaning"
 hyphens = [
     ["philoso-", "phy", "join"],
@@ -580,3 +623,24 @@ before = "passed-"
 after = "through"
 rule_gives = "join"
 why = "a compound the paper prints only here; TeX's American patterns allow no break in 'passedthrough' after 'passed', but the paper has only 5 joins its spelling settles, too few for their veto (#1888)"
+
+[[miss]]
+paper = "arxiv2021-jones-scaling-laws"
+before = "in-"
+after = "house"
+rule_gives = "join"
+why = "a compound the paper prints only here; TeX's American patterns allow a break in 'inhouse' after 'in', so their veto (#1870) does not keep it"
+
+[[miss]]
+paper = "arxiv2021-jones-scaling-laws"
+before = "research-"
+after = "cloud-joint-letter."
+rule_gives = "join"
+why = "a URL broken at two line ends: 'national-' ends the line before, so 'research-' looks like a word of its own; TeX's American patterns allow a break in 'researchcloud' after 'research', so their veto (#1870) does not keep it"
+
+[[miss]]
+paper = "arxiv2021-jones-scaling-laws"
+before = "high-"
+after = "performance"
+rule_gives = "join"
+why = "a compound the paper prints only here and, split at the same place, in the URL below it; TeX's American patterns allow a break in 'highperformance' after 'high', so their veto (#1870) does not keep it"
