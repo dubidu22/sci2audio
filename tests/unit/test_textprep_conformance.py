@@ -366,30 +366,52 @@ def test_a_step_cleaning_inside_placeholders_keeps_the_contract(step: TextStep) 
 READ_AS_PROSE_STEPS = ("links", "citations", "statistics", "numbers", "units", "abbreviations")
 
 
-def test_the_steps_reading_notice_off_tables_and_figures_keep_the_contract_on_the_corpus() -> None:
+# the paper whose tables and figures these steps edit most with the notice off: 75 edits on
+# 6 Dec 2026, of 155 in the 13 papers
+MOST_EDITED_INSIDE, EDITS_INSIDE_AT_LEAST = NOWAK, 60
+
+
+@pytest.mark.parametrize("path", sorted(PAPERS.glob("*.pdf")), ids=lambda path: path.stem)
+def test_the_steps_reading_notice_off_tables_and_figures_keep_the_contract_on_the_corpus(
+    path: Path,
+) -> None:
     """Every corpus paper, also with every category off (so "Tables and figures" too): the
     edits inside tables and figures change nothing more on their own output (D-710), and
-    nothing else breaks (#487, D-726). The check is not empty: with the notice off these
-    steps edit inside tables and figures (79 edits in 5 papers when written); with it on,
-    never. One test, so the papers are read once."""
-    paths = sorted(PAPERS.glob("*.pdf"))
-    papers = [build_document(extract_pdf(path)) for path in paths]
+    nothing else breaks (#487, D-726). With the notice on, no edit falls inside a table or
+    figure. One case per paper, so each paper is read once and each case is held to the
+    test's own time ceiling (#1945). The check is not empty: on one named paper these steps
+    edit inside tables and figures with the notice off."""
+    paper = build_document(extract_pdf(path))
     steps = [step for step in BUILT_IN_STEPS if step.id in READ_AS_PROSE_STEPS]
     assert len(steps) == len(READ_AS_PROSE_STEPS)
     for step in steps:
-        check_text_step(step, papers)
+        check_text_step(step, [paper])
     inside = {}
     for switched_off in (frozenset({Category.TABLES_AND_FIGURES}), frozenset()):
         inside[switched_off] = [
             edit
-            for paper in papers
             for step in steps
             if step.handles(paper.language)
             for edit in step.find(paper, StepContext(paper.language, switched_off=switched_off))
             if paper.blocks[edit.span.block].kind in (BlockKind.TABLE, BlockKind.FIGURE)
         ]
-    assert len(inside[frozenset({Category.TABLES_AND_FIGURES})]) >= 50
+    if path == MOST_EDITED_INSIDE:
+        assert len(inside[frozenset({Category.TABLES_AND_FIGURES})]) >= EDITS_INSIDE_AT_LEAST
     assert inside[frozenset()] == []
+
+
+def test_the_steps_reading_notice_off_tables_and_figures_are_checked_on_every_corpus_paper() -> (
+    None
+):
+    test = test_the_steps_reading_notice_off_tables_and_figures_keep_the_contract_on_the_corpus
+    cases = [
+        value
+        for mark in getattr(test, "pytestmark", [])
+        if mark.name == "parametrize"
+        for value in mark.args[1]
+    ]
+    assert sorted(cases) == sorted(PAPERS.glob("*.pdf"))
+    assert MOST_EDITED_INSIDE in cases  # else the check that is not empty would never run
 
 
 def test_the_corpus_paper_has_edits_inside_its_placeholders() -> None:
