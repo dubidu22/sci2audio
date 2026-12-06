@@ -1713,6 +1713,58 @@ expected = [
 ]
 
 [[case]]
+id = "superscript-citations-gate-shut-by-a-bracket-number-the-list-leaves-with"
+audit = 0
+issue = 1907
+goal = "With the default settings the bracket citations ('[5]' as an aside, '[2]' read as 'reference 2') still shut the gate on a first run, so the superscripts are read as printed; the list goes with them, so a second run over the script has no numbered list and reads them the same (ruled 6 Dec 2026, #1907)."
+blocks = [
+    { kind = "paragraph", text = "Noise disturbs sleep.¹ It lowers mood.² It raises the rate³ as shown [5]." },
+    { kind = "paragraph", text = "This extends [2]." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Doe, J. A second study. J. Examples 2, 1–9 (2020)." },
+    { kind = "paragraph", text = "3. Doe, J. A third study. J. Examples 3, 1–9 (2020)." },
+    { kind = "paragraph", text = "4. Doe, J. A fourth study. J. Examples 4, 1–9 (2020)." },
+    { kind = "paragraph", text = "5. Doe, J. A fifth study. J. Examples 5, 1–9 (2020)." },
+    { kind = "paragraph", text = "6. Doe, J. A sixth study. J. Examples 6, 1–9 (2020)." },
+]
+sections = [{ title = "References", level = 1, start = 2, end = 9 }]
+expected = [
+    "Noise disturbs sleep.¹ It lowers mood.² It raises the rate³ as shown.",
+    "This extends reference 2.",
+]
+
+[[case]]
+id = "superscript-citations-gate-not-shut-by-a-bracket-number-with-the-list-kept"
+audit = 0
+issue = 1907
+goal = "With the reference list kept, a bracket citation is gone from the script after a first run (an aside removed, a needed one read as 'reference 2'), so it is no evidence for the gate: the superscripts that stand in three places and name half of the six entries go on both runs (ruled 6 Dec 2026, #1907, D-577)."
+switched_off = ["references"]
+blocks = [
+    { kind = "paragraph", text = "Noise disturbs sleep.¹ It lowers mood.² It raises the rate³ as shown [5]." },
+    { kind = "paragraph", text = "This extends [2]." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Doe, J. A second study. J. Examples 2, 1–9 (2020)." },
+    { kind = "paragraph", text = "3. Doe, J. A third study. J. Examples 3, 1–9 (2020)." },
+    { kind = "paragraph", text = "4. Doe, J. A fourth study. J. Examples 4, 1–9 (2020)." },
+    { kind = "paragraph", text = "5. Doe, J. A fifth study. J. Examples 5, 1–9 (2020)." },
+    { kind = "paragraph", text = "6. Doe, J. A sixth study. J. Examples 6, 1–9 (2020)." },
+]
+sections = [{ title = "References", level = 1, start = 2, end = 9 }]
+expected = [
+    "Noise disturbs sleep. It lowers mood. It raises the rate as shown.",
+    "This extends reference 2.",
+    "References",
+    "1. Doe, J. A first study. J. Examples 1, 1 to 9 (2020).",
+    "2. Doe, J. A second study. J. Examples 2, 1 to 9 (2020).",
+    "3. Doe, J. A third study. J. Examples 3, 1 to 9 (2020).",
+    "4. Doe, J. A fourth study. J. Examples 4, 1 to 9 (2020).",
+    "5. Doe, J. A fifth study. J. Examples 5, 1 to 9 (2020).",
+    "6. Doe, J. A sixth study. J. Examples 6, 1 to 9 (2020).",
+]
+
+[[case]]
 id = "author-year-single"
 audit = 0
 issue = 66
@@ -8148,4 +8200,70 @@ expected = [
     "Section 2 point 0 5 0 m",
     "It weighs 2 point 1 0 kilograms.",
     "Figure 2 kg",
+]
+
+[[case]]
+id = "statistics-ci-after-a-percentage-past-a-removed-citation"
+audit = 0
+issue = 1423
+goal = "'CI' after a percentage reads 'confidence interval' also across a citation the citations step removes, as a second run reads it (D-577, ruling of 5 Dec 2026, #1423): '95% (Smith, 2019) CI was wide.' reads '95% confidence interval was wide.' on both runs (was '95% CI' on the first run). The expansion leaves no space before the sentence's punctuation: '50% CI.' reads '50% confidence interval.' (was 'confidence interval .'). A bracket that stays between them ('95% (n = 30) CI') and 'CI' after no percentage are read as before, and so is a CI bracket after a removed citation."
+blocks = [
+    { kind = "paragraph", text = "The 95% (Smith, 2019) CI was wide." },
+    { kind = "paragraph", text = "We report the 50% (Smith, 2019) CI." },
+    { kind = "paragraph", text = "The 95% (Smith & Lee, 2019; Jones, 2020) CIs were wide." },
+    { kind = "paragraph", text = "The 95% CI was wide." },
+    { kind = "paragraph", text = "We report the 50% CI." },
+    { kind = "paragraph", text = "We report the 50%CI." },
+    { kind = "paragraph", text = "Was it the 90% CI? It was the 95% CIs!" },
+    { kind = "paragraph", text = "The 95% (Smith, 2019) CI [1, 3] was wide." },
+    { kind = "paragraph", text = "The 95% (n = 30) CI was wide." },
+    { kind = "paragraph", text = "The CI was wide (Smith, 2019)." },
+]
+expected = [
+    "The 95% confidence interval was wide.",
+    "We report the 50% confidence interval.",
+    "The 95% confidence intervals were wide.",
+    "The 95% confidence interval was wide.",
+    "We report the 50% confidence interval.",
+    "We report the 50% confidence interval.",
+    "Was it the 90% confidence interval? It was the 95% confidence intervals!",
+    "The 95% confidence interval 1 to 3 was wide.",
+    "The 95% (n equals 30) CI was wide.",
+    "The CI was wide.",
+]
+
+[[case]]
+id = "arrow-before-a-doubled-accent-is-read"
+audit = 0
+issue = 1913
+goal = "An accent left over from a doubled pair does not stop an arrow or an equals sign from being read: 'A⇒¨¨A' reads 'A implies ¨Ä' on both runs, as 'A⇒¨Ä' already does; the first run joins one accent to its letter, which a second run then sees after the sign (ruled at triage on 5 Dec 2026, #1913, D-577)."
+blocks = [
+    { kind = "paragraph", text = "So A⇒¨¨A holds." },
+    { kind = "paragraph", text = "So A⇒¨Ä holds." },
+    { kind = "paragraph", text = "Then A=¨¨A here." },
+]
+expected = [
+    "So A implies ¨Ä holds.",
+    "So A implies ¨Ä holds.",
+    "Then A equals ¨Ä here.",
+]
+
+[[case]]
+id = "citations-full-stop-after-a-removed-citation-at-a-bracket-start-goes"
+audit = 0
+issue = 1913
+goal = "A full stop that follows a removed citation goes with it inside a bracket, as at the block's start: the script is '( (RNNGs))', with no lone ' .', and '(RNNGs)' is kept; an author-year citation leaves none either. A citation followed by a word is read as before (ruled at triage on 5 Dec 2026, #1913)."
+blocks = [
+    { kind = "paragraph", text = "[12]. ( Smith (2019); [12]. (RNNGs; Dyer et al., 2016))" },
+    { kind = "paragraph", text = "It holds ( [12]. as shown)." },
+    { kind = "paragraph", text = "It holds ( (Smith, 2019). as shown)." },
+    { kind = "paragraph", text = "It holds ( [12], as shown)." },
+    { kind = "paragraph", text = "It holds ( [12] shows it)." },
+]
+expected = [
+    "( (RNNGs))",
+    "It holds ( as shown).",
+    "It holds ( as shown).",
+    "It holds ( as shown).",
+    "It holds (reference 12 shows it).",
 ]

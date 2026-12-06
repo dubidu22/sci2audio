@@ -1000,6 +1000,13 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
 @example(("x = [12] and [2–6, 16, 17].", ["[12]", "[2–6, 16, 17]"]))
 @example(("x ∈ [12], or [5-12; 14].", ["[12]", "[5-12; 14]"]))
 @example(("[12]. = [12]; [12].", ["[12]"] * 3))  # #1429: ";" joins such a run too
+# #1913: the full stop after a removed citation at a bracket's start goes with it
+@example(
+    (
+        "[12]. ( Smith (2019); [12]. (RNNGs; Dyer et al., 2016))",
+        ["[12]", "Smith (2019)", "[12]", "(RNNGs; Dyer et al., 2016)"],
+    )
+)
 def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) -> None:
     text, placed = case
     document = make_document([(BlockKind.PARAGRAPH, text)])

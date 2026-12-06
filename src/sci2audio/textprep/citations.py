@@ -44,7 +44,8 @@ A superscript number, list or range ("before.¹²", a raised "1,3" or "12–15")
 entries of the document's numbered reference list, matches no footnote and stands glued
 where a footnote mark could stand goes too, in a document whose superscripts stand in three
 places or more and name at least half of the list's entries, and whose running text cites
-none of them as "[N]" (#100, Nature style; #1506); `footnotes.superscript_citations` finds
+none of them as "[N]" (#100, Nature style; #1506; with the reference list kept, a "[N]" is
+no such evidence, #1907); `footnotes.superscript_citations` finds
 them, so that every inline step reads the text without them, as a second run does. Anything
 else raised, an exponent or a mass number, is read as before.
 
@@ -917,7 +918,9 @@ class _Rules:
         joins = rf"[,;]|&|\b{words.and_word}\b"
         # what a removal at a bracket's start may stand after, and what it then leaves hanging
         self.lead_before = re.compile(rf"\(\s*(?:(?:{leads})\s*)*\Z", re.IGNORECASE)
-        self.hung_ahead = re.compile(rf"\s*(?:{joins})(?=\s*[^\s)\]])", re.IGNORECASE)
+        # ... a full stop after it too, as at the block's start: "( [12]. (RNNGs))" is
+        # "( (RNNGs))" (#1913); an ellipsis or a decimal point stays
+        self.hung_ahead = re.compile(rf"\s*(?:{joins}|\.(?=\s))(?=\s*[^\s)\]])", re.IGNORECASE)
         # ... and one between two removals, which hangs before the text after the second
         self.hung_between = re.compile(rf"\s*(?:{joins})\s*", re.IGNORECASE)
         # a separator before a removal at a bracket's end

@@ -119,6 +119,8 @@ READ_THROUGH_TODAY = {
         "reads": [*MARKS, "dropped accents", CLEAN_UP],
         "set derivation": ["hidden runs"],
         "set abbreviations": [*MARKS, CLEAN_UP],
+        # "CI" after a percentage past a removed citation (#1423)
+        "set citations": [*MARKS, "dropped accents", "citation guess", CLEAN_UP],
         "view of links": ["links"],
         "rules": [f"links ({ANYWAY})"],
     },
