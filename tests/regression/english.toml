@@ -7983,3 +7983,35 @@ expected = [
     "It holds A implies & B here.",
     "The arrow ⇒ and B here.",
 ]
+
+[[case]]
+id = "citations-a-bracket-run-after-a-sign-a-step-reads-or-after-a-semicolon-reads-as-printed"
+audit = 0
+issue = 1429
+goal = "'≈', '×' and '≠' are signs as '=' and '≤' are, and so is the word a step reads one with after a single letter ('x approximately', 'x times'), so the run after them reads as printed on both runs; ';' joins a kept run as ',' does. A number before 'times' is a factor ('In 4× [2]', #1329) and 'times' after a word is prose, so their citations are read as before. '[2x]' is a factor, never a citation. A lower-case 'table' is prose (TP-03), and a join with nothing after it makes no nest (#1429)."
+blocks = [
+    { kind = "paragraph", text = "x ≈ [1], [2] and [3] hold." },
+    { kind = "paragraph", text = "x × [1], [2] and [3] hold." },
+    { kind = "paragraph", text = "x ≠ [1], [2] and [3] hold." },
+    { kind = "paragraph", text = "Table [1]; [2] and [3] show it." },
+    { kind = "paragraph", text = "x = [1]; [2] and [3] hold." },
+    { kind = "paragraph", text = "see [2x]." },
+    { kind = "paragraph", text = "See table [1], [2] and [3]." },
+    { kind = "paragraph", text = "It holds ((Smith, 2019) and) here." },
+    { kind = "paragraph", text = "In 4× [2] it is." },
+    { kind = "paragraph", text = "The retention times [12] differ." },
+    { kind = "paragraph", text = "It is approximately [12] here." },
+]
+expected = [
+    "x approximately [1], [2] and [3] hold.",
+    "x times [1], [2] and [3] hold.",
+    "x not equal to [1], [2] and [3] hold.",
+    "Table [1]; [2] and [3] show it.",
+    "x equals [1]; [2] and [3] hold.",
+    "see [2 times].",
+    "See table.",
+    "It holds (Smith and) here.",
+    "In 4 times it is.",
+    "The retention times differ.",
+    "It is approximately here.",
+]
