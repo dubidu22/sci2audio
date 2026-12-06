@@ -8231,3 +8231,39 @@ expected = [
     "The 95% (n equals 30) CI was wide.",
     "The CI was wide.",
 ]
+
+[[case]]
+id = "arrow-before-a-doubled-accent-is-read"
+audit = 0
+issue = 1913
+goal = "An accent left over from a doubled pair does not stop an arrow or an equals sign from being read: 'A⇒¨¨A' reads 'A implies ¨Ä' on both runs, as 'A⇒¨Ä' already does; the first run joins one accent to its letter, which a second run then sees after the sign (ruled at triage on 5 Dec 2026, #1913, D-577)."
+blocks = [
+    { kind = "paragraph", text = "So A⇒¨¨A holds." },
+    { kind = "paragraph", text = "So A⇒¨Ä holds." },
+    { kind = "paragraph", text = "Then A=¨¨A here." },
+]
+expected = [
+    "So A implies ¨Ä holds.",
+    "So A implies ¨Ä holds.",
+    "Then A equals ¨Ä here.",
+]
+
+[[case]]
+id = "citations-full-stop-after-a-removed-citation-at-a-bracket-start-goes"
+audit = 0
+issue = 1913
+goal = "A full stop that follows a removed citation goes with it inside a bracket, as at the block's start: the script is '( (RNNGs))', with no lone ' .', and '(RNNGs)' is kept; an author-year citation leaves none either. A citation followed by a word is read as before (ruled at triage on 5 Dec 2026, #1913)."
+blocks = [
+    { kind = "paragraph", text = "[12]. ( Smith (2019); [12]. (RNNGs; Dyer et al., 2016))" },
+    { kind = "paragraph", text = "It holds ( [12]. as shown)." },
+    { kind = "paragraph", text = "It holds ( (Smith, 2019). as shown)." },
+    { kind = "paragraph", text = "It holds ( [12], as shown)." },
+    { kind = "paragraph", text = "It holds ( [12] shows it)." },
+]
+expected = [
+    "( (RNNGs))",
+    "It holds ( as shown).",
+    "It holds ( as shown).",
+    "It holds ( as shown).",
+    "It holds (reference 12 shows it).",
+]

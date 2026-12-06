@@ -521,9 +521,15 @@ def test_a_sign_after_a_dropped_accent_reads_the_same_twice(text: str, language:
         "never stray, so it finds another neighbour on a second run"
     ),
 )
-@pytest.mark.parametrize("text", ["\u00b4\u00b8cf.-MIT", "x =\u00a8\u00b4s", "\u00b4[2]\u00b8cf."])
+@pytest.mark.parametrize("text", ["\u00b4\u00b8cf.-MIT", "\u00b4[2]\u00b8cf."])
 def test_an_accent_before_an_accent_and_a_letter_reads_the_same_twice(text: str):
     first, second = _two_runs(text, "en")
+    assert first == second
+
+
+def test_a_sign_before_an_accent_before_an_accent_and_a_letter_reads_the_same_twice():
+    # #1913: the accents before a letter are an operand, so "=" is read on the first run too
+    first, second = _two_runs("x =\u00a8\u00b4s", "en")
     assert first == second
 
 
