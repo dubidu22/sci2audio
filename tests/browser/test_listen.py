@@ -15,11 +15,12 @@ import json
 import re
 from typing import Any, Literal
 
+import pytest
 from long_book import long_book
 from playwright.sync_api import Page, Route, expect
 from test_player import built_m4b, choose_speed, chunk_id, highlighted, make_audiobook, paused
 
-from conftest import Live, check_axe, tab_key
+from conftest import Live, check_axe, tab_key, trace_without_dom_snapshots
 from sci2audio.core.export import to_data
 from sci2audio.output.readalong import to_json
 
@@ -525,7 +526,7 @@ def test_every_button_waits_for_the_script(signed_in: Page, live: Live) -> None:
 
 
 def test_a_book_of_a_thousand_pages_moves_one_sentence_at_a_time(
-    signed_in: Page, live: Live
+    signed_in: Page, live: Live, pytestconfig: pytest.Config
 ) -> None:
     """#392: a sentence step touches the old and the new sentence only, whatever the book's
     length (no timing: the count of changed elements)."""
@@ -545,6 +546,7 @@ def test_a_book_of_a_thousand_pages_moves_one_sentence_at_a_time(
     record["duration"] = readalong.duration
     record["chunks"] = {**record["chunks"], "total": len(readalong.chunks), "skipped": 0}
     (work / "audio.json").write_text(json.dumps(record), encoding="utf-8")
+    trace_without_dom_snapshots(page, pytestconfig)
     page.goto(f"{live.url}/documents/{document}/listen", timeout=120_000)
     expect(page.locator("#text .s")).to_have_count(len(readalong.chunks), timeout=60_000)
     page.wait_for_function("() => document.getElementById('audio').readyState >= 1")

@@ -230,6 +230,18 @@ def signed_in(page: Page, live: Live) -> Iterator[Page]:
     assert live.outside == [], "the page tried to reach something outside the server"
 
 
+def trace_without_dom_snapshots(page: Page, config: pytest.Config) -> None:
+    """A trace (`--tracing`, as the isolation runs record) goes on from here with its
+    screenshots but without a DOM snapshot per action (#1999): the page's own thread copies
+    the whole page for each, about 3 s on an M-series Mac for the thousand-page book and
+    over 7 s on a GitHub runner, and a click waits for two of them inside its 15 s. What
+    was traced before this call is dropped."""
+    if config.getoption("--tracing") == "off":
+        return
+    page.context.tracing.stop()
+    page.context.tracing.start(screenshots=True, snapshots=False, sources=True)
+
+
 # --- accessibility (D-257) ----------------------------------------------------------------
 
 AXE = Axe()
