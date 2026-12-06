@@ -21,7 +21,7 @@ An aside author-year bracket goes without a trace; a narrative citation keeps it
 | `der Kohorten (2019 vs. 2020) folgt` | "(2019 versus 2020)", both read as years | handled: abbreviations |
 | `das Budget (12.000 Euro im Jahr 2018) deckte` | kept: "12 000 Euro im Jahr 2018" | handled: citations |
 | `Hier (Okafor 2019) ergänzt (Lindqvist 2018), und` | "Hier ergänzt Okafor Lindqvist, und" or similar; reads "Hier ergänzt, und" today: no ruling yet whether such a citation keeps its names | open: #1426 |
-| `eine Aufzählung wie (Brandt 2017) und (Hagedorn 2018) darf` | "eine Aufzählung wie Brandt und Hagedorn darf"; reads "wie Brandt und darf" today | open: #1392 |
+| `eine Aufzählung wie (Brandt 2017) und (Hagedorn 2018) darf` | "eine Aufzählung wie Brandt und Hagedorn darf" | handled: citations |
 | `Das gilt sowohl (Brandt 2017) als auch (Hagedorn 2018) für Großstädte` | "Das gilt für Großstädte" (reads "Das gilt sowohl als auch für Großstädte" today) | open: #1401 |
 | `ein Lesealter 3 > [Müller 2019] 2 kommt` | "3 größer als 2", the square-bracket citation gone; it stays as printed today | open: #1307 |
 | `Die Methode von Müller (2020, S. 12) wird` | "Die Methode von Müller wird" | handled: citations |

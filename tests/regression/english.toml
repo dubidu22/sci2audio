@@ -3118,7 +3118,7 @@ expected = [
 id = "citations-a-numeric-bracket-glued-after-a-removed-citation"
 audit = 0
 issue = 338
-goal = "A numeric citation glued after a removed citation or link bracket is judged where the removal stood, after its space, as the spaced form is, on both runs (D-605)."
+goal = "A numeric citation glued after a removed citation or link bracket is judged where the removal stood, after its space, as the spaced form is, on both runs (D-605); where that makes it the sentence's own, after 'and', the run it makes with the citation before it is read whole (#1392)."
 blocks = [
     { kind = "paragraph", text = "As said by Lee (Smith, 2019)[12] it holds." },
     { kind = "paragraph", text = "It holds and (Smith, 2019)[12] more." },
@@ -3126,7 +3126,7 @@ blocks = [
 ]
 expected = [
     "As said by Lee it holds.",
-    "It holds and reference 12 more.",
+    "It holds and Smith, reference 12 more.",
     "Text more.",
 ]
 
@@ -8474,4 +8474,44 @@ expected = [
     "See Figures 2 to 5 metres per second here.",
     "See Figure 2 to 5 s here.",
     "See Section 3 to 2.5 seconds here.",
+]
+
+[[case]]
+id = "citations-brackets-joined-by-and-or-side-by-side-are-one-run"
+audit = 0
+issue = 1392
+goal = "Citation brackets joined by 'and', '&', ',' or ';', or standing side by side with only a space or nothing between them, are one run whatever their kind, a run of author-year brackets alone too, and the whole run decides together: if any bracket of it is the sentence's own the whole run is read, the joins as printed and a space or nothing read as a comma; otherwise it goes whole as an aside, so no join word is left behind (ruling of 5 Dec 2026, #1392; #1396 point 4). Unchanged: single brackets and the numeric and mixed runs that already read well ('Between [12] and (Smith, 2019) it lies.')."
+blocks = [
+    { kind = "paragraph", text = "See (Smith, 2019) and (Jones, 2020)." },
+    { kind = "paragraph", text = "It holds (Smith, 2019) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds [1] and (Smith, 2019)[12] here." },
+    { kind = "paragraph", text = "Noise (Smith, 2019) [12] and (Lee, 2020) here." },
+    { kind = "paragraph", text = "( [53] and (Smith, 2019) discuss it)." },
+    { kind = "paragraph", text = "See (Smith, 2019) & (Jones, 2020)." },
+    { kind = "paragraph", text = "It lies between (Smith, 2019) and (Lee, 2020)." },
+    { kind = "paragraph", text = "(Smith, 2019) and (Lee, 2020) show it." },
+    { kind = "paragraph", text = "See (Smith, 2019), (Lee, 2020) and (Kim, 2021)." },
+    { kind = "paragraph", text = "It holds (Smith, 2019), (Lee, 2020) here." },
+    { kind = "paragraph", text = "See (Smith, 2019) [12]." },
+    { kind = "paragraph", text = "See (Smith, 2019)[12]." },
+    { kind = "paragraph", text = "Between [12] and (Smith, 2019) it lies." },
+    { kind = "paragraph", text = "See (Smith, 2019)." },
+    { kind = "paragraph", text = "It holds (Smith, 2019) here." },
+]
+expected = [
+    "See Smith and Jones.",
+    "It holds here.",
+    "It holds here.",
+    "Noise here.",
+    "(reference 53 and Smith discuss it).",
+    "See Smith & Jones.",
+    "It lies between Smith and Lee.",
+    "Smith and Lee show it.",
+    "See Smith, Lee and Kim.",
+    "It holds here.",
+    "See Smith, reference 12.",
+    "See Smith, reference 12.",
+    "Between reference 12 and Smith it lies.",
+    "See Smith.",
+    "It holds here.",
 ]

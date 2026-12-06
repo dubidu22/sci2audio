@@ -17,7 +17,7 @@ An aside author-year bracket goes without a trace; a narrative citation keeps it
 | `its pages (Okafor et al., 2019b, pp. 12–14).` | "its pages." | handled: citations |
 | `(Okafor et al., 2019) note that` | "Okafor et al. note that" (the bracket is the subject) | handled: citations |
 | `A nested citation ((Okafor, 2019) Brandt, 2020) is` | "A nested citation is" | handled: citations |
-| `a pair such as (Haverkamp, 2017) and (Lindqvist, 2018) may stand` | "a pair such as Haverkamp and Lindqvist may stand" (reads "Haverkamp and may stand" today) | open: #1392 |
+| `a pair such as (Haverkamp, 2017) and (Lindqvist, 2018) may stand` | "a pair such as Haverkamp and Lindqvist may stand" | handled: citations |
 | `as in Feldmann (1988/2019, 214/209), whose` | "as in Feldmann, whose", or the edition years and pages read as such; today the bracket stays as printed | open: #1414 |
 | `two waves (Summer 2019) and (Winter 2020), and` | kept: a season is no citation | handled: citations |
 | `the Olympics (2016) is cited` | kept: "the Olympics (2016)", an event's year is no author's | handled: citations |

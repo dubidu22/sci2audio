@@ -272,16 +272,17 @@ def test_the_citation_guess_asks_only_for_links_and_never_for_the_units_step() -
             [(19, 33), (44, 51)],
         ),
         ("Es wiegt 5 kg (Müller u. a., 2019) z.B.(Müller, 2019)00X.", [], [(13, 34), (39, 53)]),
-        # read without the accents the Unicode step drops or joins, put back over them
+        # read without the accents the Unicode step drops or joins, put back over them; an
+        # aside run of citations is one span, its "and" in it (#1392)
         (
             "By Garc´ıa (´Marasovic, 2019) and (Lee´, 2020) here.",
-            [(10, 29), (33, 46)],
+            [(10, 46)],
             [(10, 29), (33, 46)],
         ),
         (
             "See https://x.org/a´ (Smith, 2019) [1, 2] now.",
-            [(21, 35), (35, 41)],
-            [(20, 34), (34, 41)],
+            [(21, 42)],
+            [(20, 41)],
         ),
     ],
 )
