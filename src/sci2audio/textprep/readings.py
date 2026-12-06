@@ -614,6 +614,15 @@ _ROWS: dict[str, Row] = {
         sets={
             "derivation": (Read(Unread.HIDDEN_RUNS),),
             "abbreviations": (*_MARKS, _CLEAN_UP),
+            # "CI" after a percentage is judged past a citation the citations step removes,
+            # as a second run sees it (#1423); only the step's edits do, since its readings,
+            # which the citation guess asks, may not ask the guess back
+            "citations": (
+                *_MARKS,
+                Read(Unread.DROPPED_ACCENTS),
+                Read(Unread.CITATION_GUESS),
+                _CLEAN_UP,
+            ),
         },
         # a reading cut by a hidden run is set aside whole where a link takes a piece (#567)
         views={"links": Read(Unread.LINKS)},

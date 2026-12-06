@@ -37,5 +37,5 @@ The notation of a German results section is read as German words (TP-11, #130): 
 | `setzten wir 1 − β = ,80 an` | "1 minus Beta gleich 0 Komma 8 0"; today the whole run reaches the voice as printed: the spaced "−" is not read, nor "=" before a leading comma | new |
 | `mit \|d\| ≥ 0,3 empfehlen` | "Betrag von d größer oder gleich 0 Komma 3"; today the bars reach the voice as printed | new |
 | `Der Bayes-Faktor BF₁₀ = 0,4 sprach` | "B F eins null gleich 0 Komma 4"; today the subscript digits reach the voice as printed | new |
-| `ein Intervall mit 90% (Brandt, 2018) KI.` | "mit 90% Konfidenzintervall." on both runs; today run 1 "90% KI.", run 2 "90% Konfidenzintervall ." | open: #1423 |
+| `ein Intervall mit 90% (Brandt, 2018) KI.` | "mit 90% Konfidenzintervall." on both runs; today run 1 "90% KI.", run 2 "90% Konfidenzintervall ." | open: #1983 |
 | `betrug R²adj = ,85.` | "R Quadrat adjustiert gleich 0 Komma 8 5"; today "R²adj = ,85" as printed | new |

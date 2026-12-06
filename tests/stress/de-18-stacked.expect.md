@@ -14,7 +14,7 @@ Where a citation, a sign, a unit, an abbreviation, a statistic, a date and a lin
 | `Die Effektstärke d = 0,5 [7] passt` | "d gleich 0 Komma 5 passt" | handled: citations |
 | `das 95-%-KI [1,2; 3,4] [8] ist schmal` | "das 95-Prozent-Konfidenzintervall 1 Komma 2 bis 3 Komma 4 ist schmal", the citation gone | handled: statistics |
 | `ebenso wie 90 % KI¹ [1,1; 2,9] für` | "90 Prozent Konfidenzintervall 1 Komma 1 bis 2 Komma 9"; today the mark hides the KI and it stays "KI¹ [1 Komma 1; 2 Komma 9]" | open: #341 |
-| `fand Lindqvist (2021) mit 50 % (Okafor 2019) KI.` | "mit 50 Prozent Konfidenzintervall." (as "mit 50 % KI." reads); today "50 Prozent KI." on both runs: the removed citation hides "KI" from the statistics step. The English "CI" shape reads only on a second run (#1423) | new |
+| `fand Lindqvist (2021) mit 50 % (Okafor 2019) KI.` | "mit 50 Prozent Konfidenzintervall." (as "mit 50 % KI." reads); today "50 Prozent KI." on both runs: the removed citation hides "KI" from the statistics step. The English "CI" shape read only on a second run (#1423) | open: #1983 |
 | `Die Werte (M = 4,2; SD = 1,1) [9] stiegen im Winter um 12 %.` | "(M gleich 4 Komma 2; SD gleich 1 Komma 1) stiegen im Winter um 12 Prozent." | handled: statistics |
 | `lief vom 3. [5] bis 5. Mai 2021` | "vom dritten bis fünften Mai 2021" on both runs; today run 1 "vom 3. Quelle 5 bis fünften Mai", run 2 "vom dritten Quelle 5 bis fünften Mai": the citation is read as needed and the ordinal only on a second run | new |
 | `erneut vom 3.–5. Mai [6] 2022` | "vom 3.–5. Mai 2022", the citation gone; a lone day before the dash stays as printed (D-562) | handled: numbers |
