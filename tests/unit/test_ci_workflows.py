@@ -9,10 +9,12 @@ import ast
 import fnmatch
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import textwrap
 import tomllib
 from pathlib import Path
 
@@ -1632,3 +1634,67 @@ def test_dependabot_bumps_every_codeql_step_in_one_pr() -> None:
     assert not fnmatch.fnmatchcase("actions/checkout", patterns[1])
     uv = block(dependabot, "  - package-ecosystem: uv")
     assert code_of(block(uv, "    groups:")) == "dev-tools:\ndependency-type: development"
+
+
+def quarantine_script(workflow: str) -> str:
+    """The script of the lint job's quarantine step, as bash receives it."""
+    text = (WORKFLOWS / workflow).read_text(encoding="utf-8")
+    step = block(
+        block(text, "  lint:"), "      - name: Quarantined tests (listed in the job summary)"
+    )
+    lines = step.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.strip() == "run: |")
+    return textwrap.dedent("\n".join(lines[start + 1 :])) + "\n"
+
+
+def run_quarantine_step(tmp_path: Path, workflow: str, output: str, code: int) -> tuple[int, str]:
+    """The step under `bash -e` (the runner's default shell: no pipefail), with a `uv` that
+    prints `output` and exits with `code` in place of the collection."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (tmp_path / "output.txt").write_text(output, encoding="utf-8")
+    fake = bin_dir / "uv"
+    fake.write_text(f'#!/bin/sh\ncat "{tmp_path / "output.txt"}"\nexit {code}\n', encoding="utf-8")
+    fake.chmod(0o755)
+    summary = tmp_path / "summary.md"
+    bash = shutil.which("bash")
+    assert bash is not None
+    done = subprocess.run(
+        [bash, "-e", "-c", quarantine_script(workflow)],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "GITHUB_STEP_SUMMARY": str(summary),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return done.returncode, summary.read_text(encoding="utf-8")
+
+
+LISTED = "  #42 a reason: tests/unit/test_x.py::test_y"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the step runs on Linux; needs a POSIX sh")
+@pytest.mark.parametrize("workflow", ["ci.yml", "gate.yml"])
+@pytest.mark.parametrize(
+    ("output", "code", "listed"),
+    [
+        (f"1 quarantined test(s):\n{LISTED}\n\n1 test collected\n", 0, LISTED),
+        ("no tests collected\n", 5, "none"),
+        ("error: unrecognized arguments: --browser\n", 4, "collection failed (exit 4)"),
+        ("ERROR tests/unit/test_x.py\n1 error\n", 2, "collection failed (exit 2)"),
+    ],
+    ids=["listed", "nothing-collected", "usage-error", "collection-error"],
+)
+def test_the_quarantine_summary_says_when_the_collection_failed(
+    tmp_path: Path, workflow: str, output: str, code: int, listed: str
+) -> None:
+    """#1289: without pipefail pytest's exit status was lost, so a collection that failed
+    read "none", which the release checklist takes for "nothing quarantined". Exit 5 is
+    pytest's "nothing collected", the real "none"; the step never fails the lint job."""
+    returncode, summary = run_quarantine_step(tmp_path, workflow, output, code)
+    assert returncode == 0
+    assert summary.split("```\n")[1] == listed + "\n", summary
