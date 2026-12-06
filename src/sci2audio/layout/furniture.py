@@ -416,8 +416,16 @@ class _Page:
         return found
 
     def _is_page_number(self, line: TextLine) -> bool:
-        """Alone on its row, a number, not large, and no graphic beside it (an axis tick)."""
+        """Alone on its row, a number, not large, no graphic beside it (an axis tick), and no
+        line of text reaching down or up beside it: an integral's limit under its sign at the
+        foot of the text is alone on its row, but inside the text (#1699)."""
         box, settings = boxed(line), self.settings
+        if any(
+            other is not line and boxed(other).y0 < box.y1 and box.y0 < boxed(other).y1
+            for other in self.lines
+            if other.id not in self.stamps  # a side stamp may reach down the margin
+        ):
+            return False
         reach = settings.graphic_clear * self.size
         near = any(
             g.x0 - reach < box.x1

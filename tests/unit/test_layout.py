@@ -126,6 +126,117 @@ def test_wide_title_and_figure_cut_the_page_into_bands() -> None:
     assert kinds.index(BlockKind.FIGURE) == 2  # after the title and the paragraph above it
 
 
+# Text wrapped around a figure (#1699)
+
+WRAP_EDGE, STRIP = 378.0, 386.0  # where the text beside the figure ends, where its strip starts
+
+
+def wrap_figure(
+    beside: list[TextLine], top: float, *, left: bool = False
+) -> tuple[list[TextLine], Drawing]:
+    """A plot standing at the right edge of the text from `top`, as on Qiu p10 (#1699), its
+    labels on it and its caption under it in its strip, the label printed in three pieces
+    (justified, "Figure 4: Performance"); with `left`, the strip moved to the text's left
+    edge and the `beside` lines to its right. They wrap beside it, eight points of white
+    from its strip."""
+    shift = LEFT - STRIP if left else 0.0
+
+    def at(text: str, x0: float, y: float, x1: float, size: float = 10.0) -> TextLine:
+        return line(text, x0 + shift, y, x1 + shift, size=size)
+
+    plot = Drawing("plot", Box(STRIP + shift, top + 2, RIGHT + shift, top + 88))
+    labels = [
+        at("16", STRIP + 9, top + 5, STRIP + 15, size=5),
+        at("AmIGO", 480, top + 10, 500, size=5),
+        at("SOBA", 480, top + 18, 496, size=5),
+        at("0", STRIP + 9, top + 70, STRIP + 13, size=5),
+        at("0 50 100 150 200", STRIP + 15, top + 76, RIGHT - 4, size=5),
+        at("Iteration", 440, top + 82, 463, size=5),
+    ]
+    caption = [
+        at("Figure", STRIP, top + 96, STRIP + 27),
+        at("4:", STRIP + 37, top + 96, STRIP + 45),
+        at("Performance", STRIP + 64, top + 96, RIGHT),
+        at("among different algorithms", STRIP, top + 107, RIGHT),
+        at("on Task 3.", STRIP, top + 118, STRIP + 41),
+    ]
+    if left:
+        move = RIGHT - WRAP_EDGE
+        boxes = [li.box or Box(0, 0, 0, 0) for li in beside]
+        beside = [
+            line(li.text, b.x0 + move, b.y0, b.x1 + move)
+            for li, b in zip(beside, boxes, strict=True)
+        ]
+    return [*beside, *labels, *caption], plot
+
+
+def beside_rows(name: str, top: float, count: int, last_short: bool = True) -> list[TextLine]:
+    rows = column(name, LEFT, WRAP_EDGE, top, count)
+    return [*rows[:-1], short(rows[-1])] if last_short else rows
+
+
+def test_text_that_wraps_beside_a_figure_is_read_as_running_text() -> None:
+    """#1699 (Qiu p10): two paragraphs wrap beside a plot at the right edge of the text, the
+    second running on under its caption. They are read as running text after the text
+    above them, the plot's labels go into its block, and its caption is its three lines in
+    its strip and nothing else; the figure and its caption follow the text beside them."""
+    above = column("above-", LEFT, RIGHT, 60, 6)
+    above[-1] = short(above[-1])
+    first = beside_rows("first-", 160, 8)
+    second = beside_rows("second-", 276, 4)
+    after = column("after-", LEFT, RIGHT, 340, 4)
+    after[-1] = short(after[-1])
+    wrap, plot = wrap_figure([*first, *second], 160)
+    doc = build_document(content([*above, *wrap, *after], drawings=(plot,)))
+    blocks = [(b.kind, b.text) for b in doc.blocks]
+    joined = ["\n".join(li.text for li in group) for group in (above, first, second, after)]
+    caption = "Figure 4: Performance\namong different algorithms\non Task 3."
+    assert [text for kind, text in blocks if kind is BlockKind.PARAGRAPH] == joined
+    assert [text for kind, text in blocks if kind is BlockKind.CAPTION] == [caption]
+    kinds = [kind for kind, _ in blocks]
+    assert kinds == [BlockKind.PARAGRAPH] * 3 + [BlockKind.FIGURE, BlockKind.CAPTION] + [
+        BlockKind.PARAGRAPH
+    ]
+    assert "AmIGO" in doc.blocks[3].text
+    assert columns_of(doc) == [1]
+
+
+def test_a_paragraph_that_wraps_beside_a_figure_goes_on_under_it() -> None:
+    """#1699: a paragraph wraps beside the plot and its caption and goes on across the page
+    under them: it is one paragraph, the figure and its caption after it."""
+    above = column("above-", LEFT, RIGHT, 60, 6)
+    above[-1] = short(above[-1])
+    beside = beside_rows("beside-", 160, 10, last_short=False)  # down to y 296
+    under = column("under-", LEFT, RIGHT, 300, 4)
+    under[-1] = short(under[-1])
+    wrap, plot = wrap_figure(beside, 160)
+    doc = build_document(content([*above, *wrap, *under], drawings=(plot,)))
+    kinds = [b.kind for b in doc.blocks]
+    assert kinds == [BlockKind.PARAGRAPH] * 2 + [BlockKind.FIGURE, BlockKind.CAPTION]
+    assert doc.blocks[1].text == "\n".join(li.text for li in [*beside, *under])
+    assert doc.blocks[3].text == "Figure 4: Performance\namong different algorithms\non Task 3."
+
+
+def test_text_that_wraps_beside_a_figure_at_the_left_edge_is_read_as_running_text() -> None:
+    """#1699: the same with the plot at the text's left edge and the text beside it on its
+    right."""
+    above = column("above-", LEFT, RIGHT, 60, 6)
+    above[-1] = short(above[-1])
+    first = beside_rows("first-", 160, 10, last_short=False)  # down to y 296
+    wrap, plot = wrap_figure(first, 160, left=True)
+    after = column("after-", LEFT, RIGHT, 300, 4)
+    after[-1] = short(after[-1])
+    doc = build_document(content([*above, *wrap, *after], drawings=(plot,)))
+    paragraphs = [b.text for b in doc.blocks if b.kind is BlockKind.PARAGRAPH]
+    assert paragraphs == [
+        "\n".join(li.text for li in above),
+        "\n".join(li.text for li in [*first, *after]),
+    ]
+    assert [b.text for b in doc.blocks if b.kind is BlockKind.CAPTION] == [
+        "Figure 4: Performance\namong different algorithms\non Task 3."
+    ]
+
+
 def test_a_centred_line_over_the_gutter_does_not_join_the_columns() -> None:
     authors = [line("Ann Author", 260, 60, 340), line("Some University", 250, 74, 350)]
     left, right = two_columns("body", 110, 20)
@@ -1078,6 +1189,21 @@ def test_a_word_alone_at_the_foot_is_not_a_page_number_but_a_numeral_is() -> Non
     doc = build_document(content([*body, *words], [*body_copy(body), numeral]))
     assert texts(doc, BlockKind.FURNITURE) == ["xii"]
     assert doc.page_labels == ("", "xii")
+
+
+def test_a_lone_number_beside_a_line_of_text_in_the_bottom_band_is_no_page_number() -> None:
+    """#1699 (Qiu p18): an integral's lower limit "0", set under its sign at the foot of the
+    text, is alone on its row, but the formula's line reaches down beside it: it is inside
+    the text, no page number. The number under the text still is one."""
+    body = column("text-", LEFT, RIGHT, 100, 43)  # down to y 698
+    formula = line("q = ∫1", 240, 706, 280, height=24)  # down to y 730, in the bottom band
+    rest = line("f(x) dx.", 282, 713, 340)
+    limit = line("0", 266, 726, 270, size=7)  # under the sign, its top above the sign's foot
+    number = line("18", 295, 770, 305)
+    doc = build_document(content([*body, formula, rest, limit, number]))
+    assert texts(doc, BlockKind.FURNITURE) == ["18"]
+    assert doc.page_labels == ("18",)
+    assert "0" in texts(doc)
 
 
 def test_figure_labels_are_not_furniture() -> None:

@@ -8,9 +8,9 @@ import itertools
 
 from hypothesis import given
 from hypothesis import strategies as st
-from test_layout import LEFT, RIGHT, content
+from test_layout import LEFT, RIGHT, column, content, line
 
-from sci2audio.core import BlockKind, Box, Document, TextLine, TextRun
+from sci2audio.core import BlockKind, Box, Document, Drawing, TextLine, TextRun
 from sci2audio.layout import build_document
 
 PITCH = 14.0
@@ -329,3 +329,54 @@ def test_any_label_with_punctuation_opens_a_caption(found: tuple[str, str | None
     row, label = found
     doc = build(row)
     assert captions(doc) == ([(label, row)] if label else [])
+
+
+# Captions side by side in narrow strips (#1699)
+
+
+def strips_page(body: bool = True) -> tuple[list[TextLine], tuple[Drawing, ...]]:
+    """Three plots side by side across the top of the page, as on Qiu p9 (#1699), each over
+    its own caption in a strip as wide as it, seven points of white between the strips; the
+    middle caption starts a line lower (its plot has subfigure labels over it). Then a
+    paragraph of running text across the page, unless not `body`."""
+    strips = ((LEFT, 210.0), (217.0, 379.0), (386.0, RIGHT))
+    plots = tuple(Drawing(f"plot{k}", Box(x0, 40, x1, 120)) for k, (x0, x1) in enumerate(strips))
+    (a0, a1), (b0, b1), (c0, c1) = strips
+    lines = [
+        line("(a) SGD", b0 + 20, 124, b0 + 50, size=9),
+        line("(b) SciPy", b1 - 60, 124, b1 - 25, size=9),
+        line("Figure 1: Performance", a0, 130, a1 - 2),
+        line("among different algo-", a0, 141, a1),
+        line("rithms on Task 1.", a0, 152, a0 + 69),
+        line("Figure 2: Performance of the method under dif-", b0, 146, b1),
+        line("ferent approximation errors on Task 1 (I is", b0, 157, b1 - 2),
+        line("the largest).", b0, 168, b0 + 47),
+        line("Figure 3: Performance", c0, 130, c1 - 2),
+        line("of the method under dif-", c0, 141, c1),
+        line("ferent solvers on", c0, 152, c1 - 1),
+        line("Task 1.", c0, 163, c0 + 28),
+    ]
+    if body:
+        text = column("Running text, line ", LEFT, RIGHT, 200, 12)
+        lines += [*text[:-1], line(text[-1].text, LEFT, 354, HALF)]
+    return lines, plots
+
+
+def test_captions_side_by_side_in_narrow_strips_are_read_one_after_another() -> None:
+    """#1699: each "Figure N:" opens a caption of its own, and a caption is its label's
+    lines in its strip and nothing else: neither its neighbours' lines nor the running text
+    under the figures. The strips are read left to right."""
+    lines, plots = strips_page()
+    doc = build_document(content(lines, drawings=plots))
+    assert captions(doc) == [
+        ("Figure 1", "Figure 1: Performance\namong different algo-\nrithms on Task 1."),
+        (
+            "Figure 2",
+            "Figure 2: Performance of the method under dif-\n"
+            "ferent approximation errors on Task 1 (I is\nthe largest).",
+        ),
+        ("Figure 3", "Figure 3: Performance\nof the method under dif-\nferent solvers on\nTask 1."),
+    ]
+    paragraphs = [b.text for b in doc.blocks if b.kind is BlockKind.PARAGRAPH]
+    assert paragraphs[-1].startswith("Running text, line 0")
+    assert paragraphs[-1].endswith("Running text, line 11")
