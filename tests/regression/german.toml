@@ -6609,3 +6609,30 @@ expected = [
     "Müller oder Lee wird zitiert.",
     "siehe [2 mal].",
 ]
+
+[[case]]
+id = "de-a-hyphen-after-a-thousands-number-is-a-range"
+audit = 0
+issue = 1934
+goal = "Ein Bindestrich zwischen einer Tausenderzahl und einer Zahl ist ein Bereich und liest auf beiden Läufen 'bis', auch wenn die zweite Zahl nicht größer ist: '1.234-1234' liest '1 234 bis 1234', wie '1.234–1.300' und '2.000-3.000 Menschen'; früher ließ ein erster Lauf '1 234-1234' stehen und ein zweiter las '234-1234' als Bereich. '1234-1234' ohne Tausenderpunkt bleibt wie gedruckt (#1934)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "1.234-1234" },
+    { kind = "paragraph", text = "Es waren 1.234-1234." },
+    { kind = "paragraph", text = "Es waren 1.300-1250." },
+    { kind = "paragraph", text = "(1.234-1.100)" },
+    { kind = "paragraph", text = "Es gab 1.500-1400 Fälle." },
+    { kind = "paragraph", text = "Es waren 1.234–1.300." },
+    { kind = "paragraph", text = "Es waren 2.000-3.000 Menschen." },
+    { kind = "paragraph", text = "1234-1234" },
+]
+expected = [
+    "1 234 bis 1234",
+    "Es waren 1 234 bis 1234.",
+    "Es waren 1 300 bis 1250.",
+    "(1 234 bis 1 100)",
+    "Es gab 1500 bis 1400 Fälle.",
+    "Es waren 1 234 bis 1300.",
+    "Es waren 2000 bis 3000 Menschen.",
+    "12 hundert 34-1234",
+]
