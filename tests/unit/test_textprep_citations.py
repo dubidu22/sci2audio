@@ -931,11 +931,11 @@ def sentences(draw: st.DrawFn) -> tuple[str, list[str]]:
 
 
 YEAR_OR_NUMBER = re.compile(r"\((?:[^()]*\b(?:2019|2016|2022|2020)\b[^()]*)\)|\[\d[\d,;–\s-]*\]")
-# a bracket after a maths sign or "CI" is an interval, and so is one joined on by ",", "and" or
-# "or" to a bracket after a maths sign (#1812); after "CI" a joined bracket is read or goes
-# (#151), so one left there is still flagged
+# a bracket after a maths sign or "CI" is an interval, and so is one joined on by ",", ";" (#1429),
+# "and" or "or" to a bracket after a maths sign (#1812); after "CI" a joined bracket is read or
+# goes (#151), so one left there is still flagged
 INTERVAL_BEFORE = re.compile(
-    r"(?:[=∈]\s*(?:\[\d[\d,;–\s-]*\]\s*(?:,\s*(?:(?:and|or)\s+)?|(?:and|or)\s+))*|CI\s*)\Z"
+    r"(?:[=∈]\s*(?:\[\d[\d,;–\s-]*\]\s*(?:,\s*(?:(?:and|or)\s+)?|;\s*|(?:and|or)\s+))*|CI\s*)\Z"
 )
 
 
@@ -999,6 +999,7 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
 @example(("[12]. = [12], [12].", ["[12]"] * 3))
 @example(("x = [12] and [2–6, 16, 17].", ["[12]", "[2–6, 16, 17]"]))
 @example(("x ∈ [12], or [5-12; 14].", ["[12]", "[5-12; 14]"]))
+@example(("[12]. = [12]; [12].", ["[12]"] * 3))  # #1429: ";" joins such a run too
 def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) -> None:
     text, placed = case
     document = make_document([(BlockKind.PARAGRAPH, text)])
@@ -1032,8 +1033,8 @@ def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) ->
         ("= [12], [2–6, 16, 17] and ", True),
         ("CI [12] and ", False),  # read one by one after a statistics word (#151)
         ("CI [12], ", False),
-        ("= [12]; ", False),  # ";" and a full stop join nothing on
-        ("= [12]. ", False),
+        ("= [12]; ", True),  # ";" joins a run kept after a sign as "," does (#1429)
+        ("= [12]. ", False),  # a full stop joins nothing on
         ("= [12] and noise ", False),
         ("noise [12], ", False),
     ],
