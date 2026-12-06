@@ -230,6 +230,7 @@ _INTERVAL = re.compile(
     r"\s*(?:[=:]\s*)?(?P<open>[\[(]\s*)(?P<a>" + _SIGNED + r")(?P<sep>\s*[,;]\s*)"
     r"(?P<b>" + _SIGNED + r")(?P<close>\s*[\])])"
 )
+_SENTENCE_STOP = re.compile(r"[.!?](?!\d)")
 _JOIN = re.compile(r"\s*(?:,\s*)?(?:and|or)(?=[\s\[(])|\s*,")  # "[1, 3] and [2, 4]"
 
 
@@ -257,9 +258,10 @@ class StatisticsStep(TextStep):
                 continue
             index = view.index
             said = _abbreviations_read(view, context.language)
+            cis = _cis_after_a_percentage(view, context.language)
             for pieces in view.pieces(
-                lambda read, index=index, said=said: to_edits(
-                    index, find(read, abbreviations=said), self.id
+                lambda read, index=index, said=said, cis=cis: to_edits(
+                    index, find(read, abbreviations=said, after_percent=cis), self.id
                 )
             ):
                 # the runner settles each piece alone: one set aside beside a link would
@@ -290,6 +292,29 @@ def _abbreviations_read(view: BlockView, language: str) -> tuple[Reading, ...] |
         if start is not None and last is not None:
             placed.append(Reading(start, last + 1, reading.words, reading.category))
     return tuple(placed)
+
+
+def _cis_after_a_percentage(view: BlockView, language: str) -> frozenset[int] | None:
+    """Where an English "CI" stands after a percentage in the text this step reads, judged
+    without the citations the citations step removes, as a second run reads it ("95% (Smith,
+    2019) CI" is "95% CI" then, #1423). None where no citation goes, so the rules judge the
+    text itself."""
+    if _is_german(language):
+        return None
+    cited = view.through("citations")
+    if cited.read == view.read:
+        return None
+    at = {printed: position for position, printed in enumerate(view.kept)}
+    kept = cited.kept
+    plain = fold(cited.read)
+    found = set()
+    for match in _CI.finditer(plain):
+        start = match.start()
+        if _AFTER_PERCENT.search(plain, max(0, start - WINDOW), start):
+            position = at.get(kept[start])
+            if position is not None:
+                found.add(position)
+    return frozenset(found)
 
 
 def _language_of(language: str) -> str:
@@ -335,16 +360,19 @@ def _found(
     derivation: bool = False,
     abbreviations: tuple[Reading, ...] | None = None,
     links: bool = True,
+    after_percent: frozenset[int] | None = None,
 ) -> list[Candidate]:
     """The step's edits for one block's text; with `derivation`, in a document that names a
     derivation (`names_derivation`), and with `abbreviations`, the abbreviations read in the
     text where they are not those found in it (`_abbreviations_read`); without `links`, in a
     job that keeps its links, no sign is judged past a link after its white space
-    (`_seen_after_sign`). Readings asked of the step (`find_readings`) know no document and
-    read every arrow as one of logic."""
+    (`_seen_after_sign`); with `after_percent`, where an English "CI" stands after a
+    percentage once the citations go (`_cis_after_a_percentage`). Readings asked of the step
+    (`find_readings`) know no document, read every arrow as one of logic and judge "CI" in
+    the text as printed."""
     if _is_german(language):
         return _german(text, DERIVES_DE if derivation else None, abbreviations, links)
-    return _english(text, DERIVES if derivation else None, abbreviations, links)
+    return _english(text, DERIVES if derivation else None, abbreviations, links, after_percent)
 
 
 def _german(
@@ -378,6 +406,7 @@ def _english(
     derives: Mapping[str, str] | None = None,
     abbreviations: tuple[Reading, ...] | None = None,
     links: bool = True,
+    after_percent: frozenset[int] | None = None,
 ) -> list[Candidate]:
     """The statistics edits for one block's text, without overlap, in text order."""
     plain = fold(text)
@@ -385,7 +414,7 @@ def _english(
         [
             *_degrees_of_freedom(text, plain),
             *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
-            *_confidence_intervals(text, plain),
+            *_confidence_intervals(text, plain, after_percent),
             *odds_ratios(plain, _ODDS_RATIO_WORDS),
             *_operators(text, plain, derives=derives, abbreviations=abbreviations, links=links),
         ]
@@ -417,9 +446,11 @@ def _degrees_of_freedom(text: str, plain: str) -> list[Candidate]:
     return found
 
 
-def _confidence_intervals(text: str, plain: str) -> list[Candidate]:
+def _confidence_intervals(
+    text: str, plain: str, after_percent: frozenset[int] | None = None
+) -> list[Candidate]:
     found = []
-    for match, intervals in _ci_runs(plain):
+    for match, intervals in _ci_runs(plain, after_percent):
         start, end = match.span()
         words = _CI_WORDS[1] if match["plural"] else _CI_WORDS[0]
         reading = padded(text, start, end, words)  # "95%CI[1, 3]": not "95%confidence"
@@ -427,20 +458,28 @@ def _confidence_intervals(text: str, plain: str) -> list[Candidate]:
             # "<CI=": no space after the sign, which would have it read on a second run but
             # not on the first, where a letter follows it (#253)
             reading = reading.lstrip()
+        if _SENTENCE_STOP.match(plain, end):
+            reading = reading.rstrip()  # "50% CI." is no "confidence interval ." (#1423)
         found.append(Candidate(start, end, reading, f'"{text[start:end]}" read as "{words}"'))
         for interval in intervals:
             found += _interval(text, plain, interval)
     return found
 
 
-def _ci_runs(plain: str) -> Iterator[tuple[re.Match[str], list[re.Match[str]]]]:
+def _ci_runs(
+    plain: str, after_percent: frozenset[int] | None = None
+) -> Iterator[tuple[re.Match[str], list[re.Match[str]]]]:
     """Each "CI" read as words, with the intervals read after it: the bracketed pair right
     after it, then each pair joined on by "and", "or" or a comma ("CIs [1, 3] and [2, 4]",
-    #151, D-450), at most `MAX_JOINED_INTERVALS` in all."""
+    #151, D-450), at most `MAX_JOINED_INTERVALS` in all. `after_percent`, where given, says
+    which "CI" stands after a percentage; otherwise the text before it does."""
     for match in _CI.finditer(plain):
         start, end = match.span()
-        after_percent = bool(_AFTER_PERCENT.search(plain, max(0, start - WINDOW), start))
-        if not after_percent and not BEFORE_CI_THING.match(plain, end):
+        if after_percent is None:
+            percent = bool(_AFTER_PERCENT.search(plain, max(0, start - WINDOW), start))
+        else:
+            percent = start in after_percent
+        if not percent and not BEFORE_CI_THING.match(plain, end):
             continue
         intervals = []
         interval = _INTERVAL.match(plain, end)

@@ -22,7 +22,7 @@ The notation of a results section is read as words: operators, degrees of freedo
 | `(CIs [1.2, 3.4] and [0.8, 2.6])` | "confidence intervals 1.2 to 3.4 and 0.8 to 2.6" | handled: statistics |
 | `a negative slope, β = −0.21, SE = 0.07` | "beta equals minus 0.21", the Greek letter left to the voice | handled: statistics |
 | `90% CI [−0.30, −0.06]` | "90% confidence interval minus 0 point 3 0 to minus 0.06" (trailing zero kept, D-184) | handled: statistics |
-| `with a wider 90% (Okafor & Lindqvist, 2021) CI.` | "with a wider 90% confidence interval." on both runs; today run 1 "90% CI.", run 2 "90% confidence interval ." | open: #1423 |
+| `with a wider 90% (Okafor & Lindqvist, 2021) CI.` | "with a wider 90% confidence interval." on both runs | handled: statistics |
 | `Brandt (2020) found r = .32` | "Brandt found r equals .32" | handled: citations |
 | `r(48) = .29 in a replication` | "r of 48 equals .29" | handled: statistics |
 | `was 0.3 ± 0.1 points` | "0.3 plus or minus 0.1 points" | handled: statistics |

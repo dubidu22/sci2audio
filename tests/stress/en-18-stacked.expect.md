@@ -14,7 +14,7 @@ Where a citation, a sign, a unit, an abbreviation, a statistic and a link meet i
 | `d = 0.5 [7], matches` | "d equals 0.5, matches" | handled: citations |
 | `95% CI [1.2, 3.4] [8] is narrow` | "95% confidence interval 1.2 to 3.4 is narrow", the citation gone | handled: statistics |
 | `as is 90% CI¹ [1.1, 2.9] for the outdoor takes` | "90% confidence interval 1.1 to 2.9"; today the mark hides the CI and it stays "CI¹ [1.1, 2.9]" | open: #341 |
-| `with 50% (Okafor, 2019) CI.` | the same on both runs; today run 1 "50% CI.", run 2 "50% confidence interval ." | open: #1423 |
+| `with 50% (Okafor, 2019) CI.` | "with 50% confidence interval." on both runs, the citation gone | handled: statistics |
 | `See S. [12] 2021 for the original setup` | "See S. 2021", the same on both runs | handled: citations |
 | `Fig. 3 (2019) for the room plan` | "Figure 3 (2019)", a bare year after a label kept | handled: abbreviations |
 | `the review in [12] A. Brandt's notes` | the same on both runs ("reference 12, A. Brandt's notes"); today run 2 reads "reference 12 amperes." | open: #405 |
