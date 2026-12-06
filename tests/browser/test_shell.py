@@ -5,7 +5,11 @@ reduced motion, and axe on every page with dark chosen in Settings as well as by
 
 from __future__ import annotations
 
+import asyncio
+from typing import Any
+
 import pytest
+from fastapi.staticfiles import StaticFiles
 from playwright.sync_api import Page, expect
 from test_flow import open_paper
 
@@ -109,6 +113,48 @@ def test_the_bundled_fonts_load(signed_in: Page, live: Live) -> None:
     # Chromium and Firefox write the name in quotes, WebKit without them
     assert family.split(",")[0].strip().strip("\"'") == "Atkinson Hyperlegible", family
     # every request stayed on this server: the fence in conftest fails the test otherwise
+
+
+# app.css applies and every web font the page asked for is in. WebKit reports a font still
+# on its way as "error" once its short block period is over (font-display: swap).
+AT_REST = """() => getComputedStyle(document.querySelector('.skip')).position === "absolute"
+    && [...document.fonts].some((f) => f.status === "loaded")
+    && [...document.fonts].every((f) => ["loaded", "unloaded"].includes(f.status))"""
+
+
+def test_every_navigation_returns_with_the_page_at_rest(
+    signed_in: Page, live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1416: WebKit at times asks for the web fonts only after the load event, and a click
+    made while they arrive was lost, in any test. So every navigation in these tests returns
+    once the page is at rest, whatever kind it is: the signed-in page, a goto, a reload,
+    back, forward, a link followed. The fonts come late here, so a page that returned early
+    still waits for them; in Chromium and Firefox the load event waits for them anyway."""
+    page = signed_in
+    assert page.evaluate(AT_REST), "signed in"
+    serve = StaticFiles.get_response
+
+    async def late_fonts(self: StaticFiles, path: str, scope: Any) -> Any:
+        if path.startswith("fonts/"):
+            await asyncio.sleep(0.3)
+        return await serve(self, path, scope)
+
+    monkeypatch.setattr(StaticFiles, "get_response", late_fonts)
+    # WebKit leaves the fonts until after the load event in about one navigation of six
+    for _ in range(3):
+        page.goto(live.url + "/settings")
+        assert page.evaluate(AT_REST), "goto"
+        page.goto(live.url + "/voice")
+        assert page.evaluate(AT_REST), "goto"
+        page.reload()
+        assert page.evaluate(AT_REST), "reload"
+        page.go_back()
+        assert page.evaluate(AT_REST), "back"
+        page.go_forward()
+        assert page.evaluate(AT_REST), "forward"
+        page.locator("#nav-captures").click()
+        page.wait_for_url(live.url + "/captures")
+        assert page.evaluate(AT_REST), "a link followed"
 
 
 def test_no_highlighter_on_controls_navigation_or_chips(signed_in: Page, live: Live) -> None:

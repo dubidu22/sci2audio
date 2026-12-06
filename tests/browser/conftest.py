@@ -16,12 +16,13 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import os
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -275,7 +276,10 @@ def at_rest(page: Page) -> None:
     its text uses are in. A page still moves while they arrive, and in WebKit and Firefox a
     click in that moment did nothing: no summary opened, no link followed (nightly-green
     PR 3 traces, #509). Works before the load event too, so also while app.js is held back:
-    `document.fonts.ready` would not do, WebKit settles it only after the load event."""
+    `document.fonts.ready` would not do, WebKit settles it only after the load event.
+    WebKit calls a font still on its way "error" once its short block period is over
+    (`font-display: swap`), so only "loaded" and "unloaded" (never asked for) are at rest
+    (#1416); the bundled fonts never fail, and `test_the_bundled_fonts_load` says so."""
     expect(page.locator(".skip")).to_have_css("position", "absolute")  # app.css applies
     # a layout starts the fonts the page shows
     page.wait_for_function(
@@ -283,9 +287,42 @@ def at_rest(page: Page) -> None:
             document.body.getBoundingClientRect();
             const faces = [...document.fonts];
             return faces.some((f) => f.status === "loaded")
-                && faces.every((f) => f.status !== "loading");
+                && faces.every((f) => f.status === "loaded" || f.status === "unloaded");
         }"""
     )
+
+
+# The navigations of a page that wait for its load event unless told otherwise (#1416)
+NAVIGATIONS = ("goto", "reload", "go_back", "go_forward", "wait_for_url")
+
+
+def resting(navigate: Callable[..., Any]) -> Callable[..., Any]:
+    """`navigate`, returning once the page it led to is `at_rest`. Only after a navigation
+    that waited for the load event (a test that asks for "commit" or "domcontentloaded" acts
+    on purpose before it) and only on a page of the app, which has the skip link: a
+    download or a browser error page has no fonts to wait for."""
+
+    @functools.wraps(navigate)
+    def wrapped(page: Page, *args: Any, **kwargs: Any) -> Any:
+        result = navigate(page, *args, **kwargs)
+        if (
+            kwargs.get("wait_until") in (None, "load", "networkidle")
+            and page.locator(".skip").count()
+        ):
+            at_rest(page)
+        return result
+
+    return wrapped
+
+
+@pytest.fixture(autouse=True)
+def navigations_at_rest(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every navigation in these tests returns once the page is at rest, on every page,
+    the signed-in one and those a test opens itself included: in WebKit a click made while
+    the web fonts still arrived was lost, about once in 16 runs of a shard in tests that
+    never waited for them (#1416). No test needs to call `at_rest` after a navigation."""
+    for name in NAVIGATIONS:
+        monkeypatch.setattr(Page, name, resting(getattr(Page, name)))
 
 
 def settled(page: Page) -> None:
