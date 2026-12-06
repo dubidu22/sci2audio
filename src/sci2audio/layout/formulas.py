@@ -572,6 +572,11 @@ def _split(
     return formulas
 
 
+def _math_set(lines: list[TextLine], fonts: tuple[str, ...]) -> bool:
+    """True if some run of the lines is set in a math font."""
+    return any(run.font.rsplit("+", 1)[-1].startswith(fonts) for line in lines for run in line.runs)
+
+
 def _unnumbered(group: list[TextLine], column: _Column, state: _State) -> bool:
     """True if the run is a display of mathematics: set in mathematics, not only in letters
     set smaller, alone on its rows, further in than the running text above it, and no list
@@ -584,8 +589,9 @@ def _unnumbered(group: list[TextLine], column: _Column, state: _State) -> bool:
         return False
     share = math_letters(group, fonts)
     # a display without a word of prose may set its digits, brackets and bold letters in
-    # the text's roman (Qiu p5's difference of two responses, #1954)
-    if share < settings.math_share and (share == 0 or prose(group, fonts)):
+    # the text's roman (Qiu p5's difference of two responses, #1954), as long as some of it
+    # is set in a math font
+    if share < settings.math_share and (prose(group, fonts) or not _math_set(group, fonts)):
         return False
     if any(_LIST_MARK.match(line.text) for line in group):
         return False
@@ -602,9 +608,12 @@ def _unnumbered(group: list[TextLine], column: _Column, state: _State) -> bool:
     last = next((line for line in above if line.id not in ids), None)
     if last is None or box.x0 >= boxed(last).x0 + settings.indent * state.body:
         return True
-    # flush with the text above, it is a display only if it holds no prose and white sets
-    # it apart above and below, as TeX sets a display (#1954)
-    return not prose(group, fonts) and _set_apart(box, boxed(last), column, ids, state)
+    # flush with the text above, it is a display only if it holds no prose, is set in part
+    # in a math font (a line of code, "y = x + 1", is not) and white sets it apart above and
+    # below, as TeX sets a display (#1954)
+    if prose(group, fonts) or not _math_set(group, fonts):
+        return False
+    return _set_apart(box, boxed(last), column, ids, state)
 
 
 def _set_apart(box: Box, last: Box, column: _Column, ids: set[str], state: _State) -> bool:
