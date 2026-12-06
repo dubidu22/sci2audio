@@ -1083,15 +1083,32 @@ def _is_label(text: str, start: int, table: _Table, dashes: Sequence[int] = ()) 
         return False
     if word is None:
         word = _WORD_BEFORE.search(text, max(0, start - 24), start)
-    if word is None:
-        return False
+    if word is None:  # a digit read alone: "Figure 0 point 5 0"
+        return _label_point(text, start, table, dashes)
     # what follows a full stop inside the word counts too: a times sign, ".Figure 5", and
     # its reading "times.Figure 5" both hold the label "Figure" (#253)
     lowered = word.group(1).lower()
-    return lowered in table.words.labels or _AFTER_INNER_STOP.sub("", lowered) in table.words.labels
+    return (
+        lowered in table.words.labels
+        or _AFTER_INNER_STOP.sub("", lowered) in table.words.labels
+        or _label_point(text, start, table, dashes)
+    )
 
 
 _AFTER_INNER_STOP = re.compile(r"\A.*\.(?=[^\W\d_])")
+# the numbers step's English reading of a decimal point with trailing zeros: a label's parts
+# whole ("Figure 2.10" is "Figure 2 point 10"), a value's digit by digit ("Figure 0.50" is
+# "Figure 0 point 5 0"); German keeps a label number as printed
+_POINT_AFTER_NUMBER = {"en": re.compile(r"(?<![\w.,])(?P<whole>\d[\d,]*) point (?:\d )*\Z")}
+
+
+def _label_point(text: str, start: int, table: _Table, dashes: Sequence[int]) -> bool:
+    """True for a number that ends the reading of a label number with a decimal part, which
+    a second run finds: the unit after "Figure 2.10" stays as printed there, so it does after
+    "Figure 2 point 10" too (#1377)."""
+    pattern = _POINT_AFTER_NUMBER.get(table.language)
+    found = pattern.search(text, max(0, start - 48), start) if pattern else None
+    return found is not None and _is_label(text, found.start("whole"), table, dashes)
 
 
 def _after_article(text: str, start: int, table: _Table) -> bool:

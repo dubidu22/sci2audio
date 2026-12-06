@@ -8095,3 +8095,31 @@ expected = [
     "Noise grows.",
     "This extends Lee.",
 ]
+
+[[case]]
+id = "units-no-unit-after-a-label-number-with-a-decimal-part"
+audit = 0
+issue = 1377
+goal = "A unit right after a label number with a decimal part stays as printed, as after a whole label number ('Figure 2 kg'), on both runs: the numbers after '<label> N point' are that label number's, whether read whole ('Figure 2 point 10 kg') or digit by digit ('Figure 0 point 5 0 kg'). A unit after a plain decimal is read as before ('It weighs 2 point 1 0 kilograms') (ruled at triage on 5 Dec 2026, #1377)."
+blocks = [
+    { kind = "paragraph", text = "Figure 2.10 kg" },
+    { kind = "paragraph", text = "Section 3.10 ms" },
+    { kind = "paragraph", text = "Section 3.10 m" },
+    { kind = "paragraph", text = "See Fig. 2.10 kg here." },
+    { kind = "paragraph", text = "Chapter 12.10 km" },
+    { kind = "paragraph", text = "Figure 0.50 kg" },
+    { kind = "paragraph", text = "Section 2.050 m" },
+    { kind = "paragraph", text = "It weighs 2.10 kg." },
+    { kind = "paragraph", text = "Figure 2 kg" },
+]
+expected = [
+    "Figure 2 point 10 kg",
+    "Section 3 point 10 ms",
+    "Section 3 point 10 m",
+    "See Figure 2 point 10 kg here.",
+    "Chapter 12 point 10 km",
+    "Figure 0 point 5 0 kg",
+    "Section 2 point 0 5 0 m",
+    "It weighs 2 point 1 0 kilograms.",
+    "Figure 2 kg",
+]
