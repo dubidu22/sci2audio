@@ -126,7 +126,7 @@ D-58 is in `governance/kb/decision-log.md`, dated 2026-11-10. Colin approved it 
   - 1 public-domain EPUB (Wells, *The Time Machine*);
   - 4 CC0 samples written for the project: English and German, in Markdown and plain text.
 
-  `tests/unit/test_corpus.py` checks that every file has exactly one licence row, that each licence is on the allowed list, that no file is over 1 MB, that the total is under 10 MB, that there are 5 to 10 papers and at least one EPUB, and that an own Markdown and an own text sample exist. *Where:* `tests/corpus/LICENSES.md`.
+  `tests/unit/test_corpus.py` checks that every file has exactly one licence row, that each licence is on the allowed list, that no file is over 1 MB, that the total is under 10 MB, that there are 5 to 13 papers and at least one EPUB, and that an own Markdown and an own text sample exist. *Where:* `tests/corpus/LICENSES.md`.
 - **Conformance suite (text steps).** A plain function, `check_text_step`, that runs a text step on the 8 `SAMPLE_DOCUMENTS` in the step's languages and lists every way the step breaks the contract. It checks:
   - valid attributes (`step_problems`);
   - spans inside their blocks with no overlap (`check_edits`);

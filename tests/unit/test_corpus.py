@@ -4,6 +4,7 @@ Every sample text must be listed in tests/corpus/LICENSES.md with an allowed
 licence, and the corpus must stay small enough to live in the repository.
 """
 
+import re
 import zipfile
 from pathlib import Path
 
@@ -32,7 +33,9 @@ ALLOWED_LICENCES = {
 
 MAX_FILE_BYTES = 1_000_000  # no file over 1 MB
 MAX_TOTAL_BYTES = 10_000_000  # whole corpus under 10 MB
-MIN_PAPERS, MAX_PAPERS = 5, 10
+# 13, not 10, so the three label-check papers (#1600) can join `papers/` once the pipeline
+# reads them (Colin, 6 Dec 2026: "Yes, raise to 13"; docs/decisions/2026-12-06-1944.md)
+MIN_PAPERS, MAX_PAPERS = 5, 13
 
 REQUIRED_COLUMNS = ("File", "Title", "Authors", "Source", "Licence")
 
@@ -129,6 +132,13 @@ def test_corpus_has_papers_and_an_epub() -> None:
     epubs = [path for path in sample_files() if path.suffix == ".epub"]
     assert MIN_PAPERS <= len(papers) <= MAX_PAPERS, f"{len(papers)} papers"
     assert epubs, "the corpus needs at least one public-domain EPUB"
+
+
+def test_licenses_md_states_the_paper_count_the_test_checks() -> None:
+    # A rule stated in prose drifts from its constant unless something reads both (#1944)
+    stated = re.findall(r"\b(\d+) to (\d+) papers\b", LICENSES.read_text(encoding="utf-8"))
+    assert stated, "LICENSES.md states no paper count"
+    assert set(stated) == {(str(MIN_PAPERS), str(MAX_PAPERS))}, stated
 
 
 def test_the_label_check_papers_are_listed_and_checked_like_any_other_sample() -> None:

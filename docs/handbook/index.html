@@ -3875,7 +3875,7 @@ Utterance(text, span, pause=False, continues=False)</code></pre>
       <tr><td><code>Span</code></td><td><code>core/document.py</code></td><td>Stays inside one block. An empty span is a position.</td></tr>
       <tr><td><code>ScriptPiece</code></td><td><code>core/edits.py</code></td><td>The listening script, mapped back to the page.</td></tr>
       <tr><td><code>StepContext</code></td><td><code>textprep/steps.py</code></td><td>An empty language raises <code>ValueError</code>.</td></tr>
-      <tr><td><code>Outcome</code></td><td><code>textprep/runner.py</code></td><td><code>Status</code> is <code>accepted</code>, <code>set-aside</code> or <code>switched-off</code>.</td></tr>
+      <tr><td><code>Outcome</code></td><td><code>textprep/runner.py</code></td><td><code>Status</code> is <code>accepted</code>, <code>set-aside</code> or <code>switched-off</code>; after the run, <code>choose_expansions</code> (<code>textprep/expansions.py</code>) makes a use of a defined term heard in full often enough before <code>kept-short</code>, read as printed (#1703).</td></tr>
       <tr><td><code>StepRun</code></td><td><code>textprep/runner.py</code></td><td>Also gives <code>accepted</code>, <code>script()</code>, <code>moved</code> and <code>read_at(block)</code>.</td></tr>
       <tr><td><code>StepProblem</code></td><td><code>textprep/runner.py</code></td><td><code>step</code> and <code>message</code>.</td></tr>
       <tr><td><code>Utterance</code></td><td><code>textprep/utterances.py</code></td><td>One voice call.</td></tr>
@@ -5908,7 +5908,7 @@ lines.</code></pre>
         <tr><td><code>/</code></td><td>Library</td><td>Open a file or paste text, search, rows with progress and capture flags, a first-run voice notice</td></tr>
         <tr><td><code>/documents/{id}</code></td><td>Prepare</td><td>Steps 1 to 3, the inline making card, Remove</td></tr>
         <tr><td><code>/jobs/{id}</code></td><td>Job page</td><td>An audio job of a known document shows on Prepare instead; other jobs get <code>job.html</code></td></tr>
-        <tr><td><code>/documents/{id}/listen</code></td><td>Listen</td><td>Player dock, read-along text, a tabs panel (Changes, Chapters, Captures), Focus view, resume prompt</td></tr>
+        <tr><td><code>/documents/{id}/listen</code></td><td>Listen</td><td>Player dock, read-along text, a tabs panel (Changes with the glossary, Chapters, Captures), Focus view, resume prompt</td></tr>
         <tr><td><code>/documents/{id}/listen/chapters/{n}</code></td><td>(JSON)</td><td>Hands the page the next chapter while the book is still being made</td></tr>
         <tr><td><code>/captures</code></td><td>Captures</td><td>All captures, filtered; exports as Markdown, RIS and CSV</td></tr>
         <tr><td><code>/voice</code></td><td>Voices</td><td>Voice packs, sample cards, the download plan</td></tr>
@@ -6050,7 +6050,7 @@ data: {"phase": "speaking", ...}
 
 <section class="sec" id="interface-player"><h2>The player and the read-along</h2>
   <figure class="screen"><img src="screens/listen-1280.jpg" alt="Listen: the paper's Results chapter as a page of text, one sentence highlighted, a resume prompt, a side panel with captures, and the player dock at the bottom" loading="lazy" width="1100" height="688"><figcaption>Listen. From the design prototype, not the shipped interface: the prototype sweeps a yellow fill along the sentence, the shipped player marks it whole.</figcaption></figure>
-  <p>Listen shows the original text, laid out as a page, and plays the audiobook in a dock at the bottom. The sentence being spoken is marked as it plays, and the text scrolls to keep it in view. A side panel has tabs for Changes, Chapters and Captures, and a prompt offers to continue where you stopped.</p>
+  <p>Listen shows the original text, laid out as a page, and plays the audiobook in a dock at the bottom. The sentence being spoken is marked as it plays, and the text scrolls to keep it in view. A side panel has tabs for Changes (with the glossary: the abbreviations the paper defines; pointing at one in the text shows its long form), Chapters and Captures, and a prompt offers to continue where you stopped.</p>
 
   <h3>How the page knows which sentence is spoken</h3>
   <figure class="diagram">
@@ -6763,7 +6763,7 @@ utterances = ["Data are available."]</code></pre>
         <li>every file has exactly one licence row;</li>
         <li>each licence is on the allowed list;</li>
         <li>no file is over 1 MB and the total is under 10 MB;</li>
-        <li>there are 5 to 10 papers and at least one EPUB;</li>
+        <li>there are 5 to 13 papers and at least one EPUB;</li>
         <li>an own Markdown and an own text sample exist.</li>
       </ul>
     </div>
