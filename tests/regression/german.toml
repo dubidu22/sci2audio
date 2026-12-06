@@ -6636,3 +6636,36 @@ expected = [
     "Es waren 2000 bis 3000 Menschen.",
     "12 hundert 34-1234",
 ]
+
+# ---- #1923 a caret power's exponent read into a word joins no number on ---------------------
+
+[[case]]
+id = "de-a-worded-caret-power-joins-no-year-on"
+audit = 0
+issue = 1923
+goal = "Der Exponent einer Caret-Potenz, die der erste Lauf als Wort liest ('m^2' ist 'Quadratmeter', 'x^2' ist 'x Quadrat'), ist keine Zahl, an die eine folgende 1100 bis 1999 nach 'und', 'oder' oder 'bzw.' angeschlossen ist: '5 m^2 und 1234 weitere' liest '5 Quadratmeter und 12 hundert 34 weitere' auf beiden Läufen, wie '5 m² und 1234 weitere', auch mit einem Zitat nach der Potenz oder einem anderen Wort zwischen ihr und der Zahl ('zu', 'sowie'); '5 m^2 und 1.234 weitere' bleibt '1 234', das ein zweiter Lauf nicht als Jahr liest. Zwei Zahlen ('5 und 1234') und ein Exponent als Zahl ('x hoch 12 und 1234') bleiben angeschlossen (#1923, D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gab 5 m^2 und 1234 weitere." },
+    { kind = "paragraph", text = "Es gab x^2 oder 1234 weitere." },
+    { kind = "paragraph", text = "Es waren 5 m^2 und 1234." },
+    { kind = "paragraph", text = "Es gab 5 m^2 bzw. 1234 weitere." },
+    { kind = "paragraph", text = "Es gab 5 m^2 [3] und 1234 weitere." },
+    { kind = "paragraph", text = "Es gab 5 m^2 und 1.234 weitere." },
+    { kind = "paragraph", text = "Es gab 5 m^2 zu 1234 weitere." },
+    { kind = "paragraph", text = "Es gab x^2 sowie 1234 weitere." },
+    { kind = "paragraph", text = "Es gab 5 und 1234 weitere." },
+    { kind = "paragraph", text = "Es gab x^12 und 1234 weitere." },
+]
+expected = [
+    "Es gab 5 Quadratmeter und 12 hundert 34 weitere.",
+    "Es gab x Quadrat oder 12 hundert 34 weitere.",
+    "Es waren 5 Quadratmeter und 12 hundert 34.",
+    "Es gab 5 Quadratmeter beziehungsweise 12 hundert 34 weitere.",
+    "Es gab 5 Quadratmeter und 12 hundert 34 weitere.",
+    "Es gab 5 Quadratmeter und 1 234 weitere.",
+    "Es gab 5 Quadratmeter zu 12 hundert 34 weitere.",
+    "Es gab x Quadrat sowie 12 hundert 34 weitere.",
+    "Es gab 5 und 1234 weitere.",
+    "Es gab x hoch 12 und 1234 weitere.",
+]
