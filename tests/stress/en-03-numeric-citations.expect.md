@@ -23,7 +23,7 @@ An aside citation goes without a trace; a citation the sentence needs is read as
 | `an isotope such as ¹⁴C` | "carbon-14", or the mark kept as printed: never dropped as a citation | handled: footnotes |
 | `A probability p lies in [0, 1]` | kept: "in 0 to 1" or as printed | handled: citations |
 | `an interval of days is written [7, 14]` | kept: an interval is no citation | new |
-| `x ∈ [0, 1], [2] and [3] mixes` | "x is in 0 to 1 mixes", the citations gone, the interval kept | open: #1425 |
+| `x ∈ [0, 1], [2] and [3] mixes` | kept as printed on both runs: after a sign and an interval "[2]" and "[3]" may be values as well as citations, so none is removed (#1425 ruling) | handled: citations |
 | `such as [MH17] and [Lee+20] also` | kept as printed: no reference list labels them, so they are no keys (#377) | handled: citations |
 | `"the effect [of pace] was small" [19].` | "the effect of pace was small", the citation gone | handled: citations |
 | `In [20] the authors` | "In reference 20 the authors" | handled: citations |
