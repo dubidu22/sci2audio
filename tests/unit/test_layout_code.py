@@ -7,7 +7,7 @@ One column between x 70 and x 526 as in `test_layout`, body text in 10 point Tim
 import itertools
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from test_layout import LEFT, RIGHT, content
 
@@ -352,6 +352,7 @@ def test_other_fonts_are_not_monospace(font: str) -> None:
 
 
 @given(st.lists(st.text(st.characters(exclude_categories=("Cs", "Cc")), min_size=1), max_size=6))
+@example(rows=[" "])  # a row of spaces stopped the layout stage (#1953)
 def test_every_line_of_a_code_block_is_set_in_a_typewriter_font(rows: list[str]) -> None:
     """Property: whatever mono and prose lines stand after the running text, every item of
     a CODE block is a line whose visible runs are all monospace, and every item is in
