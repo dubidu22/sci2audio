@@ -369,14 +369,19 @@ def test_below_1280_px_a_click_on_text_inside_the_panel_leaves_it_open(
     expect(page.locator("#tab-changes")).not_to_be_focused()
     expect(panel).to_be_visible()
     expect(page.locator("#panel-toggle")).to_have_attribute("aria-expanded", "true")
-    page.keyboard.press(tab_key(page))  # from where the press left the focus: out of the panel
-    if page.context.browser.browser_type.name == "webkit":  # type: ignore[union-attr]
-        # WebKit starts Tab from the pressed text, the panel's last item, not from <main>,
-        # which the press focused: the focus leaves the page for the browser's own bar and
-        # nothing is covered. The next Tab comes back into the page and closes it (#502)
+    page.keyboard.press(tab_key(page))  # from where the press left the focus
+    browser = page.context.browser.browser_type.name  # type: ignore[union-attr]
+    if browser != "chromium":
+        # Firefox and WebKit start Tab from the pressed text, not from <main>, which the
+        # press focused: the next stop is the panel's last, the glossary (#1706), so the
+        # focus is still inside and the panel stays open. The next Tab leaves it (#1997)
+        expect(page.locator("#glossary")).to_be_focused()
         expect(panel).to_be_visible()
-        assert page.evaluate("() => document.activeElement === document.body")
         page.keyboard.press(tab_key(page))
+        if browser == "webkit":
+            # past the page's last stop WebKit leaves the page for the browser's own bar,
+            # a move to nowhere, which closes the panel as one to the page does (#502)
+            assert page.evaluate("() => document.activeElement === document.body")
     expect(panel).to_be_hidden()
     assert uncovered(page)
     page.locator("#panel-toggle").click()
