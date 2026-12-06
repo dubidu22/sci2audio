@@ -926,7 +926,7 @@ def test_the_readings_file_covers_every_paper_and_the_misses_are_real() -> None:
 
 
 # A paper that came into the corpus with misses of its own (#1697): the rule reads 3 of the
-# Jones paper's 35 line-end hyphens differently from the hand-checked reading.
+# Jones paper's 35 line-end hyphens differently from the hand-checked reading (#1950).
 MISSES_BROUGHT = {"arxiv2021-jones-scaling-laws": 3}
 
 
