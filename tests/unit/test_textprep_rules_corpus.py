@@ -142,7 +142,10 @@ def test_no_placeholder_text_is_read_and_each_notice_names_the_truth_item(paper:
 # The captions whose label stands on a line of its own over its title, with no punctuation
 # between them, by paper: each gets a colon after its label, its pause (#1781, #1792). Every
 # other caption prints a full stop or colon after its label, or its title on the label's line.
-PAUSED_LABELS: dict[str, list[str]] = {"sci2audio-ieee-sample": ["TABLE I"]}
+PAUSED_LABELS: dict[str, list[str]] = {
+    "arxiv2021-jones-scaling-laws": ["TABLE I", "TABLE II", "TABLE III", "TABLE IV"],
+    "sci2audio-ieee-sample": ["TABLE I"],
+}
 
 
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)
@@ -244,7 +247,7 @@ def test_every_footnote_is_introduced_and_its_mark_left_out(
             before = text[max(edit.span.start - 12, 0) : edit.span.start].replace("\n", " ")
             after = text[edit.span.end : edit.span.end + 12].replace("\n", " ")
             removed.append(f"{before}[{text[edit.span.start : edit.span.end]}]{after}")
-    # each labelled note's mark is found in the running text, once (all 40 on the corpus)
+    # each labelled note's mark is found in the running text, once (all 43 on the corpus)
     assert len(removed) == len(notes)
     assert removed == snapshot
 
@@ -257,8 +260,9 @@ def test_the_corpus_has_the_footnote_marks_the_plan_counted() -> None:
         )
         for german in (False, True)
     }  # fmt: skip
-    # the German paper: 29 notes and one star (#235); the IEEE sample's note since #1765
-    assert labelled == {False: 40, True: 30}
+    # the German paper: 29 notes and one star (#235); the IEEE sample's note since #1765,
+    # Jones's three since #1697
+    assert labelled == {False: 43, True: 30}
 
 
 # every corpus document, not only the papers: the EPUB, Markdown and text samples carry labels

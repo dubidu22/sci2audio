@@ -1,0 +1,150 @@
+# Ground truth for papers/arxiv2021-jones-scaling-laws.pdf. Format: README.md.
+file = "papers/arxiv2021-jones-scaling-laws.pdf"
+# Drafted from the PDF's pages alone (arXiv:2104.03113v2, IEEEtran conference style); the
+# LaTeX source was not fetched (#1600).
+drafted_from = ["pdf"]
+title = "Scaling Scaling Laws with Board Games"
+
+pages = 8
+# Two columns throughout; the title block on page 1 runs across the full width. Pages 2 to
+# 5 and 8 open with a figure at the top of each column.
+columns = [2, 2, 2, 2, 2, 2, 2, 2]
+# No page column is cut again into columns inside it (#32, #982).
+nested_columns = []
+
+# IEEE style: sections are numbered with Roman numerals and set in small capitals, centred
+# (the PDF's text holds them as capitals); subsections are lettered and italic. The numbered
+# italic heads "1) Board size:" to "4) Snapshots:" (page 3), "1) Hyperparameters:" (page 3),
+# "1) Slope:" to "4) Random play:" (page 4) and "1) Small networks:" to "6) Validity:"
+# (page 7) run into their paragraphs: level-3 headings, as in the IEEE sample's truth (#963),
+# their text without the colon they print. "Abstract—" and "Index Terms—" are run-in heads
+# of their paragraphs, not headings. "C. Alternate curve models" stands at the foot of the
+# first column of page 8, above one sentence, while the text of B runs on at the top of the
+# second.
+# A known difference, not a layout bug (#1788, closed as not planned): sci2audio reads page
+# 8 in its printed order. B's paragraph runs on into the second column (#1778), but B's last
+# four paragraphs ("This ‘top-agent’ evaluation …" to "… not due to non-transitivity.") are
+# read after heading C and its first sentence, inside section C.
+headings = [
+  { level = 1, text = "I. INTRODUCTION" },
+  { level = 1, text = "II. BACKGROUND" },
+  { level = 2, text = "A. Scaling Laws" },
+  { level = 2, text = "B. AlphaZero" },
+  { level = 2, text = "C. Hex" },
+  { level = 2, text = "D. Ratings and Elo" },
+  { level = 1, text = "III. METHODS" },
+  { level = 2, text = "A. AlphaZero" },
+  { level = 2, text = "B. Models" },
+  { level = 3, text = "1) Board size" },
+  { level = 3, text = "2) Agent architecture" },
+  { level = 3, text = "3) Run length" },
+  { level = 3, text = "4) Snapshots" },
+  { level = 2, text = "C. Evaluation" },
+  { level = 3, text = "1) Hyperparameters" },
+  { level = 2, text = "D. Hardware" },
+  { level = 2, text = "E. Curve fitting" },
+  { level = 1, text = "IV. RESULTS" },
+  { level = 2, text = "A. Frontier parameters" },
+  { level = 3, text = "1) Slope" },
+  { level = 3, text = "2) Perfect play" },
+  { level = 3, text = "3) Takeoff" },
+  { level = 3, text = "4) Random play" },
+  { level = 2, text = "B. Predictive errors" },
+  { level = 2, text = "C. Train-test trade-off" },
+  { level = 1, text = "V. DISCUSSION" },
+  { level = 1, text = "ACKNOWLEDGEMENTS" },
+  { level = 1, text = "REFERENCES" },
+  { level = 1, text = "APPENDIX" },
+  { level = 2, text = "A. AlphaZero Implementation" },
+  { level = 3, text = "1) Small networks" },
+  { level = 3, text = "2) Vectorization" },
+  { level = 3, text = "3) Regularized tree search" },
+  { level = 3, text = "4) Large batches" },
+  { level = 3, text = "5) Small buffer" },
+  { level = 3, text = "6) Validity" },
+  { level = 2, text = "B. Handling Non-Transitivity" },
+  { level = 2, text = "C. Alternate curve models" },
+  { level = 2, text = "D. Software" },
+]
+
+# Must not be read aloud: after layout only in furniture blocks (README.md).
+# No page prints a page number, a running head or a venue line.
+furniture = [
+  { kind = "side-stamp", pages = [1], text = "arXiv:2104.03113v2 [cs.LG] 15 Apr 2021" },
+]
+
+# The paper numbers no formula.
+formula_numbers = []
+
+# Notes at the foot of the second column, marks as printed. The class prints no rule over
+# them (#1765).
+footnotes = [
+  { page = 1, marks = ["1"] },  # the address of the code
+  { page = 4, marks = ["2"] },
+  { page = 5, marks = ["3"] },
+]
+# Labels as printed, above each table, with the title in small capitals on the next line.
+tables = [
+  { page = 3, labels = ["TABLE I", "TABLE II"] },
+  { page = 4, labels = ["TABLE III"] },
+  { page = 8, labels = ["TABLE IV"] },
+]
+# Labels as printed ("Fig. 1."). Fig. 1 is a drawing of a Hex board without text; the others
+# are plots with tick and axis labels as text, and from Fig. 5 on with labels lying on the
+# plot (the board sizes 3 to 9 beside their curves, tree sizes along the curves in Fig. 8,
+# Elo values and the fitted equation in Fig. 9). On page 5 Fig. 7 and Fig. 8 stand in the
+# first column, Fig. 9 at the top of the second.
+figures = [
+  { page = 2, labels = ["Fig. 1", "Fig. 2"] },
+  { page = 3, labels = ["Fig. 3", "Fig. 4"] },
+  { page = 4, labels = ["Fig. 5", "Fig. 6"] },
+  { page = 5, labels = ["Fig. 7", "Fig. 8", "Fig. 9"] },
+  { page = 8, labels = ["Fig. 10"] },
+]
+algorithms = []
+# One display of three aligned lines ("plateau = …", "incline = …", "elo = …"), which the
+# text below it calls the first, second and third equation: counted as three.
+unnumbered_formulas = [
+  { page = 4, count = 3 },
+]
+code_blocks = []
+
+# No abbreviation is explained in text that is read: GPU, CPU, CUDA, RTX, FLOPS, MCTS, MSE,
+# L-BFGS, AI, and the "GF-s" and "KF-s" of page 7 are never written out; "NRC" stands in the
+# reference list, beside a title that does not explain it; "ELF OpenGo" is a name.
+abbreviation = []
+
+[[verbatim]]
+# "expen-sive" is split across lines. The dash between the citations is an en dash.
+where = "hyphenation"
+page = 1
+text = "There is a concern that the state-of-the-art models studied by the most well-resourced organisations are growing too expensive for other researchers to keep pace [1]–[3]."
+
+[[verbatim]]
+# From the foot of the first column to the top of the second.
+where = "column-break"
+page = 1
+text = "Building on these results, we show that compute frontiers fitted at small board sizes are good predictors of the compute frontiers discovered at large board sizes."
+
+[[verbatim]]
+# Footnote mark 1, then the full stop, with no space either side.
+where = "footnote-mark"
+page = 1
+text = "We have published our code, models and data on GitHub1."
+
+[[verbatim]]
+# "policy" ends page 1 above footnote 1; "on its own" follows below Fig. 1 on page 2.
+where = "page-break"
+page = 1
+text = "The augmented policy is stronger than the original policy on its own, and consequently self-play games between the augmented network and itself can be used as a source of experience to train the network."
+
+[[verbatim]]
+where = "plain"
+page = 6
+text = "In all, these results demonstrate how a relationship between compute and performance identified in small, cheap problems carries directly over to problems sizes that are orders of magnitude more expensive to explore."
+
+[[verbatim]]
+# The subscript "puct" follows c with no space.
+where = "inline-maths"
+page = 7
+text = "We also discovered that the ideal coefficient of exploration, cpuct, was far lower than advertised elsewhere in the literature."

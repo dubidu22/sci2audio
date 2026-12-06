@@ -53,6 +53,48 @@ OUTLINES: dict[str, tuple[OutlineEntry, ...]] = {
         OutlineEntry("6 Rechtliche Fragestellungen", 1, 6),
         OutlineEntry("7 Schlussbemerkungen", 1, 12),
     ),
+    # IEEEtran's bookmarks (#1697): numbers in hyperref's own form ("II-A", "III-B1", "A1"),
+    # titles as typed, where the page prints them in small capitals; ACKNOWLEDGEMENTS and
+    # REFERENCES have none
+    "arxiv2021-jones-scaling-laws": (
+        OutlineEntry("I Introduction", 1, 1),
+        OutlineEntry("II Background", 1, 1),
+        OutlineEntry("II-A Scaling Laws", 2, 1),
+        OutlineEntry("II-B AlphaZero", 2, 1),
+        OutlineEntry("II-C Hex", 2, 2),
+        OutlineEntry("II-D Ratings and Elo", 2, 2),
+        OutlineEntry("III Methods", 1, 2),
+        OutlineEntry("III-A AlphaZero", 2, 2),
+        OutlineEntry("III-B Models", 2, 3),
+        OutlineEntry("III-B1 Board size", 3, 3),
+        OutlineEntry("III-B2 Agent architecture", 3, 3),
+        OutlineEntry("III-B3 Run length", 3, 3),
+        OutlineEntry("III-B4 Snapshots", 3, 3),
+        OutlineEntry("III-C Evaluation", 2, 3),
+        OutlineEntry("III-C1 Hyperparameters", 3, 3),
+        OutlineEntry("III-D Hardware", 2, 4),
+        OutlineEntry("III-E Curve fitting", 2, 4),
+        OutlineEntry("IV Results", 1, 4),
+        OutlineEntry("IV-A Frontier parameters", 2, 4),
+        OutlineEntry("IV-A1 Slope", 3, 4),
+        OutlineEntry("IV-A2 Perfect play", 3, 4),
+        OutlineEntry("IV-A3 Takeoff", 3, 4),
+        OutlineEntry("IV-A4 Random play", 3, 4),
+        OutlineEntry("IV-B Predictive errors", 2, 4),
+        OutlineEntry("IV-C Train-test trade-off", 2, 4),
+        OutlineEntry("V Discussion", 1, 5),
+        OutlineEntry("Appendix", 1, 7),
+        OutlineEntry("A AlphaZero Implementation", 2, 7),
+        OutlineEntry("A1 Small networks", 3, 7),
+        OutlineEntry("A2 Vectorization", 3, 7),
+        OutlineEntry("A3 Regularized tree search", 3, 7),
+        OutlineEntry("A4 Large batches", 3, 7),
+        OutlineEntry("A5 Small buffer", 3, 7),
+        OutlineEntry("A6 Validity", 3, 7),
+        OutlineEntry("B Handling Non-Transitivity", 2, 8),
+        OutlineEntry("C Alternate curve models", 2, 8),
+        OutlineEntry("D Software", 2, 8),
+    ),
     "arxiv2024-arsiwalla-qualia-meaning": (
         OutlineEntry("Introduction", 1, 2),
         OutlineEntry("Subjective Meaning in Phenomenology of Experience", 1, 4),
@@ -97,6 +139,10 @@ NOT_TRUTH_HEADINGS = {
     ("arxiv2024-liu-orbital-hall", 3): "not printed",
 }
 PRINTED_NUMBER = re.compile(r"^(?:\d+|[A-Z])(?:\.\d+)* ")  # "2.1 ", "A ": at the start only
+# IEEE's printed numbers, "IV. ", "A. ", "1) " (#1697); the bookmark of each holds hyperref's
+# form of the number, "IV ", "IV-A ", "IV-A1 ", and in the appendix "A ", "A1 "
+IEEE_PRINTED_NUMBER = re.compile(r"^(?:[IVXL]+\.|[A-Z]\.|\d{1,2}\)) ")
+IEEE_OUTLINE_NUMBER = re.compile(r"^(?:[IVXL]+(?:-[A-Z]\d*)?|[A-Z]\d*) ")
 # Words of the verbatim sentences not yet recorded, as (paper, page, word in `letters`), each
 # with the Issue that records them. Empty since #1764: the IEEE sample's maths letters
 # (unicode-math), outside the Basic Multilingual Plane, are read.
@@ -181,18 +227,21 @@ def test_the_outline_is_recorded_as_stored(paper: Path) -> None:
 
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)
 def test_each_outline_entry_names_a_truth_heading(paper: Path) -> None:
-    """Allowing for the printed number, which the outline may leave out (arXiv, JOSS) or keep
-    (the LNI paper, #235), and white space; the entries that are not headings are named with
-    their reason."""
+    """Allowing for the printed number, which the outline may leave out (arXiv, JOSS), keep
+    (the LNI paper, #235) or write in its own form (IEEE, #1697), white space, and case (IEEE
+    prints the section titles in small capitals, held as capitals); the entries that are not
+    headings are named with their reason."""
     headings = {
-        " ".join(text.split())
+        outline_key(text)
         for heading in truth(paper)["headings"]
-        for text in (heading["text"], PRINTED_NUMBER.sub("", heading["text"], count=1))
+        for number in (PRINTED_NUMBER, IEEE_PRINTED_NUMBER)
+        for text in (heading["text"], number.sub("", heading["text"], count=1))
     }
     unmatched = [
         (k, entry.title)
         for k, entry in enumerate(content(paper).outline, 1)
-        if " ".join(entry.title.split()) not in headings
+        if outline_key(entry.title) not in headings
+        and outline_key(IEEE_OUTLINE_NUMBER.sub("", entry.title, count=1)) not in headings
     ]
     assert unmatched == [
         (k, entry.title)
@@ -208,6 +257,7 @@ STATED_LABELS: dict[str, int | None] = {
     "acl2023-hardt-ellipsis": 39,
     "acl2023-nowak-prefix-probabilities": 57,
     "arxiv2017-maass-privacyscore": None,
+    "arxiv2021-jones-scaling-laws": None,
     "arxiv2024-arsiwalla-qualia-meaning": None,
     "arxiv2024-liu-orbital-hall": 1,  # hyperref's table; the first page prints no number
     "joss2021-waskom-seaborn": None,
@@ -231,6 +281,21 @@ def test_a_printed_number_is_taken_off_the_front_only() -> None:
     assert PRINTED_NUMBER.sub("", "A Proofs", count=1) == "Proofs"
     checklist = "ACL 2023 Responsible NLP Checklist"
     assert PRINTED_NUMBER.sub("", checklist, count=1) == checklist
+
+
+def test_an_ieee_number_is_taken_off_the_front_only() -> None:
+    """#1697: the printed "IV. ", "A. ", "1) " and the bookmark's "IV-A1 ", "A1 ", not a
+    title's first word."""
+    for printed in ("IV. Results", "A. Results", "1) Results"):
+        assert IEEE_PRINTED_NUMBER.sub("", printed, count=1) == "Results"
+    for bookmark in ("IV Results", "IV-A Results", "IV-A1 Results", "A Results", "A1 Results"):
+        assert IEEE_OUTLINE_NUMBER.sub("", bookmark, count=1) == "Results"
+    assert IEEE_PRINTED_NUMBER.sub("", "Appendix A. Proofs", count=1) == "Appendix A. Proofs"
+    assert IEEE_OUTLINE_NUMBER.sub("", "Acknowledgements", count=1) == "Acknowledgements"
+
+
+def outline_key(text: str) -> str:
+    return " ".join(text.split()).casefold()
 
 
 def test_outlines_named_here_are_the_corpus_papers() -> None:

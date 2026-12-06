@@ -64,6 +64,13 @@
     'ie Äußerung.[29] Eine Risiko',
   ])
 # ---
+# name: test_every_footnote_is_introduced_and_its_mark_left_out[arxiv2021-jones-scaling-laws]
+  list([
+    'ta on GitHub[1].',
+    'sting result[2].',
+    ' number wins[3]. In this to',
+  ])
+# ---
 # name: test_every_footnote_is_introduced_and_its_mark_left_out[arxiv2024-arsiwalla-qualia-meaning]
   list([
     'rsiwalla1,2,[∗]',

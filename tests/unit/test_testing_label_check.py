@@ -201,14 +201,14 @@ def test_the_script_prints_the_report_for_a_document(
     assert "arxiv2017-maass-privacyscore.pdf p. 3 'Besucher': column top: not a label" in printed
 
 
-def test_the_script_reads_a_paper_kept_for_the_label_check(
+def test_the_script_reads_the_paper_kept_for_its_column_top_figures(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """#1600: a paper outside `papers/` is named as any document. This one puts the column-top
-    rule and the caption rule to the same rows on five pages, where the eight papers of
-    `papers/` do so on four, and the two agree on every row."""
+    """#1600: Jones puts the column-top rule and the caption rule to the same rows on five
+    pages, where the eight papers of `papers/` that came before it do so on four, and the two
+    agree on every row. Kept in `label-check/` for this until layout read it (#1697)."""
     script = load_script()
-    paper = PAPERS.parent / "label-check" / "arxiv2021-jones-scaling-laws.pdf"
+    paper = PAPERS / "arxiv2021-jones-scaling-laws.pdf"
     monkeypatch.setattr(sys, "argv", ["label_check.py", str(paper)])
 
     assert script.main() == 0
@@ -233,7 +233,7 @@ def test_report_the_label_rules_on_the_corpus() -> None:
 
     print("\n".join(["corpus papers:", *describe_labels(reports)]))
     # the IEEE sample (#799) and the superscript-citation sample (#1505) have no figure
-    assert len(reports) == 10
+    assert len(reports) == 11
 
 
 def test_report_the_label_rules_on_the_generated_figure_pages() -> None:

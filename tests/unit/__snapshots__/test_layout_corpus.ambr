@@ -810,6 +810,263 @@
   
   '''
 # ---
+# name: test_golden_file[arxiv2021-jones-scaling-laws]
+  '''
+  arxiv2021-jones-scaling-laws.pdf  language en  blocks 210
+  page labels  - - - - - - - -
+  0  p1  paragraph  [p1-l1]  Scaling Scaling Laws with Board Games
+  1  p1  paragraph  [p1-l2]  Andy L. Jones
+  2  p1  paragraph  [p1-l3..p1-l4 (2)]  London, United Kingdom\nme@andyljones.com
+  3  p1  paragraph  [p1-l5..p1-l18 (14)]  Abstract—The largest experiments in machine learning now\nrequire resources far beyond the budget of all but a few\ninstitutions. Fortunately, it has recently been shown that the\nresults of these huge experiments can often be extrapolated from\nthe results of a sequence of far smaller, cheaper experiments. In\nthis work, we show that not only can the extrapolation be done\nbased on the size of the model, but on the size of the problem as\nwell. By conducting a sequence of experiments using AlphaZero\nand Hex, we show that the performance achievable with a fixed\namount of compute degrades predictably as the game gets larger\nand harder. Along with our main result, we further show that\nthe test-time and train-time compute available to an agent can\nbe traded off while maintaining performance.\nIndex Terms—Scaling Laws, Deep Reinforcement Learning
+  4  p1  heading (I)  [p1-l19]  I. INTRODUCTION
+  5  p1  paragraph  [p1-l20..p1-l27 (8)]  There is a concern that the state-of-the-art models studied by\nthe most well-resourced organisations are growing too expen-\nsive for other researchers to keep pace [1]–[3]. Fortunately,\nthe recently-proposed paradigm of scaling laws proposes a\nsolution: that by studying the behaviour of a sequence of\nsmall, cheap models, researchers can extrapolate the behaviour\nof large, expensive models without having to explicitly train\nthem.
+  6  p1  paragraph  [p1-l28..p1-l33 (6)]  In the past year, scaling laws have been established over\na range of domains in machine learning [4]–[9]. These laws\nshow that the performance of each model in a family can\nbe well-characterised by a function some ‘size’ property (like\ndata or compute), and that the function behaves predictably\nover many orders of magnitude in model size.
+  7  p1  paragraph  [p1-l34..p1-l40 (7)]  So far however these works have only considered scaling the\nsize of the model, leaving fixed the problem under consider-\nation. Our principal contribution is to generalise this, scaling\nnot only the model but the problem as well. In this work,\nwe show that the behaviour of a model on a small problem\ninstance predicts the behaviour of a model on a much larger\nproblem instance.
+  8  p1  paragraph  [p1-l41..p1-l49 (9)]  Our problem of choice is the board game Hex [10], a\nstrategic board game whose complexity can be easily ad-\njusted by changing the board size. Using AlphaZero [11], we\ntrain many different models on many different board sizes.\nAnalysed together, the performance of these models reveals a\ncompute frontier that bounds the performance a model from\nour family in terms of the compute used to train it. These\ncompute frontiers are exponential in the desired performance,\nand exponential again in the board size.
+  9  p1  paragraph  [p1-l50..p1-l54 (5)]  Building on these results, we show that compute frontiers\nfitted at small board sizes are good predictors of the compute\nfrontiers discovered at large board sizes. More, the error in\nthe prediction drops exponentially as more small board sizes\nare added to the fit.
+  10  p1  paragraph  [p1-l55..p1-l59 (5)]  Finally, while pursuing our main results we discovered\nan independently-interesting result: that for each extra order\nof magnitude of train-time compute, we can reduce test-\ntime compute by a similar factor while leaving performance\nunchanged.
+  11  p1  paragraph  [p1-l60]  We have published our code, models and data on GitHub1.
+  12  p1  heading (II)  [p1-l61]  II. BACKGROUND
+  13  p1  heading (A)  [p1-l62]  A. Scaling Laws
+  14  p1  paragraph  [p1-l63..p1-l69 (7)]  While the general idea of studying power laws in model\nsize stretches back to at least the 1980s [12], it was the work\nof Hestness et al. [4] that first brought the phenomenon to\nthe attention of a contemporary audience. Their work showed\nthat over a range of network architectures, the performance\nof a language model followed a power-law in the size of the\ndataset it was trained on.
+  15  p1  paragraph  [p1-l70..p1-l77 (8)]  Later, Rosenfeld et al. [5] showed that the fit of the power\nlaw could be substantially improved by taking into account\nthe size of the model, while Kaplan et al. [6] further added\nthe amount of compute spent training it. Then in Henighan\net al. [7], these laws were further shown to hold – with\nvarying coefficients – over a range of generative modelling\ntasks, including video. Most recently Hernandez et al. [9] have\nshown laws in fine-tuning, and Rosenfeld et al. [8] in pruning.
+  16  p1  paragraph  [p1-l78..p1-l81 (4)]  There has also been work on the theoretical underpinnings\nof these laws. Hutter [13] is the most recent contribution in\nthe area, and its introduction provides an exhaustive overview\nof prior work.
+  17  p1  paragraph  [p1-l82..p1-l87 (6)]  So far however, published work on scaling laws has exclu-\nsively addressed images and language. The forthcoming Hilton\net al. [14] studies scaling laws in single-agent reinforcement\nlearning, but ours is the first work on scaling laws in multi-\nagent reinforcement learning, and the first to scale the size of\nthe problem as well as the size of the model.
+  18  p1  heading (B)  [p1-l88]  B. AlphaZero
+  19  p1  paragraph  [p1-l89..p2-l8 (11)]  AlphaZero [11] is an algorithm for teaching a neural net-\nwork to play a two-player zero-sum game entirely through\nself-play. At each step in the training process, AlphaZero\naugments the network-generated policy with a tree search.\nThe augmented policy is stronger than the original policy\non its own, and consequently self-play games between the\naugmented network and itself can be used as a source of\nexperience to train the network. This amplification process\n[15] progressively bootstraps the network from a random\ninitialisation up to superhuman play, and - importantly - does\nso in a way that requires no extra human input.
+  20  p1  footnote (1)  [p1-l94]  1https://andyljones.com/boardlaw/
+  21  p1  furniture/side-stamp  [p1-l95]  arXiv:2104.03113v2 [cs.LG] 15 Apr 2021
+  22  p2  figure  [p2-d1..p2-d4 (86)]  {p2-d1..p2-d4 (86)@0}  
+  23  p2  caption (Fig. 1) -> 22  [p2-l1..p2-l2 (2)]  Fig. 1. A Hex game on a 9 × 9 board, won by black with the path in the\nsecond column.
+  24  p2  heading (C)  [p2-l9]  C. Hex
+  25  p2  paragraph  [p2-l10..p2-l14 (5)]  Hex [10] is a strategy game for two players. The players\ntake turns placing tokens on a rhombic board, and the first\nplayer to connect their sides of the board is the winner (Fig\n1). First developed by Hein in 1942 [16], Hex has enjoyed\nniche popularity throughout its life [17].
+  26  p2  paragraph  [p2-l15..p2-l18 (4)]  Despite the simplicity of its rule set, Hex is considered to\nbe a complex strategic game [18]. In fact, despite sustained\nattention from games researchers [19]–[21], computers only\nsurpassed human-level play at large board sizes in 2020 [22].
+  27  p2  paragraph  [p2-l19..p2-l25 (7)]  We chose Hex as the focus of our work because it is easy\nto vary the size and complexity of the game, and because\nit is easy to implement as a fast, parallelized GPU kernel.\nMore popular games such as Chess, Go and Shogi have\nall accumulated minor rules - such as castling, ko¯ or nifu\n- that make for dramatically more complex and bug-prone\nimplementations [23].
+  28  p2  paragraph  [p2-l26..p2-l31 (6)]  One further simplification we make is that while human\ngames of Hex are typically played with the ‘pie rule’ as a\nway to nullify first-mover advantage, in our implementation\nwe omit it. Instead, all evaluation matches are played as a\npair, with each agent playing black in one match and white in\nthe other.
+  29  p2  heading (D)  [p2-l32]  D. Ratings and Elo
+  30  p2  paragraph  [p2-l33..p2-l37 (5)]  Unlike in regular reinforcement learning where performance\n(reward) can be measured easily, the performance of an agent\nin a multiplayer game depends on who the opponent is. As\nsuch, any rating system needs to take account of not only the\nplayer but also their opponent.
+  31  p2  paragraph  [p2-l38..p2-l55 (6)]  In human chess tournaments, the solution is the Elo system\n[24]. The Elo system assigns each player a numerical ranking\n- their Elo - in such a way that that the chance of one player\nwinning over another can be calculated from the difference\nbetween the two player’s Elos (Fig 2). Stronger players come\nout of this system with high Elos; weak players with low Elos.
+  32  p2  figure  [p2-d123..p2-l46 (53)]  {p2-d123..p2-d121 (18)@0 p2-d114..p2-d117 (9)@27 p2-d110..p2-d127 (14)@31 p2-d94..p2-d91 (2)@51}  Win rate v. opponent75% 50%\n25%\n1000 500 0 500 1000\nOwn Elo relative to opponent's Elo
+  33  p2  caption (Fig. 2) -> 32  [p2-l51..p2-l52 (2)]  Fig. 2. The Elo ratings of two players predict the outcome of a match between\nthem, with the player with the higher Elo being more likely to win.
+  34  p2  paragraph  [p2-l56..p2-l59 (4)]  The central limitation of the Elo system is that it assumes\ntransitivity. This is not necessarily the case, and in fact there\nare games - such as rock-paper-scissors - where the Elos\nassigned to each player are entirely uninformative [25]–[27].
+  35  p2  paragraph  [p2-l60..p2-l67 (8)]  Elo is also a relative rating system, meaning that any set\nof Elo ratings can be shifted up or down by a constant offset\nwithout affecting their predictive ability. Fortunately, on our\nboard sizes there is an excellent choice of constant offset:\nfixing perfect play to zero Elo. MoHex [19], [28]–[30] is an\nalgorithmic agent that can play perfectly on board sizes up to\n9 × 9, and we fix its play to zero for all Elo ratings reported\nherein.
+  36  p2  paragraph  [p2-l68..p2-l72 (5)]  While Elo is the best known rating system of its type,\nthere are other more modern variations such as Glicko [31]\nand TrueSkill [32]. These variations are all more complex\nhowever, and the additional complexities would not improve\nthe analyses carried out in this work.
+  37  p2  heading (III)  [p2-l73]  III. METHODS
+  38  p2  paragraph  [p2-l74..p2-l80 (7)]  We developed a fast, low-resource AlphaZero implementa-\ntion (documented in Appendix A) and used it to train many\ndifferent models on many different board sizes. We then\nevaluated the trained models against perfect play in order to\ncome up with compute frontiers at each board size. Finally,\nwe fitted a simple curve to these frontiers, to show that the\nrelationship is consistent across board sizes.
+  39  p2  heading (A)  [p2-l81]  A. AlphaZero
+  40  p2  paragraph  [p2-l82..p2-l89 (8)]  Our implementation of AlphaZero can train an agent to\nperfect play in time approximately exponential in board size\n(Fig 3). In particular, perfect play on a 9 × 9 board takes\na little under 3 hours on a single RTX 2080 Ti. We have\nnot been able to find good baselines for the performance of\nour implementation – the only other 9 × 9 AlphaZero Hex\nimplementation we know of is Polygames’ [22], and training\ntime figures have not been made available for it.
+  41  p3  figure  [p3-d99..p3-l4 (108)]  {p3-d99..p3-d95 (15)@0 p3-d24..p3-d75 (14)@5 p3-d74..p3-d55 (23)@34 p3-d93..p3-d39 (21)@39 p3-d18..p3-d98 (26)@43}  10000\nTraining time (seconds) 3000\n1000\n300\n4 6 8\nBoard size
+  42  p3  caption (Fig. 3) -> 41  [p3-l10..p3-l12 (3)]  Fig. 3. The time taken to train an agent to -50 Elo (ie, almost equal to perfect\nplay) is roughly exponential in boardsize, with the fastest agent on a 9 × 9\nboard taking about 3 hours.
+  43  p3  caption (TABLE I) -> 44  [p3-l13..p3-l14 (2)]  TABLE I\nHYPERPARAMETERS
+  44  p3  table  [p3-d100..p3-d101 (16)]  {p3-d100@0 p3-d101@125}  Number of envs 32k\nBatch size 32k\nBuffer size 2m samples\nLearning rate 1e-3\nMCTS node count 64\nMCTS cpuct 1/16\nMCTS noise 1/4
+  45  p3  heading (B)  [p3-l29]  B. Models
+  46  p3  paragraph  [p3-l30..p3-l34 (5)]  We used AlphaZero to train ≈ 200 different models over\na range of hyperparameters. Most hyperparameters were held\nconstant across runs and are documented in Table I, while a\nfew - principally the network architectures and run duration -\nvaried with the board size, and are documented in Table II.
+  47  p3  paragraph  [p3-l35..p3-l40 (6)]  The independent variables for our analysis are board size\nand compute. Varying board size is simple, but there are many\nways to vary the amount of compute involved in training a\nmodel. We chose to explore three axes of compute variation:\nthe depth of the network, the width of the network, and the\nlength of the training run. Specifically,
+  48  p3  heading (1))  [p3-l41]  1) Board size:
+  49  p3  paragraph  [p3-l41b..p3-l44 (4)]  Board sizes ranged from 3 to 9. The smallest\nboard used was 3×3, as this is the smallest ‘interesting’ board\nsize. The largest board used was 9 × 9, as this was the largest\nboard MoHex can achieve perfect play on.
+  50  p3  caption (TABLE II) -> 51  [p3-l45..p3-l46 (2)]  TABLE II\nBOARD SIZE-DEPENDENT HYPERPARAMETER LIMITS
+  51  p3  table  [p3-d102..p3-d104 (43)]  {p3-d102@0 p3-d103@41 p3-d104@178}  Board Size Neurons Layers Samples Compute\n3 2 4 4E+08 1E+12\n4 16 4 2E+08 1E+13\n5 16 8 3E+08 3E+13\n6 128 8 6E+08 4E+14\n7 512 8 1E+09 1E+16\n8 512 8 1E+09 3E+16\n9 1024 8 2E+09 1E+17
+  52  p3  figure  [p3-d150..p3-l90 (63)]  {p3-d150..p3-d106 (12)@0 p3-d130..p3-d137 (4)@3 p3-d144..p3-d135 (11)@31 p3-d155..p3-d133 (12)@35 p3-d124..p3-d131 (4)@39 p3-d122..p3-d149 (10)@43}  60%\nWin rate v. perfect play55%\n50%\n45%\n40%\n4 6 8\nBoard size
+  53  p3  caption (Fig. 4) -> 52  [p3-l97..p3-l99 (3)]  Fig. 4. Our best AlphaZero agents are on par with MoHex’s perfect play.\nShown are the 90% credible intervals on the best agents’ win rate against\nMoHex after 128 games, assuming a Beta(1, 1) prior.
+  54  p3  heading (2))  [p3-l100]  2) Agent architecture:
+  55  p3  paragraph  [p3-l100b..p3-l103 (4)]  Agent architectures ranged in pow-\ners of 2 from 1 layer of 1 neuron through to 8 layers of 1024\nneurons. The maximum agent size for each board size was\ndetermined during preliminary work, and is listed in Table II.
+  56  p3  heading (3))  [p3-l104]  3) Run length:
+  57  p3  paragraph  [p3-l104b..p3-l107 (4)]  Training runs were terminated when they hit\na certain number of samples or a certain number of FLOPS-\nseconds. These limits were also determined during preliminary\nwork, and are listed in Table II.
+  58  p3  heading (4))  [p3-l108]  4) Snapshots:
+  59  p3  paragraph  [p3-l108b..p3-l112 (5)]  Snapshots were taken from the training run\non a schedule exponential in compute. The schedule was\nchosen so that a training run hitting the compute limit would\nhave 21 snapshots taken. Overall, we took 2,800 snapshots in\ntotal.
+  60  p3  heading (C)  [p3-l113]  C. Evaluation
+  61  p3  paragraph  [p3-l114..p3-l120 (7)]  We evaluated the agents by playing each agent against each\nother agent for 1024 matches, with each agent playing black\nfor 512 of those matches and white for the other 512. We chose\nthis number of matches based on hardware, time constraints,\nand the number of pairings that needed to be evaluated. We\nthen used the outcomes from the matches to calculate an Elo\nrating for each agent.
+  62  p3  paragraph  [p3-l121..p3-l126 (6)]  Playing 1,024 matches between each pair of snapshots\nmeans playing 700m matches overall. To accelerate the eval-\nuation, we took groups of 64 agents and played all 2m\nmatches between them in parallel, batching the inferences for\nevaluation on the GPU. By fully saturating the GPU, we found\nwe could play about 1k evaluation matches/GPU/second.
+  63  p3  paragraph  [p3-l127..p3-l131 (5)]  While the matches between AlphaZero agents can establish\nthe relative ratings, to fix the offset we also played the top-\nranking agents against MoHex. The top-ranking agents reliably\ndraw MoHex (Fig. 4), showing they are on par with perfect\nplay.
+  64  p3  heading (1))  [p3-l132]  1) Hyperparameters:
+  65  p3  paragraph  [p3-l132b..p3-l134 (3)]  The same search hyperparameters\nwere used for evaluation as were used during training, as listed\nin Table I.
+  66  p4  figure  [p4-d286..p4-l4 (302)]  {p4-d286..p4-d2 (32)@0 p4-d277..p4-d172 (77)@1 p4-d253..p4-d168 (25)@3 p4-d185..p4-d247 (14)@7 p4-d91..p4-d208 (20)@29 p4-d88..p4-d119 (12)@31 p4-d120..p4-d199 (22)@36 p4-d241..p4-d108 (20)@38 p4-d236..p4-d141 (27)@47 p4-d149..p4-d285 (37)@54}  0\n3\n500\nElo v. perfect play 4\n5\n1000\n6\n1500 7 8\n2000 9\n1e11 1e14 1e17\nTraining compute (FLOPS-seconds)
+  67  p4  caption (Fig. 5) -> 66  [p4-l17..p4-l20 (4)]  Fig. 5. Each training run (each faint line) of each differently-sized agent\nfollows a sigmoid, starting at random play and progressing up to some plateau.\nThe frontiers (dark lines) formed by taking a maximum across training runs\nhave a similar form across board sizes (colors).
+  68  p4  heading (D)  [p4-l21]  D. Hardware
+  69  p4  paragraph  [p4-l22..p4-l25 (4)]  Each training run was conducted on a single RTX 2080\nTi, with many runs being carried out in parallel on machines\nrented from vast.ai. In all, about 500 GPU-hours were used\nfor training.
+  70  p4  paragraph  [p4-l26..p4-l27 (2)]  Evaluation matches meanwhile were carried out on two in-\nhouse RTX 2080 Tis, taking about 100 GPU-hours in all.
+  71  p4  heading (E)  [p4-l28]  E. Curve fitting
+  72  p4  paragraph  [p4-l29..p4-l34 (6)]  Having trained and evaluated the agents, the final step is\nto fit a functional form to the frontiers. The frontiers give the\nmaximum performance attained for each quantity of compute\nat each board size, and can be roughly described as sequence\nof parallel plateaus, leading up into a set of parallel inclines,\nleading out onto a second plateau at zero Elo.
+  73  p4  paragraph  [p4-l35..p4-l37 (3)]  We explored several formalisations of this pattern (Ap-\npendix C) before settling on a five-parameter change-point\nmodel:
+  74  p4  formula  [p4-l38..p4-l39 (2)]  plateau = mplateau boardsize · boardsize + cplateau
+  75  p4  formula  [p4-l40..p4-l42 (3)]  incline = mincline boardsize · boardsize + mincline flops · log flop + cincline
+  76  p4  formula  [p4-l43]  elo = incline.clamp(plateau, 0)
+  77  p4  paragraph  [p4-l44..p4-l46 (3)]  The first equation gives the lower set of parallel plateaus,\nthe second the parallel inclines, and the third combines them.\nWe fit the model with L-BFGS.
+  78  p4  heading (IV)  [p4-l47]  IV. RESULTS
+  79  p4  heading (A)  [p4-l48]  A. Frontier parameters
+  80  p4  paragraph  [p4-l49..p4-l52 (4)]  During training, the performance of each agent describes a\nrough sigmoid in terms of compute spent (Fig. 5). Taking the\nmaximum across agents at each level of compute gives the\ncompute frontier, to which we fit our change-point model.
+  81  p4  paragraph  [p4-l53..p4-l55 (3)]  The fitted frontiers are shown in Fig. 6, and the parameters\nof those fits in Table III. These parameters are easier to\nunderstand in terms of derived quantities:
+  82  p4  figure  [p4-d382..p4-l59 (113)]  {p4-d382..p4-d288 (32)@0 p4-d366..p4-d369 (16)@1 p4-d364..p4-d363 (2)@3 p4-d353..p4-d361 (5)@31 p4-d350..p4-d351 (3)@38 p4-d360..p4-d359 (2)@40 p4-d347..p4-d346 (2)@45 p4-d348..p4-d357 (3)@47 p4-d344..p4-d381 (31)@54}  0\n3\nElo v. perfect play 500 4 5\n1000 6\n7\n1500\n8\n9\n2000\n1e11 1e14 1e17\nTraining compute (FLOPS-seconds)
+  83  p4  caption (Fig. 6) -> 82  [p4-l73..p4-l75 (3)]  Fig. 6. The compute-performance frontier follows the same sigmoid for each\nboard size 3 through 9, just scaled and shifted. The dotted lines give the fitted\ncurves.
+  84  p4  caption (TABLE III) -> 85  [p4-l76..p4-l77 (2)]  TABLE III\nFITTED FRONTIER PARAMETERS
+  85  p4  table  [p4-d383..p4-d385 (13)]  {p4-d383@0 p4-d384@19 p4-d385@59}  mflops mboardsize c\nplateau -270 570\nincline 510 -430 -4400
+  86  p4  heading (1))  [p4-l88]  1) Slope:
+  87  p4  paragraph  [p4-l88b..p4-l92 (5)]  The slope of the incline is 500 Elo per order of\nmagnitude increase in compute. A more memorable interpre-\ntation is that if you are in the linearly-increasing regime, then\nyou will need about 2× as much compute as your opponent\nto beat them 2/3 of the time.
+  88  p4  heading (2))  [p4-l93]  2) Perfect play:
+  89  p4  paragraph  [p4-l93b..p4-l94 (2)]  The minimum compute needed for perfect\nplay increases 7× for each increment in board size.
+  90  p4  heading (3))  [p4-l95]  3) Takeoff:
+  91  p4  paragraph  [p4-l95b..p4-l97 (3)]  The minimum training compute needed to see\nany improvement over random play increases by 4× for each\nincrement of board size.
+  92  p4  heading (4))  [p4-l98]  4) Random play:
+  93  p4  paragraph  [p4-l98b..p4-l102 (5)]  Finally, the distance between random play\nand perfect play increases by 500 Elo for each increment of\nboard size. Unlike the other quantities mentioned previously,\nthe distance between random and perfect play is a property of\nthe game itself rather than of the agent.
+  94  p4  heading (B)  [p4-l103]  B. Predictive errors
+  95  p4  paragraph  [p4-l104..p4-l107 (4)]  While the model in the previous section was fitted across\nall board sizes simultaneously, we can alternatively ask: if we\nfit the model on data up to some small board size, how well\ndoes the fit predict the data from higher, unseen board sizes?
+  96  p4  paragraph  [p4-l108..p4-l112 (5)]  As can be seen in Fig. 7, the frontiers found at smaller\nboard sizes accurately predict the frontiers that will be found\nat larger board sizes. The error in the predicted frontier (as\nmeasured by the residual variance) starts small and decays\nexponentially as more small boards are added to the fit.
+  97  p4  heading (C)  [p4-l113]  C. Train-test trade-off
+  98  p4  paragraph  [p4-l114..p4-l116 (3)]  While developing main results discussed above, a small\nunit of extra work was suggested towards an independently\ninteresting result2.
+  99  p4  footnote (2)  [p4-l117]  2Thanks and credit to Jared Kaplan for suggesting this.
+  100  p5  figure  [p5-d125..p5-l7 (165)]  {p5-d125..p5-d115 (18)@0 p5-d141..p5-d100 (23)@3 p5-d99..p5-d97 (6)@7 p5-d96..p5-d74 (37)@30 p5-d73..p5-d128 (4)@32 p5-d70..p5-d62 (12)@39 p5-d61..p5-d51 (15)@45 p5-d26..p5-d41 (12)@51 p5-d40..p5-d124 (19)@53}  0.3\n0.1\nResidual Variance 0.03\n5\n0.01 6\n4 7 8\n0.003\n9\n4 5 6 7 8 9\nMax board size observed
+  101  p5  caption (Fig. 7) -> 100  [p5-l20..p5-l22 (3)]  Fig. 7. The error in the prediction decays exponentially as more boards are\nused. Each line gives the errors in the prediction for the frontier of a specific\nboard size.
+  102  p5  figure  [p5-d224..p5-l26 (207)]  {p5-d224..p5-d259 (38)@0 p5-d255..p5-d214 (5)@33 p5-d258@39 p5-d260..p5-d221 (3)@45 p5-d256..p5-d264 (7)@79 p5-d245..p5-d250 (5)@122 p5-d247@128 p5-d249@134 p5-d246..p5-d266 (8)@143 p5-d241..p5-d235 (2)@179 p5-d240..p5-d238 (6)@196 p5-d237..p5-d244 (3)@211 p5-d218..p5-d230 (6)@223 p5-d225..p5-d203 (4)@258 p5-d205..p5-d229 (2)@264 p5-d228..p5-d271 (34)@290}  500 64 64 128 128 256 512 256 512\n32 32\n16 16\nElo v. perfect play 2×128 4 4 8 8\n1000 1 1 2 2 64 64 128 256 512 128 256 512\n32 32\n16 16\n8×32 8 8\n1 1 2 2 4 4 128 256 512 128 256 512\n1500 32 32 64 64\n1×16 8 8 16 16\n1 1 2 2 4 4\n2000 64 64 128 128 256 512 256 512\n32 32\n1×1 1 1 2 2 4 4 8 8 16 16\n1e5 1e7 1e9\nTest-time compute (FLOPS-seconds)
+  103  p5  caption (Fig. 8) -> 102  [p5-l104..p5-l109 (6)]  Fig. 8. A selection of snapshots trained on a 9 × 9 board, evaluated with\nvarying test-time tree sizes. These curves show that the performance of a\nspecific snapshot is sigmoid in the test-time compute budget. The lines are\nlabelled with the architecture of the snapshot, in the format depth × width.\nEach point on the line is the Elo of that snapshot evaluated with a different\ntree size, spaced logarithmically between 1 node and 512 nodes.
+  104  p5  paragraph  [p5-l110..p5-l118 (9)]  So far we have focused on the compute budget during\ntraining, but another pertinent budget is the compute spent\nduring evaluation. All the results discussed previously have\nused a tree search of size 64 during evaluation, the same as\nused during training. But there is no reason that the train-time\nsearch and test-time search have to be the same size, and so by\nvarying the size of the test-time compute budget we can see\nin Fig. 8 that larger tree searches at test time can substantially\nimprove the performance of an agent.
+  105  p5  paragraph  [p5-l119..p5-l125 (7)]  Knowing now that compute can be spent in two places,\nat train time and test time, the immediate question is: how do\nthese two budgets trade off? This is illustrated in Fig. 9, which\nshows that the trade-off is linear in log-compute: for each\nadditional 10× of train-time compute, about 15× of test-time\ncompute can be eliminated, down to a floor of a single-node\ntree search.
+  106  p5  figure  [p5-d414..p5-l129 (178)]  {p5-d414..p5-d274 (35)@0 p5-d412..p5-d419 (18)@93 p5-d420..p5-d394 (11)@102 p5-d393..p5-d385 (12)@108 p5-d423..p5-d375 (15)@118 p5-d374..p5-d369 (8)@124 p5-d334..p5-d353 (18)@128 p5-d332..p5-d429 (45)@132}  Test-time compute (FLOPS-seconds) log (test) = -1.2 · log (train) + 0.004 · elo + 29 -500-250\n1e9 -750\n-1000\n1e8 -1250\n-1500\n1e7\n1e6\n1e14 1e15 1e16\nTrain-time compute (FLOPS-seconds)
+  107  p5  caption (Fig. 9) -> 106  [p5-l142..p5-l144 (3)]  Fig. 9. The trade-off between train-time compute and test-time compute. Each\ndotted line gives the minimum train-test compute required for a certain Elo\non a 9 × 9 board
+  108  p5  heading (V)  [p5-l145]  V. DISCUSSION
+  109  p5  paragraph  [p5-l146..p5-l151 (6)]  Our central, concrete result is that when we train AlphaZero\nto play Hex, the compute required can be calculated directly\nfrom the board size and the desired performance. We have\nalso shown that compute during training and compute at test\ntime can be traded off according to simple relationship. These\nresults illuminate several intriguing phenomena.
+  110  p5  paragraph  [p5-l152..p5-l165 (14)]  First, the way in which performance scales with compute is\nthat an agent with twice as much compute as its opponent can\nwin roughly 2/3 of the time. This behaviour is strikingly similar\nto that of a toy model where each player chooses as many\nrandom numbers as they have compute, and the player with\nthe highest number wins3. In this toy model, doubling your\ncompute doubles how many random numbers you draw, and\nthe probability that you possess the largest number is 2/3. This\nsuggests that the complex game play of Hex might actually\nreduce to each agent having a ‘pool’ of strategies proportional\nto its compute, and whoever picks the better strategy wins.\nWhile on the basis of the evidence presented herein we can\nonly consider this to be serendipity, we are keen to see whether\nthe same behaviour holds in other games.
+  111  p5  paragraph  [p5-l166..p5-l178 (13)]  Second, both the relation of performance to board size\nand the relation of performance to compute are smooth.\nBefore embarking on this project, a key unknown was whether\nperformance would show any ‘spikes’ with regards to compute\nor board size. A spike with regards to compute might indicate\nthe model had achieved some key insight, while a spike with\nregards to board size might indicate a minimum complexity\npast which key insights are available for the model to discover.\nAs is however, models’ performance changes smoothly and\npredictably with both increased compute and increased com-\nplexity. However, this could plausibly be a property unique to\nHex and it’s simple rule set, and we would again be keen to\nsee whether the same behaviour holds in other games.
+  112  p5  paragraph  [p5-l179..p5-l180 (2)]  Finally, the simple relationship between compute at train\ntime and compute at test time was originally surprising to us.
+  113  p5  footnote (3)  [p5-l181]  3Thanks and credit to Paul Christiano for making us aware of this.
+  114  p6  paragraph  [p6-l1..p6-l7 (7)]  Our intuition was that test-time compute is much ‘cheaper’\nthan train-time compute, and so we were surprised that one\ncould easily substitute for the other. On reflection however,\nwe believe the key distinction is that an optimization at test-\ntime needs only optimise over one sample, while train-time\ncompute meanwhile must optimise over the entire distribution\nof samples.
+  115  p6  paragraph  [p6-l8..p6-l14 (7)]  In all, these results demonstrate how a relationship between\ncompute and performance identified in small, cheap problems\ncarries directly over to problems sizes that are orders of\nmagnitude more expensive to explore. If this phenomenon\nproves to be general, it opens the way for researchers to\ncontribute to the understanding of problems far larger than\nthe ones they themselves are able to directly study.
+  116  p6  heading  [p6-l15]  ACKNOWLEDGEMENTS
+  117  p6  paragraph  [p6-l16..p6-l23 (8)]  This work was funded by Survival & Flourishing. This work\nhas also benefited greatly from the advice of many friends\nand colleagues. In particular, we wish to acknowledge the\ninvaluable input of Jared Kaplan, Jan Leike, Paul Christiano,\nDanny Hernandez, Jacob Hilton, Matthew Rahtz, Marc Lanc-\ntot, Max O. Smith, Ryan Hayward, Paul Lu, Adam Gleave,\nAsya Bergal, Mario Lezcano Casado, Ben Wang, Jeremy\nSalwen, Clemens Winter, and Ella Guest.
+  118  p6  heading  [p6-l24]  REFERENCES
+  119  p6  paragraph  [p6-l25..p6-l28 (4)]  [1] E. Strubell, A. Ganesh, and A. McCallum, “Energy and policy consid-\nerations for deep learning in NLP,” arXiv preprint arXiv:1906.02243,\n2019.
+  120  p6  paragraph  [p6-l29..p6-l32 (4)]  [2] NRC Letter Signatories, “National Research Cloud Call To Action,”\n2020. [Online]. Available: https://hai.stanford.edu/national- research-\ncloud-joint-letter.
+  121  p6  paragraph  [p6-l33]  [3]
+  122  p6  paragraph  [p6-l34..p6-l35 (2)]  UK Research and Innovation, “Transforming our world with AI,” 2021.\n[4]
+  123  p6  paragraph  [p6-l36..p6-l38 (3)]  J. Hestness, S. Narang, N. Ardalani, G. Diamos, H. Jun, H. Kianinejad,\nM. Patwary, M. Ali, Y. Yang, and Y. Zhou, “Deep learning scaling is\npredictable, empirically,” arXiv preprint arXiv:1712.00409, 2017.
+  124  p6  paragraph  [p6-l39..p6-l42 (4)]  [5] J. S. Rosenfeld, A. Rosenfeld, Y. Belinkov, and N. Shavit, “A con-\nstructive prediction of the generalization error across scales,” arXiv\npreprint arXiv:1909.12673, 2019.
+  125  p6  paragraph  [p6-l43..p6-l46 (4)]  [6] J. Kaplan, S. McCandlish, T. Henighan, T. B. Brown, B. Chess, R.\nChild, S. Gray, A. Radford, J. Wu, and D. Amodei, “Scaling laws for\nneural language models,” arXiv preprint arXiv:2001.08361, 2020.
+  126  p6  paragraph  [p6-l47..p6-l51 (5)]  [7] T. Henighan, J. Kaplan, M. Katz, M. Chen, C. Hesse, J. Jackson,\nH. Jun, T. B. Brown, P. Dhariwal, S. Gray, et al., “Scaling laws for\nautoregressive generative modeling,” arXiv preprint arXiv:2010.14701,\n2020.
+  127  p6  paragraph  [p6-l52..p6-l55 (4)]  [8] J. S. Rosenfeld, J. Frankle, M. Carbin, and N. Shavit, “On the pre-\ndictability of pruning across scales,” arXiv preprint arXiv:2006.10621,\n2020.
+  128  p6  paragraph  [p6-l56..p6-l58 (3)]  [9] D. Hernandez, J. Kaplan, T. Henighan, and S. McCandlish, “Scaling\nlaws for transfer,” arXiv preprint arXiv:2102.01293, 2021.
+  129  p6  paragraph  [p6-l59..p6-l62 (4)]  [10] Wikipedia contributors, “Hex — Wikipedia, the free encyclopedia,”\n2020. [Online]. Available: https://en.wikipedia.org/w/index.php?title=\nHex%5C&oldid=996842461.
+  130  p6  paragraph  [p6-l63..p6-l67 (5)]  [11] D. Silver, T. Hubert, J. Schrittwieser, I. Antonoglou, M. Lai, A. Guez,\nM. Lanctot, L. Sifre, D. Kumaran, T. Graepel, et al., “A general\nreinforcement learning algorithm that masters chess, shogi, and go\nthrough self-play,” Science, vol. 362, no. 6419, pp. 1140–1144, 2018.
+  131  p6  paragraph  [p6-l68..p6-l71 (4)]  [12] R. A. DeVore, R. Howard, and C. Micchelli, “Optimal nonlinear\napproximation,” Manuscripta mathematica, vol. 63, no. 4, pp. 469–478,\n1989.
+  132  p6  paragraph  [p6-l72..p6-l74 (3)]  [13] M. Hutter, “Learning curve theory,” arXiv preprint arXiv:2102.04074,\n2021.
+  133  p6  paragraph  [p6-l75..p6-l77 (3)]  [14] J. Hilton and J. Tang, “Scaling laws for reinforcement learning,” In\npreparation.
+  134  p6  paragraph  [p6-l78..p6-l81 (4)]  [15] P. Christiano, “AlphaGo Zero and capability amplification,” 2019.\n[Online]. Available: https : / / www . lesswrong . com / posts /\nHA3oArypzNANvXC38/alphago-zero-and-capability-amplification.
+  135  p6  paragraph  [p6-l82]  [16]
+  136  p6  paragraph  [p6-l83..p6-l84 (2)]  P. Hein, “Vil de laere polygon?” Politiken, vol. December 26, 1942.\n[17]
+  137  p6  paragraph  [p6-l85..p6-l86 (2)]  R. B. Hayward and B. Toft, Hex: The Full Story. CRC Press, 2019.\n[18]
+  138  p6  paragraph  [p6-l87..p6-l88 (2)]  M. Seymour, “Hex: A strategy guide,” 2020. [Online]. Available: http:\n//www.mseymour.ca/hex_book/hexstrat.html.
+  139  p6  paragraph  [p6-l89..p6-l92 (4)]  [19] S.-C. Huang, B. Arneson, R. B. Hayward, M. Müller, and J. Pawlewicz,\n“Mohex 2.0: A pattern-based mcts hex player,” in International Con-\nference on Computers and Games, Springer, 2013, pp. 60–71.
+  140  p6  paragraph  [p6-l93..p6-l95 (3)]  [20] K. Young, G. Vasan, and R. Hayward, “Neurohex: A deep q-learning\nhex agent,” in Computer Games, Springer, 2016, pp. 3–18.
+  141  p6  paragraph  [p6-l96..p6-l98 (3)]  [21] T. Anthony, Z. Tian, and D. Barber, “Thinking fast and slow with deep\nlearning and tree search,” arXiv preprint arXiv:1705.08439, 2017.
+  142  p6  paragraph  [p6-l99..p6-l105 (7)]  [22] T. Cazenave, Y.-C. Chen, G.-W. Chen, S.-Y. Chen, X.-D. Chiu, J.\nDehos, M. Elsa, Q. Gong, H. Hu, V. Khalidov, C.-L. Li, H.-I. Lin,\nY.-J. Lin, X. Martinet, V. Mella, J. Rapin, B. Roziere, G. Synnaeve,\nF. Teytaud, O. Teytaud, S.-C. Ye, Y.-J. Ye, S.-J. Yen, and S. Zagoruyko,\n“Polygames: Improved zero learning,” 2020. arXiv: 2001 . 09832\n[cs.LG].
+  143  p6  paragraph  [p6-l106..p6-l108 (3)]  [23] ChessProgramming contributors, “Engine testing,” 2020. [Online].\nAvailable: https://www.chessprogramming.org/Engine%5C_Testing.
+  144  p6  paragraph  [p6-l109..p6-l111 (3)]  [24] A. E. Elo, The rating of chessplayers, past and present. Arco Pub.,\n1978.
+  145  p6  paragraph  [p6-l112..p6-l114 (3)]  [25] D. Balduzzi, K. Tuyls, J. Perolat, and T. Graepel, “Re-evaluating\nevaluation,” 2018. arXiv: 1806.02643 [cs.LG].
+  146  p6  paragraph  [p6-l115..p6-l118 (4)]  [26] M. Rowland, S. Omidshafiei, K. Tuyls, J. Perolat, M. Valko, G.\nPiliouras, and R. Munos, “Multiagent evaluation under incomplete\ninformation,” 2020. arXiv: 1909.09849 [cs.MA].
+  147  p6  paragraph  [p6-l119..p6-l122 (4)]  [27] W. M. Czarnecki, G. Gidel, B. Tracey, K. Tuyls, S. Omidshafiei, D.\nBalduzzi, and M. Jaderberg, “Real world games look like spinning\ntops,” 2020. arXiv: 2004.09468 [cs.LG].
+  148  p6  paragraph  [p6-l123..p6-l127 (5)]  [28] Henderson, Philip and Arneson, Broderick and Pawlewicz, Jakub\nand Huang, Aja and Young, Kenny and Gao, Chao, “Mohex,” ver-\nsion d450c01, Feb. 25, 2020. [Online]. Available: https://github.com/\ncgao3/benzene-vanilla-cmake.
+  149  p6  paragraph  [p6-l128..p6-l131 (4)]  [29] J. Pawlewicz, R. Hayward, P. Henderson, and B. Arneson, “Stronger\nvirtual connections in hex,” IEEE Transactions on Computational\nIntelligence and AI in Games, vol. 7, no. 2, pp. 156–166, 2014.
+  150  p6  paragraph  [p6-l132..p6-l135 (4)]  [30] J. Pawlewicz and R. B. Hayward, “Scalable parallel dfpn search,” in\nInternational Conference on Computers and Games, Springer, 2013,\npp. 138–150.
+  151  p6  paragraph  [p6-l136..p6-l138 (3)]  [31] M. E. Glickman, “The glicko system,” Boston University, vol. 16,\npp. 16–17, 1995.
+  152  p6  paragraph  [p6-l139..p6-l142 (4)]  [32] T. Minka, T. Graepel, and R. Herbrich, “Trueskill tm: A bayesian skill\nrating system,” Advances in neural information processing systems,\n2007.
+  153  p6  paragraph  [p6-l143..p6-l145 (3)]  [33] O. Contributors, “Openspiel: A framework for reinforcement learning\nin games,” 2020. arXiv: 1908.09453 [cs.LG].
+  154  p6  paragraph  [p6-l146..p6-l148 (3)]  [34] D. J. Wu, “Accelerating self-play learning in go,” 2020. arXiv: 1902.\n10565 [cs.LG].
+  155  p6  paragraph  [p6-l149..p6-l152 (4)]  [35] Y. Tian, J. Ma, Q. Gong, S. Sengupta, Z. Chen, J. Pinkerton, and\nC. L. Zitnick, “Elf opengo: An analysis and open reimplementation of\nalphazero,” 2019. arXiv: 1902.04522 [cs.AI].
+  156  p6  paragraph  [p6-l153..p6-l156 (4)]  [36] S. Dalton, I. Frosio, and M. Garland, “Accelerating reinforcement\nlearning through gpu atari emulation,” 2020. arXiv: 1907 . 08467\n[cs.LG].
+  157  p6  paragraph  [p6-l157..p6-l159 (3)]  [37] Andy L Jones, “Megastep,” version 0.1, Jul. 7, 2020. [Online]. Avail-\nable: https://andyljones.com/megastep.
+  158  p6  paragraph  [p6-l160..p6-l163 (4)]  [38] J.-B. Grill, F. Altché, Y. Tang, T. Hubert, M. Valko, I. Antonoglou,\nand R. Munos, “Monte-carlo tree search as regularized policy opti-\nmization,” 2020. arXiv: 2007.12509 [cs.LG].
+  159  p6  paragraph  [p6-l164..p6-l166 (3)]  [39] A. Stooke and P. Abbeel, “Accelerated methods for deep reinforcement\nlearning,” 2019. arXiv: 1803.02811 [cs.LG].
+  160  p6  paragraph  [p6-l167..p6-l169 (3)]  [40] S. McCandlish, J. Kaplan, D. Amodei, and O. D. Team, “An empirical\nmodel of large-batch training,” 2018. arXiv: 1812.06162 [cs.LG].
+  161  p6  paragraph  [p6-l170..p6-l174 (5)]  [41] O. Vinyals, I. Babuschkin, W. M. Czarnecki, M. Mathieu, A. Dudzik,\nJ. Chung, D. H. Choi, R. Powell, T. Ewalds, P. Georgiev, et al.,\n“Grandmaster level in starcraft ii using multi-agent reinforcement\nlearning,” Nature, vol. 575, no. 7782, pp. 350–354, 2019.
+  162  p6  paragraph  [p6-l175..p7-l2 (7)]  [42] OpenAI, : C. Berner, G. Brockman, B. Chan, V. Cheung, P. D˛ebiak,\nC. Dennison, D. Farhi, Q. Fischer, S. Hashme, C. Hesse, R. Józefowicz,\nS. Gray, C. Olsson, J. Pachocki, M. Petrov, H. P. d. O. Pinto, J. Raiman,\nT. Salimans, J. Schlatter, J. Schneider, S. Sidor, I. Sutskever, J. Tang,\nF. Wolski, and S. Zhang, “Dota 2 with large scale deep reinforcement\nlearning,” 2019. arXiv: 1912.06680 [cs.LG].
+  163  p7  paragraph  [p7-l3..p7-l5 (3)]  [43] K. Cobbe, J. Hilton, O. Klimov, and J. Schulman, “Phasic policy\ngradient,” 2020. arXiv: 2009.04416 [cs.LG].
+  164  p7  paragraph  [p7-l6..p7-l19 (14)]  [44] PyTorch Contributors, “Pytorch: An imperative style, high-\nperformance deep learning library,” in Advances in Neural\nInformation Processing Systems 32, H. Wallach, H. Larochelle,\nA. Beygelzimer, F. d’Alché-Buc, E. Fox, and R. Garnett, Eds.,\nCurran Associates, Inc., 2019, pp. 8024–8035. [Online]. Available:\nhttp://papers.neurips.cc/paper/9015-pytorch-an-imperative-style-high-\nperformance-deep-learning-library.pdf.
+  165  p7  paragraph  [p7-l20..p7-l23 (4)]  [45] M. Lezcano-Casado, “Trivializations for gradient-based optimization\non manifolds,” in Advances in Neural Information Processing Systems,\nNeurIPS, 2019, pp. 9154–9164.
+  166  p7  paragraph  [p7-l24..p7-l28 (5)]  [46] NumPy Contributors, “Array programming with NumPy,” Nature,\nvol. 585, no. 7825, pp. 357–362, Sep. 2020. DOI: 10.1038/s41586-\n020-2649-2. [Online]. Available: https://doi.org/10.1038/s41586-020-\n2649-2.
+  167  p7  paragraph  [p7-l29..p7-l32 (4)]  [47] SciPy Contributors, “SciPy 1.0: Fundamental Algorithms for Scientific\nComputing in Python,” Nature Methods, vol. 17, pp. 261–272, 2020.\nDOI: 10.1038/s41592-019-0686-2.
+  168  p7  paragraph  [p7-l33..p7-l36 (4)]  [48] Pandas Contributors, Pandas-dev/pandas: Pandas 1.0.3, version v1.0.3,\nMar. 2020. DOI: 10.5281/zenodo.3715232. [Online]. Available: https:\n//doi.org/10.5281/zenodo.3715232.
+  169  p7  paragraph  [p7-l37..p7-l41 (5)]  [49] F. Pérez and B. E. Granger, “IPython: A system for interactive scientific\ncomputing,” Computing in Science and Engineering, vol. 9, no. 3,\npp. 21–29, May 2007, ISSN: 1521-9615. DOI: 10.1109/MCSE.2007.53.\n[Online]. Available: https://ipython.org.
+  170  p7  paragraph  [p7-l42..p7-l45 (4)]  [50] J. D. Hunter, “Matplotlib: A 2d graphics environment,” Computing in\nScience & Engineering, vol. 9, no. 3, pp. 90–95, 2007. DOI: 10.1109/\nMCSE.2007.55.
+  171  p7  paragraph  [p7-l46..p7-l49 (4)]  [51] Plotnine Contributors, Has2k1/plotnine: V0.8.0, version v0.8.0, Mar.\n2021. DOI: 10.5281/zenodo.4636791. [Online]. Available: https://doi.\norg/10.5281/zenodo.4636791.
+  172  p7  heading  [p7-l50]  APPENDIX
+  173  p7  heading (A)  [p7-l51]  A. AlphaZero Implementation
+  174  p7  paragraph  [p7-l52..p7-l55 (4)]  While our implementation was heavily influenced by several\ndifferent open-source AlphaZero implementations [22], [33]–\n[35], our unusual use-case - training small agents on small\nboards - lead to some unusual design decisions.
+  175  p7  heading (1))  [p7-l56]  1) Small networks:
+  176  p7  paragraph  [p7-l56b..p7-l63 (8)]  The original AlphaZero and its open-\nsource replications used very large residual convnets. ELF\nOpenGo [35], for example, uses a 256-filter 20-block con-\nvolutional network, weighing in at roughly 20m parameters\nand 2 GF-s for a forward pass on a single sample. In our\npreliminary work however, we found that on the small boards\nwe work with, far smaller - and faster - networks could make\nit to perfect play.
+  177  p7  paragraph  [p7-l64..p7-l68 (5)]  In particular, we found that perfect play on a 9×9 board can\nbe achieved by a fully-connected residual net with two layers\nof 512 neurons, along with an input and output layer. This net\nweighs in at 500k parameters and 500 KF-s for a forward pass,\na tiny fraction of the cost of the original AlphaZero networks.
+  178  p7  heading (2))  [p7-l69]  2) Vectorization:
+  179  p7  paragraph  [p7-l69b..p7-l76 (8)]  These very-small networks open the way\nto further speedups. When the neural networks involved in\na reinforcement learning problem are large, the time taken\nto forward- and backward-propagate through the network\ndominates the run time of the algorithm. As such, it doesn’t\noften make sense to invest effort in speeding up other parts\nof the implementation. When the neural networks are small\nhowever, these other-parts come to the fore.
+  180  p7  paragraph  [p7-l77..p7-l83 (7)]  In contrast to other AlphaZero implementations, where the\nenvironment and tree search are implemented on the CPU, our\nimplementation is wholly-GPU based. Both the rules of Hex\nand the tree search codes are written in CUDA and carried out\non the GPU. This enables us to massively parallelise things,\nwith a typical training setup collecting experience from 32k\nHex boards in parallel.
+  181  p7  paragraph  [p7-l84..p7-l86 (3)]  This is a technique that has been implemented now for\na range of environments [36], [37], but ours is the first\napplication of the technique to board games and to MCTS.
+  182  p7  heading (3))  [p7-l87]  3) Regularized tree search:
+  183  p7  paragraph  [p7-l87b..p7-l93 (7)]  If AlphaZero’s tree search\ndiscovers a particularly high-value strategy during exploration,\nit can take many, many simulations before the high value of\nthat strategy is fully reflected at the root node. This issue\nwas identified in Grill et al. [38], which also shows it can\nbe resolved by solving a simple optimization problem at each\nnode.
+  184  p7  paragraph  [p7-l94..p7-l99 (6)]  We found that adapting their solution let us use dramatically\nfewer nodes in our search tree. We did however find that in\nthe small-network regime this work is concerned with, the\nbisection search proposed by Grill et al. can be a significant\nfactor in the runtime. Fortunately this issue was easily resolved\nby replacing the bisection search with a Newton search.
+  185  p7  paragraph  [p7-l100..p7-l107 (8)]  We also discovered that the ideal coefficient of exploration,\ncpuct, was far lower than advertised elsewhere in the literature.\nThis corresponds to a lower emphasis on the prior policy\ndistribution versus the findings of the tree search. Our ideal\nvalue was in the region of 1/16, compared to the 2 used in\nprior work. We remain uncertain as to whether this is due to\nsome peculiarity of our setup, or a consequence of our use of\nregularized tree search.
+  186  p7  heading (4))  [p7-l108]  4) Large batches:
+  187  p7  paragraph  [p7-l108b..p7-l110 (3)]  It has been observed that many reinforce-\nment learning schemes are substantially faster and more stable\nwhen large batch sizes are used [39].
+  188  p7  paragraph  [p7-l111..p7-l119 (9)]  In typical AlphaZero implementations however, the batch\nsize is typically ≈ 1000 samples. We are not certain as to\nwhy this is the case, but suspect it is a consequence of large\nsize of the value/policy network limiting how much can be\nheld in memory at once. With our particularly-small networks\nhowever, this is much relaxed, and so our runs typically use\na batch size of 32k samples. This size was arrived at by\ncalculating the gradient noise scale [40], which is roughly 32k\non the largest boards.
+  189  p7  heading (5))  [p7-l120]  5) Small buffer:
+  190  p7  paragraph  [p7-l120b..p7-l130 (11)]  A final discovery was that while many\nother multi-agent training schemes include large replay buffers\n[11], tournaments [41] and leagues [42] as a way to suppress\ncyclic patterns during training, we found that none of these\nwere necessary in our implementation. We do not know if\nthis is a consequence of our choice of game, our small board\nsizes, our small agents, or our large batches, but the outcome\nis that we could use a very small replay buffer - 2m samples,\nor 64 steps of our 32k-replica environment. This lead to a\ndramatic speedup in training, plausibly due to the much lower\nstaleness of the samples ingested by the learner [42], [43].
+  191  p7  heading (6))  [p7-l131]  6) Validity:
+  192  p7  paragraph  [p7-l131b..p7-l134 (4)]  In all we have made many novel adjustments\nto AlphaZero in this work, and if we were claim superiority\nover a more conventional implementation then we would be\nobliged to present a wide array of baselines and ablations.
+  193  p8  figure  [p8-d83..p8-l4 (115)]  {p8-d83..p8-d2 (33)@0 p8-d84..p8-d69 (15)@1 p8-d80..p8-d79 (2)@3 p8-d67..p8-d68 (3)@9 p8-d78..p8-d77 (2)@31 p8-d64..p8-d65 (3)@36 p8-d76..p8-d75 (2)@38 p8-d61..p8-d74 (4)@45 p8-d73@47 p8-d58..p8-d59 (3)@52 p8-d72..p8-d97 (30)@54}  0\n3\n500 4\nElo v. perfect play 5\n1000\n6\n1500 7\n8\n2000\n9\n1e11 1e14 1e17\nTraining compute (FLOPS-seconds)
+  194  p8  caption (Fig. 10) -> 193  [p8-l18..p8-l19 (2)]  Fig. 10. When computed using top-agent evaluation instead, the frontiers are\nnoisier than in league evaluation but display the same form and similar fits.
+  195  p8  caption (TABLE IV) -> 196  [p8-l20..p8-l21 (2)]  TABLE IV\nFITTED FRONTIER PARAMETERS (TOP-AGENT EVALUATION)
+  196  p8  table  [p8-d99..p8-d101 (13)]  {p8-d99@0 p8-d100@19 p8-d101@59}  mflops mboardsize c\nplateau -330 820\nincline 600 -590 -4700
+  197  p8  paragraph  [p8-l32..p8-l35 (4)]  However, this work’s goal is not to present a fast Hex solver.\nThe critical property is simply whether our implementation\ncan achieve perfect play, and by comparison to MoHex we\nfind ourselves suitably convinced of this.
+  198  p8  heading (B)  [p8-l36]  B. Handling Non-Transitivity
+  199  p8  paragraph  [p8-l37..p8-l45 (6)]  As discussed in §II-D, Elo ratings are non-transitive. One\nworry we had was that the compute frontiers observed here\nmight be a product of this non-transitivity and the varying\nnumbers of agents used at different board sizes. To resolve\nthis worry we also tried evaluating every agent directly against\na single top-rated agent.
+  200  p8  heading (C)  [p8-l41]  C. Alternate curve models
+  201  p8  paragraph  [p8-l42..p8-l43 (2)]  We experimented with several functional forms for the\ncompute frontiers.
+  202  p8  paragraph  [p8-l46..p8-l53 (8)]  This ‘top-agent’ evaluation has no transitivity issues, but\ndoes require matchups between agents of vastly different skill\nlevels. The 2,000 Elo difference between random and perfect\nplay on a 9 × 9 board (Fig. 5) implies that the random agent\nwill win 1 in 1m games against the perfect agent. This means\nwe would need to play 10m games to properly resolve the\nrating of the random agent.
+  203  p8  paragraph  [p8-l54..p8-l61 (8)]  While this is more than we could afford across the 2,800\nagents in our stable, we decided to play a limited number of\ngames - 64k - between each agent and a top-rated agent. We\nfound that the frontiers derived using this setup were noisier\nthan the ones generated by playing every agent against every\nother, but that the pattern was similar in form and fit. The\nfrontiers from this evaluation method can be seen in Fig. 10,\nand give the fitted parameters in Table IV.
+  204  p8  paragraph  [p8-l62..p8-l63 (2)]  In all, we are convinced that the compute frontiers observed\nare not due to non-transitivity.
+  205  p8  paragraph  [p8-l64..p8-l67 (4)]  Linear models were our first choice, but the notably non-\nlinear behaviour at the top and bottom of each curve damaged\nthe estimates of the slope of each frontier and the compute\nrequired for perfect play.
+  206  p8  paragraph  [p8-l68..p8-l71 (4)]  Sigmoid models meanwhile were much better fits, and their\nsmoothness is arguably a better fit for the phenomena in\nquestion. However, that same smoothness makes interpreting\ntheir parameters much harder.
+  207  p8  paragraph  [p8-l72..p8-l74 (3)]  The change-point model used in the main text is as good of a\nfit (in terms of MSE) as the sigmoid model, but its parameters\nare much easier to interpret.
+  208  p8  heading (D)  [p8-l75]  D. Software
+  209  p8  paragraph  [p8-l76..p8-l78 (3)]  This work depended principally on the libraries pytorch\n[44], geotorch [45], numpy [46], scipy [47], pandas [48],\nipython [49], matplotlib [50] and plotnine [51].
+  sections
+    1  blocks 4-12  I. INTRODUCTION
+    1  blocks 12-37  II. BACKGROUND
+      2  blocks 13-18  A. Scaling Laws
+      2  blocks 18-24  B. AlphaZero
+      2  blocks 24-29  C. Hex
+      2  blocks 29-37  D. Ratings and Elo
+    1  blocks 37-78  III. METHODS
+      2  blocks 39-45  A. AlphaZero
+      2  blocks 45-60  B. Models
+        3  blocks 48-54  1) Board size
+        3  blocks 54-56  2) Agent architecture
+        3  blocks 56-58  3) Run length
+        3  blocks 58-60  4) Snapshots
+      2  blocks 60-68  C. Evaluation
+        3  blocks 64-68  1) Hyperparameters
+      2  blocks 68-71  D. Hardware
+      2  blocks 71-78  E. Curve fitting
+    1  blocks 78-108  IV. RESULTS
+      2  blocks 79-94  A. Frontier parameters
+        3  blocks 86-88  1) Slope
+        3  blocks 88-90  2) Perfect play
+        3  blocks 90-92  3) Takeoff
+        3  blocks 92-94  4) Random play
+      2  blocks 94-97  B. Predictive errors
+      2  blocks 97-108  C. Train-test trade-off
+    1  blocks 108-116  V. DISCUSSION
+    1  blocks 116-118  ACKNOWLEDGEMENTS
+    1  blocks 118-172  REFERENCES
+    1  blocks 172-210  APPENDIX
+      2  blocks 173-198  A. AlphaZero Implementation
+        3  blocks 175-178  1) Small networks
+        3  blocks 178-182  2) Vectorization
+        3  blocks 182-186  3) Regularized tree search
+        3  blocks 186-189  4) Large batches
+        3  blocks 189-191  5) Small buffer
+        3  blocks 191-198  6) Validity
+      2  blocks 198-200  B. Handling Non-Transitivity
+      2  blocks 200-208  C. Alternate curve models
+      2  blocks 208-210  D. Software
+  
+  '''
+# ---
 # name: test_golden_file[arxiv2024-arsiwalla-qualia-meaning]
   '''
   arxiv2024-arsiwalla-qualia-meaning.pdf  language en  blocks 318
