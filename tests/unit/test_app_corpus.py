@@ -56,6 +56,11 @@ CHAPTERS = {
         "3 Do Raw Feels Have Subjective Meaning?", "4 The Formal Structure of Meaning",
         "5 Discussion", "Acknowledgments", "*References",
     ],
+    # IEEE sections, found by number and place (#1763)
+    "arxiv2021-jones-scaling-laws": [
+        "arxiv2021-jones-scaling-laws", "I. INTRODUCTION", "II. BACKGROUND", "III. METHODS",
+        "IV. RESULTS", "V. DISCUSSION", "ACKNOWLEDGEMENTS", "*REFERENCES", "APPENDIX",
+    ],
     "arxiv2017-maass-privacyscore": [
         "PrivacyScore", "1 Einleitung", "2 Verwandte Arbeiten", "3 PrivacyScore im Überblick",
         "4 Sicherheits- und Privatheitstests", "5 Ethische Fragestellungen",

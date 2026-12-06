@@ -74,6 +74,26 @@
     'tables-and-figures: accepted': 1,
   })
 # ---
+# name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2021-jones-scaling-laws]
+  dict({
+    'abbreviations: accepted': 18,
+    'characters: accepted': 23,
+    'characters: set-aside': 13,
+    'citations: accepted': 46,
+    'citations: set-aside': 51,
+    'footnote-texts: switched-off': 3,
+    'footnotes: accepted': 8,
+    'footnotes: set-aside': 1,
+    'formulas: accepted': 3,
+    'links: accepted': 2,
+    'links: set-aside': 36,
+    'numbers-and-units: accepted': 43,
+    'numbers-and-units: set-aside': 19,
+    'page-furniture: accepted': 1,
+    'references: accepted': 54,
+    'tables-and-figures: accepted': 18,
+  })
+# ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2024-arsiwalla-qualia-meaning]
   dict({
     'abbreviations: accepted': 15,
