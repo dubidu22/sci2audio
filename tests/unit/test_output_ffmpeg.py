@@ -8,7 +8,9 @@ cover and the AI label, and that the timing is exact. Files are read back by par
 
 from __future__ import annotations
 
+import ast
 import itertools
+import re
 import subprocess
 import time
 from dataclasses import replace
@@ -174,8 +176,9 @@ def test_a_run_over_its_time_limit_is_stopped(tmp_path: Path) -> None:
     """A cover check that hangs must not block the job before the first chunk (#1400)."""
     started = time.monotonic()
     with pytest.raises(FfmpegTimeoutError, match=r"within 0\.5 s") as raised:
+        # a colour source, as the bundled audio-only build has no anullsrc (#1971)
         Ffmpeg(find_ffmpeg(), timeout=0.5).run(
-            ["-f", "lavfi", "-i", "anullsrc=r=8000", "-f", "null", "-"]
+            ["-f", "lavfi", "-i", "color=c=black:s=16x16", "-f", "null", "-"]
         )
     # the run ends near its 0.5 s limit, not when ffmpeg would; 20 times it leaves room for load
     # clock-bound: a limit that is not enforced, which pytest-timeout would only catch at 30 s
@@ -220,3 +223,49 @@ def test_percent_signs_in_names_are_taken_literally(tmp_path: Path) -> None:
     assert written.mp3s[0].name == "100% Science - 01 50% done.mp3"
     assert any("attached pic" in line for line in streams(written.m4b))
     assert tags_of(ffmetadata(written.mp3s[0]))["title"] == "50% done"
+
+
+TESTS = Path(__file__).resolve().parents[1]
+BUILD = TESTS.parent / "packaging" / "ffmpeg" / "build.sh"
+
+
+def lavfi_sources(path: Path) -> list[str]:
+    """The source after each `"-f", "lavfi", "-i"` in a file's list and tuple literals."""
+    sources: list[str] = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if not isinstance(node, ast.List | ast.Tuple):
+            continue
+        words = [
+            e.value if isinstance(e, ast.Constant) and isinstance(e.value, str) else None
+            for e in node.elts
+        ]
+        for i in range(len(words) - 3):
+            if words[i : i + 3] == ["-f", "lavfi", "-i"]:
+                # a source built at run time cannot be checked here, so it fails by name
+                sources.append(words[i + 3] or f"<not a literal in {path.name}>")
+    return sources
+
+
+def filter_names(graph: str) -> set[str]:
+    """`color=c=red:s=16x16,format=gray` -> {"color", "format"} (pad labels dropped)."""
+    chain = re.sub(r"\[[^\]]*\]", "", graph)
+    return {part.split("=", 1)[0].strip() for part in re.split(r"[,;]", chain) if part.strip()}
+
+
+def test_every_lavfi_source_of_the_tests_is_in_the_bundled_build() -> None:
+    """The installers run the fast tests against the audio-only build (#1971): a lavfi
+    source it was not configured with fails there alone, never on a PR or the full run."""
+    enabled = {
+        name
+        for names in re.findall(r"--enable-filter=([\w,]+)", BUILD.read_text(encoding="utf-8"))
+        for name in names.split(",")
+    }
+    used: dict[str, set[str]] = {}
+    for path in sorted(TESTS.rglob("*.py")):
+        if "lavfi" in path.read_text(encoding="utf-8"):
+            for source in lavfi_sources(path):
+                for name in filter_names(source):
+                    used.setdefault(name, set()).add(path.name)
+    assert "color" in used  # the scan finds the sources it is meant to check
+    missing = {name: sorted(files) for name, files in used.items() if name not in enabled}
+    assert missing == {}, f"not in packaging/ffmpeg/build.sh --enable-filter: {missing}"
