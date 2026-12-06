@@ -8076,6 +8076,51 @@ expected = [
 ]
 
 [[case]]
+id = "a-slash-between-words-before-a-removed-citation-reads-and"
+audit = 0
+issue = 1422
+goal = "A slash between two words reads 'and' also where the citations step removes a citation after it or before it, spaced or glued, as a second run reads it once the citation is gone (D-577, ruling of 5 Dec 2026, #1422): 'Table / [1] Table.' reads 'Table and Table.' on both runs (was 'Table / Table.' on the first), 'cats/[1] dogs.' reads 'cats and dogs.' (was 'cats/ dogs.'). A list, a pair of opposites and a spaced slash before an author-year citation read as they do without the citation; a rate and an acronym stay."
+blocks = [
+    { kind = "paragraph", text = "Table / [1] Table." },
+    { kind = "paragraph", text = "We compare cats/[1] dogs." },
+    { kind = "paragraph", text = "We compare cats/ [2] dogs." },
+    { kind = "paragraph", text = "We compare cats [1]/dogs." },
+    { kind = "paragraph", text = "We compare cats/[1, 2] dogs/[3] mice." },
+    { kind = "paragraph", text = "We compare schools / (Smith, 2019) clubs." },
+    { kind = "paragraph", text = "The answer is yes/[4] no." },
+    { kind = "paragraph", text = "It costs 3 dollars/[1] month." },
+    { kind = "paragraph", text = "We use TCP/[1] IP." },
+]
+expected = [
+    "Table and Table.",
+    "We compare cats and dogs.",
+    "We compare cats and dogs.",
+    "We compare cats and dogs.",
+    "We compare cats, dogs and mice.",
+    "We compare schools and clubs.",
+    "The answer is yes or no.",
+    "It costs 3 dollars/ month.",
+    "We use TCP/ IP.",
+]
+
+[[case]]
+id = "a-slash-before-a-kept-citation-stays"
+audit = 0
+issue = 1422
+goal = "With the Citations category off the citation stays and is read, so a slash before or after it joins no two words and stays as printed, as before (ruling of 5 Dec 2026, #1422)."
+switched_off = ["citations"]
+blocks = [
+    { kind = "paragraph", text = "Table / [1] Table." },
+    { kind = "paragraph", text = "We compare cats/[1] dogs." },
+    { kind = "paragraph", text = "We compare cats [1]/dogs." },
+]
+expected = [
+    "Table / [1] Table.",
+    "We compare cats/[1] dogs.",
+    "We compare cats [1]/dogs.",
+]
+
+[[case]]
 id = "a-comparison-before-a-link-the-links-step-removes"
 audit = 0
 issue = 1382

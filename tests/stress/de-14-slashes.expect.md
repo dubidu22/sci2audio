@@ -38,7 +38,7 @@ A slash between two words reads "und", a list of three or more "a, b und c", a p
 | `Die Klassen 5/6 hörten` | "die Klassen 5 und 6"; today "die Klassen 5 Sechstel": the pair is read as a fraction | new |
 | `hörten z. B./u. a. Sachtexte` | "zum Beispiel und unter anderem": abbreviations count by their words | handled: slashes |
 | `die Klassen 7/8 Erzählungen` | "die Klassen 7 und 8"; today "die Klassen 7 Achtel" | new |
-| `schrieb „Tabelle / [1] Tabelle“ auf` | the same on both runs; today run 1 "Tabelle / Tabelle", run 2 "Tabelle und Tabelle" | open: #1422 |
+| `schrieb „Tabelle / [1] Tabelle“ auf` | "Tabelle und Tabelle" on both runs | handled: slashes |
 | `Gezählt wurden gelesene/ungelesene Kapitel` | "gelesene und ungelesene Kapitel" | handled: slashes |
 | `Kapitel, Hörzeit/Tag und` | "Hörzeit pro Tag", kept as a rate | handled: slashes |
 | `von Lesen/Hören als Paar` | "Lesen und Hören" | handled: slashes |

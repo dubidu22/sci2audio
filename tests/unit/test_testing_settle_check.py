@@ -28,12 +28,12 @@ AGREEING = make_document(
     ]
 )
 
-# #1422, open: the slashes step reads "/" between words as "and" only once the citations
-# step's "[1]" is gone, so a second run reads "Table and Table."
-SLASH_BEFORE_CITATION = make_document(
+# #1408, open: the citations step keeps "[5]" after the sign "⇐=", but after the words the
+# statistics step reads it as ("is implied by") it reads "reference 5", as a second run does
+ARROW_BEFORE_CITATION = make_document(
     [
         (BlockKind.PARAGRAPH, "The first block stays as printed."),
-        (BlockKind.PARAGRAPH, "Table / [1] Table."),
+        (BlockKind.PARAGRAPH, "A lone arrow ⇐= [5] here."),
     ]
 )
 
@@ -50,18 +50,18 @@ def test_a_document_whose_views_already_agree_reports_nothing() -> None:
 
 
 def test_a_known_second_run_issue_is_reported_with_its_block_span_and_two_steps() -> None:
-    report = settle_check(SLASH_BEFORE_CITATION, EN)
+    report = settle_check(ARROW_BEFORE_CITATION, EN)
 
     (found,) = report.disagreements
     assert found.block == 1
-    assert found.step == "slashes"
-    assert found.others == ("citations",)
-    # the slashes step would read " / " as " and " across the citation the other step removes
-    assert found.span == Span(1, 5, 12)
-    assert SLASH_BEFORE_CITATION.text_of(found.span) == " / [1] "
-    assert (found.was, found.would_be) == (" / ", " and ")
+    assert found.step == "citations"
+    assert found.others == ("statistics",)
+    # the citations step would read "[5]" as a reference after the arrow the other step reads
+    assert found.span == Span(1, 16, 19)
+    assert ARROW_BEFORE_CITATION.text_of(found.span) == "[5]"
+    assert (found.was, found.would_be) == ("[5]", "reference 5")
     assert report.changed_blocks == frozenset({1})
-    assert report.pairs() == {("slashes", "citations"): 1}
+    assert report.pairs() == {("citations", "statistics"): 1}
 
 
 def test_the_other_step_is_named_where_its_edit_stands_in_another_block() -> None:
@@ -82,24 +82,24 @@ def test_the_other_step_is_named_where_its_edit_stands_in_another_block() -> Non
 
 
 def test_the_check_times_both_rounds() -> None:
-    report = settle_check(SLASH_BEFORE_CITATION, EN)
+    report = settle_check(ARROW_BEFORE_CITATION, EN)
 
     assert report.first_round > 0
     assert report.extra_round > 0
 
 
 def test_the_check_changes_neither_the_document_nor_the_first_round() -> None:
-    before = run_steps(SLASH_BEFORE_CITATION, EN)
+    before = run_steps(ARROW_BEFORE_CITATION, EN)
 
-    settle_check(SLASH_BEFORE_CITATION, EN)
+    settle_check(ARROW_BEFORE_CITATION, EN)
 
-    assert run_steps(SLASH_BEFORE_CITATION, EN) == before
+    assert run_steps(ARROW_BEFORE_CITATION, EN) == before
 
 
 def test_a_step_of_a_switched_off_category_is_not_checked() -> None:
-    off = {step.category for step in BUILT_IN_STEPS if step.id == "slashes"}
+    off = {step.category for step in BUILT_IN_STEPS if step.id == "citations"}
 
-    report = settle_check(SLASH_BEFORE_CITATION, EN, switched_off=off)
+    report = settle_check(ARROW_BEFORE_CITATION, EN, switched_off=off)
 
     assert report.disagreements == ()
 
@@ -119,14 +119,14 @@ def test_the_script_prints_the_report_for_a_text(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     script = load_script()
-    monkeypatch.setattr(sys, "argv", ["settle_check.py", "en", "Table / [1] Table."])
+    monkeypatch.setattr(sys, "argv", ["settle_check.py", "en", "A lone arrow ⇐= [5] here."])
 
     assert script.main() == 1
 
     printed = capsys.readouterr().out
-    assert "slashes" in printed
     assert "citations" in printed
-    assert "' / ' -> ' and '" in printed
+    assert "statistics" in printed
+    assert "'[5]' -> 'reference 5'" in printed
 
 
 def test_the_script_says_so_when_a_text_settles(

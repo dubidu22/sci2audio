@@ -588,8 +588,12 @@ _ROWS: dict[str, Row] = {
     # the bracket a second run sees ("(VPE)(Bos, 2011):", "(RNNGs; Dyer et al., 2016)", #1701)
     "acronyms": Row(reads=(*_MARKS, Read(Unread.CITATION_GUESS), _CLEAN_UP)),
     # a slash is judged past an accent dropped after a word another step reads, the accent
-    # judged with that reading (#1390)
-    "slashes": Row(reads=(*_MARKS, _CLEAN_UP), rules=(Read(Unread.DROPPED_ACCENTS),)),
+    # judged with that reading (#1390), and past a citation that goes, as a second run sees
+    # it ("Table / [1] Table.", #1422)
+    "slashes": Row(
+        reads=(*_MARKS, Read(Unread.CITATION_GUESS), _CLEAN_UP),
+        rules=(Read(Unread.DROPPED_ACCENTS),),
+    ),
     "units": Row(
         reads=(*_MARKS, _CLEAN_UP),
         # a citation between a word and "<" goes, so the sign compares the word (#1032); a
