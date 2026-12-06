@@ -281,7 +281,7 @@ def _is_year(
 _YEAR_OR_COUNT = range(1500, 2000)
 # a number, or a year a first run read in hundreds, joined on before this one
 _NUMBER_JOINED_ON = re.compile(
-    r"(?:\d|\d hundert)(?:\s*[\u2013\u2012\u2014-]\s*|\s+(?:und|oder|bis|bzw\.)\s+)\Z"
+    r"(?:\d hundert|(?P<digit>\d))(?:\s*[\u2013\u2012\u2014-]\s*|\s+(?:und|oder|bis|bzw\.)\s+)\Z"
 )
 
 
@@ -365,13 +365,20 @@ def _power_word() -> str:
 
 
 def _bare_year(
-    text: str, start: int, end: int, removed: Removed, after: _AfterNumber | None = None
+    text: str,
+    start: int,
+    end: int,
+    removed: Removed,
+    after: _AfterNumber | None = None,
+    worded: Container[int] = (),
 ) -> bool:
     """True if the number at start:end, which no year word makes a year, is read as one
     (#1688, widening D-479): before a phrase end or a lowercase word that is no unit and no
     "pro" or "je" (#1879), and after a lowercase word but a sign's or an approximate count's,
     a listed capitalised word (`_BARE_YEAR_CAPITALS`) or at a sentence's start. A label
-    ("Seite 1234"), a sign, colon, bracket, comma or number before it leaves it as printed.
+    ("Seite 1234"), a sign, colon, bracket, comma or number before it leaves it as printed,
+    but for a caret power's exponent a first run reads into a word (`worded`, #1923): "5 m^2
+    und 1234" is "5 Quadratmeter und 1234" then, with no number before "und".
     Both sides are judged as a second run sees them, past the citations and links removed
     there, and the word after it as this step reads a date, an ordinal or a fraction there
     (`_word_ahead`, with `after` made for `text`): "1234 12.03.2019" is "1234 zwölfter März
@@ -404,11 +411,18 @@ def _bare_year(
         return False  # "1987 x 5" is "1987 mal 5" after the units step, or a variable
     elif word_after in words_of("units", "de").per:
         return False  # a rate: "1125 m^{-3}" is "1125 pro Kubikmeter" to a second run (#1879)
-    if _joined_past_removal(text, start, removed):
+    if _joined_past_removal(text, start, removed, worded):
         return False
     seen_before, at_start = removed.seen_before(start)
     before = seen_before[-WINDOW:]
-    if _NUMBER_JOINED_ON.search(before):
+    # the removals cut out only white space after `before`'s last word, so a number in it
+    # ends where it ends in `text`
+    offset = len(seen_before) - len(before)
+    joined_on = _NUMBER_JOINED_ON.search(before)
+    if joined_on is not None and not (
+        joined_on["digit"] is not None
+        and _power_read_as_word(text, offset + joined_on.end("digit"), worded)
+    ):
         return False
     previous = _PREVIOUS_WORD.search(before)
     if previous is None:
@@ -424,7 +438,11 @@ def _bare_year(
     sign = word in _sign_words(last=True) and not (previous["dot"] and word == _power_word())
     # "3 zu 1987" is the ratio "3:1987" a first run read: a word between numbers joins them,
     # one after "15 hundert" too, which a second run sees for "1500"
-    return not sign and not _NUMBER_OR_HUNDREDS_BEFORE.search(before, 0, previous.start())
+    number = _NUMBER_OR_HUNDREDS_BEFORE.search(before, 0, previous.start())
+    return not sign and (
+        number is None
+        or _power_read_as_word(text, offset + number.start() + len(number[0].rstrip()), worded)
+    )
 
 
 def _roman_read_at(text: str, offset: int, word: re.Match[str]) -> bool:
@@ -483,11 +501,16 @@ def _joined_year(text: str, year_end: int, start: int, removed: Removed) -> bool
 _NUMBER_END = re.compile(r"\d(?!\d)")
 
 
-def _joined_past_removal(text: str, start: int, removed: Removed) -> bool:
+def _joined_past_removal(
+    text: str, start: int, removed: Removed, worded: Container[int] = ()
+) -> bool:
     """True if the number at `start` is joined on to a number before it once the citations
     and links removed right after that number are cut out ("1987 [3] und 1990"); the digits
-    in the removed text ("[3]") join nothing."""
+    in the removed text ("[3]") join nothing, nor does a caret power's exponent in `worded`
+    ("5 m^2 [3] und 1234" is "5 Quadratmeter und 1234" to a second run, #1923)."""
     for number in _NUMBER_END.finditer(text, max(0, start - WINDOW), start):
+        if _power_read_as_word(text, number.end(), worded):
+            continue
         stop, kept = removed.left(number.end())
         if number.end() < stop <= start and _NUMBER_JOINED_ON.fullmatch(
             number[0] + kept + text[stop:start]
@@ -860,7 +883,8 @@ def _thousands(
         # an identifier on a second run (#285). So does a count a second run would read as a
         # year: "gab 1.500 weitere" is "gab 1 500 weitere", not "15 hundert" (#1688)
         spaced = _in_round_bracket(text, match.start()) or (
-            1100 <= value <= 1999 and _bare_year(text, *match.span(), Removed(text, "de"), after)
+            1100 <= value <= 1999
+            and _bare_year(text, *match.span(), Removed(text, "de"), after, worded)
         )
         words = number.replace(".", " " if spaced else "")
         found.append(Candidate(*match.span(), words, f'"{number}" read as the number "{words}"'))
@@ -903,7 +927,7 @@ def _years(
             continue  # a decade, above
         start, end = match.span("year")
         year = _is_year(text, start, end, spans, worded, removed) or _bare_year(
-            text, start, end, removed, after
+            text, start, end, removed, after, worded
         )
         if asked and _year_or_count(text, start, end, removed):
             if spots is not None:
