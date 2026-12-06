@@ -1251,6 +1251,32 @@ def test_a_sidebar_in_small_letters_beside_the_text_is_furniture() -> None:
     assert roles(doc) == ["sidebar"] * 6
 
 
+def test_the_journal_s_identifier_and_date_lines_on_the_first_page_are_footers() -> None:
+    """#1960: a line on the first page made only of a journal's identifiers and labelled
+    dates (an ISSN, a DOI, "Received: 2025-11-18") is footer furniture, wherever it stands:
+    beside the subtitle in a banner, or centred under the authors, two to a row. A subtitle
+    on the ISSN's row is read alone. The same lines on a later page, and a DOI ending a
+    sentence on the first, are read: a reference list prints them so."""
+    title = line("A package for tests", 150, 30, 500, size=24)
+    issn = line("ISSN 1234-567X", 25, 72, 95)
+    subtitle = line("The package tests", 150, 64, 300, size=14)
+    authors = line("Ann Author and Bo Writer", 200, 120, 400)
+    received = line("Received: 2025-11-18", 150, 150, 290)
+    revised = line("Revised: 18 November 2026", 300, 150, 450)
+    doi = line("DOI: 10.12345/ab-12", 230, 172, 370)
+    cited = line("doi: 10.1000/xyz123.", LEFT, 220, 200)
+    body = column("text-", LEFT, RIGHT, 240, 30)
+    later = [line("DOI: 10.12345/ab-12", LEFT, 100, 200), *column("refs-", LEFT, RIGHT, 120, 30)]
+    lines = [title, issn, subtitle, authors, received, revised, doi, cited, *body]
+    doc = build_document(content(lines, later))
+    furniture = [issn.text, received.text, revised.text, doi.text]
+    assert sorted(texts(doc, BlockKind.FURNITURE)) == sorted(furniture)
+    assert roles(doc) == ["footer"] * 4
+    assert subtitle.text in [b.text for b in doc.blocks]  # a block of its own
+    assert cited.text in texts(doc)
+    assert later[0].text in texts(doc)
+
+
 def test_footnote_marks_that_go_up_with_the_page_are_read() -> None:
     """One footnote per page, its mark a small line of its own at the left end of a row in
     the bottom band: the marks go up by one per page but are not page numbers."""
