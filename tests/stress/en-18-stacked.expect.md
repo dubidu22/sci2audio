@@ -30,7 +30,7 @@ Where a citation, a sign, a unit, an abbreviation, a statistic and a link meet i
 | `4,250 sec-\nonds, and the shortest 0.5 min (Okafor, 2019) [2].` | "4,250 seconds, and the shortest 0.5 minutes." | handled: hyphens |
 | `In 2020 [1] the team` | "In 2020 the team" | handled: citations |
 | `measured 3x[2] more noise outdoors` | the same on both runs; today run 1 "3 times [2] more", run 2 "3 times more" | open: #1360 |
-| `Jones, 2020 [1] holds for indoor rooms only` | "Jones, 2020 holds" on both runs; today run 2 "Jones, 2,020 holds" | open: #1424 |
+| `Jones, 2020 [1] holds for indoor rooms only` | "Jones, 2020 holds" on both runs, the year of an author-year citation | handled: numbers |
 | `A speaker at 70 dB (A) [13] is loud` | "70 decibels A is loud" | handled: units |
 | `p = .003 (Okafor, 2019; https://doi.org/10.1234/abcd) is the value` | "p equals .003 is the value" | handled: citations |
 | `R² = .87 [14], see also www.example.org/fits, and` | "R squared equals .87, and" | handled: links |

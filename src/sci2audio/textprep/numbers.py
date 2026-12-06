@@ -103,7 +103,7 @@ from sci2audio.textprep.readings import (
     words_of,
 )
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
-from sci2audio.textprep.wordlists import region_of
+from sci2audio.textprep.wordlists import region_of, sentence_openers
 
 # --- N1 minus sign ---------------------------------------------------------------------------
 # U+2212 minus, and U+2012 figure dash where no number stands before it (between two numbers
@@ -165,6 +165,16 @@ _YEAR_WORDS = frozenset(
     | {"winter", "sept"}
     | _MONTHS
 )
+# a name and a comma before the number: "Jones, 2020", "Smith and Jones, 2020", "Smith et
+# al., 2020" give the year of an author-year citation (#1424); a sentence opener ("However,")
+# is no name, a capital word after one of `_PLACE_WORDS` is a place ("In Germany, 2020
+# patients"), and one letter or a word after a number is a unit or a label ("2019 K, 2019
+# Gy", "Table A, 2020"), so the count stays
+_NAME_AND_COMMA = re.compile(
+    r"(?<![\w'\u2019.-])(?<!\d\s)"
+    r"(?P<name>[^\W\d_]{2,}(?:['\u2019-][^\W\d_]+)*|et al\.),\s+\Z"
+)
+_PLACE_WORDS = frozenset({"in", "at", "across", "throughout", "within", "near"})
 
 # --- N4 trailing zeros -----------------------------------------------------------------------
 # at most four digits after the point, not inside an identifier such as "arXiv:2401.17620",
@@ -1145,11 +1155,25 @@ def _counted(text: str, end: int, before: str, value: int) -> tuple[bool, bool]:
         return True, False
     previous = _PREVIOUS_WORD.search(before)
     if previous is None:
-        return True, True
+        return not _after_an_author(before), True
     # "in 2019 studies", "the 2019 guidelines", "ACL 2023 papers": the number is a year
     if previous["word"].lower() in _YEAR_WORDS:
         return False, False
     return not previous["word"][0].isupper(), True
+
+
+def _after_an_author(before: str) -> bool:
+    """True if `before` ends in an author's name and a comma (`_NAME_AND_COMMA`), so the
+    number after it is the year of an author-year citation, with the citation's bracket or
+    without it (#1424)."""
+    found = _NAME_AND_COMMA.search(before)
+    if found is None:
+        return False
+    name = found["name"]
+    if name != "et al." and (not name[0].isupper() or name in sentence_openers("en")):
+        return False
+    place = _PREVIOUS_WORD.search(before, 0, found.start())
+    return place is None or place["word"].lower() not in _PLACE_WORDS
 
 
 def _joined_forms(parts: list[str]) -> set[str]:
