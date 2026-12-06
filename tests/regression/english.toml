@@ -8409,3 +8409,37 @@ expected = [
     "It holds ( as shown).",
     "It holds (reference 12 shows it).",
 ]
+
+[[case]]
+id = "minus-after-a-reading-or-a-sign-stands-apart"
+audit = 0
+issue = 1912
+goal = "The 'minus' read for a minus sign glued after another step's reading or a sign left as printed stands apart from it, as after a spacing accent (#1395), on both runs: '5°−3' reads '5 degrees minus 3', not '5 degreesminus 3', and '5 %−3', '5′−3', '$−3', 'x*−3' and 'x+−3' keep their sign with 'minus' after a space. Unchanged: 'x/minus 3' (the slashes step reads it so on purpose), and a minus after a space, at a text's start, or after an opening bracket or quote ('(minus 3)', '“minus 3”'). Which signs are read is unchanged (ruled at triage on 5 Dec 2026, #1912)."
+blocks = [
+    { kind = "paragraph", text = "5°−3" },
+    { kind = "paragraph", text = "5 %−3" },
+    { kind = "paragraph", text = "5′−3" },
+    { kind = "paragraph", text = "$−3" },
+    { kind = "paragraph", text = "x*−3" },
+    { kind = "paragraph", text = "x+−3" },
+    { kind = "paragraph", text = "x'−3" },
+    { kind = "paragraph", text = "x/−3" },
+    { kind = "paragraph", text = "a −3" },
+    { kind = "paragraph", text = "(−3)" },
+    { kind = "paragraph", text = "“−3”" },
+    { kind = "paragraph", text = "'−3'" },
+]
+expected = [
+    "5 degrees minus 3",
+    "5 % minus 3",
+    "5′ minus 3",
+    "$ minus 3",
+    "x* minus 3",
+    "x+ minus 3",
+    "x' minus 3",
+    "x/minus 3",
+    "a minus 3",
+    "(minus 3)",
+    "“minus 3”",
+    "'minus 3'",
+]

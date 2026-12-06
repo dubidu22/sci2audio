@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import calendar
 import re
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from functools import cache
 from types import MappingProxyType
@@ -969,22 +970,37 @@ def _minus_signs(text: str) -> list[Candidate]:
         Candidate(
             m.start(),
             m.end(),
-            " minus " if _after_accent(text, m.start()) else "minus ",
+            " minus " if _stands_apart(text, m.start()) else "minus ",
             f'"{m[0].strip()}" before a number read as "minus"',
         )
         for m in _MINUS.finditer(text)
     ]
 
 
-def _after_accent(text: str, at: int) -> bool:
-    """True if the sign at `at` is glued after spacing accents that follow something printed.
+def _stands_apart(text: str, at: int) -> bool:
+    """True if the "minus" read for the sign at `at` needs a space before it.
 
-    Its "minus" then stands apart: a kept accent would join the "m" on a second run ("3˙minus
-    3" as "3ṁinus 3"), and a dropped one glues the words before it ("5 metresminus 3"). After
-    accents at a text's start or a space, the characters step drops them and nothing is left
-    to glue (#1395)."""
+    After spacing accents that follow something printed: a kept accent would join the "m" on
+    a second run ("3˙minus 3" as "3ṁinus 3"), and a dropped one glues the words before it
+    ("5 metresminus 3"); after accents at a text's start or a space, the characters step
+    drops them and nothing is left to glue (#1395). With no accent, after another step's
+    reading or a sign left as printed ("5 degreesminus 3", "$minus 3", #1912); not where
+    "minus" starts what it belongs to: at a text's start, after a space, an opening bracket
+    or quote ("(minus 3)"); nor after a slash, which the slashes step reads "x/minus 3" on
+    purpose, or a "<" or ">" the statistics step leaves as printed, a piece of an arrow, when
+    a minus sign follows it but would read alone on a second run ("A <− 3", #1010)."""
     before = text[:at].rstrip(_ACCENT_CHARS)
-    return len(before) < at and before[-1:].strip() != ""
+    if len(before) < at:
+        return before[-1:].strip() != ""
+    return not (before[-1:] in ("/", "<", ">") or _opens(before))
+
+
+def _opens(before: str) -> bool:
+    """True if `before` is empty or ends in white space, an opening bracket or an opening
+    quote; a straight quote opens after any of these ("'−3'"), and closes or is a prime
+    after anything else ("x'−3")."""
+    last = before.rstrip("\"'")[-1:]
+    return last.strip() == "" or unicodedata.category(last) in {"Ps", "Pi"}
 
 
 def _counts(
