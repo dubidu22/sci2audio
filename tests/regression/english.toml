@@ -1713,6 +1713,58 @@ expected = [
 ]
 
 [[case]]
+id = "superscript-citations-gate-shut-by-a-bracket-number-the-list-leaves-with"
+audit = 0
+issue = 1907
+goal = "With the default settings the bracket citations ('[5]' as an aside, '[2]' read as 'reference 2') still shut the gate on a first run, so the superscripts are read as printed; the list goes with them, so a second run over the script has no numbered list and reads them the same (ruled 6 Dec 2026, #1907)."
+blocks = [
+    { kind = "paragraph", text = "Noise disturbs sleep.¹ It lowers mood.² It raises the rate³ as shown [5]." },
+    { kind = "paragraph", text = "This extends [2]." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Doe, J. A second study. J. Examples 2, 1–9 (2020)." },
+    { kind = "paragraph", text = "3. Doe, J. A third study. J. Examples 3, 1–9 (2020)." },
+    { kind = "paragraph", text = "4. Doe, J. A fourth study. J. Examples 4, 1–9 (2020)." },
+    { kind = "paragraph", text = "5. Doe, J. A fifth study. J. Examples 5, 1–9 (2020)." },
+    { kind = "paragraph", text = "6. Doe, J. A sixth study. J. Examples 6, 1–9 (2020)." },
+]
+sections = [{ title = "References", level = 1, start = 2, end = 9 }]
+expected = [
+    "Noise disturbs sleep.¹ It lowers mood.² It raises the rate³ as shown.",
+    "This extends reference 2.",
+]
+
+[[case]]
+id = "superscript-citations-gate-not-shut-by-a-bracket-number-with-the-list-kept"
+audit = 0
+issue = 1907
+goal = "With the reference list kept, a bracket citation is gone from the script after a first run (an aside removed, a needed one read as 'reference 2'), so it is no evidence for the gate: the superscripts that stand in three places and name half of the six entries go on both runs (ruled 6 Dec 2026, #1907, D-577)."
+switched_off = ["references"]
+blocks = [
+    { kind = "paragraph", text = "Noise disturbs sleep.¹ It lowers mood.² It raises the rate³ as shown [5]." },
+    { kind = "paragraph", text = "This extends [2]." },
+    { kind = "heading", text = "References" },
+    { kind = "paragraph", text = "1. Doe, J. A first study. J. Examples 1, 1–9 (2020)." },
+    { kind = "paragraph", text = "2. Doe, J. A second study. J. Examples 2, 1–9 (2020)." },
+    { kind = "paragraph", text = "3. Doe, J. A third study. J. Examples 3, 1–9 (2020)." },
+    { kind = "paragraph", text = "4. Doe, J. A fourth study. J. Examples 4, 1–9 (2020)." },
+    { kind = "paragraph", text = "5. Doe, J. A fifth study. J. Examples 5, 1–9 (2020)." },
+    { kind = "paragraph", text = "6. Doe, J. A sixth study. J. Examples 6, 1–9 (2020)." },
+]
+sections = [{ title = "References", level = 1, start = 2, end = 9 }]
+expected = [
+    "Noise disturbs sleep. It lowers mood. It raises the rate as shown.",
+    "This extends reference 2.",
+    "References",
+    "1. Doe, J. A first study. J. Examples 1, 1 to 9 (2020).",
+    "2. Doe, J. A second study. J. Examples 2, 1 to 9 (2020).",
+    "3. Doe, J. A third study. J. Examples 3, 1 to 9 (2020).",
+    "4. Doe, J. A fourth study. J. Examples 4, 1 to 9 (2020).",
+    "5. Doe, J. A fifth study. J. Examples 5, 1 to 9 (2020).",
+    "6. Doe, J. A sixth study. J. Examples 6, 1 to 9 (2020).",
+]
+
+[[case]]
 id = "author-year-single"
 audit = 0
 issue = 66
@@ -8120,6 +8172,34 @@ expected = [
     "In Germany, 2,020 patients were enrolled.",
     "We found 2,020 cells.",
     "In 2020 holds.",
+]
+
+[[case]]
+id = "units-no-unit-after-a-label-number-with-a-decimal-part"
+audit = 0
+issue = 1377
+goal = "A unit right after a label number with a decimal part stays as printed, as after a whole label number ('Figure 2 kg'), on both runs: the numbers after '<label> N point' are that label number's, whether read whole ('Figure 2 point 10 kg') or digit by digit ('Figure 0 point 5 0 kg'). A unit after a plain decimal is read as before ('It weighs 2 point 1 0 kilograms') (ruled at triage on 5 Dec 2026, #1377)."
+blocks = [
+    { kind = "paragraph", text = "Figure 2.10 kg" },
+    { kind = "paragraph", text = "Section 3.10 ms" },
+    { kind = "paragraph", text = "Section 3.10 m" },
+    { kind = "paragraph", text = "See Fig. 2.10 kg here." },
+    { kind = "paragraph", text = "Chapter 12.10 km" },
+    { kind = "paragraph", text = "Figure 0.50 kg" },
+    { kind = "paragraph", text = "Section 2.050 m" },
+    { kind = "paragraph", text = "It weighs 2.10 kg." },
+    { kind = "paragraph", text = "Figure 2 kg" },
+]
+expected = [
+    "Figure 2 point 10 kg",
+    "Section 3 point 10 ms",
+    "Section 3 point 10 m",
+    "See Figure 2 point 10 kg here.",
+    "Chapter 12 point 10 km",
+    "Figure 0 point 5 0 kg",
+    "Section 2 point 0 5 0 m",
+    "It weighs 2 point 1 0 kilograms.",
+    "Figure 2 kg",
 ]
 
 [[case]]

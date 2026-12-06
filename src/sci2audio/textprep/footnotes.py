@@ -317,7 +317,9 @@ def superscript_citations(
       bracket`), since a paper cites one way (#1506). A paper that cites its list as "[12]"
       or by author and year names few of them, and every exponent after a word there is
       read as printed. Inside a document that passes, an exponent after any other word
-      ("rate²") is taken for a citation: the accepted risk.
+      ("rate²") is taken for a citation: the accepted risk. With the "Reference list"
+      category off (the list kept) the brackets are no evidence, since a second run over
+      the script, which no longer holds them, judges the superscripts again (#1907).
 
     The white space a raised run carries goes with it unless it is the only space between
     it and the word after it (`_removed_span`). `taken` is what the footnote and
@@ -355,8 +357,8 @@ def superscript_citations(
         for index, start, end, named in candidates
         if not any(s < end and start < e for s, e in taken.get(index, ()))
     ]
-    if not _cites_by_superscript(kept, entries) or _cites_by_bracket(
-        document, entries, listed, taken
+    if not _cites_by_superscript(kept, entries) or (
+        _brackets_are_evidence(context) and _cites_by_bracket(document, entries, listed, taken)
     ):
         return {}
     found: dict[int, list[tuple[int, int]]] = {}
@@ -392,6 +394,15 @@ def _cites_by_superscript(
         named |= numbers
         places += 1
     return places >= _CITED_PLACES and len(named) >= _CITED_SHARE * entries
+
+
+def _brackets_are_evidence(context: StepContext) -> bool:
+    """Whether a bracket citation may shut the gate: only while the reference list goes. A
+    first run removes a bracket citation or reads it as "reference 5", so a second run over
+    its script never sees the bracket; with the list gone too, that run finds no numbered
+    list and judges no superscript again, but with the list kept it would judge them without
+    the bracket, and the two runs must read alike (D-577, #1907)."""
+    return Category.REFERENCES not in context.switched_off
 
 
 def _cites_by_bracket(
