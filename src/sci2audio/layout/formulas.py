@@ -231,7 +231,8 @@ def _worded(
         )
         text = " ".join(li.text for li in lines[k]).strip() if display else ""
         opens = display and _relates(text)
-        goes_on = opens or (display and unicodedata.category(text[0]) == "Sm")
+        # a row printing only spaces is no part of a formula and ends the run (#1953)
+        goes_on = opens or (display and text != "" and unicodedata.category(text[0]) == "Sm")
         if goes_on and run and boxes[k].y0 - boxes[run[-1]].y1 <= gap:
             run.append(k)
             continue

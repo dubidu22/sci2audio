@@ -358,6 +358,21 @@ def test_a_relation_in_a_block_set_in_from_both_sides_is_no_formula() -> None:
     assert formulas(doc) == []
 
 
+def test_a_centred_row_of_spaces_between_two_displays_ends_the_first_and_never_raises() -> None:
+    """A row printing only spaces is neither a formula nor part of one (#1953): it ends the
+    run above it as a row of running text does, and each display beside it, white on each
+    side of it, is found as it is with no such row between them."""
+    first = line("plateau = m boardsize + c", 220, 170, 376)
+    second = line("elo = incline.clamp(plateau, 0)", 223, 210, 373)
+    before, after = paragraph(100, 4), paragraph(240, 3)
+    blank = line("   ", 290, 190, 306)
+    doc = build([*before, first, blank, second, *after])
+    expected = [("", "plateau = m boardsize + c"), ("", "elo = incline.clamp(plateau, 0)")]
+    assert formulas(doc) == expected
+    assert formulas(build([*before, first, second, *after])) == expected
+    assert sum(blank.id == part.item for block in doc.blocks for part in block.parts) == 1
+
+
 def test_a_centred_row_of_words_without_a_relation_is_no_formula() -> None:
     rows = [line("plateau and incline", 240, 170, 356)]
     doc = build([*paragraph(100, 4), *rows, *paragraph(220, 3)])
