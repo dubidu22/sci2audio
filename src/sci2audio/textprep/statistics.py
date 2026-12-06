@@ -115,11 +115,13 @@ _QUANTITY_SIGNS = "∆∇∞"
 # signs the units step (#68) reads as words ("times", "approximately"), so they are words to
 # this step on a second run too
 _UNIT_SIGNS = "×≈~"
-# an accent printed apart before its letter is that letter once the Unicode step joins them;
-# a figure dash before a number is a minus sign, which the numbers step reads "minus" (#1034)
+# an accent printed apart before its letter is that letter once the Unicode step joins them,
+# and so are accents doubled before it: the step joins the last, and a second run sees a
+# letter after the ones left over ("A⇒¨¨A" is "A⇒¨Ä" then, #1913); a figure dash before a
+# number is a minus sign, which the numbers step reads "minus" (#1034)
 _OPERAND = re.compile(
     r"[\w(\[{|√+\-−⟨" + _QUANTITY_SIGNS + _UNIT_SIGNS + re.escape(_SIGNS) + r"]|\.\d"
-    r"|[" + "".join(ACCENTS) + r"][^\W\d_]|\u2012(?=\.?\d)"
+    r"|[" + "".join(ACCENTS) + r"]+[^\W\d_]|\u2012(?=\.?\d)"
 )
 # a bracket after a comparison sign is compared, glued to it or not ("x >(a + b)"): it may
 # be a citation the citations step removes, which a second run no longer sees (#1233)

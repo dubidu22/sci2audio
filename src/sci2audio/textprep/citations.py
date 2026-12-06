@@ -918,7 +918,9 @@ class _Rules:
         joins = rf"[,;]|&|\b{words.and_word}\b"
         # what a removal at a bracket's start may stand after, and what it then leaves hanging
         self.lead_before = re.compile(rf"\(\s*(?:(?:{leads})\s*)*\Z", re.IGNORECASE)
-        self.hung_ahead = re.compile(rf"\s*(?:{joins})(?=\s*[^\s)\]])", re.IGNORECASE)
+        # ... a full stop after it too, as at the block's start: "( [12]. (RNNGs))" is
+        # "( (RNNGs))" (#1913); an ellipsis or a decimal point stays
+        self.hung_ahead = re.compile(rf"\s*(?:{joins}|\.(?=\s))(?=\s*[^\s)\]])", re.IGNORECASE)
         # ... and one between two removals, which hangs before the text after the second
         self.hung_between = re.compile(rf"\s*(?:{joins})\s*", re.IGNORECASE)
         # a separator before a removal at a bracket's end

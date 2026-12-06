@@ -131,6 +131,8 @@ def arrow_texts(draw: st.DrawFn) -> str:
 @example("e.g. < 3x", "en")  # #988
 @example("A = \u2212 3x", "en")  # #997
 @example("AA\u00a8cf. \u21d2 marks", "en")  # #1742: "AA\u00a8compare" is no prose word
+@example("A\u21d2\u00a8\u00a8A", "en")  # #1913: a doubled accent is no end of the operand
+@example("A\u21d2\u00a8\u00a8A", "de")  # #1913
 def test_arrows_and_signs_read_the_same_on_a_second_run(text: str, language: str) -> None:
     """D-577 for #796: whether an arrow is read depends on nothing a first run changes."""
     first, second = first_and_second_run(text, language)
