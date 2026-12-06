@@ -1033,8 +1033,8 @@ def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) ->
         ("= [12], [2–6, 16, 17] and ", True),
         ("CI [12] and ", False),  # read one by one after a statistics word (#151)
         ("CI [12], ", False),
-        ("= [12]; ", False),  # ";" and a full stop join nothing on
-        ("= [12]. ", False),
+        ("= [12]; ", True),  # ";" joins a run kept after a sign as "," does (#1429)
+        ("= [12]. ", False),  # a full stop joins nothing on
         ("= [12] and noise ", False),
         ("noise [12], ", False),
     ],
