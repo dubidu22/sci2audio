@@ -33,7 +33,7 @@ A slash between two words reads "and", a list of three or more "a, b and c", a p
 | `the number of read/unread chapters` | "read and unread chapters" | handled: slashes |
 | `one form listed true/false items, maths/science/history topics and Q/A sessions` | "true or false items, maths, science and history topics" | handled: slashes |
 | `topics and Q/A sessions` | "Q and A sessions"; today "Q/A" reaches the voice as printed (acronyms keep the slash) | new |
-| `A teacher wrote "Table / [1] Table" when` | the same on both runs; today run 1 "Table / Table", run 2 "Table and Table" | open: #1422 |
+| `A teacher wrote "Table / [1] Table" when` | "Table and Table" on both runs | handled: slashes |
 | `the audio was on/ off most of the time` | "on or off"; today "on and off" (the space after the slash is looked past) | new |
 | `Lindqvist/Brandt (2022) used a similar form` | kept as printed, year and all: names glued to a slash before a year stay (#455) | handled: slashes |
 | `Students read about 1/2 of the chapters` | "1 half of the chapters" | handled: numbers |

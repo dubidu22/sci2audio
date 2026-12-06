@@ -24,8 +24,8 @@ Where a citation, a sign, a unit, an abbreviation, a statistic, a date and a lin
 | `für den Raumplan Abb. (2019). Danach` | "für den Raumplan Abbildung (2019).", a bare year after a label kept; the #405 shape "Abb. (2019)" reads the same on both runs today | handled: abbreviations |
 | `die Übersicht in [12] A. Brandts Notizen` | the same on both runs ("Quelle 12, A. Brandts Notizen"); today run 2 reads "Quelle 12 Ampere." | open: #405 |
 | `Vgl. Kap. 3 (2019) für die Lage` | "Vergleiche Kapitel 3 (2019) für die Lage" | handled: abbreviations |
-| `Die Paare Lehrer/ [11] Schüler und` | the same on both runs; today run 1 "Lehrer/ Schüler", run 2 "Lehrer und Schüler" | open: #1422 |
-| `und Tabelle / [1] Tabelle stammen` | the same on both runs; today run 1 "Tabelle / Tabelle", run 2 "Tabelle und Tabelle" | open: #1422 |
+| `Die Paare Lehrer/ [11] Schüler und` | "Lehrer und Schüler" on both runs | handled: slashes |
+| `und Tabelle / [1] Tabelle stammen` | "Tabelle und Tabelle" on both runs | handled: slashes |
 | `Sprechrate von 120 Wörtern/min (Lindqvist 2021) war` | "120 Wörtern pro Minute war das Ziel" (as "Wörter pro min" reads); today "Wörtern/min" stays as printed, with or without the citation. English "words/min" was fixed in #1237 | new |
 | `innerhalb ± 5 % [3].` | "plus minus 5 Prozent [3]": a bracket after a percentage is no citation (#634 ruling) | handled: citations |
 | `Kalte Räume ⇒ [10] kürzere Aufnahmen` | "Kalte Räume daraus folgt kürzere Aufnahmen" | handled: statistics |
