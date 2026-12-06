@@ -36,7 +36,7 @@ from sci2audio.textprep import (
     run_steps,
     spoken_text,
 )
-from sci2audio.textprep.footnotes import _after_name, _title_note
+from sci2audio.textprep.footnotes import _after_name, _title_notes
 
 EN = StepContext("en")
 STEP = "affiliation-marks"
@@ -240,15 +240,15 @@ def test_a_footnote_mark_after_a_name_starts_the_affiliations_too() -> None:
     assert AffiliationMarkStep().marks(title, {0: [(18, 19)]}) == []
 
 
-def title_note(*blocks: list) -> tuple[int, int] | None:
+def title_notes(*blocks: list) -> set[tuple[int, int]]:
     document = tagged(*blocks)
-    return _title_note(document, document.content.items(), list(range(len(blocks))), {})
+    return _title_notes(document, document.content.items(), list(range(len(blocks))), {}, ())
 
 
 def test_a_mark_glued_to_the_title_before_an_author_line_is_the_title_note() -> None:
     """#586: it opens no author line, so the subtitle's mass number is read."""
     title, authors = sup("Cold Gas", ("1",)), sup("Ann Lee", ("1",))
-    assert title_note(title, sup(("13",), "CO maps"), authors) == (0, 8)
+    assert title_notes(title, sup(("13",), "CO maps"), authors) == {(0, 8)}
     assert read(tagged(title, sup(("13",), "CO maps"), authors)) == [
         "Cold Gas",
         "13CO maps",
@@ -272,7 +272,67 @@ def test_a_mark_glued_to_the_title_before_an_author_line_is_the_title_note() -> 
     ],
 )
 def test_no_title_note(blocks: list) -> None:
-    assert title_note(*blocks) is None
+    assert title_notes(*blocks) == set()
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        ["Is Taurus?", ("1",)],  # after punctuation (#1372)
+        ["Results from Gaia DR3", ("1",)],  # after a word that ends in a digit
+        ["Messungen gemessen", ("1",)],  # after a lower-case word
+    ],
+)
+def test_a_titles_end_mark_after_any_word_is_its_note(title: list) -> None:
+    """#1372: the mark is the title's, whatever word it follows."""
+    end = len("".join(r if isinstance(r, str) else r[0] for r in title)) - 1
+    assert title_notes(sup(*title), sup("Ann Lee", ("1",))) == {(0, end)}
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        ["Scaling to 10", ("6",)],  # a bare number: an exponent
+        ["Beyond E = mc", ("2",)],  # a variable
+        ["Flux per cm", ("2",)],  # a unit
+        ["Flux in MHz", ("2",)],
+        ["The effect was small.", ("1",)],  # a sentence's mark
+        ["It held.", ("1",), " It rose", ("2",)],  # a mark before it stands as a note's
+    ],
+)
+def test_no_titles_note_mark_after_a_number_a_variable_a_unit_or_a_sentence(title: list) -> None:
+    assert title_notes(sup(*title), sup("Ann Lee", ("1",))) == set()
+
+
+def test_each_title_before_the_author_line_has_its_note() -> None:
+    """#1372: a title and its translation each end in a mark; "Jane Roe³" is the author line."""
+    blocks = [
+        sup("Cold Gas", ("1",)),
+        sup("Kaltes Gas", ("2",)),
+        sup(("13",), "CO maps"),
+        sup("Jane Roe", ("3",)),
+    ]
+    assert title_notes(*blocks) == {(0, 8), (1, 10)}
+
+
+def test_a_first_paragraphs_end_mark_is_the_titles_with_no_author_mark() -> None:
+    """#1372: with no later mark after a name the title's mark still opens no author line."""
+    assert title_notes(sup("Cold Gas", ("1",)), sup(("13",), "CO maps"), sup("Jane Roe")) == {
+        (0, 8)
+    }
+
+
+@pytest.mark.parametrize(
+    "blocks",
+    [
+        # the mark's part comes back raised before an affiliation
+        [sup("Cold Gas"), sup("Jane Roe", ("1,2",)), sup(("1",), "AI Lab"), sup("Ann Lee", ("3",))],
+        # or in the text's own size, opening the next paragraph (#431)
+        [sup("Cold Gas", ("1",)), sup("1 AI Lab"), sup("Ann Lee", ("2",))],
+    ],
+)
+def test_a_mark_that_comes_back_is_an_authors(blocks: list) -> None:
+    assert title_notes(*blocks) == set()
 
 
 def test_a_footnote_mark_after_a_name_starts_the_affiliations_of_its_own_block() -> None:

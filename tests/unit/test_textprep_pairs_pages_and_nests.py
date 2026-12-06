@@ -840,12 +840,12 @@ def test_a_nest_of_citations_is_decided_by_its_parts(
     assert read_all(printed, language) == said
 
 
-# no slash alone between words: "Table / [1] Table." reads "Table and Table." on a second run
-# on main already, once the bracket after the slash is gone (#1422)
+# a slash alone between words: "Table / [1] Table." reads "Table and Table." on both runs,
+# judged past the citation that goes (#1422)
 _RISKY = st.sampled_from(
     [
         "Table", "Tabelle", "Eq.", "x =", "x <", "y ∈", "50%", "CI [1, 3] and [12]",
-        "KI [1, 3] und [12]", "holds", "It",
+        "KI [1, 3] und [12]", "holds", "It", "/",
         "[1]", "[2]", "[3]", "[1, 3]", "[12]", "[1]\u2013[3]", "[12, p. 3]", "[MH17]", ",", "and",
         "und", "or", "oder", "&", ";", ":", "-", "see", "vgl.", "foo", "is cited",
         "wird zitiert", "here", "(Smith, 2019)", "(Müller, 2019)", "(Smith, 2019; Lee, 2020)",
@@ -867,6 +867,9 @@ _RISKY = st.sampled_from(
 @example(pieces=["x =", "and", "((Smith, 2019) and/or (Lee, 2018))", "and"], language="en")
 # ... and before "&", which is no word: a second run finds the join word after it (#1896)
 @example(pieces=["x =", "&", "[1]", "and"], language="en")
+# a slash between words before a citation that goes (#1422)
+@example(pieces=["Table", "/", "[1]", "Table"], language="en")
+@example(pieces=["Tabelle", "/", "[1]", "Tabelle"], language="de")
 def test_label_words_signs_runs_and_nests_read_the_same_on_a_second_run(
     pieces: list[str], language: str
 ) -> None:

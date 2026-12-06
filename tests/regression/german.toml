@@ -3176,6 +3176,45 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-slash-between-words-before-a-removed-citation-reads-und"
+audit = 0
+issue = 1422
+goal = "As in English: a slash between two words reads 'und' also where the citations step removes a citation after it or before it, spaced or glued, as a second run reads it once the citation is gone (D-577, ruling of 5 Dec 2026, #1422): 'Tabelle / [1] Tabelle.' reads 'Tabelle und Tabelle.' on both runs (was 'Tabelle / Tabelle.' on the first), 'Katzen/[1] Hunde.' reads 'Katzen und Hunde.' (was 'Katzen/ Hunde.'). A list and a pair of opposites read as they do without the citation; a gender form stays."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Tabelle / [1] Tabelle." },
+    { kind = "paragraph", text = "Wir vergleichen Katzen/[1] Hunde." },
+    { kind = "paragraph", text = "Wir vergleichen Katzen [1]/Hunde." },
+    { kind = "paragraph", text = "Gemeint sind Schulen/[1, 2] Vereine/[3] Einrichtungen." },
+    { kind = "paragraph", text = "Die Antwort ist ja/[4] nein." },
+    { kind = "paragraph", text = "Die Lehrer/[1] innen." },
+]
+expected = [
+    "Tabelle und Tabelle.",
+    "Wir vergleichen Katzen und Hunde.",
+    "Wir vergleichen Katzen und Hunde.",
+    "Gemeint sind Schulen, Vereine und Einrichtungen.",
+    "Die Antwort ist ja oder nein.",
+    "Die Lehrer/ innen.",
+]
+
+[[case]]
+id = "de-a-slash-before-a-kept-citation-stays"
+audit = 0
+issue = 1422
+goal = "With the Citations category off the citation stays and is read, so a slash before it joins no two words and stays as printed, as before (ruling of 5 Dec 2026, #1422)."
+language = "de"
+switched_off = ["citations"]
+blocks = [
+    { kind = "paragraph", text = "Tabelle / [1] Tabelle." },
+    { kind = "paragraph", text = "Wir vergleichen Katzen/[1] Hunde." },
+]
+expected = [
+    "Tabelle / [1] Tabelle.",
+    "Wir vergleichen Katzen/[1] Hunde.",
+]
+
+[[case]]
 id = "de-a-pair-after-a-number-that-is-no-quantity-reads-und"
 audit = 0
 issue = 1237
@@ -6760,4 +6799,44 @@ blocks = [
 ]
 expected = [
     "Es gilt ( wie gezeigt).",
+]
+
+# ---- #1372 a title's end mark after a lower-case word --------------------------------------
+
+[[case]]
+id = "de-affiliation-marks-title-note-mark-after-a-lowercase-word"
+audit = 0
+issue = 1372
+goal = "Das Fußnotenzeichen am Ende eines Titels geht auch nach einem kleingeschriebenen Wort und öffnet keine Autorenzeile, so bleibt die Massenzahl des Untertitels; das Zeichen der Autorin geht."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Messungen gemessen", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "13" }, "CO Karten"] },
+    { kind = "paragraph", runs = ["Jana Rot", { sup = "1" }] },
+]
+expected = ["Messungen gemessen", "13CO Karten", "Jana Rot"]
+
+# ---- #1370 a two-part abbreviation after a number --------------------------------------------
+
+[[case]]
+id = "de-units-a-two-part-abbreviation-after-a-number-is-no-unit"
+audit = 0
+issue = 1370
+goal = "Nach einer Zahl ist der Buchstabe einer zweiteiligen Abkürzung, die der Abkürzungsschritt liest ('s. u.', 's. o.'), keine Einheit: ein kleines 'u.' nach dem Punkt beendet keinen Satz, also wird 's. u.' auf beiden Läufen 'siehe unten' gelesen; 's. Und' bleibt Sekunden mit Satzende (Entscheidung vom 5. Dez. 2026, #1370)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es waren 0,05 s. u. hier." },
+    { kind = "paragraph", text = "Es waren 10⁻³ s. u. hier." },
+    { kind = "paragraph", text = "Es waren 1.234 s. u. hier." },
+    { kind = "paragraph", text = "Siehe 3 s. u. hier." },
+    { kind = "paragraph", text = "Es waren 2,5 s. o. hier." },
+    { kind = "paragraph", text = "Es waren 0,05 s. Und dann." },
+]
+expected = [
+    "Es waren 0 Komma 0 5 siehe unten hier.",
+    "Es waren 10 hoch minus 3 siehe unten hier.",
+    "Es waren 1 234 siehe unten hier.",
+    "Siehe 3 siehe unten hier.",
+    "Es waren 2 Komma 5 siehe oben hier.",
+    "Es waren 0 Komma 0 5 Sekunden. Und dann.",
 ]

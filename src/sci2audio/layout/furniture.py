@@ -48,6 +48,12 @@ one in its running head as its label (#535).
 A table of contents prints its page numbers at the right edge, after dot leaders, or, as a
 journal issue does, at the left edge with each entry's author and title in rows beside them
 (#529).
+
+A journal prints its identifiers and dates on the first page, wherever its design puts them:
+an ISSN in a banner, the dates and the DOI under the authors (#1960). A line there made only
+of such fields is a footer, by their shape: an ISSN, a DOI, a date after a label and a colon.
+Only on the first page, and a DOI that ends a sentence stays text: a reference list prints
+the same fields, and they are read there.
 """
 
 from __future__ import annotations
@@ -78,6 +84,21 @@ _PAGE_NUMBER = re.compile(
 )
 _CONTENTS_TITLE = {"contents", "tableofcontents", "inhalt", "inhaltsverzeichnis"}  # German: #456
 _LEADER = re.compile(r"(?:\.\s?){4,}\s*\d{1,4}$|(?:…\s?){2,}\s*\d{1,4}$")
+_MONTH = (
+    r"(?:jan(?:uary|uar)?|feb(?:ruary|ruar)?|mar(?:ch)?|märz|apr(?:il)?|may|mai|jun[ei]?|jul[iy]?"
+    r"|aug(?:ust)?|sep(?:t(?:ember)?)?|o[ck]t(?:ober)?|nov(?:ember)?|de[cz](?:ember)?)\.?"
+)
+_DATE = (
+    r"(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\s?\d{1,2}\.\s?\d{4}"
+    rf"|\d{{1,2}}\.?\s+{_MONTH}\s+\d{{4}}|{_MONTH}\s+\d{{1,2}},?\s+\d{{4}})"
+)
+# An ISSN, a DOI not ending a sentence, or a labelled date ("Received: 2025-11-18")
+_FIELD = (
+    r"(?:(?:[ep]-?)?issn:?\s*\d{4}-\d{3}[\dx]"
+    r"|(?:doi:?\s*|https?://(?:dx\.)?doi\.org/)10\.\d{4,9}/\S*[^\s.]"
+    rf"|\w[\w ]{{0,30}}:\s*{_DATE})"
+)
+_FIELDS = re.compile(rf"{_FIELD}(?:\s*[;,|·•]?\s*{_FIELD})*", re.IGNORECASE)
 
 
 def page_label(text: str) -> str:
@@ -572,6 +593,11 @@ def _line_numbers(lines: list[TextLine], settings: LayoutSettings) -> dict[str, 
     if len(beside) < settings.line_numbers:
         return {}
     return {line.id: LINE_NUMBER for line in beside}
+
+
+def journal_fields(lines: list[TextLine]) -> dict[str, FurnitureRole]:
+    """The first page's lines made only of the journal's identifiers and dates (#1960)."""
+    return {line.id: FOOTER for line in lines if _FIELDS.fullmatch(line.text.strip())}
 
 
 def _contents(lines: list[TextLine], settings: LayoutSettings) -> dict[str, FurnitureRole]:

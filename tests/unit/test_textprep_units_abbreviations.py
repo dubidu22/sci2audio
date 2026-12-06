@@ -1619,3 +1619,19 @@ def test_a_letter_after_a_raised_exponent_is_a_unit_not_a_magnitude() -> None:
         [(BlockKind.PARAGRAPH, "At 104K the gas glows.")], tags={0: [(5, 6, "sup")]}
     )
     assert _said_by_block(document) == ["At 104 kelvin the gas glows."]
+
+
+@pytest.mark.parametrize(
+    ("text", "units"),
+    [
+        ("Es waren 0,05 s. u. hier.", []),  # "siehe unten" starts at the "s" (#1370)
+        ("Es waren 2,5 s. o. hier.", []),
+        ("Es waren 0,05 s. Und dann.", ["Sekunden"]),  # "s." alone: the unit ends a sentence
+        ("Es waren 0,05 s. S. 4.", ["Sekunden"]),
+        ("Es waren 5 m u. a. hier.", ["Meter"]),  # "u. a." starts after the unit
+    ],
+)
+def test_a_german_unit_letter_that_starts_a_two_part_abbreviation_is_no_unit(
+    text: str, units: list[str]
+) -> None:
+    assert [found.words for found in readings.readings_of("units", text, "de")] == units

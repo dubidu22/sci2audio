@@ -26,6 +26,7 @@ from sci2audio.layout.furniture import (
     edges,
     find_furniture,
     head_labels,
+    journal_fields,
     page_label,
 )
 from sci2audio.layout.geometry import body_size, boxed, holds, page_bars, text_area, union
@@ -166,6 +167,7 @@ class _Layout:
         self.furniture = find_furniture(content, settings, self.bands)
         self.head_labels = head_labels(content, self.furniture, settings)
         self.size = body_size(content) or settings.body_size
+        self.first = content.pages[0].number if content.pages else None
         lines = [
             line
             for page in content.pages
@@ -181,15 +183,17 @@ class _Layout:
         """The page's text and figures in reading order, and its furniture. Lines whose ids
         are `uncounted` are read but not counted for the page's columns (#238)."""
         lines = [line for line in page.lines if line.box and line.id not in self.furniture]
-        sidebar = self._sidebar(lines)
-        body = [Element(boxed(line), line) for line in lines if line.id not in sidebar]
+        own = self._sidebar(lines)  # a JOSS sidebar's DOI and dates keep the role `sidebar`
+        if page.number == self.first:
+            own |= journal_fields([line for line in lines if line.id not in own])
+        body = [Element(boxed(line), line) for line in lines if line.id not in own]
         body += figures([*page.pictures, *page.drawings], self.settings.figure_reach)
         # the text area found over the document may leave out a short column of this page
         boxes = [e.box for e in body if e.line]
         spread = max(b.x1 for b in boxes) - min(b.x0 for b in boxes) if boxes else 0.0
         width = max(self.right - self.left, spread) or (page.width or 0.0)
         reading = reading_order(body, width, self.size, self.settings, uncounted)
-        return reading, self.furniture | sidebar
+        return reading, self.furniture | own
 
     def label(self, page: Page) -> str:
         """The page label the page prints in its page number, else in its running head

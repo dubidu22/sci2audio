@@ -4250,6 +4250,103 @@ blocks = [
 ]
 expected = ["Jane Roe", "AI Lab, Example City", "Correspondence to Jane Roe"]
 
+[[case]]
+id = "affiliation-marks-title-note-mark-with-unmarked-authors"
+audit = 0
+issue = 1372
+goal = "With no mark on the author line, the title's end mark is still the title's own: it goes and opens no author line, so a subtitle's mass numbers are read."
+blocks = [
+    { kind = "paragraph", runs = ["A Study of Taurus", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "13" }, "CO and C", { sup = "18" }, "O maps"] },
+    { kind = "paragraph", text = "Jane Roe" },
+    { kind = "paragraph", text = "AI Lab" },
+]
+expected = ["A Study of Taurus", "13CO and C18O maps", "Jane Roe", "AI Lab"]
+
+[[case]]
+id = "affiliation-marks-title-note-mark-after-punctuation"
+audit = 0
+issue = 1372
+goal = "A title's end mark after punctuation goes; the subtitle's mass number is read and the author and affiliation marks go."
+blocks = [
+    { kind = "paragraph", runs = ["Is Taurus?", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "13" }, "CO maps"] },
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab"] },
+]
+expected = ["Is Taurus?", "13CO maps", "Jane Roe", "AI Lab"]
+
+[[case]]
+id = "affiliation-marks-two-titles-each-with-a-note-mark"
+audit = 0
+issue = 1372
+goal = "A title and its translation, each with an end mark: both marks are the titles' own, so neither opens the author line and the subtitle's mass number is read."
+blocks = [
+    { kind = "paragraph", runs = ["A Study of Taurus", { sup = "1" }] },
+    { kind = "paragraph", runs = ["Eine Studie über Taurus", { sup = "2" }] },
+    { kind = "paragraph", runs = [{ sup = "13" }, "CO maps"] },
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "3" }] },
+]
+expected = ["A Study of Taurus", "Eine Studie über Taurus", "13CO maps", "Jane Roe"]
+
+[[case]]
+id = "affiliation-marks-raised-letter-glyphs"
+audit = 0
+issue = 1372
+goal = "A raised letter glyph ('ᵃ') that ends a name and starts an affiliation is an affiliation mark: both go."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "ᵃ" }] },
+    { kind = "paragraph", runs = [{ sup = "ᵃ" }, "AI Lab"] },
+]
+expected = ["Jane Roe", "AI Lab"]
+
+[[case]]
+id = "affiliation-marks-raised-letters"
+audit = 0
+issue = 1372
+goal = "Raised letters ('a', 'b') that end names and start affiliations are affiliation marks: all go."
+blocks = [
+    { kind = "paragraph", text = "Cold atoms in orbit" },
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "a" }, " and Ann Lee", { sup = "b" }] },
+    { kind = "paragraph", runs = [{ sup = "a" }, "AI Lab, ", { sup = "b" }, "Space Lab"] },
+]
+expected = ["Cold atoms in orbit", "Jane Roe and Ann Lee", "AI Lab, Space Lab"]
+
+[[case]]
+id = "affiliation-marks-a-raised-letter-no-affiliation-starts-with-is-read"
+audit = 0
+issue = 1372
+goal = "A raised letter after a name that starts no affiliation is no affiliation mark and is read as printed; the number marks go."
+blocks = [
+    { kind = "paragraph", text = "Cold atoms in orbit" },
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }, " and Ann Lee", { sup = "b" }] },
+    { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab"] },
+]
+expected = ["Cold atoms in orbit", "Jane Roe and Ann Leeb", "AI Lab"]
+
+[[case]]
+id = "affiliation-marks-title-note-mark-after-a-word-ending-in-a-digit"
+audit = 0
+issue = 1372
+goal = "A title's end mark after a word that ends in a digit ('Gaia DR3') is a note mark and goes; the author mark goes too."
+blocks = [
+    { kind = "paragraph", runs = ["Results from Gaia DR3", { sup = "1" }] },
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "2" }] },
+]
+expected = ["Results from Gaia DR3", "Jane Roe"]
+
+[[case]]
+id = "affiliation-marks-title-end-mark-after-a-bare-number-stays"
+audit = 0
+issue = 1372
+goal = "A raised figure after a bare number at a title's end is no note mark: it is read as today."
+blocks = [
+    { kind = "paragraph", runs = ["Scaling to 10", { sup = "6" }] },
+    { kind = "paragraph", runs = ["Jane Roe", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "1" }, "AI Lab"] },
+]
+expected = ["Scaling to 10 to the power of 6", "Jane Roe", "AI Lab"]
+
 # Affiliation numbers set in the text's own size (JOSS: "1 Center for Neural Science") right
 # after the author line whose raised marks were left out, matching those marks in order, are
 # not read either (#431). Any other number in the title block is read.
@@ -7979,6 +8076,51 @@ expected = [
 ]
 
 [[case]]
+id = "a-slash-between-words-before-a-removed-citation-reads-and"
+audit = 0
+issue = 1422
+goal = "A slash between two words reads 'and' also where the citations step removes a citation after it or before it, spaced or glued, as a second run reads it once the citation is gone (D-577, ruling of 5 Dec 2026, #1422): 'Table / [1] Table.' reads 'Table and Table.' on both runs (was 'Table / Table.' on the first), 'cats/[1] dogs.' reads 'cats and dogs.' (was 'cats/ dogs.'). A list, a pair of opposites and a spaced slash before an author-year citation read as they do without the citation; a rate and an acronym stay."
+blocks = [
+    { kind = "paragraph", text = "Table / [1] Table." },
+    { kind = "paragraph", text = "We compare cats/[1] dogs." },
+    { kind = "paragraph", text = "We compare cats/ [2] dogs." },
+    { kind = "paragraph", text = "We compare cats [1]/dogs." },
+    { kind = "paragraph", text = "We compare cats/[1, 2] dogs/[3] mice." },
+    { kind = "paragraph", text = "We compare schools / (Smith, 2019) clubs." },
+    { kind = "paragraph", text = "The answer is yes/[4] no." },
+    { kind = "paragraph", text = "It costs 3 dollars/[1] month." },
+    { kind = "paragraph", text = "We use TCP/[1] IP." },
+]
+expected = [
+    "Table and Table.",
+    "We compare cats and dogs.",
+    "We compare cats and dogs.",
+    "We compare cats and dogs.",
+    "We compare cats, dogs and mice.",
+    "We compare schools and clubs.",
+    "The answer is yes or no.",
+    "It costs 3 dollars/ month.",
+    "We use TCP/ IP.",
+]
+
+[[case]]
+id = "a-slash-before-a-kept-citation-stays"
+audit = 0
+issue = 1422
+goal = "With the Citations category off the citation stays and is read, so a slash before or after it joins no two words and stays as printed, as before (ruling of 5 Dec 2026, #1422)."
+switched_off = ["citations"]
+blocks = [
+    { kind = "paragraph", text = "Table / [1] Table." },
+    { kind = "paragraph", text = "We compare cats/[1] dogs." },
+    { kind = "paragraph", text = "We compare cats [1]/dogs." },
+]
+expected = [
+    "Table / [1] Table.",
+    "We compare cats/[1] dogs.",
+    "We compare cats [1]/dogs.",
+]
+
+[[case]]
 id = "a-comparison-before-a-link-the-links-step-removes"
 audit = 0
 issue = 1382
@@ -8266,4 +8408,38 @@ expected = [
     "It holds ( as shown).",
     "It holds ( as shown).",
     "It holds (reference 12 shows it).",
+]
+
+[[case]]
+id = "minus-after-a-reading-or-a-sign-stands-apart"
+audit = 0
+issue = 1912
+goal = "The 'minus' read for a minus sign glued after another step's reading or a sign left as printed stands apart from it, as after a spacing accent (#1395), on both runs: '5°−3' reads '5 degrees minus 3', not '5 degreesminus 3', and '5 %−3', '5′−3', '$−3', 'x*−3' and 'x+−3' keep their sign with 'minus' after a space. Unchanged: 'x/minus 3' (the slashes step reads it so on purpose), and a minus after a space, at a text's start, or after an opening bracket or quote ('(minus 3)', '“minus 3”'). Which signs are read is unchanged (ruled at triage on 5 Dec 2026, #1912)."
+blocks = [
+    { kind = "paragraph", text = "5°−3" },
+    { kind = "paragraph", text = "5 %−3" },
+    { kind = "paragraph", text = "5′−3" },
+    { kind = "paragraph", text = "$−3" },
+    { kind = "paragraph", text = "x*−3" },
+    { kind = "paragraph", text = "x+−3" },
+    { kind = "paragraph", text = "x'−3" },
+    { kind = "paragraph", text = "x/−3" },
+    { kind = "paragraph", text = "a −3" },
+    { kind = "paragraph", text = "(−3)" },
+    { kind = "paragraph", text = "“−3”" },
+    { kind = "paragraph", text = "'−3'" },
+]
+expected = [
+    "5 degrees minus 3",
+    "5 % minus 3",
+    "5′ minus 3",
+    "$ minus 3",
+    "x* minus 3",
+    "x+ minus 3",
+    "x' minus 3",
+    "x/minus 3",
+    "a minus 3",
+    "(minus 3)",
+    "“minus 3”",
+    "'minus 3'",
 ]

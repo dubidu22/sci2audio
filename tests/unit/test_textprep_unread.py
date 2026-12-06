@@ -104,8 +104,9 @@ READ_THROUGH_TODAY = {
     },
     # new with its step (#1701): a bracket as a second run sees it, the citations gone
     "acronyms": {"reads": [*MARKS, "citation guess", CLEAN_UP]},
-    # its rules judge a slash past an accent dropped after a word read (#1390)
-    "slashes": {"reads": [*MARKS, CLEAN_UP], "rules": ["dropped accents"]},
+    # its rules judge a slash past an accent dropped after a word read (#1390); its view
+    # past a citation that goes (#1422)
+    "slashes": {"reads": [*MARKS, "citation guess", CLEAN_UP], "rules": ["dropped accents"]},
     "units": {
         "reads": [*MARKS, CLEAN_UP],
         "rules": [f"citation guess ({ANYWAY})", f"links ({ANYWAY})"],

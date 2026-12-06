@@ -858,10 +858,11 @@ def _read_all(text: str) -> str:
         ("It is [a]−1/2 here.", "It is [a]−1/2 here."),
         ("It is {a}−1/2 here.", "It is {a}−1/2 here."),
         ("x ←−1/2 here", "x ←1 half here"),  # #527: one arrow, then the fraction
-        # ... after "/" or ":" N1 reads "minus", so the fraction is read too (#332)
+        # ... after "/" or ":" N1 reads "minus", so the fraction is read too (#332); after a
+        # colon left as printed "minus" stands apart (#1912), after a slash it does not
         ("It is /−1/2 here.", "It is /minus 1 half here."),
-        ("ratio 1:−1/2", "ratio 1:minus 1 half"),
-        ("12:−3/4", "12:minus 3 quarters"),
+        ("ratio 1:−1/2", "ratio 1: minus 1 half"),
+        ("12:−3/4", "12: minus 3 quarters"),
         ("x/−1/2", "x/minus 1 half"),
         # #304: "~" before a hyphen at a line end and a digit reads "about" on both runs
         ("0:~-\n0", "0: about -0"),
