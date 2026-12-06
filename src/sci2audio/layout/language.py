@@ -48,8 +48,9 @@ def guess_language(content: Content, settings: LayoutSettings | None = None) -> 
     """What the content's text says about its language (D-495).
 
     German or English when there are at least `settings.language_words` common words of the
-    two and one language's outnumber the other's `settings.language_ratio` to 1; otherwise
-    "" (too little text, or mixed).
+    two and one language's outnumber the other's `settings.language_ratio` to 1. With fewer,
+    when there are at least `settings.language_alone` of one language's and none of the
+    other's (#1511). Otherwise "" (too little text, or mixed).
     """
     settings = settings or LayoutSettings()
     words = german = english = 0
@@ -66,6 +67,10 @@ def guess_language(content: Content, settings: LayoutSettings | None = None) -> 
             language = "de"
         elif english >= settings.language_ratio * german:
             language = "en"
+    elif german >= settings.language_alone and not english:
+        language = "de"
+    elif english >= settings.language_alone and not german:
+        language = "en"
     return LanguageGuess(language, words, german, english)
 
 
@@ -76,8 +81,8 @@ def choose_language(
 
     The job's setting always wins and the text is not looked at. A language the file states
     wins too, unless it names English or German and the text clearly is the other one: then
-    the text's language is read (D-496). With nothing stated, the guess decides, and English
-    is read when the text does not tell.
+    the text's language is read (D-496); a short text's guess never overrules it (#1511). With
+    nothing stated, the guess decides, and English is read when the text does not tell.
     """
     if settings.language:
         return settings.language, LanguageSource.SETTING, None
@@ -85,7 +90,8 @@ def choose_language(
     stated = content.metadata.language
     if stated:
         primary = stated.split("-")[0].lower()
-        if primary in COMMON_WORDS and guess.language and guess.language != primary:
+        long = guess.german + guess.english >= settings.language_words
+        if primary in COMMON_WORDS and long and guess.language and guess.language != primary:
             return guess.language, LanguageSource.TEXT, guess
         return stated, LanguageSource.FILE, guess
     if guess.language:
