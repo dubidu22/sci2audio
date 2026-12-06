@@ -28,7 +28,7 @@ An aside citation goes without a trace; a citation the sentence needs is read as
 | `in deutscher Schreibweise, in [0; 1], ein` | kept: a German interval with a semicolon is no citation | handled: citations |
 | `wird als [7, 14] geschrieben` | kept: an interval of days, no citation (reads "als Quellen 7 und 14 geschrieben" today) | new |
 | `Messwerte liegen in [0,5; 1,5], und` | kept: "in 0 Komma 5 bis 1 Komma 5", an interval of German decimals | handled: citations |
-| `der Abschnitt x ∈ [0, 1], [2] und [3] mischt` | "x Element von 0 bis 1 mischt", the two citations gone and the interval kept; today all three brackets stay as printed | open: #1425 |
+| `der Abschnitt x ∈ [0, 1], [2] und [3] mischt` | kept as printed on both runs: after a sign and an interval "[2]" and "[3]" may be values as well as citations, so none is removed (#1425 ruling) | handled: citations |
 | `Kürzel wie [MH17] oder [Bra09] kommen` | kept as printed: no reference list labels them, so they are no keys (#377) | handled: citations |
 | `„die Verdichtung [des Unterbodens] blieb gering“ [19].` | „die Verdichtung des Unterbodens blieb gering“, the citation gone | handled: citations |
 | `In [20] wurden vierzig Parzellen beprobt` | "In Quelle 20 wurden vierzig Parzellen beprobt" | handled: citations |
