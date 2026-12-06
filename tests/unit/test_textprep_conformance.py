@@ -400,9 +400,7 @@ def test_the_steps_reading_notice_off_tables_and_figures_keep_the_contract_on_th
     assert inside[frozenset()] == []
 
 
-def test_the_steps_reading_notice_off_tables_and_figures_are_checked_on_every_corpus_paper() -> (
-    None
-):
+def test_the_tables_and_figures_conformance_test_has_a_case_per_corpus_paper() -> None:
     test = test_the_steps_reading_notice_off_tables_and_figures_keep_the_contract_on_the_corpus
     cases = [
         value
