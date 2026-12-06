@@ -95,6 +95,35 @@ OUTLINES: dict[str, tuple[OutlineEntry, ...]] = {
         OutlineEntry("C Alternate curve models", 2, 8),
         OutlineEntry("D Software", 2, 8),
     ),
+    # Typst's bookmarks (#1698): titles without their printed numbers; "Abstract" has none,
+    # and two subsections share the title "Dataset and model"
+    "computo2025-alquier-regmmd": (
+        OutlineEntry("Introduction", 1, 2),
+        OutlineEntry("Statistical background", 1, 3),
+        OutlineEntry("Parametric estimation", 2, 3),
+        OutlineEntry("Regression", 2, 4),
+        OutlineEntry("Package content and implementation", 1, 4),
+        OutlineEntry("Overview of the function mmd_est", 2, 5),
+        OutlineEntry("Overview of the function mmd_reg", 2, 7),
+        OutlineEntry("Kernels and bandwidth parameters", 2, 8),
+        OutlineEntry("Optimization methods", 2, 8),
+        OutlineEntry("Available models", 2, 10),
+        OutlineEntry("Detailed examples", 1, 10),
+        OutlineEntry("Toy example: robust estimation in the univariate Gaussian model", 2, 10),
+        OutlineEntry("Robust linear regression", 2, 15),
+        OutlineEntry("Dataset and model", 3, 15),
+        OutlineEntry("Data preparation", 3, 16),
+        OutlineEntry("OLS estimation", 3, 16),
+        OutlineEntry("MMD estimation with the default settings", 3, 17),
+        OutlineEntry("Tuning the fit in MMD estimation", 3, 18),
+        OutlineEntry("Robust Poisson regression", 2, 19),
+        OutlineEntry("Dataset and model", 3, 19),
+        OutlineEntry("GLM estimation", 3, 19),
+        OutlineEntry("MMD estimation with default setting", 3, 19),
+        OutlineEntry("Conclusion", 1, 21),
+        OutlineEntry("References", 1, 21),
+        OutlineEntry("Session information", 1, 23),
+    ),
     "arxiv2024-arsiwalla-qualia-meaning": (
         OutlineEntry("Introduction", 1, 2),
         OutlineEntry("Subjective Meaning in Phenomenology of Experience", 1, 4),
@@ -179,8 +208,12 @@ def test_every_page_is_recorded(paper: Path) -> None:
 
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)
 def test_the_title_is_on_page_one(paper: Path) -> None:
+    """As the truth writes it: a hyphen that only splits a word at a line's end left out
+    (regMMD's "maxi-/mum", #1698)."""
     title = truth(paper)["title"]
-    assert squeezed(title) in squeezed(page_text(content(paper).pages[0]))
+    first = content(paper).pages[0]
+    joined = re.sub(r"(?<=\w)-\n(?=\w)", "", "\n".join(line.text for line in first.lines))
+    assert squeezed(title) in squeezed(page_text(first)) or squeezed(title) in squeezed(joined)
 
 
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)
@@ -260,6 +293,7 @@ STATED_LABELS: dict[str, int | None] = {
     "arxiv2021-jones-scaling-laws": None,
     "arxiv2024-arsiwalla-qualia-meaning": None,
     "arxiv2024-liu-orbital-hall": 1,  # hyperref's table; the first page prints no number
+    "computo2025-alquier-regmmd": None,
     "joss2021-waskom-seaborn": None,
     "joss2022-biggs-pymedphys": None,
     "sci2audio-ieee-sample": None,
