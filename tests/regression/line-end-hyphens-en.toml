@@ -11,7 +11,8 @@
 # How the readings were set: where the paper prints the same word elsewhere, joined or
 # hyphenated, its own spelling decides (374 of the first 495); the other 121, and the 35 of
 # the Jones paper (#1697), were read by hand; of the regMMD paper's 9 (#1698), its spelling
-# decides one and the rest were read by hand. The
+# decides one and the rest were read by hand; of the Qiu paper's 49 (#1699), its spelling
+# decides 46 and 3 were read by hand. The
 # [[miss]] tables list where `line-end-hyphens` reads differently today and why; the test
 # checks that each miss still reads as `rule_gives`, so a better rule shows up as a diff here.
 
@@ -562,6 +563,62 @@ hyphens = [
     ["OH-", "conductance", "keep"],
     ["OH-", "conductance", "keep"],
     ["Hi-", "rashima,", "join"],
+]
+
+[[paper]]
+name = "arxiv2026-qiu-bilevel"
+# 46 as the paper spells the word elsewhere; read by hand: "ma-/jor" and "outperform-/ing"
+# join, "Jacobian-/estimation" keeps its hyphen, a compound as "Jacobian-vector" (#1699).
+hyphens = [
+    ["up-", "dates,", "join"],
+    ["pseudo-", "hypergradient.", "keep"],
+    ["UL-", "gradient,", "keep"],
+    ["Ja-", "cobian", "join"],
+    ["de-", "terministic", "join"],
+    ["deter-", "ministic", "join"],
+    ["ma-", "jor", "join"],
+    ["optimiza-", "tion", "join"],
+    ["second-", "order", "keep"],
+    ["op-", "timization", "join"],
+    ["de-", "velop", "join"],
+    ["gradient-", "estimation-based", "keep"],
+    ["function-", "value", "keep"],
+    ["con-", "structs", "join"],
+    ["co-", "ordinate", "join"],
+    ["vec-", "tor", "join"],
+    ["dif-", "ference", "join"],
+    ["ap-", "proximate", "join"],
+    ["UL-", "gradient", "keep"],
+    ["full-", "parameter", "keep"],
+    ["pseudo-", "hypergradient", "keep"],
+    ["Jacobian-", "estimation", "keep"],
+    ["Assump-", "tion", "join"],
+    ["state-of-", "the-art", "keep"],
+    ["The-", "orem", "join"],
+    ["stochas-", "ticity", "join"],
+    ["algo-", "rithms", "join"],
+    ["dif-", "ferent", "join"],
+    ["dif-", "ferent", "join"],
+    ["function-", "value", "keep"],
+    ["FAST-AT-", "GA", "keep"],
+    ["per-", "turbations.", "join"],
+    ["adver-", "sarial", "join"],
+    ["UL-", "gradient", "keep"],
+    ["evalu-", "ate", "join"],
+    ["ex-", "ternal", "join"],
+    ["assump-", "tions.", "join"],
+    ["UL-", "gradient", "keep"],
+    ["UL-", "gradient", "keep"],
+    ["dif-", "ferentiable", "join"],
+    ["ap-", "proximation,”", "join"],
+    ["com-", "munication", "join"],
+    ["optimiza-", "tion", "join"],
+    ["Univer-", "sity", "join"],
+    ["train-", "ing,”", "join"],
+    ["experi-", "mental", "join"],
+    ["outperform-", "ing", "join"],
+    ["classifier-", "training", "keep"],
+    ["FAST-", "AT,", "keep"],
 ]
 
 [[paper]]

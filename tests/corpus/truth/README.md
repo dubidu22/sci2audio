@@ -5,8 +5,7 @@ no code at all: Claude drafts it from the PDF or EPUB, Colin checks it against t
 and layout tests compare their output with it; it is written before that code exists.
 
 `tests/unit/test_corpus_truth.py` checks every file against the format below and that each corpus
-file has exactly one truth file. The papers in `tests/corpus/label-check/` have none yet: layout
-does not read them as their pages print, and a truth file states the page, not the output (#1600).
+file has exactly one truth file.
 
 ## What the truth describes
 

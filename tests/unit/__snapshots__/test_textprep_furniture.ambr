@@ -133,6 +133,24 @@
     'tables-and-figures: accepted': 3,
   })
 # ---
+# name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[arxiv2026-qiu-bilevel]
+  dict({
+    'abbreviations: accepted': 44,
+    'acronyms: accepted': 324,
+    'characters: accepted': 129,
+    'characters: set-aside': 61,
+    'citations: accepted': 57,
+    'citations: set-aside': 48,
+    'formulas: accepted': 85,
+    'links: accepted': 3,
+    'links: set-aside': 5,
+    'numbers-and-units: accepted': 212,
+    'numbers-and-units: set-aside': 42,
+    'page-furniture: accepted': 27,
+    'references: accepted': 49,
+    'tables-and-figures: accepted': 8,
+  })
+# ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[computo2025-alquier-regmmd]
   dict({
     'abbreviations: accepted': 7,
