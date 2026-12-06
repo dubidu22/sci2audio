@@ -8095,3 +8095,29 @@ expected = [
     "Noise grows.",
     "This extends Lee.",
 ]
+
+[[case]]
+id = "numbers-a-year-after-an-author-name-and-a-comma-is-no-count"
+audit = 0
+issue = 1424
+goal = "A year-like number (1500 to 2099) right after a capitalised name and a comma, or after 'et al.,', is the year of an author-year citation and reads as printed on both runs, a removed '[1]' after it or not (ruling of 5 Dec 2026, #1424): 'Jones, 2020 [1] holds.' reads 'Jones, 2020 holds.' (was 'Jones, 2,020 holds.' on both runs since #1735, and on the second run only before). A sentence opener before the comma ('However,') and a place name after 'in' ('In Germany,') keep the count, as do counts elsewhere and 'In 2020 holds.'."
+blocks = [
+    { kind = "paragraph", text = "Jones, 2020 [1] holds." },
+    { kind = "paragraph", text = "Smith and Jones, 2020 holds." },
+    { kind = "paragraph", text = "Smith et al., 2020 holds." },
+    { kind = "paragraph", text = "Müller, 2019 shows." },
+    { kind = "paragraph", text = "However, 2020 patients were enrolled." },
+    { kind = "paragraph", text = "In Germany, 2020 patients were enrolled." },
+    { kind = "paragraph", text = "We found 2020 cells." },
+    { kind = "paragraph", text = "In 2020 holds." },
+]
+expected = [
+    "Jones, 2020 holds.",
+    "Smith and Jones, 2020 holds.",
+    "Smith et al., 2020 holds.",
+    "Müller, 2019 shows.",
+    "However, 2,020 patients were enrolled.",
+    "In Germany, 2,020 patients were enrolled.",
+    "We found 2,020 cells.",
+    "In 2020 holds.",
+]
