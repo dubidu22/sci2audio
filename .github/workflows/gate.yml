@@ -62,13 +62,21 @@ jobs:
       - name: Quarantined tests (listed in the job summary)
         run: |
           uv run pytest -m quarantined --collect-only -q -p no:cacheprovider --browser chromium --browser firefox --browser webkit | tee quarantined.txt
+          # The default shell has no pipefail, so pytest's status is read from PIPESTATUS:
+          # a failed collection must not read "none", which the release checklist takes for
+          # "nothing quarantined" (#1289). Exit 5 is pytest's "no tests collected".
+          status=${PIPESTATUS[0]}
           {
             echo "## Quarantined tests (D-374)"
             echo
             echo "Each is skipped until its issue is fixed, and fixed before the next release (D-739)."
             echo
             echo '```'
-            grep -E '^ +#[0-9]+ ' quarantined.txt || echo "none"
+            if [ "$status" -ne 0 ] && [ "$status" -ne 5 ]; then
+              echo "collection failed (exit $status)"
+            else
+              grep -E '^ +#[0-9]+ ' quarantined.txt || echo "none"
+            fi
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
