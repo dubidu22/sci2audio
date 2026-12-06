@@ -1105,8 +1105,9 @@ def test_the_generated_sentences_mostly_hold_citations() -> None:
         # closed
         ("en", "It holds (see (527794), results here.", "It holds (see, results here."),
         # a numeric bracket after a removed citation is judged where the chain starts: after
-        # "and", as a second run sees it (#308, D-577)
-        ("en", "It holds and (Smith, 2019) [12] more.", "It holds and reference 12 more."),
+        # "and", as a second run sees it (#308, D-577); so the sentence needs it, and the run
+        # it makes with the citation before it is read whole (#1392)
+        ("en", "It holds and (Smith, 2019) [12] more.", "It holds and Smith, reference 12 more."),
         # one bracket, decided again once its link goes: the looks a block gets are as many as
         # its brackets, and this one needs every one of them (D-588)
         ("en", "It holds (Smith, 2019, https://example.org) here.", "It holds here."),
@@ -2192,8 +2193,10 @@ def _read_as(text: str, language: str) -> str:
         # a one-digit source with its page heads a list
         ("As shown in [1, p. 3], [4] and [5].",
          "As shown in reference 1, page 3, and references 4 and 5."),
-        # a reading that starts a sentence once the bracket before it goes takes a capital
-        ("It holds. (Smith, 2019) [12] showed it.", "It holds. Reference 12 showed it."),
+        # a bracket that is the subject once the bracket before it goes makes its run the
+        # subject, read whole; only the run's first reading takes the sentence's capital
+        # (#1392)
+        ("It holds. (Smith, 2019) [12] showed it.", "It holds. Smith, reference 12 showed it."),
         # a bracket glued to the bracket before it is no citation
         ("The CI [1, 3][12] holds.", "The CI [1, 3][12] holds."),
         ("Table [1][2] holds.", "Table [1][2] holds."),
@@ -2293,7 +2296,7 @@ _SEARCHED = [
     # _lead_around_gone 11
     ("de", "", "Es gilt ((Müller, 2019)²) hier.", "Es gilt (²) hier."),
     # _lead_around_gone 25
-    ("en", "", "It holds (see(Lee, 2018) [2]) here.", "It holds (seeLee) here."),
+    ("en", "", "It holds (see(Lee, 2018) [2]) here.", "It holds (seeLee, reference 2) here."),
     # _lead_around_gone 26
     (
         "en",
@@ -2394,9 +2397,9 @@ _SEARCHED = [
     # _only_items 37
     ("en", "", "((Sims, 2019),2) i", "(2) i"),
     # _run_item 1
-    ("de", "", "Es gilt (Meyer, 2019)[2] und (vgl. Meyer 2019) hier.", "Es gilt und hier."),
+    ("de", "", "Es gilt (Meyer, 2019)[2] und (vgl. Meyer 2019) hier.", "Es gilt hier."),
     # _run_item 2
-    ("de", "", "Es gilt [3][2],(siehe Maier 2019) hier.", "Es gilt, hier."),
+    ("de", "", "Es gilt [3][2],(siehe Maier 2019) hier.", "Es gilt hier."),
     # _runs_of_both_kinds 36
     ("de", "", "Es gilt (Meyer u.a. 2019),[3]() hier.", "Es gilt,() hier."),
     # _runs_of_both_kinds 40
