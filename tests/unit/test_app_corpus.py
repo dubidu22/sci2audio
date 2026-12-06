@@ -67,6 +67,15 @@ CHAPTERS = {
         "6 Rechtliche Fragestellungen", "7 Schlussbemerkungen", "*Literaturverzeichnis",
     ],
     "arxiv2024-liu-orbital-hall": ["arxiv2024-liu-orbital-hall"],
+    # the title from the file's metadata, for the front matter (#1699)
+    "arxiv2026-qiu-bilevel": [
+        "Lower-Level Agnostic Bilevel Optimization", "Abstract", "1 Introduction",
+        "2 Related Work", "3 The LeGo-BiO Algorithm", "4 Theoretical Performance Analysis",
+        "5 Numerical Experiments", "6 Conclusion", "Acknowledgements", "*References",
+        "A Experimental Details and Additional Results", "B Discussion", "C Supporting Lemmas",
+        "D Theoretical Analysis for LeGo-BiO in Deterministic Setting",
+        "E Theoretical Analysis for LeGo-BiO in Stochastic Setting", "F Broader Impacts",
+    ],
     # the title from the file's metadata, for the front matter (#1698)
     "computo2025-alquier-regmmd": [
         "regMMD: an R package for parametric estimation and regression with maximum mean "
