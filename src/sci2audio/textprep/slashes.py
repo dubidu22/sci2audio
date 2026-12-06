@@ -25,7 +25,9 @@ run reads "Wert/ gleich 1" (#1449). An accent the Unicode step drops after such 
 is no sign between it and the slash: "00X¨/here" is "00 times and here", as a second run
 reads "00 times /here", though the X is read "times" only because of the accent (#1390).
 Names glued to a slash before a bracket the citations step takes for a narrative citation's
-year stay as printed too ("Heydorn/Koneffke (1964)", "Smith/Jones (in press)", #455).
+year stay as printed too ("Heydorn/Koneffke (1964)", "Smith/Jones (in press)", #455). A
+citation the citations step removes is no sign between a word and the slash: "Table / [1]
+Table." is "Table and Table.", as a second run reads "Table / Table." (#1422).
 """
 
 from __future__ import annotations

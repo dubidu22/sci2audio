@@ -3176,6 +3176,45 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-slash-between-words-before-a-removed-citation-reads-und"
+audit = 0
+issue = 1422
+goal = "As in English: a slash between two words reads 'und' also where the citations step removes a citation after it or before it, spaced or glued, as a second run reads it once the citation is gone (D-577, ruling of 5 Dec 2026, #1422): 'Tabelle / [1] Tabelle.' reads 'Tabelle und Tabelle.' on both runs (was 'Tabelle / Tabelle.' on the first), 'Katzen/[1] Hunde.' reads 'Katzen und Hunde.' (was 'Katzen/ Hunde.'). A list and a pair of opposites read as they do without the citation; a gender form stays."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Tabelle / [1] Tabelle." },
+    { kind = "paragraph", text = "Wir vergleichen Katzen/[1] Hunde." },
+    { kind = "paragraph", text = "Wir vergleichen Katzen [1]/Hunde." },
+    { kind = "paragraph", text = "Gemeint sind Schulen/[1, 2] Vereine/[3] Einrichtungen." },
+    { kind = "paragraph", text = "Die Antwort ist ja/[4] nein." },
+    { kind = "paragraph", text = "Die Lehrer/[1] innen." },
+]
+expected = [
+    "Tabelle und Tabelle.",
+    "Wir vergleichen Katzen und Hunde.",
+    "Wir vergleichen Katzen und Hunde.",
+    "Gemeint sind Schulen, Vereine und Einrichtungen.",
+    "Die Antwort ist ja oder nein.",
+    "Die Lehrer/ innen.",
+]
+
+[[case]]
+id = "de-a-slash-before-a-kept-citation-stays"
+audit = 0
+issue = 1422
+goal = "With the Citations category off the citation stays and is read, so a slash before it joins no two words and stays as printed, as before (ruling of 5 Dec 2026, #1422)."
+language = "de"
+switched_off = ["citations"]
+blocks = [
+    { kind = "paragraph", text = "Tabelle / [1] Tabelle." },
+    { kind = "paragraph", text = "Wir vergleichen Katzen/[1] Hunde." },
+]
+expected = [
+    "Tabelle / [1] Tabelle.",
+    "Wir vergleichen Katzen/[1] Hunde.",
+]
+
+[[case]]
 id = "de-a-pair-after-a-number-that-is-no-quantity-reads-und"
 audit = 0
 issue = 1237

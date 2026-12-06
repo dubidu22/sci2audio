@@ -23,8 +23,8 @@ Where a citation, a sign, a unit, an abbreviation, a statistic and a link meet i
 | `Where xy < 2x held, the recording` | read the same on both runs (today both "2 times"); whether "2x" after a sign is a variable is not ruled | undecided: #405 |
 | `Cold rooms ⇒ [10] shorter takes` | "Cold rooms implies shorter takes" | handled: statistics |
 | `and warm ⇒ ¬(Brandt, 2020).` | the arrow kept as printed, nothing after the negation; today "warm implies ¬." | open: #1302 |
-| `The pairs people/ [11] groups and` | the same on both runs; today run 1 "people/ groups", run 2 "people and groups" | open: #1422 |
-| `and Table / [1] Table were copied` | the same on both runs; today run 1 "Table / Table", run 2 "Table and Table" | open: #1422 |
+| `The pairs people/ [11] groups and` | "people and groups" on both runs | handled: slashes |
+| `and Table / [1] Table were copied` | "Table and Table" on both runs | handled: slashes |
 | `A rate of 120 words/min (Lindqvist, 2021) was the target` | "120 words per minute was the target" | handled: slashes |
 | `within ± 5% [3].` | "plus or minus 5% [3]": a bracket after a percentage is no citation (#634 ruling) | handled: citations |
 | `4,250 sec-\nonds, and the shortest 0.5 min (Okafor, 2019) [2].` | "4,250 seconds, and the shortest 0.5 minutes." | handled: hyphens |
