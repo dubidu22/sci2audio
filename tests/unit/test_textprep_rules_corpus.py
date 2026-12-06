@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 from syrupy.assertion import SnapshotAssertion
+from test_layout_corpus import NOT_YET_FORMULAS
 
 from sci2audio.core import BlockKind, Document, EditKind, Section
 from sci2audio.extraction import extract_epub, extract_markdown, extract_pdf, extract_text
@@ -134,8 +135,11 @@ def test_no_placeholder_text_is_read_and_each_notice_names_the_truth_item(paper:
         for entry in facts.get("formula_numbers", [])
         for number in entry["numbers"]
     )
-    unnumbered = sum(entry["count"] for entry in facts.get("unnumbered_formulas", []))
-    assert kinds[BlockKind.FORMULA] == unnumbered
+    unnumbered = {e["page"]: e["count"] for e in facts.get("unnumbered_formulas", [])}
+    for (stem, page), (today, _issue) in NOT_YET_FORMULAS.items():  # read as paragraphs
+        if stem == paper.stem:
+            unnumbered[page] = today
+    assert kinds[BlockKind.FORMULA] == sum(unnumbered.values())
     assert names == expected
 
 

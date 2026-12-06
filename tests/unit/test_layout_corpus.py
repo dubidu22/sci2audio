@@ -38,9 +38,17 @@ PAPERS = sorted((CORPUS / "papers").glob("*.pdf"))
 IDS = [paper.stem for paper in PAPERS]
 MAX_GAPS = 2  # times a sentence may be interrupted: a float, a footnote, a page's top
 MAX_SKIPPED_LINES = 10  # lines in one gap (2 at most in the corpus since #34)
-# Sentences not yet inside one block, each with the Issue that brings it there. Empty since
-# #1764 read the IEEE sample's maths letters, outside the Basic Multilingual Plane.
-NOT_YET_ONE_BLOCK: dict[tuple[str, int, str], int] = {}
+# Sentences not yet inside one block, each with the Issue that brings it there. The IEEE
+# sample's are read since #1764 (its maths letters, outside the Basic Multilingual Plane).
+NOT_YET_ONE_BLOCK: dict[tuple[str, int, str], int] = {
+    (
+        "computo2025-alquier-regmmd",
+        9,
+        'For instance, estim <- mmd_est(x,model="Gaussian") is equivalent to estim <- '
+        'mmd_est(x,model="Gaussian",method="GD") and we can enforce the use of SGD with '
+        'estim <- mmd_est(x,model="Gaussian",method="SGD").',
+    ): 1963,
+}
 # Sentences not yet read in order, each with the Issue that brings it there. Empty since #1764.
 NOT_YET_IN_ORDER: dict[tuple[str, int, str], int] = {}
 MIN_START = 8  # letters a sentence's start must have at a line's end to be found there
@@ -54,10 +62,30 @@ NOT_YET_COLUMNS: dict[tuple[str, int], tuple[int, int]] = {}
 # (D-385).
 NOT_YET_HEADINGS: dict[tuple[str, str], int] = {}
 # Truth footnotes, and caption labels of truth tables and figures, not yet found, as
-# (paper, page, mark or label), each with the Issue that brings it there. Empty since #1765
-# found the IEEE sample's footnote, printed without a rule, and its "TABLE I".
-NOT_YET_FOOTNOTES: dict[tuple[str, int, str], int] = {}
+# (paper, page, mark or label), each with the Issue that brings it there. The IEEE sample's
+# footnote, printed without a rule, and its "TABLE I" are found since #1765.
+NOT_YET_FOOTNOTES: dict[tuple[str, int, str], int] = {
+    ("computo2025-alquier-regmmd", 1, "\N{ASTERISK OPERATOR}"): 1961,  # under the contents
+}
 NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {}
+# Truth furniture not yet in furniture blocks, as (paper, page, kind): every item of that
+# kind on that page, each with the Issue that brings it there. regMMD's journal lines on
+# page 1 and the part of its table of contents on page 2 are read (#1698).
+NOT_YET_FURNITURE: dict[tuple[str, int, str], int] = {
+    ("computo2025-alquier-regmmd", 1, "footer"): 1960,
+    ("computo2025-alquier-regmmd", 2, "contents"): 1942,
+}
+# Pages whose FIGURE or unnumbered FORMULA blocks are not yet the truth's: the count layout
+# gives today, and the Issue that brings it to the truth (#1698). regMMD's page-1 banner
+# with the journal's logo is a figure today; three of its displays are paragraphs.
+NOT_YET_FIGURES: dict[tuple[str, int], tuple[int, int]] = {
+    ("computo2025-alquier-regmmd", 1): (1, 1962),
+}
+NOT_YET_FORMULAS: dict[tuple[str, int], tuple[int, int]] = {
+    ("computo2025-alquier-regmmd", 3): (1, 1943),
+    ("computo2025-alquier-regmmd", 4): (2, 1943),
+    ("computo2025-alquier-regmmd", 16): (0, 1943),
+}
 # Algorithms printed inside a figure, by page: the figure, and the algorithms it holds,
 # whose FIGURE block is the figure's (D-89).
 ALGORITHMS_IN_FIGURES = {
@@ -126,17 +154,24 @@ def test_furniture_is_only_in_furniture_blocks(paper: Path) -> None:
         if block.parts and block.text:
             key = (page_of(doc, block), block.kind is BlockKind.FURNITURE)
             on_page.setdefault(key, []).append(block.text)
-    wrong = []
+    wrong, gaps = [], set()
     for item in truth(paper)["furniture"]:
         text = squeezed(item["text"])
         for number in item["pages"]:
             furniture = [squeezed(t) for t in on_page.get((number, True), [])]
             read = [squeezed(t) for t in on_page.get((number, False), [])]
+            found = None
             if not _made_of(text, furniture):
-                wrong.append(("not furniture", number, item["text"]))
+                found = ("not furniture", number, item["text"])
             elif len(text) >= 4 and any(text in t for t in read):  # "12" may be read elsewhere
-                wrong.append(("also read", number, item["text"]))
+                found = ("also read", number, item["text"])
+            if found and (paper.stem, number, item["kind"]) in NOT_YET_FURNITURE:
+                gaps.add((paper.stem, number, item["kind"]))
+            elif found:
+                wrong.append(found)
     assert wrong == []
+    # a gap that closes shows here, so its entry is taken out
+    assert gaps == {key for key in NOT_YET_FURNITURE if key[0] == paper.stem}
 
 
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)
@@ -173,6 +208,7 @@ def test_furniture_blocks_have_the_truth_role(paper: Path) -> None:
         (number, squeezed(item["text"]), FurnitureRole(item["kind"]).value)
         for item in truth(paper)["furniture"]
         for number in item["pages"]
+        if (paper.stem, number, item["kind"]) not in NOT_YET_FURNITURE
     ]
     unnamed = [b.text for b in doc.blocks if b.kind is BlockKind.FURNITURE and b.role is None]
     wrong = []
@@ -362,10 +398,10 @@ def test_each_outline_entry_naming_a_truth_heading_is_its_heading_block(paper: P
     falls on that HEADING block on its page; the other entries (the liu paper's title and
     its two bookmarks for unprinted headings) add no heading, so the truth stays met."""
     doc = document(paper)
-    names = {
-        " ".join(PRINTED_NUMBER.sub("", heading["text"], count=1).split()): heading["text"]
-        for heading in truth(paper)["headings"]
-    }
+    names: dict[str, set[str]] = {}  # two headings may share a title (regMMD, #1698)
+    for heading in truth(paper)["headings"]:
+        name = " ".join(PRINTED_NUMBER.sub("", heading["text"], count=1).split())
+        names.setdefault(name, set()).add(heading["text"])
     pages = {item: page.number for item, (page, _) in doc.content.items().items()}
     on_pages = {
         (pages[block.parts[0].item], block.text.replace("\n", " "))
@@ -376,7 +412,7 @@ def test_each_outline_entry_naming_a_truth_heading_is_its_heading_block(paper: P
         entry
         for entry in doc.content.outline
         if (name := " ".join(entry.title.split())) in names
-        and (entry.page, names[name]) not in on_pages
+        and not any((entry.page, heading) in on_pages for heading in names[name])
     ]
     assert missed == []
 
@@ -528,6 +564,9 @@ def test_the_figures_are_the_truth_figures_and_algorithms(paper: Path) -> None:
     for stem, page in NUMBERED_AS_FORMULAS:
         if stem == paper.stem:
             expected[page] -= 1
+    for (stem, page), (today, _issue) in NOT_YET_FIGURES.items():
+        if stem == paper.stem:
+            expected[page] = today
     assert placeholders(document(paper), BlockKind.FIGURE) == {
         k: n for k, n in expected.items() if n
     }
@@ -612,6 +651,10 @@ def test_the_formula_numbers_are_the_truth_numbers(paper: Path) -> None:
 def test_the_unnumbered_formulas_are_the_truth_formulas(paper: Path) -> None:
     """Each display formula printed without a number is one FORMULA block without a label."""
     expected = {e["page"]: e["count"] for e in truth(paper).get("unnumbered_formulas", [])}
+    for (stem, page), (today, _issue) in NOT_YET_FORMULAS.items():
+        if stem == paper.stem:
+            expected[page] = today
+    expected = {page: count for page, count in expected.items() if count}
     doc = document(paper)
     found: dict[int, int] = {}
     for block in doc.blocks:
@@ -668,6 +711,19 @@ def test_a_formula_holds_all_its_pieces(paper: str, label: str) -> None:
     found = [b for b in doc.blocks if b.kind is BlockKind.FORMULA and b.label == label]
     assert len(found) == 1
     assert {part.item for part in found[0].parts} == WHOLE_FORMULAS[paper, label]
+
+
+def test_the_known_gaps_name_real_truth_items() -> None:
+    """A known gap names a truth item of its kind on its page, and a page's count today
+    differs from the truth's, so the lists can't hide a typo."""
+    for stem, page, kind in NOT_YET_FURNITURE:
+        items = truth(CORPUS / "papers" / f"{stem}.pdf")["furniture"]
+        assert any(i["kind"] == kind and page in i["pages"] for i in items), (stem, page, kind)
+    for gaps, key in ((NOT_YET_FIGURES, "figures"), (NOT_YET_FORMULAS, "unnumbered_formulas")):
+        for (stem, page), (today, _issue) in gaps.items():
+            entries = truth(CORPUS / "papers" / f"{stem}.pdf")[key]
+            counts = {e["page"]: len(e.get("labels", [])) or e.get("count", 0) for e in entries}
+            assert counts.get(page, 0) != today, (stem, page, key)
 
 
 def test_headings_not_yet_found_are_still_in_the_truth() -> None:

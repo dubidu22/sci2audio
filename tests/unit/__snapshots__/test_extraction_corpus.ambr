@@ -10358,6 +10358,1378 @@
   
   '''
 # ---
+# name: test_golden_file[computo2025-alquier-regmmd]
+  '''
+  computo2025-alquier-regmmd.pdf  sha256 5c4a6fe7faf6f21c
+  metadata: title='regMMD: an R package for parametric estimation and regression with maximum mean discrepancy' authors=['Pierre Alquier; Mathieu Gerber'] date='2026-11-15' language=''
+  outline: level 1  page 2  'Introduction'
+  outline: level 1  page 3  'Statistical background'
+  outline: level 2  page 3  'Parametric estimation'
+  outline: level 2  page 4  'Regression'
+  outline: level 1  page 4  'Package content and implementation'
+  outline: level 2  page 5  'Overview of the function mmd_est'
+  outline: level 2  page 7  'Overview of the function mmd_reg'
+  outline: level 2  page 8  'Kernels and bandwidth parameters'
+  outline: level 2  page 8  'Optimization methods'
+  outline: level 2  page 10  'Available models'
+  outline: level 1  page 10  'Detailed examples'
+  outline: level 2  page 10  'Toy example: robust estimation in the univariate Gaussian model'
+  outline: level 2  page 15  'Robust linear regression'
+  outline: level 3  page 15  'Dataset and model'
+  outline: level 3  page 16  'Data preparation'
+  outline: level 3  page 16  'OLS estimation'
+  outline: level 3  page 17  'MMD estimation with the default settings'
+  outline: level 3  page 18  'Tuning the fit in MMD estimation'
+  outline: level 2  page 19  'Robust Poisson regression'
+  outline: level 3  page 19  'Dataset and model'
+  outline: level 3  page 19  'GLM estimation'
+  outline: level 3  page 19  'MMD estimation with default setting'
+  outline: level 1  page 21  'Conclusion'
+  outline: level 1  page 21  'References'
+  outline: level 1  page 23  'Session information'
+  == page 1  595 x 842  lines 53  pictures 0  drawings 18
+  p1-l1  [25 122 94 133]  {LibertinusSans-Bold 10 b}ISSN 2824-7795
+  p1-l2  [124 21 549 52]  {LMMono12-Regular 22.9}regMMD{LibertinusSans-Bold 24.9 b}: an{LMMono12-Regular 22.9} R{LibertinusSans-Bold 24.9 b} package for parametric
+  p1-l3  [124 47 550 75]  {LibertinusSans-Bold 24.9 b}estimation and regression with maxi-
+  p1-l4  [124 71 394 99]  {LibertinusSans-Bold 24.9 b}mum mean discrepancy
+  p1-l5  [124 111 267 130]  {LibertinusSans-Bold 14.9 b}The{LMMono12-Regular 13.7} R{LibertinusSans-Bold 14.9 b} package{LMMono12-Regular 13.7} regMMD
+  p1-l6  [202 221 277 236]  {LibertinusSerif-Bold 10.9 b}Pierre Alquier{LibertinusSerif-Regular 8.7}1
+  p1-l7  [287 221 290 231]  {LibertinusSerif-Regular 8.7}∗
+  p1-l8  [301 221 383 236]  {LibertinusSerif-Bold 10.9 b}Mathieu Gerber{LibertinusSerif-Regular 8.7}2
+  p1-l9  [82 246 514 259]  {LibertinusSerif-Regular 7}1{LibertinusSerif-Regular 10}Department of Information Systems, Data Analytics and Operations, ESSEC Business School{LibertinusSerif-Regular 7} 2{LibertinusSerif-Regular 10}School of
+  p1-l10  [223 261 362 272]  {LibertinusSerif-Regular 10}Mathematics, University of Bristol
+  p1-l11  [173 292 294 305]  {LibertinusSerif-Regular 10.9}Date published: 2025-11-18
+  p1-l12  [308 292 422 305]  {LibertinusSerif-Regular 10.9}Last modified: 2026-11-15
+  p1-l13  [242 316 353 328]  {LibertinusSerif-Regular 10.9}DOI: 10.57750/d6d1-gb09
+  p1-l14  [279 347 317 359]  {LibertinusSerif-Bold 10 b}Abstract
+  p1-l15  [120 367 492 378]  {LibertinusSerif-Regular 10}The Maximum Mean Discrepancy (MMD) is a kernel-based metric widely used for non-
+  p1-l16  [105 379 490 390]  {LibertinusSerif-Regular 10}parametric tests and estimation. Recently, it has also been studied as an objective function for
+  p1-l17  [105 391 490 402]  {LibertinusSerif-Regular 10}parametric estimation, as it has been shown to yield robust estimators. We have implemented
+  p1-l18  [105 403 492 414]  {LibertinusSerif-Regular 10}MMD minimization for parameter inference in a wide range of statistical models, including vari-
+  p1-l19  [105 414 490 427]  {LibertinusSerif-Regular 10}ous regression models, within an{LMMono9-Regular 9.2} R{LibertinusSerif-Regular 10} package called{LMMono9-Regular 9.2} regMMD{LibertinusSerif-Regular 10}. This paper provides an introduction
+  p1-l20  [105 426 490 439]  {LibertinusSerif-Regular 10}to the{LMMono9-Regular 9.2} regMMD{LibertinusSerif-Regular 10} package. We describe the available kernels and optimization procedures, as well
+  p1-l21  [105 439 449 450]  {LibertinusSerif-Regular 10}as the default settings. Detailed applications to simulated and real data are provided.
+  p1-l22  [78 464 517 477]  {LibertinusSerif-Italic 10.9 i}Keywords:{LibertinusSerif-Regular 10.9} parameter estimation, regression, robust statistics, minimum distance estimation, kernel
+  p1-l23  [78 478 249 490]  {LibertinusSerif-Regular 10.9}methods, maximum mean discrepancy
+  p1-l24  [78 546 137 562]  {LibertinusSerif-Bold 14.3 b}Contents
+  p1-l25  [78 574 157 586]  {LibertinusSerif-Bold 10.9 b}1 Introduction
+  p1-l26  [512 574 517 586]  {LibertinusSerif-Bold 10.9 b}2
+  p1-l27  [78 598 204 611]  {LibertinusSerif-Bold 10.9 b}2 Statistical background
+  p1-l28  [512 598 517 611]  {LibertinusSerif-Bold 10.9 b}3
+  p1-l29  [94 612 107 624]  {LibertinusSerif-Regular 10.9}2.1
+  p1-l30  [119 612 492 624]  {LibertinusSerif-Regular 10.9}Parametric estimation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+  p1-l31  [512 612 517 624]  {LibertinusSerif-Regular 10.9}3
+  p1-l32  [94 625 107 638]  {LibertinusSerif-Regular 10.9}2.2
+  p1-l33  [119 625 492 638]  {LibertinusSerif-Regular 10.9}Regression . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+  p1-l34  [512 625 517 638]  {LibertinusSerif-Regular 10.9}4
+  p1-l35  [78 650 279 662]  {LibertinusSerif-Bold 10.9 b}3 Package content and implementation
+  p1-l36  [512 650 517 662]  {LibertinusSerif-Bold 10.9 b}4
+  p1-l37  [94 663 107 676]  {LibertinusSerif-Regular 10.9}3.1
+  p1-l38  [119 663 492 676]  {LibertinusSerif-Regular 10.9}Overview of the function{LMMono10-Regular 10} mmd_est{LibertinusSerif-Regular 10.9} . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+  p1-l39  [512 663 517 676]  {LibertinusSerif-Regular 10.9}5
+  p1-l40  [94 677 107 689]  {LibertinusSerif-Regular 10.9}3.2
+  p1-l41  [119 676 492 690]  {LibertinusSerif-Regular 10.9}Overview of the function{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9} . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+  p1-l42  [512 677 517 689]  {LibertinusSerif-Regular 10.9}7
+  p1-l43  [94 690 107 703]  {LibertinusSerif-Regular 10.9}3.3
+  p1-l44  [119 690 492 703]  {LibertinusSerif-Regular 10.9}Kernels and bandwidth parameters . . . . . . . . . . . . . . . . . . . . . . . . . . .
+  p1-l45  [512 690 517 703]  {LibertinusSerif-Regular 10.9}8
+  p1-l46  [94 704 107 716]  {LibertinusSerif-Regular 10.9}3.4
+  p1-l47  [119 704 492 716]  {LibertinusSerif-Regular 10.9}Optimization methods . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+  p1-l48  [512 704 517 716]  {LibertinusSerif-Regular 10.9}8
+  p1-l49  [94 717 107 730]  {LibertinusSerif-Regular 10.9}3.5
+  p1-l50  [119 717 492 730]  {LibertinusSerif-Regular 10.9}Available models . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+  p1-l51  [507 717 517 730]  {LibertinusSerif-Regular 10.9}10
+  p1-l52  [92 736 272 747]  {LibertinusSerif-Regular 6}∗{LibertinusSerif-Regular 9}Corresponding author: pierre.alquier@essec.edu
+  p1-l53  [295 765 300 778]  {LibertinusSerif-Regular 10.9}1
+  p1-d1  [0 0 595 208]  drawing
+  p1-d2  [44 55 53 82]  drawing
+  p1-d3  [53 64 89 91]  drawing
+  p1-d4  [53 28 89 55]  drawing
+  p1-d5  [80 64 89 73]  drawing
+  p1-d6  [26 28 35 91]  drawing
+  p1-d7  [36 100 40 107]  drawing
+  p1-d8  [42 100 46 107]  drawing
+  p1-d9  [49 100 54 107]  drawing
+  p1-d10  [57 100 61 107]  drawing
+  p1-d11  [64 100 68 107]  drawing
+  p1-d12  [70 100 74 107]  drawing
+  p1-d13  [76 100 80 107]  drawing
+  p1-d14  [280 226 287 233]  drawing
+  p1-d15  [282 227 285 231]  drawing
+  p1-d16  [387 226 394 233]  drawing
+  p1-d17  [388 227 392 231]  drawing
+  p1-d18  [78 734 254 735]  drawing
+  == page 2  595 x 842  lines 72  pictures 0  drawings 0
+  p2-l1  [78 66 185 78]  {LibertinusSerif-Bold 10.9 b}4 Detailed examples
+  p2-l2  [506 66 517 78]  {LibertinusSerif-Bold 10.9 b}10
+  p2-l3  [94 79 107 92]  {LibertinusSerif-Regular 10.9}4.1
+  p2-l4  [119 79 492 92]  {LibertinusSerif-Regular 10.9}Toy example: robust estimation in the univariate Gaussian model . . . . . . . . . .
+  p2-l5  [507 79 517 92]  {LibertinusSerif-Regular 10.9}10
+  p2-l6  [94 93 107 105]  {LibertinusSerif-Regular 10.9}4.2
+  p2-l7  [119 93 492 105]  {LibertinusSerif-Regular 10.9}Robust linear regression . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+  p2-l8  [507 93 517 105]  {LibertinusSerif-Regular 10.9}15
+  p2-l9  [119 106 139 119]  {LibertinusSerif-Regular 10.9}4.2.1
+  p2-l10  [154 106 492 119]  {LibertinusSerif-Regular 10.9}Dataset and model . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+  p2-l11  [507 106 517 119]  {LibertinusSerif-Regular 10.9}15
+  p2-l12  [119 120 139 132]  {LibertinusSerif-Regular 10.9}4.2.2
+  p2-l13  [154 120 492 132]  {LibertinusSerif-Regular 10.9}Data preparation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+  p2-l14  [507 120 517 132]  {LibertinusSerif-Regular 10.9}16
+  p2-l15  [119 134 139 146]  {LibertinusSerif-Regular 10.9}4.2.3
+  p2-l16  [154 134 492 146]  {LibertinusSerif-Regular 10.9}OLS estimation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+  p2-l17  [507 134 517 146]  {LibertinusSerif-Regular 10.9}16
+  p2-l18  [119 147 139 160]  {LibertinusSerif-Regular 10.9}4.2.4
+  p2-l19  [154 147 492 160]  {LibertinusSerif-Regular 10.9}MMD estimation with the default settings . . . . . . . . . . . . . . . . . . .
+  p2-l20  [507 147 517 160]  {LibertinusSerif-Regular 10.9}17
+  p2-l21  [119 161 139 173]  {LibertinusSerif-Regular 10.9}4.2.5
+  p2-l22  [154 161 492 173]  {LibertinusSerif-Regular 10.9}Tuning the fit in MMD estimation . . . . . . . . . . . . . . . . . . . . . . . .
+  p2-l23  [507 161 517 173]  {LibertinusSerif-Regular 10.9}18
+  p2-l24  [94 174 107 187]  {LibertinusSerif-Regular 10.9}4.3
+  p2-l25  [119 174 492 187]  {LibertinusSerif-Regular 10.9}Robust Poisson regression . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+  p2-l26  [507 174 517 187]  {LibertinusSerif-Regular 10.9}19
+  p2-l27  [119 188 139 200]  {LibertinusSerif-Regular 10.9}4.3.1
+  p2-l28  [154 188 492 200]  {LibertinusSerif-Regular 10.9}Dataset and model . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+  p2-l29  [507 188 517 200]  {LibertinusSerif-Regular 10.9}19
+  p2-l30  [119 201 139 214]  {LibertinusSerif-Regular 10.9}4.3.2
+  p2-l31  [154 201 492 214]  {LibertinusSerif-Regular 10.9}GLM estimation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+  p2-l32  [507 201 517 214]  {LibertinusSerif-Regular 10.9}19
+  p2-l33  [119 215 139 227]  {LibertinusSerif-Regular 10.9}4.3.3
+  p2-l34  [154 215 492 227]  {LibertinusSerif-Regular 10.9}MMD estimation with default setting . . . . . . . . . . . . . . . . . . . . . .
+  p2-l35  [507 215 517 227]  {LibertinusSerif-Regular 10.9}19
+  p2-l36  [78 239 151 252]  {LibertinusSerif-Bold 10.9 b}5 Conclusion
+  p2-l37  [506 239 517 252]  {LibertinusSerif-Bold 10.9 b}21
+  p2-l38  [78 264 132 276]  {LibertinusSerif-Bold 10.9 b}References
+  p2-l39  [506 264 517 276]  {LibertinusSerif-Bold 10.9 b}21
+  p2-l40  [78 288 178 301]  {LibertinusSerif-Bold 10.9 b}Session information
+  p2-l41  [506 288 517 301]  {LibertinusSerif-Bold 10.9 b}23
+  p2-l42  [78 319 85 336]  {LibertinusSerif-Bold 14.3 b}1
+  p2-l43  [100 319 183 336]  {LibertinusSerif-Bold 14.3 b}Introduction
+  p2-l44  [78 347 518 359]  {LibertinusSerif-Regular 10.9}In some models, popular estimators such as the maximum likelihood estimator (MLE) can become very
+  p2-l45  [78 360 517 373]  {LibertinusSerif-Regular 10.9}unstable in the presence of outliers. This has motivated research into robust estimation procedures
+  p2-l46  [78 374 517 386]  {LibertinusSerif-Regular 10.9}that would not suffer from this issue. Various notions of robustness have been proposed, depending
+  p2-l47  [78 388 518 400]  {LibertinusSerif-Regular 10.9}on the type of contamination in the data. Notably, the Huber contamination model (Huber 1992)
+  p2-l48  [78 401 517 414]  {LibertinusSerif-Regular 10.9}considers random outliers while, more recently, stricter notions have been proposed to ensure
+  p2-l49  [78 415 332 427]  {LibertinusSerif-Regular 10.9}robustness against adversarial contamination of the data.
+  p2-l50  [78 435 517 447]  {LibertinusSerif-Regular 10.9}The maximum mean discrepancy (MMD) is a kernel-based metric that has received considerable
+  p2-l51  [78 448 517 461]  {LibertinusSerif-Regular 10.9}attention in the past 15 years. It allows for the development of tools for nonparametric tests and
+  p2-l52  [78 462 519 474]  {LibertinusSerif-Regular 10.9}estimation (Chwialkowski et al. 2016; Gretton et al. 2007). We refer the reader to (Muandet et al.
+  p2-l53  [78 476 517 488]  {LibertinusSerif-Regular 10.9}2017) for a comprehensive introduction to MMD and its applications. A recent series of papers has
+  p2-l54  [78 489 518 502]  {LibertinusSerif-Regular 10.9}suggested that minimum distance estimators (MDEs) based on the MMD are robust to both Huber
+  p2-l55  [78 503 517 515]  {LibertinusSerif-Regular 10.9}and adversarial contamination. These estimators were initially proposed for training generative AI
+  p2-l56  [78 516 517 529]  {LibertinusSerif-Regular 10.9}(Dziugaite et al. 2015; Sutherland et al. 2016; Li et al. 2017), and the study of their statistical properties
+  p2-l57  [78 530 518 542]  {LibertinusSerif-Regular 10.9}for parametric estimation, including robustness, was initiated by (Briol et al. 2019; Chérief-Abdellatif
+  p2-l58  [78 543 518 556]  {LibertinusSerif-Regular 10.9}and Alquier 2022; Alquier and Gerber 2024). We also point out that the MMD has been successfully
+  p2-l59  [78 557 517 569]  {LibertinusSerif-Regular 10.9}used to define robust estimators that are not MDEs, such as bootstrap methods based on MMD
+  p2-l60  [78 570 468 583]  {LibertinusSerif-Regular 10.9}(Dellaporta et al. 2022) or Approximate Bayesian Computation (Legramanti et al. 2025).
+  p2-l61  [78 591 517 603]  {LibertinusSerif-Regular 10.9}Unfortunately, we are not aware of any software that allows for the computation of MMD-based
+  p2-l62  [78 604 517 617]  {LibertinusSerif-Regular 10.9}MDEs. To make these tools available to the statistical community, we developed the{LMMono10-Regular 10} R{LibertinusSerif-Regular 10.9} package
+  p2-l63  [78 617 517 631]  {LibertinusSerif-Regular 10.9}called{LMMono10-Regular 10} regMMD{LibertinusSerif-Regular 10.9}. This package allows for the minimization of the MMD distance between the empirical
+  p2-l64  [78 631 517 644]  {LibertinusSerif-Regular 10.9}distribution and a statistical model. Various parametric models can be fitted, including continuous
+  p2-l65  [78 645 519 657]  {LibertinusSerif-Regular 10.9}distributions such as Gaussian and gamma, and discrete distributions such as Poisson and binomial.
+  p2-l66  [78 659 517 671]  {LibertinusSerif-Regular 10.9}Many regression models are also available, including linear, logistic, and gamma regression. The
+  p2-l67  [78 672 452 685]  {LMMono10-Regular 10}regMMD{LibertinusSerif-Regular 10.9} package is available on the{LMMono10-Regular 10} CRAN{LibertinusSerif-Regular 10.9} website (R Core Team 2020): regMMD page
+  p2-l68  [78 692 517 705]  {LibertinusSerif-Regular 10.9}The optimization is based on the strategies proposed by (Briol et al. 2019; Chérief-Abdellatif and
+  p2-l69  [78 706 517 718]  {LibertinusSerif-Regular 10.9}Alquier 2022; Alquier and Gerber 2024). For some models we have an explicit formula for the gradient
+  p2-l70  [78 719 518 732]  {LibertinusSerif-Regular 10.9}of the MMD, in which case we use gradient descent, see e.g. (Boyd and Vandenberghe 2004; Nesterov
+  p2-l71  [78 733 517 745]  {LibertinusSerif-Regular 10.9}2018) to perform the optimization. For most models such a formula does not exist, but we can
+  p2-l72  [295 765 300 778]  {LibertinusSerif-Regular 10.9}2
+  == page 3  595 x 842  lines 47  pictures 0  drawings 1
+  p3-l1  [78 66 517 78]  {LibertinusSerif-Regular 10.9}however approximate the gradient without bias by Monte Carlo sampling. This allows to use the
+  p3-l2  [78 79 517 92]  {LibertinusSerif-Regular 10.9}stochastic gradient algorithm of (Robbins and Monro 1951), that is one of the most popular estimation
+  p3-l3  [78 93 517 105]  {LibertinusSerif-Regular 10.9}methods in machine learning (Bottou 2004). We refer to the reader to (Wright 2018; Duchi 2018) and
+  p3-l4  [78 106 517 119]  {LibertinusSerif-Regular 10.9}Chapter 5 in (Bach 2024) for comprehensive introductions to otpimization for statistics and machine
+  p3-l5  [78 120 312 132]  {LibertinusSerif-Regular 10.9}learning, including stochastic optimization methods.
+  p3-l6  [78 140 517 153]  {LibertinusSerif-Regular 10.9}The paper is organized as follows. In Section 2 we briefly recall the construction of the MMD metric
+  p3-l7  [78 153 519 167]  {LibertinusSerif-Regular 10.9}and the MDE estimators based on the MMD. In Section 3 we detail the content of the package{LMMono10-Regular 10} regMMD{LibertinusSerif-Regular 10.9}:
+  p3-l8  [78 167 517 180]  {LibertinusSerif-Regular 10.9}the available models and kernels, and the optimization procedures used in each case. Finally, in
+  p3-l9  [78 181 517 194]  {LibertinusSerif-Regular 10.9}Section 4 we provide examples of applications of{LMMono10-Regular 10} regMMD{LibertinusSerif-Regular 10.9}. Note that these experiments are not meant
+  p3-l10  [78 195 517 207]  {LibertinusSerif-Regular 10.9}to be a comprehensive comparison of MMD to other robust estimation procedures. Exhaustive
+  p3-l11  [78 208 517 221]  {LibertinusSerif-Regular 10.9}comparisons can be found in (Briol et al. 2019; Chérief-Abdellatif and Alquier 2022; Alquier and
+  p3-l12  [78 221 519 235]  {LibertinusSerif-Regular 10.9}Gerber 2024). The objective is simply to illustrate the use of{LMMono10-Regular 10} regMMD{LibertinusSerif-Regular 10.9} through pedagogical examples.
+  p3-l13  [78 253 85 269]  {LibertinusSerif-Bold 14.3 b}2
+  p3-l14  [100 253 244 269]  {LibertinusSerif-Bold 14.3 b}Statistical background
+  p3-l15  [78 280 226 293]  {LibertinusSerif-Bold 12 b}2.1 Parametric estimation
+  p3-l16  [78 301 518 315]  {LibertinusSerif-Regular 10.9}Let{LibertinusMath-Regular 10.9} 𝑋{LibertinusMath-Regular 8.7}1{LibertinusMath-Regular 10.9}, … , 𝑋{LibertinusMath-Regular 8.7}𝑛{LibertinusSerif-Regular 10.9} be{LibertinusMath-Regular 10.9} 𝒳{LibertinusSerif-Regular 10.9}-valued random variables identically distributed according to some probability
+  p3-l17  [78 313 519 329]  {LibertinusSerif-Regular 10.9}distribution{LibertinusMath-Regular 10.9} 𝑃{LibertinusMath-Regular 8.7}0{LibertinusSerif-Regular 10.9}, and let{LibertinusMath-Regular 10.9} (𝑃{LibertinusMath-Regular 8.7}𝜃{LibertinusMath-Regular 10.9}, 𝜃 ∈ Θ){LibertinusSerif-Regular 10.9} be a statistical model. Given a metric{LibertinusMath-Regular 10.9} 𝑑{LibertinusSerif-Regular 10.9} on probability distributions,
+  p3-l18  [78 326 517 342]  {LibertinusSerif-Regular 10.9}we are looking for an estimator of{LibertinusMath-Regular 10.9} 𝜃{LibertinusMath-Regular 8.7}0{LibertinusMath-Regular 10.9} ∈{LibertinusSerif-Regular 10.9} arg min{LibertinusMath-Regular 8.7}𝜃∈Θ{LibertinusMath-Regular 10.9} 𝑑(𝑃{LibertinusMath-Regular 8.7}𝜃{LibertinusMath-Regular 10.9}, 𝑃{LibertinusMath-Regular 8.7}0{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} when such a minimum exists. Letting
+  p3-l19  [78 338 518 359]  {LibertinusMath-Regular 10.9}𝑃̂{LibertinusMath-Regular 8.7}𝑛{LibertinusMath-Regular 10.9} ={LibertinusMath-Regular 8.7} 1 𝑛{LibertinusMath-Regular 10.9} ∑{LibertinusMath-Regular 8.7}𝑛𝑖=1{LibertinusMath-Regular 10.9} 𝛿{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 6.5}𝑖{LibertinusSerif-Regular 10.9} denote the empirical probability distribution, the minimum distance estimator (MDE)
+  p3-l20  [78 356 178 371]  {LibertinusMath-Regular 10.9}̂𝜃{LibertinusSerif-Regular 10.9} is defined as follows:
+  p3-l21  [251 369 303 385]  {LibertinusMath-Regular 10.9}̂𝜃 ∈{LibertinusSerif-Regular 10.9} arg min
+  p3-l22  [286 382 302 392]  {LibertinusMath-Regular 8.7}𝜃∈Θ
+  p3-l23  [304 370 344 386]  {LibertinusMath-Regular 10.9}𝑑(𝑃{LibertinusMath-Regular 8.7}𝜃{LibertinusMath-Regular 10.9}, 𝑃̂{LibertinusMath-Regular 8.7}𝑛{LibertinusMath-Regular 10.9}).
+  p3-l24  [78 395 517 408]  {LibertinusSerif-Regular 10.9}The robustness properties of MDEs for well chosen distances was studied as early as in (Wolfowitz
+  p3-l25  [78 406 517 423]  {LibertinusSerif-Regular 10.9}1957; Parr and Schucany 1980; Yatracos 2022). When{LibertinusMath-Regular 10.9} 𝑑(𝑃{LibertinusMath-Regular 8.7}𝜃{LibertinusMath-Regular 10.9}, 𝑃̂{LibertinusMath-Regular 8.7}𝑛{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} has no minimum, the definition can be
+  p3-l26  [78 422 519 435]  {LibertinusSerif-Regular 10.9}replaced by an{LibertinusMath-Regular 10.9} 𝜀{LibertinusSerif-Regular 10.9}-approximate minimizer, without consequences on the the properties of the estimator,
+  p3-l27  [78 436 388 448]  {LibertinusSerif-Regular 10.9}as shown in to (Briol et al. 2019; Chérief-Abdellatif and Alquier 2022).
+  p3-l28  [78 456 519 471]  {LibertinusSerif-Regular 10.9}Let{LibertinusMath-Regular 10.9} ℋ{LibertinusSerif-Regular 10.9} be a Hilbert space, let{LibertinusMath-Regular 10.9} ‖ ⋅ ‖{LibertinusMath-Regular 8.7}ℋ{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} ⟨⋅, ⋅⟩{LibertinusMath-Regular 8.7}ℋ{LibertinusSerif-Regular 10.9} denote the associated norms and scalar products,
+  p3-l29  [78 470 517 482]  {LibertinusSerif-Regular 10.9}respectively, and let{LibertinusMath-Regular 10.9} 𝜑 ∶ 𝒳 → ℋ{LibertinusSerif-Regular 10.9}. Then, for any probability distribution{LibertinusMath-Regular 10.9} 𝑃{LibertinusSerif-Regular 10.9} on{LibertinusMath-Regular 10.9} 𝒳{LibertinusSerif-Regular 10.9} such that
+  p3-l30  [78 483 517 497]  {LibertinusMath-Regular 10.9}𝔼{LibertinusMath-Regular 8.7}𝑋∼𝑃{LibertinusMath-Regular 10.9}[‖𝜑(𝑋 )‖{LibertinusMath-Regular 8.7}ℋ{LibertinusMath-Regular 10.9}] < +∞{LibertinusSerif-Regular 10.9} we can define the mean embedding{LibertinusMath-Regular 10.9} 𝜇(𝑃 ) = 𝔼{LibertinusMath-Regular 8.7}𝑋∼𝑃{LibertinusMath-Regular 10.9}[𝜑(𝑋 )]{LibertinusSerif-Regular 10.9}. When the mean
+  p3-l31  [78 497 517 509]  {LibertinusSerif-Regular 10.9}embedding{LibertinusMath-Regular 10.9} 𝜇(𝑃 ){LibertinusSerif-Regular 10.9} is defined for any probability distribution{LibertinusMath-Regular 10.9} 𝑃{LibertinusSerif-Regular 10.9} (e.g. because the map{LibertinusMath-Regular 10.9} 𝜑{LibertinusSerif-Regular 10.9} is bounded in
+  p3-l32  [78 510 312 523]  {LibertinusMath-Regular 10.9}ℋ{LibertinusSerif-Regular 10.9}), for any probability distributions{LibertinusMath-Regular 10.9} 𝑃{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝑄{LibertinusSerif-Regular 10.9} we put
+  p3-l33  [234 534 361 549]  {LibertinusMath-Regular 10.9}𝔻(𝑃, 𝑄) ∶= ‖𝜇(𝑃 ) − 𝜇(𝑄)‖{LibertinusMath-Regular 8.7}ℋ{LibertinusMath-Regular 10.9} .
+  p3-l34  [78 558 517 573]  {LibertinusSerif-Regular 10.9}Letting{LibertinusMath-Regular 10.9} 𝑘(𝑥, 𝑦 ) = ⟨𝜑(𝑥), 𝜑(𝑦 )⟩{LibertinusMath-Regular 8.7}ℋ{LibertinusSerif-Regular 10.9}, it appears that{LibertinusMath-Regular 10.9} 𝔻(𝑃, 𝑄){LibertinusSerif-Regular 10.9} depends on{LibertinusMath-Regular 10.9} 𝜑{LibertinusSerif-Regular 10.9} only through{LibertinusMath-Regular 10.9} 𝑘{LibertinusSerif-Regular 10.9}, as we can
+  p3-l35  [78 572 113 584]  {LibertinusSerif-Regular 10.9}rewrite:
+  p3-l36  [127 594 468 610]  {LibertinusMath-Regular 10.9}𝔻{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}(𝑃, 𝑄) = 𝔼{LibertinusMath-Regular 8.7}𝑋 ,𝑋{LibertinusMath-Regular 6.5}′{LibertinusMath-Regular 8.7}∼𝑃{LibertinusMath-Regular 10.9}[𝑘(𝑋 , 𝑋{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9})] − 2𝔼{LibertinusMath-Regular 8.7}𝑋∼𝑃,𝑋{LibertinusMath-Regular 6.5}′{LibertinusMath-Regular 8.7}∼𝑄{LibertinusMath-Regular 10.9}[𝑘(𝑋 , 𝑋{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9})] + 𝔼{LibertinusMath-Regular 8.7}𝑋 ,𝑋{LibertinusMath-Regular 6.5}′{LibertinusMath-Regular 8.7}∼𝑄{LibertinusMath-Regular 10.9}[𝑘(𝑋 , 𝑋{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9})].
+  p3-l37  [506 596 518 608]  {LibertinusSerif-Regular 10.9}(1)
+  p3-l38  [77 620 517 632]  {LibertinusSerif-Regular 10.9}When{LibertinusMath-Regular 10.9} ℋ{LibertinusSerif-Regular 10.9} is actually a RKHS for the kernel{LibertinusMath-Regular 10.9} 𝑘{LibertinusSerif-Regular 10.9} (see (Muandet et al. 2017) for a definition),{LibertinusMath-Regular 10.9} 𝔻(𝑃, 𝑄){LibertinusSerif-Regular 10.9} is
+  p3-l39  [78 634 518 646]  {LibertinusSerif-Regular 10.9}called the maximum mean discrepancy (MMD) between{LibertinusMath-Regular 10.9} 𝑃{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝑄{LibertinusSerif-Regular 10.9}. A condition on{LibertinusMath-Regular 10.9} 𝑘{LibertinusSerif-Regular 10.9} (universal kernel)
+  p3-l40  [78 647 518 660]  {LibertinusSerif-Regular 10.9}ensures that the map{LibertinusMath-Regular 10.9} 𝜇{LibertinusSerif-Regular 10.9} is injective, and thus that{LibertinusMath-Regular 10.9} 𝔻{LibertinusSerif-Regular 10.9} satisfies the axioms of a metric. Examples of
+  p3-l41  [78 659 517 673]  {LibertinusSerif-Regular 10.9}universal kernels are known, such as the Gaussian kernel{LibertinusMath-Regular 10.9} 𝑘(𝑥, 𝑦 ) ={LibertinusSerif-Regular 10.9} exp{LibertinusMath-Regular 10.9}(−‖𝑥 − 𝑦 ‖{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}/𝛾{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} or the Laplace
+  p3-l42  [78 674 517 687]  {LibertinusSerif-Regular 10.9}kernel{LibertinusMath-Regular 10.9} 𝑘(𝑥, 𝑦 ) ={LibertinusSerif-Regular 10.9} exp{LibertinusMath-Regular 10.9}(−‖𝑥 − 𝑦 ‖/𝛾 ){LibertinusSerif-Regular 10.9}, see (Muandet et al. 2017) for more examples and references to the
+  p3-l43  [78 688 109 700]  {LibertinusSerif-Regular 10.9}proofs.
+  p3-l44  [78 708 517 721]  {LibertinusSerif-Regular 10.9}The properties of MDEs based on MMD were studied in (Briol et al. 2019; Chérief-Abdellatif and
+  p3-l45  [78 722 517 734]  {LibertinusSerif-Regular 10.9}Alquier 2022). In particular, when the kernel{LibertinusMath-Regular 10.9} 𝑘{LibertinusSerif-Regular 10.9} is bounded, this estimator enjoys very strong robustness
+  p3-l46  [78 735 310 748]  {LibertinusSerif-Regular 10.9}properties. We cite the following very simple result.
+  p3-l47  [295 765 300 778]  {LibertinusSerif-Regular 10.9}3
+  p3-d1  [102 348 107 349]  drawing
+  == page 4  595 x 842  lines 51  pictures 0  drawings 5
+  p4-l1  [78 66 517 80]  {LibertinusSerif-Bold 10.9 b}Theorem 2.1{LibertinusSerif-Regular 10.9} (special case of Theorem 3.1 in (Chérief-Abdellatif and Alquier 2022)){LibertinusSerif-Bold 10.9 b}.{LibertinusSerif-Italic 10.9 i} Assume{LibertinusMath-Regular 10.9} 𝑋{LibertinusMath-Regular 8.7}1{LibertinusMath-Regular 10.9}, … , 𝑋{LibertinusMath-Regular 8.7}𝑛
+  p4-l2  [78 77 341 92]  {LibertinusSerif-Italic 10.9 i}are i.i.d. from{LibertinusMath-Regular 10.9} 𝑃{LibertinusMath-Regular 8.7}0{LibertinusSerif-Italic 10.9 i}. Assume the kernel{LibertinusMath-Regular 10.9} 𝑘{LibertinusSerif-Italic 10.9 i} is bounded by{LibertinusMath-Regular 10.9} 1{LibertinusSerif-Italic 10.9 i}. Then
+  p4-l3  [215 104 305 122]  {LibertinusMath-Regular 10.9}𝔼 [𝔻 (𝑃{LibertinusMath-Regular 8.7}̂𝜃{LibertinusMath-Regular 10.9}, 𝑃{LibertinusMath-Regular 8.7}0{LibertinusMath-Regular 10.9})] ≤{LibertinusSerif-Regular 10.9} inf
+  p4-l4  [290 116 306 126]  {LibertinusMath-Regular 8.7}𝜃∈Θ
+  p4-l5  [308 100 381 129]  {LibertinusMath-Regular 10.9}𝔻 (𝑃{LibertinusMath-Regular 8.7}𝜃{LibertinusMath-Regular 10.9}, 𝑃{LibertinusMath-Regular 8.7}0{LibertinusMath-Regular 10.9}) + 2 √𝑛.
+  p4-l6  [78 142 518 154]  {LibertinusSerif-Regular 10.9}Additional non-asymptotic results can be found in (Briol et al. 2019; Chérief-Abdellatif and Alquier
+  p4-l7  [78 155 517 168]  {LibertinusSerif-Regular 10.9}2022). In particular, Theorem 3.1 of (Chérief-Abdellatif and Alquier 2022) also covers non independent
+  p4-l8  [78 166 519 181]  {LibertinusSerif-Regular 10.9}observations (time series). An asymptotic study of{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 10.9}, including conditions for asymptotic normality,
+  p4-l9  [78 180 517 195]  {LibertinusSerif-Regular 10.9}can be found in (Briol et al. 2019). All these works provide strong theoretical evidence that{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 10.9} is
+  p4-l10  [78 196 517 209]  {LibertinusSerif-Regular 10.9}very robust to random and adversarial contamination of the data, and this is supported by empirical
+  p4-l11  [78 210 119 222]  {LibertinusSerif-Regular 10.9}evidence.
+  p4-l12  [78 238 165 251]  {LibertinusSerif-Bold 12 b}2.2 Regression
+  p4-l13  [78 259 517 273]  {LibertinusSerif-Regular 10.9}Let us now consider a regression setting: we observe{LibertinusMath-Regular 10.9} (𝑋{LibertinusMath-Regular 8.7}1{LibertinusMath-Regular 10.9}, 𝑌{LibertinusMath-Regular 8.7}1{LibertinusMath-Regular 10.9}), … , (𝑋{LibertinusMath-Regular 8.7}𝑛{LibertinusMath-Regular 10.9}, 𝑌{LibertinusMath-Regular 8.7}𝑛{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} in{LibertinusMath-Regular 10.9} 𝒳 × 𝒴{LibertinusSerif-Regular 10.9} and we want to
+  p4-l14  [78 271 518 289]  {LibertinusSerif-Regular 10.9}estimate the conditional distribution{LibertinusMath-Regular 10.9} 𝑃{LibertinusMath-Regular 8.7}0𝑌 |𝑋=𝑥{LibertinusSerif-Regular 10.9} of{LibertinusMath-Regular 10.9} 𝑌{LibertinusSerif-Regular 10.9} given{LibertinusMath-Regular 10.9} 𝑋 = 𝑥{LibertinusSerif-Regular 10.9} for any{LibertinusMath-Regular 10.9} 𝑥{LibertinusSerif-Regular 10.9}. %A direct application of
+  p4-l15  [78 286 517 301]  {LibertinusSerif-Regular 10.9}the method in the previous section to the random variables{LibertinusMath-Regular 10.9} (𝑋{LibertinusMath-Regular 8.7}1{LibertinusMath-Regular 10.9}, 𝑌{LibertinusMath-Regular 8.7}1{LibertinusMath-Regular 10.9}), … , (𝑋{LibertinusMath-Regular 8.7}𝑛{LibertinusMath-Regular 10.9}, 𝑌{LibertinusMath-Regular 8.7}𝑛{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} would lead to the
+  p4-l16  [78 300 519 312]  {LibertinusSerif-Regular 10.9}estimation of the joint distribution of the pair{LibertinusMath-Regular 10.9} (𝑋 , 𝑌 ){LibertinusSerif-Regular 10.9}, which is not the objective of regression models.
+  p4-l17  [78 313 517 328]  {LibertinusSerif-Regular 10.9}To this end we consider a statistical model{LibertinusMath-Regular 10.9} (𝑃{LibertinusMath-Regular 8.7}𝛽{LibertinusMath-Regular 10.9}, 𝛽 ∈ ℬ){LibertinusSerif-Regular 10.9} and model the conditional distribution of{LibertinusMath-Regular 10.9} 𝑌
+  p4-l18  [78 327 518 341]  {LibertinusSerif-Regular 10.9}given{LibertinusMath-Regular 10.9} 𝑋 = 𝑥{LibertinusSerif-Regular 10.9} by{LibertinusMath-Regular 10.9} (𝑃{LibertinusMath-Regular 8.7}𝛽(𝑥,𝜃){LibertinusMath-Regular 10.9}, 𝜃 ∈ Θ){LibertinusSerif-Regular 10.9} where{LibertinusMath-Regular 10.9} 𝛽(⋅, ⋅){LibertinusSerif-Regular 10.9} is a specified function{LibertinusMath-Regular 10.9} 𝒳 × Θ → ℬ{LibertinusSerif-Regular 10.9}. The first estimator
+  p4-l19  [78 341 264 353]  {LibertinusSerif-Regular 10.9}proposed by (Alquier and Gerber 2024) is:
+  p4-l20  [182 368 245 385]  {LibertinusMath-Regular 10.9}̂𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusMath-Regular 10.9} ∈{LibertinusSerif-Regular 10.9} arg min
+  p4-l21  [228 381 244 391]  {LibertinusMath-Regular 8.7}𝜃∈Θ
+  p4-l22  [247 360 413 395]  {LibertinusMath-Regular 10.9}𝔻 (1 𝑛{LibertinusMath-Regular 8.7} 𝑛{LibertinusMath-Regular 10.9}∑{LibertinusMath-Regular 8.7}𝑖=1{LibertinusMath-Regular 10.9} 𝛿{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 6.5}𝑖{LibertinusMath-Regular 10.9} ⊗ 𝑃{LibertinusMath-Regular 8.7}𝛽(𝑋{LibertinusMath-Regular 6.5}𝑖{LibertinusMath-Regular 8.7},𝜃){LibertinusMath-Regular 10.9}, 1 𝑛{LibertinusMath-Regular 8.7} 𝑛{LibertinusMath-Regular 10.9}∑{LibertinusMath-Regular 8.7}𝑖=1{LibertinusMath-Regular 10.9} 𝛿{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 6.5}𝑖{LibertinusMath-Regular 10.9} ⊗ 𝛿{LibertinusMath-Regular 8.7}𝑌{LibertinusMath-Regular 6.5}𝑖{LibertinusMath-Regular 10.9})
+  p4-l23  [78 400 517 414]  {LibertinusSerif-Regular 10.9}where{LibertinusMath-Regular 10.9} 𝔻{LibertinusSerif-Regular 10.9} is the MMD defined by a product kernel, that is a kernel of the form{LibertinusMath-Regular 10.9} 𝑘((𝑥, 𝑦 ), (𝑥{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}, 𝑦{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9})) =
+  p4-l24  [78 413 519 429]  {LibertinusMath-Regular 10.9}𝑘{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 10.9}(𝑥, 𝑥{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9})𝑘{LibertinusMath-Regular 8.7}𝑌{LibertinusMath-Regular 10.9}(𝑦, 𝑦{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} (non-product kernels are theoretically possible, but not implemented in the pack-
+  p4-l25  [78 426 517 441]  {LibertinusSerif-Regular 10.9}age). Asymptotic and non-asymptotic properties of{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 10.9} are studied in (Alquier and Gerber 2024). The
+  p4-l26  [78 440 517 455]  {LibertinusSerif-Regular 10.9}computation of{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 10.9} is however slow when the sample size{LibertinusMath-Regular 10.9} 𝑛{LibertinusSerif-Regular 10.9} is large, as it can be shown that the criterion
+  p4-l27  [78 454 281 468]  {LibertinusSerif-Regular 10.9}defining this estimator is the sum of{LibertinusMath-Regular 10.9} 𝑛{LibertinusMath-Regular 8.7}2{LibertinusSerif-Regular 10.9} terms.
+  p4-l28  [78 476 289 489]  {LibertinusSerif-Regular 10.9}By contrast, the following alternative estimator
+  p4-l29  [193 504 256 521]  {LibertinusMath-Regular 10.9}̃𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusMath-Regular 10.9} ∈{LibertinusSerif-Regular 10.9} arg min
+  p4-l30  [240 516 255 526]  {LibertinusMath-Regular 8.7}𝜃∈Θ
+  p4-l31  [259 500 264 513]  {LibertinusMath-Regular 10.9}1
+  p4-l32  [259 514 264 527]  {LibertinusMath-Regular 10.9}𝑛
+  p4-l33  [272 496 276 506]  {LibertinusMath-Regular 8.7}𝑛
+  p4-l34  [267 506 281 521]  {LibertinusMath-Regular 10.9}∑
+  p4-l35  [268 520 280 530]  {LibertinusMath-Regular 8.7}𝑖=1
+  p4-l36  [283 506 402 522]  {LibertinusMath-Regular 10.9}𝔻 (𝛿{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 6.5}𝑖{LibertinusMath-Regular 10.9} ⊗ 𝑃{LibertinusMath-Regular 8.7}𝛽(𝑋{LibertinusMath-Regular 6.5}𝑖{LibertinusMath-Regular 8.7},𝜃){LibertinusMath-Regular 10.9}, 𝛿{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 6.5}𝑖{LibertinusMath-Regular 10.9} ⊗ 𝛿{LibertinusMath-Regular 8.7}𝑌{LibertinusMath-Regular 6.5}𝑖{LibertinusMath-Regular 10.9}) ,
+  p4-l37  [78 537 517 549]  {LibertinusSerif-Regular 10.9}has the advantage to be defined through a criterion which is a sum of only{LibertinusMath-Regular 10.9} 𝑛{LibertinusSerif-Regular 10.9} terms. Intuitively, this
+  p4-l38  [78 548 518 565]  {LibertinusSerif-Regular 10.9}estimator can be interpreted as a special case of{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9} where{LibertinusMath-Regular 10.9} 𝑘{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 10.9}(𝑥, 𝑥{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}) ={LibertinusSerif-Bold 10.9 b} 1{LibertinusMath-Regular 8.7}{𝑥=𝑥{LibertinusMath-Regular 6.5}′{LibertinusMath-Regular 8.7}}{LibertinusSerif-Regular 10.9}. An asymptotic study
+  p4-l39  [78 563 517 580]  {LibertinusSerif-Regular 10.9}of{LibertinusMath-Regular 10.9} ̃𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9} is provided by (Alquier and Gerber 2024). The theory and the experiments suggest that both
+  p4-l40  [78 579 519 596]  {LibertinusSerif-Regular 10.9}estimators are robust, but that{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9} is more robust than{LibertinusMath-Regular 10.9} ̃𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9}. However, for computations reasons,
+  p4-l41  [78 595 517 608]  {LibertinusSerif-Regular 10.9}for large sample sizes{LibertinusMath-Regular 10.9} 𝑛{LibertinusSerif-Regular 10.9} ({LibertinusMath-Regular 10.9}𝑛 > 5 000{LibertinusSerif-Regular 10.9}, say) only the latter estimator can be computed in a reasonable
+  p4-l42  [78 609 149 621]  {LibertinusSerif-Regular 10.9}amount of time.
+  p4-l43  [78 640 85 656]  {LibertinusSerif-Bold 14.3 b}3
+  p4-l44  [100 640 342 656]  {LibertinusSerif-Bold 14.3 b}Package content and implementation
+  p4-l45  [78 667 517 680]  {LibertinusSerif-Regular 10.9}The package{LMMono10-Regular 10} regMMD{LibertinusSerif-Regular 10.9} allows to compute the above estimators in a large number of classical models. We
+  p4-l46  [78 681 519 694]  {LibertinusSerif-Regular 10.9}first provide an overview of the two main functions with their default settings:{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9} for regression,
+  p4-l47  [78 694 517 707]  {LibertinusSerif-Regular 10.9}and{LMMono10-Regular 10} mmd_est{LibertinusSerif-Regular 10.9} for parameter estimation. We then give some details on their implementations and
+  p4-l48  [78 708 517 721]  {LibertinusSerif-Regular 10.9}options. These functions have many options related to the choice of kernels, the choice of the
+  p4-l49  [78 722 517 734]  {LibertinusSerif-Regular 10.9}bandwidth parameters and of the parameters of the optimization algorithms used to compute the
+  p4-l50  [78 735 517 748]  {LibertinusSerif-Regular 10.9}estimators. To save space, in this section we only discuss the options that are fundamental from a
+  p4-l51  [295 765 300 778]  {LibertinusSerif-Regular 10.9}4
+  p4-d1  [365 112 378 114]  drawing
+  p4-d2  [371 116 377 117]  drawing
+  p4-d3  [263 377 269 379]  drawing
+  p4-d4  [347 377 354 379]  drawing
+  p4-d5  [258 513 265 514]  drawing
+  == page 5  595 x 842  lines 39  pictures 0  drawings 22
+  p5-l1  [78 66 517 78]  {LibertinusSerif-Regular 10.9}statistical perspective. We refer the reader to the package documentation for a full description of the
+  p5-l2  [78 79 156 92]  {LibertinusSerif-Regular 10.9}available options.
+  p5-l3  [77 100 422 112]  {LibertinusSerif-Regular 10.9}We start by loading the package and fixing the seed to ensure reproducibility.
+  p5-l4  [78 120 168 133]  {LMMono10-Regular 10}require("regMMD")
+  p5-l5  [78 140 247 153]  {LMMono10-Regular 10}Loading required package: regMMD
+  p5-l6  [78 160 136 174]  {LMMono10-Regular 10}set.seed(0)
+  p5-l7  [78 188 284 203]  {LibertinusSerif-Bold 12 b}3.1 Overview of the function{LMMono10-Regular 11} mmd_est
+  p5-l8  [78 210 517 223]  {LibertinusSerif-Regular 10.9}The function{LMMono10-Regular 10} mmd_est{LibertinusSerif-Regular 10.9} performs parametric estimation as described in Section 2.1. Its required
+  p5-l9  [78 223 519 237]  {LibertinusSerif-Regular 10.9}arguments are the data{LMMono10-Regular 10} x{LibertinusSerif-Regular 10.9} and the type of model{LMMono10-Regular 10} model{LibertinusSerif-Regular 10.9} (see Section 3.5 for the list of available models).
+  p5-l10  [78 237 517 250]  {LibertinusSerif-Regular 10.9}Each model implemented in the package has one or two parameters, namely{LMMono10-Regular 10} par1{LibertinusSerif-Regular 10.9} and{LMMono10-Regular 10} par2{LibertinusSerif-Regular 10.9}. If the
+  p5-l11  [78 251 517 263]  {LibertinusSerif-Regular 10.9}model contains a parameter that is fixed (i.e. not estimated from the data) then its value must be
+  p5-l12  [78 265 517 277]  {LibertinusSerif-Regular 10.9}specified by the user. On the other hand, a value for a parameter that we want to estimate from
+  p5-l13  [78 278 517 291]  {LibertinusSerif-Regular 10.9}the data does not have to be given as an input. If, however, a value is provided then it is used to
+  p5-l14  [78 292 517 304]  {LibertinusSerif-Regular 10.9}initialize the optimization algorithm that serves at computing the estimator (see below). Otherwise
+  p5-l15  [78 305 231 318]  {LibertinusSerif-Regular 10.9}an initialization by default is used.
+  p5-l16  [78 326 517 338]  {LibertinusSerif-Regular 10.9}Note that, on the contrary to the likelihood, the MMD criterion remains well defined even when
+  p5-l17  [78 339 517 353]  {LibertinusSerif-Regular 10.9}the observations are outside the support of{LibertinusMath-Regular 10.9} 𝑃{LibertinusMath-Regular 8.7}𝜃{LibertinusSerif-Regular 10.9}. Thus, it is possible to fit a continuous model to
+  p5-l18  [78 353 517 365]  {LibertinusSerif-Regular 10.9}discrete data, and vice versa (think for example of the approximation of a Poisson model with a large
+  p5-l19  [78 366 517 379]  {LibertinusSerif-Regular 10.9}mean parameter{LibertinusMath-Regular 10.9} 𝜆{LibertinusSerif-Regular 10.9} by a Gaussian distribution). However, it can also be the case that a user fits a
+  p5-l20  [78 380 517 392]  {LibertinusSerif-Regular 10.9}discrete model to continuous data by mistake: we return a warning when this happens (in case this
+  p5-l21  [78 393 270 406]  {LibertinusSerif-Regular 10.9}is intentional, the warning can be ignored).
+  p5-l22  [78 413 519 427]  {LibertinusSerif-Regular 10.9}Let us now provide a very simple example: there are three Gaussian univariate models:{LMMono10-Regular 10} Gaussian.loc{LibertinusSerif-Regular 10.9},
+  p5-l23  [78 427 519 440]  {LMMono10-Regular 10}Gaussian.scale{LibertinusSerif-Regular 10.9} and{LMMono10-Regular 10} Gaussian{LibertinusSerif-Regular 10.9}. In each model{LMMono10-Regular 10} par1{LibertinusSerif-Regular 10.9} is the mean and{LMMono10-Regular 10} par2{LibertinusSerif-Regular 10.9} is the standard deviation.
+  p5-l24  [77 441 215 453]  {LibertinusSerif-Regular 10.9}We will use the following data:
+  p5-l25  [78 461 183 474]  {LMMono10-Regular 10}x = rnorm(100,1.9,1)
+  p5-l26  [78 474 115 488]  {LMMono10-Regular 10}hist(x)
+  p5-l27  [box varies: font not embedded]  {Helvetica-Bold 14 b}Histogram of x
+  p5-l28  [box varies: font not embedded]  {Helvetica 12}x
+  p5-l29  [box varies: font not embedded]  {Helvetica 12}Frequency
+  p5-l30  [box varies: font not embedded]  {Helvetica 12}0
+  p5-l31  [box varies: font not embedded]  {Helvetica 12}1
+  p5-l32  [box varies: font not embedded]  {Helvetica 12}2
+  p5-l33  [box varies: font not embedded]  {Helvetica 12}3
+  p5-l34  [box varies: font not embedded]  {Helvetica 12}4
+  p5-l35  [box varies: font not embedded]  {Helvetica 12}0
+  p5-l36  [box varies: font not embedded]  {Helvetica 12}5
+  p5-l37  [box varies: font not embedded]  {Helvetica 12}10
+  p5-l38  [box varies: font not embedded]  {Helvetica 12}20
+  p5-l39  [295 765 300 778]  {LibertinusSerif-Regular 10.9}5
+  p5-d1  [176 671 405 672]  drawing
+  p5-d2  [176 671 178 679]  drawing
+  p5-d3  [233 671 234 679]  drawing
+  p5-d4  [290 671 291 679]  drawing
+  p5-d5  [346 671 348 679]  drawing
+  p5-d6  [403 671 405 679]  drawing
+  p5-d7  [136 574 138 668]  drawing
+  p5-d8  [129 666 138 668]  drawing
+  p5-d9  [129 643 138 645]  drawing
+  p5-d10  [129 620 138 622]  drawing
+  p5-d11  [129 597 138 599]  drawing
+  p5-d12  [129 574 138 576]  drawing
+  p5-d13  [148 662 178 668]  drawing
+  p5-d14  [176 648 206 668]  drawing
+  p5-d15  [204 625 234 668]  drawing
+  p5-d16  [233 583 263 668]  drawing
+  p5-d17  [261 556 291 668]  drawing
+  p5-d18  [290 583 320 668]  drawing
+  p5-d19  [318 611 348 668]  drawing
+  p5-d20  [346 616 376 668]  drawing
+  p5-d21  [375 662 405 668]  drawing
+  p5-d22  [403 657 433 668]  drawing
+  == page 6  595 x 842  lines 50  pictures 0  drawings 0
+  p6-l1  [78 65 517 79]  {LibertinusSerif-Regular 10.9}In the{LMMono10-Regular 10} Gaussian{LibertinusSerif-Regular 10.9} model the two parameters{LMMono10-Regular 10} par1{LibertinusSerif-Regular 10.9} and{LMMono10-Regular 10} par2{LibertinusSerif-Regular 10.9} are estimated from the data and the MMD
+  p6-l2  [78 79 329 92]  {LibertinusSerif-Regular 10.9}estimator of{LibertinusMath-Regular 10.9} 𝜃 ={LibertinusSerif-Regular 10.9}({LMMono10-Regular 10}par1{LibertinusSerif-Regular 10.9},{LMMono10-Regular 10}par1{LibertinusSerif-Regular 10.9}) can be computed as follows:
+  p6-l3  [78 99 262 113]  {LMMono10-Regular 10}estim = mmd_est(x,model="Gaussian")
+  p6-l4  [78 120 517 133]  {LibertinusSerif-Regular 10.9}Here, we mention that the output of both{LMMono10-Regular 10} mmd_est{LibertinusSerif-Regular 10.9} and{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9} is a list that contains error messages
+  p6-l5  [78 134 517 146]  {LibertinusSerif-Regular 10.9}(if any), the estimated parameters (if no error prevented their computations) and various information
+  p6-l6  [78 147 517 160]  {LibertinusSerif-Regular 10.9}on the model, the estimators and the algorithms. The major information can be retrived through a
+  p6-l7  [78 160 158 174]  {LMMono10-Regular 10}summary{LibertinusSerif-Regular 10.9} function:
+  p6-l8  [78 181 152 194]  {LMMono10-Regular 10}summary(estim)
+  p6-l9  [78 201 378 214]  {LMMono10-Regular 10}======================== Summary ========================
+  p6-l10  [78 214 110 228]  {LMMono10-Regular 10}Model:
+  p6-l11  [189 214 231 228]  {LMMono10-Regular 10}Gaussian
+  p6-l12  [78 228 378 241]  {LMMono10-Regular 10}---------------------------------------------------------
+  p6-l13  [78 242 131 255]  {LMMono10-Regular 10}Algorithm:
+  p6-l14  [189 242 204 255]  {LMMono10-Regular 10}SGD
+  p6-l15  [78 255 115 268]  {LMMono10-Regular 10}Kernel:
+  p6-l16  [189 255 231 268]  {LMMono10-Regular 10}Gaussian
+  p6-l17  [78 269 131 282]  {LMMono10-Regular 10}Bandwidth:
+  p6-l18  [189 269 278 282]  {LMMono10-Regular 10}0.856108154564806
+  p6-l19  [78 282 378 296]  {LMMono10-Regular 10}---------------------------------------------------------
+  p6-l20  [78 296 136 309]  {LMMono10-Regular 10}Parameters:
+  p6-l21  [78 323 257 336]  {LMMono10-Regular 10}par1: mean -- initialized at 1.867
+  p6-l22  [110 336 231 350]  {LMMono10-Regular 10}estimated value: 1.8759
+  p6-l23  [78 363 336 377]  {LMMono10-Regular 10}par2: standard deviation -- initialized at 0.7786
+  p6-l24  [110 377 231 390]  {LMMono10-Regular 10}estimated value: 0.8889
+  p6-l25  [78 391 378 404]  {LMMono10-Regular 10}=========================================================
+  p6-l26  [78 411 509 424]  {LibertinusSerif-Regular 10.9}Note that some of the information provided here (like the algorithm used) will be detailed below.
+  p6-l27  [78 431 252 445]  {LibertinusSerif-Regular 10.9}Still in the{LMMono10-Regular 10} Gaussian{LibertinusSerif-Regular 10.9} model, if we enter
+  p6-l28  [78 452 336 465]  {LMMono10-Regular 10}estim = mmd_est(x,model="Gaussian",par1=0,par2=1)
+  p6-l29  [78 465 152 478]  {LMMono10-Regular 10}summary(estim)
+  p6-l30  [78 485 378 499]  {LMMono10-Regular 10}======================== Summary ========================
+  p6-l31  [78 499 110 512]  {LMMono10-Regular 10}Model:
+  p6-l32  [189 499 231 512]  {LMMono10-Regular 10}Gaussian
+  p6-l33  [78 513 378 526]  {LMMono10-Regular 10}---------------------------------------------------------
+  p6-l34  [78 526 131 539]  {LMMono10-Regular 10}Algorithm:
+  p6-l35  [189 526 204 539]  {LMMono10-Regular 10}SGD
+  p6-l36  [78 540 115 553]  {LMMono10-Regular 10}Kernel:
+  p6-l37  [189 540 231 553]  {LMMono10-Regular 10}Gaussian
+  p6-l38  [78 553 131 567]  {LMMono10-Regular 10}Bandwidth:
+  p6-l39  [189 553 278 567]  {LMMono10-Regular 10}0.856108154564806
+  p6-l40  [78 567 378 580]  {LMMono10-Regular 10}---------------------------------------------------------
+  p6-l41  [78 580 136 594]  {LMMono10-Regular 10}Parameters:
+  p6-l42  [78 607 236 621]  {LMMono10-Regular 10}par1: mean -- initialized at 0
+  p6-l43  [110 621 231 634]  {LMMono10-Regular 10}estimated value: 1.8758
+  p6-l44  [78 648 310 661]  {LMMono10-Regular 10}par2: standard deviation -- initialized at 1
+  p6-l45  [110 662 231 675]  {LMMono10-Regular 10}estimated value: 0.8862
+  p6-l46  [78 675 378 688]  {LMMono10-Regular 10}=========================================================
+  p6-l47  [78 696 517 710]  {LibertinusSerif-Regular 10.9}we simply enforce the optimization algorithm that serves at computing the estimator to use{LibertinusMath-Regular 10.9} 𝜃{LibertinusMath-Regular 8.7}0{LibertinusMath-Regular 10.9} = (0, 1)
+  p6-l48  [78 709 519 722]  {LibertinusSerif-Regular 10.9}as starting value. In the{LMMono10-Regular 10} Gaussian.loc{LibertinusSerif-Regular 10.9} model only the location parameter (the mean) is estimated.
+  p6-l49  [78 723 498 736]  {LibertinusSerif-Regular 10.9}Thus, to compute{LibertinusMath-Regular 10.9} 𝜃 ={LMMono10-Regular 10} par1{LibertinusSerif-Regular 10.9} it is necessary to specify the standard deviation{LMMono10-Regular 10} par2{LibertinusSerif-Regular 10.9}. For instance,
+  p6-l50  [295 765 300 778]  {LibertinusSerif-Regular 10.9}6
+  == page 7  595 x 842  lines 51  pictures 0  drawings 0
+  p7-l1  [78 65 320 79]  {LMMono10-Regular 10}estim = mmd_est(x,model="Gaussian.loc",par2=1)
+  p7-l2  [78 79 152 92]  {LMMono10-Regular 10}summary(estim)
+  p7-l3  [78 99 378 113]  {LMMono10-Regular 10}======================== Summary ========================
+  p7-l4  [78 113 110 126]  {LMMono10-Regular 10}Model:
+  p7-l5  [189 113 252 126]  {LMMono10-Regular 10}Gaussian.loc
+  p7-l6  [78 126 378 140]  {LMMono10-Regular 10}---------------------------------------------------------
+  p7-l7  [78 140 131 153]  {LMMono10-Regular 10}Algorithm:
+  p7-l8  [189 140 199 153]  {LMMono10-Regular 10}GD
+  p7-l9  [78 153 115 167]  {LMMono10-Regular 10}Kernel:
+  p7-l10  [189 153 231 167]  {LMMono10-Regular 10}Gaussian
+  p7-l11  [78 167 131 180]  {LMMono10-Regular 10}Bandwidth:
+  p7-l12  [189 167 278 180]  {LMMono10-Regular 10}0.856108154564806
+  p7-l13  [78 181 378 194]  {LMMono10-Regular 10}---------------------------------------------------------
+  p7-l14  [78 194 136 207]  {LMMono10-Regular 10}Parameters:
+  p7-l15  [78 221 257 235]  {LMMono10-Regular 10}par1: mean -- initialized at 1.867
+  p7-l16  [110 235 231 248]  {LMMono10-Regular 10}estimated value: 1.8817
+  p7-l17  [78 262 310 275]  {LMMono10-Regular 10}par2: standard deviation -- fixed by user: 1
+  p7-l18  [78 275 378 289]  {LMMono10-Regular 10}=========================================================
+  p7-l19  [78 296 517 309]  {LibertinusSerif-Regular 10.9}will estimate{LibertinusMath-Regular 10.9} 𝜃{LibertinusSerif-Regular 10.9} in the model{LibertinusMath-Regular 10.9} 𝒩 (𝜃, 1){LibertinusSerif-Regular 10.9}. If we provide a value for{LMMono10-Regular 10} par1{LibertinusSerif-Regular 10.9} then the optimization algorithm
+  p7-l20  [78 307 517 324]  {LibertinusSerif-Regular 10.9}used to compute{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 10.9} will use{LibertinusMath-Regular 10.9} 𝜃{LibertinusMath-Regular 8.7}0{LibertinusMath-Regular 10.9} ={LMMono10-Regular 10}par1{LibertinusSerif-Regular 10.9} as starting value. Finally, In the{LMMono10-Regular 10} Gaussian.scale{LibertinusSerif-Regular 10.9} model only the
+  p7-l21  [78 321 517 336]  {LibertinusSerif-Regular 10.9}scale parameter (standard deviation) is estimated. That is, to estimate{LibertinusMath-Regular 10.9} 𝜃 ={LMMono10-Regular 10}par2{LibertinusSerif-Regular 10.9} in e.g. the{LibertinusMath-Regular 10.9} 𝒩 (2, 𝜃{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9})
+  p7-l22  [78 337 182 349]  {LibertinusSerif-Regular 10.9}distribution we can use
+  p7-l23  [78 357 331 370]  {LMMono10-Regular 10}estim = mmd_est(x,model="Gaussian.scale",par1=2)
+  p7-l24  [78 370 152 384]  {LMMono10-Regular 10}summary(estim)
+  p7-l25  [78 391 378 404]  {LMMono10-Regular 10}======================== Summary ========================
+  p7-l26  [78 404 110 417]  {LMMono10-Regular 10}Model:
+  p7-l27  [189 404 262 417]  {LMMono10-Regular 10}Gaussian.scale
+  p7-l28  [78 418 378 431]  {LMMono10-Regular 10}---------------------------------------------------------
+  p7-l29  [78 431 131 445]  {LMMono10-Regular 10}Algorithm:
+  p7-l30  [189 431 204 445]  {LMMono10-Regular 10}SGD
+  p7-l31  [78 445 115 458]  {LMMono10-Regular 10}Kernel:
+  p7-l32  [189 445 231 458]  {LMMono10-Regular 10}Gaussian
+  p7-l33  [78 458 131 472]  {LMMono10-Regular 10}Bandwidth:
+  p7-l34  [189 458 278 472]  {LMMono10-Regular 10}0.856108154564806
+  p7-l35  [78 472 378 485]  {LMMono10-Regular 10}---------------------------------------------------------
+  p7-l36  [78 485 136 499]  {LMMono10-Regular 10}Parameters:
+  p7-l37  [78 513 236 526]  {LMMono10-Regular 10}par1: mean -- fixed by user: 2
+  p7-l38  [78 540 336 553]  {LMMono10-Regular 10}par2: standard deviation -- initialized at 0.6981
+  p7-l39  [110 553 231 567]  {LMMono10-Regular 10}estimated value: 0.9005
+  p7-l40  [78 567 378 580]  {LMMono10-Regular 10}=========================================================
+  p7-l41  [78 595 284 610]  {LibertinusSerif-Bold 12 b}3.2 Overview of the function{LMMono10-Regular 11} mmd_reg
+  p7-l42  [78 616 519 630]  {LibertinusSerif-Regular 10.9}The function{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9} is used for regression models (Section 2.2) and requires to specify two argu-
+  p7-l43  [78 630 517 643]  {LibertinusSerif-Regular 10.9}ments, namely the output vector{LMMono10-Regular 10} y{LibertinusSerif-Regular 10.9} of size{LibertinusMath-Regular 10.9} 𝑛{LibertinusSerif-Regular 10.9} and the{LibertinusMath-Regular 10.9} 𝑛 × 𝑞{LibertinusSerif-Regular 10.9} input matrix{LMMono10-Regular 10} X{LibertinusSerif-Regular 10.9}. By default, the functions
+  p7-l44  [78 644 517 656]  {LibertinusSerif-Regular 10.9}performs linear regression with Gaussian error noise (with unknown variance) and the regression
+  p7-l45  [78 657 518 670]  {LibertinusSerif-Regular 10.9}model to be used can be changed through the option{LMMono10-Regular 10} model{LibertinusSerif-Regular 10.9} of{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9} (see Section 3.5 for the list of
+  p7-l46  [78 671 517 684]  {LibertinusSerif-Regular 10.9}available models). In addition, by default, if the input matrix{LMMono10-Regular 10} X{LibertinusSerif-Regular 10.9} contains no column whose entries are
+  p7-l47  [78 684 517 698]  {LibertinusSerif-Regular 10.9}all equal then an intercept is added to the model, that is, a column of 1’s is added to{LMMono10-Regular 10} X{LibertinusSerif-Regular 10.9}. This default
+  p7-l48  [78 698 419 711]  {LibertinusSerif-Regular 10.9}setting can be disabled by setting the option{LMMono10-Regular 10} intercept{LibertinusSerif-Regular 10.9} of{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9} to{LMMono10-Regular 10} FALSE{LibertinusSerif-Regular 10.9}.
+  p7-l49  [78 718 517 731]  {LibertinusSerif-Regular 10.9}All regression models implemented in the package have a parameter{LMMono10-Regular 10} par1{LibertinusSerif-Regular 10.9}, and some of them have
+  p7-l50  [78 732 518 745]  {LibertinusSerif-Regular 10.9}an additional scalar parameter{LMMono10-Regular 10} par2{LibertinusSerif-Regular 10.9}. If a model has{LMMono10-Regular 10} par1{LibertinusSerif-Regular 10.9} as unique parameter then the parameter
+  p7-l51  [295 765 300 778]  {LibertinusSerif-Regular 10.9}7
+  == page 8  595 x 842  lines 46  pictures 0  drawings 0
+  p8-l1  [78 65 517 79]  {LibertinusSerif-Regular 10.9}to be estimated is{LibertinusMath-Regular 10.9} 𝜃 ={LMMono10-Regular 10}par1{LibertinusSerif-Regular 10.9} and the conditional distribution of{LibertinusMath-Regular 10.9} 𝑌{LibertinusSerif-Regular 10.9} given{LibertinusMath-Regular 10.9} 𝑋 = 𝑥{LibertinusSerif-Regular 10.9} is modelled using a
+  p8-l2  [78 77 517 94]  {LibertinusSerif-Regular 10.9}model of the form{LibertinusMath-Regular 10.9} (𝑃{LibertinusMath-Regular 8.7}𝛽(𝑥{LibertinusMath-Regular 6.5}⊤{LibertinusMath-Regular 8.7}𝜃){LibertinusMath-Regular 10.9}, 𝜃 ∈ ℝ{LibertinusMath-Regular 8.7}𝑘{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9}, with{LibertinusMath-Regular 10.9} 𝑘{LibertinusSerif-Regular 10.9} the size of{LibertinusMath-Regular 10.9} 𝑥{LibertinusSerif-Regular 10.9}. For instance, for Poisson regression the
+  p8-l3  [78 91 517 107]  {LibertinusSerif-Regular 10.9}distribution{LibertinusMath-Regular 10.9} 𝑃{LibertinusMath-Regular 8.7}𝛽(𝑥{LibertinusMath-Regular 6.5}⊤{LibertinusMath-Regular 8.7}𝜃){LibertinusSerif-Regular 10.9} is the Poisson distribution with mean exp{LibertinusMath-Regular 10.9}(𝑥{LibertinusMath-Regular 8.7}⊤{LibertinusMath-Regular 10.9}𝜃){LibertinusSerif-Regular 10.9}. By contrast, some models have
+  p8-l4  [78 106 519 119]  {LibertinusSerif-Regular 10.9}an additional parameter{LMMono10-Regular 10} par2{LibertinusSerif-Regular 10.9} that also needs to be estimated from the data, so that{LibertinusMath-Regular 10.9} 𝜃 ={LibertinusSerif-Regular 10.9}({LMMono10-Regular 10}par1{LibertinusSerif-Regular 10.9},{LMMono10-Regular 10}par2{LibertinusSerif-Regular 10.9}).
+  p8-l5  [78 120 517 132]  {LibertinusSerif-Regular 10.9}For these models the conditional distribution of{LibertinusMath-Regular 10.9} 𝑌{LibertinusSerif-Regular 10.9} given{LibertinusMath-Regular 10.9} 𝑋 = 𝑥{LibertinusSerif-Regular 10.9} is modeled using a model of the form
+  p8-l6  [78 131 517 148]  {LibertinusMath-Regular 10.9}(𝑃{LibertinusMath-Regular 8.7}𝛽(𝑥{LibertinusMath-Regular 6.5}⊤{LibertinusMath-Regular 8.7}𝛾 ,𝜓 ){LibertinusMath-Regular 10.9}, 𝜃 = (𝛾 , 𝜓 ) ∈ ℝ{LibertinusMath-Regular 8.7}𝑘+1{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9}. For instance, for the Gaussian linear regression model with unknown
+  p8-l7  [78 146 517 163]  {LibertinusSerif-Regular 10.9}variance{LibertinusMath-Regular 10.9} 𝑃{LibertinusMath-Regular 8.7}𝛽(𝑥{LibertinusMath-Regular 6.5}⊤{LibertinusMath-Regular 8.7}𝛾 ,𝜓 ){LibertinusMath-Regular 10.9} = 𝒩 (𝑥{LibertinusMath-Regular 8.7}⊤{LibertinusMath-Regular 10.9}𝛾 , 𝜓{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9}. Finally, some models have an additional parameter{LMMono10-Regular 10} par2{LibertinusSerif-Regular 10.9} whose
+  p8-l8  [78 162 518 175]  {LibertinusSerif-Regular 10.9}value needs to be specified by the user. For these models{LibertinusMath-Regular 10.9} 𝜃 ={LMMono10-Regular 10}par1{LibertinusSerif-Regular 10.9},{LMMono10-Regular 10} par2{LibertinusMath-Regular 10.9}= 𝜓{LibertinusSerif-Regular 10.9} for some{LibertinusMath-Regular 10.9} 𝜓{LibertinusSerif-Regular 10.9} fixed by
+  p8-l9  [78 176 517 188]  {LibertinusSerif-Regular 10.9}the user, and the conditional distribution of{LibertinusMath-Regular 10.9} 𝑌{LibertinusSerif-Regular 10.9} given{LibertinusMath-Regular 10.9} 𝑋 = 𝑥{LibertinusSerif-Regular 10.9} is modeled using a model of the form
+  p8-l10  [78 187 519 203]  {LibertinusMath-Regular 10.9}(𝑃{LibertinusMath-Regular 8.7}𝛽(𝑥{LibertinusMath-Regular 6.5}⊤{LibertinusMath-Regular 8.7}𝜃,𝜓 ){LibertinusMath-Regular 10.9}, 𝜃 ∈ ℝ{LibertinusMath-Regular 8.7}𝑘{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9}. For instance, for the Gaussian linear regression model with known variance,
+  p8-l11  [78 202 517 218]  {LibertinusMath-Regular 10.9}𝑃{LibertinusMath-Regular 8.7}𝛽(𝑥{LibertinusMath-Regular 6.5}⊤{LibertinusMath-Regular 8.7}𝜃,𝜓 ){LibertinusMath-Regular 10.9} = 𝒩 (𝑥{LibertinusMath-Regular 8.7}⊤{LibertinusMath-Regular 10.9}𝜃, 𝜓{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9}. Remark that for all models implemented in the package{LMMono10-Regular 10} par1{LibertinusSerif-Regular 10.9} is therefore
+  p8-l12  [78 217 517 231]  {LibertinusSerif-Regular 10.9}the vector of regression coefficients. As with the function{LMMono10-Regular 10} mmd_est{LibertinusSerif-Regular 10.9}, if a value for a parameter that
+  p8-l13  [78 231 517 244]  {LibertinusSerif-Regular 10.9}needs to be estimated from the data is provided then it is used to initialize the optimization algorithm
+  p8-l14  [78 245 517 257]  {LibertinusSerif-Regular 10.9}that serves at computing the estimator, otherwise an initialization by default is used. It is important
+  p8-l15  [78 258 518 271]  {LibertinusSerif-Regular 10.9}to note that the number{LibertinusMath-Regular 10.9} 𝑘{LibertinusSerif-Regular 10.9} of regression coefficients of a model is either{LibertinusMath-Regular 10.9} 𝑞{LibertinusSerif-Regular 10.9} (the number of columns of
+  p8-l16  [78 271 517 285]  {LibertinusSerif-Regular 10.9}the input matrix{LMMono10-Regular 10} X{LibertinusSerif-Regular 10.9}) or{LibertinusMath-Regular 10.9} 𝑞 + 1{LibertinusSerif-Regular 10.9} if an intercept has been added by{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9}. In the latter case, if we want
+  p8-l17  [78 285 351 298]  {LibertinusSerif-Regular 10.9}to provide a value for{LMMono10-Regular 10} par1{LibertinusSerif-Regular 10.9} then it must be vector of length{LibertinusMath-Regular 10.9} 𝑞{LibertinusSerif-Regular 10.9}.
+  p8-l18  [78 305 517 319]  {LibertinusSerif-Regular 10.9}For example, there are two linear regression model with Gaussian noise:{LMMono10-Regular 10} linearGaussian{LibertinusSerif-Regular 10.9} which
+  p8-l19  [78 319 517 332]  {LibertinusSerif-Regular 10.9}assumes that noise variance is unknown and{LMMono10-Regular 10} linearGaussian.loc{LibertinusSerif-Regular 10.9} which assumes that noise variance
+  p8-l20  [78 332 517 346]  {LibertinusSerif-Regular 10.9}is unknown. By default, the former model is used by{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9}, and thus linear regression can be
+  p8-l21  [78 343 519 360]  {LibertinusSerif-Regular 10.9}simply performed using{LMMono10-Regular 10} estim = mmd_reg(y,X){LibertinusSerif-Regular 10.9}. By default{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9} uses the MMD estimator{LibertinusMath-Regular 10.9} ̃𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9},
+  p8-l22  [78 359 431 376]  {LibertinusSerif-Regular 10.9}which we recall is cheaper to compute that the alternative MMD estimator{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9}.
+  p8-l23  [78 390 295 404]  {LibertinusSerif-Bold 12 b}3.3 Kernels and bandwidth parameters
+  p8-l24  [78 410 517 424]  {LibertinusSerif-Regular 10.9}For parametric models (Section 2.1) the MMD estimator of{LibertinusMath-Regular 10.9} 𝜃{LibertinusSerif-Regular 10.9} is computed with a kernel{LibertinusMath-Regular 10.9} 𝑘(𝑥, 𝑥{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9})
+  p8-l25  [78 423 517 438]  {LibertinusSerif-Regular 10.9}of the form{LibertinusMath-Regular 10.9} 𝑘(𝑥, 𝑥{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}) = 𝐾 (‖𝑥 − 𝑥{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}‖/𝛾 ){LibertinusSerif-Regular 10.9} for some bandwidth parameter{LibertinusMath-Regular 10.9} 𝛾 > 0{LibertinusSerif-Regular 10.9} and some function
+  p8-l26  [78 439 518 452]  {LibertinusMath-Regular 10.9}𝐾 ∶ [0, ∞) → [0, ∞){LibertinusSerif-Regular 10.9}. The choice of{LibertinusMath-Regular 10.9} 𝐾{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝛾{LibertinusSerif-Regular 10.9} can be specified through the option{LMMono10-Regular 10} kernel{LibertinusSerif-Regular 10.9} and{LMMono10-Regular 10} bdwth{LibertinusSerif-Regular 10.9} of
+  p8-l27  [78 452 517 466]  {LibertinusSerif-Regular 10.9}the function{LMMono10-Regular 10} mmd_est{LibertinusSerif-Regular 10.9}, respectively. By default, the median heuristic is used to choose{LibertinusMath-Regular 10.9} 𝛾{LibertinusSerif-Regular 10.9} (the median
+  p8-l28  [78 466 517 479]  {LibertinusSerif-Regular 10.9}heuristic was used successfully in many applications of MMD, for example (Gretton et al. 2012), see
+  p8-l29  [78 480 517 492]  {LibertinusSerif-Regular 10.9}also (Garreau et al. 2017) for a theoretical analysis). The following three options are available for the
+  p8-l30  [78 493 129 506]  {LibertinusSerif-Regular 10.9}function{LibertinusMath-Regular 10.9} 𝐾{LibertinusSerif-Regular 10.9}:
+  p8-l31  [96 511 231 527]  {LibertinusSerif-Regular 10.9}•{LMMono10-Regular 10} Gaussian{LibertinusSerif-Regular 10.9}:{LibertinusMath-Regular 10.9} 𝐾 (𝑢) ={LibertinusSerif-Regular 10.9} exp{LibertinusMath-Regular 10.9}(−𝑢{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9},
+  p8-l32  [96 527 221 540]  {LibertinusSerif-Regular 10.9}•{LMMono10-Regular 10} Laplace{LibertinusSerif-Regular 10.9}:{LibertinusMath-Regular 10.9} 𝐾 (𝑢) ={LibertinusSerif-Regular 10.9} exp{LibertinusMath-Regular 10.9}(−𝑢){LibertinusSerif-Regular 10.9},
+  p8-l33  [96 539 225 554]  {LibertinusSerif-Regular 10.9}•{LMMono10-Regular 10} Cauchy{LibertinusSerif-Regular 10.9}:{LibertinusMath-Regular 10.9} 𝐾 (𝑢) = 1/(2 + 𝑢{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9}.
+  p8-l34  [78 559 517 575]  {LibertinusSerif-Regular 10.9}Similarly, for regression models (Section 2.2), the MMD estimators are computed with{LibertinusMath-Regular 10.9} 𝑘{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 10.9}(𝑥, 𝑥{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}) =
+  p8-l35  [78 572 517 589]  {LibertinusMath-Regular 10.9}𝐾{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 10.9}(‖𝑥 − 𝑥{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}‖/𝛾{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝑘{LibertinusMath-Regular 8.7}𝑌{LibertinusMath-Regular 10.9}(𝑦, 𝑦{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}) = 𝐾{LibertinusMath-Regular 8.7}𝑌{LibertinusMath-Regular 10.9}(‖𝑦 − 𝑦{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}‖/𝛾{LibertinusMath-Regular 8.7}𝑌{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} for some bandwidth parameters{LibertinusMath-Regular 10.9} 𝛾{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 10.9} ≥ 0{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝛾{LibertinusMath-Regular 8.7}𝑌{LibertinusMath-Regular 10.9} > 0
+  p8-l36  [78 588 517 602]  {LibertinusSerif-Regular 10.9}and functions{LibertinusMath-Regular 10.9} 𝐾{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 10.9}, 𝐾{LibertinusMath-Regular 8.7}𝑌{LibertinusMath-Regular 10.9} ∶ [0, ∞) → [0, ∞){LibertinusSerif-Regular 10.9}. The choice of{LibertinusMath-Regular 10.9} 𝐾{LibertinusMath-Regular 8.7}𝑋{LibertinusSerif-Regular 10.9},{LibertinusMath-Regular 10.9} 𝐾{LibertinusMath-Regular 8.7}𝑌{LibertinusSerif-Regular 10.9}, and{LibertinusMath-Regular 10.9} 𝛾{LibertinusMath-Regular 8.7}𝑋{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝛾{LibertinusMath-Regular 8.7}𝑌{LibertinusSerif-Regular 10.9} can be specified
+  p8-l37  [78 601 519 615]  {LibertinusSerif-Regular 10.9}through the option{LMMono10-Regular 10} kernel.x{LibertinusSerif-Regular 10.9},{LMMono10-Regular 10} kernel.y{LibertinusSerif-Regular 10.9},{LMMono10-Regular 10} bdwth.x{LibertinusSerif-Regular 10.9} and{LMMono10-Regular 10} bdwth.y{LibertinusSerif-Regular 10.9} of the function{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9}, respectively.
+  p8-l38  [78 615 517 629]  {LibertinusSerif-Regular 10.9}The available choices for{LibertinusMath-Regular 10.9} 𝐾{LibertinusMath-Regular 8.7}𝑋{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝐾{LibertinusMath-Regular 8.7}𝑌{LibertinusSerif-Regular 10.9} are the same as for{LibertinusMath-Regular 10.9} 𝐾{LibertinusSerif-Regular 10.9}, and by default the median heuristic is
+  p8-l39  [78 626 517 643]  {LibertinusSerif-Regular 10.9}used to select{LibertinusMath-Regular 10.9} 𝛾{LibertinusMath-Regular 8.7}𝑌{LibertinusSerif-Regular 10.9}. By default,{LMMono10-Regular 10} bdwth.x=0{LibertinusSerif-Regular 10.9} and thus it is the estimator{LibertinusMath-Regular 10.9} ̃𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9} that is used by{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9}. The
+  p8-l40  [78 642 518 659]  {LibertinusSerif-Regular 10.9}alternative estimator{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9} can be computed either by providing a positive value for{LMMono10-Regular 10} bdwth.x{LibertinusSerif-Regular 10.9} or by
+  p8-l41  [78 658 517 671]  {LibertinusSerif-Regular 10.9}setting{LMMono10-Regular 10} bdwth.x="auto"{LibertinusSerif-Regular 10.9}, in which case a rescaled version of the median heuristic is used to choose a
+  p8-l42  [78 672 172 686]  {LibertinusSerif-Regular 10.9}positive value for{LibertinusMath-Regular 10.9} 𝛾{LibertinusMath-Regular 8.7}𝑋{LibertinusSerif-Regular 10.9}.
+  p8-l43  [78 700 227 714]  {LibertinusSerif-Bold 12 b}3.4 Optimization methods
+  p8-l44  [78 721 517 735]  {LibertinusSerif-Regular 10.9}Depending on the model, the package{LMMono10-Regular 10} regMMD{LibertinusSerif-Regular 10.9} uses either gradient descent ({LMMono10-Regular 10}GD{LibertinusSerif-Regular 10.9}) or stochastic gradient
+  p8-l45  [78 735 258 748]  {LibertinusSerif-Regular 10.9}descent ({LMMono10-Regular 10}SGD{LibertinusSerif-Regular 10.9}) to compute the estimators.
+  p8-l46  [295 765 300 778]  {LibertinusSerif-Regular 10.9}8
+  == page 9  595 x 842  lines 46  pictures 0  drawings 1
+  p9-l1  [78 66 518 78]  {LibertinusSerif-Regular 10.9}More precisely, for parametric estimation it is proven in Section 5 of (Chérief-Abdellatif and Alquier
+  p9-l2  [78 77 366 94]  {LibertinusSerif-Regular 10.9}2022) that the gradient of{LibertinusMath-Regular 10.9} 𝔻{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}(𝑃{LibertinusMath-Regular 8.7}𝜃{LibertinusMath-Regular 10.9}, 𝑃̂{LibertinusMath-Regular 8.7}𝑛{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} with respect to{LibertinusMath-Regular 10.9} 𝜃{LibertinusSerif-Regular 10.9} is given by
+  p9-l3  [144 100 452 134]  {LibertinusMath-Regular 10.9}∇{LibertinusMath-Regular 8.7}𝜃{LibertinusMath-Regular 10.9}𝔻{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}(𝑃{LibertinusMath-Regular 8.7}𝜃{LibertinusMath-Regular 10.9}, 𝑃̂{LibertinusMath-Regular 8.7}𝑛{LibertinusMath-Regular 10.9}) = 2𝔼{LibertinusMath-Regular 8.7}𝑋 ,𝑋{LibertinusMath-Regular 6.5}′{LibertinusMath-Regular 8.7}∼𝑃{LibertinusMath-Regular 6.5}𝜃{LibertinusMath-Regular 10.9} [(𝑘(𝑋 , 𝑋{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}) − 1 𝑛{LibertinusMath-Regular 8.7} 𝑛{LibertinusMath-Regular 10.9}∑{LibertinusMath-Regular 8.7}𝑖=1{LibertinusMath-Regular 10.9} 𝑘(𝑋{LibertinusMath-Regular 8.7}𝑖{LibertinusMath-Regular 10.9}, 𝑋 )) ∇{LibertinusMath-Regular 8.7}𝜃{LibertinusMath-Regular 10.9}[{LibertinusSerif-Regular 10.9}log{LibertinusMath-Regular 10.9} 𝑝{LibertinusMath-Regular 8.7}𝜃{LibertinusMath-Regular 10.9}(𝑋 )]]
+  p9-l4  [506 111 518 123]  {LibertinusSerif-Regular 10.9}(2)
+  p9-l5  [78 143 519 157]  {LibertinusSerif-Regular 10.9}under suitable assumptions on{LibertinusMath-Regular 10.9} 𝑃{LibertinusMath-Regular 8.7}𝜃{LibertinusSerif-Regular 10.9}, including the existence of a density{LibertinusMath-Regular 10.9} 𝑝{LibertinusMath-Regular 8.7}𝜃{LibertinusMath-Regular 10.9}(𝑋 ){LibertinusSerif-Regular 10.9} and its differentiability.
+  p9-l6  [78 156 517 169]  {LibertinusSerif-Regular 10.9}In some models there is an explicit formula for the expectation in Equation 2. This is for instance
+  p9-l7  [78 170 517 182]  {LibertinusSerif-Regular 10.9}the case for the Gaussian mean model, and for such models a gradient descent algorithm is used
+  p9-l8  [78 183 517 196]  {LibertinusSerif-Regular 10.9}to compute the MMD estimator. For models where we cannot compute explicitly the expectation
+  p9-l9  [78 197 519 211]  {LibertinusSerif-Regular 10.9}in Equation 2 it is possible to compute an unbiased estimate of the gradient by sampling from{LibertinusMath-Regular 10.9} 𝑃{LibertinusMath-Regular 8.7}𝜃{LibertinusSerif-Regular 10.9}.
+  p9-l10  [78 210 517 223]  {LibertinusSerif-Regular 10.9}In this scenario the MMD estimator is computed using AdaGrad (Duchi et al. 2011), and adaptive
+  p9-l11  [78 222 517 238]  {LibertinusSerif-Regular 10.9}step-size SGD algorithm. Finally, in very specific models,{LibertinusMath-Regular 10.9} 𝔻(𝑃{LibertinusMath-Regular 8.7}𝜃{LibertinusMath-Regular 10.9}, 𝑃̂{LibertinusMath-Regular 8.7}𝑛{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} can be evaluated explicitly in
+  p9-l12  [78 237 517 252]  {LibertinusSerif-Regular 10.9}which case we can perform exact optimization{LMMono10-Regular 10} exact{LibertinusSerif-Regular 10.9}. This is for example the case when{LibertinusMath-Regular 10.9} 𝑃{LibertinusMath-Regular 8.7}𝜃{LibertinusSerif-Regular 10.9} is the
+  p9-l13  [78 251 276 263]  {LibertinusSerif-Regular 10.9}(discrete) uniform distribution on{LibertinusMath-Regular 10.9} {1, 2, … , 𝜃 }{LibertinusSerif-Regular 10.9}.
+  p9-l14  [78 271 519 284]  {LibertinusSerif-Regular 10.9}In{LMMono10-Regular 10} mmd_est{LibertinusSerif-Regular 10.9}, for each model all the available methods for computing the estimator are implemented.
+  p9-l15  [78 284 517 298]  {LibertinusSerif-Regular 10.9}The method used by default is chosen according to the ranking:{LMMono10-Regular 10} exact{LibertinusMath-Regular 10.9}>{LMMono10-Regular 10}GD{LibertinusMath-Regular 10.9}>{LMMono10-Regular 10}SGD{LibertinusSerif-Regular 10.9}. We can enforce
+  p9-l16  [78 298 517 311]  {LibertinusSerif-Regular 10.9}another method with the{LMMono10-Regular 10} method{LibertinusSerif-Regular 10.9} option. For instance,{LMMono10-Regular 10} estim <- mmd_est(x,model="Gaussian"){LibertinusSerif-Regular 10.9} is
+  p9-l17  [78 312 517 325]  {LibertinusSerif-Regular 10.9}equivalent to{LMMono10-Regular 10} estim <- mmd_est(x,model="Gaussian",method="GD"){LibertinusSerif-Regular 10.9} and we can enforce the use
+  p9-l18  [78 325 396 338]  {LibertinusSerif-Regular 10.9}of SGD with{LMMono10-Regular 10} estim <- mmd_est(x,model="Gaussian",method="SGD"){LibertinusSerif-Regular 10.9}.
+  p9-l19  [78 346 517 358]  {LibertinusSerif-Regular 10.9}For regression models, formulas similar to the one given in Equation 2 for the gradient of the criteria
+  p9-l20  [78 357 517 374]  {LibertinusSerif-Regular 10.9}defining the estimators{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} ̃𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9} are provided in Section S1 of the supplement of (Alquier and
+  p9-l21  [78 373 517 385]  {LibertinusSerif-Regular 10.9}Gerber 2024). For the two estimators, this gradient can be computed explicitly for all linear regression
+  p9-l22  [78 386 408 399]  {LibertinusSerif-Regular 10.9}models when{LMMono10-Regular 10} kernel.y="Gaussian"{LibertinusSerif-Regular 10.9} and for the logistic regression model.
+  p9-l23  [78 404 517 421]  {LibertinusSerif-Regular 10.9}For the estimator{LibertinusMath-Regular 10.9} ̃𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9}, and as for parametric estimation, gradient descent is used when the gradient
+  p9-l24  [78 420 517 433]  {LibertinusSerif-Regular 10.9}of the objective function can be computed explicitly, and otherwise the optimization is performed
+  p9-l25  [78 433 517 447]  {LibertinusSerif-Regular 10.9}using Adagrad. In{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9} gradient descent is implemented using backtracking line search to select
+  p9-l26  [78 447 517 460]  {LibertinusSerif-Regular 10.9}the step-size to use at each iteration, and a stopping rule is implemented to stop the optimization
+  p9-l27  [78 461 175 473]  {LibertinusSerif-Regular 10.9}earlier when possible.
+  p9-l28  [78 479 517 496]  {LibertinusSerif-Regular 10.9}The computation of{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9} is more delicate. Indeed, the objective function defining this estimator is
+  p9-l29  [78 494 517 509]  {LibertinusSerif-Regular 10.9}the sum of{LibertinusMath-Regular 10.9} 𝑛{LibertinusMath-Regular 8.7}2{LibertinusSerif-Regular 10.9} terms (see Section 2.2), implying that minimizing this function using gradient descent
+  p9-l30  [78 508 519 522]  {LibertinusSerif-Regular 10.9}or SGD leads to algorithms for computing the estimator that require{LibertinusMath-Regular 10.9} 𝒪 (𝑛{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} operations per iteration.
+  p9-l31  [78 523 518 536]  {LibertinusSerif-Regular 10.9}In the package, to reduce the cost per iteration we implement the strategy proposed in Section S1
+  p9-l32  [78 537 517 549]  {LibertinusSerif-Regular 10.9}of the supplement of (Alquier and Gerber 2024). Importantly, with this strategy the optimization
+  p9-l33  [78 550 517 563]  {LibertinusSerif-Regular 10.9}is performed using an unbiased estimate of the gradient of the objective function, even when the
+  p9-l34  [78 562 517 576]  {LibertinusSerif-Regular 10.9}gradient of the{LibertinusMath-Regular 10.9} 𝑛{LibertinusMath-Regular 8.7}2{LibertinusSerif-Regular 10.9} terms of objective function can be computed explicitly. It is however possible to
+  p9-l35  [78 577 517 590]  {LibertinusSerif-Regular 10.9}use the explicit formula for these gradients to reduce the variance of the noisy gradient, which we do
+  p9-l36  [78 588 517 605]  {LibertinusSerif-Regular 10.9}when possible. As for the computation of{LibertinusMath-Regular 10.9} ̃𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9} a stopping rule is implemented to stop the optimization
+  p9-l37  [78 604 517 621]  {LibertinusSerif-Regular 10.9}earlier when possible. With this package it is feasible to compute{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9} in a reasonable amount of time
+  p9-l38  [78 620 487 633]  {LibertinusSerif-Regular 10.9}for dataset containing up to a few thousands data points (up-to{LibertinusMath-Regular 10.9} 𝑛 ≈ 5 000{LibertinusSerif-Regular 10.9} observations, say).
+  p9-l39  [78 641 517 653]  {LibertinusSerif-Regular 10.9}Finally, we stress that, from a computational point of view, the minimization of the MMD criterion
+  p9-l40  [78 654 517 667]  {LibertinusSerif-Regular 10.9}might be challenging. First, the criterion is not convex in general, which prevents proving the
+  p9-l41  [78 668 518 680]  {LibertinusSerif-Regular 10.9}convergence of GD and SGD methods (apart from toy examples discussed in (Chérief-Abdellatif
+  p9-l42  [78 681 517 694]  {LibertinusSerif-Regular 10.9}and Alquier 2022)). These methods can also converge to local minima. Things are even more
+  p9-l43  [78 695 519 707]  {LibertinusSerif-Regular 10.9}complicated in regression models where the dimension of the parameter{LibertinusMath-Regular 10.9} 𝜃{LibertinusSerif-Regular 10.9} can be large. In practice,
+  p9-l44  [78 709 517 721]  {LibertinusSerif-Regular 10.9}we can at least assess the convergence of GD or SGD algorithm by inspecting the trajectory of the
+  p9-l45  [78 722 517 735]  {LibertinusSerif-Regular 10.9}sequence of iterations. This trajectory is returned by both functions{LMMono10-Regular 10} mmd_est{LibertinusSerif-Regular 10.9} and{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9} under the
+  p9-l46  [295 765 300 778]  {LibertinusSerif-Regular 10.9}9
+  p9-d1  [319 117 326 119]  drawing
+  == page 10  595 x 842  lines 47  pictures 0  drawings 2
+  p10-l1  [78 65 517 79]  {LibertinusSerif-Regular 10.9}name{LMMono10-Regular 10} trajectory{LibertinusSerif-Regular 10.9}. In case the user suspects possible local minima, we recommend to restart the
+  p10-l2  [78 79 369 92]  {LibertinusSerif-Regular 10.9}optimization procedure several times with random initializations.
+  p10-l3  [78 108 198 121]  {LibertinusSerif-Bold 12 b}3.5 Available models
+  p10-l4  [78 129 242 142]  {LibertinusSerif-Regular 10.9}List of univariate models in{LMMono10-Regular 10} mmd_est{LibertinusSerif-Regular 10.9}:
+  p10-l5  [96 147 517 162]  {LibertinusSerif-Regular 10.9}• Gaussian{LibertinusMath-Regular 10.9} 𝒩 (𝑚, 𝜎{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9}:{LMMono10-Regular 10} Gaussian{LibertinusSerif-Regular 10.9}(estimation of{LibertinusMath-Regular 10.9} 𝑚{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝜎{LibertinusSerif-Regular 10.9}),{LMMono10-Regular 10} Gaussian.loc{LibertinusSerif-Regular 10.9}(estimation of{LibertinusMath-Regular 10.9} 𝑚{LibertinusSerif-Regular 10.9}) and
+  p10-l6  [105 163 255 176]  {LMMono10-Regular 10}Gaussian.scale{LibertinusSerif-Regular 10.9}(estimation of{LibertinusMath-Regular 10.9} 𝜎{LibertinusSerif-Regular 10.9}),
+  p10-l7  [96 176 348 189]  {LibertinusSerif-Regular 10.9}• Cauchy:{LMMono10-Regular 10} Cauchy{LibertinusSerif-Regular 10.9}(estimation of the location parameter),
+  p10-l8  [96 190 300 203]  {LibertinusSerif-Regular 10.9}• Pareto:{LMMono10-Regular 10} Pareto{LibertinusSerif-Regular 10.9}(estimation of the exponent),
+  p10-l9  [96 204 249 216]  {LibertinusSerif-Regular 10.9}• exponential{LibertinusMath-Regular 10.9} ℰ (𝜆){LibertinusSerif-Regular 10.9}: ‘exponential},
+  p10-l10  [96 217 517 230]  {LibertinusSerif-Regular 10.9}• gamma{LibertinusMath-Regular 10.9} 𝐺𝑎𝑚𝑚𝑎(𝑎, 𝑏){LibertinusSerif-Regular 10.9}:{LMMono10-Regular 10} gamma{LibertinusSerif-Regular 10.9}(estimation of{LibertinusMath-Regular 10.9} 𝑎{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝑏{LibertinusSerif-Regular 10.9}),{LMMono10-Regular 10} gamma.shape{LibertinusSerif-Regular 10.9}(estimation of{LibertinusMath-Regular 10.9} 𝑎{LibertinusSerif-Regular 10.9}) and
+  p10-l11  [105 230 233 244]  {LMMono10-Regular 10}gamma.rate{LibertinusSerif-Regular 10.9}(estimation of{LibertinusMath-Regular 10.9} 𝑏{LibertinusSerif-Regular 10.9}),
+  p10-l12  [96 241 519 261]  {LibertinusSerif-Regular 10.9}• continuous uniform:{LMMono10-Regular 10} continuous.uniform.loc{LibertinusSerif-Regular 10.9}(estimation of{LibertinusMath-Regular 10.9} 𝑚{LibertinusSerif-Regular 10.9} in{LibertinusMath-Regular 10.9} 𝒰 [𝑚 −{LibertinusMath-Regular 8.7} 𝐿 2{LibertinusMath-Regular 10.9}, 𝑚 +{LibertinusMath-Regular 8.7} 𝐿 2{LibertinusMath-Regular 10.9}]{LibertinusSerif-Regular 10.9},
+  p10-l13  [105 257 517 271]  {LibertinusSerif-Regular 10.9}where{LibertinusMath-Regular 10.9} 𝐿{LibertinusSerif-Regular 10.9} is fixed by the user),{LMMono10-Regular 10} continuous.uniform.upper{LibertinusSerif-Regular 10.9}(estimation of{LibertinusMath-Regular 10.9} 𝑏{LibertinusSerif-Regular 10.9} in{LibertinusMath-Regular 10.9} 𝒰 [𝑎, 𝑏]{LibertinusSerif-Regular 10.9}) and
+  p10-l14  [105 271 433 284]  {LMMono10-Regular 10}continuous.uniform.lower.upper{LibertinusSerif-Regular 10.9}(estimation of both{LibertinusMath-Regular 10.9} 𝑎{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝑏{LibertinusSerif-Regular 10.9} in{LibertinusMath-Regular 10.9} 𝒰 [𝑎, 𝑏]{LibertinusSerif-Regular 10.9}),
+  p10-l15  [96 284 517 299]  {LibertinusSerif-Regular 10.9}• Dirac{LibertinusMath-Regular 10.9} 𝛿{LibertinusMath-Regular 8.7}𝑎{LibertinusSerif-Regular 10.9}:{LMMono10-Regular 10} Dirac{LibertinusSerif-Regular 10.9}(estimation of{LibertinusMath-Regular 10.9} 𝑎{LibertinusSerif-Regular 10.9}; while this might sound uninteresting at first, this can be used
+  p10-l16  [105 298 340 311]  {LibertinusSerif-Regular 10.9}to define a ‘’model-free’ ’ robust location parameter),
+  p10-l17  [96 312 417 325]  {LibertinusSerif-Regular 10.9}• discrete uniform{LibertinusMath-Regular 10.9} 𝒰 ({1, 2, … , 𝑁 }){LibertinusSerif-Regular 10.9}:{LMMono10-Regular 10} discrete.uniform{LibertinusSerif-Regular 10.9}(estimation of{LibertinusMath-Regular 10.9} 𝑁{LibertinusSerif-Regular 10.9}),
+  p10-l18  [96 325 517 339]  {LibertinusSerif-Regular 10.9}• binomial{LibertinusMath-Regular 10.9} 𝐵𝑖𝑛(𝑁 , 𝑝){LibertinusSerif-Regular 10.9}:{LMMono10-Regular 10} binomial{LibertinusSerif-Regular 10.9}(estimation of{LibertinusMath-Regular 10.9} 𝑁{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝑝{LibertinusSerif-Regular 10.9}),{LMMono10-Regular 10} binomial.size{LibertinusSerif-Regular 10.9}(estimation of{LibertinusMath-Regular 10.9} 𝑁{LibertinusSerif-Regular 10.9}) and
+  p10-l19  [105 339 250 352]  {LMMono10-Regular 10}binomial.prob{LibertinusSerif-Regular 10.9}(estimation of{LibertinusMath-Regular 10.9} 𝑝{LibertinusSerif-Regular 10.9}),
+  p10-l20  [96 352 231 366]  {LibertinusSerif-Regular 10.9}• geometric{LibertinusMath-Regular 10.9} 𝒢 (𝑝){LibertinusSerif-Regular 10.9}:{LMMono10-Regular 10} geometric{LibertinusSerif-Regular 10.9},
+  p10-l21  [96 366 212 379]  {LibertinusSerif-Regular 10.9}• Poisson{LibertinusMath-Regular 10.9} 𝒫 (𝜆){LibertinusSerif-Regular 10.9}:{LMMono10-Regular 10} Poisson{LibertinusSerif-Regular 10.9}.
+  p10-l22  [78 386 251 399]  {LibertinusSerif-Regular 10.9}List of multivariate models in{LMMono10-Regular 10} mmd_est{LibertinusSerif-Regular 10.9}:
+  p10-l23  [96 405 272 419]  {LibertinusSerif-Regular 10.9}• multivariate Gaussian{LibertinusMath-Regular 10.9} 𝒩 (𝜇, 𝑈 𝑈{LibertinusMath-Regular 8.7}𝑇{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9}:
+  p10-l24  [288 406 519 420]  {LMMono10-Regular 10}multidim.Gaussian{LibertinusSerif-Regular 10.9} (estimation of{LibertinusMath-Regular 10.9} 𝜇{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝑈{LibertinusSerif-Regular 10.9} ),
+  p10-l25  [105 420 345 433]  {LMMono10-Regular 10}multidim.Gaussian.loc{LibertinusSerif-Regular 10.9} (estimation of{LibertinusMath-Regular 10.9} 𝜇{LibertinusSerif-Regular 10.9} while{LibertinusMath-Regular 10.9} 𝑈
+  p10-l26  [357 420 457 433]  {LibertinusMath-Regular 10.9}= 𝜎𝐼{LibertinusSerif-Regular 10.9} for a fixed{LibertinusMath-Regular 10.9} 𝜎
+  p10-l27  [468 420 517 433]  {LibertinusMath-Regular 10.9}> 0{LibertinusSerif-Regular 10.9}) and
+  p10-l28  [105 434 377 447]  {LMMono10-Regular 10}multidim.Gaussian.scale{LibertinusSerif-Regular 10.9} (estimation of{LibertinusMath-Regular 10.9} 𝑈{LibertinusSerif-Regular 10.9} while{LibertinusMath-Regular 10.9} 𝜇{LibertinusSerif-Regular 10.9} is fixed),
+  p10-l29  [96 447 248 462]  {LibertinusSerif-Regular 10.9}• Dirac mass{LibertinusMath-Regular 10.9} 𝛿{LibertinusMath-Regular 8.7}𝑎{LibertinusSerif-Regular 10.9}:{LMMono10-Regular 10} multidim.Dirac{LibertinusSerif-Regular 10.9}.
+  p10-l30  [78 467 243 481]  {LibertinusSerif-Regular 10.9}List of regression models in{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9}:
+  p10-l31  [96 488 517 501]  {LibertinusSerif-Regular 10.9}• linear regression models with Gaussian noise:{LMMono10-Regular 10} linearGaussian{LibertinusSerif-Regular 10.9} (unknown noise variance) and
+  p10-l32  [105 501 310 515]  {LMMono10-Regular 10}linearGaussian.loc{LibertinusSerif-Regular 10.9} (known noise variance),
+  p10-l33  [96 515 273 528]  {LibertinusSerif-Regular 10.9}• exponential regression:{LMMono10-Regular 10} exponential{LibertinusSerif-Regular 10.9},
+  p10-l34  [96 528 466 542]  {LibertinusSerif-Regular 10.9}• gamma regression:{LMMono10-Regular 10} gamma{LibertinusSerif-Regular 10.9}, or{LMMono10-Regular 10} gamma.loc{LibertinusSerif-Regular 10.9} when the precision parameter is known,
+  p10-l35  [96 542 442 555]  {LibertinusSerif-Regular 10.9}• beta regression:{LMMono10-Regular 10} beta{LibertinusSerif-Regular 10.9}, or{LMMono10-Regular 10} beta.loc{LibertinusSerif-Regular 10.9} when the precision parameter is known,
+  p10-l36  [96 555 237 569]  {LibertinusSerif-Regular 10.9}• logistic regression:{LMMono10-Regular 10} logistic{LibertinusSerif-Regular 10.9},
+  p10-l37  [96 569 234 582]  {LibertinusSerif-Regular 10.9}• Poisson regression:{LMMono10-Regular 10} poisson{LibertinusSerif-Regular 10.9}.
+  p10-l38  [78 601 85 617]  {LibertinusSerif-Bold 14.3 b}4
+  p10-l39  [100 601 219 617]  {LibertinusSerif-Bold 14.3 b}Detailed examples
+  p10-l40  [78 628 460 641]  {LibertinusSerif-Bold 12 b}4.1 Toy example: robust estimation in the univariate Gaussian model
+  p10-l41  [77 649 519 661]  {LibertinusSerif-Regular 10.9}We start with a very simple illustration on synthetic data. We choose one of the simplest model,
+  p10-l42  [78 663 517 675]  {LibertinusSerif-Regular 10.9}namely, estimation of the mean of a univariate Gaussian random variable. The statistical model is
+  p10-l43  [78 676 517 689]  {LibertinusMath-Regular 10.9}𝒩 (𝜃, 1){LibertinusSerif-Regular 10.9}, which is the{LMMono10-Regular 10} Gaussian.loc{LibertinusSerif-Regular 10.9} model in the package. We remind the above, using the default
+  p10-l44  [78 690 115 702]  {LibertinusSerif-Regular 10.9}settings:
+  p10-l45  [78 710 320 723]  {LMMono10-Regular 10}estim = mmd_est(x,model="Gaussian.loc",par2=1)
+  p10-l46  [78 723 152 736]  {LMMono10-Regular 10}summary(estim)
+  p10-l47  [293 765 303 778]  {LibertinusSerif-Regular 10.9}10
+  p10-d1  [469 250 475 252]  drawing
+  p10-d2  [506 250 512 252]  drawing
+  == page 11  595 x 842  lines 40  pictures 0  drawings 0
+  p11-l1  [78 65 378 79]  {LMMono10-Regular 10}======================== Summary ========================
+  p11-l2  [78 79 110 92]  {LMMono10-Regular 10}Model:
+  p11-l3  [189 79 252 92]  {LMMono10-Regular 10}Gaussian.loc
+  p11-l4  [78 92 378 106]  {LMMono10-Regular 10}---------------------------------------------------------
+  p11-l5  [78 106 131 119]  {LMMono10-Regular 10}Algorithm:
+  p11-l6  [189 106 199 119]  {LMMono10-Regular 10}GD
+  p11-l7  [78 120 115 133]  {LMMono10-Regular 10}Kernel:
+  p11-l8  [189 120 231 133]  {LMMono10-Regular 10}Gaussian
+  p11-l9  [78 133 131 147]  {LMMono10-Regular 10}Bandwidth:
+  p11-l10  [189 133 278 147]  {LMMono10-Regular 10}0.856108154564806
+  p11-l11  [78 147 378 160]  {LMMono10-Regular 10}---------------------------------------------------------
+  p11-l12  [78 160 136 174]  {LMMono10-Regular 10}Parameters:
+  p11-l13  [78 187 257 201]  {LMMono10-Regular 10}par1: mean -- initialized at 1.867
+  p11-l14  [110 201 231 214]  {LMMono10-Regular 10}estimated value: 1.8817
+  p11-l15  [78 228 310 241]  {LMMono10-Regular 10}par2: standard deviation -- fixed by user: 1
+  p11-l16  [78 242 378 255]  {LMMono10-Regular 10}=========================================================
+  p11-l17  [78 262 519 275]  {LibertinusSerif-Regular 10.9}The user can also impose a different bandwidth and kernel, which will result in a different estimator:
+  p11-l18  [78 282 115 296]  {LMMono10-Regular 10}estim =
+  p11-l19  [125 282 468 296]  {LMMono10-Regular 10}mmd_est(x,model="Gaussian.loc",par2=1,bdwth=0.6,kernel="Laplace")
+  p11-l20  [78 296 152 309]  {LMMono10-Regular 10}summary(estim)
+  p11-l21  [78 316 378 329]  {LMMono10-Regular 10}======================== Summary ========================
+  p11-l22  [78 330 110 343]  {LMMono10-Regular 10}Model:
+  p11-l23  [189 330 252 343]  {LMMono10-Regular 10}Gaussian.loc
+  p11-l24  [78 343 378 357]  {LMMono10-Regular 10}---------------------------------------------------------
+  p11-l25  [78 357 131 370]  {LMMono10-Regular 10}Algorithm:
+  p11-l26  [189 357 199 370]  {LMMono10-Regular 10}GD
+  p11-l27  [78 370 115 384]  {LMMono10-Regular 10}Kernel:
+  p11-l28  [189 370 225 384]  {LMMono10-Regular 10}Laplace
+  p11-l29  [78 384 131 397]  {LMMono10-Regular 10}Bandwidth:
+  p11-l30  [189 384 204 397]  {LMMono10-Regular 10}0.6
+  p11-l31  [78 397 378 411]  {LMMono10-Regular 10}---------------------------------------------------------
+  p11-l32  [78 411 136 424]  {LMMono10-Regular 10}Parameters:
+  p11-l33  [78 438 257 451]  {LMMono10-Regular 10}par1: mean -- initialized at 1.867
+  p11-l34  [110 452 231 465]  {LMMono10-Regular 10}estimated value: 1.8795
+  p11-l35  [78 479 310 492]  {LMMono10-Regular 10}par2: standard deviation -- fixed by user: 1
+  p11-l36  [78 492 378 506]  {LMMono10-Regular 10}=========================================================
+  p11-l37  [78 513 517 526]  {LibertinusSerif-Regular 10.9}Let us just illustrate the inspection of the trajectory of the gradient descent with the{LMMono10-Regular 10} trajectory
+  p11-l38  [78 527 110 539]  {LibertinusSerif-Regular 10.9}output:
+  p11-l39  [78 546 241 560]  {LMMono10-Regular 10}plot(estim$trajectory,type="l")
+  p11-l40  [293 765 303 778]  {LibertinusSerif-Regular 10.9}11
+  == page 12  595 x 842  lines 38  pictures 0  drawings 14
+  p12-l1  [box varies: font not embedded]  {Helvetica 12}0
+  p12-l2  [box varies: font not embedded]  {Helvetica 12}500
+  p12-l3  [box varies: font not embedded]  {Helvetica 12}1000
+  p12-l4  [box varies: font not embedded]  {Helvetica 12}1500
+  p12-l5  [box varies: font not embedded]  {Helvetica 12}1.8
+  p12-l6  [box varies: font not embedded]  {Helvetica 12}2.2
+  p12-l7  [box varies: font not embedded]  {Helvetica 12}2.6
+  p12-l8  [box varies: font not embedded]  {Helvetica 12}Index
+  p12-l9  [box varies: font not embedded]  {Helvetica 12}estim$trajectory
+  p12-l10  [77 327 517 340]  {LibertinusSerif-Regular 10.9}We end up the discussion on the Gaussian mean example by a toy experiment: we replicate{LibertinusMath-Regular 10.9} 𝑁 = 200
+  p12-l11  [78 341 517 353]  {LibertinusSerif-Regular 10.9}times the simulation of{LibertinusMath-Regular 10.9} 𝑛 = 100{LibertinusSerif-Regular 10.9} i.i.d. random variables{LibertinusMath-Regular 10.9} 𝒩 (−2, 1){LibertinusSerif-Regular 10.9} and compare the maximum likelihood
+  p12-l12  [78 354 517 367]  {LibertinusSerif-Regular 10.9}estimator (MLE), equal to the empirical mean, the median, and the MMD estimator with a Gaussian
+  p12-l13  [78 368 519 380]  {LibertinusSerif-Regular 10.9}and with a Laplace kernel, using in both cases the median heuristic for the bandwidth parameter.
+  p12-l14  [77 381 517 394]  {LibertinusSerif-Regular 10.9}We report the Mean Absolute Error over all the simulations (MAE) as well as the standard deviation
+  p12-l15  [78 395 208 407]  {LibertinusSerif-Regular 10.9}of the Absolute Error (sdAE).
+  p12-l16  [78 415 115 428]  {LMMono10-Regular 10}N = 200
+  p12-l17  [78 428 115 442]  {LMMono10-Regular 10}n = 100
+  p12-l18  [78 442 131 455]  {LMMono10-Regular 10}theta = -2
+  p12-l19  [78 455 236 469]  {LMMono10-Regular 10}err = matrix(data=0,nr=N,nc=4)
+  p12-l20  [78 469 152 482]  {LMMono10-Regular 10}for (i in 1:N)
+  p12-l21  [78 483 83 496]  {LMMono10-Regular 10}{
+  p12-l22  [99 496 204 509]  {LMMono10-Regular 10}X = rnorm(n,theta,1)
+  p12-l23  [99 510 194 523]  {LMMono10-Regular 10}thetamle = mean(X)
+  p12-l24  [99 523 204 537]  {LMMono10-Regular 10}thetamed = median(X)
+  p12-l25  [99 537 341 550]  {LMMono10-Regular 10}estim = mmd_est(X,model="Gaussian.loc",par2=1)
+  p12-l26  [99 550 241 564]  {LMMono10-Regular 10}thetanew1 = estim$estimator
+  p12-l27  [99 564 431 577]  {LMMono10-Regular 10}estim = mmd_est(X,model="Gaussian.loc",par2=1,kernel="Laplace")
+  p12-l28  [99 577 241 591]  {LMMono10-Regular 10}thetanew2 = estim$estimator
+  p12-l29  [99 591 420 604]  {LMMono10-Regular 10}err[i,] = abs(theta-c(thetamle,thetanew1,thetanew2,thetamed))
+  p12-l30  [78 605 83 618]  {LMMono10-Regular 10}}
+  p12-l31  [78 618 231 631]  {LMMono10-Regular 10}results = matrix(0,nr=2,nc=4)
+  p12-l32  [78 632 225 645]  {LMMono10-Regular 10}results[1,] = colSums(err)/N
+  p12-l33  [78 645 294 659]  {LMMono10-Regular 10}for (i in 1:4) results[2,i] = sd(err[,i])
+  p12-l34  [78 659 521 672]  {LMMono10-Regular 10}colnames(results) = c('MLE','MMD (Gaussian kernel)','MMD (Laplace kernel)','Median')
+  p12-l35  [78 672 262 686]  {LMMono10-Regular 10}rownames(results) = c('MAE','sdAE')
+  p12-l36  [78 686 210 699]  {LMMono10-Regular 10}final = as.table(results)
+  p12-l37  [78 699 494 713]  {LMMono10-Regular 10}knitr::kable(final,caption="Estimation of the mean in the uncontaminated case")
+  p12-l38  [293 765 303 778]  {LibertinusSerif-Regular 10.9}12
+  p12-d1  [148 -241 433 321]  drawing
+  p12-d2  [147 242 433 244]  drawing
+  p12-d3  [147 242 149 251]  drawing
+  p12-d4  [242 242 244 251]  drawing
+  p12-d5  [337 242 338 251]  drawing
+  p12-d6  [431 242 433 251]  drawing
+  p12-d7  [136 133 138 229]  drawing
+  p12-d8  [129 227 138 229]  drawing
+  p12-d9  [129 209 138 210]  drawing
+  p12-d10  [129 190 138 191]  drawing
+  p12-d11  [129 171 138 172]  drawing
+  p12-d12  [129 152 138 153]  drawing
+  p12-d13  [129 133 138 135]  drawing
+  p12-d14  [136 123 444 244]  drawing
+  == page 13  595 x 842  lines 65  pictures 0  drawings 6
+  p13-l1  [164 64 431 77]  {LibertinusSerif-Regular 10.9}Table 1: Estimation of the mean in the uncontaminated case
+  p13-l2  [155 92 176 104]  {LibertinusSerif-Regular 10.9}MLE
+  p13-l3  [209 92 316 104]  {LibertinusSerif-Regular 10.9}MMD (Gaussian kernel)
+  p13-l4  [349 92 448 104]  {LibertinusSerif-Regular 10.9}MMD (Laplace kernel)
+  p13-l5  [484 92 517 104]  {LibertinusSerif-Regular 10.9}Median
+  p13-l6  [78 111 101 123]  {LibertinusSerif-Regular 10.9}MAE
+  p13-l7  [133 111 176 123]  {LibertinusSerif-Regular 10.9}0.0780971
+  p13-l8  [272 111 315 123]  {LibertinusSerif-Regular 10.9}0.0905728
+  p13-l9  [405 111 448 123]  {LibertinusSerif-Regular 10.9}0.0878320
+  p13-l10  [474 111 517 123]  {LibertinusSerif-Regular 10.9}0.1038774
+  p13-l11  [78 124 101 137]  {LibertinusSerif-Regular 10.9}sdAE
+  p13-l12  [133 124 176 137]  {LibertinusSerif-Regular 10.9}0.0578317
+  p13-l13  [272 124 315 137]  {LibertinusSerif-Regular 10.9}0.0658958
+  p13-l14  [405 124 448 137]  {LibertinusSerif-Regular 10.9}0.0640874
+  p13-l15  [474 124 517 137]  {LibertinusSerif-Regular 10.9}0.0761439
+  p13-l16  [78 163 517 178]  {LibertinusSerif-Regular 10.9}In a second time, we repeat the same experiment with contamination: two of the{LibertinusMath-Regular 10.9} 𝑋{LibertinusMath-Regular 8.7}𝑖{LibertinusSerif-Regular 10.9}’s are sampled
+  p13-l17  [78 177 277 189]  {LibertinusSerif-Regular 10.9}from a standard Cauchy distribution instead.
+  p13-l18  [78 197 115 210]  {LMMono10-Regular 10}N = 200
+  p13-l19  [78 210 115 224]  {LMMono10-Regular 10}n = 100
+  p13-l20  [78 224 131 237]  {LMMono10-Regular 10}theta = -2
+  p13-l21  [78 238 236 251]  {LMMono10-Regular 10}err = matrix(data=0,nr=N,nc=4)
+  p13-l22  [78 251 152 264]  {LMMono10-Regular 10}for (i in 1:N)
+  p13-l23  [78 265 83 278]  {LMMono10-Regular 10}{
+  p13-l24  [99 278 189 292]  {LMMono10-Regular 10}cont = rcauchy(2)
+  p13-l25  [99 292 257 305]  {LMMono10-Regular 10}X = c(rnorm(n-2,theta,1),cont)
+  p13-l26  [99 305 194 319]  {LMMono10-Regular 10}thetamle = mean(X)
+  p13-l27  [99 319 204 332]  {LMMono10-Regular 10}thetamed = median(X)
+  p13-l28  [99 332 341 346]  {LMMono10-Regular 10}estim = mmd_est(X,model="Gaussian.loc",par2=1)
+  p13-l29  [99 346 241 359]  {LMMono10-Regular 10}thetanew1 = estim$estimator
+  p13-l30  [99 359 431 373]  {LMMono10-Regular 10}estim = mmd_est(X,model="Gaussian.loc",par2=1,kernel="Laplace")
+  p13-l31  [99 373 241 386]  {LMMono10-Regular 10}thetanew2 = estim$estimator
+  p13-l32  [99 387 420 400]  {LMMono10-Regular 10}err[i,] = abs(theta-c(thetamle,thetanew1,thetanew2,thetamed))
+  p13-l33  [78 400 83 413]  {LMMono10-Regular 10}}
+  p13-l34  [78 414 231 427]  {LMMono10-Regular 10}results = matrix(0,nr=2,nc=4)
+  p13-l35  [78 427 225 441]  {LMMono10-Regular 10}results[1,] = colSums(err)/N
+  p13-l36  [78 441 294 454]  {LMMono10-Regular 10}for (i in 1:4) results[2,i] = sd(err[,i])
+  p13-l37  [78 454 521 468]  {LMMono10-Regular 10}colnames(results) = c('MLE','MMD (Gaussian kernel)','MMD (Laplace kernel)','Median')
+  p13-l38  [78 468 262 481]  {LMMono10-Regular 10}rownames(results) = c('MAE','sdAE')
+  p13-l39  [78 481 210 495]  {LMMono10-Regular 10}final = as.table(results)
+  p13-l40  [78 495 484 508]  {LMMono10-Regular 10}knitr::kable(final,caption="Estimation of the mean in the contaminated case")
+  p13-l41  [170 519 425 531]  {LibertinusSerif-Regular 10.9}Table 2: Estimation of the mean in the contaminated case
+  p13-l42  [155 546 176 559]  {LibertinusSerif-Regular 10.9}MLE
+  p13-l43  [209 546 316 559]  {LibertinusSerif-Regular 10.9}MMD (Gaussian kernel)
+  p13-l44  [349 546 448 559]  {LibertinusSerif-Regular 10.9}MMD (Laplace kernel)
+  p13-l45  [484 546 517 559]  {LibertinusSerif-Regular 10.9}Median
+  p13-l46  [78 565 101 578]  {LibertinusSerif-Regular 10.9}MAE
+  p13-l47  [133 565 176 578]  {LibertinusSerif-Regular 10.9}0.1411296
+  p13-l48  [272 565 315 578]  {LibertinusSerif-Regular 10.9}0.0964510
+  p13-l49  [405 565 448 578]  {LibertinusSerif-Regular 10.9}0.0941981
+  p13-l50  [474 565 517 578]  {LibertinusSerif-Regular 10.9}0.1061498
+  p13-l51  [78 579 101 591]  {LibertinusSerif-Regular 10.9}sdAE
+  p13-l52  [133 579 176 591]  {LibertinusSerif-Regular 10.9}0.2853344
+  p13-l53  [272 579 315 591]  {LibertinusSerif-Regular 10.9}0.0734671
+  p13-l54  [405 579 448 591]  {LibertinusSerif-Regular 10.9}0.0708889
+  p13-l55  [474 579 517 591]  {LibertinusSerif-Regular 10.9}0.0772327
+  p13-l56  [78 618 517 631]  {LibertinusSerif-Regular 10.9}The results are as expected: under no contamination, the MLE is known to be efficient and is therefore
+  p13-l57  [78 632 517 644]  {LibertinusSerif-Regular 10.9}the best estimator. On the other hand, the MLE (i.e. the empirical mean) is known to be very sensitive
+  p13-l58  [78 645 517 658]  {LibertinusSerif-Regular 10.9}to outliers. In contrast, the MMD estimators and the median are robust estimators of{LibertinusMath-Regular 10.9} 𝜃{LibertinusSerif-Regular 10.9}. We refer the
+  p13-l59  [78 659 517 671]  {LibertinusSerif-Regular 10.9}reader to (Briol et al. 2019; Chérief-Abdellatif and Alquier 2022) for more discussions and experiments
+  p13-l60  [78 672 237 685]  {LibertinusSerif-Regular 10.9}on the robustness MMD estimators.
+  p13-l61  [78 693 519 705]  {LibertinusSerif-Regular 10.9}Note that while the median is a natural robust alternative to the MLE in the Gaussian mean model,
+  p13-l62  [78 706 517 719]  {LibertinusSerif-Regular 10.9}such an alternative is not always available. Consider for example the estimation of the standard
+  p13-l63  [78 718 517 732]  {LibertinusSerif-Regular 10.9}deviation of a Gaussian, with known zero mean:{LibertinusMath-Regular 10.9} 𝒩 (0, 𝜃{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9}. We cannot use (directly) a median in
+  p13-l64  [78 733 517 746]  {LibertinusSerif-Regular 10.9}this case, while the MMD estimators are available. We repeat similar experiments as above in this
+  p13-l65  [293 765 303 778]  {LibertinusSerif-Regular 10.9}13
+  p13-d1  [77 88 518 89]  drawing
+  p13-d2  [77 107 518 108]  drawing
+  p13-d3  [77 140 518 141]  drawing
+  p13-d4  [77 542 518 544]  drawing
+  p13-d5  [77 562 518 563]  drawing
+  p13-d6  [77 594 518 596]  drawing
+  == page 14  595 x 842  lines 55  pictures 0  drawings 3
+  p14-l1  [78 66 517 78]  {LibertinusSerif-Regular 10.9}model. We let{LibertinusMath-Regular 10.9} 𝑁{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝑛{LibertinusSerif-Regular 10.9} be as above and sample the uncontaminated observations from the{LibertinusMath-Regular 10.9} 𝒩 (0, 1)
+  p14-l2  [78 79 517 92]  {LibertinusSerif-Regular 10.9}distributions. We them compare the MLE to the MMD with Gaussian and Laplace kernel both in the
+  p14-l3  [78 93 517 105]  {LibertinusSerif-Regular 10.9}uncontaminated case and under Cauchy contamination for two observations. The conclusions are
+  p14-l4  [78 106 424 119]  {LibertinusSerif-Regular 10.9}completely similar to the ones obtained in the Gaussian location experiments.
+  p14-l5  [78 126 115 140]  {LMMono10-Regular 10}N = 200
+  p14-l6  [78 140 115 153]  {LMMono10-Regular 10}n = 100
+  p14-l7  [78 153 115 167]  {LMMono10-Regular 10}theta=1
+  p14-l8  [78 167 236 180]  {LMMono10-Regular 10}err = matrix(data=0,nr=N,nc=3)
+  p14-l9  [78 181 152 194]  {LMMono10-Regular 10}for (i in 1:N)
+  p14-l10  [78 194 83 207]  {LMMono10-Regular 10}{
+  p14-l11  [99 208 204 221]  {LMMono10-Regular 10}X = rnorm(n,0,theta)
+  p14-l12  [99 221 236 235]  {LMMono10-Regular 10}thetamle = sqrt(mean(X^2))
+  p14-l13  [99 235 352 248]  {LMMono10-Regular 10}estim = mmd_est(X,model="Gaussian.scale",par1=0)
+  p14-l14  [99 248 241 262]  {LMMono10-Regular 10}thetanew1 = estim$estimator
+  p14-l15  [99 262 442 275]  {LMMono10-Regular 10}estim = mmd_est(X,model="Gaussian.scale",par1=0,kernel="Laplace")
+  p14-l16  [99 275 241 289]  {LMMono10-Regular 10}thetanew2 = estim$estimator
+  p14-l17  [99 289 373 302]  {LMMono10-Regular 10}err[i,] = abs(theta-c(thetamle,thetanew1,thetanew2))
+  p14-l18  [78 303 83 316]  {LMMono10-Regular 10}}
+  p14-l19  [78 316 231 329]  {LMMono10-Regular 10}results = matrix(0,nr=2,nc=3)
+  p14-l20  [78 330 225 343]  {LMMono10-Regular 10}results[1,] = colSums(err)/N
+  p14-l21  [78 343 294 357]  {LMMono10-Regular 10}for (i in 1:3) results[2,i] = sd(err[,i])
+  p14-l22  [78 357 473 370]  {LMMono10-Regular 10}colnames(results) = c('MLE','MMD (Gaussian kernel)','MMD (Laplace kernel)')
+  p14-l23  [78 370 262 384]  {LMMono10-Regular 10}rownames(results) = c('MAE','sdAE')
+  p14-l24  [78 384 210 397]  {LMMono10-Regular 10}final = as.table(results)
+  p14-l25  [78 397 568 411]  {LMMono10-Regular 10}knitr::kable(final,caption="Estimation of the standard-deviation in the uncontaminated case")
+  p14-l26  [134 422 461 435]  {LibertinusSerif-Regular 10.9}Table 3: Estimation of the standard-deviation in the uncontaminated case
+  p14-l27  [201 450 222 462]  {LibertinusSerif-Regular 10.9}MLE
+  p14-l28  [234 450 340 462]  {LibertinusSerif-Regular 10.9}MMD (Gaussian kernel)
+  p14-l29  [352 450 452 462]  {LibertinusSerif-Regular 10.9}MMD (Laplace kernel)
+  p14-l30  [143 469 166 481]  {LibertinusSerif-Regular 10.9}MAE
+  p14-l31  [179 469 222 481]  {LibertinusSerif-Regular 10.9}0.0530777
+  p14-l32  [297 469 340 481]  {LibertinusSerif-Regular 10.9}0.0649238
+  p14-l33  [409 469 452 481]  {LibertinusSerif-Regular 10.9}0.0636323
+  p14-l34  [143 482 167 495]  {LibertinusSerif-Regular 10.9}sdAE
+  p14-l35  [179 482 222 495]  {LibertinusSerif-Regular 10.9}0.0390381
+  p14-l36  [297 482 340 495]  {LibertinusSerif-Regular 10.9}0.0507710
+  p14-l37  [409 482 452 495]  {LibertinusSerif-Regular 10.9}0.0497721
+  p14-l38  [78 514 115 528]  {LMMono10-Regular 10}N = 200
+  p14-l39  [78 528 115 541]  {LMMono10-Regular 10}n = 100
+  p14-l40  [78 541 115 555]  {LMMono10-Regular 10}theta=1
+  p14-l41  [78 555 236 568]  {LMMono10-Regular 10}err = matrix(data=0,nr=N,nc=3)
+  p14-l42  [78 569 152 582]  {LMMono10-Regular 10}for (i in 1:N)
+  p14-l43  [78 582 83 595]  {LMMono10-Regular 10}{
+  p14-l44  [99 596 189 609]  {LMMono10-Regular 10}cont = rcauchy(2)
+  p14-l45  [99 609 257 623]  {LMMono10-Regular 10}X = c(rnorm(n-2,0,theta),cont)
+  p14-l46  [99 623 236 636]  {LMMono10-Regular 10}thetamle = sqrt(mean(X^2))
+  p14-l47  [99 636 352 650]  {LMMono10-Regular 10}estim = mmd_est(X,model="Gaussian.scale",par1=0)
+  p14-l48  [99 650 241 663]  {LMMono10-Regular 10}thetanew1 = estim$estimator
+  p14-l49  [99 663 442 677]  {LMMono10-Regular 10}estim = mmd_est(X,model="Gaussian.scale",par1=0,kernel="Laplace")
+  p14-l50  [99 677 241 690]  {LMMono10-Regular 10}thetanew2 = estim$estimator
+  p14-l51  [99 690 373 704]  {LMMono10-Regular 10}err[i,] = abs(theta-c(thetamle,thetanew1,thetanew2))
+  p14-l52  [78 704 83 717]  {LMMono10-Regular 10}}
+  p14-l53  [78 718 231 731]  {LMMono10-Regular 10}results = matrix(0,nr=2,nc=3)
+  p14-l54  [78 731 225 744]  {LMMono10-Regular 10}results[1,] = colSums(err)/N
+  p14-l55  [293 765 303 778]  {LibertinusSerif-Regular 10.9}14
+  p14-d1  [142 446 453 448]  drawing
+  p14-d2  [143 465 453 466]  drawing
+  p14-d3  [142 498 453 499]  drawing
+  == page 15  595 x 842  lines 42  pictures 0  drawings 32
+  p15-l1  [78 65 294 79]  {LMMono10-Regular 10}for (i in 1:3) results[2,i] = sd(err[,i])
+  p15-l2  [78 79 473 92]  {LMMono10-Regular 10}colnames(results) = c('MLE','MMD (Gaussian kernel)','MMD (Laplace kernel)')
+  p15-l3  [78 92 262 106]  {LMMono10-Regular 10}rownames(results) = c('MAE','sdAE')
+  p15-l4  [78 106 210 119]  {LMMono10-Regular 10}final = as.table(results)
+  p15-l5  [78 120 557 133]  {LMMono10-Regular 10}knitr::kable(final,caption="Estimation of the standard-deviation in the contaminated case")
+  p15-l6  [140 145 455 157]  {LibertinusSerif-Regular 10.9}Table 4: Estimation of the standard-deviation in the contaminated case
+  p15-l7  [201 172 222 185]  {LibertinusSerif-Regular 10.9}MLE
+  p15-l8  [234 172 340 185]  {LibertinusSerif-Regular 10.9}MMD (Gaussian kernel)
+  p15-l9  [352 172 452 185]  {LibertinusSerif-Regular 10.9}MMD (Laplace kernel)
+  p15-l10  [143 191 166 204]  {LibertinusSerif-Regular 10.9}MAE
+  p15-l11  [179 191 222 204]  {LibertinusSerif-Regular 10.9}0.4608255
+  p15-l12  [297 191 340 204]  {LibertinusSerif-Regular 10.9}0.0678643
+  p15-l13  [409 191 452 204]  {LibertinusSerif-Regular 10.9}0.0668497
+  p15-l14  [143 205 167 217]  {LibertinusSerif-Regular 10.9}sdAE
+  p15-l15  [179 205 222 217]  {LibertinusSerif-Regular 10.9}1.7910074
+  p15-l16  [297 205 340 217]  {LibertinusSerif-Regular 10.9}0.0503154
+  p15-l17  [409 205 452 217]  {LibertinusSerif-Regular 10.9}0.0495938
+  p15-l18  [78 243 237 257]  {LibertinusSerif-Bold 12 b}4.2 Robust linear regression
+  p15-l19  [78 265 100 277]  {LibertinusSerif-Bold 10.9 b}4.2.1
+  p15-l20  [111 265 203 277]  {LibertinusSerif-Bold 10.9 b}Dataset and model
+  p15-l21  [78 285 517 298]  {LibertinusSerif-Regular 10.9}To illustrate the use of the{LMMono10-Regular 10} regMMD{LibertinusSerif-Regular 10.9} package to perform robust linear regression we use the{LMMono10-Regular 10} R{LibertinusSerif-Regular 10.9} built-in
+  p15-l22  [78 298 518 312]  {LibertinusSerif-Regular 10.9}dataset{LMMono10-Regular 10} airquality{LibertinusSerif-Regular 10.9}. The dataset contains daily measurements of four variables related to air quality
+  p15-l23  [78 312 517 325]  {LibertinusSerif-Regular 10.9}in New York, namely the ozone concentration (variable{LMMono10-Regular 10} Ozone{LibertinusSerif-Regular 10.9}), the temperature (variable{LMMono10-Regular 10} Temp{LibertinusSerif-Regular 10.9}), the
+  p15-l24  [78 326 518 339]  {LibertinusSerif-Regular 10.9}wind speed (variable{LMMono10-Regular 10} Wind{LibertinusSerif-Regular 10.9}) and the solar radiation (variable{LMMono10-Regular 10} Solar.R{LibertinusSerif-Regular 10.9}). Observations are reported for
+  p15-l25  [78 340 517 352]  {LibertinusSerif-Regular 10.9}the period ranging from the 1st of May 1973 to the 30th of September 1973, resulting in a total of 153
+  p15-l26  [78 353 517 365]  {LibertinusSerif-Regular 10.9}observations. The dataset contains 42 observations with missing values, which we remove from the
+  p15-l27  [78 367 112 379]  {LibertinusSerif-Regular 10.9}sample.
+  p15-l28  [78 386 236 400]  {LMMono10-Regular 10}air.data = na.omit(airquality)
+  p15-l29  [78 400 236 413]  {LMMono10-Regular 10}hist(air.data$Ozone,breaks=20)
+  p15-l30  [box varies: font not embedded]  {Helvetica-Bold 14 b}Histogram of air.data$Ozone
+  p15-l31  [box varies: font not embedded]  {Helvetica 12}air.data$Ozone
+  p15-l32  [box varies: font not embedded]  {Helvetica 12}Frequency
+  p15-l33  [box varies: font not embedded]  {Helvetica 12}0
+  p15-l34  [box varies: font not embedded]  {Helvetica 12}50
+  p15-l35  [box varies: font not embedded]  {Helvetica 12}100
+  p15-l36  [box varies: font not embedded]  {Helvetica 12}150
+  p15-l37  [box varies: font not embedded]  {Helvetica 12}0
+  p15-l38  [box varies: font not embedded]  {Helvetica 12}5 10
+  p15-l39  [box varies: font not embedded]  {Helvetica 12}20
+  p15-l40  [77 682 330 695]  {LibertinusSerif-Regular 10.9}We report the histogram of the log of the variable{LMMono10-Regular 10} Ozone{LibertinusSerif-Regular 10.9}:
+  p15-l41  [78 702 262 715]  {LMMono10-Regular 10}hist(log(air.data$Ozone),breaks=20)
+  p15-l42  [293 765 303 778]  {LibertinusSerif-Regular 10.9}15
+  p15-d1  [142 168 453 170]  drawing
+  p15-d2  [143 188 453 189]  drawing
+  p15-d3  [142 220 453 222]  drawing
+  p15-d4  [148 597 400 599]  drawing
+  p15-d5  [148 597 149 606]  drawing
+  p15-d6  [231 597 233 606]  drawing
+  p15-d7  [315 597 316 606]  drawing
+  p15-d8  [398 597 400 606]  drawing
+  p15-d9  [136 486 138 594]  drawing
+  p15-d10  [129 593 138 594]  drawing
+  p15-d11  [129 571 138 573]  drawing
+  p15-d12  [129 550 138 552]  drawing
+  p15-d13  [129 529 138 530]  drawing
+  p15-d14  [129 508 138 509]  drawing
+  p15-d15  [129 486 138 488]  drawing
+  p15-d16  [148 550 166 594]  drawing
+  p15-d17  [164 482 183 594]  drawing
+  p15-d18  [181 512 199 594]  drawing
+  p15-d19  [198 537 216 594]  drawing
+  p15-d20  [214 546 233 594]  drawing
+  p15-d21  [231 580 249 594]  drawing
+  p15-d22  [248 571 266 594]  drawing
+  p15-d23  [265 559 283 594]  drawing
+  p15-d24  [281 571 299 594]  drawing
+  p15-d25  [298 576 316 594]  drawing
+  p15-d26  [315 584 333 594]  drawing
+  p15-d27  [331 584 350 594]  drawing
+  p15-d28  [348 589 366 594]  drawing
+  p15-d29  [365 589 383 594]  drawing
+  p15-d30  [381 593 400 594]  drawing
+  p15-d31  [398 593 416 594]  drawing
+  p15-d32  [415 589 433 594]  drawing
+  == page 16  595 x 842  lines 41  pictures 0  drawings 41
+  p16-l1  [box varies: font not embedded]  {Helvetica-Bold 14 b}Histogram of log(air.data$Ozone)
+  p16-l2  [box varies: font not embedded]  {Helvetica 12}log(air.data$Ozone)
+  p16-l3  [box varies: font not embedded]  {Helvetica 12}Frequency
+  p16-l4  [box varies: font not embedded]  {Helvetica 12}0
+  p16-l5  [box varies: font not embedded]  {Helvetica 12}1
+  p16-l6  [box varies: font not embedded]  {Helvetica 12}2
+  p16-l7  [box varies: font not embedded]  {Helvetica 12}3
+  p16-l8  [box varies: font not embedded]  {Helvetica 12}4
+  p16-l9  [box varies: font not embedded]  {Helvetica 12}5
+  p16-l10  [box varies: font not embedded]  {Helvetica 12}0 2 4 6 8
+  p16-l11  [box varies: font not embedded]  {Helvetica 12}12
+  p16-l12  [78 327 517 340]  {LibertinusSerif-Regular 10.9}From this plot we observe that there is one isolated observation (i.e. outlier), for which the log of the
+  p16-l13  [78 340 205 354]  {LibertinusSerif-Regular 10.9}observed value of{LMMono10-Regular 10} Ozone{LibertinusSerif-Regular 10.9} is 0.
+  p16-l14  [78 361 517 374]  {LibertinusSerif-Regular 10.9}Our aim is to study the link between the level of ozone concentration and the other three variables
+  p16-l15  [78 375 373 387]  {LibertinusSerif-Regular 10.9}present in the dataset using the following linear regression model:
+  p16-l16  [166 396 429 413]  {LibertinusSerif-Regular 10.9}log{LibertinusMath-Regular 10.9}({LMMono10-Regular 10}Ozone{LibertinusMath-Regular 10.9}) = 𝛼 + 𝛽{LibertinusMath-Regular 8.7}1{LMMono10-Regular 10}Temp{LibertinusMath-Regular 10.9} + 𝛽{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}({LMMono10-Regular 10}Temp{LibertinusMath-Regular 10.9}){LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9} + 𝛽{LibertinusMath-Regular 8.7}3{LMMono10-Regular 10}Wind{LibertinusMath-Regular 10.9} + 𝛽{LibertinusMath-Regular 8.7}4{LibertinusMath-Regular 10.9}({LMMono10-Regular 10}Wind{LibertinusMath-Regular 10.9}){LibertinusMath-Regular 8.7}2
+  p16-l17  [236 413 379 429]  {LibertinusMath-Regular 10.9}+ 𝛽{LibertinusMath-Regular 8.7}5{LMMono10-Regular 10}Solar.R{LibertinusMath-Regular 10.9} + 𝛽{LibertinusMath-Regular 8.7}6{LibertinusMath-Regular 10.9}({LMMono10-Regular 10}Solar.R{LibertinusMath-Regular 10.9}){LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9} + 𝜖
+  p16-l18  [78 438 517 453]  {LibertinusSerif-Regular 10.9}where{LibertinusMath-Regular 10.9} 𝜖 ∼ 𝒩 (0, 𝜎{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9}. The noise variance{LibertinusMath-Regular 10.9} 𝜎{LibertinusMath-Regular 8.7}2{LibertinusSerif-Regular 10.9} is assumed to be unknown so that the model contains 8
+  p16-l19  [78 454 308 466]  {LibertinusSerif-Regular 10.9}parameters that need to be estimated from the data.
+  p16-l20  [78 482 100 495]  {LibertinusSerif-Bold 10.9 b}4.2.2
+  p16-l21  [111 482 195 495]  {LibertinusSerif-Bold 10.9 b}Data preparation
+  p16-l22  [77 503 517 516]  {LibertinusSerif-Regular 10.9}We prepare the vector{LMMono10-Regular 10} y{LibertinusSerif-Regular 10.9} containing the observations for the response variable as well as the design
+  p16-l23  [78 516 118 529]  {LibertinusSerif-Regular 10.9}matrix{LMMono10-Regular 10} X{LibertinusSerif-Regular 10.9}:
+  p16-l24  [78 536 189 550]  {LMMono10-Regular 10}y = log(air.data[,1])
+  p16-l25  [78 550 262 563]  {LMMono10-Regular 10}X = as.matrix(air.data[,-c(1,5,6)])
+  p16-l26  [78 564 589 577]  {LMMono10-Regular 10}X = cbind(poly(air.data[,2], degree=2),poly(air.data[,3], degree=2),poly(air.data[,4], degree=2))
+  p16-l27  [78 593 100 605]  {LibertinusSerif-Bold 10.9 b}4.2.3
+  p16-l28  [111 593 186 605]  {LibertinusSerif-Bold 10.9 b}OLS estimation
+  p16-l29  [77 613 517 626]  {LibertinusSerif-Regular 10.9}We first estimate the model with the ordinary least squares (OLS) approach, using bot the full dataset
+  p16-l30  [78 627 282 639]  {LibertinusSerif-Regular 10.9}and the one obtained by removing the outlier:
+  p16-l31  [78 647 173 660]  {LMMono10-Regular 10}ols.full = lm(y~X)
+  p16-l32  [78 660 157 674]  {LMMono10-Regular 10}ii = which(y<1)
+  p16-l33  [78 674 204 687]  {LMMono10-Regular 10}ols = lm(y[-ii]~X[-ii,])
+  p16-l34  [78 687 368 701]  {LMMono10-Regular 10}results = cbind(ols.full$coefficients,ols$coefficients)
+  p16-l35  [78 701 152 714]  {LMMono10-Regular 10}print(results)
+  p16-l36  [173 721 194 735]  {LMMono10-Regular 10}[,1]
+  p16-l37  [231 721 252 735]  {LMMono10-Regular 10}[,2]
+  p16-l38  [78 735 136 748]  {LMMono10-Regular 10}(Intercept)
+  p16-l39  [146 735 194 748]  {LMMono10-Regular 10}3.4159273
+  p16-l40  [204 735 252 748]  {LMMono10-Regular 10}3.4361465
+  p16-l41  [293 765 303 778]  {LibertinusSerif-Regular 10.9}16
+  p16-d1  [148 242 422 244]  drawing
+  p16-d2  [148 242 149 251]  drawing
+  p16-d3  [202 242 204 251]  drawing
+  p16-d4  [257 242 258 251]  drawing
+  p16-d5  [311 242 313 251]  drawing
+  p16-d6  [366 242 368 251]  drawing
+  p16-d7  [421 242 422 251]  drawing
+  p16-d8  [136 136 138 240]  drawing
+  p16-d9  [129 238 138 240]  drawing
+  p16-d10  [129 221 138 222]  drawing
+  p16-d11  [129 204 138 205]  drawing
+  p16-d12  [129 187 138 188]  drawing
+  p16-d13  [129 170 138 171]  drawing
+  p16-d14  [129 153 138 154]  drawing
+  p16-d15  [129 136 138 137]  drawing
+  p16-d16  [148 230 160 240]  drawing
+  p16-d17  [159 238 171 240]  drawing
+  p16-d18  [169 238 182 240]  drawing
+  p16-d19  [180 238 193 240]  drawing
+  p16-d20  [191 238 204 240]  drawing
+  p16-d21  [202 238 215 240]  drawing
+  p16-d22  [213 230 226 240]  drawing
+  p16-d23  [224 238 236 240]  drawing
+  p16-d24  [235 230 247 240]  drawing
+  p16-d25  [246 221 258 240]  drawing
+  p16-d26  [257 204 269 240]  drawing
+  p16-d27  [268 204 280 240]  drawing
+  p16-d28  [279 187 291 240]  drawing
+  p16-d29  [290 170 302 240]  drawing
+  p16-d30  [301 161 313 240]  drawing
+  p16-d31  [311 127 324 240]  drawing
+  p16-d32  [322 204 335 240]  drawing
+  p16-d33  [333 153 346 240]  drawing
+  p16-d34  [344 161 357 240]  drawing
+  p16-d35  [355 170 368 240]  drawing
+  p16-d36  [366 178 378 240]  drawing
+  p16-d37  [377 170 389 240]  drawing
+  p16-d38  [388 161 400 240]  drawing
+  p16-d39  [399 204 411 240]  drawing
+  p16-d40  [410 221 422 240]  drawing
+  p16-d41  [421 230 433 240]  drawing
+  == page 17  595 x 842  lines 71  pictures 0  drawings 0
+  p17-l1  [78 65 88 79]  {LMMono10-Regular 10}X1
+  p17-l2  [146 65 194 79]  {LMMono10-Regular 10}2.6074060
+  p17-l3  [204 65 252 79]  {LMMono10-Regular 10}2.2885974
+  p17-l4  [78 79 88 92]  {LMMono10-Regular 10}X2
+  p17-l5  [141 79 252 92]  {LMMono10-Regular 10}-1.2034322 -0.8487403
+  p17-l6  [78 92 88 106]  {LMMono10-Regular 10}X1
+  p17-l7  [141 92 252 106]  {LMMono10-Regular 10}-2.2633108 -2.5209875
+  p17-l8  [78 106 88 119]  {LMMono10-Regular 10}X2
+  p17-l9  [146 106 194 119]  {LMMono10-Regular 10}1.2894833
+  p17-l10  [204 106 252 119]  {LMMono10-Regular 10}1.1009511
+  p17-l11  [78 120 88 133]  {LMMono10-Regular 10}X1
+  p17-l12  [146 120 194 133]  {LMMono10-Regular 10}4.2120018
+  p17-l13  [204 120 252 133]  {LMMono10-Regular 10}3.9218225
+  p17-l14  [78 133 88 147]  {LMMono10-Regular 10}X2
+  p17-l15  [146 133 194 147]  {LMMono10-Regular 10}0.4501812
+  p17-l16  [204 133 252 147]  {LMMono10-Regular 10}0.8936152
+  p17-l17  [78 154 517 166]  {LibertinusSerif-Regular 10.9}As expected, the OLS estimates are sensitive to the presence of outliers in the data. In particular, we
+  p17-l18  [78 167 517 180]  {LibertinusSerif-Regular 10.9}observe that the unique outlier in the data has a non-negligible impact on the estimated regression
+  p17-l19  [78 179 305 194]  {LibertinusSerif-Regular 10.9}coefficient of the variables{LibertinusMath-Regular 10.9} ({LMMono10-Regular 10}Temp{LibertinusMath-Regular 10.9}){LibertinusMath-Regular 8.7}2{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} ({LMMono10-Regular 10}Solar.R{LibertinusMath-Regular 10.9}){LibertinusMath-Regular 8.7}2{LibertinusSerif-Regular 10.9}.
+  p17-l20  [78 210 100 222]  {LibertinusSerif-Bold 10.9 b}4.2.4
+  p17-l21  [111 210 317 222]  {LibertinusSerif-Bold 10.9 b}MMD estimation with the default settings
+  p17-l22  [78 228 517 245]  {LibertinusSerif-Regular 10.9}Using the default settings of the{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9} function, the computationally cheap estimator{LibertinusMath-Regular 10.9} ̃𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9} with a
+  p17-l23  [78 242 397 258]  {LibertinusSerif-Regular 10.9}Gaussian kernel{LibertinusMath-Regular 10.9} 𝑘{LibertinusMath-Regular 8.7}𝑌{LibertinusMath-Regular 10.9}(𝑦, 𝑦{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} is used, and the model is estimated as follows:
+  p17-l24  [78 264 204 277]  {LMMono10-Regular 10}mmd.tilde = mmd_reg(y,X)
+  p17-l25  [78 277 173 291]  {LMMono10-Regular 10}summary(mmd.tilde)
+  p17-l26  [78 298 378 311]  {LMMono10-Regular 10}======================== Summary ========================
+  p17-l27  [78 311 110 325]  {LMMono10-Regular 10}Model:
+  p17-l28  [189 311 262 325]  {LMMono10-Regular 10}linearGaussian
+  p17-l29  [78 325 131 338]  {LMMono10-Regular 10}Estimator:
+  p17-l30  [189 325 310 338]  {LMMono10-Regular 10}theta tilde (bdwth.x=0)
+  p17-l31  [78 338 378 352]  {LMMono10-Regular 10}---------------------------------------------------------
+  p17-l32  [88 352 152 365]  {LMMono10-Regular 10}Coefficients
+  p17-l33  [210 352 252 365]  {LMMono10-Regular 10}Estimate
+  p17-l34  [78 365 378 379]  {LMMono10-Regular 10}---------------------------------------------------------
+  p17-l35  [88 379 146 392]  {LMMono10-Regular 10}(Intercept)
+  p17-l36  [225 379 252 392]  {LMMono10-Regular 10}3.427
+  p17-l37  [88 392 99 406]  {LMMono10-Regular 10}X1
+  p17-l38  [220 392 252 406]  {LMMono10-Regular 10}2.3448
+  p17-l39  [88 406 99 419]  {LMMono10-Regular 10}X2
+  p17-l40  [215 406 252 419]  {LMMono10-Regular 10}-0.8132
+  p17-l41  [88 420 99 433]  {LMMono10-Regular 10}X3
+  p17-l42  [220 420 252 433]  {LMMono10-Regular 10}-2.329
+  p17-l43  [88 433 99 446]  {LMMono10-Regular 10}X4
+  p17-l44  [220 433 252 446]  {LMMono10-Regular 10}1.0565
+  p17-l45  [88 447 99 460]  {LMMono10-Regular 10}X5
+  p17-l46  [220 447 252 460]  {LMMono10-Regular 10}4.1788
+  p17-l47  [88 460 99 474]  {LMMono10-Regular 10}X6
+  p17-l48  [220 460 252 474]  {LMMono10-Regular 10}0.8369
+  p17-l49  [78 474 378 487]  {LMMono10-Regular 10}---------------------------------------------------------
+  p17-l50  [88 487 341 501]  {LMMono10-Regular 10}Std. dev. of Gaussian noise : 0.4484 (estimated)
+  p17-l51  [78 501 378 514]  {LMMono10-Regular 10}---------------------------------------------------------
+  p17-l52  [88 514 320 528]  {LMMono10-Regular 10}Kernel for y: Gaussian with bandwidth 0.5821
+  p17-l53  [78 528 378 541]  {LMMono10-Regular 10}=========================================================
+  p17-l54  [78 549 517 561]  {LibertinusSerif-Regular 10.9}As expected from the robustness properties of MMD based estimators, we observe that the estimated
+  p17-l55  [78 562 517 575]  {LibertinusSerif-Regular 10.9}values of the regression coefficients are similar to those obtained by OLS on the dataset without the
+  p17-l56  [78 575 517 590]  {LibertinusSerif-Regular 10.9}outlier. The{LMMono10-Regular 10} summary{LibertinusSerif-Regular 10.9} command also returns the value of the bandwidth parameter{LibertinusMath-Regular 10.9} 𝛾{LibertinusMath-Regular 8.7}𝑌{LibertinusSerif-Regular 10.9} obtained with
+  p17-l57  [78 589 328 602]  {LibertinusSerif-Regular 10.9}the median heuristic and used to compute the estimator.
+  p17-l58  [78 607 518 624]  {LibertinusSerif-Regular 10.9}To estimate the model using the alternative estimator{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9} we need to choose a non-zero value for
+  p17-l59  [78 623 403 636]  {LMMono10-Regular 10}bdwth.x{LibertinusSerif-Regular 10.9}. Using the default setting, this estimator is computed as follows:
+  p17-l60  [78 643 273 657]  {LMMono10-Regular 10}mmd.hat = mmd_reg(y,X,bdwth.x="auto")
+  p17-l61  [78 657 162 670]  {LMMono10-Regular 10}summary(mmd.hat)
+  p17-l62  [78 677 378 690]  {LMMono10-Regular 10}======================== Summary ========================
+  p17-l63  [78 691 110 704]  {LMMono10-Regular 10}Model:
+  p17-l64  [189 691 262 704]  {LMMono10-Regular 10}linearGaussian
+  p17-l65  [78 704 131 717]  {LMMono10-Regular 10}Estimator:
+  p17-l66  [189 704 236 717]  {LMMono10-Regular 10}theta hat
+  p17-l67  [247 704 305 717]  {LMMono10-Regular 10}(bdwth.x>0)
+  p17-l68  [78 718 378 731]  {LMMono10-Regular 10}---------------------------------------------------------
+  p17-l69  [88 731 152 745]  {LMMono10-Regular 10}Coefficients
+  p17-l70  [210 731 252 745]  {LMMono10-Regular 10}Estimate
+  p17-l71  [293 765 303 778]  {LibertinusSerif-Regular 10.9}17
+  == page 18  595 x 842  lines 64  pictures 0  drawings 0
+  p18-l1  [78 65 378 79]  {LMMono10-Regular 10}---------------------------------------------------------
+  p18-l2  [88 79 146 92]  {LMMono10-Regular 10}(Intercept)
+  p18-l3  [220 79 252 92]  {LMMono10-Regular 10}3.4269
+  p18-l4  [88 92 99 106]  {LMMono10-Regular 10}X1
+  p18-l5  [220 92 252 106]  {LMMono10-Regular 10}2.3444
+  p18-l6  [88 106 99 119]  {LMMono10-Regular 10}X2
+  p18-l7  [215 106 252 119]  {LMMono10-Regular 10}-0.8131
+  p18-l8  [88 120 99 133]  {LMMono10-Regular 10}X3
+  p18-l9  [215 120 252 133]  {LMMono10-Regular 10}-2.3297
+  p18-l10  [88 133 99 147]  {LMMono10-Regular 10}X4
+  p18-l11  [225 133 252 147]  {LMMono10-Regular 10}1.056
+  p18-l12  [88 147 99 160]  {LMMono10-Regular 10}X5
+  p18-l13  [220 147 252 160]  {LMMono10-Regular 10}4.1786
+  p18-l14  [88 160 99 174]  {LMMono10-Regular 10}X6
+  p18-l15  [220 160 252 174]  {LMMono10-Regular 10}0.8374
+  p18-l16  [78 174 378 187]  {LMMono10-Regular 10}---------------------------------------------------------
+  p18-l17  [88 187 341 201]  {LMMono10-Regular 10}Std. dev. of Gaussian noise : 0.4482 (estimated)
+  p18-l18  [78 201 378 214]  {LMMono10-Regular 10}---------------------------------------------------------
+  p18-l19  [88 214 320 228]  {LMMono10-Regular 10}Kernel for y: Gaussian with bandwidth 0.5821
+  p18-l20  [88 228 315 241]  {LMMono10-Regular 10}Kernel for x: Laplace with bandwidth 0.0215
+  p18-l21  [78 242 378 255]  {LMMono10-Regular 10}=========================================================
+  p18-l22  [77 262 517 275]  {LibertinusSerif-Regular 10.9}We remark that the value for{LMMono10-Regular 10} bdwth.x{LibertinusSerif-Regular 10.9} selected by the default setting is very small, and thus the two
+  p18-l23  [78 276 404 288]  {LibertinusSerif-Regular 10.9}MMD estimators provide very similar estimates of the model parameters.
+  p18-l24  [78 305 100 317]  {LibertinusSerif-Bold 10.9 b}4.2.5
+  p18-l25  [111 305 278 317]  {LibertinusSerif-Bold 10.9 b}Tuning the fit in MMD estimation
+  p18-l26  [78 322 517 339]  {LibertinusSerif-Regular 10.9}Above, the estimator{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9} was computed using a Laplace kernel for{LibertinusMath-Regular 10.9}𝑘{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 10.9}(𝑥, 𝑥{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} and a Gaussian kernel
+  p18-l27  [78 337 518 353]  {LibertinusMath-Regular 10.9}𝑘{LibertinusMath-Regular 8.7}𝑌{LibertinusMath-Regular 10.9}(𝑦, 𝑦{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9}, and using a data driven approach to select their bandwidth parameters{LibertinusMath-Regular 10.9} 𝛾{LibertinusMath-Regular 8.7}𝑋{LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝛾{LibertinusMath-Regular 8.7}𝑌{LibertinusSerif-Regular 10.9}. If, for
+  p18-l28  [78 350 517 366]  {LibertinusSerif-Regular 10.9}instance, we want to use a Cauchy kernel for{LibertinusMath-Regular 10.9} 𝑘{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 10.9}(𝑥, 𝑥{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} with bandwidth parameter{LibertinusMath-Regular 10.9} 𝛾{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 10.9} = 0.2{LibertinusSerif-Regular 10.9} and a
+  p18-l29  [78 364 483 380]  {LibertinusSerif-Regular 10.9}Laplace kernel for{LibertinusMath-Regular 10.9} 𝑘{LibertinusMath-Regular 8.7}𝑌{LibertinusMath-Regular 10.9}(𝑦, 𝑦{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} with bandwidth parameter{LibertinusMath-Regular 10.9} 𝛾{LibertinusMath-Regular 8.7}𝑌{LibertinusMath-Regular 10.9} = 0.5{LibertinusSerif-Regular 10.9}, we can proceed as follows:
+  p18-l30  [78 386 515 399]  {LMMono10-Regular 10}mmd.hat = mmd_reg(y,X,bdwth.x=0.1,bdwth.y=0.5,kernel.x="Cauchy",kernel.y="Laplace")
+  p18-l31  [78 399 162 413]  {LMMono10-Regular 10}summary(mmd.hat)
+  p18-l32  [78 420 378 433]  {LMMono10-Regular 10}======================== Summary ========================
+  p18-l33  [78 433 110 446]  {LMMono10-Regular 10}Model:
+  p18-l34  [189 433 262 446]  {LMMono10-Regular 10}linearGaussian
+  p18-l35  [78 447 131 460]  {LMMono10-Regular 10}Estimator:
+  p18-l36  [189 447 236 460]  {LMMono10-Regular 10}theta hat
+  p18-l37  [247 447 305 460]  {LMMono10-Regular 10}(bdwth.x>0)
+  p18-l38  [78 460 378 474]  {LMMono10-Regular 10}---------------------------------------------------------
+  p18-l39  [88 474 152 487]  {LMMono10-Regular 10}Coefficients
+  p18-l40  [210 474 252 487]  {LMMono10-Regular 10}Estimate
+  p18-l41  [78 487 378 501]  {LMMono10-Regular 10}---------------------------------------------------------
+  p18-l42  [88 501 146 514]  {LMMono10-Regular 10}(Intercept)
+  p18-l43  [220 501 252 514]  {LMMono10-Regular 10}3.4106
+  p18-l44  [88 514 99 528]  {LMMono10-Regular 10}X1
+  p18-l45  [220 514 252 528]  {LMMono10-Regular 10}2.4541
+  p18-l46  [88 528 99 541]  {LMMono10-Regular 10}X2
+  p18-l47  [215 528 252 541]  {LMMono10-Regular 10}-0.8421
+  p18-l48  [88 542 99 555]  {LMMono10-Regular 10}X3
+  p18-l49  [215 542 252 555]  {LMMono10-Regular 10}-2.3274
+  p18-l50  [88 555 99 568]  {LMMono10-Regular 10}X4
+  p18-l51  [220 555 252 568]  {LMMono10-Regular 10}1.1086
+  p18-l52  [88 569 99 582]  {LMMono10-Regular 10}X5
+  p18-l53  [220 569 252 582]  {LMMono10-Regular 10}4.2962
+  p18-l54  [88 582 99 596]  {LMMono10-Regular 10}X6
+  p18-l55  [220 582 252 596]  {LMMono10-Regular 10}0.9091
+  p18-l56  [78 596 378 609]  {LMMono10-Regular 10}---------------------------------------------------------
+  p18-l57  [88 609 341 623]  {LMMono10-Regular 10}Std. dev. of Gaussian noise : 0.4483 (estimated)
+  p18-l58  [78 623 378 636]  {LMMono10-Regular 10}---------------------------------------------------------
+  p18-l59  [88 636 299 650]  {LMMono10-Regular 10}Kernel for y: Laplace with bandwidth 0.5
+  p18-l60  [88 650 294 663]  {LMMono10-Regular 10}Kernel for x: Cauchy with bandwidth 0.1
+  p18-l61  [78 663 378 677]  {LMMono10-Regular 10}=========================================================
+  p18-l62  [77 682 519 698]  {LibertinusSerif-Regular 10.9}We recall that different choices for the kernels{LibertinusMath-Regular 10.9} 𝑘{LibertinusMath-Regular 8.7}𝑌{LibertinusMath-Regular 10.9}(𝑦, 𝑦{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9} and{LibertinusMath-Regular 10.9} 𝑘{LibertinusMath-Regular 8.7}𝑋{LibertinusMath-Regular 10.9}(𝑥, 𝑥{LibertinusMath-Regular 8.7}′{LibertinusMath-Regular 10.9}){LibertinusSerif-Regular 10.9}lead to different MMD estimators,
+  p18-l63  [78 698 514 710]  {LibertinusSerif-Regular 10.9}which explains why the estimates obtained here are different from those obtained in Section 4.2.4.
+  p18-l64  [293 765 303 778]  {LibertinusSerif-Regular 10.9}18
+  == page 19  595 x 842  lines 53  pictures 0  drawings 0
+  p19-l1  [78 65 247 79]  {LibertinusSerif-Bold 12 b}4.3 Robust Poisson regression
+  p19-l2  [78 86 100 99]  {LibertinusSerif-Bold 10.9 b}4.3.1
+  p19-l3  [111 86 203 99]  {LibertinusSerif-Bold 10.9 b}Dataset and model
+  p19-l4  [78 107 517 119]  {LibertinusSerif-Regular 10.9}As a last example we consider the same dataset and task as in Section 4.2, but now assume the
+  p19-l5  [78 121 239 133]  {LibertinusSerif-Regular 10.9}following Poisson regression model:
+  p19-l6  [145 145 450 168]  {LMMono10-Regular 10}Ozone{LibertinusMath-Regular 10.9} ∼{LibertinusSerif-Regular 10.9} Poisson{LibertinusMath-Regular 10.9}({LibertinusSerif-Regular 10.9} exp{LibertinusMath-Regular 10.9} (𝛼 + 𝛽{LibertinusMath-Regular 8.7}1{LMMono10-Regular 10}Temp{LibertinusMath-Regular 10.9} + 𝛽{LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9}({LMMono10-Regular 10}Temp{LibertinusMath-Regular 10.9}){LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9} + 𝛽{LibertinusMath-Regular 8.7}3{LMMono10-Regular 10}Wind{LibertinusMath-Regular 10.9} + 𝛽{LibertinusMath-Regular 8.7}4{LibertinusMath-Regular 10.9}({LMMono10-Regular 10}Wind{LibertinusMath-Regular 10.9}){LibertinusMath-Regular 8.7}2
+  p19-l7  [257 173 397 196]  {LibertinusMath-Regular 10.9}+ 𝛽{LibertinusMath-Regular 8.7}5{LMMono10-Regular 10}Solar.R{LibertinusMath-Regular 10.9} + 𝛽{LibertinusMath-Regular 8.7}6{LibertinusMath-Regular 10.9}({LMMono10-Regular 10}Solar.R{LibertinusMath-Regular 10.9}){LibertinusMath-Regular 8.7}2{LibertinusMath-Regular 10.9})).
+  p19-l8  [78 206 517 220]  {LibertinusSerif-Regular 10.9}Noting that the response variable is now{LMMono10-Regular 10} Ozone{LibertinusSerif-Regular 10.9} and not its logarithm as in Section{LibertinusSerif-Bold 10.9 b} ??{LibertinusSerif-Regular 10.9}, we modify the
+  p19-l9  [78 220 171 233]  {LibertinusSerif-Regular 10.9}vector{LMMono10-Regular 10} y{LibertinusSerif-Regular 10.9} accordingly:
+  p19-l10  [78 240 162 253]  {LMMono10-Regular 10}y = air.data[,1]
+  p19-l11  [78 261 517 273]  {LibertinusSerif-Regular 10.9}In the histogram above we observe that there is one isolated observation (i.e.~outlier), for which the
+  p19-l12  [78 274 268 287]  {LibertinusSerif-Regular 10.9}observed value of{LMMono10-Regular 10} Ozone{LibertinusSerif-Regular 10.9} is larger than{LibertinusMath-Regular 10.9} 150{LibertinusSerif-Regular 10.9}.
+  p19-l13  [78 303 100 316]  {LibertinusSerif-Bold 10.9 b}4.3.2
+  p19-l14  [111 303 191 316]  {LibertinusSerif-Bold 10.9 b}GLM estimation
+  p19-l15  [77 324 517 336]  {LibertinusSerif-Regular 10.9}We start by estimating the model with the generalized least squares (GLS) approach, using both on
+  p19-l16  [78 337 351 350]  {LibertinusSerif-Regular 10.9}the full dataset and the one obtained by removing the outlier:
+  p19-l17  [78 357 257 370]  {LMMono10-Regular 10}glm.full = glm(y~X,family=poisson)
+  p19-l18  [78 371 168 384]  {LMMono10-Regular 10}ii = which(y>150)
+  p19-l19  [78 384 289 398]  {LMMono10-Regular 10}glm = glm(y[-ii]~X[-ii,],family=poisson)
+  p19-l20  [78 398 368 411]  {LMMono10-Regular 10}results = cbind(glm.full$coefficients,glm$coefficients)
+  p19-l21  [78 411 152 425]  {LMMono10-Regular 10}print(results)
+  p19-l22  [173 432 194 445]  {LMMono10-Regular 10}[,1]
+  p19-l23  [241 432 262 445]  {LMMono10-Regular 10}[,2]
+  p19-l24  [78 445 136 459]  {LMMono10-Regular 10}(Intercept)
+  p19-l25  [146 445 194 459]  {LMMono10-Regular 10}3.5168945
+  p19-l26  [204 445 262 459]  {LMMono10-Regular 10}3.506950377
+  p19-l27  [78 459 88 472]  {LMMono10-Regular 10}X1
+  p19-l28  [146 459 194 472]  {LMMono10-Regular 10}2.4621470
+  p19-l29  [204 459 262 472]  {LMMono10-Regular 10}2.332854309
+  p19-l30  [78 472 88 486]  {LMMono10-Regular 10}X2
+  p19-l31  [141 472 262 486]  {LMMono10-Regular 10}-0.8796456 -0.827578293
+  p19-l32  [78 486 88 499]  {LMMono10-Regular 10}X1
+  p19-l33  [141 486 262 499]  {LMMono10-Regular 10}-2.4753279 -2.167010600
+  p19-l34  [78 499 88 513]  {LMMono10-Regular 10}X2
+  p19-l35  [146 499 194 513]  {LMMono10-Regular 10}0.9498002
+  p19-l36  [204 499 262 513]  {LMMono10-Regular 10}0.559589428
+  p19-l37  [78 513 88 526]  {LMMono10-Regular 10}X1
+  p19-l38  [146 513 194 526]  {LMMono10-Regular 10}4.0664346
+  p19-l39  [204 513 262 526]  {LMMono10-Regular 10}4.289933463
+  p19-l40  [78 526 88 540]  {LMMono10-Regular 10}X2
+  p19-l41  [141 526 262 540]  {LMMono10-Regular 10}-0.3247376 -0.003300254
+  p19-l42  [78 547 517 560]  {LibertinusSerif-Regular 10.9}It is well-known that the GLM estimator is sensitive to outliers and, as a result, we observe that the
+  p19-l43  [78 561 517 573]  {LibertinusSerif-Regular 10.9}unique outlier present in the data has a non-negligible impact on the estimated regression coefficients
+  p19-l44  [78 574 136 587]  {LibertinusSerif-Regular 10.9}of the model.
+  p19-l45  [78 603 100 616]  {LibertinusSerif-Bold 10.9 b}4.3.3
+  p19-l46  [111 603 294 616]  {LibertinusSerif-Bold 10.9 b}MMD estimation with default setting
+  p19-l47  [77 621 517 638]  {LibertinusSerif-Regular 10.9}We first estimate the model parameter using the estimator{LibertinusMath-Regular 10.9} ̃𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9}. Using the default setting of{LMMono10-Regular 10} mmd_reg
+  p19-l48  [78 637 174 650]  {LibertinusSerif-Regular 10.9}this is done as follow:
+  p19-l49  [78 657 289 670]  {LMMono10-Regular 10}mmd.tilde = mmd_reg(y,X,model="poisson")
+  p19-l50  [78 677 473 691]  {LMMono10-Regular 10}Warning in mmd_reg(y, X, model = "poisson"): Warning: The maximum number of
+  p19-l51  [78 691 225 704]  {LMMono10-Regular 10}iterations has been reached.
+  p19-l52  [78 711 173 725]  {LMMono10-Regular 10}summary(mmd.tilde)
+  p19-l53  [293 765 303 778]  {LibertinusSerif-Regular 10.9}19
+  == page 20  595 x 842  lines 68  pictures 0  drawings 0
+  p20-l1  [78 65 378 79]  {LMMono10-Regular 10}======================== Summary ========================
+  p20-l2  [78 79 110 92]  {LMMono10-Regular 10}Model:
+  p20-l3  [189 79 225 92]  {LMMono10-Regular 10}poisson
+  p20-l4  [78 92 131 106]  {LMMono10-Regular 10}Estimator:
+  p20-l5  [189 92 310 106]  {LMMono10-Regular 10}theta tilde (bdwth.x=0)
+  p20-l6  [78 106 378 119]  {LMMono10-Regular 10}---------------------------------------------------------
+  p20-l7  [88 120 152 133]  {LMMono10-Regular 10}Coefficients
+  p20-l8  [210 120 252 133]  {LMMono10-Regular 10}Estimate
+  p20-l9  [78 133 378 147]  {LMMono10-Regular 10}---------------------------------------------------------
+  p20-l10  [88 147 146 160]  {LMMono10-Regular 10}(Intercept)
+  p20-l11  [220 147 252 160]  {LMMono10-Regular 10}3.3754
+  p20-l12  [88 160 99 174]  {LMMono10-Regular 10}X1
+  p20-l13  [220 160 252 174]  {LMMono10-Regular 10}2.4766
+  p20-l14  [88 174 99 187]  {LMMono10-Regular 10}X2
+  p20-l15  [215 174 252 187]  {LMMono10-Regular 10}-1.0967
+  p20-l16  [88 187 99 201]  {LMMono10-Regular 10}X3
+  p20-l17  [215 187 252 201]  {LMMono10-Regular 10}-2.3401
+  p20-l18  [88 201 99 214]  {LMMono10-Regular 10}X4
+  p20-l19  [220 201 252 214]  {LMMono10-Regular 10}0.3289
+  p20-l20  [88 214 99 228]  {LMMono10-Regular 10}X5
+  p20-l21  [220 214 252 228]  {LMMono10-Regular 10}4.7545
+  p20-l22  [88 228 99 241]  {LMMono10-Regular 10}X6
+  p20-l23  [220 228 252 241]  {LMMono10-Regular 10}0.0784
+  p20-l24  [78 242 378 255]  {LMMono10-Regular 10}---------------------------------------------------------
+  p20-l25  [78 255 378 268]  {LMMono10-Regular 10}---------------------------------------------------------
+  p20-l26  [88 269 320 282]  {LMMono10-Regular 10}Kernel for y: Laplace with bandwidth 18.3848
+  p20-l27  [78 282 378 296]  {LMMono10-Regular 10}=========================================================
+  p20-l28  [78 303 517 315]  {LibertinusSerif-Regular 10.9}As for the linear regression example, we observe that the estimated values of the regression coefficients
+  p20-l29  [78 316 446 329]  {LibertinusSerif-Regular 10.9}are similar to those obtained by GLM on the dataset without the outlier data point.
+  p20-l30  [78 334 479 351]  {LibertinusSerif-Regular 10.9}Finally, we estimate the model parameters using the estimator{LibertinusMath-Regular 10.9} ̂𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9} with its default setting:
+  p20-l31  [78 357 357 370]  {LMMono10-Regular 10}mmd.hat = mmd_reg(y,X,model="poisson",bdwth.x="auto")
+  p20-l32  [78 377 473 390]  {LMMono10-Regular 10}Warning in mmd_reg(y, X, model = "poisson", bdwth.x = "auto"): Warning: The
+  p20-l33  [78 391 320 404]  {LMMono10-Regular 10}maximum number of iterations has been reached.
+  p20-l34  [78 411 517 424]  {LibertinusSerif-Regular 10.9}In this case, we obtain a warning message indicating that the maximum number of iterations{LMMono10-Regular 10} maxit
+  p20-l35  [78 424 519 438]  {LibertinusSerif-Regular 10.9}allowed for the optimization algorithm has been reach. The value of{LMMono10-Regular 10} maxit{LibertinusSerif-Regular 10.9}, set by default to{LibertinusMath-Regular 10.9} 50, 000{LibertinusSerif-Regular 10.9},
+  p20-l36  [78 438 517 451]  {LibertinusSerif-Regular 10.9}can be increased using the{LMMono10-Regular 10} control{LibertinusSerif-Regular 10.9} argument of{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9}. For instance, setting{LMMono10-Regular 10} maxit=10^6{LibertinusSerif-Regular 10.9} remove
+  p20-l37  [78 452 175 464]  {LibertinusSerif-Regular 10.9}the warning message:
+  p20-l38  [78 472 489 485]  {LMMono10-Regular 10}mmd.hat = mmd_reg(y,X,model="poisson",bdwth.x="auto",control=list(maxit=10^6))
+  p20-l39  [78 485 162 499]  {LMMono10-Regular 10}summary(mmd.hat)
+  p20-l40  [78 506 378 519]  {LMMono10-Regular 10}======================== Summary ========================
+  p20-l41  [78 519 110 533]  {LMMono10-Regular 10}Model:
+  p20-l42  [189 519 225 533]  {LMMono10-Regular 10}poisson
+  p20-l43  [78 533 131 546]  {LMMono10-Regular 10}Estimator:
+  p20-l44  [189 533 236 546]  {LMMono10-Regular 10}theta hat
+  p20-l45  [247 533 305 546]  {LMMono10-Regular 10}(bdwth.x>0)
+  p20-l46  [78 546 378 560]  {LMMono10-Regular 10}---------------------------------------------------------
+  p20-l47  [88 560 152 573]  {LMMono10-Regular 10}Coefficients
+  p20-l48  [210 560 252 573]  {LMMono10-Regular 10}Estimate
+  p20-l49  [78 573 378 587]  {LMMono10-Regular 10}---------------------------------------------------------
+  p20-l50  [88 587 146 600]  {LMMono10-Regular 10}(Intercept)
+  p20-l51  [225 587 252 600]  {LMMono10-Regular 10}3.368
+  p20-l52  [88 601 99 614]  {LMMono10-Regular 10}X1
+  p20-l53  [220 601 252 614]  {LMMono10-Regular 10}2.4909
+  p20-l54  [88 614 99 628]  {LMMono10-Regular 10}X2
+  p20-l55  [215 614 252 628]  {LMMono10-Regular 10}-1.0501
+  p20-l56  [88 628 99 641]  {LMMono10-Regular 10}X3
+  p20-l57  [220 628 252 641]  {LMMono10-Regular 10}-2.386
+  p20-l58  [88 641 99 655]  {LMMono10-Regular 10}X4
+  p20-l59  [220 641 252 655]  {LMMono10-Regular 10}0.3063
+  p20-l60  [88 655 99 668]  {LMMono10-Regular 10}X5
+  p20-l61  [220 655 252 668]  {LMMono10-Regular 10}4.7321
+  p20-l62  [88 668 99 682]  {LMMono10-Regular 10}X6
+  p20-l63  [215 668 252 682]  {LMMono10-Regular 10}-0.0961
+  p20-l64  [78 682 378 695]  {LMMono10-Regular 10}---------------------------------------------------------
+  p20-l65  [78 695 378 709]  {LMMono10-Regular 10}---------------------------------------------------------
+  p20-l66  [88 709 320 722]  {LMMono10-Regular 10}Kernel for y: Laplace with bandwidth 18.3848
+  p20-l67  [88 723 315 736]  {LMMono10-Regular 10}Kernel for x: Laplace with bandwidth 0.0215
+  p20-l68  [293 765 303 778]  {LibertinusSerif-Regular 10.9}20
+  == page 21  595 x 842  lines 42  pictures 0  drawings 0
+  p21-l1  [78 65 378 79]  {LMMono10-Regular 10}=========================================================
+  p21-l2  [78 86 517 99]  {LibertinusSerif-Regular 10.9}As for the linear regression model, the value of{LMMono10-Regular 10} bdwth.x{LibertinusSerif-Regular 10.9} selected by the data driven approach
+  p21-l3  [78 99 517 113]  {LibertinusSerif-Regular 10.9}implemented in{LMMono10-Regular 10} mmd_reg{LibertinusSerif-Regular 10.9} is close to zero and the estimate values of the model parameters are
+  p21-l4  [78 110 367 127]  {LibertinusSerif-Regular 10.9}therefore similar to those above obtained with the estimator{LibertinusMath-Regular 10.9} ̃𝜃{LibertinusSerif-Regular 8.7}reg{LibertinusSerif-Regular 10.9}.
+  p21-l5  [78 144 85 161]  {LibertinusSerif-Bold 14.3 b}5
+  p21-l6  [100 144 174 161]  {LibertinusSerif-Bold 14.3 b}Conclusion
+  p21-l7  [78 172 517 184]  {LibertinusSerif-Regular 10.9}Estimators obtained by minimizing the MMD criterion are very robust in theory and in practice, and
+  p21-l8  [78 185 517 198]  {LibertinusSerif-Regular 10.9}we hope that this package will make them easily available to practitioners as well as to researchers
+  p21-l9  [78 199 517 212]  {LibertinusSerif-Regular 10.9}willing to compare them to their own estimators. In its current state, the main limitations of{LMMono10-Regular 10} regMMD
+  p21-l10  [78 213 517 225]  {LibertinusSerif-Regular 10.9}are 1) it does not provide confidence intervals and 2) it works for a set of pre-specified models and does
+  p21-l11  [78 226 517 239]  {LibertinusSerif-Regular 10.9}not allow the user to provide their own likelihood function. Existing formulas for confidence intervals
+  p21-l12  [78 240 517 252]  {LibertinusSerif-Regular 10.9}require intensive computations to be evaluated, while the stability of gradient-based algorithms is
+  p21-l13  [78 253 517 266]  {LibertinusSerif-Regular 10.9}more difficult to ensure for a user-defined likelihood. We hope to be able to include such features in
+  p21-l14  [78 266 193 280]  {LibertinusSerif-Regular 10.9}future versions of{LMMono10-Regular 10} regMMD{LibertinusSerif-Regular 10.9}.
+  p21-l15  [78 298 149 314]  {LibertinusSerif-Bold 14.3 b}References
+  p21-l16  [78 325 519 338]  {LibertinusSerif-Regular 10.9}Alquier, P., and M. Gerber. 2024. “Universal Robust Regression via Maximum Mean Discrepancy.”
+  p21-l17  [94 339 388 351]  {LibertinusSerif-Italic 10.9 i}Biometrika{LibertinusSerif-Regular 10.9} 111 (1): 71–92. https://doi.org/10.1093/biomet/asad031.
+  p21-l18  [78 366 145 378]  {LibertinusSerif-Regular 10.9}Bach, F. 2024.
+  p21-l19  [156 366 333 378]  {LibertinusSerif-Italic 10.9 i}Learning Theory from First Principles{LibertinusSerif-Regular 10.9}.
+  p21-l20  [344 366 395 378]  {LibertinusSerif-Regular 10.9}MIT press.
+  p21-l21  [406 366 518 378]  {LibertinusSerif-Regular 10.9}https://mitpress.mit.edu/
+  p21-l22  [94 380 334 392]  {LibertinusSerif-Regular 10.9}9780262049443/learning-theory-from-first-principles/.
+  p21-l23  [78 407 518 419]  {LibertinusSerif-Regular 10.9}Bottou, L. 2004. “Stochastic Learning.” In{LibertinusSerif-Italic 10.9 i} Advanced Lectures on Machine Learning{LibertinusSerif-Regular 10.9}, edited by Olivier
+  p21-l24  [94 420 518 433]  {LibertinusSerif-Regular 10.9}Bousquet and Ulrike von Luxburg. Lecture Notes in Artificial Intelligence, LNAI 3176. Springer
+  p21-l25  [94 434 340 446]  {LibertinusSerif-Regular 10.9}Verlag. http://leon.bottou.org/papers/bottou-mlss-2004.
+  p21-l26  [78 461 519 473]  {LibertinusSerif-Regular 10.9}Boyd, S. P., and L. Vandenberghe. 2004.{LibertinusSerif-Italic 10.9 i} Convex Optimization{LibertinusSerif-Regular 10.9}. Cambridge university press. https:
+  p21-l27  [94 474 255 487]  {LibertinusSerif-Regular 10.9}//web.stanford.edu/~boyd/cvxbook/.
+  p21-l28  [78 501 517 514]  {LibertinusSerif-Regular 10.9}Briol, F.-X., A. Barp, A. B. Duncan, and M. Girolami. 2019. “Statistical Inference for Generative
+  p21-l29  [94 515 518 527]  {LibertinusSerif-Regular 10.9}Models with Maximum Mean Discrepancy.”{LibertinusSerif-Italic 10.9 i} arXiv Preprint arXiv:1906.05944{LibertinusSerif-Regular 10.9}. https://arxiv.org/
+  p21-l30  [94 529 163 541]  {LibertinusSerif-Regular 10.9}abs/1906.05944.
+  p21-l31  [78 556 519 568]  {LibertinusSerif-Regular 10.9}Chérief-Abdellatif, B.-E., and P. Alquier. 2022. “Finite sample properties of parametric MMD es-
+  p21-l32  [94 569 519 582]  {LibertinusSerif-Regular 10.9}timation: Robustness to misspecification and dependence.”{LibertinusSerif-Italic 10.9 i} Bernoulli{LibertinusSerif-Regular 10.9} 28 (1): 181–213. https:
+  p21-l33  [94 583 225 595]  {LibertinusSerif-Regular 10.9}//doi.org/10.3150/21-BEJ1338.
+  p21-l34  [78 610 517 622]  {LibertinusSerif-Regular 10.9}Chwialkowski, K., H. Strathmann, and A. Gretton. 2016. “A Kernel Test of Goodness of Fit.” In
+  p21-l35  [94 623 517 636]  {LibertinusSerif-Italic 10.9 i}Proceedings of the 33rd International Conference on Machine Learning{LibertinusSerif-Regular 10.9}, edited by Maria Florina
+  p21-l36  [94 637 508 649]  {LibertinusSerif-Regular 10.9}Balcan and Kilian Q. Weinberger, vol. 48. Proceedings of Machine Learning Research. PMLR.
+  p21-l37  [78 664 518 677]  {LibertinusSerif-Regular 10.9}Dellaporta, C., J. Knoblauch, T. Damoulas, and F.-X. Briol. 2022. “Robust Bayesian Inference for
+  p21-l38  [94 678 518 690]  {LibertinusSerif-Regular 10.9}Simulator-Based Models via the MMD Posterior Bootstrap.”{LibertinusSerif-Italic 10.9 i} International Conference on Artificial
+  p21-l39  [94 691 489 704]  {LibertinusSerif-Italic 10.9 i}Intelligence and Statistics{LibertinusSerif-Regular 10.9}, 943–70. https://proceedings.mlr.press/v151/dellaporta22a.html.
+  p21-l40  [78 718 519 731]  {LibertinusSerif-Regular 10.9}Duchi, J. C. 2018. “Introductory Lectures on Stochastic Optimization.”{LibertinusSerif-Italic 10.9 i} The Mathematics of Data{LibertinusSerif-Regular 10.9} 25:
+  p21-l41  [94 732 128 744]  {LibertinusSerif-Regular 10.9}99–186.
+  p21-l42  [293 765 303 778]  {LibertinusSerif-Regular 10.9}21
+  == page 22  595 x 842  lines 37  pictures 0  drawings 0
+  p22-l1  [78 66 517 78]  {LibertinusSerif-Regular 10.9}Duchi, J., E. Hazan, and Y. Singer. 2011. “Adaptive Subgradient Methods for Online Learning and
+  p22-l2  [94 79 518 92]  {LibertinusSerif-Regular 10.9}Stochastic Optimization.”{LibertinusSerif-Italic 10.9 i} Journal of Machine Learning Research{LibertinusSerif-Regular 10.9} 12 (7). https://www.jmlr.org/
+  p22-l3  [94 93 212 105]  {LibertinusSerif-Regular 10.9}papers/v12/duchi11a.html.
+  p22-l4  [78 120 517 132]  {LibertinusSerif-Regular 10.9}Dziugaite, G. K., D. M. Roy, and Z. Ghahramani. 2015. “Training Generative Neural Networks via
+  p22-l5  [94 134 518 146]  {LibertinusSerif-Regular 10.9}Maximum Mean Discrepancy Optimization.”{LibertinusSerif-Italic 10.9 i} arXiv Preprint arXiv:1505.03906{LibertinusSerif-Regular 10.9}. https://arxiv.org/
+  p22-l6  [94 147 163 160]  {LibertinusSerif-Regular 10.9}abs/1505.03906.
+  p22-l7  [78 174 519 187]  {LibertinusSerif-Regular 10.9}Garreau, D., W. Jitkrittum, and M. Kanagawa. 2017. “Large Sample Analysis of the Median Heuristic.”
+  p22-l8  [94 188 382 200]  {LibertinusSerif-Italic 10.9 i}arXiv Preprint arXiv:1707.07269{LibertinusSerif-Regular 10.9}. https://arxiv.org/abs/1707.07269.
+  p22-l9  [78 215 517 227]  {LibertinusSerif-Regular 10.9}Gretton, A., K. M. Borgwardt, M. J. Rasch, B. Schölkopf, and A. Smola. 2012. “A Kernel Two-Sample
+  p22-l10  [94 228 518 241]  {LibertinusSerif-Regular 10.9}Test.”{LibertinusSerif-Italic 10.9 i} The Journal of Machine Learning Research{LibertinusSerif-Regular 10.9} 13 (1): 723–73. https://www.jmlr.org/papers/v13/
+  p22-l11  [94 242 168 254]  {LibertinusSerif-Regular 10.9}gretton12a.html.
+  p22-l12  [78 269 517 282]  {LibertinusSerif-Regular 10.9}Gretton, A., K. Fukumizu, C. Teo, L. Song, B. Schölkopf, and A. Smola. 2007. “A Kernel Statistical
+  p22-l13  [94 283 519 295]  {LibertinusSerif-Regular 10.9}Test of Independence.”{LibertinusSerif-Italic 10.9 i} Advances in Neural Information Processing Systems{LibertinusSerif-Regular 10.9} 20. https://proceedings.
+  p22-l14  [94 296 498 309]  {LibertinusSerif-Regular 10.9}neurips.cc/paper_files/paper/2007/hash/d5cfead94f5350c12c322b5b664544c1-Abstract.html.
+  p22-l15  [78 323 519 336]  {LibertinusSerif-Regular 10.9}Huber, P. J. 1992. “Robust Estimation of a Location Parameter.” In{LibertinusSerif-Italic 10.9 i} Breakthroughs in Statistics{LibertinusSerif-Regular 10.9}. Springer.
+  p22-l16  [94 337 296 349]  {LibertinusSerif-Regular 10.9}https://doi.org/10.1007/978-1-4612-4380-9_35.
+  p22-l17  [78 364 517 376]  {LibertinusSerif-Regular 10.9}Legramanti, S., D. Durante, and P. Alquier. 2025. “Concentration of Discrepancy-Based Approximate
+  p22-l18  [94 377 519 390]  {LibertinusSerif-Regular 10.9}Bayesian Computation via Rademacher Complexity.”{LibertinusSerif-Italic 10.9 i} The Annals of Statistics{LibertinusSerif-Regular 10.9} 53 (1): 37–60.
+  p22-l19  [94 391 255 403]  {LibertinusSerif-Regular 10.9}https://doi.org/10.1214/24-AOS2453.
+  p22-l20  [78 418 519 431]  {LibertinusSerif-Regular 10.9}Li, C.-L., W.-C. Chang, Y. Cheng, Y. Yang, and B. Póczos. 2017. “MMD GAN: Towards Deeper Under-
+  p22-l21  [94 432 519 444]  {LibertinusSerif-Regular 10.9}standing of Moment Matching Network.”{LibertinusSerif-Italic 10.9 i} Advances in Neural Information Processing Systems{LibertinusSerif-Regular 10.9} 30.
+  p22-l22  [94 445 519 458]  {LibertinusSerif-Regular 10.9}https://proceedings.neurips.cc/paper_files/paper/2017/hash/dfd7468ac613286cdbb40872c8ef3b06-
+  p22-l23  [94 459 157 471]  {LibertinusSerif-Regular 10.9}Abstract.html.
+  p22-l24  [78 486 518 498]  {LibertinusSerif-Regular 10.9}Muandet, K., K. Fukumizu, B. Sriperumbudur, B. Schölkopf, et al. 2017. “Kernel Mean Embedding of
+  p22-l25  [94 499 519 512]  {LibertinusSerif-Regular 10.9}Distributions: A Review and Beyond.”{LibertinusSerif-Italic 10.9 i} Foundations and Trends® in Machine Learning{LibertinusSerif-Regular 10.9} 10 (1-2):
+  p22-l26  [94 513 296 525]  {LibertinusSerif-Regular 10.9}1–141. https://dx.doi.org/10.1561/2200000060.
+  p22-l27  [78 540 519 552]  {LibertinusSerif-Regular 10.9}Nesterov, Y. 2018.{LibertinusSerif-Italic 10.9 i} Lectures on Convex Optimization{LibertinusSerif-Regular 10.9}. Vol. 137. Springer. https://doi.org/10.1007/978-3-
+  p22-l28  [94 554 150 566]  {LibertinusSerif-Regular 10.9}319-91578-4.
+  p22-l29  [78 581 518 593]  {LibertinusSerif-Regular 10.9}Parr, W. C., and W. R. Schucany. 1980. “Minimum Distance and Robust Estimation.”{LibertinusSerif-Italic 10.9 i} Journal of the
+  p22-l30  [94 594 519 607]  {LibertinusSerif-Italic 10.9 i}American Statistical Association{LibertinusSerif-Regular 10.9} 75 (371): 616–24. https://doi.org/10.1080/01621459.1980.10477522.
+  p22-l31  [78 621 518 634]  {LibertinusSerif-Regular 10.9}R Core Team. 2020.{LibertinusSerif-Italic 10.9 i} R: A Language and Environment for Statistical Computing{LibertinusSerif-Regular 10.9}. R Foundation for
+  p22-l32  [94 635 321 647]  {LibertinusSerif-Regular 10.9}Statistical Computing. https://www.R-project.org/.
+  p22-l33  [78 662 518 674]  {LibertinusSerif-Regular 10.9}Robbins, H., and S. Monro. 1951. “A Stochastic Approximation Method.”{LibertinusSerif-Italic 10.9 i} The Annals of Mathematical
+  p22-l34  [94 676 378 688]  {LibertinusSerif-Italic 10.9 i}Statistics{LibertinusSerif-Regular 10.9} 22: 100–407. https://doi.org/10.1214/aoms/1177729586.
+  p22-l35  [78 703 517 715]  {LibertinusSerif-Regular 10.9}Sutherland, D. J., H.-Y. Tung, H. Strathmann, et al. 2016. “Generative Models and Model Criticism
+  p22-l36  [94 716 459 729]  {LibertinusSerif-Regular 10.9}via Optimized Maximum Mean Discrepancy.”{LibertinusSerif-Italic 10.9 i} arXiv Preprint arXiv:1611.04488{LibertinusSerif-Regular 10.9}. abs.
+  p22-l37  [293 765 303 778]  {LibertinusSerif-Regular 10.9}22
+  == page 23  595 x 842  lines 54  pictures 0  drawings 0
+  p23-l1  [78 66 517 78]  {LibertinusSerif-Regular 10.9}Wolfowitz, J. 1957. “The Minimum Distance Method.”{LibertinusSerif-Italic 10.9 i} The Annals of Mathematical Statistics{LibertinusSerif-Regular 10.9}, 75–88.
+  p23-l2  [78 93 507 105]  {LibertinusSerif-Regular 10.9}Wright, S. J. 2018. “Optimization Algorithms for Data Analysis.”{LibertinusSerif-Italic 10.9 i} The Mathematics of Data{LibertinusSerif-Regular 10.9} 25: 49.
+  p23-l3  [78 120 518 132]  {LibertinusSerif-Regular 10.9}Yatracos, Y. G. 2022. “Limitations of the Wasserstein MDE for Univariate Data.”{LibertinusSerif-Italic 10.9 i} Statistics and
+  p23-l4  [94 134 385 146]  {LibertinusSerif-Italic 10.9 i}Computing{LibertinusSerif-Regular 10.9} 32 (6): 95. https://doi.org/10.1007/s11222-022-10146-7.
+  p23-l5  [78 165 209 181]  {LibertinusSerif-Bold 14.3 b}Session information
+  p23-l6  [78 192 225 205]  {LMMono10-Regular 10}R version 4.5.2 (2025-10-31)
+  p23-l7  [78 205 231 219]  {LMMono10-Regular 10}Platform: x86_64-pc-linux-gnu
+  p23-l8  [78 219 252 232]  {LMMono10-Regular 10}Running under: Ubuntu 24.04.5 LTS
+  p23-l9  [78 246 204 259]  {LMMono10-Regular 10}Matrix products: default
+  p23-l10  [78 260 104 273]  {LMMono10-Regular 10}BLAS:
+  p23-l11  [120 260 373 273]  {LMMono10-Regular 10}/usr/lib/x86_64-linux-gnu/blas/libblas.so.3.12.0
+  p23-l12  [78 273 394 286]  {LMMono10-Regular 10}LAPACK: /usr/lib/x86_64-linux-gnu/lapack/liblapack.so.3.12.0
+  p23-l13  [405 273 515 286]  {LMMono10-Regular 10}LAPACK version 3.12.0
+  p23-l14  [78 300 115 314]  {LMMono10-Regular 10}locale:
+  p23-l15  [83 314 189 327]  {LMMono10-Regular 10}[1] LC_CTYPE=C.UTF-8
+  p23-l16  [225 314 289 327]  {LMMono10-Regular 10}LC_NUMERIC=C
+  p23-l17  [347 314 426 327]  {LMMono10-Regular 10}LC_TIME=C.UTF-8
+  p23-l18  [83 327 199 341]  {LMMono10-Regular 10}[4] LC_COLLATE=C.UTF-8
+  p23-l19  [225 327 326 341]  {LMMono10-Regular 10}LC_MONETARY=C.UTF-8
+  p23-l20  [347 327 447 341]  {LMMono10-Regular 10}LC_MESSAGES=C.UTF-8
+  p23-l21  [83 341 189 354]  {LMMono10-Regular 10}[7] LC_PAPER=C.UTF-8
+  p23-l22  [225 341 273 354]  {LMMono10-Regular 10}LC_NAME=C
+  p23-l23  [347 341 410 354]  {LMMono10-Regular 10}LC_ADDRESS=C
+  p23-l24  [78 354 178 368]  {LMMono10-Regular 10}[10] LC_TELEPHONE=C
+  p23-l25  [225 354 447 368]  {LMMono10-Regular 10}LC_MEASUREMENT=C.UTF-8 LC_IDENTIFICATION=C
+  p23-l26  [78 381 173 395]  {LMMono10-Regular 10}time zone: Etc/UTC
+  p23-l27  [78 395 231 408]  {LMMono10-Regular 10}tzcode source: system (glibc)
+  p23-l28  [78 422 199 435]  {LMMono10-Regular 10}attached base packages:
+  p23-l29  [78 436 125 449]  {LMMono10-Regular 10}[1] stats
+  p23-l30  [152 436 194 449]  {LMMono10-Regular 10}graphics
+  p23-l31  [204 436 299 449]  {LMMono10-Regular 10}grDevices datasets
+  p23-l32  [310 436 336 449]  {LMMono10-Regular 10}utils
+  p23-l33  [362 436 399 449]  {LMMono10-Regular 10}methods
+  p23-l34  [415 436 436 449]  {LMMono10-Regular 10}base
+  p23-l35  [78 463 204 476]  {LMMono10-Regular 10}other attached packages:
+  p23-l36  [78 476 162 490]  {LMMono10-Regular 10}[1] regMMD_0.0.3
+  p23-l37  [78 503 299 517]  {LMMono10-Regular 10}loaded via a namespace (and not attached):
+  p23-l38  [83 517 178 530]  {LMMono10-Regular 10}[1] compiler_4.5.2
+  p23-l39  [199 517 268 530]  {LMMono10-Regular 10}fastmap_1.2.0
+  p23-l40  [294 517 341 530]  {LMMono10-Regular 10}cli_3.6.5
+  p23-l41  [389 517 478 530]  {LMMono10-Regular 10}htmltools_0.5.8.1
+  p23-l42  [83 530 162 544]  {LMMono10-Regular 10}[5] tools_4.5.2
+  p23-l43  [199 530 257 544]  {LMMono10-Regular 10}yaml_2.3.10
+  p23-l44  [294 530 368 544]  {LMMono10-Regular 10}rmarkdown_2.30
+  p23-l45  [389 530 442 544]  {LMMono10-Regular 10}knitr_1.50
+  p23-l46  [83 544 178 557]  {LMMono10-Regular 10}[9] jsonlite_2.0.0
+  p23-l47  [199 544 247 557]  {LMMono10-Regular 10}xfun_0.53
+  p23-l48  [294 544 362 557]  {LMMono10-Regular 10}digest_0.6.37
+  p23-l49  [389 544 457 557]  {LMMono10-Regular 10}rbibutils_2.3
+  p23-l50  [78 558 168 571]  {LMMono10-Regular 10}[13] Rdpack_2.6.4
+  p23-l51  [199 558 257 571]  {LMMono10-Regular 10}rlang_1.1.6
+  p23-l52  [294 558 347 571]  {LMMono10-Regular 10}renv_1.1.5
+  p23-l53  [389 558 463 571]  {LMMono10-Regular 10}evaluate_1.0.5
+  p23-l54  [293 765 303 778]  {LibertinusSerif-Regular 10.9}23
+  
+  '''
+# ---
 # name: test_golden_file[joss2021-waskom-seaborn]
   '''
   joss2021-waskom-seaborn.pdf  sha256 163e1f3a1c502b0c

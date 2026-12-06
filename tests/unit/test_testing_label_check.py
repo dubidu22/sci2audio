@@ -232,8 +232,9 @@ def test_report_the_label_rules_on_the_corpus() -> None:
     }
 
     print("\n".join(["corpus papers:", *describe_labels(reports)]))
-    # the IEEE sample (#799) and the superscript-citation sample (#1505) have no figure
-    assert len(reports) == 11
+    # the IEEE sample (#799) and the superscript-citation sample (#1505) have no figure;
+    # regMMD's uncaptioned plots since #1698
+    assert len(reports) == 12
 
 
 def test_report_the_label_rules_on_the_generated_figure_pages() -> None:
