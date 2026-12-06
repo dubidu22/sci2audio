@@ -59,7 +59,7 @@ esac
 tar -xJf "$downloads/ffmpeg-$FFMPEG_VERSION.tar.xz" -C "$work"
 (
   cd "$work/ffmpeg-$FFMPEG_VERSION"
-  ./configure \
+  set -- \
     --prefix="$prefix" \
     --disable-everything --disable-autodetect --disable-network --disable-doc \
     --disable-debug --disable-ffplay --disable-ffprobe --disable-x86asm \
@@ -82,6 +82,26 @@ tar -xJf "$downloads/ffmpeg-$FFMPEG_VERSION.tar.xz" -C "$work"
     --enable-parser=aac,mpegaudio \
     --enable-indev=lavfi --enable-filter=color,buffer,buffersink,abuffer,abuffersink \
     --enable-swresample --enable-swscale
+  # Configure only warns about a component name it does not know, and only when no name
+  # of the same option matches, so each name goes in as an option of its own and that
+  # warning stops the build: a misspelt name would otherwise leave its component out (#1431).
+  options=()
+  for option in "$@"; do
+    case "$option" in
+      --enable-*=*)
+        IFS=, read -r -a names <<< "${option#*=}"
+        for name in "${names[@]}"; do options+=("${option%%=*}=$name"); done
+        ;;
+      *) options+=("$option") ;;
+    esac
+  done
+  ./configure "${options[@]}" 2>&1 | tee "$work/configure.log"
+  if grep -o -- "Option --[^ ]* did not match anything" "$work/configure.log" > "$work/unknown"
+  then
+    echo "FFmpeg's configure knows no component of this name (packaging/ffmpeg/build.sh):" >&2
+    cat "$work/unknown" >&2
+    exit 1
+  fi
   make -j"$jobs"
   make install
 )
