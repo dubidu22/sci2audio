@@ -59,6 +59,8 @@ esac
 tar -xJf "$downloads/ffmpeg-$FFMPEG_VERSION.tar.xz" -C "$work"
 (
   cd "$work/ffmpeg-$FFMPEG_VERSION"
+  # lavfi's buffer and abuffer sources and sinks are always built: configure has no
+  # component of those names to enable (#1431)
   set -- \
     --prefix="$prefix" \
     --disable-everything --disable-autodetect --disable-network --disable-doc \
@@ -80,7 +82,7 @@ tar -xJf "$downloads/ffmpeg-$FFMPEG_VERSION.tar.xz" -C "$work"
     --enable-decoder=aac,mp3float,subrip,webvtt,wrapped_avframe \
     --enable-encoder=pcm_s16le,mjpeg,srt,subrip,rawvideo \
     --enable-parser=aac,mpegaudio \
-    --enable-indev=lavfi --enable-filter=color,buffer,buffersink,abuffer,abuffersink \
+    --enable-indev=lavfi --enable-filter=color \
     --enable-swresample --enable-swscale
   # Configure only warns about a component name it does not know, and only when no name
   # of the same option matches, so each name goes in as an option of its own and that
