@@ -282,6 +282,144 @@ def test_the_ffmpeg_build_refuses_an_archive_whose_hash_differs(
     )
 
 
+# FFmpeg's configure as far as build.sh meets it: it keeps the options it was given and,
+# as the real one does (its "did not match anything" warning), warns at the end of its
+# output about an --enable-<kind>= option none of whose names it knows, the names in
+# STUB_UNKNOWN; it writes its options to STUB_OPTIONS and a Makefile that installs a
+# stand-in program.
+STUB_CONFIGURE = r"""#!/bin/sh
+printf '%s\n' "$@" > "$STUB_OPTIONS"
+warnings='WARNING: pkg-config not found, library detection may fail.\n'
+prefix=
+for opt; do
+  case "$opt" in
+    --prefix=*) prefix=${opt#--prefix=} ;;
+    --enable-*=*)
+      known=no
+      for name in $(echo "${opt#*=}" | tr , ' '); do
+        case " $STUB_UNKNOWN " in *" $name "*) ;; *) known=yes ;; esac
+      done
+      if [ $known = no ]; then
+        warnings="${warnings}WARNING: Option $opt did not match anything\n"
+      fi
+      ;;
+  esac
+done
+printf 'install prefix            %s\nLicense: LGPL version 2.1 or later\n' "$prefix"
+printf 'all:\n\t@:\ninstall:\n\tmkdir -p "%s/bin"\n\tcp program "%s/bin/ffmpeg"\n' \
+  "$prefix" "$prefix" > Makefile
+printf "\n$warnings"
+"""
+needs_make = pytest.mark.skipif(shutil.which("make") is None, reason="the build runs make")
+
+
+def stub_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, unknown: str = ""
+) -> tuple[Path, Path]:
+    """build.sh beside FFmpeg and LAME archives whose configure and make do only what
+    build.sh reads back (no compiler, no network); configure knows no name in UNKNOWN."""
+    import tarfile
+
+    monkeypatch.setenv("STUB_UNKNOWN", unknown)
+    monkeypatch.setenv("STUB_OPTIONS", str(tmp_path / "options"))
+    here, downloads, files = fake_sources(tmp_path)
+    trees = {
+        "ffmpeg": ("ffmpeg-1", "w:xz", {
+            "configure": STUB_CONFIGURE,
+            "program": "#!/bin/sh\necho 'ffmpeg version 1'\n",
+            "COPYING.LGPLv2.1": "LGPL", "LICENSE.md": "FFmpeg",
+        }),
+        "lame": ("lame-2", "w:gz", {
+            "configure": "#!/bin/sh\n", "Makefile": "all:\n\t@:\ninstall:\n\t@:\n",
+            "COPYING": "LGPL",
+        }),
+    }  # fmt: skip
+    env = (here / "sources.env").read_text(encoding="utf-8")
+    for key, (top, mode, members) in trees.items():
+        tree = tmp_path / "trees" / top
+        tree.mkdir(parents=True)
+        for name, text in members.items():
+            (tree / name).write_text(text, encoding="utf-8")
+            (tree / name).chmod(0o755)
+        old = sha(files[key])
+        with tarfile.open(files[key], mode) as archive:
+            archive.add(tree, arcname=top)
+        env = env.replace(old, sha(files[key]))
+    (here / "sources.env").write_text(env, encoding="utf-8")
+    return here, downloads
+
+
+def components(options: list[str]) -> list[tuple[str, str]]:
+    """Every (kind, name) the --enable-<kind>=a,b options name, in order."""
+    found = []
+    for kind, names in re.findall(r"--enable-([a-z]+)=(\S+)", " ".join(options)):
+        found += [(kind, name) for name in names.split(",")]
+    return found
+
+
+@needs_bash
+@needs_make
+@pytest.mark.parametrize(
+    ("listed", "misspelled", "named"),
+    [
+        # a wrong name among right ones: configure is silent while another name of it matches
+        ("--enable-demuxer=gif,", "--enable-demuxer=gifx,gif,", "--enable-demuxer=gifx"),
+        ("--enable-filter=aresample,", "--enable-filter=aresampel,", "--enable-filter=aresampel"),
+        ("--enable-muxer=mp3,ipod,null", "--enable-muxer=mp3,ipodd,null", "--enable-muxer=ipodd"),
+        # a wrong name alone: configure warned, and the build went on
+        ("--enable-encoder=png ", "--enable-encoder=pngx ", "--enable-encoder=pngx"),
+    ],
+)
+def test_the_ffmpeg_build_stops_on_a_component_name_configure_does_not_know(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, listed: str, misspelled: str, named: str
+) -> None:
+    """Configure only warns about a name it does not know, and the build went on without
+    it (#1431)."""
+    here, downloads = stub_build(tmp_path, monkeypatch, unknown=named.partition("=")[2])
+    script = (here / "build.sh").read_text(encoding="utf-8")
+    assert script.count(listed) == 1
+    (here / "build.sh").write_text(script.replace(listed, misspelled), encoding="utf-8")
+    done = bash(here / "build.sh", downloads, tmp_path / "out")
+    assert done.returncode == 1
+    assert named in done.stderr
+    assert "did not match anything" in done.stderr
+    assert not (tmp_path / "out" / "ffmpeg").exists()
+
+
+@needs_bash
+@needs_make
+def test_the_ffmpeg_build_goes_on_past_configures_other_warnings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    here, downloads = stub_build(tmp_path, monkeypatch)
+    done = bash(here / "build.sh", downloads, tmp_path / "out")
+    assert done.returncode == 0, done.stderr
+    assert "WARNING: pkg-config not found" in done.stdout
+    assert (tmp_path / "out" / "ffmpeg").exists()
+    assert (tmp_path / "out" / "licenses" / "FFmpeg-configuration.txt").exists()
+
+
+@needs_bash
+@needs_make
+def test_the_ffmpeg_build_gives_configure_each_component_name_on_its_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Configure warns about an option only when none of its names match, so a list would
+    hide one wrong name; the components built stay those build.sh lists."""
+    here, downloads = stub_build(tmp_path, monkeypatch)
+    done = bash(here / "build.sh", downloads, tmp_path / "out")
+    assert done.returncode == 0, done.stderr
+    given = (tmp_path / "options").read_text(encoding="utf-8").splitlines()
+    script = (PACKAGING / "ffmpeg" / "build.sh").read_text(encoding="utf-8")
+    configure = script[script.index('cd "$work/ffmpeg-$FFMPEG_VERSION"') :]
+    listed = components(configure[: configure.index("make -j")].split())
+    assert len(listed) > 50
+    assert sorted(components(given)) == sorted(listed)
+    assert all("," not in o for o in given if o.startswith("--enable-"))
+    for kept in ("--disable-everything", "--disable-network", "--enable-libmp3lame"):
+        assert kept in given
+
+
 @pytest.mark.parametrize(
     ("entry", "module"), [("app", "sci2audio.web.window"), ("cli", "sci2audio.cli")]
 )
