@@ -249,6 +249,15 @@ ON_THE_CORPUS = (
     ("arxiv2017-maass-privacyscore.pdf", STEP, "[Ze15] ", 1, KEYS),
     # the running head "Biggs et al. (2022). PyMedPhys: …" on four pages
     ("joss2022-biggs-pymedphys.pdf", GUESS, " (2022).", 4, BLOCK),
+    # R's sessionInfo() printout in a CODE block: "[1] LC_CTYPE=C.UTF-8 … [4] LC_COLLATE …"
+    # and the vector indices that follow
+    ("computo2025-alquier-regmmd.pdf", GUESS, "\n[1]", 4, BLOCK),
+    ("computo2025-alquier-regmmd.pdf", GUESS, "\n[4]", 1, BLOCK),
+    ("computo2025-alquier-regmmd.pdf", GUESS, "\n[5]", 1, BLOCK),
+    ("computo2025-alquier-regmmd.pdf", GUESS, "\n[7]", 1, BLOCK),
+    ("computo2025-alquier-regmmd.pdf", GUESS, "\n[9]", 1, BLOCK),
+    ("computo2025-alquier-regmmd.pdf", GUESS, "\n[10]", 1, BLOCK),
+    ("computo2025-alquier-regmmd.pdf", GUESS, "\n[13]", 1, BLOCK),
     # the running head "Journal of Examples (2024) 3:1-9"
     ("furniture.txt", GUESS, " (2024)", 1, BLOCK),
     ("paper.txt", GUESS, " (2024)", 1, BLOCK),
