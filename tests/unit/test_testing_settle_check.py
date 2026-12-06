@@ -212,6 +212,7 @@ def test_benchmark_the_settle_check_on_the_corpus(benchmark) -> None:  # type: i
     )
     benchmark.extra_info["first round s"] = sum(r.first_round for r in reports.values())
     benchmark.extra_info["extra round s"] = sum(r.extra_round for r in reports.values())
-    # 12 papers (Jones since #1697, regMMD since #1698), 1 EPUB, 2 Markdown and 2 text samples
-    assert len(reports) == 17
+    # 13 papers (Jones since #1697, regMMD since #1698, Qiu since #1699), 1 EPUB, 2 Markdown
+    # and 2 text samples
+    assert len(reports) == 18
     assert all(report.problems == () for report in reports.values())

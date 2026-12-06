@@ -53,9 +53,14 @@ NOT_YET_ONE_BLOCK: dict[tuple[str, int, str], int] = {
 NOT_YET_IN_ORDER: dict[tuple[str, int, str], int] = {}
 MIN_START = 8  # letters a sentence's start must have at a line's end to be found there
 # Pages whose column count is not yet the truth's: the count layout gives today, and the
-# Issue that brings it to the truth. Empty since #238: the labels of the PrivacyScore
-# diagram, in three columns above its caption, are no longer counted (D-508).
-NOT_YET_COLUMNS: dict[tuple[str, int], tuple[int, int]] = {}
+# Issue that brings it to the truth. The labels of the PrivacyScore diagram, in three
+# columns above its caption, are no longer counted since #238 (D-508). Qiu's page 5, with
+# Algorithm 1 ruled at the right and the text wrapping on its left, and its page 25 of
+# displays count two (#1699).
+NOT_YET_COLUMNS: dict[tuple[str, int], tuple[int, int]] = {
+    ("arxiv2026-qiu-bilevel", 5): (2, 1955),
+    ("arxiv2026-qiu-bilevel", 25): (2, 1955),
+}
 # Truth headings not yet found, each with the Issue that brings it there. Empty since #1763:
 # the IEEE sample's headings, set at body size in small capitals and italics, are found by
 # their number and place; the ACL checklist titles by the rule drawn under them since #48
@@ -67,21 +72,35 @@ NOT_YET_HEADINGS: dict[tuple[str, str], int] = {}
 NOT_YET_FOOTNOTES: dict[tuple[str, int, str], int] = {
     ("computo2025-alquier-regmmd", 1, "\N{ASTERISK OPERATOR}"): 1961,  # under the contents
 }
-NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {}
+# Qiu's Table 1 stands at the right of page 9, the text wrapping on its left read into its
+# cells and caption (#1699).
+NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {
+    ("arxiv2026-qiu-bilevel", 9, "Table 1"): 1939,
+}
 # Truth furniture not yet in furniture blocks, as (paper, page, kind): every item of that
 # kind on that page, each with the Issue that brings it there. regMMD's journal lines on
-# page 1 and the part of its table of contents on page 2 are read (#1698).
+# page 1 and the part of its table of contents on page 2 are read (#1698), and so is the
+# preprint style's "Preprint." at the foot of Qiu's page 1 (#1699).
 NOT_YET_FURNITURE: dict[tuple[str, int, str], int] = {
+    ("arxiv2026-qiu-bilevel", 1, "footer"): 1956,
     ("computo2025-alquier-regmmd", 1, "footer"): 1960,
     ("computo2025-alquier-regmmd", 2, "contents"): 1942,
 }
 # Pages whose FIGURE or unnumbered FORMULA blocks are not yet the truth's: the count layout
 # gives today, and the Issue that brings it to the truth (#1698). regMMD's page-1 banner
-# with the journal's logo is a figure today; three of its displays are paragraphs.
+# with the journal's logo is a figure today; three of its displays are paragraphs. Qiu's
+# proof displays (#1699) are read as paragraphs, or one display as several pieces: fewer
+# FORMULA blocks than displays on pages 8, 17, 18 and 26, more on 21 and 25.
 NOT_YET_FIGURES: dict[tuple[str, int], tuple[int, int]] = {
     ("computo2025-alquier-regmmd", 1): (1, 1962),
 }
 NOT_YET_FORMULAS: dict[tuple[str, int], tuple[int, int]] = {
+    ("arxiv2026-qiu-bilevel", 8): (0, 1954),
+    ("arxiv2026-qiu-bilevel", 17): (2, 1954),
+    ("arxiv2026-qiu-bilevel", 18): (8, 1954),
+    ("arxiv2026-qiu-bilevel", 21): (9, 1954),
+    ("arxiv2026-qiu-bilevel", 25): (7, 1954),
+    ("arxiv2026-qiu-bilevel", 26): (4, 1954),
     ("computo2025-alquier-regmmd", 3): (1, 1943),
     ("computo2025-alquier-regmmd", 4): (2, 1943),
     ("computo2025-alquier-regmmd", 16): (0, 1943),
@@ -724,6 +743,18 @@ def test_the_known_gaps_name_real_truth_items() -> None:
             entries = truth(CORPUS / "papers" / f"{stem}.pdf")[key]
             counts = {e["page"]: len(e.get("labels", [])) or e.get("count", 0) for e in entries}
             assert counts.get(page, 0) != today, (stem, page, key)
+    for (stem, page), (today, _issue) in NOT_YET_COLUMNS.items():  # Qiu's, #1699
+        assert truth(CORPUS / "papers" / f"{stem}.pdf")["columns"][page - 1] != today
+    for stem, page, label in NOT_YET_CAPTIONS:
+        facts = truth(CORPUS / "papers" / f"{stem}.pdf")
+        labels = [
+            name
+            for key in ("tables", "figures", "algorithms")
+            for entry in facts.get(key, [])
+            if entry["page"] == page
+            for name in entry["labels"]
+        ]
+        assert label in labels, (stem, page, label)
 
 
 def test_headings_not_yet_found_are_still_in_the_truth() -> None:
