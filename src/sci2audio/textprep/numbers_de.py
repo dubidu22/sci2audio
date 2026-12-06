@@ -607,6 +607,8 @@ _LABELS = frozenset(
     | {"ziffer", "nummer", "punkt", "satz", "regel", "definition", "beispiel", "modell"}
 )
 _SHORT_LABELS = frozenset({"abb", "tab", "kap", "abschn", "gl", "nr", "anh", "bsp", "def"})
+_EXAMPLE_LABELS = frozenset({"beispiel", "bsp"})
+_ZUM_BEFORE = re.compile(r"(?<!\w)[Zz]um\s+\Z")
 _LABEL_RUN = re.compile(
     r"(?<!\w)(?P<label>[^\W\d_]+)(?P<dot>\.)?(?(dot)\s*|\s+)(?P<run>\d+(?:\.\d+)+"
     r"(?:\s*(?:und|oder|bis|[\u2013-])\s*\d+(?:\.\d+)+)*)(?![^\WxX]|[.,]\d)"
@@ -789,6 +791,10 @@ def _label_runs(text: str) -> Iterator[re.Match[str]]:
     """The dotted numbers after a label ("Abschnitt 2.5", "Abb. 3.1"), with their label."""
     for match in _LABEL_RUN.finditer(text):
         label = match["label"].lower()
+        if label in _EXAMPLE_LABELS and _ZUM_BEFORE.search(text, 0, match.start()):
+            # "zum Beispiel" is a phrase, not a label: "z. B. 3.5" reads "zum Beispiel 3.5"
+            # on the first run, so a second run must not read "Punkt" there (#1409)
+            continue
         if label in _SHORT_LABELS if match["dot"] else label in _LABELS:
             yield match
 
