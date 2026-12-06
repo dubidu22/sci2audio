@@ -136,6 +136,43 @@ def test_a_single_monospace_line_on_its_own_is_code() -> None:
     assert kinds(doc)[1:] == [("code", "pip install seaborn")]
 
 
+def test_an_uncaptioned_listing_and_the_console_output_under_it_are_one_code_block() -> None:
+    """#1698, as the regMMD paper sets its R: a sentence, the code, white, the output R
+    printed (its rule of "=", an indented value), then prose. No caption names it; the
+    code and its output are one CODE block, the sentences around it paragraphs."""
+    before = text_line(prose("Still in the Gaussian model, if we enter"), 280)
+    source = listing(
+        ('estim = mmd_est(x,model="Gaussian",par1=0,par2=1)', 0), top=280 + 1.5 * PITCH
+    )
+    source += listing(("summary(estim)", 0), top=280 + 2.5 * PITCH)
+    output = listing(
+        ("======== Summary ========", 0),
+        ("Model: Gaussian", 0),
+        ("par1: mean -- initialized at 0", 0),
+        ("estimated value: 1.8758", 32),
+        ("=========================", 0),
+        top=280 + 4 * PITCH,
+    )
+    after = text_line(prose("we simply enforce the starting value."), 280 + 10.5 * PITCH)
+    doc = build(before, *source, *output, after)
+    assert kinds(doc)[1:] == [
+        ("paragraph", "Still in the Gaussian model, if we enter"),
+        ("code", "\n".join(line.text for line in (*source, *output))),
+        ("paragraph", "we simply enforce the starting value."),
+    ]
+
+
+def test_inline_code_in_a_sentence_stays_in_its_paragraph() -> None:
+    """#1698: "estim <- mmd_est(…)" set in typewriter type inside a sentence is read with it."""
+    runs = (
+        TextRun("is equivalent to ", "Times", 10.0),
+        TextRun('estim <- mmd_est(x,model="Gaussian",method="GD")', MONO, 10.0),
+        TextRun(" and we can enforce the use", "Times", 10.0),
+    )
+    doc = build(text_line(runs, 300, end=RIGHT))
+    assert kinds(doc)[1:] == [("paragraph", "".join(run.text for run in runs))]
+
+
 def test_two_listings_with_prose_between_them_are_two_code_blocks() -> None:
     doc = build(
         *listing(("x = 1", 0), ("y = 2", 0), top=280),

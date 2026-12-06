@@ -996,10 +996,38 @@ def test_a_lone_surrogate_stays_a_space(monkeypatch: pytest.MonkeyPatch, codes: 
         pytest.param("SFUI1000", 400, 0, False, False, id="cm-super-upright-italic-is-plain"),
         pytest.param("SFProText-Regular", 400, 0, False, False, id="sf-pro-is-not-cm-super"),
         pytest.param("", 400, 0, False, False, id="unknown-font"),
+        # PDFium's weight is the stem width's (StemV): Typst gives Latin Modern Mono a
+        # StemV of 175, weight 840, so a regular cut by name is not bold by weight (#1698)
+        pytest.param("THOTOJ+LMMono10-Regular", 840, 0, False, False, id="regular-by-name"),
+        pytest.param("NimbusSanL-Regu", 700, 0, False, False, id="urw-regu-by-name"),
+        pytest.param("NimbusSanL-ReguItal", 700, 0, False, True, id="urw-regu-italic"),
+        pytest.param("SomeFont-Regular", 400, 1 << 18, True, False, id="force-bold-on-regular"),
+        pytest.param("CMMIB9", 728, 0, True, True, id="bold-math-italic-by-weight"),
     ],
 )
 def test_bold_and_italic(font: str, weight: int, flags: int, bold: bool, italic: bool) -> None:
     assert _style(font, weight, flags) == (bold, italic)
+
+
+def test_a_regular_typewriter_cut_with_wide_stems_is_not_bold() -> None:
+    """#1698 end to end: the regMMD paper's typewriter font, as Typst writes it (no
+    /FontWeight, a /StemV of 175, which PDFium reads as weight 840), is plain."""
+    descriptor = (
+        b"<< /Type /FontDescriptor /FontName /LMMono10-Regular /Flags 4"
+        b" /FontBBox [-451 -316 731 1016] /ItalicAngle 0 /Ascent 1016 /Descent -316"
+        b" /CapHeight 611 /StemV 175 >>"
+    )
+    data = one_page_pdf(
+        b"BT /F1 10 Tf 72 720 Td (require\\(regMMD\\)) Tj ET",
+        extra={
+            6: b"<< /Type /Font /Subtype /Type1 /BaseFont /LMMono10-Regular"
+            b" /FontDescriptor 7 0 R >>",
+            7: descriptor,
+        },
+        resources=b"<< /Font << /F1 6 0 R >> >>",
+    )
+    (run,) = read_pdf(data, "made.pdf").pages[0].lines[0].runs
+    assert (run.text, run.font, run.bold) == ("require(regMMD)", "LMMono10-Regular", False)
 
 
 def test_a_journal_cut_from_bigger_sheets_reads_on_across_its_heads_and_notes() -> None:

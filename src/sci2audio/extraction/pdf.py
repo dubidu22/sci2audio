@@ -124,6 +124,10 @@ _BOLD_NAME = re.compile(
     rf"bold|black|heavy|demi|medi(?!um)|cm\w*bx|{_TEX_CUT}(?:bx|bl|bi|xc|oc|rb|bm|sx|so)\d{{4}}",
     re.IGNORECASE,
 )
+# A cut named regular, as "LMMono10-Regular" or URW's "NimbusSanL-Regu", is not bold by its
+# weight: PDFium's weight is the stem width's (StemV), and a typewriter font's stems are wide
+# (Typst gives Latin Modern Mono a StemV of 175, weight 840, #1698).
+_REGULAR_NAME = re.compile(r"regular|-regu", re.IGNORECASE)
 _ITALIC_NAME = re.compile(
     rf"ital|oblique|cmti|cmbxti|cmsl|cmmi|{_TEX_CUT}(?:sl|ti|ci|sc|bl|bi|oc|si|so|it|st|vi)\d{{4}}",
     re.IGNORECASE,
@@ -1524,8 +1528,10 @@ def _char_text(code: int, hyphen: bool) -> str | None:
 
 
 def _style(font: str, weight: int, flags: int) -> tuple[bool, bool]:
-    """Bold and italic, from the font's weight and flags or, failing those, its name."""
-    bold = weight >= BOLD_WEIGHT or bool(flags & _FORCE_BOLD_FLAG) or bool(_BOLD_NAME.search(font))
+    """Bold and italic, from the font's weight and flags or, failing those, its name; a
+    regular cut by name is not bold by its weight."""
+    heavy = weight >= BOLD_WEIGHT and not _REGULAR_NAME.search(font)
+    bold = heavy or bool(flags & _FORCE_BOLD_FLAG) or bool(_BOLD_NAME.search(font))
     italic = bool(flags & _ITALIC_FLAG) or bool(_ITALIC_NAME.search(font))
     return bold, italic
 

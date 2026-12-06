@@ -55,7 +55,7 @@ import re
 
 from sci2audio.core import Block, BlockKind, Box, Part, TextLine, TextRun
 from sci2audio.layout.captions import opens_caption
-from sci2audio.layout.code import BodyText
+from sci2audio.layout.code import BodyText, monospace
 from sci2audio.layout.figure_text import FigureText, Held, Role, Unit, figure_text
 from sci2audio.layout.geometry import (
     Bars,
@@ -455,7 +455,12 @@ def make_row(
 
 def _bold(runs: list[TextRun], settings: LayoutSettings) -> bool:
     """True if nearly all the letters are bold and the line ends in bold words: a line that
-    opens with a bold run-in head ("Definition 1.") and goes on in regular words is not."""
+    opens with a bold run-in head ("Definition 1.") and goes on in regular words is not.
+    In a line mostly set in another font the typewriter runs are not weighed: a code name
+    in a bold title is set in a typewriter font that may have no bold cut (#1698)."""
+    other = [run for run in runs if not monospace(run.font)]
+    if 2 * sum(len(run.text) for run in other) > sum(len(run.text) for run in runs):
+        runs = other
     letters = sum(len(run.text) for run in runs)
     bold = sum(len(run.text) for run in runs if run.bold)
     worded = [run for run in runs if any(ch.isalpha() for ch in run.text)]
