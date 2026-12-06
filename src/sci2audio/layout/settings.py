@@ -20,6 +20,9 @@ class LayoutSettings:
     # ... and one language's outnumber the other's this many to 1. Whole documents fall far
     # apart: English corpus at most 1.1 % German ones, German papers at least 89.8 % (#219).
     language_ratio: float = 3.0
+    # A text with fewer common words is German or English when it has at least this many of
+    # that language's and none of the other's: a short pasted text says enough (#1511).
+    language_alone: int = 8
     body_size: float = 10.0  # points: the body size to assume when the file has no sizes
     row_overlap: float = 0.5  # boxes on one row overlap by this share of the lower one
 
