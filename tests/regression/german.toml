@@ -6815,3 +6815,28 @@ blocks = [
     { kind = "paragraph", runs = ["Jana Rot", { sup = "1" }] },
 ]
 expected = ["Messungen gemessen", "13CO Karten", "Jana Rot"]
+
+# ---- #1370 a two-part abbreviation after a number --------------------------------------------
+
+[[case]]
+id = "de-units-a-two-part-abbreviation-after-a-number-is-no-unit"
+audit = 0
+issue = 1370
+goal = "Nach einer Zahl ist der Buchstabe einer zweiteiligen Abkürzung, die der Abkürzungsschritt liest ('s. u.', 's. o.'), keine Einheit: ein kleines 'u.' nach dem Punkt beendet keinen Satz, also wird 's. u.' auf beiden Läufen 'siehe unten' gelesen; 's. Und' bleibt Sekunden mit Satzende (Entscheidung vom 5. Dez. 2026, #1370)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es waren 0,05 s. u. hier." },
+    { kind = "paragraph", text = "Es waren 10⁻³ s. u. hier." },
+    { kind = "paragraph", text = "Es waren 1.234 s. u. hier." },
+    { kind = "paragraph", text = "Siehe 3 s. u. hier." },
+    { kind = "paragraph", text = "Es waren 2,5 s. o. hier." },
+    { kind = "paragraph", text = "Es waren 0,05 s. Und dann." },
+]
+expected = [
+    "Es waren 0 Komma 0 5 siehe unten hier.",
+    "Es waren 10 hoch minus 3 siehe unten hier.",
+    "Es waren 1 234 siehe unten hier.",
+    "Siehe 3 siehe unten hier.",
+    "Es waren 2 Komma 5 siehe oben hier.",
+    "Es waren 0 Komma 0 5 Sekunden. Und dann.",
+]
