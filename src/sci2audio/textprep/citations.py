@@ -18,7 +18,9 @@ Author-year citations are brackets whose every ";"-part is a citation: optional 
 ("see", "e.g.,"), authors (names joined by ",", "and", "&", each maybe with "et al."), years
 ("2016a,b", "in press") and locators (", p. 8", ", Chapter 9"). Such a bracket goes; in a
 mixed bracket only the citation parts go ("(RNNGs; Dyer et al., 2016)" reads "(RNNGs)");
-used as the subject ("(Dasigi et al., 2019) note that") its names stay. A bracket of years
+used as the subject ("(Dasigi et al., 2019) note that") its names stay, and so they do as the
+object of a citing verb ("extends (Lee, 2018)"; "extends [12]" reads "reference 12"; #1426),
+but not after a German participle or a dependent clause's verb. A bracket of years
 right after a name is a narrative citation ("Smith (2019) shows"): only the bracket goes, so
 the names stay (TP-04); after an article the word names a thing, not an author ("the
 Olympics (2016)", D-448), unless "et al." or a second author shows a citation. A bracket of
@@ -174,6 +176,18 @@ class CitationWords:
     # how the slash of an edition's pair is read: "page 153, or 150", "Seite 153
     # beziehungsweise 150", "1988, or 2019" (#650, D-812)
     edition_join: str = ", or"
+    # citing verbs: a citation right after one is the verb's object, needed as after "in"
+    # ("This extends [12]." reads "reference 12"), a closed list so that a bracket after any
+    # other verb stays an aside ("Noise grows (Smith, 2019).", #1426)
+    verbs: frozenset[str] = frozenset()
+    # German prints its participle and the verb of a dependent clause at the clause's end, in
+    # the very forms of `verbs` ("wurde bestätigt (Müller, 2018)", "weil sie es erweitert
+    # [12]"): a citation after such a form is an aside. A clause holding one of `auxiliaries`
+    # makes the form a participle; one that a word of `dependent` opens, or that a relative
+    # pronoun of `relatives` opens after a comma, maybe after a preposition, makes it final
+    auxiliaries: frozenset[str] = frozenset()
+    dependent: frozenset[str] = frozenset()
+    relatives: frozenset[str] = frozenset()
 
 
 # a page: digits, or Roman numerals of the front matter ("S. XV", "pp. iv–vi", #455); no "d" or
@@ -235,6 +249,10 @@ WORDS: dict[str, CitationWords] = {
         )),
         pair_words=frozenset(["between", "both"]),
         pair_held=("as",),
+        verbs=frozenset((
+            "extends", "generalises", "generalizes", "confirms", "contradicts", "refutes",
+            "reproduces", "replicates", "revisits", "cites",
+        )),
         joins=r"and|&",
         others=r"et\s+al\.",
         other_words=frozenset(["et", "al."]),
@@ -346,6 +364,22 @@ WORDS: dict[str, CitationWords] = {
         )),
         pair_words=frozenset(["zwischen", "beide", "beiden"]),
         pair_held=("z. b.", "z.b.", "bspw."),
+        verbs=frozenset(["erweitert", "bestätigt", "widerlegt", "zitiert", "verallgemeinert"]),
+        auxiliaries=frozenset((
+            "wird", "werden", "wurde", "wurden", "worden", "würde", "würden", "werde", "ist",
+            "sind", "war", "waren", "sei", "seien", "wäre", "wären", "gewesen", "hat", "haben",
+            "hatte", "hatten", "habe", "hätte", "hätten",
+        )),
+        dependent=frozenset((
+            "dass", "daß", "weil", "da", "wenn", "ob", "obwohl", "obgleich", "als", "nachdem",
+            "indem", "sodass", "damit", "während", "bevor", "falls", "sofern", "soweit", "wie",
+            "wo", "was", "wer", "womit", "wodurch", "wobei", "worin", "wofür", "weshalb",
+            "warum", "seitdem", "ehe",
+        )),
+        relatives=frozenset((
+            "der", "die", "das", "dem", "den", "deren", "dessen", "denen", "welche", "welcher",
+            "welches", "welchem", "welchen",
+        )),
         abbreviations=frozenset((
             "a.", "abb.", "abschn.", "al.", "aufl.", "b.", "bd.", "bspw.", "bzw.", "ca.", "d.",
             "d.h.", "dr.", "etc.", "evtl.", "f.", "ff.", "ggf.", "gl.", "h.", "hrsg.", "inkl.",
@@ -392,6 +426,8 @@ _AFTER_START = re.compile(r"[.!?,;:]+(?:\s+|\Z)")
 _LOOK_BACK = 300  # characters looked at before a bracket, so a long block costs linear time
 _GLUES = ".,0123456789"  # what a removal must not join to a digit after it (#308)
 _CLOSE_AHEAD = re.compile(r"\s*\)")
+# where the clause of a citing verb starts: after the last of these (#1426)
+_CLAUSE_START = re.compile(r"[,;:!?()\[\]]|\.(?=\s)")
 _PLAIN_YEAR = re.compile(r"\s+(?:1[5-9]\d\d|20\d\d)\s*")  # a year alone, no comma or letter
 _COMMA_YEAR = re.compile(r"\s*,\s*(?:1[5-9]\d\d|20\d\d)\s*")  # ", 2019"
 _FULL_STOP_INSIDE = re.compile(r"[\d)]\s*\.\s*\Z")  # "(See Smith (2019).)", not "n.d."
@@ -1333,7 +1369,7 @@ class _Rules:
             self._whole.add(node.open)
             end = self._glued_page(text, node.close + 1)
             subject = self._is_subject(text, node.open, end)
-            if subject or self._previous_word(text, node.open) in self.words.nouns:
+            if subject or self._noun_at(text, node.open):
                 role = "is the subject of the sentence" if subject else "is part of the sentence"
                 return self._subject(text, node, names, end, role, self._joins_said(joins))
             only = node.children[0]
@@ -1604,7 +1640,7 @@ class _Rules:
             end = self._glued_page(text, node.close + 1)
             names = [self._part_authors(text, part) for part in named]
             subject = self._is_subject(text, node.open, end)
-            noun = self._previous_word(text, node.open) in self.words.nouns
+            noun = self._noun_at(text, node.open)
             if not node.children:
                 self._run_items[node.open] = _RunItem(
                     node.open, end, subject or noun, names=tuple(names)
@@ -1726,9 +1762,7 @@ class _Rules:
         end = self._glued_page(text, node.close + 1)
         subject = self._is_subject(text, node.open, end)
         role = "is the subject of the sentence" if subject else "is part of the sentence"
-        if (subject or self._previous_word(text, node.open) in self.words.nouns) and (
-            self._only_items(text, node)
-        ):
+        if (subject or self._noun_at(text, node.open)) and (self._only_items(text, node)):
             # a bracket of inner citations only, besides lead words, separators and a year
             # shell's year, names every one of them, as the flat form does: "((Smith, 2019)
             # (Lee, 2018)) is cited", "(see (Smith, 2019); (Lee, 2018)) is cited" and
@@ -1753,7 +1787,7 @@ class _Rules:
                 (read.printed(start), read.printed(end - 1) + 1)
                 for start, end in (self._part_authors(read.text, part) for part in named)
             ]
-        if subject or self._previous_word(text, node.open) in self.words.nouns:
+        if subject or self._noun_at(text, node.open):
             # "((Smith, 2019) Jones, 2020) is cited" reads "Jones is cited" on both runs; an
             # inner citation listed with the others keeps its names, as in the flat form:
             # "((Smith, 2019); Jones, 2020) is cited" reads "Smith and Jones" (#278, D-605),
@@ -2031,7 +2065,7 @@ class _Rules:
                 )
             printed = _printed(text[start:end])
         elif (
-            word not in self.words.before
+            (word not in self.words.before and not self._verb_object(before))
             or any(before.lower().endswith(aside) for aside in self.words.asides)
         ) and not self._is_subject(text, at, end):
             if listed is not None and self._needed_pair(node, before, word, keys is not None):
@@ -2830,6 +2864,30 @@ class _Rules:
         """The word before a position, lower case, without brackets or a glued footnote mark."""
         words = _before(text, position).split()
         return re.sub(r"\A\W*\d*", "", words[-1]).lower() if words else ""
+
+    def _noun_at(self, text: str, position: int) -> bool:
+        """True if the word before a position makes an author-year citation there a noun:
+        "in (Smith, 2019)", "extends (Lee, 2018)" (#1426)."""
+        noun = self._previous_word(text, position) in self.words.nouns
+        return noun or self._verb_object(_before(text, position))
+
+    def _verb_object(self, before: str) -> bool:
+        """True if `before` ends with a citing verb whose object a citation right after it is
+        (#1426): not a German form at its clause's end, a participle or a dependent clause's
+        verb, after which a citation is an aside ("wurde bestätigt (Müller, 2018)")."""
+        starts = [match.start() for match in _CLAUSE_START.finditer(before)]
+        opener = before[starts[-1]] if starts else ""
+        clause = before[starts[-1] + 1 :] if starts else before
+        words = [re.sub(r"\A\W*\d*|\W*\Z", "", word).lower() for word in clause.split()]
+        if not words or words[-1] not in self.words.verbs:
+            return False
+        rest = words[:-1]
+        if any(word in self.words.auxiliaries for word in rest):
+            return False
+        if rest and rest[0] in self.words.dependent:
+            return False
+        relative = rest[:1] if not rest or rest[0] not in self.words.nouns else rest[1:2]
+        return not (opener == "," and relative and relative[0] in self.words.relatives)
 
     def _glued_page(self, text: str, end: int) -> int:
         """The end of a page bracket glued to a citation ("(2022)[p. 8]"), or `end`."""

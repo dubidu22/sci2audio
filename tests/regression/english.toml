@@ -8057,3 +8057,41 @@ expected = [
     "The retention times differ.",
     "It is approximately here.",
 ]
+
+[[case]]
+id = "citations-a-citation-after-a-citing-verb-is-its-object"
+audit = 0
+issue = 1426
+goal = "A bracket right after a citing verb (extends, generalises, generalizes, confirms, contradicts, refutes, reproduces, replicates, revisits, cites) is the verb's object, read as after a preposition: author-year reads its names ('This extends Lee.'), numeric reads 'reference 12', a list or run once. After any other verb a bracket stays an aside ('Noise grows.'), and a narrative citation keeps its name as before (#1426)."
+blocks = [
+    { kind = "paragraph", text = "This extends (Lee, 2018)." },
+    { kind = "paragraph", text = "This extends [12]." },
+    { kind = "paragraph", text = "Our model generalises [3, 5] to graphs." },
+    { kind = "paragraph", text = "It generalizes (Lee and Koch, 2018)." },
+    { kind = "paragraph", text = "The result confirms [1] and [3]." },
+    { kind = "paragraph", text = "This contradicts (Lee, 2018; Koch, 2020)." },
+    { kind = "paragraph", text = "It refutes [12] and (Lee, 2018)." },
+    { kind = "paragraph", text = "This reproduces [4]–[6]." },
+    { kind = "paragraph", text = "It replicates (Lee et al., 2018) here." },
+    { kind = "paragraph", text = "This revisits [7]." },
+    { kind = "paragraph", text = "The review cites (see Smith, 2019)." },
+    { kind = "paragraph", text = "Noise grows (Smith, 2019)." },
+    { kind = "paragraph", text = "Noise grows [12]." },
+    { kind = "paragraph", text = "This extends Lee (2018)." },
+]
+expected = [
+    "This extends Lee.",
+    "This extends reference 12.",
+    "Our model generalises references 3 and 5 to graphs.",
+    "It generalizes Lee and Koch.",
+    "The result confirms references 1 and 3.",
+    "This contradicts Lee and Koch.",
+    "It refutes reference 12 and Lee.",
+    "This reproduces references 4 to 6.",
+    "It replicates Lee et al. here.",
+    "This revisits reference 7.",
+    "The review cites Smith.",
+    "Noise grows.",
+    "Noise grows.",
+    "This extends Lee.",
+]

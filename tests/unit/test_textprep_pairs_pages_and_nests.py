@@ -696,6 +696,8 @@ _PIECES = st.sampled_from(
         # #1429
         "sowie", "((Müller, 2019) sowie (Lee, 2018))", "[2x]", "x \u2248", "x \u00d7", "x \u2260",
         "times", "x", "Table [1]; [2]",
+        # #1426: citing verbs, and what makes a German one a participle or a final verb
+        "extends", "cites", "erweitert", "bestätigt", "wurde", "weil", "die",
     ]
 )  # fmt: skip
 
@@ -852,6 +854,8 @@ _RISKY = st.sampled_from(
         # "[2x]" after a sign only: alone it reads "reference 2x", then "2 times" (#1429)
         "[1\u20133]", "[1-3]", "x = [2x]", "[1, 2\u20134]", "[1, pp. 3-5]", "x \u2264", "50 %",
         "((Smith, 2019) and/or (Lee, 2018))", "((Smith, 2019) Or (Lee, 2018))",
+        # #1426
+        "extends", "confirms", "erweitert", "zitiert", "wurde", "dass",
     ]
 )  # fmt: skip
 
