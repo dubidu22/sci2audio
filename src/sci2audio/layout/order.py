@@ -24,11 +24,13 @@ the page.
 from __future__ import annotations
 
 import bisect
+import itertools
 import math
 import re
 from dataclasses import dataclass
 
 from sci2audio.core import Box, Drawing, Picture, TextLine
+from sci2audio.layout.captions import opens_caption
 from sci2audio.layout.geometry import boxed, line_size, minor, same_row, union
 from sci2audio.layout.maths import math_letters, number_alone
 from sci2audio.layout.settings import LayoutSettings
@@ -183,7 +185,11 @@ def reading_order(
     figure, #238) are read and find gutters like any other, but neither their text nor
     their fill counts for the columns.
     """
-    wide = [e for e in elements if e.box.x1 - e.box.x0 > settings.wide * width]
+    wrapped = wraps(elements, width, size, settings)
+    beside = {key for wrap in wrapped for key in wrap.members}  # cut by no line's middle
+    wide = [
+        e for e in elements if id(e) not in beside and e.box.x1 - e.box.x0 > settings.wide * width
+    ]
     taken = {id(e) for e in wide}
     reading = PageOrder([], 1, {})
 
@@ -192,18 +198,32 @@ def reading_order(
 
     total = _text(counted(elements))
     rest = [e for e in elements if id(e) not in taken]
-    for band, after in _bands(rest, _edges(wide, elements, settings)):
+    edges = _edges(wide, elements, settings)
+    edges = sorted(
+        [*edges, *((y, None) for wrap in wrapped for y in (wrap.top, wrap.bottom))],
+        key=lambda edge: edge[0],
+    )
+    for band, after in _bands(rest, edges):
+        wrap = next((w for w in wrapped if band and all(id(e) in w.members for e in band)), None)
+        if wrap is not None:
+            reading.ordered += _read_wrap(band, wrap, size, settings, reading.sides)
+            if after:
+                reading.ordered.append(after)
+            continue
         cuts = gutters(band, width, size, settings)
-        band = across(band, cuts, width, size, settings)
+        strips = caption_strips(band, cuts, size, settings)
+        band = across(band, strips or cuts, width, size, settings)
         depth = settings.column_depth - 1
-        ordered, breadth = _read_band(band, cuts, size, settings, reading.sides, depth)
+        ordered, breadth = _read_band(band, strips or cuts, size, settings, reading.sides, depth)
         reading.ordered += ordered
         mine = counted(band)
         if _text(mine) >= settings.column_text * total and _filled(mine, cuts, settings):
             count = _text_columns(mine, cuts, width, size, settings)
             reading.columns = max(reading.columns, count)
-            # what the cuts inside the page's columns add to their count
-            reading.nested = max(reading.nested, count + breadth - (len(cuts) + 1))
+            # what the cuts inside the page's columns add to their count; captions read in
+            # their strips are no columns of text (#1699)
+            added = 0 if strips else breadth - (len(cuts) + 1)
+            reading.nested = max(reading.nested, count + added)
         if after:
             reading.ordered.append(after)
     return reading
@@ -278,6 +298,232 @@ def across(
         Element(union([e.box for e in g]), lines=tuple(e.line for e in g if e.line))
         for g in formulas
     ]
+
+
+@dataclass(frozen=True)
+class Wrap:
+    """Text wrapped beside a figure at one edge of the text (#1699): the band it fills, from
+    `top` to `bottom`, the white between the text and the figure's strip (`cut`), what is
+    read in the band and what of it is the figure's strip (`members`, `strip`, by `id`)."""
+
+    top: float
+    bottom: float
+    cut: tuple[float, float]
+    members: frozenset[int]
+    strip: frozenset[int]
+
+
+def wraps(
+    elements: list[Element], width: float, size: float, settings: LayoutSettings
+) -> list[Wrap]:
+    """The places where running text wraps beside a figure at the right or left edge of the
+    text (Qiu p10, #1699).
+
+    A figure (more than a rule or a mark) stands at one edge of the text, and lines of text
+    wider than `wide` of the text area stand beside it: such lines cut the page into bands,
+    and the band would be read row by row, the figure's labels and caption into the text.
+    The figure's strip is the figure and what stands past the white beside those lines
+    within `float_gap` em of it or of each other (its labels, its caption under or over it).
+    The band runs from the top of the strip or of the first line beside it down to the foot
+    of the strip or of the text going on beside it; if that text's last line reaches its
+    edge (within `short_line` em), the paragraph goes on under the strip across the text,
+    and the band takes in its lines down to the first that ends short. Anything else in the
+    band, or anything in it reaching across the white beside the strip, and it is no wrap.
+    """
+    found = [_wrap(elements, place) for place in _wraps(elements, width, size, settings)]
+    mirrored = [
+        Element(Box(-e.box.x1, e.box.y0, -e.box.x0, e.box.y1), e.line, e.graphics, e.lines)
+        for e in elements
+    ]
+    places = _wraps(mirrored, width, size, settings, mirrored=True)
+    for top, bottom, (start, end), members, strip in places:
+        if not any(w.top < bottom and top < w.bottom for w in found):
+            found.append(_wrap(elements, (top, bottom, (-end, -start), members, strip)))
+    return found
+
+
+# a wrap with its members and its strip by index
+_Place = tuple[float, float, tuple[float, float], set[int], set[int]]
+
+
+def _wrap(elements: list[Element], place: _Place) -> Wrap:
+    top, bottom, cut, members, strip = place
+    ids = [id(e) for e in elements]
+    return Wrap(
+        top, bottom, cut, frozenset(ids[k] for k in members), frozenset(ids[k] for k in strip)
+    )
+
+
+def _wraps(
+    elements: list[Element],
+    width: float,
+    size: float,
+    settings: LayoutSettings,
+    mirrored: bool = False,
+) -> list[_Place]:
+    """`wraps` beside a figure at the right edge of the text; with `mirrored`, the page is
+    given mirrored (each box's x negated), so a line's end is its left edge."""
+    lines = [k for k, e in enumerate(elements) if e.line]
+    if not lines:
+        return []
+    left = min(elements[k].box.x0 for k in lines)
+    right = max(elements[k].box.x1 for k in lines)
+    mark, thin = settings.mark_height * size, settings.line_width * size
+    slack, gap, wide = settings.fill_slack * size, settings.float_gap * size, settings.wide * width
+    short = settings.short_line * size
+    down = sorted(range(len(elements)), key=lambda k: elements[k].box.y0)
+
+    def reaches(b: Box, end: float) -> bool:
+        """True if the line reaches `end`, its text's end: it ends no paragraph."""
+        return b.x0 <= left + short if mirrored else b.x1 >= end - short
+
+    found: list[_Place] = []
+    for anchor in elements:
+        box = anchor.box
+        if (
+            not anchor.graphics
+            or box.x1 < right - slack
+            or box.x0 - left <= wide
+            or any(top <= box.y0 <= bottom for top, bottom, *_ in found)
+            or minor([boxed(g) for g in anchor.graphics], mark, thin)
+        ):
+            continue
+        beside = [
+            b
+            for k in lines
+            if (b := elements[k].box).y0 < box.y1
+            and box.y0 < b.y1
+            and b.x1 < box.x0
+            and b.x1 - b.x0 > wide
+        ]
+        if len(beside) < 2:
+            continue
+        edge = max(b.x1 for b in beside)
+        strip = _strip(elements, anchor, edge, gap)
+        start = min(elements[k].box.x0 for k in strip)
+        top = min(*(elements[k].box.y0 for k in strip), *(b.y0 for b in beside))
+        foot = bottom = max(elements[k].box.y1 for k in strip)
+
+        full = False  # the last line of the text beside the strip, or under it, is full
+        for k in down:
+            b = elements[k].box
+            if k in strip or b.y0 <= top or not elements[k].line:
+                continue
+            if b.y0 > bottom + gap:
+                break
+            if b.x1 < start:  # the text going on beside the strip
+                bottom, full = max(bottom, b.y1), reaches(b, edge)
+            elif b.y0 <= foot:
+                continue  # beside the strip, and no text of it: no wrap (below)
+            elif full:  # the paragraph goes on under the strip
+                bottom, full = max(bottom, b.y1), reaches(b, right)
+            else:
+                break
+        members = {k for k, e in enumerate(elements) if top < (e.box.y0 + e.box.y1) / 2 < bottom}
+        if strip <= members and all(
+            k in strip or elements[k].box.x1 < start or elements[k].box.y0 > foot for k in members
+        ):
+            found.append((top, bottom, (edge, start), members, strip))
+    return found
+
+
+def _read_wrap(
+    band: list[Element], wrap: Wrap, size: float, settings: LayoutSettings, sides: Sides
+) -> list[Element]:
+    """The text that wraps beside a figure, down to the end of its paragraph under the
+    figure, then the figure's strip (#1699): the figure and its caption follow the text, as
+    a figure met inside a paragraph waits for it to end. The text beside the strip and the
+    strip take the white between them as their sides; the text under the strip none."""
+    start, end = wrap.cut
+    strip = [e for e in band if id(e) in wrap.strip]
+    text = [e for e in band if id(e) not in wrap.strip]
+    on_left = min(e.box.x0 for e in strip) < start
+    for e in text:
+        if e.box.x1 <= start:
+            sides[id(e)] = (None, start)
+        elif e.box.x0 >= end:
+            sides[id(e)] = (end, None)
+    outer = (None, start) if on_left else (end, None)
+    sides.update((id(e), outer) for e in strip)
+    depth = settings.column_depth - 1
+    return (
+        by_rows(text, settings.row_overlap)
+        + _read_column(strip, outer, size, settings, sides, depth)[0]
+    )
+
+
+def _strip(elements: list[Element], anchor: Element, edge: float, gap: float) -> set[int]:
+    """The figure's strip: the anchor and what stands past `edge` within `gap` of it or of
+    each other, by index."""
+    strip = {k for k, e in enumerate(elements) if e is anchor}
+    area = anchor.box
+    grown = True
+    while grown:
+        grown = False
+        for k, e in enumerate(elements):
+            b = e.box
+            if k not in strip and b.x0 > edge and b.y0 <= area.y1 + gap and area.y0 - gap <= b.y1:
+                strip.add(k)
+                area = union([area, b])
+                grown = True
+    return strip
+
+
+def caption_strips(
+    elements: list[Element], cuts: Cuts, size: float, settings: LayoutSettings
+) -> Cuts:
+    """The white between captions set side by side in narrow strips, each under its own
+    figure (Qiu p9, #1699), where the band's gutters (`cuts`) do not already part them: [] if
+    there are none, or if anything in the band crosses that white.
+
+    A caption's strip is its label's line (`captions.opens_caption`) and the lines chained
+    under it, each starting within `align` em of the label's left edge, within `float_gap`
+    em of the line above it, and opening no caption of its own: each "Figure N:" starts a
+    caption of its own. Two strips side by side, one beside the other at some height, are
+    parted at the white between them, however narrow: the band is read strip by strip, so
+    no caption takes up its neighbours' lines.
+    """
+    texts = sorted((e for e in elements if e.line), key=lambda e: e.box.y0)
+    heads = [e for e in texts if e.line is not None and opens_caption(e.line)]
+    if len(heads) < 2:
+        return []
+    reach, gap = settings.align * size, settings.float_gap * size
+    strips: list[Box] = []
+    for head in heads:
+        strip = [head]
+        for e in texts:
+            last = strip[-1].box
+            if e.box.y0 > last.y1 + gap:
+                break
+            if (
+                e.line is not None
+                and e.box.y0 > last.y0
+                and not same_row(last, e.box, settings.row_overlap)
+                and abs(e.box.x0 - head.box.x0) <= reach
+                and not opens_caption(e.line)
+            ):
+                strip.append(e)
+        strips.append(union([e.box for e in strip]))
+    strips.sort(key=lambda box: box.x0)
+    found: Cuts = []
+    for left, right in itertools.pairwise(strips):
+        beside = left.y0 < right.y1 and right.y0 < left.y1
+        if beside and left.x1 < right.x0 and (not found or found[-1][1] <= left.x1):
+            found.append((left.x1, right.x0))
+    if (
+        not found
+        or _parted(strips, cuts)
+        or any(e.box.x0 < end and e.box.x1 > start for e in elements for start, end in found)
+    ):
+        return []
+    return found
+
+
+def _parted(boxes: list[Box], cuts: Cuts) -> bool:
+    """True if the gutters (`cuts`) put each box in a column of its own."""
+    shown = [Element(box) for box in boxes]
+    columns = {_column(e, cuts) for e in shown}
+    return len(columns) == len(shown) and not any(_spans(e, cuts) for e in shown)
 
 
 def _bridges(row: list[Element], head: Element, cuts: Cuts, most: float) -> bool:
