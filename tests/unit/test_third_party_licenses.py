@@ -1,14 +1,16 @@
-"""The licence table puts a package where the lock says it goes (#1485).
+"""The licence table puts a package where the lock says it goes (#1485, #1911).
 
-A package that reaches users, directly or through another package, is listed under the
-run-time dependencies; one that only the dev group installs is listed under the test-only
-components. Whether a package ships is read from `uv.lock`, from sci2audio's own
-dependencies and its extras, never from the dev group. The version a row names is not
-checked, so a Dependabot bump does not turn the full run red.
+A package that reaches users, directly or through another package, is named under the
+run-time dependencies, in its own row or its parent's; one that only the dev group installs
+is listed under the test-only components. Whether a package ships is read from `uv.lock`,
+from sci2audio's own dependencies and its extras on every system, never from the dev group.
+No row names the version of a package in the lock: the lock holds it, and a version in a row
+would go stale with every Dependabot bump.
 """
 
 from __future__ import annotations
 
+import re
 import tomllib
 from pathlib import Path
 
@@ -67,6 +69,21 @@ def row(heading: str, link: str) -> str | None:
     return next((line for line in section(heading).splitlines() if link in line), None)
 
 
+def visible(text: str) -> str:
+    """The text a reader sees: a link's target is no place to name a package."""
+    return re.sub(r"\]\([^)]*\)", "]", text)
+
+
+def spelled(name: str) -> str:
+    """A lock name as the table may spell it: any case, `.` or `_` for `-`."""
+    return r"(?<![\w.-])" + r"[-_.]".join(map(re.escape, name.split("-")))
+
+
+def named(text: str, name: str) -> bool:
+    pattern = spelled(name) + r"(?![\w-]|\.\w)"
+    return re.search(pattern, visible(text), re.IGNORECASE) is not None
+
+
 @pytest.mark.parametrize(
     ("name", "link", "licence"),
     [
@@ -104,3 +121,33 @@ def test_the_httpx_row_does_not_claim_starlettes_test_client() -> None:
     assert found is not None
     assert "TestClient` runs on httpx2" in found
     assert "httpx2" in shipped()
+
+
+def test_every_package_the_lock_ships_is_named_under_the_run_time_dependencies() -> None:
+    """On any system, the catch-all included: a '...' names nothing (#1911)."""
+    rows = section(RUN_TIME)
+    assert sorted(name for name in shipped() if not named(rows, name)) == []
+
+
+def test_no_row_names_a_version_of_a_package_in_the_lock() -> None:
+    """A pin in a command that runs a package from outside the lock (`fonttools==4.55.3`)
+    is the command's, not a row's version."""
+    text = visible(LICENCES.read_text(encoding="utf-8"))
+    version = r"\]?\s+v?\d+(?:\.\d+)+"
+    stale = [
+        match.group(0)
+        for name in lock_packages()
+        for match in re.finditer(spelled(name) + version, text, re.IGNORECASE)
+    ]
+    assert stale == []
+
+
+def test_the_name_check_reads_the_table_as_written() -> None:
+    """The spellings the rows use match the lock's names, and nothing else does."""
+    assert named("[jaraco.classes](https://x)", "jaraco-classes")
+    assert named("MarkupSafe and pywin32_ctypes.", "markupsafe")
+    assert named("pywin32_ctypes.", "pywin32-ctypes")
+    assert not named("[spaCy](https://github.com/explosion/spacy-loggers)", "spacy-loggers")
+    assert not named("spacy-legacy", "spacy")
+    assert not named("the spacy.io site", "spacy")
+    assert not named("pyobjc-core", "pyobjc-framework-cocoa")
