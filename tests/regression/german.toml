@@ -6580,3 +6580,32 @@ expected = [
     "Gruppe 1-3a und 1-3h bleiben.",
     "1 bis 3 Komma 5 Zentimeter noise",
 ]
+
+[[case]]
+id = "de-citations-a-bracket-run-after-a-sign-a-step-reads-or-after-a-semicolon-reads-as-printed"
+audit = 0
+issue = 1429
+goal = "'≈', '×' und '≠' sind Zeichen wie '=' und '≤', und so das Wort, mit dem ein Schritt eines nach einem einzelnen Buchstaben liest ('x ungefähr', 'x mal'): der Lauf danach bleibt auf beiden Läufen wie gedruckt; ';' verbindet einen solchen Lauf wie ','. 'sowie' verbindet ein Nest wie 'und' und wird wie gedruckt gelesen; '[2x]' ist ein Faktor, kein Zitat (#1429)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "x ≈ [1], [2] und [3] gelten." },
+    { kind = "paragraph", text = "x × [1], [2] und [3] gelten." },
+    { kind = "paragraph", text = "x ≠ [1], [2] und [3] gelten." },
+    { kind = "paragraph", text = "Tabelle [1]; [2] und [3] zeigen es." },
+    { kind = "paragraph", text = "((Müller, 2019) sowie (Lee, 2018)) wird zitiert." },
+    { kind = "paragraph", text = "((Müller, 2019), (Koch, 2020) sowie (Lee, 2018)) wird zitiert." },
+    { kind = "paragraph", text = "Es gilt ((Müller, 2019) sowie (Lee, 2018)) hier." },
+    { kind = "paragraph", text = "((Müller, 2019) oder (Lee, 2018)) wird zitiert." },
+    { kind = "paragraph", text = "siehe [2x]." },
+]
+expected = [
+    "x ungefähr [1], [2] und [3] gelten.",
+    "x mal [1], [2] und [3] gelten.",
+    "x ungleich [1], [2] und [3] gelten.",
+    "Tabelle [1]; [2] und [3] zeigen es.",
+    "Müller sowie Lee wird zitiert.",
+    "Müller, Koch sowie Lee wird zitiert.",
+    "Es gilt hier.",
+    "Müller oder Lee wird zitiert.",
+    "siehe [2 mal].",
+]

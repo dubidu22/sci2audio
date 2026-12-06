@@ -86,8 +86,9 @@ DOUBLE_ARROW = r"⇐=*⇒|⇐=+|=+⇒|[⇒⇐⇔]|(?:<=>|=>)(?![<>=])"
 ARROW_JOINS = frozenset("<>=-\u2212!:~|\u21d0")
 # a numeric citation's number ("12", "3a") and item ("2–6"): the citations step removes square
 # brackets of them (D-171), and the statistics step must know which brackets a second run no
-# longer sees after a negation sign (#1246), so both share this one shape
-CITATION_NUMBER = r"[1-9]\d{0,3}(?:[a-z](?![\w-]))?"
+# longer sees after a negation sign (#1246), so both share this one shape. No "x" after it:
+# "2x" is a factor, as everywhere else (#1429)
+CITATION_NUMBER = r"[1-9]\d{0,3}(?:[a-wyz](?![\w-]))?"
 CITATION_ITEM = rf"{CITATION_NUMBER}(?:\s*[-\u2013\u2014]\s*{CITATION_NUMBER})?"
 _PIECED_LEFT_DOUBLE_END = re.compile("⇐=+\\Z")
 
