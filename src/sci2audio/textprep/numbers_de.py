@@ -738,6 +738,10 @@ def _hyphen_range_at(text: str, start: int) -> bool:
         return False
     if match["a"].count(".") == 1 and _sign_before().search(text_before(text, start)):
         return False  # "= 1.234-1998": a point decimal, left as printed with what joins it
+    if "." in match["a"]:
+        # a thousands number before the hyphen starts a range whichever side is larger: one
+        # read "1 234" (`_thousands`) leaves "234-1234" to a second run, a range there (#1934)
+        return True
     left = _value(match["a"])
     hundreds = _HUNDRED_BEFORE.search(text, max(0, start - 16), start)
     if hundreds and match["a"].isdigit() and len(match["a"]) <= 2:
