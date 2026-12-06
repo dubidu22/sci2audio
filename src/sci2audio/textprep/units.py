@@ -88,6 +88,7 @@ from sci2audio.textprep.readings import (
     Removed,
     Unread,
     Words,
+    first_from,
     holding,
     readings_of,
     second_run,
@@ -959,7 +960,11 @@ def _unit_after_quantity(
         first = terms[0].unit
         single = _single_letter(text[start:stop], first)
         glued = not spaced and not hyphen
-        if (single and glued and not powered) or _word_not_unit(text, terms, stop):
+        if (
+            (single and glued and not powered)
+            or _word_not_unit(text, terms, stop)
+            or _starts_abbreviation(text, start, stop, table.language)
+        ):
             parsed = None
         else:
             attributive = (hyphen and table.words.hyphen_singular) or _after_article(
@@ -1042,6 +1047,15 @@ def _one(text: str, number: re.Match[str], table: _Table, gender: str) -> str | 
     elif before in table.words.accusative:
         case = "accusative"
     return ones.get(case, ones["nominative"])[gender]
+
+
+def _starts_abbreviation(text: str, start: int, stop: int, language: str) -> bool:
+    """True if an abbreviation the abbreviations step reads starts where the unit would and
+    runs past it and a full stop: the "s" of "0,05 s. u." is no "Sekunde", since a lower-case
+    "u." after the full stop ends no sentence and a second run finds "siehe unten" there
+    (#1370). "0,05 s. Und dann." keeps its unit: there the step reads "s." alone."""
+    found = first_from(readings_of("abbreviations", text, language), start)
+    return found is not None and found.start == start and found.end > stop + 1
 
 
 def _starts_with_joint(text: str, at: int) -> bool:
