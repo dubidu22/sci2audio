@@ -183,6 +183,28 @@ def test_a_bold_run_in_head_does_not_make_its_line_bold() -> None:
     assert paragraphs(doc) == [first, joined([defined, *more])]
 
 
+def test_a_code_name_in_upright_typewriter_type_keeps_a_bold_title_one_paragraph() -> None:
+    """#1698, the regMMD paper's title: bold sans lines, the first naming the package and R
+    in a typewriter font with no bold cut. The typewriter words take the weight of the line
+    they stand in, so the title is one paragraph, not its first line and the rest."""
+    sans, mono = "LibertinusSans-Bold", "LMMono12-Regular"
+    first = (
+        TextRun("regMMD", mono, 22.9),
+        TextRun(": an", sans, 24.9, bold=True),
+        TextRun(" R", mono, 22.9),
+        TextRun(" package for parametric", sans, 24.9, bold=True),
+    )
+    rest = ["estimation and regression with maxi-", "mum mean discrepancy"]
+    title = [TextLine("t0", first, Box(LEFT, 60, 500, 90))]
+    title += [
+        TextLine(f"t{k}", (TextRun(text, sans, 24.9, bold=True),), Box(LEFT, y, 500, y + 29))
+        for k, (y, text) in enumerate(zip((85, 110), rest, strict=True), start=1)
+    ]
+    body = lines("a", LEFT, RIGHT, 200, 6)
+    doc = build_document(content([*title, *body]))
+    assert paragraphs(doc)[0] == joined(title)
+
+
 def test_a_footnote_mark_or_subscripts_do_not_cut_a_paragraph() -> None:
     """A line's size is the size most of its letters have: a small piece on its baseline
     (a footnote mark, a subscript) does not make it a line in smaller letters."""
