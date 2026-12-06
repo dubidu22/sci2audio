@@ -99,6 +99,10 @@
   list([
   ])
 # ---
+# name: test_every_footnote_is_introduced_and_its_mark_left_out[arxiv2026-qiu-bilevel]
+  list([
+  ])
+# ---
 # name: test_every_footnote_is_introduced_and_its_mark_left_out[computo2025-alquier-regmmd]
   list([
   ])

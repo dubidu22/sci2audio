@@ -6708,3 +6708,28 @@ expected = [
     "Es gab 5 und 1234 weitere.",
     "Es gab x hoch 12 und 1234 weitere.",
 ]
+
+[[case]]
+id = "de-a-decimal-after-zum-beispiel-is-left-as-printed"
+audit = 0
+issue = 1409
+goal = "'Beispiel' nach 'zum' ist kein Etikett: 'z. B. 3.5' und gedrucktes 'zum Beispiel 3.5' lesen auf beiden Läufen 'zum Beispiel 3.5', die Dezimalzahl bleibt wie gedruckt wie nach jedem anderen Wort; 'zum Bsp.' ebenso. 'im Beispiel 3.5' und 'Beispiel 3.5 zeigt' bleiben 'Beispiel 3 Punkt 5', 'z. B. 3,5' bleibt '3 Komma 5' (D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt z. B. 3.5 Liter hier." },
+    { kind = "paragraph", text = "Es gilt zum Beispiel 3.5 hier." },
+    { kind = "paragraph", text = "Zum Beispiel 3.5 gilt hier." },
+    { kind = "paragraph", text = "Es gilt zum Bsp. 3.5 hier." },
+    { kind = "paragraph", text = "Es steht im Beispiel 3.5 hier." },
+    { kind = "paragraph", text = "Beispiel 3.5 zeigt es." },
+    { kind = "paragraph", text = "Es gilt z. B. 3,5 Liter hier." },
+]
+expected = [
+    "Es gilt zum Beispiel 3.5 Liter hier.",
+    "Es gilt zum Beispiel 3.5 hier.",
+    "Zum Beispiel 3.5 gilt hier.",
+    "Es gilt zum Beispiel 3.5 hier.",
+    "Es steht im Beispiel 3 Punkt 5 hier.",
+    "Beispiel 3 Punkt 5 zeigt es.",
+    "Es gilt zum Beispiel 3 Komma 5 Liter hier.",
+]

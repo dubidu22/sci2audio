@@ -353,14 +353,27 @@ def documents() -> list[Content]:
         return corpus()
 
 
+# Corpus pages called unreadable though their text is right, as (file, page), each with the
+# Issue that reads them: Qiu's page 23, a proof whose subscripts run into their variables
+# ("dqbjt"), holds 5.7 % rare letter pairs (#1699).
+NOT_YET_READABLE: dict[tuple[str, int], int] = {("arxiv2026-qiu-bilevel.pdf", 23): 1976}
+
+
 def test_no_corpus_page_has_glyph_numbers_or_is_unreadable(documents: list[Content]) -> None:
-    # 12 papers (the IEEE sample since #799, the superscript-citation sample since #1505,
-    # Jones since #1697, regMMD since #1698), 1 EPUB, 4 own samples
-    assert len(documents) == 17
+    # 13 papers (the IEEE sample since #799, the superscript-citation sample since #1505,
+    # Jones since #1697, regMMD since #1698, Qiu since #1699), 1 EPUB, 4 own samples
+    assert len(documents) == 18
+    called = set()
     for content in documents:
         for page, measured in zip(content.pages, legibility(content), strict=True):
             assert page.unmapped == 0, (content.source.name, page.number)
+            key = (content.source.name, page.number)
+            if key in NOT_YET_READABLE and measured.unreadable:
+                called.add(key)
+                continue
             assert not measured.unreadable, (content.source.name, measured)
+    # a gap that closes shows here, so its entry is taken out
+    assert called == set(NOT_YET_READABLE)
 
 
 def shifted(text: str) -> str:

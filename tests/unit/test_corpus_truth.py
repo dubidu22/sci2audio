@@ -14,9 +14,6 @@ import pytest
 
 CORPUS = Path(__file__).resolve().parents[1] / "corpus"
 TRUTH = CORPUS / "truth"
-# Papers kept for the label check alone (#1600): no truth file yet, because layout does not
-# read them as their pages print and a truth file states the page, not the output.
-LABEL_CHECK = CORPUS / "label-check"
 
 SAMPLE_SUFFIXES = {".pdf", ".epub", ".md", ".txt"}
 DRAFT_SOURCES = {"pdf", "epub", "latex", "markdown", "text"}
@@ -75,7 +72,6 @@ def sample_files() -> list[Path]:
         if path.is_file()
         and path.suffix in SAMPLE_SUFFIXES
         and TRUTH not in path.parents
-        and LABEL_CHECK not in path.parents
         and path.name != "LICENSES.md"
     )
 
@@ -215,14 +211,6 @@ def test_every_corpus_file_has_one_truth_file() -> None:
     found = {path.stem for path in truth_files()}
     assert not expected - found, f"Corpus files without a truth file: {sorted(expected - found)}"
     assert not found - expected, f"Truth files without a corpus file: {sorted(found - expected)}"
-
-
-def test_a_label_check_paper_has_no_truth_file() -> None:
-    """Its truth file comes with the move into `papers/`, in the PR that makes layout read
-    it (#1600); a truth file here would be compared with nothing."""
-    kept = {path.stem for path in LABEL_CHECK.glob("*.pdf")}
-    assert kept, "tests/corpus/label-check/ holds no paper"
-    assert not kept & {path.stem for path in truth_files()}
 
 
 @pytest.mark.parametrize("path", truth_files(), ids=lambda path: path.name)

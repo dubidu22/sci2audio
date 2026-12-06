@@ -17,9 +17,6 @@ LICENSES = CORPUS / "LICENSES.md"
 NOT_SAMPLES = {"LICENSES.md"}
 TRUTH = CORPUS / "truth"  # hand-checked ground truth about the samples (Issue #16)
 PAPERS = CORPUS / "papers"  # the papers the truth, golden-file and conformance tests read
-# Papers kept for the label check alone (#1600): layout does not yet read them as their
-# pages print, so no truth file can pass and no test of the pipeline's output reads them.
-LABEL_CHECK = CORPUS / "label-check"
 
 # SPDX identifiers (plus "public domain") allowed by .claude/rules/licences.md for texts.
 ALLOWED_LICENCES = {
@@ -33,8 +30,8 @@ ALLOWED_LICENCES = {
 
 MAX_FILE_BYTES = 1_000_000  # no file over 1 MB
 MAX_TOTAL_BYTES = 10_000_000  # whole corpus under 10 MB
-# 13, not 10, so the three label-check papers (#1600) can join `papers/` once the pipeline
-# reads them (Colin, 6 Dec 2026: "Yes, raise to 13"; docs/decisions/2026-12-06-1944.md)
+# 13, not 10, so the three label-check papers (#1600) could join `papers/` once the pipeline
+# read them (Colin, 6 Dec 2026: "Yes, raise to 13"; docs/decisions/2026-12-06-1944.md)
 MIN_PAPERS, MAX_PAPERS = 5, 13
 
 REQUIRED_COLUMNS = ("File", "Title", "Authors", "Source", "Licence")
@@ -127,7 +124,7 @@ def test_total_size_under_limit() -> None:
 
 def test_corpus_has_papers_and_an_epub() -> None:
     # `papers/` alone, as LICENSES.md states the rule: the count bounds what every corpus
-    # test reads, and the label-check papers are read by none of them (#1600)
+    # test reads
     papers = [path for path in sample_files() if path.parent == PAPERS and path.suffix == ".pdf"]
     epubs = [path for path in sample_files() if path.suffix == ".epub"]
     assert MIN_PAPERS <= len(papers) <= MAX_PAPERS, f"{len(papers)} papers"
@@ -141,25 +138,11 @@ def test_licenses_md_states_the_paper_count_the_test_checks() -> None:
     assert set(stated) == {(str(MIN_PAPERS), str(MAX_PAPERS))}, stated
 
 
-def test_the_label_check_papers_are_listed_and_checked_like_any_other_sample() -> None:
-    """A PDF outside `papers/` is still third-party content in the repository: it has its
-    row with an allowed licence and keeps to the size limit (#1600)."""
-    kept = sorted(LABEL_CHECK.glob("*.pdf"))
-    assert kept, "tests/corpus/label-check/ holds no paper"
-    assert set(kept) <= set(sample_files())
-    rows = {listed_file(row): row for row in read_licence_table()}
-    for path in kept:
-        assert relative(path) in rows, f"{relative(path)} has no row in LICENSES.md"
-        assert rows[relative(path)]["Licence"] in ALLOWED_LICENCES
-        assert path.stat().st_size <= MAX_FILE_BYTES
-
-
-def test_no_pdf_lies_outside_the_two_folders_of_papers() -> None:
-    """A PDF anywhere else would be counted by no rule and read by no test."""
+def test_no_pdf_lies_outside_papers() -> None:
+    """A PDF anywhere else would be counted by no rule and read by no test; `label-check/`
+    went with its last paper (#1699)."""
     stray = [
-        relative(path)
-        for path in sample_files()
-        if path.suffix == ".pdf" and path.parent not in (PAPERS, LABEL_CHECK)
+        relative(path) for path in sample_files() if path.suffix == ".pdf" and path.parent != PAPERS
     ]
     assert not stray
 
