@@ -6761,3 +6761,18 @@ blocks = [
 expected = [
     "Es gilt ( wie gezeigt).",
 ]
+
+# ---- #1372 a title's end mark after a lower-case word --------------------------------------
+
+[[case]]
+id = "de-affiliation-marks-title-note-mark-after-a-lowercase-word"
+audit = 0
+issue = 1372
+goal = "Das Fußnotenzeichen am Ende eines Titels geht auch nach einem kleingeschriebenen Wort und öffnet keine Autorenzeile, so bleibt die Massenzahl des Untertitels; das Zeichen der Autorin geht."
+language = "de"
+blocks = [
+    { kind = "paragraph", runs = ["Messungen gemessen", { sup = "1" }] },
+    { kind = "paragraph", runs = [{ sup = "13" }, "CO Karten"] },
+    { kind = "paragraph", runs = ["Jana Rot", { sup = "1" }] },
+]
+expected = ["Messungen gemessen", "13CO Karten", "Jana Rot"]
