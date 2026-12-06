@@ -388,11 +388,15 @@ POWER_RANGE = re.compile(
     + f"|(?:{AFTER_A_POWER_OF_TEN})"
     + r"-\n?)(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹])"
 )
+# a letter (no digit) glued to a number; the hyphen ranges of both languages read their range
+# before one only where the units step reads a unit there (#1932)
+GLUED_LETTER = re.compile(r"[^\W\d_]")
 # a hyphen between two plain numbers that are not part of a longer chain; after a full stop
-# only an abbreviation's (`english_ranges`)
+# only an abbreviation's (`english_ranges`). A letter glued to the second number ends the
+# chain too, but `english_ranges` reads the range only where a unit is glued there
 _HYPHEN_RANGE = re.compile(
     r"(?<![\w,/:-])(?<!-\n)(?P<a>\d{1,4}(?:\.\d+)?)(?P<dash>-\n?)(?P<b>\d{1,4}(?:\.\d+)?)"
-    r"(?![\w/:-]|[.,]\d)"
+    r"(?:(?![\w/:-]|[.,]\d)|(?=" + GLUED_LETTER.pattern + "))"
 )
 # ... which a comma glued to it stops, as "1,000-2,000" holds grouped digits; but a comma list
 # of small whole numbers after a label ("Figures 1-3,5-8", "Fig.1-3,5–8") is read as the en
@@ -491,9 +495,10 @@ def outside_glued_runs(
     return kept
 
 
-def english_ranges(text: str) -> list[Candidate]:
+def english_ranges(text: str, unit_at: Callable[[int], bool] = lambda _: False) -> list[Candidate]:
     """Each English range's dash read as " to " ("3–5" as "3 to 5"), but in a run of numbers
-    glued to a word's full stop (`glued_to_a_word`)."""
+    glued to a word's full stop (`glued_to_a_word`). A hyphen range with a letter glued to it
+    is read only where `unit_at` says the units step reads a unit from that letter."""
     glued = glued_to_a_word(text, "en")
     found = []
     for match in (*_DASH_RANGE.finditer(text), *POWER_RANGE.finditer(text)):
@@ -504,6 +509,10 @@ def english_ranges(text: str) -> list[Candidate]:
     for match in _HYPHEN_RANGE.finditer(text):
         if float(match["a"]) >= float(match["b"]):
             continue  # "3-1" is a score or a code, not a range
+        if GLUED_LETTER.match(text, match.end()) and not unit_at(match.end()):
+            # "1-3a" is a label's or a code's; but "1-3cm" is a range, as a second run reads
+            # "1-3 centimetres", and as "1–3cm" is (#1932)
+            continue
         if text[match.start() - 1 : match.start()] == "." and not _is_glued_label(
             text, match.start()
         ):
