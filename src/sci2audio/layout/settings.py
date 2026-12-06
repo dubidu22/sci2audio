@@ -134,6 +134,8 @@ class LayoutSettings:
     #                              left edge, or further
     number_reach: float = 0.5  # em: an equation number ends this close to its column's
     #                            right edge
+    display_gap: float = 2.0  # em: a display's row opening with a sign ("≤ …", "+ …") goes
+    #                           on with the rows above it this far under them (#1954)
     math_share: float = 0.4  # a display line without a number is a formula if this share of
     #                          its letters is set in a math font or is a math symbol
     # the fonts that set mathematics (names start so; a subset prefix like "ABCDEF+" is left out)

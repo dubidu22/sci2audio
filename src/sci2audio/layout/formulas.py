@@ -50,8 +50,8 @@ from dataclasses import dataclass, field, replace
 from statistics import median
 
 from sci2audio.core import Block, BlockKind, Box, Content, Page, Part, TextLine
-from sci2audio.layout.geometry import VerticalIndex, boxed, line_size, rows, union
-from sci2audio.layout.maths import math_letters, number_alone, number_at_end
+from sci2audio.layout.geometry import VerticalIndex, boxed, line_size, rows, same_row, union
+from sci2audio.layout.maths import math_letters, number_alone, number_at_end, prose
 from sci2audio.layout.settings import LayoutSettings
 from sci2audio.layout.split import kept, read_rows
 
@@ -59,6 +59,12 @@ Edges = tuple[float, float]
 # relation signs: = < > and less or equal, greater or equal, not equal, almost equal,
 # identical, tilde operator, proportional to
 _SIGNS = "=<>\u2264\u2265\u2260\u2248\u2261\u223c\u221d"
+# what a display's row broken at an operator opens with: a relation sign, plus, minus (and
+# the hyphen a minus may be given as), plus or minus, times
+_OPENS = _SIGNS + "+-\u2212\u00b1\u2213\u00d7\u00b7"
+# a line sharing at most this share of its height with a display only touches it: the
+# sentence that leads into the display, its descenders on the display's top (Qiu p18, #1954)
+_TOUCH = 0.1
 _LIST_MARK = re.compile(
     r"[\N{BULLET}\N{WHITE BULLET}\N{BLACK SMALL SQUARE}\N{TRIANGULAR BULLET}]\s"
 )
@@ -81,6 +87,7 @@ class _State:
     body: float
     settings: LayoutSettings
     taken: set[str] = field(default_factory=set)
+    usual: float = 0.0  # the white between two rows of prose in a column, the middle one
 
     def kind(self, item: str) -> BlockKind:
         return self.blocks[self.owner[item]].kind
@@ -158,6 +165,7 @@ def find_formulas(
         if graphic.box
     }
     state = _State(blocks, owner, columns, named, boxes, body, settings)
+    state.usual = _usual_white(content, state)
     lines = {line.id: line for page in content.pages for line in page.lines}
     found: list[_Formula] = []
     for block in blocks:  # read across both columns by the reading order (#34)
@@ -172,6 +180,27 @@ def find_formulas(
     for page in content.pages:
         found += _on_page(page, state)
     return _assemble(blocks, found, {k: len(line.text) for k, line in lines.items()}, settings)
+
+
+def _usual_white(content: Content, state: _State) -> float:
+    """The white between two rows of prose one under the other in a column, the middle one
+    over the document: the white between the lines of a paragraph, as a rule."""
+    white: list[float] = []
+    for page in content.pages:
+        by_column: dict[Edges, list[TextLine]] = {}
+        for line in page.lines:
+            if line.box and line.id in state.columns and line.id in state.owner:
+                by_column.setdefault(state.columns[line.id], []).append(line)
+        for members in by_column.values():
+            found = rows(members, state.settings.row_overlap)
+            worded = [prose(row, state.settings.math_fonts) for row in found]
+            boxes = [union([boxed(li) for li in row]) for row in found]
+            white += [
+                boxes[k + 1].y0 - boxes[k].y1
+                for k in range(len(found) - 1)
+                if worded[k] and worded[k + 1]
+            ]
+    return median(white) if white else 0.0
 
 
 def _on_page(page: Page, state: _State) -> list[_Formula]:
@@ -308,12 +337,14 @@ def _chains(
     members: list[TextLine], edges: Edges, numbers: dict[str, str], state: _State
 ) -> list[list[TextLine]]:
     """The column's runs of display lines, top to bottom, each line within `float_gap` of
-    the run so far; a line of running text ends a run."""
+    the run so far, or within `display_gap` where the row it starts opens with a sign
+    (`_goes_on`); a line of running text ends a run."""
     left, right = edges
     settings = state.settings
     indent, gap = settings.formula_indent * state.body, settings.float_gap * state.body
     slack = settings.fill_slack * state.body
     overlap = settings.row_overlap
+    fonts = settings.math_fonts
     heads = VerticalIndex([boxed(line) for line in members if line.id in numbers])
     paragraph = [line for line in members if state.kind(line.id) is BlockKind.PARAGRAPH]
     display = {
@@ -323,11 +354,26 @@ def _chains(
         or heads.on_row(boxed(line), overlap)
         or (boxed(line).x0 >= left + indent and boxed(line).x1 <= right - slack)
     }
+    start = settings.indent * state.body
+    # a row set in mathematics that holds no word of prose is a display's even where it
+    # starts at the column's edge (an aligned display set flush left, its step marks "(a)"
+    # at the edge, a fraction's numerator "1" there, Qiu pp. 23 and 26, #1954), unless it
+    # goes on with the prose above it at a paragraph's spacing: the end of a sentence
+    # "… with By = By,j = By." (Qiu p24)
+    space = state.usual + settings.paragraph_space * state.body
+    level = rows(paragraph, overlap)
+    for k, row in enumerate(level):
+        if prose(row, fonts) or math_letters(row, fonts) < settings.math_share:
+            continue
+        if k and prose(level[k - 1], fonts):
+            above = max(boxed(li).y1 for li in level[k - 1])
+            if min(boxed(li).y0 for li in row) - above <= space:
+                continue
+        display |= {li.id for li in row if boxed(li).x1 <= right - slack}
     # the rest of a display line's row, unless it is running text: running text starts at
     # the column's edge or one paragraph indent in, and fills the column. A piece that
     # starts a formula's indent in is no running text even if it reaches the edge
     # (the second row of nowak's Eq. (14))
-    start = settings.indent * state.body
     shown = VerticalIndex([boxed(line) for line in paragraph if line.id in display])
     display |= {
         line.id
@@ -348,18 +394,42 @@ def _chains(
     chains: list[list[TextLine]] = []
     current: list[TextLine] = []
     bottom = 0.0
+    parted = False  # only white parts the current run from the one before
     for line in sorted(members, key=lambda li: boxed(li).y0):
         box = boxed(line)
         if line.id not in display:
             chains += [current] if current else []
-            current = []
+            current, parted = [], False
             continue
         if current and box.y0 > bottom + gap:
             chains.append(current)
-            current = []
+            current, parted = [], True
+        if not current and parted and _goes_on(chains[-1], line, paragraph, state):
+            current = chains.pop()
         current.append(line)
         bottom = max(bottom, box.y1) if len(current) > 1 else box.y1
     return chains + ([current] if current else [])
+
+
+def _goes_on(
+    chain: list[TextLine], line: TextLine, paragraph: list[TextLine], state: _State
+) -> bool:
+    """True if the line starts a row that goes on with the display above it (`chain`),
+    white alone between them: within `display_gap` em of it, the row's first piece opening
+    with a sign (`_OPENS`), as an aligned row broken at an operator does (Qiu p25, #1954).
+    Its step mark above the sign ("(a)", set smaller) goes on with it too."""
+    settings = state.settings
+    white = boxed(line).y0 - max(boxed(li).y1 for li in chain)
+    if white > settings.display_gap * state.body:
+        return False
+    smaller = (1 - settings.size_change) * state.body
+    below = [li for li in paragraph if boxed(li).y0 >= boxed(line).y0 and li.id != line.id]
+    for row in rows([line, *below], settings.row_overlap):
+        if all(run.size < smaller for li in row for run in li.runs):
+            continue  # a step mark or a limit over the row
+        first = min(row, key=lambda li: boxed(li).x0).text.lstrip()
+        return first[:1] in _OPENS if first else False
+    return False
 
 
 def _grown(
@@ -507,10 +577,15 @@ def _unnumbered(group: list[TextLine], column: _Column, state: _State) -> bool:
     set smaller, alone on its rows, further in than the running text above it, and no list
     entry."""
     settings = state.settings
+    fonts = settings.math_fonts
     smaller = (1 - settings.size_change) * state.body
-    if not any(line_size(line) >= smaller for line in group):
+    # a row of a display may hold more letters set smaller than at body size (#1954)
+    if not any(run.size >= smaller for line in group for run in line.runs):
         return False
-    if math_letters(group, settings.math_fonts) < settings.math_share:
+    share = math_letters(group, fonts)
+    # a display without a word of prose may set its digits, brackets and bold letters in
+    # the text's roman (Qiu p5's difference of two responses, #1954)
+    if share < settings.math_share and (share == 0 or prose(group, fonts)):
         return False
     if any(_LIST_MARK.match(line.text) for line in group):
         return False
@@ -519,15 +594,30 @@ def _unnumbered(group: list[TextLine], column: _Column, state: _State) -> bool:
     members = column.members
     for k in column.index.meeting(box.y0, box.y1):
         line = members[k]
-        if line.id not in ids and boxed(line).y0 < box.y1 and boxed(line).y1 > box.y0:
+        if line.id not in ids and same_row(boxed(line), box, _TOUCH):
             return False  # inline: running text on its rows
     # the line above ending lowest, the first of those read on a tie
     end = bisect_right(column.bottoms, box.y0)
     above = (members[column.by_bottom[n]] for n in range(end - 1, -1, -1))
     last = next((line for line in above if line.id not in ids), None)
-    if last is not None:
-        return box.x0 >= boxed(last).x0 + settings.indent * state.body
-    return True
+    if last is None or box.x0 >= boxed(last).x0 + settings.indent * state.body:
+        return True
+    # flush with the text above, it is a display only if it holds no prose and white sets
+    # it apart above and below, as TeX sets a display (#1954)
+    return not prose(group, fonts) and _set_apart(box, boxed(last), column, ids, state)
+
+
+def _set_apart(box: Box, last: Box, column: _Column, ids: set[str], state: _State) -> bool:
+    """True if more white than the usual white between rows of prose (`_usual_white`), by
+    `paragraph_space` em, stands above the box (under `last`), and more than that usual
+    white below it: TeX sets a display's skip above it, and under a display whose last row
+    reaches down (a fraction's denominator) the text may go on closer (Qiu p25)."""
+    below = min(
+        (boxed(li).y0 for li in column.members if li.id not in ids and boxed(li).y0 >= box.y1),
+        default=math.inf,
+    )
+    space = state.settings.paragraph_space * state.body
+    return box.y0 - last.y1 > state.usual + space and below - box.y1 > state.usual
 
 
 def _assemble(

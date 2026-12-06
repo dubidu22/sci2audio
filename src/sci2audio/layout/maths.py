@@ -13,6 +13,7 @@ _NUMBER = r"(?:[A-Z]\.?)?\d{1,3}(?:\.\d{1,2})*[a-z]?"
 _ALONE = re.compile(rf"\s*\((?P<number>{_NUMBER})\)\s*")
 _AT_END = re.compile(rf".*\S\s+\((?P<number>{_NUMBER})\)\s*")
 _TAG = re.compile(rf"\\tag\*?\{{\s*(?P<number>{_NUMBER})\s*\}}")  # TeX: \tag{3}
+_WORD = re.compile(r"[^\W\d_]{2,}")  # two or more letters together
 
 
 def number_alone(line: TextLine) -> str | None:
@@ -45,3 +46,14 @@ def math_letters(lines: list[TextLine], fonts: tuple[str, ...]) -> float:
                 total += 1
                 maths += font.startswith(fonts) or unicodedata.category(ch) == "Sm"
     return maths / total if total else 0.0
+
+
+def prose(lines: list[TextLine], fonts: tuple[str, ...]) -> bool:
+    """True if the lines hold a word of two or more letters set in no math font: running
+    text, or an operator's name set in roman ("min"). A display's variables are single
+    letters, its digits and brackets may be set in the text's roman (#1954)."""
+    return any(
+        not run.font.rsplit("+", 1)[-1].startswith(fonts) and _WORD.search(run.text)
+        for line in lines
+        for run in line.runs
+    )
