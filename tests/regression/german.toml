@@ -6557,6 +6557,31 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-hyphen-range-before-a-glued-unit"
+audit = 0
+issue = 1932
+goal = "Ein Bindestrich-Bereich vor einer angeklebten Einheit wird auf beiden Läufen als Bereich gelesen: '1-3,5cm' liest '1 bis 3 Komma 5 Zentimeter', wie '1–3cm' und '1-3,5 cm', auch hochgestellt am Anfang des Blocks; früher ließ ein erster Lauf '1-3,5 Zentimeter' stehen und ein zweiter las 'bis'. Ein angeklebter Buchstabe, der keine Einheit ist ('1-3a', '1-3h'), bleibt wie gedruckt (#1366, #1932)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es waren 1-3,5cm Wasser." },
+    { kind = "paragraph", text = "Es waren 1-3cm Wasser." },
+    { kind = "paragraph", text = "Es waren 0-1cm Wasser." },
+    { kind = "paragraph", text = "Es waren 1-3mg/kg hier." },
+    { kind = "paragraph", text = "Es waren 1-3cm2 hier." },
+    { kind = "paragraph", text = "Gruppe 1-3a und 1-3h bleiben." },
+    { kind = "paragraph", runs = [{ sup = "1-3,5" }, "cm noise"] },
+]
+expected = [
+    "Es waren 1 bis 3 Komma 5 Zentimeter Wasser.",
+    "Es waren 1 bis 3 Zentimeter Wasser.",
+    "Es waren 0 bis 1 Zentimeter Wasser.",
+    "Es waren 1 bis 3 Milligramm pro Kilogramm hier.",
+    "Es waren 1 bis 3 Quadratzentimeter hier.",
+    "Gruppe 1-3a und 1-3h bleiben.",
+    "1 bis 3 Komma 5 Zentimeter noise",
+]
+
+[[case]]
 id = "de-citations-a-bracket-run-after-a-sign-a-step-reads-or-after-a-semicolon-reads-as-printed"
 audit = 0
 issue = 1429

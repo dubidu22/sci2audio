@@ -568,7 +568,7 @@ def find_numbers(
     minus is not also read as a minus sign.
     """
     plain = fold(text)
-    ranges = english_ranges(text)
+    ranges = english_ranges(text, _unit_glued_at(text))
     dates = _iso_dates(text)
     found = pick(
         [
@@ -1017,10 +1017,16 @@ def _counts(
     return found
 
 
+def _unit_glued_at(text: str) -> Callable[[int], bool]:
+    """Whether the units step reads a unit from a position in `text`, glued to the number
+    before it ("1-3cm" is "1-3 centimetres" after it): a range before it is read (#1932)."""
+    return lambda at: unit_glued(text, at, "en")
+
+
 def _ranged(text: str) -> list[list[re.Match[str]]]:
     """The four-digit numbers in runs: those joined by a dash N2 reads "to" share a run, so
     a second run, seeing "to" between them, reads them as the first one does."""
-    joins = {(c.start, c.end) for c in english_ranges(text)}
+    joins = {(c.start, c.end) for c in english_ranges(text, _unit_glued_at(text))}
     runs: list[list[re.Match[str]]] = []
     for match in _FOUR_DIGITS.finditer(text):
         if runs and (runs[-1][-1].end(), match.start()) in joins:
