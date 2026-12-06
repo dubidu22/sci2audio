@@ -1273,8 +1273,9 @@ def test_the_journal_s_identifier_and_date_lines_on_the_first_page_are_footers()
     assert sorted(texts(doc, BlockKind.FURNITURE)) == sorted(furniture)
     assert roles(doc) == ["footer"] * 4
     assert subtitle.text in [b.text for b in doc.blocks]  # a block of its own
-    assert cited.text in texts(doc)
-    assert later[0].text in texts(doc)
+    read = texts(doc, BlockKind.PARAGRAPH)
+    assert cited.text in read
+    assert later[0].text in read
 
 
 def test_footnote_marks_that_go_up_with_the_page_are_read() -> None:
