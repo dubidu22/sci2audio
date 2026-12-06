@@ -74,6 +74,45 @@ def test_a_number_the_rule_reads_as_a_year_may_be_a_count() -> None:
 @pytest.mark.parametrize(
     "text",
     [
+        "Jones, 2020 holds.",
+        "Jones, 2020 [1] holds.",
+        "Smith and Jones, 2020 holds.",
+        "Smith et al., 2020 holds.",
+        "Müller, 2019 shows.",
+        "WHO, 2019 guidelines apply.",
+    ],
+)
+def test_a_year_after_an_author_name_and_a_comma_is_read_as_a_year(text: str) -> None:
+    """#1424: the year of an author-year citation; the doubt stays, since a name before a
+    comma may still begin a count."""
+    (doubt,) = doubts(text)
+    assert doubt.rule == "a"
+    year = text[doubt.span.start : doubt.span.end]
+    assert on(text, STEP.find(document(text), StepContext("en")), year) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "However, 2020 patients were enrolled.",  # a sentence opener is no name
+        "In Germany, 2020 patients were enrolled.",  # a place after "in"
+        "We saw them in Berlin, 2020 patients in all.",
+        "Overall, 2020 samples were frozen.",
+        "Table A, 2020 patients were seen.",  # one letter: a label or an initial
+        "They used 1500 Hz, 2020 samples each.",  # a unit after a number
+    ],
+)
+def test_a_capital_word_before_a_comma_that_is_no_author_keeps_the_count(text: str) -> None:
+    (doubt,) = doubts(text)
+    assert doubt.rule == "b"
+    year = text[doubt.span.start : doubt.span.end]
+    (edit,) = on(text, STEP.find(document(text), StepContext("en")), year)
+    assert edit.replacement == f"{year[0]},{year[1:]}"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "in 2019 studies",  # a word before that makes it a year
         "The 2019 guidelines say so.",
         "1234 patients",  # no year
