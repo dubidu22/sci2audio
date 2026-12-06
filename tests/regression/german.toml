@@ -6875,3 +6875,30 @@ expected = [
     "Noise stört.",
     "Lärm stört.",
 ]
+
+[[case]]
+id = "de-citations-brackets-joined-by-und-or-side-by-side-are-one-run"
+audit = 0
+issue = 1392
+goal = "Quellenklammern, die 'und', '&', ',' oder ';' verbindet oder die nur ein Leerzeichen oder nichts trennt, sind ein Lauf, welcher Art auch immer, auch nur Autor-Jahr-Klammern; der ganze Lauf entscheidet zusammen: gehört eine Klammer zum Satz, wird der ganze Lauf gelesen, sonst geht er ganz als Einschub, und kein 'und' bleibt stehen (Entscheid vom 5. Dez. 2026, #1392; #1396 Punkt 4). Unverändert: einzelne Klammern und die Läufe, die schon gut lesen."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Siehe (Müller, 2019) und (Schmidt, 2020)." },
+    { kind = "paragraph", text = "Es gilt (Müller, 2019) und (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt [1] und (Müller, 2019)[12] hier." },
+    { kind = "paragraph", text = "Rauschen (Müller, 2019) [12] und (Lee, 2020) hier." },
+    { kind = "paragraph", text = "( [53] und (Müller, 2019) diskutieren es)." },
+    { kind = "paragraph", text = "Es liegt zwischen (Müller, 2019) und (Lee, 2020)." },
+    { kind = "paragraph", text = "Siehe (Müller, 2019) [12]." },
+    { kind = "paragraph", text = "Zwischen [12] und (Müller, 2019) liegt es." },
+]
+expected = [
+    "Siehe Müller und Schmidt.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Rauschen hier.",
+    "(Quelle 53 und Müller diskutieren es).",
+    "Es liegt zwischen Müller und Lee.",
+    "Siehe Müller, Quelle 12.",
+    "Zwischen Quelle 12 und Müller liegt es.",
+]

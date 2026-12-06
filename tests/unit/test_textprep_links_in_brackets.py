@@ -84,8 +84,9 @@ def test_links_in_brackets_read_the_same_on_a_second_run(
         ("en", "As said by Lee (Smith, 2019)[12] it holds.", "As said by Lee it holds."),
         ("en", "As said by Lee (Smith, 2019)[12][13] it holds.", "As said by Lee it holds."),
         ("de", "Wie Weber (Müller, 2019)[12] zeigt.", "Wie Weber zeigt."),
-        ("en", "It holds and (Smith, 2019)[12] more.", "It holds and reference 12 more."),
-        ("en", "It holds and (Smith, 2019) [12] more.", "It holds and reference 12 more."),
+        # ... where "and" makes it the sentence's own, so its run is read whole (#1392)
+        ("en", "It holds and (Smith, 2019)[12] more.", "It holds and Smith, reference 12 more."),
+        ("en", "It holds and (Smith, 2019) [12] more.", "It holds and Smith, reference 12 more."),
         ("en", "Text (see https://example.org)[12] more.", "Text more."),
         (
             "en",
@@ -103,8 +104,9 @@ def test_links_in_brackets_read_the_same_on_a_second_run(
         ("en", "It is in Ref. (see https://example.org) [3] here.", "It is in reference 3 here."),
         ("de", "Ref. https://x.org [3, 4] mehr.", "Quellen 3 und 4 mehr."),
         ("en", "Ref. (Smith, 2019) [12] shows it.", "Reference 12 shows it."),
-        # glued to the word itself, it stays as before
-        ("en", "As said by Lee(Smith, 2019)[12] it holds.", "As said by Lee[12] it holds."),
+        # glued to a citation glued to a word, it is of the citation's run, which goes whole
+        # (#1392; it stayed glued to the word before)
+        ("en", "As said by Lee(Smith, 2019)[12] it holds.", "As said by Lee it holds."),
         # #339: year shells around a citation that goes go with it, however deep
         ("en", "Text ((Smith, 2019) 2020) more.", "Text more."),
         ("en", "Text (((Smith, 2019) 2020) 2021) more.", "Text more."),
