@@ -693,6 +693,9 @@ _PIECES = st.sampled_from(
         "[1], [2] and [3]", "[1], [2]", "[1], [2] or [3]", "((Smith, 2019) (Lee, 2018))",
         "((Smith, 2019) 2021)", "(see (Smith, 2019); and (Lee, 2018))",
         "(Jones, 2020; ; Lee, 2018)", "Smith and https://x.org", "Lee, and",
+        # #1429
+        "sowie", "((Müller, 2019) sowie (Lee, 2018))", "[2x]", "x \u2248", "x \u00d7", "x \u2260",
+        "times", "x", "Table [1]; [2]",
     ]
 )  # fmt: skip
 
@@ -900,13 +903,14 @@ def test_a_sign_before_a_removal_that_takes_its_join_word_is_read_on_both_runs(
     assert read_all(printed, language) == said
 
 
+_SIGNS_A_STEP_READS = ["x ≈", "x \u00d7", "x ≠"]  # #1429
 _HEADS = {
-    "en": ["Table", "Eq.", "x =", "x <", "x ≤", "y ∈", "50%", "It holds"],
-    "de": ["Tabelle", "Gl.", "x =", "x <", "x ≤", "y ∈", "50 %", "Es gilt"],
+    "en": ["Table", "Eq.", "x =", "x <", "x ≤", "y ∈", "50%", "It holds", *_SIGNS_A_STEP_READS],
+    "de": ["Tabelle", "Gl.", "x =", "x <", "x ≤", "y ∈", "50 %", "Es gilt", *_SIGNS_A_STEP_READS],
 }
 _JOINS = {
-    "en": [", ", " and ", ", and ", " or ", "\u2013"],
-    "de": [", ", " und ", ", und ", " oder ", "\u2013"],
+    "en": [", ", " and ", ", and ", " or ", "\u2013", "; "],
+    "de": [", ", " und ", ", und ", " oder ", "\u2013", "; "],
 }
 _HELD = st.sampled_from(
     ["1", "2", "12", "1-3", "2\u20134", "1, 2\u20134", "2x", "1, pp. 3-5", "1, 3", "MH17"]

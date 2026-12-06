@@ -101,6 +101,52 @@ def test_too_little_text_does_not_tell() -> None:
     assert guess.language == ""
 
 
+# Own sentences: nine short ones, 11 common German words and no English one (#1511).
+SHORT_GERMAN = (
+    "Die Teilnehmenden schliefen im Mittel sieben Stunden, und die Reaktionszeit sank mit "
+    "jeder Stunde Schlaf. Wer länger schlief, reagierte schneller. Jüngere Menschen "
+    "profitierten stärker als ältere. Kaffee veränderte das Ergebnis nicht. Am Wochenende "
+    "schliefen viele länger. Die Messung fand morgens statt. Gemessen wurde zweimal. Zwei "
+    "Personen brachen ab. Weitere Studien sollen das prüfen."
+)
+
+
+def test_a_short_german_text_with_no_english_word_is_german() -> None:
+    """#1511: nine sentences have fewer than 20 common words, but 11 German ones and no
+    English one tell the language; it is read in German, without the fallback warning."""
+    guess = guess_language(content_of(SHORT_GERMAN))
+    assert (guess.german, guess.english, guess.language) == (11, 0, "de")
+    document = build_document(content_of(SHORT_GERMAN))
+    assert (document.language, document.language_source) == ("de", LanguageSource.TEXT)
+
+
+@pytest.mark.parametrize(
+    ("german", "english", "expected"),
+    [
+        (13, 0, "de"),  # the pasted text of #1511
+        (8, 0, "de"),  # just enough
+        (7, 0, ""),  # too few
+        (10, 1, ""),  # one of the other's
+        (0, 8, "en"),
+        (0, 7, ""),
+        (1, 12, ""),
+        (19, 0, "de"),
+    ],
+)
+def test_a_short_text_tells_its_language_with_none_of_the_others_words(
+    german: int, english: int, expected: str
+) -> None:
+    """#1511: below 20 common words, at least 8 of one language and none of the other's."""
+    guess = guess_language(content_of(" ".join(["der"] * german + ["the"] * english)))
+    assert (guess.german, guess.english, guess.language) == (german, english, expected)
+
+
+def test_the_short_text_threshold_comes_from_the_settings() -> None:
+    eight = content_of(" ".join(["der"] * 8))
+    assert guess_language(eight, LayoutSettings(language_alone=9)).language == ""
+    assert guess_language(eight, LayoutSettings(language_alone=8)).language == "de"
+
+
 def test_a_mixed_text_does_not_tell() -> None:
     assert guess_language(content_of(f"{GERMAN}\n\n{ENGLISH}")).language == ""
 
@@ -136,11 +182,17 @@ def test_the_guess_never_fails_and_fits_its_counts(content: Content) -> None:
     assert guess.german + guess.english <= guess.words
     told = guess.german + guess.english >= settings.language_words
     if guess.language == "de":
-        assert told
-        assert guess.german >= settings.language_ratio * guess.english
+        if told:
+            assert guess.german >= settings.language_ratio * guess.english
+        else:  # a short text: enough of its own words and none of the other's (#1511)
+            assert guess.german >= settings.language_alone
+            assert guess.english == 0
     elif guess.language == "en":
-        assert told
-        assert guess.english >= settings.language_ratio * guess.german
+        if told:
+            assert guess.english >= settings.language_ratio * guess.german
+        else:
+            assert guess.english >= settings.language_alone
+            assert guess.german == 0
     assert guess_language(content) == guess  # deterministic
 
 
@@ -164,12 +216,14 @@ def test_the_guess_does_not_depend_on_the_order_of_lines_or_pages(content: Conte
         (5, 15, "en"),
         (6, 15, ""),
         (20, 0, "de"),
-        (0, 19, ""),
+        (0, 19, "en"),  # 19: too few for D-495, but none of the other's (#1511)
+        (1, 18, ""),  # 19 with one of the other's: too few
     ],
 )
 def test_the_boundaries_of_the_guess(german: int, english: int, expected: str) -> None:
     """D-495 with the default settings: at least 20 common words, one language's at least
-    3 times the other's."""
+    3 times the other's; below 20, at least 8 of one language and none of the other's
+    (#1511)."""
     guess = guess_language(content_of(" ".join(["der"] * german + ["the"] * english)))
     assert (guess.german, guess.english, guess.language) == (german, english, expected)
 
@@ -203,6 +257,15 @@ def test_a_clear_text_overrules_a_file_that_states_the_other_language() -> None:
     assert (language, source) == ("de", LanguageSource.TEXT)
     language, source, _ = choose_language(content_of(ENGLISH, "de-DE"), LayoutSettings())
     assert (language, source) == ("en", LanguageSource.TEXT)
+
+
+def test_a_short_text_never_overrules_the_file() -> None:
+    """#1511: the guess of a short text tells only a text that states nothing; the file's
+    stated language wins over it as before (D-496)."""
+    language, source, guess = choose_language(content_of(SHORT_GERMAN, "en-US"), LayoutSettings())
+    assert (language, source) == ("en-US", LanguageSource.FILE)
+    assert guess is not None
+    assert guess.language == "de"
 
 
 def test_a_language_the_text_cannot_tell_is_never_overruled() -> None:
