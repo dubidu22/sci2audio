@@ -693,7 +693,8 @@ def _owned(
     """The spans of `kind` its owning step removes when run alone: its remove edits, and of
     the Unicode step's edits the accents it drops, the accents it joins and the invisible
     characters and soft hyphens it leaves out; of the footnotes step's remove edits, those of
-    back-link runs are the back-links and the others the marks."""
+    back-link runs are the back-links and the others the marks; of the citations step's, its
+    superscript citations."""
     edits = _removed(document, kinds()[kind].owner, off)
     if kind in (Unread.FOOTNOTE_MARKS, Unread.BACK_LINKS):
         back = _back_link_characters(document)
@@ -730,6 +731,15 @@ def _owned(
                 if _cleaned(document.blocks[e.span.block].text, at)
             ]
         )
+    elif kind is Unread.SUPERSCRIPT_CITATIONS:
+        # the citations step also removes asides its own rules find, such as a bracket its
+        # links leave empty ("Noise(siehe https://x.org/c)", #1909): only its superscript
+        # citations are this kind
+        chosen = [
+            e
+            for e in edits
+            if e.kind is EditKind.REMOVE and e.reason.startswith("superscript citation ")
+        ]
     else:
         chosen = [e for e in edits if e.kind is EditKind.REMOVE]
     return _by_block([(e.span.block, e.span.start, e.span.end) for e in chosen])
@@ -790,9 +800,26 @@ SWITCHES = {
 }
 
 
+# links glued to the brackets around them: the citations step removes the brackets the links
+# leave empty, an empty aside and no superscript citation (#1909)
+_LINKS_IN_GLUED_BRACKETS = make_document(
+    [
+        Block(BlockKind.PARAGRAPH, "Ann Lee1"),
+        (
+            BlockKind.PARAGRAPH,
+            "Noise(siehe https://x.org/c)\u200bvgl. https://x.org/d(siehe https://x.org/c)",
+        ),
+        Block(BlockKind.FOOTNOTE, "9 A note.", label="9"),
+    ],
+    "de",
+    tags={0: [(7, 8, "sup")]},
+)
+
+
 @pytest.mark.parametrize("switches", list(SWITCHES))
 @pytest.mark.parametrize("kind", AGREEING, ids=str)
 @given(document=_kind_documents())
+@example(document=_LINKS_IN_GLUED_BRACKETS)
 def test_each_kind_is_what_its_own_step_removes_when_run_alone(
     kind: Unread, switches: str, document: Document
 ) -> None:

@@ -6840,3 +6840,38 @@ expected = [
     "Es waren 2 Komma 5 siehe oben hier.",
     "Es waren 0 Komma 0 5 Sekunden. Und dann.",
 ]
+
+# ---- #1909 a bracket around a link that is read keeps its edges ------------------------------
+
+[[case]]
+id = "de-citations-a-bracket-around-a-link-read-with-links-off-stays"
+audit = 0
+issue = 1909
+goal = "With the Links category off a link is read, so no lone bracket or full stop of the brackets around it goes as a 'bracket of lead words': 'Noise(siehe https://x.org/c)​vgl. https://x.org/d(siehe https://x.org/c) stört.' reads as it does without the zero-width space, on both runs; a spaced link aside stays as printed (ruling of 5 Dec 2026, D-57, D-577)."
+language = "de"
+switched_off = ["links"]
+blocks = [
+    { kind = "paragraph", text = "Noise(siehe https://x.org/c)​vgl. https://x.org/d(siehe https://x.org/c) stört." },
+    { kind = "paragraph", text = "Noise(siehe https://x.org/c)vgl. https://x.org/d(siehe https://x.org/c) stört." },
+    { kind = "paragraph", text = "Lärm (siehe https://x.org/c) stört." },
+]
+expected = [
+    "Noise(siehe https://x.org/c)vergleiche https://x.org/d(siehe https://x.org/c) stört.",
+    "Noise(siehe https://x.org/c)vergleiche https://x.org/d(siehe https://x.org/c) stört.",
+    "Lärm (siehe https://x.org/c) stört.",
+]
+
+[[case]]
+id = "de-citations-a-bracket-left-empty-by-its-links-goes-with-links-on"
+audit = 0
+issue = 1909
+goal = "With the Links category on (the default) the links step removes the link pointers, and a bracket with nothing left in it is an empty aside that goes, so 'Noise' stays and joins the sentence; a spaced link aside goes the same way (ruling of 5 Dec 2026, D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Noise(siehe https://x.org/c)​vgl. https://x.org/d(siehe https://x.org/c) stört." },
+    { kind = "paragraph", text = "Lärm (siehe https://x.org/c) stört." },
+]
+expected = [
+    "Noise stört.",
+    "Lärm stört.",
+]
