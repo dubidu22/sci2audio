@@ -99,6 +99,10 @@
   list([
   ])
 # ---
+# name: test_every_footnote_is_introduced_and_its_mark_left_out[computo2025-alquier-regmmd]
+  list([
+  ])
+# ---
 # name: test_every_footnote_is_introduced_and_its_mark_left_out[joss2021-waskom-seaborn]
   list([
   ])

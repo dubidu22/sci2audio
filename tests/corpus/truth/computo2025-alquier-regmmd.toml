@@ -1,0 +1,255 @@
+# Ground truth for papers/computo2025-alquier-regmmd.pdf. Format: README.md.
+file = "papers/computo2025-alquier-regmmd.pdf"
+# Drafted from the PDF's pages alone (Computo; "LaTeX via pandoc", LuaTeX, as the file says);
+# the authors' source was not fetched (#1698).
+# Known differences, each a gap in tests/unit/test_layout_corpus.py naming its Issue: the
+# journal lines of page 1 are read (#1960), its footnote is a paragraph (#1961), its banner
+# with the logo is a figure (#1962), the contents' second page is read (#1942), three
+# displays are paragraphs (#1943), and page 9's paragraph with code in its sentences is cut
+# in two (#1963).
+drafted_from = ["pdf"]
+# Printed in three lines in the banner of page 1, "maxi-mum" split at the second line's end;
+# read as one block of three lines (#1698).
+title = "regMMD: an R package for parametric estimation and regression with maximum mean discrepancy"
+
+pages = 23
+# One text column throughout. Page 1 opens with a full-width banner: the Computo logo and the
+# ISSN on the left, the title and the subtitle "The R package regMMD" on the right.
+columns = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+# No page column is cut again into columns inside it (#32, #982).
+nested_columns = []
+
+# Numbered sections, as the outline gives them. "Keywords:" and "Theorem 2.1 (…)." are run-in
+# heads of their paragraphs, not headings; "Contents" is the title of the printed table of
+# contents (furniture). "Session information", after the references, is level 1.
+headings = [
+  { level = 1, text = "Abstract" },
+  { level = 1, text = "1 Introduction" },
+  { level = 1, text = "2 Statistical background" },
+  { level = 2, text = "2.1 Parametric estimation" },
+  { level = 2, text = "2.2 Regression" },
+  { level = 1, text = "3 Package content and implementation" },
+  { level = 2, text = "3.1 Overview of the function mmd_est" },
+  { level = 2, text = "3.2 Overview of the function mmd_reg" },
+  { level = 2, text = "3.3 Kernels and bandwidth parameters" },
+  { level = 2, text = "3.4 Optimization methods" },
+  { level = 2, text = "3.5 Available models" },
+  { level = 1, text = "4 Detailed examples" },
+  { level = 2, text = "4.1 Toy example: robust estimation in the univariate Gaussian model" },
+  { level = 2, text = "4.2 Robust linear regression" },
+  { level = 3, text = "4.2.1 Dataset and model" },
+  { level = 3, text = "4.2.2 Data preparation" },
+  { level = 3, text = "4.2.3 OLS estimation" },
+  { level = 3, text = "4.2.4 MMD estimation with the default settings" },
+  { level = 3, text = "4.2.5 Tuning the fit in MMD estimation" },
+  { level = 2, text = "4.3 Robust Poisson regression" },
+  { level = 3, text = "4.3.1 Dataset and model" },
+  { level = 3, text = "4.3.2 GLM estimation" },
+  { level = 3, text = "4.3.3 MMD estimation with default setting" },
+  { level = 1, text = "5 Conclusion" },
+  { level = 1, text = "References" },
+  { level = 1, text = "Session information" },
+]
+
+# Must not be read aloud: after layout only in furniture blocks (README.md).
+# Page 1's journal lines: the ISSN under the logo in the banner, and the dates and DOI under
+# the affiliations, the metadata a JOSS paper prints in its sidebar (#1698).
+# The table of contents runs from page 1 on to page 2, each entry with its leader dots, where
+# printed, and the page number beside it.
+furniture = [
+  { kind = "footer", pages = [1], text = "ISSN 2824-7795" },
+  { kind = "footer", pages = [1], text = "Date published: 2025-11-18 Last modified: 2026-11-15" },
+  { kind = "footer", pages = [1], text = "DOI: 10.57750/d6d1-gb09" },
+  { kind = "contents", pages = [1], text = "Contents" },
+  { kind = "contents", pages = [1], text = "1 Introduction 2" },
+  { kind = "contents", pages = [1], text = "2 Statistical background 3" },
+  { kind = "contents", pages = [1], text = "2.1 Parametric estimation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 3" },
+  { kind = "contents", pages = [1], text = "2.2 Regression . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4" },
+  { kind = "contents", pages = [1], text = "3 Package content and implementation 4" },
+  { kind = "contents", pages = [1], text = "3.1 Overview of the function mmd_est . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5" },
+  { kind = "contents", pages = [1], text = "3.2 Overview of the function mmd_reg . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7" },
+  { kind = "contents", pages = [1], text = "3.3 Kernels and bandwidth parameters . . . . . . . . . . . . . . . . . . . . . . . . . . . 8" },
+  { kind = "contents", pages = [1], text = "3.4 Optimization methods . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8" },
+  { kind = "contents", pages = [1], text = "3.5 Available models . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10" },
+  { kind = "contents", pages = [2], text = "4 Detailed examples 10" },
+  { kind = "contents", pages = [2], text = "4.1 Toy example: robust estimation in the univariate Gaussian model . . . . . . . . . . 10" },
+  { kind = "contents", pages = [2], text = "4.2 Robust linear regression . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15" },
+  { kind = "contents", pages = [2], text = "4.2.1 Dataset and model . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15" },
+  { kind = "contents", pages = [2], text = "4.2.2 Data preparation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16" },
+  { kind = "contents", pages = [2], text = "4.2.3 OLS estimation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16" },
+  { kind = "contents", pages = [2], text = "4.2.4 MMD estimation with the default settings . . . . . . . . . . . . . . . . . . . 17" },
+  { kind = "contents", pages = [2], text = "4.2.5 Tuning the fit in MMD estimation . . . . . . . . . . . . . . . . . . . . . . . . 18" },
+  { kind = "contents", pages = [2], text = "4.3 Robust Poisson regression . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19" },
+  { kind = "contents", pages = [2], text = "4.3.1 Dataset and model . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19" },
+  { kind = "contents", pages = [2], text = "4.3.2 GLM estimation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19" },
+  { kind = "contents", pages = [2], text = "4.3.3 MMD estimation with default setting . . . . . . . . . . . . . . . . . . . . . . 19" },
+  { kind = "contents", pages = [2], text = "5 Conclusion 21" },
+  { kind = "contents", pages = [2], text = "References 21" },
+  { kind = "contents", pages = [2], text = "Session information 23" },
+  { kind = "page-number", pages = [1], text = "1" },
+  { kind = "page-number", pages = [2], text = "2" },
+  { kind = "page-number", pages = [3], text = "3" },
+  { kind = "page-number", pages = [4], text = "4" },
+  { kind = "page-number", pages = [5], text = "5" },
+  { kind = "page-number", pages = [6], text = "6" },
+  { kind = "page-number", pages = [7], text = "7" },
+  { kind = "page-number", pages = [8], text = "8" },
+  { kind = "page-number", pages = [9], text = "9" },
+  { kind = "page-number", pages = [10], text = "10" },
+  { kind = "page-number", pages = [11], text = "11" },
+  { kind = "page-number", pages = [12], text = "12" },
+  { kind = "page-number", pages = [13], text = "13" },
+  { kind = "page-number", pages = [14], text = "14" },
+  { kind = "page-number", pages = [15], text = "15" },
+  { kind = "page-number", pages = [16], text = "16" },
+  { kind = "page-number", pages = [17], text = "17" },
+  { kind = "page-number", pages = [18], text = "18" },
+  { kind = "page-number", pages = [19], text = "19" },
+  { kind = "page-number", pages = [20], text = "20" },
+  { kind = "page-number", pages = [21], text = "21" },
+  { kind = "page-number", pages = [22], text = "22" },
+  { kind = "page-number", pages = [23], text = "23" },
+]
+
+formula_numbers = [
+  { page = 3, numbers = ["1"] },
+  { page = 9, numbers = ["2"] },
+]
+
+# The corresponding author's note, below a short rule under the table of contents.
+footnotes = [
+  { page = 1, marks = ["∗"] },
+]
+# knitr's tables, each with its caption above it.
+tables = [
+  { page = 13, labels = ["Table 1", "Table 2"] },
+  { page = 14, labels = ["Table 3"] },
+  { page = 15, labels = ["Table 4"] },
+]
+# The plots R draws right after the code that makes them, without a caption: a histogram
+# (page 5), the trajectory under the code on page 11 (page 12) and two histograms (pages 15
+# and 16). The Computo logo on page 1 is a logo, not a figure.
+figures = [
+  { page = 5, labels = [""] },
+  { page = 12, labels = [""] },
+  { page = 15, labels = [""] },
+  { page = 16, labels = [""] },
+]
+algorithms = []
+# Displays without a number: on page 3 the MDE "̂𝜃 ∈ arg min 𝑑(𝑃𝜃, 𝑃̂𝑛)." with its row
+# "𝜃∈Θ" under "arg min", and the definition of 𝔻; on page 4 the bound of Theorem 2.1, and
+# the estimators ̂𝜃reg (again with its row "𝜃∈Θ") and ̃𝜃reg; the model "log(Ozone) = …" in
+# two rows broken at "+" (page 16); the Poisson model "Ozone ∼ Poisson(…)" in two rows
+# (page 19). The empirical distribution 𝑃̂𝑛 on page 3 stands in its sentence.
+unnumbered_formulas = [
+  { page = 3, count = 2 },
+  { page = 4, count = 3 },
+  { page = 16, count = 1 },
+  { page = 19, count = 1 },
+]
+# Every R listing with the console output printed under it is one code block, uncaptioned,
+# and so is a run of listings with no prose between them (require("regMMD"), its output
+# and "set.seed(0)" on page 5); the "Session information" output is one more (page 23).
+# Code inside a sentence ("estim <- mmd_est(…)", page 9) stays in its paragraph (#1698).
+# A listing counts on the page it starts on: those starting on pages 10, 14, 16, 19 and 20
+# run on to the next page.
+code_blocks = [
+  { page = 5, count = 2 },
+  { page = 6, count = 3 },
+  { page = 7, count = 2 },
+  { page = 10, count = 1 },
+  { page = 11, count = 2 },
+  { page = 12, count = 1 },
+  { page = 13, count = 1 },
+  { page = 14, count = 2 },
+  { page = 15, count = 2 },
+  { page = 16, count = 2 },
+  { page = 17, count = 2 },
+  { page = 18, count = 1 },
+  { page = 19, count = 3 },
+  { page = 20, count = 2 },
+  { page = 23, count = 1 },
+]
+
+# Explained in the abstract and again on pages 2 and 3.
+[[abbreviation]]
+short = "MMD"
+long = "Maximum Mean Discrepancy"
+page = 1
+
+# Again on page 12.
+[[abbreviation]]
+short = "MLE"
+long = "maximum likelihood estimator"
+page = 2
+
+# Explained in the plural; in the singular on page 3, "the minimum distance estimator (MDE)".
+[[abbreviation]]
+short = "MDEs"
+long = "minimum distance estimators"
+page = 2
+
+[[abbreviation]]
+short = "GD"
+long = "gradient descent"
+page = 8
+
+[[abbreviation]]
+short = "SGD"
+long = "stochastic gradient descent"
+page = 8
+
+# "the Mean Absolute Error over all the simulations (MAE)": the bracket stands after the words
+# that follow the long form.
+[[abbreviation]]
+short = "MAE"
+long = "Mean Absolute Error"
+page = 12
+
+[[abbreviation]]
+short = "sdAE"
+long = "standard deviation of the Absolute Error"
+page = 12
+
+[[abbreviation]]
+short = "OLS"
+long = "ordinary least squares"
+page = 16
+
+# Printed so for the GLM fit; "GLM" itself is never written out.
+[[abbreviation]]
+short = "GLS"
+long = "generalized least squares"
+page = 19
+
+# One column, so no column-break sentence. No footnote-mark sentence: the only mark, "∗",
+# stands after the first author's name.
+[[verbatim]]
+# "vari-ous" is split across lines.
+where = "hyphenation"
+page = 1
+text = "We have implemented MMD minimization for parameter inference in a wide range of statistical models, including various regression models, within an R package called regMMD."
+
+[[verbatim]]
+# "but we can" ends page 2; "however approximate" opens page 3.
+where = "page-break"
+page = 2
+text = "For most models such a formula does not exist, but we can however approximate the gradient without bias by Monte Carlo sampling."
+
+[[verbatim]]
+# Code in a sentence stays in its paragraph (#1698): three calls set in typewriter type
+# over three lines.
+where = "plain"
+page = 9
+text = "For instance, estim <- mmd_est(x,model=\"Gaussian\") is equivalent to estim <- mmd_est(x,model=\"Gaussian\",method=\"GD\") and we can enforce the use of SGD with estim <- mmd_est(x,model=\"Gaussian\",method=\"SGD\")."
+
+[[verbatim]]
+# The superscript 2 follows 𝜎 with no space.
+where = "inline-maths"
+page = 16
+text = "The noise variance 𝜎2 is assumed to be unknown so that the model contains 8 parameters that need to be estimated from the data."
+
+[[verbatim]]
+where = "plain"
+page = 21
+text = "Estimators obtained by minimizing the MMD criterion are very robust in theory and in practice, and we hope that this package will make them easily available to practitioners as well as to researchers willing to compare them to their own estimators."

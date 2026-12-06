@@ -67,6 +67,14 @@ CHAPTERS = {
         "6 Rechtliche Fragestellungen", "7 Schlussbemerkungen", "*Literaturverzeichnis",
     ],
     "arxiv2024-liu-orbital-hall": ["arxiv2024-liu-orbital-hall"],
+    # the title from the file's metadata, for the front matter (#1698)
+    "computo2025-alquier-regmmd": [
+        "regMMD: an R package for parametric estimation and regression with maximum mean "
+        "discrepancy",
+        "Abstract", "1 Introduction", "2 Statistical background",
+        "3 Package content and implementation", "4 Detailed examples", "5 Conclusion",
+        "*References", "Session information",
+    ],
     "joss2021-waskom-seaborn": [
         "seaborn: statistical data visualization", "Summary", "Statement of need", "Example",
         "Overview", "Acknowledgements", "*References",

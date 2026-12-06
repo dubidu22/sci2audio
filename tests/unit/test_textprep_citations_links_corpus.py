@@ -184,8 +184,9 @@ def test_the_corpus_has_the_citations_and_links_the_plan_counted() -> None:
     # "References" heading since #1763, adds none. The superscript-citation sample (#1505)
     # adds its 18 raised citations, which name all 32 entries of its list. Jones (#1697) adds
     # its e-mail address and the URL of footnote 1, and 46 bracketed citations in its running
-    # text, none of them a name.
-    assert counts == {"links": 28, "citations": 322, "read as references": 23, "names kept": 38}
+    # text, none of them a name. regMMD (#1698) adds the DOI and the e-mail address of its
+    # page 1, and 71 edits of its author-year citations in brackets, "(Huber 1992)".
+    assert counts == {"links": 30, "citations": 393, "read as references": 23, "names kept": 38}
 
 
 # The superscript-citation sample (#1505): every citation as the page prints it, in reading

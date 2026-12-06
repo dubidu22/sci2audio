@@ -60,6 +60,7 @@ from sci2audio.textprep.notation import (
     BRACKET_POWER,
     DOUBLE_ARROW,
     FILE_NUMBER_DE,
+    GLUED_LETTER,
     GLUED_MINUS,
     ROMAN,
     ROMAN_PART,
@@ -730,8 +731,17 @@ def _hyphen_range_at(text: str, start: int) -> bool:
     match = _HYPHEN_RANGE.match(text, start)
     if match is None or _x_left_alone(text, match.end()):
         return False
+    end = match.end()
+    if GLUED_LETTER.match(text, end) and text[end] not in "xX" and not unit_glued(text, end, "de"):
+        # "1-3a" is a label's or a code's; but "1-3cm" is a range, as a second run reads "1-3
+        # Zentimeter", and as "1–3cm" is (#1932). A glued "x" is `_x_left_alone`'s
+        return False
     if match["a"].count(".") == 1 and _sign_before().search(text_before(text, start)):
         return False  # "= 1.234-1998": a point decimal, left as printed with what joins it
+    if "." in match["a"]:
+        # a thousands number before the hyphen starts a range whichever side is larger: one
+        # read "1 234" (`_thousands`) leaves "234-1234" to a second run, a range there (#1934)
+        return True
     left = _value(match["a"])
     hundreds = _HUNDRED_BEFORE.search(text, max(0, start - 16), start)
     if hundreds and match["a"].isdigit() and len(match["a"]) <= 2:
@@ -942,7 +952,7 @@ _HYPHEN_RANGE = re.compile(
     + _STOP_OR_SYMBOL
     + r"(?<!-\n)(?P<a>\d{1,3}(?:\.\d{3})+|\d{1,4}(?:,\d+)?)(?P<dash>-\n?)"
     r"(?P<b>\d{1,3}(?:\.\d{3})+|\d{1,4}(?:,\d+)?)"
-    r"(?![^\WxX]|[/:-]|[.,]\d)"
+    r"(?:(?![^\WxX]|[/:-]|[.,]\d)|(?=" + GLUED_LETTER.pattern + "))"
 )
 
 

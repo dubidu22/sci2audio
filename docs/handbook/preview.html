@@ -3119,8 +3119,8 @@ tags: [a, b]
       <tr><td>The file states none, and the guess is empty</td><td>English</td><td><code>fallback</code></td></tr>
     </tbody>
   </table></div>
-  <p>The guess counts common function words, such as "und", across the whole document, because German papers often open with an English abstract. It is clear only with at least 20 common words and one language outnumbering the other 3 to 1 <span class="chip">D-495</span>. Otherwise the guess is empty.</p>
-  <aside class="callout example"><h4>Example</h4><p>The text <code>"Der Hund und die Katze. The dog and the cat. 42 x2"</code> gives 11 words, 3 German and 3 English common words ("x2" counts as the word "x"). The guess is empty: six common words are far below 20, and the two languages are even.</p></aside>
+  <p>The guess counts common function words, such as "und", across the whole document, because German papers often open with an English abstract. It is clear with at least 20 common words and one language outnumbering the other 3 to 1 <span class="chip">D-495</span>. A shorter text is clear with at least 8 common words of one language and none of the other's (#1511). Otherwise the guess is empty.</p>
+  <aside class="callout example"><h4>Example</h4><p>The text <code>"Der Hund und die Katze. The dog and the cat. 42 x2"</code> gives 11 words, 3 German and 3 English common words ("x2" counts as the word "x"). The guess is empty: six common words are far below 20, and each language has some.</p></aside>
   <p class="where">Code: <code>layout/headings.py</code>, <code>layout/language.py</code>; tests in <code>test_layout_headings.py</code> and <code>test_layout_language.py</code>.</p>
 </section>
 
@@ -3329,7 +3329,7 @@ BodyText(typed, size)</code></pre>
     <dt><span class="chip">D-434</span> Blocks stay in page order</dt>
     <dd>After a paragraph running across pages is cut, waiting blocks move back to their own page.</dd>
     <dt><span class="chip">D-494</span> to <span class="chip">D-496</span> The document's language</dt>
-    <dd>Where the language came from is recorded; the function-word guess needs 20 common words and a 3 to 1 lead; a clear guess beats a contradicting file tag; the job's setting always wins.</dd>
+    <dd>Where the language came from is recorded; the function-word guess needs 20 common words and a 3 to 1 lead, or, below 20, 8 of one language and none of the other's; a clear guess beats a contradicting file tag; the job's setting always wins.</dd>
     <dt><span class="chip">D-502</span> to <span class="chip">D-504</span> Running heads in a small type area</dt>
     <dd>The top band may extend to the first text row; the bottom band stays; one band function serves both.</dd>
     <dt><span class="chip">#794</span> One judgement of "typed"</dt>
@@ -3348,7 +3348,7 @@ BodyText(typed, size)</code></pre>
     <article class="card"><h4>Identity, not equality</h4><p>Much internal state is keyed by <code>id(row)</code> or <code>id(element)</code>: Python's object identity. Two rows with equal values are still two rows.</p></article>
     <article class="card"><h4>Columns are counted twice</h4><p><code>columns_per_page</code> builds the whole document, then reads each page again without the text of captioned figures <span class="chip">#238</span>. It is a measuring helper for tests, not part of <code>build_document</code>.</p></article>
     <article class="card"><h4>Some word lists are English only</h4><p><code>section_names</code> covers English only (v1.0). Captions, front-matter names and the contents title know German too; the language guess knows only English and German.</p></article>
-    <article class="card"><h4>An unclear guess means unknown</h4><p>Fewer than 20 common words, or no 3 to 1 lead, gives an empty guess. With no setting and no file language, the result is English (<code>fallback</code>).</p></article>
+    <article class="card"><h4>An unclear guess means unknown</h4><p>Fewer than 20 common words with some of both languages or under 8 of one, or no 3 to 1 lead, gives an empty guess. With no setting and no file language, the result is English (<code>fallback</code>).</p></article>
     <article class="card"><h4>A few numbers are fixed</h4><p>Almost every threshold is a setting, but not all: <code>code._LARGER = 1.1</code>, a fraction bar at least 3 times as long as thick, at least 3 dots for a plot, at least 3 places for an aligned edge, and <code>2 * column_items</code> before a column is cut again. The regex word lists are fixed too.</p></article>
   </div>
   <aside class="callout warn"><h4>Easy to get wrong</h4><p>"Label" means two things. On a <code>Block</code>, it is the printed identifier, such as "Table 2". In the glossary it also means a gutter figure's text row read into the figure's block. Check which one a conversation is about.</p></aside>

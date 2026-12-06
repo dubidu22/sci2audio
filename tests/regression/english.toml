@@ -7983,3 +7983,77 @@ expected = [
     "It holds A implies & B here.",
     "The arrow ⇒ and B here.",
 ]
+
+[[case]]
+id = "numbers-an-iso-date-before-x-and-a-number-reads-times"
+audit = 0
+issue = 1500
+goal = "An 'x' between an ISO date and a number is read 'times' on the first run, as a second run reads it after the date's words and as '×' there is read (ruling of 5 Dec 2026, #1500): '2019-12-03 x 3' reads '3 December 2019 times 3' on both runs (was '3 December 2019 x 3' first, '… times 3' second); the year stays a year. A glued 'x' is no date's end, so '2019-12-03x3' stays as printed."
+blocks = [
+    { kind = "paragraph", text = "On 2019-12-03 x 3 doses were given." },
+    { kind = "paragraph", text = "On 2019-12-03 X 3 doses and 2019-12-03 × 3 doses." },
+    { kind = "paragraph", text = "Code 2019-12-03x3 held." },
+]
+expected = [
+    "On 3 December 2019 times 3 doses were given.",
+    "On 3 December 2019 times 3 doses and 3 December 2019 times 3 doses.",
+    "Code 2019-12-03x3 held.",
+]
+
+[[case]]
+id = "a-hyphen-range-before-a-glued-unit"
+audit = 0
+issue = 1932
+goal = "A hyphen range before a unit glued to it is read as a range on both runs: '1-3cm' reads '1 to 3 centimetres', as '1–3cm' and '1-3 cm' do, where a first run used to leave '1-3 centimetres' and a second run read 'to'. A letter glued on that is no unit ('1-3a', '1-3h') and a label's range ('Figures 1-3m') stay as printed (#1366, #1932)."
+blocks = [
+    { kind = "paragraph", text = "It took 1-3cm of water." },
+    { kind = "paragraph", text = "It took 1-3.5cm of water." },
+    { kind = "paragraph", text = "It took 0-1cm of water." },
+    { kind = "paragraph", text = "It took 1-3mg/kg here." },
+    { kind = "paragraph", text = "It took 1-3cm2 here." },
+    { kind = "paragraph", text = "It took 1000-2000mg here." },
+    { kind = "paragraph", text = "Items 1-3a and 1-3h stay." },
+    { kind = "paragraph", text = "See Figures 1-3m here." },
+]
+expected = [
+    "It took 1 to 3 centimetres of water.",
+    "It took 1 to 3.5 centimetres of water.",
+    "It took 0 to 1 centimetres of water.",
+    "It took 1 to 3 milligrams per kilogram here.",
+    "It took 1 to 3 square centimetres here.",
+    "It took 1000 to 2000 milligrams here.",
+    "Items 1-3a and 1-3h stay.",
+    "See Figures 1-3m here.",
+]
+
+[[case]]
+id = "citations-a-bracket-run-after-a-sign-a-step-reads-or-after-a-semicolon-reads-as-printed"
+audit = 0
+issue = 1429
+goal = "'≈', '×' and '≠' are signs as '=' and '≤' are, and so is the word a step reads one with after a single letter ('x approximately', 'x times'), so the run after them reads as printed on both runs; ';' joins a kept run as ',' does. A number before 'times' is a factor ('In 4× [2]', #1329) and 'times' after a word is prose, so their citations are read as before. '[2x]' is a factor, never a citation. A lower-case 'table' is prose (TP-03), and a join with nothing after it makes no nest (#1429)."
+blocks = [
+    { kind = "paragraph", text = "x ≈ [1], [2] and [3] hold." },
+    { kind = "paragraph", text = "x × [1], [2] and [3] hold." },
+    { kind = "paragraph", text = "x ≠ [1], [2] and [3] hold." },
+    { kind = "paragraph", text = "Table [1]; [2] and [3] show it." },
+    { kind = "paragraph", text = "x = [1]; [2] and [3] hold." },
+    { kind = "paragraph", text = "see [2x]." },
+    { kind = "paragraph", text = "See table [1], [2] and [3]." },
+    { kind = "paragraph", text = "It holds ((Smith, 2019) and) here." },
+    { kind = "paragraph", text = "In 4× [2] it is." },
+    { kind = "paragraph", text = "The retention times [12] differ." },
+    { kind = "paragraph", text = "It is approximately [12] here." },
+]
+expected = [
+    "x approximately [1], [2] and [3] hold.",
+    "x times [1], [2] and [3] hold.",
+    "x not equal to [1], [2] and [3] hold.",
+    "Table [1]; [2] and [3] show it.",
+    "x equals [1]; [2] and [3] hold.",
+    "see [2 times].",
+    "See table.",
+    "It holds (Smith and) here.",
+    "In 4 times it is.",
+    "The retention times differ.",
+    "It is approximately here.",
+]

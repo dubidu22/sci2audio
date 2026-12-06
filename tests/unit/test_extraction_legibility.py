@@ -354,9 +354,9 @@ def documents() -> list[Content]:
 
 
 def test_no_corpus_page_has_glyph_numbers_or_is_unreadable(documents: list[Content]) -> None:
-    # 11 papers (the IEEE sample since #799, the superscript-citation sample since #1505,
-    # Jones since #1697), 1 EPUB, 4 own samples
-    assert len(documents) == 16
+    # 12 papers (the IEEE sample since #799, the superscript-citation sample since #1505,
+    # Jones since #1697, regMMD since #1698), 1 EPUB, 4 own samples
+    assert len(documents) == 17
     for content in documents:
         for page, measured in zip(content.pages, legibility(content), strict=True):
             assert page.unmapped == 0, (content.source.name, page.number)

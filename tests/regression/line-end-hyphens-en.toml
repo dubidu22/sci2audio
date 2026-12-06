@@ -10,7 +10,8 @@
 #
 # How the readings were set: where the paper prints the same word elsewhere, joined or
 # hyphenated, its own spelling decides (374 of the first 495); the other 121, and the 35 of
-# the Jones paper (#1697), were read by hand. The
+# the Jones paper (#1697), were read by hand; of the regMMD paper's 9 (#1698), its spelling
+# decides one and the rest were read by hand. The
 # [[miss]] tables list where `line-end-hyphens` reads differently today and why; the test
 # checks that each miss still reads as `rule_gives`, so a better rule shows up as a diff here.
 
@@ -561,6 +562,22 @@ hyphens = [
     ["OH-", "conductance", "keep"],
     ["OH-", "conductance", "keep"],
     ["Hi-", "rashima,", "join"],
+]
+
+[[paper]]
+name = "computo2025-alquier-regmmd"
+# "nonparametric" as page 2 prints it; the rest read by hand: a URL's hash before
+# "-Abstract.html", and a DOI that holds an ISBN, "978-3-319-91578-4" (#1698).
+hyphens = [
+    ["maxi-", "mum", "join"],
+    ["non-", "parametric", "join"],
+    ["vari-", "ous", "join"],
+    ["pack-", "age).", "join"],
+    ["argu-", "ments,", "join"],
+    ["es-", "timation:", "join"],
+    ["Under-", "standing", "join"],
+    ["https://proceedings.neurips.cc/paper_files/paper/2017/hash/dfd7468ac613286cdbb40872c8ef3b06-", "Abstract.html.", "keep"],
+    ["https://doi.org/10.1007/978-3-", "319-91578-4.", "keep"],
 ]
 
 [[paper]]
