@@ -909,7 +909,7 @@ def test_every_corpus_line_end_hyphen_reads_as_checked_by_hand(paper: Path) -> N
 def test_the_readings_file_covers_every_paper_and_the_misses_are_real() -> None:
     named = sorted(p["name"] for readings in (READINGS, READINGS_DE) for p in readings["paper"])
     assert named == [paper.stem for paper in PAPERS]
-    for readings, total, most in ((READINGS, 530, 4), (READINGS_DE, 38, 0)):
+    for readings, total, most in ((READINGS, 539, 4), (READINGS_DE, 38, 0)):
         assert sum(len(p["hyphens"]) for p in readings["paper"]) == total
         for miss in readings.get("miss", []):
             (paper,) = [p for p in readings["paper"] if p["name"] == miss["paper"]]
@@ -955,9 +955,9 @@ def test_the_hyphenation_truth_sentences_read_word_for_word(paper: Path, sentenc
     assert any(sentence in block for block in blocks), sentence
 
 
-def test_eight_papers_have_a_hyphenation_truth_sentence() -> None:
-    # the German paper's since #235, Jones's since #1697
-    assert len({paper for paper, _ in SENTENCES}) == 8
+def test_nine_papers_have_a_hyphenation_truth_sentence() -> None:
+    # the German paper's since #235, Jones's since #1697, regMMD's since #1698
+    assert len({paper for paper, _ in SENTENCES}) == 9
 
 
 def test_characters_and_hyphenation_run_last() -> None:
