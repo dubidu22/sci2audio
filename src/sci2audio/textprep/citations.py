@@ -1074,12 +1074,10 @@ class _Rules:
             r"(?P<first>[1-9]\d{0,4})(?:\s*[-–—]\s*(?P<last>[1-9]\d{0,4}))?\s*\Z"
         )
         # what joins two square brackets of a list: "[1], [2]", "[2] and [3]", "[2], and [3]"
-        # (#257, #414); "or" joins no keys, and a list of keys joined on to a bracket by it is
-        # no list
+        # (#257, #414); "or" joins no keys
         self.list_gap = re.compile(rf"\s*,\s*|(?:\s*,)?\s+(?P<join>{words.and_word})\s+")
         # ... or "or" between the items of a list of numbers: "[1], [2] or [3]" (#622)
         self.or_gap = re.compile(rf"(?:\s*,)?\s+{words.or_word}\s+")
-        self.or_after = re.compile(rf"(?:\s*,)?\s+{words.or_word}\s+\[")
         self._lists: dict[int, list[_Bracket]] = {}  # this look only
         # what each list holds, as `_spoken` reads it
         self._insides: dict[int, str | tuple[str, ...]] = {}
@@ -2654,9 +2652,11 @@ class _Rules:
         is no citation after a label word, a sign or glued to a word ("Table [1], [2] and
         [3]"), the brackets joined on to it are of its kind and the whole run stays as
         printed, whatever they hold (`_run_as_printed`, #634); after a statistics word ("CI
-        [1, 3] and [12]") they read one by one (#151). A run of keys joined on by "or" to a
-        further bracket is no list, so its brackets read as before, an aside joined by "and"
-        alone to the next as a D-668 pair (`_pair`, from `_following`; #414). One pass over
+        [1, 3] and [12]") they read one by one (#151). A run that "or" joins on to a bracket
+        that cannot join it (a key, a page in an "or" run, a number glued after) is a list
+        all the same, so no reference of it goes unheard: "See [1], [2] or [3, p. 4]" reads
+        "references 1 and 2 or reference 3, page 4", as "[1, 2] or [3, p. 4]" does (#1900;
+        no list before, and its second bracket went as an aside, #414). One pass over
         the square brackets in text order, each gap read once, so a block of n brackets costs
         O(n)."""
         squares: list[_Bracket] = []
@@ -2679,8 +2679,7 @@ class _Rules:
                 # a page in an "or" run is #622's question: its brackets read as before #625
                 last, items, joins = self._run(text, squares, first, pages=False)
                 paged = [False] * len(items)
-            # a lone range has nothing after it to be joined on to
-            if last > first and (len(items) == 1 or not self._or_after(text, squares, last)):
+            if last > first:
                 lists[head.open] = squares[first + 1 : last + 1]
                 self._insides[head.open] = (
                     self._paged_groups(text, items, paged)
@@ -2691,15 +2690,6 @@ class _Rules:
                     self._pair_joins[head.open] = joins[0]
             first = last + 1
         return lists
-
-    def _or_after(self, text: str, squares: list[_Bracket], last: int) -> bool:
-        """True if "or" joins the run that ends at `squares[last]` to a further bracket that
-        is an item of a list, so the run is no list (#414); "[a]", no item, takes nothing
-        from it: "See [1], [2] or [a]" reads "references 1 and 2 or [a]" (#1508)."""
-        joined = self.or_after.match(text, squares[last].close + 1)
-        if joined is None or last + 1 >= len(squares):
-            return joined is not None
-        return self._item_kind(text, squares[last + 1], pages=True) is not None
 
     def _run(
         self, text: str, squares: list[_Bracket], first: int, pages: bool
