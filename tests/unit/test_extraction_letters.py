@@ -18,6 +18,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from pdf_maker import (
+    MAC_ORDER,
     Twin,
     chained_twin_pdf,
     font_program,
@@ -218,6 +219,118 @@ def test_without_the_word_step_c_and_e_drawn_alike_are_refused(
     assert texts(content) != ENGLISH
     assert content.pages[0].recovered == 0
     assert content == unrecognised(data, monkeypatch)
+
+
+# ---- the glyph order settles close calls (#1068) -----------------------------------------
+# A Times New Roman digit lies about as near several of Tinos's (3, 5 and 8 within 0.06 of
+# each other) and no word tells 3 from 5. The fixtures draw one letter as another, so that
+# only the glyph's number can say which it is. Caladea draws the comma and U+201A alike, so
+# its texts hold no comma (each would be read as U+FFFD).
+NO_COMMAS = [
+    "The book was written in 1980 at a time when the work in the neighbourhoods had to be",
+    "thought anew (see pages 12-14). The people who live there know what is missing: 3/4 of",
+    "them said so. Each one of these cases was seen at the centre since the effect was clear.",
+    "Tables 3 and 5 list 1234 and 567 cases from 2019 to 2023; 68 of them are new.",
+]
+
+
+def test_digits_drawn_alike_are_told_apart_by_the_usual_glyph_order() -> None:
+    """Times New Roman's own glyph numbers are the standard Macintosh order, digits on 19
+    to 28: the letters recognised without a close call show the order, and it says which
+    of the two glyphs drawn as "3" is the "5"."""
+    content = read(twin_pdf(GERMAN, order="mac", same=("3", "5"), metrics="full"))
+    assert texts(content) == GERMAN
+    (page,) = content.pages
+    assert page.recovered == page.characters
+
+
+def test_digits_drawn_alike_are_told_apart_by_their_neighbouring_digits() -> None:
+    """Cambria and Calibri number their glyphs in an order of their own, but "0" to "9"
+    one after the other: the digits recognised without a close call show where the run
+    starts, and so which digit the glyph drawn as another's is (a Caladea subset, Cambria's
+    twin)."""
+    content = read(twin_pdf(NO_COMMAS, "cambria", order="runs", same=("3", "5"), metrics="full"))
+    assert texts(content) == NO_COMMAS
+
+
+def test_digits_drawn_alike_in_no_order_are_left_unknown_never_guessed() -> None:
+    """Shuffled glyph numbers show no order, and nothing else tells the two glyphs apart:
+    both are read as U+FFFD, and no digit comes out wrong. The digits whose letters every
+    reading of the close call agrees on are read (#1068)."""
+    found = texts(read(twin_pdf(NO_COMMAS, same=("3", "5"), metrics="full")))
+    assert len(found) == len(NO_COMMAS)
+    for source, line in zip(NO_COMMAS, found, strict=True):
+        assert len(line) == len(source)
+        for want, got in zip(source, line, strict=True):
+            assert got == want or (got == UNKNOWN and want in "35")
+    assert any(UNKNOWN in line for line in found)
+
+
+def test_a_glyph_out_of_the_usual_order_keeps_the_order_from_settling_anything() -> None:
+    """ "c" and "e" on each other's glyph numbers: a glyph recognised without a close call
+    stands where the order does not put its letter, so the order is not shown, and the
+    colon drawn as the semicolon stays unknown rather than read by its place."""
+    found = texts(read(twin_pdf(GERMAN, order="mac", same=(";", ":"), swap=("c", "e"))))
+    assert UNKNOWN in "".join(found)
+    assert len(found) == len(GERMAN)
+    for source, line in zip(GERMAN, found, strict=True):
+        assert len(line) == len(source)
+        for want, got in zip(source, line, strict=True):
+            assert got == want or (got == UNKNOWN and want in ":;")
+
+
+@pytest.mark.parametrize("twin", ["times-italic", "arial-italic"])
+@pytest.mark.parametrize("lines", [GERMAN, ENGLISH], ids=["de", "en"])
+def test_an_italic_font_is_read_from_its_italic_twin(twin: str, lines: list[str]) -> None:
+    """Times New Roman Italic and Arial Italic: italic subsets of Tinos and Arimo, shuffled
+    glyph order, read as their source (#1068)."""
+    content = read(twin_pdf(lines, twin))
+    assert texts(content) == lines
+    (page,) = content.pages
+    assert page.recovered == page.unmapped == page.characters
+
+
+def test_italic_marks_drawn_alike_are_told_apart_by_the_usual_glyph_order() -> None:
+    """Times New Roman Italic's colon and semicolon lie within a close call of each other
+    and no word tells them apart; the usual order does."""
+    content = read(twin_pdf(GERMAN, "times-italic", order="mac", same=(";", ":")))
+    assert texts(content) == GERMAN
+
+
+def test_the_usual_order_past_ascii_is_used_only_while_nothing_there_disagrees() -> None:
+    """Times New Roman and Arial keep the standard Macintosh order to glyph 171, many fonts
+    only to 97 (printable ASCII): a clear glyph past 97 that stands elsewhere leaves the
+    order to ASCII."""
+    ascii_letters = {36 + k: c for k, c in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ")}
+    placed = letters._placed(ascii_letters)
+    assert placed[24] == "5"
+    assert placed[108] == "ä"
+    assert placed[137] == "ß"
+    elsewhere = letters._placed({**ascii_letters, 300: "ü"})
+    assert elsewhere[24] == "5"
+    assert 108 not in elsewhere
+    # a clear "a" on the glyph number of another letter: no Macintosh order at all, while
+    # the capitals still show their run
+    off = letters._placed({**ascii_letters, 99: "a"})
+    assert 24 not in off
+    assert 108 not in off
+    assert off[61] == "Z"
+
+
+def test_the_macintosh_order_puts_the_letters_where_the_fixtures_do() -> None:
+    for letter, glyph in MAC_ORDER.items():
+        assert letters.MAC_ORDER[glyph - letters.MAC_FIRST] == letter
+
+
+def test_a_rare_letter_wins_over_a_common_one_only_by_a_wide_margin() -> None:
+    """Carlito Bold's "º" lies nearer Calibri Bold's "“" (0.16) than Carlito's own "“"
+    (0.25) and "”" (0.25) do. A rare letter has the common letters within twice its
+    distance as rivals, so the glyph is left unknown rather than read as "º" (#1068)."""
+    table = np.array([[0.160, 0.246, 0.251]])
+    words: Counter[tuple[int, ...]] = Counter({(5,): 1})
+    chosen = letters._assign(table)
+    assert chosen == {0: 0}
+    assert letters._close_calls(table, chosen, [5], "º“”", words, glyphs.Budget()) == {}
 
 
 # ---- AC-442.7: characters on control codes are no longer dropped -------------------------

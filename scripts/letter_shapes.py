@@ -15,8 +15,9 @@ machine that runs it; never committed), how far each letter's drawing lies from 
 and from the nearest other letter of the same width: the margins the thresholds of
 `sci2audio.extraction.letters` are pinned from.
 
-`fixtures` writes the Apache-2.0 subsets of Tinos and Arimo the tests build their PDFs from
-(`tests/fixtures/fonts/`), with fontTools, which is not a dependency of sci2audio.
+`fixtures` writes the Apache-2.0 subsets of Tinos, Arimo, Cousine and Caladea the tests
+build their PDFs from (`tests/fixtures/fonts/`, `FIXTURE_STYLES`), with fontTools, which is
+not a dependency of sci2audio.
 
 This is the only code that downloads the fonts, and only a person runs it: the three
 ChromeOS releases below, each checked against its SHA-256 before it is opened. Nothing in
@@ -76,6 +77,17 @@ COMMON = (
 # What the test subsets hold: printable ASCII with the space, and German's letters and marks.
 FIXTURE_TEXT = "".join(chr(c) for c in range(0x20, 0x7F)) + (
     "\u00e4\u00f6\u00fc\u00c4\u00d6\u00dc\u00df\u201e\u201c\u201a\u2018\u2013\u2014\u2026\u20ac"
+)
+
+# The styles the tests set text in (#618, #1068): Apache-2.0 fonts only; Carlito, under the
+# OFL with a Reserved Font Name, is never subset (its subset would be a modified font).
+FIXTURE_STYLES = (
+    ("Tinos", "Regular"),
+    ("Arimo", "Regular"),
+    ("Cousine", "Regular"),
+    ("Tinos", "Italic"),
+    ("Arimo", "Italic"),
+    ("Caladea", "Regular"),
 )
 
 
@@ -218,10 +230,11 @@ def measure(paths: list[Path]) -> None:
         prepared = recognition.prepare(np.stack(list(pictures.values())))
         drawn = dict(zip(pictures, prepared, strict=True))
         keys = {letter: k for k, letter in enumerate(drawn)}
-        style = recognition._style(
-            {keys[c]: v for c, v in drawn.items()},
-            {keys[c]: w for c, w in widths.items()},
-            Counter(keys.values()),
+        pictured = {keys[c]: v for c, v in drawn.items()}
+        sized = {keys[c]: w for c, w in widths.items()}
+        close = recognition._fitting(sized, {}, len(sized))
+        style = (
+            recognition._nearest(close, pictured, sized, Counter(keys.values())) if close else None
         )
         if style is None:
             print(f"{path.name}: no reference style fits")
@@ -256,7 +269,7 @@ def fixtures(cache: Path) -> None:
 
     found = fonts(cache)
     FIXTURES.mkdir(parents=True, exist_ok=True)
-    for family in ("Tinos", "Arimo", "Cousine"):
+    for family, style in FIXTURE_STYLES:
         options = subset.Options()
         options.hinting = False
         options.layout_features = []
@@ -264,11 +277,11 @@ def fixtures(cache: Path) -> None:
         options.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]  # keeps the copyright and licence
         options.notdef_outline = True
         options.glyph_names = False
-        font = subset.load_font(str(found[f"{family} Regular"]), options)
+        font = subset.load_font(str(found[f"{family} {style}"]), options)
         subsetter = subset.Subsetter(options)
         subsetter.populate(text=FIXTURE_TEXT)
         subsetter.subset(font)
-        out = FIXTURES / f"{family.lower()}-regular-subset.ttf"
+        out = FIXTURES / f"{family.lower()}-{style.lower()}-subset.ttf"
         font.flavor = None
         font.save(str(out))
         print(f"wrote {out.relative_to(ROOT)} ({out.stat().st_size:,} bytes)", file=sys.stderr)
