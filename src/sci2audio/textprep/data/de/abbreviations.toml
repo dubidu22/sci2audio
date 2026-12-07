@@ -161,6 +161,12 @@ exact_case = true
 can_end_sentence = true
 
 [[abbreviation]]
+printed = ["m. E.", "m.E."]
+reads = "meines Erachtens"
+before = "anything"
+exact_case = true
+
+[[abbreviation]]
 printed = ["ggf."]
 reads = "gegebenenfalls"
 before = "anything"
@@ -303,6 +309,19 @@ reads = "am angegebenen Ort"
 before = "anything"
 exact_case = true
 can_end_sentence = true
+
+[[abbreviation]]
+printed = ["l. c.", "l.c."]
+reads = "loco citato"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
+[[abbreviation]]
+printed = ["h. c.", "h.c."]
+reads = "honoris causa"
+before = "anything"
+exact_case = true
 
 [[abbreviation]]
 printed = ["Hrsg."]
