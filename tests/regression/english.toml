@@ -8740,3 +8740,23 @@ issue = 1343
 goal = "English 'n.s.' stays as printed: only the German list reads it (#1343)."
 blocks = [{ kind = "paragraph", text = "The effect was n.s. in both groups." }]
 expected = ["The effect was n.s. in both groups."]
+
+[[case]]
+id = "citations-bracket-after-between-before-a-pronoun-or-verb"
+audit = 0
+issue = 2058
+goal = "A bracket after 'between' is an aside only when it stands before the one-word first member of the 'between X and Y' pair ('between [3] ice and water'); a pronoun, a verb or a longer phrase after it leaves it the object, read as before #1306, even when 'and' comes later in the clause (ruling of 7 Dec 2026, #2058). A needed citation is never dropped."
+blocks = [
+    { kind = "paragraph", text = "Between [12] it lies and grows." },
+    { kind = "paragraph", text = "Between [12] lies a gap and a ridge." },
+    { kind = "paragraph", text = "Between [3] liquid water and ice the line is sharp." },
+    { kind = "paragraph", text = "The link between [3] ice and water holds." },
+    { kind = "paragraph", text = "Between [12] and [13] it lies and grows." },
+]
+expected = [
+    "Between reference 12 it lies and grows.",
+    "Between reference 12 lies a gap and a ridge.",
+    "Between reference 3 liquid water and ice the line is sharp.",
+    "The link between ice and water holds.",
+    "Between references 12 and 13 it lies and grows.",
+]
