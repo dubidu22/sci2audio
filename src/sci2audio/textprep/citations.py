@@ -14,18 +14,18 @@ document prints each key of the bracket as an entry's label at a line's start ("
 Maass, M.: …"), so that names of things shaped like keys ("[Mn12] clusters", "[EU27]") stay
 as printed (#377); look-alikes ("[PM10]") stay as printed in any case.
 
-Author-year citations are brackets whose every ";"-part is a citation: optional lead words
-("see", "e.g.,"), authors (names joined by ",", "and", "&", each maybe with "et al."), years
-("2016a,b", "in press") and locators (", p. 8", ", Chapter 9"). Such a bracket goes; in a
-mixed bracket only the citation parts go ("(RNNGs; Dyer et al., 2016)" reads "(RNNGs)");
-used as the subject ("(Dasigi et al., 2019) note that") its names stay, and so they do as the
-object of a citing verb ("extends (Lee, 2018)"; "extends [12]" reads "reference 12"; #1426),
-but not after a German participle or a dependent clause's verb. A bracket of years
-right after a name is a narrative citation ("Smith (2019) shows"): only the bracket goes, so
-the names stay (TP-04); after an article the word names a thing, not an author ("the
-Olympics (2016)", D-448), unless "et al." or a second author shows a citation. A bracket of
-lead words and a narrative citation goes whole ("(see Smith (2019))"), a full stop inside
-it too when the bracket starts a sentence (D-447). A page bracket glued to a citation
+Author-year citations are brackets whose every ";"-part is a citation: optional lead words ("see",
+"e.g.,"), authors (names joined by ",", "and", "&", each maybe with "et al."), years ("2016a,b", "in
+press") and locators (", p. 8", ", Chapter 9"). Such a bracket goes, round or square ("[Smith et al.
+2019]", ACM's style; #1307); in a mixed round bracket only the citation parts go ("(RNNGs; Dyer et
+al., 2016)" reads "(RNNGs)"), a mixed square one stays as printed; used as the subject ("(Dasigi et
+al., 2019) note that") its names stay, and so they do as the object of a citing verb ("extends (Lee,
+2018)"; "extends [12]" reads "reference 12"; #1426), but not after a German participle or a
+dependent clause's verb. A bracket of years right after a name is a narrative citation ("Smith
+(2019) shows"): only the bracket goes, so the names stay (TP-04); after an article the word names a
+thing, not an author ("the Olympics (2016)", D-448), unless "et al." or a second author shows a
+citation. A bracket of lead words and a narrative citation goes whole ("(see Smith (2019))"), a full
+stop inside it too when the bracket starts a sentence (D-447). A page bracket glued to a citation
 ("(2022)[p. 8]") goes with it.
 
 A bracket of identifiers only, such as grant numbers ("(0801700)", "(grant no. DMS-1912345)"),
@@ -1586,6 +1586,9 @@ class _Rules:
             return self._cited_once_inner_citations_go(text, node, decided)
         inside = text[node.open + 1 : node.close]
         if text[node.open] == "[":
+            author_year = self._square_author_year(text, node, inside)
+            if author_year is not None:
+                return author_year
             return self._numeric(
                 text, node, inside, _before_removals(text, node.open, found, self._runs)
             )
@@ -1658,21 +1661,41 @@ class _Rules:
         if not any(cited):
             return None
         if all(cited):
-            end = self._glued_page(text, node.close + 1)
-            names = [self._part_authors(text, part) for part in named]
-            subject = self._is_subject(text, node.open, end)
-            noun = self._noun_at(text, node.open)
-            if not node.children:
-                self._run_items[node.open] = _RunItem(
-                    node.open, end, subject or noun, names=tuple(names)
-                )
-                self._round_ends.add(end)
-            if subject:
-                return self._subject(text, node, names, end, "is the subject of the sentence")
-            if noun:
-                return self._subject(text, node, names, end, "is part of the sentence")
-            return [self._removed(text, node.open, end, "citation")]
+            return self._all_cited(text, node, named)
         return self._mixed(text, node, parts, cited)
+
+    def _square_author_year(self, text: str, node: _Bracket, inside: str) -> list[_Found] | None:
+        """A square bracket whose every part is an author-year citation, decided as a round
+        one is ("[Smith et al. 2019]", ACM's style); None for any other square bracket, which
+        the numeric rules judge. Only one without inner brackets, and only whole: a square
+        bracket that also holds other text stays as printed (#1307)."""
+        if node.children or (
+            _FULL_STOP_INSIDE.search(inside) and not self._starts_sentence(text, node.open)
+        ):
+            return None
+        parts = self._parts(text, node)
+        named = self._named(text, parts)
+        if not parts or not named or not all(self._cited(text, parts, named)):
+            return None
+        return self._all_cited(text, node, named)
+
+    def _all_cited(self, text: str, node: _Bracket, named: list[tuple[int, int]]) -> list[_Found]:
+        """The edits of a bracket whose every part is a citation: its names stay where the
+        sentence needs them, else it goes."""
+        end = self._glued_page(text, node.close + 1)
+        names = [self._part_authors(text, part) for part in named]
+        subject = self._is_subject(text, node.open, end)
+        noun = self._noun_at(text, node.open)
+        if not node.children:
+            self._run_items[node.open] = _RunItem(
+                node.open, end, subject or noun, names=tuple(names)
+            )
+            self._round_ends.add(end)
+        if subject:
+            return self._subject(text, node, names, end, "is the subject of the sentence")
+        if noun:
+            return self._subject(text, node, names, end, "is part of the sentence")
+        return [self._removed(text, node.open, end, "citation")]
 
     def _years_only(self, inside: str) -> bool:
         """True if a bracket holds only years, as a narrative citation's bracket does."""
@@ -2228,7 +2251,7 @@ class _Rules:
         author-year one (a run of numeric ones alone is a list, D-791); a bracket glued on
         after it that holds no decision of its own leaves it decided bracket by bracket."""
         run = runs[number]
-        if len(run) < 2 or all(text[node.open] == "[" for node in run):
+        if len(run) < 2 or not any(self._run_items[node.open].names for node in run):
             return False
         if number + 1 < len(runs):
             end = self._run_items[run[-1].open].end
@@ -2789,12 +2812,14 @@ class _Rules:
         ("(Spring and May, 2019)", "(Frühjahr und Sommer, 2019)", #1247); one alone with a
         comma still cites, as a name ("(Sommer, 2019)", #483)."""
         words = self._periods(match["authors"])
-        if (
-            not words
-            or piece[: match.start("authors")].strip()
-            or text[part[0] - 1 : part[0]] != "("
-            or text[part[1] : part[1] + 1] != ")"
-        ):
+        if not words or piece[: match.start("authors")].strip():
+            return False
+        opened, closed = text[part[0] - 1 : part[0]], text[part[1] : part[1] + 1]
+        if (opened, closed) == ("[", "]"):
+            # only a round bracket is asked about (#1653): a square one that may date, which
+            # no citation style prints, stays as printed, as before #1307
+            return True
+        if (opened, closed) != ("(", ")"):
             return False
         after = match.end("authors")
         plain = _PLAIN_YEAR.fullmatch(piece, after) is not None
