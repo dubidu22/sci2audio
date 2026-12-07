@@ -44,7 +44,7 @@ from pathlib import Path, PurePath
 from typing import Any, Protocol
 
 from sci2audio.app.config import load_settings
-from sci2audio.app.playable import ChapterRecord, read_record, settings_key
+from sci2audio.app.playable import ChapterRecord, RecordedFile, read_record, settings_key
 from sci2audio.app.sentences import SentenceMap, sentence_map
 from sci2audio.app.settings import JobSettings
 from sci2audio.core import Document
@@ -944,22 +944,18 @@ class Judgement:
         if len(entries) != 1:
             return None
         entry = entries[0]
+        # a step puts the next read-along file in place before the record names it, and
+        # the last step the whole book's before its records are written (#1145): meanwhile
+        # the newest pending entry vouches for the file in place, and the chapters the
+        # record names play from it, so a page playing them never loses their files
+        newer = record.newest_pending().get(entry.name)
         sizes = {f.name: f.bytes for c in record.chapters for f in c.files}
         mp3s = tuple(f.name for c in record.chapters for f in c.files if f.name.endswith(".mp3"))
         if len(mp3s) != len(record.chapters):
             return None
         for folder in _usable(self.look.folders):
-            if not self.vouched(folder, entry.name, entry.bytes, entry.sha256):
-                continue
-            seen = self.look.file(folder, entry.name)
-            data = None if seen is None else seen.readalong
+            data = self._growing_readalong(folder, entry, newer, mp3s)
             if data is None:
-                continue
-            if (
-                tuple(c.mp3 for c in data.chapters) != mp3s
-                or data.m4b is not None
-                or not data.chunks
-            ):
                 continue
             if not all(self._has_size(folder, name, size) for name, size in sizes.items()):
                 continue
@@ -978,6 +974,34 @@ class Judgement:
             )
             return Current(audio, Located(folder, data, entry.name, book_key(record)), record)
         return None
+
+    def _growing_readalong(
+        self,
+        folder: Path,
+        entry: RecordedFile,
+        newer: RecordedFile | None,
+        mp3s: tuple[str, ...],
+    ) -> ReadAlong | None:
+        """The read-along of the growing book's chapters `mp3s` in `folder`: the file the
+        record's `entry` vouches for, listing exactly them; else the one its `newer` pending
+        entry vouches for, listing them first, cut to them."""
+        if self.vouched(folder, entry.name, entry.bytes, entry.sha256):
+            data = self._readalong_in(folder, entry.name)
+            if data is None or data.m4b is not None:
+                return None
+            return data if tuple(c.mp3 for c in data.chapters) == mp3s else None
+        if newer is None or not self.vouched(folder, newer.name, newer.bytes, newer.sha256):
+            return None
+        data = self._readalong_in(folder, newer.name)
+        if data is None or tuple(c.mp3 for c in data.chapters[: len(mp3s)]) != mp3s:
+            return None
+        return keep_chapters(data, range(len(mp3s)))
+
+    def _readalong_in(self, folder: Path, name: str) -> ReadAlong | None:
+        """The read-along file `name` in `folder` if it has chunks to play."""
+        seen = self.look.file(folder, name)
+        data = None if seen is None else seen.readalong
+        return data if data is not None and data.chunks else None
 
     def _listed_partial(self, current: Current) -> Listed:
         """The library's length of a finished book that plays some of its chapters: what
