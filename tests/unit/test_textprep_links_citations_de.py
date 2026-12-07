@@ -134,6 +134,7 @@ def test_the_reason_names_the_link_without_its_access_note() -> None:
         "7 z.B. https://securityheaders.io/",
         "8 Siehe https://x.org und https://y.org.",
         "9 https://x.org/a, abgerufen am 3.5.2017",
+        "9 Korrespondenz: a@b.de",  # a label that goes with the link (#2045)
     ],
 )
 def test_a_footnote_of_its_mark_lead_words_and_links_reads_nothing(text: str) -> None:
