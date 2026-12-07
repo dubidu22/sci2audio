@@ -122,7 +122,9 @@ _DOUBT_QUESTION = (
 class CitationWords:
     """The words of one language that the citation rules use, lower case."""
 
-    before: frozenset[str]  # words after which a numeric citation is part of the sentence
+    # words after which a numeric citation is part of the sentence; one with a space is a
+    # phrase of printed words ("z. b.")
+    before: frozenset[str]
     refs: frozenset[str]  # "Ref." and the like, replaced along with the citation
     ref_words: frozenset[str]  # "Reference [12]", replaced along only when capitalised
     nouns: frozenset[str]  # words after which a bracketed author-year citation is a noun
@@ -148,6 +150,9 @@ class CitationWords:
     or_word: str = "or"  # joins a list of numeric citation brackets as `and_word` does (#622)
     # more words that join a nest's items as `and_word` does, read as printed: "sowie" (#1429)
     nest_words: tuple[str, ...] = ()
+    # more words that join a run of citations as `and_word` does, read as printed: "sowie",
+    # "bzw." (#1396)
+    run_words: tuple[str, ...] = ()
     # how the units step reads "%" after a number with a space, "" where it leaves it (#634)
     percent_said: str = ""
     # a page after a numeric citation's source, and how it is read: "[12, p. 3]" (#257)
@@ -171,9 +176,6 @@ class CitationWords:
     # words that need two items: a run of citations after them is read even as an aside, as
     # a pair after them is (#624 ruling, #111)
     pair_words: frozenset[str] = frozenset()
-    # lead words after which an aside pair of numbers is the sentence's own ("As [1] and [3]
-    # show"), so it stays read until #1396 settles a single bracket and a list there (#624)
-    pair_held: tuple[str, ...] = ()
     # how the slash of an edition's pair is read: "page 153, or 150", "Seite 153
     # beziehungsweise 150", "1988, or 2019" (#650, D-812)
     edition_join: str = ", or"
@@ -203,6 +205,7 @@ WORDS: dict[str, CitationWords] = {
             "than", "like", "unlike", "on", "under", "via", "cf.", "e.g.", "e.g.,", "i.e.",
             "i.e.,", "per", "within", "into", "about", "against",
             "between",  # its citations are its object, never an aside (#1298)
+            "as",  # "as [12] shows", as German "wie" (#1396)
         )),
         refs=frozenset(["ref.", "refs."]),
         ref_words=frozenset(["Reference", "References"]),
@@ -249,7 +252,6 @@ WORDS: dict[str, CitationWords] = {
             "summer", "spring", "fall", "autumn", "winter", "semester", "term", "quarter",
         )),
         pair_words=frozenset(["between", "both"]),
-        pair_held=("as",),
         verbs=frozenset((
             "extends", "generalises", "generalizes", "confirms", "contradicts", "refutes",
             "reproduces", "replicates", "revisits", "cites",
@@ -275,6 +277,7 @@ WORDS: dict[str, CitationWords] = {
             "oder", "mit", "wie", "als", "durch", "auf", "über", "unter", "vgl.", "zu", "zur",
             "zum", "im", "beim", "seit", "gegenüber", "etwa", "bzw.", "sowie",
             "zwischen",  # (#1298)
+            "z. b.", "z. b.,", "z.b.", "z.b.,", "bspw.", "bspw.,",  # as "e.g." (#1396)
         )),
         refs=frozenset(["ref.", "refs.", "lit."]),
         ref_words=frozenset(["Quelle", "Quellen", "Referenz", "Referenzen", "Literatur"]),
@@ -347,6 +350,7 @@ WORDS: dict[str, CitationWords] = {
         and_word="und",
         or_word="oder",
         nest_words=("sowie",),
+        run_words=("sowie", "bzw."),
         percent_said="Prozent",
         join_words=r"und|oder|sowie|bzw\.|bzw|&",
         page_lead=r"S\.|Seiten?|pp?\.",
@@ -364,7 +368,6 @@ WORDS: dict[str, CitationWords] = {
             "studienjahr",
         )),
         pair_words=frozenset(["zwischen", "beide", "beiden"]),
-        pair_held=("z. b.", "z.b.", "bspw."),
         verbs=frozenset(["erweitert", "bestätigt", "widerlegt", "zitiert", "verallgemeinert"]),
         auxiliaries=frozenset((
             "wird", "werden", "wurde", "wurden", "worden", "würde", "würden", "werde", "ist",
@@ -901,12 +904,19 @@ class _Rules:
             rf"\s*[,;]\s*|(?:\s*,)?\s+(?:{words.and_word}|{words.or_word})\s+|\s*[-–—]\s*"
         )
         self.pair_gap = re.compile(rf"\s+{words.and_word}\s+")
-        held = "|".join(re.escape(lead) for lead in words.pair_held) or r"(?!)"
-        self.pair_held = re.compile(rf"(?:\A|\s)(?:{held})\Z", re.IGNORECASE)
-        # what joins citations into one run (#111): a join, or a space or nothing (#1392)
-        self.run_gap = re.compile(
-            rf"\s*[,;]\s*|(?:\s*,)?\s+{words.and_word}\s+|(?:\s*,)?\s*&\s*|\s*"
+        phrases = "|".join(
+            re.escape(phrase).replace(r"\ ", r"\s+") for phrase in words.before if " " in phrase
         )
+        # a phrase of `before` at the end of the words before a bracket: "z. B. [1]" (#1396)
+        self.before_phrase = re.compile(rf"(?:\A|\s)(?:{phrases or '(?!)'})\Z", re.IGNORECASE)
+        # what joins citations into one run (#111): a join, or a space or nothing (#1392)
+        run_words = "|".join(map(re.escape, (words.and_word, *words.run_words)))
+        self.run_gap = re.compile(
+            rf"\s*[,;]\s*|(?:\s*,)?\s+(?:{run_words})\s+|(?:\s*,)?\s*&\s*|\s*"
+        )
+        # ... and a word of `run_words` alone, which joins no list (#1396)
+        only = "|".join(map(re.escape, words.run_words)) or r"(?!)"
+        self.run_word_gap = re.compile(rf"(?:\s*,)?\s+(?:{only})\s+")
         self._run_items: dict[int, _RunItem] = {}  # this look only
         self._round_ends: set[int] = set()  # where the author-year ones end, this look only
         # a join word before and after a removal, which would read side by side (#628)
@@ -2114,10 +2124,14 @@ class _Rules:
                 )
             printed = _printed(text[start:end])
         elif (
-            (word not in self.words.before and not self._verb_object(before))
+            (
+                word not in self.words.before
+                and self.before_phrase.search(before) is None
+                and not self._verb_object(before)
+            )
             or any(before.lower().endswith(aside) for aside in self.words.asides)
         ) and not self._is_subject(text, at, end):
-            if listed is not None and self._needed_pair(node, before, word, keys is not None):
+            if listed is not None and self._needed_pair(node, word, keys is not None):
                 # a pair after a word that needs two items ("both [1] and [3]", #624), or one
                 # that "or" or keys join, which "and" or "or" makes needed: both are needed,
                 # read as one (#257, D-668); an aside starts no sentence
@@ -2248,10 +2262,16 @@ class _Rules:
 
     def _one_run(self, text: str, runs: list[list[_Bracket]], number: int) -> bool:
         """True if run `number` is decided as one citation: two or more brackets, one an
-        author-year one (a run of numeric ones alone is a list, D-791); a bracket glued on
-        after it that holds no decision of its own leaves it decided bracket by bracket."""
+        author-year one (a run of numeric ones alone is a list, D-791) or a word of
+        `run_words` between two, which joins no list ("[1] sowie [2]", #1396); a bracket glued
+        on after it that holds no decision of its own leaves it decided bracket by bracket."""
         run = runs[number]
-        if len(run) < 2 or not any(self._run_items[node.open].names for node in run):
+        if len(run) < 2:
+            return False
+        if not any(self._run_items[node.open].names for node in run) and not any(
+            self.run_word_gap.fullmatch(text, self._run_items[ahead.open].end, node.open)
+            for ahead, node in itertools.pairwise(run)
+        ):
             return False
         if number + 1 < len(runs):
             end = self._run_items[run[-1].open].end
@@ -2526,22 +2546,17 @@ class _Rules:
             return None
         return ahead
 
-    def _needed_pair(self, node: _Bracket, before: str, word: str, keys: bool) -> bool:
+    def _needed_pair(self, node: _Bracket, word: str, keys: bool) -> bool:
         """True for an aside list of two items joined by "or" ("[1] or [3]", #622) or of two
         keys joined by "and" (#257, D-668), when the join word makes a citation after it
         needed: then the first is needed too; an item may be a range of two brackets ("[1] or
         [3]–[5]", #1239). Numbers joined by "and" are needed only after a `word` that needs
-        two items ("both [1] and [3]") or after a held lead at the end of `before` ("as",
-        "z. B."); elsewhere they go whole, as an aside list of three does (#624 ruling)."""
+        two items ("both [1] and [3]"); elsewhere they go whole, as an aside list of three
+        does (#624 ruling)."""
         join = self._pair_joins.get(node.open)
         if join is None:
             return False
-        if (
-            join == "and"
-            and not keys
-            and word not in self.words.pair_words
-            and self.pair_held.search(before) is None
-        ):
+        if join == "and" and not keys and word not in self.words.pair_words:
             return False
         join_word = self.words.and_word if join == "and" else self.words.or_word
         return join_word in self.words.before

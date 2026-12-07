@@ -8,11 +8,13 @@ Five places in layout decide whether a row is a figure's text, each by its own c
   `float_gap` of it, that do not fill the column.
 - `gutter`: a figure in a wide gutter reads its labels into its block (`figure_text`, #932,
   #945, #958, #1044): rows read right after it, on it or near it, and its caption.
-- `column top`: rows lying on a figure that opens its column are its labels, blocks of their
-  own (`figure_text`, #932, #1043, #1046).
+- `column top`: rows lying on a figure that opens its column, or its own text around it
+  (`geometry.plot_text`, #1941), are its labels, blocks of their own (`figure_text`, #932,
+  #1043, #1046).
 - `graphics`: a figure no caption names takes the lines wholly inside its graphics' box and
-  set smaller than the body text (`graphics._labels`, #55), unless one graphic holds them
-  all (D-840). Its own rule only: the labels the figure text reads into the figure are left
+  set smaller than the body text (`graphics._labels`, #55), and its own text around it, set
+  in fonts no text away from the figures uses (#1941), unless one graphic holds them all
+  (D-840). Its own rule only: the labels the figure text reads into the figure are left
   out of its question.
 - `captioned`: the column count leaves out the lines a captioned figure holds
   (`build.columns_per_page`, #238).
@@ -21,14 +23,16 @@ Each rule is asked the same question, "is this row a figure's label?", about the
 pass looks at, in one build of the document as the program builds it: `order` about every
 line of an inner column that holds a figure, `gutter` about the rows read after (and above)
 a figure in a gutter, `column top` about the rows read under a figure at a column's top
-until one does not lie on it, `graphics` and `captioned` about the lines on their figure's
-graphics or within `float_gap` of their box. That is `order`'s reach; the gutter rule chains
-from label to label and may reach further, so a gutter label beyond it is not asked of
-them. A rule that judges lines answers for a row by its lines: a label, not a label, or
-partly a label. `gutter` gives its final answer, a contingent run's labels counting only
-where the paragraph builder settled the run as the figure's (#958); where it finds no
-labels and caption among a figure's rows it declines the figure as a whole and leaves its
-rows to the rules after it (`LabelAnswer.DECLINED`), which is no judgement on any one row.
+until one is neither on it nor its own text, `graphics` and `captioned` about the lines on
+their figure's graphics or within `float_gap` of their box. That is `order`'s reach; the
+gutter rule chains from label to label and may reach further, so a gutter label beyond it
+is not asked of them. `graphics` is also asked about the lines it takes further off, a
+plot's own text (#1941). A rule that judges lines answers for a row by its lines: a label,
+not a label, or partly a label. `gutter` gives its final answer, a contingent run's labels
+counting only where the paragraph builder settled the run as the figure's (#958); where it
+finds no labels and caption among a figure's rows it declines the figure as a whole and
+leaves its rows to the rules after it (`LabelAnswer.DECLINED`), which is no judgement on
+any one row.
 Two rules disagree on a row both were asked about where one takes it as a label and the
 other does not, a declined row counting as not taken. Each row also says what the document
 does with it: read into a figure's block or read as text.
@@ -311,8 +315,10 @@ class _Seen:
 class _Recording(_Finder):
     """The figure text's finder, noting the rows each of its two label rules looks at."""
 
-    def __init__(self, units: list[Unit], rules: RowRules) -> None:
-        super().__init__(units, rules)
+    def __init__(
+        self, units: list[Unit], rules: RowRules, fonts: frozenset[str] | None = None
+    ) -> None:
+        super().__init__(units, rules, fonts)
         self.gutter_asked: list[Row] = []
         self.gutter_declined: list[Row] = []  # rows of figures it found no labels and caption in
         self.top_asked: list[Row] = []
@@ -366,17 +372,22 @@ def _watching(seen: _Seen) -> Iterator[None]:
 
     def watched_labels(group: list[_Item], items: list[_Item], state: _State) -> list[_Item]:
         # the rule alone: without the labels the figure text reads into the figure. Asked
-        # about the lines within `float_gap` of the figure's box, `order`'s reach: a gutter
-        # label chained further off is not asked of it
+        # about the lines within `float_gap` of the figure's box, `order`'s reach (a gutter
+        # label chained further off is not asked of it), and about those it takes there
+        # (a plot's own text around it, #1941)
         own = {i.id for i in labels(group, items, replace(state, labels={}))}
         near = _grown(union([i.box for i in group]), state.settings.float_gap * state.body)
         for i in items:
-            if i.line is not None and i.id not in state.taken and _meets(near, i.box):
+            if i.line is None or i.id in state.taken:
+                continue
+            if i.id in own or _meets(near, i.box):
                 seen.graphics[i.id] = seen.graphics.get(i.id, False) or i.id in own
         return labels(group, items, state)
 
-    def recording(units: list[Unit], rules: RowRules) -> _Recording:
-        finder = _Recording(units, rules)
+    def recording(
+        units: list[Unit], rules: RowRules, fonts: frozenset[str] | None = None
+    ) -> _Recording:
+        finder = _Recording(units, rules, fonts)
         seen.finders.append(finder)
         return finder
 

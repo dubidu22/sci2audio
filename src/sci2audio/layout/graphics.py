@@ -43,9 +43,9 @@ The graphics no caption names:
 - anything else is a FIGURE, with the other such graphics within `float_gap` of it. It
   takes no text: without a caption, a frame or background around running text can't be
   told from a figure. Only the labels read into its block (a figure in a gutter, #932),
-  which the figure text gives (`figure_text.FigureText.label_items`, #1552), and its small
-  labels (#55) are its text, and a figure with labels read into it is a figure whatever its
-  graphics' shape.
+  which the figure text gives (`figure_text.FigureText.label_items`, #1552), its small
+  labels (#55) and the text it sets in a font of its own around it (#1941) are its text, and
+  a figure with labels read into it is a figure whatever its graphics' shape.
 """
 
 from __future__ import annotations
@@ -67,7 +67,18 @@ from sci2audio.core import (
     TextLine,
 )
 from sci2audio.layout.code import LISTING
-from sci2audio.layout.geometry import held_by_one, holds, line_size, minor, same_row, union
+from sci2audio.layout.geometry import (
+    around,
+    fonts_of,
+    held_by_one,
+    holds,
+    line_size,
+    minor,
+    plot_box,
+    plot_text,
+    same_row,
+    union,
+)
 from sci2audio.layout.order import touching
 from sci2audio.layout.settings import LayoutSettings
 from sci2audio.layout.split import kept, line_starts, part_ends, read_rows
@@ -122,6 +133,9 @@ class _State:
     columns: dict[str, tuple[float, float]] = field(default_factory=dict)
     # the lines read as running text between a gutter figure and its caption (#1352)
     running: frozenset[str] = frozenset()
+    # the fonts of the running text and of the text away from every figure, which no plot's
+    # own text is set in (#1941); None: no line is taken for a plot's own
+    fonts: frozenset[str] | None = None
 
     def kind(self, item: _Item) -> BlockKind:
         return self.blocks[item.block].kind
@@ -139,15 +153,19 @@ def find_graphics(
     labels: Mapping[str, tuple[str, ...]],
     columns: dict[str, tuple[float, float]] | None = None,
     running: frozenset[str] = frozenset(),
+    fonts: frozenset[str] | None = None,
 ) -> tuple[list[Block], Links]:
     """The blocks with tables, figures and algorithms as placeholders, and the graphics no
     caption names as furniture, figures or parts of the blocks next to them. `labels` gives
     the items of the lines read into each figure's block by the item of each of its graphics
     (`FigureText.label_items`); `columns` each text line's column edges, where its printed
     row has them; `running` the lines the figure text read as running text between a gutter
-    figure and its caption (`FigureText.running_items`), which no caption takes."""
+    figure and its caption (`FigureText.running_items`), which no caption takes; `fonts` the
+    fonts no plot's own text is set in (`text_fonts`; without them none is taken)."""
     lengths = {li.id: len(li.text) for page in content.pages for li in page.lines}
-    state = _State(blocks, body, settings, lengths, labels, columns=columns or {}, running=running)
+    state = _State(
+        blocks, body, settings, lengths, labels, columns=columns or {}, running=running, fonts=fonts
+    )
     owner = {part.item: k for k, block in enumerate(blocks) for part in block.parts}
     pages = [_items(page, owner) for page in content.pages]
     read: set[int] = set()  # a caption over two pages names a float on its first page
@@ -452,11 +470,12 @@ def _loose(items: list[_Item], state: _State, actions: dict[int, str]) -> dict[i
 
 def _labels(group: list[_Item], items: list[_Item], state: _State) -> list[_Item]:
     """The text a figure no caption names takes: the labels read into its block (#932, the
-    figure text's `label_items`), and the lines wholly inside the box its graphics span and
-    set smaller than the body text (tick and axis labels, a legend), that a float may take
-    (#55). Of these, none if a single graphic holds them all (`held_by_one`): a background
-    or a frame around text, whose text stays running text however small (D-840); running
-    text in the body size is never taken."""
+    figure text's `label_items`), the lines wholly inside the box its graphics span and set
+    smaller than the body text (tick and axis labels, a legend), that a float may take
+    (#55), and its own text around it (`_own_text`, #1941). Of the small lines, and of its
+    own text, none if a single graphic holds them all (`held_by_one`): a background or a
+    frame around text, whose text stays running text however small (D-840), as the title
+    on regMMD's banner does; running text in the body size is never taken."""
     box = union([i.box for i in group])
     labels = {label for i in group for label in state.labels.get(i.id, ())}
     lines = [i for i in items if i.line is not None and i.id not in state.taken]
@@ -466,9 +485,71 @@ def _labels(group: list[_Item], items: list[_Item], state: _State) -> list[_Item
         for i in lines
         if i.id not in labels and state.kind(i) in _TAKE and _small(i, state) and holds(box, i.box)
     ]
-    if held_by_one([g.box for g in group], [i.box for i in found]):
-        return read
-    return read + found
+    graphics = [g.box for g in group]
+    if held_by_one(graphics, [i.box for i in found]):
+        found = []
+    seen = labels | {i.id for i in found}
+    own = [i for i in _own_text(group, items, state) if i.id not in seen]
+    if held_by_one(graphics, [i.box for i in own]):  # a banner's title on its background
+        own = []
+    return read + found + own
+
+
+def _own_text(group: list[_Item], items: list[_Item], state: _State) -> list[_Item]:
+    """A plot's own text around it, as R draws a plot with no caption (#1941): its title
+    above it, its tick labels and its axes' titles beside its axes. The lines a float may
+    take, set wholly in fonts the text away from every figure never uses and in no
+    typewriter font (`geometry.plot_text`), lying `around` the box the plot and its axes
+    span (`geometry.plot_box`, with the lines no caption took within `axis_reach`), within
+    `plot_margin`, `float_gap` of slack across. A font the running text, a heading or a
+    running head away from the figures is set in (`text_fonts`) is no plot's own: text in
+    it beside a plot stays text."""
+    if state.fonts is None:
+        return []
+    settings, body, fonts = state.settings, state.body, state.fonts
+    drawn = [i.box for i in items if i.line is None and i.id not in state.taken]
+    box = plot_box(
+        union([i.box for i in group]), drawn, settings.axis_reach * body, settings.line_width * body
+    )
+    reach, slack = settings.plot_margin * body, settings.float_gap * body
+    return [
+        i
+        for i in items
+        if i.line is not None
+        and i.id not in state.taken
+        and state.kind(i) in _TAKE
+        and plot_text(i.line, fonts)
+        and around(box, i.box, reach, slack)
+    ]
+
+
+def text_fonts(
+    content: Content, body: float, settings: LayoutSettings, filled: Iterable[TextLine] = ()
+) -> frozenset[str]:
+    """The fonts no plot's own text is set in (#1941): those of the lines that fill their
+    column (`filled`, running text wherever it stands), and of the text lines set further
+    than `plot_margin` from every figure (the running text's, a heading's, a running
+    head's): from the box the graphics drawn together (within `figure_reach`, as the
+    reading order groups them) span with their axes (`geometry.plot_box`), where they are
+    more than lines or a mark (`geometry.minor`). Asked once per document, by the
+    column-top rule (`figure_text`) and by this pass."""
+    reach, thin = settings.plot_margin * body, settings.line_width * body
+    mark, axes = settings.mark_height * body, settings.axis_reach * body
+    fonts: set[str] = {font for line in filled for font in fonts_of(line)}
+    for page in content.pages:
+        drawn = [g.box for g in (*page.pictures, *page.drawings) if g.box]
+        groups: dict[int, list[Box]] = {}
+        for box, group in zip(drawn, touching(drawn, settings.figure_reach), strict=True):
+            groups.setdefault(group, []).append(box)
+        figures = [
+            _grown(plot_box(union(boxes), drawn, axes, thin), reach)
+            for boxes in groups.values()
+            if not minor(boxes, mark, thin)
+        ]
+        for line in page.lines:
+            if line.box and not any(_meets(f, line.box) for f in figures):
+                fonts |= fonts_of(line)
+    return frozenset(fonts)
 
 
 def _labelled(group: list[_Item], state: _State) -> bool:
