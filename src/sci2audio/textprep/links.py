@@ -932,11 +932,14 @@ def _runs(links: list[_Link], text: str, words: LinkWords) -> list[list[_Link]]:
 
 def _only_links(text: str, runs: list[list[_Link]], label: str, words: LinkWords) -> bool:
     """True if nothing but links, punctuation, the words that join or lead to links ("and",
-    "see", "z. B.") and the footnote's label is in the text."""
+    "see", "z. B."), a label right before a link ("Contact:") and the footnote's label is in
+    the text."""
     rest = []
     cursor = 0
     for run in runs:
-        rest.append(text[cursor : run[0].start])
+        # a label goes with the link right after it (rule 2), so it is no more read than a
+        # lead word: a note "Corresponding author: a@b.org" reads no lone "Footnote." (#2045)
+        rest.append(_label_before_link(words).sub("", text[cursor : run[0].start]))
         cursor = run[-1].end
     rest.append(text[cursor:])
     left = "".join(rest).strip()
@@ -1207,6 +1210,12 @@ def _leading_label(words: LinkWords) -> re.Pattern[str]:
     labels = "|".join(re.escape(label) for label in sorted(words.labels, key=len, reverse=True))
     pointers = "|".join(re.escape(word) for word in sorted(words.pointers, key=len, reverse=True))
     return re.compile(rf"\s*(?:{labels})\s*\*?\s*:\s*(?:(?:{pointers})\s+)?", re.IGNORECASE)
+
+
+@cache
+def _label_before_link(words: LinkWords) -> re.Pattern[str]:
+    """`_leading_label` at the end of the text before a link, as rule 2 takes it."""
+    return re.compile(rf"(?<![\w-]){_leading_label(words).pattern}\Z", re.IGNORECASE)
 
 
 def only_links_after(text: str, position: int, language: str = "en") -> bool:

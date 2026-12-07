@@ -851,7 +851,7 @@
 # ---
 # name: test_every_citation_and_link_edit_is_as_recorded[computo2025-alquier-regmmd]
   list([
-    "8 links accepted: …∗[Corresponding author: pierre.alquier@essec.edu]… -> ''",
+    "8 links accepted: …[∗Corresponding author: pierre.alquier@essec.edu]… -> ''",
     "271 links set-aside: …ika 111 (1): 71–92. [https://doi.org/10.1093/biomet/asad031.]… -> ''",
     "272 links set-aside: …nciples. MIT press. [https://mitpress.mit.edu/ 9780262049443/learning-theory-from-first-principles/.]… -> ''",
     "273 links set-aside: …6. Springer Verlag. [http://leon.bottou.org/papers/bottou-mlss-2004.]… -> ''",

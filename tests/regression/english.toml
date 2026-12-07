@@ -8834,3 +8834,14 @@ expected = [
     "It is x1 here.",
     "We saw x to the power of 1 x here and x to the power of 1 x minus 3 there.",
 ]
+
+[[case]]
+id = "footnote-of-a-labelled-e-mail-only"
+audit = 0
+issue = 2045
+goal = "A footnote holding only its mark, a label that goes with the link and the link reads nothing at all, as a footnote of only its mark and a link does (D-168, ruling of 7 Dec 2026, #2045); the mark in the running text stays left out. Was a lone 'Footnote.' (regMMD)."
+blocks = [
+    { kind = "paragraph", runs = ["Jane Doe", { sup = "∗" }] },
+    { kind = "footnote", text = "∗Corresponding author: j.doe@example.org", label = "∗" },
+]
+expected = ["Jane Doe"]

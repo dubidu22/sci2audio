@@ -235,6 +235,10 @@ def test_every_footnote_is_introduced_and_its_mark_left_out(
         for edit in run(paper).accepted
         if edit.step == "links" and edit.span == whole_block(doc, edit.span.block)
     }
+    if paper.stem == "computo2025-alquier-regmmd":
+        # its "Corresponding author: <e-mail>" holds only its mark, a label and a link (#2045)
+        noted = [i for i in sorted(only_links) if doc.blocks[i].kind is BlockKind.FOOTNOTE]
+        assert [doc.blocks[i].label for i in noted] == ["\N{ASTERISK OPERATOR}"]
     for index, block in enumerate(doc.blocks):
         if block.kind is BlockKind.FOOTNOTE:
             if index in only_links:
