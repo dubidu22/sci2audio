@@ -311,6 +311,39 @@ def test_a_page_counts_its_recovered_characters() -> None:
     assert not found.unreadable
 
 
+def proof_page(*, joined: bool) -> Content:
+    """13 lines of a proof whose index "jt" (7 pt) is set right after its variable "q"
+    (10 pt), as Qiu's page 23 has them (#1976); `joined` puts each line in one run."""
+    runs = [
+        TextRun("so ", "CMR10", 10.0),
+        TextRun("q", "CMMI10", 10.0),
+        TextRun("jt", "CMMI7", 7.0),
+        TextRun(" equals ", "CMR10", 10.0),
+        TextRun("q", "CMMI10", 10.0),
+        TextRun("jt", "CMMI7", 7.0),
+    ]
+    if joined:
+        runs = [TextRun("".join(run.text for run in runs), "CMR10", 10.0)]
+    lines = tuple(TextLine(f"p1-l{n}", tuple(runs)) for n in range(1, 14))
+    return Content(Source("proof.pdf", SourceFormat.PDF), (Page(1, lines),))
+
+
+def test_an_index_set_beside_its_variable_makes_no_letter_pair_with_it() -> None:
+    """#1976: a letter pair counts only inside one run, so "q" then "jt" in a smaller size
+    gives the pair "jt" and not the rare "qj"; no font names are asked."""
+    (found,) = legibility(proof_page(joined=False))
+    assert found.pairs >= MIN_PAIRS
+    assert found.rare == 0
+    assert not found.unreadable
+
+
+def test_the_same_letters_in_one_run_are_still_rare_pairs() -> None:
+    (found,) = legibility(proof_page(joined=True))
+    assert found.pairs >= MIN_PAIRS
+    assert found.rare == 2 * 13  # "qj" twice a line
+    assert found.unreadable
+
+
 @pytest.mark.parametrize(
     "text",
     ["".join(chr(0xE000 + n) for n in range(60)), "\ufffd" * 60],
@@ -354,9 +387,8 @@ def documents() -> list[Content]:
 
 
 # Corpus pages called unreadable though their text is right, as (file, page), each with the
-# Issue that reads them: Qiu's page 23, a proof whose subscripts run into their variables
-# ("dqbjt"), holds 5.7 % rare letter pairs (#1699).
-NOT_YET_READABLE: dict[tuple[str, int], int] = {("arxiv2026-qiu-bilevel.pdf", 23): 1976}
+# Issue that reads them. None since #1976 counts letter pairs inside one run only.
+NOT_YET_READABLE: dict[tuple[str, int], int] = {}
 
 
 def test_no_corpus_page_has_glyph_numbers_or_is_unreadable(documents: list[Content]) -> None:

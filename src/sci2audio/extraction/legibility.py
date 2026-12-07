@@ -9,10 +9,10 @@ docs/unreadable-pdf-text.md, with the corpus margins they were set from (D-762).
 
 - Glyph numbers: the share of the page's characters that come from fonts with no Unicode
   source, less those whose letters were recognised from the glyphs' shapes (#618).
-- Letter pairs: the share of letter pairs inside words that English and German words
-  hardly ever hold (`RARE_PAIRS`). A TrueType font in the usual glyph order without a source
-  reads "Das Buch" as "'DV %XFK": plain ASCII, so no script check sees it, but "n" becomes
-  "q", and "q" before anything but "u" is rare in both languages.
+- Letter pairs: the share of letter pairs inside the words of one run that English and
+  German words hardly ever hold (`RARE_PAIRS`). A TrueType font in the usual glyph order
+  without a source reads "Das Buch" as "'DV %XFK": plain ASCII, so no script check sees
+  it, but "n" becomes "q", and "q" before anything but "u" is rare in both languages.
 - Foreign letters: the share of letters outside the scripts English and German text and
   its formulas use (Basic Latin, Latin-1, Latin Extended-A, Greek), with U+FFFD and
   private-use characters, as a font's glyph numbers far from Unicode give ("ĞŵĞŝŶ" for
@@ -29,8 +29,8 @@ from sci2audio.core import Content, Page
 
 UNMAPPED_SHARE = 0.5  # more than this share of a page's characters from such fonts
 # Letter pairs: at least MIN_PAIRS on the page, and at least RARE_SHARE of them rare. The
-# corpus's pages hold at most 0.93 % rare pairs, the same pages read through a font's glyph
-# numbers at least 12.7 % (leave-one-out over the corpus, 18 Nov 2026).
+# corpus's pages hold at most 0.34 % rare pairs, the same pages read through a font's glyph
+# numbers at least 10.9 % (172 pages of 13 papers, the EPUB and 4 own samples, 7 Dec 2026).
 MIN_PAIRS = 100
 RARE_SHARE = 0.05
 # Foreign letters: at least MIN_LETTERS on the page, and at least FOREIGN_SHARE of them
@@ -85,11 +85,14 @@ def measure(page: Page) -> PageLegibility:
     """One page's measures."""
     pairs = rare = letters = foreign = 0
     for line in page.lines:
-        text = line.text
-        for word in _WORD.findall(text.casefold()):
-            pairs += len(word) - 1
-            rare += sum(word[i : i + 2] in RARE_PAIRS for i in range(len(word) - 1))
-        for char in text:
+        # Pairs stay inside one run: an index set in its own font or size beside its
+        # variable ("q" then "jt") is no pair of a word, while a font that gives glyph
+        # numbers sets whole words in one run (#1976).
+        for run in line.runs:
+            for word in _WORD.findall(run.text.casefold()):
+                pairs += len(word) - 1
+                rare += sum(word[i : i + 2] in RARE_PAIRS for i in range(len(word) - 1))
+        for char in line.text:
             if char.isalpha() or _broken(char):
                 letters += 1
                 foreign += not _at_home(char)
