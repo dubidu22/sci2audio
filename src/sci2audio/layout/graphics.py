@@ -32,14 +32,15 @@ stand among its parts where they are read.
 The graphics no caption names:
 - the same box on `repeat_pages` pages (a journal's logo) is FURNITURE, a RUNNING_HEAD
   (D-91);
-- lines only (a rule, a frame, arrows), or a mark no taller than `mark_height` (an icon, a
-  logo by the authors): part of the block whose text it stands in, if its whole box lies
-  inside the box of one text line on its page (the smallest such box; an underbrace or a
-  fraction bar drawn in a line, an icon by a name), read just after that line, where its
-  text ends (#58, D-329 to D-333), or else inside the pieces of one printed line together
-  (two fraction bars side by side), read where that printed line's text ends (#819); else
-  part of the footnote just below it (a footnote rule, #51), else of the block read just
-  before it (D-90). The block's text stays as it was;
+- lines only (a rule, a frame, arrows), a mark no taller than `mark_height` (an icon, a
+  logo by the authors), or a banner as wide as the page with what is drawn on it taking no
+  text (a journal's logo, `_banner`, #1962): part of the block whose text it stands in,
+  if its whole box lies inside the box of one text line on its page (the smallest such box;
+  an underbrace or a fraction bar drawn in a line, an icon by a name), read just after that
+  line, where its text ends (#58, D-329 to D-333), or else inside the pieces of one printed
+  line together (two fraction bars side by side), read where that printed line's text ends
+  (#819); else part of the footnote just below it (a footnote rule, #51), else of the block
+  read just before it (D-90). The block's text stays as it was;
 - anything else is a FIGURE, with the other such graphics within `float_gap` of it. It
   takes no text: without a caption, a frame or background around running text can't be
   told from a figure. Only the labels read into its block (a figure in a gutter, #932),
@@ -174,8 +175,8 @@ def find_graphics(
             read.add(k)
             _read_float(k, items, state)
     actions = _repeated(pages, state)
-    for items in pages:
-        actions |= _loose(items, state, actions)
+    for page, items in zip(content.pages, pages, strict=True):
+        actions |= _loose(items, page, state, actions)
     # where each item is read: the tie rule of `_hosts`, built once for the document
     place = {p.item: (k, n) for k, block in enumerate(blocks) for n, p in enumerate(block.parts)}
     printed = _printed_lines(blocks, lengths)
@@ -437,7 +438,9 @@ def _groups(items: Iterable[_Item], state: _State) -> dict[int, list[_Item]]:
     return groups
 
 
-def _loose(items: list[_Item], state: _State, actions: dict[int, str]) -> dict[int, str]:
+def _loose(
+    items: list[_Item], page: Page, state: _State, actions: dict[int, str]
+) -> dict[int, str]:
     """What becomes of the page's graphics no caption took: blocks to "join" a neighbour;
     the rest become figures (new floats)."""
     gap = state.settings.float_gap * state.body
@@ -450,7 +453,9 @@ def _loose(items: list[_Item], state: _State, actions: dict[int, str]) -> dict[i
     for k, group in groups.items():
         if k in plotted:
             continue
-        if _minor(group, state) and not _labelled(group, state):
+        if (_minor(group, state) or _banner(group, items, page, state)) and not _labelled(
+            group, state
+        ):
             found[k] = "join"
         else:
             figures.append(group)
@@ -466,6 +471,29 @@ def _loose(items: list[_Item], state: _State, actions: dict[int, str]) -> dict[i
         state.floats.append(_Float(BlockKind.FIGURE, [], [listing]))
         state.take(len(state.floats) - 1, listing)
     return found
+
+
+def _banner(group: list[_Item], items: list[_Item], page: Page, state: _State) -> bool:
+    """True for a banner (#1962, regMMD's page 1): a background as wide as the page, within
+    `line_width` of both its edges and less than half as tall as it, with what is drawn on it
+    (a journal's logo in paths) taking no text a figure would take (`_labels`). A logo is no
+    figure (the truth README); text on the background alone stays text (D-840), and a plot
+    drawn on such a band, which takes its own text (#1941), stays a figure. A background
+    behind a whole page, as a slide has, is no banner."""
+    if page.width is None or page.height is None:
+        return False
+    slack = state.settings.line_width * state.body
+    wide = [
+        i
+        for i in group
+        if i.box.x0 <= slack
+        and i.box.x1 >= page.width - slack
+        and i.box.y1 - i.box.y0 < page.height / 2
+    ]
+    drawn = [i for i in group if i not in wide]
+    if not wide or not all(any(holds(w.box, i.box) for w in wide) for i in drawn):
+        return False
+    return not drawn or not _labels(drawn, items, state)
 
 
 def _labels(group: list[_Item], items: list[_Item], state: _State) -> list[_Item]:
