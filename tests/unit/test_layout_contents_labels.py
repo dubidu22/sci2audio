@@ -1,6 +1,7 @@
-"""Contents pages with their page numbers at the left edge (#529), page labels printed in a
-running head (#535) and page labels the file's page-label table states (#41), on made-up pages
-(600 x 800 points, body text in 10 point)."""
+"""Contents pages with their page numbers at the left edge (#529), contents that run on to
+the next page (#1942), page labels printed in a running head (#535) and page labels the
+file's page-label table states (#41), on made-up pages (600 x 800 points, body text in 10
+point)."""
 
 from dataclasses import replace
 
@@ -19,7 +20,17 @@ from test_layout import (
     texts,
 )
 
-from sci2audio.core import BlockKind, Content, Page, Source, SourceFormat, TextLine
+from sci2audio.core import (
+    BlockKind,
+    Box,
+    Content,
+    Document,
+    Drawing,
+    Page,
+    Source,
+    SourceFormat,
+    TextLine,
+)
 from sci2audio.layout import build_document
 
 # ---- a table of contents with its page numbers at the left edge (#529) -----------------
@@ -202,6 +213,73 @@ def test_entries_whose_indent_drifts_away_from_the_first_end_the_contents() -> N
         "7",
         "Writer 2",
     ]
+
+
+# ---- a table of contents that runs on to the next page (#1942) ------------------------
+
+
+def leader_rows(first: int, count: int, top: float) -> list[TextLine]:
+    """Contents rows 14 points apart, as LaTeX sets them: the entry's number, its title with
+    dot leaders, and its page number at the right edge."""
+    lines = []
+    for k in range(first, first + count):
+        y = top + 14 * (k - first)
+        lines += [
+            line(f"{k}.1", LEFT + 16, y, LEFT + 30),
+            line(f"Section {k}" + " ." * 30, LEFT + 40, y, 492),
+            line(str(k), 510, y, RIGHT),
+        ]
+    return lines
+
+
+TITLE = line("A report of our own", LEFT, 30, 400, size=20)  # in the top band: not furniture
+HEADING = [line("1", LEFT, 200, LEFT + 7, size=12), line("Introduction", LEFT + 20, 200, 160)]
+
+
+def read(doc: Document) -> list[str]:
+    """The printed lines of every block but furniture, in reading order."""
+    return [
+        text for b in doc.blocks if b.kind is not BlockKind.FURNITURE for text in b.text.split("\n")
+    ]
+
+
+def test_a_table_of_contents_runs_on_to_the_top_of_the_next_pages() -> None:
+    """#1942: a table of contents that fills its page to the foot goes on at the top of the
+    next page, and of the page after when it fills that one too: those rows (entry numbers,
+    titles with dot leaders, page numbers) are contents like the first page's. The run-on
+    ends at the first row that is no entry: the first heading and the text are read."""
+    first = [TITLE, line("Contents", LEFT, 100, 140, size=14), *leader_rows(1, 40, 130)]
+    full, rest = leader_rows(41, 43, 100), leader_rows(84, 5, 100)
+    body = column("text-", LEFT, RIGHT, 230, 20)
+    doc = build_document(content(first, full, [*rest, *HEADING, *body]))
+    assert roles(doc) == ["contents"] * (len(first) - 1 + len(full) + len(rest))
+    assert read(doc) == [TITLE.text, "1 Introduction", *(li.text for li in body)]
+
+
+def test_a_footnote_under_the_contents_does_not_end_them_at_the_page_s_foot() -> None:
+    """The regMMD paper prints its corresponding author's note under the contents' last
+    row on page 1: notes stand at the foot of any page, so the contents still run on."""
+    first = [TITLE, line("Contents", LEFT, 100, 140, size=14), *leader_rows(1, 40, 130)]
+    note = line("*Corresponding author: a.writer@example.org", LEFT, 704, 260, size=8)
+    rule = Drawing("rule", Box(LEFT, 700, LEFT + 150, 700.4))
+    rest = leader_rows(41, 3, 100)
+    body = column("text-", LEFT, RIGHT, 230, 20)
+    doc = build_document(content([*first, note], [*rest, *HEADING, *body], drawings=(rule,)))
+    contents = [b.text for b in doc.blocks if b.role and b.role.value == "contents"]
+    assert contents == [li.text for li in [*first[1:], *rest]]
+    assert read(doc) == [TITLE.text, note.text, "1 Introduction", *(li.text for li in body)]
+
+
+def test_contents_that_end_before_the_page_s_foot_do_not_run_on() -> None:
+    """Text after the last entry ends the contents on their page: rows ending in a number at
+    the right edge at the top of the next page (a table, a list of figures with no title of
+    its own) stay text."""
+    after = column("text-", LEFT, RIGHT, 300, 20)
+    first = [TITLE, line("Contents", LEFT, 100, 140, size=14), *leader_rows(1, 5, 130), *after]
+    rows = leader_rows(6, 3, 100)
+    doc = build_document(content(first, [*rows, *column("more-", LEFT, RIGHT, 230, 20)]))
+    assert roles(doc) == ["contents"] * 16
+    assert not {li.text for li in rows} & set(texts(doc, BlockKind.FURNITURE))
 
 
 # ---- a page number printed in the running head line (#535) ----------------------------

@@ -47,7 +47,9 @@ one in its running head as its label (#535).
 
 A table of contents prints its page numbers at the right edge, after dot leaders, or, as a
 journal issue does, at the left edge with each entry's author and title in rows beside them
-(#529).
+(#529). One printed at the right edge that fills its page to the foot (footnotes aside) runs
+on at the top of the next page, its rows contents too up to the first row that is no entry
+(#1942).
 
 A journal prints its identifiers and dates on the first page, wherever its design puts them:
 an ISSN in a banner, the dates and the DOI under the authors (#1960). A line there made only
@@ -177,8 +179,10 @@ def find_furniture(
     heads = _body_heads(measured, len(pages)) | _small_heads(measured, shapes, len(pages))
     counted = _counted(pages, size, bands)
     found: dict[str, FurnitureRole] = {}
+    running_on = False  # the page before ended inside a table of contents (#1942)
     for page in measured:
-        found.update(page.furniture(heads, counted))
+        furniture, running_on = page.furniture(heads, counted, running_on)
+        found.update(furniture)
     return found
 
 
@@ -421,7 +425,11 @@ class _Page:
         self.repeats = repeats or {}  # where each line's exact text stands in the document
         self.notes = self._notes()
 
-    def furniture(self, heads: set[str], counted: set[str]) -> dict[str, FurnitureRole]:
+    def furniture(
+        self, heads: set[str], counted: set[str], running_on: bool = False
+    ) -> tuple[dict[str, FurnitureRole], bool]:
+        """The page's furniture, and whether its table of contents runs on to the next page;
+        with `running_on`, the one of the page before runs on at this page's top (#1942)."""
         found = dict.fromkeys(self.stamps, SIDE_STAMP)
         settings, height = self.settings, self.page.height or 0.0
         for line in self.lines:
@@ -438,9 +446,12 @@ class _Page:
                 found[line.id] = FOOTER
         found.update(dict.fromkeys(self._one_off_footer(found), FOOTER))
         body = [line for line in self.lines if line.id not in found]
-        found.update(_line_numbers(body, settings))
-        found.update(_contents([line for line in body if line.id not in found], settings))
-        return found
+        # Contents first: on a page of contents alone their page numbers stand right of
+        # every word and would pass for line numbers, and then no row ends in its page.
+        contents, runs_on = _contents(body, settings, self.notes, running_on)
+        found.update(contents)
+        found.update(_line_numbers([line for line in body if line.id not in found], settings))
+        return found, runs_on
 
     def _one_off_footer(self, found: dict[str, FurnitureRole]) -> list[str]:
         """A line alone at the foot of the page, in the bottom band, with `apart` em of white
@@ -632,14 +643,21 @@ def journal_fields(lines: list[TextLine]) -> dict[str, FurnitureRole]:
     return {line.id: FOOTER for line in lines if _FIELDS.fullmatch(line.text.strip())}
 
 
-def _contents(lines: list[TextLine], settings: LayoutSettings) -> dict[str, FurnitureRole]:
+def _contents(
+    lines: list[TextLine], settings: LayoutSettings, notes: set[str], running_on: bool
+) -> tuple[dict[str, FurnitureRole], bool]:
     """A printed table of contents: its title and the entries under it with their pages,
-    printed at the right edge (or after dot leaders) or at the left edge (#529)."""
+    printed at the right edge (or after dot leaders) or at the left edge (#529). With
+    `running_on`, the entries at the page's top go on from the page before (#1942). Also
+    whether the contents run on to the next page: their entries reach the page's foot, with
+    nothing under them but footnotes (the corresponding author's, regMMD)."""
     found: dict[str, FurnitureRole] = {}
     left, right = text_area(lines, settings.edge_share)
     size = median(run.size for line in lines for run in line.runs) if lines else 0.0
     reach = settings.contents_reach * max(size, 1.0)
     page_rows = rows(lines, settings.row_overlap)
+    if running_on:
+        found.update({line.id: CONTENTS for line in _entries(page_rows, right - reach)})
     for start, row in enumerate(page_rows):
         if len(row) == 1 and re.sub(r"\W", "", row[0].text.casefold()) in _CONTENTS_TITLE:
             after = page_rows[start + 1 :]
@@ -649,7 +667,9 @@ def _contents(lines: list[TextLine], settings: LayoutSettings) -> dict[str, Furn
             if entries:
                 found.update({line.id: CONTENTS for line in row})
                 found.update({line.id: CONTENTS for line in entries})
-    return found
+    taken = [k for k, row in enumerate(page_rows) if any(line.id in found for line in row)]
+    under = [line for row in page_rows[taken[-1] + 1 :] for line in row] if taken else []
+    return found, bool(taken) and all(line.id in notes for line in under)
 
 
 def _entries(page_rows: list[list[TextLine]], edge: float) -> list[TextLine]:

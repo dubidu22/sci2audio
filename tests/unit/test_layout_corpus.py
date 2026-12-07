@@ -54,12 +54,10 @@ NOT_YET_IN_ORDER: dict[tuple[str, int, str], int] = {}
 MIN_START = 8  # letters a sentence's start must have at a line's end to be found there
 # Pages whose column count is not yet the truth's: the count layout gives today, and the
 # Issue that brings it to the truth. The labels of the PrivacyScore diagram, in three
-# columns above its caption, are no longer counted since #238 (D-508). Qiu's page 5, with
-# Algorithm 1 ruled at the right and the text wrapping on its left, counts two (#1699); its
-# page 25 of displays counts one since #1954.
-NOT_YET_COLUMNS: dict[tuple[str, int], tuple[int, int]] = {
-    ("arxiv2026-qiu-bilevel", 5): (2, 1955),
-}
+# columns above its caption, are no longer counted since #238 (D-508). Qiu's page 25 of
+# displays counts one since #1954, and its page 5, with Algorithm 1 ruled at the right and
+# the text wrapping on its left, since #1955.
+NOT_YET_COLUMNS: dict[tuple[str, int], tuple[int, int]] = {}
 # Truth headings not yet found, each with the Issue that brings it there. Empty since #1763:
 # the IEEE sample's headings, set at body size in small capitals and italics, are found by
 # their number and place; the ACL checklist titles by the rule drawn under them since #48
@@ -71,18 +69,15 @@ NOT_YET_HEADINGS: dict[tuple[str, str], int] = {}
 NOT_YET_FOOTNOTES: dict[tuple[str, int, str], int] = {
     ("computo2025-alquier-regmmd", 1, "\N{ASTERISK OPERATOR}"): 1961,  # under the contents
 }
-# Qiu's Table 1 stands at the right of page 9, the text wrapping on its left read into its
-# cells and caption (#1699).
-NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {
-    ("arxiv2026-qiu-bilevel", 9, "Table 1"): 1939,
-}
+# Empty since #1955: Qiu's Table 1, at the right of page 9 with the text wrapping on its
+# left, is read after that text, its caption its own.
+NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {}
 # Truth furniture not yet in furniture blocks, as (paper, page, kind): every item of that
-# kind on that page, each with the Issue that brings it there. The part of regMMD's table
-# of contents on page 2 is read (#1698); regMMD's journal lines on page 1 are footers since
-# #1960, and the preprint style's "Preprint." at the foot of Qiu's page 1 since #1956.
-NOT_YET_FURNITURE: dict[tuple[str, int, str], int] = {
-    ("computo2025-alquier-regmmd", 2, "contents"): 1942,
-}
+# kind on that page, each with the Issue that brings it there. Empty since #1942, when the
+# part of regMMD's table of contents on page 2 became contents too; regMMD's journal lines
+# on page 1 are footers since #1960, and the preprint style's "Preprint." at the foot of
+# Qiu's page 1 since #1956.
+NOT_YET_FURNITURE: dict[tuple[str, int, str], int] = {}
 # Pages whose FIGURE or unnumbered FORMULA blocks are not yet the truth's: the count layout
 # gives today, and the Issue that brings it to the truth (#1698). regMMD's page-1 banner
 # with the journal's logo is a figure today; its displays are formulas since #1943.

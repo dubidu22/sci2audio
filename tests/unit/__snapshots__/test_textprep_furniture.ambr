@@ -144,17 +144,17 @@
     'formulas: accepted': 87,
     'links: accepted': 3,
     'links: set-aside': 5,
-    'numbers-and-units: accepted': 173,
+    'numbers-and-units: accepted': 172,
     'numbers-and-units: set-aside': 42,
     'page-furniture: accepted': 28,
     'references: accepted': 49,
-    'tables-and-figures: accepted': 8,
+    'tables-and-figures: accepted': 9,
   })
 # ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[computo2025-alquier-regmmd]
   dict({
     'abbreviations: accepted': 7,
-    'acronyms: accepted': 61,
+    'acronyms: accepted': 57,
     'characters: accepted': 426,
     'characters: set-aside': 111,
     'citations: accepted': 71,
@@ -165,7 +165,7 @@
     'links: set-aside': 25,
     'numbers-and-units: accepted': 49,
     'numbers-and-units: set-aside': 11,
-    'page-furniture: accepted': 55,
+    'page-furniture: accepted': 96,
     'references: accepted': 27,
     'tables-and-figures: accepted': 9,
   })

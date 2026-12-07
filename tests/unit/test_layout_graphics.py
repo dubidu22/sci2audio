@@ -7,6 +7,7 @@ running text at the top of the page sets the line pitch; the floats stand below 
 
 import itertools
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from test_layout import LEFT, MIDDLE, RIGHT, line, short, two_columns
@@ -28,7 +29,10 @@ from sci2audio.core import (
     TextRun,
 )
 from sci2audio.layout import build_document
+from sci2audio.layout.build import columns_per_page
 from sci2audio.layout.geometry import held_by_one
+from sci2audio.layout.order import Element, figures, wraps
+from sci2audio.layout.settings import LayoutSettings
 
 _ids = itertools.count()
 
@@ -304,15 +308,17 @@ def test_a_caption_between_two_figures_names_the_nearer_one() -> None:
 # Algorithms
 
 
-def listing(x0: float, top: float, label: str, name: str, code: list[str]) -> list:
-    """An algorithm in a box: a rule, the caption, a rule, numbered lines (the number a line
-    of its own, as pdfium gives it), a rule."""
-    items: list = [rule(x0, top, x0 + 210), algorithm_caption(label, name, x0, top + 3)]
-    items.append(rule(x0, top + 15, x0 + 210))
+def listing(
+    x0: float, top: float, label: str, name: str, code: list[str], width: float = 210
+) -> list:
+    """An algorithm in a box `width` points wide: a rule, the caption, a rule, numbered
+    lines (the number a line of its own, as pdfium gives it), a rule."""
+    items: list = [rule(x0, top, x0 + width), algorithm_caption(label, name, x0, top + 3)]
+    items.append(rule(x0, top + 15, x0 + width))
     for k, text in enumerate(code):
         y = top + 18 + 13 * k
         items += [line(f"{k + 1}:", x0 + 2, y, x0 + 10, size=8), line(text, x0 + 14, y, x0 + 150)]
-    items.append(rule(x0, top + 20 + 13 * len(code), x0 + 210))
+    items.append(rule(x0, top + 20 + 13 * len(code), x0 + width))
     return items
 
 
@@ -361,6 +367,151 @@ def test_a_drawing_on_an_algorithm_caption_line_is_in_one_block() -> None:
     assert len(holding) == 1
     assert [p.item for p in holding[0].parts] == ["d"]
     assert named(doc, "Algorithm 0") is holding[0]
+
+
+# A ruled float with text wrapping beside it (#1955)
+
+BESIDE = 300.0  # where the text beside a ruled float ends: 0.5 of the text, under `wide`
+FLOAT = 310.0  # where the float's rules start
+STEPS = ["for t = 0 do", "receive y(x)", "form the point", "receive y(x')", "update x", "end"]
+
+
+def prose(name: str, top: float, count: int, x1: float = RIGHT, last_short: bool = True) -> list:
+    """A paragraph of `count` lines 14 points apart from `top`, ending at `x1`, its last
+    line ending short, at x 200, unless `last_short` is False."""
+    ends = [x1] * (count - 1) + [200.0 if last_short else x1]
+    return [line(f"{name} line {k}.", LEFT, top + 14 * k, end) for k, end in enumerate(ends)]
+
+
+def display(text: str, x0: float, y0: float, x1: float) -> TextLine:
+    """A row of a display formula, set in a math font."""
+    return TextLine(f"m{next(_ids)}", (TextRun(text, "CMMI10", 10.0),), Box(x0, y0, x1, y0 + 10))
+
+
+def ruled_table(x0: float, top: float) -> list:
+    """Table 1 at `x0`, its caption over it, three rules, two rows of cells and a head."""
+    items: list = [line("Table 1: Accuracy of the models.", x0, top, x0 + 180)]
+    items += [rule(x0, top + 12, RIGHT), rule(x0, top + 27, RIGHT), rule(x0, top + 57, RIGHT)]
+    for r, row in enumerate([["Model", "Clean", "Robust"], ["A", "77.18", "39.08"]]):
+        y = top + 15 + 14 * r + (1 if r else 0)
+        items += [line(cell, x0 + 4 + 70 * c, y, x0 + 54 + 70 * c) for c, cell in enumerate(row)]
+    return items
+
+
+def kinds_of(doc: Document) -> list[BlockKind]:
+    return [b.kind for b in doc.blocks]
+
+
+def joined_text(lines: list[TextLine]) -> str:
+    return "\n".join(li.text for li in lines)
+
+
+def test_text_that_wraps_beside_a_ruled_algorithm_is_one_column() -> None:
+    """#1955 (Qiu p5): Algorithm 1, ruled above and below, stands at the right edge of the
+    text, and a paragraph wraps beside it in lines narrower than `wide` of the text, then
+    goes on under it across the text. The page is one column: the paragraph is read whole,
+    then the algorithm's caption and its lines."""
+    above = prose("above", 60, 5)
+    beside = prose("beside", 150, 8, x1=BESIDE, last_short=False)  # down to y 258
+    algorithm = listing(FLOAT, 148, "Algorithm 1", "LeGo-BiO", STEPS, width=RIGHT - FLOAT)
+    under = prose("under", 262, 4)
+    doc = build([*above, *beside, *algorithm, *under])
+    assert columns_per_page(doc.content) == [1]
+    assert kinds_of(doc) == [BlockKind.PARAGRAPH] * 2 + [BlockKind.CAPTION, BlockKind.FIGURE]
+    assert doc.blocks[1].text == joined_text([*beside, *under])
+    assert named(doc, "Algorithm 1") is doc.blocks[3]
+
+
+def test_a_paragraph_beside_a_ruled_algorithm_is_read_whole_through_its_display() -> None:
+    """#1955 (Qiu p5): the text beside the algorithm ends short before a display under it
+    ("…, because" and the display), and the paragraph goes on after the display at the
+    text's left edge. The paragraph is read whole, its display in it, and the algorithm
+    after its end, before the next paragraph."""
+    above = prose("above", 60, 5)
+    beside = prose("beside", 150, 8, x1=BESIDE)  # ends short at y 258
+    algorithm = listing(FLOAT, 148, "Algorithm 1", "LeGo-BiO", STEPS, width=RIGHT - FLOAT)
+    formula = display("[h]j = ⟨∇y(x)e, ∇f(x, y)⟩.", 200, 266, 380)
+    rest = prose("rest", 282, 3)
+    following = prose("following", 330, 3)
+    doc = build([*above, *beside, *algorithm, formula, *rest, *following])
+    assert columns_per_page(doc.content) == [1]
+    assert kinds_of(doc) == [
+        BlockKind.PARAGRAPH,
+        BlockKind.PARAGRAPH,
+        BlockKind.FORMULA,
+        BlockKind.PARAGRAPH,
+        BlockKind.CAPTION,
+        BlockKind.FIGURE,
+        BlockKind.PARAGRAPH,
+    ]
+    texts = [b.text for b in doc.blocks if b.kind is BlockKind.PARAGRAPH]
+    assert texts == [joined_text(group) for group in (above, beside, rest, following)]
+
+
+@pytest.mark.parametrize("end", [200.0, BESIDE - 2], ids=["short", "near the white"])
+def test_text_that_wraps_beside_a_ruled_table_is_one_column(end: float) -> None:
+    """#1955, #1939 (Qiu p9): a table with its caption over it and three rules stands at the
+    right edge of the text, a paragraph wrapping beside it and going on under it across
+    the text. The page is one column, the paragraph read whole, then the table's caption
+    and its cells. The paragraph's last line under the table ends short of the text's edge,
+    even where it ends just short of the white beside the table: the caption starts afresh."""
+    above = prose("above", 60, 5)
+    beside = prose("beside", 150, 6, x1=BESIDE, last_short=False)  # down to y 230
+    under = prose("under", 234, 4)
+    under[-1] = line(under[-1].text, LEFT, 276, end)
+    doc = build([*above, *beside, *ruled_table(FLOAT, 148), *under])
+    assert columns_per_page(doc.content) == [1]
+    assert kinds_of(doc) == [BlockKind.PARAGRAPH] * 2 + [BlockKind.CAPTION, BlockKind.TABLE]
+    assert doc.blocks[1].text == joined_text([*beside, *under])
+    assert named(doc, "Table 1").text == "Model Clean Robust\nA 77.18 39.08"
+
+
+@pytest.mark.parametrize("at_top", [True, False], ids=["top", "foot"])
+def test_a_ruled_algorithm_in_the_right_column_keeps_two_columns(at_top: bool) -> None:
+    """#1955: an algorithm ruled across the right column of a two-column page, at its top or
+    its foot, with the column's text under or over it, is no wrap: the page counts two
+    columns, read left column first."""
+    left = [line(f"left {k}.", LEFT, 80 + 14 * k, MIDDLE - 8) for k in range(30)]
+    algorithm = listing(MIDDLE + 8, 0, "Algorithm 1", "LeGo-BiO", STEPS, width=RIGHT - MIDDLE - 8)
+    height = 20 + 13 * len(STEPS)
+    top = 80 if at_top else 80 + 14 * 29 + 10 - height
+    algorithm = [shifted(item, top) for item in algorithm]
+    first = 80 + height + 12 if at_top else 80
+    right = [line(f"right {k}.", MIDDLE + 8, first + 14 * k, RIGHT) for k in range(20)]
+    doc = build([*left, *algorithm, *right])
+    assert columns_per_page(doc.content) == [2]
+    read = [li for b in doc.blocks for li in b.text.split("\n")]
+    assert read.index("left 29.") < read.index("right 0.")
+
+
+def test_two_ruled_algorithms_side_by_side_are_no_wrap() -> None:
+    """#1955 (nowak p3): two listings side by side, each ruled across its column, the right
+    one at the text's edge, with their figure's caption across the page under them: the
+    left listing's lines are no text wrapping beside the right one. Both are one FIGURE
+    block, and the columns under them are read left one first."""
+    left = listing(LEFT, 80, "Algorithm 1", "CKY", CODE, width=MIDDLE - 8 - LEFT)
+    right = listing(MIDDLE + 8, 80, "Algorithm 2", "JL", CODE[:2], width=RIGHT - MIDDLE - 8)
+    caption = line("Figure 1: Pseudocode for CKY (left) and JL (right).", 140, 145, 460)
+    columns = two_columns("text", 180, 15)
+    items = [*left, *right, caption, *columns[0], *columns[1]]
+    elements = [Element(i.box, i) for i in items if isinstance(i, TextLine) and i.box]
+    elements += figures([i for i in items if isinstance(i, Drawing)], 2.0)
+    assert wraps(elements, RIGHT - LEFT, 10.0, LayoutSettings()) == []
+    doc = build(items)
+    found = named(doc, "Figure 1")
+    assert named(doc, "Algorithm 1") is found
+    assert named(doc, "Algorithm 2") is found
+    assert len(of(doc, BlockKind.FIGURE)) == 1
+    assert columns_per_page(doc.content) == [2]
+
+
+def shifted(item: TextLine | Drawing, by: float) -> TextLine | Drawing:
+    """The item moved down the page by `by` points."""
+    box = item.box or Box(0, 0, 0, 0)
+    moved = Box(box.x0, box.y0 + by, box.x1, box.y1 + by)
+    if isinstance(item, Drawing):
+        return Drawing(item.id, moved)
+    return TextLine(item.id, item.runs, moved)
 
 
 # Graphics no caption names

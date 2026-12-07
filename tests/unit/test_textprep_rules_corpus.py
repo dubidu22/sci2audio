@@ -47,10 +47,10 @@ GERMAN_PAPERS = {"arxiv2017-maass-privacyscore"}
 GERMAN_LATER: dict[str, int] = {}
 # Truth items layout does not find yet, as (paper, heading or caption label), each with the
 # Issue that finds it. The IEEE sample's "TABLE I" is found since #1765; no heading since
-# #1763 found the IEEE sample's "References". Qiu's Table 1, with text wrapping beside it, is
-# read into the text (#1699), as `test_layout_corpus.NOT_YET_CAPTIONS` records.
+# #1763 found the IEEE sample's "References"; Qiu's Table 1, with text wrapping beside it,
+# is found since #1955.
 NOT_YET_HEADINGS: dict[tuple[str, str], int] = {}
-NOT_YET_CAPTIONS: dict[tuple[str, str], int] = {("arxiv2026-qiu-bilevel", "Table 1"): 1939}
+NOT_YET_CAPTIONS: dict[tuple[str, str], int] = {}
 
 
 def papers(test: str) -> list:

@@ -183,6 +183,40 @@ def test_a_bold_run_in_head_does_not_make_its_line_bold() -> None:
     assert paragraphs(doc) == [first, joined([defined, *more])]
 
 
+def test_a_bold_run_in_head_broken_over_a_line_end_stays_in_its_paragraph() -> None:
+    """#1939 (Qiu p9): a bold run-in head too long for its line fills it in bold
+    ("Task 2) Adversarial") and goes on in bold on the next ("Training."), where the
+    paragraph's roman words follow: one paragraph, its first line's weight no end of it."""
+    head = bold("Task 2) Adversarial", LEFT, 100, RIGHT)
+    runs = (
+        TextRun("Training.", "Times-Bold", 10.0, bold=True),
+        TextRun(" We next evaluate the method on a task", "Times", 10.0),
+    )
+    second = TextLine("second", runs, Box(LEFT, 100 + PITCH, RIGHT, 110 + PITCH))
+    more = lines("a", LEFT, RIGHT, 100 + 2 * PITCH, 3)
+    doc = build_document(content([head, second, *more]))
+    assert paragraphs(doc) == [joined([head, second, *more])]
+
+
+@pytest.mark.parametrize(
+    ("text", "end"), [("A bold title that ends.", RIGHT), ("A short bold title", 300.0)]
+)
+def test_a_bold_line_ending_its_head_or_short_ends_before_a_bold_lead_in(
+    text: str, end: float
+) -> None:
+    """#1939: a bold line that ends a sentence, or ends short of its column's edge, is no
+    head broken over the line's end: the line under it opening in bold starts afresh."""
+    title = bold(text, LEFT, 100, end)
+    runs = (
+        TextRun("Theorem 1.", "Times-Bold", 10.0, bold=True),
+        TextRun(" Every bounded sequence has a convergent", "Times", 10.0),
+    )
+    second = TextLine("second", runs, Box(LEFT, 100 + PITCH, RIGHT, 110 + PITCH))
+    more = lines("a", LEFT, RIGHT, 100 + 2 * PITCH, 3)
+    doc = build_document(content([title, second, *more]))
+    assert paragraphs(doc) == [title.text, joined([second, *more])]
+
+
 def test_a_code_name_in_upright_typewriter_type_keeps_a_bold_title_one_paragraph() -> None:
     """#1698, the regMMD paper's title: bold sans lines, the first naming the package and R
     in a typewriter font with no bold cut. The typewriter words take the weight of the line
