@@ -11,20 +11,27 @@ and without `overwrite` it puts either all of its files in place or none.
 An existing file is only replaced with `overwrite=True`; without it, a file that appeared
 at the target during the run is never replaced either. A run killed outright may leave a
 partial file behind; the next write of that file removes it once its process is gone and
-it is an hour old (`STALE_AFTER_SECONDS`).
+it is an hour old (`STALE_AFTER_SECONDS`). A job that names a note in its working folder
+lists its partial files there before it writes them (`note_partials`), so the next run of
+that folder, holding its lock, removes those of a process that is gone at any age
+(`remove_noted_partials`, #1294).
 """
 
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import re
 import secrets
 import stat
 import sys
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
+
+PARTIALS_NOTE = "partials.json"
+"""The note in a working folder that lists the partial files its jobs are writing (#1294)."""
 
 STALE_AFTER_SECONDS = 3600
 """A partial file is swept only when it is older than this. A process id means something
@@ -106,6 +113,83 @@ def _remove_left_behind(target: Path) -> None:
                     os.unlink(entry.path)
 
 
+_PARTIAL_NAME = re.compile(r"\..+\.([0-9a-f]+)-[0-9a-f]{8}\.partial", re.DOTALL)
+
+
+def noted_partials(note: Path) -> list[str]:
+    """The partial files `note` lists; none for a note that is missing or that this
+    version cannot read."""
+    try:
+        data = json.loads(note.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(data, list) or not all(isinstance(name, str) for name in data):
+        return []
+    return list(data)
+
+
+def note_partials(note: Path, partials: Iterable[Path]) -> None:
+    """Add `partials` to `note`, keeping the names already there whose file still exists:
+    a job that takes no lock notes too, and must not drop what a killed run noted."""
+    earlier = [name for name in noted_partials(note) if os.path.lexists(name)]
+    _put_note(note, list(dict.fromkeys([*earlier, *(str(path) for path in partials)])))
+
+
+def _unnote(note: Path, partials: Iterable[Path]) -> None:
+    """Take `partials`, written and renamed or removed, off `note`, with the names whose
+    file is gone; a note left empty goes, so a run that ends leaves no note."""
+    done = {str(path) for path in partials}
+    left = [name for name in noted_partials(note) if name not in done and os.path.lexists(name)]
+    _put_note(note, left)
+
+
+def _put_note(note: Path, names: list[str]) -> None:
+    """Replace `note` with `names`, or remove it when there are none. Not synced to disk,
+    unlike the files it guards: a note lost to a crash of the machine leaves its partial
+    files to the hour rule, and a half-written one reads as empty."""
+    if not names:
+        note.unlink(missing_ok=True)
+        return
+    partial = partial_path(note)
+    try:
+        partial.write_text(json.dumps(names, ensure_ascii=False) + "\n", encoding="utf-8")
+        _replace(partial, note)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            partial.unlink(missing_ok=True)
+        raise
+
+
+def remove_noted_partials(note: Path) -> None:
+    """Remove the partial files `note` lists whose process is gone, however young they are:
+    the caller holds the lock of the working folder the note is in, so no run of it is
+    writing them. Only a regular file named as `partial_path` names one is ever removed;
+    one of this process (another thread may be writing) or of a live process stays noted.
+    Never raises: a file left here still has the hour rule of `_remove_left_behind`."""
+    names = noted_partials(note)
+    if not names:
+        return
+    kept: list[str] = []
+    for name in names:
+        path = Path(name)
+        found = _PARTIAL_NAME.fullmatch(path.name)
+        if not path.is_absolute() or found is None:
+            continue  # not a partial file: never touched, and no longer noted
+        try:
+            if not stat.S_ISREG(path.lstat().st_mode):
+                continue
+        except OSError:
+            continue  # gone already
+        pid = int(found.group(1), 16)
+        if pid != os.getpid() and _process_is_gone(pid):
+            with contextlib.suppress(OSError):
+                path.unlink()
+                continue
+        kept.append(name)
+    with contextlib.suppress(OSError):
+        _put_note(note, kept)
+
+
 def write_text_atomically(target: Path, text: str, *, overwrite: bool) -> None:
     """Write `text` (UTF-8, "\\n" line ends) to `target`, all of it or nothing."""
     write_texts({target: text}, overwrite=overwrite)
@@ -116,8 +200,10 @@ def write_bytes_atomically(target: Path, data: bytes, *, overwrite: bool) -> Non
     _write_all({target: data}, overwrite=overwrite)
 
 
-def write_texts(texts: Mapping[Path, str], *, overwrite: bool) -> None:
+def write_texts(texts: Mapping[Path, str], *, overwrite: bool, note: Path | None = None) -> None:
     """Write each text to its file: all partial files first, then rename them in order.
+    With `note`, the partial files are listed there first (`note_partials`); a note that
+    cannot be written leaves them to the hour rule and stops nothing.
 
     Raises FileExistsError if a target exists and `overwrite` is false, OSError if writing
     fails. No partial file is left, and if writing (not renaming) fails no target changed.
@@ -127,13 +213,18 @@ def write_texts(texts: Mapping[Path, str], *, overwrite: bool) -> None:
     that fails after earlier ones succeeded cannot be undone (the old files are gone); on
     one file system, after every file was written in full, that is not expected to happen.
     """
-    _write_all(texts, overwrite=overwrite)
+    _write_all(texts, overwrite=overwrite, note=note)
 
 
-def _write_all(contents: Mapping[Path, str | bytes], *, overwrite: bool) -> None:
+def _write_all(
+    contents: Mapping[Path, str | bytes], *, overwrite: bool, note: Path | None = None
+) -> None:
     for target in contents:
         _remove_left_behind(target)
     partials = {target: partial_path(target) for target in contents}
+    if note is not None:
+        with contextlib.suppress(OSError):
+            note_partials(note, partials.values())
     committed: list[Path] = []
     try:
         for target, content in contents.items():
@@ -150,6 +241,10 @@ def _write_all(contents: Mapping[Path, str | bytes], *, overwrite: bool) -> None
                 with contextlib.suppress(OSError):
                     target.unlink(missing_ok=True)
         raise
+    finally:
+        if note is not None:
+            with contextlib.suppress(OSError):
+                _unnote(note, partials.values())
 
 
 def _write_partial(partial: Path, content: str | bytes) -> None:

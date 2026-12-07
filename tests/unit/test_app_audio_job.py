@@ -5,6 +5,8 @@ cancel, one job at a time, and the errors a person can act on."""
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 import threading
 from dataclasses import replace
 from pathlib import Path
@@ -25,6 +27,7 @@ from sci2audio.app import (
     UnreadableFileError,
     UnreadableTextError,
     clean_work_folder,
+    files,
     run_audio_job,
 )
 from sci2audio.app import audio as audio_module
@@ -538,6 +541,46 @@ def test_one_job_at_a_time_on_a_runner_and_per_working_folder(tmp_path: Path) ->
 def test_a_working_folder_locked_elsewhere_is_refused(tmp_path: Path) -> None:
     with work_folder_lock(tmp_path / "work"), pytest.raises(JobBusyError):
         run(small_pdf(tmp_path), tmp_path, FakeVoice())
+
+
+def test_a_step_given_the_held_lock_takes_it_again_and_it_goes_with_the_last_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`convert --with-script` holds the lock across its steps (#1294): a step given it
+    takes nothing new, and the lock is let go when the last block holding it ends."""
+    from sci2audio.app import lock as lock_module
+
+    monkeypatch.setattr(lock_module, "WINDOWS_GRACE", 0.0)  # a refusal is answered at once
+    work = tmp_path / "work"
+    with work_folder_lock(work) as held:
+        with work_folder_lock(work, held) as step:
+            assert step is held
+        with pytest.raises(JobBusyError), work_folder_lock(work):
+            pass
+        step_block = work_folder_lock(work, held)
+        step_block.__enter__()  # a step in another thread, still running
+    with pytest.raises(JobBusyError), work_folder_lock(work):
+        pass
+    step_block.__exit__(None, None, None)
+    with work_folder_lock(work, held) as again:  # held no more: taken anew
+        assert again is not held
+    with work_folder_lock(tmp_path / "other", held):  # another folder's: taken on its own
+        pass
+
+
+def test_whoever_takes_the_lock_removes_the_partial_files_a_killed_run_noted(
+    tmp_path: Path,
+) -> None:
+    """#1294: a run killed while writing noted its partial files in the working folder."""
+    dead = subprocess.Popen([sys.executable, "-c", "pass"])
+    dead.wait()
+    work = tmp_path / "work"
+    work.mkdir()
+    left = tmp_path / f".note.report.md.{dead.pid:x}-0123abcd.partial"
+    left.write_text("half", encoding="utf-8")
+    files.note_partials(work / files.PARTIALS_NOTE, [left])
+    with work_folder_lock(work):
+        assert not left.exists()
 
 
 def test_the_records_snapshot(tmp_path: Path, snapshot) -> None:  # type: ignore[no-untyped-def]

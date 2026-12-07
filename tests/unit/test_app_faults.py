@@ -204,7 +204,13 @@ def test_a_run_killed_outright_can_be_run_again(tmp_path: Path, at: int) -> None
     )
     assert done.returncode == 9
     left = contents(killed)
-    targets = sorted(n for n in left if not n.endswith(".partial") and n != "note.pdf")
+    # the killed run noted its partial files for the next run that holds the lock (#1294)
+    note = f"work/{files_module.PARTIALS_NOTE}"
+    noted = {Path(name).name for name in files_module.noted_partials(killed / note)}
+    partials = {Path(n).name for n in left if n.endswith(".partial")}
+    assert partials
+    assert partials <= noted  # every one left is noted; those not begun yet are too
+    targets = sorted(n for n in left if not n.endswith(".partial") and n not in ("note.pdf", note))
     if at <= 3:  # killed while writing the outputs: none is in place, partial files only
         assert targets == []
     else:  # killed while writing the glossary or the record: the outputs are complete, the

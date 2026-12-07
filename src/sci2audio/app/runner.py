@@ -2,9 +2,10 @@
 
 The command line and the server each make one `JobRunner`. The audio job also holds an
 operating-system lock on its working folder, so two processes never work on one folder
-(D-161). A runner loads the text-step plugins once, when it is made (#216, D-836), and runs
-them with the built-in steps in every job unless a job is given other steps or its settings
-switch the plugins off (#667).
+(D-161); a job of two steps holds that lock across both (`holding`, #1294). A runner loads
+the text-step plugins once, when it is made (#216, D-836), and runs them with the built-in
+steps in every job unless a job is given other steps or its settings switch the plugins
+off (#667).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from sci2audio.app.audio import AudioJob, AudioProgress, finished_audiobook, run
 from sci2audio.app.book import BookProgress, BuiltBook, build_book
 from sci2audio.app.chooser import DeciderSource
 from sci2audio.app.job import JobBusyError, Phase, ScriptJob, run_script_job
+from sci2audio.app.lock import HeldFolder, work_folder_lock
 from sci2audio.app.settings import JobSettings
 from sci2audio.app.voice import VoiceSource
 from sci2audio.output import BookKind, Ffmpeg, OutputSettings
@@ -30,6 +32,7 @@ class JobRunner:
     def __init__(self, steps: Sequence[TextStep] | None = None) -> None:
         """`steps` defaults to the built-in steps with the installed plugins."""
         self._lock = threading.Lock()
+        self._held: HeldFolder | None = None
         self.steps: Sequence[TextStep] = installed_steps() if steps is None else steps
 
     def steps_for(
@@ -56,6 +59,28 @@ class JobRunner:
         finally:
             self._lock.release()
 
+    @contextmanager
+    def holding(self, work: Path) -> Iterator[HeldFolder]:
+        """One job of several steps on the working folder `work` (`convert --with-script`):
+        this runner's one job and the folder's lock are held until the block ends, so no
+        other job replaces the audiobook between the audio and the script (#1294). Each
+        step is given the `HeldFolder` it yields; JobBusyError if a job holds either."""
+        with self._one_job(), work_folder_lock(work) as held:
+            self._held = held
+            try:
+                yield held
+            finally:
+                self._held = None
+
+    @contextmanager
+    def _step(self, held: HeldFolder | None) -> Iterator[None]:
+        """A step of the job `holding` holds on this runner, else a job of its own."""
+        if held is not None and held is self._held:
+            yield
+            return
+        with self._one_job():
+            yield
+
     def run_script(
         self,
         source: Path,
@@ -68,9 +93,11 @@ class JobRunner:
         steps: Sequence[TextStep] | None = None,
         max_chars: int = DEFAULT_MAX_CHARS,
         finish: bool = False,
+        held: HeldFolder | None = None,
     ) -> ScriptJob:
-        """`run_script_job` on this runner; JobBusyError if a job is running on it."""
-        with self._one_job():
+        """`run_script_job` on this runner; JobBusyError if a job is running on it, unless
+        it is a step of the job `held` holds."""
+        with self._step(held):
             return run_script_job(
                 source,
                 settings,
@@ -98,12 +125,13 @@ class JobRunner:
         steps: Sequence[TextStep] | None = None,
         max_chars: int = DEFAULT_MAX_CHARS,
         decider: DeciderSource | None = None,
+        held: HeldFolder | None = None,
     ) -> AudioJob:
         """`run_audio_job` on this runner; JobBusyError if a job is running on it. A job
         that keeps the settings the project's chapters were made with (#726) is given every
         step: the job leaves out the plugins' when those settings did."""
         chosen = self.steps if steps is None else steps
-        with self._one_job():
+        with self._step(held):
             return run_audio_job(
                 source,
                 settings,
@@ -117,6 +145,7 @@ class JobRunner:
                 steps=chosen if keep_settings else self.steps_for(settings, steps),
                 max_chars=max_chars,
                 decider=decider,
+                held=held,
             )
 
     def finished_audio(
@@ -130,11 +159,13 @@ class JobRunner:
         keep_settings: bool = False,
         progress: Callable[[Phase], None] = lambda phase: None,
         max_chars: int = DEFAULT_MAX_CHARS,
+        held: HeldFolder | None = None,
     ) -> tuple[int, ...] | None:
         """`finished_audiobook` on this runner: the chapters of the finished audiobook in
         place when this run would make it as it is (#115), with the steps `run_audio` would
-        give the job, since they decide what it speaks (#1252); JobBusyError if a job runs."""
-        with self._one_job():
+        give the job, since they decide what it speaks (#1252); JobBusyError if a job runs,
+        unless it is a step of the job `held` holds."""
+        with self._step(held):
             return finished_audiobook(
                 source,
                 settings,
@@ -145,6 +176,7 @@ class JobRunner:
                 progress=progress,
                 steps=self.steps if keep_settings else self.steps_for(settings),
                 max_chars=max_chars,
+                held=held,
             )
 
     def run_book(

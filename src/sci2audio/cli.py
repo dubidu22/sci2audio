@@ -76,6 +76,7 @@ from sci2audio.app.chunks import CHUNKS, cache_size
 from sci2audio.app.claude import KEY_VARIABLE, claude_source
 from sci2audio.app.cost import CHEAPER_MODEL, MODEL_NAMES, PRICES
 from sci2audio.app.keystore import SystemKeyStore
+from sci2audio.app.lock import HeldFolder
 from sci2audio.app.pictures import ALL_DATA, keep_pictures
 from sci2audio.app.projects import project_work_folder
 from sci2audio.app.readability import (
@@ -1033,61 +1034,70 @@ def run_convert_command(args: argparse.Namespace, env: CliEnv) -> Exit:
                 f"these files exist already: {', '.join(existing)}; choose to replace them"
             )
     progress = Progress(env, args.quiet)
-    if args.with_script and not args.overwrite:
-        # a run stopped in its script phase leaves its finished audiobook (#723): when it is
-        # what this run would make, only the script is written (#115)
-        held = env.job_runner(settings).finished_audio(
-            source,
-            settings,
-            work,
-            voice=voice,
-            output_settings=output,
-            keep_settings=args.keep_settings,
-            progress=progress.phase,
-        )
-        if held is not None:
-            return _script_for_the_audiobook(args, env, progress, (source, settings, work), held)
-        if existing:
-            progress.end()
-            raise OutputExistsError(
-                f"these files exist already: {', '.join(existing)}; choose to replace them"
-            )
-    script: ScriptJob | None = None
-    try:
-        job = _audio_in_thread(
-            env,
-            progress,
-            source,
-            settings,
-            work,
-            voice,
-            output,
-            (args.overwrite, args.keep_settings),
-        )
-        if args.with_script:
-            # the audio was made with the settings the chapters were made with when they are
-            # kept, so the script and report are too, or they would not match it (#766)
-            keeps = args.keep_settings and not args.overwrite  # --overwrite makes every one anew
-            script_settings = kept_settings(work, settings) if keeps else settings
-            if not args.overwrite:
-                # the audio holds the chapters made before and this run's, in book order,
-                # also without --keep-settings when the settings are the same: the script
-                # covers what the audio holds (#784, #808); the chosen numbers the document
-                # lacks stay, so the report still warns of them
-                held = tuple(c.chapter.index for c in job.result.chapters if c.selected)
-                known = {c.chapter.index for c in job.result.chapters}
-                lacking = tuple(i for i in _listed(settings) if i not in known)
-                script_settings = replace(script_settings, chapters=(*held, *lacking))
-            script = env.job_runner(script_settings).run_script(
+    # one runner call holds the working folder's lock from the audio to the script, so no
+    # other job replaces the audiobook in between (#1294)
+    hold = env.job_runner(settings).holding(work) if args.with_script else contextlib.nullcontext()
+    with hold as held:
+        if args.with_script and not args.overwrite:
+            # a run stopped in its script phase leaves its finished audiobook (#723): when it
+            # is what this run would make, only the script is written (#115)
+            found = env.job_runner(settings).finished_audio(
                 source,
-                script_settings,
+                settings,
                 work,
-                overwrite=args.overwrite,
+                voice=voice,
+                output_settings=output,
+                keep_settings=args.keep_settings,
                 progress=progress.phase,
-                pages=progress.pages,
+                held=held,
             )
-    finally:
-        progress.end()
+            if found is not None:
+                return _script_for_the_audiobook(
+                    args, env, progress, (source, settings, work), found, held
+                )
+            if existing:
+                progress.end()
+                raise OutputExistsError(
+                    f"these files exist already: {', '.join(existing)}; choose to replace them"
+                )
+        script: ScriptJob | None = None
+        try:
+            job = _audio_in_thread(
+                env,
+                progress,
+                (source, settings, work),
+                voice,
+                output,
+                (args.overwrite, args.keep_settings),
+                held,
+            )
+            if args.with_script:
+                # the audio was made with the settings the chapters were made with when they
+                # are kept, so the script and report are too, or they would not match it (#766)
+                keeps = args.keep_settings and not args.overwrite  # --overwrite: all anew
+                script_settings = kept_settings(work, settings) if keeps else settings
+                if not args.overwrite:
+                    # the audio holds the chapters made before and this run's, in book order,
+                    # also without --keep-settings when the settings are the same: the script
+                    # covers what the audio holds (#784, #808); the chosen numbers the
+                    # document lacks stay, so the report still warns of them
+                    held_chapters = tuple(
+                        c.chapter.index for c in job.result.chapters if c.selected
+                    )
+                    known = {c.chapter.index for c in job.result.chapters}
+                    lacking = tuple(i for i in _listed(settings) if i not in known)
+                    script_settings = replace(script_settings, chapters=(*held_chapters, *lacking))
+                script = env.job_runner(script_settings).run_script(
+                    source,
+                    script_settings,
+                    work,
+                    overwrite=args.overwrite,
+                    progress=progress.phase,
+                    pages=progress.pages,
+                    held=held,
+                )
+        finally:
+            progress.end()
     _keep_pictures(env, source, job.result.document, work)
     if job.ai is not None:
         if settings.ai:
@@ -1155,22 +1165,29 @@ def _script_for_the_audiobook(
     env: CliEnv,
     progress: Progress,
     job: tuple[Path, JobSettings, Path],  # source, settings, working folder
-    held: tuple[int, ...],
+    chapters: tuple[int, ...],
+    held: HeldFolder | None,
 ) -> Exit:
     """Write the script and report of the finished audiobook in place, which this run would
     make as it is: of the chapters it holds, with the settings they were made with."""
     source, settings, work = job
     # the chosen numbers the document lacks stay, so the report warns of them as a whole
     # run's does (#810); every other chosen one is among those the audiobook holds
-    lacking = tuple(i for i in _listed(settings) if i not in held)
+    lacking = tuple(i for i in _listed(settings) if i not in chapters)
     if args.keep_settings:
         settings = kept_settings(work, settings)
-    settings = replace(settings, chapters=(*held, *lacking))
+    settings = replace(settings, chapters=(*chapters, *lacking))
     try:
         # the files a run killed between their renames put in place are kept when they
         # hold just this script and report; any other is refused (#1253)
         script = env.job_runner(settings).run_script(
-            source, settings, work, progress=progress.phase, pages=progress.pages, finish=True
+            source,
+            settings,
+            work,
+            progress=progress.phase,
+            pages=progress.pages,
+            finish=True,
+            held=held,
         )
     finally:
         progress.end()
@@ -1186,15 +1203,16 @@ def _script_for_the_audiobook(
 def _audio_in_thread(
     env: CliEnv,
     progress: Progress,
-    source: Path,
-    settings: JobSettings,
-    work: Path,
+    inputs: tuple[Path, JobSettings, Path],  # source, settings, working folder
     voice: VoiceSource,
     output: OutputSettings,
     choices: tuple[bool, bool],  # overwrite, keep the settings the chapters were made with
+    held: HeldFolder | None,
 ) -> AudioJob:
     """Run the audio job in a worker thread, so the first Ctrl-C can ask it to stop at its
-    next cancel point (D-219); a second Ctrl-C stops at once."""
+    next cancel point (D-219); a second Ctrl-C stops at once. A worker still running then
+    keeps the working folder's lock `held` gives it until it ends (#1294)."""
+    source, settings, work = inputs
     cancel = threading.Event()
     finished = threading.Event()
     outcome: dict[str, Any] = {}
@@ -1214,6 +1232,7 @@ def _audio_in_thread(
                 cancel=cancel,
                 # only a job this command turned the chooser on for gets a decider
                 decider=env.decider if settings.ai else None,
+                held=held,
             )
         except BaseException as error:  # handed to the main thread
             outcome["error"] = error

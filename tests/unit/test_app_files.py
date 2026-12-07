@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -144,6 +145,94 @@ def test_a_write_keeps_a_partial_file_when_the_process_check_is_refused(
     held = _leave(tmp_path / ".x.json.1-0123abcd.partial", age=OLD)
     files.write_texts({tmp_path / "x.json": "whole"}, overwrite=True)
     assert held.exists()
+
+
+def test_a_write_notes_its_partial_files_before_it_writes_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run killed while writing has named its partial files beforehand (#1294)."""
+    note = tmp_path / "work" / "partials.json"
+    note.parent.mkdir()
+    real = files._write_partial
+    noted: list[list[str]] = []
+
+    def write_partial(partial: Path, content: str | bytes) -> None:
+        if partial.parent == tmp_path:  # not the note's own
+            noted.append(files.noted_partials(note))
+        real(partial, content)
+
+    monkeypatch.setattr(files, "_write_partial", write_partial)
+    targets = {tmp_path / "a.txt": "a", tmp_path / "b.txt": "b"}
+    files.write_texts(targets, overwrite=False, note=note)
+    assert len(noted) == 2
+    assert noted[0] == noted[1]
+    assert [Path(name).parent for name in noted[0]] == [tmp_path, tmp_path]
+    assert [Path(name).name.split(".")[1] for name in noted[0]] == ["a", "b"]
+
+
+def test_a_noted_partial_file_of_a_process_that_is_gone_is_removed_however_young(
+    tmp_path: Path,
+) -> None:
+    """The next run of the working folder, holding its lock, clears what a killed run of
+    it left; a partial file it did not note keeps the hour rule (#1294)."""
+    dead = _finished_pid()
+    noted = _leave(tmp_path / f".x.json.{dead:x}-0123abcd.partial", age=YOUNG)
+    other = _leave(tmp_path / f".y.json.{dead:x}-0123abcd.partial", age=YOUNG)
+    note = tmp_path / "partials.json"
+    files.note_partials(note, [noted])
+    files.remove_noted_partials(note)
+    assert not noted.exists()
+    assert other.exists()
+    assert files.noted_partials(note) == []
+
+
+def test_a_noted_partial_file_of_a_live_process_stays_noted(tmp_path: Path) -> None:
+    own = _leave(tmp_path / f".x.json.{os.getpid():x}-0123abcd.partial", age=OLD)
+    parent = _leave(tmp_path / f".y.json.{os.getppid():x}-0123abcd.partial", age=OLD)
+    note = tmp_path / "partials.json"
+    files.note_partials(note, [own, parent])
+    files.remove_noted_partials(note)
+    assert own.exists()
+    assert parent.exists()
+    assert files.noted_partials(note) == [str(own), str(parent)]
+
+
+def test_a_note_removes_nothing_but_a_partial_file(tmp_path: Path) -> None:
+    """A note is only a list of names: whatever it holds, nothing of the person's goes."""
+    dead = _finished_pid()
+    whole = tmp_path / "x.json"
+    whole.write_text("the person's", encoding="utf-8")
+    folder = tmp_path / f".y.json.{dead:x}-0123abcd.partial"
+    folder.mkdir()
+    note = tmp_path / "partials.json"
+    note.write_text(json.dumps([str(whole), str(folder), "relative.txt"]), encoding="utf-8")
+    files.remove_noted_partials(note)
+    assert whole.read_text(encoding="utf-8") == "the person's"
+    assert folder.is_dir()
+
+
+@pytest.mark.parametrize("text", ["", "not json", "{}", "[1, 2]"])
+def test_a_note_this_version_cannot_read_is_taken_as_empty(tmp_path: Path, text: str) -> None:
+    note = tmp_path / "partials.json"
+    note.write_text(text, encoding="utf-8")
+    assert files.noted_partials(note) == []
+    files.remove_noted_partials(note)
+    files.note_partials(note, [tmp_path / ".x.json.1-0123abcd.partial"])
+    assert files.noted_partials(note) == [str(tmp_path / ".x.json.1-0123abcd.partial")]
+
+
+def test_a_new_note_keeps_the_earlier_ones_whose_files_are_still_there(tmp_path: Path) -> None:
+    """A job that takes no lock notes too: it must not drop what a killed run noted."""
+    dead = _finished_pid()
+    left = _leave(tmp_path / f".x.json.{dead:x}-0123abcd.partial", age=YOUNG)
+    gone = tmp_path / f".z.json.{dead:x}-0123abcd.partial"
+    note = tmp_path / "partials.json"
+    files.note_partials(note, [left, gone])
+    files.write_texts({tmp_path / "y.json": "whole"}, overwrite=True, note=note)
+    assert files.noted_partials(note)[0] == str(left)
+    assert str(gone) not in files.noted_partials(note)
+    files.remove_noted_partials(note)
+    assert not left.exists()
 
 
 class _RefusedReplace:

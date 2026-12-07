@@ -75,7 +75,7 @@ from sci2audio.app.job import (
     json_text,
     read_document,
 )
-from sci2audio.app.lock import work_folder_lock
+from sci2audio.app.lock import HeldFolder, work_folder_lock
 from sci2audio.app.playable import (
     ChapterRecord,
     PlayableChapter,
@@ -658,6 +658,7 @@ def run_audio_job(
     ffmpeg: Ffmpeg | None = None,
     clock: Callable[[], float] = time.perf_counter,
     decider: DeciderSource | None = None,
+    held: HeldFolder | None = None,
 ) -> AudioJob:
     """Turn `source` into an audiobook in the output folder; see the module docstring.
 
@@ -678,6 +679,9 @@ def run_audio_job(
     `decider` is asked about the rest within `settings.ai_limit`. Without a source, a key
     or a limit, and whenever a request fails, the rules' readings stay and the job goes on.
 
+    With `held`, the caller holds the working folder's lock already, across this job and
+    the next (`convert --with-script`, #1294).
+
     Raises JobError (or a subclass) when the job cannot go on; JobCancelledError when
     `cancel` is set. Only whole chapters are left.
     """
@@ -689,7 +693,7 @@ def run_audio_job(
     out_folder = (settings.output_folder or source.absolute().parent).absolute()
     check_folders((out_folder, work))
     _check_cancel(cancel)
-    with work_folder_lock(work):
+    with work_folder_lock(work, held):
         record = read_record(work)
 
         def read(settings: JobSettings) -> Document:
@@ -1078,6 +1082,7 @@ def finished_audiobook(
     progress: Callable[[Phase], None] = lambda phase: None,
     steps: Sequence[TextStep] = BUILT_IN_STEPS,
     max_chars: int = DEFAULT_MAX_CHARS,
+    held: HeldFolder | None = None,
 ) -> tuple[int, ...] | None:
     """The chapters of the finished audiobook in place, in the order it reads them, when it
     is what this run would make: the record finished, this book's, made with the same
@@ -1093,8 +1098,8 @@ def finished_audiobook(
     difference: a sentence the voice could not speak, which the record lists as skipped,
     is left out of the chapter's timing, so the chapter is taken as it was made. The audio
     job leaves nothing out: a rerun tries such a sentence again and makes its chapter
-    again (#1523)."""
-    with work_folder_lock(work):
+    again (#1523). With `held`, the caller holds the working folder's lock already (#1294)."""
+    with work_folder_lock(work, held):
         record = read_record(work)
         if record is None or not _finished_record(record):
             return None
