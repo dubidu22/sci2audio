@@ -2027,7 +2027,7 @@
   5  p1  heading  [p1-l14]  Abstract
   6  p1  paragraph  [p1-l15..p1-l21 (7)]  The Maximum Mean Discrepancy (MMD) is a kernel-based metric widely used for non-\nparametric tests and estimation. Recently, it has also been studied as an objective function for\nparametric estimation, as it has been shown to yield robust estimators. We have implemented\nMMD minimization for parameter inference in a wide range of statistical models, including vari-\nous regression models, within an R package called regMMD. This paper provides an introduction\nto the regMMD package. We describe the available kernels and optimization procedures, as well\nas the default settings. Detailed applications to simulated and real data are provided.
   7  p1  paragraph  [p1-l22..p1-l23 (2)]  Keywords: parameter estimation, regression, robust statistics, minimum distance estimation, kernel\nmethods, maximum mean discrepancy
-  8  p1  paragraph  [p1-l52]  ∗Corresponding author: pierre.alquier@essec.edu
+  8  p1  footnote (∗)  [p1-d18..p1-l52 (2)]  {p1-d18@0}  ∗Corresponding author: pierre.alquier@essec.edu
   9  p1  furniture/footer  [p1-l1]  ISSN 2824-7795
   10  p1  furniture/footer  [p1-l11]  Date published: 2025-11-18
   11  p1  furniture/footer  [p1-l12]  Last modified: 2026-11-15
@@ -2057,7 +2057,7 @@
   35  p1  furniture/contents  [p1-l46]  3.4
   36  p1  furniture/contents  [p1-l47]  Optimization methods . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
   37  p1  furniture/contents  [p1-l48]  8
-  38  p1  furniture/contents  [p1-l49..p1-d18 (2)]  {p1-d18@3}  3.5
+  38  p1  furniture/contents  [p1-l49]  3.5
   39  p1  furniture/contents  [p1-l50]  Available models . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
   40  p1  furniture/contents  [p1-l51]  10
   41  p1  furniture/page-number  [p1-l53]  1

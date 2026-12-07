@@ -108,9 +108,9 @@ def test_every_note_with_a_found_mark_is_read_where_the_cutter_ends_its_sentence
         assert moved[note].start == cutter_end(paper, mark), document(paper).blocks[note].text
 
 
-def test_all_73_labelled_notes_of_the_corpus_papers_move() -> None:
-    # the IEEE sample's since #1765, Jones's three since #1697
-    assert sum(len(moves(paper)) for paper in PAPERS) == 73
+def test_all_74_labelled_notes_of_the_corpus_papers_move() -> None:
+    # the IEEE sample's since #1765, Jones's three since #1697, regMMD's since #1961
+    assert sum(len(moves(paper)) for paper in PAPERS) == 74
 
 
 @pytest.mark.parametrize("sample", [MARKDOWN, EPUB], ids=["markdown", "epub"])

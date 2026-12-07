@@ -58,10 +58,9 @@ NOT_YET_COLUMNS: dict[tuple[str, int], tuple[int, int]] = {}
 NOT_YET_HEADINGS: dict[tuple[str, str], int] = {}
 # Truth footnotes, and caption labels of truth tables and figures, not yet found, as
 # (paper, page, mark or label), each with the Issue that brings it there. The IEEE sample's
-# footnote, printed without a rule, and its "TABLE I" are found since #1765.
-NOT_YET_FOOTNOTES: dict[tuple[str, int, str], int] = {
-    ("computo2025-alquier-regmmd", 1, "\N{ASTERISK OPERATOR}"): 1961,  # under the contents
-}
+# footnote, printed without a rule, and its "TABLE I" are found since #1765. Empty since
+# #1961: regMMD's corresponding-author note, under a rule below its table of contents.
+NOT_YET_FOOTNOTES: dict[tuple[str, int, str], int] = {}
 # Empty since #1955: Qiu's Table 1, at the right of page 9 with the text wrapping on its
 # left, is read after that text, its caption its own.
 NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {}

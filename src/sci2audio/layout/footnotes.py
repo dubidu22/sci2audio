@@ -94,18 +94,22 @@ def find_footnotes(
 
 def _zones(page: Page, text: list[TextLine], body: float, settings: LayoutSettings) -> list[_Zone]:
     """The notes areas of the page: one below each footnote rule. A rule's column is that
-    of the document's lines that start at its left end: they reach, most of them, as far
-    as the column's right edge (`text` holds the document's lines that are not furniture)."""
+    of the document's lines that start at its left end: those in the text's size reach,
+    most of them, as far as the column's right edge (`text` holds the document's lines
+    that are not furniture). Lines in another size count only where there are none: code
+    and notes, set smaller, are mostly short, and in a paper of many code lines they would
+    pull the edge to the middle (#1961)."""
     reach, share = settings.footnote_reach * body, settings.footnote_rule_share
     found = []
     for rule in page.drawings:
         box = rule.box
         if box is None or not _thin(box, page, settings):
             continue
-        column = [li.box.x1 for li in text if li.box and abs(li.box.x0 - box.x0) <= reach]
+        column = [li for li in text if li.box and abs(li.box.x0 - box.x0) <= reach]
         if not column:
             continue
-        right = median(column)
+        running = [li for li in column if _size(li.runs) >= (1 - settings.size_change) * body]
+        right = median(li.box.x1 for li in running or column if li.box)
         width = box.x1 - box.x0
         if not settings.footnote_rule_width * body <= width <= share * (right - box.x0):
             continue

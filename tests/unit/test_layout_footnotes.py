@@ -571,3 +571,34 @@ def test_a_note_like_block_high_on_the_page_is_no_footnote() -> None:
     )
     doc = build_document(content([marked, affiliation, *left, *right]))
     assert footnotes(doc) == []
+
+
+def test_a_rule_under_little_text_in_a_paper_of_short_code_lines_is_a_footnote_rule() -> None:
+    """#1961, as on regMMD's page 1: above the rule stand a few lines of text and the table
+    of contents (furniture, so not the column's text), and most of the paper's lines at the
+    column's left are short lines of code in a smaller size. The rule, two fifths of the
+    column wide, is measured against the lines in the text's size, which reach its right
+    edge; the corresponding author's note under it is a footnote."""
+    text = [
+        line(
+            f"Running text of the abstract, reaching the column's right edge, line {k}.",
+            LEFT,
+            100 + 14 * k,
+            RIGHT,
+        )
+        for k in range(6)
+    ]
+    width = 0.4 * (RIGHT - LEFT)
+    author = TextLine(
+        f"n{next(_ids)}",
+        (
+            TextRun("\N{ASTERISK OPERATOR}", "Times", 6.0),
+            TextRun("Corresponding author.", "Times", 9.0),
+        ),
+        Box(LEFT + 14, RULE_Y + 2, LEFT + width + 18, RULE_Y + 11),
+    )
+    code = [line(f"x{k} <- f({k})", LEFT, 100 + 12 * k, LEFT + 100, size=9.0) for k in range(20)]
+    doc = build_document(content([*text, author], code, drawings=(rule(width=width),)))
+    assert footnotes(doc) == [
+        ("\N{ASTERISK OPERATOR}", "\N{ASTERISK OPERATOR}Corresponding author.")
+    ]
