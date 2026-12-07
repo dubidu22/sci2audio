@@ -147,14 +147,14 @@ before = "anything"
 exact_case = true
 
 [[abbreviation]]
-printed = ["s. o."]
+printed = ["s. o.", "s.o."]
 reads = "siehe oben"
 before = "anything"
 exact_case = true
 can_end_sentence = true
 
 [[abbreviation]]
-printed = ["s. u."]
+printed = ["s. u.", "s.u."]
 reads = "siehe unten"
 before = "anything"
 exact_case = true
