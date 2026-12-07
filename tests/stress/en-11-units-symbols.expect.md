@@ -15,7 +15,7 @@ A unit right after a number is read in words, singular after exactly "1"; "/" an
 | `over the samples was 2.5 m s⁻¹.` | "2.5 metres per second" | handled: units |
 | `such as 300 K marks the furnace` | "300 kelvin" | handled: units |
 | `the potassium isotope ⁴⁰K was used` | "potassium-40", or as printed ("forty K"); never "40 thousand" | handled: units (#449) |
-| `The decay rate was 2 s^−1, and` | "2 per second" on both runs; today "2 s to the power of minus 1", then "2 seconds to the power of minus 1" | open: #1363 |
+| `The decay rate was 2 s^−1, and` | "2 per second" on both runs | handled: units (#1363) |
 | `the mesh area 2 m^5 in one faulty input file` | "2 metres to the power of 5" | handled: units |
 | `A beam of 2x m^2 was assumed` | "2 times m squared" (the #1354 shape reads so today) | handled: units |
 | `The resistance of the probe was 470 Ω at room temperature and 2.2 kΩ when cold.` | "470 ohms ... 2.2 kilohms" | handled: units |

@@ -2678,12 +2678,29 @@ expected = [
 id = "units-a-caret-power-after-a-true-minus"
 audit = 0
 issue = 379
-goal = "A caret power after a minus sign U+2212 on a one-letter unit keeps the numbers step's reading, as before #379: the units step reads 's^−1' as 'per second', but its edit loses to the minus rule. A second run reads 'seconds' there (#1363). Before a sentence-end full stop it reads the same since #1354."
+goal = "A caret power after a minus sign U+2212 on a unit reads as it does after a hyphen-minus, on both runs: the units step's 'per' reading of 's^−1' beats the minus rule over the sign (#1363). A power that step reads apart from its letter ('m^−5') and one on a letter no unit holds ('x^−1') keep the numbers step's reading. Before a sentence-end full stop it reads the same since #1354."
 blocks = [
     { kind = "paragraph", text = "2 s^−1 here." },
     { kind = "paragraph", text = "2 s^−1." },
+    { kind = "paragraph", text = "2 s^{−1} here." },
+    { kind = "paragraph", text = "2 s^−1, then more." },
+    { kind = "paragraph", text = "2 m s^−2 here." },
+    { kind = "paragraph", text = "2 kg m^−3 here." },
+    { kind = "paragraph", text = "2 m^−2." },
+    { kind = "paragraph", text = "2 m^−5 here." },
+    { kind = "paragraph", text = "Take x^−1 here." },
 ]
-expected = ["2 s to the power of minus 1 here.", "2 s to the power of minus 1."]
+expected = [
+    "2 per second here.",
+    "2 per second.",
+    "2 per second here.",
+    "2 per second, then more.",
+    "2 metres per second squared here.",
+    "2 kilograms per cubic metre here.",
+    "2 per square metre.",
+    "2 metres to the power of minus 5 here.",
+    "Take x to the power of minus 1 here.",
+]
 
 [[case]]
 id = "citations-after-a-read-abbreviation-keep-the-sentence-end"
