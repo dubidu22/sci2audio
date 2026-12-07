@@ -8623,3 +8623,46 @@ expected = [
     "Data [Summer 2019] grew.",
     "Noise [RNNGs; Dyer et al., 2016] grows.",
 ]
+
+# ---- #1413 a narrative citation's years joined by ";" ---------------------------------------
+
+[[case]]
+id = "citations-narrative-years-joined-by-a-semicolon-go"
+audit = 0
+issue = 1413
+goal = "With citations removed, ';' joins the years of a narrative citation's bracket after a name as ',' does (TP-04): 'Smith (2019; 2021)', with letters '(2019a; 2021)', three years, two names; the names stay. A bracket of years not after a name, a term '(2019/2020; 2021)' and an edition pair '(1998/2019; 2001)' keep their readings."
+blocks = [
+    { kind = "paragraph", text = "Smith (2019; 2021) shows it." },
+    { kind = "paragraph", text = "Smith (2019a; 2021) shows it again." },
+    { kind = "paragraph", text = "Smith and Lee (2019; 2021; 2023) show it." },
+    { kind = "paragraph", text = "As Smith (2019, 2021) and Lee (2018; 2020) note, it holds." },
+    { kind = "paragraph", text = "The years (2019; 2021) were good." },
+    { kind = "paragraph", text = "Smith (2019/2020; 2021) shows it." },
+    { kind = "paragraph", text = "Lindqvist (1998/2019; 2001) disagrees." },
+]
+expected = [
+    "Smith shows it.",
+    "Smith shows it again.",
+    "Smith and Lee show it.",
+    "As Smith and Lee note, it holds.",
+    "The years (2019; 2021) were good.",
+    "Smith (2019/2020; 2021) shows it.",
+    "Lindqvist disagrees.",
+]
+
+[[case]]
+id = "citations-narrative-years-joined-by-a-semicolon-read"
+audit = 0
+issue = 1413
+goal = "With citations read, every year bracket stays as printed, joined by ';' or not (D-812)."
+switched_off = ["citations"]
+blocks = [
+    { kind = "paragraph", text = "Smith (2019; 2021) shows it." },
+    { kind = "paragraph", text = "Smith (2019a; 2021) shows it again." },
+    { kind = "paragraph", text = "The years (2019; 2021) were good." },
+]
+expected = [
+    "Smith (2019; 2021) shows it.",
+    "Smith (2019a; 2021) shows it again.",
+    "The years (2019; 2021) were good.",
+]

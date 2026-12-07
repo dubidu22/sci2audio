@@ -882,9 +882,9 @@ class _Rules:
         self.numeric_aside = _numeric_aside_pattern(words)
         years = rf"{_years(words)}{_locator(words)}"
         self.years_only = re.compile(rf"\s*{years}\s*\Z", re.IGNORECASE)
-        # ... and years joined by ";" where one is a pair of editions: "Heydorn (1998/2019;
-        # 2001)" (#650); "Smith (2019; 2021)" stays as on main until it is ruled on
-        self.edition_years = re.compile(rf"\s*{years}(?:\s*;\s*{years})+\s*\Z", re.IGNORECASE)
+        # ... or joined by ";" as by ",": "Smith (2019; 2021)" (#1413), "Heydorn (1998/2019;
+        # 2001)" (#650)
+        self.joined_years = re.compile(rf"\s*{years}(?:\s*;\s*{years})+\s*\Z", re.IGNORECASE)
         self.page_only = re.compile(rf"\s*(?:{words.page})\s*\Z")
         # a page after a citation's year: ", S. 1", ", p. 5" (#455)
         self.page_after = re.compile(rf"\d\s*,\s*(?:{words.page_lead})\s*\S")
@@ -1720,9 +1720,7 @@ class _Rules:
 
     def _years_only(self, inside: str) -> bool:
         """True if a bracket holds only years, as a narrative citation's bracket does."""
-        if self.years_only.match(inside):
-            return True
-        return _SLASHED.search(inside) is not None and bool(self.edition_years.match(inside))
+        return bool(self.years_only.match(inside) or self.joined_years.match(inside))
 
     def _identifiers_only(
         self, text: str, node: _Bracket, decided: dict[int, list[_Found] | None]

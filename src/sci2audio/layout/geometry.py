@@ -16,6 +16,9 @@ from sci2audio.layout.settings import LayoutSettings
 
 # an IEEE third-level heading as extraction cuts it off the front of its line (#826)
 _RUN_IN_HEAD = re.compile(r"\d{1,2}\) +\S.*:")
+# a reference list's label: a number or an alphanumeric key in square brackets ("[3]",
+# "[Hes17]", "[ABC+20]"), as IEEEtran and alpha styles print it
+_REFERENCE_LABEL = re.compile(r"\[[^\W_][\w+.\-]{0,15}\]")
 
 
 def run_in_head(line: TextLine) -> bool:
@@ -27,6 +30,13 @@ def run_in_head(line: TextLine) -> bool:
     runs = [run for run in line.runs if run.text.strip()]
     emphasised = bool(runs) and all(run.bold or run.italic for run in runs)
     return emphasised and _RUN_IN_HEAD.fullmatch(line.text.strip()) is not None
+
+
+def reference_label(line: TextLine) -> bool:
+    """True for a piece that is a reference list's label and nothing else: IEEEtran sets
+    each label in a box of its own before the entry's hanging indent, so extraction cuts
+    it off the front of the entry's first line (#1949)."""
+    return _REFERENCE_LABEL.fullmatch(line.text.strip()) is not None
 
 
 def boxed(item: TextLine | Picture | Drawing) -> Box:
