@@ -3078,7 +3078,8 @@ class _Rules:
         if inner is not None and partner in text[inner:end].lower().split():
             return False
         clause = _CLAUSE.match(text, end)
-        words = [re.sub(r"\W+\Z", "", piece).lower() for piece in clause.group().split()]
+        said = clause.group() if clause else ""
+        words = [re.sub(r"\W+\Z", "", piece).lower() for piece in said.split()]
         if not words or not words[0]:
             return False
         number = _NUMBER_START.match(words[0]) is not None
