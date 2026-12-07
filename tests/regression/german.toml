@@ -7463,3 +7463,20 @@ expected = [
     "Er lief 5 Meter. Er ging.",
     "Er wog 5 Gramm. Danach kam er.",
 ]
+
+[[case]]
+id = "de-citations-a-bracket-glued-after-an-author-year-citation-reads-as-with-a-space"
+audit = 0
+issue = 1969
+language = "de"
+goal = "Eine Zahlenklammer direkt nach der schließenden Klammer eines Autor-Jahr-Zitats gilt, als stünde ein Leerzeichen dazwischen (Entscheidung vom 6. Dez. 2026, #1969): als Einschub geht sie mit dem Zitat, nach einem erzählenden Zitat geht sie, in beiden Läufen gleich."
+blocks = [
+    { kind = "paragraph", text = "Das Rauschen wächst (Müller, 2019)[12]." },
+    { kind = "paragraph", text = "Das Rauschen wächst (Müller, 2019)[12, 13] hier." },
+    { kind = "paragraph", text = "Das steht bei Müller (2019)[12]." },
+]
+expected = [
+    "Das Rauschen wächst.",
+    "Das Rauschen wächst hier.",
+    "Das steht bei Müller.",
+]
