@@ -258,17 +258,29 @@ class Audiobooks:
         if found is None:
             return None
         saved, default = self.settings.output_folder, config.output_folder
-        return _audiobook(
-            self._disk,
-            self._webs,
-            key=found.id,
-            document=found.id,
-            name=found.name,
-            work=found.folder,
-            where=lambda web: (web.recorded_folder, *web.own_folders, saved, default),
-            running=self._running == found.id,
-            passed=self._passed if self._running == found.id else (),
-        )
+        running = self._running == found.id
+
+        def look(disk: Disk, webs: dict[tuple[Path, str], WebRecords]) -> Audiobook:
+            return _audiobook(
+                disk,
+                webs,
+                key=found.id,
+                document=found.id,
+                name=found.name,
+                work=found.folder,
+                where=lambda web: (web.recorded_folder, *web.own_folders, saved, default),
+                running=running,
+                passed=self._passed if running else (),
+            )
+
+        book = look(self._disk, self._webs)
+        record = book.look.chapters
+        if running and book.plays is None and record is not None and record.chapters:
+            # the records are read before the files: a step of the running job can record
+            # its new read-along file and put it in place in between, and the record read
+            # does not vouch for it yet. A second look reads the record after it (#1145)
+            book = look(Disk(self._state.file_memory), {})
+        return book
 
 
 def _passed(progress: object) -> frozenset[int]:
