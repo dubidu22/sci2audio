@@ -11,7 +11,7 @@ An aside author-year bracket goes without a trace; a narrative citation keeps it
 | `Recurrent models (RNNs; Okafor et al., 2016) were` | "Recurrent models (RNNs) were": the short form stays, the citation goes | handled: citations |
 | `Okafor (2019) shows that` | "Okafor shows that" | handled: citations |
 | `Lindqvist and Brandt (2020) repeat` | "Lindqvist and Brandt repeat" | handled: citations |
-| `Brandt (2019; 2021) reports` | "Brandt reports" | open: #1413 |
+| `Brandt (2019; 2021) reports` | "Brandt reports" | handled: citations |
 | `Here (Okafor, 2019) extends (Lindqvist, 2018), and` | "Here Okafor extends Lindqvist, and" (reads "Here extends, and" today; no ruling yet whether such a citation keeps its names) | open: #1426 |
 | `Okafor et al. (2019a) and Okafor et al. (2019b) differ` | "Okafor et al. 2019a and Okafor et al. 2019b differ": reads "Okafor et al. and Okafor et al. differ" today, so the letter that tells the two apart is lost | new |
 | `its pages (Okafor et al., 2019b, pp. 12–14).` | "its pages." | handled: citations |
