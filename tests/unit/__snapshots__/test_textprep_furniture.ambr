@@ -144,11 +144,11 @@
     'formulas: accepted': 87,
     'links: accepted': 3,
     'links: set-aside': 5,
-    'numbers-and-units: accepted': 173,
+    'numbers-and-units: accepted': 172,
     'numbers-and-units: set-aside': 42,
     'page-furniture: accepted': 27,
     'references: accepted': 49,
-    'tables-and-figures: accepted': 8,
+    'tables-and-figures: accepted': 9,
   })
 # ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[computo2025-alquier-regmmd]

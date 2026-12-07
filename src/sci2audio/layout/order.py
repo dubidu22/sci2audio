@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from sci2audio.core import Box, Drawing, Picture, TextLine
 from sci2audio.layout.captions import opens_caption
 from sci2audio.layout.geometry import boxed, line_size, minor, same_row, union
-from sci2audio.layout.maths import math_letters, number_alone
+from sci2audio.layout.maths import math_letters, number_alone, prose
 from sci2audio.layout.settings import LayoutSettings
 
 Cuts = list[tuple[float, float]]
@@ -381,7 +381,8 @@ def wraps(
     elements: list[Element], width: float, size: float, settings: LayoutSettings
 ) -> list[Wrap]:
     """The places where running text wraps beside a figure at the right or left edge of the
-    text (Qiu p10, #1699).
+    text (Qiu p10, #1699), or beside a float of text ruled above and below (Qiu's Algorithm 1
+    on p5 and Table 1 on p9, #1955).
 
     A figure (more than a rule or a mark) stands at one edge of the text, and lines of text
     wider than `wide` of the text area stand beside it: such lines cut the page into bands,
@@ -391,8 +392,18 @@ def wraps(
     The band runs from the top of the strip or of the first line beside it down to the foot
     of the strip or of the text going on beside it; if that text's last line reaches its
     edge (within `short_line` em), the paragraph goes on under the strip across the text,
-    and the band takes in its lines down to the first that ends short. Anything else in the
-    band, or anything in it reaching across the white beside the strip, and it is no wrap.
+    and the band takes in its lines down to the first that ends short. A line ending short
+    just over a display goes on through it (a sentence leads into its display): the band
+    takes in the display's rows, and after them the lines that start at the text's edge,
+    not indented (#1955). Anything else in the band, or anything in it reaching across the
+    white beside the strip, and it is no wrap.
+
+    A ruled float (`_ruled_floats`) is a wrap with narrower lines beside it, starting at the
+    text's edge: they leave white beside the float like a gutter, but a page's column goes
+    on under its float or over it, and here the text goes on across the page. So the float's
+    strip holds nothing over or under its rules but its caption; what stands under the
+    strip, past the white, reaches across it (a display's pieces aside); and the first line
+    under the strip not left of the white, in the band or after it, reaches across it.
     """
     found = [_wrap(elements, place) for place in _wraps(elements, width, size, settings)]
     mirrored = [
@@ -434,22 +445,54 @@ def _wraps(
     right = max(elements[k].box.x1 for k in lines)
     mark, thin = settings.mark_height * size, settings.line_width * size
     slack, gap, wide = settings.fill_slack * size, settings.float_gap * size, settings.wide * width
-    short = settings.short_line * size
+    short, narrow = settings.short_line * size, settings.column_width * width
     down = sorted(range(len(elements)), key=lambda k: elements[k].box.y0)
 
     def reaches(b: Box, end: float) -> bool:
         """True if the line reaches `end`, its text's end: it ends no paragraph."""
         return b.x0 <= left + short if mirrored else b.x1 >= end - short
 
+    def set_in(b: Box) -> float:
+        """How far the line starts in from the text's start (its left edge on the page)."""
+        return right - b.x1 if mirrored else b.x0 - left
+
+    def shown(k: int) -> bool:
+        """True if the element is a row of a display: a line set in by `formula_indent` em,
+        an equation number alone, or set in mathematics (`math_share` of its letters, or
+        some of them and no word of prose: bold vectors and brackets, #1954)."""
+        line = elements[k].line
+        if line is None or set_in(elements[k].box) < settings.formula_indent * size:
+            return False
+        share = math_letters([line], settings.math_fonts)
+        return (
+            number_alone(line) is not None
+            or share >= settings.math_share
+            or (share > 0 and not prose([line], settings.math_fonts))
+        )
+
+    anchors = [
+        (e.box, {k}, False)
+        for k, e in enumerate(elements)
+        if e.graphics and not minor([boxed(g) for g in e.graphics], mark, thin)
+    ]
+    ruled_floats = _ruled_floats(elements, size, settings, narrow)
+    anchors += [(box, held, True) for box, held in ruled_floats]
+    reach = settings.align * size
+
+    def floated(b: Box) -> bool:
+        """True if the line stands between the rules of a ruled float: a float's own text,
+        no text wrapping beside another (nowak p3: two algorithms side by side)."""
+        return any(
+            f.x0 - reach <= b.x0 and b.x1 <= f.x1 + reach and f.y0 < b.y0 and b.y1 < f.y1
+            for f, _ in ruled_floats
+        )
+
     found: list[_Place] = []
-    for anchor in elements:
-        box = anchor.box
+    for box, held, ruled in anchors:
         if (
-            not anchor.graphics
-            or box.x1 < right - slack
-            or box.x0 - left <= wide
+            box.x1 < right - slack
+            or box.x0 - left <= (narrow if ruled else wide)
             or any(top <= box.y0 <= bottom for top, bottom, *_ in found)
-            or minor([boxed(g) for g in anchor.graphics], mark, thin)
         ):
             continue
         beside = [
@@ -458,37 +501,142 @@ def _wraps(
             if (b := elements[k].box).y0 < box.y1
             and box.y0 < b.y1
             and b.x1 < box.x0
-            and b.x1 - b.x0 > wide
+            and (b.x0 <= left + slack and not floated(b) if ruled else b.x1 - b.x0 > wide)
         ]
         if len(beside) < 2:
             continue
         edge = max(b.x1 for b in beside)
-        strip = _strip(elements, anchor, edge, gap)
+        strip = _strip(elements, held, box, edge, gap)
         start = min(elements[k].box.x0 for k in strip)
         top = min(*(elements[k].box.y0 for k in strip), *(b.y0 for b in beside))
         foot = bottom = max(elements[k].box.y1 for k in strip)
 
         full = False  # the last line of the text beside the strip, or under it, is full
+        after = False  # the last line under the strip is a display's row
+        across = False  # a line under the strip reached across the white
         for k in down:
             b = elements[k].box
             if k in strip or b.y0 <= top or not elements[k].line:
                 continue
             if b.y0 > bottom + gap:
                 break
-            if b.x1 < start:  # the text going on beside the strip
-                bottom, full = max(bottom, b.y1), reaches(b, edge)
+            if b.x1 < start and not across:  # the text going on beside the strip
+                bottom, full, after = max(bottom, b.y1), reaches(b, edge), False
             elif b.y0 <= foot:
                 continue  # beside the strip, and no text of it: no wrap (below)
-            elif full:  # the paragraph goes on under the strip
-                bottom, full = max(bottom, b.y1), reaches(b, right)
+            elif full or shown(k) or (after and set_in(b) <= settings.indent * size):
+                # the paragraph goes on under the strip, through its displays
+                after = shown(k)
+                bottom, full = max(bottom, b.y1), not after and reaches(b, right)
+                across = across or b.x0 < edge
             else:
                 break
         members = {k for k, e in enumerate(elements) if top < (e.box.y0 + e.box.y1) / 2 < bottom}
-        if strip <= members and all(
-            k in strip or elements[k].box.x1 < start or elements[k].box.y0 > foot for k in members
+        if not strip <= members or not all(
+            k in strip
+            or elements[k].box.x1 < start
+            or (
+                elements[k].box.y0 > foot
+                and (not ruled or _across(elements[k], edge, mark, thin) or shown(k))
+            )
+            for k in members
         ):
-            found.append((top, bottom, (edge, start), members, strip))
+            continue
+        if ruled and not _ruled_wrap(elements, strip, box, (edge, start), foot, settings):
+            continue
+        found.append((top, bottom, (edge, start), members, strip))
     return found
+
+
+def _ruled_floats(
+    elements: list[Element], size: float, settings: LayoutSettings, narrow: float
+) -> list[tuple[Box, set[int]]]:
+    """Floats of text ruled above and below (an algorithm, a table, #1955): two or more
+    level rules at least `narrow` points long, ending within `align` em of each other at
+    both ends, with a line of text between the first and the last of them. Each as its
+    rules' box and the elements that hold its rules, by index, from the top of the page."""
+    mark, thin = settings.mark_height * size, settings.line_width * size
+    reach = settings.align * size
+    rules = sorted(
+        (
+            (b, k)
+            for k, e in enumerate(elements)
+            if e.graphics and minor([boxed(g) for g in e.graphics], mark, thin)
+            for b in (boxed(g) for g in e.graphics)
+            if b.y1 - b.y0 <= thin and b.x1 - b.x0 >= narrow
+        ),
+        key=lambda rule: rule[0].y0,
+    )
+    groups: list[list[tuple[Box, int]]] = []
+    for rule in rules:
+        b = rule[0]
+        group = next(
+            (
+                g
+                for g in groups
+                if abs(g[0][0].x0 - b.x0) <= reach and abs(g[0][0].x1 - b.x1) <= reach
+            ),
+            None,
+        )
+        if group is None:
+            groups.append([rule])
+        else:
+            group.append(rule)
+    found = []
+    for group in groups:
+        box = union([b for b, _ in group])
+        if len(group) >= 2 and any(
+            e.line
+            and box.x0 - reach <= e.box.x0
+            and e.box.x1 <= box.x1 + reach
+            and box.y0 < e.box.y0
+            and e.box.y1 < box.y1
+            for e in elements
+        ):
+            found.append((box, {k for _, k in group}))
+    return found
+
+
+def _across(element: Element, edge: float, mark: float, thin: float) -> bool:
+    """True if the element reaches across the white beside a strip, from `edge` on, or is a
+    loose line or mark (a display's fraction bar)."""
+    if element.graphics and minor([boxed(g) for g in element.graphics], mark, thin):
+        return True
+    return element.box.x0 < edge
+
+
+def _ruled_wrap(
+    elements: list[Element],
+    strip: set[int],
+    rules: Box,
+    cut: tuple[float, float],
+    foot: float,
+    settings: LayoutSettings,
+) -> bool:
+    """True if a ruled float's strip holds nothing over or under its `rules` but its caption,
+    and the first line under the strip not left of the white (`cut`) reaches across it: the
+    text goes on across the page under the float, as no page's column does (#1955)."""
+    edge, start = cut
+    for outside in (
+        [k for k in strip if elements[k].box.y1 <= rules.y0],
+        [k for k in strip if elements[k].box.y0 >= rules.y1],
+    ):
+        if outside:
+            first = elements[min(outside, key=lambda k: elements[k].box.y0)].line
+            if first is None or not opens_caption(first):
+                return False
+    under = sorted(
+        (
+            e
+            for k, e in enumerate(elements)
+            if k not in strip and e.line and e.box.y0 > foot and e.box.x1 >= start
+        ),
+        key=lambda e: e.box.y0,
+    )
+    if not under:
+        return False
+    row = [e for e in under if e is under[0] or same_row(under[0].box, e.box, settings.row_overlap)]
+    return any(e.box.x0 < edge for e in row)
 
 
 def _read_wrap(
@@ -497,15 +645,20 @@ def _read_wrap(
     """The text that wraps beside a figure, down to the end of its paragraph under the
     figure, then the figure's strip (#1699): the figure and its caption follow the text, as
     a figure met inside a paragraph waits for it to end. The text beside the strip and the
-    strip take the white between them as their sides; the text under the strip none."""
+    strip take the white between them as their sides; the text under the strip none. Once
+    a line under the strip reaches across the white, the lines after it are under it, not
+    beside it, however near the white they end (#1955): a short one ends its paragraph."""
     start, end = wrap.cut
     strip = [e for e in band if id(e) in wrap.strip]
     text = [e for e in band if id(e) not in wrap.strip]
     on_left = min(e.box.x0 for e in strip) < start
+    under = min((e.box.y0 for e in text if e.box.x0 < start and e.box.x1 > end), default=math.inf)
     for e in text:
-        if e.box.x1 <= start:
+        if e.box.y0 >= under:
+            continue
+        if e.box.x1 < end:  # (a justified line may end a hair past the others, Qiu p9)
             sides[id(e)] = (None, start)
-        elif e.box.x0 >= end:
+        elif e.box.x0 > start:
             sides[id(e)] = (end, None)
     outer = (None, start) if on_left else (end, None)
     sides.update((id(e), outer) for e in strip)
@@ -516,11 +669,10 @@ def _read_wrap(
     )
 
 
-def _strip(elements: list[Element], anchor: Element, edge: float, gap: float) -> set[int]:
-    """The figure's strip: the anchor and what stands past `edge` within `gap` of it or of
-    each other, by index."""
-    strip = {k for k, e in enumerate(elements) if e is anchor}
-    area = anchor.box
+def _strip(elements: list[Element], held: set[int], area: Box, edge: float, gap: float) -> set[int]:
+    """The figure's strip: the elements `held` in the figure's `area` and what stands past
+    `edge` within `gap` of it or of each other, by index."""
+    strip = set(held)
     grown = True
     while grown:
         grown = False

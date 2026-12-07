@@ -102,8 +102,11 @@ class RowRules:
             return False  # (a paragraph does not end inside a word)
         if self._listing(last, next_row) or self._code_line(last) or self._code_line(next_row):
             return False
-        if run_in_head(next_row.pieces[0]) and len(next_row.pieces) > 1:
+        first = next_row.pieces[0]
+        if run_in_head(first) and len(next_row.pieces) > 1:
             return False  # (a heading run into its paragraph starts one, #963)
+        if not below(last, next_row, self.settings) and opens_caption(first):
+            return False  # (a float's caption read after the text wrapping beside it, #1955)
         return (
             not spacing or not below(last, next_row, self.settings) or self.close_by(last, next_row)
         )
@@ -199,7 +202,7 @@ class RowRules:
         edge is no indent or outdent, in centred lines a short line is no paragraph's end,
         and a change between italic and upright ends the paragraph (#454)."""
         last = rows[-1]
-        if last.bold != next_row.bold:
+        if last.bold != next_row.bold and not self._head_goes_on(last, next_row):
             return True
         if self._display(rows):
             return False
@@ -211,6 +214,22 @@ class RowRules:
         )
         return short or (
             shape is None and (self._indented(rows, next_row) or self._outdented(rows, next_row))
+        )
+
+    def _head_goes_on(self, last: Row, next_row: Row) -> bool:
+        """True if a bold run-in head too long for its line goes on in the next row: the
+        last row is bold, fills its column and ends no sentence, and the next row, right
+        under it, opens in bold and goes on in roman ("Task 2) Adversarial" then
+        "Training. We next …", Qiu p9, #1939)."""
+        shown = [run for piece in next_row.pieces for run in piece.runs if run.text.strip()]
+        return (
+            last.bold
+            and not next_row.bold
+            and bool(shown)
+            and shown[0].bold
+            and self.runs_on(last)
+            and not ends(last)
+            and self.stacked(last, next_row)
         )
 
     def _goes_on(self, rows: list[Row], next_row: Row) -> bool:
