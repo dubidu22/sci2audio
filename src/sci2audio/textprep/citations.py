@@ -38,7 +38,11 @@ a passage's pages in both: a bare round bracket of a page pair ("(153/150)") or 
 groups ("(1998, 195; 2019, 150)") is then a page reference, which goes like a citation; the
 numbers step reads it where citations are read ("page 153, or 150"). A bare bracket of years
 stays as printed. Without the signal a slash pair stays as printed, so fractions stay safe
-(#650, D-812).
+(#650, D-812). With the signal a bracket made only of the parts of such citations goes whole
+too: years, names with a year, and pages after "," or ":" ("Heydorn (1988/2019, 153/150)",
+"(1998, 195–197; 2019, 150)", "(1998/2019; Smith 2001)"); where citations are read, its pages
+are read as page references and its years stay as printed. A German page word reads a page
+pair after it the same way ("S. 153/150" as "Seite 153 beziehungsweise 150", #1414).
 
 A superscript number, list or range ("before.¹²", a raised "1,3" or "12–15") that names only
 entries of the document's numbered reference list, matches no footnote and stands glued
@@ -498,6 +502,111 @@ _YEAR_PAGES = re.compile(rf"\s*{_ANY_YEAR_PAGE}(?:\s*;\s*{_ANY_YEAR_PAGE})*\s*\Z
 _ONE_YEAR_PAGE = re.compile(_YEAR_PAGE)
 # signs before which a bracket is maths, not a page reference, besides `_MATHS_SIGNS`
 _MORE_SIGNS = "+−·*/~"
+# a citation of two editions holds parts of years, maybe after names, and each may end in
+# its pages after "," or ":": a page pair, a range or a page, in German maybe after a page
+# word; or, after an edition pair, in one word naming a part of the book ("Vorwort", #1414)
+_EDITION_YEARS = re.compile(rf"\s*{_EDITION_YEAR}[a-z]?(?:/{_EDITION_YEAR}[a-z]?)?\s*\Z")
+_EDITION_PAGE = r"[1-9]\d{0,3}"
+_EDITION_TAIL = re.compile(
+    rf"\s*[,:]\s*(?P<word>(?:(?<![^\W\d_])S\.|\bSeiten?)\s*)?(?P<pages>(?P<first>{_EDITION_PAGE})"
+    rf"(?:/(?P<second>{_EDITION_PAGE})|\s*[-–]\s*(?P<last>{_EDITION_PAGE}))?)\s*\Z"
+)
+_EDITION_WORD_TAIL = re.compile(r"\s*,\s*[^\W\d_]+\.?\s*\Z")
+_SLASHED_YEARS = re.compile(rf"{_EDITION_YEAR}[a-z]?/{_EDITION_YEAR}")
+# names before a year as the numbers step tells them, which has no citation parser: words
+# of letters, joined by spaces, full stops, commas, slashes, "&", hyphens and apostrophes
+_NAMED_YEARS = re.compile(
+    rf"\s*[^\W\d_](?:[^\W\d_]|[ .,/&'’\-])*?[\s,]\s*{_EDITION_YEAR}[a-z]?"
+    rf"(?:/{_EDITION_YEAR}[a-z]?)?\s*\Z"
+)
+# a page word before a page pair, read with the pair where the document cites two editions:
+# "S. 153/150" is "Seite 153 beziehungsweise 150" (German only; #1414)
+_PAGE_WORD_PAIR = re.compile(
+    r"(?:(?<![^\W\d_])S\.|\bSeiten?)\s*"
+    r"(?P<pair>(?P<first>[1-9]\d{1,3})/(?P<second>[1-9]\d{1,3}))(?![\d/]|[.,]\d)"
+)
+
+
+@dataclass(frozen=True)
+class _EditionPart:
+    """A ";"-part of a citation of two editions, its places counted in the bracket's inside:
+    its head (years, maybe after names) and the pages after it, if any."""
+
+    head: tuple[int, int]
+    named: bool  # names stand before the years
+    paired: bool  # the head holds a year pair: "1988/2019"
+    pages: re.Match[str] | None = None  # its `_EDITION_TAIL`
+    worded: bool = False  # it ends in a word naming a part of the book: "Vorwort"
+
+
+def _edition_parts(
+    inside: str, language: str, named: Callable[[int, int], bool]
+) -> list[_EditionPart] | None:
+    """The parts of a bracket's inside if every ";"-part is one of a citation of two
+    editions (#1414), else None; `named` tells whether a span of the inside is names and
+    years."""
+    parts = []
+    start = 0
+    for end in [*(at for at, char in enumerate(inside) if char == ";"), len(inside)]:
+        part = _edition_part(inside, start, end, language, named)
+        if part is None:
+            return None
+        parts.append(part)
+        start = end + 1
+    return parts
+
+
+def _edition_part(
+    inside: str, start: int, end: int, language: str, named: Callable[[int, int], bool]
+) -> _EditionPart | None:
+    def head(at: int) -> _EditionPart | None:
+        piece = inside[start:at]
+        if not piece.strip() or not _no_period(piece):
+            return None
+        paired = _SLASHED_YEARS.search(piece) is not None
+        if _EDITION_YEARS.match(piece):
+            return _EditionPart((start, at), named=False, paired=paired)
+        if named(start, at):
+            return _EditionPart((start, at), named=True, paired=paired)
+        return None
+
+    whole = head(end)
+    if whole is not None:
+        return whole
+    tail = _EDITION_TAIL.search(inside, start, end)
+    if tail is not None and _edition_pages(tail, language):
+        found = head(tail.start())
+        return None if found is None else _EditionPart(found.head, found.named, found.paired, tail)
+    worded = _EDITION_WORD_TAIL.search(inside, start, end)
+    if worded is not None:
+        found = head(worded.start())
+        if found is not None and found.paired:
+            return _EditionPart(found.head, found.named, paired=True, worded=True)
+    return None
+
+
+def _edition_pages(tail: re.Match[str], language: str) -> bool:
+    """True if a tail's pages are pages: a page pair passes the pair test, a range rises,
+    and no page or range is years; a page word is only German's (#1414)."""
+    if tail["word"] and language != "de":
+        return False
+    numbers = [n for n in (tail["first"], tail["second"], tail["last"]) if n]
+    if all(re.fullmatch(_EDITION_YEAR, n) for n in numbers):
+        return False
+    if tail["second"]:
+        return _page_pair(int(tail["first"]), int(tail["second"]))
+    return not tail["last"] or int(tail["first"]) < int(tail["last"])
+
+
+def _edition_cites(parts: Sequence[_EditionPart], after_names: bool) -> bool:
+    """True if a bracket of `parts` is a citation of two editions that goes whole (#1414):
+    it has pages, a name with a year or a name before it, and pages or a year pair; a part
+    ending in a word goes only with a name ("Heydorn (1988/2019, Vorwort)")."""
+    if any(part.worded and not (after_names or part.named) for part in parts):
+        return False
+    if not (after_names or any(part.named or part.pages for part in parts)):
+        return False
+    return any(part.pages or part.paired for part in parts)
 
 
 def edition_signal(document: Document) -> bool:
@@ -588,7 +697,10 @@ def edition_readings(text: str, language: str, signal: bool) -> list[Candidate]:
     found = []
     for match in _ROUND.finditer(text):
         inside, offset = match[1], match.start(1)
-        if not page_reference(inside) or not _bare(text, match.start(), language):
+        if not _bare(text, match.start(), language):
+            continue
+        if not page_reference(inside):
+            found += _cited_pages(inside, offset, language, match.group())
             continue
         start = offset + len(inside) - len(inside.lstrip())
         end = offset + len(inside.rstrip())
@@ -600,6 +712,48 @@ def edition_readings(text: str, language: str, signal: bool) -> list[Candidate]:
                 f"{one['year']}, {page} {one['page']}" for one in _ONE_YEAR_PAGE.finditer(inside)
             )
         reason = f'page reference "{_printed(match.group())}" read as "{said}" (D-812)'
+        found.append(Candidate(start, end, said, reason))
+    if language == "de":
+        for pair in _PAGE_WORD_PAIR.finditer(text):
+            first, second = pair["first"], pair["second"]
+            if all(re.fullmatch(_EDITION_YEAR, n) for n in (first, second)):
+                continue
+            if not _page_pair(int(first), int(second)):
+                continue
+            said = f"{first}{join} {second}"
+            reason = f'page pair "{_printed(pair.group())}" read as "{said}" (D-812, #1414)'
+            found.append(Candidate(pair.start("pair"), pair.end("pair"), said, reason))
+    return found
+
+
+def _cited_pages(inside: str, offset: int, language: str, printed: str) -> list[Candidate]:
+    """The readings of the pages in a citation of two editions, where citations are read:
+    "(1988/2019, 153/150)" as "(1988/2019, Seite 153 beziehungsweise 150)", "(1998,
+    195–197)" as "(1998, Seite 195 bis 197)"; the years stay as printed, and pages after a
+    page word are read with it (#1414)."""
+
+    def named(start: int, end: int) -> bool:
+        return _NAMED_YEARS.match(inside[start:end]) is not None
+
+    parts = _edition_parts(inside, language, named)
+    if parts is None or not _edition_cites(parts, after_names=True):
+        return []
+    words = WORDS[language]
+    page, join = words.page_words[0], words.edition_join
+    found = []
+    for part in parts:
+        tail = part.pages
+        if tail is None or tail["word"]:
+            continue
+        if tail["second"]:
+            said = f"{page} {tail['first']}{join} {tail['second']}"
+        elif tail["last"]:
+            said = f"{page} {tail['first']} {wording_for(language).range_to} {tail['last']}"
+        else:
+            said = f"{page} {tail['first']}"
+        what = f'page "{tail["pages"]}" of the citation "{_printed(printed)}"'
+        reason = f'{what} read as "{said}" (D-812, #1414)'
+        start, end = offset + tail.start("pages"), offset + tail.end("pages")
         found.append(Candidate(start, end, said, reason))
     return found
 
@@ -1703,6 +1857,10 @@ class _Rules:
             reason = f'year of the citation "{printed}" is not read; the names stay (TP-04)'
             start, end = self._with_space(text, node.open, end)
             return [(start, end, EditKind.REMOVE, "", reason)]
+        if self.editions and not node.children and _bare(text, node.open, self.language):
+            editions = self._edition_citation(text, node, inside, found)
+            if editions is not None:
+                return editions
         if _FULL_STOP_INSIDE.search(inside) and not self._starts_sentence(text, node.open):
             return None  # "It holds (Smith, 2019.)": its full stop ends the sentence outside
         parts = self._parts(text, node)
@@ -1719,6 +1877,37 @@ class _Rules:
         if all(cited):
             return self._all_cited(text, node, named)
         return self._mixed(text, node, parts, cited)
+
+    def _edition_citation(
+        self, text: str, node: _Bracket, inside: str, found: Sequence[_Found]
+    ) -> list[_Found] | None:
+        """A bracket made only of the parts of a citation of two editions goes whole, in a
+        document that cites two editions: "Heydorn (1988/2019, 153/150)" reads "Heydorn",
+        "(1998, 195–197; 2019, 150)" and "(1998/2019; Smith 2001)" go (#1414). None for any
+        other bracket."""
+        offset = node.open + 1
+
+        def named(start: int, end: int) -> bool:
+            return self._is_citation(text, (offset + start, offset + end))
+
+        parts = _edition_parts(inside, self.language, named)
+        if parts is None:
+            return None
+        names = self._names_before(text, _before_removals(text, node.open, found, self._runs))
+        if not _edition_cites(parts, bool(names)):
+            return None
+        if names:
+            end = self._glued_page(text, node.close + 1)
+            printed = _printed(f"{names} {text[node.open : end]}")
+            reason = f'year of the citation "{printed}" is not read; the names stay (TP-04)'
+            start, end = self._with_space(text, node.open, end)
+            return [(start, end, EditKind.REMOVE, "", reason)]
+        named_parts = [
+            (offset + part.head[0], offset + part.head[1]) for part in parts if part.named
+        ]
+        if named_parts:
+            return self._all_cited(text, node, named_parts)
+        return [self._removed(text, node.open, node.close + 1, "page reference")]
 
     def _square_author_year(self, text: str, node: _Bracket, inside: str) -> list[_Found] | None:
         """A square bracket whose every part is an author-year citation, decided as a round
@@ -3748,7 +3937,9 @@ def citation_removals(
     the units step's readings, which ask the guess in turn (`readings.Unread.CITATION_GUESS`,
     #1510). The module reads the guess's text and puts these spans back on it. Keys are
     judged as if no reference list printed them."""
-    rules = _Rules(language, units_read=False)
+    # a text that cites two editions itself shows the signal its document has, so its
+    # citations of them go here as they go in the step (#1414)
+    rules = _Rules(language, units_read=False, editions=_edition_pair_in_brackets(read))
     return [
         (start, end)
         for start, end, kind, *_ in rules.block(read, list(links))

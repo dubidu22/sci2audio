@@ -7312,3 +7312,117 @@ goal = "A run of numeric citations joined by 'oder' to a citation that cannot jo
 language = "de"
 blocks = [{ kind = "paragraph", text = "Siehe [1], [2] oder [3, S. 4] dazu." }]
 expected = ["Siehe Quellen 1 und 2 oder Quelle 3, Seite 4 dazu."]
+
+# ---- #1414 pages inside a citation of two editions and after a page word (D-812) -------------
+
+[[case]]
+id = "de-citations-edition-pages-inside-a-citation-go"
+audit = 0
+issue = 1414
+language = "de"
+goal = "In einem Dokument mit einem Ausgabenpaar geht eine Klammer nur aus Quellenteilen ganz mit den Quellen (Entscheid vom 5. Dez. 2026, #1414): Jahre oder Ausgabenpaare, ein Name mit Jahr, ein Seitenpaar, eine Seite oder ein Seitenbereich nach ',' oder ':' und Jahr-Seite-Gruppen mit ';'; nach einem Namen auch '(1988/2019, Vorwort)'. '(S. 153/150)' bleibt wie '(S. 153)', wird aber 'Seite 153 beziehungsweise 150' gelesen, auch außerhalb einer Klammer."
+blocks = [
+    { kind = "paragraph", text = "Ruthard (1988/2019) beschreibt die Werkstatt als Lernort." },
+    { kind = "paragraph", text = "Wie Heydorn (1988/2019, 153/150) zeigt." },
+    { kind = "paragraph", text = "Heydorn (1988/2019: 153/150) zeigt." },
+    { kind = "paragraph", text = "Es gilt (1998, 195–197; 2019, 150)." },
+    { kind = "paragraph", text = "Es gilt (1998/2019; Smith 2001)." },
+    { kind = "paragraph", text = "Wie Heydorn (1988/2019, Vorwort) zeigt." },
+    { kind = "paragraph", text = "Es gilt (Heydorn 1988/2019, 153/150)." },
+    { kind = "paragraph", text = "So steht es (Heydorn 1988/2019: 153)." },
+    { kind = "paragraph", text = "Wie Heydorn (1988/2019, S. 153/150) zeigt." },
+    { kind = "paragraph", text = "Es gilt (S. 153/150) und (S. 153), so auch S. 153/150 hier." },
+]
+expected = [
+    "Ruthard beschreibt die Werkstatt als Lernort.",
+    "Wie Heydorn zeigt.",
+    "Heydorn zeigt.",
+    "Es gilt.",
+    "Es gilt.",
+    "Wie Heydorn zeigt.",
+    "Es gilt.",
+    "So steht es.",
+    "Wie Heydorn zeigt.",
+    "Es gilt (Seite 153 beziehungsweise 150) und (Seite 153), so auch Seite 153 beziehungsweise 150 hier.",
+]
+
+[[case]]
+id = "de-citations-edition-pages-inside-a-citation-read"
+audit = 0
+issue = 1414
+language = "de"
+switched_off = ["citations"]
+goal = "Dieselben Zeilen mit gelesenen Quellen: die Seitenteile werden wie D-812 gelesen ('Seite 153 beziehungsweise 150', 'Seite 195 bis 197', 'Seite 153'), Jahre bleiben wie gedruckt (Entscheid vom 5. Dez. 2026, #1414)."
+blocks = [
+    { kind = "paragraph", text = "Ruthard (1988/2019) beschreibt die Werkstatt als Lernort." },
+    { kind = "paragraph", text = "Wie Heydorn (1988/2019, 153/150) zeigt." },
+    { kind = "paragraph", text = "Heydorn (1988/2019: 153/150) zeigt." },
+    { kind = "paragraph", text = "Es gilt (1998, 195–197; 2019, 150)." },
+    { kind = "paragraph", text = "Es gilt (1998/2019; Smith 2001)." },
+    { kind = "paragraph", text = "Wie Heydorn (1988/2019, Vorwort) zeigt." },
+    { kind = "paragraph", text = "Es gilt (Heydorn 1988/2019, 153/150)." },
+    { kind = "paragraph", text = "So steht es (Heydorn 1988/2019: 153)." },
+    { kind = "paragraph", text = "Wie Heydorn (1988/2019, S. 153/150) zeigt." },
+    { kind = "paragraph", text = "Es gilt (S. 153/150) und (S. 153), so auch S. 153/150 hier." },
+]
+expected = [
+    "Ruthard (1988/2019) beschreibt die Werkstatt als Lernort.",
+    "Wie Heydorn (1988/2019, Seite 153 beziehungsweise 150) zeigt.",
+    "Heydorn (1988/2019: Seite 153 beziehungsweise 150) zeigt.",
+    "Es gilt (1998, Seite 195 bis 197; 2019, Seite 150).",
+    "Es gilt (1998/2019; Smith 2001).",
+    "Wie Heydorn (1988/2019, Vorwort) zeigt.",
+    "Es gilt (Heydorn 1988/2019, Seite 153 beziehungsweise 150).",
+    "So steht es (Heydorn 1988/2019: Seite 153).",
+    "Wie Heydorn (1988/2019, Seite 153 beziehungsweise 150) zeigt.",
+    "Es gilt (Seite 153 beziehungsweise 150) und (Seite 153), so auch Seite 153 beziehungsweise 150 hier.",
+]
+
+[[case]]
+id = "de-citations-edition-pages-what-stays"
+audit = 0
+issue = 1414
+language = "de"
+goal = "Unverändert neben einem Ausgabenpaar (Entscheid vom 5. Dez. 2026, #1414): bloße Jahresklammern ('(1998/2019; 2001)'), ein Ausgabenpaar mit Wort ohne Namen davor ('(1988/2019, Vorwort)'), ein Jahr mit Wort nach einem Namen ohne Ausgabenpaar ('Smith (2019, Vorwort)'), ein Paar, das den Seitenpaartest nicht besteht ('(1988/2019, 153/250)', als Bruch gelesen wie heute), und eine Klammer mit anderem Text ('(Bauen; 1998, 195–197)')."
+blocks = [
+    { kind = "paragraph", text = "Die Fassungen (1998/2019; 2001) und (1988/2019, Vorwort) lagen vor." },
+    { kind = "paragraph", text = "Wie Smith (2019, Vorwort) zeigt." },
+    { kind = "paragraph", text = "Wie Heydorn (1988/2019, 153/250) zeigt." },
+    { kind = "paragraph", text = "Es gilt (Bauen; 1998, 195–197) hier." },
+]
+expected = [
+    "Die Fassungen (1998/2019; 2001) und (1988/2019, Vorwort) lagen vor.",
+    "Wie Smith (2019, Vorwort) zeigt.",
+    "Wie Heydorn (1988/2019, 153 von 250) zeigt.",
+    "Es gilt (Bauen; 1998, 195 bis 197) hier.",
+]
+
+[[case]]
+id = "de-citations-edition-pages-without-a-signal-stay"
+audit = 0
+issue = 1414
+language = "de"
+goal = "Ohne Ausgabenpaar im Dokument bleiben Seitenteile in einer Quelle und nach 'S.' wie heute (Entscheid vom 5. Dez. 2026, #1414)."
+blocks = [
+    { kind = "paragraph", text = "Es gilt (1998, 195–197; 2019, 150)." },
+    { kind = "paragraph", text = "Es gilt (S. 153/150) hier." },
+]
+expected = [
+    "Es gilt (1998, 195 bis 197; 2019, 150).",
+    "Es gilt (Seite 153/150) hier.",
+]
+
+[[case]]
+id = "de-citations-edition-pages-inside-a-citation-before-what-the-guess-judges"
+audit = 0
+issue = 1414
+language = "de"
+goal = "Eine Zahl oder 'S.' vor einer Quelle zweier Ausgaben wird gelesen, wie ein zweiter Lauf ohne die Quelle sie liest: die Quelle trägt ihr Ausgabenpaar selbst, so geht sie auch dort, wo andere Schritte fragen, was die Quellen entfernen (#1414)."
+blocks = [
+    { kind = "paragraph", text = "Im Jahr 1998 (1988/2019, 153/150) war es so." },
+    { kind = "paragraph", text = "Siehe S. (1988/2019, 153/150). 153 hier." },
+]
+expected = [
+    "Im Jahr 19 hundert 98 war es so.",
+    "Siehe Seite 153 hier.",
+]
