@@ -2170,6 +2170,10 @@ def _superscript_texts(draw: st.DrawFn) -> tuple[str, list[tuple[int, int, str]]
 # year after "hoch", "x hoch 11 hundert 12" (found by this property under the nightly
 # profile, #1897)
 @example((" x¹112", [(3, 4, "sup"), (4, 6, "sup")]), None, "de", False, False)
+# " x¹" and an x before a raised "1" is "x to the power of 1 x1", whose x a second run read as
+# "times" after "to the power of 1" (found by this property under the nightly profile, #1906)
+@example((" x¹ x1", [(5, 6, "sup")]), None, "en", False, False)
+@example((" x¹1 x1", [(3, 4, "sup"), (6, 7, "sup")]), None, "en", False, False)
 def test_superscript_citations_keep_the_contract_and_read_the_same_on_a_second_run(
     case: tuple[str, list[tuple[int, int, str]]],
     entries: int | None,
