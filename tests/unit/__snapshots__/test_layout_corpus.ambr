@@ -812,7 +812,7 @@
 # ---
 # name: test_golden_file[arxiv2021-jones-scaling-laws]
   '''
-  arxiv2021-jones-scaling-laws.pdf  language en  blocks 210
+  arxiv2021-jones-scaling-laws.pdf  language en  blocks 208
   page labels  - - - - - - - -
   0  p1  paragraph  [p1-l1]  Scaling Scaling Laws with Board Games
   1  p1  paragraph  [p1-l2]  Andy L. Jones
@@ -935,95 +935,93 @@
   118  p6  heading  [p6-l24]  REFERENCES
   119  p6  paragraph  [p6-l25..p6-l28 (4)]  [1] E. Strubell, A. Ganesh, and A. McCallum, “Energy and policy consid-\nerations for deep learning in NLP,” arXiv preprint arXiv:1906.02243,\n2019.
   120  p6  paragraph  [p6-l29..p6-l32 (4)]  [2] NRC Letter Signatories, “National Research Cloud Call To Action,”\n2020. [Online]. Available: https://hai.stanford.edu/national- research-\ncloud-joint-letter.
-  121  p6  paragraph  [p6-l33]  [3]
-  122  p6  paragraph  [p6-l34..p6-l35 (2)]  UK Research and Innovation, “Transforming our world with AI,” 2021.\n[4]
-  123  p6  paragraph  [p6-l36..p6-l38 (3)]  J. Hestness, S. Narang, N. Ardalani, G. Diamos, H. Jun, H. Kianinejad,\nM. Patwary, M. Ali, Y. Yang, and Y. Zhou, “Deep learning scaling is\npredictable, empirically,” arXiv preprint arXiv:1712.00409, 2017.
-  124  p6  paragraph  [p6-l39..p6-l42 (4)]  [5] J. S. Rosenfeld, A. Rosenfeld, Y. Belinkov, and N. Shavit, “A con-\nstructive prediction of the generalization error across scales,” arXiv\npreprint arXiv:1909.12673, 2019.
-  125  p6  paragraph  [p6-l43..p6-l46 (4)]  [6] J. Kaplan, S. McCandlish, T. Henighan, T. B. Brown, B. Chess, R.\nChild, S. Gray, A. Radford, J. Wu, and D. Amodei, “Scaling laws for\nneural language models,” arXiv preprint arXiv:2001.08361, 2020.
-  126  p6  paragraph  [p6-l47..p6-l51 (5)]  [7] T. Henighan, J. Kaplan, M. Katz, M. Chen, C. Hesse, J. Jackson,\nH. Jun, T. B. Brown, P. Dhariwal, S. Gray, et al., “Scaling laws for\nautoregressive generative modeling,” arXiv preprint arXiv:2010.14701,\n2020.
-  127  p6  paragraph  [p6-l52..p6-l55 (4)]  [8] J. S. Rosenfeld, J. Frankle, M. Carbin, and N. Shavit, “On the pre-\ndictability of pruning across scales,” arXiv preprint arXiv:2006.10621,\n2020.
-  128  p6  paragraph  [p6-l56..p6-l58 (3)]  [9] D. Hernandez, J. Kaplan, T. Henighan, and S. McCandlish, “Scaling\nlaws for transfer,” arXiv preprint arXiv:2102.01293, 2021.
-  129  p6  paragraph  [p6-l59..p6-l62 (4)]  [10] Wikipedia contributors, “Hex — Wikipedia, the free encyclopedia,”\n2020. [Online]. Available: https://en.wikipedia.org/w/index.php?title=\nHex%5C&oldid=996842461.
-  130  p6  paragraph  [p6-l63..p6-l67 (5)]  [11] D. Silver, T. Hubert, J. Schrittwieser, I. Antonoglou, M. Lai, A. Guez,\nM. Lanctot, L. Sifre, D. Kumaran, T. Graepel, et al., “A general\nreinforcement learning algorithm that masters chess, shogi, and go\nthrough self-play,” Science, vol. 362, no. 6419, pp. 1140–1144, 2018.
-  131  p6  paragraph  [p6-l68..p6-l71 (4)]  [12] R. A. DeVore, R. Howard, and C. Micchelli, “Optimal nonlinear\napproximation,” Manuscripta mathematica, vol. 63, no. 4, pp. 469–478,\n1989.
-  132  p6  paragraph  [p6-l72..p6-l74 (3)]  [13] M. Hutter, “Learning curve theory,” arXiv preprint arXiv:2102.04074,\n2021.
-  133  p6  paragraph  [p6-l75..p6-l77 (3)]  [14] J. Hilton and J. Tang, “Scaling laws for reinforcement learning,” In\npreparation.
-  134  p6  paragraph  [p6-l78..p6-l81 (4)]  [15] P. Christiano, “AlphaGo Zero and capability amplification,” 2019.\n[Online]. Available: https : / / www . lesswrong . com / posts /\nHA3oArypzNANvXC38/alphago-zero-and-capability-amplification.
-  135  p6  paragraph  [p6-l82]  [16]
-  136  p6  paragraph  [p6-l83..p6-l84 (2)]  P. Hein, “Vil de laere polygon?” Politiken, vol. December 26, 1942.\n[17]
-  137  p6  paragraph  [p6-l85..p6-l86 (2)]  R. B. Hayward and B. Toft, Hex: The Full Story. CRC Press, 2019.\n[18]
-  138  p6  paragraph  [p6-l87..p6-l88 (2)]  M. Seymour, “Hex: A strategy guide,” 2020. [Online]. Available: http:\n//www.mseymour.ca/hex_book/hexstrat.html.
-  139  p6  paragraph  [p6-l89..p6-l92 (4)]  [19] S.-C. Huang, B. Arneson, R. B. Hayward, M. Müller, and J. Pawlewicz,\n“Mohex 2.0: A pattern-based mcts hex player,” in International Con-\nference on Computers and Games, Springer, 2013, pp. 60–71.
-  140  p6  paragraph  [p6-l93..p6-l95 (3)]  [20] K. Young, G. Vasan, and R. Hayward, “Neurohex: A deep q-learning\nhex agent,” in Computer Games, Springer, 2016, pp. 3–18.
-  141  p6  paragraph  [p6-l96..p6-l98 (3)]  [21] T. Anthony, Z. Tian, and D. Barber, “Thinking fast and slow with deep\nlearning and tree search,” arXiv preprint arXiv:1705.08439, 2017.
-  142  p6  paragraph  [p6-l99..p6-l105 (7)]  [22] T. Cazenave, Y.-C. Chen, G.-W. Chen, S.-Y. Chen, X.-D. Chiu, J.\nDehos, M. Elsa, Q. Gong, H. Hu, V. Khalidov, C.-L. Li, H.-I. Lin,\nY.-J. Lin, X. Martinet, V. Mella, J. Rapin, B. Roziere, G. Synnaeve,\nF. Teytaud, O. Teytaud, S.-C. Ye, Y.-J. Ye, S.-J. Yen, and S. Zagoruyko,\n“Polygames: Improved zero learning,” 2020. arXiv: 2001 . 09832\n[cs.LG].
-  143  p6  paragraph  [p6-l106..p6-l108 (3)]  [23] ChessProgramming contributors, “Engine testing,” 2020. [Online].\nAvailable: https://www.chessprogramming.org/Engine%5C_Testing.
-  144  p6  paragraph  [p6-l109..p6-l111 (3)]  [24] A. E. Elo, The rating of chessplayers, past and present. Arco Pub.,\n1978.
-  145  p6  paragraph  [p6-l112..p6-l114 (3)]  [25] D. Balduzzi, K. Tuyls, J. Perolat, and T. Graepel, “Re-evaluating\nevaluation,” 2018. arXiv: 1806.02643 [cs.LG].
-  146  p6  paragraph  [p6-l115..p6-l118 (4)]  [26] M. Rowland, S. Omidshafiei, K. Tuyls, J. Perolat, M. Valko, G.\nPiliouras, and R. Munos, “Multiagent evaluation under incomplete\ninformation,” 2020. arXiv: 1909.09849 [cs.MA].
-  147  p6  paragraph  [p6-l119..p6-l122 (4)]  [27] W. M. Czarnecki, G. Gidel, B. Tracey, K. Tuyls, S. Omidshafiei, D.\nBalduzzi, and M. Jaderberg, “Real world games look like spinning\ntops,” 2020. arXiv: 2004.09468 [cs.LG].
-  148  p6  paragraph  [p6-l123..p6-l127 (5)]  [28] Henderson, Philip and Arneson, Broderick and Pawlewicz, Jakub\nand Huang, Aja and Young, Kenny and Gao, Chao, “Mohex,” ver-\nsion d450c01, Feb. 25, 2020. [Online]. Available: https://github.com/\ncgao3/benzene-vanilla-cmake.
-  149  p6  paragraph  [p6-l128..p6-l131 (4)]  [29] J. Pawlewicz, R. Hayward, P. Henderson, and B. Arneson, “Stronger\nvirtual connections in hex,” IEEE Transactions on Computational\nIntelligence and AI in Games, vol. 7, no. 2, pp. 156–166, 2014.
-  150  p6  paragraph  [p6-l132..p6-l135 (4)]  [30] J. Pawlewicz and R. B. Hayward, “Scalable parallel dfpn search,” in\nInternational Conference on Computers and Games, Springer, 2013,\npp. 138–150.
-  151  p6  paragraph  [p6-l136..p6-l138 (3)]  [31] M. E. Glickman, “The glicko system,” Boston University, vol. 16,\npp. 16–17, 1995.
-  152  p6  paragraph  [p6-l139..p6-l142 (4)]  [32] T. Minka, T. Graepel, and R. Herbrich, “Trueskill tm: A bayesian skill\nrating system,” Advances in neural information processing systems,\n2007.
-  153  p6  paragraph  [p6-l143..p6-l145 (3)]  [33] O. Contributors, “Openspiel: A framework for reinforcement learning\nin games,” 2020. arXiv: 1908.09453 [cs.LG].
-  154  p6  paragraph  [p6-l146..p6-l148 (3)]  [34] D. J. Wu, “Accelerating self-play learning in go,” 2020. arXiv: 1902.\n10565 [cs.LG].
-  155  p6  paragraph  [p6-l149..p6-l152 (4)]  [35] Y. Tian, J. Ma, Q. Gong, S. Sengupta, Z. Chen, J. Pinkerton, and\nC. L. Zitnick, “Elf opengo: An analysis and open reimplementation of\nalphazero,” 2019. arXiv: 1902.04522 [cs.AI].
-  156  p6  paragraph  [p6-l153..p6-l156 (4)]  [36] S. Dalton, I. Frosio, and M. Garland, “Accelerating reinforcement\nlearning through gpu atari emulation,” 2020. arXiv: 1907 . 08467\n[cs.LG].
-  157  p6  paragraph  [p6-l157..p6-l159 (3)]  [37] Andy L Jones, “Megastep,” version 0.1, Jul. 7, 2020. [Online]. Avail-\nable: https://andyljones.com/megastep.
-  158  p6  paragraph  [p6-l160..p6-l163 (4)]  [38] J.-B. Grill, F. Altché, Y. Tang, T. Hubert, M. Valko, I. Antonoglou,\nand R. Munos, “Monte-carlo tree search as regularized policy opti-\nmization,” 2020. arXiv: 2007.12509 [cs.LG].
-  159  p6  paragraph  [p6-l164..p6-l166 (3)]  [39] A. Stooke and P. Abbeel, “Accelerated methods for deep reinforcement\nlearning,” 2019. arXiv: 1803.02811 [cs.LG].
-  160  p6  paragraph  [p6-l167..p6-l169 (3)]  [40] S. McCandlish, J. Kaplan, D. Amodei, and O. D. Team, “An empirical\nmodel of large-batch training,” 2018. arXiv: 1812.06162 [cs.LG].
-  161  p6  paragraph  [p6-l170..p6-l174 (5)]  [41] O. Vinyals, I. Babuschkin, W. M. Czarnecki, M. Mathieu, A. Dudzik,\nJ. Chung, D. H. Choi, R. Powell, T. Ewalds, P. Georgiev, et al.,\n“Grandmaster level in starcraft ii using multi-agent reinforcement\nlearning,” Nature, vol. 575, no. 7782, pp. 350–354, 2019.
-  162  p6  paragraph  [p6-l175..p7-l2 (7)]  [42] OpenAI, : C. Berner, G. Brockman, B. Chan, V. Cheung, P. D˛ebiak,\nC. Dennison, D. Farhi, Q. Fischer, S. Hashme, C. Hesse, R. Józefowicz,\nS. Gray, C. Olsson, J. Pachocki, M. Petrov, H. P. d. O. Pinto, J. Raiman,\nT. Salimans, J. Schlatter, J. Schneider, S. Sidor, I. Sutskever, J. Tang,\nF. Wolski, and S. Zhang, “Dota 2 with large scale deep reinforcement\nlearning,” 2019. arXiv: 1912.06680 [cs.LG].
-  163  p7  paragraph  [p7-l3..p7-l5 (3)]  [43] K. Cobbe, J. Hilton, O. Klimov, and J. Schulman, “Phasic policy\ngradient,” 2020. arXiv: 2009.04416 [cs.LG].
-  164  p7  paragraph  [p7-l6..p7-l19 (14)]  [44] PyTorch Contributors, “Pytorch: An imperative style, high-\nperformance deep learning library,” in Advances in Neural\nInformation Processing Systems 32, H. Wallach, H. Larochelle,\nA. Beygelzimer, F. d’Alché-Buc, E. Fox, and R. Garnett, Eds.,\nCurran Associates, Inc., 2019, pp. 8024–8035. [Online]. Available:\nhttp://papers.neurips.cc/paper/9015-pytorch-an-imperative-style-high-\nperformance-deep-learning-library.pdf.
-  165  p7  paragraph  [p7-l20..p7-l23 (4)]  [45] M. Lezcano-Casado, “Trivializations for gradient-based optimization\non manifolds,” in Advances in Neural Information Processing Systems,\nNeurIPS, 2019, pp. 9154–9164.
-  166  p7  paragraph  [p7-l24..p7-l28 (5)]  [46] NumPy Contributors, “Array programming with NumPy,” Nature,\nvol. 585, no. 7825, pp. 357–362, Sep. 2020. DOI: 10.1038/s41586-\n020-2649-2. [Online]. Available: https://doi.org/10.1038/s41586-020-\n2649-2.
-  167  p7  paragraph  [p7-l29..p7-l32 (4)]  [47] SciPy Contributors, “SciPy 1.0: Fundamental Algorithms for Scientific\nComputing in Python,” Nature Methods, vol. 17, pp. 261–272, 2020.\nDOI: 10.1038/s41592-019-0686-2.
-  168  p7  paragraph  [p7-l33..p7-l36 (4)]  [48] Pandas Contributors, Pandas-dev/pandas: Pandas 1.0.3, version v1.0.3,\nMar. 2020. DOI: 10.5281/zenodo.3715232. [Online]. Available: https:\n//doi.org/10.5281/zenodo.3715232.
-  169  p7  paragraph  [p7-l37..p7-l41 (5)]  [49] F. Pérez and B. E. Granger, “IPython: A system for interactive scientific\ncomputing,” Computing in Science and Engineering, vol. 9, no. 3,\npp. 21–29, May 2007, ISSN: 1521-9615. DOI: 10.1109/MCSE.2007.53.\n[Online]. Available: https://ipython.org.
-  170  p7  paragraph  [p7-l42..p7-l45 (4)]  [50] J. D. Hunter, “Matplotlib: A 2d graphics environment,” Computing in\nScience & Engineering, vol. 9, no. 3, pp. 90–95, 2007. DOI: 10.1109/\nMCSE.2007.55.
-  171  p7  paragraph  [p7-l46..p7-l49 (4)]  [51] Plotnine Contributors, Has2k1/plotnine: V0.8.0, version v0.8.0, Mar.\n2021. DOI: 10.5281/zenodo.4636791. [Online]. Available: https://doi.\norg/10.5281/zenodo.4636791.
-  172  p7  heading  [p7-l50]  APPENDIX
-  173  p7  heading (A)  [p7-l51]  A. AlphaZero Implementation
-  174  p7  paragraph  [p7-l52..p7-l55 (4)]  While our implementation was heavily influenced by several\ndifferent open-source AlphaZero implementations [22], [33]–\n[35], our unusual use-case - training small agents on small\nboards - lead to some unusual design decisions.
-  175  p7  heading (1))  [p7-l56]  1) Small networks:
-  176  p7  paragraph  [p7-l56b..p7-l63 (8)]  The original AlphaZero and its open-\nsource replications used very large residual convnets. ELF\nOpenGo [35], for example, uses a 256-filter 20-block con-\nvolutional network, weighing in at roughly 20m parameters\nand 2 GF-s for a forward pass on a single sample. In our\npreliminary work however, we found that on the small boards\nwe work with, far smaller - and faster - networks could make\nit to perfect play.
-  177  p7  paragraph  [p7-l64..p7-l68 (5)]  In particular, we found that perfect play on a 9×9 board can\nbe achieved by a fully-connected residual net with two layers\nof 512 neurons, along with an input and output layer. This net\nweighs in at 500k parameters and 500 KF-s for a forward pass,\na tiny fraction of the cost of the original AlphaZero networks.
-  178  p7  heading (2))  [p7-l69]  2) Vectorization:
-  179  p7  paragraph  [p7-l69b..p7-l76 (8)]  These very-small networks open the way\nto further speedups. When the neural networks involved in\na reinforcement learning problem are large, the time taken\nto forward- and backward-propagate through the network\ndominates the run time of the algorithm. As such, it doesn’t\noften make sense to invest effort in speeding up other parts\nof the implementation. When the neural networks are small\nhowever, these other-parts come to the fore.
-  180  p7  paragraph  [p7-l77..p7-l83 (7)]  In contrast to other AlphaZero implementations, where the\nenvironment and tree search are implemented on the CPU, our\nimplementation is wholly-GPU based. Both the rules of Hex\nand the tree search codes are written in CUDA and carried out\non the GPU. This enables us to massively parallelise things,\nwith a typical training setup collecting experience from 32k\nHex boards in parallel.
-  181  p7  paragraph  [p7-l84..p7-l86 (3)]  This is a technique that has been implemented now for\na range of environments [36], [37], but ours is the first\napplication of the technique to board games and to MCTS.
-  182  p7  heading (3))  [p7-l87]  3) Regularized tree search:
-  183  p7  paragraph  [p7-l87b..p7-l93 (7)]  If AlphaZero’s tree search\ndiscovers a particularly high-value strategy during exploration,\nit can take many, many simulations before the high value of\nthat strategy is fully reflected at the root node. This issue\nwas identified in Grill et al. [38], which also shows it can\nbe resolved by solving a simple optimization problem at each\nnode.
-  184  p7  paragraph  [p7-l94..p7-l99 (6)]  We found that adapting their solution let us use dramatically\nfewer nodes in our search tree. We did however find that in\nthe small-network regime this work is concerned with, the\nbisection search proposed by Grill et al. can be a significant\nfactor in the runtime. Fortunately this issue was easily resolved\nby replacing the bisection search with a Newton search.
-  185  p7  paragraph  [p7-l100..p7-l107 (8)]  We also discovered that the ideal coefficient of exploration,\ncpuct, was far lower than advertised elsewhere in the literature.\nThis corresponds to a lower emphasis on the prior policy\ndistribution versus the findings of the tree search. Our ideal\nvalue was in the region of 1/16, compared to the 2 used in\nprior work. We remain uncertain as to whether this is due to\nsome peculiarity of our setup, or a consequence of our use of\nregularized tree search.
-  186  p7  heading (4))  [p7-l108]  4) Large batches:
-  187  p7  paragraph  [p7-l108b..p7-l110 (3)]  It has been observed that many reinforce-\nment learning schemes are substantially faster and more stable\nwhen large batch sizes are used [39].
-  188  p7  paragraph  [p7-l111..p7-l119 (9)]  In typical AlphaZero implementations however, the batch\nsize is typically ≈ 1000 samples. We are not certain as to\nwhy this is the case, but suspect it is a consequence of large\nsize of the value/policy network limiting how much can be\nheld in memory at once. With our particularly-small networks\nhowever, this is much relaxed, and so our runs typically use\na batch size of 32k samples. This size was arrived at by\ncalculating the gradient noise scale [40], which is roughly 32k\non the largest boards.
-  189  p7  heading (5))  [p7-l120]  5) Small buffer:
-  190  p7  paragraph  [p7-l120b..p7-l130 (11)]  A final discovery was that while many\nother multi-agent training schemes include large replay buffers\n[11], tournaments [41] and leagues [42] as a way to suppress\ncyclic patterns during training, we found that none of these\nwere necessary in our implementation. We do not know if\nthis is a consequence of our choice of game, our small board\nsizes, our small agents, or our large batches, but the outcome\nis that we could use a very small replay buffer - 2m samples,\nor 64 steps of our 32k-replica environment. This lead to a\ndramatic speedup in training, plausibly due to the much lower\nstaleness of the samples ingested by the learner [42], [43].
-  191  p7  heading (6))  [p7-l131]  6) Validity:
-  192  p7  paragraph  [p7-l131b..p7-l134 (4)]  In all we have made many novel adjustments\nto AlphaZero in this work, and if we were claim superiority\nover a more conventional implementation then we would be\nobliged to present a wide array of baselines and ablations.
-  193  p8  figure  [p8-d83..p8-l4 (115)]  {p8-d83..p8-d2 (33)@0 p8-d84..p8-d69 (15)@1 p8-d80..p8-d79 (2)@3 p8-d67..p8-d68 (3)@9 p8-d78..p8-d77 (2)@31 p8-d64..p8-d65 (3)@36 p8-d76..p8-d75 (2)@38 p8-d61..p8-d74 (4)@45 p8-d73@47 p8-d58..p8-d59 (3)@52 p8-d72..p8-d97 (30)@54}  0\n3\n500 4\nElo v. perfect play 5\n1000\n6\n1500 7\n8\n2000\n9\n1e11 1e14 1e17\nTraining compute (FLOPS-seconds)
-  194  p8  caption (Fig. 10) -> 193  [p8-l18..p8-l19 (2)]  Fig. 10. When computed using top-agent evaluation instead, the frontiers are\nnoisier than in league evaluation but display the same form and similar fits.
-  195  p8  caption (TABLE IV) -> 196  [p8-l20..p8-l21 (2)]  TABLE IV\nFITTED FRONTIER PARAMETERS (TOP-AGENT EVALUATION)
-  196  p8  table  [p8-d99..p8-d101 (13)]  {p8-d99@0 p8-d100@19 p8-d101@59}  mflops mboardsize c\nplateau -330 820\nincline 600 -590 -4700
-  197  p8  paragraph  [p8-l32..p8-l35 (4)]  However, this work’s goal is not to present a fast Hex solver.\nThe critical property is simply whether our implementation\ncan achieve perfect play, and by comparison to MoHex we\nfind ourselves suitably convinced of this.
-  198  p8  heading (B)  [p8-l36]  B. Handling Non-Transitivity
-  199  p8  paragraph  [p8-l37..p8-l45 (6)]  As discussed in §II-D, Elo ratings are non-transitive. One\nworry we had was that the compute frontiers observed here\nmight be a product of this non-transitivity and the varying\nnumbers of agents used at different board sizes. To resolve\nthis worry we also tried evaluating every agent directly against\na single top-rated agent.
-  200  p8  heading (C)  [p8-l41]  C. Alternate curve models
-  201  p8  paragraph  [p8-l42..p8-l43 (2)]  We experimented with several functional forms for the\ncompute frontiers.
-  202  p8  paragraph  [p8-l46..p8-l53 (8)]  This ‘top-agent’ evaluation has no transitivity issues, but\ndoes require matchups between agents of vastly different skill\nlevels. The 2,000 Elo difference between random and perfect\nplay on a 9 × 9 board (Fig. 5) implies that the random agent\nwill win 1 in 1m games against the perfect agent. This means\nwe would need to play 10m games to properly resolve the\nrating of the random agent.
-  203  p8  paragraph  [p8-l54..p8-l61 (8)]  While this is more than we could afford across the 2,800\nagents in our stable, we decided to play a limited number of\ngames - 64k - between each agent and a top-rated agent. We\nfound that the frontiers derived using this setup were noisier\nthan the ones generated by playing every agent against every\nother, but that the pattern was similar in form and fit. The\nfrontiers from this evaluation method can be seen in Fig. 10,\nand give the fitted parameters in Table IV.
-  204  p8  paragraph  [p8-l62..p8-l63 (2)]  In all, we are convinced that the compute frontiers observed\nare not due to non-transitivity.
-  205  p8  paragraph  [p8-l64..p8-l67 (4)]  Linear models were our first choice, but the notably non-\nlinear behaviour at the top and bottom of each curve damaged\nthe estimates of the slope of each frontier and the compute\nrequired for perfect play.
-  206  p8  paragraph  [p8-l68..p8-l71 (4)]  Sigmoid models meanwhile were much better fits, and their\nsmoothness is arguably a better fit for the phenomena in\nquestion. However, that same smoothness makes interpreting\ntheir parameters much harder.
-  207  p8  paragraph  [p8-l72..p8-l74 (3)]  The change-point model used in the main text is as good of a\nfit (in terms of MSE) as the sigmoid model, but its parameters\nare much easier to interpret.
-  208  p8  heading (D)  [p8-l75]  D. Software
-  209  p8  paragraph  [p8-l76..p8-l78 (3)]  This work depended principally on the libraries pytorch\n[44], geotorch [45], numpy [46], scipy [47], pandas [48],\nipython [49], matplotlib [50] and plotnine [51].
+  121  p6  paragraph  [p6-l33..p6-l34 (2)]  [3] UK Research and Innovation, “Transforming our world with AI,” 2021.
+  122  p6  paragraph  [p6-l35..p6-l38 (4)]  [4] J. Hestness, S. Narang, N. Ardalani, G. Diamos, H. Jun, H. Kianinejad,\nM. Patwary, M. Ali, Y. Yang, and Y. Zhou, “Deep learning scaling is\npredictable, empirically,” arXiv preprint arXiv:1712.00409, 2017.
+  123  p6  paragraph  [p6-l39..p6-l42 (4)]  [5] J. S. Rosenfeld, A. Rosenfeld, Y. Belinkov, and N. Shavit, “A con-\nstructive prediction of the generalization error across scales,” arXiv\npreprint arXiv:1909.12673, 2019.
+  124  p6  paragraph  [p6-l43..p6-l46 (4)]  [6] J. Kaplan, S. McCandlish, T. Henighan, T. B. Brown, B. Chess, R.\nChild, S. Gray, A. Radford, J. Wu, and D. Amodei, “Scaling laws for\nneural language models,” arXiv preprint arXiv:2001.08361, 2020.
+  125  p6  paragraph  [p6-l47..p6-l51 (5)]  [7] T. Henighan, J. Kaplan, M. Katz, M. Chen, C. Hesse, J. Jackson,\nH. Jun, T. B. Brown, P. Dhariwal, S. Gray, et al., “Scaling laws for\nautoregressive generative modeling,” arXiv preprint arXiv:2010.14701,\n2020.
+  126  p6  paragraph  [p6-l52..p6-l55 (4)]  [8] J. S. Rosenfeld, J. Frankle, M. Carbin, and N. Shavit, “On the pre-\ndictability of pruning across scales,” arXiv preprint arXiv:2006.10621,\n2020.
+  127  p6  paragraph  [p6-l56..p6-l58 (3)]  [9] D. Hernandez, J. Kaplan, T. Henighan, and S. McCandlish, “Scaling\nlaws for transfer,” arXiv preprint arXiv:2102.01293, 2021.
+  128  p6  paragraph  [p6-l59..p6-l62 (4)]  [10] Wikipedia contributors, “Hex — Wikipedia, the free encyclopedia,”\n2020. [Online]. Available: https://en.wikipedia.org/w/index.php?title=\nHex%5C&oldid=996842461.
+  129  p6  paragraph  [p6-l63..p6-l67 (5)]  [11] D. Silver, T. Hubert, J. Schrittwieser, I. Antonoglou, M. Lai, A. Guez,\nM. Lanctot, L. Sifre, D. Kumaran, T. Graepel, et al., “A general\nreinforcement learning algorithm that masters chess, shogi, and go\nthrough self-play,” Science, vol. 362, no. 6419, pp. 1140–1144, 2018.
+  130  p6  paragraph  [p6-l68..p6-l71 (4)]  [12] R. A. DeVore, R. Howard, and C. Micchelli, “Optimal nonlinear\napproximation,” Manuscripta mathematica, vol. 63, no. 4, pp. 469–478,\n1989.
+  131  p6  paragraph  [p6-l72..p6-l74 (3)]  [13] M. Hutter, “Learning curve theory,” arXiv preprint arXiv:2102.04074,\n2021.
+  132  p6  paragraph  [p6-l75..p6-l77 (3)]  [14] J. Hilton and J. Tang, “Scaling laws for reinforcement learning,” In\npreparation.
+  133  p6  paragraph  [p6-l78..p6-l81 (4)]  [15] P. Christiano, “AlphaGo Zero and capability amplification,” 2019.\n[Online]. Available: https : / / www . lesswrong . com / posts /\nHA3oArypzNANvXC38/alphago-zero-and-capability-amplification.
+  134  p6  paragraph  [p6-l82..p6-l83 (2)]  [16] P. Hein, “Vil de laere polygon?” Politiken, vol. December 26, 1942.
+  135  p6  paragraph  [p6-l84..p6-l85 (2)]  [17] R. B. Hayward and B. Toft, Hex: The Full Story. CRC Press, 2019.
+  136  p6  paragraph  [p6-l86..p6-l88 (3)]  [18] M. Seymour, “Hex: A strategy guide,” 2020. [Online]. Available: http:\n//www.mseymour.ca/hex_book/hexstrat.html.
+  137  p6  paragraph  [p6-l89..p6-l92 (4)]  [19] S.-C. Huang, B. Arneson, R. B. Hayward, M. Müller, and J. Pawlewicz,\n“Mohex 2.0: A pattern-based mcts hex player,” in International Con-\nference on Computers and Games, Springer, 2013, pp. 60–71.
+  138  p6  paragraph  [p6-l93..p6-l95 (3)]  [20] K. Young, G. Vasan, and R. Hayward, “Neurohex: A deep q-learning\nhex agent,” in Computer Games, Springer, 2016, pp. 3–18.
+  139  p6  paragraph  [p6-l96..p6-l98 (3)]  [21] T. Anthony, Z. Tian, and D. Barber, “Thinking fast and slow with deep\nlearning and tree search,” arXiv preprint arXiv:1705.08439, 2017.
+  140  p6  paragraph  [p6-l99..p6-l105 (7)]  [22] T. Cazenave, Y.-C. Chen, G.-W. Chen, S.-Y. Chen, X.-D. Chiu, J.\nDehos, M. Elsa, Q. Gong, H. Hu, V. Khalidov, C.-L. Li, H.-I. Lin,\nY.-J. Lin, X. Martinet, V. Mella, J. Rapin, B. Roziere, G. Synnaeve,\nF. Teytaud, O. Teytaud, S.-C. Ye, Y.-J. Ye, S.-J. Yen, and S. Zagoruyko,\n“Polygames: Improved zero learning,” 2020. arXiv: 2001 . 09832\n[cs.LG].
+  141  p6  paragraph  [p6-l106..p6-l108 (3)]  [23] ChessProgramming contributors, “Engine testing,” 2020. [Online].\nAvailable: https://www.chessprogramming.org/Engine%5C_Testing.
+  142  p6  paragraph  [p6-l109..p6-l111 (3)]  [24] A. E. Elo, The rating of chessplayers, past and present. Arco Pub.,\n1978.
+  143  p6  paragraph  [p6-l112..p6-l114 (3)]  [25] D. Balduzzi, K. Tuyls, J. Perolat, and T. Graepel, “Re-evaluating\nevaluation,” 2018. arXiv: 1806.02643 [cs.LG].
+  144  p6  paragraph  [p6-l115..p6-l118 (4)]  [26] M. Rowland, S. Omidshafiei, K. Tuyls, J. Perolat, M. Valko, G.\nPiliouras, and R. Munos, “Multiagent evaluation under incomplete\ninformation,” 2020. arXiv: 1909.09849 [cs.MA].
+  145  p6  paragraph  [p6-l119..p6-l122 (4)]  [27] W. M. Czarnecki, G. Gidel, B. Tracey, K. Tuyls, S. Omidshafiei, D.\nBalduzzi, and M. Jaderberg, “Real world games look like spinning\ntops,” 2020. arXiv: 2004.09468 [cs.LG].
+  146  p6  paragraph  [p6-l123..p6-l127 (5)]  [28] Henderson, Philip and Arneson, Broderick and Pawlewicz, Jakub\nand Huang, Aja and Young, Kenny and Gao, Chao, “Mohex,” ver-\nsion d450c01, Feb. 25, 2020. [Online]. Available: https://github.com/\ncgao3/benzene-vanilla-cmake.
+  147  p6  paragraph  [p6-l128..p6-l131 (4)]  [29] J. Pawlewicz, R. Hayward, P. Henderson, and B. Arneson, “Stronger\nvirtual connections in hex,” IEEE Transactions on Computational\nIntelligence and AI in Games, vol. 7, no. 2, pp. 156–166, 2014.
+  148  p6  paragraph  [p6-l132..p6-l135 (4)]  [30] J. Pawlewicz and R. B. Hayward, “Scalable parallel dfpn search,” in\nInternational Conference on Computers and Games, Springer, 2013,\npp. 138–150.
+  149  p6  paragraph  [p6-l136..p6-l138 (3)]  [31] M. E. Glickman, “The glicko system,” Boston University, vol. 16,\npp. 16–17, 1995.
+  150  p6  paragraph  [p6-l139..p6-l142 (4)]  [32] T. Minka, T. Graepel, and R. Herbrich, “Trueskill tm: A bayesian skill\nrating system,” Advances in neural information processing systems,\n2007.
+  151  p6  paragraph  [p6-l143..p6-l145 (3)]  [33] O. Contributors, “Openspiel: A framework for reinforcement learning\nin games,” 2020. arXiv: 1908.09453 [cs.LG].
+  152  p6  paragraph  [p6-l146..p6-l148 (3)]  [34] D. J. Wu, “Accelerating self-play learning in go,” 2020. arXiv: 1902.\n10565 [cs.LG].
+  153  p6  paragraph  [p6-l149..p6-l152 (4)]  [35] Y. Tian, J. Ma, Q. Gong, S. Sengupta, Z. Chen, J. Pinkerton, and\nC. L. Zitnick, “Elf opengo: An analysis and open reimplementation of\nalphazero,” 2019. arXiv: 1902.04522 [cs.AI].
+  154  p6  paragraph  [p6-l153..p6-l156 (4)]  [36] S. Dalton, I. Frosio, and M. Garland, “Accelerating reinforcement\nlearning through gpu atari emulation,” 2020. arXiv: 1907 . 08467\n[cs.LG].
+  155  p6  paragraph  [p6-l157..p6-l159 (3)]  [37] Andy L Jones, “Megastep,” version 0.1, Jul. 7, 2020. [Online]. Avail-\nable: https://andyljones.com/megastep.
+  156  p6  paragraph  [p6-l160..p6-l163 (4)]  [38] J.-B. Grill, F. Altché, Y. Tang, T. Hubert, M. Valko, I. Antonoglou,\nand R. Munos, “Monte-carlo tree search as regularized policy opti-\nmization,” 2020. arXiv: 2007.12509 [cs.LG].
+  157  p6  paragraph  [p6-l164..p6-l166 (3)]  [39] A. Stooke and P. Abbeel, “Accelerated methods for deep reinforcement\nlearning,” 2019. arXiv: 1803.02811 [cs.LG].
+  158  p6  paragraph  [p6-l167..p6-l169 (3)]  [40] S. McCandlish, J. Kaplan, D. Amodei, and O. D. Team, “An empirical\nmodel of large-batch training,” 2018. arXiv: 1812.06162 [cs.LG].
+  159  p6  paragraph  [p6-l170..p6-l174 (5)]  [41] O. Vinyals, I. Babuschkin, W. M. Czarnecki, M. Mathieu, A. Dudzik,\nJ. Chung, D. H. Choi, R. Powell, T. Ewalds, P. Georgiev, et al.,\n“Grandmaster level in starcraft ii using multi-agent reinforcement\nlearning,” Nature, vol. 575, no. 7782, pp. 350–354, 2019.
+  160  p6  paragraph  [p6-l175..p7-l2 (7)]  [42] OpenAI, : C. Berner, G. Brockman, B. Chan, V. Cheung, P. D˛ebiak,\nC. Dennison, D. Farhi, Q. Fischer, S. Hashme, C. Hesse, R. Józefowicz,\nS. Gray, C. Olsson, J. Pachocki, M. Petrov, H. P. d. O. Pinto, J. Raiman,\nT. Salimans, J. Schlatter, J. Schneider, S. Sidor, I. Sutskever, J. Tang,\nF. Wolski, and S. Zhang, “Dota 2 with large scale deep reinforcement\nlearning,” 2019. arXiv: 1912.06680 [cs.LG].
+  161  p7  paragraph  [p7-l3..p7-l5 (3)]  [43] K. Cobbe, J. Hilton, O. Klimov, and J. Schulman, “Phasic policy\ngradient,” 2020. arXiv: 2009.04416 [cs.LG].
+  162  p7  paragraph  [p7-l6..p7-l19 (14)]  [44] PyTorch Contributors, “Pytorch: An imperative style, high-\nperformance deep learning library,” in Advances in Neural\nInformation Processing Systems 32, H. Wallach, H. Larochelle,\nA. Beygelzimer, F. d’Alché-Buc, E. Fox, and R. Garnett, Eds.,\nCurran Associates, Inc., 2019, pp. 8024–8035. [Online]. Available:\nhttp://papers.neurips.cc/paper/9015-pytorch-an-imperative-style-high-\nperformance-deep-learning-library.pdf.
+  163  p7  paragraph  [p7-l20..p7-l23 (4)]  [45] M. Lezcano-Casado, “Trivializations for gradient-based optimization\non manifolds,” in Advances in Neural Information Processing Systems,\nNeurIPS, 2019, pp. 9154–9164.
+  164  p7  paragraph  [p7-l24..p7-l28 (5)]  [46] NumPy Contributors, “Array programming with NumPy,” Nature,\nvol. 585, no. 7825, pp. 357–362, Sep. 2020. DOI: 10.1038/s41586-\n020-2649-2. [Online]. Available: https://doi.org/10.1038/s41586-020-\n2649-2.
+  165  p7  paragraph  [p7-l29..p7-l32 (4)]  [47] SciPy Contributors, “SciPy 1.0: Fundamental Algorithms for Scientific\nComputing in Python,” Nature Methods, vol. 17, pp. 261–272, 2020.\nDOI: 10.1038/s41592-019-0686-2.
+  166  p7  paragraph  [p7-l33..p7-l36 (4)]  [48] Pandas Contributors, Pandas-dev/pandas: Pandas 1.0.3, version v1.0.3,\nMar. 2020. DOI: 10.5281/zenodo.3715232. [Online]. Available: https:\n//doi.org/10.5281/zenodo.3715232.
+  167  p7  paragraph  [p7-l37..p7-l41 (5)]  [49] F. Pérez and B. E. Granger, “IPython: A system for interactive scientific\ncomputing,” Computing in Science and Engineering, vol. 9, no. 3,\npp. 21–29, May 2007, ISSN: 1521-9615. DOI: 10.1109/MCSE.2007.53.\n[Online]. Available: https://ipython.org.
+  168  p7  paragraph  [p7-l42..p7-l45 (4)]  [50] J. D. Hunter, “Matplotlib: A 2d graphics environment,” Computing in\nScience & Engineering, vol. 9, no. 3, pp. 90–95, 2007. DOI: 10.1109/\nMCSE.2007.55.
+  169  p7  paragraph  [p7-l46..p7-l49 (4)]  [51] Plotnine Contributors, Has2k1/plotnine: V0.8.0, version v0.8.0, Mar.\n2021. DOI: 10.5281/zenodo.4636791. [Online]. Available: https://doi.\norg/10.5281/zenodo.4636791.
+  170  p7  heading  [p7-l50]  APPENDIX
+  171  p7  heading (A)  [p7-l51]  A. AlphaZero Implementation
+  172  p7  paragraph  [p7-l52..p7-l55 (4)]  While our implementation was heavily influenced by several\ndifferent open-source AlphaZero implementations [22], [33]–\n[35], our unusual use-case - training small agents on small\nboards - lead to some unusual design decisions.
+  173  p7  heading (1))  [p7-l56]  1) Small networks:
+  174  p7  paragraph  [p7-l56b..p7-l63 (8)]  The original AlphaZero and its open-\nsource replications used very large residual convnets. ELF\nOpenGo [35], for example, uses a 256-filter 20-block con-\nvolutional network, weighing in at roughly 20m parameters\nand 2 GF-s for a forward pass on a single sample. In our\npreliminary work however, we found that on the small boards\nwe work with, far smaller - and faster - networks could make\nit to perfect play.
+  175  p7  paragraph  [p7-l64..p7-l68 (5)]  In particular, we found that perfect play on a 9×9 board can\nbe achieved by a fully-connected residual net with two layers\nof 512 neurons, along with an input and output layer. This net\nweighs in at 500k parameters and 500 KF-s for a forward pass,\na tiny fraction of the cost of the original AlphaZero networks.
+  176  p7  heading (2))  [p7-l69]  2) Vectorization:
+  177  p7  paragraph  [p7-l69b..p7-l76 (8)]  These very-small networks open the way\nto further speedups. When the neural networks involved in\na reinforcement learning problem are large, the time taken\nto forward- and backward-propagate through the network\ndominates the run time of the algorithm. As such, it doesn’t\noften make sense to invest effort in speeding up other parts\nof the implementation. When the neural networks are small\nhowever, these other-parts come to the fore.
+  178  p7  paragraph  [p7-l77..p7-l83 (7)]  In contrast to other AlphaZero implementations, where the\nenvironment and tree search are implemented on the CPU, our\nimplementation is wholly-GPU based. Both the rules of Hex\nand the tree search codes are written in CUDA and carried out\non the GPU. This enables us to massively parallelise things,\nwith a typical training setup collecting experience from 32k\nHex boards in parallel.
+  179  p7  paragraph  [p7-l84..p7-l86 (3)]  This is a technique that has been implemented now for\na range of environments [36], [37], but ours is the first\napplication of the technique to board games and to MCTS.
+  180  p7  heading (3))  [p7-l87]  3) Regularized tree search:
+  181  p7  paragraph  [p7-l87b..p7-l93 (7)]  If AlphaZero’s tree search\ndiscovers a particularly high-value strategy during exploration,\nit can take many, many simulations before the high value of\nthat strategy is fully reflected at the root node. This issue\nwas identified in Grill et al. [38], which also shows it can\nbe resolved by solving a simple optimization problem at each\nnode.
+  182  p7  paragraph  [p7-l94..p7-l99 (6)]  We found that adapting their solution let us use dramatically\nfewer nodes in our search tree. We did however find that in\nthe small-network regime this work is concerned with, the\nbisection search proposed by Grill et al. can be a significant\nfactor in the runtime. Fortunately this issue was easily resolved\nby replacing the bisection search with a Newton search.
+  183  p7  paragraph  [p7-l100..p7-l107 (8)]  We also discovered that the ideal coefficient of exploration,\ncpuct, was far lower than advertised elsewhere in the literature.\nThis corresponds to a lower emphasis on the prior policy\ndistribution versus the findings of the tree search. Our ideal\nvalue was in the region of 1/16, compared to the 2 used in\nprior work. We remain uncertain as to whether this is due to\nsome peculiarity of our setup, or a consequence of our use of\nregularized tree search.
+  184  p7  heading (4))  [p7-l108]  4) Large batches:
+  185  p7  paragraph  [p7-l108b..p7-l110 (3)]  It has been observed that many reinforce-\nment learning schemes are substantially faster and more stable\nwhen large batch sizes are used [39].
+  186  p7  paragraph  [p7-l111..p7-l119 (9)]  In typical AlphaZero implementations however, the batch\nsize is typically ≈ 1000 samples. We are not certain as to\nwhy this is the case, but suspect it is a consequence of large\nsize of the value/policy network limiting how much can be\nheld in memory at once. With our particularly-small networks\nhowever, this is much relaxed, and so our runs typically use\na batch size of 32k samples. This size was arrived at by\ncalculating the gradient noise scale [40], which is roughly 32k\non the largest boards.
+  187  p7  heading (5))  [p7-l120]  5) Small buffer:
+  188  p7  paragraph  [p7-l120b..p7-l130 (11)]  A final discovery was that while many\nother multi-agent training schemes include large replay buffers\n[11], tournaments [41] and leagues [42] as a way to suppress\ncyclic patterns during training, we found that none of these\nwere necessary in our implementation. We do not know if\nthis is a consequence of our choice of game, our small board\nsizes, our small agents, or our large batches, but the outcome\nis that we could use a very small replay buffer - 2m samples,\nor 64 steps of our 32k-replica environment. This lead to a\ndramatic speedup in training, plausibly due to the much lower\nstaleness of the samples ingested by the learner [42], [43].
+  189  p7  heading (6))  [p7-l131]  6) Validity:
+  190  p7  paragraph  [p7-l131b..p7-l134 (4)]  In all we have made many novel adjustments\nto AlphaZero in this work, and if we were claim superiority\nover a more conventional implementation then we would be\nobliged to present a wide array of baselines and ablations.
+  191  p8  figure  [p8-d83..p8-l4 (115)]  {p8-d83..p8-d2 (33)@0 p8-d84..p8-d69 (15)@1 p8-d80..p8-d79 (2)@3 p8-d67..p8-d68 (3)@9 p8-d78..p8-d77 (2)@31 p8-d64..p8-d65 (3)@36 p8-d76..p8-d75 (2)@38 p8-d61..p8-d74 (4)@45 p8-d73@47 p8-d58..p8-d59 (3)@52 p8-d72..p8-d97 (30)@54}  0\n3\n500 4\nElo v. perfect play 5\n1000\n6\n1500 7\n8\n2000\n9\n1e11 1e14 1e17\nTraining compute (FLOPS-seconds)
+  192  p8  caption (Fig. 10) -> 191  [p8-l18..p8-l19 (2)]  Fig. 10. When computed using top-agent evaluation instead, the frontiers are\nnoisier than in league evaluation but display the same form and similar fits.
+  193  p8  caption (TABLE IV) -> 194  [p8-l20..p8-l21 (2)]  TABLE IV\nFITTED FRONTIER PARAMETERS (TOP-AGENT EVALUATION)
+  194  p8  table  [p8-d99..p8-d101 (13)]  {p8-d99@0 p8-d100@19 p8-d101@59}  mflops mboardsize c\nplateau -330 820\nincline 600 -590 -4700
+  195  p8  paragraph  [p8-l32..p8-l35 (4)]  However, this work’s goal is not to present a fast Hex solver.\nThe critical property is simply whether our implementation\ncan achieve perfect play, and by comparison to MoHex we\nfind ourselves suitably convinced of this.
+  196  p8  heading (B)  [p8-l36]  B. Handling Non-Transitivity
+  197  p8  paragraph  [p8-l37..p8-l45 (6)]  As discussed in §II-D, Elo ratings are non-transitive. One\nworry we had was that the compute frontiers observed here\nmight be a product of this non-transitivity and the varying\nnumbers of agents used at different board sizes. To resolve\nthis worry we also tried evaluating every agent directly against\na single top-rated agent.
+  198  p8  heading (C)  [p8-l41]  C. Alternate curve models
+  199  p8  paragraph  [p8-l42..p8-l43 (2)]  We experimented with several functional forms for the\ncompute frontiers.
+  200  p8  paragraph  [p8-l46..p8-l53 (8)]  This ‘top-agent’ evaluation has no transitivity issues, but\ndoes require matchups between agents of vastly different skill\nlevels. The 2,000 Elo difference between random and perfect\nplay on a 9 × 9 board (Fig. 5) implies that the random agent\nwill win 1 in 1m games against the perfect agent. This means\nwe would need to play 10m games to properly resolve the\nrating of the random agent.
+  201  p8  paragraph  [p8-l54..p8-l61 (8)]  While this is more than we could afford across the 2,800\nagents in our stable, we decided to play a limited number of\ngames - 64k - between each agent and a top-rated agent. We\nfound that the frontiers derived using this setup were noisier\nthan the ones generated by playing every agent against every\nother, but that the pattern was similar in form and fit. The\nfrontiers from this evaluation method can be seen in Fig. 10,\nand give the fitted parameters in Table IV.
+  202  p8  paragraph  [p8-l62..p8-l63 (2)]  In all, we are convinced that the compute frontiers observed\nare not due to non-transitivity.
+  203  p8  paragraph  [p8-l64..p8-l67 (4)]  Linear models were our first choice, but the notably non-\nlinear behaviour at the top and bottom of each curve damaged\nthe estimates of the slope of each frontier and the compute\nrequired for perfect play.
+  204  p8  paragraph  [p8-l68..p8-l71 (4)]  Sigmoid models meanwhile were much better fits, and their\nsmoothness is arguably a better fit for the phenomena in\nquestion. However, that same smoothness makes interpreting\ntheir parameters much harder.
+  205  p8  paragraph  [p8-l72..p8-l74 (3)]  The change-point model used in the main text is as good of a\nfit (in terms of MSE) as the sigmoid model, but its parameters\nare much easier to interpret.
+  206  p8  heading (D)  [p8-l75]  D. Software
+  207  p8  paragraph  [p8-l76..p8-l78 (3)]  This work depended principally on the libraries pytorch\n[44], geotorch [45], numpy [46], scipy [47], pandas [48],\nipython [49], matplotlib [50] and plotnine [51].
   sections
     1  blocks 4-12  I. INTRODUCTION
     1  blocks 12-37  II. BACKGROUND
@@ -1052,18 +1050,18 @@
       2  blocks 97-108  C. Train-test trade-off
     1  blocks 108-116  V. DISCUSSION
     1  blocks 116-118  ACKNOWLEDGEMENTS
-    1  blocks 118-172  REFERENCES
-    1  blocks 172-210  APPENDIX
-      2  blocks 173-198  A. AlphaZero Implementation
-        3  blocks 175-178  1) Small networks
-        3  blocks 178-182  2) Vectorization
-        3  blocks 182-186  3) Regularized tree search
-        3  blocks 186-189  4) Large batches
-        3  blocks 189-191  5) Small buffer
-        3  blocks 191-198  6) Validity
-      2  blocks 198-200  B. Handling Non-Transitivity
-      2  blocks 200-208  C. Alternate curve models
-      2  blocks 208-210  D. Software
+    1  blocks 118-170  REFERENCES
+    1  blocks 170-208  APPENDIX
+      2  blocks 171-196  A. AlphaZero Implementation
+        3  blocks 173-176  1) Small networks
+        3  blocks 176-180  2) Vectorization
+        3  blocks 180-184  3) Regularized tree search
+        3  blocks 184-187  4) Large batches
+        3  blocks 187-189  5) Small buffer
+        3  blocks 189-196  6) Validity
+      2  blocks 196-198  B. Handling Non-Transitivity
+      2  blocks 198-206  C. Alternate curve models
+      2  blocks 206-208  D. Software
   
   '''
 # ---

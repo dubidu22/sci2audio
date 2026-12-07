@@ -16,7 +16,7 @@ from statistics import median
 from sci2audio.core import Box, TextLine
 from sci2audio.layout.captions import opens_caption
 from sci2audio.layout.code import BodyText, body_text, monospace, monospace_line, only_links
-from sci2audio.layout.geometry import boxed, run_in_head, same_row
+from sci2audio.layout.geometry import boxed, reference_label, run_in_head, same_row
 from sci2audio.layout.settings import LayoutSettings
 
 # a list item lettered "i." to "viii." or "a." to "z." (`lists` knows "i)", "(i)", "a)", "(a)")
@@ -105,10 +105,31 @@ class RowRules:
         first = next_row.pieces[0]
         if run_in_head(first) and len(next_row.pieces) > 1:
             return False  # (a heading run into its paragraph starts one, #963)
+        if self._opens_entry(next_row):
+            return False  # (a reference entry starts one, a one-line entry ended too, #1949)
         if not below(last, next_row, self.settings) and opens_caption(first):
             return False  # (a float's caption read after the text wrapping beside it, #1955)
         return (
             not spacing or not below(last, next_row, self.settings) or self.close_by(last, next_row)
+        )
+
+    def _opens_entry(self, row: Row) -> bool:
+        """True if the row is a reference entry's first line with its label cut off the
+        front (IEEEtran, #1949): its first piece is a reference label, its words follow,
+        and a row right above or under it is one too or starts where its words do (the
+        entry's hanging indent). A one-line entry's last line is its first, so no outdent
+        tells where the next entry starts. A citation cut off the front of a line of
+        running text has rows around it that start at the column's edge, further out."""
+        if len(row.pieces) < 2 or not reference_label(row.pieces[0]):
+            return False
+        words, reach = boxed(row.pieces[1]).x0, self.settings.align * row.size
+        earlier, after = self.earlier.get(id(row)), self.later.get(id(row))
+        around = [earlier] if earlier is not None and self.stacked(earlier, row) else []
+        around += [after] if after is not None and self.stacked(row, after) else []
+        return any(
+            abs(other.box.x0 - words) <= reach
+            or (len(other.pieces) > 1 and reference_label(other.pieces[0]))
+            for other in around
         )
 
     def runs_on(self, row: Row) -> bool:
