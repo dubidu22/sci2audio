@@ -33,8 +33,13 @@ tests (#74, D-347, D-348). The two real samples are the own corpus files
 `fonts/cousine-regular-subset.ttf` are subsets of Tinos 1.31, Arimo 1.31 and Cousine 1.21
 Regular (ChromeOS `croscorefonts-1.31.0`, Apache-2.0, © 2010-2014 Google Inc.;
 the copyright and licence records are kept in each file's `name` table): printable ASCII with
-the space, and German's letters and marks, no hinting. `scripts/letter_shapes.py fixtures`
-made them with fontTools 4.55.3 from the release pinned in the script. The tests take them
+the space, and German's letters and marks, no hinting. `fonts/tinos-italic-subset.ttf` and
+`fonts/arimo-italic-subset.ttf` are the same subsets of Tinos 1.31 and Arimo 1.31 Italic
+(the same release), and `fonts/caladea-regular-subset.ttf` of Caladea 1.002 Regular
+(ChromeOS `crosextrafonts-20130214`, Apache-2.0, © 2012 Huerta Tipográfica), Cambria's
+twin (#1068; no Carlito subset: its OFL-1.1 Reserved Font Name allows no modified copy).
+`scripts/letter_shapes.py fixtures` made them all with fontTools 4.55.3 from the releases
+pinned in the script (7 Dec 2026; the Regular subsets came out byte for byte as before). The tests take them
 apart and set text in them as a PDF whose fonts have no Unicode source holds it
 (`pdf_maker.twin_pdf`: glyph order shuffled or the usual TrueType order, cmap and post
 stripped, hmtx cut short, Identity-H, no ToUnicode). They are only test data: no font file
