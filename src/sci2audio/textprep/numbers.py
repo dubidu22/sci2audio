@@ -26,7 +26,7 @@ quotes the printed text.
   `footnotes.raised_exponents`) is read as if printed in superscripts, and one no rule here
   or in the units step reads is written so ("2⁸"), since "28" is another number (#576).
 - N7, N8 (D-186): ratios "3:1" read "3 to 1"; fractions "1/2" read "1 half", "17/20" read
-  "17 out of 20".
+  "17 out of 20", and an "x" between one and a number "times" (#1903).
 - N9 (D-188): ISO dates read "12 March 2019", and an "x" between one and a number "times"
   (#1500). A slash date's order is the language tag's region's alone (#131): en-US reads
   "03/12/2019" "March 12, 2019", en-GB "3 December 2019"; every other tag leaves it as
@@ -46,7 +46,7 @@ from __future__ import annotations
 import calendar
 import re
 import unicodedata
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from functools import cache
 from types import MappingProxyType
 
@@ -581,6 +581,11 @@ def find_numbers(
     plain = fold(text)
     ranges = english_ranges(text, _unit_glued_at(text))
     dates = _iso_dates(text)
+    fractions = _fractions(text)
+    # the "x" after a fraction that this step reads "times" is read by the rules that ask
+    # whether the units step reads an x, as a second run finds "times" there (#1903)
+    fraction_xs = _xs_read_after_fractions(text, fractions)
+    x_read = _x_read_or_borrowed(text, [x for _, x in fraction_xs])
     found = pick(
         [
             *arrows(text),
@@ -588,20 +593,25 @@ def find_numbers(
             *_slash_dates(text, region_of(language)),
             *_unjoined(text, _roman_numerals(plain, text)),
             *_grouped_digits(text),
-            *_unjoined(text, _powers(text, plain), POWER_RANGE),
+            *_unjoined(text, _powers(text, plain, x_read), POWER_RANGE),
             *_minus_signs(text),
             *ranges,
             *_trailing_zeros(text, _range_joins(text, ranges)),
             *_counts(text, forced, spots),
-            *ratios(text, _x_read),
-            *_fractions(text),
+            *ratios(text, x_read),
+            *fractions,
         ]
     )
     # a range glued to a word's full stop is left whole, for the citations step (#1807)
     found = outside_glued_runs(found, glued_to_a_word(text, "en"))
     read_dates = [c for c in found if c in dates]
     return pick(
-        [*found, *tildes_read_after(text, found, "en"), *_xs_read_after_dates(text, read_dates)]
+        [
+            *found,
+            *tildes_read_after(text, found, "en"),
+            *_xs_read_after_dates(text, read_dates),
+            *(x for fraction, x in fraction_xs if fraction in found),
+        ]
     )
 
 
@@ -658,24 +668,51 @@ def _xs_read_after_dates(printed: str, dates: list[Candidate]) -> list[Candidate
     the units step's words (#1500), as "2019-12-03 × 3" reads. Only a window after each date
     is looked at. Borrowing the units step's words is bound by "A step that proposes another
     step's reading" in `readings.py`."""
+    xs = (_x_borrowed(printed, c.end, c.replacement, "a date") for c in dates)
+    return [x for x in xs if x is not None]
+
+
+def _xs_read_after_fractions(
+    printed: str, fractions: list[Candidate]
+) -> list[tuple[Candidate, Candidate]]:
+    """The units step's "times" for an "x" between a fraction this step reads in words and a
+    number, which the units step leaves after a number glued to a slash ("17/20 x 3"): a
+    second run reads it after "17 out of 20", so this run does too, as "17/20 × 3" and
+    "17 x 3" read (#1903). A fraction read with a word for its denominator ("1/2 x 3", "1
+    half") reads it alike, so the units step is asked how it reads the x after the printed
+    denominator standing alone, as "out of" leaves it. Borrowing the units step's words is
+    bound by "A step that proposes another step's reading" in `readings.py`. Each x comes
+    with its fraction, as it is read only where that is."""
     xs = []
-    units: Sequence[Reading] | None = None
-    for c in dates:
-        at = c.end + 1 if printed[c.end : c.end + 1] == " " else c.end
-        if printed[at : at + 1] not in ("x", "X"):
+    for c in fractions:
+        denominator = _DIGITS.match(printed, c.start + 1)  # both readings start at the slash
+        if denominator is None:
             continue
-        if units is None:
-            units = readings_of("units", printed, "en")
-        if holding(units, at) is not None:
-            continue  # read by the units step already
-        around = c.replacement + printed[c.end : c.end + WINDOW]
-        shifted = len(c.replacement) + at - c.end
-        read = holding(readings_of("units", around, "en"), shifted)
-        if read is None or (read.start, read.end) != (shifted, shifted + 1):
-            continue
-        reason = f'"{printed[at]}" after a date read in words read as "{read.words.strip()}"'
-        xs.append(Candidate(at, at + 1, read.words, reason))
+        x = _x_borrowed(printed, denominator.end(), denominator.group(), "a fraction")
+        if x is not None:
+            xs.append((c, x))
     return xs
+
+
+_DIGITS = re.compile(r"\d+")
+
+
+def _x_borrowed(printed: str, end: int, lead: str, what: str) -> Candidate | None:
+    """The units step's reading of an "x" right after `end`, glued or after one space, where
+    it leaves that x as printed but reads it once `lead` stands in place of the printed text
+    before `end`; only a window after `end` is looked at."""
+    at = end + 1 if printed[end : end + 1] == " " else end
+    if printed[at : at + 1] not in ("x", "X"):
+        return None
+    if holding(readings_of("units", printed, "en"), at) is not None:
+        return None  # read by the units step already
+    around = lead + printed[end : end + WINDOW]
+    shifted = len(lead) + at - end
+    read = holding(readings_of("units", around, "en"), shifted)
+    if read is None or (read.start, read.end) != (shifted, shifted + 1):
+        return None
+    reason = f'"{printed[at]}" after {what} read in words read as "{read.words.strip()}"'
+    return Candidate(at, at + 1, read.words, reason)
 
 
 def _slash_dates(text: str, region: str) -> list[Candidate]:
@@ -841,11 +878,11 @@ def _grouped_digits(text: str) -> list[Candidate]:
     return found
 
 
-def _powers(text: str, plain: str) -> list[Candidate]:
+def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[Candidate]:
     found: list[tuple[Candidate, int | None]] = []
     for pattern in (_POWER_OF_TEN, _SIGNED_POWER, _TIMES_TEN):
         for match in pattern.finditer(text):
-            if pattern is not _TIMES_TEN and _x_unread_before(text, match.start("base")):
+            if pattern is not _TIMES_TEN and _x_unread_before(text, match.start("base"), x_read):
                 continue  # "0x10²": the x is left as printed, so is the power after it
             start, end = match.span("exp")
             words = f" to the power of {exponent_words(match['exp'])}"
@@ -860,7 +897,7 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         words = f" to the power of {exponent_words(match['exp'])}"
         found.append((Candidate(start, end, words, _power_reason(text, match, words)), None))
     for match in _CARET.finditer(plain):
-        if _x_unread_before(text, match.start("base")):
+        if _x_unread_before(text, match.start("base"), x_read):
             continue  # "0x10^3": the x is left as printed, so is the power after it
         start, end = match.span("exp")
         grouped = match["grouped"]
@@ -922,7 +959,19 @@ def _x_read(text: str, end: int) -> bool:
     return x_read_after(text, end, "en")
 
 
-def _x_unread_before(text: str, base: int) -> bool:
+def _x_read_or_borrowed(printed: str, borrowed: list[Candidate]) -> Callable[[str, int], bool]:
+    """`_x_read`, true also for an "x" of `printed` this step reads with the units step's
+    words (`_xs_read_after_fractions`)."""
+    at = {x.start for x in borrowed}
+
+    def read(text: str, end: int) -> bool:
+        x = end + 1 if text[end : end + 1] == " " else end
+        return (x in at and text == printed) or _x_read(text, end)
+
+    return read
+
+
+def _x_unread_before(text: str, base: int, x_read: Callable[[str, int], bool]) -> bool:
     """True if the power's base at `base` is glued after an "x" that follows a number and
     that the units step leaves as printed: a second run finds "0x10^3" as printed too, while
     an x it reads ("1x10^3", "1 times 10^3") leaves the base free on both runs (#1826)."""
@@ -931,7 +980,7 @@ def _x_unread_before(text: str, base: int) -> bool:
     ):
         return False
     end = base - 2 if text[base - 2 : base - 1] == " " else base - 1
-    return not x_read_after(text, end, "en")
+    return not x_read(text, end)
 
 
 def _after_sign(text: str, base: int) -> bool:

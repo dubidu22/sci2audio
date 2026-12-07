@@ -544,6 +544,7 @@ def test_no_step_readings_ask_in_a_loop() -> None:
         pytest.param(UnitStep, id="units: the tilde of tildes_read_after"),
         pytest.param(StatisticsStep, id="statistics: the arrow of _arrows_read_after_dates"),
         pytest.param(UnitStep, id="units: the x of _xs_read_after_dates"),
+        pytest.param(UnitStep, id="units: the x of _xs_read_after_fractions"),
     ],
 )
 def test_a_step_borrows_another_steps_reading_only_under_one_switch(lender) -> None:

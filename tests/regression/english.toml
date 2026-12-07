@@ -8760,3 +8760,45 @@ expected = [
     "The link between ice and water holds.",
     "Between references 12 and 13 it lies and grows.",
 ]
+
+[[case]]
+id = "numbers-a-fraction-before-x-and-a-number-reads-times"
+audit = 0
+issue = 1903
+goal = "An 'x' between a fraction the numbers step reads in words and a number is read 'times' on both runs, as a second run reads it after '17 out of 20' and as '17/20 × 3' and '17 x 3' read (ruling of 5 Dec 2026, #1903): '17/20 x 3' reads '17 out of 20 times 3' (was '17 out of 20 x 3' first, '… times 3' second), and a fraction read with a word for its denominator does too ('1/2 x 3' is '1 half times 3', was '1 half x 3' on both runs). With no number after it the x stays ('17/20 x here'), and so does a fraction glued to it ('17/20x3') or one the step leaves as printed ('24/7 x 3')."
+blocks = [
+    { kind = "paragraph", text = "We saw 17/20 x 3 here." },
+    { kind = "paragraph", text = "We saw 17/20 X 3 and 17/20 x3 here." },
+    { kind = "paragraph", text = "It is 1/2 x 3 here." },
+    { kind = "paragraph", text = "It is 3/4 x 10 mm here." },
+    { kind = "paragraph", text = "We saw 17/20 x 3:1 here." },
+    { kind = "paragraph", text = "We saw 17/20 x here." },
+    { kind = "paragraph", text = "Code 17/20x3 and 24/7 x 3 held." },
+]
+expected = [
+    "We saw 17 out of 20 times 3 here.",
+    "We saw 17 out of 20 times 3 and 17 out of 20 times 3 here.",
+    "It is 1 half times 3 here.",
+    "It is 3 quarters times 10 millimetres here.",
+    "We saw 17 out of 20 times 3 to 1 here.",
+    "We saw 17 out of 20 x here.",
+    "Code 17/20x3 and 24/7 x 3 held.",
+]
+
+[[case]]
+id = "acronyms-a-word-or-number-glued-to-a-definitions-bracket-stays-apart"
+audit = 0
+issue = 1972
+goal = "Where a letter or digit follows a definition's closing bracket directly, the comma said for the bracket is followed by a space, so the glued word or number never fuses with the short form or with what the bracket held ('15)5' is never read '15,5'); it reads as the bracket followed by a space does (#1972)."
+blocks = [
+    { kind = "paragraph", text = "We train a Multi-Layer Perceptron (MLP)5 times." },
+    { kind = "paragraph", text = "We train a Multi-Layer Perceptron (MLP)and more." },
+    { kind = "paragraph", text = "MLP (Multi-Layer Perceptron)5 times." },
+    { kind = "paragraph", text = "We train a Multi-Layer Perceptron (MLP) 5 times." },
+]
+expected = [
+    "We train a Multi-Layer Perceptron, abbreviated as MLP, 5 times.",
+    "We train a Multi-Layer Perceptron, abbreviated as MLP, and more.",
+    "MLP, short for Multi-Layer Perceptron, 5 times.",
+    "We train a Multi-Layer Perceptron, abbreviated as MLP, 5 times.",
+]

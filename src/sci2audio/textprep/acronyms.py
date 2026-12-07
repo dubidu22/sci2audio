@@ -62,6 +62,7 @@ is said with a capital, so the cutter still finds the sentence there.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from functools import cache
@@ -943,6 +944,12 @@ def _bridge(
     `text` they take."""
     following = text[found.end :].lstrip()[:1]
     comma = "" if not following or following in _NO_COMMA_BEFORE else ","
+    # a word or number glued to the bracket is kept apart from it: "15)5" is no "15,5"; a
+    # raised mark ("¹", "ᵃ") stays glued to what it marks (#1972)
+    glued = text[found.end : found.end + 1]
+    raised = unicodedata.category(glued) == "Lm" if glued else False
+    if comma and (glued.isdecimal() or (glued.isalpha() and not raised)):
+        comma = ", "
     form = text[slice(*found.short_span)]
     short = _said_form(form, language, defined=True)
     edits = []
