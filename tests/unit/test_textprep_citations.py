@@ -2655,3 +2655,30 @@ def test_a_square_author_year_bracket_reads_as_its_round_twin_on_both_runs(
     square = read_all(f"{before}[{inside}]{after}", language)
     assert square == read_all(f"{before}({inside}){after}", language)
     assert read_all(square, language) == square
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        # the soft hyphen split the line right before the citation: it goes too (#1407)
+        ("en", "A­\n[1]", "A"),
+        ("en", "So A­\n[1].", "So A."),
+        ("en", "A­\n[1] more", "A more"),
+        ("en", "sheet on age­\n[4]", "sheet on age"),
+        ("en", "It holds­\n(Smith, 2019) here.", "It holds here."),
+        ("en", "A­\n [1] more", "A more"),
+        ("de", "Es gilt­\n[1] hier.", "Es gilt hier."),
+        ("de", "Es gilt­\n(Müller, 2019) hier.", "Es gilt hier."),
+        # away from a removed citation a soft hyphen keeps its rule
+        ("en", "A­ [1]", "A"),
+        ("en", "A­ [1] more", "A more"),
+        ("en", "A­\nB", "AB"),
+    ],
+)
+def test_a_soft_hyphen_at_a_line_end_before_a_removed_citation_reads_the_same_on_a_second_run(
+    language: str, printed: str, said: str
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, printed)], language)
+    first, second = _read_twice(document, StepContext(language))
+    assert first == said
+    assert second == first
