@@ -12,7 +12,8 @@
 # hyphenated, its own spelling decides (374 of the first 495); the other 121, and the 35 of
 # the Jones paper (#1697), were read by hand; of the regMMD paper's 9 (#1698), its spelling
 # decides one and the rest were read by hand; of the Qiu paper's 49 (#1699), its spelling
-# decides 46 and 3 were read by hand. The
+# decides 46 and 3 were read by hand; of the eLife paper's 65 (#1871), its spelling decides 40
+# and 25 were read by hand, checked against the text of eLife's article record. The
 # [[miss]] tables list where `line-end-hyphens` reads differently today and why; the test
 # checks that each miss still reads as `rule_gives`, so a better rule shows up as a diff here.
 
@@ -638,6 +639,79 @@ hyphens = [
 ]
 
 [[paper]]
+name = "elife2026-fine-theory"
+# Hyphenated by Adobe InDesign, not TeX (#1871): "anal-ysis", "strat-egies" and "argu-ably"
+# break where TeX's American patterns do not ("analy-sis", "strate-gies", "ar-guably").
+# "longstanding" and "cross-disciplinary" as eLife's article record spells them.
+hyphens = [
+    ["under-", "standing", "join"],
+    ["rela-", "tive", "join"],
+    ["formu-", "late", "join"],
+    ["argu-", "ment", "join"],
+    ["scien-", "tific", "join"],
+    ["orga-", "nized", "join"],
+    ["long-", "standing", "join"],
+    ["frame-", "works", "join"],
+    ["adapta-", "tion", "join"],
+    ["estab-", "lished", "join"],
+    ["under-", "stood", "join"],
+    ["theoret-", "ical", "join"],
+    ["prin-", "ciple,", "join"],
+    ["funda-", "mental", "join"],
+    ["“aperi-", "odic", "join"],
+    ["“code-", "script”", "keep"],
+    ["docu-", "mented", "join"],
+    ["Schröding-", "er’s", "join"],
+    ["correspon-", "dence", "join"],
+    ["inheri-", "tance", "join"],
+    ["Schröding-", "er’s", "join"],
+    ["expla-", "nation", "join"],
+    ["information-", "bearing", "keep"],
+    ["infor-", "mational", "join"],
+    ["concep-", "tual", "join"],
+    ["communica-", "tion", "join"],
+    ["quan-", "tification", "join"],
+    ["DNA-", "binding", "keep"],
+    ["informa-", "tion", "join"],
+    ["concep-", "tualization", "join"],
+    ["illus-", "trates", "join"],
+    ["obser-", "vations.", "join"],
+    ["assump-", "tions", "join"],
+    ["theoret-", "ical", "join"],
+    ["archi-", "tecture,", "join"],
+    ["strat-", "egies,", "join"],
+    ["induc-", "tive", "join"],
+    ["there-", "fore", "join"],
+    ["inter-", "actions", "join"],
+    ["interac-", "tions", "join"],
+    ["there-", "fore", "join"],
+    ["envi-", "ronmental", "join"],
+    ["regulari-", "ties", "join"],
+    ["iden-", "tity", "join"],
+    ["biolog-", "ical", "join"],
+    ["theo-", "ries", "join"],
+    ["transfor-", "mative", "join"],
+    ["cross-", "disciplinary", "keep"],
+    ["tradi-", "tionally", "join"],
+    ["exper-", "imentation,", "join"],
+    ["unex-", "pected", "join"],
+    ["experi-", "mental", "join"],
+    ["anal-", "ysis.", "join"],
+    ["compu-", "tational", "join"],
+    ["concep-", "tual", "join"],
+    ["unacknowl-", "edged,", "join"],
+    ["communi-", "cation", "join"],
+    ["compu-", "tational", "join"],
+    ["require-", "ments.", "join"],
+    ["navi-", "gate", "join"],
+    ["argu-", "ably", "join"],
+    ["acknowl-", "edge", "join"],
+    ["Institute-", "Hospital,", "keep"],
+    ["Institute-", "Hospital,", "keep"],
+    ["https://doi.org/10.1214/10-", "STS330", "keep"],
+]
+
+[[paper]]
 name = "joss2021-waskom-seaborn"
 hyphens = [
     ["Figure-", "level", "keep"],
@@ -718,3 +792,24 @@ before = "high-"
 after = "performance"
 rule_gives = "join"
 why = "a compound the paper prints only here and, split at the same place, in the URL below it; TeX's American patterns allow a break in 'highperformance' after 'high', so their veto (#1870) does not keep it"
+
+[[miss]]
+paper = "elife2026-fine-theory"
+before = "strat-"
+after = "egies,"
+rule_gives = "keep"
+why = "InDesign broke 'strategies' where TeX's American patterns allow no break; 33 of the paper's 34 joins its spelling settles fall on the patterns' breaks, so ADR 0003's switch takes it for TeX-set and the veto (#1870) keeps the hyphen (#2097)"
+
+[[miss]]
+paper = "elife2026-fine-theory"
+before = "argu-"
+after = "ably"
+rule_gives = "keep"
+why = "InDesign broke 'arguably' where TeX's American patterns allow no break; the switch is on as for 'strat-egies', so the veto (#1870) keeps the hyphen (#2097)"
+
+[[miss]]
+paper = "elife2026-fine-theory"
+before = "cross-"
+after = "disciplinary"
+rule_gives = "join"
+why = "a compound the paper prints only here; TeX's American patterns allow a break in 'crossdisciplinary' after 'cross', so their veto (#1870) does not keep it; the class of in-house and high-performance, left as misses by #1950's ruling"

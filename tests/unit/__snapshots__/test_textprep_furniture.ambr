@@ -172,6 +172,21 @@
     'tables-and-figures: accepted': 9,
   })
 # ---
+# name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[elife2026-fine-theory]
+  dict({
+    'acronyms: accepted': 1,
+    'characters: accepted': 64,
+    'characters: set-aside': 1,
+    'citations: accepted': 36,
+    'footnotes: accepted': 3,
+    'links: accepted': 7,
+    'links: set-aside': 32,
+    'numbers-and-units: set-aside': 19,
+    'page-furniture: accepted': 31,
+    'references: accepted': 85,
+    'tables-and-figures: accepted': 4,
+  })
+# ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[joss2021-waskom-seaborn]
   dict({
     'abbreviations: accepted': 1,

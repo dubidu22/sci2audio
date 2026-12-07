@@ -1,0 +1,107 @@
+# Ground truth for papers/elife2026-fine-theory.pdf. Format: README.md.
+file = "papers/elife2026-fine-theory.pdf"
+# Drafted from the PDF alone: eLife's own XML was not fetched. Typeset by eLife in Adobe
+# InDesign 15.1, so its line-end hyphens are InDesign's, not TeX's (#1871).
+drafted_from = ["pdf"]
+title = "The power of theory in the life sciences"
+
+pages = 7
+# Two text columns on every page. Page 1 sets the subject line, the title, the standfirst and
+# the author line across both columns above them, with the correspondence and licence notes in
+# the left margin (furniture); page 7 holds the end of the reference list in two columns.
+columns = [2, 2, 2, 2, 2, 2, 2]
+# No page column is cut again into columns inside it (#32, #982).
+nested_columns = []
+
+# Every heading is a section heading; the paper numbers none and prints no "Abstract" heading
+# (the bold standfirst under the title stands for it). "Competing interests:" on page 5 is a
+# run-in head, not a heading.
+headings = [
+  { level = 1, text = "What is a theory?" },
+  { level = 1, text = "Darwin, the theoretical biologist" },
+  { level = 1, text = "Schrödinger and the information age of biology" },
+  { level = 1, text = "Theory in the age of cell-resolved computational biology" },
+  { level = 1, text = "Changes to the practice of biology" },
+  { level = 1, text = "Acknowledgements" },
+  { level = 1, text = "References" },
+]
+
+# Must not be read aloud: after layout only in furniture blocks (README.md).
+# The eLife logo at the top of each page and the open-access and Creative Commons marks at the
+# top of page 1 are drawings, not text; the © before "Copyright" is a drawing too. The subject
+# line "PHILOSOPHY OF BIOLOGY" above the title is the article's own and is read.
+furniture = [
+  { kind = "footer", pages = [1], text = "FEATURE ARTICLE" },
+  { kind = "sidebar", pages = [1], text = "*For correspondence:" },
+  { kind = "sidebar", pages = [1], text = "jacob.fine@mail.utoronto.ca (JLF);" },
+  { kind = "sidebar", pages = [1], text = "adam.groh@dpag.ox.ac.uk (AMRG)" },
+  { kind = "sidebar", pages = [1], text = "†These authors contributed equally to this work" },
+  { kind = "sidebar", pages = [1], text = "‡These authors also contributed equally to this work" },
+  { kind = "sidebar", pages = [1], text = "Copyright Fine, Creeggan et al. This article is distributed under the terms of the Creative Commons Attribution License, which permits unrestricted use and redistribution provided that the original author and source are credited." },
+  { kind = "running-head", pages = [2, 3, 4, 5, 6, 7], text = "Feature article" },
+  { kind = "running-head", pages = [2, 3, 4, 5, 6, 7], text = "Philosophy of Biology | The power of theory in the life sciences" },
+  { kind = "running-head", pages = [1, 2, 3, 4, 5, 6, 7], text = "Fine, Creeggan et al. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987" },
+  { kind = "page-number", pages = [1], text = "1 of 7" },
+  { kind = "page-number", pages = [2], text = "2 of 7" },
+  { kind = "page-number", pages = [3], text = "3 of 7" },
+  { kind = "page-number", pages = [4], text = "4 of 7" },
+  { kind = "page-number", pages = [5], text = "5 of 7" },
+  { kind = "page-number", pages = [6], text = "6 of 7" },
+  { kind = "page-number", pages = [7], text = "7 of 7" },
+]
+
+formula_numbers = []  # no formulas
+
+# The *, † and ‡ after the authors' names point to the notes in the page-1 margin (sidebar
+# furniture), not to notes at the foot of a page.
+footnotes = []
+tables = []
+figures = []  # the logos and marks at the top of the pages are not figures
+algorithms = []
+unnumbered_formulas = []
+code_blocks = []
+
+# One abbreviation is explained. Not listed: JLF and AMRG, the authors' initials, stand only
+# beside the e-mail addresses in the margin (furniture) and in the acknowledgements, which
+# never write them out; DNA and PMID are never written out.
+[[abbreviation]]
+short = "CNNs"
+long = "convolutional neural networks"
+page = 3
+
+# No footnote-mark sentence: the paper has no footnotes.
+[[verbatim]]
+# Its first letter is a drop capital three lines high.
+where = "plain"
+page = 1
+text = "Biology is often characterized as lacking a strong emphasis on theory, especially relative to physics."
+
+[[verbatim]]
+# "may apply" ends the last line beside the drop capital; "to present-day" runs on below it.
+where = "plain"
+page = 1
+text = "While this trope may apply to present-day experimental biology, we argue that a careful consideration of the power of theory in shaping past breakthroughs in biology offers a different perspective."
+
+[[verbatim]]
+# "mid-20th" with "th" raised; "formu-late" is split across lines.
+where = "inline-maths"
+page = 1
+text = "Analytic philosophers of the mid-20th century, including Karl Popper, Carl Hempel, and Thomas Nagel, largely agreed that theories are logical and structured statements, which formulate natural laws that enable explanation and prediction."
+
+[[verbatim]]
+# "and solutions," ends page 1; "and importantly," opens page 2.
+where = "page-break"
+page = 1
+text = "Kuhnian paradigms are theoretical commitments that define legitimate problems and solutions, and importantly, are inextricably linked to the social influences of a particular period in scientific history (Kuhn, 1962)."
+
+[[verbatim]]
+# "orga-nized" is split across lines.
+where = "hyphenation"
+page = 2
+text = "Both Kitcher and Godfrey-Smith saw theories as systems that organized explanations of many phenomena, rather than rigid, logical statements."
+
+[[verbatim]]
+# "a fundamental account" ends the left column; "of how molecular" opens the right.
+where = "column-break"
+page = 3
+text = "And yet, despite such a capability to describe cells, we lack a fundamental account of how molecular interactions generate cellular identity and function."

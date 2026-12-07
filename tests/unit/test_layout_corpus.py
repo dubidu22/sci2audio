@@ -40,8 +40,25 @@ MAX_GAPS = 2  # times a sentence may be interrupted: a float, a footnote, a page
 MAX_SKIPPED_LINES = 10  # lines in one gap (2 at most in the corpus since #34)
 # Sentences not yet inside one block, each with the Issue that brings it there. The IEEE
 # sample's are read since #1764 (its maths letters, outside the Basic Multilingual Plane);
-# regMMD's page 9, with lines holding more R than words, since #1963.
-NOT_YET_ONE_BLOCK: dict[tuple[str, int, str], int] = {}
+# regMMD's page 9, with lines holding more R than words, since #1963. The eLife paper's
+# (#1871): a sentence over its page break is cut by the running head read between (#2098),
+# and one where the lines beside its drop capital end (#2100).
+NOT_YET_ONE_BLOCK: dict[tuple[str, int, str], int] = {
+    (
+        "elife2026-fine-theory",
+        1,
+        "Kuhnian paradigms are theoretical commitments that define legitimate problems and "
+        "solutions, and importantly, are inextricably linked to the social influences of a "
+        "particular period in scientific history (Kuhn, 1962).",
+    ): 2098,
+    (
+        "elife2026-fine-theory",
+        1,
+        "While this trope may apply to present-day experimental biology, we argue that a "
+        "careful consideration of the power of theory in shaping past breakthroughs in "
+        "biology offers a different perspective.",
+    ): 2100,
+}
 # Sentences not yet read in order, each with the Issue that brings it there. Empty since #1764.
 NOT_YET_IN_ORDER: dict[tuple[str, int, str], int] = {}
 MIN_START = 8  # letters a sentence's start must have at a line's end to be found there
@@ -68,13 +85,26 @@ NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {}
 # kind on that page, each with the Issue that brings it there. Empty since #1942, when the
 # part of regMMD's table of contents on page 2 became contents too; regMMD's journal lines
 # on page 1 are footers since #1960, and the preprint style's "Preprint." at the foot of
-# Qiu's page 1 since #1956.
-NOT_YET_FURNITURE: dict[tuple[str, int, str], int] = {}
+# Qiu's page 1 since #1956. The eLife paper's banner on page 1 and its running head on pages
+# 2 to 7 are read (#1871, #2098).
+NOT_YET_FURNITURE: dict[tuple[str, int, str], int] = {
+    ("elife2026-fine-theory", 1, "footer"): 2098,
+    **{("elife2026-fine-theory", page, "running-head"): 2098 for page in range(2, 8)},
+}
+# Truth furniture in furniture blocks of another role, as (paper, page, kind): the role layout
+# gives today, and the Issue that brings it to the truth's. The eLife paper's page numbers,
+# "1 of 7", are running heads today (#1871, #2099).
+NOT_YET_ROLES: dict[tuple[str, int, str], tuple[str, int]] = {
+    ("elife2026-fine-theory", page, "page-number"): ("running-head", 2099) for page in range(1, 8)
+}
 # Pages whose FIGURE or unnumbered FORMULA blocks are not yet the truth's: the count layout
 # gives today, and the Issue that brings it to the truth (#1698). regMMD's page-1 banner
-# with the journal's logo is a figure today; its displays are formulas since #1943.
+# with the journal's logo is a figure today; its displays are formulas since #1943. The
+# eLife paper's logo and its open-access and licence marks, drawn in shapes at the top of
+# page 1, are four figures today (#1871).
 NOT_YET_FIGURES: dict[tuple[str, int], tuple[int, int]] = {
     ("computo2025-alquier-regmmd", 1): (1, 1962),
+    ("elife2026-fine-theory", 1): (4, 1962),
 }
 NOT_YET_FORMULAS: dict[tuple[str, int], tuple[int, int]] = {}
 # Algorithms printed inside a figure, by page: the figure, and the algorithms it holds,
@@ -205,6 +235,13 @@ def test_furniture_blocks_have_the_truth_role(paper: Path) -> None:
     wrong = []
     for number, text, kind in items:
         pieces = [(t, role) for page, t, role in blocks if page == number and _same_piece(t, text)]
+        gap = NOT_YET_ROLES.get((paper.stem, number, kind))
+        if gap is not None:
+            # every piece has the role of today: a gap that closes shows here, so its entry
+            # is taken out
+            if {role for _, role in pieces} != {gap[0]}:
+                wrong.append(("not the role of today", number, kind, text))
+            continue
         if kind not in {role for _, role in pieces}:
             wrong.append(("no block with its role", number, kind, text))
         for piece, role in pieces:
@@ -228,6 +265,7 @@ def _same_piece(block: str, item: str) -> bool:
 # `test_extraction_corpus.STATED_LABELS`; on all other pages with a table label the page
 # prints its number.
 TABLE_LABELS: dict[str, dict[int, str]] = {"arxiv2024-liu-orbital-hall": {1: "1"}}
+PAGE_OF = re.compile(r" of \d+$")  # the page count after a page number, "1 of 7"
 
 
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)
@@ -240,7 +278,8 @@ def test_pages_carry_their_printed_page_numbers(paper: Path) -> None:
     doc = document(paper)
     furniture = truth(paper)["furniture"]
     printed = {
-        number: item["text"]
+        # eLife prints "1 of 7": the page's label is its number (#1871)
+        number: PAGE_OF.sub("", item["text"])
         for item in furniture
         if item["kind"] == "page-number"
         for number in item["pages"]
@@ -707,9 +746,11 @@ def test_a_formula_holds_all_its_pieces(paper: str, label: str) -> None:
 def test_the_known_gaps_name_real_truth_items() -> None:
     """A known gap names a truth item of its kind on its page, and a page's count today
     differs from the truth's, so the lists can't hide a typo."""
-    for stem, page, kind in NOT_YET_FURNITURE:
+    for stem, page, kind in [*NOT_YET_FURNITURE, *NOT_YET_ROLES]:
         items = truth(CORPUS / "papers" / f"{stem}.pdf")["furniture"]
         assert any(i["kind"] == kind and page in i["pages"] for i in items), (stem, page, kind)
+    for (_stem, _page, kind), (today, _issue) in NOT_YET_ROLES.items():
+        assert today != kind
     for gaps, key in ((NOT_YET_FIGURES, "figures"), (NOT_YET_FORMULAS, "unnumbered_formulas")):
         for (stem, page), (today, _issue) in gaps.items():
             entries = truth(CORPUS / "papers" / f"{stem}.pdf")[key]
