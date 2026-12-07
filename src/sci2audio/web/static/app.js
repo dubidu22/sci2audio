@@ -200,6 +200,29 @@ function reloadAt(hash) {
   location.reload();
 }
 
+// The element the page put the focus on as it loaded (`focusTarget`), if any: until the
+// person moves the focus away from it, or from the page's start, the page may move it
+let placed = null;
+
+// A job's page reloads when the job ends. The result takes the focus only while the person
+// has not moved it; a person who went on keeps their place: the reloaded page gives the
+// focus back to the element they were on, when it has one with the same id (#1147).
+function reloadAtResult() {
+  const now = document.activeElement;
+  if (!now || now === document.body || now === placed) {
+    reloadAt("result");
+    return;
+  }
+  history.replaceState({ focusBack: now.id || "" }, "", location.pathname + location.search);
+  location.reload();
+}
+
+// True on a page reloaded by `reloadAtResult` for a person who had moved on: it leaves the
+// result alone
+function focusKept() {
+  return Boolean(history.state && typeof history.state.focusBack === "string");
+}
+
 // Follows a job's events (D-201): `progress` gets each progress, `end` the final job. A
 // stream that breaks off is reopened by the browser on its own and stays CONNECTING while
 // the server is away, so a stream that hasn't reopened LOST_AFTER ms after an error counts
@@ -1767,7 +1790,7 @@ function jobPage() {
   if (box.dataset.state !== "running") {
     // a job that ended before its page loaded: its result is what the person came for
     const result = document.getElementById("result");
-    if (result && !location.hash) result.focus();
+    if (result && !location.hash && !focusKept()) result.focus();
     return;
   }
   const bar = document.getElementById("job-bar");
@@ -1785,7 +1808,7 @@ function jobPage() {
     if (kind === "script" && doc) {
       location.assign(`/documents/${doc}#step-check`);
     } else {
-      reloadAt("result");
+      reloadAtResult();
     }
   });
 }
@@ -1973,7 +1996,9 @@ function makingCard() {
   if (card.dataset.state !== "running") {
     // a job that ended before its page loaded: its result is what the person came for
     const result = document.getElementById("result");
-    if (result && location.pathname.startsWith("/jobs/") && !location.hash) result.focus();
+    if (result && location.pathname.startsWith("/jobs/") && !location.hash && !focusKept()) {
+      result.focus();
+    }
     return;
   }
 
@@ -2090,7 +2115,7 @@ function makingCard() {
       status.textContent = tr("player.chapter_ready", { n: playable });
     }
   }, () => {
-    if (!leaving) reloadAt("result");
+    if (!leaving) reloadAtResult();
   });
 }
 
@@ -2471,10 +2496,17 @@ function keepAlive() {
 }
 
 function focusTarget() {
+  if (focusKept()) {
+    const back = history.state.focusBack && document.getElementById(history.state.focusBack);
+    history.replaceState(null, "", location.pathname + location.search);
+    if (back) back.focus({ preventScroll: true });
+    return;
+  }
   if (!location.hash) return;
   const target = document.getElementById(location.hash.slice(1));
   if (!target || !target.hasAttribute("tabindex")) return;
   target.focus();
+  placed = target;
   // the fragment has done its work: left in the address, WebKit scrolls to it and focuses
   // it once more when the page has loaded, under a key press or click made in the meantime
   history.replaceState(null, "", location.pathname + location.search);
