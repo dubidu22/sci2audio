@@ -24,9 +24,9 @@ The notation of a German results section is read as German words (TP-11, #130): 
 | `dort steht MW = 41,5 neben SA = 7,2 für` | "MW gleich 41 Komma 5 neben SA gleich 7 Komma 2", the letters spelled by the voice | handled: statistics |
 | `negativ vorher, β = −0,21, SE = 0,07` | "Beta gleich minus 0 Komma 2 1", the Greek letter left to the voice | handled: statistics |
 | `90%-KI [−0,30; −0,06]` | "90% Konfidenzintervall minus 0 Komma 3 0 bis minus 0 Komma 0 6" (trailing zero kept, D-184) | handled: statistics |
-| `blieb dagegen n. s., ebenso` | "nicht signifikant"; today "n. siehe": "s." read as the abbreviation "siehe" | open: #1343 |
-| `des Geschlechts (n. s.).` | "(nicht signifikant)"; today "(n. siehe)" | open: #1343 |
-| `der Wert/n.s. ohne weitere Angabe` | "Wert, nicht signifikant" or left as printed; today "Wert/n.siehe" | open: #1343 |
+| `blieb dagegen n. s., ebenso` | "nicht signifikant" (#1343) | handled: abbreviations |
+| `des Geschlechts (n. s.).` | "(nicht signifikant)." | handled: abbreviations |
+| `der Wert/n.s. ohne weitere Angabe` | "Wert und nicht signifikant", the slash between two words read "und" (D-816) | handled: abbreviations |
 | `Lindqvist und Brandt (2020) fanden in einer ähnlichen Stichprobe r = ,32,` | "Lindqvist und Brandt fanden … r gleich 0 Komma 3 2"; today the year goes but "r = ,32" stays as printed | new |
 | `Replikation r(48) = ,29.` | "r mit 48 Freiheitsgraden gleich 0 Komma 2 9"; today "r mit 48 Freiheitsgraden = ,29" | new |
 | `bei 0,3 ± 0,1 Punkten` | "0 Komma 3 plus minus 0 Komma 1 Punkten" | handled: statistics |

@@ -27,7 +27,7 @@ An abbreviation the voice would spell or clip is read in full where its entry in
 | `und Dr. h. c. Brandt; die Ehrendoktorwürde` | "und Doktor honoris causa Brandt; die Ehrendoktorwürde", one sentence; today "Dr. h. c." stays as printed and the script cuts a sentence before "Brandt" | new |
 | `Die Klassen 4 m. E. und 2 h. c. bilden` | "4 meines Erachtens" or as printed; reads "4 m. E." today | undecided: #1370 |
 | `und 2 h. c. bilden keine eigene Gruppe` | reads "2 Stunden. c. bilden" today: the "h." taken as a unit, with a full stop after it | open: #1370 |
-| `für den Wert/n.s. keinen Hinweis` | "für den Wert nicht signifikant keinen Hinweis" or as printed; reads "Wert/n.siehe" today | open: #1343 |
+| `für den Wert/n.s. keinen Hinweis` | "für den Wert und nicht signifikant keinen Hinweis", the slash between two words read "und" (D-816) | handled: abbreviations |
 | `und für Kap.I. Teil der Erhebung` | "Kapitel 1, Teil der Erhebung" on both runs; reads "Kapitel 1. Teil" (cut into two sentences) first and "Kapitel erster Teil" on the second run | open: #1338 |
 | `in Abschn. 5 ausführlich dargestellt` | "in Abschnitt 5 ausführlich dargestellt" | handled: abbreviations |
 | `lasen im Mittel ca. 20 % langsamer` | "zirka 20 Prozent langsamer" | handled: abbreviations |

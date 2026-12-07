@@ -12,7 +12,7 @@ An aside citation goes without a trace; a citation the sentence needs is read as
 | `widersprechen sich: [1]–[3], [5] berichten einen kleinen Effekt, während [10] keinen findet.` | "widersprechen sich: Quellen 1 bis 3 und 5 berichten einen kleinen Effekt, während Quelle 10 keinen findet." (reads "sich: berichten …, während keinen findet." today) | new |
 | `Zwei dieser Studien [1, 2]–[3] nutzten` | "Zwei dieser Studien nutzten" (reads "Studien– nutzten" today, the dash left glued) | open: #1280 |
 | `stehen in den Quellen [1] oder [3].` | "stehen in den Quellen 1 oder 3." (German does not double the noun as English "references" does) | handled: citations |
-| `zwischen [3] 5 und 7 K über dem Mittel` | "zwischen 5 und 7 Kelvin über dem Mittel" (reads "zwischen Quelle 3 5 und 7 Kelvin" today) | open: #1306 |
+| `zwischen [3] 5 und 7 K über dem Mittel` | "zwischen 5 und 7 Kelvin über dem Mittel" | handled: citations |
 | `wuchsen die Feinwurzeln langsamer [13].` | "wuchsen die Feinwurzeln langsamer." | handled: citations |
 | `bestätigte dies später (vgl. [14]), siehe` | "bestätigte dies später, siehe": the bracket of lead word and citation goes whole | handled: citations |
 | `siehe [3] und [5] für die älteren` | "siehe Quellen 3 und 5 für die älteren" | handled: citations |
