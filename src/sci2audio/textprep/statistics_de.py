@@ -129,8 +129,9 @@ WORDS_DE = Words(
 )
 
 # S-de-4: confidence intervals; "95 %-KI" puts a hyphen between
-_CI = re.compile(r"(?<![\w′'])(?P<name>KI|CI)(?P<plural>s)?(?![\w′'])")
-_AFTER_PERCENT = re.compile(r"[\d⁰¹²³⁴⁵⁶⁷⁸⁹][\])]?\s?%\s*-?\Z")
+CI_DE = re.compile(r"(?<![\w′'])(?P<name>KI|CI)(?P<plural>s)?(?![\w′'])")
+AFTER_PERCENT_DE = re.compile(r"[\d⁰¹²³⁴⁵⁶⁷⁸⁹][\])]?\s?%\s*-?\Z")
+_SENTENCE_STOP = re.compile(r"[.!?](?!\d)")
 _SPACES = re.compile(r"\s*")
 _LINK_HINT = re.compile(r"https?://|www\.|@|doi|arxiv", re.IGNORECASE)
 _SIGNED = r"[−-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)"
@@ -154,12 +155,16 @@ def say_decimal(number: str) -> str:
     return f"{sign}{whole or '0'} Komma {' '.join(fraction)}"
 
 
-def find_statistics_de(text: str, plain: str) -> list[Candidate]:
-    """The German statistics rules but the comparison signs, most specific first."""
+def find_statistics_de(
+    text: str, plain: str, after_percent: frozenset[int] | None = None
+) -> list[Candidate]:
+    """The German statistics rules but the comparison signs, most specific first;
+    `after_percent`, where given, says which "KI" stands after a percentage (as in
+    statistics.py)."""
     return [
         *_degrees_of_freedom(text, plain),
         *squared(text, plain, _SQUARED_NAMES, _PARTIAL),
-        *_confidence_intervals(text, plain),
+        *_confidence_intervals(text, plain, after_percent),
         *odds_ratios(plain, _ODDS_RATIO_WORDS),
     ]
 
@@ -200,13 +205,13 @@ def _degrees(number: str) -> str:
     return "Freiheitsgrad" if number == "1" else "Freiheitsgraden"
 
 
-def _confidence_intervals(text: str, plain: str) -> list[Candidate]:
+def _confidence_intervals(
+    text: str, plain: str, after_percent: frozenset[int] | None = None
+) -> list[Candidate]:
     found = []
-    for match, intervals in ci_runs_de(plain):
+    for match, intervals in ci_runs_de(plain, after_percent):
         start, end = match.span()
-        if plain[start - 1 : start] == "-" and _AFTER_PERCENT.search(
-            plain, max(0, start - WINDOW), start
-        ):
+        if plain[start - 1 : start] == "-" and _after_a_percentage(plain, start, after_percent):
             start -= 1  # "95 %-KI" reads "95 % Konfidenzintervall"
         words = _CI_WORDS[1] if match["plural"] else _CI_WORDS[0]
         reading = padded(text, start, end, words)
@@ -215,19 +220,24 @@ def _confidence_intervals(text: str, plain: str) -> list[Candidate]:
             # abbreviations step read "Jh.", the units step "1 %" or the "<" read on a second
             # run but not on the first
             reading = reading.lstrip()
+        if _SENTENCE_STOP.match(plain, end):
+            reading = reading.rstrip()  # "50 % KI." is no "Konfidenzintervall ." (#1983)
         found.append(Candidate(start, end, reading, f'"{text[start:end]}" read as "{words}"'))
         found += [_interval(text, interval) for interval in intervals]
     return found
 
 
-def ci_runs_de(plain: str) -> Iterator[tuple[re.Match[str], list[re.Match[str]]]]:
+def ci_runs_de(
+    plain: str, after_percent: frozenset[int] | None = None
+) -> Iterator[tuple[re.Match[str], list[re.Match[str]]]]:
     """Each "KI" or "CI" read as words, with the intervals read after it (as `_ci_runs` in
-    statistics.py, with German number pairs)."""
+    statistics.py, with German number pairs). `after_percent`, where given, says which "KI"
+    stands after a percentage; otherwise the text before it does."""
     removed: Sequence[tuple[int, int]] | None = None  # the links step's, when needed
     starts: list[int] = []
-    for match in _CI.finditer(plain):
+    for match in CI_DE.finditer(plain):
         start, end = match.span()
-        after_percent = bool(_AFTER_PERCENT.search(plain, max(0, start - WINDOW), start))
+        percent = _after_a_percentage(plain, start, after_percent)
         at = end
         if not BEFORE_CI_THING.match(plain, end):
             # "KI unter https://x.org [1; 2]": the links step removes what stands between, so
@@ -237,7 +247,7 @@ def ci_runs_de(plain: str) -> Iterator[tuple[re.Match[str], list[re.Match[str]]]
                 removed = unread_in(Unread.LINKS, plain, "de") if found else ()
                 starts = [removal_start for removal_start, _ in removed]
             at = _past_removals(plain, end, removed, starts)
-        if not after_percent and not BEFORE_CI_THING.match(plain, at):
+        if not percent and not BEFORE_CI_THING.match(plain, at):
             continue
         intervals = []
         interval = _INTERVAL.match(plain, at)
@@ -250,6 +260,12 @@ def ci_runs_de(plain: str) -> Iterator[tuple[re.Match[str], list[re.Match[str]]]
             joined = _JOIN.match(plain, interval.end())
             interval = _INTERVAL.match(plain, joined.end()) if joined else None
         yield match, intervals
+
+
+def _after_a_percentage(plain: str, start: int, after_percent: frozenset[int] | None) -> bool:
+    if after_percent is not None:
+        return start in after_percent
+    return AFTER_PERCENT_DE.search(plain, max(0, start - WINDOW), start) is not None
 
 
 def _past_removals(
