@@ -8742,6 +8742,50 @@ blocks = [{ kind = "paragraph", text = "The effect was n.s. in both groups." }]
 expected = ["The effect was n.s. in both groups."]
 
 [[case]]
+id = "citations-bracket-after-between-before-a-pronoun-or-verb"
+audit = 0
+issue = 2058
+goal = "A bracket after 'between' is an aside only when it stands before the one-word first member of the 'between X and Y' pair ('between [3] ice and water'); a pronoun, a verb or a longer phrase after it leaves it the object, read as before #1306, even when 'and' comes later in the clause (ruling of 7 Dec 2026, #2058). A needed citation is never dropped."
+blocks = [
+    { kind = "paragraph", text = "Between [12] it lies and grows." },
+    { kind = "paragraph", text = "Between [12] lies a gap and a ridge." },
+    { kind = "paragraph", text = "Between [3] liquid water and ice the line is sharp." },
+    { kind = "paragraph", text = "The link between [3] ice and water holds." },
+    { kind = "paragraph", text = "Between [12] and [13] it lies and grows." },
+]
+expected = [
+    "Between reference 12 it lies and grows.",
+    "Between reference 12 lies a gap and a ridge.",
+    "Between reference 3 liquid water and ice the line is sharp.",
+    "The link between ice and water holds.",
+    "Between references 12 and 13 it lies and grows.",
+]
+
+[[case]]
+id = "numbers-a-fraction-before-x-and-a-number-reads-times"
+audit = 0
+issue = 1903
+goal = "An 'x' between a fraction the numbers step reads in words and a number is read 'times' on both runs, as a second run reads it after '17 out of 20' and as '17/20 × 3' and '17 x 3' read (ruling of 5 Dec 2026, #1903): '17/20 x 3' reads '17 out of 20 times 3' (was '17 out of 20 x 3' first, '… times 3' second), and a fraction read with a word for its denominator does too ('1/2 x 3' is '1 half times 3', was '1 half x 3' on both runs). With no number after it the x stays ('17/20 x here'), and so does a fraction glued to it ('17/20x3') or one the step leaves as printed ('24/7 x 3')."
+blocks = [
+    { kind = "paragraph", text = "We saw 17/20 x 3 here." },
+    { kind = "paragraph", text = "We saw 17/20 X 3 and 17/20 x3 here." },
+    { kind = "paragraph", text = "It is 1/2 x 3 here." },
+    { kind = "paragraph", text = "It is 3/4 x 10 mm here." },
+    { kind = "paragraph", text = "We saw 17/20 x 3:1 here." },
+    { kind = "paragraph", text = "We saw 17/20 x here." },
+    { kind = "paragraph", text = "Code 17/20x3 and 24/7 x 3 held." },
+]
+expected = [
+    "We saw 17 out of 20 times 3 here.",
+    "We saw 17 out of 20 times 3 and 17 out of 20 times 3 here.",
+    "It is 1 half times 3 here.",
+    "It is 3 quarters times 10 millimetres here.",
+    "We saw 17 out of 20 times 3 to 1 here.",
+    "We saw 17 out of 20 x here.",
+    "Code 17/20x3 and 24/7 x 3 held.",
+]
+
+[[case]]
 id = "acronyms-a-word-or-number-glued-to-a-definitions-bracket-stays-apart"
 audit = 0
 issue = 1972

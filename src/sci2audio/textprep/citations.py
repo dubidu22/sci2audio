@@ -3066,12 +3066,14 @@ class _Rules:
     def _before_object(self, text: str, word: str, end: int, inner: int | None = None) -> bool:
         """True if a citation that ends at `end` after the preposition `word` of `spans`
         stands before that preposition's own object (#1306): a number or a noun phrase after
-        "between" ("between [3] 5 and 7 K", "between [3] the two layers") or any word that
-        the span's partner follows in its clause ("between [3] ice and water"); after "from"
-        only a number with "to" later ("from [3] 5 to 7 K"), as "From [3] we turn to" needs
-        its citation. A pronoun or a verb after it leaves it the object: "Between [12] it
-        lies". A list of brackets that the partner joins from `inner` on is the object itself:
-        "Between [1] and [3] the values differ"."""
+        "between" ("between [3] 5 and 7 K", "between [3] the two layers") or one word that
+        the span's partner follows at once ("between [3] ice and water"); after "from" only a
+        number with "to" later ("from [3] 5 to 7 K"), as "From [3] we turn to" needs its
+        citation. A pronoun, a verb or a longer phrase after it leaves it the object, the
+        partner later in the clause or not: "Between [12] it lies and grows" (#2058), since a
+        pronoun or verb cannot be told from an adjective without word classes and a needed
+        citation is never dropped. A list of brackets that the partner joins from `inner` on
+        is the object itself: "Between [1] and [3] the values differ"."""
         partner = dict(self.words.spans).get(word)
         if partner is None or not text[end : end + 1].isspace():
             return False
@@ -3083,10 +3085,9 @@ class _Rules:
         if not words or not words[0]:
             return False
         number = _NUMBER_START.match(words[0]) is not None
-        later = partner in words[1:]
         if word not in self.words.pair_words:
-            return number and later
-        return number or words[0] in self.words.determiners or later
+            return number and partner in words[1:]
+        return number or words[0] in self.words.determiners or words[1:2] == [partner]
 
     def _interval_after_span(self, text: str, node: _Bracket, inside: str) -> bool:
         """True if the square bracket `node`, alone, holds two whole numbers, the smaller

@@ -7135,3 +7135,18 @@ expected = [
     "Am zwölften März 2019 1 BvR 209/83.",
     "Am zwölften März 2019 3-10 O 86/12.",
 ]
+
+[[case]]
+id = "de-citations-bracket-after-zwischen-before-a-pronoun-or-verb"
+audit = 0
+issue = 2058
+language = "de"
+goal = "Eine Klammer nach 'zwischen' ist nur dann ein Einschub, wenn sie vor dem einwortigen ersten Glied des Paars 'zwischen X und Y' steht ('zwischen [3] Eis und Wasser'); ein Verb, ein Pronomen oder eine längere Wendung danach lässt sie Objekt, gelesen wie vor #1306, auch wenn 'und' später im Satzteil folgt (Entscheid vom 7. Dez. 2026, #2058). Eine nötige Quelle geht nie verloren."
+blocks = [
+    { kind = "paragraph", text = "Zwischen [12] liegt es und wächst." },
+    { kind = "paragraph", text = "Die Grenze zwischen [3] Eis und Wasser hält." },
+]
+expected = [
+    "Zwischen Quelle 12 liegt es und wächst.",
+    "Die Grenze zwischen Eis und Wasser hält.",
+]
