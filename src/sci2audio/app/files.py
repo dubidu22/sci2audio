@@ -132,8 +132,32 @@ def note_partials(note: Path, partials: Iterable[Path]) -> None:
     """Add `partials` to `note`, keeping the names already there whose file still exists:
     a job that takes no lock notes too, and must not drop what a killed run noted."""
     earlier = [name for name in noted_partials(note) if os.path.lexists(name)]
-    names = list(dict.fromkeys([*earlier, *(str(path) for path in partials)]))
-    write_text_atomically(note, json.dumps(names, ensure_ascii=False) + "\n", overwrite=True)
+    _put_note(note, list(dict.fromkeys([*earlier, *(str(path) for path in partials)])))
+
+
+def _unnote(note: Path, partials: Iterable[Path]) -> None:
+    """Take `partials`, written and renamed or removed, off `note`, with the names whose
+    file is gone; a note left empty goes, so a run that ends leaves no note."""
+    done = {str(path) for path in partials}
+    left = [name for name in noted_partials(note) if name not in done and os.path.lexists(name)]
+    _put_note(note, left)
+
+
+def _put_note(note: Path, names: list[str]) -> None:
+    """Replace `note` with `names`, or remove it when there are none. Not synced to disk,
+    unlike the files it guards: a note lost to a crash of the machine leaves its partial
+    files to the hour rule, and a half-written one reads as empty."""
+    if not names:
+        note.unlink(missing_ok=True)
+        return
+    partial = partial_path(note)
+    try:
+        partial.write_text(json.dumps(names, ensure_ascii=False) + "\n", encoding="utf-8")
+        _replace(partial, note)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            partial.unlink(missing_ok=True)
+        raise
 
 
 def remove_noted_partials(note: Path) -> None:
@@ -163,10 +187,7 @@ def remove_noted_partials(note: Path) -> None:
                 continue
         kept.append(name)
     with contextlib.suppress(OSError):
-        if kept:
-            write_text_atomically(note, json.dumps(kept, ensure_ascii=False) + "\n", overwrite=True)
-        else:
-            note.unlink(missing_ok=True)
+        _put_note(note, kept)
 
 
 def write_text_atomically(target: Path, text: str, *, overwrite: bool) -> None:
@@ -220,6 +241,10 @@ def _write_all(
                 with contextlib.suppress(OSError):
                     target.unlink(missing_ok=True)
         raise
+    finally:
+        if note is not None:
+            with contextlib.suppress(OSError):
+                _unnote(note, partials.values())
 
 
 def _write_partial(partial: Path, content: str | bytes) -> None:
