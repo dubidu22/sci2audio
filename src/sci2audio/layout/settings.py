@@ -144,7 +144,10 @@ class LayoutSettings:
     #                           on with the rows above it this far under them (#1954)
     math_share: float = 0.4  # a display line without a number is a formula if this share of
     #                          its letters is set in a math font or is a math symbol
-    # the fonts that set mathematics (names start so; a subset prefix like "ABCDEF+" is left out)
+    # the fonts that set mathematics (names start so; a subset prefix like "ABCDEF+" is left
+    # out). A font whose family ends in "Math" ("NewCMMath-Regular", "XITSMath-Bold") or whose
+    # style is "Math" ("Asana-Math") sets mathematics too, listed or not (#2032); a font
+    # matching neither is listed by name ("DejaVuMathTeXGyre")
     math_fonts: tuple[str, ...] = (
         "CMMI",
         "CMSY",
@@ -161,6 +164,7 @@ class LayoutSettings:
         "Cambria-Math",
         "LatinModernMath",
         "LibertinusMath",  # Typst and unicode-math papers (regMMD, #1943)
+        "DejaVuMathTeXGyre",  # its family ends in "TeXGyre", not "Math" (#2032)
     )
     # Headings and sections
     heading_lines: int = 3  # a heading has at most this many lines ...
