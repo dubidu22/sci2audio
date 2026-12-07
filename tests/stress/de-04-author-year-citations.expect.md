@@ -12,7 +12,7 @@ An aside author-year bracket goes without a trace; a narrative citation keeps it
 | `Hagedorn (2019) zeigt, dass` | "Hagedorn zeigt, dass" | handled: citations |
 | `Müller et al. (2019) Bildung verstehen` | "Müller et al. Bildung verstehen", no sentence end after "et al." | handled: citations |
 | `Brandt und Okafor (2021) widersprechen` | "Brandt und Okafor widersprechen" | handled: citations |
-| `Lindqvist (2018; 2022) berichtet` | "Lindqvist berichtet" (the bracket stays as printed today) | open: #1413 |
+| `Lindqvist (2018; 2022) berichtet` | "Lindqvist berichtet" | handled: citations |
 | `liefert Heydorn 1974/2004, S. 273, dessen` | "Heydorn 1974/2004, Seite 273": an unbracketed citation stays, its page read in full | handled: citations |
 | `Mündigkeit Hagedorn (1988/2019, 153/150) aufgreift.` | "Mündigkeit Hagedorn aufgreift", or the editions and pages read as such; the bracket stays as printed today | open: #1414 |
 | `zwei Erhebungswellen (Sommer 2019) und (Wintersemester 2019), ergänzt` | kept: a season and a term are no citations (#483) | handled: citations |

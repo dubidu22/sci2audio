@@ -7009,3 +7009,48 @@ expected = [
     "Die KI war breit.",
     "Das 95% Konfidenzintervall war breit.",
 ]
+
+# ---- #1413 die durch ";" verbundenen Jahre einer erzählenden Quelle -------------------------
+
+[[case]]
+id = "de-citations-narrative-years-joined-by-a-semicolon-go"
+audit = 0
+issue = 1413
+language = "de"
+goal = "Mit entfernten Quellen verbindet ';' die Jahre der Klammer einer erzählenden Quelle nach einem Namen wie ',' (TP-04): 'Müller (2019; 2021)', mit Buchstaben '(2019a; 2021)', drei Jahre, zwei Namen; die Namen bleiben. Eine Jahresklammer nicht nach einem Namen, ein Semester '(2019/2020; 2021)' und ein Ausgabenpaar '(1998/2019; 2001)' bleiben wie bisher."
+blocks = [
+    { kind = "paragraph", text = "Müller (2019; 2021) zeigt es." },
+    { kind = "paragraph", text = "Müller (2019a; 2021) zeigt es erneut." },
+    { kind = "paragraph", text = "Müller und Schmidt (2019; 2021; 2023) zeigen es." },
+    { kind = "paragraph", text = "Wie Müller (2019, 2021) und Lindqvist (2018; 2022) berichten, gilt es." },
+    { kind = "paragraph", text = "Die Jahre (2019; 2021) waren gut." },
+    { kind = "paragraph", text = "Müller (2019/2020; 2021) zeigt es." },
+    { kind = "paragraph", text = "Lindqvist (1998/2019; 2001) widerspricht dem." },
+]
+expected = [
+    "Müller zeigt es.",
+    "Müller zeigt es erneut.",
+    "Müller und Schmidt zeigen es.",
+    "Wie Müller und Lindqvist berichten, gilt es.",
+    "Die Jahre (2019; 2021) waren gut.",
+    "Müller (2019/2020; 2021) zeigt es.",
+    "Lindqvist widerspricht dem.",
+]
+
+[[case]]
+id = "de-citations-narrative-years-joined-by-a-semicolon-read"
+audit = 0
+issue = 1413
+language = "de"
+goal = "Mit gelesenen Quellen bleibt jede Jahresklammer wie gedruckt, mit ';' oder ohne (D-812)."
+switched_off = ["citations"]
+blocks = [
+    { kind = "paragraph", text = "Müller (2019; 2021) zeigt es." },
+    { kind = "paragraph", text = "Müller (2019a; 2021) zeigt es erneut." },
+    { kind = "paragraph", text = "Die Jahre (2019; 2021) waren gut." },
+]
+expected = [
+    "Müller (2019; 2021) zeigt es.",
+    "Müller (2019a; 2021) zeigt es erneut.",
+    "Die Jahre (2019; 2021) waren gut.",
+]

@@ -1754,13 +1754,15 @@ def test_page_references_take_linear_time() -> None:
     [
         ("Lindqvist (1998/2019; 2001) disagrees.", "Lindqvist disagrees."),
         ("Lindqvist (2001; 1998/2019) disagrees.", "Lindqvist disagrees."),
-        ("Smith (2019; 2021) shows it.", "Smith (2019; 2021) shows it."),  # as on main
+        ("Smith (2019; 2021) shows it.", "Smith shows it."),  # as "," joins them (#1413)
+        ("Smith (2019a; 2021) shows it.", "Smith shows it."),
+        ("Smith (2019; 2021; 2023) shows it.", "Smith shows it."),
+        ("Smith and Lee (2019; 2021) show it.", "Smith and Lee show it."),
         ("Smith (2019/2020; 2021) shows it.", "Smith (2019/2020; 2021) shows it."),  # a term
+        ("The years (2019; 2021) were good.", "The years (2019; 2021) were good."),  # no name
     ],
 )
-def test_years_joined_by_a_semicolon_after_a_name_go_where_one_is_an_edition_pair(
-    printed: str, said: str
-) -> None:
+def test_years_joined_by_a_semicolon_after_a_name_go(printed: str, said: str) -> None:
     assert read(printed) == said
 
 
