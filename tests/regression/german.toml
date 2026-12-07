@@ -6951,3 +6951,24 @@ expected = [
     "Es gilt hier.",
     "Siehe Quelle 1 beziehungsweise Quelle 2.",
 ]
+
+[[case]]
+id = "de-citations-an-author-year-citation-in-square-brackets"
+audit = 0
+issue = 1307
+goal = "Eine eckige Klammer, deren jeder ';'-Teil eine Autor-Jahr-Quelle ist, wird wie die runde gelesen: als Einschub fällt sie weg, auch nach einem Vergleichszeichen ('3 größer als 2'); als Subjekt bleiben die Namen. Eine Jahreszeit mit Jahr in eckigen Klammern bleibt wie gedruckt und fragt nichts (#1307)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Ein Lesealter 3 > [Müller 2019] 2 kommt vor." },
+    { kind = "paragraph", text = "Das zeigt sich [Müller u. a. 2019]." },
+    { kind = "paragraph", text = "Das zeigt sich [Müller und Schmidt 2019; Lee 2020]." },
+    { kind = "paragraph", text = "[Müller u. a. 2019] zeigen das." },
+    { kind = "paragraph", text = "Die Daten [Sommer, 2019] fehlen." },
+]
+expected = [
+    "Ein Lesealter 3 größer als 2 kommt vor.",
+    "Das zeigt sich.",
+    "Das zeigt sich.",
+    "Müller und andere zeigen das.",
+    "Die Daten [Sommer, 2019] fehlen.",
+]

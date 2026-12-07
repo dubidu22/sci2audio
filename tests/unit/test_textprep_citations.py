@@ -2617,3 +2617,39 @@ def test_a_regional_tag_reads_as_its_language_does_and_a_second_run_the_same(
     assert spoken_text(first.script()) == said
     again = run_steps(rebuilt_from_script(document, first.script()), StepContext(tag), strict=True)
     assert spoken_text(again.script()) == said
+
+
+# ---- author-year citations in square brackets (#1307) -----------------------------------------
+
+# parts each language's parser reads as a citation
+_CITATION_PARTS = {
+    "en": ["Smith, 2019", "Smith et al. 2019", "Smith and Jones 2019", "see Smith 2019, p. 4"],
+    "de": [
+        "Müller, 2019",
+        "Müller u. a. 2018",
+        "Müller und Schmidt 2019",
+        "vgl. Müller 2019, S. 4",
+    ],
+}
+
+
+@given(
+    st.sampled_from(["It holds ", "As shown ", "It holds 3 > ", "This extends ", "", "Such as "]),
+    st.lists(
+        st.sampled_from(range(4)) | st.sampled_from(["Lee & Kim, 2020a", "WHO, 2020"]),
+        min_size=1,
+        max_size=3,
+    ),
+    st.sampled_from([" here.", ", it holds.", " 2 here.", " showed it.", ".", " [12] here."]),
+    st.sampled_from(["en", "de"]),
+)
+def test_a_square_author_year_bracket_reads_as_its_round_twin_on_both_runs(
+    before: str, picked: list[int | str], after: str, language: str
+) -> None:
+    """ACM prints "[Smith et al. 2019]" where APA prints "(Smith et al., 2019)": a square
+    bracket whose every part is a citation reads as the round one does (#1307)."""
+    parts = [_CITATION_PARTS[language][p] if isinstance(p, int) else p for p in picked]
+    inside = "; ".join(parts)
+    square = read_all(f"{before}[{inside}]{after}", language)
+    assert square == read_all(f"{before}({inside}){after}", language)
+    assert read_all(square, language) == square

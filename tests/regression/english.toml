@@ -8587,3 +8587,39 @@ expected = [
     "See references 1 or 3.",
     "See references 1 and 2.",
 ]
+
+[[case]]
+id = "citations-an-author-year-citation-in-square-brackets"
+audit = 0
+issue = 1307
+goal = "A square bracket whose every ';'-part is an author-year citation (ACM's '[Smith et al. 2019]') is read as the round bracket is: an aside goes, after a comparison sign too ('3 greater than 2'); as the subject or a citing verb's object its names stay; beside a numeric bracket it is one run. Unchanged: '[1]' after a sign (D-450), an interval, an editorial bracket, a season's year, and a bracket that is not all citations (#1307)."
+blocks = [
+    { kind = "paragraph", text = "It holds 3 > [Smith, 2019] 2 here." },
+    { kind = "paragraph", text = "As shown [Smith, 2019], it holds." },
+    { kind = "paragraph", text = "Noise grows [Smith et al. 2019]." },
+    { kind = "paragraph", text = "This was shown [Smith and Jones 2019; Lee 2020]." },
+    { kind = "paragraph", text = "[Smith et al. 2019] showed it." },
+    { kind = "paragraph", text = "As shown [Smith 2019, p. 4], it holds." },
+    { kind = "paragraph", text = "This extends [Lee 2018]." },
+    { kind = "paragraph", text = "See [Smith 2019] [12]." },
+    { kind = "paragraph", text = "It holds 3 > [1] 2 here." },
+    { kind = "paragraph", text = "It holds for x ∈ [0, 1] here." },
+    { kind = "paragraph", text = "As shown [sic], it holds." },
+    { kind = "paragraph", text = "Data [Summer 2019] grew." },
+    { kind = "paragraph", text = "Noise [RNNGs; Dyer et al., 2016] grows." },
+]
+expected = [
+    "It holds 3 greater than 2 here.",
+    "As shown, it holds.",
+    "Noise grows.",
+    "This was shown.",
+    "Smith et al. showed it.",
+    "As shown, it holds.",
+    "This extends Lee.",
+    "See Smith, reference 12.",
+    "It holds 3 greater than [1] 2 here.",
+    "It holds for x ∈ [0, 1] here.",
+    "As shown [sic], it holds.",
+    "Data [Summer 2019] grew.",
+    "Noise [RNNGs; Dyer et al., 2016] grows.",
+]
