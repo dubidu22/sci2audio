@@ -17,18 +17,23 @@ and a document's glyphs are drawn the same way and compared (D-789):
    Two drawings are compared as the share of ink that would have to move: each is blurred
    by a cell and scaled to the same total ink, so a twin's slightly other serifs and
    stroke weight cost little, while a mark, a crossbar or a place on the em costs much.
-4. Close calls: where another letter, or the swap of two glyphs' letters, lies about as
-   near as the best (`_margin`: a twin's drawing differs from the original's by about its
-   own distance), the readings that use only letters English and German text uses
-   (`COMMON_LETTERS`) are kept; if more than one is left, they are tried on the font's
-   words and the one that makes clearly more common English and German words (or numbers)
-   wins (`COMMON_WORDS`). A close call left unsettled leaves its glyphs unrecognised.
+4. Close calls: first the font's glyph order (`_in_order`, #1068): where the glyphs
+   recognised without a close call stand where the standard Macintosh order, or a run of
+   digits or letters, puts their letters, a glyph is held to the letter its number has
+   there, if its drawing allows it. Then, where another letter, or the swap of two glyphs'
+   letters, lies about as near as the best (`_margin`: a twin's drawing differs from the
+   original's by about its own distance), the readings that use only letters English and
+   German text uses (`COMMON_LETTERS`) are kept; if more than one is left, they are tried
+   on the font's words and the one that makes clearly more common English and German words
+   (or numbers) wins (`COMMON_WORDS`). A close call left unsettled leaves unrecognised the
+   glyphs its readings give different letters.
 5. Refusal: a font is recognised only when enough of its glyphs' occurrences are
    recognised, closely enough; otherwise None, and the text stays as today (AC-442.6).
 
 Whether the pages then read as text is the caller's check (`legibility`). The thresholds
-were measured on Times New Roman, Arial and Courier New against their twins
-(`scripts/letter_shapes.py measure`); the margins are in docs/unreadable-pdf-text.md.
+were measured on Times New Roman, Arial and Courier New against their twins, and Calibri
+and Cambria later (`scripts/letter_shapes.py measure`); the margins are in
+docs/unreadable-pdf-text.md.
 """
 
 from __future__ import annotations
@@ -67,6 +72,11 @@ FONT_DISTANCE = 0.2  # mean distance of the recognised occurrences, at most
 # as "I"; larger shares only refused more (docs/unreadable-pdf-text.md).
 CLOSE_SHARE = 0.5
 CLOSE_FLOOR = 0.01
+# A rare letter (not in `COMMON_LETTERS`) nearest a glyph has as rivals the letters within
+# this share of its distance too: Carlito Bold's "º" lies nearer Calibri Bold's "“" than
+# Carlito's own "“" does (#1068).
+UNCOMMON_SHARE = 1.0
+ORDER_MIN = 3  # clear glyphs that must stand where an order puts them (#1068)
 _BLUR = 1.0  # cells: the spread of the blur before drawings are compared
 WORD_MARGIN = 2  # the winning reading makes at least this many more common words
 MAX_LETTERS = 6  # letters a close call chooses among; more stays unsettled
@@ -193,7 +203,7 @@ def recognise(usage: Usage, budget: glyphs.Budget | None = None) -> dict[int, st
     empty = [g for g in sorted(usage.counts) if g not in set(inked)]
     widths = {g: w for g in inked if (w := _width(usage, g)) is not None}
     limits = {g: usage.limits[g] for g in inked if g not in widths and g in usage.limits}
-    close = _fitting(widths, len(inked))
+    close = _fitting(widths, limits, len(inked))
     if not close:
         return None
     pictures: dict[int, np.ndarray] = {}
@@ -220,6 +230,7 @@ def recognise(usage: Usage, budget: glyphs.Budget | None = None) -> dict[int, st
         else:
             continue
         table[row, fits] = distances(drawn[glyph], style.shapes[fits])
+    table = _in_order(table, order, style.letters)
     settled = _close_calls(table, _assign(table), order, style.letters, usage.words, budget)
     total = sum(usage.counts[g] for g in order) + unreadable
     recognised = sum(usage.counts[order[row]] for row in settled)
@@ -263,14 +274,18 @@ def _identity(usage: Usage) -> bool:
     return agreeing / compared >= IDENTITY_SHARE and len(kinds) >= IDENTITY_WIDTHS
 
 
-def _fitting(widths: dict[int, float], inked: int) -> list[Style]:
+def _fitting(widths: dict[int, float], limits: dict[int, float], inked: int) -> list[Style]:
     """The reference styles close to the one in which most glyphs find a letter of their
     width, by widths alone; none if that one fits fewer than `FAMILY_SHARE` of the `inked`
-    glyphs."""
+    glyphs. A glyph whose width the PDF shows only as at most (`limits`: an italic letter's
+    ink reaching past its advance) finds one where a letter is no wider, as in step 3
+    (#1068): counted as not fitting, it refused Tinos Italic itself."""
     styles = references()
     wanted = np.fromiter(widths.values(), float, len(widths))
+    bound = np.fromiter(limits.values(), float, len(limits))
     fitting = [
         int((np.abs(wanted[:, None] - style.widths[None, :]) <= WIDTH_TOLERANCE).any(axis=1).sum())
+        + int((style.widths[None, :] <= bound[:, None] + WIDTH_TOLERANCE).any(axis=1).sum())
         for style in styles
     ]
     best = max(fitting, default=0)
@@ -294,6 +309,116 @@ def _nearest(
         return float(np.mean(found)) if found else 1.0
 
     return min(close, key=nearness)
+
+
+# The standard Macintosh order of TrueType fonts ('post' format 1), glyph 3 (the space) to
+# glyph 171 ("…"): Times New Roman, Arial, Courier New, Verdana and Tahoma keep it that far
+# and leave it at 172, where it puts the no-break space; many fonts keep it only for
+# printable ASCII, to glyph 97 (checked on the fonts of macOS and Microsoft Office,
+# 7 Dec 2026, #1068).
+MAC_FIRST = 3
+MAC_ORDER = (
+    " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz"
+    "{|}~\xc4\xc5\xc7\xc9\xd1\xd6\xdc\xe1\xe0\xe2\xe4\xe3\xe5\xe7\xe9\xe8\xea\xeb\xed\xec\xee\xef"
+    "\xf1\xf3\xf2\xf4\xf6\xf5\xfa\xf9\xfb\xfc\u2020\xb0\xa2\xa3\xa7\u2022\xb6\xdf\xae\xa9\u2122"
+    "\xb4\xa8\u2260\xc6\xd8\u221e\xb1\u2264\u2265\xa5\xb5\u2202\u2211\u220f\u03c0\u222b\xaa\xba"
+    "\u2126\xe6\xf8\xbf\xa1\xac\u221a\u0192\u2248\u2206\xab\xbb\u2026"
+)
+ORDER_RUNS = ("0123456789", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def _rivals(table: np.ndarray, row: int, column: int, common: np.ndarray) -> list[int]:
+    """The glyph's letter `column` and the letters about as near it (`_margin`): where its
+    letter is a common one, the common ones only (another could not win); where it is not,
+    the common letters within twice its distance too (`UNCOMMON_SHARE`), so that a rare
+    letter (an "º") wins over a common one (a "“") only by a wide margin (#1068)."""
+    own = table[row, column]
+    near = table[row] < own + _margin(own)
+    if common[column]:
+        near &= common
+    else:
+        near |= (table[row] < own + UNCOMMON_SHARE * own) & common
+    near &= table[row] <= GLYPH_DISTANCE
+    near[column] = True
+    return np.flatnonzero(near).tolist()
+
+
+def _in_order(table: np.ndarray, order: list[int], letters: str) -> np.ndarray:
+    """The table with each glyph whose place in the font's glyph order names its letter
+    held to that letter, and that letter taken from every other glyph (#1068). The place
+    names a letter only where the glyphs recognised without a close call show the order
+    (`_placed`), and it is used only where that letter lies within `GLYPH_DISTANCE` and is
+    among the glyph's close call (`_rivals` of its nearest letter), or where the order puts
+    that nearest letter on another glyph of the font: the order settles close calls and
+    glyphs drawn alike, it never overrides a drawing."""
+    common = np.array([c in COMMON_LETTERS for c in letters])
+    chosen = _assign(table)
+    rivals = {row: _rivals(table, row, column, common) for row, column in chosen.items()}
+    contested = Counter(column for found in rivals.values() for column in found)
+    clear = {  # recognised without a close call: no rival, and no other glyph's rival
+        order[row]: letters[column]
+        for row, column in chosen.items()
+        if len(rivals[row]) == 1 and contested[column] == 1
+    }
+    placed = _placed(clear)
+    elsewhere = {placed[glyph]: glyph for glyph in order if glyph in placed}
+    held = {}
+    for row, glyph in enumerate(order):
+        column = letters.find(placed[glyph]) if glyph in placed else -1
+        nearest = int(table[row].argmin())
+        if column < 0 or table[row, column] > GLYPH_DISTANCE:
+            continue
+        given = elsewhere.get(letters[nearest], glyph) != glyph
+        if given or column in _rivals(table, row, nearest, common):
+            held[row] = column
+    found = table.copy()
+    for row, column in held.items():
+        found[:, column] = np.inf
+        found[row, :] = np.inf
+    for row, column in held.items():
+        found[row, column] = table[row, column]
+    return found
+
+
+def _placed(clear: dict[int, str]) -> dict[int, str]:
+    """The letter each glyph number stands for in the orders the `clear` glyphs (glyph:
+    letter) show: the standard Macintosh order of TrueType fonts (`MAC_ORDER`), and runs in
+    which a font numbers "0" to "9", "A" to "Z" or "a" to "z" one after the other
+    (`ORDER_RUNS`), whatever their first number. An order is shown when at least
+    `ORDER_MIN` clear glyphs stand where it puts their letters and none stands elsewhere;
+    the Macintosh order past printable ASCII only while no clear glyph there disagrees
+    either. A glyph two shown orders name differently gets no letter, and so does a letter
+    they put on two glyphs."""
+    found: dict[int, str] = {}
+    clash: set[int] = set()
+
+    def add(guess: dict[int, str]) -> None:
+        for glyph, letter in guess.items():
+            if found.setdefault(glyph, letter) != letter:
+                clash.add(glyph)
+
+    mac = {letter: MAC_FIRST + k for k, letter in enumerate(MAC_ORDER)}
+    ascii_end, end = mac["\u00c4"], MAC_FIRST + len(MAC_ORDER)
+    agree = disagree = later = 0
+    for glyph, letter in clear.items():
+        place = mac.get(letter)
+        if place == glyph:
+            agree += glyph < ascii_end
+        elif MAC_FIRST <= glyph < ascii_end or (place is not None and place < ascii_end):
+            disagree += 1
+        elif MAC_FIRST <= glyph < end or place is not None:
+            later += 1
+    if agree >= ORDER_MIN and not disagree:
+        last = ascii_end if later else end
+        add({MAC_FIRST + k: c for k, c in enumerate(MAC_ORDER) if MAC_FIRST + k < last})
+    for run in ORDER_RUNS:
+        starts = Counter(glyph - run.index(c) for glyph, c in clear.items() if c in run)
+        if len(starts) == 1 and sum(starts.values()) >= ORDER_MIN:
+            (first,) = starts
+            add({first + k: c for k, c in enumerate(run)})
+    kept = {glyph: letter for glyph, letter in found.items() if glyph not in clash}
+    twice = Counter(kept.values())
+    return {glyph: letter for glyph, letter in kept.items() if twice[letter] == 1}
 
 
 def _assign(table: np.ndarray) -> dict[int, int]:
@@ -321,9 +446,11 @@ def _close_calls(
     """The assignment with its close calls settled, glyph by glyph, the most used first:
     for each glyph whose letter has rivals (`_readings`), the readings that use the most
     common letters are kept, and of those the one the words prefer wins (`_by_words`). The
-    glyphs of a close call left unsettled are left out, and so are those of every close
-    call once the `budget`'s steps are spent: each reading tried and each letter looked up
-    in a word costs one."""
+    glyphs a close call leaves unsettled are left out: where the words prefer no reading,
+    those whose letter the readings left differ in (a glyph with the same letter in each
+    keeps it); where there are too many letters to try, all of them; and so are those of
+    every close call once the `budget`'s steps are spent: each reading tried and each
+    letter looked up in a word costs one."""
     by_glyph: dict[int, list[tuple[int, ...]]] = {}
     for word, _ in words.most_common():
         for glyph in set(word):
@@ -344,7 +471,10 @@ def _close_calls(
             checked = {w for r in involved for w in by_glyph.get(order[r], ())}
             tried = {w: words[w] for w in checked}
             found = _by_words(readings, settled, order, letters, tried, budget)
-            readings = None if found is None else [found]
+            if found is None:  # unsettled: only the glyphs the readings disagree on (#1068)
+                found = {r: c for r, c in readings[0].items() if all(x[r] == c for x in readings)}
+                unsure.update(r for r in involved if r not in found)
+            readings = [found]
         if readings is None:
             unsure.update(involved)
             continue
@@ -369,12 +499,7 @@ def _readings(
     each within `GLYPH_DISTANCE`, its sum within `_margin` of the best. Just the present
     reading where there is no rival; None where there are more than `MAX_LETTERS` letters
     to try, or the budget has not the steps to try them."""
-    own = table[row, settled[row]]
-    near = (table[row] < own + _margin(own)) & (table[row] <= GLYPH_DISTANCE)
-    if common[settled[row]]:
-        near &= common
-    near[settled[row]] = True
-    rivals = np.flatnonzero(near).tolist()
+    rivals = _rivals(table, row, settled[row], common)
     if len(rivals) == 1:
         return [row], [{row: settled[row]}]
     involved = sorted({row} | {owner[c] for c in rivals if c in owner})
@@ -387,7 +512,8 @@ def _readings(
         if max(costs) <= GLYPH_DISTANCE:
             found.append((float(sum(costs)), dict(zip(involved, pick, strict=True))))
     best = min(cost for cost, _ in found)  # the present reading is always among them
-    return involved, [reading for cost, reading in found if cost < best + _margin(best)]
+    margin = _margin(best) if common[settled[row]] else max(_margin(best), UNCOMMON_SHARE * best)
+    return involved, [reading for cost, reading in found if cost < best + margin]
 
 
 def _margin(distance: float) -> float:
