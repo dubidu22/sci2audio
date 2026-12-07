@@ -427,7 +427,10 @@ WORDS: dict[str, CitationWords] = {
 _NUMBER = CITATION_NUMBER
 _ITEM = CITATION_ITEM
 _NUMERIC = re.compile(rf"\s*{_ITEM}(?:\s*[,;]\s*{_ITEM})*\s*\Z")
-_ITEMS = re.compile(rf"({_NUMBER})(?:\s*[-–—]\s*({_NUMBER}))?")
+# an item a reading names: a number, a range, or a chain of ranges that a dash range of
+# brackets makes ("[1]–[3]–[5]" holds "1–3–5", #1280)
+_ITEMS = re.compile(rf"{_NUMBER}(?:\s*[-–—]\s*{_NUMBER})*")
+_ITEM_DASH = re.compile(r"\s*[-–—]\s*")
 # alphanumeric keys (alpha style "[Knu84]", "[GKL+19]"; LNI "[MH17]", "[Fa14]"; #254, D-646): a
 # capital, one to three more letters, maybe "+", two digits, maybe a letter. Two letters at
 # least, so "[C60]" and "[CO2]" are never keys; no ranges and no mix with numbers
@@ -454,7 +457,6 @@ _NUMBER_GLUED_AFTER = re.compile(r"[.,]?\d")  # a number glued to a bracket's en
 # between "[1]" and "[3]" of a range; PDF text often carries a figure dash, a minus sign or a
 # Unicode hyphen there, which the units and numbers steps read as dashes too (#1254)
 _RANGE_GAP = re.compile(r"\s*[\u2010-\u2014\u2212-]\s*")
-_ONE_NUMBER = re.compile(r"\s*\d+\s*")
 _BARE_GAP = re.compile(r"\s*")
 # the words after a citation up to its clause's end, a decimal point kept (#1306)
 _CLAUSE = re.compile(r"(?:[^,;:!?()\[\]{}.\n]|\.(?=\d))*")
@@ -2153,8 +2155,12 @@ class _Rules:
             return None
         if glued in (")", "]"):
             return None
-        glued_number = _NUMBER_GLUED_AFTER.match(text, node.close + 1) is not None
-        if glued_number and not self._said_as_a_word(text, node.close + 1):
+        # a list is glued to a number after its last bracket: "[1]–[3]2" goes or stays whole,
+        # as "[2]2" does (#1280)
+        tail = self._lists[node.open][-1] if node.open in self._lists else node
+        glued_number = _NUMBER_GLUED_AFTER.match(text, tail.close + 1) is not None
+        if glued_number and not self._said_as_a_word(text, tail.close + 1):
+            self._list(node)  # its later brackets stay with it
             return None  # "[1; 3],1": read "3,1" would be a decimal on a second run
         if self._decimal_interval(inside):
             return None  # "[1,2; 3,4]": two German decimals, an interval, not sources
@@ -2182,7 +2188,9 @@ class _Rules:
             # read, it would glue to the word ("und Quelle 2ein Kelvin"): it goes even where
             # the sentence needs it, as the glued word starts what a second run reads (#1232)
             what = "citation key" if keys else "numeric citation"
-            return [self._removed(text, node.open, node.close + 1, what)]
+            if self._list(node) is not None:
+                what = "list of citation keys" if keys else "list of numeric citations"
+            return [self._removed(text, node.open, tail.close + 1, what)]
         # a list of brackets is one citation, decided here at its first: "[1], [2] and [3]"
         listed = self._list(node)
         end = node.close + 1
@@ -2444,10 +2452,11 @@ class _Rules:
         ranges, or listed keys; no page, no German decimal interval) set off only by "," and
         "and": "[1], [2] and [3]", "[1, 2], [3]", "[MH17], [Fa14] and [Ka20]", and "[1] and [2],
         [3]" too (read "references 1 and 2, here" bracket by bracket before); numbers also by
-        "or", alone or mixed with "and" (#622, #1255). Two brackets of one number joined by a
-        dash are one item, a range, as "[1–3]" is: alone ("[1]–[3]", #623) or in a longer run
-        ("[1]–[3], [5]", #1239).
-        A later bracket that a number is glued after ends the run before it. Whether the
+        "or", alone or mixed with "and" (#622, #1255). Numeric brackets joined by dashes are
+        one item, a range, as "[1–3]" is: alone ("[1]–[3]", #623) or in a longer run ("[1]–[3],
+        [5]", #1239), holding lists or chained ("[1, 2]–[3]", "[1]–[3]–[5]", #1280).
+        A later bracket that a number is glued after ends a run of single brackets before it;
+        a range, or a run that holds one, takes it as its last (#1280). Whether the
         brackets are citations at all (no interval, no label's number) is decided at the first
         one in `_numeric`, as for one bracket: with only "," and "and" between them, a later
         bracket is an interval only after an interval ("CIs [1, 3], [2, 4]"). Where the first
@@ -2503,7 +2512,9 @@ class _Rules:
         last = self._item_end(text, squares, first, kind)
         items = [squares[first : last + 1]]
         joins: list[str | None] = []
-        while kind is not None and last + 1 < len(squares):
+        # nothing is joined on after a bracket a number is glued to
+        glued = _NUMBER_GLUED_AFTER.match(text, squares[last].close + 1) is not None
+        while kind is not None and not glued and last + 1 < len(squares):
             ahead = squares[last + 1]
             gap = self.list_gap.fullmatch(text, squares[last].close + 1, ahead.open)
             join = "and" if gap is not None and gap["join"] is not None else None
@@ -2516,14 +2527,16 @@ class _Rules:
                 # (#1306)
                 gap = _BARE_GAP.fullmatch(text, squares[last].close + 1, ahead.open)
                 join = None
-            if (
-                gap is None
-                or self._item_kind(text, ahead, pages) != kind
-                or _NUMBER_GLUED_AFTER.match(text, ahead.close + 1)
-            ):
+            if gap is None or self._item_kind(text, ahead, pages) != kind:
+                break
+            end = self._item_end(text, squares, last + 1, kind)
+            glued = _NUMBER_GLUED_AFTER.match(text, squares[end].close + 1) is not None
+            if glued and end == last + 1 and all(len(item) == 1 for item in items):
+                # a bracket a number is glued after ends a run of single brackets before it,
+                # so "Between [1] and [3]2" keeps reading its first (#1298); a run with a
+                # dash range takes it and stays as printed whole, as "[2]2" does (#1280)
                 break
             self._following[squares[last].open] = ahead
-            end = self._item_end(text, squares, last + 1, kind)
             items.append(squares[last + 1 : end + 1])
             joins.append(join)
             last = end
@@ -2555,22 +2568,27 @@ class _Rules:
             groups.append(self._run_inside(text, between, [None] * (len(between) - 1)))
         return tuple(groups)
 
-    @staticmethod
-    def _item_end(text: str, squares: list[_Bracket], at: int, kind: str | None) -> int:
-        """Where the item of a run that starts at `squares[at]` ends: at the next bracket for
-        a range of two brackets of one number joined by a dash ("[1]–[3]", read as "[1–3]",
-        #623, #1239), else at its own."""
-        if kind != "numbers" or at + 1 >= len(squares):
+    def _item_end(self, text: str, squares: list[_Bracket], at: int, kind: str | None) -> int:
+        """Where the item of a run that starts at `squares[at]` ends: at the last bracket of
+        a range of numeric brackets joined by dashes, read as one bracket with the dash
+        between the inner ends ("[1]–[3]" as "[1–3]", #623, #1239; "[1, 2]–[3]" as "[1,
+        2–3]", "[1]–[3]–[5]" in printed order, #1280), else at its own. A page or a German
+        decimal interval is no end of a range."""
+        if kind != "numbers":
             return at
-        node, ahead = squares[at], squares[at + 1]
-        if (
-            _RANGE_GAP.fullmatch(text, node.close + 1, ahead.open)
-            and _ONE_NUMBER.fullmatch(text, node.open + 1, node.close)
-            and _ONE_NUMBER.fullmatch(text, ahead.open + 1, ahead.close)
-            and not _NUMBER_GLUED_AFTER.match(text, ahead.close + 1)
+        while (
+            at + 1 < len(squares)
+            and _RANGE_GAP.fullmatch(text, squares[at].close + 1, squares[at + 1].open)
+            and all(self._plain_numbers(text, node) for node in squares[at : at + 2])
         ):
-            return at + 1
+            at += 1
         return at
+
+    def _plain_numbers(self, text: str, node: _Bracket) -> bool:
+        """True for a square bracket of citation numbers alone: no page, no key, no German
+        decimal interval."""
+        inside = text[node.open + 1 : node.close]
+        return _NUMERIC.match(inside) is not None and not self._decimal_interval(inside)
 
     def _run_inside(self, text: str, items: list[list[_Bracket]], joins: list[str | None]) -> str:
         """What a run of brackets holds, as `_spoken` reads it: "1, 2, 3" for a run joined by
@@ -2776,12 +2794,9 @@ class _Rules:
         items = list(keys or ())
         single = True
         for match in () if keys else _ITEMS.finditer(inside):
-            first, last = match.group(1), match.group(2)
-            if last:
-                items.append(f"{first} {self.wording.range_to} {last}")
-                single = False
-            else:
-                items.append(first)
+            ends = _ITEM_DASH.split(match.group())
+            items.append(f" {self.wording.range_to} ".join(ends))
+            single = single and len(ends) == 1
         if len(items) > 1:
             single = False
         noun = self.wording.reference if single else self.wording.references

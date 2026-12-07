@@ -8904,6 +8904,44 @@ expected = [
 ]
 
 [[case]]
+id = "citations-a-dash-range-of-brackets-that-hold-lists-or-a-chain"
+audit = 0
+issue = 1280
+goal = "A dash range of numeric citation brackets that hold lists ('[1, 2]–[3]') or that chain ('[1]–[3]–[5]') is one citation, read or removed whole, with no dash or comma left behind: read, it reads as one bracket holding the printed items with the dash between the inner ends ('[1, 2]–[3]' as '[1, 2–3]'), a chain in printed order ('references 1 to 3 to 5'); a range, or a run that holds one, whose last bracket a number is glued to stays as printed whole, as '[2]2' does (#1280, #623)."
+blocks = [
+    { kind = "paragraph", text = "As shown in [1, 2]–[3]." },
+    { kind = "paragraph", text = "As shown in [1]–[3, 4]." },
+    { kind = "paragraph", text = "As shown in [1, 2]–[3, 4]." },
+    { kind = "paragraph", text = "As shown in [1]–[3]–[5]." },
+    { kind = "paragraph", text = "As shown in [1]–[3]–[5], [7]." },
+    { kind = "paragraph", text = "It holds [1, 2]–[3] here." },
+    { kind = "paragraph", text = "It holds [1]–[3, 4] here." },
+    { kind = "paragraph", text = "It holds [1]–[3]–[5] here." },
+    { kind = "paragraph", text = "It holds [1]–[3]2 here." },
+    { kind = "paragraph", text = "It holds [1]–[3], [5]2 here." },
+    { kind = "paragraph", text = "It holds [1], [3]–[5]2 here." },
+    { kind = "paragraph", text = "As shown in [1]–[3]–[5]2." },
+    { kind = "paragraph", text = "Between [1] and [3]2 it lies." },
+    { kind = "heading", text = "As shown in [1]–[3]–[5]" },
+]
+expected = [
+    "As shown in references 1 and 2 to 3.",
+    "As shown in references 1 to 3 and 4.",
+    "As shown in references 1, 2 to 3 and 4.",
+    "As shown in references 1 to 3 to 5.",
+    "As shown in references 1 to 3 to 5 and 7.",
+    "It holds here.",
+    "It holds here.",
+    "It holds here.",
+    "It holds [1]–[3]2 here.",
+    "It holds [1]–[3], [5]2 here.",
+    "It holds [1], [3]–[5]2 here.",
+    "As shown in [1]–[3]–[5]2.",
+    "Between reference 1 and [3]2 it lies.",
+    "As shown in references 1 to 3 to 5",
+]
+
+[[case]]
 id = "citation-run-before-or-and-a-citation-that-cannot-join-it"
 audit = 0
 issue = 1900
