@@ -7150,3 +7150,26 @@ expected = [
     "Zwischen Quelle 12 liegt es und wächst.",
     "Die Grenze zwischen Eis und Wasser hält.",
 ]
+
+[[case]]
+id = "de-base-of-a-worded-power-is-no-year"
+audit = 0
+issue = 2004
+language = "de"
+goal = "Eine Zahl von 1100 bis 1999 vor 'hoch', optional 'minus' oder 'plus', und einer Zahl ist die Basis einer Potenz und bleibt wie gedruckt: '1234⁻⁴' ist '1234 hoch minus 4', auch auf einem zweiten Lauf, der 'hoch' nach der Zahl sieht; gedrucktes '1234 hoch 2' ebenso. Das Adjektiv 'hoch' ohne Zahl danach lässt sie ein Jahr (Entscheid vom 7. Dez. 2026, #2004; D-577)."
+blocks = [
+    { kind = "paragraph", text = "1234⁻⁴" },
+    { kind = "paragraph", text = "1999⁻⁴" },
+    { kind = "paragraph", text = "1500⁻²" },
+    { kind = "paragraph", text = "Es gab 1234⁻⁴ und mehr." },
+    { kind = "paragraph", text = "1234 hoch 2" },
+    { kind = "paragraph", text = "Die Quote war 1987 hoch." },
+]
+expected = [
+    "1234 hoch minus 4",
+    "1999 hoch minus 4",
+    "1500 hoch minus 2",
+    "Es gab 1234 hoch minus 4 und mehr.",
+    "1234 hoch 2",
+    "Die Quote war 19 hundert 87 hoch.",
+]
