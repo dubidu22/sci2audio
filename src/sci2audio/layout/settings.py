@@ -130,6 +130,10 @@ class LayoutSettings:
     mark_height: float = 2.0  # em: a graphic no caption names at most this tall is a mark
     #                            (an icon), not a figure
     plot_size: float = 4.0  # em: small markers spread at least this far both ways are a plot
+    axis_reach: float = 2.0  # em: a plot's axes are drawn this close to it (R draws them 4 %
+    #                          of the data's range out, #1941)
+    plot_margin: float = 5.0  # em: a plot's own text lies this close around it and its axes
+    #                           (R sets an axis title three lines out, in 4 to 5 em, #1941)
 
     # Display formulas (placeholders)
     formula_indent: float = 2.0  # em: a display line starts this far in from its column's
