@@ -24,7 +24,13 @@ from sci2audio.textprep import (
     spoken_text,
 )
 from sci2audio.textprep.abbreviations import _Removals
-from sci2audio.textprep.numbers_de import _abbreviated_nouns, _sign_words, ordinal, year_words
+from sci2audio.textprep.numbers_de import (
+    _abbreviated_nouns,
+    _file_numbers,
+    _sign_words,
+    ordinal,
+    year_words,
+)
 from sci2audio.textprep.readings import words_of
 from sci2audio.textprep.statistics_de import say_decimal
 
@@ -787,6 +793,23 @@ def test_the_link_look_ahead_looks_at_one_removal_per_abbreviation(unit: str) ->
     for end in ends:
         removals.past(end)
     assert counted.looked_at <= len(ends)
+
+
+@pytest.mark.parametrize(
+    ("printed", "numbers"),
+    [
+        # #1128: the chamber of a file number never starts inside a longer number joined by
+        # a hyphen, so the end of an ISO date and a capitalised word make none
+        ("am 2019-03-12 Die 1/12", []),
+        ("am 2019-03-12 W 17/12", []),
+        ("am 2019-03-12 VI ZR 8/14", ["VI ZR 8/14"]),
+        ("am 2019-03-12 1 BvR 209/83", ["1 BvR 209/83"]),
+        ("am 2019-03-12 3-10 O 86/12", ["3-10 O 86/12"]),
+        ("Az. 3-10 O 86/12", ["3-10 O 86/12"]),
+    ],
+)
+def test_the_file_numbers_of_a_text(printed: str, numbers: list[str]) -> None:
+    assert [printed[start:end] for start, end in _file_numbers(printed)] == numbers
 
 
 def test_the_units_step_skips_many_file_numbers_in_linear_time() -> None:
