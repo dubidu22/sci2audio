@@ -64,6 +64,7 @@ from sci2audio.layout.geometry import (
     holds,
     letter_size,
     minor,
+    reference_label,
     same_row,
     separators,
     union,
@@ -358,16 +359,17 @@ def split_cells(
 
 
 def _dash_led(group: list[Element], cuts: list[int]) -> bool:
-    """True if the printed line is a list dash or bullet, white, and its item's words as one
-    cell that opens with a letter, a quote, a bracket or a digit (#856, #985); a dash before
-    more than one cell is a table's. A dash before a bare number ("- 3 ms") is led too, but
-    is a list's only among lines that mostly open with words (`_dash_items`, #1005)."""
+    """True if the printed line is a list dash or bullet, or a reference list's label (#1949),
+    white, and its item's words as one cell that opens with a letter, a quote, a bracket or
+    a digit (#856, #985); a dash before more than one cell is a table's. A dash before a
+    bare number ("- 3 ms") is led too, but is a list's only among lines that mostly open
+    with words (`_dash_items`, #1005)."""
     mark = group[0].line
     words = _words(group)
     return (
         cuts == [1]
         and mark is not None
-        and mark.text.strip() in _ITEM_MARKS
+        and (mark.text.strip() in _ITEM_MARKS or reference_label(mark))
         and (words[:1].isalpha() or words[:1] in _ITEM_OPENS)
     )
 
