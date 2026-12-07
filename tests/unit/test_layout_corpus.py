@@ -39,16 +39,9 @@ IDS = [paper.stem for paper in PAPERS]
 MAX_GAPS = 2  # times a sentence may be interrupted: a float, a footnote, a page's top
 MAX_SKIPPED_LINES = 10  # lines in one gap (2 at most in the corpus since #34)
 # Sentences not yet inside one block, each with the Issue that brings it there. The IEEE
-# sample's are read since #1764 (its maths letters, outside the Basic Multilingual Plane).
-NOT_YET_ONE_BLOCK: dict[tuple[str, int, str], int] = {
-    (
-        "computo2025-alquier-regmmd",
-        9,
-        'For instance, estim <- mmd_est(x,model="Gaussian") is equivalent to estim <- '
-        'mmd_est(x,model="Gaussian",method="GD") and we can enforce the use of SGD with '
-        'estim <- mmd_est(x,model="Gaussian",method="SGD").',
-    ): 1963,
-}
+# sample's are read since #1764 (its maths letters, outside the Basic Multilingual Plane);
+# regMMD's page 9, with lines holding more R than words, since #1963.
+NOT_YET_ONE_BLOCK: dict[tuple[str, int, str], int] = {}
 # Sentences not yet read in order, each with the Issue that brings it there. Empty since #1764.
 NOT_YET_IN_ORDER: dict[tuple[str, int, str], int] = {}
 MIN_START = 8  # letters a sentence's start must have at a line's end to be found there
