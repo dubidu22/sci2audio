@@ -580,7 +580,13 @@ ROMAN = r"[IVX]{1,6}"
 # typographer meant by it; `numbers_de.dash_run_read` decides in code which dash is a range
 # and which lone letter after it is a word (#1231)
 RUN_SEP = r"\s*[/\u2010-\u2015\u2212-]\s*"
-ROMAN_PART = re.compile(r"(?P<numeral>" + ROMAN + r")|(?P<sep>" + RUN_SEP + r")")
+# a full stop between a numeral and a dash, as "Chapters I. — II." prints a range: it goes
+# with the numeral's reading, so the run reads as "Chapters I — II" does (#1300); only the
+# English run admits it, German leaves "Kapitel I. — II." as printed whole (#996)
+STOP_DASH = r"\.(?=\s*[\u2010-\u2015\u2212-])"
+ROMAN_PART = re.compile(
+    r"(?P<numeral>" + ROMAN + r")(?:" + STOP_DASH + r")?|(?P<sep>" + RUN_SEP + r")"
+)
 _VALID_ROMAN = re.compile(r"\A(?P<tens>X{0,3})(?P<units>IX|IV|V?I{0,3})\Z")
 _UNITS = {"": 0, "I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9}
 
@@ -602,6 +608,8 @@ def roman_candidates(
     found = []
     for part in parts:
         start, end = offset + part.start(), offset + part.end()
+        if part is parts[-1]:
+            end = offset + part.end("numeral")  # "Chapter II. — I argue": its stop stays
         if part["numeral"]:
             value = str(roman_value(part["numeral"]))
             reason = f'Roman numeral "{part["numeral"]}" after "{keyword}" read as "{value}"'

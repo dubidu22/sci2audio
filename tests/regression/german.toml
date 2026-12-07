@@ -4274,6 +4274,35 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-lone-letter-glued-into-a-word-after-a-list-word-is-no-roman-numeral"
+audit = 0
+issue = 1300
+goal = "A lone I, V or X glued into a word by a hyphen and a letter ('X-Strahlen') is a word after 'und', 'oder' or a comma in a Roman run, as it is after a Gedankenstrich (#1231): the run ends before the list word, the numerals before it are read and the word stays as printed (#1300; before, 'Phase 1 und 10-Strahlen'). A letter not glued into a word stays a numeral of the list ('Kapitel I und X folgen'). Lowercase numerals and L, C, D, M stay unread: they collide with variables and units. 'Kapitel I. — II.' stays as printed whole (#996)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Phase I und X-Strahlen wurden genutzt." },
+    { kind = "paragraph", text = "Phase 1 und X-Strahlen wurden genutzt." },
+    { kind = "paragraph", text = "Zu Phase I und X-Strahlen-Aufnahmen kam es." },
+    { kind = "paragraph", text = "In Phase I oder X-Strahlen ist es dünn." },
+    { kind = "paragraph", text = "Phase I, X-Strahlen und Scans wurden genutzt." },
+    { kind = "paragraph", text = "Kapitel I und X folgen." },
+    { kind = "paragraph", text = "Phase I und II folgen." },
+    { kind = "paragraph", text = "Kapitel ii und iii folgen." },
+    { kind = "paragraph", text = "Typ C und Typ D unterscheiden sich." },
+]
+expected = [
+    "Phase 1 und X-Strahlen wurden genutzt.",
+    "Phase 1 und X-Strahlen wurden genutzt.",
+    "Zu Phase 1 und X-Strahlen-Aufnahmen kam es.",
+    "In Phase 1 oder X-Strahlen ist es dünn.",
+    "Phase 1, X-Strahlen und Scans wurden genutzt.",
+    "Kapitel 1 und 10 folgen.",
+    "Phase 1 und 2 folgen.",
+    "Kapitel ii und iii folgen.",
+    "Typ C und Typ D unterscheiden sich.",
+]
+
+[[case]]
 id = "de-a-sign-before-nx"
 audit = 0
 issue = 988

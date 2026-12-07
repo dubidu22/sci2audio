@@ -156,7 +156,7 @@ def test_the_bundled_ffmpeg_reads_every_cover_the_app_converts() -> None:
 
 
 def test_the_mac_app_asks_for_the_macos_its_libraries_were_built_for() -> None:
-    """torch and onnxruntime publish macosx_14_0_arm64 wheels only (minos 14.0)."""
+    """torch publishes macosx_14_0_arm64 wheels only (minos 14.0)."""
     spec = (PACKAGING / "sci2audio.spec").read_text(encoding="utf-8")
     assert '"LSMinimumSystemVersion": "14.0"' in spec
     for doc in ("CHANGELOG.md", "docs/installing.md"):

@@ -2120,6 +2120,10 @@ _LETTER_USED = re.compile(
     r"-[^\W\d_]|\^|['\u2019]s\b"
     r"|\s*[=\u2248\u2260\u2264\u2265<>+\u2212\u00b1\u00d7\u2208\u2209\u2192\u21a6\u221d]"
 )
+# a lone letter glued into a word after a list word or a comma ("Phase I and X-rays", "Phase
+# I und X-Strahlen"): no list word joins a range, so a hyphenated word there is never a
+# numeral's compound as "Typ I–V-Kollagen" is (#1300)
+_GLUED_INTO_A_WORD = re.compile(r"-[^\W\d_]")
 # a lone letter after a parenthetical dash as the subject of a copula or of a verb that
 # defines a letter ("X ist hier klein", "V steht für", "X marks it", "V denotes"); a range
 # may be followed by any other verb ("Kapitel I — V behandeln", "Chapter I — V covers the
@@ -2139,9 +2143,10 @@ def dash_run_read(parts: Sequence[re.Match[str]], text: str, end: int, language:
     """How many of a Roman run's `parts` (its numerals and the dashes and slashes between
     them, as `ROMAN_PART` finds them; `end` is where the run ends in `text`) are read: all
     of them for a range or a list, two fewer where the run's last numeral is a lone I, V or X
-    after a dash and a word there, none where a dash joins a pair that falls or stays level,
-    which is no range and stays as printed whole ("Kapitel III — II"; "3 — 2" would be a
-    digit range on a second run) (#1231).
+    after a dash and a word there, one fewer where it is a lone I, V or X after a list word or
+    a comma and glued into a word by a hyphen ("Phase I and X-rays", #1300), none where a
+    dash joins a pair that falls or stays level, which is no range and stays as printed
+    whole ("Kapitel III — II"; "3 — 2" would be a digit range on a second run) (#1231).
 
     Every dash, spaced or not, joins a rising range alike ("Chapters I—V", "Kapitel I – V",
     "I-V", "I―V"): the extracted text keeps the glyph a PDF had, not what the typographer
@@ -2158,6 +2163,13 @@ def dash_run_read(parts: Sequence[re.Match[str]], text: str, end: int, language:
     """
     read = len(parts)
     last, sep = parts[-1], parts[-2]["sep"] if len(parts) >= 3 else None
+    if (
+        len(parts) >= 2
+        and parts[-2]["numeral"]
+        and last["numeral"] in ("I", "V", "X")
+        and _GLUED_INTO_A_WORD.match(text, end)
+    ):
+        read -= 1  # "Phase I and X-rays": the run ends before the list word (#1300)
     if sep and sep.strip() in _DASHES and last["numeral"] in ("I", "V", "X"):
         falls = roman_value(last["numeral"]) <= roman_value(parts[-3]["numeral"])
         parenthetical = sep.strip() in _PARENTHETICAL or (sep[0].isspace() and sep[-1].isspace())

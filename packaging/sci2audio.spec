@@ -194,7 +194,7 @@ if sys.platform == "darwin":
             "CFBundleDisplayName": "sci2audio",
             "CFBundleShortVersionString": VERSION,
             "CFBundleVersion": VERSION,
-            "LSMinimumSystemVersion": "14.0",  # torch and onnxruntime wheels: macosx_14_0_arm64
+            "LSMinimumSystemVersion": "14.0",  # torch wheels: macosx_14_0_arm64
             "NSHighResolutionCapable": True,
             "LSApplicationCategoryType": "public.app-category.education",
             # "Open with sci2audio" in the Finder (#1728): the file reaches the app as an
