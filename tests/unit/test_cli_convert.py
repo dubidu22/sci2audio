@@ -304,6 +304,46 @@ def test_a_second_ctrl_c_stops_at_once(tmp_path: Path, source: Path) -> None:
     assert not (tmp_path / "b").exists()
 
 
+def test_after_a_second_ctrl_c_the_running_audio_job_keeps_the_work_folder_lock(
+    tmp_path: Path, source: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With --with-script the command holds the lock for both steps (#1294); a second Ctrl-C
+    ends the command while the audio job still runs in its thread, and the lock stays with
+    that job until it ends, as its own lock did (D-219)."""
+    from sci2audio.app import lock as lock_module
+
+    monkeypatch.setattr(lock_module, "WINDOWS_GRACE", 0.0)  # a refusal is answered at once
+    pressed = threading.Event()
+    speak_on = threading.Event()
+
+    def press_twice_then_wait(text: str) -> bool:
+        if not pressed.is_set():
+            pressed.set()
+            _thread.interrupt_main()
+            wait_for_stopping(cli)
+            _thread.interrupt_main()
+            speak_on.wait(60)
+        return False
+
+    cli = Cli(tmp_path, voice=FakeVoice(fail_on=press_twice_then_wait))
+    try:
+        result = cli("convert", source, "-o", tmp_path / "b", "-q", "--with-script")
+        assert result.code == 130
+        with pytest.raises(job_module.JobBusyError), work_folder_lock(cli.work(source)):
+            pass
+    finally:
+        speak_on.set()
+    deadline = time.monotonic() + 30
+    while True:  # the job stops after its sentence and lets the lock go
+        try:
+            with work_folder_lock(cli.work(source)):
+                break
+        except job_module.JobBusyError:
+            # clock-bound: the way out if the job never lets go; it does within a second
+            assert time.monotonic() < deadline, "the stopped job kept the lock"
+            time.sleep(0.05)
+
+
 def test_an_unknown_voice_with_every_chapter_is_refused_before_reading(
     cli: Cli, source: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -495,11 +535,11 @@ def test_a_script_phase_that_fails_while_writing_is_finished_by_the_rerun(
     real = job_module.write_texts
     calls: list[int] = []
 
-    def full_disk(texts: Any, *, overwrite: bool) -> None:
+    def full_disk(texts: Any, *, overwrite: bool, **noted: Any) -> None:
         calls.append(1)
         if len(calls) == 1:
             raise OSError(28, "No space left on device")
-        real(texts, overwrite=overwrite)
+        real(texts, overwrite=overwrite, **noted)
 
     monkeypatch.setattr(job_module, "write_texts", full_disk)
     out = tmp_path / "b"
@@ -554,18 +594,56 @@ def test_a_script_phase_killed_between_its_renames_is_finished_by_the_rerun(
     renamed = ["note.script.txt", "note.report.json", "note.report.md"]  # in this order
     placed = renamed[: renamed.index(after) + 1]
     assert [n for n in files_in(out) if not n.startswith(".")] == sorted([*BOOK, *placed])
-    before = times(out)
+    # every file in place stays as it is; the killed run's partial files go (#1294)
+    before = {name: time for name, time in times(out).items() if not name.endswith(".partial")}
     cli = Cli(tmp_path)
     result = cli("convert", source, "-o", out, "-q", "--with-script")
     assert result.code == 0, result.err
     assert [n for n in files_in(out) if not n.startswith(".")] == sorted([*BOOK, *SCRIPT])
     assert {name: time for name, time in times(out).items() if name in before} == before
     assert cli.voice.spoken == []
+    # the killed run noted its partial files; the rerun, holding the lock, removes them
+    # however young they are (#1294)
+    assert [n for n in files_in(out) if n.endswith(".partial")] == []
     made = Cli(tmp_path / "fresh")
     fresh = tmp_path / "fresh" / "b"
     assert made("convert", source, "-o", fresh, "-q", "--with-script").code == 0
     for name in SCRIPT:
         assert (out / name).read_bytes() == (fresh / name).read_bytes(), name
+
+
+@pytest.mark.parametrize("audio_first", [False, True], ids=["audio-then-script", "finished"])
+def test_with_script_holds_the_work_folder_lock_from_the_audio_to_the_script(
+    cli: Cli, source: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, audio_first: bool
+) -> None:
+    """No other job may replace the audiobook between the audio and the script step: one
+    runner call holds the lock across both (#1294). `audio_first` makes the audiobook
+    first, so the second run takes the finished-audio path (#115)."""
+    from sci2audio.app import lock as lock_module
+    from sci2audio.app import runner as runner_module
+
+    monkeypatch.setattr(lock_module, "WINDOWS_GRACE", 0.0)  # a refusal is answered at once
+    out = tmp_path / "b"
+    if audio_first:
+        assert cli("convert", source, "-o", out, "-q").code == 0
+    real = runner_module.run_script_job
+    refused: list[bool] = []
+
+    def script_job(source: Path, settings: Any, work: Path, **kwargs: Any) -> Any:
+        try:
+            with work_folder_lock(work):  # what another job would try right now
+                refused.append(False)
+        except job_module.JobBusyError:
+            refused.append(True)
+        return real(source, settings, work, **kwargs)
+
+    monkeypatch.setattr(runner_module, "run_script_job", script_job)
+    result = cli("convert", source, "-o", out, "-q", "--with-script")
+    assert result.code == 0, result.err
+    assert refused == [True]
+    assert files_in(out) == sorted([*BOOK, *SCRIPT])
+    with work_folder_lock(cli.work(source)):  # and let go once the command is through
+        pass
 
 
 def test_with_script_refuses_a_script_half_in_place_that_is_not_this_runs(

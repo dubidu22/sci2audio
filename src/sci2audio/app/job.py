@@ -27,7 +27,7 @@ from typing import Any
 from sci2audio import __version__
 from sci2audio.app.chapters import resolved
 from sci2audio.app.choices import stored_only
-from sci2audio.app.files import write_texts
+from sci2audio.app.files import PARTIALS_NOTE, write_texts
 from sci2audio.app.report import (
     Report,
     build_report,
@@ -292,8 +292,11 @@ def _write(
     }
     if finish and not overwrite:
         texts = _not_in_place(texts)
+    # noted in the working folder, so a run killed while writing leaves nothing the next
+    # run of the folder does not clear (#1294)
+    note = files.record.parent / PARTIALS_NOTE
     try:
-        write_texts(texts, overwrite=overwrite)
+        write_texts(texts, overwrite=overwrite, note=note)
         record = _record(files, result, settings)
         write_texts(
             {
@@ -301,6 +304,7 @@ def _write(
                 files.record: json_text(record),
             },
             overwrite=True,
+            note=note,
         )
     except FileExistsError as error:
         target = error.filename2 or error.filename
