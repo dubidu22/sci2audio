@@ -1754,17 +1754,21 @@ function fraction(progress) {
 }
 
 // Speaks progress at most every ANNOUNCE_EVERY ms, and at once when the phase changes, so a
-// screen reader is not flooded (D-253). The visible text follows every event.
+// screen reader is not flooded (D-253). The visible text follows every event. `also` is said
+// whenever given, after the progress when that is due: the region is written once per event,
+// since a screen reader (and a MutationObserver) hears only its last text of a task (#2006).
 function announcer(region) {
   let last = 0;
   let phase = null;
-  return (progress, text) => {
+  return (progress, text, also = "") => {
     const now = Date.now();
-    if (progress.phase !== phase || now - last >= ANNOUNCE_EVERY) {
+    const due = progress.phase !== phase || now - last >= ANNOUNCE_EVERY;
+    if (due) {
       phase = progress.phase;
       last = now;
-      region.textContent = text;
     }
+    const said = [due ? text : "", also].filter(Boolean).join(". ");
+    if (said) region.textContent = said;
   };
 }
 
@@ -2111,14 +2115,15 @@ function makingCard() {
       aiText.hidden = !shown.ai;
     }
     bar.setAttribute("aria-valuetext", shown.said);
-    announce(progress, shown.said);
     const playable = (progress.playable || []).length;
+    let chapterReady = "";
     if (listenBox && playable > ready) {
       ready = playable;
       listenBox.hidden = false;
       listenTab(doc);
-      status.textContent = tr("player.chapter_ready", { n: playable });
+      chapterReady = tr("player.chapter_ready", { n: playable });
     }
+    announce(progress, shown.said, chapterReady);
   }, () => {
     if (!leaving) reloadAtResult(paused);
   });
