@@ -41,6 +41,11 @@ hold.
 1. Only the second run reads it: the other step leaves the span as printed in the printed
    text and reads it once this step's words stand before it (the "~" after "1 half"). Where
    the other step reads the span in the printed text already, this step leaves it alone.
+   One case reads a span no run reads yet, by the owner's ruling (5 Dec 2026, #1903): the
+   "x" after a fraction read with a word for its denominator ("1/2 x 3", "1 half x 3"), so
+   that it reads as after "17 out of 20". Its words are asked over the printed denominator
+   standing alone and a bounded window after it ("2 x 3"), not over "1 half", after which
+   the units step reads no x.
 2. It cannot ask back: the other step cannot ask this one, because this step asks it in
    `_finders()` and asking back would loop (`ReadingsLoopError`). That is the only reason to
    borrow rather than let the other step read the span.
@@ -58,8 +63,9 @@ hold.
    step's "~" after a number it reads in words, #1234), `numbers_de._arrows_read_after_dates`
    (the statistics step's arrow after a German date it reads in words, #1383) and
    `numbers._xs_read_after_dates` (the units step's "times" for an "x" after an ISO date it
-   reads in words, #1500). A new case is added to this list, and to the category test, in the
-   pull request that makes it.
+   reads in words, #1500) and `numbers._xs_read_after_fractions` (the same "times" for an "x"
+   after a fraction it reads in words, #1903). A new case is added to this list, and to the
+   category test, in the pull request that makes it.
 
 This module is internal to text preparation; it is no part of the public text-step interface
 (`sci2audio.textprep.api`).
