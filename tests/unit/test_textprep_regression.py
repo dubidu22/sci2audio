@@ -24,13 +24,7 @@ CASES_FILE = Path(__file__).resolve().parents[1] / "regression" / "english.toml"
 CASES = load_cases(CASES_FILE)
 
 # cases that do not read the same on a second run, each with the reason (D-577)
-SECOND_RUN_EXCEPTIONS: dict[str, str] = {
-    "units-a-caret-power-after-a-true-minus": (
-        "the units step reads 's^-1' with a minus sign U+2212 as 'per second', but its edit "
-        "loses to the minus rule over that sign, so the numbers step reads the power on a "
-        "first run and the units step the letter on a second (as on main, #1363)"
-    ),
-}
+SECOND_RUN_EXCEPTIONS: dict[str, str] = {}
 
 # cases whose utterances a second run cuts differently, each with the reason (#482). The
 # script is the same (above); only where a sentence ends moves.
