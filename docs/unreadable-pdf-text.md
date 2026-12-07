@@ -178,17 +178,25 @@ Markdown, text). A page is `unreadable` when any of these holds:
 | measure | limit | corpus (most) | glyph numbers (least) |
 |---|---|---|---|
 | characters from fonts with no Unicode source, less those `recovered` | more than `UNMAPPED_SHARE` = 50 % | 0 % | 100 % |
-| rare letter pairs, with at least `MIN_PAIRS` = 100 pairs | `RARE_SHARE` = 5 % | 0.93 % | 12.7 % |
+| rare letter pairs, with at least `MIN_PAIRS` = 100 pairs | `RARE_SHARE` = 5 % | 0.34 % | 10.9 % |
 | foreign letters, with at least `MIN_LETTERS` = 50 letters | `FOREIGN_SHARE` = 20 % | 1.5 % | |
 
-- **Rare letter pairs:** letter pairs inside words (case-folded, a to z) that English and
-  German words hardly ever hold ("savvy" and "XXL" do; the 5 % limit leaves room for them):
+- **Rare letter pairs:** letter pairs inside the words of one text run (case-folded, a to z)
+  that English and German words hardly ever hold ("savvy" and "XXL" do; the 5 % limit
+  leaves room for them):
   `RARE_PAIRS`, 72 pairs whose first letter is j, q, v, w or x or whose second letter is q
   or x, so no German compound forms them where its words meet. The
   usual TrueType glyph order turns "n" into "q", so text read through it is full of them,
-  while it stays plain ASCII that no script check sees. The corpus margins come from a
+  while it stays plain ASCII that no script check sees. The pairs were found by a
   leave-one-out count over the corpus (8 papers, the EPUB, the Markdown and text samples)
   and one German paper used only to measure; Colin's #442 file reads 22 to 24 %.
+  A pair never spans two runs (#1976): a proof sets an index in its own font or size
+  right after its variable ("q" in CMMI10, then "jt" in CMMI7), and counted across the
+  runs "qjt" held the rare "qj", 5.7 % of Qiu's page 23; a font that gives glyph numbers
+  sets whole words in one run, so it is still caught. The margins in the table were
+  measured on 7 Dec 2026 over the 172 pages with at least 100 pairs (13 papers, the EPUB
+  and 4 own samples): highest regMMD's page 4, lowest read through glyph numbers Qiu's
+  page 23, then 13.9 %. What this misses: a broken font that splits its words into runs.
 - **Foreign letters:** letters outside Basic Latin, Latin-1, Latin Extended-A and Greek
   (formulas use Greek), with U+FFFD and private-use characters: glyph numbers far from
   Unicode, as Calibri's are, land there (#187's measure).
