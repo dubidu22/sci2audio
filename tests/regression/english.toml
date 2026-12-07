@@ -8940,3 +8940,52 @@ expected = [
     "Between reference 1 and [3]2 it lies.",
     "As shown in references 1 to 3 to 5",
 ]
+
+# ---- #1414 pages inside a citation of two editions (D-812) --------------------------------------
+
+[[case]]
+id = "citations-edition-pages-inside-a-citation-go"
+audit = 0
+issue = 1414
+language = "en"
+goal = "In a document with an edition pair, a bracket made only of citation parts goes whole with the citations (ruling of 5 Dec 2026, #1414): years or edition pairs, a name with a year, a page pair, a page or a page range after ',' or ':', and year-page groups joined by ';'; after a name '(1988/2019, Preface)' goes too. A page after 'p.' stays as today."
+blocks = [
+    { kind = "paragraph", text = "Ruthard (1988/2019) describes the workshop as a place of learning." },
+    { kind = "paragraph", text = "As Feldmann (1988/2019, 214/209) shows." },
+    { kind = "paragraph", text = "It holds (1998, 195–197; 2019, 150)." },
+    { kind = "paragraph", text = "It holds (1998/2019; Smith, 2001)." },
+    { kind = "paragraph", text = "As Feldmann (1988/2019, Preface) shows." },
+    { kind = "paragraph", text = "It holds (p. 153/150)." },
+]
+expected = [
+    "Ruthard describes the workshop as a place of learning.",
+    "As Feldmann shows.",
+    "It holds.",
+    "It holds.",
+    "As Feldmann shows.",
+    "It holds (p. 153/150).",
+]
+
+[[case]]
+id = "citations-edition-pages-inside-a-citation-read"
+audit = 0
+issue = 1414
+language = "en"
+switched_off = ["citations"]
+goal = "The same lines with citations read: page parts read as D-812 reads them ('page 214, or 209', 'page 195 to 197'), years stay as printed (ruling of 5 Dec 2026, #1414)."
+blocks = [
+    { kind = "paragraph", text = "Ruthard (1988/2019) describes the workshop as a place of learning." },
+    { kind = "paragraph", text = "As Feldmann (1988/2019, 214/209) shows." },
+    { kind = "paragraph", text = "It holds (1998, 195–197; 2019, 150)." },
+    { kind = "paragraph", text = "It holds (1998/2019; Smith, 2001)." },
+    { kind = "paragraph", text = "As Feldmann (1988/2019, Preface) shows." },
+    { kind = "paragraph", text = "It holds (p. 153/150)." },
+]
+expected = [
+    "Ruthard (1988/2019) describes the workshop as a place of learning.",
+    "As Feldmann (1988/2019, page 214, or 209) shows.",
+    "It holds (1998, page 195 to 197; 2019, page 150).",
+    "It holds (1998/2019; Smith, 2001).",
+    "As Feldmann (1988/2019, Preface) shows.",
+    "It holds (p. 153/150).",
+]
