@@ -1228,6 +1228,84 @@ expected = [
     "Chapters 1 to 5 — I think — follow.",
 ]
 
+[[case]]
+id = "a-lone-letter-glued-into-a-word-after-a-list-word-is-no-roman-numeral"
+audit = 0
+issue = 1300
+goal = "A lone I, V or X glued into a word by a hyphen and a letter ('X-rays', 'V-shaped') is a word after 'and', 'or' or a comma in a Roman run, as it is after a parenthetical dash (#1231): the run ends before the list word, the numerals before it are read and the word stays as printed (#1300; before, 'Phase 1 and 10-rays'). A letter not glued into a word stays a numeral of the list ('Phases I and X follow'), and so does a longer numeral ('Phase I and II')."
+blocks = [
+    { kind = "paragraph", text = "Phase I and X-rays were used." },
+    { kind = "paragraph", text = "Phase 1 and X-rays were used." },
+    { kind = "paragraph", text = "Phase I and V-shaped wells were dug." },
+    { kind = "paragraph", text = "In Phase I or X-rays the archive is thin." },
+    { kind = "paragraph", text = "Phase I, X-rays and scans were used." },
+    { kind = "paragraph", text = "Phases I, II and X-rays follow." },
+    { kind = "paragraph", text = "Phases I–III and X-rays follow." },
+    { kind = "paragraph", text = "Phases I and X follow." },
+    { kind = "paragraph", text = "Phase I and II follow." },
+]
+expected = [
+    "Phase 1 and X-rays were used.",
+    "Phase 1 and X-rays were used.",
+    "Phase 1 and V-shaped wells were dug.",
+    "In Phase 1 or X-rays the archive is thin.",
+    "Phase 1, X-rays and scans were used.",
+    "Phases 1, 2 and X-rays follow.",
+    "Phases 1 to 3 and X-rays follow.",
+    "Phases 1 and 10 follow.",
+    "Phase 1 and 2 follow.",
+]
+
+[[case]]
+id = "a-roman-range-with-a-full-stop-after-each-numeral-is-read-whole"
+audit = 0
+issue = 1300
+goal = "A Roman run with a full stop after a numeral before a dash ('Chapters I. — II.', any dash) is read whole as 'Chapters I — II' is, the full stop going with the dash into 'to', never only its first numeral (#1300; before, 'Chapters 1. — II.'). The full stop after the last numeral stays as printed, as after 'Chapter I. describes'. A pair that falls is no range and stays as printed whole; a lone letter after the dash that is a word ends the run before the dash, the full stop staying as printed. Unchanged: 'Chapters I — II'."
+blocks = [
+    { kind = "paragraph", text = "Chapters I. — II." },
+    { kind = "paragraph", text = "Chapters I. – II. together form the core." },
+    { kind = "paragraph", text = "Chapters I.—II. follow." },
+    { kind = "paragraph", text = "Chapters I.-II. follow." },
+    { kind = "paragraph", text = "Chapters I. — II follow." },
+    { kind = "paragraph", text = "Chapters I. — II. — III." },
+    { kind = "paragraph", text = "Chapters III. — II. follow." },
+    { kind = "paragraph", text = "In Chapter II. — I argue that." },
+    { kind = "paragraph", text = "Phase I. — X = 3 holds." },
+    { kind = "paragraph", text = "Chapters I — II" },
+]
+expected = [
+    "Chapters 1 to 2.",
+    "Chapters 1 to 2. together form the core.",
+    "Chapters 1 to 2. follow.",
+    "Chapters 1 to 2. follow.",
+    "Chapters 1 to 2 follow.",
+    "Chapters 1 to 2 to 3.",
+    "Chapters III. — II. follow.",
+    "In Chapter 2. — I argue that.",
+    "Phase 1. — X equals 3 holds.",
+    "Chapters 1 to 2",
+]
+
+[[case]]
+id = "lowercase-roman-numerals-and-l-c-d-m-stay-unread"
+audit = 0
+issue = 1300
+goal = "Lowercase Roman numerals and the letters L, C, D and M are not read as numerals after a keyword: they collide with variables, 'v' for versus and units (L, C), so a faithful listener hears the letters as printed (#1300)."
+blocks = [
+    { kind = "paragraph", text = "Chapters i — v follow." },
+    { kind = "paragraph", text = "See Chapter L — C." },
+    { kind = "paragraph", text = "Part ii and iii follow." },
+    { kind = "paragraph", text = "Type C and Type D cells differ." },
+    { kind = "paragraph", text = "Class M stars are cool." },
+]
+expected = [
+    "Chapters i — v follow.",
+    "See Chapter L — C.",
+    "Part ii and iii follow.",
+    "Type C and Type D cells differ.",
+    "Class M stars are cool.",
+]
+
 # Issue #66: citations (TP-03, TP-04) and URLs, DOIs and e-mail addresses (TP-07), D-167 to D-175.
 
 [[case]]

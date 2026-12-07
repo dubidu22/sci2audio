@@ -65,6 +65,7 @@ from sci2audio.textprep.notation import (
     ROMAN_PART,
     RUN_SEP,
     SQUARED_STATISTICS,
+    STOP_DASH,
     SUPER,
     SUPER_DIGIT,
     SUPERSCRIPTS,
@@ -374,6 +375,9 @@ _ROMAN_RUN = re.compile(
     r"\b(?P<keyword>[A-Za-z]+)(?P<dot>\.)?(?(dot)\s*|\s+)(?P<run>"
     + ROMAN
     + r"(?:(?:"
+    + RUN_SEP
+    + r"|"
+    + STOP_DASH  # "Chapters I. — II.", read as "Chapters I — II" (#1300)
     + RUN_SEP
     + r"|,\s*|\s+(?:and|or|&)\s+)"
     + ROMAN
@@ -900,7 +904,7 @@ def _roman_numerals(plain: str, text: str) -> list[Candidate]:
         if not read:
             continue  # "Chapters III — II": no range, so the run is left as printed whole
         parts = parts[:read]  # "Chapter II — I argue": the run ends before the dash
-        if match["run"][: parts[-1].end()] == "I" and not keyword[0].isupper():
+        if match["run"][: parts[-1].end("numeral")] == "I" and not keyword[0].isupper():
             continue  # "the part I think": a lone "I" after a lowercase word is the pronoun
         found += roman_candidates(parts, offset, keyword, " and ", " to ")
     return found

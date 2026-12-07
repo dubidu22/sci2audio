@@ -10,7 +10,7 @@ A Roman numeral after a keyword such as "Phase", "Type", "War", "Chapter" or "Se
 | `Our sample covers Phases I–III only` | "Phases 1 to 3" | handled: numbers R1 |
 | `split into Volume II and Volume III, and Book IV holds` | "Volume 2 and Volume 3, and Book 4" | handled: numbers R1 |
 | `Chapter I. describes the archive and Chapter II. the coding rules` | "Chapter 1 describes ... Chapter 2 the coding rules", no sentence end after the numeral | handled: numbers R1 |
-| `Chapters I. — II. together form` | "Chapters 1 to 2" or left whole; today "Chapters 1. — II.", only the first numeral read | open: #1300 |
+| `Chapters I. — II. together form` | "Chapters 1 to 2", read whole as "Chapters I — II" is; the full stop after "II." ends no sentence | handled: numbers R1 (#1300) |
 | `Section IV gives the statistical model, and Appendix III lists` | "Section 4 ... Appendix 3" | handled: numbers R1 |
 | `Table II summarises the trials by phase, and Figure III shows` | "Table 2 ... Figure 3" | handled: numbers R1 |
 | `begin with Part I and skip Part II.` | "Part 1 and skip Part 2" | handled: numbers R1 |
@@ -20,7 +20,7 @@ A Roman numeral after a keyword such as "Phase", "Type", "War", "Chapter" or "Se
 | `Stage II tumours were excluded, as were Grade III lesions, while Class IV devices` | "Stage 2 ... Grade 3 ... Class 4" | handled: numbers R1 |
 | `a hospital founded under Louis XIV and refounded` | "Louis the Fourteenth"; today left as printed, the voice spells "X I V" | new |
 | `a hand that I can still read with some effort, and I have transcribed` | the pronoun "I" both times | handled: numbers R1 |
-| `In Phase I and X-rays the archive is thin` | "Phase 1 and X-rays"; today "Phase 1 and 10-rays" | open: #1300 |
+| `In Phase I and X-rays the archive is thin` | "Phase 1 and X-rays" | handled: numbers R1 (#1300) |
 | `and X-ray reports were filed apart` | "X-ray reports" | handled: numbers R1 |
 | `The notes for Trial II and Trial III are complete, and so is the ledger for Level IV wards.` | "Trial 2 and Trial 3 ... Level 4 wards" | handled: numbers R1 |
 | `issued as part III of a series` | "part 3" | handled: numbers R1 |

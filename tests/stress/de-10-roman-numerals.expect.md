@@ -11,7 +11,7 @@ A Roman numeral after a keyword such as "Band", "Kapitel", "Teil", "Phase", "Typ
 | `In Kapitel IV des zweiten Bandes` | "Kapitel 4" | handled: numbers N-de-10 |
 | `in Kapitel I. die Herkunft` | "in Kapitel 1 die Herkunft", no sentence end after the numeral | handled: numbers N-de-10 (#976) |
 | `Die Überschrift „Kapitel 1 — II“ in` | a misprint: "Kapitel 1 — 2" or as printed; today left as printed, the voice says "Kapitel eins, römisch zwei" | handled: voice |
-| `Die Kapitel I. — II. bilden zusammen` | the run read whole ("Kapitel 1 bis 2") or left whole (#1300); today left whole, the voice says "Kapitel römisch eins, römisch zwei" | handled: numbers N-de-10 |
+| `Die Kapitel I. — II. bilden zusammen` | left whole, as German prints it (#996, #1300); the voice says "Kapitel römisch eins, römisch zwei" | handled: numbers N-de-10 |
 | `Abschnitt II.3 entspricht` | "Abschnitt 2 Punkt 3"; today left as printed, the voice says "Abschnitt römisch zwei drei" | new |
 | `unserem Kapitel V, und` | "Kapitel 5" | handled: numbers N-de-10 |
 | `in der Fußnote zu Kap.I. Teil 2 verweist` | "zu Kapitel 1, Teil 2" on both runs; today "Kapitel 1." with a sentence end before "Teil", then "Kapitel erster Teil 2" on the second run | open: #1338 |
@@ -30,7 +30,7 @@ A Roman numeral after a keyword such as "Band", "Kapitel", "Teil", "Phase", "Typ
 | `aus dem XVIII. Jahrhundert.` | "aus dem achtzehnten Jahrhundert"; today a sentence ends after "XVIII." and the voice says "römisch achtzehn. Jahrhundert" | new |
 | `etwa „im IV. Jahr Ludwigs XV.“` | "im vierten Jahr Ludwigs des Fünfzehnten"; today a sentence ends after "IV." and the voice says "im römisch vier. Jahr Ludwigs römisch fünfzehn" | new |
 | `soll im III. Quartal beginnen` | "im dritten Quartal"; today a sentence ends after "III." and the voice says "im römisch drei. Quartal" | new |
-| `Zu Phase I und X-Strahlen-Aufnahmen` | "Phase 1 und X-Strahlen-Aufnahmen"; today "Phase 1 und 10-Strahlen-Aufnahmen" | open: #1300 |
+| `Zu Phase I und X-Strahlen-Aufnahmen` | "Phase 1 und X-Strahlen-Aufnahmen" | handled: numbers N-de-10 (#1300) |
 | `signierte mit „V. I.“, und` | the initials as printed, "Vau I" | handled: numbers N-de-10 |
 | `das Kürzel CD bezeichnet` | "Ce De", no numeral | handled: numbers N-de-10 |
 | `Die Signatur Hs. XLII dagegen` | "Handschrift 42"; today "Hs. XLII", the voice says "ha es römisch zweiundvierzig" | new |
