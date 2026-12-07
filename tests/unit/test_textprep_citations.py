@@ -542,6 +542,36 @@ def test_a_nest_that_keeps_inner_names_reads_the_same_on_a_second_run(
     assert read_all(once, language) == once
 
 
+@pytest.mark.parametrize(
+    ("language", "glued"),
+    [
+        # the sentence needs the author-year citation: after "in", after a citing verb (#1426)
+        ("en", "It is in (Smith, 2019)[12]."),
+        ("en", "It is in (Smith, 2019)[12] and more."),
+        ("en", "This extends (Smith, 2019)[12]."),
+        ("en", "As shown in (Smith, 2019)[12, 13], it holds."),
+        ("en", "It is in (Smith et al., 2019; Lee, 2020)[12]."),
+        ("en", "(Smith, 2019)[12] showed that it holds."),
+        ("de", "Das steht in (Müller, 2019)[12]."),
+        ("de", "Das steht in (Müller, 2019)[12, 13], es gilt."),
+        # a narrative citation and an aside
+        ("en", "It is in Smith (2019)[12]."),
+        ("en", "Noise grows (Smith, 2019)[12]."),
+        ("en", "Noise grows (Smith, 2019)[12, 13] here."),
+        ("de", "Das Rauschen wächst (Müller, 2019)[12]."),
+    ],
+)
+def test_a_numeric_bracket_glued_after_an_author_year_citation_reads_as_with_a_space(
+    language: str, glued: str
+) -> None:
+    # #1969: read "It is in Smith[12]." while its spaced twin dropped or read the bracket
+    spaced = glued.replace(")[", ") [", 1)
+    once = read_all(glued, language)
+    assert once == read_all(spaced, language)
+    assert "[" not in once
+    assert read_all(once, language) == once
+
+
 _LEAVES = st.sampled_from(
     ["(Smith, 2019)", "(Smith, 2019; Lee, 2020)", "[3]", "(Smith, 2019)[p. 4]", "(2019)",
      "[MH17]", "(Smith, 2019; 2021)"]
