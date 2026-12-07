@@ -636,6 +636,113 @@ def test_a_display_without_prose_set_partly_in_roman_is_a_formula() -> None:
     assert [b.label for b in of(doc, BlockKind.FORMULA)] == [""]
 
 
+# Displays of regMMD (#1943), scaled from its column (78 to 517, 10.9 point) to the test's:
+# its maths set in Libertinus Math, its words in Libertinus Serif and its R names in mono
+
+LIBERTINUS_MATH, LIBERTINUS, MONO = "LibertinusMath-Regular", "LibertinusSerif-Regular", "LMMono10"
+
+
+def set_in(runs: list[tuple[str, str, float]], x0: float, y0: float, x1: float, y1: float):
+    """A piece of a display: its runs (text, font, size) and its box."""
+    found = tuple(TextRun(text, font, size) for text, font, size in runs)
+    return TextLine(f"r{next(_ids)}", found, Box(x0, y0, x1, y1))
+
+
+def sum_of(terms: list[tuple[str, str]]) -> list[tuple[str, str, float]]:
+    """The runs of a sum of terms, each a letter set in Libertinus Math with its index set
+    smaller ("β", "1") and the R name it weighs set in mono ("Temp"), the name squared where
+    it is given in brackets ("(Temp)"), the brackets and the power set in Libertinus Math."""
+    runs: list[tuple[str, str, float]] = []
+    for name, index in terms:
+        runs += [
+            (" + \N{GREEK SMALL LETTER BETA}", LIBERTINUS_MATH, 10),
+            (index, LIBERTINUS_MATH, 8),
+        ]
+        if name.startswith("("):
+            runs += [("(", LIBERTINUS_MATH, 10), (name.strip("()"), MONO, 9.2)]
+            runs += [(")", LIBERTINUS_MATH, 10), ("2", LIBERTINUS_MATH, 8)]
+        else:
+            runs += [(name, MONO, 9.2)]
+    return runs
+
+
+def test_a_display_with_its_limit_row_under_its_operator_is_one_formula() -> None:
+    """regMMD p4: "θ̂reg ∈ arg min D(…)", its row "θ∈Θ" set smaller under "arg min", is set
+    in Libertinus Math but for its operator's name and its subscript "reg": one FORMULA
+    block holding the limit row (#1943)."""
+    before, after = paragraph(100, 4), paragraph(196, 3)
+    theta = "\N{COMBINING CIRCUMFLEX ACCENT}\N{GREEK SMALL LETTER THETA}"
+    runs = [(theta, LIBERTINUS_MATH, 10), ("reg", LIBERTINUS, 8), (" ∈", LIBERTINUS_MATH, 10)]
+    operator = set_in([*runs, (" arg min", LIBERTINUS, 10)], 178, 166, 243, 181)
+    limit = set_in([("\N{GREEK SMALL LETTER THETA}∈Θ", LIBERTINUS_MATH, 8)], 226, 177.5, 242, 186.5)
+    measure = "\N{MATHEMATICAL DOUBLE-STRUCK CAPITAL D}"
+    sums = "(1 n n∑i=1 δXi ⊗ Pβ(Xi,θ), 1 n n∑i=1 δXi ⊗ δYi)"
+    term = set_in([(f"{measure} {sums}", LIBERTINUS_MATH, 10)], 247, 158, 420, 190)
+    doc = build([*before, operator, limit, term, *after])
+    found = of(doc, BlockKind.FORMULA)
+    assert [b.label for b in found] == [""]
+    assert {part.item for part in found[0].parts} == {operator.id, limit.id, term.id}
+    assert paragraph_texts(doc) == [joined(before), joined(after)]
+
+
+def test_a_display_broken_at_an_operator_is_one_formula() -> None:
+    """regMMD p16: "log(Ozone) = alpha + β1Temp + …", broken before "+ β5Solar.R + …", is set in
+    Libertinus Math but for "log" and the R names. Set closer to the text than TeX's usual
+    skip (the figure above it widens the page's usual white), it is one FORMULA block
+    (#1943)."""
+    before, after = paragraph(100, 4), paragraph(195, 3)
+    alpha = "\N{GREEK SMALL LETTER ALPHA}"
+    head = [("log", LIBERTINUS, 10), ("(", LIBERTINUS_MATH, 10), ("Ozone", MONO, 9.2)]
+    head += [(f") = {alpha}", LIBERTINUS_MATH, 10)]
+    terms = [("Temp", "1"), ("(Temp)", "2"), ("Wind", "3"), ("(Wind)", "4")]
+    first = set_in([*head, *sum_of(terms)], 172, 158, 445, 173)
+    rest = sum_of([("Solar.R", "5"), ("(Solar.R)", "6")])
+    rest[0] = ("+ \N{GREEK SMALL LETTER BETA}", LIBERTINUS_MATH, 10)
+    error = (" + \N{GREEK SMALL LETTER EPSILON}", LIBERTINUS_MATH, 10)
+    second = set_in([*rest, error], 244, 173.2, 393, 188)
+    doc = build([*before, first, second, *after])
+    found = of(doc, BlockKind.FORMULA)
+    assert [b.label for b in found] == [""]
+    assert {part.item for part in found[0].parts} == {first.id, second.id}
+    assert paragraph_texts(doc) == [joined(before), joined(after)]
+
+
+def test_a_display_the_sentence_before_it_touches_by_its_accent_is_one_formula() -> None:
+    """regMMD p3: the sentence "θ̂ is defined as follows:" leads into the display
+    "θ̂ ∈ arg min d(Pθ, P̂n).", the box of its hat reaching a little over a tenth of its
+    height into the display's top: it only touches the display, standing above its middle,
+    and the display with its limit row "θ∈Θ" is one FORMULA block (#1943)."""
+    theta = "\N{COMBINING CIRCUMFLEX ACCENT}\N{GREEK SMALL LETTER THETA}"
+    before = running(100, 3)
+    lead = line(f"{theta} is defined as follows:", LEFT, 141, 170, height=14)
+    operator = set_in(
+        [(f"{theta} ∈ ", "CMMI10", 10), ("arg min", "CMR10", 10)], 250, 153.5, 302, 167.5
+    )
+    limit = set_in([("\N{GREEK SMALL LETTER THETA}∈Θ", "CMMI7", 8)], 286, 165, 302, 174)
+    term = set_in([("d(Pθ, P̂n).", "CMMI10", 10)], 304, 154, 344, 169)
+    after = paragraph(180, 3)
+    doc = build([*before, lead, operator, limit, term, *after])
+    found = of(doc, BlockKind.FORMULA)
+    assert [b.label for b in found] == [""]
+    assert {part.item for part in found[0].parts} == {operator.id, limit.id, term.id}
+    assert paragraph_texts(doc) == [joined([*before, lead]), joined(after)]
+
+
+def test_an_underbrace_hung_under_running_text_stays_in_its_paragraph() -> None:
+    """nowak p10: "Pk def= P · · · P" in running text, its underbrace "| {z }" and "k times"
+    hung under "P · · · P": the running text stands over them, so they are inline maths, not
+    a display, though the line's middle stands above them (#1943)."""
+    before = running(170, 2)
+    lead = line("derivation steps as (Pk)ij, where Pk def", LEFT, 198, 250, height=13)
+    product = math("= P · · · P", 241, 200, 286)
+    brace = set_in([("| {z }", "CMEX10", 10)], 253, 209, 287, 219)
+    times = set_in([("k times", "CMMI8", 7)], 258, 217.4, 282, 224.7)
+    rest = line(". Finally, to get the left-corner expectations, we then", 287, 201, RIGHT)
+    after = paragraph(224, 3)
+    doc = build([*before, lead, product, brace, times, rest, *after])
+    assert formulas(doc) == []
+
+
 # Properties
 
 
