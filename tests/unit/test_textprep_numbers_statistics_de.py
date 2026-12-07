@@ -827,6 +827,7 @@ def test_the_units_step_skips_many_file_numbers_in_linear_time() -> None:
 @given(german_notation_documents())
 @example(make_document([(BlockKind.PARAGRAPH, "3\u20133\u20131999-02-01")], "de"))  # #957
 @example(make_document([(BlockKind.PARAGRAPH, "1\u20131 Kapitel XIV. Kap. I. und II.")], "de"))
+@example(make_document([(BlockKind.PARAGRAPH, "1234\u207b\u2074")], "de"))  # #2004
 def test_both_steps_keep_the_contract_on_any_german_document(document: Document) -> None:
     check_text_step(NUMBERS, [document], allow_ask=False)
     check_text_step(STATISTICS, [document], allow_ask=False)
@@ -907,6 +908,7 @@ def test_the_numbers_step_alone_keeps_the_contract_after_a_glued_full_stop(print
 @example(make_document([(BlockKind.PARAGRAPH, "am 3.4. 1.234. Mal")], "de"))  # #1890
 @example(make_document([(BlockKind.PARAGRAPH, "1\u201311115 m^2 t 1234 t")], "de"))  # #1892
 @example(make_document([(BlockKind.PARAGRAPH, "am 2019-03-12 Die 1/12")], "de"))  # #1128
+@example(make_document([(BlockKind.PARAGRAPH, "1234\u207b\u2074")], "de"))  # #2004
 def test_a_german_job_reads_the_same_on_a_second_run(document: Document) -> None:
     context = StepContext(document.language)
     first = run_steps(document, context, strict=True)
