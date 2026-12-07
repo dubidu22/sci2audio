@@ -764,6 +764,9 @@ TWINS = {
     "times": "tinos-regular-subset.ttf",
     "arial": "arimo-regular-subset.ttf",
     "courier": "cousine-regular-subset.ttf",
+    "times-italic": "tinos-italic-subset.ttf",
+    "arial-italic": "arimo-italic-subset.ttf",
+    "cambria": "caladea-regular-subset.ttf",
 }
 # Where the standard Macintosh glyph order (the first 258 glyphs of the usual TrueType
 # fonts, Times New Roman's among them) puts these characters: printable ASCII at its code
@@ -864,6 +867,7 @@ def twin_pdf(
     seed: int = 618,
     metrics: str = "truncated",
     same: tuple[str, str] | None = None,
+    swap: tuple[str, str] | None = None,
     cid_map: bool = False,
     spread: int = 0,
     damage: tuple[tuple[int, int], ...] = (),
@@ -872,12 +876,16 @@ def twin_pdf(
     """One page whose `lines` are set as Acrobat Distiller writes a subset of an Office
     font after a PDF organiser dropped its maps (#442, #618): a CID font, Identity-H, each
     code its glyph number, no ToUnicode, the program without cmap and post, /W from the true
-    advances. The font is an Apache-2.0 subset of Tinos ("times"), Arimo ("arial") or
-    Cousine ("courier") from `tests/fixtures/fonts/`.
+    advances. The font is an Apache-2.0 subset of Tinos ("times", "times-italic"), Arimo
+    ("arial", "arial-italic"), Cousine ("courier") or Caladea ("cambria") from
+    `tests/fixtures/fonts/`.
 
-    `order`: "shuffled" (seeded), or "mac", the usual TrueType order. `metrics`:
+    `order`: "shuffled" (seeded), "mac", the usual TrueType order, or "runs", shuffled but
+    with the digits "0" to "9" on glyph numbers one after the other, as fonts outside the
+    usual order (Cambria, Calibri) keep them (#1068). `metrics`:
     "truncated" gives only the first half of the glyphs an advance of their own in hmtx,
     "full" all. `same=("c", "e")` draws the second letter's glyph as the first's.
+    `swap=("c", "e")` exchanges the two letters' glyph numbers after `order` is made.
     `cid_map` writes the codes through a /CIDToGIDMap stream that shuffles them (seeded), so
     they are not glyph numbers. `spread` scatters the shuffled glyphs over that many glyph
     numbers, the rest empty: codes as high as an Office font's whole glyph set has.
@@ -894,6 +902,12 @@ def twin_pdf(
     elif order == "shuffled":
         rng.shuffle(others)
         new_order = [0, *others]
+    elif order == "runs":
+        digits = [font.letters[d] for d in "0123456789"]
+        rest = [g for g in others if g not in digits]
+        rng.shuffle(rest)
+        at = rng.randrange(len(rest))
+        new_order = [0, *rest[:at], *digits, *rest[at:]]
     else:
         wanted = {MAC_ORDER[c]: g for c, g in font.letters.items() if c in MAC_ORDER}
         rest = iter(g for g in others if g not in wanted.values())
@@ -901,6 +915,9 @@ def twin_pdf(
         new_order += list(rest)
         while not new_order[-1]:
             new_order.pop()
+    if swap is not None:
+        first, second = (new_order.index(font.letters[c]) for c in swap)
+        new_order[first], new_order[second] = new_order[second], new_order[first]
     if same is not None:
         glyphs = list(font.glyphs)
         glyphs[font.letters[same[1]]] = glyphs[font.letters[same[0]]]

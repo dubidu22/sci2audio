@@ -84,7 +84,9 @@ fonts with no Unicode source (`extraction.letters`):
    codes are glyph numbers, and a monospaced font (Courier New, a Cousine subset) is
    always refused.
 4. **The family and style** is the reference style in which most glyphs find a letter of
-   their width, at least 90 % of them; among the styles close to it by that count, the one
+   their width (a glyph the PDF shows only as at most so wide, an italic letter whose ink
+   reaches past its advance, finds one where a letter is no wider, as in step 5; counted
+   as not fitting, they refused Tinos Italic itself, #1068), at least 90 % of them; among the styles close to it by that count, the one
    whose letters lie nearest the 64 most used glyphs. The reference drawings are those of
    Tinos, Arimo, Cousine, Caladea and Carlito, the metric-compatible open twins of Times
    New Roman, Arial, Courier New, Cambria and Calibri, in regular, bold, italic and bold
@@ -101,8 +103,31 @@ fonts with no Unicode source (`extraction.letters`):
    that use only the letters English and German use are kept; if more than one is left, the
    one that makes at least 2 more common English and German words, or numbers, among the
    font's words wins (a closed list of 272 words in `extraction.letters`). A close
-   call left unsettled leaves its glyphs unrecognised. A test proves the word step on a
+   call left unsettled leaves unrecognised the glyphs whose letter its readings differ in
+   (a glyph with the same letter in each keeps it; #1068), and all of its glyphs where
+   there are too many letters to try. A test proves the word step on a
    font that draws "e" exactly as "c": with the step patched out, the font is refused.
+   A rare letter (one English and German text does not use, an "º") nearest a glyph has
+   the common letters within twice its distance as rivals too (`UNCOMMON_SHARE`): Carlito
+   Bold's "º" lies nearer Calibri Bold's "“" (0.16) than Carlito's "“" (0.25) does, and
+   was read so (#1068).
+
+   **The glyph order** settles close calls first (#1068). An Office font embedded as a
+   subset keeps its own glyph numbers, and those follow an order: Times New Roman, Arial,
+   Courier New, Verdana and Tahoma keep the standard Macintosh order of TrueType fonts
+   (`post` format 1) from glyph 3 to 171 (the digits on 19 to 28, "ä" on 108, "ß" on 137;
+   at 172 they leave it), many other fonts only to glyph 97, printable ASCII; Cambria and
+   Calibri have orders of their own, but number "0" to "9" one after the other, and
+   Cambria "a" to "z" too (checked on every font of macOS and Microsoft Office, 7 Dec 2026).
+   The glyphs recognised without a close call (no rival, and no other glyph's rival) show
+   an order when at least 3 of them (`ORDER_MIN`) stand where it puts their letters and
+   none stands elsewhere: the Macintosh order (past glyph 97 only while no such glyph there
+   disagrees either), or a run of digits, capitals or small letters whatever its first
+   number. A glyph the shown order names a letter is held to that letter, which no other
+   glyph then gets, where the letter lies within `GLYPH_DISTANCE` and is in the glyph's close
+   call, or where the order puts the glyph's nearest letter on another glyph of the font:
+   the order settles close calls and glyphs drawn alike, it never overrides a drawing.
+   Shuffled or compacted glyph numbers show no order, and the font is read as before.
 7. **The font is accepted** only when at least 95 % of its inked glyphs' occurrences are
    recognised (`FONT_SHARE`) at a mean distance of at most 0.2 (`FONT_DISTANCE`).
 8. **The pages are read again** with the letters. A font any of whose pages is still
@@ -163,9 +188,41 @@ came out wrong; 12 of the 21 were recognised, with 70 of their 6,100 characters 
 as U+FFFD, mostly digits (no word tells 3 from 5); Times New Roman Italic, Arial Italic on
 the German texts, Courier New and the shortest, digit-heavy German text in Times New Roman
 were refused. A smaller share (0.35) let Arial Bold read "l" as "I" (their drawings differ by
-a few cells), a larger one (0.6, 0.75, 1.0) refused more and got nothing more right. Calibri and
-Cambria were not at hand to measure; Carlito, Calibri's twin, is drawn after Lato, so a
-Calibri font may be refused where Times New Roman is read. The reference drawings are made by
+a few cells), a larger one (0.6, 0.75, 1.0) refused more and got nothing more right.
+
+**Measured again with the glyph order (7 Dec 2026, #1068).** Calibri and Cambria of
+Microsoft Office for Mac were measured too (only measured, never committed; no Carlito
+subset is a fixture):
+
+| font | twin's letter, mean distance | at most | another letter nearer | within 0.05 |
+|---|---|---|---|---|
+| Calibri | 0.091 | 0.285 | 4 | 7 |
+| Calibri Bold | 0.085 | 0.261 | 3 | 10 |
+| Calibri Italic | 0.125 | 0.383 | 4 | 9 |
+| Calibri Bold Italic | 0.121 | 0.414 | 4 | 14 |
+| Cambria | 0.090 | 0.289 | 1 | 4 |
+| Cambria Bold | 0.061 | 0.275 | 0 | 1 |
+| Cambria Italic | 0.110 | 0.308 | 2 | 5 |
+| Cambria Bold Italic | 0.097 | 0.291 | 0 | 8 |
+
+Four texts (the tests' German and English ones, a German text of 451 characters and a
+digit-heavy one of 110) were set in each style of Times New Roman, Arial, Calibri and
+Cambria, with the fonts' own glyph numbers, as an Office PDF embeds them:
+
+| family (4 styles, 16 PDFs) | recognised before | U+FFFD before | recognised now | U+FFFD now |
+|---|---|---|---|---|
+| Times New Roman | 3 | 13 of 842 | 16 | 2 of 4,476 |
+| Arial | 8 | 30 of 2,412 | 16 | 8 of 4,476 |
+| Calibri | 2 | 16 of 568 | 5 | 32 of 1,403 |
+| Cambria | 14 | 110 of 4,256 | 15 | 92 of 4,366 |
+
+No letter came out wrong, before or now; nor with the glyph numbers compacted in the
+order of first use or shuffled (64 PDFs each), where no order shows and the fonts read as
+before. Calibri Italic and Bold Italic are still refused: Calibri numbers its small
+letters with their accented forms between them, so no run of letters shows, and Carlito's italic
+"a", "g" and "q" are too close to settle. Caladea draws "," and the low single quote
+alike, so Cambria's commas stay U+FFFD. Without the rule for rare letters, Calibri Bold's
+"“" and "–" were read as "º" and "~". The reference drawings are made by
 `scripts/letter_shapes.py shapes` from the pinned ChromeOS releases (SHA-256 in the script;
 licences in `THIRD_PARTY_LICENSES.md`), downloading only when a person runs it; the file it
 writes is committed, and no font file ships with sci2audio.
