@@ -64,6 +64,8 @@ class LayoutSettings:
     column_depth: int = 3  # columns of running text are looked for inside a column found,
     #                        and inside those, down to this many levels (1: the page's own
     #                        columns only; #32)
+    row_white: float = 2.0  # line pitches: white this tall under a row of side-by-side
+    #                         columns (authors) ends their band (#1978)
     running_words: float = 2.5  # a column set ragged right inside a column is running text
     #                             if its lines hold this many words on average (German
     #                             ones are long: under 3 a line in a narrow column) ... (#865)

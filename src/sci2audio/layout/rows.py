@@ -241,7 +241,7 @@ class RowRules:
         if after is not None and self.stacked(next_row, after):
             window.append(after)
         reach = self.settings.align * max(row.size for row in window)
-        if len(window) < 3 or any(self.runs_on(row) for row in window):
+        if len(window) < 3 or any(self._fills(row) for row in window):
             return None  # (justified rows fill their column: a list's entries)
         if len(_places([row.box.x0 for row in window], reach)) < 3:
             return None
@@ -249,6 +249,14 @@ class RowRules:
             return "right"
         middles = [(row.box.x0 + row.box.x1) / 2 for row in window]
         return "centred" if len(_places(middles, reach)) == 1 else None
+
+    def _fills(self, row: Row) -> bool:
+        """True if the row starts and ends within `fill_slack` of its column's edges, on
+        either side of them, as justified text does. A row reaching further past an edge
+        stands out of its column: a centred block's longest line, inside which a gutter that
+        one line may cross begins (an author's e-mail, Qiu p1, #1978)."""
+        slack = self.settings.fill_slack * row.size
+        return abs(row.box.x0 - row.left) <= slack and abs(row.right - row.box.x1) <= slack
 
     def _display(self, rows: list[Row]) -> bool:
         """True for the lines of a title or heading: bold, or bigger than the body text with
