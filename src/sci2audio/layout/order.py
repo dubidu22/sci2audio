@@ -211,6 +211,8 @@ def reading_order(
                 reading.ordered.append(after)
             continue
         cuts = gutters(band, width, size, settings)
+        if cuts and displayed(band, cuts, size, settings):
+            cuts = []
         strips = caption_strips(band, cuts, size, settings)
         band = across(band, strips or cuts, width, size, settings)
         depth = settings.column_depth - 1
@@ -227,6 +229,22 @@ def reading_order(
         if after:
             reading.ordered.append(after)
     return reading
+
+
+def displayed(band: list[Element], cuts: Cuts, size: float, settings: LayoutSettings) -> bool:
+    """True if the white the band's gutters (`cuts`) find is a display's, no gutter (#1954):
+    no column it makes is running text (`_running_column`), and the lines set in from the
+    band's left edge, by more than `fill_slack` em, are set in mathematics (`math_share` of
+    their letters). The sentences that lead into a display start at the text's edge, and a
+    display's pieces stand apart where its fractions, sums and brackets leave white; a
+    table's cells or an algorithm's lines are no mathematics, and keep their columns."""
+    slack = settings.fill_slack * size
+    columns = _columns([e for e in band if e.line], cuts)
+    if any(column and _running_column(column, slack, settings) for column in columns):
+        return False
+    left = min(e.box.x0 for e in band)
+    inner = [e.line for e in band if e.line and e.box.x0 > left + slack]
+    return bool(inner) and math_letters(inner, settings.math_fonts) >= settings.math_share
 
 
 def across(
@@ -876,16 +894,27 @@ def _running(band: list[Element], cuts: Cuts, size: float, settings: LayoutSetti
     columns = _columns([e for e in band if e.line], cuts)
     if not all(columns):
         return False
-    edges = [(min(e.box.x0 for e in c), max(e.box.x1 for e in c)) for c in columns]
-    justified = all(
-        _text([e for e in c if e.box.x0 <= left + slack and e.box.x1 >= right - slack])
-        >= settings.column_fill * _text(c)
-        for c, (left, right) in zip(columns, edges, strict=True)
+    return all(_justified(c, slack, settings) for c in columns) or all(
+        _ragged(c, *_span(c), slack, settings) for c in columns
     )
-    return justified or all(
-        _ragged(c, left, right, slack, settings)
-        for c, (left, right) in zip(columns, edges, strict=True)
-    )
+
+
+def _running_column(column: list[Element], slack: float, settings: LayoutSettings) -> bool:
+    """True if the column is running text, justified or set ragged right (`_running`)."""
+    return _justified(column, slack, settings) or _ragged(column, *_span(column), slack, settings)
+
+
+def _justified(column: list[Element], slack: float, settings: LayoutSettings) -> bool:
+    """True if `column_fill` of the column's letters are in lines that start and end within
+    `slack` of its edges."""
+    left, right = _span(column)
+    full = [e for e in column if e.box.x0 <= left + slack and e.box.x1 >= right - slack]
+    return _text(full) >= settings.column_fill * _text(column)
+
+
+def _span(column: list[Element]) -> tuple[float, float]:
+    """Where the column's elements start and end across the page."""
+    return min(e.box.x0 for e in column), max(e.box.x1 for e in column)
 
 
 # a word of letters, as prose has: maybe in quotes or brackets, hyphenated or cut at the
