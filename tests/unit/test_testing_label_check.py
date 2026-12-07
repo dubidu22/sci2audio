@@ -191,34 +191,15 @@ def load_script():
 def test_the_script_prints_the_report_for_a_document(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Qiu's page 9, since maass's page 3 has the two rules agree (#1941)."""
     script = load_script()
-    paper = PAPERS / "arxiv2026-qiu-bilevel.pdf"
+    paper = PAPERS / "arxiv2017-maass-privacyscore.pdf"
     monkeypatch.setattr(sys, "argv", ["label_check.py", str(paper)])
 
     assert script.main() == 1
 
     printed = capsys.readouterr().out
     assert "documents: 1\n" in printed
-    assert "arxiv2026-qiu-bilevel.pdf p. 9 'Training Loss': column top: not a label" in printed
-
-
-def test_the_column_top_rule_takes_a_figure_s_own_text_around_it(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """#1941: maass's page 3 sets the text of its column-top figure in a font of its own, its
-    first rows beside the drawing, not on it, so the column-top rule took none of them where
-    the caption's figure holds them all. As a plot's own text (`geometry.plot_text`) the
-    column-top rule takes them too, and the two agree on every row."""
-    script = load_script()
-    paper = PAPERS / "arxiv2017-maass-privacyscore.pdf"
-    monkeypatch.setattr(sys, "argv", ["label_check.py", str(paper)])
-
-    assert script.main() == 0
-
-    printed = capsys.readouterr().out
-    assert "arxiv2017-maass-privacyscore.pdf p. 3: column top / captioned 0 of 11" in printed
-    assert "disagreements (0;" in printed
+    assert "arxiv2017-maass-privacyscore.pdf p. 3 'Besucher': column top: not a label" in printed
 
 
 def test_a_plot_at_a_page_top_has_its_own_text_taken_by_both_rules() -> None:

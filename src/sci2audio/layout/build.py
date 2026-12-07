@@ -67,8 +67,10 @@ def build_document(content: Content, settings: LayoutSettings | None = None) -> 
         return build_tagged(content, settings)
     layout = _Layout(content, settings)
     units = [unit for page in content.pages for unit in layout.units(page)]
-    rules = row_rules([unit for unit in units if isinstance(unit, Row)], settings, layout.body)
-    fonts = text_fonts(content, layout.size, settings)  # no plot's own text is set in them
+    rows = [unit for unit in units if isinstance(unit, Row)]
+    rules = row_rules(rows, settings, layout.body)
+    filled = [piece for row in rows if rules.runs_on(row) for piece in row.pieces]
+    fonts = text_fonts(content, layout.size, settings, filled)  # no plot's own text is in them
     text = figure_text(units, rules, fonts)
     builder = Paragraphs(units, rules, text)
     blocks = builder.blocks()

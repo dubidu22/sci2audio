@@ -133,8 +133,9 @@ class _State:
     columns: dict[str, tuple[float, float]] = field(default_factory=dict)
     # the lines read as running text between a gutter figure and its caption (#1352)
     running: frozenset[str] = frozenset()
-    # the fonts of the text set away from every figure: no plot's own (#1941)
-    fonts: frozenset[str] = frozenset()
+    # the fonts of the running text and of the text away from every figure, which no plot's
+    # own text is set in (#1941); None: no line is taken for a plot's own
+    fonts: frozenset[str] | None = None
 
     def kind(self, item: _Item) -> BlockKind:
         return self.blocks[item.block].kind
@@ -160,10 +161,8 @@ def find_graphics(
     (`FigureText.label_items`); `columns` each text line's column edges, where its printed
     row has them; `running` the lines the figure text read as running text between a gutter
     figure and its caption (`FigureText.running_items`), which no caption takes; `fonts` the
-    fonts of the text away from every figure (`text_fonts`, found here if not given)."""
+    fonts no plot's own text is set in (`text_fonts`; without them none is taken)."""
     lengths = {li.id: len(li.text) for page in content.pages for li in page.lines}
-    if fonts is None:
-        fonts = text_fonts(content, body, settings)
     state = _State(
         blocks, body, settings, lengths, labels, columns=columns or {}, running=running, fonts=fonts
     )
@@ -505,7 +504,9 @@ def _own_text(group: list[_Item], items: list[_Item], state: _State) -> list[_It
     `plot_margin`, `float_gap` of slack across. A font the running text, a heading or a
     running head away from the figures is set in (`text_fonts`) is no plot's own: text in
     it beside a plot stays text."""
-    settings, body = state.settings, state.body
+    if state.fonts is None:
+        return []
+    settings, body, fonts = state.settings, state.body, state.fonts
     drawn = [i.box for i in items if i.line is None and i.id not in state.taken]
     box = plot_box(
         union([i.box for i in group]), drawn, settings.axis_reach * body, settings.line_width * body
@@ -517,21 +518,24 @@ def _own_text(group: list[_Item], items: list[_Item], state: _State) -> list[_It
         if i.line is not None
         and i.id not in state.taken
         and state.kind(i) in _TAKE
-        and plot_text(i.line, state.fonts)
+        and plot_text(i.line, fonts)
         and around(box, i.box, reach, slack)
     ]
 
 
-def text_fonts(content: Content, body: float, settings: LayoutSettings) -> frozenset[str]:
-    """The fonts of the text lines set further than `plot_margin` from every figure: from
-    the box the graphics drawn together (within `figure_reach`, as the reading order groups
-    them) span with their axes (`geometry.plot_box`), where they are more than lines or a
-    mark (`geometry.minor`). Text in them is no plot's own (#1941): the running text's, a
-    heading's, a running head's. Asked once per document, by the column-top rule
-    (`figure_text`) and by this pass."""
+def text_fonts(
+    content: Content, body: float, settings: LayoutSettings, filled: Iterable[TextLine] = ()
+) -> frozenset[str]:
+    """The fonts no plot's own text is set in (#1941): those of the lines that fill their
+    column (`filled`, running text wherever it stands), and of the text lines set further
+    than `plot_margin` from every figure (the running text's, a heading's, a running
+    head's): from the box the graphics drawn together (within `figure_reach`, as the
+    reading order groups them) span with their axes (`geometry.plot_box`), where they are
+    more than lines or a mark (`geometry.minor`). Asked once per document, by the
+    column-top rule (`figure_text`) and by this pass."""
     reach, thin = settings.plot_margin * body, settings.line_width * body
     mark, axes = settings.mark_height * body, settings.axis_reach * body
-    fonts: set[str] = set()
+    fonts: set[str] = {font for line in filled for font in fonts_of(line)}
     for page in content.pages:
         drawn = [g.box for g in (*page.pictures, *page.drawings) if g.box]
         groups: dict[int, list[Box]] = {}
