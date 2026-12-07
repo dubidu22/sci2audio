@@ -1118,6 +1118,58 @@ def test_a_title_on_a_banner_s_background_stays_text() -> None:
     assert next(b.text for b in of(doc, BlockKind.PARAGRAPH)) == joined_text(title)
 
 
+def computo_logo(x0: float, y0: float) -> list[Drawing]:
+    """The Computo logo as regMMD's page 1 draws it (#1962): a mark of five paths, 63 by
+    62 points, and under it the word "COMPUTO" as seven letter shapes, no text."""
+    mark = [
+        Drawing("mark0", Box(x0, y0, x0 + 9, y0 + 62)),
+        Drawing("mark1", Box(x0 + 18, y0 + 27, x0 + 27, y0 + 54)),
+        Drawing("mark2", Box(x0 + 27, y0, x0 + 63, y0 + 27)),
+        Drawing("mark3", Box(x0 + 27, y0 + 36, x0 + 63, y0 + 62)),
+        Drawing("mark4", Box(x0 + 54, y0 + 36, x0 + 63, y0 + 45)),
+    ]
+    word = [
+        Drawing(f"letter{k}", Box(x0 + 9 + 6.5 * k, y0 + 71, x0 + 13 + 6.5 * k, y0 + 79))
+        for k in range(7)
+    ]
+    return mark + word
+
+
+def test_a_banner_with_a_logo_drawn_on_it_is_no_figure() -> None:
+    """#1962, regMMD's page 1: a filled background as wide as the page (the journal's
+    banner) with a logo drawn on it in paths, with no text of its own and no caption, is no
+    FIGURE: a logo is no figure (the truth README), so the script does not open with a
+    skipped figure. Its graphics are read, silent, with the title on the banner."""
+    banner = Drawing("banner", Box(0, 0, 600, 208))
+    logo = computo_logo(26, 28)
+    title = [sans(f"Title line {k}", 200, 40 + 28 * k, 560, size=24) for k in range(3)]
+    doc = build([banner, *logo, *title, *running(top=240, count=10)])
+    assert of(doc, BlockKind.FIGURE) == []
+    graphics = {banner.id} | {d.id for d in logo}
+    holder = [b for b in doc.blocks if graphics & {p.item for p in b.parts}]
+    assert [(b.kind, b.text) for b in holder] == [(BlockKind.PARAGRAPH, joined_text(title))]
+    assert graphics <= {p.item for p in holder[0].parts}
+
+
+def test_a_plot_on_a_page_wide_band_is_still_a_figure() -> None:
+    """The banner rule (#1962) is kept narrow: a plot with its own text (#1941) drawn on a
+    page-wide band is a figure, and so is a plot of paths standing in the text below a
+    banner with a logo."""
+    graphics, text = r_histogram()
+    band = Drawing("band", Box(0, 250, 600, 450))
+    doc = build([*running(count=4), band, *graphics, *text, *running(top=470, count=4)])
+    (figure,) = of(doc, BlockKind.FIGURE)
+    assert {g.id for g in graphics} <= {p.item for p in figure.parts}
+
+    banner = Drawing("banner", Box(0, 0, 600, 208))
+    plot = [
+        Drawing(f"path{k}", Box(150 + 50 * k, 400 + 15 * k, 200 + 50 * k, 480)) for k in range(5)
+    ]
+    doc = build([banner, *computo_logo(26, 28), *running(top=240, count=10), *plot])
+    (figure,) = of(doc, BlockKind.FIGURE)
+    assert [p.item for p in figure.parts] == [d.id for d in plot]
+
+
 def test_text_on_a_background_stays_running_text() -> None:
     """A background box (one drawing) around a paragraph keeps the paragraph, whether its
     text is set at the body size or smaller (an aside): one drawing holding all the text is
