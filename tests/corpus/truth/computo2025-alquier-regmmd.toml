@@ -3,9 +3,9 @@ file = "papers/computo2025-alquier-regmmd.pdf"
 # Drafted from the PDF's pages alone (Computo; "LaTeX via pandoc", LuaTeX, as the file says);
 # the authors' source was not fetched (#1698).
 # Known differences, each a gap in tests/unit/test_layout_corpus.py naming its Issue: page
-# 1's footnote is a paragraph (#1961), its banner with the logo is a figure (#1962), three
-# displays are paragraphs (#1943), and page 9's paragraph with code in its sentences is cut
-# in two (#1963). The contents' second page is contents since #1942.
+# 1's banner with the logo is a figure (#1962), three displays are paragraphs (#1943), and
+# page 9's paragraph with code in its sentences is cut in two (#1963). The contents' second
+# page is contents since #1942, and page 1's footnote a footnote since #1961.
 drafted_from = ["pdf"]
 # Printed in three lines in the banner of page 1, "maxi-mum" split at the second line's end;
 # read as one block of three lines (#1698).
