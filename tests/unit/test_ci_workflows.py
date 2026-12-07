@@ -1051,6 +1051,101 @@ def test_a_repeated_mutation_request_waits_and_another_runs_beside_it() -> None:
     assert "inputs." not in block(job, "    concurrency:")
 
 
+def test_each_mutmut_process_gets_a_share_of_the_runners_memory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """mutmut runs one mutant per CPU at once beside its own process (#1899): each gets an
+    equal share, so mutants that never end cannot together take all of a runner's memory."""
+    module = mutation_script()
+    sizes = {"SC_PAGE_SIZE": 4096, "SC_PHYS_PAGES": 16 * 2**30 // 4096}
+    monkeypatch.setattr(module.os, "sysconf", sizes.__getitem__, raising=False)  # Windows has none
+    monkeypatch.setattr(module.os, "cpu_count", lambda: 4)
+    assert module.memory_cap() == 16 * 2**30 // 5
+    monkeypatch.setattr(module.os, "cpu_count", lambda: None)  # unknown: as if one CPU
+    assert module.memory_cap() == 16 * 2**30 // 2
+
+
+def test_the_mutation_run_caps_memory_before_mutmut_starts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """mutmut forks every mutant from its own process, so a cap set before it starts holds
+    for each mutant (#1899)."""
+    module = mutation_script()
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "pyproject.toml").write_text(
+        'pytest_add_cli_args_test_selection = ["tests/"]\n', encoding="utf-8"
+    )
+    monkeypatch.setenv("MUTANTS", "sci2audio.textprep.citations*")
+    monkeypatch.setenv("TESTS", "tests/unit/test_textprep_citations.py")
+    monkeypatch.setenv("SLICE", "1")
+    calls: list[object] = []
+    monkeypatch.setattr(module, "memory_cap", lambda: 123)
+    monkeypatch.setattr(module, "cap_memory", lambda limit: calls.append(("cap", limit)))
+
+    def mutmut(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        calls.append(("mutmut", command[1:]))
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(module.subprocess, "run", mutmut)
+    with pytest.raises(SystemExit) as stop:
+        module.run()
+    assert stop.value.code == 0
+    assert calls == [
+        ("cap", 123),
+        ("mutmut", ["-m", "mutmut", "run", "sci2audio.textprep.citations*"]),
+    ]
+
+
+# A child Python that loads mutation.py and caps its own memory as the run does.
+CAPPED = """
+import importlib.util, resource, sys
+spec = importlib.util.spec_from_file_location("m", ".github/scripts/mutation.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+limit = int(sys.argv[1]) if len(sys.argv) > 1 else module.memory_cap()
+module.cap_memory(limit)
+assert resource.getrlimit(resource.RLIMIT_DATA) == (limit, limit), "no cap"
+"""
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the mutation runners are Linux")
+def test_a_mutant_that_keeps_appending_ends_with_a_memory_error_under_the_cap() -> None:
+    """The two looping mutants of `_Rules._mixed` append an edit on every pass; under the
+    cap one ends with a MemoryError, a failed test, so it counts as killed and the runner
+    lives (#1899). Without a cap this child stops after about 400 MB."""
+    loop = "found = []\nfor n in range(3_000_000):\n    found.append((n, n + 1, '', 'x'))\n"
+    child = subprocess.run(
+        [sys.executable, "-c", CAPPED + loop, str(64 * 2**20)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert child.returncode == 1, child.stderr
+    assert "MemoryError" in child.stderr
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the mutation runners are Linux")
+def test_an_unmutated_test_run_passes_under_the_cap() -> None:
+    """The cap leaves room for an ordinary run: mutmut's first, unmutated run of the tests
+    must pass under it, or no mutant is checked (#1899)."""
+    test = (
+        "tests/unit/test_textprep_citations.py"
+        "::test_in_a_bracket_with_other_text_only_the_citations_go"
+    )
+    run = f"import pytest\nsys.exit(pytest.main(['-q', '-p', 'no:cacheprovider', {test!r}]))\n"
+    child = subprocess.run(
+        [sys.executable, "-c", CAPPED + run],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    assert child.returncode == 0, child.stdout + child.stderr
+
+
 def isolate_script():  # type: ignore[no-untyped-def]
     """`.github/scripts/isolate.py`, imported as a module."""
     script = ROOT / ".github" / "scripts" / "isolate.py"

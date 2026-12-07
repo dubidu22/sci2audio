@@ -85,6 +85,29 @@ def mine() -> list[str]:
     return globs()[int(env("SLICE")) - 1 :: runners()]
 
 
+def memory_cap() -> int:
+    """Bytes each process of the run may hold: an equal share of the runner's memory for
+    mutmut's own process and for each mutant it runs at once, one per CPU (its default)."""
+    total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    return total // ((os.cpu_count() or 1) + 1)
+
+
+def cap_memory(limit: int) -> None:
+    # Two mutants of _Rules._mixed in citations.py never end and append on every pass: a
+    # hosted runner ran out of memory and lost its share of the run with no artifact (#1899,
+    # #1098). mutmut 3.8.1 has no memory limit, and its time limit counts CPU seconds, which
+    # such a mutant reaches only after it has taken the runner's memory. mutmut and every
+    # mutant it forks inherit this cap, so such a mutant fails its test with a MemoryError
+    # and counts as killed. RLIMIT_DATA rather than RLIMIT_AS: it counts memory a process
+    # can write, not address space only reserved (malloc arenas, mapped libraries), so an
+    # ordinary run cannot hit it without using the memory.
+    if sys.platform != "linux":
+        return  # the runners are Linux (mutation.yml); other systems count this limit apart
+    import resource
+
+    resource.setrlimit(resource.RLIMIT_DATA, (limit, limit))
+
+
 def run() -> None:
     # mutmut reads its test selection only from pyproject.toml: set it in this checkout
     # (never committed) to the paths asked for, so its first, unmutated run is short too.
@@ -94,6 +117,7 @@ def run() -> None:
     selection = f"pytest_add_cli_args_test_selection = {json.dumps(tests())}"
     PYPROJECT.write_text(SELECTION.sub(selection, text), encoding="utf-8")
     print(f"mutants: {' '.join(mine())}\n{selection}", flush=True)
+    cap_memory(memory_cap())
     command = [sys.executable, "-m", "mutmut", "run", *mine()]
     sys.exit(subprocess.run(command, check=False).returncode)  # noqa: S603 (no shell)
 
