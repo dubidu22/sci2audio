@@ -45,9 +45,8 @@ def read_all(text: str, language: str = "en") -> str:
         ("en", "Both [1] and [3] show it.", "Both references 1 and 3 show it."),
         ("de", "Beide [1] und [3] zeigen es.", "Beide Quellen 1 und 3 zeigen es."),
         ("de", "Die beiden [1] und [3] zeigen es.", "Die beiden Quellen 1 und 3 zeigen es."),
-        # ... and after "as", "z. B." and "bspw." the sentence needs it: held read as before
-        # until #1396 settles a single bracket and a list there (#624; "As show, it
-        # holds." otherwise)
+        # ... and after "as", "z. B." and "bspw." the sentence needs it, as it needs a single
+        # bracket or a list there (#1396; "As show, it holds." otherwise)
         ("en", "As [1] and [3] show, it holds.", "As references 1 and 3 show, it holds."),
         ("en", "It holds, as [1] and [3] show.", "It holds, as references 1 and 3 show."),
         ("en", "Such as [1] and [3] here.", "Such as references 1 and 3 here."),
