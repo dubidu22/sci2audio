@@ -48,10 +48,14 @@ CASES = {
 }
 
 
-@pytest.fixture(autouse=True)
-def calls():
+def start_quiet(monkeypatch: pytest.MonkeyPatch, bound: float = 10.0) -> None:
     KEPT.clear()
     gc.collect()  # objects of an earlier test die now, not while this one records
+
+
+@pytest.fixture(autouse=True)
+def calls(monkeypatch):
+    start_quiet(monkeypatch)
     broken.CALLS.clear()
     yield broken.CALLS
     broken.CALLS.clear()
@@ -531,3 +535,52 @@ def test_a_plugin_error_whose_str_blocks_is_given_up(hang) -> None:
     [problem] = run.problems
     assert problem.step == "slow-message"
     assert "took longer than 0.2 s" in problem.message
+
+
+# ---- each test starts with a quiet collector (#2009) ------------------------------------
+
+
+def test_an_earlier_test_s_thread_inside_a_collection_is_waited_out(monkeypatch) -> None:
+    """A guard worker an earlier test let go may still be inside a collection as the next test
+    starts; while it is, `gc.collect()` frees nothing (#804), and the young canary is not found."""
+    inside, release = threading.Event(), threading.Event()
+
+    def finish() -> None:
+        _Held(inside, release)
+        gc.collect()
+
+    leftover = threading.Thread(target=finish, name="text step let-go", daemon=True)
+    leftover.start()
+    assert inside.wait(10)
+    threading.Timer(0.3, release.set).start()  # it ends on its own, as a let-go worker does
+    start_quiet(monkeypatch)
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        canary = plugins._canary()
+        assert gc.collect(1) == plugins._CANARY_SIZE == 1
+        assert canary() is None
+    finally:
+        if was_enabled:
+            gc.enable()
+
+
+def test_a_thread_of_an_earlier_test_that_does_not_end_is_named(monkeypatch) -> None:
+    release = threading.Event()
+    leftover = threading.Thread(target=release.wait, args=(10,), name="text step held", daemon=True)
+    leftover.start()
+    try:
+        with pytest.raises(pytest.fail.Exception, match="text step held"):
+            start_quiet(monkeypatch, bound=0.2)
+    finally:
+        release.set()
+        leftover.join(10)
+
+
+def test_a_test_starts_with_the_guard_state_of_a_fresh_process(monkeypatch) -> None:
+    """A worker let go out of a hung collection ends it as a breeding failure, which makes later
+    calls accepted early; a hung worker left in the guard's state makes them not wait."""
+    monkeypatch.setattr(plugins, "_breeding_failed", True)
+    monkeypatch.setattr(plugins, "_hung_collection", (threading.current_thread(), {}))
+    start_quiet(monkeypatch)
+    assert (plugins._hung_collection, plugins._breeding_failed) == (None, False)
