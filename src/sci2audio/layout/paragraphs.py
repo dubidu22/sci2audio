@@ -447,10 +447,21 @@ def make_row(
         edges[0],
         edges[1],
         page,
-        letter_size(runs) or settings.body_size,
+        _size(runs) or settings.body_size,
         _bold(runs, settings),
         bars.meeting(box) if bars is not None else (),
     )
+
+
+def _size(runs: list[TextRun]) -> float:
+    """The size most of the letters have. In a line that holds prose (letters in a
+    proportional font) the typewriter runs are not weighed: code inside a sentence may be
+    set a size smaller than the words around it, and a line holding more code than words
+    is still a line of its paragraph (regMMD's R calls, 10 point in 10.9 point text, #1963)."""
+    other = [run for run in runs if not monospace(run.font)]
+    if any(ch.isalpha() for run in other for ch in run.text):
+        runs = other
+    return letter_size(runs)
 
 
 def _bold(runs: list[TextRun], settings: LayoutSettings) -> bool:
