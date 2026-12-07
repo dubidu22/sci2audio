@@ -1247,6 +1247,36 @@ def test_the_last_line_of_a_full_page_is_not_a_footer() -> None:
     assert texts(doc, BlockKind.FURNITURE) == []
 
 
+def test_a_one_off_line_apart_under_the_text_in_the_bottom_band_is_a_footer() -> None:
+    """#1956 (Qiu p1): the NeurIPS preprint style's "Preprint." stands alone at the foot of
+    page 1, in the bottom band but above the footer band, `apart` em under the text: a
+    footer, at body size too. A paragraph's last line at the same place, close under the
+    line above it, is read."""
+    body = column("text-", LEFT, RIGHT, 100, 44)  # down to y 712
+    preprint = line("Preprint.", LEFT, 735, LEFT + 40)
+    doc = build_document(content([*body, preprint]))
+    assert texts(doc, BlockKind.FURNITURE) == ["Preprint."]
+    assert roles(doc) == ["footer"]
+    full = column("text-", LEFT, RIGHT, 105, 45)  # down to y 731
+    last = line("ends here.", LEFT, 735, LEFT + 40)
+    doc = build_document(content([*full, last]))
+    assert texts(doc, BlockKind.FURNITURE) == []
+    assert last.text in texts(doc, BlockKind.PARAGRAPH)
+
+
+def test_a_display_at_the_foot_close_under_the_text_is_read_though_its_bar_is_lower() -> None:
+    """#1956 (Qiu p25): a display above the page number, 4 pt under the text. Its fraction
+    bar, a drawing inside it, stands 15 pt under the text: the white above the display is
+    measured from its own top, so it is no footer."""
+    body = column("text-", LEFT, RIGHT, 108, 43)  # down to y 706
+    display = line("C = a/4 + b", 216, 710, 395, size=7, height=22)  # its middle in the band
+    bar = Drawing("bar", Box(252, 721, 263, 722))
+    number = line("25", 295, 745, 305)
+    doc = build_document(content([*body, display, number], drawings=(bar,)))
+    assert texts(doc, BlockKind.FURNITURE) == ["25"]
+    assert display.text in texts(doc)
+
+
 def test_a_word_alone_at_the_foot_is_not_a_page_number_but_a_numeral_is() -> None:
     body = column("text-", LEFT, RIGHT, 100, 47)  # down to y 754
     words = [line(word, LEFT, 758, LEFT + 30) for word in ("Vivid",)]  # close to the text

@@ -74,10 +74,9 @@ NOT_YET_FOOTNOTES: dict[tuple[str, int, str], int] = {
 NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {}
 # Truth furniture not yet in furniture blocks, as (paper, page, kind): every item of that
 # kind on that page, each with the Issue that brings it there. The part of regMMD's table
-# of contents on page 2 is read (#1698), and so is the preprint style's "Preprint." at the
-# foot of Qiu's page 1 (#1699); regMMD's journal lines on page 1 are footers since #1960.
+# of contents on page 2 is read (#1698); regMMD's journal lines on page 1 are footers since
+# #1960, and the preprint style's "Preprint." at the foot of Qiu's page 1 since #1956.
 NOT_YET_FURNITURE: dict[tuple[str, int, str], int] = {
-    ("arxiv2026-qiu-bilevel", 1, "footer"): 1956,
     ("computo2025-alquier-regmmd", 2, "contents"): 1942,
 }
 # Pages whose FIGURE or unnumbered FORMULA blocks are not yet the truth's: the count layout

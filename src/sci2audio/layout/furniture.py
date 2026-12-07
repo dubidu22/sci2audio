@@ -54,6 +54,11 @@ an ISSN in a banner, the dates and the DOI under the authors (#1960). A line the
 of such fields is a footer, by their shape: an ISSN, a DOI, a date after a label and a colon.
 Only on the first page, and a DOI that ends a sentence stays text: a reference list prints
 the same fields, and they are read there.
+
+A one-off line at the foot of a page, above the footer band, is a footer when it is the
+page's lowest line, alone, with white of `apart` em between it and everything above it, as
+the preprint style's "Preprint." (#1956): a paragraph's last line stands close under its
+paragraph, and a display's fraction bar, inside it, is no white.
 """
 
 from __future__ import annotations
@@ -431,10 +436,37 @@ class _Page:
                 found[line.id] = RUNNING_HEAD
             elif box.y0 >= (1 - settings.footer_band) * height and loose:
                 found[line.id] = FOOTER
+        found.update(dict.fromkeys(self._one_off_footer(found), FOOTER))
         body = [line for line in self.lines if line.id not in found]
         found.update(_line_numbers(body, settings))
         found.update(_contents([line for line in body if line.id not in found], settings))
         return found
+
+    def _one_off_footer(self, found: dict[str, FurnitureRole]) -> list[str]:
+        """A line alone at the foot of the page, in the bottom band, with `apart` em of white
+        between its own top and every other line and graphic but furniture: a footer, though
+        above the footer band and at body size, as the NeurIPS preprint style's "Preprint."
+        on page 1 (#1956). A caption's label or a heading's size make it text, and so does a
+        second such line close above it (a short paragraph's lines). A graphic inside the
+        line is no white: a display's fraction bar stands well under the text above the
+        display, which is read (Qiu p25)."""
+        settings, page = self.settings, self.page
+        rest = [line for line in self.lines if line.id not in found]
+        if not rest:
+            return []
+        line = max(rest, key=lambda li: boxed(li).y1)
+        box = boxed(line)
+        above = [boxed(o) for o in rest if o is not line] + self.graphics
+        if (
+            self.bands.band(box, page, wide=True) != "bottom"
+            or line.id not in self.alone
+            or line.id in self.notes
+            or any(b.y1 > box.y0 - settings.apart * self.size for b in above)
+            or line_size(line) > settings.head_size * self.size
+            or starts_with_label(line.text)
+        ):
+            return []
+        return [line.id]
 
     def _is_page_number(self, line: TextLine) -> bool:
         """Alone on its row, a number, not large, no graphic beside it (an axis tick), and no
