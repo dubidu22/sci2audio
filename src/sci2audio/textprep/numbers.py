@@ -25,6 +25,8 @@ quotes the printed text.
   exponent whose raise only its run shows (a `sup` tag, or set small and raised:
   `footnotes.raised_exponents`) is read as if printed in superscripts, and one no rule here
   or in the units step reads is written so ("2⁸"), since "28" is another number (#576).
+  An "x" between a power read in words ending in a number and a number reads "times" ("x¹ x
+  3" is "x to the power of 1 times 3", #1906).
 - N7, N8 (D-186): ratios "3:1" read "3 to 1"; fractions "1/2" read "1 half", "17/20" read
   "17 out of 20", and an "x" between one and a number "times" (#1903).
 - N9 (D-188): ISO dates read "12 March 2019", and an "x" between one and a number "times"
@@ -221,9 +223,11 @@ _LONGEST_LIST = 8  # numbers looked back over, so a long list stays quick
 
 # --- N5, N6 powers ---------------------------------------------------------------------------
 # a number base glued after "Nx" too, which a second run finds after the x's words ("1x10^3"
-# is "1 times 10^3" then); kept only where the units step reads that x (`_x_unread_before`)
-_AFTER_X = r"|(?<=[\d" + SUPERSCRIPTS + r"][xX])|(?<=[\d" + SUPERSCRIPTS + r"] [xX])"
-_NUMBER_BEFORE_X = re.compile(r"[\d" + SUPERSCRIPTS + r"] ?[xX]\Z")
+# is "1 times 10^3" then); kept only where the units step reads that x (`_x_unread_before`).
+# A braced or bracketed exponent's closing bracket counts as such a number: the x after
+# "y^{12}" is read when this step reads it (#1906)
+_AFTER_X = r"|(?<=[\d" + SUPERSCRIPTS + r"})][xX])|(?<=[\d" + SUPERSCRIPTS + r"})] [xX])"
+_NUMBER_BEFORE_X = re.compile(r"[\d" + SUPERSCRIPTS + r"})] ?[xX]\Z")
 _POWER_OF_TEN = re.compile(r"(?:(?<![\w.,^])" + _AFTER_X + r")(?P<base>10)(?P<exp>" + SUPER + ")")
 _SIGNED_POWER = re.compile(
     r"(?:(?<![\w.,^])" + _AFTER_X + r")"
@@ -585,32 +589,50 @@ def find_numbers(
     # the "x" after a fraction that this step reads "times" is read by the rules that ask
     # whether the units step reads an x, as a second run finds "times" there (#1903)
     fraction_xs = _xs_read_after_fractions(text, fractions)
-    x_read = _x_read_or_borrowed(text, [x for _, x in fraction_xs])
-    found = pick(
-        [
-            *arrows(text),
-            *dates,
-            *_slash_dates(text, region_of(language)),
-            *_unjoined(text, _roman_numerals(plain, text)),
-            *_grouped_digits(text),
-            *_unjoined(text, _powers(text, plain, x_read), POWER_RANGE),
-            *_minus_signs(text),
-            *ranges,
-            *_trailing_zeros(text, _range_joins(text, ranges)),
-            *_counts(text, forced, spots),
-            *ratios(text, x_read),
-            *fractions,
+    # ... and so is the "x" after a power it reads in words ending in a number (#1906); a
+    # power glued after such an x is read only then, so the powers are found again until no
+    # new x is ("x¹ x10^3 x 3")
+    power_xs: list[tuple[Candidate, Candidate]] = []
+    while True:
+        x_read = _x_read_or_borrowed(text, [x for _, x in (*fraction_xs, *power_xs)])
+        powers = _unjoined(text, _powers(text, plain, x_read), POWER_RANGE)
+        read_powers = set(powers)
+        found = pick(
+            [
+                *arrows(text),
+                *dates,
+                *_slash_dates(text, region_of(language)),
+                *_unjoined(text, _roman_numerals(plain, text)),
+                *_grouped_digits(text),
+                *powers,
+                *_minus_signs(text),
+                *ranges,
+                *_trailing_zeros(text, _range_joins(text, ranges)),
+                *_counts(text, forced, spots),
+                *ratios(text, x_read),
+                *fractions,
+            ]
+        )
+        seen = {x.start for _, x in power_xs}
+        more = [
+            (power, x)
+            for power, x in _xs_read_after_powers(text, [c for c in found if c in read_powers])
+            if x.start not in seen
         ]
-    )
+        if not more:
+            break
+        power_xs += more
     # a range glued to a word's full stop is left whole, for the citations step (#1807)
     found = outside_glued_runs(found, glued_to_a_word(text, "en"))
     read_dates = [c for c in found if c in dates]
+    kept = set(found)
     return pick(
         [
             *found,
             *tildes_read_after(text, found, "en"),
             *_xs_read_after_dates(text, read_dates),
             *(x for fraction, x in fraction_xs if fraction in found),
+            *(x for power, x in power_xs if power in kept),
         ]
     )
 
@@ -694,7 +716,31 @@ def _xs_read_after_fractions(
     return xs
 
 
+def _xs_read_after_powers(
+    printed: str, powers: list[Candidate]
+) -> list[tuple[Candidate, Candidate]]:
+    """The units step's "times" for an "x" between a power this step reads in words ending
+    in a number ("to the power of 1") and a number, which the units step leaves after a
+    letter's power ("x¹ x 3") or one in braces ("y^{12} x 3"): a second run reads it after
+    "to the power of 1", so this run does too, as "2^4 x1" and "10² x 3" read (#1906). The
+    units step is asked over the power's words and a window after it, as `_xs_read_after_dates`
+    asks over a date's; a power read "squared" leaves the x as printed on both runs ("x² x1").
+    Borrowing the units step's words is bound by "A step that proposes another step's reading"
+    in `readings.py`. Each x comes with its power, as it is read only where that is."""
+    xs = []
+    for c in powers:
+        if _X_BEFORE_A_NUMBER.match(printed, c.end) is None:
+            continue  # "= 10³x": no number after the x, a reading of its own (#2073)
+        x = _x_borrowed(printed, c.end, c.replacement, "a power")
+        if x is not None:
+            xs.append((c, x))
+    return xs
+
+
 _DIGITS = re.compile(r"\d+")
+# an "x" right after a power, glued or after one space, before a number, glued or after one
+# space (#1906)
+_X_BEFORE_A_NUMBER = re.compile(r" ?[xX] ?\d")
 
 
 def _x_borrowed(printed: str, end: int, lead: str, what: str) -> Candidate | None:
