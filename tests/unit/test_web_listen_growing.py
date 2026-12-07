@@ -35,6 +35,8 @@ from web_helpers import (
 )
 
 from sci2audio.app import AudioProgress, JobSettings, Phase
+from sci2audio.app import audio as audio_job
+from sci2audio.app import audiobook as app_book
 from sci2audio.app.audiobook import AUDIO_RECORD, Made, book_key
 from sci2audio.app.playable import read_record
 from sci2audio.voices import EngineError
@@ -248,6 +250,80 @@ def test_a_readalong_file_the_record_does_not_vouch_for_shows_no_growing_view(
     assert 'id="listen-problem"' in text
     assert 'id="player-data"' not in text
     assert fragment(growing, 0).status_code == 404
+
+
+def test_the_chapters_that_play_stay_served_while_the_job_puts_the_next_step_in_place(
+    growing: Growing, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each step puts the new read-along file in place before the chapter record names it,
+    and the finished book's records come after the last one (#1145): a page that plays the
+    book meanwhile still gets its chapters' MP3s and fragments, with the same stamp. A 404
+    there left the player waiting on a file that never loaded."""
+    data = growing.data()
+    url = f"/api/v1/documents/{growing.doc}/audiobook/"
+    kept = ("first", "chunks", "chapter", "html", "audiobook")
+    before = [{k: fragment(growing, n).json()[k] for k in kept} for n in range(2)]
+    seen: list[tuple[str, int, bool]] = []  # what was asked, its status, the fragment unchanged
+    between: list[bool] = []  # a look while the record still names the new read-along pending
+
+    def look() -> None:
+        record = read_record(growing.work)
+        between.append(
+            record is not None and any(f.name.endswith(".readalong.json") for f in record.pending)
+        )
+        for n, chapter in enumerate(data["chapters"]):
+            seen.append(
+                (chapter["file"], growing.client.get(url + chapter["file"]).status_code, True)
+            )
+            part = fragment(growing, n)
+            same = part.status_code == 200 and {k: part.json()[k] for k in kept} == before[n]
+            seen.append((f"fragment {n}", part.status_code, same))
+
+    def looked_first(original: Any) -> Any:
+        def call(*args: Any, **kwargs: Any) -> Any:
+            look()
+            return original(*args, **kwargs)
+
+        return call
+
+    monkeypatch.setattr(audio_job, "write_record", looked_first(audio_job.write_record))
+    monkeypatch.setattr(audio_job, "_write_records", looked_first(audio_job._write_records))
+    assert growing.finish()["state"] == "done"
+    assert any(between)  # the looks did come while a read-along was pending
+    assert all(before[n]["audiobook"] == data["audiobook"] for n in range(2))
+    assert [s for s in seen if s[1] != 200 or not s[2]] == []
+
+
+def test_a_request_that_read_the_record_before_a_step_and_its_file_after_looks_again(
+    growing: Growing, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A request reads the chapter record first and the read-along file later: a step can
+    record and put its new read-along file in place between the two (#1145). The record it
+    read does not vouch for that file yet; a second look reads the record after the file."""
+    first = growing.data()["chapters"][0]["file"]
+    url = f"/api/v1/documents/{growing.doc}/audiobook/{first}"
+    written: list[Any] = []  # every chapter record the job writes, in order
+    answers: list[int] = []
+    real = app_book.read_record
+
+    def recording(record_of: Any) -> Any:
+        def call(work: Path, record: Any) -> None:
+            last = written[-1].pending if written else ()
+            if not answers and any(f.name.endswith(".readalong.json") for f in last):
+                # the step's read-along file is in place now; the request reads the record
+                # as it was before the step vouched for that file
+                reads = iter([written[-2]])
+                monkeypatch.setattr(app_book, "read_record", lambda w: next(reads, None) or real(w))
+                answers.append(growing.client.get(url).status_code)
+                monkeypatch.setattr(app_book, "read_record", real)
+            record_of(work, record)
+            written.append(record)
+
+        return call
+
+    monkeypatch.setattr(audio_job, "write_record", recording(audio_job.write_record))
+    assert growing.finish()["state"] == "done"
+    assert answers == [200]
 
 
 @pytest.mark.parametrize(
