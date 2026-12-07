@@ -744,6 +744,71 @@ def test_the_gap_after_a_subscript_is_measured_from_the_line_s_end() -> None:
     assert paragraphs(doc) == ["\n".join(printed)]
 
 
+def _sub_led(
+    words: str, script: str, rest: str, y: float, start: float, white: float = 4.0
+) -> list[TextLine]:
+    """A body line stored as three pieces: its words to x 191, a smaller subscript set 3 pt
+    lower and stacked back under their end from `start`, and the rest of the line after
+    `white`, a word space by default (Qiu p6 "where Bfx | t and Bfy,j | t | denote")."""
+    return [
+        line(words, LEFT, y, 191),
+        line(script, start, y + 3, start + 3, size=7),
+        line(rest, 191 + white, y, RIGHT),
+    ]
+
+
+def test_a_subscript_piece_and_the_word_space_after_it_cut_no_line() -> None:
+    """#2019: two body lines, each stored as words, a lone subscript stacked under their end
+    and the rest of the line. The word space after each subscript stands at one place in both
+    lines, so it lines up like white between table cells; it is a word space all the same,
+    narrower than the gap at which extraction ends a line (#27), and cuts neither line."""
+    y = 100 + 2 * PITCH
+    first = _sub_led("we read every estimate of B", "t", "and the batches used here", y, 177)
+    second = _sub_led("for the gradients and B", "s", "and the batches for the", y + PITCH, 181)
+    text = lines("a", LEFT, RIGHT, 100, 2, last=1.0)
+    after = lines("b", LEFT, RIGHT, y + 2 * PITCH, 2)
+    doc = build_document(content([*text, *first, *second, *after]))
+    assert paragraphs(doc) == [
+        "\n".join(
+            [
+                *(li.text for li in text),
+                "we read every estimate of Bt and the batches used here",
+                "for the gradients and Bs and the batches for the",
+                *(li.text for li in after),
+            ]
+        )
+    ]
+
+
+def test_white_of_an_em_after_a_stacked_subscript_still_parts_cells() -> None:
+    """#2019 keeps a table's cells: white as wide as the gap at which extraction ends a line
+    (`line_gap`), lined up in two rows, parts cells even after a subscript stacked back under
+    the cell before it."""
+    y = 100 + 2 * PITCH
+    first = _sub_led("estimate of B", "t", "0.51", y, 177, white=10.0)
+    second = _sub_led("gradient of B", "s", "0.62", y + PITCH, 181, white=10.0)
+    text = lines("a", LEFT, RIGHT, 100, 2)
+    doc = build_document(content([*text, *first, *second]))
+    found = [text for block in paragraphs(doc) for text in block.split("\n")]
+    assert found[-4:] == ["estimate of Bt", "0.51", "gradient of Bs", "0.62"]
+
+
+def test_a_small_piece_under_a_line_outside_its_height_stays_a_row_of_its_own() -> None:
+    """#2019's counter-case: a smaller piece that stands under the line, below its letters, as
+    a display's limit row does, is no subscript of that line: it stays a row of its own, with
+    neither the words before it nor the piece after it."""
+    y = 100.0
+    words = line("the sum over all the terms", LEFT, y, 191)
+    limit = line("i=1", 177, y + 11, 189, size=7)
+    rest = line("of the series", 195, y, RIGHT)
+    ordered = [Element(piece.box, piece) for piece in (words, limit, rest)]
+    edges = {id(e): (LEFT, RIGHT) for e in ordered}
+    rows = rows_of(ordered, edges, LayoutSettings(), 10.0)
+    assert [
+        [e.line.text for e in row if e.line] for row in rows if limit in [e.line for e in row]
+    ] == [["i=1"]]
+
+
 def test_two_columns_with_a_narrow_gutter_are_not_joined() -> None:
     """The gutter is barely wider than a wide word gap; the columns still stay apart."""
     gutter = 10.0

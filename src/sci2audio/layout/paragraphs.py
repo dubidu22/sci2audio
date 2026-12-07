@@ -314,14 +314,18 @@ def _rest_of_line(
 
 
 def split_cells(
-    groups: list[list[Element]], edges: dict[int, tuple[float, float]]
+    groups: list[list[Element]],
+    edges: dict[int, tuple[float, float]],
+    settings: LayoutSettings,
 ) -> list[list[Element]]:
     """Pieces of one baseline with white between them that lines up with white between the
     pieces of the printed line above or below (in the same column, close by) are cells of a
     table or a list: each stays a line of its own. A wide gap in running text has letters
     above and below it. A list's dash or bullet printed apart from its words is no cell
     but opens its item (#856), unless a line of its column is no such item (#985) or the
-    column's lines do not mostly open with words (#1005)."""
+    column's lines do not mostly open with words (#1005). A word space after a script
+    stacked back under the letters before it is no cell's white, even where two lines have
+    one at the same place (`_after_script`, Qiu p6, #2019)."""
     text = [g for g in groups if g[0].line is not None]
     position = {id(g): k for k, g in enumerate(text)}
     cuts: dict[int, list[int]] = {}
@@ -337,16 +341,21 @@ def split_cells(
             if other and _close(other, group)
         ]
         cuts[index], reach = [], group[0].box.x1
+        before = -float("inf")  # where the letters ended before the piece before this one
         for k, piece in enumerate(group[1:], start=1):
             # the white starts where the letters so far end (a subscript may stand below
             # the end of the piece before it)
             middle = (reach + piece.box.x0) / 2
             lined_up = [position[id(other)] for other in near if _white(other, middle)]
-            if piece.box.x0 > reach and lined_up:
+            if (
+                piece.box.x0 > reach
+                and lined_up
+                and not _after_script(group[k - 1], piece, before, reach, settings)
+            ):
                 cuts[index].append(k)
                 if k == 1:
                     after_first[index] = lined_up
-            reach = max(reach, piece.box.x1)
+            before, reach = reach, max(reach, piece.box.x1)
     led = {index for index in after_first if _dash_led(text[index], cuts[index])}
     worded = {index for index in led if not _NUMBER.fullmatch(_words(text[index]))}
     items = _dash_items(led, worded, after_first)
@@ -356,6 +365,21 @@ def split_cells(
         found = cuts.get(index, [])[1 if index in items else 0 :]
         out += [group[a:b] for a, b in itertools.pairwise([0, *found, len(group)])]
     return out
+
+
+def _after_script(
+    script: Element, piece: Element, before: float, reach: float, settings: LayoutSettings
+) -> bool:
+    """True if `piece` follows a script stacked back under the letters before it (it starts
+    left of `before`, where they end, and is set smaller than `piece`) after white narrower
+    than the gap at which extraction ends a line. Extraction cut the line at the script's
+    step back and again at the white after the script itself (#27): the white after the
+    line's letters is a word space (Qiu p6 "Bfy,j" over "t", then "denote", #2019)."""
+    if script.line is None or piece.line is None:
+        return False
+    size = letter_size(piece.line.runs)
+    small = letter_size(script.line.runs) < (1 - settings.size_change) * size
+    return script.box.x0 < before and small and piece.box.x0 - reach < settings.line_gap * size
 
 
 def _dash_led(group: list[Element], cuts: list[int]) -> bool:
