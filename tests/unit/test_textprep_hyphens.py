@@ -909,7 +909,7 @@ def test_every_corpus_line_end_hyphen_reads_as_checked_by_hand(paper: Path) -> N
 def test_the_readings_file_covers_every_paper_and_the_misses_are_real() -> None:
     named = sorted(p["name"] for readings in (READINGS, READINGS_DE) for p in readings["paper"])
     assert named == [paper.stem for paper in PAPERS]
-    for readings, total, most in ((READINGS, 588, 4), (READINGS_DE, 38, 0)):
+    for readings, total, most in ((READINGS, 653, 4), (READINGS_DE, 38, 0)):
         assert sum(len(p["hyphens"]) for p in readings["paper"]) == total
         for miss in readings.get("miss", []):
             (paper,) = [p for p in readings["paper"] if p["name"] == miss["paper"]]
@@ -926,8 +926,9 @@ def test_the_readings_file_covers_every_paper_and_the_misses_are_real() -> None:
 
 
 # A paper that came into the corpus with misses of its own (#1697): the rule reads 3 of the
-# Jones paper's 35 line-end hyphens differently from the hand-checked reading (#1950).
-MISSES_BROUGHT = {"arxiv2021-jones-scaling-laws": 3}
+# Jones paper's 35 line-end hyphens differently from the hand-checked reading (#1950), and 3
+# of the eLife paper's 65, hyphenated by InDesign (#1871).
+MISSES_BROUGHT = {"arxiv2021-jones-scaling-laws": 3, "elife2026-fine-theory": 3}
 
 
 def truth_sentences() -> list[tuple[Path, str]]:
@@ -955,10 +956,10 @@ def test_the_hyphenation_truth_sentences_read_word_for_word(paper: Path, sentenc
     assert any(sentence in block for block in blocks), sentence
 
 
-def test_ten_papers_have_a_hyphenation_truth_sentence() -> None:
+def test_eleven_papers_have_a_hyphenation_truth_sentence() -> None:
     # the German paper's since #235, Jones's since #1697, regMMD's since #1698, Qiu's since
-    # #1699
-    assert len({paper for paper, _ in SENTENCES}) == 10
+    # #1699, the eLife paper's since #1871
+    assert len({paper for paper, _ in SENTENCES}) == 11
 
 
 def test_characters_and_hyphenation_run_last() -> None:

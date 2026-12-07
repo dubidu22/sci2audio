@@ -250,8 +250,9 @@ def test_report_the_label_rules_on_the_corpus() -> None:
 
     print("\n".join(["corpus papers:", *describe_labels(reports)]))
     # the IEEE sample (#799) and the superscript-citation sample (#1505) have no figure;
-    # regMMD's uncaptioned plots since #1698, Qiu's wrapped figure since #1699
-    assert len(reports) == 13
+    # regMMD's uncaptioned plots since #1698, Qiu's wrapped figure since #1699; the eLife
+    # paper (#1871) has none either
+    assert len(reports) == 14
 
 
 def test_report_the_label_rules_on_the_generated_figure_pages() -> None:

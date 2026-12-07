@@ -176,6 +176,17 @@ OUTLINES: dict[str, tuple[OutlineEntry, ...]] = {
         OutlineEntry("Proof of Theorem 4.8", 2, 26),
         OutlineEntry("Broader Impacts", 1, 27),
     ),
+    # eLife's bookmarks (#1871): the title as the single top entry, the headings under it
+    "elife2026-fine-theory": (
+        OutlineEntry("The power of theory in the life\N{NO-BREAK SPACE}sciences", 1, 1),
+        OutlineEntry("What is a theory?", 2, 1),
+        OutlineEntry("Darwin, the theoretical biologist", 2, 2),
+        OutlineEntry("Schrödinger and the information age of biology", 2, 2),
+        OutlineEntry("Theory in the age of cell-resolved computational biology", 2, 3),
+        OutlineEntry("Changes to the practice of biology", 2, 4),
+        OutlineEntry("Acknowledgements", 2, 5),
+        OutlineEntry("References", 2, 5),
+    ),
     "joss2021-waskom-seaborn": (
         OutlineEntry("Summary", 1, 1),
         OutlineEntry("Statement of need", 1, 1),
@@ -201,6 +212,7 @@ NOT_TRUTH_HEADINGS = {
     # bookmarks for headings the page does not print
     ("arxiv2024-liu-orbital-hall", 2): "not printed",
     ("arxiv2024-liu-orbital-hall", 3): "not printed",
+    ("elife2026-fine-theory", 1): "title",
 }
 PRINTED_NUMBER = re.compile(r"^(?:\d+|[A-Z])(?:\.\d+)* ")  # "2.1 ", "A ": at the start only
 # IEEE's printed numbers, "IV. ", "A. ", "1) " (#1697); the bookmark of each holds hyperref's
@@ -330,6 +342,7 @@ STATED_LABELS: dict[str, int | None] = {
     "arxiv2024-liu-orbital-hall": 1,  # hyperref's table; the first page prints no number
     "arxiv2026-qiu-bilevel": None,
     "computo2025-alquier-regmmd": None,
+    "elife2026-fine-theory": None,
     "joss2021-waskom-seaborn": None,
     "joss2022-biggs-pymedphys": None,
     "sci2audio-ieee-sample": None,
