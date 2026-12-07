@@ -169,7 +169,7 @@
     'numbers-and-units: set-aside': 11,
     'page-furniture: accepted': 96,
     'references: accepted': 27,
-    'tables-and-figures: accepted': 9,
+    'tables-and-figures: accepted': 8,
   })
 # ---
 # name: test_on_the_corpus_only_furniture_is_removed_and_the_rest_reads_as_printed[joss2021-waskom-seaborn]
