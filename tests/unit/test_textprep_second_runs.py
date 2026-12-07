@@ -290,6 +290,23 @@ def _both_runs(text: str, language: str, kind: BlockKind = BlockKind.PARAGRAPH) 
         ("Wie in [2–6] x2 gezeigt.", "de", "Wie in Quellen 2 bis 6 x2 gezeigt."),
         ("Wie in Quelle 3 x2 gezeigt.", "de", "Wie in Quelle 3 x2 gezeigt."),
         ("Wie in [1] 5x schneller.", "de", "Wie in Quelle 1 5 mal schneller."),
+        # #2004: a power's base before the "hoch" a first run writes is a number, no year
+        ("1234⁻⁴", "de", "1234 hoch minus 4"),
+        ("1234^-4", "de", "1234 hoch minus 4"),
+        ("1234^{-4}", "de", "1234 hoch minus 4"),
+        ("1999⁻⁴", "de", "1999 hoch minus 4"),
+        ("1500⁻²", "de", "1500 hoch minus 2"),
+        ("1234^2", "de", "1234 hoch 2"),
+        ("1234⁺⁴", "de", "1234 hoch 4"),
+        ("Es gab 1234⁻⁴ und mehr.", "de", "Es gab 1234 hoch minus 4 und mehr."),
+        ("1234 hoch 2", "de", "1234 hoch 2"),
+        ("1234 hoch plus 4", "de", "1234 hoch plus 4"),
+        ("1234 hoch −4", "de", "1234 hoch −4"),
+        ("Es waren 1234 hoch 3 Fälle.", "de", "Es waren 1234 hoch 3 Fälle."),
+        # ... while the adjective "hoch" leaves a year, and a year word keeps its own rule
+        ("Die Quote war 1987 hoch.", "de", "Die Quote war 19 hundert 87 hoch."),
+        ("Die Quote war 1987 hoch und stieg.", "de", "Die Quote war 19 hundert 87 hoch und stieg."),
+        ("seit 1234⁻⁴", "de", "seit 12 hundert 34 hoch minus 4"),
     ],
 )
 def test_the_reading_is_the_same_on_both_runs(printed: str, language: str, said: str) -> None:
