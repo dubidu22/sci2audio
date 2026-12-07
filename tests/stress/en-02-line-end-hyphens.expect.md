@@ -24,4 +24,4 @@ A hyphen at a line end only splits a word unless the word is a compound; a hard 
 | `and the passed-\nthrough records` | "and the passed-through records"; today "passedthrough" (a [[miss]] in line-end-hyphens-en.toml) | new |
 | `Signals from domain-\nadaptive filters` | "Signals from domain-adaptive filters"; today "domainadaptive" (a [[miss]] in line-end-hyphens-en.toml) | new |
 | `tested for age­\ning as well` | "tested for ageing as well" (a soft hyphen U+00AD at the line end) | handled: characters |
-| `sheet on age­\n[4]` | "sheet on age", the citation gone; today the soft hyphen stays on the first run and goes on the second | open: #1407 |
+| `sheet on age­\n[4]` | "sheet on age", the citation gone and the soft hyphen with its line break | handled: citations |

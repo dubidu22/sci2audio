@@ -8668,6 +8668,28 @@ expected = [
 ]
 
 [[case]]
+id = "citations-after-a-soft-hyphen-at-a-line-end"
+audit = 0
+issue = 1407
+goal = "A soft hyphen at a line end right before a citation the step removes goes with its line break on the first run, as a second run, the citation gone, drops it: at the block's end, before a full stop and mid-block (D-577). Away from a removed citation a soft hyphen keeps its rule."
+blocks = [
+    { kind = "paragraph", text = "The sheet on age­\n[4]" },
+    { kind = "paragraph", text = "So it holds­\n[1]." },
+    { kind = "paragraph", text = "It holds­\n[1] in mice." },
+    { kind = "paragraph", text = "It holds­\n(Smith, 2019) in mice." },
+    { kind = "paragraph", text = "It holds­ [1] in rats." },
+    { kind = "paragraph", text = "It was tested for age­\ning as well." },
+]
+expected = [
+    "The sheet on age",
+    "So it holds.",
+    "It holds in mice.",
+    "It holds in mice.",
+    "It holds in rats.",
+    "It was tested for ageing as well.",
+]
+
+[[case]]
 id = "abbreviations-not-significant-left-as-printed"
 audit = 0
 issue = 1343
