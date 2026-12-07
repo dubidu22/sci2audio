@@ -239,6 +239,35 @@ def test_a_code_name_in_upright_typewriter_type_keeps_a_bold_title_one_paragraph
     assert paragraphs(doc)[0] == joined(title)
 
 
+def test_lines_mostly_of_inline_code_set_smaller_stay_in_their_paragraph() -> None:
+    """#1963, the regMMD paper's page 9: body lines at one left edge and leading, in 10.9
+    point serif with R calls in a 10 point typewriter font inside their sentences. Two lines
+    hold more typewriter letters than serif ones; the code inside a sentence does not make
+    them lines of another size, so the paragraph is one block, cut nowhere mid-sentence."""
+    serif, mono, size, small = "LibertinusSerif-Regular", "LMMono10-Regular", 10.9, 10.0
+    printed = [
+        (("In", serif), (" mmd_est", mono), (", for each model all the methods are there.", serif)),
+        (("another method with the", serif), (" method", mono), (" option. For instance,", serif)),
+        ((' estim <- mmd_est(x,model="Gaussian")', mono), (" is", serif)),
+        (("equivalent to", serif), (' estim <- mmd_est(x,model="Gaussian",method="GD")', mono)),
+        ((" and we can enforce the use", serif),),
+        (("of SGD with", serif), (' estim <- mmd_est(x,model="Gaussian",method="SGD")', mono)),
+        ((".", serif),),
+    ]
+    rows = [printed[0], printed[1] + printed[2], printed[3] + printed[4], printed[5] + printed[6]]
+    found = [
+        TextLine(
+            f"c{k}",
+            tuple(TextRun(text, font, small if font == mono else size) for text, font in runs),
+            Box(LEFT, 100 + PITCH * k, RIGHT if k < len(rows) - 1 else 330, 100 + PITCH * k + 11),
+        )
+        for k, runs in enumerate(rows)
+    ]
+    body = lines("a", LEFT, RIGHT, 100 + 6 * PITCH, 4)
+    doc = build_document(content([*found, *body]))
+    assert paragraphs(doc)[0] == joined(found)
+
+
 def test_a_footnote_mark_or_subscripts_do_not_cut_a_paragraph() -> None:
     """A line's size is the size most of its letters have: a small piece on its baseline
     (a footnote mark, a subscript) does not make it a line in smaller letters."""
