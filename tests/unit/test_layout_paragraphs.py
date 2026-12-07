@@ -912,6 +912,65 @@ def test_a_dash_column_of_half_numbers_stays_cells() -> None:
     assert found == [li.text for li in above] + [cell.text for row in cells for cell in row]
 
 
+@pytest.mark.parametrize(
+    "labels", [["[2]", "[3]", "[4]"], ["[16]", "[17]", "[18]"], ["[Hes17]", "[UKR21]", "[Ros19]"]]
+)
+def test_a_reference_label_cut_off_its_entry_opens_the_entry(labels: list[str]) -> None:
+    """#1949, an IEEEtran reference list's shape (Jones p6): each label is printed apart
+    from its entry, which hangs at an indent. A one-line entry's row has the next entry's
+    first row right under it, so the white after the labels lines up; the labels are no
+    cells, each opens its own entry, and a one-line entry keeps its number."""
+    intro = lines("p", LEFT, RIGHT, 100, 4, last=1.0)
+    entries = [
+        ["A. Author, “A first title,” in Proc. of a Conference, 2019, pp.", "1\u20139."],
+        ["UK Research and Innovation, “Transforming our world with AI,” 2021."],
+        ["J. Hestness, S. Narang, N. Ardalani, and G. Diamos, “Deep", "learning, 2017."],
+    ]
+    ends = [LEFT + 60, LEFT + 330, LEFT + 120]  # where each entry's last line ends
+    rows, y = [], 100 + PITCH * 5
+    for label, entry, last in zip(labels, entries, ends, strict=True):
+        rows.append(line(label, LEFT, y, LEFT + 14))
+        for k, text in enumerate(entry):
+            rows.append(line(text, LEFT + 20, y, RIGHT if k < len(entry) - 1 else last))
+            y += PITCH
+    doc = build_document(content([*intro, *rows]))
+    found = paragraphs(doc)
+    assert found[0] == joined(intro)
+    assert found[1:] == [
+        f"{label} " + "\n".join(entry) for label, entry in zip(labels, entries, strict=True)
+    ]
+
+
+def test_a_citation_cut_off_the_front_of_a_running_line_does_not_end_the_paragraph() -> None:
+    """#1949: a bracketed number cut off a line of running text by a wide gap opens no
+    entry: no row next to it is label-led or starts where its words do."""
+    text = lines("a", LEFT, RIGHT, 100, 5)
+    y = 100 + 2 * PITCH
+    split = [line("[4]", LEFT, y, LEFT + 14), line("showed that it holds.", LEFT + 30, y, RIGHT)]
+    doc = build_document(content([*text[:2], *split, *text[3:]]))
+    printed = [li.text for li in text]
+    printed[2] = "[4] showed that it holds."
+    assert paragraphs(doc) == ["\n".join(printed)]
+
+
+def test_a_table_column_of_bracketed_numbers_beside_numbers_stays_cells() -> None:
+    """#1949: a reference label opens its entry only in a column of label-led lines that
+    mostly open with words; beside numbers alone ("[3] 0.51") each label is a table's cell."""
+    above, cells = _table([["[3]", "0.51"], ["[4]", "0.62"], ["[5]", "0.73"]])
+    doc = build_document(content([*above, *(cell for row in cells for cell in row)]))
+    found = [text for block in paragraphs(doc) for text in block.split("\n")]
+    assert found == [li.text for li in above] + [cell.text for row in cells for cell in row]
+
+
+def test_a_table_column_of_bracketed_numbers_under_a_head_stays_cells() -> None:
+    """#1949: a line of the column that no label leads (the table's head) makes the
+    column a table's, and each bracketed number in it a cell."""
+    above, cells = _table([["Ref.", "Method"], ["[3]", "Transformer"], ["[4]", "Recurrent net"]])
+    doc = build_document(content([*above, *(cell for row in cells for cell in row)]))
+    found = [text for block in paragraphs(doc) for text in block.split("\n")]
+    assert found == [li.text for li in above] + [cell.text for row in cells for cell in row]
+
+
 # Properties
 
 
