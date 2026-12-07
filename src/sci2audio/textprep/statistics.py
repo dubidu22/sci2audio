@@ -75,8 +75,10 @@ from sci2audio.textprep.readings import (
     unread_in,
 )
 from sci2audio.textprep.statistics_de import (
+    AFTER_PERCENT_DE,
     ARROWS_DE,
     ARTICLES_DE,
+    CI_DE,
     DERIVATION_DE,
     DERIVES_DE,
     NAMED_AFTER_DE,
@@ -297,12 +299,12 @@ def _abbreviations_read(view: BlockView, language: str) -> tuple[Reading, ...] |
 
 
 def _cis_after_a_percentage(view: BlockView, language: str) -> frozenset[int] | None:
-    """Where an English "CI" stands after a percentage in the text this step reads, judged
-    without the citations the citations step removes, as a second run reads it ("95% (Smith,
-    2019) CI" is "95% CI" then, #1423). None where no citation goes, so the rules judge the
-    text itself."""
-    if _is_german(language):
-        return None
+    """Where a "CI" (German "KI") stands after a percentage in the text this step reads,
+    judged without the citations the citations step removes, as a second run reads it ("95%
+    (Smith, 2019) CI" is "95% CI" then, #1423, #1983). None where no citation goes, so the
+    rules judge the text itself."""
+    german = _is_german(language)
+    ci, after_percent = (CI_DE, AFTER_PERCENT_DE) if german else (_CI, _AFTER_PERCENT)
     cited = view.through("citations")
     if cited.read == view.read:
         return None
@@ -310,9 +312,9 @@ def _cis_after_a_percentage(view: BlockView, language: str) -> frozenset[int] | 
     kept = cited.kept
     plain = fold(cited.read)
     found = set()
-    for match in _CI.finditer(plain):
+    for match in ci.finditer(plain):
         start = match.start()
-        if _AFTER_PERCENT.search(plain, max(0, start - WINDOW), start):
+        if after_percent.search(plain, max(0, start - WINDOW), start):
             position = at.get(kept[start])
             if position is not None:
                 found.add(position)
@@ -368,12 +370,14 @@ def _found(
     derivation (`names_derivation`), and with `abbreviations`, the abbreviations read in the
     text where they are not those found in it (`_abbreviations_read`); without `links`, in a
     job that keeps its links, no sign is judged past a link after its white space
-    (`_seen_after_sign`); with `after_percent`, where an English "CI" stands after a
+    (`_seen_after_sign`); with `after_percent`, where a "CI" or "KI" stands after a
     percentage once the citations go (`_cis_after_a_percentage`). Readings asked of the step
     (`find_readings`) know no document, read every arrow as one of logic and judge "CI" in
     the text as printed."""
     if _is_german(language):
-        return _german(text, DERIVES_DE if derivation else None, abbreviations, links)
+        return _german(
+            text, DERIVES_DE if derivation else None, abbreviations, links, after_percent
+        )
     return _english(text, DERIVES if derivation else None, abbreviations, links, after_percent)
 
 
@@ -382,12 +386,13 @@ def _german(
     derives: Mapping[str, str] | None = None,
     abbreviations: tuple[Reading, ...] | None = None,
     links: bool = True,
+    after_percent: frozenset[int] | None = None,
 ) -> list[Candidate]:
     """The German statistics edits (statistics_de.py, #130) for one block's text."""
     plain = fold(text)
     return pick(
         [
-            *find_statistics_de(text, plain),
+            *find_statistics_de(text, plain, after_percent),
             *_operators(
                 text,
                 plain,

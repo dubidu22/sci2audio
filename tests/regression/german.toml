@@ -6972,3 +6972,40 @@ expected = [
     "Müller und andere zeigen das.",
     "Die Daten [Sommer, 2019] fehlen.",
 ]
+
+[[case]]
+id = "de-statistics-ki-after-a-percentage-past-a-removed-citation"
+audit = 0
+issue = 1983
+goal = "'KI' nach einer Prozentangabe liest 'Konfidenzintervall' auch über eine Quelle hinweg, die der Quellenschritt entfernt, wie ein zweiter Lauf es liest (D-577, Ruling vom 6. Dez. 2026, #1983): '90% (Brandt, 2018) KI.' liest '90% Konfidenzintervall.' in beiden Läufen (war '90% KI.' im ersten), mit und ohne Leerzeichen vor '%'. Die Erweiterung lässt kein Leerzeichen vor dem Satzzeichen am Satzende ('50 % KI.' liest '50 Prozent Konfidenzintervall.', war 'Konfidenzintervall .'). Eine Klammer, die bleibt ('90 % (n = 30) KI', '90 % [12] KI'), und 'KI' nach keiner Prozentangabe bleiben wie gedruckt; ein KI-Intervall nach einer entfernten Quelle liest wie zuvor."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Ein Intervall mit 90% (Brandt, 2018) KI." },
+    { kind = "paragraph", text = "Mit 50 % (Okafor 2019) KI." },
+    { kind = "paragraph", text = "Das 50 % KI." },
+    { kind = "paragraph", text = "Das 95%-KI." },
+    { kind = "paragraph", text = "Das 95% (Brandt, 2018) KIs." },
+    { kind = "paragraph", text = "Mit 50% (Okafor 2019) KI war es breit." },
+    { kind = "paragraph", text = "War es das 90 % KI? Es waren die 95 % KIs!" },
+    { kind = "paragraph", text = "Das 95% (Brandt, 2018) KI [1,2; 3,4] war breit." },
+    { kind = "paragraph", text = "Das 90 % (n = 30) KI war breit." },
+    { kind = "paragraph", text = "Das 90 % [12] KI war breit." },
+    { kind = "paragraph", text = "Das 95% (Brandt, 2018, 95%) KI war breit." },
+    { kind = "paragraph", text = "Die KI war breit (Brandt, 2018)." },
+    { kind = "paragraph", text = "Das 95% (Brandt, 2018)-KI war breit." },
+]
+expected = [
+    "Ein Intervall mit 90% Konfidenzintervall.",
+    "Mit 50 Prozent Konfidenzintervall.",
+    "Das 50 Prozent Konfidenzintervall.",
+    "Das 95% Konfidenzintervall.",
+    "Das 95% Konfidenzintervalle.",
+    "Mit 50% Konfidenzintervall war es breit.",
+    "War es das 90 Prozent Konfidenzintervall? Es waren die 95 Prozent Konfidenzintervalle!",
+    "Das 95% Konfidenzintervall 1 Komma 2 bis 3 Komma 4 war breit.",
+    "Das 90 Prozent (n gleich 30) KI war breit.",
+    "Das 90 Prozent [12] KI war breit.",
+    "Das 95% (Brandt, 2018, 95%) KI war breit.",
+    "Die KI war breit.",
+    "Das 95% Konfidenzintervall war breit.",
+]
