@@ -85,15 +85,11 @@ NOT_YET_FURNITURE: dict[tuple[str, int, str], int] = {
 }
 # Pages whose FIGURE or unnumbered FORMULA blocks are not yet the truth's: the count layout
 # gives today, and the Issue that brings it to the truth (#1698). regMMD's page-1 banner
-# with the journal's logo is a figure today; three of its displays are paragraphs.
+# with the journal's logo is a figure today; its displays are formulas since #1943.
 NOT_YET_FIGURES: dict[tuple[str, int], tuple[int, int]] = {
     ("computo2025-alquier-regmmd", 1): (1, 1962),
 }
-NOT_YET_FORMULAS: dict[tuple[str, int], tuple[int, int]] = {
-    ("computo2025-alquier-regmmd", 3): (1, 1943),
-    ("computo2025-alquier-regmmd", 4): (2, 1943),
-    ("computo2025-alquier-regmmd", 16): (0, 1943),
-}
+NOT_YET_FORMULAS: dict[tuple[str, int], tuple[int, int]] = {}
 # Algorithms printed inside a figure, by page: the figure, and the algorithms it holds,
 # whose FIGURE block is the figure's (D-89).
 ALGORITHMS_IN_FIGURES = {

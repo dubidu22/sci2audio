@@ -600,7 +600,7 @@ def _unnumbered(group: list[TextLine], column: _Column, state: _State) -> bool:
     members = column.members
     for k in column.index.meeting(box.y0, box.y1):
         line = members[k]
-        if line.id not in ids and same_row(boxed(line), box, _TOUCH):
+        if line.id not in ids and _on_its_rows(boxed(line), box):
             return False  # inline: running text on its rows
     # the line above ending lowest, the first of those read on a tie
     end = bisect_right(column.bottoms, box.y0)
@@ -614,6 +614,16 @@ def _unnumbered(group: list[TextLine], column: _Column, state: _State) -> bool:
     if prose(group, fonts) or not _math_set(group, fonts):
         return False
     return _set_apart(box, boxed(last), column, ids, state)
+
+
+def _on_its_rows(line: Box, display: Box) -> bool:
+    """True if the line stands on the display's rows: sharing more than `_TOUCH` of its
+    height with it. A line ending before the display starts, its middle above the display's
+    top, only touches it: the sentence leading into it, the box of an accent on its first
+    letter reaching into the display (regMMD p3, #1943). A line standing over the display
+    carries it, as running text carries an underbrace hung under its words (nowak p10)."""
+    beside_above = line.x1 < display.x0 and (line.y0 + line.y1) / 2 < display.y0
+    return same_row(line, display, _TOUCH) and not beside_above
 
 
 def _set_apart(box: Box, last: Box, column: _Column, ids: set[str], state: _State) -> bool:

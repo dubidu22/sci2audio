@@ -156,6 +156,7 @@ class LayoutSettings:
         "CambriaMath",
         "Cambria-Math",
         "LatinModernMath",
+        "LibertinusMath",  # Typst and unicode-math papers (regMMD, #1943)
     )
     # Headings and sections
     heading_lines: int = 3  # a heading has at most this many lines ...
