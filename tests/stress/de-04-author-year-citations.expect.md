@@ -14,7 +14,7 @@ An aside author-year bracket goes without a trace; a narrative citation keeps it
 | `Brandt und Okafor (2021) widersprechen` | "Brandt und Okafor widersprechen" | handled: citations |
 | `Lindqvist (2018; 2022) berichtet` | "Lindqvist berichtet" | handled: citations |
 | `liefert Heydorn 1974/2004, S. 273, dessen` | "Heydorn 1974/2004, Seite 273": an unbracketed citation stays, its page read in full | handled: citations |
-| `Mündigkeit Hagedorn (1988/2019, 153/150) aufgreift.` | "Mündigkeit Hagedorn aufgreift", or the editions and pages read as such; the bracket stays as printed today | open: #1414 |
+| `Mündigkeit Hagedorn (1988/2019, 153/150) aufgreift.` | "Mündigkeit Hagedorn aufgreift"; with citations read "(1988/2019, Seite 153 beziehungsweise 150)" (#1414) | handled: citations |
 | `zwei Erhebungswellen (Sommer 2019) und (Wintersemester 2019), ergänzt` | kept: a season and a term are no citations (#483) | handled: citations |
 | `Nachbefragung im Herbst (2021).` | kept: a year after a common noun is no citation | handled: citations |
 | `Die Fußball-Weltmeisterschaft (2014) wird` | kept: an event's year is no author's | handled: citations |
