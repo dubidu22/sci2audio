@@ -2727,3 +2727,73 @@ def test_a_soft_hyphen_at_a_line_end_before_a_removed_citation_reads_the_same_on
     first, second = _read_twice(document, StepContext(language))
     assert first == said
     assert second == first
+
+
+# ---- a run before "or" and a citation that cannot join it (#1900) ----------------------------
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        # read "See reference 1, or reference 3, page 4 for it." before: "[2]" went unheard
+        (
+            "en",
+            "See [1], [2] or [3, p. 4] for it.",
+            "See references 1 and 2 or reference 3, page 4 for it.",
+        ),
+        (
+            "en",
+            "See [1], [2], or [3, p. 4] for it.",
+            "See references 1 and 2, or reference 3, page 4 for it.",
+        ),
+        # the glued "[3]1" stays with #1232
+        ("en", "See [1], [2] or [3]1 K for it.", "See references 1 and 2 or [3]1 kelvin for it."),
+        (
+            "de",
+            "Siehe [1], [2] oder [3, S. 4] dazu.",
+            "Siehe Quellen 1 und 2 oder Quelle 3, Seite 4 dazu.",
+        ),
+        # unchanged: a bracket that joins, no citation, a name
+        ("en", "See [1], [2] or [3] for it.", "See references 1, 2 or 3 for it."),
+        ("en", "See [1], [2] or [a] for it.", "See references 1 and 2 or [a] for it."),
+        ("en", "See [1], [2] or Lee for it.", "See references 1 and 2 or Lee for it."),
+    ],
+)
+def test_a_run_before_or_and_a_citation_that_cannot_join_it_drops_no_reference(
+    language: str, printed: str, said: str
+) -> None:
+    """The run reads whole, as before "or [a]" (#1508), and the bracket after "or" as it
+    does alone (#1900 ruling)."""
+    document = make_document([(BlockKind.PARAGRAPH, printed)], language)
+    assert _read_twice(document, StepContext(language)) == (said, said)
+
+
+@pytest.mark.parametrize("after", ["[3, p. 4]", "[3]1 K"])
+@pytest.mark.parametrize(
+    ("before", "end"), [("See ", " for it."), ("It holds ", " here."), ("As shown in ", ".")]
+)
+def test_a_run_before_or_reads_as_its_one_bracket_form(before: str, end: str, after: str) -> None:
+    """ "[1], [2] or [3, p. 4]" reads as "[1, 2] or [3, p. 4]" does, aside or needed (#1900)."""
+    runs = _read_twice(make_document([(BlockKind.PARAGRAPH, f"{before}[1], [2] or {after}{end}")]))
+    bracket = _read_twice(make_document([(BlockKind.PARAGRAPH, f"{before}[1, 2] or {after}{end}")]))
+    assert runs == bracket
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # a key cannot join a run by "or" (#414, #622): the run before it reads whole
+        (
+            "See [MH17], [Fa14] or [Ho16] for it.",
+            "See references MH17 and Fa14 or reference Ho16 for it.",
+        ),
+        ("See [1], [2] or [MH17] for it.", "See references 1 and 2 or reference MH17 for it."),
+        (
+            "See [MH17], [Fa14] or [3, p. 4] for it.",
+            "See references MH17 and Fa14 or reference 3, page 4 for it.",
+        ),
+    ],
+)
+def test_a_run_before_or_and_a_key_drops_no_reference(printed: str, said: str) -> None:
+    assert read_with_keys(printed) == said
+    assert read_with_keys(said) == said
