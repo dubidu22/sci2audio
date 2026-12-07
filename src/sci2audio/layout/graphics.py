@@ -15,7 +15,9 @@ lines on its row (the cells of a table without rules). Between two rules of the 
 white up to `caption_reach` is a row's padding (D-92). A float met on the way is taken
 whole: nowak's Figure 1 holds Algorithms 1 and 2, and its caption
 and theirs all name one FIGURE block (D-89). The line just above an algorithm's caption is
-the top of the algorithm's box.
+the top of the algorithm's box. A line the figure text read as running text between a
+gutter figure and its caption (`FigureText.running_items`) bridges the white, but no float
+takes it: a FIGURE block is skipped, and it may be a sentence's line (#1352).
 
 A listing's caption ("Listing 3: ...", #281) reads no float: a listing is text set in a
 typewriter font, which `code` makes a CODE block and names by its caption. A listing
@@ -118,6 +120,8 @@ class _State:
     taken: dict[str, int] = field(default_factory=dict)  # item id: its float
     # each text line's column edges, as its printed row has them (#56)
     columns: dict[str, tuple[float, float]] = field(default_factory=dict)
+    # the lines read as running text between a gutter figure and its caption (#1352)
+    running: frozenset[str] = frozenset()
 
     def kind(self, item: _Item) -> BlockKind:
         return self.blocks[item.block].kind
@@ -134,14 +138,16 @@ def find_graphics(
     settings: LayoutSettings,
     labels: Mapping[str, tuple[str, ...]],
     columns: dict[str, tuple[float, float]] | None = None,
+    running: frozenset[str] = frozenset(),
 ) -> tuple[list[Block], Links]:
     """The blocks with tables, figures and algorithms as placeholders, and the graphics no
     caption names as furniture, figures or parts of the blocks next to them. `labels` gives
     the items of the lines read into each figure's block by the item of each of its graphics
     (`FigureText.label_items`); `columns` each text line's column edges, where its printed
-    row has them."""
+    row has them; `running` the lines the figure text read as running text between a gutter
+    figure and its caption (`FigureText.running_items`), which no caption takes."""
     lengths = {li.id: len(li.text) for page in content.pages for li in page.lines}
-    state = _State(blocks, body, settings, lengths, labels, columns=columns or {})
+    state = _State(blocks, body, settings, lengths, labels, columns=columns or {}, running=running)
     owner = {part.item: k for k, block in enumerate(blocks) for part in block.parts}
     pages = [_items(page, owner) for page in content.pages]
     read: set[int] = set()  # a caption over two pages names a float on its first page
@@ -263,6 +269,9 @@ def _walk(box: Box, down: bool, others: list[_Item], state: _State) -> list[_Ite
             break
         if white > gap and walk.found and not _ruled(walk, ahead[n:], state):
             break
+        if item.id in state.running:
+            walk.step(item)
+            continue
         walk.take(item)
     return walk.found
 
@@ -285,18 +294,28 @@ class _Walk:
         for i in others:
             if state.blocks[i.block].kind is BlockKind.FIGURE:
                 self.drawn.setdefault(i.block, []).append(i)
-        small = [i for i in others if _small(i, state) and state.kind(i) in _TAKE]
+        small = [
+            i
+            for i in others
+            if _small(i, state) and state.kind(i) in _TAKE and i.id not in state.running
+        ]
         self.small = sorted(small, key=lambda i: i.box.y0)
         self.tops = [i.box.y0 for i in self.small]
 
     def pass_by(self, item: _Item) -> None:
         """Keep an item the walk passes by, beside what it took, if a float may take it."""
-        if self.state.kind(item) not in _TAKE:
+        if self.state.kind(item) not in _TAKE or item.id in self.state.running:
             return
         if item.box.x1 <= self.left:
             heapq.heappush(self.west, (-item.box.x1, next(self.order), item))
         else:
             heapq.heappush(self.east, (item.box.x0, next(self.order), item))
+
+    def step(self, item: _Item) -> None:
+        """Pass over a line read as running text between a gutter figure and its caption: it
+        bridges the white between them, but no float takes it (#1352)."""
+        self.seen.add(item.id)
+        self.edge = max(self.edge, item.box.y1) if self.down else min(self.edge, item.box.y0)
 
     def take(self, item: _Item) -> None:
         """Take the item, the small lines on its row while no graphic shows the float's

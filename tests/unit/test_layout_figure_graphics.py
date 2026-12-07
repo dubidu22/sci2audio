@@ -162,13 +162,22 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     "gutter-spots-caption": {
-        "stop on comma abbreviation split": (
+        "stop abbreviation": (
             "par L0-L28 END",
             "fig fig",
             "par lab0",
             "par lab1",
             "par lab2",
-            "cap Figure 1: a thing R0-R28 R29.",
+            "cap Figure 1: a thing -> 1",
+            "par R0-R28 R29.",
+        ),
+        "on comma split": (
+            "par L0-L28 END R0-R28 R29.",
+            "fig fig",
+            "par lab0",
+            "par lab1",
+            "par lab2",
+            "cap Figure 1: a thing -> 1",
         ),
     },
     "gutter-near-spots-caption": {
@@ -240,9 +249,9 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
             "par L0-L28 END x 10 time",
             "fig fig",
             "par time (s)",
-            "cap Figure 1: a thing R0-R4 R5. -> 5",
-            "par R6-R16",
-            "fig R17-R28 R29.",
+            "cap Figure 1: a thing -> 1",
+            "par R0-R4 R5.",
+            "par R6-R28 R29.",
         ),
     },
     "column-top-chart-drawn": {

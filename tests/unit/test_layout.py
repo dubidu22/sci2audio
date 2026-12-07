@@ -2145,6 +2145,44 @@ def test_a_caption_above_a_gutter_figure_is_a_caption_naming_it(labelled: bool) 
     assert read[-len(right) :] == [li.text for li in right]
 
 
+@pytest.mark.parametrize("end", [" d. h.", "", ",", "."])
+def test_a_gutter_caption_after_a_lone_row_under_the_drawing_takes_in_no_running_text(
+    end: str,
+) -> None:
+    """#1352: on the #895 page, the left column's last line ending short (in an abbreviation,
+    a word, a comma or a full stop), one short row just under the drawing (`time`, y 262)
+    and the caption under it (y 289). The row was no label after a line that ends no
+    sentence (#1353, shape 1), so the gutter's rows were no figure's, and the caption, read
+    as running text that fills its column, went on in the right column: the CAPTION block
+    held the whole of it. The caption is a block of its own and names the figure; the
+    right column is one paragraph of its own, as on the page without the figure, since the
+    left column's last line ends short; the row stays where its rule reads it."""
+    left = [
+        line(f"L{k}" + (end if k == 29 else ""), 70, 80 + 14 * k, 172 if k == 29 else 228)
+        for k in range(30)
+    ]
+    right = [line(f"R{k}{'.' if k == 29 else ''}", 368, 80 + 14 * k, 526) for k in range(30)]
+    time, caption = line("time", 246, 262, 270), line("Figure 1: a thing", 240, 289, 356)
+    drawing = Drawing("fig", Box(236, 190, 360, 260))
+    doc = build_document(content(left + right + [time, caption], drawings=(drawing,)))
+    assert holding(doc, BlockKind.CAPTION) == [[caption.id]]
+    (named,) = [b for b in doc.blocks if b.kind is BlockKind.CAPTION]
+    assert named.describes is not None
+    assert doc.blocks[named.describes].kind is BlockKind.FIGURE
+    assert items_of(doc, right) == [[li.id for li in right]]
+    assert unmixed(doc, right)
+    every = [p.item for b in doc.blocks for p in b.parts]
+    assert sorted(every) == sorted(["fig", *(li.id for li in [*left, *right, time, caption])])
+    if end == " d. h.":
+        assert [(b.kind, b.text.split("\n")[0]) for b in doc.blocks] == [
+            (BlockKind.PARAGRAPH, "L0"),
+            (BlockKind.FIGURE, ""),
+            (BlockKind.PARAGRAPH, "time"),
+            (BlockKind.CAPTION, "Figure 1: a thing"),
+            (BlockKind.PARAGRAPH, "R0"),
+        ]
+
+
 @pytest.mark.parametrize("captioned", [True, False])
 def test_ticks_across_a_gutter_figure_and_its_caption_under_them(captioned: bool) -> None:
     """#933: on the #895 page a row of five ticks just under the drawing (y 262) spans the
