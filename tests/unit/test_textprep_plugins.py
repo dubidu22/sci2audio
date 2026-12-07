@@ -525,15 +525,28 @@ def test_a_guarded_built_in_step_keeps_the_contract(step) -> None:
     check_text_step(guarded(step), GUARD_DOCUMENTS, allow_ask=False)
 
 
+@contextmanager
+def heap_frozen():
+    """Every guarded call ends in full collections, which scan every object the process
+    holds: alone this test takes 3 s, late in a CI shard over 60 s (#2067). Frozen, what the
+    process held before the block is left out of them; what the block makes is not."""
+    gc.freeze()
+    try:
+        yield
+    finally:
+        gc.unfreeze()
+
+
 @given(st.sampled_from(BUILT_IN_STEPS), documents())
 def test_the_guard_changes_no_edit(step, document) -> None:
-    try:
-        plain = step.find(document, EN)
-    except Exception as error:
-        with pytest.raises(type(error)):
-            guarded(step).find(document, EN)
-        return
-    assert guarded(step).find(document, EN) == plain
+    with heap_frozen():
+        try:
+            plain = step.find(document, EN)
+        except Exception as error:
+            with pytest.raises(type(error)):
+                guarded(step).find(document, EN)
+            return
+        assert guarded(step).find(document, EN) == plain
 
 
 # ---- speed (docs/baseline.md) -----------------------------------------------------------
