@@ -239,13 +239,15 @@ class _Finder:
         by id: the rows in one column read right after a figure, and perhaps its caption
         read right before it (printed above it, #933), with the row read before them in a
         column to their left and the row read after them in a column to their right, all on
-        one page. They are fewer than `column_items`, so `order` counts no column of text
-        there, and they are the figure's labels and caption (`_figure_rows`): running text
-        there is never taken out of its paragraph. After a row that ends a sentence the
-        labels are read into the figure's block (`labels`, #932) and the caption rows are
-        returned; after a row that ends none all of them are a contingent run (#958). If
-        rows that are not its labels stand between the figure and its caption, the caption
-        rows are returned and the rows between stay running text (`_caption_under`, #1352)."""
+        one page. They stand on fewer printed lines than `column_items` (`_printed_lines`:
+        ticks split into rows of their own count by their lines, #1353), so `order` counts
+        no column of text there, and they are the figure's labels and caption
+        (`_figure_rows`): running text there is never taken out of its paragraph. After a
+        row that ends a sentence the labels are read into the figure's block (`labels`,
+        #932) and the caption rows are returned; after a row that ends none all of them are
+        a contingent run (#958). If rows that are not its labels stand between the figure
+        and its caption, the caption rows are returned and the rows between stay running
+        text (`_caption_under`, #1352)."""
         units = self.units
         found: set[int] = set()
         before: Unit | None = None  # the last unit read that is no figure
@@ -270,7 +272,7 @@ class _Finder:
                 before.page == rows[0].page == after.page
                 and before.right <= rows[0].left
                 and rows[0].right <= after.left
-                and len(rows) < self.settings.column_items
+                and self._printed_lines(rows) < self.settings.column_items
             ):
                 continue
             box = unit.box
@@ -291,6 +293,16 @@ class _Finder:
                 under = box is not None and any(not self._label(r, [box], 0.0) for r in labels)
                 self.contingent[id(rows[0])] = Contingent(tuple(rows), unit, tuple(labels), under)
         return found
+
+    def _printed_lines(self, rows: list[Row]) -> int:
+        """How many printed lines the rows, read in order, stand on: pieces of one line with
+        white lined up with the line above or below come as rows of their own
+        (`split_cells`), as a plot's ticks do, and a line split so is one line of a figure
+        as much as one left whole (#1353)."""
+        overlap = self.settings.row_overlap
+        return sum(
+            k == 0 or not same_row(rows[k - 1].box, row.box, overlap) for k, row in enumerate(rows)
+        )
 
     def _caption_under(self, run: list[Row]) -> list[Row]:
         """The figure's caption under rows that are not its labels (`_figure_rows`): the rows
