@@ -8802,3 +8802,35 @@ expected = [
     "MLP, short for Multi-Layer Perceptron, 5 times.",
     "We train a Multi-Layer Perceptron, abbreviated as MLP, 5 times.",
 ]
+
+[[case]]
+id = "numbers-a-power-before-x-and-a-number-reads-times"
+audit = 0
+issue = 1906
+goal = "An 'x' between a power the numbers step reads in words ending in a number ('to the power of N') and a number is read 'times' on both runs, as a second run reads it after 'to the power of N' and as '2^4 x1' reads (ruling of 5 Dec 2026, #1906): 'x¹ x 3' reads 'x to the power of 1 times 3' (was '… x 3' first, '… times 3' second), and ' x¹ x' with a raised '1' reads 'x to the power of 1 times 1'. A power glued after that x is read on both runs ('x¹ x10^3', and 'y^{12} x10^3', was 'y to the power of 12 x10^3' first, '… times 10 to the power of 3' second). Unchanged: a power read 'squared' ('x² x1'), '2 x1', a lone raised ' x1', and an x with no number after it ('x¹ x here', 'x¹ x −3')."
+blocks = [
+    { kind = "paragraph", text = "It is x¹ x 3 here." },
+    { kind = "paragraph", runs = ["We saw x¹ x", { text = "1", tags = ["sup"] }, " here."] },
+    { kind = "paragraph", runs = ["We saw x¹", { text = "1", tags = ["sup"] }, " x", { text = "1", tags = ["sup"] }, " here."] },
+    { kind = "paragraph", text = "We saw e⁵ x 10 x 3 and y^{12} X 3 here." },
+    { kind = "paragraph", text = "We saw x⁻¹ x 3 here. It is x¹ x3." },
+    { kind = "paragraph", text = "We saw x¹ x10^3 and x¹ x3:3 here." },
+    { kind = "paragraph", text = "We saw y^{12} x10^3 here." },
+    { kind = "paragraph", text = "We saw x¹ x 3 mm here." },
+    { kind = "paragraph", text = "It is x² x1 and 2 x1 here." },
+    { kind = "paragraph", runs = ["It is x", { text = "1", tags = ["sup"] }, " here."] },
+    { kind = "paragraph", text = "We saw x¹ x here and x¹ x −3 there." },
+]
+expected = [
+    "It is x to the power of 1 times 3 here.",
+    "We saw x to the power of 1 times 1 here.",
+    "We saw x to the power of 11 times 1 here.",
+    "We saw e to the power of 5 times 10 times 3 and y to the power of 12 times 3 here.",
+    "We saw x to the power of minus 1 times 3 here. It is x to the power of 1 times 3.",
+    "We saw x to the power of 1 times 10 to the power of 3 and x to the power of 1 times 3 to 3 here.",
+    "We saw y to the power of 12 times 10 to the power of 3 here.",
+    "We saw x to the power of 1 times 3 millimetres here.",
+    "It is x squared x1 and 2 times 1 here.",
+    "It is x1 here.",
+    "We saw x to the power of 1 x here and x to the power of 1 x minus 3 there.",
+]
