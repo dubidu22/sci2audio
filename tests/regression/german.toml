@@ -2195,7 +2195,7 @@ expected = [
 id = "de-citations-a-pair-of-numeric-citations-the-sentence-needs"
 audit = 0
 issue = 257
-goal = "Ein Paar von Zahlenquellen mit 'und' als Einschub geht ganz, wie eine Liste von dreien: 'Es gilt [1] und [3] hier.' liest 'Es gilt hier.' (#624, vorher 'Quellen 1 und 3', D-668); Wörter, die zwei Glieder brauchen, brauchen das Paar: 'zwischen [1] und [3]' liest 'zwischen Quellen 1 und 3' (#1298), ebenso 'beide [1] und [3]' (#624); nach 'z. B.' und 'bspw.' bleibt ein Paar gelesen wie bisher, bis #1396 Einzelne und Listen dort klärt (#624, #1396); mit 'oder' wie bisher: 'Quellen 1 oder 3' (#622)."
+goal = "Ein Paar von Zahlenquellen mit 'und' als Einschub geht ganz, wie eine Liste von dreien: 'Es gilt [1] und [3] hier.' liest 'Es gilt hier.' (#624, vorher 'Quellen 1 und 3', D-668); Wörter, die zwei Glieder brauchen, brauchen das Paar: 'zwischen [1] und [3]' liest 'zwischen Quellen 1 und 3' (#1298), ebenso 'beide [1] und [3]' (#624); nach 'z. B.' und 'bspw.' bleibt ein Paar gelesen wie bisher, wie dort auch eine einzelne Klammer oder eine Liste (#1396); mit 'oder' wie bisher: 'Quellen 1 oder 3' (#622)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es gilt [1] und [3] hier." },
@@ -6901,4 +6901,53 @@ expected = [
     "Es liegt zwischen Müller und Lee.",
     "Siehe Müller, Quelle 12.",
     "Zwischen Quelle 12 und Müller liegt es.",
+]
+
+[[case]]
+id = "de-citations-after-z-b-and-joined-by-sowie-or-bzw"
+audit = 0
+issue = 1396
+goal = "'z. B.' und 'bspw.' stehen bei den Wörtern, nach denen eine Zahlenquelle zum Satz gehört, wie englisch 'e.g.': 'z. B. [1]' liest 'zum Beispiel Quelle 1' (vorher 'zum Beispiel,'); 'sowie' verbindet einen Lauf wie 'und', 'bzw.' wie 'oder': 'Siehe [1] sowie (Müller, 2019).' liest 'Siehe Quelle 1 sowie Müller.' (vorher 'Siehe Quelle 1 sowie.'), 'Es gilt [1] bzw. (Müller, 2019) hier.' liest 'Es gilt hier.' (vorher 'Es gilt beziehungsweise hier.') (Entscheid vom 5. Dez. 2026, #1396); ebenso ein Lauf nur aus eckigen Klammern: 'Es gilt [1] sowie [2] hier.' liest 'Es gilt hier.' (vorher 'Es gilt sowie Quelle 2 hier.'), gelesen bleibt er wie gedruckt ('Siehe Quelle 1 sowie Quelle 2.'). Ein Paar nach 'z. B.' liest wie bisher, nun nach dieser Regel statt durch einen Halt (#624)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt, z. B. [1], hier." },
+    { kind = "paragraph", text = "Es gilt, z.B. [1], hier." },
+    { kind = "paragraph", text = "Es gilt, bspw. [1], hier." },
+    { kind = "paragraph", text = "Es gilt, z. B. [1] und (Müller, 2019), hier." },
+    { kind = "paragraph", text = "Es gilt, z. B. [1, 2], hier." },
+    { kind = "paragraph", text = "Es gilt z. B. [1] und [3]." },
+    { kind = "paragraph", text = "Siehe [1] sowie (Müller, 2019)." },
+    { kind = "paragraph", text = "Es gilt [1] sowie (Müller, 2019) hier." },
+    { kind = "paragraph", text = "Es gilt (Müller, 2019) sowie [1] hier." },
+    { kind = "paragraph", text = "Siehe (Müller, 2019) sowie [1]." },
+    { kind = "paragraph", text = "Es gilt [1] bzw. (Müller, 2019) hier." },
+    { kind = "paragraph", text = "Siehe [1] bzw. (Müller, 2019)." },
+    { kind = "paragraph", text = "Es gilt (Müller, 2019) bzw. [1] hier." },
+    { kind = "paragraph", text = "Es gilt, wie [12] und (Müller, 2019) zeigen." },
+    { kind = "paragraph", text = "Es gilt [1] sowie [2] hier." },
+    { kind = "paragraph", text = "Siehe [1] sowie [2]." },
+    { kind = "paragraph", text = "Es gilt [1], [2] sowie [3] hier." },
+    { kind = "paragraph", text = "Es gilt [1] bzw. [2] hier." },
+    { kind = "paragraph", text = "Siehe [1] bzw. [2]." },
+]
+expected = [
+    "Es gilt, zum Beispiel Quelle 1, hier.",
+    "Es gilt, zum Beispiel Quelle 1, hier.",
+    "Es gilt, beispielsweise Quelle 1, hier.",
+    "Es gilt, zum Beispiel Quelle 1 und Müller, hier.",
+    "Es gilt, zum Beispiel Quellen 1 und 2, hier.",
+    "Es gilt zum Beispiel Quellen 1 und 3.",
+    "Siehe Quelle 1 sowie Müller.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Siehe Müller sowie Quelle 1.",
+    "Es gilt hier.",
+    "Siehe Quelle 1 beziehungsweise Müller.",
+    "Es gilt hier.",
+    "Es gilt, wie Quelle 12 und Müller zeigen.",
+    "Es gilt hier.",
+    "Siehe Quelle 1 sowie Quelle 2.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Siehe Quelle 1 beziehungsweise Quelle 2.",
 ]
