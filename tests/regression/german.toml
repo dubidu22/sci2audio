@@ -7054,3 +7054,26 @@ expected = [
     "Müller (2019a; 2021) zeigt es erneut.",
     "Die Jahre (2019; 2021) waren gut.",
 ]
+
+[[case]]
+id = "de-abbreviations-not-significant-read"
+audit = 0
+issue = 1343
+language = "de"
+goal = "'n.s.' and 'n. s.' read 'nicht signifikant' (D-476), after a slash too, where the slash between two words reads 'und' (D-816); the full stop still ends a sentence where it did. 's.' reads 'siehe' only as a word of its own: glued after a lone letter and a full stop ('a.s.', 'a.u.') it is part of a dotted chain and stays as printed. 's. Abb. 2', 's. o.', 'S. 12' and 'm/s' read as before."
+blocks = [
+    { kind = "paragraph", text = "Wert/n.s." },
+    { kind = "paragraph", text = "Der Wert war n.s." },
+    { kind = "paragraph", text = "Der Wert war n. s., der andere nicht." },
+    { kind = "paragraph", text = "Der Wert war n.s. Dann stieg er." },
+    { kind = "paragraph", text = "Das gilt a.s. für alle, das a.u. Prinzip auch." },
+    { kind = "paragraph", text = "Die Werte stehen s. Abb. 2 und s. o. auf S. 12, bei 5 m/s." },
+]
+expected = [
+    "Wert und nicht signifikant.",
+    "Der Wert war nicht signifikant.",
+    "Der Wert war nicht signifikant, der andere nicht.",
+    "Der Wert war nicht signifikant. Dann stieg er.",
+    "Das gilt a.s. für alle, das a.u. Prinzip auch.",
+    "Die Werte stehen siehe Abbildung 2 und siehe oben auf Seite 12, bei 5 Meter pro Sekunde.",
+]
