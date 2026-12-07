@@ -961,15 +961,9 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
         if match["base"].isalpha() and unit_read_after_per(plain, match.start("base"), "en"):
             continue  # "per m^2": the units step's ("per square metre", #230)
         unit = holding(readings_of("units", text, "en"), match.start("base"))
-        if (
-            match["base"].isalpha()
-            and unit is not None
-            and unit.end >= end
-            and not exponent.startswith("\u2212")
-        ):
+        if match["base"].isalpha() and unit is not None and unit.end >= end:
             # "2 m^2": the units step's, as "2 m²" is ("2 square metres", #379); not a power
-            # the units step reads apart from its letter ("2 m^5" is "2 metres" and "^5"), nor
-            # one after a minus sign U+2212, whose "minus" that step's reading loses to (#1363)
+            # the units step reads apart from its letter ("2 m^5" is "2 metres" and "^5")
             continue
         if match["unit"] is not None and not unit_glued(plain, match.end(), "en"):
             continue  # "10^2m": the letter may go on the power, so it is left as printed
@@ -1075,7 +1069,20 @@ def _minus_signs(text: str) -> list[Candidate]:
             f'"{m[0].strip()}" before a number read as "minus"',
         )
         for m in _MINUS.finditer(text)
+        if not _unit_power_sign(text, m.start())
     ]
+
+
+def _unit_power_sign(text: str, at: int) -> bool:
+    """True if the minus sign at `at` is the sign of a caret power that the units step reads
+    with its unit: "2 s^−1" is "2 per second", as "2 s^-1" is. Read as "minus" here, the sign
+    would win over that reading, and a second run would find the unit read alone ("2 seconds
+    to the power of minus 1", #1363)."""
+    caret = at - 2 if text[at - 2 : at] == "^{" else at - 1
+    if caret < 0 or text[caret] != "^":
+        return False
+    unit = holding(readings_of("units", text, "en"), caret)
+    return unit is not None and unit.end > at
 
 
 def _stands_apart(text: str, at: int) -> bool:
