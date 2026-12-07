@@ -1132,6 +1132,7 @@ _GERMAN_TOKENS = [
     "\u2248", "~", "%", "z. B.", "Z.B.", "u. a.", "(2019)", "S.", "s.", "s. o.", "Abb.", "abb.",
     "Nr.", "usw.", "Dr.", "max.", "min", "min.", "nach", "mit", "für", "Abbildung", "Tag",
     "Strom", "ein", ".", ",", "ä", "ß", "Über", "Danach", "Er", "Euro", "„",
+    "m. E.", "m.E.", "h. c.", "l. c.", "E.", "c.",
 ]  # fmt: skip
 _GERMAN_TEXTS = st.lists(st.sampled_from(_GERMAN_TOKENS), min_size=1, max_size=30).map("".join)
 
@@ -1272,7 +1273,8 @@ def _both_runs_de(text: str) -> tuple[str, str]:
 @pytest.mark.parametrize(
     "printed",
     ["nach 1 h mit 1 kg", "40 m² und 9,8 m/s²", "z. B. S. 12, s. o.", "5 Mio. Euro",
-     "Müller u. a. (2019)", "1 Mio.", "3x so schnell", "2 Std. Danach mehr", "2 Std. Fahrt"],
+     "Müller u. a. (2019)", "1 Mio.", "3x so schnell", "2 Std. Danach mehr", "2 Std. Fahrt",
+     "2,5 m. E. hier", "Dr. h. c. Müller", "2,5 l. c. Danach", "So ist es m. E."],
 )  # fmt: skip
 def test_german_units_and_abbreviations_read_the_same_on_a_second_run(printed: str) -> None:
     first, again = _both_runs_de(printed)

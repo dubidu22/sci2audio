@@ -7426,3 +7426,40 @@ expected = [
     "Im Jahr 19 hundert 98 war es so.",
     "Siehe Seite 153 hier.",
 ]
+
+[[case]]
+id = "de-abbreviations-m-e-h-c-l-c-are-read-also-after-a-number"
+audit = 0
+issue = 1992
+language = "de"
+goal = "'m. E.', 'h. c.' und 'l. c.' werden ausgeschrieben, auch nach einer Zahl, wo ihr erster Buchstabe sonst als Einheit gelesen würde; 'g. U.' bleibt, weil es keine einzige Lesung hat (D-57), und eine Einheit vor einem großgeschriebenen Satzanfang bleibt Einheit mit Satzende (Entscheidung vom 6. Dez. 2026, #1992)."
+blocks = [
+    { kind = "paragraph", text = "Es waren 2,5 m. E. hier." },
+    { kind = "paragraph", text = "Es waren 2,5 h. c. hier." },
+    { kind = "paragraph", text = "Es waren 2,5 l. c. hier." },
+    { kind = "paragraph", text = "Das ist m. E. richtig." },
+    { kind = "paragraph", text = "Das ist m.E. richtig." },
+    { kind = "paragraph", text = "Dr. h. c. Müller kam." },
+    { kind = "paragraph", text = "Dr. h.c. Müller kam." },
+    { kind = "paragraph", text = "So steht es l. c." },
+    { kind = "paragraph", text = "So steht es l.c. hier." },
+    { kind = "paragraph", text = "Herr M. E. Müller kam." },
+    { kind = "paragraph", text = "Herr H. C. Andersen kam." },
+    { kind = "paragraph", text = "Er lief 5 m. Er ging." },
+    { kind = "paragraph", text = "Er wog 5 g. Danach kam er." },
+]
+expected = [
+    "Es waren 2 Komma 5 meines Erachtens hier.",
+    "Es waren 2 Komma 5 honoris causa hier.",
+    "Es waren 2 Komma 5 loco citato hier.",
+    "Das ist meines Erachtens richtig.",
+    "Das ist meines Erachtens richtig.",
+    "Dr. honoris causa Müller kam.",
+    "Dr. honoris causa Müller kam.",
+    "So steht es loco citato.",
+    "So steht es loco citato hier.",
+    "Herr M. E. Müller kam.",
+    "Herr H. C. Andersen kam.",
+    "Er lief 5 Meter. Er ging.",
+    "Er wog 5 Gramm. Danach kam er.",
+]
