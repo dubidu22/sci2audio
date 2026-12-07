@@ -487,18 +487,13 @@ _DERIVATION_PIECES = [*_PIECES, "S", "NP", "VP", "Det", "αXγ", "aab", "X", "�
                       "e.g. ∗⇒", "z. B. ∗⇒", "e.g. ⇒", "∗⇒[1]", "∗⇒ [2, 3]", "⇒[1]"]  # fmt: skip
 
 
-# a soft hyphen at a line end before a citation the citations step removes reads differently
-# on a second run, arrow or none (#1407)
-_DERIVATION_GAPS = [gap for gap in _GAPS if gap != "\u00ad\n"]
-
-
 @st.composite
 def derivation_texts(draw: st.DrawFn) -> str:
     parts = []
     for _ in range(draw(st.integers(1, 10))):
         parts += [
             draw(st.sampled_from(_DERIVATION_PIECES)),
-            draw(st.sampled_from(_DERIVATION_GAPS)),
+            draw(st.sampled_from(_GAPS)),
         ]
     return "".join(parts)
 

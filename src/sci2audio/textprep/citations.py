@@ -1024,6 +1024,17 @@ class _Rules:
     ) -> list[_Found]:
         """The edits for one block's text; `links` are the spans the links step removes.
         `forced` says for brackets of `spots`, by where they open, whether each dates (True)
+        or cites (False) in place of what the rule says (`_looked`)."""
+        return _clear_of_soft_line_ends(text, self._looked(text, links, forced))
+
+    def _looked(
+        self,
+        text: str,
+        links: list[tuple[int, int]] | None = None,
+        forced: Mapping[int, bool] | None = None,
+    ) -> list[_Found]:
+        """The edits for one block's text; `links` are the spans the links step removes.
+        `forced` says for brackets of `spots`, by where they open, whether each dates (True)
         or cites (False) in place of what the rule says; `spots` is the same whatever is
         forced.
 
@@ -3670,6 +3681,28 @@ def _with_space(text: str, start: int, end: int) -> tuple[int, int]:
     while end < len(text) and text[end].isspace():
         end += 1
     return 0, end
+
+
+def _clear_of_soft_line_ends(text: str, found: list[_Found]) -> list[_Found]:
+    """Removals that start at the line break after a soft hyphen start past it: the Unicode
+    step drops the hyphen with its break, as a second run, the citation gone, drops it at the
+    block's end ("A", a soft hyphen, a line break, "[1]" reads "A"); a removal that took the
+    break would set that edit aside and leave the hyphen on the first run alone (#1407)."""
+    return [
+        (
+            start + 1
+            if kind is EditKind.REMOVE
+            and end > start + 1
+            and text[start : start + 1] == "\n"
+            and text[start - 1 : start] == SOFT_HYPHEN
+            else start,
+            end,
+            kind,
+            replacement,
+            reason,
+        )
+        for start, end, kind, replacement, reason in found
+    ]
 
 
 def _is_label_word(word: str, numbered: frozenset[str]) -> bool:
