@@ -84,6 +84,13 @@ CHAPTERS = {
         "3 Package content and implementation", "4 Detailed examples", "5 Conclusion",
         "*References", "Session information",
     ],
+    # the file's metadata has no title, so the front matter takes the file's name (#1871)
+    "elife2026-fine-theory": [
+        "elife2026-fine-theory", "What is a theory?", "Darwin, the theoretical biologist",
+        "Schrödinger and the information age of biology",
+        "Theory in the age of cell-resolved computational biology",
+        "Changes to the practice of biology", "Acknowledgements", "*References",
+    ],
     "joss2021-waskom-seaborn": [
         "seaborn: statistical data visualization", "Summary", "Statement of need", "Example",
         "Overview", "Acknowledgements", "*References",

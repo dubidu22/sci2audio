@@ -187,8 +187,11 @@ def test_the_corpus_has_the_citations_and_links_the_plan_counted() -> None:
     # text, none of them a name. regMMD (#1698) adds the e-mail address of its page 1 (its
     # DOI there is a footer since #1960), and 71 edits of its author-year citations in
     # brackets, "(Huber 1992)". Qiu (#1699) adds the three e-mail addresses of its page 1,
-    # and 57 bracketed citations in its running text and appendix, none of them a name.
-    assert counts == {"links": 32, "citations": 450, "read as references": 23, "names kept": 38}
+    # and 57 bracketed citations in its running text and appendix, none of them a name. The
+    # eLife paper (#1871) adds the two e-mail addresses and five ORCID links of its author
+    # notes on page 5, and 36 edits of its author-year citations in brackets, "(Popper,
+    # 1992)", none of them a name.
+    assert counts == {"links": 39, "citations": 486, "read as references": 23, "names kept": 38}
 
 
 # The superscript-citation sample (#1505): every citation as the page prints it, in reading

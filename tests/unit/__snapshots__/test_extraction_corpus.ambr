@@ -14164,6 +14164,806 @@
   
   '''
 # ---
+# name: test_golden_file[elife2026-fine-theory]
+  '''
+  elife2026-fine-theory.pdf  sha256 30b41ab901efb118
+  metadata: title='' authors=[] date='2026-09-18' language='en-US'
+  outline: level 1  page 1  'The power of theory in the life\xa0sciences'
+  outline: level 2  page 1  'What is a theory?'
+  outline: level 2  page 2  'Darwin, the theoretical biologist'
+  outline: level 2  page 2  'Schrödinger and the information age of biology'
+  outline: level 2  page 3  'Theory in the age of cell-resolved computational biology'
+  outline: level 2  page 4  'Changes to the practice of biology'
+  outline: level 2  page 5  'Acknowledgements'
+  outline: level 2  page 5  'References'
+  == page 1  612 x 792  lines 77  pictures 0  drawings 30
+  p1-l1  [37 747 356 757]  {AvenirLTStd-Medium 8 b}Fine, Creeggan{AvenirLTStd-MediumOblique 8 b i} et al{AvenirLTStd-Medium 8 b}. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987
+  p1-l2  [554 747 575 757]  {AvenirLTStd-Medium 8 b}1 of 7
+  p1-l3  [383 48 452 58]  {AvenirLTStd-Medium 8 b}FEATURE ARTICLE
+  p1-l4  [37 528 118 537]  {AvenirLTStd-Heavy 8 b}*For correspondence:
+  p1-l5  [37 539 138 549]  {AvenirLTStd-Medium 8 b}jacob.fine@mail.utoronto.ca
+  p1-l6  [37 550 56 560]  {AvenirLTStd-Medium 8 b}(JLF);
+  p1-l7  [37 561 134 571]  {AvenirLTStd-Medium 8 b}adam.groh@dpag.ox.ac.uk
+  p1-l8  [37 572 65 582]  {AvenirLTStd-Medium 8 b}(AMRG)
+  p1-l9  [37 587 134 596]  {AvenirLTStd-Roman 4.7}†{AvenirLTStd-Roman 8}These authors contributed
+  p1-l10  [37 598 107 607]  {AvenirLTStd-Roman 8}equally to this work
+  p1-l11  [37 609 151 618]  {AvenirLTStd-Roman 4.7}‡{AvenirLTStd-Roman 8}These authors also contributed
+  p1-l12  [37 620 107 629]  {AvenirLTStd-Roman 8}equally to this work
+  p1-l13  [47 635 140 644]  {AvenirLTStd-Roman 8}Copyright Fine, Creeggan
+  p1-l14  [37 646 145 656]  {AvenirLTStd-MediumOblique 8 b i}et al{AvenirLTStd-Roman 8}. This article is distributed
+  p1-l15  [37 657 150 666]  {AvenirLTStd-Roman 8}under the terms of the Creative
+  p1-l16  [37 668 146 677]  {AvenirLTStd-Roman 8}Commons Attribution License,
+  p1-l17  [37 679 147 688]  {AvenirLTStd-Roman 8}which permits unrestricted use
+  p1-l18  [37 690 152 699]  {AvenirLTStd-Roman 8}and redistribution provided that
+  p1-l19  [37 701 145 710]  {AvenirLTStd-Roman 8}the original author and source
+  p1-l20  [37 712 83 721]  {AvenirLTStd-Roman 8}are credited.
+  p1-l21  [169 105 343 121]  {AvenirLTStd-Light 14}PHILOSOPHY OF BIOLOGY
+  p1-l22  [169 129 526 163]  {AvenirLTStd-Black 28 b}The power of theory in the
+  p1-l23  [169 161 326 195]  {AvenirLTStd-Black 28 b}life sciences
+  p1-l24  [169 211 575 226]  {AvenirLTStd-Black 12 b}The rapid growth of high-throughput biology and genomics over the
+  p1-l25  [169 229 575 244]  {AvenirLTStd-Black 12 b}past two decades has helped catalogue many different aspects of gene
+  p1-l26  [169 247 575 262]  {AvenirLTStd-Black 12 b}function in diverse cell types and conditions. More recently, advances in
+  p1-l27  [169 265 575 280]  {AvenirLTStd-Black 12 b}artificial intelligence and deep learning have shown tremendous promise
+  p1-l28  [169 283 575 298]  {AvenirLTStd-Black 12 b}in making accurate predictions of functional genomics measurements.
+  p1-l29  [169 301 575 316]  {AvenirLTStd-Black 12 b}These advances make it tempting to equate experimental cataloguing
+  p1-l30  [169 319 575 334]  {AvenirLTStd-Black 12 b}and accurate prediction with the growth of our theoretical under-
+  p1-l31  [169 337 575 352]  {AvenirLTStd-Black 12 b}standing of biological processes – an equivalence we believe is ultimately
+  p1-l32  [169 355 233 370]  {AvenirLTStd-Black 12 b}misleading.
+  p1-l33  [169 381 559 393]  {AvenirLTStd-Black 10 b}JACOB L FINE*{AvenirLTStd-Black 5.9 b}†{AvenirLTStd-Black 10 b}, FINN CREEGGAN{AvenirLTStd-Black 5.9 b}‡{AvenirLTStd-Black 10 b}, JOSHUA GERTSVOLF{AvenirLTStd-Black 5.9 b}‡{AvenirLTStd-Black 10 b}, PURAV GUPTA{AvenirLTStd-Black 5.9 b}‡{AvenirLTStd-Black 10 b} AND
+  p1-l34  [169 393 261 405]  {AvenirLTStd-Black 10 b}ADAM MR GROH*{AvenirLTStd-Black 5.9 b}†
+  p1-l35  [181 412 366 423]  {AvenirLTStd-Oblique 9 i}“Theories are nets cast to catch what we call
+  p1-l36  [181 424 366 435]  {AvenirLTStd-Oblique 9 i}‘the world’: to rationalize, to explain, and to
+  p1-l37  [181 436 366 447]  {AvenirLTStd-Oblique 9 i}master it. We endeavour to make the mesh
+  p1-l38  [181 448 366 459]  {AvenirLTStd-Oblique 9 i}ever finer and finer.”{AvenirLTStd-Roman 9} Karl Popper ({AvenirLTStd-BlackOblique 9 b i}Popper,
+  p1-l39  [181 460 207 471]  {AvenirLTStd-BlackOblique 9 b i}1992{AvenirLTStd-Roman 9}).
+  p1-l40  [164 505 366 555]  {AvenirLTStd-Light 42.9}B{AvenirLTStd-Roman 9}iology is often characterized as lacking a
+  p1-l41  [191 524 366 535]  {AvenirLTStd-Roman 9}strong emphasis on theory, especially rela-
+  p1-l42  [191 536 366 547]  {AvenirLTStd-Roman 9}tive to physics. While this trope may apply
+  p1-l43  [169 548 366 559]  {AvenirLTStd-Roman 9}to present-day experimental biology, we argue
+  p1-l44  [169 560 366 571]  {AvenirLTStd-Roman 9}that a careful consideration of the power of
+  p1-l45  [169 572 366 583]  {AvenirLTStd-Roman 9}theory in shaping past breakthroughs in biology
+  p1-l46  [169 584 366 595]  {AvenirLTStd-Roman 9}offers a different perspective. Building on this
+  p1-l47  [169 596 366 607]  {AvenirLTStd-Roman 9}historical foundation, we explore how theory can
+  p1-l48  [169 608 366 619]  {AvenirLTStd-Roman 9}help address cell and molecular biology’s major
+  p1-l49  [169 620 366 631]  {AvenirLTStd-Roman 9}challenges, particularly those that arise from the
+  p1-l50  [169 632 366 643]  {AvenirLTStd-Roman 9}analysis of massive omics datasets and discuss
+  p1-l51  [169 644 366 655]  {AvenirLTStd-Roman 9}how the practice of science itself may need to
+  p1-l52  [169 656 315 667]  {AvenirLTStd-Roman 9}adapt for theory to assume this role.
+  p1-l53  [378 412 478 426]  {AvenirLTStd-Black 12 b}What is a theory?
+  p1-l54  [378 427 575 438]  {AvenirLTStd-Roman 9}The definition of theory has been a topic of
+  p1-l55  [378 439 575 450]  {AvenirLTStd-Roman 9}considerable debate in the philosophy of
+  p1-l56  [378 452 575 462]  {AvenirLTStd-Roman 9}science. Analytic philosophers of the mid-20{AvenirLTStd-Roman 5.3}th
+  p1-l57  [378 464 575 475]  {AvenirLTStd-Roman 9}century, including Karl Popper, Carl Hempel, and
+  p1-l58  [378 476 575 487]  {AvenirLTStd-Roman 9}Thomas Nagel, largely agreed that theories are
+  p1-l59  [378 489 575 499]  {AvenirLTStd-Roman 9}logical and structured statements, which formu-
+  p1-l60  [378 501 575 512]  {AvenirLTStd-Roman 9}late natural laws that enable explanation and
+  p1-l61  [378 513 575 524]  {AvenirLTStd-Roman 9}prediction. Their main disagreement was about
+  p1-l62  [378 526 575 536]  {AvenirLTStd-Roman 9}how theories should be evaluated. Popper, for
+  p1-l63  [378 538 575 549]  {AvenirLTStd-Roman 9}instance, emphasized falsifiability, asserting that
+  p1-l64  [378 550 575 561]  {AvenirLTStd-Roman 9}while theories can never be verified because an
+  p1-l65  [378 563 575 573]  {AvenirLTStd-Roman 9}infinite number of experiments cannot prove
+  p1-l66  [378 575 575 586]  {AvenirLTStd-Roman 9}a universal law, one refutation is sufficient to
+  p1-l67  [378 587 575 598]  {AvenirLTStd-Roman 9}disprove a law ({AvenirLTStd-BlackOblique 9 b i}Popper, 1992{AvenirLTStd-Roman 9}). Conversely,
+  p1-l68  [378 600 575 610]  {AvenirLTStd-Roman 9}Hempel and Nagel accepted the inductive argu-
+  p1-l69  [378 612 575 623]  {AvenirLTStd-Roman 9}ment that experimental evidence can be used
+  p1-l70  [378 625 575 635]  {AvenirLTStd-Roman 9}to confirm a theory, rather than only falsifying it
+  p1-l71  [378 637 575 648]  {AvenirLTStd-Roman 9}({AvenirLTStd-BlackOblique 9 b i}Hempel, 1966{AvenirLTStd-Roman 9};{AvenirLTStd-BlackOblique 9 b i} Nagel, 1961{AvenirLTStd-Roman 9};{AvenirLTStd-BlackOblique 9 b i} Popper, 1992{AvenirLTStd-Roman 9}).
+  p1-l72  [378 649 575 660]  {AvenirLTStd-Roman 9}Thomas Kuhn, on the other hand, was critical of
+  p1-l73  [378 662 575 672]  {AvenirLTStd-Roman 9}the entire analytic concept of a theory, believing
+  p1-l74  [378 674 575 685]  {AvenirLTStd-Roman 9}that scientists primarily work within accepted
+  p1-l75  [378 686 575 697]  {AvenirLTStd-Roman 9}paradigms rather than testing current theories.
+  p1-l76  [378 699 575 709]  {AvenirLTStd-Roman 9}Kuhnian paradigms are theoretical commitments
+  p1-l77  [378 711 575 722]  {AvenirLTStd-Roman 9}that define legitimate problems and solutions,
+  p1-d1  [496 34 511 49]  drawing
+  p1-d2  [501 51 506 56]  drawing
+  p1-d3  [494 44 513 62]  drawing
+  p1-d4  [556 43 575 62]  drawing
+  p1-d5  [471 37 472 69]  drawing
+  p1-d6  [534 37 535 69]  drawing
+  p1-d7  [38 37 70 69]  drawing
+  p1-d8  [51 40 63 51]  drawing
+  p1-d9  [47 54 58 65]  drawing
+  p1-d10  [47 51 51 56]  drawing
+  p1-d11  [54 43 59 48]  drawing
+  p1-d12  [48 59 53 64]  drawing
+  p1-d13  [62 45 67 50]  drawing
+  p1-d14  [57 50 62 54]  drawing
+  p1-d15  [59 57 64 62]  drawing
+  p1-d16  [47 42 51 47]  drawing
+  p1-d17  [42 56 47 62]  drawing
+  p1-d18  [51 39 57 42]  drawing
+  p1-d19  [41 46 47 55]  drawing
+  p1-d20  [64 50 68 57]  drawing
+  p1-d21  [52 62 59 66]  drawing
+  p1-d22  [37 36 72 70]  drawing
+  p1-d23  [74 47 88 63]  drawing
+  p1-d24  [91 42 103 62]  drawing
+  p1-d25  [105 41 110 62]  drawing
+  p1-d26  [112 41 123 62]  drawing
+  p1-d27  [123 47 137 63]  drawing
+  p1-d28  [37 734 575 735]  drawing
+  p1-d29  [495 734 575 735]  drawing
+  p1-d30  [37 636 45 643]  drawing
+  == page 2  612 x 792  lines 112  pictures 0  drawings 6
+  p2-l1  [78 35 130 45]  {AvenirLTStd-Medium 8 b}Feature article
+  p2-l2  [37 747 356 757]  {AvenirLTStd-Medium 8 b}Fine, Creeggan{AvenirLTStd-MediumOblique 8 b i} et al{AvenirLTStd-Medium 8 b}. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987
+  p2-l3  [554 747 575 757]  {AvenirLTStd-Medium 8 b}2 of 7
+  p2-l4  [348 35 575 45]  {AvenirLTStd-Medium 8 b}Philosophy of Biology | The power of theory in the life sciences
+  p2-l5  [169 52 366 63]  {AvenirLTStd-Roman 9}and importantly, are inextricably linked to the
+  p2-l6  [169 64 366 75]  {AvenirLTStd-Roman 9}social influences of a particular period in scien-
+  p2-l7  [169 76 366 87]  {AvenirLTStd-Roman 9}tific history ({AvenirLTStd-BlackOblique 9 b i}Kuhn, 1962{AvenirLTStd-Roman 9}). According to Kuhn,
+  p2-l8  [169 88 366 99]  {AvenirLTStd-Roman 9}major scientific change is not purely logical but
+  p2-l9  [169 100 366 111]  {AvenirLTStd-Roman 9}rather requires “paradigm shifts” during which
+  p2-l10  [169 112 366 123]  {AvenirLTStd-Roman 9}scientific revolutions usher in new theoretical
+  p2-l11  [169 124 226 135]  {AvenirLTStd-Roman 9}commitments.
+  p2-l12  [181 136 366 147]  {AvenirLTStd-Roman 9}In the 1980s, Philip Kitcher similarly softened
+  p2-l13  [169 148 366 159]  {AvenirLTStd-Roman 9}previous analytic frameworks by proposing that
+  p2-l14  [169 160 366 171]  {AvenirLTStd-Roman 9}good theories achieve explanatory unification
+  p2-l15  [169 172 366 183]  {AvenirLTStd-Roman 9}– a process by which a small set of principles
+  p2-l16  [169 184 366 195]  {AvenirLTStd-Roman 9}explain an increasingly large number of events
+  p2-l17  [169 196 366 207]  {AvenirLTStd-Roman 9}({AvenirLTStd-BlackOblique 9 b i}Kitcher, 1989{AvenirLTStd-Roman 9}). Soon after, Peter Godfrey-Smith
+  p2-l18  [169 208 366 219]  {AvenirLTStd-Roman 9}conceptualized theories as models and heuristic
+  p2-l19  [169 220 366 231]  {AvenirLTStd-Roman 9}frameworks that can be used to investigate the
+  p2-l20  [169 232 366 243]  {AvenirLTStd-Roman 9}world ({AvenirLTStd-BlackOblique 9 b i}Godfrey-Smith, 2021{AvenirLTStd-Roman 9}). Both Kitcher and
+  p2-l21  [169 244 366 255]  {AvenirLTStd-Roman 9}Godfrey-Smith saw theories as systems that orga-
+  p2-l22  [169 256 366 267]  {AvenirLTStd-Roman 9}nized explanations of many phenomena, rather
+  p2-l23  [169 268 288 279]  {AvenirLTStd-Roman 9}than rigid, logical statements.
+  p2-l24  [181 280 366 291]  {AvenirLTStd-Roman 9}We do not attempt to resolve the long-
+  p2-l25  [169 292 366 303]  {AvenirLTStd-Roman 9}standing philosophical debate about the nature
+  p2-l26  [169 304 366 315]  {AvenirLTStd-Roman 9}of theory by proposing a universal definition.
+  p2-l27  [169 316 366 327]  {AvenirLTStd-Roman 9}Instead, drawing primarily on Kuhn and Kitcher’s
+  p2-l28  [169 328 366 339]  {AvenirLTStd-Roman 9}definitions of theory, we discuss how theory can
+  p2-l29  [169 340 366 351]  {AvenirLTStd-Roman 9}function in biology to unify seemingly disparate
+  p2-l30  [169 352 366 363]  {AvenirLTStd-Roman 9}observations under single interpretable frame-
+  p2-l31  [169 364 366 375]  {AvenirLTStd-Roman 9}works that can help delimit empirical possibility
+  p2-l32  [169 376 366 387]  {AvenirLTStd-Roman 9}to guide experimental and methodological
+  p2-l33  [169 388 366 399]  {AvenirLTStd-Roman 9}design. Ultimately, this unification inherent to
+  p2-l34  [169 400 366 411]  {AvenirLTStd-Roman 9}theory can harmonize observations into powerful
+  p2-l35  [169 412 366 423]  {AvenirLTStd-Roman 9}explanatory frameworks and is essential to usher
+  p2-l36  [169 424 285 435]  {AvenirLTStd-Roman 9}in novel scientific paradigms.
+  p2-l37  [169 456 352 470]  {AvenirLTStd-Black 12 b}Darwin, the theoretical biologist
+  p2-l38  [169 471 366 482]  {AvenirLTStd-Roman 9}Few examples illustrate the importance of
+  p2-l39  [169 483 366 494]  {AvenirLTStd-Roman 9}theory in biology better than the work of Charles
+  p2-l40  [169 495 366 506]  {AvenirLTStd-Roman 9}Darwin. While his meticulous fieldwork may be
+  p2-l41  [169 507 366 518]  {AvenirLTStd-Roman 9}regarded as experimental in that he gathered
+  p2-l42  [169 519 366 530]  {AvenirLTStd-Roman 9}extensive data to evaluate his hypotheses, such
+  p2-l43  [169 531 366 542]  {AvenirLTStd-Roman 9}as performing crosses on plants and pigeons
+  p2-l44  [169 543 366 554]  {AvenirLTStd-Roman 9}({AvenirLTStd-BlackOblique 9 b i}Darwin, 1859{AvenirLTStd-Roman 9}), Darwin’s main insights into the
+  p2-l45  [169 555 366 566]  {AvenirLTStd-Roman 9}underlying mechanisms of selection and adapta-
+  p2-l46  [169 567 366 578]  {AvenirLTStd-Roman 9}tion were not primarily the result of any specific
+  p2-l47  [169 579 366 590]  {AvenirLTStd-Roman 9}experiment or direct perturbation. As Ernst
+  p2-l48  [169 591 366 602]  {AvenirLTStd-Roman 9}Mayr later argued, Darwin’s theory of descent
+  p2-l49  [169 603 366 614]  {AvenirLTStd-Roman 9}with modification driven by natural selection
+  p2-l50  [169 615 366 626]  {AvenirLTStd-Roman 9}did not represent an individual discovery, but
+  p2-l51  [169 627 366 638]  {AvenirLTStd-Roman 9}rather a “novel integration of previously estab-
+  p2-l52  [169 639 366 650]  {AvenirLTStd-Roman 9}lished facts” ({AvenirLTStd-BlackOblique 9 b i}Mayr, 1982{AvenirLTStd-Roman 9}). Thus, while lauded by
+  p2-l53  [169 651 366 662]  {AvenirLTStd-Roman 9}experimental biologists, Darwin’s achievement in
+  p2-l54  [169 663 366 674]  {AvenirLTStd-Oblique 9 i}On the Origin of Species{AvenirLTStd-Roman 9} is perhaps best under-
+  p2-l55  [169 675 366 686]  {AvenirLTStd-Roman 9}stood as a monumental contribution to theoret-
+  p2-l56  [169 687 217 698]  {AvenirLTStd-Roman 9}ical biology.
+  p2-l57  [181 699 366 710]  {AvenirLTStd-Roman 9}Indeed, Darwin’s theory completely redefined
+  p2-l58  [169 711 366 722]  {AvenirLTStd-Roman 9}how biological phenomena were explained.
+  p2-l59  [378 52 575 63]  {AvenirLTStd-Roman 9}Before him, appeals to creation, ideal forms or
+  p2-l60  [378 64 575 75]  {AvenirLTStd-Roman 9}a divine purpose was commonplace ({AvenirLTStd-BlackOblique 9 b i}Kitcher,
+  p2-l61  [378 76 575 87]  {AvenirLTStd-BlackOblique 9 b i}2003{AvenirLTStd-Roman 9}). Kitcher outlines how Darwin supplanted
+  p2-l62  [378 88 575 99]  {AvenirLTStd-Roman 9}these appeals to religion with causal histories that
+  p2-l63  [378 100 575 111]  {AvenirLTStd-Roman 9}traced the successive modifications of specific
+  p2-l64  [378 112 575 123]  {AvenirLTStd-Roman 9}organismal groups – what he called “Darwinian
+  p2-l65  [378 124 575 135]  {AvenirLTStd-Roman 9}histories” ({AvenirLTStd-BlackOblique 9 b i}Kitcher, 2003{AvenirLTStd-Roman 9}). Natural selection also
+  p2-l66  [378 136 575 147]  {AvenirLTStd-Roman 9}epitomizes Kitcher’s explanatory unification prin-
+  p2-l67  [378 148 575 159]  {AvenirLTStd-Roman 9}ciple, in that decades of ensuing observations and
+  p2-l68  [378 160 575 171]  {AvenirLTStd-Roman 9}experiments in biogeography, embryology, and
+  p2-l69  [378 172 575 183]  {AvenirLTStd-Roman 9}paleontology could be unified under the same
+  p2-l70  [378 184 575 195]  {AvenirLTStd-Roman 9}set of evolutionary principles Darwin originally
+  p2-l71  [378 196 575 207]  {AvenirLTStd-Roman 9}articulated ({AvenirLTStd-BlackOblique 9 b i}Kitcher, 1989{AvenirLTStd-Roman 9}). While the science of
+  p2-l72  [378 208 575 219]  {AvenirLTStd-Roman 9}genetics would later explain the precise cellular
+  p2-l73  [378 220 575 231]  {AvenirLTStd-Roman 9}mechanisms governing heredity, the theoretical
+  p2-l74  [378 232 575 243]  {AvenirLTStd-Roman 9}scaffold guiding the construction of that great
+  p2-l75  [378 244 542 255]  {AvenirLTStd-Roman 9}molecular edifice had already been built.
+  p2-l76  [378 275 562 290]  {AvenirLTStd-Black 12 b}Schrödinger and the information
+  p2-l77  [378 289 460 304]  {AvenirLTStd-Black 12 b}age of biology
+  p2-l78  [378 304 575 315]  {AvenirLTStd-Roman 9}A similar dynamic unfolded in the mid-twentieth
+  p2-l79  [378 316 575 327]  {AvenirLTStd-Roman 9}century when biology again confronted funda-
+  p2-l80  [378 328 575 339]  {AvenirLTStd-Roman 9}mental questions about how information was
+  p2-l81  [378 340 575 351]  {AvenirLTStd-Roman 9}transmitted from one generation to the next.
+  p2-l82  [378 352 575 363]  {AvenirLTStd-Roman 9}To address this, physicist Erwin Schrödinger
+  p2-l83  [378 364 575 375]  {AvenirLTStd-Roman 9}published{AvenirLTStd-Oblique 9 i} What Is Life?{AvenirLTStd-Roman 9}, a concise yet highly
+  p2-l84  [378 376 575 387]  {AvenirLTStd-Roman 9}influential book, which proposed that genetic
+  p2-l85  [378 388 575 399]  {AvenirLTStd-Roman 9}information must be stored in a stable, “aperi-
+  p2-l86  [378 400 575 411]  {AvenirLTStd-Roman 9}odic crystal” capable of carrying a “code-
+  p2-l87  [378 412 575 423]  {AvenirLTStd-Roman 9}script” ({AvenirLTStd-BlackOblique 9 b i}Schrödinger, 1944{AvenirLTStd-Roman 9}). This proposition, in
+  p2-l88  [378 424 575 435]  {AvenirLTStd-Roman 9}tandem with the “Three-Man Paper” concerning
+  p2-l89  [378 436 575 447]  {AvenirLTStd-Roman 9}gene structure published by Max Delbrück and
+  p2-l90  [378 448 575 459]  {AvenirLTStd-Roman 9}colleagues in 1935 ({AvenirLTStd-BlackOblique 9 b i}Judson, 2011{AvenirLTStd-Roman 9}), was highly
+  p2-l91  [378 460 575 471]  {AvenirLTStd-Roman 9}influential in biology because it represented a
+  p2-l92  [378 472 575 483]  {AvenirLTStd-Roman 9}novel theoretical constraint and took influence
+  p2-l93  [378 484 575 495]  {AvenirLTStd-Roman 9}from the physics-native concepts of energy and
+  p2-l94  [378 496 575 507]  {AvenirLTStd-Roman 9}equilibrium. Importantly, Schrödinger offered no
+  p2-l95  [378 508 575 519]  {AvenirLTStd-Roman 9}new biological data yet had a profound impact
+  p2-l96  [378 520 575 531]  {AvenirLTStd-Roman 9}on the experiments that were subsequently
+  p2-l97  [378 532 423 543]  {AvenirLTStd-Roman 9}conducted.
+  p2-l98  [390 544 575 555]  {AvenirLTStd-Roman 9}Crucially, Schrödinger’s work helped bring
+  p2-l99  [378 556 575 567]  {AvenirLTStd-Roman 9}quantitative thinking into mainstream biology.
+  p2-l100  [378 568 575 579]  {AvenirLTStd-Roman 9}Historians of molecular biology have docu-
+  p2-l101  [378 580 575 591]  {AvenirLTStd-Roman 9}mented the influence of Delbrück and Schröding-
+  p2-l102  [378 592 575 603]  {AvenirLTStd-Roman 9}er’s ideas on a generation of physicists, including
+  p2-l103  [378 604 575 615]  {AvenirLTStd-Roman 9}Francis Crick, who entered biology convinced
+  p2-l104  [378 616 575 627]  {AvenirLTStd-Roman 9}that heredity must obey discernible physical
+  p2-l105  [378 628 575 639]  {AvenirLTStd-Roman 9}principles ({AvenirLTStd-BlackOblique 9 b i}Judson, 2011{AvenirLTStd-Roman 9};{AvenirLTStd-BlackOblique 9 b i} Kay, 2000{AvenirLTStd-Roman 9}). Horace
+  p2-l106  [378 640 575 651]  {AvenirLTStd-Roman 9}Judson believed this event was “...the intellectual
+  p2-l107  [378 652 575 663]  {AvenirLTStd-Roman 9}immigration that has mattered most to biology”,
+  p2-l108  [378 664 575 675]  {AvenirLTStd-Roman 9}given its influence on the establishment of an
+  p2-l109  [378 676 575 687]  {AvenirLTStd-Roman 9}era of biological thought concerned with finding
+  p2-l110  [378 688 575 699]  {AvenirLTStd-Roman 9}fundamental mechanisms ({AvenirLTStd-BlackOblique 9 b i}Judson, 2011{AvenirLTStd-Roman 9}). Lily
+  p2-l111  [378 700 575 711]  {AvenirLTStd-Roman 9}Kay was more critical of the direct correspon-
+  p2-l112  [378 712 575 723]  {AvenirLTStd-Roman 9}dence between Schrödinger’s “code-script” and
+  p2-d1  [37 33 46 43]  drawing
+  p2-d2  [47 30 55 43]  drawing
+  p2-d3  [56 30 59 43]  drawing
+  p2-d4  [60 29 67 43]  drawing
+  p2-d5  [67 33 76 43]  drawing
+  p2-d6  [37 734 575 735]  drawing
+  == page 3  612 x 792  lines 116  pictures 0  drawings 6
+  p3-l1  [78 35 130 45]  {AvenirLTStd-Medium 8 b}Feature article
+  p3-l2  [37 747 356 757]  {AvenirLTStd-Medium 8 b}Fine, Creeggan{AvenirLTStd-MediumOblique 8 b i} et al{AvenirLTStd-Medium 8 b}. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987
+  p3-l3  [554 747 575 757]  {AvenirLTStd-Medium 8 b}3 of 7
+  p3-l4  [348 35 575 45]  {AvenirLTStd-Medium 8 b}Philosophy of Biology | The power of theory in the life sciences
+  p3-l5  [169 52 366 63]  {AvenirLTStd-Roman 9}the later-established concepts of genetic inheri-
+  p3-l6  [169 64 366 75]  {AvenirLTStd-Roman 9}tance but nevertheless believed that Schröding-
+  p3-l7  [169 76 366 87]  {AvenirLTStd-Roman 9}er’s work brought a certain “cognitive legitimacy”
+  p3-l8  [169 88 366 99]  {AvenirLTStd-Roman 9}and focus on information-based modes of expla-
+  p3-l9  [169 100 366 111]  {AvenirLTStd-Roman 9}nation to biology that appealed to physical
+  p3-l10  [169 112 366 123]  {AvenirLTStd-Roman 9}scientists ({AvenirLTStd-BlackOblique 9 b i}Kay, 2000{AvenirLTStd-Roman 9}). Therefore, although X-ray
+  p3-l11  [169 124 366 135]  {AvenirLTStd-Roman 9}diffraction experiments were certainly critical to
+  p3-l12  [169 136 366 147]  {AvenirLTStd-Roman 9}the discovery of the double helix in 1953, the
+  p3-l13  [169 148 366 159]  {AvenirLTStd-Roman 9}model would not have been possible without a
+  p3-l14  [169 160 366 171]  {AvenirLTStd-Roman 9}preceding paradigm shift in molecular biology
+  p3-l15  [169 172 366 183]  {AvenirLTStd-Roman 9}that necessitated the importance of information-
+  p3-l16  [169 184 270 195]  {AvenirLTStd-Roman 9}bearing macromolecules.
+  p3-l17  [181 196 366 207]  {AvenirLTStd-Roman 9}Schrödinger’s framing of inheritance in infor-
+  p3-l18  [169 208 366 219]  {AvenirLTStd-Roman 9}mational terms also helped establish a concep-
+  p3-l19  [169 221 366 231]  {AvenirLTStd-Roman 9}tual tradition in biology with parallels to Claude
+  p3-l20  [169 233 366 243]  {AvenirLTStd-Roman 9}Shannon’s mathematical theory of communica-
+  p3-l21  [169 244 366 255]  {AvenirLTStd-Roman 9}tion ({AvenirLTStd-BlackOblique 9 b i}Shannon, 1948{AvenirLTStd-Roman 9}). This framework has since
+  p3-l22  [169 257 366 267]  {AvenirLTStd-Roman 9}been applied to molecular biology via the quan-
+  p3-l23  [169 269 366 279]  {AvenirLTStd-Roman 9}tification of information encoded within DNA-
+  p3-l24  [169 281 366 292]  {AvenirLTStd-Roman 9}binding motifs ({AvenirLTStd-BlackOblique 9 b i}Schneider, 2006{AvenirLTStd-Roman 9};{AvenirLTStd-BlackOblique 9 b i} Schneider
+  p3-l25  [169 293 366 304]  {AvenirLTStd-BlackOblique 9 b i}et al., 1986{AvenirLTStd-Roman 9}) and the measurement of informa-
+  p3-l26  [169 305 366 315]  {AvenirLTStd-Roman 9}tion flow through cellular signalling networks
+  p3-l27  [169 317 366 328]  {AvenirLTStd-Roman 9}({AvenirLTStd-BlackOblique 9 b i}Cheong et al., 2011{AvenirLTStd-Roman 9};{AvenirLTStd-BlackOblique 9 b i} Tang and Hoffmann,
+  p3-l28  [169 329 366 340]  {AvenirLTStd-BlackOblique 9 b i}2022{AvenirLTStd-Roman 9};{AvenirLTStd-BlackOblique 9 b i} Uda, 2020{AvenirLTStd-Roman 9}). Whether Shannon’s concep-
+  p3-l29  [169 341 366 352]  {AvenirLTStd-Roman 9}tualization of information transmission ultimately
+  p3-l30  [169 353 366 364]  {AvenirLTStd-Roman 9}proves to be a fundamental organizing principle
+  p3-l31  [169 365 366 376]  {AvenirLTStd-Roman 9}of living systems remains uncertain, but the
+  p3-l32  [169 377 366 388]  {AvenirLTStd-Roman 9}history of molecular biology nevertheless illus-
+  p3-l33  [169 389 366 400]  {AvenirLTStd-Roman 9}trates how imported theoretical concepts can
+  p3-l34  [169 401 340 412]  {AvenirLTStd-Roman 9}generate productive new ways of thinking.
+  p3-l35  [169 444 358 458]  {AvenirLTStd-Black 12 b}Theory in the age of cell-resolved
+  p3-l36  [169 458 296 472]  {AvenirLTStd-Black 12 b}computational biology
+  p3-l37  [181 476 366 487]  {AvenirLTStd-Oblique 9 i}“We still don’t understand how (genes and
+  p3-l38  [181 488 366 499]  {AvenirLTStd-Oblique 9 i}proteins) function together to create the
+  p3-l39  [181 500 366 511]  {AvenirLTStd-Oblique 9 i}smallest individual unit of life: the cell.”
+  p3-l40  [181 512 308 523]  {AvenirLTStd-Roman 9}Stephen Quake ({AvenirLTStd-BlackOblique 9 b i}Quake, 2024{AvenirLTStd-Roman 9}).
+  p3-l41  [169 530 366 541]  {AvenirLTStd-Roman 9}Quake’s observation captures a peculiar feature of
+  p3-l42  [169 542 366 553]  {AvenirLTStd-Roman 9}contemporary biology. Cell-resolved genomics,
+  p3-l43  [169 554 366 565]  {AvenirLTStd-Roman 9}spatial profiling, perturbational screens, and
+  p3-l44  [169 566 366 577]  {AvenirLTStd-Roman 9}multimodal assays provide molecular descriptions
+  p3-l45  [169 578 366 589]  {AvenirLTStd-Roman 9}of cells at a scale unimaginable even a decade
+  p3-l46  [169 591 366 601]  {AvenirLTStd-Roman 9}ago. At the same time, machine learning models
+  p3-l47  [169 603 366 613]  {AvenirLTStd-Roman 9}can predict gene expression from DNA sequence
+  p3-l48  [169 614 366 625]  {AvenirLTStd-Roman 9}({AvenirLTStd-BlackOblique 9 b i}Avsec et al., 2021{AvenirLTStd-Roman 9};{AvenirLTStd-BlackOblique 9 b i} Linder et al., 2025{AvenirLTStd-Roman 9}), infer
+  p3-l49  [169 627 197 637]  {AvenirLTStd-Roman 9}cellular
+  p3-l50  [206 627 247 637]  {AvenirLTStd-Roman 9}responses
+  p3-l51  [256 627 265 637]  {AvenirLTStd-Roman 9}to
+  p3-l52  [274 627 325 637]  {AvenirLTStd-Roman 9}perturbation
+  p3-l53  [334 626 366 637]  {AvenirLTStd-Roman 9}({AvenirLTStd-BlackOblique 9 b i}Adduri
+  p3-l54  [169 638 366 650]  {AvenirLTStd-BlackOblique 9 b i}et al., 2025{AvenirLTStd-Roman 9}), design proteins and genomes with
+  p3-l55  [169 650 366 662]  {AvenirLTStd-Roman 9}desired properties ({AvenirLTStd-BlackOblique 9 b i}Brixi et al., 2026{AvenirLTStd-Roman 9};{AvenirLTStd-BlackOblique 9 b i} Nguyen
+  p3-l56  [169 663 366 674]  {AvenirLTStd-BlackOblique 9 b i}et al., 2024{AvenirLTStd-Roman 9};{AvenirLTStd-BlackOblique 9 b i} Watson et al., 2023{AvenirLTStd-Roman 9}), and integrate
+  p3-l57  [169 675 366 685]  {AvenirLTStd-Roman 9}diverse molecular measurements into unified
+  p3-l58  [169 687 366 698]  {AvenirLTStd-Roman 9}representations of cellular state ({AvenirLTStd-BlackOblique 9 b i}Theodoris
+  p3-l59  [169 699 366 710]  {AvenirLTStd-BlackOblique 9 b i}et al., 2023{AvenirLTStd-Roman 9}). And yet, despite such a capability
+  p3-l60  [169 711 366 722]  {AvenirLTStd-Roman 9}to describe cells, we lack a fundamental account
+  p3-l61  [378 52 575 63]  {AvenirLTStd-Roman 9}of how molecular interactions generate cellular
+  p3-l62  [378 64 464 75]  {AvenirLTStd-Roman 9}identity and function.
+  p3-l63  [390 76 575 87]  {AvenirLTStd-Roman 9}This reality reflects a shift in the fundamental
+  p3-l64  [378 88 575 99]  {AvenirLTStd-Roman 9}challenges facing biology. For much of biological
+  p3-l65  [378 100 575 111]  {AvenirLTStd-Roman 9}history, progress was limited by access to obser-
+  p3-l66  [378 112 575 123]  {AvenirLTStd-Roman 9}vations. In today’s technology-driven landscape,
+  p3-l67  [378 124 575 135]  {AvenirLTStd-Roman 9}the difficulty lies in determining whether common
+  p3-l68  [378 136 575 147]  {AvenirLTStd-Roman 9}principles underlie the enormous diversity of
+  p3-l69  [378 148 575 159]  {AvenirLTStd-Roman 9}measured cellular states. Returning to Kitcher
+  p3-l70  [378 160 575 171]  {AvenirLTStd-Roman 9}once again, progress in biology may require
+  p3-l71  [378 172 575 183]  {AvenirLTStd-Roman 9}a mass unification wherein scientists prioritize
+  p3-l72  [378 184 575 195]  {AvenirLTStd-Roman 9}reducing the number of independent assump-
+  p3-l73  [378 196 575 207]  {AvenirLTStd-Roman 9}tions needed to explain a rapidly increasing set
+  p3-l74  [378 208 506 219]  {AvenirLTStd-Roman 9}of observations ({AvenirLTStd-BlackOblique 9 b i}Kitcher, 1989{AvenirLTStd-Roman 9}).
+  p3-l75  [390 220 575 231]  {AvenirLTStd-Roman 9}While modern computational approaches
+  p3-l76  [378 232 575 243]  {AvenirLTStd-Roman 9}are widely described as “data-driven”, theoret-
+  p3-l77  [378 244 575 255]  {AvenirLTStd-Roman 9}ical commitments are applied at multiple levels
+  p3-l78  [378 256 575 267]  {AvenirLTStd-Roman 9}throughout large-scale modelling and data
+  p3-l79  [378 268 575 279]  {AvenirLTStd-Roman 9}processing efforts. Consequently, they operate
+  p3-l80  [378 280 575 291]  {AvenirLTStd-Roman 9}as inductive biases that constrain model archi-
+  p3-l81  [378 292 575 303]  {AvenirLTStd-Roman 9}tecture, training procedures, optimization strat-
+  p3-l82  [378 304 575 315]  {AvenirLTStd-Roman 9}egies, data selection and ultimately the functions
+  p3-l83  [378 316 575 327]  {AvenirLTStd-Roman 9}that models learn. For example, one key induc-
+  p3-l84  [378 328 575 339]  {AvenirLTStd-Roman 9}tive bias of convolutional neural networks (CNNs)
+  p3-l85  [378 340 575 351]  {AvenirLTStd-Roman 9}is locality, namely, that physically close regions in
+  p3-l86  [378 352 575 363]  {AvenirLTStd-Roman 9}the input space are sufficient to explain the output
+  p3-l87  [378 364 575 375]  {AvenirLTStd-Roman 9}rather than long-range interactions ({AvenirLTStd-BlackOblique 9 b i}Liang et al.,
+  p3-l88  [378 376 575 387]  {AvenirLTStd-BlackOblique 9 b i}2026{AvenirLTStd-Roman 9}). Attention-based architectures do not
+  p3-l89  [378 388 575 398]  {AvenirLTStd-Roman 9}harbour this same inductive bias and are there-
+  p3-l90  [378 400 575 410]  {AvenirLTStd-Roman 9}fore better suited to evaluate long-range inter-
+  p3-l91  [378 412 575 423]  {AvenirLTStd-Roman 9}actions ({AvenirLTStd-BlackOblique 9 b i}Vaswani et al., 2023{AvenirLTStd-Roman 9}). Understanding
+  p3-l92  [378 424 575 434]  {AvenirLTStd-Roman 9}whether a biological phenomenon is influenced
+  p3-l93  [378 436 575 446]  {AvenirLTStd-Roman 9}primarily by local or long-range interactions is
+  p3-l94  [378 448 575 458]  {AvenirLTStd-Roman 9}one example of theory informing the inductive
+  p3-l95  [378 460 575 470]  {AvenirLTStd-Roman 9}biases introduced into a modelling task. More
+  p3-l96  [378 472 575 482]  {AvenirLTStd-Roman 9}generally, statistical models encode prior beliefs
+  p3-l97  [378 484 575 494]  {AvenirLTStd-Roman 9}about the variables under study and their interac-
+  p3-l98  [378 496 575 507]  {AvenirLTStd-Roman 9}tions ({AvenirLTStd-BlackOblique 9 b i}Pearl, 1986{AvenirLTStd-Roman 9}). Theory can therefore guide
+  p3-l99  [378 508 575 518]  {AvenirLTStd-Roman 9}the selection of meaningful biological priors,
+  p3-l100  [378 520 575 530]  {AvenirLTStd-Roman 9}constraining both the class of models considered
+  p3-l101  [378 532 575 542]  {AvenirLTStd-Roman 9}and the space of solutions they are likely to learn.
+  p3-l102  [390 544 575 554]  {AvenirLTStd-Roman 9}By reducing the space of what is a priori
+  p3-l103  [378 556 575 566]  {AvenirLTStd-Roman 9}possible, theory can also serve to constrain the
+  p3-l104  [378 568 575 578]  {AvenirLTStd-Roman 9}space of meaningful biological hypotheses and
+  p3-l105  [378 580 575 590]  {AvenirLTStd-Roman 9}therefore delimit the number of experiments
+  p3-l106  [378 592 575 602]  {AvenirLTStd-Roman 9}for wet-lab biology. This is directly relevant to a
+  p3-l107  [378 604 575 614]  {AvenirLTStd-Roman 9}well-known challenge in experimental biology:
+  p3-l108  [378 616 575 626]  {AvenirLTStd-Roman 9}the complete number of possible cell states
+  p3-l109  [378 628 575 638]  {AvenirLTStd-Roman 9}and molecular interactions defining biological
+  p3-l110  [378 640 575 650]  {AvenirLTStd-Roman 9}systems vastly exceeds what can be reasonably
+  p3-l111  [378 652 575 662]  {AvenirLTStd-Roman 9}assessed through experiment. Thus, even the
+  p3-l112  [378 664 575 674]  {AvenirLTStd-Roman 9}most impressive cellular atlases capture only a
+  p3-l113  [378 676 575 686]  {AvenirLTStd-Roman 9}small fraction of the empirical space occupied
+  p3-l114  [378 688 575 698]  {AvenirLTStd-Roman 9}by living systems, and therefore, cannot survey
+  p3-l115  [378 700 575 710]  {AvenirLTStd-Roman 9}the space of possible biological variation from
+  p3-l116  [378 712 575 722]  {AvenirLTStd-Roman 9}which a model can meaningfully learn biological
+  p3-d1  [37 33 46 43]  drawing
+  p3-d2  [47 30 55 43]  drawing
+  p3-d3  [56 30 59 43]  drawing
+  p3-d4  [60 29 67 43]  drawing
+  p3-d5  [67 33 76 43]  drawing
+  p3-d6  [37 734 575 735]  drawing
+  == page 4  612 x 792  lines 116  pictures 0  drawings 6
+  p4-l1  [78 35 130 45]  {AvenirLTStd-Medium 8 b}Feature article
+  p4-l2  [37 747 356 757]  {AvenirLTStd-Medium 8 b}Fine, Creeggan{AvenirLTStd-MediumOblique 8 b i} et al{AvenirLTStd-Medium 8 b}. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987
+  p4-l3  [554 747 575 757]  {AvenirLTStd-Medium 8 b}4 of 7
+  p4-l4  [348 35 575 45]  {AvenirLTStd-Medium 8 b}Philosophy of Biology | The power of theory in the life sciences
+  p4-l5  [169 52 366 63]  {AvenirLTStd-Roman 9}principles. ‘Learning’ in these conditions there-
+  p4-l6  [169 64 366 75]  {AvenirLTStd-Roman 9}fore depends critically on prior assumptions.
+  p4-l7  [169 76 366 87]  {AvenirLTStd-Roman 9}While increasing scale may help large-scale
+  p4-l8  [169 88 366 99]  {AvenirLTStd-Roman 9}models improve predictive accuracy, it does not
+  p4-l9  [169 100 366 111]  {AvenirLTStd-Roman 9}eliminate the need to identify the most relevant
+  p4-l10  [169 112 366 123]  {AvenirLTStd-Roman 9}molecular organizational principles of the system
+  p4-l11  [169 124 327 135]  {AvenirLTStd-Roman 9}under study ({AvenirLTStd-BlackOblique 9 b i}Souza and Mehta, 2026{AvenirLTStd-Roman 9}).
+  p4-l12  [181 136 366 147]  {AvenirLTStd-Roman 9}This point becomes especially important in
+  p4-l13  [169 148 366 159]  {AvenirLTStd-Roman 9}ongoing efforts to build virtual cells ({AvenirLTStd-BlackOblique 9 b i}Adduri
+  p4-l14  [169 160 366 171]  {AvenirLTStd-BlackOblique 9 b i}et al., 2025{AvenirLTStd-Roman 9};{AvenirLTStd-BlackOblique 9 b i} Chuai et al., 2026{AvenirLTStd-Roman 9};{AvenirLTStd-BlackOblique 9 b i} Svensson et al.,
+  p4-l15  [169 172 366 183]  {AvenirLTStd-BlackOblique 9 b i}2026{AvenirLTStd-Roman 9}). Such models aspire to represent cellular
+  p4-l16  [169 184 366 195]  {AvenirLTStd-Roman 9}behaviour across a panoply of conditions and
+  p4-l17  [169 196 366 207]  {AvenirLTStd-Roman 9}to predict the consequences of genetic or envi-
+  p4-l18  [169 208 366 219]  {AvenirLTStd-Roman 9}ronmental perturbation. While their success will
+  p4-l19  [169 220 366 231]  {AvenirLTStd-Roman 9}undoubtedly accelerate biological discovery, an
+  p4-l20  [169 232 366 243]  {AvenirLTStd-Roman 9}accurate simulator does not reveal why particular
+  p4-l21  [169 244 366 255]  {AvenirLTStd-Roman 9}cellular states emerge or which interventions are
+  p4-l22  [169 256 366 267]  {AvenirLTStd-Roman 9}biologically meaningful ({AvenirLTStd-BlackOblique 9 b i}Dibaeinia et al., 2026{AvenirLTStd-Roman 9}).
+  p4-l23  [169 268 366 278]  {AvenirLTStd-Roman 9}Put another way, a model may correctly predict
+  p4-l24  [169 280 366 290]  {AvenirLTStd-Roman 9}a response while relying on statistical regulari-
+  p4-l25  [169 292 366 302]  {AvenirLTStd-Roman 9}ties that do not fully reflect the true biological
+  p4-l26  [169 304 366 315]  {AvenirLTStd-Roman 9}mechanisms underlying that response ({AvenirLTStd-BlackOblique 9 b i}Breiman,
+  p4-l27  [169 316 366 327]  {AvenirLTStd-BlackOblique 9 b i}2001{AvenirLTStd-Roman 9};{AvenirLTStd-BlackOblique 9 b i} Shmueli, 2010{AvenirLTStd-Roman 9};{AvenirLTStd-BlackOblique 9 b i} Woodward, 2003{AvenirLTStd-Roman 9}). In this
+  p4-l28  [169 328 366 338]  {AvenirLTStd-Roman 9}context, unexpected model failures may prove
+  p4-l29  [169 340 366 350]  {AvenirLTStd-Roman 9}especially informative, revealing where current
+  p4-l30  [169 352 366 362]  {AvenirLTStd-Roman 9}assumptions about cellular behaviour fall short,
+  p4-l31  [169 364 366 374]  {AvenirLTStd-Roman 9}consistent with falsifiability being a key part of
+  p4-l32  [169 376 366 386]  {AvenirLTStd-Roman 9}theory under Popper. Lastly, and perhaps most
+  p4-l33  [169 388 366 398]  {AvenirLTStd-Roman 9}fundamentally, the utility of any virtual cell will
+  p4-l34  [169 400 366 410]  {AvenirLTStd-Roman 9}always depend on the theoretical questions
+  p4-l35  [169 412 215 422]  {AvenirLTStd-Roman 9}posed to it.
+  p4-l36  [181 424 366 434]  {AvenirLTStd-Roman 9}Thus, the challenge articulated by Quake is
+  p4-l37  [169 436 366 446]  {AvenirLTStd-Roman 9}not solely a problem of computation but rather
+  p4-l38  [169 448 366 458]  {AvenirLTStd-Roman 9}a problem of theory. We do not yet know which
+  p4-l39  [169 460 366 470]  {AvenirLTStd-Roman 9}principles govern the emergence of cellular iden-
+  p4-l40  [169 472 366 482]  {AvenirLTStd-Roman 9}tity from molecular interactions, nor what form
+  p4-l41  [169 484 366 494]  {AvenirLTStd-Roman 9}a quantitative theory of cellular organization
+  p4-l42  [169 496 366 506]  {AvenirLTStd-Roman 9}will ultimately take. The extent to which such a
+  p4-l43  [169 508 366 518]  {AvenirLTStd-Roman 9}framework will incorporate information theory,
+  p4-l44  [169 520 366 530]  {AvenirLTStd-Roman 9}or an entirely new paradigm, if at all, remains
+  p4-l45  [169 532 366 542]  {AvenirLTStd-Roman 9}unclear. What is apparent is the importance of
+  p4-l46  [169 544 366 554]  {AvenirLTStd-Roman 9}theory-driven biology in shaping both the biolog-
+  p4-l47  [169 556 366 566]  {AvenirLTStd-Roman 9}ical priors of present models and the questions
+  p4-l48  [169 568 318 578]  {AvenirLTStd-Roman 9}posed to them in pursuit of this goal.
+  p4-l49  [169 603 365 617]  {AvenirLTStd-Black 12 b}Changes to the practice of biology
+  p4-l50  [181 621 366 632]  {AvenirLTStd-Oblique 9 i}“Seeking to be led by theory and knowledge
+  p4-l51  [181 633 366 644]  {AvenirLTStd-Oblique 9 i}will probably require shifts in research culture.
+  p4-l52  [181 645 366 656]  {AvenirLTStd-Oblique 9 i}Theorizing should be encouraged, and theo-
+  p4-l53  [181 657 366 668]  {AvenirLTStd-Oblique 9 i}ries should be included in experimental
+  p4-l54  [181 669 366 680]  {AvenirLTStd-Oblique 9 i}papers to put data in context.”{AvenirLTStd-Roman 9} Paul Nurse
+  p4-l55  [181 681 240 692]  {AvenirLTStd-Roman 9}({AvenirLTStd-BlackOblique 9 b i}Nurse, 2021{AvenirLTStd-Roman 9}).
+  p4-l56  [169 699 366 710]  {AvenirLTStd-Roman 9}If the goal of science is to understand the natural
+  p4-l57  [169 711 366 722]  {AvenirLTStd-Roman 9}world, and the role of theory is to facilitate
+  p4-l58  [378 52 575 63]  {AvenirLTStd-Roman 9}such understanding, then theory ought to play
+  p4-l59  [378 64 575 75]  {AvenirLTStd-Roman 9}a central role in biology no less than in other
+  p4-l60  [378 76 414 87]  {AvenirLTStd-Roman 9}sciences.
+  p4-l61  [423 76 461 87]  {AvenirLTStd-Roman 9}However,
+  p4-l62  [470 76 527 87]  {AvenirLTStd-Roman 9}contemporary
+  p4-l63  [536 76 575 87]  {AvenirLTStd-Roman 9}biological
+  p4-l64  [378 88 575 99]  {AvenirLTStd-Roman 9}research culture often privileges tightly scoped,
+  p4-l65  [378 100 575 111]  {AvenirLTStd-Roman 9}hypothesis-driven projects or methodological
+  p4-l66  [378 112 575 123]  {AvenirLTStd-Roman 9}scaling over more theoretical contributions.
+  p4-l67  [378 124 575 135]  {AvenirLTStd-Roman 9}While these iterative approaches have yielded
+  p4-l68  [378 136 575 147]  {AvenirLTStd-Roman 9}enormous advances, the historical cases of
+  p4-l69  [378 148 575 159]  {AvenirLTStd-Roman 9}Darwin and Schrödinger suggest that transfor-
+  p4-l70  [378 160 575 171]  {AvenirLTStd-Roman 9}mative progress sometimes requires a different
+  p4-l71  [378 172 575 183]  {AvenirLTStd-Roman 9}posture defined by sustained abstraction, cross-
+  p4-l72  [378 184 575 195]  {AvenirLTStd-Roman 9}disciplinary fluency and a willingness to articulate
+  p4-l73  [378 196 575 207]  {AvenirLTStd-Roman 9}principles before mechanisms are fully specified.
+  p4-l74  [378 208 575 218]  {AvenirLTStd-Roman 9}We argue that this theoretical approach has tradi-
+  p4-l75  [378 220 575 230]  {AvenirLTStd-Roman 9}tionally helped reduce the space of possibility
+  p4-l76  [378 232 575 242]  {AvenirLTStd-Roman 9}and unify knowledge to guide subsequent exper-
+  p4-l77  [378 244 575 254]  {AvenirLTStd-Roman 9}imentation, while exposing anomalies within
+  p4-l78  [378 256 457 266]  {AvenirLTStd-Roman 9}existing paradigms.
+  p4-l79  [390 268 575 278]  {AvenirLTStd-Roman 9}If we are to flood molecular biology with
+  p4-l80  [378 280 575 290]  {AvenirLTStd-Roman 9}theory, it is important to consider how to embed
+  p4-l81  [378 292 575 302]  {AvenirLTStd-Roman 9}the process of theory within the day-to-day reality
+  p4-l82  [378 304 575 314]  {AvenirLTStd-Roman 9}of conducting biological science. François Jacob
+  p4-l83  [378 316 575 326]  {AvenirLTStd-Roman 9}famously distinguished between “day science”
+  p4-l84  [378 328 575 338]  {AvenirLTStd-Roman 9}and “night science” – the former referring to
+  p4-l85  [378 340 575 350]  {AvenirLTStd-Roman 9}orderly testing of articulated hypotheses, and the
+  p4-l86  [378 352 575 362]  {AvenirLTStd-Roman 9}latter, a more improvisational process through
+  p4-l87  [378 364 575 374]  {AvenirLTStd-Roman 9}which new conceptual frameworks are born
+  p4-l88  [378 376 575 387]  {AvenirLTStd-Roman 9}({AvenirLTStd-BlackOblique 9 b i}Jacob, 1988{AvenirLTStd-Roman 9}). Taking influence from Jacob, Yanai
+  p4-l89  [378 388 575 398]  {AvenirLTStd-Roman 9}and Lercher recently argued that rigid adherence
+  p4-l90  [378 400 575 410]  {AvenirLTStd-Roman 9}to narrow hypotheses can obscure the discovery
+  p4-l91  [378 412 575 423]  {AvenirLTStd-Roman 9}of unexpected structure in data ({AvenirLTStd-BlackOblique 9 b i}Yanai and
+  p4-l92  [378 424 575 435]  {AvenirLTStd-BlackOblique 9 b i}Lercher, 2019{AvenirLTStd-Roman 9};{AvenirLTStd-BlackOblique 9 b i} Yanai and Lercher, 2020{AvenirLTStd-Roman 9}). Formal
+  p4-l93  [378 436 575 446]  {AvenirLTStd-Roman 9}modeling of how scientists choose experiments
+  p4-l94  [378 448 575 458]  {AvenirLTStd-Roman 9}supports this notion; Dubova and colleagues
+  p4-l95  [378 460 575 470]  {AvenirLTStd-Roman 9}suggest that theory-motivated science fixates
+  p4-l96  [378 472 575 482]  {AvenirLTStd-Roman 9}too narrowly on confirming or disconfirming
+  p4-l97  [378 484 575 494]  {AvenirLTStd-Roman 9}current hypotheses at the expense of exploratory
+  p4-l98  [378 496 575 506]  {AvenirLTStd-Roman 9}approaches that are more likely to uncover unex-
+  p4-l99  [378 508 575 518]  {AvenirLTStd-Roman 9}pected patterns and thus generate improved
+  p4-l100  [378 520 575 531]  {AvenirLTStd-Roman 9}theories ({AvenirLTStd-BlackOblique 9 b i}Dubova et al., 2022{AvenirLTStd-Roman 9}). Thus, in fields
+  p4-l101  [378 532 575 542]  {AvenirLTStd-Roman 9}such as genomics and single-cell biology, where
+  p4-l102  [378 544 575 554]  {AvenirLTStd-Roman 9}the structure of large datasets is only partially
+  p4-l103  [378 556 575 566]  {AvenirLTStd-Roman 9}understood, premature theoretical commitment
+  p4-l104  [378 568 575 578]  {AvenirLTStd-Roman 9}may channel attention toward what is easiest
+  p4-l105  [378 580 575 590]  {AvenirLTStd-Roman 9}to explain rather than what is most informative.
+  p4-l106  [378 592 575 602]  {AvenirLTStd-Roman 9}In this sense, although theory can function well
+  p4-l107  [378 604 575 614]  {AvenirLTStd-Roman 9}to delimit biological search space, too much
+  p4-l108  [378 616 575 626]  {AvenirLTStd-Roman 9}constraint in scientific exploration may also be
+  p4-l109  [378 628 575 638]  {AvenirLTStd-Roman 9}bad for progress; it may therefore be helpful for
+  p4-l110  [378 640 575 650]  {AvenirLTStd-Roman 9}scientists to operationalize theory as both an a
+  p4-l111  [378 652 575 662]  {AvenirLTStd-Roman 9}priori filter and a tool for post hoc ‘compression’
+  p4-l112  [378 664 434 674]  {AvenirLTStd-Roman 9}and synthesis.
+  p4-l113  [390 676 575 686]  {AvenirLTStd-Roman 9}For students and early-career researchers,
+  p4-l114  [378 688 575 698]  {AvenirLTStd-Roman 9}balancing exploration and abstraction can be
+  p4-l115  [378 700 575 710]  {AvenirLTStd-Roman 9}difficult to navigate. Outside explicit theoretical
+  p4-l116  [378 712 575 722]  {AvenirLTStd-Roman 9}biology laboratories or programs, training in
+  p4-d1  [37 33 46 43]  drawing
+  p4-d2  [47 30 55 43]  drawing
+  p4-d3  [56 30 59 43]  drawing
+  p4-d4  [60 29 67 43]  drawing
+  p4-d5  [67 33 76 43]  drawing
+  p4-d6  [37 734 575 735]  drawing
+  == page 5  612 x 792  lines 122  pictures 5  drawings 6
+  p5-l1  [78 35 130 45]  {AvenirLTStd-Medium 8 b}Feature article
+  p5-l2  [37 747 356 757]  {AvenirLTStd-Medium 8 b}Fine, Creeggan{AvenirLTStd-MediumOblique 8 b i} et al{AvenirLTStd-Medium 8 b}. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987
+  p5-l3  [554 747 575 757]  {AvenirLTStd-Medium 8 b}5 of 7
+  p5-l4  [348 35 575 45]  {AvenirLTStd-Medium 8 b}Philosophy of Biology | The power of theory in the life sciences
+  p5-l5  [169 52 366 63]  {AvenirLTStd-Roman 9}biology often emphasizes knowledge of experi-
+  p5-l6  [169 64 366 75]  {AvenirLTStd-Roman 9}mental design, memorization of known biological
+  p5-l7  [169 76 366 87]  {AvenirLTStd-Roman 9}processes, and proficiency in basic data anal-
+  p5-l8  [169 88 366 99]  {AvenirLTStd-Roman 9}ysis. While quantitative and computational rigor
+  p5-l9  [169 100 366 111]  {AvenirLTStd-Roman 9}are increasingly relevant in the era of compu-
+  p5-l10  [169 112 366 123]  {AvenirLTStd-Roman 9}tational biology and genomics, and in what we
+  p5-l11  [169 124 366 135]  {AvenirLTStd-Roman 9}propose as a new theory-centric biology, these
+  p5-l12  [169 136 366 147]  {AvenirLTStd-Roman 9}skills are not typically part of mainstream biology
+  p5-l13  [169 148 366 159]  {AvenirLTStd-Roman 9}curricula. Presently, mathematical and/or concep-
+  p5-l14  [169 160 366 171]  {AvenirLTStd-Roman 9}tual synthesis are often left largely unacknowl-
+  p5-l15  [169 172 366 183]  {AvenirLTStd-Roman 9}edged, rendering theory generation an ineffable,
+  p5-l16  [169 184 366 195]  {AvenirLTStd-Roman 9}almost fantastical practice, rather than a way of
+  p5-l17  [169 196 366 207]  {AvenirLTStd-Roman 9}thinking or doing science that can be learned. Yet
+  p5-l18  [169 208 366 219]  {AvenirLTStd-Roman 9}the ability to move between iterative empirical
+  p5-l19  [169 220 366 231]  {AvenirLTStd-Roman 9}investigation and theory-driven synthesis may be
+  p5-l20  [169 232 351 243]  {AvenirLTStd-Roman 9}precisely what the current moment demands.
+  p5-l21  [181 244 366 255]  {AvenirLTStd-Roman 9}The challenge extends beyond individual
+  p5-l22  [169 256 366 267]  {AvenirLTStd-Roman 9}scientists to the structure of scientific communi-
+  p5-l23  [169 268 366 278]  {AvenirLTStd-Roman 9}cation itself. As the volume of biological research
+  p5-l24  [169 280 366 290]  {AvenirLTStd-Roman 9}continues to grow, no single researcher can
+  p5-l25  [169 292 366 302]  {AvenirLTStd-Roman 9}comprehensively track the expanding space of
+  p5-l26  [169 304 366 314]  {AvenirLTStd-Roman 9}competing hypotheses and explanations, leaving
+  p5-l27  [169 316 366 326]  {AvenirLTStd-Roman 9}potentially important theoretical connections
+  p5-l28  [169 328 366 338]  {AvenirLTStd-Roman 9}fragmented across subdisciplines. If theory is
+  p5-l29  [169 340 366 350]  {AvenirLTStd-Roman 9}to assume a larger role in biology, hypotheses
+  p5-l30  [169 352 366 362]  {AvenirLTStd-Roman 9}and theoretical claims may need to become
+  p5-l31  [169 364 366 374]  {AvenirLTStd-Roman 9}more accessible to systematic analysis through
+  p5-l32  [169 376 366 387]  {AvenirLTStd-Roman 9}machine-readable representations ({AvenirLTStd-BlackOblique 9 b i}Booeshaghi
+  p5-l33  [169 388 366 399]  {AvenirLTStd-BlackOblique 9 b i}et al., 2026{AvenirLTStd-Roman 9}) that allow both scientists and compu-
+  p5-l34  [169 400 366 410]  {AvenirLTStd-Roman 9}tational agents to reason across competing
+  p5-l35  [169 412 366 422]  {AvenirLTStd-Roman 9}ideas. Likewise, preserving space for theoretical
+  p5-l36  [169 424 366 434]  {AvenirLTStd-Roman 9}reasoning within scientific publications remains
+  p5-l37  [169 436 366 446]  {AvenirLTStd-Roman 9}essential. Introduction and discussion sections
+  p5-l38  [169 448 366 458]  {AvenirLTStd-Roman 9}provide a venue for articulating hypotheses,
+  p5-l39  [169 460 366 470]  {AvenirLTStd-Roman 9}interpreting observations, and situating results
+  p5-l40  [169 472 366 482]  {AvenirLTStd-Roman 9}within broader conceptual frameworks, but in
+  p5-l41  [169 484 366 494]  {AvenirLTStd-Roman 9}many cases, have become pithy data summaries
+  p5-l42  [169 496 366 506]  {AvenirLTStd-Roman 9}designed to meet journal formatting require-
+  p5-l43  [169 508 366 518]  {AvenirLTStd-Roman 9}ments. Future computational tools may help navi-
+  p5-l44  [169 520 366 530]  {AvenirLTStd-Roman 9}gate this space, but only if the scientific record
+  p5-l45  [169 532 366 542]  {AvenirLTStd-Roman 9}continues to explicitly capture the diversity of
+  p5-l46  [169 544 345 554]  {AvenirLTStd-Roman 9}explanations that drive biological discovery.
+  p5-l47  [181 556 366 566]  {AvenirLTStd-Roman 9}Biology has never advanced by data alone.
+  p5-l48  [169 568 203 578]  {AvenirLTStd-Roman 9}Darwin’s
+  p5-l49  [213 568 239 578]  {AvenirLTStd-Roman 9}theory
+  p5-l50  [249 568 257 578]  {AvenirLTStd-Roman 9}of
+  p5-l51  [267 568 295 578]  {AvenirLTStd-Roman 9}natural
+  p5-l52  [305 568 341 578]  {AvenirLTStd-Roman 9}selection
+  p5-l53  [351 568 366 578]  {AvenirLTStd-Roman 9}and
+  p5-l54  [169 580 366 590]  {AvenirLTStd-Roman 9}Schrödinger’s vision of an information-bearing
+  p5-l55  [169 592 366 602]  {AvenirLTStd-Roman 9}molecule did not emerge spontaneously from
+  p5-l56  [169 604 366 614]  {AvenirLTStd-Roman 9}experimental data, but from attempts to make
+  p5-l57  [169 616 366 626]  {AvenirLTStd-Roman 9}sense of existing observations by reconciling
+  p5-l58  [169 628 366 638]  {AvenirLTStd-Roman 9}extant principles while also developing new ones.
+  p5-l59  [169 640 366 650]  {AvenirLTStd-Roman 9}Today’s genomic and cellular atlases are argu-
+  p5-l60  [169 652 366 662]  {AvenirLTStd-Roman 9}ably richer than anything available to previous
+  p5-l61  [169 664 366 674]  {AvenirLTStd-Roman 9}generations. Whether they provide the substrate
+  p5-l62  [169 676 366 686]  {AvenirLTStd-Roman 9}for comparable conceptual revolutions or are
+  p5-l63  [169 688 366 698]  {AvenirLTStd-Roman 9}simply food for black-box predictors will depend
+  p5-l64  [169 700 366 710]  {AvenirLTStd-Roman 9}not only on how much we measure, but on how
+  p5-l65  [169 712 246 722]  {AvenirLTStd-Roman 9}boldly we theorize.
+  p5-l66  [378 52 462 62]  {AvenirLTStd-Black 9 b}Acknowledgements
+  p5-l67  [378 64 575 75]  {AvenirLTStd-Roman 9}We would like to thank Alan M Moses, Benjamin J
+  p5-l68  [378 76 575 87]  {AvenirLTStd-Roman 9}Blencowe, Abhi Mathews, Sunit Das, Shaghayegh
+  p5-l69  [378 88 575 99]  {AvenirLTStd-Roman 9}Farhangmehr, Matthew A Hintermayer, Teddy AJ
+  p5-l70  [378 100 575 111]  {AvenirLTStd-Roman 9}Fisher, James Renwick, and Daryan Chitsaz for
+  p5-l71  [378 112 575 123]  {AvenirLTStd-Roman 9}their insightful feedback and critical comments
+  p5-l72  [378 125 575 135]  {AvenirLTStd-Roman 9}on our manuscript. JLF and AMRG both acknowl-
+  p5-l73  [378 137 575 147]  {AvenirLTStd-Roman 9}edge support from the Vanier Canada Graduate
+  p5-l74  [378 149 426 160]  {AvenirLTStd-Roman 9}Scholarship.
+  p5-l75  [378 173 556 183]  {AvenirLTStd-Black 8 b}Jacob L Fine{AvenirLTStd-Roman 8} is at the Donnelly Centre, Molecular
+  p5-l76  [378 184 561 194]  {AvenirLTStd-Roman 8}Genetics, and Genome Biology and Bioinformatics,
+  p5-l77  [378 195 543 205]  {AvenirLTStd-Roman 8}University of Toronto, and the Vector Institute,
+  p5-l78  [378 207 438 216]  {AvenirLTStd-Roman 8}Toronto, Canada
+  p5-l79  [377 218 478 227]  {AvenirLTStd-Roman 8}jacob.fine@mail.utoronto.ca
+  p5-l80  [388 229 529 238]  {AvenirLTStd-Roman 8}https://orcid.org/0009-0003-1611-5398
+  p5-l81  [378 240 549 249]  {AvenirLTStd-Black 8 b}Finn Creeggan{AvenirLTStd-Roman 8} is at the Arc Institute, Palo Alto,
+  p5-l82  [378 251 575 261]  {AvenirLTStd-Roman 8}United States, and the Montreal Neurological Institute-
+  p5-l83  [378 262 540 272]  {AvenirLTStd-Roman 8}Hospital, McGill University, Montréal, Canada
+  p5-l84  [388 273 529 283]  {AvenirLTStd-Roman 8}https://orcid.org/0009-0008-1573-8864
+  p5-l85  [378 284 558 294]  {AvenirLTStd-Black 8 b}Joshua Gertsvolf{AvenirLTStd-Roman 8} is at the Arc Institute, Palo Alto,
+  p5-l86  [378 296 573 305]  {AvenirLTStd-Roman 8}United States and the Montreal Neurological Institute-
+  p5-l87  [378 307 540 316]  {AvenirLTStd-Roman 8}Hospital, McGill University, Montréal, Canada
+  p5-l88  [388 318 529 327]  {AvenirLTStd-Roman 8}https://orcid.org/0009-0003-0451-3276
+  p5-l89  [378 329 556 339]  {AvenirLTStd-Black 8 b}Purav Gupta{AvenirLTStd-Roman 8} is at the Donnelly Centre, Molecular
+  p5-l90  [378 340 546 350]  {AvenirLTStd-Roman 8}Genetics, University of Toronto, and the Vector
+  p5-l91  [378 351 471 361]  {AvenirLTStd-Roman 8}Institute, Toronto, Canada
+  p5-l92  [388 363 529 372]  {AvenirLTStd-Roman 8}https://orcid.org/0009-0009-8855-9215
+  p5-l93  [378 373 565 383]  {AvenirLTStd-Black 8 b}Adam MR Groh{AvenirLTStd-Roman 8} is at the Department of Physiology,
+  p5-l94  [378 385 539 394]  {AvenirLTStd-Roman 8}Anatomy and Genetics, University of Oxford,
+  p5-l95  [378 396 559 405]  {AvenirLTStd-Roman 8}Oxford, United Kingdom. He was previously at the
+  p5-l96  [378 407 574 417]  {AvenirLTStd-Roman 8}Department of Neurology and Neurosurgery, Montreal
+  p5-l97  [378 418 554 428]  {AvenirLTStd-Roman 8}Neurological Institute-Hospital, McGill University,
+  p5-l98  [378 429 442 439]  {AvenirLTStd-Roman 8}Montréal, Canada
+  p5-l99  [378 441 474 450]  {AvenirLTStd-Roman 8}adam.groh@dpag.ox.ac.uk
+  p5-l100  [388 452 529 461]  {AvenirLTStd-Roman 8}https://orcid.org/0000-0002-5878-0973
+  p5-l101  [378 469 558 478]  {AvenirLTStd-HeavyOblique 8 b i}Competing interests:{AvenirLTStd-Roman 8} The authors declare that no
+  p5-l102  [378 480 470 489]  {AvenirLTStd-Roman 8}competing interests exist.
+  p5-l103  [378 497 488 507]  {AvenirLTStd-HeavyOblique 8 b i}Published{AvenirLTStd-Roman 8} 18 September 2026
+  p5-l104  [378 526 425 537]  {AvenirLTStd-Black 9 b}References
+  p5-l105  [378 539 573 549]  {AvenirLTStd-Black 8 b}Adduri AK{AvenirLTStd-Roman 8}, Gautam D, Bevilacqua B, Imran A, Shah R,
+  p5-l106  [378 550 552 559]  {AvenirLTStd-Roman 8}Naghipourfar M, Teyssier N, Ilango R, Nagaraj S,
+  p5-l107  [378 560 566 569]  {AvenirLTStd-Roman 8}Dong M, Ricci-Tam C, Carpenter C, Subramanyam V,
+  p5-l108  [378 570 547 579]  {AvenirLTStd-Roman 8}Winters A, Tirukkovular S, Sullivan J, Plosky BS,
+  p5-l109  [378 580 554 590]  {AvenirLTStd-Roman 8}Eraslan B, Youngblut ND, Leskovec J, et al. 2025.
+  p5-l110  [378 590 562 600]  {AvenirLTStd-Roman 8}Predicting cellular responses to perturbation across
+  p5-l111  [378 600 568 610]  {AvenirLTStd-Roman 8}diverse contexts with state.{AvenirLTStd-Oblique 8 i} bioRxiv{AvenirLTStd-Roman 8}. DOI: https://doi.
+  p5-l112  [378 611 494 620]  {AvenirLTStd-Roman 8}org/10.1101/2025.06.26.661135
+  p5-l113  [378 620 534 630]  {AvenirLTStd-Black 8 b}Avsec Ž{AvenirLTStd-Roman 8}, Agarwal V, Visentin D, Ledsam JR,
+  p5-l114  [378 631 565 640]  {AvenirLTStd-Roman 8}Grabska-Barwinska A, Taylor KR, Assael Y, Jumper J,
+  p5-l115  [378 641 559 650]  {AvenirLTStd-Roman 8}Kohli P, Kelley DR. 2021. Effective gene expression
+  p5-l116  [378 651 564 661]  {AvenirLTStd-Roman 8}prediction from sequence by integrating long-range
+  p5-l117  [378 661 558 671]  {AvenirLTStd-Roman 8}interactions.{AvenirLTStd-Oblique 8 i} Nature Methods{AvenirLTStd-Black 8 b} 18{AvenirLTStd-Roman 8}:1196–1203. DOI:
+  p5-l118  [378 671 565 681]  {AvenirLTStd-Roman 8}https://doi.org/10.1038/s41592-021-01252-x, PMID:
+  p5-l119  [378 682 413 691]  {AvenirLTStd-Roman 8}34608324
+  p5-l120  [378 691 570 701]  {AvenirLTStd-Black 8 b}Booeshaghi AS{AvenirLTStd-Roman 8}, Luebbert L, Pachter L. 2026. Science
+  p5-l121  [378 702 574 711]  {AvenirLTStd-Roman 8}should be machine-readable.{AvenirLTStd-Oblique 8 i} bioRxiv{AvenirLTStd-Roman 8}. DOI: https://doi.
+  p5-l122  [378 712 498 721]  {AvenirLTStd-Roman 8}org/10.64898/2026.01.30.702911
+  p5-i1  [378 230 386 237]  picture
+  p5-i2  [378 274 386 282]  picture
+  p5-i3  [378 319 386 326]  picture
+  p5-i4  [378 363 386 371]  picture
+  p5-i5  [378 452 386 460]  picture
+  p5-d1  [37 33 46 43]  drawing
+  p5-d2  [47 30 55 43]  drawing
+  p5-d3  [56 30 59 43]  drawing
+  p5-d4  [60 29 67 43]  drawing
+  p5-d5  [67 33 76 43]  drawing
+  p5-d6  [37 734 575 735]  drawing
+  == page 6  612 x 792  lines 138  pictures 0  drawings 6
+  p6-l1  [78 35 130 45]  {AvenirLTStd-Medium 8 b}Feature article
+  p6-l2  [37 747 356 757]  {AvenirLTStd-Medium 8 b}Fine, Creeggan{AvenirLTStd-MediumOblique 8 b i} et al{AvenirLTStd-Medium 8 b}. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987
+  p6-l3  [554 747 575 757]  {AvenirLTStd-Medium 8 b}6 of 7
+  p6-l4  [348 35 575 45]  {AvenirLTStd-Medium 8 b}Philosophy of Biology | The power of theory in the life sciences
+  p6-l5  [169 52 357 62]  {AvenirLTStd-Black 8 b}Breiman L{AvenirLTStd-Roman 8}. 2001. Random forests.{AvenirLTStd-Oblique 8 i} Machine Learning
+  p6-l6  [169 62 316 72]  {AvenirLTStd-Black 8 b}45{AvenirLTStd-Roman 8}:5–32. DOI: https://doi.org/10.1023/A:
+  p6-l7  [169 72 226 82]  {AvenirLTStd-Roman 8}1010933404324
+  p6-l8  [169 82 353 92]  {AvenirLTStd-Black 8 b}Brixi G{AvenirLTStd-Roman 8}, Durrant MG, Ku J, Naghipourfar M, Poli M,
+  p6-l9  [169 92 315 102]  {AvenirLTStd-Roman 8}Sun G, Brockman G, Chang D, Fanton A,
+  p6-l10  [169 102 364 112]  {AvenirLTStd-Roman 8}Gonzalez GA, King SH, Li DB, Merchant AT, Nguyen E,
+  p6-l11  [169 112 364 122]  {AvenirLTStd-Roman 8}Ricci-Tam C, Romero DW, Schmok JC, Taghibakhshi A,
+  p6-l12  [168 122 358 132]  {AvenirLTStd-Roman 8}Vorontsov A, Yang B, et al. 2026. Genome modelling
+  p6-l13  [169 132 340 142]  {AvenirLTStd-Roman 8}and design across all domains of life with Evo 2.
+  p6-l14  [169 142 363 152]  {AvenirLTStd-Oblique 8 i}Nature{AvenirLTStd-Black 8 b} 652{AvenirLTStd-Roman 8}:1349–1361. DOI: https://doi.org/10.1038/
+  p6-l15  [169 152 307 162]  {AvenirLTStd-Roman 8}s41586-026-10176-5, PMID: 41781614
+  p6-l16  [169 162 326 172]  {AvenirLTStd-Black 8 b}Cheong R{AvenirLTStd-Roman 8}, Rhee A, Wang CJ, Nemenman I,
+  p6-l17  [169 172 362 182]  {AvenirLTStd-Roman 8}Levchenko A. 2011. Information transduction capacity
+  p6-l18  [169 182 343 192]  {AvenirLTStd-Roman 8}of noisy biochemical signaling networks.{AvenirLTStd-Oblique 8 i} Science
+  p6-l19  [169 192 355 202]  {AvenirLTStd-Black 8 b}334{AvenirLTStd-Roman 8}:354–358. DOI: https://doi.org/10.1126/science.
+  p6-l20  [169 202 264 212]  {AvenirLTStd-Roman 8}1204553, PMID: 21921160
+  p6-l21  [169 212 349 222]  {AvenirLTStd-Black 8 b}Chuai G{AvenirLTStd-Roman 8}, Chen X, Yang X, Zhang C, Qu K, Wang Y,
+  p6-l22  [169 222 350 232]  {AvenirLTStd-Roman 8}Li W, Yang J, Si D, Xing F, Gao Y, Wu S, Fu S, He B,
+  p6-l23  [169 232 339 242]  {AvenirLTStd-Roman 8}Liu Q. 2026. Towards building a world model to
+  p6-l24  [169 242 352 252]  {AvenirLTStd-Roman 8}simulate perturbation-induced cellular dynamics by
+  p6-l25  [169 252 350 262]  {AvenirLTStd-Roman 8}AlphaCell.{AvenirLTStd-Oblique 8 i} bioRxiv{AvenirLTStd-Roman 8}. DOI: https://doi.org/10.64898/
+  p6-l26  [169 262 237 272]  {AvenirLTStd-Roman 8}2026.03.02.709176
+  p6-l27  [169 272 341 282]  {AvenirLTStd-Black 8 b}Darwin C{AvenirLTStd-Roman 8}. 1859.{AvenirLTStd-Oblique 8 i} On the Origin of Species{AvenirLTStd-Roman 8}. John
+  p6-l28  [169 282 195 292]  {AvenirLTStd-Roman 8}Murray.
+  p6-l29  [169 292 358 302]  {AvenirLTStd-Black 8 b}Dibaeinia P{AvenirLTStd-Roman 8}, Babu S, Knudson M, ElSheikh A, Wen Y,
+  p6-l30  [169 302 345 312]  {AvenirLTStd-Roman 8}Liu H, Perera J, Khan AA. 2026. Virtual cells need
+  p6-l31  [169 312 357 322]  {AvenirLTStd-Roman 8}context, not just scale.{AvenirLTStd-Oblique 8 i} bioRxiv{AvenirLTStd-Roman 8}. DOI: https://doi.org/
+  p6-l32  [169 322 338 332]  {AvenirLTStd-Roman 8}10.64898/2026.02.04.703804, PMID: 41727131
+  p6-l33  [169 332 356 342]  {AvenirLTStd-Black 8 b}Dubova M{AvenirLTStd-Roman 8}, Moskvichev A, Zollman K. 2022. Against
+  p6-l34  [169 342 332 352]  {AvenirLTStd-Roman 8}theory-motivated experimentation in science.
+  p6-l35  [169 352 344 362]  {AvenirLTStd-Oblique 8 i}MetaArXiv{AvenirLTStd-Roman 8}. DOI: https://doi.org/10.31222/osf.io/
+  p6-l36  [169 362 201 372]  {AvenirLTStd-Roman 8}ysv2u_v2
+  p6-l37  [169 372 339 382]  {AvenirLTStd-Black 8 b}Godfrey-Smith P{AvenirLTStd-Roman 8}. 2021.{AvenirLTStd-Oblique 8 i} Theory and Reality: An
+  p6-l38  [169 382 335 392]  {AvenirLTStd-Oblique 8 i}Introduction to the Philosophy of Science{AvenirLTStd-Roman 8}. The
+  p6-l39  [169 392 356 402]  {AvenirLTStd-Roman 8}University of Chicago Press. DOI: https://doi.org/10.
+  p6-l40  [169 402 314 412]  {AvenirLTStd-Roman 8}7208/chicago/9780226771137.001.0001
+  p6-l41  [169 412 342 422]  {AvenirLTStd-Black 8 b}Hempel C{AvenirLTStd-Roman 8}. 1966.{AvenirLTStd-Oblique 8 i} Philosophy of Natural Science{AvenirLTStd-Roman 8}.
+  p6-l42  [169 422 216 432]  {AvenirLTStd-Roman 8}Prentice Hall.
+  p6-l43  [168 432 362 442]  {AvenirLTStd-Black 8 b}Jacob F{AvenirLTStd-Roman 8}. 1988.{AvenirLTStd-Oblique 8 i} The Statue Within: An Autobiography{AvenirLTStd-Roman 8}.
+  p6-l44  [169 442 228 452]  {AvenirLTStd-Roman 8}Basic Books, Inc.
+  p6-l45  [168 452 363 462]  {AvenirLTStd-Black 8 b}Judson HF{AvenirLTStd-Roman 8}. 2011.{AvenirLTStd-Oblique 8 i} The Eighth Day of Creation: Makers
+  p6-l46  [169 462 343 472]  {AvenirLTStd-Oblique 8 i}of the Revolution in Biology{AvenirLTStd-Roman 8}. Cold Spring Harbor
+  p6-l47  [169 472 231 482]  {AvenirLTStd-Roman 8}Laboratory Press.
+  p6-l48  [169 482 362 492]  {AvenirLTStd-Black 8 b}Kay LE{AvenirLTStd-Roman 8}. 2000.{AvenirLTStd-Oblique 8 i} Who Wrote the Book of Life? A History
+  p6-l49  [169 492 357 502]  {AvenirLTStd-Oblique 8 i}of the Genetic Code{AvenirLTStd-Roman 8}. Stanford University Press. DOI:
+  p6-l50  [169 502 314 512]  {AvenirLTStd-Roman 8}https://doi.org/10.1515/9781503617575
+  p6-l51  [169 512 366 522]  {AvenirLTStd-Black 8 b}Kitcher P{AvenirLTStd-Roman 8}. 1989. Explanatory unification and the causal
+  p6-l52  [169 522 347 532]  {AvenirLTStd-Roman 8}structure of the world. In: Kitcher P (Ed).{AvenirLTStd-Oblique 8 i} Scientific
+  p6-l53  [169 532 332 542]  {AvenirLTStd-Oblique 8 i}Explanation{AvenirLTStd-Roman 8}. University of Minnesota Press. p.
+  p6-l54  [169 542 201 552]  {AvenirLTStd-Roman 8}410–505.
+  p6-l55  [169 552 347 562]  {AvenirLTStd-Black 8 b}Kitcher P{AvenirLTStd-Roman 8}. 2003.{AvenirLTStd-Oblique 8 i} In Mendel’s Mirror: Philosophical
+  p6-l56  [169 562 358 572]  {AvenirLTStd-Oblique 8 i}Reflections on Biology{AvenirLTStd-Roman 8}. Oxford University Press. DOI:
+  p6-l57  [169 572 365 582]  {AvenirLTStd-Roman 8}https://doi.org/10.1093/oso/9780195151787.001.0001
+  p6-l58  [169 582 360 592]  {AvenirLTStd-Black 8 b}Kuhn T{AvenirLTStd-Roman 8}. 1962.{AvenirLTStd-Oblique 8 i} The Structure of Scientific Revolutions{AvenirLTStd-Roman 8}.
+  p6-l59  [169 592 268 602]  {AvenirLTStd-Roman 8}University of Chicago Press.
+  p6-l60  [169 602 344 612]  {AvenirLTStd-Black 8 b}Liang T{AvenirLTStd-Roman 8}, Singh E, Parhi R, Cloninger A, Wang YX.
+  p6-l61  [169 612 340 622]  {AvenirLTStd-Roman 8}2026. The inductive bias of convolutional neural
+  p6-l62  [169 622 360 632]  {AvenirLTStd-Roman 8}networks: locality and weight sharing reshape implicit
+  p6-l63  [169 632 359 642]  {AvenirLTStd-Roman 8}regularization.{AvenirLTStd-Oblique 8 i} arXiv{AvenirLTStd-Roman 8}. http://arxiv.org/abs/2603.04807
+  p6-l64  [169 642 358 652]  {AvenirLTStd-Black 8 b}Linder J{AvenirLTStd-Roman 8}, Srivastava D, Yuan H, Agarwal V, Kelley DR.
+  p6-l65  [169 652 336 662]  {AvenirLTStd-Roman 8}2025. Predicting RNA-seq coverage from DNA
+  p6-l66  [169 662 346 672]  {AvenirLTStd-Roman 8}sequence as a unifying model of gene regulation.
+  p6-l67  [169 672 362 682]  {AvenirLTStd-Oblique 8 i}Nature Genetics{AvenirLTStd-Black 8 b} 57{AvenirLTStd-Roman 8}:949–961. DOI: https://doi.org/10.
+  p6-l68  [169 682 327 692]  {AvenirLTStd-Roman 8}1038/s41588-024-02053-6, PMID: 39779956
+  p6-l69  [169 692 346 702]  {AvenirLTStd-Black 8 b}Mayr E{AvenirLTStd-Roman 8}. 1982.{AvenirLTStd-Oblique 8 i} The Growth of Biological Thought:
+  p6-l70  [169 702 330 712]  {AvenirLTStd-Oblique 8 i}Diversity, Evolution, and Inheritance{AvenirLTStd-Roman 8}. Harvard
+  p6-l71  [169 712 227 722]  {AvenirLTStd-Roman 8}University Press.
+  p6-l72  [378 52 569 62]  {AvenirLTStd-Black 8 b}Nagel E{AvenirLTStd-Roman 8}. 1961.{AvenirLTStd-Oblique 8 i} The Structure of Science: Problems in
+  p6-l73  [378 62 568 72]  {AvenirLTStd-Oblique 8 i}the Logic of Scientific Explanation{AvenirLTStd-Roman 8}. Harcourt, Brace &
+  p6-l74  [378 72 416 82]  {AvenirLTStd-Roman 8}World, Inc.
+  p6-l75  [378 82 565 92]  {AvenirLTStd-Black 8 b}Nguyen E{AvenirLTStd-Roman 8}, Poli M, Durrant MG, Kang B, Katrekar D,
+  p6-l76  [378 92 544 102]  {AvenirLTStd-Roman 8}Li DB, Bartie LJ, Thomas AW, King SH, Brixi G,
+  p6-l77  [378 102 534 112]  {AvenirLTStd-Roman 8}Sullivan J, Ng MY, Lewis A, Lou A, Ermon S,
+  p6-l78  [378 112 554 122]  {AvenirLTStd-Roman 8}Baccus SA, Hernandez-Boussard T, Ré C, Hsu PD,
+  p6-l79  [378 122 561 132]  {AvenirLTStd-Roman 8}Hie BL. 2024. Sequence modeling and design from
+  p6-l80  [378 132 540 142]  {AvenirLTStd-Roman 8}molecular to genome scale with Evo.{AvenirLTStd-Oblique 8 i} Science
+  p6-l81  [378 142 570 152]  {AvenirLTStd-Black 8 b}386{AvenirLTStd-Roman 8}:eado9336. DOI: https://doi.org/10.1126/science.
+  p6-l82  [378 152 474 162]  {AvenirLTStd-Roman 8}ado9336, PMID: 39541441
+  p6-l83  [378 162 573 172]  {AvenirLTStd-Black 8 b}Nurse P{AvenirLTStd-Roman 8}. 2021. Biology must generate ideas as well as
+  p6-l84  [378 172 566 182]  {AvenirLTStd-Roman 8}data.{AvenirLTStd-Oblique 8 i} Nature{AvenirLTStd-Black 8 b} 597{AvenirLTStd-Roman 8}:305. DOI: https://doi.org/10.1038/
+  p6-l85  [378 182 517 192]  {AvenirLTStd-Roman 8}d41586-021-02480-z, PMID: 34522015
+  p6-l86  [378 192 570 202]  {AvenirLTStd-Black 8 b}Pearl J{AvenirLTStd-Roman 8}. 1986. Fusion, propagation, and structuring in
+  p6-l87  [378 202 557 212]  {AvenirLTStd-Roman 8}belief networks.{AvenirLTStd-Oblique 8 i} Artificial Intelligence{AvenirLTStd-Black 8 b} 29{AvenirLTStd-Roman 8}:241–288.
+  p6-l88  [378 212 566 222]  {AvenirLTStd-Roman 8}DOI: https://doi.org/10.1016/0004-3702(86)90072-X
+  p6-l89  [378 222 559 232]  {AvenirLTStd-Black 8 b}Popper K{AvenirLTStd-Roman 8}. 1992.{AvenirLTStd-Oblique 8 i} The Logic of Scientific Discovery{AvenirLTStd-Roman 8}.
+  p6-l90  [378 232 417 242]  {AvenirLTStd-Roman 8}Routledge.
+  p6-l91  [378 242 569 252]  {AvenirLTStd-Black 8 b}Quake SR{AvenirLTStd-Roman 8}. 2024. The cellular dogma.{AvenirLTStd-Oblique 8 i} Cell{AvenirLTStd-Black 8 b} 187{AvenirLTStd-Roman 8}:6421–
+  p6-l92  [378 252 572 262]  {AvenirLTStd-Roman 8}6423. DOI: https://doi.org/10.1016/j.cell.2024.10.029,
+  p6-l93  [378 262 438 272]  {AvenirLTStd-Roman 8}PMID: 39547206
+  p6-l94  [378 272 559 282]  {AvenirLTStd-Black 8 b}Schneider TD{AvenirLTStd-Roman 8}, Stormo GD, Gold L, Ehrenfeucht A.
+  p6-l95  [378 282 540 292]  {AvenirLTStd-Roman 8}1986. Information content of binding sites on
+  p6-l96  [378 292 564 302]  {AvenirLTStd-Roman 8}nucleotide sequences.{AvenirLTStd-Oblique 8 i} Journal of Molecular Biology
+  p6-l97  [378 302 556 312]  {AvenirLTStd-Black 8 b}188{AvenirLTStd-Roman 8}:415–431. DOI: https://doi.org/10.1016/0022-
+  p6-l98  [378 312 438 322]  {AvenirLTStd-Roman 8}2836(86)90165-8
+  p6-l99  [378 322 567 332]  {AvenirLTStd-Black 8 b}Schneider TD{AvenirLTStd-Roman 8}. 2006. Claude Shannon: biologist. The
+  p6-l100  [378 332 543 342]  {AvenirLTStd-Roman 8}founder of information theory used biology to
+  p6-l101  [378 342 562 352]  {AvenirLTStd-Roman 8}formulate the channel capacity.{AvenirLTStd-Oblique 8 i} IEEE Engineering in
+  p6-l102  [378 352 550 362]  {AvenirLTStd-Oblique 8 i}Medicine and Biology Magazine{AvenirLTStd-Black 8 b} 25{AvenirLTStd-Roman 8}:30–33. DOI:
+  p6-l103  [378 362 568 372]  {AvenirLTStd-Roman 8}https://doi.org/10.1109/memb.2006.1578661, PMID:
+  p6-l104  [378 372 413 382]  {AvenirLTStd-Roman 8}16485389
+  p6-l105  [378 382 550 392]  {AvenirLTStd-Black 8 b}Schrödinger E{AvenirLTStd-Roman 8}. 1944.{AvenirLTStd-Oblique 8 i} What Is Life? The Physical
+  p6-l106  [378 392 571 402]  {AvenirLTStd-Oblique 8 i}Aspect of the Living Cell{AvenirLTStd-Roman 8}. Cambridge University Press.
+  p6-l107  [378 402 541 412]  {AvenirLTStd-Black 8 b}Shannon CE{AvenirLTStd-Roman 8}. 1948. A mathematical theory of
+  p6-l108  [378 412 542 422]  {AvenirLTStd-Roman 8}communication.{AvenirLTStd-Oblique 8 i} Bell System Technical Journal
+  p6-l109  [378 422 556 432]  {AvenirLTStd-Black 8 b}27{AvenirLTStd-Roman 8}:379–423. DOI: https://doi.org/10.1002/j.1538-
+  p6-l110  [378 432 454 442]  {AvenirLTStd-Roman 8}7305.1948.tb01338.x
+  p6-l111  [378 442 567 452]  {AvenirLTStd-Black 8 b}Shmueli G{AvenirLTStd-Roman 8}. 2010. To Explain or to Predict?{AvenirLTStd-Oblique 8 i} Statistical
+  p6-l112  [378 452 572 462]  {AvenirLTStd-Oblique 8 i}Science{AvenirLTStd-Black 8 b} 25{AvenirLTStd-Roman 8}:289–310. DOI: https://doi.org/10.1214/10-
+  p6-l113  [378 462 405 472]  {AvenirLTStd-Roman 8}STS330
+  p6-l114  [378 472 522 482]  {AvenirLTStd-Black 8 b}Souza H{AvenirLTStd-Roman 8}, Mehta P. 2026. Parameter-free
+  p6-l115  [378 482 556 492]  {AvenirLTStd-Roman 8}representations outperform single-cell foundation
+  p6-l116  [378 492 559 502]  {AvenirLTStd-Roman 8}models on downstream benchmarks.{AvenirLTStd-Oblique 8 i} bioRxiv{AvenirLTStd-Roman 8}. DOI:
+  p6-l117  [378 502 565 512]  {AvenirLTStd-Roman 8}https://doi.org/10.64898/2026.02.11.705358, PMID:
+  p6-l118  [378 512 413 522]  {AvenirLTStd-Roman 8}41727141
+  p6-l119  [378 522 571 532]  {AvenirLTStd-Black 8 b}Svensson V{AvenirLTStd-Roman 8}, Khan U, Heydari H, Ubas AA, Thomas N,
+  p6-l120  [378 532 558 542]  {AvenirLTStd-Roman 8}Merico D, Goodarzi H, Yu J, Alidoust N, Gandhi S.
+  p6-l121  [378 542 569 552]  {AvenirLTStd-Roman 8}2026. Back to basics: observed statistics are sufficient
+  p6-l122  [378 552 565 562]  {AvenirLTStd-Roman 8}to predict drug responses.{AvenirLTStd-Oblique 8 i} bioRxiv{AvenirLTStd-Roman 8}. DOI: https://doi.
+  p6-l123  [378 562 498 572]  {AvenirLTStd-Roman 8}org/10.64898/2026.06.09.731197
+  p6-l124  [378 572 573 582]  {AvenirLTStd-Black 8 b}Tang Y{AvenirLTStd-Roman 8}, Hoffmann A. 2022. Quantifying information of
+  p6-l125  [378 582 572 592]  {AvenirLTStd-Roman 8}intracellular signaling: progress with machine learning.
+  p6-l126  [378 592 548 602]  {AvenirLTStd-Oblique 8 i}Reports on Progress in Physics. Physical Society
+  p6-l127  [378 602 568 612]  {AvenirLTStd-Black 8 b}85{AvenirLTStd-Roman 8}:086602. DOI: https://doi.org/10.1088/1361-6633/
+  p6-l128  [378 612 467 622]  {AvenirLTStd-Roman 8}ac7a4a, PMID: 35724636
+  p6-l129  [378 622 542 632]  {AvenirLTStd-Black 8 b}Theodoris CV{AvenirLTStd-Roman 8}, Xiao L, Chopra A, Chaffin MD,
+  p6-l130  [378 632 575 642]  {AvenirLTStd-Roman 8}Al Sayed ZR, Hill MC, Mantineo H, Brydon EM, Zeng Z,
+  p6-l131  [378 642 554 652]  {AvenirLTStd-Roman 8}Liu XS, Ellinor PT. 2023. Transfer learning enables
+  p6-l132  [378 652 567 662]  {AvenirLTStd-Roman 8}predictions in network biology.{AvenirLTStd-Oblique 8 i} Nature{AvenirLTStd-Black 8 b} 618{AvenirLTStd-Roman 8}:616–624.
+  p6-l133  [378 662 560 672]  {AvenirLTStd-Roman 8}DOI: https://doi.org/10.1038/s41586-023-06139-9,
+  p6-l134  [378 672 438 682]  {AvenirLTStd-Roman 8}PMID: 37258680
+  p6-l135  [378 682 555 692]  {AvenirLTStd-Black 8 b}Uda S{AvenirLTStd-Roman 8}. 2020. Application of information theory in
+  p6-l136  [378 692 557 702]  {AvenirLTStd-Roman 8}systems biology.{AvenirLTStd-Oblique 8 i} Biophysical Reviews{AvenirLTStd-Black 8 b} 12{AvenirLTStd-Roman 8}:377–384.
+  p6-l137  [378 702 561 712]  {AvenirLTStd-Roman 8}DOI: https://doi.org/10.1007/s12551-020-00665-w,
+  p6-l138  [378 712 438 722]  {AvenirLTStd-Roman 8}PMID: 32144740
+  p6-d1  [37 33 46 43]  drawing
+  p6-d2  [47 30 55 43]  drawing
+  p6-d3  [56 30 59 43]  drawing
+  p6-d4  [60 29 67 43]  drawing
+  p6-d5  [67 33 76 43]  drawing
+  p6-d6  [37 734 575 735]  drawing
+  == page 7  612 x 792  lines 26  pictures 0  drawings 6
+  p7-l1  [78 35 130 45]  {AvenirLTStd-Medium 8 b}Feature article
+  p7-l2  [37 747 356 757]  {AvenirLTStd-Medium 8 b}Fine, Creeggan{AvenirLTStd-MediumOblique 8 b i} et al{AvenirLTStd-Medium 8 b}. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987
+  p7-l3  [554 747 575 757]  {AvenirLTStd-Medium 8 b}7 of 7
+  p7-l4  [348 35 575 45]  {AvenirLTStd-Medium 8 b}Philosophy of Biology | The power of theory in the life sciences
+  p7-l5  [169 52 364 62]  {AvenirLTStd-Black 8 b}Vaswani A{AvenirLTStd-Roman 8}, Brain G, Shazeer N, Parmar N, Uszkoreit J,
+  p7-l6  [169 62 344 72]  {AvenirLTStd-Roman 8}Jones L, Gomez AN, Kaiser Ł, Polosukhin I. 2023.
+  p7-l7  [169 72 349 82]  {AvenirLTStd-Roman 8}Attention is all you need.{AvenirLTStd-Oblique 8 i} arXiv{AvenirLTStd-Roman 8}. https://doi.org/10.
+  p7-l8  [169 82 255 92]  {AvenirLTStd-Roman 8}48550/arXiv.1706.03762
+  p7-l9  [169 92 345 102]  {AvenirLTStd-Black 8 b}Watson JL{AvenirLTStd-Roman 8}, Juergens D, Bennett NR, Trippe BL,
+  p7-l10  [168 102 359 112]  {AvenirLTStd-Roman 8}Yim J, Eisenach HE, Ahern W, Borst AJ, Ragotte RJ,
+  p7-l11  [169 112 329 122]  {AvenirLTStd-Roman 8}Milles LF, Wicky BIM, Hanikel N, Pellock SJ,
+  p7-l12  [169 122 332 132]  {AvenirLTStd-Roman 8}Courbet A, Sheffler W, Wang J, Venkatesh P,
+  p7-l13  [169 132 348 142]  {AvenirLTStd-Roman 8}Sappington I, Torres SV, Lauko A, et al. 2023. De
+  p7-l14  [169 142 355 152]  {AvenirLTStd-Roman 8}novo design of protein structure and function with
+  p7-l15  [169 152 352 162]  {AvenirLTStd-Roman 8}RFdiffusion.{AvenirLTStd-Oblique 8 i} Nature{AvenirLTStd-Black 8 b} 620{AvenirLTStd-Roman 8}:1089–1100. DOI: https://
+  p7-l16  [378 52 544 62]  {AvenirLTStd-Roman 8}doi.org/10.1038/s41586-023-06415-8, PMID:
+  p7-l17  [378 62 414 72]  {AvenirLTStd-Roman 8}37433327
+  p7-l18  [378 72 573 82]  {AvenirLTStd-Black 8 b}Woodward J{AvenirLTStd-Roman 8}. 2003.{AvenirLTStd-Oblique 8 i} Making Things Happen: A Theory
+  p7-l19  [378 82 565 92]  {AvenirLTStd-Oblique 8 i}of Causal Explanation{AvenirLTStd-Roman 8}. Oxford University Press. DOI:
+  p7-l20  [378 92 545 102]  {AvenirLTStd-Roman 8}https://doi.org/10.1093/0195155270.001.0001
+  p7-l21  [378 102 554 112]  {AvenirLTStd-Black 8 b}Yanai I{AvenirLTStd-Roman 8}, Lercher M. 2019. Night science.{AvenirLTStd-Oblique 8 i} Genome
+  p7-l22  [378 112 543 122]  {AvenirLTStd-Oblique 8 i}Biology{AvenirLTStd-Black 8 b} 20{AvenirLTStd-Roman 8}:179. DOI: https://doi.org/10.1186/
+  p7-l23  [378 122 511 132]  {AvenirLTStd-Roman 8}s13059-019-1800-6, PMID: 31462323
+  p7-l24  [378 132 559 142]  {AvenirLTStd-Black 8 b}Yanai I{AvenirLTStd-Roman 8}, Lercher M. 2020. A hypothesis is a liability.
+  p7-l25  [378 142 556 152]  {AvenirLTStd-Oblique 8 i}Genome Biology{AvenirLTStd-Black 8 b} 21{AvenirLTStd-Roman 8}:231. DOI: https://doi.org/10.
+  p7-l26  [378 152 538 162]  {AvenirLTStd-Roman 8}1186/s13059-020-02133-w, PMID: 32883349
+  p7-d1  [37 33 46 43]  drawing
+  p7-d2  [47 30 55 43]  drawing
+  p7-d3  [56 30 59 43]  drawing
+  p7-d4  [60 29 67 43]  drawing
+  p7-d5  [67 33 76 43]  drawing
+  p7-d6  [37 734 575 735]  drawing
+  
+  '''
+# ---
 # name: test_golden_file[joss2021-waskom-seaborn]
   '''
   joss2021-waskom-seaborn.pdf  sha256 163e1f3a1c502b0c

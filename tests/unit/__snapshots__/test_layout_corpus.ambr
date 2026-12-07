@@ -2350,6 +2350,210 @@
   
   '''
 # ---
+# name: test_golden_file[elife2026-fine-theory]
+  '''
+  elife2026-fine-theory.pdf  language en-US  blocks 189
+  page labels  1 2 3 4 5 6 7
+  0  p1  figure  [p1-d22..p1-d23 (17)]  {p1-d22..p1-d23 (17)@0}  
+  1  p1  figure  [p1-d26..p1-d27 (4)]  {p1-d26..p1-d27 (4)@0}  
+  2  p1  paragraph  [p1-l3..p1-d5 (2)]  {p1-d5@15}  FEATURE ARTICLE
+  3  p1  figure  [p1-d1..p1-d6 (4)]  {p1-d1..p1-d6 (4)@0}  
+  4  p1  figure  [p1-d4]  {p1-d4@0}  
+  5  p1  paragraph  [p1-l21]  PHILOSOPHY OF BIOLOGY
+  6  p1  paragraph  [p1-l22..p1-l23 (2)]  The power of theory in the\nlife sciences
+  7  p1  paragraph  [p1-l24..p1-l32 (9)]  The rapid growth of high-throughput biology and genomics over the\npast two decades has helped catalogue many different aspects of gene\nfunction in diverse cell types and conditions. More recently, advances in\nartificial intelligence and deep learning have shown tremendous promise\nin making accurate predictions of functional genomics measurements.\nThese advances make it tempting to equate experimental cataloguing\nand accurate prediction with the growth of our theoretical under-\nstanding of biological processes – an equivalence we believe is ultimately\nmisleading.
+  8  p1  paragraph  [p1-l33..p1-l34 (2)]  JACOB L FINE*†, FINN CREEGGAN‡, JOSHUA GERTSVOLF‡, PURAV GUPTA‡ AND\nADAM MR GROH*†
+  9  p1  paragraph  [p1-l35..p1-l39 (5)]  “Theories are nets cast to catch what we call\n‘the world’: to rationalize, to explain, and to\nmaster it. We endeavour to make the mesh\never finer and finer.” Karl Popper (Popper,\n1992).
+  10  p1  paragraph  [p1-l40..p1-l42 (3)]  Biology is often characterized as lacking a strong emphasis on theory, especially rela-\ntive to physics. While this trope may apply
+  11  p1  paragraph  [p1-l43..p1-d30 (11)]  {p1-d30@467}  to present-day experimental biology, we argue\nthat a careful consideration of the power of\ntheory in shaping past breakthroughs in biology\noffers a different perspective. Building on this\nhistorical foundation, we explore how theory can\nhelp address cell and molecular biology’s major\nchallenges, particularly those that arise from the\nanalysis of massive omics datasets and discuss\nhow the practice of science itself may need to\nadapt for theory to assume this role.
+  12  p1  heading  [p1-l53]  What is a theory?
+  13  p1  paragraph  [p1-l54..p1-l70 (17)]  The definition of theory has been a topic of\nconsiderable debate in the philosophy of\nscience. Analytic philosophers of the mid-20th\ncentury, including Karl Popper, Carl Hempel, and\nThomas Nagel, largely agreed that theories are\nlogical and structured statements, which formu-\nlate natural laws that enable explanation and\nprediction. Their main disagreement was about\nhow theories should be evaluated. Popper, for\ninstance, emphasized falsifiability, asserting that\nwhile theories can never be verified because an\ninfinite number of experiments cannot prove\na universal law, one refutation is sufficient to\ndisprove a law (Popper, 1992). Conversely,\nHempel and Nagel accepted the inductive argu-\nment that experimental evidence can be used\nto confirm a theory, rather than only falsifying it
+  14  p1  paragraph  [p1-l71]  (Hempel, 1966; Nagel, 1961; Popper, 1992).
+  15  p1  paragraph  [p1-l72..p1-d29 (8)]  {p1-d28..p1-d29 (2)@286}  Thomas Kuhn, on the other hand, was critical of\nthe entire analytic concept of a theory, believing\nthat scientists primarily work within accepted\nparadigms rather than testing current theories.\nKuhnian paradigms are theoretical commitments\nthat define legitimate problems and solutions,
+  16  p1  furniture/sidebar  [p1-l4]  *For correspondence:
+  17  p1  furniture/sidebar  [p1-l5]  jacob.fine@mail.utoronto.ca
+  18  p1  furniture/sidebar  [p1-l6]  (JLF);
+  19  p1  furniture/sidebar  [p1-l7]  adam.groh@dpag.ox.ac.uk
+  20  p1  furniture/sidebar  [p1-l8]  (AMRG)
+  21  p1  furniture/sidebar  [p1-l9]  †These authors contributed
+  22  p1  furniture/sidebar  [p1-l10]  equally to this work
+  23  p1  furniture/sidebar  [p1-l11]  ‡These authors also contributed
+  24  p1  furniture/sidebar  [p1-l12]  equally to this work
+  25  p1  furniture/sidebar  [p1-l13]  Copyright Fine, Creeggan
+  26  p1  furniture/sidebar  [p1-l14]  et al. This article is distributed
+  27  p1  furniture/sidebar  [p1-l15]  under the terms of the Creative
+  28  p1  furniture/sidebar  [p1-l16]  Commons Attribution License,
+  29  p1  furniture/sidebar  [p1-l17]  which permits unrestricted use
+  30  p1  furniture/sidebar  [p1-l18]  and redistribution provided that
+  31  p1  furniture/sidebar  [p1-l19]  the original author and source
+  32  p1  furniture/sidebar  [p1-l20]  are credited.
+  33  p1  furniture/running-head  [p1-l1]  Fine, Creeggan et al. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987
+  34  p1  furniture/running-head  [p1-l2..p2-d5 (6)]  {p2-d1..p2-d5 (5)@6}  1 of 7
+  35  p2  paragraph  [p2-l4..p2-l1 (2)]  Philosophy of Biology | The power of theory in the life sciences\nFeature article
+  36  p2  paragraph  [p2-l5..p2-l11 (7)]  and importantly, are inextricably linked to the\nsocial influences of a particular period in scien-\ntific history (Kuhn, 1962). According to Kuhn,\nmajor scientific change is not purely logical but\nrather requires “paradigm shifts” during which\nscientific revolutions usher in new theoretical\ncommitments.
+  37  p2  paragraph  [p2-l12..p2-l23 (12)]  In the 1980s, Philip Kitcher similarly softened\nprevious analytic frameworks by proposing that\ngood theories achieve explanatory unification\n– a process by which a small set of principles\nexplain an increasingly large number of events\n(Kitcher, 1989). Soon after, Peter Godfrey-Smith\nconceptualized theories as models and heuristic\nframeworks that can be used to investigate the\nworld (Godfrey-Smith, 2021). Both Kitcher and\nGodfrey-Smith saw theories as systems that orga-\nnized explanations of many phenomena, rather\nthan rigid, logical statements.
+  38  p2  paragraph  [p2-l24..p2-l36 (13)]  We do not attempt to resolve the long-\nstanding philosophical debate about the nature\nof theory by proposing a universal definition.\nInstead, drawing primarily on Kuhn and Kitcher’s\ndefinitions of theory, we discuss how theory can\nfunction in biology to unify seemingly disparate\nobservations under single interpretable frame-\nworks that can help delimit empirical possibility\nto guide experimental and methodological\ndesign. Ultimately, this unification inherent to\ntheory can harmonize observations into powerful\nexplanatory frameworks and is essential to usher\nin novel scientific paradigms.
+  39  p2  heading  [p2-l37]  Darwin, the theoretical biologist
+  40  p2  paragraph  [p2-l38..p2-l56 (19)]  Few examples illustrate the importance of\ntheory in biology better than the work of Charles\nDarwin. While his meticulous fieldwork may be\nregarded as experimental in that he gathered\nextensive data to evaluate his hypotheses, such\nas performing crosses on plants and pigeons\n(Darwin, 1859), Darwin’s main insights into the\nunderlying mechanisms of selection and adapta-\ntion were not primarily the result of any specific\nexperiment or direct perturbation. As Ernst\nMayr later argued, Darwin’s theory of descent\nwith modification driven by natural selection\ndid not represent an individual discovery, but\nrather a “novel integration of previously estab-\nlished facts” (Mayr, 1982). Thus, while lauded by\nexperimental biologists, Darwin’s achievement in\nOn the Origin of Species is perhaps best under-\nstood as a monumental contribution to theoret-\nical biology.
+  41  p2  paragraph  [p2-l57..p2-l75 (19)]  Indeed, Darwin’s theory completely redefined\nhow biological phenomena were explained.\nBefore him, appeals to creation, ideal forms or\na divine purpose was commonplace (Kitcher,\n2003). Kitcher outlines how Darwin supplanted\nthese appeals to religion with causal histories that\ntraced the successive modifications of specific\norganismal groups – what he called “Darwinian\nhistories” (Kitcher, 2003). Natural selection also\nepitomizes Kitcher’s explanatory unification prin-\nciple, in that decades of ensuing observations and\nexperiments in biogeography, embryology, and\npaleontology could be unified under the same\nset of evolutionary principles Darwin originally\narticulated (Kitcher, 1989). While the science of\ngenetics would later explain the precise cellular\nmechanisms governing heredity, the theoretical\nscaffold guiding the construction of that great\nmolecular edifice had already been built.
+  42  p2  heading  [p2-l76..p2-l77 (2)]  Schrödinger and the information\nage of biology
+  43  p2  paragraph  [p2-l78..p2-l97 (20)]  A similar dynamic unfolded in the mid-twentieth\ncentury when biology again confronted funda-\nmental questions about how information was\ntransmitted from one generation to the next.\nTo address this, physicist Erwin Schrödinger\npublished What Is Life?, a concise yet highly\ninfluential book, which proposed that genetic\ninformation must be stored in a stable, “aperi-\nodic crystal” capable of carrying a “code-\nscript” (Schrödinger, 1944). This proposition, in\ntandem with the “Three-Man Paper” concerning\ngene structure published by Max Delbrück and\ncolleagues in 1935 (Judson, 2011), was highly\ninfluential in biology because it represented a\nnovel theoretical constraint and took influence\nfrom the physics-native concepts of energy and\nequilibrium. Importantly, Schrödinger offered no\nnew biological data yet had a profound impact\non the experiments that were subsequently\nconducted.
+  44  p2  paragraph  [p2-l98..p2-d6 (16)]  {p2-d6@700}  Crucially, Schrödinger’s work helped bring\nquantitative thinking into mainstream biology.\nHistorians of molecular biology have docu-\nmented the influence of Delbrück and Schröding-\ner’s ideas on a generation of physicists, including\nFrancis Crick, who entered biology convinced\nthat heredity must obey discernible physical\nprinciples (Judson, 2011; Kay, 2000). Horace\nJudson believed this event was “...the intellectual\nimmigration that has mattered most to biology”,\ngiven its influence on the establishment of an\nera of biological thought concerned with finding\nfundamental mechanisms (Judson, 2011). Lily\nKay was more critical of the direct correspon-\ndence between Schrödinger’s “code-script” and
+  45  p2  furniture/running-head  [p2-l2]  Fine, Creeggan et al. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987
+  46  p2  furniture/running-head  [p2-l3..p3-d5 (6)]  {p3-d1..p3-d5 (5)@6}  2 of 7
+  47  p3  paragraph  [p3-l4..p3-l1 (2)]  Philosophy of Biology | The power of theory in the life sciences\nFeature article
+  48  p3  paragraph  [p3-l5..p3-l16 (12)]  the later-established concepts of genetic inheri-\ntance but nevertheless believed that Schröding-\ner’s work brought a certain “cognitive legitimacy”\nand focus on information-based modes of expla-\nnation to biology that appealed to physical\nscientists (Kay, 2000). Therefore, although X-ray\ndiffraction experiments were certainly critical to\nthe discovery of the double helix in 1953, the\nmodel would not have been possible without a\npreceding paradigm shift in molecular biology\nthat necessitated the importance of information-\nbearing macromolecules.
+  49  p3  paragraph  [p3-l17..p3-l26 (10)]  Schrödinger’s framing of inheritance in infor-\nmational terms also helped establish a concep-\ntual tradition in biology with parallels to Claude\nShannon’s mathematical theory of communica-\ntion (Shannon, 1948). This framework has since\nbeen applied to molecular biology via the quan-\ntification of information encoded within DNA-\nbinding motifs (Schneider, 2006; Schneider\net al., 1986) and the measurement of informa-\ntion flow through cellular signalling networks
+  50  p3  paragraph  [p3-l27..p3-l34 (8)]  (Cheong et al., 2011; Tang and Hoffmann,\n2022; Uda, 2020). Whether Shannon’s concep-\ntualization of information transmission ultimately\nproves to be a fundamental organizing principle\nof living systems remains uncertain, but the\nhistory of molecular biology nevertheless illus-\ntrates how imported theoretical concepts can\ngenerate productive new ways of thinking.
+  51  p3  heading  [p3-l35..p3-l36 (2)]  Theory in the age of cell-resolved\ncomputational biology
+  52  p3  paragraph  [p3-l37..p3-l40 (4)]  “We still don’t understand how (genes and\nproteins) function together to create the\nsmallest individual unit of life: the cell.”\nStephen Quake (Quake, 2024).
+  53  p3  paragraph  [p3-l41..p3-l62 (22)]  Quake’s observation captures a peculiar feature of\ncontemporary biology. Cell-resolved genomics,\nspatial profiling, perturbational screens, and\nmultimodal assays provide molecular descriptions\nof cells at a scale unimaginable even a decade\nago. At the same time, machine learning models\ncan predict gene expression from DNA sequence\n(Avsec et al., 2021; Linder et al., 2025), infer\ncellular responses to perturbation (Adduri\net al., 2025), design proteins and genomes with\ndesired properties (Brixi et al., 2026; Nguyen\net al., 2024; Watson et al., 2023), and integrate\ndiverse molecular measurements into unified\nrepresentations of cellular state (Theodoris\net al., 2023). And yet, despite such a capability\nto describe cells, we lack a fundamental account\nof how molecular interactions generate cellular\nidentity and function.
+  54  p3  paragraph  [p3-l63..p3-l74 (12)]  This reality reflects a shift in the fundamental\nchallenges facing biology. For much of biological\nhistory, progress was limited by access to obser-\nvations. In today’s technology-driven landscape,\nthe difficulty lies in determining whether common\nprinciples underlie the enormous diversity of\nmeasured cellular states. Returning to Kitcher\nonce again, progress in biology may require\na mass unification wherein scientists prioritize\nreducing the number of independent assump-\ntions needed to explain a rapidly increasing set\nof observations (Kitcher, 1989).
+  55  p3  paragraph  [p3-l75..p3-l101 (27)]  While modern computational approaches\nare widely described as “data-driven”, theoret-\nical commitments are applied at multiple levels\nthroughout large-scale modelling and data\nprocessing efforts. Consequently, they operate\nas inductive biases that constrain model archi-\ntecture, training procedures, optimization strat-\negies, data selection and ultimately the functions\nthat models learn. For example, one key induc-\ntive bias of convolutional neural networks (CNNs)\nis locality, namely, that physically close regions in\nthe input space are sufficient to explain the output\nrather than long-range interactions (Liang et al.,\n2026). Attention-based architectures do not\nharbour this same inductive bias and are there-\nfore better suited to evaluate long-range inter-\nactions (Vaswani et al., 2023). Understanding\nwhether a biological phenomenon is influenced\nprimarily by local or long-range interactions is\none example of theory informing the inductive\nbiases introduced into a modelling task. More\ngenerally, statistical models encode prior beliefs\nabout the variables under study and their interac-\ntions (Pearl, 1986). Theory can therefore guide\nthe selection of meaningful biological priors,\nconstraining both the class of models considered\nand the space of solutions they are likely to learn.
+  56  p3  paragraph  [p3-l102..p3-d6 (16)]  {p3-d6@698}  By reducing the space of what is a priori\npossible, theory can also serve to constrain the\nspace of meaningful biological hypotheses and\ntherefore delimit the number of experiments\nfor wet-lab biology. This is directly relevant to a\nwell-known challenge in experimental biology:\nthe complete number of possible cell states\nand molecular interactions defining biological\nsystems vastly exceeds what can be reasonably\nassessed through experiment. Thus, even the\nmost impressive cellular atlases capture only a\nsmall fraction of the empirical space occupied\nby living systems, and therefore, cannot survey\nthe space of possible biological variation from\nwhich a model can meaningfully learn biological
+  57  p3  furniture/running-head  [p3-l2]  Fine, Creeggan et al. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987
+  58  p3  furniture/running-head  [p3-l3..p4-d5 (6)]  {p4-d1..p4-d5 (5)@6}  3 of 7
+  59  p4  paragraph  [p4-l4..p4-l1 (2)]  Philosophy of Biology | The power of theory in the life sciences\nFeature article
+  60  p4  paragraph  [p4-l5..p4-l11 (7)]  principles. ‘Learning’ in these conditions there-\nfore depends critically on prior assumptions.\nWhile increasing scale may help large-scale\nmodels improve predictive accuracy, it does not\neliminate the need to identify the most relevant\nmolecular organizational principles of the system\nunder study (Souza and Mehta, 2026).
+  61  p4  paragraph  [p4-l12..p4-l13 (2)]  This point becomes especially important in\nongoing efforts to build virtual cells (Adduri
+  62  p4  paragraph  [p4-l14..p4-l35 (22)]  et al., 2025; Chuai et al., 2026; Svensson et al.,\n2026). Such models aspire to represent cellular\nbehaviour across a panoply of conditions and\nto predict the consequences of genetic or envi-\nronmental perturbation. While their success will\nundoubtedly accelerate biological discovery, an\naccurate simulator does not reveal why particular\ncellular states emerge or which interventions are\nbiologically meaningful (Dibaeinia et al., 2026).\nPut another way, a model may correctly predict\na response while relying on statistical regulari-\nties that do not fully reflect the true biological\nmechanisms underlying that response (Breiman,\n2001; Shmueli, 2010; Woodward, 2003). In this\ncontext, unexpected model failures may prove\nespecially informative, revealing where current\nassumptions about cellular behaviour fall short,\nconsistent with falsifiability being a key part of\ntheory under Popper. Lastly, and perhaps most\nfundamentally, the utility of any virtual cell will\nalways depend on the theoretical questions\nposed to it.
+  63  p4  paragraph  [p4-l36..p4-l48 (13)]  Thus, the challenge articulated by Quake is\nnot solely a problem of computation but rather\na problem of theory. We do not yet know which\nprinciples govern the emergence of cellular iden-\ntity from molecular interactions, nor what form\na quantitative theory of cellular organization\nwill ultimately take. The extent to which such a\nframework will incorporate information theory,\nor an entirely new paradigm, if at all, remains\nunclear. What is apparent is the importance of\ntheory-driven biology in shaping both the biolog-\nical priors of present models and the questions\nposed to them in pursuit of this goal.
+  64  p4  heading  [p4-l49]  Changes to the practice of biology
+  65  p4  paragraph  [p4-l50..p4-l55 (6)]  “Seeking to be led by theory and knowledge\nwill probably require shifts in research culture.\nTheorizing should be encouraged, and theo-\nries should be included in experimental\npapers to put data in context.” Paul Nurse\n(Nurse, 2021).
+  66  p4  paragraph  [p4-l56..p4-l78 (23)]  If the goal of science is to understand the natural\nworld, and the role of theory is to facilitate\nsuch understanding, then theory ought to play\na central role in biology no less than in other\nsciences. However, contemporary biological\nresearch culture often privileges tightly scoped,\nhypothesis-driven projects or methodological\nscaling over more theoretical contributions.\nWhile these iterative approaches have yielded\nenormous advances, the historical cases of\nDarwin and Schrödinger suggest that transfor-\nmative progress sometimes requires a different\nposture defined by sustained abstraction, cross-\ndisciplinary fluency and a willingness to articulate\nprinciples before mechanisms are fully specified.\nWe argue that this theoretical approach has tradi-\ntionally helped reduce the space of possibility\nand unify knowledge to guide subsequent exper-\nimentation, while exposing anomalies within\nexisting paradigms.
+  67  p4  paragraph  [p4-l79..p4-l112 (34)]  If we are to flood molecular biology with\ntheory, it is important to consider how to embed\nthe process of theory within the day-to-day reality\nof conducting biological science. François Jacob\nfamously distinguished between “day science”\nand “night science” – the former referring to\norderly testing of articulated hypotheses, and the\nlatter, a more improvisational process through\nwhich new conceptual frameworks are born\n(Jacob, 1988). Taking influence from Jacob, Yanai\nand Lercher recently argued that rigid adherence\nto narrow hypotheses can obscure the discovery\nof unexpected structure in data (Yanai and\nLercher, 2019; Yanai and Lercher, 2020). Formal\nmodeling of how scientists choose experiments\nsupports this notion; Dubova and colleagues\nsuggest that theory-motivated science fixates\ntoo narrowly on confirming or disconfirming\ncurrent hypotheses at the expense of exploratory\napproaches that are more likely to uncover unex-\npected patterns and thus generate improved\ntheories (Dubova et al., 2022). Thus, in fields\nsuch as genomics and single-cell biology, where\nthe structure of large datasets is only partially\nunderstood, premature theoretical commitment\nmay channel attention toward what is easiest\nto explain rather than what is most informative.\nIn this sense, although theory can function well\nto delimit biological search space, too much\nconstraint in scientific exploration may also be\nbad for progress; it may therefore be helpful for\nscientists to operationalize theory as both an a\npriori filter and a tool for post hoc ‘compression’\nand synthesis.
+  68  p4  paragraph  [p4-l113..p4-d6 (5)]  {p4-d6@185}  For students and early-career researchers,\nbalancing exploration and abstraction can be\ndifficult to navigate. Outside explicit theoretical\nbiology laboratories or programs, training in
+  69  p4  furniture/running-head  [p4-l2]  Fine, Creeggan et al. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987
+  70  p4  furniture/running-head  [p4-l3..p5-d5 (6)]  {p5-d1..p5-d5 (5)@6}  4 of 7
+  71  p5  paragraph  [p5-l4..p5-l1 (2)]  Philosophy of Biology | The power of theory in the life sciences\nFeature article
+  72  p5  paragraph  [p5-l5..p5-l20 (16)]  biology often emphasizes knowledge of experi-\nmental design, memorization of known biological\nprocesses, and proficiency in basic data anal-\nysis. While quantitative and computational rigor\nare increasingly relevant in the era of compu-\ntational biology and genomics, and in what we\npropose as a new theory-centric biology, these\nskills are not typically part of mainstream biology\ncurricula. Presently, mathematical and/or concep-\ntual synthesis are often left largely unacknowl-\nedged, rendering theory generation an ineffable,\nalmost fantastical practice, rather than a way of\nthinking or doing science that can be learned. Yet\nthe ability to move between iterative empirical\ninvestigation and theory-driven synthesis may be\nprecisely what the current moment demands.
+  73  p5  paragraph  [p5-l21..p5-l46 (26)]  The challenge extends beyond individual\nscientists to the structure of scientific communi-\ncation itself. As the volume of biological research\ncontinues to grow, no single researcher can\ncomprehensively track the expanding space of\ncompeting hypotheses and explanations, leaving\npotentially important theoretical connections\nfragmented across subdisciplines. If theory is\nto assume a larger role in biology, hypotheses\nand theoretical claims may need to become\nmore accessible to systematic analysis through\nmachine-readable representations (Booeshaghi\net al., 2026) that allow both scientists and compu-\ntational agents to reason across competing\nideas. Likewise, preserving space for theoretical\nreasoning within scientific publications remains\nessential. Introduction and discussion sections\nprovide a venue for articulating hypotheses,\ninterpreting observations, and situating results\nwithin broader conceptual frameworks, but in\nmany cases, have become pithy data summaries\ndesigned to meet journal formatting require-\nments. Future computational tools may help navi-\ngate this space, but only if the scientific record\ncontinues to explicitly capture the diversity of\nexplanations that drive biological discovery.
+  74  p5  paragraph  [p5-l47..p5-l65 (19)]  Biology has never advanced by data alone.\nDarwin’s theory of natural selection and\nSchrödinger’s vision of an information-bearing\nmolecule did not emerge spontaneously from\nexperimental data, but from attempts to make\nsense of existing observations by reconciling\nextant principles while also developing new ones.\nToday’s genomic and cellular atlases are argu-\nably richer than anything available to previous\ngenerations. Whether they provide the substrate\nfor comparable conceptual revolutions or are\nsimply food for black-box predictors will depend\nnot only on how much we measure, but on how\nboldly we theorize.
+  75  p5  heading  [p5-l66]  Acknowledgements
+  76  p5  paragraph  [p5-l67..p5-l74 (8)]  We would like to thank Alan M Moses, Benjamin J\nBlencowe, Abhi Mathews, Sunit Das, Shaghayegh\nFarhangmehr, Matthew A Hintermayer, Teddy AJ\nFisher, James Renwick, and Daryan Chitsaz for\ntheir insightful feedback and critical comments\non our manuscript. JLF and AMRG both acknowl-\nedge support from the Vanier Canada Graduate\nScholarship.
+  77  p5  paragraph  [p5-l75]  Jacob L Fine is at the Donnelly Centre, Molecular
+  78  p5  paragraph  [p5-l76]  Genetics, and Genome Biology and Bioinformatics,
+  79  p5  paragraph  [p5-l77]  University of Toronto, and the Vector Institute,
+  80  p5  paragraph  [p5-l78..p5-i1 (3)]  {p5-i1@43}  Toronto, Canada\njacob.fine@mail.utoronto.ca
+  81  p5  paragraph  [p5-l80]  https://orcid.org/0009-0003-1611-5398
+  82  p5  paragraph  [p5-l81]  Finn Creeggan is at the Arc Institute, Palo Alto,
+  83  p5  paragraph  [p5-l82..p5-i2 (3)]  {p5-i2@101}  United States, and the Montreal Neurological Institute-\nHospital, McGill University, Montréal, Canada
+  84  p5  paragraph  [p5-l84]  https://orcid.org/0009-0008-1573-8864
+  85  p5  paragraph  [p5-l85]  Joshua Gertsvolf is at the Arc Institute, Palo Alto,
+  86  p5  paragraph  [p5-l86..p5-i3 (3)]  {p5-i3@100}  United States and the Montreal Neurological Institute-\nHospital, McGill University, Montréal, Canada
+  87  p5  paragraph  [p5-l88]  https://orcid.org/0009-0003-0451-3276
+  88  p5  paragraph  [p5-l89]  Purav Gupta is at the Donnelly Centre, Molecular
+  89  p5  paragraph  [p5-l90]  Genetics, University of Toronto, and the Vector
+  90  p5  paragraph  [p5-l91..p5-i4 (3)]  {p5-i4@64}  Institute, Toronto, Canada\nhttps://orcid.org/0009-0009-8855-9215
+  91  p5  paragraph  [p5-l93..p5-l94 (2)]  Adam MR Groh is at the Department of Physiology,\nAnatomy and Genetics, University of Oxford,
+  92  p5  paragraph  [p5-l95]  Oxford, United Kingdom. He was previously at the
+  93  p5  paragraph  [p5-l96..p5-l97 (2)]  Department of Neurology and Neurosurgery, Montreal\nNeurological Institute-Hospital, McGill University,
+  94  p5  paragraph  [p5-l98..p5-i5 (3)]  {p5-i5@40}  Montréal, Canada\nadam.groh@dpag.ox.ac.uk
+  95  p5  paragraph  [p5-l100]  https://orcid.org/0000-0002-5878-0973
+  96  p5  paragraph  [p5-l101..p5-l102 (2)]  Competing interests: The authors declare that no\ncompeting interests exist.
+  97  p5  paragraph  [p5-l103]  Published 18 September 2026
+  98  p5  heading  [p5-l104]  References
+  99  p5  paragraph  [p5-l105..p5-l106 (2)]  Adduri AK, Gautam D, Bevilacqua B, Imran A, Shah R,\nNaghipourfar M, Teyssier N, Ilango R, Nagaraj S,
+  100  p5  paragraph  [p5-l107..p5-l108 (2)]  Dong M, Ricci-Tam C, Carpenter C, Subramanyam V,\nWinters A, Tirukkovular S, Sullivan J, Plosky BS,
+  101  p5  paragraph  [p5-l109]  Eraslan B, Youngblut ND, Leskovec J, et al. 2025.
+  102  p5  paragraph  [p5-l110..p5-l112 (3)]  Predicting cellular responses to perturbation across\ndiverse contexts with state. bioRxiv. DOI: https://doi.\norg/10.1101/2025.06.26.661135
+  103  p5  paragraph  [p5-l113]  Avsec Ž, Agarwal V, Visentin D, Ledsam JR,
+  104  p5  paragraph  [p5-l114..p5-l119 (6)]  Grabska-Barwinska A, Taylor KR, Assael Y, Jumper J,\nKohli P, Kelley DR. 2021. Effective gene expression\nprediction from sequence by integrating long-range\ninteractions. Nature Methods 18:1196–1203. DOI:\nhttps://doi.org/10.1038/s41592-021-01252-x, PMID:\n34608324
+  105  p5  paragraph  [p5-l120..p5-d6 (4)]  {p5-d6@137}  Booeshaghi AS, Luebbert L, Pachter L. 2026. Science\nshould be machine-readable. bioRxiv. DOI: https://doi.\norg/10.64898/2026.01.30.702911
+  106  p5  furniture/running-head  [p5-l2]  Fine, Creeggan et al. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987
+  107  p5  furniture/running-head  [p5-l3..p6-d5 (6)]  {p6-d1..p6-d5 (5)@6}  5 of 7
+  108  p6  paragraph  [p6-l4..p6-l1 (2)]  Philosophy of Biology | The power of theory in the life sciences\nFeature article
+  109  p6  paragraph  [p6-l5..p6-l6 (2)]  Breiman L. 2001. Random forests. Machine Learning\n45:5–32. DOI: https://doi.org/10.1023/A:
+  110  p6  paragraph  [p6-l7]  1010933404324
+  111  p6  paragraph  [p6-l8..p6-l9 (2)]  Brixi G, Durrant MG, Ku J, Naghipourfar M, Poli M,\nSun G, Brockman G, Chang D, Fanton A,
+  112  p6  paragraph  [p6-l10..p6-l13 (4)]  Gonzalez GA, King SH, Li DB, Merchant AT, Nguyen E,\nRicci-Tam C, Romero DW, Schmok JC, Taghibakhshi A,\nVorontsov A, Yang B, et al. 2026. Genome modelling\nand design across all domains of life with Evo 2.
+  113  p6  paragraph  [p6-l14..p6-l15 (2)]  Nature 652:1349–1361. DOI: https://doi.org/10.1038/\ns41586-026-10176-5, PMID: 41781614
+  114  p6  paragraph  [p6-l16]  Cheong R, Rhee A, Wang CJ, Nemenman I,
+  115  p6  paragraph  [p6-l17..p6-l18 (2)]  Levchenko A. 2011. Information transduction capacity\nof noisy biochemical signaling networks. Science
+  116  p6  paragraph  [p6-l19..p6-l20 (2)]  334:354–358. DOI: https://doi.org/10.1126/science.\n1204553, PMID: 21921160
+  117  p6  paragraph  [p6-l21..p6-l26 (6)]  Chuai G, Chen X, Yang X, Zhang C, Qu K, Wang Y,\nLi W, Yang J, Si D, Xing F, Gao Y, Wu S, Fu S, He B,\nLiu Q. 2026. Towards building a world model to\nsimulate perturbation-induced cellular dynamics by\nAlphaCell. bioRxiv. DOI: https://doi.org/10.64898/\n2026.03.02.709176
+  118  p6  paragraph  [p6-l27]  Darwin C. 1859. On the Origin of Species. John
+  119  p6  paragraph  [p6-l28]  Murray.
+  120  p6  paragraph  [p6-l29..p6-l32 (4)]  Dibaeinia P, Babu S, Knudson M, ElSheikh A, Wen Y,\nLiu H, Perera J, Khan AA. 2026. Virtual cells need\ncontext, not just scale. bioRxiv. DOI: https://doi.org/\n10.64898/2026.02.04.703804, PMID: 41727131
+  121  p6  paragraph  [p6-l33..p6-l34 (2)]  Dubova M, Moskvichev A, Zollman K. 2022. Against\ntheory-motivated experimentation in science.
+  122  p6  paragraph  [p6-l35..p6-l36 (2)]  MetaArXiv. DOI: https://doi.org/10.31222/osf.io/\nysv2u_v2
+  123  p6  paragraph  [p6-l37]  Godfrey-Smith P. 2021. Theory and Reality: An
+  124  p6  paragraph  [p6-l38]  Introduction to the Philosophy of Science. The
+  125  p6  paragraph  [p6-l39..p6-l40 (2)]  University of Chicago Press. DOI: https://doi.org/10.\n7208/chicago/9780226771137.001.0001
+  126  p6  paragraph  [p6-l41]  Hempel C. 1966. Philosophy of Natural Science.
+  127  p6  paragraph  [p6-l42]  Prentice Hall.
+  128  p6  paragraph  [p6-l43..p6-l44 (2)]  Jacob F. 1988. The Statue Within: An Autobiography.\nBasic Books, Inc.
+  129  p6  paragraph  [p6-l45..p6-l46 (2)]  Judson HF. 2011. The Eighth Day of Creation: Makers\nof the Revolution in Biology. Cold Spring Harbor
+  130  p6  paragraph  [p6-l47]  Laboratory Press.
+  131  p6  paragraph  [p6-l48..p6-l50 (3)]  Kay LE. 2000. Who Wrote the Book of Life? A History\nof the Genetic Code. Stanford University Press. DOI:\nhttps://doi.org/10.1515/9781503617575
+  132  p6  paragraph  [p6-l51..p6-l53 (3)]  Kitcher P. 1989. Explanatory unification and the causal\nstructure of the world. In: Kitcher P (Ed). Scientific\nExplanation. University of Minnesota Press. p.
+  133  p6  paragraph  [p6-l54]  410–505.
+  134  p6  paragraph  [p6-l55..p6-l59 (5)]  Kitcher P. 2003. In Mendel’s Mirror: Philosophical\nReflections on Biology. Oxford University Press. DOI:\nhttps://doi.org/10.1093/oso/9780195151787.001.0001\nKuhn T. 1962. The Structure of Scientific Revolutions.\nUniversity of Chicago Press.
+  135  p6  paragraph  [p6-l60]  Liang T, Singh E, Parhi R, Cloninger A, Wang YX.
+  136  p6  paragraph  [p6-l61..p6-l66 (6)]  2026. The inductive bias of convolutional neural\nnetworks: locality and weight sharing reshape implicit\nregularization. arXiv. http://arxiv.org/abs/2603.04807\nLinder J, Srivastava D, Yuan H, Agarwal V, Kelley DR.\n2025. Predicting RNA-seq coverage from DNA\nsequence as a unifying model of gene regulation.
+  137  p6  paragraph  [p6-l67..p6-l68 (2)]  Nature Genetics 57:949–961. DOI: https://doi.org/10.\n1038/s41588-024-02053-6, PMID: 39779956
+  138  p6  paragraph  [p6-l69..p6-l70 (2)]  Mayr E. 1982. The Growth of Biological Thought:\nDiversity, Evolution, and Inheritance. Harvard
+  139  p6  paragraph  [p6-l71]  University Press.
+  140  p6  paragraph  [p6-l72..p6-l74 (3)]  Nagel E. 1961. The Structure of Science: Problems in\nthe Logic of Scientific Explanation. Harcourt, Brace &\nWorld, Inc.
+  141  p6  paragraph  [p6-l75..p6-l76 (2)]  Nguyen E, Poli M, Durrant MG, Kang B, Katrekar D,\nLi DB, Bartie LJ, Thomas AW, King SH, Brixi G,
+  142  p6  paragraph  [p6-l77]  Sullivan J, Ng MY, Lewis A, Lou A, Ermon S,
+  143  p6  paragraph  [p6-l78]  Baccus SA, Hernandez-Boussard T, Ré C, Hsu PD,
+  144  p6  paragraph  [p6-l79..p6-l80 (2)]  Hie BL. 2024. Sequence modeling and design from\nmolecular to genome scale with Evo. Science
+  145  p6  paragraph  [p6-l81..p6-l82 (2)]  386:eado9336. DOI: https://doi.org/10.1126/science.\nado9336, PMID: 39541441
+  146  p6  paragraph  [p6-l83..p6-l85 (3)]  Nurse P. 2021. Biology must generate ideas as well as\ndata. Nature 597:305. DOI: https://doi.org/10.1038/\nd41586-021-02480-z, PMID: 34522015
+  147  p6  paragraph  [p6-l86..p6-l87 (2)]  Pearl J. 1986. Fusion, propagation, and structuring in\nbelief networks. Artificial Intelligence 29:241–288.
+  148  p6  paragraph  [p6-l88..p6-l89 (2)]  DOI: https://doi.org/10.1016/0004-3702(86)90072-X\nPopper K. 1992. The Logic of Scientific Discovery.
+  149  p6  paragraph  [p6-l90]  Routledge.
+  150  p6  paragraph  [p6-l91..p6-l93 (3)]  Quake SR. 2024. The cellular dogma. Cell 187:6421–\n6423. DOI: https://doi.org/10.1016/j.cell.2024.10.029,\nPMID: 39547206
+  151  p6  paragraph  [p6-l94]  Schneider TD, Stormo GD, Gold L, Ehrenfeucht A.
+  152  p6  paragraph  [p6-l95..p6-l97 (3)]  1986. Information content of binding sites on\nnucleotide sequences. Journal of Molecular Biology\n188:415–431. DOI: https://doi.org/10.1016/0022-
+  153  p6  paragraph  [p6-l98]  2836(86)90165-8
+  154  p6  paragraph  [p6-l99..p6-l101 (3)]  Schneider TD. 2006. Claude Shannon: biologist. The\nfounder of information theory used biology to\nformulate the channel capacity. IEEE Engineering in
+  155  p6  paragraph  [p6-l102]  Medicine and Biology Magazine 25:30–33. DOI:
+  156  p6  paragraph  [p6-l103..p6-l104 (2)]  https://doi.org/10.1109/memb.2006.1578661, PMID:\n16485389
+  157  p6  paragraph  [p6-l105]  Schrödinger E. 1944. What Is Life? The Physical
+  158  p6  paragraph  [p6-l106..p6-l109 (4)]  Aspect of the Living Cell. Cambridge University Press.\nShannon CE. 1948. A mathematical theory of\ncommunication. Bell System Technical Journal\n27:379–423. DOI: https://doi.org/10.1002/j.1538-
+  159  p6  paragraph  [p6-l110]  7305.1948.tb01338.x
+  160  p6  paragraph  [p6-l111..p6-l113 (3)]  Shmueli G. 2010. To Explain or to Predict? Statistical\nScience 25:289–310. DOI: https://doi.org/10.1214/10-\nSTS330
+  161  p6  paragraph  [p6-l114..p6-l116 (3)]  Souza H, Mehta P. 2026. Parameter-free\nrepresentations outperform single-cell foundation\nmodels on downstream benchmarks. bioRxiv. DOI:
+  162  p6  paragraph  [p6-l117..p6-l118 (2)]  https://doi.org/10.64898/2026.02.11.705358, PMID:\n41727141
+  163  p6  paragraph  [p6-l119..p6-l120 (2)]  Svensson V, Khan U, Heydari H, Ubas AA, Thomas N,\nMerico D, Goodarzi H, Yu J, Alidoust N, Gandhi S.
+  164  p6  paragraph  [p6-l121..p6-l123 (3)]  2026. Back to basics: observed statistics are sufficient\nto predict drug responses. bioRxiv. DOI: https://doi.\norg/10.64898/2026.06.09.731197
+  165  p6  paragraph  [p6-l124..p6-l126 (3)]  Tang Y, Hoffmann A. 2022. Quantifying information of\nintracellular signaling: progress with machine learning.\nReports on Progress in Physics. Physical Society
+  166  p6  paragraph  [p6-l127..p6-l128 (2)]  85:086602. DOI: https://doi.org/10.1088/1361-6633/\nac7a4a, PMID: 35724636
+  167  p6  paragraph  [p6-l129]  Theodoris CV, Xiao L, Chopra A, Chaffin MD,
+  168  p6  paragraph  [p6-l130..p6-l133 (4)]  Al Sayed ZR, Hill MC, Mantineo H, Brydon EM, Zeng Z,\nLiu XS, Ellinor PT. 2023. Transfer learning enables\npredictions in network biology. Nature 618:616–624.\nDOI: https://doi.org/10.1038/s41586-023-06139-9,
+  169  p6  paragraph  [p6-l134]  PMID: 37258680
+  170  p6  paragraph  [p6-l135..p6-l137 (3)]  Uda S. 2020. Application of information theory in\nsystems biology. Biophysical Reviews 12:377–384.\nDOI: https://doi.org/10.1007/s12551-020-00665-w,
+  171  p6  paragraph  [p6-l138..p6-d6 (2)]  {p6-d6@14}  PMID: 32144740
+  172  p6  furniture/running-head  [p6-l2]  Fine, Creeggan et al. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987
+  173  p6  furniture/running-head  [p6-l3..p7-d5 (6)]  {p7-d1..p7-d5 (5)@6}  6 of 7
+  174  p7  paragraph  [p7-l4..p7-l1 (2)]  Philosophy of Biology | The power of theory in the life sciences\nFeature article
+  175  p7  paragraph  [p7-l5..p7-l6 (2)]  Vaswani A, Brain G, Shazeer N, Parmar N, Uszkoreit J,\nJones L, Gomez AN, Kaiser Ł, Polosukhin I. 2023.
+  176  p7  paragraph  [p7-l7..p7-l8 (2)]  Attention is all you need. arXiv. https://doi.org/10.\n48550/arXiv.1706.03762
+  177  p7  paragraph  [p7-l9]  Watson JL, Juergens D, Bennett NR, Trippe BL,
+  178  p7  paragraph  [p7-l10..p7-l11 (2)]  Yim J, Eisenach HE, Ahern W, Borst AJ, Ragotte RJ,\nMilles LF, Wicky BIM, Hanikel N, Pellock SJ,
+  179  p7  paragraph  [p7-l12]  Courbet A, Sheffler W, Wang J, Venkatesh P,
+  180  p7  paragraph  [p7-l13..p7-l16 (4)]  Sappington I, Torres SV, Lauko A, et al. 2023. De\nnovo design of protein structure and function with\nRFdiffusion. Nature 620:1089–1100. DOI: https://\ndoi.org/10.1038/s41586-023-06415-8, PMID:
+  181  p7  paragraph  [p7-l17]  37433327
+  182  p7  paragraph  [p7-l18..p7-l20 (3)]  Woodward J. 2003. Making Things Happen: A Theory\nof Causal Explanation. Oxford University Press. DOI:\nhttps://doi.org/10.1093/0195155270.001.0001
+  183  p7  paragraph  [p7-l21..p7-l23 (3)]  Yanai I, Lercher M. 2019. Night science. Genome\nBiology 20:179. DOI: https://doi.org/10.1186/\ns13059-019-1800-6, PMID: 31462323
+  184  p7  paragraph  [p7-l24]  Yanai I, Lercher M. 2020. A hypothesis is a liability.
+  185  p7  paragraph  [p7-l25]  Genome Biology 21:231. DOI: https://doi.org/10.
+  186  p7  paragraph  [p7-l26..p7-d6 (2)]  {p7-d6@39}  1186/s13059-020-02133-w, PMID: 32883349
+  187  p7  furniture/running-head  [p7-l2]  Fine, Creeggan et al. eLife 2026;15:e112987. DOI: https://doi.org/10.7554/eLife.112987
+  188  p7  furniture/running-head  [p7-l3]  7 of 7
+  sections
+    1  blocks 12-39  What is a theory?
+    1  blocks 39-42  Darwin, the theoretical biologist
+    1  blocks 42-51  Schrödinger and the information age of biology
+    1  blocks 51-64  Theory in the age of cell-resolved computational biology
+    1  blocks 64-75  Changes to the practice of biology
+    1  blocks 75-98  Acknowledgements
+    1  blocks 98-189  References
+  
+  '''
+# ---
 # name: test_golden_file[joss2021-waskom-seaborn]
   '''
   joss2021-waskom-seaborn.pdf  language en  blocks 64

@@ -31,8 +31,10 @@ ALLOWED_LICENCES = {
 MAX_FILE_BYTES = 1_000_000  # no file over 1 MB
 MAX_TOTAL_BYTES = 10_000_000  # whole corpus under 10 MB
 # 13, not 10, so the three label-check papers (#1600) could join `papers/` once the pipeline
-# read them (Colin, 6 Dec 2026: "Yes, raise to 13"; docs/decisions/2026-12-06-1944.md)
-MIN_PAPERS, MAX_PAPERS = 5, 13
+# read them (Colin, 6 Dec 2026: "Yes, raise to 13"; docs/decisions/2026-12-06-1944.md); 14
+# for a paper hyphenated by InDesign, not TeX, that measures ADR 0003's switch (Colin, 7 Dec
+# 2026, #1871)
+MIN_PAPERS, MAX_PAPERS = 5, 14
 
 REQUIRED_COLUMNS = ("File", "Title", "Authors", "Source", "Licence")
 
