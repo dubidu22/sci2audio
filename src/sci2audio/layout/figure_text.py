@@ -23,10 +23,11 @@ text, and the caption under them is still its own block, whatever that row ends 
 running text, it filled its column and went on in the next one (#1352). No caption's walk to
 its float takes those rows (`FigureText.running_items`).
 
-The rows lying on a figure at a column's top (its labels, set in any size) neither go on
-with a paragraph nor it with them: they may interrupt it, and are read as blocks of their
-own after the figure (#932). Gutter figures are judged first: a figure whose rows the
-gutter's rule judged is left as that rule has it.
+The rows lying on a figure at a column's top (its labels, set in any size), and the rows
+of a plot's own text around it (`geometry.plot_text`, as the graphics pass takes them,
+#1941), neither go on with a paragraph nor it with them: they may interrupt it, and are read
+as blocks of their own after the figure (#932). Gutter figures are judged first: a figure
+whose rows the gutter's rule judged is left as that rule has it.
 
 The value holds no state of the paragraph builder: what a contingent run is depends on the
 runs settled so far, which the builder passes in.
@@ -43,7 +44,7 @@ from typing import TypeGuard
 
 from sci2audio.core import Block, BlockKind, Box
 from sci2audio.layout.captions import opens_caption
-from sci2audio.layout.geometry import boxed, held_by_one, minor, same_row
+from sci2audio.layout.geometry import around, boxed, held_by_one, minor, plot_text, same_row
 from sci2audio.layout.rows import Row, RowRules, sentence_end
 
 
@@ -213,16 +214,23 @@ class FigureText:
         return found
 
 
-def figure_text(units: list[Unit], rules: RowRules) -> FigureText:
+def figure_text(
+    units: list[Unit], rules: RowRules, fonts: frozenset[str] | None = None
+) -> FigureText:
     """Which of the units' rows are a figure's text: two scans of the units, the gutter
-    figures' first (`_Finder`)."""
-    return _Finder(units, rules).found()
+    figures' first (`_Finder`). `fonts` are the fonts of the text away from every figure
+    (`graphics.text_fonts`), which a plot's own text is never set in (#1941); without them
+    no row is taken for a plot's own."""
+    return _Finder(units, rules, fonts).found()
 
 
 class _Finder:
-    def __init__(self, units: list[Unit], rules: RowRules) -> None:
+    def __init__(
+        self, units: list[Unit], rules: RowRules, fonts: frozenset[str] | None = None
+    ) -> None:
         self.units = units
         self.rules = rules
+        self.fonts = fonts
         self.settings = rules.settings
         self.labels: dict[int, tuple[Row, ...]] = {}
         self.between: set[int] = set()
@@ -412,7 +420,9 @@ class _Finder:
             box, column, end = unit.box, _column(first), k + 1
             while end < len(units) and _column(units[end]) == column:
                 row = units[end]
-                if not isinstance(row, Row) or not self._label(row, [box], 0.0):
+                if not isinstance(row, Row) or not (
+                    self._label(row, [box], 0.0) or self._plot_text(row, box)
+                ):
                     break
                 end += 1
             labels = [u for u in units[k + 1 : end] if isinstance(u, Row)]
@@ -423,6 +433,19 @@ class _Finder:
             if not held or not self._lines_of_text(labels):
                 found |= {id(row) for row in labels}
         return found
+
+    def _plot_text(self, row: Row, box: Box) -> bool:
+        """True if the row is the plot's own text around it, as the graphics pass takes it
+        (#1941): every piece set in fonts of its own (`geometry.plot_text`), the row lying
+        `around` the figure within `plot_margin`, `float_gap` of slack across. The tick
+        labels and axis title R sets left of a plot at a page's top lie beside it, not on
+        it."""
+        if self.fonts is None or not all(plot_text(p, self.fonts) for p in row.pieces):
+            return False
+        body = self.rules.body
+        return around(
+            box, row.box, self.settings.plot_margin * body, self.settings.float_gap * body
+        )
 
     def _lines_of_text(self, rows: list[Row]) -> bool:
         """True if the rows are set as lines of text, as on a shaded box: no row is a plot's

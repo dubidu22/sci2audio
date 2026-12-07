@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from test_layout import bar_chart, chart_labels, content, gutter_labels, gutter_page, line
 from test_layout_figure_blocks import ENDS, PAGES
+from test_layout_graphics import plot_pages
 
 from sci2audio.core import Content
 from sci2audio.layout import build_document
@@ -190,15 +191,50 @@ def load_script():
 def test_the_script_prints_the_report_for_a_document(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Qiu's page 9, since maass's page 3 has the two rules agree (#1941)."""
     script = load_script()
-    paper = PAPERS / "arxiv2017-maass-privacyscore.pdf"
+    paper = PAPERS / "arxiv2026-qiu-bilevel.pdf"
     monkeypatch.setattr(sys, "argv", ["label_check.py", str(paper)])
 
     assert script.main() == 1
 
     printed = capsys.readouterr().out
     assert "documents: 1\n" in printed
-    assert "arxiv2017-maass-privacyscore.pdf p. 3 'Besucher': column top: not a label" in printed
+    assert "arxiv2026-qiu-bilevel.pdf p. 9 'Training Loss': column top: not a label" in printed
+
+
+def test_the_column_top_rule_takes_a_figure_s_own_text_around_it(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#1941: maass's page 3 sets the text of its column-top figure in a font of its own, its
+    first rows beside the drawing, not on it, so the column-top rule took none of them where
+    the caption's figure holds them all. As a plot's own text (`geometry.plot_text`) the
+    column-top rule takes them too, and the two agree on every row."""
+    script = load_script()
+    paper = PAPERS / "arxiv2017-maass-privacyscore.pdf"
+    monkeypatch.setattr(sys, "argv", ["label_check.py", str(paper)])
+
+    assert script.main() == 0
+
+    printed = capsys.readouterr().out
+    assert "arxiv2017-maass-privacyscore.pdf p. 3: column top / captioned 0 of 11" in printed
+    assert "disagreements (0;" in printed
+
+
+def test_a_plot_at_a_page_top_has_its_own_text_taken_by_both_rules() -> None:
+    """#1941, regMMD's page 12: a plot opening its column, its tick labels and axis title in
+    a font of its own left of it. The column-top rule and the graphics rule both take every
+    row of it, and the document reads them in the figure's block."""
+    report = label_check(plot_pages())
+
+    assert report.disagreements == ()
+    own = [row for row in report.rows if row.page == 2 and not row.text.startswith("Running")]
+    assert len(own) == 5  # the y ticks (one in a row with the axis title), the x ticks, "x"
+    asked = [row for row in own if COLUMN_TOP in row.answers]
+    assert asked
+    for row in own:
+        assert set(row.answers.values()) == {LabelAnswer.LABEL}, row
+        assert row.read is Reading.FIGURE
 
 
 def test_the_script_reads_the_paper_kept_for_its_column_top_figures(

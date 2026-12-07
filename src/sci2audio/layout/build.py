@@ -30,7 +30,7 @@ from sci2audio.layout.furniture import (
     page_label,
 )
 from sci2audio.layout.geometry import body_size, boxed, holds, page_bars, text_area, union
-from sci2audio.layout.graphics import find_graphics, link_captions
+from sci2audio.layout.graphics import find_graphics, link_captions, text_fonts
 from sci2audio.layout.headings import find_headings
 from sci2audio.layout.inline_code import tag_inline_code
 from sci2audio.layout.language import choose_language
@@ -68,7 +68,8 @@ def build_document(content: Content, settings: LayoutSettings | None = None) -> 
     layout = _Layout(content, settings)
     units = [unit for page in content.pages for unit in layout.units(page)]
     rules = row_rules([unit for unit in units if isinstance(unit, Row)], settings, layout.body)
-    text = figure_text(units, rules)
+    fonts = text_fonts(content, layout.size, settings)  # no plot's own text is set in them
+    text = figure_text(units, rules, fonts)
     builder = Paragraphs(units, rules, text)
     blocks = builder.blocks()
     figure_labels = text.label_items(units, builder.settled)
@@ -82,7 +83,7 @@ def build_document(content: Content, settings: LayoutSettings | None = None) -> 
     captioned = find_captions(blocks, content, layout.body, columns, settings)
     running = text.running_items(units)
     blocks, links = find_graphics(
-        captioned, content, layout.size, settings, figure_labels, columns, running
+        captioned, content, layout.size, settings, figure_labels, columns, running, fonts
     )
     named = set(links.named.values())
     blocks = find_formulas(blocks, content, columns, named, layout.size, settings)
