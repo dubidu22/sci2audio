@@ -6,11 +6,10 @@ from __future__ import annotations
 
 import re
 
-import pytest
 from playwright.sync_api import Page, expect
-from test_flow import PDF
+from test_flow import PDF, open_paper
 
-from conftest import Live, settled, tab_key
+from conftest import Hold, Live, settled, tab_key
 
 MAX_TABS = 80
 
@@ -51,9 +50,6 @@ def press_on(page: Page, wanted: str, key: str = "Enter", **kwargs: bool) -> Non
     page.keyboard.press(key)
 
 
-@pytest.mark.quarantined(
-    issue=1147, reason="Tab leaves focus on the job's result", browser="firefox"
-)
 def test_the_main_flow_by_keyboard(signed_in: Page, live: Live) -> None:
     page = signed_in
     # Playwright catches the file chooser only once it has told the browser to, and it
@@ -132,6 +128,55 @@ def test_the_main_flow_by_keyboard(signed_in: Page, live: Live) -> None:
     press_on(page, "Delete the speech cache")
     expect(page.locator("#message")).to_be_focused()
     expect(page.locator("#message")).to_have_text("The speech cache is empty.")
+
+
+def test_the_end_of_the_audiobook_job_leaves_the_focus_where_the_person_moved_it(
+    signed_in: Page, live: Live
+) -> None:
+    """The page reloads when the job ends; it puts the focus on the result only while the
+    person has not moved it. One who went on to another control while the book was made
+    finds the focus there again, not taken back to the result (#1147)."""
+    page = signed_in
+    live.install_voice()
+    open_paper(page, live)
+    hold = Hold(after=0)
+    live.voice.fail_on = hold
+    try:
+        page.locator("#make").click()
+        page.wait_for_url(re.compile(r"/jobs/[0-9a-f]{16}-audio-\d+"))
+        assert hold.reached.wait(10)
+        tab_to(page, "speed")  # the person moves on while the book is made
+    finally:
+        hold.gate.set()
+    expect(page.locator("#result")).to_have_text("Your audiobook is ready")
+    page.wait_for_load_state("load")
+    page.wait_for_timeout(500)  # whatever the browser does once the page has loaded
+    expect(page.locator("#result")).not_to_be_focused()
+    expect(page.locator("#speed")).to_be_focused()
+    assert page.evaluate("() => location.hash") == ""
+
+
+def test_the_end_of_a_job_on_its_own_page_leaves_the_focus_where_the_person_moved_it(
+    signed_in: Page, live: Live
+) -> None:
+    """The same on the job page of the voice download (#1147)."""
+    page = signed_in
+    live.fetch.delay = 0.5  # the download runs until the person has moved
+    page.goto(live.url + "/voice")
+    page.get_by_role("checkbox", name=re.compile("I agree")).check()
+    page.get_by_role("button", name="Download the voice").click()
+    page.wait_for_url(re.compile(r"/jobs/voices-\d+"))
+    expect(page.locator("#job-bar")).to_be_visible()
+    tab_to(page, "nav-library")
+    live.fetch.delay = 0
+    expect(page.locator("#result")).to_have_text(
+        "The voice is installed. Nothing needs to be downloaded."
+    )
+    page.wait_for_load_state("load")
+    page.wait_for_timeout(500)
+    expect(page.locator("#result")).not_to_be_focused()
+    expect(page.locator("#nav-library")).to_be_focused()
+    assert page.evaluate("() => location.hash") == ""
 
 
 def test_tab_goes_round_every_page_without_a_trap(signed_in: Page, live: Live) -> None:
