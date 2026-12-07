@@ -14,13 +14,15 @@ says it is meant:
 The reading's first letter follows the printed one ("E.g." reads "For example", "fig. 2"
 "figure 2", "FIG. 3" "Figure 3"); a form glued to what follows gets a space ("eq.(1)" reads
 "equation (1)"). An entry marked `exact_case` is found only as printed and read as listed:
-German "S. 12" is "Seite 12" and "s." is "siehe" (#113). An entry with `before_year` is
-read so before a year, bracketed or not, after a name: "Müller u. a. (2019)" is "Müller und
-andere", any other "u. a." "unter anderem". In a language other than English a capital after
-an abbreviation is any upper-case letter ("Dr. Özdemir"). An abbreviation that can end a
-sentence and stands at the end of the block or before a capital letter keeps its full stop as
-printed, so the sentence still ends there (D-234). Furniture and placeholder blocks are claimed
-whole by other steps and skipped.
+German "S. 12" is "Seite 12" and "s." is "siehe" (#113). A form starting with a lone letter
+and its full stop is read only as a word of its own, never glued after another lone letter
+and full stop ("a.s." stays as printed; "n.s." is an entry of its own, #1343). An entry with
+`before_year` is read so before a year, bracketed or not, after a name: "Müller u. a.
+(2019)" is "Müller und andere", any other "u. a." "unter anderem". In a language other than
+English a capital after an abbreviation is any upper-case letter ("Dr. Özdemir"). An
+abbreviation that can end a sentence and stands at the end of the block or before a capital
+letter keeps its full stop as printed, so the sentence still ends there (D-234). Furniture and
+placeholder blocks are claimed whole by other steps and skipped.
 
 An abbreviation right before a link or a citation that its step removes is judged before
 what follows the removal, as a second run reads it: "Kap. https://x.org/a (ebd.)" is
@@ -118,6 +120,8 @@ class AbbreviationStep(TextStep):
     ) -> Iterator[Edit]:
         for match in pattern.finditer(text):
             printed = match.group()
+            if _in_dotted_chain(text, match.start(), printed):
+                continue
             entry = next(
                 (
                     entry
@@ -380,6 +384,21 @@ def _case_fits(printed: str, entry: Abbreviation) -> bool:
     return any(
         flat == form or flat[1:] == form[1:] or (flat == form.upper() and form.count(".") == 1)
         for form in entry.printed
+    )
+
+
+def _in_dotted_chain(text: str, start: int, printed: str) -> bool:
+    """True for a form that starts with a lone letter and its full stop, glued after another
+    lone letter and full stop: "s." in "a.s." or "u." in "a.u." belongs to a chain of
+    initials, which says nothing of "siehe" or "und", so it stays as printed (#1343). A longer
+    word before keeps its form apart ("Fig.FIG. 3" is two, each read)."""
+    if len(printed) < 2 or not printed[0].isalpha() or printed[1] != ".":
+        return False
+    return (
+        start >= 2
+        and text[start - 1] == "."
+        and text[start - 2].isalpha()
+        and (start == 2 or not text[start - 3].isalnum())
     )
 
 

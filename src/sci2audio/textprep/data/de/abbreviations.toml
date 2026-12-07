@@ -132,6 +132,14 @@ printed = ["vgl."]
 reads = "vergleiche"
 before = "anything"
 
+# "n.s." in a statistics table: not significant; lower case only, so "n. S. 12" stays (#1343)
+[[abbreviation]]
+printed = ["n. s.", "n.s."]
+reads = "nicht signifikant"
+before = "anything"
+exact_case = true
+can_end_sentence = true
+
 [[abbreviation]]
 printed = ["s."]
 reads = "siehe"

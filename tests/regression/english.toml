@@ -8732,3 +8732,11 @@ expected = [
     "From reference 3 it follows.",
     "Noise grows here.",
 ]
+
+[[case]]
+id = "abbreviations-not-significant-left-as-printed"
+audit = 0
+issue = 1343
+goal = "English 'n.s.' stays as printed: only the German list reads it (#1343)."
+blocks = [{ kind = "paragraph", text = "The effect was n.s. in both groups." }]
+expected = ["The effect was n.s. in both groups."]
