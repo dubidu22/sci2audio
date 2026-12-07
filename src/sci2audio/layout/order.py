@@ -27,6 +27,7 @@ import bisect
 import itertools
 import math
 import re
+import statistics
 from dataclasses import dataclass
 
 from sci2audio.core import Box, Drawing, Picture, TextLine
@@ -210,25 +211,70 @@ def reading_order(
             if after:
                 reading.ordered.append(after)
             continue
-        cuts = gutters(band, width, size, settings)
-        if cuts and displayed(band, cuts, size, settings):
-            cuts = []
-        strips = caption_strips(band, cuts, size, settings)
-        band = across(band, strips or cuts, width, size, settings)
-        depth = settings.column_depth - 1
-        ordered, breadth = _read_band(band, strips or cuts, size, settings, reading.sides, depth)
-        reading.ordered += ordered
-        mine = counted(band)
-        if _text(mine) >= settings.column_text * total and _filled(mine, cuts, settings):
-            count = _text_columns(mine, cuts, width, size, settings)
-            reading.columns = max(reading.columns, count)
-            # what the cuts inside the page's columns add to their count; captions read in
-            # their strips are no columns of text (#1699)
-            added = 0 if strips else breadth - (len(cuts) + 1)
-            reading.nested = max(reading.nested, count + added)
+        for part in under_row(band, width, size, settings):
+            cuts = gutters(part, width, size, settings)
+            if cuts and displayed(part, cuts, size, settings):
+                cuts = []
+            strips = caption_strips(part, cuts, size, settings)
+            part = across(part, strips or cuts, width, size, settings)
+            depth = settings.column_depth - 1
+            ordered, breadth = _read_band(
+                part, strips or cuts, size, settings, reading.sides, depth
+            )
+            reading.ordered += ordered
+            mine = counted(part)
+            if _text(mine) >= settings.column_text * total and _filled(mine, cuts, settings):
+                count = _text_columns(mine, cuts, width, size, settings)
+                reading.columns = max(reading.columns, count)
+                # what the cuts inside the page's columns add to their count; captions read
+                # in their strips are no columns of text (#1699)
+                added = 0 if strips else breadth - (len(cuts) + 1)
+                reading.nested = max(reading.nested, count + added)
         if after:
             reading.ordered.append(after)
     return reading
+
+
+def under_row(
+    band: list[Element], width: float, size: float, settings: LayoutSettings
+) -> list[list[Element]]:
+    """The band, cut under each row of side-by-side columns that white crosses below (#1978):
+    the parts, top to bottom.
+
+    Authors set side by side, each over a few lines of affiliation, are a row of short
+    columns (NeurIPS style, Qiu p1); a heading centred under the row stands inside one of
+    them, and would be read as that column's last line, before the authors right of it. So
+    where white crosses the whole band, taller than `row_white` line pitches of the row above
+    it (and than an em: a paragraph's gap is less), and gutters part what stands above it
+    into columns none of which is running text (`_running_column`), what stands under it
+    is read as a band of its own. The pitch is the median step from one line to the next
+    inside those columns. The columns of a page's running text go on under white across
+    them: a paragraph gap shared at one height, or the white over the notes at the foot of
+    one column, which are read after that column's text."""
+    slack = settings.fill_slack * size
+    down = sorted(band, key=lambda e: e.box.y0)
+    bottom = -math.inf
+    for k, element in enumerate(down):
+        white = element.box.y0 - bottom
+        bottom = max(bottom, element.box.y1)
+        if k == 0 or white <= size:
+            continue
+        upper = {id(e) for e in down[:k]}
+        above = [e for e in band if id(e) in upper]
+        cuts = gutters(above, width, size, settings)
+        columns = _columns([e for e in above if e.line], cuts)
+        if not cuts or any(c and _running_column(c, slack, settings) for c in columns):
+            continue
+        steps = [
+            b.box.y0 - a.box.y0
+            for column in columns
+            for a, b in itertools.pairwise(sorted(column, key=lambda e: e.box.y0))
+            if not same_row(a.box, b.box, settings.row_overlap)
+        ]
+        if steps and white > settings.row_white * statistics.median(steps):
+            below = [e for e in band if id(e) not in upper]
+            return [above, *under_row(below, width, size, settings)]
+    return [band]
 
 
 def displayed(band: list[Element], cuts: Cuts, size: float, settings: LayoutSettings) -> bool:

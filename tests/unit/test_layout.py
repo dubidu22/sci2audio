@@ -635,6 +635,71 @@ def test_a_table_does_not_make_a_page_two_columns() -> None:
     assert columns_of(doc) == [2, 1]
 
 
+def author_row(gap: float) -> tuple[list[TextLine], TextLine, list[TextLine]]:
+    """A title, three authors centred side by side in a row of five lines each (as on
+    Qiu's first page, NeurIPS style), a short heading centred under the middle author
+    `gap` line pitches under the row's last line, then the abstract across (#1978)."""
+    title = line("A Title Across The Page", LEFT + 40, 60, RIGHT - 40, size=14)
+    widths = (60, 70, 120, 90, 80)
+    authors = [
+        line(f"author-{a}-{k}", centre - w / 2, 100 + 14 * k, centre + w / 2)
+        for a, centre in enumerate((140.0, MIDDLE, 456.0))
+        for k, w in enumerate(widths)
+    ]
+    heading = line("Abstract", MIDDLE - 22, 100 + 14 * (4 + gap), MIDDLE + 22)
+    abstract = column("abstract-", LEFT + 40, RIGHT - 40, 100 + 14 * (6 + gap), 6)
+    return [title, *authors], heading, abstract
+
+
+def test_a_heading_under_a_row_of_authors_is_read_after_the_whole_row() -> None:
+    """#1978: the white under the row crosses all three columns and is far wider than the
+    gap between its lines, so the heading under the middle author starts a band of its
+    own: it is not read as the middle column's last line, before the third author."""
+    above, heading, abstract = author_row(gap=3)
+    rows = sorted([*above, heading, *abstract], key=lambda li: li.box.y0 if li.box else 0)
+    assert names(read_lines(rows)) == [li.text for li in [*above, heading, *abstract]]
+
+
+def test_a_centred_affiliation_whose_longest_line_reaches_into_the_gutter_is_one_block() -> None:
+    """#1978: the middle author's e-mail, the longest of the row, reaches into the white
+    beside it, so the gutter, which one line may cross, begins inside it: the e-mail starts
+    outside its column. It does not fill its column as a justified line does, and the
+    affiliation stays one centred block, as the two beside it are (Qiu p1)."""
+    title = line("A Title Across The Page", LEFT + 40, 60, RIGHT - 40, size=14)
+    shapes = {
+        140.0: (60, 70, 120, 90, 80),
+        MIDDLE: (84, 48, 94, 73, 160),
+        456.0: (30, 55, 120, 88, 78),
+    }
+    authors: list[TextLine] = []
+    for centre, widths in shapes.items():
+        for k, w in enumerate(widths):
+            box = Box(centre - w / 2, 100 + 14 * k, centre + w / 2, 110 + 14 * k)
+            run = TextRun(
+                f"line {k} at {centre:.0f}", "Times-Bold" if k == 0 else "Times", 10.0, bold=k == 0
+            )
+            authors.append(TextLine(f"l{next(_ids)}", (run,), box))
+    abstract = column("abstract-", LEFT + 40, RIGHT - 40, 240, 6)
+    doc = build_document(content([title, *authors, *abstract]))
+    blocks = [b.text for b in doc.blocks]
+    for first in range(0, 15, 5):
+        name, *affiliation = (li.text for li in authors[first : first + 5])
+        assert name in blocks
+        assert "\n".join(affiliation) in blocks
+
+
+def test_columns_sharing_a_paragraph_gap_are_still_read_column_by_column() -> None:
+    """#1978: on a two-column page, a paragraph gap that falls at the same height in both
+    columns is white across the band too, but no wider than a line or so: the columns go on
+    under it, read one after the other."""
+    left, right = two_columns("a", 100, 20)
+    lower_left, lower_right = two_columns("b", 100 + 14 * 21, 20)  # a pitch of white more
+    lines = interleaved(left, right) + interleaved(lower_left, lower_right)
+    assert names(read_lines(lines)) == [
+        li.text for li in [*left, *lower_left, *right, *lower_right]
+    ]
+
+
 def test_a_page_with_text_in_one_column_follows_the_document() -> None:
     left, right = two_columns("text", 100, 20)
     end = column("end-", LEFT, MIDDLE - GUTTER / 2, 100, 8)
