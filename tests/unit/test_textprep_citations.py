@@ -1537,7 +1537,9 @@ def test_a_run_after_a_rejected_head_gets_no_edit() -> None:
         ("Table [1]–[3] shows it.", "Table [1]–[3] shows it."),
         ("It is in CI [1]–[3].", "It is in confidence interval [1]–."),
         ("CIs [1.2]–[3.4] hold.", "confidence intervals [1.2]–[3.4] hold."),
-        ("It holds [1, 2]–[3] here.", "It holds– here."),
+        # a bracket of a list or a chain of brackets is part of the range too (#1280; its
+        # dash was left behind before)
+        ("It holds [1, 2]–[3] here.", "It holds here."),
     ],
 )
 def test_two_numeric_brackets_joined_by_a_dash(text: str, spoken: str) -> None:
@@ -2544,10 +2546,11 @@ _SEARCHED = [
         "It holds  (52779((Sims, 2019))4) here.",
         "It holds (52779((Sims, 2019))4) here.",
     ),
-    # _item_end 42
-    ("en", "", "It holds [1]–[3]2 here.", "It holds–[3]2 here."),
-    # _item_end 44
-    ("en", "", "It holds [1]–[3]4 here.", "It holds–[3]4 here."),
+    # _item_end 42 (a range glued to a number stays as printed whole, #1280; its first
+    # bracket was removed before, the dash left behind)
+    ("en", "", "It holds [1]–[3]2 here.", "It holds [1]–[3]2 here."),
+    # _item_end 44 (as 42)
+    ("en", "", "It holds [1]–[3]4 here.", "It holds [1]–[3]4 here."),
     # _starts_sentence 17
     ("en", "", "It holds .) (Shaw, 2019)( here.", "It holds .) ( here."),
     # _starts_sentence 18

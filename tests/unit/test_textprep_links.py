@@ -326,6 +326,9 @@ def test_a_block_or_footnote_with_nothing_but_links_reads_nothing() -> None:
     assert read("a@b.org, c@d.org") == ""
     assert read("5 https://github.com/huggingface/transformers", BlockKind.FOOTNOTE, "5") == ""
     assert read("∗x.d.arsiwalla@gmail.com", BlockKind.FOOTNOTE, "∗") == ""
+    # a label that goes with the link counts as a lead word (#2045, regMMD)
+    assert read("∗Corresponding author: pierre.alquier@essec.edu", BlockKind.FOOTNOTE, "∗") == ""
+    assert read("5 Contact: a@b.org, c@d.org", BlockKind.FOOTNOTE, "5") == ""
     document = make_document([(BlockKind.PARAGRAPH, "(https://x.org/a)")])
     (edit,) = STEP.find(document, EN)
     assert edit.span == Span(0, 0, 17)
@@ -338,6 +341,12 @@ def test_a_block_or_footnote_with_nothing_but_links_reads_nothing() -> None:
 def test_a_footnote_with_text_keeps_its_text() -> None:
     text = "4The corpus is publicly available at https://github.\ncom/citp/policy."
     assert read(text, BlockKind.FOOTNOTE, "4") == "4The corpus is publicly available."
+    # a label before a link does not empty a note that says more (#2045)
+    assert read("5 Code: https://x.org. We thank Bob.", BlockKind.FOOTNOTE, "5").endswith(
+        " We thank Bob."
+    )
+    said = read("∗Corresponding author: Jane Doe, j.doe@x.org", BlockKind.FOOTNOTE, "∗")
+    assert "Jane Doe" in said
 
 
 def test_two_repairs_in_one_block_never_overlap() -> None:

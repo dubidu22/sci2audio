@@ -7282,3 +7282,24 @@ expected = [
     "S.u. hier.",
     "Das ist s.u.a. hier.",
 ]
+
+[[case]]
+id = "de-citations-a-dash-range-of-brackets-that-hold-lists-or-a-chain"
+audit = 0
+issue = 1280
+language = "de"
+goal = "Ein Bindestrich-Bereich aus Quellenklammern mit Listen oder als Kette ist auch im Deutschen eine Quelle, ganz gelesen oder ganz entfernt, ohne übrig bleibenden Strich ('Quellen 1 und 2 bis 3', 'Quellen 1 bis 3 bis 5'); hängt an seiner letzten Klammer eine Zahl, bleibt er ganz wie gedruckt, und er geht ganz, wo der Einheitenschritt diese Zahl als Wort liest, wie '[1]1 K' (Entscheid vom 5. Dez. 2026, #1280, #1032)."
+blocks = [
+    { kind = "paragraph", text = "Wie in [1, 2]–[3] gezeigt." },
+    { kind = "paragraph", text = "Wie in [1]–[3]–[5] gezeigt." },
+    { kind = "paragraph", text = "Es gilt [1]–[3]–[5] hier." },
+    { kind = "paragraph", text = "Es gilt [1]–[3]2 hier." },
+    { kind = "paragraph", text = "Es misst [1]–[3]1 K hier." },
+]
+expected = [
+    "Wie in Quellen 1 und 2 bis 3 gezeigt.",
+    "Wie in Quellen 1 bis 3 bis 5 gezeigt.",
+    "Es gilt hier.",
+    "Es gilt [1]–[3]2 hier.",
+    "Es misst ein Kelvin hier.",
+]
