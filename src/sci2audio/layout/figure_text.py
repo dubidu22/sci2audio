@@ -17,7 +17,11 @@ its block all the same (#1017). A row of ticks just under it (pieces wide apart,
 `float_gap`) and the axis's name under them are its labels too, whether or not the
 paragraph would be set aside: no sentence's line looks so, and they are read into its block
 between the columns, the paragraph ending there, unless its last line ends in a word or
-range split over the break, which the figure then follows (#1044).
+range split over the break, which the figure then follows (#1044). Rows under it that are
+not its labels (a lone row just under it after a row that ends no sentence) stay running
+text, and the caption under them is still its own block, whatever that row ends in: read as
+running text, it filled its column and went on in the next one (#1352). No caption's walk to
+its float takes those rows (`FigureText.running_items`).
 
 The rows lying on a figure at a column's top (its labels, set in any size) neither go on
 with a paragraph nor it with them: they may interrupt it, and are read as blocks of their
@@ -111,6 +115,7 @@ class FigureText:
         between: Set[int],
         apart: Set[int],
         contingent: Mapping[int, Contingent],
+        running: Set[int] = frozenset(),
     ) -> None:
         self.gutter = frozenset(gutter)  # a gutter figure's text that is no label (a caption)
         # read into a figure's block, by the figure's id
@@ -119,6 +124,8 @@ class FigureText:
         self.apart = frozenset(apart)  # the labels of figures at a column's top
         # by the id of the run's first row
         self.contingent: Mapping[int, Contingent] = MappingProxyType(dict(contingent))
+        # running text between a gutter figure and its caption, which no caption takes
+        self.running = frozenset(running)
         self._folded = frozenset(id(row) for rows in labels.values() for row in rows)
         self._runs = {id(row): first for first, run in contingent.items() for row in run.rows}
         self._figures = {id(run.figure): first for first, run in contingent.items()}
@@ -180,6 +187,18 @@ class FigureText:
                 found |= {part.item: items for part in unit.block.parts}
         return found
 
+    def running_items(self, units: Iterable[Unit]) -> frozenset[str]:
+        """The items of the rows read as running text between a gutter figure and its
+        caption (`_Finder._caption_under`): the caption's walk to its float takes none of
+        them, since a FIGURE block is skipped and they may be a sentence's line (#1352,
+        #1353)."""
+        return frozenset(
+            piece.id
+            for unit in units
+            if isinstance(unit, Row) and id(unit) in self.running
+            for piece in unit.pieces
+        )
+
     def between_paragraphs(self, figure: Held) -> bool:
         """True if the figure is read between two paragraphs, the one open where it is read
         ending at it: a gutter figure after a row that ends a sentence, as it would at its
@@ -208,11 +227,12 @@ class _Finder:
         self.labels: dict[int, tuple[Row, ...]] = {}
         self.between: set[int] = set()
         self.contingent: dict[int, Contingent] = {}
+        self.running: set[int] = set()
 
     def found(self) -> FigureText:
         gutter = self._gutter_figures()
         apart = self._column_tops(gutter)
-        return FigureText(gutter, self.labels, self.between, apart, self.contingent)
+        return FigureText(gutter, self.labels, self.between, apart, self.contingent, self.running)
 
     def _gutter_figures(self) -> set[int]:
         """The rows of figures read in a column of their own between two columns of text,
@@ -223,7 +243,9 @@ class _Finder:
         there, and they are the figure's labels and caption (`_figure_rows`): running text
         there is never taken out of its paragraph. After a row that ends a sentence the
         labels are read into the figure's block (`labels`, #932) and the caption rows are
-        returned; after a row that ends none all of them are a contingent run (#958)."""
+        returned; after a row that ends none all of them are a contingent run (#958). If
+        rows that are not its labels stand between the figure and its caption, the caption
+        rows are returned and the rows between stay running text (`_caption_under`, #1352)."""
         units = self.units
         found: set[int] = set()
         before: Unit | None = None  # the last unit read that is no figure
@@ -254,6 +276,10 @@ class _Finder:
             box = unit.box
             labels = self._figure_rows(before, above, run, box)
             if labels is None:
+                caption = [] if above else self._caption_under(run)
+                if caption:
+                    found |= {id(row) for row in caption}
+                    self.running |= {id(row) for row in run[: len(run) - len(caption)]}
                 continue
             if sentence_end(before):
                 folded = {id(row) for row in labels}
@@ -265,6 +291,23 @@ class _Finder:
                 under = box is not None and any(not self._label(r, [box], 0.0) for r in labels)
                 self.contingent[id(rows[0])] = Contingent(tuple(rows), unit, tuple(labels), under)
         return found
+
+    def _caption_under(self, run: list[Row]) -> list[Row]:
+        """The figure's caption under rows that are not its labels (`_figure_rows`): the rows
+        from the first in the run that opens a caption, if the rest go on with it in its
+        style (`RowRules.continues`), else none. The rows before it stay running text (a
+        lone row just under the figure after a row that ends no sentence, #1353; a row
+        further off than `float_gap`), but the caption is the figure's text whatever the row
+        before the figure ends in: read as running text, it fills its column and went on in
+        the next one, which was then read as a caption or skipped (#1352). Its rows are read
+        as a block of their own either way, so they are no contingent run."""
+        for k, row in enumerate(run):
+            if opens_caption(row.pieces[0]):
+                caption = run[k:]
+                rules = self.rules
+                fits = all(rules.continues(caption[:n], caption[n]) for n in range(1, len(caption)))
+                return caption if fits else []
+        return []
 
     def _above(self, k: int) -> list[Row]:
         """The rows read right before the figure `units[k]` in one column that stands over
