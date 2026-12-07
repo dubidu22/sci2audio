@@ -191,6 +191,13 @@ class CitationWords:
     auxiliaries: frozenset[str] = frozenset()
     dependent: frozenset[str] = frozenset()
     relatives: frozenset[str] = frozenset()
+    # words after which a lowercase "reference" or "references" right before a numeric
+    # citation is the reading's own noun, so it is said once ("See references [1] or [3]",
+    # #1282); not a join or a preposition of a fixed phrase, after which it is a word of the
+    # sentence and the citation an aside ("sense and reference [52]", "frame of reference
+    # [12]", "call by reference [3]", "used as reference [5]"). German capitalises every
+    # noun: its words are `ref_words`
+    noun_leads: frozenset[str] = frozenset()
 
 
 # a page: digits, or Roman numerals of the front matter ("S. XV", "pp. iv–vi", #455); no "d" or
@@ -255,6 +262,10 @@ WORDS: dict[str, CitationWords] = {
         verbs=frozenset((
             "extends", "generalises", "generalizes", "confirms", "contradicts", "refutes",
             "reproduces", "replicates", "revisits", "cites",
+        )),
+        noun_leads=frozenset((
+            "in", "see", "also", "cf.", "e.g.", "e.g.,", "i.e.", "i.e.,", "from", "to", "than",
+            "like", "unlike", "on", "via", "per", "into", "about", "against",
         )),
         joins=r"and|&",
         others=r"et\s+al\.",
@@ -2076,6 +2087,14 @@ class _Rules:
         before = text[window : min(edge, node.open)].rstrip()
         previous = before.split()[-1] if before.split() else ""
         at_ref_word = previous.lower() in self.words.refs or previous in self.words.ref_words
+        # a lowercase "references" the reading says itself: where a citation after it is read,
+        # the reading takes its place, so the noun is said once (#1282)
+        noun = not at_ref_word and previous in (self.wording.reference, self.wording.references)
+        if noun and self._noun_led(before[: len(before) - len(previous)].rstrip()):
+            at_ref_word = True
+        noun_start = node.open
+        if noun and edge == node.open:
+            noun_start = window + len(before) - len(previous)
         if glued_number and not at_ref_word:  # and so said as a word
             # read, it would glue to the word ("und Quelle 2ein Kelvin"): it goes even where
             # the sentence needs it, as the glued word starts what a second run reads (#1232)
@@ -2115,11 +2134,12 @@ class _Rules:
                 spoken = self._spoken(held)
                 # read, so needed in a run with an author-year citation: "[1] or [3] and
                 # (Smith, 2019)" keeps its pair (#111, #624)
-                self._run_item(node, edge, glued_number, node.open, end, True, spoken)
+                self._run_item(node, edge, glued_number, noun_start, end, True, spoken)
+                printed = _printed(text[noun_start:end])
                 reason = (
                     f'citations "{printed}" are part of the sentence: read as "{spoken}" (TP-04)'
                 )
-                return [(node.open, end, EditKind.REPLACE, spoken, reason)]
+                return [(noun_start, end, EditKind.REPLACE, spoken, reason)]
             pair = self._pair(text, node) if listed is None else None
             if pair is not None:
                 # a bracket of a run that "or" ends, which makes no list, reads as before
@@ -2131,11 +2151,11 @@ class _Rules:
                 both = (inside.strip(), other.strip())
                 paged = any(self._paged(part) is not None for part in both)
                 spoken = self._spoken(both if paged else f"{inside}, {other}")
-                printed = _printed(text[node.open : pair.close + 1])
+                printed = _printed(text[noun_start : pair.close + 1])
                 reason = (
                     f'citations "{printed}" are part of the sentence: read as "{spoken}" (TP-04)'
                 )
-                return [(node.open, pair.close + 1, EditKind.REPLACE, spoken, reason)]
+                return [(noun_start, pair.close + 1, EditKind.REPLACE, spoken, reason)]
             what = "citation key" if keys else "numeric citation"
             if listed is not None:
                 # an aside list goes whole, as one bracket "[1–3]" does (#414, D-791)
@@ -2974,6 +2994,14 @@ class _Rules:
         "in (Smith, 2019)", "extends (Lee, 2018)" (#1426)."""
         noun = self._previous_word(text, position) in self.words.nouns
         return noun or self._verb_object(_before(text, position))
+
+    def _noun_led(self, before: str) -> bool:
+        """True if `before`, the text before a lowercase "reference" that a numeric citation
+        follows, ends with a word that makes the citation needed and the noun its reading's
+        own: "See", "in" (`noun_leads`), or a citing verb ("extends reference [12]", #1282)."""
+        previous = before.split()[-1] if before.split() else ""
+        word = re.sub(r"\A\W*\d*", "", previous).lower()
+        return word in self.words.noun_leads or self._verb_object(before)
 
     def _verb_object(self, before: str) -> bool:
         """True if `before` ends with a citing verb whose object a citation right after it is

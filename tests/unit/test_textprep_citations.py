@@ -140,6 +140,25 @@ def test_numeric_edits_name_the_citation_as_printed() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("text", "printed", "spoken"),
+    [
+        ("See reference [1].", "reference [1]", "reference 1"),
+        ("See references [1] or [3].", "references [1] or [3]", "references 1 or 3"),
+        ("Two references [1] or [3] hold.", "references [1] or [3]", "references 1 or 3"),
+    ],
+)
+def test_a_lowercase_reference_word_is_replaced_with_its_citation(
+    text: str, printed: str, spoken: str
+) -> None:
+    # one edit from the noun to the bracket, naming both as printed (#1282, D-175)
+    (reading,) = edits(text)
+    assert reading.kind is EditKind.REPLACE
+    assert text[reading.span.start : reading.span.end] == printed
+    assert reading.replacement == spoken
+    assert reading.reason.split('"')[1] == printed
+
+
 def test_and_so_on_makes_an_aside() -> None:
     assert read("Time, and so on [42,67]. In all.") == "Time, and so on. In all."
     assert read("Sense and reference [52]. This.") == "Sense and reference. This."
