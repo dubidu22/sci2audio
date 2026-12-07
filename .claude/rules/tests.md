@@ -24,7 +24,7 @@ Testing strategy: D-58. One runner (pytest) for everything except the browser, w
 - Why 30 s: the slowest test outside the exceptions took 17.8 s in 6 runs of `main` (29 Nov 2026, 18 shard runs; the German voice tests' weights fixture), and one test's time swung up to 1.9 times from run to run, so 30 s leaves room for that swing (1.7 times 17.8 s).
 - Exceptions (a listed id holds each case of a parametrized test to its ceiling on its own):
   - `tests/unit/test_textprep_plugins.py::test_the_guard_changes_no_edit`: a property test over every built-in step, 100 Hypothesis examples under `ci`; 17 to 30 s, at most **60 s**.
-  - `tests/unit/test_textprep_conformance.py::test_the_steps_reading_notice_off_tables_and_figures_keep_the_contract_on_the_corpus`: reads every corpus paper once, never sampled (#1134); 15 to 28 s, at most **60 s**.
+  - `tests/unit/test_textprep_conformance.py::test_the_steps_reading_notice_off_tables_and_figures_keep_the_contract_on_the_corpus`: one case per corpus paper since #1945, each reading its paper once, never sampled (#1134); the slowest case 14.7 s on a Linux shard (qiu-bilevel, 7 Dec 2026), at most **60 s** per case.
 
 ## Quarantine
 
