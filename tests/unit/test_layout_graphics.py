@@ -991,6 +991,133 @@ def test_an_uncaptioned_chart_takes_the_labels_inside_it() -> None:
     assert "time" not in paragraphs
 
 
+def sans(text: str, x0: float, y0: float, x1: float, size: float = 11.0, y1: float = 0) -> TextLine:
+    """A line in Helvetica, as R sets a plot's text."""
+    found = line(text, x0, y0, x1, size=size, height=(y1 - y0) if y1 else 0)
+    return TextLine(found.id, (TextRun(text, "Helvetica", size),), found.box)
+
+
+def r_histogram() -> tuple[list, list[TextLine]]:
+    """A histogram as R draws it after `hist(x)`, with no caption (regMMD, #1941): its bars,
+    its axes with their ticks as lines apart from the bars, and its text in Helvetica, set
+    larger than the body text, all outside the bars' box: the title above, the tick labels
+    beside the ticks, the axes' titles further out."""
+    bars = [
+        Drawing(f"bar{k}", Box(150 + 50 * k, 300 + 15 * k, 200 + 50 * k, 380)) for k in range(5)
+    ]
+    y_axis = [Drawing("y-axis", Box(138, 310, 139.5, 380))]
+    y_axis += [
+        Drawing(f"y-tick{k}", Box(131, 310 + 35 * k, 139.5, 311.5 + 35 * k)) for k in range(3)
+    ]
+    x_axis = [Drawing("x-axis", Box(150, 383, 400, 384.5))]
+    x_axis += [
+        Drawing(f"x-tick{k}", Box(150 + 125 * k, 383, 151.5 + 125 * k, 391)) for k in range(3)
+    ]
+    text = [
+        sans("Histogram of x", 225, 268, 325, size=14),
+        sans("20", 112, 305, 124),
+        sans("10", 112, 340, 124),
+        sans("0", 116, 375, 124),
+        sans("Frequency", 84, 315, 96, y1=375),
+        sans("0", 146, 397, 154),
+        sans("2", 271, 397, 279),
+        sans("4", 396, 397, 404),
+        sans("x", 272, 428, 278),
+    ]
+    return [*bars, *y_axis, *x_axis], text
+
+
+def test_an_uncaptioned_plot_takes_its_title_ticks_and_axis_titles() -> None:
+    """#1941: a plot's own text, in a font no running text away from a figure uses, standing
+    beside the plot and its axes (its title above, its tick labels and axis titles to the left
+    and below) goes into its FIGURE block: the notice is read once and no label is read. The
+    paragraphs above and below are read as they were."""
+    graphics, text = r_histogram()
+    before, after = running(count=4), running(top=470, count=4)
+    doc = build([*before, *text, *graphics, *after])
+    (figure,) = of(doc, BlockKind.FIGURE)
+    assert {t.id for t in text} <= {p.item for p in figure.parts}
+    paragraphs = of(doc, BlockKind.PARAGRAPH)
+    assert [b.text for b in paragraphs] == [joined_text(before), joined_text(after)]
+    assert [b.kind for b in doc.blocks] == [
+        BlockKind.PARAGRAPH,
+        BlockKind.FIGURE,
+        BlockKind.PARAGRAPH,
+    ]
+
+
+def test_a_plot_takes_no_line_in_a_font_the_running_text_uses() -> None:
+    """The body text's font is no plot's own: a short line of running text right under the
+    plot, within reach of it and within its width, stays running text; and a plot set in the
+    font the document's headings use away from any figure keeps its text as running text, as
+    before #1941 (a heading may stand beside a figure)."""
+    graphics, text = r_histogram()
+    under = short(line("A short line under the plot.", 150, 412, 400))
+    doc = build([*running(count=4), *graphics, *[t for t in text if t.text != "x"], under])
+    assert under.id not in {p.item for b in of(doc, BlockKind.FIGURE) for p in b.parts}
+    assert any(b.text == under.text for b in of(doc, BlockKind.PARAGRAPH))
+
+    heading = sans("A heading in Helvetica", LEFT, 700, LEFT + 150, size=14)
+    doc = build([*running(count=4), *text, *graphics, heading])
+    read = {p.item for b in of(doc, BlockKind.FIGURE) for p in b.parts}
+    assert not read & {t.id for t in text}
+
+
+def plot_pages() -> Content:
+    """Page 1 of running text ending a sentence; page 2 the R histogram at its top without
+    its title, framed by the box R draws round `plot(...)`, as regMMD's page 12 has its
+    trajectory plot (#1941), the running text going on under it."""
+    graphics, text = r_histogram()
+    frame = Drawing("frame", Box(138, 220, 405, 384.5))
+    up = [shifted(item, -200) for item in [frame, *graphics, *text[1:]]]
+    pages = [running(top=100, count=40), [*up, *running(top=280, count=4)]]
+    return Content(
+        Source("test.pdf", SourceFormat.PDF),
+        tuple(
+            Page(
+                n,
+                tuple(i for i in items if isinstance(i, TextLine)),
+                (),
+                tuple(i for i in items if isinstance(i, Drawing)),
+                width=600,
+                height=800,
+            )
+            for n, items in enumerate(pages, start=1)
+        ),
+        Metadata(),
+    )
+
+
+def test_a_plot_at_a_page_top_takes_its_own_text() -> None:
+    """#1941, regMMD's page 12: a plot opening its column, its tick labels and axis title
+    left of it, not on it. The column-top rule leaves them out of the paragraph before the
+    page break as it does a figure's labels on it (#932), and the plot's block takes them."""
+    content = plot_pages()
+    doc = build_document(content)
+    (figure,) = of(doc, BlockKind.FIGURE)
+    plot_text = {li.id for li in content.pages[1].lines if li.runs[0].font == "Helvetica"}
+    assert len(plot_text) == 8
+    assert plot_text <= {p.item for p in figure.parts}
+    assert [b.kind for b in doc.blocks] == [
+        BlockKind.PARAGRAPH,
+        BlockKind.FIGURE,
+        BlockKind.PARAGRAPH,
+    ]
+
+
+def test_a_title_on_a_banner_s_background_stays_text() -> None:
+    """regMMD's page 1: the title in a font of its own beside the journal's logo, both on a
+    banner drawn as one background. A graphic that holds every line of the figure's own
+    text is a background, and that text is read (D-840), as the #55 rule has it."""
+    banner = Drawing("banner", Box(0, 0, 600, 200))
+    logo = [Drawing(f"logo{k}", Box(30 + 20 * k, 40, 45 + 20 * k, 100)) for k in range(3)]
+    title = [sans(f"Title line {k}", 130, 30 + 28 * k, 540, size=24) for k in range(3)]
+    doc = build([banner, *logo, *title, *running(top=240, count=10)])
+    read = {p.item for b in of(doc, BlockKind.FIGURE) for p in b.parts}
+    assert not read & {li.id for li in title}
+    assert next(b.text for b in of(doc, BlockKind.PARAGRAPH)) == joined_text(title)
+
+
 def test_text_on_a_background_stays_running_text() -> None:
     """A background box (one drawing) around a paragraph keeps the paragraph, whether its
     text is set at the body size or smaller (an aside): one drawing holding all the text is

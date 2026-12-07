@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from statistics import median
 
 from sci2audio.core import Box, Content, Drawing, Page, Picture, TextLine, TextRun
+from sci2audio.layout.code import monospace_line
 from sci2audio.layout.settings import LayoutSettings
 
 # an IEEE third-level heading as extraction cuts it off the front of its line (#826)
@@ -67,6 +68,44 @@ def minor(boxes: Sequence[Box], mark: float, width: float) -> bool:
     loose line or mark (D-90, D-92), not a figure."""
     box = union(list(boxes))
     return box.y1 - box.y0 <= mark or all(min(b.x1 - b.x0, b.y1 - b.y0) <= width for b in boxes)
+
+
+def plot_box(box: Box, drawn: Iterable[Box], reach: float, thin: float) -> Box:
+    """The box a plot's graphics span (`box`) with the lines among `drawn`, each at most
+    `thin` thick, that lie within `reach` of it: its axes and their ticks, which R draws
+    apart from its bars (#1941)."""
+    axes = [
+        b
+        for b in drawn
+        if min(b.x1 - b.x0, b.y1 - b.y0) <= thin
+        and b.x0 <= box.x1 + reach
+        and box.x0 - reach <= b.x1
+        and b.y0 <= box.y1 + reach
+        and box.y0 - reach <= b.y1
+    ]
+    return union([box, *axes])
+
+
+def around(box: Box, inner: Box, reach: float, slack: float) -> bool:
+    """True if `inner` lies wholly within `reach` above or below the box and within its
+    width, or left or right of it and within its height, `slack` across: where a plot sets
+    its title, its tick labels and its axes' titles (#1941)."""
+    up_down = Box(box.x0 - slack, box.y0 - reach, box.x1 + slack, box.y1 + reach)
+    sideways = Box(box.x0 - reach, box.y0 - slack, box.x1 + reach, box.y1 + slack)
+    return holds(up_down, inner) or holds(sideways, inner)
+
+
+def fonts_of(line: TextLine) -> set[str]:
+    """The fonts of the line's runs that show text."""
+    return {run.font for run in line.runs if run.text.strip()}
+
+
+def plot_text(line: TextLine, fonts: frozenset[str]) -> bool:
+    """True if the line shows text set wholly in fonts outside `fonts`, the fonts of the
+    text away from every figure (`graphics.text_fonts`), and in no typewriter font (code,
+    #280): a plot's own text, as R sets it in Helvetica (#1941)."""
+    own = fonts_of(line)
+    return bool(own) and own.isdisjoint(fonts) and not monospace_line(line)
 
 
 def same_row(a: Box, b: Box, overlap: float) -> bool:
