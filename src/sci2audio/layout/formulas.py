@@ -51,7 +51,13 @@ from statistics import median
 
 from sci2audio.core import Block, BlockKind, Box, Content, Page, Part, TextLine
 from sci2audio.layout.geometry import VerticalIndex, boxed, line_size, rows, same_row, union
-from sci2audio.layout.maths import math_letters, number_alone, number_at_end, prose
+from sci2audio.layout.maths import (
+    is_math_font,
+    math_letters,
+    number_alone,
+    number_at_end,
+    prose,
+)
 from sci2audio.layout.settings import LayoutSettings
 from sci2audio.layout.split import kept, read_rows
 
@@ -574,7 +580,7 @@ def _split(
 
 def _math_set(lines: list[TextLine], fonts: tuple[str, ...]) -> bool:
     """True if some run of the lines is set in a math font."""
-    return any(run.font.rsplit("+", 1)[-1].startswith(fonts) for line in lines for run in line.runs)
+    return any(is_math_font(run.font, fonts) for line in lines for run in line.runs)
 
 
 def _unnumbered(group: list[TextLine], column: _Column, state: _State) -> bool:

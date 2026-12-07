@@ -8,13 +8,16 @@ column's right edge.
 
 import itertools
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from test_layout import GUTTER, LEFT, MIDDLE, RIGHT, line, short
 from test_layout_graphics import build, listing, of, running
 
 from sci2audio.core import BlockKind, Box, Document, Drawing, Picture, TextLine, TextRun
+from sci2audio.layout import LayoutSettings
 from sci2audio.layout.build import columns_per_page
+from sci2audio.layout.maths import is_math_font, math_letters, prose
 
 _ids = itertools.count()
 
@@ -648,19 +651,21 @@ def set_in(runs: list[tuple[str, str, float]], x0: float, y0: float, x1: float, 
     return TextLine(f"r{next(_ids)}", found, Box(x0, y0, x1, y1))
 
 
-def sum_of(terms: list[tuple[str, str]]) -> list[tuple[str, str, float]]:
-    """The runs of a sum of terms, each a letter set in Libertinus Math with its index set
+def sum_of(
+    terms: list[tuple[str, str]], maths: str = LIBERTINUS_MATH
+) -> list[tuple[str, str, float]]:
+    """The runs of a sum of terms, each a letter set in the math font with its index set
     smaller ("β", "1") and the R name it weighs set in mono ("Temp"), the name squared where
-    it is given in brackets ("(Temp)"), the brackets and the power set in Libertinus Math."""
+    it is given in brackets ("(Temp)"), the brackets and the power set in the math font."""
     runs: list[tuple[str, str, float]] = []
     for name, index in terms:
         runs += [
-            (" + \N{GREEK SMALL LETTER BETA}", LIBERTINUS_MATH, 10),
-            (index, LIBERTINUS_MATH, 8),
+            (" + \N{GREEK SMALL LETTER BETA}", maths, 10),
+            (index, maths, 8),
         ]
         if name.startswith("("):
-            runs += [("(", LIBERTINUS_MATH, 10), (name.strip("()"), MONO, 9.2)]
-            runs += [(")", LIBERTINUS_MATH, 10), ("2", LIBERTINUS_MATH, 8)]
+            runs += [("(", maths, 10), (name.strip("()"), MONO, 9.2)]
+            runs += [(")", maths, 10), ("2", maths, 8)]
         else:
             runs += [(name, MONO, 9.2)]
     return runs
@@ -690,15 +695,38 @@ def test_a_display_broken_at_an_operator_is_one_formula() -> None:
     Libertinus Math but for "log" and the R names. Set closer to the text than TeX's usual
     skip (the figure above it widens the page's usual white), it is one FORMULA block
     (#1943)."""
+    broken_at_an_operator(LIBERTINUS_MATH)
+
+
+@pytest.mark.parametrize(
+    "maths",
+    [
+        "NewCMMath-Regular",
+        "XITSMath-Regular",
+        "FiraMath-Regular",
+        "TeXGyreTermesMath-Regular",
+        "Asana-Math",
+    ],
+)
+def test_a_display_set_in_another_unicode_math_font_is_one_formula(maths: str) -> None:
+    """The same display set in New Computer Modern Math (Typst's default), XITS, Fira, TeX
+    Gyre Termes or Asana Math: their names are not listed, but name a math font, so the
+    display is one FORMULA block, not read as prose (#2032)."""
+    broken_at_an_operator(maths)
+
+
+def broken_at_an_operator(maths: str) -> None:
+    """regMMD p16's display, its maths set in the font ``maths``: one FORMULA block between
+    the two paragraphs."""
     before, after = paragraph(100, 4), paragraph(195, 3)
     alpha = "\N{GREEK SMALL LETTER ALPHA}"
-    head = [("log", LIBERTINUS, 10), ("(", LIBERTINUS_MATH, 10), ("Ozone", MONO, 9.2)]
-    head += [(f") = {alpha}", LIBERTINUS_MATH, 10)]
+    head = [("log", LIBERTINUS, 10), ("(", maths, 10), ("Ozone", MONO, 9.2)]
+    head += [(f") = {alpha}", maths, 10)]
     terms = [("Temp", "1"), ("(Temp)", "2"), ("Wind", "3"), ("(Wind)", "4")]
-    first = set_in([*head, *sum_of(terms)], 172, 158, 445, 173)
-    rest = sum_of([("Solar.R", "5"), ("(Solar.R)", "6")])
-    rest[0] = ("+ \N{GREEK SMALL LETTER BETA}", LIBERTINUS_MATH, 10)
-    error = (" + \N{GREEK SMALL LETTER EPSILON}", LIBERTINUS_MATH, 10)
+    first = set_in([*head, *sum_of(terms, maths)], 172, 158, 445, 173)
+    rest = sum_of([("Solar.R", "5"), ("(Solar.R)", "6")], maths)
+    rest[0] = ("+ \N{GREEK SMALL LETTER BETA}", maths, 10)
+    error = (" + \N{GREEK SMALL LETTER EPSILON}", maths, 10)
     second = set_in([*rest, error], 244, 173.2, 393, 188)
     doc = build([*before, first, second, *after])
     found = of(doc, BlockKind.FORMULA)
@@ -741,6 +769,70 @@ def test_an_underbrace_hung_under_running_text_stays_in_its_paragraph() -> None:
     after = paragraph(224, 3)
     doc = build([*before, lead, product, brace, times, rest, *after])
     assert formulas(doc) == []
+
+
+# Which fonts set mathematics (#2032): the listed names, and a name rule so a font is not
+# missed only because nobody has listed it yet
+
+MATH_FONTS = LayoutSettings().math_fonts
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "NewCMMath-Regular",
+        "NewCMMath-Book",
+        "NewCMMath-Bold",
+        "XITSMath-Regular",
+        "XITSMath-Bold",
+        "FiraMath-Regular",
+        "TeXGyreTermesMath-Regular",
+        "TeXGyrePagellaMath-Regular",
+        "TeXGyreBonumMath-Regular",
+        "TeXGyreScholaMath-Regular",
+        "DejaVuMath-Regular",
+        "DejaVuMathTeXGyre-Regular",
+        "KpMath-Regular",
+        "Asana-Math",
+        "Garamond-Math",
+        "Cambria-Math",
+        "LibertinusMath-Regular",
+        "CMMI10",
+        "MathJax_Math-Italic",
+    ],
+)
+@pytest.mark.parametrize("prefix", ["", "ABCDEF+"])
+def test_a_font_named_for_mathematics_is_a_math_font(name: str, prefix: str) -> None:
+    assert is_math_font(prefix + name, MATH_FONTS)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Mathematica-Bold",
+        "NewCM10-Regular",
+        "LMRoman10-Regular",
+        "MathJax_Main-Regular",
+        "Mathilde-Regular",
+        "LibertinusSerif-Regular",
+    ],
+)
+@pytest.mark.parametrize("prefix", ["", "ABCDEF+"])
+def test_a_text_font_is_no_math_font(name: str, prefix: str) -> None:
+    assert not is_math_font(prefix + name, MATH_FONTS)
+
+
+def test_a_letter_in_new_computer_modern_math_inside_a_sentence_keeps_it_prose() -> None:
+    """A sentence with one variable set in NewCMMath-Italic: its words keep it prose, and
+    the variable counts as a letter set in a math font (#2032)."""
+    runs = (
+        TextRun("the value of ", "NewCM10-Regular", 10),
+        TextRun("x", "ABCDEF+NewCMMath-Italic", 10),
+        TextRun(" grows", "NewCM10-Regular", 10),
+    )
+    sentence = TextLine("s", runs, Box(LEFT, 100, RIGHT, 110))
+    assert prose([sentence], MATH_FONTS)
+    assert math_letters([sentence], MATH_FONTS) == 1 / len("thevalueofxgrows")
 
 
 # Properties

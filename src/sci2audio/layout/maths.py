@@ -14,6 +14,7 @@ _ALONE = re.compile(rf"\s*\((?P<number>{_NUMBER})\)\s*")
 _AT_END = re.compile(rf".*\S\s+\((?P<number>{_NUMBER})\)\s*")
 _TAG = re.compile(rf"\\tag\*?\{{\s*(?P<number>{_NUMBER})\s*\}}")  # TeX: \tag{3}
 _WORD = re.compile(r"[^\W\d_]{2,}")  # two or more letters together
+_FAMILY = re.compile(r"[-,]")  # ends a font's family: "XITSMath-Bold", "Cambria,Bold"
 
 
 def number_alone(line: TextLine) -> str | None:
@@ -34,17 +35,27 @@ def number_tagged(line: TextLine) -> str | None:
     return found[-1]["number"] if found else None
 
 
+def is_math_font(name: str, fonts: tuple[str, ...]) -> bool:
+    """True if the font sets mathematics, its subset prefix ("ABCDEF+") left out: its name
+    starts with one of ``fonts``, its family ends in "Math" ("NewCMMath-Regular",
+    "TeXGyreTermesMath-Bold") or its style is "Math" itself ("Asana-Math"). The rule finds
+    the unicode-math fonts nobody has listed yet (#2032); "Mathematica-Bold" is no match."""
+    name = name.rsplit("+", 1)[-1]
+    family, *style = _FAMILY.split(name, maxsplit=1)
+    return name.startswith(fonts) or family.endswith("Math") or style == ["Math"]
+
+
 def math_letters(lines: list[TextLine], fonts: tuple[str, ...]) -> float:
     """The share of the lines' letters set in a math font or that are math symbols."""
     total = maths = 0
     for line in lines:
         for run in line.runs:
-            font = run.font.rsplit("+", 1)[-1]
+            font = is_math_font(run.font, fonts)
             for ch in run.text:
                 if ch.isspace():
                     continue
                 total += 1
-                maths += font.startswith(fonts) or unicodedata.category(ch) == "Sm"
+                maths += font or unicodedata.category(ch) == "Sm"
     return maths / total if total else 0.0
 
 
@@ -53,7 +64,7 @@ def prose(lines: list[TextLine], fonts: tuple[str, ...]) -> bool:
     text, or an operator's name set in roman ("min"). A display's variables are single
     letters, its digits and brackets may be set in the text's roman (#1954)."""
     return any(
-        not run.font.rsplit("+", 1)[-1].startswith(fonts) and _WORD.search(run.text)
+        not is_math_font(run.font, fonts) and _WORD.search(run.text)
         for line in lines
         for run in line.runs
     )
