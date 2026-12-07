@@ -38,7 +38,9 @@ quotes the printed text.
 - E1 (D-812): in a document that cites two editions, a page reference "(153/150)" read
   "(page 153, or 150)": the citation step's shape (`citations.edition_readings`), read here
   so that it is read where the citations are; with citations removed, its removal wins. It
-  is judged without the links the links step removes, as a second run sees it.
+  is judged without the links the links step removes, as a second run sees it. So are the
+  pages of a citation of two editions ("(1988/2019, page 153, or 150)") and, in German, a
+  page pair after a page word ("Seite 153 beziehungsweise 150", #1414).
 
 Units, %, ≈, ×, ° and µ are the units step's (#68, D-178).
 """
