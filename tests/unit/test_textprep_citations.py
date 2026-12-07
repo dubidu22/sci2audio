@@ -544,7 +544,7 @@ def test_a_nest_that_keeps_inner_names_reads_the_same_on_a_second_run(
 
 _LEAVES = st.sampled_from(
     ["(Smith, 2019)", "(Smith, 2019; Lee, 2020)", "[3]", "(Smith, 2019)[p. 4]", "(2019)",
-     "[MH17]"]
+     "[MH17]", "(Smith, 2019; 2021)"]
 )  # fmt: skip
 _NESTS = st.recursive(
     _LEAVES,
@@ -1764,6 +1764,47 @@ def test_page_references_take_linear_time() -> None:
 )
 def test_years_joined_by_a_semicolon_after_a_name_go(printed: str, said: str) -> None:
     assert read(printed) == said
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        # a part of years only after a citation part cites the same authors again (#2046)
+        ("en", "It holds (Smith, 2019; 2021) here.", "It holds here."),
+        ("en", "It holds (Smith, 2019; 2021, p. 4) here.", "It holds here."),
+        ("en", "It holds (Smith, 2019; 2021a, b) here.", "It holds here."),
+        ("en", "It holds (Smith, 2019; in press) here.", "It holds here."),
+        ("en", "It holds (Smith et al., 2019; 2021) here.", "It holds here."),
+        ("en", "It holds (see Smith, 2019; 2021) here.", "It holds here."),
+        ("en", "It holds (Smith, 2019; Jones, 2020; 2021) here.", "It holds here."),
+        ("en", "It holds (Smith, 2019; 2021; Jones, 2020) here.", "It holds here."),
+        ("en", "It holds (Smith, 2019; 2021; 2023) here.", "It holds here."),
+        ("en", "(Smith, 2019; 2021) shows it.", "Smith shows it."),
+        ("en", "(Smith, 2019; Jones, 2020; 2021) show it.", "Smith and Jones show it."),
+        ("en", "It holds (n=12; Smith, 2019; 2021) here.", "It holds (n equals 12) here."),
+        # ... and so in a nest, as its "," form reads
+        ("en", "((Smith, 2019; 2021)) is cited.", "Smith is cited."),
+        ("en", "((Smith, 2019; 2021); Lee, 2020) is cited.", "Smith and Lee is cited."),
+        ("en", "(see (Smith, 2019; 2021); Lee, 2020) is cited.", "Smith and Lee is cited."),
+        ("en", "It holds [Smith 2019; 2021] here.", "It holds here."),  # as "[Smith 2019, 2021]"
+        ("de", "Es gilt (Müller 2019; 2021) hier.", "Es gilt hier."),
+        ("de", "Es gilt (Müller, 2019; 2021, S. 4) hier.", "Es gilt hier."),
+        ("de", "(Müller 2019; 2021) zeigt es.", "Müller zeigt es."),
+        # unchanged: no name, a year after no citation part, a part that is no citation
+        ("en", "It holds (2019; 2021) here.", "It holds (2019; 2021) here."),
+        ("en", "It holds (RNNGs; 2021) here.", "It holds (RNNGs; 2021) here."),
+        ("en", "It holds (Smith, 2019; n=12) here.", "It holds (n equals 12) here."),
+        ("en", "It holds (Smith, 2019; 2020/2021) here.", "It holds (2020/2021) here."),  # a term
+        ("en", "It holds (Smith, 2019; 527794; 2021) here.", "It holds (2021) here."),
+        ("de", "Es gilt (2019; 2021) hier.", "Es gilt (2019; 2021) hier."),
+    ],
+)
+def test_years_after_a_citation_part_cite_the_same_authors_and_read_the_same_on_a_second_run(
+    language: str, printed: str, said: str
+) -> None:
+    once = read_all(printed, language)
+    assert once == said
+    assert read_all(once, language) == once
 
 
 # ---- superscript citations (#100) ---------------------------------------------------------
