@@ -55,11 +55,10 @@ MIN_START = 8  # letters a sentence's start must have at a line's end to be foun
 # Pages whose column count is not yet the truth's: the count layout gives today, and the
 # Issue that brings it to the truth. The labels of the PrivacyScore diagram, in three
 # columns above its caption, are no longer counted since #238 (D-508). Qiu's page 5, with
-# Algorithm 1 ruled at the right and the text wrapping on its left, and its page 25 of
-# displays count two (#1699).
+# Algorithm 1 ruled at the right and the text wrapping on its left, counts two (#1699); its
+# page 25 of displays counts one since #1954.
 NOT_YET_COLUMNS: dict[tuple[str, int], tuple[int, int]] = {
     ("arxiv2026-qiu-bilevel", 5): (2, 1955),
-    ("arxiv2026-qiu-bilevel", 25): (2, 1955),
 }
 # Truth headings not yet found, each with the Issue that brings it there. Empty since #1763:
 # the IEEE sample's headings, set at body size in small capitals and italics, are found by
@@ -87,19 +86,11 @@ NOT_YET_FURNITURE: dict[tuple[str, int, str], int] = {
 }
 # Pages whose FIGURE or unnumbered FORMULA blocks are not yet the truth's: the count layout
 # gives today, and the Issue that brings it to the truth (#1698). regMMD's page-1 banner
-# with the journal's logo is a figure today; three of its displays are paragraphs. Qiu's
-# proof displays (#1699) are read as paragraphs, or one display as several pieces: fewer
-# FORMULA blocks than displays on pages 8, 17, 18 and 26, more on 21 and 25.
+# with the journal's logo is a figure today; three of its displays are paragraphs.
 NOT_YET_FIGURES: dict[tuple[str, int], tuple[int, int]] = {
     ("computo2025-alquier-regmmd", 1): (1, 1962),
 }
 NOT_YET_FORMULAS: dict[tuple[str, int], tuple[int, int]] = {
-    ("arxiv2026-qiu-bilevel", 8): (0, 1954),
-    ("arxiv2026-qiu-bilevel", 17): (2, 1954),
-    ("arxiv2026-qiu-bilevel", 18): (8, 1954),
-    ("arxiv2026-qiu-bilevel", 21): (9, 1954),
-    ("arxiv2026-qiu-bilevel", 25): (7, 1954),
-    ("arxiv2026-qiu-bilevel", 26): (4, 1954),
     ("computo2025-alquier-regmmd", 3): (1, 1943),
     ("computo2025-alquier-regmmd", 4): (2, 1943),
     ("computo2025-alquier-regmmd", 16): (0, 1943),
