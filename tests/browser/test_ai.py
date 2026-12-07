@@ -22,6 +22,7 @@ from sci2audio.app import JobSettings, load_settings, save_settings
 from sci2audio.app.claude import claude_source
 from sci2audio.app.cost import CHEAPER_MODEL, DEFAULT_MODEL, PRICES_DATE
 from sci2audio.web.i18n import COOKIE
+from sci2audio.web.jobs import JobKind
 
 SWITCH = "Let a Claude model decide unsure spots"
 # two chapters, one unsure spot each: a bracket that may cite a source or give a date
@@ -310,7 +311,12 @@ def test_the_job_card_tells_what_the_chooser_decided_and_spent_without_a_reload(
         expect(line).to_have_text(words["decided"])
         expect(line).to_be_visible()
         assert page.evaluate("() => window.sameLoad === true")
-        # a screen reader is told the line with the progress, once per phase at most (D-253)
+        # a screen reader is told the line with the progress, once per phase at most (D-253);
+        # the figures can come while the chooser's phase still runs, so they are said with
+        # the next phase, which may reach the page after the line does (#2006)
+        page.wait_for_function(
+            "decided => window.said.some(text => text.includes(decided))", arg=words["decided"]
+        )
         said = [text for text in page.evaluate("() => window.said") if words["decided"] in text]
         assert said
         heads = [text.split(", ")[0] for text in said]
@@ -327,6 +333,74 @@ def test_the_job_card_tells_what_the_chooser_decided_and_spent_without_a_reload(
     finally:
         answer.set()
         hold.gate.set()
+
+
+def figures(decided: int, tokens: tuple[int, int], cost: float) -> dict[str, Any]:
+    """An audio job's `ai` progress value as the job writes it: two spots, both asked."""
+    usage = {"input": tokens[0], "output": tokens[1], "cache_read": 0, "cache_write": 0}
+    return {"spots": 2, "to_ask": 2, "decided": decided, "usage": usage, "cost": cost, "limit": 0.1}
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_decided_figures_and_the_first_chapter_ready_are_said_together(
+    signed_in: Page, live: Live, language: str
+) -> None:
+    """One stream event that ends the chooser's phase and makes the first chapter playable
+    writes the status region once, with both (#2006): the chapter's sentence used to replace
+    the progress at once, so the decided figures were never said (D-253)."""
+    page = signed_in
+    words = CARD[language]
+    head, ready = {
+        "en": ("Speaking chapter 2 of 2, ", "Chapter 1 is ready."),
+        "de": ("Kapitel 2 von 2 wird gesprochen, ", "Kapitel 1 ist bereit."),
+    }[language]
+    document = open_book(page, live)
+    shown = threading.Event()
+    gate = threading.Event()
+
+    def work(job: Any) -> list[object]:
+        job.report({"phase": "choosing", "chapters": 2, "ai": figures(0, (0, 0), 0.0)})
+        shown.wait(30)
+        job.report(
+            {
+                "phase": "speaking",
+                "chapters": 2,
+                "chapter": 1,
+                "chapter_number": 2,
+                "chapter_chunks_done": 0,
+                "chapter_chunks_total": 2,
+                "chunks_done": 2,
+                "chunks_total": 4,
+                "playable": [0],
+                "ai": figures(2, (100, 20), 0.001),
+            }
+        )
+        gate.wait(60)
+        return []
+
+    page.context.add_cookies([{"name": COOKIE, "value": language, "url": live.url}])
+    job = live.state.board.start(JobKind.AUDIO, document, {}, work, cancellable=False)
+    try:
+        page.goto(f"{live.url}/jobs/{job.id}")
+        expect(page.locator("#job-ai")).to_have_text(words["asking"])
+        page.locator("#job-status").evaluate(
+            """region => {
+                window.said = [];
+                new MutationObserver(() => window.said.push(region.textContent))
+                    .observe(region, {childList: true, characterData: true, subtree: true});
+            }"""
+        )
+        shown.set()
+        expect(page.locator("#job-ai")).to_have_text(words["decided"])
+        expect(page.locator("#start-listening-box")).to_be_visible()
+        said = page.evaluate("() => window.said")
+        assert len(said) == 1, said  # one event, one announcement
+        assert said[0].startswith(head), said
+        assert said[0].endswith(f"{words['decided']}. {ready}"), said
+    finally:
+        shown.set()
+        gate.set()
+        job.join(10)
 
 
 def test_prepare_lists_what_was_decided_and_listen_shows_it_as_read(
