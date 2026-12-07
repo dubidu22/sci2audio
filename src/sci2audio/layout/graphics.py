@@ -479,7 +479,8 @@ def _banner(group: list[_Item], items: list[_Item], page: Page, state: _State) -
     (a journal's logo in paths) taking no text a figure would take (`_labels`). A logo is no
     figure (the truth README); text on the background alone stays text (D-840), and a plot
     drawn on such a band, which takes its own text (#1941), stays a figure. A background
-    behind a whole page, as a slide has, is no banner."""
+    behind a whole page, as a slide has, is no banner, and a bare band, with nothing drawn on
+    it, is read as before."""
     if page.width is None or page.height is None:
         return False
     slack = state.settings.line_width * state.body
@@ -491,9 +492,9 @@ def _banner(group: list[_Item], items: list[_Item], page: Page, state: _State) -
         and i.box.y1 - i.box.y0 < page.height / 2
     ]
     drawn = [i for i in group if i not in wide]
-    if not wide or not all(any(holds(w.box, i.box) for w in wide) for i in drawn):
+    if not wide or not drawn or not all(any(holds(w.box, i.box) for w in wide) for i in drawn):
         return False
-    return not drawn or not _labels(drawn, items, state)
+    return not _labels(drawn, items, state)
 
 
 def _labels(group: list[_Item], items: list[_Item], state: _State) -> list[_Item]:
