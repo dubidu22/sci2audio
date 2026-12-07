@@ -12,7 +12,7 @@ import os
 import re
 import sys
 import threading
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterator
 from pathlib import Path
 
 import pytest
@@ -252,6 +252,32 @@ def _no_real_keychain(monkeypatch: pytest.MonkeyPatch) -> None:
         pytest.fail(f"a test reached the system keychain ({module}.{name}): use MemoryKeys")
 
     monkeypatch.setattr(keystore, "_load", refused)
+
+
+# --- the text steps' caches under mutmut (#1164) ------------------------------------------
+# mutmut runs the tests once on the unmutated code, then forks a worker per mutant: a cache
+# that run filled (a block's readings, a step's compiled patterns) would answer for every
+# mutant, which then survives. Under mutmut each test starts with every cache of the text
+# steps empty; walking the loaded modules finds a new cache without a list to keep. The fast
+# suite keeps its caches, and pays nothing.
+
+
+def _textprep_caches() -> Iterator[Callable[[], object]]:
+    for name, module in list(sys.modules.items()):
+        if name != "sci2audio.textprep" and not name.startswith("sci2audio.textprep."):
+            continue
+        for value in list(vars(module).values()):
+            # the text steps' own caches, not one imported from elsewhere
+            clear = getattr(value, "cache_clear", None)
+            if callable(clear) and getattr(value, "__module__", None) == name:
+                yield clear
+
+
+@pytest.fixture(autouse=True)
+def _fresh_textprep_caches_under_mutmut() -> None:
+    if "MUTANT_UNDER_TEST" in os.environ:
+        for clear in _textprep_caches():
+            clear()
 
 
 # --- PDF reader processes (D-581) ----------------------------------------------------------
