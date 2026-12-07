@@ -10,7 +10,7 @@ a loose definition, so every option's edits stay inside the span (ruling of 5 De
 from __future__ import annotations
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from sci2audio.core import BlockKind, Document, Edit
@@ -215,6 +215,81 @@ def test_a_loose_definition_in_inline_code_raises_no_doubt() -> None:
     assert STEP.examine(paper, StepContext("en")).doubts == ()
 
 
+# printed, language, the paragraph read with option b (#1972)
+GLUED = [
+    (
+        "Das Telemediengesetz (TMG; § 15)5 km gilt.",
+        "de",
+        "Das Telemediengesetz, kurz TMG; § 15, 5 Kilometer gilt.",
+    ),
+    (
+        "Das Telemediengesetz (TMG; 15)5 km gilt.",
+        "de",
+        "Das Telemediengesetz, kurz TMG; 15, 5 Kilometer gilt.",
+    ),
+    (
+        "Das Telemediengesetz (TMG)5 km gilt.",
+        "de",
+        "Das Telemediengesetz, kurz TMG, 5 Kilometer gilt.",
+    ),
+    ("Das Telemediengesetz (TMG)und mehr.", "de", "Das Telemediengesetz, kurz TMG, und mehr."),
+    (
+        "We use the Natural Language Toolkit (NLTK)5 times.",
+        "en",
+        "We use the Natural Language Toolkit, abbreviated as NLTK, 5 times.",
+    ),
+    (
+        "We use the Natural Language Toolkit (NLTK)and more.",
+        "en",
+        "We use the Natural Language Toolkit, abbreviated as NLTK, and more.",
+    ),
+    (
+        "XML (eXtensible Markup Language)5 times.",
+        "en",
+        "XML, short for eXtensible Markup Language, 5 times.",
+    ),
+    (
+        "We train a Support Vector Machine (SVM classifier)5 times.",
+        "en",
+        "We train a Support Vector Machine, abbreviated as SVM classifier, 5 times.",
+    ),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(("printed", "language", "said"), GLUED)
+def test_a_word_or_number_glued_to_a_chosen_definition_stays_apart_on_both_runs(
+    printed: str, language: str, said: str
+) -> None:
+    """#1972: the comma said for the closing bracket is followed by a space where a letter or
+    digit follows the bracket directly, so "15)5" is never read "15,5"."""
+    (doubt,) = doubts(printed, language)
+    assert runs(printed, language, ((doubt.id, "b"),)) == (said, said)
+
+
+@pytest.mark.parametrize(
+    ("printed", "language", "said"),
+    [
+        ("Das Telemediengesetz (TMG)¹ gilt.", "de", "Das Telemediengesetz, kurz TMG,¹ gilt."),
+        (
+            "We use the Natural Language Toolkit (NLTK)ᵃ here.",
+            "en",
+            "We use the Natural Language Toolkit, abbreviated as NLTK,ᵃ here.",
+        ),
+        (
+            "Das Telemediengesetz (TMG) 5 km gilt.",
+            "de",
+            "Das Telemediengesetz, kurz TMG, 5 Kilometer gilt.",
+        ),
+    ],
+)
+def test_a_raised_mark_or_a_space_after_a_chosen_definition_reads_as_before(
+    printed: str, language: str, said: str
+) -> None:
+    """#1972: a raised mark stays glued to the definition it marks."""
+    (doubt,) = doubts(printed, language)
+    assert runs(printed, language, ((doubt.id, "b"),)) == (said, said)
+
+
 def test_the_doubts_keep_the_text_step_contract() -> None:
     papers = [document(printed, language) for printed, language, _, _ in CHOSEN]
     check_text_step(STEP, papers, allow_ask=False)
@@ -250,6 +325,7 @@ def _papers(draw: st.DrawFn) -> tuple[str, list[str]]:
 
 
 @given(_papers(), st.sampled_from(["a", "b"]))
+@example(("de", ["Telemediengesetz (TMG; § 15)5 km"]), "b")  # #1972
 def test_both_runs_read_the_same_whatever_is_chosen(
     paper: tuple[str, list[str]], option: str
 ) -> None:

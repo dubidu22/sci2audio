@@ -8740,3 +8740,21 @@ issue = 1343
 goal = "English 'n.s.' stays as printed: only the German list reads it (#1343)."
 blocks = [{ kind = "paragraph", text = "The effect was n.s. in both groups." }]
 expected = ["The effect was n.s. in both groups."]
+
+[[case]]
+id = "acronyms-a-word-or-number-glued-to-a-definitions-bracket-stays-apart"
+audit = 0
+issue = 1972
+goal = "Where a letter or digit follows a definition's closing bracket directly, the comma said for the bracket is followed by a space, so the glued word or number never fuses with the short form or with what the bracket held ('15)5' is never read '15,5'); it reads as the bracket followed by a space does (#1972)."
+blocks = [
+    { kind = "paragraph", text = "We train a Multi-Layer Perceptron (MLP)5 times." },
+    { kind = "paragraph", text = "We train a Multi-Layer Perceptron (MLP)and more." },
+    { kind = "paragraph", text = "MLP (Multi-Layer Perceptron)5 times." },
+    { kind = "paragraph", text = "We train a Multi-Layer Perceptron (MLP) 5 times." },
+]
+expected = [
+    "We train a Multi-Layer Perceptron, abbreviated as MLP, 5 times.",
+    "We train a Multi-Layer Perceptron, abbreviated as MLP, and more.",
+    "MLP, short for Multi-Layer Perceptron, 5 times.",
+    "We train a Multi-Layer Perceptron, abbreviated as MLP, 5 times.",
+]
