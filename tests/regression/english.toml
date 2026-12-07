@@ -9106,3 +9106,21 @@ expected = [
     "It is in Smith.",
     "It is in Smith[a].",
 ]
+
+[[case]]
+id = "statistics-a-ci-that-opens-a-hyphenated-compound-stays-as-printed"
+audit = 0
+issue = 2039
+goal = "A 'CI' or 'CIs' that a hyphen joins to a following word is the first part of a compound, not a confidence interval, after a percentage too (ruling of 7 Dec 2026, #2039): 'with 50% CI-based tests.' stays as printed (was 'confidence interval -based'), the hyphen and the word after it unchanged, on both runs. A 'CI' before punctuation or a bracket reads as before."
+blocks = [
+    { kind = "paragraph", text = "with 50% CI-based tests." },
+    { kind = "paragraph", text = "with 95% CIs-based bounds." },
+    { kind = "paragraph", text = "The 95% CI was wide." },
+    { kind = "paragraph", text = "The 95% CI [1.2, 3.4] was wide." },
+]
+expected = [
+    "with 50% CI-based tests.",
+    "with 95% CIs-based bounds.",
+    "The 95% confidence interval was wide.",
+    "The 95% confidence interval 1.2 to 3.4 was wide.",
+]

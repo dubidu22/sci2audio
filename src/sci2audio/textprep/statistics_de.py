@@ -128,8 +128,9 @@ WORDS_DE = Words(
     before_number=frozenset({_DF_WORD}),
 )
 
-# S-de-4: confidence intervals; "95 %-KI" puts a hyphen between
-CI_DE = re.compile(r"(?<![\w′'])(?P<name>KI|CI)(?P<plural>s)?(?![\w′'])")
+# S-de-4: confidence intervals; "95 %-KI" puts a hyphen between. A "KI" a hyphen joins to a
+# word opens a compound ("50 % KI-Anteil" may be Künstliche Intelligenz), left as printed (#2039)
+CI_DE = re.compile(r"(?<![\w′'])(?P<name>KI|CI)(?P<plural>s)?(?![\w′']|-[^\W\d_])")
 AFTER_PERCENT_DE = re.compile(r"[\d⁰¹²³⁴⁵⁶⁷⁸⁹][\])]?\s?%\s*-?\Z")
 _SENTENCE_STOP = re.compile(r"[.!?](?!\d)")
 _SPACES = re.compile(r"\s*")

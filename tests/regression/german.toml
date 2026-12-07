@@ -7480,3 +7480,32 @@ expected = [
     "Das Rauschen wächst hier.",
     "Das steht bei Müller.",
 ]
+
+[[case]]
+id = "de-statistics-ki-that-opens-a-hyphenated-compound-stays-as-printed"
+audit = 0
+issue = 2039
+goal = "Ein 'KI' oder 'KIs', das ein Bindestrich an ein folgendes Wort bindet, ist der erste Teil eines Kompositums, kein Konfidenzintervall, auch nach einer Prozentangabe und über eine entfernte Quelle hinweg (Ruling vom 7. Dez. 2026, #2039): '50 % KI-Anteil' liest '50 Prozent KI-Anteil' (war 'Konfidenzintervall -Anteil'), Bindestrich und Folgewort bleiben wie gedruckt, in beiden Läufen gleich. 'KI' vor einem Satzzeichen, einer Klammer oder einem Bindestrich vor einer Ziffer liest wie zuvor."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Texte mit 50 % KI-Anteil." },
+    { kind = "paragraph", text = "Texte mit 50 % KI-Anteil [3]." },
+    { kind = "paragraph", text = "Bei 95 % KI-Breite" },
+    { kind = "paragraph", text = "Mit 50 % (Okafor 2019) KI-Anteil." },
+    { kind = "paragraph", text = "Die 95 % KIs-Grenzen waren breit." },
+    { kind = "paragraph", text = "Die KI-Grenzen [1,2; 3,4] waren breit." },
+    { kind = "paragraph", text = "Das 95-%-KI-Niveau war hoch." },
+    { kind = "paragraph", text = "Das 50 % KI." },
+    { kind = "paragraph", text = "Das 95 %-KI [1,2; 3,4] war breit." },
+]
+expected = [
+    "Texte mit 50 Prozent KI-Anteil.",
+    "Texte mit 50 Prozent KI-Anteil.",
+    "Bei 95 Prozent KI-Breite",
+    "Mit 50 Prozent KI-Anteil.",
+    "Die 95 Prozent KIs-Grenzen waren breit.",
+    "Die KI-Grenzen [1 Komma 2; 3 Komma 4] waren breit.",
+    "Das 95-Prozent-KI-Niveau war hoch.",
+    "Das 50 Prozent Konfidenzintervall.",
+    "Das 95 Prozent Konfidenzintervall 1 Komma 2 bis 3 Komma 4 war breit.",
+]
