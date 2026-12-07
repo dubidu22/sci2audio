@@ -1998,6 +1998,38 @@ def test_ticks_under_a_gutter_figure_split_into_cells_are_one_row_of_ticks(end: 
     assert read[len(left) + len(figure) :] == [li.id for li in right]
 
 
+@pytest.mark.parametrize("captioned", [True, False])
+@pytest.mark.parametrize("end", ["L29", "L29 et al."])
+def test_ticks_under_a_gutter_figure_split_into_rows_of_their_own_count_as_their_lines(
+    end: str, captioned: bool
+) -> None:
+    """#1353 (shape 3 of the #1044 probe, 31 of its 384 pages): on the #895 page, two rows of
+    three ticks just under the drawing whose white lines up from one to the other, so each
+    piece comes as a row of its own (`split_cells`), perhaps a caption under them. The
+    gutter held six or seven rows, as many as a column's (`column_items`), so no gutter
+    figure was found: the first tick went on with the left column's paragraph and the
+    caption opened the right column's. Rows on one printed line count as one, so the
+    gutter holds two or three: the ticks are the figure's labels, read into its block
+    between the columns, and the caption is a block of its own that names it."""
+    upper = [line("0", 240, 263, 246), line("50", 290, 263, 302), line("100", 340, 263, 358)]
+    lower = [line("x", 240, 274, 246), line("time", 284, 274, 308), line("y", 340, 274, 346)]
+    caption = [line("Figure 1: a thing", 240, 290, 356)] if captioned else []
+    found, left, right = gutter_page(end, upper + lower + caption)
+    doc = build_document(found)
+    (figure,) = holding(doc, BlockKind.FIGURE)
+    assert set(figure) == {"fig", *[li.id for li in upper + lower]}
+    assert holding(doc, BlockKind.CAPTION) == [[li.id for li in caption]][: len(caption)]
+    if caption:
+        (named,) = [b for b in doc.blocks if b.kind is BlockKind.CAPTION]
+        assert named.describes is not None
+        assert doc.blocks[named.describes].kind is BlockKind.FIGURE
+    assert unmixed(doc, left + right)
+    read = [p.item for b in doc.blocks for p in b.parts]
+    assert read[: len(left)] == [li.id for li in left]
+    assert read[len(left) : len(left) + len(figure)][0] == "fig"
+    assert read[len(left) + len(figure) :] == [li.id for li in caption + right]
+
+
 def test_a_single_label_just_under_a_gutter_figure_is_no_tick() -> None:
     """#1044, #945: one short row 2 pt under the drawing after a left column that ends in
     an abbreviation may be a sentence's line going on under the figure, as under a middle
