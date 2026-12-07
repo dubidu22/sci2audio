@@ -204,12 +204,13 @@ function reloadAt(hash) {
 // person moves the focus away from it, or from the page's start, the page may move it
 let placed = null;
 
-// A job's page reloads when the job ends. The result takes the focus only while the person
-// has not moved it; a person who went on keeps their place: the reloaded page gives the
-// focus back to the element they were on, when it has one with the same id (#1147).
-function reloadAtResult() {
+// A job's page reloads when the job ends. The result takes the focus when the person asked
+// for the end (Pause, Cancel) or has not moved the focus; a person who went on keeps their
+// place: the reloaded page gives the focus back to the element they were on, when it has
+// one with the same id (#1147).
+function reloadAtResult(asked) {
   const now = document.activeElement;
-  if (!now || now === document.body || now === placed) {
+  if (asked || !now || now === document.body || now === placed) {
     reloadAt("result");
     return;
   }
@@ -1776,8 +1777,10 @@ function jobPage() {
   // the page's buttons are drawn disabled, so a click before this script ran waits instead
   // of doing nothing; each is enabled once its click is attached (#177)
   const cancel = document.getElementById("job-cancel");
+  let asked = false; // the person cancelled: the end is the answer to their click
   if (cancel) {
     cancel.addEventListener("click", async () => {
+      asked = true;
       try {
         await send(box.dataset.cancel, { method: "POST" });
       } catch (error) {
@@ -1808,7 +1811,7 @@ function jobPage() {
     if (kind === "script" && doc) {
       location.assign(`/documents/${doc}#step-check`);
     } else {
-      reloadAtResult();
+      reloadAtResult(asked);
     }
   });
 }
@@ -2003,7 +2006,9 @@ function makingCard() {
   }
 
   let leaving = false; // Cancel's own steps decide where the page goes next
+  let paused = false; // the person paused: the end is the answer to their click
   wire(document.getElementById("job-pause"), async () => {
+    paused = true;
     say(tr("js.pausing"));
     try {
       await send(card.dataset.cancel, { method: "POST" });
@@ -2115,7 +2120,7 @@ function makingCard() {
       status.textContent = tr("player.chapter_ready", { n: playable });
     }
   }, () => {
-    if (!leaving) reloadAtResult();
+    if (!leaving) reloadAtResult(paused);
   });
 }
 
