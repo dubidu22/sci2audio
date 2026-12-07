@@ -7054,3 +7054,36 @@ expected = [
     "Müller (2019a; 2021) zeigt es erneut.",
     "Die Jahre (2019; 2021) waren gut.",
 ]
+
+[[case]]
+id = "de-citations-brackets-after-a-needed-preposition"
+audit = 0
+issue = 1306
+language = "de"
+goal = "Eine Quellenklammer zwischen 'zwischen' oder 'von' und dessen eigenem Objekt ist ein Einschub und geht ('zwischen 5 und 7 Kelvin', 'von 5 bis 7 Kelvin', 'zwischen den beiden Schichten'); aneinanderstoßende oder durch Leerraum getrennte Klammern als Objekt eines nötigen Worts werden zusammen gelesen, nie ein halber Lauf ('Zwischen Quellen 1 und 2 liegt es.'); eine Klammer aus zwei ganzen Zahlen nach 'zwischen' ist ein Intervall und bleibt wie gedruckt, nach 'in' bleibt sie Quelle; ein Komma ohne Leerraum ist ein Dezimalkomma, '[1,3]' zitiert wie bisher (Entscheid vom 5. Dez. 2026, #1306)."
+blocks = [
+    { kind = "paragraph", text = "Es liegt zwischen [3] 5 und 7 K." },
+    { kind = "paragraph", text = "Es reicht von [3] 5 bis 7 K." },
+    { kind = "paragraph", text = "Die Lücke zwischen [3] den beiden Schichten ist klein." },
+    { kind = "paragraph", text = "Zwischen [1][2] liegt es." },
+    { kind = "paragraph", text = "Es liegt zwischen [1] [2]." },
+    { kind = "paragraph", text = "In [1][2] gilt es." },
+    { kind = "paragraph", text = "Werte zwischen [1; 3] bleiben." },
+    { kind = "paragraph", text = "Werte zwischen [1, 3] bleiben." },
+    { kind = "paragraph", text = "Werte zwischen [1,3] bleiben." },
+    { kind = "paragraph", text = "Wie in [1, 3] gezeigt, gilt es." },
+    { kind = "paragraph", text = "Die Methode von [3] wird genutzt." },
+]
+expected = [
+    "Es liegt zwischen 5 und 7 Kelvin.",
+    "Es reicht von 5 bis 7 Kelvin.",
+    "Die Lücke zwischen den beiden Schichten ist klein.",
+    "Zwischen Quellen 1 und 2 liegt es.",
+    "Es liegt zwischen Quellen 1 und 2.",
+    "In Quellen 1 und 2 gilt es.",
+    "Werte zwischen [1; 3] bleiben.",
+    "Werte zwischen [1, 3] bleiben.",
+    "Werte zwischen Quellen 1 und 3 bleiben.",
+    "Wie in Quellen 1 und 3 gezeigt, gilt es.",
+    "Die Methode von Quelle 3 wird genutzt.",
+]

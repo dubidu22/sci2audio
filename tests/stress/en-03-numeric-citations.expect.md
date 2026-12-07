@@ -13,7 +13,7 @@ An aside citation goes without a trace; a citation the sentence needs is read as
 | `Their results disagree: [1]–[3], [5] report a small effect, whereas [10] reports none.` | "Their results disagree: references 1 to 3 and 5 report a small effect, whereas reference 10 reports none." | new |
 | `Two of these studies [1, 2]–[3] used` | "Two of these studies used" | open: #1280 |
 | `See references [1] or [3] for` | "See references 1 or 3 for" | handled: citations |
-| `values between [3] 5 and 7 K` | "values between 5 and 7 kelvin" | open: #1306 |
+| `values between [3] 5 and 7 K` | "values between 5 and 7 kelvin" | handled: citations |
 | `helped recall [14][15], while` | "helped recall, while" | handled: citations |
 | `The authors of [17] go further` | "The authors of reference 17 go further" | handled: citations |
 | `ends like this.¹²` | "ends like this." | open: #100 |

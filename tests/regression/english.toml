@@ -8688,3 +8688,47 @@ expected = [
     "It holds in rats.",
     "It was tested for ageing as well.",
 ]
+
+[[case]]
+id = "citations-brackets-after-a-needed-preposition"
+audit = 0
+issue = 1306
+goal = "A citation bracket between 'between' or 'from' and that word's own object is an aside and goes ('between 5 and 7 kelvin', 'from 5 to 7 kelvin', 'between the two layers'); touching or space-separated brackets that are a needed word's object are read together, never half a run ('Between references 1 and 2 it lies.'); one bracket of two whole numbers after 'between' is an interval and stays as printed, as 'in [0, 1]' does, while after 'in' it stays a citation (ruling of 5 Dec 2026, #1306). Unchanged: a needed bracket with no object after it, and an aside run."
+blocks = [
+    { kind = "paragraph", text = "It ranges between [3] 5 and 7 K." },
+    { kind = "paragraph", text = "It ranges from [3] 5 to 7 K." },
+    { kind = "paragraph", text = "The gap between [3] the two layers is 5 mm." },
+    { kind = "paragraph", text = "The link between [3] ice and water holds." },
+    { kind = "paragraph", text = "It ranges between [3][4] 5 and 7 K." },
+    { kind = "paragraph", text = "It ranges between [3, 4] 5 and 7 K." },
+    { kind = "paragraph", text = "Between [1][2] it lies." },
+    { kind = "paragraph", text = "It lies between [1] [2]." },
+    { kind = "paragraph", text = "In [1][2] it holds." },
+    { kind = "paragraph", text = "See [1] [2] and [3]." },
+    { kind = "paragraph", text = "Values between [1, 3] are kept." },
+    { kind = "paragraph", text = "Values in [1, 3] are kept." },
+    { kind = "paragraph", text = "As shown in [1, 3], it holds." },
+    { kind = "paragraph", text = "In [20] the authors agree." },
+    { kind = "paragraph", text = "Between [1] and [3] the values differ." },
+    { kind = "paragraph", text = "From [3] it follows." },
+    { kind = "paragraph", text = "Noise grows [1][2] here." },
+]
+expected = [
+    "It ranges between 5 and 7 kelvin.",
+    "It ranges from 5 to 7 kelvin.",
+    "The gap between the two layers is 5 millimetres.",
+    "The link between ice and water holds.",
+    "It ranges between 5 and 7 kelvin.",
+    "It ranges between 5 and 7 kelvin.",
+    "Between references 1 and 2 it lies.",
+    "It lies between references 1 and 2.",
+    "In references 1 and 2 it holds.",
+    "See references 1, 2 and 3.",
+    "Values between [1, 3] are kept.",
+    "Values in references 1 and 3 are kept.",
+    "As shown in references 1 and 3, it holds.",
+    "In reference 20 the authors agree.",
+    "Between references 1 and 3 the values differ.",
+    "From reference 3 it follows.",
+    "Noise grows here.",
+]

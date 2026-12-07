@@ -198,6 +198,14 @@ class CitationWords:
     # [12]", "call by reference [3]", "used as reference [5]"). German capitalises every
     # noun: its words are `ref_words`
     noun_leads: frozenset[str] = frozenset()
+    # prepositions whose own object can be told after a citation, each with the word that
+    # ends its first part ("between 5 and 7", "from 5 to 7"): a citation between one and its
+    # object is an aside (#1306). For one that is also of `pair_words` ("between") the object
+    # may be a noun phrase alone ("between the two layers"), and one bracket of two whole
+    # numbers after it is an interval ("between [1, 3]")
+    spans: tuple[tuple[str, str], ...] = ()
+    # words that open a noun phrase, so that the object follows: "between [3] the two layers"
+    determiners: frozenset[str] = frozenset()
 
 
 # a page: digits, or Roman numerals of the front matter ("S. XV", "pp. iv–vi", #455); no "d" or
@@ -259,6 +267,11 @@ WORDS: dict[str, CitationWords] = {
             "summer", "spring", "fall", "autumn", "winter", "semester", "term", "quarter",
         )),
         pair_words=frozenset(["between", "both"]),
+        spans=(("between", "and"), ("from", "to")),
+        determiners=frozenset((
+            "the", "a", "an", "this", "that", "these", "those", "its", "their", "our", "his",
+            "her", "two", "three", "both", "each", "all",
+        )),
         verbs=frozenset((
             "extends", "generalises", "generalizes", "confirms", "contradicts", "refutes",
             "reproduces", "replicates", "revisits", "cites",
@@ -379,6 +392,12 @@ WORDS: dict[str, CitationWords] = {
             "studienjahr",
         )),
         pair_words=frozenset(["zwischen", "beide", "beiden"]),
+        spans=(("zwischen", "und"), ("von", "bis")),
+        determiners=frozenset((
+            "der", "die", "das", "den", "dem", "des", "ein", "eine", "einem", "einen", "einer",
+            "eines", "dieser", "diese", "dieses", "diesem", "diesen", "ihren", "ihrem", "ihrer",
+            "seinen", "seinem", "seiner", "zwei", "drei", "beiden", "allen",
+        )),
         verbs=frozenset(["erweitert", "bestätigt", "widerlegt", "zitiert", "verallgemeinert"]),
         auxiliaries=frozenset((
             "wird", "werden", "wurde", "wurden", "worden", "würde", "würden", "werde", "ist",
@@ -436,6 +455,11 @@ _NUMBER_GLUED_AFTER = re.compile(r"[.,]?\d")  # a number glued to a bracket's en
 # Unicode hyphen there, which the units and numbers steps read as dashes too (#1254)
 _RANGE_GAP = re.compile(r"\s*[\u2010-\u2014\u2212-]\s*")
 _ONE_NUMBER = re.compile(r"\s*\d+\s*")
+_BARE_GAP = re.compile(r"\s*")
+# the words after a citation up to its clause's end, a decimal point kept (#1306)
+_CLAUSE = re.compile(r"(?:[^,;:!?()\[\]{}.\n]|\.(?=\d))*")
+_NUMBER_START = re.compile(r"[-−+]?\d")
+_TWO_NUMBERS = re.compile(r"\s*(?P<first>\d+)\s*(?P<mark>[,;])(?P<space>\s*)(?P<last>\d+)\s*")
 _LOWER_NEXT = re.compile(r"\s+[a-z]")
 _AFTER_START = re.compile(r"[.!?,;:]+(?:\s+|\Z)")
 _LOOK_BACK = 300  # characters looked at before a bracket, so a long block costs linear time
@@ -2113,6 +2137,8 @@ class _Rules:
             return None
         if node.open in self._paired:
             return []  # a later bracket of a list: decided with the first (#257, #414)
+        if self._interval_after_span(text, node, inside):
+            return None
         self._numbered.add(node.open)
         window = max(0, node.open - _LOOK_BACK)
         # judged on the words before it as a second run sees them, past the removals
@@ -2151,6 +2177,14 @@ class _Rules:
                     text, node.open, end, held, start, start + len(previous)
                 )
             printed = _printed(text[start:end])
+        elif self._before_object(text, word, end, node.close + 1):
+            # between a preposition and its own object it is an aside: "between [3] 5 and 7
+            # K" reads "between 5 and 7 kelvin", never "reference 3 5" (#1306)
+            what = "citation key" if keys else "numeric citation"
+            if listed is not None:
+                what = "list of citation keys" if keys else "list of numeric citations"
+            self._run_item(node, edge, glued_number, node.open, end, False, self._spoken(held))
+            return [self._removed(text, node.open, end, what)]
         elif (
             (
                 word not in self.words.before
@@ -2459,6 +2493,12 @@ class _Rules:
             if gap is None and kind == "numbers":
                 gap = self.or_gap.fullmatch(text, squares[last].close + 1, ahead.open)
                 join = "or"
+            if gap is None:
+                # side by side, a space or nothing between them, they are one list too, so a
+                # needed word reads them all and never half the run: "Between [1][2] it lies"
+                # (#1306)
+                gap = _BARE_GAP.fullmatch(text, squares[last].close + 1, ahead.open)
+                join = None
             if (
                 gap is None
                 or self._item_kind(text, ahead, pages) != kind
@@ -3022,6 +3062,49 @@ class _Rules:
         """The word before a position, lower case, without brackets or a glued footnote mark."""
         words = _before(text, position).split()
         return re.sub(r"\A\W*\d*", "", words[-1]).lower() if words else ""
+
+    def _before_object(self, text: str, word: str, end: int, inner: int | None = None) -> bool:
+        """True if a citation that ends at `end` after the preposition `word` of `spans`
+        stands before that preposition's own object (#1306): a number or a noun phrase after
+        "between" ("between [3] 5 and 7 K", "between [3] the two layers") or any word that
+        the span's partner follows in its clause ("between [3] ice and water"); after "from"
+        only a number with "to" later ("from [3] 5 to 7 K"), as "From [3] we turn to" needs
+        its citation. A pronoun or a verb after it leaves it the object: "Between [12] it
+        lies". A list of brackets that the partner joins from `inner` on is the object itself:
+        "Between [1] and [3] the values differ"."""
+        partner = dict(self.words.spans).get(word)
+        if partner is None or not text[end : end + 1].isspace():
+            return False
+        if inner is not None and partner in text[inner:end].lower().split():
+            return False
+        clause = _CLAUSE.match(text, end)
+        words = [re.sub(r"\W+\Z", "", piece).lower() for piece in clause.group().split()]
+        if not words or not words[0]:
+            return False
+        number = _NUMBER_START.match(words[0]) is not None
+        later = partner in words[1:]
+        if word not in self.words.pair_words:
+            return number and later
+        return number or words[0] in self.words.determiners or later
+
+    def _interval_after_span(self, text: str, node: _Bracket, inside: str) -> bool:
+        """True if the square bracket `node`, alone, holds two whole numbers, the smaller
+        first, right after a preposition of both `spans` and `pair_words`: "between [1, 3]",
+        "zwischen [1; 3]" is an interval, as "in [0, 1]" is, and stays as printed (#1306). In
+        a list ("between [1, 2] and [3]") it cites, as before, and before the preposition's
+        object it is an aside ("between [3, 4] 5 and 7 K"). A German comma with no space
+        after it is a decimal comma ("[1,3]" holds one number): it cites as before."""
+        if node.open in self._lists:
+            return False
+        pair = _TWO_NUMBERS.fullmatch(inside)
+        if pair is None or int(pair["first"]) >= int(pair["last"]):
+            return False
+        if self.language == "de" and pair["mark"] == "," and not pair["space"]:
+            return False
+        word = self._previous_word(text, node.open)
+        if word not in self.words.pair_words or word not in dict(self.words.spans):
+            return False
+        return not self._before_object(text, word, node.close + 1)
 
     def _noun_at(self, text: str, position: int) -> bool:
         """True if the word before a position makes an author-year citation there a noun:
