@@ -364,6 +364,16 @@ def _power_word() -> str:
     return words_of("numbers", "de").signs["^"].split()[-1]
 
 
+@cache
+def _power_after() -> re.Pattern[str]:
+    """The power word and a number after a power's base, a sign or its word between them
+    ("1234 hoch minus 4", "1234 hoch 2"): the shape a first run writes for "1234⁻⁴", so a
+    number before it is a base, while the adjective ("Die Quote war 1987 hoch.") has none
+    (#2004)."""
+    minus = re.escape(words_of("numbers", "de").signs["\u2212"])
+    return re.compile(rf"\s+{re.escape(_power_word())}\s+(?:(?:{minus}|plus)\s+|[\u2212+-])?\d")
+
+
 def _bare_year(
     text: str,
     start: int,
@@ -390,6 +400,8 @@ def _bare_year(
     seen, end = _run_end(text, end, removed)
     if _unit_follows(seen, end) or _UNREAD_UNIT.match(seen, end):
         return False
+    if _power_after().match(seen, end):
+        return False  # a power's base: "1234⁻⁴" is "1234 hoch minus 4" to a second run (#2004)
     reader = after if after is not None and seen is text else _AfterNumber(seen)
     range_after = _RANGE_READ_AFTER.match(seen, end) or _RANGE_DASH_AFTER.match(seen, end)
     # ... unless the number after "bis" is read into a word: "1234 bis 12.03.2019" and
