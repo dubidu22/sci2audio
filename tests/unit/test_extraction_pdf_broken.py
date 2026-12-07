@@ -412,6 +412,12 @@ def test_a_corpus_paper_cut_inside_an_incremental_update_is_cut_short() -> None:
         read_pdf(updated[: len(original) + 50], paper.name)
 
 
+# Papers refused without their last %%EOF though PDFium finds their table valid, each with
+# the Issue that decides them: the eLife paper is linearized, so the %%EOF after its first-page
+# section is then the last, with objects after it (#1871).
+NOT_YET_READ_WITHOUT_EOF: dict[str, int] = {"elife2026-fine-theory": 2104}
+
+
 @pytest.mark.parametrize("paper", PAPERS, ids=[paper.stem for paper in PAPERS])
 def test_a_paper_without_its_eof_marker_is_cut_short_only_if_pdfium_rebuilds_its_table(
     paper: Path,
@@ -427,7 +433,7 @@ def test_a_paper_without_its_eof_marker_is_cut_short_only_if_pdfium_rebuilds_its
     try:
         rebuilt = not raw.FPDF_DocumentHasValidCrossReferenceTable(document.raw)
         assert rebuilt == (paper.stem == "acl2023-nowak-prefix-probabilities")
-        if rebuilt:
+        if rebuilt or paper.stem in NOT_YET_READ_WITHOUT_EOF:
             with pytest.raises(ExtractionError, match="cut short"):
                 pdf._check(document, paper.name, data)
         else:
