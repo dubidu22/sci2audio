@@ -8666,3 +8666,11 @@ expected = [
     "Smith (2019a; 2021) shows it again.",
     "The years (2019; 2021) were good.",
 ]
+
+[[case]]
+id = "abbreviations-not-significant-left-as-printed"
+audit = 0
+issue = 1343
+goal = "English 'n.s.' stays as printed: only the German list reads it (#1343)."
+blocks = [{ kind = "paragraph", text = "The effect was n.s. in both groups." }]
+expected = ["The effect was n.s. in both groups."]
