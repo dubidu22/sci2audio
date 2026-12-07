@@ -8834,3 +8834,60 @@ expected = [
     "It is x1 here.",
     "We saw x to the power of 1 x here and x to the power of 1 x minus 3 there.",
 ]
+
+# ---- #2046 years of the same authors after a citation part, joined by ";" -------------------
+
+[[case]]
+id = "citations-years-of-the-same-authors-after-a-semicolon-go"
+audit = 0
+issue = 2046
+goal = "With citations removed, a ';'-part of years only right after a citation part (or after such a part) is a further work of the same authors, as ',' joins it (ruling of 7 Dec 2026, #2046, TP-04): the bracket goes whole on both runs, with a page, letters, 'in press', 'et al.', a lead word, a second name before or after it; as the subject it keeps its names. Unchanged: a bracket of years with no name, a year after a part that is no citation '(RNNGs; 2021)', and a statistic beside a citation, which keeps its own part."
+blocks = [
+    { kind = "paragraph", text = "It holds (Smith, 2019; 2021) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019; 2021, p. 4) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019; 2021a, b) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019; in press) here." },
+    { kind = "paragraph", text = "It holds (Smith et al., 2019; 2021) here." },
+    { kind = "paragraph", text = "It holds (see Smith, 2019; 2021) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019; Jones, 2020; 2021) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019; 2021; Jones, 2020) here." },
+    { kind = "paragraph", text = "(Smith, 2019; 2021) shows it." },
+    { kind = "paragraph", text = "(Smith, 2019; Jones, 2020; 2021) show it." },
+    { kind = "paragraph", text = "As (Smith, 2019; 2021) and (Lee, 2020; 2022) show, it holds." },
+    { kind = "paragraph", text = "It holds (2019; 2021) here." },
+    { kind = "paragraph", text = "It holds (RNNGs; 2021) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019; n=12) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019; 2021; n=12) here." },
+]
+expected = [
+    "It holds here.",
+    "It holds here.",
+    "It holds here.",
+    "It holds here.",
+    "It holds here.",
+    "It holds here.",
+    "It holds here.",
+    "It holds here.",
+    "Smith shows it.",
+    "Smith and Jones show it.",
+    "As Smith and Lee show, it holds.",
+    "It holds (2019; 2021) here.",
+    "It holds (RNNGs; 2021) here.",
+    "It holds (n equals 12) here.",
+    "It holds (n equals 12) here.",
+]
+
+[[case]]
+id = "citations-years-of-the-same-authors-after-a-semicolon-read"
+audit = 0
+issue = 2046
+goal = "With citations read, a bracket with years of the same authors after ';' stays as printed, as its ',' form does (#2046)."
+switched_off = ["citations"]
+blocks = [
+    { kind = "paragraph", text = "It holds (Smith, 2019; 2021) here." },
+    { kind = "paragraph", text = "(Smith, 2019; Jones, 2020; 2021) show it." },
+]
+expected = [
+    "It holds (Smith, 2019; 2021) here.",
+    "(Smith, 2019; Jones, 2020; 2021) show it.",
+]

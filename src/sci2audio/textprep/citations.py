@@ -1599,7 +1599,7 @@ class _Rules:
             return None
         parts = self._parts(text, child)
         named = self._named(text, parts)
-        if not parts or len(named) != len(parts):
+        if not parts or not self._all_same_or_named(text, parts, named):
             return None
         return [self._part_authors(text, part) for part in named], [","] * (len(named) - 1)
 
@@ -1816,13 +1816,40 @@ class _Rules:
     def _cited(
         self, text: str, parts: list[tuple[int, int]], named: list[tuple[int, int]]
     ) -> list[bool]:
-        """Which parts go as citations: those `named`, and next to them identifiers ("(Smith,
-        2019; 527794)"), as a second run, seeing "(527794)", would remove those (#285)."""
-        cited = set(named)
+        """Which parts go as citations: those `named` and the years after them, and next to
+        them identifiers ("(Smith, 2019; 527794)"), as a second run, seeing "(527794)", would
+        remove those (#285)."""
+        cited = set(named) | self._same_authors(text, parts, named)
         return [
             part in cited or (bool(cited) and bool(self.identifiers.match(text, *part)))
             for part in parts
         ]
+
+    def _all_same_or_named(
+        self, text: str, parts: Sequence[tuple[int, int]], named: Sequence[tuple[int, int]]
+    ) -> bool:
+        """True if every part is a citation part or years of the same authors after one, so
+        the bracket is a citation as a whole that names `named` (#2046)."""
+        return bool(named) and len(named) + len(self._same_authors(text, parts, named)) == len(
+            parts
+        )
+
+    def _same_authors(
+        self, text: str, parts: Sequence[tuple[int, int]], named: Sequence[tuple[int, int]]
+    ) -> set[tuple[int, int]]:
+        """The parts of years only right after a citation part, or after such a part: further
+        works of the same authors, cited as "," would cite them ("(Smith, 2019; 2021)" is
+        "(Smith, 2019, 2021)"); a part of years after any other part ("(RNNGs; 2021)") is
+        none (#2046)."""
+        same: set[tuple[int, int]] = set()
+        citing = set(named)
+        for before, part in itertools.pairwise(parts):
+            piece = text[part[0] : part[1]]
+            if (before in citing or before in same) and (
+                self.years_only.match(piece) and _no_period(piece)
+            ):
+                same.add(part)
+        return same
 
     def _only_lead_left(self, inside: str) -> bool:
         """True if a bracket's inside is only lead words ("see", "e.g.,", "vgl.") and
@@ -1950,7 +1977,7 @@ class _Rules:
                 continue
             parts = self._parts(text, child)
             named = [part for part in parts or () if self._is_citation(text, part)]
-            if not parts or len(named) != len(parts):
+            if not parts or not self._all_same_or_named(text, parts, named):
                 continue
             listed.append((child, [self._part_authors(text, part) for part in named]))
         return listed

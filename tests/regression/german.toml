@@ -7150,3 +7150,52 @@ expected = [
     "Zwischen Quelle 12 liegt es und wächst.",
     "Die Grenze zwischen Eis und Wasser hält.",
 ]
+
+# ---- #2046 Jahre derselben Autoren nach einem Quellenteil, durch ";" verbunden --------------
+
+[[case]]
+id = "de-citations-years-of-the-same-authors-after-a-semicolon-go"
+audit = 0
+issue = 2046
+language = "de"
+goal = "Mit entfernten Quellen ist ein ';'-Teil nur aus Jahren direkt nach einem Quellenteil (oder nach einem solchen Teil) ein weiteres Werk derselben Autoren, wie ',' es anschließt (Entscheid vom 7. Dez. 2026, #2046, TP-04): die Klammer geht in beiden Durchläufen ganz, mit Seite, 'im Druck', 'vgl.', einem zweiten Namen; als Subjekt bleiben die Namen. Unverändert: eine Jahresklammer ohne Namen, ein Jahr nach einem Teil, der keine Quelle ist, und eine Statistik neben einer Quelle."
+blocks = [
+    { kind = "paragraph", text = "Es gilt (Müller 2019; 2021) hier." },
+    { kind = "paragraph", text = "Es gilt (Müller, 2019; 2021, S. 4) hier." },
+    { kind = "paragraph", text = "Es gilt (Müller 2019; im Druck) hier." },
+    { kind = "paragraph", text = "Es gilt (vgl. Müller 2019; 2021) hier." },
+    { kind = "paragraph", text = "Es gilt (Müller 2019; Schmidt 2020; 2021) hier." },
+    { kind = "paragraph", text = "(Müller 2019; 2021) zeigt es." },
+    { kind = "paragraph", text = "(Müller 2019; Schmidt 2020; 2021) zeigen es." },
+    { kind = "paragraph", text = "Es gilt (2019; 2021) hier." },
+    { kind = "paragraph", text = "Es gilt (RNNGs; 2021) hier." },
+    { kind = "paragraph", text = "Es gilt (Müller 2019; n=12) hier." },
+]
+expected = [
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Müller zeigt es.",
+    "Müller und Schmidt zeigen es.",
+    "Es gilt (2019; 2021) hier.",
+    "Es gilt (RNNGs; 2021) hier.",
+    "Es gilt (n gleich 12) hier.",
+]
+
+[[case]]
+id = "de-citations-years-of-the-same-authors-after-a-semicolon-read"
+audit = 0
+issue = 2046
+language = "de"
+goal = "Mit gelesenen Quellen bleibt eine Klammer mit Jahren derselben Autoren nach ';' wie gedruckt, wie ihre ','-Form (#2046)."
+switched_off = ["citations"]
+blocks = [
+    { kind = "paragraph", text = "Es gilt (Müller 2019; 2021) hier." },
+    { kind = "paragraph", text = "(Müller 2019; Schmidt 2020; 2021) zeigen es." },
+]
+expected = [
+    "Es gilt (Müller 2019; 2021) hier.",
+    "(Müller 2019; Schmidt 2020; 2021) zeigen es.",
+]
