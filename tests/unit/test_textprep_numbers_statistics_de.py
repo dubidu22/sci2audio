@@ -24,7 +24,13 @@ from sci2audio.textprep import (
     spoken_text,
 )
 from sci2audio.textprep.abbreviations import _Removals
-from sci2audio.textprep.numbers_de import _abbreviated_nouns, _sign_words, ordinal, year_words
+from sci2audio.textprep.numbers_de import (
+    _abbreviated_nouns,
+    _file_numbers,
+    _sign_words,
+    ordinal,
+    year_words,
+)
 from sci2audio.textprep.readings import words_of
 from sci2audio.textprep.statistics_de import say_decimal
 
@@ -789,6 +795,23 @@ def test_the_link_look_ahead_looks_at_one_removal_per_abbreviation(unit: str) ->
     assert counted.looked_at <= len(ends)
 
 
+@pytest.mark.parametrize(
+    ("printed", "numbers"),
+    [
+        # #1128: the chamber of a file number never starts inside a longer number joined by
+        # a hyphen, so the end of an ISO date and a capitalised word make none
+        ("am 2019-03-12 Die 1/12", []),
+        ("am 2019-03-12 W 17/12", []),
+        ("am 2019-03-12 VI ZR 8/14", ["VI ZR 8/14"]),
+        ("am 2019-03-12 1 BvR 209/83", ["1 BvR 209/83"]),
+        ("am 2019-03-12 3-10 O 86/12", ["3-10 O 86/12"]),
+        ("Az. 3-10 O 86/12", ["3-10 O 86/12"]),
+    ],
+)
+def test_the_file_numbers_of_a_text(printed: str, numbers: list[str]) -> None:
+    assert [printed[start:end] for start, end in _file_numbers(printed)] == numbers
+
+
 def test_the_units_step_skips_many_file_numbers_in_linear_time() -> None:
     # #242: one walk over the file-number spans, not one per number
     assert_linear(
@@ -883,6 +906,7 @@ def test_the_numbers_step_alone_keeps_the_contract_after_a_glued_full_stop(print
 )  # #1879
 @example(make_document([(BlockKind.PARAGRAPH, "am 3.4. 1.234. Mal")], "de"))  # #1890
 @example(make_document([(BlockKind.PARAGRAPH, "1\u201311115 m^2 t 1234 t")], "de"))  # #1892
+@example(make_document([(BlockKind.PARAGRAPH, "am 2019-03-12 Die 1/12")], "de"))  # #1128
 def test_a_german_job_reads_the_same_on_a_second_run(document: Document) -> None:
     context = StepContext(document.language)
     first = run_steps(document, context, strict=True)

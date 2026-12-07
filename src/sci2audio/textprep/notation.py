@@ -257,8 +257,10 @@ def padded(text: str, start: int, end: int, words: str) -> str:
 # a German court's file number ("VI ZR 8/14", "1 BvR 209/83", "3-10 O 86/12"): a chamber
 # number (Roman or Arabic), a register of one to five letters and number/year. The number and
 # unit steps leave it as printed: "8/14" is no fraction, the "W" of "13 W 17/12" no watt.
+# The chamber never starts inside a longer number joined by a hyphen: "03-12 Die 1/12" in
+# "2019-03-12 Die 1/12" is a date's end, and a second run would read the fraction (#1128).
 FILE_NUMBER_DE = (
-    r"(?<![\w/.,])(?:[IVX]{1,6}|\d{1,3}(?:-\d{1,3})?)\s+[A-ZÄÖÜ][A-Za-zäöü]{0,4}"
+    r"(?<![\w/.,])(?<!\d-)(?:[IVX]{1,6}|\d{1,3}(?:-\d{1,3})?)\s+[A-ZÄÖÜ][A-Za-zäöü]{0,4}"
     r"\s+\d{1,5}/\d{2}(?:\d{2})?(?![\w/])"
 )
 

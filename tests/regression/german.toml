@@ -7110,3 +7110,28 @@ expected = [
     "Das gilt a.s. für alle, das a.u. Prinzip auch.",
     "Die Werte stehen siehe Abbildung 2 und siehe oben auf Seite 12, bei 5 Meter pro Sekunde.",
 ]
+
+[[case]]
+id = "de-fraction-after-an-iso-date-read-on-the-first-run"
+audit = 0
+issue = 1128
+language = "de"
+goal = "A fraction after an ISO date and a capitalised word reads on the first run as on the second (D-577): a court file number's chamber never starts inside a longer number joined by a hyphen, so '03-12 Die 1/12' inside '2019-03-12 Die 1/12' is no file number. Real file numbers stay as printed, right after a date too."
+blocks = [
+    { kind = "paragraph", text = "Am 2019-03-12 Die 1/12." },
+    { kind = "paragraph", text = "Am 2019-03-12 Die 1/10." },
+    { kind = "paragraph", text = "Am 2019-03-12 Die 2/12." },
+    { kind = "paragraph", text = "Az. 3-10 O 86/12 und VI ZR 8/14." },
+    { kind = "paragraph", text = "Am 2019-03-12 VI ZR 8/14." },
+    { kind = "paragraph", text = "Am 2019-03-12 1 BvR 209/83." },
+    { kind = "paragraph", text = "Am 2019-03-12 3-10 O 86/12." },
+]
+expected = [
+    "Am zwölften März 2019 Die 1 von 12.",
+    "Am zwölften März 2019 Die ein Zehntel.",
+    "Am zwölften März 2019 Die 2 von 12.",
+    "Az. 3-10 O 86/12 und VI ZR 8/14.",
+    "Am zwölften März 2019 VI ZR 8/14.",
+    "Am zwölften März 2019 1 BvR 209/83.",
+    "Am zwölften März 2019 3-10 O 86/12.",
+]
