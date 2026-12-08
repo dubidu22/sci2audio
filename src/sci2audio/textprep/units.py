@@ -311,22 +311,18 @@ class _Joins:
         "mice", not "milesce"), as a second run sees the joined word. Where the step keeps
         the hyphen ("km-" and "scale"), the unit is read as in the printed "km-scale"."""
         read = view.read
-        if not any(read[r.end : r.end + 1] in HYPHENS and r.end > r.start for r in found):
+        ending = [r for r in found if r.end > r.start and _hyphen_at(read, r.end)]
+        if not ending:
             return found
         if self._joined is None:
             self._joined = LineEndHyphenStep().joined(self._document, self._context)
-        hyphens = self._joined.get(view.index)
-        if not hyphens:
-            return found
-        return [
-            r
-            for r in found
-            if not (
-                r.end > r.start
-                and read[r.end : r.end + 1] in HYPHENS
-                and view.printed_span(r.end, r.end + 1)[0] in hyphens
-            )
-        ]
+        hyphens = self._joined.get(view.index, frozenset())
+        split = {r for r in ending if view.printed_span(r.end, r.end + 1)[0] in hyphens}
+        return [r for r in found if r not in split] if split else found
+
+
+def _hyphen_at(text: str, position: int) -> bool:
+    return position < len(text) and text[position] in HYPHENS
 
 
 class UnitStep(TextStep):

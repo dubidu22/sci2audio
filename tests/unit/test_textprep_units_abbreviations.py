@@ -1661,3 +1661,9 @@ def test_a_unit_before_a_line_end_hyphen_the_document_keeps_is_read() -> None:
     compound, as in the printed "km-long"; where it does not, the word is joined."""
     assert _units_read("A 10 km-\nlong road.", "It is km-long.") == [["km"], []]
     assert _units_read("A 10 km-\nlong road.") == [[]]
+
+
+def test_a_unit_at_the_end_of_a_block_with_a_joined_word_is_read() -> None:
+    """#1287: only a hyphen after the unit makes it the first part of a split word; the end
+    of the block does not."""
+    assert _units_read("A split vari-\nable is 5 km") == [["km"]]
