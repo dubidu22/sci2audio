@@ -991,16 +991,24 @@ INTERVAL_BEFORE = re.compile(
 def without_joins_of_removed_citations(text: str, placed: list[str], found: list[Edit]) -> str:
     """`text` with each join word blanked that stands only between two citations that both
     go: it goes with them, as a removed citation's edge words do (#305); an "and" read alone
-    is noise (#1480). A join word beside a spoken word or a read citation stays."""
+    is noise (#1480). A join word beside a spoken word or a read citation stays, but of two
+    join words around a removed citation only the second is read: "noise and (see also [48,
+    135]) and [12]." reads "noise and reference 12." (#628, #1285)."""
     gone = {i for e in found if e.kind is EditKind.REMOVE for i in range(e.span.start, e.span.end)}
     spans, position = [], 0
     for citation in placed:  # in order; no run of words prints a citation
         start = text.index(citation, position)
         position = start + len(citation)
         spans.append((start, position, gone.issuperset(range(start, position))))
-    join = re.compile(rf"[\s,;.]*(?<!\w)({citations.WORDS['en'].join_words})(?!\w)[\s,;.]*")
+    words = citations.WORDS["en"].join_words
+    join = re.compile(rf"[\s,;.]*(?<!\w)({words})(?!\w)[\s,;.]*")
     for (_, end, first_goes), (start, _, second_goes) in pairwise(spans):
         if first_goes and second_goes and (match := join.fullmatch(text, end, start)):
+            text = text[: match.start(1)] + " " * len(match[1]) + text[match.end(1) :]
+    join_before = re.compile(rf"(?<!\w)({words})(?!\w)[\s,;]*\Z")
+    join_after = re.compile(rf"[\s,;]*(?<!\w)(?:{words})(?!\w)")
+    for start, end, goes in spans:
+        if goes and join_after.match(text, end) and (match := join_before.search(text, 0, start)):
             text = text[: match.start(1)] + " " * len(match[1]) + text[match.end(1) :]
     return text
 
@@ -1056,6 +1064,8 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
         ["[12]", "Smith (2019)", "[12]", "(RNNGs; Dyer et al., 2016)"],
     )
 )
+# #1285, #628: the two "and"s around a removed aside are one join word
+@example(("noise and (see also [48, 135]) and [12].", ["(see also [48, 135])", "[12]"]))
 def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) -> None:
     text, placed = case
     document = make_document([(BlockKind.PARAGRAPH, text)])
@@ -1116,6 +1126,25 @@ def test_the_word_check_misses_a_join_word_only_between_removed_citations(
     text: str, spoken: str, lost: str | None
 ) -> None:
     placed = re.findall(r"\[12\]", text)
+    assert first_word_lost(text, placed, spoken, edits(text)) == lost
+
+
+ASIDE = ["(see also [48, 135])"]
+ASIDE_12 = [*ASIDE, "[12]"]
+
+
+@pytest.mark.parametrize(
+    ("text", "placed", "spoken", "lost"),
+    [  # #1285, #628: two join words around a removed citation are one, and only one
+        ("noise and (see also [48, 135]) and [12].", ASIDE_12, "noise and reference 12.", None),
+        ("noise and (see also [48, 135]) or [12].", ASIDE_12, "noise or reference 12.", None),
+        ("noise and (see also [48, 135]) and [12].", ASIDE_12, "noise reference 12.", "and"),
+        ("noise and (see also [48, 135]) and noise", ASIDE, "noise noise", "and"),
+    ],
+)
+def test_the_word_check_takes_two_join_words_around_a_removed_citation_as_one(
+    text: str, placed: list[str], spoken: str, lost: str | None
+) -> None:
     assert first_word_lost(text, placed, spoken, edits(text)) == lost
 
 
