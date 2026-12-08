@@ -9239,3 +9239,37 @@ expected = [
     "Text (more). Then more.",
     "The code is at \"the site\" now.",
 ]
+
+[[case]]
+id = "citations-numeric-brackets-joined-by-an-ampersand"
+audit = 0
+issue = 1401
+goal = "'&' joins a list or pair of numeric brackets as 'and' does (ruling of 5 Dec 2026, #1401): an aside goes whole, 'It holds [1] & [3] here.' and 'It holds [1], [2] & [3] here.' read 'It holds here.' (read 'It holds & here.' before); a needed one is read once, the '&' read as 'and': 'As [1] & [3] show' reads 'As references 1 and 3 show' (read 'As reference 1 & show' before), 'both [1] & [3]' 'both references 1 and 3', 'See [1] & [3] or [5].' 'See references 1 and 3 or 5.' as a run that mixes 'and' and 'or' (#1255); a run after a label word stays as printed whole, as with 'and' (#634): 'Table [1] & [2] show it.' (read 'Table [1] & show it.' before). Unchanged: brackets of keys joined by '&', and '&' between author-year brackets (#1392)."
+blocks = [
+    { kind = "paragraph", text = "It holds [1] & [3] here." },
+    { kind = "paragraph", text = "It holds [1], [2] & [3] here." },
+    { kind = "paragraph", text = "It holds [1]&[3] here." },
+    { kind = "paragraph", text = "As [1] & [3] show, it holds." },
+    { kind = "paragraph", text = "As [1], [2] & [3] show, it holds." },
+    { kind = "paragraph", text = "Both [1] & [3] show it." },
+    { kind = "paragraph", text = "It lies between [1] & [3]." },
+    { kind = "paragraph", text = "See [1] & [3]." },
+    { kind = "paragraph", text = "See [1] & [3] or [5]." },
+    { kind = "paragraph", text = "Table [1] & [2] show it." },
+    { kind = "paragraph", text = "It holds [1] and [3] here." },
+    { kind = "paragraph", text = "As [1] and [3] show, it holds." },
+]
+expected = [
+    "It holds here.",
+    "It holds here.",
+    "It holds here.",
+    "As references 1 and 3 show, it holds.",
+    "As references 1, 2 and 3 show, it holds.",
+    "Both references 1 and 3 show it.",
+    "It lies between references 1 and 3.",
+    "See references 1 and 3.",
+    "See references 1 and 3 or 5.",
+    "Table [1] & [2] show it.",
+    "It holds here.",
+    "As references 1 and 3 show, it holds.",
+]
