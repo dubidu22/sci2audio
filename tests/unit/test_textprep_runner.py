@@ -386,6 +386,7 @@ def test_switching_a_category_off_is_like_leaving_its_steps_out(
 @example(make_document([(BlockKind.PARAGRAPH, "See Figs. 2\u20135km here.")], "en"))  # #1366
 @example(make_document([(BlockKind.PARAGRAPH, "See Figs. 2\u20133 and 5 A.")], "en"))  # #1366
 @example(make_document([(BlockKind.PARAGRAPH, "In Figs. 1\u20133 s is the time")], "en"))  # #1366
+@example(make_document([(BlockKind.PARAGRAPH, "0-\u00a8\n0")], "en"))  # #1948
 def test_the_built_in_steps_never_fail_and_are_idempotent(document: Document) -> None:
     context = StepContext(document.language)
     first = run_steps(document, context, strict=True)
@@ -551,6 +552,58 @@ def test_a_sign_after_a_year_after_a_measurement_reads_the_same_twice(text: str,
     first, second = _two_runs(text, language)
     assert first == second
     assert "(2019)" in first[0]
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("Tabelle 2 Newton (1687) zeigt es.", "Tabelle 2 Newton zeigt es."),
+        ("Im Jahr 1687 Newton (1687).", "Im Jahr 16 hundert 87 Newton."),
+        ("Kapitel 2 Watt (2019)", "Kapitel 2 Watt"),
+        ("Tabelle 2 Hertz (1887) zeigt es.", "Tabelle 2 Hertz zeigt es."),
+        ("Tabelle 2 Pascal (1647) zeigt es.", "Tabelle 2 Pascal zeigt es."),
+        ("Tabelle 2 Kelvin (1848) zeigt es.", "Tabelle 2 Kelvin zeigt es."),
+        ("Tabelle 2 Ohm (1827) zeigt es.", "Tabelle 2 Ohm zeigt es."),
+        ("Abb. 2 Newton (1687) zeigt es.", "Abbildung 2 Newton zeigt es."),
+        ("Im Jahr 2019 Watt (2019) kam es.", "Im Jahr 2019 Watt kam es."),
+    ],
+)
+def test_a_german_unit_name_after_a_label_number_or_a_year_is_an_author(printed: str, said: str):
+    # a label's number or a year counts nothing, so the unit word after it is a name before
+    # its citation, as in English and as any other name there (#1362)
+    first, second = _two_runs(printed, "de")
+    assert first == second
+    assert first == [said]
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("Fig. 2 degrees Celsius (1742) shows it.", "Figure 2 degrees Celsius shows it."),
+        ("It is 5 degrees Celsius (2019) here.", "It is 5 degrees Celsius (2019) here."),
+    ],
+)
+def test_an_english_unit_name_after_a_label_number_is_an_author(printed: str, said: str):
+    # the label words are the units step's, in either language (#1362)
+    first, second = _two_runs(printed, "en")
+    assert first == second
+    assert first == [said]
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("Es sind 5 Newton (2019).", "Es sind 5 Newton (2019)."),
+        ("Es sind 5 N (2019).", "Es sind 5 Newton (2019)."),
+        ("Eine Kraft von 1687 Newton (2019).", "Eine Kraft von 1687 Newton (2019)."),
+        ("Es sind 1.687 N (2019).", "Es sind 1687 Newton (2019)."),
+    ],
+)
+def test_a_german_year_after_a_measurement_in_a_unit_name_stays(printed: str, said: str):
+    # a bare year after a real measurement is content (#1329), with an eponym unit too (#1362)
+    first, second = _two_runs(printed, "de")
+    assert first == second
+    assert first == [said]
 
 
 @pytest.mark.parametrize(

@@ -7627,3 +7627,28 @@ expected = [
     "Die",
     "Die ( und, mehr)",
 ]
+
+[[case]]
+id = "de-a-unit-name-after-a-label-number-or-a-year-is-an-author"
+audit = 0
+issue = 1362
+goal = "Ein Einheitenname nach der Nummer eines Labels oder nach einem Jahr ist ein Autorenname vor seinem Jahr in Klammern, wie im Englischen und wie jeder andere Name dort (ruling of 5 Dec 2026, #1362): 'Tabelle 2 Newton (1687)' liest 'Tabelle 2 Newton', 'Im Jahr 1687 Newton (1687)' liest 'Im Jahr 16 hundert 87 Newton'. Nach einer echten Messung bleibt das Jahr Inhalt ('5 N (2019)', '1687 Newton (2019)', #1329). Beim ersten und beim zweiten Lauf gleich."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Tabelle 2 Newton (1687) zeigt es." },
+    { kind = "paragraph", text = "Im Jahr 1687 Newton (1687)." },
+    { kind = "paragraph", text = "Kapitel 2 Watt (2019)" },
+    { kind = "paragraph", text = "Tabelle 2 Hertz (1887), Tabelle 3 Pascal (1647) und Tabelle 4 Kelvin (1848)." },
+    { kind = "paragraph", text = "Abb. 2 Ohm (1827) zeigt es." },
+    { kind = "paragraph", text = "Es sind 5 N (2019) und 5 Newton (2019)." },
+    { kind = "paragraph", text = "Eine Kraft von 1687 Newton (2019)." },
+]
+expected = [
+    "Tabelle 2 Newton zeigt es.",
+    "Im Jahr 16 hundert 87 Newton.",
+    "Kapitel 2 Watt",
+    "Tabelle 2 Hertz, Tabelle 3 Pascal und Tabelle 4 Kelvin.",
+    "Abbildung 2 Ohm zeigt es.",
+    "Es sind 5 Newton (2019) und 5 Newton (2019).",
+    "Eine Kraft von 1687 Newton (2019).",
+]
