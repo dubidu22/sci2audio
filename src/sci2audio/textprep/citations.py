@@ -183,7 +183,7 @@ class CitationWords:
     # "(Herbst/Winter 2019)", "(Stand März 2020)", "(Spring and Summer 2019)" (#588, #595)
     periods: frozenset[str] = frozenset()
     # words that need two items: a run of citations after them is read even as an aside, as
-    # a pair after them is (#624 ruling, #111)
+    # a pair after them is (#624 ruling, #111); "either" for a run that "or" joins (#2015)
     pair_words: frozenset[str] = frozenset()
     # how the slash of an edition's pair is read: "page 153, or 150", "Seite 153
     # beziehungsweise 150", "1988, or 2019" (#650, D-812)
@@ -275,7 +275,7 @@ WORDS: dict[str, CitationWords] = {
         periods=frozenset((
             "summer", "spring", "fall", "autumn", "winter", "semester", "term", "quarter",
         )),
-        pair_words=frozenset(["between", "both"]),
+        pair_words=frozenset(["between", "both", "either"]),
         spans=(("between", "and"), ("from", "to")),
         determiners=frozenset((
             "the", "a", "an", "this", "that", "these", "those", "its", "their", "our", "his",
@@ -401,7 +401,7 @@ WORDS: dict[str, CitationWords] = {
             "haushaltsjahr", "geschäftsjahr", "berichtsjahr", "kalenderjahr", "schuljahr",
             "studienjahr",
         )),
-        pair_words=frozenset(["zwischen", "beide", "beiden", "sowohl"]),
+        pair_words=frozenset(["zwischen", "beide", "beiden", "sowohl", "entweder"]),
         spans=(("zwischen", "und"), ("von", "bis")),
         determiners=frozenset((
             "der", "die", "das", "den", "dem", "des", "ein", "eine", "einem", "einen", "einer",
@@ -1116,8 +1116,9 @@ class _Rules:
         )
         # a phrase of `before` at the end of the words before a bracket: "z. B. [1]" (#1396)
         self.before_phrase = re.compile(rf"(?:\A|\s)(?:{phrases or '(?!)'})\Z", re.IGNORECASE)
-        # what joins citations into one run (#111): a join, or a space or nothing (#1392)
-        run_words = "|".join(map(re.escape, (words.and_word, *words.run_words)))
+        # what joins citations into one run (#111): a join, or a space or nothing (#1392);
+        # "or" as "and" does (#622, #2015)
+        run_words = "|".join(map(re.escape, (words.and_word, words.or_word, *words.run_words)))
         self.run_gap = re.compile(
             rf"\s*[,;]\s*|(?:\s*,)?\s+(?:{run_words})\s+|(?:\s*,)?\s*&\s*|\s*"
         )
@@ -2561,10 +2562,10 @@ class _Rules:
     ) -> list[_Found]:
         """The edits, with every run of citations that holds an author-year one decided as
         one citation, as a run of numeric brackets is (D-791, #111, #1392): an aside run goes
-        whole, so no "and" is left behind; a run that any of its citations or a word that
-        needs two items ("between", "both"; #624 ruling) makes needed reads each citation in
-        printed order, the names kept (D-173). `produced` holds each root's edits; one pass
-        over the roots."""
+        whole, so no "and" or "or" is left behind (#2015); a run that any of its citations
+        or a word that needs two items ("between", "both", "either"; #624 ruling) makes
+        needed reads each citation in printed order, the names kept (D-173). `produced`
+        holds each root's edits; one pass over the roots."""
         heads = [node for node in roots if node.open not in self._paired]
         runs = self._run_groups(text, heads)
         found: list[_Found] = []
