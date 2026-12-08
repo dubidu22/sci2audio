@@ -32,7 +32,7 @@ MARCH = "On March 12, 2019 patients were enrolled at all three sites."
 IN_TOTAL = "In total, 2019 patients were enrolled at all three sites."
 OPEN, CLOSE = "\N{LEFT WHITE SQUARE BRACKET}", "\N{RIGHT WHITE SQUARE BRACKET}"
 SLANTED_M, SLANTED_N = "\N{MATHEMATICAL ITALIC SMALL M}", "\N{MATHEMATICAL ITALIC CAPITAL N}"
-KINDS = ("year-or-count", "citation-or-date", "unit-or-variable")
+KINDS = ("year-or-count", "citation-or-date", "unit-or-variable", "loose-definition")
 
 
 def _load() -> ModuleType:
@@ -126,19 +126,38 @@ def test_every_want_is_an_option_of_its_doubt_or_unsure() -> None:
         assert item_of(case.id, "real").want != "unsure", case.id
 
 
-def test_about_thirty_cases_cover_each_kind_in_both_directions_and_languages() -> None:
-    assert 28 <= len(CASES) <= 40
+def test_about_forty_cases_cover_each_kind_in_both_directions_and_languages() -> None:
+    assert 36 <= len(CASES) <= 50
+    assert set(ev.KINDS) == set(KINDS)
     alone = [item for item in ITEMS if item.variant == "alone"]
     for kind in KINDS:
         of_kind = [item for item in alone if item.case.kind == kind]
         assert len(of_kind) >= 8, kind
-        assert {item.rule for item in of_kind} == {"a", "b"}, kind
+        # the loose-definition rule's own choice is always "not a definition" (#1885)
+        rules = {"a"} if kind == "loose-definition" else {"a", "b"}
+        assert {item.rule for item in of_kind} == rules, kind
         settled = {item_of(item.case.id, "real").want for item in of_kind}
         assert settled == {"a", "b"}, kind
     languages = {kind: {c.language for c in CASES if c.kind == kind} for kind in KINDS}
     assert languages["citation-or-date"] == {"en", "de"}
     assert languages["unit-or-variable"] == {"en", "de"}
+    assert languages["loose-definition"] == {"en", "de"}
     assert languages["year-or-count"] == {"en"}  # the rule raises none in German
+
+
+def test_the_loose_definitions_of_1707_are_among_them() -> None:
+    sentences = " ".join(c.sentence for c in CASES if c.kind == "loose-definition")
+    for printed in (
+        "Strafgesetzbuch",
+        "(StGB)",
+        "eXtensible Markup Language (XML)",
+        "Support Vector Machine (SVM classifier)",
+    ):
+        assert printed in sentences
+    wanted = {(c.want, item_of(c.id, "real").want) for c in CASES if c.kind == "loose-definition"}
+    # a bracket that is no definition, alone and with the neighbours a paper would have
+    assert ("a", "a") in wanted
+    assert ("b", "b") in wanted
 
 
 def test_the_seven_cases_of_1645_that_raise_a_doubt_are_among_them() -> None:

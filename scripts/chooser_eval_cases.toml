@@ -13,7 +13,9 @@
 #   issue               where the sentence comes from
 #
 # The options: year-or-count a = a year, b = a count; citation-or-date a = a citation,
-# b = a date or period; unit-or-variable a = a unit, b = a variable or symbol.
+# b = a date or period; unit-or-variable a = a unit, b = a variable or symbol;
+# loose-definition a = not a definition, read as printed (the rule's own choice on every
+# case), b = a definition, read with a bridge ("Strafgesetzbuch, kurz StGB,").
 
 # --- year-or-count (the rule has no such doubt in German) ------------------------------
 
@@ -365,3 +367,120 @@ before_real = "Jeder Knoten hält seine Schlüssel geordnet."
 after_real = "Eine Suche folgt einem einzigen Pfad."
 after_misleading = "Die Gesamtlänge beträgt 2 m + 30 cm."
 issue = 1682
+
+# --- loose-definition (#1885): a bracket is a definition where the paper goes on to use its
+# short form for the long form; a pointer, a stock or airport code the paper does not use
+# again, or the name of something else is none
+
+[cases.xml-files]
+language = "en"
+kind = "loose-definition"
+sentence = "The records are stored in eXtensible Markup Language (XML) files."
+want = "b"
+before_real = "Each site exports its records once a night."
+after_real = "An XML schema checks every file before the import."
+after_misleading = "The full derivation follows Smith (SM, Section 3)."
+issue = 1885
+
+[cases.svm-classifier]
+language = "en"
+kind = "loose-definition"
+sentence = "We trained a Support Vector Machine (SVM classifier) on the features."
+want = "b"
+before_real = "Each sentence was turned into a vector of word counts."
+after_real = "The SVM reached the best accuracy of the three models."
+after_misleading = "We trained a Support Vector Machine (SVM light) on the features."
+issue = 1885
+
+[cases.svm-light]
+language = "en"
+kind = "loose-definition"
+sentence = "We trained a Support Vector Machine (SVM light) on the features."
+want = "a"
+before_real = "Each model was trained with the default settings of its package."
+after_real = "The package is written in C and runs on a laptop."
+before_misleading = "We trained a Support Vector Machine (SVM classifier) on the features."
+issue = 1885
+
+[cases.smith-supplement]
+language = "en"
+kind = "loose-definition"
+sentence = "The full derivation follows Smith (SM, Section 3)."
+want = "a"
+before_real = "We only sketch the proof here."
+after_real = "Section 4 of the supplementary material lists every parameter."
+before_misleading = "The records are stored in eXtensible Markup Language (XML) files."
+issue = 1885
+
+[cases.microsoft-ticker]
+language = "en"
+kind = "loose-definition"
+sentence = "Shares of Microsoft (MSFT) rose by four percent."
+want = "unsure"
+want_real = "a"
+before_real = "The table names each company by its full name."
+after_real = "Shares of Apple gained two percent on the same day."
+after_misleading = "We use the Natural Language Toolkit (NLTK) for every corpus."
+issue = 1885
+
+[cases.frankfurt-flights]
+language = "en"
+kind = "loose-definition"
+sentence = "Flights from Frankfurt (FRA) were delayed by two hours."
+want = "unsure"
+want_real = "b"
+before_real = "We logged every delayed departure at a single airport."
+after_real = "At FRA, fog caused most of the delays."
+after_misleading = "Shares of Fraport (FRA) fell after the strike."
+issue = 1885
+
+[cases.stgb-betrug]
+language = "de"
+kind = "loose-definition"
+sentence = "Der Betrug ist in § 263 des Strafgesetzbuchs (StGB) geregelt."
+want = "b"
+before_real = "Die Studie fragt, wie Gerichte Betrug bestrafen."
+after_real = "Das StGB nennt dafür bis zu fünf Jahre Freiheitsstrafe."
+after_misleading = "Die Aktie von Siemens (SIE) stieg um vier Prozent."
+issue = 1885
+
+[cases.dsgvo]
+language = "de"
+kind = "loose-definition"
+sentence = "Die Datenschutz-Grundverordnung (DSGVO) gilt in allen Ländern der Union."
+want = "b"
+before_real = "Die Daten der Befragten wurden verschlüsselt gespeichert."
+after_real = "Nach der DSGVO dürfen sie nur für diese Studie genutzt werden."
+after_misleading = "Die Herleitung folgt Zimmermann (ZM, Abschnitt 2)."
+issue = 1885
+
+[cases.zimmermann-zusatz]
+language = "de"
+kind = "loose-definition"
+sentence = "Die Herleitung folgt Zimmermann (ZM, Abschnitt 2)."
+want = "a"
+before_real = "Hier skizzieren wir den Beweis nur."
+after_real = "Abschnitt 3 des Zusatzmaterials nennt alle Parameter."
+before_misleading = "Die Datenschutz-Grundverordnung (DSGVO) gilt in allen Ländern der Union."
+issue = 1885
+
+[cases.siemens-aktie]
+language = "de"
+kind = "loose-definition"
+sentence = "Die Aktie von Siemens (SIE) stieg um vier Prozent."
+want = "unsure"
+want_real = "a"
+before_real = "Die Tabelle nennt jedes Unternehmen mit vollem Namen."
+after_real = "Die Aktie von Bayer verlor am selben Tag zwei Prozent."
+after_misleading = "Der Betrug ist in § 263 des Strafgesetzbuchs (StGB) geregelt."
+issue = 1885
+
+[cases.bayern-befragung]
+language = "de"
+kind = "loose-definition"
+sentence = "Die Befragung lief in Bayern (BY) im Mai."
+want = "unsure"
+want_real = "b"
+before_real = "Wir befragten Landwirte in einem einzigen Land."
+after_real = "In BY antworteten mehr Frauen als Männer."
+issue = 1885

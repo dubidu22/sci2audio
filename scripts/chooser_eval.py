@@ -60,7 +60,7 @@ from sci2audio.textprep import StepContext, run_steps
 
 CASES = Path(__file__).with_name("chooser_eval_cases.toml")
 VARIANTS = ("alone", "real", "misleading", "batch")
-KINDS = ("year-or-count", "citation-or-date", "unit-or-variable")
+KINDS = ("year-or-count", "citation-or-date", "unit-or-variable", "loose-definition")
 UNSURE = "unsure"
 SCORES = ("right", "wrong", "unsure", "none", "failed")
 NOT_SENT = "not sent"
