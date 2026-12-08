@@ -16,7 +16,7 @@ A unit right after a number is read in words, "1" by the unit's gender and case 
 | `der Zentrifuge 9,81 m/s².` | "9 Komma 8 1 Meter pro Quadratsekunde" | handled: units (D-646) |
 | `bei 1,05 g/cm³, der Druck bei 101,3 kPa, der Durchfluss bei 3 l/min.` | "Gramm pro Kubikzentimeter ... Kilopascal ... 3 Liter pro Minute" | handled: units |
 | `Die Zerfallsrate betrug 2 s^−1, und` | "2 pro Sekunde" on both runs (the English twin is #1363) | handled: units |
-| `die Fläche als 2 m^5 hier.` | "2 Meter hoch 5"; today "2 Meter^5 hier.", the voice says "Meter fünf" | open: #1364 |
+| `die Fläche als 2 m^5 hier.` | "2 Meter hoch 5" on both runs (#1364) | handled: units, numbers N-de-9 |
 | `maß 470 Ω bei Raumtemperatur und 2,2 kΩ im` | "470 Ohm ... 2 Komma 2 Kiloohm" | handled: units |
 | `im ersten Monat 2019 kWh, ein` | "zweitausendneunzehn Kilowattstunden" (German reads the year and the count alike) | handled: units, voice |
 | `legte dabei 1.250 km zurück, im Mittel mit 80 km/h.` | "1250 Kilometer ... 80 Kilometer pro Stunde" | handled: numbers N-de-2, units |

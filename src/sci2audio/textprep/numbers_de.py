@@ -26,7 +26,8 @@ reason quotes the printed text (in English, as every reason in the report).
   "am dritten Mai", "12.03.2019" "zwölfter März 2019", "2019-03-12" the same).
 - N-de-7: fractions "1/2" "ein halb", "2/3" "2 Drittel", "17/20" "17 von 20".
 - N-de-8: ratios "3:1" "3 zu 1"; times "13:30 Uhr" "13 Uhr 30".
-- N-de-9: powers "10⁶" "10 hoch 6", "x²" "x Quadrat".
+- N-de-9: powers "10⁶" "10 hoch 6", "x²" "x Quadrat"; a caret power the units step leaves
+  after a unit, "2 m^5" "2 Meter hoch 5" (#1364).
 - N-de-10: Roman numerals after a keyword ("Kapitel IV" is "Kapitel 4").
 
 The statistics step reads the comparison signs (statistics_de.py); units, %, ×, ≈ and µ are
@@ -661,7 +662,7 @@ def _decimals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         if match["symbol"] is not None:
             if not after.word_ends_at(match.start() - 1):
                 continue  # "%.452,5": "452 Komma 5" would leave "%.452", a decimal next time
-        elif _LEADING_POINT.search(text, max(0, match.start() - 2), match.start()):
+        elif _leading_point(text, match.start()):
             continue  # "}.452,5": "452 Komma 5" would leave ".452", a decimal on a second run
         left = _HYPHEN_LEFT.search(text, max(0, match.start() - 24), match.start())
         if left is not None and not _hyphen_range_at(text, left.start()):
@@ -775,6 +776,19 @@ def _unit_read_after(text: str, end: int) -> bool:
 
 
 _LEADING_POINT = re.compile(r"(?:\A|[^\w×]|(?<!\d)[xX])\.\Z")  # a point that would start a decimal
+
+
+def _leading_point(text: str, start: int) -> bool:
+    """True if the point right before `start` would start a decimal on a second run: "}.452,5"
+    leaves ".452" once "452,5" is read, and so may "x.452,5" once the units step reads the "x"
+    as "mal". Not the point of an abbreviation the abbreviations step reads in full: "Max." is
+    "Maximal" then, whose "x" is never "mal", so "Max.452,5" reads as "Max. 452,5" (#1339)."""
+    if not _LEADING_POINT.search(text, max(0, start - 2), start):
+        return False
+    found = last_before(readings_of("abbreviations", text, "de"), start)
+    return found is None or found.end != start
+
+
 _RATIO_BEFORE = re.compile(r"(?<![\d,])\d+(?:,\d+)?:\Z")
 _HYPHEN_AFTER = re.compile(r"-\n?\d")
 _HYPHEN_LEFT = re.compile(r"(?<![\d.,])\d[\d.,]*-\n?\Z")  # a number and a hyphen before
@@ -897,7 +911,7 @@ def _thousands(
         if match["symbol"] is not None:
             if _symbol_left(text, match, after):
                 continue  # "%.1.234": "1234" would leave "%.1234", a decimal next time
-        elif _LEADING_POINT.search(text, max(0, match.start() - 2), match.start()):
+        elif _leading_point(text, match.start()):
             continue  # "}.1.234": "1234" would leave ".1234", a decimal on a second run (#253)
         number = match.group()
         value = int(number.replace(".", ""))
@@ -1718,7 +1732,7 @@ def _thousands_number(text: str, span: tuple[int, int]) -> bool:
     match = _THOUSANDS.match(text, span[0])
     if match is None or match.span() != span or match["symbol"] is not None:
         return False
-    if _LEADING_POINT.search(text, max(0, span[0] - 2), span[0]):
+    if _leading_point(text, span[0]):
         return False
     return not _point_decimal(text, span[0], text[span[0] : span[1]])
 
@@ -1968,6 +1982,31 @@ _JOINED_BEFORE = re.compile(
 _DASH_DIGIT = re.compile(r"\s*[\u2013\u2014\u2012]\s*[\u2212-]?[.,]?\d")
 
 
+# a caret power the units step leaves after a unit it reads: only "^2", "^3" and "^-1" to
+# "^-3" are in its words ("Quadratmeter", "pro Sekunde"), so "2 m^5" is "2 Meter" and "^5",
+# read "hoch 5" as "10^5" is and English reads "to the power of" (#1364)
+_UNIT_POWER = re.compile(
+    r"\^(?:\{(?P<braced>[+\u2212-]?\d+)\}|\((?P<paren>[+\u2212-]?\d+)\)|(?P<bare>[+\u2212-]?\d+))"
+    r"(?![\w⁺⁻^]|[.,]\w)"
+)
+
+
+def _unit_powers(text: str, plain: str) -> list[Candidate]:
+    found = []
+    for unit in readings_of("units", text, "de"):
+        if not text[unit.start : unit.end][-1:].isalpha():
+            continue  # "2 %^5", "2 Mio.^5": no unit symbol takes the power
+        match = _UNIT_POWER.match(plain, unit.end)
+        if match is None:
+            continue
+        exponent = match["braced"] or match["paren"] or match["bare"]
+        printed = text[unit.start : match.end()]
+        words = f" hoch {exponent_words(exponent)}"
+        reason = f'power "{printed}" of a unit read with "{words.strip()}"'
+        found.append(Candidate(match.start(), match.end(), words, reason))
+    return found
+
+
 def _letter_power(exponent: str) -> str | None:
     # only the square has a word, "x Quadrat": German says "x hoch 3" where English says "cubed"
     return " Quadrat" if exponent == "2" else None
@@ -2007,6 +2046,8 @@ def _powers(text: str, plain: str) -> list[Candidate]:
             f" hoch {exponent_words(exponent)}"
         )
         found.append((_power(text, match, words), None if letter else match.start("base")))
+    caret = {c.start for c, _base in found}
+    found += [(c, None) for c in _unit_powers(text, plain) if c.start not in caret]
     for match in _LETTER_POWER.finditer(plain):
         if match["base"] in SQUARED_STATISTICS and match["exp"] == "²":
             continue
