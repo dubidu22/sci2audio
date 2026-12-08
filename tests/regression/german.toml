@@ -7557,3 +7557,31 @@ expected = [
     "Der Wert 110⁴−10 hoch 6 ist seltsam, 210⁴−10 hoch 6 auch.",
     "Es ist 3,10⁴−10 hoch 6 und 3.10⁴−10 hoch 6 hier.",
 ]
+
+[[case]]
+id = "de-the-low-single-quote-opens-a-sentence-as-the-low-double-quote-does"
+audit = 0
+issue = 1314
+goal = "Das einfache Anführungszeichen unten ‚ (U+201A) öffnet einen Satz wie „ (ruling of 5 Dec 2026, #1314): 'Das war gut. ‚Neu‘ ist es.' wird vor ‚ geschnitten, 'Es gilt ‚Absatz 2. Absatz 3‘ hier.' nach '2.', und 'z. B.' direkt hinter ‚ beendet keinen Satz; die Abkürzung vor ‚ behält ihren Punkt, wie vor „. Beim ersten und beim zweiten Lauf gleich."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Das war gut. ‚Neu‘ ist es." },
+    { kind = "paragraph", text = "Es gilt ‚Absatz 2. Absatz 3‘ hier." },
+    { kind = "paragraph", text = "Er sagte ‚z. B. Das gilt.‘" },
+    { kind = "paragraph", text = "Es dauerte 2 Std. ‚Danach‘ kam er." },
+]
+expected = [
+    "Das war gut. ‚Neu‘ ist es.",
+    "Es gilt ‚Absatz 2. Absatz 3‘ hier.",
+    "Er sagte ‚zum Beispiel Das gilt.‘",
+    "Es dauerte 2 Stunden. ‚Danach‘ kam er.",
+]
+utterances = [
+    "Das war gut.",
+    "‚Neu‘ ist es.",
+    "Es gilt ‚Absatz 2.",
+    "Absatz 3‘ hier.",
+    "Er sagte ‚zum Beispiel Das gilt.‘",
+    "Es dauerte 2 Stunden.",
+    "‚Danach‘ kam er.",
+]

@@ -1275,6 +1275,15 @@ def test_a_dotted_date_glued_to_a_dash_reads_the_same_on_a_second_run(
             "Es gilt \u201eAbsatz 2. Absatz 3\u201c hier.",
         ),
         ("Es gilt (Abs. 2. Abs. 3) hier.", "Es gilt (Absatz 2. Absatz 3) hier."),
+        # ... and the low single quote, which the cutter looks past too (#1314)
+        (
+            "Es gilt \u201aAbsatz 2. Absatz 3\u2018 hier.",
+            "Es gilt \u201aAbsatz 2. Absatz 3\u2018 hier.",
+        ),
+        (
+            "Es waren 3. \u201aDie Studie\u2018 lief.",
+            "Es waren 3. \u201aDie Studie\u2018 lief.",
+        ),
     ],
 )
 def test_german_ranges_and_dotted_numbers_read_the_same_on_a_second_run(
