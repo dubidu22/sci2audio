@@ -6,7 +6,14 @@ import pytest
 from test_layout import GUTTER, LEFT, MIDDLE
 from test_layout_paragraphs import _row
 
-from sci2audio.layout.rows import Row, ends, hyphen_end, row_rules, sentence_end
+from sci2audio.layout.rows import (
+    Row,
+    abbreviation_end,
+    ends,
+    hyphen_end,
+    row_rules,
+    sentence_end,
+)
 from sci2audio.layout.settings import LayoutSettings
 
 PITCH = 14.0
@@ -99,6 +106,30 @@ def test_an_abbreviation_ends_no_sentence_before_a_figure_in_a_gutter(end: str) 
 )
 def test_a_word_before_a_full_stop_ends_a_sentence_before_a_figure_in_a_gutter(end: str) -> None:
     assert sentence_end(_row(end, LEFT, 100, LEFT_END, LEFT_COLUMN, 1))
+
+
+@pytest.mark.parametrize(
+    ("end", "abbreviated"),
+    [
+        ("Werte wie z. B.", True),
+        ("Smith et al.", True),
+        ("values in Fig.", True),
+        ("Werte (vgl. Abb.)", True),
+        ("collected in 2019.", False),
+        ("am 3.", False),
+        ("it ends.", False),
+        ("Ende:", False),
+    ],
+)
+def test_only_a_word_s_abbreviation_ends_no_sentence_for_a_paragraph_that_might_go_on(
+    end: str, abbreviated: bool
+) -> None:
+    """#2060: a paragraph whose last line ends in a common abbreviation runs on across a
+    figure's column break; a number's full stop, which ends no sentence for the figure in a
+    gutter (`sentence_end`), still ends the paragraph there, as a sentence often ends in a
+    number ("line 9.")."""
+    row = _row(end, LEFT, 100, LEFT_END, LEFT_COLUMN, 1)
+    assert abbreviation_end(row) is abbreviated
 
 
 # Words, compounds and ranges broken over a line's end (#61, #966, #1044)

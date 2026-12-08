@@ -651,3 +651,37 @@ def test_no_join_words_side_by_side_and_no_word_glued_on_after_a_removal(
     once = read_all(printed)
     assert once == said
     assert read_all(once) == once
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "Es gilt [1] X [2] hier.",
+        "Siehe [1] X [2].",
+        "Es gilt [1], X [2] hier.",
+        "Es gilt [1], [2] X [3] hier.",
+        "Wie in [1], [2] X [3] gezeigt.",
+        "Wie in [1, 2] X [3] gezeigt.",
+        "Wie in [1] und [2] X [3] gezeigt.",
+        "Wie in [1] X [2] und [3] gezeigt.",
+        "Wie in [1] X [2] X [3] gezeigt.",
+        "Wie in [1]–[3] X [5] gezeigt.",
+        "Es gilt [1]–[3] X [5] hier.",
+        "Zwischen [1] X [3] liegt es.",
+        "Entweder [1] X [3] zeigt es.",
+        "Es gilt, z. B. [1] X [3], hier.",
+        "Wie in Ref. [1] X [3] gezeigt.",
+        "Es gilt [1] X [2] X (Müller, 2019) hier.",
+        "Es gilt [1] X (Müller, 2019) hier.",
+        "Siehe (Müller, 2019) X [1].",
+        "Wie in [MH17] X [Fa14] gezeigt.",
+        "Wie in Tabelle [1] X [2] gezeigt.",
+    ],
+)
+def test_bzw_joins_citations_as_oder_does(printed: str) -> None:
+    """ "bzw." joins square brackets and runs of citations as "oder" does, read
+    "beziehungsweise" where "oder" reads "oder" (#1396 ruling, #2059)."""
+    oder = read_all(printed.replace("X", "oder"))
+    bzw = read_all(printed.replace("X", "bzw."))
+    assert bzw == oder.replace("oder", "beziehungsweise")
+    assert read_all(bzw) == bzw

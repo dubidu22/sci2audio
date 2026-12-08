@@ -74,6 +74,7 @@ from sci2audio.layout.order import Element
 from sci2audio.layout.rows import (
     Row,
     RowRules,
+    abbreviation_end,
     below,
     ends,
     hyphen_end,
@@ -704,8 +705,10 @@ class Paragraphs:
         """True if the open paragraph is running text that could go on and the row interrupts
         it after a figure or a column or page break (a footnote, a float at a page's top)."""
         last = self.open[-1]
-        if len(self.open) < 2 or last.bold or not self.rules.runs_on(last) or ends(last):
+        if len(self.open) < 2 or last.bold or not self.rules.runs_on(last):
             return False
+        if ends(last) and not abbreviation_end(last):
+            return False  # (an abbreviation ends no sentence, as figure text reads it, #2060)
         if self._gutter(row) or self._gutter(last):
             return False  # (a figure's rows in a gutter neither set aside nor are, #958)
         if not self._interrupts(row, last):
