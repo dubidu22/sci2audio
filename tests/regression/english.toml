@@ -9697,7 +9697,7 @@ expected = [
 id = "an-accent-right-before-another-accent-and-a-letter-reads-the-same-twice"
 audit = 0
 issue = 1350
-goal = "An accent right before another accent is not read, unless both accents and the letter after them make one character ('¨´u' and '´¨u' read 'ǘ'), judged on the first run as a second run judges it (ruling of 5 Dec 2026, #1350, D-577): '´¸cf.-MIT' reads 'compare-MIT', '`$HOME`¸´i.e.`~/bin`' reads '`$HOME`that is`~/bin`', 'x =¨´s' reads 'x equals ś' and '´[2]¸cf.' reads 'compare', on both runs. Across a removed citation an accent joins no letter ('´[2]¨u' reads 'ü'), and an accent after a dropped one is judged by what is before them ('it¨´s' reads 'it´s'). A single accent joining its letter and the accent before an abbreviation (#1329) read as before."
+goal = "An accent right before another accent is not read, unless both accents and the letter after them make one character ('¨´u' and '´¨u' read 'ǘ'), judged on the first run as a second run judges it (ruling of 5 Dec 2026, #1350, D-577): '´¸cf.-MIT' reads 'compare-MIT', '`$HOME`¸´i.e.`~/bin`' reads '`$HOME`that is`~/bin`', 'x =¨´s' reads 'x equals ś' and '´[2]¸cf.' reads 'compare', on both runs. Across a removed citation an accent joins no letter ('´[2]¨u' reads 'ü'), and an accent after a dropped one is judged as a second run finds it, without that one ('it¨´s' reads 'it´s', an apostrophe; '10 kHz˘ˆ' reads '10 kHzˆ', a hat on a symbol, as '10 kHzˆ' does; '3xˇ¸;' reads '3 times ;'). A single accent joining its letter and the accent before an abbreviation (#1329) read as before."
 blocks = [
     { kind = "paragraph", text = "´¸cf.-MIT" },
     { kind = "paragraph", text = "`$HOME`¸´i.e.`~/bin`" },
@@ -9709,6 +9709,8 @@ blocks = [
     { kind = "paragraph", text = "the letter ´u here" },
     { kind = "paragraph", text = "the letter ´[2]¨u here" },
     { kind = "paragraph", text = "So it¨´s here." },
+    { kind = "paragraph", text = "It is 10 kHz˘ˆ here." },
+    { kind = "paragraph", text = "It is 3xˇ¸; here." },
 ]
 expected = [
     "compare-MIT",
@@ -9721,4 +9723,6 @@ expected = [
     "the letter ú here",
     "the letter ü here",
     "So it´s here.",
+    "It is 10 kHzˆ here.",
+    "It is 3 times ; here.",
 ]

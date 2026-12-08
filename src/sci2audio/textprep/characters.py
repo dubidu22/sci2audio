@@ -388,10 +388,8 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     char = text[i]
     j = _skip_forward(text, i + 1)
     k = _skip_back(text, i - 1)
-    # an accent right before this one is not read, or stands with it on its letter, so what
-    # this one is judged after is what is read before them both, as a second run finds (#1350)
-    while k >= 0 and text[k] in ACCENTS:
-        k = _skip_back(text, k - 1)
+    if k >= 0 and text[k] in ACCENTS:
+        return _after_accents(text, i, k, language)
     past = _past_removals(text, j, language) if language is not None else j
     if past != j and text[past : past + 1].isalnum():
         # links and citations glued after it go, and a second run finds the accent before
@@ -445,6 +443,20 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     if is_stray(text, i, before, after, read_as_words=words):
         return _Run("stray", i, i + 1, "")
     return None
+
+
+def _after_accents(text: str, i: int, k: int, language: str | None) -> _Run | None:
+    """The accent at `i`, right after the accent at `k`, judged without the accents right
+    before it, as a second run finds it: they are not read, or stand with it on its letter,
+    so another step may read what is before them otherwise ("10 kHz˘ˆ" is "10 kHzˆ", a hat
+    on a symbol then; #1350)."""
+    while k >= 0 and text[k] in ACCENTS:
+        k = _skip_back(text, k - 1)
+    run = _accent(text[: k + 1] + text[i:], k + 1, language)
+    if run is None:
+        return None
+    shift = i - (k + 1)
+    return _Run(run.kind, run.start + shift, run.end + shift, run.replacement)
 
 
 def _before_an_accent(text: str, i: int, j: int, language: str | None) -> _Run:
