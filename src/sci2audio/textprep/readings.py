@@ -125,11 +125,14 @@ class Words:
 @dataclass(frozen=True)
 class Finder:
     """A step's finder ("my readings in this block text, in this language"), the steps whose
-    readings it asks for, and the step's words in a language."""
+    readings it asks for, and the step's words in a language. `kinds` names the kinds of
+    unread span a finder asks about where no row of the table names them for it: a question
+    that is not a step's own has no row (#2122)."""
 
     read: Callable[[str, str], Sequence[Reading]]
     asks: tuple[str, ...] = ()
     words: Callable[[str], Words] = lambda _language: Words()
+    kinds: tuple[Unread, ...] = ()
 
 
 class ReadingsError(RuntimeError):
@@ -175,11 +178,12 @@ def _enter(name: str) -> list[str]:
 
 def _may_ask(asker: str, name: str) -> bool:
     """True if the answer of `asker` names `name` among what it asks: a step's readings
-    through its readings entry and the kinds its rules ask about (`Row.rules`), a kind of
-    unread span through its own entry (`Kind.asks`)."""
+    through its readings entry and the kinds its rules ask about (`Row.rules`, or
+    `Finder.kinds` for a question with no row), a kind of unread span through its own entry
+    (`Kind.asks`)."""
     finder = _finders().get(asker)
     if finder is not None:
-        if name in finder.asks:
+        if name in finder.asks or name in finder.kinds:
             return True
         row = rows().get(asker)
         return row is not None and any(read.kind == name for read in row.rules)
@@ -383,7 +387,10 @@ def _finders() -> dict[str, Finder]:
         "abbreviations": Finder(abbreviations.find_readings),
         # with every citation still in the text: where citations go is decided with these,
         # and the step's own readings ask where citations go (#405)
-        BEFORE_CITATIONS: Finder(abbreviations.find_readings_before_citations),
+        # they still look past links (#253), so they ask where links go (#2122)
+        BEFORE_CITATIONS: Finder(
+            abbreviations.find_readings_before_citations, kinds=(Unread.LINKS,)
+        ),
         # with every link and citation still in the text: the links step asks whether an
         # abbreviation before a link reads its full stop, and the step's own readings ask
         # where links go (#1116)
@@ -695,7 +702,8 @@ def questions() -> dict[str, tuple[str, ...]]:
     for step, finder in _finders().items():
         row = rows().get(step)
         rules = tuple(read.kind.value for read in row.rules) if row is not None else ()
-        asked[step] = tuple(dict.fromkeys((*finder.asks, *rules)))
+        kinds_asked = tuple(kind.value for kind in finder.kinds)
+        asked[step] = tuple(dict.fromkeys((*finder.asks, *rules, *kinds_asked)))
     for step, row in rows().items():
         reads = [*row.reads, *(read for found in row.sets.values() for read in found)]
         reads += [*row.views.values(), *row.rules]

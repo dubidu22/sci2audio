@@ -450,6 +450,7 @@ _LONE = re.compile("[" + "".join(ACCENTS) + "](?![^\\W_])")
 @example(("x =\u00a8\u00b4s", "en"))  # #1350
 @example(("\u00b4[2]\u00b8cf.", "en"))  # #1350: a removed citation between the two
 @example(("4\u00d7https://a.org/x\u00b8 = (", "en"))  # #1989: "=" judged past the link
+@example(("d.h.https://a.org/x\u00b4z.B.", "de"))  # #2122: an abbreviation before a link
 @example(("d.h.\u00b4(Marasovic\u00b4, 2019),\u00b4\u00b4", "en"))  # #1973
 @example(("d.h.\u00b4(Marasovic, 2019),\u00b4\u00b4", "en"))  # #1973
 @example(("so.\u00b4(Smith\u00b4, 2019),\u00b4\u00b4 x", "en"))  # #1973
@@ -628,6 +629,16 @@ def test_the_citations_the_units_step_asks_about_never_fail(text: str, language:
     # not ask the units step back about the "3" after "[2]", and may ask whether "z.B."
     # reads its full stop (#1329)
     first, second = _two_runs(text, language)
+    assert first == second
+
+
+@pytest.mark.parametrize(
+    "text", ["d.h.https://a.org/x\u00b4z.B.", "Jh.\u21d21 und S.https://a.org/x 12."]
+)
+def test_the_abbreviations_before_a_citation_may_ask_where_links_go(text: str):
+    # the statistics step, and the citation guess through it, asks the abbreviations before
+    # citations, which look past links and so ask the links kind: their entry names it (#2122)
+    first, second = _two_runs(text, "de")
     assert first == second
 
 
