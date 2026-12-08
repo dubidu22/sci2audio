@@ -8091,3 +8091,22 @@ expected = [
     "Das Team maß 3x[2] mehr Lärm.",
     "Das Team maß 3 mal mehr und 3 mal weniger Lärm.",
 ]
+
+[[case]]
+id = "de-links-a-link-glued-to-an-opening-bracket-reads-as-with-a-space"
+audit = 0
+issue = 2002
+goal = "Ein Link, an dem eine öffnende Klammer klebt, deren schließende später im Satz nach Leerraum folgt, endet vor dieser Klammer: die Klammer und ihr Inhalt lesen sich als eigene Klammer, wie mit einem Leerzeichen davor, und keine einzelne ')' bleibt stehen ('Noise vgl. https://x.org/d(siehe https://x.org/c) stört.' liest 'Noise stört.' wie der Text mit Leerzeichen), auch hinter einem Link, der in einer Klammer klebt. Eine Klammer, die bleibt, behält das Leerzeichen vor dem Link wie der Text mit Leerzeichen ('Daten unter https://x.org/d(siehe den Code) hier.' liest 'Daten (siehe den Code) hier.'); in beiden Läufen gleich (D-577, #2002, Entscheid vom 7. Dez. 2026)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Noise(siehe https://x.org/c)vgl. https://x.org/d(siehe https://x.org/c) stört." },
+    { kind = "paragraph", text = "Noise vgl. https://x.org/d(siehe https://x.org/c) stört." },
+    { kind = "paragraph", text = "Noise vgl. https://x.org/d (siehe https://x.org/c) stört." },
+    { kind = "paragraph", text = "Daten unter https://x.org/d(siehe den Code) hier." },
+]
+expected = [
+    "Noise stört.",
+    "Noise stört.",
+    "Noise stört.",
+    "Daten (siehe den Code) hier.",
+]
