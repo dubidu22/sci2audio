@@ -9775,3 +9775,61 @@ expected = [
     "for example equals 3",
     "= 3",
 ]
+
+[[case]]
+id = "links-two-links-joined-after-a-full-stop-or-in-their-own-quotes-form-one-run"
+audit = 0
+issue = 2123
+goal = "Two links joined by 'and' or 'or' form one run, as bare 'https://a.org/a and https://b.org/b' does, also when a full stop stands right after the first and a lower-case join word follows it, and when each link stands in its own quotation marks or guillemets, with or without the punctuation inside them, or in emphasis set close: no lone 'and' or 'or' is left, and the closing-mark handling of #1245/#1301 applies (ruling of 8 Dec 2026, docs/decisions/2026-12-08-2123.md). A capital after the full stop starts a new sentence, so 'And' keeps two runs; a link and a word joined by 'and' are untouched (#257)."
+blocks = [
+    { kind = "paragraph", text = "It is at https://a.org/a. and https://b.org/b. Then more." },
+    { kind = "paragraph", text = "It is at https://a.org/a. or https://b.org/b." },
+    { kind = "paragraph", text = "It is at https://a.org/a. and https://b.org/b for everyone." },
+    { kind = "paragraph", text = "It is at \"https://a.org/a\" and \"https://b.org/b\". Then more." },
+    { kind = "paragraph", text = "It is at \"https://a.org/a.\" and \"https://b.org/b.\" Then more." },
+    { kind = "paragraph", text = "It is at “https://a.org/a” or “https://b.org/b”. Then more." },
+    { kind = "paragraph", text = "It is at «https://a.org/a» and «https://b.org/b». Then more." },
+    { kind = "paragraph", text = "It is at \"https://a.org/a\", and \"https://b.org/b\". Then more." },
+    { kind = "paragraph", text = "It is at \"https://a.org/a\", \"https://b.org/b\". Then more." },
+    { kind = "paragraph", text = "It is at *https://a.org/a* and *https://b.org/b*. Then more." },
+    { kind = "paragraph", text = "It is at https://a.org/a. And https://b.org/b is new." },
+    { kind = "paragraph", text = "We thank https://a.org/a. and Smith here." },
+]
+expected = [
+    "It is. Then more.",
+    "It is.",
+    "It is for everyone.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "It is. Then more.",
+    "It is. And is new.",
+    "We thank Smith here.",
+]
+
+[[case]]
+id = "links-as-in-goes-with-the-link-after-it"
+audit = 0
+issue = 2123
+goal = "'as in' before a run of links goes with it, as the German ', etwa' does, with the comma before it where the run then ends the clause: 'Some tools print a link, as in https://q.org/a. Then' reads 'Some tools print a link. Then', for one link and for a run, bare or quoted, and in a bracket as '(see https://q.org/a)' (ruling of 8 Dec 2026, docs/decisions/2026-12-08-2123-3.md). Only 'as in' joins `before` as a pair; a lone 'as' or 'in' goes as before."
+blocks = [
+    { kind = "paragraph", text = "Some tools print a link inside quotation marks, as in \"https://quotes.example.org/a.\" and \"https://quotes.example.org/b.\" Then the sentence goes on." },
+    { kind = "paragraph", text = "Some tools print a link, as in https://q.org/a. Then the sentence goes on." },
+    { kind = "paragraph", text = "Some tools print a link, as in https://q.org/a and https://q.org/b. Then the sentence goes on." },
+    { kind = "paragraph", text = "It works as in https://q.org/a and more." },
+    { kind = "paragraph", text = "See it (as in https://q.org/a) here." },
+    { kind = "paragraph", text = "We cite it as https://q.org/a here." },
+    { kind = "paragraph", text = "It is shown in https://q.org/a here." },
+]
+expected = [
+    "Some tools print a link inside quotation marks. Then the sentence goes on.",
+    "Some tools print a link. Then the sentence goes on.",
+    "Some tools print a link. Then the sentence goes on.",
+    "It works and more.",
+    "See it here.",
+    "We cite it here.",
+    "It is shown here.",
+]

@@ -23,7 +23,7 @@ A URL, DOI, arXiv id or e-mail address is never spelled out; it goes, and the se
 | `»https://schule.example.org/projekt«Haverkamp and lists` | "Haverkamp and lists": the link and its marks go, the glued name stays | handled: links |
 | `Neither the school nor https://partner.example.org nor the funder` | "Neither the school nor the funder" | handled: links |
 | `from https://forms.example.org/consent?id=42&lang=en, and` | "a template, and" | handled: links |
-| `as in "https://quotes.example.org/a." and "https://quotes.example.org/b." Then` | no stray "as and." (reads "as and." today) | open: #2123 |
+| `as in "https://quotes.example.org/a." and "https://quotes.example.org/b." Then` | "Some tools print a link inside quotation marks. Then the sentence goes on.": the two quoted links are one run, and "as in" and the comma before it go with it (#2123) | handled: links |
 | `a closing bracket (https://brackets.example.org/x)).` | "a closing bracket." | handled: links |
 | `A short address such as example.org/t may also` | "A short address such as this may also ..." or the address kept; reads "A short address such may also" today: the "as" of "such as" goes with the link | new |
 | `as here: example.com.` | kept as printed today (a bare domain without a path is no link to the step); "example dot com" is short enough to hear | handled: links |

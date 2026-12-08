@@ -153,6 +153,10 @@ class LayoutSettings:
     #                              left edge, or further
     number_reach: float = 0.5  # em: an equation number ends this close to its column's
     #                            right edge
+    # the white before a display's equation number is at least this many times as wide as a
+    # gap in the line next to it that it stands over; then it is no table cell's white and
+    # cuts no line (#2111). The corpus's are 10 to 32 times as wide.
+    number_white: float = 3.0
     display_gap: float = 2.0  # em: a display's row opening with a sign ("≤ …", "+ …") goes
     #                           on with the rows above it this far under them (#1954)
     math_share: float = 0.4  # a display line without a number is a formula if this share of
