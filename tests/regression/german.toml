@@ -7672,3 +7672,30 @@ expected = [
     "Es sind 5 Newton (2019) und 5 Newton (2019).",
     "Eine Kraft von 1687 Newton (2019).",
 ]
+
+[[case]]
+id = "de-citations-brackets-joined-by-oder-are-one-run"
+audit = 0
+issue = 2015
+goal = "'oder' verbindet einen Lauf von Quellen wie 'und', für Läufe mit einer Autor-Jahr-Klammer und gemischte Läufe, und der Lauf wird als eine Quelle entschieden (Entscheid vom 7. Dez. 2026, #2015, nach #622 und #1392): als Einschub geht er ganz, kein 'oder' bleibt stehen ('Es gilt (Smith, 2019) oder (Lee, 2020) hier.' liest 'Es gilt hier.', vorher 'Es gilt oder hier.'); gehört er zum Satz, wird er ganz gelesen, jede Verbindung wie gedruckt ('Siehe Smith oder Lee.', vorher 'Siehe Smith oder.'); nach 'entweder' braucht er zwei Glieder wie nach 'zwischen' und 'beide' ('Entweder Smith oder Lee gilt.', vorher 'Entweder oder gilt.'). Wie bisher: Läufe aus eckigen Klammern allein, die Listen sind (#622, D-791)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt (Smith, 2019) oder (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Siehe (Smith, 2019) oder (Lee, 2020)." },
+    { kind = "paragraph", text = "Siehe (Müller, 2019), (Kim, 2018) oder (Lee, 2020)." },
+    { kind = "paragraph", text = "Es gilt [1] oder (Smith, 2019) hier." },
+    { kind = "paragraph", text = "Entweder (Smith, 2019) oder (Lee, 2020) gilt." },
+    { kind = "paragraph", text = "Entweder [1] oder [3] gilt." },
+    { kind = "paragraph", text = "Es gilt [1] oder [3] hier." },
+    { kind = "paragraph", text = "Siehe [1], [2] oder [3]." },
+]
+expected = [
+    "Es gilt hier.",
+    "Siehe Smith oder Lee.",
+    "Siehe Müller, Kim oder Lee.",
+    "Es gilt hier.",
+    "Entweder Smith oder Lee gilt.",
+    "Entweder Quellen 1 oder 3 gilt.",
+    "Es gilt Quellen 1 oder 3 hier.",
+    "Siehe Quellen 1, 2 oder 3.",
+]
