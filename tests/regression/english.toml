@@ -9313,3 +9313,19 @@ expected = [
     "See references 1, 3 or 5.",
     "It holds here.",
 ]
+
+[[case]]
+id = "links-after-a-soft-hyphen-at-a-line-end"
+audit = 0
+issue = 2050
+goal = "A soft hyphen at a line end right before a link the step removes goes with its line break on the first run, as a second run, the link gone, drops it: mid-block and at the block's end (D-577), as before a removed citation (#1407). Without the line break a soft hyphen keeps its rule."
+blocks = [
+    { kind = "paragraph", text = "The data are avail­\nhttps://x.org more here." },
+    { kind = "paragraph", text = "The data are on the site­\nhttps://x.org" },
+    { kind = "paragraph", text = "The data are avail­ https://x.org more here." },
+]
+expected = [
+    "The data are avail more here.",
+    "The data are on the site",
+    "The data are avail more here.",
+]

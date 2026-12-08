@@ -88,6 +88,21 @@ _CANDIDATE = re.compile(
 )
 
 
+def clear_of_soft_line_end(text: str, start: int, end: int) -> int:
+    """Where another step's removal of text[start:end] starts: past the line break right
+    after a soft hyphen, so this step drops the hyphen with its break, as a second run, the
+    removed text gone, drops it; a removal that took the break would set that edit aside and
+    leave the hyphen on the first run alone (#1407, #2050). A removal that is the break alone
+    keeps it, as nothing would be left to remove."""
+    if (
+        end > start + 1
+        and text[start : start + 1] == "\n"
+        and text[start - 1 : start] == SOFT_HYPHEN
+    ):
+        return start + 1
+    return start
+
+
 def is_stray(text: str, i: int, before: str, after: str, *, read_as_words: bool = False) -> bool:
     """Whether the spacing accent at `i` composes onto nothing, from what is read beside it
     ("" at a text's edge).
