@@ -8051,3 +8051,28 @@ expected = [
     "Es waren Maximal 452 Komma 5 Punkte.",
     "Es waren Box.452,5 und Box.1.234 Punkte.",
 ]
+
+[[case]]
+id = "de-a-unit-with-a-caret-power-other-than-two-or-three-reads-hoch"
+audit = 0
+issue = 1364
+goal = "A unit with a caret power other than 2 or 3 reads '<unit> hoch N', as '10^5' reads '10 hoch 5' and English reads 'to the power of' ('2 m^5' is '2 Meter hoch 5', never 'Meter^5'); a negative one too ('m^-4', 'Meter hoch minus 4'), after 'pro' too, and after a unit of more than one letter ('km^4'); 'm^2' stays 'Quadratmeter', 'm^3' 'Kubikmeter' and 's^-1' 'pro Sekunde', on both runs (#1364)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Die Fläche als 2 m^5 hier." },
+    { kind = "paragraph", text = "Es dauerte 2 s^5 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^{5} und 2 m^(5) hier." },
+    { kind = "paragraph", text = "Es sind 2 m^-4 hier." },
+    { kind = "paragraph", text = "Es kostet 3 Euro pro m^5 hier." },
+    { kind = "paragraph", text = "Es sind 2 km^4 und 2 m s^5 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^2, 2 m^3 und 2 s^-1 hier." },
+]
+expected = [
+    "Die Fläche als 2 Meter hoch 5 hier.",
+    "Es dauerte 2 Sekunden hoch 5 hier.",
+    "Es sind 2 Meter hoch 5 und 2 Meter hoch 5 hier.",
+    "Es sind 2 Meter hoch minus 4 hier.",
+    "Es kostet 3 Euro pro Meter hoch 5 hier.",
+    "Es sind 2 Kilometer hoch 4 und 2 Meter Sekunden hoch 5 hier.",
+    "Es sind 2 Quadratmeter, 2 Kubikmeter und 2 pro Sekunde hier.",
+]
