@@ -701,6 +701,8 @@ _PIECES = st.sampled_from(
         "extends", "cites", "erweitert", "bestätigt", "wurde", "weil", "die",
         # #1392: runs of author-year brackets, brackets side by side, a run inside a bracket
         "(Lee, 2020)", "&", "(Smith, 2019)[12]", "( [53] and (Smith, 2019) discuss it)", "show",
+        # #2059: "bzw." joins as "oder" does, and the word it is read as does too
+        "oder", "bzw.", "beziehungsweise", "[1] bzw. [3]", "Tabelle [1] bzw. [2]",
     ]
 )  # fmt: skip
 

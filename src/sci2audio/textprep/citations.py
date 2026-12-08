@@ -154,8 +154,12 @@ class CitationWords:
     or_word: str = "or"  # joins a list of numeric citation brackets as `and_word` does (#622)
     # more words that join a nest's items as `and_word` does, read as printed: "sowie" (#1429)
     nest_words: tuple[str, ...] = ()
-    # more words that join a run of citations as `and_word` does, read as printed: "sowie",
-    # "bzw." (#1396)
+    # more words that join as `or_word` does, each as printed and as read: "bzw.",
+    # "beziehungsweise" (#1396 ruling, #2059); the word read joins as the printed one does, so
+    # a second run that meets it reads the same
+    or_words: tuple[tuple[str, str], ...] = ()
+    # more words that join a run of citations as `and_word` does, read as printed: "sowie"
+    # (#1396)
     run_words: tuple[str, ...] = ()
     # pair frames, each its first half (a word of `pair_words`) and its second: "sowohl [1] als
     # auch [3]" is a run whose join is read as printed, each bracket where it stands, but only
@@ -383,7 +387,8 @@ WORDS: dict[str, CitationWords] = {
         and_word="und",
         or_word="oder",
         nest_words=("sowie",),
-        run_words=("sowie", "bzw."),
+        or_words=(("bzw.", "beziehungsweise"), ("beziehungsweise", "beziehungsweise")),
+        run_words=("sowie",),
         frames=(("sowohl", "als auch"),),
         percent_said="Prozent",
         join_words=r"und|oder|sowie|bzw\.|bzw|&",
@@ -1088,8 +1093,12 @@ class _Rules:
         # what joins two square brackets of a list: "[1], [2]", "[2] and [3]", "[2], and [3]"
         # (#257, #414); "or" joins no keys
         self.list_gap = re.compile(rf"\s*,\s*|(?:\s*,)?\s+(?P<join>{words.and_word})\s+")
-        # ... or "or" between the items of a list of numbers: "[1], [2] or [3]" (#622)
-        self.or_gap = re.compile(rf"(?:\s*,)?\s+{words.or_word}\s+")
+        # ... or "or" between the items of a list of numbers: "[1], [2] or [3]" (#622), or a
+        # word that joins as "or" does: "[1] bzw. [2]" (#2059)
+        ors = "|".join(map(re.escape, (words.or_word, *(word for word, _ in words.or_words))))
+        self.or_gap = re.compile(rf"(?:\s*,)?\s+(?P<word>{ors})\s+")
+        # how each word that joins as "or" does is read
+        self.or_said = {words.or_word: words.or_word, **dict(words.or_words)}
         # ... or "&", which joins a list of numbers as "and" does: "[1], [2] & [3]" (#1401)
         self.ampersand_gap = re.compile(r"(?:\s*,)?\s*&\s*")
         self._lists: dict[int, list[_Bracket]] = {}  # this look only
@@ -1104,7 +1113,7 @@ class _Rules:
         # what joins the brackets of a run kept as printed, whatever they hold (#634); ";" as
         # "," does (#1429)
         self.printed_gap = re.compile(
-            rf"\s*[,;]\s*|(?:\s*,)?\s+(?:{words.and_word}|{words.or_word})\s+|\s*[-–—]\s*"
+            rf"\s*[,;]\s*|(?:\s*,)?\s+(?:{words.and_word}|{ors})\s+|\s*[-–—]\s*"
             r"|(?:\s*,)?\s*&\s*"
         )
         self.pair_gap = re.compile(rf"\s+{words.and_word}\s+")
@@ -1114,10 +1123,10 @@ class _Rules:
         # a phrase of `before` at the end of the words before a bracket: "z. B. [1]" (#1396)
         self.before_phrase = re.compile(rf"(?:\A|\s)(?:{phrases or '(?!)'})\Z", re.IGNORECASE)
         # what joins citations into one run (#111): a join, or a space or nothing (#1392);
-        # "or" as "and" does (#622, #2015)
-        run_words = "|".join(map(re.escape, (words.and_word, words.or_word, *words.run_words)))
+        # "or" as "and" does (#622, #2015), and so the words that join as "or" does (#2059)
+        run_words = "|".join(map(re.escape, (words.and_word, *words.run_words)))
         self.run_gap = re.compile(
-            rf"\s*[,;]\s*|(?:\s*,)?\s+(?:{run_words})\s+|(?:\s*,)?\s*&\s*|\s*"
+            rf"\s*[,;]\s*|(?:\s*,)?\s+(?:{run_words}|{ors})\s+|(?:\s*,)?\s*&\s*|\s*"
         )
         # ... and a word of `run_words` alone, which joins no list (#1396)
         only = "|".join(map(re.escape, words.run_words)) or r"(?!)"
@@ -2742,7 +2751,7 @@ class _Rules:
             head = squares[first]
             last, items, joins = self._run(text, squares, first, pages=True)
             paged = [self._paged_item(text, item) for item in items]
-            if any(paged) and "or" in joins:
+            if any(paged) and any(join not in (None, "and") for join in joins):
                 # a page in an "or" run is #622's question: its brackets read as before #625
                 last, items, joins = self._run(text, squares, first, pages=False)
                 paged = [False] * len(items)
@@ -2779,7 +2788,8 @@ class _Rules:
                 join = "and"
             if gap is None and kind == "numbers":
                 gap = self.or_gap.fullmatch(text, squares[last].close + 1, ahead.open)
-                join = "or"
+                # "or", or the word printed that joins as "or" does: "bzw." (#2059)
+                join = "or" if gap is None or gap["word"] == self.words.or_word else gap["word"]
             if gap is None:
                 # side by side, a space or nothing between them, they are one list too, so a
                 # needed word reads them all and never half the run: "Between [1][2] it lies"
@@ -2861,16 +2871,17 @@ class _Rules:
             else text[item[0].open + 1 : item[0].close]
             for item in items
         ]
+        said = {**self.or_said, "and": self.words.and_word, "or": self.words.or_word}
         if len(set(joins) - {None}) > 1:
-            said = {"and": self.words.and_word, "or": self.words.or_word}
             return held[0] + "".join(
                 (", " if join is None else f" {said[join]} ") + item
                 for join, item in zip(joins, held[1:], strict=True)
             )
         inside = ", ".join(held)
-        if "or" in joins:
+        ors = [join for join in joins if join not in (None, "and")]
+        if ors:
             *rest, final = inside.rsplit(", ", 1)
-            inside = f"{rest[0]} {self.words.or_word} {final}"
+            inside = f"{rest[0]} {said[ors[0]]} {final}"
         return inside
 
     def _item_kind(self, text: str, node: _Bracket, pages: bool = False) -> str | None:
@@ -2921,7 +2932,8 @@ class _Rules:
             return False
         if join == "and" and not keys and word not in self.words.pair_words:
             return False
-        join_word = self.words.and_word if join == "and" else self.words.or_word
+        # a word that joins as "or" does is kept as printed: "bzw." (#2059)
+        join_word = {"and": self.words.and_word, "or": self.words.or_word}.get(join, join)
         return join_word in self.words.before
 
     def _paged(self, inside: str) -> tuple[str, str] | None:
@@ -3065,23 +3077,27 @@ class _Rules:
         if mixed is not None:
             return f"{noun} {mixed}"
         last = self.wording.list_and
-        if re.search(rf"\s{re.escape(self.words.or_word)}\s", inside):
-            last = f" {self.words.or_word} "  # a list joined by "or" (#622)
+        for said in self.or_said.values():
+            if re.search(rf"\s{re.escape(said)}\s", inside):
+                last = f" {said} "  # a list joined by "or" (#622) or "bzw." (#2059)
         return f"{noun} {self.wording.list_comma.join(items[:-1])}{last}{items[-1]}"
 
     def _mixed_joins(self, inside: str, items: list[str]) -> str | None:
-        """The items of a run that mixes "and" and "or", each join word as printed and a comma
-        elsewhere ("1, 2 and 3 or 4", #1255), or None for any other run."""
+        """The items of a run that mixes "and" and "or" (or "oder" and "bzw.", #2059), each join
+        word as printed and a comma elsewhere ("1, 2 and 3 or 4", #1255), or None for any other
+        run."""
         joins = []
         for ahead, behind in itertools.pairwise(_ITEMS.finditer(inside)):
             gap = inside[ahead.end() : behind.start()].split()
+            ors = [said for said in self.or_said.values() if said in gap]
             if self.words.and_word in gap:
                 joins.append(self.wording.list_and)
-            elif self.words.or_word in gap:
-                joins.append(f" {self.words.or_word} ")
+            elif ors:
+                joins.append(f" {ors[0]} ")
             else:
                 joins.append(self.wording.list_comma)
-        if self.wording.list_and not in joins or f" {self.words.or_word} " not in joins:
+        # "and" and "or", or "or" and "bzw." (#2059)
+        if len(set(joins) - {self.wording.list_comma}) < 2:
             return None
         return items[0] + "".join(join + item for join, item in zip(joins, items[1:], strict=True))
 
