@@ -227,8 +227,10 @@ def _confidence_intervals(
             # abbreviations step read "Jh.", the units step "1 %" or the "<" read on a second
             # run but not on the first
             reading = reading.lstrip()
-        if _SENTENCE_STOP.match(plain, end):
-            reading = reading.rstrip()  # "50 % KI." is no "Konfidenzintervall ." (#1983)
+        if _SENTENCE_STOP.match(plain, end) or plain.startswith(".", end):
+            # "50 % KI." is no "Konfidenzintervall ." (#1983); before "KI.5" a space would
+            # make ".5" a number of its own, read "0 Komma 5" on a second run (#2040)
+            reading = reading.rstrip()
         found.append(Candidate(start, end, reading, f'"{text[start:end]}" read as "{words}"'))
         found += [_interval(text, interval) for interval in intervals]
     return found
