@@ -505,6 +505,82 @@ def test_the_api_walk_asks_for_the_captures_markdown_as_copy_does(
     ]
 
 
+# The codes the walk expects where they are not 200, by the request's ending; a request asked
+# again expects the next code of its row (a removed document is gone, a saved file is there)
+# and, past its row's end, the last
+_NOT_200 = {
+    ("GET", "/none.txt"): (404,),
+    ("GET", "/none.mp3"): (404,),
+    ("GET", "/chapters/999"): (404,),
+    ("GET", "/figures/0/0"): (404,),
+    ("POST", "/documents/text"): (201,),
+    ("POST", "/cancel"): (409,),
+    ("POST", "/book"): (202,),
+    ("POST", "/voices/preview"): (202,),
+    ("DELETE", "/chunks"): (204,),
+    ("POST", "/quit"): (404,),
+    ("POST", "/api/v1/documents"): (201,),
+    ("DELETE", "/gone?keep_audiobook=false"): (200, 404),
+    ("POST", "/captures/export"): (201, 409, 201),
+    ("POST", "/save-as"): (409,),
+}
+
+
+class _Told(_Answer):
+    """An answer whose body the stub server below fills in."""
+
+    def __init__(self, status: int, body: dict) -> None:
+        super().__init__(status)
+        self.body = body
+
+    def json(self) -> dict:
+        return self.body
+
+
+class _Server:
+    """Answers the API walk as the scan's server would, so the real `_check` passes every
+    check but the one on the Markdown to copy, whose count is `empty_for`'s 0."""
+
+    def __init__(self, empty_for: str | None) -> None:
+        self.empty_for = empty_for
+        self.asked: list[tuple[str, str]] = []
+
+    def fetch(self, url: str, method: str, **options: object) -> _Told:
+        path = url.removeprefix("http://127.0.0.1:1")
+        times = self.asked.count((method, path))
+        self.asked.append((method, path))
+        codes = next((codes for (verb, end), codes in _NOT_200.items()
+                      if verb == method and path.endswith(end)), (200,))  # fmt: skip
+        if path.startswith(("/language", "/appearance")):
+            codes = (303,)
+        body = _Answer(200).json()
+        body["stored"] = method != "DELETE"  # the made-up key, stored until removed
+        if path.startswith("/api/v1/captures/markdown"):
+            shown = path.split("document=")[1]
+            body["count"] = 0 if shown == self.empty_for else 3
+        return _Told(codes[min(times, len(codes) - 1)], body)
+
+
+@pytest.mark.parametrize(("empty_for", "named"), [("", "all"), ("0123456789abcdef", None)])
+def test_the_api_walk_fails_on_an_empty_markdown_to_copy(empty_for: str, named: str | None) -> None:
+    """#1290: an empty Copy text means the walk's captures never reached the Markdown, so
+    the scan would pass without the route having shown one; the walk stops, naming which."""
+    ids = zap.Ids("0123456789abcdef", "fedcba9876543210", "s-1", "a-1", "v-1")
+    context = type("Context", (), {"request": _Server(empty_for)})()
+    with pytest.raises(zap.WalkError) as stopped:
+        zap._every_api_route(context, "http://127.0.0.1:1", ids)
+    assert str(stopped.value) == f"the Markdown to copy for {named or empty_for} is empty"
+
+
+def test_the_stub_server_passes_the_real_walk_when_the_markdown_holds_captures() -> None:
+    """The stub above answers every other check of the walk as the server does, so the
+    error the test before expects can only come from the Markdown's count."""
+    ids = zap.Ids("0123456789abcdef", "fedcba9876543210", "s-1", "a-1", "v-1")
+    server = _Server(empty_for=None)
+    zap._every_api_route(type("Context", (), {"request": server})(), "http://127.0.0.1:1", ids)
+    assert ("GET", "/language?language=en&back=https://elsewhere.example/") in server.asked
+
+
 def test_the_walks_uploads_are_the_same_bytes_on_every_call() -> None:
     """The scan sees the same document hashes on every run (#422): no random file ID and no
     creation time. Two calls in the same second agree even without the fixed date, so the

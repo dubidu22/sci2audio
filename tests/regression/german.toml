@@ -7795,6 +7795,68 @@ expected = [
 ]
 
 [[case]]
+id = "de-a-citation-run-glued-to-a-number-said-as-a-word-goes-whole"
+audit = 0
+issue = 1283
+goal = "A run of numeric citations glued to a number the units step reads as a word ('[2], [3]1 K', 'ein Kelvin') goes whole, as one bracket '[2]1 K' does, and after a reference word is read whole with a space: no piece of it stays ('und Quelle 2, ein Kelvin', 'Quelle 2[3]ein Kelvin' before); '[2]1,5 K' keeps its bracket (#1232, #1283)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es misst 3 K und [2], [3]1 K hier." },
+    { kind = "paragraph", text = "Es misst 3 K und [2],[3]1 K hier." },
+    { kind = "paragraph", text = "Es misst 3 K und [2][3]1 K hier." },
+    { kind = "paragraph", text = "Es misst 3 K und [1]–[3]1 K hier." },
+    { kind = "paragraph", text = "Es misst 3 K [2], [3]1 K hier." },
+    { kind = "paragraph", text = "Wie in Ref. [2], [3]1 K gezeigt." },
+    { kind = "paragraph", text = "Wie in Ref. [2][3]1 K gezeigt." },
+    { kind = "paragraph", text = "Es misst 3 K und [2]1,5 K hier." },
+    { kind = "paragraph", text = "Es misst 3 K und [2] und [3]1 K hier." },
+    { kind = "paragraph", text = "Zwischen [1] und [3]1 K liegt es." },
+]
+expected = [
+    "Es misst 3 Kelvin und ein Kelvin hier.",
+    "Es misst 3 Kelvin und ein Kelvin hier.",
+    "Es misst 3 Kelvin und ein Kelvin hier.",
+    "Es misst 3 Kelvin und ein Kelvin hier.",
+    "Es misst 3 Kelvin ein Kelvin hier.",
+    "Wie in Quellen 2 und 3 ein Kelvin gezeigt.",
+    "Wie in Quellen 2 und 3 ein Kelvin gezeigt.",
+    "Es misst 3 Kelvin und [2]1 Komma 5 Kelvin hier.",
+    "Es misst 3 Kelvin und ein Kelvin hier.",
+    "Zwischen ein Kelvin liegt es.",
+]
+
+[[case]]
+id = "de-a-kept-bracket-glued-to-a-number-reads-as-its-spaced-twin"
+audit = 0
+issue = 1283
+goal = "A square bracket the step keeps as printed ('[Lee19]', '[a]', an equation's '[2]') glued to a number said as a word reads as its spaced twin, 'und [Lee19] ein Kelvin', not '[Lee19]ein Kelvin'; a removal right before a kept bracket glued to a number leaves its space ('Es misst [2]2 Kelvin', not 'Es misst[2]2'); after a reference word a bracket glued to a number reads as the spaced form, 'Quelle 2 2 Kelvin' (#1232, #1283)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es misst 3 K und [Lee19]1 K hier." },
+    { kind = "paragraph", text = "Es misst 3 K und [Lee19] 1 K hier." },
+    { kind = "paragraph", text = "Es misst 3 K und [a]1 K hier." },
+    { kind = "paragraph", text = "In Gleichung [2]1 K hier." },
+    { kind = "paragraph", text = "Es misst (Müller, 2019)[2]2 K hier." },
+    { kind = "paragraph", text = "Es misst (Müller, 2019)[a]1 K hier." },
+    { kind = "paragraph", text = "Siehe Ref. [2]2 K." },
+    { kind = "paragraph", text = "Siehe Ref. [2] 2 K." },
+    { kind = "paragraph", text = "Es misst (siehe [a]1 K) hier." },
+    { kind = "paragraph", text = "Es misst (Müller, 2019)[2],5 K hier." },
+]
+expected = [
+    "Es misst 3 Kelvin und [Lee19] ein Kelvin hier.",
+    "Es misst 3 Kelvin und [Lee19] ein Kelvin hier.",
+    "Es misst 3 Kelvin und [a] ein Kelvin hier.",
+    "In Gleichung [2] ein Kelvin hier.",
+    "Es misst [2]2 Kelvin hier.",
+    "Es misst [a] ein Kelvin hier.",
+    "Siehe Quelle 2 2 Kelvin.",
+    "Siehe Quelle 2 2 Kelvin.",
+    "Es misst (siehe [a] ein Kelvin) hier.",
+    "Es misst [2],5 Kelvin hier.",
+]
+
+[[case]]
 id = "de-a-heading-made-only-of-citations-is-read"
 audit = 0
 issue = 1281
