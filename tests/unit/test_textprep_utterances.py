@@ -1221,6 +1221,9 @@ def test_the_same_word_is_the_same_as_printed() -> None:
             "Siehe Text\u2013Abbildung 1. PrivacyScore ist gut.",
             ["Siehe Text\u2013Abbildung 1.", "PrivacyScore ist gut."],
         ),
+        # ... and a label letter, which goes through the same label check (D-719)
+        ("Siehe (Anhang F. Müller schrieb es).", ["Siehe (Anhang F.", "Müller schrieb es)."]),
+        ("Siehe Anhang F. Müller schrieb es.", ["Siehe Anhang F.", "Müller schrieb es."]),
         # ... the bare form, as before
         (
             "Siehe Abbildung 1. PrivacyScore ist gut.",
