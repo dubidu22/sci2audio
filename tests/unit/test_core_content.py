@@ -272,6 +272,16 @@ def test_a_source_says_how_its_text_was_read() -> None:
     assert from_data(Content, to_data(TEXT)) == TEXT
 
 
+def test_metadata_saved_before_the_programs_were_recorded_loads_with_them_empty() -> None:
+    # a job saved before #2097 states no creator or producer
+    saved = {"title": "A Small Paper", "language": "en"}
+    loaded = from_data(Metadata, saved)
+    assert (loaded.creator, loaded.producer) == ("", "")
+    assert to_data(loaded) == saved
+    made = Metadata(creator="LaTeX with hyperref", producer="pdfTeX-1.40.25")
+    assert from_data(Metadata, to_data(made)) == made
+
+
 @given(content=contents())
 def test_content_round_trips_through_export(content: Content) -> None:
     data = to_data(content)

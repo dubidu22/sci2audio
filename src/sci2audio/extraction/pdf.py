@@ -616,6 +616,8 @@ def _metadata(document: pdfium.PdfDocument) -> Metadata:
         authors=(author,) if author else (),
         date=date,
         language=_language(document),
+        creator=info.get("Creator", "").strip(),
+        producer=info.get("Producer", "").strip(),
     )
 
 

@@ -7820,7 +7820,8 @@ expected = [
 id = "line-end-hyphen-the-american-patterns-allow-no-break-for-is-kept"
 audit = 0
 issue = 1870
-goal = "In a document set with TeX's American hyphenation patterns (its own spelling joins split words where the patterns allow a break), a hyphen at a line end that no earlier rule decides is kept where the patterns allow no break in the joined word: 'burn-' and 'in' is 'burn-in', 'wo-' and 'men' is 'wo-men', still a count after a number, 'follow-' and 'up' is 'follow-up' (ADR 0003, #1336, #1870). The document shows this with at least 20 such joins, 95 in 100 of them on a break of the patterns (#1888)."
+goal = "In a document set with TeX's American hyphenation patterns (its file names a TeX program as its Producer, #2097, and its own spelling joins split words where the patterns allow a break), a hyphen at a line end that no earlier rule decides is kept where the patterns allow no break in the joined word: 'burn-' and 'in' is 'burn-in', 'wo-' and 'men' is 'wo-men', still a count after a number, 'follow-' and 'up' is 'follow-up' (ADR 0003, #1336, #1870). The document shows this with at least 20 such joins, 95 in 100 of them on a break of the patterns (#1888)."
+producer = "pdfTeX-1.40.25"
 blocks = [
     { kind = "paragraph", text = "The information, language, different research and understanding: infor-\nmation, lan-\nguage, dif-\nferent, re-\nsearch, un-\nderstanding." },
     { kind = "paragraph", text = "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis, frequency and calculation: com-\nputer, sys-\ntem, contri-\nbution, exam-\nple, impor-\ntant, sig-\nnificant, partic-\nular, distri-\nbution, exper-\niment, represen-\ntation, struc-\nture, perfor-\nmance, analy-\nsis, fre-\nquency and calcu-\nlation." },
@@ -7950,6 +7951,7 @@ id = "line-end-hyphen-a-document-with-19-joins-its-spelling-settles-takes-no-vet
 audit = 0
 issue = 1888
 goal = "TeX's American patterns keep a hyphen only in a document with at least 20 joins its own spelling settles: with 19, all on a break of the patterns, 'burn-' and 'in' is joined as before, so a short document hyphenated by other software rarely switches the veto on by chance (ADR 0003, #1870, #1888)."
+producer = "pdfTeX-1.40.25"
 blocks = [
     { kind = "paragraph", text = "The information, language, different research and understanding: infor-\nmation, lan-\nguage, dif-\nferent, re-\nsearch, un-\nderstanding." },
     { kind = "paragraph", text = "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency: com-\nputer, sys-\ntem, contri-\nbution, exam-\nple, impor-\ntant, sig-\nnificant, partic-\nular, distri-\nbution, exper-\niment, represen-\ntation, struc-\nture, perfor-\nmance, analy-\nsis and fre-\nquency." },
@@ -7959,6 +7961,23 @@ expected = [
     "The information, language, different research and understanding: information, language, different, research, understanding.",
     "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency: computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis and frequency.",
     "After a burnin period came.",
+]
+
+[[case]]
+id = "line-end-hyphen-a-file-no-tex-program-made-takes-no-veto"
+audit = 0
+issue = 2097
+goal = "TeX's American patterns keep a hyphen only in a file a TeX program made, as its Creator or Producer names it: InDesign breaks words where the patterns do often enough to pass the share (33 of the eLife paper's 34 joins), so in a file whose Producer is 'Adobe PDF Library 15.0', 'strat-' and 'egies' is 'strategies' and 'argu-' and 'ably' is 'arguably', joined as before (ADR 0003, #1870, #2097)."
+producer = "Adobe PDF Library 15.0"
+blocks = [
+    { kind = "paragraph", text = "The information, language, different research and understanding: infor-\nmation, lan-\nguage, dif-\nferent, re-\nsearch, un-\nderstanding." },
+    { kind = "paragraph", text = "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis, frequency and calculation: com-\nputer, sys-\ntem, contri-\nbution, exam-\nple, impor-\ntant, sig-\nnificant, partic-\nular, distri-\nbution, exper-\niment, represen-\ntation, struc-\nture, perfor-\nmance, analy-\nsis, fre-\nquency and calcu-\nlation." },
+    { kind = "paragraph", text = "The strat-\negies are argu-\nably good." },
+]
+expected = [
+    "The information, language, different research and understanding: information, language, different, research, understanding.",
+    "The computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis, frequency and calculation: computer, system, contribution, example, important, significant, particular, distribution, experiment, representation, structure, performance, analysis, frequency and calculation.",
+    "The strategies are arguably good.",
 ]
 
 [[case]]

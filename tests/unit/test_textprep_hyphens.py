@@ -16,7 +16,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from sci2audio.core import BlockKind, Document, EditKind, Span, apply_edits
+from sci2audio.core import BlockKind, Document, EditKind, Metadata, Span, apply_edits
 from sci2audio.extraction import extract_pdf
 from sci2audio.layout import build_document
 from sci2audio.testing import check_text_step, make_document, rebuilt_from_script
@@ -55,15 +55,20 @@ def readings_of(paper: Path) -> dict:
     return READINGS_DE if paper.stem in GERMAN_PAPERS else READINGS
 
 
-def edits_of(*texts: str) -> list[tuple[Span, str]]:
-    document = make_document([(BlockKind.PARAGRAPH, text) for text in texts])
+def edits_of(*texts: str, producer: str = "") -> list[tuple[Span, str]]:
+    document = make_document(
+        [(BlockKind.PARAGRAPH, text) for text in texts], metadata=Metadata(producer=producer)
+    )
     edits = STEP.find(document, EN)
     assert all(edit.kind is EditKind.REMOVE for edit in edits)
     return [(edit.span, edit.reason) for edit in edits]
 
 
-def read(*texts: str) -> list[str]:
-    document = make_document([(BlockKind.PARAGRAPH, text) for text in texts])
+def read(*texts: str, creator: str = "", producer: str = "") -> list[str]:
+    document = make_document(
+        [(BlockKind.PARAGRAPH, text) for text in texts],
+        metadata=Metadata(creator=creator, producer=producer),
+    )
     script = apply_edits(document, STEP.find(document, EN))
     return [
         spoken_text(piece for piece in script if piece.span.block == index)
@@ -265,8 +270,12 @@ def test_english_and_german() -> None:
 # German (#96, D-475): the same rule with the German words of rules 2 and 5.
 
 
-def read_de(*texts: str, language: str = "de") -> list[str]:
-    document = make_document([(BlockKind.PARAGRAPH, text) for text in texts], language)
+def read_de(*texts: str, language: str = "de", producer: str = "") -> list[str]:
+    document = make_document(
+        [(BlockKind.PARAGRAPH, text) for text in texts],
+        language,
+        metadata=Metadata(producer=producer),
+    )
     script = apply_edits(document, STEP.find(document, StepContext(language)))
     return [
         spoken_text(piece for piece in script if piece.span.block == index)
@@ -683,11 +692,15 @@ OFF_POINTS = [
     ("takeover", "take-\nover"),
 ]
 TEX_SET = " ".join(f"{whole} {split}" for whole, split in ON_POINTS)
+# The switch's other condition (#2097): the file names a TeX program as its Creator or
+# Producer. The tests of the share and the count state one, so they test those alone.
+TEX = "pdfTeX-1.40.25"
+TEX_FILE = Metadata(producer=TEX)
 NOT_TEX_SET = " ".join(f"{whole} {split}" for whole, split in OFF_POINTS * 4)
 
 
 def test_1336_a_hyphen_the_patterns_have_no_break_for_is_kept_on_a_tex_set_document() -> None:
-    assert read(TEX_SET, "a burn-\nin period")[1] == "a burn-in period"
+    assert read(TEX_SET, "a burn-\nin period", producer=TEX)[1] == "a burn-in period"
 
 
 @pytest.mark.parametrize(
@@ -706,11 +719,11 @@ def test_1336_a_hyphen_the_patterns_have_no_break_for_is_kept_on_a_tex_set_docum
     ],
 )
 def test_the_patterns_veto_a_join_on_a_tex_set_document(printed: str, spoken: str) -> None:
-    assert read(TEX_SET, printed)[1] == spoken
+    assert read(TEX_SET, printed, producer=TEX)[1] == spoken
 
 
 def test_the_veto_says_why_the_hyphen_is_kept() -> None:
-    reasons = [reason for _, reason in edits_of(TEX_SET, "a burn-\nin period")]
+    reasons = [reason for _, reason in edits_of(TEX_SET, "a burn-\nin period", producer=TEX)]
     assert reasons[-1] == (
         'hyphen at a line end kept, read as one word: "burn-in" '
         "(TeX's American hyphenation patterns allow no break there)"
@@ -718,17 +731,20 @@ def test_the_veto_says_why_the_hyphen_is_kept() -> None:
 
 
 def test_a_document_whose_joins_miss_the_pattern_points_reads_as_without_the_patterns() -> None:
-    assert read(NOT_TEX_SET, "a burn-\nin period")[1] == "a burnin period"
-    assert read(NOT_TEX_SET, "a content-\naddressable memory")[1] == "a contentaddressable memory"
+    assert read(NOT_TEX_SET, "a burn-\nin period", producer=TEX)[1] == "a burnin period"
+    assert (
+        read(NOT_TEX_SET, "a content-\naddressable memory", producer=TEX)[1]
+        == "a contentaddressable memory"
+    )
 
 
 def test_a_document_with_too_few_joins_its_spelling_settles_reads_as_without_the_patterns() -> None:
     # 19 joins on the patterns' breaks are too few, 20 are enough (#1888)
     few = " ".join(f"{whole} {split}" for whole, split in ON_POINTS[:19])
     enough = " ".join(f"{whole} {split}" for whole, split in ON_POINTS[:20])
-    assert read(few, "a burn-\nin period")[1] == "a burnin period"
-    assert read(enough, "a burn-\nin period")[1] == "a burn-in period"
-    assert read("a burn-\nin period") == ["a burnin period"]
+    assert read(few, "a burn-\nin period", producer=TEX)[1] == "a burnin period"
+    assert read(enough, "a burn-\nin period", producer=TEX)[1] == "a burn-in period"
+    assert read("a burn-\nin period", producer=TEX) == ["a burnin period"]
 
 
 def test_the_switch_needs_95_in_100_of_the_spelling_joins_on_pattern_points() -> None:
@@ -737,21 +753,21 @@ def test_the_switch_needs_95_in_100_of_the_spelling_joins_on_pattern_points() ->
     on = " ".join(["information", *["infor-\nmation"] * 19, "natural natu-\nral"])
     off = " ".join(["information", *["infor-\nmation"] * 18, "natural natu-\nral"])
     under = " ".join(["information", *["infor-\nmation"] * 37, "natural", *["natu-\nral"] * 2])
-    assert read(on, "a burn-\nin period")[1] == "a burn-in period"
-    assert read(off, "a burn-\nin period")[1] == "a burnin period"
-    assert read(under, "a burn-\nin period")[1] == "a burnin period"
+    assert read(on, "a burn-\nin period", producer=TEX)[1] == "a burn-in period"
+    assert read(off, "a burn-\nin period", producer=TEX)[1] == "a burnin period"
+    assert read(under, "a burn-\nin period", producer=TEX)[1] == "a burnin period"
 
 
 def test_only_joins_the_spelling_settles_count_for_the_switch() -> None:
     # rule 6's own joins and the hyphens rule 3 keeps are no evidence of the typesetter
     joins_by_rule_6 = " ".join(split for _, split in ON_POINTS)
     kept = " ".join(["pre-training pre-\ntraining"] * len(ON_POINTS))
-    assert read(joins_by_rule_6, "a burn-\nin period")[1] == "a burnin period"
-    assert read(kept, "a burn-\nin period")[1] == "a burnin period"
+    assert read(joins_by_rule_6, "a burn-\nin period", producer=TEX)[1] == "a burnin period"
+    assert read(kept, "a burn-\nin period", producer=TEX)[1] == "a burnin period"
 
 
 def test_the_switch_is_one_for_the_whole_document() -> None:
-    assert read("a burn-\nin period", "x", TEX_SET)[0] == "a burn-in period"
+    assert read("a burn-\nin period", "x", TEX_SET, producer=TEX)[0] == "a burn-in period"
 
 
 def test_the_patterns_never_join_a_hyphen_a_rule_keeps() -> None:
@@ -762,34 +778,110 @@ def test_the_patterns_never_join_a_hyphen_a_rule_keeps() -> None:
         "domain-\nbased",
         "pre-\nand post-",
     ]
-    assert read(TEX_SET, *printed)[1:] == read(*printed)
+    assert read(TEX_SET, *printed, producer=TEX)[1:] == read(*printed)
 
 
 def test_german_has_no_patterns() -> None:
-    assert read_de(TEX_SET, "a burn-\nin period")[1] == "a burnin period"
+    assert read_de(TEX_SET, "a burn-\nin period", producer=TEX)[1] == "a burnin period"
     assert not HYPHEN_WORDS["de"].tex_patterns
     assert HYPHEN_WORDS["en"].tex_patterns
 
 
 def test_british_english_takes_the_patterns_when_its_document_was_set_with_them() -> None:
-    document = make_document([(BlockKind.PARAGRAPH, TEX_SET + " a burn-\nin period")], "en-GB")
+    document = make_document(
+        [(BlockKind.PARAGRAPH, TEX_SET + " a burn-\nin period")], "en-GB", metadata=TEX_FILE
+    )
     script = apply_edits(document, STEP.find(document, StepContext("en-GB")))
     assert spoken_text(script).endswith("a burn-in period")
 
 
 def test_a_word_of_other_letters_than_a_to_z_is_joined_as_before() -> None:
     # the patterns know only a to z; a break next to another letter is not theirs to judge
-    assert read(TEX_SET, "the na-\nïve one")[1] == "the naïve one"
-    assert read(TEX_SET, "Schrö-\ndinger")[1] == "Schrödinger"
+    assert read(TEX_SET, "the na-\nïve one", producer=TEX)[1] == "the naïve one"
+    assert read(TEX_SET, "Schrö-\ndinger", producer=TEX)[1] == "Schrödinger"
 
 
 def test_the_veto_reads_the_same_on_a_second_run() -> None:
-    document = make_document([(BlockKind.PARAGRAPH, TEX_SET + " a burn-\nin period")])
+    document = make_document(
+        [(BlockKind.PARAGRAPH, TEX_SET + " a burn-\nin period")], metadata=TEX_FILE
+    )
     first = run_steps(document, EN, strict=True).script()
     again = rebuilt_from_script(document, first)
     second = run_steps(again, EN, strict=True).script()
     assert spoken_text(first) == spoken_text(second)
     assert spoken_text(first).endswith("a burn-in period")
+
+
+# The switch's first condition (#2097): the file names a TeX program as its Creator or
+# Producer. InDesign breaks words where TeX's American patterns do too often enough to pass
+# the share ("strat-egies", "argu-ably" in the eLife paper: 33 of its 34 joins fit them).
+def test_2097_a_document_indesign_set_is_joined_as_without_the_patterns() -> None:
+    printed = (TEX_SET, "the strat-\negies and a burn-\nin period")
+    indesign = {"creator": "Adobe InDesign 15.1 (Windows)", "producer": "Adobe PDF Library 15.0"}
+    assert read(*printed, **indesign)[1] == "the strategies and a burnin period"
+
+
+def test_2097_a_document_tex_set_keeps_the_hyphen_the_patterns_have_no_break_for() -> None:
+    printed = (TEX_SET, "the strat-\negies and a burn-\nin period")
+    assert read(*printed, producer=TEX)[1] == "the strat-egies and a burn-in period"
+
+
+def test_2097_a_document_that_names_no_program_is_joined_as_without_the_patterns() -> None:
+    # an EPUB, a Markdown or text file, a PDF without the fields: the patterns never decide
+    printed = (TEX_SET, "the strat-\negies and a burn-\nin period")
+    assert read(*printed)[1] == "the strategies and a burnin period"
+
+
+@pytest.mark.parametrize(
+    ("creator", "producer"),
+    [
+        # as the corpus PDFs state them (#2097)
+        ("LaTeX with hyperref", "pdfTeX-1.40.25"),
+        ("LaTeX via pandoc", "LuaTeX-1.24.0"),
+        ("", "XeTeX 0.99998"),
+        ("", "LuaHBTeX, Version 1.15.0 (TeX Live 2022)"),
+        ("arXiv GenPDF (tex2pdf:57610bc)", "pikepdf 8.15.1"),
+        ("tectonic", "xdvipdfmx (0.1)"),
+        # the other names the ruling gives, each alone and in another case
+        ("", "dvipdfm 0.13.2d"),
+        ("dvips(k) 5.999", "GPL Ghostscript 10.02.1"),
+        ("TECTONIC", ""),
+        ("", "PDFTEX"),
+    ],
+)
+def test_2097_a_file_that_names_a_tex_program_takes_the_switch(creator: str, producer: str) -> None:
+    printed = (TEX_SET, "a burn-\nin period")
+    assert read(*printed, creator=creator, producer=producer)[1] == "a burn-in period"
+
+
+@pytest.mark.parametrize(
+    ("creator", "producer"),
+    [
+        ("Adobe InDesign 15.1 (Windows)", "Adobe PDF Library 15.0"),
+        ("Microsoft® Word for Microsoft 365", "Microsoft® Word for Microsoft 365"),
+        ("Writer", "LibreOffice 7.6"),
+        ("", "Skia/PDF m120"),
+        # "tex" inside a word is no TeX program
+        ("", "Texas Instruments PDF"),
+        ("", "Apache FOP Version 2.9"),
+    ],
+)
+def test_2097_a_file_that_names_no_tex_program_never_takes_the_switch(
+    creator: str, producer: str
+) -> None:
+    printed = (TEX_SET, "a burn-\nin period")
+    assert read(*printed, creator=creator, producer=producer)[1] == "a burnin period"
+
+
+def test_2097_the_veto_reads_the_same_on_a_second_run_of_an_indesign_set_document() -> None:
+    indesign = Metadata(creator="Adobe InDesign 15.1 (Windows)", producer="Adobe PDF Library 15.0")
+    document = make_document(
+        [(BlockKind.PARAGRAPH, TEX_SET + " the strat-\negies")], metadata=indesign
+    )
+    first = run_steps(document, EN, strict=True).script()
+    second = run_steps(rebuilt_from_script(document, first), EN, strict=True).script()
+    assert spoken_text(first) == spoken_text(second)
+    assert spoken_text(first).endswith("the strategies")
 
 
 # Property tests: words joined mostly by line-end hyphens, so most examples exercise the rule
@@ -953,9 +1045,9 @@ def test_each_written_case_reads_as_given_on_both_runs(
 
 
 # A paper that came into the corpus with misses of its own (#1697): the rule reads 3 of the
-# Jones paper's 35 line-end hyphens differently from the hand-checked reading (#1950), and 3
-# of the eLife paper's 65, hyphenated by InDesign (#1871).
-MISSES_BROUGHT = {"arxiv2021-jones-scaling-laws": 3, "elife2026-fine-theory": 3}
+# Jones paper's 35 line-end hyphens differently from the hand-checked reading (#1950), and 1
+# of the eLife paper's 65, hyphenated by InDesign (#1871, #2097).
+MISSES_BROUGHT = {"arxiv2021-jones-scaling-laws": 3, "elife2026-fine-theory": 1}
 
 
 def truth_sentences() -> list[tuple[Path, str]]:
@@ -1000,7 +1092,9 @@ def test_characters_and_hyphenation_run_last() -> None:
 
 @given(st.lists(texts, min_size=1, max_size=3))
 def test_the_patterns_only_ever_keep_a_hyphen_rule_6_would_join(blocks: list[str]) -> None:
-    document = make_document([(BlockKind.PARAGRAPH, text) for text in [TEX_SET, *blocks]])
+    document = make_document(
+        [(BlockKind.PARAGRAPH, text) for text in [TEX_SET, *blocks]], metadata=TEX_FILE
+    )
     with_veto = {edit.span: edit for edit in STEP.find(document, EN)}
     with patch.object(hyphens, "VETO_MIN_JOINS", 10**9):
         without = {edit.span: edit for edit in STEP.find(document, EN)}
