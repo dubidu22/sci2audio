@@ -9,11 +9,13 @@ stripped, hmtx cut short, Identity-H, widths from the true advances.
 
 from __future__ import annotations
 
+import math
 import struct
 import time
 from collections import Counter
 
 import numpy as np
+import pypdfium2 as pdfium
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -402,6 +404,91 @@ def test_a_rare_letter_wins_over_a_common_one_only_by_a_wide_margin() -> None:
 def test_digits_and_marks_on_control_codes_are_recovered(lines: list[str]) -> None:
     """The usual TrueType order puts the digits, , . - / : ( ), ü and ß on codes PDFium
     gives as white space or control codes: they are read like every other letter."""
+    content = read(twin_pdf(lines, order="mac", metrics="full"))
+    assert texts(content) == lines
+    (page,) = content.pages
+    assert page.recovered == page.unmapped == page.characters
+
+
+# Written for these tests: doubled and tripled letters and digits, inside a line, at its
+# start and at its end.
+DOUBLED = [
+    "Die Gruppe kam 1990 zusammen, ein happy meeting, apparently.",
+    "999 Leute waren es am 9. 9. 1999, und 99 % kamen wieder.",
+    "Seit 1990 trifft sich die Gruppe, im Jahr 1999",
+]
+
+
+@pytest.mark.parametrize("twin", ["times", "arial"])
+@pytest.mark.parametrize("letter", ["p", "9"])
+def test_a_letter_on_the_space_code_counts_once_per_occurrence(twin: str, letter: str) -> None:
+    """A font renumbered so a letter sits on glyph 32: PDFium gives each of its glyphs as
+    the space, and gives two or more in a row as one; each is read and counted (#2075)."""
+    lines = ENGLISH + DOUBLED
+    content = read(twin_pdf(lines, twin, order="mac", swap=("=", letter), metrics="full"))
+    assert texts(content) == lines
+    (page,) = content.pages
+    assert page.recovered == page.unmapped == page.characters
+    assert page.characters == sum(len(line.replace(" ", "")) for line in lines)
+
+
+def test_each_restored_occurrence_has_its_own_box() -> None:
+    """The occurrences PDFium gave as one stand one after the other, each over its own
+    advance (#2075)."""
+    data = twin_pdf(["a 999 b"], order="mac", swap=("=", "9"), metrics="full")
+    document = pdfium.PdfDocument(data)
+    try:
+        page = document[0]
+        frame = pdf._Frame.of(page)
+        found = [c for c in pdf._chars(page.get_textpage(), frame, pdf._Sourceless())]
+    finally:
+        document.close()
+    nines = [c for c in found if isinstance(c, pdf._Char)][1:4]
+    assert [c.unmapped for c in nines] == [True] * 3
+    lefts = [c.box[0] for c in nines]
+    width = nines[0].box[2] - nines[0].box[0]
+    assert width > 0
+    assert lefts == pytest.approx([lefts[0], lefts[0] + width, lefts[0] + 2 * width], abs=0.01)
+    assert {(c.box[1], c.box[3]) for c in nines} == {(nines[0].box[1], nines[0].box[3])}
+
+
+@pytest.mark.parametrize("letter", ["p", "9"])
+def test_occurrences_merged_across_text_objects_are_restored(letter: str) -> None:
+    """A run cut between two text-showing operators: PDFium merges across them too, the
+    later object's occurrences into the earlier's (#2075)."""
+    lines = [*ENGLISH, "Im Jahr 19|99 kamen 9|99 Leute, Grup|pe und hap|py, 99|."]
+    data = twin_pdf(lines, order="mac", swap=("=", letter), metrics="full", cut="|")
+    content = read(data)
+    shown = [line.replace("|", "") for line in lines]
+    assert texts(content) == shown
+    (page,) = content.pages
+    assert page.recovered == page.unmapped == page.characters
+    assert page.characters == sum(len(line.replace(" ", "")) for line in shown)
+
+
+@pytest.mark.parametrize(
+    ("room", "found"),
+    [(10.0, [0.0, 5.0]), (10.4, [0.0, 5.0]), (5.0, [0.0]), (0.0, []), (-5.0, []),
+     (7.5, []), (10.6, []), (5.0 * 41, []), (math.inf, []), (math.nan, [])],
+)  # fmt: skip
+def test_merged_occurrences_fill_only_a_whole_number_of_steps(
+    room: float, found: list[float]
+) -> None:
+    """Room after a glyph on the space's code that is not a whole number of its advances
+    (a gap a TJ array leaves) adds no glyph; nor does more room than a word has (#2075)."""
+    assert pdf._filling(0.0, room, 5.0) == found
+
+
+def test_a_word_space_on_the_space_code_stays_one_space() -> None:
+    """The font's space (a glyph without ink) on glyph 32: two in a row still read as one
+    space between the words, and no letter is added (#2075)."""
+    lines = [*ENGLISH, "Zwei  Leerzeichen, dann  noch zwei."]
+    content = read(twin_pdf(lines, order="mac", swap=("=", " "), metrics="full"))
+    assert texts(content) == [*ENGLISH, "Zwei Leerzeichen, dann noch zwei."]
+
+
+def test_the_lines_with_doubled_letters_read_as_before_without_a_swap() -> None:
+    lines = ENGLISH + DOUBLED
     content = read(twin_pdf(lines, order="mac", metrics="full"))
     assert texts(content) == lines
     (page,) = content.pages
