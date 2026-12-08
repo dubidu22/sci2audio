@@ -836,6 +836,9 @@ class _RunItem:
     # where the words before it were read, if a removal before it moved that back (#1392)
     judged: int | None = None
     plain: str = ""  # its reading without the capital a sentence's start gives it (#1392)
+    # the edits of a bracket whose short form stays and whose citation at its end is an
+    # aside, which only heads a run: "(RNNGs; Dyer et al., 2016) and (Lee, 2020)" (#2016)
+    kept: tuple[_Found, ...] = ()
 
 
 @dataclass
@@ -1929,7 +1932,16 @@ class _Rules:
             return None
         if all(cited):
             return self._all_cited(text, node, named)
-        return self._mixed(text, node, parts, cited)
+        mixed = self._mixed(text, node, parts, cited)
+        trailing = list(itertools.takewhile(bool, reversed(cited)))
+        last_named = [part for part in named if part in parts[len(parts) - len(trailing) :]]
+        if trailing and last_named and not node.children:
+            # its citation at its end is an aside to the short form, and so are the citation
+            # brackets joined after it, as if printed in this one bracket (#2016)
+            names = tuple(self._part_authors(text, part) for part in last_named)
+            item = _RunItem(node.open, node.close + 1, False, names=names, kept=tuple(mixed))
+            self._run_items[node.open] = item
+        return mixed
 
     def _edition_citation(
         self, text: str, node: _Bracket, inside: str, found: Sequence[_Found]
@@ -2591,6 +2603,7 @@ class _Rules:
                 if (
                     ahead is not None
                     and item.start == node.open
+                    and not item.kept  # a bracket that keeps text of its own only heads a run
                     and (
                         self.run_gap.fullmatch(text, ahead.end, node.open)
                         or self._frame_gap(text, runs[-1][0], ahead.end, node.open)
@@ -2643,6 +2656,15 @@ class _Rules:
             for item in items
         ]
         if not any(own) and self._previous_word(text, first.start) not in self.words.pair_words:
+            if first.kept:
+                # the short form stays, its aside citation goes with the brackets after it
+                rest = _printed(text[first.end : last.end])
+                head = _printed(text[first.start : first.end])
+                reason = (
+                    f'run of citations "{rest}" joined to the aside citation that ends "{head}" '
+                    "is not read (TP-03)"
+                )
+                return [*first.kept, (first.end, last.end, EditKind.REMOVE, "", reason)]
             start, end, kind, said, why = self._removed(
                 text, first.start, last.end, "run of citations"
             )
@@ -2667,6 +2689,9 @@ class _Rules:
                 said.append(self.wording.list_comma)
             elif number:
                 said.append(_SPACE.sub(" ", text[items[number - 1].end : item.start]))
+            if item.kept:
+                said.append(_printed(_kept_form(text, item)))
+                continue
             said.append(self._names_said(text, item.names) if item.names else readings[number])
         spoken = "".join(said)
         reason = f'citations "{printed}" are part of the sentence: read as "{spoken}" (TP-04)'
@@ -2674,6 +2699,10 @@ class _Rules:
         for at, item in enumerate(items):
             start = items[at - 1].end if bare[at] else item.start
             comma = self.wording.list_comma if bare[at] else ""
+            if item.kept:
+                # the short form stays as printed, its citation an aside (#2016)
+                found += item.kept
+                continue
             if not item.names:
                 found.append((start, item.end, EditKind.REPLACE, comma + readings[at], reason))
                 continue
@@ -3683,6 +3712,15 @@ def _ending_at(item: _Found, end: int) -> _Found:
     """The found mark `item`, ending at `end`."""
     start, _end, kind, replacement, reason = item
     return start, end, kind, replacement, reason
+
+
+def _kept_form(text: str, item: _RunItem) -> str:
+    """A bracket of `item.kept` as it reads, its aside citation gone (#2016)."""
+    read, cursor = [], item.start
+    for start, end, _, said, *_ in sorted(item.kept):
+        read += [text[cursor:start], said]
+        cursor = end
+    return "".join([*read, text[cursor : item.end]])
 
 
 def _keeps_text(found: list[_Found], node: _Bracket) -> bool:
