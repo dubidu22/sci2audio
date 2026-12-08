@@ -9607,3 +9607,25 @@ expected = [
     "Equation 3",
     "See Equation. Then more.",
 ]
+
+[[case]]
+id = "links-a-link-glued-to-an-opening-bracket-reads-as-with-a-space"
+audit = 0
+issue = 2002
+goal = "A link glued to an opening bracket whose closer comes later in the sentence, after white space, ends before that bracket: the bracket and what it holds read as a bracket of their own, as they do with a space before it, so no lone ')' is left ('Noise https://x.org/d(see https://x.org/c) hurts.' reads 'Noise hurts.', as the spaced text does). A bracket that stays keeps the space before the link, as the spaced text does, after an address or an e-mail address ('Data at https://x.org/d(see the code) here.' reads 'Data (see the code) here.'). A bracket closed inside the address stays in it ('https://x.org/d(v2)'), and so does one never closed in the sentence ('Text https://x.org/d(v2 here.' reads 'Text here.'), on both runs (D-577, #2002, ruling of 7 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "Noise https://x.org/d(see https://x.org/c) hurts." },
+    { kind = "paragraph", text = "Noise https://x.org/d (see https://x.org/c) hurts." },
+    { kind = "paragraph", text = "Text https://x.org/d(v2 here." },
+    { kind = "paragraph", text = "Data at https://x.org/d(see the code) here." },
+    { kind = "paragraph", text = "Data at https://x.org/d[see the code] here." },
+    { kind = "paragraph", text = "Write to j@x.org(see the code) here." },
+]
+expected = [
+    "Noise hurts.",
+    "Noise hurts.",
+    "Text here.",
+    "Data (see the code) here.",
+    "Data [see the code] here.",
+    "Write (see the code) here.",
+]

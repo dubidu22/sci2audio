@@ -66,6 +66,10 @@ def test_an_address_ends_at_the_bracket_it_closes_before_a_glued_bracket(
         # and a bracket it opens itself counts
         ("en", "Text (see https://example.org/a)b)(more) here.", "Text (more) here."),
         ("en", "Lee (see https://x.org/a(b)(Smith, 2019).", "Lee."),
+        # a word glued after a zero-width space, which shows nothing, is glued on as without
+        # it (#629), so the link's bracket goes whole (#2002)
+        ("en", "Text (see https://a.org)\u200bSmith here.", "Text Smith here."),
+        ("de", "Text (siehe https://a.org)\u200bvgl. hier.", "Text vergleiche hier."),
     ],
 )
 def test_links_in_brackets_read_the_same_on_a_second_run(

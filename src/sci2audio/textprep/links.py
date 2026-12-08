@@ -39,7 +39,7 @@ from functools import cache
 from typing import NamedTuple
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.textprep.characters import clear_of_soft_line_end
+from sci2audio.textprep.characters import INVISIBLE, clear_of_soft_line_end
 from sci2audio.textprep.readings import BEFORE_LINKS, ending_at, readings_of, second_run
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import ABBREVIATIONS
@@ -440,6 +440,8 @@ _STOP = re.compile(rf"[.!?](?=[{_CLOSERS})\]]*(?:\s|\Z))")  # the full stop endi
 _LEADING_SPACE = re.compile(r"\s*")
 _SENTENCE_END = re.compile(rf"[.!?][{_CLOSERS})\]]*\s+")
 _LOOK_BACK = 300  # characters looked at before a link, so a long block costs linear time
+_ABBREVIATION_REACH = 32  # characters before a full stop that hold an abbreviation
+_CLOSERS_AFTER = re.compile(rf"[{_CLOSERS})\]]*")
 
 
 @dataclass(frozen=True)
@@ -547,16 +549,16 @@ def link_edits(
                 # printed "Smith et al. Then" does on any run (#258)
                 end = stop
                 repair += "; its full stop goes too, so no two full stops are read"
-            glued = text[end : end + 1]
-            if (
-                text[start].isspace()
-                and text[end - 1] in _CLOSING
-                and (glued in ("(", "[") or glued.isalnum())
+            glued = _glued(text, end)
+            if text[start].isspace() and (
+                glued in ("(", "[") or (text[end - 1] in _CLOSING and glued.isalnum())
             ):
                 # "Text (see https://x.org)(more)" reads "Text (more)": the bracket glued
-                # after the link's keeps the space before (#371); so does a word glued
-                # after it, "Text <https://a.org>Smith" reads "Text Smith" (#629), and
-                # after the single quotes, guillemets and emphasis marks of #899 and #837
+                # after the link's keeps the space before (#371), and so does one glued to
+                # the link itself, "Text https://x.org/d(see the code)" (#2002); so does a
+                # word glued after the link's closing mark, "Text <https://a.org>Smith"
+                # reads "Text Smith" (#629), and after the single quotes, guillemets and
+                # emphasis marks of #899 and #837
                 start += 1
         if closer and closer[0] <= end:
             # the repair took the punctuation along ('"https://a.org/code." Then' at a
@@ -814,6 +816,7 @@ def find_links(text: str, after: int = 0, words: LinkWords | None = None) -> lis
     `words` gives the language's sentence words for a URL cut at a line end (English if
     none)."""
     sentence_words = (words or WORDS["en"]).sentence_words
+    stops = (words or WORDS["en"]).abbreviations
     text = " " * after + text[after:]
     links: list[_Link] = []
     for match in _START.finditer(text):
@@ -828,6 +831,7 @@ def find_links(text: str, after: int = 0, words: LinkWords | None = None) -> lis
             end = _token_end(text, match.end(), sentence_words)
             end = _trimmed(text, match.start(), _closed_before(text, match.start(), end))
             end = _trimmed(text, match.start(), _guillemet_closed(text, match.start(), end))
+            end = _trimmed(text, match.start(), _opened_inside(text, match.start(), end, stops))
         if end > match.start():
             links.append(_Link(match.start(), end, kind))
     return [link for link in links if _plausible(text, link)]
@@ -902,7 +906,7 @@ def _closed_before(text: str, start: int, end: int) -> int:
         if char in _OPENERS:
             depth[_OPENERS[char]] += 1
         elif char in _PAIRS:
-            glued = text[position + 1 : position + 2]
+            glued = _glued(text, position + 1)
             if (
                 depth[char] == 0
                 and (glued in ("(", "[") or (glued.isalnum() and word_at < 0))
@@ -913,6 +917,14 @@ def _closed_before(text: str, start: int, end: int) -> int:
                 word_at = position
             depth[char] = max(0, depth[char] - 1)
     return word_at if word_at >= 0 else end
+
+
+def _glued(text: str, position: int) -> str:
+    """The character glued on at `position`, past characters that show nothing: a zero-width
+    space after a closing bracket glues the word after it on as no space would (#2002)."""
+    while position < len(text) and text[position] in INVISIBLE:
+        position += 1
+    return text[position : position + 1]
 
 
 def _open_before(text: str, start: int, opener: str) -> bool:
@@ -926,6 +938,60 @@ def _open_before(text: str, start: int, opener: str) -> bool:
             if depth == 0:
                 return True
             depth -= 1
+    return False
+
+
+def _opened_inside(text: str, start: int, end: int, stops: frozenset[str]) -> int:
+    """`end`, or the first opening bracket glued inside the address that it does not close
+    but the sentence does, later and after white space: "vgl. https://x.org/d(siehe
+    https://x.org/c) stört" ends before "(siehe", as with a space before the bracket, so no
+    lone ")" is left (#2002). A bracket closed inside stays ("https://x.org/d(v2)"), and so
+    does one the sentence never closes ("https://x.org/d(v2 here."), one glued after a
+    closing bracket, which `_closed_before` judges (#326), and one inside a bracket of its
+    kind opened before the address, whose closer may be that bracket's: "(see
+    https://x.org/a(Smith, 2019)" keeps "(Smith" (D-630). Only the first open bracket is
+    looked at, so each address costs one look ahead."""
+    unclosed: dict[str, list[int]] = {opener: [] for opener in _OPENERS}
+    for position in range(start, end):
+        char = text[position]
+        if char in _OPENERS:
+            unclosed[char].append(position)
+        elif char in _PAIRS and unclosed[_PAIRS[char]]:
+            unclosed[_PAIRS[char]].pop()
+    open_at = [(stack[0], len(stack)) for stack in unclosed.values() if stack]
+    if not open_at:
+        return end
+    at, depth = min(open_at)
+    if text[at - 1] in _PAIRS or _open_before(text, start, text[at]):
+        return end
+    return at if _closed_later(text, end, text[at], depth, stops) else end
+
+
+def _closed_later(text: str, end: int, opener: str, depth: int, stops: frozenset[str]) -> bool:
+    """True if the `depth` brackets `opener` still open at `end` close after white space
+    before the sentence ends (a full stop after one of `stops` ends none), within the
+    look-back's length so a long block costs linear time."""
+    closer = _OPENERS[opener]
+    spaced = False
+    for position in range(end, min(len(text), end + _LOOK_BACK)):
+        char = text[position]
+        spaced = spaced or char.isspace()
+        if char == opener:
+            depth += 1
+        elif char == closer:
+            depth -= 1
+            if depth == 0:
+                return spaced
+        elif _STOP.match(text, position) and not _ends_abbreviation(
+            text[max(0, position - _ABBREVIATION_REACH) : position + 1], stops
+        ):
+            # the closing brackets right after the sentence's full stop still close in it
+            tail = _CLOSERS_AFTER.match(text, position + 1)
+            for sign in tail.group() if tail else "":
+                depth += (sign == opener) - (sign == closer)
+                if depth == 0:
+                    return spaced
+            return False
     return False
 
 
