@@ -126,6 +126,8 @@ def test_other_text_is_not_a_link(text: str) -> None:
         # a glued bracket never closed, or closed only in a later sentence, stays in it
         ("Text https://x.org/d(v2 here.", ["https://x.org/d(v2"]),
         ("Text https://x.org/d(v2 here. Then (more) text.", ["https://x.org/d(v2"]),
+        # nor one that would leave no address before it
+        ("See http://(Mr 2019) here.", ["http://(Mr"]),
         # inside a bracket opened before the address its closer may be that one's (D-630)
         ("Lee (see https://x.org/a(Smith, 2019), it holds.", ["https://x.org/a(Smith"]),
     ],

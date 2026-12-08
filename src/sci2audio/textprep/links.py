@@ -831,7 +831,9 @@ def find_links(text: str, after: int = 0, words: LinkWords | None = None) -> lis
             end = _token_end(text, match.end(), sentence_words)
             end = _trimmed(text, match.start(), _closed_before(text, match.start(), end))
             end = _trimmed(text, match.start(), _guillemet_closed(text, match.start(), end))
-            end = _trimmed(text, match.start(), _opened_inside(text, match.start(), end, stops))
+            cut = _trimmed(text, match.start(), _opened_inside(text, match.start(), end, stops))
+            if _plausible(text, _Link(match.start(), cut, kind)):
+                end = cut  # a bracket with no address before it is the address's ("http://(")
         if end > match.start():
             links.append(_Link(match.start(), end, kind))
     return [link for link in links if _plausible(text, link)]
