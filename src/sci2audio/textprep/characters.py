@@ -105,7 +105,9 @@ def clear_of_soft_line_end(text: str, start: int, end: int) -> int:
 
 def is_stray(text: str, i: int, before: str, after: str, *, read_as_words: bool = False) -> bool:
     """Whether the spacing accent at `i` composes onto nothing, from what is read beside it
-    ("" at a text's edge).
+    ("" at a text's edge): `before` past the accents right before it, which are not read or
+    stand with it on its letter, and `after` with the character after that when it is an
+    accent.
 
     The other steps read through what this step leaves out (the clean-up characters of the
     second-run view, `readings`), so a second run finds what they found (#67, #550): they ask
@@ -113,7 +115,15 @@ def is_stray(text: str, i: int, before: str, after: str, *, read_as_words: bool 
     Only this step knows `read_as_words`: another step reads what is before the accent as
     words ("00X¸" is "00 times"), and those steps read through this.
     """
-    if text[i] not in ACCENTS or before in ACCENTS or after in ACCENTS or after.isalnum():
+    after, beyond = after[:1], after[1:2]
+    if text[i] not in ACCENTS:
+        return False
+    if after in ACCENTS:
+        # judged without the readings of other steps: the accent after it joins the letter
+        # after it whenever they compose (#1350)
+        letter = _DOTLESS.get(beyond, unicodedata.normalize("NFKC", beyond)[:1])
+        return not (letter.isascii() and letter.isalpha() and _stacked(text[i], after, letter))
+    if after.isalnum():
         return False
     # set apart or next to a sign ("¯±0"); a sign this or another step reads as words gets a
     # space before it, and the accent must read the same either way (#67)
@@ -122,6 +132,16 @@ def is_stray(text: str, i: int, before: str, after: str, *, read_as_words: bool 
     # after a letter only the acute: a diaeresis, tilde, circumflex or macron there may
     # decorate a symbol in maths ("x˜", "iˆ"; ruled by Colin, #127)
     return _letter_like(before) and text[i] == _ACUTE
+
+
+def _stacked(outer: str, inner: str, letter: str) -> str:
+    """The one character the two accents and `letter` make ("¨´u" is "ǘ"), or "" if they
+    make none. TeX may print either accent first, so both orders are tried."""
+    for marks in (ACCENTS[outer] + ACCENTS[inner], ACCENTS[inner] + ACCENTS[outer]):
+        composed = unicodedata.normalize("NFC", letter + marks)
+        if len(composed) == 1:
+            return composed
+    return ""
 
 
 def _letter_like(char: str) -> bool:
@@ -166,7 +186,8 @@ def joined_accents(text: str, language: str | None = None) -> list[tuple[int, in
             continue
         position = unit.end
         if unit.kind == "accent":
-            joined.append((start, start + 1))
+            # stacked accents ("¨´u") both join the letter
+            joined.extend((at, at + 1) for at in range(start, unit.end) if text[at] in ACCENTS)
     return joined
 
 
@@ -367,6 +388,10 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     char = text[i]
     j = _skip_forward(text, i + 1)
     k = _skip_back(text, i - 1)
+    # an accent right before this one is not read, or stands with it on its letter, so what
+    # this one is judged after is what is read before them both, as a second run finds (#1350)
+    while k >= 0 and text[k] in ACCENTS:
+        k = _skip_back(text, k - 1)
     past = _past_removals(text, j, language) if language is not None else j
     if past != j and text[past : past + 1].isalnum():
         # links and citations glued after it go, and a second run finds the accent before
@@ -385,6 +410,8 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
         j = past
     after = text[j : j + 1]
     before = text[k : k + 1] if k >= 0 else ""
+    if after in ACCENTS:
+        return _before_an_accent(text, i, j, language)
     # the letter as it will be read: a ligature or math letter after the accent is folded too
     folded = _unit(text, j, language) if after and after not in ACCENTS else None
     letters = folded.replacement if folded and folded.kind in ("ligature", "math") else after
@@ -418,6 +445,21 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     if is_stray(text, i, before, after, read_as_words=words):
         return _Run("stray", i, i + 1, "")
     return None
+
+
+def _before_an_accent(text: str, i: int, j: int, language: str | None) -> _Run:
+    """The accent at `i`, right before the accent at `j`: both stand on the letter the one at
+    `j` joins when the three make one character ("¨´u" reads "ǘ"); else the one at `i` is not
+    read. Kept, a second run would find it beside what the one at `j` leaves ("´¸cf." as
+    "´compare", then "ćompare"; #1350). Across a removed citation or link it joins nothing,
+    as a lone accent does there (#1329)."""
+    inner = _accent(text, j, language)
+    if inner is not None and inner.kind == "accent" and j == _skip_forward(text, i + 1):
+        letter = unicodedata.normalize("NFD", inner.replacement[:1])[:1]
+        composed = _stacked(text[i], text[j], letter)
+        if composed:
+            return _Run("accent", i, inner.end, composed + inner.replacement[1:])
+    return _Run("stray", i, i + 1, "")
 
 
 def _is_dropped(text: str, k: int, language: str | None) -> bool:

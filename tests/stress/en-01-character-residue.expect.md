@@ -18,7 +18,7 @@ Text copied out of a PDF viewer keeps ligatures, maths letters, spacing accents 
 | `The drift term follows f´(x) = 2ax + b` | "The drift term follows f prime of x equals 2ax plus b"; today "f(x)": the acute used as a prime is dropped | open: #1330 |
 | `so the slope f´ at zero is simply b` | "so the slope f prime at zero is simply b"; today "the slope f at zero" | open: #1330 |
 | `after the constant, a`, as printed` | "after the constant, a, as printed" (or "a grave"); today the lone grave stays and is read | open: #1332 |
-| `the cross-reference ´¸cf. Table 2 in front` | "the cross-reference compare Table 2 in front"; today "´compare" on the first run and "ćompare" on the second | open: #1350 |
+| `the cross-reference ´¸cf. Table 2 in front` | "the cross-reference compare Table 2 in front" (an accent before another accent that makes no one character with it and the letter is not read, #1350) | handled: characters |
 | `and a power as 3˙−3 where` | "3 to the minus 3" or "3 minus 3"; today "3˙minus 3", and "3ṁinus 3" on the second run | open: #1395 |
 | `The word mea​surement holds a zero-width space` | "The word measurement" (a zero-width space U+200B inside the word) | handled: characters |
 | `the name Lindq⁠vist holds a word joiner` | "the name Lindqvist" (a word joiner U+2060 inside the name) | handled: characters |
