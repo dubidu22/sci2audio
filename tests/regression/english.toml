@@ -9278,7 +9278,7 @@ expected = [
 id = "citations-a-short-form-brackets-aside-citation-heads-a-run"
 audit = 0
 issue = 2016
-goal = "The citation that ends a bracket whose short form stays is an aside, and the citation brackets joined after it by 'and', '&', ',', ';' or white space belong to the same aside, as if printed in one bracket (ruling of 7 Dec 2026, #2016): the run goes whole with its joins and the short form stays, 'It holds (RNNGs; Dyer et al., 2016) and (Lee, 2020) here.' reads 'It holds (RNNGs) here.' (read 'It holds (RNNGs) and here.' before), as the one bracket 'It holds (RNNGs; Dyer et al., 2016; Lee, 2020) here.' already reads; '[3]' after 'and' goes too, as a judgement on a join of the run is not the sentence's own (#1392). A run the sentence needs, after 'between' or 'both', reads as #1392 reads one, the short form kept as printed: 'It lies between (RNNGs) and Lee.'. Unchanged: a second bracket that keeps text of its own."
+goal = "The citation that ends a bracket whose short form stays is an aside, and the citation brackets joined after it by 'and', 'or', '&', ',', ';' or white space belong to the same aside, as if printed in one bracket (ruling of 7 Dec 2026, #2016): the run goes whole with its joins and the short form stays, 'It holds (RNNGs; Dyer et al., 2016) and (Lee, 2020) here.' reads 'It holds (RNNGs) here.' (read 'It holds (RNNGs) and here.' before), as the one bracket 'It holds (RNNGs; Dyer et al., 2016; Lee, 2020) here.' already reads; '[3]' after 'and' goes too, as a judgement on a join of the run is not the sentence's own (#1392). A run the sentence needs, after 'between' or 'both', reads as #1392 reads one, the short form kept as printed: 'It lies between (RNNGs) and Lee.'. Unchanged: a second bracket that keeps text of its own."
 blocks = [
     { kind = "paragraph", text = "It holds (RNNGs; Dyer et al., 2016) and (Lee, 2020) here." },
     { kind = "paragraph", text = "It holds (RNNGs; Dyer et al., 2016), (Lee, 2020) here." },
@@ -9288,6 +9288,7 @@ blocks = [
     { kind = "paragraph", text = "It holds (RNNGs; Dyer et al., 2016) & (Lee, 2020) here." },
     { kind = "paragraph", text = "It holds (RNNGs; Dyer et al., 2016); (Lee, 2020) here." },
     { kind = "paragraph", text = "It holds (RNNGs; Dyer et al., 2016) (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNNGs; Dyer et al., 2016) or (Lee, 2020) here." },
     { kind = "paragraph", text = "It holds (RNNGs; Dyer et al., 2016) and (Lee, 2020) and [3] here." },
     { kind = "paragraph", text = "It holds (RNNGs; Smith, 2019; Dyer et al., 2016) and (Lee, 2020) here." },
     { kind = "paragraph", text = "It holds (see (RNNGs; Dyer et al., 2016) and (Lee, 2020) here)." },
@@ -9299,6 +9300,7 @@ expected = [
     "It holds (RNNGs) here.",
     "It holds (RNNGs) here.",
     "See (RNNGs).",
+    "It holds (RNNGs) here.",
     "It holds (RNNGs) here.",
     "It holds (RNNGs) here.",
     "It holds (RNNGs) here.",
