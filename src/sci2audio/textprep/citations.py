@@ -296,8 +296,9 @@ WORDS: dict[str, CitationWords] = {
         joins=r"and|&",
         others=r"et\s+al\.",
         other_words=frozenset(["et", "al."]),
-        undated=r"in\s+press|n\.\s?d\.|forthcoming",
-        dated=r"in\s+press|n\.\s?d\.",
+        # "in prep." and "in preparation" stand in for a year as "in press" does (#1284)
+        undated=r"in\s+press|in\s+prep(?:\.|aration)|n\.\s?d\.|forthcoming",
+        dated=r"in\s+press|in\s+prep(?:\.|aration)|n\.\s?d\.",
         page=r"pp?\.\s*\d+(?:\s*[-–—]\s*\d+)?",
         locators=(
             rf"pp?\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?|chapters?\s+\d+|ch(?:ap)?\.\s*\d+|"
@@ -373,8 +374,12 @@ WORDS: dict[str, CitationWords] = {
         joins=r"und|u\.|&",
         others=r"et\s+al\.|u\.\s?a\.",
         other_words=frozenset(["et", "al.", "u.", "a.", "u.a."]),
-        undated=r"im\s+Druck|in\s+press|o\.\s?J\.|n\.\s?d\.|in\s+Vorbereitung|forthcoming",
-        dated=r"im\s+Druck|in\s+press|o\.\s?J\.|n\.\s?d\.",
+        # an English work's stand-ins in a German text as in an English one (#1284)
+        undated=(
+            r"im\s+Druck|in\s+press|in\s+prep(?:\.|aration)|o\.\s?J\.|n\.\s?d\.|"
+            r"in\s+Vorbereitung|forthcoming"
+        ),
+        dated=r"im\s+Druck|in\s+press|in\s+prep(?:\.|aration)|o\.\s?J\.|n\.\s?d\.",
         page=r"(?:S|pp?)\.\s*\d+(?:\s*[-–—]\s*\d+)?(?:\s*ff?\.)?",
         locators=(
             rf"(?:S|pp?)\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?(?:\s*ff?\.)?|Kap(?:itel|\.)\s*\d+|"
@@ -3230,12 +3235,14 @@ class _Rules:
         "(Frühjahr und Sommer 2019)", "(Herbst/Winter 2019)", "(Stand März 2020)" (#595).
         Several of them date something with a comma before the year too, as months alone do
         ("(Spring and May, 2019)", "(Frühjahr und Sommer, 2019)", #1247); one alone with a
-        comma still cites, as a name ("(Sommer, 2019)", #483)."""
+        comma still cites, as a name ("(Sommer, 2019)", #483). Several a comma joins cite as
+        they did before #1284, as a list of names, and may date ("(Spring, May, 2019)")."""
         words = self._periods(match["authors"])
         if not words or piece[: match.start("authors")].strip():
             return False
+        listed = "," in match["authors"]
         opened, closed = text[part[0] - 1 : part[0]], text[part[1] : part[1] + 1]
-        if (opened, closed) == ("[", "]"):
+        if (opened, closed) == ("[", "]") and not listed:
             # only a round bracket is asked about (#1653): a square one that may date, which
             # no citation style prints, stays as printed, as before #1307
             return True
@@ -3244,6 +3251,8 @@ class _Rules:
         after = match.end("authors")
         plain = _PLAIN_YEAR.fullmatch(piece, after) is not None
         comma = not plain and _COMMA_YEAR.fullmatch(piece, after) is not None
+        if listed:
+            return (plain or comma) and self._chosen(text, part, False)
         dated = plain or (comma and len(words) > 1)
         # months alone and a year are a date; a season, a term or a comma may be a name's
         # ("(Sommer, 2019)", "(Summer 2019)"), which only the sentence tells (#1653)
@@ -3266,11 +3275,11 @@ class _Rules:
 
     def _periods(self, authors: str) -> list[str]:
         """The words when every word is a period word or a month, joined by `and_word` in
-        any case, "&", a slash, a hyphen, an en dash or a space: "Sommer", "Frühjahr und
-        Sommer", "Herbst/Winter", "Stand März" (#595), "Spring and May", "Spring & Summer",
-        "Fall-Winter" (#925); none when a name is among them, which makes it a citation
-        ("Summer & Lee")."""
-        joins = rf"(?i:\s+{re.escape(self.words.and_word)}\s+)|\s*&\s*|[ \t]+|/|[-\u2013]"
+        any case, "&", a slash, a hyphen, an en dash, a space or a comma: "Sommer", "Frühjahr
+        und Sommer", "Herbst/Winter", "Stand März" (#595), "Spring and May", "Spring &
+        Summer", "Fall-Winter" (#925), "Spring, May" (#1284); none when a name is among them,
+        which makes it a citation ("Summer & Lee")."""
+        joins = rf"(?i:\s+{re.escape(self.words.and_word)}\s+)|\s*&\s*|\s*,\s*|[ \t]+|/|[-\u2013]"
         words = [word for word in re.split(joins, authors) if word]
         if not all(re.fullmatch(_WORD, word) for word in words):
             return []

@@ -9369,3 +9369,41 @@ expected = [
     "The data are on the site",
     "The data are avail more here.",
 ]
+
+[[case]]
+id = "citations-in-prep-stands-in-for-a-year"
+audit = 0
+issue = 1284
+goal = "'(in prep.)' and '(in preparation)' stand in for a year as '(in press)' does (#1236): a narrative citation keeps its names and loses the bracket, an aside goes whole, and slash-joined names glued before the bracket stay as printed with it on both runs (D-577) (#1284)."
+blocks = [
+    { kind = "paragraph", text = "As Smith (in prep.) shows, it works." },
+    { kind = "paragraph", text = "As Smith (in preparation) shows, it works." },
+    { kind = "paragraph", text = "It works by column (Haverkamp, in prep.)." },
+    { kind = "paragraph", text = "It works by column (Haverkamp, in preparation) here." },
+    { kind = "paragraph", text = "As Smith/Jones (in prep.) show, it works." },
+    { kind = "paragraph", text = "As Smith/Jones (in preparation) show, it works." },
+]
+expected = [
+    "As Smith shows, it works.",
+    "As Smith shows, it works.",
+    "It works by column.",
+    "It works by column here.",
+    "As Smith/Jones (in prep.) show, it works.",
+    "As Smith/Jones (in preparation) show, it works.",
+]
+
+[[case]]
+id = "citations-period-words-joined-by-a-comma-cite-as-before"
+audit = 0
+issue = 1284
+goal = "Period words joined by a comma before a year with a comma ('(Spring, May, 2019)') may cite or date: the rule reads it as a citation, as before, and asks the chooser; months alone ('(May, June, 2019)') stay as printed, as '(May and June, 2019)' does (#1247, #1284)."
+blocks = [
+    { kind = "paragraph", text = "It grew (Spring, May, 2019) here." },
+    { kind = "paragraph", text = "It grew (Spring, Summer, 2019) here." },
+    { kind = "paragraph", text = "It grew (May, June, 2019) here." },
+]
+expected = [
+    "It grew here.",
+    "It grew here.",
+    "It grew (May, June, 2019) here.",
+]
