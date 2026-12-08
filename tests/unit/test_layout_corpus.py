@@ -41,16 +41,9 @@ MAX_SKIPPED_LINES = 10  # lines in one gap (2 at most in the corpus since #34)
 # Sentences not yet inside one block, each with the Issue that brings it there. The IEEE
 # sample's are read since #1764 (its maths letters, outside the Basic Multilingual Plane);
 # regMMD's page 9, with lines holding more R than words, since #1963. The eLife paper's
-# (#1871): a sentence over its page break is cut by the running head read between (#2098),
-# and one where the lines beside its drop capital end (#2100).
+# (#1871): one where the lines beside its drop capital end (#2100); its sentence over the
+# page break, once cut by the running head read between, is one block since #2098.
 NOT_YET_ONE_BLOCK: dict[tuple[str, int, str], int] = {
-    (
-        "elife2026-fine-theory",
-        1,
-        "Kuhnian paradigms are theoretical commitments that define legitimate problems and "
-        "solutions, and importantly, are inextricably linked to the social influences of a "
-        "particular period in scientific history (Kuhn, 1962).",
-    ): 2098,
     (
         "elife2026-fine-theory",
         1,
@@ -85,12 +78,9 @@ NOT_YET_CAPTIONS: dict[tuple[str, int, str], int] = {}
 # kind on that page, each with the Issue that brings it there. Empty since #1942, when the
 # part of regMMD's table of contents on page 2 became contents too; regMMD's journal lines
 # on page 1 are footers since #1960, and the preprint style's "Preprint." at the foot of
-# Qiu's page 1 since #1956. The eLife paper's banner on page 1 and its running head on pages
-# 2 to 7 are read (#1871, #2098).
-NOT_YET_FURNITURE: dict[tuple[str, int, str], int] = {
-    ("elife2026-fine-theory", 1, "footer"): 2098,
-    **{("elife2026-fine-theory", page, "running-head"): 2098 for page in range(2, 8)},
-}
+# Qiu's page 1 since #1956; the eLife paper's banner on page 1 and its running head, set
+# close above the text, on pages 2 to 7 since #2098.
+NOT_YET_FURNITURE: dict[tuple[str, int, str], int] = {}
 # Truth furniture in furniture blocks of another role, as (paper, page, kind): the role layout
 # gives today, and the Issue that brings it to the truth's. The eLife paper's page numbers,
 # "1 of 7", are running heads today (#1871, #2099).

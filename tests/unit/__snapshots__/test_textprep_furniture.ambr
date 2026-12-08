@@ -182,8 +182,8 @@
     'links: accepted': 7,
     'links: set-aside': 32,
     'numbers-and-units: set-aside': 19,
-    'page-furniture: accepted': 31,
-    'references: accepted': 85,
+    'page-furniture: accepted': 44,
+    'references: accepted': 81,
     'tables-and-figures: accepted': 4,
   })
 # ---

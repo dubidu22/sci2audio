@@ -450,6 +450,9 @@ _LONE = re.compile("[" + "".join(ACCENTS) + "](?![^\\W_])")
 @example(("x =\u00a8\u00b4s", "en"))  # #1350
 @example(("\u00b4[2]\u00b8cf.", "en"))  # #1350: a removed citation between the two
 @example(("4\u00d7https://a.org/x\u00b8 = (", "en"))  # #1989: "=" judged past the link
+@example(("d.h.\u00b4(Marasovic\u00b4, 2019),\u00b4\u00b4", "en"))  # #1973
+@example(("d.h.\u00b4(Marasovic, 2019),\u00b4\u00b4", "en"))  # #1973
+@example(("so.\u00b4(Smith\u00b4, 2019),\u00b4\u00b4 x", "en"))  # #1973
 @settings(deadline=None)  # two full runs of every step per example
 def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str, str]):
     text, language = case
@@ -461,6 +464,27 @@ def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str
     plain = _LONE.sub("", text)
     plain_first, plain_second = _two_runs(plain, language)
     assert plain_first != plain_second, f"{text!r}: only its accents make the runs differ"
+
+
+# the reading of the same text without the lone accent before the bracket, on both runs:
+# the citation takes the comma after it along, and since #1350 the two accents after it
+# with no letter to join go too (#1973)
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("d.h.\u00b4(Marasovic\u00b4, 2019),\u00b4\u00b4", "d.h."),
+        ("d.h.\u00b4(Marasovic, 2019),\u00b4\u00b4", "d.h."),
+        ("so.\u00b4(Smith\u00b4, 2019),\u00b4\u00b4 x", "so. x"),
+        ("d.h.\u00b4[2],\u00b4\u00b4", "d.h."),
+        ("d.h.\u00b4(Marasovic, 2019)\u00b4\u00b4", "d.h."),
+    ],
+)
+def test_a_lone_accent_before_a_citation_before_accents_reads_as_without_it(
+    printed: str, said: str
+):
+    without = printed.replace("\u00b4(", "(", 1).replace("\u00b4[", "[", 1)
+    assert _two_runs(without, "en") == ([said], [said])
+    assert _two_runs(printed, "en") == ([said], [said])
 
 
 # the accent is dropped only because another step reads what is before it as words (a unit,
