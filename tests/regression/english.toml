@@ -9465,3 +9465,23 @@ expected = [
     "It grew here.",
     "It grew (May, June, 2019) here.",
 ]
+
+[[case]]
+id = "links-no-two-join-words-nor-or-ampersand-around-a-link"
+audit = 0
+issue = 1286
+goal = "'nor' and '&' before and after a removed link are read once, as 'and' and 'or' are and as the citations step reads them around a citation (#628, #1248); a citation removed between two '&' glued to it leaves one '&' with a space on each side (#1286)."
+blocks = [
+    { kind = "paragraph", text = "Then it nor https://x.org nor more." },
+    { kind = "paragraph", text = "Then it & https://x.org & more." },
+    { kind = "paragraph", text = "Neither the school nor https://partner.example.org nor the funder pays." },
+    { kind = "paragraph", text = "Then it &(Lee, 2019)& more." },
+    { kind = "paragraph", text = "Then it & (Lee, 2019)& more." },
+]
+expected = [
+    "Then it nor more.",
+    "Then it & more.",
+    "Neither the school nor the funder pays.",
+    "Then it & more.",
+    "Then it & more.",
+]
