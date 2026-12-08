@@ -24,7 +24,7 @@ A URL, DOI, arXiv id or e-mail address is never spelled out; it goes, together w
 | `»https://lesen.example.org/projekt«Müller und Brandt` | "Die Projektseite Müller und Brandt …": the link and its marks go, the glued name stays (a reading such as "Die Projektseite von Müller und Brandt" would be better, but nothing is lost) | handled: links |
 | `Weder die Schule noch https://partner.example.org noch der Förderverein` | "Weder die Schule noch der Förderverein" (reads "noch noch" today) | open: #1286 |
 | `einer Vorlage von https://formulare.example.org/einwilligung?id=42&sprache=de, die` | "einer Vorlage, die" | handled: links |
-| `etwa „https://forum.example.org/a.“ und „https://forum.example.org/b.“ Dann` | no stray "aus Foren, und." (reads "Mehrere Zitate stammen aus Foren, und." today) | open: #1301 |
+| `etwa „https://forum.example.org/a.“ und „https://forum.example.org/b.“ Dann` | no stray "aus Foren, und." (reads "Mehrere Zitate stammen aus Foren, und." today) | open: #2123 |
 | `Eine Kurzadresse wie example.org/l kann` | "Eine Kurzadresse wie diese kann …" or the address kept; reads "Eine Kurzadresse wie kann" today: "wie" left without its object | new |
 | `eine nackte Domain wie hier: example.com.` | kept as printed: a bare domain without a path is no link to the step | handled: links |
 | `Ein Blogbeitrag (siehe https://blog.example.org/2025/lesepaten.html für Einzelheiten) fasst` | "Ein Blogbeitrag fasst" | handled: links |
