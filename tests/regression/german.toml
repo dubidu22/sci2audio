@@ -6936,7 +6936,7 @@ expected = [
 id = "de-citations-after-z-b-and-joined-by-sowie-or-bzw"
 audit = 0
 issue = 1396
-goal = "'z. B.' und 'bspw.' stehen bei den Wörtern, nach denen eine Zahlenquelle zum Satz gehört, wie englisch 'e.g.': 'z. B. [1]' liest 'zum Beispiel Quelle 1' (vorher 'zum Beispiel,'); 'sowie' verbindet einen Lauf wie 'und', 'bzw.' wie 'oder': 'Siehe [1] sowie (Müller, 2019).' liest 'Siehe Quelle 1 sowie Müller.' (vorher 'Siehe Quelle 1 sowie.'), 'Es gilt [1] bzw. (Müller, 2019) hier.' liest 'Es gilt hier.' (vorher 'Es gilt beziehungsweise hier.') (Entscheid vom 5. Dez. 2026, #1396); ebenso ein Lauf nur aus eckigen Klammern: 'Es gilt [1] sowie [2] hier.' liest 'Es gilt hier.' (vorher 'Es gilt sowie Quelle 2 hier.'), gelesen bleibt er wie gedruckt ('Siehe Quelle 1 sowie Quelle 2.'). Ein Paar nach 'z. B.' liest wie bisher, nun nach dieser Regel statt durch einen Halt (#624)."
+goal = "'z. B.' und 'bspw.' stehen bei den Wörtern, nach denen eine Zahlenquelle zum Satz gehört, wie englisch 'e.g.': 'z. B. [1]' liest 'zum Beispiel Quelle 1' (vorher 'zum Beispiel,'); 'sowie' verbindet einen Lauf wie 'und', 'bzw.' wie 'oder': 'Siehe [1] sowie (Müller, 2019).' liest 'Siehe Quelle 1 sowie Müller.' (vorher 'Siehe Quelle 1 sowie.'), 'Es gilt [1] bzw. (Müller, 2019) hier.' liest 'Es gilt hier.' (vorher 'Es gilt beziehungsweise hier.') (Entscheid vom 5. Dez. 2026, #1396); ebenso ein Lauf nur aus eckigen Klammern: 'Es gilt [1] sowie [2] hier.' liest 'Es gilt hier.' (vorher 'Es gilt sowie Quelle 2 hier.'), gelesen bleibt er wie gedruckt ('Siehe Quelle 1 sowie Quelle 2.'). Ein Paar eckiger Klammern mit 'bzw.' ist eine Liste wie eines mit 'oder' und wird gelesen: 'Es gilt Quellen 1 beziehungsweise 2 hier.' (Entscheid vom 7. Dez. 2026, #2059; vorher 'Es gilt hier.'). Ein Paar nach 'z. B.' liest wie bisher, nun nach dieser Regel statt durch einen Halt (#624)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es gilt, z. B. [1], hier." },
@@ -6977,8 +6977,8 @@ expected = [
     "Es gilt hier.",
     "Siehe Quelle 1 sowie Quelle 2.",
     "Es gilt hier.",
-    "Es gilt hier.",
-    "Siehe Quelle 1 beziehungsweise Quelle 2.",
+    "Es gilt Quellen 1 beziehungsweise 2 hier.",
+    "Siehe Quellen 1 beziehungsweise 2.",
 ]
 
 [[case]]
@@ -7746,6 +7746,35 @@ expected = [
     "Entweder Quellen 1 oder 3 gilt.",
     "Es gilt Quellen 1 oder 3 hier.",
     "Siehe Quellen 1, 2 oder 3.",
+]
+
+[[case]]
+id = "de-citations-brackets-joined-by-bzw-read-as-by-oder"
+audit = 0
+issue = 2059
+goal = "'bzw.' verbindet eckige Zahlenklammern wie 'oder' (Entscheid zu #1396, vom 7. Dez. 2026, #2059): ein Paar oder eine Liste ist eine Quellenangabe, die 'beziehungsweise' liest, wo 'oder' 'oder' liest. Ein Paar wird auch nebenbei gelesen ('Es gilt Quellen 1 beziehungsweise 2 hier.', vorher 'Es gilt hier.'); im Satz gebraucht einmal ('Wie in Quellen 1, 2 beziehungsweise 3 gezeigt.', vorher 'Quellen 1 und 2 beziehungsweise Quelle 3'); gemischt mit 'und' oder 'oder' jedes Bindewort wie gedruckt (#1255). Wie bisher: eine Liste von dreien nebenbei geht ganz, ein Lauf mit einer Autor-Jahr-Klammer liest wie mit 'oder'."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt [1] bzw. [3] hier." },
+    { kind = "paragraph", text = "Wie in [1] bzw. [3] gezeigt." },
+    { kind = "paragraph", text = "Wie in [1], [2] bzw. [3] gezeigt." },
+    { kind = "paragraph", text = "Wie in [1, 2] bzw. [3] gezeigt." },
+    { kind = "paragraph", text = "Wie in [1] und [2] bzw. [3] gezeigt." },
+    { kind = "paragraph", text = "Wie in [1] oder [2] bzw. [3] gezeigt." },
+    { kind = "paragraph", text = "Es gilt [1], [2] bzw. [3] hier." },
+    { kind = "paragraph", text = "Es gilt [1] bzw. (Müller, 2019) hier." },
+    { kind = "paragraph", text = "Siehe (Müller, 2019) bzw. [1]." },
+]
+expected = [
+    "Es gilt Quellen 1 beziehungsweise 3 hier.",
+    "Wie in Quellen 1 beziehungsweise 3 gezeigt.",
+    "Wie in Quellen 1, 2 beziehungsweise 3 gezeigt.",
+    "Wie in Quellen 1, 2 beziehungsweise 3 gezeigt.",
+    "Wie in Quellen 1 und 2 beziehungsweise 3 gezeigt.",
+    "Wie in Quellen 1 oder 2 beziehungsweise 3 gezeigt.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Siehe Müller beziehungsweise Quelle 1.",
 ]
 
 [[case]]
