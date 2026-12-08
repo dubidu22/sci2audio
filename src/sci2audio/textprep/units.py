@@ -37,7 +37,8 @@ expression, magnitude letter or symbol, with the words of `data/<language>/units
 - **Symbols:** "≈" reads "approximately" and "×" "times" (D-242: explicit, though espeak-ng
   says the same); "~" and "∼" read "about" right before a number; a letter "x" reads "times"
   between two numbers or glued after one ("10x speedup"), never after the number of a source
-  ("[1] x2" is "reference 1 x2" on both runs, #1884); the micro sign "µ" that is not a
+  ("[1] x2" is "reference 1 x2" on both runs, #1884), nor before a glued square bracket,
+  which makes it an indexed name ("3x[2]" as printed, #1360); the micro sign "µ" that is not a
   unit prefix becomes the Greek "μ", which the voice reads "mu". "%" is left to the voice.
 
 Edits cover the unit or symbol only, never the number, so they never overlap the number
@@ -1368,6 +1369,10 @@ def _times_x(
         return True
     if len(rest) == 2 and rest[0] in "⁺⁻" and rest[1] in "⁰¹²³⁴⁵⁶⁷⁸⁹":
         return False  # "3x⁻²" is "3 x⁻²", as "1x⁶" is
+    if rest[:1] == "[":
+        # a glued bracket makes "x[2]" an indexed name, as "f[2]" is; read "times", it would
+        # stand after a word on a second run and go as a citation ("3 times [2]", #1360)
+        return False
     return _boundary(text, after) and not _in_algebra(
         text, match.start("number"), after, times, said, compared, english=english
     )

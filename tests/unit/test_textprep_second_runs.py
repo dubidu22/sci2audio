@@ -307,6 +307,17 @@ def _both_runs(text: str, language: str, kind: BlockKind = BlockKind.PARAGRAPH) 
         ("Die Quote war 1987 hoch.", "de", "Die Quote war 19 hundert 87 hoch."),
         ("Die Quote war 1987 hoch und stieg.", "de", "Die Quote war 19 hundert 87 hoch und stieg."),
         ("seit 1234⁻⁴", "de", "seit 12 hundert 34 hoch minus 4"),
+        # #1360: a square bracket glued to the x of "Nx" makes "x[2]" an indexed name
+        ("3x[2]", "en", "3x[2]"),
+        ("It is 3x[2] faster.", "en", "It is 3x[2] faster."),
+        ("¨3x[2]", "en", "¨3x[2]"),
+        ("3X[2].", "en", "3X[2]."),
+        ("It is 3x[1-3] faster.", "en", "It is 3x[1 to 3] faster."),
+        ("Es ist 3x[2] schneller.", "de", "Es ist 3x[2] schneller."),
+        ("¨3x[2]", "de", "¨3x[2]"),
+        # ... while a space before the bracket leaves "Nx" read and the bracket a citation
+        ("It is 3x [2] faster.", "en", "It is 3 times faster."),
+        ("Es ist 3x [2] schneller.", "de", "Es ist 3 mal schneller."),
     ],
 )
 def test_the_reading_is_the_same_on_both_runs(printed: str, language: str, said: str) -> None:
