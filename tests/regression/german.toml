@@ -7689,3 +7689,32 @@ expected = [
     "Es sind 5 Newton (2019) und 5 Newton (2019).",
     "Eine Kraft von 1687 Newton (2019).",
 ]
+
+[[case]]
+id = "de-citations-a-short-form-brackets-aside-citation-heads-a-run"
+audit = 0
+issue = 2016
+goal = "Die Quelle am Ende einer Klammer, deren Kurzform stehen bleibt, ist ein Einschub, und die Quellenklammern, die 'und', '&', ',', ';', 'sowie' oder ein Leerzeichen danach anschließen, gehören zum selben Einschub, als stünden sie in einer Klammer (Entscheid vom 7. Dez. 2026, #2016): der Lauf geht ganz mit seinen Verbindern, die Kurzform bleibt, 'Es gilt (RNNGs; Dyer et al., 2016) und (Lee, 2020) hier.' liest 'Es gilt (RNNGs) hier.' (vorher 'Es gilt (RNNGs) und hier.'), wie die eine Klammer 'Es gilt (RNNGs; Dyer et al., 2016; Lee, 2020) hier.' schon liest; '[3]' nach 'und' geht mit. Ein Lauf, den der Satz braucht, nach 'zwischen' oder 'sowohl … als auch', liest wie #1392 ihn liest, die Kurzform wie gedruckt."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt (RNNGs; Dyer et al., 2016) und (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNNGs; Dyer et al., 2016), (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Siehe (RNNGs; Dyer et al., 2016) und (Lee, 2020)." },
+    { kind = "paragraph", text = "Es gilt (RNNGs; Dyer et al., 2016) und [3] hier." },
+    { kind = "paragraph", text = "Es gilt (RNNGs; Dyer et al., 2016; Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNNGs; Dyer et al., 2016) sowie (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es liegt zwischen (RNNGs; Dyer et al., 2016) und (Lee, 2020)." },
+    { kind = "paragraph", text = "Es gilt sowohl (RNNGs; Dyer et al., 2016) als auch (Lee, 2020)." },
+    { kind = "paragraph", text = "Es gilt (RNNGs; Dyer et al., 2016) und (LSTMs; Lee, 2020) hier." },
+]
+expected = [
+    "Es gilt (RNNGs) hier.",
+    "Es gilt (RNNGs) hier.",
+    "Siehe (RNNGs).",
+    "Es gilt (RNNGs) hier.",
+    "Es gilt (RNNGs) hier.",
+    "Es gilt (RNNGs) hier.",
+    "Es liegt zwischen (RNNGs) und Lee.",
+    "Es gilt sowohl (RNNGs) als auch Lee.",
+    "Es gilt (RNNGs) und (LSTMs) hier.",
+]
