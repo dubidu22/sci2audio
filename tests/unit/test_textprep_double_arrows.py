@@ -167,6 +167,30 @@ def test_an_arrow_before_citations_reads_the_same_on_a_second_run(text: str, lan
     assert second == first
 
 
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("en", "⇐=[1]", "⇐"),
+        ("en", "⇐= [1]", "⇐"),
+        ("en", "⇐==[1].", "⇐."),
+        ("en", "⇐[1]", "⇐"),
+        ("en", "⇐ [1]", "⇐"),
+        ("en", "A ⇐= B [1].", "A is implied by B."),
+        ("en", "A ⇐= [5] B.", "A is implied by B."),
+        ("en", "A ⇐ [5] B.", "A is implied by B."),
+        ("de", "⇐=[1]", "⇐"),
+        ("de", "Ein Pfeil ⇐= [5] steht.", "Ein Pfeil folgt aus steht."),
+        ("de", "Ein Pfeil ⇐ [5] steht.", "Ein Pfeil folgt aus steht."),
+    ],
+)  # fmt: skip
+def test_a_citation_after_a_pieced_left_arrow_goes_as_after_one_glyph(
+    language: str, printed: str, said: str
+) -> None:
+    """#1408: the "=" of "⇐=" is a piece of the arrow, no maths sign, so the citation after it
+    goes on the first run as it does after the "⇐" a second run sees."""
+    assert first_and_second_run(printed, language) == (said, said)
+
+
 _BEFORE_SIGN = ["", "A", "y", "I", "a", "B", "(a)", "f(x)", "e.g.", "z. B.", "2 s", "It is",
                 "A \u21d2", "A \u21d0=", "x", "the cost"]  # fmt: skip
 # "=" glued before a spaced minus ("A=\u2212 3") is a statistics difference of its own, with or
@@ -510,9 +534,12 @@ def test_a_starred_arrow_edit_quotes_the_star_with_the_arrow() -> None:
 
 
 # an abbreviation read as words only before an arrow and a citation only after one: elsewhere
-# they meet signs that read differently on a second run, arrow or none (#1408, #1409)
+# they meet signs that read differently on a second run, arrow or none (#1409). A pieced "⇐="
+# before a citation since #1408, with an operand after it: a removed citation between a left
+# and a right arrow makes one arrow of them on a second run (#2166)
 _DERIVATION_PIECES = [*_PIECES, "S", "NP", "VP", "Det", "αXγ", "aab", "X", "∗⇒", "*⇒", "∗", "(S",
-                      "e.g. ∗⇒", "z. B. ∗⇒", "e.g. ⇒", "∗⇒[1]", "∗⇒ [2, 3]", "⇒[1]"]  # fmt: skip
+                      "e.g. ∗⇒", "z. B. ∗⇒", "e.g. ⇒", "∗⇒[1]", "∗⇒ [2, 3]", "⇒[1]", "⇐=[1] NP",
+                      "⇐= [2, 3] X"]  # fmt: skip
 
 
 @st.composite
@@ -535,6 +562,8 @@ def derivation_texts(draw: st.DrawFn) -> str:
 )  # a starred arrow starts a chain  # the second star follows a removed citation
 @example("So e.g. ∗⇒ x.", "en")  # the abbreviation's words are an operand
 @example("So S ∗⇒[1] NP.", "en")  # the citation goes, NP is the operand
+@example("⇐=[1] NP", "en")  # #1408: the citation goes after "⇐=" as after "⇐"
+@example("S ⇐= [2, 3] X", "de")  # #1408
 @example("Also z. B. ∗⇒ x.", "de")
 @example("AA¨e.g. ∗⇒A", "en")  # #1742: the word glued before the abbreviation is its first
 @example("A⇒[1]∗⇒A", "en")  # #1595: the arrow read before the citation is a word then
