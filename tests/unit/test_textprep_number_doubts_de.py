@@ -8,8 +8,21 @@ from typing import Any
 import pytest
 
 from sci2audio.core import Document, Edit, EditKind
-from sci2audio.testing import SAMPLE_DOCUMENTS, check_text_step, make_document
-from sci2audio.textprep import Doubt, NumbersStep, StepContext, numbers
+from sci2audio.testing import (
+    SAMPLE_DOCUMENTS,
+    check_text_step,
+    make_document,
+    rebuilt_from_script,
+)
+from sci2audio.textprep import (
+    Doubt,
+    NumbersStep,
+    StepContext,
+    StepRun,
+    numbers,
+    run_steps,
+    spoken_text,
+)
 from sci2audio.textprep.notation import Candidate
 from sci2audio.textprep.numbers_de import find_numbers_de
 from sci2audio.textprep.readings import readings_of
@@ -88,6 +101,18 @@ def test_a_number_the_rule_leaves_as_a_count_may_be_a_year(text: str, at: str) -
     assert (edit.span.start, edit.span.end) == (doubt.span.start, doubt.span.end)
 
 
+# a caret power's exponent a first run reads into a word joins nothing on: a second run sees
+# "5 Quadratmeter und 1600 Proben", a word between the two numbers (#1970)
+WORDED_POWER_BEFORE = [
+    "Es gab 5 m^2 und 1600 Proben.",
+    "Es gab 5 m^3 und 1600 Proben.",
+    "Es gab 5 m^2 [3] und 1600 Proben.",
+    "Es gab 5 m^2 bzw. 1600 Proben.",
+    "Es gab 5 m^2 \u2013 1600 Proben.",
+    "Es gab x^2 und 1600 Proben.",
+]
+
+
 @pytest.mark.parametrize(
     ("text", "rule"),
     [
@@ -102,6 +127,7 @@ def test_a_number_the_rule_leaves_as_a_count_may_be_a_year(text: str, at: str) -
         ("Die Stichprobe umfasste 1523 Schüler.", "b"),
         ("Es nahmen 1500 Personen teil.", "b"),
         ("Es nahmen 1999 Personen teil.", "b"),
+        *((text, "b") for text in WORDED_POWER_BEFORE),
     ],
 )
 def test_the_word_before_the_number_says_which_option_the_rule_takes(text: str, rule: str) -> None:
@@ -138,10 +164,33 @@ def test_the_word_before_the_number_says_which_option_the_rule_takes(text: str, 
         "Die Auflage 1500 Stück wurde verkauft.",
         "Es galt x^{1600} Proben.",  # a power's exponent, on both runs (#1897)
         "Es galt x hoch 1600 Proben.",
+        "Es galt x hoch 12 und 1600 Proben.",  # an exponent printed as a number joins on
     ],
 )
 def test_other_numbers_raise_no_doubt(text: str) -> None:
     assert doubts(text) == ()
+
+
+def doubted(run: StepRun) -> list[str]:
+    """The text of each year-or-count doubt of the run, as printed in the run's document."""
+    return [
+        run.document.blocks[found.doubt.span.block].text[
+            found.doubt.span.start : found.doubt.span.end
+        ]
+        for found in run.doubts
+        if found.doubt.kind == KIND
+    ]
+
+
+@pytest.mark.parametrize("text", [*WORDED_POWER_BEFORE, "Es gab 5 m\u00b2 und 1600 Proben."])
+def test_after_a_worded_power_both_runs_doubt_the_same_number(text: str) -> None:
+    """D-577 (#1970): a second run, which reads the power as a word, asks about the number
+    after it, so the first run asks too, as it does after "m²"."""
+    first = run_steps(document(text), StepContext("de"), strict=True)
+    rebuilt = rebuilt_from_script(document(text), first.script())
+    second = run_steps(rebuilt, StepContext("de"), strict=True)
+    assert doubted(first) == doubted(second) == ["1600"]
+    assert spoken_text(first.script()) == spoken_text(second.script())
 
 
 def test_english_text_keeps_the_english_doubt() -> None:
