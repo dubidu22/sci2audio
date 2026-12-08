@@ -7764,3 +7764,29 @@ expected = [
     "Die Daten stehen auf der Seite",
     "Die Daten sind verfüg hier zu finden.",
 ]
+
+[[case]]
+id = "de-a-heading-made-only-of-citations-is-read"
+audit = 0
+issue = 1281
+goal = "Eine Überschrift, die nur aus Quellenangaben besteht, ist kein Einschub: die ganze Überschrift ist die Quellenangabe, und ohne sie hätte der Abschnitt keinen Namen. Sie wird wie eine nötige Quellenangabe gelesen, großgeschrieben ('Quellen 1, 2 und 3', 'Quellen 1 bis 3', 'Quelle 1'), eine Autor-Jahr-Klammer mit ihren Namen (#111). Eine Quellenangabe nach Wörtern der Überschrift geht weiter ('2 Ergebnisse [3]' wird '2 Ergebnisse'), ein Absatz nur aus Quellenangaben ebenso."
+language = "de"
+blocks = [
+    { kind = "heading", text = "[1], [2] und [3]" },
+    { kind = "heading", text = "[1]–[3]" },
+    { kind = "heading", text = "[1]" },
+    { kind = "heading", text = "(Müller, 2019)" },
+    { kind = "heading", text = "[1] und (Müller, 2019)" },
+    { kind = "heading", text = "2 Ergebnisse [3]", label = "2" },
+    { kind = "paragraph", text = "[1], [2] und [3]" },
+    { kind = "paragraph", text = "Es gilt." },
+]
+expected = [
+    "Quellen 1, 2 und 3",
+    "Quellen 1 bis 3",
+    "Quelle 1",
+    "Müller",
+    "Quelle 1 und Müller",
+    "2 Ergebnisse",
+    "Es gilt.",
+]
