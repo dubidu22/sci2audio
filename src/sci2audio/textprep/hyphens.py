@@ -35,10 +35,11 @@ applies decides:
 6. Otherwise join. English, in a document set with TeX's American hyphenation patterns
    (ADR 0003, #1870): keep the hyphen where the patterns allow no break in the joined word
    ("burn-/in" is "burn-in": "burnin" has no break after "burn", #1336). A document was set
-   with them when at least `VETO_MIN_JOINS` of the words its own spelling joins (rule 3)
-   are words the patterns know, and `VETO_SHARE` percent of those were split at a break the
-   patterns allow; otherwise rule 6 joins as before. The patterns only ever keep a hyphen
-   rule 6 would join (`hyphenation`).
+   with them when its file names a TeX program as its Creator or Producer (#2097: InDesign
+   breaks often enough where the patterns do to pass the share), at least `VETO_MIN_JOINS`
+   of the words its own spelling joins (rule 3) are words the patterns know, and
+   `VETO_SHARE` percent of those were split at a break the patterns allow; otherwise rule 6
+   joins as before. The patterns only ever keep a hyphen rule 6 would join (`hyphenation`).
 
 Joining removes the hyphen and the line break; keeping removes only the line break, so
 "state-of-the-art" is read as one word. English (D-152) and German (#96, D-475): the words
@@ -57,7 +58,7 @@ import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 
-from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
+from sci2audio.core import BlockKind, Document, Edit, EditKind, Metadata, Span
 from sci2audio.textprep.characters import ACCENTS
 from sci2audio.textprep.hyphenation import american
 from sci2audio.textprep.readings import BlockView, Unread, readings_of, second_run, unread_in
@@ -167,6 +168,11 @@ _LOOK_BACK = 200  # longest word looked at before a hyphen
 # 100 (19 or 20 of 20)
 VETO_MIN_JOINS = 20
 VETO_SHARE = 95
+# the switch's other condition (#2097, docs/decisions/2026-12-08-2097.md): a file a TeX
+# program made names it as its Creator or Producer ("pdfTeX-1.40.25", "LaTeX with hyperref",
+# "LuaHBTeX", "arXiv GenPDF (tex2pdf:...)", "xdvipdfmx"), measured on every corpus PDF. The
+# share alone cannot tell: InDesign put 33 of the eLife paper's 34 joins on a pattern break
+TEX_PROGRAM = re.compile(r"tex\b|tectonic|tex2pdf|dvipdfm|dvips", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -229,7 +235,7 @@ class LineEndHyphenStep(TextStep):
                     )
                 )
         # the switch needs every spelling-settled join of the document, so it comes last
-        veto = _set_with_the_patterns(decisions)
+        veto = _made_by_tex(document.content.metadata) and _set_with_the_patterns(decisions)
         return [
             edit
             for decision in decisions
@@ -375,6 +381,11 @@ def _on_a_break(before: str, after: str, words: HyphenWords) -> bool | None:
     if not (word.isascii() and word.isalpha()):
         return None
     return len(last) in american().breaks(word)
+
+
+def _made_by_tex(metadata: Metadata) -> bool:
+    """True if the file names a TeX program as its Creator or Producer (`TEX_PROGRAM`)."""
+    return any(TEX_PROGRAM.search(field) for field in (metadata.creator, metadata.producer))
 
 
 def _set_with_the_patterns(decisions: list[_Decision]) -> bool:

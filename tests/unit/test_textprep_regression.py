@@ -122,6 +122,24 @@ def test_a_case_may_answer_doubts_on_its_first_run_only(tmp_path: Path) -> None:
             load_cases(good)
 
 
+def test_a_case_may_name_the_program_that_made_its_file(tmp_path: Path) -> None:
+    """#2097: TeX's patterns decide only in a file a TeX program made, so a case of the
+    patterns' veto states one; a case that names none is a file that names none."""
+    good = tmp_path / "good.toml"
+    good.write_text('[[case]]\nid = "one"\naudit = 0\nissue = 2097\ngoal = "g"\n'
+                    'producer = "pdfTeX-1.40.25"\nblocks = []\nexpected = []\n')  # fmt: skip
+    (case,) = load_cases(good)
+    assert case.document.content.metadata.producer == "pdfTeX-1.40.25"
+    good.write_text('[[case]]\nid = "one"\naudit = 0\nissue = 1\ngoal = "g"\n'
+                    'blocks = []\nexpected = []\n')  # fmt: skip
+    (case,) = load_cases(good)
+    assert case.document.content.metadata.producer == ""
+    good.write_text('[[case]]\nid = "one"\naudit = 0\nissue = 1\ngoal = "g"\n'
+                    'producer = 1\nblocks = []\nexpected = []\n')  # fmt: skip
+    with pytest.raises(ValueError, match="case one: producer must be a string"):
+        load_cases(good)
+
+
 def test_the_diff_shows_before_and_after() -> None:
     shown = diff(["Keep.", "Old line."], ["Keep.", "New line."])
     assert "-Old line." in shown

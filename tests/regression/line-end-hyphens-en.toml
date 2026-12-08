@@ -799,24 +799,10 @@ why = "a compound the paper prints only here and, split at the same place, in th
 
 [[miss]]
 paper = "elife2026-fine-theory"
-before = "strat-"
-after = "egies,"
-rule_gives = "keep"
-why = "InDesign broke 'strategies' where TeX's American patterns allow no break; 33 of the paper's 34 joins its spelling settles fall on the patterns' breaks, so ADR 0003's switch takes it for TeX-set and the veto (#1870) keeps the hyphen (#2097)"
-
-[[miss]]
-paper = "elife2026-fine-theory"
-before = "argu-"
-after = "ably"
-rule_gives = "keep"
-why = "InDesign broke 'arguably' where TeX's American patterns allow no break; the switch is on as for 'strat-egies', so the veto (#1870) keeps the hyphen (#2097)"
-
-[[miss]]
-paper = "elife2026-fine-theory"
 before = "cross-"
 after = "disciplinary"
 rule_gives = "join"
-why = "a compound the paper prints only here; TeX's American patterns allow a break in 'crossdisciplinary' after 'cross', so their veto (#1870) does not keep it; the class of in-house and high-performance, left as misses by #1950's ruling"
+why = "a compound the paper prints only here; the file names no TeX program, so TeX's American patterns do not decide (#2097), and they allow a break in 'crossdisciplinary' after 'cross' besides; the class of in-house and high-performance, left as misses by #1950's ruling"
 
 # a lone accent the Unicode step drops between the hyphen and the line break hides no hyphen:
 # each reads as with no accent there, as a second run reads it (#1948)

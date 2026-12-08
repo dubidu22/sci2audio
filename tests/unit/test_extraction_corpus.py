@@ -253,6 +253,23 @@ def test_every_page_is_recorded(paper: Path) -> None:
     assert len(content(paper).pages) == truth(paper)["pages"]
 
 
+@pytest.mark.parametrize(
+    ("name", "creator", "producer"),
+    [
+        ("elife2026-fine-theory", "Adobe InDesign 15.1 (Windows)", "Adobe PDF Library 15.0"),
+        ("acl2023-chi-plue", "LaTeX with hyperref", "pdfTeX-1.40.25"),
+        ("arxiv2026-qiu-bilevel", "arXiv GenPDF (tex2pdf:07e334b)", "pikepdf 8.15.1"),
+    ],
+)
+def test_the_programs_that_made_the_file_are_recorded(
+    name: str, creator: str, producer: str
+) -> None:
+    """As the file's Creator and Producer state them: the line-end hyphen step trusts TeX's
+    patterns only on a file a TeX program made (#2097)."""
+    meta = content(CORPUS / "papers" / f"{name}.pdf").metadata
+    assert (meta.creator, meta.producer) == (creator, producer)
+
+
 @pytest.mark.parametrize("paper", PAPERS, ids=IDS)
 def test_the_title_is_on_page_one(paper: Path) -> None:
     """As the truth writes it: a hyphen that only splits a word at a line's end left out
@@ -441,7 +458,7 @@ def describe(content: Content, not_embedded: frozenset[str] = frozenset()) -> st
     out = [f"{content.source.name}  sha256 {content.source.sha256[:16]}"]
     out.append(
         f"metadata: title={meta.title!r} authors={list(meta.authors)} date={meta.date!r}"
-        f" language={meta.language!r}"
+        f" language={meta.language!r} creator={meta.creator!r} producer={meta.producer!r}"
     )
     out.extend(
         f"outline: level {entry.level}  page {entry.page}  {entry.title!r}"

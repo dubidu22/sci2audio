@@ -14,6 +14,8 @@ A case file is TOML with one `[[case]]` table per case:
     choices = [["units:unit-or-variable:0:9-12", "b"]]  # optional: stored answers (doubt id,
                                   # option id) for the first run only; a second run over its
                                   # script knows none, as in the app (#1772)
+    producer = "pdfTeX-1.40.25"   # optional: the program the file names as its Producer,
+                                  # such as a TeX program that set its lines (#2097)
     expected = ["..."]            # the script today, one line per block that is read (a
                                   # block read inside another splits its line, #213)
     utterances = ["...", "..."]   # optional: how the cutter cuts the script, where it matters
@@ -45,7 +47,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from sci2audio.core import Block, BlockKind, Document, FurnitureRole, ScriptPiece, Section
+from sci2audio.core import (
+    Block,
+    BlockKind,
+    Document,
+    FurnitureRole,
+    Metadata,
+    ScriptPiece,
+    Section,
+)
 from sci2audio.testing.documents import make_document, rebuilt_from_script
 from sci2audio.textprep import (
     DEFAULT_SWITCHED_OFF,
@@ -62,7 +72,7 @@ from sci2audio.textprep import (
 _CASE_ID = re.compile(r"\A[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 _CASE_KEYS = {
     "id", "audit", "issue", "goal", "language", "blocks", "sections", "expected", "utterances",
-    "switched_off", "choices",
+    "switched_off", "choices", "producer",
 }  # fmt: skip
 _BLOCK_KEYS = {"kind", "text", "runs", "role", "label", "describes", "page", "pictures"}
 _SECTION_KEYS = {"title", "level", "start", "end"}
@@ -163,6 +173,9 @@ def _case(raw: dict) -> Case:
         for pair in choices
     ):
         raise TypeError('choices must be a list of ["doubt id", "option id"] pairs')
+    producer = raw.get("producer", "")
+    if not isinstance(producer, str):
+        raise TypeError("producer must be a string")
     return Case(
         id=raw["id"],
         audit=int(raw["audit"]),
@@ -176,6 +189,7 @@ def _case(raw: dict) -> Case:
             sections=sections,
             pages=pages,
             pictures=pictures,
+            metadata=Metadata(producer=producer),
         ),
         expected=tuple(expected),
         utterances=None if utterances is None else tuple(utterances),

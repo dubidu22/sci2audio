@@ -2,7 +2,7 @@
 # name: test_golden_file[acl2023-chi-plue]
   '''
   acl2023-chi-plue.pdf  sha256 e3b1ecca85319ff8
-  metadata: title='' authors=[] date='2023-07-08' language=''
+  metadata: title='' authors=[] date='2023-07-08' language='' creator='LaTeX with hyperref' producer='pdfTeX-1.40.25'
   == page 1  595 x 842  lines 93  pictures 0  drawings 1
   p1-l1  [137 797 458 807]  {NimbusRomNo9L-ReguItal 9 i}Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics
   p1-l2  [226 808 369 819]  {NimbusRomNo9L-ReguItal 9 i}Volume 2: Short Papers{NimbusRomNo9L-Regu 9}, pages 352–365
@@ -3220,7 +3220,7 @@
 # name: test_golden_file[acl2023-hardt-ellipsis]
   '''
   acl2023-hardt-ellipsis.pdf  sha256 750d6b7b40b51436
-  metadata: title='' authors=[] date='2023-07-08' language=''
+  metadata: title='' authors=[] date='2023-07-08' language='' creator='LaTeX with hyperref' producer='pdfTeX-1.40.25'
   == page 1  595 x 842  lines 89  pictures 0  drawings 0
   p1-l1  [137 797 458 807]  {NimbusRomNo9L-ReguItal 9 i}Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics
   p1-l2  [230 808 365 819]  {NimbusRomNo9L-ReguItal 9 i}Volume 2: Short Papers{NimbusRomNo9L-Regu 9}, pages 39–47
@@ -3908,7 +3908,7 @@
 # name: test_golden_file[acl2023-nowak-prefix-probabilities]
   '''
   acl2023-nowak-prefix-probabilities.pdf  sha256 c7136e8a41810336
-  metadata: title='' authors=[] date='2025-05-08' language=''
+  metadata: title='' authors=[] date='2025-05-08' language='' creator='LaTeX with hyperref' producer='pdfTeX-1.40.25'
   == page 1  595 x 842  lines 102  pictures 2  drawings 9
   p1-l1  [137 798 458 806]  {NimbusRomNo9L-ReguItal 9 i}Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics
   p1-l2  [230 809 367 818]  {NimbusRomNo9L-ReguItal 9 i}Volume 2: Short Papers,{NimbusRomNo9L-Regu 9} pages 57–67
@@ -5030,7 +5030,7 @@
 # name: test_golden_file[arxiv2017-maass-privacyscore]
   '''
   arxiv2017-maass-privacyscore.pdf  sha256 a501d4990ea8800b
-  metadata: title='PrivacyScore' authors=['Max Maass Anne Laubach Dominik Herrmann'] date='2017-07-03' language=''
+  metadata: title='PrivacyScore' authors=['Max Maass Anne Laubach Dominik Herrmann'] date='2017-07-03' language='' creator='LaTeX with hyperref package' producer='pdfTeX-1.40.17'
   outline: level 1  page 1  '1 Einleitung'
   outline: level 1  page 2  '2 Verwandte Arbeiten'
   outline: level 1  page 3  '3 PrivacyScore im Überblick'
@@ -5621,7 +5621,7 @@
 # name: test_golden_file[arxiv2021-jones-scaling-laws]
   '''
   arxiv2021-jones-scaling-laws.pdf  sha256 08332f49fc82b57d
-  metadata: title='' authors=[] date='2021-04-16' language=''
+  metadata: title='' authors=[] date='2021-04-16' language='' creator='LaTeX with hyperref' producer='pdfTeX-1.40.21'
   outline: level 1  page 1  'I Introduction'
   outline: level 1  page 1  'II Background'
   outline: level 2  page 1  'II-A Scaling Laws'
@@ -7901,7 +7901,7 @@
 # name: test_golden_file[arxiv2024-arsiwalla-qualia-meaning]
   '''
   arxiv2024-arsiwalla-qualia-meaning.pdf  sha256 5358bf0352ec8aa9
-  metadata: title='' authors=[] date='2024-05-03' language=''
+  metadata: title='' authors=[] date='2024-05-03' language='' creator='LaTeX with hyperref' producer='pdfTeX-1.40.25'
   outline: level 1  page 2  'Introduction'
   outline: level 1  page 4  'Subjective Meaning in Phenomenology of Experience'
   outline: level 1  page 9  'Do Raw Feels Have Subjective Meaning? '
@@ -9128,7 +9128,7 @@
 # name: test_golden_file[arxiv2024-liu-orbital-hall]
   '''
   arxiv2024-liu-orbital-hall.pdf  sha256 c7bdd6793e110683
-  metadata: title='' authors=[] date='2024-04-05' language=''
+  metadata: title='' authors=[] date='2024-04-05' language='' creator='LaTeX with hyperref' producer='pdfTeX-1.40.25'
   outline: level 1  page 1  'Dominance of extrinsic scattering mechanisms in the orbital Hall effect: graphene, transition metal dichalcogenides and topological antiferromagnets'
   outline: level 2  page 1  'Abstract'
   outline: level 2  page 4  'References'
@@ -10361,7 +10361,7 @@
 # name: test_golden_file[arxiv2026-qiu-bilevel]
   '''
   arxiv2026-qiu-bilevel.pdf  sha256 ec84d8ad121bfc33
-  metadata: title='Lower-Level Agnostic Bilevel Optimization' authors=['Peiwen Qiu; Prashant Khanduri; Jia Liu'] date='' language=''
+  metadata: title='Lower-Level Agnostic Bilevel Optimization' authors=['Peiwen Qiu; Prashant Khanduri; Jia Liu'] date='' language='' creator='arXiv GenPDF (tex2pdf:07e334b)' producer='pikepdf 8.15.1'
   outline: level 1  page 1  'Introduction'
   outline: level 1  page 3  'Related Work'
   outline: level 1  page 4  'The LeGo-BiO Algorithm'
@@ -12795,7 +12795,7 @@
 # name: test_golden_file[computo2025-alquier-regmmd]
   '''
   computo2025-alquier-regmmd.pdf  sha256 5c4a6fe7faf6f21c
-  metadata: title='regMMD: an R package for parametric estimation and regression with maximum mean discrepancy' authors=['Pierre Alquier; Mathieu Gerber'] date='2026-11-15' language=''
+  metadata: title='regMMD: an R package for parametric estimation and regression with maximum mean discrepancy' authors=['Pierre Alquier; Mathieu Gerber'] date='2026-11-15' language='' creator='LaTeX via pandoc' producer='LuaTeX-1.24.0'
   outline: level 1  page 2  'Introduction'
   outline: level 1  page 3  'Statistical background'
   outline: level 2  page 3  'Parametric estimation'
@@ -14167,7 +14167,7 @@
 # name: test_golden_file[elife2026-fine-theory]
   '''
   elife2026-fine-theory.pdf  sha256 30b41ab901efb118
-  metadata: title='' authors=[] date='2026-09-18' language='en-US'
+  metadata: title='' authors=[] date='2026-09-18' language='en-US' creator='Adobe InDesign 15.1 (Windows)' producer='Adobe PDF Library 15.0'
   outline: level 1  page 1  'The power of theory in the life\xa0sciences'
   outline: level 2  page 1  'What is a theory?'
   outline: level 2  page 2  'Darwin, the theoretical biologist'
@@ -14967,7 +14967,7 @@
 # name: test_golden_file[joss2021-waskom-seaborn]
   '''
   joss2021-waskom-seaborn.pdf  sha256 163e1f3a1c502b0c
-  metadata: title='seaborn: statistical data visualization' authors=[] date='2021-04-06' language=''
+  metadata: title='seaborn: statistical data visualization' authors=[] date='2021-04-06' language='' creator='LaTeX with hyperref package' producer='XeTeX 0.99998'
   outline: level 1  page 1  'Summary'
   outline: level 1  page 1  'Statement of need'
   outline: level 1  page 1  'Example'
@@ -15256,7 +15256,7 @@
 # name: test_golden_file[joss2022-biggs-pymedphys]
   '''
   joss2022-biggs-pymedphys.pdf  sha256 2b991e5f85af79de
-  metadata: title='PyMedPhys: A community effort to develop an open, Python-based standard library for medical physics applications' authors=[] date='2022-10-16' language=''
+  metadata: title='PyMedPhys: A community effort to develop an open, Python-based standard library for medical physics applications' authors=[] date='2022-10-16' language='' creator='LaTeX with hyperref' producer='LuaHBTeX, Version 1.15.0 (TeX Live 2022)'
   outline: level 1  page 1  'Summary'
   outline: level 1  page 1  'Statement of need'
   outline: level 1  page 2  'Acknowledgements'
@@ -15527,7 +15527,7 @@
 # name: test_golden_file[sci2audio-ieee-sample]
   '''
   sci2audio-ieee-sample.pdf  sha256 96edd770c76bf6e5
-  metadata: title='Hearing the Outline: Numbered Headings in Spoken Papers' authors=['The sci2audio project'] date='2026-12-05' language=''
+  metadata: title='Hearing the Outline: Numbered Headings in Spoken Papers' authors=['The sci2audio project'] date='2026-12-05' language='' creator='tectonic' producer='xdvipdfmx (0.1)'
   == page 1  612 x 792  lines 103  pictures 0  drawings 3
   p1-l1  [97 50 515 78]  {LibertinusSerif-Regular 23.9}Hearing the Outline: Numbered Headings
   p1-l2  [219 78 393 105]  {LibertinusSerif-Regular 23.9}in Spoken Papers
@@ -15817,7 +15817,7 @@
 # name: test_golden_file[sci2audio-sample-superscript-citations]
   '''
   sci2audio-sample-superscript-citations.pdf  sha256 7cd77a809287b0c5
-  metadata: title='Quiet Nights: Traffic Noise and Sleep in Cities and in the Laboratory' authors=['The sci2audio project'] date='2026-12-05' language=''
+  metadata: title='Quiet Nights: Traffic Noise and Sleep in Cities and in the Laboratory' authors=['The sci2audio project'] date='2026-12-05' language='' creator='tectonic' producer='xdvipdfmx (0.1)'
   == page 1  595 x 842  lines 44  pictures 0  drawings 0
   p1-l1  [167 107 428 127]  {LibertinusSerif-Regular 17.2}Quiet Nights: Traffic Noise and Sleep
   p1-l2  [189 129 406 149]  {LibertinusSerif-Regular 17.2}in Cities and in the Laboratory

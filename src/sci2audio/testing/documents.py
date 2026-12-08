@@ -10,6 +10,7 @@ from sci2audio.core import (
     Content,
     Document,
     Item,
+    Metadata,
     Page,
     Part,
     Picture,
@@ -36,6 +37,7 @@ def make_document(
     sections: Sequence[Section] = (),
     pages: Mapping[int, int] | None = None,
     pictures: Mapping[int, Sequence[str]] | None = None,
+    metadata: Metadata | None = None,
 ) -> Document:
     """A document of these blocks, one text line per printed line, all on page 1 unless
     `pages` says otherwise.
@@ -51,7 +53,8 @@ def make_document(
     if not given); pages may not go back, and a page in between with no block is empty
     (D-426). `pictures` gives, per block index, the alt texts of the block's pictures ("" for
     none): each becomes a `Picture` on the block's page, id `b<block>p<picture>`, with a part
-    at the end of the block's text, after its lines (#191).
+    at the end of the block's text, after its lines (#191). `metadata` is what the file says
+    about itself (none if not given), such as the program that set it (#2097).
     """
     tags = tags or {}
     pages = pages or {}
@@ -94,6 +97,7 @@ def make_document(
             Page(n, tuple(lines.get(n, ())), tuple(images.get(n, ())))
             for n in range(1, last_page + 1)
         ),
+        metadata or Metadata(),
     )
     return Document(
         content=content, language=language, blocks=tuple(made), sections=tuple(sections)
@@ -136,7 +140,8 @@ def rebuilt_from_script(
     In every other block, the inline code (`textprep.runner.inline_code`) that the script
     keeps comes back tagged `code`, so a second run reads it as printed too (#854); its
     other run tags are not kept. The section tree is kept, and so is each block's pictures'
-    alt text, which the script cannot carry (#191).
+    alt text, which the script cannot carry (#191), and what the file says about itself: a
+    second run reads the same file (#2097).
     Used to check that running the steps a second time changes nothing more (idempotence).
 
     The placeholders whose indices are in `own_output` come back as the script reads them
@@ -183,6 +188,7 @@ def rebuilt_from_script(
         sections=document.sections,
         pictures=pictures,
         tags=tags,
+        metadata=document.content.metadata,
     )
 
 
