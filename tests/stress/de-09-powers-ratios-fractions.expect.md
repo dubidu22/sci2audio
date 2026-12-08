@@ -10,7 +10,7 @@ Powers read "hoch" ("x Quadrat" after a letter), ratios read "zu", fractions "ei
 | `nur auf 3 × 10−4. Als` | "3 mal 10 hoch minus 4" | handled: numbers N-de-9, units |
 | `Als Abbruchschwelle galt 10^-2, wie` | "10 hoch minus 2"; today left as printed before the comma (the voice says "zehn zwei"), though "10^-2 hier" is read | new |
 | `schwankte über 10⁴–10⁶ K, im` | "10 hoch 4 bis 10 hoch 6 Kelvin" | handled: numbers N-de-4, N-de-9 |
-| `über 10⁴−10⁶ K, was wir` | the same range; today "10 hoch 4−10 hoch 6 Kelvin", the voice says "minus" | open: #1288 |
+| `über 10⁴−10⁶ K, was wir` | the same range, "10 hoch 4 bis 10 hoch 6 Kelvin" | handled: numbers N-de-4, N-de-9 (#1288) |
 | `im Verhältnis 3:1 mit Pufferlösung` | "3 zu 1" | handled: numbers N-de-8 |
 | `die Kontrollen im Verhältnis 1 : 4.` | "1 zu 4"; today left as printed, the voice says "eins vier" | new |
 | `zeigten 17/20 ein Wachstum` | "17 von 20" | handled: numbers N-de-7 |

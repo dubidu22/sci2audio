@@ -285,6 +285,18 @@ def run(*args: str | Path, env: dict[str, str] | None = None) -> None:
     subprocess.run([str(a) for a in args], check=True, env=env)
 
 
+def run_stderr(*args: str | Path) -> str:
+    """Runs a program as `run` does and returns what it wrote to standard error, echoed."""
+    print("+", " ".join(str(a) for a in args), flush=True)
+    done = subprocess.run(
+        [str(a) for a in args], check=False, stderr=subprocess.PIPE, text=True, errors="replace"
+    )
+    sys.stderr.write(done.stderr)
+    if done.returncode:
+        raise subprocess.CalledProcessError(done.returncode, done.args, stderr=done.stderr)
+    return done.stderr
+
+
 def check_app(app: Path) -> list[str]:
     """What is wrong with the built `sci2audio.app`: empty when Finder starts the app in
     a window and the command line is beside it (#716)."""
@@ -324,7 +336,9 @@ def macos_dmg(work: Path, out: Path) -> None:
 
 
 def windows_setup(folder: Path, out: Path, version: str, iscc: Path) -> None:
-    run(
+    # ISCC still makes setup.exe after a warning, such as a directive a newer Inno Setup
+    # ignores (#1094); refused here, it is seen when the pin moves.
+    said = run_stderr(
         iscc,
         f"/DAppVersion={version}",
         f"/DSourceDir={folder}",
@@ -333,6 +347,9 @@ def windows_setup(folder: Path, out: Path, version: str, iscc: Path) -> None:
         f"/DOutputName={out.stem}",
         ROOT / "packaging" / "windows" / "sci2audio.iss",
     )
+    warnings = [line for line in said.splitlines() if line.startswith("Warning: ")]
+    if warnings:
+        raise SystemExit("Inno Setup warned:\n" + "\n".join(warnings))
 
 
 def appdir(folder: Path, dest: Path) -> Path:

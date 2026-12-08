@@ -9141,3 +9141,27 @@ expected = [
     "The 95% confidence interval was wide.",
     "The 95% confidence interval 1.2 to 3.4 was wide.",
 ]
+
+[[case]]
+id = "a-range-of-two-powers-of-ten-with-a-minus-sign-is-read-whole"
+audit = 0
+issue = 1288
+goal = "A range of two powers of ten joined by a minus sign U+2212 with no space, as LaTeX sets a range typed in math mode, reads whole as the hyphen-minus form does since #1243 (ruling of 5 Dec 2026, #1288): '10⁴−10⁶ K' is '10 to the power of 4 to 10 to the power of 6 kelvin', not '10 to the power of 4−10 to the power of 6'; split at a line end too, as the hyphen form is. A spaced minus stays a difference ('10⁴ − 10⁶' reads 'minus'), and a number that only ends in 10 ('110⁴', '3.10⁴', 'x10⁴') is no power of ten: read as before."
+blocks = [
+    { kind = "paragraph", text = "It holds 10⁴−10⁶ K here." },
+    { kind = "paragraph", text = "It holds 10⁻⁴−10⁻⁶ K here." },
+    { kind = "heading", text = "From 10¹²−10¹⁵ eV" },
+    { kind = "paragraph", text = "It holds 10⁴−\n10⁶ cells here." },
+    { kind = "paragraph", text = "It holds 10⁴ − 10⁶ here." },
+    { kind = "paragraph", text = "The value 110⁴−10⁶ is odd, and so is 210⁴−10⁶." },
+    { kind = "paragraph", text = "It is 3.10⁴−10⁶, 3,10⁴−10⁶ and x10⁴−10⁶ here." },
+]
+expected = [
+    "It holds 10 to the power of 4 to 10 to the power of 6 kelvin here.",
+    "It holds 10 to the power of minus 4 to 10 to the power of minus 6 kelvin here.",
+    "From 10 to the power of 12 to 10 to the power of 15 electronvolts",
+    "It holds 10 to the power of 4 to 10 to the power of 6 cells here.",
+    "It holds 10 to the power of 4 minus 10 to the power of 6 here.",
+    "The value 110⁴−10 to the power of 6 is odd, and so is 210⁴−10 to the power of 6.",
+    "It is 3.10⁴−10 to the power of 6, 3,10⁴−10 to the power of 6 and x10⁴−10 to the power of 6 here.",
+]

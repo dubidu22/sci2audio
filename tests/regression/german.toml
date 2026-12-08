@@ -7534,3 +7534,26 @@ expected = [
     "Das 50 Prozent Konfidenzintervall.",
     "Das 95 Prozent Konfidenzintervall 1 Komma 2 bis 3 Komma 4 war breit.",
 ]
+
+[[case]]
+id = "de-a-range-of-two-powers-of-ten-with-a-minus-sign-is-read-whole"
+audit = 0
+issue = 1288
+goal = "As in English: a range of two powers of ten joined by a minus sign U+2212 with no space, as LaTeX sets a range typed in math mode, reads whole as the hyphen-minus form does since #1243 (ruling of 5 Dec 2026, #1288): '10⁴−10⁶ K' is '10 hoch 4 bis 10 hoch 6 Kelvin', not '10 hoch 4−10 hoch 6'; split at a line end too. A spaced minus is left as before ('10⁴ − 10⁶'), and a number that only ends in 10 ('110⁴', '3,10⁴') is no power of ten: read as before."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es hält 10⁴−10⁶ K hier." },
+    { kind = "heading", text = "Von 10⁻⁴−10⁻⁶ K" },
+    { kind = "paragraph", text = "Es hält 10⁴−\n10⁶ Zellen hier." },
+    { kind = "paragraph", text = "Es hält 10⁴ − 10⁶ hier." },
+    { kind = "paragraph", text = "Der Wert 110⁴−10⁶ ist seltsam, 210⁴−10⁶ auch." },
+    { kind = "paragraph", text = "Es ist 3,10⁴−10⁶ und 3.10⁴−10⁶ hier." },
+]
+expected = [
+    "Es hält 10 hoch 4 bis 10 hoch 6 Kelvin hier.",
+    "Von 10 hoch minus 4 bis 10 hoch minus 6 Kelvin",
+    "Es hält 10 hoch 4 bis 10 hoch 6 Zellen hier.",
+    "Es hält 10 hoch 4 − 10 hoch 6 hier.",
+    "Der Wert 110⁴−10 hoch 6 ist seltsam, 210⁴−10 hoch 6 auch.",
+    "Es ist 3,10⁴−10 hoch 6 und 3.10⁴−10 hoch 6 hier.",
+]
