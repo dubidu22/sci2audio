@@ -21,7 +21,7 @@ A URL, DOI, arXiv id or e-mail address is never spelled out; it goes, and the se
 | `Contact: data-desk@example.org.` | gone whole: a label sentence that only holds its address | handled: links |
 | `Brandt (brandt@example.org) before` | "Brandt before" | handled: links |
 | `»https://schule.example.org/projekt«Haverkamp and lists` | "Haverkamp and lists": the link and its marks go, the glued name stays | handled: links |
-| `Neither the school nor https://partner.example.org nor the funder` | "Neither the school nor the funder" (reads "nor nor" today) | open: #1286 |
+| `Neither the school nor https://partner.example.org nor the funder` | "Neither the school nor the funder" | handled: links |
 | `from https://forms.example.org/consent?id=42&lang=en, and` | "a template, and" | handled: links |
 | `as in "https://quotes.example.org/a." and "https://quotes.example.org/b." Then` | no stray "as and." (reads "as and." today) | open: #2123 |
 | `a closing bracket (https://brackets.example.org/x)).` | "a closing bracket." | handled: links |

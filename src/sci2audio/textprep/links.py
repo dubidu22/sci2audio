@@ -65,6 +65,10 @@ class LinkWords:
     # words whose full stop ends no sentence ("z. B.", "e.g."): filled from the lists below
     abbreviations: frozenset[str] = frozenset()
     chained: int = 1  # how many words of `before` in a row go with the link
+    # the words that would read twice around a link removed between two of them: the join
+    # words, and "nor" and "&", which join no run of links, as the citations step's
+    # `join_words` (#628, #1286)
+    doubled: tuple[str, ...] = ()
 
 
 # Common English words that start the rest of a sentence, never a path segment (#109,
@@ -169,6 +173,7 @@ WORDS: dict[str, LinkWords] = {
             "website:",
         ),
         joins=(",", ";", "/", "and", "or", "&", ", and", ", or"),
+        doubled=("and", "or", "nor", "&"),
         introducers=(
             "accessible",
             "archived",
@@ -291,6 +296,7 @@ WORDS: dict[str, LinkWords] = {
             ", sowie",
             ", bzw.",
         ),
+        doubled=("und", "oder", "sowie", "bzw.", "bzw", "noch", "&"),
         introducers=(
             "abrufbar",
             "einsehbar",
@@ -762,8 +768,7 @@ def _join_between(
     Only for a link removed alone, and not where the join word starts the sentence: "And
     https://x.org and more" keeps it. A citation between the link and the second join word
     is the citations step's: it takes the first join word along once the link is gone."""
-    joins = [w for w in words.joins if w.rstrip(".").isalpha()]  # "and", "bzw."
-    listed = "|".join(re.escape(w) for w in sorted(joins, key=len, reverse=True))
+    listed = "|".join(re.escape(w) for w in sorted(words.doubled, key=len, reverse=True))
     if not re.compile(rf"\s+(?:{listed})(?![\w.])", re.IGNORECASE).match(text, end):
         return start, ""
     window = max(claimed, start - _LOOK_BACK)
