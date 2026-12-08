@@ -1499,7 +1499,10 @@ class _Rules:
                     text, found, number, past, after
                 )
                 lead = ahead and self.lead_before.search(text, max(last, first - _LOOK_BACK), first)
-                closing = _CLOSE_AHEAD.match(text, past[number], beyond)
+                # past the links that go right after the run: "( und (Müller, 2019),
+                # https://x.org)" is "( und, https://x.org)" on a second run, whose links
+                # step takes "und" along with the link; so this run takes it (#1959, D-577)
+                closing = _CLOSE_AHEAD.match(text, self._past_links(past[number]), beyond)
                 # `lead` is only looked for once `ahead` matched
                 if ahead and lead and pairs.get(lead.start(), -1) >= past[number]:
                     end = ahead.end()  # "(see (527794) and Lee": " and" goes with it
