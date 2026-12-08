@@ -231,7 +231,7 @@ class _Layout:
         bars = page_bars(page, self.settings)
         rows = rows_of(reading.ordered, edges, self.settings, self.size, bars)
         lines = [union([e.box for e in row]) for row in rows if row[0].line is not None]
-        for group in split_cells(rows, edges):
+        for group in split_cells(rows, edges, self.settings):
             if group[0].line is None:
                 units += [
                     Held(

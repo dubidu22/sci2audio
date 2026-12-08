@@ -99,6 +99,11 @@ class LayoutSettings:
     #                           piece is a space (extraction's SPACE, D-275)
     stack_reach: float = 2.0  # em: a piece starting further back than this under the
     #                           letters before it is out of its place and keeps a space (D-277)
+    line_gap: float = 1.0  # em of the letters after it: white narrower than this after a
+    #                        smaller script stacked back under the letters before it is a
+    #                        word space, never white between cells: extraction ends a line
+    #                        only at a gap this wide (its LINE_GAP, #27), so it cut the line
+    #                        at the script's step back, not at the white (#2019)
     fraction_bar: float = 0.25  # em of the line's letter size: a drawing at most this thick
     #                             between the end of a piece and the next piece starting under
     #                             it is a fraction bar, and the denominator keeps a space (#202,
