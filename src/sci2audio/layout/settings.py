@@ -41,6 +41,10 @@ class LayoutSettings:
     # height on as many pages, or, apart itself, its exact text on `head_share` of them (#156).
     head_pages: int = 3  # ... they stand on at least this many pages ...
     head_share: float = 0.5  # ... and on at least this share of the document's pages
+    # em: a smaller line at the top with this much white under it, less than `apart`, is a
+    # running head when its exact text stands at its height on as many pages (#2098). eLife's
+    # head has 0.72 to 0.82 em, the corpus's continued table headers 0.17 em.
+    head_white: float = 0.5
     graphic_clear: float = 1.0  # em: a page number has no graphic this close (not an axis tick)
     stamp_ratio: float = 3.0  # a side stamp is this many times taller than wide, ...
     stamp_height: float = 0.25  # ... at least this share of the page tall ...
