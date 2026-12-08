@@ -69,6 +69,7 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass
 from statistics import median
+from typing import NamedTuple
 
 from sci2audio.core import Box, Content, FurnitureRole, Page, TextLine
 from sci2audio.layout.captions import starts_with_label
@@ -183,7 +184,30 @@ def find_furniture(
     for page in measured:
         furniture, running_on = page.furniture(heads, counted, running_on)
         found.update(furniture)
+    if measured:
+        found.update(dict.fromkeys(_banner(measured[0], measured[1:], found), FOOTER))
     return found
+
+
+def _banner(first: _Page, rest: list[_Page], found: dict[str, FurnitureRole]) -> list[str]:
+    """Lines in the first page's top band that print a running head of the other pages,
+    case and spacing aside, and are no larger than a head: a banner, as eLife's "FEATURE
+    ARTICLE" over its head "Feature article" (#2098). A title printing the head's words is
+    larger, and read."""
+    heads = {
+        _exact(line.text)
+        for page in rest
+        for line in page.lines
+        if found.get(line.id) == RUNNING_HEAD
+    }
+    return [
+        line.id
+        for line in first.lines
+        if line.id not in found
+        and _exact(line.text) in heads
+        and line_size(line) <= first.settings.head_size * first.size
+        and first.bands.band(boxed(line), first.page) == "top"
+    ]
 
 
 def _counted(pages: list[Page], size: float, bands: Edges) -> set[str]:
@@ -349,6 +373,15 @@ def _body_heads(measured: list[_Page], page_count: int) -> set[str]:
     return found
 
 
+class _TopLine(NamedTuple):
+    page: int
+    y: float
+    id: str
+    apart: bool  # `apart` em of white between it and the body
+    clear: bool  # `head_white` em of white between it and the body
+    text: str  # exact text (`_exact`)
+
+
 def _small_heads(measured: list[_Page], shapes: Heads, page_count: int) -> set[str]:
     """The edge lines set smaller than the body that are running heads (#156).
 
@@ -360,14 +393,16 @@ def _small_heads(measured: list[_Page], shapes: Heads, page_count: int) -> set[s
     `head_pages` pages and on `head_share` of the document's (only apart lines lend their
     pages), or the line is apart from the body and its exact text, numbers too, stands at its
     height on `repeat_pages` pages and on `head_share` of the document's: a short document's
-    heads.
+    heads. Or, with `head_white` em of white under it, less than `apart`, its exact text stands
+    so on `head_pages` pages and on `head_share` of the document's (eLife, #2098): a continued
+    table header stands closer to its rows.
     """
     if not measured:
         return set()
     settings, size = measured[0].settings, measured[0].size
     drift = settings.head_drift * size
     found: set[str] = set()
-    lines = []  # top band: (page, height, line id, apart, exact text)
+    lines: list[_TopLine] = []
     for page in measured:
         for line in page.lines:
             if (
@@ -385,22 +420,32 @@ def _small_heads(measured: list[_Page], shapes: Heads, page_count: int) -> set[s
             if band == "bottom":
                 found.add(line.id)
             else:
-                apart = line.id in page.apart
-                lines.append((page.page.number, box.y0, line.id, apart, _exact(line.text)))
-    lending = [(number, y) for number, y, _, apart, _ in lines if apart]
-    covered = _pages_near(lending, [entry[1] for entry in lines], drift)
+                lines.append(
+                    _TopLine(
+                        page.page.number,
+                        box.y0,
+                        line.id,
+                        line.id in page.apart,
+                        line.id in page.clear,
+                        _exact(line.text),
+                    )
+                )
+    lending = [(entry.page, entry.y) for entry in lines if entry.apart]
+    covered = _pages_near(lending, [entry.y for entry in lines], drift)
     most = max(settings.head_pages, settings.head_share * page_count)
-    found.update(entry[2] for entry, pages in zip(lines, covered, strict=True) if pages >= most)
-    texts: dict[str, list[tuple[str, int, float]]] = defaultdict(list)
-    for number, y, line_id, apart, text in lines:
-        if apart:
-            texts[text].append((line_id, number, y))
+    found.update(entry.id for entry, pages in zip(lines, covered, strict=True) if pages >= most)
     short = max(settings.repeat_pages, settings.head_share * page_count)
-    for same in texts.values():
-        repeats = _pages_near([(number, y) for _, number, y in same], [y for *_, y in same], drift)
-        found.update(
-            line_id for (line_id, _, _), pages in zip(same, repeats, strict=True) if pages >= short
-        )
+    for white, needed in (("apart", short), ("clear", most)):
+        texts: dict[str, list[_TopLine]] = defaultdict(list)
+        for entry in lines:
+            if getattr(entry, white):
+                texts[entry.text].append(entry)
+        for same in texts.values():
+            places = [(entry.page, entry.y) for entry in same]
+            repeats = _pages_near(places, [entry.y for entry in same], drift)
+            found.update(
+                entry.id for entry, pages in zip(same, repeats, strict=True) if pages >= needed
+            )
     return found
 
 
@@ -431,7 +476,8 @@ class _Page:
         self.rows = rows(flat, self.settings.row_overlap)
         self.alone = {row[0].id for row in self.rows if len(row) == 1}
         self.graphics = [g.box for g in (*page.pictures, *page.drawings) if g.box]
-        self.apart = self._apart()
+        self.apart = self._apart(self.settings.apart)
+        self.clear = self._apart(self.settings.head_white, ("top",))
         self.repeats = repeats or {}  # where each line's exact text stands in the document
         self.notes = self._notes()
 
@@ -570,13 +616,14 @@ class _Page:
             _repeated(places, boxed(line).y0, drift) >= self.settings.repeat_pages
         )
 
-    def _apart(self) -> set[str]:
-        """Lines in the top or bottom band with white of `apart` em between them and the body.
+    def _apart(self, white: float, ends: tuple[str, ...] = ("top", "bottom")) -> set[str]:
+        """Lines in the top or bottom band (those of `ends`) with `white` em of white between
+        them and the body.
 
         The body is the other rows of text and any graphic that holds no text (a plot whose
         tick labels stand in the band is not apart from it).
         """
-        settings, page = self.settings, self.page
+        page = self.page
         boxes = [boxed(line) for line in self.lines]
         parts = [([boxed(li) for li in row], [li.id for li in row]) for row in self.rows]
         parts += [([g], []) for g in self.graphics if not any(_inside(b, g) for b in boxes)]
@@ -585,6 +632,8 @@ class _Page:
             (sorted(parts, key=lambda part: min(b.y0 for b in part[0])), "top"),
             (sorted(parts, key=lambda part: -max(b.y1 for b in part[0])), "bottom"),
         ):
+            if band not in ends:
+                continue
             for i, (part, ids) in enumerate(ordered):
                 # a line's middle will do (`Edges.band`), a graphic stands wholly in the band
                 inside = (self.bands.band(box, page, wide=bool(ids)) == band for box in part)
@@ -593,7 +642,7 @@ class _Page:
                 ):
                     break
                 after = ordered[i + 1][0] if i + 1 < len(ordered) else None
-                if after is None or _white(part, after) >= settings.apart * self.size:
+                if after is None or _white(part, after) >= white * self.size:
                     found.update(line for _, ids in ordered[: i + 1] for line in ids)
         return found
 
