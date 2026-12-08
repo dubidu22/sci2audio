@@ -1195,6 +1195,79 @@ def test_the_same_word_is_the_same_as_printed() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("text", "sentences"),
+    [
+        # #1313: a label word of the unit list with a bracket, quote or dash glued before it
+        # ends its sentence after its number as the bare label does ("Siehe Abbildung 1.
+        # PrivacyScore ist gut."), as a label again does (#615)
+        (
+            "Siehe (Abbildung 1. PrivacyScore ist gut).",
+            ["Siehe (Abbildung 1.", "PrivacyScore ist gut)."],
+        ),
+        (
+            "Siehe [Abbildung 1. PrivacyScore ist gut].",
+            ["Siehe [Abbildung 1.", "PrivacyScore ist gut]."],
+        ),
+        (
+            "Siehe \u201eAbbildung 1. PrivacyScore\u201c ist gut.",
+            ["Siehe \u201eAbbildung 1.", "PrivacyScore\u201c ist gut."],
+        ),
+        (
+            "Siehe \u00bbAbbildung 1. PrivacyScore\u00ab ist gut.",
+            ["Siehe \u00bbAbbildung 1.", "PrivacyScore\u00ab ist gut."],
+        ),
+        (
+            "Siehe Text\u2013Abbildung 1. PrivacyScore ist gut.",
+            ["Siehe Text\u2013Abbildung 1.", "PrivacyScore ist gut."],
+        ),
+        # ... the bare form, as before
+        (
+            "Siehe Abbildung 1. PrivacyScore ist gut.",
+            ["Siehe Abbildung 1.", "PrivacyScore ist gut."],
+        ),
+        # ... a date after the label is read as a date, bracketed or bare, and ends nothing
+        ("Es gibt (Tabelle 3. Mai war gut).", ["Es gibt (Tabelle dritter Mai war gut)."]),
+        ("Es gibt Tabelle 3. Mai war gut.", ["Es gibt Tabelle dritter Mai war gut."]),
+    ],
+)
+def test_a_bracketed_label_ends_its_sentence_as_the_bare_label(
+    text: str, sentences: list[str]
+) -> None:
+    first, second = _rebuilt_cuts(text, "de")
+    assert first == sentences
+    # the same on a second run over the script (D-577)
+    assert second == sentences
+
+
+@pytest.mark.parametrize(
+    ("text", "sentences"),
+    [
+        ("Es gibt Tabelle 3. Mai war gut.", ["Es gibt Tabelle 3.", "Mai war gut."]),
+        ("Es gibt (Tabelle 3. Mai war gut).", ["Es gibt (Tabelle 3.", "Mai war gut)."]),
+        (
+            "Es gibt \u201eTabelle 3. Mai war gut\u201c.",
+            ["Es gibt \u201eTabelle 3.", "Mai war gut\u201c."],
+        ),
+        (
+            "Siehe (Abbildung 1. PrivacyScore ist gut).",
+            ["Siehe (Abbildung 1.", "PrivacyScore ist gut)."],
+        ),
+        # ... and a slash, which the steps read as "und", so only printed text shows it
+        (
+            "Siehe Text/Abbildung 1. PrivacyScore ist gut.",
+            ["Siehe Text/Abbildung 1.", "PrivacyScore ist gut."],
+        ),
+    ],
+)
+def test_the_cutter_ends_a_glued_label_sentence_where_the_bare_one_ends(
+    text: str, sentences: list[str]
+) -> None:
+    """#1313: on printed text, with no step's reading in between, the cutter ends the
+    sentence after a bracketed or quoted label's number as after the bare label's."""
+    assert cut(text, language="de") == sentences
+
+
 def _rebuilt_cuts(text: str, language: str) -> tuple[list[str], list[str]]:
     """The utterances of a first run's script and of a second run over it (D-577)."""
     document = make_document([(BlockKind.PARAGRAPH, text)], language)
