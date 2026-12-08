@@ -580,10 +580,20 @@ def _letter_of(text: str, start: int, language: str) -> bool:
 def _after_label(text: str, start: int, language: str) -> bool:
     """True if a label word of the unit list stands right before `start` ("Abbildung 1.",
     "Tabelle 3."): the number is the label's, no ordinal, and its full stop may end the
-    sentence before any capital ("gibt Abbildung 1. PrivacyScore ist ...")."""
+    sentence before any capital ("gibt Abbildung 1. PrivacyScore ist ...").
+
+    German: the label word is what follows the last glued mark in the word before (a bracket,
+    quote, dash or slash), as for a label again, so "(Abbildung 1. PrivacyScore" ends its
+    sentence where "Abbildung 1. PrivacyScore" does (#1313). English still takes the whole
+    word ("(Appendix C. Smith" ends nothing); whether it should is #2161."""
     listed = units(language)
     before = _WORD_BEFORE.search(text, max(0, start - 32), start)
-    return listed is not None and before is not None and before[1].lower() in listed.labels
+    if listed is None or before is None:
+        return False
+    word = before[1]
+    if language.split("-", 1)[0].lower() == "de":
+        word = _GLUED_BEFORE_DE.split(word)[-1]
+    return word.lower() in listed.labels
 
 
 # the word after a full stop, with its own full stop if it has one
