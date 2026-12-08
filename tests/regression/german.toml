@@ -7482,6 +7482,31 @@ expected = [
 ]
 
 [[case]]
+id = "de-statistics-ki-after-a-hyphen-joined-percentage"
+audit = 0
+issue = 2041
+language = "de"
+goal = "'KI' nach einer Prozentangabe in der Form '95-%-' liest 'Konfidenzintervall' auch ohne folgende Klammer, wie nach '95 %-' und '95 % ' (Ruling vom 7. Dez. 2026, #2041); der Bindestrich davor bleibt wie in der Zeile mit Klammer, kein Leerzeichen vor dem Satzzeichen am Satzende (#1983), und nach einer entfernten Quelle in beiden Läufen gleich (D-577). Ein Kompositum ('95-%-KI-Niveau') bleibt wie gedruckt (#2039)."
+blocks = [
+    { kind = "paragraph", text = "Das 95-%-KI war breit." },
+    { kind = "paragraph", text = "Die 95-%-KIs waren breit." },
+    { kind = "paragraph", text = "Das war das 95-%-KI." },
+    { kind = "paragraph", text = "Das 95-%-KI, das breit war." },
+    { kind = "paragraph", text = "Das 95-% (Brandt, 2018) KI war breit." },
+    { kind = "paragraph", text = "Das 95-%-KI [1,2; 3,4] war breit." },
+    { kind = "paragraph", text = "Das 95-%-KI-Niveau war hoch." },
+]
+expected = [
+    "Das 95-Prozent-Konfidenzintervall war breit.",
+    "Die 95-Prozent-Konfidenzintervalle waren breit.",
+    "Das war das 95-Prozent-Konfidenzintervall.",
+    "Das 95-Prozent-Konfidenzintervall, das breit war.",
+    "Das 95-Prozent Konfidenzintervall war breit.",
+    "Das 95-Prozent-Konfidenzintervall 1 Komma 2 bis 3 Komma 4 war breit.",
+    "Das 95-Prozent-KI-Niveau war hoch.",
+]
+
+[[case]]
 id = "de-statistics-ki-that-opens-a-hyphenated-compound-stays-as-printed"
 audit = 0
 issue = 2039

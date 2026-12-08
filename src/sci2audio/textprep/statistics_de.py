@@ -128,10 +128,12 @@ WORDS_DE = Words(
     before_number=frozenset({_DF_WORD}),
 )
 
-# S-de-4: confidence intervals; "95 %-KI" puts a hyphen between. A "KI" a hyphen joins to a
-# word opens a compound ("50 % KI-Anteil" may be Künstliche Intelligenz), left as printed (#2039)
+# S-de-4: confidence intervals; "95 %-KI" puts a hyphen between, "95-%-KI" one before "%"
+# too (#2041). A "KI" a hyphen joins to a word opens a compound ("50 % KI-Anteil" may be
+# Künstliche Intelligenz), left as printed (#2039)
 CI_DE = re.compile(r"(?<![\w′'])(?P<name>KI|CI)(?P<plural>s)?(?![\w′']|-[^\W\d_])")
-AFTER_PERCENT_DE = re.compile(r"[\d⁰¹²³⁴⁵⁶⁷⁸⁹][\])]?\s?%\s*-?\Z")
+AFTER_PERCENT_DE = re.compile(r"[\d⁰¹²³⁴⁵⁶⁷⁸⁹][\])]?(?:\s?|-)%\s*-?\Z")
+_HYPHEN_JOINED = "-%-"  # "95-%-KI": the hyphens join it all, as the bracketed row reads it
 _SENTENCE_STOP = re.compile(r"[.!?](?!\d)")
 _SPACES = re.compile(r"\s*")
 _LINK_HINT = re.compile(r"https?://|www\.|@|doi|arxiv", re.IGNORECASE)
@@ -212,7 +214,11 @@ def _confidence_intervals(
     found = []
     for match, intervals in ci_runs_de(plain, after_percent):
         start, end = match.span()
-        if plain[start - 1 : start] == "-" and _after_a_percentage(plain, start, after_percent):
+        if (
+            plain[start - 1 : start] == "-"
+            and not plain.endswith(_HYPHEN_JOINED, 0, start)
+            and _after_a_percentage(plain, start, after_percent)
+        ):
             start -= 1  # "95 %-KI" reads "95 % Konfidenzintervall"
         words = _CI_WORDS[1] if match["plural"] else _CI_WORDS[0]
         reading = padded(text, start, end, words)
