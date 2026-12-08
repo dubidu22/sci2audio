@@ -407,6 +407,18 @@ def test_a_run_of_citations_is_one_edit_named_as_printed() -> None:
     assert [edit.replacement for edit in needed] == ["references 12 and 13", "", ""]
 
 
+def test_a_run_joined_by_or_is_one_edit_named_as_printed() -> None:
+    (aside,) = edits("It holds (Smith, 2019) or (Lee, 2020) here.")
+    assert aside.kind is EditKind.REMOVE
+    assert aside.span == Span(0, 8, 37)
+    assert aside.reason == 'run of citations "(Smith, 2019) or (Lee, 2020)" is not read (TP-03)'
+    needed = edits("See (Smith, 2019) or (Lee, 2020).")
+    assert {edit.reason for edit in needed} == {
+        'citations "(Smith, 2019) or (Lee, 2020)" are part of the sentence: read as '
+        '"Smith or Lee" (TP-04)'
+    }
+
+
 def test_brackets_are_matched_as_a_tree() -> None:
     (outer,) = brackets("a (b [c] (d) e) f")
     assert (outer.open, outer.close) == (2, 14)
