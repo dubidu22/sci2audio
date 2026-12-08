@@ -8110,3 +8110,22 @@ expected = [
     "Noise stört.",
     "Daten (siehe den Code) hier.",
 ]
+
+[[case]]
+id = "de-statistics-ki-before-a-glued-full-stop-and-digit"
+audit = 0
+issue = 2040
+goal = "Ein an 'KI' oder 'KIs' nach einer Prozentangabe geklebter Punkt bleibt geklebt, auch wenn eine Ziffer folgt (Ruling vom 7. Dez. 2026, #2040): 'Das 95 % KI.5' liest 'Das 95 Prozent Konfidenzintervall.5' in beiden Läufen (war 'Konfidenzintervall .5' im ersten und '0 Komma 5' im zweiten Lauf, D-577); '.5' bleibt wie gedruckt. Mit Leerzeichen ('KI .5') und vor ',', ':' liest es wie zuvor."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Das 95 % KI.5" },
+    { kind = "paragraph", text = "Das 95 % KI.5 Danach kam es." },
+    { kind = "paragraph", text = "Das 95 % KI.5." },
+    { kind = "paragraph", text = "Die 95 % KIs.5 Danach kam es." },
+]
+expected = [
+    "Das 95 Prozent Konfidenzintervall.5",
+    "Das 95 Prozent Konfidenzintervall.5 Danach kam es.",
+    "Das 95 Prozent Konfidenzintervall.5.",
+    "Die 95 Prozent Konfidenzintervalle.5 Danach kam es.",
+]
