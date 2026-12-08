@@ -9369,3 +9369,27 @@ expected = [
     "The data are on the site",
     "The data are avail more here.",
 ]
+
+[[case]]
+id = "a-bracket-glued-to-a-number-after-a-reference-word-or-a-removal"
+audit = 0
+issue = 1283
+goal = "After 'ref.' or 'Ref.' a citation or a run of them glued to a number reads as the spaced form, 'See reference 2 1 kelvin', not 'See reference [2]1 kelvin'; a removal right before a kept bracket glued to a number leaves its space, 'It is 1 [2]1 kelvin', not 'It is 1[2]1'; elsewhere '[2]1 K' keeps its bracket (#1232, #1283)."
+blocks = [
+    { kind = "paragraph", text = "See ref. [2]1 K." },
+    { kind = "paragraph", text = "See Ref. [2]1 K." },
+    { kind = "paragraph", text = "See ref. [2] 1 K." },
+    { kind = "paragraph", text = "See refs. [2], [3]1 K." },
+    { kind = "paragraph", text = "See ref. [2][3]1 K." },
+    { kind = "paragraph", text = "It is 1 (Smith, 2019)[2]1 K here." },
+    { kind = "paragraph", text = "It is 3 K and [2]1 K here." },
+]
+expected = [
+    "See reference 2 1 kelvin.",
+    "See reference 2 1 kelvin.",
+    "See reference 2 1 kelvin.",
+    "See references 2 and 3 1 kelvin.",
+    "See references 2 and 3 1 kelvin.",
+    "It is 1 [2]1 kelvin here.",
+    "It is 3 kelvin and [2]1 kelvin here.",
+]
