@@ -1266,14 +1266,31 @@ def _kept(text: str, skipped: frozenset[int], absorb: bool) -> list[int]:
         else:
             kept.append(at)
             at += 1
-    last = len(kept) - 1
-    return [
-        at
-        for n, at in enumerate(kept)
-        if not is_stray(
-            text, at, text[kept[n - 1]] if n else "", text[kept[n + 1]] if n < last else ""
-        )
-    ]
+    accents = producers.accents
+
+    def before(n: int) -> str:
+        # past the accents right before it, which are not read or stand with it on its
+        # letter (#1350)
+        while n > 0 and text[kept[n - 1]] in accents:
+            n -= 1
+        return text[kept[n - 1]] if n else ""
+
+    def after(n: int) -> str:
+        if n >= len(kept) - 1:
+            return ""
+        read = text[kept[n + 1]]
+        # an accent after it joins the letter after that one, unless a removal stands
+        # between them, across which no accent joins a letter (#1329)
+        if read in accents and n + 2 < len(kept) and _together(kept[n : n + 3], skipped):
+            read += text[kept[n + 2]]
+        return read
+
+    return [at for n, at in enumerate(kept) if not is_stray(text, at, before(n), after(n))]
+
+
+def _together(positions: Sequence[int], skipped: frozenset[int]) -> bool:
+    """True if nothing another step removes stands between the `positions`."""
+    return not any(at in skipped for at in range(positions[0] + 1, positions[-1]))
 
 
 def _left_out(
@@ -1350,6 +1367,7 @@ class _Producers:
     guess: Callable[[str, Sequence[tuple[int, int]], str], list[tuple[int, int]]]
     invisible: frozenset[str]
     soft_hyphen: str
+    accents: frozenset[str]
     is_stray: Callable[[str, int, str, str], bool]
 
 
@@ -1369,5 +1387,6 @@ def _producers() -> _Producers:
         guess=citations.citation_removals,
         invisible=characters.INVISIBLE,
         soft_hyphen=characters.SOFT_HYPHEN,
+        accents=frozenset(characters.ACCENTS),
         is_stray=characters.is_stray,
     )

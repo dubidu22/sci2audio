@@ -875,6 +875,10 @@ _RISKY = st.sampled_from(
 # a slash between words before a citation that goes (#1422)
 @example(pieces=["Table", "/", "[1]", "Table"], language="en")
 @example(pieces=["Tabelle", "/", "[1]", "Tabelle"], language="de")
+# a label abbreviation before a citation that goes, then a slash: the citation's bracket is no
+# label, so "Eq." stays and the slash too, as a second run reads "Eq. / Table" (#2000)
+@example(pieces=["Eq.", "((Smith, 2019) and/or (Lee, 2018))", "/", "Table"], language="en")
+@example(pieces=["Eq.", "(Smith, 2019)", "/", "Table"], language="en")
 def test_label_words_signs_runs_and_nests_read_the_same_on_a_second_run(
     pieces: list[str], language: str
 ) -> None:

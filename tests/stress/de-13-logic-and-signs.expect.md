@@ -35,7 +35,7 @@ The double arrows of logic between two operands read "daraus folgt", "folgt aus"
 | `lange Pausen ⇒ ¬glatt.` | "lange Pausen daraus folgt nicht glatt"; today "daraus folgt ¬glatt" | new |
 | `Hier sei ⇒ der Abschluss` | an arrow named in prose stays as printed; today "Hier sei daraus folgt der Abschluss" | open: #1411 |
 | `die Relation ⇒ gilt nur` | stays as printed; today "die Relation daraus folgt gilt" | open: #1411 |
-| `Ein einzelner Pfeil ⇐= [5] steht` | the same on both runs; today run 1 "Pfeil folgt aus [5]", run 2 "Pfeil folgt aus Quelle 5" (a named, lone arrow before a citation) | open: #1408 |
+| `Ein einzelner Pfeil ⇐= [5] steht` | "Ein einzelner Pfeil ⇐ steht" on both runs: the citation gone as after "⇐" (#1408), the named arrow as printed (#1411); today both runs read "Pfeil folgt aus steht" | open: #2179 |
 | `gilt also A ⇒ [1].` | the arrow kept as printed, nothing after it once the citation goes: "A ⇒." | handled: statistics |
 | `Nimm g > 2 s ∧ glatt(t) an` | "g größer als 2 Sekunden und glatt t"; today "∧" as printed | new |
 | `dann folgt g > 2 s → ¬glatt(t).` | "g größer als 2 Sekunden daraus folgt nicht glatt t"; today "→ ¬glatt(t)" as printed | new |

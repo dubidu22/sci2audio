@@ -3162,7 +3162,7 @@ blocks = [
 ]
 expected = [
     "Smith it holds.",
-    "it holds.",
+    "Smith it holds.",
     "Text more.",
     "Text more.",
     "Text (more) here.",
@@ -8473,16 +8473,16 @@ expected = [
 id = "arrow-before-a-doubled-accent-is-read"
 audit = 0
 issue = 1913
-goal = "An accent left over from a doubled pair does not stop an arrow or an equals sign from being read: 'A⇒¨¨A' reads 'A implies ¨Ä' on both runs, as 'A⇒¨Ä' already does; the first run joins one accent to its letter, which a second run then sees after the sign (ruled at triage on 5 Dec 2026, #1913, D-577)."
+goal = "An accent left over from a doubled pair does not stop an arrow or an equals sign from being read: 'A⇒¨¨A' reads 'A implies Ä' on both runs, as 'A⇒¨Ä' reads 'A implies ¨Ä'; the first run joins one accent to its letter, which a second run then sees after the sign (ruled at triage on 5 Dec 2026, #1913, D-577), and drops the accent before it, which makes no one character with them (#1350)."
 blocks = [
     { kind = "paragraph", text = "So A⇒¨¨A holds." },
     { kind = "paragraph", text = "So A⇒¨Ä holds." },
     { kind = "paragraph", text = "Then A=¨¨A here." },
 ]
 expected = [
+    "So A implies Ä holds.",
     "So A implies ¨Ä holds.",
-    "So A implies ¨Ä holds.",
-    "Then A equals ¨Ä here.",
+    "Then A equals Ä here.",
 ]
 
 [[case]]
@@ -9565,6 +9565,28 @@ expected = [
 ]
 
 [[case]]
+id = "a-citation-after-a-pieced-left-arrow-goes-as-after-one-glyph"
+audit = 0
+issue = 1408
+goal = "The '=' of a long left double arrow printed in pieces ('⇐=') is a piece of the arrow, no equals sign: the citation after it goes as after the one glyph '⇐' a second run sees, so a lone arrow before a citation reads '⇐' and a citation between operands is not read, on both runs (D-577, #1408)."
+blocks = [
+    { kind = "paragraph", text = "⇐=[1]" },
+    { kind = "paragraph", text = "⇐= [1]" },
+    { kind = "paragraph", text = "⇐ [1]" },
+    { kind = "paragraph", text = "So A ⇐= [1]." },
+    { kind = "paragraph", text = "A ⇐= B [1]." },
+    { kind = "paragraph", text = "A ⇐= [5] B." },
+]
+expected = [
+    "⇐",
+    "⇐",
+    "⇐",
+    "So A ⇐.",
+    "A is implied by B.",
+    "A is implied by B.",
+]
+
+[[case]]
 id = "units-an-x-with-a-bracket-glued-after-it-is-an-indexed-name"
 audit = 0
 issue = 1360
@@ -9582,4 +9604,155 @@ expected = [
     "It is 3X[2] faster and 3x[a] slower.",
     "It is 3 times faster and 3 times slower.",
     "It was shown[2] that f[2] holds.",
+]
+
+[[case]]
+id = "abbreviations-a-label-abbreviation-before-a-removed-citation-is-judged-past-it"
+audit = 0
+issue = 2000
+goal = "A citation the citations step removes right after a label abbreviation is no label: its bracket no longer makes 'Eq.' or 'Fig.' read in full. The abbreviation is judged on what follows the removal, as a second run reads it, so 'Eq. (Smith, 2019) / Table' reads 'Eq. / Table' on both runs, as 'Eq. / Table' does, and 'Eq. (Smith, 2019) Table' reads 'Eq. Table', as 'Eq. Table' does. A label after the removed citation still reads the abbreviation in full ('Equation 3'), and so does a bracket that is no citation ('Equation (8)'). Before the sentence's full stop, which the citations step keeps for an abbreviation read with its own (#227), it is read in full as before, so no two full stops stand there (D-577, #2000, ruling of 6 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "Eq. ((Smith, 2019) and/or (Lee, 2018)) / Table" },
+    { kind = "paragraph", text = "Eq. (Smith, 2019) / Table" },
+    { kind = "paragraph", text = "Fig. (Smith, 2019) / Table" },
+    { kind = "paragraph", text = "Eq. (Smith, 2019) Table" },
+    { kind = "paragraph", text = "Eq. (8) / Table" },
+    { kind = "paragraph", text = "Eq. (Smith, 2019) 3" },
+    { kind = "paragraph", text = "See Eq. (Smith, 2019). Then more." },
+]
+expected = [
+    "Eq. / Table",
+    "Eq. / Table",
+    "Fig. / Table",
+    "Eq. Table",
+    "Equation (8) / Table",
+    "Equation 3",
+    "See Equation. Then more.",
+]
+
+[[case]]
+id = "citation-subject-after-a-removed-link-at-a-sentence-start"
+audit = 0
+issue = 2017
+goal = "A citation that only removed links and their pointer words stand before at a sentence start is judged as if it started the sentence: followed by a lower-case word it is the sentence's subject and is read with a capital, as without the links ('It holds. (see https://example.org) [12] showed it.' reads 'It holds. Reference 12 showed it.', where it read 'It holds. showed it.'), on both runs; a reference word there gives its reading the same capital ('Reference 12', where it read 'reference 12'). Followed by an upper-case word or a full stop it goes as before (D-577, #2017, ruling of 7 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "It holds. (see https://example.org) [12] showed it." },
+    { kind = "paragraph", text = "It holds. (see https://example.org)[12] showed it." },
+    { kind = "paragraph", text = "It holds. https://example.org [12] showed it." },
+    { kind = "paragraph", text = "(see https://example.org) [12] showed it." },
+    { kind = "paragraph", text = "It holds. https://example.org (Smith, 2019) showed it." },
+    { kind = "paragraph", text = "See https://example.org [12] showed it." },
+    { kind = "paragraph", text = "It holds. https://example.org Ref. [12] showed it." },
+    { kind = "paragraph", text = "It holds. https://example.org [12] It went." },
+    { kind = "paragraph", text = "It holds. https://example.org [12]. Then." },
+]
+expected = [
+    "It holds. Reference 12 showed it.",
+    "It holds. Reference 12 showed it.",
+    "It holds. Reference 12 showed it.",
+    "Reference 12 showed it.",
+    "It holds. Smith showed it.",
+    "Reference 12 showed it.",
+    "It holds. Reference 12 showed it.",
+    "It holds. It went.",
+    "It holds. Then.",
+]
+
+[[case]]
+id = "citation-after-a-read-link-at-a-sentence-start-with-links-off"
+audit = 0
+issue = 2017
+goal = "With the Links category off a link is read and is part of its sentence, so a citation after it starts no sentence and stays an aside, as before #2017: 'It holds. https://example.org [12] showed it.' reads 'It holds. https://example.org showed it.' on both runs (#1493, D-577)."
+switched_off = ["links"]
+blocks = [
+    { kind = "paragraph", text = "It holds. https://example.org [12] showed it." },
+]
+expected = [
+    "It holds. https://example.org showed it.",
+]
+
+[[case]]
+id = "links-a-link-glued-to-an-opening-bracket-reads-as-with-a-space"
+audit = 0
+issue = 2002
+goal = "A link glued to an opening bracket whose closer comes later in the sentence, after white space, ends before that bracket: the bracket and what it holds read as a bracket of their own, as they do with a space before it, so no lone ')' is left ('Noise https://x.org/d(see https://x.org/c) hurts.' reads 'Noise hurts.', as the spaced text does). A bracket that stays keeps the space before the link, as the spaced text does, after an address or an e-mail address ('Data at https://x.org/d(see the code) here.' reads 'Data (see the code) here.'). A bracket closed inside the address stays in it ('https://x.org/d(v2)'), and so does one never closed in the sentence ('Text https://x.org/d(v2 here.' reads 'Text here.'), on both runs (D-577, #2002, ruling of 7 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "Noise https://x.org/d(see https://x.org/c) hurts." },
+    { kind = "paragraph", text = "Noise https://x.org/d (see https://x.org/c) hurts." },
+    { kind = "paragraph", text = "Text https://x.org/d(v2 here." },
+    { kind = "paragraph", text = "Data at https://x.org/d(see the code) here." },
+    { kind = "paragraph", text = "Data at https://x.org/d[see the code] here." },
+    { kind = "paragraph", text = "Write to j@x.org(see the code) here." },
+]
+expected = [
+    "Noise hurts.",
+    "Noise hurts.",
+    "Text here.",
+    "Data (see the code) here.",
+    "Data [see the code] here.",
+    "Write (see the code) here.",
+]
+
+[[case]]
+id = "an-accent-right-before-another-accent-and-a-letter-reads-the-same-twice"
+audit = 0
+issue = 1350
+goal = "An accent right before another accent is not read, unless both accents and the letter after them make one character ('¨´u' and '´¨u' read 'ǘ'), judged on the first run as a second run judges it (ruling of 5 Dec 2026, #1350, D-577): '´¸cf.-MIT' reads 'compare-MIT', '`$HOME`¸´i.e.`~/bin`' reads '`$HOME`that is`~/bin`', 'x =¨´s' reads 'x equals ś' and '´[2]¸cf.' reads 'compare', on both runs. Across a removed citation an accent joins no letter ('´[2]¨u' reads 'ü'), and an accent after a dropped one is judged as a second run finds it, without that one ('it¨´s' reads 'it´s', an apostrophe; '10 kHz˘ˆ' reads '10 kHzˆ', a hat on a symbol, as '10 kHzˆ' does; '3xˇ¸;' reads '3 times ;'). A single accent joining its letter and the accent before an abbreviation (#1329) read as before."
+blocks = [
+    { kind = "paragraph", text = "´¸cf.-MIT" },
+    { kind = "paragraph", text = "`$HOME`¸´i.e.`~/bin`" },
+    { kind = "paragraph", text = "x =¨´s" },
+    { kind = "paragraph", text = "´[2]¸cf." },
+    { kind = "paragraph", text = "the cross-reference ´¸cf. Table 2 in front" },
+    { kind = "paragraph", text = "the letter ¨´u here" },
+    { kind = "paragraph", text = "the letter ´¨u here" },
+    { kind = "paragraph", text = "the letter ´u here" },
+    { kind = "paragraph", text = "the letter ´[2]¨u here" },
+    { kind = "paragraph", text = "So it¨´s here." },
+    { kind = "paragraph", text = "It is 10 kHz˘ˆ here." },
+    { kind = "paragraph", text = "It is 3xˇ¸; here." },
+]
+expected = [
+    "compare-MIT",
+    "`$HOME`that is`~/bin`",
+    "x equals ś",
+    "compare",
+    "the cross-reference compare Table 2 in front",
+    "the letter ǘ here",
+    "the letter ǘ here",
+    "the letter ú here",
+    "the letter ü here",
+    "So it´s here.",
+    "It is 10 kHzˆ here.",
+    "It is 3 times ; here.",
+]
+
+[[case]]
+id = "an-equals-sign-after-a-removed-link-is-judged-past-the-link"
+audit = 0
+issue = 1989
+goal = "An English '=' whose left-hand neighbour fails the operand check because a link the links step removes ends there is judged on what stands before that link, as a second run sees it: '4×https://a.org/x¸ = 3' reads '4 times equals 3' and 'a https://a.org/x- = 3' reads 'a equals 3' on both runs. A link ending in an operand character keeps today's reading ('( https://a.org/x = 3' reads '( equals 3'), and an accent kept on a symbol stays as printed ('a x¸ = 3', #127). Past two links the text before both is judged, and a sign read as words or an abbreviation read with its full stop before the link is an operand there, as on a second run ('A ⇒ https://a.org/x- = 3' reads 'A implies equals 3'); a link at the block start leaves '=' as printed (D-577, ruling of 6 Dec 2026, docs/decisions/2026-12-08-1989.md)."
+blocks = [
+    { kind = "paragraph", text = "4×https://a.org/x¸ = 3" },
+    { kind = "paragraph", text = "4×https://a.org/x¸ = (" },
+    { kind = "paragraph", text = "a https://a.org/x- = 3" },
+    { kind = "paragraph", text = "a https://a.org/x¨ = 3" },
+    { kind = "paragraph", text = "( https://a.org/x = 3" },
+    { kind = "paragraph", text = "a x¸ = 3" },
+    { kind = "paragraph", text = "a https://a.org/x- https://b.org/y- = 3" },
+    { kind = "paragraph", text = "A ⇒ https://a.org/x- = 3" },
+    { kind = "paragraph", text = "e.g. https://a.org/x- = 3" },
+    { kind = "paragraph", text = "https://a.org/x- = 3" },
+]
+expected = [
+    "4 times equals 3",
+    "4 times equals (",
+    "a equals 3",
+    "a equals 3",
+    "( equals 3",
+    "a x¸ = 3",
+    "a equals 3",
+    "A implies equals 3",
+    "for example equals 3",
+    "= 3",
 ]

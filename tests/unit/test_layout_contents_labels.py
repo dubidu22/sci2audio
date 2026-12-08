@@ -282,6 +282,68 @@ def test_contents_that_end_before_the_page_s_foot_do_not_run_on() -> None:
     assert not {li.text for li in rows} & set(texts(doc, BlockKind.FURNITURE))
 
 
+def entries_from(top: float, entries: list[tuple[str, list[str]]]) -> list[TextLine]:
+    """Left-edge entries from `top`, 11 points between rows and between entries."""
+    lines = []
+    for page, rows in entries:
+        lines += entry(page, rows, top)
+        top += 11 * len(rows) + 11
+    return lines
+
+
+MORE = [("34", ["F. Writer", "A piece on the next page"]), ("41", ["G. Writer", "The last"])]
+
+
+def test_a_left_edge_table_of_contents_runs_on_to_the_top_of_the_next_pages() -> None:
+    """#2031: contents with their page numbers at the left edge that fill their page to the
+    foot go on at the top of the next page, and of the page after when they fill that one
+    too, under the rule of #1942; the text after the last entry is read."""
+    first = contents_page("INHALT", ENTRIES, [])
+    full = entries_from(100, MORE)
+    rest = entries_from(100, [("52", ["H. Writer", "One more piece"])])
+    body = column("text-", LEFT, RIGHT, 230, 20)
+    doc = build_document(content(first, full, [*rest, *body]))
+    assert roles(doc) == ["contents"] * (len(first) + len(full) + len(rest))
+    assert read(doc) == [li.text for li in body]
+
+
+def test_a_numbered_heading_at_the_next_page_s_top_does_not_run_on() -> None:
+    """Page numbers never go down across the page break: "1 Einleitung", set like an entry
+    at the top of the page after contents ending in page 30, is the text's first heading."""
+    first = contents_page("INHALT", ENTRIES, [])
+    heading = entries_from(100, [("1", ["Einleitung"])])
+    body = column("text-", LEFT, RIGHT, 130, 20)
+    doc = build_document(content(first, [*heading, *body]))
+    assert roles(doc) == ["contents"] * len(first)
+    assert read(doc) == ["1 Einleitung", *(li.text for li in body)]
+
+
+def test_a_left_edge_table_of_contents_with_text_under_it_does_not_run_on() -> None:
+    """Text under the last entry ends the contents on their page: entry-shaped rows at the
+    top of the next page stay text."""
+    after = column("text-", LEFT, RIGHT, 500, 6)
+    first = contents_page("INHALT", ENTRIES, after)
+    rows = entries_from(100, MORE)
+    doc = build_document(content(first, [*rows, *column("more-", LEFT, RIGHT, 230, 20)]))
+    assert roles(doc) == ["contents"] * (len(first) - len(after))
+    assert not {li.text for li in rows} & set(texts(doc, BlockKind.FURNITURE))
+
+
+def test_a_run_on_keeps_the_kind_of_contents_that_ran_on() -> None:
+    """Contents with their page numbers at the right edge run on as rows of that kind only,
+    and left-edge contents as left-edge entries only: rows of the other kind at the next
+    page's top stay text."""
+    left = contents_page("INHALT", ENTRIES, [])
+    leaders = leader_rows(41, 3, 100)
+    body = column("text-", LEFT, RIGHT, 230, 20)
+    doc = build_document(content(left, [*leaders, *body]))
+    assert roles(doc) == ["contents"] * len(left)
+    right = [TITLE, line("Contents", LEFT, 100, 140, size=14), *leader_rows(1, 40, 130)]
+    rows = entries_from(100, MORE)
+    doc = build_document(content(right, [*rows, *body]))
+    assert roles(doc) == ["contents"] * (len(right) - 1)
+
+
 # ---- a page number printed in the running head line (#535) ----------------------------
 
 

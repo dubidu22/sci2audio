@@ -79,6 +79,7 @@ from sci2audio.textprep.links import (
 from sci2audio.textprep.notation import (
     CITATION_ITEM,
     CITATION_NUMBER,
+    PIECED_LEFT_DOUBLE_END,
     Candidate,
 )
 from sci2audio.textprep.numbers_de import YEAR_WORDS
@@ -2632,7 +2633,7 @@ class _Rules:
         spoken = plain = self._spoken(held)
         if before.endswith("("):  # "( [53] discusses": no space after the bracket
             start = window + len(before)
-        if self._starts_sentence(text, at if start == node.open else start):
+        if self._starts_past_links(text, at if start == node.open else start):
             spoken = spoken[0].upper() + spoken[1:]
         self._run_item(node, edge, glued_number, start, end, True, spoken, plain)
         reason = f'citation "{printed}" is part of the sentence: read as "{spoken}" (TP-04)'
@@ -3153,6 +3154,10 @@ class _Rules:
         previous = before.split()[-1] if before.split() else ""
         if self.said_sign.search(before) or self.said_operator.search(before):
             return True
+        if PIECED_LEFT_DOUBLE_END.search(previous):
+            # "⇐= [5]": the "=" is a piece of the arrow a second run sees as "⇐", no maths
+            # sign, so the citation goes as after "⇐" (#1408)
+            previous = previous.rstrip("=")
         return bool(previous) and (
             previous[-1] in _MATHS_SIGNS
             or _is_label_word(previous.lstrip("(["), self.words.numbered)
@@ -3614,12 +3619,13 @@ class _Rules:
         return page.end() if page else end
 
     def _is_subject(self, text: str, start: int, end: int) -> bool:
-        """True if the citation starts a sentence (or a bracket) and a lower-case word follows,
-        not only links the links step removes ("(Smith, 2019) https://x.org", #1493); or if
+        """True if the citation starts a sentence (or a bracket), maybe after only links the
+        links step removes (#2017), and a lower-case word follows, not only such links
+        ("(Smith, 2019) https://x.org", #1493); or if
         it is a whole heading, which removed would leave its section with no name (#1281)."""
         if self._whole_heading:
             return True
-        starts = self._starts_sentence(text, start) or _before(text, start).rstrip().endswith("(")
+        starts = self._starts_past_links(text, start) or _before(text, start).rstrip().endswith("(")
         return (
             starts and bool(_LOWER_NEXT.match(text, end)) and not self._only_links_after(text, end)
         )
@@ -3635,6 +3641,12 @@ class _Rules:
             if gap.strip() and not self.printed_gap.fullmatch(gap):
                 return False
         return _HEADING_END.match(text, roots[-1].close + 1) is not None
+
+    def _starts_past_links(self, text: str, position: int) -> bool:
+        """True if `position` starts a sentence once the links step's removals are gone: a
+        second run sees only what follows them there ("It holds. (see https://x.org) [12]
+        showed it.", #2017)."""
+        return self._starts_sentence(text, position) or self._only_links_before(text, position)
 
     def _starts_sentence(self, text: str, position: int) -> bool:
         """True at the start of the block or after a sentence end, but not after an

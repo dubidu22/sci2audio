@@ -176,11 +176,35 @@ def test_the_accent_edit_names_what_was_printed() -> None:
         "\u02c6\u03c1 and L\u02c6",  # on a Greek letter, and after the letter
         "it\u00b4s the children\u00b4s and we\u00b4re",  # an acute used as an apostrophe
         "the mean \u00afx",  # x with macron has no single character
-        "\u00b4\u00b4",  # an accent next to an accent
     ],
 )
 def test_accents_that_are_not_on_a_letter_are_left_alone(printed: str) -> None:
     assert edits_of(printed) == []
+
+
+def test_an_accent_next_to_an_accent_without_a_letter_is_not_read() -> None:
+    # #1350: no accent before another is kept for itself, so neither stands on a letter
+    assert edits_of("\u00b4\u00b4") == [
+        (Span(0, 0, 1), EditKind.REMOVE, "", 'accent mark "\u00b4" without its letter not read'),
+        (Span(0, 1, 2), EditKind.REMOVE, "", 'accent mark "\u00b4" without its letter not read'),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("G\u00a8\u00b4uter", "G\u01d8ter"),  # both stand on the letter: one character
+        ("G\u00b4\u00a8uter", "G\u01d8ter"),  # printed in the other order
+        ("G\u00a8\u00a8uter", "G\u00fcter"),  # a doubled accent makes none with it
+        ("the mean \u00b4\u00afx", "the mean \u00afx"),  # x with macron has none either
+        ("Garc\u00b4\u00b4\u0131a", "Garc\u00eda"),
+    ],
+)
+def test_an_accent_before_an_accent_stands_on_the_letter_only_if_they_make_one_character(
+    printed: str, said: str
+) -> None:
+    # #1350: else it is not read, as a second run would find it beside the accented letter
+    assert read(printed) == said
 
 
 def test_a_stray_accent_is_not_read() -> None:

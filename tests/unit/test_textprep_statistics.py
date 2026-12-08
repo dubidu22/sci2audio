@@ -575,6 +575,19 @@ def test_a_sign_before_a_link_after_its_white_space_is_judged_past_it(
     assert STEP.find(document, kept) != []
 
 
+@pytest.mark.parametrize(
+    "printed", ["a https://a.org/x- = 3", "4×https://a.org/x¸ = 3", "a https://a.org/x¨ = 3"]
+)
+def test_an_equals_sign_after_a_removed_link_is_judged_before_the_link(printed: str) -> None:
+    # the links step removes the link, after which a second run finds "a = 3" and reads
+    # "equals"; a job that keeps its links reads the link, and "=" stays as printed (#1989)
+    document = make_document([(BlockKind.PARAGRAPH, printed)], "en")
+    said = [edit.replacement.strip() for edit in STEP.find(document, StepContext("en"))]
+    assert "equals" in said
+    kept = StepContext("en", switched_off=frozenset({Category.LINKS}))
+    assert "equals" not in [edit.replacement.strip() for edit in STEP.find(document, kept)]
+
+
 def test_a_sign_before_a_join_word_and_a_bracket_keeps_clear_of_the_white_space() -> None:
     # the citations step removes " and (Smith, 2019)" between two join words (#1853)
     printed = "x = and (Smith, 2019) and y"
