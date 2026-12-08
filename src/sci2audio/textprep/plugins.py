@@ -352,7 +352,9 @@ def _cycles_left(limit: float, state: dict[str, Any]) -> str | None:
     wait for it (#961: the call is accepted). Once a call has failed because its finalizers
     kept making cycles, what it left breeds in every collection, this thread's or another's,
     and never stops: a later call is accepted once a young repeat still finds new cycles,
-    or when it runs out of time here (#961). It gives up a little
+    or when it runs out of time here (#961). Only a young repeat that still finds new cycles
+    when time runs out counts as breeding; a full collection that ends past the deadline,
+    slow or held by a hung finalizer, does not (#2069). It gives up a little
     before `limit`, so that its reason, not the guard's limit, ends the call.
     """
     deadline = time.monotonic() + limit - min(limit / 4, 0.5)
@@ -363,6 +365,7 @@ def _cycles_left(limit: float, state: dict[str, Any]) -> str | None:
     while True:
         if young or canary() is None:
             canary = _canary()
+        repeat = young  # this collection is a young repeat, after this thread's full one
         state["collecting"] = True
         found = gc.collect(1) if young else gc.collect()
         state["collecting"] = False
@@ -384,9 +387,13 @@ def _cycles_left(limit: float, state: dict[str, Any]) -> str | None:
                 # what the failed call left breeds in every collection, this thread's and
                 # any other's it meets: the run-out is not this call's
                 return None
-            if found:
+            if found and repeat:
                 _remember_breeding()
                 return "their finalizers kept making new reference cycles"
+            if found:
+                # its full collection ended past the deadline, slow or held by a finalizer
+                # that returned late: no repeat ran, so no finalizer was seen breeding (#2069)
+                return "the collection after it did not end in time"
             return "another thread kept the garbage collector busy"
         if not found:
             time.sleep(0.001)  # lets the thread that is collecting finish

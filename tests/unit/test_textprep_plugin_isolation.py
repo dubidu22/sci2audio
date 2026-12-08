@@ -13,6 +13,7 @@ import json
 import threading
 import time
 import traceback
+import types
 from importlib.metadata import EntryPoint
 from pathlib import Path
 
@@ -94,7 +95,7 @@ def calls(monkeypatch):
     yield broken.CALLS
     broken.CALLS.clear()
     # what this test let go ends here, while monkeypatch still holds the guard's state: a
-    # worker let go out of a hung collection ends it by setting `_breeding_failed`
+    # breeding worker sets `_breeding_failed`, and one let go may do so as it ends
     wait_for_leftovers(10.0)
 
 
@@ -457,6 +458,58 @@ def test_a_finalizer_that_hangs_in_the_collection_after_the_call_is_given_up(
     assert outside_the_guard(calls) == []
 
 
+def test_a_hung_collection_that_ends_later_does_not_count_as_breeding(
+    calls, hang, monkeypatch
+) -> None:
+    """When the finalizer returns, long past the deadline, its full collection has found the
+    cycle, but no young repeat found a new one: nothing bred, so later calls must still wait
+    for their own cycles (#2069)."""
+    steps = steps_of("HangingFinalizerStep", timeout=5.0)
+    monkeypatch.setattr(plugins, "PLUGIN_COLLECT_TIMEOUT", 0.2)
+    monkeypatch.setattr(plugins, "_breeding_failed", False)
+    [problem] = run_steps(paper(), EN, steps).problems
+    assert problem.step == "hanging-finalizer"
+    assert "not freed within 0.2 s after its call: the collection after it did not end" in (
+        problem.message
+    )
+    hung = plugins._hung_collection
+    assert hung is not None
+    broken.HANG.set()  # the finalizer returns: the collection it held ends
+    hung[0].join(10)
+    assert not hung[0].is_alive()
+    assert plugins._breeding_failed is False
+
+
+def test_a_full_collection_that_ends_past_the_deadline_does_not_count_as_breeding(
+    calls, monkeypatch
+) -> None:
+    """A slow full collection, not a hung one: it ends after the deadline, before the guard's
+    limit, with no young repeat run after it (#2069). The worker's clock jumps past the
+    deadline inside it, so no real wait decides the outcome."""
+    steps = steps_of("ZetaStep", timeout=5.0)
+    collect = gc.collect
+    late = [0.0]
+
+    def slow_full_collect(*args):
+        found = collect(*args)
+        worker = threading.current_thread().name == "text step zeta"
+        if worker and not args and found and not late[0]:  # the worker's own full collection
+            late[0] = 60.0
+        return found
+
+    clock = types.SimpleNamespace(monotonic=lambda: time.monotonic() + late[0], sleep=time.sleep)
+    monkeypatch.setattr(plugins, "time", clock)
+    monkeypatch.setattr(plugins, "_breeding_failed", False)
+    monkeypatch.setattr(gc, "collect", slow_full_collect)
+    [problem] = run_steps(paper(), EN, steps).problems
+    assert late[0]
+    assert problem.step == "zeta"
+    assert problem.message.endswith(
+        "not freed within 5 s after its call: the collection after it did not end in time"
+    )
+    assert plugins._breeding_failed is False
+
+
 def test_a_cycle_made_by_a_finalizer_in_the_worker_is_freed_in_the_worker(
     calls, monkeypatch
 ) -> None:
@@ -474,9 +527,15 @@ def test_a_cycle_made_by_a_finalizer_in_the_worker_is_freed_in_the_worker(
 
 @pytest.fixture
 def breeding():
+    """The breeder's call is told apart by its young repeats, which run only if the worker's
+    full collection ends within the deadline, 0.15 s at a limit of 0.2 s (#2069). In a test
+    process that holds a whole suite's objects, under load, a full collection can take longer;
+    frozen, those objects are not scanned, and the full collection sees this test's alone."""
     broken.BREED.clear()
+    gc.freeze()
     yield
     broken.BREED.set()
+    gc.unfreeze()
 
 
 def test_finalizers_that_keep_making_cycles_are_given_up(calls, breeding, monkeypatch) -> None:
@@ -615,8 +674,8 @@ def test_a_thread_of_an_earlier_test_that_does_not_end_is_named(monkeypatch) -> 
 
 
 def test_a_test_starts_with_the_guard_state_of_a_fresh_process(monkeypatch) -> None:
-    """A worker let go out of a hung collection ends it as a breeding failure, which makes later
-    calls accepted early; a hung worker left in the guard's state makes them not wait."""
+    """A breeding failure an earlier test left makes later calls accepted early; a hung worker
+    left in the guard's state makes them not wait."""
     monkeypatch.setattr(plugins, "_breeding_failed", True)
     monkeypatch.setattr(plugins, "_hung_collection", (threading.current_thread(), {}))
     start_quiet(monkeypatch)
