@@ -1230,7 +1230,36 @@ class _Rules:
         """The edits for one block's text; `links` are the spans the links step removes.
         `forced` says for brackets of `spots`, by where they open, whether each dates (True)
         or cites (False) in place of what the rule says (`_looked`)."""
-        return _clear_of_soft_line_ends(text, self._looked(text, links, forced))
+        found = _clear_of_soft_line_ends(text, self._looked(text, links, forced))
+        return self._kept_apart(text, found, links or [])
+
+    def _kept_apart(
+        self, text: str, found: list[_Found], links: list[tuple[int, int]]
+    ) -> list[_Found]:
+        """`found` with a space put in after each square bracket that stays as printed and
+        has a number said as a word glued after it: "und [Lee19]1 K" reads as its spaced
+        twin, "und [Lee19] ein Kelvin", never "[Lee19]ein Kelvin" (#1283)."""
+        if not self.units_read or "[" not in text:
+            return found
+        taken = _joined(sorted([(start, end) for start, end, *_ in found] + list(links)))
+        starts = [start for start, _ in taken]
+        extra: list[_Found] = []
+        stack = list(brackets(text))
+        while stack:
+            node = stack.pop()
+            stack += node.children
+            after = node.close + 1
+            if text[node.open] != "[" or not text[after : after + 1].isdigit():
+                continue
+            at = bisect.bisect_right(starts, node.close) - 1
+            if at >= 0 and node.close < taken[at][1]:
+                continue  # it goes or is read, with its own space
+            if not self._said_as_a_word(text, after):
+                continue
+            printed = _printed(text[node.open : after])
+            reason = f'bracket "{printed}" stays as printed, apart from the number after it'
+            extra.append((after, after, EditKind.REPLACE, " ", f"{reason} (TP-04)"))
+        return sorted(found + extra) if extra else found
 
     def _looked(
         self,
@@ -2410,11 +2439,29 @@ class _Rules:
             return None
         if glued in (")", "]"):
             return None
+        window = max(0, node.open - _LOOK_BACK)
+        # judged on the words before it as a second run sees them, past the removals
+        before = text[window : min(edge, node.open)].rstrip()
+        previous = before.split()[-1] if before.split() else ""
+        at_ref_word = self._is_ref_word(previous)
+        # a lowercase "references" the reading says itself: where a citation after it is read,
+        # the reading takes its place, so the noun is said once (#1282)
+        noun = not at_ref_word and previous in (self.wording.reference, self.wording.references)
+        if noun and self._noun_led(before[: len(before) - len(previous)].rstrip()):
+            at_ref_word = True
+        noun_start = node.open
+        if noun and edge == node.open:
+            noun_start = window + len(before) - len(previous)
         # a list is glued to a number after its last bracket: "[1]–[3]2" goes or stays whole,
         # as "[2]2" does (#1280)
         tail = self._lists[node.open][-1] if node.open in self._lists else node
         glued_number = _NUMBER_GLUED_AFTER.match(text, tail.close + 1) is not None
-        if glued_number and not self._said_as_a_word(text, tail.close + 1):
+        if (
+            glued_number
+            and not self._said_as_a_word(text, tail.close + 1)
+            # after a reference word "[2]2" reads as "Ref. [2] 2" does (#1283)
+            and not (at_ref_word and text[tail.close + 1 : tail.close + 2].isdigit())
+        ):
             self._list(node)  # its later brackets stay with it
             return None  # "[1; 3],1": read "3,1" would be a decimal on a second run
         if self._decimal_interval(inside):
@@ -2426,19 +2473,6 @@ class _Rules:
         if self._interval_after_span(text, node, inside):
             return None
         self._numbered.add(node.open)
-        window = max(0, node.open - _LOOK_BACK)
-        # judged on the words before it as a second run sees them, past the removals
-        before = text[window : min(edge, node.open)].rstrip()
-        previous = before.split()[-1] if before.split() else ""
-        at_ref_word = previous.lower() in self.words.refs or previous in self.words.ref_words
-        # a lowercase "references" the reading says itself: where a citation after it is read,
-        # the reading takes its place, so the noun is said once (#1282)
-        noun = not at_ref_word and previous in (self.wording.reference, self.wording.references)
-        if noun and self._noun_led(before[: len(before) - len(previous)].rstrip()):
-            at_ref_word = True
-        noun_start = node.open
-        if noun and edge == node.open:
-            noun_start = window + len(before) - len(previous)
         if glued_number and not at_ref_word:  # and so said as a word
             # read, it would glue to the word ("und Quelle 2ein Kelvin"): it goes even where
             # the sentence needs it, as the glued word starts what a second run reads (#1232)
@@ -2819,7 +2853,12 @@ class _Rules:
                 break
             end = self._item_end(text, squares, last + 1, kind)
             glued = _NUMBER_GLUED_AFTER.match(text, squares[end].close + 1) is not None
-            if glued and end == last + 1 and all(len(item) == 1 for item in items):
+            if (
+                glued
+                and end == last + 1
+                and all(len(item) == 1 for item in items)
+                and not self._glued_run(text, squares[first], squares[end])
+            ):
                 # a bracket a number is glued after ends a run of single brackets before it,
                 # so "Between [1] and [3]2" keeps reading its first (#1298); a run with a
                 # dash range takes it and stays as printed whole, as "[2]2" does (#1280)
@@ -2829,6 +2868,22 @@ class _Rules:
             joins.append(join)
             last = end
         return last, items, joins
+
+    def _glued_run(self, text: str, head: _Bracket, glued: _Bracket) -> bool:
+        """True if the run that starts at `head` takes on `glued`, a bracket a number is
+        glued after, whole: where that number is said as a word the run goes as one bracket
+        "[2]1 K" does, and after a reference word it is read as its spaced form, so no piece
+        of it stays ("und [2], [3]1 K" is "und ein Kelvin", "refs. [2], [3]1 K" "references
+        2 and 3 1 kelvin", #1283)."""
+        if self._said_as_a_word(text, glued.close + 1):
+            return True
+        before = text[max(0, head.open - _LOOK_BACK) : head.open].split()
+        return text[glued.close + 1 : glued.close + 2].isdigit() and bool(
+            before and self._is_ref_word(before[-1])
+        )
+
+    def _is_ref_word(self, word: str) -> bool:
+        return word.lower() in self.words.refs or word in self.words.ref_words
 
     def _paged_item(self, text: str, item: list[_Bracket]) -> bool:
         """True for an item of a run that is one numeric source with its page."""
@@ -3676,15 +3731,12 @@ class _Rules:
 
     def _glued_word(self, text: str, position: int) -> bool:
         """True if a word stands right at `position`, past the removed links that start there,
-        or past a square bracket glued to a number said as a word, which goes too:
-        "(Müller, 2019)[2]1 K" reads "ein Kelvin" after the space before it (#1232)."""
+        or a square bracket glued to a number, which goes before a number said as a word and
+        stays before any other: "(Müller, 2019)[2]1 K" reads "ein Kelvin" after the space
+        before it (#1232), "(Müller, 2019)[2]2 K" "[2]2 Kelvin" (#1283)."""
         position = self._past_links(position)
         square = _SQUARE.match(text, position)
-        if (
-            square is not None
-            and _NUMBER_GLUED_AFTER.match(text, square.end())
-            and self._said_as_a_word(text, square.end())
-        ):
+        if square is not None and _NUMBER_GLUED_AFTER.match(text, square.end()):
             return True
         return text[position : position + 1].isalnum()
 

@@ -9381,6 +9381,7 @@ blocks = [
     { kind = "paragraph", text = "See ref. [2] 1 K." },
     { kind = "paragraph", text = "See refs. [2], [3]1 K." },
     { kind = "paragraph", text = "See ref. [2][3]1 K." },
+    { kind = "paragraph", text = "See ref. [2]2 K." },
     { kind = "paragraph", text = "It is 1 (Smith, 2019)[2]1 K here." },
     { kind = "paragraph", text = "It is 3 K and [2]1 K here." },
 ]
@@ -9390,6 +9391,7 @@ expected = [
     "See reference 2 1 kelvin.",
     "See references 2 and 3 1 kelvin.",
     "See references 2 and 3 1 kelvin.",
+    "See reference 2 2 kelvin.",
     "It is 1 [2]1 kelvin here.",
     "It is 3 kelvin and [2]1 kelvin here.",
 ]

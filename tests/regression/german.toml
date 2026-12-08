@@ -7780,6 +7780,8 @@ blocks = [
     { kind = "paragraph", text = "Wie in Ref. [2], [3]1 K gezeigt." },
     { kind = "paragraph", text = "Wie in Ref. [2][3]1 K gezeigt." },
     { kind = "paragraph", text = "Es misst 3 K und [2]1,5 K hier." },
+    { kind = "paragraph", text = "Es misst 3 K und [2] und [3]1 K hier." },
+    { kind = "paragraph", text = "Zwischen [1] und [3]1 K liegt es." },
 ]
 expected = [
     "Es misst 3 Kelvin und ein Kelvin hier.",
@@ -7790,6 +7792,8 @@ expected = [
     "Wie in Quellen 2 und 3 ein Kelvin gezeigt.",
     "Wie in Quellen 2 und 3 ein Kelvin gezeigt.",
     "Es misst 3 Kelvin und [2]1 Komma 5 Kelvin hier.",
+    "Es misst 3 Kelvin und ein Kelvin hier.",
+    "Zwischen ein Kelvin liegt es.",
 ]
 
 [[case]]
@@ -7807,6 +7811,8 @@ blocks = [
     { kind = "paragraph", text = "Es misst (Müller, 2019)[a]1 K hier." },
     { kind = "paragraph", text = "Siehe Ref. [2]2 K." },
     { kind = "paragraph", text = "Siehe Ref. [2] 2 K." },
+    { kind = "paragraph", text = "Es misst (siehe [a]1 K) hier." },
+    { kind = "paragraph", text = "Es misst (Müller, 2019)[2],5 K hier." },
 ]
 expected = [
     "Es misst 3 Kelvin und [Lee19] ein Kelvin hier.",
@@ -7817,4 +7823,6 @@ expected = [
     "Es misst [a] ein Kelvin hier.",
     "Siehe Quelle 2 2 Kelvin.",
     "Siehe Quelle 2 2 Kelvin.",
+    "Es misst (siehe [a] ein Kelvin) hier.",
+    "Es misst [2],5 Kelvin hier.",
 ]
