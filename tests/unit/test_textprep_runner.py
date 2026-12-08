@@ -426,9 +426,10 @@ _LONE = re.compile("[" + "".join(ACCENTS) + "](?![^\\W_])")
 
 
 # A known limit (#1350): an accent right before another accent and a letter ("\u00b4\u00b8cf.",
-# "x =\u00a8\u00b4s"), or with a removed citation between ("\u00b4[2]\u00b8cf."), is judged
-# never stray, so it finds another neighbour on a second run once the accent after it is
-# dropped or joined to its letter. Pinned below as strict expected failures.
+# "x =\u00a8\u00b4s") is judged never stray, so it finds another neighbour on a second run once
+# the accent after it is dropped or joined to its letter. Pinned below as a strict expected
+# failure. With a removed citation between ("\u00b4[2]\u00b8cf.") the first accent is not read
+# (#1973), but the text without its brackets still holds the limit's shape.
 _ACCENT_BEFORE_AN_ACCENT = re.compile(
     "[" + "".join(ACCENTS) + "][" + "".join(ACCENTS) + "][^\\W\\d_]"
 )
@@ -460,6 +461,9 @@ def _not_the_known_limit(case: tuple[str, str]) -> bool:
 @example(("(Marasovic\u00b4, 2019)Lee", "en"))  # #1329: a citation glued to the next word
 @example(("the 5 kg\u00b4s mass", "en"))  # #1329: an apostrophe after a unit
 @example(("die 5 m\u00b4s", "de"))  # #1329
+@example(("d.h.\u00b4(Marasovic\u00b4, 2019),\u00b4\u00b4", "en"))  # #1973
+@example(("d.h.\u00b4(Marasovic, 2019),\u00b4\u00b4", "en"))  # #1973
+@example(("so.\u00b4(Smith\u00b4, 2019),\u00b4\u00b4 x", "en"))  # #1973
 @settings(deadline=None)  # two full runs of every step per example
 def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str, str]):
     text, language = case
@@ -471,6 +475,28 @@ def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str
     plain = _LONE.sub("", text)
     plain_first, plain_second = _two_runs(plain, language)
     assert plain_first != plain_second, f"{text!r}: only its accents make the runs differ"
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("d.h.\u00b4(Marasovic\u00b4, 2019),\u00b4\u00b4", "d.h.\u00b4\u00b4"),
+        ("d.h.\u00b4(Marasovic, 2019),\u00b4\u00b4", "d.h.\u00b4\u00b4"),
+        ("so.\u00b4(Smith\u00b4, 2019),\u00b4\u00b4 x", "so.\u00b4\u00b4 x"),
+        ("d.h.\u00b4[2],\u00b4\u00b4", "d.h.\u00b4\u00b4"),
+        # no comma to take along: as without the accent too, not three accents
+        ("d.h.\u00b4(Marasovic, 2019)\u00b4\u00b4", "d.h.\u00b4\u00b4"),
+    ],
+)
+def test_a_lone_accent_before_a_citation_before_accents_reads_as_without_it(
+    printed: str, said: str
+):
+    # the citation takes the comma after it along, as without the accent before the bracket;
+    # this run cannot join that accent to the accents after the citation, so it is not read
+    # (#1973)
+    first, second = _two_runs(printed, "en")
+    assert first == [said]
+    assert second == [said]
 
 
 # the accent is dropped only because another step reads what is before it as words (a unit,
@@ -526,10 +552,18 @@ def test_a_sign_after_a_dropped_accent_reads_the_same_twice(text: str, language:
         "never stray, so it finds another neighbour on a second run"
     ),
 )
-@pytest.mark.parametrize("text", ["\u00b4\u00b8cf.-MIT", "\u00b4[2]\u00b8cf."])
+@pytest.mark.parametrize("text", ["\u00b4\u00b8cf.-MIT"])
 def test_an_accent_before_an_accent_and_a_letter_reads_the_same_twice(text: str):
     first, second = _two_runs(text, "en")
     assert first == second
+
+
+def test_an_accent_before_a_citation_before_an_accent_and_a_letter_reads_the_same_twice():
+    # the accent before the citation is not read, as before accents after a citation
+    # anywhere (#1973); the reading #1350 rules for this text
+    first, second = _two_runs("\u00b4[2]\u00b8cf.", "en")
+    assert first == second
+    assert first == ["compare"]
 
 
 def test_a_sign_before_an_accent_before_an_accent_and_a_letter_reads_the_same_twice():

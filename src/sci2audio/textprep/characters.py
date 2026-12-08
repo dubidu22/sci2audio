@@ -379,8 +379,10 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     if language is not None and (past := _past_citations(text, j, language)) != j:
         # a citation glued after it goes, and a second run finds the accent before what
         # follows: joined to a letter there, which this run cannot do across the citation,
-        # so it is not read (#1329)
-        if text[past : past + 1].isalnum():
+        # so it is not read (#1329); nor stacked on an accent there, whose own neighbour
+        # decides whether the citations step takes the comma after the citation along, as
+        # it does without this accent ("d.h.´(Marasovic, 2019),´´", #1973)
+        if text[past : past + 1].isalnum() or text[past : past + 1] in ACCENTS:
             return _Run("stray", i, i + 1, "")
         j = past
     after = text[j : j + 1]
