@@ -285,14 +285,33 @@ _NUMBER_JOINED_ON = re.compile(
 )
 
 
-def _year_or_count(text: str, start: int, end: int, removed: Removed | None = None) -> bool:
+def _number_joined_on(text: str, before: str, offset: int, worded: Container[int]) -> bool:
+    """True if a number is joined on at the end of `before`, which starts at `offset` in
+    `text` (`_NUMBER_JOINED_ON`), but for a caret power's exponent a first run reads into a
+    word (`worded`, #1923): "5 m^2 und" is "5 Quadratmeter und" then."""
+    joined_on = _NUMBER_JOINED_ON.search(before)
+    return joined_on is not None and not (
+        joined_on["digit"] is not None
+        and _power_read_as_word(text, offset + joined_on.end("digit"), worded)
+    )
+
+
+def _year_or_count(
+    text: str,
+    start: int,
+    end: int,
+    removed: Removed | None = None,
+    worded: Container[int] = (),
+) -> bool:
     """True if the number at start:end may be a year or a count of what follows it, and
     only the word before it decides (#1676): a number of `_YEAR_OR_COUNT` before a
     capitalised word that is no unit, printed or as the units step reads it ("1987 kWh" is
     "1987 Kilowattstunden" to a second run). One joined to another number, after an edition
     word or after a power's "hoch" (an exponent, "x hoch 1600 Proben", #1897) is the rule's
-    alone. Both are judged past the citations and links removed after a number, as
-    `_is_year` judges them (#1744)."""
+    alone; a caret power's exponent a first run reads into a word (`worded`) joins nothing,
+    as a second run sees no number there ("5 m^2 und 1600 Proben", #1970). Both are judged
+    past the citations and links removed after a number, as `_is_year` judges them
+    (#1744)."""
     if int(text[start:end]) not in _YEAR_OR_COUNT:
         return False
     removed = removed or Removed(text, "de")
@@ -303,7 +322,9 @@ def _year_or_count(text: str, start: int, end: int, removed: Removed | None = No
     if following["word"] in words_of("units", "de").measures:
         return False
     before = text_before(text, start)
-    if _NUMBER_JOINED_ON.search(before) or _joined_past_removal(text, start, removed):
+    if _number_joined_on(text, before, start - len(before), worded) or _joined_past_removal(
+        text, start, removed, worded
+    ):
         return False
     previous = _COLON_WORD.search(before) or _PREVIOUS_WORD.search(before)
     if previous is None:
@@ -430,11 +451,7 @@ def _bare_year(
     # the removals cut out only white space after `before`'s last word, so a number in it
     # ends where it ends in `text`
     offset = len(seen_before) - len(before)
-    joined_on = _NUMBER_JOINED_ON.search(before)
-    if joined_on is not None and not (
-        joined_on["digit"] is not None
-        and _power_read_as_word(text, offset + joined_on.end("digit"), worded)
-    ):
+    if _number_joined_on(text, before, offset, worded):
         return False
     previous = _PREVIOUS_WORD.search(before)
     if previous is None:
@@ -947,7 +964,7 @@ def _years(
         year = _is_year(text, start, end, spans, worded, removed) or _bare_year(
             text, start, end, removed, after, worded
         )
-        if asked and _year_or_count(text, start, end, removed):
+        if asked and _year_or_count(text, start, end, removed, worded):
             if spots is not None:
                 spots[start, end] = not year
             if forced is not None:
