@@ -69,7 +69,7 @@ from sci2audio.layout.geometry import (
     separators,
     union,
 )
-from sci2audio.layout.maths import is_math_font
+from sci2audio.layout.maths import is_math_font, number_alone
 from sci2audio.layout.order import Element
 from sci2audio.layout.rows import (
     Row,
@@ -327,7 +327,9 @@ def split_cells(
     but opens its item (#856), unless a line of its column is no such item (#985) or the
     column's lines do not mostly open with words (#1005). A word space after a script
     stacked back under the letters before it is no cell's white, even where two lines have
-    one at the same place (`_after_script`, Qiu p6, #2019)."""
+    one at the same place (`_after_script`, Qiu p6, #2019), and the white before a display's
+    equation number is no cell's white for the line under or over it (`_before_number`, Qiu
+    p20, #2111)."""
     text = [g for g in groups if g[0].line is not None]
     position = {id(g): k for k, g in enumerate(text)}
     cuts: dict[int, list[int]] = {}
@@ -348,7 +350,12 @@ def split_cells(
             # the white starts where the letters so far end (a subscript may stand below
             # the end of the piece before it)
             middle = (reach + piece.box.x0) / 2
-            lined_up = [position[id(other)] for other in near if _white(other, middle)]
+            lined_up = [
+                position[id(other)]
+                for other in near
+                if _white(other, middle)
+                and not _before_number(other, middle, piece, edges[id(other[0])], settings)
+            ]
             if (
                 piece.box.x0 > reach
                 and lined_up
@@ -367,6 +374,35 @@ def split_cells(
         found = cuts.get(index, [])[1 if index in items else 0 :]
         out += [group[a:b] for a, b in itertools.pairwise([0, *found, len(group)])]
     return out
+
+
+def _before_number(
+    row: list[Element],
+    x: float,
+    piece: Element,
+    edges: tuple[float, float],
+    settings: LayoutSettings,
+) -> bool:
+    """True if x falls in the white before a display's equation number in `row`, white no
+    table cell's: the row's last piece is a bracketed number alone ending within
+    `number_reach` of the column's right edge, no other piece of the row is one, `piece` (the
+    piece after the gap x stands in, in the line next to `row`) is none either, and the white
+    is `number_white` times as wide as that gap or wider (Qiu p20, #2111). A table's column of
+    bracketed numbers (standard errors, "(12)") lines up with numbers, a row of them is a
+    table's, and its white is about as wide as the gaps beside it."""
+    last = row[-1]
+    if last.line is None or number_alone(last.line) is None:
+        return False
+    start = max(e.box.x1 for e in row[:-1])
+    reach = settings.number_reach * letter_size(last.line.runs)
+    gap = 2 * (piece.box.x0 - x)  # x stands in the middle of the gap before `piece`
+    return (
+        start < x < last.box.x0
+        and last.box.x1 >= edges[1] - reach
+        and not any(e.line is not None and number_alone(e.line) for e in row[:-1])
+        and (piece.line is None or number_alone(piece.line) is None)
+        and last.box.x0 - start >= settings.number_white * gap
+    )
 
 
 def _after_script(
