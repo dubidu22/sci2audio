@@ -979,15 +979,16 @@ _HYPHEN_YEAR = re.compile(r"-\n?(?P<year>1[1-9]\d\d)(?![\d_]|[⁺⁻^]|[.,:/]\d|
 # --- N-de-4 ranges ---------------------------------------------------------------------------
 # after a time too: "13:30 Uhr–15:00 Uhr" reads "13 Uhr 30 bis 15 Uhr"
 # after a number's power: "10⁶–10⁷" is "10 hoch 6 bis 10 hoch 7" ("x²–1" is a formula)
-# a hyphen-minus, as PDF text often prints the dash, only unspaced between two powers of ten:
-# "10⁴-10⁶ K" (#1243), while "10⁴ - 10⁶" and "2²-1" may be a difference, and "110⁴", "3,10⁴"
-# or "x10⁴" is no power of ten
+# a hyphen-minus, as PDF text often prints the dash, or a minus sign, as LaTeX sets one typed in
+# math mode, only unspaced between two powers of ten: "10⁴-10⁶ K" (#1243), "10⁴−10⁶ K" (#1288),
+# while "10⁴ - 10⁶" and "2²-1" may be a difference, and "110⁴", "3,10⁴" or "x10⁴" is no power
+# of ten
 _DASH_RANGE = re.compile(
     r"(?P<dash>(?:(?<=\d)|(?<=\bUhr)|"
     + AFTER_A_POWER
     + r")(?:\s*[\u2013\u2012]\s*|\u2014)(?=[\u2212-]?[.,]?\d)|(?:"
     + AFTER_A_POWER_OF_TEN
-    + r")-\n?(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]))"
+    + r")[-\u2212]\n?(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]))"
 )
 _HYPHEN_RANGE = re.compile(
     r"(?<![^\WxX])(?<![,/:^\u2212-])"

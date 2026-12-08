@@ -8,7 +8,7 @@ Powers read "to the power of" (or "squared", "cubed" after a letter), ratios rea
 | `fell to 3 × 10−4 at the lowest` | "3 times 10 to the power of minus 4" | handled: numbers N5 |
 | `was set to 10^-2 in the first runs and 10^-6 in` | "10 to the power of minus 2 ... minus 6" | handled: numbers N5 |
 | `ranged over 10⁴–10⁶ K in the plasma stage` | "10 to the power of 4 to 10 to the power of 6 kelvin" | handled: numbers N5 (#822) |
-| `over 10⁴−10⁶ K, which we report` | the same range; today "10 to the power of 4−10 to the power of 6 kelvin", the voice drops the sign | open: #1288 |
+| `over 10⁴−10⁶ K, which we report` | the same range, "10 to the power of 4 to 10 to the power of 6 kelvin" | handled: numbers N5 (#1288) |
 | `scaled as t^0.5 at early times` | "t to the power of 0.5"; today left as printed, the voice says "t zero five" | new |
 | `and as t^(1/3) later` | "t to the power of 1 third"; today "t^(1 third)" | new |
 | `the fundamental matrix (I − P)⁻¹ gives` | "I minus P, to the power of minus 1" | handled: numbers N6 (#589) |
