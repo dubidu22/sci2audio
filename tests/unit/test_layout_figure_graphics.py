@@ -116,17 +116,21 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     "gutter-short-caption-under": {
-        "stop abbreviation": (
+        "stop": (
             "par L0-L28 END",
             "fig fig",
             "cap Figure 1: a thing -> 1",
             "par R0-R28 R29.",
         ),
-        "on comma split": ("par L0-L28 END R0-R28 R29.", "fig fig", "cap Figure 1: a thing -> 1"),
+        "on comma abbreviation split": (
+            "par L0-L28 END R0-R28 R29.",
+            "fig fig",
+            "cap Figure 1: a thing -> 1",
+        ),
     },
     "gutter-ticks-on-it": {
-        "stop abbreviation split": ("par L0-L28 END", "fig fig x 10 time", "par R0-R28 R29."),
-        "on comma": ("par L0-L28 END R0-R28 R29.", "fig fig", "par x 10 time"),
+        "stop split": ("par L0-L28 END", "fig fig x 10 time", "par R0-R28 R29."),
+        "on comma abbreviation": ("par L0-L28 END R0-R28 R29.", "fig fig", "par x 10 time"),
     },
     "gutter-ticks-on-it-caption": {
         "stop on comma abbreviation split": (
@@ -137,7 +141,7 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     "gutter-labels-row-far-under": {
-        "stop abbreviation": (
+        "stop": (
             "par L0-L28 END",
             "fig fig",
             "par lab0 lab2 lab4",
@@ -145,7 +149,7 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
             "par under it",
             "par R0-R28 R29.",
         ),
-        "on comma split": (
+        "on comma abbreviation split": (
             "par L0-L28 END R0-R28 R29.",
             "fig fig",
             "par lab0 lab2 lab4",
@@ -162,7 +166,7 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     "gutter-spots-caption": {
-        "stop abbreviation": (
+        "stop": (
             "par L0-L28 END",
             "fig fig",
             "par lab0",
@@ -171,7 +175,7 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
             "cap Figure 1: a thing -> 1",
             "par R0-R28 R29.",
         ),
-        "on comma split": (
+        "on comma abbreviation split": (
             "par L0-L28 END R0-R28 R29.",
             "fig fig",
             "par lab0",
@@ -234,14 +238,19 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     "ticks-14-244": {
-        "stop abbreviation": (
+        "stop": (
             "par L0-L28 END",
             "fig fig",
             "par x 10 time",
             "par R0-R4 R5.",
             "par R6-R28 R29.",
         ),
-        "on comma": ("par L0-L28 END R0-R4 R5.", "fig fig", "par x 10 time", "par R6-R28 R29."),
+        "on comma abbreviation": (
+            "par L0-L28 END R0-R4 R5.",
+            "fig fig",
+            "par x 10 time",
+            "par R6-R28 R29.",
+        ),
         "split": ("par L0-L28 END x 10 time", "fig fig", "par R0-R4 R5.", "par R6-R28 R29."),
     },
     "ticks-14-240-name-caption": {
@@ -255,14 +264,14 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     "column-top-chart-drawn": {
-        "stop abbreviation": (
+        "stop": (
             "par L0-L28 END",
             "fig axis-y bar2 bar1 bar3 bar0 axis-x",
             "par lab0 lab2",
             "par lab1 lab3",
             "par R0-R19",
         ),
-        "on comma split": (
+        "on comma abbreviation split": (
             "par L0-L28 END R0-R19",
             "fig axis-y bar2 bar1 bar3 bar0 axis-x",
             "par lab0 lab2",
@@ -270,24 +279,29 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     "column-top-chart-picture": {
-        "stop abbreviation": (
+        "stop": (
             "par L0-L28 END",
             "fig chart",
             "par lab0 lab2",
             "par lab1 lab3",
             "par R0-R19",
         ),
-        "on comma split": ("par L0-L28 END R0-R19", "fig chart", "par lab0 lab2", "par lab1 lab3"),
+        "on comma abbreviation split": (
+            "par L0-L28 END R0-R19",
+            "fig chart",
+            "par lab0 lab2",
+            "par lab1 lab3",
+        ),
     },
     "column-top-spots-drawn": {
-        "stop abbreviation": (
+        "stop": (
             "par L0-L28 END",
             "fig axis-y bar2 bar1 bar3 bar0 axis-x",
             "par lab0",
             "par lab1",
             "par R0-R19",
         ),
-        "on comma split": (
+        "on comma abbreviation split": (
             "par L0-L28 END R0-R19",
             "fig axis-y bar2 bar1 bar3 bar0 axis-x",
             "par lab0",
