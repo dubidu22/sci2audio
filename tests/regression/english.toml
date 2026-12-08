@@ -9201,3 +9201,41 @@ expected = [
     "It is 5 degrees Celsius (2019) greater than 3x here.",
     "It is y greater than 3x here.",
 ]
+
+[[case]]
+id = "links-quote-and-closing-mark-shapes-leave-no-stray-marks"
+audit = 0
+issue = 1301
+goal = "After a closing guillemet or curly quote a pointer phrase ends the sentence once, as after a straight quote; a pointer sentence of two quoted links goes whole; quotes that held only the removed link go with it, also spaced or with '.)' inside; a citation glued after the quotes, or after a link's bracket, leaves no space before the stop (ruling of 5 Dec 2026, #1301, #899, #1245). Quotes holding other words keep them, and a bracket glued after a link's bracket that stays keeps its space (#371)."
+blocks = [
+    { kind = "paragraph", text = "The code is at «https://a.org/code.» see https://b.org. Then more." },
+    { kind = "paragraph", text = "The code is at ‹https://a.org/code.› see https://b.org. Then more." },
+    { kind = "paragraph", text = "The code is at “https://a.org/code.” see https://b.org. Then more." },
+    { kind = "paragraph", text = "See \"https://a.org/a.\" and \"https://b.org/b.\" Then more." },
+    { kind = "paragraph", text = "See “https://a.org/a.” and “https://b.org/b.” Then more." },
+    { kind = "paragraph", text = "The code is at \" https://a.org/code \" now." },
+    { kind = "paragraph", text = "The code is at “ https://a.org/code ” now." },
+    { kind = "paragraph", text = "The code is at \"https://a.org/code.)\" now." },
+    { kind = "paragraph", text = "The code is at \"https://a.org/code.)\" Then more." },
+    { kind = "paragraph", text = "The code is at \"https://a.org/code\"[3]. Then more." },
+    { kind = "paragraph", text = "The code is at \"https://a.org/code\"(Smith, 2019). Then more." },
+    { kind = "paragraph", text = "Text (see https://example.org)[3]. Then more." },
+    { kind = "paragraph", text = "Text (see https://example.org)(more). Then more." },
+    { kind = "paragraph", text = "The code is at \"the site https://a.org/code\" now." },
+]
+expected = [
+    "The code is. Then more.",
+    "The code is. Then more.",
+    "The code is. Then more.",
+    "Then more.",
+    "Then more.",
+    "The code is now.",
+    "The code is now.",
+    "The code is now.",
+    "The code is. Then more.",
+    "The code is. Then more.",
+    "The code is. Then more.",
+    "Text. Then more.",
+    "Text (more). Then more.",
+    "The code is at \"the site\" now.",
+]

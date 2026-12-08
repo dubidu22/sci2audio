@@ -414,17 +414,22 @@ _OPENING_MARK = "|".join(re.escape(mark) for mark in _QUOTES)
 _MARKS = re.escape("".join(sorted({sign for pair in _QUOTES.items() for sign in "".join(pair)})))
 _CLOSING = ")]>" + "".join(sorted({sign for mark in _QUOTES.values() for sign in mark}))
 # a mark before a run, maybe set apart by a space, and after it the sentence's punctuation
-# and the closing mark: '"https://a.org/code."', "« https://a.org »" (#1245)
+# and the closing mark: '"https://a.org/code."', "« https://a.org »" (#1245); a closing
+# bracket the run left over stands inside too: '"https://a.org/code.)"' (#1301)
 _MARK_BEFORE = re.compile(rf"(?<![\w{_MARKS}])(?P<mark>{_OPENING_MARK})(?P<gap>\s*)")
-_MARK_AFTER = re.compile(r"(?P<punctuation>[.,;:!?]*)(?P<gap>\s*)")
+_MARK_AFTER = re.compile(r"[)\]]*(?P<punctuation>[.,;:!?]*)[)\]]*(?P<gap>\s*)")
+_EMPHASIS = ("*", "**")  # marks that hold a run only when set close to it
 _GAP_BEFORE_WORD = re.compile(r"\s+(?=[^\W\d_])")
 _SPACE = re.compile(r"\s+")
 _POINTER_WORDS = 6  # the most words after a link that a pointer sentence may have
-_SENTENCE_START = re.compile(r"(?:\A|[.!?][\"'”’)\]]*\s+)\Z")
+# the marks that may close a quotation after a sentence's full stop, in English and German
+# order and as guillemets: a pointer phrase after '«https://a.org.»' starts a sentence (#1301)
+_CLOSERS = "\"'”’“‘„»«›‹"
+_SENTENCE_START = re.compile(rf"(?:\A|[.!?][{_CLOSERS})\]]*\s+)\Z")
 _AFTER_START = re.compile(r"[.!?,;:]+(?:\s+|\Z|(?=[A-Z\])\"'”’]))")
-_STOP = re.compile(r"[.!?](?=[\"'”’)\]]*(?:\s|\Z))")  # the full stop that ends a sentence
+_STOP = re.compile(rf"[.!?](?=[{_CLOSERS})\]]*(?:\s|\Z))")  # the full stop ending a sentence
 _LEADING_SPACE = re.compile(r"\s*")
-_SENTENCE_END = re.compile(r"[.!?][\"'”’)\]]*\s+")
+_SENTENCE_END = re.compile(rf"[.!?][{_CLOSERS})\]]*\s+")
 _LOOK_BACK = 300  # characters looked at before a link, so a long block costs linear time
 
 
@@ -497,6 +502,7 @@ def link_edits(
         # a repair that reaches over later runs takes them into the same edit
         while position < len(runs) and runs[position][0].start < end:
             end = max(end, runs[position][-1].end)
+            end = _past_closing_mark(text, runs[position], end)
             run = run + runs[position]
             position += 1
         if len(run) > 1:
@@ -570,6 +576,17 @@ def link_edits(
         claimed = closer[1] if closer else end
         sentence_at = end if at_start else -1
     return _tidied(text, edits)
+
+
+def _past_closing_mark(text: str, run: list[_Link], end: int) -> int:
+    """`end`, or past the closing mark of marks that hold only `run`, a later run that a
+    removal ending at `end` takes along with the punctuation inside those marks: 'See
+    "https://a.org/a." and "https://b.org/b." Then' goes whole, the last '"' with it (#1301)."""
+    before = text[max(0, run[0].start - _LOOK_BACK) : run[0].start]
+    marked = _marks_around(text, before, run[-1].end, "(?!)")
+    if marked is None or not marked.inside <= end < marked.closed:
+        return end
+    return marked.closed
 
 
 def _with_access_notes(text: str, links: list[_Link], words: LinkWords) -> list[_Link]:
@@ -997,24 +1014,39 @@ def _sentence_goes_on(text: str, position: int, words: LinkWords) -> bool:
     return pointer is None or _START.match(text, pointer.end()) is None
 
 
-def _marks_around(text: str, before: str, end: int, introduced: str) -> tuple[int, int, int] | None:
-    """The marks that hold only a run ending at `end` and lead words: where the opening one
-    starts in `before`, where the sentence's punctuation inside the closing one ends and
-    where the closing one ends; None if there are none. A guillemet may stand apart by a
-    space, as Swiss and French typography sets it ("« https://a.org »"), and punctuation
-    stands inside the closing mark in American style ('"https://a.org/code."', #1245)."""
+class _Marks(NamedTuple):
+    """Marks that hold only a run: where the opening one starts in the text before the run,
+    where the sentence's punctuation inside the closing one starts and ends, and where the
+    closing one ends."""
+
+    opened: int
+    punctuation: int
+    inside: int
+    closed: int
+
+
+def _marks_around(text: str, before: str, end: int, introduced: str) -> _Marks | None:
+    """The marks that hold only a run ending at `end` and lead words, or None. A quotation
+    mark or guillemet may stand apart by a space, as Swiss and French typography sets a
+    guillemet ("« https://a.org »") and some texts a quotation mark (#1301); punctuation
+    stands inside the closing mark in American style ('"https://a.org/code."', #1245),
+    maybe beside a closing bracket the run left over."""
     opened = re.search(rf"{_MARK_BEFORE.pattern}(?:{introduced}\s+)?\Z", before, re.IGNORECASE)
     if opened is None:
         return None
     mark = opened["mark"]
-    spaced = mark in _GUILLEMETS
     after = _MARK_AFTER.match(text, end)
-    if after is None or ((opened["gap"] or after["gap"]) and not spaced):
+    if after is None or ((opened["gap"] or after["gap"]) and mark in _EMPHASIS):
         return None
     closer = _QUOTES[mark]
     if text[after.end() : after.end() + len(closer)] != closer:
         return None
-    return opened.start(), after.end("punctuation"), after.end() + len(closer)
+    return _Marks(
+        opened.start(),
+        after.start("punctuation"),
+        after.end("punctuation"),
+        after.end() + len(closer),
+    )
 
 
 @cache
@@ -1069,18 +1101,19 @@ def _repair_span(
     # everyone" is "available for everyone" (#899, ruled by Colin on 26 Nov 2026)
     marked = _marks_around(text, before, end, introduced) if marks else None
     if marked:
-        opened, inside, closed_at = marked
-        opened_at = claimed + opened
+        opened_at, closed_at = claimed + marked.opened, marked.closed
+        punctuation, inside = marked.punctuation, marked.inside
         note = "; the quotation marks around it go too"
         if text[closed_at : closed_at + 1].isalnum():
             return _Repair(opened_at, closed_at, note)
-        if inside > end and not (
-            text[end:inside] == "." and _sentence_goes_on(text, closed_at, words)
+        if inside > punctuation and not (
+            text[punctuation:inside] == "." and _sentence_goes_on(text, closed_at, words)
         ):
             # '"https://a.org/code." Then' reads "Then" after the sentence's own full stop,
-            # as after a bare link, so the closing mark goes on its own (#1245)
+            # as after a bare link, so the closing mark goes on its own (#1245), with a
+            # closing bracket the run left over: '"https://a.org/code.)" Then' (#1301)
             found = _repair_span(
-                text, opened_at, end, words, first_claimed, sentence_at, marks=False
+                text, opened_at, punctuation, words, first_claimed, sentence_at, marks=False
             )
             return _Repair(found.start, found.end, note + found.note, (inside, closed_at))
         found = _repair_span(
@@ -1328,7 +1361,7 @@ def _starts_sentence(
 
 def _ends_abbreviation(before: str, stops: frozenset[str]) -> bool:
     """True if `before` ends with one of `stops` ("... z. B.", "(e.g.")."""
-    words = before.rstrip("\"'”’)]").split()
+    words = before.rstrip(_CLOSERS + ")]").split()
     return bool(words) and words[-1].lstrip("\"'“‘([").lower() in stops
 
 
