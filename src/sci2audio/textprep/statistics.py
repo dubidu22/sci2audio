@@ -543,7 +543,8 @@ def _operators(
     With `derives`, in a document that names a derivation, "⇒" and the starred "∗⇒"
     between symbol strings read those words (#845). `abbreviations` are the abbreviations
     read in the text where they are not those found in it (`_abbreviations_read`). Without
-    `links` no link after a sign's white space is looked past (`_seen_after_sign`)."""
+    `links` no link after a sign's white space is looked past (`_seen_after_sign`), nor one
+    ending before an English "=" (`_before_link`)."""
     found = []
     tags = [m.span() for m in _TAG.finditer(plain)]  # in text order, never overlapping
     tag_starts = [a for a, _ in tags]
@@ -669,14 +670,19 @@ def _operators(
         # a link, a citation or a sentence that another step removes, so a second run would
         # see "=" at the block start or after a full stop (#101); "Jh.=1" is read too (#130)
         # a sign read just before is a word ("A ⇒ = 3" reads "A implies equals 3")
-        if (
-            op == "="
-            and not word_stop
-            and left != read_end
-            and not (left and _LEFT_OF_EQUALS.match(plain[left - 1]))
-            and not _read_abbreviation_before(plain, left, language, abbreviations)
-        ):
-            continue
+        if op == "=" and not word_stop:
+            # where what is before the sign is no operand, a link the links step removes may
+            # end there: a second run sees what stands before the link ("4×https://a.org/x¸ =
+            # 3" is "4 times = 3" then, #1989); a link ending in an operand keeps its reading
+            judged: int | None = left
+            while judged is not None and not _operand_before_equals(
+                plain, judged, read_end, language, abbreviations
+            ):
+                if links_at is None and links:
+                    links_at = dict(unread_in(Unread.LINKS, plain, language))
+                judged = _before_link(plain, judged, links_at) if links and links_at else None
+            if judged is None:
+                continue
         if op in "<>" and not (
             after.isspace()
             or after in _SIGNS + _UNIT_SIGNS + _BRACKETS
@@ -697,6 +703,32 @@ def _operators(
             )
         )
     return found
+
+
+def _operand_before_equals(
+    plain: str,
+    left: int,
+    read_end: int,
+    language: str,
+    abbreviations: tuple[Reading, ...] | None,
+) -> bool:
+    """True if what ends at `left` is an operand an English "=" is read after: a word, a
+    closing bracket, a sign, a sign read as words just before or an abbreviation read with
+    its full stop."""
+    return (
+        left == read_end
+        or bool(left and _LEFT_OF_EQUALS.match(plain[left - 1]))
+        or _read_abbreviation_before(plain, left, language, abbreviations)
+    )
+
+
+def _before_link(plain: str, left: int, links: Mapping[int, int]) -> int | None:
+    """Where the text before the link the links step removes ending at `left` (its white
+    space aside) ends without its own white space, or None where no such link ends there."""
+    for start, end in links.items():
+        if start < left and _left_end(plain, end) == left:
+            return _left_end(plain, start)
+    return None
 
 
 def _angle_pair(plain: str, at: int, sign: str) -> bool:

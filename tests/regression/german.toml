@@ -8142,3 +8142,30 @@ expected = [
     "Das 95 Prozent Konfidenzintervall.5.",
     "Die 95 Prozent Konfidenzintervalle.5 Danach kam es.",
 ]
+
+[[case]]
+id = "de-numbers-a-decimal-before-a-hyphen-glued-unit-after-a-label"
+audit = 0
+issue = 1340
+goal = "Nach einem Label-Wort bleibt eine Dezimalzahl mit einer per Bindestrich angehängten Einheit wie gedruckt, wie 'Kapitel 2,5 %', 'Kapitel 2 %' und 'Kapitel 2-%' (D-719): 'Kapitel 2,5-%' liest 'Kapitel 2,5-%' in beiden Läufen (war 'Kapitel 2 Komma 5-%' im ersten und '5-Prozent' im zweiten Lauf, D-577); ebenso 'Seite 2,5-%', 'Kapitel 2,5-m', die Punktzahl eines Labels ('Abschnitt 2.5-%', war 'Abschnitt 2 Punkt 5-%' und dann '5-Prozent') und ein Verhältnis ('Wert 1:2-%', war '1 zu 2-%' und dann '2-Prozent'), das wie 'Wert 1:2 %' bleibt. Ohne Label ('2,5-%', 'Wert 2,5-%') und mit Leerzeichen liest es wie zuvor (Entscheid vom 5. Dez. 2026, #1340)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Siehe Kapitel 2,5-% hier." },
+    { kind = "paragraph", text = "Siehe Seite 2,5-% hier." },
+    { kind = "paragraph", text = "Siehe Kapitel 2,5-m hier." },
+    { kind = "paragraph", text = "Siehe Kapitel 2,5 % hier." },
+    { kind = "paragraph", text = "Siehe Abschnitt 2.5-% hier." },
+    { kind = "paragraph", text = "Der Wert 1:2-% hier." },
+    { kind = "paragraph", text = "Es sind 2,5-% hier." },
+    { kind = "paragraph", text = "Der Wert 2,5-% hier." },
+]
+expected = [
+    "Siehe Kapitel 2,5-% hier.",
+    "Siehe Seite 2,5-% hier.",
+    "Siehe Kapitel 2,5-m hier.",
+    "Siehe Kapitel 2,5 % hier.",
+    "Siehe Abschnitt 2.5-% hier.",
+    "Der Wert 1:2-% hier.",
+    "Es sind 2 Komma 5-Prozent hier.",
+    "Der Wert 2 Komma 5-Prozent hier.",
+]

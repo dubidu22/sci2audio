@@ -449,6 +449,7 @@ _LONE = re.compile("[" + "".join(ACCENTS) + "](?![^\\W_])")
 @example(("`$HOME`\u00b8\u00b4i.e.`~/bin`", "en"))  # #1350
 @example(("x =\u00a8\u00b4s", "en"))  # #1350
 @example(("\u00b4[2]\u00b8cf.", "en"))  # #1350: a removed citation between the two
+@example(("4\u00d7https://a.org/x\u00b8 = (", "en"))  # #1989: "=" judged past the link
 @settings(deadline=None)  # two full runs of every step per example
 def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str, str]):
     text, language = case
