@@ -1140,6 +1140,7 @@ ASIDE_12 = [*ASIDE, "[12]"]
         ("noise and (see also [48, 135]) or [12].", ASIDE_12, "noise or reference 12.", None),
         ("noise and (see also [48, 135]) and [12].", ASIDE_12, "noise reference 12.", "and"),
         ("noise and (see also [48, 135]) and noise", ASIDE, "noise noise", "and"),
+        ("noise and (see also [48, 135]) and", ASIDE, "noise and", None),  # #2088: block-final
     ],
 )
 def test_the_word_check_takes_two_join_words_around_a_removed_citation_as_one(
