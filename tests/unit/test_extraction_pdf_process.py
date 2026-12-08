@@ -324,6 +324,45 @@ def test_what_the_child_logs_reaches_this_processs_logging(
     assert "in the reader child" not in capfd.readouterr().err  # the child prints nothing
 
 
+@pytest.mark.parametrize(
+    ("level", "arrives"),
+    [
+        (logging.INFO, ["info in the reader child", "warning in the reader child"]),
+        (logging.WARNING, ["warning in the reader child"]),
+    ],
+)
+def test_the_childs_records_pass_at_the_level_this_process_chose(
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    level: int,
+    arrives: list[str],
+) -> None:
+    """The child's root logger starts at this process's root level, so a record below
+    Python's default WARNING reaches this process when its entry point asked for it, and
+    one it did not ask for never crosses the pipe (#1293)."""
+    import reader_targets
+
+    crossed: list[str] = []
+    hand_on = isolate._log_here
+
+    def seen(record: logging.LogRecord) -> None:
+        crossed.append(record.getMessage())
+        hand_on(record)
+
+    monkeypatch.setattr(isolate, "_log_here", seen)
+    with caplog.at_level(level):
+        result = isolate.run(
+            reader_targets.logs_info_and_warning,
+            (5,),
+            memory=1024**3,
+            step_seconds=60,
+            readers=isolate.Readers(1),
+        )
+    assert result == 5
+    assert crossed == arrives
+    assert [r.getMessage() for r in caplog.records] == arrives
+
+
 def test_records_logged_from_another_thread_never_break_the_childs_answers(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

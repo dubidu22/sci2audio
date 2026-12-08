@@ -67,7 +67,12 @@ WAIT_FOR_A_SIGINT = "wait for a SIGINT"
 
 
 def first_line(
-    send: Any, target: Callable[..., Any], args: tuple[Any, ...], memory: int, step: float
+    send: Any,
+    target: Callable[..., Any],
+    args: tuple[Any, ...],
+    memory: int,
+    step: float,
+    level: int,
 ) -> None:
     """In place of `isolate._child` (#803): note whether SIGINT is held back at the child's
     first line of our code and, when `args` is `(WAIT_FOR_A_SIGINT,)`, whether a SIGINT sent
@@ -81,7 +86,7 @@ def first_line(
             if waiting := signal.SIGINT in signal.sigpending():
                 break
             time.sleep(0.005)
-    isolate._child(send, target, (held, waiting), memory, step)
+    isolate._child(send, target, (held, waiting), memory, step, level)
 
 
 def both(held: bool, waiting: bool) -> tuple[bool, bool]:
@@ -147,15 +152,30 @@ def logs_then_returns(value: int) -> int:
     return value
 
 
+def logs_info_and_warning(value: int) -> int:
+    """Log one info and one warning of sci2audio's own, then give back `value` (#1293)."""
+    import logging
+
+    log = logging.getLogger("sci2audio.extraction.pdf")
+    log.info("info in the reader child")
+    log.warning("warning in the reader child")
+    return value
+
+
 def started_as_frozen(
-    send: Any, target: Callable[..., Any], args: tuple[Any, ...], memory: int, step: float
+    send: Any,
+    target: Callable[..., Any],
+    args: tuple[Any, ...],
+    memory: int,
+    step: float,
+    level: int,
 ) -> None:
     """In place of `isolate._child` (#1258): a frozen build runs the program's `main` again
     in each child, which sets up the logging before the child's own code runs."""
     from sci2audio.app import own_warnings_only
 
     own_warnings_only()
-    isolate._child(send, target, args, memory, step)
+    isolate._child(send, target, args, memory, step, level)
 
 
 def logs_from_a_thread(count: int) -> str:
