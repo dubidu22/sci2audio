@@ -7821,6 +7821,38 @@ expected = [
 ]
 
 [[case]]
+id = "de-citations-in-prep-stands-in-for-a-year"
+audit = 0
+issue = 1284
+goal = "Das englische '(in prep.)' und '(in preparation)' steht wie '(in press)' für ein Jahr, auch in deutschem Text: eine erzählende Quelle behält ihre Namen und verliert die Klammer, eine eingeschobene geht ganz, mit Schrägstrich verbundene Namen direkt davor bleiben mit ihr wie gedruckt, in beiden Läufen (#1236, #1284)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Wie Müller (in prep.) zeigt, geht es." },
+    { kind = "paragraph", text = "Es geht spaltenweise (Haverkamp, in preparation) hier." },
+    { kind = "paragraph", text = "Wie Heydorn/Koneffke (in prep.) zeigen, geht es." },
+]
+expected = [
+    "Wie Müller zeigt, geht es.",
+    "Es geht spaltenweise hier.",
+    "Wie Heydorn/Koneffke (in prep.) zeigen, geht es.",
+]
+
+[[case]]
+id = "de-citations-period-words-joined-by-a-comma-cite-as-before"
+audit = 0
+issue = 1284
+goal = "Zeitwörter, mit Komma verbunden, vor einem Jahr mit Komma ('(Frühjahr, Sommer, 2019)') können zitieren oder datieren: die Regel liest sie wie bisher als Quelle und fragt den Wähler; Monate allein ('(Mai, Juni, 2019)') bleiben wie gedruckt (#1247, #1284)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es wuchs (Frühjahr, Sommer, 2019) hier." },
+    { kind = "paragraph", text = "Es wuchs (Mai, Juni, 2019) hier." },
+]
+expected = [
+    "Es wuchs hier.",
+    "Es wuchs (Mai, Juni, 2019) hier.",
+]
+
+[[case]]
 id = "de-links-citations-no-two-join-words-noch-or-ampersand-around-a-removal"
 audit = 0
 issue = 1286
