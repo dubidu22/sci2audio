@@ -26,7 +26,8 @@ placeholder blocks are claimed whole by other steps and skipped.
 
 An abbreviation right before a link or a citation that its step removes is judged before
 what follows the removal, as a second run reads it: "Kap. https://x.org/a (ebd.)" is
-"Kapitel (ebenda)" (#253), "S. [12] 2021" is "Seite 2021" (#405).
+"Kapitel (ebenda)" (#253), "S. [12] 2021" is "Seite 2021" (#405). The removed citation's
+bracket is no label then: "Eq. (Smith, 2019) / Table" keeps "Eq." as printed (#2000).
 An abbreviation read only after a number ("f." after a page number, "Hs." after a
 sentence's, "S." as "Satz" after a paragraph's) is judged the same way on what stands before
 it once the citations removed there are gone: "S. (Müller, 2019) 12 f." is "Seite 12
@@ -137,19 +138,7 @@ class AbbreviationStep(TextStep):
                         not entry.after_sentence
                         or _stands_after(_SENTENCE_BEFORE, text, match.start(), removals)
                     )
-                    and (
-                        _place_fits(text, match.end(), entry, any_capital)
-                        or (
-                            removals is not None
-                            and (after := removals.past(match.end())) is not None
-                            and _place_fits(text, after, entry, any_capital)
-                        )
-                        or (
-                            removals is not None
-                            and (rest := removals.without_citation(match.end())) is not None
-                            and _place_fits(rest, 0, entry, any_capital)
-                        )
-                    )
+                    and _fits_where_read(text, match.end(), entry, any_capital, removals)
                 ),
                 None,
             )
@@ -396,6 +385,37 @@ def _in_dotted_chain(text: str, start: int, printed: str) -> bool:
         and text[start - 1] == "."
         and text[start - 2].isalpha()
         and (start == 2 or not text[start - 3].isalnum())
+    )
+
+
+def _fits_where_read(
+    text: str, end: int, entry: Abbreviation, any_capital: bool, removals: _Removals | None
+) -> bool:
+    """True if what follows the abbreviation at `end` is what its entry is read before, as a
+    second run sees it. A label abbreviation before a citation the citations step removes
+    right after it is judged by what follows the removal only: the citation's bracket is no
+    label, and "Eq. (Smith, 2019) / Table" is "Eq. / Table" then, as a second run reads it
+    (#2000). Before the sentence's full stop the printed text decides: the citations step
+    keeps that full stop because the abbreviation is read with its own, judged with the
+    citation still there ("Siehe Kap. (Müller, 2019). Dann" is "Siehe Kapitel. Dann", #227),
+    and judged past the citation the abbreviation would keep its full stop beside the
+    sentence's."""
+    if removals is None:
+        return _place_fits(text, end, entry, any_capital)
+    if entry.before == "label":
+        rest = removals.without_citation(end)
+        if rest is not None and not rest.lstrip(" \t\u00a0").startswith("."):
+            return _place_fits(rest, 0, entry, any_capital)
+    return (
+        _place_fits(text, end, entry, any_capital)
+        or (
+            (after := removals.past(end)) is not None
+            and _place_fits(text, after, entry, any_capital)
+        )
+        or (
+            (rest := removals.without_citation(end)) is not None
+            and _place_fits(rest, 0, entry, any_capital)
+        )
     )
 
 
