@@ -198,17 +198,21 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     "gutter-short-caption-under": {
-        "stop abbreviation": (
+        "stop": (
             "par L0-L28 END",
             "fig fig",
             "par Figure 1: a thing",
             "par R0-R28 R29.",
         ),
-        "on comma split": ("par L0-L28 END R0-R28 R29.", "fig fig", "par Figure 1: a thing"),
+        "on comma abbreviation split": (
+            "par L0-L28 END R0-R28 R29.",
+            "fig fig",
+            "par Figure 1: a thing",
+        ),
     },
     "gutter-ticks-on-it": {
-        "stop abbreviation split": ("par L0-L28 END", "fig fig x 10 time", "par R0-R28 R29."),
-        "on comma": ("par L0-L28 END R0-R28 R29.", "fig fig", "par x 10 time"),
+        "stop split": ("par L0-L28 END", "fig fig x 10 time", "par R0-R28 R29."),
+        "on comma abbreviation": ("par L0-L28 END R0-R28 R29.", "fig fig", "par x 10 time"),
     },
     "gutter-ticks-on-it-caption": {
         "stop on comma abbreviation split": (
@@ -219,7 +223,7 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     "gutter-labels-row-far-under": {
-        "stop abbreviation": (
+        "stop": (
             "par L0-L28 END",
             "fig fig",
             "par lab0 lab2 lab4",
@@ -227,7 +231,7 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
             "par under it",
             "par R0-R28 R29.",
         ),
-        "on comma split": (
+        "on comma abbreviation split": (
             "par L0-L28 END R0-R28 R29.",
             "fig fig",
             "par lab0 lab2 lab4",
@@ -244,7 +248,7 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     "gutter-spots-caption": {
-        "stop abbreviation": (
+        "stop": (
             "par L0-L28 END",
             "fig fig",
             "par lab0",
@@ -253,7 +257,7 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
             "par Figure 1: a thing",
             "par R0-R28 R29.",
         ),
-        "on comma split": (
+        "on comma abbreviation split": (
             "par L0-L28 END R0-R28 R29.",
             "fig fig",
             "par lab0",
@@ -316,14 +320,19 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     "ticks-14-244": {
-        "stop abbreviation": (
+        "stop": (
             "par L0-L28 END",
             "fig fig",
             "par x 10 time",
             "par R0-R4 R5.",
             "par R6-R28 R29.",
         ),
-        "on comma": ("par L0-L28 END R0-R4 R5.", "fig fig", "par x 10 time", "par R6-R28 R29."),
+        "on comma abbreviation": (
+            "par L0-L28 END R0-R4 R5.",
+            "fig fig",
+            "par x 10 time",
+            "par R6-R28 R29.",
+        ),
         "split": ("par L0-L28 END x 10 time", "fig fig", "par R0-R4 R5.", "par R6-R28 R29."),
     },
     "ticks-14-240-name-caption": {
@@ -337,14 +346,14 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     "column-top-chart-drawn": {
-        "stop abbreviation": (
+        "stop": (
             "par L0-L28 END",
             "fig axis-x axis-y bar0-bar3",
             "par lab0 lab2",
             "par lab1 lab3",
             "par R0-R19",
         ),
-        "on comma split": (
+        "on comma abbreviation split": (
             "par L0-L28 END R0-R19",
             "fig axis-x axis-y bar0-bar3",
             "par lab0 lab2",
@@ -352,24 +361,29 @@ PINNED: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     "column-top-chart-picture": {
-        "stop abbreviation": (
+        "stop": (
             "par L0-L28 END",
             "fig chart",
             "par lab0 lab2",
             "par lab1 lab3",
             "par R0-R19",
         ),
-        "on comma split": ("par L0-L28 END R0-R19", "fig chart", "par lab0 lab2", "par lab1 lab3"),
+        "on comma abbreviation split": (
+            "par L0-L28 END R0-R19",
+            "fig chart",
+            "par lab0 lab2",
+            "par lab1 lab3",
+        ),
     },
     "column-top-spots-drawn": {
-        "stop abbreviation": (
+        "stop": (
             "par L0-L28 END",
             "fig axis-x axis-y bar0-bar3",
             "par lab0",
             "par lab1",
             "par R0-R19",
         ),
-        "on comma split": (
+        "on comma abbreviation split": (
             "par L0-L28 END R0-R19",
             "fig axis-x axis-y bar0-bar3",
             "par lab0",
@@ -482,6 +496,22 @@ def pinned(page: str, end: str) -> tuple[str, ...]:
 def test_the_builder_emits_the_pinned_blocks(page: str, end: str) -> None:
     found = PAGES[page](ENDS[end])
     assert summary(found, emitted(found), ENDS[end]) == pinned(page, end)
+
+
+@pytest.mark.parametrize(
+    "page", ["gutter-spots-caption", "gutter-short-caption-under", "gutter-labels-row-far-under"]
+)
+def test_a_paragraph_ending_in_an_abbreviation_runs_on_past_the_figure_as_one_ending_in_a_word(
+    page: str,
+) -> None:
+    """#2060: the left column's last line fills it and ends in "z. B.", which ends no
+    sentence (`sentence_end`), so the paragraph runs on into the right column across the
+    figure, as on the page with no figure and as when the line ends in a word."""
+    found = PAGES[page](ENDS["abbreviation"])
+    word = PAGES[page](ENDS["on"])
+    assert summary(found, emitted(found), ENDS["abbreviation"]) == summary(
+        word, emitted(word), ENDS["on"]
+    )
 
 
 @pytest.mark.parametrize("end", list(ENDS))
