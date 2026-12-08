@@ -7942,3 +7942,47 @@ expected = [
     "Also A daraus folgt B.",
     "Und warm ⇒ ¬.",
 ]
+
+[[case]]
+id = "de-links-citations-no-two-join-words-noch-or-ampersand-around-a-removal"
+audit = 0
+issue = 1286
+goal = "'&' und 'noch' vor und nach einem entfernten Link werden einmal gelesen, wie 'und' und 'oder'; 'noch' ebenso um eine entfernte Quellenangabe, wie 'nor' im Englischen; eine Quellenangabe zwischen zwei angeklebten '&' lässt ein '&' mit je einem Leerzeichen (#628, #1248, #1286)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Dann es & https://x.org & mehr." },
+    { kind = "paragraph", text = "Weder die Schule noch https://partner.example.org noch der Förderverein zahlt." },
+    { kind = "paragraph", text = "Weder die Schule noch (Müller, 2019) noch der Förderverein zahlt." },
+    { kind = "paragraph", text = "Dann es &(Müller, 2019)& mehr." },
+]
+expected = [
+    "Dann es & mehr.",
+    "Weder die Schule noch der Förderverein zahlt.",
+    "Weder die Schule noch der Förderverein zahlt.",
+    "Dann es & mehr.",
+]
+
+[[case]]
+id = "de-utterances-a-glued-label-ends-its-sentence-as-the-bare-label"
+audit = 0
+issue = 1313
+goal = "Ein Bezeichnungswort mit angeklebter Klammer, Anführung, Strich oder Schrägstrich ('(Abbildung 1.') beendet den Satz nach seiner Zahl wie das blanke ('Abbildung 1.'); die Wörter bleiben, nur die Pause rückt (#615, #1313)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Siehe Abbildung 1. PrivacyScore ist gut." },
+    { kind = "paragraph", text = "Siehe (Abbildung 1. PrivacyScore ist gut)." },
+    { kind = "paragraph", text = "Siehe „Abbildung 1. PrivacyScore“ ist gut." },
+]
+expected = [
+    "Siehe Abbildung 1. PrivacyScore ist gut.",
+    "Siehe (Abbildung 1. PrivacyScore ist gut).",
+    "Siehe „Abbildung 1. PrivacyScore“ ist gut.",
+]
+utterances = [
+    "Siehe Abbildung 1.",
+    "PrivacyScore ist gut.",
+    "Siehe (Abbildung 1.",
+    "PrivacyScore ist gut).",
+    "Siehe „Abbildung 1.",
+    "PrivacyScore“ ist gut.",
+]

@@ -9503,3 +9503,63 @@ expected = [
     "So A implies B here.",
     "And warm ⇒ ¬.",
 ]
+
+[[case]]
+id = "links-no-two-join-words-nor-or-ampersand-around-a-link"
+audit = 0
+issue = 1286
+goal = "'nor' and '&' before and after a removed link are read once, as 'and' and 'or' are and as the citations step reads them around a citation (#628, #1248); a citation removed between two '&' glued to it leaves one '&' with a space on each side (#1286)."
+blocks = [
+    { kind = "paragraph", text = "Then it nor https://x.org nor more." },
+    { kind = "paragraph", text = "Then it & https://x.org & more." },
+    { kind = "paragraph", text = "Neither the school nor https://partner.example.org nor the funder pays." },
+    { kind = "paragraph", text = "Then it &(Lee, 2019)& more." },
+    { kind = "paragraph", text = "Then it & (Lee, 2019)& more." },
+]
+expected = [
+    "Then it nor more.",
+    "Then it & more.",
+    "Neither the school nor the funder pays.",
+    "Then it & more.",
+    "Then it & more.",
+]
+
+[[case]]
+id = "units-a-word-split-at-a-line-end-after-a-count-is-no-unit"
+audit = 0
+issue = 1287
+goal = "A word split by a line-end hyphen right after a count is joined before the units step judges its first part: 'mi-' and 'ce' read 'mice', not 'milesce'; 'min-' and 'utes' read 'minutes'. '1234 feet', split or not, is a count, as '1234 ft' and '1234 miles' are: '1,234 feet' (D-577, #1287)."
+blocks = [
+    { kind = "paragraph", text = "It holds 1234 mi-\nce here." },
+    { kind = "paragraph", text = "It holds 12 mi-\nce here." },
+    { kind = "paragraph", text = "It took 5 min-\nutes here." },
+    { kind = "paragraph", text = "We ran 5 mi-\nles today." },
+    { kind = "paragraph", text = "It holds 1234 fe-\net here." },
+    { kind = "paragraph", text = "It holds 1234 feet here." },
+]
+expected = [
+    "It holds 1,234 mice here.",
+    "It holds 12 mice here.",
+    "It took 5 minutes here.",
+    "We ran 5 miles today.",
+    "It holds 1,234 feet here.",
+    "It holds 1,234 feet here.",
+]
+
+[[case]]
+id = "units-a-unit-after-a-count-before-a-kept-or-spaced-hyphen-is-read"
+audit = 0
+issue = 1287
+goal = "A unit after a count stays a unit where no word is split at a line end: '1234 mi' and '1234 ft' read '1,234 miles' and '1,234 feet', a hyphen with a space after it is no line-end hyphen ('mi- ce'), and a compound whose hyphen the line-end hyphen step keeps ('km-' and 'scale') reads its unit as before (D-577, #1287)."
+blocks = [
+    { kind = "paragraph", text = "It holds 1234 mi here." },
+    { kind = "paragraph", text = "It holds 1234 ft here." },
+    { kind = "paragraph", text = "It holds 1234 mi- ce here." },
+    { kind = "paragraph", text = "A 10 km-\nscale map." },
+]
+expected = [
+    "It holds 1,234 miles here.",
+    "It holds 1,234 feet here.",
+    "It holds 1,234 miles- ce here.",
+    "A 10 kilometre-scale map.",
+]

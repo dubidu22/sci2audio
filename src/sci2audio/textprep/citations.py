@@ -174,7 +174,7 @@ class CitationWords:
     page_words: tuple[str, str] = ("page", "pages")
     # a join word that reads twice when it stands before and after a removal (#628, #847):
     # every word that joins as "and" and "or" do, "&" and "nor" too, whichever side of the
-    # citation a removed link stands on (#1248)
+    # citation a removed link stands on (#1248); in German "noch" as "nor" (#1286)
     join_words: str = r"and|or|nor|&"
     # German writes every noun with a capital: a capital word before a year bracket names an
     # author only after one of these words (or at a sentence start), not after an article or
@@ -397,7 +397,7 @@ WORDS: dict[str, CitationWords] = {
         run_words=("sowie",),
         frames=(("sowohl", "als auch"),),
         percent_said="Prozent",
-        join_words=r"und|oder|sowie|bzw\.|bzw|&",
+        join_words=r"und|oder|sowie|bzw\.|bzw|noch|&",
         page_lead=r"S\.|Seiten?|pp?\.",
         page_words=("Seite", "Seiten"),
         edition_join=" beziehungsweise",
@@ -1194,9 +1194,10 @@ class _Rules:
         }
         self._run_items: dict[int, _RunItem] = {}  # this look only
         self._round_ends: set[int] = set()  # where the author-year ones end, this look only
-        # a join word before and after a removal, which would read side by side (#628)
+        # a join word before and after a removal, which would read side by side (#628); an
+        # "&" may be glued to the removal's end: "it &(Lee, 2019)& more" (#1286)
         either = words.join_words
-        self.join_after = re.compile(rf"\s+(?:{either})(?!\w)", re.IGNORECASE)
+        self.join_after = re.compile(rf"(?:\s+(?:{either})|&)(?!\w)", re.IGNORECASE)
         self.join_before = re.compile(rf"\s+({either})\s*\Z", re.IGNORECASE)
         self._paired: set[int] = set()  # the later brackets of lists, this look only
         self._link_ends: dict[int, int] = {}  # where each link removal ends, this look only
@@ -1535,11 +1536,14 @@ class _Rules:
         2019) and more" reads "Then it and more", not "Then it and and more"; so does "Then it
         and https://x.org (Lee, 2019) and more", the join word then an edit of its own before
         the link's removal (#628), and "Then it and (Lee, 2019) https://x.org and more", the
-        join word after the link (#847). Not where the join word starts the sentence."""
+        join word after the link (#847). Not where the join word starts the sentence. Where
+        the second is an "&" glued to the removal, the white space before the first stays, so
+        "it &(Lee, 2019)& more" reads "it & more", not "it& more" (#1286)."""
         result: list[_Found] = []
         kept_end = 0
         for start, end, kind, replacement, reason in found:
             after = self._past_links(end)
+            glued = text[after : after + 1] == "&"
             if kind is EditKind.REMOVE and self.join_after.match(text, after):
                 before = self._before_links(start, kept_end)
                 window = max(kept_end, before - _LOOK_BACK)
@@ -1551,10 +1555,11 @@ class _Rules:
                 ):
                     said, _, feature = reason.rpartition(" (")
                     reason = f'{said}; "{left.group(1)}" before it goes too ({feature}'
+                    cut = left.start(1) if glued else left.start()
                     if before == start:
-                        start = left.start()
+                        start = cut
                     else:
-                        result.append((left.start(), before, kind, replacement, reason))
+                        result.append((cut, before, kind, replacement, reason))
             result.append((start, end, kind, replacement, reason))
             kept_end = end
         return result
