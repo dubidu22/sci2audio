@@ -1598,6 +1598,14 @@ _YEAR_LIKE = re.compile(r"1[1-9]\d\d|20\d\d")  # 1100 to 2099
 _AFTER_HUNDRED = re.compile(r"(?<![\d.,])1[1-9] hundert \Z")
 
 
+def _start_of_white_space(text: str, at: int) -> int:
+    """Where the run of white space that ends at `at` starts (`at` if there is none). It walks
+    only that run, so the look-back stays linear on a long block."""
+    while at > 0 and text[at - 1].isspace():
+        at -= 1
+    return at
+
+
 def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     found = []
     after = after or _AfterNumber(text)
@@ -1633,9 +1641,9 @@ def _ordinals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             at = len(seen)
         if _AFTER_KOMMA.search(text, max(0, match.start() - WINDOW), match.start()):
             continue  # "0 Komma 0 5. Jahr": the decimal ".05" read, not an ordinal
-        if "." not in match["n"] and _DATE_BEFORE.search(
-            text, max(0, match.start() - 16), match.start()
-        ):
+        # a run of white space reads as one space, as a second run sees it (#1319)
+        gap = _start_of_white_space(text, match.start())
+        if "." not in match["n"] and _DATE_BEFORE.search(text, max(0, gap - 16), gap):
             # "am 3.4. 3. Mai": the date before is left as printed, and so is this; "am 3.4.
             # 1.234. Mal" is read, and the date with it, as a second run reads both (#1890)
             continue
@@ -2268,7 +2276,9 @@ def _ordinal_on_a_second_run(plain: str, start: int, end: int, digits: str) -> b
     read = _read_before(plain, start)
     if read is not None and read[0] >= low:
         printed = plain[read[0] : start]
-        gap = printed[len(printed.rstrip()) :]
+        # the reading's words stand apart from the numeral even where none was printed:
+        # "Kap.I. Teil" is "Kapitel I. Teil" on a second run, never "KapitelI. Teil" (#1338)
+        gap = printed[len(printed.rstrip()) :] or " "
         before = plain[low : read[0]] + read[1] + gap
     around = before + digits + plain[end : end + 2 * WINDOW]
     at, stop = len(before), len(before) + len(digits) + 1  # the full stop with it
