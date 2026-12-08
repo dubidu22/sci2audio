@@ -953,7 +953,7 @@ def test_inno_setup_is_the_7_x_release_its_pin_names_and_has_its_licence_row() -
         f"https://github.com/jrsoftware/issrc/releases/download/{tag}/innosetup-{version}-x64.exe"
     )
     third = (ROOT / "THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8")
-    row = next(line for line in third.splitlines() if "jrsoftware.org" in line)
+    row = next(line for line in third.splitlines() if line.startswith("| [Inno Setup]("))
     assert f"[Inno Setup](https://jrsoftware.org/isinfo.php) {version} " in row
     script = (PACKAGING / "windows" / "sci2audio.iss").read_text(encoding="utf-8")
     assert "LZMAUseSeparateProcess" not in script
