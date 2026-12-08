@@ -77,10 +77,12 @@ _FOLLOWS_ANY_CAPITAL = {
     "law": _LAW,
 }
 # ... maybe after a closing quote: "Er schrieb „usw.“ Dann" ends a sentence at the quote, as
-# the cutter ends it there (#315), so the full stop stays (#342); double and single quotes
+# the cutter ends it there (#315), so the full stop stays (#342); double and single quotes.
+# The low single quote opens the next sentence as „ does, there too (#1314)
 _CLOSING_QUOTES = ("\u201c", "\u00bb", "\u00ab", "\u203a", "\u2039", "\u2018")
 _NEXT_SENTENCE_ANY_CAPITAL = re.compile(
-    rf"[\u201c\u00bb\u00ab\u203a\u2039\u2018]?\s+[\"'(\[\u201c\u2018\u201e\u00bb\u203a]?[{_UPPER}]"
+    rf"[\u201c\u00bb\u00ab\u203a\u2039\u2018]?\s+"
+    rf"[\"'(\[\u201c\u2018\u201e\u201a\u00bb\u203a]?[{_UPPER}]"
 )
 # the word right before an abbreviation: "before_year" is read only after a name
 _NAME_BEFORE = re.compile(r"([^\W\d_])[^\W\d_]*[.,]?\s+\Z")

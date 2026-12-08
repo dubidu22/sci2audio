@@ -805,6 +805,37 @@ def test_german_sentences_end_where_german_ends_them(text: str, sentences: list[
     assert cut_read(text) == sentences
 
 
+def _single(text: str) -> str:
+    """`text` with its low double quotes made low single quotes (U+201A ... U+2018)."""
+    return text.replace("\u201e", "\u201a").replace("\u201c", "\u2018")
+
+
+@pytest.mark.parametrize(
+    "double",
+    [
+        # #1314: the low single quote opens the next sentence as „ does ...
+        "Das war gut. „Neu“ ist es.",
+        "Es dauerte 2 Std. „Danach“ kam er.",
+        "Es waren 3. „Die Studie“ lief.",
+        # ... and, glued before a word, is no part of it: the same label after a number
+        # ends the sentence (#615), and an abbreviation inside it ends none
+        "Es gilt „Absatz 2. Absatz 3“ hier.",
+        "„z.B. Das gilt.“",
+        "Er sagte „z. B. Das gilt.“",
+        # ... while a lower-case word after it opens no sentence, as after „
+        "Es waren 3. „neue“ Studien.",
+    ],
+)
+def test_the_low_single_quote_cuts_as_the_low_double_quote_does(double: str) -> None:
+    single = _single(double)
+    assert single != double
+    assert cut(single, language="de") == [_single(s) for s in cut(double, language="de")]
+    sentences = [_single(s) for s in cut_read(double)]
+    assert cut_read(single) == sentences
+    # the same on a second run over the script (D-577)
+    assert cut_read(" ".join(sentences)) == sentences
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -816,6 +847,8 @@ def test_german_sentences_end_where_german_ends_them(text: str, sentences: list[
         "He wrote \u203astop.\u2039 Then he left.",
         "He wrote \u2039stop.\u203a Then he left.",
         "He wrote stop. \u203aThen\u2039 he left.",
+        # ... nor the low single quote, which opens a German sentence only (#1314)
+        "He said yes. \u201aThen\u2018 he left.",
     ],
 )
 def test_english_ends_no_sentence_at_a_german_closing_quote(text: str) -> None:
