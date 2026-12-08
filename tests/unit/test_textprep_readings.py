@@ -452,7 +452,7 @@ def test_the_citation_rules_hear_the_abbreviations_with_the_citations_still_ther
     assert [(r.start, r.end, r.words) for r in before] == [(27, 30, "zirka")]
     asked = readings.questions()
     assert "citation guess" in asked["abbreviations"]
-    assert asked[readings.BEFORE_CITATIONS] == ()
+    assert asked[readings.BEFORE_CITATIONS] == ("links",)
     assert readings.BEFORE_CITATIONS in asked["citation guess"]
     assert "abbreviations" not in (*asked["citation guess"], *asked["statistics"])
 
@@ -598,6 +598,31 @@ def test_no_step_readings_ask_in_a_loop() -> None:
 
     for step in asks:
         walk(step, ())
+
+
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [
+        ("d.h.https://a.org/x\u00b4z.B. = 3 und S.https://a.org/x 12.", "de"),
+        ("Jh.\u21d21 und ca.= 3 (M\u00fcller, 2019)", "de"),
+        ("i.e.https://a.org/x e.g. = 3 and cf.= 3 (Smith, 2019)", "en"),
+    ],
+)
+def test_every_finder_names_what_it_asks(text: str, language: str) -> None:
+    # a question its entry does not name is refused only once the text leads the finder to
+    # it (an abbreviation glued before a link or "=", #2122): each finder is asked first and
+    # under each question that names it, so the gap fails here, not in the nightly property
+    asked = readings.questions()
+    for name in readings._finders():
+        askers = [asker for asker, names in asked.items() if name in names]
+        for chain in ([], *([asker] for asker in askers)):
+            readings._read.cache_clear()
+            readings._asking().extend(chain)
+            try:
+                readings_of(name, text, language)
+            finally:
+                del readings._asking()[: len(chain)]
+    readings._read.cache_clear()
 
 
 @pytest.mark.parametrize(
