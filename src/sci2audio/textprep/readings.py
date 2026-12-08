@@ -31,8 +31,7 @@ kinds it takes whatever the switches say (docs/decisions/2026-12-02-1516.md). Re
 text without spans and putting results back on it happens here only: also for the citation
 guess, whose text this module reads before the citations module's rules see it, and for
 rules that read a text no view hands them (`through_clean_up`). Step modules reach other
-steps' unread spans through this one only, the abbreviations step's links question aside
-(#1112).
+steps' unread spans through this one only (#1116).
 
 A step that proposes another step's reading (#1297): a built-in step may propose another
 built-in step's reading, its words for a span, as an edit of its own only when all of these
@@ -385,6 +384,10 @@ def _finders() -> dict[str, Finder]:
         # with every citation still in the text: where citations go is decided with these,
         # and the step's own readings ask where citations go (#405)
         BEFORE_CITATIONS: Finder(abbreviations.find_readings_before_citations),
+        # with every link and citation still in the text: the links step asks whether an
+        # abbreviation before a link reads its full stop, and the step's own readings ask
+        # where links go (#1116)
+        BEFORE_LINKS: Finder(abbreviations.find_readings_before_links),
         # a finder sees one block's text: it answers for the terms that text itself defines,
         # where the step knows the whole document's (#346)
         "acronyms": Finder(acronyms.find_readings),
@@ -399,6 +402,9 @@ def _finders() -> dict[str, Finder]:
 # the abbreviations step's readings with every citation still in the text: a question of its
 # own, which the citations step's rules ask (#405)
 BEFORE_CITATIONS = "abbreviations before citations"
+# ... and with every link still in the text too: a question of its own, which the links
+# step's rules ask (#1116)
+BEFORE_LINKS = "abbreviations before links"
 
 _local = threading.local()  # each job's thread asks along its own chain
 
@@ -536,8 +542,8 @@ _KINDS: dict[str, Kind] = {
     # accents ask: a step those readings ask reads through it
     Unread.CLEAN_UP: Kind("unicode-clean-up", Category.CHARACTERS, Placement.ABSORBED),
     # whether an abbreviation before a link reads its full stop is asked of the abbreviations
-    # step's rules in a window, outside the readings, which ask this (#1112)
-    Unread.LINKS: Kind("links", Category.LINKS, Placement.CUT),
+    # step's readings with every link still in the text, as its own readings ask this (#1116)
+    Unread.LINKS: Kind("links", Category.LINKS, Placement.CUT, asks=(BEFORE_LINKS,)),
     # judged without the units step's readings, which ask it (#1329, #1510): the citations
     # step's own finder asks them, so the guess may differ from what that step removes
     Unread.CITATION_GUESS: Kind(
