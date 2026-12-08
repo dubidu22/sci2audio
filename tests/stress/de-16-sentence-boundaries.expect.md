@@ -22,8 +22,8 @@ Each script line is one sentence: a full stop, question mark or exclamation mark
 | `lag bei 4,2 Minuten. Das Maximum` | "4 Komma 2 Minuten.", then a new sentence | handled: numbers |
 | `sagte: „Das Buch war viel zu lang.“ Ein Junge` | the sentence ends after the closing „…“ quote | handled: utterances |
 | `seien „genau richtig“. Eine Lehrerin` | the sentence ends after the full stop outside the quote | handled: utterances |
-| `„Wer liest heute vor?“ ‚Ich!‘, rief` | a cut after "vor?“" before the low single quote; today one sentence, the ‚ is no opening mark | open: #1314 |
-| `zögerte lange. ‚Muss ich wirklich laut lesen?‘, fragte` | a cut after "lange." before "‚Muss"; today one sentence | open: #1314 |
+| `„Wer liest heute vor?“ ‚Ich!‘, rief` | a cut after "vor?“" before the low single quote, which opens a sentence as „ does | handled: utterances (#1314) |
+| `zögerte lange. ‚Muss ich wirklich laut lesen?‘, fragte` | a cut after "lange." before "‚Muss" | handled: utterances (#1314) |
 | `Warum lasen manche Kinder langsamer als erwartet? Die Antwort` | a cut after "?" | handled: utterances |
 | `nicht einfach! Ein Teil` | a cut after "!" | handled: utterances |
 | `denn am Vormittag lasen die meisten Kinder` | one sentence of over 400 characters, cut once for the voice at a comma before "weil" (a clause opener), heard as a short pause | handled: utterances |

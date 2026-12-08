@@ -942,6 +942,47 @@ def test_the_appimage_folder_holds_apprun_the_desktop_file_and_the_icon(tmp_path
     assert 'exec "$here/sci2audio/sci2audio" "$@"' in run  # arguments: the command line
 
 
+def test_inno_setup_is_the_7_x_release_its_pin_names_and_has_its_licence_row() -> None:
+    """Inno Setup 7's 64-bit edition (#1094): the one its publisher recommends, and the one
+    whose compiler drops LZMAUseSeparateProcess, so the script no longer sets it."""
+    tools = pins(PACKAGING / "tools.env")
+    version = tools["INNO_SETUP_VERSION"]
+    assert int(version.split(".")[0]) >= 7
+    tag = "is-" + version.replace(".", "_")
+    assert tools["INNO_SETUP_URL"] == (
+        f"https://github.com/jrsoftware/issrc/releases/download/{tag}/innosetup-{version}-x64.exe"
+    )
+    third = (ROOT / "THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8")
+    row = next(line for line in third.splitlines() if line.startswith("| [Inno Setup]("))
+    assert f"[Inno Setup](https://jrsoftware.org/isinfo.php) {version} " in row
+    script = (PACKAGING / "windows" / "sci2audio.iss").read_text(encoding="utf-8")
+    assert "LZMAUseSeparateProcess" not in script
+
+
+def test_a_warning_of_inno_setups_compiler_stops_the_windows_build(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """ISCC writes each warning to standard error as "Warning: ..." and still makes setup.exe;
+    the build refuses it, so a directive a new Inno Setup no longer reads is seen (#1094)."""
+    said: list[str] = []
+
+    def compiled(*args: str | Path) -> str:
+        said.append(str(args[0]))
+        return said_back
+
+    monkeypatch.setattr(build, "run_stderr", compiled)
+    out = tmp_path / "sci2audio-1.4.0-windows-setup.exe"
+    said_back = "Preprocessing\n"
+    build.windows_setup(tmp_path / "dist", out, "1.4.0", Path("ISCC.exe"))
+    assert said == ["ISCC.exe"]
+    said_back = (
+        'Warning: The [Setup] section directive "LZMAUseSeparateProcess" is obsolete and '
+        "ignored in this version of Inno Setup.\n"
+    )
+    with pytest.raises(SystemExit, match="LZMAUseSeparateProcess"):
+        build.windows_setup(tmp_path / "dist", out, "1.4.0", Path("ISCC.exe"))
+
+
 def test_nfpm_is_the_release_its_pin_names_and_has_its_licence_row() -> None:
     tools = pins(PACKAGING / "tools.env")
     version = tools["NFPM_VERSION"]

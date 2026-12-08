@@ -241,13 +241,18 @@ def parse_acronyms(where: str, text: str) -> AcronymList:
 # white space, maybe an opening quote or bracket, then a word that is not the first part of
 # a compound ("Der 2. In-vitro-Versuch" is no "In", #267)
 _NEXT_WORD = re.compile(r"\s+[\"'(\[\u201c\u2018\u201e\u00bb]?([^\W\d_]+)\b(?![-\u2010\u2011])")
+# German: the low single quote too, which opens a German sentence as „ does (#1314)
+_NEXT_WORD_DE = re.compile(
+    r"\s+[\"'(\[\u201c\u2018\u201e\u201a\u00bb]?([^\W\d_]+)\b(?![-\u2010\u2011])"
+)
 
 
 def opens_sentence(text: str, position: int, language: str) -> bool:
     """True if a word of the language's sentence-opener list follows `position` after white
     space (and maybe an opening quote or bracket): "2 Std. Danach", "3. „Die"."""
     openers = sentence_openers(language)
-    found = _NEXT_WORD.match(text, position) if openers else None
+    german = language.split("-", 1)[0].lower() == "de"
+    found = (_NEXT_WORD_DE if german else _NEXT_WORD).match(text, position) if openers else None
     return found is not None and found.group(1) in openers
 
 

@@ -197,9 +197,12 @@ def _start(
     except OSError as error:
         raise NotStarted(str(error)) from error
     try:
+        # the parent's level, taken now: the child's root logger would otherwise stay at
+        # Python's default WARNING and drop what this process's entry point asked for (#1293)
+        level = logging.getLogger().getEffectiveLevel()
         child = _Reader(
             target=_child,
-            args=(send, target, args, memory, step),
+            args=(send, target, args, memory, step, level),
             daemon=True,
             name="sci2audio-reader",
         )
@@ -362,6 +365,7 @@ def _child(
     args: tuple[Any, ...],
     memory: int,
     step_seconds: float,
+    level: int,
 ) -> None:
     global _report, _step_started
     answers = _Answers(send)
@@ -372,8 +376,11 @@ def _child(
     # start-up chose what of it the person sees (#143, #1258); printed here, a library's
     # line (pypdfium2 on a looped outline) would pass that choice by. Its only handler:
     # a frozen build runs the program's start-up again in each child, which would print
-    # each line here too.
-    logging.getLogger().handlers[:] = [_ToParent(answers.send)]
+    # each line here too. Its level is the parent's root level, so a record the parent's
+    # start-up asked for is not dropped here first (#1293).
+    root = logging.getLogger()
+    root.handlers[:] = [_ToParent(answers.send)]
+    root.setLevel(level)
     answers.send(("step", "opening"))  # started: the parent's clock for the first step begins
     _hard_limit(2 * memory)
     _step_started = time.monotonic()
