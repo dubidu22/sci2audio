@@ -9565,6 +9565,28 @@ expected = [
 ]
 
 [[case]]
+id = "a-citation-after-a-pieced-left-arrow-goes-as-after-one-glyph"
+audit = 0
+issue = 1408
+goal = "The '=' of a long left double arrow printed in pieces ('⇐=') is a piece of the arrow, no equals sign: the citation after it goes as after the one glyph '⇐' a second run sees, so a lone arrow before a citation reads '⇐' and a citation between operands is not read, on both runs (D-577, #1408)."
+blocks = [
+    { kind = "paragraph", text = "⇐=[1]" },
+    { kind = "paragraph", text = "⇐= [1]" },
+    { kind = "paragraph", text = "⇐ [1]" },
+    { kind = "paragraph", text = "So A ⇐= [1]." },
+    { kind = "paragraph", text = "A ⇐= B [1]." },
+    { kind = "paragraph", text = "A ⇐= [5] B." },
+]
+expected = [
+    "⇐",
+    "⇐",
+    "⇐",
+    "So A ⇐.",
+    "A is implied by B.",
+    "A is implied by B.",
+]
+
+[[case]]
 id = "units-an-x-with-a-bracket-glued-after-it-is-an-indexed-name"
 audit = 0
 issue = 1360

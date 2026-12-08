@@ -90,7 +90,9 @@ ARROW_JOINS = frozenset("<>=-\u2212!:~|\u21d0")
 # "2x" is a factor, as everywhere else (#1429)
 CITATION_NUMBER = r"[1-9]\d{0,3}(?:[a-wyz](?![\w-]))?"
 CITATION_ITEM = rf"{CITATION_NUMBER}(?:\s*[-\u2013\u2014]\s*{CITATION_NUMBER})?"
-_PIECED_LEFT_DOUBLE_END = re.compile("⇐=+\\Z")
+# the equals signs of a pieced left double arrow right before `\Z`: the numbers step reads
+# "⇐=" as "⇐", so they are no sign of their own on a second run (#984, #1408)
+PIECED_LEFT_DOUBLE_END = re.compile("⇐=+\\Z")
 
 
 def in_ascii_run(text: str, start: int, arrow: str) -> bool:
@@ -110,7 +112,7 @@ def in_ascii_run(text: str, start: int, arrow: str) -> bool:
         return text[start - 1] in "<>=⇐"
     if text[start - 1] not in "<>=":
         return False
-    return not _PIECED_LEFT_DOUBLE_END.search(text, max(0, start - 64), start)
+    return not PIECED_LEFT_DOUBLE_END.search(text, max(0, start - 64), start)
 
 
 # the one arrow for each first and last glyph of a run
