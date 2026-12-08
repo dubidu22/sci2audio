@@ -39,7 +39,6 @@ OutputDir={#OutputDir}
 OutputBaseFilename={#OutputName}
 Compression=lzma2/normal
 SolidCompression=yes
-LZMAUseSeparateProcess=yes
 LZMANumBlockThreads=4
 WizardStyle=modern
 CloseApplications=yes
