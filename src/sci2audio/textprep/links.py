@@ -14,9 +14,11 @@ goes with the run:
 4. a preposition or verb right before it goes with it ("released at https://...");
 5. otherwise only the run goes.
 
-The white space before the removed text goes too (after it, at the start of a block). A
-block that holds nothing but links, or a footnote that holds nothing but its mark and links,
-loses its whole text in one edit, so no lone "Footnote 5." is read (#64's intro is set aside).
+The white space before the removed text goes too (after it, at the start of a block), but
+not the line break right after a soft hyphen, which the Unicode step drops with the hyphen
+on both runs (#2050). A block that holds nothing but links, or a footnote that holds nothing
+but its mark and links, loses its whole text in one edit, so no lone "Footnote 5." is read
+(#64's intro is set aside).
 Marks that hold only the run go with it; where they also hold the sentence's punctuation
 ('"https://a.org/code." Then'), the closing mark goes in a second edit, so the punctuation
 stays as after a bare link (#1245).
@@ -37,6 +39,7 @@ from functools import cache
 from typing import NamedTuple
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
+from sci2audio.textprep.characters import clear_of_soft_line_end
 from sci2audio.textprep.readings import BEFORE_LINKS, ending_at, readings_of, second_run
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import ABBREVIATIONS
@@ -575,7 +578,11 @@ def link_edits(
             )
         claimed = closer[1] if closer else end
         sentence_at = end if at_start else -1
-    return _tidied(text, edits)
+    return [
+        replace(edit, span=Span(index, clear_of_soft_line_end(text, *spot), spot[1]))
+        for edit in _tidied(text, edits)
+        for spot in [(edit.span.start, edit.span.end)]
+    ]
 
 
 def _past_closing_mark(text: str, run: list[_Link], end: int) -> int:

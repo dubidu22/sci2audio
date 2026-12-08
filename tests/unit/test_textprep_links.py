@@ -14,7 +14,7 @@ from hypothesis import strategies as st
 from linear_time import assert_linear
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.testing import check_text_step, make_document
+from sci2audio.testing import check_text_step, make_document, rebuilt_from_script
 from sci2audio.testing.regression import render
 from sci2audio.textprep import (
     BUILT_IN_STEPS,
@@ -25,6 +25,7 @@ from sci2audio.textprep import (
     StepContext,
     TextStep,
     run_steps,
+    spoken_text,
 )
 from sci2audio.textprep.links import find_links
 
@@ -589,3 +590,35 @@ def test_the_closing_mark_goes_with_a_sentence_that_goes_whole(
 def test_a_long_block_of_join_words_around_links_takes_linear_time() -> None:  # #628
     found = assert_linear(edits, lambda n: "Then it and https://x.org and more. " * n, 3000)
     assert len(found) == 3000
+
+
+def _both_runs(text: str, language: str) -> tuple[str, str]:
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    context = StepContext(language)
+    first = run_steps(document, context, strict=True)
+    assert not first.problems
+    second = run_steps(rebuilt_from_script(document, first.script()), context, strict=True)
+    return spoken_text(first.script()), spoken_text(second.script())
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # the soft hyphen split the line right before the link: it goes too (#2050)
+        ("A­\nhttps://x.org more", "A more"),
+        ("A­\nhttps://x.org", "A"),
+        ("A­\nhttps://x.org.", "A."),
+        ("A­\nwww.x.org more", "A more"),
+        ("Mod­\nhttps://x.org/a ell more", "Mod ell more"),
+        # with no line break, and before a removed citation (#1407), as before
+        ("A­ https://x.org more", "A more"),
+        ("A­\n[1] more", "A more"),
+    ],
+)
+def test_a_soft_hyphen_at_a_line_end_before_a_removed_link_reads_the_same_on_a_second_run(
+    printed: str, said: str, language: str
+) -> None:
+    first, second = _both_runs(printed, language)
+    assert first == said
+    assert second == first

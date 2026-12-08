@@ -7716,3 +7716,20 @@ expected = [
     "Es gilt Quellen 1 oder 3 hier.",
     "Siehe Quellen 1, 2 oder 3.",
 ]
+
+[[case]]
+id = "de-links-after-a-soft-hyphen-at-a-line-end"
+audit = 0
+issue = 2050
+goal = "Ein weiches Trennzeichen am Zeilenende direkt vor einem Link, den der Schritt entfernt, geht mit seinem Zeilenumbruch schon im ersten Lauf, wie ein zweiter Lauf es ohne den Link tut: mitten im Block und an seinem Ende (D-577), wie vor einer entfernten Quelle (#1407). Ohne Zeilenumbruch gilt für das weiche Trennzeichen seine Regel."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Die Daten sind verfüg­\nhttps://x.org hier zu finden." },
+    { kind = "paragraph", text = "Die Daten stehen auf der Seite­\nhttps://x.org" },
+    { kind = "paragraph", text = "Die Daten sind verfüg­ https://x.org hier zu finden." },
+]
+expected = [
+    "Die Daten sind verfüg hier zu finden.",
+    "Die Daten stehen auf der Seite",
+    "Die Daten sind verfüg hier zu finden.",
+]

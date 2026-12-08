@@ -68,7 +68,7 @@ from dataclasses import dataclass, field
 from functools import cache
 
 from sci2audio.core import Document, Edit, EditKind, Span
-from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN
+from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN, clear_of_soft_line_end
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.links import (
     only_links_after,
@@ -4093,12 +4093,7 @@ def _clear_of_soft_line_ends(text: str, found: list[_Found]) -> list[_Found]:
     break would set that edit aside and leave the hyphen on the first run alone (#1407)."""
     return [
         (
-            start + 1
-            if kind is EditKind.REMOVE
-            and end > start + 1
-            and text[start : start + 1] == "\n"
-            and text[start - 1 : start] == SOFT_HYPHEN
-            else start,
+            clear_of_soft_line_end(text, start, end) if kind is EditKind.REMOVE else start,
             end,
             kind,
             replacement,
