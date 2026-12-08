@@ -27,7 +27,7 @@ The German voice reads whole numbers, counts and most years itself; the numbers 
 | `Hördauer bei −0,32. Rund` | "minus 0 Komma 3 2" | handled: numbers N-de-1, voice |
 | `Rund 5 % der Protokolle` | "5 Prozent" | handled: units |
 | `weitere 12,5 % wurden` | "12 Komma 5 Prozent" | handled: numbers N-de-1, units |
-| `(Max.452,5)` | "Maximal 452 Komma 5" on both runs; today "Maximal 452,5" (the voice says "vierhundertzweiundfünfzig, fünf"), then "452 Komma 5" on the second run | open: #1339 |
+| `(Max.452,5)` | "Maximal 452 Komma 5" on both runs, as the spaced "Max. 452,5" reads | handled: numbers N-de-1, abbreviations (#1339) |
 | `Angaben wie z. B. 3.5 aus` | one reading on both runs; today "zum Beispiel 3.5" (the voice says "drei fünf"), then "3 Punkt 5" on the second run | open: #1409 |
 | `von 0,0 bis 10,0, wobei 7,50 als` | "0 Komma 0 bis 10 Komma 0 ... 7 Komma 5 0", the trailing zero kept | handled: numbers N-de-1, N-de-4 |
 | `auf 5,5 Mio. Euro über` | "5 Komma 5 Millionen Euro" | handled: units |
