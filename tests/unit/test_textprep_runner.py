@@ -460,6 +460,7 @@ def _not_the_known_limit(case: tuple[str, str]) -> bool:
 @example(("(Marasovic\u00b4, 2019)Lee", "en"))  # #1329: a citation glued to the next word
 @example(("the 5 kg\u00b4s mass", "en"))  # #1329: an apostrophe after a unit
 @example(("die 5 m\u00b4s", "de"))  # #1329
+@example(("4\u00d7https://a.org/x\u00b8 = (", "en"))  # #1989: "=" judged past the link
 @settings(deadline=None)  # two full runs of every step per example
 def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str, str]):
     text, language = case
