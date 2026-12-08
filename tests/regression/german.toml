@@ -7819,3 +7819,22 @@ expected = [
     "2 Ergebnisse",
     "Es gilt.",
 ]
+
+[[case]]
+id = "de-links-citations-no-two-join-words-noch-or-ampersand-around-a-removal"
+audit = 0
+issue = 1286
+goal = "'&' und 'noch' vor und nach einem entfernten Link werden einmal gelesen, wie 'und' und 'oder'; 'noch' ebenso um eine entfernte Quellenangabe, wie 'nor' im Englischen; eine Quellenangabe zwischen zwei angeklebten '&' lässt ein '&' mit je einem Leerzeichen (#628, #1248, #1286)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Dann es & https://x.org & mehr." },
+    { kind = "paragraph", text = "Weder die Schule noch https://partner.example.org noch der Förderverein zahlt." },
+    { kind = "paragraph", text = "Weder die Schule noch (Müller, 2019) noch der Förderverein zahlt." },
+    { kind = "paragraph", text = "Dann es &(Müller, 2019)& mehr." },
+]
+expected = [
+    "Dann es & mehr.",
+    "Weder die Schule noch der Förderverein zahlt.",
+    "Weder die Schule noch der Förderverein zahlt.",
+    "Dann es & mehr.",
+]
