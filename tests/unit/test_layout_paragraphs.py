@@ -30,7 +30,7 @@ from sci2audio.core import (
 from sci2audio.layout import build_document
 from sci2audio.layout.geometry import Bars, union
 from sci2audio.layout.order import Element
-from sci2audio.layout.paragraphs import Held, _denominator, _over, rows_of
+from sci2audio.layout.paragraphs import Held, _denominator, _over, rows_of, split_cells
 from sci2audio.layout.paragraphs import paragraphs as make_paragraphs
 from sci2audio.layout.rows import Row
 from sci2audio.layout.settings import LayoutSettings
@@ -1846,3 +1846,65 @@ def test_a_heading_or_a_new_paragraph_after_the_page_break_does_not_join_it() ->
     indented = line("e0 starts a new paragraph", LEFT + 15, 100, COLUMN_END)
     doc, (first, running, opening, fractions, rest, right) = _across_a_page(indented)
     assert paragraphs(doc) == [first, running, "\n".join([opening, fractions, rest]), right]
+
+
+# Qiu p20's column (#2111)
+QIU_COLUMN = (108.0, 504.3)
+
+
+def _cells(*rows: list[TextLine]) -> list[list[str]]:
+    """The rows' pieces as `split_cells` groups them in one column, by their text."""
+    groups = [[Element(li.box, li) for li in row] for row in rows]
+    edges = {id(e): QIU_COLUMN for group in groups for e in group}
+    found = split_cells(groups, edges, LayoutSettings())
+    return [[e.line.text for e in group if e.line] for group in found]
+
+
+def test_the_white_before_a_display_s_equation_number_cuts_no_line_under_it() -> None:
+    """#2111 (Qiu p20): a display row ends in its equation number alone at the column's right
+    edge, after wide white; the body line under it has a 13 pt gap under that white. The
+    white before an equation number is no white between table cells: the line stays one."""
+    display = [
+        line("xjt-1 - xjt", 209.3, 630.4, 249.9, height=13.6),
+        line(",", 262.9, 633.1, 265.7),
+        line("(12)", 488.1, 633.3, 504.7),
+    ]
+    body = [
+        line("where (a) uses the definitions of", 107.6, 655.6, 328.8, height=15.5),
+        line(". (b) is due to Assumption 4.1. (c) utilizes", 341.6, 658.5, 504.0),
+    ]
+    below = [line("Lemma C.2.", 108.0, 672.8, 157.5)]
+    assert _cells(display, body, below) == [
+        ["xjt-1 - xjt", ",", "(12)"],
+        ["where (a) uses the definitions of", ". (b) is due to Assumption 4.1. (c) utilizes"],
+        ["Lemma C.2."],
+    ]
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        # a column of bracketed numbers at the right edge
+        [["alpha", "(12)"], ["beta", "(13)"], ["gamma", "(14)"]],
+        # estimates over their standard errors, a row of bracketed numbers alone
+        [["0.52", "0.61", "0.70"], ["(0.12)", "(0.13)", "(0.11)"]],
+        # a row of words before a bracketed number, under a row of about as wide a white
+        [["Loss", "0.52"], ["Standard error", "(0.12)"]],
+    ],
+)
+def test_a_table_whose_last_column_holds_bracketed_numbers_keeps_its_cells(
+    rows: list[list[str]],
+) -> None:
+    """#2111's guard: white before a bracketed number at the column's right edge is a table's
+    where that number stands in a column of numbers, where its row holds more bracketed
+    numbers, or where the white is no wider than about the gap it lines up with."""
+    printed = [
+        [
+            line(text, 108.0 + 140 * c, 300 + PITCH * r, 140.0 + 140 * c)
+            if c < len(row) - 1
+            else line(text, 474.0, 300 + PITCH * r, 504.3)
+            for c, text in enumerate(row)
+        ]
+        for r, row in enumerate(rows)
+    ]
+    assert _cells(*printed) == [[text] for row in rows for text in row]
