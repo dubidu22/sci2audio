@@ -16,7 +16,7 @@ A hyphen at a line end only splits a word unless the word is a compound; a hard 
 | `	New pads need` | "New pads need", a paragraph of its own (it starts with a tab) | handled: layout |
 | `a burn-\nin period of two days` | "a burn-in period of two days"; today "a burnin period" | open: #1336 |
 | `the self-\nhood of a pad` | "the selfhood of a pad"; today "self-hood" (a [[miss]] in line-end-hyphens-en.toml) | new |
-| `We\ncounted 1234 mi-\nce in the dust traps` | "We counted 1,234 mice in the dust traps"; today "1,234 milesce" | open: #1287 |
+| `We\ncounted 1234 mi-\nce in the dust traps` | "We counted 1,234 mice in the dust traps" (the split word is joined before "mi" could be read as a unit) | handled: line-end hyphens, units |
 | `rooms were sealed.\n   \nThe line above holds only spaces` | a paragraph break: the line holding only spaces ends the paragraph | handled: layout |
 | `starts\nwith a tab. Readers of the raw file` | "starts with a tab." then a new sentence "Readers of the raw file"; today no sentence break, as "tab." is taken for the abbreviation of "Table" | new |
 | `A co-\nauthor of the workshop survey` | "A co-author of the workshop survey" ("coauthor" sounds the same) | handled: line-end hyphens |

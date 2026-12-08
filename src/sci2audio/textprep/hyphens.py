@@ -236,6 +236,17 @@ class LineEndHyphenStep(TextStep):
             for edit in (decision.veto if veto and decision.veto else decision.edits)
         ]
 
+    def joined(self, document: Document, context: StepContext) -> dict[int, frozenset[int]]:
+        """Where this step joins a word split at a line end, per block: the positions of the
+        hyphens it takes away. A step that reads the first part of such a word on its own
+        asks here, as the decision is the document's (rule 3, the patterns' switch), which no
+        reading of one block's text knows (#1287)."""
+        found: dict[int, set[int]] = {}
+        for edit in self.find(document, context):
+            if document.blocks[edit.span.block].text[edit.span.start] in HYPHENS:
+                found.setdefault(edit.span.block, set()).add(edit.span.start)
+        return {block: frozenset(hyphens) for block, hyphens in found.items()}
+
     def _decide(
         self,
         text: str,
