@@ -555,6 +555,58 @@ def test_a_sign_after_a_year_after_a_measurement_reads_the_same_twice(text: str,
 
 
 @pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("Tabelle 2 Newton (1687) zeigt es.", "Tabelle 2 Newton zeigt es."),
+        ("Im Jahr 1687 Newton (1687).", "Im Jahr 16 hundert 87 Newton."),
+        ("Kapitel 2 Watt (2019)", "Kapitel 2 Watt"),
+        ("Tabelle 2 Hertz (1887) zeigt es.", "Tabelle 2 Hertz zeigt es."),
+        ("Tabelle 2 Pascal (1647) zeigt es.", "Tabelle 2 Pascal zeigt es."),
+        ("Tabelle 2 Kelvin (1848) zeigt es.", "Tabelle 2 Kelvin zeigt es."),
+        ("Tabelle 2 Ohm (1827) zeigt es.", "Tabelle 2 Ohm zeigt es."),
+        ("Abb. 2 Newton (1687) zeigt es.", "Abbildung 2 Newton zeigt es."),
+        ("Im Jahr 2019 Watt (2019) kam es.", "Im Jahr 2019 Watt kam es."),
+    ],
+)
+def test_a_german_unit_name_after_a_label_number_or_a_year_is_an_author(printed: str, said: str):
+    # a label's number or a year counts nothing, so the unit word after it is a name before
+    # its citation, as in English and as any other name there (#1362)
+    first, second = _two_runs(printed, "de")
+    assert first == second
+    assert first == [said]
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("Fig. 2 degrees Celsius (1742) shows it.", "Figure 2 degrees Celsius shows it."),
+        ("It is 5 degrees Celsius (2019) here.", "It is 5 degrees Celsius (2019) here."),
+    ],
+)
+def test_an_english_unit_name_after_a_label_number_is_an_author(printed: str, said: str):
+    # the label words are the units step's, in either language (#1362)
+    first, second = _two_runs(printed, "en")
+    assert first == second
+    assert first == [said]
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("Es sind 5 Newton (2019).", "Es sind 5 Newton (2019)."),
+        ("Es sind 5 N (2019).", "Es sind 5 Newton (2019)."),
+        ("Eine Kraft von 1687 Newton (2019).", "Eine Kraft von 1687 Newton (2019)."),
+        ("Es sind 1.687 N (2019).", "Es sind 1687 Newton (2019)."),
+    ],
+)
+def test_a_german_year_after_a_measurement_in_a_unit_name_stays(printed: str, said: str):
+    # a bare year after a real measurement is content (#1329), with an eponym unit too (#1362)
+    first, second = _two_runs(printed, "de")
+    assert first == second
+    assert first == [said]
+
+
+@pytest.mark.parametrize(
     ("text", "language"),
     [
         ("[2]3x(Smith, 2019)", "en"),
