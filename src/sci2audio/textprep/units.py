@@ -202,7 +202,9 @@ _SAID_SIGNS_EN = ("\u2264", "\u2265", "=")
 # bracket: "y less than 2x" is the reading of "y < 2x" (#358, D-646). Not after "a", "A", "I"
 # (words) nor a letter the list has as a unit ("2 s less than 2x" is "2 seconds less than"
 # after the first run), filled in by `_compiled`; the words are the statistics step's "<", ">"
-_COMPARED_EN = r"(?:(?<![\w.])(?![aAI{units}]\b)[A-Za-z]|\)) +(?:{compared}) *\Z"
+# ... nor the letter of a unit printed as a sign and a letter ("°C", "˚F"), as "kg" is no
+# variable: a second run finds "degrees Celsius" there, prose before the words (#1355)
+_COMPARED_EN = r"(?:(?<![\w.])(?![aAI{units}]\b){signed}[A-Za-z]|\)) +(?:{compared}) *\Z"
 # the numbers step's English reading of a minus sign before a number counts as the sign before
 # "2x", so a minus sign before "3x" and its reading "minus 3x" agree (#997), as the times sign
 # and "times" do (#253); white space between them is joined to one space by then. Not after
@@ -884,7 +886,20 @@ def words(language: str) -> Words:
 
 def _compared_en(by_form: dict[str, Unit]) -> re.Pattern[str]:
     letters = "".join(sorted(f for f in by_form if len(f) == 1 and f.isascii() and f.isalpha()))
-    return re.compile(_COMPARED_EN.replace("{units}", letters).replace("{compared}", _compared()))
+    signed = "".join(
+        f"(?!(?<={re.escape(form[:-1])}){re.escape(form[-1])}\\b)"
+        for form in sorted(by_form)
+        if len(form) > 1 and _ASCII_LETTER.fullmatch(form[-1]) and not _WORD.match(form[-2])
+    )
+    return re.compile(
+        _COMPARED_EN.replace("{units}", letters)
+        .replace("{signed}", signed)
+        .replace("{compared}", _compared())
+    )
+
+
+_ASCII_LETTER = re.compile("[A-Za-z]")
+_WORD = re.compile(r"[\w.]")
 
 
 def _boundary(text: str, position: int) -> bool:
