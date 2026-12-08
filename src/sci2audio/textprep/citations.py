@@ -469,6 +469,12 @@ _TWO_NUMBERS = re.compile(r"\s*(?P<first>\d+)\s*(?P<mark>[,;])(?P<space>\s*)(?P<
 _LOWER_NEXT = re.compile(r"\s+[a-z]")
 _AFTER_START = re.compile(r"[.!?,;:]+(?:\s+|\Z)")
 _LOOK_BACK = 300  # characters looked at before a bracket, so a long block costs linear time
+# a number and the word right before it, glued or apart ("Abb.2", "Tabelle 2"), with what
+# follows a full stop inside that word as the units step judges a label (".Tabelle 2", #1362)
+_NUMBER_END = re.compile(r"\d(?:[\d.,]*\d)?\Z")
+_WORD_END = re.compile(r"([^\W\d_][\w.]*)\s*\Z")
+_AFTER_INNER_STOP = re.compile(r"\A.*\.(?=[^\W\d_])")
+_FOUR_DIGITS = re.compile(r"\d{4}|\d\.\d{3}")  # a year, printed or as German groups it
 _GLUES = ".,0123456789"  # what a removal must not join to a digit after it (#308)
 _CLOSE_AHEAD = re.compile(r"\s*\)")
 # where the clause of a citing verb starts: after the last of these (#1426)
@@ -1182,6 +1188,10 @@ class _Rules:
         self.measures = tuple(sorted(measured.measures, key=len, reverse=True))
         ones = "|".join(map(re.escape, sorted(measured.ones, key=len, reverse=True)))
         self.number_end = re.compile(rf"(?:\d|(?<!\w)(?:{ones}))\Z" if ones else r"\d\Z")
+        # ... unless that number is a label's or a year: it counts nothing, so a unit word
+        # after it is a name, as any other is there ("Tabelle 2 Newton (1687)", #1362)
+        self.labels = measured.labels
+        self.year_words = YEAR_WORDS if language == "de" else frozenset()
         self.read_words = frozenset(
             word for name in said.squared for word in name.split() if word[0].isupper()
         ) - {"R"}
@@ -3238,8 +3248,28 @@ class _Rules:
             if head[-1:].isalpha():
                 continue  # "Smithmeter": part of a longer word; "5degrees" (of "5°C") is not
             if self.number_end.search(head.rstrip()):
-                return True
+                return not self._counts_nothing(head.rstrip())
         return False
+
+    def _counts_nothing(self, head: str) -> bool:
+        """True if the number `head` ends with is a label's, after a label word as the units
+        step knows them ("Tabelle 2", "Abb.2"), or a four-digit year after a year word ("im
+        Jahr 1687", "Mai 1.687"; "im Juli 35" counts), so it measures nothing (#1362). A
+        second run may see that number in other words ("16 hundert 87"), but only where this
+        run kept no bracket after it."""
+        number = _NUMBER_END.search(head)
+        if number is None:  # "ein": a one the units step says in words
+            return False
+        word = _WORD_END.search(head, max(0, number.start() - 64), number.start())
+        if word is None:
+            return False
+        lowered = word.group(1).lower()
+        if lowered in self.labels or _AFTER_INNER_STOP.sub("", lowered) in self.labels:
+            return True
+        return (
+            _FOUR_DIGITS.fullmatch(number.group()) is not None
+            and lowered.rstrip(".") in self.year_words
+        )
 
     def _as_said(self, text: str, position: int) -> str:
         """The text just before `position` (`_before`), with what the units step reads as
