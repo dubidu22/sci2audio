@@ -537,13 +537,6 @@ def test_a_sign_before_an_accent_before_an_accent_and_a_letter_reads_the_same_tw
     assert first == second
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "known limit (#1355): the units step judges a sign after a citation after a unit "
-        "from the printed unit, a second run from its words"
-    ),
-)
 def test_a_sign_after_a_citation_after_a_unit_reads_the_same_twice():
     first, second = _two_runs("It is 5 \u00b0C (Smith, 2019) > 3x here.", "en")
     assert first == second
