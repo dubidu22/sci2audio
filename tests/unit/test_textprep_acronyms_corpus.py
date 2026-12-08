@@ -21,7 +21,7 @@ from sci2audio.core import Document
 from sci2audio.extraction import extract_pdf
 from sci2audio.layout import build_document
 from sci2audio.textprep import ReferenceListStep, StepContext
-from sci2audio.textprep.acronyms import find_definitions
+from sci2audio.textprep.acronyms import AcronymStep, find_definitions, find_loose_definitions
 from sci2audio.textprep.placeholders import read_as_prose
 
 pytestmark = pytest.mark.timeout(120)
@@ -37,22 +37,6 @@ GERMAN_FOUND = 4
 # the Issue that finds it. Empty since #1763 found the IEEE sample's "References" heading, so
 # its entry [2], "Web Content Accessibility Guidelines (WCAG)", is no longer read as prose.
 NOT_YET_LISTED: dict[str, tuple[frozenset[tuple[str, str]], int]] = {}
-# True definitions the strict match refuses, by paper, each with the Issue that decides them:
-# they count toward neither side of the bar, and each must still be missed, so a finder that
-# takes them shows here. Qiu's four take letters from inside a word or in another order (#1699).
-NOT_YET_FOUND: dict[str, tuple[frozenset[tuple[str, str]], int]] = {
-    "arxiv2026-qiu-bilevel": (
-        frozenset(
-            {
-                ("ITD", "iterativedifferentiation"),
-                ("LLSC", "strongconvexityofthellobjective"),
-                ("LeGo-BiO", "lowerlevelagnosticbileveloptimization"),
-                ("LoRA", "lowrankadaptation"),
-            }
-        ),
-        1974,
-    ),
-}
 
 
 @cache
@@ -68,17 +52,44 @@ def _key(short: str, long: str) -> tuple[str, str]:
     return short, re.sub(r"[-\u2010\s]+", "", long).lower().removesuffix("s")
 
 
-@cache
-def found(paper: Path) -> frozenset[tuple[str, str]]:
+def _read_aloud(paper: Path) -> list[str]:
+    """The texts of the paper's blocks that are read aloud: no furniture, no placeholder and
+    no reference list."""
     doc = document(paper)
     context = StepContext(doc.language)
     listed = {edit.span.block for edit in ReferenceListStep().find(doc, context)}
-    return frozenset(
-        _key(definition.short, definition.long)
+    return [
+        block.text
         for index, block in enumerate(doc.blocks)
         if index not in listed and read_as_prose(block, context)
-        for definition in find_definitions(block.text, doc.language)
+    ]
+
+
+@cache
+def found(paper: Path) -> frozenset[tuple[str, str]]:
+    language = document(paper).language
+    return frozenset(
+        _key(definition.short, definition.long)
+        for text in _read_aloud(paper)
+        for definition in find_definitions(text, language)
     )
+
+
+@cache
+def proposed(paper: Path) -> frozenset[tuple[str, str]]:
+    """The loose definitions the finder proposes (#1707), in the blocks read aloud."""
+    language = document(paper).language
+    return frozenset(
+        _key(definition.short, definition.long)
+        for text in _read_aloud(paper)
+        for definition in find_loose_definitions(text, language)
+    )
+
+
+def refused(paper: Path) -> frozenset[tuple[str, str]]:
+    """The true definitions the strict match refuses by decision and the loose finder
+    proposes as doubts (#1974): they count toward neither side of the strict bar."""
+    return (true(paper) & proposed(paper)) - found(paper)
 
 
 @cache
@@ -95,13 +106,8 @@ def test_the_finder_finds_no_false_definition(paper: Path) -> None:
 
 
 def test_the_finder_finds_four_in_five_of_the_true_definitions() -> None:
-    for stem, (refused, _issue) in NOT_YET_FOUND.items():
-        (paper,) = (paper for paper in ENGLISH if paper.stem == stem)
-        assert refused <= true(paper) - found(paper), stem
-    wanted = sum(len(true(paper) - not_yet_found(paper)) for paper in ENGLISH)
-    missed = {
-        paper.stem: sorted(true(paper) - found(paper) - not_yet_found(paper)) for paper in ENGLISH
-    }
+    wanted = sum(len(true(paper) - refused(paper)) for paper in ENGLISH)
+    missed = {paper.stem: sorted(true(paper) - found(paper) - refused(paper)) for paper in ENGLISH}
     hits = wanted - sum(len(terms) for terms in missed.values())
     assert hits / wanted >= BAR, (
         f"{hits} of {wanted} found ({hits / wanted:.0%}); missed: "
@@ -109,8 +115,21 @@ def test_the_finder_finds_four_in_five_of_the_true_definitions() -> None:
     )
 
 
-def not_yet_found(paper: Path) -> frozenset[tuple[str, str]]:
-    return NOT_YET_FOUND.get(paper.stem, (frozenset(), 0))[0]
+@pytest.mark.parametrize("paper", PAPERS, ids=lambda paper: paper.stem)
+def test_a_true_definition_left_out_of_the_bar_is_a_loose_doubt(paper: Path) -> None:
+    """Each true definition the bar leaves out is not found strictly, and the step asks
+    about it at one of its brackets at least (#1974)."""
+    doc = document(paper)
+    context = StepContext(doc.language)
+    asked = {
+        _key(definition.short, definition.long)
+        for doubt in AcronymStep().examine(doc, context).doubts
+        for definition in find_loose_definitions(
+            doc.blocks[doubt.span.block].text[doubt.span.start : doubt.span.end], doc.language
+        )
+    }
+    assert not refused(paper) & found(paper)
+    assert refused(paper) <= asked, sorted(refused(paper) - asked)
 
 
 def test_the_finder_finds_the_german_paper_s_strict_definitions() -> None:
