@@ -425,26 +425,11 @@ _DROPPED = ["\u00b4", "\u00b8", "\u02d8", "\u00a8"]
 _LONE = re.compile("[" + "".join(ACCENTS) + "](?![^\\W_])")
 
 
-# A known limit (#1350): an accent right before another accent and a letter ("\u00b4\u00b8cf.",
-# "x =\u00a8\u00b4s"), or with a removed citation between ("\u00b4[2]\u00b8cf."), is judged
-# never stray, so it finds another neighbour on a second run once the accent after it is
-# dropped or joined to its letter. Pinned below as strict expected failures.
-_ACCENT_BEFORE_AN_ACCENT = re.compile(
-    "[" + "".join(ACCENTS) + "][" + "".join(ACCENTS) + "][^\\W\\d_]"
-)
-_BRACKET = re.compile(r" ?[(\[][^()\[\]]*[)\]]")
-
-
-def _not_the_known_limit(case: tuple[str, str]) -> bool:
-    text, _ = case
-    return not _ACCENT_BEFORE_AN_ACCENT.search(_BRACKET.sub("", text))
-
-
 @given(
     st.tuples(
         st.tuples(_PIECES, st.sampled_from(_DROPPED), _PIECES).map("".join),
         st.sampled_from(["en", "de"]),
-    ).filter(_not_the_known_limit)
+    )
 )
 @example(("(Marasovic\u00b4, 2019)", "en"))
 @example(("Smith\u00b4's (2019) work", "en"))
@@ -460,6 +445,10 @@ def _not_the_known_limit(case: tuple[str, str]) -> bool:
 @example(("(Marasovic\u00b4, 2019)Lee", "en"))  # #1329: a citation glued to the next word
 @example(("the 5 kg\u00b4s mass", "en"))  # #1329: an apostrophe after a unit
 @example(("die 5 m\u00b4s", "de"))  # #1329
+@example(("\u00b4\u00b8cf.-MIT", "en"))  # #1350: an accent before an accent and a letter
+@example(("`$HOME`\u00b8\u00b4i.e.`~/bin`", "en"))  # #1350
+@example(("x =\u00a8\u00b4s", "en"))  # #1350
+@example(("\u00b4[2]\u00b8cf.", "en"))  # #1350: a removed citation between the two
 @example(("4\u00d7https://a.org/x\u00b8 = (", "en"))  # #1989: "=" judged past the link
 @settings(deadline=None)  # two full runs of every step per example
 def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str, str]):
@@ -520,13 +509,8 @@ def test_a_sign_after_a_dropped_accent_reads_the_same_twice(text: str, language:
     assert plain_first != plain_second, f"{text!r}: only its accents make the runs differ"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "known limit (#1350): an accent right before another accent and a letter is judged "
-        "never stray, so it finds another neighbour on a second run"
-    ),
-)
+# an accent right before another accent is not read unless the two compose with the letter
+# after them, so it never finds another neighbour on a second run (#1350)
 @pytest.mark.parametrize("text", ["\u00b4\u00b8cf.-MIT", "\u00b4[2]\u00b8cf."])
 def test_an_accent_before_an_accent_and_a_letter_reads_the_same_twice(text: str):
     first, second = _two_runs(text, "en")

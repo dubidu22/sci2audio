@@ -8473,16 +8473,16 @@ expected = [
 id = "arrow-before-a-doubled-accent-is-read"
 audit = 0
 issue = 1913
-goal = "An accent left over from a doubled pair does not stop an arrow or an equals sign from being read: 'A⇒¨¨A' reads 'A implies ¨Ä' on both runs, as 'A⇒¨Ä' already does; the first run joins one accent to its letter, which a second run then sees after the sign (ruled at triage on 5 Dec 2026, #1913, D-577)."
+goal = "An accent left over from a doubled pair does not stop an arrow or an equals sign from being read: 'A⇒¨¨A' reads 'A implies Ä' on both runs, as 'A⇒¨Ä' reads 'A implies ¨Ä'; the first run joins one accent to its letter, which a second run then sees after the sign (ruled at triage on 5 Dec 2026, #1913, D-577), and drops the accent before it, which makes no one character with them (#1350)."
 blocks = [
     { kind = "paragraph", text = "So A⇒¨¨A holds." },
     { kind = "paragraph", text = "So A⇒¨Ä holds." },
     { kind = "paragraph", text = "Then A=¨¨A here." },
 ]
 expected = [
+    "So A implies Ä holds.",
     "So A implies ¨Ä holds.",
-    "So A implies ¨Ä holds.",
-    "Then A equals ¨Ä here.",
+    "Then A equals Ä here.",
 ]
 
 [[case]]
@@ -9691,6 +9691,40 @@ expected = [
     "Data (see the code) here.",
     "Data [see the code] here.",
     "Write (see the code) here.",
+]
+
+[[case]]
+id = "an-accent-right-before-another-accent-and-a-letter-reads-the-same-twice"
+audit = 0
+issue = 1350
+goal = "An accent right before another accent is not read, unless both accents and the letter after them make one character ('¨´u' and '´¨u' read 'ǘ'), judged on the first run as a second run judges it (ruling of 5 Dec 2026, #1350, D-577): '´¸cf.-MIT' reads 'compare-MIT', '`$HOME`¸´i.e.`~/bin`' reads '`$HOME`that is`~/bin`', 'x =¨´s' reads 'x equals ś' and '´[2]¸cf.' reads 'compare', on both runs. Across a removed citation an accent joins no letter ('´[2]¨u' reads 'ü'), and an accent after a dropped one is judged as a second run finds it, without that one ('it¨´s' reads 'it´s', an apostrophe; '10 kHz˘ˆ' reads '10 kHzˆ', a hat on a symbol, as '10 kHzˆ' does; '3xˇ¸;' reads '3 times ;'). A single accent joining its letter and the accent before an abbreviation (#1329) read as before."
+blocks = [
+    { kind = "paragraph", text = "´¸cf.-MIT" },
+    { kind = "paragraph", text = "`$HOME`¸´i.e.`~/bin`" },
+    { kind = "paragraph", text = "x =¨´s" },
+    { kind = "paragraph", text = "´[2]¸cf." },
+    { kind = "paragraph", text = "the cross-reference ´¸cf. Table 2 in front" },
+    { kind = "paragraph", text = "the letter ¨´u here" },
+    { kind = "paragraph", text = "the letter ´¨u here" },
+    { kind = "paragraph", text = "the letter ´u here" },
+    { kind = "paragraph", text = "the letter ´[2]¨u here" },
+    { kind = "paragraph", text = "So it¨´s here." },
+    { kind = "paragraph", text = "It is 10 kHz˘ˆ here." },
+    { kind = "paragraph", text = "It is 3xˇ¸; here." },
+]
+expected = [
+    "compare-MIT",
+    "`$HOME`that is`~/bin`",
+    "x equals ś",
+    "compare",
+    "the cross-reference compare Table 2 in front",
+    "the letter ǘ here",
+    "the letter ǘ here",
+    "the letter ú here",
+    "the letter ü here",
+    "So it´s here.",
+    "It is 10 kHzˆ here.",
+    "It is 3 times ; here.",
 ]
 
 [[case]]

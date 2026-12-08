@@ -6806,14 +6806,14 @@ expected = [
 id = "de-arrow-before-a-doubled-accent-is-read"
 audit = 0
 issue = 1913
-goal = "Ein Akzent, der von einem doppelten Paar übrig bleibt, hält den Pfeil nicht davon ab, gelesen zu werden: 'A⇒¨¨A' liest auf beiden Läufen 'A daraus folgt ¨Ä', wie 'A⇒¨Ä' schon (bei der Sichtung am 5. Dez. 2026 entschieden, #1913, D-577)."
+goal = "Ein Akzent, der von einem doppelten Paar übrig bleibt, hält den Pfeil nicht davon ab, gelesen zu werden: 'A⇒¨¨A' liest auf beiden Läufen 'A daraus folgt Ä', wie 'A⇒¨Ä' 'A daraus folgt ¨Ä' liest (bei der Sichtung am 5. Dez. 2026 entschieden, #1913, D-577); der Akzent vor dem anderen, der mit ihm und dem Buchstaben kein Zeichen ergibt, wird nicht gelesen (#1350)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Also A⇒¨¨A gilt." },
     { kind = "paragraph", text = "Also A⇒¨Ä gilt." },
 ]
 expected = [
-    "Also A daraus folgt ¨Ä gilt.",
+    "Also A daraus folgt Ä gilt.",
     "Also A daraus folgt ¨Ä gilt.",
 ]
 
