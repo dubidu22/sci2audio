@@ -9583,3 +9583,27 @@ expected = [
     "It is 3 times faster and 3 times slower.",
     "It was shown[2] that f[2] holds.",
 ]
+
+[[case]]
+id = "abbreviations-a-label-abbreviation-before-a-removed-citation-is-judged-past-it"
+audit = 0
+issue = 2000
+goal = "A citation the citations step removes right after a label abbreviation is no label: its bracket no longer makes 'Eq.' or 'Fig.' read in full. The abbreviation is judged on what follows the removal, as a second run reads it, so 'Eq. (Smith, 2019) / Table' reads 'Eq. / Table' on both runs, as 'Eq. / Table' does, and 'Eq. (Smith, 2019) Table' reads 'Eq. Table', as 'Eq. Table' does. A label after the removed citation still reads the abbreviation in full ('Equation 3'), and so does a bracket that is no citation ('Equation (8)'). Before the sentence's full stop, which the citations step keeps for an abbreviation read with its own (#227), it is read in full as before, so no two full stops stand there (D-577, #2000, ruling of 6 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "Eq. ((Smith, 2019) and/or (Lee, 2018)) / Table" },
+    { kind = "paragraph", text = "Eq. (Smith, 2019) / Table" },
+    { kind = "paragraph", text = "Fig. (Smith, 2019) / Table" },
+    { kind = "paragraph", text = "Eq. (Smith, 2019) Table" },
+    { kind = "paragraph", text = "Eq. (8) / Table" },
+    { kind = "paragraph", text = "Eq. (Smith, 2019) 3" },
+    { kind = "paragraph", text = "See Eq. (Smith, 2019). Then more." },
+]
+expected = [
+    "Eq. / Table",
+    "Eq. / Table",
+    "Fig. / Table",
+    "Eq. Table",
+    "Equation (8) / Table",
+    "Equation 3",
+    "See Equation. Then more.",
+]
