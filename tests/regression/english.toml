@@ -9692,3 +9692,33 @@ expected = [
     "Data [see the code] here.",
     "Write (see the code) here.",
 ]
+
+[[case]]
+id = "an-equals-sign-after-a-removed-link-is-judged-past-the-link"
+audit = 0
+issue = 1989
+goal = "An English '=' whose left-hand neighbour fails the operand check because a link the links step removes ends there is judged on what stands before that link, as a second run sees it: '4×https://a.org/x¸ = 3' reads '4 times equals 3' and 'a https://a.org/x- = 3' reads 'a equals 3' on both runs. A link ending in an operand character keeps today's reading ('( https://a.org/x = 3' reads '( equals 3'), and an accent kept on a symbol stays as printed ('a x¸ = 3', #127). Past two links the text before both is judged, and a sign read as words or an abbreviation read with its full stop before the link is an operand there, as on a second run ('A ⇒ https://a.org/x- = 3' reads 'A implies equals 3'); a link at the block start leaves '=' as printed (D-577, ruling of 6 Dec 2026, docs/decisions/2026-12-08-1989.md)."
+blocks = [
+    { kind = "paragraph", text = "4×https://a.org/x¸ = 3" },
+    { kind = "paragraph", text = "4×https://a.org/x¸ = (" },
+    { kind = "paragraph", text = "a https://a.org/x- = 3" },
+    { kind = "paragraph", text = "a https://a.org/x¨ = 3" },
+    { kind = "paragraph", text = "( https://a.org/x = 3" },
+    { kind = "paragraph", text = "a x¸ = 3" },
+    { kind = "paragraph", text = "a https://a.org/x- https://b.org/y- = 3" },
+    { kind = "paragraph", text = "A ⇒ https://a.org/x- = 3" },
+    { kind = "paragraph", text = "e.g. https://a.org/x- = 3" },
+    { kind = "paragraph", text = "https://a.org/x- = 3" },
+]
+expected = [
+    "4 times equals 3",
+    "4 times equals (",
+    "a equals 3",
+    "a equals 3",
+    "( equals 3",
+    "a x¸ = 3",
+    "a equals 3",
+    "A implies equals 3",
+    "for example equals 3",
+    "= 3",
+]
