@@ -7612,6 +7612,43 @@ expected = [
 ]
 
 [[case]]
+id = "de-citations-numeric-brackets-joined-by-an-ampersand-or-sowohl-als-auch"
+audit = 0
+issue = 1401
+goal = "'&' verbindet eine Liste oder ein Paar von Zahlenquellen wie 'und' (Entscheid vom 5. Dez. 2026, #1401): als Einschub geht sie ganz, 'Es gilt [1] & [3] hier.' liest 'Es gilt hier.' (vorher 'Es gilt & hier.'); gebraucht wird sie einmal gelesen, '&' als 'und': 'Wie [1] & [3] zeigen' liest 'Wie Quellen 1 und 3 zeigen'. 'sowohl … als auch' ist ein Paarrahmen wie 'both … and': 'sowohl' steht bei den Wörtern, die zwei Glieder brauchen, und 'als auch' verbindet einen Lauf wie 'sowie', wie gedruckt gelesen: 'Es gilt sowohl [1] als auch [3].' liest 'Es gilt sowohl Quelle 1 als auch Quelle 3.' (vorher 'Es gilt sowohl als auch Quelle 3.'), jede Klammer an ihrer Stelle, ebenso Autor-Jahr-Quellen wie nach 'beide' ('sowohl Brandt als auch Hagedorn', vorher 'sowohl als auch'). Nur unmittelbar nach 'sowohl': steht dort anderes, ist die Klammer davor ein Einschub zum ersten Glied und die nach 'als auch' das zweite Glied, wie bisher ('Es gilt sowohl in A [1] als auch [3].' liest 'Es gilt sowohl in A als auch Quelle 3.'). Wie bisher: 'und'-Läufe."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt [1] & [3] hier." },
+    { kind = "paragraph", text = "Es gilt [1], [2] & [3] hier." },
+    { kind = "paragraph", text = "Wie [1] & [3] zeigen, gilt es." },
+    { kind = "paragraph", text = "Siehe [1] & [3]." },
+    { kind = "paragraph", text = "Es gilt sowohl [1] als auch [3]." },
+    { kind = "paragraph", text = "Es gilt sowohl [1] als auch [3] hier." },
+    { kind = "paragraph", text = "Sowohl [1] als auch [3] zeigen es." },
+    { kind = "paragraph", text = "Es gilt sowohl [1, 2] als auch [3]." },
+    { kind = "paragraph", text = "Das gilt sowohl (Brandt 2017) als auch (Hagedorn 2018) für Großstädte." },
+    { kind = "paragraph", text = "Es gilt sowohl für Gase [1] als auch für Flüssigkeiten [3]." },
+    { kind = "paragraph", text = "Es gilt sowohl in A [1] als auch [3]." },
+    { kind = "paragraph", text = "Es gilt [1] und [3] hier." },
+    { kind = "paragraph", text = "Siehe [1] und [3]." },
+]
+expected = [
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Wie Quellen 1 und 3 zeigen, gilt es.",
+    "Siehe Quellen 1 und 3.",
+    "Es gilt sowohl Quelle 1 als auch Quelle 3.",
+    "Es gilt sowohl Quelle 1 als auch Quelle 3 hier.",
+    "Sowohl Quelle 1 als auch Quelle 3 zeigen es.",
+    "Es gilt sowohl Quellen 1 und 2 als auch Quelle 3.",
+    "Das gilt sowohl Brandt als auch Hagedorn für Großstädte.",
+    "Es gilt sowohl für Gase als auch für Flüssigkeiten.",
+    "Es gilt sowohl in A als auch Quelle 3.",
+    "Es gilt hier.",
+    "Siehe Quellen 1 und 3.",
+]
+
+[[case]]
 id = "de-a-unit-name-after-a-label-number-or-a-year-is-an-author"
 audit = 0
 issue = 1362
