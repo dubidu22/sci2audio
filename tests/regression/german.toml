@@ -8076,3 +8076,18 @@ expected = [
     "Es sind 2 Kilometer hoch 4 und 2 Meter Sekunden hoch 5 hier.",
     "Es sind 2 Quadratmeter, 2 Kubikmeter und 2 pro Sekunde hier.",
 ]
+
+[[case]]
+id = "de-an-x-with-a-bracket-glued-after-it-is-an-indexed-name"
+audit = 0
+issue = 1360
+goal = "Eine an das x von 'Nx' geklebte eckige Klammer macht 'x[2]' zu einem indizierten Namen wie 'f[2]': '3x[2]' bleibt in beiden Läufen wie gedruckt, wo es '3 mal [2]' und im zweiten Lauf '3 mal' las. Mit einem Leerzeichen vor der Klammer ('3x [2]') oder ohne Klammer ('3x') liest es '3 mal' wie bisher (#1360)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Das Team maß 3x[2] mehr Lärm." },
+    { kind = "paragraph", text = "Das Team maß 3x [2] mehr und 3x weniger Lärm." },
+]
+expected = [
+    "Das Team maß 3x[2] mehr Lärm.",
+    "Das Team maß 3 mal mehr und 3 mal weniger Lärm.",
+]
