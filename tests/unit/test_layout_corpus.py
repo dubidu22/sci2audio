@@ -88,11 +88,11 @@ NOT_YET_ROLES: dict[tuple[str, int, str], tuple[str, int]] = {
     ("elife2026-fine-theory", page, "page-number"): ("running-head", 2099) for page in range(1, 8)
 }
 # Pages whose FIGURE or unnumbered FORMULA blocks are not yet the truth's: the count layout
-# gives today, and the Issue that brings it to the truth (#1698). Empty since #1962:
-# regMMD's page-1 banner with the journal's logo is no figure; its displays are formulas
-# since #1943. The eLife paper's logo and its open-access and licence marks, drawn in shapes
-# at the top of page 1, are four figures today (#1871).
-NOT_YET_FIGURES: dict[tuple[str, int], tuple[int, int]] = {("elife2026-fine-theory", 1): (4, 2102)}
+# gives today, and the Issue that brings it to the truth (#1698). Empty since #2102: the
+# eLife paper's logo and its open-access and licence marks, drawn in shapes in the header
+# strip of page 1, are no figures. regMMD's page-1 banner with the journal's logo is no
+# figure since #1962; its displays are formulas since #1943.
+NOT_YET_FIGURES: dict[tuple[str, int], tuple[int, int]] = {}
 NOT_YET_FORMULAS: dict[tuple[str, int], tuple[int, int]] = {}
 # Algorithms printed inside a figure, by page: the figure, and the algorithms it holds,
 # whose FIGURE block is the figure's (D-89).

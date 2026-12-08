@@ -1170,6 +1170,66 @@ def test_a_plot_on_a_page_wide_band_is_still_a_figure() -> None:
     assert [p.item for p in figure.parts] == [d.id for d in plot]
 
 
+def header_strip() -> tuple[list[Drawing], TextLine]:
+    """eLife's page 1 header strip (#2102): its logo, a ring and 16 small paths 34 points
+    tall, at the left, the word "eLife" beside it as four letter shapes, and the open-access
+    and licence marks between two thin rules beside the strip's own words, "FEATURE
+    ARTICLE", set small; no text of their own."""
+    logo = [Drawing("ring", Box(37, 36, 72, 70))]
+    corners = [(40 + 7 * (k % 4), 40 + 7 * (k // 4)) for k in range(16)]
+    logo += [Drawing(f"dot{k}", Box(x, y, x + 5, y + 5)) for k, (x, y) in enumerate(corners)]
+    word = [Drawing(f"letter{k}", Box(91 + 12 * k, 41, 101 + 12 * k, 62)) for k in range(4)]
+    marks = [
+        Drawing("rule0", Box(471, 37, 471.5, 69)),
+        Drawing("open", Box(495, 34, 512, 62)),
+        Drawing("rule1", Box(534, 37, 534.5, 69)),
+        Drawing("cc", Box(556, 43, 575, 62)),
+    ]
+    strip = line("FEATURE ARTICLE", 383, 48, 452, size=8)
+    return logo + word + marks, strip
+
+
+def test_a_logo_and_marks_in_a_page_s_header_strip_are_no_figure() -> None:
+    """#2102, eLife's page 1: a logo of small paths, the journal's name in letter shapes and
+    the open-access and licence marks, drawn in the strip above the title beside the strip's
+    own words, with no caption and no text of their own, are no FIGURE: logos and icons are
+    not figures (the truth README). They are read, silent, in the blocks beside them."""
+    graphics, strip = header_strip()
+    title = line("The power of theory in the life sciences", 168, 104, 526, size=28)
+    text = running(top=180, count=10)
+    doc = build([*graphics, strip, title, *text])
+    assert of(doc, BlockKind.FIGURE) == []
+    assert {g.id for g in graphics} <= {p.item for b in doc.blocks for p in b.parts}
+    assert joined_text(text) in {b.text for b in doc.blocks}
+
+
+def test_a_drawing_at_a_page_s_top_stays_a_figure_if_tall_or_labelled() -> None:
+    """The header strip rule (#2102) is kept narrow: a drawing with no caption above the
+    page's text that is taller than `header_height` is a figure (a plot, a picture), and so
+    is one in the strip that takes the small labels inside it (#55)."""
+    tall = [Drawing(f"bar{k}", Box(100 + 45 * k, 40 + 20 * k, 140 + 45 * k, 160)) for k in range(5)]
+    doc = build([*tall, *running(top=180, count=10)])
+    (figure,) = of(doc, BlockKind.FIGURE)
+    assert [p.item for p in figure.parts] == [d.id for d in tall]
+
+    chart = [Drawing(f"bar{k}", Box(100 + 30 * k, 40 + 5 * k, 120 + 30 * k, 80)) for k in range(4)]
+    labels = [line(f"{k}", 121 + 30 * k, 60, 128 + 30 * k, size=6) for k in range(3)]
+    doc = build([*chart, *labels, *running(top=120, count=10)])
+    (figure,) = of(doc, BlockKind.FIGURE)
+    assert {li.id for li in labels} <= {p.item for p in figure.parts}
+
+
+def test_a_small_picture_the_text_wraps_beside_at_a_page_s_top_stays_a_figure() -> None:
+    """The header strip's words (#2102) are words read on their own: a picture at a page's
+    top as short as a logo, with the running text wrapping beside it and going on below it,
+    reaches into the text and stays a figure."""
+    picture = Picture("pic", Box(LEFT, 100, LEFT + 40, 135))
+    beside = [line(f"Wrapped text, line {k}.", LEFT + 50, 100 + 14 * k, RIGHT) for k in range(3)]
+    doc = build([picture, *beside, *running(top=142, count=8)])
+    (figure,) = of(doc, BlockKind.FIGURE)
+    assert [p.item for p in figure.parts] == ["pic"]
+
+
 def test_text_on_a_background_stays_running_text() -> None:
     """A background box (one drawing) around a paragraph keeps the paragraph, whether its
     text is set at the body size or smaller (an aside): one drawing holding all the text is

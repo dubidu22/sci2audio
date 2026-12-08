@@ -138,6 +138,10 @@ class LayoutSettings:
     line_width: float = 1.0  # em: a drawing at most this thick is a line (a rule, an arrow)
     mark_height: float = 2.0  # em: a graphic no caption names at most this tall is a mark
     #                            (an icon), not a figure
+    header_height: float = 5.0  # em: ... and one above all the page's text but the words in
+    #                             its row (a header strip's logo) at most this tall (#2102):
+    #                             eLife's logo and marks 3.6 to 3.9 em, the shortest figure
+    #                             with no caption in the corpus 7.0 em (arsiwalla p16)
     plot_size: float = 4.0  # em: small markers spread at least this far both ways are a plot
     axis_reach: float = 2.0  # em: a plot's axes are drawn this close to it (R draws them 4 %
     #                          of the data's range out, #1941)

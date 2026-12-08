@@ -34,7 +34,9 @@ The graphics no caption names:
   (D-91);
 - lines only (a rule, a frame, arrows), a mark no taller than `mark_height` (an icon, a
   logo by the authors), or a banner as wide as the page with what is drawn on it taking no
-  text (a journal's logo, `_banner`, #1962): part of the block whose text it stands in,
+  text (a journal's logo, `_banner`, #1962), or what would be a figure but is a logo or
+  mark in the page's header strip, above all its text (`_header`, #2102): part of the
+  block whose text it stands in,
   if its whole box lies inside the box of one text line on its page (the smallest such box;
   an underbrace or a fraction bar drawn in a line, an icon by a name), read just after that
   line, where its text ends (#58, D-329 to D-333), or else inside the pieces of one printed
@@ -467,6 +469,9 @@ def _loose(
         merged = [m for m in merged if m not in near]
         merged.append([i for m in near for i in m] + group)
     for group in merged:
+        if _header(group, items, state):
+            found |= {i.block: "join" for i in group}
+            continue
         listing = group + _labels(group, items, state)
         state.floats.append(_Float(BlockKind.FIGURE, [], [listing]))
         state.take(len(state.floats) - 1, listing)
@@ -495,6 +500,29 @@ def _banner(group: list[_Item], items: list[_Item], page: Page, state: _State) -
     if not wide or not drawn or not all(any(holds(w.box, i.box) for w in wide) for i in drawn):
         return False
     return not _labels(drawn, items, state)
+
+
+def _header(group: list[_Item], items: list[_Item], state: _State) -> bool:
+    """True for a logo or mark in a page's header strip (#2102, eLife's page 1): no taller
+    than `header_height`, standing wholly above every text line on the page but the strip's
+    own words in its row ("FEATURE ARTICLE"), which no block with a line below it reads,
+    and taking no text a figure would take (`_labels`). Judged on what would be one figure,
+    so a chart read in pieces between its labels is judged whole. A logo is no figure (the
+    truth README); a plot or picture at a page's top that is taller, reaches into the text
+    (the text wrapping beside it) or takes labels stays a figure."""
+    if _labelled(group, state):
+        return False
+    box = union([i.box for i in group])
+    if box.y1 - box.y0 > state.settings.header_height * state.body:
+        return False
+    lines = [i for i in items if i.line is not None]
+    row = {i.id for i in lines if i.box.y0 < box.y1 and box.y0 < i.box.y1}
+    below = [i for i in lines if i.id not in row]
+    if any(i.box.y0 < box.y1 for i in below):
+        return False
+    if {i.block for i in lines if i.id in row} & {i.block for i in below}:
+        return False
+    return not _labels(group, items, state)
 
 
 def _labels(group: list[_Item], items: list[_Item], state: _State) -> list[_Item]:
