@@ -25,8 +25,10 @@ and a document's glyphs are drawn the same way and compared (D-789):
    original's by about its own distance), the readings that use only letters English and
    German text uses (`COMMON_LETTERS`) are kept; if more than one is left, they are tried
    on the font's words and the one that makes clearly more common English and German words
-   (or numbers) wins (`COMMON_WORDS`). A close call left unsettled leaves unrecognised the
-   glyphs its readings give different letters.
+   (or numbers) wins (`COMMON_WORDS`); where the readings differ only in which glyph is ","
+   and which the low quote U+201A, where the glyphs stand counts too (`_mark_place`,
+   #2076). A close call left unsettled leaves unrecognised the glyphs its readings give
+   different letters.
 5. Refusal: a font is recognised only when enough of its glyphs' occurrences are
    recognised, closely enough; otherwise None, and the text stays as today (AC-442.6).
 
@@ -533,24 +535,67 @@ def _by_words(
 ) -> dict[int, int] | None:
     """The reading that makes at least `WORD_MARGIN` more common words (or numbers) than
     any other, or None, also when the budget has not the steps to try them all. A word with
-    a glyph not recognised counts for none."""
+    a glyph not recognised counts for none. Where the readings differ only in which glyph
+    is "," and which the low quote U+201A (`_low_marks`), each also counts the places where
+    a glyph stands as its letter does (`_mark_place`, #2076)."""
     if not budget.step(len(readings) * sum(len(word) for word in words)):
         return None
     rows = {glyph: row for row, glyph in enumerate(order)}
+    marks = _low_marks(readings, letters)
     scores = []
     for reading in readings:
         assigned = {**settled, **reading}
         score = 0
         for word, count in words.items():
             found = [assigned.get(rows.get(glyph, -1)) for glyph in word]
-            known = [c for c in found if c is not None]
-            if len(known) == len(found):
-                score += count * _known("".join(letters[c] for c in known))
+            text = [None if c is None else letters[c] for c in found]
+            if None not in text:
+                score += count * _known("".join(cast("list[str]", text)))
+            for at, glyph in enumerate(word):
+                if rows.get(glyph) in marks and _mark_place(text, at) == text[at]:
+                    score += count
         scores.append(score)
     ranked = sorted(range(len(readings)), key=lambda k: -scores[k])
     if scores[ranked[0]] - scores[ranked[1]] < WORD_MARGIN:
         return None
     return readings[ranked[0]]
+
+
+# Caladea, Cambria's twin, draws "," and the low quote U+201A alike and as wide, so neither
+# a drawing, a word nor the glyph order tells them apart; where the glyph stands does, as a
+# reader tells them apart (#2076). A comma ends a word or stands before a closing mark, the
+# low quote opens one.
+LOW_MARKS = frozenset(",\u201a")
+CLOSING_MARKS = frozenset(")]}\"'\u2018\u2019\u201c\u201d\u00ab\u00bb\u2039\u203a")
+
+
+def _low_marks(readings: list[dict[int, int]], letters: str) -> set[int]:
+    """The glyphs (rows) the readings give different letters, where each reading gives each
+    of them "," or U+201A; none where the readings differ in any other letter."""
+    first = readings[0]
+    differ = {row for row in first if any(r[row] != first[row] for r in readings)}
+    if all(letters[r[row]] in LOW_MARKS for r in readings for row in differ):
+        return differ
+    return set()
+
+
+def _mark_place(text: list[str | None], at: int) -> str | None:
+    """The mark a glyph's place in a word says it is: "," after a letter or digit, at the
+    word's end (white space or the end of the text follows) or before a closing mark, and
+    "," between two digits (a German decimal); the low quote U+201A at the word's start
+    (after white space or the start of the text) before a letter or digit; None anywhere
+    else, also next to a glyph not recognised (None in `text`)."""
+    before = text[at - 1] if at else None
+    after = text[at + 1] if at + 1 < len(text) else None
+    if before is not None and before.isalnum():
+        if at + 1 == len(text) or after in CLOSING_MARKS:
+            return ","
+        if before.isdigit() and after is not None and after.isdigit():
+            return ","
+        return None
+    if at == 0 and after is not None and after.isalnum():
+        return "\u201a"
+    return None
 
 
 _NUMBER = re.compile(r"\d+(?:[.,:/-]\d+)*")
