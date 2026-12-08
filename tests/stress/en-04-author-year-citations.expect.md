@@ -7,7 +7,7 @@ An aside author-year bracket goes without a trace; a narrative citation keeps it
 | `classrooms (Okafor et al., 2019; Lindqvist & Brandt, 2020) and` | "classrooms and" | handled: citations |
 | `radio news (Okafor et al. 2019a, 2019b; Brandt, in press).` | "radio news." | handled: citations |
 | `sentences (see also Brandt, 2020, p. 8), though` | "sentences, though" | handled: citations |
-| `column by column (Haverkamp, in prep.).` | "column by column." | open: #1284 |
+| `column by column (Haverkamp, in prep.).` | "column by column." | handled: citations |
 | `Recurrent models (RNNs; Okafor et al., 2016) were` | "Recurrent models (RNNs) were": the short form stays, the citation goes | handled: citations |
 | `Okafor (2019) shows that` | "Okafor shows that" | handled: citations |
 | `Lindqvist and Brandt (2020) repeat` | "Lindqvist and Brandt repeat" | handled: citations |

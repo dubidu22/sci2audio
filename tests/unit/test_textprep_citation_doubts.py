@@ -40,6 +40,10 @@ def removed(text: str, edits: list[Edit]) -> list[str]:
         ("It rose (Sommer, 2019) again.", "de"),
         ("Es stieg (Sommer, 2019) wieder.", "de"),
         ("It rose (Summer, 2019) again.", "en"),
+        # period words a comma joins cite as before and may date, as with "and" (#1284)
+        ("It grew (Spring, May, 2019) here.", "en"),
+        ("It grew (Spring, Summer, 2019) here.", "en"),
+        ("Es wuchs (Frühjahr, Sommer, 2019) hier.", "de"),
     ],
 )
 def test_a_season_with_a_comma_cites_and_may_be_a_date(text: str, language: str) -> None:
@@ -85,6 +89,9 @@ def test_a_season_and_a_year_dates_and_may_cite(text: str, language: str) -> Non
         ("It rose (Summer 2019; Lee, 2020) again.", "en"),
         ("It rose [Summer 2019] again.", "en"),
         ("It rose in summer 2019 again.", "en"),
+        # months alone are never an author's first name, so a comma list of them only dates
+        ("It grew (May, June, 2019) here.", "en"),
+        ("Es wuchs (Mai, Juni, 2019) hier.", "de"),
     ],
 )
 def test_other_brackets_raise_no_doubt(text: str, language: str) -> None:
