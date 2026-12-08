@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import re
 
+import pytest
 from playwright.sync_api import Page, expect
 from test_flow import PDF, open_paper
+from test_make_while_analysing import held_after_the_report
 
 from conftest import Hold, Live, settled, tab_key
 
@@ -176,6 +178,57 @@ def test_the_end_of_a_job_on_its_own_page_leaves_the_focus_where_the_person_move
     page.wait_for_timeout(500)
     expect(page.locator("#result")).not_to_be_focused()
     expect(page.locator("#nav-library")).to_be_focused()
+    assert page.evaluate("() => location.hash") == ""
+
+
+def test_the_end_of_the_analysis_leaves_the_focus_where_the_person_moved_it(
+    signed_in: Page, live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The document page drawn while its analysis runs reloads when the analysis ends; it
+    puts the focus on the step's heading only while the person has not moved it. One who
+    went on to the voice settings finds the focus there again (#2024, the rule of #1147)."""
+    page = signed_in
+    written, gate = held_after_the_report(monkeypatch)
+    try:
+        page.set_input_files("#file", files=[PDF])
+        page.get_by_role("button", name="Open and analyse").click()
+        page.wait_for_url(re.compile(r"/documents/[0-9a-f]{16}"))
+        assert written.wait(30)
+        page.reload()  # drawn in the window: the report is there, the analysis still runs
+        expect(page.locator("#document[data-events]")).to_have_count(1)
+        expect(page.locator("#choose-all")).to_be_enabled()  # the page's script has run
+        tab_to(page, "speed")  # the person moves on while the analysis runs
+    finally:
+        gate.set()
+    settled(page)
+    page.wait_for_timeout(500)  # whatever the browser does once the page has loaded
+    expect(page.locator("#step-check")).not_to_be_focused()
+    expect(page.locator("#speed")).to_be_focused()
+    assert page.evaluate("() => location.hash") == ""
+
+
+def test_the_end_of_an_update_leaves_the_focus_where_the_person_moved_it(
+    signed_in: Page, live: Live, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same after Update: the focus Update puts on the message is the page's, so a
+    person who waits still ends on the step's heading (`test_flow.update`), and one who went
+    on to the voice settings while the analysis ran keeps their place (#2024)."""
+    page = signed_in
+    open_paper(page, live)
+    page.get_by_role("checkbox", name=re.compile("^References")).check()
+    written, gate = held_after_the_report(monkeypatch)
+    try:
+        press_on(page, "update")
+        expect(page.locator("#message")).to_be_focused()
+        assert written.wait(30)
+        tab_to(page, "speed")
+    finally:
+        gate.set()
+    expect(page.locator("#changed")).to_be_hidden()  # the page came back with a new report
+    settled(page)
+    page.wait_for_timeout(500)
+    expect(page.locator("#step-check")).not_to_be_focused()
+    expect(page.locator("#speed")).to_be_focused()
     assert page.evaluate("() => location.hash") == ""
 
 

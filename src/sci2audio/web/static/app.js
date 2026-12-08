@@ -204,22 +204,27 @@ function reloadAt(hash) {
 // person moves the focus away from it, or from the page's start, the page may move it
 let placed = null;
 
-// A job's page reloads when the job ends. The result takes the focus when the person asked
-// for the end (Pause, Cancel) or has not moved the focus; a person who went on keeps their
-// place: the reloaded page gives the focus back to the element they were on, when it has
-// one with the same id (#1147).
-function reloadAtResult(asked) {
+// A page that follows a job reloads when the job ends: a job's page at its result, the
+// document page at the step's heading after an analysis. That element takes the focus when
+// the person asked for the end (Pause, Cancel) or has not moved the focus from where the
+// page or their click left it (the page's start, the element the page focused on load, the
+// message Update or Analyse focuses); a person who went on keeps their place: the reloaded
+// page gives the focus back to the element they were on, when it has one with the same id
+// (#1147, #2024).
+function reloadKeepingPlace(fragment, asked) {
   const now = document.activeElement;
-  if (asked || !now || now === document.body || now === placed) {
-    reloadAt("result");
+  const untouched = !now || now === document.body || now === placed
+    || now === document.getElementById("message");
+  if (asked || untouched) {
+    reloadAt(fragment);
     return;
   }
   history.replaceState({ focusBack: now.id || "" }, "", location.pathname + location.search);
   location.reload();
 }
 
-// True on a page reloaded by `reloadAtResult` for a person who had moved on: it leaves the
-// result alone
+// True on a page reloaded by `reloadKeepingPlace` for a person who had moved on: nothing
+// else takes the focus from where `focusTarget` gave it back
 function focusKept() {
   return Boolean(history.state && typeof history.state.focusBack === "string");
 }
@@ -1533,7 +1538,7 @@ function documentPage() {
     say(tr("js.analysing"), true);
     try {
       const job = await send("/api/v1/jobs", json("POST", { kind: "script", document: id, settings }));
-      follow(`/api/v1/jobs/${job.id}/events`, () => {}, () => reloadAt("step-check"));
+      follow(`/api/v1/jobs/${job.id}/events`, () => {}, () => reloadKeepingPlace("step-check"));
     } catch (error) {
       say(explain(error), true);
     }
@@ -1548,7 +1553,9 @@ function documentPage() {
     if (update) update.disabled = false;
   }
   wire(document.getElementById("analyse"), () => analyse({}));
-  if (box.dataset.events) follow(box.dataset.events, () => {}, () => reloadAt("step-check"));
+  if (box.dataset.events) {
+    follow(box.dataset.events, () => {}, () => reloadKeepingPlace("step-check"));
+  }
 
   const speed = voiceSpeed(document.getElementById("speed"));
   // how fast the voice reads letters it spells out (#295)
@@ -1815,7 +1822,7 @@ function jobPage() {
     if (kind === "script" && doc) {
       location.assign(`/documents/${doc}#step-check`);
     } else {
-      reloadAtResult(asked);
+      reloadKeepingPlace("result", asked);
     }
   });
 }
@@ -2125,7 +2132,7 @@ function makingCard() {
     }
     announce(progress, shown.said, chapterReady);
   }, () => {
-    if (!leaving) reloadAtResult(paused);
+    if (!leaving) reloadKeepingPlace("result", paused);
   });
 }
 
