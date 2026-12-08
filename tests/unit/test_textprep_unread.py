@@ -248,11 +248,17 @@ def test_no_question_of_readings_and_unread_spans_asks_itself_along_any_chain() 
 def test_the_citation_guess_asks_only_for_links_and_never_for_the_units_step() -> None:
     """#1515: the units step asks the guess (#1032), so the guess must never ask the units
     step's readings, as the citations step's own finder does. Of the unread spans it asks
-    only links; the clean-up characters its rules read through ask nothing."""
+    only links, which ask only the abbreviations step's readings with every link still in
+    the text, which ask nothing (#1116); the clean-up characters its rules read through ask
+    nothing."""
     asked = questions()["citation guess"]
     kinds_asked = [question for question in asked if question in kinds()]
     assert kinds_asked == ["links", "clean-up characters"]
-    assert [question for question in kinds_asked if questions()[question]] == []
+    assert {question: questions()[question] for question in kinds_asked} == {
+        "links": (readings.BEFORE_LINKS,),
+        "clean-up characters": (),
+    }
+    assert questions()[readings.BEFORE_LINKS] == ()
     assert "units" not in _reached("citation guess")
     assert "citation guess" in _reached("units")
 
@@ -928,9 +934,9 @@ def test_the_abbreviations_step_reads_through_its_row(monkeypatch: pytest.Monkey
 
 
 def test_the_abbreviations_step_assembles_no_unread_spans_and_maps_no_positions() -> None:
-    """It imports no other step's unread spans and no mapping helper; its rules still ask
-    where the links step removes text, the #1112 exception, as the readings do, and where
-    citations go, through the readings module as the units step's rules ask it (#405)."""
+    """It imports no other step's unread spans and no mapping helper; its rules ask where
+    the links step removes text (#1116) and where citations go (#405) through the readings
+    module, as the units step's rules ask them."""
     import ast
     from pathlib import Path
 
@@ -947,8 +953,8 @@ def test_the_abbreviations_step_assembles_no_unread_spans_and_maps_no_positions(
     assert (
         others
         - {
-            "sci2audio.textprep.links.find_links",  # #1112
-            "sci2audio.textprep.links.link_removals",  # #1112
+            # whether a link starts close by, before the links step is asked (#253)
+            "sci2audio.textprep.links.find_links",
             "sci2audio.textprep.readings.Reading",
             "sci2audio.textprep.readings.Unread",  # #405: the citation guess, asked in a text
             "sci2audio.textprep.readings.second_run",
@@ -1023,10 +1029,6 @@ NOT_PRODUCERS = frozenset({"prose", "invisible", "soft_hyphen", "is_stray"})
 
 # (step module, producer of another step module) it may import, with the reason
 EXCEPTIONS = {
-    # #1112: whether an abbreviation before a link reads its full stop is asked of the links
-    # step's removals in a window after the abbreviation (`_Removals`, #253), a text no view
-    # hands the rules; the links step asks the abbreviations step's readings in turn
-    ("abbreviations", "sci2audio.textprep.links.link_removals"): "#1112",
     # #193, #100: the table's entry for the superscript citations asks the hidden runs
     # (`kinds()["superscript citations"].asks`: footnote marks, hidden runs, affiliation
     # marks), and the footnotes module's producer (`marks_by_kind`, `_taken`) finds them with

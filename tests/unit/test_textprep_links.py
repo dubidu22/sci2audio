@@ -308,6 +308,23 @@ def test_a_long_block_of_join_words_before_links_takes_linear_time() -> None:  #
     assert len(found) == 3000
 
 
+def test_a_long_block_of_links_after_abbreviations_takes_linear_time() -> None:  # #1116
+    """Each link after an abbreviation's full stop asks the abbreviations step's readings
+    whether it reads that stop, and that step's readings ask where links go: one pass over
+    the block each, the caches emptied before every run so each run asks anew."""
+    from sci2audio.textprep import AbbreviationStep, readings
+
+    def run(text: str) -> list[Edit]:
+        readings._read.cache_clear()
+        readings._links.cache_clear()
+        document = make_document([(BlockKind.PARAGRAPH, text)])
+        return STEP.find(document, EN) + AbbreviationStep().find(document, EN)
+
+    unit = "See Fig. https://x.org/a. Then e.g. https://x.org/b. More "
+    found = assert_linear(run, lambda n: unit * n, 2000)
+    assert Counter(edit.step for edit in found) == {"links": 4000, "abbreviations": 2000}
+
+
 def test_a_pointer_sentence_names_its_pointer_word() -> None:
     (edit,) = edits("See https://x.org/a and www.x.org for details.")
     assert edit.reason == (

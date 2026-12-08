@@ -360,22 +360,84 @@ def test_the_abbreviations_step_edits_are_its_readings(block: tuple[str, str]) -
     assert {r.category for r in found} <= {AbbreviationStep.category}
 
 
-def test_the_links_step_alone_asks_the_abbreviations_step_past_the_readings() -> None:
-    """The one known exception (#1112): the abbreviations step's readings ask the links step
-    for what it removes, and the links step asks back whether an abbreviation reads its full
-    stop, so that question stays a window-based call outside the readings. Every other step
-    asks the readings."""
+def test_the_links_step_asks_the_abbreviations_step_through_the_readings() -> None:
+    """#1116: the abbreviations step's readings ask the links step for what it removes, and
+    the links step asks whether an abbreviation reads its full stop of the step's readings
+    with every link still in the text, which ask nothing: no step asks another past the
+    readings, and no question asks itself."""
     source = Path(textprep.__file__).parent
     callers = sorted(
         path.name
         for path in source.glob("*.py")
-        if path.name != "abbreviations.py"
-        and re.search(r"\breads_full_stop\(", path.read_text(encoding="utf-8"))
+        if re.search(r"\breads_full_stop\(", path.read_text(encoding="utf-8"))
     )
-    assert callers == ["links.py"]
+    assert callers == []
     asks = readings.dependencies()
     assert asks["abbreviations"] == ()
+    assert asks[readings.BEFORE_LINKS] == ()
     assert readings.BEFORE_CITATIONS in asks["statistics"]
+    asked = readings.questions()
+    assert asked["links"] == (readings.BEFORE_LINKS,)
+    assert "links" in asked["abbreviations"]
+    assert asked[readings.BEFORE_LINKS] == ()
+
+
+def test_the_full_stop_before_a_link_is_asked_along_the_readings_chain(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1116: finding the abbreviations step's readings asks where the links step removes
+    text after "Fig.", and the links step's rules ask, while they are found, whether "Fig."
+    reads its full stop: every question along one chain the loop guard sees."""
+    real = readings._finders()[readings.BEFORE_LINKS]
+    chains: list[tuple[str, ...]] = []
+
+    def recording(text: str, language: str) -> tuple[Reading, ...]:
+        chains.append(tuple(readings._asking()))
+        return tuple(real.read(text, language))
+
+    monkeypatch.setitem(readings._finders(), readings.BEFORE_LINKS, readings.Finder(recording))
+    readings._read.cache_clear()
+    readings._links.cache_clear()
+    try:
+        readings_of("abbreviations", "See Fig. https://x.org/a. Then more.", "en")
+    finally:
+        readings._read.cache_clear()
+        readings._links.cache_clear()
+    assert chains == [("abbreviations", "links", readings.BEFORE_LINKS)]
+
+
+@pytest.mark.parametrize(
+    ("language", "text", "full", "before"),
+    [
+        # "Kap." before a link reads as before what follows it (#253); with the link still
+        # there, a lower-case "https" follows, after which "Kap." is no label's
+        (
+            "de",
+            "Siehe Kap. https://x.org/a (ebd.) hier.",
+            [(6, 10, "Kapitel"), (28, 32, "ebenda")],
+            [(28, 32, "ebenda")],
+        ),
+        # with no link after it, the two read alike
+        ("en", "It holds, e.g. here.", [(10, 14, "for example")], [(10, 14, "for example")]),
+        # nor does it look past a citation: "S. [12] 2021" is "Seite 2021" only once it goes
+        ("de", "Zwischen S. [12] 2021) und ca. 5 kg.", [(9, 11, "Seite"), (27, 30, "zirka")],
+         [(27, 30, "zirka")]),
+    ],
+)  # fmt: skip
+def test_the_abbreviations_before_links_look_past_no_removal(
+    language: str,
+    text: str,
+    full: list[tuple[int, int, str]],
+    before: list[tuple[int, int, str]],
+) -> None:
+    """What the links step asks (#1116): the step's readings judged on the printed text
+    alone, every link and citation still in it; its own readings look past both."""
+    assert [(r.start, r.end, r.words) for r in readings_of("abbreviations", text, language)] == (
+        full
+    )
+    found = readings_of(readings.BEFORE_LINKS, text, language)
+    assert [(r.start, r.end, r.words) for r in found] == before
+    assert {r.category for r in found} <= {AbbreviationStep.category}
 
 
 def test_the_citation_rules_hear_the_abbreviations_with_the_citations_still_there() -> None:
