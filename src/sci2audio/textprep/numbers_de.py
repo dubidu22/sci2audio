@@ -26,7 +26,8 @@ reason quotes the printed text (in English, as every reason in the report).
   "am dritten Mai", "12.03.2019" "zwölfter März 2019", "2019-03-12" the same).
 - N-de-7: fractions "1/2" "ein halb", "2/3" "2 Drittel", "17/20" "17 von 20".
 - N-de-8: ratios "3:1" "3 zu 1"; times "13:30 Uhr" "13 Uhr 30".
-- N-de-9: powers "10⁶" "10 hoch 6", "x²" "x Quadrat".
+- N-de-9: powers "10⁶" "10 hoch 6", "x²" "x Quadrat"; a caret power the units step leaves
+  after a unit, "2 m^5" "2 Meter hoch 5" (#1364).
 - N-de-10: Roman numerals after a keyword ("Kapitel IV" is "Kapitel 4").
 
 The statistics step reads the comparison signs (statistics_de.py); units, %, ×, ≈ and µ are
@@ -1968,6 +1969,31 @@ _JOINED_BEFORE = re.compile(
 _DASH_DIGIT = re.compile(r"\s*[\u2013\u2014\u2012]\s*[\u2212-]?[.,]?\d")
 
 
+# a caret power the units step leaves after a unit it reads: only "^2", "^3" and "^-1" to
+# "^-3" are in its words ("Quadratmeter", "pro Sekunde"), so "2 m^5" is "2 Meter" and "^5",
+# read "hoch 5" as "10^5" is and English reads "to the power of" (#1364)
+_UNIT_POWER = re.compile(
+    r"\^(?:\{(?P<braced>[+\u2212-]?\d+)\}|\((?P<paren>[+\u2212-]?\d+)\)|(?P<bare>[+\u2212-]?\d+))"
+    r"(?![\w⁺⁻^]|[.,]\w)"
+)
+
+
+def _unit_powers(text: str, plain: str) -> list[Candidate]:
+    found = []
+    for unit in readings_of("units", text, "de"):
+        if not text[unit.start : unit.end][-1:].isalpha():
+            continue  # "2 %^5", "2 Mio.^5": no unit symbol takes the power
+        match = _UNIT_POWER.match(plain, unit.end)
+        if match is None:
+            continue
+        exponent = match["braced"] or match["paren"] or match["bare"]
+        printed = text[unit.start : match.end()]
+        words = f" hoch {exponent_words(exponent)}"
+        reason = f'power "{printed}" of a unit read with "{words.strip()}"'
+        found.append(Candidate(match.start(), match.end(), words, reason))
+    return found
+
+
 def _letter_power(exponent: str) -> str | None:
     # only the square has a word, "x Quadrat": German says "x hoch 3" where English says "cubed"
     return " Quadrat" if exponent == "2" else None
@@ -2007,6 +2033,8 @@ def _powers(text: str, plain: str) -> list[Candidate]:
             f" hoch {exponent_words(exponent)}"
         )
         found.append((_power(text, match, words), None if letter else match.start("base")))
+    caret = {c.start for c, _base in found}
+    found += [(c, None) for c in _unit_powers(text, plain) if c.start not in caret]
     for match in _LETTER_POWER.finditer(plain):
         if match["base"] in SQUARED_STATISTICS and match["exp"] == "²":
             continue
