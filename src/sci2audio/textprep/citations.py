@@ -8,11 +8,12 @@ sign or word ("∈ [0, 1]", "CI [1, 3]", "CI: [1, 3]"), nor joined on to such a 
 ("CIs [1, 3] and [2, 4]", D-450). An aside is removed; a citation that is part of the
 sentence ("discussed in [26].", "Refs. [53, 58]", "[12] showed") is read as "reference 26",
 "references 53 and 58"; a bracket holding only lead words and citations ("(see also [48,
-135])") goes whole. Alphanumeric keys ("[MH17]", "[Knu84]", "[GKL+19]"; #254, D-646) are read
-the same way, a needed key as printed ("reference MH17", "Quelle MH17"), but only where the
-document prints each key of the bracket as an entry's label at a line's start ("[MH17]
-Maass, M.: …"), so that names of things shaped like keys ("[Mn12] clusters", "[EU27]") stay
-as printed (#377); look-alikes ("[PM10]") stay as printed in any case.
+135])") goes whole. A heading made only of citations names its section by them: each is read
+as needed ("References 1, 2 and 3", "Smith"; #1281). Alphanumeric keys ("[MH17]", "[Knu84]",
+"[GKL+19]"; #254, D-646) are read the same way, a needed key as printed ("reference MH17",
+"Quelle MH17"), but only where the document prints each key of the bracket as an entry's label
+at a line's start ("[MH17] Maass, M.: …"), so that names of things shaped like keys ("[Mn12]
+clusters", "[EU27]") stay as printed (#377); look-alikes ("[PM10]") stay as printed in any case.
 
 Author-year citations are brackets whose every ";"-part is a citation: optional lead words ("see",
 "e.g.,"), authors (names joined by ",", "and", "&", each maybe with "et al."), years ("2016a,b", "in
@@ -67,7 +68,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cache
 
-from sci2audio.core import Document, Edit, EditKind, Span
+from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
 from sci2audio.textprep.characters import INVISIBLE, SOFT_HYPHEN, clear_of_soft_line_end
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.links import (
@@ -473,6 +474,8 @@ _CLAUSE = re.compile(r"(?:[^,;:!?()\[\]{}.\n]|\.(?=\d))*")
 _NUMBER_START = re.compile(r"[-−+]?\d")
 _TWO_NUMBERS = re.compile(r"\s*(?P<first>\d+)\s*(?P<mark>[,;])(?P<space>\s*)(?P<last>\d+)\s*")
 _LOWER_NEXT = re.compile(r"\s+[a-z]")
+# what may follow a citation that makes a whole heading: "[1]", "[1]." (#1281)
+_HEADING_END = re.compile(r"[\s.:!?]*\Z")
 _AFTER_START = re.compile(r"[.!?,;:]+(?:\s+|\Z)")
 _LOOK_BACK = 300  # characters looked at before a bracket, so a long block costs linear time
 # a number and the word right before it, glued or apart ("Abb.2", "Tabelle 2"), with what
@@ -950,7 +953,7 @@ class CitationStep(TextStep):
                         if kind is EditKind.REPLACE
                         else Edit(Span(view.index, start, end), kind, reason, self.id)
                         for start, end, kind, replacement, reason in rules.block(
-                            read, links, forced
+                            read, links, forced, heading=view.block.kind is BlockKind.HEADING
                         )
                     ]
                 )
@@ -1218,6 +1221,8 @@ class _Rules:
         self.spots: dict[int, tuple[int, bool]] = {}
         self._forced: Mapping[int, bool] = {}
         self._block_text = ""
+        self._heading = False  # the block last read is a heading (#1281)
+        self._whole_heading = False  # ... and holds only brackets, this look only
         self._look_text: str | None = None
         self._origin: Callable[[int], int | None] | None = None
 
@@ -1226,10 +1231,14 @@ class _Rules:
         text: str,
         links: list[tuple[int, int]] | None = None,
         forced: Mapping[int, bool] | None = None,
+        *,
+        heading: bool = False,
     ) -> list[_Found]:
         """The edits for one block's text; `links` are the spans the links step removes.
         `forced` says for brackets of `spots`, by where they open, whether each dates (True)
-        or cites (False) in place of what the rule says (`_looked`)."""
+        or cites (False) in place of what the rule says (`_looked`); `heading` says that the
+        block is a heading."""
+        self._heading = heading
         return _clear_of_soft_line_ends(text, self._looked(text, links, forced))
 
     def _looked(
@@ -1358,6 +1367,7 @@ class _Rules:
         self._run_items, self._round_ends = {}, set()
         self._nest_names, self._whole = {}, set()
         roots = brackets(text)
+        self._whole_heading = self._heading and self._only_brackets(text, roots)
         self._lists = self._bracket_lists(text, roots)
         produced: dict[int, list[_Found]] = {}
         for node in roots:
@@ -3487,11 +3497,26 @@ class _Rules:
 
     def _is_subject(self, text: str, start: int, end: int) -> bool:
         """True if the citation starts a sentence (or a bracket) and a lower-case word follows,
-        not only links the links step removes ("(Smith, 2019) https://x.org", #1493)."""
+        not only links the links step removes ("(Smith, 2019) https://x.org", #1493); or if
+        it is a whole heading, which removed would leave its section with no name (#1281)."""
+        if self._whole_heading:
+            return True
         starts = self._starts_sentence(text, start) or _before(text, start).rstrip().endswith("(")
         return (
             starts and bool(_LOWER_NEXT.match(text, end)) and not self._only_links_after(text, end)
         )
+
+    def _only_brackets(self, text: str, roots: list[_Bracket]) -> bool:
+        """True if `text` holds only the brackets `roots` and what joins a run of them: a
+        heading made of citations names its section by them, so they are not asides (#1281);
+        one that holds a word of its own ("2 Results [3]") keeps its rule."""
+        if not roots or text[: roots[0].open].strip():
+            return False
+        for ahead, node in itertools.pairwise(roots):
+            gap = text[ahead.close + 1 : node.open]
+            if gap.strip() and not self.printed_gap.fullmatch(gap):
+                return False
+        return _HEADING_END.match(text, roots[-1].close + 1) is not None
 
     def _starts_sentence(self, text: str, position: int) -> bool:
         """True at the start of the block or after a sentence end, but not after an
