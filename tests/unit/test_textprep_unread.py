@@ -287,8 +287,15 @@ def test_the_citation_guess_asks_only_for_links_and_never_for_the_units_step() -
             [(10, 29), (33, 46)],
         ),
         (
-            "See https://x.org/a´ (Smith, 2019) [1, 2] now.",
+            "See https://x.org/a´ (Smith, 2019) [1, 2] Now.",
             [(21, 42)],
+            [(20, 41)],
+        ),
+        # only a removed link before it, the run starts the sentence: before a lower-case
+        # word it is the subject, its names read (#2017); German keeps "See" as a word
+        (
+            "See https://x.org/a´ (Smith, 2019) [1, 2] now.",
+            [(21, 22), (27, 34)],
             [(20, 41)],
         ),
     ],

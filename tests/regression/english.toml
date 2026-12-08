@@ -3162,7 +3162,7 @@ blocks = [
 ]
 expected = [
     "Smith it holds.",
-    "it holds.",
+    "Smith it holds.",
     "Text more.",
     "Text more.",
     "Text (more) here.",
@@ -9628,6 +9628,47 @@ expected = [
     "Equation (8) / Table",
     "Equation 3",
     "See Equation. Then more.",
+]
+
+[[case]]
+id = "citation-subject-after-a-removed-link-at-a-sentence-start"
+audit = 0
+issue = 2017
+goal = "A citation that only removed links and their pointer words stand before at a sentence start is judged as if it started the sentence: followed by a lower-case word it is the sentence's subject and is read with a capital, as without the links ('It holds. (see https://example.org) [12] showed it.' reads 'It holds. Reference 12 showed it.', where it read 'It holds. showed it.'), on both runs; a reference word there gives its reading the same capital ('Reference 12', where it read 'reference 12'). Followed by an upper-case word or a full stop it goes as before (D-577, #2017, ruling of 7 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "It holds. (see https://example.org) [12] showed it." },
+    { kind = "paragraph", text = "It holds. (see https://example.org)[12] showed it." },
+    { kind = "paragraph", text = "It holds. https://example.org [12] showed it." },
+    { kind = "paragraph", text = "(see https://example.org) [12] showed it." },
+    { kind = "paragraph", text = "It holds. https://example.org (Smith, 2019) showed it." },
+    { kind = "paragraph", text = "See https://example.org [12] showed it." },
+    { kind = "paragraph", text = "It holds. https://example.org Ref. [12] showed it." },
+    { kind = "paragraph", text = "It holds. https://example.org [12] It went." },
+    { kind = "paragraph", text = "It holds. https://example.org [12]. Then." },
+]
+expected = [
+    "It holds. Reference 12 showed it.",
+    "It holds. Reference 12 showed it.",
+    "It holds. Reference 12 showed it.",
+    "Reference 12 showed it.",
+    "It holds. Smith showed it.",
+    "Reference 12 showed it.",
+    "It holds. Reference 12 showed it.",
+    "It holds. It went.",
+    "It holds. Then.",
+]
+
+[[case]]
+id = "citation-after-a-read-link-at-a-sentence-start-with-links-off"
+audit = 0
+issue = 2017
+goal = "With the Links category off a link is read and is part of its sentence, so a citation after it starts no sentence and stays an aside, as before #2017: 'It holds. https://example.org [12] showed it.' reads 'It holds. https://example.org showed it.' on both runs (#1493, D-577)."
+switched_off = ["links"]
+blocks = [
+    { kind = "paragraph", text = "It holds. https://example.org [12] showed it." },
+]
+expected = [
+    "It holds. https://example.org showed it.",
 ]
 
 [[case]]
