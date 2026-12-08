@@ -821,6 +821,15 @@ def _part_pattern(words: CitationWords) -> re.Pattern[str]:
     )
 
 
+@cache
+def author_year_part(language: str) -> re.Pattern[str]:
+    """The shape of one ";"-part of an author-year citation in `language` ("see Smith et al.,
+    2019, p. 8"), the one these rules match before they judge its names: the statistics step
+    looks past a bracket of such parts after an arrow, which has no operand where only
+    citations follow it (#1302)."""
+    return _part_pattern(WORDS[language])
+
+
 def _numeric_aside_pattern(words: CitationWords) -> re.Pattern[str]:
     leads = "|".join(
         re.escape(lead).replace(r"\ ", r"\s+") for lead in sorted(words.lead, key=len, reverse=True)
