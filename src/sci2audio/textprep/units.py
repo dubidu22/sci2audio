@@ -44,7 +44,10 @@ Edits cover the unit or symbol only, never the number, so they never overlap the
 steps (#67); the one exception is a raised mass number of one to three digits, which no
 number rule reads (#449). Furniture and placeholder blocks are claimed whole by other steps
 and skipped. The edits come from the step's readings (`find_readings`), which are also what
-the other steps learn of it through the readings module (#1107).
+the other steps learn of it through the readings module (#1107). One thing only the document
+knows: a unit that is the first part of a word the line-end hyphen step joins ("1234 mi-" and
+"ce", "mice") is no unit, and has no edit; the readings, which see one block's text, still
+read it (#1287).
 
 **Doubts** (#1655): one letter after a number may be a unit or a variable. A slanted maths
 letter ("2 𝑚", "2 ℎ") is a variable to the rule and a plain one a unit, also beside an operator
@@ -70,6 +73,7 @@ from types import MappingProxyType
 from sci2audio.core import Document, Edit, EditKind, Span
 from sci2audio.textprep.doubts import Doubt, Findings, Option, doubt_id
 from sci2audio.textprep.footnotes import as_superscripts, raised_exponents, raised_numbers
+from sci2audio.textprep.hyphens import HYPHENS, LineEndHyphenStep
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
     DOUBLE_ARROW,
@@ -292,6 +296,35 @@ class _Spot:
     as_variable: Reading | None = None
 
 
+class _Joins:
+    """The words the line-end hyphen step joins in a document, asked once and only where a
+    reading ends at a line-end hyphen (#1287)."""
+
+    def __init__(self, document: Document, context: StepContext) -> None:
+        self._document = document
+        self._context = context
+        self._joined: dict[int, frozenset[int]] | None = None
+
+    def unsplit(self, view: BlockView, found: Sequence[Reading]) -> Sequence[Reading]:
+        """`found` without the readings that end at a hyphen the line-end hyphen step joins:
+        the first part of a word split at a line end, which is no unit ("mi-" and "ce" are
+        "mice", not "milesce"), as a second run sees the joined word. Where the step keeps
+        the hyphen ("km-" and "scale"), the unit is read as in the printed "km-scale"."""
+        read = view.read
+        ending = [r for r in found if r.end > r.start and _hyphen_at(read, r.end)]
+        if not ending:
+            return found
+        if self._joined is None:
+            self._joined = LineEndHyphenStep().joined(self._document, self._context)
+        hyphens = self._joined.get(view.index, frozenset())
+        split = {r for r in ending if view.printed_span(r.end, r.end + 1)[0] in hyphens}
+        return [r for r in found if r not in split] if split else found
+
+
+def _hyphen_at(text: str, position: int) -> bool:
+    return position < len(text) and text[position] in HYPHENS
+
+
 class UnitStep(TextStep):
     """Read units after numbers, magnitude letters and number symbols as words."""
 
@@ -311,6 +344,7 @@ class UnitStep(TextStep):
         exponents = raised_exponents(document)
         edits = []
         doubts: list[Doubt] = []
+        joins = _Joins(document, context)
         for view in second_run(self.id, document, context).blocks():
             index, text = view.index, view.block.text
             # a raised exponent is read as printed, in superscripts (#576)
@@ -319,7 +353,9 @@ class UnitStep(TextStep):
             # last (D-150): a bold "1 s" is "1 s" to a second run, which reads "eine Sekunde"
             # (#1082); so are slanted units of more than one letter (#1709)
             plain = _as_read(printed.read, table)
-            readings: Sequence[Reading] = readings_of(self.id, printed.read, context.language)
+            readings: Sequence[Reading] = joins.unsplit(
+                printed, readings_of(self.id, printed.read, context.language)
+            )
             spots = _spots(plain, readings, table, context.language)
             chosen: frozenset[Reading] = frozenset()
             if spots:
