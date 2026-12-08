@@ -226,8 +226,9 @@ _WORDS = Words(
     before_number=frozenset({_DF_WORD}),
 )
 
-# S4: confidence intervals
-_CI = re.compile(r"(?<![\w′'])CI(?P<plural>s)?(?![\w′'])")
+# S4: confidence intervals; a "CI" a hyphen joins to a word opens a compound ("CI-based"),
+# left as printed (#2039)
+_CI = re.compile(r"(?<![\w′'])CI(?P<plural>s)?(?![\w′']|-[^\W\d_])")
 # a closing bracket may stand between: the interval rule removes it ("[1, 3]% CI")
 _AFTER_PERCENT = re.compile(r"\d[\])]?\s?%\s*\Z")
 _INTERVAL = re.compile(
