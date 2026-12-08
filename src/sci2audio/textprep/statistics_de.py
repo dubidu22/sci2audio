@@ -129,11 +129,11 @@ WORDS_DE = Words(
 )
 
 # S-de-4: confidence intervals; "95 %-KI" puts a hyphen between, "95-%-KI" one before "%"
-# too (#2041)
-CI_DE = re.compile(r"(?<![\w′'])(?P<name>KI|CI)(?P<plural>s)?(?![\w′'])")
+# too (#2041). A "KI" a hyphen joins to a word opens a compound ("50 % KI-Anteil" may be
+# Künstliche Intelligenz), left as printed (#2039)
+CI_DE = re.compile(r"(?<![\w′'])(?P<name>KI|CI)(?P<plural>s)?(?![\w′']|-[^\W\d_])")
 AFTER_PERCENT_DE = re.compile(r"[\d⁰¹²³⁴⁵⁶⁷⁸⁹][\])]?(?:\s?|-)%\s*-?\Z")
 _HYPHEN_JOINED = "-%-"  # "95-%-KI": the hyphens join it all, as the bracketed row reads it
-_COMPOUND = re.compile(r"-[^\W\d_]")  # "KI-Niveau"
 _SENTENCE_STOP = re.compile(r"[.!?](?!\d)")
 _SPACES = re.compile(r"\s*")
 _LINK_HINT = re.compile(r"https?://|www\.|@|doi|arxiv", re.IGNORECASE)
@@ -255,10 +255,6 @@ def ci_runs_de(
                 starts = [removal_start for removal_start, _ in removed]
             at = _past_removals(plain, end, removed, starts)
         if not percent and not BEFORE_CI_THING.match(plain, at):
-            continue
-        if percent and plain.endswith(_HYPHEN_JOINED, 0, start) and _COMPOUND.match(plain, end):
-            # "95-%-KI-Niveau" stayed printed before "95-%-KI" was read, and a compound's
-            # reading is not this step's to choose (#2039)
             continue
         intervals = []
         interval = _INTERVAL.match(plain, at)
