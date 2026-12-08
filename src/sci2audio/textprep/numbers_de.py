@@ -710,8 +710,12 @@ def _x_left_alone(text: str, end: int) -> bool:
 def _unit_left_alone(text: str, end: int) -> bool:
     """True if a unit follows the number that the units step leaves as printed ("Kapitel
     2,55 m"): read "2 Komma 5 5 m", a second run would read "5 m" as "5 Meter". An "x" the
-    units step reads after it is no such unit ("12,5x": the x is "mal")."""
-    return _unit_follows(text, end) and not _unit_read_after(text, end)
+    units step reads after it is no such unit ("12,5x": the x is "mal"). A unit glued by a
+    hyphen counts too: "Kapitel 2,5-%" read "2 Komma 5-%" would be "5-Prozent" next time (#1340)."""
+    follows = _unit_follows(text, end) or (
+        text[end : end + 1] == "-" and unit_starts_at(text, end + 1, "de")
+    )
+    return follows and not _unit_read_after(text, end)
 
 
 _SPACED = re.compile(r"\s{1,2}")
@@ -766,10 +770,13 @@ def unit_read_after_per(text: str, position: int, language: str) -> bool:
 
 def _unit_read_after(text: str, end: int) -> bool:
     """True if the units step reads the unit, magnitude letter or "x" right after the number
-    that ends at `end`, glued or after the space it allows ("2,55 m", "1 %-Hürde", "12,5x");
-    not a sign, a "1" it reads as a word, or the micro sign it reads as the Greek letter."""
+    that ends at `end`, glued, after the space it allows or after a hyphen ("2,55 m", "1
+    %-Hürde", "12,5x", "2,5-%"); not a sign, a "1" it reads as a word, or the micro sign it
+    reads as the Greek letter."""
     found = first_from(readings_of("units", text, "de"), end)
-    if found is None or found.start - end > 2 or text[end : found.start].strip():
+    if found is None or found.start - end > 2:
+        return False
+    if text[end : found.start].strip() and text[end : found.start] != "-":
         return False
     printed = text[found.start : found.end].strip()
     return printed not in (*_UNIT_SIGNS, _MICRO_SIGN) and not printed[:1].isdigit()
