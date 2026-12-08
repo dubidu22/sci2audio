@@ -101,6 +101,43 @@ def test_other_text_is_not_a_link(text: str) -> None:
     assert links(text) == []
 
 
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        # a bracket glued inside the address and closed after white space later in the
+        # sentence is a bracket of its own, as with a space before it (#2002)
+        (
+            "vgl. https://x.org/d(siehe https://x.org/c) stört.",
+            ["https://x.org/d", "https://x.org/c"],
+        ),
+        (
+            "Noise https://x.org/d(see https://x.org/c) hurts.",
+            ["https://x.org/d", "https://x.org/c"],
+        ),
+        ("Text https://x.org/d[see the code] here.", ["https://x.org/d"]),
+        ("Text https://x.org/d(see e.g. the code) here.", ["https://x.org/d"]),
+        ("Text https://x.org/d.(see the code) here.", ["https://x.org/d"]),
+        # a bracket closed inside the address stays in it
+        (
+            "(https://en.wikipedia.org/wiki/Foo_(bar)) here",
+            ["https://en.wikipedia.org/wiki/Foo_(bar)"],
+        ),
+        ("See https://x.org/d(v2) here.", ["https://x.org/d(v2)"]),
+        # a glued bracket never closed, or closed only in a later sentence, stays in it
+        ("Text https://x.org/d(v2 here.", ["https://x.org/d(v2"]),
+        ("Text https://x.org/d(v2 here. Then (more) text.", ["https://x.org/d(v2"]),
+        # nor one that would leave no address before it
+        ("See http://(Mr 2019) here.", ["http://(Mr"]),
+        # inside a bracket opened before the address its closer may be that one's (D-630)
+        ("Lee (see https://x.org/a(Smith, 2019), it holds.", ["https://x.org/a(Smith"]),
+    ],
+)
+def test_an_address_ends_before_a_glued_bracket_closed_later_in_the_sentence(
+    text: str, found: list[str]
+) -> None:
+    assert links(text) == found
+
+
 # ---- line breaks inside a link (D-170) ---------------------------------------------------
 
 
@@ -302,6 +339,24 @@ def test_merged_runs_are_one_edit_that_names_both_links() -> None:
 def test_a_long_block_of_links_takes_linear_time() -> None:  # S2
     found = assert_linear(edits, lambda n: "Data at https://x.org/a and more. " * n, 3000)
     assert len(found) == 3000  # 102,000 characters
+
+
+def test_a_long_block_of_links_glued_to_brackets_takes_linear_time() -> None:  # #2002
+    """Each address with a bracket glued inside it looks ahead once, for its first bracket,
+    over full stops of abbreviations that end no sentence."""
+    found = assert_linear(
+        edits,
+        lambda n: "Data at https://x.org/a((see e.g. https://x.org/b) e.g. more) and. " * n,
+        3000,
+    )
+    assert len(found) == 6000  # each address ends before its bracket, so two per sentence
+
+
+def test_a_long_address_of_glued_brackets_takes_linear_time() -> None:  # #2002
+    found = assert_linear(
+        links, lambda n: "Data at https://x.org/" + "(" * n + " more) here.", 3000
+    )
+    assert len(found) == 1
 
 
 def test_a_long_block_of_join_words_before_links_takes_linear_time() -> None:  # #402
