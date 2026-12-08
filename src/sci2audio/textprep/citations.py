@@ -157,6 +157,11 @@ class CitationWords:
     # more words that join a run of citations as `and_word` does, read as printed: "sowie",
     # "bzw." (#1396)
     run_words: tuple[str, ...] = ()
+    # pair frames, each its first half (a word of `pair_words`) and its second: "sowohl [1] als
+    # auch [3]" is a run whose join is read as printed, each bracket where it stands, but only
+    # right after the first half, so "sowohl in A [1] als auch [3]" keeps its second item
+    # (#1401)
+    frames: tuple[tuple[str, str], ...] = ()
     # how the units step reads "%" after a number with a space, "" where it leaves it (#634)
     percent_said: str = ""
     # a page after a numeric citation's source, and how it is read: "[12, p. 3]" (#257)
@@ -379,6 +384,7 @@ WORDS: dict[str, CitationWords] = {
         or_word="oder",
         nest_words=("sowie",),
         run_words=("sowie", "bzw."),
+        frames=(("sowohl", "als auch"),),
         percent_said="Prozent",
         join_words=r"und|oder|sowie|bzw\.|bzw|&",
         page_lead=r"S\.|Seiten?|pp?\.",
@@ -395,7 +401,7 @@ WORDS: dict[str, CitationWords] = {
             "haushaltsjahr", "geschäftsjahr", "berichtsjahr", "kalenderjahr", "schuljahr",
             "studienjahr",
         )),
-        pair_words=frozenset(["zwischen", "beide", "beiden"]),
+        pair_words=frozenset(["zwischen", "beide", "beiden", "sowohl"]),
         spans=(("zwischen", "und"), ("von", "bis")),
         determiners=frozenset((
             "der", "die", "das", "den", "dem", "des", "ein", "eine", "einem", "einen", "einer",
@@ -1084,6 +1090,8 @@ class _Rules:
         self.list_gap = re.compile(rf"\s*,\s*|(?:\s*,)?\s+(?P<join>{words.and_word})\s+")
         # ... or "or" between the items of a list of numbers: "[1], [2] or [3]" (#622)
         self.or_gap = re.compile(rf"(?:\s*,)?\s+{words.or_word}\s+")
+        # ... or "&", which joins a list of numbers as "and" does: "[1], [2] & [3]" (#1401)
+        self.ampersand_gap = re.compile(r"(?:\s*,)?\s*&\s*")
         self._lists: dict[int, list[_Bracket]] = {}  # this look only
         # what each list holds, as `_spoken` reads it
         self._insides: dict[int, str | tuple[str, ...]] = {}
@@ -1097,6 +1105,7 @@ class _Rules:
         # "," does (#1429)
         self.printed_gap = re.compile(
             rf"\s*[,;]\s*|(?:\s*,)?\s+(?:{words.and_word}|{words.or_word})\s+|\s*[-–—]\s*"
+            r"|(?:\s*,)?\s*&\s*"
         )
         self.pair_gap = re.compile(rf"\s+{words.and_word}\s+")
         phrases = "|".join(
@@ -1112,6 +1121,10 @@ class _Rules:
         # ... and a word of `run_words` alone, which joins no list (#1396)
         only = "|".join(map(re.escape, words.run_words)) or r"(?!)"
         self.run_word_gap = re.compile(rf"(?:\s*,)?\s+(?:{only})\s+")
+        # ... and the second half of a pair frame after its first (#1401)
+        self.frame_gaps = {
+            head: re.compile(rf"\s+{_phrase(partner)}\s+") for head, partner in words.frames
+        }
         self._run_items: dict[int, _RunItem] = {}  # this look only
         self._round_ends: set[int] = set()  # where the author-year ones end, this look only
         # a join word before and after a removal, which would read side by side (#628)
@@ -2578,7 +2591,10 @@ class _Rules:
                 if (
                     ahead is not None
                     and item.start == node.open
-                    and self.run_gap.fullmatch(text, ahead.end, node.open)
+                    and (
+                        self.run_gap.fullmatch(text, ahead.end, node.open)
+                        or self._frame_gap(text, runs[-1][0], ahead.end, node.open)
+                    )
                 ):
                     runs[-1].append(node)
                     continue
@@ -2588,13 +2604,15 @@ class _Rules:
     def _one_run(self, text: str, runs: list[list[_Bracket]], number: int) -> bool:
         """True if run `number` is decided as one citation: two or more brackets, one an
         author-year one (a run of numeric ones alone is a list, D-791) or a word of
-        `run_words` between two, which joins no list ("[1] sowie [2]", #1396); a bracket glued
+        `run_words` between two, which joins no list ("[1] sowie [2]", #1396), or a pair
+        frame's second half ("sowohl [1] als auch [3]", #1401); a bracket glued
         on after it that holds no decision of its own leaves it decided bracket by bracket."""
         run = runs[number]
         if len(run) < 2:
             return False
         if not any(self._run_items[node.open].names for node in run) and not any(
             self.run_word_gap.fullmatch(text, self._run_items[ahead.open].end, node.open)
+            or self._frame_gap(text, run[0], self._run_items[ahead.open].end, node.open)
             for ahead, node in itertools.pairwise(run)
         ):
             return False
@@ -2602,6 +2620,13 @@ class _Rules:
             end = self._run_items[run[-1].open].end
             return not _adjacent(text, end, runs[number + 1][0].open)
         return True
+
+    def _frame_gap(self, text: str, head: _Bracket, end: int, position: int) -> bool:
+        """True if the text from `end` to `position` is the second half of the pair frame whose
+        first half stands right before the run that `head` starts: "sowohl [1] als auch [3]"
+        (#1401)."""
+        gap = self.frame_gaps.get(self._previous_word(text, self._run_items[head.open].start))
+        return gap is not None and gap.fullmatch(text, end, position) is not None
 
     def _run_read(self, text: str, items: list[_RunItem]) -> list[_Found]:
         """The edits of one run of citations (#111, #1392): one removal for an aside, else
@@ -2681,9 +2706,10 @@ class _Rules:
         ranges, or listed keys; no page, no German decimal interval) set off only by "," and
         "and": "[1], [2] and [3]", "[1, 2], [3]", "[MH17], [Fa14] and [Ka20]", and "[1] and [2],
         [3]" too (read "references 1 and 2, here" bracket by bracket before); numbers also by
-        "or", alone or mixed with "and" (#622, #1255). Numeric brackets joined by dashes are
-        one item, a range, as "[1–3]" is: alone ("[1]–[3]", #623) or in a longer run ("[1]–[3],
-        [5]", #1239), holding lists or chained ("[1, 2]–[3]", "[1]–[3]–[5]", #1280).
+        "or", alone or mixed with "and" (#622, #1255), and by "&" as by "and" (#1401). Numeric
+        brackets joined by dashes are one item, a range, as "[1–3]" is: alone ("[1]–[3]",
+        #623) or in a longer run ("[1]–[3], [5]", #1239), holding lists or chained ("[1,
+        2]–[3]", "[1]–[3]–[5]", #1280).
         A later bracket that a number is glued after ends a run of single brackets before it;
         a range, or a run that holds one, takes it as its last (#1280). Whether the
         brackets are citations at all (no interval, no label's number) is decided at the first
@@ -2747,6 +2773,9 @@ class _Rules:
             ahead = squares[last + 1]
             gap = self.list_gap.fullmatch(text, squares[last].close + 1, ahead.open)
             join = "and" if gap is not None and gap["join"] is not None else None
+            if gap is None and kind == "numbers":
+                gap = self.ampersand_gap.fullmatch(text, squares[last].close + 1, ahead.open)
+                join = "and"
             if gap is None and kind == "numbers":
                 gap = self.or_gap.fullmatch(text, squares[last].close + 1, ahead.open)
                 join = "or"
@@ -3666,6 +3695,11 @@ def _keeps_text(found: list[_Found], node: _Bracket) -> bool:
 def _adjacent(text: str, end: int, position: int) -> bool:
     """True if only white space stands between `end` and `position`."""
     return end <= position and not text[end:position].strip()
+
+
+def _phrase(words: str) -> str:
+    """A pattern for printed words, any white space between them: "als auch" (#1401)."""
+    return re.escape(words).replace(r"\ ", r"\s+")
 
 
 def _before_removals(
