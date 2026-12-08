@@ -8001,3 +8001,30 @@ expected = [
     "Es war am 12.12. 3. Mai.",
     "Es war am 12.12. 3. Mai.",
 ]
+
+[[case]]
+id = "de-a-roman-numeral-glued-to-an-abbreviated-part-keyword-before-a-full-stop"
+audit = 0
+issue = 1338
+goal = "A Roman numeral glued to an abbreviated part keyword ('Kap.I. Teil', 'Bd.I. Teil', 'Kap.I. Mai') is left as printed where '1.' would be an ordinal or a date on a second run, as the spaced 'Kap. I. Teil' is (#976): the second run sees the abbreviation's reading with a space before the numeral, so both runs read 'Kapitel I. Teil', never 'Kapitel erster Teil'; where the reading makes no ordinal ('Kap.I. Kapitel' is 'Kapitel 1. Kapitel', though the printed 'Kap.1. Kapitel' would make one) the numeral is read (#1338)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Kap.I. Teil" },
+    { kind = "paragraph", text = "Bd.I. Teil" },
+    { kind = "paragraph", text = "Kap.I. Mai" },
+    { kind = "paragraph", text = "Kap.II. Teil" },
+    { kind = "paragraph", text = "Kap.I. Absatz" },
+    { kind = "paragraph", text = "Kap.I und II sind kurz." },
+    { kind = "paragraph", text = "Kap.I. Kapitel" },
+    { kind = "paragraph", text = "Siehe Bd.I. Band 2." },
+]
+expected = [
+    "Kapitel I. Teil",
+    "Band I. Teil",
+    "Kapitel I. Mai",
+    "Kapitel II. Teil",
+    "Kapitel 1. Absatz",
+    "Kapitel 1 und 2 sind kurz.",
+    "Kapitel 1. Kapitel",
+    "Siehe Band 1. Band 2.",
+]

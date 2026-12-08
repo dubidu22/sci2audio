@@ -2263,7 +2263,9 @@ def _ordinal_on_a_second_run(plain: str, start: int, end: int, digits: str) -> b
     read = _read_before(plain, start)
     if read is not None and read[0] >= low:
         printed = plain[read[0] : start]
-        gap = printed[len(printed.rstrip()) :]
+        # the reading's words stand apart from the numeral even where none was printed:
+        # "Kap.I. Teil" is "Kapitel I. Teil" on a second run, never "KapitelI. Teil" (#1338)
+        gap = printed[len(printed.rstrip()) :] or " "
         before = plain[low : read[0]] + read[1] + gap
     around = before + digits + plain[end : end + 2 * WINDOW]
     at, stop = len(before), len(before) + len(digits) + 1  # the full stop with it
