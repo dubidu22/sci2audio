@@ -9563,3 +9563,23 @@ expected = [
     "It holds 1,234 miles- ce here.",
     "A 10 kilometre-scale map.",
 ]
+
+[[case]]
+id = "units-an-x-with-a-bracket-glued-after-it-is-an-indexed-name"
+audit = 0
+issue = 1360
+goal = "A square bracket glued to the x of 'Nx' makes 'x[2]' an indexed name, as 'f[2]' and 'Tr[ρ]' are: '3x[2]' stays as printed on both runs, where it read '3 times [2]' and on a second run '3 times', the bracket then a citation after a word. With a space before the bracket ('3x [2]') or nothing glued ('3x') it reads '3 times' as before, and 'shown[2]' and 'f[2]' stay as printed (#1360)."
+blocks = [
+    { kind = "paragraph", text = "3x[2]" },
+    { kind = "paragraph", text = "It is 3x[2] faster." },
+    { kind = "paragraph", text = "It is 3X[2] faster and 3x[a] slower." },
+    { kind = "paragraph", text = "It is 3x [2] faster and 3x slower." },
+    { kind = "paragraph", text = "It was shown[2] that f[2] holds." },
+]
+expected = [
+    "3x[2]",
+    "It is 3x[2] faster.",
+    "It is 3X[2] faster and 3x[a] slower.",
+    "It is 3 times faster and 3 times slower.",
+    "It was shown[2] that f[2] holds.",
+]
