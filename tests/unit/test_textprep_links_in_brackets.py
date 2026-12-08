@@ -42,9 +42,10 @@ def test_an_address_ends_at_the_bracket_it_closes_before_a_glued_bracket(
     [
         # #326
         ("en", "(Smith, 2019, https://example.org)(Smith, 2019) it holds.", "Smith it holds."),
-        ("en", "(see https://example.org)(Smith, 2019) it holds.", "it holds."),
+        # only a removed link before it, it starts the sentence, so it is its subject (#2017)
+        ("en", "(see https://example.org)(Smith, 2019) it holds.", "Smith it holds."),
         ("en", "Text (see https://example.org)(Smith, 2019) more.", "Text more."),
-        ("de", "(siehe https://example.org)(Müller, 2019) es gilt.", "es gilt."),
+        ("de", "(siehe https://example.org)(Müller, 2019) es gilt.", "Müller es gilt."),
         # #337: a join word or separator the link leaves at the bracket's edge goes with it
         ("en", "It holds (see https://example.org and Lee, 2019) here.", "It holds here."),
         ("en", "It holds (https://example.org, Lee, 2019) here.", "It holds here."),
