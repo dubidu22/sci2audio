@@ -43,7 +43,7 @@ from types import MappingProxyType
 from sci2audio.core import Document, Edit
 from sci2audio.textprep.characters import ACCENTS, INVISIBLE, SOFT_HYPHEN
 from sci2audio.textprep.citations import WORDS as CITATION_WORDS
-from sci2audio.textprep.citations import author_year_part
+from sci2audio.textprep.citations import author_year_bracket
 from sci2audio.textprep.notation import (
     ARROW_JOINS,
     BEFORE_CI_THING,
@@ -1081,9 +1081,11 @@ def _operand_after_arrow(plain: str, position: int, language: str, derivation: b
     "bzw.", which that step reads ("A ⇒ [1] or [2]." is "A ⇒ references 1 or 2."). A word
     after a spaced negation sign is no operand either: the sign negates nothing ("A ⇒ ¬ and
     B", #1302), while a symbol, a single letter or a word glued to it is negated ("A ⇒ ¬ B",
-    "A ⇒ ¬and"). An arrow after a removed citation is one: a second run sees its words."""
-    at, negated, cited = position, False, False
-    gap = _citation_shapes(_language_of(language))[2]
+    "A ⇒ ¬and"). An arrow after a removed citation is one: a second run sees its words; so
+    is a join word that goes with a bracket after it right after the arrow then ("A ⇒ [1] &
+    [B]" is "A ⇒ & [B]", #1896)."""
+    at, negated, cited, cited_end = position, False, False, position
+    gap = _citation_shapes(_language_of(language))[1]
     read_joins = CITATION_WORDS[_language_of(language)].before
     while True:
         if negation := _NEGATIONS.match(plain, at):
@@ -1101,25 +1103,31 @@ def _operand_after_arrow(plain: str, position: int, language: str, derivation: b
             end, items = more, items + 1
         if items == 2 and numeric and either:
             return True  # a pair the citations step reads: "references 1 or 2" (#622, #2059)
-        at = _SPACE.match(plain, end).end()  # type: ignore[union-attr]
+        at, cited_end = _SPACE.match(plain, end).end(), end  # type: ignore[union-attr]
     if negated and at and plain[at - 1].isspace():
         word = _WORD_AFTER.match(plain, at)
         if word is not None and _prose_word(word.group()):
             return False
     if _OPERAND.match(plain, at):
         return True
+    if not cited:
+        return False
+    if not negated:
+        seen = plain[:position] + plain[cited_end:]
+        if _join_word_goes(seen, _left_end(seen, position), None, language):
+            return True
     ahead = _STARRED_ARROW_AHEAD if derivation else _ARROW_AHEAD
-    return cited and ahead.match(plain, at) is not None
+    return ahead.match(plain, at) is not None
 
 
 @cache
-def _citation_shapes(language: str) -> tuple[re.Pattern[str], re.Pattern[str], re.Pattern[str]]:
-    """The citations the citations step removes beside an arrow that this step looks past,
-    besides a numeric one (`_NUMERIC_CITATION`), in `language` ("en" or "de"): a numeric one
-    with its source's page ("[12, p. 3]", "[1, S. 3]", #257), one ";"-part of an author-year
-    one, and what joins two brackets of a list ("[1] and [2]", "[1], [2]", "[1] & [2]", "[1]
-    sowie [2]", "[1], [2] or [3]", #257, #1401, #1396, #622), as that step's own words say
-    them; the group "or" holds a word that joins as "or" does ("or", "bzw.", #2059)."""
+def _citation_shapes(language: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """What this step looks past beside an arrow besides a numeric citation and an
+    author-year one, in `language` ("en" or "de"): a numeric citation with its source's page
+    ("[12, p. 3]", "[1, S. 3]", #257) and what joins two citations of a list ("[1] and [2]",
+    "[1], [2]", "[1] & [2]", "[1] sowie [2]", "[1], [2] or [3]", #257, #1401, #1396, #622),
+    as the citations step's own words say them; the group "or" holds a word that joins as
+    "or" does ("or", "bzw.", #2059)."""
     words = CITATION_WORDS[language]
     page = r"[1-9]\d{0,4}"
     paged = re.compile(
@@ -1128,22 +1136,23 @@ def _citation_shapes(language: str) -> tuple[re.Pattern[str], re.Pattern[str], r
     )
     joins = "|".join(map(re.escape, (words.and_word, *words.run_words)))
     ors = "|".join(map(re.escape, (words.or_word, *(word for word, _ in words.or_words))))
-    gap = re.compile(rf"\s*[,;]\s*|(?:\s*,)?\s+(?:(?P<or>{ors})|{joins})\s+|(?:\s*,)?\s*&\s*")
-    return paged, author_year_part(language), gap
+    # a join word first, so that ", or [2]" is a join by "or" and not a comma before a word
+    gap = re.compile(rf"(?:\s*,)?\s+(?:(?P<or>{ors})|{joins})\s+|(?:\s*,)?\s*&\s*|\s*[,;]\s*")
+    return paged, gap
 
 
 def _citation_end(plain: str, at: int, language: str) -> int | None:
     """Where a bracket at `at` ends that the citations step removes as a citation beside an
     arrow (`_operand_after_arrow`), or None: a numeric one, unless a number is glued after it
     ("[1; 3],1") or it holds a German interval of decimals (#1246), one with its source's
-    page, or one whose every ";"-part is shaped as an author-year citation, round or square
-    ("(Smith, 2019)", "[Smith et al. 2019]", #1302)."""
+    page, or one whose every ";"-part is an author-year citation, round or square, as that
+    step judges a part on its own ("(Smith, 2019)", "[Smith et al. 2019]", #1302)."""
     if cited := _NUMERIC_CITATION.match(plain, at):
         inside = cited["inside"]
         if _is_german(language) and ";" in inside and _DECIMAL_COMMA.search(inside):
             return None
         return cited.end()
-    paged, part, _ = _citation_shapes(_language_of(language))
+    paged, _ = _citation_shapes(_language_of(language))
     if cited := paged.match(plain, at):
         return cited.end()
     opening = plain[at : at + 1]
@@ -1153,7 +1162,7 @@ def _citation_end(plain: str, at: int, language: str) -> int | None:
     inside = plain[at + 1 : end]
     if end < 0 or not inside.strip() or any(c in inside for c in "()[]"):
         return None
-    if all(part.match(piece) for piece in inside.split(";")):
+    if author_year_bracket(inside, _language_of(language)):
         return end + 1
     return None
 

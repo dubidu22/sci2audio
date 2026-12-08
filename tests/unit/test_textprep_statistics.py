@@ -398,6 +398,10 @@ def test_a_citation_after_a_negation_sign_is_no_operand(printed: str, said: str)
         # ... a numeric pair joined by "or", which the citations step reads ("references 1
         # or 2", #622)
         ("So A ⇒ [1] or [2].", "So A implies [1] or [2]."),
+        ("So A ⇒ [1], or [2].", "So A implies [1], or [2]."),
+        # ... and a join word that goes with a bracket after it, which a second run sees
+        # right after the arrow (#1896)
+        ("So A ⇒ [1] & [B] here.", "So A implies [1] & [B] here."),
         ("So A ⇒ ¬[1] or [2].", "So A implies ¬[1] or [2]."),
         ("So A ⇒ ¬ B.", "So A implies ¬ B."),
         ("So A ⇒ ¬and B", "So A implies ¬and B"),
