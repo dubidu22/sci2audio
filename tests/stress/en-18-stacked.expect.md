@@ -4,7 +4,7 @@ Where a citation, a sign, a unit, an abbreviation, a statistic and a link meet i
 
 | Printed | Expected reading | Status |
 |---|---|---|
-| `at 5 °C (Okafor, 2019) > 3x the noise floor` | the same on both runs ("3 times the noise floor"); today run 1 "greater than 3x", run 2 "greater than 3 times" | open: #1355 |
+| `at 5 °C (Okafor, 2019) > 3x the noise floor` | "5 degrees Celsius greater than 3 times the noise floor" on both runs, the citation gone (#1355) | handled: units |
 | `at 2 °C [4] < 2x the floor` | "2 degrees Celsius less than 2 times the floor", the citation gone | handled: citations |
 | `rated for −10 to 40 °C (Brandt, 2018), and` | "minus 10 to 40 degrees Celsius," | handled: units |
 | `in the range 4–8 °C [5, 6] throughout` | "4 to 8 degrees Celsius throughout" | handled: units |

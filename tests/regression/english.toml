@@ -9167,6 +9167,42 @@ expected = [
 ]
 
 [[case]]
+id = "a-sign-after-a-degree-unit-reads-the-same-twice"
+audit = 0
+issue = 1355
+goal = "A unit printed as a symbol and a letter ('°C', '˚F') is no one-letter variable before a bare '<' or '>' or their words, as 'kg' and 'K' are not, so '3x' after the sign reads '3 times' on both runs, as a second run reads it after 'degrees Celsius' (ruling of 5 Dec 2026, #1355): with or without a citation between, glued or spaced, with or without a number before the unit. Unchanged: a year kept after a measurement ('5 °C (2019) > 3x', #1329) and a one-letter variable before the sign ('y > 3x') leave '3x' as printed."
+blocks = [
+    { kind = "paragraph", text = "It is 5 °C (Smith, 2019) > 3x here." },
+    { kind = "paragraph", text = "It is 5 °C > 3x here." },
+    { kind = "paragraph", text = "It is 5 °C < 3x here." },
+    { kind = "paragraph", text = "It is 5°C > 3x here." },
+    { kind = "paragraph", text = "It is 5 °C(Smith, 2019) > 3x here." },
+    { kind = "paragraph", text = "It is 5 ˚F (Smith, 2019) < 3x here." },
+    { kind = "paragraph", text = "It is 5 ˚C > 3x here." },
+    { kind = "paragraph", text = "It is 5 °F > 3x here." },
+    { kind = "paragraph", text = "It is 5 °C less than 3x here." },
+    { kind = "paragraph", text = "In °C > 3x here." },
+    { kind = "paragraph", text = "It is 5 kg > 3x here." },
+    { kind = "paragraph", text = "It is 5 °C (2019) > 3x here." },
+    { kind = "paragraph", text = "It is y > 3x here." },
+]
+expected = [
+    "It is 5 degrees Celsius greater than 3 times here.",
+    "It is 5 degrees Celsius greater than 3 times here.",
+    "It is 5 degrees Celsius less than 3 times here.",
+    "It is 5 degrees Celsius greater than 3 times here.",
+    "It is 5 degrees Celsius greater than 3 times here.",
+    "It is 5 degrees Fahrenheit less than 3 times here.",
+    "It is 5 degrees Celsius greater than 3 times here.",
+    "It is 5 degrees Fahrenheit greater than 3 times here.",
+    "It is 5 degrees Celsius less than 3 times here.",
+    "In °C greater than 3 times here.",
+    "It is 5 kilograms greater than 3 times here.",
+    "It is 5 degrees Celsius (2019) greater than 3x here.",
+    "It is y greater than 3x here.",
+]
+
+[[case]]
 id = "links-quote-and-closing-mark-shapes-leave-no-stray-marks"
 audit = 0
 issue = 1301
