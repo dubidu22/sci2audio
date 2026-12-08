@@ -22,7 +22,7 @@ Where a citation, a sign, a unit, an abbreviation, a statistic and a link meet i
 | `3 × 10⁴ samples were taken per room [9].` | "3 times 10 to the power of 4 samples were taken per room." | handled: numbers |
 | `Where xy < 2x held, the recording` | read the same on both runs (today both "2 times"); whether "2x" after a sign is a variable is not ruled | undecided: #405 |
 | `Cold rooms ⇒ [10] shorter takes` | "Cold rooms implies shorter takes" | handled: statistics |
-| `and warm ⇒ ¬(Brandt, 2020).` | the arrow kept as printed, nothing after the negation; today "warm implies ¬." | open: #1302 |
+| `and warm ⇒ ¬(Brandt, 2020).` | the arrow kept as printed, nothing after the negation: "warm ⇒ ¬." | handled: statistics |
 | `The pairs people/ [11] groups and` | "people and groups" on both runs | handled: slashes |
 | `and Table / [1] Table were copied` | "Table and Table" on both runs | handled: slashes |
 | `A rate of 120 words/min (Lindqvist, 2021) was the target` | "120 words per minute was the target" | handled: slashes |

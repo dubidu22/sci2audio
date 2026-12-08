@@ -29,7 +29,7 @@ Where a citation, a sign, a unit, an abbreviation, a statistic, a date and a lin
 | `Sprechrate von 120 Wörtern/min (Lindqvist 2021) war` | "120 Wörtern pro Minute war das Ziel" (as "Wörter pro min" reads); today "Wörtern/min" stays as printed, with or without the citation. English "words/min" was fixed in #1237 | new |
 | `innerhalb ± 5 % [3].` | "plus minus 5 Prozent [3]": a bracket after a percentage is no citation (#634 ruling) | handled: citations |
 | `Kalte Räume ⇒ [10] kürzere Aufnahmen` | "Kalte Räume daraus folgt kürzere Aufnahmen" | handled: statistics |
-| `und warm ⇒ ¬(Brandt 2020).` | the arrow kept as printed, nothing after the negation; today "warm daraus folgt ¬." | open: #1302 |
+| `und warm ⇒ ¬(Brandt 2020).` | the arrow kept as printed, nothing after the negation: "warm ⇒ ¬." | handled: statistics |
 | `Laut Okafor (2019) 3,5 m vom Pult` | "Laut Okafor 3 Komma 5 Meter vom Pult" | handled: units |
 | `nach Hagedorn (2019, S. 4) 2,5 dB stärker` | "nach Hagedorn 2 Komma 5 Dezibel stärker"; today the citation goes but "dB" stays as printed: the German units list has no "dB" (English reads "decibels") | new |
 | `12 × 8 m (Okafor 2019), und 3 × 10⁴ Proben [9]` | "12 mal 8 Meter, und 3 mal 10 hoch 4 Proben" | handled: units |

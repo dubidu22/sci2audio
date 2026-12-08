@@ -372,6 +372,69 @@ def test_a_citation_after_a_negation_sign_is_no_operand(printed: str, said: str)
     assert read(printed) == said
 
 
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # a citation the citations step removes is no operand, negated or not: a second run
+        # sees "A ⇒ ¬." or "A ⇒." (#1302)
+        ("So A ⇒ ¬(Smith, 2019).", "So A ⇒ ¬(Smith, 2019)."),
+        ("So A ⇒ ¬[12, p. 3].", "So A ⇒ ¬[12, p. 3]."),
+        ("So A ⇒ ¬[1] and [2].", "So A ⇒ ¬[1] and [2]."),
+        ("So A ⇒ [1].", "So A ⇒ [1]."),
+        ("So A ⇒ (Smith, 2019).", "So A ⇒ (Smith, 2019)."),
+        ("So A ⇒ [Smith et al. 2019].", "So A ⇒ [Smith et al. 2019]."),
+        ("So A ⇒ [1], [2] and [3].", "So A ⇒ [1], [2] and [3]."),
+        ("So A ⇒ [1], [2] or [3].", "So A ⇒ [1], [2] or [3]."),
+        ("So A ⇒ (Smith, 2019) or (Lee, 2020).", "So A ⇒ (Smith, 2019) or (Lee, 2020)."),
+        ("So A ⇒ (Smith, 2019; Lee, 2020).", "So A ⇒ (Smith, 2019; Lee, 2020)."),
+        # ... a spaced negation sign before a word negates nothing (#1302)
+        ("So A ⇒ ¬ and B", "So A ⇒ ¬ and B"),
+        ("So A ⇒ ¬[1] and B", "So A ⇒ ¬[1] and B"),
+        # ... while what follows a citation is the operand, and so is a letter after a spaced
+        # negation sign, a word glued to it, a bracket that is no citation, a mixed bracket
+        # and an arrow after the citation, which a second run sees as the words it reads
+        ("So A ⇒ (Smith, 2019) B here.", "So A implies (Smith, 2019) B here."),
+        ("So A ⇒ [1] and B", "So A implies [1] and B"),
+        # ... a numeric pair joined by "or", which the citations step reads ("references 1
+        # or 2", #622)
+        ("So A ⇒ [1] or [2].", "So A implies [1] or [2]."),
+        ("So A ⇒ [1], or [2].", "So A implies [1], or [2]."),
+        # ... and a join word that goes with a bracket after it, which a second run sees
+        # right after the arrow (#1896)
+        ("So A ⇒ [1] & [B] here.", "So A implies [1] & [B] here."),
+        ("So A ⇒ ¬[1] or [2].", "So A implies ¬[1] or [2]."),
+        ("So A ⇒ ¬ B.", "So A implies ¬ B."),
+        ("So A ⇒ ¬and B", "So A implies ¬and B"),
+        ("So A ⇒ (B ∨ C).", "So A implies (B ∨ C)."),
+        ("So A ⇒ (RNNGs; Dyer et al., 2016).", "So A implies (RNNGs; Dyer et al., 2016)."),
+        ("So A ⇒ [1] ⇒ B.", "So A implies [1] implies B."),
+        ("So A ⇒ ¬[1] ⇒ B.", "So A implies ¬[1] implies B."),
+    ],
+)
+def test_an_arrow_before_only_a_citation_or_a_spaced_negation_and_a_word_is_not_read(
+    printed: str, said: str
+) -> None:
+    assert read(printed) == said
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("Also A ⇒ [1].", "Also A ⇒ [1]."),
+        ("Also A ⇒ ¬[1, S. 3].", "Also A ⇒ ¬[1, S. 3]."),
+        ("Also A ⇒ ¬(Müller 2019).", "Also A ⇒ ¬(Müller 2019)."),
+        ("Also A ⇒ ¬[1] und [2].", "Also A ⇒ ¬[1] und [2]."),
+        ("Also A ⇒ [1] sowie [2].", "Also A ⇒ [1] sowie [2]."),
+        ("Also A ⇒ [1] bzw. [2].", "Also A daraus folgt [1] bzw. [2]."),
+        ("Also A ⇒ [1] beziehungsweise [2].", "Also A ⇒ [1] beziehungsweise [2]."),
+        ("Also A ⇒ ¬ und B", "Also A ⇒ ¬ und B"),
+        ("Also A ⇒ ¬B.", "Also A daraus folgt ¬B."),
+    ],
+)
+def test_a_german_arrow_before_only_a_citation_is_not_read(printed: str, said: str) -> None:
+    assert read_de(printed) == said
+
+
 def test_the_arrow_set_has_one_copy_the_steps_share() -> None:
     """#1013: the statistics and units steps leave the same signs beside an arrow as printed,
     so both use `notation.ARROW_JOINS`; no text step holds a copy of it (#1249)."""

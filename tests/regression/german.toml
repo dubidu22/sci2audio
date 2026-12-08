@@ -7915,6 +7915,35 @@ expected = [
 ]
 
 [[case]]
+id = "de-an-arrow-before-only-a-citation-or-a-spaced-negation-and-a-word-stays-as-printed"
+audit = 0
+issue = 1302
+goal = "As in English: an arrow whose right side holds only a citation the citations step removes, with or without a negation sign, stays as printed on both runs, and so does one before a spaced negation sign and a word; a glued negation sign, or none, reads as before (#1302)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Also A ⇒ [1]." },
+    { kind = "paragraph", text = "Also A ⇒ ¬[1, S. 3]." },
+    { kind = "paragraph", text = "Also A ⇒ ¬(Müller, 2019)." },
+    { kind = "paragraph", text = "Also A ⇒ (Müller 2019)." },
+    { kind = "paragraph", text = "Also A ⇒ ¬[1] und [2]." },
+    { kind = "paragraph", text = "Also A ⇒ ¬ und B ⇒ ¬C." },
+    { kind = "paragraph", text = "Also A ⇒ ¬B." },
+    { kind = "paragraph", text = "Also A ⇒ B." },
+    { kind = "paragraph", text = "Und warm ⇒ ¬(Brandt 2020)." },
+]
+expected = [
+    "Also A ⇒.",
+    "Also A ⇒ ¬.",
+    "Also A ⇒ ¬.",
+    "Also A ⇒.",
+    "Also A ⇒ ¬.",
+    "Also A ⇒ ¬ und B daraus folgt ¬C.",
+    "Also A daraus folgt ¬B.",
+    "Also A daraus folgt B.",
+    "Und warm ⇒ ¬.",
+]
+
+[[case]]
 id = "de-links-citations-no-two-join-words-noch-or-ampersand-around-a-removal"
 audit = 0
 issue = 1286
@@ -7956,6 +7985,21 @@ utterances = [
     "PrivacyScore ist gut).",
     "Siehe „Abbildung 1.",
     "PrivacyScore“ ist gut.",
+]
+
+[[case]]
+id = "de-an-ordinal-far-after-a-date-without-its-year-stays-as-printed"
+audit = 0
+issue = 1319
+goal = "Eine Ordnungszahl nach einem Datum ohne Jahr bleibt wie gedruckt, wie weit der Leerraum dazwischen auch ist ('am 12.12.' und 11 oder 30 Leerzeichen vor '3. Mai'); der Leerraum zählt als ein Leerzeichen, so liest ein zweiter Lauf, der nur noch eines sieht, dasselbe (D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es war am 12.12.           3. Mai." },
+    { kind = "paragraph", text = "Es war am 12.12.                              3. Mai." },
+]
+expected = [
+    "Es war am 12.12. 3. Mai.",
+    "Es war am 12.12. 3. Mai.",
 ]
 
 [[case]]
