@@ -174,10 +174,11 @@ _SENTENCE_END = re.compile(rf"[.?!]+[{re.escape(_CLOSING)}]*(?=\s+(\S))")
 # in Swiss «…», with U+00BB: after ".", "!" or "?" these end a sentence there too (#315, D-577,
 # German only); in English they open a quote. The single guillemets U+203A and U+2039 quote
 # inside »…« and «…»: either may close a quote, and either may open the next sentence
-# (#333)
+# (#333). The low single quote U+201A opens the next sentence as „ does (#1314); English
+# uses it for no quote
 _SINGLE_GUILLEMETS = "\u203a\u2039"
 _CLOSING_DE = _CLOSING + "\u201c\u2018\u00bb" + _SINGLE_GUILLEMETS
-_OPENING_DE = _OPENING + _SINGLE_GUILLEMETS
+_OPENING_DE = _OPENING + _SINGLE_GUILLEMETS + "\u201a"
 _SENTENCE_END_DE = re.compile(rf"[.?!]+[{re.escape(_CLOSING_DE)}]*(?=\s+(\S))")
 _INITIAL = re.compile(r"\A[A-Z]\.\Z")
 # English: a dotted capital abbreviation of two or more letters ("U.S.", "U.K.", "J.R.R."); like
