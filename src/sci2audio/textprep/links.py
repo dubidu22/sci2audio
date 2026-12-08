@@ -37,7 +37,7 @@ from functools import cache
 from typing import NamedTuple
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.textprep.readings import second_run
+from sci2audio.textprep.readings import BEFORE_LINKS, ending_at, readings_of, second_run
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.utterances import ABBREVIATIONS
 from sci2audio.textprep.wordlists import abbreviations
@@ -661,7 +661,9 @@ def _stop_after_abbreviation(
     abbreviations step reads the abbreviation with its full stop ("u. a." as "unter
     anderem", "Fig. (https://x.org)." as "Figure"): the link's full stop then ends the
     sentence. Nor right before the next link (`following`, where it starts): a second run
-    no longer sees that link, so it would read the abbreviation before what follows it."""
+    no longer sees that link, so it would read the abbreviation before what follows it.
+    Whether that step reads the full stop is asked of its readings with every link still in
+    the text: its own readings ask where this step removes text (#1116)."""
     if text[end : end + 1] != ".":
         return None
     if following < len(text) and not text[end + 1 : following].strip():
@@ -670,10 +672,7 @@ def _stop_after_abbreviation(
     kept = text[low:start].rstrip()
     if not kept.endswith("."):
         return None
-    # imported here: the abbreviations step imports this module
-    from sci2audio.textprep.abbreviations import reads_full_stop
-
-    if reads_full_stop(text, low + len(kept), language):
+    if ending_at(readings_of(BEFORE_LINKS, text, language), low + len(kept)) is not None:
         return None
     return end + 1
 

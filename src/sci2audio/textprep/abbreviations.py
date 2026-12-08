@@ -41,7 +41,7 @@ from collections.abc import Iterator
 from functools import cache
 
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
-from sci2audio.textprep.links import find_links, link_removals
+from sci2audio.textprep.links import find_links
 from sci2audio.textprep.readings import Reading, Unread, second_run, unread_in
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.wordlists import Abbreviation, abbreviations
@@ -203,6 +203,18 @@ def find_readings_before_citations(text: str, language: str) -> list[Reading]:
     ]
 
 
+def find_readings_before_links(text: str, language: str) -> list[Reading]:
+    """`find_readings` with every link and citation still in the text: what the links step
+    hears of this step, whether an abbreviation before a link reads its full stop ("Fig.
+    https://x.org." as "Figure", #258). This step's own readings ask where the links step
+    removes text, so the links step's rules cannot ask those back (#1116); where citations
+    go is asked of the links step's removals in turn."""
+    return [
+        Reading(e.span.start, e.span.end, e.replacement or "", AbbreviationStep.category)
+        for e in _found(0, text, language, BlockKind.PARAGRAPH, "", past_links=False)
+    ]
+
+
 def _found(
     index: int,
     text: str,
@@ -211,37 +223,20 @@ def _found(
     label: str,
     *,
     past_citations: bool = True,
+    past_links: bool = True,
 ) -> Iterator[Edit]:
-    """The step's one finder: its edits in one block's text."""
+    """The step's one finder: its edits in one block's text. Without `past_links` no
+    removal is looked past, the citations' included."""
     entries = abbreviations(language)
     if not entries:
         return iter(())
     pattern, by_form = _compiled(entries)
     any_capital = language.split("-", 1)[0].lower() != "en"
-    removals = _Removals(text, kind, label, language, past_citations)
+    removals = _Removals(text, kind, label, language, past_citations) if past_links else None
     return AbbreviationStep()._edits(index, text, pattern, by_form, any_capital, removals)
 
 
-def reads_full_stop(text: str, end: int, language: str) -> bool:
-    """True if this step reads an abbreviation that ends at `end` with its full stop ("Kap."
-    as "Kapitel", "e.g." as "for example"). Only the text around `end` is looked at, and
-    no removal: the links step asks this, and the readings of this step ask the links step
-    for its removals, so the two cannot ask each other through the readings (#1112). Every
-    other step asks the readings."""
-    entries = abbreviations(language)
-    if not entries or text[end - 1 : end] != ".":
-        return False
-    pattern, by_form = _compiled(entries)
-    any_capital = language.split("-", 1)[0].lower() != "en"
-    low = max(0, end - _AROUND)
-    window = text[low : end + _AROUND]
-    return any(
-        edit.span.end == end - low
-        for edit in AbbreviationStep()._edits(0, window, pattern, by_form, any_capital)
-    )
-
-
-_AROUND = 96  # more than any form and the look back of `_after_name`
+_AROUND = 96  # how far a rule reads on past a citation: more than any form and what follows
 
 
 class _Removals:
@@ -258,7 +253,7 @@ class _Removals:
         self._kind = kind
         self._label = label
         self._language = language
-        self._spans: list[tuple[int, int]] | None = None
+        self._spans: tuple[tuple[int, int], ...] | None = None
         self._starts: list[int] = []
         self._citations: tuple[tuple[int, int], ...] | None = None if citations else ()
 
@@ -279,7 +274,7 @@ class _Removals:
             if not any(link.start < _LEAD for link in find_links(window)[:1]):
                 return None
             language = self._language.split("-", 1)[0].lower()
-            self._spans = link_removals(self._text, self._kind, self._label, language)
+            self._spans = unread_in(Unread.LINKS, self._text, language, self._kind, self._label)
             self._starts = [start for start, _ in self._spans]
         at = bisect_left(self._starts, end)
         if at < len(self._spans):
