@@ -33,7 +33,7 @@ Where a citation, a sign, a unit, an abbreviation, a statistic, a date and a lin
 | `Laut Okafor (2019) 3,5 m vom Pult` | "Laut Okafor 3 Komma 5 Meter vom Pult" | handled: units |
 | `nach Hagedorn (2019, S. 4) 2,5 dB stärker` | "nach Hagedorn 2 Komma 5 Dezibel stärker"; today the citation goes but "dB" stays as printed: the German units list has no "dB" (English reads "decibels") | new |
 | `12 × 8 m (Okafor 2019), und 3 × 10⁴ Proben [9]` | "12 mal 8 Meter, und 3 mal 10 hoch 4 Proben" | handled: units |
-| `Im Jahr 2020 [1] maß das Team 3x[2] mehr Lärm` | "Im Jahr 2020 maß das Team 3 mal mehr Lärm" on both runs; today run 1 "3 mal [2] mehr", run 2 "3 mal mehr" | open: #1360 |
+| `Im Jahr 2020 [1] maß das Team 3x[2] mehr Lärm` | "Im Jahr 2020 maß das Team 3x[2] mehr Lärm" on both runs: a bracket glued to the x makes "x[2]" an indexed name (#1360) | handled: units |
 | `Müller, 2020 [1] gilt nur` | "Müller, 2020 gilt nur", the same on both runs (no "2.020" as in English #1424) | handled: citations |
 | `mit 70 dB(A) [13] ist laut` | "70 Dezibel A ist laut", the citation gone; today "dB(A)" as printed | new |
 | `ist laut, z. B. 3.5 dB mehr` | the same on both runs; today run 1 "zum Beispiel 3.5 dB", run 2 "zum Beispiel 3 Punkt 5 dB" | open: #1409 |
