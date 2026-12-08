@@ -701,6 +701,8 @@ _PIECES = st.sampled_from(
         "extends", "cites", "erweitert", "bestätigt", "wurde", "weil", "die",
         # #1392: runs of author-year brackets, brackets side by side, a run inside a bracket
         "(Lee, 2020)", "&", "(Smith, 2019)[12]", "( [53] and (Smith, 2019) discuss it)", "show",
+        # #2016: a bracket whose short form stays, its citation an aside that heads a run
+        "(RNNGs; Dyer et al., 2016)",
     ]
 )  # fmt: skip
 
