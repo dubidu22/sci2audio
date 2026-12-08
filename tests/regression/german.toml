@@ -7585,3 +7585,28 @@ utterances = [
     "Es dauerte 2 Stunden.",
     "‚Danach‘ kam er.",
 ]
+
+[[case]]
+id = "de-links-quote-and-closing-mark-shapes-leave-no-stray-marks"
+audit = 0
+issue = 1301
+goal = "As in English: after a closing guillemet or German quote a pointer phrase ends the sentence once; a pointer sentence of two quoted links goes whole; quotes that held only the removed link go with it, also spaced or with '.)' inside; a citation glued after the quotes leaves no space before the stop (ruling of 5 Dec 2026, #1301)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Der Code liegt unter „https://a.org/code.“ siehe https://b.org. Dann mehr." },
+    { kind = "paragraph", text = "Der Code liegt unter »https://a.org/code.« siehe https://b.org. Dann mehr." },
+    { kind = "paragraph", text = "Der Code liegt unter ›https://a.org/code.‹ siehe https://b.org. Dann mehr." },
+    { kind = "paragraph", text = "Siehe „https://a.org/a.“ und „https://b.org/b.“ Dann mehr." },
+    { kind = "paragraph", text = "Der Code liegt unter \" https://a.org/code \" bereit." },
+    { kind = "paragraph", text = "Der Code liegt unter „https://a.org/code.)“ bereit." },
+    { kind = "paragraph", text = "Der Code liegt unter „https://a.org/code“[3]. Dann mehr." },
+]
+expected = [
+    "Der Code liegt. Dann mehr.",
+    "Der Code liegt. Dann mehr.",
+    "Der Code liegt. Dann mehr.",
+    "Dann mehr.",
+    "Der Code liegt bereit.",
+    "Der Code liegt bereit.",
+    "Der Code liegt. Dann mehr.",
+]
