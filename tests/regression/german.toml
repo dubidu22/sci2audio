@@ -7957,3 +7957,18 @@ utterances = [
     "Siehe „Abbildung 1.",
     "PrivacyScore“ ist gut.",
 ]
+
+[[case]]
+id = "de-an-ordinal-far-after-a-date-without-its-year-stays-as-printed"
+audit = 0
+issue = 1319
+goal = "Eine Ordnungszahl nach einem Datum ohne Jahr bleibt wie gedruckt, wie weit der Leerraum dazwischen auch ist ('am 12.12.' und 11 oder 30 Leerzeichen vor '3. Mai'); der Leerraum zählt als ein Leerzeichen, so liest ein zweiter Lauf, der nur noch eines sieht, dasselbe (D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es war am 12.12.           3. Mai." },
+    { kind = "paragraph", text = "Es war am 12.12.                              3. Mai." },
+]
+expected = [
+    "Es war am 12.12. 3. Mai.",
+    "Es war am 12.12. 3. Mai.",
+]
