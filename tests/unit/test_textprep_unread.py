@@ -131,7 +131,8 @@ READ_THROUGH_TODAY = {
         "rules": [f"links ({ANYWAY})", CLEAN_UP],
     },
     "links": {"reads": MARKS},
-    "line-end-hyphens": {"reads": [], "set signs": [CLEAN_UP]},
+    # its rules find a hyphen at a line end past an accent the Unicode step drops (#1948)
+    "line-end-hyphens": {"reads": [], "set signs": [CLEAN_UP], "rules": ["dropped accents"]},
     "unicode-clean-up": {
         "reads": [],
         "rules": [

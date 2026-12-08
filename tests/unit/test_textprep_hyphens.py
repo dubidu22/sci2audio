@@ -35,6 +35,7 @@ from sci2audio.textprep.hyphens import (
     INFLECTIONS,
     SECOND_WORDS,
     SKIPPED_KINDS,
+    printed_parts,
     printed_words,
 )
 from sci2audio.textprep.hyphens import WORDS as HYPHEN_WORDS
@@ -165,6 +166,14 @@ def test_rule_3_ignores_other_line_end_hyphens() -> None:
         "training": 1,
     }
     assert read("x-ray of the walk-\nway", "the walk-\nway")[0] == "x-ray of the walkway"
+
+
+def test_rule_3_takes_a_word_split_past_a_dropped_accent_as_split() -> None:
+    """#1948: a lone accent between the hyphen and the line break hides no split word."""
+    split = make_document([(BlockKind.PARAGRAPH, "non-differen-\ntiable")])
+    accent = make_document([(BlockKind.PARAGRAPH, "non-differen-\N{DIAERESIS}\ntiable")])
+    assert printed_words(accent) == printed_words(split)
+    assert printed_parts(accent) == printed_parts(split)
 
 
 @pytest.mark.parametrize(
@@ -923,6 +932,24 @@ def test_the_readings_file_covers_every_paper_and_the_misses_are_real() -> None:
         assert len([m for m in misses if m["paper"] not in MISSES_BROUGHT]) <= most
         for name, brought in MISSES_BROUGHT.items():
             assert len([m for m in misses if m["paper"] == name]) <= brought
+
+
+CASES = [
+    (language, case["printed"], case["spoken"])
+    for language, readings in (("en", READINGS), ("de", READINGS_DE))
+    for case in readings.get("case", [])
+]
+
+
+@pytest.mark.parametrize(("language", "printed", "spoken"), CASES)
+def test_each_written_case_reads_as_given_on_both_runs(
+    language: str, printed: str, spoken: str
+) -> None:
+    document = make_document([(BlockKind.PARAGRAPH, printed)], language)
+    context = StepContext(language)
+    first = run_steps(document, context, strict=True).script()
+    second = run_steps(rebuilt_from_script(document, first), context, strict=True).script()
+    assert (spoken_text(first), spoken_text(second)) == (spoken, spoken)
 
 
 # A paper that came into the corpus with misses of its own (#1697): the rule reads 3 of the

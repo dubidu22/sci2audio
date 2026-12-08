@@ -4,8 +4,9 @@ Layout keeps the printed lines, so "develop-" / "ment" arrives as "develop-\\nme
 line break is read as a space by the utterance cutter (D-98); a hyphen at a line end is this
 step's decision. One written rule, tested on every line-end hyphen of the corpus papers
 (`tests/regression/line-end-hyphens-en.toml`). For a hyphen (- or U+2010) followed by a
-line break, with *before* the word ending in the hyphen and *after* the word starting the
-next line, the first rule that applies decides:
+line break, maybe past lone accents the Unicode step drops (#1948), with *before* the word
+ending in the hyphen and *after* the word starting the next line, the first rule that
+applies decides:
 
 1. Not letters on both sides ("2019-/2020", "COVID-/19", "J.-/P."): keep the hyphen; if no
    letter or digit follows, or white space comes before, no edit. In German a sign the
@@ -59,7 +60,7 @@ from dataclasses import dataclass
 from sci2audio.core import BlockKind, Document, Edit, EditKind, Span
 from sci2audio.textprep.characters import ACCENTS
 from sci2audio.textprep.hyphenation import american
-from sci2audio.textprep.readings import BlockView, readings_of, second_run
+from sci2audio.textprep.readings import BlockView, Unread, readings_of, second_run, unread_in
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 
 HYPHENS = "-\u2010"  # hyphen-minus and HYPHEN
@@ -143,14 +144,16 @@ SKIPPED_KINDS = frozenset({BlockKind.FORMULA, BlockKind.TABLE, BlockKind.CODE})
 _ACCENT_CLASS = re.escape("".join(ACCENTS))
 _LETTERS = rf"(?:[^\W\d_]|[{_ACCENT_CLASS}])+"
 _CHAIN = rf"{_LETTERS}(?:[{HYPHENS}]{_LETTERS})*"  # letters, maybe joined by hyphens
-_LINE_END = re.compile(rf"[{HYPHENS}]\n")
+# a lone accent between the hyphen and the line break hides neither when the Unicode step
+# drops it: a second run finds the hyphen right before the line break (#1948)
+_LINE_END = re.compile(rf"[{HYPHENS}][{_ACCENT_CLASS}]*\n")
 _BEFORE = re.compile(rf"{_CHAIN}\Z")
 _AFTER = re.compile(_CHAIN)
 _WORD = re.compile(rf"(?<![^\W\d_])(?<![{_ACCENT_CLASS}]){_CHAIN}")
-_MASKED_LINE_END = re.compile(rf"[{HYPHENS}\u00ad]\n")
+_MASKED_LINE_END = re.compile(rf"[{HYPHENS}\u00ad][{_ACCENT_CLASS}]*\n")
 # a word split at a line end with what is glued to it ("non-differen-\ntiable"): none of its
 # parts is evidence ("differen" would be a part of its own, #423)
-_SPLIT_TOKEN = re.compile(rf"\S*[{HYPHENS}\u00ad]\n\S*")
+_SPLIT_TOKEN = re.compile(rf"\S*[{HYPHENS}\u00ad][{_ACCENT_CLASS}]*\n\S*")
 _TOKEN_BEFORE = re.compile(r"\S+\Z")
 _TOKEN_AFTER = re.compile(r"\S+")
 _LOOK_BACK = 200  # longest word looked at before a hyphen
@@ -170,12 +173,12 @@ VETO_SHARE = 95
 class _Decision:
     """What the rules decided for one line-end hyphen, and what the patterns say of it."""
 
-    edit: Edit | None
+    edits: tuple[Edit, ...]
     by_spelling: bool = False  # rule 3 joined it
     # for a join by rule 3 or 6: True if the patterns allow the break, None if not theirs to
     # judge (German, or a letter other than a to z)
     on_a_break: bool | None = None
-    veto: Edit | None = None  # the keep that replaces rule 6's join when the veto is on
+    veto: tuple[Edit, ...] = ()  # the keep that replaces rule 6's join when the veto is on
 
 
 class LineEndHyphenStep(TextStep):
@@ -200,7 +203,14 @@ class LineEndHyphenStep(TextStep):
                 spelling = printed_words(document)
                 parts = printed_parts(document) if words.split_by_spelling else None
             signs: frozenset[int] | None = None
+            dropped: frozenset[int] | None = None
             for match in _LINE_END.finditer(block.text):
+                hyphen, line_break = match.start(), match.end() - 1
+                if line_break > hyphen + 1:
+                    if dropped is None:
+                        dropped = _dropped(block.text, context.language)
+                    if not dropped.issuperset(range(hyphen + 1, line_break)):
+                        continue  # an accent a second run still finds there
                 sign_after = False
                 if language == "de" and _SIGN_AFTER.match(block.text, match.end()):
                     if signs is None:
@@ -208,32 +218,40 @@ class LineEndHyphenStep(TextStep):
                     sign_after = match.end() in signs
                 decisions.append(
                     self._decide(
-                        block.text, match.start(), index, spelling, words, sign_after, parts
+                        block.text,
+                        hyphen,
+                        line_break,
+                        index,
+                        spelling,
+                        words,
+                        sign_after,
+                        parts,
                     )
                 )
         # the switch needs every spelling-settled join of the document, so it comes last
         veto = _set_with_the_patterns(decisions)
-        edits = [
-            decision.veto if veto and decision.veto is not None else decision.edit
+        return [
+            edit
             for decision in decisions
+            for edit in (decision.veto if veto and decision.veto else decision.edits)
         ]
-        return [edit for edit in edits if edit is not None]
 
     def _decide(
         self,
         text: str,
         hyphen: int,
+        line_break: int,
         block: int,
         spelling: Counter[str],
         words: HyphenWords,
         sign_after: bool = False,
         parts: Counter[str] | None = None,
     ) -> _Decision:
-        """The edit for the hyphen at `hyphen` (a line break follows it), if any, and what the
-        patterns say of a join. With `sign_after` a sign the German statistics step reads as
-        words starts the next line; `parts` counts the parts of the printed words where rule
-        4 asks them (English)."""
-        line_break = hyphen + 1
+        """The edit for the hyphen at `hyphen` and the line break at `line_break` after it (only
+        accents the Unicode step drops between them), if any, and what the patterns say of a
+        join. With `sign_after` a sign the German statistics step reads as words starts the
+        next line; `parts` counts the parts of the printed words where rule 4 asks them
+        (English)."""
         previous = text[hyphen - 1 : hyphen]
         following = text[line_break + 1 : line_break + 2]
         if not (_is_letter(previous) and _is_letter(following)):
@@ -241,7 +259,7 @@ class LineEndHyphenStep(TextStep):
             # break, its words would be decided by the rules on a second run ("Abb.-\n≠" is
             # "Abb.-\nungleich" then, #970)
             if not previous or previous.isspace() or not (following.isalnum() or sign_after):
-                return _Decision(None)  # a dash between words, or nothing to join to
+                return _Decision(())  # a dash between words, or nothing to join to
             before = _TOKEN_BEFORE.search(text, max(0, hyphen - _LOOK_BACK), hyphen)
             after = _TOKEN_AFTER.match(text, line_break + 1)
             word = (
@@ -251,7 +269,7 @@ class LineEndHyphenStep(TextStep):
         before_match = _BEFORE.search(text, max(0, hyphen - _LOOK_BACK), hyphen)
         after_match = _AFTER.match(text, line_break + 1)
         if before_match is None or after_match is None:  # unreachable: letters on both sides
-            return _Decision(None)
+            return _Decision(())
         before, after = before_match.group(), after_match.group()
         # the parts as they are read: accents left out, ligatures as their letters
         first_after = _plain(re.split(f"[{HYPHENS}]", after, maxsplit=1)[0])
@@ -263,14 +281,16 @@ class LineEndHyphenStep(TextStep):
         if _suspended(first_after.lower(), text, after_match.end(), words) and (
             one_word and not split_again
         ):
-            return _Decision(None)
+            return _Decision(())
         joined_count = spelling[_key(before + after)]
         hyphenated_count = spelling[_key(hyphenated)]
         if joined_count or hyphenated_count:
             if hyphenated_count >= joined_count:
                 keep = self._keep(block, line_break, hyphenated, "the document prints it so")
                 return _Decision(keep)
-            join = self._join(block, hyphen, before + after, "the document prints it so")
+            join = self._join(
+                block, hyphen, line_break, before + after, "the document prints it so"
+            )
             return _Decision(join, True, _on_a_break(before, after, words))
         last_part = re.split(f"[{HYPHENS}]", before)[-1]  # as printed
         chained = re.search(f"[{HYPHENS}]", before) is not None
@@ -281,7 +301,7 @@ class LineEndHyphenStep(TextStep):
             joined = _split_again_printed(last_before, first_after, parts)
             if joined is not None:
                 why = f'the document prints "{joined}"'
-                return _Decision(self._join(block, hyphen, before + after, why))
+                return _Decision(self._join(block, hyphen, line_break, before + after, why))
         if (
             len(last_before) == 1
             or last_before[-1:].isupper()
@@ -293,7 +313,7 @@ class LineEndHyphenStep(TextStep):
             return _Decision(self._keep(block, line_break, hyphenated, "a compound"))
         if words.adjective_pairs and _adjective_pair(last_part, after):
             return _Decision(self._keep(block, line_break, hyphenated, "an adjective pair"))
-        join = self._join(block, hyphen, before + after, "")
+        join = self._join(block, hyphen, line_break, before + after, "")
         on_a_break = _on_a_break(before, after, words)
         if on_a_break is not False:
             return _Decision(join, on_a_break=on_a_break)
@@ -301,22 +321,34 @@ class LineEndHyphenStep(TextStep):
         keep = self._keep(block, line_break, hyphenated, why)
         return _Decision(join, on_a_break=False, veto=keep)
 
-    def _keep(self, block: int, line_break: int, word: str, why: str) -> Edit:
-        return Edit(
-            Span(block, line_break, line_break + 1),
-            EditKind.REMOVE,
-            reason=f'hyphen at a line end kept, read as one word: "{word}" ({why})',
-            step=self.id,
+    def _keep(self, block: int, line_break: int, word: str, why: str) -> tuple[Edit, ...]:
+        return (
+            Edit(
+                Span(block, line_break, line_break + 1),
+                EditKind.REMOVE,
+                reason=f'hyphen at a line end kept, read as one word: "{word}" ({why})',
+                step=self.id,
+            ),
         )
 
-    def _join(self, block: int, hyphen: int, word: str, why: str) -> Edit:
-        because = f" ({why})" if why else ""
-        return Edit(
-            Span(block, hyphen, hyphen + 2),
-            EditKind.REMOVE,
-            reason=f'word split at a line end joined: "{word}"{because}',
-            step=self.id,
+    def _join(
+        self, block: int, hyphen: int, line_break: int, word: str, why: str
+    ) -> tuple[Edit, ...]:
+        reason = f'word split at a line end joined: "{word}"' + (f" ({why})" if why else "")
+        # the accents between stay the Unicode step's, which runs first and would win an
+        # edit over them: the hyphen and the line break go apart (#1948)
+        spans = (
+            [Span(block, hyphen, line_break + 1)]
+            if line_break == hyphen + 1
+            else [Span(block, hyphen, hyphen + 1), Span(block, line_break, line_break + 1)]
         )
+        return tuple(Edit(span, EditKind.REMOVE, reason=reason, step=self.id) for span in spans)
+
+
+def _dropped(text: str, language: str) -> frozenset[int]:
+    """Where the lone accents the Unicode step drops from `text` stand, judged as that step
+    judges them, in the job's whole language tag."""
+    return frozenset(start for start, _ in unread_in(Unread.DROPPED_ACCENTS, text, language))
 
 
 def _on_a_break(before: str, after: str, words: HyphenWords) -> bool | None:

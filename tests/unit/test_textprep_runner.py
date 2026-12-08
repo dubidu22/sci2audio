@@ -386,6 +386,7 @@ def test_switching_a_category_off_is_like_leaving_its_steps_out(
 @example(make_document([(BlockKind.PARAGRAPH, "See Figs. 2\u20135km here.")], "en"))  # #1366
 @example(make_document([(BlockKind.PARAGRAPH, "See Figs. 2\u20133 and 5 A.")], "en"))  # #1366
 @example(make_document([(BlockKind.PARAGRAPH, "In Figs. 1\u20133 s is the time")], "en"))  # #1366
+@example(make_document([(BlockKind.PARAGRAPH, "0-\u00a8\n0")], "en"))  # #1948
 def test_the_built_in_steps_never_fail_and_are_idempotent(document: Document) -> None:
     context = StepContext(document.language)
     first = run_steps(document, context, strict=True)
