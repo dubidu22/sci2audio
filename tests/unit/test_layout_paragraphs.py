@@ -809,6 +809,56 @@ def test_a_small_piece_under_a_line_outside_its_height_stays_a_row_of_its_own() 
     ] == [["i=1"]]
 
 
+def _maths_row(y: float) -> list[TextLine]:
+    """Qiu p24's "Byt-1 = By,jt = By." (its minus a minus sign) as extraction stores it, its
+    base letters on the line from `y`: the line to "By,j", its subscript "t" lowered under
+    the "j" as a piece of its own, and "= By."; more of its letters are set in subscripts
+    than at body size."""
+
+    def piece(runs: list[tuple[str, str, float]], x0: float, y0: float, x1: float, y1: float):
+        found = tuple(TextRun(text, font, size) for text, font, size in runs)
+        return TextLine(f"m{x0:.0f}-{y0:.0f}", found, Box(x0, y0, x1, y1))
+
+    first = [("B", "CMSY10", 10), ("yt", "CMMI7", 7), ("−", "CMSY7", 7), ("1", "CMR7", 7)]  # noqa: RUF001
+    first += [(" =", "CMR10", 10), (" B", "CMSY10", 10), ("y,j", "CMMI7", 7)]
+    last = [("=", "CMR10", 10), (" B", "CMSY10", 10), ("y", "CMMI7", 7), (".", "Times", 10)]
+    return [
+        piece(first, LEFT, y - 2, 128, y + 11.5),
+        piece([("t", "CMMI7", 7)], 116, y + 5, 119.5, y + 11.3),
+        piece(last, 132, y - 1, 160.5, y + 9.5),
+    ]
+
+
+def test_a_last_line_of_maths_in_subscripts_stays_in_its_paragraph() -> None:
+    """#2020, Qiu p24: a sentence ends in a flush-left line of maths stored in three pieces,
+    right under a full line of prose at the paragraph's spacing. Its subscripts outnumber
+    its base letters, but they make it no line in smaller letters: it is the paragraph's
+    last line, read in its sentence."""
+    before = lines("a", LEFT, RIGHT, 100, 2)
+    lead = line("where (b) uses Assumption 4.1 and Lemma C.3 with", LEFT, 100 + 3 * PITCH, RIGHT)
+    maths = _maths_row(100 + 4 * PITCH)
+    after = lines("b", LEFT, RIGHT, 100 + 6 * PITCH, 3)
+    doc = build_document(content([*before, lead, *maths, *after]))
+    assert paragraphs(doc) == [
+        joined(before),
+        f"{lead.text}\nByt−1 = By,jt = By.",  # noqa: RUF001 (as Qiu prints it)
+        joined(after),
+    ]
+
+
+def test_the_same_line_of_maths_set_apart_by_display_white_is_a_formula() -> None:
+    """#2020's neighbour: the same line of maths with display white above and below it, as
+    TeX sets a display (#1954), stays a FORMULA between the paragraphs."""
+    lead = lines("a", LEFT, RIGHT, 100, 3, last=0.6)
+    maths = _maths_row(100 + 4 * PITCH)
+    after = lines("b", LEFT, RIGHT, 100 + 6 * PITCH, 3)
+    doc = build_document(content([*lead, *maths, *after]))
+    found = [b for b in doc.blocks if b.kind is BlockKind.FORMULA]
+    assert len(found) == 1
+    assert {part.item for part in found[0].parts} == {li.id for li in maths}
+    assert paragraphs(doc) == [joined(lead), joined(after)]
+
+
 def test_two_columns_with_a_narrow_gutter_are_not_joined() -> None:
     """The gutter is barely wider than a wide word gap; the columns still stay apart."""
     gutter = 10.0

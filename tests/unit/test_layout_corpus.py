@@ -740,6 +740,19 @@ def test_a_formula_holds_all_its_pieces(paper: str, label: str) -> None:
     assert {part.item for part in found[0].parts} == WHOLE_FORMULAS[paper, label]
 
 
+def test_qiu_s_last_lines_of_maths_stay_in_their_sentences() -> None:
+    """Qiu p24 ends two sentences in a line of maths under a full prose line, at the
+    paragraph's spacing, its subscripts outnumbering its base letters: each is the
+    paragraph's last line, not a paragraph of its own (#2020)."""
+    doc = document(CORPUS / "papers" / "arxiv2026-qiu-bilevel.pdf")
+    for lead, maths in (("p24-l12", "p24-l13"), ("p24-l45", "p24-l46")):
+        found = [b for b in doc.blocks if maths in {part.item for part in b.parts}]
+        assert len(found) == 1
+        assert found[0].kind is BlockKind.PARAGRAPH
+        assert lead in {part.item for part in found[0].parts}, found[0].text
+        assert found[0].text.endswith("Lemma C.3 with\nByt−1 = By,jt = By."), found[0].text  # noqa: RUF001 (as Qiu prints it)
+
+
 def test_the_known_gaps_name_real_truth_items() -> None:
     """A known gap names a truth item of its kind on its page, and a page's count today
     differs from the truth's, so the lists can't hide a typo."""
