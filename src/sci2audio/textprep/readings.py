@@ -658,8 +658,9 @@ _ROWS: dict[str, Row] = {
     # a mark never changes what counts as a sentence of nothing but links (#434, #1492)
     "links": Row(reads=_MARKS),
     # its rules read the printed text; only where the German statistics step reads a sign
-    # after a word split at a line end is asked through the clean-up characters
-    "line-end-hyphens": Row(sets={"signs": (_CLEAN_UP,)}),
+    # after a word split at a line end is asked through the clean-up characters, and a hyphen
+    # is found at a line end past the accents the Unicode step drops before it (#1948)
+    "line-end-hyphens": Row(sets={"signs": (_CLEAN_UP,)}, rules=(Read(Unread.DROPPED_ACCENTS),)),
     # an accent glued before a link or a citation is judged past it (#1329); the guess is
     # asked in the job's whole tag, as the citations step reads a unit's words by the tag's
     # region ("en-US", #1495), its other words by its language
