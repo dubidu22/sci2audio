@@ -8030,6 +8030,29 @@ expected = [
 ]
 
 [[case]]
+id = "de-numbers-a-number-glued-to-max-reads-as-after-the-spaced-one"
+audit = 0
+issue = 1339
+goal = "Eine Dezimal- oder Tausenderzahl direkt nach 'Max.' oder 'max.' ('Max.452,5', 'Max.1.234') wird gelesen wie nach dem gesperrten 'Max. 452,5', auf beiden Läufen gleich: der Abkürzungsschritt liest 'Max.' als 'Maximal', also wird das 'x' nie 'mal'. Nach einem anderen Wort ('Box.452,5') bleibt die Zahl wie gedruckt (#1123, #1339)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es waren Max.452,5 Punkte." },
+    { kind = "paragraph", text = "Es waren max.452,5 Punkte." },
+    { kind = "paragraph", text = "Es waren Max.1.234 Punkte." },
+    { kind = "paragraph", text = "Es waren (Max.452,5) Punkte." },
+    { kind = "paragraph", text = "Es waren Max. 452,5 Punkte." },
+    { kind = "paragraph", text = "Es waren Box.452,5 und Box.1.234 Punkte." },
+]
+expected = [
+    "Es waren Maximal 452 Komma 5 Punkte.",
+    "Es waren maximal 452 Komma 5 Punkte.",
+    "Es waren Maximal 1234 Punkte.",
+    "Es waren (Maximal 452 Komma 5) Punkte.",
+    "Es waren Maximal 452 Komma 5 Punkte.",
+    "Es waren Box.452,5 und Box.1.234 Punkte.",
+]
+
+[[case]]
 id = "de-a-unit-with-a-caret-power-other-than-two-or-three-reads-hoch"
 audit = 0
 issue = 1364

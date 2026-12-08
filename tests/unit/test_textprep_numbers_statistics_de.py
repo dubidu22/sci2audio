@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterator
 
 import pytest
 from hypothesis import example, given
+from hypothesis import strategies as st
 from linear_time import assert_linear
 from notation_texts import german_notation_documents
 
@@ -667,11 +668,38 @@ def test_a_german_job_reads_numbers_and_statistics(printed: str, said: str) -> N
         # ... F4: only a year read in hundreds ("1[1-9] hundert", alone) ends an ordinal
         ("von 211 hundert 5. Jahr", "von 211 hundert fünftes Jahr"),
         ("von 5 hundert 3. Kapitel", "von 5 hundert drittes Kapitel"),
+        # #1339: the "x." of "Max." is never "mal", as the abbreviations step reads "Maximal",
+        # so a number glued after it reads as after "Max. "; after "Box." it stays (#1123)
+        ("Max.452,5 und Box.452,5", "Maximal 452 Komma 5 und Box.452,5"),
+        ("max.0,5 und max. 1.234", "maximal 0 Komma 5 und maximal 1 234"),
+        ("Max.1.234 und Box.1.234", "Maximal 1234 und Box.1.234"),
+        ("Max.1.234,5", "Maximal 1234 Komma 5"),
+        ("Max.1.234-1.500", "Maximal 1234 bis 1500"),
+        ("zum Max.1.234. Mal", "zum Maximal tausendzweihundertvierunddreißigstes Mal"),
     ],
 )
 def test_a_second_run_reads_nothing_new(printed: str, said: str) -> None:
     assert read_all(printed) == said
     assert read_all(said) == said
+
+
+# #1339: a comma decimal or thousands number glued to the full stop of "max." or of a word the
+# abbreviations step leaves, with what may follow it; a unit or "x" after it is not among these
+# (the units step reads none after a number glued to a point), nor a whole number, whose point
+# a decimal rule of its own reads
+_GLUED_TO_A_FULL_STOP = st.tuples(
+    st.sampled_from(["Max.", "max.", "MAX.", "Box.", "(Max.", "zum Max."]),
+    st.from_regex(r"\A[0-9]{1,4}(?:[.,][0-9]{1,3}){1,3}\Z"),
+    st.sampled_from(["", " und 1,5", "-1.500", "–3", ". Mal", ")", ", 2,5"]),
+).map("".join)
+
+
+@given(_GLUED_TO_A_FULL_STOP)
+@example("Max.452,5")
+@example("Max.1.234")
+def test_a_number_glued_to_a_full_stop_reads_the_same_on_a_second_run(text: str) -> None:
+    first = read_all(text)
+    assert read_all(first) == first
 
 
 @pytest.mark.parametrize(

@@ -662,7 +662,7 @@ def _decimals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         if match["symbol"] is not None:
             if not after.word_ends_at(match.start() - 1):
                 continue  # "%.452,5": "452 Komma 5" would leave "%.452", a decimal next time
-        elif _LEADING_POINT.search(text, max(0, match.start() - 2), match.start()):
+        elif _leading_point(text, match.start()):
             continue  # "}.452,5": "452 Komma 5" would leave ".452", a decimal on a second run
         left = _HYPHEN_LEFT.search(text, max(0, match.start() - 24), match.start())
         if left is not None and not _hyphen_range_at(text, left.start()):
@@ -776,6 +776,19 @@ def _unit_read_after(text: str, end: int) -> bool:
 
 
 _LEADING_POINT = re.compile(r"(?:\A|[^\w×]|(?<!\d)[xX])\.\Z")  # a point that would start a decimal
+
+
+def _leading_point(text: str, start: int) -> bool:
+    """True if the point right before `start` would start a decimal on a second run: "}.452,5"
+    leaves ".452" once "452,5" is read, and so may "x.452,5" once the units step reads the "x"
+    as "mal". Not the point of an abbreviation the abbreviations step reads in full: "Max." is
+    "Maximal" then, whose "x" is never "mal", so "Max.452,5" reads as "Max. 452,5" (#1339)."""
+    if not _LEADING_POINT.search(text, max(0, start - 2), start):
+        return False
+    found = last_before(readings_of("abbreviations", text, "de"), start)
+    return found is None or found.end != start
+
+
 _RATIO_BEFORE = re.compile(r"(?<![\d,])\d+(?:,\d+)?:\Z")
 _HYPHEN_AFTER = re.compile(r"-\n?\d")
 _HYPHEN_LEFT = re.compile(r"(?<![\d.,])\d[\d.,]*-\n?\Z")  # a number and a hyphen before
@@ -898,7 +911,7 @@ def _thousands(
         if match["symbol"] is not None:
             if _symbol_left(text, match, after):
                 continue  # "%.1.234": "1234" would leave "%.1234", a decimal next time
-        elif _LEADING_POINT.search(text, max(0, match.start() - 2), match.start()):
+        elif _leading_point(text, match.start()):
             continue  # "}.1.234": "1234" would leave ".1234", a decimal on a second run (#253)
         number = match.group()
         value = int(number.replace(".", ""))
@@ -1719,7 +1732,7 @@ def _thousands_number(text: str, span: tuple[int, int]) -> bool:
     match = _THOUSANDS.match(text, span[0])
     if match is None or match.span() != span or match["symbol"] is not None:
         return False
-    if _LEADING_POINT.search(text, max(0, span[0] - 2), span[0]):
+    if _leading_point(text, span[0]):
         return False
     return not _point_decimal(text, span[0], text[span[0] : span[1]])
 
