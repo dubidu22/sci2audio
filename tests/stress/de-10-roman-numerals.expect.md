@@ -14,7 +14,7 @@ A Roman numeral after a keyword such as "Band", "Kapitel", "Teil", "Phase", "Typ
 | `Die Kapitel I. — II. bilden zusammen` | left whole, as German prints it (#996, #1300); the voice says "Kapitel römisch eins, römisch zwei" | handled: numbers N-de-10 |
 | `Abschnitt II.3 entspricht` | "Abschnitt 2 Punkt 3"; today left as printed, the voice says "Abschnitt römisch zwei drei" | new |
 | `unserem Kapitel V, und` | "Kapitel 5" | handled: numbers N-de-10 |
-| `in der Fußnote zu Kap.I. Teil 2 verweist` | "zu Kapitel 1, Teil 2" on both runs; today "Kapitel 1." with a sentence end before "Teil", then "Kapitel erster Teil 2" on the second run | open: #1338 |
+| `in der Fußnote zu Kap.I. Teil 2 verweist` | "zu Kapitel I. Teil 2" on both runs, the numeral left as printed as after the spaced "Kap. I." (#976) | handled: numbers N-de-10 (#1338) |
 | `unter Papst Johannes XXIII., in dem` | "unter Papst Johannes dem Dreiundzwanzigsten"; today the voice says "Johannes römisch dreiundzwanzig" | new |
 | `von I bis XII geführt` | "von 1 bis 12"; today left as printed, the voice says "I bis römisch zwölf" | new |
 | `Auch Friedrich II. selbst` | "Friedrich der Zweite"; today "Friedrich römisch zwei" | new |
