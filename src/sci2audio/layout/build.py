@@ -244,7 +244,8 @@ class _Layout:
                     for e in group
                 ]
             else:
-                units.append(make_row(group, edges[id(group[0])], page.number, self.settings, bars))
+                column = edges[id(group[0])]
+                units.append(make_row(group, column, page.number, self.settings, bars, self.size))
         rest = by_rows([e for e in edge if id(e) not in taken], overlap)
         units += [Held(_block(e, furniture, settings)) for e in rest]
         # items without a position: a line is a paragraph of its own, a graphic a figure

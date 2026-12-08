@@ -69,6 +69,7 @@ from sci2audio.layout.geometry import (
     separators,
     union,
 )
+from sci2audio.layout.maths import is_math_font
 from sci2audio.layout.order import Element
 from sci2audio.layout.rows import (
     Row,
@@ -461,9 +462,11 @@ def make_row(
     page: int,
     settings: LayoutSettings,
     bars: Bars | None = None,
+    body: float = 0.0,
 ) -> Row:
     """The printed line these pieces make, in the column with these edges, and those of
-    the page's `bars` that meet its box (a fraction bar between its pieces, #202)."""
+    the page's `bars` that meet its box (a fraction bar between its pieces, #202); `body`
+    is the body text's size, if known (`_size`)."""
     pieces = tuple(e.line for e in group if e.line is not None)
     runs = [run for piece in pieces for run in piece.runs]
     box = union([e.box for e in group])
@@ -473,20 +476,30 @@ def make_row(
         edges[0],
         edges[1],
         page,
-        _size(runs) or settings.body_size,
+        _size(runs, settings, body) or settings.body_size,
         _bold(runs, settings),
         bars.meeting(box) if bars is not None else (),
     )
 
 
-def _size(runs: list[TextRun]) -> float:
+def _size(runs: list[TextRun], settings: LayoutSettings, body: float) -> float:
     """The size most of the letters have. In a line that holds prose (letters in a
     proportional font) the typewriter runs are not weighed: code inside a sentence may be
     set a size smaller than the words around it, and a line holding more code than words
-    is still a line of its paragraph (regMMD's R calls, 10 point in 10.9 point text, #1963)."""
+    is still a line of its paragraph (regMMD's R calls, 10 point in 10.9 point text, #1963).
+    In a line with letters at the `body` size, the letters set in a math font smaller than
+    that are scripts and are not weighed either: a line of maths may hold more subscripts
+    than base letters, and is still a line of its paragraph (Qiu p24, #2020)."""
     other = [run for run in runs if not monospace(run.font)]
     if any(ch.isalpha() for run in other for ch in run.text):
         runs = other
+    smaller = (1 - settings.size_change) * body
+    if any(run.size >= smaller and run.text.strip() for run in runs):
+        runs = [
+            run
+            for run in runs
+            if run.size >= smaller or not is_math_font(run.font, settings.math_fonts)
+        ]
     return letter_size(runs)
 
 
