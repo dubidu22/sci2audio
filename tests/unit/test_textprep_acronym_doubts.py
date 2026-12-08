@@ -80,6 +80,19 @@ CHOSEN = [
         "StGB (Strafgesetzbuch)",
         "Laut StGB, kurz für Strafgesetzbuch, ist das so.",
     ),
+    # a short form of two letter groups joined by a hyphen, its letters loosely in order (#1974)
+    (
+        "We propose LeGo-BiO (Lower-level Agnostic Bilevel Optimization), a method.",
+        "en",
+        "LeGo-BiO (Lower-level Agnostic Bilevel Optimization)",
+        "We propose LeGo-BiO, short for Lower-level Agnostic Bilevel Optimization, a method.",
+    ),
+    (
+        "We propose Lower-level Agnostic Bilevel Optimization (LeGo-BiO), a method.",
+        "en",
+        "Lower-level Agnostic Bilevel Optimization (LeGo-BiO)",
+        "We propose Lower-level Agnostic Bilevel Optimization, abbreviated as LeGo-BiO, a method.",
+    ),
 ]
 
 
@@ -186,10 +199,23 @@ def test_the_option_b_label_says_the_bridge_as_read() -> None:
         ("Das Gesetz gegen den unlauteren Wettbewerb (UWG) gilt.", "de"),  # out of order
         ("Das Ergebnis (n) ist gut.", "de"),  # one letter
         ("Die Studie zeigt (siehe Tabelle) mehr.", "de"),  # one capital
+        # letters in another order than the long form's: no rule takes them (#1974)
+        ("It needs strong convexity of the LL objective (LLSC) here.", "en"),
+        # a hyphenated short form whose letters do not fit (#1974)
+        ("We propose LeGo-BiO (a new method for training), here.", "en"),
+        ("We propose the Lower Method (LeGo-BiO), here.", "en"),
     ],
 )
 def test_no_doubt_where_the_rule_is_sure(printed: str, language: str) -> None:
     assert doubts(printed, language) == ()
+
+
+def test_a_hyphenated_short_form_is_one_short_form() -> None:
+    """#1974: where its first letter group alone would fit too, the bracket's whole short form
+    is the one asked about."""
+    (doubt,) = doubts("We mine Large Gold (LG-OD) here.")
+    assert doubt.question == 'Does "(LG-OD)" define the short form "LG-OD"?'
+    assert doubt.options[1].label == 'a definition, read as "Large Gold, abbreviated as LG-OD,"'
 
 
 def test_a_short_form_the_paper_defines_strictly_raises_no_loose_doubt() -> None:
@@ -302,6 +328,8 @@ _PIECES = {
         "a Convolutional Network (ConvNets)", "Support Vector Machine (SVM classifier)",
         "verb-phrase ellipsis (VP ellipsis; Hardt, 2023)", "a Multi-Layer Perceptron (MLP)",
         "MultiLayer Perceptron (MLP)", "MLP", "BERT", "(Smith, 2019)", "is", "The", "and",
+        "LeGo-BiO (Lower-level Agnostic Bilevel Optimization)", "LeGo-BiO",
+        "Lower-level Agnostic Bilevel Optimization (LeGo-BiO)",
         ".", ",", "(", ")", "e.g.", "5 km",
     ],
     "de": [

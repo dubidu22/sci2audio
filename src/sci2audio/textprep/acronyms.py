@@ -32,11 +32,13 @@ form defined twice with different long forms gets both bridges and no use said i
 
 A loose definition (#1707) is still read as printed, and reported as a doubt over its long form
 and bracket: its short form's letters come in order from the long form, some from inside a word
-("Strafgesetzbuch (StGB)", "eXtensible Markup Language (XML)"), or its bracket holds the short
-form and more words ("Support Vector Machine (SVM classifier)"). Chosen a definition, it gets
-its bridge there and nothing else: no use is said in full from it, as for a short form defined
-twice, so every option's edits stay inside the doubt's span. A short form the paper defines
-strictly raises no such doubt: its uses, inside the loose bracket too, are said in full.
+("Strafgesetzbuch (StGB)", "eXtensible Markup Language (XML)"), a hyphen joins two letter
+groups of its short form and gives no letter ("LeGo-BiO (Lower-level Agnostic Bilevel
+Optimization)", #1974), or its bracket holds the short form and more words ("Support Vector
+Machine (SVM classifier)"). Chosen a definition, it gets its bridge there and nothing else: no
+use is said in full from it, as for a short form defined twice, so every option's edits stay
+inside the doubt's span. A short form the paper defines strictly raises no such doubt: its
+uses, inside the loose bracket too, are said in full.
 
 A use is the short form as a word of its own: glued to no letter, digit, slash or full stop
 inside a name. In English it may carry a plural "s" (said on the long form's head noun,
@@ -160,6 +162,14 @@ _WINDOW = 400  # characters before a bracket in which its long form is looked fo
 # "(TLS-Protokoll)"): a loose definition at best (#1707)
 _BRACKET_MORE = re.compile(
     rf"(?<={_LETTER})([ \u00a0\n]?)\(({_LETTER}{{2,11}})(?=[ \u00a0\-\u2010]{_LETTER})"
+)
+# a short form of two letter groups joined by one hyphen ("LeGo-BiO"), in a bracket after its
+# long form or before a bracket that holds it: a loose definition at best, the hyphen giving
+# no letter (#1974)
+_HYPHENATED = rf"{_LETTER}+[-\u2010]{_LETTER}+"
+_BRACKET_HYPHENATED = re.compile(rf"(?<={_LETTER})([ \u00a0\n]?)\(({_HYPHENATED})(?=[);,])")
+_SHORT_FIRST_HYPHENATED = re.compile(
+    rf"(?<![\w\-\u2010/\\@.'\u2019])({_HYPHENATED})([ \u00a0\n]?)\((?={_LETTER})"
 )
 # the doubt a loose definition raises (#1707), and its options: the rule's own first
 DOUBT = "loose-definition"
@@ -289,8 +299,9 @@ def find_loose_definitions(
     """The loose definitions in `text`, in order (#1707): brackets the strict match of
     `find_definitions` (or `strict`, what it found in `text`) does not take, where the short
     form's letters come in order from the long form and some come from inside a word
-    ("Strafgesetzbuch (StGB)", "eXtensible Markup Language (XML)"), or where the bracket holds
-    the short form and more words ("Support Vector Machine (SVM classifier)"). The step reads
+    ("Strafgesetzbuch (StGB)", "eXtensible Markup Language (XML)"), or where a hyphen joins
+    two letter groups of the short form ("LeGo-BiO", #1974), or where the bracket holds the
+    short form and more words ("Support Vector Machine (SVM classifier)"). The step reads
     them as printed and asks whether they define their short forms."""
     language = language.split("-", 1)[0].lower()
     small = SMALL_WORDS.get(language)
@@ -301,6 +312,14 @@ def find_loose_definitions(
     opened = {found.inside - 1 for found in strict}  # where each strict bracket opens
     plain = maths_letters_plain(text, language)
     found: list[Definition] = []
+    # a hyphenated short form is the bracket's one short form: its first letter group alone
+    # is not asked about there
+    for match in _BRACKET_HYPHENATED.finditer(text):
+        end = _closed(text, match.end())
+        if match.start(2) - 1 not in opened and end is not None:
+            found += _loose_before(text, plain, match, match.end(), end, small, more=False)
+    found += _loose_after(text, plain, _SHORT_FIRST_HYPHENATED, opened, small)
+    opened |= {each.inside - 1 for each in found}
     for match in _BRACKET.finditer(text):
         end = _closed(text, match.end())
         if match.start(2) - 1 not in opened and end is not None:
@@ -310,7 +329,21 @@ def find_loose_definitions(
         end = None if item is None else _closed(text, item[1])
         if match.start(2) - 1 not in opened and end is not None:
             found += _loose_before(text, plain, match, match.end(2), end, small, more=True)
-    for match in _SHORT_FIRST.finditer(text):
+    found += _loose_after(text, plain, _SHORT_FIRST, opened, small)
+    kept: list[Definition] = []
+    for each in sorted(found, key=lambda definition: definition.start):
+        if not any(each.start < other.end and other.start < each.end for other in [*strict, *kept]):
+            kept.append(each)
+    return kept
+
+
+def _loose_after(
+    text: str, plain: str, pattern: re.Pattern[str], opened: set[int], small: frozenset[str]
+) -> list[Definition]:
+    """The loose definitions whose short form `pattern` finds before a bracket that holds
+    their long form, of no bracket in `opened`."""
+    found: list[Definition] = []
+    for match in pattern.finditer(text):
         inside = match.end()
         item = None if inside - 1 in opened else _words_inside(plain, inside)
         if item is None:
@@ -320,7 +353,8 @@ def find_loose_definitions(
         if end is None:
             continue
         for short, plural in _short_forms(match.group(1)):
-            if len(words) <= _most_words(short) and _loose(short, words[::-1], small, plain):
+            letters = _letters(short)
+            if len(words) <= _most_words(letters) and _loose(letters, words[::-1], small, plain):
                 found.append(
                     Definition(
                         short,
@@ -336,11 +370,7 @@ def find_loose_definitions(
                     )
                 )
                 break
-    kept: list[Definition] = []
-    for each in sorted(found, key=lambda definition: definition.start):
-        if not any(each.start < other.end and other.start < each.end for other in [*strict, *kept]):
-            kept.append(each)
-    return kept
+    return found
 
 
 def _loose_before(
@@ -359,7 +389,7 @@ def _loose_before(
     for short, plural in _short_forms(match.group(2)):
         first = _fit(short, words, small) if more else None
         if first is None:
-            first = _loose_fit(short, words, small, plain)
+            first = _loose_fit(_letters(short), words, small, plain)
         if first is not None:
             start = words[first].start
             return [
@@ -443,15 +473,21 @@ def _closed(text: str, rest: int) -> int | None:
 
 
 def _short_forms(held: str) -> list[tuple[str, bool]]:
-    """What a bracket's letters may be: the short form, or it with a plural "s"."""
+    """What a bracket's letters may be: the short form, or it with a plural "s"; a hyphen in
+    it counts as no letter (#1974)."""
     forms = [(held, False)]
     if held.endswith("s") and held[-2].isupper():
         forms.append((held[:-1], True))
     return [
         (short, plural)
         for short, plural in forms
-        if len(short) in _SHORT_LENGTH and sum(letter.isupper() for letter in short) >= 2
+        if len(_letters(short)) in _SHORT_LENGTH and sum(map(str.isupper, short)) >= 2
     ]
+
+
+def _letters(short: str) -> str:
+    """A short form's letters: a hyphenated one ("LeGo-BiO") without its hyphen."""
+    return short.replace("-", "").replace("\u2010", "")
 
 
 def _words_before(text: str, end: int) -> list[_Word]:
