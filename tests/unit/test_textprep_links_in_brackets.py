@@ -3,8 +3,8 @@
 import pytest
 
 from sci2audio.core import BlockKind, ScriptPiece, Span
-from sci2audio.testing import make_document
-from sci2audio.textprep import StepContext, run_steps, spoken_text
+from sci2audio.testing import check_text_step, make_document
+from sci2audio.textprep import CitationStep, StepContext, run_steps, spoken_text
 from sci2audio.textprep.links import find_links
 
 
@@ -178,6 +178,26 @@ def test_citation_nests_read_the_same_on_a_second_run(
     once = read_all(printed, language)
     assert once == said
     assert read_all(once, language) == once
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The ( and (Smith & Jones, 2019), https://example.org/data)",
+        "The ( and (Smith & Jones, 2019) https://example.org/data)",
+        "The ( and (Smith, 2019), https://example.org/data)",
+        "The ( and (Smith, 2019) https://example.org/data)",
+    ],
+)
+def test_a_join_word_a_citation_and_a_link_leave_no_bracket_on_either_run(text: str) -> None:
+    """#1959: the "and" the citation and the link leave at the bracket's end goes with the
+    citation, as a second run takes it with the link: "The ( and, https://example.org/data)"
+    reads "The"."""
+    document = make_document([(BlockKind.PARAGRAPH, text)], "en")
+    check_text_step(CitationStep(), [document], allow_ask=False)
+    once = read_all(text)
+    assert once == read_all("The ( and, https://example.org/data)") == "The"
+    assert read_all(once) == once
 
 
 @pytest.mark.parametrize(

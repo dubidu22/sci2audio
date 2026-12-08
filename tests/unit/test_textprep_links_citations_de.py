@@ -4,7 +4,7 @@
 from collections.abc import Callable
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from linear_time import assert_linear, assert_near
 
@@ -346,9 +346,43 @@ def german_documents(draw: st.DrawFn) -> Document:
 
 
 @given(german_documents())
+@example(  # #1959 (nightly): the citation left "( und" before the link
+    make_document(
+        [(BlockKind.PARAGRAPH, "Die ( und (Müller & Schmidt, 2019), https://example.org/daten)")],
+        "de",
+    )
+)
 def test_both_steps_keep_the_contract_on_any_german_document(document: Document) -> None:
     check_text_step(LINKS, [document], allow_ask=False)
     check_text_step(CITATIONS, [document], allow_ask=False)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Die ( und (Müller & Schmidt, 2019), https://example.org/daten)",
+        "Die ( und (Müller & Schmidt, 2019) https://example.org/daten)",
+        "Die ( und (Müller, 2019), https://example.org/daten)",
+        "Die ( und (Müller, 2019) https://example.org/daten)",
+    ],
+)
+def test_a_join_word_a_citation_and_a_link_leave_no_bracket_on_either_run(text: str) -> None:
+    """#1959: once the citation and the link go, the "und" before them hangs at the
+    bracket's end, as in "Die ( und, https://example.org/daten)", which a second run reads
+    "Die"; the first run takes it along with the citation, so the bracket goes too."""
+    check_text_step(
+        CITATIONS, [make_document([(BlockKind.PARAGRAPH, text)], "de")], allow_ask=False
+    )
+    once = read_all(text)
+    assert once == read_all("Die ( und, https://example.org/daten)") == "Die"
+    assert read_all(once) == once
+
+
+def test_a_bracket_that_keeps_a_word_after_a_join_word_and_a_citation_stays() -> None:
+    """#1959: a word that is no lead word keeps the bracket, as before."""
+    text = "Die ( und (Müller & Schmidt, 2019), mehr)"
+    assert read(CITATIONS, text) == "Die ( und, mehr)"
+    assert read_all(text) == read_all(read_all(text)) == "Die ( und, mehr)"
 
 
 @given(german_documents())
