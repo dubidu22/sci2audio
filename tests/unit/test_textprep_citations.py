@@ -2500,15 +2500,19 @@ _SEARCHED = [
     # _abbreviation_before 11
     ("de", "", "Es gilt (g.(Shaw, 2019); hier.", "Es gilt (g.; hier."),
     # _only_links_before 7, _only_links_before 10; with the links read, the bracket before
-    # is no sentence of links only, so the citation takes no space after it (#1493)
-    ("de", "", "(siehe https://x.org)(Müller, 2019) e", "(siehe https://x.org)e"),
+    # is no sentence of links only, so the citation takes no space after it (#1493); before
+    # a lower-case word, after only a removed link, it is the subject (#2017)
+    ("de", "", "(siehe https://x.org)(Müller, 2019) e", "(siehe https://x.org)Müller e"),
+    ("de", "", "(siehe https://x.org)(Müller, 2019) E", "(siehe https://x.org)E"),
     ("de", "links", "(siehe https://x.org)(Müller, 2019) e", "(siehe https://x.org) e"),
     # _Cuts.read 1
-    ("de", "", "(18026)https://y.org (Stein, 2019) n", "https://y.org n"),
+    ("de", "", "(18026)https://y.org (Stein, 2019) n", "https://y.org Stein n"),
+    ("de", "", "(18026)https://y.org (Stein, 2019) N", "https://y.org N"),
     # _Cuts.read 6
     ("de", "", "(18026A)http://(Mr 2019)", "http://(Mr 2019)"),
     # _Cuts.read 7
-    ("de", "", "(27794)https://x.org (Meyer(2019)) i", "https://x.org i"),
+    ("de", "", "(27794)https://x.org (Meyer(2019)) i", "https://x.org Meyer i"),
+    ("de", "", "(27794)https://x.org (Meyer(2019)) I", "https://x.org I"),
     # _Cuts.read 9
     ("de", "links", "Es gilt (18026)https://y.org hier.", "Es gilt https://y.org hier."),
     # _identifiers_looked_past 38
@@ -2597,7 +2601,8 @@ _SEARCHED = [
     # _with_space_around 36
     ("en", "", " (Shaw, 2019)", ""),
     # _with_space_around 37
-    ("en", "", "(see https://y.org)[2] e", "(see https://y.org)e"),
+    ("en", "", "(see https://y.org)[2] e", "(see https://y.org) Reference 2 e"),
+    ("en", "", "(see https://y.org)[2] E", "(see https://y.org)E"),
     # _authors 1
     ("en", "", "It holds (Shaw and 2019) here.", "It holds (Shaw and 2019) here."),
     # _read_inside 4

@@ -1975,7 +1975,7 @@ blocks = [
     { kind = "paragraph", text = "Es gilt (siehe https://example.org / Müller, 2019) hier." },
 ]
 expected = [
-    "es gilt.",
+    "Müller es gilt.",
     "Es gilt hier.",
     "Es gilt hier.",
     "Es gilt hier.",
@@ -8090,6 +8090,19 @@ blocks = [
 expected = [
     "Das Team maß 3x[2] mehr Lärm.",
     "Das Team maß 3 mal mehr und 3 mal weniger Lärm.",
+]
+
+[[case]]
+id = "de-citation-subject-after-a-removed-link-at-a-sentence-start"
+audit = 0
+issue = 2017
+goal = "Eine Zitation, vor der am Satzanfang nur entfernte Links und ihre Hinweiswörter stehen, wird beurteilt, als begänne sie den Satz: vor einem kleingeschriebenen Wort ist sie das Subjekt und wird groß gelesen wie ohne die Links ('Es gilt. (siehe https://x.org) [12] zeigte es.' liest 'Es gilt. Quelle 12 zeigte es.', wo es 'Es gilt. zeigte es.' las), in beiden Läufen (D-577, #2017, Entscheidung vom 7. Dez. 2026)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt. (siehe https://x.org) [12] zeigte es." },
+]
+expected = [
+    "Es gilt. Quelle 12 zeigte es.",
 ]
 
 [[case]]
