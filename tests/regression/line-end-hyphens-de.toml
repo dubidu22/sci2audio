@@ -9,6 +9,9 @@
 # PrivacyScore"=Plattform) and let TeX split every other word. [[miss]] tables list where
 # `line-end-hyphens` reads differently today and why; there are none since #240 (the one miss was
 # "Datenschutz-Grundverord-" / "nung").
+#
+# The [[case]] tables are texts written for a rule, as in line-end-hyphens-en.toml: `printed`
+# is one paragraph, `spoken` what the built-in steps read on both runs.
 
 [[paper]]
 name = "arxiv2017-maass-privacyscore"
@@ -52,3 +55,10 @@ hyphens = [
     ["Interes-", "senabwägung", "join"],
     ["Seitenbetrei-", "bers", "join"],
 ]
+
+# a lone accent the Unicode step drops between the hyphen and the line break hides no hyphen
+# (#1948)
+[[case]]
+issue = 1948
+printed = "Wort-\u00a8\nteil"
+spoken = "Wortteil"

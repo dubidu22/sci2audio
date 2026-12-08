@@ -16,6 +16,10 @@
 # and 25 were read by hand, checked against the text of eLife's article record. The
 # [[miss]] tables list where `line-end-hyphens` reads differently today and why; the test
 # checks that each miss still reads as `rule_gives`, so a better rule shows up as a diff here.
+#
+# The [[case]] tables are texts written for a rule, outside the corpus: `printed` is one
+# paragraph, `spoken` what the built-in steps read on a first run and on a second run over its
+# script (D-577), `issue` the issue that ruled it.
 
 [[paper]]
 name = "acl2023-chi-plue"
@@ -813,3 +817,25 @@ before = "cross-"
 after = "disciplinary"
 rule_gives = "join"
 why = "a compound the paper prints only here; TeX's American patterns allow a break in 'crossdisciplinary' after 'cross', so their veto (#1870) does not keep it; the class of in-house and high-performance, left as misses by #1950's ruling"
+
+# a lone accent the Unicode step drops between the hyphen and the line break hides no hyphen:
+# each reads as with no accent there, as a second run reads it (#1948)
+[[case]]
+issue = 1948
+printed = "0-\u00a8\n0"
+spoken = "0-0"
+
+[[case]]
+issue = 1948
+printed = "0-\u00b4\n0"
+spoken = "0-0"
+
+[[case]]
+issue = 1948
+printed = "x-\u00a8\ny"
+spoken = "x-y"
+
+[[case]]
+issue = 1948
+printed = "the develop-\u00b4\nment of"
+spoken = "the development of"
