@@ -925,6 +925,21 @@ def test_a_bracket_of_lead_words_and_a_narrative_citation_goes_whole(
 
 
 @pytest.mark.parametrize(
+    ("text", "spoken"),
+    [  # #2074: capitalised words before a narrative citation in a bracket are its name run
+        ("It holds (García Márquez (2019)).", "It holds."),
+        # ... and a lower-case word is not
+        ("It holds (following Smith (2019)).", "It holds (following Smith)."),
+    ],
+)
+def test_capitalised_words_before_a_narrative_citation_in_a_bracket_go_with_it(
+    text: str, spoken: str
+) -> None:
+    assert read(text) == spoken
+    assert read(spoken) == spoken  # a second run reads it alike (D-577)
+
+
+@pytest.mark.parametrize(
     "text",
     [  # #151, D-450: every form the statistics step reads as a confidence interval
         "the CI: [1, 3].",
@@ -1030,10 +1045,13 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
     outside = without_joins_of_removed_citations(text, placed, found)
     # a bracket of lead words and citations goes whole: "( see [12])", "( [12], see [3])"
     # (D-172), and so does one of lead words and a narrative citation: "( e.g., Smith
-    # (2019))" (D-447, #145)
+    # (2019))" (D-447, #145), with the capitalised words before it, which the step reads as
+    # the citation's name run, and its full stop: the filler "Smith" in "( Smith Smith
+    # (2019). )" is such a word, as "Márquez" in "(García Márquez (2019))" (#2074)
     lead = r"(?:[\s,;]|see|also|e\.g\.,)*"
     outside = re.sub(rf"\({lead}(?:\[\d[\d,;–\s-]*\]{lead})+\)", " ", outside)
-    outside = re.sub(r"\((?:\s|see|also|e\.g\.,)*Smith\s\(2019\)\s*\)", " ", outside)
+    names = r"(?:[A-Z][^\W\d_A-Z]+\s+)*"
+    outside = re.sub(rf"\((?:\s|see|also|e\.g\.,)*{names}Smith\s\(2019\)\.?\s*\)", " ", outside)
     for citation in placed:
         outside = outside.replace(citation, "\0")
     # ... with a separator it leaves hanging at a bracket's edge: "( noise and (see also [48,
@@ -1078,6 +1096,8 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
 )
 # #1285, #628: the two "and"s around a removed aside are one join word
 @example(("noise and (see also [48, 135]) and [12].", ["(see also [48, 135])", "[12]"]))
+# #2074: the filler "Smith" joins the citation's name run, and the bracket goes whole
+@example(("[12]. ( Smith Smith (2019). ) [12].", ["[12]", "Smith (2019)", "[12]"]))
 def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) -> None:
     text, placed = case
     document = make_document([(BlockKind.PARAGRAPH, text)])
@@ -1139,6 +1159,24 @@ def test_the_word_check_misses_a_join_word_only_between_removed_citations(
 ) -> None:
     placed = re.findall(r"\[12\]", text)
     assert first_word_lost(text, placed, spoken, edits(text)) == lost
+
+
+@pytest.mark.parametrize(
+    ("text", "spoken", "lost"),
+    [  # #2074: capitalised words before a narrative citation in a bracket go with it
+        ("noise ( Smith Smith (2019). ) here.", "noise here.", None),
+        ("noise ( see Smith Smith (2019)) here.", "noise here.", None),
+        # ... but a lower-case word, an abbreviation or a word after it is still lost
+        ("noise ( following Smith (2019)) here.", "noise here.", "following"),
+        ("noise ( CI Smith (2019)) here.", "noise here.", "CI"),
+        ("noise ( Smith see Smith (2019)) here.", "noise here.", "Smith"),
+        ("noise ( Smith Smith (2019) holds) here.", "noise here.", "Smith"),
+    ],
+)
+def test_the_word_check_takes_a_name_run_before_a_narrative_citation_as_part_of_it(
+    text: str, spoken: str, lost: str | None
+) -> None:
+    assert first_word_lost(text, ["Smith (2019)"], spoken, edits(text)) == lost
 
 
 ASIDE = ["(see also [48, 135])"]
