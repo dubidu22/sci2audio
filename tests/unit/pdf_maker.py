@@ -872,6 +872,7 @@ def twin_pdf(
     spread: int = 0,
     damage: tuple[tuple[int, int], ...] = (),
     rectangles: tuple[str, ...] = (),
+    cut: str = "",
 ) -> bytes:
     """One page whose `lines` are set as Acrobat Distiller writes a subset of an Office
     font after a PDF organiser dropped its maps (#442, #618): a CID font, Identity-H, each
@@ -891,7 +892,9 @@ def twin_pdf(
     numbers, the rest empty: codes as high as an Office font's whole glyph set has.
     `damage` sets bytes of the program: (where, value), where taken modulo its length.
     `rectangles` adds lines in
-    the rectangle font of `glyph_number_pdf` (no letter shapes), shifted by 29."""
+    the rectangle font of `glyph_number_pdf` (no letter shapes), shifted by 29. `cut`, a
+    character the lines hold but do not show, ends one text-showing operator there and
+    starts the next, which goes on where it ended: a text object of its own in PDFium."""
     font = Twin.load(twin)
     others = list(range(1, len(font.glyphs)))
     rng = random.Random(seed)  # noqa: S311 (a test order, no secret)
@@ -939,8 +942,11 @@ def twin_pdf(
         cid = [0, *tail]
     content = b""
     for k, line in enumerate(lines):
-        hexed = "".join(f"{cid[code_of[font.letters[c]]]:04X}" for c in line).encode()
-        content += b"BT /F1 10 Tf 72 %d Td <%s> Tj ET\n" % (720 - 20 * k, hexed)
+        shows = b" ".join(
+            b"<%s> Tj" % "".join(f"{cid[code_of[font.letters[c]]]:04X}" for c in piece).encode()
+            for piece in (line.split(cut) if cut else [line])
+        )
+        content += b"BT /F1 10 Tf 72 %d Td %s ET\n" % (720 - 20 * k, shows)
     for k, line in enumerate(rectangles, len(lines)):
         hexed = "".join(f"{ord(c) - 29:04X}" for c in line).encode()
         content += b"BT /F3 10 Tf 72 %d Td <%s> Tj ET\n" % (720 - 20 * k, hexed)

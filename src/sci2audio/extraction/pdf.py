@@ -39,7 +39,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
@@ -913,6 +913,7 @@ class _Char:
 # what stands between two characters: a space the file holds, or one PDFium added itself
 _SPACE, _GENERATED = "space", "generated"
 _HIGH_SURROGATES, _LOW_SURROGATES = (0xD800, 0xDBFF), (0xDC00, 0xDFFF)  # UTF-16 code units
+_SPACE_CODE = 0x20  # PDFium gives two or more characters on it in a row as one (#2075)
 
 
 @dataclass
@@ -1201,13 +1202,10 @@ def _chars(
             continue
         if not _loose_box(handle, i, pair, rect):
             continue
-        coords = (*frame.point(rect.left, rect.top), *frame.point(rect.right, rect.bottom))
-        if not all(math.isfinite(c) for c in coords):
-            continue
-        x0, y0 = min(coords[0], coords[2]), min(coords[1], coords[3])
-        x1, y1 = max(coords[0], coords[2]), max(coords[1], coords[3])
-        if not frame.shows(x0, y0, x1, y1):
+        box = _shown(frame, rect)
+        if box is None or not frame.shows(*box):
             continue  # outside the crop box: not printed
+        x0, y0, x1, y1 = box
         name, needed = _font_name(handle, i, name, flags)
         # On failure the buffer still holds the previous character's font: don't inherit it.
         font = _SUBSET.sub("", name.value.decode("utf-8", errors="replace")) if needed else ""
@@ -1219,7 +1217,10 @@ def _chars(
         angle = frame.angle(angle if math.isfinite(angle) and angle >= 0 else 0.0)
         u0, v0, u1, v1 = _in_text_direction((x0, y0, x1, y1), angle)
         base = math.nan
-        if raw.FPDFText_GetCharOrigin(handle, i, ctypes.byref(origin_x), ctypes.byref(origin_y)):
+        placed = raw.FPDFText_GetCharOrigin(
+            handle, i, ctypes.byref(origin_x), ctypes.byref(origin_y)
+        )
+        if placed:
             origin = frame.point(origin_x.value, origin_y.value)
             base = _in_text_direction((*origin, *origin), angle)[1]
         style = (font, size, bold, italic)
@@ -1227,6 +1228,7 @@ def _chars(
         if key is None and needed:
             sourceless.mapped(name.value)
         recovered = False
+        width = None
         if key is None:
             sourceless.gap()
         else:
@@ -1236,9 +1238,123 @@ def _chars(
                 continue
             if letter is not None:
                 text, recovered = letter, letter != _UNKNOWN
-            sourceless.note(key, code, _width(handle, i, rect, points, matrix))
+            width = _width(handle, i, rect, points, matrix)
+            sourceless.note(key, code, width)
         unmapped = key is not None
-        yield _Char(text, style, (x0, y0, x1, y1), angle, u0, u1, v0, v1, base, unmapped, recovered)
+        char = _Char(text, style, box, angle, u0, u1, v0, v1, base, unmapped, recovered)
+        yield char
+        if key is None or code != _SPACE_CODE or width is None or not placed:
+            continue
+        # a glyph with ink on the space's code: PDFium gives two or more in a row as one
+        at = (origin_x.value, origin_y.value)
+        for start in _merged(handle, i, count, at, rect.right - at[0]):
+            shift = start - at[0]
+            box = _shown(
+                frame, raw.FS_RECTF(rect.left + shift, rect.top, rect.right + shift, rect.bottom)
+            )
+            if box is None or not frame.shows(*box):
+                continue
+            sourceless.note(key, code, width)
+            u0, v0, u1, v1 = _in_text_direction(box, angle)
+            yield replace(char, box=box, u0=u0, u1=u1, v0=v0, v1=v1)
+
+
+def _shown(frame: _Frame, rect: raw.FS_RECTF) -> tuple[float, float, float, float] | None:
+    """The file's rectangle on the page as shown (x0, y0, x1, y1); None where not finite."""
+    coords = (*frame.point(rect.left, rect.top), *frame.point(rect.right, rect.bottom))
+    if not all(math.isfinite(c) for c in coords):
+        return None
+    x0, y0 = min(coords[0], coords[2]), min(coords[1], coords[3])
+    x1, y1 = max(coords[0], coords[2]), max(coords[1], coords[3])
+    return x0, y0, x1, y1
+
+
+def _merged(
+    handle: object, index: int, count: int, origin: tuple[float, float], step: float
+) -> list[float]:
+    """Where the occurrences PDFium merged into the character at `index` start (x of the
+    file), one after the other: the character is a glyph with ink of a font with no Unicode
+    source on the space's code, `step` wide, and PDFium gives two or more characters on that
+    code in a row as one (#2075). What shows them: the next character of the same text
+    object starting that many steps on; past the last character of its object, the object's
+    ink ending that many steps past the character's; and before the first character of the
+    next object, that object starting that many steps before it. Nothing where a character
+    PDFium added stands between, where text does not run left to right on the page, or
+    where the room is not a whole number of steps."""
+    obj = raw.FPDFText_GetTextObject(handle, index)
+    if not obj or not (math.isfinite(step) and step > 0) or not _flat(handle, index, obj):
+        return []
+    following = index + 1
+    while following < count and raw.FPDFText_IsGenerated(handle, following) == 1:
+        following += 1
+    other = raw.FPDFText_GetTextObject(handle, following) if following < count else None
+    next_at = _origin(handle, following) if other else None
+    if other and _address(other) == _address(obj):
+        if following > index + 1 or next_at is None or abs(next_at[1] - origin[1]) > step / 10:
+            return []
+        return _filling(origin[0] + step, next_at[0] - origin[0] - step, step)
+    found: list[float] = []
+    left, bottom, right, top = (ctypes.c_float() for _ in range(4))
+    ink = ctypes.c_double(), ctypes.c_double(), ctypes.c_double(), ctypes.c_double()
+    if raw.FPDFPageObj_GetBounds(
+        obj, *(ctypes.byref(v) for v in (left, bottom, right, top))
+    ) and raw.FPDFText_GetCharBox(handle, index, *(ctypes.byref(v) for v in ink)):
+        found = _filling(origin[0] + step, right.value - ink[1].value, step)
+    if (
+        other
+        and next_at is not None
+        and following == index + 1
+        and _flat(handle, following, other)
+        and _address(raw.FPDFTextObj_GetFont(other)) == _address(raw.FPDFTextObj_GetFont(obj))
+        and raw.FPDFText_GetFontSize(handle, following) == raw.FPDFText_GetFontSize(handle, index)
+    ):
+        start = raw.FS_MATRIX()
+        if raw.FPDFPageObj_GetMatrix(other, start) and abs(start.f - origin[1]) <= step / 10:
+            found += _filling(start.e, next_at[0] - start.e, step)
+    return found
+
+
+MERGED_SLACK = 0.1  # of a step: how far a run of merged glyphs may miss a whole number
+
+
+def _filling(start: float, room: float, step: float) -> list[float]:
+    """Where each glyph `step` wide starts that fills `room` from `start`: none unless the
+    room holds a whole number of them, within `MERGED_SLACK`, and no more than a word has."""
+    glyphs = round(room / step) if math.isfinite(room) else 0
+    if not 0 < glyphs <= MAX_WORD_GLYPHS or abs(room / step - glyphs) > MERGED_SLACK:
+        return []
+    return [start + k * step for k in range(glyphs)]
+
+
+def _flat(handle: object, index: int, obj: object) -> bool:
+    """True if the character runs left to right on the page, unturned, and its text object
+    is placed in the page's own space (not inside a form, whose objects PDFium measures in
+    the form's space): the character's matrix is the object's."""
+    char, placed = raw.FS_MATRIX(), raw.FS_MATRIX()
+    if not raw.FPDFText_GetMatrix(handle, index, char) or not raw.FPDFPageObj_GetMatrix(
+        obj, placed
+    ):
+        return False
+    if char.b or char.c or not char.a > 0:
+        return False
+    ours = (char.a, char.b, char.c, char.d, char.e, char.f)
+    its = (placed.a, placed.b, placed.c, placed.d, placed.e, placed.f)
+    return all(
+        math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-6) for a, b in zip(ours, its, strict=True)
+    )
+
+
+def _origin(handle: object, index: int) -> tuple[float, float] | None:
+    """The character's origin (x, y of the file), None if PDFium gives none."""
+    x, y = ctypes.c_double(), ctypes.c_double()
+    if not raw.FPDFText_GetCharOrigin(handle, index, ctypes.byref(x), ctypes.byref(y)):
+        return None
+    return x.value, y.value
+
+
+def _address(pointer: Any) -> int | None:  # any PDFium handle: its type is not declared
+    """What a PDFium handle points at, to tell two handles to the same object."""
+    return ctypes.cast(pointer, ctypes.c_void_p).value if pointer else None
 
 
 def _loose_box(handle: object, index: int, pair: int | None, rect: raw.FS_RECTF) -> bool:
