@@ -64,6 +64,10 @@ class Metadata:
     date: str = ""  # as the file gives it, e.g. "2024" or "2024-03-01"
     identifier: str = ""  # DOI, ISBN or arXiv id
     language: str = ""  # as the file declares it, e.g. "en"; may be missing or wrong
+    # the programs that made the file, as its Creator and Producer state them (#2097): what
+    # set its lines tells the line-end hyphen step whose breaks it may trust
+    creator: str = ""
+    producer: str = ""
 
 
 @dataclass(frozen=True)

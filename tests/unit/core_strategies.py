@@ -161,6 +161,8 @@ def contents(draw: st.DrawFn) -> Content:
                 title=words,
                 authors=st.lists(words, max_size=3).map(tuple),
                 language=st.sampled_from(["", "en", "en-GB"]),
+                creator=st.sampled_from(["", "LaTeX with hyperref"]),
+                producer=st.sampled_from(["", "pdfTeX-1.40.25", "Adobe PDF Library 15.0"]),
             )
         ),
         outline=draw(outlines(drawn)),

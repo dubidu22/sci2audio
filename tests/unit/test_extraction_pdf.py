@@ -835,7 +835,8 @@ def test_metadata_is_recorded_as_the_file_gives_it() -> None:
             4: stream(b"BT /F1 12 Tf 20 150 Td (A made-up paper) Tj ET"),
             5: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
             6: b"<< /Title (A Made-Up Paper) /Author (Lovelace, Ada; Babbage, Charles)"
-            b" /CreationDate (D:20240305120000Z) >>",
+            b" /CreationDate (D:20240305120000Z)"
+            b" /Creator (LaTeX with hyperref) /Producer (pdfTeX-1.40.25) >>",
         },
         trailer=b"/Info 6 0 R",
     )
@@ -844,6 +845,8 @@ def test_metadata_is_recorded_as_the_file_gives_it() -> None:
         authors=("Lovelace, Ada; Babbage, Charles",),  # kept whole: any split is a guess
         date="2024-03-05",
         language="en-GB",
+        creator="LaTeX with hyperref",  # the programs that made the file (#2097)
+        producer="pdfTeX-1.40.25",
     )
 
 
