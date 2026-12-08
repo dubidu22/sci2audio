@@ -79,6 +79,7 @@ from sci2audio.textprep.links import (
 from sci2audio.textprep.notation import (
     CITATION_ITEM,
     CITATION_NUMBER,
+    PIECED_LEFT_DOUBLE_END,
     Candidate,
 )
 from sci2audio.textprep.numbers_de import YEAR_WORDS
@@ -3153,6 +3154,10 @@ class _Rules:
         previous = before.split()[-1] if before.split() else ""
         if self.said_sign.search(before) or self.said_operator.search(before):
             return True
+        if PIECED_LEFT_DOUBLE_END.search(previous):
+            # "⇐= [5]": the "=" is a piece of the arrow a second run sees as "⇐", no maths
+            # sign, so the citation goes as after "⇐" (#1408)
+            previous = previous.rstrip("=")
         return bool(previous) and (
             previous[-1] in _MATHS_SIGNS
             or _is_label_word(previous.lstrip("(["), self.words.numbered)
