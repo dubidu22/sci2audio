@@ -383,14 +383,15 @@ RANGE_TO_EN = "to"
 _DASH_RANGE = re.compile(r"(?<=\d)(?P<dash>\s*[–‒]\s*|—)(?=[−-]?\.?\d)")
 # ... between a number's power and a power of ten: "10⁴–10⁶ K" is "10 to the power of 4 to
 # 10 to the power of 6 kelvin", as German reads it (#822); the power before it is read too
-# PDF text often prints that dash as a hyphen-minus: unspaced between two powers of ten it is
-# the range too ("10⁴-10⁶ K", #1243), while "10⁴ - 10⁶" and "2²-1" may be a difference, and
-# "110⁴", "3.10⁴" or "x10⁴" is no power of ten
+# PDF text often prints that dash as a hyphen-minus, and LaTeX sets one typed in math mode as a
+# minus sign: unspaced between two powers of ten either is the range too ("10⁴-10⁶ K", #1243;
+# "10⁴−10⁶ K", #1288), while "10⁴ - 10⁶" and "2²-1" may be a difference, and "110⁴", "3.10⁴"
+# or "x10⁴" is no power of ten
 POWER_RANGE = re.compile(
     f"(?P<dash>(?:{AFTER_A_POWER})"
     + r"(?:\s*[–‒]\s*|—)"
     + f"|(?:{AFTER_A_POWER_OF_TEN})"
-    + r"-\n?)(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹])"
+    + r"[-−]\n?)(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹])"
 )
 # a letter (no digit) glued to a number; the hyphen ranges of both languages read their range
 # before one only where the units step reads a unit there (#1932)
