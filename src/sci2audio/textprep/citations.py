@@ -1354,7 +1354,8 @@ class _Rules:
         if self.links_read:
             # a link that is read takes no white space or punctuation from a citation (#1493)
             return tidied
-        return _clear_of_links(text, self._sentence_ends_after_links(text, tidied, links), links)
+        ended = self._sentence_ends_after_links(text, tidied, links)
+        return self._spaces_before_links(text, _clear_of_links(text, ended, links), links)
 
     def _sentence_ends_after_links(
         self, text: str, found: list[_Found], links: list[tuple[int, int]]
@@ -1385,6 +1386,32 @@ class _Rules:
             at = bisect.bisect_left(taken, (stop.end(), stop.end()))
             if at == 0 or taken[at - 1][1] <= position:  # no removal of its own holds it
                 extra.append((position, stop.end(), EditKind.REMOVE, "", reason))
+        return sorted(found + extra) if extra else found
+
+    def _spaces_before_links(
+        self, text: str, found: list[_Found], links: list[tuple[int, int]]
+    ) -> list[_Found]:
+        """A removal that starts where a link's removal ends and stands before punctuation
+        takes the white space before that link along: the links step leaves it for a bracket
+        glued after the link, which may stay ("Text (see https://x.org)(more)", #371), so a
+        citation that goes there would leave it before the full stop: 'is at
+        "https://a.org"[3]. Then' reads "is. Then", not "is . Then" (#1301). Before a word
+        the space stays, so the text still reads where the link is read after all."""
+        if not links:
+            return found
+        taken = [(start, end) for start, end, *_ in found]
+        extra: list[_Found] = []
+        for start, end, kind, _, reason in found:
+            link_start = self._link_starts.get(start)
+            if kind is not EditKind.REMOVE or link_start is None:
+                continue
+            if text[end : end + 1] not in tuple(".,;:!?)]"):
+                continue
+            space = link_start
+            while space > 0 and text[space - 1].isspace():
+                space -= 1
+            if 0 < space < link_start and not any(a < link_start and space < b for a, b in taken):
+                extra.append((space, link_start, EditKind.REMOVE, "", reason))
         return sorted(found + extra) if extra else found
 
     def _joins_apart(self, text: str, found: list[_Found]) -> list[_Found]:
