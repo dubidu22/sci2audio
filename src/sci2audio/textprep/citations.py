@@ -64,7 +64,7 @@ from __future__ import annotations
 import bisect
 import itertools
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import dataclass, field
 from functools import cache
 
@@ -819,6 +819,52 @@ def _part_pattern(words: CitationWords) -> re.Pattern[str]:
         rf"(?P<tail>{locator})\s*\.?\s*\Z",
         re.IGNORECASE,
     )
+
+
+def author_year_bracket(inside: str, language: str) -> bool:
+    """True if every ";"-part of what a bracket holds is shaped as an author-year citation in
+    `language` ("see Smith et al., 2019, p. 8") and names authors as these rules accept them,
+    whatever stands around the bracket: the statistics step looks past such a bracket after
+    an arrow, which has no operand where only citations follow it (#1302)."""
+    part, not_names, page_after = _part_rules(language)
+    words = WORDS[language]
+    for piece in inside.split(";"):
+        match = part.match(piece)
+        if match is None or not _no_period(piece):
+            return False
+        after = piece[match.end("authors") :]
+        acronym = after.lstrip().startswith(",") or page_after.search(after) is not None
+        if not _names_cite(match["authors"], words, not_names, acronym):
+            return False
+    return True
+
+
+@cache
+def _part_rules(language: str) -> tuple[re.Pattern[str], frozenset[str], re.Pattern[str]]:
+    """What `author_year_bracket` judges a part with, as `_Rules` does."""
+    words = WORDS[language]
+    not_names = frozenset({*words.other_words, *re.sub(r"\\", "", words.joins).split("|")})
+    page_after = re.compile(rf"\d\s*,\s*(?:{words.page_lead})\s*\S")
+    return _part_pattern(words), not_names, page_after
+
+
+def _names_cite(authors: str, words: CitationWords, not_names: Set[str], acronym: bool) -> bool:
+    """True if the authors of a part are names: no month first, each a name or a particle,
+    or an acronym where `acronym` allows one ("(WHO, 2020)", #455)."""
+    tokens = [
+        token.rstrip(",")
+        for token in re.split(r"\s+|(?<=,)|/", authors.replace("-\n", "-"))
+        if token.strip(",")
+    ]
+    names = [t for t in tokens if t.lower() not in not_names]
+    if not names or names[0].lower().rstrip(".") in words.months:
+        return False
+    for name in names:
+        if name.lower() in words.particles:
+            continue
+        if not _is_name(name) and not (acronym and re.fullmatch(r"[A-Z]{2,6}", name)):
+            return False
+    return True
 
 
 def _numeric_aside_pattern(words: CitationWords) -> re.Pattern[str]:
@@ -3361,20 +3407,7 @@ class _Rules:
         return []
 
     def _names_ok(self, authors: str, acronym: bool) -> bool:
-        tokens = [
-            token.rstrip(",")
-            for token in re.split(r"\s+|(?<=,)|/", authors.replace("-\n", "-"))
-            if token.strip(",")
-        ]
-        names = [t for t in tokens if t.lower() not in self.not_names]
-        if not names or names[0].lower().rstrip(".") in self.words.months:
-            return False
-        for name in names:
-            if name.lower() in self.words.particles:
-                continue
-            if not _is_name(name) and not (acronym and re.fullmatch(r"[A-Z]{2,6}", name)):
-                return False
-        return True
+        return _names_cite(authors, self.words, self.not_names, acronym)
 
     def _part_authors(self, text: str, part: tuple[int, int]) -> tuple[int, int]:
         match = self.part.match(text[part[0] : part[1]])

@@ -9467,6 +9467,44 @@ expected = [
 ]
 
 [[case]]
+id = "an-arrow-before-only-a-citation-or-a-spaced-negation-and-a-word-stays-as-printed"
+audit = 0
+issue = 1302
+goal = "An arrow whose right side holds only a citation the citations step removes, with or without a negation sign before it, has no operand and stays as printed on both runs, as 'So A ⇒ ¬[1].' does since #1246: an author-year bracket, a numeric one with its page, a list joined by 'and' or a comma, a bare numeric one; what follows the citation is the operand ('A ⇒ (Smith, 2019) B'). A spaced negation sign before a word negates nothing either ('So A ⇒ ¬ and B'), while one before a letter does ('A ⇒ ¬ B'); a glued one, or none, reads as before (#1302)."
+blocks = [
+    { kind = "paragraph", text = "So A ⇒ ¬(Smith, 2019)." },
+    { kind = "paragraph", text = "So A ⇒ ¬[12, p. 3]." },
+    { kind = "paragraph", text = "So A ⇒ ¬[1] and [2]." },
+    { kind = "paragraph", text = "So A ⇒ [1]." },
+    { kind = "paragraph", text = "So A ⇒ (Smith, 2019)." },
+    { kind = "paragraph", text = "So A ⇒ [1], [2]." },
+    { kind = "paragraph", text = "So A ⇔ (see Smith, 2019; Lee and Kim, 2020)." },
+    { kind = "paragraph", text = "So A ⇒ ¬ and B ⇒ ¬C." },
+    { kind = "paragraph", text = "So A ⇒ ¬[1] and B ⇒ ¬C." },
+    { kind = "paragraph", text = "So A ⇒ ¬ B." },
+    { kind = "paragraph", text = "So A ⇒ ¬B." },
+    { kind = "paragraph", text = "So A ⇒ B." },
+    { kind = "paragraph", text = "So A ⇒ [1] B here." },
+    { kind = "paragraph", text = "And warm ⇒ ¬(Brandt, 2020)." },
+]
+expected = [
+    "So A ⇒ ¬.",
+    "So A ⇒ ¬.",
+    "So A ⇒ ¬.",
+    "So A ⇒.",
+    "So A ⇒.",
+    "So A ⇒.",
+    "So A ⇔.",
+    "So A ⇒ ¬ and B implies ¬C.",
+    "So A ⇒ ¬ and B implies ¬C.",
+    "So A implies ¬ B.",
+    "So A implies ¬B.",
+    "So A implies B.",
+    "So A implies B here.",
+    "And warm ⇒ ¬.",
+]
+
+[[case]]
 id = "links-no-two-join-words-nor-or-ampersand-around-a-link"
 audit = 0
 issue = 1286

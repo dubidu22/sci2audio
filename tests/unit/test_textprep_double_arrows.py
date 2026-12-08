@@ -139,6 +139,34 @@ def test_arrows_and_signs_read_the_same_on_a_second_run(text: str, language: str
     assert second == first
 
 
+# an arrow before negation signs, citations the citations step removes or reads, join words
+# and what follows them (#1246, #1302)
+_CITED_PIECES = ["A", "B", "⇒", "⇔", "¬", "[1]", "[2]", "[12, p. 3]", "[1, S. 3]",
+                 "(Smith, 2019)", "(Müller 2019)", "[Smith et al. 2019]", "and", "und", "or",
+                 "oder", "bzw.", "&", ",", ";", ".", "∗"]  # fmt: skip
+
+
+@st.composite
+def cited_arrow_texts(draw: st.DrawFn) -> str:
+    parts = []
+    for _ in range(draw(st.integers(1, 10))):
+        parts += [draw(st.sampled_from(_CITED_PIECES)), draw(st.sampled_from(["", " ", " "]))]
+    return "".join(parts)
+
+
+@given(cited_arrow_texts(), st.sampled_from(["en", "de"]))
+@example("A ⇒ ¬[1] ⇒ B.", "en")  # #1302: the arrow after the citation is a word then
+@example("A ⇒ ¬[1] or [2].", "en")  # #1302: a pair joined by "or" is read
+@example("A ⇒ ¬[1] bzw. [2].", "de")
+@example("B ⇒ (Müller 2019), or [2] here", "en")  # a join word before a comma joins the list
+@example("B ⇐ [Smith et al. 2019]\n& [B] here", "de")  # "&" with a bracket after it (#1896)
+def test_an_arrow_before_citations_reads_the_same_on_a_second_run(text: str, language: str) -> None:
+    """D-577 for #1302: whether the citations after an arrow leave it an operand depends on
+    nothing a first run changes."""
+    first, second = first_and_second_run(text, language)
+    assert second == first
+
+
 _BEFORE_SIGN = ["", "A", "y", "I", "a", "B", "(a)", "f(x)", "e.g.", "z. B.", "2 s", "It is",
                 "A \u21d2", "A \u21d0=", "x", "the cost"]  # fmt: skip
 # "=" glued before a spaced minus ("A=\u2212 3") is a statistics difference of its own, with or
