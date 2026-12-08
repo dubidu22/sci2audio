@@ -703,6 +703,8 @@ _PIECES = st.sampled_from(
         "(Lee, 2020)", "&", "(Smith, 2019)[12]", "( [53] and (Smith, 2019) discuss it)", "show",
         # #2059: "bzw." joins as "oder" does, and the word it is read as does too
         "oder", "bzw.", "beziehungsweise", "[1] bzw. [3]", "Tabelle [1] bzw. [2]",
+        # #2016: a bracket whose short form stays, its citation an aside that heads a run
+        "(RNNGs; Dyer et al., 2016)",
     ]
 )  # fmt: skip
 

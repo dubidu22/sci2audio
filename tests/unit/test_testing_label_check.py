@@ -114,16 +114,21 @@ def test_the_check_changes_neither_the_document_nor_the_rules() -> None:
 
 @pytest.mark.parametrize(
     ("end", "answer", "read"),
-    [("on", LabelAnswer.TEXT, Reading.TEXT), ("abbreviation", LabelAnswer.LABEL, Reading.FIGURE)],
+    [
+        ("on", LabelAnswer.TEXT, Reading.TEXT),
+        ("abbreviation", LabelAnswer.TEXT, Reading.TEXT),
+        ("split", LabelAnswer.LABEL, Reading.FIGURE),
+    ],
 )
 def test_the_gutter_rule_answers_as_the_paragraph_builder_settles_its_runs(
     end: str, answer: LabelAnswer, read: Reading
 ) -> None:
     """#958: ticks on a gutter drawing after a left column that ends no sentence are a
     contingent run, the figure's only where the paragraph builder settles it so
-    (`test_layout_figure_blocks`, "gutter-ticks-on-it"): the column running on, it does not
-    and they stay running text; ending in an abbreviation, it does and they are read into
-    the figure's block. Unsettled, both would answer "not a label"."""
+    (`test_layout_figure_blocks`, "gutter-ticks-on-it"): the column running on, in a word or
+    in an abbreviation (#2060), it does not and they stay running text; ending in a word
+    split by a hyphen, it does and they are read into the figure's block. Unsettled, all
+    would answer "not a label"."""
     report = label_check(PAGES["gutter-ticks-on-it"](ENDS[end]))
 
     (ticks,) = [row for row in report.rows if row.text == "x 10 time"]

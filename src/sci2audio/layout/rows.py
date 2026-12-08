@@ -27,12 +27,16 @@ _HYPHENS = "-\u2010\u00ad\u2013"
 # what may close a sentence after its full stop: quotes (English and German, #958),
 # guillemets either way round, brackets
 _CLOSING = "\"'\u201c\u201d\u2018\u2019\u00ab\u00bb\u2039\u203a)]"
-# a full stop that ends a common abbreviation or a number, not a sentence (#945)
-_ABBREVIATION = re.compile(
-    r"(?:^|[\s(\[\u201e\u201c\"'])"
-    r"(?:z\.\s?B|d\.\s?h|u\.\s?a|et\s+al|e\.\s?g|i\.\s?e|vgl|bzw|sog|ca|cf|vs"
-    r"|Fig|Figs|Abb|Tab|Eq|Eqs|Ref|Refs|Nr|No|Sec|Abschn|Kap|S|p|pp|\d+)\.$"
+# common abbreviations, each read before its full stop
+_ABBREVIATED = (
+    r"z\.\s?B|d\.\s?h|u\.\s?a|et\s+al|e\.\s?g|i\.\s?e|vgl|bzw|sog|ca|cf|vs"
+    r"|Fig|Figs|Abb|Tab|Eq|Eqs|Ref|Refs|Nr|No|Sec|Abschn|Kap|S|p|pp"
 )
+_BEFORE_WORD = r"(?:^|[\s(\[\u201e\u201c\"'])"
+# a full stop that ends a common abbreviation or a number, not a sentence (#945)
+_ABBREVIATION = re.compile(rf"{_BEFORE_WORD}(?:{_ABBREVIATED}|\d+)\.$")
+# the same without a number's: a sentence often ends in one ("in 2019.", #2060)
+_ABBREVIATED_WORD = re.compile(rf"{_BEFORE_WORD}(?:{_ABBREVIATED})\.$")
 
 
 @dataclass(frozen=True)
@@ -374,6 +378,13 @@ def full_stop(text: str) -> bool:
     or a number (as `sentence_end`, but a colon ends no sentence here)."""
     text = text.rstrip().rstrip(_CLOSING)
     return text.endswith((".", "!", "?")) and not _ABBREVIATION.search(text)
+
+
+def abbreviation_end(row: Row) -> bool:
+    """True if the row ends in the full stop of a common abbreviation, before any closing
+    quotes or brackets ("z. B.", "et al.", "Fig."): no sentence end (#945). A number's full
+    stop counts as a sentence's here ("line 9.")."""
+    return bool(_ABBREVIATED_WORD.search(row.text.rstrip().rstrip(_CLOSING)))
 
 
 def ends(row: Row) -> bool:
