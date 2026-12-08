@@ -1637,3 +1637,27 @@ def test_a_german_unit_letter_that_starts_a_two_part_abbreviation_is_no_unit(
     text: str, units: list[str]
 ) -> None:
     assert [found.words for found in readings.readings_of("units", text, "de")] == units
+
+
+def _units_read(*texts: str) -> list[list[str]]:
+    """The printed text each units edit replaces, block by block."""
+    document = make_document([(BlockKind.PARAGRAPH, text) for text in texts])
+    edits = UNITS.find(document, EN)
+    return [
+        [text[e.span.start : e.span.end] for e in edits if e.span.block == index]
+        for index, text in enumerate(texts)
+    ]
+
+
+def test_a_unit_that_starts_a_word_joined_at_a_line_end_is_no_unit() -> None:
+    """#1287: the line-end hyphen step joins "mi-" and "ce" into "mice", which is no unit, so
+    "mi" is not read "miles" ("milesce"); as a second run sees "mice", the words agree."""
+    assert _units_read("It holds 1234 mi-\nce here.", "It took 5 min-\nutes.") == [[], []]
+
+
+def test_a_unit_before_a_line_end_hyphen_the_document_keeps_is_read() -> None:
+    """#1287: the line-end hyphen step's decision is the document's: where it prints
+    "km-long", the split "km-" and "long" keeps its hyphen and "km" is a unit of the
+    compound, as in the printed "km-long"; where it does not, the word is joined."""
+    assert _units_read("A 10 km-\nlong road.", "It is km-long.") == [["km"], []]
+    assert _units_read("A 10 km-\nlong road.") == [[]]
