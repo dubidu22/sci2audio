@@ -8169,3 +8169,30 @@ expected = [
     "Es sind 2 Komma 5-Prozent hier.",
     "Der Wert 2 Komma 5-Prozent hier.",
 ]
+
+[[case]]
+id = "de-links-two-links-joined-after-a-full-stop-or-in-their-own-quotes-form-one-run"
+audit = 0
+issue = 2123
+goal = "Two links joined by 'und' or 'oder' form one run, as bare 'https://a.org/a und https://b.org/b' does, also when a full stop stands right after the first and a lower-case join word follows it, and when each link stands in its own quotation marks or guillemets, with or without the punctuation inside them: no lone 'und' is left, and ', etwa' goes with the run as with a bare one (ruling of 8 Dec 2026). A capital after the full stop starts a new sentence, so 'Und' keeps two runs; a link and a word joined by 'und' are untouched (#257)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Mehrere Zitate stammen aus Foren, etwa „https://forum.example.org/a.“ und „https://forum.example.org/b.“ Dann folgten Gespräche." },
+    { kind = "paragraph", text = "Mehrere Zitate stammen aus Foren, etwa https://forum.example.org/a und https://forum.example.org/b. Dann folgten Gespräche." },
+    { kind = "paragraph", text = "Es steht unter https://a.org/a. und https://b.org/b. Dann mehr." },
+    { kind = "paragraph", text = "Es steht unter https://a.org/a. oder https://b.org/b." },
+    { kind = "paragraph", text = "Es steht unter „https://a.org/a“ und „https://b.org/b“. Dann mehr." },
+    { kind = "paragraph", text = "Es steht unter »https://a.org/a« oder »https://b.org/b«. Dann mehr." },
+    { kind = "paragraph", text = "Es steht unter https://a.org/a. Und https://b.org/b ist neu." },
+    { kind = "paragraph", text = "Wir danken https://a.org/a. und Müller hier." },
+]
+expected = [
+    "Mehrere Zitate stammen aus Foren. Dann folgten Gespräche.",
+    "Mehrere Zitate stammen aus Foren. Dann folgten Gespräche.",
+    "Es steht. Dann mehr.",
+    "Es steht.",
+    "Es steht. Dann mehr.",
+    "Es steht. Dann mehr.",
+    "Es steht. Und ist neu.",
+    "Wir danken Müller hier.",
+]

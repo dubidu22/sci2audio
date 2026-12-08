@@ -141,6 +141,9 @@ WORDS: dict[str, LinkWords] = {
             "in",
             "under",
             "to",
+            # one entry, not `chained=2`, which would take any two words of this list: "a
+            # link, as in https://..." reads "a link", as the German ", etwa" (#2123)
+            "as in",
             "as",
             "see",
             "see also",
@@ -1017,13 +1020,41 @@ def _runs(links: list[_Link], text: str, words: LinkWords) -> list[list[_Link]]:
     """Neighbouring links joined by a comma, "and", "or" or "/" form one run."""
     runs: list[list[_Link]] = []
     for link in links:
-        if runs:
-            gap = _SPACE.sub(" ", text[runs[-1][-1].end : link.start]).strip().lower()
-            if gap == "" or gap in words.joins:
-                runs[-1].append(link)
-                continue
+        if runs and _joined(text, runs[-1][-1], link, words):
+            runs[-1].append(link)
+            continue
         runs.append([link])
     return runs
+
+
+def _joined(text: str, first: _Link, second: _Link, words: LinkWords) -> bool:
+    """True if `first` and `second` belong to one run: nothing or a join word between them,
+    also after a full stop that ends no sentence, as a lower-case join word shows
+    ("https://a.org/a. and https://b.org/b"), and also where each stands in its own marks
+    ('"https://a.org/a." and "https://b.org/b."'), so no lone "and" is left (#2123)."""
+    gap = text[first.end : second.start]
+    if _SPACE.sub(" ", gap).strip().lower() in ("", *words.joins):
+        return True
+    stop = re.fullmatch(r"\.\s+(\S+)\s+", gap)
+    if stop and stop[1][0].islower() and stop[1] in words.joins:
+        return True
+    before = text[max(0, first.start - _LOOK_BACK) : first.start]
+    opened = re.search(rf"{_MARK_BEFORE.pattern}\Z", before)
+    if opened is None:
+        return False
+    mark = opened["mark"]
+    space = "" if mark in _EMPHASIS else r"\s*"  # emphasis holds a link only set close
+    between = re.fullmatch(
+        rf"[)\]]*[.,;:!?]*[)\]]*{space}{re.escape(_QUOTES[mark])}"
+        rf"\s*(?P<join>.*?)\s*{re.escape(mark)}{space}",
+        gap,
+    )
+    if between is None or _SPACE.sub(" ", between["join"]).lower() not in words.joins:
+        return False
+    closing = _MARK_AFTER.match(text, second.end)
+    if closing is None or (closing["gap"] and mark in _EMPHASIS):
+        return False
+    return text.startswith(_QUOTES[mark], closing.end())
 
 
 def _only_links(text: str, runs: list[list[_Link]], label: str, words: LinkWords) -> bool:
