@@ -10551,6 +10551,41 @@ expected = [
     "We take e^x squared here.",
 ]
 
+# ---- #2162 an "x" after a citation's page number -----------------------------------------------
+
+[[case]]
+id = "units-no-x-after-the-page-number-of-a-source"
+audit = 0
+issue = 2162
+language = "en"
+goal = "A page number the citations step reads after a source's number ('reference 12, page 3', 'pages 3 to 4') is part of the source's number, so an 'x' glued to its bracket or after it stays as printed on both runs, as after 'reference 12' (#1884): no space is put in and nothing reads 'times' (before: 'page 3x', then 'page 3 times' on a second run; ruling of 8 Dec 2026, #2162). A printed 'reference 12, page 3x' reads the same, as a second run cannot tell it from a read one. A page with no source before it, a number after the page's and the author-year shapes read as before."
+blocks = [
+    { kind = "paragraph", text = "See [12, p. 3]x here." },
+    { kind = "paragraph", text = "See [12, pp. 3-4]x here." },
+    { kind = "paragraph", text = "In [12, p. 3] x2 and [12, pp. 3–4]X here." },
+    { kind = "paragraph", text = "In reference 12, page 3x here." },
+    { kind = "paragraph", text = "See [12]x here." },
+    { kind = "paragraph", text = "See [12, p. 3] x here." },
+    { kind = "paragraph", text = "See page 3x here." },
+    { kind = "paragraph", text = "See p. 3x here." },
+    { kind = "paragraph", text = "It grew 3x here." },
+    { kind = "paragraph", text = "In [12, p. 3] 5x faster." },
+    { kind = "paragraph", text = "See Smith (2019, p. 3) 5x here." },
+]
+expected = [
+    "See reference 12, page 3x here.",
+    "See reference 12, pages 3 to 4x here.",
+    "In reference 12, page 3 x2 and reference 12, pages 3 to 4X here.",
+    "In reference 12, page 3x here.",
+    "See reference 12x here.",
+    "See reference 12, page 3 x here.",
+    "See page 3 times here.",
+    "See p. 3 times here.",
+    "It grew 3 times here.",
+    "In reference 12, page 3 5 times faster.",
+    "See Smith 5 times here.",
+]
+
 # ---- #2166 a removed citation between two arrow pieces ---------------------------------------
 
 [[case]]
