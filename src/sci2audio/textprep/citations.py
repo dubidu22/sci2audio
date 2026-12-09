@@ -9,11 +9,13 @@ sign or word ("∈ [0, 1]", "CI [1, 3]", "CI: [1, 3]"), nor joined on to such a 
 sentence ("discussed in [26].", "Refs. [53, 58]", "[12] showed") is read as "reference 26",
 "references 53 and 58"; a bracket holding only lead words and citations ("(see also [48,
 135])") goes whole. A heading made only of citations names its section by them: each is read
-as needed ("References 1, 2 and 3", "Smith"; #1281). Alphanumeric keys ("[MH17]", "[Knu84]",
-"[GKL+19]"; #254, D-646) are read the same way, a needed key as printed ("reference MH17",
-"Quelle MH17"), but only where the document prints each key of the bracket as an entry's label
-at a line's start ("[MH17] Maass, M.: …"), so that names of things shaped like keys ("[Mn12]
-clusters", "[EU27]") stay as printed (#377); look-alikes ("[PM10]") stay as printed in any case.
+as needed ("References 1, 2 and 3", "Smith"; #1281), and so does one made only of a bracket
+of lead words around them, which go ("(see [1])" reads "Reference 1", #2152). Alphanumeric
+keys ("[MH17]", "[Knu84]", "[GKL+19]"; #254, D-646) are read the same way, a needed key as
+printed ("reference MH17", "Quelle MH17"), but only where the document prints each key of the
+bracket as an entry's label at a line's start ("[MH17] Maass, M.: …"), so that names of things
+shaped like keys ("[Mn12] clusters", "[EU27]") stay as printed (#377); look-alikes ("[PM10]")
+stay as printed in any case.
 
 Author-year citations are brackets whose every ";"-part is a citation: optional lead words ("see",
 "e.g.,"), authors (names joined by ",", "and", "&", each maybe with "et al."), years ("2016a,b", "in
@@ -887,10 +889,14 @@ def _names_cite(authors: str, words: CitationWords, not_names: Set[str], acronym
     return True
 
 
-def _numeric_aside_pattern(words: CitationWords) -> re.Pattern[str]:
-    leads = "|".join(
+def _leads(words: CitationWords) -> str:
+    return "|".join(
         re.escape(lead).replace(r"\ ", r"\s+") for lead in sorted(words.lead, key=len, reverse=True)
     )
+
+
+def _numeric_aside_pattern(words: CitationWords) -> re.Pattern[str]:
+    leads = _leads(words)
     bracket = rf"(?:(?:{leads})\s+)*\[(?:{_NUMERIC.pattern[:-2]}|{_KEYS.pattern[:-2]})\]"
     joins = words.joins.replace("|&", "")
     return re.compile(rf"\s*{bracket}(?:\s*(?:,|;|{joins})\s*{bracket})*\s*\Z", re.IGNORECASE)
@@ -1181,6 +1187,8 @@ class _Rules:
         self.abbreviations = ABBREVIATIONS.get(language, frozenset()) | words.abbreviations
         self.part = _part_pattern(words)
         self.numeric_aside = _numeric_aside_pattern(words)
+        # the lead words right before a bracket of `numeric_aside`: "(see [1] and see [2])"
+        self.leads_before = re.compile(rf"(?<!\w)(?:(?:{_leads(words)})\s+)+\Z", re.IGNORECASE)
         years = rf"{_years(words)}{_locator(words)}"
         self.years_only = re.compile(rf"\s*{years}\s*\Z", re.IGNORECASE)
         # ... or joined by ";" as by ",": "Smith (2019; 2021)" (#1413), "Heydorn (1998/2019;
@@ -1346,6 +1354,7 @@ class _Rules:
         self._block_text = ""
         self._heading = False  # the block last read is a heading (#1281)
         self._whole_heading = False  # ... and holds only brackets, this look only
+        self._heading_root: int | None = None  # ... where the one of them opens (#2152)
         self._look_text: str | None = None
         self._origin: Callable[[int], int | None] | None = None
         self._spaced: Set[int] = frozenset()  # of the block last read (`block`)
@@ -1523,6 +1532,7 @@ class _Rules:
         self._nest_names, self._whole = {}, set()
         roots = brackets(text)
         self._whole_heading = self._heading and self._only_brackets(text, roots)
+        self._heading_root = roots[0].open if self._whole_heading and len(roots) == 1 else None
         self._lists = self._bracket_lists(text, roots)
         produced: dict[int, list[_Found]] = {}
         for node in roots:
@@ -2074,6 +2084,9 @@ class _Rules:
                 # second run, after "(Müller, 2019) [1,2; 3,4]" lost its citation, decides the
                 # same (#266, D-534)
                 return None
+            heading = self._heading_shell(text, node, decided)
+            if heading is not None:
+                return heading
             return [self._removed(text, node.open, node.close + 1, "citation")]
         if (
             self._years_only(inside)
@@ -2117,6 +2130,37 @@ class _Rules:
             item = _RunItem(node.open, node.close + 1, False, names=names, kept=tuple(mixed))
             self._run_items[node.open] = item
         return mixed
+
+    def _heading_shell(
+        self, text: str, node: _Bracket, decided: dict[int, list[_Found] | None]
+    ) -> list[_Found] | None:
+        """A round bracket of lead words around numeric citations that makes a whole heading
+        names its section by them (#2152): its citations are read as needed, as "[1]" alone
+        is there (#1281), and its lead words go, as they go around an author-year citation
+        there ("(see Smith, 2019)" reads "Smith"). None for any other bracket, or if an inner
+        bracket is not read; one beside another bracket keeps the aside rule (#2284)."""
+        if node.open != self._heading_root or not node.children:
+            return None
+        inner = sorted(edit for child in node.children for edit in decided.get(child.open) or ())
+        if not inner or any(kind is not EditKind.REPLACE for _, _, kind, *_ in inner):
+            return None
+        printed = _printed(text[node.open : node.close + 1])
+        reason = f'citation "{printed}" is a heading: only its citations are read (TP-04)'
+        found: list[_Found] = [(node.open, node.children[0].open, EditKind.REMOVE, "", reason)]
+        kept_end = inner[0][1]
+        for child in node.children[1:]:
+            if child.open < kept_end:
+                continue  # a later bracket of a list read with the first
+            leads = self.leads_before.search(text, kept_end, child.open)
+            if leads is not None:
+                found.append((leads.start(), child.open, EditKind.REMOVE, "", reason))
+            kept_end = max(end for start, end, *_ in inner if start <= child.open)
+        found.append((kept_end, node.close + 1, EditKind.REMOVE, "", reason))
+        start, end, kind, spoken, why = inner[0]
+        if self._starts_past_links(text, node.open):
+            inner[0] = (start, end, kind, spoken[:1].upper() + spoken[1:], why)
+        self._whole.add(node.open)
+        return sorted(found + inner)
 
     def _edition_citation(
         self, text: str, node: _Bracket, inside: str, found: Sequence[_Found]
