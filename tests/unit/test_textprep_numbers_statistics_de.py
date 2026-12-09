@@ -1022,6 +1022,7 @@ def test_the_numbers_step_alone_keeps_the_contract_after_a_glued_full_stop(print
 @example(make_document([(BlockKind.PARAGRAPH, "1\u201311115 m^2 t 1234 t")], "de"))  # #1892
 @example(make_document([(BlockKind.PARAGRAPH, "am 2019-03-12 Die 1/12")], "de"))  # #1128
 @example(make_document([(BlockKind.PARAGRAPH, "1234\u207b\u2074")], "de"))  # #2004
+@example(make_document([(BlockKind.PARAGRAPH, "1\u20131\u2013-\n1")], "de"))  # #2193
 def test_a_german_job_reads_the_same_on_a_second_run(document: Document) -> None:
     context = StepContext(document.language)
     first = run_steps(document, context, strict=True)
@@ -1487,6 +1488,28 @@ def first_and_second_run(text: str, language: str) -> tuple[str, str]:
     ],
 )
 def test_a_labelled_decimal_range_before_a_unit_reads_the_same_on_a_second_run(
+    printed: str, said: str
+) -> None:
+    assert first_and_second_run(printed, "de") == (said, said)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # #2193 (D-577): a range's signed second number whose "-" ends a line before a digit
+        # is read as the joined form the hyphens step leaves, which a second run sees
+        ("1\u2013-\n1", "1 bis -1"),
+        ("1\u20131\u2013-\n1", "1 bis 1 bis -1"),
+        ("2\u2013-\n3", "2 bis -3"),
+        # unchanged: no line break, a break after the dash or after a true minus sign
+        ("1\u2013-1", "1 bis -1"),
+        ("1\u20131\u2013-1", "1 bis 1 bis -1"),
+        ("1\u20131\u2013\n1", "1 bis 1 bis 1"),
+        ("1\u20131-\n1", "1 bis 1-1"),
+        ("1\u20131\u2013\u2212\n1", "1 bis 1\u2013\u2212 1"),
+    ],
+)
+def test_a_range_to_a_negative_number_over_a_line_break_reads_the_same_on_a_second_run(
     printed: str, said: str
 ) -> None:
     assert first_and_second_run(printed, "de") == (said, said)
