@@ -8818,3 +8818,18 @@ expected = [
     "(12345 Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt abcdefghijkl )",
     "(12345 Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt Teilprojekt abcdefghijkl )",
 ]
+
+[[case]]
+id = "de-numbers-a-decimal-after-a-year-word-is-no-year"
+audit = 0
+issue = 2127
+goal = "Eine Dezimalzahl nach 'Jahr' ist keine Jahreszahl, auch wenn ihr ganzzahliger Teil wie eine aussieht: 'Im Jahr 1687,5 Newton.' liest sich in beiden Läufen 'Im Jahr 1687 Komma 5 Newton.', wo ein zweiter Lauf zuerst 'Im Jahr 16 hundert 87 Komma 5 Newton.' las (D-577, #2127, Entscheidung vom 8. Dezember 2026). Eine Jahreszahl ohne Dezimalteil bleibt eine."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Im Jahr 1687,5 Newton." },
+    { kind = "paragraph", text = "Im Jahr 1687 Newton." },
+]
+expected = [
+    "Im Jahr 1687 Komma 5 Newton.",
+    "Im Jahr 16 hundert 87 Newton.",
+]
