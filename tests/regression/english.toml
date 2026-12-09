@@ -10127,3 +10127,33 @@ expected = [
     "Phases 1 and 5 are short.",
     "Phase 1 — X equals 3 holds.",
 ]
+
+[[case]]
+id = "citations-a-bracket-that-holds-a-list-in-an-or-run-keeps-the-or-where-it-is-printed"
+audit = 0
+issue = 2086
+goal = "In a run of numeric brackets joined by 'or' the join word stands where it is printed, between the brackets, and a bracket that holds a list reads its items with 'and' before the last, as in a run that mixes 'and' and 'or' (ruling of 8 Dec 2026, #2086; #1255, #1900): 'See [5] or [1, 2].' reads 'See references 5 or 1 and 2.' (read 'references 5, 1 or 2' before, joining the wrong sources). An 'and' printed after the bracket closes its list itself: '[5] or [1, 2] and [7]' keeps 'references 5 or 1, 2 and 7'. Unchanged: runs of single brackets, runs joined by 'and' alone, runs with a page, the mixed runs of #1255."
+blocks = [
+    { kind = "paragraph", text = "See [5] or [1, 2]." },
+    { kind = "paragraph", text = "It holds [5] or [1, 2] here." },
+    { kind = "paragraph", text = "See [5] or [1]–[3, 4]." },
+    { kind = "paragraph", text = "See [1, 2] or [5]." },
+    { kind = "paragraph", text = "See [1, 2, 3] or [4]." },
+    { kind = "paragraph", text = "See [5] or [1, 2] and [7]." },
+    { kind = "paragraph", text = "See [1], [2] or [3]." },
+    { kind = "paragraph", text = "See [1, 2] and [3, 4]." },
+    { kind = "paragraph", text = "See [1, 2] or [3, p. 4]." },
+    { kind = "paragraph", text = "See [1], [2] and [3] or [4]." },
+]
+expected = [
+    "See references 5 or 1 and 2.",
+    "It holds references 5 or 1 and 2 here.",
+    "See references 5 or 1 to 3 and 4.",
+    "See references 1 and 2 or 5.",
+    "See references 1, 2 and 3 or 4.",
+    "See references 5 or 1, 2 and 7.",
+    "See references 1, 2 or 3.",
+    "See references 1, 2, 3 and 4.",
+    "See references 1 and 2 or reference 3, page 4.",
+    "See references 1, 2 and 3 or 4.",
+]

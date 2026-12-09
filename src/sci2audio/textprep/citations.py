@@ -492,6 +492,7 @@ _NUMBER_GLUED_AFTER = re.compile(r"[.,]?\d")  # a number glued to a bracket's en
 # Unicode hyphen there, which the units and numbers steps read as dashes too (#1254)
 _RANGE_GAP = re.compile(r"\s*[\u2010-\u2014\u2212-]\s*")
 _BARE_GAP = re.compile(r"\s*")
+_LIST_SEPARATOR = re.compile(r"\s*[,;]\s*")  # between the numbers of one bracket
 # the words after a citation up to its clause's end, a decimal point kept (#1306)
 _CLAUSE = re.compile(r"(?:[^,;:!?()\[\]{}.\n]|\.(?=\d))*")
 _NUMBER_START = re.compile(r"[-−+]?\d")
@@ -3146,7 +3147,10 @@ class _Rules:
         "and" (`_spoken` says the "and"), "1, 2 or 3" for one joined by "or" (#622), "1–3, 5"
         with a range of two brackets (#1239); a run that mixes "and" and "or" keeps each join
         word where it stands, "1, 2 and 3 or 4", as no one join word says it (#622 ruling,
-        #1255)."""
+        #1255). So does any run that "or" joins, and a bracket's own list in it closes with
+        "and", so "or" joins no sources it does not join in print: "[5] or [1, 2]" is "5 or 1
+        and 2", not "5, 1 or 2"; an "and" printed after the bracket closes it itself ("[5] or
+        [1, 2] and [7]" is "5 or 1, 2 and 7", #2086)."""
         held = [
             "–".join(text[node.open + 1 : node.close].strip() for node in item)
             if len(item) > 1
@@ -3154,17 +3158,18 @@ class _Rules:
             for item in items
         ]
         said = {**self.or_said, "and": self.words.and_word, "or": self.words.or_word}
-        if len(set(joins) - {None}) > 1:
-            return held[0] + "".join(
-                (", " if join is None else f" {said[join]} ") + item
-                for join, item in zip(joins, held[1:], strict=True)
-            )
-        inside = ", ".join(held)
-        ors = [join for join in joins if join not in (None, "and")]
-        if ors:
-            *rest, final = inside.rsplit(", ", 1)
-            inside = f"{rest[0]} {said[ors[0]]} {final}"
-        return inside
+        if all(join in (None, "and") for join in joins):
+            return ", ".join(held)
+        closed = [
+            _closed(item, self.words.and_word)
+            if (joins[number] if number < len(joins) else None) != "and"
+            else item
+            for number, item in enumerate(held)
+        ]
+        return closed[0] + "".join(
+            (", " if join is None else f" {said[join]} ") + item
+            for join, item in zip(joins, closed[1:], strict=True)
+        )
 
     def _item_kind(self, text: str, node: _Bracket, pages: bool = False) -> str | None:
         """What a square bracket holds as an item of a list: "numbers", "keys" or None; with
@@ -4486,6 +4491,16 @@ def _closing_after(text: str, earlier: _Found, end: int, floor: int) -> _Found:
     if start == earlier[0] or start == floor or text[start - 1] in "([":
         return earlier
     return (start, *earlier[1:])
+
+
+def _closed(listed: str, and_word: str) -> str:
+    """A bracket's list of numbers with `and_word` in place of its last separator: "1, 2, 3"
+    is "1, 2 and 3" (#2086)."""
+    # found left to right, not by a look ahead to the end, so a long list costs one pass
+    separators = list(_LIST_SEPARATOR.finditer(listed))
+    if not separators:
+        return listed
+    return f"{listed[: separators[-1].start()]} {and_word} {listed[separators[-1].end() :]}"
 
 
 def _printed(text: str) -> str:

@@ -7769,7 +7769,7 @@ expected = [
     "Es gilt Quellen 1 beziehungsweise 3 hier.",
     "Wie in Quellen 1 beziehungsweise 3 gezeigt.",
     "Wie in Quellen 1, 2 beziehungsweise 3 gezeigt.",
-    "Wie in Quellen 1, 2 beziehungsweise 3 gezeigt.",
+    "Wie in Quellen 1 und 2 beziehungsweise 3 gezeigt.",
     "Wie in Quellen 1 und 2 beziehungsweise 3 gezeigt.",
     "Wie in Quellen 1 oder 2 beziehungsweise 3 gezeigt.",
     "Es gilt hier.",
@@ -8471,4 +8471,23 @@ expected = [
     "Phase 1, X gleich 3 gilt.",
     "Kapitel I. und II. folgen.",
     "Kapitel 1 und 10 folgen.",
+]
+
+[[case]]
+id = "de-citations-a-bracket-that-holds-a-list-in-an-oder-run-keeps-the-oder-where-it-is-printed"
+audit = 0
+issue = 2086
+language = "de"
+goal = "In einer Reihe von Zahlenklammern, die 'oder' oder 'bzw.' verbindet, steht das Bindewort, wo es gedruckt ist, zwischen den Klammern, und eine Klammer mit einer Liste liest ihre Nummern mit 'und' vor der letzten, wie eine Reihe, die 'und' und 'oder' mischt (Entscheidung vom 8. Dez. 2026, #2086; #1255): 'Siehe [5] oder [1, 2].' liest 'Siehe Quellen 5 oder 1 und 2.' (vorher 'Quellen 5, 1 oder 2', das die falschen Quellen verband). Wie bisher: eine Reihe einzelner Klammern, eine mit 'und' allein."
+blocks = [
+    { kind = "paragraph", text = "Siehe [5] oder [1, 2]." },
+    { kind = "paragraph", text = "Siehe [5] bzw. [1, 2]." },
+    { kind = "paragraph", text = "Siehe [1], [2] oder [3]." },
+    { kind = "paragraph", text = "Siehe [1, 2] und [3, 4]." },
+]
+expected = [
+    "Siehe Quellen 5 oder 1 und 2.",
+    "Siehe Quellen 5 beziehungsweise 1 und 2.",
+    "Siehe Quellen 1, 2 oder 3.",
+    "Siehe Quellen 1, 2, 3 und 4.",
 ]

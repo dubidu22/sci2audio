@@ -3092,3 +3092,44 @@ def test_a_run_before_or_reads_as_its_one_bracket_form(before: str, end: str, af
 def test_a_run_before_or_and_a_key_drops_no_reference(printed: str, said: str) -> None:
     assert read_with_keys(printed) == said
     assert read_with_keys(said) == said
+
+
+# ---- a bracket that holds a list in a run joined by "or" (#2086) -----------------------------
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # read "references 5, 1 or 2" before: the "or" joined the wrong sources
+        ("See [5] or [1, 2].", "See references 5 or 1 and 2."),
+        ("It holds [5] or [1, 2] here.", "It holds references 5 or 1 and 2 here."),
+        ("See [5] or [1]–[3, 4].", "See references 5 or 1 to 3 and 4."),
+        ("See [1, 2] or [5].", "See references 1 and 2 or 5."),
+        ("See [1, 2, 3] or [4].", "See references 1, 2 and 3 or 4."),
+        ("See [1,2] or [5].", "See references 1 and 2 or 5."),
+        ("See [1; 2] or [5].", "See references 1 and 2 or 5."),
+        ("As shown in [1, 2] or [5].", "As shown in references 1 and 2 or 5."),
+        ("See [1, 2] or [3] and [4].", "See references 1 and 2 or 3 and 4."),
+        # "and/or" joins as "or" does (#2139)
+        ("See [1, 2] and/or [5].", "See references 1 and 2 and/or 5."),
+        # a comma after a bracket's list does not close it, a printed "and" does
+        ("See [1, 2], [3] or [4].", "See references 1 and 2, 3 or 4."),
+        ("See [1], [2, 3] or [4].", "See references 1, 2 and 3 or 4."),
+        ("See [5] or [1, 2] and [7].", "See references 5 or 1, 2 and 7."),
+        ("See [1, 2] and [3] or [4].", "See references 1, 2 and 3 or 4."),
+        # unchanged: single brackets, "and" alone, a page, the mixed runs of #1255
+        ("See [1], [2] or [3].", "See references 1, 2 or 3."),
+        ("See [1, 2] and [3, 4].", "See references 1, 2, 3 and 4."),
+        ("See [1, 2] or [3, p. 4].", "See references 1 and 2 or reference 3, page 4."),
+        ("See [1], [2] and [3] or [4].", "See references 1, 2 and 3 or 4."),
+        ("See [1–3] or [5].", "See references 1 to 3 or 5."),
+    ],
+)
+def test_a_bracket_that_holds_a_list_in_an_or_run_keeps_the_or_where_it_is_printed(
+    printed: str, said: str
+) -> None:
+    """In a run joined by "or" each join word stands where it is printed, and a bracket's own
+    list closes with "and", as in a run that mixes "and" and "or" (#1255, #1900; ruling of 8
+    Dec 2026, #2086)."""
+    document = make_document([(BlockKind.PARAGRAPH, printed)])
+    assert _read_twice(document) == (said, said)
