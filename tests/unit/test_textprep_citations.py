@@ -82,7 +82,9 @@ def test_a_numeric_citation_that_is_an_aside_is_removed(text: str, spoken: str) 
         ("Similar to [8–10, 16, 44].", "Similar to references 8 to 10, 16 and 44."),
         ("The blueprint of Refs. [53, 58].", "The blueprint of references 53 and 58."),
         ("In the sense used in Ref. [1] for it.", "In the sense used in reference 1 for it."),
-        ("A thought ( [53] discusses it).", "A thought (reference 53 discusses it)."),
+        # the space printed after the bracket stays, as the read citation changes nothing
+        # around it ("(reference 53" until #2131)
+        ("A thought ( [53] discusses it).", "A thought ( reference 53 discusses it)."),
         ("It holds. [12] showed that.", "It holds. Reference 12 showed that."),
         ("8See [47] for discussions.", "8See reference 47 for discussions."),
         ("(see also [15] for a recent view)", "(see also reference 15 for a recent view)"),
@@ -138,6 +140,38 @@ def test_numeric_edits_name_the_citation_as_printed() -> None:
     assert reading.reason == (
         'citation "Refs. [3, 5]" is part of the sentence: read as "references 3 and 5" (TP-04)'
     )
+
+
+@pytest.mark.parametrize(
+    ("language", "text", "printed", "spoken"),
+    [
+        ("en", "Eq. ( [1] x =", "[1]", "reference 1"),
+        ("en", "Fig. ( [1] [2] x =", "[1] [2]", "references 1 and 2"),
+        ("en", "A thought ( [53] discusses it).", "[53]", "reference 53"),
+        ("de", "Abb. ( [1] x =", "[1]", "Quelle 1"),
+    ],
+)
+def test_a_citation_read_after_a_spaced_bracket_keeps_the_space(
+    language: str, text: str, printed: str, spoken: str
+) -> None:
+    # the reading changes the citation only: had it taken the space, a second run would see
+    # "(reference" glued to the bracket, and read "Eq." before it as "Equation" (#2131)
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    (reading,) = STEP.find(document, StepContext(language))
+    assert reading.kind is EditKind.REPLACE
+    assert text[reading.span.start : reading.span.end] == printed
+    assert reading.replacement == spoken
+
+
+@pytest.mark.parametrize(
+    ("text", "printed"),
+    [("Eq. ( [1]", " [1]"), ("as in ( [1], here", " [1]"), ("Fig. ( [1] [2]", " [1] [2]")],
+)
+def test_a_citation_removed_after_a_spaced_bracket_takes_the_space(text: str, printed: str) -> None:
+    # a removal leaves no space hanging after the bracket: "as in (, here" (#2131)
+    (removed,) = edits(text)
+    assert removed.kind is EditKind.REMOVE
+    assert text[removed.span.start : removed.span.end] == printed
 
 
 @pytest.mark.parametrize(
@@ -219,6 +253,10 @@ def test_a_bracket_of_citations_is_removed(text: str, spoken: str) -> None:
         ("Sets (Smith, 2019; the PLUE set) here.", "Sets (the PLUE set) here."),
         ("Sets (A; Smith, 2019; B) here.", "Sets (A; B) here."),
         ("Models (e.g., BERT (Devlin et al., 2019)) here.", "Models (e.g., BERT) here."),
+        # #2138: a part goes with its lead word, and the full stop of a numeric citation the
+        # bracket then starts with goes with it (#1913)
+        ("It holds (see Smith (2019); [12]. noise) here.", "It holds (noise) here."),
+        ("It holds (Smith (2019); [12]. noise) here.", "It holds (noise) here."),
     ],
 )
 def test_in_a_bracket_with_other_text_only_the_citations_go(text: str, spoken: str) -> None:
@@ -381,9 +419,10 @@ def test_et_al_stays_for_the_abbreviation_step() -> None:
             "Es gilt für beide [1] und (Müller, 2019).",
             "Es gilt für beide Quelle 1 und Müller.",
         ),
-        # no run: a word between them, or a bracket that is no citation, keeps each as today
+        # no run: a word between them keeps each as today
         ("en", "It holds [1] as in (Smith, 2019) here.", "It holds as in Smith here."),
-        ("en", "It holds [x] and (Smith, 2019) here.", "It holds [x] and here."),
+        # a bracket that is no citation stays, and the join word goes with the aside (#2141)
+        ("en", "It holds [x] and (Smith, 2019) here.", "It holds [x] here."),
     ],
 )
 def test_a_numeric_and_an_author_year_citation_are_one_run(
@@ -417,6 +456,26 @@ def test_a_run_joined_by_or_is_one_edit_named_as_printed() -> None:
         'citations "(Smith, 2019) or (Lee, 2020)" are part of the sentence: read as '
         '"Smith or Lee" (TP-04)'
     }
+
+
+@pytest.mark.parametrize("join", ["and/or", "and / or"])
+def test_a_run_joined_by_and_or_is_one_edit_named_as_printed(join: str) -> None:
+    """ "and/or" joins a run as "or" does (#2139): one edit for the whole run."""
+    (aside,) = edits(f"It holds (Smith, 2019) {join} (Lee, 2020) here.")
+    assert aside.kind is EditKind.REMOVE
+    assert (
+        aside.reason == f'run of citations "(Smith, 2019) {join} (Lee, 2020)" is not read (TP-03)'
+    )
+    (pair,) = edits(f"It holds [1] {join} [3] here.")
+    assert pair.kind is EditKind.REMOVE
+    assert pair.reason == f'pair of numeric citations "[1] {join} [3]" is not read (TP-03)'
+    needed = edits("See (Smith, 2019) and/or (Lee, 2020).")
+    assert {edit.reason for edit in needed} == {
+        'citations "(Smith, 2019) and/or (Lee, 2020)" are part of the sentence: read as '
+        '"Smith and/or Lee" (TP-04)'
+    }
+    (numbers,) = edits("See [1] and/or [3].")
+    assert numbers.replacement == "references 1 and/or 3"
 
 
 def test_brackets_are_matched_as_a_tree() -> None:
@@ -1037,12 +1096,87 @@ def without_joins_of_removed_citations(text: str, placed: list[str], found: list
     for start, end, goes in spans:
         if goes and join_after.match(text, end) and (match := join_before.search(text, 0, start)):
             text = text[: match.start(1)] + " " * len(match[1]) + text[match.end(1) :]
+    # a join word between a bracket whose edges stay and an author-year bracket that goes
+    # whole joins the aside to it, so it goes with the aside: "(RNN) and (Lee, 2020)" reads
+    # "(RNN)" (#2016, #2141)
+    word = r"(?:\s*,)?\s+(and|or)\s+|(?:\s*,)?\s*(&)\s*"
+    kept_before = re.compile(rf"([)\]])(?:{word})\Z")
+    kept_after = re.compile(rf"(?:{word})([(\[])")
+    for start, end, goes in spans:
+        if not goes or not re.fullmatch(r"\([^()\[\]]*\)", text[start:end]):
+            continue
+        before = kept_before.search(text, 0, start)
+        after = kept_after.match(text, end)
+        if before and before.start(1) not in gone and _opened(text, before.start(1), gone):
+            group = 2 if before[2] else 3
+            text = (
+                text[: before.start(group)] + " " * len(before[group]) + text[before.end(group) :]
+            )
+        elif after and after.start(3) not in gone and _closed(text, after.start(3), gone):
+            group = 1 if after[1] else 2
+            text = text[: after.start(group)] + " " * len(after[group]) + text[after.end(group) :]
     return text
+
+
+LEAD_OF_PART = re.compile(r"[(;]\s*((?:(?:see|also|e\.g\.,)\s+)+)\Z")
+
+
+def without_leads_of_removed_parts(
+    text: str, outside: str, placed: list[str], found: list[Edit]
+) -> str:
+    """`outside` with the lead words blanked that open a citation part which goes from a round
+    bracket that stays: a part goes with its lead words, so "(see Smith (2019); noise)" reads
+    "(noise)", as "(see Smith, 2019; noise)" does; keeping "see" would read "(see; noise)", a
+    pointer to nothing (#2138). A lead word inside a part, before a citation that is read, or
+    outside a bracket is still a word."""
+    gone = {i for e in found if e.kind is EditKind.REMOVE for i in range(e.span.start, e.span.end)}
+    position = 0
+    for citation in placed:  # in order, as `without_joins_of_removed_citations` finds them
+        start = text.index(citation, position)
+        position = start + len(citation)
+        lead = LEAD_OF_PART.search(outside, 0, start)
+        if not lead or not gone.issuperset(range(lead.start(1), position)):
+            continue
+        opening = _opening(text, lead.start())
+        if opening is not None and opening not in gone:
+            outside = outside[: lead.start(1)] + " " * len(lead[1]) + outside[lead.end(1) :]
+    return outside
+
+
+def _opening(text: str, at: int) -> int | None:
+    """Where the round bracket opens that holds `at`, an opening bracket holding itself."""
+    depth = 0
+    for back in range(at, -1, -1):
+        depth += {")": 1, "]": 1, "(": -1, "[": -1}.get(text[back], 0)
+        if depth < 0:
+            return back if text[back] == "(" else None
+    return None
+
+
+def _opened(text: str, close: int, gone: set[int]) -> bool:
+    """True if the bracket that closes at `close` opens where nothing removes it."""
+    depth = 0
+    for at in range(close, -1, -1):
+        depth += {")": 1, "]": 1, "(": -1, "[": -1}.get(text[at], 0)
+        if depth == 0:
+            return at not in gone
+    return False
+
+
+def _closed(text: str, opening: int, gone: set[int]) -> bool:
+    """True if the bracket that opens at `opening` closes where nothing removes it."""
+    depth = 0
+    for at in range(opening, len(text)):
+        depth += {"(": 1, "[": 1, ")": -1, "]": -1}.get(text[at], 0)
+        if depth == 0:
+            return at not in gone
+    return False
 
 
 def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]) -> str | None:
     """The first word outside the citations that `spoken` does not read, in order."""
     outside = without_joins_of_removed_citations(text, placed, found)
+    outside = without_leads_of_removed_parts(text, outside, placed, found)
     # a bracket of lead words and citations goes whole: "( see [12])", "( [12], see [3])"
     # (D-172), and so does one of lead words and a narrative citation: "( e.g., Smith
     # (2019))" (D-447, #145), with the capitalised words before it, which the step reads as
@@ -1098,6 +1232,26 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
 @example(("noise and (see also [48, 135]) and [12].", ["(see also [48, 135])", "[12]"]))
 # #2074: the filler "Smith" joins the citation's name run, and the bracket goes whole
 @example(("[12]. ( Smith Smith (2019). ) [12].", ["[12]", "Smith (2019)", "[12]"]))
+# #2141: the "and" between a bracket that stays and an aside goes with the aside
+@example(
+    (
+        "( ) and (Smith et al., 2019; Jones & Lee, 2020).",
+        ["(Smith et al., 2019; Jones & Lee, 2020)"],
+    )
+)
+@example(
+    (
+        "(Wickham, 2016) and (RNNGs; Dyer et al., 2016).",
+        ["(Wickham, 2016)", "(RNNGs; Dyer et al., 2016)"],
+    )
+)
+# #2138: a lead word goes with the citation part it leads in a bracket that keeps text
+@example(
+    (
+        "[12]. ( see Smith (2019); [12]. noise [12])",
+        ["[12]", "Smith (2019)", "[12]", "[12]"],
+    )
+)
 def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) -> None:
     text, placed = case
     document = make_document([(BlockKind.PARAGRAPH, text)])
@@ -1177,6 +1331,56 @@ def test_the_word_check_takes_a_name_run_before_a_narrative_citation_as_part_of_
     text: str, spoken: str, lost: str | None
 ) -> None:
     assert first_word_lost(text, ["Smith (2019)"], spoken, edits(text)) == lost
+
+
+SMITH = ["Smith (2019)"]
+SMITH_12 = [*SMITH, "[12]"]
+
+
+@pytest.mark.parametrize(
+    ("text", "placed", "spoken", "lost"),
+    [  # #2138: a lead word at the start of a citation part that goes, in a bracket that
+        # keeps text, goes with that part
+        (
+            "It holds (see Smith (2019); [12]. noise) here.",
+            SMITH_12,
+            "It holds (noise) here.",
+            None,
+        ),
+        ("It holds (see also Smith (2019); noise) here.", SMITH, "It holds (noise) here.", None),
+        ("It holds (e.g., Smith (2019); noise) here.", SMITH, "It holds (noise) here.", None),
+        ("It holds (noise; see Smith (2019)) here.", SMITH, "It holds (noise) here.", None),
+        # ... but one the step leaves, or one lost anywhere else, is still lost
+        (
+            "It holds (see [12]; noise) here.",
+            ["[12]"],
+            "It holds (reference 12; noise) here.",
+            "see",
+        ),
+        ("It holds (see Smith (2019) noise) here.", SMITH, "It holds (Smith noise) here.", "see"),
+        ("It holds (noise see Smith (2019)) here.", SMITH, "It holds (noise Smith) here.", "see"),
+        ("It holds, see Smith (2019); noise.", SMITH, "It holds, Smith; noise.", "see"),
+    ],
+)
+def test_the_word_check_takes_a_lead_word_with_the_citation_part_it_leads(
+    text: str, placed: list[str], spoken: str, lost: str | None
+) -> None:
+    assert first_word_lost(text, placed, spoken, edits(text)) == lost
+
+
+@pytest.mark.parametrize(
+    ("text", "spoken"),
+    [  # #2138: a removal alone is not enough; "see" must open a part of a round bracket
+        ("It holds (noise see Smith (2019); more) here.", "It holds (noise more) here."),
+        ("It holds; see Smith (2019); more here.", "It holds; more here."),
+    ],
+)
+def test_the_word_check_takes_no_other_removed_lead_word_with_its_citation(
+    text: str, spoken: str
+) -> None:
+    start = text.index("see")
+    gone = Edit(Span(0, start, text.index(";", start) + 2), EditKind.REMOVE, "test", "citations")
+    assert first_word_lost(text, SMITH, spoken, [gone]) == "see"
 
 
 ASIDE = ["(see also [48, 135])"]
@@ -1792,6 +1996,51 @@ def test_a_page_reference_is_read_once_the_signal_is_gone() -> None:
     assert _runs(blocks, "en", True) == (read + "2019, page 150) here.",) * 2
 
 
+@pytest.mark.parametrize(
+    ("language", "text", "said"),
+    [
+        # a year before a page reference the signal in another block takes away is read as
+        # the second run reads it once the reference is gone (#2094)
+        ("de", "1998 (153/150).", "19 hundert 98."),
+        ("de", "1998 (1998, 195; 2019, 150).", "19 hundert 98."),
+        ("de", "1998 (1998, 195–197; 2019, 150).", "19 hundert 98."),
+        # ... and so is what the units, numbers and abbreviations steps read past it
+        ("de", "Es sind 20 (153/150) km/h.", "Es sind 20 Kilometer pro Stunde."),
+        ("en", "It is 20 (153/150) km/h.", "It is 20 kilometres per hour."),
+        ("de", "Wir sahen 1998 (153/150) km.", "Wir sahen 1998 Kilometer."),
+        ("en", "We saw 1998 (153/150) km.", "We saw 1,998 kilometres."),
+        ("en", "There were 1998 (153/150) samples.", "There were 1,998 samples."),
+        ("en", "We had 3 (153/150) x 4 cases.", "We had 3 times 4 cases."),
+        ("en", "We had 3x (153/150) > 2.", "We had 3 times greater than 2."),
+        ("de", "Siehe S. (153/150) 12 f.", "Siehe Seite 12 folgende."),
+        # the signal in the text itself, as before (#1414)
+        ("de", "Im Jahr 1998 (153/150) gab es.", "Im Jahr 19 hundert 98 gab es."),
+        ("de", "Im Jahr 1998 (1988/2019, 153/150) gab es.", "Im Jahr 19 hundert 98 gab es."),
+    ],
+)
+def test_what_stands_before_a_page_reference_is_read_past_it_with_the_signal_elsewhere(
+    language: str, text: str, said: str
+) -> None:
+    signal = {"en": "Ruthard describes it.", "de": "Ruthard beschreibt es."}[language]
+    assert _runs([_SIGNAL[language], text], language, False) == (f"{signal} {said}",) * 2
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("1998 (153/150).", "1998 (153/150)."),
+        ("1998 (1998, 195; 2019, 150).", "1998 (1998, 195; 2019, 150)."),
+        ("1998 (1998, 195–197; 2019, 150).", "1998 (1998, 195 bis 197; 2019, 150)."),
+        ("Es sind 20 (153/150) km/h.", "Es sind 20 (153/150) km/h."),
+    ],
+)
+def test_without_the_signal_a_page_pair_is_no_reference_to_read_past(text: str, said: str) -> None:
+    assert (
+        _runs(["Ruthard beschreibt es.", text], "de", False)
+        == (f"Ruthard beschreibt es. {said}",) * 2
+    )
+
+
 _PAGES = st.integers(min_value=1, max_value=12_000)
 
 
@@ -2327,6 +2576,13 @@ def _superscript_texts(draw: st.DrawFn) -> tuple[str, list[tuple[int, int, str]]
 # "times" after "to the power of 1" (found by this property under the nightly profile, #1906)
 @example((" x¹ x1", [(5, 6, "sup")]), None, "en", False, False)
 @example((" x¹1 x1", [(3, 4, "sup"), (6, 7, "sup")]), None, "en", False, False)
+# ... and so is an x after the power's comma and digits, " x¹,1 x1", where a second run reads
+# "1,1" as one number (found by this property under the nightly profile, #2145)
+@example((" x¹,1 x1", [(4, 5, "sup"), (7, 8, "sup")]), None, "en", False, False)
+# " = 10" and a raised "1" before an x is "= 10 to the power of 1x", whose x a second run read
+# as "times" after "to the power of 1", not after the "=" before the power's base (found by
+# the second-run property, #2073)
+@example((" = 101x", [(5, 6, "sup")]), None, "en", False, False)
 def test_superscript_citations_keep_the_contract_and_read_the_same_on_a_second_run(
     case: tuple[str, list[tuple[int, int, str]]],
     entries: int | None,
@@ -2864,8 +3120,9 @@ def test_a_soft_hyphen_at_a_line_end_before_a_removed_citation_reads_the_same_on
             "See [1], [2], or [3, p. 4] for it.",
             "See references 1 and 2, or reference 3, page 4 for it.",
         ),
-        # the glued "[3]1" stays with #1232
-        ("en", "See [1], [2] or [3]1 K for it.", "See references 1 and 2 or [3]1 kelvin for it."),
+        # a run whose last bracket a number is glued to stays as printed whole, as "[2]2" does
+        # (#2085 ruling; "references 1 and 2 or [3]1 kelvin" before, cut before "[3]1")
+        ("en", "See [1], [2] or [3]1 K for it.", "See [1], [2] or [3]1 kelvin for it."),
         (
             "de",
             "Siehe [1], [2] oder [3, S. 4] dazu.",
@@ -2891,9 +3148,21 @@ def test_a_run_before_or_and_a_citation_that_cannot_join_it_drops_no_reference(
     ("before", "end"), [("See ", " for it."), ("It holds ", " here."), ("As shown in ", ".")]
 )
 def test_a_run_before_or_reads_as_its_one_bracket_form(before: str, end: str, after: str) -> None:
-    """ "[1], [2] or [3, p. 4]" reads as "[1, 2] or [3, p. 4]" does, aside or needed (#1900)."""
+    """ "[1], [2] or [3, p. 4]" reads as "[1, 2] or [3, p. 4]" does, aside or needed (#1900).
+    An aside run with a page is decided as the same run without it (#2146 ruling): there the
+    list of three goes whole, as "[1], [2] or [3]" does, and the pair is read whole, as "[1,
+    2] or [3]" is."""
     runs = _read_twice(make_document([(BlockKind.PARAGRAPH, f"{before}[1], [2] or {after}{end}")]))
     bracket = _read_twice(make_document([(BlockKind.PARAGRAPH, f"{before}[1, 2] or {after}{end}")]))
+    if before == "It holds " and after == "[3, p. 4]":
+        assert runs == ("It holds here.",) * 2
+        assert bracket == ("It holds references 1 and 2 or reference 3, page 4 here.",) * 2
+        return
+    if after == "[3]1 K":
+        # glued to a number, each stays as printed whole, as "[2]2" does (#2085 ruling)
+        assert runs == (f"{before}[1], [2] or [3]1 kelvin{end}",) * 2
+        assert bracket == (f"{before}[1, 2] or [3]1 kelvin{end}",) * 2
+        return
     assert runs == bracket
 
 
@@ -2915,3 +3184,44 @@ def test_a_run_before_or_reads_as_its_one_bracket_form(before: str, end: str, af
 def test_a_run_before_or_and_a_key_drops_no_reference(printed: str, said: str) -> None:
     assert read_with_keys(printed) == said
     assert read_with_keys(said) == said
+
+
+# ---- a bracket that holds a list in a run joined by "or" (#2086) -----------------------------
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # read "references 5, 1 or 2" before: the "or" joined the wrong sources
+        ("See [5] or [1, 2].", "See references 5 or 1 and 2."),
+        ("It holds [5] or [1, 2] here.", "It holds references 5 or 1 and 2 here."),
+        ("See [5] or [1]–[3, 4].", "See references 5 or 1 to 3 and 4."),
+        ("See [1, 2] or [5].", "See references 1 and 2 or 5."),
+        ("See [1, 2, 3] or [4].", "See references 1, 2 and 3 or 4."),
+        ("See [1,2] or [5].", "See references 1 and 2 or 5."),
+        ("See [1; 2] or [5].", "See references 1 and 2 or 5."),
+        ("As shown in [1, 2] or [5].", "As shown in references 1 and 2 or 5."),
+        ("See [1, 2] or [3] and [4].", "See references 1 and 2 or 3 and 4."),
+        # "and/or" joins as "or" does (#2139)
+        ("See [1, 2] and/or [5].", "See references 1 and 2 and/or 5."),
+        # a comma after a bracket's list does not close it, a printed "and" does
+        ("See [1, 2], [3] or [4].", "See references 1 and 2, 3 or 4."),
+        ("See [1], [2, 3] or [4].", "See references 1, 2 and 3 or 4."),
+        ("See [5] or [1, 2] and [7].", "See references 5 or 1, 2 and 7."),
+        ("See [1, 2] and [3] or [4].", "See references 1, 2 and 3 or 4."),
+        # unchanged: single brackets, "and" alone, a page, the mixed runs of #1255
+        ("See [1], [2] or [3].", "See references 1, 2 or 3."),
+        ("See [1, 2] and [3, 4].", "See references 1, 2, 3 and 4."),
+        ("See [1, 2] or [3, p. 4].", "See references 1 and 2 or reference 3, page 4."),
+        ("See [1], [2] and [3] or [4].", "See references 1, 2 and 3 or 4."),
+        ("See [1–3] or [5].", "See references 1 to 3 or 5."),
+    ],
+)
+def test_a_bracket_that_holds_a_list_in_an_or_run_keeps_the_or_where_it_is_printed(
+    printed: str, said: str
+) -> None:
+    """In a run joined by "or" each join word stands where it is printed, and a bracket's own
+    list closes with "and", as in a run that mixes "and" and "or" (#1255, #1900; ruling of 8
+    Dec 2026, #2086)."""
+    document = make_document([(BlockKind.PARAGRAPH, printed)])
+    assert _read_twice(document) == (said, said)

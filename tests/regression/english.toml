@@ -1344,9 +1344,9 @@ expected = ["We follow the blueprint of references 53 and 58, in the sense used 
 id = "numeric-citation-subject"
 audit = 0
 issue = 66
-goal = "A citation that is the subject is read: 'reference 53 discusses' (TP-04)."
+goal = "A citation that is the subject is read: 'reference 53 discusses' (TP-04); the space printed after the bracket stays (#2131)."
 blocks = [{ kind = "paragraph", text = "The sense of a sentence is a thought ( [53] discusses the metaphysics). [12] showed that it holds." }]
-expected = ["The sense of a sentence is a thought (reference 53 discusses the metaphysics). Reference 12 showed that it holds."]
+expected = ["The sense of a sentence is a thought ( reference 53 discusses the metaphysics). Reference 12 showed that it holds."]
 
 [[case]]
 id = "numeric-citation-range-read"
@@ -2678,7 +2678,7 @@ expected = [
 id = "units-a-caret-power-after-a-true-minus"
 audit = 0
 issue = 379
-goal = "A caret power after a minus sign U+2212 on a unit reads as it does after a hyphen-minus, on both runs: the units step's 'per' reading of 's^−1' beats the minus rule over the sign (#1363). A power that step reads apart from its letter ('m^−5') and one on a letter no unit holds ('x^−1') keep the numbers step's reading. Before a sentence-end full stop it reads the same since #1354."
+goal = "A caret power after a minus sign U+2212 on a unit reads as it does after a hyphen-minus, on both runs: the units step's 'per' reading of 's^−1' beats the minus rule over the sign (#1363). Since #2176 the units step reads every whole caret power with its unit, so 'm^−5' is 'per metre to the power of 5', as 'm^-5' is; one on a letter no unit holds ('x^−1') keeps the numbers step's reading. Before a sentence-end full stop it reads the same since #1354."
 blocks = [
     { kind = "paragraph", text = "2 s^−1 here." },
     { kind = "paragraph", text = "2 s^−1." },
@@ -2698,7 +2698,7 @@ expected = [
     "2 metres per second squared here.",
     "2 kilograms per cubic metre here.",
     "2 per square metre.",
-    "2 metres to the power of minus 5 here.",
+    "2 per metre to the power of 5 here.",
     "Take x to the power of minus 1 here.",
 ]
 
@@ -3982,12 +3982,12 @@ expected = ["= Lab, <"]
 id = "statistic-beside-a-hidden-run-before-a-removed-citation"
 audit = 0
 issue = 567
-goal = "A comparison next to a hidden run before a citation reads as in the text without the run, 'less than' (the #572 fuzz shape, which on main had already come to read so before #567)."
+goal = "A comparison next to a hidden run before a citation reads as in the text without the run (the #572 fuzz shape, which on main had already come to read so before #567): 'less than' until #2183, and since then '<' as printed, as the citation that goes leaves no operand after the sign (ruling of 8 Dec 2026)."
 blocks = [
     { kind = "paragraph", runs = ["Abb. + ", { text = "N", tags = ["p", "span", "epub:pagebreak"] }, " + 10\n<", { text = "AI", tags = ["p", "span", "hidden"] }, " (Smith, 2019)"] },
     { kind = "heading", text = "Abstract" },
 ]
-expected = ["Abb. + + 10 less than", "Abstract"]
+expected = ["Abb. + + 10 <", "Abstract"]
 
 [[case]]
 id = "hidden-run-starting-with-a-dropped-accent-inside-a-power"
@@ -6890,12 +6890,12 @@ expected = [
 id = "citations-a-paged-pair-joined-on-by-or-keeps-its-page"
 audit = 0
 issue = 625
-goal = "A paged bracket joined by 'and' to a bracket that 'or' joins on reads as a D-668 pair with its page word, so its page is never heard as a reference (#625; the run whose first is no citation stays as printed since #634)."
+goal = "A paged bracket joined by 'and' to a bracket that 'or' joins on never has its page heard as a reference (#625; the run whose first is no citation stays as printed since #634). As an aside the run is decided as the same run without its page since #2146 (ruling of 8 Dec 2026): a list of three joined by 'or' goes whole, as 'It holds [12] and [4] or [5] here.' does (read 'It holds reference 12, page 3, and reference 4 or reference 5 here.' before)."
 blocks = [
     { kind = "paragraph", text = "It holds [12, p. 3] and [4] or [5] here." },
 ]
 expected = [
-    "It holds reference 12, page 3, and reference 4 or reference 5 here.",
+    "It holds here.",
 ]
 
 # ---- acronyms: a term the paper defines (#346, #1701) ------------------------------------
@@ -8508,7 +8508,7 @@ expected = [
 id = "citations-full-stop-after-a-removed-citation-at-a-bracket-start-goes"
 audit = 0
 issue = 1913
-goal = "A full stop that follows a removed citation goes with it inside a bracket, as at the block's start: the script is '( (RNNGs))', with no lone ' .', and '(RNNGs)' is kept; an author-year citation leaves none either. A citation followed by a word is read as before (ruled at triage on 5 Dec 2026, #1913)."
+goal = "A full stop that follows a removed citation goes with it inside a bracket, as at the block's start: the script is '( (RNNGs))', with no lone ' .', and '(RNNGs)' is kept; an author-year citation leaves none either. A citation followed by a word is read as before (ruled at triage on 5 Dec 2026, #1913), the space after the bracket kept since #2131."
 blocks = [
     { kind = "paragraph", text = "[12]. ( Smith (2019); [12]. (RNNGs; Dyer et al., 2016))" },
     { kind = "paragraph", text = "It holds ( [12]. as shown)." },
@@ -8521,7 +8521,7 @@ expected = [
     "It holds ( as shown).",
     "It holds ( as shown).",
     "It holds ( as shown).",
-    "It holds (reference 12 shows it).",
+    "It holds ( reference 12 shows it).",
 ]
 
 [[case]]
@@ -8594,7 +8594,7 @@ expected = [
 id = "citations-brackets-joined-by-and-or-side-by-side-are-one-run"
 audit = 0
 issue = 1392
-goal = "Citation brackets joined by 'and', '&', ',' or ';', or standing side by side with only a space or nothing between them, are one run whatever their kind, a run of author-year brackets alone too, and the whole run decides together: if any bracket of it is the sentence's own the whole run is read, the joins as printed and a space or nothing read as a comma; otherwise it goes whole as an aside, so no join word is left behind (ruling of 5 Dec 2026, #1392; #1396 point 4). Unchanged: single brackets and the numeric and mixed runs that already read well ('Between [12] and (Smith, 2019) it lies.')."
+goal = "Citation brackets joined by 'and', '&', ',' or ';', or standing side by side with only a space or nothing between them, are one run whatever their kind, a run of author-year brackets alone too, and the whole run decides together: if any bracket of it is the sentence's own the whole run is read, the joins as printed and a space or nothing read as a comma; otherwise it goes whole as an aside, so no join word is left behind (ruling of 5 Dec 2026, #1392; #1396 point 4). Unchanged: single brackets and the numeric and mixed runs that already read well ('Between [12] and (Smith, 2019) it lies.'). A run read after a bracket and a space keeps that space (#2131)."
 blocks = [
     { kind = "paragraph", text = "See (Smith, 2019) and (Jones, 2020)." },
     { kind = "paragraph", text = "It holds (Smith, 2019) and (Lee, 2020) here." },
@@ -8617,7 +8617,7 @@ expected = [
     "It holds here.",
     "It holds here.",
     "Noise here.",
-    "(reference 53 and Smith discuss it).",
+    "( reference 53 and Smith discuss it).",
     "See Smith & Jones.",
     "It lies between Smith and Lee.",
     "Smith and Lee show it.",
@@ -9051,7 +9051,7 @@ expected = [
     "It holds [1]–[3], [5]2 here.",
     "It holds [1], [3]–[5]2 here.",
     "As shown in [1]–[3]–[5]2.",
-    "Between reference 1 and [3]2 it lies.",
+    "Between [1] and [3]2 it lies.",
     "As shown in references 1 to 3 to 5",
 ]
 
@@ -9059,14 +9059,14 @@ expected = [
 id = "citation-run-before-or-and-a-citation-that-cannot-join-it"
 audit = 0
 issue = 1900
-goal = "A run of numeric citations joined by 'or' to a citation that cannot join it (a paged source, a number glued after it) is read whole, as '[1, 2] or [3, p. 4]' is, and the bracket after 'or' as it reads alone: no reference dropped ('See reference 1, or reference 3, page 4' before #1900; the glued '[3]1' stays with #1232)."
+goal = "A run of numeric citations joined by 'or' to a citation that cannot join it (a paged source) is read whole, as '[1, 2] or [3, p. 4]' is, and the bracket after 'or' as it reads alone: no reference dropped ('See reference 1, or reference 3, page 4' before #1900). A bracket a number is glued after joins the run, which stays as printed whole, as '[2]2' does (#2085; 'references 1 and 2 or [3]1 kelvin' before)."
 blocks = [
     { kind = "paragraph", text = "See [1], [2] or [3, p. 4] for it." },
     { kind = "paragraph", text = "See [1], [2] or [3]1 K for it." },
 ]
 expected = [
     "See references 1 and 2 or reference 3, page 4 for it.",
-    "See references 1 and 2 or [3]1 kelvin for it.",
+    "See [1], [2] or [3]1 kelvin for it.",
 ]
 
 # ---- #1414 pages inside a citation of two editions (D-812) --------------------------------------
@@ -9832,4 +9832,626 @@ expected = [
     "See it here.",
     "We cite it here.",
     "It is shown here.",
+]
+
+[[case]]
+id = "citations-aside-or-run-with-a-page-reads-as-without-the-page"
+audit = 0
+issue = 2146
+goal = "An aside run of square brackets joined by 'or' is decided as the same run without its page (ruling of 8 Dec 2026, #2146): a pair is read whole, in the form the needed pair reads ('It holds [1] or [3, p. 4] here.' reads 'It holds reference 1 or reference 3, page 4 here.', before 'It holds or reference 3, page 4 here.'), a list of three or more goes whole ('It holds [1], [2] or [3, p. 4] here.' reads 'It holds here.'). No reference is dropped and no join word is left alone. The needed forms (#1900), the plain pairs and lists and the 'and' forms read as before."
+blocks = [
+    { kind = "paragraph", text = "It holds [1] or [3, p. 4] here." },
+    { kind = "paragraph", text = "It holds [1, p. 2] or [3] here." },
+    { kind = "paragraph", text = "It holds [1, p. 2] or [3, p. 4] here." },
+    { kind = "paragraph", text = "It holds [1, 2] or [3, p. 4] here." },
+    { kind = "paragraph", text = "It holds [1], [2] or [3, p. 4] here." },
+    { kind = "paragraph", text = "It holds [1, p. 2], [3] or [4] here." },
+    { kind = "paragraph", text = "See [1], [2] or [3, p. 4]." },
+    { kind = "paragraph", text = "See [1] or [3, p. 4]." },
+    { kind = "paragraph", text = "It holds [1] or [3] here." },
+    { kind = "paragraph", text = "It holds [1], [2] or [3] here." },
+    { kind = "paragraph", text = "It holds [1] and [3, p. 4] here." },
+    { kind = "paragraph", text = "It holds [1], [2] and [3, p. 4] here." },
+]
+expected = [
+    "It holds reference 1 or reference 3, page 4 here.",
+    "It holds reference 1, page 2 or reference 3 here.",
+    "It holds reference 1, page 2 or reference 3, page 4 here.",
+    "It holds references 1 and 2 or reference 3, page 4 here.",
+    "It holds here.",
+    "It holds here.",
+    "See references 1 and 2 or reference 3, page 4.",
+    "See reference 1 or reference 3, page 4.",
+    "It holds references 1 or 3 here.",
+    "It holds here.",
+    "It holds here.",
+    "It holds here.",
+]
+
+[[case]]
+id = "citations-a-bracket-that-keeps-text-leaves-no-join-word-of-an-aside-citation-bracket"
+audit = 0
+issue = 2141
+goal = "A join word between a bracket that keeps text and an aside citation bracket joins the aside to it, so it goes with the aside, as the same citations printed in one bracket read (ruling of 8 Dec 2026, #2141, after #2016). A short-form bracket whose citation comes first or in the middle heads a run of the citation brackets joined after it, and citation brackets joined before a short-form bracket run into it, by the run joins of #2016: 'It holds (Smith, 2019) and (RNNGs; Dyer et al., 2016) and (Lee, 2020) here.' reads 'It holds (RNNGs) here.' (read 'It holds and (RNNGs) here.' before). A bracket that stays whole or holds no citation takes no join word of an aside citation bracket on either side, joined by a word ('and', 'or', '&', 'and/or'): 'It holds (RNN) and (Lee, 2020) here.' reads 'It holds (RNN) here.' (read 'It holds (RNN) and here.' before); a comma or semicolon alone stays, as it may be the sentence's own. A run the sentence needs ('between') reads as #2016 reads one, the kept bracket as printed. Unchanged: two brackets that both keep text."
+blocks = [
+    { kind = "paragraph", text = "It holds (Smith, 2019) and (RNNGs; Dyer et al., 2016) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019) and (RNNGs; Dyer et al., 2016) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019), (RNNGs; Dyer et al., 2016) here." },
+    { kind = "paragraph", text = "It holds (Dyer et al., 2016; RNNGs) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (Dyer et al., 2016; RNNGs) and (Lee, 2020) and (Kim, 2018) here." },
+    { kind = "paragraph", text = "It holds (RNNGs; Dyer et al., 2016; LSTMs) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNNGs, see Dyer et al., 2016) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN) or (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN) & (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN) and/or (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN), and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (Lee, 2020) and (RNN) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019), (Lee, 2020) and (RNN) here." },
+    { kind = "paragraph", text = "It holds (Smith, 2019) and (RNN) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN) and (Smith, 2019) and (Lee, 2020) here." },
+    { kind = "paragraph", text = "See (RNN) and (Lee, 2020)." },
+    { kind = "paragraph", text = "It lies between (RNN) and (Lee, 2020)." },
+    { kind = "paragraph", text = "It holds (Smith, 2019; RNNGs; Dyer et al., 2016; Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN; Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN), (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN); (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds (RNN) and (Lee, 2020) and (LSTM) here." },
+    { kind = "paragraph", text = "As (Smith, 2019) and (RNN) show, it holds." },
+    { kind = "paragraph", text = "It holds (RNN) and (RNNGs; Dyer et al., 2016) here." },
+]
+expected = [
+    "It holds (RNNGs) here.",
+    "It holds (RNNGs) here.",
+    "It holds (RNNGs) here.",
+    "It holds (RNNGs) here.",
+    "It holds (RNNGs) here.",
+    "It holds (RNNGs; LSTMs) here.",
+    "It holds (RNNGs, see Dyer et al., 2016) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN) here.",
+    "See (RNN).",
+    "It lies between (RNN) and Lee.",
+    "It holds (RNNGs) here.",
+    "It holds (RNN) here.",
+    "It holds (RNN), here.",
+    "It holds (RNN); here.",
+    "It holds (RNN) and (LSTM) here.",
+    "As Smith and (RNN) show, it holds.",
+    "It holds (RNN) and (RNNGs) here.",
+]
+
+[[case]]
+id = "statistics-a-minus-at-a-line-end-after-a-sign-is-glued-to-its-number"
+audit = 0
+issue = 2153
+goal = "A '-' at a line end right after '<', '>' or '=', a digit starting the next line, is a minus glued to its number, as the line-end hyphens step keeps it ('<-\\n0' is '<-0' then), so the sign reads as words on the first run as on a second: '<-\\n0' reads 'less than -0' (ruling of 8 Dec 2026, #2153). A '-' at a line end before anything but a letter or a digit keeps its line break, and the sign stays as printed beside it ('x <-\\n.5 y' reads 'x <- .5 y')."
+blocks = [
+    { kind = "paragraph", text = "<-\n0" },
+    { kind = "paragraph", text = "x >-\n3 y" },
+    { kind = "paragraph", text = "x =-\n3 y" },
+    { kind = "paragraph", text = "x <-3 y" },
+    { kind = "paragraph", text = "x <- 3 y" },
+    { kind = "paragraph", text = "x <-\n.5 y" },
+]
+expected = [
+    "less than -0",
+    "x greater than -3 y",
+    "x equals -3 y",
+    "x less than -3 y",
+    "x <- 3 y",
+    "x <- .5 y",
+]
+
+[[case]]
+id = "citations-and-or-joins-a-run-of-citations-as-or-does"
+audit = 0
+issue = 2139
+goal = "'and/or' between two citation brackets, also with spaces around the slash ('and / or'), joins a run as 'or' does (#622, #2015), for author-year, mixed and square-bracket runs, so the whole run is decided at once and no 'and/or' is left behind (ruling of 8 Dec 2026, #2139): an aside run goes whole, 'It holds (Smith, 2019) and/or (Lee, 2020) here.' reads 'It holds here.' (read 'It holds and/or here.' before); a run the sentence needs reads whole, with 'and/or' as printed: 'See (Smith, 2019) and/or (Lee, 2020).' reads 'See Smith and/or Lee.' (read 'See Smith and/or.' before), 'See [1] and/or [3].' reads 'See references 1 and/or 3.'. 'and/or' makes no citation after it needed, as 'or' does, so an aside pair of numbers goes whole; after a word that needs two items ('both', 'either') the pair is read. A needed run of numbers with a page reads whole, each item as it reads alone ('See [1, p. 3] and/or [3].' reads 'See reference 1, page 3 and/or reference 3.', read 'See reference 1, page 3 and/or.' before); an aside one goes whole. A run kept as printed after a label or a sign keeps its brackets joined by 'and/or' as it keeps those joined by 'or' (#634): 'Table [1] and/or [2] here.' stays as printed (read 'Table [1] and/or here.' before). A short-form bracket's aside citation heads such a run as in #2016. Unchanged: 'or' runs and lists, a nest joined by 'and/or', and 'and/or' between words."
+blocks = [
+    { kind = "paragraph", text = "It holds (Smith, 2019) and/or (Lee, 2020) here." },
+    { kind = "paragraph", text = "See (Smith, 2019) and/or (Lee, 2020)." },
+    { kind = "paragraph", text = "See (Smith, 2019), (Kim, 2018) and/or (Lee, 2020)." },
+    { kind = "paragraph", text = "It holds [1] and/or (Smith, 2019) here." },
+    { kind = "paragraph", text = "It holds [1] and/or [3] here." },
+    { kind = "paragraph", text = "See [1] and/or [3]." },
+    { kind = "paragraph", text = "It holds (Smith, 2019) and / or (Lee, 2020) here." },
+    { kind = "paragraph", text = "It holds [1] and / or [3] here." },
+    { kind = "paragraph", text = "It holds [1], [2] and/or [3] here." },
+    { kind = "paragraph", text = "See [1], [2] and/or [3]." },
+    { kind = "paragraph", text = "See [1] and [2] and/or [3]." },
+    { kind = "paragraph", text = "See [1] and/or (Smith, 2019)." },
+    { kind = "paragraph", text = "It holds (Smith, 2019) and/or (RNNGs; Dyer et al., 2016) here." },
+    { kind = "paragraph", text = "Both [1] and/or [3] hold." },
+    { kind = "paragraph", text = "Both (Smith, 2019) and/or (Lee, 2020) hold." },
+    { kind = "paragraph", text = "See [1, p. 3] and/or [3]." },
+    { kind = "paragraph", text = "See [1], [2, p. 4] and/or [3]." },
+    { kind = "paragraph", text = "It holds [1, p. 3] and/or [3] here." },
+    { kind = "paragraph", text = "Both [1, p. 3] and/or [3] hold." },
+    { kind = "paragraph", text = "Table [1] and/or [2] here." },
+    { kind = "paragraph", text = "We have x = [1] and/or [3] here." },
+    { kind = "paragraph", text = "It holds ((Smith, 2019) and/or (Lee, 2020)) here." },
+    { kind = "paragraph", text = "See [1] or [3]." },
+    { kind = "paragraph", text = "See (Smith, 2019) or (Lee, 2020)." },
+    { kind = "paragraph", text = "It holds for cats and/or dogs (Smith, 2019) here." },
+    { kind = "paragraph", text = "See (Smith, 2019) and/or dogs." },
+]
+expected = [
+    "It holds here.",
+    "See Smith and/or Lee.",
+    "See Smith, Kim and/or Lee.",
+    "It holds here.",
+    "It holds here.",
+    "See references 1 and/or 3.",
+    "It holds here.",
+    "It holds here.",
+    "It holds here.",
+    "See references 1, 2 and/or 3.",
+    "See references 1 and 2 and/or 3.",
+    "See reference 1 and/or Smith.",
+    "It holds (RNNGs) here.",
+    "Both references 1 and/or 3 hold.",
+    "Both Smith and/or Lee hold.",
+    "See reference 1, page 3 and/or reference 3.",
+    "See reference 1, reference 2, page 4 and/or reference 3.",
+    "It holds here.",
+    "Both reference 1, page 3 and/or reference 3 hold.",
+    "Table [1] and/or [2] here.",
+    "We have x equals [1] and/or [3] here.",
+    "It holds here.",
+    "See references 1 or 3.",
+    "See Smith or Lee.",
+    "It holds for cats and/or dogs here.",
+    "See Smith and/or dogs.",
+]
+
+[[case]]
+id = "citations-a-needed-author-year-citation-with-a-numeric-bracket-beside-it-reads-both"
+audit = 0
+issue = 2108
+goal = "An author-year citation the sentence needs (the object of a citing verb, after 'in') with a numeric bracket beside it reads both, as one run (#1392): 'It is in (Smith, 2019)[12].' reads 'It is in Smith, reference 12.', glued or spaced, mid-sentence or at the sentence end, on both runs; the subject case reads 'Smith, reference 12 showed that' (ruling of 8 Dec 2026, #2108, superseding the #1969 ruling's 'It is in Smith.' for these shapes)."
+blocks = [
+    { kind = "paragraph", text = "It is in (Smith, 2019)[12]." },
+    { kind = "paragraph", text = "It is in (Smith, 2019) [12]." },
+    { kind = "paragraph", text = "It is in (Smith, 2019)[12] here." },
+    { kind = "paragraph", text = "It is in (Smith, 2019) [12] here." },
+    { kind = "paragraph", text = "This extends (Smith, 2019)[12]." },
+    { kind = "paragraph", text = "This extends (Smith, 2019) [12]." },
+    { kind = "paragraph", text = "This extends (Smith, 2019)[12] here." },
+    { kind = "paragraph", text = "This extends (Smith, 2019) [12] here." },
+    { kind = "paragraph", text = "As shown in (Smith, 2019)[12, 13], it holds." },
+    { kind = "paragraph", text = "As shown in (Smith, 2019) [12, 13], it holds." },
+    { kind = "paragraph", text = "It is shown in (Smith, 2019)[12, 13]." },
+    { kind = "paragraph", text = "It is shown in (Smith, 2019) [12, 13]." },
+    { kind = "paragraph", text = "(Smith, 2019)[12] showed that it holds." },
+    { kind = "paragraph", text = "(Smith, 2019) [12] showed that it holds." },
+]
+expected = [
+    "It is in Smith, reference 12.",
+    "It is in Smith, reference 12.",
+    "It is in Smith, reference 12 here.",
+    "It is in Smith, reference 12 here.",
+    "This extends Smith, reference 12.",
+    "This extends Smith, reference 12.",
+    "This extends Smith, reference 12 here.",
+    "This extends Smith, reference 12 here.",
+    "As shown in Smith, references 12 and 13, it holds.",
+    "As shown in Smith, references 12 and 13, it holds.",
+    "It is shown in Smith, references 12 and 13.",
+    "It is shown in Smith, references 12 and 13.",
+    "Smith, reference 12 showed that it holds.",
+    "Smith, reference 12 showed that it holds.",
+]
+
+[[case]]
+id = "units-a-negative-power-right-after-per-reads-as-printed"
+audit = 0
+issue = 2103
+goal = "A unit with a negative power right after a printed 'per' reads its unit word and then the power as printed, with the numbers step's words: '5 J per s⁻¹' is '5 joules per second to the power of minus 1', not 'per per second', on both runs (ruling of 8 Dec 2026, #2103, D-57). Without a printed 'per' the power still reads 'per' ('5 J s⁻¹' is '5 joules per second'), 'per m²' keeps 'per square metre' (#230), and a later negative-power term keeps its 'per'."
+blocks = [
+    { kind = "paragraph", text = "5 J per s⁻¹ here" },
+    { kind = "paragraph", text = "5 J per s^-1 here" },
+    { kind = "paragraph", text = "5 J per s^−1 here" },
+    { kind = "paragraph", text = "5 J per m⁻² here" },
+    { kind = "paragraph", text = "5 J s⁻¹ here" },
+    { kind = "paragraph", text = "It is 2 kg per m² here." },
+    { kind = "paragraph", text = "5 J per kg s⁻¹ here" },
+]
+expected = [
+    "5 joules per second to the power of minus 1 here",
+    "5 joules per second to the power of minus 1 here",
+    "5 joules per second to the power of minus 1 here",
+    "5 joules per metre to the power of minus 2 here",
+    "5 joules per second here",
+    "It is 2 kilograms per square metre here.",
+    "5 joules per kilogram per second here",
+]
+
+[[case]]
+id = "a-roman-list-with-a-full-stop-after-each-numeral-is-read-whole"
+audit = 0
+issue = 2089
+goal = "A Roman list with a full stop after each numeral ('Chapters I. and II.', 'Chapters I., II. and III.', 'Chapters I./II.') is read whole, as 'Chapters I. — II.' is (#1300): a full stop between a numeral and a comma, a lower-case 'and', 'or' or '&', or a slash goes with that numeral's reading, and the full stop after the last numeral stays as printed (ruling of 8 Dec 2026, #2089; before, 'Chapters 1. and II.'). A capitalised 'And' after the stop opens a sentence and joins nothing; a numeral after the joint with no full stop of its own is no such list, so a pronoun there stays a word ('In Chapter I., I argue'). Unchanged: 'Chapters I and II follow', 'Chapter II. The next'."
+blocks = [
+    { kind = "paragraph", text = "Chapters I. and II. follow." },
+    { kind = "paragraph", text = "Chapters I., II. and III. follow." },
+    { kind = "paragraph", text = "Chapters I./II. follow." },
+    { kind = "paragraph", text = "Parts I. or II. follow." },
+    { kind = "paragraph", text = "Parts I. & II. follow." },
+    { kind = "paragraph", text = "Phase I. and X-rays were used." },
+    { kind = "paragraph", text = "Type I. And then it ended." },
+    { kind = "paragraph", text = "In Chapter I., I argue that." },
+    { kind = "paragraph", text = "Chapters I and II follow." },
+    { kind = "paragraph", text = "Chapter II. The next part." },
+]
+expected = [
+    "Chapters 1 and 2. follow.",
+    "Chapters 1, 2 and 3. follow.",
+    "Chapters 1 and 2. follow.",
+    "Parts 1 or 2. follow.",
+    "Parts 1 & 2. follow.",
+    "Phase 1. and X-rays were used.",
+    "Type 1. And then it ended.",
+    "In Chapter 1., I argue that.",
+    "Chapters 1 and 2 follow.",
+    "Chapter 2. The next part.",
+]
+
+[[case]]
+id = "a-lone-letter-used-as-a-symbol-after-a-list-word-is-no-roman-numeral"
+audit = 0
+issue = 2089
+goal = "A lone I, V or X used as a symbol after a list word or a comma in a Roman run (a maths or relation sign or a caret after it: 'X = 3', 'X^2') is a letter, not a numeral, as after a parenthetical dash (#1231): the run ends before the list word or comma, which stays as printed with the letter (ruling of 8 Dec 2026, #2089; before, 'Phase 1 and 10 equals 3'). A possessive or a copula after a list word does not count: 'Chapters I and V's themes' and 'Phases I and V are' stay lists. Unchanged: 'Phase I — X = 3 holds'."
+blocks = [
+    { kind = "paragraph", text = "Phase I and X = 3 holds." },
+    { kind = "paragraph", text = "Phase I, X = 3 holds." },
+    { kind = "paragraph", text = "Phase I and X^2 holds." },
+    { kind = "paragraph", text = "Phase I or V ∈ W holds." },
+    { kind = "paragraph", text = "Chapters I and V's themes differ." },
+    { kind = "paragraph", text = "Phases I and V are short." },
+    { kind = "paragraph", text = "Phase I — X = 3 holds." },
+]
+expected = [
+    "Phase 1 and X equals 3 holds.",
+    "Phase 1, X equals 3 holds.",
+    "Phase 1 and X squared holds.",
+    "Phase 1 or V ∈ W holds.",
+    "Chapters 1 and 5's themes differ.",
+    "Phases 1 and 5 are short.",
+    "Phase 1 — X equals 3 holds.",
+]
+
+[[case]]
+id = "citations-a-bracket-that-holds-a-list-in-an-or-run-keeps-the-or-where-it-is-printed"
+audit = 0
+issue = 2086
+goal = "In a run of numeric brackets joined by 'or' the join word stands where it is printed, between the brackets, and a bracket that holds a list reads its items with 'and' before the last, as in a run that mixes 'and' and 'or' (ruling of 8 Dec 2026, #2086; #1255, #1900): 'See [5] or [1, 2].' reads 'See references 5 or 1 and 2.' (read 'references 5, 1 or 2' before, joining the wrong sources). An 'and' printed after the bracket closes its list itself: '[5] or [1, 2] and [7]' keeps 'references 5 or 1, 2 and 7'. Unchanged: runs of single brackets, runs joined by 'and' alone, runs with a page, the mixed runs of #1255."
+blocks = [
+    { kind = "paragraph", text = "See [5] or [1, 2]." },
+    { kind = "paragraph", text = "It holds [5] or [1, 2] here." },
+    { kind = "paragraph", text = "See [5] or [1]–[3, 4]." },
+    { kind = "paragraph", text = "See [1, 2] or [5]." },
+    { kind = "paragraph", text = "See [1, 2, 3] or [4]." },
+    { kind = "paragraph", text = "See [5] or [1, 2] and [7]." },
+    { kind = "paragraph", text = "See [1], [2] or [3]." },
+    { kind = "paragraph", text = "See [1, 2] and [3, 4]." },
+    { kind = "paragraph", text = "See [1, 2] or [3, p. 4]." },
+    { kind = "paragraph", text = "See [1], [2] and [3] or [4]." },
+]
+expected = [
+    "See references 5 or 1 and 2.",
+    "It holds references 5 or 1 and 2 here.",
+    "See references 5 or 1 to 3 and 4.",
+    "See references 1 and 2 or 5.",
+    "See references 1, 2 and 3 or 4.",
+    "See references 5 or 1, 2 and 7.",
+    "See references 1, 2 or 3.",
+    "See references 1, 2, 3 and 4.",
+    "See references 1 and 2 or reference 3, page 4.",
+    "See references 1, 2 and 3 or 4.",
+]
+
+[[case]]
+id = "units-an-x-after-a-power-whose-base-follows-an-operator-stays-a-variable"
+audit = 0
+issue = 2073
+goal = "An 'x' glued after a power the numbers step reads in words ('to the power of N') stays a variable on both runs where an operator stands before the power's base, as it does before the power is read (ruling of 8 Dec 2026, #2073): '= 10³x' reads '= 10 to the power of 3x' (a second run read '… 3 times', judging the 'of' before the '3'). So with a raised '1' or '2', after a comparison ('y > 10³x', '≤ 10³x'), a times sign ('3 × 10³x'), a minus sign ('−10³x', read 'minus') and before a citation the citations step removes. Unchanged: no operator before the base ('a 10³x', 'It is 10³x here.' read 'times'), an x between the power and a number ('= 10³x5', #1906), a caret power ('= 10^3x'), a power the numbers step leaves ('y = 2³x + 1.') and '= 4x'."
+blocks = [
+    { kind = "paragraph", runs = ["= 10", { text = "1", tags = ["sup"] }, "x"] },
+    { kind = "paragraph", text = "= 10²x" },
+    { kind = "paragraph", text = "= 10³x" },
+    { kind = "paragraph", text = "We take y > 10³x and z ≤ 10³x here." },
+    { kind = "paragraph", text = "It is 3 × 10³x here." },
+    { kind = "paragraph", text = "It is a = 10³x (Smith, 2019)." },
+    { kind = "paragraph", text = "It is −10³x here." },
+    { kind = "paragraph", text = "We saw a 10³x." },
+    { kind = "paragraph", text = "It is 10³x here." },
+    { kind = "paragraph", text = "= 10³x5" },
+    { kind = "paragraph", text = "= 10^3x" },
+    { kind = "paragraph", text = "y = 2³x + 1." },
+    { kind = "paragraph", text = "= 4x" },
+]
+expected = [
+    "= 10 to the power of 1x",
+    "= 10 to the power of 2x",
+    "= 10 to the power of 3x",
+    "We take y greater than 10 to the power of 3x and z less than or equal to 10 to the power of 3x here.",
+    "It is 3 times 10 to the power of 3x here.",
+    "It is a equals 10 to the power of 3x.",
+    "It is minus 10 to the power of 3x here.",
+    "We saw a 10 to the power of 3 times.",
+    "It is 10 to the power of 3 times here.",
+    "= 10 to the power of 3 times 5",
+    "= 10^3x",
+    "y equals 2³x + 1.",
+    "= 4x",
+]
+
+[[case]]
+id = "citations-a-square-bracket-after-a-pieced-left-arrow-is-judged-on-the-one-arrow"
+audit = 0
+issue = 2180
+goal = "A left arrow printed in pieces ('←−', '←−−') is the one arrow '←' the numbers step reads it as, so a square bracket after it stays as printed, as after '←', a maths sign (ruling of 8 Dec 2026, #2180): 'x ←− [1] y' reads 'x ← [1] y' (read 'x ← y' before, judged on the minus sign). Unchanged: after '←', after a right arrow '−→', after '⇐=' and '⇐' (#1408) and after a plain minus sign, where the citation goes."
+blocks = [
+    { kind = "paragraph", text = "x ←− [1] y" },
+    { kind = "paragraph", text = "x ←−− [1] y" },
+    { kind = "paragraph", text = "x ← [1] y" },
+    { kind = "paragraph", text = "x −→ [1] y" },
+    { kind = "paragraph", text = "x ⇐= [1] y" },
+    { kind = "paragraph", text = "x − [1] y" },
+]
+expected = [
+    "x ← [1] y",
+    "x ← [1] y",
+    "x ← [1] y",
+    "x → [1] y",
+    "x is implied by y",
+    "x − y",
+]
+
+[[case]]
+id = "citations-a-page-pair-after-a-pieced-left-double-arrow-goes-as-after-the-one-arrow"
+audit = 0
+issue = 2180
+goal = "In a document citing two editions, a page pair after a left double arrow printed in pieces ('⇐=') goes as after the one arrow '⇐' the numbers step reads it as (ruling of 8 Dec 2026, #2180): '⇐= (153/150)' reads '⇐' (read '⇐ (153/150)' before, the '=' taken for an equals sign). Unchanged: after '⇐', and after '←−' and '←', maths signs, where the pair stays."
+blocks = [
+    { kind = "paragraph", text = "Ruthard (1988/2019) describes it. ⇐= (153/150)" },
+    { kind = "paragraph", text = "⇐= (153/150)" },
+    { kind = "paragraph", text = "⇐ (153/150)" },
+    { kind = "paragraph", text = "←− (153/150)" },
+    { kind = "paragraph", text = "← (153/150)" },
+]
+expected = [
+    "Ruthard describes it. ⇐",
+    "⇐",
+    "⇐",
+    "← (153/150)",
+    "← (153/150)",
+]
+
+[[case]]
+id = "units-every-integer-caret-power-is-part-of-its-compound"
+audit = 0
+issue = 2176
+goal = "A unit's integer caret power is part of its compound whatever its number, so the units step reads the whole compound (ruling of 8 Dec 2026, #2176): '2 m^4 s^-1' is '2 metres to the power of 4 per second', where the power ended the compound ('2 metres to the power of 4 s to the power of minus 1'); a positive power without a word reads the numbers step's 'to the power of N' after its unit, a negative one 'per' first ('2 m^-4' is '2 per metre to the power of 4', as '2 m^-1' is '2 per metre'). Unchanged: '^2', '^3' and '^-1' to '^-3' keep their words, and a superscript power other than '²' and '³' in a compound stays as printed (a raised digit after a unit may be a footnote mark). A power before a ratio's colon is no part of the compound ('2 m^-4:3' stays as before), as a second run would read '4:3' as a ratio after the power's words (decided by Claude, 9 Dec 2026, as #1364 decided for German)."
+blocks = [
+    { kind = "paragraph", text = "2 m^4 s^-1 here." },
+    { kind = "paragraph", text = "2 m^4/s here." },
+    { kind = "paragraph", text = "2 m s^-4 here." },
+    { kind = "paragraph", text = "2 m^-4 here." },
+    { kind = "paragraph", text = "2 m^{4} s^{-1} here." },
+    { kind = "paragraph", text = "2 m^4 s^−1 here." },
+    { kind = "paragraph", text = "2 m^2 s^-1 here." },
+    { kind = "paragraph", text = "2 m^3 s^-2 here." },
+    { kind = "paragraph", text = "2 m^-1 here." },
+    { kind = "paragraph", text = "2 m^4 here." },
+    { kind = "paragraph", text = "2 m^5 here." },
+    { kind = "paragraph", text = "2 m⁴ s⁻¹ here." },
+    { kind = "paragraph", text = "2 m^-4:3 here." },
+]
+expected = [
+    "2 metres to the power of 4 per second here.",
+    "2 metres to the power of 4 per second here.",
+    "2 metres per second to the power of 4 here.",
+    "2 per metre to the power of 4 here.",
+    "2 metres to the power of 4 per second here.",
+    "2 metres to the power of 4 per second here.",
+    "2 square metres per second here.",
+    "2 cubic metres per second squared here.",
+    "2 per metre here.",
+    "2 metres to the power of 4 here.",
+    "2 metres to the power of 5 here.",
+    "2 m⁴ s⁻¹ here.",
+    "2 metres^-4:3 here.",
+]
+
+[[case]]
+id = "units-a-caret-power-on-a-longer-unit-or-after-per-is-read"
+audit = 0
+issue = 2174
+goal = "A caret power other than 2 or 3 on a unit of more than one letter, or on a unit after a printed 'per', is read with its unit (ruling of 8 Dec 2026, #2174): '2 km^4' is '2 kilometres to the power of 4' and 'per m^5' 'per metre to the power of 5', where the caret power stayed as printed ('2 kilometres^4'); a superscript power the numbers step reads on a unit letter right after 'per' reads that unit as a second run does ('per m⁵' is 'per metre to the power of 5' on both runs, not 'per m to the power of 5' first). Edge cases (decided by Claude, 9 Dec 2026): a caret power in parentheses after 'per' is read too ('per m^(5)', read 'per metre^(5)' before), and the superscript one after 'per' also with a number before 'per' ('2 per m⁵', as printed before) and before a hyphen ('per m⁵-group', which read 'per m to the power of 5-group' on the first run); a caret power ends the unit before a hyphen ('per m^4-x' is 'per metre to the power of 4-x' on both runs). A single capital after 'per' with a power that has no word of its own stays the numbers step's ('per A^4' is 'per A to the power of 4', as before), and a power before a ratio's colon stays as printed ('per m⁵:3'), as a second run would read the ratio after the power's words. Unchanged: '^2' after 'per' and on a longer unit keeps its word, a superscript power with no unit before it reads on its letter ('x is m⁵'), a superscript power other than '²' and '³' after a number stays as printed, and so does one on a longer unit after 'per' ('per km⁵')."
+blocks = [
+    { kind = "paragraph", text = "per m^5 here." },
+    { kind = "paragraph", text = "2 km^4 here." },
+    { kind = "paragraph", text = "2 μm^4 here." },
+    { kind = "paragraph", text = "per m⁵ here." },
+    { kind = "paragraph", text = "per m^2 here." },
+    { kind = "paragraph", text = "2 km^2 here." },
+    { kind = "paragraph", text = "x is m⁵ here." },
+    { kind = "paragraph", text = "2 m⁴ here." },
+    { kind = "paragraph", text = "2 km⁴ here." },
+    { kind = "paragraph", text = "per m^(5) here." },
+    { kind = "paragraph", text = "2 per m⁵ here." },
+    { kind = "paragraph", text = "per m⁵-group here." },
+    { kind = "paragraph", text = "per km⁵ here." },
+    { kind = "paragraph", text = "per m^4-x here." },
+    { kind = "paragraph", text = "per A^4 here." },
+    { kind = "paragraph", text = "per m⁵:3 here." },
+]
+expected = [
+    "per metre to the power of 5 here.",
+    "2 kilometres to the power of 4 here.",
+    "2 micrometres to the power of 4 here.",
+    "per metre to the power of 5 here.",
+    "per square metre here.",
+    "2 square kilometres here.",
+    "x is m to the power of 5 here.",
+    "2 m⁴ here.",
+    "2 km⁴ here.",
+    "per metre to the power of 5 here.",
+    "2 per metre to the power of 5 here.",
+    "per metre to the power of 5-group here.",
+    "per km⁵ here.",
+    "per metre to the power of 4-x here.",
+    "per A to the power of 4 here.",
+    "per m⁵:3 here.",
+]
+
+[[case]]
+id = "statistics-a-comparison-sign-before-a-removed-citation-is-judged-past-it"
+audit = 0
+issue = 2183
+goal = "A citation the citations step removes right after a comparison sign is no operand: its bracket no longer makes the sign read as words. The sign is judged on what follows the removal, as a second run reads it, so 'x ≤ (Smith, 2019) / Table' reads 'x ≤ / Table' on both runs, as 'x ≤ / Table' does, where it read 'x less than or equal to / Table' and then 'x less than or equal to and Table'; the same for a run of removed citations and before the sentence's full stop ('x ≤ (Smith, 2019).' is 'x ≤.', as 'x ≤.' is). An operand after the removal still reads the sign ('p less than .05', 'x less than or equal to Table'), and so does a slash before a symbol, which the slashes step keeps after the sign's words ('x greater than or equal to / y'). A numeric bracket after a sign is no citation and stays, and the sign is read before it (D-577, #2183, ruling of 8 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "x ≤ (Smith, 2019) / Table" },
+    { kind = "paragraph", text = "x = (Smith, 2019) / Table" },
+    { kind = "paragraph", text = "x < (Smith, 2019) / Table" },
+    { kind = "paragraph", text = "x ≤ (Smith, 2019) (Lee, 2018) / Table" },
+    { kind = "paragraph", text = "x ≤ (Smith, 2019)." },
+    { kind = "paragraph", text = "x = (Smith, 2019)." },
+    { kind = "paragraph", text = "x ≤ [1] / Table" },
+    { kind = "paragraph", text = "p < (Smith, 2019) .05" },
+    { kind = "paragraph", text = "x ≤ (Smith, 2019) Table" },
+    { kind = "paragraph", text = "x ≥ (Smith, 2019) / y" },
+]
+expected = [
+    "x ≤ / Table",
+    "x = / Table",
+    "x < / Table",
+    "x ≤ / Table",
+    "x ≤.",
+    "x =.",
+    "x less than or equal to [1] / Table",
+    "p less than .05",
+    "x less than or equal to Table",
+    "x greater than or equal to / y",
+]
+
+[[case]]
+id = "utterances-a-bracketed-label-letter-ends-its-sentence-as-the-bare-one"
+audit = 0
+issue = 2161
+goal = "A label letter with a bracket or quote glued before its label word ('(Appendix C.') is no initial and ends its sentence as the bare one ('Appendix C.') does, on both runs, as in German (#1313). The words stay; only the pause moves (D-719, D-577, ruling of 8 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "See Appendix C. Smith wrote it." },
+    { kind = "paragraph", text = "See (Appendix C. Smith wrote it)." },
+    { kind = "paragraph", text = "See “Appendix C. Smith wrote it”." },
+]
+expected = [
+    "See Appendix C. Smith wrote it.",
+    "See (Appendix C. Smith wrote it).",
+    "See “Appendix C. Smith wrote it”.",
+]
+utterances = [
+    "See Appendix C.",
+    "Smith wrote it.",
+    "See (Appendix C.",
+    "Smith wrote it).",
+    "See “Appendix C.",
+    "Smith wrote it”.",
+]
+
+[[case]]
+id = "citations-a-citation-read-after-a-spaced-bracket-keeps-the-space"
+audit = 0
+issue = 2131
+goal = "A numeric citation read in words after an opening bracket and a space keeps that space; only a citation that goes takes it. So a second run sees no '(reference' glued to the bracket, and 'Eq.' before it stays as printed on both runs, as before '( 3)'. Without the space the label is read out, as before (D-577, D-57, ruling of 8 Dec 2026)."
+blocks = [
+    { kind = "paragraph", text = "Eq. ( [1] x =" },
+    { kind = "paragraph", text = "Fig. ( [1] [2] x =" },
+    { kind = "paragraph", text = "See Eq. ( [1] and more" },
+    { kind = "paragraph", text = "Eq. ([1] x =" },
+    { kind = "paragraph", text = "Eq. ( 3) holds" },
+    { kind = "paragraph", text = "Eq. ( [1]" },
+    { kind = "paragraph", text = "As in ( [1], here" },
+]
+expected = [
+    "Eq. ( reference 1 x =",
+    "Fig. ( references 1 and 2 x =",
+    "See Eq. ( reference 1 and more",
+    "Equation (reference 1 x =",
+    "Eq. ( 3) holds",
+    "Eq. (",
+    "As in (, here",
+]
+
+[[case]]
+id = "numbers-a-power-and-glued-comma-digits-before-x-and-a-number-reads-times"
+audit = 0
+issue = 2145
+goal = "An 'x' between a number a power read in words ending in a number makes with a comma and digits glued after it ('y¹,1', 'to the power of 1,1') and a number is read 'times' on both runs, as a second run reads it after '1,1' and as 'y^1,1 x 3' reads (ruling of 8 Dec 2026, #2145): 'y¹,1 x 3' reads 'y to the power of 1,1 times 3' (was '… x 3' first, '… times 3' second). So with more digits ('y¹,12'), more groups ('y¹,1,2'), a raised run, a glued x and a base of 10 ('10²,1'). Unchanged: a power read 'squared' or 'cubed' ('y²,1 x 3'), a word ('word,1 x 3'), '2¹,1 x 3', and an x with no number after it."
+blocks = [
+    { kind = "paragraph", text = "It is y¹,1 x 3 here." },
+    { kind = "paragraph", text = "It is y¹,12 x 3 here." },
+    { kind = "paragraph", runs = ["We saw x¹,", { text = "1", tags = ["sup"] }, " x", { text = "1", tags = ["sup"] }, " here."] },
+    { kind = "paragraph", text = "We saw y¹,1,2 x 3 here." },
+    { kind = "paragraph", text = "We saw y¹,1x3 here." },
+    { kind = "paragraph", text = "We saw 10²,1 x 3 here." },
+    { kind = "paragraph", text = "It is y²,1 x 3 here." },
+    { kind = "paragraph", text = "It is y³,1 x 3 here." },
+    { kind = "paragraph", text = "It is word,1 x 3 and 2¹,1 x 3 here." },
+    { kind = "paragraph", text = "We saw y¹,1 x here." },
+]
+expected = [
+    "It is y to the power of 1,1 times 3 here.",
+    "It is y to the power of 1,12 times 3 here.",
+    "We saw x to the power of 1,1 times 1 here.",
+    "We saw y to the power of 1,1,2 times 3 here.",
+    "We saw y to the power of 1,1 times 3 here.",
+    "We saw 10 to the power of 2,1 times 3 here.",
+    "It is y squared,1 x 3 here.",
+    "It is y cubed,1 x 3 here.",
+    "It is word,1 x 3 and 2¹,1 x 3 here.",
+    "We saw y to the power of 1,1 x here.",
+]
+
+[[case]]
+id = "citations-a-run-of-single-brackets-with-a-number-glued-after-its-last-goes-or-stays-whole"
+audit = 0
+issue = 2085
+goal = "A run of numeric citation brackets joined by ',', 'and', 'or' or '&' whose last bracket a number is glued to goes, or stays as printed, as one whole, as a run that holds a dash range does (#1280) and as '[2]2' alone does: 'It holds [1], [5]2 here.' stays as printed (read 'It holds, [5]2 here.' before, its first bracket gone as an aside and its comma left), and so 'Between [1] and [3]2 it lies.', which read 'Between reference 1 and [3]2' (#1298), loses no object either (ruling of 8 Dec 2026, #2085). A run with a page and an 'or' is no exception ('It holds [1, p. 3] or [5]2 here.' read 'It holds or [5]2 here.'). After a reference word it reads as its spaced form does, with its own join words (#1283); ';' joins no run."
+blocks = [
+    { kind = "paragraph", text = "It holds [1], [5]2 here." },
+    { kind = "paragraph", text = "It holds [1], [5], [7]2 here." },
+    { kind = "paragraph", text = "It holds [1] and [5]2 here." },
+    { kind = "paragraph", text = "It holds [1] or [5]2 here." },
+    { kind = "paragraph", text = "It holds [1] & [5]2 here." },
+    { kind = "paragraph", text = "It holds [1, 2], [5]2 here." },
+    { kind = "paragraph", text = "As shown in [1], [5]2." },
+    { kind = "paragraph", text = "Between [1] and [3]2 it lies." },
+    { kind = "paragraph", text = "See refs. [1], [5]2 here." },
+    { kind = "paragraph", text = "It holds [1, p. 3] or [5]2 here." },
+    { kind = "paragraph", text = "See refs. [1, p. 3] or [5]2 here." },
+    { kind = "paragraph", text = "It holds [1], [5] here." },
+]
+expected = [
+    "It holds [1], [5]2 here.",
+    "It holds [1], [5], [7]2 here.",
+    "It holds [1] and [5]2 here.",
+    "It holds [1] or [5]2 here.",
+    "It holds [1] & [5]2 here.",
+    "It holds [1, 2], [5]2 here.",
+    "As shown in [1], [5]2.",
+    "Between [1] and [3]2 it lies.",
+    "See references 1 and 5 2 here.",
+    "It holds [1, p. 3] or [5]2 here.",
+    "See reference 1, page 3 or reference 5 2 here.",
+    "It holds here.",
 ]

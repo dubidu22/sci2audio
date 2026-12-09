@@ -412,20 +412,15 @@ def test_a_corpus_paper_cut_inside_an_incremental_update_is_cut_short() -> None:
         read_pdf(updated[: len(original) + 50], paper.name)
 
 
-# Papers refused without their last %%EOF though PDFium finds their table valid, each with
-# the Issue that decides them: the eLife paper is linearized, so the %%EOF after its first-page
-# section is then the last, with objects after it (#1871).
-NOT_YET_READ_WITHOUT_EOF: dict[str, int] = {"elife2026-fine-theory": 2104}
-
-
 @pytest.mark.parametrize("paper", PAPERS, ids=[paper.stem for paper in PAPERS])
 def test_a_paper_without_its_eof_marker_is_cut_short_only_if_pdfium_rebuilds_its_table(
     paper: Path,
 ) -> None:
     """#188: with only the five bytes %%EOF removed, PDFium still finds a valid
-    table for six papers, so their end is there and they are read; nowak is linearized, its
-    table is rebuilt, and it is refused (its end can't be told from a cut). The decision
-    only, as in the trailing-bytes test."""
+    table for every paper but nowak, so their end is there and they are read, eLife too,
+    though it is linearized and the %%EOF after its first-page section is then the last
+    (#2104); nowak is linearized, its table is rebuilt, and it is refused (its end can't be
+    told from a cut). The decision only, as in the trailing-bytes test."""
     data = paper.read_bytes()
     end = data.rindex(b"%%EOF")
     data = data[:end] + data[end + 5 :]
@@ -433,13 +428,90 @@ def test_a_paper_without_its_eof_marker_is_cut_short_only_if_pdfium_rebuilds_its
     try:
         rebuilt = not raw.FPDF_DocumentHasValidCrossReferenceTable(document.raw)
         assert rebuilt == (paper.stem == "acl2023-nowak-prefix-probabilities")
-        if rebuilt or paper.stem in NOT_YET_READ_WITHOUT_EOF:
+        if rebuilt:
             with pytest.raises(ExtractionError, match="cut short"):
                 pdf._check(document, paper.name, data)
         else:
             pdf._check(document, paper.name, data)
     finally:
         document.close()
+
+
+# A linearized file: its first-page section ends in a %%EOF of its own, the rest of the
+# file follows it, and the file ends in the main table's startxref and the last %%EOF.
+LINEARIZED = (
+    b"%PDF-1.7\n"
+    b"5 0 obj\n<< /Linearized 1 /L 400 /O 7 /E 200 /N 1 /T 300 /H [ 100 20 ] >>\nendobj\n"
+    b"xref\n5 3\n0000000009 00000 n \n0000000100 00000 n \n0000000150 00000 n \n"
+    b"trailer\n<< /Size 8 /Prev 300 >>\nstartxref\n0\n%%EOF\n"
+    b"6 0 obj\n<< /Type /Catalog /Pages 1 0 R >>\nendobj\n"
+    b"7 0 obj\n<< /Type /Page /Parent 1 0 R >>\nendobj\n"
+    b"1 0 obj\n<< /Type /Pages /Kids [ 7 0 R ] /Count 1 >>\nendobj\n"
+    b"xref\n0 5\n0000000000 65535 f \n0000000250 00000 n \n"
+    b"trailer\n<< /Size 8 >>\nstartxref\n116\n"
+)
+
+
+@pytest.mark.parametrize("ending", [b"", b"\r\n", b"  \n\n"], ids=["bare", "crlf", "spaces"])
+def test_a_linearized_file_missing_only_its_last_eof_is_read_if_its_table_is_valid(
+    ending: bytes,
+) -> None:
+    """#2104: object data follows the first-page section's %%EOF, which is the last one
+    when the final marker is missing; the file still ends in startxref and a number, so
+    only the marker is gone, as for a file without any %%EOF."""
+    data = LINEARIZED + ending
+    assert not pdf._cut_short(data, xref_valid=True)
+    assert pdf._cut_short(data, xref_valid=False)
+
+
+@pytest.mark.parametrize(
+    "cut",
+    [
+        pytest.param(LINEARIZED[: LINEARIZED.rindex(b"116")], id="before-the-number"),
+        pytest.param(LINEARIZED[: LINEARIZED.rindex(b"startxref")], id="before-startxref"),
+        pytest.param(LINEARIZED[: LINEARIZED.rindex(b"xref\n0 5")], id="before-the-table"),
+        pytest.param(LINEARIZED[: LINEARIZED.rindex(b"endobj")], id="inside-an-object"),
+        pytest.param(LINEARIZED[:-2] + b"x6\n", id="not-a-number"),
+        pytest.param(LINEARIZED.replace(b"startxref\n116", b"xstartxref116"), id="no-keyword"),
+    ],
+)
+def test_a_linearized_file_cut_after_its_first_eof_is_cut_short(cut: bytes) -> None:
+    """#2104: only a tail that ends in startxref and a number says the end is there."""
+    assert pdf._cut_short(cut, xref_valid=True)
+
+
+ELIFE = CORPUS / "elife2026-fine-theory.pdf"
+
+
+@pytest.mark.parametrize("percent", [50, 99])
+def test_the_linearized_elife_paper_cut_part_way_is_cut_short(percent: int) -> None:
+    """#2104's guards: reading a linearized file without its last marker must not let a
+    cut one through."""
+    data = ELIFE.read_bytes()
+    with pytest.raises(ExtractionError, match="cut short"):
+        read_pdf(data[: len(data) * percent // 100], ELIFE.name)
+
+
+def elife_ending_before_its_last_eof() -> bytes:
+    data = ELIFE.read_bytes()
+    return data[: data.rindex(b"%%EOF")]
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        pytest.param(elife_ending_before_its_last_eof(), id="before-its-last-eof"),
+        pytest.param(
+            elife_ending_before_its_last_eof().rsplit(b"startxref", 1)[0], id="before-startxref"
+        ),
+    ],
+)
+def test_the_linearized_elife_paper_ending_before_its_last_eof_is_cut_short(data: bytes) -> None:
+    """#2104's guards: with its last %%EOF and everything after it removed the file still
+    ends in startxref and a number, but PDFium rebuilds the table, so it is refused; cut
+    before that startxref too, it is refused whatever PDFium finds."""
+    with pytest.raises(ExtractionError, match="cut short"):
+        read_pdf(data, ELIFE.name)
 
 
 def test_a_paper_without_its_eof_marker_reads_the_same_lines() -> None:

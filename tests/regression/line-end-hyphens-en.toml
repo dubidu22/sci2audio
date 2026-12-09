@@ -802,7 +802,7 @@ paper = "elife2026-fine-theory"
 before = "cross-"
 after = "disciplinary"
 rule_gives = "join"
-why = "a compound the paper prints only here; the file names no TeX program, so TeX's American patterns do not decide (#2097), and they allow a break in 'crossdisciplinary' after 'cross' besides; the class of in-house and high-performance, left as misses by #1950's ruling"
+why = "a compound the paper prints only here; the file names no TeX program, so TeX's American patterns do not decide (#2097), and they allow a break in 'crossdisciplinary' after 'cross' besides; the class of the Jones paper's in-house and high-performance, a known miss, not a rule bug (#1950, closed as not planned)"
 
 # a lone accent the Unicode step drops between the hyphen and the line break hides no hyphen:
 # each reads as with no accent there, as a second run reads it (#1948)
@@ -825,3 +825,60 @@ spoken = "x-y"
 issue = 1948
 printed = "the develop-\u00b4\nment of"
 spoken = "the development of"
+
+# an invisible character the Unicode step removes between the hyphen and the line break hides
+# no hyphen, alone or with lone accents and a soft hyphen it drops beside it: each reads as
+# with nothing there, as a second run reads it (#2128)
+[[case]]
+issue = 2128
+printed = "x-​\ny"
+spoken = "x-y"
+
+[[case]]
+issue = 2128
+printed = "develop-​\nment"
+spoken = "development"
+
+[[case]]
+issue = 2128
+printed = "x-⁠\ny"
+spoken = "x-y"
+
+[[case]]
+issue = 2128
+printed = "develop-﻿\nment"
+spoken = "development"
+
+[[case]]
+issue = 2128
+printed = "develop-¨​\nment"
+spoken = "development"
+
+[[case]]
+issue = 2128
+printed = "develop-​¨\nment"
+spoken = "development"
+
+[[case]]
+issue = 2128
+printed = "develop-­​\nment"
+spoken = "development"
+
+# unchanged: a soft hyphen right before the line break goes with it, so no line end is left
+# to decide; white space before the break makes it no line-end hyphen (#2128)
+[[case]]
+issue = 2128
+printed = "develop-­\nment"
+spoken = "develop-ment"
+
+[[case]]
+issue = 2128
+printed = "develop-​ \nment"
+spoken = "develop- ment"
+
+# a minus after a sign reads as before a plain line-end hyphen, glued to its number (#2153,
+# #2128)
+[[case]]
+issue = 2128
+printed = "x <-​\n3 y"
+spoken = "x less than -3 y"

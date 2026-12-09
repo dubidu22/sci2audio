@@ -1358,3 +1358,47 @@ def test_a_german_fraction_before_a_unit_chain_with_a_power(printed: str, said: 
     first = read_all(printed)
     assert first == said
     assert read_all(first) == first
+
+
+def first_and_second_run(text: str, language: str) -> tuple[str, str]:
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    context = StepContext(language)
+    first = run_steps(document, context, strict=True)
+    assert not first.problems
+    second = run_steps(rebuilt_from_script(document, first.script()), context, strict=True)
+    return spoken_text(first.script()), spoken_text(second.script())
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # #2190 (D-577): a label's decimal read with "Komma" opens a range that is a quantity,
+        # so the number past its dash or "bis" is no label's: its decimal and unit are read
+        ("Kapitel 2,5–3,5 %", "Kapitel 2 Komma 5 bis 3 Komma 5 Prozent"),
+        ("Kapitel 2,5–3,5-%", "Kapitel 2 Komma 5 bis 3 Komma 5-Prozent"),
+        ("Kapitel 2,5 bis 3,5 %", "Kapitel 2 Komma 5 bis 3 Komma 5 Prozent"),
+        ("Kapitel 2,5–3 %", "Kapitel 2 Komma 5 bis 3 Prozent"),
+        ("Kapitel 2,5–3,5 m", "Kapitel 2 Komma 5 bis 3 Komma 5 Meter"),
+        ("Seite 2,5–3,5 %", "Seite 2 Komma 5 bis 3 Komma 5 Prozent"),
+        ("Tabelle 2,5–3,5 %", "Tabelle 2 Komma 5 bis 3 Komma 5 Prozent"),
+        # ... and so with a hyphen, a spaced dash or a list's word past the decimal
+        ("Kapitel 2,5-3,5 %", "Kapitel 2 Komma 5 bis 3 Komma 5 Prozent"),
+        ("Kapitel 2,5 – 3,5 %", "Kapitel 2 Komma 5 bis 3 Komma 5 Prozent"),
+        ("Kapitel 2,5 und 3,5 %", "Kapitel 2 Komma 5 und 3 Komma 5 Prozent"),
+        ("Kapitel 1,5 bzw. 2 m", "Kapitel 1 Komma 5 beziehungsweise 2 Meter"),
+        ("Tabellen 1,2 und 3 cm", "Tabellen 1 Komma 2 und 3 Zentimeter"),
+        # a comma before a space still joins labels; a decimal right before its unit stays
+        ("Kapitel 2, 5–3,5 %", "Kapitel 2, 5 bis 3,5 %"),
+        ("Abb. 2,3 A", "Abbildung 2,3 A"),
+        # unchanged: a label's decimal before its unit (#1340), a whole label range, no label
+        ("Kapitel 2,5 %", "Kapitel 2,5 %"),
+        ("Kapitel 2–3,5 %", "Kapitel 2 bis 3,5 %"),
+        ("Wert 2,5–3,5 %", "Wert 2 Komma 5 bis 3 Komma 5 Prozent"),
+        ("Abschnitt 2.5–3.5 %", "Abschnitt 2 Punkt 5 bis 3 Punkt 5 Prozent"),
+        ("Kapitel 2,5 hier.", "Kapitel 2 Komma 5 hier."),
+    ],
+)
+def test_a_labelled_decimal_range_before_a_unit_reads_the_same_on_a_second_run(
+    printed: str, said: str
+) -> None:
+    assert first_and_second_run(printed, "de") == (said, said)

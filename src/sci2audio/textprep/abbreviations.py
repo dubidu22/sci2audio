@@ -103,11 +103,14 @@ class AbbreviationStep(TextStep):
         if not abbreviations(context.language):
             return []
         edits = []
-        for view in second_run(self.id, document, context).blocks():
+        run = second_run(self.id, document, context)
+        # a page pair goes as a citation where the document cites two editions (D-812)
+        editions = run.editions
+        for view in run.blocks():
             block = view.block
             edits += view.edits(
                 lambda read, index=view.index, block=block: _found(
-                    index, read, context.language, block.kind, block.label
+                    index, read, context.language, block.kind, block.label, editions=editions
                 )
             )
         return edits
@@ -215,15 +218,19 @@ def _found(
     *,
     past_citations: bool = True,
     past_links: bool = True,
+    editions: bool = False,
 ) -> Iterator[Edit]:
     """The step's one finder: its edits in one block's text. Without `past_links` no
-    removal is looked past, the citations' included."""
+    removal is looked past, the citations' included; `editions` is the document's edition
+    signal, which only the step knows (#2094)."""
     entries = abbreviations(language)
     if not entries:
         return iter(())
     pattern, by_form = _compiled(entries)
     any_capital = language.split("-", 1)[0].lower() != "en"
-    removals = _Removals(text, kind, label, language, past_citations) if past_links else None
+    removals = (
+        _Removals(text, kind, label, language, past_citations, editions) if past_links else None
+    )
     return AbbreviationStep()._edits(index, text, pattern, by_form, any_capital, removals)
 
 
@@ -235,12 +242,20 @@ class _Removals:
     only when asked: an abbreviation before a removed link reads as it does before what
     follows the link ("Kap. https://x.org/a (ebd.)" is "Kapitel (ebenda)", as a second run,
     without the link, reads it; #253), and so does one before a removed citation ("S. [12]
-    2021" is "Seite 2021", #405). With `citations` False only the links are looked at."""
+    2021" is "Seite 2021", #405). With `citations` False only the links are looked at;
+    `editions` is the document's edition signal (D-812, #2094)."""
 
     def __init__(
-        self, text: str, kind: BlockKind, label: str, language: str, citations: bool = True
+        self,
+        text: str,
+        kind: BlockKind,
+        label: str,
+        language: str,
+        citations: bool = True,
+        editions: bool = False,
     ) -> None:
         self._text = text
+        self._editions = editions
         self._kind = kind
         self._label = label
         self._language = language
@@ -289,7 +304,9 @@ class _Removals:
         if self._citations is None:
             # the citations step's rules run only once a bracket stands here
             language = self._language.split("-", 1)[0].lower()
-            self._citations = unread_in(Unread.CITATION_GUESS, text, language)
+            self._citations = unread_in(
+                Unread.CITATION_GUESS, text, language, editions=self._editions
+            )
         at = bisect_left(self._citations, (end, end))
         if at == len(self._citations) or not self._citations[at][0] <= position:
             return None
@@ -312,7 +329,9 @@ class _Removals:
             return None
         if self._citations is None:
             language = self._language.split("-", 1)[0].lower()
-            self._citations = unread_in(Unread.CITATION_GUESS, text, language)
+            self._citations = unread_in(
+                Unread.CITATION_GUESS, text, language, editions=self._editions
+            )
         at = bisect_left(self._citations, (start, start))
         if at == 0 or self._citations[at - 1][1] <= low:
             return None

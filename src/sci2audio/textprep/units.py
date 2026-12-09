@@ -18,7 +18,12 @@ expression, magnitude letter or symbol, with the words of `data/<language>/units
   5-kilometre race"); every unit after "per" is singular.
 - **Compounds:** "/" and negative exponents read "per" ("m s⁻¹" reads "metres per second",
   "J/(kg·K)" "joules per kilogram per kelvin"); a power 2 or 3 reads "square"/"cubic" before
-  a length and "squared"/"cubed" after anything else; units joined by "·" or a space are one
+  a length and "squared"/"cubed" after anything else; any other whole caret power is part of
+  the compound too, read with the numbers step's words after its unit ("m^4 s^-1" reads
+  "metres to the power of 4 per second", "m^-4" "per metre to the power of 4", #2176), while
+  such a power in superscripts stays as printed ("m⁴", a raised digit may be a footnote
+  mark), except on a unit letter right after "per" ("per m⁵" reads "per metre to the power
+  of 5", #2174); units joined by "·" or a space are one
   compound when each is in the table ("N m" reads "newton metres"), except that a single
   capital letter after a space is not joined unless it has an exponent ("5 m A" stays apart).
 - **Degrees:** "°" after a number reads "degree(s)", "°C" "degree(s) Celsius", a spaced "K"
@@ -82,8 +87,11 @@ from sci2audio.textprep.notation import (
     LEFT_ARROW_TAIL,
     RANGE_TO_EN,
     SLANTED_LETTERLIKE,
+    SUPER,
+    SUPERSCRIPTS,
     UNSIGNED,
     english_ranges,
+    exponent_words,
     fold,
     in_ascii_run,
     italic,
@@ -158,6 +166,17 @@ _POWERS = {
     **{f"^{{{m}{n}}}": -n for m in _MINUS for n in (1, 2, 3)},
 }
 _POWER = re.compile("|".join(sorted(map(re.escape, _POWERS), key=len, reverse=True)))
+# any other whole caret power is part of its unit's compound too, so "m^4 s^-1" is one
+# compound, "metres to the power of 4 per second", not a power between two pieces (#2176).
+# Not before a letter, digit, sign, caret, decimal part or ratio's colon ("m^4.5", "m^-4,5",
+# "m^4:3"), where the exponent may be another number or a second run reads a ratio, nor with
+# a leading zero, whose digits a number read would lose: there the unit is read alone and the
+# numbers step judges the power.
+_CARET_POWER = re.compile(
+    r"\^(?:\{(?P<braced>[-\u2212]?[1-9][0-9]*)\}|(?P<bare>[-\u2212]?[1-9][0-9]*))"
+    r"(?![\w\u207a\u207b^]|[.,]\w|:\d)"
+)
+_CARET_END = re.compile(r"\^\{?[-\u2212]?\d+\}?\Z")
 _PLAIN_POWER = re.compile(r"[23]")  # "5 m2": a superscript the PDF gave as a plain digit
 _PLAIN_NEGATIVE = re.compile(rf"[{_MINUS}]([123])")  # "m s-1", after another unit only
 # the word right before a number; an abbreviation's glued to it too, which only a number kept
@@ -166,6 +185,11 @@ _WORD_BEFORE = re.compile(r"([^\W\d_][\w.]*)(?:\s+|(?<=\.))\Z")
 # a label word, then labels joined by ",", "and", "or", "&" or a dash, right before a number
 _ONE_LABEL = r"(?:\d+[A-Za-z]{0,2}|[A-Z]{1,2}|[ivxlIVXL]+)"
 _LABEL_JOIN = r"(?:\s*(?:,|&|[-\u2013\u2014])\s*|\s+(?:and|or)\s+|,\s*(?:and|or)\s+)"
+# with a decimal comma, a comma between two digits is a decimal's ("Kapitel 2,5\u20133,5 %"), which
+# the numbers step reads "2 Komma 5": past it a second run finds no list of labels (#2190)
+_LABEL_JOIN_DECIMAL_COMMA = (
+    r"(?:\s*(?:(?<!\d),|,(?!\d)|&|[-\u2013\u2014])\s*|\s+(?:and|or)\s+|,\s*(?:and|or)\s+)"
+)
 _LABEL_LIST = re.compile(
     rf"(?<![\w.])([^\W\d_][\w.]*)\s+{_ONE_LABEL}(?:{_LABEL_JOIN}{_ONE_LABEL})*{_LABEL_JOIN}\Z"
 )
@@ -173,12 +197,14 @@ _LABEL_LIST = re.compile(
 _LONE_LETTER = re.compile(r"[A-Za-z]\.?")
 
 
-def _label_list(joins: tuple[str, ...]) -> re.Pattern[str]:
-    """`_LABEL_LIST` with the language's own joining words too ("bzw.", "sowie")."""
-    if not joins:
+def _label_list(joins: tuple[str, ...], decimal_comma: bool = False) -> re.Pattern[str]:
+    """`_LABEL_LIST` with the language's own joining words too ("bzw.", "sowie"), and no
+    comma between two digits among the joins where the language writes a `decimal_comma`."""
+    if not joins and not decimal_comma:
         return _LABEL_LIST
-    words = "|".join(map(re.escape, sorted(joins, key=len, reverse=True)))
-    join = rf"(?:{_LABEL_JOIN}|\s+(?:{words})\s+|,\s*(?:{words})\s+)"
+    words = "|".join(map(re.escape, sorted(joins, key=len, reverse=True))) or r"(?!)"
+    base = _LABEL_JOIN_DECIMAL_COMMA if decimal_comma else _LABEL_JOIN
+    join = rf"(?:{base}|\s+(?:{words})\s+|,\s*(?:{words})\s+)"
     return re.compile(rf"(?<![\w.])([^\W\d_][\w.]*)\s+{_ONE_LABEL}(?:{join}{_ONE_LABEL})*{join}\Z")
 
 
@@ -258,7 +284,7 @@ class _Term:
     """One unit of an expression, with its power, and whether it stands after "per"."""
 
     unit: Unit
-    power: int  # 1, 2 or 3; a negative exponent makes the term a denominator
+    power: int  # a whole exponent above 0; a negative one makes the term a denominator
     per: bool
 
 
@@ -356,7 +382,10 @@ class UnitStep(TextStep):
         edits = []
         doubts: list[Doubt] = []
         joins = _Joins(document, context)
-        for view in second_run(self.id, document, context).blocks():
+        run = second_run(self.id, document, context)
+        # a page pair goes as a citation where the document cites two editions (D-812)
+        editions = run.editions
+        for view in run.blocks():
             index, text = view.index, view.block.text
             # a raised exponent is read as printed, in superscripts (#576)
             printed = view.standing_in(as_superscripts(text, exponents.get(index, ())))
@@ -365,9 +394,9 @@ class UnitStep(TextStep):
             # (#1082); so are slanted units of more than one letter (#1709)
             plain = _as_read(printed.read, table)
             readings: Sequence[Reading] = joins.unsplit(
-                printed, readings_of(self.id, printed.read, context.language)
+                printed, readings_of(self.id, printed.read, context.language, editions=editions)
             )
-            spots = _spots(plain, readings, table, context.language)
+            spots = _spots(plain, readings, table, context.language, editions)
             chosen: frozenset[Reading] = frozenset()
             if spots:
                 readings, unsure, chosen = self._with_doubts(printed, spots, readings, context)
@@ -495,7 +524,9 @@ class UnitStep(TextStep):
         )
 
 
-def _spots(plain: str, readings: Sequence[Reading], table: _Table, language: str) -> list[_Spot]:
+def _spots(
+    plain: str, readings: Sequence[Reading], table: _Table, language: str, editions: bool
+) -> list[_Spot]:
     """The spots of a block's text (`plain`, its upright maths letters folded) where one
     letter after a number may be a unit or a variable (#1655), `readings` being the rule's:
 
@@ -538,7 +569,8 @@ def _spots(plain: str, readings: Sequence[Reading], table: _Table, language: str
         return spots
     known = set(readings)
     for start, at, letter in after_number:
-        upright_there = readings_of(UnitStep.id, plain[:at] + letter + plain[at + 1 :], language)
+        upright = plain[:at] + letter + plain[at + 1 :]
+        upright_there = readings_of(UnitStep.id, upright, language, editions=editions)
         new = tuple(reading for reading in upright_there if reading not in known)
         unit = [reading for reading in new if (reading.start, reading.end) == (at, at + 1)]
         if (
@@ -585,15 +617,17 @@ def _beside_operator(text: str, start: int, end: int) -> bool:
     return not (sign == "-" and before == start and text[before - 2 : before - 1].isalnum())
 
 
-def find_readings(text: str, language: str) -> list[Reading]:
+def find_readings(text: str, language: str, *, editions: bool = False) -> list[Reading]:
     """The step's readings in `text`, one per edit it makes there, in text order: the rules
-    of this module, which the step's edits and every other step's questions both come from."""
+    of this module, which the step's edits and every other step's questions both come from.
+    `editions` is the document's edition signal, which the step knows: a page pair it makes
+    a citation that goes is looked past as other citations are (D-812, #2094)."""
     table = _compiled(language)
     if table is None:
         return []
     # upright maths letters as the plain letters the characters step makes of them, so a
     # step that asks about a bold "2,55 m" hears what this step says there (#1083)
-    return _without_overlaps(_found(_as_read(text, table), table))
+    return _without_overlaps(_found(_as_read(text, table), table, editions))
 
 
 # a run of maths letters that may be a unit set in italics, maybe after a micro sign or a
@@ -646,17 +680,17 @@ def _numbers(pattern: re.Pattern[str], text: str, table: _Table) -> Iterator[re.
             yield match
 
 
-def _found(text: str, table: _Table) -> Iterator[Reading]:
+def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading]:
     units_found: list[tuple[int, int]] = []
     kept = [found.span() for found in table.kept.finditer(text)]  # in order, apart
     k = 0
     dashes = sorted(c.start for c in english_ranges(text)) if table.language == "en" else []
     numbers = list(_numbers(table.number, text, table))
-    removed = Removed(text, table.language)
+    removed = Removed(text, table.language, editions=editions)
     words = table.words.words
     english = table.language == "en"
     sizes = {m.start("x") for m in _GLUED_SIZE.finditer(text)} if english else set()
-    letter_x = _letter_x(text, table, sizes)
+    letter_x = _letter_x(text, table, sizes, editions)
     if english:
         # a ratio by a number's glued x only where this step reads the x, as the numbers step
         # judges it: "5x86:1 mg" is "5 times 86 to 1 milligram" on both runs (#1850, #1875)
@@ -678,6 +712,15 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
         yield _reads(start, end, reads)
         if gender and (one := _one(text, match, table, gender)) is not None:
             yield _reads(match.start(), match.end(), one)
+    unit_ends = {end for _, end in units_found}
+    for match in table.per_word.finditer(text):
+        found_per = _unit_after_per(text, match.end(), table)
+        if found_per is not None:
+            # its micro sign is the unit's prefix, as after a number: "pro" and the micro
+            # sign before "m" is "pro Mikrometer" on a first run, not the Greek letter and "m"
+            # that only a second run reads as the unit (#2178)
+            units_found.append(found_per[:2])
+            yield _reads(*found_per)
     for position, char in enumerate(text):
         if char == "\u00d7" and _single(text, position, "\u00d7"):
             yield _symbol(text, position, _BY if position in sizes else words["times"])
@@ -685,11 +728,6 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
             yield _symbol(text, position, words["approximately"])
         elif char == MICRO_SIGN and not any(s <= position < e for s, e in units_found):
             yield _reads(position, position + 1, GREEK_MU)
-    for match in table.per_word.finditer(text):
-        found_per = _unit_after_per(text, match.end(), table)
-        if found_per is not None:
-            yield _reads(*found_per)
-    unit_ends = {end for _, end in units_found}
     for match in _TILDE.finditer(text):
         # "5~10" stays; after a unit, its power included ("5 m3~5", "Å³~5"), "~" is "about"
         head = text[max(0, match.start() - 3) : match.start()].rstrip(" \u00a0")
@@ -698,12 +736,14 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
             yield _symbol(text, match.start(), words["about"], before_number=True)
     for x, said in letter_x.items():
         yield _symbol(text, x, said)
-    for x, said in _x_past_removed(text, table, removed):
+    for x, said in _x_past_removed(text, table, removed, editions):
         if x not in letter_x:
             yield _symbol(text, x, said)
 
 
-def _letter_x(text: str, table: _Table, sizes: Collection[int]) -> dict[int, str]:
+def _letter_x(
+    text: str, table: _Table, sizes: Collection[int], editions: bool = False
+) -> dict[int, str]:
     """Each letter "x" after a number that is read as words, by where it stands, in text
     order: "by" in a glued size, "times" where it stands for that (`_times_x`)."""
     times = table.words.words["times"]
@@ -721,6 +761,7 @@ def _letter_x(text: str, table: _Table, sizes: Collection[int]) -> dict[int, str
             table.words.decimal,
             table.compared,
             english=table.language == "en",
+            editions=editions,
         ):
             read[match.start("x")] = times
     return read
@@ -731,7 +772,9 @@ def _x_at(text: str, end: int) -> int:
     return end + 1 if text[end : end + 1] == " " else end
 
 
-def _x_past_removed(text: str, table: _Table, removed: Removed) -> Iterator[tuple[int, str]]:
+def _x_past_removed(
+    text: str, table: _Table, removed: Removed, editions: bool = False
+) -> Iterator[tuple[int, str]]:
     """Where an "x" after a number is read as words only past a link or citation that its
     step removes between the number and the x, or between the x and the number after it,
     and those words: a second run, without them, reads "5 [12] x 3" as "5 x 3", "5 times 3"
@@ -768,6 +811,7 @@ def _x_past_removed(text: str, table: _Table, removed: Removed) -> Iterator[tupl
             table.words.decimal,
             table.compared,
             english=english,
+            editions=editions,
         ):
             yield x, words["times"]
 
@@ -841,7 +885,9 @@ def _compiled(language: str) -> _Table | None:
         pattern,
         magnitude,
         number,
-        _label_list((*listed.label_joins, *((RANGE_TO_EN,) if english else ()))),
+        _label_list(
+            (*listed.label_joins, *((RANGE_TO_EN,) if english else ())), listed.decimal == ","
+        ),
         _label_list((*listed.label_joins, wording.range_to)),
         frozenset((wording.reference.lower(), wording.references.lower())),
         re.compile(rf"\s{RANGE_TO_EN}\s") if english else re.compile(r"(?!)"),
@@ -887,6 +933,17 @@ def _power_said(language: str) -> re.Pattern[str] | None:
         return None
     power, minus = re.escape(said["^"]), re.escape(said["\u2212"])
     return re.compile(rf"(?<![\w-]){power} (?:{minus} )?\Z")
+
+
+@cache
+def _power_base(language: str) -> re.Pattern[str] | None:
+    """A number and the numbers step's words for a power after it, up to its exponent: the
+    "10 to the power of " of "10 to the power of 3"."""
+    said = words_of("numbers", language).signs
+    if "^" not in said:
+        return None
+    power, minus = re.escape(said["^"]), re.escape(said["\u2212"])
+    return re.compile(rf"(?<![\w.,/-])\d+(?:[.,]\d+)* {power} (?:{minus} )?\Z")
 
 
 @cache
@@ -1095,16 +1152,47 @@ def _unit_after_per(text: str, start: int, table: _Table) -> tuple[int, int, str
     letter ("pro A") and a unit that starts a hyphenated word ("pro A-Gruppe") stay."""
     parsed = _expression(text, start, table)
     if parsed is None:
-        return None
+        return _raised_after_per(text, start, table)
     terms, stop = parsed
-    # a single capital ("pro A") is never read here, so neither is "A" as a word ("1 A note")
-    if _capital(text, start, stop) or text[stop : stop + 1] == "-":
+    # a single capital ("pro A") is never read here, so neither is "A" as a word ("1 A note");
+    # a caret power ends the unit before a hyphen ("per m^4-x"), as a second run reads it
+    # after the power's words (#2174)
+    hyphenated = text[stop : stop + 1] == "-" and not _CARET_END.search(text, start, stop)
+    # ... nor a single capital with a power that has no word of its own ("per A^4" is "per A
+    # to the power of 4", the numbers step's, as before #2176): a second run would read
+    # "per A^4 to 3" for "per A^4:3", whose power the first run leaves before the colon
+    letters = table.pattern.match(text, start)
+    capital = letters is not None and _capital(text, start, letters.end()) and terms[0].power > 3
+    if _capital(text, start, stop) or hyphenated or capital:
         return None
     if text[stop - 1] == "." and (
         not text[stop:].strip() or opens_sentence(text, stop, table.language)
     ):
         stop -= 1  # "pro Std." at a sentence end keeps its full stop
     return start, stop, _reading(terms, False, table, after_per=True)
+
+
+# a superscript power with no word of its own on a unit letter, which the numbers step reads
+# as that letter's power: "per m⁵" is "per m to the power of 5" there; not before a ratio's
+# colon, which a second run would read after the power's words ("per m⁵:3")
+_RAISED = re.compile(f"(?P<exp>{SUPER})(?![\\w{SUPERSCRIPTS}]|:\\d)")
+
+
+def _raised_after_per(text: str, start: int, table: _Table) -> tuple[int, int, str] | None:
+    """A unit letter with a superscript power right after "per" / "pro" / "je", read with
+    its power: "per m⁵" is "per metre to the power of 5", as a second run reads it after the
+    numbers step read the power on the letter (#2174, D-577). Only a letter: that step reads
+    no superscript on a longer unit ("per km⁵" stays as printed), and a single capital stays
+    ("pro A⁵"), as after "per" anywhere."""
+    match = table.pattern.match(text, start)
+    if match is None or len(match.group()) != 1 or _capital(text, start, match.end()):
+        return None
+    found = _RAISED.match(text, match.end())
+    if found is None:
+        return None
+    unit = table.by_form[match.group()]
+    raised = words_of("numbers", table.language).signs["^"]
+    return start, found.end(), f"{unit.singular} {raised} {exponent_words(found['exp'])}"
 
 
 _COMPOUND = "compound"  # instead of a gender: "1" starts a hyphenated compound
@@ -1256,7 +1344,11 @@ def _term(
     unit = table.by_form[match.group()]
     end = match.end()
     power = 1
-    if found := _POWER.match(text, end):
+    caret = _CARET_POWER.match(text, end)
+    exponent = int((caret["braced"] or caret["bare"]).replace("\u2212", "-")) if caret else 0
+    if caret and exponent not in _POWERS.values():
+        power, end = exponent, caret.end()
+    elif found := _POWER.match(text, end):
         power, end = _POWERS[found.group()], found.end()
     elif not first and (found := _PLAIN_NEGATIVE.match(text, end)):
         power, end = -int(found.group(1)), found.end()
@@ -1331,31 +1423,52 @@ def _capital(text: str, start: int, end: int) -> bool:
 
 def _reading(terms: list[_Term], plural: bool, table: _Table, after_per: bool = False) -> str:
     """The words of a unit expression; `after_per` when it follows a printed "pro" / "je",
-    so its first unit is said as one after "per" ("pro s²" is "pro Quadratsekunde")."""
+    so its first unit is said as one after "per" ("pro s²" is "pro Quadratsekunde") and a
+    negative power on it as printed ("pro s⁻¹" is "pro Sekunde hoch minus 1")."""
     words = table.words.words
+    joined = table.words.joined_powers
+    signs = words_of("numbers", table.language).signs
+    raised = signs["^"]
+    printed: list[str] = []
+    if after_per and terms[0].per:
+        # the printed per word is said, so the negative power right after it is read as
+        # printed, with the numbers step's words: "per s⁻¹" is "per second to the power of
+        # minus 1", never "per per second" (#2103, D-57)
+        power, minus, first = raised, signs["\u2212"], terms[0]
+        printed = [f"{first.unit.singular} {power} {minus} {first.power}"]
+        terms, after_per = terms[1:], False
     above = [term for term in terms if not term.per]
     below = [term for term in terms if term.per]
-    joined = table.words.joined_powers
-    said = [
+    said = printed + [
         _said(
             term,
             plural and position == len(above) - 1,
             words,
+            raised,
             joined,
             per=after_per and position == 0,
         )
         for position, term in enumerate(above)
     ]
-    said += [f"{words['per']} {_said(term, False, words, joined)}" for term in below]
+    said += [f"{words['per']} {_said(term, False, words, raised, joined)}" for term in below]
     return " ".join(said)
 
 
 def _said(
-    term: _Term, plural: bool, words: dict[str, str], joined: bool = False, per: bool = False
+    term: _Term,
+    plural: bool,
+    words: dict[str, str],
+    raised: str,
+    joined: bool = False,
+    per: bool = False,
 ) -> str:
+    """A term's words; a power with no word of its own after its unit, with the numbers
+    step's words (`raised`), as a power after a number reads: "metres to the power of 4"."""
     name = term.unit.plural if plural else term.unit.singular
     if term.power == 1:
         return name
+    if term.power not in (2, 3):
+        return f"{name} {raised} {term.power}"
     if term.unit.length or (
         joined and (term.per or per) and term.power == 2 and term.unit.square_after_per
     ):  # "pro Quadratsekunde" (#250, D-646)
@@ -1374,6 +1487,7 @@ def _times_x(
     compared: re.Pattern[str] | None = None,
     *,
     english: bool = False,
+    editions: bool = False,
 ) -> bool:
     """True if the letter x stands for "times": between numbers, or glued after one."""
     after = match.end("x")
@@ -1395,7 +1509,14 @@ def _times_x(
         # stand after a word on a second run and go as a citation ("3 times [2]", #1360)
         return False
     return _boundary(text, after) and not _in_algebra(
-        text, match.start("number"), after, times, said, compared, english=english
+        text,
+        match.start("number"),
+        after,
+        times,
+        said,
+        compared,
+        english=english,
+        editions=editions,
     )
 
 
@@ -1421,18 +1542,28 @@ def _in_algebra(
     compared: re.Pattern[str] | None = None,
     *,
     english: bool = False,
+    editions: bool = False,
 ) -> bool:
     """True for "2x" in a formula: an operator right before the number or after the x
     ("y = 2x + 1", "3x^2", "= 4x."), so the x is the variable, not "times". The word this
     step reads for "×" counts as that operator, on either side, so "×5x" and its reading
     "times 5x" agree, and "5x×" and "5x times" (#253)."""
+    # a number that ends a power the numbers step read in words ("= 10 to the power of 3x")
+    # is judged by what stands before the power's base too, as it was before the power was
+    # read ("= 10³x", #2073)
+    base = _power_base("en" if english else "de")
+    found = base.search(text, max(0, start - 64), start) if base else None
+    if found is not None and _in_algebra(
+        text, found.start(), end, times, said, compared, english=english, editions=editions
+    ):
+        return True
     head = text[max(0, start - len(times) - 3) : start].rstrip(" ")
     if head.endswith(times) and not head[: -len(times)][-1:].isalnum():
         return True
     # a citation the citations step removes after "Nx" is gone on a second run: "3x (Smith,
     # 2019) > 2x" is "3x > 2x" then, so what follows the citation decides, here and below
     # (#1233)
-    past = _past_citation(text, end, "en" if english else "de")
+    past = _past_citation(text, end, "en" if english else "de", editions)
     tail = text[past : past + len(times) + 3].lstrip(" ")
     if tail.startswith(times) and not tail[len(times) : len(times) + 1].isalnum():
         return True
@@ -1467,7 +1598,7 @@ def _in_algebra(
         and not _arrow_before(text, start)
         and not LEFT_ARROW_TAIL.search(text, max(0, before_at - 16), before_at + 1)
         and not (english and before in "<>" and _arrow_before(text, before_at))
-        and not (english and _bare_comparison(text, before, before_at, compared))
+        and not (english and _bare_comparison(text, before, before_at, compared, editions))
     ):
         return True
     # ... and, in English, a bare "<" or ">" after "Nx" counts only where its words do on a
@@ -1480,11 +1611,11 @@ def _in_algebra(
         and after in _OPERATORS + ("(\u2012" if english else "(")
         and not _arrow_of_logic(_LOGIC_ARROW.match(text, after_at), text)
         and not _PIECED_RIGHT_ARROW.match(text, after_at)
-        and not (english and _bare_comparison_after(text, after, after_at))
+        and not (english and _bare_comparison_after(text, after, after_at, editions))
     )
 
 
-def _bare_comparison_after(text: str, sign: str, at: int) -> bool:
+def _bare_comparison_after(text: str, sign: str, at: int, editions: bool = False) -> bool:
     """True if the `sign` at `at`, after "Nx", is a "<" or ">" the statistics step reads alone
     as "less than" or "greater than", and those words before what follows are prose on a
     second run (`_COMPARED_AFTER_EN`)."""
@@ -1492,12 +1623,12 @@ def _bare_comparison_after(text: str, sign: str, at: int) -> bool:
         return False
     # ... past a citation the citations step removes after the sign: "3x > (Smith, 2019) 2x"
     # is "3x > 2x" on a second run (#1233)
-    past = _past_citation(text, at + 1, "en")
+    past = _past_citation(text, at + 1, "en", editions)
     said_after = " less than " + text[past : past + 32].lstrip()
     return _compared_after_en().match(said_after) is None
 
 
-def _past_citation(text: str, at: int, language: str) -> int:
+def _past_citation(text: str, at: int, language: str, editions: bool = False) -> int:
     """Where the round or square citations that the citations step removes right at `at`
     end (white space before each included, one after another: "(Smith, 2019) (Jones,
     2020)"), or `at` if none starts there."""
@@ -1507,7 +1638,7 @@ def _past_citation(text: str, at: int, language: str) -> int:
         if text[bracket : bracket + 1] not in ("(", "["):
             return at
         if removals is None:
-            removals = unread_in(Unread.CITATION_GUESS, text, language)
+            removals = unread_in(Unread.CITATION_GUESS, text, language, editions=editions)
         found = next((end for start, end in removals if at <= start <= bracket < end), None)
         if found is None:
             return at
@@ -1530,7 +1661,9 @@ def _minus_said_before(text: str, start: int) -> bool:
     )
 
 
-def _bare_comparison(text: str, sign: str, at: int, compared: re.Pattern[str] | None) -> bool:
+def _bare_comparison(
+    text: str, sign: str, at: int, compared: re.Pattern[str] | None, editions: bool = False
+) -> bool:
     """True if the `sign` at `at` is a "<" or ">" the statistics step reads alone as "less
     than" or "greater than", and those words after what stands before it are prose on a second
     run (`_COMPARED_EN`): then the sign makes no variable of the "Nx" after it either."""
@@ -1543,7 +1676,7 @@ def _bare_comparison(text: str, sign: str, at: int, compared: re.Pattern[str] | 
     if before.endswith(")"):
         # a citation the citations step removes there is gone on a second run: "x (Smith,
         # 2019) > 3x" reads "x greater than 3 times" then, no bracket compared (#1032)
-        for start, end in unread_in(Unread.CITATION_GUESS, text, "en"):
+        for start, end in unread_in(Unread.CITATION_GUESS, text, "en", editions=editions):
             if start < len(before) <= end:
                 before = text[:start].rstrip(" ")
                 break

@@ -5564,13 +5564,13 @@ expected = [
 id = "de-citations-a-paged-pair-joined-on-by-oder-keeps-its-page"
 audit = 0
 issue = 625
-goal = "Eine Klammer mit Seite, mit 'und' an eine Klammer gebunden, an die 'oder' anschließt, liest als D-668-Paar mit ihrem Seitenwort (#625)."
+goal = "Eine Klammer mit Seite, mit 'und' an eine Klammer gebunden, an die 'oder' anschließt: ihre Seite wird nie als Quelle gehört (#625). Nebenbei wird der Lauf seit #2146 wie derselbe Lauf ohne Seite entschieden (Entscheid vom 8. Dez. 2026): eine Liste von dreien mit 'oder' geht ganz, wie 'Es gilt [12] und [4] oder [5] hier.' (vorher 'Es gilt Quelle 12, Seite 3, und Quelle 4 oder Quelle 5 hier.')."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es gilt [12, S. 3] und [4] oder [5] hier." },
 ]
 expected = [
-    "Es gilt Quelle 12, Seite 3, und Quelle 4 oder Quelle 5 hier.",
+    "Es gilt hier.",
 ]
 
 [[case]]
@@ -6909,7 +6909,7 @@ expected = [
 id = "de-citations-brackets-joined-by-und-or-side-by-side-are-one-run"
 audit = 0
 issue = 1392
-goal = "Quellenklammern, die 'und', '&', ',' oder ';' verbindet oder die nur ein Leerzeichen oder nichts trennt, sind ein Lauf, welcher Art auch immer, auch nur Autor-Jahr-Klammern; der ganze Lauf entscheidet zusammen: gehört eine Klammer zum Satz, wird der ganze Lauf gelesen, sonst geht er ganz als Einschub, und kein 'und' bleibt stehen (Entscheid vom 5. Dez. 2026, #1392; #1396 Punkt 4). Unverändert: einzelne Klammern und die Läufe, die schon gut lesen."
+goal = "Quellenklammern, die 'und', '&', ',' oder ';' verbindet oder die nur ein Leerzeichen oder nichts trennt, sind ein Lauf, welcher Art auch immer, auch nur Autor-Jahr-Klammern; der ganze Lauf entscheidet zusammen: gehört eine Klammer zum Satz, wird der ganze Lauf gelesen, sonst geht er ganz als Einschub, und kein 'und' bleibt stehen (Entscheid vom 5. Dez. 2026, #1392; #1396 Punkt 4). Unverändert: einzelne Klammern und die Läufe, die schon gut lesen. Ein Lauf, der nach einer Klammer und einem Leerzeichen gelesen wird, behält das Leerzeichen (#2131)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Siehe (Müller, 2019) und (Schmidt, 2020)." },
@@ -6926,7 +6926,7 @@ expected = [
     "Es gilt hier.",
     "Es gilt hier.",
     "Rauschen hier.",
-    "(Quelle 53 und Müller diskutieren es).",
+    "( Quelle 53 und Müller diskutieren es).",
     "Es liegt zwischen Müller und Lee.",
     "Siehe Müller, Quelle 12.",
     "Zwischen Quelle 12 und Müller liegt es.",
@@ -7769,7 +7769,7 @@ expected = [
     "Es gilt Quellen 1 beziehungsweise 3 hier.",
     "Wie in Quellen 1 beziehungsweise 3 gezeigt.",
     "Wie in Quellen 1, 2 beziehungsweise 3 gezeigt.",
-    "Wie in Quellen 1, 2 beziehungsweise 3 gezeigt.",
+    "Wie in Quellen 1 und 2 beziehungsweise 3 gezeigt.",
     "Wie in Quellen 1 und 2 beziehungsweise 3 gezeigt.",
     "Wie in Quellen 1 oder 2 beziehungsweise 3 gezeigt.",
     "Es gilt hier.",
@@ -8056,7 +8056,7 @@ expected = [
 id = "de-a-unit-with-a-caret-power-other-than-two-or-three-reads-hoch"
 audit = 0
 issue = 1364
-goal = "A unit with a caret power other than 2 or 3 reads '<unit> hoch N', as '10^5' reads '10 hoch 5' and English reads 'to the power of' ('2 m^5' is '2 Meter hoch 5', never 'Meter^5'); a negative one too ('m^-4', 'Meter hoch minus 4'), after 'pro' too, and after a unit of more than one letter ('km^4'); 'm^2' stays 'Quadratmeter', 'm^3' 'Kubikmeter' and 's^-1' 'pro Sekunde', on both runs (#1364)."
+goal = "A unit with a caret power other than 2 or 3 reads '<unit> hoch N', as '10^5' reads '10 hoch 5' and English reads 'to the power of' ('2 m^5' is '2 Meter hoch 5', never 'Meter^5'); a negative one too, which reads 'pro' first since #2176 ('m^-4', 'pro Meter hoch 4', as 'm^-1' is 'pro Meter'), after 'pro' too, and after a unit of more than one letter ('km^4'); 'm^2' stays 'Quadratmeter', 'm^3' 'Kubikmeter' and 's^-1' 'pro Sekunde', on both runs (#1364)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Die Fläche als 2 m^5 hier." },
@@ -8071,7 +8071,7 @@ expected = [
     "Die Fläche als 2 Meter hoch 5 hier.",
     "Es dauerte 2 Sekunden hoch 5 hier.",
     "Es sind 2 Meter hoch 5 und 2 Meter hoch 5 hier.",
-    "Es sind 2 Meter hoch minus 4 hier.",
+    "Es sind 2 pro Meter hoch 4 hier.",
     "Es kostet 3 Euro pro Meter hoch 5 hier.",
     "Es sind 2 Kilometer hoch 4 und 2 Meter Sekunden hoch 5 hier.",
     "Es sind 2 Quadratmeter, 2 Kubikmeter und 2 pro Sekunde hier.",
@@ -8195,6 +8195,422 @@ expected = [
     "Es steht. Dann mehr.",
     "Es steht. Und ist neu.",
     "Wir danken Müller hier.",
+]
+
+[[case]]
+id = "de-citations-after-beziehungsweise-and-dotless-bzw-read-as-after-bzw"
+audit = 0
+issue = 2147
+goal = "'beziehungsweise' und das 'bzw' ohne Punkt führen eine Zahlenquelle und verbinden eckige Klammern wie 'bzw.' (Entscheid vom 8. Dez. 2026, #2147): 'Es gilt beziehungsweise [1] hier.' liest 'Es gilt beziehungsweise Quelle 1 hier.' (vorher 'Es gilt beziehungsweise hier.'), 'Es gilt [1] beziehungsweise [2] hier.' liest 'Es gilt Quellen 1 beziehungsweise 2 hier.' (vorher 'Es gilt hier.'). Das 'bzw' ohne Punkt bleibt wie gedruckt, wie es der Abkürzungsschritt überall sonst lässt (D-57): 'Es gilt bzw [1] hier.' liest 'Es gilt bzw Quelle 1 hier.' (vorher 'Es gilt bzw hier.'); 'Siehe [1] bzw [2].' liest in beiden Läufen 'Siehe Quellen 1 bzw 2.' (vorher 'Siehe Quelle 1 bzw.', im zweiten Lauf 'Siehe Quelle 1 beziehungsweise', D-577). 'bzw.' und 'oder' lesen wie bisher."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt beziehungsweise [1] hier." },
+    { kind = "paragraph", text = "Die Daten beziehungsweise [1] zeigen es." },
+    { kind = "paragraph", text = "Es gilt [1] beziehungsweise [2] hier." },
+    { kind = "paragraph", text = "Siehe [1] beziehungsweise [2]." },
+    { kind = "paragraph", text = "Es gilt bzw [1] hier." },
+    { kind = "paragraph", text = "Es gilt [1] bzw [2] hier." },
+    { kind = "paragraph", text = "Siehe [1] bzw [2]." },
+    { kind = "paragraph", text = "Es gilt bzw hier." },
+    { kind = "paragraph", text = "Es gilt bzw. [1] hier." },
+    { kind = "paragraph", text = "Es gilt [1] oder [2] hier." },
+]
+expected = [
+    "Es gilt beziehungsweise Quelle 1 hier.",
+    "Die Daten beziehungsweise Quelle 1 zeigen es.",
+    "Es gilt Quellen 1 beziehungsweise 2 hier.",
+    "Siehe Quellen 1 beziehungsweise 2.",
+    "Es gilt bzw Quelle 1 hier.",
+    "Es gilt Quellen 1 bzw 2 hier.",
+    "Siehe Quellen 1 bzw 2.",
+    "Es gilt bzw hier.",
+    "Es gilt beziehungsweise Quelle 1 hier.",
+    "Es gilt Quellen 1 oder 2 hier.",
+]
+
+[[case]]
+id = "de-citations-aside-oder-run-with-a-page-reads-as-without-the-page"
+audit = 0
+issue = 2146
+goal = "Ein Lauf eckiger Klammern nebenbei, mit 'oder' oder 'bzw.' verbunden, wird wie derselbe Lauf ohne Seite entschieden (Entscheid vom 8. Dez. 2026, #2146): ein Paar wird ganz gelesen, wie das gebrauchte Paar liest ('Es gilt [1] oder [3, S. 4] hier.' liest 'Es gilt Quelle 1 oder Quelle 3, Seite 4 hier.', vorher 'Es gilt oder Quelle 3, Seite 4 hier.'), eine Liste von dreien oder mehr geht ganz ('Es gilt [1], [2] oder [3, S. 4] hier.' liest 'Es gilt hier.'). Keine Quelle fällt weg, kein Bindewort bleibt allein stehen. Die gebrauchten Formen (#1900), die einfachen Paare und Listen und die Formen mit 'und' lesen wie bisher."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt [1] oder [3, S. 4] hier." },
+    { kind = "paragraph", text = "Es gilt [1] bzw. [3, S. 4] hier." },
+    { kind = "paragraph", text = "Es gilt [1, S. 2] oder [3] hier." },
+    { kind = "paragraph", text = "Es gilt [1, S. 2] oder [3, S. 4] hier." },
+    { kind = "paragraph", text = "Es gilt [1, 2] oder [3, S. 4] hier." },
+    { kind = "paragraph", text = "Es gilt [1], [2] oder [3, S. 4] hier." },
+    { kind = "paragraph", text = "Es gilt [1, S. 2], [3] oder [4] hier." },
+    { kind = "paragraph", text = "Siehe [1], [2] oder [3, S. 4]." },
+    { kind = "paragraph", text = "Siehe [1] oder [3, S. 4]." },
+    { kind = "paragraph", text = "Es gilt [1] oder [3] hier." },
+    { kind = "paragraph", text = "Es gilt [1], [2] oder [3] hier." },
+    { kind = "paragraph", text = "Es gilt [1] und [3, S. 4] hier." },
+]
+expected = [
+    "Es gilt Quelle 1 oder Quelle 3, Seite 4 hier.",
+    "Es gilt Quelle 1 beziehungsweise Quelle 3, Seite 4 hier.",
+    "Es gilt Quelle 1, Seite 2 oder Quelle 3 hier.",
+    "Es gilt Quelle 1, Seite 2 oder Quelle 3, Seite 4 hier.",
+    "Es gilt Quellen 1 und 2 oder Quelle 3, Seite 4 hier.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Siehe Quellen 1 und 2 oder Quelle 3, Seite 4.",
+    "Siehe Quelle 1 oder Quelle 3, Seite 4.",
+    "Es gilt Quellen 1 oder 3 hier.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+]
+
+[[case]]
+id = "de-citations-a-bracket-that-keeps-text-leaves-no-join-word-of-an-aside-citation-bracket"
+audit = 0
+issue = 2141
+goal = "Ein Verbinder zwischen einer Klammer, die Text behält, und einer Quellenklammer als Einschub schließt den Einschub an sie an und geht mit ihm, wie dieselben Quellen in einer Klammer lesen (Entscheid vom 8. Dez. 2026, #2141, nach #2016). Eine Klammer mit Kurzform, deren Quelle vorn oder in der Mitte steht, führt einen Lauf der danach angeschlossenen Quellenklammern an, und Quellenklammern davor laufen in sie hinein, mit den Verbindern von #2016: 'Es gilt (Dyer et al., 2016; RNNGs) und (Lee, 2020) hier.' liest 'Es gilt (RNNGs) hier.' (vorher 'Es gilt (RNNGs) und hier.'). Eine Klammer, die ganz bleibt oder keine Quelle hält, behält kein Verbindungswort ('und', 'oder', '&', 'und/oder', 'sowie', 'bzw.') einer Quellenklammer als Einschub, auf keiner Seite: 'Es gilt (RNN) und (Lee, 2020) hier.' liest 'Es gilt (RNN) hier.' (vorher 'Es gilt (RNN) und hier.'); ein Komma oder Semikolon allein bleibt, da es des Satzes eigenes sein kann. Unverändert: zwei Klammern, die beide Text behalten."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt (Smith, 2019) und (RNNGs; Dyer et al., 2016) und (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (Smith, 2019) und (RNNGs; Dyer et al., 2016) hier." },
+    { kind = "paragraph", text = "Es gilt (Dyer et al., 2016; RNNGs) und (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (Dyer et al., 2016; RNNGs; LSTMs) und (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNNGs, siehe Dyer et al., 2016) und (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) und (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) oder (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) & (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) und/oder (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) sowie (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) bzw. (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (Lee, 2020) und (RNN) hier." },
+    { kind = "paragraph", text = "Siehe (RNN) und (Lee, 2020)." },
+    { kind = "paragraph", text = "Es liegt zwischen (RNN) und (Lee, 2020)." },
+    { kind = "paragraph", text = "Es gilt (RNN), (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) und (RNNGs; Dyer et al., 2016) hier." },
+]
+expected = [
+    "Es gilt (RNNGs) hier.",
+    "Es gilt (RNNGs) hier.",
+    "Es gilt (RNNGs) hier.",
+    "Es gilt (RNNGs; LSTMs) hier.",
+    "Es gilt (RNNGs, siehe Dyer et al., 2016) hier.",
+    "Es gilt (RNN) hier.",
+    "Es gilt (RNN) hier.",
+    "Es gilt (RNN) hier.",
+    "Es gilt (RNN) hier.",
+    "Es gilt (RNN) hier.",
+    "Es gilt (RNN) hier.",
+    "Es gilt (RNN) hier.",
+    "Siehe (RNN).",
+    "Es liegt zwischen (RNN) und Lee.",
+    "Es gilt (RNN), hier.",
+    "Es gilt (RNN) und (RNNGs) hier.",
+]
+
+[[case]]
+id = "de-statistics-a-minus-at-a-line-end-after-a-sign-is-glued-to-its-number"
+audit = 0
+issue = 2153
+goal = "Ein '-' am Zeilenende direkt nach '<', '>' oder '=', vor einer Ziffer am Anfang der nächsten Zeile, ist ein Minus an seiner Zahl, wie der Schritt für Trennstriche am Zeilenende es behält ('<-\\n3' ist dann '<-3'), so dass das Zeichen im ersten Lauf wie im zweiten als Wörter gelesen wird: 'x <-\\n3 y' liest 'x kleiner als -3 y' (Entscheid vom 8. Dez. 2026, #2153). Vor etwas anderem als einem Buchstaben oder einer Ziffer behält der Strich seinen Zeilenumbruch, und das Zeichen bleibt wie gedruckt ('x <-\\n.5 y' liest 'x <- .5 y')."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "x <-\n3 y" },
+    { kind = "paragraph", text = "x >-\n3 y" },
+    { kind = "paragraph", text = "x <-3 y" },
+    { kind = "paragraph", text = "x <-\n.5 y" },
+]
+expected = [
+    "x kleiner als -3 y",
+    "x größer als -3 y",
+    "x kleiner als -3 y",
+    "x <- .5 y",
+]
+
+[[case]]
+id = "de-citations-in-vorb-stands-in-for-a-year"
+audit = 0
+issue = 2150
+goal = "'in Vorb.' stands in for a year as 'in Vorbereitung' and 'im Druck' do, and makes a bracket worth reading as a citation as 'in prep.' does in English (ruling of 8 Dec 2026): an aside goes whole, with or without a comma before it, after a year and before a page, a narrative citation keeps its names, and slash-joined names glued before the bracket stay as printed with it, as before '(im Druck)' (#1236). 'Vorb.' counts only where a year could stand, before the bracket's end, ';' or ',': '(in Vorb. 3)' and '(in Vorbemerkung 3)' stay. The spelled-out 'in Vorbereitung' still makes no bracket a citation alone, so '(Novelle in Vorbereitung)' and '(Lindqvist in Vorbereitung)' stay as printed. Both runs read the same (D-577)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es ist erschienen (Lindqvist in Vorb.), und mehr." },
+    { kind = "paragraph", text = "Es ist erschienen (Lindqvist, in Vorb.), und mehr." },
+    { kind = "paragraph", text = "Wie Müller (in Vorb.) zeigt, geht es." },
+    { kind = "paragraph", text = "Das gilt (Müller 2019, in Vorb.) sicher." },
+    { kind = "paragraph", text = "Das gilt (Müller 2019; Weber in Vorb.) sicher." },
+    { kind = "paragraph", text = "Das gilt (Müller in Vorb., S. 3) sicher." },
+    { kind = "paragraph", text = "Wie Heydorn/Koneffke (in Vorb.) zeigen." },
+    { kind = "paragraph", text = "Das Gesetz (Novelle in Vorbereitung) folgt." },
+    { kind = "paragraph", text = "Es ist erschienen (Lindqvist in Vorbereitung), und mehr." },
+    { kind = "paragraph", text = "Das steht (in Vorb. 3) hier." },
+    { kind = "paragraph", text = "Das steht (in Vorbemerkung 3) hier." },
+]
+expected = [
+    "Es ist erschienen, und mehr.",
+    "Es ist erschienen, und mehr.",
+    "Wie Müller zeigt, geht es.",
+    "Das gilt sicher.",
+    "Das gilt sicher.",
+    "Das gilt sicher.",
+    "Wie Heydorn/Koneffke (in Vorb.) zeigen.",
+    "Das Gesetz (Novelle in Vorbereitung) folgt.",
+    "Es ist erschienen (Lindqvist in Vorbereitung), und mehr.",
+    "Das steht (in Vorb. 3) hier.",
+    "Das steht (in Vorbemerkung 3) hier.",
+]
+
+[[case]]
+id = "de-numbers-a-signed-caret-power-read-into-a-word-joins-no-number-on"
+audit = 0
+issue = 2134
+goal = "A caret power with a signed exponent, '^-N' or '^−N' (U+2212), whose unit the first run reads into a word ('m^-2' as 'pro Quadratmeter', 's^-1' as 'pro Sekunde') joins no number on after it, as 'm^2' does since #1970 (ruling of 8 Dec 2026, #2134): a second run sees 'pro Quadratmeter und 1600', so both runs read '16 hundert', as after 'm^{-2}' and 'm⁻²'. The same holds before a range, as for 'm^2' (#1082): '5 m^-2 bis 1998' reads the year after 'bis', and '5 m^-2–1998' keeps its dash as printed. A power whose reading ends in its number still joins the number on, which stays as printed: since #2176 that is 'm^-12', which the units step reads 'pro Meter hoch 12', where it stayed as printed before."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gab 5 m^-2 und 1600 und mehr." },
+    { kind = "paragraph", text = "Es gab 5 m^−2 und 1600 und mehr." },
+    { kind = "paragraph", text = "Es gab 5 s^-1 und 1600 und mehr." },
+    { kind = "paragraph", text = "Es gab 5 m^-12 und 1600 und mehr." },
+    { kind = "paragraph", text = "5 m^-2\u20131998" },
+    { kind = "paragraph", text = "5 m^-2 bis 1998" },
+]
+expected = [
+    "Es gab 5 pro Quadratmeter und 16 hundert und mehr.",
+    "Es gab 5 pro Quadratmeter und 16 hundert und mehr.",
+    "Es gab 5 pro Sekunde und 16 hundert und mehr.",
+    "Es gab 5 pro Meter hoch 12 und 1600 und mehr.",
+    "5 pro Quadratmeter\u20131998",
+    "5 pro Quadratmeter bis 19 hundert 98",
+]
+
+[[case]]
+id = "de-citations-und-oder-joins-a-run-of-citations-as-oder-does"
+audit = 0
+issue = 2139
+goal = "'und/oder' between two citation brackets, also with spaces around the slash ('und / oder'), joins a run as 'oder' does (#622, #2015), for author-year, mixed and square-bracket runs, so the whole run is decided at once and no 'und/oder' is left behind (ruling of 8 Dec 2026, #2139): an aside run goes whole, 'Es gilt (Smith, 2019) und/oder (Lee, 2020) hier.' reads 'Es gilt hier.' (read 'Es gilt und/oder hier.' before); a run the sentence needs reads whole, with 'und/oder' as printed: 'Siehe (Smith, 2019) und/oder (Lee, 2020).' reads 'Siehe Smith und/oder Lee.' (read 'Siehe Smith und/oder.' before), 'Siehe [1] und/oder [3].' reads 'Siehe Quellen 1 und/oder 3.'. After a word that needs two items ('beide') the pair is read, and a needed run of numbers with a page reads whole, each item as it reads alone. Unchanged: 'oder' runs and lists, a nest joined by 'und/oder', and 'und/oder' between words."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt (Smith, 2019) und/oder (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Siehe (Smith, 2019) und/oder (Lee, 2020)." },
+    { kind = "paragraph", text = "Siehe (Müller, 2019), (Weber, 2018) und/oder (Lee, 2020)." },
+    { kind = "paragraph", text = "Es gilt [1] und/oder (Müller, 2019) hier." },
+    { kind = "paragraph", text = "Es gilt [1] und/oder [3] hier." },
+    { kind = "paragraph", text = "Siehe [1] und/oder [3]." },
+    { kind = "paragraph", text = "Es gilt (Müller, 2019) und / oder (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Beide [1] und/oder [3] gelten." },
+    { kind = "paragraph", text = "Siehe [1, S. 3] und/oder [3]." },
+    { kind = "paragraph", text = "Es gilt [1, S. 3] und/oder [3] hier." },
+    { kind = "paragraph", text = "Es gilt ((Müller, 2019) und/oder (Lee, 2020)) hier." },
+    { kind = "paragraph", text = "Siehe [1] oder [3]." },
+    { kind = "paragraph", text = "Es gilt für Katzen und/oder Hunde (Müller, 2019) hier." },
+]
+expected = [
+    "Es gilt hier.",
+    "Siehe Smith und/oder Lee.",
+    "Siehe Müller, Weber und/oder Lee.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Siehe Quellen 1 und/oder 3.",
+    "Es gilt hier.",
+    "Beide Quellen 1 und/oder 3 gelten.",
+    "Siehe Quelle 1, Seite 3 und/oder Quelle 3.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Siehe Quellen 1 oder 3.",
+    "Es gilt für Katzen und/oder Hunde hier.",
+]
+
+[[case]]
+id = "de-citations-a-needed-author-year-citation-with-a-numeric-bracket-beside-it-reads-both"
+audit = 0
+issue = 2108
+language = "de"
+goal = "Ein Autor-Jahr-Zitat, das der Satz braucht (nach 'in'), mit einer Zahlenklammer daneben liest beides als einen Lauf (#1392): 'Das steht in (Müller, 2019)[12].' liest 'Das steht in Müller, Quelle 12.', direkt angefügt oder mit Leerzeichen, in beiden Läufen gleich (Entscheidung vom 8. Dez. 2026, #2108, statt 'Das steht in Müller.' der Entscheidung zu #1969)."
+blocks = [
+    { kind = "paragraph", text = "Das steht in (Müller, 2019)[12]." },
+    { kind = "paragraph", text = "Das steht in (Müller, 2019) [12]." },
+    { kind = "paragraph", text = "Das steht in (Müller, 2019)[12] hier." },
+]
+expected = [
+    "Das steht in Müller, Quelle 12.",
+    "Das steht in Müller, Quelle 12.",
+    "Das steht in Müller, Quelle 12 hier.",
+]
+
+[[case]]
+id = "de-units-a-negative-power-right-after-per-reads-as-printed"
+audit = 0
+issue = 2103
+language = "de"
+goal = "Eine Einheit mit negativer Potenz direkt nach einem gedruckten 'pro' oder 'je' liest ihr Einheitenwort und dann die Potenz wie gedruckt, mit den Wörtern des Zahlenschritts: '5 J pro s⁻¹' ist '5 Joule pro Sekunde hoch minus 1', nicht 'pro pro Sekunde', in beiden Läufen gleich (Entscheidung vom 8. Dez. 2026, #2103, D-57). Ohne gedrucktes 'pro' liest die Potenz weiter 'pro' ('5 J s⁻¹' ist '5 Joule pro Sekunde'), 'pro m²' bleibt 'pro Quadratmeter' (#230)."
+blocks = [
+    { kind = "paragraph", text = "5 J pro s⁻¹ hier" },
+    { kind = "paragraph", text = "5 J je m⁻² hier" },
+    { kind = "paragraph", text = "5 J s⁻¹ hier" },
+    { kind = "paragraph", text = "Es sind 2 kg pro m² hier." },
+]
+expected = [
+    "5 Joule pro Sekunde hoch minus 1 hier",
+    "5 Joule je Meter hoch minus 2 hier",
+    "5 Joule pro Sekunde hier",
+    "Es sind 2 Kilogramm pro Quadratmeter hier.",
+]
+
+[[case]]
+id = "de-a-lone-letter-used-as-a-symbol-after-a-list-word-is-no-roman-numeral"
+audit = 0
+issue = 2089
+language = "de"
+goal = "Ein einzelnes I, V oder X, das nach einem Listenwort oder Komma in einem römischen Lauf als Symbol steht (ein Rechen- oder Relationszeichen oder ein Zirkumflex danach: 'X = 3', 'X^2'), ist ein Buchstabe, keine Zahl, wie nach einem Gedankenstrich (#1231): der Lauf endet vor dem Listenwort oder Komma, das mit dem Buchstaben wie gedruckt bleibt (Entscheidung vom 8. Dez. 2026, #2089; vorher 'Phase 1 und 10 gleich 3'). 'Kapitel I. und II. folgen.' bleibt wie gedruckt ganz (#996), ebenso 'Kapitel I und X folgen' eine Liste."
+blocks = [
+    { kind = "paragraph", text = "Phase I und X = 3 gilt." },
+    { kind = "paragraph", text = "Phase I, X = 3 gilt." },
+    { kind = "paragraph", text = "Kapitel I. und II. folgen." },
+    { kind = "paragraph", text = "Kapitel I und X folgen." },
+]
+expected = [
+    "Phase 1 und X gleich 3 gilt.",
+    "Phase 1, X gleich 3 gilt.",
+    "Kapitel I. und II. folgen.",
+    "Kapitel 1 und 10 folgen.",
+]
+
+[[case]]
+id = "de-citations-a-bracket-that-holds-a-list-in-an-oder-run-keeps-the-oder-where-it-is-printed"
+audit = 0
+issue = 2086
+language = "de"
+goal = "In einer Reihe von Zahlenklammern, die 'oder' oder 'bzw.' verbindet, steht das Bindewort, wo es gedruckt ist, zwischen den Klammern, und eine Klammer mit einer Liste liest ihre Nummern mit 'und' vor der letzten, wie eine Reihe, die 'und' und 'oder' mischt (Entscheidung vom 8. Dez. 2026, #2086; #1255): 'Siehe [5] oder [1, 2].' liest 'Siehe Quellen 5 oder 1 und 2.' (vorher 'Quellen 5, 1 oder 2', das die falschen Quellen verband). Wie bisher: eine Reihe einzelner Klammern, eine mit 'und' allein."
+blocks = [
+    { kind = "paragraph", text = "Siehe [5] oder [1, 2]." },
+    { kind = "paragraph", text = "Siehe [5] bzw. [1, 2]." },
+    { kind = "paragraph", text = "Siehe [1], [2] oder [3]." },
+    { kind = "paragraph", text = "Siehe [1, 2] und [3, 4]." },
+]
+expected = [
+    "Siehe Quellen 5 oder 1 und 2.",
+    "Siehe Quellen 5 beziehungsweise 1 und 2.",
+    "Siehe Quellen 1, 2 oder 3.",
+    "Siehe Quellen 1, 2, 3 und 4.",
+]
+
+[[case]]
+id = "de-every-integer-caret-power-is-part-of-its-compound"
+audit = 0
+issue = 2176
+goal = "Die ganzzahlige Caret-Potenz einer Einheit gehört zu ihrem Kompositum, welche Zahl sie auch hat, und der Einheitenschritt liest das ganze Kompositum (Entscheidung vom 8. Dez. 2026, #2176, #2174): '2 m^4 s^-1' ist '2 Meter hoch 4 pro Sekunde', wo die Potenz das Kompositum beendete ('2 Meter^4 s hoch minus 1'); eine negative liest erst 'pro' ('2 m^-4' ist '2 pro Meter hoch 4', wie '2 m^-1' '2 pro Meter' ist). '2 m^2 s^-1' ist in beiden Läufen '2 Quadratmeter pro Sekunde' (im ersten Lauf las es '2 m^2 s hoch minus 1'). Eine Hochzahl, die der Zahlenschritt auf einem Einheitenbuchstaben gleich nach 'pro' liest, liest die Einheit wie im zweiten Lauf ('pro m⁵' ist 'pro Meter hoch 5'). Unverändert: '^2', '^3' und '^-1' bis '^-3' behalten ihre Wörter, und eine Hochzahl außer '²' und '³' in einem Kompositum bleibt wie gedruckt."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es sind 2 m^4 s^-1 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^4/s hier." },
+    { kind = "paragraph", text = "Es sind 2 m s^-4 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^-4 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^2 s^-1 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^3 s^-1 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^2 s^-2 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^2·s^-1 hier." },
+    { kind = "paragraph", text = "Es kostet 3 Euro pro m⁵ hier." },
+    { kind = "paragraph", text = "Es sind 2 m^2 kg^-1 hier." },
+    { kind = "paragraph", text = "Es sind 2 m² s^-1 hier." },
+    { kind = "paragraph", text = "Es sind 2 m^-1 und 2 m^4 hier." },
+    { kind = "paragraph", text = "Es sind 2 m⁴ s⁻¹ und 2 km⁴ hier." },
+]
+expected = [
+    "Es sind 2 Meter hoch 4 pro Sekunde hier.",
+    "Es sind 2 Meter hoch 4 pro Sekunde hier.",
+    "Es sind 2 Meter pro Sekunde hoch 4 hier.",
+    "Es sind 2 pro Meter hoch 4 hier.",
+    "Es sind 2 Quadratmeter pro Sekunde hier.",
+    "Es sind 2 Kubikmeter pro Sekunde hier.",
+    "Es sind 2 Quadratmeter pro Quadratsekunde hier.",
+    "Es sind 2 Quadratmeter pro Sekunde hier.",
+    "Es kostet 3 Euro pro Meter hoch 5 hier.",
+    "Es sind 2 Quadratmeter pro Kilogramm hier.",
+    "Es sind 2 Quadratmeter pro Sekunde hier.",
+    "Es sind 2 pro Meter und 2 Meter hoch 4 hier.",
+    "Es sind 2 m⁴ s⁻¹ und 2 km⁴ hier.",
+]
+
+[[case]]
+id = "de-statistics-a-comparison-sign-before-a-removed-citation-is-judged-past-it"
+audit = 0
+issue = 2183
+goal = "Eine Quellenangabe, die der Zitat-Schritt direkt nach einem Vergleichszeichen entfernt, ist kein Operand: Das Zeichen wird nach dem beurteilt, was nach ihr folgt, wie ein zweiter Lauf es liest. 'x ≤ (Müller, 2019) / Tabelle' liest sich in beiden Läufen 'x ≤ / Tabelle', wo es zuerst 'x kleiner oder gleich / Tabelle' und dann 'x kleiner oder gleich und Tabelle' las (D-577, #2183, Entscheidung vom 8. Dezember 2026)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "x ≤ (Müller, 2019) / Tabelle" },
+    { kind = "paragraph", text = "x ≤ (Müller, 2019) Tabelle" },
+]
+expected = [
+    "x ≤ / Tabelle",
+    "x kleiner oder gleich Tabelle",
+]
+
+[[case]]
+id = "de-citations-a-citation-read-after-a-spaced-bracket-keeps-the-space"
+audit = 0
+issue = 2131
+goal = "Eine Zahl-Quellenangabe, die nach einer öffnenden Klammer und einem Leerzeichen in Worten gelesen wird, behält dieses Leerzeichen; nur eine entfernte nimmt es mit. So sieht ein zweiter Lauf kein '(Quelle' an der Klammer, und 'Abb.' davor bleibt in beiden Läufen wie gedruckt. Ohne Leerzeichen wird die Abkürzung wie bisher ausgesprochen (D-577, D-57, Entscheidung vom 8. Dezember 2026)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Abb. ( [1] x =" },
+    { kind = "paragraph", text = "Gl. ( [1] [2] x =" },
+    { kind = "paragraph", text = "Kap. ( [1] x =" },
+    { kind = "paragraph", text = "Abb. ([1] x =" },
+    { kind = "paragraph", text = "Abb. ( [1]" },
+]
+expected = [
+    "Abb. ( Quelle 1 x =",
+    "Gl. ( Quellen 1 und 2 x =",
+    "Kap. ( Quelle 1 x =",
+    "Abbildung (Quelle 1 x =",
+    "Abb. (",
+]
+
+[[case]]
+id = "de-statistics-an-equals-sign-before-a-unit-sign-a-removed-link-took-the-number-of-is-read"
+audit = 0
+issue = 2092
+goal = "Ein Link, den der Link-Schritt entfernt, nimmt eine Zahl in der nächsten Zeile mit (D-170), doch der Einheiten-Schritt liest das Zeichen danach ('%', '‰', '€', '°C') als Wort. Ein '=' vor dem Link wird darum nach diesem Wort beurteilt und in beiden Läufen 'gleich' gelesen, wie ein zweiter Lauf es sieht; zuerst blieb es wie gedruckt und wurde erst im zweiten Lauf 'gleich' (D-577, #2092, Entscheidung vom 8. Dezember 2026). Ohne Zahl oder ohne Link bleibt das Zeichen wie bisher."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Die = https://example.org/daten.\n95 %-KI" },
+    { kind = "paragraph", text = "Die = https://example.org/daten.\n95 ‰ mehr" },
+    { kind = "paragraph", text = "Die = https://example.org/daten.\n95 € mehr" },
+    { kind = "paragraph", text = "Die = https://example.org/daten.\n95 m lang" },
+    { kind = "paragraph", text = "Die = %-KI" },
+    { kind = "paragraph", text = "Es gilt https://example.org/daten. = https://example.org/daten." },
+]
+expected = [
+    "Die gleich Prozent Konfidenzintervall",
+    "Die gleich Promille mehr",
+    "Die gleich Euro mehr",
+    "Die gleich Meter lang",
+    "Die = %-KI",
+    "Es gilt. =.",
+]
+
+[[case]]
+id = "de-citations-a-run-of-single-brackets-with-a-number-glued-after-its-last-goes-or-stays-whole"
+audit = 0
+issue = 2085
+language = "de"
+goal = "Eine Reihe von Quellenklammern, durch ',', 'und' oder 'oder' verbunden, an deren letzter Klammer eine Zahl hängt, geht oder bleibt wie gedruckt als Ganzes, wie eine Reihe mit Bindestrich-Bereich (#1280) und wie '[2]2' allein: 'Es gilt [1], [5]2 hier.' bleibt wie gedruckt (vorher 'Es gilt, [5]2 hier.', die erste Klammer als Einschub entfernt und ihr Komma übrig), und 'Zwischen [1] und [3]2 liegt es.' verliert kein Objekt (Entscheid vom 8. Dez. 2026, #2085). Liest der Einheitenschritt die Zahl als Wort, geht die ganze Reihe, wie '[1]–[3]1 K' (#1280, #1032), auch eine mit Seite und 'oder' (vorher 'Es misst oder ein Kelvin hier.'); nach einem Quellenwort liest sie sich wie ihre Form mit Leerzeichen, mit ihren eigenen Bindewörtern (#1283)."
+blocks = [
+    { kind = "paragraph", text = "Es gilt [1], [5]2 hier." },
+    { kind = "paragraph", text = "Es gilt [1] und [5]2 hier." },
+    { kind = "paragraph", text = "Es gilt [1] oder [5]2 hier." },
+    { kind = "paragraph", text = "Zwischen [1] und [3]2 liegt es." },
+    { kind = "paragraph", text = "Es misst [1], [5]1 K hier." },
+    { kind = "paragraph", text = "Es misst [1, S. 3] oder [5]1 K hier." },
+    { kind = "paragraph", text = "Siehe Ref. [1, S. 3] oder [5]2 hier." },
+]
+expected = [
+    "Es gilt [1], [5]2 hier.",
+    "Es gilt [1] und [5]2 hier.",
+    "Es gilt [1] oder [5]2 hier.",
+    "Zwischen [1] und [3]2 liegt es.",
+    "Es misst ein Kelvin hier.",
+    "Es misst ein Kelvin hier.",
+    "Siehe Quelle 1, Seite 3 oder Quelle 5 2 hier.",
 ]
 
 [[case]]

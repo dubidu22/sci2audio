@@ -131,8 +131,13 @@ READ_THROUGH_TODAY = {
         "rules": [f"links ({ANYWAY})", CLEAN_UP],
     },
     "links": {"reads": MARKS},
-    # its rules find a hyphen at a line end past an accent the Unicode step drops (#1948)
-    "line-end-hyphens": {"reads": [], "set signs": [CLEAN_UP], "rules": ["dropped accents"]},
+    # its rules find a hyphen at a line end past the accents and the clean-up characters the
+    # Unicode step removes (#1948, #2128)
+    "line-end-hyphens": {
+        "reads": [],
+        "set signs": [CLEAN_UP],
+        "rules": ["dropped accents", "clean-up characters"],
+    },
     "unicode-clean-up": {
         "reads": [],
         "rules": [
@@ -310,6 +315,30 @@ def test_the_citation_guess_answers_through_the_module_without_asking_the_units_
     assert unread_in(Unread.CITATION_GUESS, text, "de") == tuple(german)
 
 
+def test_the_citation_guess_is_kept_by_the_edition_signal_too(clean_caches: None) -> None:
+    """One text asked with and without the document's edition signal gets two answers: the
+    page pair goes only where the document cites two editions (D-812, #2094)."""
+    text = "1998 (153/150)."
+    assert unread_in(Unread.CITATION_GUESS, text, "de") == ()
+    assert unread_in(Unread.CITATION_GUESS, text, "de", editions=True) == ((4, 14),)
+    assert unread_in(Unread.CITATION_GUESS, text, "de") == ()
+    # a text's own edition pair is the signal without the document's (#1414)
+    own = "1998 (1988/2019, 153/150)."
+    assert unread_in(Unread.CITATION_GUESS, own, "de") == ((4, 25),)
+
+
+def test_a_view_asks_the_citation_guess_with_the_document_s_edition_signal() -> None:
+    """A step's view cuts what the citations step removes, which knows the signal in another
+    block (#2094)."""
+    blocks = ["Ruthard (1988/2019) beschreibt es.", "1998 (153/150) hier."]
+    document = make_document([(BlockKind.PARAGRAPH, text) for text in blocks], "de")
+    view = second_run("acronyms", document, StepContext("de")).block(1)
+    assert view.unread(Unread.CITATION_GUESS) == ((4, 14),)
+    alone = make_document([(BlockKind.PARAGRAPH, blocks[1])], "de")
+    view = second_run("acronyms", alone, StepContext("de")).block(0)
+    assert view.unread(Unread.CITATION_GUESS) == ()
+
+
 @pytest.fixture
 def clean_caches() -> Iterator[None]:
     caches = (readings._read, readings._links, readings._guess)
@@ -348,7 +377,7 @@ def test_a_loop_between_readings_and_unread_spans_is_refused_naming_them(
 def test_the_guess_asking_the_units_step_would_be_refused(
     monkeypatch: pytest.MonkeyPatch, clean_caches: None
 ) -> None:
-    def guess(text: str, language: str) -> tuple[tuple[int, int], ...]:
+    def guess(text: str, language: str, editions: bool) -> tuple[tuple[int, int], ...]:
         readings_of("units", text, language)
         return ()
 
@@ -1032,8 +1061,9 @@ FOUND_BY = frozenset(
 )
 GUARDED = PRODUCERS | FOUND_BY
 # the fields of the module's producers that find no unread span: which blocks are prose,
-# and what the module judges the clean-up characters by itself
-NOT_PRODUCERS = frozenset({"prose", "invisible", "soft_hyphen", "accents", "is_stray"})
+# what the module judges the clean-up characters by itself, and whether a document cites
+# two editions, which the citation guess is told (#2094)
+NOT_PRODUCERS = frozenset({"prose", "invisible", "soft_hyphen", "accents", "is_stray", "signal"})
 
 # (step module, producer of another step module) it may import, with the reason
 EXCEPTIONS = {

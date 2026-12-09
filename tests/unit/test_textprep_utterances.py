@@ -1246,6 +1246,34 @@ def test_a_bracketed_label_ends_its_sentence_as_the_bare_label(
 @pytest.mark.parametrize(
     ("text", "sentences"),
     [
+        # #2161: English as German (#1313): a label letter with a bracket or quote glued
+        # before its label word is no initial (D-719), and ends its sentence as the bare one
+        ("See Appendix C. Smith wrote it.", ["See Appendix C.", "Smith wrote it."]),
+        ("See (Appendix C. Smith wrote it).", ["See (Appendix C.", "Smith wrote it)."]),
+        ("See [Appendix C. Smith wrote it].", ["See [Appendix C.", "Smith wrote it]."]),
+        (
+            "See “Appendix C. Smith wrote it”.",
+            ["See “Appendix C.", "Smith wrote it”."],
+        ),
+        ("See (Table A. Smith wrote it).", ["See (Table A.", "Smith wrote it)."]),
+        # ... before a sentence opener it was cut already (D-744)
+        ("See (Appendix C. It lists all).", ["See (Appendix C.", "It lists all)."]),
+        # ... an initial after a word that is no label still holds the sentence together
+        ("We thank (J. Smith today).", ["We thank (J. Smith today)."]),
+    ],
+)
+def test_a_bracketed_english_label_ends_its_sentence_as_the_bare_label(
+    text: str, sentences: list[str]
+) -> None:
+    first, second = _rebuilt_cuts(text, "en")
+    assert first == sentences
+    # the same on a second run over the script (D-577)
+    assert second == sentences
+
+
+@pytest.mark.parametrize(
+    ("text", "sentences"),
+    [
         ("Es gibt Tabelle 3. Mai war gut.", ["Es gibt Tabelle 3.", "Mai war gut."]),
         ("Es gibt (Tabelle 3. Mai war gut).", ["Es gibt (Tabelle 3.", "Mai war gut)."]),
         (

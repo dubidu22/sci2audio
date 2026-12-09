@@ -29,6 +29,7 @@ from sci2audio.core import Document, Edit, EditKind, Span
 from sci2audio.textprep.notation import SLANTED_LETTERLIKE, upright
 from sci2audio.textprep.readings import (
     Unread,
+    edition_signal,
     ending_at,
     holding,
     readings_of,
@@ -211,8 +212,11 @@ class UnicodeStep(TextStep):
 
     def find(self, document: Document, context: StepContext) -> list[Edit]:
         edits = []
+        # an accent before a page pair the citations step removes is judged past it, as
+        # before any citation that goes, where the document cites two editions (D-812, #2094)
+        editions = edition_signal(document)
         for index, block in enumerate(document.blocks):
-            for run in _runs(block.text, context.language):
+            for run in _runs(block.text, context.language, editions):
                 original = block.text[run.start : run.end]
                 kind = EditKind.REPLACE if run.replacement else EditKind.REMOVE
                 edits.append(
@@ -227,7 +231,7 @@ class UnicodeStep(TextStep):
         return edits
 
 
-def _runs(text: str, language: str) -> list[_Run]:
+def _runs(text: str, language: str, editions: bool = False) -> list[_Run]:
     """The runs to change in a block's text, in order and without overlap."""
     runs: list[_Run] = []
     position = 0
@@ -235,7 +239,7 @@ def _runs(text: str, language: str) -> list[_Run]:
         start = match.start()
         if start < position:  # taken by the previous unit (an accent and its letter)
             continue
-        unit = _unit(text, start, language)
+        unit = _unit(text, start, language, editions)
         if unit is None:
             continue
         position = unit.end
@@ -257,8 +261,9 @@ def _runs(text: str, language: str) -> list[_Run]:
     return runs
 
 
-def _unit(text: str, i: int, language: str | None) -> _Run | None:
-    """What to do with the character at `i` (and the one after it, for an accent)."""
+def _unit(text: str, i: int, language: str | None, editions: bool = False) -> _Run | None:
+    """What to do with the character at `i` (and the one after it, for an accent);
+    `editions` is the document's edition signal, where the step knows the document."""
     char = text[i]
     if char == SOFT_HYPHEN:
         # before a line break it marks where the word was split: join it
@@ -267,7 +272,7 @@ def _unit(text: str, i: int, language: str | None) -> _Run | None:
     if char in INVISIBLE:
         return _Run("invisible", i, i + 1, "")
     if char in ACCENTS:
-        return _accent(text, i, language)
+        return _accent(text, i, language, editions)
     folded = unicodedata.normalize("NFKC", char)
     if "\ufb00" <= char <= "\ufb06":
         return _Run("ligature", i, i + 1, folded)
@@ -379,7 +384,7 @@ def _slanted_variables(text: str, language: str) -> frozenset[int]:
     return frozenset(at for at in near if read_plain([at]))
 
 
-def _accent(text: str, i: int, language: str | None) -> _Run | None:
+def _accent(text: str, i: int, language: str | None, editions: bool = False) -> _Run | None:
     """An accent before its letter becomes the accented letter; a stray one is dropped.
 
     Invisible characters and soft hyphens between the accent and its neighbours are looked
@@ -389,8 +394,8 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     j = _skip_forward(text, i + 1)
     k = _skip_back(text, i - 1)
     if k >= 0 and text[k] in ACCENTS:
-        return _after_accents(text, i, k, language)
-    past = _past_removals(text, j, language) if language is not None else j
+        return _after_accents(text, i, k, language, editions)
+    past = _past_removals(text, j, language, editions) if language is not None else j
     if past != j and text[past : past + 1].isalnum():
         # links and citations glued after it go, and a second run finds the accent before
         # what follows them: joined to a letter there, which this run cannot do across
@@ -399,7 +404,7 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     if language is not None and text[j : j + 1].strip() and char == _ACUTE:
         # a link glued after it goes, after which a second run finds what follows the link
         j = _past_link(text, j, language)
-    if language is not None and (past := _past_citations(text, j, language)) != j:
+    if language is not None and (past := _past_citations(text, j, language, editions)) != j:
         # a citation glued after it goes, and a second run finds the accent before what
         # follows: joined to a letter there, which this run cannot do across the citation,
         # so it is not read (#1329)
@@ -409,9 +414,9 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     after = text[j : j + 1]
     before = text[k : k + 1] if k >= 0 else ""
     if after in ACCENTS:
-        return _before_an_accent(text, i, j, language)
+        return _before_an_accent(text, i, j, language, editions)
     # the letter as it will be read: a ligature or math letter after the accent is folded too
-    folded = _unit(text, j, language) if after and after not in ACCENTS else None
+    folded = _unit(text, j, language, editions) if after and after not in ACCENTS else None
     letters = folded.replacement if folded and folded.kind in ("ligature", "math") else after
     letter, rest = _DOTLESS.get(letters[:1], letters[:1]), letters[1:]
     if letter.isascii() and letter.isalpha():
@@ -445,27 +450,31 @@ def _accent(text: str, i: int, language: str | None) -> _Run | None:
     return None
 
 
-def _after_accents(text: str, i: int, k: int, language: str | None) -> _Run | None:
+def _after_accents(
+    text: str, i: int, k: int, language: str | None, editions: bool = False
+) -> _Run | None:
     """The accent at `i`, right after the accent at `k`, judged without the accents right
     before it, as a second run finds it: they are not read, or stand with it on its letter,
     so another step may read what is before them otherwise ("10 kHz˘ˆ" is "10 kHzˆ", a hat
     on a symbol then; #1350)."""
     while k >= 0 and text[k] in ACCENTS:
         k = _skip_back(text, k - 1)
-    run = _accent(text[: k + 1] + text[i:], k + 1, language)
+    run = _accent(text[: k + 1] + text[i:], k + 1, language, editions)
     if run is None:
         return None
     shift = i - (k + 1)
     return _Run(run.kind, run.start + shift, run.end + shift, run.replacement)
 
 
-def _before_an_accent(text: str, i: int, j: int, language: str | None) -> _Run:
+def _before_an_accent(
+    text: str, i: int, j: int, language: str | None, editions: bool = False
+) -> _Run:
     """The accent at `i`, right before the accent at `j`: both stand on the letter the one at
     `j` joins when the three make one character ("¨´u" reads "ǘ"); else the one at `i` is not
     read. Kept, a second run would find it beside what the one at `j` leaves ("´¸cf." as
     "´compare", then "ćompare"; #1350). Across a removed citation or link it joins nothing,
     as a lone accent does there (#1329)."""
-    inner = _accent(text, j, language)
+    inner = _accent(text, j, language, editions)
     if inner is not None and inner.kind == "accent" and j == _skip_forward(text, i + 1):
         letter = unicodedata.normalize("NFD", inner.replacement[:1])[:1]
         composed = _stacked(text[i], text[j], letter)
@@ -545,11 +554,11 @@ def _past_link(text: str, j: int, language: str) -> int:
     return j
 
 
-def _past_removals(text: str, j: int, language: str) -> int:
+def _past_removals(text: str, j: int, language: str, editions: bool = False) -> int:
     """`j`, or the end of the links and citations removed one after another from there
     ("(siehe https://…)(Smith, 2019)"), as `_past_link` and `_past_citations` find each."""
     while True:
-        past = _past_citations(text, j, language)
+        past = _past_citations(text, j, language, editions)
         if text[past : past + 1].strip():
             past = _past_link(text, past, language)
         if past == j:
@@ -557,12 +566,12 @@ def _past_removals(text: str, j: int, language: str) -> int:
         j = past
 
 
-def _past_citations(text: str, j: int, language: str) -> int:
+def _past_citations(text: str, j: int, language: str, editions: bool = False) -> int:
     """`j`, or the end of the citations the citations step removes whole one after another
     from there ("(Smith, 2019)[2]"), the white space each takes before it included, past
     the accents this step drops right after them. Not the end of a removal inside a
     citation the accent is part of ("Marasovic\u00b4, 2019)")."""
-    removals = unread_in(Unread.CITATION_GUESS, text, language)
+    removals = unread_in(Unread.CITATION_GUESS, text, language, editions=editions)
     start = j
     while True:
         end = next(

@@ -62,3 +62,15 @@ hyphens = [
 issue = 1948
 printed = "Wort-\u00a8\nteil"
 spoken = "Wortteil"
+
+# an invisible character the Unicode step removes between the hyphen and the line break hides
+# no hyphen (#2128)
+[[case]]
+issue = 2128
+printed = "Wort-​\nteil"
+spoken = "Wortteil"
+
+[[case]]
+issue = 2128
+printed = "Abb.-​\n≠ 3"
+spoken = "Abb.-ungleich 3"

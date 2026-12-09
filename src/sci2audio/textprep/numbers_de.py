@@ -27,7 +27,7 @@ reason quotes the printed text (in English, as every reason in the report).
 - N-de-7: fractions "1/2" "ein halb", "2/3" "2 Drittel", "17/20" "17 von 20".
 - N-de-8: ratios "3:1" "3 zu 1"; times "13:30 Uhr" "13 Uhr 30".
 - N-de-9: powers "10⁶" "10 hoch 6", "x²" "x Quadrat"; a caret power the units step leaves
-  after a unit, "2 m^5" "2 Meter hoch 5" (#1364).
+  after a unit, "2 m^(5)" "2 Meter hoch 5" (#1364).
 - N-de-10: Roman numerals after a keyword ("Kapitel IV" is "Kapitel 4").
 
 The statistics step reads the comparison signs (statistics_de.py); units, %, ×, ≈ and µ are
@@ -916,9 +916,13 @@ def _in_round_bracket(text: str, start: int) -> bool:
 
 
 def _thousands(
-    text: str, worded: Container[int] = (), after: _AfterNumber | None = None
+    text: str,
+    worded: Container[int] = (),
+    after: _AfterNumber | None = None,
+    removed: Removed | None = None,
 ) -> list[Candidate]:
     found = []
+    removed = removed or Removed(text, "de")
     for match in _THOUSANDS.finditer(text):
         if _x_left_alone(text, match.end()) or _unit_left_alone(text, match.end()):
             continue  # "1.234abc"; "1.234Å" is read, as the units step reads the unit
@@ -931,7 +935,7 @@ def _thousands(
         value = int(number.replace(".", ""))
         # a year word before it, not a year joined by a dash: "im 1234–1.234" reads "12 hundert
         # 34 bis 1234", where a second run sees no year before "1234" either
-        if 1100 <= value <= 1999 and _is_year(text, *match.span(), [], worded):
+        if 1100 <= value <= 1999 and _is_year(text, *match.span(), [], worded, removed):
             # "von 1.500 auf", "um 1.200": read as "15 hundert", which a second run leaves
             # alone; read "1500", a second run would see a year there (D-479)
             words = year_words(value)
@@ -946,8 +950,7 @@ def _thousands(
         # an identifier on a second run (#285). So does a count a second run would read as a
         # year: "gab 1.500 weitere" is "gab 1 500 weitere", not "15 hundert" (#1688)
         spaced = _in_round_bracket(text, match.start()) or (
-            1100 <= value <= 1999
-            and _bare_year(text, *match.span(), Removed(text, "de"), after, worded)
+            1100 <= value <= 1999 and _bare_year(text, *match.span(), removed, after, worded)
         )
         words = number.replace(".", " " if spaced else "")
         found.append(Candidate(*match.span(), words, f'"{number}" read as the number "{words}"'))
@@ -971,15 +974,17 @@ def _years(
     forced: Mapping[tuple[int, int], bool] | None = None,
     spots: dict[tuple[int, int], bool] | None = None,
     after: _AfterNumber | None = None,
+    removed: Removed | None = None,
 ) -> list[Candidate]:
     """The years read in hundreds. A number that may as well be a count (`_year_or_count`)
     is put in `spots`, where one is given, with whether the rule leaves it a count;
     `forced` says for such a number whether it is a count, whatever the rule says. `after`
-    reads what a second run sees after a number (`_bare_year`)."""
+    reads what a second run sees after a number (`_bare_year`), past what `removed` finds
+    removed after it."""
     asked = forced is not None or spots is not None
     found = []
     spans: list[tuple[int, int]] = []
-    removed = Removed(text, "de")
+    removed = removed or Removed(text, "de")
     for match in _DECADE.finditer(text):
         start, end = match.span("year")
         words = year_words(int(match["year"]))
@@ -1075,14 +1080,15 @@ def _symbol_left(text: str, match: re.Match[str], after: _AfterNumber | None) ->
     return not (after or _AfterNumber(text)).word_ends_at(match.start() - 1)
 
 
-_CARET_EXPONENT = re.compile(r"\^\d{1,2}\Z")
+_CARET_EXPONENT = re.compile(r"\^[\u2212-]?\d{1,2}\Z")
 
 
 def _power_read_as_word(text: str, end: int, worded: Container[int]) -> bool:
     """True if a caret power ends at `end` whose exponent the first run reads into a word
-    (`worded`): "x^2" as "x Quadrat", "5 m^2" as "5 Quadratmeter". A second run sees no
-    number there, so none for a range to start from (#1082)."""
-    return _CARET_EXPONENT.search(text, max(0, end - 3), end) is not None and end in worded
+    (`worded`): "x^2" as "x Quadrat", "5 m^2" as "5 Quadratmeter", "5 m^-2" as "5 pro
+    Quadratmeter". A second run sees no number there, so none for a range to start from
+    (#1082)."""
+    return _CARET_EXPONENT.search(text, max(0, end - 4), end) is not None and end in worded
 
 
 def _year_after_bis(text: str, end: int) -> bool:
@@ -1545,9 +1551,15 @@ class _AfterNumber:
 
     def unit_ends_at(self, end: int) -> bool:
         """True if what the units step reads as words ends at `end` ("%" after a number is
-        "Prozent", "m^2" "Quadratmeter"): a second run sees a word there (#1082)."""
+        "Prozent", "m^2" "Quadratmeter"): a second run sees a word there (#1082). Not words
+        ending in the power's number ("m^4" is "Meter hoch 4", #2176): a second run sees that
+        number, which joins a number on as a printed exponent does."""
         if self._unit_ends is None:
-            self._unit_ends = frozenset(r.end for r in readings_of("units", self.printed, "de"))
+            self._unit_ends = frozenset(
+                r.end
+                for r in readings_of("units", self.printed, "de")
+                if not r.words[-1:].isdigit()
+            )
         return end in self._unit_ends
 
     def one_read_as_word(self, at: int) -> bool:
@@ -2004,9 +2016,10 @@ _JOINED_BEFORE = re.compile(
 _DASH_DIGIT = re.compile(r"\s*[\u2013\u2014\u2012]\s*[\u2212-]?[.,]?\d")
 
 
-# a caret power the units step leaves after a unit it reads: only "^2", "^3" and "^-1" to
-# "^-3" are in its words ("Quadratmeter", "pro Sekunde"), so "2 m^5" is "2 Meter" and "^5",
-# read "hoch 5" as "10^5" is and English reads "to the power of" (#1364)
+# a caret power the units step leaves after a unit it reads: it reads a whole power "^N" or
+# "^{N}" with its unit (#2176), but not one in parentheses, with a plus sign or a leading
+# zero, so "2 m^(5)" is "2 Meter" and "^(5)", read "hoch 5" as "10^5" is and English reads
+# "to the power of" (#1364)
 _UNIT_POWER = re.compile(
     r"\^(?:\{(?P<braced>[+\u2212-]?\d+)\}|\((?P<paren>[+\u2212-]?\d+)\)|(?P<bare>[+\u2212-]?\d+))"
     r"(?![\w⁺⁻^]|[.,]\w)"
@@ -2052,6 +2065,11 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         if match["unit"] is not None and not unit_glued(plain, match.end(), "de"):
             continue  # "10^2m": the letter may go on the power, so it is left as printed
         letter = match["base"].isalpha()
+        unit = holding(readings_of("units", text, "de"), match.start("base")) if letter else None
+        if unit is not None and unit.end >= match.end("exp"):
+            # "2 m^2 s^-1": the units step reads the power with its unit, in its compound
+            # ("Quadratmeter pro Sekunde"), which "hoch minus 1" here would cut (#2176)
+            continue
         before = text_before(plain, match.start("base"))
         # the minutes of a clock time are no number before it, as for a raised power: "um
         # 24:00 R^2" reads "24 Uhr R^2" on a first run, whose "R^2" a second run reads (#970)
@@ -2087,6 +2105,7 @@ def _powers(text: str, plain: str) -> list[Candidate]:
     # as in English (numbers.py): a power joined to a number after it, or a number base joined
     # to a number before it, is left as printed
     read_as_ein: set[int] | None = None
+    ratio_colons: set[int] | None = None
     kept = []
     for c, base in found:
         joined = _LABEL_JOINED_AFTER.match(text, c.end)
@@ -2098,6 +2117,13 @@ def _powers(text: str, plain: str) -> list[Candidate]:
             if read_as_ein is None:
                 read_as_ein = _read_as_ein(text)
             if joined.end() - 1 in read_as_ein:
+                joined = None
+        if joined and text[c.end : c.end + 1] == ":":
+            # "°C^+5:3" is "°C^+5 zu 3" after a first run that read the ratio, and a second
+            # run reads the power before its "zu": so is the first (#2178)
+            if ratio_colons is None:
+                ratio_colons = {r.start for r in _ratios(text)}
+            if c.end in ratio_colons:
                 joined = None
         kept.append((c, base, joined))
     return [
@@ -2201,18 +2227,22 @@ _DASHES = "-\u2010\u2011\u2012\u2013\u2014\u2015\u2212"
 # sides (the British and German parenthetical dash), unspaced it is the range dash of both
 # languages ("Chapters I–X + Appendix A", "Typ I–V-Kollagen", "Kapitel II–X-Achse" are ranges)
 _PARENTHETICAL = "\u2014\u2015"
-# a lone letter after a parenthetical dash that is a word, not a range's last numeral: glued
-# into a word or a symbol by a hyphen and a letter ("X-Achse", "X-rays") or a caret ("X^2"),
-# before a maths or relation sign ("X = 3", "V ∈ W"), or with a possessive ("V's role"; any
-# other apostrophe or closing quote ends a quoted range, "see 'Chapters I — V'")
-_LETTER_USED = re.compile(
-    r"-[^\W\d_]|\^|['\u2019]s\b"
-    r"|\s*[=\u2248\u2260\u2264\u2265<>+\u2212\u00b1\u00d7\u2208\u2209\u2192\u21a6\u221d]"
+# a lone letter used as a symbol: a caret ("X^2") or a maths or relation sign ("X = 3", "V ∈ W")
+_LETTER_AS_SYMBOL = (
+    r"\^|\s*[=\u2248\u2260\u2264\u2265<>+\u2212\u00b1\u00d7\u2208\u2209\u2192\u21a6\u221d]"
 )
-# a lone letter glued into a word after a list word or a comma ("Phase I and X-rays", "Phase
-# I und X-Strahlen"): no list word joins a range, so a hyphenated word there is never a
-# numeral's compound as "Typ I–V-Kollagen" is (#1300)
-_GLUED_INTO_A_WORD = re.compile(r"-[^\W\d_]")
+# a lone letter after a parenthetical dash that is a word, not a range's last numeral: glued
+# into a word by a hyphen and a letter ("X-Achse", "X-rays"), used as a symbol, or with a
+# possessive ("V's role"; any other apostrophe or closing quote ends a quoted range, "see
+# 'Chapters I — V'")
+_LETTER_USED = re.compile(r"-[^\W\d_]|['\u2019]s\b|" + _LETTER_AS_SYMBOL)
+# a lone letter after a list word or a comma that is a word, not a list's last numeral: glued
+# into a word by a hyphen and a letter ("Phase I and X-rays", "Phase I und X-Strahlen": no
+# list word joins a range, so a hyphenated word there is never a numeral's compound as "Typ
+# I–V-Kollagen" is, #1300), or used as a symbol ("Phase I and X = 3", "Phase I, X^2", #2089);
+# a possessive or a copula tells nothing there ("Chapters I and V's themes", "Phases I and V
+# are" are lists)
+_LETTER_AFTER_A_LIST_WORD = re.compile(r"-[^\W\d_]|" + _LETTER_AS_SYMBOL)
 # a lone letter after a parenthetical dash as the subject of a copula or of a verb that
 # defines a letter ("X ist hier klein", "V steht für", "X marks it", "V denotes"); a range
 # may be followed by any other verb ("Kapitel I — V behandeln", "Chapter I — V covers the
@@ -2233,7 +2263,8 @@ def dash_run_read(parts: Sequence[re.Match[str]], text: str, end: int, language:
     them, as `ROMAN_PART` finds them; `end` is where the run ends in `text`) are read: all
     of them for a range or a list, two fewer where the run's last numeral is a lone I, V or X
     after a dash and a word there, one fewer where it is a lone I, V or X after a list word or
-    a comma and glued into a word by a hyphen ("Phase I and X-rays", #1300), none where a
+    a comma and glued into a word by a hyphen ("Phase I and X-rays", #1300) or used as a symbol
+    ("Phase I and X = 3", #2089), none where a
     dash joins a pair that falls or stays level, which is no range and stays as printed
     whole ("Kapitel III — II"; "3 — 2" would be a digit range on a second run) (#1231).
 
@@ -2256,9 +2287,9 @@ def dash_run_read(parts: Sequence[re.Match[str]], text: str, end: int, language:
         len(parts) >= 2
         and parts[-2]["numeral"]
         and last["numeral"] in ("I", "V", "X")
-        and _GLUED_INTO_A_WORD.match(text, end)
+        and _LETTER_AFTER_A_LIST_WORD.match(text, end)
     ):
-        read -= 1  # "Phase I and X-rays": the run ends before the list word (#1300)
+        read -= 1  # "Phase I and X-rays", "Phase I and X = 3": the run ends before "and"
     if sep and sep.strip() in _DASHES and last["numeral"] in ("I", "V", "X"):
         falls = roman_value(last["numeral"]) <= roman_value(parts[-3]["numeral"])
         parenthetical = sep.strip() in _PARENTHETICAL or (sep[0].isspace() and sep[-1].isspace())
@@ -2343,11 +2374,13 @@ def find_numbers_de(
     *,
     forced: Mapping[tuple[int, int], bool] | None = None,
     spots: dict[tuple[int, int], bool] | None = None,
+    editions: bool = False,
 ) -> list[Candidate]:
     """The German number edits for one block's text, without overlap, in text order.
 
     `forced` and `spots` are the step's own, for its doubts (`_years`); the readings other
-    steps ask for pass neither, so no choice ever reaches them (#1676).
+    steps ask for pass neither, so no choice ever reaches them (#1676). Nor do they pass
+    `editions`, the document's edition signal, which the step knows (#2094).
 
     Rules come most specific first: a date is not also read as ordinals or a range, a label's
     "2.5" not as a decimal.
@@ -2357,6 +2390,9 @@ def find_numbers_de(
     found_arrows = arrows(text)
     after = _AfterNumber(text)  # the printed text: the statistics step reads its arrows whole
     text = as_one_arrow(text, found_arrows)
+    # a number is judged past the citations removed after it, a page pair too where the
+    # document cites two editions, wherever its signal stands (D-812, #2094)
+    removed = Removed(text, "de", editions=editions)
     plain = fold(text)
     powers = _powers(text, plain)
     worded = _WordedPowers(after, powers)
@@ -2374,8 +2410,8 @@ def find_numbers_de(
             *powers,
             *_times(text),
             *_decimals(text, after),
-            *_thousands(text, worded, after),
-            *_years(text, worded, forced, spots, after),
+            *_thousands(text, worded, after, removed),
+            *_years(text, worded, forced, spots, after, removed),
             *_ranges(text, worded, after),
             *_ratios(text, after),
             *_fractions(text, after),

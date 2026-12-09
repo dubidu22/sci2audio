@@ -131,6 +131,15 @@ def _one_arrow(glyphs: str) -> str:
     return _ONE_ARROW[glyphs[0], glyphs[-1]]
 
 
+def one_arrow_at_end(text: str) -> str:
+    """`text` with a left arrow printed in pieces at its end ("←−", "←−−", "⇐=") cut to its one
+    arrow ("←", "⇐"): the numbers step reads it so, and a second run sees only that arrow, so
+    the sign before a bracket is judged on it, never on its last piece (#1408, #2180). A right
+    arrow in pieces ends in its arrow already."""
+    tail = LEFT_ARROW_TAIL.search(text) or PIECED_LEFT_DOUBLE_END.search(text)
+    return text[: tail.start() + 1] if tail else text
+
+
 def as_one_arrow(text: str, found: Sequence[Candidate]) -> str:
     """The text with each arrow `arrows` found written as its one arrow, repeated to the
     printed length, so other rules decide on a first run as a second run will (spans stay
@@ -587,9 +596,9 @@ RUN_SEP = r"\s*[/\u2010-\u2015\u2212-]\s*"
 # with the numeral's reading, so the run reads as "Chapters I — II" does (#1300); only the
 # English run admits it, German leaves "Kapitel I. — II." as printed whole (#996)
 STOP_DASH = r"\.(?=\s*[\u2010-\u2015\u2212-])"
-ROMAN_PART = re.compile(
-    r"(?P<numeral>" + ROMAN + r")(?:" + STOP_DASH + r")?|(?P<sep>" + RUN_SEP + r")"
-)
+# a run never ends in a full stop, so one after a numeral inside it is a stop the English run
+# admits before a dash (`STOP_DASH`) or a list joint (#2089), read with the numeral
+ROMAN_PART = re.compile(r"(?P<numeral>" + ROMAN + r")\.?|(?P<sep>" + RUN_SEP + r")")
 _VALID_ROMAN = re.compile(r"\A(?P<tens>X{0,3})(?P<units>IX|IV|V?I{0,3})\Z")
 _UNITS = {"": 0, "I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9}
 

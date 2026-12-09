@@ -426,7 +426,9 @@ def test_an_arrow_before_only_a_citation_or_a_spaced_negation_and_a_word_is_not_
         ("Also A ⇒ ¬[1] und [2].", "Also A ⇒ ¬[1] und [2]."),
         ("Also A ⇒ [1] sowie [2].", "Also A ⇒ [1] sowie [2]."),
         ("Also A ⇒ [1] bzw. [2].", "Also A daraus folgt [1] bzw. [2]."),
-        ("Also A ⇒ [1] beziehungsweise [2].", "Also A ⇒ [1] beziehungsweise [2]."),
+        # the citations step reads a pair joined by any form of "bzw." (#2147)
+        ("Also A ⇒ [1] beziehungsweise [2].", "Also A daraus folgt [1] beziehungsweise [2]."),
+        ("Also A ⇒ [1] bzw [2].", "Also A daraus folgt [1] bzw [2]."),
         ("Also A ⇒ ¬ und B", "Also A ⇒ ¬ und B"),
         ("Also A ⇒ ¬B.", "Also A daraus folgt ¬B."),
     ],
@@ -586,6 +588,43 @@ def test_an_equals_sign_after_a_removed_link_is_judged_before_the_link(printed: 
     assert "equals" in said
     kept = StepContext("en", switched_off=frozenset({Category.LINKS}))
     assert "equals" not in [edit.replacement.strip() for edit in STEP.find(document, kept)]
+
+
+@pytest.mark.parametrize(
+    ("printed", "language", "said"),
+    [
+        (
+            "Die = https://example.org/daten.\n95 %-KI",
+            "de",
+            "Die gleich Prozent Konfidenzintervall",
+        ),
+        ("Die = https://example.org/daten.\n95 % mehr", "de", "Die gleich Prozent mehr"),
+        ("Die = https://example.org/daten.\n95 ‰ mehr", "de", "Die gleich Promille mehr"),
+        ("Die = https://example.org/daten.\n95 € mehr", "de", "Die gleich Euro mehr"),
+        ("Die = https://example.org/daten.\n95 °C mehr", "de", "Die gleich Grad Celsius mehr"),
+        ("Die = https://example.org/daten.\n95 %", "de", "Die gleich Prozent"),
+        # as before: a letter unit is an operand anyway, a number left after the link too,
+        # and a sign the units step does not read (no number, a letter glued) stays a sign
+        ("Die = https://example.org/daten.\n95 m lang", "de", "Die gleich Meter lang"),
+        ("Die = https://example.org/x 95 %", "de", "Die gleich 95 Prozent"),
+        ("Die = https://example.org/daten.\n95 %x mehr", "de", "Die = %x mehr"),
+        ("Die = %-KI", "de", "Die = %-KI"),
+        ("a = %", "de", "a = %"),
+        ("Es gilt https://example.org/daten. = https://example.org/daten.", "de", "Es gilt. =."),
+        ("The = https://example.org/data.\n95 % more", "en", "The = % more"),
+    ],
+)
+def test_a_german_equals_sign_before_a_unit_sign_a_removed_link_took_the_number_of_is_read(
+    printed: str, language: str, said: str
+) -> None:
+    # the units step reads the sign after the printed number, which the links step removes
+    # with the link (D-170), so a second run sees the unit's word after "=" (#2092)
+    context = StepContext(language)
+    document = make_document([(BlockKind.PARAGRAPH, printed)], language)
+    first = spoken_text(run_steps(document, context, strict=True).script())
+    again = make_document([(BlockKind.PARAGRAPH, first)], language)
+    assert first == said
+    assert spoken_text(run_steps(again, context, strict=True).script()) == said
 
 
 def test_a_sign_before_a_join_word_and_a_bracket_keeps_clear_of_the_white_space() -> None:
@@ -788,3 +827,25 @@ def test_a_reading_cut_by_a_hidden_run_with_no_link_beside_it_is_still_read() ->
     edits = STEP.find(document, EN)
     assert [(edit.span.start, edit.span.end) for edit in edits] == [(14, 16), (21, 22)]
     assert spoken_text(run_steps(document, EN).script()) == "It holds for x less than 5 only."
+
+
+@pytest.mark.parametrize(
+    ("kind", "off", "said"),
+    [
+        (BlockKind.PARAGRAPH, frozenset(), "x less than -3 y"),
+        # the line-end hyphens step leaves a table read as prose and a job with the
+        # characters switched off as printed: a second run finds the line break there too
+        (BlockKind.TABLE, frozenset({Category.TABLES_AND_FIGURES}), "x <- 3 y"),
+        (BlockKind.PARAGRAPH, frozenset({Category.CHARACTERS}), "x <- 3 y"),
+    ],
+)
+def test_a_minus_at_a_line_end_after_a_sign_is_judged_as_the_hyphens_step_leaves_it(
+    kind: BlockKind, off: frozenset[Category], said: str
+) -> None:
+    # the line-end hyphens step keeps "<-\n3" as "<-3", so "-" is a minus glued to its
+    # number, not an arrow's tail, where that step reaches the block (#2153)
+    document = make_document([(kind, "x <-\n3 y")])
+    first = spoken_text(run_steps(document, EN, switched_off=off, strict=True).script())
+    assert first == said
+    again = make_document([(kind, first)])
+    assert spoken_text(run_steps(again, EN, switched_off=off, strict=True).script()) == first

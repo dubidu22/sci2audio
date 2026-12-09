@@ -80,9 +80,9 @@ def read_all(text: str, language: str = "en") -> str:
         # D-791; read "reference 1 and reference 3" before)
         ("en", "It was shown in [1] and [3].", "It was shown in references 1 and 3."),
         ("en", "[1] and [3] show it.", "References 1 and 3 show it."),
-        # a partner that is no citation, a number glued on, a German decimal interval: no
-        # pair, so the first is read alone, needed after "between" (#1298; read "Between and
-        # [x]" before, the first one lost)
+        # a partner that is no citation, a German decimal interval: no pair, so the first is
+        # read alone, needed after "between" (#1298; read "Between and [x]" before, the first
+        # one lost)
         ("en", "Between [1] and [x] it lies.", "Between reference 1 and [x] it lies."),
         ("en", "Between [1] and [MH17] it lies.", "Between reference 1 and [MH17] it lies."),
         (
@@ -90,7 +90,11 @@ def read_all(text: str, language: str = "en") -> str:
             "Between [1] and [0.5, 1.5] it lies.",
             "Between reference 1 and [0.5, 1.5] it lies.",
         ),
-        ("en", "Between [1] and [3]2 it lies.", "Between reference 1 and [3]2 it lies."),
+        # a number glued on: the pair stays as printed whole, as "[2]2" does, so no object is
+        # lost and none is cut off (#2085 ruling, replacing #1298's "Between reference 1 and
+        # [3]2")
+        ("en", "Between [1] and [3]2 it lies.", "Between [1] and [3]2 it lies."),
+        ("de", "Zwischen [1] und [3]2 liegt es.", "Zwischen [1] und [3]2 liegt es."),
         (
             "de",
             "Zwischen [1] und [1,5; 2,5] liegt es.",
@@ -705,6 +709,10 @@ _PIECES = st.sampled_from(
         "oder", "bzw.", "beziehungsweise", "[1] bzw. [3]", "Tabelle [1] bzw. [2]",
         # #2016: a bracket whose short form stays, its citation an aside that heads a run
         "(RNNGs; Dyer et al., 2016)",
+        # #2141: one with its citation first, and a bracket that stays as printed
+        "(Dyer et al., 2016; RNNGs)", "(RNN)", "and/or",
+        # #2139: "and/or" joins a run as "or" does, also with spaces around the slash
+        "und/oder", "and / or", "[1] and/or [3]", "[1] und/oder [3]",
     ]
 )  # fmt: skip
 
@@ -879,6 +887,13 @@ _RISKY = st.sampled_from(
 # label, so "Eq." stays and the slash too, as a second run reads "Eq. / Table" (#2000)
 @example(pieces=["Eq.", "((Smith, 2019) and/or (Lee, 2018))", "/", "Table"], language="en")
 @example(pieces=["Eq.", "(Smith, 2019)", "/", "Table"], language="en")
+# a comparison sign before a citation that goes, then a slash: the sign is judged on what
+# follows the citation, so it stays as the slash does, as a second run reads "x ≤ / Table"
+# (#2183)
+@example(pieces=["x ≤", "(Smith, 2019)", "/", "Table"], language="en")
+# a citation read in words after a bracket and a space keeps that space, so a second run sees
+# no "(reference" glued to the bracket and leaves "Eq." before it as printed (#2131)
+@example(pieces=["Eq.", "(", "[1]", "x ="], language="en")
 def test_label_words_signs_runs_and_nests_read_the_same_on_a_second_run(
     pieces: list[str], language: str
 ) -> None:

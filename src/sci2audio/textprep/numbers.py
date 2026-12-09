@@ -374,15 +374,21 @@ _ABBREVIATED_KEYWORDS = {
     "exp": "experiment",
     "app": "appendix",
 }
+_LIST_JOINT = r"(?:" + RUN_SEP + r"|,\s*|\s+(?:and|or|&)\s+)"
+# a full stop between a numeral and a slash, a comma or a lower-case list word, where the next
+# numeral has a full stop too, as "Chapters I. and II." prints a list: it goes with the
+# numeral's reading, as before a dash (#2089). A numeral after the joint with no full stop of
+# its own is no such list: "In Chapter I., I argue" keeps its pronoun
+_STOP_LIST = r"\.(?=" + _LIST_JOINT + ROMAN + r"\.(?!\w))"
 _ROMAN_RUN = re.compile(
     r"\b(?P<keyword>[A-Za-z]+)(?P<dot>\.)?(?(dot)\s*|\s+)(?P<run>"
     + ROMAN
     + r"(?:(?:"
-    + RUN_SEP
-    + r"|"
     + STOP_DASH  # "Chapters I. — II.", read as "Chapters I — II" (#1300)
-    + RUN_SEP
-    + r"|,\s*|\s+(?:and|or|&)\s+)"
+    + r"|"
+    + _STOP_LIST
+    + r")?"
+    + _LIST_JOINT
     + ROMAN
     # a power after it is the powers rule's: "Phase II⁻⁴", "Phase I²" (later "I squared")
     + r")*)(?![\w⁺⁻]|\s+(?:squared|cubed|to the power of)\b)"
@@ -436,8 +442,10 @@ class NumbersStep(TextStep):
             ) -> list[Candidate]:
                 def base(read: str) -> list[Candidate]:  # German rules: numbers_de.py
                     if german:
-                        return find_numbers_de(read, forced=forced, spots=spots)
-                    return find_numbers(read, context.language, forced=forced, spots=spots)
+                        return find_numbers_de(read, forced=forced, spots=spots, editions=signal)
+                    return find_numbers(
+                        read, context.language, forced=forced, spots=spots, editions=signal
+                    )
 
                 found = _placed(view, base, self.id)
                 if signal:
@@ -579,12 +587,14 @@ def find_numbers(
     *,
     forced: Mapping[tuple[int, int], bool] | None = None,
     spots: dict[tuple[int, int], bool] | None = None,
+    editions: bool = False,
 ) -> list[Candidate]:
     """The number edits for one block's text, without overlap, in text order; `language` is
     the job's whole tag, whose region alone orders a slash date (#131).
 
     `forced` and `spots` are the step's own, for its doubts (`_counts`); the readings other
-    steps ask for pass neither, so no choice ever reaches them (#1654).
+    steps ask for pass neither, so no choice ever reaches them (#1654). Nor do they pass
+    `editions`, the document's edition signal, which the step knows (#2094).
 
     Rules come most specific first, so a date is not also read as a range and a power's
     minus is not also read as a minus sign.
@@ -615,7 +625,7 @@ def find_numbers(
                 *_minus_signs(text),
                 *ranges,
                 *_trailing_zeros(text, _range_joins(text, ranges)),
-                *_counts(text, forced, spots),
+                *_counts(text, forced, spots, editions),
                 *ratios(text, x_read),
                 *fractions,
             ]
@@ -732,19 +742,27 @@ def _xs_read_after_powers(
     "to the power of 1", so this run does too, as "2^4 x1" and "10² x 3" read (#1906). The
     units step is asked over the power's words and a window after it, as `_xs_read_after_dates`
     asks over a date's; a power read "squared" leaves the x as printed on both runs ("x² x1").
-    Borrowing the units step's words is bound by "A step that proposes another step's reading"
-    in `readings.py`. Each x comes with its power, as it is read only where that is."""
+    A comma and digits glued after the power make one number with its last for a second run
+    ("y¹,1 x 3" is "… to the power of 1,1 times 3" then), so the x after them is asked about
+    with them (#2145). Borrowing the units step's words is bound by "A step that proposes
+    another step's reading" in `readings.py`. Each x comes with its power, as it is read only
+    where that is."""
     xs = []
     for c in powers:
-        if _X_BEFORE_A_NUMBER.match(printed, c.end) is None:
-            continue  # "= 10³x": no number after the x, a reading of its own (#2073)
-        x = _x_borrowed(printed, c.end, c.replacement, "a power")
+        groups = _COMMA_DIGITS.match(printed, c.end)
+        end = groups.end() if groups is not None else c.end
+        if _X_BEFORE_A_NUMBER.match(printed, end) is None:
+            # "= 10³x": no number after the x, which the units step judges itself on both
+            # runs, by what stands before the power's base (#2073)
+            continue
+        x = _x_borrowed(printed, end, c.replacement + printed[c.end : end], "a power")
         if x is not None:
             xs.append((c, x))
     return xs
 
 
 _DIGITS = re.compile(r"\d+")
+_COMMA_DIGITS = re.compile(r"(?:,\d+)+")
 # an "x" right after a power, glued or after one space, before a number, glued or after one
 # space (#1906)
 _X_BEFORE_A_NUMBER = re.compile(r" ?[xX] ?\d")
@@ -959,12 +977,11 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
             if grouped
             else match["braced"] or match["paren"] or match["bare"]
         )
-        if match["base"].isalpha() and unit_read_after_per(plain, match.start("base"), "en"):
-            continue  # "per m^2": the units step's ("per square metre", #230)
         unit = holding(readings_of("units", text, "en"), match.start("base"))
         if match["base"].isalpha() and unit is not None and unit.end >= end:
-            # "2 m^2": the units step's, as "2 m²" is ("2 square metres", #379); not a power
-            # the units step reads apart from its letter ("2 m^5" is "2 metres" and "^5")
+            # "2 m^2", "per m^2", "2 m^4 s^-1": the units step's, as "2 m²" is ("2 square
+            # metres", #379, #230, #2176); not a power the units step reads apart from its
+            # letter, after "per" too ("per m^(5)" is "per metre" and "^(5)", #2174)
             continue
         if match["unit"] is not None and not unit_glued(plain, match.end(), "en"):
             continue  # "10^2m": the letter may go on the power, so it is left as printed
@@ -1116,6 +1133,7 @@ def _counts(
     text: str,
     forced: Mapping[tuple[int, int], bool] | None = None,
     spots: dict[tuple[int, int], bool] | None = None,
+    editions: bool = False,
 ) -> list[Candidate]:
     """The four-digit numbers read as counts. A year-like number that only the word before
     it decides (`_counted`) is put in `spots`, where one is given, with whether the rule
@@ -1126,7 +1144,8 @@ def _counts(
     is no year at one end and a count at the other. It raises no doubt, since a choice for
     one end would split it."""
     found = []
-    removed = Removed(text, "en")
+    # past a page pair too where the document cites two editions (D-812, #2094)
+    removed = Removed(text, "en", editions=editions)
     for run in _ranged(text):
         last = run[-1]
         if len(run) == 1 and int(last.group()) % 100 == 0:

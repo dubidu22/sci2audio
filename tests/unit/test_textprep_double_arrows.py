@@ -192,6 +192,51 @@ def test_a_citation_after_a_pieced_left_arrow_goes_as_after_one_glyph(
     assert first_and_second_run(printed, language) == (said, said)
 
 
+_EDITIONS = {
+    "en": "Ruthard (1988/2019) describes it. ",
+    "de": "Ruthard (1988/2019) beschreibt es. ",
+}
+_READ = {"en": "Ruthard describes it. ", "de": "Ruthard beschreibt es. "}
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        # the square-bracket test: "←−" is the sign "←", so the bracket stays as after "←"
+        ("en", "x ←− [1] y", "x ← [1] y"),
+        ("en", "x ←−− [1] y", "x ← [1] y"),
+        ("en", "x←− [1] y", "x← [1] y"),
+        ("de", "x ←− [1] y", "x ← [1] y"),
+        # unchanged: the one glyph, a right arrow, "⇐=" (#1408), a plain minus sign
+        ("en", "x ← [1] y", "x ← [1] y"),
+        ("en", "x −→ [1] y", "x → [1] y"),
+        ("en", "x ⇐= [1] y", "x is implied by y"),
+        ("en", "x ⇐ [1] y", "x is implied by y"),
+        ("en", "x − [1] y", "x − y"),
+        # the page-pair test, in a document citing two editions: "⇐=" is "⇐", so the pair
+        # goes as after "⇐"
+        ("en", _EDITIONS["en"] + "⇐= (153/150)", _READ["en"] + "⇐"),
+        ("en", _EDITIONS["en"] + "⇐== (153/150)", _READ["en"] + "⇐"),
+        ("de", _EDITIONS["de"] + "⇐= (153/150)", _READ["de"] + "⇐"),
+        ("en", _EDITIONS["en"] + "A ⇐= (153/150) B", _READ["en"] + "A is implied by B"),
+        ("en", _EDITIONS["en"] + "A ⇐ (153/150) B", _READ["en"] + "A is implied by B"),
+        # unchanged: the one glyph, the left arrow "←" printed whole or in pieces, a sign
+        ("en", _EDITIONS["en"] + "⇐ (153/150)", _READ["en"] + "⇐"),
+        ("en", _EDITIONS["en"] + "←− (153/150)", _READ["en"] + "← (153/150)"),
+        ("en", _EDITIONS["en"] + "← (153/150)", _READ["en"] + "← (153/150)"),
+        ("en", _EDITIONS["en"] + "x = (153/150)", _READ["en"] + "x equals (153/150)"),
+        ("en", _EDITIONS["en"] + "x − (153/150)", _READ["en"] + "x − (153/150)"),
+    ],
+)  # fmt: skip
+def test_a_bracket_after_a_pieced_left_arrow_is_judged_on_the_one_arrow(
+    language: str, printed: str, said: str
+) -> None:
+    """#2180: the numbers step reads a left arrow printed in pieces as its one arrow ("←" and
+    "⇐"), so whether the bracket after it is a citation is decided on that one arrow, not on
+    how the PDF split it."""
+    assert first_and_second_run(printed, language) == (said, said)
+
+
 @pytest.mark.parametrize(
     ("language", "printed", "said"),
     [

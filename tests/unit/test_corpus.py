@@ -140,6 +140,22 @@ def test_licenses_md_states_the_paper_count_the_test_checks() -> None:
     assert set(stated) == {(str(MIN_PAPERS), str(MAX_PAPERS))}, stated
 
 
+HANDBOOK = CORPUS.parents[1] / "docs" / "handbook"
+
+
+@pytest.mark.parametrize(
+    "page",
+    [HANDBOOK / "sections" / "tests.html", HANDBOOK / "index.html", HANDBOOK / "preview.html"],
+    ids=lambda page: page.relative_to(HANDBOOK).as_posix(),
+)
+def test_the_handbook_states_the_paper_count_the_test_checks(page: Path) -> None:
+    # The cap went to 14 while the handbook still said 13 (#2157); the built pages are checked
+    # too, so a section changed without a rebuild shows up
+    stated = re.findall(r"\b(\d+) to (\d+) papers\b", page.read_text(encoding="utf-8"))
+    assert stated, f"{page.name} states no paper count"
+    assert set(stated) == {(str(MIN_PAPERS), str(MAX_PAPERS))}, stated
+
+
 def test_no_pdf_lies_outside_papers() -> None:
     """A PDF anywhere else would be counted by no rule and read by no test; `label-check/`
     went with its last paper (#1699)."""
