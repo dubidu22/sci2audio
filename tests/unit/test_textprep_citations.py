@@ -219,6 +219,10 @@ def test_a_bracket_of_citations_is_removed(text: str, spoken: str) -> None:
         ("Sets (Smith, 2019; the PLUE set) here.", "Sets (the PLUE set) here."),
         ("Sets (A; Smith, 2019; B) here.", "Sets (A; B) here."),
         ("Models (e.g., BERT (Devlin et al., 2019)) here.", "Models (e.g., BERT) here."),
+        # #2138: a part goes with its lead word, and the full stop of a numeric citation the
+        # bracket then starts with goes with it (#1913)
+        ("It holds (see Smith (2019); [12]. noise) here.", "It holds (noise) here."),
+        ("It holds (Smith (2019); [12]. noise) here.", "It holds (noise) here."),
     ],
 )
 def test_in_a_bracket_with_other_text_only_the_citations_go(text: str, spoken: str) -> None:
@@ -1060,6 +1064,41 @@ def without_joins_of_removed_citations(text: str, placed: list[str], found: list
     return text
 
 
+LEAD_OF_PART = re.compile(r"[(;]\s*((?:(?:see|also|e\.g\.,)\s+)+)\Z")
+
+
+def without_leads_of_removed_parts(
+    text: str, outside: str, placed: list[str], found: list[Edit]
+) -> str:
+    """`outside` with the lead words blanked that open a citation part which goes from a round
+    bracket that stays: a part goes with its lead words, so "(see Smith (2019); noise)" reads
+    "(noise)", as "(see Smith, 2019; noise)" does; keeping "see" would read "(see; noise)", a
+    pointer to nothing (#2138). A lead word inside a part, before a citation that is read, or
+    outside a bracket is still a word."""
+    gone = {i for e in found if e.kind is EditKind.REMOVE for i in range(e.span.start, e.span.end)}
+    position = 0
+    for citation in placed:  # in order, as `without_joins_of_removed_citations` finds them
+        start = text.index(citation, position)
+        position = start + len(citation)
+        lead = LEAD_OF_PART.search(outside, 0, start)
+        if not lead or not gone.issuperset(range(lead.start(1), position)):
+            continue
+        opening = _opening(text, lead.start())
+        if opening is not None and opening not in gone:
+            outside = outside[: lead.start(1)] + " " * len(lead[1]) + outside[lead.end(1) :]
+    return outside
+
+
+def _opening(text: str, at: int) -> int | None:
+    """Where the round bracket opens that holds `at`, an opening bracket holding itself."""
+    depth = 0
+    for back in range(at, -1, -1):
+        depth += {")": 1, "]": 1, "(": -1, "[": -1}.get(text[back], 0)
+        if depth < 0:
+            return back if text[back] == "(" else None
+    return None
+
+
 def _opened(text: str, close: int, gone: set[int]) -> bool:
     """True if the bracket that closes at `close` opens where nothing removes it."""
     depth = 0
@@ -1083,6 +1122,7 @@ def _closed(text: str, opening: int, gone: set[int]) -> bool:
 def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]) -> str | None:
     """The first word outside the citations that `spoken` does not read, in order."""
     outside = without_joins_of_removed_citations(text, placed, found)
+    outside = without_leads_of_removed_parts(text, outside, placed, found)
     # a bracket of lead words and citations goes whole: "( see [12])", "( [12], see [3])"
     # (D-172), and so does one of lead words and a narrative citation: "( e.g., Smith
     # (2019))" (D-447, #145), with the capitalised words before it, which the step reads as
@@ -1149,6 +1189,13 @@ def first_word_lost(text: str, placed: list[str], spoken: str, found: list[Edit]
     (
         "(Wickham, 2016) and (RNNGs; Dyer et al., 2016).",
         ["(Wickham, 2016)", "(RNNGs; Dyer et al., 2016)"],
+    )
+)
+# #2138: a lead word goes with the citation part it leads in a bracket that keeps text
+@example(
+    (
+        "[12]. ( see Smith (2019); [12]. noise [12])",
+        ["[12]", "Smith (2019)", "[12]", "[12]"],
     )
 )
 def test_no_citation_is_left_and_no_word_is_lost(case: tuple[str, list[str]]) -> None:
@@ -1230,6 +1277,56 @@ def test_the_word_check_takes_a_name_run_before_a_narrative_citation_as_part_of_
     text: str, spoken: str, lost: str | None
 ) -> None:
     assert first_word_lost(text, ["Smith (2019)"], spoken, edits(text)) == lost
+
+
+SMITH = ["Smith (2019)"]
+SMITH_12 = [*SMITH, "[12]"]
+
+
+@pytest.mark.parametrize(
+    ("text", "placed", "spoken", "lost"),
+    [  # #2138: a lead word at the start of a citation part that goes, in a bracket that
+        # keeps text, goes with that part
+        (
+            "It holds (see Smith (2019); [12]. noise) here.",
+            SMITH_12,
+            "It holds (noise) here.",
+            None,
+        ),
+        ("It holds (see also Smith (2019); noise) here.", SMITH, "It holds (noise) here.", None),
+        ("It holds (e.g., Smith (2019); noise) here.", SMITH, "It holds (noise) here.", None),
+        ("It holds (noise; see Smith (2019)) here.", SMITH, "It holds (noise) here.", None),
+        # ... but one the step leaves, or one lost anywhere else, is still lost
+        (
+            "It holds (see [12]; noise) here.",
+            ["[12]"],
+            "It holds (reference 12; noise) here.",
+            "see",
+        ),
+        ("It holds (see Smith (2019) noise) here.", SMITH, "It holds (Smith noise) here.", "see"),
+        ("It holds (noise see Smith (2019)) here.", SMITH, "It holds (noise Smith) here.", "see"),
+        ("It holds, see Smith (2019); noise.", SMITH, "It holds, Smith; noise.", "see"),
+    ],
+)
+def test_the_word_check_takes_a_lead_word_with_the_citation_part_it_leads(
+    text: str, placed: list[str], spoken: str, lost: str | None
+) -> None:
+    assert first_word_lost(text, placed, spoken, edits(text)) == lost
+
+
+@pytest.mark.parametrize(
+    ("text", "spoken"),
+    [  # #2138: a removal alone is not enough; "see" must open a part of a round bracket
+        ("It holds (noise see Smith (2019); more) here.", "It holds (noise more) here."),
+        ("It holds; see Smith (2019); more here.", "It holds; more here."),
+    ],
+)
+def test_the_word_check_takes_no_other_removed_lead_word_with_its_citation(
+    text: str, spoken: str
+) -> None:
+    start = text.index("see")
+    gone = Edit(Span(0, start, text.index(";", start) + 2), EditKind.REMOVE, "test", "citations")
+    assert first_word_lost(text, SMITH, spoken, [gone]) == "see"
 
 
 ASIDE = ["(see also [48, 135])"]
