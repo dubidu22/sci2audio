@@ -237,8 +237,14 @@ _SIGNED_POWER = re.compile(
     r"(?:(?<![\w.,^])" + _AFTER_X + r")"
     r"(?P<base>\d+(?:\.\d+)?)(?P<exp>[⁺⁻][" + SUPERSCRIPTS + "]+)(?![⁺⁻^])"
 )
+# A chain of carets is left as printed, as German leaves it (#2187): print does not settle
+# whether "10^2^3" is a tower, a power of a power or two powers glued together, and a first
+# run that read one link would leave a power for a second run. So a number base is no base
+# right after a caret ("2^3" in "x^2^3", "10^-2^3"), nor an exponent right before one; a
+# letter after a caret still is ("e^x^2" is "e^x squared" on both runs).
 _CARET = re.compile(
     r"(?:(?<![\w.,])|(?=\d)(?:" + _AFTER_X[1:] + r"))"
+    r"(?!(?<=\^)\d|(?<=\^[+−-])\d)"
     r"(?P<base>\d+(?:\.\d+)?|[^\W\d_" + SUPERSCRIPTS + r"])"
     r"(?P<exp>\^(?:\{(?P<braced>[+\u2212-]?\d+)\}|\((?P<paren>[+\u2212-]?\d+)\)"
     # an exponent whose thousands are grouped as N10 groups them ("10^250 000 000", #210)
@@ -249,8 +255,8 @@ _CARET = re.compile(
     r"|(?P<bare>[+\u2212-]?\d+)))"
     # nor before a letter glued on, unless the units step reads a unit there (`unit_glued`);
     # nor before a full stop with a letter or digit after it ("10^2.5", #67), but before one
-    # that ends the sentence ("Take x^2.", #1354)
-    r"(?:(?![\w⁺⁻]|\.\w)|(?P<unit>(?=[^\W\d_])))"
+    # that ends the sentence ("Take x^2.", #1354), nor before another caret (above)
+    r"(?:(?![\w⁺⁻^]|\.\w)|(?P<unit>(?=[^\W\d_])))"
 )
 # not before a caret: "10−410^2" runs into a power, which a second run would read apart (#340)
 _TIMES_TEN = re.compile(r"(?<=\d)\s*[×x]\s*(?P<base>10)(?P<exp>[\u2212-]\d{1,3})(?![\w.,⁺⁻^])")

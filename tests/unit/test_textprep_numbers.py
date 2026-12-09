@@ -776,6 +776,7 @@ def test_characters_not_read_do_not_hide_a_number(printed: str, said: str) -> No
 @example(make_document([(BlockKind.PARAGRAPH, "3/3 x3:3")]))  # #1903
 @example(make_document([(BlockKind.PARAGRAPH, "x¹ x10^3 x 3 and y^{12} x10²")]))  # #1906
 @example(make_document([(BlockKind.PARAGRAPH, "y¹,1 x 3 and 10²,12x3 and y¹,1,2 x10²")]))  # #2145
+@example(make_document([(BlockKind.PARAGRAPH, "10^210^2")]))  # #2187
 def test_the_step_keeps_the_contract_on_any_document(document: Document) -> None:
     check_text_step(STEP, [document], allow_ask=False)
 
@@ -804,6 +805,30 @@ def test_the_step_keeps_the_contract_on_any_document(document: Document) -> None
 def test_an_x_after_a_power_and_glued_comma_digits_reads_as_on_a_second_run(
     printed: str, said: str
 ) -> None:
+    assert _both_runs(printed, "en") == (said, said)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # #2187 (D-577): a caret power with another caret right after its exponent, or a number
+        # base right after a caret, is not read: the chain stays as printed on both runs
+        ("10^210^2", "10^210^2"),
+        ("2^3^4", "2^3^4"),
+        ("10^2^3", "10^2^3"),
+        ("10^{2}^3", "10^{2}^3"),
+        ("10^-2^3", "10^-2^3"),
+        ("x^2^3", "x^2^3"),
+        ("10^+2^3", "10^+2^3"),
+        ("x^2^-3", "x^2^-3"),
+        # a single caret power, and a letter's power after a caret, read as before
+        ("10^210", "10 to the power of 210"),
+        ("Take x^2.", "Take x squared."),
+        ("e^x^2", "e^x squared"),
+        ("2^x^2", "2^x squared"),
+    ],
+)
+def test_a_chained_caret_power_reads_the_same_on_a_second_run(printed: str, said: str) -> None:
     assert _both_runs(printed, "en") == (said, said)
 
 
