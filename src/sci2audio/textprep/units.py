@@ -657,6 +657,15 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
         yield _reads(start, end, reads)
         if gender and (one := _one(text, match, table, gender)) is not None:
             yield _reads(match.start(), match.end(), one)
+    unit_ends = {end for _, end in units_found}
+    for match in table.per_word.finditer(text):
+        found_per = _unit_after_per(text, match.end(), table)
+        if found_per is not None:
+            # its micro sign is the unit's prefix, as after a number: "pro" and the micro
+            # sign before "m" is "pro Mikrometer" on a first run, not the Greek letter and "m"
+            # that only a second run reads as the unit (#2178)
+            units_found.append(found_per[:2])
+            yield _reads(*found_per)
     for position, char in enumerate(text):
         if char == "\u00d7" and _single(text, position, "\u00d7"):
             yield _symbol(text, position, _BY if position in sizes else words["times"])
@@ -664,11 +673,6 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
             yield _symbol(text, position, words["approximately"])
         elif char == MICRO_SIGN and not any(s <= position < e for s, e in units_found):
             yield _reads(position, position + 1, GREEK_MU)
-    for match in table.per_word.finditer(text):
-        found_per = _unit_after_per(text, match.end(), table)
-        if found_per is not None:
-            yield _reads(*found_per)
-    unit_ends = {end for _, end in units_found}
     for match in _TILDE.finditer(text):
         # "5~10" stays; after a unit, its power included ("5 m3~5", "Å³~5"), "~" is "about"
         head = text[max(0, match.start() - 3) : match.start()].rstrip(" \u00a0")

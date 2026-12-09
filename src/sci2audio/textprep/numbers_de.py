@@ -2072,6 +2072,7 @@ def _powers(text: str, plain: str) -> list[Candidate]:
     # as in English (numbers.py): a power joined to a number after it, or a number base joined
     # to a number before it, is left as printed
     read_as_ein: set[int] | None = None
+    ratio_colons: set[int] | None = None
     kept = []
     for c, base in found:
         joined = _LABEL_JOINED_AFTER.match(text, c.end)
@@ -2083,6 +2084,13 @@ def _powers(text: str, plain: str) -> list[Candidate]:
             if read_as_ein is None:
                 read_as_ein = _read_as_ein(text)
             if joined.end() - 1 in read_as_ein:
+                joined = None
+        if joined and text[c.end : c.end + 1] == ":":
+            # "°C^+5:3" is "°C^+5 zu 3" after a first run that read the ratio, and a second
+            # run reads the power before its "zu": so is the first (#2178)
+            if ratio_colons is None:
+                ratio_colons = {r.start for r in _ratios(text)}
+            if c.end in ratio_colons:
                 joined = None
         kept.append((c, base, joined))
     return [
