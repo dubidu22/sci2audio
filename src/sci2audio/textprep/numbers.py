@@ -967,12 +967,11 @@ def _powers(text: str, plain: str, x_read: Callable[[str, int], bool]) -> list[C
             if grouped
             else match["braced"] or match["paren"] or match["bare"]
         )
-        if match["base"].isalpha() and unit_read_after_per(plain, match.start("base"), "en"):
-            continue  # "per m^2": the units step's ("per square metre", #230)
         unit = holding(readings_of("units", text, "en"), match.start("base"))
         if match["base"].isalpha() and unit is not None and unit.end >= end:
-            # "2 m^2": the units step's, as "2 m²" is ("2 square metres", #379); not a power
-            # the units step reads apart from its letter ("2 m^5" is "2 metres" and "^5")
+            # "2 m^2", "per m^2", "2 m^4 s^-1": the units step's, as "2 m²" is ("2 square
+            # metres", #379, #230, #2176); not a power the units step reads apart from its
+            # letter, after "per" too ("per m^(5)" is "per metre" and "^(5)", #2174)
             continue
         if match["unit"] is not None and not unit_glued(plain, match.end(), "en"):
             continue  # "10^2m": the letter may go on the power, so it is left as printed

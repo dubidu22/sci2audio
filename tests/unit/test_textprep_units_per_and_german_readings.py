@@ -99,7 +99,7 @@ def first_and_second_run(text: str, language: str) -> tuple[str, str]:
         ("de", "pro µm^5", "pro Mikrometer hoch 5"),
         ("en", "per µm here.", "per micrometre here."),
         ("en", "per µm² here.", "per square micrometre here."),
-        ("en", "per µm^5", "per micrometre^5"),
+        ("en", "per µm^5", "per micrometre to the power of 5"),  # its power too (#2174)
         # a micro sign that starts no unit after "pro" is the Greek letter, as before
         ("de", "Die µ-Werte pro µ hier.", "Die μ-Werte pro μ hier."),
     ],

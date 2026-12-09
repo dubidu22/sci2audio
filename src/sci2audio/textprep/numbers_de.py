@@ -27,7 +27,7 @@ reason quotes the printed text (in English, as every reason in the report).
 - N-de-7: fractions "1/2" "ein halb", "2/3" "2 Drittel", "17/20" "17 von 20".
 - N-de-8: ratios "3:1" "3 zu 1"; times "13:30 Uhr" "13 Uhr 30".
 - N-de-9: powers "10⁶" "10 hoch 6", "x²" "x Quadrat"; a caret power the units step leaves
-  after a unit, "2 m^5" "2 Meter hoch 5" (#1364).
+  after a unit, "2 m^(5)" "2 Meter hoch 5" (#1364).
 - N-de-10: Roman numerals after a keyword ("Kapitel IV" is "Kapitel 4").
 
 The statistics step reads the comparison signs (statistics_de.py); units, %, ×, ≈ and µ are
@@ -1531,9 +1531,15 @@ class _AfterNumber:
 
     def unit_ends_at(self, end: int) -> bool:
         """True if what the units step reads as words ends at `end` ("%" after a number is
-        "Prozent", "m^2" "Quadratmeter"): a second run sees a word there (#1082)."""
+        "Prozent", "m^2" "Quadratmeter"): a second run sees a word there (#1082). Not words
+        ending in the power's number ("m^4" is "Meter hoch 4", #2176): a second run sees that
+        number, which joins a number on as a printed exponent does."""
         if self._unit_ends is None:
-            self._unit_ends = frozenset(r.end for r in readings_of("units", self.printed, "de"))
+            self._unit_ends = frozenset(
+                r.end
+                for r in readings_of("units", self.printed, "de")
+                if not r.words[-1:].isdigit()
+            )
         return end in self._unit_ends
 
     def one_read_as_word(self, at: int) -> bool:
@@ -1990,9 +1996,10 @@ _JOINED_BEFORE = re.compile(
 _DASH_DIGIT = re.compile(r"\s*[\u2013\u2014\u2012]\s*[\u2212-]?[.,]?\d")
 
 
-# a caret power the units step leaves after a unit it reads: only "^2", "^3" and "^-1" to
-# "^-3" are in its words ("Quadratmeter", "pro Sekunde"), so "2 m^5" is "2 Meter" and "^5",
-# read "hoch 5" as "10^5" is and English reads "to the power of" (#1364)
+# a caret power the units step leaves after a unit it reads: it reads a whole power "^N" or
+# "^{N}" with its unit (#2176), but not one in parentheses, with a plus sign or a leading
+# zero, so "2 m^(5)" is "2 Meter" and "^(5)", read "hoch 5" as "10^5" is and English reads
+# "to the power of" (#1364)
 _UNIT_POWER = re.compile(
     r"\^(?:\{(?P<braced>[+\u2212-]?\d+)\}|\((?P<paren>[+\u2212-]?\d+)\)|(?P<bare>[+\u2212-]?\d+))"
     r"(?![\w⁺⁻^]|[.,]\w)"
@@ -2038,6 +2045,11 @@ def _powers(text: str, plain: str) -> list[Candidate]:
         if match["unit"] is not None and not unit_glued(plain, match.end(), "de"):
             continue  # "10^2m": the letter may go on the power, so it is left as printed
         letter = match["base"].isalpha()
+        unit = holding(readings_of("units", text, "de"), match.start("base")) if letter else None
+        if unit is not None and unit.end >= match.end("exp"):
+            # "2 m^2 s^-1": the units step reads the power with its unit, in its compound
+            # ("Quadratmeter pro Sekunde"), which "hoch minus 1" here would cut (#2176)
+            continue
         before = text_before(plain, match.start("base"))
         # the minutes of a clock time are no number before it, as for a raised power: "um
         # 24:00 R^2" reads "24 Uhr R^2" on a first run, whose "R^2" a second run reads (#970)

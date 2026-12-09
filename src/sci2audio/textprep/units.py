@@ -18,7 +18,12 @@ expression, magnitude letter or symbol, with the words of `data/<language>/units
   5-kilometre race"); every unit after "per" is singular.
 - **Compounds:** "/" and negative exponents read "per" ("m s⁻¹" reads "metres per second",
   "J/(kg·K)" "joules per kilogram per kelvin"); a power 2 or 3 reads "square"/"cubic" before
-  a length and "squared"/"cubed" after anything else; units joined by "·" or a space are one
+  a length and "squared"/"cubed" after anything else; any other whole caret power is part of
+  the compound too, read with the numbers step's words after its unit ("m^4 s^-1" reads
+  "metres to the power of 4 per second", "m^-4" "per metre to the power of 4", #2176), while
+  such a power in superscripts stays as printed ("m⁴", a raised digit may be a footnote
+  mark), except on a unit letter right after "per" ("per m⁵" reads "per metre to the power
+  of 5", #2174); units joined by "·" or a space are one
   compound when each is in the table ("N m" reads "newton metres"), except that a single
   capital letter after a space is not joined unless it has an exponent ("5 m A" stays apart).
 - **Degrees:** "°" after a number reads "degree(s)", "°C" "degree(s) Celsius", a spaced "K"
@@ -82,8 +87,11 @@ from sci2audio.textprep.notation import (
     LEFT_ARROW_TAIL,
     RANGE_TO_EN,
     SLANTED_LETTERLIKE,
+    SUPER,
+    SUPERSCRIPTS,
     UNSIGNED,
     english_ranges,
+    exponent_words,
     fold,
     in_ascii_run,
     italic,
@@ -150,6 +158,15 @@ _POWERS = {
     **{f"^{{{m}{n}}}": -n for m in _MINUS for n in (1, 2, 3)},
 }
 _POWER = re.compile("|".join(sorted(map(re.escape, _POWERS), key=len, reverse=True)))
+# any other whole caret power is part of its unit's compound too, so "m^4 s^-1" is one
+# compound, "metres to the power of 4 per second", not a power between two pieces (#2176).
+# Not before a letter, digit, sign, caret or decimal part ("m^4.5", "m^-4,5"), where the
+# exponent may be another number, nor with a leading zero, whose digits a number read would
+# lose: there the unit is read alone and the numbers step judges the power.
+_CARET_POWER = re.compile(
+    r"\^(?:\{(?P<braced>[-\u2212]?[1-9][0-9]*)\}|(?P<bare>[-\u2212]?[1-9][0-9]*))"
+    r"(?![\w\u207a\u207b^]|[.,]\w)"
+)
 _PLAIN_POWER = re.compile(r"[23]")  # "5 m2": a superscript the PDF gave as a plain digit
 _PLAIN_NEGATIVE = re.compile(rf"[{_MINUS}]([123])")  # "m s-1", after another unit only
 _WORD_BEFORE = re.compile(r"([^\W\d_][\w.]*)\s+\Z")  # the word right before a number
@@ -248,7 +265,7 @@ class _Term:
     """One unit of an expression, with its power, and whether it stands after "per"."""
 
     unit: Unit
-    power: int  # 1, 2 or 3; a negative exponent makes the term a denominator
+    power: int  # a whole exponent above 0; a negative one makes the term a denominator
     per: bool
 
 
@@ -1089,7 +1106,7 @@ def _unit_after_per(text: str, start: int, table: _Table) -> tuple[int, int, str
     letter ("pro A") and a unit that starts a hyphenated word ("pro A-Gruppe") stay."""
     parsed = _expression(text, start, table)
     if parsed is None:
-        return None
+        return _raised_after_per(text, start, table)
     terms, stop = parsed
     # a single capital ("pro A") is never read here, so neither is "A" as a word ("1 A note")
     if _capital(text, start, stop) or text[stop : stop + 1] == "-":
@@ -1099,6 +1116,28 @@ def _unit_after_per(text: str, start: int, table: _Table) -> tuple[int, int, str
     ):
         stop -= 1  # "pro Std." at a sentence end keeps its full stop
     return start, stop, _reading(terms, False, table, after_per=True)
+
+
+# a superscript power with no word of its own on a unit letter, which the numbers step reads
+# as that letter's power: "per m⁵" is "per m to the power of 5" there
+_RAISED = re.compile(f"(?P<exp>{SUPER})(?![\\w{SUPERSCRIPTS}])")
+
+
+def _raised_after_per(text: str, start: int, table: _Table) -> tuple[int, int, str] | None:
+    """A unit letter with a superscript power right after "per" / "pro" / "je", read with
+    its power: "per m⁵" is "per metre to the power of 5", as a second run reads it after the
+    numbers step read the power on the letter (#2174, D-577). Only a letter: that step reads
+    no superscript on a longer unit ("per km⁵" stays as printed), and a single capital stays
+    ("pro A⁵"), as after "per" anywhere."""
+    match = table.pattern.match(text, start)
+    if match is None or len(match.group()) != 1 or _capital(text, start, match.end()):
+        return None
+    found = _RAISED.match(text, match.end())
+    if found is None:
+        return None
+    unit = table.by_form[match.group()]
+    raised = words_of("numbers", table.language).signs["^"]
+    return start, found.end(), f"{unit.singular} {raised} {exponent_words(found['exp'])}"
 
 
 _COMPOUND = "compound"  # instead of a gender: "1" starts a hyphenated compound
@@ -1250,7 +1289,11 @@ def _term(
     unit = table.by_form[match.group()]
     end = match.end()
     power = 1
-    if found := _POWER.match(text, end):
+    caret = _CARET_POWER.match(text, end)
+    exponent = int((caret["braced"] or caret["bare"]).replace("\u2212", "-")) if caret else 0
+    if caret and exponent not in _POWERS.values():
+        power, end = exponent, caret.end()
+    elif found := _POWER.match(text, end):
         power, end = _POWERS[found.group()], found.end()
     elif not first and (found := _PLAIN_NEGATIVE.match(text, end)):
         power, end = -int(found.group(1)), found.end()
@@ -1329,13 +1372,14 @@ def _reading(terms: list[_Term], plural: bool, table: _Table, after_per: bool = 
     negative power on it as printed ("pro s⁻¹" is "pro Sekunde hoch minus 1")."""
     words = table.words.words
     joined = table.words.joined_powers
+    signs = words_of("numbers", table.language).signs
+    raised = signs["^"]
     printed: list[str] = []
     if after_per and terms[0].per:
         # the printed per word is said, so the negative power right after it is read as
         # printed, with the numbers step's words: "per s⁻¹" is "per second to the power of
         # minus 1", never "per per second" (#2103, D-57)
-        signs = words_of("numbers", table.language).signs
-        power, minus, first = signs["^"], signs["\u2212"], terms[0]
+        power, minus, first = raised, signs["\u2212"], terms[0]
         printed = [f"{first.unit.singular} {power} {minus} {first.power}"]
         terms, after_per = terms[1:], False
     above = [term for term in terms if not term.per]
@@ -1345,21 +1389,31 @@ def _reading(terms: list[_Term], plural: bool, table: _Table, after_per: bool = 
             term,
             plural and position == len(above) - 1,
             words,
+            raised,
             joined,
             per=after_per and position == 0,
         )
         for position, term in enumerate(above)
     ]
-    said += [f"{words['per']} {_said(term, False, words, joined)}" for term in below]
+    said += [f"{words['per']} {_said(term, False, words, raised, joined)}" for term in below]
     return " ".join(said)
 
 
 def _said(
-    term: _Term, plural: bool, words: dict[str, str], joined: bool = False, per: bool = False
+    term: _Term,
+    plural: bool,
+    words: dict[str, str],
+    raised: str,
+    joined: bool = False,
+    per: bool = False,
 ) -> str:
+    """A term's words; a power with no word of its own after its unit, with the numbers
+    step's words (`raised`), as a power after a number reads: "metres to the power of 4"."""
     name = term.unit.plural if plural else term.unit.singular
     if term.power == 1:
         return name
+    if term.power not in (2, 3):
+        return f"{name} {raised} {term.power}"
     if term.unit.length or (
         joined and (term.per or per) and term.power == 2 and term.unit.square_after_per
     ):  # "pro Quadratsekunde" (#250, D-646)
