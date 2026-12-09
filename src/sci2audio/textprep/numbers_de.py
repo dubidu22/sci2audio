@@ -596,8 +596,10 @@ _GREEK_MU = "\u03bc"
 # the word a decimal comma or point is read as; the rules that judge a number by what a second
 # run sees after it ("1687 Komma 5" is no year, #2127) take it from here, so they cannot drift
 _DECIMAL_WORD = "Komma"
+# after a caret only as a unit's decimal power, whose words the units step reads before it
+# ("m^1,5" is "Meter hoch 1 Komma 5", #2175): checked in code
 _COMMA_DECIMAL = re.compile(
-    r"(?<![,/^])"
+    r"(?<![,/])"
     + _STOP_OR_SYMBOL
     + r"(?<![^\WxX])(?P<whole>\d{1,3}(?:\.\d{3})+|\d+),(?P<fraction>\d+)(?![\d_]|[⁺⁻^]|[.,/]\d)"
 )
@@ -669,6 +671,10 @@ def _decimals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
     found = []
     after = after or _AfterNumber(text)
     for match in _COMMA_DECIMAL.finditer(text):
+        if text[match.start() - 1 : match.start()] == "^" and not _unit_power_before(
+            text, match.start()
+        ):
+            continue  # "x^1,5": the power is the numbers step's, left as printed
         if _x_left_alone(text, match.end()) or _unit_left_alone(text, match.end()):
             continue
         if GLUED_MINUS.match(text, max(0, match.start() - 2), match.start()):
@@ -713,6 +719,12 @@ def _decimals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         words = f"{whole or '0'} {_DECIMAL_WORD} {' '.join(fraction)}"
         found.append(Candidate(*match.span(), words, _decimal_reason(match.group(), words)))
     return found
+
+
+def _unit_power_before(text: str, at: int) -> bool:
+    """True if the units step reads a unit and the words of its power up to `at`, where the
+    power's number starts: a decimal power's ("m^1,5" is "Meter hoch" and "1,5", #2175)."""
+    return any(reading.end == at for reading in readings_of("units", text, "de"))
 
 
 def _x_left_alone(text: str, end: int) -> bool:
