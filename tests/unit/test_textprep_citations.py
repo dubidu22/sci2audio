@@ -2891,9 +2891,16 @@ def test_a_run_before_or_and_a_citation_that_cannot_join_it_drops_no_reference(
     ("before", "end"), [("See ", " for it."), ("It holds ", " here."), ("As shown in ", ".")]
 )
 def test_a_run_before_or_reads_as_its_one_bracket_form(before: str, end: str, after: str) -> None:
-    """ "[1], [2] or [3, p. 4]" reads as "[1, 2] or [3, p. 4]" does, aside or needed (#1900)."""
+    """ "[1], [2] or [3, p. 4]" reads as "[1, 2] or [3, p. 4]" does, aside or needed (#1900).
+    An aside run with a page is decided as the same run without it (#2146 ruling): there the
+    list of three goes whole, as "[1], [2] or [3]" does, and the pair is read whole, as "[1,
+    2] or [3]" is."""
     runs = _read_twice(make_document([(BlockKind.PARAGRAPH, f"{before}[1], [2] or {after}{end}")]))
     bracket = _read_twice(make_document([(BlockKind.PARAGRAPH, f"{before}[1, 2] or {after}{end}")]))
+    if before == "It holds " and after == "[3, p. 4]":
+        assert runs == ("It holds here.",) * 2
+        assert bracket == ("It holds references 1 and 2 or reference 3, page 4 here.",) * 2
+        return
     assert runs == bracket
 
 

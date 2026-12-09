@@ -5564,13 +5564,13 @@ expected = [
 id = "de-citations-a-paged-pair-joined-on-by-oder-keeps-its-page"
 audit = 0
 issue = 625
-goal = "Eine Klammer mit Seite, mit 'und' an eine Klammer gebunden, an die 'oder' anschließt, liest als D-668-Paar mit ihrem Seitenwort (#625)."
+goal = "Eine Klammer mit Seite, mit 'und' an eine Klammer gebunden, an die 'oder' anschließt: ihre Seite wird nie als Quelle gehört (#625). Nebenbei wird der Lauf seit #2146 wie derselbe Lauf ohne Seite entschieden (Entscheid vom 8. Dez. 2026): eine Liste von dreien mit 'oder' geht ganz, wie 'Es gilt [12] und [4] oder [5] hier.' (vorher 'Es gilt Quelle 12, Seite 3, und Quelle 4 oder Quelle 5 hier.')."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Es gilt [12, S. 3] und [4] oder [5] hier." },
 ]
 expected = [
-    "Es gilt Quelle 12, Seite 3, und Quelle 4 oder Quelle 5 hier.",
+    "Es gilt hier.",
 ]
 
 [[case]]
@@ -8226,4 +8226,39 @@ expected = [
     "Es gilt bzw hier.",
     "Es gilt beziehungsweise Quelle 1 hier.",
     "Es gilt Quellen 1 oder 2 hier.",
+]
+
+[[case]]
+id = "de-citations-aside-oder-run-with-a-page-reads-as-without-the-page"
+audit = 0
+issue = 2146
+goal = "Ein Lauf eckiger Klammern nebenbei, mit 'oder' oder 'bzw.' verbunden, wird wie derselbe Lauf ohne Seite entschieden (Entscheid vom 8. Dez. 2026, #2146): ein Paar wird ganz gelesen, wie das gebrauchte Paar liest ('Es gilt [1] oder [3, S. 4] hier.' liest 'Es gilt Quelle 1 oder Quelle 3, Seite 4 hier.', vorher 'Es gilt oder Quelle 3, Seite 4 hier.'), eine Liste von dreien oder mehr geht ganz ('Es gilt [1], [2] oder [3, S. 4] hier.' liest 'Es gilt hier.'). Keine Quelle fällt weg, kein Bindewort bleibt allein stehen. Die gebrauchten Formen (#1900), die einfachen Paare und Listen und die Formen mit 'und' lesen wie bisher."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt [1] oder [3, S. 4] hier." },
+    { kind = "paragraph", text = "Es gilt [1] bzw. [3, S. 4] hier." },
+    { kind = "paragraph", text = "Es gilt [1, S. 2] oder [3] hier." },
+    { kind = "paragraph", text = "Es gilt [1, S. 2] oder [3, S. 4] hier." },
+    { kind = "paragraph", text = "Es gilt [1, 2] oder [3, S. 4] hier." },
+    { kind = "paragraph", text = "Es gilt [1], [2] oder [3, S. 4] hier." },
+    { kind = "paragraph", text = "Es gilt [1, S. 2], [3] oder [4] hier." },
+    { kind = "paragraph", text = "Siehe [1], [2] oder [3, S. 4]." },
+    { kind = "paragraph", text = "Siehe [1] oder [3, S. 4]." },
+    { kind = "paragraph", text = "Es gilt [1] oder [3] hier." },
+    { kind = "paragraph", text = "Es gilt [1], [2] oder [3] hier." },
+    { kind = "paragraph", text = "Es gilt [1] und [3, S. 4] hier." },
+]
+expected = [
+    "Es gilt Quelle 1 oder Quelle 3, Seite 4 hier.",
+    "Es gilt Quelle 1 beziehungsweise Quelle 3, Seite 4 hier.",
+    "Es gilt Quelle 1, Seite 2 oder Quelle 3 hier.",
+    "Es gilt Quelle 1, Seite 2 oder Quelle 3, Seite 4 hier.",
+    "Es gilt Quellen 1 und 2 oder Quelle 3, Seite 4 hier.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Siehe Quellen 1 und 2 oder Quelle 3, Seite 4.",
+    "Siehe Quelle 1 oder Quelle 3, Seite 4.",
+    "Es gilt Quellen 1 oder 3 hier.",
+    "Es gilt hier.",
+    "Es gilt hier.",
 ]

@@ -1169,6 +1169,9 @@ class _Rules:
         self._insides: dict[int, str | tuple[str, ...]] = {}
         # the join word ("and", "or") of each list of two items, a pair (#257, #622)
         self._pair_joins: dict[int, str] = {}
+        # each run of numeric brackets that holds a page and an "or", by its first bracket's
+        # opening: its items and the join before each later one, for an aside (#2146)
+        self._paged_or_runs: dict[int, tuple[list[list[_Bracket]], list[str | None]]] = {}
         self._following: dict[int, _Bracket] = {}  # the next bracket of a run, this look only
         # every square bracket of this look in text order, and each one's place (#634)
         self._squares: list[_Bracket] = []
@@ -2596,6 +2599,9 @@ class _Rules:
             )
             or any(before.lower().endswith(aside) for aside in self.words.asides)
         ) and not self._is_subject(text, at, end):
+            paged_run = self._paged_or_runs.get(node.open)
+            if paged_run is not None:
+                return self._paged_or_aside(text, node, edge, noun_start, *paged_run)
             if listed is not None and self._needed_pair(node, word, keys is not None):
                 # a pair after a word that needs two items ("both [1] and [3]", #624), or one
                 # that "or" or keys join, which "and" or "or" makes needed: both are needed,
@@ -2648,6 +2654,39 @@ class _Rules:
             # "Ref. [2]1 K" reads as "Ref. [2] 1 K" does: "Quelle 2 ein Kelvin" (#1232)
             spoken += " "
         return [(start, end, EditKind.REPLACE, spoken, reason)]
+
+    def _paged_or_aside(
+        self,
+        text: str,
+        node: _Bracket,
+        edge: int,
+        start: int,
+        items: list[list[_Bracket]],
+        joins: list[str | None],
+    ) -> list[_Found]:
+        """The edit of an aside run of numeric brackets that holds a page and an "or", decided
+        as the same run without the page (#2146): a pair that the join word makes needed is
+        read whole, each item as it reads alone, as the needed pair reads ("reference 1 or
+        reference 3, page 4", #1900); a list of three or more goes whole, as "[1], [2] or [3]"
+        does (#622, #624)."""
+        self._paired.update(bracket.open for item in items[1:] for bracket in item)
+        self._paired.update(bracket.open for bracket in items[0][1:])
+        end = items[-1][-1].close + 1
+        said = {**self.or_said, "and": self.words.and_word, "or": self.words.or_word}
+        readings = [self._spoken(self._run_inside(text, [item], [])) for item in items]
+        spoken = readings[0] + "".join(
+            (", " if join is None else f" {said[join]} ") + reading
+            for join, reading in zip(joins, readings[1:], strict=True)
+        )
+        # a word that joins as "or" does is kept as printed: "bzw." (#2059)
+        join_word = self.words.or_word if joins[0] == "or" else joins[0]
+        if len(items) == 2 and join_word in self.words.before:
+            self._run_item(node, edge, False, start, end, True, spoken)
+            printed = _printed(text[start:end])
+            reason = f'citations "{printed}" are part of the sentence: read as "{spoken}" (TP-04)'
+            return [(start, end, EditKind.REPLACE, spoken, reason)]
+        self._run_item(node, edge, False, node.open, end, False, spoken)
+        return [self._removed(text, node.open, end, "list of numeric citations")]
 
     def _run_item(
         self,
@@ -2880,6 +2919,7 @@ class _Rules:
         squares.sort(key=lambda node: node.open)
         lists: dict[int, list[_Bracket]] = {}
         self._following, self._insides, self._pair_joins = {}, {}, {}
+        self._paged_or_runs = {}
         self._squares, self._square_at = squares, {node.open: at for at, node in enumerate(squares)}
         first = 0
         while first < len(squares):
@@ -2888,6 +2928,10 @@ class _Rules:
             paged = [self._paged_item(text, item) for item in items]
             if any(paged) and any(join not in (None, "and") for join in joins):
                 # a page in an "or" run is #622's question: its brackets read as before #625
+                # where the run is needed; an aside run is decided as the same run without
+                # the page, so no reference and no join word of it is left alone (#2146)
+                if _NUMBER_GLUED_AFTER.match(text, items[-1][-1].close + 1) is None:
+                    self._paged_or_runs[head.open] = (items, joins)
                 last, items, joins = self._run(text, squares, first, pages=False)
                 paged = [False] * len(items)
             if last > first:
