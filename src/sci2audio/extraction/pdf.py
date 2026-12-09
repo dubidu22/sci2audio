@@ -391,15 +391,32 @@ def _cut_short(data: bytes, xref_valid: bool) -> bool:
     has no %%EOF at all and PDFium had to rebuild the cross-reference table or couldn't
     open the file. PDFium reads a cut file as far as it can, and the rest is lost without
     a word. A file without %%EOF whose table PDFium found valid ends where its startxref
-    says; at most the marker is missing. Bytes after a whole file's last %%EOF that hold no
-    object (zeros, a web page) are no cut. One search from the last %%EOF on, linear in
-    what follows it; nothing walks the objects."""
+    says; at most the marker is missing. So does one whose object data after its last
+    %%EOF runs to a closing `startxref <number>` (#2104): a linearized file that lost only
+    its final marker, whose last %%EOF is then the one after its first-page section. Bytes
+    after a whole file's last %%EOF that hold no object (zeros, a web page) are no cut.
+    One search from the last %%EOF on, linear in what follows it; nothing walks the
+    objects."""
     if b"%PDF-" not in data[:HEADER_ZONE]:
         return False
     end = data.rfind(b"%%EOF")
     if end < 0:
         return not xref_valid
-    return _OBJECT.search(data, end) is not None
+    if _OBJECT.search(data, end) is None:
+        return False
+    return not (xref_valid and _ends_in_startxref(data))
+
+
+def _ends_in_startxref(data: bytes) -> bool:
+    """True if the file's last word is a number after the keyword startxref, white space
+    between them and after the number allowed. Stripping, not a pattern anchored at the
+    end, keeps it linear on a long run of digits or spaces."""
+    tail = data.rstrip()
+    before_number = tail.rstrip(b"0123456789")
+    if len(before_number) == len(tail):
+        return False
+    keyword = before_number.rstrip()
+    return len(keyword) < len(before_number) and keyword.endswith(b"startxref")
 
 
 def _forbids_reading(document: pdfium.PdfDocument) -> bool:
