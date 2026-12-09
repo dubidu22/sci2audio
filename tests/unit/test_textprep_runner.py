@@ -423,6 +423,8 @@ _ACCENT_PIECES = [
     "5 \u00b0C", "4\u00d7", "[2]", " [2]", "Garc\u00b4\u0131a", "s", "5 kg", "10 kHz",
     # a sign after a power or a unit read as words (#1333)
     "x^2", "5 m3", " = ", "\u2264", "\u00b1",
+    # an abbreviation with a dropped accent glued after it (#2194)
+    "z.B.\u02c6", "i.e.\u02c6", "d.h.\u02c7\u02da",
 ]  # fmt: skip
 _PIECES = st.lists(st.sampled_from(_ACCENT_PIECES), max_size=4).map("".join)
 # the accents dropped after a letter: the acute, and those after an X read as times
@@ -459,6 +461,9 @@ _LONE = re.compile("[" + "".join(ACCENTS) + "](?![^\\W_])")
 @example(("d.h.\u00b4(Marasovic\u00b4, 2019),\u00b4\u00b4", "en"))  # #1973
 @example(("d.h.\u00b4(Marasovic, 2019),\u00b4\u00b4", "en"))  # #1973
 @example(("so.\u00b4(Smith\u00b4, 2019),\u00b4\u00b4 x", "en"))  # #1973
+@example(("\u00b4z.B.\u02c6", "de"))  # #2194: an accent after the abbreviation, dropped
+@example(("\u00b8d.h.\u02c7\u02daSch", "de"))  # #2194
+@example(("\u00b4i.e.\u02c6 here", "en"))  # #2194
 @settings(deadline=None)  # two full runs of every step per example
 def test_a_lone_accent_never_makes_a_second_run_read_differently(case: tuple[str, str]):
     text, language = case
