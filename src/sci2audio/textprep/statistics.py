@@ -7,7 +7,9 @@ The voice reads ordinary numbers well (D-54), but not the notation of a results 
 "or". This step proposes one `replace` edit per piece of notation, whose reason quotes it as
 printed; the numbers themselves stay digits for the voice (D-176).
 
-- S1 (D-177): every comparison operator, ± and ∓ read as words ("p less than .05").
+- S1 (D-177): every comparison operator, ± and ∓ read as words ("p less than .05"). An
+  author-year citation right after it, which the citations step removes, is no operand: the
+  sign is judged on what follows it ("x ≤ (Smith, 2019) / Table" stays as printed, #2183).
 - S2 (D-179): a df parenthesis after a test statistic read "of" ("t of 34", "F of 2 and 57").
 - S3: R², η², ηp², ω², ε² read "squared" and χ² "chi-square"; with a plain 2, as PDFs give
   it, only before an operator or a df parenthesis.
@@ -148,6 +150,8 @@ _NUMERIC_CITATION = re.compile(
 _DECIMAL_COMMA = re.compile(r"\d,\d")
 _LOOK_CITATION = 200  # characters looked through for the end of an author-year bracket
 _WORD_AFTER = re.compile(r"\w+")
+# a word of two letters or more, which the slashes step may join with a slash before it
+_WORD_START = re.compile(r"[^\W\d_]{2}")
 # what a second run sees after a removed citation that makes the arrow before it read: an
 # arrow read as words, and in a document that names a derivation a starred one ("A ⇒ [1] ⇒
 # B", "A⇒[1]∗⇒A", #1595)
@@ -685,7 +689,8 @@ def _operators(
         past = links_at.get(end, end) if links_at and not cut else end
         if past != end:
             after = plain[past] if past < len(plain) else ""
-        if not (joined or _OPERAND.match(seen, _SPACE.match(seen, past).end()) or minus_read):  # type: ignore[union-attr]
+        operand_at = _SPACE.match(seen, past).end()  # type: ignore[union-attr]
+        if not (joined or minus_read or _operand_after_sign(seen, operand_at, language)):
             continue
         if op in "<>=" and (
             (before in ARROW_JOINS and not LEFT_ARROW_TAIL.search(plain, max(0, start - 16), start))
@@ -1176,6 +1181,31 @@ def _operand_after_arrow(plain: str, position: int, language: str, derivation: b
             return True
     ahead = _STARRED_ARROW_AHEAD if derivation else _ARROW_AHEAD
     return ahead.match(plain, at) is not None
+
+
+def _operand_after_sign(plain: str, at: int, language: str) -> bool:
+    """True if an operand starts at `at`, after a comparison sign, as a second run sees it:
+    past the author-year citations there, which the citations step removes, one or a run of
+    them ("x ≤ (Smith, 2019) 3" is "x ≤ 3", but "x ≤ (Smith, 2019) / Table" is "x ≤ /
+    Table" and "x ≤ (Smith, 2019)." "x ≤.", #2183). A numeric bracket right after the sign
+    is no citation to that step and stays, an operand ("x ≤ [1] / Table"). Past a removed
+    citation a slash before a symbol or a number counts with it, as the slashes step keeps
+    that slash after the sign's words on a second run ("x ≥ (Smith, 2019) / y"), while one
+    before a word, citations it removes aside, would read "and" there ("x ≤ (Smith, 2019) /
+    (Lee, 2018) Table" is "x ≤ / Table")."""
+    end = _citation_end(plain, at, language)
+    if (
+        end is None
+        or _NUMERIC_CITATION.match(plain, at)
+        or _citation_shapes(_language_of(language))[0].match(plain, at)
+    ):
+        return _OPERAND.match(plain, at) is not None
+    at = _past_removed_citations(plain, at, language)
+    if plain[at : at + 1] == "/":
+        after = _SPACE.match(plain, at + 1).end()  # type: ignore[union-attr]
+        after = _past_removed_citations(plain, after, language)
+        return _OPERAND.match(plain, after) is not None and not _WORD_START.match(plain, after)
+    return _OPERAND.match(plain, at) is not None
 
 
 def _citations_end(plain: str, at: int, language: str) -> tuple[int, bool] | None:

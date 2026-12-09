@@ -8528,3 +8528,18 @@ expected = [
     "Es sind 2 pro Meter und 2 Meter hoch 4 hier.",
     "Es sind 2 m⁴ s⁻¹ und 2 km⁴ hier.",
 ]
+
+[[case]]
+id = "de-statistics-a-comparison-sign-before-a-removed-citation-is-judged-past-it"
+audit = 0
+issue = 2183
+goal = "Eine Quellenangabe, die der Zitat-Schritt direkt nach einem Vergleichszeichen entfernt, ist kein Operand: Das Zeichen wird nach dem beurteilt, was nach ihr folgt, wie ein zweiter Lauf es liest. 'x ≤ (Müller, 2019) / Tabelle' liest sich in beiden Läufen 'x ≤ / Tabelle', wo es zuerst 'x kleiner oder gleich / Tabelle' und dann 'x kleiner oder gleich und Tabelle' las (D-577, #2183, Entscheidung vom 8. Dezember 2026)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "x ≤ (Müller, 2019) / Tabelle" },
+    { kind = "paragraph", text = "x ≤ (Müller, 2019) Tabelle" },
+]
+expected = [
+    "x ≤ / Tabelle",
+    "x kleiner oder gleich Tabelle",
+]

@@ -883,6 +883,10 @@ _RISKY = st.sampled_from(
 # label, so "Eq." stays and the slash too, as a second run reads "Eq. / Table" (#2000)
 @example(pieces=["Eq.", "((Smith, 2019) and/or (Lee, 2018))", "/", "Table"], language="en")
 @example(pieces=["Eq.", "(Smith, 2019)", "/", "Table"], language="en")
+# a comparison sign before a citation that goes, then a slash: the sign is judged on what
+# follows the citation, so it stays as the slash does, as a second run reads "x ≤ / Table"
+# (#2183)
+@example(pieces=["x ≤", "(Smith, 2019)", "/", "Table"], language="en")
 def test_label_words_signs_runs_and_nests_read_the_same_on_a_second_run(
     pieces: list[str], language: str
 ) -> None:
