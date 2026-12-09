@@ -28,13 +28,12 @@ AGREEING = make_document(
     ]
 )
 
-# #2162, open: the units step leaves the "x" glued to "[12, p. 3]" as printed, but after the
-# words the citations step reads there ("reference 12, page 3") it reads "times", as a second
-# run does
-FACTOR_AFTER_CITATION = make_document(
+# #2221, open: the units step leaves the "x" glued to "ca.5" as printed, but after the words
+# the abbreviations step reads there ("circa 5") it reads "times", as a second run does
+FACTOR_AFTER_ABBREVIATION = make_document(
     [
         (BlockKind.PARAGRAPH, "The first block stays as printed."),
-        (BlockKind.PARAGRAPH, "See [12, p. 3]x here."),
+        (BlockKind.PARAGRAPH, "See ca.5x here."),
     ]
 )
 
@@ -51,18 +50,18 @@ def test_a_document_whose_views_already_agree_reports_nothing() -> None:
 
 
 def test_a_known_second_run_issue_is_reported_with_its_block_span_and_two_steps() -> None:
-    report = settle_check(FACTOR_AFTER_CITATION, EN)
+    report = settle_check(FACTOR_AFTER_ABBREVIATION, EN)
 
     (found,) = report.disagreements
     assert found.block == 1
     assert found.step == "units"
-    assert found.others == ("citations",)
-    # the units step would read "x" as a factor after the citation the other step reads
-    assert found.span == Span(1, 14, 15)
-    assert FACTOR_AFTER_CITATION.text_of(found.span) == "x"
+    assert found.others == ("abbreviations",)
+    # the units step would read "x" as a factor after the abbreviation the other step reads
+    assert found.span == Span(1, 8, 9)
+    assert FACTOR_AFTER_ABBREVIATION.text_of(found.span) == "x"
     assert (found.was, found.would_be) == ("x", " times")
     assert report.changed_blocks == frozenset({1})
-    assert report.pairs() == {("units", "citations"): 1}
+    assert report.pairs() == {("units", "abbreviations"): 1}
 
 
 def test_the_other_step_is_named_where_its_edit_stands_in_another_block() -> None:
@@ -83,24 +82,24 @@ def test_the_other_step_is_named_where_its_edit_stands_in_another_block() -> Non
 
 
 def test_the_check_times_both_rounds() -> None:
-    report = settle_check(FACTOR_AFTER_CITATION, EN)
+    report = settle_check(FACTOR_AFTER_ABBREVIATION, EN)
 
     assert report.first_round > 0
     assert report.extra_round > 0
 
 
 def test_the_check_changes_neither_the_document_nor_the_first_round() -> None:
-    before = run_steps(FACTOR_AFTER_CITATION, EN)
+    before = run_steps(FACTOR_AFTER_ABBREVIATION, EN)
 
-    settle_check(FACTOR_AFTER_CITATION, EN)
+    settle_check(FACTOR_AFTER_ABBREVIATION, EN)
 
-    assert run_steps(FACTOR_AFTER_CITATION, EN) == before
+    assert run_steps(FACTOR_AFTER_ABBREVIATION, EN) == before
 
 
 def test_a_step_of_a_switched_off_category_is_not_checked() -> None:
-    off = {step.category for step in BUILT_IN_STEPS if step.id == "citations"}
+    off = {step.category for step in BUILT_IN_STEPS if step.id == "abbreviations"}
 
-    report = settle_check(FACTOR_AFTER_CITATION, EN, switched_off=off)
+    report = settle_check(FACTOR_AFTER_ABBREVIATION, EN, switched_off=off)
 
     assert report.disagreements == ()
 
@@ -120,12 +119,12 @@ def test_the_script_prints_the_report_for_a_text(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     script = load_script()
-    monkeypatch.setattr(sys, "argv", ["settle_check.py", "en", "See [12, p. 3]x here."])
+    monkeypatch.setattr(sys, "argv", ["settle_check.py", "en", "See ca.5x here."])
 
     assert script.main() == 1
 
     printed = capsys.readouterr().out
-    assert "citations" in printed
+    assert "abbreviations" in printed
     assert "units" in printed
     assert "'x' -> ' times'" in printed
 

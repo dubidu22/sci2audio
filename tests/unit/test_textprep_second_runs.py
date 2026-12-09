@@ -7,12 +7,15 @@
 after it (#1010). Each is pinned on the printed text and on its first run's script, in English
 and German."""
 
+import re
+
 import pytest
 
 from sci2audio.core import BlockKind
 from sci2audio.testing import make_document, rebuilt_from_script
 from sci2audio.textprep import StepContext, run_steps, spoken_text
 from sci2audio.textprep.notation import in_ascii_run
+from sci2audio.textprep.units import _compiled, _numbers_a_source
 
 
 def _both_runs(text: str, language: str, kind: BlockKind = BlockKind.PARAGRAPH) -> tuple[str, str]:
@@ -402,3 +405,29 @@ def test_a_heading_reads_a_part_number_as_a_paragraph_does(printed: str, said: s
 def test_an_ascii_arrow_after_a_pieced_left_arrow(text: str, arrow: str, in_run: bool) -> None:
     start = text.rindex(arrow)
     assert in_ascii_run(text, start, arrow) is in_run
+
+
+@pytest.mark.parametrize(
+    ("text", "language", "numbers_a_source"),
+    [
+        # #2162: the page the citations step reads after a source's number is the source's
+        ("reference 12, page 3", "en", True),
+        ("references 1 and 2, pages 3 to 4", "en", True),
+        ("Quelle 12, Seite 3", "de", True),
+        ("Quellen 1 und 2, Seiten 3 bis 4", "de", True),
+        # ... while a page with no source before it is a quantity's number
+        ("page 3", "en", False),
+        ("It is 12, page 3", "en", False),
+        ("Seite 3", "de", False),
+    ],
+)
+def test_a_page_after_a_source_numbers_the_source(
+    text: str, language: str, numbers_a_source: bool
+) -> None:
+    table = _compiled(language)
+    assert table is not None
+    page = re.search(r"[Pp]ages?|Seiten?", text)
+    assert page is not None
+    numbers = [m.start() for m in re.finditer(r"\d+", text) if m.start() > page.start()]
+    assert numbers
+    assert {_numbers_a_source(text, start, table) for start in numbers} == {numbers_a_source}
