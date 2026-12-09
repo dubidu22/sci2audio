@@ -9927,3 +9927,25 @@ expected = [
     "As Smith and (RNN) show, it holds.",
     "It holds (RNN) and (RNNGs) here.",
 ]
+
+[[case]]
+id = "statistics-a-minus-at-a-line-end-after-a-sign-is-glued-to-its-number"
+audit = 0
+issue = 2153
+goal = "A '-' at a line end right after '<', '>' or '=', a digit starting the next line, is a minus glued to its number, as the line-end hyphens step keeps it ('<-\\n0' is '<-0' then), so the sign reads as words on the first run as on a second: '<-\\n0' reads 'less than -0' (ruling of 8 Dec 2026, #2153). A '-' at a line end before anything but a letter or a digit keeps its line break, and the sign stays as printed beside it ('x <-\\n.5 y' reads 'x <- .5 y')."
+blocks = [
+    { kind = "paragraph", text = "<-\n0" },
+    { kind = "paragraph", text = "x >-\n3 y" },
+    { kind = "paragraph", text = "x =-\n3 y" },
+    { kind = "paragraph", text = "x <-3 y" },
+    { kind = "paragraph", text = "x <- 3 y" },
+    { kind = "paragraph", text = "x <-\n.5 y" },
+]
+expected = [
+    "less than -0",
+    "x greater than -3 y",
+    "x equals -3 y",
+    "x less than -3 y",
+    "x <- 3 y",
+    "x <- .5 y",
+]

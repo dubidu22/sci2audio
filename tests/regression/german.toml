@@ -8305,3 +8305,22 @@ expected = [
     "Es gilt (RNN), hier.",
     "Es gilt (RNN) und (RNNGs) hier.",
 ]
+
+[[case]]
+id = "de-statistics-a-minus-at-a-line-end-after-a-sign-is-glued-to-its-number"
+audit = 0
+issue = 2153
+goal = "Ein '-' am Zeilenende direkt nach '<', '>' oder '=', vor einer Ziffer am Anfang der nächsten Zeile, ist ein Minus an seiner Zahl, wie der Schritt für Trennstriche am Zeilenende es behält ('<-\\n3' ist dann '<-3'), so dass das Zeichen im ersten Lauf wie im zweiten als Wörter gelesen wird: 'x <-\\n3 y' liest 'x kleiner als -3 y' (Entscheid vom 8. Dez. 2026, #2153). Vor etwas anderem als einem Buchstaben oder einer Ziffer behält der Strich seinen Zeilenumbruch, und das Zeichen bleibt wie gedruckt ('x <-\\n.5 y' liest 'x <- .5 y')."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "x <-\n3 y" },
+    { kind = "paragraph", text = "x >-\n3 y" },
+    { kind = "paragraph", text = "x <-3 y" },
+    { kind = "paragraph", text = "x <-\n.5 y" },
+]
+expected = [
+    "x kleiner als -3 y",
+    "x größer als -3 y",
+    "x kleiner als -3 y",
+    "x <- .5 y",
+]
