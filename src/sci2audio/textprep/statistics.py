@@ -91,6 +91,7 @@ from sci2audio.textprep.statistics_de import (
     find_statistics_de,
 )
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
+from sci2audio.textprep.wording import wording_for
 
 OPERATORS = {
     "=": "equals",
@@ -1032,10 +1033,15 @@ def _named_in_prose(
     word at `right_start` goes with a removal after it (`_join_word_goes`), and a second run
     finds the join word after that removal there, a word that names nothing, however either
     is printed ("The arrow ⇒ & [1] and B", #1896)."""
-    after = right_start
+    # a second run sees the word after the citations that go there ("the arrow ⇒ [5] holds"
+    # is "the arrow ⇒ holds"), or the noun of a pair the citations step reads ("the arrow ⇒
+    # references 1 or 2 holds", #2179)
+    right_start = after = _past_removed_citations(plain, right_start, language)
     while after < len(plain) and after - right_start < _PROSE_REACH and _in_word(plain[after]):
         after += 1
     word_after = "" if joined else plain[right_start:after]
+    if not joined and _citations_end(plain, right_start, language) is not None:
+        word_after = wording_for(language).references
     if not (joined or _prose_word(word_after)):
         return False
     if said_before is not None:
@@ -1117,24 +1123,17 @@ def _operand_after_arrow(plain: str, position: int, language: str, derivation: b
     is a join word that goes with a bracket after it right after the arrow then ("A ⇒ [1] &
     [B]" is "A ⇒ & [B]", #1896)."""
     at, negated, cited, cited_end = position, False, False, position
-    gap = _citation_shapes(_language_of(language))[1]
-    read_joins = CITATION_WORDS[_language_of(language)].before
     while True:
         if negation := _NEGATIONS.match(plain, at):
             at, negated = negation.end(), True
             continue
-        end = _citation_end(plain, at, language)
-        if end is None:
+        run = _citations_end(plain, at, language)
+        if run is None:
             break
-        cited, items, numeric, either = True, 1, plain[at] == "[", False
-        while (joined := gap.match(plain, end)) and (
-            more := _citation_end(plain, joined.end(), language)
-        ) is not None:
-            numeric = numeric and plain[joined.end()] == "["
-            either = either or (joined["or"] or "").lower() in read_joins
-            end, items = more, items + 1
-        if items == 2 and numeric and either:
+        end, read = run
+        if read:
             return True  # a pair the citations step reads: "references 1 or 2" (#622, #2059)
+        cited = True
         at, cited_end = _SPACE.match(plain, end).end(), end  # type: ignore[union-attr]
     if negated and at and plain[at - 1].isspace():
         word = _WORD_AFTER.match(plain, at)
@@ -1150,6 +1149,34 @@ def _operand_after_arrow(plain: str, position: int, language: str, derivation: b
             return True
     ahead = _STARRED_ARROW_AHEAD if derivation else _ARROW_AHEAD
     return ahead.match(plain, at) is not None
+
+
+def _citations_end(plain: str, at: int, language: str) -> tuple[int, bool] | None:
+    """Where the citations beside an arrow that start at `at` end, one or a list of them
+    (`_citation_shapes`), and whether the citations step reads them rather than removing
+    them, as it reads a numeric pair joined by "or" or "bzw." ("references 1 or 2", #622,
+    #2059); None if no citation starts there."""
+    end = _citation_end(plain, at, language)
+    if end is None:
+        return None
+    gap = _citation_shapes(_language_of(language))[1]
+    read_joins = CITATION_WORDS[_language_of(language)].before
+    items, numeric, either = 1, plain[at] == "[", False
+    while (joined := gap.match(plain, end)) and (
+        more := _citation_end(plain, joined.end(), language)
+    ) is not None:
+        numeric = numeric and plain[joined.end()] == "["
+        either = either or (joined["or"] or "").lower() in read_joins
+        end, items = more, items + 1
+    return end, items == 2 and numeric and either
+
+
+def _past_removed_citations(plain: str, at: int, language: str) -> int:
+    """Where the text after `at` goes on as a second run sees it: past the citations there
+    that the citations step removes, but not past a pair it reads."""
+    while (run := _citations_end(plain, at, language)) is not None and not run[1]:
+        at = _SPACE.match(plain, run[0]).end()  # type: ignore[union-attr]
+    return at
 
 
 @cache
