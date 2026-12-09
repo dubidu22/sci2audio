@@ -131,6 +131,15 @@ def _one_arrow(glyphs: str) -> str:
     return _ONE_ARROW[glyphs[0], glyphs[-1]]
 
 
+def one_arrow_at_end(text: str) -> str:
+    """`text` with a left arrow printed in pieces at its end ("←−", "←−−", "⇐=") cut to its one
+    arrow ("←", "⇐"): the numbers step reads it so, and a second run sees only that arrow, so
+    the sign before a bracket is judged on it, never on its last piece (#1408, #2180). A right
+    arrow in pieces ends in its arrow already."""
+    tail = LEFT_ARROW_TAIL.search(text) or PIECED_LEFT_DOUBLE_END.search(text)
+    return text[: tail.start() + 1] if tail else text
+
+
 def as_one_arrow(text: str, found: Sequence[Candidate]) -> str:
     """The text with each arrow `arrows` found written as its one arrow, repeated to the
     printed length, so other rules decide on a first run as a second run will (spans stay

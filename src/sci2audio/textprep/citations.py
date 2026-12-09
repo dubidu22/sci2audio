@@ -79,8 +79,8 @@ from sci2audio.textprep.links import (
 from sci2audio.textprep.notation import (
     CITATION_ITEM,
     CITATION_NUMBER,
-    PIECED_LEFT_DOUBLE_END,
     Candidate,
+    one_arrow_at_end,
 )
 from sci2audio.textprep.numbers_de import YEAR_WORDS
 from sci2audio.textprep.readings import (
@@ -692,7 +692,8 @@ def _bare(text: str, open_at: int, language: str) -> bool:
     ("x equals (153/150)", "x times (153/150)", "x ungefähr (153/150)")."""
     if open_at and not text[open_at - 1].isspace() and text[open_at - 1] not in "„“”\"'’»«":
         return False
-    before = text[max(0, open_at - _LOOK_BACK) : open_at].rstrip()
+    # "⇐= (153/150)" is judged as "⇐ (153/150)", as a second run sees it (#2180)
+    before = one_arrow_at_end(text[max(0, open_at - _LOOK_BACK) : open_at].rstrip())
     if not before:
         return True
     if before[-1] in _MATHS_SIGNS or before[-1] in _MORE_SIGNS:
@@ -3294,10 +3295,9 @@ class _Rules:
         previous = before.split()[-1] if before.split() else ""
         if self.said_sign.search(before) or self.said_operator.search(before):
             return True
-        if PIECED_LEFT_DOUBLE_END.search(previous):
-            # "⇐= [5]": the "=" is a piece of the arrow a second run sees as "⇐", no maths
-            # sign, so the citation goes as after "⇐" (#1408)
-            previous = previous.rstrip("=")
+        # "⇐= [5]" is judged as "⇐ [5]", where the citation goes (#1408), and "←− [5]" as
+        # "← [5]", where the bracket stays (#2180): a second run sees only the one arrow
+        previous = one_arrow_at_end(previous)
         return bool(previous) and (
             previous[-1] in _MATHS_SIGNS
             or _is_label_word(previous.lstrip("(["), self.words.numbered)
