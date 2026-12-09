@@ -8380,3 +8380,40 @@ expected = [
     "5 pro Quadratmeter\u20131998",
     "5 pro Quadratmeter bis 19 hundert 98",
 ]
+
+[[case]]
+id = "de-citations-und-oder-joins-a-run-of-citations-as-oder-does"
+audit = 0
+issue = 2139
+goal = "'und/oder' between two citation brackets, also with spaces around the slash ('und / oder'), joins a run as 'oder' does (#622, #2015), for author-year, mixed and square-bracket runs, so the whole run is decided at once and no 'und/oder' is left behind (ruling of 8 Dec 2026, #2139): an aside run goes whole, 'Es gilt (Smith, 2019) und/oder (Lee, 2020) hier.' reads 'Es gilt hier.' (read 'Es gilt und/oder hier.' before); a run the sentence needs reads whole, with 'und/oder' as printed: 'Siehe (Smith, 2019) und/oder (Lee, 2020).' reads 'Siehe Smith und/oder Lee.' (read 'Siehe Smith und/oder.' before), 'Siehe [1] und/oder [3].' reads 'Siehe Quellen 1 und/oder 3.'. After a word that needs two items ('beide') the pair is read, and a needed run of numbers with a page reads whole, each item as it reads alone. Unchanged: 'oder' runs and lists, a nest joined by 'und/oder', and 'und/oder' between words."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt (Smith, 2019) und/oder (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Siehe (Smith, 2019) und/oder (Lee, 2020)." },
+    { kind = "paragraph", text = "Siehe (Müller, 2019), (Weber, 2018) und/oder (Lee, 2020)." },
+    { kind = "paragraph", text = "Es gilt [1] und/oder (Müller, 2019) hier." },
+    { kind = "paragraph", text = "Es gilt [1] und/oder [3] hier." },
+    { kind = "paragraph", text = "Siehe [1] und/oder [3]." },
+    { kind = "paragraph", text = "Es gilt (Müller, 2019) und / oder (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Beide [1] und/oder [3] gelten." },
+    { kind = "paragraph", text = "Siehe [1, S. 3] und/oder [3]." },
+    { kind = "paragraph", text = "Es gilt [1, S. 3] und/oder [3] hier." },
+    { kind = "paragraph", text = "Es gilt ((Müller, 2019) und/oder (Lee, 2020)) hier." },
+    { kind = "paragraph", text = "Siehe [1] oder [3]." },
+    { kind = "paragraph", text = "Es gilt für Katzen und/oder Hunde (Müller, 2019) hier." },
+]
+expected = [
+    "Es gilt hier.",
+    "Siehe Smith und/oder Lee.",
+    "Siehe Müller, Weber und/oder Lee.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Siehe Quellen 1 und/oder 3.",
+    "Es gilt hier.",
+    "Beide Quellen 1 und/oder 3 gelten.",
+    "Siehe Quelle 1, Seite 3 und/oder Quelle 3.",
+    "Es gilt hier.",
+    "Es gilt hier.",
+    "Siehe Quellen 1 oder 3.",
+    "Es gilt für Katzen und/oder Hunde hier.",
+]

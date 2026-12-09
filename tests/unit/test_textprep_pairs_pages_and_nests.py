@@ -707,6 +707,8 @@ _PIECES = st.sampled_from(
         "(RNNGs; Dyer et al., 2016)",
         # #2141: one with its citation first, and a bracket that stays as printed
         "(Dyer et al., 2016; RNNGs)", "(RNN)", "and/or",
+        # #2139: "and/or" joins a run as "or" does, also with spaces around the slash
+        "und/oder", "and / or", "[1] and/or [3]", "[1] und/oder [3]",
     ]
 )  # fmt: skip
 

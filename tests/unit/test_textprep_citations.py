@@ -424,6 +424,26 @@ def test_a_run_joined_by_or_is_one_edit_named_as_printed() -> None:
     }
 
 
+@pytest.mark.parametrize("join", ["and/or", "and / or"])
+def test_a_run_joined_by_and_or_is_one_edit_named_as_printed(join: str) -> None:
+    """ "and/or" joins a run as "or" does (#2139): one edit for the whole run."""
+    (aside,) = edits(f"It holds (Smith, 2019) {join} (Lee, 2020) here.")
+    assert aside.kind is EditKind.REMOVE
+    assert (
+        aside.reason == f'run of citations "(Smith, 2019) {join} (Lee, 2020)" is not read (TP-03)'
+    )
+    (pair,) = edits(f"It holds [1] {join} [3] here.")
+    assert pair.kind is EditKind.REMOVE
+    assert pair.reason == f'pair of numeric citations "[1] {join} [3]" is not read (TP-03)'
+    needed = edits("See (Smith, 2019) and/or (Lee, 2020).")
+    assert {edit.reason for edit in needed} == {
+        'citations "(Smith, 2019) and/or (Lee, 2020)" are part of the sentence: read as '
+        '"Smith and/or Lee" (TP-04)'
+    }
+    (numbers,) = edits("See [1] and/or [3].")
+    assert numbers.replacement == "references 1 and/or 3"
+
+
 def test_brackets_are_matched_as_a_tree() -> None:
     (outer,) = brackets("a (b [c] (d) e) f")
     assert (outer.open, outer.close) == (2, 14)
