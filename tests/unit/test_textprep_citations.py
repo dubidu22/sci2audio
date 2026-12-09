@@ -1962,6 +1962,51 @@ def test_a_page_reference_is_read_once_the_signal_is_gone() -> None:
     assert _runs(blocks, "en", True) == (read + "2019, page 150) here.",) * 2
 
 
+@pytest.mark.parametrize(
+    ("language", "text", "said"),
+    [
+        # a year before a page reference the signal in another block takes away is read as
+        # the second run reads it once the reference is gone (#2094)
+        ("de", "1998 (153/150).", "19 hundert 98."),
+        ("de", "1998 (1998, 195; 2019, 150).", "19 hundert 98."),
+        ("de", "1998 (1998, 195–197; 2019, 150).", "19 hundert 98."),
+        # ... and so is what the units, numbers and abbreviations steps read past it
+        ("de", "Es sind 20 (153/150) km/h.", "Es sind 20 Kilometer pro Stunde."),
+        ("en", "It is 20 (153/150) km/h.", "It is 20 kilometres per hour."),
+        ("de", "Wir sahen 1998 (153/150) km.", "Wir sahen 1998 Kilometer."),
+        ("en", "We saw 1998 (153/150) km.", "We saw 1,998 kilometres."),
+        ("en", "There were 1998 (153/150) samples.", "There were 1,998 samples."),
+        ("en", "We had 3 (153/150) x 4 cases.", "We had 3 times 4 cases."),
+        ("en", "We had 3x (153/150) > 2.", "We had 3 times greater than 2."),
+        ("de", "Siehe S. (153/150) 12 f.", "Siehe Seite 12 folgende."),
+        # the signal in the text itself, as before (#1414)
+        ("de", "Im Jahr 1998 (153/150) gab es.", "Im Jahr 19 hundert 98 gab es."),
+        ("de", "Im Jahr 1998 (1988/2019, 153/150) gab es.", "Im Jahr 19 hundert 98 gab es."),
+    ],
+)
+def test_what_stands_before_a_page_reference_is_read_past_it_with_the_signal_elsewhere(
+    language: str, text: str, said: str
+) -> None:
+    signal = {"en": "Ruthard describes it.", "de": "Ruthard beschreibt es."}[language]
+    assert _runs([_SIGNAL[language], text], language, False) == (f"{signal} {said}",) * 2
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("1998 (153/150).", "1998 (153/150)."),
+        ("1998 (1998, 195; 2019, 150).", "1998 (1998, 195; 2019, 150)."),
+        ("1998 (1998, 195–197; 2019, 150).", "1998 (1998, 195 bis 197; 2019, 150)."),
+        ("Es sind 20 (153/150) km/h.", "Es sind 20 (153/150) km/h."),
+    ],
+)
+def test_without_the_signal_a_page_pair_is_no_reference_to_read_past(text: str, said: str) -> None:
+    assert (
+        _runs(["Ruthard beschreibt es.", text], "de", False)
+        == (f"Ruthard beschreibt es. {said}",) * 2
+    )
+
+
 _PAGES = st.integers(min_value=1, max_value=12_000)
 
 

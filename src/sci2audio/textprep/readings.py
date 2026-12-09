@@ -127,12 +127,15 @@ class Finder:
     """A step's finder ("my readings in this block text, in this language"), the steps whose
     readings it asks for, and the step's words in a language. `kinds` names the kinds of
     unread span a finder asks about where no row of the table names them for it: a question
-    that is not a step's own has no row (#2122)."""
+    that is not a step's own has no row (#2122). `editions` is the finder that reads the
+    document's edition signal (D-812) as a keyword of its own, where the asker passes it: it
+    asks the citation guess, which knows the signal only from the asker (#2094)."""
 
-    read: Callable[[str, str], Sequence[Reading]]
+    read: Callable[..., Sequence[Reading]]
     asks: tuple[str, ...] = ()
     words: Callable[[str], Words] = lambda _language: Words()
     kinds: tuple[Unread, ...] = ()
+    editions: bool = False
 
 
 class ReadingsError(RuntimeError):
@@ -149,13 +152,17 @@ class ReadingsLoopError(ReadingsError):
         )
 
 
-def readings_of(step: str, text: str, language: str) -> tuple[Reading, ...]:
-    """The readings of the built-in step `step` in the whole of `text`, in text order."""
-    if step not in _finders():
+def readings_of(
+    step: str, text: str, language: str, *, editions: bool = False
+) -> tuple[Reading, ...]:
+    """The readings of the built-in step `step` in the whole of `text`, in text order;
+    `editions` is the document's edition signal, for a finder that reads it (`Finder`)."""
+    finder = _finders().get(step)
+    if finder is None:
         raise ReadingsError(f'no built-in step "{step}" offers readings')
     asking = _enter(step)
     try:
-        return _read(step, text, language)
+        return _read(step, text, language, editions and finder.editions)
     finally:
         asking.pop()
 
@@ -359,7 +366,9 @@ def dependencies() -> dict[str, tuple[str, ...]]:
 # a book's blocks, each in the few forms the steps read it in: the runner runs one step over
 # every block before the next, and the later step's questions should still find the answers
 @lru_cache(maxsize=8192)
-def _read(step: str, text: str, language: str) -> tuple[Reading, ...]:
+def _read(step: str, text: str, language: str, editions: bool) -> tuple[Reading, ...]:
+    if editions:
+        return tuple(_finders()[step].read(text, language, editions=True))
     return tuple(_finders()[step].read(text, language))
 
 
@@ -374,7 +383,10 @@ def _finders() -> dict[str, Finder]:
         # the units step asks where citations go, which asks whether an abbreviation before
         # one reads its full stop ("z.B.(Müller, 2019)00X", #1329)
         "units": Finder(
-            units.find_readings, asks=("statistics", "abbreviations"), words=units.words
+            units.find_readings,
+            asks=("statistics", "abbreviations"),
+            words=units.words,
+            editions=True,
         ),
         # a finder sees one block's text, no document: in a document that names a derivation
         # the statistics step's edits say "derives" where its readings say "implies", and
@@ -734,10 +746,14 @@ def unread_in(
     language: str,
     block_kind: BlockKind = BlockKind.PARAGRAPH,
     label: str = "",
+    *,
+    editions: bool = False,
 ) -> tuple[tuple[int, int], ...]:
     """The spans of `kind`, a kind found in one text, that its step finds in a block of
     `block_kind` and `label` holding `text` alone, in order, whatever the job's switches say
-    (a view applies them). Links and the citation guess are kept by text and language."""
+    (a view applies them). Links and the citation guess are kept by text and language, the
+    guess by the document's edition signal too (`editions`, which only it reads): an asker
+    that knows the document passes it, as the citations step knows it (D-812, #2094)."""
     if kinds()[kind].whole_document:
         raise UnreadError(f'"{kind}" are found for a whole document, not in one text')
     asking = _enter(kind)
@@ -745,7 +761,7 @@ def unread_in(
         if kind is Unread.LINKS:
             return _links(text, block_kind, label, language)
         if kind is Unread.CITATION_GUESS:
-            return _guess(text, language)
+            return _guess(text, language, editions)
         if kind is Unread.DROPPED_ACCENTS:
             return tuple(_producers().dropped(text, language))
         if kind is Unread.JOINED_ACCENTS:
@@ -769,11 +785,15 @@ class Removed:
     ("1234 [12] = 5" is "1,234 equals 5", #1735). The units step reads a unit after a citation
     that stays, a source's number, as printed (`_numbers_a_source`, #405). Without
     `citations` only the links step's removals count: for a step the citation guess asks,
-    which may not ask the guess in turn (the statistics step, #1853)."""
+    which may not ask the guess in turn (the statistics step, #1853). `editions` is the
+    document's edition signal, where the asker knows the document (`unread_in`, #2094)."""
 
-    def __init__(self, text: str, language: str, *, citations: bool = True) -> None:
+    def __init__(
+        self, text: str, language: str, *, citations: bool = True, editions: bool = False
+    ) -> None:
         self._text = text
         self._language = language
+        self._editions = editions
         self._links: dict[int, int] | None = None
         # no citation is removed where the guess is not asked
         self._citations: tuple[tuple[int, int], ...] | None = None if citations else ()
@@ -837,7 +857,9 @@ class Removed:
         """The start of a citation or link removed that ends at `end`, if one does."""
         if end and self._text[end - 1] in ")]":
             if self._citations is None:
-                self._citations = unread_in(Unread.CITATION_GUESS, self._text, self._language)
+                self._citations = unread_in(
+                    Unread.CITATION_GUESS, self._text, self._language, editions=self._editions
+                )
             for start, stop in self._citations:
                 if stop == end:
                     return start
@@ -869,7 +891,9 @@ class Removed:
             return end, end
         if self._citations is None:
             # the citation guess runs only once a bracket stands right after a number
-            self._citations = unread_in(Unread.CITATION_GUESS, text, self._language)
+            self._citations = unread_in(
+                Unread.CITATION_GUESS, text, self._language, editions=self._editions
+            )
         at = bisect.bisect_left(self._citations, (end, end))
         if at < len(self._citations):
             start, stop = self._citations[at]
@@ -933,6 +957,13 @@ def unread_spans(
     return found
 
 
+def edition_signal(document: Document) -> bool:
+    """True if `document` cites two editions of a work (D-812): the signal an asker that
+    knows the document passes the citation guess (`unread_in`), as the citations step
+    judges a page pair by it wherever in the document it stands (#2094)."""
+    return _producers().signal(document)
+
+
 def second_run(step: str, document: Document, context: StepContext) -> SecondRun:
     """The blocks of `document` as a second run reads them for the built-in step `step`,
     with the job's `context`: refused for a step with no row in the table."""
@@ -962,6 +993,15 @@ class SecondRun:
         # the accents of a text, which two sets of one step read through alike
         self._in_text: dict[tuple[Unread, str, str], tuple[tuple[int, int], ...]] = {}
         self._regardless: dict[str, dict[int, tuple[tuple[int, int], ...]]] = {}
+        self._editions: bool | None = None
+
+    @property
+    def editions(self) -> bool:
+        """The document's edition signal (D-812), found once: the citation guess knows it as
+        the citations step does, wherever in the document it stands (#2094)."""
+        if self._editions is None:
+            self._editions = edition_signal(self.document)
+        return self._editions
 
     def blocks(self) -> Iterator[BlockView]:
         """Each block the inline steps read as a paragraph's (`read_as_prose`), in order."""
@@ -1141,10 +1181,16 @@ class BlockView:
                 seen, kept = without = _read_without(text, removed)
                 without_at = len(removed)
                 language = _language(context.language, kind.by_tag or read.whole_tag)
+                editions = read.kind is Unread.CITATION_GUESS and run.editions
                 spans = [
                     (kept[start], kept[end - 1] + 1 if end > start else kept[start])
                     for start, end in unread_in(
-                        read.kind, seen, language, self.block.kind, self.block.label
+                        read.kind,
+                        seen,
+                        language,
+                        self.block.kind,
+                        self.block.label,
+                        editions=editions,
                     )
                 ]
             else:
@@ -1332,7 +1378,7 @@ def _links(
 
 
 @lru_cache(maxsize=256)
-def _guess(text: str, language: str) -> tuple[tuple[int, int], ...]:
+def _guess(text: str, language: str, editions: bool) -> tuple[tuple[int, int], ...]:
     # read as the citations step reads a block, without the lone accents the Unicode step
     # drops (#127), an accent it joins taken with its letter (#1329); both judged on the text
     # alone, as the readings that judge them otherwise ask the guess in turn (#1510)
@@ -1342,7 +1388,7 @@ def _guess(text: str, language: str) -> tuple[tuple[int, int], ...]:
     links = unread_in(Unread.LINKS, read, language)
     accent_at = {end: start for start, end in joined}
     removals = []
-    for start, end in producers.guess(read, links, language):
+    for start, end in producers.guess(read, links, language, editions):
         first = kept[start]
         last = kept[end - 1] + 1 if end > start else first
         removals.append((accent_at.get(first, first), last))
@@ -1376,7 +1422,9 @@ class _Producers:
     joined: Callable[[str, str | None], list[tuple[int, int]]]
     links: Callable[[str, BlockKind, str, str], list[tuple[int, int]]]
     # the guess's rules, on its text as read, with the links the links step removes there
-    guess: Callable[[str, Sequence[tuple[int, int]], str], list[tuple[int, int]]]
+    # and the document's edition signal
+    guess: Callable[[str, Sequence[tuple[int, int]], str, bool], list[tuple[int, int]]]
+    signal: Callable[[Document], bool]
     invisible: frozenset[str]
     soft_hyphen: str
     accents: frozenset[str]
@@ -1397,6 +1445,7 @@ def _producers() -> _Producers:
         joined=characters.joined_accents,
         links=links.link_removals,
         guess=citations.citation_removals,
+        signal=citations.edition_signal,
         invisible=characters.INVISIBLE,
         soft_hyphen=characters.SOFT_HYPHEN,
         accents=frozenset(characters.ACCENTS),

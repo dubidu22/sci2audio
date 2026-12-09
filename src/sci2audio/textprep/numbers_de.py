@@ -909,9 +909,13 @@ def _in_round_bracket(text: str, start: int) -> bool:
 
 
 def _thousands(
-    text: str, worded: Container[int] = (), after: _AfterNumber | None = None
+    text: str,
+    worded: Container[int] = (),
+    after: _AfterNumber | None = None,
+    removed: Removed | None = None,
 ) -> list[Candidate]:
     found = []
+    removed = removed or Removed(text, "de")
     for match in _THOUSANDS.finditer(text):
         if _x_left_alone(text, match.end()) or _unit_left_alone(text, match.end()):
             continue  # "1.234abc"; "1.234Å" is read, as the units step reads the unit
@@ -924,7 +928,7 @@ def _thousands(
         value = int(number.replace(".", ""))
         # a year word before it, not a year joined by a dash: "im 1234–1.234" reads "12 hundert
         # 34 bis 1234", where a second run sees no year before "1234" either
-        if 1100 <= value <= 1999 and _is_year(text, *match.span(), [], worded):
+        if 1100 <= value <= 1999 and _is_year(text, *match.span(), [], worded, removed):
             # "von 1.500 auf", "um 1.200": read as "15 hundert", which a second run leaves
             # alone; read "1500", a second run would see a year there (D-479)
             words = year_words(value)
@@ -939,8 +943,7 @@ def _thousands(
         # an identifier on a second run (#285). So does a count a second run would read as a
         # year: "gab 1.500 weitere" is "gab 1 500 weitere", not "15 hundert" (#1688)
         spaced = _in_round_bracket(text, match.start()) or (
-            1100 <= value <= 1999
-            and _bare_year(text, *match.span(), Removed(text, "de"), after, worded)
+            1100 <= value <= 1999 and _bare_year(text, *match.span(), removed, after, worded)
         )
         words = number.replace(".", " " if spaced else "")
         found.append(Candidate(*match.span(), words, f'"{number}" read as the number "{words}"'))
@@ -964,15 +967,17 @@ def _years(
     forced: Mapping[tuple[int, int], bool] | None = None,
     spots: dict[tuple[int, int], bool] | None = None,
     after: _AfterNumber | None = None,
+    removed: Removed | None = None,
 ) -> list[Candidate]:
     """The years read in hundreds. A number that may as well be a count (`_year_or_count`)
     is put in `spots`, where one is given, with whether the rule leaves it a count;
     `forced` says for such a number whether it is a count, whatever the rule says. `after`
-    reads what a second run sees after a number (`_bare_year`)."""
+    reads what a second run sees after a number (`_bare_year`), past what `removed` finds
+    removed after it."""
     asked = forced is not None or spots is not None
     found = []
     spans: list[tuple[int, int]] = []
-    removed = Removed(text, "de")
+    removed = removed or Removed(text, "de")
     for match in _DECADE.finditer(text):
         start, end = match.span("year")
         words = year_words(int(match["year"]))
@@ -2354,11 +2359,13 @@ def find_numbers_de(
     *,
     forced: Mapping[tuple[int, int], bool] | None = None,
     spots: dict[tuple[int, int], bool] | None = None,
+    editions: bool = False,
 ) -> list[Candidate]:
     """The German number edits for one block's text, without overlap, in text order.
 
     `forced` and `spots` are the step's own, for its doubts (`_years`); the readings other
-    steps ask for pass neither, so no choice ever reaches them (#1676).
+    steps ask for pass neither, so no choice ever reaches them (#1676). Nor do they pass
+    `editions`, the document's edition signal, which the step knows (#2094).
 
     Rules come most specific first: a date is not also read as ordinals or a range, a label's
     "2.5" not as a decimal.
@@ -2368,6 +2375,9 @@ def find_numbers_de(
     found_arrows = arrows(text)
     after = _AfterNumber(text)  # the printed text: the statistics step reads its arrows whole
     text = as_one_arrow(text, found_arrows)
+    # a number is judged past the citations removed after it, a page pair too where the
+    # document cites two editions, wherever its signal stands (D-812, #2094)
+    removed = Removed(text, "de", editions=editions)
     plain = fold(text)
     powers = _powers(text, plain)
     worded = _WordedPowers(after, powers)
@@ -2385,8 +2395,8 @@ def find_numbers_de(
             *powers,
             *_times(text),
             *_decimals(text, after),
-            *_thousands(text, worded, after),
-            *_years(text, worded, forced, spots, after),
+            *_thousands(text, worded, after, removed),
+            *_years(text, worded, forced, spots, after, removed),
             *_ranges(text, worded, after),
             *_ratios(text, after),
             *_fractions(text, after),
