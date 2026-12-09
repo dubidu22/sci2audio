@@ -1574,3 +1574,34 @@ def test_the_unit_questions_need_no_region_of_the_tag() -> None:
                     word,
                     other,
                 )
+
+
+def first_and_second_run(text: str, language: str) -> tuple[str, str]:
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    context = StepContext(language)
+    first = run_steps(document, context, strict=True)
+    assert not first.problems
+    second = run_steps(rebuilt_from_script(document, first.script()), context, strict=True)
+    return spoken_text(first.script()), spoken_text(second.script())
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # #2193 (D-577): a range's signed second number whose "-" ends a line before a digit
+        # is read as the joined form the hyphens step leaves, which a second run sees
+        ("1\u2013-\n1", "1 to -1"),
+        ("1\u20131\u2013-\n1", "1 to 1 to -1"),
+        ("2\u2013-\n3", "2 to -3"),
+        # unchanged: no line break, a break after the dash or after a true minus sign
+        ("1\u2013-1", "1 to -1"),
+        ("1\u20131\u2013-1", "1 to 1 to -1"),
+        ("1\u20131\u2013\n1", "1 to 1 to 1"),
+        ("1\u20131-\n1", "1 to 1-1"),
+        ("1\u20131\u2013\u2212\n1", "1 to 1\u2013 minus 1"),
+    ],
+)
+def test_a_range_to_a_negative_number_over_a_line_break_reads_the_same_on_a_second_run(
+    printed: str, said: str
+) -> None:
+    assert first_and_second_run(printed, "en") == (said, said)
