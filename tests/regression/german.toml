@@ -8564,3 +8564,26 @@ expected = [
     "Abbildung (Quelle 1 x =",
     "Abb. (",
 ]
+
+[[case]]
+id = "de-statistics-an-equals-sign-before-a-unit-sign-a-removed-link-took-the-number-of-is-read"
+audit = 0
+issue = 2092
+goal = "Ein Link, den der Link-Schritt entfernt, nimmt eine Zahl in der nächsten Zeile mit (D-170), doch der Einheiten-Schritt liest das Zeichen danach ('%', '‰', '€', '°C') als Wort. Ein '=' vor dem Link wird darum nach diesem Wort beurteilt und in beiden Läufen 'gleich' gelesen, wie ein zweiter Lauf es sieht; zuerst blieb es wie gedruckt und wurde erst im zweiten Lauf 'gleich' (D-577, #2092, Entscheidung vom 8. Dezember 2026). Ohne Zahl oder ohne Link bleibt das Zeichen wie bisher."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Die = https://example.org/daten.\n95 %-KI" },
+    { kind = "paragraph", text = "Die = https://example.org/daten.\n95 ‰ mehr" },
+    { kind = "paragraph", text = "Die = https://example.org/daten.\n95 € mehr" },
+    { kind = "paragraph", text = "Die = https://example.org/daten.\n95 m lang" },
+    { kind = "paragraph", text = "Die = %-KI" },
+    { kind = "paragraph", text = "Es gilt https://example.org/daten. = https://example.org/daten." },
+]
+expected = [
+    "Die gleich Prozent Konfidenzintervall",
+    "Die gleich Promille mehr",
+    "Die gleich Euro mehr",
+    "Die gleich Meter lang",
+    "Die = %-KI",
+    "Es gilt. =.",
+]

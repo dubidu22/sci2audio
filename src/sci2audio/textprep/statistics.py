@@ -99,6 +99,7 @@ from sci2audio.textprep.statistics_de import (
 )
 from sci2audio.textprep.steps import Category, Stage, StepContext, TextStep
 from sci2audio.textprep.wording import wording_for
+from sci2audio.textprep.wordlists import units as unit_list
 
 OPERATORS = {
     "=": "equals",
@@ -690,7 +691,20 @@ def _operators(
         if past != end:
             after = plain[past] if past < len(plain) else ""
         operand_at = _SPACE.match(seen, past).end()  # type: ignore[union-attr]
-        if not (joined or minus_read or _operand_after_sign(seen, operand_at, language)):
+        # a link that took the number before a unit sign ("= https://x.org/daten.⏎95 %-KI",
+        # D-170) leaves the sign, which the units step reads after the printed number, so a
+        # second run sees its word after a German "=" (#2092)
+        link_end = removed.past(end)[0] if removed is not None and seen is not plain else past
+        unit_read = (
+            op == "="
+            and word_stop
+            and link_end != end
+            and plain[link_end - 1].isdecimal()
+            and _unit_sign(language).match(seen, operand_at) is not None
+        )
+        if not (
+            joined or minus_read or unit_read or _operand_after_sign(seen, operand_at, language)
+        ):
             continue
         if op in "<>=" and (
             (before in ARROW_JOINS and not LEFT_ARROW_TAIL.search(plain, max(0, start - 16), start))
@@ -736,6 +750,21 @@ def _operators(
             )
         )
     return found
+
+
+@cache
+def _unit_sign(language: str) -> re.Pattern[str]:
+    """The units step's printed units that are no operand here ("%", "‰", "€", "°C"), from its
+    own list, each with no word going on after it, as that step reads them (#2092)."""
+    listed = unit_list(language)
+    forms = sorted(
+        {form for unit in listed.units for form in unit.printed if not _OPERAND.match(form)}
+        if listed
+        else (),
+        key=len,
+        reverse=True,
+    )
+    return re.compile(f"(?:{'|'.join(map(re.escape, forms))})(?!\\w)" if forms else "(?!)")
 
 
 def _operand_before_equals(

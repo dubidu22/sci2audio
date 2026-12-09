@@ -590,6 +590,43 @@ def test_an_equals_sign_after_a_removed_link_is_judged_before_the_link(printed: 
     assert "equals" not in [edit.replacement.strip() for edit in STEP.find(document, kept)]
 
 
+@pytest.mark.parametrize(
+    ("printed", "language", "said"),
+    [
+        (
+            "Die = https://example.org/daten.\n95 %-KI",
+            "de",
+            "Die gleich Prozent Konfidenzintervall",
+        ),
+        ("Die = https://example.org/daten.\n95 % mehr", "de", "Die gleich Prozent mehr"),
+        ("Die = https://example.org/daten.\n95 ‰ mehr", "de", "Die gleich Promille mehr"),
+        ("Die = https://example.org/daten.\n95 € mehr", "de", "Die gleich Euro mehr"),
+        ("Die = https://example.org/daten.\n95 °C mehr", "de", "Die gleich Grad Celsius mehr"),
+        ("Die = https://example.org/daten.\n95 %", "de", "Die gleich Prozent"),
+        # as before: a letter unit is an operand anyway, a number left after the link too,
+        # and a sign the units step does not read (no number, a letter glued) stays a sign
+        ("Die = https://example.org/daten.\n95 m lang", "de", "Die gleich Meter lang"),
+        ("Die = https://example.org/x 95 %", "de", "Die gleich 95 Prozent"),
+        ("Die = https://example.org/daten.\n95 %x mehr", "de", "Die = %x mehr"),
+        ("Die = %-KI", "de", "Die = %-KI"),
+        ("a = %", "de", "a = %"),
+        ("Es gilt https://example.org/daten. = https://example.org/daten.", "de", "Es gilt. =."),
+        ("The = https://example.org/data.\n95 % more", "en", "The = % more"),
+    ],
+)
+def test_a_german_equals_sign_before_a_unit_sign_a_removed_link_took_the_number_of_is_read(
+    printed: str, language: str, said: str
+) -> None:
+    # the units step reads the sign after the printed number, which the links step removes
+    # with the link (D-170), so a second run sees the unit's word after "=" (#2092)
+    context = StepContext(language)
+    document = make_document([(BlockKind.PARAGRAPH, printed)], language)
+    first = spoken_text(run_steps(document, context, strict=True).script())
+    again = make_document([(BlockKind.PARAGRAPH, first)], language)
+    assert first == said
+    assert spoken_text(run_steps(again, context, strict=True).script()) == said
+
+
 def test_a_sign_before_a_join_word_and_a_bracket_keeps_clear_of_the_white_space() -> None:
     # the citations step removes " and (Smith, 2019)" between two join words (#1853)
     printed = "x = and (Smith, 2019) and y"
