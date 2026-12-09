@@ -10193,3 +10193,45 @@ expected = [
     "y equals 2³x + 1.",
     "= 4x",
 ]
+
+[[case]]
+id = "citations-a-square-bracket-after-a-pieced-left-arrow-is-judged-on-the-one-arrow"
+audit = 0
+issue = 2180
+goal = "A left arrow printed in pieces ('←−', '←−−') is the one arrow '←' the numbers step reads it as, so a square bracket after it stays as printed, as after '←', a maths sign (ruling of 8 Dec 2026, #2180): 'x ←− [1] y' reads 'x ← [1] y' (read 'x ← y' before, judged on the minus sign). Unchanged: after '←', after a right arrow '−→', after '⇐=' and '⇐' (#1408) and after a plain minus sign, where the citation goes."
+blocks = [
+    { kind = "paragraph", text = "x ←− [1] y" },
+    { kind = "paragraph", text = "x ←−− [1] y" },
+    { kind = "paragraph", text = "x ← [1] y" },
+    { kind = "paragraph", text = "x −→ [1] y" },
+    { kind = "paragraph", text = "x ⇐= [1] y" },
+    { kind = "paragraph", text = "x − [1] y" },
+]
+expected = [
+    "x ← [1] y",
+    "x ← [1] y",
+    "x ← [1] y",
+    "x → [1] y",
+    "x is implied by y",
+    "x − y",
+]
+
+[[case]]
+id = "citations-a-page-pair-after-a-pieced-left-double-arrow-goes-as-after-the-one-arrow"
+audit = 0
+issue = 2180
+goal = "In a document citing two editions, a page pair after a left double arrow printed in pieces ('⇐=') goes as after the one arrow '⇐' the numbers step reads it as (ruling of 8 Dec 2026, #2180): '⇐= (153/150)' reads '⇐' (read '⇐ (153/150)' before, the '=' taken for an equals sign). Unchanged: after '⇐', and after '←−' and '←', maths signs, where the pair stays."
+blocks = [
+    { kind = "paragraph", text = "Ruthard (1988/2019) describes it. ⇐= (153/150)" },
+    { kind = "paragraph", text = "⇐= (153/150)" },
+    { kind = "paragraph", text = "⇐ (153/150)" },
+    { kind = "paragraph", text = "←− (153/150)" },
+    { kind = "paragraph", text = "← (153/150)" },
+]
+expected = [
+    "Ruthard describes it. ⇐",
+    "⇐",
+    "⇐",
+    "← (153/150)",
+    "← (153/150)",
+]
