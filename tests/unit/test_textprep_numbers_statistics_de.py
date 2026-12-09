@@ -1022,6 +1022,7 @@ def test_the_numbers_step_alone_keeps_the_contract_after_a_glued_full_stop(print
 @example(make_document([(BlockKind.PARAGRAPH, "1\u201311115 m^2 t 1234 t")], "de"))  # #1892
 @example(make_document([(BlockKind.PARAGRAPH, "am 2019-03-12 Die 1/12")], "de"))  # #1128
 @example(make_document([(BlockKind.PARAGRAPH, "1234\u207b\u2074")], "de"))  # #2004
+@example(make_document([(BlockKind.PARAGRAPH, "1\u20131\u2013-\n1")], "de"))  # #2193
 def test_a_german_job_reads_the_same_on_a_second_run(document: Document) -> None:
     context = StepContext(document.language)
     first = run_steps(document, context, strict=True)
@@ -1068,6 +1069,28 @@ def test_a_court_file_number_is_kept_but_nothing_after_it(printed: str, said: st
 )
 def test_thousands_and_joined_numbers_after_a_year_word(printed: str, said: str) -> None:
     """#242, items 3 and 7."""
+    assert read_all(printed) == said
+    assert read_all(said) == said
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        ("Im Jahr 1687,5 Newton.", "Im Jahr 1687 Komma 5 Newton."),
+        ("Im Jahr 1687,25 Newton.", "Im Jahr 1687 Komma 2 5 Newton."),
+        ("Im Jahr 1687,5 % mehr", "Im Jahr 1687 Komma 5 Prozent mehr"),
+        ("seit 1687,5 Jahren", "seit 1687 Komma 5 Jahren"),
+        ("bis 1687,5 m", "bis 1687 Komma 5 Meter"),
+        # a year has no decimal part, so a printed "Komma" and a digit after it is none either
+        ("Im Jahr 1687 Komma 5 Newton.", "Im Jahr 1687 Komma 5 Newton."),
+        # a year: no digit after the word, or no decimal word at all
+        ("Im Jahr 1687 Newton.", "Im Jahr 16 hundert 87 Newton."),
+        ("Im Jahr 1687 Komma Newton.", "Im Jahr 16 hundert 87 Komma Newton."),
+    ],
+)
+def test_a_decimal_after_a_year_word_is_no_year_on_a_second_run(printed: str, said: str) -> None:
+    """#2127: "1687,5" is a decimal, never a year; a second run sees "1687 Komma 5", the
+    numbers step's own decimal word, and reads no year either (D-577)."""
     assert read_all(printed) == said
     assert read_all(said) == said
 
@@ -1465,6 +1488,28 @@ def first_and_second_run(text: str, language: str) -> tuple[str, str]:
     ],
 )
 def test_a_labelled_decimal_range_before_a_unit_reads_the_same_on_a_second_run(
+    printed: str, said: str
+) -> None:
+    assert first_and_second_run(printed, "de") == (said, said)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # #2193 (D-577): a range's signed second number whose "-" ends a line before a digit
+        # is read as the joined form the hyphens step leaves, which a second run sees
+        ("1\u2013-\n1", "1 bis -1"),
+        ("1\u20131\u2013-\n1", "1 bis 1 bis -1"),
+        ("2\u2013-\n3", "2 bis -3"),
+        # unchanged: no line break, a break after the dash or after a true minus sign
+        ("1\u2013-1", "1 bis -1"),
+        ("1\u20131\u2013-1", "1 bis 1 bis -1"),
+        ("1\u20131\u2013\n1", "1 bis 1 bis 1"),
+        ("1\u20131-\n1", "1 bis 1-1"),
+        ("1\u20131\u2013\u2212\n1", "1 bis 1\u2013\u2212 1"),
+    ],
+)
+def test_a_range_to_a_negative_number_over_a_line_break_reads_the_same_on_a_second_run(
     printed: str, said: str
 ) -> None:
     assert first_and_second_run(printed, "de") == (said, said)

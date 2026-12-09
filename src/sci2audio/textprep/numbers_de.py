@@ -357,8 +357,11 @@ _UNREAD_UNIT = re.compile(r"\s{1,2}(?:t|a|kB)(?![^\W\d_])")
 _JOINED_THOUSANDS = re.compile(r"(\d{1,2})\.(\d{3})\Z")
 # "1234 bis 1" is the range "1234–1" a first run read
 _RANGE_READ_AFTER = re.compile(r"\s+bis(?=\s+[−-]?[.,]?\d)")
+# the number a dash range leads to, signed or not; a hyphen-minus that ends a line before a
+# digit signs it too, as the hyphens step joins that line and a second run sees "–-1" (#2193)
+_RANGE_NUMBER_AHEAD = r"(?=[\u2212-]?[.,]?\d|-\n\d)"
 # ... and a dash the ranges rule reads "bis" (`_DASH_RANGE`)
-_RANGE_DASH_AFTER = re.compile(r"(?:\s*[\u2013\u2012]\s*|\u2014)(?=[\u2212-]?[.,]?\d)")
+_RANGE_DASH_AFTER = re.compile(r"(?:\s*[\u2013\u2012]\s*|\u2014)" + _RANGE_NUMBER_AHEAD)
 
 
 @cache
@@ -590,6 +593,9 @@ _MICRO_SIGN = "\u00b5"  # which the units step reads as the Greek letter, outsid
 _GREEK_MU = "\u03bc"
 
 # --- N-de-1, N-de-2 decimals and thousands ---------------------------------------------------
+# the word a decimal comma or point is read as; the rules that judge a number by what a second
+# run sees after it ("1687 Komma 5" is no year, #2127) take it from here, so they cannot drift
+_DECIMAL_WORD = "Komma"
 _COMMA_DECIMAL = re.compile(
     r"(?<![,/^])"
     + _STOP_OR_SYMBOL
@@ -685,7 +691,7 @@ def _decimals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         ):
             continue  # "2,51:1" after "1:": no ratio is read there, so the number stays too
         whole = match["whole"].replace(".", "")
-        words = f"{whole} Komma {' '.join(match['fraction'])}"
+        words = f"{whole} {_DECIMAL_WORD} {' '.join(match['fraction'])}"
         found.append(Candidate(*match.span(), words, _decimal_reason(match.group(), words)))
     for match in _POINT_DECIMAL.finditer(text):
         if _x_left_alone(text, match.end()) or _unit_left_alone(text, match.end()):
@@ -704,7 +710,7 @@ def _decimals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             continue  # "1-\n.45": the hyphen step decides by the "." after the line break
         if whole and whole != "0" and len(fraction) == 3 and _count_letter().search(before):
             continue  # "N = 1.234": a count with a thousands point (N-de-2)
-        words = f"{whole or '0'} Komma {' '.join(fraction)}"
+        words = f"{whole or '0'} {_DECIMAL_WORD} {' '.join(fraction)}"
         found.append(Candidate(*match.span(), words, _decimal_reason(match.group(), words)))
     return found
 
@@ -970,10 +976,11 @@ def _thousands(
 
 
 # --- N-de-3 years ----------------------------------------------------------------------------
-# not before a ratio, printed or read ("1234:1" is "1234 zu 1" after the first run)
+# not before a ratio or a decimal, printed or read ("1234:1" is "1234 zu 1" after the first
+# run, "1687,5" is "1687 Komma 5": a year has no decimal part, #2127)
 _YEAR = re.compile(
     r"(?<![^\WxX])(?<![,/:^\u2212-])" + _STOP + r"(?P<year>1[1-9]\d\d)(?P<er>er)?"
-    r"(?![^\WxX]|[/:]|[.,]\d|\s+zu\s+[.,]?\d)"
+    r"(?![^\WxX]|[/:]|[.,]\d|\s+zu\s+[.,]?\d|\s+" + _DECIMAL_WORD + r"\s+\d)"
 )
 _DECADE = re.compile(
     r"(?<![^\WxX])(?<![,/:^\u2212])" + _STOP + r"(?P<year>1[1-9]\d0)er(?![^\W\d_])"
@@ -1048,7 +1055,9 @@ _HYPHEN_YEAR = re.compile(r"-\n?(?P<year>1[1-9]\d\d)(?![\d_]|[⁺⁻^]|[.,:/]\d|
 _DASH_RANGE = re.compile(
     r"(?P<dash>(?:(?<=\d)|(?<=\bUhr)|"
     + AFTER_A_POWER
-    + r")(?:\s*[\u2013\u2012]\s*|\u2014)(?=[\u2212-]?[.,]?\d)|(?:"
+    + r")(?:\s*[\u2013\u2012]\s*|\u2014)"
+    + _RANGE_NUMBER_AHEAD
+    + r"|(?:"
     + AFTER_A_POWER_OF_TEN
     + r")[-\u2212]\n?(?=10[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]))"
 )
@@ -1623,7 +1632,7 @@ def _date(match: re.Match[str], words: str) -> Candidate:
 
 
 # the digits of a decimal read in words ("0 Komma 0 5"): no ordinal ends them ("5. Jahr")
-_AFTER_KOMMA = re.compile(r"\bKomma(?: \d)* \Z")
+_AFTER_KOMMA = re.compile(r"\b" + _DECIMAL_WORD + r"(?: \d)* \Z")
 # ... nor a power read in words ("10-2. Jahr" is "10 hoch minus 2. Jahr" after the first run)
 _DATE_BEFORE = re.compile(r"(?<![\d.])\d{1,2}\.\d{1,2}\.\s*\Z")  # a date without its year
 _AFTER_HOCH = re.compile(r"\bhoch (?:minus |plus )?\Z")
