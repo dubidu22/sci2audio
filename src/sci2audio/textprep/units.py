@@ -1073,6 +1073,7 @@ def _unit_after_quantity(
             (single and glued and not powered)
             or _word_not_unit(text, terms, stop)
             or _starts_abbreviation(text, start, stop, table.language)
+            or _starts_chain(text, start, stop)
         ):
             parsed = None
         else:
@@ -1196,6 +1197,18 @@ def _starts_abbreviation(text: str, start: int, stop: int, language: str) -> boo
     (#1370). "0,05 s. Und dann." keeps its unit: there the step reads "s." alone."""
     found = first_from(readings_of("abbreviations", text, language), start)
     return found is not None and found.start == start and found.end > stop + 1
+
+
+# a full stop, one letter and a full stop: the next link of a dotted chain ("s.u.a.")
+_CHAIN_LINK = re.compile(r"\.[^\W\d_]\.")
+
+
+def _starts_chain(text: str, start: int, stop: int) -> bool:
+    """True if a unit of one letter starts a dotted chain of letters: "5 s.u.a." and "5 m.w.N."
+    are no "Sekunden" or "Meter", whether the abbreviations step knows the chain or not, since
+    a second run reads a chain it knows after the unit's words, and an expansion it does not
+    know would be a guess (#2080, D-57, D-577). "5 s.Und" is no chain and keeps its unit."""
+    return stop - start == 1 and _CHAIN_LINK.match(text, stop) is not None
 
 
 def _starts_with_joint(text: str, at: int) -> bool:
