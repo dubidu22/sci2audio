@@ -227,6 +227,10 @@ class CitationWords:
 # "m", so a name after "S." ("S. Mill") is never a page. A citation's pattern ignores case
 _PAGE = r"(?:\d+|(?=[ivxlc])c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})(?![^\W\d_]))"
 
+# "in Vorbereitung" abbreviated, only before what may follow a year in a citation (the bracket's
+# end, ";" or ","), since "Vorb." also shortens "Vorbemerkung": "(in Vorb. 3)" is no year (#2150)
+_IN_VORB = r"in\s+Vorb\.(?=\s*(?:[);,\]]|\Z))"
+
 # fmt: off
 WORDS: dict[str, CitationWords] = {
     "en": CitationWords(
@@ -377,12 +381,15 @@ WORDS: dict[str, CitationWords] = {
         joins=r"und|u\.|&",
         others=r"et\s+al\.|u\.\s?a\.",
         other_words=frozenset(["et", "al.", "u.", "a.", "u.a."]),
-        # an English work's stand-ins in a German text as in an English one (#1284)
+        # an English work's stand-ins in a German text as in an English one (#1284); "in Vorb."
+        # only where a year could stand, so "(in Vorb. 3)" is none (#2150). The spelled-out
+        # "in Vorbereitung" is not in `dated`: German capitalises nouns, so "(Novelle in
+        # Vorbereitung)" would look like an author's
         undated=(
             r"im\s+Druck|in\s+press|in\s+prep(?:\.|aration)|o\.\s?J\.|n\.\s?d\.|"
-            r"in\s+Vorbereitung|forthcoming"
+            rf"in\s+Vorbereitung|{_IN_VORB}|forthcoming"
         ),
-        dated=r"im\s+Druck|in\s+press|in\s+prep(?:\.|aration)|o\.\s?J\.|n\.\s?d\.",
+        dated=rf"im\s+Druck|in\s+press|in\s+prep(?:\.|aration)|o\.\s?J\.|n\.\s?d\.|{_IN_VORB}",
         page=r"(?:S|pp?)\.\s*\d+(?:\s*[-–—]\s*\d+)?(?:\s*ff?\.)?",
         locators=(
             rf"(?:S|pp?)\.\s*{_PAGE}(?:\s*[-–—]\s*{_PAGE})?(?:\s*ff?\.)?|Kap(?:itel|\.)\s*\d+|"
