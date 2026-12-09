@@ -442,8 +442,10 @@ class NumbersStep(TextStep):
             ) -> list[Candidate]:
                 def base(read: str) -> list[Candidate]:  # German rules: numbers_de.py
                     if german:
-                        return find_numbers_de(read, forced=forced, spots=spots)
-                    return find_numbers(read, context.language, forced=forced, spots=spots)
+                        return find_numbers_de(read, forced=forced, spots=spots, editions=signal)
+                    return find_numbers(
+                        read, context.language, forced=forced, spots=spots, editions=signal
+                    )
 
                 found = _placed(view, base, self.id)
                 if signal:
@@ -585,12 +587,14 @@ def find_numbers(
     *,
     forced: Mapping[tuple[int, int], bool] | None = None,
     spots: dict[tuple[int, int], bool] | None = None,
+    editions: bool = False,
 ) -> list[Candidate]:
     """The number edits for one block's text, without overlap, in text order; `language` is
     the job's whole tag, whose region alone orders a slash date (#131).
 
     `forced` and `spots` are the step's own, for its doubts (`_counts`); the readings other
-    steps ask for pass neither, so no choice ever reaches them (#1654).
+    steps ask for pass neither, so no choice ever reaches them (#1654). Nor do they pass
+    `editions`, the document's edition signal, which the step knows (#2094).
 
     Rules come most specific first, so a date is not also read as a range and a power's
     minus is not also read as a minus sign.
@@ -621,7 +625,7 @@ def find_numbers(
                 *_minus_signs(text),
                 *ranges,
                 *_trailing_zeros(text, _range_joins(text, ranges)),
-                *_counts(text, forced, spots),
+                *_counts(text, forced, spots, editions),
                 *ratios(text, x_read),
                 *fractions,
             ]
@@ -1123,6 +1127,7 @@ def _counts(
     text: str,
     forced: Mapping[tuple[int, int], bool] | None = None,
     spots: dict[tuple[int, int], bool] | None = None,
+    editions: bool = False,
 ) -> list[Candidate]:
     """The four-digit numbers read as counts. A year-like number that only the word before
     it decides (`_counted`) is put in `spots`, where one is given, with whether the rule
@@ -1133,7 +1138,8 @@ def _counts(
     is no year at one end and a count at the other. It raises no doubt, since a choice for
     one end would split it."""
     found = []
-    removed = Removed(text, "en")
+    # past a page pair too where the document cites two editions (D-812, #2094)
+    removed = Removed(text, "en", editions=editions)
     for run in _ranged(text):
         last = run[-1]
         if len(run) == 1 and int(last.group()) % 100 == 0:

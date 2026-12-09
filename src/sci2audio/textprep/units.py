@@ -365,7 +365,10 @@ class UnitStep(TextStep):
         edits = []
         doubts: list[Doubt] = []
         joins = _Joins(document, context)
-        for view in second_run(self.id, document, context).blocks():
+        run = second_run(self.id, document, context)
+        # a page pair goes as a citation where the document cites two editions (D-812)
+        editions = run.editions
+        for view in run.blocks():
             index, text = view.index, view.block.text
             # a raised exponent is read as printed, in superscripts (#576)
             printed = view.standing_in(as_superscripts(text, exponents.get(index, ())))
@@ -374,9 +377,9 @@ class UnitStep(TextStep):
             # (#1082); so are slanted units of more than one letter (#1709)
             plain = _as_read(printed.read, table)
             readings: Sequence[Reading] = joins.unsplit(
-                printed, readings_of(self.id, printed.read, context.language)
+                printed, readings_of(self.id, printed.read, context.language, editions=editions)
             )
-            spots = _spots(plain, readings, table, context.language)
+            spots = _spots(plain, readings, table, context.language, editions)
             chosen: frozenset[Reading] = frozenset()
             if spots:
                 readings, unsure, chosen = self._with_doubts(printed, spots, readings, context)
@@ -504,7 +507,9 @@ class UnitStep(TextStep):
         )
 
 
-def _spots(plain: str, readings: Sequence[Reading], table: _Table, language: str) -> list[_Spot]:
+def _spots(
+    plain: str, readings: Sequence[Reading], table: _Table, language: str, editions: bool
+) -> list[_Spot]:
     """The spots of a block's text (`plain`, its upright maths letters folded) where one
     letter after a number may be a unit or a variable (#1655), `readings` being the rule's:
 
@@ -547,7 +552,8 @@ def _spots(plain: str, readings: Sequence[Reading], table: _Table, language: str
         return spots
     known = set(readings)
     for start, at, letter in after_number:
-        upright_there = readings_of(UnitStep.id, plain[:at] + letter + plain[at + 1 :], language)
+        upright = plain[:at] + letter + plain[at + 1 :]
+        upright_there = readings_of(UnitStep.id, upright, language, editions=editions)
         new = tuple(reading for reading in upright_there if reading not in known)
         unit = [reading for reading in new if (reading.start, reading.end) == (at, at + 1)]
         if (
@@ -594,15 +600,17 @@ def _beside_operator(text: str, start: int, end: int) -> bool:
     return not (sign == "-" and before == start and text[before - 2 : before - 1].isalnum())
 
 
-def find_readings(text: str, language: str) -> list[Reading]:
+def find_readings(text: str, language: str, *, editions: bool = False) -> list[Reading]:
     """The step's readings in `text`, one per edit it makes there, in text order: the rules
-    of this module, which the step's edits and every other step's questions both come from."""
+    of this module, which the step's edits and every other step's questions both come from.
+    `editions` is the document's edition signal, which the step knows: a page pair it makes
+    a citation that goes is looked past as other citations are (D-812, #2094)."""
     table = _compiled(language)
     if table is None:
         return []
     # upright maths letters as the plain letters the characters step makes of them, so a
     # step that asks about a bold "2,55 m" hears what this step says there (#1083)
-    return _without_overlaps(_found(_as_read(text, table), table))
+    return _without_overlaps(_found(_as_read(text, table), table, editions))
 
 
 # a run of maths letters that may be a unit set in italics, maybe after a micro sign or a
@@ -644,17 +652,17 @@ def _as_read(text: str, table: _Table) -> str:
     return "".join(pieces) + plain[at:] if pieces else plain
 
 
-def _found(text: str, table: _Table) -> Iterator[Reading]:
+def _found(text: str, table: _Table, editions: bool = False) -> Iterator[Reading]:
     units_found: list[tuple[int, int]] = []
     kept = [found.span() for found in table.kept.finditer(text)]  # in order, apart
     k = 0
     dashes = sorted(c.start for c in english_ranges(text)) if table.language == "en" else []
     numbers = list(table.number.finditer(text))
-    removed = Removed(text, table.language)
+    removed = Removed(text, table.language, editions=editions)
     words = table.words.words
     english = table.language == "en"
     sizes = {m.start("x") for m in _GLUED_SIZE.finditer(text)} if english else set()
-    letter_x = _letter_x(text, table, sizes)
+    letter_x = _letter_x(text, table, sizes, editions)
     if english:
         # a ratio by a number's glued x only where this step reads the x, as the numbers step
         # judges it: "5x86:1 mg" is "5 times 86 to 1 milligram" on both runs (#1850, #1875)
@@ -700,12 +708,14 @@ def _found(text: str, table: _Table) -> Iterator[Reading]:
             yield _symbol(text, match.start(), words["about"], before_number=True)
     for x, said in letter_x.items():
         yield _symbol(text, x, said)
-    for x, said in _x_past_removed(text, table, removed):
+    for x, said in _x_past_removed(text, table, removed, editions):
         if x not in letter_x:
             yield _symbol(text, x, said)
 
 
-def _letter_x(text: str, table: _Table, sizes: Collection[int]) -> dict[int, str]:
+def _letter_x(
+    text: str, table: _Table, sizes: Collection[int], editions: bool = False
+) -> dict[int, str]:
     """Each letter "x" after a number that is read as words, by where it stands, in text
     order: "by" in a glued size, "times" where it stands for that (`_times_x`)."""
     times = table.words.words["times"]
@@ -723,6 +733,7 @@ def _letter_x(text: str, table: _Table, sizes: Collection[int]) -> dict[int, str
             table.words.decimal,
             table.compared,
             english=table.language == "en",
+            editions=editions,
         ):
             read[match.start("x")] = times
     return read
@@ -733,7 +744,9 @@ def _x_at(text: str, end: int) -> int:
     return end + 1 if text[end : end + 1] == " " else end
 
 
-def _x_past_removed(text: str, table: _Table, removed: Removed) -> Iterator[tuple[int, str]]:
+def _x_past_removed(
+    text: str, table: _Table, removed: Removed, editions: bool = False
+) -> Iterator[tuple[int, str]]:
     """Where an "x" after a number is read as words only past a link or citation that its
     step removes between the number and the x, or between the x and the number after it,
     and those words: a second run, without them, reads "5 [12] x 3" as "5 x 3", "5 times 3"
@@ -770,6 +783,7 @@ def _x_past_removed(text: str, table: _Table, removed: Removed) -> Iterator[tupl
             table.words.decimal,
             table.compared,
             english=english,
+            editions=editions,
         ):
             yield x, words["times"]
 
@@ -1443,6 +1457,7 @@ def _times_x(
     compared: re.Pattern[str] | None = None,
     *,
     english: bool = False,
+    editions: bool = False,
 ) -> bool:
     """True if the letter x stands for "times": between numbers, or glued after one."""
     after = match.end("x")
@@ -1464,7 +1479,14 @@ def _times_x(
         # stand after a word on a second run and go as a citation ("3 times [2]", #1360)
         return False
     return _boundary(text, after) and not _in_algebra(
-        text, match.start("number"), after, times, said, compared, english=english
+        text,
+        match.start("number"),
+        after,
+        times,
+        said,
+        compared,
+        english=english,
+        editions=editions,
     )
 
 
@@ -1490,6 +1512,7 @@ def _in_algebra(
     compared: re.Pattern[str] | None = None,
     *,
     english: bool = False,
+    editions: bool = False,
 ) -> bool:
     """True for "2x" in a formula: an operator right before the number or after the x
     ("y = 2x + 1", "3x^2", "= 4x."), so the x is the variable, not "times". The word this
@@ -1501,7 +1524,7 @@ def _in_algebra(
     base = _power_base("en" if english else "de")
     found = base.search(text, max(0, start - 64), start) if base else None
     if found is not None and _in_algebra(
-        text, found.start(), end, times, said, compared, english=english
+        text, found.start(), end, times, said, compared, english=english, editions=editions
     ):
         return True
     head = text[max(0, start - len(times) - 3) : start].rstrip(" ")
@@ -1510,7 +1533,7 @@ def _in_algebra(
     # a citation the citations step removes after "Nx" is gone on a second run: "3x (Smith,
     # 2019) > 2x" is "3x > 2x" then, so what follows the citation decides, here and below
     # (#1233)
-    past = _past_citation(text, end, "en" if english else "de")
+    past = _past_citation(text, end, "en" if english else "de", editions)
     tail = text[past : past + len(times) + 3].lstrip(" ")
     if tail.startswith(times) and not tail[len(times) : len(times) + 1].isalnum():
         return True
@@ -1545,7 +1568,7 @@ def _in_algebra(
         and not _arrow_before(text, start)
         and not LEFT_ARROW_TAIL.search(text, max(0, before_at - 16), before_at + 1)
         and not (english and before in "<>" and _arrow_before(text, before_at))
-        and not (english and _bare_comparison(text, before, before_at, compared))
+        and not (english and _bare_comparison(text, before, before_at, compared, editions))
     ):
         return True
     # ... and, in English, a bare "<" or ">" after "Nx" counts only where its words do on a
@@ -1558,11 +1581,11 @@ def _in_algebra(
         and after in _OPERATORS + ("(\u2012" if english else "(")
         and not _arrow_of_logic(_LOGIC_ARROW.match(text, after_at), text)
         and not _PIECED_RIGHT_ARROW.match(text, after_at)
-        and not (english and _bare_comparison_after(text, after, after_at))
+        and not (english and _bare_comparison_after(text, after, after_at, editions))
     )
 
 
-def _bare_comparison_after(text: str, sign: str, at: int) -> bool:
+def _bare_comparison_after(text: str, sign: str, at: int, editions: bool = False) -> bool:
     """True if the `sign` at `at`, after "Nx", is a "<" or ">" the statistics step reads alone
     as "less than" or "greater than", and those words before what follows are prose on a
     second run (`_COMPARED_AFTER_EN`)."""
@@ -1570,12 +1593,12 @@ def _bare_comparison_after(text: str, sign: str, at: int) -> bool:
         return False
     # ... past a citation the citations step removes after the sign: "3x > (Smith, 2019) 2x"
     # is "3x > 2x" on a second run (#1233)
-    past = _past_citation(text, at + 1, "en")
+    past = _past_citation(text, at + 1, "en", editions)
     said_after = " less than " + text[past : past + 32].lstrip()
     return _compared_after_en().match(said_after) is None
 
 
-def _past_citation(text: str, at: int, language: str) -> int:
+def _past_citation(text: str, at: int, language: str, editions: bool = False) -> int:
     """Where the round or square citations that the citations step removes right at `at`
     end (white space before each included, one after another: "(Smith, 2019) (Jones,
     2020)"), or `at` if none starts there."""
@@ -1585,7 +1608,7 @@ def _past_citation(text: str, at: int, language: str) -> int:
         if text[bracket : bracket + 1] not in ("(", "["):
             return at
         if removals is None:
-            removals = unread_in(Unread.CITATION_GUESS, text, language)
+            removals = unread_in(Unread.CITATION_GUESS, text, language, editions=editions)
         found = next((end for start, end in removals if at <= start <= bracket < end), None)
         if found is None:
             return at
@@ -1608,7 +1631,9 @@ def _minus_said_before(text: str, start: int) -> bool:
     )
 
 
-def _bare_comparison(text: str, sign: str, at: int, compared: re.Pattern[str] | None) -> bool:
+def _bare_comparison(
+    text: str, sign: str, at: int, compared: re.Pattern[str] | None, editions: bool = False
+) -> bool:
     """True if the `sign` at `at` is a "<" or ">" the statistics step reads alone as "less
     than" or "greater than", and those words after what stands before it are prose on a second
     run (`_COMPARED_EN`): then the sign makes no variable of the "Nx" after it either."""
@@ -1621,7 +1646,7 @@ def _bare_comparison(text: str, sign: str, at: int, compared: re.Pattern[str] | 
     if before.endswith(")"):
         # a citation the citations step removes there is gone on a second run: "x (Smith,
         # 2019) > 3x" reads "x greater than 3 times" then, no bracket compared (#1032)
-        for start, end in unread_in(Unread.CITATION_GUESS, text, "en"):
+        for start, end in unread_in(Unread.CITATION_GUESS, text, "en", editions=editions):
             if start < len(before) <= end:
                 before = text[:start].rstrip(" ")
                 break

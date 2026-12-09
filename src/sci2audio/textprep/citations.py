@@ -4355,16 +4355,19 @@ _KEY_ENTRY = re.compile(
 
 
 def citation_removals(
-    read: str, links: Sequence[tuple[int, int]], language: str = "en"
+    read: str, links: Sequence[tuple[int, int]], language: str = "en", editions: bool = False
 ) -> list[tuple[int, int]]:
     """Where this step removes text in a paragraph holding `read` alone, in order, `links`
     the spans the links step removes there: the rules of the citation guess, judged without
     the units step's readings, which ask the guess in turn (`readings.Unread.CITATION_GUESS`,
     #1510). The module reads the guess's text and puts these spans back on it. Keys are
-    judged as if no reference list printed them."""
+    judged as if no reference list printed them. `editions` is the document's edition signal
+    (`edition_signal`), where the asker knows the document."""
     # a text that cites two editions itself shows the signal its document has, so its
-    # citations of them go here as they go in the step (#1414)
-    rules = _Rules(language, units_read=False, editions=_edition_pair_in_brackets(read))
+    # citations of them go here as they go in the step (#1414); the signal may stand in
+    # another block, which only an asker with the document knows (#2094)
+    editions = editions or _edition_pair_in_brackets(read)
+    rules = _Rules(language, units_read=False, editions=editions)
     return [
         (start, end)
         for start, end, kind, *_ in rules.block(read, list(links))
