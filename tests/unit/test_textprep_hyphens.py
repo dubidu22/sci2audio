@@ -30,6 +30,7 @@ from sci2audio.textprep import (
     run_steps,
     spoken_text,
 )
+from sci2audio.textprep.characters import INVISIBLE
 from sci2audio.textprep.hyphens import (
     ADJECTIVE_ENDINGS,
     INFLECTIONS,
@@ -179,6 +180,29 @@ def test_rule_3_takes_a_word_split_past_a_dropped_accent_as_split() -> None:
     accent = make_document([(BlockKind.PARAGRAPH, "non-differen-\N{DIAERESIS}\ntiable")])
     assert printed_words(accent) == printed_words(split)
     assert printed_parts(accent) == printed_parts(split)
+
+
+def test_rule_3_takes_a_word_split_past_an_invisible_character_as_split() -> None:
+    """#2128: a zero-width space between the hyphen and the line break hides no split word."""
+    split = make_document([(BlockKind.PARAGRAPH, "non-differen-\ntiable")])
+    invisible = make_document([(BlockKind.PARAGRAPH, "non-differen-\N{ZERO WIDTH SPACE}\ntiable")])
+    assert printed_words(invisible) == printed_words(split)
+    assert printed_parts(invisible) == printed_parts(split)
+
+
+@pytest.mark.parametrize("char", sorted(INVISIBLE))
+def test_a_hyphen_is_found_past_the_characters_the_unicode_step_removes(char: str) -> None:
+    """#2128: what stands between the hyphen and the line break is judged by the Unicode
+    step's own result, so each invisible character it removes hides no hyphen, as a second
+    run, without it, finds none there."""
+    assert read(f"the develop-{char}\nment of")[0] == f"the develop{char}ment of"
+
+
+@pytest.mark.parametrize("char", ["\N{ZERO WIDTH JOINER}", "\N{ZERO WIDTH NON-JOINER}"])
+def test_a_character_the_unicode_step_keeps_still_hides_the_hyphen(char: str) -> None:
+    """#2128: a character the Unicode step keeps stays between the hyphen and the line break
+    on a second run too, so the hyphen is no line-end hyphen on either run."""
+    assert edits_of(f"the develop-{char}\nment of") == []
 
 
 @pytest.mark.parametrize(
