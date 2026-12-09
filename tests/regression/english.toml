@@ -10483,6 +10483,43 @@ expected = [
     "It took 5 seconds.",
 ]
 
+# ---- #2175 a unit's caret power with a decimal part ---------------------------------------------
+
+[[case]]
+id = "units-a-caret-power-with-a-decimal-part-is-one-power"
+audit = 0
+issue = 2175
+language = "en"
+goal = "A unit's caret power whose number has a decimal point ('m^-1.5') is one power, never a whole power with digits after it (ruling of 8 Dec 2026, #2175): the units step reads the unit and 'to the power of' as it reads a whole power (#2176), 'per' first for a negative one, and the number stays as printed, as any decimal does: '2 m^-1.5' is '2 per metre to the power of 1.5', where it read '2 per metre.5', and '2 m^2.5' '2 metres to the power of 2.5', never 'square metres.5', on both runs. Unchanged: a whole power, a comma and a space after one ('2 m^-1, 5'), a sentence end right after one, and a decimal comma, the other language's mark ('2 m^-1,5')."
+blocks = [
+    { kind = "paragraph", text = "It is 2 m^-1.5 here." },
+    { kind = "paragraph", text = "It is 2 m^1.5 here." },
+    { kind = "paragraph", text = "It is 2 m^2.5 here." },
+    { kind = "paragraph", text = "It is 2 m^-3.25 here." },
+    { kind = "paragraph", text = "It is 2 J m^-1.5 here." },
+    { kind = "paragraph", text = "It costs 3 euros per m^1.5 here." },
+    { kind = "paragraph", text = "It costs 3 euros per m^-1.5 here." },
+    { kind = "paragraph", text = "It is 2 m^4 and 2 m^-4 here." },
+    { kind = "paragraph", text = "It is 2 m^-1, 5 here." },
+    { kind = "paragraph", text = "It is 2 m^-1." },
+    { kind = "paragraph", text = "It is 2 m^2. Then it goes on." },
+    { kind = "paragraph", text = "It is 2 m^-1,5 here." },
+]
+expected = [
+    "It is 2 per metre to the power of 1.5 here.",
+    "It is 2 metres to the power of 1.5 here.",
+    "It is 2 metres to the power of 2.5 here.",
+    "It is 2 per metre to the power of 3.25 here.",
+    "It is 2 joules per metre to the power of 1.5 here.",
+    "It costs 3 euros per metre to the power of 1.5 here.",
+    "It costs 3 euros per metre to the power of minus 1.5 here.",
+    "It is 2 metres to the power of 4 and 2 per metre to the power of 4 here.",
+    "It is 2 per metre, 5 here.",
+    "It is 2 per metre.",
+    "It is 2 square metres. Then it goes on.",
+    "It is 2 per metre,5 here.",
+]
+
 # ---- #2187 a chained caret power ---------------------------------------------------------------
 
 [[case]]
