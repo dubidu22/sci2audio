@@ -8876,3 +8876,22 @@ expected = [
     "Es sind 2 Quadratmeter. Dann geht es weiter.",
     "Es sind 2 pro Meter.5 hier.",
 ]
+
+# ---- #2166 eine entfernte Quelle zwischen zwei Pfeilteilen -----------------------------------
+
+[[case]]
+id = "de-citations-a-removed-citation-between-arrow-pieces-pieces-no-arrow"
+audit = 0
+issue = 2166
+language = "de"
+goal = "Eine Quelle zwischen zwei Teilen eines Pfeils geht weiter, aber die Zeichen um sie bleiben getrennt: '⇐ [1] [2]⇒' wird in beiden Läufen '⇐ ⇒', nie '⇐⇒', das ein zweiter Lauf als nie gedrucktes '⇔' las (Entscheid vom 8. Dez. 2026, #2166). Unverändert: ein Leerzeichen nach der Quelle."
+blocks = [
+    { kind = "paragraph", text = "⇐ [1] [2]⇒" },
+    { kind = "paragraph", text = "⇐ (Müller 2019)⇒" },
+    { kind = "paragraph", text = "⇐ [1] ⇒" },
+]
+expected = [
+    "⇐ ⇒",
+    "⇐ ⇒",
+    "⇐ ⇒",
+]

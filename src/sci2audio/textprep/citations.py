@@ -84,6 +84,7 @@ from sci2audio.textprep.links import (
 from sci2audio.textprep.notation import (
     CITATION_ITEM,
     CITATION_NUMBER,
+    PIECED_ARROW,
     Candidate,
     one_arrow_at_end,
 )
@@ -514,6 +515,7 @@ _WORD_END = re.compile(r"([^\W\d_][\w.]*)\s*\Z")
 _AFTER_INNER_STOP = re.compile(r"\A.*\.(?=[^\W\d_])")
 _FOUR_DIGITS = re.compile(r"\d{4}|\d\.\d{3}")  # a year, printed or as German groups it
 _GLUES = ".,0123456789"  # what a removal must not join to a digit after it (#308)
+_ARROW_REACH = 16  # characters looked at on each side of a removal for a glued arrow (#2166)
 _CLOSE_AHEAD = re.compile(r"\s*\)")
 # where the clause of a citing verb starts: after the last of these (#1426)
 _CLAUSE_START = re.compile(r"[,;:!?()\[\]]|\.(?=\s)")
@@ -1366,7 +1368,7 @@ class _Rules:
         where a lone accent dropped after a letter read as words stood (#2192)."""
         self._heading, self._spaced = heading, spaced
         found = _clear_of_soft_line_ends(text, self._looked(text, links, forced))
-        return self._kept_apart(text, found, links or [])
+        return _arrows_apart(text, self._kept_apart(text, found, links or []))
 
     def _kept_apart(
         self, text: str, found: list[_Found], links: list[tuple[int, int]]
@@ -4438,6 +4440,55 @@ def _with_space(text: str, start: int, end: int) -> tuple[int, int]:
     while end < len(text) and text[end].isspace():
         end += 1
     return 0, end
+
+
+def _arrows_apart(text: str, found: list[_Found]) -> list[_Found]:
+    """Removals that would glue the signs on either side into one arrow keep them apart, as
+    `_would_glue` keeps digits apart, but the citation still goes: one character of the white
+    space before the removal stays, or else of the white space after it, or a space is put in.
+    "⇐ [1]⇒" reads "⇐ ⇒", never "⇐⇒", which a second run reads as a "⇔" the page never
+    printed (#2166)."""
+    result: list[_Found] = []
+    index = 0
+    while index < len(found):
+        if found[index][2] is not EditKind.REMOVE:
+            result.append(found[index])
+            index += 1
+            continue
+        first = index  # removals side by side are one cut
+        while (
+            index + 1 < len(found)
+            and found[index + 1][2] is EditKind.REMOVE
+            and found[index + 1][0] == found[index][1]
+        ):
+            index += 1
+        run = found[first : index + 1]
+        index += 1
+        start, end = run[0][0], run[-1][1]
+        low = result[-1][1] if result else 0
+        high = found[index][0] if index < len(found) else len(text)
+        if not _glues_an_arrow(text, start, end, low, high):
+            result += run
+        elif text[start].isspace():
+            head = (start + 1, *run[0][1:])
+            result += ([head] if head[0] < head[1] else []) + run[1:]
+        elif text[end - 1].isspace():
+            tail = (run[-1][0], end - 1, *run[-1][2:])
+            result += run[:-1] + ([tail] if tail[0] < tail[1] else [])
+        else:
+            reason = "a space stays where the citation went, so the signs around it make no arrow"
+            result += [(start, start, EditKind.REPLACE, " ", f"{reason} (TP-03)"), *run]
+    return result
+
+
+def _glues_an_arrow(text: str, start: int, end: int, low: int, high: int) -> bool:
+    """True if cutting text[start:end] makes the kept text around it, from `low` to `high`,
+    one arrow across the cut ("⇐" and "⇒", "⇐" and "=", "−" and "→")."""
+    left = text[max(low, start - _ARROW_REACH) : start]
+    right = text[end : min(high, end + _ARROW_REACH)]
+    return any(
+        match.start() < len(left) < match.end() for match in PIECED_ARROW.finditer(left + right)
+    )
 
 
 def _clear_of_soft_line_ends(text: str, found: list[_Found]) -> list[_Found]:

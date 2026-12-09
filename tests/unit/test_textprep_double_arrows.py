@@ -4,6 +4,8 @@
 both runs. The voices read "=⇒" as "equals" ("gleich"), which flips the meaning. Between two
 operands the arrows are read as words, since the voices say nothing for them (#796)."""
 
+import re
+
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
@@ -235,6 +237,71 @@ def test_a_bracket_after_a_pieced_left_arrow_is_judged_on_the_one_arrow(
     "⇐"), so whether the bracket after it is a citation is decided on that one arrow, not on
     how the PDF split it."""
     assert first_and_second_run(printed, language) == (said, said)
+
+
+@pytest.mark.parametrize(
+    ("language", "printed", "said"),
+    [
+        ("en", "⇐ [1] [2]⇒", "⇐ ⇒"),
+        ("en", "⇐[Smith et al. 2019]⇒,", "⇐ ⇒,"),
+        ("en", "⇐ (Müller 2019)⇒", "⇐ ⇒"),
+        ("en", "⇐ [1]=", "⇐ ="),
+        ("en", "⇐[1]⇒", "⇐ ⇒"),
+        ("en", "⇐= [1]⇒", "⇐ ⇒"),
+        ("en", "⇐ [1]=⇒", "⇐ ⇒"),
+        ("en", "− [1]→", "− →"),
+        ("de", "⇐ [1] [2]⇒", "⇐ ⇒"),
+        ("de", "⇐ (Müller 2019)⇒", "⇐ ⇒"),
+        # unchanged: a space after the citation, operands, a bracket that stays, no arrow
+        ("en", "⇐ [1] ⇒", "⇐ ⇒"),
+        ("en", "⇐[1] ⇒", "⇐ ⇒"),
+        ("en", "x ⇐ [1]⇒ y", "x is implied by implies y"),
+        ("en", "<= [1]=>", "<= [1]=>"),
+        ("en", "⇐ [1].", "⇐."),
+        ("en", "A [1]⇒ B", "A implies B"),
+    ],
+)  # fmt: skip
+def test_a_removed_citation_pieces_no_arrow_of_the_signs_around_it(
+    language: str, printed: str, said: str
+) -> None:
+    """#2166: a citation between two pieces of an arrow goes, and the white space before it
+    stays, one space, or one is put in: "⇐ [1]⇒" read as "⇐⇒" is "⇔" on a second run, a sign
+    the page never printed."""
+    assert first_and_second_run(printed, language) == (said, said)
+
+
+# an arrow printed in pieces, a double one (#590) or a single one (#593), and the ASCII ones
+_PIECED_ARROW = re.compile("←−+→|←−+|−+→|⇐=*⇒|⇐=+|=+⇒|<=>|=>")
+_LEFT_PIECES = ["⇐", "⇐=", "⇐==", "=", "<", "<=", "−", "←", "←−", "x ⇐", "So ⇐"]
+_RIGHT_PIECES = ["⇒", "=", "=⇒", "==⇒", ">", "=>", "→", "−→", "⇒ y", "⇒,", "⇒."]
+_CITATIONS = ["[1]", " [1]", " [1] [2]", "[1] [2]", " (Müller 2019)", "[Smith et al. 2019]",
+              "  [12]", " [1, 2]"]  # fmt: skip
+
+
+def _pieced_arrows(text: str) -> list[str]:
+    return sorted(found for found in _PIECED_ARROW.findall(text) if len(found) > 1)
+
+
+@given(
+    st.sampled_from(_LEFT_PIECES),
+    st.sampled_from(_CITATIONS),
+    st.sampled_from(_RIGHT_PIECES),
+    st.sampled_from(["en", "de"]),
+)
+@example("⇐", " [1] [2]", "⇒", "en")
+@example("⇐", "[Smith et al. 2019]", "⇒,", "en")
+@example("⇐", " [1]", "=", "en")
+def test_a_removed_citation_between_arrow_pieces_makes_no_arrow(
+    left: str, citation: str, right: str, language: str
+) -> None:
+    """#2166: the script of neither run holds a pieced arrow the page did not print. (Both
+    runs do not read the same for every shape: a sign before a removed author-year citation,
+    then an arrow read as words, "< (Müller 2019) ⇒ y", is #2290.)"""
+    printed = left + citation + right
+    pieced = _pieced_arrows(printed)
+    for said in first_and_second_run(printed, language):
+        read = _pieced_arrows(said)
+        assert all(read.count(arrow) <= pieced.count(arrow) for arrow in read), said
 
 
 @pytest.mark.parametrize(
@@ -610,7 +677,7 @@ def test_a_starred_arrow_edit_quotes_the_star_with_the_arrow() -> None:
 # an abbreviation read as words only before an arrow and a citation only after one: elsewhere
 # they meet signs that read differently on a second run, arrow or none (#1409). A pieced "⇐="
 # before a citation since #1408, with an operand after it: a removed citation between a left
-# and a right arrow makes one arrow of them on a second run (#2166)
+# and a right arrow made one arrow of them on a second run until #2166
 _DERIVATION_PIECES = [*_PIECES, "S", "NP", "VP", "Det", "αXγ", "aab", "X", "∗⇒", "*⇒", "∗", "(S",
                       "e.g. ∗⇒", "z. B. ∗⇒", "e.g. ⇒", "∗⇒[1]", "∗⇒ [2, 3]", "⇒[1]", "⇐=[1] NP",
                       "⇐= [2, 3] X"]  # fmt: skip
