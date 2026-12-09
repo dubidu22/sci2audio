@@ -7,8 +7,8 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 
 from sci2audio.core import BlockKind, EditKind, Span, apply_edits
-from sci2audio.testing import check_text_step, make_document
-from sci2audio.textprep import StepContext, UnicodeStep, spoken_text
+from sci2audio.testing import check_text_step, make_document, rebuilt_from_script
+from sci2audio.textprep import StepContext, UnicodeStep, run_steps, spoken_text
 from sci2audio.textprep.characters import (
     INVISIBLE,
     SOFT_HYPHEN,
@@ -291,6 +291,45 @@ def test_an_accent_glued_before_a_removed_link_glued_to_a_word_is_not_read(
     assert [(e.span, e.kind) for e in STEP.find(document, StepContext(language))] == [
         (Span(0, at, at + 1), EditKind.REMOVE)
     ]
+
+
+def first_and_second_run(text: str, language: str) -> tuple[str, str]:
+    document = make_document([(BlockKind.PARAGRAPH, text)], language)
+    context = StepContext(language)
+    first = run_steps(document, context, strict=True)
+    assert not first.problems
+    second = run_steps(rebuilt_from_script(document, first.script()), context, strict=True)
+    return spoken_text(first.script()), spoken_text(second.script())
+
+
+@pytest.mark.parametrize(
+    ("printed", "language", "said"),
+    [
+        # a dropped accent glued after the abbreviation (#2194)
+        ("\u00b4z.B.\u02c6", "de", "zum Beispiel"),
+        ("\u00b4z.B.\u02c6 hier", "de", "zum Beispiel hier"),
+        ("\u00b4u.a.\u02c6", "de", "unter anderem"),
+        ("\u00b4z.B.\u02c6\u00af\u02dd", "de", "zum Beispiel"),
+        ("\u00b8d.h.\u02c7\u02daSch", "de", "das hei\u00dft\u02daSch"),
+        ("\u00b4e.g.\u02c6", "en", "for example"),
+        ("\u00b4i.e.\u02c6 here", "en", "that is here"),
+        # already read the same before #2194
+        ("\u00b4z.B.", "de", "zum Beispiel"),
+        ("z.B.\u02c6", "de", "zum Beispiel"),
+        ("d.h.\u02c7\u02daSch", "de", "das hei\u00dft\u02daSch"),
+        ("\u00b4e.g.", "en", "for example"),
+        # a reading that holds the accent with its letter reads the accent too
+        ("It is 5 \u02daA here.", "en", "It is 5 angstroms here."),
+        ("Es sind 5 \u02daA hier.", "de", "Es sind 5 \u00c5ngstr\u00f6m hier."),
+    ],
+)
+def test_an_accent_before_an_abbreviation_another_step_reads_is_not_read_on_both_runs(
+    printed: str, language: str, said: str
+) -> None:
+    # the abbreviations step reads the text without the accents this step drops, so the
+    # accent before it is judged in that text too: a dropped accent glued after "z.B." does
+    # not stop the abbreviation there (#1329, #2194)
+    assert first_and_second_run(printed, language) == (said, said)
 
 
 def test_an_acute_after_a_superscript_digit_is_not_read() -> None:
