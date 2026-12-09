@@ -10011,3 +10011,41 @@ expected = [
     "It holds for cats and/or dogs here.",
     "See Smith and/or dogs.",
 ]
+
+[[case]]
+id = "citations-a-needed-author-year-citation-with-a-numeric-bracket-beside-it-reads-both"
+audit = 0
+issue = 2108
+goal = "An author-year citation the sentence needs (the object of a citing verb, after 'in') with a numeric bracket beside it reads both, as one run (#1392): 'It is in (Smith, 2019)[12].' reads 'It is in Smith, reference 12.', glued or spaced, mid-sentence or at the sentence end, on both runs; the subject case reads 'Smith, reference 12 showed that' (ruling of 8 Dec 2026, #2108, superseding the #1969 ruling's 'It is in Smith.' for these shapes)."
+blocks = [
+    { kind = "paragraph", text = "It is in (Smith, 2019)[12]." },
+    { kind = "paragraph", text = "It is in (Smith, 2019) [12]." },
+    { kind = "paragraph", text = "It is in (Smith, 2019)[12] here." },
+    { kind = "paragraph", text = "It is in (Smith, 2019) [12] here." },
+    { kind = "paragraph", text = "This extends (Smith, 2019)[12]." },
+    { kind = "paragraph", text = "This extends (Smith, 2019) [12]." },
+    { kind = "paragraph", text = "This extends (Smith, 2019)[12] here." },
+    { kind = "paragraph", text = "This extends (Smith, 2019) [12] here." },
+    { kind = "paragraph", text = "As shown in (Smith, 2019)[12, 13], it holds." },
+    { kind = "paragraph", text = "As shown in (Smith, 2019) [12, 13], it holds." },
+    { kind = "paragraph", text = "It is shown in (Smith, 2019)[12, 13]." },
+    { kind = "paragraph", text = "It is shown in (Smith, 2019) [12, 13]." },
+    { kind = "paragraph", text = "(Smith, 2019)[12] showed that it holds." },
+    { kind = "paragraph", text = "(Smith, 2019) [12] showed that it holds." },
+]
+expected = [
+    "It is in Smith, reference 12.",
+    "It is in Smith, reference 12.",
+    "It is in Smith, reference 12 here.",
+    "It is in Smith, reference 12 here.",
+    "This extends Smith, reference 12.",
+    "This extends Smith, reference 12.",
+    "This extends Smith, reference 12 here.",
+    "This extends Smith, reference 12 here.",
+    "As shown in Smith, references 12 and 13, it holds.",
+    "As shown in Smith, references 12 and 13, it holds.",
+    "It is shown in Smith, references 12 and 13.",
+    "It is shown in Smith, references 12 and 13.",
+    "Smith, reference 12 showed that it holds.",
+    "Smith, reference 12 showed that it holds.",
+]

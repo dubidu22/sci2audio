@@ -8417,3 +8417,20 @@ expected = [
     "Siehe Quellen 1 oder 3.",
     "Es gilt für Katzen und/oder Hunde hier.",
 ]
+
+[[case]]
+id = "de-citations-a-needed-author-year-citation-with-a-numeric-bracket-beside-it-reads-both"
+audit = 0
+issue = 2108
+language = "de"
+goal = "Ein Autor-Jahr-Zitat, das der Satz braucht (nach 'in'), mit einer Zahlenklammer daneben liest beides als einen Lauf (#1392): 'Das steht in (Müller, 2019)[12].' liest 'Das steht in Müller, Quelle 12.', direkt angefügt oder mit Leerzeichen, in beiden Läufen gleich (Entscheidung vom 8. Dez. 2026, #2108, statt 'Das steht in Müller.' der Entscheidung zu #1969)."
+blocks = [
+    { kind = "paragraph", text = "Das steht in (Müller, 2019)[12]." },
+    { kind = "paragraph", text = "Das steht in (Müller, 2019) [12]." },
+    { kind = "paragraph", text = "Das steht in (Müller, 2019)[12] hier." },
+]
+expected = [
+    "Das steht in Müller, Quelle 12.",
+    "Das steht in Müller, Quelle 12.",
+    "Das steht in Müller, Quelle 12 hier.",
+]
