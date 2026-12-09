@@ -887,6 +887,9 @@ _RISKY = st.sampled_from(
 # follows the citation, so it stays as the slash does, as a second run reads "x ≤ / Table"
 # (#2183)
 @example(pieces=["x ≤", "(Smith, 2019)", "/", "Table"], language="en")
+# a citation read in words after a bracket and a space keeps that space, so a second run sees
+# no "(reference" glued to the bracket and leaves "Eq." before it as printed (#2131)
+@example(pieces=["Eq.", "(", "[1]", "x ="], language="en")
 def test_label_words_signs_runs_and_nests_read_the_same_on_a_second_run(
     pieces: list[str], language: str
 ) -> None:

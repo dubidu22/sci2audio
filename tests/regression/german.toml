@@ -6909,7 +6909,7 @@ expected = [
 id = "de-citations-brackets-joined-by-und-or-side-by-side-are-one-run"
 audit = 0
 issue = 1392
-goal = "Quellenklammern, die 'und', '&', ',' oder ';' verbindet oder die nur ein Leerzeichen oder nichts trennt, sind ein Lauf, welcher Art auch immer, auch nur Autor-Jahr-Klammern; der ganze Lauf entscheidet zusammen: gehört eine Klammer zum Satz, wird der ganze Lauf gelesen, sonst geht er ganz als Einschub, und kein 'und' bleibt stehen (Entscheid vom 5. Dez. 2026, #1392; #1396 Punkt 4). Unverändert: einzelne Klammern und die Läufe, die schon gut lesen."
+goal = "Quellenklammern, die 'und', '&', ',' oder ';' verbindet oder die nur ein Leerzeichen oder nichts trennt, sind ein Lauf, welcher Art auch immer, auch nur Autor-Jahr-Klammern; der ganze Lauf entscheidet zusammen: gehört eine Klammer zum Satz, wird der ganze Lauf gelesen, sonst geht er ganz als Einschub, und kein 'und' bleibt stehen (Entscheid vom 5. Dez. 2026, #1392; #1396 Punkt 4). Unverändert: einzelne Klammern und die Läufe, die schon gut lesen. Ein Lauf, der nach einer Klammer und einem Leerzeichen gelesen wird, behält das Leerzeichen (#2131)."
 language = "de"
 blocks = [
     { kind = "paragraph", text = "Siehe (Müller, 2019) und (Schmidt, 2020)." },
@@ -6926,7 +6926,7 @@ expected = [
     "Es gilt hier.",
     "Es gilt hier.",
     "Rauschen hier.",
-    "(Quelle 53 und Müller diskutieren es).",
+    "( Quelle 53 und Müller diskutieren es).",
     "Es liegt zwischen Müller und Lee.",
     "Siehe Müller, Quelle 12.",
     "Zwischen Quelle 12 und Müller liegt es.",
@@ -8542,4 +8542,25 @@ blocks = [
 expected = [
     "x ≤ / Tabelle",
     "x kleiner oder gleich Tabelle",
+]
+
+[[case]]
+id = "de-citations-a-citation-read-after-a-spaced-bracket-keeps-the-space"
+audit = 0
+issue = 2131
+goal = "Eine Zahl-Quellenangabe, die nach einer öffnenden Klammer und einem Leerzeichen in Worten gelesen wird, behält dieses Leerzeichen; nur eine entfernte nimmt es mit. So sieht ein zweiter Lauf kein '(Quelle' an der Klammer, und 'Abb.' davor bleibt in beiden Läufen wie gedruckt. Ohne Leerzeichen wird die Abkürzung wie bisher ausgesprochen (D-577, D-57, Entscheidung vom 8. Dezember 2026)."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Abb. ( [1] x =" },
+    { kind = "paragraph", text = "Gl. ( [1] [2] x =" },
+    { kind = "paragraph", text = "Kap. ( [1] x =" },
+    { kind = "paragraph", text = "Abb. ([1] x =" },
+    { kind = "paragraph", text = "Abb. ( [1]" },
+]
+expected = [
+    "Abb. ( Quelle 1 x =",
+    "Gl. ( Quellen 1 und 2 x =",
+    "Kap. ( Quelle 1 x =",
+    "Abbildung (Quelle 1 x =",
+    "Abb. (",
 ]

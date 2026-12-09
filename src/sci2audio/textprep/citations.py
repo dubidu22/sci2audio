@@ -2680,8 +2680,9 @@ class _Rules:
         else:
             spoken = self._spoken(held)
         plain = spoken
-        if before.endswith("("):  # "( [53] discusses": no space after the bracket
-            start = window + len(before)
+        # "( [53] discusses" keeps the space after the bracket: the reading changes the
+        # citation only, and "(reference 53" glued would make "Eq. ( [1]" read "Equation" on
+        # a second run (#2131)
         if self._starts_past_links(text, at if start == node.open else start):
             spoken = spoken[0].upper() + spoken[1:]
         self._run_item(node, edge, glued_number, start, end, True, spoken, plain)
