@@ -775,8 +775,36 @@ def test_characters_not_read_do_not_hide_a_number(printed: str, said: str) -> No
 @example(make_document([(BlockKind.PARAGRAPH, "Phase I 03/02/2019 3\u201333\u20133")], "en-US"))
 @example(make_document([(BlockKind.PARAGRAPH, "3/3 x3:3")]))  # #1903
 @example(make_document([(BlockKind.PARAGRAPH, "x¹ x10^3 x 3 and y^{12} x10²")]))  # #1906
+@example(make_document([(BlockKind.PARAGRAPH, "y¹,1 x 3 and 10²,12x3 and y¹,1,2 x10²")]))  # #2145
 def test_the_step_keeps_the_contract_on_any_document(document: Document) -> None:
     check_text_step(STEP, [document], allow_ask=False)
+
+
+@pytest.mark.parametrize(
+    ("printed", "said"),
+    [
+        # #2145 (D-577): the comma and digits glued after a power read "to the power of 1" make
+        # one number with it for a second run, which reads the x after them "times"
+        ("y¹,1 x 3", "y to the power of 1,1 times 3"),
+        ("y¹,12 x 3", "y to the power of 1,12 times 3"),
+        ("y¹,1x3", "y to the power of 1,1 times 3"),
+        ("y¹,1,2 x 3", "y to the power of 1,1,2 times 3"),
+        ("10²,1 x 3", "10 to the power of 2,1 times 3"),
+        ("y^{12},1 x 3", "y to the power of 12,1 times 3"),
+        ("y^1,1 x 3", "y to the power of 1,1 times 3"),
+        # no number ends "squared" or "cubed", nor a word: the x stays as printed
+        ("y²,1 x 3", "y squared,1 x 3"),
+        ("y³,1 x 3", "y cubed,1 x 3"),
+        ("word,1 x 3", "word,1 x 3"),
+        ("2¹,1 x 3", "2¹,1 x 3"),
+        # no number after the x
+        ("y¹,1 x here", "y to the power of 1,1 x here"),
+    ],
+)
+def test_an_x_after_a_power_and_glued_comma_digits_reads_as_on_a_second_run(
+    printed: str, said: str
+) -> None:
+    assert _both_runs(printed, "en") == (said, said)
 
 
 @pytest.mark.parametrize(

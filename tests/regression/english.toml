@@ -10391,3 +10391,33 @@ expected = [
     "Eq. (",
     "As in (, here",
 ]
+
+[[case]]
+id = "numbers-a-power-and-glued-comma-digits-before-x-and-a-number-reads-times"
+audit = 0
+issue = 2145
+goal = "An 'x' between a number a power read in words ending in a number makes with a comma and digits glued after it ('y¹,1', 'to the power of 1,1') and a number is read 'times' on both runs, as a second run reads it after '1,1' and as 'y^1,1 x 3' reads (ruling of 8 Dec 2026, #2145): 'y¹,1 x 3' reads 'y to the power of 1,1 times 3' (was '… x 3' first, '… times 3' second). So with more digits ('y¹,12'), more groups ('y¹,1,2'), a raised run, a glued x and a base of 10 ('10²,1'). Unchanged: a power read 'squared' or 'cubed' ('y²,1 x 3'), a word ('word,1 x 3'), '2¹,1 x 3', and an x with no number after it."
+blocks = [
+    { kind = "paragraph", text = "It is y¹,1 x 3 here." },
+    { kind = "paragraph", text = "It is y¹,12 x 3 here." },
+    { kind = "paragraph", runs = ["We saw x¹,", { text = "1", tags = ["sup"] }, " x", { text = "1", tags = ["sup"] }, " here."] },
+    { kind = "paragraph", text = "We saw y¹,1,2 x 3 here." },
+    { kind = "paragraph", text = "We saw y¹,1x3 here." },
+    { kind = "paragraph", text = "We saw 10²,1 x 3 here." },
+    { kind = "paragraph", text = "It is y²,1 x 3 here." },
+    { kind = "paragraph", text = "It is y³,1 x 3 here." },
+    { kind = "paragraph", text = "It is word,1 x 3 and 2¹,1 x 3 here." },
+    { kind = "paragraph", text = "We saw y¹,1 x here." },
+]
+expected = [
+    "It is y to the power of 1,1 times 3 here.",
+    "It is y to the power of 1,12 times 3 here.",
+    "We saw x to the power of 1,1 times 1 here.",
+    "We saw y to the power of 1,1,2 times 3 here.",
+    "We saw y to the power of 1,1 times 3 here.",
+    "We saw 10 to the power of 2,1 times 3 here.",
+    "It is y squared,1 x 3 here.",
+    "It is y cubed,1 x 3 here.",
+    "It is word,1 x 3 and 2¹,1 x 3 here.",
+    "We saw y to the power of 1,1 x here.",
+]
