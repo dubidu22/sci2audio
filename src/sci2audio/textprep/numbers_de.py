@@ -678,7 +678,7 @@ def _decimals(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
         left = _HYPHEN_LEFT.search(text, max(0, match.start() - 24), match.start())
         if left is not None and not _hyphen_range_at(text, left.start()):
             continue  # "1-2,5-": no range here, but "1-2 Komma 5" would be one next time
-        ratio = _RATIO_BEFORE.search(text, max(0, match.start() - 16), match.start())
+        ratio = _RATIO_BEFORE.search(text, _start_of_ratio(text, match.start()), match.start())
         if ratio is not None and not _ratio_at(text, ratio.start()):
             continue  # "1:2,5:", "11:2,5 N": the ratio is left as printed, so is its number
         if _HYPHEN_AFTER.match(text, match.end()) and not _hyphen_range_at(text, match.start()):
@@ -837,6 +837,18 @@ def _hyphen_range_at(text: str, start: int) -> bool:
 _HUNDRED_BEFORE = re.compile(r"(?<![\d.,])(1[1-9]) hundert \Z")
 
 
+def _start_of_ratio(text: str, at: int) -> int:
+    """Where the digits (and decimal comma) before the colon that ends at `at` start (`at`
+    if no colon ends there): a ratio's first number is judged whole, however long (#1337),
+    and only that run is walked, so the look-back stays linear."""
+    if text[at - 1 : at] != ":":
+        return at
+    at -= 1
+    while at > 0 and (text[at - 1].isdecimal() or text[at - 1] == ","):
+        at -= 1
+    return at
+
+
 def _ratio_at(text: str, start: int) -> bool:
     """True if `_ratios` reads the ratio that starts at `start`."""
     match = _RATIO.match(text, start)
@@ -898,7 +910,7 @@ def _in_round_bracket(text: str, start: int) -> bool:
     """True if `start` stands inside a round bracket that closes after it, inner brackets
     skipped: "(Projekt 12.345)", "(12.345-mal)", "(Projekt 12.345 (Müller, 2019))"."""
     depth = 0
-    for position in range(start - 1, max(-1, start - 201), -1):
+    for position in range(start - 1, _window_back(text, start, 200) - 1, -1):
         if text[position] == ")":
             depth += 1
         elif text[position] == "(":
@@ -908,7 +920,7 @@ def _in_round_bracket(text: str, start: int) -> bool:
     else:
         return False
     depth = 0
-    for char in text[start : start + 200]:
+    for char in text[start : _window_ahead(text, start, 200)]:
         if char == "(":
             depth += 1
         elif char == ")":
@@ -1422,7 +1434,7 @@ def _dates(text: str, after: _AfterNumber | None = None) -> list[Candidate]:
             continue  # "3.–5.4.", "Abschnitt 3.4.-5.4.": the dash and the date stay, as on main
         if not paired and not match["y"] and dash == "\u2013":
             continue  # "3.–5.4.": a date without its year after a dash is left as printed
-        before = text[max(0, match.start() - 8) : match.start()]
+        before = text[_window_back(text, match.start(), 8) : match.start()]
         if not paired and _DASH_BEFORE.search(before) and not _RANGE_DASH_BEFORE.search(before):
             continue  # "1.–3.4.2020": no "bis" for the dash, so the date stays too, as on main
         day, month = int(match["d"]), int(match["m"])
@@ -1642,6 +1654,30 @@ def _start_of_white_space(text: str, at: int) -> int:
     only that run, so the look-back stays linear on a long block."""
     while at > 0 and text[at - 1].isspace():
         at -= 1
+    return at
+
+
+def _window_back(text: str, at: int, size: int) -> int:
+    """Where a look-back of `size` characters that ends at `at` starts, a run of white space
+    counted as one character: a second run sees one space where PDF text has a long run, so a
+    window measured in printed characters would end at another word there (#1337). A wider
+    window would only move that edge."""
+    while size > 0 and at > 0:
+        at = _start_of_white_space(text, at) if text[at - 1].isspace() else at - 1
+        size -= 1
+    return at
+
+
+def _window_ahead(text: str, at: int, size: int) -> int:
+    """Where a look-ahead of `size` characters that starts at `at` ends, a run of white space
+    counted as one character, as in `_window_back`."""
+    while size > 0 and at < len(text):
+        if text[at].isspace():
+            while at < len(text) and text[at].isspace():
+                at += 1
+        else:
+            at += 1
+        size -= 1
     return at
 
 
@@ -2356,7 +2392,7 @@ def _ordinal_on_a_second_run(plain: str, start: int, end: int, digits: str) -> b
     "1." is "erster"; "Kapitel I. Mai"): it is left as printed there, as before (#976). An
     abbreviated keyword is its words there ("Kap. I. Kapitel" is "Kapitel 1. Kapitel"). Only
     the text around the numeral is looked at, so long blocks stay linear."""
-    low = max(0, start - 2 * WINDOW)
+    low = _window_back(plain, start, 2 * WINDOW)
     before = plain[low:start]
     read = _read_before(plain, start)
     if read is not None and read[0] >= low:
@@ -2365,7 +2401,7 @@ def _ordinal_on_a_second_run(plain: str, start: int, end: int, digits: str) -> b
         # "Kap.I. Teil" is "Kapitel I. Teil" on a second run, never "KapitelI. Teil" (#1338)
         gap = printed[len(printed.rstrip()) :] or " "
         before = plain[low : read[0]] + read[1] + gap
-    around = before + digits + plain[end : end + 2 * WINDOW]
+    around = before + digits + plain[end : _window_ahead(plain, end, 2 * WINDOW)]
     at, stop = len(before), len(before) + len(digits) + 1  # the full stop with it
     return any(c.start < stop and c.end > at for c in (*_ordinals(around), *_dates(around)))
 

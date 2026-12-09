@@ -28,7 +28,10 @@ from sci2audio.textprep.abbreviations import _Removals
 from sci2audio.textprep.numbers_de import (
     _abbreviated_nouns,
     _file_numbers,
+    _in_round_bracket,
     _sign_words,
+    _window_ahead,
+    _window_back,
     ordinal,
     year_words,
 )
@@ -416,6 +419,69 @@ def test_the_abbreviated_nouns_an_ordinal_reads_before() -> None:
         "Abschn": "Abschnitt",
         "Bd": "Band",
     }
+
+
+@pytest.mark.parametrize(
+    ("text", "at", "size", "start"),
+    [
+        ("abcdef", 6, 3, 3),
+        ("abcdef", 6, 6, 0),
+        ("abcdef", 6, 9, 0),
+        ("abcdef", 4, 2, 2),
+        ("abcdef", 6, 0, 6),
+        ("a    b", 6, 2, 1),
+        ("a    b", 6, 3, 0),
+        ("a \n\t b", 6, 2, 1),
+        ("ab   ", 5, 1, 2),
+        ("     ", 5, 1, 0),
+    ],
+)
+def test_a_window_back_counts_a_run_of_white_space_as_one_character(
+    text: str, at: int, size: int, start: int
+) -> None:
+    # as a second run sees the text, which has one space where the first had a run (#1337)
+    assert _window_back(text, at, size) == start
+
+
+@pytest.mark.parametrize(
+    ("text", "at", "size", "end"),
+    [
+        ("abcdef", 0, 3, 3),
+        ("abcdef", 0, 6, 6),
+        ("abcdef", 0, 9, 6),
+        ("abcdef", 2, 2, 4),
+        ("abcdef", 0, 0, 0),
+        ("a    b", 0, 2, 5),
+        ("a    b", 0, 3, 6),
+        ("a \n\t b", 0, 2, 5),
+        ("   ab", 0, 1, 3),
+        ("     ", 0, 1, 5),
+    ],
+)
+def test_a_window_ahead_counts_a_run_of_white_space_as_one_character(
+    text: str, at: int, size: int, end: int
+) -> None:
+    assert _window_ahead(text, at, size) == end
+
+
+@pytest.mark.parametrize(
+    ("text", "inside"),
+    [
+        # 199 characters between the bracket and the number, a run of white space counted as
+        # one, are inside the window; 200 are not (#1337)
+        ("(" + "a" * 199 + " 12.345)", False),
+        ("(" + "a" * 198 + " 12.345)", True),
+        ("(" + "a" * 198 + " " * 300 + "12.345)", True),
+        ("(" + " " * 300 + "a" * 197 + " 12.345)", True),
+        ("(" + " " * 300 + "a" * 198 + " 12.345)", False),
+        ("(12.345" + "a" * 193 + ")", True),
+        ("(12.345" + "a" * 194 + ")", False),
+        ("(12.345" + " " * 300 + "a" * 192 + ")", True),
+        ("(12.345" + " " * 300 + "a" * 193 + ")", False),
+    ],
+)
+def test_a_round_bracket_is_looked_for_200_characters_each_way(text: str, inside: bool) -> None:
+    assert _in_round_bracket(text, text.index("12.345")) is inside
 
 
 # ---- the statistics step -----------------------------------------------------------------------
