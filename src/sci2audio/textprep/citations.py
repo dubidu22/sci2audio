@@ -1173,11 +1173,19 @@ class _Rules:
         # (#257, #414); "or" joins no keys
         self.list_gap = re.compile(rf"\s*,\s*|(?:\s*,)?\s+(?P<join>{words.and_word})\s+")
         # ... or "or" between the items of a list of numbers: "[1], [2] or [3]" (#622), or a
-        # word that joins as "or" does: "[1] bzw. [2]" (#2059)
+        # word that joins as "or" does: "[1] bzw. [2]" (#2059), and "and/or", which says "or"
+        # too, maybe with spaces around its slash (#2139)
+        both = rf"{words.and_word}\s*/\s*{words.or_word}"
         ors = "|".join(map(re.escape, (words.or_word, *(word for word, _ in words.or_words))))
+        ors += f"|{both}"
         self.or_gap = re.compile(rf"(?:\s*,)?\s+(?P<word>{ors})\s+")
-        # how each word that joins as "or" does is read
-        self.or_said = {words.or_word: words.or_word, **dict(words.or_words)}
+        # how each word that joins as "or" does is read; "and/or" as printed, without spaces
+        self.both_said = f"{words.and_word}/{words.or_word}"
+        self.or_said = {
+            words.or_word: words.or_word,
+            **dict(words.or_words),
+            self.both_said: self.both_said,
+        }
         # ... or "&", which joins a list of numbers as "and" does: "[1], [2] & [3]" (#1401)
         self.ampersand_gap = re.compile(r"(?:\s*,)?\s*&\s*")
         self._lists: dict[int, list[_Bracket]] = {}  # this look only
@@ -1206,16 +1214,14 @@ class _Rules:
         self.before_phrase = re.compile(rf"(?:\A|\s)(?:{phrases or '(?!)'})\Z", re.IGNORECASE)
         # what joins citations into one run (#111): a join, or a space or nothing (#1392);
         # "or" as "and" does (#622, #2015), and so the words that join as "or" does (#2059)
+        # and "and/or" (#2139)
         run_words = "|".join(map(re.escape, (words.and_word, *words.run_words)))
         self.run_gap = re.compile(
             rf"\s*[,;]\s*|(?:\s*,)?\s+(?:{run_words}|{ors})\s+|(?:\s*,)?\s*&\s*|\s*"
         )
         # ... and those of them that hold a word, the only ones that join a bracket that
         # stays as printed: a comma alone may be the sentence's own (#2141)
-        both = rf"{words.and_word}\s*/\s*{words.or_word}"
-        self.run_word_join = re.compile(
-            rf"(?:\s*,)?\s+(?:{run_words}|{ors}|{both})\s+|(?:\s*,)?\s*&\s*"
-        )
+        self.run_word_join = re.compile(rf"(?:\s*,)?\s+(?:{run_words}|{ors})\s+|(?:\s*,)?\s*&\s*")
         # ... and a word of `run_words` alone, which joins no list (#1396)
         only = "|".join(map(re.escape, words.run_words)) or r"(?!)"
         self.run_word_gap = re.compile(rf"(?:\s*,)?\s+(?:{only})\s+")
@@ -2622,7 +2628,7 @@ class _Rules:
         ) and not self._is_subject(text, at, end):
             paged_run = self._paged_or_runs.get(node.open)
             if paged_run is not None:
-                return self._paged_or_aside(text, node, edge, noun_start, *paged_run)
+                return self._paged_or_aside(text, node, edge, noun_start, word, *paged_run)
             if listed is not None and self._needed_pair(node, word, keys is not None):
                 # a pair after a word that needs two items ("both [1] and [3]", #624), or one
                 # that "or" or keys join, which "and" or "or" makes needed: both are needed,
@@ -2662,7 +2668,16 @@ class _Rules:
             spoken = self._spoken(held)
             self._run_item(node, edge, glued_number, node.open, end, False, spoken)
             return [self._removed(text, node.open, end, what)]
-        spoken = plain = self._spoken(held)
+        paged_run = self._paged_or_runs.get(node.open)
+        if paged_run is not None and self.both_said in paged_run[1]:
+            # "and/or" makes no citation after it needed, so read bracket by bracket the run
+            # would lose its later items and leave "and/or" alone: it reads whole, as the
+            # needed pair of `_paged_or_aside` does (#2139)
+            end, spoken = self._paged_or_said(text, *paged_run)
+            printed = _printed(text[node.open : end])
+        else:
+            spoken = self._spoken(held)
+        plain = spoken
         if before.endswith("("):  # "( [53] discusses": no space after the bracket
             start = window + len(before)
         if self._starts_past_links(text, at if start == node.open else start):
@@ -2682,32 +2697,41 @@ class _Rules:
         node: _Bracket,
         edge: int,
         start: int,
+        word: str,
         items: list[list[_Bracket]],
         joins: list[str | None],
     ) -> list[_Found]:
         """The edit of an aside run of numeric brackets that holds a page and an "or", decided
         as the same run without the page (#2146): a pair that the join word makes needed is
         read whole, each item as it reads alone, as the needed pair reads ("reference 1 or
-        reference 3, page 4", #1900); a list of three or more goes whole, as "[1], [2] or [3]"
-        does (#622, #624)."""
-        self._paired.update(bracket.open for item in items[1:] for bracket in item)
-        self._paired.update(bracket.open for bracket in items[0][1:])
-        end = items[-1][-1].close + 1
-        said = {**self.or_said, "and": self.words.and_word, "or": self.words.or_word}
-        readings = [self._spoken(self._run_inside(text, [item], [])) for item in items]
-        spoken = readings[0] + "".join(
-            (", " if join is None else f" {said[join]} ") + reading
-            for join, reading in zip(joins, readings[1:], strict=True)
-        )
+        reference 3, page 4", #1900), and so is one after a `word` that needs two items
+        (#2139); a list of three or more goes whole, as "[1], [2] or [3]" does (#622,
+        #624)."""
+        end, spoken = self._paged_or_said(text, items, joins)
         # a word that joins as "or" does is kept as printed: "bzw." (#2059)
         join_word = self.words.or_word if joins[0] == "or" else joins[0]
-        if len(items) == 2 and join_word in self.words.before:
+        if len(items) == 2 and (join_word in self.words.before or word in self.words.pair_words):
             self._run_item(node, edge, False, start, end, True, spoken)
             printed = _printed(text[start:end])
             reason = f'citations "{printed}" are part of the sentence: read as "{spoken}" (TP-04)'
             return [(start, end, EditKind.REPLACE, spoken, reason)]
         self._run_item(node, edge, False, node.open, end, False, spoken)
         return [self._removed(text, node.open, end, "list of numeric citations")]
+
+    def _paged_or_said(
+        self, text: str, items: list[list[_Bracket]], joins: list[str | None]
+    ) -> tuple[int, str]:
+        """Where a run of numeric brackets that holds a page and an "or" ends, and its reading
+        whole, each item as it reads alone (#2146); its later brackets are decided with it."""
+        self._paired.update(bracket.open for item in items[1:] for bracket in item)
+        self._paired.update(bracket.open for bracket in items[0][1:])
+        said = {**self.or_said, "and": self.words.and_word, "or": self.words.or_word}
+        readings = [self._spoken(self._run_inside(text, [item], [])) for item in items]
+        spoken = readings[0] + "".join(
+            (", " if join is None else f" {said[join]} ") + reading
+            for join, reading in zip(joins, readings[1:], strict=True)
+        )
+        return items[-1][-1].close + 1, spoken
 
     def _run_item(
         self,
@@ -3023,8 +3047,10 @@ class _Rules:
                 join = "and"
             if gap is None and kind == "numbers":
                 gap = self.or_gap.fullmatch(text, squares[last].close + 1, ahead.open)
-                # "or", or the word printed that joins as "or" does: "bzw." (#2059)
-                join = "or" if gap is None or gap["word"] == self.words.or_word else gap["word"]
+                # "or", or the word printed that joins as "or" does: "bzw." (#2059); "and /
+                # or" as "and/or" (#2139)
+                word = None if gap is None else _SPACE.sub("", gap["word"])
+                join = "or" if word is None or word == self.words.or_word else word
             if gap is None:
                 # side by side, a space or nothing between them, they are one list too, so a
                 # needed word reads them all and never half the run: "Between [1][2] it lies"
@@ -3182,11 +3208,15 @@ class _Rules:
         needed: then the first is needed too; an item may be a range of two brackets ("[1] or
         [3]–[5]", #1239). Numbers joined by "and" are needed only after a `word` that needs
         two items ("both [1] and [3]"); elsewhere they go whole, as an aside list of three
-        does (#624 ruling)."""
+        does (#624 ruling). After such a word any pair is needed (#2139)."""
         join = self._pair_joins.get(node.open)
         if join is None:
             return False
-        if join == "and" and not keys and word not in self.words.pair_words:
+        if word in self.words.pair_words:
+            # whatever joins them: "both [1] and/or [3]", where "and/or" makes no citation
+            # after it needed (#2139)
+            return True
+        if join == "and" and not keys:
             return False
         # a word that joins as "or" does is kept as printed: "bzw." (#2059)
         join_word = {"and": self.words.and_word, "or": self.words.or_word}.get(join, join)
