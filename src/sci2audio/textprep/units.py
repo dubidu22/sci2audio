@@ -160,13 +160,15 @@ _POWERS = {
 _POWER = re.compile("|".join(sorted(map(re.escape, _POWERS), key=len, reverse=True)))
 # any other whole caret power is part of its unit's compound too, so "m^4 s^-1" is one
 # compound, "metres to the power of 4 per second", not a power between two pieces (#2176).
-# Not before a letter, digit, sign, caret or decimal part ("m^4.5", "m^-4,5"), where the
-# exponent may be another number, nor with a leading zero, whose digits a number read would
-# lose: there the unit is read alone and the numbers step judges the power.
+# Not before a letter, digit, sign, caret, decimal part or ratio's colon ("m^4.5", "m^-4,5",
+# "m^4:3"), where the exponent may be another number or a second run reads a ratio, nor with
+# a leading zero, whose digits a number read would lose: there the unit is read alone and the
+# numbers step judges the power.
 _CARET_POWER = re.compile(
     r"\^(?:\{(?P<braced>[-\u2212]?[1-9][0-9]*)\}|(?P<bare>[-\u2212]?[1-9][0-9]*))"
-    r"(?![\w\u207a\u207b^]|[.,]\w)"
+    r"(?![\w\u207a\u207b^]|[.,]\w|:\d)"
 )
+_CARET_END = re.compile(r"\^\{?[-\u2212]?\d+\}?\Z")
 _PLAIN_POWER = re.compile(r"[23]")  # "5 m2": a superscript the PDF gave as a plain digit
 _PLAIN_NEGATIVE = re.compile(rf"[{_MINUS}]([123])")  # "m s-1", after another unit only
 _WORD_BEFORE = re.compile(r"([^\W\d_][\w.]*)\s+\Z")  # the word right before a number
@@ -1108,8 +1110,16 @@ def _unit_after_per(text: str, start: int, table: _Table) -> tuple[int, int, str
     if parsed is None:
         return _raised_after_per(text, start, table)
     terms, stop = parsed
-    # a single capital ("pro A") is never read here, so neither is "A" as a word ("1 A note")
-    if _capital(text, start, stop) or text[stop : stop + 1] == "-":
+    # a single capital ("pro A") is never read here, so neither is "A" as a word ("1 A note");
+    # a caret power ends the unit before a hyphen ("per m^4-x"), as a second run reads it
+    # after the power's words (#2174)
+    hyphenated = text[stop : stop + 1] == "-" and not _CARET_END.search(text, start, stop)
+    # ... nor a single capital with a power that has no word of its own ("per A^4" is "per A
+    # to the power of 4", the numbers step's, as before #2176): a second run would read
+    # "per A^4 to 3" for "per A^4:3", whose power the first run leaves before the colon
+    letters = table.pattern.match(text, start)
+    capital = letters is not None and _capital(text, start, letters.end()) and terms[0].power > 3
+    if _capital(text, start, stop) or hyphenated or capital:
         return None
     if text[stop - 1] == "." and (
         not text[stop:].strip() or opens_sentence(text, stop, table.language)
@@ -1119,8 +1129,9 @@ def _unit_after_per(text: str, start: int, table: _Table) -> tuple[int, int, str
 
 
 # a superscript power with no word of its own on a unit letter, which the numbers step reads
-# as that letter's power: "per m⁵" is "per m to the power of 5" there
-_RAISED = re.compile(f"(?P<exp>{SUPER})(?![\\w{SUPERSCRIPTS}])")
+# as that letter's power: "per m⁵" is "per m to the power of 5" there; not before a ratio's
+# colon, which a second run would read after the power's words ("per m⁵:3")
+_RAISED = re.compile(f"(?P<exp>{SUPER})(?![\\w{SUPERSCRIPTS}]|:\\d)")
 
 
 def _raised_after_per(text: str, start: int, table: _Table) -> tuple[int, int, str] | None:

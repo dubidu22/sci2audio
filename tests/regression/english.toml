@@ -10240,7 +10240,7 @@ expected = [
 id = "units-every-integer-caret-power-is-part-of-its-compound"
 audit = 0
 issue = 2176
-goal = "A unit's integer caret power is part of its compound whatever its number, so the units step reads the whole compound (ruling of 8 Dec 2026, #2176): '2 m^4 s^-1' is '2 metres to the power of 4 per second', where the power ended the compound ('2 metres to the power of 4 s to the power of minus 1'); a positive power without a word reads the numbers step's 'to the power of N' after its unit, a negative one 'per' first ('2 m^-4' is '2 per metre to the power of 4', as '2 m^-1' is '2 per metre'). Unchanged: '^2', '^3' and '^-1' to '^-3' keep their words, and a superscript power other than '²' and '³' in a compound stays as printed (a raised digit after a unit may be a footnote mark)."
+goal = "A unit's integer caret power is part of its compound whatever its number, so the units step reads the whole compound (ruling of 8 Dec 2026, #2176): '2 m^4 s^-1' is '2 metres to the power of 4 per second', where the power ended the compound ('2 metres to the power of 4 s to the power of minus 1'); a positive power without a word reads the numbers step's 'to the power of N' after its unit, a negative one 'per' first ('2 m^-4' is '2 per metre to the power of 4', as '2 m^-1' is '2 per metre'). Unchanged: '^2', '^3' and '^-1' to '^-3' keep their words, and a superscript power other than '²' and '³' in a compound stays as printed (a raised digit after a unit may be a footnote mark). A power before a ratio's colon is no part of the compound ('2 m^-4:3' stays as before), as a second run would read '4:3' as a ratio after the power's words (decided by Claude, 9 Dec 2026, as #1364 decided for German)."
 blocks = [
     { kind = "paragraph", text = "2 m^4 s^-1 here." },
     { kind = "paragraph", text = "2 m^4/s here." },
@@ -10254,6 +10254,7 @@ blocks = [
     { kind = "paragraph", text = "2 m^4 here." },
     { kind = "paragraph", text = "2 m^5 here." },
     { kind = "paragraph", text = "2 m⁴ s⁻¹ here." },
+    { kind = "paragraph", text = "2 m^-4:3 here." },
 ]
 expected = [
     "2 metres to the power of 4 per second here.",
@@ -10268,13 +10269,14 @@ expected = [
     "2 metres to the power of 4 here.",
     "2 metres to the power of 5 here.",
     "2 m⁴ s⁻¹ here.",
+    "2 metres^-4:3 here.",
 ]
 
 [[case]]
 id = "units-a-caret-power-on-a-longer-unit-or-after-per-is-read"
 audit = 0
 issue = 2174
-goal = "A caret power other than 2 or 3 on a unit of more than one letter, or on a unit after a printed 'per', is read with its unit (ruling of 8 Dec 2026, #2174): '2 km^4' is '2 kilometres to the power of 4' and 'per m^5' 'per metre to the power of 5', where the caret power stayed as printed ('2 kilometres^4'); a superscript power the numbers step reads on a unit letter right after 'per' reads that unit as a second run does ('per m⁵' is 'per metre to the power of 5' on both runs, not 'per m to the power of 5' first). Edge cases (decided by Claude, 9 Dec 2026): a caret power in parentheses after 'per' is read too ('per m^(5)', read 'per metre^(5)' before), and the superscript one after 'per' also with a number before 'per' ('2 per m⁵', as printed before) and before a hyphen ('per m⁵-group', which read 'per m to the power of 5-group' on the first run). Unchanged: '^2' after 'per' and on a longer unit keeps its word, a superscript power with no unit before it reads on its letter ('x is m⁵'), a superscript power other than '²' and '³' after a number stays as printed, and so does one on a longer unit after 'per' ('per km⁵')."
+goal = "A caret power other than 2 or 3 on a unit of more than one letter, or on a unit after a printed 'per', is read with its unit (ruling of 8 Dec 2026, #2174): '2 km^4' is '2 kilometres to the power of 4' and 'per m^5' 'per metre to the power of 5', where the caret power stayed as printed ('2 kilometres^4'); a superscript power the numbers step reads on a unit letter right after 'per' reads that unit as a second run does ('per m⁵' is 'per metre to the power of 5' on both runs, not 'per m to the power of 5' first). Edge cases (decided by Claude, 9 Dec 2026): a caret power in parentheses after 'per' is read too ('per m^(5)', read 'per metre^(5)' before), and the superscript one after 'per' also with a number before 'per' ('2 per m⁵', as printed before) and before a hyphen ('per m⁵-group', which read 'per m to the power of 5-group' on the first run); a caret power ends the unit before a hyphen ('per m^4-x' is 'per metre to the power of 4-x' on both runs). A single capital after 'per' with a power that has no word of its own stays the numbers step's ('per A^4' is 'per A to the power of 4', as before), and a power before a ratio's colon stays as printed ('per m⁵:3'), as a second run would read the ratio after the power's words. Unchanged: '^2' after 'per' and on a longer unit keeps its word, a superscript power with no unit before it reads on its letter ('x is m⁵'), a superscript power other than '²' and '³' after a number stays as printed, and so does one on a longer unit after 'per' ('per km⁵')."
 blocks = [
     { kind = "paragraph", text = "per m^5 here." },
     { kind = "paragraph", text = "2 km^4 here." },
@@ -10289,6 +10291,9 @@ blocks = [
     { kind = "paragraph", text = "2 per m⁵ here." },
     { kind = "paragraph", text = "per m⁵-group here." },
     { kind = "paragraph", text = "per km⁵ here." },
+    { kind = "paragraph", text = "per m^4-x here." },
+    { kind = "paragraph", text = "per A^4 here." },
+    { kind = "paragraph", text = "per m⁵:3 here." },
 ]
 expected = [
     "per metre to the power of 5 here.",
@@ -10304,4 +10309,7 @@ expected = [
     "2 per metre to the power of 5 here.",
     "per metre to the power of 5-group here.",
     "per km⁵ here.",
+    "per metre to the power of 4-x here.",
+    "per A to the power of 4 here.",
+    "per m⁵:3 here.",
 ]
