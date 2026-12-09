@@ -1068,14 +1068,15 @@ def _symbol_left(text: str, match: re.Match[str], after: _AfterNumber | None) ->
     return not (after or _AfterNumber(text)).word_ends_at(match.start() - 1)
 
 
-_CARET_EXPONENT = re.compile(r"\^\d{1,2}\Z")
+_CARET_EXPONENT = re.compile(r"\^[\u2212-]?\d{1,2}\Z")
 
 
 def _power_read_as_word(text: str, end: int, worded: Container[int]) -> bool:
     """True if a caret power ends at `end` whose exponent the first run reads into a word
-    (`worded`): "x^2" as "x Quadrat", "5 m^2" as "5 Quadratmeter". A second run sees no
-    number there, so none for a range to start from (#1082)."""
-    return _CARET_EXPONENT.search(text, max(0, end - 3), end) is not None and end in worded
+    (`worded`): "x^2" as "x Quadrat", "5 m^2" as "5 Quadratmeter", "5 m^-2" as "5 pro
+    Quadratmeter". A second run sees no number there, so none for a range to start from
+    (#1082)."""
+    return _CARET_EXPONENT.search(text, max(0, end - 4), end) is not None and end in worded
 
 
 def _year_after_bis(text: str, end: int) -> bool:
