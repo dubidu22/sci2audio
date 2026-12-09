@@ -1180,11 +1180,14 @@ def _unit_after_per(text: str, start: int, table: _Table) -> tuple[int, int, str
     # ... nor a single capital with a power that has no word of its own ("per A^4" is "per A
     # to the power of 4", the numbers step's, as before #2176): a second run would read
     # "per A^4 to 3" for "per A^4:3", whose power the first run leaves before the colon
+    # A decimal power counts as one with no word of its own, but a negative one reads as
+    # "^-1" to "^-3" do ("pro A^-1,5" is "pro Ampere hoch minus 1 Komma 5", as a second run
+    # reads "pro A^-1 Komma 5", #2175)
     letters = table.pattern.match(text, start)
     capital = (
         letters is not None
         and _capital(text, start, letters.end())
-        and (terms[0].power > 3 or terms[0].power == 0)
+        and (terms[0].power > 3 or (terms[0].power == 0 and not terms[0].per))
     )
     if _capital(text, start, stop) or hyphenated or capital:
         return None
