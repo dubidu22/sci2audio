@@ -8262,3 +8262,46 @@ expected = [
     "Es gilt hier.",
     "Es gilt hier.",
 ]
+
+[[case]]
+id = "de-citations-a-bracket-that-keeps-text-leaves-no-join-word-of-an-aside-citation-bracket"
+audit = 0
+issue = 2141
+goal = "Ein Verbinder zwischen einer Klammer, die Text behält, und einer Quellenklammer als Einschub schließt den Einschub an sie an und geht mit ihm, wie dieselben Quellen in einer Klammer lesen (Entscheid vom 8. Dez. 2026, #2141, nach #2016). Eine Klammer mit Kurzform, deren Quelle vorn oder in der Mitte steht, führt einen Lauf der danach angeschlossenen Quellenklammern an, und Quellenklammern davor laufen in sie hinein, mit den Verbindern von #2016: 'Es gilt (Dyer et al., 2016; RNNGs) und (Lee, 2020) hier.' liest 'Es gilt (RNNGs) hier.' (vorher 'Es gilt (RNNGs) und hier.'). Eine Klammer, die ganz bleibt oder keine Quelle hält, behält kein Verbindungswort ('und', 'oder', '&', 'und/oder', 'sowie', 'bzw.') einer Quellenklammer als Einschub, auf keiner Seite: 'Es gilt (RNN) und (Lee, 2020) hier.' liest 'Es gilt (RNN) hier.' (vorher 'Es gilt (RNN) und hier.'); ein Komma oder Semikolon allein bleibt, da es des Satzes eigenes sein kann. Unverändert: zwei Klammern, die beide Text behalten."
+language = "de"
+blocks = [
+    { kind = "paragraph", text = "Es gilt (Smith, 2019) und (RNNGs; Dyer et al., 2016) und (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (Smith, 2019) und (RNNGs; Dyer et al., 2016) hier." },
+    { kind = "paragraph", text = "Es gilt (Dyer et al., 2016; RNNGs) und (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (Dyer et al., 2016; RNNGs; LSTMs) und (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNNGs, siehe Dyer et al., 2016) und (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) und (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) oder (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) & (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) und/oder (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) sowie (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) bzw. (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (Lee, 2020) und (RNN) hier." },
+    { kind = "paragraph", text = "Siehe (RNN) und (Lee, 2020)." },
+    { kind = "paragraph", text = "Es liegt zwischen (RNN) und (Lee, 2020)." },
+    { kind = "paragraph", text = "Es gilt (RNN), (Lee, 2020) hier." },
+    { kind = "paragraph", text = "Es gilt (RNN) und (RNNGs; Dyer et al., 2016) hier." },
+]
+expected = [
+    "Es gilt (RNNGs) hier.",
+    "Es gilt (RNNGs) hier.",
+    "Es gilt (RNNGs) hier.",
+    "Es gilt (RNNGs; LSTMs) hier.",
+    "Es gilt (RNNGs, siehe Dyer et al., 2016) hier.",
+    "Es gilt (RNN) hier.",
+    "Es gilt (RNN) hier.",
+    "Es gilt (RNN) hier.",
+    "Es gilt (RNN) hier.",
+    "Es gilt (RNN) hier.",
+    "Es gilt (RNN) hier.",
+    "Es gilt (RNN) hier.",
+    "Siehe (RNN).",
+    "Es liegt zwischen (RNN) und Lee.",
+    "Es gilt (RNN), hier.",
+    "Es gilt (RNN) und (RNNGs) hier.",
+]
