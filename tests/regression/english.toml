@@ -10157,3 +10157,39 @@ expected = [
     "See references 1 and 2 or reference 3, page 4.",
     "See references 1, 2 and 3 or 4.",
 ]
+
+[[case]]
+id = "units-an-x-after-a-power-whose-base-follows-an-operator-stays-a-variable"
+audit = 0
+issue = 2073
+goal = "An 'x' glued after a power the numbers step reads in words ('to the power of N') stays a variable on both runs where an operator stands before the power's base, as it does before the power is read (ruling of 8 Dec 2026, #2073): '= 10³x' reads '= 10 to the power of 3x' (a second run read '… 3 times', judging the 'of' before the '3'). So with a raised '1' or '2', after a comparison ('y > 10³x', '≤ 10³x'), a times sign ('3 × 10³x'), a minus sign ('−10³x', read 'minus') and before a citation the citations step removes. Unchanged: no operator before the base ('a 10³x', 'It is 10³x here.' read 'times'), an x between the power and a number ('= 10³x5', #1906), a caret power ('= 10^3x'), a power the numbers step leaves ('y = 2³x + 1.') and '= 4x'."
+blocks = [
+    { kind = "paragraph", runs = ["= 10", { text = "1", tags = ["sup"] }, "x"] },
+    { kind = "paragraph", text = "= 10²x" },
+    { kind = "paragraph", text = "= 10³x" },
+    { kind = "paragraph", text = "We take y > 10³x and z ≤ 10³x here." },
+    { kind = "paragraph", text = "It is 3 × 10³x here." },
+    { kind = "paragraph", text = "It is a = 10³x (Smith, 2019)." },
+    { kind = "paragraph", text = "It is −10³x here." },
+    { kind = "paragraph", text = "We saw a 10³x." },
+    { kind = "paragraph", text = "It is 10³x here." },
+    { kind = "paragraph", text = "= 10³x5" },
+    { kind = "paragraph", text = "= 10^3x" },
+    { kind = "paragraph", text = "y = 2³x + 1." },
+    { kind = "paragraph", text = "= 4x" },
+]
+expected = [
+    "= 10 to the power of 1x",
+    "= 10 to the power of 2x",
+    "= 10 to the power of 3x",
+    "We take y greater than 10 to the power of 3x and z less than or equal to 10 to the power of 3x here.",
+    "It is 3 times 10 to the power of 3x here.",
+    "It is a equals 10 to the power of 3x.",
+    "It is minus 10 to the power of 3x here.",
+    "We saw a 10 to the power of 3 times.",
+    "It is 10 to the power of 3 times here.",
+    "= 10 to the power of 3 times 5",
+    "= 10^3x",
+    "y equals 2³x + 1.",
+    "= 4x",
+]

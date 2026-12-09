@@ -2497,6 +2497,10 @@ def _superscript_texts(draw: st.DrawFn) -> tuple[str, list[tuple[int, int, str]]
 # "times" after "to the power of 1" (found by this property under the nightly profile, #1906)
 @example((" x¹ x1", [(5, 6, "sup")]), None, "en", False, False)
 @example((" x¹1 x1", [(3, 4, "sup"), (6, 7, "sup")]), None, "en", False, False)
+# " = 10" and a raised "1" before an x is "= 10 to the power of 1x", whose x a second run read
+# as "times" after "to the power of 1", not after the "=" before the power's base (found by
+# the second-run property, #2073)
+@example((" = 101x", [(5, 6, "sup")]), None, "en", False, False)
 def test_superscript_citations_keep_the_contract_and_read_the_same_on_a_second_run(
     case: tuple[str, list[tuple[int, int, str]]],
     entries: int | None,
